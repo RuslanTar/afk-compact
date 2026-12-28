@@ -397,14 +397,15 @@ sub shown {
 
 # _clamp_flags(values, spec) -> {key => 1} for the numbers the clamp changes with these values:
 # the watcher's flags (watch::export::clamped_keys: min/max, the window floor, the soft max and
-# target over the configured window's clamp), and, with no window configured, a soft max below the
-# target, which the clamp raises to it.
+# target over the configured window's clamp), and, with no window configured, the target over a
+# soft max the user set, which holds it, or the default soft max under a target, which is raised to it.
 sub _clamp_flags {
     my ($r, $vals, $spec) = @_;
     my $cl = eval { require watch::export; watch::export::clamped_keys({ %$r, values => $vals }, $spec) };
     my %c = ref $cl eq 'HASH' ? %$cl : ();
     my ($soft, $target) = map { settings::_coerce($_, $vals->{$_}) } qw(compact_soft_max_tokens compact_target_tokens);
-    $c{compact_soft_max_tokens} = 1 if !(($vals->{native_window_tokens} // 0) =~ /\A[0-9.]+\z/ && $vals->{native_window_tokens} > 0)
+    my $key = defined $soft && $soft != ($r->{defaults}{compact_soft_max_tokens} // 600000) ? 'compact_target_tokens' : 'compact_soft_max_tokens';
+    $c{$key} = 1 if !(($vals->{native_window_tokens} // 0) =~ /\A[0-9.]+\z/ && $vals->{native_window_tokens} > 0)
         && defined $soft && defined $target && $soft < $target && lc($vals->{triggers} // 'true') !~ /\A(?:0|false)\z/;
     return \%c;
 }
@@ -429,7 +430,7 @@ sub clamp_notes {
     my $before = _clamp_flags($r, $r->{values}, $spec);
     my $now = _clamp_flags($r, \%after, $spec);
     my @k = grep { $now->{$_} && ($changed{$_} || !$before->{$_}) && ($settings::EXPORT{$_} // '') eq 'num' } map { $_->[0] } @settings::KEYS;
-    return map { "  note: $_: " . (!$changed{$_} ? 'not changed' : $changed{$_} eq 'remove' ? 'put back to its default' : 'written as given') . ", but with these settings the plugin's clamp changes it (both points stay below the one where Claude Code compacts, and the nudge never comes before the target); /"
+    return map { "  note: $_: " . (!$changed{$_} ? 'not changed' : $changed{$_} eq 'remove' ? 'put back to its default' : 'written as given') . ", but with these settings the plugin's clamp changes it (both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction); /"
                  . ctx::brand() . ':status shows the value it uses' } @k;
 }
 

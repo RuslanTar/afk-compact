@@ -18,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - When a session cannot resume or record a handoff because of a lock that the plugin never takes over by itself, the `pin-locked` message now names the lock file, what is known of its holder (nothing, when the file cannot be read) and what to do.
 - `reconcile` now ends with an error when it cannot write its lock record, as on a full disk; it reported zero counts.
 - On context windows between about 329K and 750K the planned compaction and the nudge now come later: 100,000 and 52,000 tokens below Claude Code's own compaction point, at most at your settings. On a 400K window that is 267K and 315K. Smaller windows still get neither.
-- `compact_soft_max_tokens` no longer lowers the planned compaction, and a value below `compact_target_tokens` now counts as the target. To compact earlier, lower `compact_target_tokens`.
+- A `compact_soft_max_tokens` you set below `compact_target_tokens` now makes the plugin compact at that size; before, it compacted at two thirds of it. With 300,000 on a 1M window that is 300K instead of 200K. Otherwise the setting no longer moves the planned compaction.
 - When the planned compaction comes before the size you set, `/afk-compact:status` now says why and which context window gives your setting.
 
 ### Fixed

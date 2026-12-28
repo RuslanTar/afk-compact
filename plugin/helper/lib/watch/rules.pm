@@ -304,6 +304,7 @@ sub clamp_constants {
 # configured pair alone is below the minimum). Unknown window (0): undef.
 # 0.1.4: with native_window_tokens unset, `cc_window` (Claude Code's autoCompactWindow,
 # cc_compact_window) is the window, as the mod takes it.
+our $SOFT_DEFAULT = 600000;    # compact_soft_max_tokens unset: such a nudge point holds back no target (config.ts clamp)
 sub fallback_thresholds {
     my ($s, $spec, $cc_window) = @_;
     return { off => 1, why => 'triggers-off' } if lc($s->{triggers} // 'true') eq 'false';
@@ -320,6 +321,7 @@ sub fallback_thresholds {
     my $gate = _min($s->{compact_soft_max_tokens}, $native - $reserve, _floor($K->{soft_ratio} * $w));
     my $tq = sub { _floor(($_[0] * $K->{target_num}) / $K->{target_den}) };
     my $target = _min($s->{compact_target_tokens}, $native - $K->{target_room});
+    $target = _min($target, $s->{compact_soft_max_tokens}) if $s->{compact_soft_max_tokens} != $SOFT_DEFAULT;
     my $soft = _max($target, _min($s->{compact_soft_max_tokens}, $native - $K->{nudge_room}));
     # The smallest $gate that reaches min_target, then the smallest window giving it.
     # Integer steps from a close start, with the same float expressions as the clamp.

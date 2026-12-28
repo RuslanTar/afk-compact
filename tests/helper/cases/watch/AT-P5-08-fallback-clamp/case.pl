@@ -89,7 +89,10 @@ my @T = (
         $E->is($s->{min_window}, 344000, 'spec clamp.reserve_base 60,000 is read (180,000 + 40,000 + 124,000)');
         $E->is($th->({ native_window_tokens => 400000 }, { clamp => { target_room => 90000 } })->{target}, 277000, 'spec clamp.target_room is read');
         $E->is($th->({ native_window_tokens => 400000 }, { clamp => { nudge_room => 40000 } })->{soft_max}, 327000, 'spec clamp.nudge_room is read');
-        $E->is($th->({ native_window_tokens => 1000000, compact_soft_max_tokens => 300000 })->{soft_max}, 400000, 'a nudge point set below the target is raised to it');
+        $E->is($th->({ native_window_tokens => 1000000, compact_soft_max_tokens => 300000 })->{target}, 300000, 'a nudge point set below the target brings it down');
+        $E->is($th->({ native_window_tokens => 400000, compact_soft_max_tokens => 300000 })->{target}, 267000, 'the window holds it lower still');
+        $E->is($th->({ native_window_tokens => 1000000, compact_target_tokens => 700000 })->{target}, 700000, 'the default nudge point holds back no target');
+        $E->is($th->({ native_window_tokens => 1000000, compact_soft_max_tokens => 110000 })->{min_window}, 'never', 'a nudge point under 180,000: off');
         my $b = $th->({ native_window_tokens => 1000000 }, { clamp => { native_offset => 'x', min_target => -1 } });
         $E->is($b->{native}, 967000, 'a non-numeric constant takes the built-in value');
         # The mod's config_effective row wins over the fallback: when it

@@ -511,7 +511,7 @@
     "stdout_has": [
      "\\Asettings set: dry run, nothing written",
      "^  would change compact_target_tokens: default 400000 -> 5000000$",
-     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the target\\); /$BRAND:status shows the value it uses$",
+     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$",
      "^to apply it: "
     ],
     "stdout_lacks": [
@@ -531,7 +531,7 @@
     "exit": 0,
     "stdout_has": [
      "^  compact_target_tokens: default 400000 -> 5000000$",
-     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the target\\); /$BRAND:status shows the value it uses$"
+     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$"
     ],
     "files": [
      {
@@ -580,6 +580,24 @@
    }
   },
   {
+   "name": "a nudge point under the target: a note that the target moves",
+   "argv": [
+    "settings",
+    "set",
+    "compact_target_tokens=400000",
+    "compact_soft_max_tokens=300000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^  note: compact_target_tokens: put back to its default, but with these settings the plugin's clamp changes it "
+    ],
+    "stdout_lacks": [
+     "note: compact_soft_max_tokens"
+    ]
+   }
+  },
+  {
    "name": "a target below the nudge point: no note",
    "argv": [
     "settings",
@@ -616,8 +634,8 @@
     "exit": 0,
     "stdout_has": [
      "^  would change native_window_tokens: ",
-     "^  note: compact_target_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the target\\); /$BRAND:status shows the value it uses$",
-     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the target\\); /$BRAND:status shows the value it uses$"
+     "^  note: compact_target_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$",
+     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$"
     ],
     "stdout_lacks": [
      "note: native_window_tokens",
@@ -645,7 +663,7 @@
     "exit": 0,
     "stdout_has": [
      "^  would change compact_target_tokens: 200000 -> default 400000 \\(removed\\)$",
-     "^  note: compact_target_tokens: put back to its default, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the target\\); /$BRAND:status shows the value it uses$"
+     "^  note: compact_target_tokens: put back to its default, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$"
     ],
     "stdout_lacks": [
      "not changed",

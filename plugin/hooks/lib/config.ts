@@ -500,8 +500,10 @@ export function settingWindow(setting: number | undefined, contextWindow: number
  * wins). `bd` (0.1.4), the compaction window Claude Code itself settled, comes before the
  * setting: its window is used as it is, and its threshold, when one is given at or below that
  * window, is the native trigger (else window − native_offset). The planned compaction comes
- * `target_room` below that trigger and the nudge `nudge_room` below it, each at most its setting,
- * and the nudge never before the planned compaction. With `triggers` false the
+ * `target_room` below that trigger and the nudge `nudge_room` below it, each at most its setting.
+ * A nudge point the user set also holds the planned compaction (they want it earlier); its default
+ * does not (a load fills defaults in, so 600,000 reads as unset): the nudge then moves up to a higher
+ * target. One that only the window lowers never does. With `triggers` false the
  * thresholds, the clamped list, `small_window` and `min_window` are computed as with triggers on
  * too, so the row shows what triggers-on would do.
  */
@@ -512,7 +514,8 @@ export function clamp(cfg: Config, contextWindow: number, k: ClampConstants = CL
   const t = window_from === 'breakdown' ? bd!.threshold : undefined
   const native_trigger = t !== undefined && t > 0 && t <= window ? t : window - k.native_offset
   const autocompact_source = window_from === 'breakdown' ? bd!.source ?? null : null
-  const target = Math.min(cfg.compact_target_tokens, native_trigger - k.target_room)
+  const nudgeSet = cfg.compact_soft_max_tokens !== DEFAULTS.compact_soft_max_tokens
+  const target = Math.min(cfg.compact_target_tokens, native_trigger - k.target_room, nudgeSet ? cfg.compact_soft_max_tokens : Infinity)
   const soft_max = Math.max(target, Math.min(cfg.compact_soft_max_tokens, native_trigger - k.nudge_room))
   const clamped: Effective['clamped'] = []
   if (soft_max !== cfg.compact_soft_max_tokens) clamped.push({ key: 'soft_max', configured: cfg.compact_soft_max_tokens, effective: soft_max })

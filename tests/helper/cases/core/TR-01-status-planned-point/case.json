@@ -214,7 +214,7 @@
    }
   },
   {
-   "name": "a nudge point raised to the target",
+   "name": "a nudge point set below the target",
    "setup": [
     {
      "write": "$WATCH/$SID.jsonl",
@@ -228,13 +228,13 @@
        "writer": "mod",
        "window": 1000000,
        "native_trigger": 967000,
-       "target": 400000,
-       "soft_max": 400000,
+       "target": 300000,
+       "soft_max": 300000,
        "disabled": null,
        "small_window": false,
        "min_window": 329000,
        "clamped": [
-        "soft_max"
+        "target"
        ]
       },
       {
@@ -244,9 +244,9 @@
        "sid": "$SID",
        "actor": "main",
        "writer": "mod",
-       "key": "soft_max",
-       "configured": 300000,
-       "effective": 400000
+       "key": "target",
+       "configured": 400000,
+       "effective": 300000
       }
      ]
     }
@@ -259,10 +259,57 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^thresholds: target 400000 · soft_max 400000 \\(clamped from 300000\\) · "
-    ],
-    "stdout_lacks": [
-     "^planned compaction at"
+     "^planned compaction at 300000 tokens, not at the 400000 set: compact_soft_max_tokens is 300000, and the planned compaction never comes after a nudge point you set\\.$"
+    ]
+   }
+  },
+  {
+   "name": "the same on a 400K window: the window that gives the nudge point",
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "jsonl": [
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 400000,
+       "native_trigger": 367000,
+       "target": 267000,
+       "soft_max": 300000,
+       "disabled": null,
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": [
+        "target"
+       ]
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_clamped",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "key": "target",
+       "configured": 400000,
+       "effective": 267000
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^planned compaction at 267000 tokens, not at the 300000 set: Claude Code compacts by itself at 367000 .* A window of about 433000 or more gives 300000\\.$"
     ]
    }
   },

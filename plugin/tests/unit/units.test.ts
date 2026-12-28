@@ -639,9 +639,18 @@ test('clamp: the planned compaction sits 100,000 below Claude Code\'s own point 
   // Claude Code's own threshold counts, not only the window.
   const bd = clamp(DEFAULTS, 1000000, CLAMP_DEFAULTS, undefined, { window: 400000, threshold: 387000 })
   expect([bd.target, bd.soft_max]).toEqual([287000, 335000])
-  // The nudge never comes before the planned compaction.
-  expect(at(1000000, { compact_soft_max_tokens: 300000 })).toEqual([400000, 400000, null])
-  expect(clamp({ ...DEFAULTS, compact_soft_max_tokens: 300000 }, 1000000).clamped).toEqual([{ key: 'soft_max', configured: 300000, effective: 400000 }])
+  // A nudge point the user set below the target brings the planned compaction down to it ...
+  const early = { compact_soft_max_tokens: 300000 }
+  expect(at(1000000, early)).toEqual([300000, 300000, null])
+  expect(clamp({ ...DEFAULTS, ...early }, 1000000).clamped).toEqual([{ key: 'target', configured: 400000, effective: 300000 }])
+  // ... unless the window holds it lower still; a nudge the window lowers never moves it.
+  expect(at(400000, early)).toEqual([267000, 300000, null])
+  expect(at(400000, { compact_soft_max_tokens: 350000 })).toEqual([267000, 315000, null])
+  // Too low for any window: off, as before.
+  for (const low of [110000, 150000, 179999]) expect(at(1000000, { compact_soft_max_tokens: low })[2]).toBe('trigger-disabled-small-window')
+  expect(at(1000000, { compact_soft_max_tokens: 180000 })).toEqual([180000, 180000, null])
+  // The nudge's own default holds back no target the user raised: the nudge moves up to it.
+  expect(at(1000000, { compact_target_tokens: 700000 })).toEqual([700000, 700000, null])
   // handoff_turn_max_tokens moves the smallest window, not the points.
   expect(at(420000, { handoff_turn_max_tokens: 150000 })).toEqual([287000, 335000, null])
 })
@@ -660,7 +669,7 @@ test('clamp: the smallest window rests on floor(soft x target_num / target_den) 
   expect(softCap(225000)).toBe(180000)
   // The 180,000 soft max edge: enabled at min_target exactly.
   const edge = clamp({ ...DEFAULTS, compact_soft_max_tokens: 180000 }, 1000000)
-  expect([edge.soft_max, edge.target, edge.disabled]).toEqual([400000, 400000, null])
+  expect([edge.soft_max, edge.target, edge.disabled]).toEqual([180000, 180000, null])
   expect(clamp({ ...DEFAULTS, compact_soft_max_tokens: 179999 }, 1000000).disabled).toBe('trigger-disabled-small-window')
   // Other constants change the clamp and min_window the same way (the helper's and watcher's reading).
   const k = { ...CLAMP_DEFAULTS, soft_ratio: 0.5, target_num: 1, target_den: 2 }

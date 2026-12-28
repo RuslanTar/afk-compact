@@ -279,6 +279,25 @@ test('AT-LT-05: turn ends at 745K with N 767K (H < 20K): why=headroom; one plugi
   expect(w.submits.length).toBe(0)
 })
 
+test('AT-LT-05 (400K window): the nudge comes 52K below N 367K: a turn that ends 34K below N skips its handoff turn (headroom) and compacts once', { options: { max_auto_continues_per_hour: 0 } }, async ($, on) => {
+  const w = new World({ window: 400000 }).install(on)
+  await w.start($)
+  await lastCycleTurn($, w, 'Checkpoint: clean · Step 1: x', 333000)
+  await w.advance(500)
+  expect(w.rowsOf('handoff_skipped').map(r => r.why)).toEqual([TURN ? 'headroom' : 'no-asset'])
+  expect([w.compacts.length, w.submits.length]).toEqual([1, 0])
+})
+
+test('AT-LT-05 (400K window), the other side: 36K below N the handoff turn is submitted', { options: { max_auto_continues_per_hour: 0 } }, async ($, on) => {
+  const w = new World({ window: 400000 }).install(on)
+  await w.start($)
+  await lastCycleTurn($, w, 'Checkpoint: clean · Step 1: x', 331000)
+  if (!TURN) return
+  await w.advance(2000)
+  expect(w.rowsOf('handoff_skipped')).toEqual([])
+  expect([w.compacts.length, w.submits.length]).toEqual([0, 1])
+})
+
 test('AT-LT-06: bands are context text only: one [near], [spent] from t0+H, [imminent] at N-5K; nothing denied; no nudge', { options: CAP3 }, async ($, on) => {
   const w = new World().install(on, CAPPED)
   await w.start($)

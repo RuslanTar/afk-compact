@@ -967,6 +967,20 @@ test('NW-BD (0.1.4): the breakdown is read once while nothing changes, not again
   expect(w.rowsOf('config_effective').length).toBe(1)
 })
 
+test('a nudge point of 300000 on a 1M window: the planned compaction runs at 300000', { options: { precompact_turn: 'false', compact_soft_max_tokens: 300000 } }, async ($, on) => {
+  const w = new World({ tokens: 299000 }).install(on)
+  await w.start($)
+  await w.userTurn($)
+  await w.turnEnd($)
+  await w.advance(3000)
+  expect(w.compacts.length).toBe(0)
+  await w.turnStart($)
+  w.tokens = 301000
+  await w.turnEnd($)
+  await w.advance(3000)
+  expect(w.compacts.length).toBe(1)
+})
+
 const breakdowns = (w: World): number => w.usageArgs.filter(a => typeof a === 'object' && a !== null && 'breakdown' in a).length
 
 test('WIN-01: the reported window changes in a load: the next turn end reads the thresholds again and compacts by the new ones', { options: { precompact_turn: 'false' } }, async ($, on) => {

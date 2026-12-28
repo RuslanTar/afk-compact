@@ -117,7 +117,7 @@ sub run {
         my $state = ($eff->{disabled} && !$small) ? " · plugin compactions off ($eff->{disabled})" : '';
         push @out, 'thresholds: ' . join(' · ', @parts) . $state;
         push @out, small_window_line($eff->{window}, $mw) if $small;
-        push @out, planned_line($eff, $cl{target}) unless $eff->{disabled};
+        push @out, planned_line($eff, $cl{target}, $cl{soft_max} // $eff->{soft_max}) unless $eff->{disabled};
     } else {
         push @out, sprintf('thresholds: no mod row yet (settings: target %s · soft max %s · min_window %s)',
                            rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
@@ -727,12 +727,17 @@ sub small_window_line {
                       : "plugin compactions off: the window is below $mw, the smallest for these settings";
 }
 
-# Why the planned compaction comes before the size set, and the window that gives it: only when Claude
-# Code's own point holds it back.
+# Why the planned compaction comes before the size set, and the window that gives it: when Claude
+# Code's own point holds it back, or a nudge point the user set (soft, as configured) does.
 sub planned_line {
-    my ($eff, $set) = @_;
+    my ($eff, $set, $soft) = @_;
     my ($t, $n, $w) = map { defined $_ && !ref $_ && /\A\d+\z/ ? $_ : undef } @$eff{qw(target native_trigger window)};
     return () unless defined $set && $set =~ /\A\d+\z/ && defined $t && defined $n && defined $w && $t < $set && $n <= $w;
+    my $def = eval { rc::settings()->{defaults}{compact_soft_max_tokens} } // 600000;
+    if (defined $soft && $soft =~ /\A\d+\z/ && $soft != $def && $soft < $set) {
+        return "planned compaction at $t tokens, not at the $set set: compact_soft_max_tokens is $soft, and the planned compaction never comes after a nudge point you set." if $t >= $soft;
+        $set = $soft;
+    }
     my $room = clamp_constants()->{target_room};
     return "planned compaction at $t tokens, not at the $set set: Claude Code compacts by itself at $n on this window, and the plugin stays "
          . "$room below that so a long turn does not run into it. A window of about " . ($set + $room + $w - $n) . " or more gives $set.";
