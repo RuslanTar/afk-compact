@@ -244,6 +244,8 @@ sub apply {
         return { r => 'taken' } if $op && !$same && !$mine;
         $op = newop($r, $o, kind => $o->{kind}, id => $o->{id}, after => $o->{after}, due => $now) unless $same;
         waiting($op);
+        # Asked for before its time (`early`): it is due now, for another load that takes over too.
+        $op->{due} = $now if $op->{due} > $now;
         my $day = $op->{retry} || $op->{kind} eq 'resume' ? 1 : 0;
         if ($day && days($r, $now) >= @WAITS) {
             $r->{op} = undef;

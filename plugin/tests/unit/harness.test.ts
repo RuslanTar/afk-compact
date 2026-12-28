@@ -902,6 +902,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       if (op && !it && !mine) return { r: 'taken' }
       const x = it ? op : newOp(r, o, { kind: o.kind as Op['kind'], id: o.id, after: o.after, due: now })
       waiting(x)
+      if (x.due > now) x.due = now
       const day = x.retry === 1 || x.kind === 'resume'
       if (day && days(r, now) >= WAITS.length) {
         r.op = null
