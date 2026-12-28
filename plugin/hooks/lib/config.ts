@@ -467,9 +467,11 @@ export type Effective = {
  * `min_window`, the smallest window `eligible` takes: ≥ `min_target` needs soft max ≥ 1.5 × `min_target`
  * (180,000), so `window − native_offset − reserve` and `0.8 × window` must reach it:
  * `max(213,000 + reserve, 225,000)` with the defaults (329,000; `handoff_turn` off 313,000).
+ * `offset` is how far below the window the native trigger is (`clamp`), so that a window under
+ * `min_window` is off and any other is on also when Claude Code reports a trigger of its own.
  * Configured values below those floors can never enable: `never`.
  */
-export function minWindow(cfg: Config, k: ClampConstants = CLAMP): number | 'never' {
+export function minWindow(cfg: Config, k: ClampConstants = CLAMP, offset = k.native_offset): number | 'never' {
   // The smallest soft max whose target reaches min_target, then the smallest window whose
   // soft cap gives it: integer steps from a close start, with the clamp's own expressions.
   let soft = Math.ceil((k.min_target * k.target_den) / k.target_num)
@@ -479,7 +481,7 @@ export function minWindow(cfg: Config, k: ClampConstants = CLAMP): number | 'nev
   let w = Math.ceil(soft / k.soft_ratio)
   while (w > 0 && softCap(w - 1, k) >= soft) w--
   while (softCap(w, k) < soft) w++
-  return Math.max(soft + k.native_offset + reserve(cfg, k), w)
+  return Math.max(soft + offset + reserve(cfg, k), w)
 }
 
 /**
@@ -522,7 +524,7 @@ export function clamp(cfg: Config, contextWindow: number, k: ClampConstants = CL
   if (target < cfg.compact_target_tokens) clamped.push({ key: 'target', configured: cfg.compact_target_tokens, effective: target })
   const small_window = !eligible(cfg, native_trigger, window, k)
   const disabled = !cfg.triggers ? 'triggers-off' : small_window ? 'trigger-disabled-small-window' : null
-  return { window, native_trigger, window_from, autocompact_source, soft_max, target, disabled, small_window, min_window: minWindow(cfg, k), clamped }
+  return { window, native_trigger, window_from, autocompact_source, soft_max, target, disabled, small_window, min_window: minWindow(cfg, k, window - native_trigger), clamped }
 }
 
 /** Expands a leading `~` with the home folder; undefined when it cannot. */

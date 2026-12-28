@@ -218,7 +218,7 @@ sub thresholds {
     # (the mod reads the window again within a session, so the newest config_effective row decides;
     # the rows that say off count alone only without one)
     my ($cfg) = reverse rows_of($S, 'config_effective');
-    return { off => 1 } if rows_of($S, 'triggers_off') || (!$cfg && rows_of($S, 'trigger_disabled_small_window'));
+    return { off => 1 } if !$cfg && (rows_of($S, 'triggers_off') || rows_of($S, 'trigger_disabled_small_window'));
     # A disabled row has null thresholds and the computed values in
     # soft_max_raw / target_raw, which are never thresholds (they can be negative): off.
     return { off => 1, why => $cfg->{disabled} }
@@ -316,7 +316,8 @@ sub fallback_thresholds {
     my $ht = int($s->{handoff_turn_max_tokens} // 64000);
     $ht = $K->{handoff_tokens_min} if $ht < $K->{handoff_tokens_min};
     $ht = $K->{handoff_tokens_max} if $ht > $K->{handoff_tokens_max};
-    my $reserve = ($s->{handoff_turn} // 'halt') eq 'off' ? $K->{reserve_no_handoff} : $K->{reserve_base} + $ht;
+    # `off`, or `false` as /config stores it and the export writes it
+    my $reserve = ($s->{handoff_turn} // '') =~ /\A\s*(?:off|false)\s*\z/i ? $K->{reserve_no_handoff} : $K->{reserve_base} + $ht;
     my $native = $w - $K->{native_offset};
     my $gate = _min($s->{compact_soft_max_tokens}, $native - $reserve, _floor($K->{soft_ratio} * $w));
     my $tq = sub { _floor(($_[0] * $K->{target_num}) / $K->{target_den}) };

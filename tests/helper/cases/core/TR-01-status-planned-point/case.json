@@ -368,6 +368,164 @@
      "^planned compaction at"
     ]
    }
+  },
+  {
+   "name": "triggers off, then on again: not off any more",
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "jsonl": [
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 1000000,
+       "native_trigger": 967000,
+       "target": null,
+       "soft_max": null,
+       "disabled": "triggers-off",
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": []
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "triggers_off",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod"
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:03:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 1000000,
+       "native_trigger": 967000,
+       "target": 400000,
+       "soft_max": 600000,
+       "disabled": null,
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": []
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^thresholds: target 400000 "
+    ],
+    "stdout_lacks": [
+     "^triggers: off"
+    ]
+   }
+  },
+  {
+   "name": "on, then off: off",
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "jsonl": [
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 1000000,
+       "native_trigger": 967000,
+       "target": 400000,
+       "soft_max": 600000,
+       "disabled": null,
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": []
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:03:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 1000000,
+       "native_trigger": 967000,
+       "target": null,
+       "soft_max": null,
+       "disabled": "triggers-off",
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": []
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:03:00+03:00",
+       "ev": "triggers_off",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod"
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^triggers: off \\(triggers-off\\)$"
+    ]
+   }
+  },
+  {
+   "name": "no thresholds row, handoff_turn false: its smallest window",
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "jsonl": [
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "triggers_off",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod"
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "min_window 313000\\)$",
+     "^triggers: off \\(triggers-off\\)$"
+    ]
+   },
+   "options": {
+    "handoff_turn": "false"
+   }
   }
  ]
 }

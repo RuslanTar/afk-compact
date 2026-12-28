@@ -74,6 +74,13 @@ my @T = (
         # Settings parsed as the mod parses them: ` Off ` folds to off; an unknown value is halt.
         $E->is($th->({ handoff_turn => ' Off ', native_window_tokens => 313000 })->{target}, 180000, "' Off ' folds to off");
         $E->ok(($th->({ handoff_turn => 'sometimes', native_window_tokens => 313000 })->{off} ? 1 : 0), "'sometimes' counts as halt");
+        # The settings view the export reads spells the switch `false`, as /config stores it.
+        for my $v ('off', 'false', ' False ') {
+            my $s = watch::rules::fallback_thresholds({ handoff_turn => $v, handoff_turn_max_tokens => 64000, native_window_tokens => 320000,
+                                                        compact_soft_max_tokens => 600000, compact_target_tokens => 400000 }, {});
+            $E->is($s->{target}, 187000, "handoff_turn '$v': on at 320,000");
+            $E->is($s->{soft_max}, 235000, "handoff_turn '$v': its nudge point");
+        }
         # handoff_turn_max_tokens moves the reserve (clamped to 20,000..150,000 as the mod does).
         $E->is($th->({ handoff_turn_max_tokens => 150000, native_window_tokens => 1000000 })->{min_window}, 415000,
                'reserve 52,000 + 150,000: min_window 415,000');
@@ -123,5 +130,14 @@ my @T = (
         $E->is($two->($small, $large)->{target}, 400000, 'a small window, then a large one: on');
         $E->ok(($two->($large, $small)->{off} ? 1 : 0), 'a large window, then a small one: off');
         $E->ok(($two->()->{off} ? 1 : 0), 'the small-window row alone: off');
+        # So do the triggers: switched off, then on again in the same session, and the other way round.
+        my $trig = sub {
+            my $ctx = watch::ctx::init({ sid => $T::SID, settings => {}, spec => {}, plugin_root => $E->var('PLUGIN'), now => $T::BASE });
+            return watch::rules::thresholds($ctx, { by => { config_effective => [@_], triggers_off => [ { ev => 'triggers_off' } ] } });
+        };
+        my $offrow = { %$large, soft_max => undef, target => undef, disabled => 'triggers-off' };
+        $E->is($trig->($offrow, $large)->{target}, 400000, 'triggers off, then on: on');
+        $E->is($trig->($large, $offrow)->{why}, 'triggers-off', 'triggers on, then off: off');
+        $E->ok(($trig->()->{off} ? 1 : 0), 'the triggers_off row alone: off');
     },
 };

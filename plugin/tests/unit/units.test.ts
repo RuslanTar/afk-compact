@@ -605,6 +605,11 @@ test('AT-P5-07: clamp diagnostics: raw negative values, min_window, triggers off
   expect([clamp(DEFAULTS, 329000).disabled, clamp(DEFAULTS, 328999).disabled]).toEqual([null, 'trigger-disabled-small-window'])
   const ho = { ...DEFAULTS, handoff_turn: 'off' as const }
   expect([clamp(ho, 313000).disabled, clamp(ho, 312999).disabled]).toEqual([null, 'trigger-disabled-small-window'])
+  // With a trigger Claude Code reports, it is the edge for that trigger's distance from the window.
+  for (const [window, threshold, min] of [[400000, 295999, 400001], [400000, 296000, 400000], [320000, 307000, 309000], [309000, 296000, 309000], [308999, 295999, 309000]] as const) {
+    const e = clamp(DEFAULTS, 1000000, undefined, undefined, { window, threshold })
+    expect([e.min_window, e.disabled]).toEqual([min, window < min ? 'trigger-disabled-small-window' : null])
+  }
 })
 
 // The spec's `clamp` object (parity): the twelve keys, each read from the shipped object.

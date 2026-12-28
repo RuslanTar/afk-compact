@@ -122,7 +122,9 @@ sub run {
         push @out, sprintf('thresholds: no mod row yet (settings: target %s · soft max %s · min_window %s)',
                            rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
     }
-    push @out, 'triggers: off (triggers-off)' if grep { ($_->{ev} // '') eq 'triggers_off' } @$mod;
+    # the newest thresholds row says it; a triggers_off row alone counts only without one
+    push @out, 'triggers: off (triggers-off)'
+        if $eff ? ($eff->{disabled} // '') eq 'triggers-off' : grep { ($_->{ev} // '') eq 'triggers_off' } @$mod;
     my $headless = is_headless($mod);
     push @out, headless_lines($headless);
 
