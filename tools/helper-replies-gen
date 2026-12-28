@@ -296,7 +296,7 @@ def filled(gen=0):
 
 # (verb, load, ms since the step before, its own arguments). Load 0 and 1 are one live process, 2 is
 # in one that is gone, 3 in a live one of its own (pid 1 again, written another way). "$": the token of the last place given; "now": the
-# time of the step; "op": the id of the operation in the record.
+# time of the step, "later": ten minutes after it; "op": the id of the operation in the record.
 SCRIPTS = [
     # The pause of a full hour, its last cycle, its resume in another load, then the day's three.
     filled() + [
@@ -317,7 +317,9 @@ SCRIPTS = [
     filled() + [
         ("pend", 0, M, dict(cont("c-5"), due="now", open=QUIET, left=None, early=1)), ("turn", 0, 10, {"open": TURN}),
         ("pend", 0, M, dict(cont("c-6"), due="now", open=QUIET, left="finished")), ("settle", 0, 10, {"id": "op"}),
-        ("reserve", 0, 2 * H, cont("c-7")), ("pend", 3, 10, dict(cont("c-7b"), due="now", open=QUIET, left=None)), ("authorise", 3, 10, dict(cont("h-2"), kind="handoff")),
+        ("pend", 0, 2 * H, dict(cont("c-6b"), due="later", open=QUIET, left=None, early=1)), ("reserve", 0, 10, cont("c-6b")), ("unsent", 3, 10, {"id": "c-6b", "token": "$", "drop": 1}),
+        ("adopt", 3, 10, {"take": 1}), ("unsent", 0, 10, {"id": "c-6b", "token": "$", "drop": 1}), ("adopt", 0, 10, {"take": 1}), ("settle", 0, 10, {"id": "op"}),
+        ("reserve", 0, 10, cont("c-7")), ("pend", 3, 10, dict(cont("c-7b"), due="now", open=QUIET, left=None)), ("authorise", 3, 10, dict(cont("h-2"), kind="handoff")),
         ("authorise", 0, 10, cont("c-7", token="$")), ("interrupt", 3, 10, {"how": "message", "own": 1, "at": "now"}),
         ("unsent", 0, 10, {"id": "c-7", "token": "$", "drop": 1}), ("reserve", 0, 10, cont("c-8", 1)), ("reserve", 3, 10, cont("c-8", 1)), ("authorise", 3, 10, cont("c-8", 1, token="$")),
         ("interrupt", 0, 10, {"how": "esc", "own": 1, "at": "now"}), ("interrupt", 1, 10, {"how": "message", "own": 1, "at": 0}), ("sent", 3, 10, {"id": "c-8", "token": "$", "at": "now"}),
@@ -361,7 +363,7 @@ def script(steps, n):
         op = reply and reply["rec"]["op"]
         o = dict(loads[me], now=now, max=2, rnd="%08x" % (0xa0000 + n * 4096 + k))
         for key, v in own.items():
-            o[key] = now if v == "now" else token if v == "$" else (op or {"id": "none"})["id"] if v == "op" else v
+            o[key] = now if v == "now" else now + 10 * M if v == "later" else token if v == "$" else (op or {"id": "none"})["id"] if v == "op" else v
         reply = yield verb, o
         token = reply.get("token") or token
 
