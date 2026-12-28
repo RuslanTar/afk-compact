@@ -200,6 +200,12 @@ class T:
             "Note from the user's $BRAND plugin: context is at 412,000 tokens.\nOnce this turn is over, the plugin compacts the session "
             "into a handoff summary. Then it resumes the work by itself: this is a checkpoint, and the task goes on."]}})
 
+    def goes_on(self):
+        """The continue after a pause or a handoff turn no compaction followed (cont.ts continueLine)."""
+        self.raw("user", {"origin": {"kind": "plugin", "name": "$BRAND"}, "promptSource": "system", "message": {"role": "user", "content":
+                          "The $BRAND plugin sent a message:\nNote from the user's $BRAND plugin: automatic work goes on now. Continue from "
+                          "Step 1 of the summary, or from the next step that can start; first act on any background result that was only noted."}})
+
     def cont(self):
         self.raw("user", {"origin": {"kind": "plugin", "name": "$BRAND"}, "promptSource": "system", "message": {"role": "user", "content":
                           "The $BRAND plugin sent a message:\nNote from the user's $BRAND plugin: the session was compacted at the checkpoint you "
@@ -296,6 +302,13 @@ t.end("Checkpoint: phase 3 wave 1 planned.\nStep 1: run wave 1 of phase 3.")
 t.cut("the turn this plugin's nudge asked to close (the compaction point): still the Active driver", active(AUT))
 t.cont()
 t.cut("this plugin's auto-continue note opens the loop's next turn: Active driver", active(AUT))
+t.gsd("state.begin-phase 3")
+t.nudge()
+t.end("Checkpoint: phase 3 wave 2 planned.\nStep 1: run wave 2 of phase 3.")
+t.goes_on()
+t.cut("so does its note when a pause ends (automatic work goes on now): Active driver", active(AUT))
+t.end("Nothing of the loop can start now.")
+t.cut("that turn is the loop's own, so its ordinary end is a stop: a hint", hint(AUT, "its turn ended"))
 TS.append(t)
 
 t = T(3, "a workflow and a teammate the loop launched still run")

@@ -167,7 +167,8 @@ sub stats {
                 $s{receipts_unselected}++ if ($r->{relation} // '') eq 'unselected';
             } elsif ($ev eq 'continue') {
                 my $res = $r->{result} // '';
-                $s{cont_submitted}++ if $res eq 'submitted';
+                # (a planned compaction's continue, a pause's end: no nudge drove it)
+                $s{cont_submitted}++ if $res eq 'submitted' && ($r->{after} // 'restart') eq 'restart';
                 $s{cont_halt}++ if $res =~ /\Ahalt:/;
             } elsif ($ev eq 'permission_denied') {
                 push @denied, $r;

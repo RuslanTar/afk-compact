@@ -9,6 +9,9 @@
 my $other = '0e0e0e0e-1111-4111-8111-111111111111';
 my $files = T::w13_session(n => 3, bad_copy => 2);
 push @$files, @{ T::w13_session(n => 2, sid => $other) };
+# Continues no nudge drove (a planned compaction's, a pause's end) are no part of the nudge-driven bar.
+push @{ $files->[1]{jsonl} }, map { T::row('continue', 2000 + $_->[0], result => 'submitted', continues_last_hour => 2, after => $_->[1]) }
+    ([1, 'planned'], [2, 'pause'], [3, 'handoff']);
 my %got;
 {
     files => $files,

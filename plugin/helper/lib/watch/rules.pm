@@ -25,6 +25,7 @@ use watch::hturn;
 
 my %BADV = map { $_ => 1 } qw(unshaped truncated stale);
 my $JOIN_S = 120;
+my $CONT_LATE_S = 5;    # continue_after: a clock that lags between the two rows
 # A-28: a handoff turn's first request that read under this share of its input from the
 # cache, at this many context tokens or more, is cold (the mod applies the same share to a
 # compaction's prefix read and writes compaction_cold).
@@ -1090,6 +1091,7 @@ sub _event_rules {
             $kind{ $t->{id} } = $t->{type} // $t->{kind} if defined $t->{id};
         }
     }
+    my %taken;
     for my $e (@$events) {
         tick($ctx);
         my $k = $e->{k};
@@ -1125,7 +1127,8 @@ sub _event_rules {
             if (defined $e->{b_uuid}) {
                 for my $i (0 .. $#$vh) { $pos = $i if ($vh->[$i][0] // '') eq $e->{b_uuid} }
             }
-            if (defined $pos && $pos >= 1 && !$okv->{ $vh->[$pos][1] // q() } && !$okv->{ $vh->[$pos - 1][1] // q() }) {
+            my $after = continue_after($S, $e, \%taken);
+            if ($after ne 'pause' && defined $pos && $pos >= 1 && !$okv->{ $vh->[$pos][1] // q() } && !$okv->{ $vh->[$pos - 1][1] // q() }) {
                 $R->(rule => 'A-19', severity => 'critical', id_parts => ['halt', $e->{uuid} // $e->{line}],
                      evidence => { continue_after_halt_cond => \1, line => $e->{line} });
             }
@@ -1135,8 +1138,9 @@ sub _event_rules {
             }
             # 0.1.4: no A-27 after a boundary the plugin never observed (a history boundary, as A-01,
             # A-05 and the hookless A-15 skip it; all 12 rows of the 0.1.2 log were such) or after an
-            # idle compaction (it runs on the idle timer: no nudge comes before it)
-            if (defined $e->{b_uuid} && !$e->{b_nudged} && !a27_quiet($ctx, $S, $sess, $e)) {
+            # idle compaction (it runs on the idle timer: no nudge comes before it), nor for a continue
+            # that says what else it follows (a planned compaction, a pause's end)
+            if (defined $e->{b_uuid} && $after eq '' && !$e->{b_nudged} && !a27_quiet($ctx, $S, $sess, $e)) {
                 $R->(rule => 'A-27', severity => 'warn', id_parts => [$e->{uuid} // $e->{line}],
                      evidence => { continue_without_nudge => \1, line => $e->{line} });
             }
@@ -1211,6 +1215,21 @@ sub a27_quiet {
     return 0 unless defined $bt;
     my $obs = exists $ctx->{_obs} ? $ctx->{_obs} : ($ctx->{_obs} = observed_from($ctx));
     return history_boundary($bt, _pre_near($S, $bt) ? 1 : 0, 0, $obs);
+}
+
+# continue_after(S, continue event, taken) -> what a swept continue follows: `after` of its own
+# `continue` row (planned, pause, handoff, restart), else ''. The mod writes the row right before it
+# submits the text, so the row is the last one, not yet taken by another continue of this sweep, from
+# $JOIN_S before the transcript row to $CONT_LATE_S after it.
+sub continue_after {
+    my ($S, $e, $taken) = @_;
+    my $t = _num($e->{ts}) // return '';
+    my ($r) = sort { _t($b) <=> _t($a) } grep {
+        ($_->{result} // '') eq 'submitted' && !$taken->{ 0 + $_ } && defined _t($_) && _t($_) >= $t - $JOIN_S && _t($_) <= $t + $CONT_LATE_S
+    } rows_of($S, 'continue');
+    return '' if !$r;
+    $taken->{ 0 + $r } = 1;
+    return defined $r->{after} && !ref $r->{after} ? $r->{after} : '';
 }
 
 sub _num { my ($v) = @_; return (defined $v && !ref $v && $v =~ /\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/) ? 0 + $v : undef }

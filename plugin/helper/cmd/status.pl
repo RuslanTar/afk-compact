@@ -148,15 +148,19 @@ sub run {
     my @esc = map { "$_ $n{$_}" } grep { $n{$_} } @ESCALATIONS;
     push @out, 'escalations: ' . (@esc ? join(', ', @esc) : 'none');
 
-    # halt and continues (the mod writes halt.json as {active, reason, since})
+    # halt and continues (the mod writes halt.json as {active, reason, since, resume_at}; resume_at:
+    # when the pause ends by itself, shown while it is ahead)
     my $hraw = util::read_file("$d/halt.json");
     my $h = defined $hraw ? _bytes_deep(eval { jsonc::decode($hraw) }) : undef;
     my $halted = ref $h eq 'HASH' && ($h->{active} || $h->{halted}) ? 1 : 0;
     my $now = util::now();
+    my $ra = $halted ? util::parse_iso($h->{resume_at} // '') : undef;
+    my $by = !defined $ra || $ra <= $now ? ''
+        : ', resumes by itself about ' . (util::day($ra) eq util::day($now) ? '' : util::day($ra) . ' ') . util::hhmm($ra);
     my $cont = grep { ($_->{ev} // '') eq 'continue' && ($_->{result} // '') eq 'submitted'
                       && $now - (util::parse_iso($_->{ts} // '') // 0) <= 3600 } @$mod;
     push @out, sprintf('halt: %s · continues this hour: %d of %s',
-                       ($halted ? 'on (' . ($h->{reason} // 'unknown') . ')' : 'off'),
+                       ($halted ? 'on (' . ($h->{reason} // 'unknown') . ")$by" : 'off'),
                        $cont, (eval { settings::num_clamped('max_auto_continues_per_hour') })[0] // rc::val('max_auto_continues_per_hour'));
 
     push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);

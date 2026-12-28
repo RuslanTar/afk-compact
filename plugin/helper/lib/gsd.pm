@@ -103,7 +103,7 @@ package gsd;
 # close (the loop's step was mid-turn when the plugin asked, and the plugin compacts and resumes
 # the work by itself), and a turn of this plugin's own (opened by its handoff note): the driver
 # stays what it was. The nudge counts only as Claude Code adds it to a tool call (_nudge), never
-# quoted in a tool's output, and not its [halt] form (the plugin says it will not resume the work),
+# quoted in a tool's output, and not its [halt] form (the work does not go on right after the turn),
 # nor a nudged turn that asks the user something (an AskUserQuestion in it, or a closing text whose
 # last line ends with `?`, as the plugin's own turn-end hook reads it: then it does not resume the
 # work either). A background Bash command, a Monitor, a CronCreate task or a ScheduleWakeup may
@@ -1376,14 +1376,14 @@ sub _bg_add {
 
 # One of this plugin's own submitted notes (`Note from the user's <brand> plugin: …`; Claude Code
 # writes it prefixed `The <brand> plugin sent a message:`): 'continue' for the auto-continue note
-# after a compaction, 'turn' for a note that opens a turn of the plugin's own (its halt,
+# after a compaction or at the end of a pause (cont.ts continueLine), 'turn' for a note that opens a turn of the plugin's own (its halt,
 # planned-compaction and idle handoff turns), else undef.
 sub _note {
     my ($t) = @_;
     my $b = eval { ctx::brand() } // '';
     return undef if $b eq '' || !defined $t || ref $t;
     return undef unless $t =~ /\A\s*(?:The \Q$b\E plugin sent a message:\s*)?Note from the user's \Q$b\E plugin: ([^\n]{0,60})/;
-    return index($1, 'the session was compacted at the checkpoint') == 0 ? 'continue' : 'turn';
+    return $1 =~ /\A(?:the session was compacted at the checkpoint|automatic work goes on now\.)/ ? 'continue' : 'turn';
 }
 
 # This plugin's checkpoint nudge on a main row (j), as Claude Code adds it to a tool call: a
@@ -1392,8 +1392,8 @@ sub _note {
 # that result's user row. Text inside a tool result (a Read or a grep quoting the note), a prompt
 # or a summary never counts. 'continue': its [continue] form (assets/checkpoint-nudge.txt: the
 # plugin compacts once the turn is over and resumes the work by itself); 'halt': any other form
-# (its [halt] form says the plugin will not resume the work: auto-continue off, the hourly limit,
-# a thrash, a last cycle); undef: no nudge.
+# (its [halt] form says the work does not go on right after this turn: auto-continue off, the hourly
+# limit, a thrash, a last cycle); undef: no nudge.
 sub _nudge {
     my ($j) = @_;
     my $b = eval { ctx::brand() } // '';
