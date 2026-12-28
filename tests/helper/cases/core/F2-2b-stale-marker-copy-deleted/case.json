@@ -226,6 +226,80 @@
      "text": "<summary>\n⟪{{plugin}} v1 n=d1d1d1d1 s=main⟫\n# LAB-42 third\nAKIAIOSFODNN7EXAMPLE\n⟪/{{plugin}} n=d1d1d1d1⟫\n</summary>"
     }
    ]
+  },
+  {
+   "name": "another compaction's summary without a marker is put down under this open record by its time",
+   "now": "2026-10-21T16:00:00+03:00",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "e1e1e1e1",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "session_id": "13333333-2222-4333-8444-555555555555"
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "13333333-2222-4333-8444-555555555555",
+    "transcript_path": "$TMP/proj/13333333-2222-4333-8444-555555555555.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\nWhat was done: other work.\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/13333333-2222-4333-8444-555555555555.classic.jsonl",
+      "ev": "copy_deferred",
+      "count": 1,
+      "fields": {
+       "nonce": "e1e1e1e1",
+       "why": "mod"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the record's own summary, with its marker: no copy was ever saved under it, so it is not stale and keeps its text",
+   "now": "2026-10-21T16:00:10+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "13333333-2222-4333-8444-555555555555",
+    "transcript_path": "$TMP/proj/13333333-2222-4333-8444-555555555555.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪{{plugin}} v1 n=e1e1e1e1 s=main⟫\n# LAB-42 first\n## Resume here\nStatus: active\n⟪/{{plugin}} n=e1e1e1e1⟫\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_13333333_*-e1e1e1.md",
+      "count": 1,
+      "has": [
+       "LAB-42 first"
+      ],
+      "frontmatter": {
+       "nonce": "e1e1e1e1",
+       "verdict": "ok"
+      }
+     }
+    ]
+   }
   }
  ]
 }
