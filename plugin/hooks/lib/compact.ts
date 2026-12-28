@@ -11,7 +11,7 @@ import { assetText } from './assets.gen'
 import { keysetCanary, triggerCanary } from './canary'
 import { expand, nativeForm, plusForm, staleThresholds } from './config'
 import { countVerdict } from './cont'
-import { detectSummary, summaryStub, isHealthy, isOk, lastInstrMarker, specValue } from './detect'
+import { detectSummary, summaryStub, isHealthy, isOk, lastInstrMarker } from './detect'
 import type { RaceBlock } from './handoff-turn'
 import { raceBlock, racedTurn } from './handoff-turn'
 import type { HandoffState } from './helper'
@@ -199,17 +199,13 @@ export function nativeTags(d: Deps, main: boolean): Tag[] {
 
 /**
  * The text `native-plus` adds to a compaction with this note (hook.pl _plus_text gives the same): the
- * instruction, after the sentence that gives a typed note priority; '' beside a note when the spec's
- * `plus_note.leave_out` is on. The mod adds it only where a person or the plugin runs `/compact`: Claude
- * Code keeps the output of the classic hooks of such a compaction in the conversation, where the model
- * reads the text at every later turn. The classic hook, which adds it to all others, stays silent when
- * its payload holds the text already.
+ * instruction, and nothing beside a typed note, which it would work against. The mod adds it only where a
+ * person or the plugin runs `/compact`: Claude Code keeps the output of the classic hooks of such a
+ * compaction in the conversation, where the model reads the text at every later turn. The classic hook,
+ * which adds it to all others, stays silent when a typed compaction has instructions already.
  */
-export function plusText(plugin: string, note: string | undefined, rule: unknown = specValue('plus_note')): string {
-  const text = assetText('summary-instruction', plugin)
-  if (note === undefined || note.trim() === '') return text
-  const r = (typeof rule === 'object' && rule !== null ? rule : {}) as { first?: unknown; leave_out?: unknown }
-  return typeof r.first === 'string' && r.leave_out === false ? r.first + '\n' + text : ''
+export function plusText(plugin: string, note: string | undefined): string {
+  return note === undefined || note.trim() === '' ? assetText('summary-instruction', plugin) : ''
 }
 
 /**

@@ -303,7 +303,7 @@
    }
   },
   {
-   "name": "typed, the same: after the sentence on the note",
+   "name": "typed, the same: the instruction",
    "now": "2026-10-21T14:20:21+03:00",
    "argv": [
     "hook",
@@ -315,11 +315,11 @@
     "cwd": "$TMP/work",
     "hook_event_name": "PreCompact",
     "trigger": "manual",
-    "custom_instructions": "keep the SQL"
+    "custom_instructions": null
    },
    "expect": {
     "exit": 0,
-    "stdout": "The user typed the note above with /compact, and it has priority: wherever the note and the instruction below differ, follow the note, even where the instruction says \"never\" or \"in full\".\nWrite every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
     "rows": [
      {
       "file": "$WATCH/$SID.classic.jsonl",

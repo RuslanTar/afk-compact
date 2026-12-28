@@ -1,8 +1,7 @@
 {
  "id": "NF-30",
  "tz": "Etc/GMT-3",
- "plugin_at": "$TMP/own-plugin",
- "note": "The spec's plus_note with leave_out on (it ships off): a compaction with a typed note gets no text at all, every other one gets the instruction.",
+ "note": "summary_form native-plus without the mod: a compaction with a typed note gets no text at all, every other one gets the instruction.",
  "steps": [
   {
    "name": "setup",
@@ -12,16 +11,6 @@
     },
     {
      "mkdir": "$TMP/proj"
-    },
-    {
-     "write": "$PLUGIN/assets/handoff-spec.json",
-     "json": {
-      "instr_marker_re": "⟪afk-compact v1 n=([0-9a-f]{8}) s=(main|sub)⟫",
-      "plus_note": {
-       "first": "FIRST",
-       "leave_out": true
-      }
-     }
     },
     {
      "transcript": "$TMP/proj/$SID.jsonl",

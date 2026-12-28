@@ -1,7 +1,7 @@
 {
  "id": "NF-17",
  "tz": "Etc/GMT-3",
- "note": "summary_form native-plus: PreCompact prints exactly the added instruction for every main compaction whose record says so, after one sentence that gives a typed note priority; nothing for a subagent, nor for a payload that names no actor while a subagent's compaction is open.",
+ "note": "summary_form native-plus: PreCompact prints exactly the added instruction for every main compaction whose record says so, and nothing when the user typed a note; nothing for a subagent, nor for a payload that names no actor while a subagent's compaction is open.",
  "steps": [
   {
    "name": "setup",
@@ -125,7 +125,7 @@
    }
   },
   {
-   "name": "with a note, and no text of the mod in the payload (it did not get there): the sentence that the note has priority, then the instruction",
+   "name": "with a note: 0 bytes, under its record",
    "now": "2026-10-21T14:04:01+03:00",
    "argv": [
     "hook",
@@ -138,36 +138,6 @@
     "hook_event_name": "PreCompact",
     "trigger": "manual",
     "custom_instructions": "keep the SQL"
-   },
-   "expect": {
-    "exit": 0,
-    "stdout": "The user typed the note above with /compact, and it has priority: wherever the note and the instruction below differ, follow the note, even where the instruction says \"never\" or \"in full\".\nWrite every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
-    "rows": [
-     {
-      "file": "$WATCH/$SID.classic.jsonl",
-      "ev": "precompact_shaped",
-      "fields": {
-       "nonce": "bb170002",
-       "bytes": 555
-      }
-     }
-    ]
-   }
-  },
-  {
-   "name": "the mod's text is in the payload after the note: 0 bytes",
-   "now": "2026-10-21T14:04:02+03:00",
-   "argv": [
-    "hook",
-    "PreCompact"
-   ],
-   "stdin_json": {
-    "session_id": "$SID",
-    "transcript_path": "$TMP/proj/$SID.jsonl",
-    "cwd": "$TMP/work",
-    "hook_event_name": "PreCompact",
-    "trigger": "manual",
-    "custom_instructions": "keep the SQL\n\nThe user typed the note above with /compact, and it has priority: wherever the note and the instruction below differ, follow the note, even where the instruction says \"never\" or \"in full\".\nWrite every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
    },
    "expect": {
     "exit": 0,

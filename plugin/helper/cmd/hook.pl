@@ -321,22 +321,16 @@ sub _surely_main {
     return (grep { defined $_->{agent_id} } _open_mod()) ? 0 : 1;
 }
 
-# The text native-plus adds to Claude Code's own request, which Claude Code puts after a typed note:
-# assets/summary-instruction.txt as it is. When the user typed a note, the sentence that gives it priority
-# (the spec's `plus_note`) comes first, or with its `leave_out` on nothing is added at all. '' too when the
-# payload's instructions hold the text: the mod added it to this compaction itself (compact.ts plusText). They
-# are asked, not the mod's record: a text that did not get through is added here. A file that
-# cannot be read gives '': a plain native compaction, never the plugin's own form.
+# The text native-plus adds to Claude Code's own request: assets/summary-instruction.txt as it is. '' for a typed
+# compaction that has instructions already: a note of the user's, which the instruction would work against, or the
+# instruction itself, which the mod adds to a /compact without a note (compact.ts plusText). The payload is asked,
+# not the mod's record: a text that did not get through is added here. A file that cannot be read gives '' too:
+# a plain native compaction, never the plugin's own form.
 sub _plus_text {
     my ($p, $trigger) = @_;
-    my $text = eval { assemble::text('summary-instruction') } // return '';
     my $ci = $p->{custom_instructions};
-    return $text unless $trigger eq 'manual' && defined $ci && !ref $ci && $ci =~ /\S/;
-    (my $has = $text) =~ s/\s+\z//;
-    return '' if index($ci, $has) >= 0;
-    my $n = eval { spec::get('plus_note') };
-    return '' unless ref $n eq 'HASH' && defined $n->{first} && "$n->{leave_out}" eq 'false';
-    return "$n->{first}\n$text";
+    return '' if $trigger eq 'manual' && defined $ci && !ref $ci && $ci =~ /\S/;
+    return eval { assemble::text('summary-instruction') } // '';
 }
 
 # The newest record the mod of this very process wrote, or undef; `main`: the main session's newest.

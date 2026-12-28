@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ### Added
 
 - A new setting, `summary_form`. With `native` the plugin adds nothing to any compaction request, so the summary is Claude Code's own, and the model then gets a short note of measured facts or none. The default, `handoff`, works as before.
-- `summary_form` also takes `native-plus`: as `native`, plus one short instruction to write every section in full and keep decisions and your rules with their reasons. A note after `/compact` gets priority over it. Without the plugin's module a subagent can get it too.
+- `summary_form` also takes `native-plus`: as `native`, plus one short instruction to write every section in full and keep decisions and your rules with their reasons. Beside a note after `/compact` it is left out. Without the plugin's module a subagent can get it too.
 - With `summary_form: native` or `native-plus` the plugin saves no summary text, only a pointer: time, trigger, length, checksum and the path of Claude Code's transcript. When Claude Code deletes that transcript, the summary is gone.
 
 ### Changed

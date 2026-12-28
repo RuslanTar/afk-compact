@@ -47,7 +47,7 @@
     "summary_form": {
       "type": "string",
       "title": "Compaction summary: whose form [default handoff]",
-      "description": "handoff (the default): the plugin asks for its own summary form at every compaction and checks what comes back. native: the plugin adds nothing to any compaction request, so the summary is Claude Code's own; the plugin saves only a pointer to Claude Code's transcript, not the text, and afterwards the model gets a few measured facts instead of the resume rules. native-plus: as native, but the request of a main conversation's compaction also gets one short instruction: write every section in full and keep decisions, rejected options and your rules together with their reasons. While rulings_pages is on, the form stays handoff.",
+      "description": "handoff (the default): the plugin asks for its own summary form at every compaction and checks what comes back. native: the plugin adds nothing to any compaction request, so the summary is Claude Code's own; the plugin saves only a pointer to Claude Code's transcript, not the text, and afterwards the model gets a few measured facts instead of the resume rules. native-plus: as native, but the request of a main conversation's compaction, unless you typed a note after /compact, also gets one short instruction: write every section in full and keep decisions, rejected options and your rules together with their reasons. While rulings_pages is on, the form stays handoff.",
       "options": [
         "handoff",
         "native",

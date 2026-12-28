@@ -642,7 +642,7 @@ type CompactNext = (e: SessionCompactInput) => Promise<SessionCompactResult>
  */
 export async function onOwnCompact(d: Deps, sid: string, e: SessionCompactInput, own: OwnCompact, next: CompactNext): Promise<SessionCompactResult> {
   const run = ownRuns.get(own) ?? { nonce: own.nonce, pref: own.pref, t0: own.t0, ...(own.prodConsent !== undefined ? { prodConsent: own.prodConsent } : {}) }
-  // a person's `/compact` with a note, taken for ours: their note has priority there too
+  // a person's `/compact` with a note, taken for ours, gets no instruction beside it either
   const r = await next(withText(e, run.native === true && own.text !== '' ? plusText(d.name, e.instructions) : own.text))
   own.result = r
   await guarded(d, sid, 'own-compact', () => settleSelf(d, sid, run, r))

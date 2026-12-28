@@ -1009,10 +1009,6 @@
     "target_room": 100000,
     "nudge_room": 52000
   },
-  "plus_note": {
-    "first": "The user typed the note above with /compact, and it has priority: wherever the note and the instruction below differ, follow the note, even where the instruction says \"never\" or \"in full\".",
-    "leave_out": false
-  },
   "alert_texts": {
     "A-01": "summary copy missing",
     "A-02": "unshaped or truncated shaped compaction",
