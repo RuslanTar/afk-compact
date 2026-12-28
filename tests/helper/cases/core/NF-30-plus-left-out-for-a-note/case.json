@@ -1,7 +1,7 @@
 {
  "id": "NF-30",
  "tz": "Etc/GMT-3",
- "note": "summary_form native-plus without the mod: a compaction with a typed note gets no text at all, every other one gets the instruction.",
+ "note": "summary_form native-plus without the mod: a compaction that comes with instructions gets no text at all, every other one gets the instruction; the record is tagged native-plus either way.",
  "steps": [
   {
    "name": "setup",
@@ -44,7 +44,20 @@
    },
    "expect": {
     "exit": 0,
-    "stdout": ""
+    "stdout": "",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "dispatch",
+      "fields": {
+       "tags": [
+        "native",
+        "native-plus"
+       ],
+       "instructions_bytes": 0
+      }
+     }
+    ]
    }
   },
   {
@@ -73,6 +86,74 @@
   {
    "name": "automatic: the instruction",
    "now": "2026-10-21T14:07:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "options": {
+    "summary_form": "native-plus"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   }
+  },
+  {
+   "name": "instructions, trigger auto: 0 bytes",
+   "now": "2026-10-21T14:10:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": "keep the SQL"
+   },
+   "options": {
+    "summary_form": "native-plus"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "instructions, trigger missing: 0 bytes",
+   "now": "2026-10-21T14:13:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "custom_instructions": "keep the SQL"
+   },
+   "options": {
+    "summary_form": "native-plus"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "automatic without any: the instruction again",
+   "now": "2026-10-21T14:16:00+03:00",
    "argv": [
     "hook",
     "PreCompact"

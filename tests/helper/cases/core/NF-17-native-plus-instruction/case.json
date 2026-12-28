@@ -90,6 +90,26 @@
    }
   },
   {
+   "name": "automatic with instructions of any origin: 0 bytes",
+   "now": "2026-10-21T14:01:02+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": "keep the SQL"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
    "name": "a typed one",
    "now": "2026-10-21T14:04:00+03:00",
    "argv": [

@@ -238,7 +238,7 @@ sub on_PreCompact {
     # the form this process's mod last kept, and a classic record says so to the hooks after it.
     my $nrec = _native_record($p);
     if ($nrec) {
-        my $text = dispatch::is_plus($nrec) && _surely_main($p) ? _plus_text($p, $trigger) : '';
+        my $text = dispatch::is_plus($nrec) && _surely_main($p) ? _plus_text($p) : '';
         rc::emit('precompact_shaped', [nonce => $nrec->{nonce}, trigger => $trigger, (length $text ? (bytes => length $text) : ())]);
         return ($text, { instructions => $d, rec_nonce => $nrec->{nonce} });
     }
@@ -321,15 +321,15 @@ sub _surely_main {
     return (grep { defined $_->{agent_id} } _open_mod()) ? 0 : 1;
 }
 
-# The text native-plus adds to Claude Code's own request: assets/summary-instruction.txt as it is. '' for a typed
-# compaction that has instructions already: a note of the user's, which the instruction would work against, or the
-# instruction itself, which the mod adds to a /compact without a note (compact.ts plusText). The payload is asked,
+# The text native-plus adds to Claude Code's own request: assets/summary-instruction.txt as it is. '' for a
+# compaction that has instructions already, whatever its trigger: a note of the user's or another plugin's text, which
+# the instruction would work against, or the instruction itself, which the mod adds to a /compact without a note (compact.ts plusText). The payload is asked,
 # not the mod's record: a text that did not get through is added here. A file that cannot be read gives '' too:
 # a plain native compaction, never the plugin's own form.
 sub _plus_text {
-    my ($p, $trigger) = @_;
+    my ($p) = @_;
     my $ci = $p->{custom_instructions};
-    return '' if $trigger eq 'manual' && defined $ci && !ref $ci && $ci =~ /\S/;
+    return '' if defined $ci && !ref $ci && $ci =~ /\S/;
     return eval { assemble::text('summary-instruction') } // '';
 }
 
@@ -360,9 +360,10 @@ sub _native_fallback {
     my $nonce = nonce::draw($sid);
     my $who = _who($p);
     my $last = _mod_last(1);
-    my $text = ($last ? dispatch::is_plus($last) : settings::plus_form(rc::settings())) && _surely_main($p) ? _plus_text($p, $trigger) : '';
+    my $plus = ($last ? dispatch::is_plus($last) : settings::plus_form(rc::settings())) && _surely_main($p);
+    my $text = $plus ? _plus_text($p) : '';
     my $bytes = _classic_record($sid, $nonce, $trigger, (defined $who && $who =~ /\A[A-Za-z0-9._-]{1,64}\z/ ? $who : 'unknown'), $text,
-                                'native', (length $text ? ('native-plus') : ()));
+                                'native', ($plus ? ('native-plus') : ()));
     rc::emit('precompact_fallback', [nonce => $nonce, trigger => $trigger, bytes => $bytes, chain => jsonc::false(), orphan => jsonc::bool($d->{found})]);
     return ($text, { instructions => $d, fallback_nonce => $nonce, rec_nonce => $nonce });
 }

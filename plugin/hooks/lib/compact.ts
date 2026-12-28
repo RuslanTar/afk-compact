@@ -202,7 +202,7 @@ export function nativeTags(d: Deps, main: boolean): Tag[] {
  * instruction, and nothing beside a typed note, which it would work against. The mod adds it only where a
  * person or the plugin runs `/compact`: Claude Code keeps the output of the classic hooks of such a
  * compaction in the conversation, where the model reads the text at every later turn. The classic hook,
- * which adds it to all others, stays silent when a typed compaction has instructions already.
+ * which adds it to all others, stays silent when a compaction has instructions already.
  */
 export function plusText(plugin: string, note: string | undefined): string {
   return note === undefined || note.trim() === '' ? assetText('summary-instruction', plugin) : ''
