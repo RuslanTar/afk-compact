@@ -993,3 +993,124 @@ test('the record cannot be read from the start of a turn to its compaction, then
   await s.advance(5 * MIN)
   expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
 })
+
+test('a person\'s message right after a turn\'s end, refused by a hook: what that end began goes by the person as they were before it, so nothing is compacted', async () => {
+  const s = sim()
+  const a = s.open('A')
+  await s.settle()
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.rest()
+  void s.prompt(a, 'stop now', 'composer', true)
+  await s.advance(HOUR)
+  expect([s.compacts.length, s.sends.length, s.broken]).toEqual([0, 0, []])
+})
+
+test('an agent\'s dialog opens while nothing waits, then the plugin reloads: a later continue waits for its answer', async () => {
+  const s = sim()
+  const a = s.open('A')
+  await s.settle()
+  s.dialog(a, 'agent-1')
+  await s.settle()
+  s.reload(a)
+  await s.settle()
+  await turn(s, a, 410000, 'task-notification')
+  await s.advance(5 * MIN)
+  expect([s.compacts.length, s.conts().length, s.op()?.kind]).toEqual([1, 0, 'continue'])
+  s.answer(a, 'agent-1')
+  await s.advance(3 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+test('the same when the record cannot be read after the reload: nothing goes out before it is known what is open', async () => {
+  const s = sim()
+  const a = s.open('A')
+  await s.settle()
+  s.dialog(a, 'agent-1')
+  await s.settle()
+  s.readFails = true
+  s.reload(a)
+  await s.settle()
+  await turn(s, a, 410000, 'task-notification')
+  await s.advance(20000)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 0, []])
+  s.readFails = false
+  await s.advance(5 * MIN)
+  expect([s.conts().length, s.op()?.kind]).toEqual([0, 'continue'])
+  s.answer(a, 'agent-1')
+  await s.advance(3 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+test('A\'s message is told late, after a later one in B: the work A began with its own is over too', async () => {
+  const s = sim()
+  const a = s.open('A')
+  const b = s.open('B')
+  await s.settle()
+  s.w.helperDown = true
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  s.w.helperDown = false
+  void s.prompt(b, 'stop now')
+  await s.only(b)
+  void s.endTurn(b, 'Stopped.', 60000)
+  await s.only(b)
+  // Within a minute the record is told of A's.
+  await s.advance(2 * MIN)
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(HOUR)
+  expect([s.rec().gen, s.compacts.length, s.sends.length, s.broken]).toEqual([2, 0, 0, []])
+})
+
+test('the record cannot be read when A\'s turn starts, and a person writes in B during it: that turn\'s work is over', async () => {
+  const s = sim()
+  const a = s.open('A')
+  const b = s.open('B')
+  await s.settle()
+  await turn(s, b, 60000)
+  s.readFails = true
+  void s.prompt(a, 'a result', 'task-notification')
+  await s.settle()
+  void s.prompt(b, 'stop now')
+  await s.settle()
+  void s.endTurn(b, 'Stopped.', 60000)
+  await s.settle()
+  s.readFails = false
+  void s.endTurn(a, 'Handled it.', 410000)
+  await s.advance(HOUR)
+  expect([s.compacts.length, s.sends.length, s.broken]).toEqual([0, 0, []])
+})
+
+test('A reloads with an agent\'s dialog open, and nothing waits there: once it is answered A says so, and B\'s continue goes out', async () => {
+  const s = sim()
+  const a = s.open('A')
+  const b = s.open('B')
+  await s.settle()
+  s.dialog(a, 'agent-1')
+  await s.settle()
+  s.reload(a)
+  await s.settle()
+  s.answer(a, 'agent-1')
+  await turn(s, b)
+  await s.advance(5 * MIN)
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['B'], []])
+})
+
+test('a background turn starts as the continue\'s last look is answered: the continue gives way', async () => {
+  const s = sim()
+  const a = await continueAt(s, 'helper auto authorise answer')
+  await s.until(a, 'prompt.read')
+  const last = s.calls[0]
+  s.hold()
+  void s.prompt(a, 'a result', 'task-notification')
+  for (let i = 0; i < 200 && !a.turn?.begun; i++) await s.step()
+  expect(a.turn?.begun).toBe(true)
+  // The turn's start waits for its first answer of the engine; the look is answered before it.
+  s.held.clear()
+  s.pick = calls => calls.find(c => c === last)
+  await s.step()
+  s.pick = calls => calls[0]
+  await s.settle()
+  expect([s.conts().length, s.broken]).toEqual([0, []])
+})
