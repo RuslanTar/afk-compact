@@ -4,7 +4,7 @@ DIR holds, at any depth, <mode>-<K>of<N>.log (a shard's run) and <mode>-<K>of<N>
 failed cases, each run again alone). Prints the counts per mode, then every case that mixed or
 native answers otherwise than perl did, with its failure lines, then the cases that fail in both.
 Exit 1 when a case differs, when a case Perl's run holds is not in mixed's, when a shard's log is
-missing or lacks the run's last line, when a run failed otherwise than by its cases, or when a mixed
+missing or lacks the run's last line, when a case is in two shards of one mode, when a run failed otherwise than by its cases, or when a mixed
 or native run made no native call."""
 import os, re, sys
 
@@ -72,6 +72,7 @@ def main(argv):
     if len(argv) != 1:
         sys.exit(__doc__)
     runs, alone, shards, calls, bad = {}, {}, {}, {}, []
+    home = {}    # (mode, a case's id): the log of the shard that ran it
     for d, _, names in sorted(os.walk(argv[0])):
         for m in filter(None, map(LOG.match, sorted(names))):
             mode, k, n = m.group(1), int(m.group(2)), int(m.group(3))
@@ -84,6 +85,10 @@ def main(argv):
             shards.setdefault(mode, []).append((k, n))
             calls[mode] = tuple(a + b for a, b in zip(calls.get(mode, (0, 0)), ran))
             bad += ["{}: {}".format(m.group(0), w) for w in wrong]
+            for i in sorted({i for _, i in got}):
+                first = home.setdefault((mode, i), m.group(0))
+                if first != m.group(0):
+                    bad.append("{}: has the case {}, which {} has too".format(m.group(0), i, first))
     for mode in ("perl", "mixed", "native"):
         got = sorted(shards.get(mode, []))
         if not got or got != [(k, got[0][1]) for k in range(1, got[0][1] + 1)]:

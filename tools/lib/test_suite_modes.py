@@ -103,6 +103,21 @@ class Compare(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("::error::perl-1of1.log: did not run to its end\n", out)
 
+    def test_a_case_in_two_shards(self):
+        """Two native shards that both ran case a, and neither b."""
+        one = NATIVE.replace("ok 2 - b # SKIP --mode native: calls status\n", "").replace("1..2", "1..1").replace("skipped 1", "skipped 0")
+        self.main()
+        os.remove(os.path.join(self.d, "native-1of1.log"))
+        for k, text in ((1, one), (2, one.replace("ok 1 - a", "ok 2 - a"))):
+            with open(os.path.join(self.d, "native-{}of2.log".format(k)), "w", encoding="utf-8") as f:
+                f.write(text)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = S.main([self.d])
+        self.assertEqual(code, 1, out.getvalue())
+        self.assertEqual([l for l in out.getvalue().splitlines() if l.startswith("::error::")],
+                         ["::error::native-2of2.log: has the case a, which native-1of2.log has too"])
+
 
 if __name__ == "__main__":
     unittest.main()
