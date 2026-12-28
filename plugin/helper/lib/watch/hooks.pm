@@ -66,7 +66,9 @@ sub _ci_nonce {
     return _nonce_ok($last) ? $last : undef;
 }
 
-# `precompact {trigger, ci_bytes, ci_has_nonce, ci_nonce, ci_foreign_header, keyset_hash}`.
+# `precompact {trigger, ci_bytes, ci_has_nonce, ci_nonce, ci_foreign_header, keyset_hash}`, and
+# `rec_nonce` when core named the dispatch record itself: a compaction that keeps Claude Code's own
+# form has no marker in its instructions to join by.
 sub pre_compact {
     my ($ctx) = @_;
     my $p = $ctx->{payload};
@@ -78,6 +80,7 @@ sub pre_compact {
         ci_has_nonce      => watch::ctx::B(defined $nonce),
         ci_nonce          => $nonce,
         ci_foreign_header => watch::ctx::B(foreign_header($ci, $ctx->{spec})),
+        (_nonce_ok($ctx->{rec_nonce}) ? (rec_nonce => $ctx->{rec_nonce}) : ()),
         keyset_hash       => _keyset_hash($ctx, $p),
     });
 }
@@ -120,6 +123,14 @@ sub _strip_frontmatter {
     return $i >= 0 ? substr($t, $i + 5) : $t;
 }
 
+# is_pointer(file text) -> 1 for a saved file that holds no summary text (lib/copies.pm is_pointer).
+sub is_pointer {
+    my ($t) = @_;
+    return 0 unless defined $t && $t =~ /\A---\n/;
+    my $i = index($t, "\n---\n", 4);
+    return $i >= 0 && substr($t, 0, $i + 1) =~ /^summary_text: "?not saved"?$/m ? 1 : 0;
+}
+
 # A saved copy's text as the summary had it: the body without frontmatter and without the ledger
 # lines the helper carried into it from the previous copy (0.1.5, frontmatter
 # `ledger_carried`; watch::shape::uncarried), so A-09 still counts what the summary itself lost.
@@ -135,26 +146,29 @@ sub copy_text {
 }
 
 # The previous summary of the same chain: the newest saved copy of this
-# session's same slot, else the newest earlier summary row in the transcript.
+# session's same slot that holds a text (a pointer has none to compare), else the newest earlier summary
+# row in the transcript.
 sub previous_summary {
     my ($ctx, $is_main, $nonce, $body, $rows) = @_;
-    my ($best, $best_t);
+    my @saved;
     for my $r (@$rows) {
         next unless ($r->{ev} // '') eq 'copy';
         next unless ($r->{result} // '') =~ /\A(?:saved|exists|late)\z/;
         my $slot = $r->{slot} // '';
         next if $is_main ? $slot ne 'main' : $slot eq 'main';
         next if defined $nonce && defined $r->{nonce} && $r->{nonce} eq $nonce;
-        my $t = watch::io::parse_iso($r->{ts}) // 0;
-        if (!defined $best_t || $t >= $best_t) { $best = $r; $best_t = $t }
+        push @saved, [ watch::io::parse_iso($r->{ts}) // 0, scalar @saved, $r ];
     }
-    if ($best) {
+    for my $s (sort { $b->[0] <=> $a->[0] || $b->[1] <=> $a->[1] } @saved) {
+        my $best = $s->[2];
         my $rel = _attributed_path($rows, $best->{id6}) // $best->{rel_path} // $best->{copy_path} // $best->{path};
         if (defined $rel && !ref $rel && $rel !~ m{(?:\A|/)\.\.(?:/|\z)}) {
             my $path = $rel =~ m{\A/} ? $rel : $ctx->{root} . '/' . $rel;
             my $t = watch::io::slurp($path, 1 << 20);
+            next if is_pointer($t);
             return (copy_text($t, $ctx->{spec}), 'copy') if defined $t;
         }
+        last;
     }
     my $tp = $ctx->{payload}{transcript_path};
     return (undef, 'none') unless defined $tp && !ref $tp && -f $tp;
@@ -243,7 +257,11 @@ sub post_compact {
     $det ||= {};
     my $body = defined $det->{normalized} ? $det->{normalized} : $text;
     my $nonce = _nonce_ok($det->{nonce}) ? $det->{nonce} : undef;
-    my $disp = ref $ctx->{dispatch} eq 'HASH' ? $ctx->{dispatch} : dispatch_record($ctx, $nonce);
+    # A summary in Claude Code's own form (the scan's `native`): its record's nonce comes from core, and
+    # nothing of the plugin's form is read in it (headings, ledger, check marks, a new shape).
+    my $native = $det->{native} ? 1 : 0;
+    my $rec_nonce = ref $ctx->{detect} eq 'HASH' && _nonce_ok($ctx->{detect}{rec_nonce}) ? $ctx->{detect}{rec_nonce} : undef;
+    my $disp = ref $ctx->{dispatch} eq 'HASH' ? $ctx->{dispatch} : dispatch_record($ctx, $rec_nonce // $nonce);
     my $scope = $det->{scope};
     my $is_main;
     if ($disp && defined $disp->{agent_id}) { $is_main = 0 }
@@ -259,12 +277,12 @@ sub post_compact {
         @stamps = watch::shape::measured_stamps($cp->{measured_block}, $ctx->{spec}) if ref $cp eq 'HASH';
     }
     my $rows = _copy_rows($ctx);
-    my ($prev, $src) = previous_summary($ctx, $is_main, $nonce, $body, $rows);
+    my ($prev, $src) = $native ? (undef, 'none') : previous_summary($ctx, $is_main, $nonce, $body, $rows);
     my $m = watch::shape::metrics(body => $body, spec => $ctx->{spec}, is_main => $is_main,
                                   measured => $measured, measured_stamps => \@stamps, prev => $prev, prev_src => $src);
     my $verdict = $det->{verdict};
     my ($fp, $fp_new);
-    if (!defined $nonce && (!defined $verdict || $verdict eq 'unshaped')) {
+    if (!$native && !defined $nonce && (!defined $verdict || $verdict eq 'unshaped')) {
         $fp = watch::shape::arm_fp($body, $ctx);
         $fp_new = $fp ? watch::io::excl_create($ctx->{watch} . "/fingerprints/$fp.seen", '') : 0;
     }
@@ -279,6 +297,7 @@ sub post_compact {
     watch::ctx::log_row($ctx, 'postcompact', {
         trigger                 => _enum($p->{trigger}, qw(manual auto)),
         nonce_found             => $nonce,
+        (defined $rec_nonce ? (rec_nonce => $rec_nonce) : ()),
         scope_found             => (defined $scope && $scope =~ /\A(?:main|sub|manual)\z/ ? $scope : undef),
         verdict                 => $verdict,
         marker_line             => $det->{marker_line},
@@ -286,10 +305,10 @@ sub post_compact {
         summary_chars           => $m->{summary_chars},
         size_band               => $m->{size_band},
         form                    => ($is_main ? 'main' : 'sub'),
-        main_headings           => _main_headings($body, $ctx->{spec}),
+        main_headings           => ($native ? 0 : _main_headings($body, $ctx->{spec})),
         section_chars           => $m->{section_chars},
         elements                => $m->{elements},
-        fabricated_check_tokens => $m->{fabricated_check_tokens},
+        fabricated_check_tokens => ($native ? 0 : $m->{fabricated_check_tokens}),
         measured                => watch::ctx::B($measured),
         measured_stamp          => $stamps[0],
         ledger                  => $m->{ledger},

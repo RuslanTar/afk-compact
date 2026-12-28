@@ -194,9 +194,12 @@ export async function logJobs(d: Deps, sid: string, lines: readonly string[]): P
   return call(d, ['log', '--sid', sid, '--stream', 'jobs', '--stdin'], HELPER_MS, lines.join('\n') + '\n')
 }
 
-/** Path of this session's newest main copy, or undefined (`none`, or a failed call). */
-export async function prevCopy(d: Deps, sid: string): Promise<string | undefined> {
-  const r = await call(d, ['prev-copy', '--sid', sid, '--actor', 'main'])
+/**
+ * Path of this session's newest main copy, or undefined (`none`, or a failed call). `text`: undefined too
+ * when that file is a pointer, which holds no summary text.
+ */
+export async function prevCopy(d: Deps, sid: string, text = false): Promise<string | undefined> {
+  const r = await call(d, ['prev-copy', '--sid', sid, '--actor', 'main', ...(text ? ['--text'] : [])])
   const p = r.stdout.trim()
   return r.ok && p !== '' && p !== 'none' ? p : undefined
 }
@@ -237,6 +240,8 @@ export type SaveResult = {
   kind: 'saved' | 'exists-match' | 'exists-differs' | 'exists-trailer' | 'refused' | 'failed'
   path: string | null
   reason: string | null
+  /** Set when the file is a pointer (no summary text in it): the transcript that has the summary, or `-`. */
+  transcript?: string
 }
 
 export type SaveArgs = {
@@ -244,13 +249,15 @@ export type SaveArgs = {
   nonce: string
   from: string
   scope: 'main' | 'sub'
+  /** The summary's form as this module asked for it: the helper goes by it, not by the dispatch record, whose write may have failed. */
+  form: 'native' | 'handoff'
   agent?: string
   tokens?: { before: number | undefined; after: number | undefined }
 }
 
-/** `save-copy --writer mod …` and its two-line answer. */
+/** `save-copy --writer mod …` and its answer: two lines, a third for a pointer. */
 export async function saveCopy(d: Deps, a: SaveArgs): Promise<SaveResult> {
-  const args = ['save-copy', '--sid', a.sid, '--nonce', a.nonce, '--from', a.from, '--writer', 'mod', '--scope', a.scope]
+  const args = ['save-copy', '--sid', a.sid, '--nonce', a.nonce, '--from', a.from, '--writer', 'mod', '--scope', a.scope, '--form', a.form]
   if (a.agent) args.push('--agent', a.agent)
   if (a.tokens && (a.tokens.before !== undefined || a.tokens.after !== undefined)) {
     args.push('--tokens', `${a.tokens.before ?? ''},${a.tokens.after ?? ''}`)
@@ -282,6 +289,8 @@ export function parseSave(r: RunResult): SaveResult {
   } else {
     out.reason = r.exitCode === null ? 'helper-missing' : 'helper-' + failClass(r)
   }
+  const pointer = /^Summary text: not saved; transcript (.+)$/.exec(lines[v ? 2 : 1] ?? '')
+  if (pointer && out.path !== null) out.transcript = pointer[1]
   return out
 }
 
@@ -298,7 +307,7 @@ export async function claim(d: Deps, sid: string, nonce: string, channel: 'promp
 }
 
 /** The claim and, for `TAKEN <channel>`, the channel that holds it (null when not given). */
-export async function claimBy(d: Deps, sid: string, nonce: string, channel: 'prompt.context' | 'prompt.submit'): Promise<{ result: ClaimResult; by: string | null }> {
+export async function claimBy(d: Deps, sid: string, nonce: string, channel: 'prompt.context' | 'prompt.submit' | 'none'): Promise<{ result: ClaimResult; by: string | null }> {
   const r = await call(d, ['claim', '--sid', sid, '--nonce', nonce, '--channel', channel])
   const s = r.stdout.trim()
   if (r.ok && s === 'CLAIMED') return { result: 'CLAIMED', by: channel }
@@ -324,6 +333,16 @@ export async function measure(d: Deps, sid: string, nonce?: string, timeoutMs = 
   const args = ['measure', '--sid', sid, '--compact', ...(nonce ? ['--nonce', nonce] : []), ...(copy !== undefined && copy !== '' ? ['--copy=' + copy] : []),
     ...(budgetMs !== undefined && budgetMs > 0 ? ['--budget-ms', String(Math.floor(budgetMs))] : [])]
   const r = await call(d, args, timeoutMs)
+  return r.ok ? r.stdout.replace(/\s+$/, '') : undefined
+}
+
+/**
+ * The facts lines after a compaction that kept Claude Code's own form (`measure --compact --facts`),
+ * '' when none applies, or undefined for a failed call. `budgetMs` as for `measure`.
+ */
+export async function measureFacts(d: Deps, sid: string, nonce?: string, timeoutMs = CHECKPOINT_MS, budgetMs?: number): Promise<string | undefined> {
+  const r = await call(d, ['measure', '--sid', sid, '--compact', '--facts', ...(nonce ? ['--nonce', nonce] : []),
+    ...(budgetMs !== undefined && budgetMs > 0 ? ['--budget-ms', String(Math.floor(budgetMs))] : [])], timeoutMs)
   return r.ok ? r.stdout.replace(/\s+$/, '') : undefined
 }
 

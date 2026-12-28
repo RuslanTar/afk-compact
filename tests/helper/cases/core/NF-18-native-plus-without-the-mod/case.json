@@ -1,0 +1,267 @@
+{
+ "id": "NF-18",
+ "tz": "Etc/GMT-3",
+ "note": "summary_form native-plus with the classic hooks alone, and in status.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "mkdir": "$TMP/proj/subagents"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "automatic: the instruction, a classic record tagged so",
+   "now": "2026-10-21T14:01:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "dispatch",
+      "fields": {
+       "channel": "classic",
+       "tags": [
+        "native",
+        "native-plus"
+       ],
+       "instructions_bytes": 366
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_fallback",
+      "fields": {
+       "bytes": 366
+      }
+     }
+    ]
+   },
+   "options": {
+    "summary_form": "native-plus"
+   }
+  },
+  {
+   "name": "typed with a note: 0 bytes",
+   "now": "2026-10-21T14:04:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": "keep the SQL"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   },
+   "options": {
+    "summary_form": "native-plus"
+   }
+  },
+  {
+   "name": "the mod's record is missing, but its text is in the payload: 0 bytes",
+   "now": "2026-10-21T14:05:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   },
+   "options": {
+    "summary_form": "native-plus"
+   }
+  },
+  {
+   "name": "typed without a note: the instruction",
+   "now": "2026-10-21T14:05:30+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   },
+   "options": {
+    "summary_form": "native-plus"
+   }
+  },
+  {
+   "name": "a subagent: 0 bytes",
+   "now": "2026-10-21T14:07:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null,
+    "agent_id": "a5c0ffee0a1b2c3d4"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "dispatch",
+      "fields": {
+       "tags": [
+        "native"
+       ],
+       "agent_id": "a5c0ffee0a1b2c3d4"
+      }
+     }
+    ]
+   },
+   "options": {
+    "summary_form": "native-plus"
+   }
+  },
+  {
+   "name": "setting native: 0 bytes",
+   "now": "2026-10-21T14:10:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   },
+   "options": {
+    "summary_form": "native"
+   }
+  },
+  {
+   "name": "rulings_pages on: the plugin's form",
+   "now": "2026-10-21T14:13:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "plugin asks for this form"
+    ]
+   },
+   "options": {
+    "summary_form": "native-plus",
+    "rulings_pages": true
+   }
+  },
+  {
+   "name": "status names the form",
+   "now": "2026-10-21T14:14:00+03:00",
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "options": {
+    "summary_form": " Native-Plus ",
+    "rulings_pages": false
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^summary form: native-plus \\(Claude Code's own request, plus one added instruction\\)$"
+    ],
+    "stdout_lacks": [
+     "^note: summary_form"
+    ]
+   }
+  },
+  {
+   "name": "status with rulings_pages on",
+   "now": "2026-10-21T14:14:10+03:00",
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "options": {
+    "summary_form": "native-plus",
+    "rulings_pages": true
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^summary form: handoff \\(summary_form is native-plus, but rulings_pages is on"
+    ]
+   }
+  }
+ ]
+}

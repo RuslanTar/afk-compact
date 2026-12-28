@@ -508,6 +508,8 @@ export function showsDigest(l: Lane): boolean {
   return l !== 'working'
 }
 
+/** The heading of a measure's in-flight rows (measure.pm `inflight_lines`; `facts`, after a native summary). */
+const INFLIGHT_HEAD = /^(?:In flight|Running when the last turn ended)\b/
 /** The in-flight rows of a measure (`In flight (sidecar …):`, measure.pm `inflight_lines`): id, type, status. */
 const INFLIGHT_ROW = /^\s+(\S+) · ([^·]+?) · (\S+)/
 /**
@@ -524,7 +526,7 @@ export function measuredRunning(remeasure: string | undefined): string[] {
   const out: string[] = []
   let inside = false
   for (const line of (remeasure ?? '').split('\n')) {
-    if (/^In flight\b/.test(line)) {
+    if (INFLIGHT_HEAD.test(line)) {
       inside = true
       continue
     }
@@ -553,7 +555,7 @@ export function endedRows(remeasure: string, ended: ReadonlySet<string>): string
   if (ended.size === 0) return remeasure
   let inside = false
   return remeasure.split('\n').map(line => {
-    if (/^In flight\b/.test(line)) {
+    if (INFLIGHT_HEAD.test(line)) {
       inside = true
       return line
     }

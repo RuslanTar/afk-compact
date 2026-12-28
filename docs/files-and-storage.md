@@ -23,9 +23,37 @@ Everything the plugin writes, with the default paths. It deletes none of it on i
 
 Subagent copies may be renamed. When the agent of a subagent copy is not known at save time, the copy is saved as `sub-unknown`. Once a later turn-end check finds the agent in its transcript, the copy gets a new name with `-a<agent id>` (its first 8 characters) in the same folder: the text stays byte for byte the same, the frontmatter gains the agent id and the old name (`renamed_from`), and the old name is removed only after the new file has been checked. A path you noted before the rename still resolves, because both names end in the same id.
 
+## Pointers: files without the summary text
+
+The plugin keeps the text of a summary only when it is provably in the plugin's own form: its first lines hold the plugin's marker, with the id of a compaction for which the plugin asked for that form. Claude Code's own summaries list all your messages, and nothing marks reliably where that list stands. So for every other summary the file is a pointer: with `summary_form: native` or `native-plus`, after a compaction the plugin did not shape, and when the model left the marker out.
+
+A pointer has the name, place and header of a summary copy, and no text of the summary. Its header says `summary_text: not saved` and has the session id, the compaction's id (`nonce`, when there is one), the time (`date`), what started it (`trigger`), the `verdict`, the length in characters (`summary_chars`) and SHA-256 (`summary_sha256`) of the full summary, and the transcript (`transcript_path`). The lines below the header say where the full summary is and what the two numbers are taken over.
+
+- **To check a pointer**, or to find its summary among several in one transcript, compare its checksum with this command's output. It takes each summary row's text below Claude Code's opening lines (down to `Summary:`, when that line is there) and above its closing lines (`If you need specific details ...`), drops blank lines at both ends, ends it with one newline (an empty summary stays empty), and prints the SHA-256, the length and the row's time. Put the pointer's `transcript_path` in place of `TRANSCRIPT`:
+
+  ```
+  python3 -c '
+  import hashlib, json, re, sys
+  opening = r"(?:[ \t]*\n|This session is being continued[^\n]*\n|<[\w-]+/>[ \t]*\n(?:[^\n<][^\n]*\n)?|<(system-reminder|tools-used-before-summary)>.*?</\1>[ \t]*\n|[ \t]*Summary:[ \t]*\n)*"
+  for line in open(sys.argv[1], encoding="utf-8"):
+      row = json.loads(line)
+      if not row.get("isCompactSummary"): continue
+      text = row["message"]["content"]
+      if not isinstance(text, str): text = "".join(p.get("text", "") for p in text)
+      text = text.replace("\r\n", "\n").rsplit("\n\nIf you need specific details", 1)[0] + "\n"
+      text = re.sub(r"\n\s*\Z", "\n", re.sub(opening, "", text, count=1, flags=re.S))
+      print(hashlib.sha256(text.encode()).hexdigest(), len(text), row.get("timestamp"))
+  ' TRANSCRIPT
+  ```
+
+- **What you lose.** The full summary is only in Claude Code's transcript. When Claude Code deletes that file, the summary is gone, and the pointer does not bring it back. With the default form this holds for a summary that came back without the plugin's marker.
+- **What reads it.** `/afk-compact:status` counts pointers and names the transcript; `/afk-compact:resume` names the transcript and the newest file that has a text. When the newest file is a pointer, the next compaction request names no earlier copy at all, not even an older one that has its text: that one is out of date, and the conversation itself holds the newest summary. This is intended. The rulings pages take nothing from a pointer.
+- **Two pointers for one summary** can occur when nothing proves that two hooks saw the same compaction: for example when the main conversation and a subagent compact at the same time and Claude Code adds a note of its own to the installed summary, so that the checksums differ.
+- **Copies saved before an upgrade** stay as they are, with their text. Remove them yourself if you do not want them.
+
 ## Kept mismatches
 
-The raw summary text handed between hooks (under `pending/`) is removed once a copy holds it. If it differs from the saved copy, and the difference is more than lines after the copy's own end, it is kept as `pending/<id>.post.mismatch.md` or `pending/<id>.mod.mismatch.md`, redacted like a copy, with a `.mismatch.json` beside it that holds only hashes and counts, and `/afk-compact:status` counts it under `escalations:` (`copy_mismatch`; a `copy-mismatch` toast comes with it after the plugin's own step). A difference that is only such lines (Claude Code's own notes, for example) means the copy is complete: nothing is kept, no toast is shown and nothing is counted under `escalations:`; the log keeps the case as a `copy_exists` row marked `trailer`. Text that the model wrote after its summary's `</summary>` tag is not part of the copy, so a raw summary with such text is kept in the same way, without the toast and the count. The plugin deletes none of the kept files. `/afk-compact:status` counts them in every session folder, `kept mismatch stashes: <n> (redacted; the plugin never deletes them)`, and lists up to 10 paths. A raw summary that is still unsaved when its session ends is saved at that session's end (under `compact/unattributed/` when its scope cannot be established), or later by another session's hooks, which take that session's lock first.
+The raw summary text handed between hooks (under `pending/`) is removed once a copy holds it. For a summary that gets a pointer, only one line of measured facts is handed over, never its text, and no mismatch is kept. If it differs from the saved copy, and the difference is more than lines after the copy's own end, it is kept as `pending/<id>.post.mismatch.md` or `pending/<id>.mod.mismatch.md`, redacted like a copy, with a `.mismatch.json` beside it that holds only hashes and counts, and `/afk-compact:status` counts it under `escalations:` (`copy_mismatch`; a `copy-mismatch` toast comes with it after the plugin's own step). A difference that is only such lines (Claude Code's own notes, for example) means the copy is complete: nothing is kept, no toast is shown and nothing is counted under `escalations:`; the log keeps the case as a `copy_exists` row marked `trailer`. Text that the model wrote after its summary's `</summary>` tag is not part of the copy, so a raw summary with such text is kept in the same way, without the toast and the count. The plugin deletes none of the kept files. `/afk-compact:status` counts them in every session folder, `kept mismatch stashes: <n> (redacted; the plugin never deletes them)`, and lists up to 10 paths. A raw summary that is still unsaved when its session ends is saved at that session's end (under `compact/unattributed/` when its scope cannot be established), or later by another session's hooks, which take that session's lock first.
 
 ## The hooks it registers
 

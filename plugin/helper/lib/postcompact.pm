@@ -20,10 +20,11 @@ our $LATE_WINDOW_S = 600;
 sub _resolved {
     my ($sid_dir, $classic) = @_;
     my (%r, %rel);
-    for my $row (@{ rollup::rows($sid_dir) }) { $r{ $row->{nonce} } = 1 if defined $row->{nonce} }
+    for my $row (@{ rollup::rows($sid_dir) }) { $r{ $row->{nonce} } = 1 if defined $row->{nonce} && ($row->{join} // '') ne 'newest' }
     for my $row (@{ rollup::stream_rows($classic, evs => [qw(copy copy_deferred)]) }) {
         next unless ($row->{ev} // '') =~ /^(copy|copy_deferred)$/ && defined $row->{nonce};
         next if ($row->{ev} eq 'copy') && ($row->{result} // '') =~ /^failed/;
+        next if ($row->{why} // '') eq 'actor';    # the likeliest record, not a proven one: still open
         $r{ $row->{nonce} } = 1;
         push @{ $rel{ $row->{nonce} } }, $row->{rel_path}
             if $row->{ev} eq 'copy' && defined $row->{rel_path} && !ref $row->{rel_path} && $row->{rel_path} ne '';
@@ -76,14 +77,16 @@ sub _trigger {
 }
 
 # F2-2: does the summary repeat the marker of an earlier compaction of this
-# session? Yes when that marker's copy, or its unsaved stash, holds another body. Such a
-# summary is saved under a content name (h<sha5>), verdict stale, never lost.
+# session? Yes when that marker's copy, or its unsaved stash, holds another body, and when a copy was
+# saved under it and is gone (the user deleted it; a row that only puts a summary down under the nonce
+# by its time does not count: this may be the marker's own). Such a summary is
+# saved under a content name (h<sha5>), verdict stale, never lost.
 sub stale_marker {
     my (%a) = @_;
     my ($mn, $sha, $sid, $sid_dir) = @a{qw(nonce sha sid sid_dir)};
     return 0 unless defined $mn;
     my $st = util::read_file("$sid_dir/pending/" . substr($mn, 0, 6) . '.post.md');
-    if (defined $st) { return sha::hex256(detect::scan($st)->{normalized}) ne $sha ? 1 : 0 }
+    if (defined $st) { my $x = copies::stub_scan($st); return ($x ? $x->{sha256} : sha::hex256(detect::scan($st)->{normalized})) ne $sha ? 1 : 0 }
     return 0 unless $a{dispatch} && $a{resolved}{$mn};
     # The earlier copy wherever it is (RR-S21-06): the bucket can change between two
     # compactions (a pin, a branch ticket, another cwd), so the copies this session's copy
@@ -99,7 +102,7 @@ sub stale_marker {
         next unless defined $esha && ($efm->{session_id} // '') eq $sid && ($efm->{nonce} // '') eq $mn;
         return $esha ne $sha ? 1 : 0;
     }
-    return 0;
+    return @{ ($a{copy_rels} || {})->{$mn} || [] } ? 1 : 0;
 }
 
 # The boundary row of this compaction, when it is already written (S-21: usually not):
@@ -122,8 +125,9 @@ sub own_boundary {
     return $b;
 }
 
+# run(payload, sub { the actor the payload names, as dispatch::of_actor reads it })
 sub run {
-    my ($p) = @_;
+    my ($p, $actor_of) = @_;
     my $sid = rc::sid();
     my $sid_dir = rc::sid_dir() // return;
     my $watch = rc::watch();
@@ -141,25 +145,47 @@ sub run {
     my ($resolved, $copy_rels) = _resolved($sid_dir, $classic_path);
     my $closed = _mod_closed();
 
+    # A compaction that kept Claude Code's own form (dispatch tag native) is known by its record, never
+    # by a marker its summary may repeat from an earlier one: the actor's open record, else the
+    # session's newest record or, with no record of this compaction at all, this helper's setting.
+    # When the payload names no actor and more than one has an open record, the newest is only the
+    # likeliest ($unsure): it proves no scope, and no save goes by it here.
+    my $nset = settings::native_form(rc::settings());
+    my ($nrec, $unsure, $nmain);
+    if ($nset || grep { dispatch::is_native($_) } @all) {
+        my $o = dispatch::open_native(\@all, ($actor_of ? $actor_of->() : undef), done => $resolved, closed => $closed);
+        $nrec = $o->{rec};
+        ($unsure, $nmain) = (1, $o->{main}) if $nrec && !$o->{sure};
+        my $near = grep { !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} } && $_->{_epoch} >= $now - $LATE_WINDOW_S } @all;
+        if ($nrec || dispatch::is_native($all[-1]) || ($nset && !$near && !($rec && !$resolved->{ $rec->{nonce} }))) {
+            $s = detect::scan_native($text);
+            $s->{sha256} = sha::hex256($s->{normalized});
+            ($mn, $rec) = (undef, $unsure ? undef : $nrec);
+        }
+    }
+
     # A stale marker counts as no marker for the name, the dispatch and the proof (F2-2).
     my $stale = stale_marker(nonce => $mn, sha => $s->{sha256}, sid => $sid, sid_dir => $sid_dir, cwd => $cwd,
                              dispatch => $rec, resolved => $resolved, copy_rels => $copy_rels);
-    my $emn = $stale ? undef : $mn;
+    my $emn = $stale || $unsure ? undef : $nrec ? $nrec->{nonce} : $mn;
     my $erec = $stale ? undef : $rec;
     my $id6 = copies::id6($emn, $s->{sha256});
 
-    # 1. stash (0600, unique name), so reconcile can save if we die or defer; the orphan
+    # 1. stash (0600, unique name), so reconcile can save if we die or defer: the text when it is ours, else a
+    # stub of what was measured (copies::stub), so no other text is ever on disk here; the orphan
     # index marker first, so a stash left by a session that ends before it
     # is settled is found by the cross-session finish
     orphans::mark($sid);
-    eval { util::write_excl("$sid_dir/pending/$id6.post.md", $text, 0600) };
+    my $ours = !$stale && copies::ours($sid, $s, $emn);
+    eval { util::write_excl("$sid_dir/pending/$id6.post.md", ($ours ? $text : copies::stub($s)), 0600) };
 
     # 2. dispatch lookup; time join only for seat/channel/trigger, never as scope proof
     my ($tjoin) = grep { ($_->{trigger} // '') ne 'precompute' && !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} }
                          && $_->{_epoch} >= $now - 120 && $_->{_epoch} <= $now + 5 } reverse @all;
-    my $drec = $erec // $tjoin;
+    $tjoin = undef if $s->{native};
+    my $drec = $erec // $tjoin // $nrec;
     rc::note_dispatch($drec) if $drec;
-    my $join = $erec ? 'nonce' : $tjoin ? 'time' : undef;
+    my $join = $unsure ? 'newest' : $nrec ? 'record' : $erec ? 'nonce' : $tjoin ? 'time' : undef;
 
     # Scope from the proofs a hook can use: P1 (the dispatch record) and P2 (s=sub). P3
     # (boundary rows) waits for the next Stop: the row is not written yet (S-21).
@@ -174,8 +200,12 @@ sub run {
     # dispatch <= $LATE_WINDOW_S old that can still get its after-step. The newest open dispatch
     # decides: a newer classic one (a PreCompact fallback) means this compaction is the
     # classic one; a dispatch the mod logged as rejected or skipped gets no after-step.
+    # A native summary goes to the after-step of its open mod record, whatever that one's age (none
+    # comes for a precomputed one: it is saved here, or by reconcile when its actor is not certain).
     my $deferred;
-    if (!defined $emn) {
+    if ($s->{native}) {
+        $deferred = $nrec if $nrec && dispatch::is_mod($nrec) && ($nrec->{trigger} // '') ne 'precompute';
+    } elsif (!defined $emn) {
         my ($open) = grep { ($_->{trigger} // '') ne 'precompute' && !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} }
                             && $_->{_epoch} >= $now - $LATE_WINDOW_S } reverse @all;
         $deferred = $open if $open && dispatch::is_mod($open);
@@ -189,7 +219,8 @@ sub run {
             transcript => $tp, tokens => $tokens, precomputed => jsonc::bool($precomputed),
             ts => util::iso_ms($now), dispatch => ($drec ? $drec->{nonce} : undef), deferred => ($deferred ? $deferred->{nonce} : undef),
             scope_deferred => jsonc::bool($scope_deferred), stale => jsonc::bool($stale), marker => $mn,
-            join => $join)) . "\n", 0600);
+            join => $join, ($s->{native} ? (native => jsonc::true()) : ()),
+            ($unsure ? (unsure => jsonc::true(), main_nonce => ($nmain ? $nmain->{nonce} : undef)) : ()))) . "\n", 0600);
     };
     my %vc = (precomputed => $precomputed, scope => $scope);
     if (defined $mn) {
@@ -205,11 +236,11 @@ sub run {
 
     my ($save, $sweep);
     if ($deferred) {
-        rc::emit('copy_deferred', [nonce => $deferred->{nonce}, id6 => $id6, why => 'mod']);
+        rc::emit('copy_deferred', [nonce => $deferred->{nonce}, id6 => $id6, why => ($unsure ? 'actor' : 'mod')]);
         rc::emit('verdict', [nonce => undef, verdict => $verdict, verdict_source => 'postcompact',
                              marker_line => $s->{marker_line}, sentinel_from_end => $s->{sentinel_from_end}]);
     } elsif ($scope_deferred) {
-        rc::emit('copy_deferred', [nonce => ($drec ? $drec->{nonce} : $emn), id6 => $id6, why => 'scope']);
+        rc::emit('copy_deferred', [nonce => ($drec ? $drec->{nonce} : $emn), id6 => $id6, why => ($unsure ? 'actor' : 'scope')]);
     } else {
         my $lane = ref $cj eq 'HASH' ? $cj->{lane} : undef;
         if (!defined $lane && $scope eq 'main' && defined rc::val('queue_cmd') && rc::val('queue_cmd') ne '') {
@@ -254,7 +285,7 @@ sub run {
         channel => $channel, seat_state => $seat,
         verdict => $verdict, verdict_source => 'postcompact', marker_line => $s->{marker_line},
         sentinel_from_end => $s->{sentinel_from_end}, sentinel_place => $s->{sentinel_place},
-        fabricated_check_tokens => ($measured ? 0 : detect::fabricated_check_tokens($s->{normalized})),
+        fabricated_check_tokens => ($measured ? 0 : detect::check_tokens($s)),
         instructions_bytes => ($drec ? $drec->{instructions_bytes} : undef), summary_chars => $s->{chars},
         shape_class => detect::shape_class($s), pre_tokens => ($boundary ? $boundary->{pre} : undef),
         post_tokens => ($boundary ? $boundary->{post} : undef), duration_ms => ($boundary ? $boundary->{duration_ms} : undef),
@@ -282,7 +313,7 @@ sub run {
         }
     }
     return { scan => $s, verdict => $verdict, scope => $scope, seat_state => $seat, id6 => $id6, channel => $channel,
-             scope_deferred => $scope_deferred };
+             scope_deferred => $scope_deferred, ($nrec ? (rec_nonce => $nrec->{nonce}) : ()) };
 }
 
 1;

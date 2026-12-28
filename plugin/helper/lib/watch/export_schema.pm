@@ -37,7 +37,7 @@ use utf8;
 
 our $VERSION = 1;
 
-my @VERDICT = qw(ok ok-trailer ok-unclosed unshaped truncated stale scope-leak none);
+my @VERDICT = qw(ok ok-trailer ok-unclosed native unshaped truncated stale scope-leak none);
 my @TRIGGER = qw(auto manual plugin precompute unknown);
 my @CHANNEL = qw(mod-hook mod-self classic none sessionstart prompt.context prompt.submit);
 my @SEAT = qw(mod-hook mod-self classic-only none);
@@ -105,7 +105,7 @@ our %SCHEMA = (
         fabricated_check_tokens => 'int', instructions_bytes => 'int', summary_chars => 'int', shape_class => 'word',
         pre_tokens => 'num', post_tokens => 'num', duration_ms => 'num', precomputed => 'bool',
         copy => [pre => [qw(saved exists late unattributed)], [qw(failed)]], copy_path => 'slot',
-        resume => [pre => [qw(undelivered none-subagent pending)], [qw(delivered dropped)]],
+        resume => [pre => [qw(undelivered none-subagent none-empty pending)], [qw(delivered dropped)]],
         checkpoint_ms => [counts => 'word'], evidence => [counts => 'word'], nudged => 'bool', continued => 'bool',
         halt => 'word', handoff_turn => [pre => [qw(none published race aborted)], [qw(failed skipped)]],
         handoff_ht => 'hash', handoff_tokens => 'num', handoff_calls => 'int', handoff_result_chars => 'int',
@@ -127,7 +127,7 @@ our %SCHEMA = (
     },
     precompact => {
         trigger => [enum => qw(auto manual)], ci_bytes => 'int', ci_has_nonce => 'bool', ci_nonce => 'nonce',
-        ci_foreign_header => 'bool', keyset_hash => 'hex8',
+        ci_foreign_header => 'bool', keyset_hash => 'hex8', rec_nonce => 'nonce',
     },
     # 0.1.7: a plugin compaction's plan-window shares before and after it, by window kind
     compacted => {
@@ -138,7 +138,7 @@ our %SCHEMA = (
         usage_src => [list => 'wsrc'], usage_age_s_before => [counts => 'word'], usage_age_s_after => [counts => 'word'],
     },
     postcompact => {
-        trigger => [enum => qw(auto manual)], nonce_found => 'nonce', scope_found => [enum => qw(main sub manual)],
+        trigger => [enum => qw(auto manual)], nonce_found => 'nonce', rec_nonce => 'nonce', scope_found => [enum => qw(main sub manual)],
         verdict => [enum => @VERDICT], marker_line => 'int', sentinel_from_end => 'int', summary_chars => 'int',
         size_band => 'word', form => [enum => qw(main sub)], main_headings => 'int',
         section_chars => [counts => 'heading'], elements => [counts => 'word'], fabricated_check_tokens => 'int',
@@ -154,12 +154,14 @@ our %SCHEMA = (
               # 0.1.5: counts of the ledger lines carried from the previous copy, changed or reused
               ledger => [obj => { carried => 'int', changed => 'int', reused => 'int' }],
               # 0.1.13: a mismatch that is only Claude Code's trailer after the sentinel
-              trailer => 'bool' },
+              trailer => 'bool',
+              # the saved file is a pointer: it holds no summary text
+              pointer => 'bool' },
     copy_attributed => { id6 => 'id6', nonce => 'nonce', from_rel => 'slot', rel_path => 'slot', actor => 'actor',
                          proof => [enum => qw(a b c slot)], seq => 'int', pre_tokens => 'num', post_tokens => 'num' },
     copy_attribution_ambiguous => { id6 => 'id6', candidates => 'int' },
     copy_attribution_failed => { id6 => 'id6', why => 'word' },
-    stash_dropped => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(redundant)], copy_rel => 'slot' },
+    stash_dropped => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(redundant pointer)], copy_rel => 'slot' },
     stash_kept => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(mismatch after-close)], redacted_n => 'int' },
     orphan_finished => { saved => 'int', kept => 'int', left => 'int' },
     # 0.1.20 (design §6.1): the measured lines the fit step cut
@@ -425,7 +427,7 @@ our %SCHEMA = (
     lane_unknown => { why => 'word' },
     layers_missing => { id6 => 'id6', trigger => [enum => @TRIGGER] },
     lock_stale => { lock => 'word', reason => 'word' },
-    measure => { bytes => 'int', ms => 'num', brief => 'bool' },
+    measure => { bytes => 'int', ms => 'num', brief => 'bool', facts => 'bool' },
     # approvals a measure found checked (handoff or summary); counts and class ids only;
     # origins: the carried ones by the origin kind of the row
     # their quote was found in
@@ -439,7 +441,7 @@ our %SCHEMA = (
     policy => { mods_managed_only => 'bool', hooks_managed_only => 'bool' },
     precompact_fallback => { nonce => 'nonce', trigger => [enum => qw(auto manual)] },
     precompact_marker_orphan => { nonce => 'nonce', trigger => [enum => qw(auto manual)] },
-    precompact_shaped => { nonce => 'nonce', trigger => [enum => qw(auto manual)] },
+    precompact_shaped => { nonce => 'nonce', trigger => [enum => qw(auto manual)], bytes => 'int' },
     precompute_dispatched => { nonce => 'nonce' },
     precompute_not_reused => { nonce => 'nonce' },
     precompute_or_failed => { nonce => 'nonce', trigger => [enum => @TRIGGER] },

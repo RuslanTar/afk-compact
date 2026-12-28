@@ -7,7 +7,7 @@ import { storeWord } from './deps'
 import type { Runtime, Tag } from './assemble'
 import { assemble } from './assemble'
 import { dispatchExists } from './compact'
-import { effective } from './config'
+import { effective, nativeForm } from './config'
 import { lastCycleOf } from './cont'
 import { HALT_REASON_TEXT, handoffPossible } from './handoff-turn'
 import { logPaths } from './helper'
@@ -60,8 +60,12 @@ export async function nudgeText(d: Deps, sid: string): Promise<string | undefine
     }
   }
   await log(d, sid, 'nudge', { tokens, askq_open: s.askOpen > 0, halt: s.halt.active, last_cycle: last })
-  return assemble(d.name, 'checkpoint-nudge', tags, runtime)
+  const text = assemble(d.name, 'checkpoint-nudge', tags, runtime)
+  return nativeForm(d.cfg) ? text.replace(HANDOFF_WORDS, '') : text
 }
+
+/** The nudge's words that name the plugin's own summary form: left out when the compaction keeps Claude Code's. */
+export const HANDOFF_WORDS = ' into a handoff summary'
 
 // A temp path starts a path: at the string's start or after whitespace, a quote, a
 // backtick, `=`, `(`, `<` or `>`, never inside a URL (`https://host/tmp/...`). `?` and `#`

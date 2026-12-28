@@ -897,7 +897,7 @@ sub clamped_keys {
 
 # The number keys the clamp moves (the mod's config.ts): a value outside the
 # manifest's min/max; a window below the window floor; handoff_turn_max_tokens outside its
-# bounds; the soft max and target over what the clamp gives for the configured window
+# bounds; the soft max and target when not what the clamp gives for the configured window
 # (watch::rules::fallback_thresholds, the watcher's copy of that clamp).
 sub _clamped {
     my ($ctx, $v) = @_;
@@ -923,7 +923,7 @@ sub _clamped {
         my %s = map { ($_ => (ref $v->{$_} ? (${ $v->{$_} } ? 'true' : 'false') : $v->{$_})) } keys %$v;
         my $t = watch::rules::fallback_thresholds(\%s, $ctx->{spec});
         if ($t && !$t->{off}) {
-            $c{compact_soft_max_tokens} = 1 if $t->{soft_max} < $soft;
+            $c{compact_soft_max_tokens} = 1 if $t->{soft_max} != $soft;
             $c{compact_target_tokens} = 1 if $t->{target} < $target;
         }
     }

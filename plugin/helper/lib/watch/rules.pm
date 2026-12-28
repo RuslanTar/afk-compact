@@ -215,8 +215,10 @@ sub _bg_slots {
 # threshold clamp over the settings when the window is configured.
 sub thresholds {
     my ($ctx, $S, $seen) = @_;
-    return { off => 1 } if rows_of($S, 'triggers_off') || rows_of($S, 'trigger_disabled_small_window');
+    # (the mod reads the window again within a session, so the newest config_effective row decides;
+    # the rows that say off count alone only without one)
     my ($cfg) = reverse rows_of($S, 'config_effective');
+    return { off => 1 } if !$cfg && (rows_of($S, 'triggers_off') || rows_of($S, 'trigger_disabled_small_window'));
     # A disabled row has null thresholds and the computed values in
     # soft_max_raw / target_raw, which are never thresholds (they can be negative): off.
     return { off => 1, why => $cfg->{disabled} }
@@ -239,10 +241,49 @@ sub thresholds {
     return fallback_thresholds($ctx->{settings}, $ctx->{spec}, $ccw);
 }
 
-# cc_compact_window(ctx) -> the window Claude Code's `autoCompactWindow` setting names (0.1.4, the
-# watcher's copy of the mod's compactWindowSetting/settingWindow, plugin/hooks/lib/deps.ts and
-# config.ts): the merged settings, read from the files Claude Code merges them from, the later one
-# winning: <config dir>/settings.json (CLAUDE_CONFIG_DIR, else ~/.claude), the project's
+# _canonical_model(id) -> the name a `modelSettings` key has for this model id: without `[1m]`, a date, or a
+# Bedrock or Vertex spelling (config.ts canonicalModel).
+sub _canonical_model {
+    my $m = lc $_[0];
+    $m =~ s/\A\s+|\s+\z//g;
+    $m =~ s{\A.*/}{}s;
+    $m =~ s/\A.*anthropic\.//s;
+    $m =~ s/\[[^\]]*\]\z//;
+    $m =~ s/\@.*\z//s;
+    $m =~ s/-v[0-9]+(?::[0-9]+)?\z//;
+    $m =~ s/-[0-9]{8}\z//;
+    return $m;
+}
+
+# _reply_model(ctx) -> the model of the newest main reply in the transcript's last 1 MB, or undef.
+sub _reply_model {
+    my ($ctx) = @_;
+    my $tp = ref $ctx->{payload} eq 'HASH' ? $ctx->{payload}{transcript_path} : undef;
+    return undef unless defined $tp && !ref $tp && $tp ne '' && -f $tp;
+    my $max = 1 << 20;
+    my $size = -s $tp;
+    open(my $fh, '<:raw', $tp) or return undef;
+    seek($fh, $size > $max ? $size - $max : 0, 0) or return undef;
+    my @l = <$fh>;
+    close $fh;
+    for my $l (reverse @l) {
+        next unless index($l, '"assistant"') >= 0 && index($l, '"model"') >= 0;
+        my $j = eval { watch::json::decode($l) };
+        next unless ref $j eq 'HASH' && ($j->{type} // '') eq 'assistant' && ref $j->{message} eq 'HASH';
+        my $side = $j->{isSidechain};
+        next if ref $side eq 'SCALAR' ? $$side : $side;
+        my $m = $j->{message}{model};
+        return $m if defined $m && !ref $m && $m =~ /\A[^<\s]/;
+    }
+    return undef;
+}
+
+# cc_compact_window(ctx) -> the window Claude Code's `autoCompactWindow` setting names for the running model
+# (0.1.4, the watcher's copy of the mod's windowSetting/settingWindow, plugin/hooks/lib/config.ts), in Claude
+# Code's order: the highest file that names one decides, and in one file `modelSettings.<model>` (where
+# /autocompact saves) comes before the top-level value; `auto` there names none. The model is the newest
+# main reply's (_reply_model); while it is not known and a file has a value for some model: undef. The files, the
+# later one the higher: <config dir>/settings.json (CLAUDE_CONFIG_DIR, else ~/.claude), the project's
 # .claude/settings.json and .claude/settings.local.json (the project root Claude Code reads them
 # from, CLAUDE_PROJECT_DIR, else the payload's cwd), then the managed settings file. A JSON number
 # above 0 counts, floored at the clamp's window_floor (100,000). The mod also caps it at the model's
@@ -260,16 +301,24 @@ sub cc_compact_window {
                 : '/etc/claude-code/managed-settings.json';
     my @files = ((defined $cd ? "$cd/settings.json" : ()),
                  (defined $proj && length $proj ? ("$proj/.claude/settings.json", "$proj/.claude/settings.local.json") : ()), $managed);
-    my $v;
-    for my $p (@files) {
+    my ($v, $model, $asked);
+    for my $p (reverse @files) {
         my $raw = watch::io::slurp($p, 1 << 20);
         next unless defined $raw && index($raw, 'autoCompactWindow') >= 0;
         my $j = eval { watch::json::decode($raw) };
-        next unless ref $j eq 'HASH' && exists $j->{autoCompactWindow};
-        my $x = $j->{autoCompactWindow};
-        # a JSON number (a quoted "800000" is not one, as for the mod), above 0
-        my $num = defined $x && !ref $x && $raw =~ /"autoCompactWindow"\s*:\s*-?[0-9]/ && $x =~ /\A[0-9]+(?:\.[0-9]+)?(?:[eE][+]?[0-9]+)?\z/ && $x > 0;
+        next unless ref $j eq 'HASH';
+        my $per = ref $j->{modelSettings} eq 'HASH' ? $j->{modelSettings} : {};
+        my %own = map { ($_ => $per->{$_}{autoCompactWindow}) } grep { ref $per->{$_} eq 'HASH' && exists $per->{$_}{autoCompactWindow} } keys %$per;
+        $model = _reply_model($ctx) if %own && !$asked++;
+        last if %own && !defined $model;
+        my ($k) = defined $model ? grep { exists $own{$_} } $model, _canonical_model($model) : ();
+        next unless defined $k || exists $j->{autoCompactWindow};
+        my $x = defined $k ? $own{$k} : $j->{autoCompactWindow};
+        # a JSON number above 0 (a quoted "800000" or a true, which reads as 1 here, is not one, as for the mod)
+        my $num = defined $x && !ref $x && $x =~ /\A[0-9]+(?:\.[0-9]+)?(?:[eE][+]?[0-9]+)?\z/ && $x > 0
+                  && grep { $_ == $x } $raw =~ /"autoCompactWindow"\s*:\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+]?[0-9]+)?)/g;
         $v = $num ? $x : undef;
+        last;
     }
     my $floor = clamp_constants($ctx->{spec})->{window_floor};
     return $ctx->{_cc_window} = defined $v ? ($v < $floor ? $floor : int $v) : undef;
@@ -280,7 +329,8 @@ sub cc_compact_window {
 # the built-in value, which equals the mod's config.ts constant.
 our %CLAMP = (native_offset => 33000, min_target => 120000, reserve_base => 52000,
               reserve_no_handoff => 100000, window_floor => 100000, soft_ratio => 0.8,
-              target_num => 2, target_den => 3, handoff_tokens_min => 20000, handoff_tokens_max => 150000);
+              target_num => 2, target_den => 3, handoff_tokens_min => 20000, handoff_tokens_max => 150000,
+              target_room => 100000, nudge_room => 52000);
 
 sub clamp_constants {
     my ($spec) = @_;
@@ -295,11 +345,13 @@ sub clamp_constants {
 
 # Fallback: with no mod row (classic-only), the threshold clamp over
 # the settings, the same formula as the mod's clamp(): the window below the floor counts
-# as the floor; `reserve` from `handoff_turn`/`handoff_turn_max_tokens`; disabled below
-# `min_target`. `min_window` is the smallest window that stays enabled ('never' when the
+# as the floor; the target target_room and the nudge nudge_room below the native trigger; on or
+# off by its own condition (config.ts eligible: `reserve` from `handoff_turn`/`handoff_turn_max_tokens`,
+# off below `min_target`). `min_window` is the smallest window that stays enabled ('never' when the
 # configured pair alone is below the minimum). Unknown window (0): undef.
 # 0.1.4: with native_window_tokens unset, `cc_window` (Claude Code's autoCompactWindow,
 # cc_compact_window) is the window, as the mod takes it.
+our $SOFT_DEFAULT = 600000;    # compact_soft_max_tokens unset: such a nudge point holds back no target (config.ts clamp)
 sub fallback_thresholds {
     my ($s, $spec, $cc_window) = @_;
     return { off => 1, why => 'triggers-off' } if lc($s->{triggers} // 'true') eq 'false';
@@ -311,12 +363,15 @@ sub fallback_thresholds {
     my $ht = int($s->{handoff_turn_max_tokens} // 64000);
     $ht = $K->{handoff_tokens_min} if $ht < $K->{handoff_tokens_min};
     $ht = $K->{handoff_tokens_max} if $ht > $K->{handoff_tokens_max};
-    my $reserve = ($s->{handoff_turn} // 'halt') eq 'off' ? $K->{reserve_no_handoff} : $K->{reserve_base} + $ht;
+    # `off`, or `false` as /config stores it and the export writes it
+    my $reserve = ($s->{handoff_turn} // '') =~ /\A\s*(?:off|false)\s*\z/i ? $K->{reserve_no_handoff} : $K->{reserve_base} + $ht;
     my $native = $w - $K->{native_offset};
-    my $soft = _min($s->{compact_soft_max_tokens}, $native - $reserve, _floor($K->{soft_ratio} * $w));
+    my $gate = _min($s->{compact_soft_max_tokens}, $native - $reserve, _floor($K->{soft_ratio} * $w));
     my $tq = sub { _floor(($_[0] * $K->{target_num}) / $K->{target_den}) };
-    my $target = _min($s->{compact_target_tokens}, $tq->($soft));
-    # The smallest soft_max whose target reaches min_target, then the smallest window giving it.
+    my $target = _min($s->{compact_target_tokens}, $native - $K->{target_room});
+    $target = _min($target, $s->{compact_soft_max_tokens}) if $s->{compact_soft_max_tokens} != $SOFT_DEFAULT;
+    my $soft = _max($target, _min($s->{compact_soft_max_tokens}, $native - $K->{nudge_room}));
+    # The smallest $gate that reaches min_target, then the smallest window giving it.
     # Integer steps from a close start, with the same float expressions as the clamp.
     my $s0 = _ceil(($K->{min_target} * $K->{target_den}) / $K->{target_num});
     $s0-- while $s0 > 0 && $tq->($s0 - 1) >= $K->{min_target};
@@ -327,7 +382,7 @@ sub fallback_thresholds {
     my $min_window = ($s->{compact_soft_max_tokens} >= $s0 && $s->{compact_target_tokens} >= $K->{min_target})
         ? _max($s0 + $K->{native_offset} + $reserve, $w0, $K->{window_floor}) : 'never';
     return { off => 1, why => 'trigger-disabled-small-window', window => $w, min_window => $min_window,
-             soft_max_raw => $soft, target_raw => $target } if $target < $K->{min_target};
+             soft_max_raw => $soft, target_raw => $target } if _min($s->{compact_target_tokens}, $tq->($gate)) < $K->{min_target};
     return { target => $target, soft_max => $soft, window => $w, native => $native, min_window => $min_window };
 }
 
@@ -359,9 +414,19 @@ sub build_compactions {
     my @pre = rows_of($S, 'precompact');
     my @out;
     my $find_disp = sub {
-        my ($P, $ref_t, $want_pre) = @_;
+        my ($P, $ref_t, $want_pre, $ba) = @_;
         if ($P && defined $P->{nonce_found} && $S->{disp}{ $P->{nonce_found} }) {
             return ($S->{disp}{ $P->{nonce_found} }, 'nonce');
+        }
+        # a compaction that kept Claude Code's own form: core named its record, however long it ran. With
+        # two under way and a payload that names no actor that is only the likeliest one: a boundary row of
+        # another actor takes that actor's newest record not joined yet, or none.
+        if (my $D = $P && defined $P->{rec_nonce} && !ref $P->{rec_nonce} ? $S->{disp}{ $P->{rec_nonce} } : undef) {
+            # (a record of the hook's own for a payload that named no actor can be any actor's)
+            my $of = sub { my ($r) = @_; return !defined $ba || ($r->{actor} // '') eq 'unknown' || ($r->{agent_id} // 'main') eq $ba ? 1 : 0 };
+            return ($D, 'record') if $of->($D);
+            my ($own) = sort { _t($b) <=> _t($a) } grep { $of->($_) && !$jd{ $_->{nonce} } && defined _t($_) && _t($_) <= ($ref_t // _t($P)) + 1 } @{ $S->{disp_list} };
+            return $own ? ($own, 'record') : (undef, undef);
         }
         if ($P && defined _t($P)) {
             for my $Q (reverse @pre) {
@@ -420,7 +485,7 @@ sub build_compactions {
             $D = defined $po->{n} ? $S->{disp}{ $po->{n} } : undef;
             $join = $D ? $po->{j} : undef;
         } else {
-            ($D, $join) = $find_disp->($P, $ref_t, $B && ${ $B->{precomputed} });
+            ($D, $join) = $find_disp->($P, $ref_t, $B && ${ $B->{precomputed} }, $B ? $B->{actor} : undef);
             $jd{ $D->{nonce} } = 1 if $D;
         }
         $jp{ _pkey($P) } = 1 if $P;
@@ -509,7 +574,8 @@ sub _derive {
     $C->{channel} = $D ? $D->{channel} : ($P ? 'none' : undef);
     # Verdict, with what the sweep adds: precomputed and attribution.
     my $v = $P ? $P->{verdict} : undef;
-    if ($B && ${ $B->{precomputed} }) { $v = 'stale' }
+    if (($v // '') eq 'native') { }    # not the plugin's form: nothing in it to read again
+    elsif ($B && ${ $B->{precomputed} }) { $v = 'stale' }
     elsif ($P && $actor ne 'main' && $actor ne 'unattributed') {
         $v = 'scope-leak' if ($P->{scope_found} // '') eq 'main'
                           || (($P->{main_headings} // 0) > 0 && ($P->{scope_found} // '') ne 'sub');
@@ -770,7 +836,7 @@ sub evaluate {
             if (!@inj && _idle_dispatch($D) && _block_waits($ctx, $c->{nonce})) {
                 push @$held, $a23 unless grep { $_->{nonce} eq $c->{nonce} } @$held;
             } else {
-                _a23($R, $a23, \@inj, watch::spec::ok_verdicts($ctx->{spec}));
+                _a23($R, $a23, \@inj, watch::spec::healthy_verdicts($ctx->{spec}));
             }
         }
         if ($c->{main} && ($c->{mod_off} || ($P && ($c->{channel} // '') eq 'none'))) {
@@ -862,7 +928,7 @@ sub _a23_held {
         tick($ctx);
         my @inj = _injects($S, $h->{nonce});
         if (!@inj && _block_waits($ctx, $h->{nonce})) { push @keep, $h; next }
-        _a23($R, $h, \@inj, watch::spec::ok_verdicts($ctx->{spec}));
+        _a23($R, $h, \@inj, watch::spec::healthy_verdicts($ctx->{spec}));
     }
     return \@keep;
 }
@@ -1051,7 +1117,7 @@ sub idle_compaction {
 
 sub _event_rules {
     my ($ctx, $S, $ex, $sess, $events, $C) = @_;
-    my $okv = watch::spec::ok_verdicts($ctx->{spec});
+    my $okv = watch::spec::healthy_verdicts($ctx->{spec});
     my $R = sub { watch::alerts::raise($ctx, $ex, @_) };
     my $vh = $sess->{vh} || [];
     # A-12: an outward call after a boundary or a manual resume is consented
@@ -1273,7 +1339,10 @@ sub _session_rules {
         my $later = grep { $paired{$_} } ($i + 1 .. $#pre);
         next unless $later || $now - _t($pre[$i]) > 900;
         my $q = $pre[$i];
-        my $n = $q->{ci_nonce};
+        # A record the hook wrote itself says no more than the hook's own trigger: Claude Code runs
+        # PreCompact for a summary it only precomputes too. Only the mod's names what it is for.
+        my $rec = defined $q->{rec_nonce} && !ref $q->{rec_nonce} ? $disp->{ $q->{rec_nonce} } : undef;
+        my $n = $q->{ci_nonce} // ($rec && ($rec->{channel} // '') =~ /\Amod-/ ? $q->{rec_nonce} : undef);
         my $d = defined $n ? $disp->{$n} : undef;
         my $counts = ($q->{trigger} // '') eq 'manual' || ($d && !$excluded->($d));
         if ($counts) {

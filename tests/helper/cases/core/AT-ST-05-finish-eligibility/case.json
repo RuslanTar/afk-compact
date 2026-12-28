@@ -65,7 +65,7 @@
      {"path": "$WATCH/$F5/pending/*.post.md", "count": 1}, {"path": "$WATCH/.orphans/$F5", "count": 1},
      {"path": "$WATCH/$C5/pending/*.post.md", "count": 0}, {"path": "$WATCH/.orphans/$C5", "count": 0},
      {"path": "$WATCH/$B5/pending/*.post.md", "count": 1}, {"path": "$WATCH/$D5/pending/*.post.md", "count": 1},
-     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["BODYC"]}
+     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["^summary_text: not saved$"], "lacks": ["BODYC"]}
     ],
     "rows": [{"file": "$WATCH/$SID.classic.jsonl", "ev": "orphan_finished", "count": 1, "fields": {"sid": "$C5"}}],
     "rows_absent": [{"file": "$WATCH/$F5.classic.jsonl", "ev": "copy"}]}}

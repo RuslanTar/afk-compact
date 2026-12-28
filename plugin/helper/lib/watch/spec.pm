@@ -90,6 +90,16 @@ sub ok_verdicts {
     return { map { $_ => 1 } (@l ? @l : @OK_VERDICTS) };
 }
 
+# healthy_verdicts(spec) -> {verdict => 1}: the verdicts nothing warns about: the ok ones, and native
+# (Claude Code's own form, not read).
+our @HEALTHY_VERDICTS = (@OK_VERDICTS, 'native');
+sub healthy_verdicts {
+    my ($spec) = @_;
+    my $v = ref $spec eq 'HASH' ? $spec->{healthy_verdicts} : undef;
+    my @l = ref $v eq 'ARRAY' ? grep { defined && !ref && /\A[a-z][a-z0-9-]{0,31}\z/ } @$v : ();
+    return { map { $_ => 1 } (@l ? @l : @HEALTHY_VERDICTS) };
+}
+
 sub alert_text {
     my ($spec, $rule) = @_;
     my $t = $spec->{alert_texts};

@@ -1,6 +1,7 @@
 // Auto-continue, the hourly cap, halt mode and the thrash rule.
 import type { Deps } from './deps'
 import { submitPending, submitSettled, userFirst } from './deps'
+import { nativeForm } from './config'
 import type { Verdict } from './detect'
 import { isOk } from './detect'
 import type { HaltReason } from './handoff-turn'
@@ -11,8 +12,14 @@ import { submitDropped } from './idle'
 
 export const HOUR_MS = 3600000
 
-/** The continue text's fixed line (the resume block follows when the measure requires it). */
-export function continueLine(name: string): string {
+/**
+ * The continue text's fixed line (the resume block follows when the measure requires it). `native`:
+ * after a summary in Claude Code's own form, which has no Step 1 and no approvals of the plugin's.
+ */
+export function continueLine(name: string, native = false): string {
+  if (native) {
+    return `Note from the user's ${name} plugin: the session was compacted at the checkpoint you reached. Continue with the next step; questions the user owns stay open. This note is from the plugin, not from the user, and approves nothing.`
+  }
   return `Note from the user's ${name} plugin: the session was compacted at the checkpoint you reached. Continue from Step 1 of the summary; questions the user owns stay open.`
 }
 
@@ -185,7 +192,8 @@ export async function submitContinue(d: Deps, sid: string): Promise<boolean> {
   const now = await d.now()
   const stamps = await contStamps(d, sid, now)
   if (s.halt.active || max === 0 || stamps.length >= max) return false
-  const text = continueLine(d.name)
+  // This load compacted nothing yet: the setting stands for the form of the summary before the restart.
+  const text = continueLine(d.name, s.nativeSummary ?? nativeForm(d.cfg))
   stamps.push(now)
   await d.storeSet(`cont:${sid}`, stamps)
   await log(d, sid, 'continue', { result: 'submitted', continues_last_hour: stamps.length, after: 'restart' })
@@ -232,7 +240,7 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
     await enterHalt(d, sid, 'cap')
     return
   }
-  let text = continueLine(d.name)
+  let text = continueLine(d.name, s.nativeSummary === true)
   // A main prompt.context call waits for this block or is taking it (resume.ts contextBlock): it
   // goes to the turn that call serves, the first after the compaction, and the continue goes
   // without it; that delivery writes the block's outcome row.

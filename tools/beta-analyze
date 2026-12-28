@@ -841,8 +841,9 @@ def render(bundles, installs, rows_in, rows_dup, rows_bad):
                 if c["channel"] in SHAPED:
                     v = word(c["verdict"])
                     pooled["verdicts"][v] = pooled["verdicts"].get(v, 0) + 1
-                    pooled["shaped"] += 1
-                    pooled["shaped_ok"] += 1 if c["verdict"] in OK_VERDICTS else 0
+                    if v != "native":   # not the plugin's own form, so not on its bar
+                        pooled["shaped"] += 1
+                        pooled["shaped_ok"] += 1 if c["verdict"] in OK_VERDICTS else 0
             for r in rs:
                 ev = ev_of(r)
                 if ev == "alert":

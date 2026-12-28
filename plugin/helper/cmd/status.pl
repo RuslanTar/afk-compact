@@ -105,6 +105,8 @@ sub run {
             next unless defined $eff->{$k};
             my $v = $eff->{$k};
             next if !ref $v && $v =~ /\A-/;    # a raw negative value is never shown
+            # the thresholds are read again within a session: a clamp of an earlier read is not this one's
+            delete $cl{$k} if ref $eff->{clamped} eq 'ARRAY' && !grep { $_ eq $k } @{ $eff->{clamped} };
             $v .= " (clamped from $cl{$k})" if exists $cl{$k};
             push @parts, "$k $v";
         }
@@ -115,25 +117,29 @@ sub run {
         my $state = ($eff->{disabled} && !$small) ? " · plugin compactions off ($eff->{disabled})" : '';
         push @out, 'thresholds: ' . join(' · ', @parts) . $state;
         push @out, small_window_line($eff->{window}, $mw) if $small;
+        push @out, planned_line($eff, $cl{target}, $cl{soft_max} // $eff->{soft_max}) unless $eff->{disabled};
     } else {
         push @out, sprintf('thresholds: no mod row yet (settings: target %s · soft max %s · min_window %s)',
                            rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
     }
-    push @out, 'triggers: off (triggers-off)' if grep { ($_->{ev} // '') eq 'triggers_off' } @$mod;
+    # the newest thresholds row says it; a triggers_off row alone counts only without one
+    push @out, 'triggers: off (triggers-off)'
+        if $eff ? ($eff->{disabled} // '') eq 'triggers-off' : grep { ($_->{ev} // '') eq 'triggers_off' } @$mod;
     my $headless = is_headless($mod);
     push @out, headless_lines($headless);
 
     # last 5 compactions
-    my $rolls = _bytes_deep(rollup::rows($d));
+    my $rolls = rollup::join_copies(_bytes_deep(rollup::rows($d)), $classic);
     my @last = @$rolls > 5 ? @$rolls[-5 .. -1] : @$rolls;
-    my $nonok = grep { defined $_->{verdict} && $_->{verdict} !~ /^ok(?:-trailer|-unclosed)?$/ } @last;
+    my $nonok = grep { defined $_->{verdict} && $_->{verdict} !~ /^(?:ok(?:-trailer|-unclosed)?|native)$/ } @last;
+    push @out, summary_form_lines($sid);
     # a kept rollup size that disagrees with the boundary row joined by nonce
     my $jc = grep { $_->{join_conflict} } @$rolls;
     push @out, sprintf('compactions: %d in this session; last %d (%d not ok)%s:', scalar @$rolls, scalar @last, $nonok,
                        ($jc ? " · join_conflict $jc" : ''));
     for my $r (reverse @last) {
-        push @out, sprintf('  %s · %s · %s · %s · %s · copy %s', $r->{ts} // '-', $r->{actor} // '-', $r->{seat_state} // '-',
-                           $r->{trigger} // '-', $r->{verdict} // '-',
+        push @out, sprintf('  %s · %s · %s · %s · %s · %s %s', $r->{ts} // '-', $r->{actor} // '-', $r->{seat_state} // '-',
+                           $r->{trigger} // '-', $r->{verdict} // '-', ($r->{pointer} ? 'pointer' : 'copy'),
                            defined $r->{copy_path} ? util::abbrev(rc::root() . "/" . util::fsb($r->{copy_path})) : ($r->{copy} // 'none'));
     }
 
@@ -174,6 +180,31 @@ sub run {
     push @out, watch_lines($sid);
     args::out(@out);
     return 0;
+}
+
+# Lines on summary_form native and native-plus only: that it is on (or that rulings_pages keeps the plugin's own form),
+# then, in any form, how many of this session's saved files are pointers (copies::is_pointer) and the
+# transcript that has their summaries (the newest one's, with how many when they name more than one).
+sub summary_form_lines {
+    my ($sid) = @_;
+    my @l;
+    my $form = rc::val('summary_form') // '';
+    if ($form =~ /\Anative(?:-plus)?\z/) {
+        push @l, settings::plus_form(rc::settings())
+            ? "summary form: native-plus (Claude Code's own request, plus one added instruction)"
+            : settings::native_form(rc::settings())
+            ? "summary form: native (Claude Code's own; the plugin adds nothing to a compaction request)"
+            : "summary form: handoff (summary_form is $form, but rulings_pages is on and needs the plugin's form)";
+    }
+    my @p = grep { copies::is_pointer($_->{fm}) } map { @{ copies::session_copies($sid, $_) } } qw(sub main);
+    if (@p) {
+        my %t = map { ($_->{fm}{transcript_path} // '' => 1) } @p;
+        my $tp = $p[-1]{fm}{transcript_path};
+        push @l, sprintf("pointers: %d saved %s no summary text; the full %s in Claude Code's transcript%s%s", scalar @p,
+                         (@p == 1 ? 'file holds' : 'files hold'), (@p == 1 ? 'summary is' : 'summaries are'),
+                         (defined $tp && $tp ne '' ? ' ' . util::abbrev($tp) : ''), (keys %t > 1 ? ' and ' . (keys(%t) - 1) . ' more' : ''));
+    }
+    return @l;
 }
 
 # version / smoke (machine-wide: <watch>/version.json)
@@ -629,7 +660,7 @@ sub _size {
 # is below min_target or compact_soft_max_tokens below soft_needed.
 our %CLAMP_FALLBACK = (native_offset => 33000, min_target => 120000, reserve_base => 52000, reserve_no_handoff => 100000,
                        window_floor => 100000, soft_ratio => 0.8, target_num => 2, target_den => 3,
-                       handoff_tokens_min => 20000, handoff_tokens_max => 150000);
+                       handoff_tokens_min => 20000, handoff_tokens_max => 150000, target_room => 100000);
 sub clamp_constants {
     my $c = spec::has('clamp') ? eval { spec::get('clamp') } : undef;
     my %k = %CLAMP_FALLBACK;
@@ -700,6 +731,22 @@ sub small_window_line {
         if $mw eq 'never';
     return defined $w ? "plugin compactions off: window $w is below $mw, the smallest for these settings"
                       : "plugin compactions off: the window is below $mw, the smallest for these settings";
+}
+
+# Why the planned compaction comes before the size set, and the window that gives it: when Claude
+# Code's own point holds it back, or a nudge point the user set (soft, as configured) does.
+sub planned_line {
+    my ($eff, $set, $soft) = @_;
+    my ($t, $n, $w) = map { defined $_ && !ref $_ && /\A\d+\z/ ? $_ : undef } @$eff{qw(target native_trigger window)};
+    return () unless defined $set && $set =~ /\A\d+\z/ && defined $t && defined $n && defined $w && $t < $set && $n <= $w;
+    my $def = eval { rc::settings()->{defaults}{compact_soft_max_tokens} } // 600000;
+    if (defined $soft && $soft =~ /\A\d+\z/ && $soft != $def && $soft < $set) {
+        return "planned compaction at $t tokens, not at the $set set: compact_soft_max_tokens is $soft, and the planned compaction never comes after a nudge point you set." if $t >= $soft;
+        $set = $soft;
+    }
+    my $room = clamp_constants()->{target_room};
+    return "planned compaction at $t tokens, not at the $set set: Claude Code compacts by itself at $n on this window, and the plugin stays "
+         . "$room below that so a long turn does not run into it. A window of about " . ($set + $room + $w - $n) . " or more gives $set.";
 }
 
 # ---------------------------------------------------------------- allow rule

@@ -5,7 +5,7 @@ import type { Deps } from './deps'
 import { claimTurn, isHuman } from './deps'
 import { cancelBoundary } from './boundary'
 import { versionCanary } from './canary'
-import { effective } from './config'
+import { effective, recheckThresholds } from './config'
 import { clearHalt, loadHalt } from './cont'
 import { onHandoffTurnStart } from './handoff-turn'
 import { handoffTurnClose } from './helper'
@@ -152,6 +152,8 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
     s.publishedSinceHuman = false
   }
   await onHandoffTurnStart(d, sid, ours, turnId, alone)
+  // Before this turn's first nudge check: a model switched since the last turn has its own window.
+  await recheckThresholds(d)
   await writeAlive(d, sid, turnId)
 }
 

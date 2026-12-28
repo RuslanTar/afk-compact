@@ -32,7 +32,7 @@
    "stdin_json": {"session_id": "$S1", "transcript_path": "$TMP/proj/$S1.jsonl", "cwd": "$TMP/work", "hook_event_name": "Stop", "stop_hook_active": false},
    "expect": {"exit": 0,
     "files": [
-     {"path": "$ROOT/work/general/compact/unattributed/*_a1a1a1.md", "count": 1, "has": ["BODYA"]},
+     {"path": "$ROOT/work/general/compact/unattributed/*_a1a1a1.md", "count": 1, "has": ["^summary_text: not saved$"], "lacks": ["BODYA"]},
      {"path": "$ROOT/work/general/compact/*.md", "count": 0},
      {"path": "$WATCH/$S1/pending/*.post.md", "count": 0}
     ],

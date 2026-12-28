@@ -1,0 +1,226 @@
+{
+ "tz": "Etc/GMT-3",
+ "options": {
+  "summary_form": "native"
+ },
+ "id": "NF-34",
+ "note": "Two compactions with records of their own are two, also when their summaries have the same text (here both empty): one pointer each.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact 1",
+   "now": "2026-10-21T14:01:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "PostCompact 1: empty",
+   "now": "2026-10-21T14:01:31+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": ""
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "Stop 1: a pointer of its own",
+   "now": "2026-10-21T14:01:59+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:01:32+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/pending/*.md",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "PreCompact 2",
+   "now": "2026-10-21T14:11:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "PostCompact 2: empty",
+   "now": "2026-10-21T14:11:31+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": ""
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "Stop 2: a pointer of its own",
+   "now": "2026-10-21T14:11:59+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:01:32+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:11:32+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*.md",
+      "count": 2,
+      "has": [
+       "^summary_text: not saved$"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/pending/*.md",
+      "count": 0
+     }
+    ]
+   }
+  }
+ ]
+}

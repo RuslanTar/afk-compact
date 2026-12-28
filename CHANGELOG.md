@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A new setting, `summary_form`. With `native` the plugin adds nothing to any compaction request, so the summary is Claude Code's own, and the model then gets a short note of measured facts or none. The default, `handoff`, works as before.
+- `summary_form` also takes `native-plus`: as `native`, plus one short instruction to write every section in full and keep decisions and your rules with their reasons. Beside a note after `/compact` it is left out. Without the plugin's module a subagent can get it too.
+- With `summary_form: native` or `native-plus` the plugin saves no summary text, only a pointer: time, trigger, length, checksum and the path of Claude Code's transcript. When Claude Code deletes that transcript, the summary is gone.
+
+### Changed
+
+- A summary that comes back without the plugin's marker is no longer saved as text, because it can list all your messages; you get a pointer to Claude Code's transcript instead. Copies already saved stay as they are.
+- `/afk-compact:status` and `/afk-compact:resume` name pointers and the transcript that has the full summary, and the line after a compaction says `pointer saved`.
+- On context windows between about 329K and 750K the planned compaction and the nudge now come later: 100,000 and 52,000 tokens below Claude Code's own compaction point, at most at your settings. On a 400K window that is 267K and 315K. Smaller windows still get neither.
+- A `compact_soft_max_tokens` you set below `compact_target_tokens` now makes the plugin compact at that size; before, it compacted at two thirds of it. With 300,000 on a 1M window that is 300K instead of 200K. Otherwise the setting no longer moves the planned compaction.
+- A `compact_soft_max_tokens` of 600,000, the default, counts as not set, also when you typed it: it does not hold back a higher `compact_target_tokens`. Set 599,999 for that.
+- A `compact_target_tokens` above 400,000 now takes effect on large windows: 600,000 on a 1M window compacts at 600K. Before, it was held at two thirds of the nudge point, 400K with the defaults.
+- With a `compact_soft_max_tokens` at or below the target, a turn that got the nudge is compacted without the extra handoff turn of `precompact_turn`.
+- When the planned compaction comes before the size you set, `/afk-compact:status` now says why and which context window gives your setting.
+
+### Fixed
+
+- The plugin now reads the context window again after a compaction, a model change or `/autocompact`, and when Claude Code reports another one; it went by the window at its start for the whole session.
+- Where Claude Code does not report its compaction window, the plugin now also follows the size that `/autocompact` saved for the current model; it saw only the setting for all models.
+- `/afk-compact:status` no longer says `triggers: off` after you turned `triggers` on again in the same session.
+- The smallest window that `/afk-compact:status` names now goes by the compaction point Claude Code reports; it could say that a window of 400,000 is below 329,000.
+- With `handoff_turn` off, the settings list and the report now mark a compaction target or nudge point that a `native_window_tokens` between 313,000 and 329,000 holds back.
+- After you delete a saved copy, a later summary that repeats its marker no longer stays as raw text in the plugin's `pending` folder; it is saved as a pointer.
+
 ## [0.1.25] - 2026-12-28
 
 afk-compact 0.1.25 no longer takes a complete summary for a cut-off one on newer Claude Code versions, which could pause auto-continue and the plugin's own compactions. Its file locks and the time limits of the commands it runs are also more reliable. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.357.

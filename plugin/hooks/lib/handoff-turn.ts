@@ -9,6 +9,7 @@
 import type { Deps, RequestUsage } from './deps'
 import { readShare, submitPending, submitSettled } from './deps'
 import type { Effective } from './config'
+import { nativeForm } from './config'
 import type { Runtime, Tag } from './assemble'
 import { assembleIf, hasAsset, hasTag } from './assemble'
 import { specValue } from './detect'
@@ -207,11 +208,12 @@ export function newTurn(reason: TurnReason, tokens: number, allowance: number, n
  * At an eligible turn-end compaction (the caller checked the turn-end guards and
  * that the turn was not nudged), with `precompact_turn: model`, the planned pre-compaction turn,
  * or undefined with one `handoff_skipped {why, reason: precompact}` row (then the normal
- * compaction runs exactly as with `code`). `code` plans nothing and logs nothing.
+ * compaction runs exactly as with `code`). `code` plans nothing and logs nothing; nor does
+ * `summary_form: native`, whose summary describes the latest activity: that would be this turn.
  */
 export async function planPrecompact(d: Deps, sid: string, eff: Effective, tokens: number): Promise<HandoffTurn | undefined> {
   const s = d.state
-  if (d.cfg.precompact_turn !== 'model') return undefined
+  if (d.cfg.precompact_turn !== 'model' || nativeForm(d.cfg)) return undefined
   const skip = async (why: string) => void (await skipped(d, sid, why, null, 'precompact'))
   if (s.askOpen > 0 || s.lastTurnAsksUser) return skip('asks-user')
   const allowance = Math.min(d.cfg.handoff_turn_max_tokens, eff.native_trigger - SPENT_MARGIN - tokens)

@@ -3,13 +3,13 @@
 // test hooks answer `$`) or with a fake Deps.
 import type { EngineInterface, PluginOptions, SessionCompactResult } from 'claude-code'
 import type { ResumePref } from './compact'
-import type { Config, Effective, Paths } from './config'
+import type { Config, Effective, WindowSeen, Paths } from './config'
 import type { HandoffTurn, HaltReason, Published } from './handoff-turn'
 import type { BgTasks, KeepWarm } from './keepwarm'
 import type { BlockArgs } from './resume'
 import type { Lane, LaneFacts, LaneResult } from './lane'
 import type { RestartEnv, RestartReport, RestartRun, RestartSetting } from './restart'
-import { optionEnv, parseOptions, paths } from './config'
+import { optionEnv, parseOptions, paths, windowSetting } from './config'
 import type { Host, Route } from './platform'
 import { ROUTE, helperArgv, isWindows, windowsHome } from './platform'
 import { launchDir } from './launch.gen'
@@ -232,8 +232,8 @@ export interface Deps {
    * undefined when it cannot be read. Read only to record it: no call of the mod names a model.
    */
   model(): Promise<string | undefined>
-  /** `$.session.compact`; rejects while a turn runs, and always in a headless session. */
-  compact(instructions: string): Promise<SessionCompactResult>
+  /** `$.session.compact`, with no argument at all when there are no instructions; rejects while a turn runs, and always in a headless session. */
+  compact(instructions?: string): Promise<SessionCompactResult>
   /**
    * `$.command.run({ command: 'compact' })`, a bare `/compact` queued as if typed, run once the
    * session is idle: a headless session's way to compact (its compaction runs only as a
@@ -296,14 +296,16 @@ export interface Deps {
    */
   promptCacheTtl(): Promise<CacheTtl | undefined>
   /**
-   * 0.1.3: the merged `autoCompactWindow` setting (the window Claude Code compacts within), read
-   * with the thresholds once per load (config.ts effective) while `native_window_tokens` is unset;
-   * undefined when unset, not a positive number, or the read throws.
+   * 0.1.3: the `autoCompactWindow` the settings name for this model (config.ts windowSetting; each
+   * source is read for itself, since the merge no longer shows which file a value is from), read
+   * with the thresholds and at a turn's start and end (config.ts recheckThresholds) while
+   * `native_window_tokens` is unset; null when it was read and is unset or not a positive number,
+   * undefined when a read throws or the model it hangs on is not known (which is no change of it).
    */
-  compactWindowSetting?(): Promise<number | undefined>
+  compactWindowSetting?(model: string | undefined): Promise<number | null | undefined>
   /**
    * 0.1.4: the compaction window from the `summary` context breakdown (CompactWindow), read
-   * with the thresholds once per load (config.ts effective) while `native_window_tokens` is unset;
+   * with the thresholds (config.ts effective) while `native_window_tokens` is unset;
    * undefined when the reply has no breakdown (an older Claude Code, no session bound), its window
    * is not a positive number, or the call throws. Then compactWindowSetting is read, as in 0.1.3.
    */
@@ -378,8 +380,18 @@ export type LoadState = {
   /** The load's one init run (alive.ts prepare): its halt mode and idle loads, and its thresholds. */
   init: { loads: Promise<unknown>; thresholds: Promise<unknown> } | undefined
   eff: Effective | undefined
-  /** The thresholds' read while it runs (config.ts effective): one read per load. */
+  /** The thresholds' read while it runs (config.ts effective): its callers share it. */
   effReading?: Promise<Effective>
+  /** Counts staleThresholds calls: a read that one of them overtook is not kept. */
+  effGen: number
+  /** The rows of the latest read of the thresholds, written after those of the read before (config.ts publish). */
+  effPublish?: Promise<void>
+  /** The window, model and setting the thresholds were read with (config.ts recheckThresholds). */
+  effSeen?: WindowSeen
+  /** What the check that made the thresholds stale had just read, for the read that follows (config.ts staleThresholds). */
+  effHint?: WindowSeen
+  /** The thresholds logged last: the same ones are not logged again. */
+  effLogged?: string
   ident: { pid: number | null; pid_lstart: string | null; watch?: string | null; restart?: RestartSetting; restartReports?: RestartReport[] } | undefined
   ccVersion: string | null
   helperMissingLogged: boolean
@@ -462,6 +474,8 @@ export type LoadState = {
   /** The session id whose resume records this load's first main turn end has closed (AT-RP-05); reset at session.end. */
   restoreClosed: string | undefined
   mainCompactions: number
+  /** The last main summary is in Claude Code's own form (undefined: none compacted in this load). */
+  nativeSummary?: boolean
   fourthToasted: boolean
   selfCallLoggedFor: Set<string>
   keysetLoggedFor: Set<string>
@@ -729,6 +743,8 @@ export type PendingResume = {
 export type OwedResume = {
   sid: string
   nonce: string
+  /** That compaction keeps Claude Code's own form (its record's tag): its instructions hold no marker. */
+  native: boolean
   /** `$.session.compact` resolved: a prompt.context call from now on is the compacted conversation's. */
   compacted: boolean
   /** That call compacted (Claude Code did not skip it): its after-step replaces a block still pending. */
@@ -800,6 +816,7 @@ export function newState(loadId: string): LoadState {
     loadId,
     init: undefined,
     eff: undefined,
+    effGen: 0,
     ident: undefined,
     ccVersion: null,
     helperMissingLogged: false,
@@ -987,7 +1004,7 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
         return undefined
       }
     },
-    compact: instructions => $.session.compact({ instructions }),
+    compact: instructions => instructions === undefined ? $.session.compact() : $.session.compact({ instructions }),
     async compactCommand() {
       const r = await $.command.run({ command: 'compact' })
       return { text: typeof r.text === 'string' && r.text.trim() !== '' ? r.text : undefined }
@@ -1120,10 +1137,10 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
         return undefined
       }
     },
-    async compactWindowSetting() {
+    async compactWindowSetting(model) {
       try {
-        const v = await $.settings.read({ key: 'autoCompactWindow' })
-        return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined
+        const sources = ['policy', 'flag', 'local', 'project', 'user'] as const
+        return windowSetting(await Promise.all(sources.map(source => $.settings.read({ source }))), model)
       } catch {
         return undefined
       }

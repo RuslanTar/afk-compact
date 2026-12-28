@@ -115,7 +115,9 @@
 #   rulings suites           a case whose id starts CH-, RH-, RL- or RP- runs its helper calls with
 #                            CLAUDE_PLUGIN_OPTION_RULINGS_PAGES=true (the setting is off by default,
 #                            verdict 8 §9) unless its text names a "rulings_pages" key; the case's
-#                            and the step's env override it (rulings_suite_on)
+#                            and the step's env override it (rulings_suite_on); before their PostCompact the
+#                            runner writes the dispatch record its marker names when there is none
+#                            (seed_dispatch), unless the step says "no_dispatch": true
 #   case "stage_overlay"   {"<path under plugin/>": "<file>"}: a staged copy with those files replaced
 #   case "plugin_at"       "<folder>": the staged copy moved there ($PLUGIN its real path, $PLUGIN_PARENT
 #                            the folder above it); setup sha_tag <text> + var: 8 hex of its sha256
@@ -131,7 +133,7 @@
 #     stdout_has / stdout_lacks (regexes, /m); stderr_has (regexes, /m); json_keys; json {dotted path: value |
 #     {re} | {null} | {len} | {len_min} | {len_plus, total} | {present} | {max_bytes}}; files
 #     has / lacks (regexes, /m), snapshot <label> (bytes and mtime) then same_bytes_as and
-#     same_mtime_as <label>; {len_plus: "<dotted path>" or a list of them, total: N}: the
+#     same_mtime_as <label>; tree_lacks (a folder: no file under it holds one of the regexes); {len_plus: "<dotted path>" or a list of them, total: N}: the
 #     list's length plus the numbers at those paths (0 when absent) is N
 # Fixture recipes (tests/fixtures/README.md), used by the AT-E cases:
 #   setup: normalized_sha <path> + var (the normalized body's sha256 into $<var>);
@@ -3141,6 +3143,23 @@ sub rulings_suite_on {
     return $id =~ /\A(?:CH|RH|RL|RP)-/ && jsonc::encode_bytes($case) !~ /"rulings_pages"\s*:/ ? 1 : 0;
 }
 
+# seed_dispatch(stdin, vars, now): a rulings suite case gives PostCompact a summary with a marker and seldom the
+# compaction's own PreCompact. The helper keeps a summary's text only when the marker's nonce has a dispatch
+# record (else the file is a pointer), so the record PreCompact's fallback writes (hook.pl _classic_record:
+# actor unknown) is put there when none is. A step with "no_dispatch": true goes without one.
+sub seed_dispatch {
+    my ($stdin, $V, $now) = @_;
+    my $p = eval { jsonc::decode($stdin // '') };
+    return unless ref $p eq 'HASH' && defined $p->{compact_summary} && !ref $p->{compact_summary} && defined $p->{session_id} && !ref $p->{session_id};
+    my ($nonce) = $p->{compact_summary} =~ /^\x{27EA}\Q$BRAND\E v1 n=([0-9a-f]{8})\b/m or return;
+    my $path = "$V->{WATCH}/$p->{session_id}/dispatch/$nonce.json";
+    return if -e $path;
+    write_text($path, jsonc::encode(jsonc::obj(v => 1, nonce => $nonce, session_id => $p->{session_id}, actor => 'unknown', agent_id => undef,
+        trigger => $p->{trigger} // 'auto', channel => 'classic', resume_pref => 'sessionstart', midturn => jsonc::false(), tags => [],
+        instructions_sha8 => '00000000', instructions_bytes => 4000, cc_version => '2.1.306', load_id => undef, pid => 424242,
+        pid_lstart => 'Tue Oct 21 09:00:00 2026', ts => iso_ago($now, 30))) . "\n", '0600');
+}
+
 sub stdin_of {
     my ($st, $V, $cdir) = @_;
     if (exists $st->{stdin_json}) { return jsonc::encode_bytes(subst_deep($st->{stdin_json}, $V)) }
@@ -3305,6 +3324,7 @@ sub invoke {
     my $cmd_head = defined $HELPER && $HELPER =~ /\Acmd=/ && !$st->{exec} ? $head[0] : undef;
     my $is_call = !$st->{exec} || helper_call(\@argv);
     my $stdin = stdin_of($st, $V, $cdir);
+    seed_dispatch($stdin, $V, $st->{now} // $case->{now}) if $V->{' rulings_on'} && !$st->{no_dispatch} && join(' ', @{ $st->{argv} || [] }) eq 'hook PostCompact';
     my @inputs = $st->{parallel_inputs} ? @{ $st->{parallel_inputs} } : ((undef) x ($st->{parallel} // 1));
     my @procs;
     my $k = 0;
@@ -9064,6 +9084,16 @@ sub check {
             # tree_snapshot <label> keeps a folder's listing (every entry's path, type, mode, size,
             # mtime and bytes) for a later step's same_tree_as <label> (state root: nothing is written
             # under the legacy root)
+            # tree_lacks [regexes]: no file under this folder holds a match in its name or its bytes
+            if (ref $f->{tree_lacks} eq 'ARRAY') {
+                my @todo = ($p);
+                while (defined(my $x = shift @todo)) {
+                    if (-d $x && !-l $x) { push @todo, map { "$x/$_" } util::list_dir($x); next }
+                    my $b = "$x\n" . (util::read_file($x) // '');
+                    utf8::decode($b);
+                    for my $re (@{ $f->{tree_lacks} }) { push @e, "$x holds /$re/" if $b =~ /$re/m }
+                }
+            }
             if (defined $f->{tree_snapshot}) { $V->{"__tree_$f->{tree_snapshot}"} = tree_sig($p) }
             if (defined $f->{same_tree_as}) {
                 my $was = $V->{"__tree_$f->{same_tree_as}"};

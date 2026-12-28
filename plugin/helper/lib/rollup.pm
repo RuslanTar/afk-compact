@@ -25,7 +25,8 @@ sub write {
 # resume_state(sid_dir, nonce, scope, channel) -> the rollup `resume` value.
 # The claim file <watch>/<sid>/resume-claimed/<nonce> decides first,
 # whatever the actor: present -> `delivered:<channel>` (on the classic path SessionStart
-# claims before PostCompact), or the claim's own `dropped:session-end`. No claim: a subagent
+# claims before PostCompact), `none-empty` for channel none (a facts block with nothing to say, not
+# sent), or the claim's own `dropped:session-end`. No claim: a subagent
 # on the classic path -> `undelivered` (its block would have come through SessionStart); a
 # subagent on the mod path -> `none-subagent` (no block is built); main -> `pending` (the
 # mod's logOutcome row settles it); scope unknown -> undef.
@@ -34,7 +35,7 @@ sub resume_state {
     my $claim = (defined $sid_dir && defined $nonce) ? util::read_file("$sid_dir/resume-claimed/$nonce") : undef;
     if (defined $claim && $claim =~ /^(\S+)/) {
         my $c = $1;
-        return $c eq 'dropped:session-end' ? $c : "delivered:$c";
+        return $c eq 'dropped:session-end' ? $c : $c eq 'none' ? 'none-empty' : "delivered:$c";
     }
     $scope //= 'unknown';
     return (($channel // '') eq 'classic' ? 'undelivered' : 'none-subagent') if $scope eq 'sub';
@@ -77,6 +78,25 @@ sub rows {
         }
     }
     return \@out;
+}
+
+# join_copies(rollup rows, `copy` rows) -> the rollup rows, each one's `copy` and `copy_path` filled from the
+# newest `copy` row of its nonce, else of its id6, when it was written before its file was saved (a save left
+# to the mod's after-step, which writes no rollup row); `pointer` 1 when that file holds no summary text.
+sub join_copies {
+    my ($rolls, $copies) = @_;
+    my %c;
+    for my $r (@$copies) {
+        next unless ($r->{ev} // '') eq 'copy' && defined $r->{result} && !ref $r->{result} && $r->{result} =~ /\A(?:saved|unattributed|late|exists)\z/;
+        for my $k (qw(nonce id6)) { $c{"$k:$r->{$k}"} = $r if defined $r->{$k} && !ref $r->{$k} && $r->{$k} ne '' }
+    }
+    for my $r (@$rolls) {
+        my ($c) = map { defined $r->{$_} && !ref $r->{$_} ? $c{"$_:$r->{$_}"} // () : () } qw(nonce id6);
+        next unless $c;
+        if (!defined $r->{copy}) { $r->{copy} = $c->{result}; $r->{copy_path} //= $c->{rel_path} }
+        $r->{pointer} = 1 if $c->{pointer} && (!defined $r->{copy_path} || $r->{copy_path} eq ($c->{rel_path} // ''));
+    }
+    return $rolls;
 }
 
 # idle_facts(drec, native) -> (idle, idle_source, idle_gap_s, mismatch) for a main compaction

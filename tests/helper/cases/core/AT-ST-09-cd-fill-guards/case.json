@@ -281,6 +281,9 @@
                {
                   "count" : 1,
                   "has" : [
+                     "^summary_text: not saved$"
+                  ],
+                  "lacks" : [
                      "UNATTRBODY"
                   ],
                   "path" : "$ROOT/work/general/compact/unattributed/*.md"

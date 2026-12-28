@@ -597,7 +597,7 @@ def self_heal_hits(target, brand):
 # 0.1.6: the on/off keys hold "true" or "false" (precompact_turn true = model, idle_handoff_turn and
 # resume_proceed true = auto).
 RULED_DEFAULTS = {"precompact_turn": "true", "idle_handoff_turn": "true", "idle_digest": "off",
-                  "idle_handoff_near_limit": "run",
+                  "idle_handoff_near_limit": "run", "summary_form": "handoff",
                   "ticket_pattern": "[A-Z][A-Z0-9]+-[0-9]+", "secret_extra_rules": "", "resume_proceed": "true",
                   "handoff_reuse_window_min": 15, "evidence_total_max_mb": 50, "watch_quota_mb": 50}
 # 0.1.2: the handoff_root and disposable_root defaults, outside ~/.claude (whose writes get
@@ -2277,7 +2277,7 @@ def model_pin_hits(target, brand):
     """AT-MG-01 over a built plugin folder: every `$.session.compact(…)`,
     `$.prompt.submit(…)` and `$.command.run(…)` under hooks/ (not *.gen.ts) passes one object
     literal with no `model`, `effort`, `fallbackModel` or `agent` key and no
-    spread; no userConfig key contains `model`."""
+    spread, or nothing at all; no userConfig key contains `model`."""
     if not _is_plugin(target):
         return []
     out = []
@@ -2295,6 +2295,9 @@ def model_pin_hits(target, brand):
                 no = src.count("\n", 0, m.start()) + 1
                 if args is None:
                     out.append((p, no, "AT-MG-01 parse", "AT-MG-01 parse: cannot read the arguments of ${}".format(m.group(1)), ""))
+                    continue
+                # No argument at all names no model (the plain compaction of summary_form native).
+                if not args.strip():
                     continue
                 # Only an object literal can be read for its keys; a variable or
                 # a call result (`$.session.compact(opts)`) could carry a model the gate never sees.

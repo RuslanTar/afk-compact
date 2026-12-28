@@ -1,0 +1,97 @@
+{
+ "id": "NF-01",
+ "tz": "Etc/GMT-3",
+ "now": "2026-10-21T14:05:12+03:00",
+ "note": "summary_form: handoff by default; native in any case and with blanks; any other value reads as handoff with a note; with rulings_pages on the form stays handoff and status says why. Nothing in status with the default.",
+ "steps": [
+  {
+   "name": "default",
+   "argv": [
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "settings.summary_form.value": "handoff",
+     "settings.summary_form.source": "default",
+     "settings.summary_form.default": "handoff"
+    }
+   }
+  },
+  {
+   "name": "default: status names no form",
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "^summary form"
+    ]
+   }
+  },
+  {
+   "name": " Native ",
+   "options": {
+    "summary_form": " Native "
+   },
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^summary form: native \\(Claude Code's own; the plugin adds nothing to a compaction request\\)$"
+    ],
+    "stdout_lacks": [
+     "^note: summary_form"
+    ]
+   }
+  },
+  {
+   "name": "rulings_pages on: handoff, with the reason",
+   "options": {
+    "summary_form": "native",
+    "rulings_pages": true
+   },
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^summary form: handoff \\(summary_form is native, but rulings_pages is on"
+    ]
+   }
+  },
+  {
+   "name": "another value: handoff, with a note",
+   "options": {
+    "summary_form": "later",
+    "rulings_pages": false
+   },
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^note: summary_form: not handoff, native or native-plus, handoff used$"
+    ],
+    "stdout_lacks": [
+     "^summary form"
+    ]
+   }
+  }
+ ]
+}

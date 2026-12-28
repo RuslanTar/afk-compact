@@ -502,7 +502,7 @@
    }
   },
   {
-   "name": "a target the clamp lowers (over two thirds of the soft max): written as given, with a note in the dry run",
+   "name": "a target over the nudge point: written as given, with a note in the dry run that the nudge point moves",
    "argv": [
     "settings",
     "set",
@@ -513,11 +513,11 @@
     "stdout_has": [
      "\\Asettings set: dry run, nothing written",
      "^  would change compact_target_tokens: default 400000 -> 5000000$",
-     "^  note: compact_target_tokens: written as given, but with these settings the plugin's clamp lowers it \\(the target to at most two thirds of the soft max, both below what the window allows\\); /$BRAND:status shows the value it uses$",
+     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$",
      "^to apply it: "
     ],
     "stdout_lacks": [
-     "compact_soft_max_tokens"
+     "note: compact_target_tokens"
     ]
    }
   },
@@ -533,7 +533,7 @@
     "exit": 0,
     "stdout_has": [
      "^  compact_target_tokens: default 400000 -> 5000000$",
-     "^  note: compact_target_tokens: written as given, but with these settings the plugin's clamp lowers it \\(the target to at most two thirds of the soft max, both below what the window allows\\); /$BRAND:status shows the value it uses$"
+     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$"
     ],
     "files": [
      {
@@ -546,7 +546,7 @@
    }
   },
   {
-   "name": "a target the clamp already lowered that the plan changes (5000000 -> 4000000): still a note",
+   "name": "the nudge point already moved before (5000000 -> 4000000): no new note",
    "argv": [
     "settings",
     "set",
@@ -555,13 +555,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^  would change compact_target_tokens: 5000000 -> 4000000$",
-     "^  note: compact_target_tokens: written as given, but with these settings the plugin's clamp lowers it \\(the target to at most two thirds of the soft max, both below what the window allows\\); /$BRAND:status shows the value it uses$"
+     "^  would change compact_target_tokens: 5000000 -> 4000000$"
+    ],
+    "stdout_lacks": [
+     "note:"
     ]
    }
   },
   {
-   "name": "with triggers off the plugin does not compact, so no two-thirds note",
+   "name": "with triggers off the plugin does not compact, so no note",
    "argv": [
     "settings",
     "set",
@@ -580,7 +582,25 @@
    }
   },
   {
-   "name": "a target within what the soft max allows: no note",
+   "name": "a nudge point under the target: a note that the target moves",
+   "argv": [
+    "settings",
+    "set",
+    "compact_target_tokens=400000",
+    "compact_soft_max_tokens=300000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^  note: compact_target_tokens: put back to its default, but with these settings the plugin's clamp changes it "
+    ],
+    "stdout_lacks": [
+     "note: compact_soft_max_tokens"
+    ]
+   }
+  },
+  {
+   "name": "a target below the nudge point: no note",
    "argv": [
     "settings",
     "set",
@@ -610,14 +630,14 @@
    "argv": [
     "settings",
     "set",
-    "native_window_tokens=700000"
+    "native_window_tokens=400000"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
      "^  would change native_window_tokens: ",
-     "^  note: compact_target_tokens: not changed, but with these settings the plugin's clamp lowers it \\(the target to at most two thirds of the soft max, both below what the window allows\\); /$BRAND:status shows the value it uses$",
-     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp lowers it \\(the target to at most two thirds of the soft max, both below what the window allows\\); /$BRAND:status shows the value it uses$"
+     "^  note: compact_target_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$",
+     "^  note: compact_soft_max_tokens: not changed, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$"
     ],
     "stdout_lacks": [
      "note: native_window_tokens",
@@ -630,7 +650,7 @@
     {
      "write": "$HOME/.claude/settings.json",
      "mode": "0644",
-     "text": "{\n  \"pluginConfigs\": {\n    \"$BRAND@m\": {\n      \"options\": {\n        \"watcher\": \"false\",\n        \"native_window_tokens\": 700000,\n        \"compact_target_tokens\": 200000\n      }\n    }\n  }\n}\n"
+     "text": "{\n  \"pluginConfigs\": {\n    \"$BRAND@m\": {\n      \"options\": {\n        \"watcher\": \"false\",\n        \"native_window_tokens\": 400000,\n        \"compact_target_tokens\": 200000\n      }\n    }\n  }\n}\n"
     }
    ]
   },
@@ -645,7 +665,7 @@
     "exit": 0,
     "stdout_has": [
      "^  would change compact_target_tokens: 200000 -> default 400000 \\(removed\\)$",
-     "^  note: compact_target_tokens: put back to its default, but with these settings the plugin's clamp lowers it \\(the target to at most two thirds of the soft max, both below what the window allows\\); /$BRAND:status shows the value it uses$"
+     "^  note: compact_target_tokens: put back to its default, but with these settings the plugin's clamp changes it \\(both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction\\); /$BRAND:status shows the value it uses$"
     ],
     "stdout_lacks": [
      "not changed",
@@ -696,7 +716,7 @@
     {
      "write": "$HOME/.claude/settings.json",
      "mode": "0644",
-     "text": "{\n  \"pluginConfigs\": {\n    \"$BRAND@m\": {\n      \"options\": {\n        \"watcher\": \"false\",\n        \"native_window_tokens\": 700000,\n        \"compact_target_tokens\": 450000\n      }\n    }\n  }\n}\n"
+     "text": "{\n  \"pluginConfigs\": {\n    \"$BRAND@m\": {\n      \"options\": {\n        \"watcher\": \"false\",\n        \"native_window_tokens\": 400000,\n        \"compact_target_tokens\": 450000\n      }\n    }\n  }\n}\n"
     }
    ]
   },

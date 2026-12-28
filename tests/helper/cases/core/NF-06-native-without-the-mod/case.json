@@ -1,0 +1,455 @@
+{
+ "id": "NF-06",
+ "tz": "Etc/GMT-3",
+ "options": {
+  "summary_form": "native"
+ },
+ "note": "summary_form native with the classic hooks alone: PreCompact silent, SessionStart(compact) gives the facts block (an automatic compaction may be mid-turn) and none after a typed one with nothing to say (claimed on channel none), PostCompact defers, the next Stop proves main and saves; a subagent's, named by its payload, is saved at once.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact",
+   "now": "2026-10-21T14:01:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "SessionStart(compact): facts only",
+   "now": "2026-10-21T14:01:30+03:00",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "facts only: no instructions",
+     "This compaction came in the middle of a turn"
+    ],
+    "stdout_lacks": [
+     "Step 1",
+     "approval",
+     "Measured facts",
+     "U-"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "resume_inject",
+      "count": 1,
+      "fields": {
+       "channel": "sessionstart"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "PostCompact: no proof, deferred",
+   "now": "2026-10-21T14:01:31+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy_deferred",
+      "count": 1,
+      "fields": {
+       "why": "scope"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Stop: saved, main",
+   "now": "2026-10-21T14:02:00+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:01:32+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c1-*.md",
+      "count": 1,
+      "frontmatter": {
+       "verdict": "native",
+       "actor": "main",
+       "channel": "classic",
+       "tokens_before": "400000"
+      },
+      "lacks": [
+       "MSG-ONE"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/pending/*.post.md",
+      "count": 0
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "result": "saved",
+       "slot": "main",
+       "proof": "p3-main"
+      }
+     },
+     {
+      "file": "$WATCH/$SID/compactions.jsonl",
+      "ev": "compaction",
+      "fields": {
+       "verdict": "native",
+       "actor": "main",
+       "resume": "delivered:sessionstart",
+       "fabricated_check_tokens": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a subagent's PreCompact",
+   "now": "2026-10-21T14:03:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null,
+    "agent_id": "a5c0ffee0a1b2c3d4"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "its PostCompact: saved for that agent",
+   "now": "2026-10-21T14:03:20+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n</summary>",
+    "agent_id": "a5c0ffee0a1b2c3d4"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/subagents/*-aa5c0ffee_c1-*.md",
+      "count": 1,
+      "frontmatter": {
+       "verdict": "native",
+       "actor": "a5c0ffee0a1b2c3d4"
+      },
+      "lacks": [
+       "MSG-ONE"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a second one, earlier copies there: typed, so no mid-turn line",
+   "now": "2026-10-21T14:10:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "its SessionStart: where the earlier summary is",
+   "now": "2026-10-21T14:10:20+03:00",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Earlier summaries of this conversation: 1 is only in Claude Code's transcript"
+    ],
+    "stdout_lacks": [
+     "middle of a turn"
+    ]
+   }
+  },
+  {
+   "name": "its PostCompact, with no such heading",
+   "now": "2026-10-21T14:10:21+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "<summary>\nWhat was done: the retry worker.\n\nWhat the user said:\n- MSG-ONE\n\n</summary>"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "its Stop",
+   "now": "2026-10-21T14:11:00+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:01:32+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:10:22+03:00",
+        "trigger": "manual",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c2-*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "WORK-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "status counts it",
+   "now": "2026-10-21T14:11:10+03:00",
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^pointers: 3 saved files hold no summary text; the full summaries are in Claude Code's transcript .*/proj/$SID\\.jsonl$",
+     "\\(0 not ok\\)",
+     "2/2 compactions saved this session \\(2 as pointers, without the summary text\\)"
+    ]
+   }
+  },
+  {
+   "name": "another session's typed compaction in a clean folder: no block, claimed on channel none",
+   "now": "2026-10-21T14:20:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "5e55a002-0c0f-4f1e-9a00-00000000a002",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "its SessionStart prints nothing",
+   "now": "2026-10-21T14:20:20+03:00",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "5e55a002-0c0f-4f1e-9a00-00000000a002",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "rows": [
+     {
+      "file": "$WATCH/5e55a002-0c0f-4f1e-9a00-00000000a002.classic.jsonl",
+      "ev": "resume_inject",
+      "count": 1,
+      "fields": {
+       "channel": "none"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

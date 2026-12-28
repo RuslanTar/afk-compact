@@ -228,6 +228,27 @@ sub scan {
     return \%r;
 }
 
+# scan_native(text) -> the scan of a summary in Claude Code's own form (summary_form native): the
+# normalized body and its size alone. No marker, closing line, section or Status of the plugin's is
+# read in it, whatever it repeats of an earlier summary. `native` travels with the scan: the verdict
+# goes by it, and no text of it is saved (copies::ours). The summary is what the first `<summary>` tag opens: the
+# model's scratch <analysis> before it, which can quote every message, and a sentence before either are
+# not part of it. An installed message has neither tag of its own, so one in it is a quote.
+sub scan_native {
+    my ($text) = @_;
+    $text = _chars($text);
+    my ($tag, $at) = $text =~ /^[ \t]*<(analysis|summary)>/m ? ($1, $-[0]) : ();
+    if (defined $tag && substr($text, 0, $at) !~ /^This session is being continued/m) {
+        # its own end is the one the summary follows: the scratch text may quote a tag
+        if ($tag eq 'summary') { substr($text, 0, $at) = '' }
+        elsif (substr($text, $at) =~ m{</analysis>\s*(?=<summary>)}) { substr($text, 0, $at + $+[0]) = '' }
+        elsif (substr($text, $at) =~ /^[ \t]*<summary>/m) { substr($text, 0, $at + $-[0]) = '' }
+        elsif (substr($text, $at) =~ m{</analysis>}) { substr($text, $at, $+[0]) = '' }
+    }
+    my ($b, $norm) = normalize($text);
+    return { lines => $b, normalized => $norm, chars => length($norm), native => 1 };
+}
+
 # closing_line(lines, nonce, marker_line, sentinel_re) -> the index of the summary's own closing line,
 # or undef: the last line after the marker in the sentinel grammar with the marker's nonce that ends
 # the body. What follows it is not judged, so nothing Claude Code or the model adds there makes a
@@ -334,6 +355,7 @@ sub alias_scan {
 our $ACUITY_RE = '(?:^|· )Acuity: (stable|watch|unstable)\b';
 sub acuity {
     my ($s) = @_;
+    return '-' if $s->{native};
     my $re = spec::has('acuity_re') ? spec::re('acuity_re') : do { my $x = $ACUITY_RE; qr/$x/ };
     for my $l (@{ $s->{lines} || [] }) { return $1 if $l =~ $re }
     return '-';
@@ -345,6 +367,8 @@ sub acuity {
 #        marker_earlier (1 = the marker's nonce belongs to an earlier dispatch)
 sub verdict {
     my ($s, %c) = @_;
+    return $s->{verdict} if $s->{stub} && defined $s->{verdict};    # the mod judged the text itself
+    return ($s->{stub} ? !$s->{empty} : $s->{normalized} =~ /\S/) ? 'native' : 'unshaped' if $s->{native};
     my $m = defined $s->{nonce};
     return 'stale' if $c{precomputed};
     if ($m) {
@@ -412,12 +436,16 @@ sub instructions {
 # C4 shape class
 sub shape_class {
     my ($s) = @_;
+    return $s->{shape} if defined $s->{shape};
     return 'ours' if defined $s->{nonce};
     my $b = $s->{lines} || [];
     return 'numbered' if grep { /^\s*1\.\s+Primary Request/ } @$b;
     return 'headings' if grep { /^#{1,3} / } @$b;
     return 'prose';
 }
+
+# check_tokens(scan) -> fabricated_check_tokens of its text; 0 in Claude Code's own form, where none is ours
+sub check_tokens { my ($s) = @_; return $s->{native} ? 0 : $s->{check_tokens} // fabricated_check_tokens($s->{normalized}) }
 
 sub fabricated_check_tokens {
     my ($norm) = @_;

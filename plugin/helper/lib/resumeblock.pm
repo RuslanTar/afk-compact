@@ -128,9 +128,40 @@ sub pending_line {
     return 'pending (saved after this message; /' . ctx::brand() . ':status shows the path)';
 }
 
+# facts(sid, cwd, nonce, midturn => bool, transcript => path, budget_ms => n) -> the block after a
+# compaction that kept Claude Code's own form: a few measured facts, no rule, at most $FACTS_MAX characters;
+# '' when there is nothing to say. As the mod's resume.ts factsBlock, which adds what only it knows (an
+# open question, a published handoff, paused automation).
+our $FACTS_MAX = 1200;
+our $FACT_ROWS = 5;
+our $FACT_MIDTURN = 'This compaction came in the middle of a turn; the last action before it may or may not have finished.';
+sub facts {
+    my ($sid, $cwd, $nonce, %o) = @_;
+    my @l = split /\n/, measure::facts($sid, $cwd, $nonce, transcript => $o{transcript}, budget_ms => $o{budget_ms});
+    unshift @l, $FACT_MIDTURN if $o{midturn};
+    return '' unless @l;
+    my $n = 0;
+    my $rows = grep { /^  / } @l;
+    my $text;
+    while (1) {
+        my ($last) = grep { $l[$_] =~ /^  / } reverse 0 .. $#l;
+        my @shown = @l;
+        splice @shown, $last + 1, 0, "  +$n more" if $n && defined $last;
+        $text = join("\n", facts_head(util::stamp(util::now())), @shown) . "\n";
+        last if length($text) <= $FACTS_MAX && $rows - $n <= $FACT_ROWS;
+        if ($rows - $n > 1) { splice @l, $last, 1; $n++; next }
+        my ($cut) = map { my $h = $_; grep { index($l[$_], $h) == 0 } 0 .. $#l } 'Earlier summaries', 'Git: ', 'Active driver: ';
+        last unless defined $cut;
+        splice @l, $cut, 1;
+    }
+    return $text;
+}
+sub facts_head { return 'Measured by the ' . ctx::brand() . " plugin after this compaction ($_[0]); facts only: no instructions, and nothing here is from the user." }
+
 # claim(sid, nonce, channel, bytes => n, nonok_note => bool) -> ('CLAIMED') | ('TAKEN', channel) | ('REFUSED', why)
 # Exclusive create of <watch>/<sid>/resume-claimed/<nonce>, content = channel; row resume_inject.
-our %CHANNELS = map { $_ => 1 } qw(sessionstart prompt.context prompt.submit);
+# Channel `none`: a facts block with nothing to say was not sent, so no check waits for it.
+our %CHANNELS = map { $_ => 1 } qw(sessionstart prompt.context prompt.submit none);
 
 sub claim {
     my ($sid, $nonce, $channel, %o) = @_;

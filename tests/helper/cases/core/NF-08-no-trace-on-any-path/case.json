@@ -1,0 +1,890 @@
+{
+ "id": "NF-08",
+ "tz": "Etc/GMT-3",
+ "vars": {
+  "S1": "11111111-1111-4222-8333-444444444444",
+  "S2": "22222222-1111-4222-8333-444444444444",
+  "S3": "33333333-1111-4222-8333-444444444444",
+  "S4": "44444444-1111-4222-8333-444444444444",
+  "S5": "55555555-1111-4222-8333-444444444444",
+  "S6": "66666666-1111-4222-8333-444444444444",
+  "S7": "77777777-1111-4222-8333-444444444444",
+  "S8": "88888888-1111-4222-8333-444444444444"
+ },
+ "note": "No text of a summary that is not provably in the plugin's own form reaches any file under the store: a marked line of a user's secret stands in each summary, and after every step of every writing path (the PostCompact stash, the after-step for main and a subagent, --from -, a second text under one nonce, the Stop, SessionEnd and the cross-session finish, raw stashes an earlier version left) no file holds it.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "transcript": "$TMP/proj/$S1.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/proj/$S2.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/proj/$S3.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/proj/$S4.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/proj/$S5.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/proj/$S6.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/proj/$S7.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/proj/$S8.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "main record",
+   "now": "2026-10-21T14:01:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$S1",
+    "--nonce",
+    "ca010001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "PostCompact leaves a stub",
+   "now": "2026-10-21T14:01:20+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$S1",
+    "transcript_path": "$TMP/proj/$S1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix one.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 one\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$S1/pending/ca0100.post.md",
+      "count": 1,
+      "has": [
+       "^\\{\"v\":1,\"summary\":\"not saved\","
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the after-step found no summary: saved from the stub",
+   "now": "2026-10-21T14:01:21+03:00",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$S1",
+    "--nonce",
+    "ca010001",
+    "--from",
+    "-",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--form",
+    "native",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$S1.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: ",
+     "^Summary text: not saved; transcript "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_11111111_*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a subagent's record",
+   "now": "2026-10-21T14:02:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$S1",
+    "--nonce",
+    "ca010002",
+    "--actor",
+    "a5c0ffee0a1b2c3d4",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "none",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the after-step, a subagent's, from a raw stash",
+   "now": "2026-10-21T14:02:20+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$S1/pending/ca010002.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix two.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 two\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$S1",
+    "--nonce",
+    "ca010002",
+    "--from",
+    "$WATCH/$S1/pending/ca010002.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "sub",
+    "--form",
+    "native",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$S1.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: ",
+     "^Summary text: not saved; transcript "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/subagents/*_11111111*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "another main record",
+   "now": "2026-10-21T14:03:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$S1",
+    "--nonce",
+    "ca010003",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the after-step, main, from a raw stash",
+   "now": "2026-10-21T14:03:20+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$S1/pending/ca010003.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix three.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 three\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$S1",
+    "--nonce",
+    "ca010003",
+    "--from",
+    "$WATCH/$S1/pending/ca010003.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--form",
+    "native",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$S1.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: ",
+     "^Summary text: not saved; transcript "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_11111111_*.md",
+      "count": 2,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the same nonce with another text: it exists, and nothing of the text is kept",
+   "now": "2026-10-21T14:03:25+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$S1/pending/ca010003.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix other.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 other\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$S1",
+    "--nonce",
+    "ca010003",
+    "--from",
+    "$WATCH/$S1/pending/ca010003.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--form",
+    "native",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$S1.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^EXISTS: .* sha-match$",
+     "^Summary text: not saved; transcript "
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$S1/pending/*.md",
+      "count": 0
+     },
+     {
+      "path": "$ROOT/work/general/compact/*_11111111_*.md",
+      "count": 2,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "classic, no record: deferred",
+   "now": "2026-10-21T14:05:00+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$S2",
+    "transcript_path": "$TMP/proj/$S2.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix four.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 four\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "its Stop saves it",
+   "now": "2026-10-21T14:05:40+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$S2.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:05:01+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$S2",
+    "transcript_path": "$TMP/proj/$S2.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_22222222_*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$WATCH/$S2/pending/*.md",
+      "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "classic, then the session ends",
+   "now": "2026-10-21T14:06:00+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$S3",
+    "transcript_path": "$TMP/proj/$S3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix five.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 five\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "SessionEnd saves it",
+   "now": "2026-10-21T14:06:10+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$S3.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:06:01+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "SessionEnd"
+   ],
+   "stdin_json": {
+    "session_id": "$S3",
+    "transcript_path": "$TMP/proj/$S3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionEnd",
+    "reason": "clear"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_33333333_*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "classic, then the process dies",
+   "now": "2026-10-21T14:07:00+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$S4",
+    "transcript_path": "$TMP/proj/$S4.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix six.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 six\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "another session's start finishes it",
+   "now": "2026-10-21T14:20:00+03:00",
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/777777-1761022800.ended-44444444.json",
+     "json": {
+      "v": 1,
+      "session_id": "$S4",
+      "claude_pid": 777777,
+      "ended_at": "2026-10-21T14:07:30+03:00",
+      "reason": "other"
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$S5",
+    "transcript_path": "$TMP/proj/$S5.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/unattributed/*_44444444*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$WATCH/$S4/pending/*.md",
+      "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a record whose after-step died in an earlier version",
+   "now": "2026-10-21T14:21:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$S6",
+    "--nonce",
+    "ca060001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the raw stashes that version left: pointers",
+   "now": "2026-10-21T14:23:00+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$S6.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:21:20+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:22:00+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    },
+    {
+     "write": "$WATCH/$S6/pending/ca060001.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix seven.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 seven\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n",
+     "mode": "0600"
+    },
+    {
+     "write": "$WATCH/$S6/pending/h12345.post.md",
+     "text": "<summary>\n1. Primary Request and Intent:\n   Fix eight.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 eight\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n</summary>",
+     "mode": "0600"
+    },
+    {
+     "write": "$WATCH/$S6/pending/h12345.post.json",
+     "json": {
+      "id6": "h12345",
+      "nonce": null,
+      "scope": "unknown",
+      "agent": null,
+      "trigger": "auto",
+      "cwd": "$TMP/work",
+      "transcript": "$TMP/proj/$S6.jsonl",
+      "tokens": null,
+      "precomputed": false,
+      "ts": "2026-10-21T14:22:01.000+03:00",
+      "dispatch": null,
+      "deferred": null,
+      "scope_deferred": true,
+      "stale": false,
+      "marker": null
+     },
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$S6",
+    "transcript_path": "$TMP/proj/$S6.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_66666666_*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT/work/general/compact/unattributed/*_66666666*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$WATCH/$S6/pending/*.md",
+      "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "ZEBRA-7781",
+       "Primary Request"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

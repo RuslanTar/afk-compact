@@ -163,6 +163,12 @@ sub run {
         skills::cli::say("relation: $rel");
         skills::cli::say('age: ' . _age($age_s));
         skills::cli::say("integrity: $int->{integrity}");
+        skills::cli::say("summary text: not saved; full summary in Claude Code's transcript $int->{transcript}") if defined $int->{transcript};
+        # beside a pointer: this session's newest file that does hold a text
+        if (defined $int->{transcript}) {
+            my ($d) = sort { ($b->{epoch} // 0) <=> ($a->{epoch} // 0) } grep { $sid_of->($_) eq $ps && !_is_sub($_) && ($_->{fm}{summary_text} // '') ne 'not saved' } @pool;
+            skills::cli::say("newest with text: $d->{path} · " . ($d->{fm}{date} // '?')) if $d;
+        }
         # design §3.2: a pick longer than read_doc's 4 MiB was read only that far
         if ($pick->{cut}) {
             (my $sz = $pick->{size} // 0) =~ s/(?<=[0-9])(?=(?:[0-9]{3})+\z)/,/g;

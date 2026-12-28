@@ -135,7 +135,7 @@
    ],
    "expect": {
     "exit": 0,
-    "stdout_re": "^VERDICT unshaped marker_line=- sentinel_from_end=-\\nEXISTS: .*/unattributed/.*_h[0-9a-f]{5}\\.md sha-match\\n$",
+    "stdout_re": "^VERDICT unshaped marker_line=- sentinel_from_end=-\\nEXISTS: .*/unattributed/.*_h[0-9a-f]{5}\\.md sha-match\\nSummary text: not saved; transcript .+\\n$",
     "files": [
      {
       "path": "$ROOT/work/general/compact/unattributed/*.md",

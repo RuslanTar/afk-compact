@@ -1,0 +1,528 @@
+{
+ "id": "NF-32",
+ "tz": "Etc/GMT-3",
+ "note": "What a pointer's summary_sha256 and summary_chars are taken over: the values are those the command in docs/files-and-storage.md prints for the row.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record",
+   "now": "2026-10-21T14:11:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32aa00",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "checksum and length by the documented command: plain",
+   "now": "2026-10-21T14:11:10+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/cd32aa00.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n<system-reminder>\n<tools-used-before-summary>Bash, Read</tools-used-before-summary>\n</system-reminder>\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker, café first.\n\n2. Key Technical Concepts:\n   - retries\n\n6. All user messages:\n   - \"MSG-ONE\"\n\n9. Optional Next Step:\n   Run the tests.\n\nIf you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /tmp/t.jsonl\n\nThe messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32aa00",
+    "--from",
+    "$WATCH/$SID/pending/cd32aa00.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-cd32aa.md",
+      "count": 1,
+      "has": [
+       "^summary_sha256: ce12e2fd282b5014eaed05c819791d076e30e6ab1844376e127f1dd8986938b1$",
+       "^summary_chars: 189$",
+       "^summary_sha256 and summary_chars are of the text below its opening lines \\(down to \"Summary:\"\\) and above \"If you need specific details\", without blank lines at either end, plus one newline\\.$"
+      ],
+      "lacks": [
+       "boundary_uuid",
+       "MSG-ONE"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "record",
+   "now": "2026-10-21T14:12:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32ab00",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "checksum and length by the documented command: no line Summary:",
+   "now": "2026-10-21T14:12:10+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/cd32ab00.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n<system-reminder>\n<tools-used-before-summary>Bash, Read</tools-used-before-summary>\n</system-reminder>\n\n1. Primary Request and Intent:\n   Fix the retry worker, café first.\n\n2. Key Technical Concepts:\n   - retries\n\n6. All user messages:\n   - \"MSG-ONE\"\n\n9. Optional Next Step:\n   Run the tests.\n\nIf you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /tmp/t.jsonl\n\nThe messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32ab00",
+    "--from",
+    "$WATCH/$SID/pending/cd32ab00.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-cd32ab.md",
+      "count": 1,
+      "has": [
+       "^summary_sha256: ce12e2fd282b5014eaed05c819791d076e30e6ab1844376e127f1dd8986938b1$",
+       "^summary_chars: 189$",
+       "^summary_sha256 and summary_chars are of the text below its opening lines \\(down to \"Summary:\"\\) and above \"If you need specific details\", without blank lines at either end, plus one newline\\.$"
+      ],
+      "lacks": [
+       "boundary_uuid",
+       "MSG-ONE"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "record",
+   "now": "2026-10-21T14:13:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32ac00",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "checksum and length by the documented command: an indented first line",
+   "now": "2026-10-21T14:13:10+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/cd32ac00.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n<system-reminder>\n<tools-used-before-summary>Bash, Read</tools-used-before-summary>\n</system-reminder>\nSummary:\n  1. Primary Request and Intent:\n   Fix the retry worker, café first.\n\n2. Key Technical Concepts:\n   - retries\n\n6. All user messages:\n   - \"MSG-ONE\"\n\n9. Optional Next Step:\n   Run the tests.\n\nIf you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /tmp/t.jsonl\n\nThe messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32ac00",
+    "--from",
+    "$WATCH/$SID/pending/cd32ac00.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-cd32ac.md",
+      "count": 1,
+      "has": [
+       "^summary_sha256: e7b611732e1caf146ad8d25cbd327b8188e6be7cc7d7d2532ade6b61c58c88eb$",
+       "^summary_chars: 191$",
+       "^summary_sha256 and summary_chars are of the text below its opening lines \\(down to \"Summary:\"\\) and above \"If you need specific details\", without blank lines at either end, plus one newline\\.$"
+      ],
+      "lacks": [
+       "boundary_uuid",
+       "MSG-ONE"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "record",
+   "now": "2026-10-21T14:14:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32ad00",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "checksum and length by the documented command: spaces at the end of the last line",
+   "now": "2026-10-21T14:14:10+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/cd32ad00.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n<system-reminder>\n<tools-used-before-summary>Bash, Read</tools-used-before-summary>\n</system-reminder>\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker, café first.\n\n2. Key Technical Concepts:\n   - retries\n\n6. All user messages:\n   - \"MSG-ONE\"\n\n9. Optional Next Step:\n   Run the tests.  \n\nIf you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /tmp/t.jsonl\n\nThe messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32ad00",
+    "--from",
+    "$WATCH/$SID/pending/cd32ad00.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-cd32ad.md",
+      "count": 1,
+      "has": [
+       "^summary_sha256: d6ffcfce3a1b274915e634e42bebf9382e11dd68511c360de403f58c99395889$",
+       "^summary_chars: 191$",
+       "^summary_sha256 and summary_chars are of the text below its opening lines \\(down to \"Summary:\"\\) and above \"If you need specific details\", without blank lines at either end, plus one newline\\.$"
+      ],
+      "lacks": [
+       "boundary_uuid",
+       "MSG-ONE"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "record",
+   "now": "2026-10-21T14:15:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32ae00",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "checksum and length by the documented command: Windows line ends",
+   "now": "2026-10-21T14:15:10+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/cd32ae00.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\r\n\r\n<system-reminder>\r\n<tools-used-before-summary>Bash, Read</tools-used-before-summary>\r\n</system-reminder>\r\nSummary:\r\n1. Primary Request and Intent:\r\n   Fix the retry worker, café first.\r\n\r\n2. Key Technical Concepts:\r\n   - retries\r\n\r\n6. All user messages:\r\n   - \"MSG-ONE\"\r\n\r\n9. Optional Next Step:\r\n   Run the tests.\r\n\r\nIf you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /tmp/t.jsonl\r\n\r\nThe messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32ae00",
+    "--from",
+    "$WATCH/$SID/pending/cd32ae00.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-cd32ae.md",
+      "count": 1,
+      "has": [
+       "^summary_sha256: ce12e2fd282b5014eaed05c819791d076e30e6ab1844376e127f1dd8986938b1$",
+       "^summary_chars: 189$",
+       "^summary_sha256 and summary_chars are of the text below its opening lines \\(down to \"Summary:\"\\) and above \"If you need specific details\", without blank lines at either end, plus one newline\\.$"
+      ],
+      "lacks": [
+       "boundary_uuid",
+       "MSG-ONE"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "record",
+   "now": "2026-10-21T14:16:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32af00",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "checksum and length by the documented command: an empty summary",
+   "now": "2026-10-21T14:16:10+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/cd32af00.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n<system-reminder>\n<tools-used-before-summary>Bash, Read</tools-used-before-summary>\n</system-reminder>\nSummary:\n\nIf you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /tmp/t.jsonl\n\nThe messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd32af00",
+    "--from",
+    "$WATCH/$SID/pending/cd32af00.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-cd32af.md",
+      "count": 1,
+      "has": [
+       "^summary_sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855$",
+       "^summary_chars: 0$",
+       "^summary_sha256 and summary_chars are of the text below its opening lines \\(down to \"Summary:\"\\) and above \"If you need specific details\", without blank lines at either end, plus one newline\\.$"
+      ],
+      "lacks": [
+       "boundary_uuid",
+       "MSG-ONE"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

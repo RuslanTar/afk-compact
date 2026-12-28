@@ -1,0 +1,561 @@
+{
+ "id": "NF-09",
+ "tz": "Etc/GMT-3",
+ "options": {
+  "summary_form": "native"
+ },
+ "note": "measure --compact --facts: nothing in a clean folder with nothing running (changed files alone too); running tasks, a merge in progress (the branch name may hold any letter) and a loop skill that is clearly live, with the command that starts it again, each give their line. The classic block shows at most 5 rows and stays within 1,200 characters.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "repo": "$TMP/work",
+     "branch": "feature/LAB-42-rétry"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "clean: nothing",
+   "now": "2026-10-21T14:01:00+03:00",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--facts",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "a changed file alone: nothing",
+   "now": "2026-10-21T14:01:10+03:00",
+   "setup": [
+    {
+     "write": "$TMP/work/new.txt",
+     "text": "x\n"
+    }
+   ],
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--facts",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "one task running: its row; an ended one is left out",
+   "now": "2026-10-21T14:01:20+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/bg/slot-0.json",
+     "json": {
+      "v": 1,
+      "ts": "2026-10-21T14:00:30+03:00",
+      "seq": 1,
+      "set_hash": "x",
+      "source": "Stop",
+      "crons": [],
+      "tasks": [
+       {
+        "id": "bash_1",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_1.output"
+       },
+       {
+        "id": "wf_9",
+        "type": "workflow",
+        "status": "completed",
+        "output_path": null
+       }
+      ]
+     }
+    }
+   ],
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--facts",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "Running when the last turn ended (2026-10-21 14:00 +0300):\n  bash_1 · shell · running · output /tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_1.output\n"
+   }
+  },
+  {
+   "name": "a merge in progress as well",
+   "now": "2026-10-21T14:01:30+03:00",
+   "setup": [
+    {
+     "write": "$TMP/work/.git/MERGE_HEAD",
+     "text": "0000000000000000000000000000000000000000\n"
+    }
+   ],
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--facts",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "Git: merge in progress on feature/LAB-42-rétry.\nRunning when the last turn ended (2026-10-21 14:00 +0300):\n  bash_1 · shell · running · output /tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_1.output\n"
+   }
+  },
+  {
+   "name": "a live loop skill as well: its line with the command, and no other line about it",
+   "now": "2026-10-21T14:01:40+03:00",
+   "setup": [
+    {
+     "write": "$TMP/proj/$SID.jsonl",
+     "jsonl": [
+      {
+       "cwd": "$TMP/work",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T14:01:01.000+03:00",
+       "type": "user",
+       "uuid": "row-0001",
+       "version": "2.1.357",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       }
+      },
+      {
+       "cwd": "$TMP/work",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T14:01:05.000+03:00",
+       "type": "assistant",
+       "uuid": "row-0005",
+       "version": "2.1.357",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_01",
+          "name": "Skill",
+          "input": {
+           "skill": "phase-loop",
+           "args": "resume"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/work",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T14:01:05.000+03:00",
+       "type": "user",
+       "uuid": "row-0006",
+       "version": "2.1.357",
+       "isMeta": true,
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "text",
+          "text": "Base directory for this skill: /opt/skills/phase-loop\n\n# Phase loop\n\nDrive a GSD milestone's remaining phases. In every shell block run `gsd_run query roadmap.analyze --ws <name> --cwd <tree>` first.\n\n\nARGUMENTS: --ws workstream-a resume"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--facts",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Active driver: /phase-loop resume \\(Skill, 2026-10-21 14:01 \\+0300\\) · re-enter: /phase-loop resume$",
+     "^Git: merge in progress",
+     "^  bash_1 "
+    ],
+    "stdout_lacks": [
+     "^GSD",
+     "^git: "
+    ]
+   }
+  },
+  {
+   "name": "--facts takes no --copy",
+   "now": "2026-10-21T14:01:30+03:00",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--facts",
+    "--copy",
+    "/x"
+   ],
+   "expect": {
+    "exit": 64
+   }
+  },
+  {
+   "name": "PreCompact with 40 tasks running",
+   "now": "2026-10-21T14:02:00+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/bg/slot-0.json",
+     "json": {
+      "v": 1,
+      "ts": "2026-10-21T14:00:30+03:00",
+      "seq": 1,
+      "set_hash": "x",
+      "source": "Stop",
+      "crons": [],
+      "tasks": [
+       {
+        "id": "bash_1",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_1.output"
+       },
+       {
+        "id": "bash_2",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_2.output"
+       },
+       {
+        "id": "bash_3",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_3.output"
+       },
+       {
+        "id": "bash_4",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_4.output"
+       },
+       {
+        "id": "bash_5",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_5.output"
+       },
+       {
+        "id": "bash_6",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_6.output"
+       },
+       {
+        "id": "bash_7",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_7.output"
+       },
+       {
+        "id": "bash_8",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_8.output"
+       },
+       {
+        "id": "bash_9",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_9.output"
+       },
+       {
+        "id": "bash_10",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_10.output"
+       },
+       {
+        "id": "bash_11",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_11.output"
+       },
+       {
+        "id": "bash_12",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_12.output"
+       },
+       {
+        "id": "bash_13",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_13.output"
+       },
+       {
+        "id": "bash_14",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_14.output"
+       },
+       {
+        "id": "bash_15",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_15.output"
+       },
+       {
+        "id": "bash_16",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_16.output"
+       },
+       {
+        "id": "bash_17",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_17.output"
+       },
+       {
+        "id": "bash_18",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_18.output"
+       },
+       {
+        "id": "bash_19",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_19.output"
+       },
+       {
+        "id": "bash_20",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_20.output"
+       },
+       {
+        "id": "bash_21",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_21.output"
+       },
+       {
+        "id": "bash_22",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_22.output"
+       },
+       {
+        "id": "bash_23",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_23.output"
+       },
+       {
+        "id": "bash_24",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_24.output"
+       },
+       {
+        "id": "bash_25",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_25.output"
+       },
+       {
+        "id": "bash_26",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_26.output"
+       },
+       {
+        "id": "bash_27",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_27.output"
+       },
+       {
+        "id": "bash_28",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_28.output"
+       },
+       {
+        "id": "bash_29",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_29.output"
+       },
+       {
+        "id": "bash_30",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_30.output"
+       },
+       {
+        "id": "bash_31",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_31.output"
+       },
+       {
+        "id": "bash_32",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_32.output"
+       },
+       {
+        "id": "bash_33",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_33.output"
+       },
+       {
+        "id": "bash_34",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_34.output"
+       },
+       {
+        "id": "bash_35",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_35.output"
+       },
+       {
+        "id": "bash_36",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_36.output"
+       },
+       {
+        "id": "bash_37",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_37.output"
+       },
+       {
+        "id": "bash_38",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_38.output"
+       },
+       {
+        "id": "bash_39",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_39.output"
+       },
+       {
+        "id": "bash_40",
+        "type": "shell",
+        "status": "running",
+        "output_path": "/tmp/claude-501/a-rather-long-folder-name-for-a-session/tasks/bash_40.output"
+       },
+       {
+        "id": "wf_9",
+        "type": "workflow",
+        "status": "completed",
+        "output_path": null
+       }
+      ]
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "the classic block: 5 rows, the rest counted, within its size",
+   "now": "2026-10-21T14:02:20+03:00",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "  bash_1 · shell",
+     "  +35 more"
+    ],
+    "stdout_lacks": [
+     "bash_6 "
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "resume_inject",
+      "count": 1,
+      "fields": {
+       "channel": "sessionstart"
+      }
+     }
+    ],
+    "stdout_max_bytes": 1500
+   }
+  }
+ ]
+}

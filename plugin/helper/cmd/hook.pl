@@ -1,7 +1,7 @@
 # cmd/hook.pl: `hook <Event>`, the classic command-hook entry (core, plus watch.on_hook /
 # watch.on_stop).
 # Always exits 0. Prints nothing, or exactly the event's documented output: PreCompact
-# the fallback text, SessionStart(compact) one hookSpecificOutput JSON line. The rulings pages
+# the fallback text (nothing for a compaction that keeps Claude Code's own form), SessionStart(compact) one hookSpecificOutput JSON line. The rulings pages
 # (lib/rulingspages.pm) have their own commands: `hook SessionStart --page N` prints page N as one
 # hookSpecificOutput JSON line, `hook UserPromptSubmit` a page owed to the next prompt; nothing
 # else runs in them. An internal error writes one `watch_error {stage, error_class}` row and
@@ -232,10 +232,21 @@ sub on_PreCompact {
         return ('', { instructions => $d });
     }
     rc::emit('precompact_marker_orphan', [nonce => $d->{nonce}, trigger => $trigger]) if $d->{found};
+    # A compaction that keeps Claude Code's own form (summary_form native) gets no text here either,
+    # and with native-plus the one added instruction (_plus_text), for the main session alone:
+    # the mod's record, on disk before this hook runs, decides; with none this helper's setting does, or
+    # the form this process's mod last kept, and a classic record says so to the hooks after it.
+    my $nrec = _native_record($p);
+    if ($nrec) {
+        my $text = dispatch::is_plus($nrec) && _surely_main($p) ? _plus_text($p) : '';
+        rc::emit('precompact_shaped', [nonce => $nrec->{nonce}, trigger => $trigger, (length $text ? (bytes => length $text) : ())]);
+        return ($text, { instructions => $d, rec_nonce => $nrec->{nonce} });
+    }
+    return _native_fallback($p, $d, $trigger) if settings::native_form(rc::settings()) || _native_mod();
     # Fallback: nonce, dispatch record, assembly and print only (no checkpoint, sweep,
     # git, GSD or queue call).
     my $nonce = nonce::draw($sid);
-    my $prev = rc::root_ok('handoff_root') ? copies::prev_copy($sid, undef) : undef;
+    my $prev = rc::root_ok('handoff_root') ? copies::prev_copy($sid, undef, 1) : undef;    # the request calls it the full text
     my $prev_abbrev = defined $prev ? util::abbrev($prev) : undef;
     my $qc = rc::val('queue_cmd');
     my $queue = (defined $qc && !ref $qc && $qc ne '') ? 1 : 0;
@@ -249,26 +260,137 @@ sub on_PreCompact {
                                           fork_unknown => (eval { sessions::fork_unknown($sid) } ? 1 : 0),
                                           unfiled => $unfiled, delivered => $dlv);
     my @tags = (($trigger eq 'auto' ? ('auto') : ()), (defined $prev ? ('chain') : ()), ($queue ? ('queue') : ()), ($sub ? ('sub') : ()));
+    my $bytes = _classic_record($sid, $nonce, $trigger, 'unknown', $text, @tags);
+    rc::emit('precompact_fallback', [nonce => $nonce, trigger => $trigger, bytes => $bytes, chain => jsonc::bool(defined $prev),
+                                     orphan => jsonc::bool($d->{found})]);
+    return ($text, { instructions => $d, fallback_nonce => $nonce });
+}
+
+# How old the mod's record of the compaction under way can be at its PreCompact.
+our $NATIVE_RECORD_S = 120;
+
+# _who(payload) -> the actor a hook payload names, as dispatch::of_actor reads it: undef for none (the
+# main session, or a subagent whose payload is written like the main session's), else the subagent's
+# id, or '' when only its transcript shows it is one.
+sub _who {
+    my ($p) = @_;
+    return "$p->{agent_id}" if _sub_payload($p);
+    return undef unless defined _subagent_how($p);
+    return $p->{transcript_path} =~ m{(?:\A|/)agent-([^/]+)\.jsonl\z} ? $1 : '';
+}
+
+# The mod records a PreCompact running now can belong to, oldest first: written by the mod of this very
+# process (one with no pid known, on either side, may be), under $NATIVE_RECORD_S old, of any form, and with no
+# row of the mod's yet that says the compaction ended, in its stream or in a file of its own under events/, where
+# the mod writes a row the helper did not take (log.ts fallback). Read only when there is a record to end.
+sub _open_mod {
+    my $w = rc::watch() // return ();
+    my $c = rc::claude();
+    my $same = sub { my ($x, $y) = @_; return !defined $x || !defined $y || $x eq $y };
+    my @r = grep { dispatch::is_mod($_) && $_->{_epoch} >= util::now() - $NATIVE_RECORD_S
+                   && $same->($_->{pid}, $c->{pid}) && $same->($_->{pid_lstart}, $c->{lstart}) } dispatch::all($w, rc::sid());
+    return () unless @r;
+    require rollup;
+    # (a file of its own is named by its time in ms: one from before the oldest record ends none of them)
+    my $dir = "$w/" . rc::sid() . '/events';
+    my $from = ($r[0]{_epoch} - 1) * 1000;
+    my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
+    my %end = map { (($_->{nonce} // '') => 1) }
+              map { @{ rollup::stream_rows($_, evs => [qw(compacted compact_rejected compact_command precompute_dispatched)]) } } rc::stream_path('mod'), @own;
+    return grep { !$end{ $_->{nonce} } } @r;
+}
+
+# The mod's record of the compaction this PreCompact belongs to, when it keeps Claude Code's own form,
+# else undef: of the open ones (_open_mod) the payload's actor's or, when the payload names none, the main
+# session's before a subagent's.
+sub _native_record {
+    my ($p) = @_;
+    my $who = _who($p);
+    my @mod = grep { dispatch::of_actor($_, $who) } _open_mod();
+    my ($r) = ((defined $who ? () : grep { !defined $_->{agent_id} } reverse @mod), reverse @mod);
+    return dispatch::is_native($r) ? $r : undef;
+}
+
+# 1 when this PreCompact is the main session's: its payload names no subagent, and no subagent's
+# compaction whose payload could be written like this one is still open (_open_mod). In doubt 0: a main
+# compaction without the added instruction is a plain native one. Without the mod there are no records, so
+# a subagent whose payload is written like the main session's cannot be told from it.
+sub _surely_main {
+    my ($p) = @_;
+    return 0 if defined _who($p) || !defined rc::watch();
+    return (grep { defined $_->{agent_id} } _open_mod()) ? 0 : 1;
+}
+
+# The text native-plus adds to Claude Code's own request: assets/summary-instruction.txt as it is. '' for a
+# compaction that has instructions already, whatever its trigger: a note of the user's or another plugin's text, which
+# the instruction would work against, or the instruction itself, which the mod adds to a /compact without a note (compact.ts plusText). The payload is asked,
+# not the mod's record: a text that did not get through is added here. A file that cannot be read gives '' too:
+# a plain native compaction, never the plugin's own form.
+sub _plus_text {
+    my ($p) = @_;
+    my $ci = $p->{custom_instructions};
+    return '' if defined $ci && !ref $ci && $ci =~ /\S/;
+    return eval { assemble::text('summary-instruction') } // '';
+}
+
+# The newest record the mod of this very process wrote, or undef; `main`: the main session's newest.
+sub _mod_last {
+    my ($main) = @_;
+    my $c = rc::claude();
+    my $w = rc::watch() // return undef;
+    return undef unless ref $c eq 'HASH' && defined $c->{pid};
+    my ($last) = grep { dispatch::is_mod($_) && ($_->{pid} // -1) == $c->{pid} && ($_->{pid_lstart} // '') eq ($c->{lstart} // '')
+                        && !($main && defined $_->{agent_id}) } reverse dispatch::all($w, rc::sid());
+    return $last;
+}
+
+# 1 when the newest record the mod of this very process wrote, for any actor and of any age, keeps
+# Claude Code's own form: the mod reads its setting once, so a compaction whose own record is missing (its
+# write failed) or old gets no text either, whatever this helper reads.
+sub _native_mod {
+    return dispatch::is_native(_mod_last());
+}
+
+# A native compaction with no record of the mod's: a classic record tagged native, and nothing printed
+# but native-plus's instruction for the main session, when the mod's last main record had it or, with
+# none, this helper's setting says so.
+sub _native_fallback {
+    my ($p, $d, $trigger) = @_;
+    my $sid = rc::sid();
+    my $nonce = nonce::draw($sid);
+    my $who = _who($p);
+    my $last = _mod_last(1);
+    my $plus = ($last ? dispatch::is_plus($last) : settings::plus_form(rc::settings())) && _surely_main($p);
+    my $text = $plus ? _plus_text($p) : '';
+    my $bytes = _classic_record($sid, $nonce, $trigger, (defined $who && $who =~ /\A[A-Za-z0-9._-]{1,64}\z/ ? $who : 'unknown'), $text,
+                                'native', ($plus ? ('native-plus') : ()));
+    rc::emit('precompact_fallback', [nonce => $nonce, trigger => $trigger, bytes => $bytes, chain => jsonc::false(), orphan => jsonc::bool($d->{found})]);
+    return ($text, { instructions => $d, fallback_nonce => $nonce, rec_nonce => $nonce });
+}
+
+# _classic_record(sid, nonce, trigger, actor, text, tags...) -> the text's size in bytes, once the
+# classic dispatch record of this compaction is written.
+sub _classic_record {
+    my ($sid, $nonce, $trigger, $actor, $text, @tags) = @_;
     my $bytes = do { my $c = $text; utf8::encode($c); length $c };
     if (defined(my $w = rc::watch())) {
         # A record that cannot be written (an unwritable root or watch dir) must not cost
         # the shaping: the fallback text is still printed.
         my $ok = eval {
             my $c = rc::claude();
-            my $rec = dispatch::record(nonce => $nonce, session_id => $sid, actor => 'unknown', trigger => $trigger,
+            my $rec = dispatch::record(nonce => $nonce, session_id => $sid, actor => $actor, trigger => $trigger,
                                        channel => 'classic', resume_pref => 'sessionstart', midturn => 0, tags => \@tags,
                                        instructions_sha8 => substr(sha::hex256($text), 0, 8), instructions_bytes => $bytes,
                                        cc_version => rc::cc_version(), cc_version_src => rc::cc_version_src(), load_id => undef, pid => $c->{pid}, pid_lstart => $c->{lstart});
             dispatch::write($w, $sid, $rec);
-            rc::emit('dispatch', [nonce => $nonce, trigger => $trigger, agent_id => undef, compaction_seq => undef, channel => 'classic',
+            my %h = @$rec;
+            rc::emit('dispatch', [nonce => $nonce, trigger => $trigger, agent_id => $h{agent_id}, compaction_seq => undef, channel => 'classic',
                                   resume_pref => 'sessionstart', midturn => jsonc::false(), tags => \@tags, instructions_bytes => $bytes]);
             1;
         };
         rc::emit('watch_error', [stage => 'hook.PreCompact.dispatch', error_class => _error_class($@)]) unless $ok;
     }
-    rc::emit('precompact_fallback', [nonce => $nonce, trigger => $trigger, bytes => $bytes, chain => jsonc::bool(defined $prev),
-                                     orphan => jsonc::bool($d->{found})]);
-    return ($text, { instructions => $d, fallback_nonce => $nonce });
+    return $bytes;
 }
 
 # ------------------------------------------------------------------ PostCompact
@@ -276,7 +398,7 @@ sub on_PostCompact {
     my ($p) = @_;
     # Restart on update: the fresh permission mode of this compaction, with its time
     eval { restart::note_post(rc::sid_dir(), $p) };
-    my $r = postcompact::run($p);
+    my $r = postcompact::run($p, sub { _who($p) });
     # the rulings index and its quote check (lib/rulings.pm), once per compaction, under its own
     # deadline; the next SessionStart renders the pages from this cache
     eval { _rulings_index($p, $r) } unless _sub_payload($p);
@@ -401,7 +523,13 @@ sub session_compact {
     my $d = rc::sid_dir() // return ('', {});
     my $w = rc::watch();
     my $now = util::now();
-    my @recent = grep { ($_->{trigger} // '') ne 'precompute' && $_->{_epoch} >= $now - 600 } dispatch::all($w, $sid);
+    my @all = dispatch::all($w, $sid);
+    if (settings::native_form(rc::settings()) || grep { dispatch::is_native($_) } @all) {
+        my $r = _native_start($p, $d, \@all);
+        return ('', $r) if ref $r eq 'HASH';
+        return (_start_json($r->[0]), $r->[1]) if $r;
+    }
+    my @recent = grep { ($_->{trigger} // '') ne 'precompute' && $_->{_epoch} >= $now - 600 } @all;
     my @cand = reverse grep { !-e "$d/ss-seen/$_->{nonce}" } @recent;
     my ($pick, $nonce, $nonok, $midturn);
     if (@cand) {
@@ -433,8 +561,43 @@ sub session_compact {
     my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block), nonok_note => jsonc::bool($nonok),
                                  cut => $resumeblock::LAST_CUT);
     return ('', { dispatch => $nonce }) unless $r eq 'CLAIMED';
-    my $json = jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart', additionalContext => $block)));
-    return ("$json\n", { dispatch => $nonce, resume_bytes => length($block) });
+    return (_start_json($block), { dispatch => $nonce, resume_bytes => length($block) });
+}
+
+sub _start_json { return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart', additionalContext => $_[0]))) . "\n" }
+
+# SessionStart(compact) after a compaction that kept Claude Code's own form (or, with no record of this
+# compaction, under this helper's summary_form native): the facts block, claimed here, when the
+# classic path delivers it, or when no after-step comes (a summary precomputed for).
+# -> undef: not such a compaction; {extra}: nothing to print; [text, extra].
+sub _native_start {
+    my ($p, $d, $all) = @_;
+    my $sid = rc::sid();
+    # (a subagent's record older than a start waits for is not this start's either)
+    my %seen = map { ($_->{nonce} => 1) } grep { -e "$d/ss-seen/$_->{nonce}" || (defined $_->{agent_id} && $_->{_epoch} < util::now() - 600) } @$all;
+    my $who = _who($p);
+    my $o = dispatch::open_native($all, $who, done => \%seen);
+    my $rec = $o->{rec};
+    return undef unless $rec || (settings::native_form(rc::settings()) && !grep { $_->{_epoch} >= util::now() - 600 } @$all);
+    my $nonce = $rec ? $rec->{nonce} : nonce::draw($sid);
+    return {} if $rec && !util::write_excl("$d/ss-seen/$nonce", '', 0600);
+    rc::note_dispatch($rec) if $rec;
+    my $pre = $rec && ($rec->{trigger} // '') eq 'precompute' ? 1 : 0;
+    # (a subagent gets no block; nor does a start that may be one's, from a record that needs no after-step)
+    return { dispatch => $nonce } if defined $who || ($rec && defined $rec->{agent_id}) || ($pre && !$o->{sure}) || ($rec && !$pre && ($rec->{resume_pref} // '') ne 'sessionstart');
+    my $classic = !$rec || ($rec->{channel} // '') eq 'classic' ? 1 : 0;
+    require "$_.pm" for qw(frontmatter copies);    # not among SessionStart's libraries (main.pl)
+    my $mid = $rec && $rec->{midturn} || ($classic && ($rec ? $rec->{trigger} // '' : $p->{trigger} // '') eq 'auto') ? 1 : 0;
+    my $block = resumeblock::facts($sid, $p->{cwd}, $nonce, midturn => $mid, transcript => $p->{transcript_path},
+                                   budget_ms => $SESSION_COMPACT_MS - (util::clock_ms() - ($T0 // util::clock_ms())));
+    if ($block eq '') {
+        # the mod's after-step may still have something to say (an open question, a handoff)
+        resumeblock::claim($sid, $nonce, 'none') if $classic || $pre;
+        return { dispatch => $nonce };
+    }
+    my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block));
+    return { dispatch => $nonce } unless $r eq 'CLAIMED';
+    return [ $block, { dispatch => $nonce, resume_bytes => length($block) } ];
 }
 
 # ------------------------------------------------------------------ the rulings pages
@@ -1160,7 +1323,7 @@ sub _index_ms {
 }
 
 # The summary Claude Code installed: PostCompact's compact_summary, else this session's newest
-# saved main copy (its body).
+# saved main copy (its body; '' when that is a pointer, which holds no summary text).
 sub _summary_text {
     my ($p) = @_;
     return util::text($p->{compact_summary}) if defined $p->{compact_summary} && !ref $p->{compact_summary} && $p->{compact_summary} =~ /\S/;
@@ -1168,7 +1331,8 @@ sub _summary_text {
     my $last = ref $c eq 'ARRAY' && @$c ? $c->[-1] : undef;
     my $raw = $last ? util::read_file($last->{path}) : undef;
     return '' unless defined $raw;
-    my (undef, $body) = frontmatter::read($raw);
+    my ($fm, $body) = frontmatter::read($raw);
+    return '' if copies::is_pointer($fm);
     return util::text($body // '') // '';
 }
 

@@ -40,7 +40,7 @@ sub continue_row {
 }
 sub assistant_text {
     my ($t, %o) = @_;
-    return { type => 'assistant', _base($t, %o), message => { role => 'assistant', content => [ { type => 'text', text => 'CANARY-TEXT-assistant done' } ] } };
+    return { type => 'assistant', _base($t, %o), message => { role => 'assistant', ($o{model} ? (model => $o{model}) : ()), content => [ { type => 'text', text => 'CANARY-TEXT-assistant done' } ] } };
 }
 sub tool {
     my ($t, $name, $input, %o) = @_;

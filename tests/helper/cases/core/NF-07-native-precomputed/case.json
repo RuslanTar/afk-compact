@@ -1,0 +1,216 @@
+{
+ "id": "NF-07",
+ "tz": "Etc/GMT-3",
+ "note": "A summary Claude Code precomputed for, installed 30 minutes later with no record of its own: found by its precompute record, whatever its age and whatever marker its text repeats; verdict native, saved at once, facts block; no A-02, A-16 or A-26.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "eeee0001",
+    "--actor",
+    "main",
+    "--trigger",
+    "precompute",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "true",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the precompute record",
+   "now": "2026-10-21T14:01:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "its PreCompact",
+   "now": "2026-10-21T14:01:01+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "installed: SessionStart gives the facts",
+   "now": "2026-10-21T14:31:00+03:00",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "facts only: no instructions",
+     "in the middle of a turn"
+    ]
+   }
+  },
+  {
+   "name": "PostCompact: saved under that record",
+   "now": "2026-10-21T14:31:01+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=deadbeef s=main⟫\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "postcompact",
+      "fields": {
+       "verdict": "native",
+       "rec_nonce": "eeee0001"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c1-eeee00.md",
+      "count": 1,
+      "frontmatter": {
+       "verdict": "native",
+       "nonce": "eeee0001"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Stops: no alert",
+   "now": "2026-10-21T14:31:30+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:31:02+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": true
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.alerts.jsonl",
+      "ev": "alert",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "and later",
+   "now": "2026-10-21T14:36:00+03:00",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.alerts.jsonl",
+      "ev": "alert",
+      "count": 0
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -180,7 +180,9 @@ sub superseded {
 # A-09 (0.1.4): the 0.1.4 ledger_diff re-run on the compaction's saved copy and the previous own copy
 # of the same slot (the pairing PostCompact's previous_summary made: the newest copy saved before
 # the compaction's PostCompact row, another nonce). Closed when no U/D/X id is lost under the rule
-# now; open when the row compared against the transcript, or either copy cannot be found or read.
+# now; open when the row compared against the transcript, or either copy cannot be found or read. A
+# pointer holds no summary text: skipped as the previous copy (as previous_summary skips it), and as the
+# compaction's own there is nothing to compare, so the alert stays as it is.
 # Each copy is read as its summary had it (0.1.5: without the ledger lines the helper carried in,
 # watch::hooks::copy_text), so a carried line never closes the alert for a line the summary lost.
 sub _a09 {
@@ -200,16 +202,19 @@ sub _a09 {
     return 0 unless $own;
     my ($P) = grep { ($_->{nonce_found} // '') eq $nonce } watch::rules::rows_of(_session($K), 'postcompact');
     my $at = $P ? $t->($P) : $t->($own);
-    my ($prev) = sort { $t->($b) <=> $t->($a) } grep { ($_->{nonce} // '') ne $nonce && $t->($_) <= $at } @ok;
-    return 0 unless $prev;
+    my @prev = sort { $t->($b) <=> $t->($a) } grep { ($_->{nonce} // '') ne $nonce && $t->($_) <= $at } @ok;
+    return 0 unless @prev;
     my @text;
-    for my $c ($own, $prev) {
+    for my $c ($own, @prev) {
         my $rel = watch::hooks::_attributed_path($rows, $c->{id6}) // $c->{rel_path};
         return 0 unless defined $rel && !ref $rel && $rel !~ m{(?:\A|/)\.\.(?:/|\z)} && defined $sc->{root};
         my $body = watch::io::slurp($rel =~ m{\A/} ? $rel : "$sc->{root}/$rel", 1 << 20);
         return 0 unless defined $body;
+        if (watch::hooks::is_pointer($body)) { return 0 unless @text; next }
         push @text, watch::hooks::copy_text($body, $sc->{spec});
+        last if @text == 2;
     }
+    return 0 unless @text == 2;
     my $l = watch::shape::ledger_diff($text[0], $text[1], 'copy', $sc->{spec});
     return (($l->{lost_U} // 1) + ($l->{lost_D} // 1) + ($l->{lost_X} // 1)) == 0 ? 1 : 0;
 }

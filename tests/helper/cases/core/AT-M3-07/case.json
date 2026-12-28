@@ -430,7 +430,7 @@
    ],
    "expect": {
     "exit": 0,
-    "stdout_re": "^VERDICT unshaped marker_line=- sentinel_from_end=-\\nSaved copy: .*_c7-780000\\.md\\n$"
+    "stdout_re": "^VERDICT unshaped marker_line=- sentinel_from_end=-\\nSaved copy: .*_c7-780000\\.md\\nSummary text: not saved; transcript .+\\n$"
    }
   },
   {

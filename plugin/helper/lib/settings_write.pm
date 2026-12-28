@@ -11,8 +11,8 @@ package settings_write;
 #     consent_lines() gives the user-run ways (/config, Claude Code's own `plugin configure`);
 #   - a value the plugin would not read as written (check_value: the manifest's type, min and max,
 #     the enum values, the list rules of each pattern key, a path that is not absolute). A number
-#     the clamp lowers against the other keys (the soft max and target against the window, the
-#     target against the soft max) is not refused: it is written with a note (clamp_notes), as
+#     the clamp changes against the other keys (the soft max and target against the window, the
+#     soft max against the target) is not refused: it is written with a note (clamp_notes), as
 #     the clamp's window is often the model's, known only at run time;
 #   - a looser protective value: the three protective lists only gain entries (a command cannot
 #     replace a list with a shorter one, as for flags), resume_proceed only goes towards confirm;
@@ -395,24 +395,22 @@ sub shown {
     return settings::show_value($key, $v);
 }
 
-# _clamp_flags(values, spec) -> {key => 1} for the numbers the clamp lowers with these values:
+# _clamp_flags(values, spec) -> {key => 1} for the numbers the clamp changes with these values:
 # the watcher's flags (watch::export::clamped_keys: min/max, the window floor, the soft max and
-# target over the configured window's clamp), and a target over what its soft max allows
-# (target_num/target_den of it), which holds for any window, the model's too.
+# target over the configured window's clamp), and, with no window configured, the target over a
+# soft max the user set, which holds it, or the default soft max under a target, which is raised to it.
 sub _clamp_flags {
     my ($r, $vals, $spec) = @_;
     my $cl = eval { require watch::export; watch::export::clamped_keys({ %$r, values => $vals }, $spec) };
     my %c = ref $cl eq 'HASH' ? %$cl : ();
-    my $K = eval { require watch::rules; watch::rules::clamp_constants($spec) };
     my ($soft, $target) = map { settings::_coerce($_, $vals->{$_}) } qw(compact_soft_max_tokens compact_target_tokens);
-    if (ref $K eq 'HASH' && defined $soft && defined $target && lc($vals->{triggers} // 'true') !~ /\A(?:0|false)\z/) {
-        my $q = ($soft * $K->{target_num}) / $K->{target_den};
-        $c{compact_target_tokens} = 1 if $target > $q;
-    }
+    my $key = defined $soft && $soft != ($r->{defaults}{compact_soft_max_tokens} // 600000) ? 'compact_target_tokens' : 'compact_soft_max_tokens';
+    $c{$key} = 1 if !(($vals->{native_window_tokens} // 0) =~ /\A[0-9.]+\z/ && $vals->{native_window_tokens} > 0)
+        && defined $soft && defined $target && $soft < $target && lc($vals->{triggers} // 'true') !~ /\A(?:0|false)\z/;
     return \%c;
 }
 
-# clamp_notes(plan) -> a note per number the clamp lowers once the plan's changes are in place
+# clamp_notes(plan) -> a note per number the clamp changes once the plan's changes are in place
 # and did not before, or that the plan changes (set: written as given; removed: put back to its
 # default): the value is still written so (the plugin reads it so, and its clamp works the
 # threshold out), never refused here.
@@ -432,7 +430,7 @@ sub clamp_notes {
     my $before = _clamp_flags($r, $r->{values}, $spec);
     my $now = _clamp_flags($r, \%after, $spec);
     my @k = grep { $now->{$_} && ($changed{$_} || !$before->{$_}) && ($settings::EXPORT{$_} // '') eq 'num' } map { $_->[0] } @settings::KEYS;
-    return map { "  note: $_: " . (!$changed{$_} ? 'not changed' : $changed{$_} eq 'remove' ? 'put back to its default' : 'written as given') . ", but with these settings the plugin's clamp lowers it (the target to at most two thirds of the soft max, both below what the window allows); /"
+    return map { "  note: $_: " . (!$changed{$_} ? 'not changed' : $changed{$_} eq 'remove' ? 'put back to its default' : 'written as given') . ", but with these settings the plugin's clamp changes it (both points stay below the one where Claude Code compacts, and the nudge never comes before the planned compaction); /"
                  . ctx::brand() . ':status shows the value it uses' } @k;
 }
 

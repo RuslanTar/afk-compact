@@ -18,7 +18,7 @@
    "expect": {"exit": 0,
     "files": [
      {"path": "$WATCH/$G/pending/h70001.post.md", "count": 0},
-     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["BODYG"]},
+     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["^summary_text: not saved$"], "lacks": ["BODYG"]},
      {"path": "$WATCH/.orphans/.fullscan", "count": 1, "json": {"v": 1, "plugin_version": "$PLUGIN_VERSION", "done": true}}
     ],
     "rows": [{"file": "$WATCH/$SID.classic.jsonl", "ev": "orphan_finished", "count": 1, "fields": {"sid": "$G"}}]}},

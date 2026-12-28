@@ -38,6 +38,10 @@ export type Tag =
   | 'prod-forbid' | 'prod-allow' | 'idle' | 'idle-halt' | 'idle-again' | 'submit-halt' | 'submit-pre' | 'submit-idle'
   | 'driver' | 'trial-tail' | 'idle-done' | 'idle-off' | 'idle-done-off' | 'handoff-ack' | 'question' | 'auto-mode'
   | 'resumed' | 'question-timeout'
+  /** On a dispatch record only, never a line tag: the compaction keeps Claude Code's own summary form. */
+  | 'native'
+  /** Beside `native`, on a main record only: its request gets one instruction, from the mod or the classic PreCompact hook (`summary_form: native-plus`). */
+  | 'native-plus'
 
 /** Runtime `@name@` values; a token with no value is left for the invariant check to catch. */
 export type Runtime = Partial<Record<

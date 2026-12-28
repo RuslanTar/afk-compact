@@ -11,7 +11,7 @@ Run `<store> status --sid '${CLAUDE_SESSION_ID}'` and relay its lines as printed
 - `ok: …` or `attention: …` first (one line: saved copies and open alerts; without a session id, the last 7 days; none while the watcher is off), then `watcher:` (its state, log size, how to share or turn it off), then `notice: <text>` while the first-run notice is unshown;
 - `plugin: <version> · <folder>` (the copy this session runs), then `plugin notice: …` when this copy was replaced or sessions started since run another version;
 - effective thresholds with `min_window`, clamped values marked; `plugin compactions off: …` when the window is below it;
-- `seat_state` of the last 5 compactions, with trigger, verdict and copy path;
+- `seat_state` of the last 5 compactions, with trigger, verdict (`native`: Claude Code's own summary form, saved, not checked, no failure) and copy path;
 - open escalations and open watcher alerts, with the last 7 days' counts by rule;
 - halt state and auto-continues used this hour;
 - `idle compaction: …` (token bands of native idle compaction (Claude Code's), plugin idle compaction and the idle handoff turn, as this session reads your settings; a note while native is on);

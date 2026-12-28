@@ -2765,12 +2765,14 @@ sub _uncovered {
     for my $d (@$docs) {
         next if ($d->{kind} // '') eq 'handoff' || !defined $d->{path};
         my ($sha, $fm) = eval { copies::copy_sha($d->{path}) };
+        next if copies::is_pointer($fm);    # it holds no ruling, so it covers none
         if (ref $fm eq 'HASH' && %$fm) {
             $n{ $fm->{nonce} } = 1 if defined $fm->{nonce} && !ref $fm->{nonce} && length $fm->{nonce};
             $h{$sha} = 1 if defined $sha;
             next;
         }
         my $raw = util::read_file($d->{path}) // next;
+        next if copies::stub_scan($raw);
         my $x = detect::scan($raw);
         $n{ $x->{nonce} } = 1 if defined $x->{nonce};
         $h{ sha::hex256($x->{normalized}) } = 1 if defined $x->{normalized};
@@ -3003,14 +3005,16 @@ sub inputs_after {
 sub _load {
     my ($d) = @_;
     if ($d->{stash}) {
-        # a stash is the raw summary, no frontmatter: dated at its compaction
+        # a stash is the raw summary, no frontmatter: dated at its compaction (or a stub: no text)
         my $raw = util::read_file($d->{path}) // return undef;
+        $raw = '' if copies::stub_scan($raw);
         return { name => util::text(util::basename($d->{path})), path => $d->{path}, date => $d->{date}, epoch => $d->{epoch} // 0,
                  kind => 'copy', body => util::text($raw), carried => [], foreign => undef };
     }
     my $raw = util::read_file($d->{path}) // return undef;
     my ($fm, $body) = frontmatter::read($raw);
     return undef unless $fm;
+    $body = '' if copies::is_pointer($fm);    # its sentence is no summary: a document with no rows
     my @carried;
     my $note = $fm->{ledger_carried};
     if (defined $note && !ref $note) {

@@ -6,7 +6,7 @@ import { SPEC } from './spec.gen'
 import { isNoteTag, strip } from './normalize'
 import { sha256 } from './normalize'
 
-export type Verdict = 'stale' | 'scope-leak' | 'unshaped' | 'ok-unclosed' | 'truncated' | 'ok-trailer' | 'ok'
+export type Verdict = 'native' | 'stale' | 'scope-leak' | 'unshaped' | 'ok-unclosed' | 'truncated' | 'ok-trailer' | 'ok'
 export type Scope = 'main' | 'sub' | 'manual'
 
 /** Reads one key of the spec-literals block, or undefined when the block or key is absent. */
@@ -90,6 +90,8 @@ export type DetectContext = {
   precomputed?: boolean
   /** PostCompact with no preceding dispatch at all. */
   noDispatch?: boolean
+  /** The compaction kept Claude Code's own form (`summary_form: native`): only whether there is text is read. */
+  native?: boolean
 }
 
 export type Detection = {
@@ -114,6 +116,12 @@ export type Detection = {
 export function detectSummary(raw: string, plugin: string, ctx: DetectContext = {}, extraTrailers: readonly string[] = []): Detection {
   const g = grammar(plugin)
   const { lines, body, movedSentinel } = strip(raw, [...specStrings('copy_trailers'), ...extraTrailers], g.sentinel)
+  if (ctx.native === true) {
+    return {
+      verdict: body.trim() !== '' ? 'native' : 'unshaped', marker_line: null, sentinel_from_end: null, sentinel_place: null,
+      nonce: null, scope: null, scope_missing: false, normalized: body, sha256: sha256(body),
+    }
+  }
   let markerLine: number | null = null
   let nonce: string | null = null
   let scope: Scope | null = null
@@ -188,6 +196,26 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
     const h = resumeHeading()
     return lines.some(l => l.startsWith(h))
   }
+}
+
+/**
+ * What the after-step leaves in `pending/` in place of a summary that is not in the plugin's own form for
+ * this compaction (`ours`): one JSON line of measured facts, no text of it (lib/copies.pm stub_scan reads
+ * it; the keys' order counts).
+ */
+export function summaryStub(det: Detection, native: boolean): string {
+  const facts: Record<string, string | number | boolean> = {
+    v: 1, summary: 'not saved', sha256: det.sha256, chars: [...det.normalized].length, verdict: det.verdict,
+  }
+  if (native) facts.native = true
+  if (det.normalized.trim() === '') facts.empty = true
+  if (det.nonce !== null) facts.nonce = det.nonce
+  if (det.scope !== null) facts.scope = det.scope
+  if (det.scope_missing) facts.scope_missing = true
+  if (det.marker_line !== null) facts.marker_line = det.marker_line
+  if (det.sentinel_from_end !== null) facts.sentinel_from_end = det.sentinel_from_end
+  if (det.sentinel_place !== null) facts.sentinel_place = det.sentinel_place
+  return JSON.stringify(facts) + '\n'
 }
 
 const FENCE = /^[ \t]*(?:```|~~~)/
@@ -275,6 +303,11 @@ function sectionsComplete(lines: readonly string[], scope: Scope | null): boolea
 /** A verdict readers treat as ok. */
 export function isOk(v: Verdict): boolean {
   return v === 'ok' || v === 'ok-trailer' || v === 'ok-unclosed'
+}
+
+/** A verdict nothing warns or pauses on: an ok one, or `native` (Claude Code's own form, not read). The spec's `healthy_verdicts`. */
+export function isHealthy(v: Verdict): boolean {
+  return v === 'native' || isOk(v)
 }
 
 export type InstrMarker = { nonce: string; scope: 'main' | 'sub' }

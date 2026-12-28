@@ -156,7 +156,8 @@ sub stats {
                 $s{lost_U} += $l->{lost_U} // 0;
                 $s{lost_DX} += ($l->{lost_D} // 0) + ($l->{lost_X} // 0);
                 $s{fabricated} += $r->{fabricated_check_tokens} // 0;
-                if (($r->{form} // 'main') eq 'main' && defined $r->{summary_chars}) {
+                # the size bar and the verdict bar are the plugin's own form's: no native summary counts there
+                if (($r->{form} // 'main') eq 'main' && defined $r->{summary_chars} && ($r->{verdict} // '') ne 'native') {
                     push @{ $s{summary} }, $r->{summary_chars};
                     $s{over12k}++ if $r->{summary_chars} > 12000;
                 }
@@ -194,7 +195,7 @@ sub stats {
             $s{nudge_driven}++ if $c->{nudge_driven};
             $s{idle}++ if ($c->{idle} // '') eq 'true';
             $s{save_gap}++ if !defined $c->{copy} || $c->{copy} =~ /\A(?:missing|not-found|failed)/;
-            if ($SHAPED{ $c->{channel} // '' }) { $s{shaped}++; $s{shaped_ok}++ if $okv->{ $c->{verdict} // q() } }
+            if ($SHAPED{ $c->{channel} // '' } && ($c->{verdict} // '') ne 'native') { $s{shaped}++; $s{shaped_ok}++ if $okv->{ $c->{verdict} // q() } }
             $s{scope_leak}++ if ($c->{verdict} // '') eq 'scope-leak';
             $s{days}{ substr($c->{ts} // '????-??-??', 0, 10) }{compactions}++;
             if (defined $c->{nonce} && $c->{nonce} ne 'none' && $c->{nonce} =~ /\A[0-9a-f]{8}\z/) {

@@ -5,9 +5,9 @@
 // and its after-step runs in our own hook (`onOwnCompact`), which that command does reach.
 import type { SessionCompactInput, SessionCompactResult } from 'claude-code'
 import type { Deps, OwnCompact } from './deps'
-import type { ResumePref } from './compact'
-import { afterStep, cacheRows, dispatchExists, guarded, mainText, stepFailedLine, writeDispatch } from './compact'
-import { effective } from './config'
+import type { MainText, ResumePref } from './compact'
+import { afterStep, cacheRows, dispatchExists, guarded, mainText, nativeTags, plusText, stepFailedLine, withText, writeDispatch } from './compact'
+import { effective, nativeForm, plusForm, recheckThresholds } from './config'
 import { autoContinue, lastCycleEnd, thrashCheck } from './cont'
 import { armDigest } from './digest'
 import type { HandoffTurn } from './handoff-turn'
@@ -54,7 +54,7 @@ export type BoundaryOpts = {
    * was written: the rerun after that one's end uses it (same nonce, same text), never a second
    * record (REG-boundary-205).
    */
-  prepared?: { nonce: string; text: string; pref: ResumePref; prodConsent?: string }
+  prepared?: { nonce: string; text: string; native: boolean; pref: ResumePref; prodConsent?: string }
   /**
    * The checkpoint already taken for this compaction, when a native compaction that was running
    * stopped it before its dispatch record was written: the rerun after that one's end reuses it
@@ -99,6 +99,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   s.lastTurnEndAt = endAt
   s.lastTurnAnswer = t.reason === 'answer'
   if (isHuman(s.turnOrigin)) s.idleEpisode = { since: endAt, done: false }
+  await recheckThresholds(d)
   await armIdle(d, sid, endAt)
   // Keep-warm: the gap's ping timer, beside the idle timer (keepwarm.ts decides at its due).
   await armKeepWarm(d, sid, endAt)
@@ -332,11 +333,15 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
   try {
     let nonce: string
     let text: string
+    // `summary_form: native`: no text of ours, so no checkpoint or earlier copy for one either (a
+    // headless `/compact` carries native-plus's instruction: plusText).
+    let native: boolean
     let pref: ResumePref
     let prodConsent: string | undefined
     if (opts.prepared) {
-      ({ nonce, text, pref, prodConsent } = opts.prepared)
+      ({ nonce, text, native, pref, prodConsent } = opts.prepared)
     } else {
+      native = nativeForm(d.cfg)
       let named: string | undefined
       let prev: string | undefined
       let cp: Checkpoint | undefined
@@ -349,12 +354,14 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
         named = s.nudgeNonce
         s.nudgeNonce = undefined
         nonce = named !== undefined && !(await dispatchExists(d, sid, named)) ? named : await drawNonce(n => dispatchExists(d, sid, n))
-        prev = await prevCopy(d, sid)
-        cp = await checkpoint(d, sid, nonce, d.cfg.measured_block)
+        if (!native) {
+          prev = await prevCopy(d, sid, true)
+          cp = await checkpoint(d, sid, nonce, d.cfg.measured_block)
+        }
       }
       const measured = d.cfg.measured_block && cp ? cp.measured_block : null
       prodConsent = cp?.consent['unattended_prod_reads']
-      const main = await mainText(d, nonce, false, prev, measured, ah?.path, sid)
+      const main: MainText = native ? { text: s.headless && plusForm(d.cfg) ? plusText(d.name, undefined) : '', tags: nativeTags(d, true) } : await mainText(d, nonce, false, prev, measured, ah?.path, sid)
       text = main.text
       pref = await resumePref(d, sid, idle !== undefined)
       // The checkpoint above can take seconds: a person may have come back since (idle only).
@@ -402,7 +409,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     // Once more after the dispatch write, with no await between this check and the call. A
     // native compaction that started during the write: the rerun after its end reuses this
     // record (`prepared`), so a skipped native one leaves no orphan and no second record.
-    const withRecord: BoundaryOpts = { ...opts, prepared: { nonce, text, pref, ...(prodConsent !== undefined ? { prodConsent } : {}) } }
+    const withRecord: BoundaryOpts = { ...opts, prepared: { nonce, text, native, pref, ...(prodConsent !== undefined ? { prodConsent } : {}) } }
     const late = nativeCheck(d, withRecord)
     if (late !== undefined) {
       if (late === 'ran') await nativeRan(d, sid, withRecord)
@@ -414,7 +421,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
       await nativeRan(d, sid, withRecord, 'user-first')
       return { ran: false, why: 'busy' }
     }
-    const run: SelfRun = { nonce, pref, t0, before, beforeAt, ...(prodConsent !== undefined ? { prodConsent } : {}), ...(ah ? { ah } : {}), ...(idle ? { idle } : {}) }
+    const run: SelfRun = { nonce, pref, t0, before, beforeAt, native, ...(prodConsent !== undefined ? { prodConsent } : {}), ...(ah ? { ah } : {}), ...(idle ? { idle } : {}) }
     // Headless: `$.session.compact` always rejects there; the compaction runs as `/compact`.
     if (s.headless) {
       const result = await commandCompact(d, sid, run, text)
@@ -423,11 +430,11 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     startShadow(d, shadow)
     // Our own session.compact hook does not run for this call, so the block is built only after it
     // resolved, while the next turn may already start: a prompt.context call then waits for it.
-    const owed = armOwed(s, sid, nonce)
+    const owed = armOwed(s, sid, nonce, native)
     try {
       let r
       try {
-        r = await d.compact(text)
+        r = await (native ? d.compact() : d.compact(text))
       } catch (err) {
         return { ran: true, ok: false, failClass: await compactRejected(d, sid, nonce, err) }
       }
@@ -465,6 +472,8 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
 /** One plugin compaction's dispatch, as the boundary prepared it, for the steps after its result. */
 type SelfRun = {
   nonce: string
+  /** Its record is tagged `native` (compact.ts AfterArgs). */
+  native?: boolean
   pref: ResumePref
   t0: number
   prodConsent?: string
@@ -532,6 +541,7 @@ async function settleSelf(d: Deps, sid: string, run: SelfRun, r: SessionCompactR
     ...(ah ? { stats: ah.stats } : {}),
     ...(run.prodConsent !== undefined ? { prodConsent: run.prodConsent } : {}),
     ...(run.idle ? { idle: true } : {}),
+    ...(run.native === true ? { native: true } : {}),
     ...(owed ? { notified: owed.notified } : {}),
   }))
   if (failed !== undefined) stepFailedLine(d, failed)
@@ -631,9 +641,10 @@ type CompactNext = (e: SessionCompactInput) => Promise<SessionCompactResult>
  * would replay the result, but the steps after it are ours to finish or log.
  */
 export async function onOwnCompact(d: Deps, sid: string, e: SessionCompactInput, own: OwnCompact, next: CompactNext): Promise<SessionCompactResult> {
-  const r = await next({ ...e, instructions: [e.instructions, own.text].filter(Boolean).join('\n\n') })
-  own.result = r
   const run = ownRuns.get(own) ?? { nonce: own.nonce, pref: own.pref, t0: own.t0, ...(own.prodConsent !== undefined ? { prodConsent: own.prodConsent } : {}) }
+  // a person's `/compact` with a note, taken for ours, gets no instruction beside it either
+  const r = await next(withText(e, run.native === true && own.text !== '' ? plusText(d.name, e.instructions) : own.text))
+  own.result = r
   await guarded(d, sid, 'own-compact', () => settleSelf(d, sid, run, r))
   return r
 }

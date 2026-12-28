@@ -7,14 +7,15 @@ import type { Runtime, Tag } from './assemble'
 import type { Trigger } from './canary'
 import type { Verdict } from './detect'
 import { assemble } from './assemble'
+import { assetText } from './assets.gen'
 import { keysetCanary, triggerCanary } from './canary'
-import { expand } from './config'
+import { expand, nativeForm, plusForm, staleThresholds } from './config'
 import { countVerdict } from './cont'
-import { detectSummary, isOk, lastInstrMarker } from './detect'
+import { detectSummary, summaryStub, isHealthy, isOk, lastInstrMarker } from './detect'
 import type { RaceBlock } from './handoff-turn'
 import { raceBlock, racedTurn } from './handoff-turn'
 import type { HandoffState } from './helper'
-import { checkpoint, dispatch, failClass, handoffState, handoffTurnSupersede, prevCopy, saveCopy, sweep } from './helper'
+import { checkpoint, claimBy, dispatch, failClass, handoffState, handoffTurnSupersede, prevCopy, saveCopy, sweep } from './helper'
 import { escalate, helperMissing, log, skipClass, stamp, toastOnce, vettedWatch } from './log'
 import { drawNonce } from './nonce'
 import { carriedQuestion, carriedTimedOut } from './question'
@@ -191,6 +192,22 @@ export async function writeDispatch(d: Deps, r: DispatchRecord): Promise<void> {
 
 export type MainText = { text: string; tags: Tag[] }
 
+/** The record's tags for a compaction that keeps Claude Code's own form: `native-plus` for the main session's only. */
+export function nativeTags(d: Deps, main: boolean): Tag[] {
+  return main && plusForm(d.cfg) ? ['native', 'native-plus'] : ['native']
+}
+
+/**
+ * The text `native-plus` adds to a compaction with this note (hook.pl _plus_text gives the same): the
+ * instruction, and nothing beside a typed note, which it would work against. The mod adds it only where a
+ * person or the plugin runs `/compact`: Claude Code keeps the output of the classic hooks of such a
+ * compaction in the conversation, where the model reads the text at every later turn. The classic hook,
+ * which adds it to all others, stays silent when a compaction has instructions already.
+ */
+export function plusText(plugin: string, note: string | undefined): string {
+  return note === undefined || note.trim() === '' ? assetText('summary-instruction', plugin) : ''
+}
+
 /**
  * 0.1.20 rulings pages (owner-rulings design §7.2, the first-stage summary wording): with
  * `rulings_pages` on, U- limit rows stay in full, and so does every row neither an earlier summary
@@ -232,6 +249,11 @@ export async function mainText(
 
 type Next = (e: SessionCompactInput) => Promise<SessionCompactResult>
 
+/** The compaction's input with our text after any instructions already there; with none of ours, the input itself, untouched. */
+export function withText(e: SessionCompactInput, text: string): SessionCompactInput {
+  return text === '' ? e : { ...e, instructions: [e.instructions, text].filter(Boolean).join('\n\n') }
+}
+
 /**
  * A main compaction other than ours (not `precompute`) counts as running from the moment
  * its `session.compact` hook is entered, before any await, to the end of our handling of it.
@@ -259,7 +281,10 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
   const s = d.state
   // Step 0: our marker with a mod-self record = our own self-call reached our hook. The row is
   // a drift canary, once per Claude Code version (kept in $.store across loads).
+  // With no text of ours there is no marker: then it is ours when it is a main one a plugin called
+  // while our own native call is under way.
   const mark = lastInstrMarker(e.instructions, d.name)
+    ?? (s.owed?.native === true && e.trigger === 'plugin' && e.agentId === undefined ? { nonce: s.owed.nonce } : undefined)
   if (mark && (await isSelfDispatch(d, sid, mark.nonce))) {
     const v = s.ccVersion ?? 'unknown'
     if (!s.selfCallLoggedFor.has(v) && (await d.storeGet('selfcall:' + v)) === undefined) {
@@ -290,9 +315,15 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
   let text: string
   let tags: Tag[] = []
   let prodConsent: string | undefined
-  if (!main) text = assemble(d.name, 'subagent-instructions', [], { nonce })
+  // `summary_form: native`: nothing is added to the request (but native-plus's one instruction), so
+  // nothing is gathered for it. The record's tag says so to every later step, whatever the setting reads by then.
+  const native = nativeForm(d.cfg)
+  if (native) {
+    text = main && trigger === 'manual' && plusForm(d.cfg) ? plusText(d.name, e.instructions) : ''
+    tags = nativeTags(d, main)
+  } else if (!main) text = assemble(d.name, 'subagent-instructions', [], { nonce })
   else {
-    const prev = await prevCopy(d, sid)
+    const prev = await prevCopy(d, sid, true)
     let measured: string | null = null
     if (trigger === 'manual' || trigger === 'auto') {
       const wantMeasured = d.cfg.measured_block
@@ -319,7 +350,7 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
     : undefined
   const t0 = await d.now()
   startShadow(d, shadow)
-  const r = await next({ ...e, instructions: [e.instructions, text].filter(Boolean).join('\n\n') })
+  const r = await next(withText(e, text))
   if (r.skip !== undefined) {
     await log(d, sid, 'compacted', { nonce, skip: skipClass(r.skip), tokens_before: null, tokens_after: null, usage_present: false, ms: (await d.now()) - t0 }, actor)
     return r
@@ -358,6 +389,7 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
     ...(raced && raced.ht !== null && block !== undefined ? { stats: { handoff_turn: 'race', handoff_ht: raced.ht } } : {}),
     ...(prodConsent !== undefined ? { prodConsent } : {}),
     ...(idle ? { idle: true } : {}),
+    ...(native ? { native: true } : {}),
     uiLine: hold,
   }))
   if (main && failed !== undefined) stepFailedLine(d, failed, hold)
@@ -417,6 +449,8 @@ export type AfterArgs = {
   prodConsent?: string
   /** An idle dispatch: the resume block gets `[idle]`. */
   idle?: boolean
+  /** The compaction kept Claude Code's own form (its record's tag): nothing is read in the summary, and the block holds facts only. */
+  native?: boolean
   /** Takes the compaction line in place of `d.uiLog` (a native compaction holds it: COMPACT_LINE_DELAY_MS). */
   uiLine?: (text: string) => void
   /**
@@ -451,8 +485,9 @@ export function summaryText(text: string): string | undefined {
  * The hooks side's copy of this compaction (the classic PostCompact hook saves it first): this
  * session's newest main copy when its frontmatter names this nonce, with its path and verdict, and
  * its body (the summary text after the frontmatter), which the `[resumed]` line's Step 1 is read from.
+ * A pointer has no summary text: `transcript` is set and the body is empty.
  */
-async function hooksCopy(d: Deps, sid: string, nonce: string): Promise<{ path: string; verdict: Verdict; body: string } | undefined> {
+async function hooksCopy(d: Deps, sid: string, nonce: string): Promise<{ path: string; verdict: Verdict; body: string; transcript?: string } | undefined> {
   const path = await prevCopy(d, sid)
   const file = path === undefined ? undefined : expand(path, await d.home())
   const raw = file === undefined ? undefined : await d.read(file)
@@ -461,6 +496,10 @@ async function hooksCopy(d: Deps, sid: string, nonce: string): Promise<{ path: s
   const head = raw.slice(0, end + 1)
   const verdict = /^verdict: (\S+)$/m.exec(head)?.[1]
   if (/^nonce: (\S+)$/m.exec(head)?.[1] !== nonce || verdict === undefined || !isVerdict(verdict)) return undefined
+  if (/^summary_text: "?not saved"?$/m.test(head)) {
+    const t = /^transcript_path: (.+)$/m.exec(head)?.[1]
+    return { path, verdict, body: '', transcript: t === undefined || t.startsWith('"') ? '-' : t }
+  }
   return { path, verdict, body: raw.slice(end + 5) }
 }
 
@@ -470,14 +509,21 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   const main = a.agentId === null
   const actor = a.agentId ?? 'main'
   // The 55.5-min idle check reads this, first, so a later failure cannot hide it.
-  if (main) await noteCompaction(d, a.sid, a.idle === true)
+  // The window may be another one now: the thresholds are read again at their next use.
+  if (main) {
+    staleThresholds(s)
+    await noteCompaction(d, a.sid, a.idle === true)
+  }
   let text: string | undefined
   for (const m of a.messages) if (text === undefined && m.role === 'user') text = summaryText(m.text)
-  let verdict: Verdict = 'unshaped'
+  const native = a.native === true
+  let verdict: Verdict = native ? 'native' : 'unshaped'
   // A summary the mod did not find counts toward the 2-in-a-row rule only by the hooks side's verdict.
   let counted = text !== undefined
   let savedCopy: string | null = null
   let notSaved: string | undefined
+  // Set when the saved file is a pointer: where Claude Code keeps the summary.
+  let transcript: string | undefined
   let chars = 0
   // Away digest phase 1: the lane facts of an idle compaction's summary (the model's own Status
   // and step marks, parsed; no text kept).
@@ -488,40 +534,54 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   // refused (null) or unknown (no helper answer) means no stash, never the options' folder.
   const stash = await vettedWatch(d, a.sid)
   const p = await d.paths()
-  if (text === undefined) {
+  if (text === undefined && !native) {
     notSaved = 'summary-not-found'
     await log(d, a.sid, 'copy_failed', { nonce: a.nonce, reason: notSaved }, actor)
     // The block's copy and verdict lines then take the hooks side's save and verdict.
     const hooks = main ? await hooksCopy(d, a.sid, a.nonce) : undefined
     if (hooks) {
       savedCopy = hooks.path
+      transcript = hooks.transcript
       notSaved = undefined
       verdict = hooks.verdict
       counted = true
       // The `[resumed]` line's Step 1 from that copy too.
-      step1 = step1Of(hooks.body)
+      if (hooks.transcript === undefined) step1 = step1Of(hooks.body)
     } else escalate(d, 'copy-failed')
   } else {
-    const det = detectSummary(text, d.name, { dispatchNonce: a.nonce, scope: main ? 'main' : 'sub' })
-    verdict = det.verdict
-    chars = det.normalized.length
-    if (main && a.idle === true) facts = laneFacts(text)
-    if (main) step1 = step1Of(text)
+    // What is stashed for the helper: the summary only when its marker says it is this compaction's, in the
+    // plugin's own form; any other text can list every message of the user, so only its measured facts go to disk.
+    let stashed = ''
+    if (text !== undefined) {
+      const det = detectSummary(text, d.name, { dispatchNonce: a.nonce, scope: main ? 'main' : 'sub', ...(native ? { native } : {}) })
+      verdict = det.verdict
+      chars = det.normalized.length
+      const ours = !native && det.nonce === a.nonce
+      stashed = ours ? text : summaryStub(det, native)
+      if (main && a.idle === true && ours) facts = laneFacts(text)
+      if (main && ours) step1 = step1Of(text)
+    }
     const file = stash !== undefined ? `${stash}/${a.sid}/pending/${a.nonce}.mod.md` : undefined
     // The orphan index marker goes first, so a stash this session leaves
     // behind is found by another session's cross-session finish. Empty; an existing one is fine.
     // The `pending/` folder stays the truth: a failed marker write does not stop the stash.
     if (file && stash !== undefined) await d.write(`${stash}/.orphans/${a.sid}`, '')
-    if (!file || !(await d.write(file, text))) {
+    // A native summary not found among the messages: the PostCompact hook left its text for this
+    // nonce, having no marker to save it by (`--from -`).
+    if (!file || (text !== undefined && !(await d.write(file, stashed)))) {
       notSaved = file ? 'pending-write-failed' : s.ident?.watch === null ? 'unsafe-root' : 'helper-missing'
       await log(d, a.sid, 'copy_failed', { nonce: a.nonce, reason: notSaved }, actor)
       escalate(d, 'copy-failed')
     } else {
       const sr = await saveCopy(d, {
-        sid: a.sid, nonce: a.nonce, from: file, scope: main ? 'main' : 'sub', agent: a.agentId ?? undefined,
+        sid: a.sid, nonce: a.nonce, from: text === undefined ? '-' : file, scope: main ? 'main' : 'sub', form: native ? 'native' : 'handoff',
+        agent: a.agentId ?? undefined,
         tokens: { before: a.tokensBefore, after: a.tokensAfter },
       })
-      if (sr.verdict !== null && isVerdict(sr.verdict)) verdict = sr.verdict
+      // A native summary found here was read here; the helper's word is for the text it had alone.
+      if (sr.verdict !== null && isVerdict(sr.verdict) && (!native || text === undefined)) verdict = sr.verdict
+      if (text === undefined && sr.path !== null) counted = true
+      transcript = sr.transcript
       if (sr.kind === 'saved') savedCopy = sr.path
       else if (sr.kind === 'exists-match') {
         savedCopy = sr.path
@@ -536,7 +596,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
         await log(d, a.sid, 'copy_mismatch', { nonce: a.nonce }, actor)
         escalate(d, 'copy-mismatch')
       } else {
-        notSaved = sr.reason ?? 'unknown'
+        notSaved = text === undefined && sr.kind === 'refused' ? 'summary-not-found' : sr.reason ?? 'unknown'
         await log(d, a.sid, 'copy_failed', { nonce: a.nonce, reason: notSaved.slice(0, 40) }, actor)
         escalate(d, 'copy-failed')
         if (sr.kind === 'failed') await helperMissing(d, a.sid, 'save-copy')
@@ -545,9 +605,12 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     // The hooks side read the summary itself; this step reads the installed message, with the lines
     // Claude Code puts around it. When that copy is complete and the message holds all of it, what
     // this step missed is only something around it: the hooks side's verdict stands.
-    if (main && (verdict === 'truncated' || verdict === 'unshaped')) {
+    if (main && !native && (verdict === 'truncated' || verdict === 'unshaped')) {
       const hooks = await hooksCopy(d, a.sid, a.nonce)
-      if (hooks !== undefined && isOk(hooks.verdict) && hooks.body.trim() !== '' && `\n${text}\n`.includes('\n' + hooks.body)) verdict = hooks.verdict
+      if (hooks !== undefined && isOk(hooks.verdict) && hooks.body.trim() !== '' && `\n${text}\n`.includes('\n' + hooks.body)) {
+        verdict = hooks.verdict
+        step1 ??= step1Of(hooks.body)
+      }
     }
     if (main && p && !(await d.exists(`${p.watch}/${a.sid}/swept/${a.nonce.slice(0, 6)}`))) await sweep(d, a.sid, a.nonce)
   }
@@ -561,13 +624,14 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     s.fourthToasted = false
   }
   s.mainCompactions++
+  s.nativeSummary = native
   // A published handoff names the next window's compaction once.
   s.published = undefined
   // The next eligible turn end may have its pre-compaction turn again.
   s.precompactRan = false
   const question = carriedQuestion(s)
   const blockArgs: BlockArgs = {
-    nonce: a.nonce, midturn: a.midturn, nonok: !isOk(verdict), savedCopy, notSaved, ...(a.handoff !== undefined ? { handoff: a.handoff } : {}),
+    nonce: a.nonce, midturn: a.midturn, nonok: !isHealthy(verdict), savedCopy, notSaved, ...(transcript !== undefined ? { transcript } : {}), ...(a.handoff !== undefined ? { handoff: a.handoff } : {}),
     prodAllow: prodAllowed(d.cfg.unattended_prod_reads, a.prodConsent),
     // The mode this compaction saw goes with the block (a restored block reads it).
     ...(s.modeSeen?.mode === 'auto' ? { autoMode: true } : {}),
@@ -577,12 +641,13 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     // the running turn's timed-out dialog.
     ...(question !== undefined ? { question, ...(carriedTimedOut(s) ? { questionTimedOut: true } : {}) } : {}),
     ...(step1 !== undefined ? { step1 } : {}),
+    ...(native ? { native, halt: s.halt.active } : {}),
     // 0.1.4: who reads the reply as this build sees it (a later delivery compares it).
     script: await scriptReader(d),
   }
   const built = await buildBlockWith(d, a.sid, blockArgs)
   // The idle episode of this compaction (a compaction that is not idle closes the one before).
-  if (a.idle === true && !a.midturn) {
+  if (a.idle === true && !a.midturn && built.block !== '') {
     openEpisode(s, a.sid, a.nonce, blockArgs, built.remeasure, built.measuredAt)
     // A job's result that came while the block was owed is this episode's (laneRecheck's marks).
     const ep = s.idleLane
@@ -616,21 +681,32 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   }
   // AT-RP-01: on disk too, for a `claude --resume` of this session before its next turn; written
   // before the block is pending, so a channel that settles it finds the record to settle.
-  pend.persisted = await persistPending(d, pend)
-  s.pending = pend
-  if (!isOk(verdict)) toastOnce(d, 'nonok:' + a.nonce, `${d.name}: compaction summary not in handoff format (${verdict}); the resume block adds a fallback note.`)
-  if (!s.fourthToasted && (s.mainCompactions >= 4 || chars > 12000)) {
+  if (built.block !== '') {
+    pend.persisted = await persistPending(d, pend)
+    s.pending = pend
+  } else {
+    // A facts block with nothing to say is not sent: claimed on channel `none` and settled at once,
+    // so nothing waits for it or reports it lost.
+    await claimBy(d, a.sid, a.nonce, 'none')
+    await logOutcome(d, a.sid, a.nonce, pend.outcome, 'none-empty')
+  }
+  if (!isHealthy(verdict)) {
+    toastOnce(d, 'nonok:' + a.nonce, native
+      ? `${d.name}: Claude Code's compaction summary came back empty.`
+      : `${d.name}: compaction summary not in handoff format (${verdict}); the resume block adds a fallback note.`)
+  }
+  if (!s.fourthToasted && (s.mainCompactions >= 4 || (chars > 12000 && !native))) {
     s.fourthToasted = true
     d.toast(`${d.name}: 4 compactions in this session; consider /${d.name}:handoff and a fresh session.`)
   }
-  if (counted) await countVerdict(d, a.sid, isOk(verdict))
+  if (counted) await countVerdict(d, a.sid, isHealthy(verdict))
   pend.outcome.halt = s.halt.active
   // So the user can tell whether the compaction went well: one dim transcript line
   // after every main compaction, whether a model turn follows or not; the model never reads it.
   // Built from what this step already measured: no new I/O.
   if (d.cfg.warn_ui) {
     const running = built.running ?? new Set([...s.agentTurns, ...measuredRunning(built.remeasure)]).size
-    const line = compactLine(d.name, { ok: isOk(verdict), verdict, savedCopy, notSaved, handoff: a.handoff, running })
+    const line = compactLine(d.name, { ok: isHealthy(verdict), native, verdict, savedCopy, pointer: transcript !== undefined, notSaved, handoff: a.handoff, running })
     if (a.uiLine !== undefined) a.uiLine(line)
     else d.uiLog(line)
   }
@@ -639,8 +715,12 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
 
 export type LineFacts = {
   ok: boolean
+  /** Claude Code's own form: nothing was checked, so the line never says ok. */
+  native?: boolean
   verdict: Verdict
   savedCopy: string | null
+  /** The saved file holds no summary text. */
+  pointer?: boolean
   notSaved: string | undefined
   handoff: RaceBlock | undefined
   /** Units running now (agents and the measure's running tasks); 0 or unknown says nothing. */
@@ -654,8 +734,9 @@ export type LineFacts = {
  */
 export function compactLine(name: string, f: LineFacts): string {
   // 0.1.3: a summary complete but for its closing line reads ok, with its verdict word
-  const parts = [f.ok ? (f.verdict === 'ok-unclosed' ? 'compaction ok-unclosed' : 'compaction ok') : `compaction NOT in handoff format (${f.verdict})`]
-  parts.push(f.savedCopy !== null ? 'copy saved' : `copy NOT saved (${(f.notSaved ?? 'unknown').slice(0, 40)})`)
+  const parts = [f.native === true ? (f.ok ? 'compaction done' : 'compaction done with an EMPTY summary')
+    : f.ok ? (f.verdict === 'ok-unclosed' ? 'compaction ok-unclosed' : 'compaction ok') : `compaction NOT in handoff format (${f.verdict})`]
+  parts.push(f.savedCopy !== null ? (f.pointer === true ? "pointer saved (the summary's text is only in Claude Code's transcript)" : 'copy saved') : `copy NOT saved (${(f.notSaved ?? 'unknown').slice(0, 40)})`)
   const h = f.handoff
   if (h && 'published' in h) parts.push(`handoff ${h.published.replace(/^.*\//, '')}`)
   else if (h) parts.push(`handoff cut off (draft ${h.draft && h.finish !== null ? 'present' : 'absent'})`)
@@ -664,7 +745,7 @@ export function compactLine(name: string, f: LineFacts): string {
   return `${name}: ${parts.join(' · ')}`
 }
 
-const VERDICTS: readonly string[] = ['stale', 'scope-leak', 'unshaped', 'ok-unclosed', 'truncated', 'ok-trailer', 'ok']
+const VERDICTS: readonly string[] = ['native', 'stale', 'scope-leak', 'unshaped', 'ok-unclosed', 'truncated', 'ok-trailer', 'ok']
 
 function isVerdict(v: string): v is Verdict {
   return VERDICTS.includes(v)
