@@ -71,7 +71,7 @@
     "compact_soft_max_tokens": {
       "type": "number",
       "title": "Mid-turn nudge point (tokens) [default 600,000]",
-      "description": "Conversation size, in tokens, at which the plugin asks the model, once, in the middle of a long turn to reach a stopping point so the compaction can run cleanly. Default 600,000 (minimum 150,000); keep it above the compaction target (a lower value brings the target down to it), and lower it if long turns keep running into Claude Code's own mid-task compaction.",
+      "description": "Conversation size, in tokens, at which the plugin asks the model, once, in the middle of a long turn to reach a stopping point so the compaction can run cleanly. Default 600,000 (minimum 150,000); keep it above the compaction target (a lower value brings the target down to it, except 600,000 itself, which counts as not set), and lower it if long turns keep running into Claude Code's own mid-task compaction.",
       "default": 600000,
       "min": 150000
     },

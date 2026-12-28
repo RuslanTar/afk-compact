@@ -1,0 +1,108 @@
+{
+ "id": "NF-30",
+ "tz": "Etc/GMT-3",
+ "plugin_at": "$TMP/own-plugin",
+ "note": "The spec's plus_note with leave_out on (it ships off): a compaction with a typed note gets no text at all, every other one gets the instruction.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "mkdir": "$TMP/proj"
+    },
+    {
+     "write": "$PLUGIN/assets/handoff-spec.json",
+     "json": {
+      "instr_marker_re": "⟪afk-compact v1 n=([0-9a-f]{8}) s=(main|sub)⟫",
+      "plus_note": {
+       "first": "FIRST",
+       "leave_out": true
+      }
+     }
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a typed note: 0 bytes",
+   "now": "2026-10-21T14:01:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": "keep the SQL"
+   },
+   "options": {
+    "summary_form": "native-plus"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "typed without a note: the instruction",
+   "now": "2026-10-21T14:04:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": null
+   },
+   "options": {
+    "summary_form": "native-plus"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   }
+  },
+  {
+   "name": "automatic: the instruction",
+   "now": "2026-10-21T14:07:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "options": {
+    "summary_form": "native-plus"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   }
+  }
+ ]
+}

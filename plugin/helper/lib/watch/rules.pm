@@ -241,10 +241,49 @@ sub thresholds {
     return fallback_thresholds($ctx->{settings}, $ctx->{spec}, $ccw);
 }
 
-# cc_compact_window(ctx) -> the window Claude Code's `autoCompactWindow` setting names (0.1.4, the
-# watcher's copy of the mod's compactWindowSetting/settingWindow, plugin/hooks/lib/deps.ts and
-# config.ts): the merged settings, read from the files Claude Code merges them from, the later one
-# winning: <config dir>/settings.json (CLAUDE_CONFIG_DIR, else ~/.claude), the project's
+# _canonical_model(id) -> the name a `modelSettings` key has for this model id: without `[1m]`, a date, or a
+# Bedrock or Vertex spelling (config.ts canonicalModel).
+sub _canonical_model {
+    my $m = lc $_[0];
+    $m =~ s/\A\s+|\s+\z//g;
+    $m =~ s{\A.*/}{}s;
+    $m =~ s/\A.*anthropic\.//s;
+    $m =~ s/\[[^\]]*\]\z//;
+    $m =~ s/\@.*\z//s;
+    $m =~ s/-v[0-9]+(?::[0-9]+)?\z//;
+    $m =~ s/-[0-9]{8}\z//;
+    return $m;
+}
+
+# _reply_model(ctx) -> the model of the newest main reply in the transcript's last 1 MB, or undef.
+sub _reply_model {
+    my ($ctx) = @_;
+    my $tp = ref $ctx->{payload} eq 'HASH' ? $ctx->{payload}{transcript_path} : undef;
+    return undef unless defined $tp && !ref $tp && $tp ne '' && -f $tp;
+    my $max = 1 << 20;
+    my $size = -s $tp;
+    open(my $fh, '<:raw', $tp) or return undef;
+    seek($fh, $size > $max ? $size - $max : 0, 0) or return undef;
+    my @l = <$fh>;
+    close $fh;
+    for my $l (reverse @l) {
+        next unless index($l, '"assistant"') >= 0 && index($l, '"model"') >= 0;
+        my $j = eval { watch::json::decode($l) };
+        next unless ref $j eq 'HASH' && ($j->{type} // '') eq 'assistant' && ref $j->{message} eq 'HASH';
+        my $side = $j->{isSidechain};
+        next if ref $side eq 'SCALAR' ? $$side : $side;
+        my $m = $j->{message}{model};
+        return $m if defined $m && !ref $m && $m =~ /\A[^<\s]/;
+    }
+    return undef;
+}
+
+# cc_compact_window(ctx) -> the window Claude Code's `autoCompactWindow` setting names for the running model
+# (0.1.4, the watcher's copy of the mod's windowSetting/settingWindow, plugin/hooks/lib/config.ts), in Claude
+# Code's order: the highest file that names one decides, and in one file `modelSettings.<model>` (where
+# /autocompact saves) comes before the top-level value; `auto` there names none. The model is the newest
+# main reply's (_reply_model); while it is not known and a file has a value for some model: undef. The files, the
+# later one the higher: <config dir>/settings.json (CLAUDE_CONFIG_DIR, else ~/.claude), the project's
 # .claude/settings.json and .claude/settings.local.json (the project root Claude Code reads them
 # from, CLAUDE_PROJECT_DIR, else the payload's cwd), then the managed settings file. A JSON number
 # above 0 counts, floored at the clamp's window_floor (100,000). The mod also caps it at the model's
@@ -262,16 +301,24 @@ sub cc_compact_window {
                 : '/etc/claude-code/managed-settings.json';
     my @files = ((defined $cd ? "$cd/settings.json" : ()),
                  (defined $proj && length $proj ? ("$proj/.claude/settings.json", "$proj/.claude/settings.local.json") : ()), $managed);
-    my $v;
-    for my $p (@files) {
+    my ($v, $model, $asked);
+    for my $p (reverse @files) {
         my $raw = watch::io::slurp($p, 1 << 20);
         next unless defined $raw && index($raw, 'autoCompactWindow') >= 0;
         my $j = eval { watch::json::decode($raw) };
-        next unless ref $j eq 'HASH' && exists $j->{autoCompactWindow};
-        my $x = $j->{autoCompactWindow};
-        # a JSON number (a quoted "800000" is not one, as for the mod), above 0
-        my $num = defined $x && !ref $x && $raw =~ /"autoCompactWindow"\s*:\s*-?[0-9]/ && $x =~ /\A[0-9]+(?:\.[0-9]+)?(?:[eE][+]?[0-9]+)?\z/ && $x > 0;
+        next unless ref $j eq 'HASH';
+        my $per = ref $j->{modelSettings} eq 'HASH' ? $j->{modelSettings} : {};
+        my %own = map { ($_ => $per->{$_}{autoCompactWindow}) } grep { ref $per->{$_} eq 'HASH' && exists $per->{$_}{autoCompactWindow} } keys %$per;
+        $model = _reply_model($ctx) if %own && !$asked++;
+        last if %own && !defined $model;
+        my ($k) = defined $model ? grep { exists $own{$_} } $model, _canonical_model($model) : ();
+        next unless defined $k || exists $j->{autoCompactWindow};
+        my $x = defined $k ? $own{$k} : $j->{autoCompactWindow};
+        # a JSON number above 0 (a quoted "800000" or a true, which reads as 1 here, is not one, as for the mod)
+        my $num = defined $x && !ref $x && $x =~ /\A[0-9]+(?:\.[0-9]+)?(?:[eE][+]?[0-9]+)?\z/ && $x > 0
+                  && grep { $_ == $x } $raw =~ /"autoCompactWindow"\s*:\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+]?[0-9]+)?)/g;
         $v = $num ? $x : undef;
+        last;
     }
     my $floor = clamp_constants($ctx->{spec})->{window_floor};
     return $ctx->{_cc_window} = defined $v ? ($v < $floor ? $floor : int $v) : undef;

@@ -310,8 +310,8 @@ export function nativeForm(c: Pick<Config, 'summary_form' | 'rulings_pages'>): b
 
 /**
  * Whether the classic PreCompact hook adds its instruction to the main compactions that start now
- * (settings.pm plus_form). The mod adds nothing itself: it tags the record `native-plus` for that
- * hook, so a hook that cannot run leaves a plain native compaction.
+ * (settings.pm plus_form). The mod tags the record `native-plus` for that hook, so a hook that cannot
+ * run leaves a plain native compaction; to a `/compact` the mod adds the text itself (compact.ts plusText).
  */
 export function plusForm(c: Pick<Config, 'summary_form' | 'rulings_pages'>): boolean {
   return c.summary_form === 'native-plus' && nativeForm(c)
@@ -484,6 +484,33 @@ export function minWindow(cfg: Config, k: ClampConstants = CLAMP, offset = k.nat
   return Math.max(soft + offset + reserve(cfg, k), w)
 }
 
+/** The name a `modelSettings` key has for this model id: without `[1m]`, a date, or a Bedrock or Vertex spelling (rules.pm _canonical_model). */
+export function canonicalModel(id: string): string {
+  return id.trim().toLowerCase().replace(/^.*\//, '').replace(/^.*anthropic\./, '').replace(/\[[^\]]*\]$/, '')
+    .replace(/@.*$/, '').replace(/-v\d+(?::\d+)?$/, '').replace(/-\d{8}$/, '')
+}
+
+const record = (v: unknown): Record<string, unknown> | undefined => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined)
+
+/**
+ * The compaction window the settings name for `model`, from the settings of each source, highest
+ * precedence first, in Claude Code's order: the highest source that names one decides, and within one
+ * source `modelSettings.<model>.autoCompactWindow` (where `/autocompact` saves) comes before the
+ * top-level `autoCompactWindow`. Null: none is named, or not as a number (`auto`, the window tuned for the
+ * model). Undefined: not known, as the model is not and a source has a value for some model.
+ */
+export function windowSetting(layers: readonly Readonly<Record<string, unknown>>[], model: string | undefined): number | null | undefined {
+  for (const l of layers) {
+    const per = record(l['modelSettings']) ?? {}
+    const has = (k: string): boolean => Object.hasOwn(per, k) && record(per[k])?.['autoCompactWindow'] !== undefined
+    if (model === undefined && Object.keys(per).some(has)) return undefined
+    const key = model === undefined ? undefined : [model, canonicalModel(model)].find(has)
+    const v = key !== undefined ? record(per[key])?.['autoCompactWindow'] : l['autoCompactWindow']
+    if (v !== undefined) return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null
+  }
+  return null
+}
+
 /**
  * 0.1.3: the window Claude Code's `autoCompactWindow` setting names, for a `native_window_tokens`
  * left unset (0): the floor applies as to the option, and Claude Code never compacts past the
@@ -586,7 +613,8 @@ export function optionEnv(o: PluginOptions): Record<string, string> {
  * another model or window), and logs, when they are not the ones logged last, `config_effective`, one `config_clamped` per clamped value, one `config_invalid` per
  * replaced value, and `triggers_off` or `trigger_disabled_small_window`. A caller while that read
  * runs (one prompt.context started without waiting: alive.ts prepare) waits for the same read. A read
- * that staleThresholds overtook is neither logged nor returned: its caller gets the newer one's.
+ * that staleThresholds overtook is not returned, at whatever point it was: its caller gets the newer one's.
+ * The rows of one read are written before those of the next (publish), so the last row is the newest read.
  */
 export async function effective(d: Deps, sid: string): Promise<Effective> {
   const s = d.state
@@ -599,9 +627,14 @@ export async function effective(d: Deps, sid: string): Promise<Effective> {
   return p
 }
 
-/** The next use reads the thresholds again; a read under way is not kept. */
-export function staleThresholds(s: Deps['state']): void {
+/**
+ * The next use reads the thresholds again; a read under way is not kept. `seen`: what the caller has just
+ * read, which that read goes by where its own of the same value fails: else the failure would read as a
+ * change at the next check, and so again at every one.
+ */
+export function staleThresholds(s: Deps['state'], seen: WindowSeen = {}): void {
   s.eff = undefined
+  s.effHint = seen
   s.effReading = undefined
   s.effGen++
 }
@@ -609,9 +642,9 @@ export function staleThresholds(s: Deps['state']): void {
 /** What the thresholds were read with; an undefined field could not be read, a null `setting` was read and is unset. */
 export type WindowSeen = { window?: number; model?: string; setting?: number | null }
 
-async function settingSeen(d: Deps): Promise<number | null | undefined> {
+async function settingSeen(d: Deps, model: string | undefined): Promise<number | null | undefined> {
   try {
-    return await d.compactWindowSetting?.()
+    return await d.compactWindowSetting?.(model)
   } catch {
     return undefined
   }
@@ -633,19 +666,26 @@ export async function recheckThresholds(d: Deps): Promise<void> {
     window = 0
   }
   const model = await d.model()
-  const setting = await settingSeen(d)
-  if ((window > 0 && window !== was.window) || (model !== undefined && model !== was.model) || (setting !== undefined && setting !== was.setting)) staleThresholds(s)
+  const setting = await settingSeen(d, model)
+  if ((window > 0 && window !== was.window) || (model !== undefined && model !== was.model) || (setting !== undefined && setting !== was.setting)) staleThresholds(s, windowSeen(window, model, setting))
+}
+
+/** The values that could be read. */
+function windowSeen(window: number, model: string | undefined, setting: number | null | undefined): WindowSeen {
+  return { ...(window > 0 ? { window } : {}), ...(model !== undefined ? { model } : {}), ...(setting !== undefined ? { setting } : {}) }
 }
 
 async function readEffective(d: Deps, sid: string): Promise<Effective> {
   const s = d.state
   const gen = s.effGen
+  const hint = s.effHint ?? {}
   let window = 0
   try {
     window = (await d.usage()).window
   } catch {
     window = 0
   }
+  if (!(window > 0)) window = hint.window ?? 0
   // 0.1.4: an unset native_window_tokens follows the compaction window Claude Code settled
   // (the summary breakdown); without one, its autoCompactWindow setting (0.1.3).
   let setting: number | null | undefined
@@ -653,9 +693,11 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
   let seen: WindowSeen = {}
   if (!(d.cfg.native_window_tokens > 0)) {
     // Before the breakdown, so a change during that call shows at the next check.
-    const model = await d.model()
-    setting = await settingSeen(d)
-    seen = { ...(window > 0 ? { window } : {}), ...(model !== undefined ? { model } : {}), ...(setting !== undefined ? { setting } : {}) }
+    const model = (await d.model()) ?? hint.model
+    setting = await settingSeen(d, model)
+    // (the setting hangs on the model: another one's is not this one's)
+    if (setting === undefined && model === hint.model) setting = hint.setting
+    seen = windowSeen(window, model, setting)
     try {
       bd = await d.compactWindow?.()
     } catch {
@@ -666,9 +708,18 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
   const eff = clamp(d.cfg, window, CLAMP, setting ?? undefined, bd)
   s.eff = eff
   s.effSeen = seen
+  const turn = (s.effPublish ?? Promise.resolve()).then(() => (s.effGen === gen ? publish(d, sid, eff) : undefined))
+  s.effPublish = turn.catch(() => undefined)
+  await turn
+  return s.effGen === gen ? eff : effective(d, sid)
+}
+
+/** Logs the thresholds of one read when they are not the ones logged last (effective); one read at a time. */
+async function publish(d: Deps, sid: string, eff: Effective): Promise<void> {
+  const s = d.state
   const first = s.effLogged === undefined
   const now = JSON.stringify(eff)
-  if (s.effLogged === now) return eff
+  if (s.effLogged === now) return
   s.effLogged = now
   // Disabled: the thresholds are null and the computed values go in the `_raw` fields, which no
   // reader takes as thresholds (they can be negative).
@@ -697,5 +748,4 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
   }
   if (eff.disabled === 'triggers-off') await log(d, sid, 'triggers_off', {})
   if (eff.disabled === 'trigger-disabled-small-window') await log(d, sid, 'trigger_disabled_small_window', { target: eff.target, window: eff.window })
-  return eff
 }

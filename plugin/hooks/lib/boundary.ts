@@ -6,8 +6,8 @@
 import type { SessionCompactInput, SessionCompactResult } from 'claude-code'
 import type { Deps, OwnCompact } from './deps'
 import type { MainText, ResumePref } from './compact'
-import { afterStep, cacheRows, dispatchExists, guarded, mainText, nativeTags, stepFailedLine, withText, writeDispatch } from './compact'
-import { effective, nativeForm, recheckThresholds } from './config'
+import { afterStep, cacheRows, dispatchExists, guarded, mainText, nativeTags, plusText, stepFailedLine, withText, writeDispatch } from './compact'
+import { effective, nativeForm, plusForm, recheckThresholds } from './config'
 import { autoContinue, lastCycleEnd, thrashCheck } from './cont'
 import { armDigest } from './digest'
 import type { HandoffTurn } from './handoff-turn'
@@ -333,7 +333,8 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
   try {
     let nonce: string
     let text: string
-    // `summary_form: native`: no text of ours, so no checkpoint or earlier copy for one either.
+    // `summary_form: native`: no text of ours, so no checkpoint or earlier copy for one either (a
+    // headless `/compact` carries native-plus's instruction: plusText).
     let native: boolean
     let pref: ResumePref
     let prodConsent: string | undefined
@@ -360,7 +361,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
       }
       const measured = d.cfg.measured_block && cp ? cp.measured_block : null
       prodConsent = cp?.consent['unattended_prod_reads']
-      const main: MainText = native ? { text: '', tags: nativeTags(d, true) } : await mainText(d, nonce, false, prev, measured, ah?.path, sid)
+      const main: MainText = native ? { text: s.headless && plusForm(d.cfg) ? plusText(d.name, undefined) : '', tags: nativeTags(d, true) } : await mainText(d, nonce, false, prev, measured, ah?.path, sid)
       text = main.text
       pref = await resumePref(d, sid, idle !== undefined)
       // The checkpoint above can take seconds: a person may have come back since (idle only).
@@ -640,9 +641,10 @@ type CompactNext = (e: SessionCompactInput) => Promise<SessionCompactResult>
  * would replay the result, but the steps after it are ours to finish or log.
  */
 export async function onOwnCompact(d: Deps, sid: string, e: SessionCompactInput, own: OwnCompact, next: CompactNext): Promise<SessionCompactResult> {
-  const r = await next(withText(e, own.text))
-  own.result = r
   const run = ownRuns.get(own) ?? { nonce: own.nonce, pref: own.pref, t0: own.t0, ...(own.prodConsent !== undefined ? { prodConsent: own.prodConsent } : {}) }
+  // a person's `/compact` with a note, taken for ours: their note has priority there too
+  const r = await next(withText(e, run.native === true && own.text !== '' ? plusText(d.name, e.instructions) : own.text))
+  own.result = r
   await guarded(d, sid, 'own-compact', () => settleSelf(d, sid, run, r))
   return r
 }

@@ -21,7 +21,7 @@ quoted launcher path in commands), the temp dir becomes $TMP, the temp HOME beco
 plugin name is split out (each string is kept as parts; join them with a name), so the module
 holds no user path and no name. ASCII escapes keep marker shapes out of plugin/'s plain text.
 """
-import json, os, shutil, subprocess, sys, tempfile
+import hashlib, json, os, shutil, subprocess, sys, tempfile
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -178,10 +178,16 @@ AGENT = "a9a00b3f363327444"
 
 def chain():
     """(name, dispatch argv, PreCompact payload) of one native-plus compaction each, in the order they run."""
-    def disp(nonce, actor, trigger, channel, tags):
+    with open(os.path.join(PLUGIN, "assets", "summary-instruction.txt"), encoding="utf-8") as f:
+        text = f.read()
+    with open(os.path.join(PLUGIN, "assets", "handoff-spec.json"), encoding="utf-8") as f:
+        noted = json.load(f)["plus_note"]["first"] + "\n" + text
+
+    def disp(nonce, actor, trigger, channel, tags, instr=""):
         return ["dispatch", "--sid", SID, "--nonce", nonce, "--actor", actor, "--trigger", trigger, "--channel", channel,
                 "--resume-pref", "none" if actor != "main" else "prompt.submit" if channel == "mod-self" else "prompt.context",
-                "--tags", tags, "--midturn", "false", "--instr-sha8", "e3b0c442", "--instr-bytes", "0", "--cc-version", "2.1.306", "--load-id", "l0ad0001",
+                "--tags", tags, "--midturn", "false", "--instr-sha8", hashlib.sha256(instr.encode("utf-8")).hexdigest()[:8],
+                "--instr-bytes", str(len(instr.encode("utf-8"))), "--cc-version", "2.1.306", "--load-id", "l0ad0001",
                 "--model=claude-test-model"]
     def pre(trigger, note=None, **more):
         return dict({"session_id": SID, "transcript_path": "$TMP/" + SID + ".jsonl", "cwd": "$TMP/work",
@@ -189,7 +195,7 @@ def chain():
     plus = "native,native-plus"
     return [
         ("auto", disp("c1000001", "main", "auto", "mod-hook", plus), pre("auto")),
-        ("note", disp("c1000002", "main", "manual", "mod-hook", plus), pre("manual", "keep the SQL")),
+        ("note", disp("c1000002", "main", "manual", "mod-hook", plus, noted), pre("manual", "keep the SQL\n\n" + noted)),
         ("planned", disp("c1000003", "main", "plugin", "mod-self", plus), pre("manual")),
         ("subagent", disp("c1000004", AGENT, "auto", "mod-hook", "native"), pre("auto", agent_id=AGENT)),
     ]
@@ -294,7 +300,7 @@ def render(rows, inputs, plus):
             + json.dumps(inputs, ensure_ascii=True, indent=1) + "\n\n"
             "export const HELPER_REPLIES: readonly RecordedReply[] = "
             + json.dumps(rows, ensure_ascii=True, indent=1) + "\n\n"
-            "/** native-plus: the mod's dispatch call, the note the user typed, and what the PreCompact hook then printed. */\n"
+            "/** native-plus: the mod's dispatch call, the instructions in the hook's payload (the typed note, then the mod's text), and what the PreCompact hook then printed. */\n"
             "export const PLUS_CHAIN: readonly { name: string; dispatch: readonly string[]; note: string | null;"
             " hook: readonly string[] }[] = "
             + json.dumps(plus, ensure_ascii=True, indent=1) + "\n")

@@ -280,18 +280,23 @@ sub _who {
 }
 
 # The mod records a PreCompact running now can belong to, oldest first: written by the mod of this very
-# process (one with no pid known, on either side, may be), under $NATIVE_RECORD_S old, and with no row of the
-# mod's yet that says the compaction ended. The rows are read only when there is a record they can end.
+# process (one with no pid known, on either side, may be), under $NATIVE_RECORD_S old, of any form, and with no
+# row of the mod's yet that says the compaction ended, in its stream or in a file of its own under events/, where
+# the mod writes a row the helper did not take (log.ts fallback). Read only when there is a record to end.
 sub _open_mod {
     my $w = rc::watch() // return ();
     my $c = rc::claude();
     my $same = sub { my ($x, $y) = @_; return !defined $x || !defined $y || $x eq $y };
     my @r = grep { dispatch::is_mod($_) && $_->{_epoch} >= util::now() - $NATIVE_RECORD_S
                    && $same->($_->{pid}, $c->{pid}) && $same->($_->{pid_lstart}, $c->{lstart}) } dispatch::all($w, rc::sid());
-    return @r unless grep { dispatch::is_native($_) } @r;
+    return () unless @r;
     require rollup;
+    # (a file of its own is named by its time in ms: one from before the oldest record ends none of them)
+    my $dir = "$w/" . rc::sid() . '/events';
+    my $from = ($r[0]{_epoch} - 1) * 1000;
+    my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
     my %end = map { (($_->{nonce} // '') => 1) }
-              @{ rollup::stream_rows(rc::stream_path('mod'), evs => [qw(compacted compact_rejected compact_command precompute_dispatched)]) };
+              map { @{ rollup::stream_rows($_, evs => [qw(compacted compact_rejected compact_command precompute_dispatched)]) } } rc::stream_path('mod'), @own;
     return grep { !$end{ $_->{nonce} } } @r;
 }
 
@@ -317,14 +322,21 @@ sub _surely_main {
 }
 
 # The text native-plus adds to Claude Code's own request, which Claude Code puts after a typed note:
-# assets/summary-instruction.txt as it is, with one line more when the user typed a note. A file that
+# assets/summary-instruction.txt as it is. When the user typed a note, the sentence that gives it priority
+# (the spec's `plus_note`) comes first, or with its `leave_out` on nothing is added at all. '' too when the
+# payload's instructions hold the text: the mod added it to this compaction itself (compact.ts plusText). They
+# are asked, not the mod's record: a text that did not get through is added here. A file that
 # cannot be read gives '': a plain native compaction, never the plugin's own form.
-our $NOTE_WINS = "A user's /compact note above wins over this.\n";
 sub _plus_text {
     my ($p, $trigger) = @_;
     my $text = eval { assemble::text('summary-instruction') } // return '';
     my $ci = $p->{custom_instructions};
-    return $text . ($trigger eq 'manual' && defined $ci && !ref $ci && $ci =~ /\S/ ? $NOTE_WINS : '');
+    return $text unless $trigger eq 'manual' && defined $ci && !ref $ci && $ci =~ /\S/;
+    (my $has = $text) =~ s/\s+\z//;
+    return '' if index($ci, $has) >= 0;
+    my $n = eval { spec::get('plus_note') };
+    return '' unless ref $n eq 'HASH' && defined $n->{first} && "$n->{leave_out}" eq 'false';
+    return "$n->{first}\n$text";
 }
 
 # The newest record the mod of this very process wrote, or undef; `main`: the main session's newest.

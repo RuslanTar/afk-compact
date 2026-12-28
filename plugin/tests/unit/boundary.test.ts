@@ -4,6 +4,7 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { assemble, assembleIf, hasAsset } from '../../hooks/lib/assemble'
 import { assetText } from '../../hooks/lib/assets.gen'
+import { windowSetting } from '../../hooks/lib/config'
 import { claimTurn, newState, promptEntering, promptNotEntered, promptQueued, refuseOwnSubmit, rejectClass, storeWord, userFirst as isUserFirst } from '../../hooks/lib/deps'
 import { HALT_REASON_TEXT, maxCalls } from '../../hooks/lib/handoff-turn'
 import { AGENT, SID_A, T0, WATCH, World, markerNonce, raiseCompact } from './harness.test'
@@ -981,6 +982,27 @@ test('a nudge point of 300000 on a 1M window: the planned compaction runs at 300
   expect(w.compacts.length).toBe(1)
 })
 
+test('a nudge point of 300000, passed by an answer with no tool result after it: no nudge, the handoff turn', { options: { compact_soft_max_tokens: 300000 } }, async ($, on) => {
+  const w = new World({ tokens: 299000 }).install(on)
+  await w.start($)
+  await w.userTurn($)
+  w.tokens = 300001
+  await w.turnEnd($)
+  await w.advance(3000)
+  expect([w.rowsOf('nudge').length, w.callsOf('handoff-turn').length, w.compacts.length]).toEqual([0, 1, 0])
+})
+
+test('a nudge point of 300000, passed with a tool result after it: the nudge, no handoff turn, the planned compaction', { options: { compact_soft_max_tokens: 300000 } }, async ($, on) => {
+  const w = new World({ tokens: 299000 }).install(on)
+  await w.start($)
+  await w.userTurn($)
+  w.tokens = 300001
+  expect((await w.tool($)).context?.[0]).toContain('300,001')
+  await w.turnEnd($)
+  await w.advance(3000)
+  expect([w.rowsOf('nudge').length, w.callsOf('handoff-turn').length, w.compacts.length]).toEqual([1, 0, 1])
+})
+
 const breakdowns = (w: World): number => w.usageArgs.filter(a => typeof a === 'object' && a !== null && 'breakdown' in a).length
 
 test('WIN-01: the reported window changes in a load: the next turn end reads the thresholds again and compacts by the new ones', { options: { precompact_turn: 'false' } }, async ($, on) => {
@@ -1072,6 +1094,47 @@ test('WIN-05: autoCompactWindow taken away: the thresholds are read again and pl
   expect(breakdowns(w)).toBe(n)
 })
 
+const own = (v: unknown, model = 'claude-test-model'): Record<string, unknown> => ({ modelSettings: { [model]: { autoCompactWindow: v } } })
+
+test('WIN-08: /autocompact saves its value under the running model: set, changed, set to auto and removed, it is followed at the next turn; another model\'s is no change', async ($, on) => {
+  const w = new World().install(on)
+  w.sources = {}
+  await w.start($)
+  const step = async (user: Record<string, unknown>): Promise<unknown> => {
+    w.sources = { user }
+    await w.userTurn($)
+    await w.turnEnd($)
+    return w.rowsOf('config_effective').map(r => r.window)
+  }
+  expect(await step(own(400000))).toEqual([1000000, 400000])
+  expect(await step(own(700000))).toEqual([1000000, 400000, 700000])
+  expect(await step({ ...own('auto'), autoCompactWindow: 500000 })).toEqual([1000000, 400000, 700000, 1000000])
+  expect(await step({ autoCompactWindow: 500000 })).toEqual([1000000, 400000, 700000, 1000000, 500000])
+  const n = breakdowns(w)
+  expect(await step({ ...own(300000, 'claude-other-model'), autoCompactWindow: 500000 })).toEqual([1000000, 400000, 700000, 1000000, 500000])
+  expect(breakdowns(w)).toBe(n)
+})
+
+test('WIN-09: the settings order: the highest file that names a window decides, in one file the model\'s own value before the top-level one', () => {
+  const M = 'claude-opus-5-5'
+  const at = (layers: Record<string, unknown>[], model: string | undefined = M) => windowSetting(layers, model)
+  expect(at([{}, {}])).toBeNull()
+  expect(at([{ autoCompactWindow: 200000 }, own(400000, M)])).toBe(200000)
+  expect(at([{}, { ...own(400000, M), autoCompactWindow: 200000 }])).toBe(400000)
+  expect(at([own('auto', M), { autoCompactWindow: 200000 }])).toBeNull()
+  expect(at([own(300000, 'claude-haiku-5-5'), { autoCompactWindow: 200000 }])).toBe(200000)
+  expect(at([{ modelSettings: { [M]: { effortLevel: 'high' } }, autoCompactWindow: 200000 }])).toBe(200000)
+  expect(at([{ modelSettings: null }, { modelSettings: { [M]: 7 } }])).toBeNull()
+  // the canonical name as key matches the other spellings of the model
+  for (const id of [M, M + '[1m]', M + '-20270101', 'us.anthropic.' + M + '-20270101-v1:0', M + '@20270101', 'arn:aws:bedrock:us-east-1:1:inference-profile/eu.anthropic.' + M + '-v1:0']) {
+    expect([id, at([own(400000, M)], id)]).toEqual([id, 400000])
+  }
+  expect(at([own(400000, M)], 'claude-opus-5')).toBeNull()
+  // no model known: a value of some model cannot be told from none
+  expect(windowSetting([own(400000, M), { autoCompactWindow: 200000 }], undefined)).toBeUndefined()
+  expect(windowSetting([{ autoCompactWindow: 200000 }, own(400000, M)], undefined)).toBe(200000)
+})
+
 test('WIN-06: a model that could not be read with the thresholds: they are read again once it can be', async ($, on) => {
   const w = new World().install(on)
   w.model = undefined
@@ -1109,6 +1172,58 @@ test('WIN-07: a read of the thresholds that a newer one overtook is neither logg
   release()
   await waiting
   expect([calls, w.rowsOf('config_effective').map(r => r.window), w.rowsOf('trigger_disabled_small_window').length]).toEqual([3, [1000000], 0])
+})
+
+test('WIN-10: thresholds overtaken while they are logged: the rows stay in order, and the caller that waited goes by the new ones', async ($, on) => {
+  const w = new World().install(on)
+  await w.start($)
+  w.policy = { autoCompactWindow: 400000 }
+  await w.turnStart($)
+  let release = (): void => {}
+  const held = new Promise<void>(r => { release = r })
+  let holds = 0
+  w.atHelper = async (sub, args) => {
+    if (sub === 'log' && args.some(a => a.includes('"config_effective"') && a.includes('"window":400000'))) {
+      holds++
+      await held
+    }
+  }
+  w.tokens = 320000
+  const first = w.tool($)
+  await w.settle()
+  expect(holds).toBe(1)
+  w.policy = {}
+  await raiseCompact($, { trigger: 'auto' })
+  w.tokens = 320000
+  const second = w.tool($)
+  await w.settle()
+  release()
+  expect([(await first).context, (await second).context]).toEqual([undefined, undefined])
+  await w.settle()
+  expect(w.rowsOf('config_effective').map(r => r.window)).toEqual([1000000, 400000, 1000000])
+})
+
+test('WIN-11: a value the check at the turn start has read is used when the refresh cannot read it, and is no change at the next check', async ($, on) => {
+  const w = new World().install(on)
+  await w.start($)
+  const fails: [() => void, (x: boolean) => void, number][] = [
+    [() => { w.policy = { autoCompactWindow: 400000 } }, x => { w.settingsThrow = x }, 400000],
+    [() => { w.model = 'claude-other-model'; w.policy = own(500000, 'claude-other-model') }, x => { w.model = x ? undefined : 'claude-other-model' }, 500000],
+    [() => { w.policy = {}; w.window = 800000 }, x => { w.usageThrow = x }, 800000],
+  ]
+  for (const [change, fail, window] of fails) {
+    change()
+    await w.turnStart($)
+    fail(true)
+    await w.tool($)
+    expect(w.rowsOf('config_effective').at(-1)?.window).toBe(window)
+    fail(false)
+    const n = breakdowns(w)
+    await w.turnEnd($)
+    await w.turnStart($)
+    await w.turnEnd($)
+    expect(breakdowns(w)).toBe(n)
+  }
 })
 
 // `compacted.ms` has one definition on every path: from the dispatch record written
