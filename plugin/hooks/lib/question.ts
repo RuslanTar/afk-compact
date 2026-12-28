@@ -47,19 +47,43 @@ export function asksLine(line: string): boolean {
   return /[?？][*_~`"'\u201d\u2019\u00bb)\]\s]*$/.test(line)
 }
 
-const OPTION_RE = /^(?:[-*+•]|\(?(?:\d{1,2}|[A-Za-z])[.)])\s/
+const OPTION_RE = /^(?:[-*+•]|\(?(?:\d{1,2}|[A-Za-z])[.)]|option\s+(?:\d{1,2}|[A-Za-z])[.):])\s/i
+const HEADING_RE = /^#{1,6}\s/
+
+/** One option of a list, as written or without its emphasis marks (`**A.** Yes`, `*1)* push now`). */
+function optionLine(line: string): boolean {
+  return OPTION_RE.test(line) || OPTION_RE.test(line.replace(/[*_~`]+/g, ''))
+}
+
+/** The last non-blank line, and the one before the closing list of options (the same without one). */
+function closing(lines: readonly string[]): { last: number; lead: number } {
+  let last = lines.length - 1
+  while (last >= 0 && lines[last] === '') last--
+  let lead = last
+  while (lead >= 0 && (lines[lead] === '' || optionLine(lines[lead] ?? ''))) lead--
+  return { last, lead }
+}
 
 /**
  * The line an answer's closing question is on, or -1: its last non-blank line, or the one before a
- * closing list of options (a Markdown heading before a list is no question). `lines` are trimmed.
+ * closing list of options. A Markdown heading before a list is none here (`headingAsks`). `lines`
+ * are trimmed.
  */
 export function askLine(lines: readonly string[]): number {
-  let at = lines.length - 1
-  while (at >= 0 && lines[at] === '') at--
-  const last = at
-  while (at >= 0 && (lines[at] === '' || OPTION_RE.test(lines[at] ?? ''))) at--
+  const { last, lead } = closing(lines)
   if (asksLine(lines[last] ?? '')) return last
-  return at >= 0 && at < last && !/^#{1,6}\s/.test(lines[at] ?? '') && asksLine(lines[at] ?? '') ? at : -1
+  return lead >= 0 && lead < last && !HEADING_RE.test(lines[lead] ?? '') && asksLine(lines[lead] ?? '') ? lead : -1
+}
+
+/**
+ * The answer ends on a heading with a question mark and a list under it: a question with its
+ * options (`## May I push?`), or a report (`## What changed?`). The words do not tell which, so it
+ * counts as a question only for a summary that holds a step on the user (lane.ts `laneLeft`).
+ */
+export function headingAsks(answer: string): boolean {
+  const lines = answer.split('\n').map(l => l.trim())
+  const { last, lead } = closing(lines)
+  return lead >= 0 && lead < last && !asksLine(lines[last] ?? '') && HEADING_RE.test(lines[lead] ?? '') && asksLine(lines[lead] ?? '')
 }
 
 /**

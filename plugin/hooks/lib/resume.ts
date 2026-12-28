@@ -955,9 +955,22 @@ async function freshBlock(
   return { ...built, remeasured: true }
 }
 
-/** A block as an automatic continue carries it now: the delivery rule above, and never an idle block's stop for halt mode, which this continue ends. */
+/**
+ * What an automatic continue's block says otherwise: the note before it (cont.ts `continueLine`)
+ * asks for one short line and no question when nothing can start, so the block neither repeats the
+ * open asks in that case nor puts a line of its own first. Each pair stands once in the asset and
+ * the block gets no longer (units.test.ts).
+ */
+export const CARRIED: readonly (readonly [string, string])[] = [
+  ['Main session: your first line', 'Main session, if a step can start: your first line'],
+  ['then end the turn with the open asks again.', 'then end the turn.'],
+  ['ask it again at the end of your reply (in Needs you when you print one).', 'ask it again only at the end of a reply that did work.'],
+]
+
+/** A block as an automatic continue carries it now: the delivery rule above, never an idle block's stop for halt mode, which this continue ends, and the wording of `CARRIED`. */
 export async function continueBlock(d: Deps, pend: PendingResume): Promise<string> {
-  return (await freshBlock(d, pend, pend.args.idle === true ? { ...pend.args, halt: false } : pend.args)).block
+  const { block } = await freshBlock(d, pend, pend.args.idle === true ? { ...pend.args, halt: false } : pend.args)
+  return CARRIED.reduce((b, [from, to]) => b.replace(from, () => to), block)
 }
 
 /**

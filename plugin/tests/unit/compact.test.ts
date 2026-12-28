@@ -24,7 +24,7 @@ test('AT-M1-06: main auto mid-turn: dispatch resolves before next; marker nonce 
   expect(instr.startsWith('keep the SQL\n\nThe user\'s ')).toBe(true)
   expect(instr).toContain('This began mid-turn: the last step is [unverified] unless shown done.')
   // 0.1.3 small fixes: the closing-line rule is the last line, after the size aim
-  expect(instr.endsWith('Replace, never extend, the earlier summary.\nLast line before </summary>: ' + sentinelText(w.name, nonce ?? '') + '\n')).toBe(true)
+  expect(instr.endsWith('never U-, D-, X-, In flight or questions.\nLast line before </summary>: ' + sentinelText(w.name, nonce ?? '') + '\n')).toBe(true)
   expect(w.callsOf('checkpoint').length).toBe(1)
 })
 

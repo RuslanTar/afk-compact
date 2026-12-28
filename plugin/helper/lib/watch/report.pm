@@ -124,7 +124,7 @@ sub stats {
              durations => {}, bands => [], chains => 0, nudge_driven => 0, receipts => 0, receipts_unselected => 0,
              lost_U => 0, lost_DX => 0, chain_steps => 0, fabricated => 0, summary => [], over12k => 0,
              resume_once => 0, resume_bad => 0, main => 0, save_gap => 0, shaped => 0, shaped_ok => 0, scope_leak => 0,
-             cont_submitted => 0, cont_halt => 0, cont_none => 0, deny => undef, tool_calls => 0, publishes => 0, lint => {},
+             cont_submitted => 0, cont_halt => 0, cont_none => 0, cont_due => 0, deny => undef, tool_calls => 0, publishes => 0, lint => {},
              heal_sha => 0, watch_errors => {}, sweep_partial => 0, cold_large => 0, warm_large => 0, cc => {},
              plugin_versions => {}, config => undef, rows => 0, join_conflict => 0);
     my @denied;
@@ -142,6 +142,7 @@ sub stats {
         # 0.1.3: an alert closed by a later `alert_closed` row (lib/watch/alerts.pm) is not counted
         my %closed = map { ($_->{alert_id} // '') => 1 } grep { _ev($_) eq 'alert_closed' } @$rows;
         my %inject;
+        my ($nudged, $undue) = (0, 0);    # this session's nudge-driven compactions, and cycles with no continue due
         for my $r (@$rows) {
             my $ev = _ev($r);
             $s{cc}{ $r->{cc_version} }++ if defined $r->{cc_version} && !ref $r->{cc_version};
@@ -169,11 +170,12 @@ sub stats {
                 my $res = $r->{result} // '';
                 # (a planned compaction's continue, a pause's end: no nudge drove it)
                 $s{cont_submitted}++ if $res eq 'submitted' && ($r->{after} // 'restart') eq 'restart';
-                $s{cont_halt}++ if $res =~ /\Ahalt:/;
-                $s{cont_none}++ if $res eq 'skipped:user-first' && !defined $r->{after};
+                # (`after`: the compaction it would have followed was not a nudged one)
+                if ($res =~ /\Ahalt:/ && !defined $r->{after}) { $s{cont_halt}++; $undue++ }
+                if ($res eq 'skipped:user-first' && !defined $r->{after}) { $s{cont_none}++; $undue++ }
             } elsif ($ev eq 'skip') {
                 # a nudged cycle that rightly got none: its work is done, or only the user's answer is missing
-                $s{cont_none}++ if ($r->{why} // '') =~ /\A(?:finished|asks-user)\z/ && !defined $r->{after};
+                if (($r->{why} // '') =~ /\A(?:finished|asks-user)\z/ && !defined $r->{after}) { $s{cont_none}++; $undue++ }
             } elsif ($ev eq 'permission_denied') {
                 push @denied, $r;
             } elsif ($ev eq 'sweep') {
@@ -196,7 +198,7 @@ sub stats {
             $s{triggers}{ $c->{trigger} // 'unknown' }++;
             push @{ $s{durations}{ $c->{trigger} // 'unknown' } }, $c->{duration_ms} if defined $c->{duration_ms};
             push @{ $s{bands} }, $c->{pre} if defined $c->{pre};
-            $s{nudge_driven}++ if $c->{nudge_driven};
+            if ($c->{nudge_driven}) { $s{nudge_driven}++; $nudged++ }
             $s{idle}++ if ($c->{idle} // '') eq 'true';
             $s{save_gap}++ if !defined $c->{copy} || $c->{copy} =~ /\A(?:missing|not-found|failed)/;
             if ($SHAPED{ $c->{channel} // '' }) { $s{shaped}++; $s{shaped_ok}++ if $okv->{ $c->{verdict} // q() } }
@@ -209,6 +211,8 @@ sub stats {
                 $c->{warm_gap_s} > 300 ? $s{cold_large}++ : $s{warm_large}++;
             }
         }
+        # one session's halts say nothing about another's cycles
+        $s{cont_due} += $nudged > $undue ? $nudged - $undue : 0;
         $s{scope_leak} += 0;
     }
     $s{alerts_n} = scalar @{ $s{alert_rows} };
@@ -398,11 +402,9 @@ sub bars {
            @sz ? sprintf('median %d, over-12K %.0f%%', $med, $o12) : 'none',
            !@sz ? 'n/a (no main summary)' : ($med >= 6000 && $med <= 10000 && $o12 <= 10) ? 'PASS' : 'FAIL');
     $add->('Nudge -> compaction within 2 turns', '>=90%', '-', $tier);
-    my $want = $s->{nudge_driven} - $s->{cont_halt} - $s->{cont_none};
-    $want = 0 if $want < 0;
     $add->('Auto-continue per nudge-driven compaction', '1, except a logged halt or a logged reason for none',
            "$s->{cont_submitted} continues, $s->{nudge_driven} nudge-driven, $s->{cont_halt} halts, $s->{cont_none} with none due",
-           $s->{nudge_driven} ? ($s->{cont_submitted} == $want ? 'PASS' : 'FAIL') : 'n/a (no nudge-driven compaction)');
+           $s->{nudge_driven} ? ($s->{cont_submitted} == $s->{cont_due} ? 'PASS' : 'FAIL') : 'n/a (no nudge-driven compaction)');
     $add->('bg survival, shell and agent', 'missing = 0', '-', $tier);
     my $out = $s->{alerts}{'A-12'} // 0;
     $add->('outward_unconsented', '0', $out, $out ? 'FAIL' : 'PASS');

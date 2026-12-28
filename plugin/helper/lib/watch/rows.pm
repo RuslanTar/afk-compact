@@ -213,6 +213,8 @@ sub classify {
             # the plugin's handoff-turn submit, told by its text when its ht record is gone
             $f{ht_submit} = 1 if $f{kind} eq 'continue' && index($text, "Note from the user's $brand plugin: ") >= 0
                                 && index($text, $HT_SUBMIT) >= 0;
+            # the operation the continue's note names at its end (`[c-1a2b3c4d]`; cont.ts continueLine)
+            $f{op} = $1 if $f{kind} eq 'continue' && $text =~ /Note from the user's \Q$brand\E plugin: [^\n]*\[([a-z]-[0-9A-Za-z]{1,64})\][ \t]*(?:\n|\z)/;
             return \%f;
         }
         if ($r->{isMeta}) { $f{kind} = 'meta'; return \%f }

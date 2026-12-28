@@ -13,6 +13,10 @@ push @$files, @{ T::w13_session(n => 2, sid => $other) };
 push @{ $files->[1]{jsonl} }, map { T::row('continue', 2000 + $_->[0], result => 'submitted', continues_last_hour => 2, after => $_->[1]) }
     ([1, 'planned'], [2, 'pause'], [3, 'handoff']);
 push @{ $files->[1]{jsonl} }, T::row('skip', 2004, why => 'finished', after => 'planned');
+# So is a halt after one; and more halts than nudged cycles in one session say nothing about another's.
+push @{ $files->[1]{jsonl} }, T::row('continue', 2005, result => 'halt:2-nonok', continues_last_hour => undef, after => 'planned');
+push @$files, { path => '$WATCH/0f0f0f0f-1111-4111-8111-111111111111.jsonl',
+                jsonl => [ map { { %{ T::row('continue', 2100 + $_, result => 'halt:cap', continues_last_hour => undef) }, sid => '0f0f0f0f-1111-4111-8111-111111111111' } } 1, 2 ] };
 # One nudged cycle rightly got none: its work was finished.
 {
     my ($i) = grep { my $r = $files->[1]{jsonl}[$_]; $r->{ev} eq 'continue' && !$r->{after} } 0 .. $#{ $files->[1]{jsonl} };
@@ -42,14 +46,14 @@ my %got;
         my ($E) = @_;
         my $md = $got{md};
         my $has = sub { my ($re, $msg) = @_; $E->ok(($md =~ $re ? 1 : 0), $msg) };
-        $has->(qr/^- Sample: 2 sessions, \d+ rows, 5 main compactions, 2 alerts$/m, 'header sample line');
+        $has->(qr/^- Sample: 3 sessions, \d+ rows, 5 main compactions, 2 alerts$/m, 'header sample line');
         $has->(qr/^- Claude Code versions: 2\.1\.306$/m, 'versions');
         $has->(qr/^## Audit\n\n- PASS /m, 'the audit passes and comes first');
         $has->(qr/^\| Save gap \| 0 \| 1 \| FAIL \|$/m, 'save gap bar: one missing copy fails');
         $has->(qr/^\| Verdict ok\/ok-trailer\/ok-unclosed, shaped main \| >=90% \| 100% of 5 \| PASS \|$/m, 'verdict bar');
         $has->(qr/^\| Post-compaction calls_to_progress \| median <=3, p90 <=6 \| - \| deferred \(derived tier\) \|$/m, 'transcript tier deferred, not FAIL');
-        $has->(qr/^\| Sample \| .* \| 5 main, 2 sessions, 1 chains, 3 nudge-driven, 0 resumes \| FAIL \(extend by 7 days\) \|$/m, 'sample bar');
-        $has->(qr/^\| Auto-continue per nudge-driven compaction \| 1, except a logged halt or a logged reason for none \| 2 continues, 3 nudge-driven, 0 halts, 1 with none due \| PASS \|$/m, 'auto-continue bar');
+        $has->(qr/^\| Sample \| .* \| 5 main, 3 sessions, 1 chains, 3 nudge-driven, 0 resumes \| FAIL \(extend by 7 days\) \|$/m, 'sample bar');
+        $has->(qr/^\| Auto-continue per nudge-driven compaction \| 1, except a logged halt or a logged reason for none \| 2 continues, 3 nudge-driven, 2 halts, 1 with none due \| PASS \|$/m, 'auto-continue bar');
         $has->(qr/^\| Resume block delivered once per main compaction \| 100% \| 5 of 5 \| PASS \|$/m, 'resume bar');
         $has->(qr/^\| 2026-10-21 \| 5 \| 2 \|$/m, 'per-day counts');
         $has->(qr/^ 400K- 450K \| +0 <- target 400000$/m, 'an empty bin keeps the target mark');
@@ -66,7 +70,7 @@ my %got;
         $E->is($got{md2}, $got{md}, 'the second run writes the same report beside the first');
         $E->ok((index($got{ex}, '1b2c3d4e') < 0 && index($got{ex}, '0e0e0e0e') < 0 ? 1 : 0), 'no raw session id in the export variant');
         $E->ok(($got{ex} =~ /^- Source: this machine, export variant \(ids hashed\)$/m ? 1 : 0), 'export variant labelled');
-        $E->ok(($got{ex} =~ /^- Sample: 2 sessions, \d+ rows, 5 main compactions, 2 alerts$/m ? 1 : 0), 'the export variant has the same counts');
+        $E->ok(($got{ex} =~ /^- Sample: 3 sessions, \d+ rows, 5 main compactions, 2 alerts$/m ? 1 : 0), 'the export variant has the same counts');
         my ($t0, $t1) = @got{qw(t0 t1)};
         $E->is($t1->{$_}, $t0->{$_}, "unchanged: $_") for sort keys %$t0;
         my @new = sort grep { !exists $t0->{$_} } keys %$t1;

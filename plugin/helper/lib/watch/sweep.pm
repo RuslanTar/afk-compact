@@ -345,7 +345,8 @@ sub _analyze {
         if ($k eq 'continue') {
             my $lb = $c->{last_main_b} || {};
             _ev($res, k => q(continue), line => $line, ts => $f->{ts}, uuid => $f->{uuid},
-                b_uuid => $lb->{uuid}, b_nudged => $lb->{nudged} ? 1 : 0, b_ts => $lb->{ts}, b_idle_notice => $lb->{idle_notice});
+                b_uuid => $lb->{uuid}, b_nudged => $lb->{nudged} ? 1 : 0, b_ts => $lb->{ts}, b_idle_notice => $lb->{idle_notice},
+                (defined $f->{op} ? (op => $f->{op}) : ()));
         }
         my $ln = $c->{last_nudge};
         if ($ln && !$ln->{done} && $c->{prompts} - $ln->{prompts_at} > 2 && $ln->{b_seq} == $c->{b_seq}) {
