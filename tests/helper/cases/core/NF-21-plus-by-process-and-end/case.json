@@ -1,0 +1,635 @@
+{
+ "id": "NF-21",
+ "tz": "Etc/GMT-3",
+ "note": "PreCompact takes the mod's record of this very process whose compaction has not ended, the main session's first: not the newest by time and nonce.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "mkdir": "$TMP/proj/subagents"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "another process's native-plus record",
+   "now": "2026-10-21T14:01:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba210001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native,native-plus",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4101:Wed Oct 21 13:00:00 2026"
+   }
+  },
+  {
+   "name": "this process, with no mod and summary_form native: 0 bytes",
+   "now": "2026-10-21T14:01:30+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4202:Wed Oct 21 14:01:10 2026"
+   },
+   "options": {
+    "summary_form": "native"
+   }
+  },
+  {
+   "name": "the process that wrote it: its instruction",
+   "now": "2026-10-21T14:01:31+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_shaped",
+      "fields": {
+       "nonce": "ba210001",
+       "bytes": 366
+      }
+     }
+    ]
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4101:Wed Oct 21 13:00:00 2026"
+   },
+   "options": {
+    "summary_form": "native"
+   }
+  },
+  {
+   "name": "main, typed",
+   "now": "2026-10-21T14:10:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba220001",
+    "--actor",
+    "main",
+    "--trigger",
+    "manual",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native,native-plus",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "a subagent at the same second, its nonce sorts last",
+   "now": "2026-10-21T14:10:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba22ffff",
+    "--actor",
+    "a5c0ffee0a1b2c3d4",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "none",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "while the subagent's is open: 0 bytes, under main's record",
+   "now": "2026-10-21T14:10:01+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": "keep the SQL"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_shaped",
+      "fields": {
+       "nonce": "ba220001"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the subagent's has ended: main gets it, with the note's line",
+   "now": "2026-10-21T14:10:02+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": "keep the SQL"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\nA user's /compact note above wins over this.\n",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_shaped",
+      "fields": {
+       "nonce": "ba220001",
+       "bytes": 411
+      }
+     }
+    ]
+   },
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "text": "{\"v\": 1, \"ts\": \"2026-10-21T14:00:30+03:00\", \"ev\": \"compacted\", \"nonce\": \"ba22ffff\", \"skip\": null}\n"
+    }
+   ]
+  },
+  {
+   "name": "an ended subagent (compact_rejected)",
+   "now": "2026-10-21T14:20:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba23000f",
+    "--actor",
+    "a5c0ffee0a1b2c3d4",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "none",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "main beside it",
+   "now": "2026-10-21T14:20:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba230001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native,native-plus",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "ended by compact_rejected: main gets it",
+   "now": "2026-10-21T14:20:01+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_shaped",
+      "fields": {
+       "nonce": "ba230001",
+       "bytes": 366
+      }
+     }
+    ]
+   },
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "text": "{\"v\": 1, \"ts\": \"2026-10-21T14:00:30+03:00\", \"ev\": \"compact_rejected\", \"nonce\": \"ba23000f\", \"error_class\": \"other\"}\n"
+    }
+   ]
+  },
+  {
+   "name": "an ended subagent (compact_command)",
+   "now": "2026-10-21T14:25:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba23100f",
+    "--actor",
+    "a5c0ffee0a1b2c3d4",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "none",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "main beside it",
+   "now": "2026-10-21T14:25:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba231001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native,native-plus",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "ended by compact_command: main gets it",
+   "now": "2026-10-21T14:25:01+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_shaped",
+      "fields": {
+       "nonce": "ba231001",
+       "bytes": 366
+      }
+     }
+    ]
+   },
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "text": "{\"v\": 1, \"ts\": \"2026-10-21T14:00:30+03:00\", \"ev\": \"compact_command\", \"nonce\": \"ba23100f\", \"result\": \"failed\"}\n"
+    }
+   ]
+  },
+  {
+   "name": "an ended subagent (precompute_dispatched)",
+   "now": "2026-10-21T14:30:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba23200f",
+    "--actor",
+    "a5c0ffee0a1b2c3d4",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "none",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "main beside it",
+   "now": "2026-10-21T14:30:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba232001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native,native-plus",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "ended by precompute_dispatched: main gets it",
+   "now": "2026-10-21T14:30:01+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_shaped",
+      "fields": {
+       "nonce": "ba232001",
+       "bytes": 366
+      }
+     }
+    ]
+   },
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "text": "{\"v\": 1, \"ts\": \"2026-10-21T14:00:30+03:00\", \"ev\": \"precompute_dispatched\", \"nonce\": \"ba23200f\"}\n"
+    }
+   ]
+  },
+  {
+   "name": "a main one that has ended",
+   "now": "2026-10-21T14:40:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "ba240001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native,native-plus",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the next has no record of its own: the mod's form, never the plugin's, whatever this helper's setting",
+   "now": "2026-10-21T14:40:30+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   },
+   "options": {
+    "summary_form": "handoff"
+   },
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "text": "{\"v\": 1, \"ts\": \"2026-10-21T14:00:30+03:00\", \"ev\": \"compacted\", \"nonce\": \"ba240001\", \"skip\": null}\n"
+    }
+   ]
+  }
+ ]
+}

@@ -279,32 +279,41 @@ sub _who {
     return $p->{transcript_path} =~ m{(?:\A|/)agent-([^/]+)\.jsonl\z} ? $1 : '';
 }
 
+# The mod records a PreCompact running now can belong to, oldest first: written by the mod of this very
+# process (one with no pid known, on either side, may be), under $NATIVE_RECORD_S old, and with no row of the
+# mod's yet that says the compaction ended. The rows are read only when there is a record they can end.
+sub _open_mod {
+    my $w = rc::watch() // return ();
+    my $c = rc::claude();
+    my $same = sub { my ($x, $y) = @_; return !defined $x || !defined $y || $x eq $y };
+    my @r = grep { dispatch::is_mod($_) && $_->{_epoch} >= util::now() - $NATIVE_RECORD_S
+                   && $same->($_->{pid}, $c->{pid}) && $same->($_->{pid_lstart}, $c->{lstart}) } dispatch::all($w, rc::sid());
+    return @r unless grep { dispatch::is_native($_) } @r;
+    require rollup;
+    my %end = map { (($_->{nonce} // '') => 1) }
+              @{ rollup::stream_rows(rc::stream_path('mod'), evs => [qw(compacted compact_rejected compact_command precompute_dispatched)]) };
+    return grep { !$end{ $_->{nonce} } } @r;
+}
+
 # The mod's record of the compaction this PreCompact belongs to, when it keeps Claude Code's own form,
-# else undef: the newest mod record of the payload's actor (of any, when the payload names none).
+# else undef: of the open ones (_open_mod) the payload's actor's or, when the payload names none, the main
+# session's before a subagent's.
 sub _native_record {
     my ($p) = @_;
-    my $w = rc::watch() // return undef;
-    my @mod = grep { dispatch::is_mod($_) } dispatch::all($w, rc::sid());
-    return undef unless grep { dispatch::is_native($_) } @mod;
     my $who = _who($p);
-    @mod = grep { dispatch::of_actor($_, $who) } @mod if defined $who;
-    return @mod && dispatch::is_native($mod[-1]) && $mod[-1]{_epoch} >= util::now() - $NATIVE_RECORD_S ? $mod[-1] : undef;
+    my @mod = grep { dispatch::of_actor($_, $who) } _open_mod();
+    my ($r) = ((defined $who ? () : grep { !defined $_->{agent_id} } reverse @mod), reverse @mod);
+    return dispatch::is_native($r) ? $r : undef;
 }
 
 # 1 when this PreCompact is the main session's: its payload names no subagent, and no subagent's
-# compaction whose payload could be written like this one is still open (its mod record is under
-# $NATIVE_RECORD_S old and the mod logged no end of it). In doubt 0: the added instruction is never
-# for a subagent, and a main compaction without it is a plain native one.
+# compaction whose payload could be written like this one is still open (_open_mod). In doubt 0: a main
+# compaction without the added instruction is a plain native one. Without the mod there are no records, so
+# a subagent whose payload is written like the main session's cannot be told from it.
 sub _surely_main {
     my ($p) = @_;
-    return 0 if defined _who($p);
-    my $w = rc::watch() // return 0;
-    my %open = map { ($_->{nonce} => 1) } grep { dispatch::is_mod($_) && defined $_->{agent_id} && $_->{_epoch} >= util::now() - $NATIVE_RECORD_S }
-               dispatch::all($w, rc::sid());
-    return 1 unless %open;
-    require rollup;
-    delete $open{ $_->{nonce} // '' } for @{ rollup::stream_rows(rc::stream_path('mod'), evs => [qw(compacted compact_rejected)]) };
-    return %open ? 0 : 1;
+    return 0 if defined _who($p) || !defined rc::watch();
+    return (grep { defined $_->{agent_id} } _open_mod()) ? 0 : 1;
 }
 
 # The text native-plus adds to Claude Code's own request, which Claude Code puts after a typed note:
