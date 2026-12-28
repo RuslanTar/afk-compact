@@ -17,16 +17,16 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 signals and process calls: 225
+#   S1 signals and process calls: 226
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:-\||\|-)[\x27\x22]|\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:\s*\|[^\x27\x22]*|[^\x27\x22]*\|\s*)[\x27\x22]\s*\)|\$SIG\{|%SIG\b|\buse\s+sigtrap\b|\bPOSIX::(?:_exit|setsid|WNOHANG)\b|(?:^|[^$@%&:>\w])(?:kill|fork|exec|setpgrp|setsid|getpgrp|alarm|waitpid|wait|system|pipe|open3|open2|WNOHANG|getppid|setpgid|sigaction|sigprocmask|ualarm|qx|readpipe)\b|\b(?:POSIX|CORE|CORE::GLOBAL|Time::HiRes)::(?:kill|fork|exec|system|alarm|ualarm|waitpid|wait|getppid|setpgid|sigaction|sigprocmask|pause)\b|(?:^|[^$@%&:>\w])syscall\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 225
+# Rows: 226
 site	sub	in	kind	windows	decision	code
 plugin/helper/cmd/hook.pl:307	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
 plugin/helper/cmd/hook.pl:330	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
 plugin/helper/cmd/hook.pl:629	_start_check	code,string	-	-		$fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
 plugin/helper/cmd/hook.pl:703	session_page	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
-plugin/helper/cmd/hook.pl:1322	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
-plugin/helper/cmd/hook.pl:1346	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
+plugin/helper/cmd/hook.pl:1323	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
+plugin/helper/cmd/hook.pl:1347	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
 plugin/helper/cmd/queue.pl:19	-	comment	-	-		our $WAIT_MS = 5000;    # the plugin's longest list wait (a checkpoint, begin)
 plugin/helper/cmd/queue.pl:177	run	string	-	-		'answer list within 1.5 s, the plugin\'s shortest wait (3 s after a compaction, 5 s at a checkpoint)');
 plugin/helper/cmd/report.pl:20	-	code	$SIG{__WARN__}	perl hook		$SIG{__WARN__} = sub { };
@@ -43,9 +43,10 @@ plugin/helper/lib/cachestate.pm:464	report	string	-	-		my ($wp, $mp) = $kw ? (_p
 plugin/helper/lib/cachestate.pm:472	report	string	-	-		$why = 'fork-miss';
 plugin/helper/lib/cachestate.pm:627	bar	string	-	-		$text = ($r->{why} // '') eq 'fork-miss' ? 'cold miss'
 plugin/helper/lib/cachestate.pm:675	_plain	string	-	-		return 'cache cold (' . ($r->{why} eq 'fork-miss' ? 'keep-warm ping missed' : $r->{why}) . ")$tail";
-plugin/helper/lib/copies.pm:276	-	regex	-	-		my $HELD_RE = qr/\b(?:gated|ask user|pending answer|wait(?:s|ing)? (?:on|for)|await(?:s|ing)?|blocked (?:on|by)|needs? (?:an? )?(?:approval|the user|user|owner|you|your))\b/iaa;
-plugin/helper/lib/detect.pm:79	normalize	regex	-	-		if ($x =~ /^\s*<system-reminder>/) {
-plugin/helper/lib/detect.pm:81	normalize	regex	-	-		$j++ while $j < @l && $l[$j] !~ m{</system-reminder>};
+plugin/helper/lib/copies.pm:298	-	regex	-	-		my $HELD_RE = qr/\b(?:gated|ask user|pending answer|wait(?:s|ing)? (?:on|for)|await(?:s|ing)?|blocked (?:on|by)|needs? (?:an? )?(?:approval|the user|user|owner|you|your))\b/iaa;
+plugin/helper/lib/detect.pm:60	_head_part	regex	-	-		return $x =~ /^This session is being continued/ || $x =~ /^\s*<(?:tools-used-before-summary|analysis|system-reminder)>/
+plugin/helper/lib/detect.pm:118	normalize	regex	-	-		if ($x =~ /^\s*<system-reminder>/) {
+plugin/helper/lib/detect.pm:120	normalize	regex	-	-		$j++ while $j < @l && $l[$j] !~ m{</system-reminder>};
 plugin/helper/lib/gsd.pm:199	-	string	-	-		plugins doctor add-dir export rewind fork btw usage);
 plugin/helper/lib/gsd.pm:201	-	string	-	-		our %TURN_BUILTIN = map { $_ => 1 } qw(loop goal review init resume rewind fork);
 plugin/helper/lib/gsd.pm:211	-	regex	-	-		my $CMD_AT = qr{(?:\A|[;&|\n(`]|\$\()[ \t]*(?:(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*|env|command|exec|time)[ \t]+)*};
@@ -92,17 +93,17 @@ plugin/helper/lib/rulings.pm:2165	fork_parent	code	-	-		unless ($a{fork} || $lfo
 plugin/helper/lib/rulings.pm:2256	_chain_known	string	-	-		return 0 if ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork';
 plugin/helper/lib/rulings.pm:3281	-	regex	-	-		my $TAKE_BACK = qr/\A\s*(?:(?:hmm|um|uh|well|oh|ah|actually|wait|lol)\s*[,.]?\s+(?=no\b|nope\b|nah\b|scratch\b|never ?mind\b))?(?:(?:no,?\s+wait|no|nope|nah|undo|cancel|scrap|scratch that|strike that|belay that|never ?mind|actually|correct…
 plugin/helper/lib/rulingshealth.pm:756	-	regex	-	-		qr/STOP what you are doing and wait for the user to tell you how to proceed\./i,
-plugin/helper/lib/rulingspages.pm:179	others	regex	-	-		my $prev = ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') =~ /\A(?:clear|handoff-resume|fork)\z/ ? ($lin->{previous_session_id} // '') : '';
-plugin/helper/lib/rulingspages.pm:533	-	string	-	-		our $FORK_CHAIN_LINE = 'Not in these pages: the rulings of a session further back in this fork\'s chain. The plugin does not'
-plugin/helper/lib/rulingspages.pm:876	index_of	code,string	-	-		my $ps = rulings::fork_parent($sid, fork => (($src // '') eq 'fork' ? 1 : 0), transcript => $tpath, write => ($a{write} || $a{note} ? 1 : 0));
-plugin/helper/lib/rulingspages.pm:893	unknown_of	string	-	-		: (($src // '') eq 'fork' || eval { sessions::fork_unknown($sid) }) ? 1 : 0;
-plugin/helper/lib/rulingspages.pm:967	linked	string	-	-		if ($why eq 'fork' && $rd) { ($pins, $unread, $by, $btp, $bsz) = ({ %{ rulings::pins_of($ps) }, %{ $rd->{pins} } }, @$rd{qw(unread by tp size)}) }
-plugin/helper/lib/rulingspages.pm:1048	_link_of	string	-	-		return ($j->{parent}, 'fork') if rulings::real_sid($j->{parent}, $s);
-plugin/helper/lib/rulingspages.pm:1049	_link_of	string	-	-		return ('unknown', 'fork') if $j->{unknown};
-plugin/helper/lib/rulingspages.pm:1052	_link_of	string	-	-		return ($prev, 'fork') if $why eq 'fork';
-plugin/helper/lib/rulingspages.pm:1118	_arm	code	Time::HiRes::ualarm,alarm	W-PROC-4		if ($hires) { Time::HiRes::ualarm($ms > 0 ? (int($ms * 1000) || 1) : 0) } else { alarm($ms > 0 ? (int(($ms + 999) / 1000) || 1) : 0) }
-plugin/helper/lib/rulingspages.pm:1132	deadline	code	$SIG{ALRM}	W-PROC-4		local $SIG{ALRM} = sub { $LATE = 1; die "rulings-deadline\n" };
-plugin/helper/lib/rulingspages.pm:2294	cli	string,regex	-	-		die "usage: --source compact|resume|fork|startup|clear\n" unless $src =~ /\A(?:compact|resume|fork|startup|clear)\z/;
+plugin/helper/lib/rulingspages.pm:181	others	regex	-	-		my $prev = ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') =~ /\A(?:clear|handoff-resume|fork)\z/ ? ($lin->{previous_session_id} // '') : '';
+plugin/helper/lib/rulingspages.pm:535	-	string	-	-		our $FORK_CHAIN_LINE = 'Not in these pages: the rulings of a session further back in this fork\'s chain. The plugin does not'
+plugin/helper/lib/rulingspages.pm:878	index_of	code,string	-	-		my $ps = rulings::fork_parent($sid, fork => (($src // '') eq 'fork' ? 1 : 0), transcript => $tpath, write => ($a{write} || $a{note} ? 1 : 0));
+plugin/helper/lib/rulingspages.pm:895	unknown_of	string	-	-		: (($src // '') eq 'fork' || eval { sessions::fork_unknown($sid) }) ? 1 : 0;
+plugin/helper/lib/rulingspages.pm:969	linked	string	-	-		if ($why eq 'fork' && $rd) { ($pins, $unread, $by, $btp, $bsz) = ({ %{ rulings::pins_of($ps) }, %{ $rd->{pins} } }, @$rd{qw(unread by tp size)}) }
+plugin/helper/lib/rulingspages.pm:1050	_link_of	string	-	-		return ($j->{parent}, 'fork') if rulings::real_sid($j->{parent}, $s);
+plugin/helper/lib/rulingspages.pm:1051	_link_of	string	-	-		return ('unknown', 'fork') if $j->{unknown};
+plugin/helper/lib/rulingspages.pm:1054	_link_of	string	-	-		return ($prev, 'fork') if $why eq 'fork';
+plugin/helper/lib/rulingspages.pm:1120	_arm	code	Time::HiRes::ualarm,alarm	W-PROC-4		if ($hires) { Time::HiRes::ualarm($ms > 0 ? (int($ms * 1000) || 1) : 0) } else { alarm($ms > 0 ? (int(($ms + 999) / 1000) || 1) : 0) }
+plugin/helper/lib/rulingspages.pm:1134	deadline	code	$SIG{ALRM}	W-PROC-4		local $SIG{ALRM} = sub { $LATE = 1; die "rulings-deadline\n" };
+plugin/helper/lib/rulingspages.pm:2296	cli	string,regex	-	-		die "usage: --source compact|resume|fork|startup|clear\n" unless $src =~ /\A(?:compact|resume|fork|startup|clear)\z/;
 plugin/helper/lib/sessions.pm:146	write_lineage	string	-	-		return undef unless $source eq 'fork';
 plugin/helper/lib/sessions.pm:191	fork_unknown	string	-	-		return ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork' ? 1 : 0;
 plugin/helper/lib/settings.pm:1013	pattern_ok	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$p/ };
@@ -178,27 +179,27 @@ plugin/helper/lib/userre.pm:298	_child	code	$SIG{INT},kill,POSIX::_exit	W-PROC-4
 plugin/helper/lib/userre.pm:309	_child	code	-	-		my ($n) = $sw->{wait}->($rin, $left);
 plugin/helper/lib/userre.pm:341	_child	code	kill	W-PROC-4		kill 'KILL', $pid unless $eof;
 plugin/helper/lib/userre.pm:342	_child	code	waitpid	W-PROC-4		waitpid($pid, 0);
-plugin/helper/lib/util.pm:625	run	code	pipe	W-PROC-4		pipe($out_r, $out_w) or return { exit => -1, out => '', timed_out => 0, ms => 0, started => 0 };
-plugin/helper/lib/util.pm:627	run	code	pipe	W-PROC-4		if (defined $stdin) { pipe($in_r, $in_w) or return { exit => -1, out => '', timed_out => 0, ms => 0, started => 0 } }
-plugin/helper/lib/util.pm:631	run	code	fork	W-PROC-4		my $pid = fork();
-plugin/helper/lib/util.pm:637	run	code	setpgrp	W-PROC-4		setpgrp(0, 0);
-plugin/helper/lib/util.pm:639	run	code	POSIX::_exit	W-PROC-4		open(STDOUT, '>&', $out_w) or POSIX::_exit(126);
-plugin/helper/lib/util.pm:641	run	code	POSIX::_exit	W-PROC-4		if (defined $stdin) { close $in_w; open(STDIN, '<&', $in_r) or POSIX::_exit(126) }
-plugin/helper/lib/util.pm:648	run	code	POSIX::_exit	W-PROC-4		if (defined $o{cwd}) { chdir($o{cwd}) or POSIX::_exit(126) }
-plugin/helper/lib/util.pm:649	run	code	exec	W-PROC-4		exec { $argv->[0] } @$argv;
-plugin/helper/lib/util.pm:651	run	code	POSIX::_exit	W-PROC-4		POSIX::_exit(127);
-plugin/helper/lib/util.pm:656	run	code	kill,POSIX::_exit	W-PROC-4		my $reap = sub { kill 'TERM', -$pid; kill 'TERM', $pid; POSIX::_exit(128 + 15) };
-plugin/helper/lib/util.pm:657	run	code	$SIG{TERM}	W-PROC-4		local $SIG{TERM} = $reap;
-plugin/helper/lib/util.pm:658	run	code	$SIG{HUP}	W-PROC-4		local $SIG{HUP} = $reap;
-plugin/helper/lib/util.pm:659	run	code	$SIG{INT}	W-PROC-4		local $SIG{INT} = $reap;
-plugin/helper/lib/util.pm:660	run	code	$SIG{PIPE}	W-PROC-4		local $SIG{PIPE} = 'IGNORE' if defined $stdin;
-plugin/helper/lib/util.pm:666	run	comment	-	-		fcntl($in_w, F_SETFL, $fl | O_NONBLOCK) if $fl;    # a full pipe must not hold up the time limit
-plugin/helper/lib/util.pm:697	run	code	waitpid,POSIX::WNOHANG	W-PROC-4		if (!$ended && waitpid($pid, POSIX::WNOHANG()) != 0) { ($ended, $st) = (1, $?) }
-plugin/helper/lib/util.pm:703	run	code	kill	W-PROC-4		kill 'TERM', -$pid;
-plugin/helper/lib/util.pm:704	run	code	kill	W-PROC-4		kill 'TERM', $pid unless $ended;
-plugin/helper/lib/util.pm:707	run	code	kill 0	W-PROC-3		my $gone = poll(300, 20, sub { $end->() && !kill(0, -$pid) });
-plugin/helper/lib/util.pm:709	run	code	kill	W-PROC-4		kill 'KILL', -$pid;
-plugin/helper/lib/util.pm:710	run	code	kill,waitpid	W-PROC-4		if (!$ended) { kill 'KILL', $pid; waitpid($pid, 0) }
+plugin/helper/lib/util.pm:633	run	code	pipe	W-PROC-4		pipe($out_r, $out_w) or return { exit => -1, out => '', timed_out => 0, ms => 0, started => 0 };
+plugin/helper/lib/util.pm:635	run	code	pipe	W-PROC-4		if (defined $stdin) { pipe($in_r, $in_w) or return { exit => -1, out => '', timed_out => 0, ms => 0, started => 0 } }
+plugin/helper/lib/util.pm:639	run	code	fork	W-PROC-4		my $pid = fork();
+plugin/helper/lib/util.pm:645	run	code	setpgrp	W-PROC-4		setpgrp(0, 0);
+plugin/helper/lib/util.pm:647	run	code	POSIX::_exit	W-PROC-4		open(STDOUT, '>&', $out_w) or POSIX::_exit(126);
+plugin/helper/lib/util.pm:649	run	code	POSIX::_exit	W-PROC-4		if (defined $stdin) { close $in_w; open(STDIN, '<&', $in_r) or POSIX::_exit(126) }
+plugin/helper/lib/util.pm:656	run	code	POSIX::_exit	W-PROC-4		if (defined $o{cwd}) { chdir($o{cwd}) or POSIX::_exit(126) }
+plugin/helper/lib/util.pm:657	run	code	exec	W-PROC-4		exec { $argv->[0] } @$argv;
+plugin/helper/lib/util.pm:659	run	code	POSIX::_exit	W-PROC-4		POSIX::_exit(127);
+plugin/helper/lib/util.pm:664	run	code	kill,POSIX::_exit	W-PROC-4		my $reap = sub { kill 'TERM', -$pid; kill 'TERM', $pid; POSIX::_exit(128 + 15) };
+plugin/helper/lib/util.pm:665	run	code	$SIG{TERM}	W-PROC-4		local $SIG{TERM} = $reap;
+plugin/helper/lib/util.pm:666	run	code	$SIG{HUP}	W-PROC-4		local $SIG{HUP} = $reap;
+plugin/helper/lib/util.pm:667	run	code	$SIG{INT}	W-PROC-4		local $SIG{INT} = $reap;
+plugin/helper/lib/util.pm:668	run	code	$SIG{PIPE}	W-PROC-4		local $SIG{PIPE} = 'IGNORE' if defined $stdin;
+plugin/helper/lib/util.pm:674	run	comment	-	-		fcntl($in_w, F_SETFL, $fl | O_NONBLOCK) if $fl;    # a full pipe must not hold up the time limit
+plugin/helper/lib/util.pm:705	run	code	waitpid,POSIX::WNOHANG	W-PROC-4		if (!$ended && waitpid($pid, POSIX::WNOHANG()) != 0) { ($ended, $st) = (1, $?) }
+plugin/helper/lib/util.pm:711	run	code	kill	W-PROC-4		kill 'TERM', -$pid;
+plugin/helper/lib/util.pm:712	run	code	kill	W-PROC-4		kill 'TERM', $pid unless $ended;
+plugin/helper/lib/util.pm:715	run	code	kill 0	W-PROC-3		my $gone = poll(300, 20, sub { $end->() && !kill(0, -$pid) });
+plugin/helper/lib/util.pm:717	run	code	kill	W-PROC-4		kill 'KILL', -$pid;
+plugin/helper/lib/util.pm:718	run	code	kill,waitpid	W-PROC-4		if (!$ended) { kill 'KILL', $pid; waitpid($pid, 0) }
 plugin/helper/lib/watch.pm:60	on_hook	code	$SIG{__WARN__}	perl hook		local $SIG{__WARN__} = sub { };
 plugin/helper/lib/watch.pm:64	on_hook	code	$SIG{__DIE__}	perl hook		local $SIG{__DIE__};
 plugin/helper/lib/watch.pm:88	on_hook	code	$SIG{__DIE__}	perl hook		eval { local $SIG{__DIE__}; watch::ctx::init($ctx); watch::ctx::error_row($ctx, 'hook-' . ($event // 'unknown'), _class($err)) };
