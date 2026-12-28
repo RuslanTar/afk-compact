@@ -1234,3 +1234,24 @@ test('the line of a pause that began right before a /clear does not come in the 
   await s.advance(HOUR)
   expect([s.w.rowsOf('halt').length > 0, s.w.uiLogs.filter(t => t.includes('paused')), s.broken]).toEqual([true, [], []])
 })
+
+// ---- a heading that asks, before a list: a question only when the summary holds a step on the user
+
+const HEADED = 'Part one is in.\n\n## Shall I push it?\n- yes, now\n- no, later'
+for (const [what, next, comes] of [
+  ['a step held on the user, and nothing else to do', '1. ask user: push the branch · waits: you · todo\n2. tell the team once it is pushed · waits: you · todo\n', 0],
+  ['a step held on the user, and one that needs nothing', '1. run `bin/test` · waits: none · todo\n2. ask user: push the branch · waits: you · todo\n', 1],
+  ['no step on the user: it was a report', '1. run `bin/test` · todo\n', 1],
+] as const) {
+  test(`a turn ends on a heading that asks and its options; the summary has ${what}: ${comes === 0 ? 'no continue' : 'the continue comes'}`, async () => {
+    const s = sim()
+    s.w.resumeHere = `Status: working\nStep 1: \`bin/test\`\nGate: none\n## Next steps\n${next}`
+    const a = s.open('A')
+    await s.settle()
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    void s.endTurn(a, HEADED, 410000)
+    await s.advance(MIN)
+    expect([s.compacts.length, s.conts().length, s.w.rowsOf('skip').map(r => r.why), s.broken]).toEqual([1, comes, comes === 0 ? ['asks-user'] : [], []])
+  })
+}

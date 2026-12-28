@@ -69,9 +69,11 @@ export type AutoState = {
   told: string
   toldAt: number
   /** What the last main compaction's summary leaves to do (lane.ts `laneLeft`), until the next main turn starts. */
-  lane: { finished: boolean; free: boolean } | undefined
+  lane: { finished: boolean; free: boolean; onUser?: boolean } | undefined
   /** The last main turn that was not a handoff turn of the plugin's ended on a question to the user. */
   asks: boolean
+  /** It ended on a heading with a question mark and a list under it (question.ts `headingAsks`): a question, or a report. */
+  asksHead: boolean
   /** A handoff turn only noted a background result, and no turn has acted on it since. */
   noted: boolean
   /** Main turns started since the record last counted them (the loop rule). */
@@ -99,7 +101,7 @@ export type AutoState = {
 export function newAuto(): AutoState {
   return {
     sid: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, steps: Promise.resolve(), untold: [], telling: 0, unsettled: [],
-    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), restored: new Set(), restoredTurn: undefined, told: '', toldAt: 0, lane: undefined, asks: false,
+    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), restored: new Set(), restoredTurn: undefined, told: '', toldAt: 0, lane: undefined, asks: false, asksHead: false,
     noted: false, turns: 0, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, local: undefined, wait: undefined,
     tick: 0, notBefore: 0, seenAt: 0, looked: 0,
   }
@@ -109,14 +111,16 @@ export type Left = 'finished' | 'asks-user'
 
 /**
  * Why no continue is due: the lane is finished, or the work asks the user something and its summary
- * names no step that can start without the answer. Undefined: work may be left; a background result
+ * names no step that can start without the answer (a heading that asks counts as a question only
+ * when the summary holds a step on the user). Undefined: work may be left; a background result
  * that was only noted always is. In doubt one continue goes out: its text says to stop in one line,
  * to act on nothing that waits for approval and to repeat no question (cont.ts `continueLine`).
  */
 export function nothingLeft(s: LoadState): Left | undefined {
   if (s.auto.noted) return undefined
   if (s.auto.lane?.finished === true) return 'finished'
-  return s.auto.asks && s.auto.lane?.free !== true ? 'asks-user' : undefined
+  const asks = s.auto.asks || (s.auto.asksHead && s.auto.lane?.onUser === true)
+  return asks && s.auto.lane?.free !== true ? 'asks-user' : undefined
 }
 
 // ---- the person and the session

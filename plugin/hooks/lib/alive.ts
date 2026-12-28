@@ -249,6 +249,7 @@ export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): 
   s.halt = { active: false, reason: null }
   s.auto.lane = undefined
   s.auto.asks = false
+  s.auto.asksHead = false
   s.auto.noted = false
   // SessionEnd `other` keeps the idle record for the next process, the one a warming gap holds too.
   await stopKeepWarm(d, 'session-end', false, reason === 'other')

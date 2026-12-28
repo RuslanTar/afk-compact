@@ -20,7 +20,7 @@ import { commandClass, isHuman, pluginCompactOff, rejectClass, rejectText, userF
 import { compactOff, log, markHeadless, sessionLine, skipClass } from './log'
 import { ownReadings, planShares, recordDeltas, usageFields } from './limits'
 import type { Limit } from './limits'
-import { askLine, turnQuestion } from './question'
+import { askLine, headingAsks, turnQuestion } from './question'
 import type { Auto, ContAfter, Since } from './gate'
 import { sinceNow, still } from './gate'
 import { drawNonce, randomHex } from './nonce'
@@ -102,7 +102,10 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   if (t.reason !== 'answer') s.resumeAfter = false
   // A handoff turn's report is no question of the work's: what the turn before it asked still counts.
   const ht = s.handoffTurn?.phase === 'running' ? s.handoffTurn : undefined
-  if (!ht) s.auto.asks = s.lastTurnAsksUser
+  if (!ht) {
+    s.auto.asks = s.lastTurnAsksUser
+    s.auto.asksHead = headingAsks(t.answer)
+  }
   s.auto.dialogs.delete('main')
   const since = t.since
   const led = ht?.interjected === true
