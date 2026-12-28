@@ -2,7 +2,7 @@
 // request, still saves the summary, reads nothing in it, and gives the model measured facts or no
 // block at all. The helper's side: tests/helper/cases/core/NF-*.
 import { expect, test } from 'claude-code/testing'
-import { withText } from '../../hooks/lib/compact'
+import { plusText, withText } from '../../hooks/lib/compact'
 import { nativeForm, parseOptions, plusForm } from '../../hooks/lib/config'
 import { HANDOFF_WORDS } from '../../hooks/lib/nudge'
 import { continueLine } from '../../hooks/lib/cont'
@@ -385,6 +385,12 @@ const PLUS_NOTE = specValue('plus_note') as { first: string; leave_out: boolean 
 test('NF-U24: the added instruction with a typed note: the note has priority by a sentence before the instruction; leaving the instruction out is there, and off', () => {
   expect(PLUS_NOTE.first).toMatch(/note above .* has priority: .* instruction below differ, follow the note/)
   expect(PLUS_NOTE.leave_out).toBe(false)
+  const text = assetText('summary-instruction', 'x')
+  expect([undefined, '', ' \n'].map(n => plusText('x', n))).toEqual([text, text, text])
+  expect(plusText('x', 'a note')).toBe(PLUS_NOTE.first + '\n' + text)
+  const off = { ...PLUS_NOTE, leave_out: true }
+  expect([plusText('x', 'a note', off), plusText('x', undefined, off)]).toEqual(['', text])
+  expect(plusText('x', 'a note', null)).toBe('')
 })
 
 test('NF-U19: native-plus: read in any case, native for every step of the mod, never with rulings_pages on; plusForm tells it from native', () => {
@@ -394,15 +400,19 @@ test('NF-U19: native-plus: read in any case, native for every step of the mod, n
   expect([nativeForm(both), plusForm(both)]).toEqual([false, false])
 })
 
-test('NF-U20: native-plus: the mod itself adds nothing to any request (the PreCompact hook does); a main record is tagged for the hook, a subagent\'s is plain native', PLUS, async ($, on) => {
+test('NF-U20: native-plus: the mod adds the instruction to a typed compaction, whose hook output Claude Code would keep in the conversation; to any other nothing (the PreCompact hook does); a subagent\'s record is plain native', PLUS, async ($, on) => {
   const w = world(on)
   const raised: { trigger: string; agentId?: string; instructions?: string }[] = [
-    { trigger: 'manual', instructions: 'keep the SQL' }, { trigger: 'auto' }, { trigger: 'precompute' }, { trigger: 'auto', agentId: AGENT },
+    { trigger: 'manual', instructions: 'keep the SQL' }, { trigger: 'manual' }, { trigger: 'auto' }, { trigger: 'precompute' }, { trigger: 'auto', agentId: AGENT },
+    { trigger: 'manual', agentId: AGENT, instructions: 'keep it' },
   ]
   for (const e of raised) await raiseCompact($, e)
-  expect(w.compacts.map(c => c.instructions)).toEqual(['keep the SQL', undefined, undefined, undefined])
+  const text = assetText('summary-instruction', w.name)
+  const noted = PLUS_NOTE.first + '\n' + text
+  expect(w.compacts.map(c => c.instructions)).toEqual(['keep the SQL\n\n' + noted, text, undefined, undefined, undefined, 'keep it'])
   const d = w.callsOf('dispatch')
-  expect(d.map(c => [w.flag(c, '--tags'), w.flag(c, '--instr-bytes')])).toEqual([['native,native-plus', '0'], ['native,native-plus', '0'], ['native,native-plus', '0'], ['native', '0']])
+  expect(d.map(c => [w.flag(c, '--tags'), w.flag(c, '--instr-bytes')])).toEqual([
+    ['native,native-plus', String(noted.length)], ['native,native-plus', String(text.length)], ['native,native-plus', '0'], ['native,native-plus', '0'], ['native', '0'], ['native', '0']])
   expect(w.callsOf('prev-copy').length + w.callsOf('checkpoint').length).toBe(0)
 })
 
@@ -437,9 +447,27 @@ test('NF-U23: native-plus: with what the real PreCompact hook prints for the mod
   expect(before).toEqual([1, 2, 3, 4])
   const free = (a: readonly string[]) => a.map((x, i) => (a[i - 1] === '--nonce' || a[i - 1] === '--load-id' ? '*' : x))
   expect(w.callsOf('dispatch').map(c => free(['dispatch', ...c.args]))).toEqual(PLUS_CHAIN.map(c => free(c.dispatch)))
+  // and its payload holds the instructions of the event as the mod passed them on
+  expect(w.compacts.slice(0, 2).map(c => c.instructions ?? null)).toEqual(PLUS_CHAIN.slice(0, 2).map(c => c.note))
   const text = assetText('summary-instruction', w.name)
   const requests = PLUS_CHAIN.map((c, i) => [w.compacts[i]?.instructions, c.hook.join(w.name)].filter(Boolean).join('\n\n'))
   expect(requests.map(r => r.split(text.trim()).length - 1)).toEqual([1, 1, 1, 0])
   expect(requests[1]).toBe('keep the SQL\n\n' + PLUS_NOTE.first + '\n' + text)
   expect([requests[0], requests[2], requests[3]]).toEqual([text, text, ''])
+  expect(PLUS_CHAIN.map(c => c.hook.join(''))).toEqual([text, '', text, ''])
+})
+
+test('NF-U25: native-plus, headless: the plugin\'s own /compact carries the instruction too, and gives a note it finds there priority', PLUS, async ($, on) => {
+  const w = world(on)
+  w.interactive = false
+  await w.start($)
+  await w.userTurn($, 'next step please', 'sdk')
+  w.tokens = 410000
+  await w.turnEnd($)
+  await w.advance(2000)
+  const text = assetText('summary-instruction', w.name)
+  expect(w.commandRuns.map(c => [c.command, c.args])).toEqual([['compact', '']])
+  expect(w.compacts.map(c => [c.trigger, c.instructions])).toEqual([['manual', text]])
+  expect(w.callsOf('dispatch').map(c => [w.flag(c, '--channel'), w.flag(c, '--instr-bytes')])).toEqual([['mod-self', String(text.length)]])
+  expect(w.compactLines).toEqual([`${w.name}: compaction done · copy saved`])
 })

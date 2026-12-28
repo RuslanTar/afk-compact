@@ -7,10 +7,11 @@ import type { Runtime, Tag } from './assemble'
 import type { Trigger } from './canary'
 import type { Verdict } from './detect'
 import { assemble } from './assemble'
+import { assetText } from './assets.gen'
 import { keysetCanary, triggerCanary } from './canary'
 import { expand, nativeForm, plusForm, staleThresholds } from './config'
 import { countVerdict } from './cont'
-import { detectSummary, isHealthy, isOk, lastInstrMarker } from './detect'
+import { detectSummary, isHealthy, isOk, lastInstrMarker, specValue } from './detect'
 import type { RaceBlock } from './handoff-turn'
 import { raceBlock, racedTurn } from './handoff-turn'
 import type { HandoffState } from './helper'
@@ -197,6 +198,21 @@ export function nativeTags(d: Deps, main: boolean): Tag[] {
 }
 
 /**
+ * The text `native-plus` adds to a compaction with this note (hook.pl _plus_text gives the same): the
+ * instruction, after the sentence that gives a typed note priority; '' beside a note when the spec's
+ * `plus_note.leave_out` is on. The mod adds it only where a person or the plugin runs `/compact`: Claude
+ * Code keeps the output of the classic hooks of such a compaction in the conversation, where the model
+ * reads the text at every later turn. The classic hook, which adds it to all others, stays silent when
+ * its payload holds the text already.
+ */
+export function plusText(plugin: string, note: string | undefined, rule: unknown = specValue('plus_note')): string {
+  const text = assetText('summary-instruction', plugin)
+  if (note === undefined || note.trim() === '') return text
+  const r = (typeof rule === 'object' && rule !== null ? rule : {}) as { first?: unknown; leave_out?: unknown }
+  return typeof r.first === 'string' && r.leave_out === false ? r.first + '\n' + text : ''
+}
+
+/**
  * 0.1.20 rulings pages (owner-rulings design §7.2, the first-stage summary wording): with
  * `rulings_pages` on, U- limit rows stay in full, and so does every row neither an earlier summary
  * nor the plugin's handoff holds; the others may be left out (the plugin's pages show them), never
@@ -303,11 +319,11 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
   let text: string
   let tags: Tag[] = []
   let prodConsent: string | undefined
-  // `summary_form: native`: nothing is added to the request, so nothing is gathered for it. The
-  // record's tag says so to every later step, whatever the setting reads by then.
+  // `summary_form: native`: nothing is added to the request (but native-plus's one instruction), so
+  // nothing is gathered for it. The record's tag says so to every later step, whatever the setting reads by then.
   const native = nativeForm(d.cfg)
   if (native) {
-    text = ''
+    text = main && trigger === 'manual' && plusForm(d.cfg) ? plusText(d.name, e.instructions) : ''
     tags = nativeTags(d, main)
   } else if (!main) text = assemble(d.name, 'subagent-instructions', [], { nonce })
   else {

@@ -92,6 +92,29 @@
    }
   },
   {
+   "name": "the mod's record is missing, but its text is in the payload: 0 bytes",
+   "now": "2026-10-21T14:05:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": "keep the SQL\n\nThe user typed the note above with /compact, and it has priority: wherever the note and the instruction below differ, follow the note, even where the instruction says \"never\" or \"in full\".\nWrite every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   },
+   "options": {
+    "summary_form": "native-plus"
+   }
+  },
+  {
    "name": "a subagent: 0 bytes",
    "now": "2026-10-21T14:07:00+03:00",
    "argv": [

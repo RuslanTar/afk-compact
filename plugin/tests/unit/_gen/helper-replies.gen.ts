@@ -1291,7 +1291,7 @@ export const HELPER_REPLIES: readonly RecordedReply[] = [
  }
 ]
 
-/** native-plus: the mod's dispatch call, the note the user typed, and what the PreCompact hook then printed. */
+/** native-plus: the mod's dispatch call, the instructions in the hook's payload (the typed note, then the mod's text), and what the PreCompact hook then printed. */
 export const PLUS_CHAIN: readonly { name: string; dispatch: readonly string[]; note: string | null; hook: readonly string[] }[] = [
  {
   "name": "auto",
@@ -1349,18 +1349,18 @@ export const PLUS_CHAIN: readonly { name: string; dispatch: readonly string[]; n
    "--midturn",
    "false",
    "--instr-sha8",
-   "e3b0c442",
+   "844cb8f8",
    "--instr-bytes",
-   "0",
+   "555",
    "--cc-version",
    "2.1.306",
    "--load-id",
    "l0ad0001",
    "--model=claude-test-model"
   ],
-  "note": "keep the SQL",
+  "note": "keep the SQL\n\nThe user typed the note above with /compact, and it has priority: wherever the note and the instruction below differ, follow the note, even where the instruction says \"never\" or \"in full\".\nWrite every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
   "hook": [
-   "The user typed the note above with /compact, and it has priority: wherever the note and the instruction below differ, follow the note, even where the instruction says \"never\" or \"in full\".\nWrite every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   ""
   ]
  },
  {

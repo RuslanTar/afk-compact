@@ -40,7 +40,7 @@ export type Tag =
   | 'resumed' | 'question-timeout'
   /** On a dispatch record only, never a line tag: the compaction keeps Claude Code's own summary form. */
   | 'native'
-  /** Beside `native`, on a main record only: the classic PreCompact hook adds its one instruction (`summary_form: native-plus`). */
+  /** Beside `native`, on a main record only: its request gets one instruction, from the mod or the classic PreCompact hook (`summary_form: native-plus`). */
   | 'native-plus'
 
 /** Runtime `@name@` values; a token with no value is left for the invariant check to catch. */

@@ -16,7 +16,7 @@ our %TRIGGERS = map { $_ => 1 } qw(manual auto plugin precompute unknown);
 our %CHANNELS = map { $_ => 1 } qw(mod-hook mod-self classic);
 our %PREFS = map { $_ => 1 } qw(prompt.context sessionstart prompt.submit none);
 # queue: the queue lines; native: the compaction keeps Claude Code's own summary form; native-plus
-# (beside native, a main record only): PreCompact adds its one instruction
+# (beside native, a main record only): the mod or PreCompact adds one instruction
 our %TAGS = map { $_ => 1 } qw(midturn auto chain measured handoff queue native native-plus);
 
 sub path { my ($watch, $sid, $nonce) = @_; return "$watch/$sid/dispatch/$nonce.json" }

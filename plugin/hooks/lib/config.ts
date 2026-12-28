@@ -310,8 +310,8 @@ export function nativeForm(c: Pick<Config, 'summary_form' | 'rulings_pages'>): b
 
 /**
  * Whether the classic PreCompact hook adds its instruction to the main compactions that start now
- * (settings.pm plus_form). The mod adds nothing itself: it tags the record `native-plus` for that
- * hook, so a hook that cannot run leaves a plain native compaction.
+ * (settings.pm plus_form). The mod tags the record `native-plus` for that hook, so a hook that cannot
+ * run leaves a plain native compaction; to a `/compact` the mod adds the text itself (compact.ts plusText).
  */
 export function plusForm(c: Pick<Config, 'summary_form' | 'rulings_pages'>): boolean {
   return c.summary_form === 'native-plus' && nativeForm(c)
