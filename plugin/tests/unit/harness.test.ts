@@ -624,7 +624,9 @@ export class World {
         return ok(JSON.stringify({ measured_block: this.measured, lane: null, gsd: [], inventory: [], evidence_map: [], checkpoint_ms: { total: 12 }, timeouts: [] }) + '\n')
       case 'save-copy': {
         const nonce = flag('--nonce')
-        const text = this.files.get(flag('--from')) ?? ''
+        const text = this.files.get(flag('--from'))
+        // As the real one: `usage: --from cannot be read`.
+        if (text === undefined) return { exitCode: 64, stdout: '' }
         const scope = flag('--scope') === 'sub' ? 'sub' : 'main'
         const det = detectSummary(text, this.name, { dispatchNonce: nonce, scope })
         const l1 = `VERDICT ${det.verdict} marker_line=${det.marker_line ?? '-'} sentinel_from_end=${det.sentinel_from_end ?? '-'}`

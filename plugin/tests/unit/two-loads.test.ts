@@ -1169,3 +1169,68 @@ for (const nudged of [false, true]) {
     expect(s.broken).toEqual([])
   })
 }
+
+// ---- a /clear typed during a compaction runs right after it (live run clear1)
+
+/** A's planned compaction is over and its summary is about to be saved. */
+async function saving(s: Sim): Promise<{ a: Proc; stash: string; nonce: string }> {
+  const a = s.open('A')
+  await s.settle()
+  await turn(s, a)
+  s.t += 5000
+  s.fire()
+  await s.until(a, 'helper save-copy')
+  const nonce = s.compacts[0]?.nonce ?? ''
+  const stash = [...s.w.files.keys()].find(f => f.endsWith(`/pending/${nonce}.mod.md`)) ?? ''
+  expect(stash).not.toBe('')
+  return { a, stash, nonce }
+}
+const lines = (s: Sim): string[] => s.w.uiLogs.filter(t => t.includes('compaction '))
+
+test('/clear right after a compaction: the session\'s end settled the summary that the plugin was about to save: no failure is noted, and the new conversation gets no line of the old one', async () => {
+  const s = sim()
+  const { a, stash, nonce } = await saving(s)
+  // The hooks side has the copy, and its end of the session drops the stash that says the same.
+  const copy = '/copies/c1.md'
+  s.w.prevCopy = copy
+  s.w.files.set(copy, `---\nnonce: ${nonce}\nverdict: ok\n---\n` + String(s.w.files.get(stash)))
+  s.w.files.delete(stash)
+  void s.clear(a, SID_B)
+  await s.advance(HOUR)
+  expect([s.w.rowsOf('copy_failed').length, s.w.rowsOf('helper_missing').length, s.w.rowsOf('copy_exists').map(r => r.nonce)]).toEqual([0, 0, [nonce]])
+  expect([lines(s), s.w.toasts.filter(t => t.includes('copy')), s.sends.length, s.broken]).toEqual([[], [], 0, []])
+})
+
+test('the same with no copy there: the failure is noted in the old session\'s rows, and the new conversation still gets no line', async () => {
+  const s = sim()
+  const { a, stash } = await saving(s)
+  s.w.files.delete(stash)
+  void s.clear(a, SID_B)
+  await s.advance(HOUR)
+  expect(s.w.rowsOf('copy_failed').map(r => [r.sid, r.reason])).toEqual([[SID_A, 'helper-exit-64']])
+  expect([lines(s), s.broken]).toEqual([[], []])
+})
+
+test('a /clear that ends no conversation: the compaction\'s line comes once it is clear that the person stays', async () => {
+  const s = sim()
+  const { a } = await saving(s)
+  void s.command(a, 'clear')
+  await s.advance(20000)
+  expect(lines(s)).toEqual([])
+  await s.advance(20000)
+  expect(lines(s).length).toBe(1)
+})
+
+test('the line of a pause that began right before a /clear does not come in the new conversation', async () => {
+  const s = sim()
+  s.w.setAuto({ sends: sent(6) })
+  const a = s.open('A')
+  await s.settle()
+  await turn(s, a)
+  s.t += 5000
+  s.fire()
+  await s.until(a, 'helper auto reserve answer')
+  void s.clear(a, SID_B)
+  await s.advance(HOUR)
+  expect([s.w.rowsOf('halt').length > 0, s.w.uiLogs.filter(t => t.includes('paused')), s.broken]).toEqual([true, [], []])
+})

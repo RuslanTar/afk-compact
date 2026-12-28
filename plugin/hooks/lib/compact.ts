@@ -15,7 +15,7 @@ import type { RaceBlock } from './handoff-turn'
 import { raceBlock, racedTurn } from './handoff-turn'
 import type { HandoffState } from './helper'
 import { checkpoint, dispatch, failClass, handoffState, handoffTurnSupersede, prevCopy, saveCopy, sweep } from './helper'
-import { escalate, helperMissing, log, skipClass, stamp, toastOnce, vettedWatch } from './log'
+import { escalate, helperMissing, log, sessionLine, skipClass, stamp, toastOnce, vettedWatch } from './log'
 import { drawNonce } from './nonce'
 import { carriedQuestion, carriedTimedOut } from './question'
 import { byteLength, sha8 } from './normalize'
@@ -370,7 +370,7 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
   if (main && idle) await guarded(d, sid, 'restart', () => restartMoment(d, sid, { cont: false }))
   if (lines.length > 0) {
     d.after(COMPACT_LINE_DELAY_MS, () => {
-      for (const t of lines) d.uiLog(t)
+      for (const t of lines) sessionLine(d, sid, t)
     })
   }
   return r
@@ -394,9 +394,9 @@ export async function guarded(d: Deps, sid: string, stage: string, fn: () => Pro
 /**
  * Review of the first build: a main after-step that threw never reached
  * its compaction line, so the user still gets one, with the error class and the status pointer.
- * `sink` takes the line in place of `d.uiLog` (a native compaction holds it: COMPACT_LINE_DELAY_MS).
+ * `sink` takes the line (`sessionLine`, or a native compaction holds it: COMPACT_LINE_DELAY_MS).
  */
-export function stepFailedLine(d: Deps, cls: string, sink: (text: string) => void = t => d.uiLog(t)): void {
+export function stepFailedLine(d: Deps, cls: string, sink: (text: string) => void): void {
   if (d.cfg.warn_ui) sink(`${d.name}: compaction done · plugin step failed (${cls}) · see /${d.name}:status`)
 }
 
@@ -417,7 +417,7 @@ export type AfterArgs = {
   prodConsent?: string
   /** An idle dispatch: the resume block gets `[idle]`. */
   idle?: boolean
-  /** Takes the compaction line in place of `d.uiLog` (a native compaction holds it: COMPACT_LINE_DELAY_MS). */
+  /** Takes the compaction line in place of `sessionLine` (a native compaction holds it: COMPACT_LINE_DELAY_MS). */
   uiLine?: (text: string) => void
   /**
    * The plugin's own compaction: tasks a notification reported ended while its block was owed
@@ -524,8 +524,14 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
         tokens: { before: a.tokensBefore, after: a.tokensAfter },
       })
       if (sr.verdict !== null && isVerdict(sr.verdict)) verdict = sr.verdict
+      // The session ended meanwhile (`/clear`), and its end settled this stash: it drops one whose
+      // summary a copy holds already, and saves any other. The copy is there then.
+      const settled = main && sr.kind === 'failed' && !(await d.exists(file)) ? await hooksCopy(d, a.sid, a.nonce) : undefined
       if (sr.kind === 'saved') savedCopy = sr.path
-      else if (sr.kind === 'exists-match') {
+      else if (settled !== undefined) {
+        savedCopy = settled.path
+        await log(d, a.sid, 'copy_exists', { nonce: a.nonce }, actor)
+      } else if (sr.kind === 'exists-match') {
         savedCopy = sr.path
         await log(d, a.sid, 'copy_exists', { nonce: a.nonce }, actor)
       } else if (sr.kind === 'exists-trailer') {
@@ -640,7 +646,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     const running = built.running ?? new Set([...s.agentTurns, ...measuredRunning(built.remeasure)]).size
     const line = compactLine(d.name, { ok: isOk(verdict), verdict, savedCopy, notSaved, handoff: a.handoff, running })
     if (a.uiLine !== undefined) a.uiLine(line)
-    else d.uiLog(line)
+    else sessionLine(d, a.sid, line)
   }
   return { verdict }
 }

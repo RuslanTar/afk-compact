@@ -17,7 +17,7 @@ import { checkpoint, prevCopy } from './helper'
 import { armIdle } from './idle'
 import { armKeepWarm } from './keepwarm'
 import { commandClass, isHuman, pluginCompactOff, rejectClass, rejectText, userFirst } from './deps'
-import { compactOff, log, markHeadless, skipClass } from './log'
+import { compactOff, log, markHeadless, sessionLine, skipClass } from './log'
 import { ownReadings, planShares, recordDeltas, usageFields } from './limits'
 import type { Limit } from './limits'
 import { askLine, turnQuestion } from './question'
@@ -656,7 +656,7 @@ async function settleSelf(d: Deps, sid: string, run: SelfRun, r: SessionCompactR
     ...(run.idle ? { idle: true } : {}),
     ...(owed ? { notified: owed.notified } : {}),
   }))
-  if (failed !== undefined) stepFailedLine(d, failed)
+  if (failed !== undefined) stepFailedLine(d, failed, t => sessionLine(d, sid, t))
   // The plugin's own idle compaction arms the away digest as Claude Code's does
   // (compact.ts onCompact): under `"idleCompaction": false` it is the only idle compaction there is.
   // armDigest skips while anything runs; submitDigest skips a headless session.

@@ -219,6 +219,18 @@ export async function vettedWatch(d: Deps, sid: string): Promise<string | undefi
 }
 
 /**
+ * One dim line about session `sid`. It never comes in the conversation that follows it: a `/clear`
+ * typed during a compaction runs right after it, while the compaction's own steps still go on.
+ * While the person is leaving (pause.ts `leaving`) the line waits.
+ */
+export function sessionLine(d: Deps, sid: string, text: string): void {
+  const a = d.state.auto
+  const say = (): void => { if (a.sid === sid) d.uiLog(text) }
+  if (a.leaving !== undefined) void a.leaving.over.then(say)
+  else say()
+}
+
+/**
  * The toast for an escalation row (log + toast where the mod runs, never an
  * action), once per kind per load. Wording is provisional: the design names the toast, not its
  * text, except the two after-step toasts (see `toastOnce`).

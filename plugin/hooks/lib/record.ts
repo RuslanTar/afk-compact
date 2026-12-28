@@ -7,7 +7,7 @@
 import type { Deps, LoadState } from './deps'
 import { COMPACT_LINE_DELAY_MS } from './compact'
 import { call } from './helper'
-import { ensureIdent, helperMissing, log, stamp } from './log'
+import { ensureIdent, helperMissing, log, sessionLine, stamp } from './log'
 import { randomHex } from './nonce'
 import { PAUSE_TICK_MS, arm, noteOpen } from './pause'
 
@@ -225,5 +225,5 @@ async function pauseRows(d: Deps, sid: string, r: Reply, now: number): Promise<v
     when = `; it resumes by itself about ${at.startsWith(today) ? '' : at.slice(0, 10) + ' '}${at.slice(11, 16)}`
   } else if (r.rec.halt.spent === 1) when = '; it already resumed by itself 3 times in the last 24 hours'
   const text = `${d.name}: automatic work is paused: ${PAUSE_TEXT[r.rec.halt.reason]}${when}.`
-  d.after(COMPACT_LINE_DELAY_MS, () => d.uiLog(text))
+  d.after(COMPACT_LINE_DELAY_MS, () => sessionLine(d, sid, text))
 }
