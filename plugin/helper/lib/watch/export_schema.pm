@@ -348,7 +348,7 @@ our %SCHEMA = (
                    target => 'num', soft_max => 'num', native_trigger => 'num', source => 'word', warm_gap_s => 'num',
                    rapid_refill_run => 'int', turns_since_prev => 'int', bypass_suspected => 'bool', main => 'bool',
                    mod_off => 'bool', trigger_unknown => 'bool', arm_fp => 'hash', continue_after_halt_cond => 'bool',
-                   cap => 'int', continues_last_hour => 'int', continue_without_nudge => 'bool', result => 'word',
+                   cap => 'int', continues_last_hour => 'int', continue_without_nudge => 'bool', op_sent_twice => 'bool', result => 'word',
                    relation => 'word', native_thrash => 'bool', mod_thrash => 'bool', batches => 'int',
                    lost_U => 'int', lost_D => 'int', lost_X => 'int', rules => [list => 'word'], hard => 'bool',
                    chars => 'int', growth => 'num', mb => 'num', kind => 'word', read_share => 'num', prefix_read => 'num',

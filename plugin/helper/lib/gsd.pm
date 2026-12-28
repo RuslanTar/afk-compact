@@ -789,7 +789,8 @@ sub _stop {
 
 # Whether an answer ends on a question to the user: its last non-blank line ends with `?`, also
 # behind closing Markdown marks, quotes or brackets (as the plugin's turn-end hook reads it,
-# question.ts askLine), or the line before a closing list of options does.
+# question.ts askLine), or the line before a closing list of options does (each option as written or
+# without its emphasis marks; a heading before a list is no question).
 sub _asks {
     my ($t) = @_;
     return 0 unless defined $t && !ref $t;
@@ -797,7 +798,12 @@ sub _asks {
     my $ask = sub { my ($s) = @_; return (defined $s && $s =~ /[?\x{FF1F}][*_~`"'\x{201D}\x{2019}\x{BB})\]\s]*\z/) ? 1 : 0 };
     return 1 if $ask->($l[-1]);
     my $n = @l;
-    pop @l while @l && $l[-1] =~ /\A\s*(?:[-*+\x{2022}]|\(?(?:[0-9]{1,2}|[A-Za-z])[.)])\s/;
+    my $opt = qr/\A\s*(?:[-*+\x{2022}]|\(?(?:[0-9]{1,2}|[A-Za-z])[.)]|option\s+(?:[0-9]{1,2}|[A-Za-z])[.):])\s/i;
+    while (@l) {
+        (my $plain = $l[-1]) =~ s/[*_~`]+//g;
+        last unless $l[-1] =~ $opt || $plain =~ $opt;
+        pop @l;
+    }
     return (@l && @l < $n && $l[-1] !~ /\A\s*#{1,6}\s/ && $ask->($l[-1])) ? 1 : 0;
 }
 

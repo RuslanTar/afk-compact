@@ -59,6 +59,9 @@ describe('question carry: the text', () => {
     expect(answerQuestion('Built and tested.\n\nShould I push the branch now?\n\n')).toBe('Should I push the branch now?')
     expect(answerQuestion('Done.\n\n## Needs you\n1. Approve the migration?\n2.  Push   to main?')).toBe('1. Approve the migration? 2. Push to main?')
     expect(answerQuestion('Done. Pushed?\n\nAll green.')).toBeUndefined()
+    // The options under it are left out, also with emphasis marks.
+    expect(answerQuestion('Built and tested.\n\n**May I push?**\n\n**A.** Yes\n**B.** No')).toBe('**May I push?**')
+    expect(answerQuestion('## What changed?\n- the queue\n- the cache')).toBeUndefined()
     expect(answerQuestion('')).toBeUndefined()
     expect(answerQuestion('\n  \n')).toBeUndefined()
   })
@@ -135,6 +138,27 @@ describe('question carry: the flow', () => {
     expect((b ?? '').indexOf('Open question: ') < (b ?? '').indexOf('Measured facts (')).toBe(true)
     expect((b ?? '').indexOf('6. No recap') < (b ?? '').indexOf('Open question: ')).toBe(true)
   })
+
+  // The two live runs that stopped had this end and a summary that marked the free step `waits: you`.
+  for (const [mark, sent] of [['none', 1], ['you', 0]] as const) {
+    test(`a turn ending on a question with options, its next step marked \`waits: ${mark}\`: ${sent === 1 ? 'the continue goes out, and its block asks nothing again at once' : 'no continue'}`, { options: { precompact_turn: 'false' } }, async ($, on) => {
+      const w = new World().install(on)
+      w.resumeHere = 'Status: working\nStep 1: ask user: the first line\nGate: Q-1\n## Next steps\n1. ask user: the first line · waits: you · todo\n' +
+        `2. read part 5 (round 2, a later turn) · waits: ${mark} · todo\n`
+      await w.start($)
+      await w.userTurn($)
+      w.tokens = 410000
+      await w.turnEnd($, 'Round 1 is done.\n\n**Which first line?**\n\n**A.** CODES\n**B.** LIST')
+      await w.advance(2000)
+      expect([w.compacts.length, w.submits.length]).toEqual([1, sent])
+      if (sent === 0) return expect(w.rowsOf('skip').map(r => r.why)).toEqual(['asks-user'])
+      const b = w.submits[0] ?? ''
+      expect(questionLine(b)).toBe(LEAD + '"**Which first line?**". Unless a later message answers it, ask it again only at the end of a reply that did work.')
+      expect(b).toContain('Main session, if a step can start: your first line, before any tool call, is exactly ')
+      expect(b).toContain('do the Next steps it does not block (step 4 applies), then end the turn. Drift: ')
+      expect(b).not.toContain('open asks again')
+    })
+  }
 
   test('a real timed-out dialog: a dialog that closed on the AFK timeout, an answer ending on a Coming up line: every question\'s ask is carried', async ($, on) => {
     const w = new World().install(on)

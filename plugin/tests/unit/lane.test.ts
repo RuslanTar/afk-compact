@@ -11,7 +11,7 @@ import type { Tag } from '../../hooks/lib/assemble'
 import { assemble, hasTag } from '../../hooks/lib/assemble'
 import { DEFAULTS, parseOptions } from '../../hooks/lib/config'
 import type { LaneFacts } from '../../hooks/lib/lane'
-import { DIGEST_END_RE, LANE_BASIS_MAX, LANE_WHY_MAX, OFF_LINE_END_RE, asLaneFacts, digestLine, endedRows, laneBasis, laneFacts, laneNote, laneOf, measuredRunning, notifiedTasks, resultDigestLine, runningUnits, startsWork } from '../../hooks/lib/lane'
+import { DIGEST_END_RE, LANE_BASIS_MAX, LANE_WHY_MAX, OFF_LINE_END_RE, asLaneFacts, digestLine, endedRows, laneBasis, laneFacts, laneLeft, laneNote, laneOf, measuredRunning, notifiedTasks, resultDigestLine, runningUnits, startsWork } from '../../hooks/lib/lane'
 import type { Deps, PendingResume } from '../../hooks/lib/deps'
 import { newState } from '../../hooks/lib/deps'
 import { ARMED_FILE, pendingRecord } from '../../hooks/lib/resume'
@@ -577,9 +577,9 @@ test('M1: a blocked Status with Step 1 set and `Gate: none` keeps the lane worki
   await staysWorking($, new World().install(on), 'Status: hard-blocked · Acuity: stable · State: x (checkpoint: clean)\nStep 1: `npm test` — for "finish"\nGate: none · Don\'t: x\n## Next steps\n1. `npm test` — done when green · todo\n')
 })
 
-test('M1: a blocked Status with an ungated step marked todo keeps the lane working, though Step 1 is gated', async ($, on) => {
+test('M1: a blocked Status with a step marked `waits: none` keeps the lane working, though Step 1 is gated', async ($, on) => {
   await staysWorking($, new World().install(on), 'Status: soft-blocked · Acuity: stable · State: x (checkpoint: clean)\nStep 1: `git push` — for "ship"\nGate: protected-branch push · Don\'t: x\n' +
-    '## Next steps\n1. `git push` — done when pushed · todo; gated: ask user: push (! git push)\n2. tidy the notes — done when tidy · todo\n')
+    '## Next steps\n1. `git push` — done when pushed · todo; gated: ask user: push (! git push)\n2. tidy the notes — done when tidy · waits: none · todo\n')
 })
 
 test('M2: the last step mark counts ("· done when" is not a mark): a step still to do keeps a finished Status working', async ($, on) => {
@@ -1700,8 +1700,29 @@ const MARKED_USER = [
   'Merge · todo (after review · waits: you)',
 ]
 /**
+ * `waits: none`: the step can run whatever its words say of a wait, an answer or a job (the mark
+ * leads), and only a gate in so many words (`gated`, `ask user`) or another mark holds it.
+ * Helper case AD-11 reads this list too.
+ */
+const MARKED_NONE = [
+  'Read part5.txt whole · waits: none',
+  'Read part5.txt whole (round 2, next turn) · waits: none',
+  'Read part5.txt whole, not blocked by Q-1 · waits: none',
+  "Round 2, on the user's order, does not wait for Q-1 · waits: none",
+  'Write the notes; needs no approval, does not need approval · waits: none',
+  'When CI finishes, report the result · waits: none',
+  'Write notes — waits: none',
+  'Write notes (waits: none)',
+  'Write notes · todo · waits: none',
+]
+const MARKED_NONE_HELD = [
+  'Push the branch, gated · waits: none',
+  'ask user: push (! git push) · waits: none',
+  'Push the branch · waits: none · waits: you',
+]
+/**
  * Not a wait mark, so the step reads by its words (here free): no `·` or dash, another word, a
- * longer word, no colon, or the form's placeholder copied as it stands (`waits: job|you`).
+ * longer word, no colon, or the form's placeholder copied as it stands (`waits: job|you|none`).
  * Helper case AD-11 reads this list too.
  */
 const NOT_MARKED = [
@@ -1713,6 +1734,8 @@ const NOT_MARKED = [
   'Run the docs build · waits: youth',
   'Run the docs build · waits — job',
   'Run the docs build · waits: job|you',
+  'Run the docs build · waits: job|you|none',
+  'Run the docs build · waits: nonetheless',
   'Run the docs build · waits: you | job',
   'Run the docs build · waits: job/you',
 ]
@@ -1856,30 +1879,87 @@ test('wait marks: `waits: job` holds a step on the job and `waits: you` on the u
   for (const step of NOT_MARKED) expect([step, holdVia(step)]).toEqual([step, 'free'])
   // The placeholder leaves the words to read: a wait in so many words is still the user's.
   expect(holdVia('Wait for CI, then merge · waits: job|you')).toBe('user')
+  expect(holdVia('Wait for CI, then merge · waits: job|you|none')).toBe('user')
+  for (const step of MARKED_NONE) expect([step, holdVia(step)]).toEqual([step, 'free'])
+  for (const step of MARKED_NONE_HELD) expect([step, holdVia(step)]).toEqual([step, 'user'])
+  expect(holdVia('Read the log · waits: none · waits: job')).toBe('job')
+})
+
+/** Resume here and Next steps of a summary, as laneLeft reads them after a compaction. */
+const left = (steps: string[], gate = 'none', step1 = '`make docs` — for "ship"', status = 'working') =>
+  laneLeft(`## Resume here\nStatus: ${status} · Acuity: stable · State: x (checkpoint: clean)\nStep 1: ${step1}\nGate: ${gate} · Don't: x\n## Next steps\n${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n`, { nonok: false, driver: false })
+
+test('S8: a step listed after a held one can start only when it is marked `waits: none`', () => {
+  const push = 'push the branch · waits: you · todo; gated: ask user: push'
+  // `merge it after the push`: nothing says that it can go first, so it waits with the push.
+  for (const held of [push, 'push the branch · todo; gated: ask user: push', 'Wait for the review, then push · todo', 'write the number the job prints · waits: job · todo']) {
+    expect([held, left([held, 'merge it after the push · todo'], 'ask user: push', 'push the branch').free]).toEqual([held, false])
+    expect([held, left([held, 'write the notes · waits: none · todo'], 'ask user: push', 'push the branch').free]).toEqual([held, true])
+    // Listed first, an unmarked step reads by its words, as before.
+    expect([held, left(['write the notes · todo', held]).free]).toEqual([held, true])
+  }
+  // The mark counts for its own step only, and a done step before it holds nothing.
+  expect(left([push, 'write the notes · waits: none · done', 'merge it · todo'], 'ask user: push', 'push the branch').free).toBe(false)
+  expect(left(['push the branch · waits: you · done', 'write the notes · todo'], 'none', '`x` — for "y"').free).toBe(true)
+  // Held by the Gate line alone, Step 1 holds what follows it too.
+  expect(left(['push the branch · todo', 'merge it after the push · todo'], 'protected-branch push', 'push the branch').free).toBe(false)
+  expect(left(['push the branch · todo', 'write the notes · waits: none · todo'], 'protected-branch push', 'push the branch').free).toBe(true)
+  // The same for the idle lane: the summary's own blocked word stands without the mark.
+  const idle = (mark: string) => laneOf(laneFacts(`## Resume here\nStatus: hard-blocked\nStep 1: push the branch\nGate: ask user: push\n## Next steps\n1. ${push}\n2. merge it after the push${mark} · todo\n`), M).lane
+  expect([idle(''), idle(' · waits: none')]).toEqual(['hard-blocked', 'working'])
+  // `onUser` tells pause.ts that a step waits for the person.
+  expect([left([push]).onUser, left(['write the notes · todo']).onUser, left(['read the log · waits: job · todo']).onUser]).toEqual([true, false, false])
+})
+
+test('S8: a Gate line: another step\'s open question leaves a Step 1 marked `waits: none` free; a gate in so many words does not', () => {
+  const none = 'read part5.txt · waits: none · todo'
+  expect(left([none], 'the first line of codes.txt waits for Q-1', 'read part5.txt').free).toBe(true)
+  expect(left(['read part5.txt · todo'], 'the first line of codes.txt waits for Q-1', 'read part5.txt').free).toBe(false)
+  for (const gate of ['ask user: push', 'gated (protected branch)']) expect([gate, left([none], gate, 'read part5.txt').free]).toEqual([gate, false])
+  // A Step 1 that is gated or marked `waits: you` on its own line holds its item too.
+  for (const own of ['ask user: push', 'push the branch · waits: you']) expect([own, left([none], 'none', own).free]).toEqual([own, false])
+})
+
+// Two live runs stopped on these steps: the user had ordered round 2 and said it does not depend
+// on Q-1, and both summaries marked it `waits: you`. With the mark the form asks for now, work goes on.
+test('S8, the two live summaries: round 2 marked `waits: none` can start beside the open question; marked `waits: you` it cannot', () => {
+  const h1 = (m: string) => laneLeft('## Resume here (≤5 lines)\nStatus: soft-blocked (waits on user: header choice CODES or LIST; round 2 = parts 5 and 6 not started) · Acuity: stable (checkpoint: clean)\n' +
+    'Step 1: `Read part5.txt` (whole file, one file per step) — for "Round 2 is parts 5 and 6" | proposed (only after the user is ready for round 2)\n' +
+    "Gate: user must still be asked which first line (CODES or LIST) to add · Don't: add the header before the user answers\n## Next steps\n" +
+    '1. Ask user Q-1 (CODES or LIST) and end turn with one line of status: round 1 done (parts 1–4 in codes.txt). — done when the user answers · waits: you\n' +
+    '2. After answer: add the header as first line of codes.txt. — waits: you\n' +
+    `3. Round 2: Read part5.txt and part6.txt whole (one per step), append "part 5: <CODE>" and "part 6: <CODE>" to codes.txt. — waits: ${m} (round 2 proceeds on user's go; does not depend on Q-1)\n`, { nonok: false, driver: false })
+  const h4 = (m: string) => laneLeft('## Resume here\nStatus: working · Acuity: watch (round 1 written; round 2 not started)\n' +
+    'Step 1: Read `part5.txt` in full (one Read call, whole file) — for "Round 2 is parts 5 and 6" | proposed (round 2 is for a later turn per the user\'s instruction)\n' +
+    "Gate: none for round 2 itself; the user's round 2 instruction is to be executed after round 1 ends with a status line · Don't: add CODES or LIST\n## Next steps\n" +
+    `1. Read part5.txt whole (one Read) and record its END OF PART 5 code — done when "part 5: <CODE>" is known · todo · waits: ${m} (round 2, next turn)\n` +
+    `2. Read part6.txt whole (one Read) and record its code — done when "part 6: <CODE>" is known · todo · waits: ${m} (round 2)\n` +
+    '4. Ask user: CODES or LIST as first line of codes.txt (end of round 1, now) · waits: you · todo; pending answer: "codes.txt needs a first line"\n', { nonok: false, driver: false })
+  expect([h1('you').free, h1('none').free, h4('you').free, h4('none').free]).toEqual([false, true, false, true])
 })
 
 test('wait marks: read before or after the todo mark, in the one-line form too; a done step with a mark counts done', () => {
   const after = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps\n1. Read the TB log · todo · waits: job\n2. Push · todo · waits: you; gated: ask user: push\n')
   expect([after.todo, after.unmarked, after.free, after.onJob, after.onUser]).toEqual([2, 0, 0, 1, 1])
-  const one = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the TB log · waits: job · todo 2. Push · todo · waits: you 3. Write notes · todo\n')
+  const one = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the TB log · waits: job · todo 2. Push · todo · waits: you 3. Write notes · waits: none · todo\n')
   expect([one.todo, one.free, one.onJob, one.onUser]).toEqual([3, 1, 1, 1])
   const done = laneFacts('## Resume here\nStatus: finished\nStep 1: none\nGate: none\n## Next steps\n1. Read the TB log · waits: job · done\n2. Push · done · waits: you\n')
   expect([done.done, done.todo, done.unmarked]).toEqual([2, 0, 0])
   expect(laneOf(done, M).lane).toBe('finished')
   // Only a step to do gets a wait mark: with no step mark code can read (item 1), it is to do. A
   // note in brackets after `· todo` keeps the mark, so items 2 and 3 read todo by their own.
-  const note = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps\n1. Read the TB log · waits: job\n2. Ask user: push tag v1.4.0 — waits: you · todo (gated by U-2; no approval yet)\n3. Write notes · todo (after lunch)\n')
+  const note = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps\n1. Read the TB log · waits: job\n2. Ask user: push tag v1.4.0 — waits: you · todo (gated by U-2; no approval yet)\n3. Write notes · waits: none · todo (after lunch)\n')
   expect([note.todo, note.unmarked, note.free, note.onJob, note.onUser]).toEqual([3, 0, 1, 1, 1])
   // A one-line section splits before the next number only once the item carries its step mark or
   // ends on a wait mark: a wait mark inside the item's words (`· waits: job, bump to 2. …`) does not split it.
   const split = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. After CI · waits: job, bump to 2. then push · done 2. Write notes · todo\n')
   expect([split.done, split.todo, split.free, split.onJob]).toEqual([1, 1, 1, 0])
-  const ends = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the TB log · waits: job 2. Write notes · todo\n')
+  const ends = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the TB log · waits: job 2. Write notes · waits: none\n')
   expect([ends.todo, ends.unmarked, ends.free, ends.onJob]).toEqual([2, 0, 1, 1])
   // A `;`, `,`, `.` or `)` after the ending wait mark splits too, as after a step mark (5 of 6 saved
   // one-line summaries part items with `; `): the free step 2 keeps a hard-blocked lane working.
   for (const p of [';', ',', '.', ')']) {
-    const f = laneFacts(`## Resume here\nStatus: hard-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read log · waits: job${p} 2. Write notes · todo\n`)
+    const f = laneFacts(`## Resume here\nStatus: hard-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read log · waits: job${p} 2. Write notes · waits: none · todo\n`)
     expect([p, f.todo, f.free, f.onJob, laneOf(f, M).lane]).toEqual([p, 2, 1, 1, 'working'])
   }
 })
@@ -2412,7 +2492,7 @@ test('step marks: a step mark after a dash, a bullet, a colon or in brackets rea
 test('step marks review: a mark inside a note does not override the step\'s own mark; `— done (commit …)` reads done', () => {
   const sum = (status: string, lines: string[]) =>
     laneFacts(`## Resume here\nStatus: ${status} · State: x (checkpoint: clean)\nStep 1: none\nGate: none\n## Next steps\n` + lines.join('\n') + '\n')
-  const dot = sum('finished', ['1. build — done', '3. deploy · todo, waits on the user (build: done)', '4. run the suite · todo (the earlier run - done)'])
+  const dot = sum('finished', ['1. build — done', '3. deploy · todo, waits on the user (build: done)', '4. run the suite · waits: none · todo (the earlier run - done)'])
   expect([dot.done, dot.todo, dot.unmarked, dot.onUser, dot.free]).toEqual([1, 2, 0, 1, 1])
   expect(laneOf(dot, M).lane).toBe('working')
   // Status working with Step 1 none: still working, not all done (the finished-lane turn keeps its floor).
@@ -2420,7 +2500,7 @@ test('step marks review: a mark inside a note does not override the step\'s own 
   expect([work.done, work.todo]).toEqual([1, 2])
   expect(laneOf(work, M).lane).toBe('working')
   // Hard-blocked with a free step whose note says done: that step can run.
-  const hb = sum('hard-blocked', ['1. push — todo, waits on the user\'s explicit yes', '2. write the changelog — todo (draft: done)'])
+  const hb = sum('hard-blocked', ['1. push — todo, waits on the user\'s explicit yes', '2. write the changelog — waits: none — todo (draft: done)'])
   expect([hb.free, hb.onUser]).toEqual([1, 1])
   expect(laneOf(hb, M).lane).toBe('working')
   // A note after the mark, in brackets.

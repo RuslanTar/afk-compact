@@ -29,7 +29,12 @@ export type LaneFacts = {
   todo: number
   done: number
   unmarked: number
-  /** Of the steps marked todo, those with no wait mark whose text names no gate, ask, pending answer or wait, and no job trigger leads: a step that can run. */
+  /**
+   * Of the steps marked todo, those that can run now: marked `waits: none` and not gated, or with no
+   * wait mark, a text that names no gate, ask, pending answer or wait, no job trigger that leads
+   * it, and no held step listed before it. A later step often builds on the held one (`merge it
+   * after the push`), so after one only the mark says that it does not.
+   */
   free: number
   /**
    * Of the steps marked todo, those held on a job: a running job's result leads them as their
@@ -101,17 +106,18 @@ const ITEM_RE = /^\s*\d+\.\s/
 const MARK_SEP = '·|•|—|–|:|\\(|\\s--?'
 const MARK_SRC = `(${MARK_SEP})\\s*(todo|done)(?=\\s*$|\\s*[;,.()]|\\s+\\d+\\.\\s)`
 /**
- * A wait mark (0.1.5): `· waits: job` (the step needs a running job's result first) or
- * `· waits: you` (it needs the user), which the summary's model writes on a todo step that waits,
- * before its `· todo` (read after it too). Code reads the hold from the mark, not the wording. A
+ * A wait mark: `· waits: job` (the step needs a running job's result first), `· waits: you` (it
+ * needs the user) or `· waits: none` (it can run, whatever is listed before it), which the
+ * summary's model writes on a todo step before its `· todo` (read after it too). Code reads the
+ * hold from the mark, not the wording. A
  * dash may stand for the `·` (`— waits: you · todo`: 8 of 20 probe summaries wrote one so), and
  * so may any separator a step mark takes (`MARK_SEP`: `- waits: you - todo` and `• waits: you •
  * todo` hold the step as `· waits: you · todo` does). Unlike a step mark, a wait mark inside
- * brackets counts too (`· todo (after review · waits: you)`): it can only hold a step, never free
- * one. The form's own placeholder copied as it stands (`waits: job|you`) is no mark: it names neither.
+ * brackets counts too (`· todo (after review · waits: you)`). The form's own placeholder copied as
+ * it stands (`waits: job|you|none`) is no mark: it names none of them.
  */
-const WAITS_SRC = `(?:${MARK_SEP})\\s*waits:\\s*(job|you)\\b(?!\\s*[|/])`
-/** An explicit gate in the summary form's own words (`gated …: ask user: …`): a `waits: job` mark does not lift it. */
+const WAITS_SRC = `(?:${MARK_SEP})\\s*waits:\\s*(job|you|none)\\b(?!\\s*[|/])`
+/** An explicit gate in the summary form's own words (`gated …: ask user: …`): no `waits: job` or `waits: none` mark lifts it. */
 const GATED_RE = /\b(?:gated|ask user)\b/i
 /**
  * A step that cannot run now, as release-0.1.1b reads it (its own `HELD_RE`, unchanged): it is
@@ -218,26 +224,26 @@ const OWN_REPLY_RE = /(^|[,—]|\bthen\b)(\s*(?:\d+\.\s+)?)(?:repl(?:y|ies)|answ
  * A wait mark (`waitsOf`) leads the wording: `waits: you` is held on the user, `waits: job` on
  * the job (`Wait for CI, then merge · waits: job` too, the known limit of the wording, and a step
  * whose words wait on a person, `Merge, needs owner approval · waits: job`: the model's mark
- * leads), unless the step is gated; so a mark never makes a step free. The wording is
- * the fallback for a step with no mark (an older summary, a
+ * leads), `waits: none` on nothing (`Read part 5, not blocked by Q-1 · waits: none`), each unless
+ * the step is gated. The wording is the fallback for a step with no mark (an older summary, a
  * step the model left unmarked). The job reading takes every space (a no-break space too) as a
  * plain one, as copies.pm `_hold_of` does.
  */
 function holdOf(raw: string): 'user' | 'job' | undefined {
   const w = waitsOf(raw)
-  if (w !== undefined) return w
+  if (w !== undefined) return w === 'none' ? undefined : w
   if (HELD_RE.test(raw)) return 'user'
   const text = raw.replace(/\s/g, ' ')
   return JOB_RE.test(text) && !USER_WINS_RE.test(text.replace(OWN_REPLY_RE, '$1$2')) ? 'job' : undefined
 }
 /**
- * The hold a step's wait marks give: `user` when one says `you` (the user wins a mixed pair),
- * `job` when they say `job` and the step is not gated (`GATED_RE`: then the user's), else undefined.
+ * What a step's wait marks say: `user` when one says `you` (the user wins a mixed pair) or the
+ * step is gated (`GATED_RE`), else `job` when one says `job`, else `none`; undefined without a mark.
  */
-function waitsOf(item: string): 'user' | 'job' | undefined {
+function waitsOf(item: string): 'user' | 'job' | 'none' | undefined {
   const marks = [...item.matchAll(new RegExp(WAITS_SRC, 'gi'))].map(m => m[1]?.toLowerCase())
   if (marks.length === 0) return undefined
-  return marks.includes('you') || GATED_RE.test(item) ? 'user' : 'job'
+  return marks.includes('you') || GATED_RE.test(item) ? 'user' : marks.includes('job') ? 'job' : 'none'
 }
 const ELSEWHERE_RE = /\bsee handoff\b/i
 /** Step 1's `— for "<the user's latest request>"` tail (and what follows it). */
@@ -337,18 +343,24 @@ export function laneFacts(text: string): LaneFacts {
  * What a summary leaves to an automatic continue (pause.ts `nothingLeft`). `finished`: its lane is
  * (`laneOf`), also when its Next steps say only `see handoff` beside Step 1 none (the form after a
  * published handoff). `free`: a step can start with no answer, approval or job: Step 1 with no
- * gate, or a step marked todo that names none and is not the one the Gate line holds.
+ * gate, or a free step (`LaneFacts.free`) that is not the one the Gate line holds. `onUser`: a step
+ * is held on the user.
  */
-export function laneLeft(text: string, m: { nonok: boolean; driver: boolean }): { finished: boolean; free: boolean } {
+export function laneLeft(text: string, m: { nonok: boolean; driver: boolean }): { finished: boolean; free: boolean; onUser: boolean } {
   const { facts: f, gatedFree } = readLane(text)
   const told = f.status === 'finished' && f.elsewhere ? { ...f, elsewhere: false, listed: true } : f
   return {
     finished: laneOf(told, { running: 0, midturn: false, ...m }).lane === 'finished',
     free: !m.nonok && (f.free > (gatedFree ? 1 : 0) || (f.step1 === 'set' && f.gate === 'none')),
+    onUser: !m.nonok && f.onUser > 0,
   }
 }
 
-/** `gatedFree`: Step 1's own Next steps item counts as free by its words, but the Gate line names a blocker. */
+/**
+ * `gatedFree`: Step 1's own Next steps item counts as free by its words, but the Gate line names a
+ * blocker. A `waits: none` on it leads a Gate line that is not a gate in so many words
+ * (`GATED_RE`): a live summary put another step's open question on that line.
+ */
 function readLane(text: string): { facts: LaneFacts; gatedFree: boolean } {
   const resume = (section(text, 'resume here') ?? []).join('\n')
   const where = resume !== '' ? resume : text
@@ -365,14 +377,14 @@ function readLane(text: string): { facts: LaneFacts; gatedFree: boolean } {
   // Next steps item not done (item 1, or the first after the done ones before it), so that item's
   // wait mark, while it is to do, is Step 1's; a Gate line that names a blocker stays one,
   // whatever the mark, and so does a Step 1 that is gated (`GATED_RE`) or marked `waits: you`
-  // itself, as in `waitsOf`: then that item's `waits: job` is the user's too, so its result does
-  // not unblock it.
+  // itself, as in `waitsOf`: then that item is the user's too, whatever its own mark.
   const at1 = list.findIndex(x => lastMark(x) !== 'done')
   const first = at1 < 0 ? undefined : list[at1]
   const own = step.replace(FOR_TAIL, '')
   const w1 = first !== undefined && lastMark(first) === 'todo' ? waitsOf(first) : undefined
-  const mark1 = w1 === 'job' && (GATED_RE.test(own) || waitsOf(own) === 'user') ? 'user' : w1
-  const held = /^`?none\b/i.test(g ?? '') ? mark1 ?? holdOf(own) : 'user'
+  const mark1 = w1 !== undefined && (GATED_RE.test(own) || waitsOf(own) === 'user') ? 'user' : w1
+  const hold1 = mark1 === 'none' ? undefined : mark1 ?? holdOf(own)
+  const held = /^`?none\b/i.test(g ?? '') ? hold1 : 'user'
   const gate = g === undefined || g === '' ? 'missing' : held === undefined ? 'none' : held === 'job' ? 'job' : 'set'
   let todo = 0
   let done = 0
@@ -381,18 +393,21 @@ function readLane(text: string): { facts: LaneFacts; gatedFree: boolean } {
   let onJob = 0
   let onUser = 0
   let gatedFree = false
+  let after = false
   for (const [i, item] of list.entries()) {
     const m = lastMark(item)
     if (m === 'done') done++
     else if (m === 'todo') {
       todo++
-      const h = i === at1 && mark1 !== w1 ? mark1 : holdOf(item)
+      const h = i === at1 && mark1 === 'user' ? 'user' : holdOf(item)
+      const none = waitsOf(item) === 'none'
       if (h === 'job') onJob++
       else if (h === 'user') onUser++
-      else {
+      else if (none || !after) {
         free++
-        if (i === at1 && (gate === 'set' || gate === 'job')) gatedFree = true
+        if (i === at1 && (gate === 'set' || gate === 'job') && !(none && !GATED_RE.test(g ?? ''))) gatedFree = true
       }
+      if (h !== undefined || (i === at1 && gatedFree)) after = true
     } else unmarked++
   }
   const facts: LaneFacts = {
