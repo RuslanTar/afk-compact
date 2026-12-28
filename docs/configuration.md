@@ -226,7 +226,7 @@ Each row is a one-line summary. The full description of each setting is in [What
 
 The plugin keeps its own thresholds below the point where native auto-compaction fires, which it estimates as your window minus 33,000 tokens:
 
-- target (the planned compaction) = the smaller of `compact_target_tokens` and that native point minus 100,000, and never above a `compact_soft_max_tokens` you set (any value but the default 600,000);
+- target (the planned compaction) = the smaller of `compact_target_tokens` and that native point minus 100,000, and never above a `compact_soft_max_tokens` you set (any value but the default: 600,000 counts as not set, also when you typed it, so to hold the planned compaction there set 599,999);
 - soft maximum (the nudge) = the smaller of `compact_soft_max_tokens` and that native point minus 52,000, but never below the target;
 - on windows under about 329K with the defaults (313K with `handoff_turn` off), plugin compactions and the nudge are off for that session. Native auto-compaction, shaping, copies and verdicts still run.
 
@@ -241,6 +241,10 @@ The plugin keeps its own thresholds below the point where native auto-compaction
 
 **Why the plugin compacts before the 400K you set.** On a window under about 533K Claude Code's own compaction would come soon after 400K tokens, or before it, and often in the middle of a task. The plugin only compacts at the end of a turn, so it leaves 100,000 tokens for that turn to finish. From a window of about 533K on, the planned compaction is at 400K. When the point is lower than your setting, `/afk-compact:status` says so and names the window that gives your setting. To compact earlier, lower `compact_target_tokens`. A `compact_soft_max_tokens` set below the target brings the planned compaction down to it: with 300,000 on a 1M window the plugin compacts at 300K. Under 180,000 it turns plugin compactions and the nudge off.
 
-- Claude Code treats windows below 100,000 as 100,000. `/afk-compact:status` ends its `thresholds:` line with `min_window <N>`, the smallest window that turns plugin compactions on with your settings (`min_window 329000` with the defaults), or `min_window never` when `compact_target_tokens` or `compact_soft_max_tokens` is set too low for any window. On a window below it, the next line reads `plugin compactions off: window <W> is below <N>, the smallest for these settings`.
+**A target above 400K.** On a window that leaves room for it, a higher `compact_target_tokens` takes effect as it is: 600,000 on a 1M window compacts at 600K. When it is above the nudge point and `compact_soft_max_tokens` is at its default, the nudge moves up to the target.
+
+**A nudge point at or below the target.** A long turn that passes that point gets the nudge first, and a nudged turn gets no handoff turn of the `precompact_turn` kind before its planned compaction. To keep that handoff turn, leave the nudge point well above the target.
+
+- Claude Code treats windows below 100,000 as 100,000. `/afk-compact:status` ends its `thresholds:` line with `min_window <N>`, the smallest window that turns plugin compactions on with your settings (`min_window 329000` with the defaults; another number when Claude Code reports a compaction point of its own that is not 33,000 below the window), or `min_window never` when `compact_target_tokens` or `compact_soft_max_tokens` is set too low for any window. On a window below it, the next line reads `plugin compactions off: window <W> is below <N>, the smallest for these settings`.
 
 Every clamped value is logged, and `/afk-compact:status` marks it with `(clamped from <configured>)`. The window is read again after a compaction, after a model change and when Claude Code reports another one at the start or end of a turn, unless `native_window_tokens` sets it. Status never shows a negative threshold: a window too small for plugin compactions is shown as off.
