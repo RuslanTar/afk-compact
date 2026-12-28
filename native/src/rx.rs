@@ -4349,14 +4349,6 @@ while (my $l = <STDIN>) {
 
     #[test]
     fn spans_are_perls_on_the_differential_cases() {
-        let have_perl = std::process::Command::new("perl")
-            .arg("-v")
-            .output()
-            .is_ok();
-        if !have_perl {
-            eprintln!("skipped: no perl");
-            return;
-        }
         // one line per case: pattern hex, chars, flags, mode, input hex -> spans as JSON
         let script = r#"no warnings;
 sub unhex { pack "H*", $_[0] }
@@ -4395,7 +4387,9 @@ while (my $l = <STDIN>) {
             ));
         }
         // written beside the reading: perl answers while it reads
-        let out = perl_run(script, &[], feed.into_bytes()).expect("perl");
+        let Some(out) = perl_run(script, &[], feed.into_bytes()) else {
+            return; // no perl, and STORE_NO_PERL=1
+        };
         let answers = String::from_utf8(out).unwrap();
         let lines: Vec<&str> = answers.lines().collect();
         assert_eq!(lines.len(), cases.len());
