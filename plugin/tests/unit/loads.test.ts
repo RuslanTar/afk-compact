@@ -69,8 +69,8 @@ export type Proc = {
 }
 type Call = { load: Load; name: string; go: () => void }
 type Timer = { load: Load; at: number; fn: () => void; on: boolean }
-/** `at`: when Claude Code took it, or refused it (Infinity before that); `seq`: when it was in the conversation; `asked`: when the plugin sent it. */
-export type Send = { at: number; asked: number; seq: number; p: Proc; sid: string; text: string; id: string; kind: string; day: boolean }
+/** `at`: when Claude Code took it (Infinity before that, -Infinity: never); `seq`: when it was in the conversation; */
+export type Send = { at: number; seq: number; p: Proc; sid: string; text: string; id: string; kind: string; day: boolean }
 type Act = { p: Proc; sid: string; how: string; at: number; seq: number; told: number | undefined }
 
 export class Sim {
@@ -296,7 +296,7 @@ export class Sim {
     const a = load.allowed
     load.allowed = undefined
     const what = `${p.name} sent ${a?.id ?? 'a prompt'} (${a?.kind ?? '?'})`
-    const send: Send = { at: Infinity, asked: this.t, seq: Infinity, p, sid: a?.sid ?? p.sid, text, id: a?.id ?? '', kind: a?.kind ?? '', day: a?.day ?? false }
+    const send: Send = { at: Infinity, seq: Infinity, p, sid: a?.sid ?? p.sid, text, id: a?.id ?? '', kind: a?.kind ?? '', day: a?.day ?? false }
     if (p.leaving) this.fail(what + ' while the conversation was being left')
     if (!a) this.fail(what + ' without a yes of the record')
     else {
@@ -320,14 +320,17 @@ export class Sim {
   private async deliver(p: Proc, text: string, send: Send): Promise<E> {
     while (p.menu) await p.menu.closed
     const r = (await this.ask(p.core, 'prompt.submit', () => {
-      send.at = this.t
-      if (this.refuse(text)) return { drop: 'refused' }
+      // A refused prompt never was in the conversation: it counts toward nothing.
+      const no = this.refuse(text)
+      send.at = no ? -Infinity : this.t
+      if (no) return { drop: 'refused' }
       if (!this.ownHook) return { text }
       return this.raise(p, 'prompt.submit', { text, origin: { kind: 'plugin', name: BRAND.name }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => e)
     })) as E
     if (r.drop !== undefined) return r
     send.seq = this.seq
     this.w.transcript += text + '\n'
+    this.w.saidAt.set(send.id, send.at)
     await this.enter(p, text, true)
     return { text }
   }
@@ -451,8 +454,8 @@ export class Sim {
     this.w.deadPids.add(String(p.pid))
     this.drop(p.load)
     this.drop(p.core)
-    // What it had not taken in yet is lost.
-    for (const x of this.sends) if (x.p === p && x.at === Infinity) x.at = x.asked
+    // What it had not taken in yet never comes: it counts toward nothing.
+    for (const x of this.sends) if (x.p === p && x.at === Infinity) x.at = -Infinity
   }
 
   private drop(load: Load): void {
@@ -574,9 +577,9 @@ export class Sim {
     }
   }
 
-  /** Settles one call; false when none is under way. */
-  async step(): Promise<boolean> {
-    await this.rest()
+  /** Settles one call; false when none is under way. `rested`: nothing happened since the last one. */
+  async step(rested = false): Promise<boolean> {
+    if (!rested) await this.rest()
     const c = this.pick(this.calls.filter(x => !this.held.has(x)))
     if (!c) return false
     this.calls.splice(this.calls.indexOf(c), 1)
@@ -589,7 +592,7 @@ export class Sim {
   }
 
   async settle(): Promise<void> {
-    for (let i = 0; await this.step(); i++) if (i > 20000) throw new Error('the calls do not end')
+    for (let i = 0; await this.step(i > 0); i++) if (i > 20000) throw new Error('the calls do not end')
   }
 
   /** Settles the calls of one process; the others' stay under way. */

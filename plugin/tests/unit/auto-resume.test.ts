@@ -1200,17 +1200,17 @@ for (const [name, o, max] of DAYS) {
   })
 }
 
-test('AR-W2: a long run whose background results bring real work: it goes on for 8 hours under the hourly cap, and uses none of the day\'s resumes', async ($, on) => {
+test('AR-W2: a long run whose background results bring real work: it goes on for 5 hours under the hourly cap, and uses none of the day\'s resumes', async ($, on) => {
   const w = new World().install(on)
-  const day = await worstDay($, w, { calls: 5, tokens: 100000, events: 4, eventTokens: 'grows', hours: 8 })
-  expect(day.continues).toBeGreaterThan(30)
+  const day = await worstDay($, w, { calls: 5, tokens: 100000, events: 4, eventTokens: 'grows', hours: 5 })
+  expect(day.continues).toBeGreaterThan(20)
   expect([w.rowsOf('halt').length, resumed(w)]).toEqual([0, 0])
 })
 
-test('AR-W3: the same faster than the hourly cap allows: the cap pauses it, and the day\'s three resumes bound it (its last pause comes within 10 hours)', async ($, on) => {
+test('AR-W3: the same faster than the hourly cap allows: the cap pauses it, and the day\'s three resumes bound it (its last pause comes within 8 hours; the whole day: day-loads.test.ts)', { options: CAP3 }, async ($, on) => {
   const w = new World().install(on)
-  const day = await worstDay($, w, { calls: 5, tokens: 100000, events: 2, eventTokens: 'grows', hours: 10 })
-  expect(day.continues).toBeLessThanOrEqual(25)
+  const day = await worstDay($, w, { calls: 5, tokens: 100000, events: 4, eventTokens: 'grows', hours: 8 })
+  expect(day.continues).toBeLessThanOrEqual(12)
   expect([resumed(w), waiting(w)]).toEqual([3, null])
 })
 

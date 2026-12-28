@@ -115,6 +115,8 @@ export class World {
   /** Processes that ended (`auto`: a load of theirs is gone), and what the session's transcript holds. */
   deadPids = new Set<string>()
   transcript = ''
+  /** When a prompt went into it, by its operation. */
+  saidAt = new Map<string, number>()
   prevCopy = 'none'
   measured: string | null = null
   measureBlock = 'Git: main @ 3f9c2e1, 0 modified, 0 untracked\nIn flight: none listed\nEvidence: none'
@@ -670,7 +672,7 @@ export class World {
     const raw = this.files.get(path)
     const rec = raw === undefined ? emptyRec() : (JSON.parse(raw) as Rec)
     const before = JSON.stringify(rec)
-    const reply = autoStep(rec, verb, { ...o, alive: w => !this.deadPids.has(w.pid) && w.pid !== '', found: id => this.transcript.includes(`[${id}]`) })
+    const reply = autoStep(rec, verb, { ...o, alive: w => !this.deadPids.has(w.pid) && w.pid !== '', found: id => (this.transcript.includes(`[${id}]`) ? this.saidAt.get(id) ?? 1 : 0) })
     if (JSON.stringify(rec) !== before) {
       rec.rev++
       this.files.set(path, JSON.stringify(rec) + '\n')
@@ -802,7 +804,7 @@ export type AutoArgs = Who & {
   how?: string; own?: number; take?: number; import?: { stamps?: number[]; halt?: { reason: string } }; open?: Open; left?: string | null; drop?: number
   failed?: number; reason?: string; verdict?: number; compacted?: number; turns?: number; target?: number; noted?: number; early?: number
 }
-type AutoEnv = AutoArgs & { alive: (w: Who) => boolean; found: (id: string) => boolean }
+type AutoEnv = AutoArgs & { alive: (w: Who) => boolean; found: (id: string) => number }
 type Answer = Omit<AutoReply, 'rec'>
 type Halt = NonNullable<Rec['halt']>
 
@@ -895,7 +897,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
     case 'pend':
       if (o.gen !== r.gen) return { r: 'stale' }
       if (r.halt) return { r: 'halted' }
-      if (op && (op.state !== 'pending' || !mine)) return { r: 'taken' }
+      if (op && (op.state !== 'pending' || !mine || (o.early && op.id !== o.id))) return { r: 'taken' }
       if (!o.early && room(r, now, o.max) > now) return pause(r, { reason: 'cap', left: o.left }, o)
       r.op = newOp(r, o, { kind: o.kind as Op['kind'], id: o.id, after: o.after, due: o.due ?? 0 })
       r.owner = me
@@ -1014,7 +1016,10 @@ function recover(r: Rec, o: AutoEnv): void {
   const op = r.op
   if (!op || op.state === 'pending' || !gone(op.by)) return
   if (op.state === 'reserved') waiting(op)
-  else if (o.max > 0) finish(r, o, op.at ?? 0, !o.found(op.id))
+  else if (o.max > 0) {
+    const at = o.found(op.id)
+    finish(r, o, Math.max(at, op.at ?? 0), at === 0)
+  }
 }
 
 function finish(r: Rec, o: AutoEnv, at: number, failed: boolean): void {

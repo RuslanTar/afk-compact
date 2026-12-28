@@ -17,7 +17,7 @@ quoted launcher path in commands), the temp dir becomes $TMP, the temp HOME beco
 plugin name is split out (each string is kept as parts; join them with a name), so the module
 holds no user path and no name. ASCII escapes keep marker shapes out of plugin/'s plain text.
 """
-import json, os, shutil, subprocess, sys, tempfile
+import json, os, shutil, subprocess, sys, tempfile, time
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -297,7 +297,7 @@ def filled(gen=0):
 # (verb, load, ms since the step before, its own arguments). Load 0 and 1 are one live process, 2 is
 # in one that is gone, 3 in a live one of its own (pid 1 again, written another way). "$": the token of the last place given; "now": the
 # time of the step, "later": ten minutes after it; "op": the id of the operation in the record, "of": that
-# of the try before it. The verb `transcript` is no step: from there on the transcript holds that id's prompt.
+# of the try before it. The verb `transcript` is no step: from there on the transcript holds that id's prompt, with the time of the step.
 SCRIPTS = [
     # The pause of a full hour, its last cycle, its resume in another load, then the day's three.
     filled() + [
@@ -319,7 +319,8 @@ SCRIPTS = [
         ("pend", 0, M, dict(cont("c-5"), due="now", open=QUIET, left=None, early=1)), ("turn", 0, 10, {"open": TURN}),
         ("pend", 0, M, dict(cont("c-6"), due="now", open=QUIET, left="finished")), ("settle", 0, 10, {"id": "op"}),
         ("pend", 0, 2 * H, dict(cont("c-6b"), due="later", open=QUIET, left=None, early=1)), ("compacted", 1, 10, {"id": "c-6"}), ("compacted", 1, 10, {"id": "op"}),
-        ("compacted", 1, 10, {"id": "op"}), ("pend", 0, 10, dict(cont("c-6b"), due="later", open=QUIET, left=None, early=1)), ("reserve", 0, 10, cont("c-6b")), ("compacted", 0, 10, {"id": "op"}), ("unsent", 3, 10, {"id": "c-6b", "token": "$", "drop": 1}),
+        ("compacted", 1, 10, {"id": "op"}), ("pend", 0, 10, dict(cont("c-6b"), due="later", open=QUIET, left=None, early=1)), ("pend", 0, 10, dict(cont("c-6c"), due="later", open=QUIET, left=None, early=1)),
+        ("reserve", 0, 10, cont("c-6b")), ("compacted", 0, 10, {"id": "op"}), ("unsent", 3, 10, {"id": "c-6b", "token": "$", "drop": 1}),
         ("adopt", 3, 10, {"take": 1}), ("unsent", 0, 10, {"id": "c-6b", "token": "$", "drop": 1}), ("adopt", 0, 10, {"take": 1}), ("settle", 0, 10, {"id": "op"}),
         ("reserve", 0, 10, cont("c-7")), ("pend", 3, 10, dict(cont("c-7b"), due="now", open=QUIET, left=None)), ("authorise", 3, 10, dict(cont("h-2"), kind="handoff")),
         ("authorise", 0, 10, cont("c-7", token="$")), ("interrupt", 3, 10, {"how": "message", "own": 1, "at": "now"}),
@@ -359,6 +360,7 @@ SCRIPTS = [
         ("reserve", 3, 20 * M, cont("op")), ("pause", 2, 3 * H, {"reason": "cap", "gen": 0, "left": None}), ("adopt", 2, 10, {"take": 1}),
         ("reserve", 2, H, dict(cont("op"), kind="resume")), ("authorise", 2, 10, dict(cont("op"), kind="resume", token="$")), ("adopt", 3, 10, {"take": 1}),
         ("transcript", 3, 0, {"id": "of"}), ("reserve", 3, 5 * H, dict(cont("op"), kind="resume")),
+        ("reserve", 2, M, cont("c-15")), ("authorise", 2, 10, cont("c-15", token="$")), ("transcript", 2, 5 * M, {"id": "op"}), ("adopt", 3, 10, {"take": 1}),
     ],
 ]
 
@@ -390,8 +392,8 @@ def walks(launcher, tmp, env):
                 at = os.path.join(env["HOME"], ".claude", "projects", "walks")
                 os.makedirs(at, exist_ok=True)
                 with open(os.path.join(at, "%s-%d.jsonl" % (SID[:-2], w)), "a") as f:
-                    f.write(json.dumps({"type": "user", "message": {"role": "user", "content": "Go on. [%s]" % o["id"]}}, separators=(",", ":")) + "\n")
-                steps.append([verb, o["id"], ""])
+                    f.write(json.dumps({"type": "user", "message": {"role": "user", "content": "Go on. [%s]" % o["id"]}, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(o["now"] // 1000))}, separators=(",", ":")) + "\n")
+                steps.append([verb, o["id"], str(o["now"] // 1000 * 1000)])
                 continue
             args = json.dumps(o, separators=(",", ":"))
             r = subprocess.run([launcher, "auto", verb, "--sid", "%s-%d" % (SID[:-2], w), "--dir", tmp + "/walks", "--json", args],
@@ -474,7 +476,7 @@ def render(rows, inputs, steps):
             + json.dumps(inputs, ensure_ascii=True, indent=1) + "\n\n"
             "export const HELPER_REPLIES: readonly RecordedReply[] = "
             + json.dumps(rows, ensure_ascii=True, indent=1) + "\n\n"
-            "/** `auto` steps on one record each: the verb, its --json, the reply. In this order, on one record a walk. (`transcript`: the id of a prompt that is in it from there on.) */\n"
+            "/** `auto` steps on one record each: the verb, its --json, the reply. In this order, on one record a walk. (`transcript`: the id of a prompt that is in it from there on, and when it went in.) */\n"
             "export const AUTO_WALKS: readonly (readonly (readonly [string, string, string])[])[] = [\n"
             + "".join(" [\n" + "".join("  " + json.dumps(s, ensure_ascii=True) + ",\n" for s in w) + " ],\n" for w in steps) + "]\n")
 

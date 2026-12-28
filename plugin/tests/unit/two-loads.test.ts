@@ -994,6 +994,26 @@ test('the record cannot be read from the start of a turn to its compaction, then
   expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
 })
 
+test('a continue waits, another process takes it over with a turn of its own, and the compaction after that turn fails: the continue still goes out', async () => {
+  const s = sim()
+  const a = s.open('A')
+  const b = s.open('B')
+  await s.settle()
+  void s.prompt(a, 'a result', 'task-notification')
+  await s.settle()
+  await turn(s, b)
+  b.draft = 'half a thought'
+  await s.advance(MIN)
+  expect([s.compacts.length, s.conts().length, s.op()?.kind]).toEqual([1, 0, 'continue'])
+  // The reload in A takes the session's work over, with its turn still running.
+  s.reload(a)
+  await s.settle()
+  s.w.compactMode = 'reject'
+  void s.endTurn(a, 'Handled it.', 410000)
+  await s.advance(5 * MIN)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([2, 1, []])
+})
+
 test('a person\'s message right after a turn\'s end, refused by a hook: what that end began goes by the person as they were before it, so nothing is compacted', async () => {
   const s = sim()
   const a = s.open('A')

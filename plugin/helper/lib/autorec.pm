@@ -119,18 +119,21 @@ sub _alive {
     return $ALIVE{"$who->{pid} $who->{start}"} //= identity::alive($who->{pid}, $who->{start}) ? 1 : 0;
 }
 
-# Whether the prompt that names this operation is in the session's transcript.
+# When the prompt that names this operation went into the session, as its transcript row says in ms (1: it
+# is there without a time), or 0: it is not in it.
 sub _found {
     my ($sid, $id) = @_;
     my $p = eval { gsd::transcript_path($sid) } // return 0;
     my $t = util::read_tail($p, 8_000_000) // return 0;
-    return $t =~ /^\{[^\n]*"type":"user"[^\n]*\Q[$id]\E/m ? 1 : 0;
+    return 0 unless $t =~ /^(\{[^\n]*"type":"user"[^\n]*\Q[$id]\E[^\n]*)/m;
+    my $at = $1 =~ /"timestamp":"([^"]{1,40})"/ ? util::parse_iso($1) : undef;
+    return defined $at ? int($at * 1000) : 1;
 }
 
 # ---------------------------------------------------------------- the rules (a copy: harness.test.ts)
 
 # apply(record, verb, o) -> {r => ...}, the record changed in place. o: load, pid, start (who asks),
-# now, max (continues an hour), rnd (8 hex), alive (who -> 1), found (id -> 1), and the verb's own.
+# now, max (continues an hour), rnd (8 hex), alive (who -> 1), found (id -> when it went in, or 0), and the verb's own.
 sub apply {
     my ($r, $verb, $o) = @_;
     my $me = { load => $o->{load}, pid => $o->{pid}, start => $o->{start} };
@@ -233,7 +236,8 @@ sub apply {
     if ($verb eq 'pend') {
         return { r => 'stale' } if $o->{gen} != $r->{gen};
         return { r => 'halted' } if $r->{halt};
-        return { r => 'taken' } if $op && ($op->{state} ne 'pending' || !$mine);
+        # One that waits already is not given up for a compaction that may still fail.
+        return { r => 'taken' } if $op && ($op->{state} ne 'pending' || !$mine || ($o->{early} && $op->{id} ne $o->{id}));
         # A full hour is the same pause however it is found: a dialog open just now does not get around it.
         # (`early`: before its compaction, in case this load does not see the end of it. The hour is asked after.)
         return pause($r, { reason => 'cap', left => $o->{left} }, $o) if !$o->{early} && room($r, $now, $o->{max}) > $now;
@@ -355,7 +359,7 @@ sub apply {
 }
 
 # An operation whose load is gone. One that only held a place waits again. One that was allowed to
-# go out: when its prompt is in the transcript it was sent; else that cannot be told, and it counts
+# go out: when its prompt is in the transcript it was sent, at the time that says; else that cannot be told, and it counts
 # as sent, with one more try later inside the day's budget (`reserve` looks for it once more then).
 sub recover {
     my ($r, $o) = @_;
@@ -368,7 +372,10 @@ sub recover {
     my $op = $r->{op};
     return unless $op && $op->{state} ne 'pending' && $gone->($op->{by});
     if ($op->{state} eq 'reserved') { waiting($op) }
-    elsif ($o->{max} > 0) { finish($r, $o, $op->{at}, $o->{found}->($op->{id}) ? 0 : 1) }
+    elsif ($o->{max} > 0) {
+        my $at = $o->{found}->($op->{id});
+        finish($r, $o, $at > $op->{at} ? $at : $op->{at}, $at ? 0 : 1);
+    }
 }
 
 # The operation under way went out at `at`, or (`failed`) did not get through, or nobody knows.
