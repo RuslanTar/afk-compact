@@ -40,11 +40,11 @@ export function kindOf(r: TurnReason): TurnKind {
   return r === 'precompact' ? 'precompact' : r === 'idle' ? 'idle' : 'halt'
 }
 
-/** `@halt_reason@`: the plain words for each reason. */
+/** `@halt_reason@`: the plain words for each reason, and that a pause ends by itself (pause.ts). */
 export const HALT_REASON_TEXT: Record<HaltReason, string> = {
-  '2-nonok': 'compaction failed twice in a row',
-  thrash: 'compactions keep repeating without progress',
-  cap: 'the hourly auto-continue limit is reached',
+  '2-nonok': 'compaction failed twice in a row; the plugin tries again by itself later',
+  thrash: 'compactions keep repeating without progress; the plugin tries again by itself later',
+  cap: 'the hourly auto-continue limit is reached; the plugin resumes the work by itself within the hour',
   'continue-off': 'auto-continue is turned off',
 }
 
@@ -423,8 +423,9 @@ function running(d: Deps): HandoffTurn | undefined {
   return h && h.phase === 'running' && h.turnSeq === d.state.turnSeq ? h : undefined
 }
 
-/** A main `tool.call` before `next(e)`: counted in the handoff turn, denied or not. */
+/** A main `tool.call` before `next(e)`: counted in the handoff turn and in a continue's turn, denied or not. */
 export function countCall(d: Deps): void {
+  if (d.state.auto.turn) d.state.auto.turn.calls++
   const h = running(d)
   if (h) h.calls++
 }
@@ -478,8 +479,11 @@ export async function onInterjection(d: Deps, sid: string, turnId: string): Prom
 export type HandoffEnd =
   /** Not a handoff-turn end, or one the user took over: the normal turn-end rules apply. */
   | { kind: 'normal' }
-  /** Nothing more: aborted, raced, or a halt reason that gets no plugin compaction. */
-  | { kind: 'done' }
+  /**
+   * No plugin compaction: aborted, raced, or a halt reason that gets none. `goOn`: a native
+   * compaction ran inside a pre-compaction turn that still ended well, so the work goes on after it.
+   */
+  | { kind: 'done'; goOn?: true }
   /**
    * One plugin compaction, exempt from cooldown (and from halt after a last cycle), `[handoff]`
    * when published.
@@ -552,17 +556,14 @@ export async function endHandoffTurn(d: Deps, sid: string, reason: string, answe
     await clearHalt(d, sid)
     return { kind: 'normal' }
   }
-  if (reason !== 'answer' || h.race !== null) return { kind: 'done' }
+  if (reason !== 'answer' || h.race !== null) return { kind: 'done', ...(reason === 'answer' && h.reason === 'precompact' ? { goOn: true as const } : {}) }
   // The optional turns toast nothing (one `handoff_turn_end` row; `/status` counts them).
   if (halt === undefined) return compact ? { kind: 'compact', ht: h.ht, path: shown, reported, stats, exemptHalt: false } : { kind: 'done' }
-  const why = HALT_REASON_TEXT[haltWins(d, halt)]
   if (compact) {
-    if (shown !== undefined) d.toast(`${d.name}: auto-continue paused (${why}); handoff saved: ${shown}`)
+    if (shown !== undefined) d.toast(`${d.name}: handoff saved: ${shown}`)
     return { kind: 'compact', ht: h.ht, path: shown, reported, stats, exemptHalt: true }
   }
-  d.toast(shown !== undefined
-    ? `${d.name}: handoff saved: ${shown}; no plugin compaction because ${why}`
-    : `${d.name}: handoff not saved (${result}); no plugin compaction because ${why}`)
+  d.toast(shown !== undefined ? `${d.name}: handoff saved: ${shown}` : `${d.name}: handoff not saved (${result})`)
   return { kind: 'done' }
 }
 

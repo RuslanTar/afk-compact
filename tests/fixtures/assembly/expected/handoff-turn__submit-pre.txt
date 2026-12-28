@@ -1,2 +1,2 @@
 Note from the user's afk-compact plugin: the context reached the planned compaction point, so the plugin asks for a handoff while the context is still here. This is not the user's answer; their open questions stay open.
-End with the skill's report. Do not continue the task after it; the user's next message leads.
+A background result arriving now: note it in the handoff with the step it frees. End with the skill's report and do not continue the task in this turn: the plugin compacts after it, then resumes the work by itself (unless auto-continue is off). Never ask the user to write just so that the work goes on.

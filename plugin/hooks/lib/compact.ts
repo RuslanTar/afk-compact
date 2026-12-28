@@ -20,7 +20,7 @@ import { drawNonce } from './nonce'
 import { carriedQuestion, carriedTimedOut } from './question'
 import { byteLength, sha8 } from './normalize'
 import type { BlockArgs } from './resume'
-import { buildBlockWith, claimedElsewhere, forkUnknown, rulingsFiled, claimedWhere, logLane, logOutcome, openEpisode, persistPending, prodAllowed, scriptReader, settleRecords, step1Of } from './resume'
+import { DRIVER_LINE, buildBlockWith, claimedElsewhere, forkUnknown, rulingsFiled, claimedWhere, logLane, logOutcome, openEpisode, persistPending, prodAllowed, scriptReader, settleRecords, step1Of } from './resume'
 import type { LaneFacts } from './lane'
 import { laneFacts, measuredRunning } from './lane'
 import { armDigest } from './digest'
@@ -581,6 +581,11 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     script: await scriptReader(d),
   }
   const built = await buildBlockWith(d, a.sid, blockArgs)
+  // What the continue after this compaction goes by (pause.ts `nothingLeft`).
+  s.auto.lane = {
+    facts: text !== undefined ? facts ?? laneFacts(text) : undefined, nonok: !isOk(verdict),
+    driver: built.remeasure !== undefined && DRIVER_LINE.test(built.remeasure),
+  }
   // The idle episode of this compaction (a compaction that is not idle closes the one before).
   if (a.idle === true && !a.midturn) {
     openEpisode(s, a.sid, a.nonce, blockArgs, built.remeasure, built.measuredAt)

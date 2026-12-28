@@ -665,7 +665,7 @@ test('AT-IC-C19: a window too small for plugin compactions (200,000): [small-win
 
 test('AT-IC-C20: halt for thrash, the last turn a background result\'s: [halted, compact]', { options: ON }, async ($, on) => {
   const w = world(on)
-  w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' }))
+  w.haltOn('thrash')
   await w.start($)
   await w.userTurn($, 'Background task finished.', 'task-notification')
   w.tokens = 260000
@@ -677,7 +677,7 @@ test('AT-IC-C20: halt for thrash, the last turn a background result\'s: [halted,
 
 test('AT-IC-C20: halt for the auto-continue cap: the compaction runs (exempt), no continue; the next background turn\'s block has [idle-halt]', { options: ON }, async ($, on) => {
   const w = world(on)
-  w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'cap' }))
+  w.haltOn('cap')
   await w.start($)
   await w.userTurn($, 'Background task finished.', 'task-notification')
   w.tokens = 260000
@@ -1878,7 +1878,7 @@ for (const c of [{ reason: 'cap', why: null }, { reason: 'thrash', why: 'halted'
     const w = world(on)
     w.policy = NATIVE_ON
     w.agents = RUNNING
-    w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: c.reason }))
+    w.haltOn(c.reason as 'cap' | 'thrash')
     await w.start($)
     // A person's turn clears halt: here a background result's turn ends the last one.
     await w.userTurn($, 'Background task finished.', 'task-notification')
@@ -1956,6 +1956,7 @@ test('AT-IC-C45: no agents, halt for two bad summaries in the person\'s own turn
   await w.start($)
   // The person's prompt opens the idle episode; two unshaped summaries in their turn halt it.
   await w.userTurn($)
+  w.usedUp('2-nonok')
   w.summaryMode = 'unshaped'
   await raiseCompact($, { trigger: 'auto' })
   await raiseCompact($, { trigger: 'auto' })
@@ -2001,6 +2002,7 @@ for (const mode of ['run', 'skip-spend', 'skip'] as const) {
     w.policy = NATIVE_ON
     await w.start($)
     await w.userTurn($)
+    w.usedUp('2-nonok')
     w.summaryMode = 'unshaped'
     await raiseCompact($, { trigger: 'auto' })
     await raiseCompact($, { trigger: 'auto' })
@@ -2029,6 +2031,7 @@ test('AT-IC-C45 (skip-spend): no agents, halt for two bad summaries, a spend lim
   w.policy = NATIVE_ON
   await w.start($)
   await w.userTurn($)
+  w.usedUp('2-nonok')
   w.summaryMode = 'unshaped'
   await raiseCompact($, { trigger: 'auto' })
   await raiseCompact($, { trigger: 'auto' })
@@ -2053,7 +2056,7 @@ for (const c of [{ reason: 'cap', agents: false }, { reason: 'thrash', agents: t
     const w = world(on)
     w.policy = NATIVE_ON
     if (c.agents) w.agents = RUNNING
-    w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: c.reason }))
+    w.haltOn(c.reason as 'cap' | 'thrash')
     await w.start($)
     await w.userTurn($, 'Background task finished.', 'task-notification')
     w.tokens = 260000
@@ -2090,7 +2093,7 @@ for (const c of [{ turn: true, why: 'episode' }, { turn: false, why: 'halted' }]
   test(`AT-IC-C45: no agents, halt for a thrash, the last turn a background result's${c.turn ? '' : ', the turn off'}: no compaction; [${c.why}, check]${c.turn ? ' (the turn\'s own rule: a background result opens no episode)' : ''}`, { options: c.turn ? ON : { ...ON, idle_handoff_turn: 'false' } }, async ($, on) => {
     const w = world(on)
     w.policy = NATIVE_ON
-    w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' }))
+    w.haltOn('thrash')
     await w.start($)
     // A person's turn clears halt: here a background result's turn ends the last one.
     await w.userTurn($, 'Background task finished.', 'task-notification')

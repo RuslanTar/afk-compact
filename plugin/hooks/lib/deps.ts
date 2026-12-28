@@ -8,10 +8,12 @@ import type { HandoffTurn, HaltReason, Published } from './handoff-turn'
 import type { BgTasks, KeepWarm } from './keepwarm'
 import type { BlockArgs } from './resume'
 import type { Lane, LaneFacts, LaneResult } from './lane'
+import type { AutoState } from './pause'
 import type { RestartEnv, RestartReport, RestartRun, RestartSetting } from './restart'
 import { optionEnv, parseOptions, paths } from './config'
 import { launchDir } from './launch.gen'
 import { zoneOfPath } from './log'
+import { newAuto } from './pause'
 
 export type RunResult = {
   /** True when the command ran and exited 0. */
@@ -433,6 +435,8 @@ export type LoadState = {
   consecutiveNonOk: number
   halt: { active: boolean; reason: string | null }
   haltToasted: boolean
+  /** The plugin's own continues and the pauses that end by themselves (pause.ts). */
+  auto: AutoState
   /** prompt.context ran in this load (`ctxSeen`). */
   ctxSeen: boolean
   /**
@@ -826,6 +830,7 @@ export function newState(loadId: string): LoadState {
     consecutiveNonOk: 0,
     halt: { active: false, reason: null },
     haltToasted: false,
+    auto: newAuto(),
     ctxSeen: false,
     ctxPassed: undefined,
     selfNonces: new Set(),
@@ -1336,9 +1341,10 @@ export function claimOwnCompact(s: LoadState, e: { trigger: string; agentId?: st
   return own
 }
 
-/** Before our `$.prompt.submit`: the next main turn.start is ours. */
-export function submitPending(s: LoadState, text: string): void {
+/** Before our `$.prompt.submit`: the next main turn.start is ours (`cont`: a continue's). */
+export function submitPending(s: LoadState, text: string, cont = false): void {
   s.ourSubmitPending = true
+  s.auto.sent = cont
   s.ourSubmitText = text
   s.orphanSubmit = false
   s.orphanHt = null
@@ -1348,6 +1354,7 @@ export function submitPending(s: LoadState, text: string): void {
 export function submitSettled(s: LoadState): void {
   s.ourSubmitPending = false
   s.ourSubmitText = undefined
+  s.auto.sent = false
 }
 
 /** The turn text is the one we submitted (framed or bare; whitespace at the ends aside). */

@@ -378,7 +378,7 @@ test('BG-RESUME-02: session.start first on a resume, its threshold read waiting 
   const block = blockOf(w, ctx ?? { blocks: [] }) ?? ''
   expect(block).toContain(SID_A)
   // Halt mode the earlier process left: the restored idle block stops after the background result.
-  if (hasTag('resume-context', 'idle-halt')) expect(block).toContain('handle it, then stop and wait for the user')
+  if (hasTag('resume-context', 'idle-halt')) expect(block).toContain('handle it, then stop (the plugin resumes the work later')
   expect(w.rowsOf('mod_outcome').map(r => [r.nonce, r.resume])).toEqual([['ab0c0001', 'delivered:prompt.context']])
 })
 

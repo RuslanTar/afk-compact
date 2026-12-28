@@ -719,6 +719,21 @@ export class World {
     return this.flag(opens[opens.length - 1], '--ht')
   }
 
+  /**
+   * Halt mode an earlier load left, with its resume a day away (pause.ts): the day's retries, or for
+   * `cap` the hour's continues, are used up well past the test's end.
+   */
+  haltOn(reason: 'thrash' | 'cap'): void {
+    this.files.set(`${WATCH}/${this.sid}/halt.json`, JSON.stringify({ active: true, reason }))
+    this.usedUp(reason)
+  }
+
+  /** No resume of a pause for `reason` comes within the next hours. */
+  usedUp(reason: 'thrash' | '2-nonok' | 'cap'): void {
+    if (reason === 'cap') this.storeSet('cont:' + this.sid, Array.from({ length: 10 }, () => T0 + 5 * 3600000))
+    else this.storeSet('cont_retry:' + this.sid, [T0, T0, T0])
+  }
+
   /** The skill published the handoff of this ht (as `publish` writes `<ht>.published`). */
   publish(ht: string, path: string): void {
     this.files.set(`${WATCH}/${this.sid}/handoff-turn/${ht}.published`, path + '\n')

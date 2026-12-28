@@ -587,7 +587,7 @@ const AT_LT_17: { reason: '2-nonok'; answer: string; sent: boolean }[] = [
   { reason: '2-nonok', answer: 'Wrote handoff to: ' + PUBLISHED, sent: true },
 ]
 for (const { reason, answer, sent } of AT_LT_17) {
-  test(`AT-LT-17 (${reason}${sent ? ', report sent' : ''}): published, then no plugin compaction; the toast names the reason; halt stays`, async ($, on) => {
+  test(`AT-LT-17 (${reason}${sent ? ', report sent' : ''}): published, then no plugin compaction; one toast with the path; halt stays`, async ($, on) => {
     const w = new World().install(on)
     await w.start($)
     await haltTwoNonOk($, w)
@@ -609,7 +609,7 @@ for (const { reason, answer, sent } of AT_LT_17) {
     await w.turnEnd($, answer)
     await w.advance(60000)
     expect(w.compacts.length).toBe(0)
-    expect(w.toasts.filter(t => t.includes(SHOWN) && t.includes(HALT_REASON_TEXT[reason])).length).toBe(1)
+    expect(w.toasts.filter(t => t === `${w.name}: handoff saved: ${SHOWN}`).length).toBe(1)
     expect(w.rowsOf('halt').filter(r => r.active === false).length).toBe(0)
     expect(w.rowsOf('handoff_turn_end').map(r => [r.handoff_turn, r.compaction])).toEqual([['published', false]])
     // A native idle auto right after it gets [handoff] and the ht.
@@ -641,6 +641,8 @@ test('the handoff turn is never started for a subagent turn, nor on the 400K tur
  * next turn end that is at target again finds thrash (AT-B-07's rule).
  */
 async function refillTwice($: Engine, w: World): Promise<void> {
+  // A finished lane gets no continue, so these compactions use none of the hour's.
+  w.resumeHere = 'Status: finished\nStep 1: none\n## Next steps\n1. run the tests · done\n'
   w.tokens = 410000
   for (let i = 0; i < 2; i++) {
     await w.turnStart($)
@@ -658,9 +660,10 @@ const THRASH_VARIANTS: { name: 'cap' | 'continue-off'; options: Record<string, n
 ]
 for (const opt of THRASH_VARIANTS) {
   test(`AT-LT-17 (thrash): thrash found at the end of a ${opt.name} nudged turn wins: handoff turn for thrash, then no plugin compaction`, { options: opt.options }, async ($, on) => {
-    const w = new World().install(on, opt.store)
+    const w = new World().install(on)
     await w.start($)
     await refillTwice($, w)
+    for (const [k, v] of Object.entries(opt.store)) w.storeSet(k, v)
     await lastCycleTurn($, w)
     expect(w.rowsOf('nudge').slice(-1)[0]?.last_cycle).toBe(opt.name)
     expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual([['thrash', true]])
@@ -682,18 +685,19 @@ for (const opt of THRASH_VARIANTS) {
     await w.advance(60000)
     expect(w.compacts.length).toBe(2)
     expect(w.rowsOf('handoff_turn_end').map(r => [r.handoff_turn, r.compaction])).toEqual([['published', false]])
-    expect(w.toasts.filter(t => t.includes(SHOWN) && t.includes(HALT_REASON_TEXT.thrash)).length).toBe(1)
+    expect(w.toasts.filter(t => t === `${w.name}: handoff saved: ${SHOWN}`).length).toBe(1)
     expect(w.rowsOf('halt').filter(r => r.active === false).length).toBe(0)
   })
 }
 
 test('handoff_turn off: thrash found at a capped nudged turn\'s end: skip why=halt, no plugin compaction', { options: { precompact_turn: 'false', ...CAP3, handoff_turn: 'false' } }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = new World().install(on)
   await w.start($)
   await refillTwice($, w)
+  for (const [k, v] of Object.entries(CAPPED)) w.storeSet(k, v)
   await lastCycleTurn($, w)
   expect(w.rowsOf('halt').map(r => r.reason)).toEqual(['thrash'])
-  expect(w.rowsOf('skip').map(r => r.why)).toEqual(['halt'])
+  expect(w.rowsOf('skip').map(r => r.why)).toEqual(['finished', 'finished', 'halt'])
   await w.advance(5000)
   expect(w.compacts.length).toBe(2)
   expect(w.submits.length).toBe(0)

@@ -47,6 +47,7 @@ async function runContinue($: Engine, w: World): Promise<void> {
   const t = w.submits[w.submits.length - 1]
   if (t === undefined) return
   await w.turnStart($, t)
+  w.tokens = 60000
   await w.turnEnd($, 'ok')
 }
 
@@ -185,7 +186,7 @@ const G6: { why: string; name: string; before?: (w: World) => void; answer?: str
   { why: 'aborted', name: 'the last turn aborted', reason: 'aborted' },
   { why: 'asks-user', name: 'the last turn asks the user', answer: 'Should I run the migration now?' },
   // A task's turn (a person's prompt would clear halt).
-  { why: 'halted', name: 'halt mode on', kind: 'task-notification', before: w => { w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' })) } },
+  { why: 'halted', name: 'halt mode on', kind: 'task-notification', before: w => { w.haltOn('thrash') } },
   { why: 'headless', name: 'a headless load (G2)', before: w => { w.interactive = false } },
 ]
 for (const c of G6) {

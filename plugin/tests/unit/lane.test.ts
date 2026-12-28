@@ -264,7 +264,7 @@ test('finished but a step still marked todo: working ([idle]); the row says rech
 
 test('halt mode on: [idle-halt], never [idle-done], and no digest turn', async ($, on) => {
   const w = new World().install(on)
-  w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' }))
+  w.haltOn('thrash')
   w.resumeHere = FINISHED
   await w.start($)
   await w.userTurn($, 'Background task finished.', 'task-notification')

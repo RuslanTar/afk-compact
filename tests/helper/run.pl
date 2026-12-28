@@ -5211,7 +5211,7 @@ sub assembly_runtime {
               session_id => '9f0e1d2c-3b4a-4596-8877-665544332211', saved_copy => $prev, tokens => '612,345',
               queue_add => "$BRAND-store queue-add --sid 9f0e1d2c-3b4a-4596-8877-665544332211 --nonce a1b2c3d4", measured_facts => '', remeasure => '',
               # handoff-turn tokens, the worst case tools/assemble uses (max_calls = 1 + call_cap + recipe_cap)
-              halt_reason => 'compactions keep repeating without progress', max_calls => '34', handoff_path => $prev,
+              halt_reason => 'the hourly auto-continue limit is reached; the plugin resumes the work by itself within the hour', max_calls => '34', handoff_path => $prev,
               draft_state => 'present',
               handoff_finish => "`$BRAND-store publish --stage '$prev/.staging/9f0e1d2c-a1b2c3d4' --slug example-topic-slug --status in-progress`");
     my $rf = $file // "$FIXTURES_DIR/assembly/runtime.json";

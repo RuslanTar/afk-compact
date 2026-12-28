@@ -11,6 +11,7 @@ import { onHandoffTurnStart } from './handoff-turn'
 import { handoffTurnClose } from './helper'
 import { cancelIdle, cancelIdleTimer, loadIdle } from './idle'
 import { cancelKeepWarmTimer, stopKeepWarm } from './keepwarm'
+import { dropPause, loadPause } from './pause'
 import { ensureIdent, log, markHeadless, stamp } from './log'
 import { claimedElsewhere, dropOwed, logOutcome, settleRecords } from './resume'
 import { showNotice } from './notice'
@@ -66,7 +67,7 @@ function startInit(d: Deps, sid: string): LoadInit {
   )
   return {
     thresholds: version.then(() => effective(d, sid)),
-    loads: version.then(() => loadHalt(d, sid)).then(() => loadIdle(d, sid)),
+    loads: version.then(() => loadHalt(d, sid)).then(() => loadPause(d, sid)).then(() => loadIdle(d, sid)),
   }
 }
 
@@ -119,9 +120,13 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   // more than ours may carry that prompt too; such a turn is never aborted.
   const otherEntering = s.foreignPrompts > 0
   const sent = s.ourSubmitText
+  const cont = s.auto.sent
   const ours = claimTurn(s, text)
   const alone = ours && (!otherEntering || text.trim() === (sent ?? '').trim())
   const human = !ours && isHuman(s.turnOrigin)
+  s.auto.turn = ours && cont ? { calls: 0 } : undefined
+  s.auto.lane = undefined
+  s.auto.after = undefined
   // A turn took over; an in-flight respawn is cancelled first.
   if (s.restart !== undefined) await restartInterrupt(d)
   await ensureIdent(d, await d.sessionId())
@@ -194,6 +199,8 @@ export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): 
   s.restoreClosed = undefined
   if (reason === 'other') d.state.idleDueSid = undefined
   else await cancelIdle(d, endedSid)
+  // So for a pause's pending resume: kept for the next process at `other` only.
+  if (reason !== 'other') await dropPause(d, endedSid)
   // SessionEnd `other` keeps the idle record for the next process, the one a warming gap holds too.
   await stopKeepWarm(d, 'session-end', false, reason === 'other')
   s.bgTasks = undefined

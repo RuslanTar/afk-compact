@@ -6,6 +6,7 @@ import { assemble, assembleIf, hasAsset } from '../../hooks/lib/assemble'
 import { assetText } from '../../hooks/lib/assets.gen'
 import { claimTurn, newState, promptEntering, promptNotEntered, promptQueued, refuseOwnSubmit, rejectClass, storeWord, userFirst as isUserFirst } from '../../hooks/lib/deps'
 import { HALT_REASON_TEXT, maxCalls } from '../../hooks/lib/handoff-turn'
+import { continueLine } from '../../hooks/lib/cont'
 import { AGENT, SID_A, T0, WATCH, World, markerNonce, raiseCompact } from './harness.test'
 
 /** The handoff-turn asset ships in this build (else last cycles degrade to no handoff turn). */
@@ -15,7 +16,8 @@ const halted = (w: World, reason: keyof typeof HALT_REASON_TEXT, tokens = '610,0
 const handoffSubmit = (w: World, reason: keyof typeof HALT_REASON_TEXT) =>
   assembleIf(w.name, 'handoff-turn', ['submit', 'submit-halt'], { halt_reason: HALT_REASON_TEXT[reason], max_calls: String(maxCalls()), store: storeWord(w.root, w.name) ?? '' })
 
-const CONT = 'the session was compacted at the checkpoint you reached. Continue from Step 1 of the summary; questions the user owns stay open.'
+/** The continue's fixed line after its opening words. */
+const CONT = continueLine('x').replace("Note from the user's x plugin: ", '')
 
 /** A main turn that crosses the soft max (nudge), ends with `answer`, and compacts at 500 ms. */
 async function nudgedTurn($: Engine, w: World, answer = 'Checkpoint: clean · Step 1: run the tests'): Promise<void> {
@@ -47,7 +49,8 @@ test('AT-M2-01: boundary at 410K after a clean answer: one $.session.compact wit
   expect(w.compacts[0]?.instructions).not.toContain('This began mid-turn')
   expect(w.callsOf('checkpoint').length).toBe(1)
   expect(w.callsOf('save-copy').length).toBe(1)
-  expect(w.submits.length).toBe(0)
+  expect(w.submits.length).toBe(1)
+  expect(w.submits[0]).toContain(CONT)
 })
 
 test('AT-B-01: timer at 2000 ms; a turn.start 1 s later cancels it', { options: { precompact_turn: 'false' } }, async ($, on) => {
@@ -133,7 +136,10 @@ test('AT-B-05: two consecutive unshaped main verdicts: [halt] nudge with its rea
   await raiseCompact($, { trigger: 'auto' })
   expect(w.rowsOf('halt').length).toBe(1)
   expect(w.rowsOf('halt')[0]?.reason).toBe('2-nonok')
-  expect(w.toasts.filter(t => t.includes(': halt;')).length).toBe(1)
+  // One line tells the user of the pause (pause.ts), and no toast beside it.
+  await w.advance(1000)
+  expect(w.uiLogs.filter(t => t.includes('automatic work is paused')).length).toBe(1)
+  expect(w.toasts.filter(t => /halt|paused/.test(t))).toEqual([])
   expect(w.files.get(`${WATCH}/${SID_A}/halt.json`)).toContain('"active":true')
   w.tokens = 610000
   w.compacts = []
@@ -451,7 +457,7 @@ test('AT-CAP-01: default config, 7 nudge-driven cycles within 55 min: 6 continue
   expect(w.rowsOf('halt')[0]?.reason).toBe('cap')
 })
 
-test('AT-B-07: two plugin compactions, each re-reaching target within 2 main turns: thrash + halt', { options: { precompact_turn: 'false' } }, async ($, on) => {
+test('AT-B-07: two plugin compactions, each re-reaching target within 2 main turns: thrash + halt', { options: { precompact_turn: 'false', max_auto_continues_per_hour: 0 } }, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   w.tokens = 410000
@@ -485,7 +491,7 @@ test('AT-B-08: halt, then a user-typed turn: halt cleared; the next nudge-driven
   expect(w.submits.length).toBe(1)
 })
 
-test('AT-B-09: a nudged turn that ends aborted: no continue', { options: { precompact_turn: 'false' } }, async ($, on) => {
+test('AT-B-09: a nudged turn that ends aborted: no compaction and no continue for it', { options: { precompact_turn: 'false' } }, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   await w.turnStart($)
@@ -498,8 +504,9 @@ test('AT-B-09: a nudged turn that ends aborted: no continue', { options: { preco
   w.tokens = 410000
   await w.turnEnd($)
   await w.advance(2000)
+  // The aborted turn's own continue is gone; the planned compaction of the next one gets its own.
   expect(w.compacts.length).toBe(1)
-  expect(w.submits.length).toBe(0)
+  expect(w.rowsOf('continue').map(r => r.after)).toEqual(['planned'])
 })
 
 test('AT-B-10: continue with the claim still free: fixed line + block, ≤9,800 chars (BLOCK_MAX 9,500 + the fixed line), claim prompt.submit', async ($, on) => {

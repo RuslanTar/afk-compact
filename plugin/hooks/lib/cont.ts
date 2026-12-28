@@ -5,15 +5,24 @@ import type { Verdict } from './detect'
 import { isOk } from './detect'
 import type { HaltReason } from './handoff-turn'
 import { claimBy } from './helper'
-import { escalate, helperMissing, log, stamp } from './log'
+import { helperMissing, log, stamp } from './log'
 import { claimedElsewhere, logOutcome } from './resume'
 import { submitDropped } from './idle'
+import type { ContAfter } from './pause'
+import { dropPause, nothingLeft, startPause } from './pause'
 
 export const HOUR_MS = 3600000
 
-/** The continue text's fixed line (the resume block follows when the measure requires it). */
-export function continueLine(name: string): string {
-  return `Note from the user's ${name} plugin: the session was compacted at the checkpoint you reached. Continue from Step 1 of the summary; questions the user owns stay open.`
+/**
+ * The continue text's fixed line (the resume block follows when the measure requires it). Its
+ * opening tells the helper (gsd.pm `_note`) that the turn goes on with the work: a compaction came
+ * before it, or (`pause`, `handoff`) none did. A turn that finds nothing to start ends at once, so
+ * it invents no work and repeats no question.
+ */
+export function continueLine(name: string, after?: ContAfter): string {
+  const why = after === 'pause' || after === 'handoff' ? 'automatic work goes on now.' : 'the session was compacted at the checkpoint you reached.'
+  return `Note from the user's ${name} plugin: ${why} Continue from Step 1 of the summary, or from the next step that can start; first act on any background result that was only noted. Questions the user owns stay open. ` +
+    'If nothing can start (every step waits for a running job or for the user), make no tool call, repeat no question and invent no work: end the turn with one short line that says what the work waits for. Never ask the user to write just so that the work goes on.'
 }
 
 async function haltPath(d: Deps, sid: string): Promise<string | undefined> {
@@ -73,21 +82,34 @@ export async function enterHalt(d: Deps, sid: string, reason: '2-nonok' | 'thras
   if (s.halt.active) return
   s.halt = { active: true, reason }
   const path = await haltPath(d, sid)
-  if (path) await d.write(path, JSON.stringify({ active: true, reason, since: await stamp(d, await d.now(), false) }) + '\n')
+  const since = await stamp(d, await d.now(), false)
+  if (path) await d.write(path, JSON.stringify({ active: true, reason, since }) + '\n')
   await log(d, sid, 'halt', { reason, active: true })
-  escalate(d, 'halt')
+  const due = await startPause(d, sid, reason)
+  if (path && due !== undefined && s.halt.active) await d.write(path, JSON.stringify({ active: true, reason, since, resume_at: await stamp(d, due, false) }) + '\n')
 }
 
-/** A user-originated main turn clears halt mode and resets the counters. */
+/** A user-originated main turn clears halt mode and resets the counters; no resume is pending any more. */
 export async function clearHalt(d: Deps, sid: string): Promise<void> {
   const s = d.state
   if (!s.halt.active) return
-  const was = s.halt.reason
-  s.halt = { active: false, reason: null }
   s.consecutiveNonOk = 0
   s.pluginCompactions = []
-  s.toasted.delete('halt')
+  await liftHalt(d, sid)
   await d.storeSet(`cont:${sid}`, [])
+  await dropPause(d, sid)
+}
+
+/**
+ * Halt mode off. A pause that ended by itself (pause.ts) keeps its evidence: one more failed
+ * summary, or one more refill, starts the next pause, and the hour's continues still count.
+ */
+export async function liftHalt(d: Deps, sid: string): Promise<void> {
+  const s = d.state
+  const was = s.halt.reason
+  s.halt = { active: false, reason: null }
+  s.consecutiveNonOk = Math.min(s.consecutiveNonOk, 1)
+  s.pluginCompactions = s.pluginCompactions.slice(-1)
   const path = await haltPath(d, sid)
   if (path) await d.write(path, JSON.stringify({ active: false, reason: null, since: await stamp(d, await d.now(), false) }) + '\n')
   await log(d, sid, 'halt', { reason: was, active: false })
@@ -117,7 +139,6 @@ export async function thrashCheck(d: Deps, sid: string, atTarget: boolean): Prom
   const b = s.pluginCompactions[n - 1]
   if (!s.halt.active && a?.refilled === true && b?.refilled === true) {
     await log(d, sid, 'thrash', { compactions: 2 })
-    escalate(d, 'thrash')
     await enterHalt(d, sid, 'thrash')
   }
 }
@@ -150,7 +171,6 @@ export async function lastCycleEnd(d: Deps, sid: string, last: HaltReason): Prom
   d.state.resumeAfter = false
   if (last === 'cap') {
     await log(d, sid, 'continue_capped', { continues_last_hour: (await contStamps(d, sid, await d.now())).length })
-    escalate(d, 'continue-capped')
     await enterHalt(d, sid, 'cap')
   }
   await log(d, sid, 'continue', { result: last === 'continue-off' ? 'skipped:disabled' : `halt:${last}`, continues_last_hour: null })
@@ -159,14 +179,16 @@ export async function lastCycleEnd(d: Deps, sid: string, last: HaltReason): Prom
 /**
  * autoContinue's own checks, with no row and no change: whether the
  * continue after this compaction would be submitted (`go`), else why not: `not-after` (no
- * nudge-driven compaction), `halt`, `asks-user`, `disabled` (`max_auto_continues_per_hour` 0) or
+ * planned compaction), `halt`, `finished` or `asks-user` (pause.ts `nothingLeft`), `disabled`
+ * (`max_auto_continues_per_hour` 0) or
  * `cap` (the hour's continues used up: autoContinue would enter halt, so no restart runs there).
  */
-export async function continueDecision(d: Deps, sid: string): Promise<{ go: boolean; why?: 'not-after' | 'halt' | 'asks-user' | 'disabled' | 'cap' }> {
+export async function continueDecision(d: Deps, sid: string): Promise<{ go: boolean; why?: 'not-after' | 'halt' | 'finished' | 'asks-user' | 'disabled' | 'cap' }> {
   const s = d.state
   if (!s.resumeAfter) return { go: false, why: 'not-after' }
   if (s.halt.active) return { go: false, why: 'halt' }
-  if (s.lastTurnAsksUser) return { go: false, why: 'asks-user' }
+  const left = nothingLeft(s)
+  if (left !== undefined) return { go: false, why: left }
   const max = d.cfg.max_auto_continues_per_hour
   if (max === 0) return { go: false, why: 'disabled' }
   if ((await contStamps(d, sid, await d.now())).length >= max) return { go: false, why: 'cap' }
@@ -189,7 +211,7 @@ export async function submitContinue(d: Deps, sid: string): Promise<boolean> {
   stamps.push(now)
   await d.storeSet(`cont:${sid}`, stamps)
   await log(d, sid, 'continue', { result: 'submitted', continues_last_hour: stamps.length, after: 'restart' })
-  submitPending(s, text)
+  submitPending(s, text, true)
   try {
     await d.submit(text)
     return true
@@ -201,26 +223,30 @@ export async function submitContinue(d: Deps, sid: string): Promise<boolean> {
 }
 
 /**
- * After a plugin compaction: auto-continue only after a nudge-driven one, not in halt mode,
- * not when the nudged turn ended on a user-owned question, under the hourly cap. The resume
- * block rides along when the `prompt.submit` claim is still free.
+ * After a planned compaction (a nudge drove it, or the turn-end target did) or when a pause ends:
+ * one continue, not in halt mode, not when nothing is left to do (pause.ts `nothingLeft`), under
+ * the hourly cap. The resume block rides along when the `prompt.submit` claim is still free.
+ * `failed`: Claude Code or a hook refused the submit, and no person's prompt was the reason.
  */
-export async function autoContinue(d: Deps, sid: string): Promise<void> {
+export async function autoContinue(d: Deps, sid: string): Promise<'submitted' | 'failed' | 'none'> {
   const s = d.state
-  if (!s.resumeAfter) return
+  const after = s.auto.after
+  s.auto.after = undefined
+  if (!s.resumeAfter) return 'none'
   s.resumeAfter = false
   if (s.halt.active) {
     await log(d, sid, 'continue', { result: `halt:${s.halt.reason ?? 'unknown'}`, continues_last_hour: null })
-    return
+    return 'none'
   }
-  if (s.lastTurnAsksUser) {
-    await log(d, sid, 'skip', { why: 'asks-user' })
-    return
+  const left = nothingLeft(s)
+  if (left !== undefined) {
+    await log(d, sid, 'skip', { why: left })
+    return 'none'
   }
   const max = d.cfg.max_auto_continues_per_hour
   if (max === 0) {
     await log(d, sid, 'continue', { result: 'skipped:disabled', continues_last_hour: null })
-    return
+    return 'none'
   }
   const now = await d.now()
   const key = `cont:${sid}`
@@ -228,11 +254,10 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
   // The nudge already called a capped cycle a last cycle (lastCycleOf); this is the backstop.
   if (stamps.length >= max) {
     await log(d, sid, 'continue_capped', { continues_last_hour: stamps.length })
-    escalate(d, 'continue-capped')
     await enterHalt(d, sid, 'cap')
-    return
+    return 'none'
   }
-  let text = continueLine(d.name)
+  let text = continueLine(d.name, after)
   // A main prompt.context call waits for this block or is taking it (resume.ts contextBlock): it
   // goes to the turn that call serves, the first after the compaction, and the continue goes
   // without it; that delivery writes the block's outcome row.
@@ -249,7 +274,7 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
       const where = await claimedElsewhere(d, pend)
       await logOutcome(d, sid, pend.nonce, pend.outcome, where === 'undelivered' ? 'dropped:session-end' : where)
     }
-    return
+    return 'none'
   }
   // A person's turn runs or their prompt is entering: a continue would run after it and take the
   // block that turn should get. Our prompt.submit hook checks again, with no await before the drop.
@@ -257,7 +282,7 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
     await log(d, sid, 'continue', { result: 'skipped:user-first', continues_last_hour: null })
     // prompt.context may have been read already (after the compaction, before that turn).
     if (pend) d.invalidateContext()
-    return
+    return 'none'
   }
   /** Where this continue leaves the pending block (`resume`). */
   let resume: string | undefined
@@ -272,8 +297,8 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
   }
   stamps.push(now)
   await d.storeSet(key, stamps)
-  await log(d, sid, 'continue', { result: 'submitted', continues_last_hour: stamps.length })
-  submitPending(s, text)
+  await log(d, sid, 'continue', { result: 'submitted', continues_last_hour: stamps.length, ...(after !== undefined ? { after } : {}) })
+  submitPending(s, text, true)
   s.contSubmitting = true
   let submitted = true
   try {
@@ -292,7 +317,7 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
         s.pending = pend
         d.invalidateContext()
       }
-      return
+      return 'none'
     }
     await log(d, sid, 'continue', { result: 'skipped:submit-failed', continues_last_hour: stamps.length })
   }
@@ -304,4 +329,5 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
     pend.outcome.halt = s.halt.active
     await logOutcome(d, sid, pend.nonce, pend.outcome, submitted || resume !== 'delivered:prompt.submit' ? resume : 'undelivered')
   }
+  return submitted ? 'submitted' : 'failed'
 }
