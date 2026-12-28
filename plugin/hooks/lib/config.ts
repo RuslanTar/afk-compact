@@ -484,6 +484,33 @@ export function minWindow(cfg: Config, k: ClampConstants = CLAMP, offset = k.nat
   return Math.max(soft + offset + reserve(cfg, k), w)
 }
 
+/** The name a `modelSettings` key has for this model id: without `[1m]`, a date, or a Bedrock or Vertex spelling (rules.pm _canonical_model). */
+export function canonicalModel(id: string): string {
+  return id.trim().toLowerCase().replace(/^.*\//, '').replace(/^.*anthropic\./, '').replace(/\[[^\]]*\]$/, '')
+    .replace(/@.*$/, '').replace(/-v\d+(?::\d+)?$/, '').replace(/-\d{8}$/, '')
+}
+
+const record = (v: unknown): Record<string, unknown> | undefined => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined)
+
+/**
+ * The compaction window the settings name for `model`, from the settings of each source, highest
+ * precedence first, in Claude Code's order: the highest source that names one decides, and within one
+ * source `modelSettings.<model>.autoCompactWindow` (where `/autocompact` saves) comes before the
+ * top-level `autoCompactWindow`. Null: none is named, or not as a number (`auto`, the window tuned for the
+ * model). Undefined: not known, as the model is not and a source has a value for some model.
+ */
+export function windowSetting(layers: readonly Readonly<Record<string, unknown>>[], model: string | undefined): number | null | undefined {
+  for (const l of layers) {
+    const per = record(l['modelSettings']) ?? {}
+    const has = (k: string): boolean => Object.hasOwn(per, k) && record(per[k])?.['autoCompactWindow'] !== undefined
+    if (model === undefined && Object.keys(per).some(has)) return undefined
+    const key = model === undefined ? undefined : [model, canonicalModel(model)].find(has)
+    const v = key !== undefined ? record(per[key])?.['autoCompactWindow'] : l['autoCompactWindow']
+    if (v !== undefined) return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null
+  }
+  return null
+}
+
 /**
  * 0.1.3: the window Claude Code's `autoCompactWindow` setting names, for a `native_window_tokens`
  * left unset (0): the floor applies as to the option, and Claude Code never compacts past the
@@ -609,9 +636,9 @@ export function staleThresholds(s: Deps['state']): void {
 /** What the thresholds were read with; an undefined field could not be read, a null `setting` was read and is unset. */
 export type WindowSeen = { window?: number; model?: string; setting?: number | null }
 
-async function settingSeen(d: Deps): Promise<number | null | undefined> {
+async function settingSeen(d: Deps, model: string | undefined): Promise<number | null | undefined> {
   try {
-    return await d.compactWindowSetting?.()
+    return await d.compactWindowSetting?.(model)
   } catch {
     return undefined
   }
@@ -633,7 +660,7 @@ export async function recheckThresholds(d: Deps): Promise<void> {
     window = 0
   }
   const model = await d.model()
-  const setting = await settingSeen(d)
+  const setting = await settingSeen(d, model)
   if ((window > 0 && window !== was.window) || (model !== undefined && model !== was.model) || (setting !== undefined && setting !== was.setting)) staleThresholds(s)
 }
 
@@ -654,7 +681,7 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
   if (!(d.cfg.native_window_tokens > 0)) {
     // Before the breakdown, so a change during that call shows at the next check.
     const model = await d.model()
-    setting = await settingSeen(d)
+    setting = await settingSeen(d, model)
     seen = { ...(window > 0 ? { window } : {}), ...(model !== undefined ? { model } : {}), ...(setting !== undefined ? { setting } : {}) }
     try {
       bd = await d.compactWindow?.()

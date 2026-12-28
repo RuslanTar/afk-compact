@@ -26,7 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Fixed
 
-- The plugin now reads the context window again after a compaction, after a model change and when Claude Code reports another one; it went by the window at its start for the whole session.
+- The plugin now reads the context window again after a compaction, a model change or `/autocompact`, and when Claude Code reports another one; it went by the window at its start for the whole session.
+- Where Claude Code does not report its compaction window, the plugin now also follows the size that `/autocompact` saved for the current model; it saw only the setting for all models.
 - `/afk-compact:status` no longer says `triggers: off` after you turned `triggers` on again in the same session.
 - The smallest window that `/afk-compact:status` names now goes by the compaction point Claude Code reports; it could say that a window of 400,000 is below 329,000.
 - With `handoff_turn` off, the settings list and the report now mark a compaction target or nudge point that a `native_window_tokens` between 313,000 and 329,000 holds back.

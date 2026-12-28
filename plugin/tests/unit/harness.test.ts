@@ -55,6 +55,8 @@ export class World {
   window = 1000000
   version: { version: string; base?: string } = { version: '2.1.306' }
   policy: Record<string, unknown> = {}
+  /** What a read of one source (`{ source }`) answers; a source not named here: `{}`. Undefined: `policy`, whatever the source. */
+  sources: Record<string, Record<string, unknown>> | undefined
   /** Every `$.settings.read` rejects (native idle then reads `unknown`). */
   settingsThrow = false
   /**
@@ -284,8 +286,9 @@ export class World {
     })
     on('session.version', () => ({ value: this.version }))
     on('session.cwd', () => ({ value: this.cwd }))
-    on('settings.read', () => {
+    on('settings.read', (_$, e) => {
       if (this.settingsThrow) throw new Error('settings unreadable')
+      if (this.sources !== undefined && e.source !== undefined) return { value: this.sources[e.source] ?? {} }
       return { value: this.policy }
     })
     on('session.measure', (_$, e) => ({ changed: e.changed }))
