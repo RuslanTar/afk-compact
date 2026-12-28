@@ -1019,6 +1019,8 @@ NO_RUN_FORBIDDEN = ("re-run the recorded command", "Run a command from it",
                     # foreign text pasted inline into a shell line
                     "risk --cmd '",
                     # a pause ends by itself: no text asks the user for a bare "continue"
+                    "is any message, to resume the work", "submits no continue: your next message leads",
+                    "no plugin compactions until your next message", "then stops and waits for you",
                     "send any message to resume", "the user's next message leads", "wait for the user (auto-continue is paused)")
 # The user-facing promise that a handoff's commands never run (README, the manifest's setting
 # descriptions) became false with the real-risk rule.

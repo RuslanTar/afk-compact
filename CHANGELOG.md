@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- After every planned compaction the session now goes on by itself with one automatic continue; it stopped until you wrote something. None is sent when the work is done, when only your answer is missing, or when you typed meanwhile. Each counts toward `max_auto_continues_per_hour`.
+- A pause at the hourly limit of automatic continues now ends by itself when the oldest continue is an hour old. Your next message still ends it at once, and `max_auto_continues_per_hour` at 0 still means no automatic continue.
+- After two failed summaries or a compaction loop, the plugin now tries again by itself after 15 minutes, 1 hour and 4 hours, at most three times in 24 hours; it stayed paused until your next message.
+- One line in the conversation now says why automatic work paused and when it resumes, and `/afk-compact:status` shows the time too. The toast after a handoff only says where the handoff was saved.
+
+### Fixed
+
+- Sessions no longer ask you to write something only to make the work go on, for example as a blocker in a handoff report. They ask only for what the work needs from you.
+- When the compaction after a handoff turn fails, or Claude Code compacts during that turn, the session now goes on with the work; it stopped until your next message.
+- A background result that arrives during the idle handoff turn is now acted on right after that turn; it was only noted in the handoff.
+- A pause for bad summaries or a loop no longer carries over into the new conversation after `/clear`.
+
 ## [0.1.25] - 2026-12-28
 
 afk-compact 0.1.25 no longer takes a complete summary for a cut-off one on newer Claude Code versions, which could pause auto-continue and the plugin's own compactions. Its file locks and the time limits of the commands it runs are also more reliable. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.357.
