@@ -198,6 +198,26 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
   }
 }
 
+/**
+ * What the after-step leaves in `pending/` in place of a summary that is not in the plugin's own form for
+ * this compaction (`ours`): one JSON line of measured facts, no text of it (lib/copies.pm stub_scan reads
+ * it; the keys' order counts).
+ */
+export function summaryStub(det: Detection, native: boolean): string {
+  const facts: Record<string, string | number | boolean> = {
+    v: 1, summary: 'not saved', sha256: det.sha256, chars: [...det.normalized].length, verdict: det.verdict,
+  }
+  if (native) facts.native = true
+  if (det.normalized.trim() === '') facts.empty = true
+  if (det.nonce !== null) facts.nonce = det.nonce
+  if (det.scope !== null) facts.scope = det.scope
+  if (det.scope_missing) facts.scope_missing = true
+  if (det.marker_line !== null) facts.marker_line = det.marker_line
+  if (det.sentinel_from_end !== null) facts.sentinel_from_end = det.sentinel_from_end
+  if (det.sentinel_place !== null) facts.sentinel_place = det.sentinel_place
+  return JSON.stringify(facts) + '\n'
+}
+
 const FENCE = /^[ \t]*(?:```|~~~)/
 
 /**

@@ -243,6 +243,34 @@ test('AF-A2: summary not found by the mod: the hooks side\'s copy of this nonce 
   expect(block?.text).toContain(`saved copy of this summary: ~/.claude/handoffs/r/LAB-42/compact/2026-10-21_14-05-12_5e55a001_c1-${nonce.slice(0, 6)}.md`)
 })
 
+test('PTR-U01: a summary with no marker of this compaction: a stub goes to disk, the block says no text is saved and names the transcript, and no Step 1 is read from it', async ($, on) => {
+  const w = new World().install(on)
+  w.summaryMode = 'unshaped'
+  await raiseCompact($, { trigger: 'auto' })
+  const nonce = w.flag(w.callsOf('dispatch')[0], '--nonce') ?? ''
+  expect(w.files.get(`${WATCH}/${SID_A}/pending/${nonce}.mod.md`)).toMatch(/^\{"v":1,"summary":"not saved","sha256":"[0-9a-f]{64}","chars":\d+,"verdict":"unshaped"[^\n]*\}\n$/)
+  const block = (await $.prompt.context({ blocks: [] })).blocks.find(b => b.name === `${w.name}-resume`)
+  expect(block?.text).toContain(`saved copy of this summary: no text saved; the full summary is in Claude Code's transcript ${w.transcriptWord})`)
+})
+
+test('PTR-U02: the hooks side saved a pointer: its path and verdict count, its sentence is never read as a summary; and the next request names no earlier copy', async ($, on) => {
+  const w = new World().install(on)
+  w.summaryMode = 'missing'
+  w.atCompact = () => {
+    const n = markerNonce(w, w.compacts[w.compacts.length - 1]?.instructions) ?? ''
+    const rel = `/.claude/handoffs/r/LAB-42/compact/2026-10-21_14-05-12_5e55a001_c1-${n.slice(0, 6)}.md`
+    w.prevCopy = '~' + rel
+    w.prevIsPointer = true
+    w.files.set(HOME + rel, `---\nkind: compact-summary\nwriter: postcompact\nnonce: ${n}\nsession_id: ${SID_A}\nactor: main\ntranscript_path: /t/x.jsonl\nverdict: ok\nsummary_text: not saved\n---\nStep 1: never this\n`)
+  }
+  await raiseCompact($, { trigger: 'auto' })
+  const block = (await $.prompt.context({ blocks: [] })).blocks.find(b => b.name === `${w.name}-resume`)
+  expect(block?.text).toContain("no text saved; the full summary is in Claude Code's transcript /t/x.jsonl)")
+  expect(block?.text).not.toContain('never this')
+  await raiseCompact($, { trigger: 'auto' })
+  expect(w.compacts[1]?.instructions).not.toContain('full text in')
+})
+
 test('AF-A3: summary not found and no hooks-side verdict of this nonce (none, or another nonce\'s copy): not counted toward 2-nonok; a hooks-side non-ok verdict still counts', async ($, on) => {
   const w = new World().install(on)
   w.summaryMode = 'missing'
@@ -624,7 +652,7 @@ test('compaction line: not in handoff format, and no summary at all: NOT, the ve
   w.summaryMode = 'unshaped'
   await raiseCompact($, { trigger: 'auto' })
   await w.advance(COMPACT_LINE_DELAY_MS)
-  expect(w.compactLines).toEqual([`${w.name}: compaction NOT in handoff format (unshaped) · copy saved · see /${w.name}:status`])
+  expect(w.compactLines).toEqual([`${w.name}: compaction NOT in handoff format (unshaped) · pointer saved (the summary's text is only in Claude Code's transcript) · see /${w.name}:status`])
   w.summaryMode = 'missing'
   await raiseCompact($, { trigger: 'auto' })
   await w.advance(COMPACT_LINE_DELAY_MS)

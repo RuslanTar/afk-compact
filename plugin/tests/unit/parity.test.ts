@@ -254,6 +254,12 @@ describe('BT-05 recorded helper replies', () => {
     // the same summary with a trailer after the sentinel: the copy holds it all
     const trailer = parseSave({ ok: true, exitCode: 0, stdout: join(reply('save-copy-exists-trailer').stdout), error: '' })
     expect([trailer.verdict, trailer.kind, trailer.path]).toEqual(['ok-trailer', 'exists-trailer', saved.path])
+    expect([saved.transcript, trailer.transcript]).toEqual([undefined, undefined])
+    // a pointer: a third line names the transcript, and no path is given to a caller that needs a text
+    const pointer = parseSave({ ok: true, exitCode: 0, stdout: join(reply('save-copy-pointer').stdout), error: '' })
+    expect([pointer.verdict, pointer.kind]).toEqual(['native', 'saved'])
+    expect(pointer.transcript).toMatch(/t\.jsonl$/)
+    expect(await prevCopy(depsFor(reply('prev-copy-text-none')), REPLY_SID, true)).toBeUndefined()
     expect(await claim(depsFor(reply('claim-claimed')), REPLY_SID, REPLY_NONCE, 'prompt.context')).toBe('CLAIMED')
     expect(await claim(depsFor(reply('claim-taken')), REPLY_SID, REPLY_NONCE, 'prompt.submit')).toBe('TAKEN')
     const block = await measure(depsFor(reply('measure')), REPLY_SID)
@@ -308,6 +314,7 @@ describe('BT-05 recorded helper replies', () => {
       const argv = argvOf(r)
       // The fake's state knobs for what the real helper keeps on disk between calls.
       if (r.name === 'prev-copy-path') w.prevCopy = '~/.claude/handoffs/r/LAB-42/compact/2026-10-21_14-05-12_5e55a001_c1-1a2b3c.md'
+      w.prevIsPointer = r.name === 'prev-copy-text-none'
       // handoff-state answers the recorded line; the jobs stream refuses as outside Claude Code.
       if (r.name.startsWith('handoff-state-')) w.htStates.set(argv[argv.indexOf('--ht') + 1] ?? '', join(r.stdout).trimEnd())
       w.jobsReply = r.name === 'log-jobs-caller' ? { exitCode: 3, stdout: 'REFUSED: jobs-caller\n' } : { exitCode: 0, stdout: '' }

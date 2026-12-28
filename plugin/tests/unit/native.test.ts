@@ -92,7 +92,21 @@ test('NF-U05: native: the plugin\'s own planned compaction calls $.session.compa
   expect(w.callsOf('prev-copy').length + w.callsOf('checkpoint').length + w.callsOf('handoff-turn').length).toBe(0)
   expect(w.submits).toEqual([])
   expect(w.callsOf('save-copy').map(c => w.flag(c, '--nonce'))).toEqual([w.flag(d[0], '--nonce')])
-  expect(w.compactLines).toEqual([`${w.name}: compaction done · copy saved`])
+  expect(w.compactLines).toEqual([`${w.name}: compaction done · pointer saved (the summary's text is only in Claude Code's transcript)`])
+})
+
+test('PTR-U03: a native summary, main and a subagent\'s: only a stub of measured facts goes to disk, never a line of it; the next request in the plugin\'s form is given no path of a pointer', NATIVE, async ($, on) => {
+  const w = world(on)
+  await raiseCompact($, { trigger: 'auto' })
+  await raiseCompact($, { trigger: 'auto', agentId: AGENT })
+  const stashes = w.writes.filter(p => p.endsWith('.mod.md'))
+  expect(stashes.length).toBe(2)
+  for (const p of stashes) {
+    const text = w.files.get(p) ?? ''
+    expect(text).toMatch(/^\{"v":1,"summary":"not saved","sha256":"[0-9a-f]{64}","chars":[1-9]\d*,"verdict":"native","native":true\}\n$/)
+  }
+  const line = NATIVE_BODY.split('\n').find(l => l.trim().length > 12) ?? 'none'
+  expect([...w.files].filter(([p, x]) => p.startsWith(WATCH) && x.includes(line)).map(([p]) => p)).toEqual([])
 })
 
 test('NF-U22: the save names the summary\'s form itself, so a record nobody could write loses nothing', NATIVE, async ($, on) => {
@@ -119,7 +133,7 @@ test('NF-U06: native, headless: the plugin\'s /compact goes through our own hook
   expect(w.callsOf('save-copy').length).toBe(1)
 })
 
-test('NF-U07: good native summaries, five in a row: no toast about a form, no size pop-up, no pause, the copy saved each time; two empty ones pause', NATIVE, async ($, on) => {
+test('NF-U07: good native summaries, five in a row: no toast about a form, no size pop-up, no pause, the pointer saved each time; two empty ones pause', NATIVE, async ($, on) => {
   const w = world(on)
   for (let i = 0; i < 3; i++) await raiseCompact($, { trigger: 'auto' })
   expect(w.toasts).toEqual([])
@@ -128,7 +142,7 @@ test('NF-U07: good native summaries, five in a row: no toast about a form, no si
   expect(w.toasts.filter(t => /handoff format|copy-|halt/.test(t))).toEqual([])
   expect(w.rowsOf('halt')).toEqual([])
   expect(w.rowsOf('copy_failed')).toEqual([])
-  expect(w.compactLines).toEqual(Array(5).fill(`${w.name}: compaction done · copy saved`))
+  expect(w.compactLines).toEqual(Array(5).fill(`${w.name}: compaction done · pointer saved (the summary's text is only in Claude Code's transcript)`))
   w.summaryMode = 'native-empty'
   await raiseCompact($, { trigger: 'auto' })
   expect(w.rowsOf('halt')).toEqual([])
@@ -156,7 +170,7 @@ test('NF-U08: native summary not found among the messages: saved from the text P
   expect(w.rowsOf('copy_failed').map(r => r.reason)).toEqual(['summary-not-found', 'summary-not-found'])
   expect(w.rowsOf('halt')).toEqual([])
   expect(w.toasts.some(t => t.includes('handoff format') || t.includes('empty'))).toBe(false)
-  expect(w.compactLines.slice(0, 2)).toEqual([`${w.name}: compaction done · copy saved`, `${w.name}: compaction done · copy NOT saved (summary-not-found) · see /${w.name}:status`])
+  expect(w.compactLines.slice(0, 2)).toEqual([`${w.name}: compaction done · pointer saved (the summary's text is only in Claude Code's transcript)`, `${w.name}: compaction done · copy NOT saved (summary-not-found) · see /${w.name}:status`])
 })
 
 test('NF-U09: nothing to say: no block, the nonce claimed on channel none and settled, nothing reported lost at the turn ends', NATIVE, async ($, on) => {
@@ -409,7 +423,7 @@ test('NF-U21: native-plus: the plugin\'s own planned compaction passes no argume
   expect(w.compacts.map(c => c.instructions)).toEqual([undefined])
   expect(w.callsOf('dispatch').map(c => [w.flag(c, '--channel'), w.flag(c, '--tags')])).toEqual([['mod-self', 'native,native-plus']])
   expect(w.callsOf('handoff-turn').length).toBe(0)
-  expect(w.compactLines).toEqual([`${w.name}: compaction done · copy saved`])
+  expect(w.compactLines).toEqual([`${w.name}: compaction done · pointer saved (the summary's text is only in Claude Code's transcript)`])
 })
 
 // The chain across the layers: the mod's own calls here, and in PLUS_CHAIN what the real helper made of the very

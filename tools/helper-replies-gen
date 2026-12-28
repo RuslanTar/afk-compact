@@ -155,6 +155,10 @@ def calls(tmp):
         ("dispatch-handoff-ht", [a if a != NONCE else "2b3c4d5e" for a in disp] + ["--handoff-ht", HT_OPEN]),
         # The local shadow trial: without its config both commands
         # answer that it is absent and write nothing.
+        # a summary in Claude Code's own form: the file is a pointer, said on a third line
+        ("save-copy-pointer", ["save-copy", "--sid", SID, "--nonce", "3c4d5e6f", "--from", tmp + "/summary.txt", "--writer", "mod",
+                               "--scope", "main", "--form", "native", "--transcript", "$TMP/work/t.jsonl"]),
+        ("prev-copy-text-none", ["prev-copy", "--sid", SID, "--actor", "main", "--text"]),
         ("trial-measure-absent", ["trial-measure", "--sid", SID, "--budget-ms", "7500", "--cc-version", "2.1.306"]),
         ("trial-save-absent", ["trial-save", "--sid", SID], trial_skip + "\n"),
         # Restart on update (the default `off`): the gate's refusal, a claim with

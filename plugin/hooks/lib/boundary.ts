@@ -354,7 +354,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
         s.nudgeNonce = undefined
         nonce = named !== undefined && !(await dispatchExists(d, sid, named)) ? named : await drawNonce(n => dispatchExists(d, sid, n))
         if (!native) {
-          prev = await prevCopy(d, sid)
+          prev = await prevCopy(d, sid, true)
           cp = await checkpoint(d, sid, nonce, d.cfg.measured_block)
         }
       }

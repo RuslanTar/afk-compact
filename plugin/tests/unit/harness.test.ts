@@ -118,6 +118,10 @@ export class World {
   resumeHere = 'Status: active\n'
   claims = new Map<string, string>()
   prevCopy = 'none'
+  /** `prevCopy` names a pointer: `prev-copy --text` says none. */
+  prevIsPointer = false
+  /** The transcript the third line of `save-copy` names for a pointer. */
+  transcriptWord = '~/.claude/projects/p/5e55a001.jsonl'
   measured: string | null = null
   measureBlock = 'Git: main @ 3f9c2e1, 0 modified, 0 untracked\nIn flight: none listed\nEvidence: none'
   /** The second line `save-copy` prints, or undefined for `Saved copy: <path>`. */
@@ -627,7 +631,7 @@ export class World {
         if (stdin !== undefined) this.usageNotes.push(JSON.parse(stdin) as World['usageNotes'][number])
         return ok(JSON.stringify({ schema: BRAND.name + '-usage/v1', now: Math.floor(this.clock.now() / 1000), readings: this.usageEntries }) + '\n')
       case 'prev-copy':
-        return ok(this.prevCopy + '\n')
+        return ok((this.prevIsPointer && args.includes('--text') ? 'none' : this.prevCopy) + '\n')
       case 'checkpoint':
         return ok(JSON.stringify({ measured_block: this.measured, lane: null, gsd: [], inventory: [], evidence_map: [], checkpoint_ms: { total: 12 }, timeouts: [] }) + '\n')
       case 'save-copy': {
@@ -635,13 +639,17 @@ export class World {
         if (flag('--from') === '-' && this.postStash === undefined) return { exitCode: 3, stdout: 'REFUSED: no-stash\n' }
         const text = flag('--from') === '-' ? this.postStash ?? '' : this.files.get(flag('--from')) ?? ''
         const scope = flag('--scope') === 'sub' ? 'sub' : 'main'
-        const native = (JSON.parse(this.files.get(`${WATCH}/${sid}/dispatch/${nonce}.json`) ?? '{}') as { tags?: string[] }).tags?.includes('native') === true
+        // the after-step's stub in place of a text that is not ours
+        const stub = text.startsWith('{"v":1,"summary":"not saved","sha256":') ? JSON.parse(text) as { sha256: string; verdict: string; marker_line?: number; sentinel_from_end?: number } : undefined
+        const native = flag('--form') === 'native' || (JSON.parse(this.files.get(`${WATCH}/${sid}/dispatch/${nonce}.json`) ?? '{}') as { tags?: string[] }).tags?.includes('native') === true
         const det = detectSummary(text, this.name, { dispatchNonce: nonce, scope, native })
-        const l1 = `VERDICT ${det.verdict} marker_line=${det.marker_line ?? '-'} sentinel_from_end=${det.sentinel_from_end ?? '-'}`
+        const seen = stub ?? det
+        const l1 = `VERDICT ${seen.verdict} marker_line=${seen.marker_line ?? '-'} sentinel_from_end=${seen.sentinel_from_end ?? '-'}`
         const copy = `~/.claude/handoffs/r/LAB-42/compact/2026-10-21_14-05-12_5e55a001_c1-${nonce.slice(0, 6)}.md`
         const post = this.postCompactSaved ? detectSummary(`<summary>\n${this.summaryBody(nonce, scope)}</summary>`, this.name, { dispatchNonce: nonce, scope }) : undefined
-        const l2 = this.saveLine ?? (post ? `EXISTS: ${copy} sha-${post.sha256 === det.sha256 ? 'match' : 'differs'}` : `Saved copy: ${copy}`)
-        return { exitCode: l2.startsWith('REFUSED') ? 3 : 0, stdout: `${l1}\n${l2}\n` }
+        const l2 = this.saveLine ?? (post ? `EXISTS: ${copy} sha-${post.sha256 === seen.sha256 ? 'match' : 'differs'}` : `Saved copy: ${copy}`)
+        const l3 = !l2.startsWith('REFUSED') && (stub !== undefined || native || det.nonce !== nonce) ? `Summary text: not saved; transcript ${this.transcriptWord}\n` : ''
+        return { exitCode: l2.startsWith('REFUSED') ? 3 : 0, stdout: `${l1}\n${l2}\n${l3}` }
       }
       case 'sweep':
         return ok('TOTAL copied=0 dup=0 ref_only=0 redacted=0 withheld=0 referenced_budget=0\n')

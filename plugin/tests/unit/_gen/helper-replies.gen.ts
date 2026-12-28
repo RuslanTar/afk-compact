@@ -1071,6 +1071,88 @@ export const HELPER_REPLIES: readonly RecordedReply[] = [
   ]
  },
  {
+  "name": "save-copy-pointer",
+  "argv": [
+   [
+    "save-copy"
+   ],
+   [
+    "--sid"
+   ],
+   [
+    "5e55a001-0c0f-4f1e-9a00-00000000a001"
+   ],
+   [
+    "--nonce"
+   ],
+   [
+    "3c4d5e6f"
+   ],
+   [
+    "--from"
+   ],
+   [
+    "$TMP/summary.txt"
+   ],
+   [
+    "--writer"
+   ],
+   [
+    "mod"
+   ],
+   [
+    "--scope"
+   ],
+   [
+    "main"
+   ],
+   [
+    "--form"
+   ],
+   [
+    "native"
+   ],
+   [
+    "--transcript"
+   ],
+   [
+    "$TMP/work/t.jsonl"
+   ]
+  ],
+  "exitCode": 0,
+  "stdout": [
+   "VERDICT native marker_line=- sentinel_from_end=-\nSaved copy: ~/.local/state/",
+   "/handoffs/work/general/compact/2026-10-21_14-05-12_5e55a001_c2-3c4d5e.md\nSummary text: not saved; transcript $TMP/work/t.jsonl\n"
+  ]
+ },
+ {
+  "name": "prev-copy-text-none",
+  "argv": [
+   [
+    "prev-copy"
+   ],
+   [
+    "--sid"
+   ],
+   [
+    "5e55a001-0c0f-4f1e-9a00-00000000a001"
+   ],
+   [
+    "--actor"
+   ],
+   [
+    "main"
+   ],
+   [
+    "--text"
+   ]
+  ],
+  "exitCode": 0,
+  "stdout": [
+   "none\n"
+  ]
+ },
+ {
   "name": "trial-measure-absent",
   "argv": [
    [

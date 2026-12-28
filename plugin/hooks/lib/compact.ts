@@ -10,7 +10,7 @@ import { assemble } from './assemble'
 import { keysetCanary, triggerCanary } from './canary'
 import { expand, nativeForm, plusForm, staleThresholds } from './config'
 import { countVerdict } from './cont'
-import { detectSummary, isHealthy, isOk, lastInstrMarker } from './detect'
+import { detectSummary, summaryStub, isHealthy, isOk, lastInstrMarker } from './detect'
 import type { RaceBlock } from './handoff-turn'
 import { raceBlock, racedTurn } from './handoff-turn'
 import type { HandoffState } from './helper'
@@ -311,7 +311,7 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
     tags = nativeTags(d, main)
   } else if (!main) text = assemble(d.name, 'subagent-instructions', [], { nonce })
   else {
-    const prev = await prevCopy(d, sid)
+    const prev = await prevCopy(d, sid, true)
     let measured: string | null = null
     if (trigger === 'manual' || trigger === 'auto') {
       const wantMeasured = d.cfg.measured_block
@@ -473,8 +473,9 @@ export function summaryText(text: string): string | undefined {
  * The hooks side's copy of this compaction (the classic PostCompact hook saves it first): this
  * session's newest main copy when its frontmatter names this nonce, with its path and verdict, and
  * its body (the summary text after the frontmatter), which the `[resumed]` line's Step 1 is read from.
+ * A pointer has no summary text: `transcript` is set and the body is empty.
  */
-async function hooksCopy(d: Deps, sid: string, nonce: string): Promise<{ path: string; verdict: Verdict; body: string } | undefined> {
+async function hooksCopy(d: Deps, sid: string, nonce: string): Promise<{ path: string; verdict: Verdict; body: string; transcript?: string } | undefined> {
   const path = await prevCopy(d, sid)
   const file = path === undefined ? undefined : expand(path, await d.home())
   const raw = file === undefined ? undefined : await d.read(file)
@@ -483,6 +484,10 @@ async function hooksCopy(d: Deps, sid: string, nonce: string): Promise<{ path: s
   const head = raw.slice(0, end + 1)
   const verdict = /^verdict: (\S+)$/m.exec(head)?.[1]
   if (/^nonce: (\S+)$/m.exec(head)?.[1] !== nonce || verdict === undefined || !isVerdict(verdict)) return undefined
+  if (/^summary_text: "?not saved"?$/m.test(head)) {
+    const t = /^transcript_path: (.+)$/m.exec(head)?.[1]
+    return { path, verdict, body: '', transcript: t === undefined || t.startsWith('"') ? '-' : t }
+  }
   return { path, verdict, body: raw.slice(end + 5) }
 }
 
@@ -505,6 +510,8 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   let counted = text !== undefined
   let savedCopy: string | null = null
   let notSaved: string | undefined
+  // Set when the saved file is a pointer: where Claude Code keeps the summary.
+  let transcript: string | undefined
   let chars = 0
   // Away digest phase 1: the lane facts of an idle compaction's summary (the model's own Status
   // and step marks, parsed; no text kept).
@@ -522,19 +529,25 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     const hooks = main ? await hooksCopy(d, a.sid, a.nonce) : undefined
     if (hooks) {
       savedCopy = hooks.path
+      transcript = hooks.transcript
       notSaved = undefined
       verdict = hooks.verdict
       counted = true
       // The `[resumed]` line's Step 1 from that copy too.
-      step1 = step1Of(hooks.body)
+      if (hooks.transcript === undefined) step1 = step1Of(hooks.body)
     } else escalate(d, 'copy-failed')
   } else {
+    // What is stashed for the helper: the summary only when its marker says it is this compaction's, in the
+    // plugin's own form; any other text can list every message of the user, so only its measured facts go to disk.
+    let stashed = ''
     if (text !== undefined) {
       const det = detectSummary(text, d.name, { dispatchNonce: a.nonce, scope: main ? 'main' : 'sub', ...(native ? { native } : {}) })
       verdict = det.verdict
       chars = det.normalized.length
-      if (main && a.idle === true && !native) facts = laneFacts(text)
-      if (main && !native) step1 = step1Of(text)
+      const ours = !native && det.nonce === a.nonce
+      stashed = ours ? text : summaryStub(det, native)
+      if (main && a.idle === true && ours) facts = laneFacts(text)
+      if (main && ours) step1 = step1Of(text)
     }
     const file = stash !== undefined ? `${stash}/${a.sid}/pending/${a.nonce}.mod.md` : undefined
     // The orphan index marker goes first, so a stash this session leaves
@@ -543,7 +556,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     if (file && stash !== undefined) await d.write(`${stash}/.orphans/${a.sid}`, '')
     // A native summary not found among the messages: the PostCompact hook left its text for this
     // nonce, having no marker to save it by (`--from -`).
-    if (!file || (text !== undefined && !(await d.write(file, text)))) {
+    if (!file || (text !== undefined && !(await d.write(file, stashed)))) {
       notSaved = file ? 'pending-write-failed' : s.ident?.watch === null ? 'unsafe-root' : 'helper-missing'
       await log(d, a.sid, 'copy_failed', { nonce: a.nonce, reason: notSaved }, actor)
       escalate(d, 'copy-failed')
@@ -556,6 +569,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
       // A native summary found here was read here; the helper's word is for the text it had alone.
       if (sr.verdict !== null && isVerdict(sr.verdict) && (!native || text === undefined)) verdict = sr.verdict
       if (text === undefined && sr.path !== null) counted = true
+      transcript = sr.transcript
       if (sr.kind === 'saved') savedCopy = sr.path
       else if (sr.kind === 'exists-match') {
         savedCopy = sr.path
@@ -602,7 +616,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   s.precompactRan = false
   const question = carriedQuestion(s)
   const blockArgs: BlockArgs = {
-    nonce: a.nonce, midturn: a.midturn, nonok: !isHealthy(verdict), savedCopy, notSaved, ...(a.handoff !== undefined ? { handoff: a.handoff } : {}),
+    nonce: a.nonce, midturn: a.midturn, nonok: !isHealthy(verdict), savedCopy, notSaved, ...(transcript !== undefined ? { transcript } : {}), ...(a.handoff !== undefined ? { handoff: a.handoff } : {}),
     prodAllow: prodAllowed(d.cfg.unattended_prod_reads, a.prodConsent),
     // The mode this compaction saw goes with the block (a restored block reads it).
     ...(s.modeSeen?.mode === 'auto' ? { autoMode: true } : {}),
@@ -677,7 +691,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   // Built from what this step already measured: no new I/O.
   if (d.cfg.warn_ui) {
     const running = built.running ?? new Set([...s.agentTurns, ...measuredRunning(built.remeasure)]).size
-    const line = compactLine(d.name, { ok: isHealthy(verdict), native, verdict, savedCopy, notSaved, handoff: a.handoff, running })
+    const line = compactLine(d.name, { ok: isHealthy(verdict), native, verdict, savedCopy, pointer: transcript !== undefined, notSaved, handoff: a.handoff, running })
     if (a.uiLine !== undefined) a.uiLine(line)
     else d.uiLog(line)
   }
@@ -690,6 +704,8 @@ export type LineFacts = {
   native?: boolean
   verdict: Verdict
   savedCopy: string | null
+  /** The saved file holds no summary text. */
+  pointer?: boolean
   notSaved: string | undefined
   handoff: RaceBlock | undefined
   /** Units running now (agents and the measure's running tasks); 0 or unknown says nothing. */
@@ -705,7 +721,7 @@ export function compactLine(name: string, f: LineFacts): string {
   // 0.1.3: a summary complete but for its closing line reads ok, with its verdict word
   const parts = [f.native === true ? (f.ok ? 'compaction done' : 'compaction done with an EMPTY summary')
     : f.ok ? (f.verdict === 'ok-unclosed' ? 'compaction ok-unclosed' : 'compaction ok') : `compaction NOT in handoff format (${f.verdict})`]
-  parts.push(f.savedCopy !== null ? 'copy saved' : `copy NOT saved (${(f.notSaved ?? 'unknown').slice(0, 40)})`)
+  parts.push(f.savedCopy !== null ? (f.pointer === true ? "pointer saved (the summary's text is only in Claude Code's transcript)" : 'copy saved') : `copy NOT saved (${(f.notSaved ?? 'unknown').slice(0, 40)})`)
   const h = f.handoff
   if (h && 'published' in h) parts.push(`handoff ${h.published.replace(/^.*\//, '')}`)
   else if (h) parts.push(`handoff cut off (draft ${h.draft && h.finish !== null ? 'present' : 'absent'})`)

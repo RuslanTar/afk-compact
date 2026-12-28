@@ -36,6 +36,8 @@ export type BlockArgs = {
   /** Path of this compaction's copy, or null with `notSaved` as the reason. */
   savedCopy: string | null
   notSaved?: string
+  /** `savedCopy` is a pointer, a file with no summary text: the transcript that has the summary, or `-`. */
+  transcript?: string
   /**
    * `[handoff]` (a published handoff of this window, with `[handoff-ack]` when its report was not
    * sent) or `[handoff-partial]` (a raced handoff turn).
@@ -373,7 +375,9 @@ export async function buildBlockWith(
   // variant) either.
   if (driver && !tags.includes('idle-halt') && !tags.includes('idle-done') && !tags.includes('idle-done-off')) tags.push('driver')
   const measuredAt = at ?? (await d.now())
-  const saved = a.savedCopy ?? `not saved (${a.notSaved ?? 'unknown'})`
+  const saved = a.savedCopy === null ? `not saved (${a.notSaved ?? 'unknown'})`
+    : a.transcript === undefined ? a.savedCopy
+    : `no text saved; the full summary is in Claude Code's transcript ${a.transcript === '-' ? 'of this session' : a.transcript}`
   const store = storeRuntime(d)
   const runtime: Runtime = { session_id: sid, saved_copy: saved, measured_at: await stamp(d, measuredAt, false), ...store.runtime, ...rulingsTokens(d.cfg.rulings_pages !== false, await forkUnknown(d, sid)) }
   if (a.again !== undefined) runtime.idle_used_at = await stamp(d, a.again, false)
@@ -1177,6 +1181,7 @@ function isArgs(a: unknown): a is BlockArgs {
   const o = a as Record<string, unknown>
   return typeof o.midturn === 'boolean' && typeof o.nonok === 'boolean' && (o.savedCopy === null || typeof o.savedCopy === 'string')
     && (o.notSaved === undefined || typeof o.notSaved === 'string')
+    && (o.transcript === undefined || typeof o.transcript === 'string')
     && (o.handoff === undefined || (o.handoff !== null && typeof o.handoff === 'object'))
     && (o.question === undefined || typeof o.question === 'string')
     && (o.questionTimedOut === undefined || typeof o.questionTimedOut === 'boolean')
