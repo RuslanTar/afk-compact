@@ -231,9 +231,20 @@ sub scan {
 # scan_native(text) -> the scan of a summary in Claude Code's own form (summary_form native): the
 # normalized body and its size alone. No marker, closing line, section or Status of the plugin's is
 # read in it, whatever it repeats of an earlier summary. `native` travels with the scan: the verdict,
-# the saved copy and its stash go by it.
+# the saved copy and its stash go by it. The summary is what the first `<summary>` tag opens: the
+# model's scratch <analysis> before it, which can quote every message, and a sentence before either are
+# not part of it. An installed message has neither tag of its own, so one in it is a quote.
 sub scan_native {
     my ($text) = @_;
+    $text = _chars($text);
+    my ($tag, $at) = $text =~ /^[ \t]*<(analysis|summary)>/m ? ($1, $-[0]) : ();
+    if (defined $tag && substr($text, 0, $at) !~ /^This session is being continued/m) {
+        # its own end is the one the summary follows: the scratch text may quote a tag
+        if ($tag eq 'summary') { substr($text, 0, $at) = '' }
+        elsif (substr($text, $at) =~ m{</analysis>\s*(?=<summary>)}) { substr($text, 0, $at + $+[0]) = '' }
+        elsif (substr($text, $at) =~ /^[ \t]*<summary>/m) { substr($text, 0, $at + $-[0]) = '' }
+        elsif (substr($text, $at) =~ m{</analysis>}) { substr($text, $at, $+[0]) = '' }
+    }
     my ($b, $norm) = normalize($text);
     return { lines => $b, normalized => $norm, chars => length($norm), native => 1 };
 }

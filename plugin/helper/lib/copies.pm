@@ -73,32 +73,38 @@ my $HEAD_LEAD = qr/[ \t]{0,3}(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:[0-9]+[.)][ \t]+)?(
 # The plugin never stores every message of the user, so the section that lists them goes: from its
 # heading to the last heading, written the same way, of the first section that follows it (a message
 # may itself quote a summary with these headings), or to the end when there is none. A heading is known
-# by its first words: Claude Code often adds to them (`7. Pending Tasks (not started):`). No such heading
-# (another Claude Code version): the text as it is.
+# by its first words: Claude Code often adds to them (`7. Pending Tasks (not started):`). A line of
+# prose can start with them too, so the list's heading is the first such line with a section after it
+# that is written the same way; with none, the first one with nothing but a note in brackets and a colon
+# after the words, else the first with a number, `#` or bold before them. No such heading (another Claude
+# Code version): the text as it is.
 sub native_text {
     my ($norm) = @_;
     my @l = split /\n/, $norm, -1;
-    my ($from, $style);
+    my ($from, $to, $sure);
     for my $i (0 .. $#l) {
-        next unless $l[$i] =~ /\A($HEAD_LEAD)\Q$MESSAGES_HEAD\E\b/i;
-        ($from, $style) = ($i, $1);
-        last;
-    }
-    return ($norm, 0) unless defined $from;
-    $style = join '[0-9]+', map { quotemeta } split /[0-9]+/, $style, -1;
-    my $to;
-    for my $h (@AFTER_MESSAGES) {
-        ($to) = grep { $l[$_] =~ /\A$style\Q$h\E\b/i } reverse $from + 1 .. $#l;
+        next unless $l[$i] =~ /\A($HEAD_LEAD)\Q$MESSAGES_HEAD\E\b(.*)/i;
+        my ($lead, $rest) = ($1, $2);
+        my $bare = $rest =~ /\A\s*(?:\([^()]*\)\s*)?(?:\*\*|__)?\s*(?::|\z)/ ? 1 : 0;
+        next unless $bare || $lead =~ /\S/;
+        my $style = join '[0-9]+', map { quotemeta } split /[0-9]+/, $lead, -1;
+        for my $h (@AFTER_MESSAGES) {
+            ($to) = grep { $l[$_] =~ /\A$style\Q$h\E\b/i } reverse $i + 1 .. $#l;
+            last if defined $to;
+        }
+        ($from, $sure) = ($i, $bare) if defined $to || !defined $from || ($bare && !$sure);
         last if defined $to;
     }
+    return ($norm, 0) unless defined $from;
     my $out = join "\n", @l[0 .. $from - 1], (defined $to ? @l[$to .. $#l] : ());
     $out =~ s/\n*\z//;
     return ($out eq '' ? '' : "$out\n", 1);
 }
 
 # native_held(copy, scan) -> 1 when that copy holds this native summary: its file text and what a
-# copy of this one would be are the same, or one is the start of the other. Claude Code adds lines
-# after a summary it installs, which the text a PostCompact hook gets does not have.
+# copy of this one would be are the same, or one is the start of the other, or the copy holds the
+# whole of it. Claude Code adds lines after a summary it installs, and leaves what the model wrote before
+# it, which this session's stash of the text a PostCompact hook gets does not have (detect::scan_native).
 sub native_held {
     my ($path, $s) = @_;
     my (undef, $have) = frontmatter::read(util::read_file($path) // return 0);
@@ -106,8 +112,7 @@ sub native_held {
     ($want) = secrets::redact($want, ['HARD']) if secrets::has_hard(secrets::scan($want));
     ($have, $want) = map { my $x = util::to_bytes($_ // ''); $x =~ s/\s*\z//; $x } ($have, $want);
     return 0 if $have eq '' || $want eq '';
-    ($have, $want) = ($want, $have) if length $have > length $want;
-    return $want eq $have || index($want, "$have\n") == 0 ? 1 : 0;
+    return index("\n$have\n", "\n$want\n") >= 0 || index("$want\n", "$have\n") == 0 ? 1 : 0;
 }
 
 # Is this path one of the plugin's own raw-summary stashes of this session
