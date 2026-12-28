@@ -629,3 +629,87 @@ test('a planned compaction that fails leaves no continue behind; one of a finish
     expect([s.conts().length, s.broken]).toEqual([0, []])
   }
 })
+
+// ---- what the drawn runs (random-loads.test.ts) met, each on its own
+
+test('two processes whose helper gave no answer at their start: one of them sends what waits, once', async () => {
+  const s = sim()
+  s.w.helperDown = true
+  const a = s.open('A')
+  const b = s.open('B')
+  await s.settle()
+  s.w.helperDown = false
+  void s.prompt(b, 'a result', 'task-notification')
+  await turn(s, a)
+  a.draft = 'half a thought'
+  b.draft = 'another one'
+  await s.advance(5000)
+  void s.endTurn(b, 'Handled it.', 60000)
+  await s.advance(20 * MIN)
+  expect([s.conts().length, s.op()?.kind]).toEqual([0, 'continue'])
+  a.draft = ''
+  b.draft = ''
+  await s.advance(10 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+test('the helper does not answer when a person acts in B: it is told a minute later with no further event, and A\'s resume ends', async () => {
+  const s = sim()
+  const b = s.open('B')
+  await s.settle()
+  await paused(s)
+  s.w.helperDown = true
+  void s.prompt(b, 'stop now', 'composer', true)
+  await s.settle()
+  s.w.helperDown = false
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.rec().halt?.held, s.broken]).toEqual([0, null, 1, []])
+})
+
+test('a continue the record could not be told of gives way to a background turn, as one in the record does', async () => {
+  const s = sim()
+  const a = s.open('A')
+  await s.settle()
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  s.w.helperDown = true
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(5000)
+  expect([s.compacts.length, s.conts().length]).toEqual([1, 0])
+  await turn(s, a, 60000, 'task-notification')
+  s.w.helperDown = false
+  await s.advance(3 * HOUR)
+  expect([s.conts().length, s.broken]).toEqual([0, []])
+})
+
+test('a background turn comes and goes while a compaction is prepared: the compaction\'s continue still comes', async () => {
+  const s = sim()
+  const a = s.open('A')
+  await s.settle()
+  await turn(s, a)
+  s.t += 5000
+  s.fire()
+  await s.until(a, 'helper checkpoint')
+  s.hold()
+  await turn(s, a, 410000, 'task-notification')
+  s.held.clear()
+  await s.advance(MIN)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+})
+
+test('Esc in a background turn after the resume came due: nothing goes out before the record knows of it', async () => {
+  const s = sim()
+  const a = await paused(s)
+  void s.prompt(a, 'a result', 'task-notification')
+  await s.advance(20 * MIN)
+  void s.endTurn(a, '', 60000, 'aborted')
+  await s.rest()
+  // The first call is the one that tells the record.
+  s.held.add(s.calls[0] as never)
+  await s.settle()
+  await s.advance(3 * MIN)
+  expect(s.conts().length).toBe(0)
+  s.held.clear()
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
+})

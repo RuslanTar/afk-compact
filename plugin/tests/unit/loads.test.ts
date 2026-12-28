@@ -54,9 +54,10 @@ export type Proc = {
   unseen: Set<string>
   /** Turns and compactions, one after another. */
   line: Promise<unknown>
-  /** The last turn's start (its hooks done) and end. */
+  /** The last turn's start (its hooks done) and end; whether it was a handoff turn of the plugin's. */
   turnStart: number
   turnEnd: number
+  wrote: boolean
 }
 type Call = { load: Load; name: string; go: () => void }
 type Timer = { load: Load; at: number; fn: () => void; on: boolean }
@@ -330,8 +331,9 @@ export class Sim {
       if (this.w.compactMode === 'reject') throw new Error('compaction failed')
       const before = p.tokens
       p.tokens = 40000
-      // With no helper nothing can be written down.
-      if (!this.w.helperDown && (this.acted.get(sid) ?? 0) < start) this.owed.set(sid, { nonce, rows: this.w.rows.length })
+      // With no helper nothing can be written down. A person who typed into the handoff turn leads.
+      const led = p.wrote && this.acts.some(x => x.p === p && x.seq > p.turnStart && x.seq < p.turnEnd)
+      if (!led && !this.w.helperDown && (this.acted.get(sid) ?? 0) < start) this.owed.set(sid, { nonce, rows: this.w.rows.length })
       return { messages: this.w.summaryMessages(text), tokensBefore: before, tokensAfter: 40000 }
     })
     void this.inLine(p, () => Promise.race([done.catch(() => undefined), load.gone]))
@@ -431,6 +433,7 @@ export class Sim {
     if (!turn) return
     p.tokens = tokens
     p.turn = undefined
+    p.wrote = turn.own && !turn.text.includes('Continue from Step 1')
     const next = p.queue.shift()
     const over = this.inLine(p, () => {
       if (reason === 'aborted') this.act(p, 'Esc')
