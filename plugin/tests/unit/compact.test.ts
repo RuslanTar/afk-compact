@@ -265,6 +265,7 @@ test('after-step: saved copy, verdict ok, main sweep, block via prompt.context o
   const save = w.callsOf('save-copy')[0]
   expect(w.flag(save, '--writer')).toBe('mod')
   expect(w.flag(save, '--scope')).toBe('main')
+  expect(w.flag(save, '--form')).toBe('handoff')
   expect(w.flag(save, '--from')).toBe(`${WATCH}/${SID_A}/pending/${nonce}.mod.md`)
   expect(w.flag(save, '--tokens')).toBe('100000,40000')
   expect(w.callsOf('sweep').length).toBe(1)

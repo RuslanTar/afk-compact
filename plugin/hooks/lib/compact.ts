@@ -549,7 +549,8 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
       escalate(d, 'copy-failed')
     } else {
       const sr = await saveCopy(d, {
-        sid: a.sid, nonce: a.nonce, from: text === undefined ? '-' : file, scope: main ? 'main' : 'sub', agent: a.agentId ?? undefined,
+        sid: a.sid, nonce: a.nonce, from: text === undefined ? '-' : file, scope: main ? 'main' : 'sub', form: native ? 'native' : 'handoff',
+        agent: a.agentId ?? undefined,
         tokens: { before: a.tokensBefore, after: a.tokensAfter },
       })
       // A native summary found here was read here; the helper's word is for the text it had alone.

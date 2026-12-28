@@ -238,13 +238,15 @@ export type SaveArgs = {
   nonce: string
   from: string
   scope: 'main' | 'sub'
+  /** The summary's form as this module asked for it: the helper goes by it, not by the dispatch record, whose write may have failed. */
+  form: 'native' | 'handoff'
   agent?: string
   tokens?: { before: number | undefined; after: number | undefined }
 }
 
 /** `save-copy --writer mod …` and its two-line answer. */
 export async function saveCopy(d: Deps, a: SaveArgs): Promise<SaveResult> {
-  const args = ['save-copy', '--sid', a.sid, '--nonce', a.nonce, '--from', a.from, '--writer', 'mod', '--scope', a.scope]
+  const args = ['save-copy', '--sid', a.sid, '--nonce', a.nonce, '--from', a.from, '--writer', 'mod', '--scope', a.scope, '--form', a.form]
   if (a.agent) args.push('--agent', a.agent)
   if (a.tokens && (a.tokens.before !== undefined || a.tokens.after !== undefined)) {
     args.push('--tokens', `${a.tokens.before ?? ''},${a.tokens.after ?? ''}`)

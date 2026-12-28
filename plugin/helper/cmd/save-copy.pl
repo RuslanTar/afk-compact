@@ -1,11 +1,13 @@
 # cmd/save-copy.pl: `save-copy --sid S --nonce N|- --from FILE --writer mod|postcompact
-# --scope main|sub|unknown [--agent ID] [--tokens B,A] [--cwd DIR] [--transcript PATH]`
+# --scope main|sub|unknown [--form native|handoff] [--agent ID] [--tokens B,A] [--cwd DIR] [--transcript PATH]`
 # line 1 `VERDICT <v> marker_line=<n|-> sentinel_from_end=<k|->`; line 2 one of
 # `Saved copy: <path>` · `EXISTS: <path> sha-match` · `EXISTS: <path> sha-differs` ·
 # `EXISTS: <path> sha-differs-trailer` (the text is the copy plus lines after the copy's own
 # end: the copy is complete) · `REFUSED: <reason>` (exit 3).
 # --from -: the text the PostCompact hook left for this nonce's after-step (a native summary the mod
 # did not find among the messages); `REFUSED: no-stash` when it left none.
+# --form: the summary's form as the caller asked for it. Without it the nonce's dispatch record says it;
+# with neither, a text that looks like Claude Code's own form is filtered as one (copies::scan_unknown).
 use strict;
 use warnings;
 use utf8;
@@ -13,7 +15,7 @@ use utf8;
 package cmd_save_copy;
 
 sub run {
-    my ($opt) = args::parse(\@_, known => [qw(sid nonce from writer scope agent tokens cwd transcript root log-dir)]);
+    my ($opt) = args::parse(\@_, known => [qw(sid nonce from writer scope form agent tokens cwd transcript root log-dir)]);
     my $sid = args::init_sid($opt);
     args::need($opt, qw(nonce from writer scope));
     my $nonce = $opt->{nonce} eq '-' ? undef : $opt->{nonce};
@@ -22,6 +24,7 @@ sub run {
     # the label before 0.1.3 names the same path: written under its new name
     $opt->{writer} = $copies::POSTCOMPACT if copies::postcompact_writer($opt->{writer});
     die "usage: --scope main|sub|unknown\n" unless $opt->{scope} =~ /^(main|sub|unknown)$/;
+    die "usage: --form native|handoff\n" if defined $opt->{form} && $opt->{form} !~ /^(native|handoff)$/;
     my $tokens;
     if (defined $opt->{tokens}) {
         die "usage: --tokens B,A\n" unless $opt->{tokens} =~ /^(\d*),(\d*)$/;
@@ -40,7 +43,8 @@ sub run {
     my $rec = defined $nonce && defined $w ? dispatch::read($w, $sid, $nonce) : undef;
     my $agent = $opt->{agent} // ($rec ? $rec->{agent_id} : undef);
     my $cwd = $opt->{cwd} // do { require Cwd; Cwd::getcwd() };
-    my $s = $rec && dispatch::is_native($rec) ? detect::scan_native($text) : detect::scan($text);
+    my $native = defined $opt->{form} ? $opt->{form} eq 'native' : $rec ? dispatch::is_native($rec) : undef;
+    my $s = !defined $native ? copies::scan_unknown($text) : $native ? detect::scan_native($text) : detect::scan($text);
     my %vc = (dispatch_nonce => $nonce);
     $vc{marker_has_record} = (defined $s->{nonce} && defined $w && -e dispatch::path($w, $sid, $s->{nonce})) ? 1 : 0 if defined $s->{nonce};
     my $r = copies::save(sid => $sid, text => $text, scan => $s, nonce => $nonce, writer => $opt->{writer}, scope => $opt->{scope},

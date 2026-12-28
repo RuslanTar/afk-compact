@@ -94,6 +94,16 @@ test('NF-U05: native: the plugin\'s own planned compaction calls $.session.compa
   expect(w.compactLines).toEqual([`${w.name}: compaction done · copy saved`])
 })
 
+test('NF-U22: the save names the summary\'s form itself, so a record nobody could write loses nothing', NATIVE, async ($, on) => {
+  const w = world(on)
+  w.replies['dispatch'] = () => ({ exitCode: 1, stdout: '' })
+  w.writeDeny = p => p.includes('/dispatch/')
+  await raiseCompact($, { trigger: 'auto' })
+  await raiseCompact($, { trigger: 'auto', agentId: AGENT })
+  expect([...w.files.keys()].filter(p => p.includes('/dispatch/'))).toEqual([])
+  expect(w.callsOf('save-copy').map(c => [w.flag(c, '--scope'), w.flag(c, '--form')])).toEqual([['main', 'native'], ['sub', 'native']])
+})
+
 test('NF-U06: native, headless: the plugin\'s /compact goes through our own hook unchanged', NATIVE, async ($, on) => {
   const w = world(on, { tokens: 450000 })
   w.interactive = false

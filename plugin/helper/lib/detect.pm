@@ -367,7 +367,7 @@ sub acuity {
 #        marker_earlier (1 = the marker's nonce belongs to an earlier dispatch)
 sub verdict {
     my ($s, %c) = @_;
-    return $s->{normalized} =~ /\S/ ? 'native' : 'unshaped' if $s->{native};
+    return $s->{normalized} =~ /\S/ && !$s->{guessed} ? 'native' : 'unshaped' if $s->{native};
     my $m = defined $s->{nonce};
     return 'stale' if $c{precomputed};
     if ($m) {

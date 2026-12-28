@@ -392,13 +392,18 @@ sub _run {
     my %disp = map { ($_->{nonce} => $_) } @disp;
     my $root_ok = rc::root_ok('handoff_root');
 
-    # A stash of a summary in Claude Code's own form: by its PostCompact meta, or its dispatch record.
-    my $native_of = sub {
-        my ($f) = @_;
-        return dispatch::is_native($disp{$1}) if $f =~ /\A([0-9a-f]{8})\.mod\.md\z/;
-        (my $side = $f) =~ s/\.md\z/.json/;
-        my $j = eval { jsonc::decode(util::read_file("$sid_dir/pending/$side") // '') };
-        return ref $j eq 'HASH' && $j->{native} ? 1 : 0;
+    # The scan of a stash's text, in the form its PostCompact meta or its dispatch record names. With none
+    # of them (the record could not be written) the text itself says it (copies::scan_unknown).
+    my $scan_of = sub {
+        my ($f, $text) = @_;
+        my $native;
+        if ($f =~ /\A([0-9a-f]{8})\.mod\.md\z/) { $native = dispatch::is_native($disp{$1}) if $disp{$1} }
+        else {
+            (my $side = $f) =~ s/\.md\z/.json/;
+            my $j = eval { jsonc::decode(util::read_file("$sid_dir/pending/$side") // '') };
+            $native = $j->{native} ? 1 : 0 if ref $j eq 'HASH' && ($j->{native} || grep { defined && $disp{$_} } @$j{qw(nonce dispatch deferred)});
+        }
+        return !defined $native ? copies::scan_unknown($text) : $native ? detect::scan_native($text) : detect::scan($text);
     };
     # The copy of this session that holds this native summary, less the lines Claude Code adds, or undef:
     # `first` when it does, else any other.
@@ -435,7 +440,7 @@ sub _run {
             my ($stem) = $f =~ /\A(.+)\.(?:post|mod)\.md\z/ or return;
             my $mrel = $st->{mism}{$stem} // $st->{mism}{ substr($stem, 0, 6) } // $st->{mism}{"n:$stem"};
             return unless defined $mrel;
-            my $s = $native_of->($f) ? detect::scan_native($text) : detect::scan($text);
+            my $s = $scan_of->($f, $text);
             _settle($n, "$sid_dir/pending/$f", { result => 'mismatch', path => rc::root() . "/$mrel", rel => $mrel,
                                                  verdict => detect::verdict($s) }, $s);
             return;
@@ -443,8 +448,8 @@ sub _run {
         # A native summary: this copy, or another of the session (two compactions that overlapped may
         # have taken each other's record), holds it less the lines Claude Code adds; else it is settled
         # as a mismatch, so no raw list of the user's messages stays behind.
-        if ($native_of->($f)) {
-            my $s = detect::scan_native($text);
+        my $s = $scan_of->($f, $text);
+        if ($s->{native}) {
             my $hold = $holder->($s, $rel);
             my $h = $hold // $rel;
             my %save = (rel => $h, path => rc::root() . "/$h", native => 1);
@@ -454,7 +459,7 @@ sub _run {
         }
         my ($csha) = copies::copy_sha(rc::root() . "/$rel");
         copies::drop_stash("$sid_dir/pending/$f", 'exists', { rel => $rel, path => rc::root() . "/$rel" })
-            if defined $csha && $csha eq sha::hex256(detect::scan($text)->{normalized});
+            if defined $csha && $csha eq sha::hex256($s->{normalized});
     };
     my $held = sub {
         my ($it) = @_;
@@ -504,7 +509,7 @@ sub _run {
             my $pn = $proven_nonce->($it, $scope, $it->{sb});
             @$it{qw(nonce dispatch join)} = ($pn, $pn, (defined $pn ? 'record' : undef));
         }
-        _save_deferred($it, $text, $scope, $agent, $proof, \%a, $left, $copied, $f, $n);
+        _save_deferred($it, $text, $scan_of->($f, $text), $scope, $agent, $proof, \%a, $left, $copied, $f, $n);
     }
 
     # 1. stashes without a copy. Not while handoff_root is refused: every
@@ -536,7 +541,7 @@ sub _run {
                 next;
             }
         }
-        my $s = $native_of->($f) ? detect::scan_native($text) : detect::scan($text);
+        my $s = $scan_of->($f, $text);
         $m{nonce} = $proven_nonce->(\%m, $p3{$id6}{p3}, $p3{$id6}{sb}) if $m{unsure} && $p3{$id6};
         my $mn = $nonce // $m{nonce} // ($m{stale} ? undef : $s->{nonce});
         # P1: the record of the nonce in the mod stash name or the summary marker
@@ -839,10 +844,9 @@ sub _native_ran {
 
 # Save a stash PostCompact deferred for want of scope proof, as P3 decided.
 sub _save_deferred {
-    my ($it, $text, $scope, $agent, $proof, $args, $left, $copied, $f, $n) = @_;
+    my ($it, $text, $s, $scope, $agent, $proof, $args, $left, $copied, $f, $n) = @_;
     my $sid = rc::sid();
     my $sid_dir = rc::sid_dir();
-    my $s = $it->{native} ? detect::scan_native($text) : detect::scan($text);
     my $mn = $it->{stale} ? undef : $it->{nonce};
     my $drec = defined $it->{dispatch} ? dispatch::read(rc::watch(), $sid, $it->{dispatch}) : undef;
     my $rec = defined $s->{nonce} ? dispatch::read(rc::watch(), $sid, $s->{nonce}) : undef;

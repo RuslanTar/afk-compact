@@ -158,6 +158,19 @@ sub _native_known {
     return defined _native_safe($title, $rest) || $title =~ /\bmessages\b/i ? 1 : 0;
 }
 
+# scan_unknown(text) -> the scan of a summary whose form nothing recorded (its dispatch record could not be
+# written): Claude Code's own when it has no marker of ours in its first lines and a heading of that form, so its
+# message list is not saved. `guessed` unless this helper's setting asks for that form too: the verdict stays unshaped.
+sub scan_unknown {
+    my ($text) = @_;
+    my $s = detect::scan($text);
+    return $s if defined $s->{nonce};
+    my $n = detect::scan_native($text);
+    return $s unless grep { _native_known($_) || (/\A\S/ && _native_marked($_) && _native_named($_)) } split /\n/, $n->{normalized};
+    $n->{guessed} = 1 unless settings::native_form(rc::settings());
+    return $n;
+}
+
 # native_text(normalized body) -> (the text a file may hold, what was left out: `list` when only the
 # user's messages were, `more` when other text went with them, `part` when no heading named them,
 # `withheld` when nothing is certain and the text is only $NATIVE_WITHHELD). Text before section 1 never counts.
