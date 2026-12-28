@@ -957,7 +957,9 @@ class Gate:
                     self.hit("link", where(line), "the link! macro ({}) is refused".format("::".join(full)))
                 name = alias or (full[-1] if full else None)
                 if name and name != "_":
-                    aliases[name] = full
+                    # self:: and super:: start here, not where the name is used
+                    own = full and full[0] in ("self", "super")
+                    aliases[name] = list(self.ref_module(full, ctx, set())) if own else full
         # extern crate
         for i, t in enumerate(toks):
             if is_i(t, "extern") and is_i(toks[i + 1] if i + 1 < len(toks) else None, "crate"):
