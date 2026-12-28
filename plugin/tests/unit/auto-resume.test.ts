@@ -4,6 +4,7 @@
 // AR-D: a pause for failed summaries or a loop is retried by itself, later each time, three times a day.
 // AR-E: `max_auto_continues_per_hour: 0` gets no continue and no request.
 // AR-F: a continue that does no work leads to no second one.
+// AR-G: no continue in another conversation or over a person. AR-H: a result the idle handoff turn noted.
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { assetText } from '../../hooks/lib/assets.gen'
@@ -609,4 +610,86 @@ test('AR-G6: an idle session: one planned compaction, one continue that finds no
   await ourTurn($, w, 0, 60000)
   await w.advance(24 * HOUR)
   expect([w.compacts.length, conts(w).length]).toEqual([1, 1])
+})
+
+// ---- H: a background result that the idle handoff turn only noted (no compaction follows that turn)
+
+const IDLE_TURN = { ...CODE, idle_handoff_turn: 'true', idle_compact: 'false' }
+
+/** An idle session's handoff turn, running: a person's turn that ended with `answer`, 49 minutes before. */
+async function idleHandoff($: Engine, w: World, answer = 'The agents are at work.'): Promise<void> {
+  w.policy = { idleCompaction: false }
+  w.rateLimits = [{ kind: 'five_hour', percentUsed: 12 }, { kind: 'seven_day', percentUsed: 30 }]
+  await w.start($)
+  await turn($, w, answer, 260000)
+  await w.advance(49 * MIN)
+  expect(w.submits.length).toBe(1)
+  await w.turnStart($, w.submits[0])
+}
+const arrive = ($: Engine, kind: string): Promise<unknown> =>
+  $.prompt.submit({ text: '<task-notification>\n<task-id>a1</task-id>\n</task-notification>', origin: { kind }, turnId: 't2', wait: false } as never)
+
+for (const answer of ['The agents are at work.', 'Shall I also update the docs?']) {
+  test(`AR-H1: a background result arrives in the idle handoff turn (the turn before ended "${answer}"): one continue right after it`, { options: IDLE_TURN }, async ($, on) => {
+    const w = new World().install(on)
+    await idleHandoff($, w, answer)
+    await arrive($, 'task-notification')
+    w.publish(w.lastHt() ?? '', PUBLISHED)
+    await w.turnEnd($, RECEIPT)
+    await w.advance(1000)
+    expect([w.compacts.length, conts(w).length]).toEqual([0, 1])
+    expect(conts(w)[0]).toContain('first act on any background result that was only noted')
+    expect(conts(w)[0]).not.toContain('was compacted')
+    expect(w.rowsOf('continue').map(r => [r.result, r.after])).toEqual([['submitted', 'handoff']])
+    await ourTurn($, w, 5, 260000, 'Handled the result.')
+    await w.advance(5 * HOUR)
+    expect(conts(w).length).toBe(1)
+  })
+}
+
+test('AR-H2: no result arrived in the idle handoff turn: no continue', { options: IDLE_TURN }, async ($, on) => {
+  const w = new World().install(on)
+  await idleHandoff($, w)
+  await w.turnEnd($, RECEIPT)
+  await w.advance(5 * HOUR)
+  expect(conts(w).length).toBe(0)
+})
+
+test('AR-H3: a person typed into the idle handoff turn that noted a result: they lead, no continue', { options: IDLE_TURN }, async ($, on) => {
+  const w = new World().install(on)
+  await idleHandoff($, w)
+  await arrive($, 'task-notification')
+  await arrive($, 'composer')
+  await w.turnEnd($, 'All yours.')
+  await w.advance(HOUR)
+  expect(conts(w).length).toBe(0)
+})
+
+test('AR-H4: Esc in the idle handoff turn that noted a result: no continue', { options: IDLE_TURN }, async ($, on) => {
+  const w = new World().install(on)
+  await idleHandoff($, w)
+  await arrive($, 'task-notification')
+  await w.turnEnd($, '', 'aborted')
+  await w.advance(HOUR)
+  expect(conts(w).length).toBe(0)
+})
+
+test('AR-H5: the result was queued and starts its own turn right after: that turn handles it, no continue', { options: IDLE_TURN }, async ($, on) => {
+  const w = new World().install(on)
+  await idleHandoff($, w)
+  await arrive($, 'task-notification')
+  await w.turnEnd($, RECEIPT)
+  await w.turnStart($, '<task-notification>\n<task-id>a1</task-id>\n</task-notification>')
+  await w.turnEnd($, 'Handled the result.')
+  await w.advance(HOUR)
+  expect(conts(w).length).toBe(0)
+})
+
+test('AR-H6: max_auto_continues_per_hour 0: the noted result waits for the person', { options: { ...IDLE_TURN, max_auto_continues_per_hour: 0 } }, async ($, on) => {
+  const w = new World().install(on)
+  await idleHandoff($, w)
+  await arrive($, 'task-notification')
+  await w.turnEnd($, RECEIPT)
+  await w.advance(HOUR)
+  expect(conts(w).length).toBe(0)
 })

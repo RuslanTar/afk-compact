@@ -35,7 +35,8 @@ export const CONT_IDLE_CALLS = 3
 
 /**
  * What a continue follows, for its text and its row: a planned compaction no nudge drove
- * (`planned`), a pause (`pause`), or a handoff turn whose compaction failed (`handoff`).
+ * (`planned`), a pause (`pause`), or a handoff turn with no compaction after it (`handoff`: its
+ * compaction failed, or a pre-idle turn noted a background result).
  */
 export type ContAfter = 'planned' | 'pause' | 'handoff'
 

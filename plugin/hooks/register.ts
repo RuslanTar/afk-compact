@@ -8,7 +8,7 @@ import { onCompact, trackNative } from './lib/compact'
 import type { LoadState } from './lib/deps'
 import { claimOwnCompact, isHuman, isOwnOrigin, newState, promptEntering, promptNotEntered, promptQueued, realDeps, refuseOwnSubmit } from './lib/deps'
 import { laneTurnEnd } from './lib/digest'
-import { countCall, limitText, onInterjection, onStep } from './lib/handoff-turn'
+import { countCall, limitText, onInterjection, onNoted, onStep } from './lib/handoff-turn'
 import { jobStart, recordJob } from './lib/jobs'
 import { randomHex } from './lib/nonce'
 import { noteDialog, personAnswered, personTyped, timeoutNote } from './lib/question'
@@ -252,6 +252,7 @@ export const register: Register = (on, options) => {
       const d = realDeps($, options, state)
       await cancelIdle(d, await d.sessionId())
     }
+    if (!own && e.turnId !== undefined && r.drop === undefined && !isHuman(kind)) onNoted(realDeps($, options, state), e.turnId)
     if (e.turnId !== undefined && e.wait !== true && (e.origin.kind === 'composer' || e.origin.kind === 'bridge')) {
       const d = realDeps($, options, state)
       await onInterjection(d, await prepare(d), e.turnId)

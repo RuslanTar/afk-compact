@@ -20,6 +20,7 @@ import { HOUR_MS, clearHalt } from './cont'
 import { storeRuntime } from './resume'
 import { IDLE_MIN_TEXT, gapSeconds, limitFields, markIdlePublished, submitDropped } from './idle'
 import type { LimitNote, UsageFields } from './limits'
+import type { ContAfter } from './pause'
 import { shadowPluginSide, shadowPrepM2, shadowPresent, shadowStartM2 } from './shadow'
 
 /** Why a cycle will not auto-continue (the `handoff-turn open --reason` values of a last cycle). */
@@ -117,6 +118,8 @@ export type HandoffTurn = {
   turnId: string | null
   startedAt: number
   interjected: boolean
+  /** A background result (any prompt not a person's) went into the turn, which only notes it. */
+  noted?: true
   /** A native compaction ran during the turn (the race); the plugin compaction is dropped. */
   race: { nonce: string; trigger: string } | null
   /** The hourly-cap stamp is written: a deferred-then-rerun turn counts once. */
@@ -475,15 +478,23 @@ export async function onInterjection(d: Deps, sid: string, turnId: string): Prom
   await log(d, sid, 'handoff_user_interjected', { ht: h.ht })
 }
 
+/** `prompt.submit` of another's prompt delivered into the running handoff turn: a background result it only notes. */
+export function onNoted(d: Deps, turnId: string): void {
+  const h = running(d)
+  if (h && h.turnId === turnId) h.noted = true
+}
+
 /** What the end of the handoff turn leaves to do. */
 export type HandoffEnd =
   /** Not a handoff-turn end, or one the user took over: the normal turn-end rules apply. */
   | { kind: 'normal' }
   /**
-   * No plugin compaction: aborted, raced, or a halt reason that gets none. `goOn`: a native
-   * compaction ran inside a pre-compaction turn that still ended well, so the work goes on after it.
+   * No plugin compaction: aborted, raced, or a halt reason that gets none. `goOn`: the work goes on
+   * all the same, and what its continue follows. A native compaction ran inside a pre-compaction
+   * turn that still ended well (`planned`), or a pre-idle turn noted a background result: nothing
+   * else would act on it (no compaction or continue follows that turn).
    */
-  | { kind: 'done'; goOn?: true }
+  | { kind: 'done'; goOn?: ContAfter }
   /**
    * One plugin compaction, exempt from cooldown (and from halt after a last cycle), `[handoff]`
    * when published.
@@ -556,7 +567,12 @@ export async function endHandoffTurn(d: Deps, sid: string, reason: string, answe
     await clearHalt(d, sid)
     return { kind: 'normal' }
   }
-  if (reason !== 'answer' || h.race !== null) return { kind: 'done', ...(reason === 'answer' && h.reason === 'precompact' ? { goOn: true as const } : {}) }
+  if (reason === 'answer' && h.reason === 'idle' && h.noted) {
+    // The result is a step that can start, also when the turn before asked the user something.
+    s.auto.asks = false
+    return { kind: 'done', goOn: h.race !== null ? 'planned' : 'handoff' }
+  }
+  if (reason !== 'answer' || h.race !== null) return { kind: 'done', ...(reason === 'answer' && h.reason === 'precompact' ? { goOn: 'planned' as const } : {}) }
   // The optional turns toast nothing (one `handoff_turn_end` row; `/status` counts them).
   if (halt === undefined) return compact ? { kind: 'compact', ht: h.ht, path: shown, reported, stats, exemptHalt: false } : { kind: 'done' }
   if (compact) {
