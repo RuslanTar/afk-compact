@@ -607,7 +607,10 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     // this step missed is only something around it: the hooks side's verdict stands.
     if (main && !native && (verdict === 'truncated' || verdict === 'unshaped')) {
       const hooks = await hooksCopy(d, a.sid, a.nonce)
-      if (hooks !== undefined && isOk(hooks.verdict) && hooks.body.trim() !== '' && `\n${text}\n`.includes('\n' + hooks.body)) verdict = hooks.verdict
+      if (hooks !== undefined && isOk(hooks.verdict) && hooks.body.trim() !== '' && `\n${text}\n`.includes('\n' + hooks.body)) {
+        verdict = hooks.verdict
+        step1 ??= step1Of(hooks.body)
+      }
     }
     if (main && p && !(await d.exists(`${p.watch}/${a.sid}/swept/${a.nonce.slice(0, 6)}`))) await sweep(d, a.sid, a.nonce)
   }

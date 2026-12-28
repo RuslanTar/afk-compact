@@ -170,6 +170,25 @@ describe('resume line (A): the block', () => {
     expect(resumedLine(b)).toBe(RESUMED ? lineFor('Resumed · step 1: `make check`') : undefined)
   })
 
+  // The mod missed the marker under head lines it does not know; the hook's copy of the same text is ok.
+  test('the mod misreads the head, the hooks side\'s copy is ok: the line takes that copy\'s Step 1', async ($, on) => {
+    const w = new World().install(on)
+    w.summaryMode = 'head-text'
+    w.resumeHere = 'Status: working\nStep 1: `make check` — for "finish it"\nGate: none\n'
+    w.atCompact = () => {
+      const n = markerNonce(w, w.compacts[w.compacts.length - 1]?.instructions) ?? ''
+      const rel = `/.claude/handoffs/r/LAB-42/compact/2026-10-21_14-05-12_5e55a001_c1-${n.slice(0, 6)}.md`
+      w.prevCopy = '~' + rel
+      w.files.set(HOME + rel, `---\nkind: compact-summary\nwriter: postcompact\nnonce: ${n}\nsession_id: ${SID_A}\nactor: main\nverdict: ok\n---\n${w.summaryBody(n, 'main')}`)
+    }
+    await w.start($)
+    await w.userTurn($)
+    await raiseCompact($, { trigger: 'auto' })
+    const b = await nextBlock($, w)
+    expect(b).not.toContain('Summary not in handoff format')
+    expect(resumedLine(b)).toBe(RESUMED ? lineFor('Resumed · step 1: `make check`') : undefined)
+  })
+
   // A headless load (`claude -p`, the Agent SDK: session.start `isInteractive`
   // false) gets no [resumed] line; a script reads its reply. 0.1.4: only with no surface (a
   // `-p` load has none, as a probe showed).
