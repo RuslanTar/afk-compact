@@ -583,7 +583,8 @@ export function optionEnv(o: PluginOptions): Record<string, string> {
  * once they are stale (staleThresholds: after a main compaction, or when recheckThresholds finds
  * another model or window), and logs, when they are not the ones logged last, `config_effective`, one `config_clamped` per clamped value, one `config_invalid` per
  * replaced value, and `triggers_off` or `trigger_disabled_small_window`. A caller while that read
- * runs (one prompt.context started without waiting: alive.ts prepare) waits for the same read.
+ * runs (one prompt.context started without waiting: alive.ts prepare) waits for the same read. A read
+ * that staleThresholds overtook is neither logged nor returned: its caller gets the newer one's.
  */
 export async function effective(d: Deps, sid: string): Promise<Effective> {
   const s = d.state
@@ -603,10 +604,10 @@ export function staleThresholds(s: Deps['state']): void {
   s.effGen++
 }
 
-/** What the thresholds were read with; an undefined field could not be read. */
-export type WindowSeen = { window?: number; model?: string; setting?: number }
+/** What the thresholds were read with; an undefined field could not be read, a null `setting` was read and is unset. */
+export type WindowSeen = { window?: number; model?: string; setting?: number | null }
 
-async function settingSeen(d: Deps): Promise<number | undefined> {
+async function settingSeen(d: Deps): Promise<number | null | undefined> {
   try {
     return await d.compactWindowSetting?.()
   } catch {
@@ -616,8 +617,8 @@ async function settingSeen(d: Deps): Promise<number | undefined> {
 
 /**
  * At a main turn's start and end: stale thresholds when the session runs another model, or Claude
- * Code reports another context window or `autoCompactWindow`, than at their read. A value that
- * cannot be read now is no change. Nothing with `native_window_tokens` set: that window is fixed.
+ * Code reports another context window or `autoCompactWindow` (or none any more), than at their read.
+ * A value that cannot be read now is no change; one read now that could not be read then is. Nothing with `native_window_tokens` set: that window is fixed.
  */
 export async function recheckThresholds(d: Deps): Promise<void> {
   const s = d.state
@@ -631,7 +632,6 @@ export async function recheckThresholds(d: Deps): Promise<void> {
   }
   const model = await d.model()
   const setting = await settingSeen(d)
-  if (was.model === undefined && model !== undefined) was.model = model
   if ((window > 0 && window !== was.window) || (model !== undefined && model !== was.model) || (setting !== undefined && setting !== was.setting)) staleThresholds(s)
 }
 
@@ -646,7 +646,7 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
   }
   // 0.1.4: an unset native_window_tokens follows the compaction window Claude Code settled
   // (the summary breakdown); without one, its autoCompactWindow setting (0.1.3).
-  let setting: number | undefined
+  let setting: number | null | undefined
   let bd: CompactWindow | undefined
   let seen: WindowSeen = {}
   if (!(d.cfg.native_window_tokens > 0)) {
@@ -660,11 +660,10 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
       bd = undefined
     }
   }
-  const eff = clamp(d.cfg, window, CLAMP, setting, bd)
-  if (s.effGen === gen) {
-    s.eff = eff
-    s.effSeen = seen
-  }
+  if (s.effGen !== gen) return effective(d, sid)
+  const eff = clamp(d.cfg, window, CLAMP, setting ?? undefined, bd)
+  s.eff = eff
+  s.effSeen = seen
   const first = s.effLogged === undefined
   const now = JSON.stringify(eff)
   if (s.effLogged === now) return eff

@@ -294,9 +294,10 @@ export interface Deps {
   /**
    * 0.1.3: the merged `autoCompactWindow` setting (the window Claude Code compacts within), read
    * with the thresholds and at a turn's start and end (config.ts recheckThresholds) while
-   * `native_window_tokens` is unset; undefined when unset, not a positive number, or the read throws.
+   * `native_window_tokens` is unset; null when it was read and is unset or not a positive number,
+   * undefined when the read throws (the setting then is not known, which is no change of it).
    */
-  compactWindowSetting?(): Promise<number | undefined>
+  compactWindowSetting?(): Promise<number | null | undefined>
   /**
    * 0.1.4: the compaction window from the `summary` context breakdown (CompactWindow), read
    * with the thresholds (config.ts effective) while `native_window_tokens` is unset;
@@ -1102,7 +1103,7 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
     async compactWindowSetting() {
       try {
         const v = await $.settings.read({ key: 'autoCompactWindow' })
-        return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined
+        return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null
       } catch {
         return undefined
       }

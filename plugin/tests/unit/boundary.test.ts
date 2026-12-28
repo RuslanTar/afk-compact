@@ -1037,17 +1037,78 @@ test('WIN-03: a compaction: read again after it; the same thresholds are logged 
   expect(breakdowns(w)).toBe(n)
 })
 
-test('WIN-04: a usage or model call that fails is no change', async ($, on) => {
+test('WIN-04: a usage, model or settings call that fails is no change', async ($, on) => {
   const w = new World().install(on)
+  w.policy = { autoCompactWindow: 800000 }
   await w.start($)
+  const fails: ((on: boolean) => void)[] = [
+    x => { w.model = x ? undefined : 'claude-test-model' },
+    x => { w.usageThrow = x },
+    x => { w.settingsThrow = x },
+  ]
+  for (const fail of fails) {
+    fail(true)
+    await w.userTurn($)
+    await w.turnEnd($)
+    fail(false)
+    await w.userTurn($)
+    await w.turnEnd($)
+    expect([breakdowns(w), w.rowsOf('config_effective').map(r => r.window)]).toEqual([1, [800000]])
+  }
+})
+
+test('WIN-05: autoCompactWindow taken away: the thresholds are read again and planned compactions are on again', async ($, on) => {
+  const w = new World().install(on)
+  w.policy = { autoCompactWindow: 200000 }
+  await w.start($)
+  w.policy = {}
+  await w.userTurn($)
+  await w.turnEnd($)
+  expect(w.rowsOf('config_effective').map(r => [r.window, r.target, r.soft_max])).toEqual([[200000, null, null], [1000000, 400000, 600000]])
+  // unset is a value of its own: no read at every turn
+  const n = breakdowns(w)
+  await w.userTurn($)
+  await w.turnEnd($)
+  expect(breakdowns(w)).toBe(n)
+})
+
+test('WIN-06: a model that could not be read with the thresholds: they are read again once it can be', async ($, on) => {
+  const w = new World().install(on)
   w.model = undefined
-  await w.userTurn($)
-  await w.turnEnd($)
-  expect(breakdowns(w)).toBe(1)
+  w.breakdown = { rawMaxTokens: 200000, autocompactSource: 'model-default', autoCompactThreshold: 167000 }
+  await w.start($)
+  expect(w.rowsOf('config_effective').map(r => r.window)).toEqual([200000])
   w.model = 'claude-test-model'
+  w.breakdown = { rawMaxTokens: 1000000, autocompactSource: 'model-default', autoCompactThreshold: 967000 }
   await w.userTurn($)
   await w.turnEnd($)
-  expect([breakdowns(w), w.rowsOf('config_effective').length]).toEqual([1, 1])
+  expect(w.rowsOf('config_effective').map(r => r.window)).toEqual([200000, 1000000])
+  const n = breakdowns(w)
+  await w.userTurn($)
+  await w.turnEnd($)
+  expect(breakdowns(w)).toBe(n)
+})
+
+test('WIN-07: a read of the thresholds that a newer one overtook is neither logged nor used', async ($, on) => {
+  const w = new World().install(on)
+  let release = (): void => {}
+  const held = new Promise<void>(r => { release = r })
+  let calls = 0
+  w.atBreakdown = () => (++calls === 2 ? held : Promise.resolve())
+  w.breakdown = { rawMaxTokens: 1000000, autocompactSource: 'model-default', autoCompactThreshold: 967000 }
+  await w.start($)
+  await raiseCompact($, { trigger: 'auto' })
+  await w.turnStart($)
+  const waiting = w.tool($)
+  await w.settle()
+  await raiseCompact($, { trigger: 'auto' })
+  await w.tool($)
+  expect([calls, w.rowsOf('config_effective').map(r => r.window)]).toEqual([3, [1000000]])
+  // the second read answers only now, with a window of its own
+  w.breakdown = { rawMaxTokens: 200000, autocompactSource: 'model-default', autoCompactThreshold: 167000 }
+  release()
+  await waiting
+  expect([calls, w.rowsOf('config_effective').map(r => r.window), w.rowsOf('trigger_disabled_small_window').length]).toEqual([3, [1000000], 0])
 })
 
 // `compacted.ms` has one definition on every path: from the dispatch record written

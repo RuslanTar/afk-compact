@@ -64,6 +64,8 @@ export class World {
    */
   breakdown: { rawMaxTokens: number; autocompactSource: string; autoCompactThreshold?: number } | undefined = undefined
   breakdownThrow = false
+  /** Every `$.session.usage()` rejects. */
+  usageThrow = false
   usageArgs: unknown[] = []
   /**
    * Awaited before a breakdown call answers: Claude Code counts the first message's context
@@ -272,6 +274,7 @@ export class World {
     on('session.usage', (_$, e) => {
       this.usageArgs.push(e)
       const asked = typeof e === 'object' && e !== null && 'breakdown' in e && e.breakdown !== undefined
+      if (this.usageThrow) throw new Error('no usage')
       const answer = () => {
         if (asked && this.breakdownThrow) throw new Error('no breakdown')
         const bd = asked && this.breakdown ? { breakdown: this.breakdown as never } : {}
