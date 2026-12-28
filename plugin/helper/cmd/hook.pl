@@ -233,14 +233,14 @@ sub on_PreCompact {
     }
     rc::emit('precompact_marker_orphan', [nonce => $d->{nonce}, trigger => $trigger]) if $d->{found};
     # A compaction that keeps Claude Code's own form (summary_form native) gets no text here either:
-    # the mod's record, on disk before this hook runs, decides; with none this helper's setting does,
-    # and a classic record says so to the hooks after it.
+    # the mod's record, on disk before this hook runs, decides; with none this helper's setting does, or
+    # the form this process's mod last kept, and a classic record says so to the hooks after it.
     my $nrec = _native_record($p);
     if ($nrec) {
         rc::emit('precompact_shaped', [nonce => $nrec->{nonce}, trigger => $trigger]);
         return ('', { instructions => $d, rec_nonce => $nrec->{nonce} });
     }
-    return _native_fallback($p, $d, $trigger) if settings::native_form(rc::settings());
+    return _native_fallback($p, $d, $trigger) if settings::native_form(rc::settings()) || _native_mod();
     # Fallback: nonce, dispatch record, assembly and print only (no checkpoint, sweep,
     # git, GSD or queue call).
     my $nonce = nonce::draw($sid);
@@ -267,8 +267,9 @@ sub on_PreCompact {
 # How old the mod's record of the compaction under way can be at its PreCompact.
 our $NATIVE_RECORD_S = 120;
 
-# _who(payload) -> the actor a hook payload names, as dispatch::of_actor reads it: undef for none
-# (the main session), else the subagent's id, or '' when only its transcript shows it is one.
+# _who(payload) -> the actor a hook payload names, as dispatch::of_actor reads it: undef for none (the
+# main session, or a subagent whose payload is written like the main session's), else the subagent's
+# id, or '' when only its transcript shows it is one.
 sub _who {
     my ($p) = @_;
     return "$p->{agent_id}" if _sub_payload($p);
@@ -288,7 +289,18 @@ sub _native_record {
     return @mod && dispatch::is_native($mod[-1]) && $mod[-1]{_epoch} >= util::now() - $NATIVE_RECORD_S ? $mod[-1] : undef;
 }
 
-# summary_form native with no record of the mod's: a classic record tagged native, nothing printed.
+# 1 when the newest record the mod of this very process wrote, for any actor and of any age, keeps
+# Claude Code's own form: the mod reads its setting once, so a compaction whose own record is missing (its
+# write failed) or old gets no text either, whatever this helper reads.
+sub _native_mod {
+    my $c = rc::claude();
+    my $w = rc::watch() // return 0;
+    return 0 unless ref $c eq 'HASH' && defined $c->{pid};
+    my ($last) = grep { dispatch::is_mod($_) && ($_->{pid} // -1) == $c->{pid} && ($_->{pid_lstart} // '') eq ($c->{lstart} // '') } reverse dispatch::all($w, rc::sid());
+    return dispatch::is_native($last);
+}
+
+# A native compaction with no record of the mod's: a classic record tagged native, nothing printed.
 sub _native_fallback {
     my ($p, $d, $trigger) = @_;
     my $sid = rc::sid();
@@ -504,15 +516,18 @@ sub _start_json { return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::o
 sub _native_start {
     my ($p, $d, $all) = @_;
     my $sid = rc::sid();
-    my %seen = map { ($_->{nonce} => 1) } grep { -e "$d/ss-seen/$_->{nonce}" } @$all;
+    # (a subagent's record older than a start waits for is not this start's either)
+    my %seen = map { ($_->{nonce} => 1) } grep { -e "$d/ss-seen/$_->{nonce}" || (defined $_->{agent_id} && $_->{_epoch} < util::now() - 600) } @$all;
     my $who = _who($p);
-    my $rec = dispatch::open_native($all, $who, done => \%seen);
+    my $o = dispatch::open_native($all, $who, done => \%seen);
+    my $rec = $o->{rec};
     return undef unless $rec || (settings::native_form(rc::settings()) && !grep { $_->{_epoch} >= util::now() - 600 } @$all);
     my $nonce = $rec ? $rec->{nonce} : nonce::draw($sid);
     return {} if $rec && !util::write_excl("$d/ss-seen/$nonce", '', 0600);
     rc::note_dispatch($rec) if $rec;
     my $pre = $rec && ($rec->{trigger} // '') eq 'precompute' ? 1 : 0;
-    return { dispatch => $nonce } if defined $who || ($rec && !$pre && ($rec->{resume_pref} // '') ne 'sessionstart');
+    # (a subagent gets no block; nor does a start that may be one's, from a record that needs no after-step)
+    return { dispatch => $nonce } if defined $who || ($rec && defined $rec->{agent_id}) || ($pre && !$o->{sure}) || ($rec && !$pre && ($rec->{resume_pref} // '') ne 'sessionstart');
     my $classic = !$rec || ($rec->{channel} // '') eq 'classic' ? 1 : 0;
     require "$_.pm" for qw(frontmatter copies);    # not among SessionStart's libraries (main.pl)
     my $mid = $rec && $rec->{midturn} || ($classic && ($rec ? $rec->{trigger} // '' : $p->{trigger} // '') eq 'auto') ? 1 : 0;

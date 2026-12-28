@@ -90,33 +90,41 @@ sub all {
 
 sub is_native { my ($r) = @_; return ref $r eq 'HASH' && ref $r->{tags} eq 'ARRAY' && grep({ $_ eq 'native' } @{ $r->{tags} }) ? 1 : 0 }
 
-# of_actor(record, who) -> 1 when the record can be that actor's. who: undef (the hook payload named
-# no subagent: the main session's record, by its null agent_id), '' (a subagent whose id is not
-# known) or an agent id.
+# of_actor(record, who) -> 1 when the record can be that actor's. who: undef (the hook payload named no
+# actor: any record can be its own), '' (a subagent whose id is not known) or an agent id.
 sub of_actor {
     my ($r, $who) = @_;
-    return defined $r->{agent_id} ? 0 : 1 unless defined $who;
+    return 1 unless defined $who;
     return defined $r->{agent_id} && ($who eq '' || $r->{agent_id} eq $who) ? 1 : 0;
 }
 
-# open_native(records oldest first, who, done => {nonce => 1}, closed => {nonce => 1}) -> the record of
-# the compaction that ended just now, when it kept Claude Code's own form, else undef. Such a summary
-# holds no marker, so the record is found by its actor: the newest of that actor's records still open
-# since the actor's last finished compaction, whatever its age (a compaction may run long); one
+# open_native(records oldest first, who, done => {nonce => 1}, closed => {nonce => 1}) -> {rec, sure, main}.
+# rec: the record of the compaction that ended just now, when it kept Claude Code's own form, else undef.
+# Such a summary holds no marker, so the record is found by its actor: the newest record still open
+# since its actor's last finished compaction, whatever its age (a compaction may run long); one
 # Claude Code precomputed for (trigger precompute, installed later with no record of its own) only
 # when there is no other. An open record of the plugin's own form is newer: undef (the marker
 # decides, as ever).
+# A payload that names no actor can be the main session's or a subagent's: Claude Code has sent a
+# subagent's with the main session's transcript and no agent id. The compaction under way always has an
+# open record, so rec is certain (sure 1) only while one actor alone has any; else it is the likeliest
+# one, and no proof of the scope. main: the main session's own record then, for when a boundary row proves it.
 sub open_native {
     my ($all, $who, %o) = @_;
-    my $pre;
+    my (%past, %open, @found);
     for my $r (reverse @$all) {
-        next unless of_actor($r, $who);
-        if ($o{done}{ $r->{nonce} }) { last if !defined $who || $who ne ''; next }
+        my $k = $r->{agent_id} // '';
+        next if $past{$k} || !of_actor($r, $who);
+        if ($o{done}{ $r->{nonce} }) { $past{$k} = 1; next }
         next if $o{closed}{ $r->{nonce} };
-        if (($r->{trigger} // '') eq 'precompute') { $pre //= $r; next }
-        return is_native($r) ? $r : undef;
+        $open{$k} = 1;
+        push @found, $r;
     }
-    return $pre && is_native($pre) ? $pre : undef;
+    my $pick = sub {
+        my ($r) = ((grep { ($_->{trigger} // '') ne 'precompute' } @_), @_);
+        return $r && is_native($r) ? $r : undef;
+    };
+    return { rec => $pick->(@found), sure => (keys %open > 1 ? 0 : 1), main => $pick->(grep { !defined $_->{agent_id} } @found) };
 }
 
 sub is_main { my ($r) = @_; return $r && !defined $r->{agent_id} && ($r->{channel} // '') =~ /^mod-(hook|self)$/ ? 1 : 0 }

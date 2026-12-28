@@ -359,12 +359,20 @@ sub build_compactions {
     my @pre = rows_of($S, 'precompact');
     my @out;
     my $find_disp = sub {
-        my ($P, $ref_t, $want_pre) = @_;
+        my ($P, $ref_t, $want_pre, $ba) = @_;
         if ($P && defined $P->{nonce_found} && $S->{disp}{ $P->{nonce_found} }) {
             return ($S->{disp}{ $P->{nonce_found} }, 'nonce');
         }
-        # a compaction that kept Claude Code's own form: core named its record, however long it ran
-        return ($S->{disp}{ $P->{rec_nonce} }, 'record') if $P && defined $P->{rec_nonce} && !ref $P->{rec_nonce} && $S->{disp}{ $P->{rec_nonce} };
+        # a compaction that kept Claude Code's own form: core named its record, however long it ran. With
+        # two under way and a payload that names no actor that is only the likeliest one: a boundary row of
+        # another actor takes that actor's newest record not joined yet, or none.
+        if (my $D = $P && defined $P->{rec_nonce} && !ref $P->{rec_nonce} ? $S->{disp}{ $P->{rec_nonce} } : undef) {
+            # (a record of the hook's own for a payload that named no actor can be any actor's)
+            my $of = sub { my ($r) = @_; return !defined $ba || ($r->{actor} // '') eq 'unknown' || ($r->{agent_id} // 'main') eq $ba ? 1 : 0 };
+            return ($D, 'record') if $of->($D);
+            my ($own) = sort { _t($b) <=> _t($a) } grep { $of->($_) && !$jd{ $_->{nonce} } && defined _t($_) && _t($_) <= ($ref_t // _t($P)) + 1 } @{ $S->{disp_list} };
+            return $own ? ($own, 'record') : (undef, undef);
+        }
         if ($P && defined _t($P)) {
             for my $Q (reverse @pre) {
                 my $qt = _t($Q) // next;
@@ -422,7 +430,7 @@ sub build_compactions {
             $D = defined $po->{n} ? $S->{disp}{ $po->{n} } : undef;
             $join = $D ? $po->{j} : undef;
         } else {
-            ($D, $join) = $find_disp->($P, $ref_t, $B && ${ $B->{precomputed} });
+            ($D, $join) = $find_disp->($P, $ref_t, $B && ${ $B->{precomputed} }, $B ? $B->{actor} : undef);
             $jd{ $D->{nonce} } = 1 if $D;
         }
         $jp{ _pkey($P) } = 1 if $P;
@@ -1276,7 +1284,10 @@ sub _session_rules {
         my $later = grep { $paired{$_} } ($i + 1 .. $#pre);
         next unless $later || $now - _t($pre[$i]) > 900;
         my $q = $pre[$i];
-        my $n = $q->{ci_nonce} // $q->{rec_nonce};
+        # A record the hook wrote itself says no more than the hook's own trigger: Claude Code runs
+        # PreCompact for a summary it only precomputes too. Only the mod's names what it is for.
+        my $rec = defined $q->{rec_nonce} && !ref $q->{rec_nonce} ? $disp->{ $q->{rec_nonce} } : undef;
+        my $n = $q->{ci_nonce} // ($rec && ($rec->{channel} // '') =~ /\Amod-/ ? $q->{rec_nonce} : undef);
         my $d = defined $n ? $disp->{$n} : undef;
         my $counts = ($q->{trigger} // '') eq 'manual' || ($d && !$excluded->($d));
         if ($counts) {

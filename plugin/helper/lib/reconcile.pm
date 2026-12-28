@@ -400,6 +400,32 @@ sub _run {
         my $j = eval { jsonc::decode(util::read_file("$sid_dir/pending/$side") // '') };
         return ref $j eq 'HASH' && $j->{native} ? 1 : 0;
     };
+    # The copy of this session that holds this native summary, less the lines Claude Code adds, or undef:
+    # `first` when it does, else any other.
+    my $holder = sub {
+        my ($s, $first) = @_;
+        my %seen;
+        my ($h) = grep { $_ ne '' && !$seen{$_}++ && copies::native_held(rc::root() . "/$_", $s) } $first // (), sort values %$copied;
+        return $h;
+    };
+    # A native summary whose scope nothing in its hook proved (PostCompact meta `unsure`, or no record
+    # at all): when the after-step it belongs to saved it, whatever record its hook took for it, the
+    # stash goes. -> 1 when it went.
+    my $drop_if_saved = sub {
+        my ($f, $text) = @_;
+        my $h = $holder->(detect::scan_native($text)) // return 0;
+        return copies::drop_stash("$sid_dir/pending/$f", 'exists', { rel => $h, path => rc::root() . "/$h", native => 1 });
+    };
+    # The nonce of the record an `unsure` summary is saved under once its boundary row (P3) proved the
+    # scope: main's own open record, or the likeliest one when it is that very subagent's; undef for
+    # none, or one a copy has already (the copy then goes by its content).
+    my $proven_nonce = sub {
+        my ($m, $scope, $sb) = @_;
+        my $g = defined $m->{deferred} ? $disp{ $m->{deferred} } : undef;
+        my $n = $scope eq 'main' ? $m->{main_nonce}
+              : $scope eq 'sub' && $g && $sb && defined $g->{agent_id} && $g->{agent_id} eq ($sb->{a} // '') ? $g->{nonce} : undef;
+        return defined $n && !exists $copied->{"n:$n"} ? $n : undef;
+    };
     # A stash whose summary a copy already holds (same normalized body) is dropped (F2-7).
     # A copy row that said mismatch (rel '') leaves the stash to be settled once.
     my $drop_if_held = sub {
@@ -419,8 +445,7 @@ sub _run {
         # as a mismatch, so no raw list of the user's messages stays behind.
         if ($native_of->($f)) {
             my $s = detect::scan_native($text);
-            my %seen;
-            my ($hold) = grep { !$seen{$_}++ && $_ ne '' && copies::native_held(rc::root() . "/$_", $s) } $rel, sort values %$copied;
+            my $hold = $holder->($s, $rel);
             my $h = $hold // $rel;
             my %save = (rel => $h, path => rc::root() . "/$h", native => 1);
             if (defined $hold) { copies::drop_stash("$sid_dir/pending/$f", 'exists', \%save) }
@@ -466,6 +491,7 @@ sub _run {
         my $rel = $held->($it);
         if (defined $rel) { $drop_if_held->($f, $rel, $text); next }
         next unless defined $text;
+        next if $it->{native} && $drop_if_saved->($f, $text);
         my ($scope, $agent, $proof);
         if (($it->{p3} // '') eq 'main') { ($scope, $proof) = ('main', 'p3-main') }
         # P3-sub: the agent only from P1 (the meta); a time match names no agent: the copy is
@@ -474,6 +500,10 @@ sub _run {
         elsif ($main_end && $subs_end && ($a{final} || $now - $it->{e} >= $SETTLE_S)) { ($scope, $proof) = ('unknown', 'none') }
         else { next }    # its boundary row may still come: the next Stop decides
         next if $sweep_waits->($scope, $f, "i:$it->{id6}", map { defined $_ && !ref $_ ? "n:$_" : () } @$it{qw(nonce dispatch deferred)});
+        if ($it->{unsure}) {
+            my $pn = $proven_nonce->($it, $scope, $it->{sb});
+            @$it{qw(nonce dispatch join)} = ($pn, $pn, (defined $pn ? 'record' : undef));
+        }
         _save_deferred($it, $text, $scope, $agent, $proof, \%a, $left, $copied, $f, $n);
     }
 
@@ -499,17 +529,19 @@ sub _run {
             my $j = defined $raw ? eval { jsonc::decode($raw) } : undef;
             %m = %$j if ref $j eq 'HASH';
             next if $m{scope_deferred};    # step 0's: saved once P3 decides
+            next if $m{unsure} && $drop_if_saved->($f, $text);
             # a deferred unmarked summary: the after-step's nonce, if it ever saved, is copied under it
-            if (!defined $m{nonce} && defined $m{deferred} && exists $copied->{"n:$m{deferred}"}) {
+            if (!$m{unsure} && !defined $m{nonce} && defined $m{deferred} && exists $copied->{"n:$m{deferred}"}) {
                 $drop_if_held->($f, $copied->{"n:$m{deferred}"}, $text);
                 next;
             }
         }
         my $s = $native_of->($f) ? detect::scan_native($text) : detect::scan($text);
+        $m{nonce} = $proven_nonce->(\%m, $p3{$id6}{p3}, $p3{$id6}{sb}) if $m{unsure} && $p3{$id6};
         my $mn = $nonce // $m{nonce} // ($m{stale} ? undef : $s->{nonce});
         # P1: the record of the nonce in the mod stash name or the summary marker
         my $p1 = defined $mn ? $disp{$mn} : undef;
-        my $drec = $p1 // (defined $m{deferred} ? $disp{ $m{deferred} } : undef);
+        my $drec = $p1 // (defined $m{deferred} && !$m{unsure} ? $disp{ $m{deferred} } : undef);
         # a deferred stash is named under its pending mod dispatch (as the after-step would
         # save it), but that dispatch is no scope proof: the scope is the stash's own, or P3's
         if (!defined $mn && $drec && dispatch::is_mod($drec)) { $mn = $drec->{nonce} }
@@ -608,7 +640,7 @@ sub _run {
     my @todo;
     for my $bd (grep { !$_->{cb} } @{ $st->{bounds} }) {
         my $it = (defined $bd->{by} && $bd->{by} ne '-') ? $pool_by{ $bd->{by} } : undef;
-        my $nn = $it ? ($it->{nonce} // $it->{dispatch} // $it->{deferred}) : undef;
+        my $nn = $it ? ($it->{unsure} ? $it->{main_nonce} : $it->{nonce} // $it->{dispatch} // $it->{deferred}) : undef;
         my ($roll) = defined $nn ? grep { ($_->{nonce} // '') eq $nn && ($_->{join} // '') ne 'reconcile' } @{ $st->{rolls_l} } : ();
         $taken{$nn} = 1 if defined $nn;
         push @todo, { bd => $bd, it => $it, nn => $nn, roll => $roll };

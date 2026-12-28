@@ -20,10 +20,11 @@ our $LATE_WINDOW_S = 600;
 sub _resolved {
     my ($sid_dir, $classic) = @_;
     my (%r, %rel);
-    for my $row (@{ rollup::rows($sid_dir) }) { $r{ $row->{nonce} } = 1 if defined $row->{nonce} }
+    for my $row (@{ rollup::rows($sid_dir) }) { $r{ $row->{nonce} } = 1 if defined $row->{nonce} && ($row->{join} // '') ne 'newest' }
     for my $row (@{ rollup::stream_rows($classic, evs => [qw(copy copy_deferred)]) }) {
         next unless ($row->{ev} // '') =~ /^(copy|copy_deferred)$/ && defined $row->{nonce};
         next if ($row->{ev} eq 'copy') && ($row->{result} // '') =~ /^failed/;
+        next if ($row->{why} // '') eq 'actor';    # the likeliest record, not a proven one: still open
         $r{ $row->{nonce} } = 1;
         push @{ $rel{ $row->{nonce} } }, $row->{rel_path}
             if $row->{ev} eq 'copy' && defined $row->{rel_path} && !ref $row->{rel_path} && $row->{rel_path} ne '';
@@ -145,22 +146,26 @@ sub run {
     # A compaction that kept Claude Code's own form (dispatch tag native) is known by its record, never
     # by a marker its summary may repeat from an earlier one: the actor's open record, else the
     # session's newest record or, with no record of this compaction at all, this helper's setting.
+    # When the payload names no actor and more than one has an open record, the newest is only the
+    # likeliest ($unsure): it proves no scope, and no save goes by it here.
     my $nset = settings::native_form(rc::settings());
-    my $nrec;
+    my ($nrec, $unsure, $nmain);
     if ($nset || grep { dispatch::is_native($_) } @all) {
-        $nrec = dispatch::open_native(\@all, ($actor_of ? $actor_of->() : undef), done => $resolved, closed => $closed);
+        my $o = dispatch::open_native(\@all, ($actor_of ? $actor_of->() : undef), done => $resolved, closed => $closed);
+        $nrec = $o->{rec};
+        ($unsure, $nmain) = (1, $o->{main}) if $nrec && !$o->{sure};
         my $near = grep { !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} } && $_->{_epoch} >= $now - $LATE_WINDOW_S } @all;
         if ($nrec || dispatch::is_native($all[-1]) || ($nset && !$near && !($rec && !$resolved->{ $rec->{nonce} }))) {
             $s = detect::scan_native($text);
             $s->{sha256} = sha::hex256($s->{normalized});
-            ($mn, $rec) = (undef, $nrec);
+            ($mn, $rec) = (undef, $unsure ? undef : $nrec);
         }
     }
 
     # A stale marker counts as no marker for the name, the dispatch and the proof (F2-2).
     my $stale = stale_marker(nonce => $mn, sha => $s->{sha256}, sid => $sid, sid_dir => $sid_dir, cwd => $cwd,
                              dispatch => $rec, resolved => $resolved, copy_rels => $copy_rels);
-    my $emn = $stale ? undef : $nrec ? $nrec->{nonce} : $mn;
+    my $emn = $stale || $unsure ? undef : $nrec ? $nrec->{nonce} : $mn;
     my $erec = $stale ? undef : $rec;
     my $id6 = copies::id6($emn, $s->{sha256});
 
@@ -174,9 +179,9 @@ sub run {
     my ($tjoin) = grep { ($_->{trigger} // '') ne 'precompute' && !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} }
                          && $_->{_epoch} >= $now - 120 && $_->{_epoch} <= $now + 5 } reverse @all;
     $tjoin = undef if $s->{native};
-    my $drec = $erec // $tjoin;
+    my $drec = $erec // $tjoin // $nrec;
     rc::note_dispatch($drec) if $drec;
-    my $join = $nrec ? 'record' : $erec ? 'nonce' : $tjoin ? 'time' : undef;
+    my $join = $unsure ? 'newest' : $nrec ? 'record' : $erec ? 'nonce' : $tjoin ? 'time' : undef;
 
     # Scope from the proofs a hook can use: P1 (the dispatch record) and P2 (s=sub). P3
     # (boundary rows) waits for the next Stop: the row is not written yet (S-21).
@@ -192,7 +197,7 @@ sub run {
     # decides: a newer classic one (a PreCompact fallback) means this compaction is the
     # classic one; a dispatch the mod logged as rejected or skipped gets no after-step.
     # A native summary goes to the after-step of its open mod record, whatever that one's age (none
-    # comes for a precomputed one: it is saved here).
+    # comes for a precomputed one: it is saved here, or by reconcile when its actor is not certain).
     my $deferred;
     if ($s->{native}) {
         $deferred = $nrec if $nrec && dispatch::is_mod($nrec) && ($nrec->{trigger} // '') ne 'precompute';
@@ -210,7 +215,8 @@ sub run {
             transcript => $tp, tokens => $tokens, precomputed => jsonc::bool($precomputed),
             ts => util::iso_ms($now), dispatch => ($drec ? $drec->{nonce} : undef), deferred => ($deferred ? $deferred->{nonce} : undef),
             scope_deferred => jsonc::bool($scope_deferred), stale => jsonc::bool($stale), marker => $mn,
-            join => $join, ($s->{native} ? (native => jsonc::true()) : ()))) . "\n", 0600);
+            join => $join, ($s->{native} ? (native => jsonc::true()) : ()),
+            ($unsure ? (unsure => jsonc::true(), main_nonce => ($nmain ? $nmain->{nonce} : undef)) : ()))) . "\n", 0600);
     };
     my %vc = (precomputed => $precomputed, scope => $scope);
     if (defined $mn) {
@@ -226,11 +232,11 @@ sub run {
 
     my ($save, $sweep);
     if ($deferred) {
-        rc::emit('copy_deferred', [nonce => $deferred->{nonce}, id6 => $id6, why => 'mod']);
+        rc::emit('copy_deferred', [nonce => $deferred->{nonce}, id6 => $id6, why => ($unsure ? 'actor' : 'mod')]);
         rc::emit('verdict', [nonce => undef, verdict => $verdict, verdict_source => 'postcompact',
                              marker_line => $s->{marker_line}, sentinel_from_end => $s->{sentinel_from_end}]);
     } elsif ($scope_deferred) {
-        rc::emit('copy_deferred', [nonce => ($drec ? $drec->{nonce} : $emn), id6 => $id6, why => 'scope']);
+        rc::emit('copy_deferred', [nonce => ($drec ? $drec->{nonce} : $emn), id6 => $id6, why => ($unsure ? 'actor' : 'scope')]);
     } else {
         my $lane = ref $cj eq 'HASH' ? $cj->{lane} : undef;
         if (!defined $lane && $scope eq 'main' && defined rc::val('queue_cmd') && rc::val('queue_cmd') ne '') {
