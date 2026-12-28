@@ -33,7 +33,7 @@ Restore work from a handoff written by `/afk-compact:handoff` or from a saved co
 - **Otherwise** (the user asked to resume; a new session; `/clear`; an explicit path): run R1–R10.
 
 **Light path: ≤3 calls before real work, no recap.**
-1. Reconcile the summary with the kept messages: they win on progress, Measured facts win on state. If the summary lacks our marker (unless `summary_form: native`), or the plugin notes it is not in handoff format, take state only from Measured facts and the kept messages.
+1. Reconcile the summary with the kept messages: they win on progress, Measured facts win on state. If the summary lacks our marker (unless a note says `facts only`), or the plugin notes it is not in handoff format, take state only from Measured facts and the kept messages.
 2. Check the last step's effect before anything unsafe to repeat when the summary marks it `[unverified]` or `MID-STEP`, or the plugin notes a mid-turn or precomputed compaction.
 3. Probe once the In-flight rows the runtime does not re-announce (workflows, teammates, Monitors, crons, remote jobs). Classify per 5c and act only as 5d's same-session column allows (R5, `self-heal.md`). Past due alone: report only.
 4. Re-check only the condition Step 1 needs, then do Step 1 under R9. If the kept messages show it done, do the next.
