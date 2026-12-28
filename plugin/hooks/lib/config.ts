@@ -627,9 +627,14 @@ export async function effective(d: Deps, sid: string): Promise<Effective> {
   return p
 }
 
-/** The next use reads the thresholds again; a read under way is not kept. */
-export function staleThresholds(s: Deps['state']): void {
+/**
+ * The next use reads the thresholds again; a read under way is not kept. `seen`: what the caller has just
+ * read, which that read goes by where its own of the same value fails: else the failure would read as a
+ * change at the next check, and so again at every one.
+ */
+export function staleThresholds(s: Deps['state'], seen: WindowSeen = {}): void {
   s.eff = undefined
+  s.effHint = seen
   s.effReading = undefined
   s.effGen++
 }
@@ -662,18 +667,25 @@ export async function recheckThresholds(d: Deps): Promise<void> {
   }
   const model = await d.model()
   const setting = await settingSeen(d, model)
-  if ((window > 0 && window !== was.window) || (model !== undefined && model !== was.model) || (setting !== undefined && setting !== was.setting)) staleThresholds(s)
+  if ((window > 0 && window !== was.window) || (model !== undefined && model !== was.model) || (setting !== undefined && setting !== was.setting)) staleThresholds(s, windowSeen(window, model, setting))
+}
+
+/** The values that could be read. */
+function windowSeen(window: number, model: string | undefined, setting: number | null | undefined): WindowSeen {
+  return { ...(window > 0 ? { window } : {}), ...(model !== undefined ? { model } : {}), ...(setting !== undefined ? { setting } : {}) }
 }
 
 async function readEffective(d: Deps, sid: string): Promise<Effective> {
   const s = d.state
   const gen = s.effGen
+  const hint = s.effHint ?? {}
   let window = 0
   try {
     window = (await d.usage()).window
   } catch {
     window = 0
   }
+  if (!(window > 0)) window = hint.window ?? 0
   // 0.1.4: an unset native_window_tokens follows the compaction window Claude Code settled
   // (the summary breakdown); without one, its autoCompactWindow setting (0.1.3).
   let setting: number | null | undefined
@@ -681,9 +693,11 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
   let seen: WindowSeen = {}
   if (!(d.cfg.native_window_tokens > 0)) {
     // Before the breakdown, so a change during that call shows at the next check.
-    const model = await d.model()
+    const model = (await d.model()) ?? hint.model
     setting = await settingSeen(d, model)
-    seen = { ...(window > 0 ? { window } : {}), ...(model !== undefined ? { model } : {}), ...(setting !== undefined ? { setting } : {}) }
+    // (the setting hangs on the model: another one's is not this one's)
+    if (setting === undefined && model === hint.model) setting = hint.setting
+    seen = windowSeen(window, model, setting)
     try {
       bd = await d.compactWindow?.()
     } catch {

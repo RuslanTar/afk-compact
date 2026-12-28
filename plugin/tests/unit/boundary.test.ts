@@ -1182,6 +1182,29 @@ test('WIN-10: thresholds overtaken while they are logged: the rows stay in order
   expect(w.rowsOf('config_effective').map(r => r.window)).toEqual([1000000, 400000, 1000000])
 })
 
+test('WIN-11: a value the check at the turn start has read is used when the refresh cannot read it, and is no change at the next check', async ($, on) => {
+  const w = new World().install(on)
+  await w.start($)
+  const fails: [() => void, (x: boolean) => void, number][] = [
+    [() => { w.policy = { autoCompactWindow: 400000 } }, x => { w.settingsThrow = x }, 400000],
+    [() => { w.model = 'claude-other-model'; w.policy = own(500000, 'claude-other-model') }, x => { w.model = x ? undefined : 'claude-other-model' }, 500000],
+    [() => { w.policy = {}; w.window = 800000 }, x => { w.usageThrow = x }, 800000],
+  ]
+  for (const [change, fail, window] of fails) {
+    change()
+    await w.turnStart($)
+    fail(true)
+    await w.tool($)
+    expect(w.rowsOf('config_effective').at(-1)?.window).toBe(window)
+    fail(false)
+    const n = breakdowns(w)
+    await w.turnEnd($)
+    await w.turnStart($)
+    await w.turnEnd($)
+    expect(breakdowns(w)).toBe(n)
+  }
+})
+
 // `compacted.ms` has one definition on every path: from the dispatch record written
 // (or reused) to the compaction's answer, as on the mod-hook path.
 test('A dispatch write that takes 250 ms is not in compacted.ms, on the mod-self path as on the mod-hook path', { options: { precompact_turn: 'false' } }, async ($, on) => {

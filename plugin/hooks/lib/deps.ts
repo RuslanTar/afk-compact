@@ -384,6 +384,8 @@ export type LoadState = {
   effPublish?: Promise<void>
   /** The window, model and setting the thresholds were read with (config.ts recheckThresholds). */
   effSeen?: WindowSeen
+  /** What the check that made the thresholds stale had just read, for the read that follows (config.ts staleThresholds). */
+  effHint?: WindowSeen
   /** The thresholds logged last: the same ones are not logged again. */
   effLogged?: string
   ident: { pid: number | null; pid_lstart: string | null; watch?: string | null; restart?: RestartSetting; restartReports?: RestartReport[] } | undefined
