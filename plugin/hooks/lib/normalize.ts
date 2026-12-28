@@ -20,6 +20,40 @@ const ANALYSIS_OPEN = '<analysis>'
 const ANALYSIS_CLOSE = '</analysis>'
 const REMINDER_OPEN = '<system-reminder>'
 const REMINDER_CLOSE = '</system-reminder>'
+/** The marker's opening bracket, as an escape (detect.ts OPEN: no literal marker shape in code). */
+const BRACKET = '\u27ea'
+/** A self-closing tag alone on its line: how Claude Code opens a note of its own around a summary. */
+const NOTE_TAG = /^<[A-Za-z][A-Za-z0-9_-]*(?:[ \t][^<>]*)?\/>[ \t]*$/
+
+/** A line that opens one of Claude Code's own notes around a summary (NOTE_TAG), whatever the tag's name. */
+export function isNoteTag(line: string): boolean {
+  return NOTE_TAG.test(line)
+}
+
+/** A line the head may go on with after a note: another head part, or the marker. */
+function headPart(line: string): boolean {
+  const t = line.trim()
+  return line.startsWith(CONTINUED) || t.startsWith(TOOLS_OPEN) || t.startsWith(ANALYSIS_OPEN) || t.startsWith(REMINDER_OPEN) ||
+    t === 'Summary:' || line.startsWith(SUMMARY_OPEN) || line.startsWith(BRACKET)
+}
+
+/**
+ * The index after the run of Claude Code's notes at `i` (each a NOTE_TAG line and the one line of
+ * text under it, blank lines between them) when a head part or the marker follows it, else `i`: a tag
+ * line the summary itself starts with stays body.
+ */
+function skipNotes(all: readonly string[], i: number): number {
+  let k = i
+  for (;;) {
+    while (k < all.length && (all[k] ?? '').trim() === '') k++
+    const line = all[k]
+    if (line === undefined) return i
+    if (!isNoteTag(line)) return k > i && headPart(line) ? k : i
+    k++
+    const note = all[k]
+    if (note !== undefined && note.trim() !== '' && !isNoteTag(note) && !headPart(note)) k++
+  }
+}
 
 /**
  * Strips the summary header parts, repeated at the top until none applies (blank
@@ -28,7 +62,9 @@ const REMINDER_CLOSE = '</system-reminder>'
  * closing tag (the summarizer's scratch text, which a PostCompact `compact_summary` of Claude Code
  * 2.1.309 keeps before `<summary>`; an unclosed one is body, not header), a `<system-reminder>`
  * block through its closing tag (the installed message of Claude Code 2.1.311 wraps the tools-used
- * block in it; an unclosed one is body, not header), a `Summary:` line, and the
+ * block in it; an unclosed one is body, not header), in an installed message a note of Claude
+ * Code's own before or after its first line (skipNotes; 2.1.312, and 2.1.346 on the inner place), a
+ * `Summary:` line, and the
  * `<summary>` tag (text after the tag on its line is body). The body ends before the first line
  * holding `</summary>` (text before the tag on that line is body); one listed installed-message
  * trailer (`copy_trailers`, line patterns) is cut when no close tag ended the body; trailing blank lines are trimmed. The normalized body is the
@@ -43,13 +79,23 @@ const REMINDER_CLOSE = '</system-reminder>'
  */
 export function strip(raw: string, trailers: readonly string[] = [], sentinel?: RegExp): Stripped {
   const all = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
-  let i = 0
+  // Notes are read as head parts only in an installed message, up to its `Summary:` line or
+  // `<summary>` tag: Claude Code writes none in the text a PostCompact hook gets.
+  const first = skipNotes(all, 0)
+  let i = (all[first] ?? '').startsWith(CONTINUED) ? first : 0
+  let installed = false
   while (i < all.length) {
     const line = all[i] ?? ''
     const t = line.trim()
     if (t === '') i++
-    else if (line.startsWith(CONTINUED)) i++
-    else if (t.startsWith(TOOLS_OPEN)) {
+    else if (line.startsWith(CONTINUED)) {
+      installed = true
+      i++
+    } else if (installed && isNoteTag(line)) {
+      const k = skipNotes(all, i)
+      if (k === i) break
+      i = k
+    } else if (t.startsWith(TOOLS_OPEN)) {
       while (i < all.length && !(all[i] ?? '').includes(TOOLS_CLOSE)) i++
       i++
     } else if (t.startsWith(ANALYSIS_OPEN)) {
@@ -62,8 +108,11 @@ export function strip(raw: string, trailers: readonly string[] = [], sentinel?: 
       while (j < all.length && !(all[j] ?? '').includes(REMINDER_CLOSE)) j++
       if (j >= all.length) break
       i = j + 1
-    } else if (t === 'Summary:') i++
-    else if (line.startsWith(SUMMARY_OPEN)) {
+    } else if (t === 'Summary:') {
+      installed = false
+      i++
+    } else if (line.startsWith(SUMMARY_OPEN)) {
+      installed = false
       const rest = line.slice(SUMMARY_OPEN.length)
       if (rest.trim() !== '') {
         all[i] = rest

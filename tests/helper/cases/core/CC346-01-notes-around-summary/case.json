@@ -1,0 +1,192 @@
+{
+ "id": "CC346-01 (Claude Code 2.1.346 notes around a summary)",
+ "needs": [
+  "fixture:summaries/cc346/expected.tsv"
+ ],
+ "note": "Claude Code 2.1.346 and later add more lines after an installed summary's closing line than the plugin knew (a tag line with its sentence, on some a line on tools), so a complete summary read truncated; a note can stand before the summary too, and moved the marker out of its window. The detector now ends a summary at its own closing line, whatever follows (the table: also quoted closing lines, real cuts, another nonce). The pair: PostCompact saves the copy, then the mod's save-copy of the installed form prints VERDICT ok-trailer and EXISTS sha-differs-trailer, with no mismatch kept. Without a PostCompact copy the mod's own save keeps every line after the closing line that is not a known trailer, the model's own among them",
+ "now": "2026-10-27T09:15:38+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "lib": "detect_tsv",
+   "args": {
+    "tsv": "summaries/cc346/expected.tsv"
+   }
+  },
+  {
+   "name": "PostCompact saves the copy",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "dispatch": {
+      "nonce": "1a2b3c4d",
+      "actor": "main",
+      "channel": "mod-self",
+      "trigger": "manual",
+      "age_s": 20
+     }
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "age_s": 120
+       }
+      },
+      {
+       "boundary": {
+        "age_s": 5
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "<summary>\n⟪{{plugin}} v1 n=1a2b3c4d s=main⟫\n# LAB-123 — retry worker drains, one flaky spec open\n## Resume here\nStatus: active · State: retry worker implemented, one flaky spec left (checkpoint: clean)\nStep 1: `bin/test spec/workers/retry_worker_spec.rb:42` — for \"make the retry worker drain the queue\"\nGate: none · Don't: re-run the full suite before the flaky spec is fixed\nLive: nothing running known (not checked)\n## User constraints\nU-1 \"keep the public API of RetryWorker unchanged\" — scope lib/retry_worker.rb; ask: open\nU-2 \"no new gems\" — scope Gemfile; ask: done\n## Decisions and do-not-re-raise\nD-1 exponential backoff capped at 5 tries — because the upstream rate limit resets in 60 s (user)\nD-2 the job stays idempotent by request id — because duplicates were seen in staging (agent)\nX-1 rejected a global mutex — it serialised unrelated queues\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nQ-1 drop the legacy retry flag now or next release · blocks nothing · options now, next · recommendation next · raised by agent · unasked\n## Location\nworktree example-repo, branch feature/LAB-123-retry, cwd example-repo\n## Work done and findings\nRetryWorker backoff: implemented — lib/retry_worker.rb#perform; tests: 41 pass, 1 flaky, `bin/test spec/workers`\nFinding: the flaky spec depends on wall-clock rounding — spec/workers/retry_worker_spec.rb:42\n## Evidence\nVolatile: none\n## Next steps\n1. `bin/test spec/workers/retry_worker_spec.rb:42` — done when it passes 5 runs in a row\n⟪/{{plugin}} n=1a2b3c4d⟫\n</summary>\n"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c1-1a2b3c.md",
+      "count": 1
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "result": "saved",
+       "writer": "postcompact"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "mod after-step: the installed 2.1.346 form is the copy plus lines after its closing line",
+   "setup": [
+    {
+     "copy": "summaries/cc346/03-installed-note-before-first-line.txt",
+     "to": "$WATCH/$SID/pending/1a2b3c4d.mod.md",
+     "subst": true
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "1a2b3c4d",
+    "--from",
+    "$WATCH/$SID/pending/1a2b3c4d.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--tokens",
+    "612000,41000",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "^VERDICT ok-trailer marker_line=1 sentinel_from_end=5\\nEXISTS: .*_c1-1a2b3c\\.md sha-differs-trailer\\n$",
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*.md",
+      "count": 1
+     },
+     {
+      "path": "$WATCH/$SID/pending/*.mismatch.*",
+      "count": 0
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 2
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "fields": {
+       "result": "mismatch",
+       "writer": "mod",
+       "trailer": true
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "stash_kept",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "no PostCompact copy: the mod saves the summary with the text after its closing line",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "2b3c4d5e",
+      "actor": "main",
+      "channel": "mod-self",
+      "trigger": "manual",
+      "age_s": 10
+     }
+    },
+    {
+     "write": "$WATCH/$SID/pending/2b3c4d5e.mod.md",
+     "text": "This session is being continued from a previous conversation.\n\nSummary:\n⟪$BRAND v1 n=2b3c4d5e s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=2b3c4d5e⟫\n\nA last word from the summarizer: seed 4242.\nIt has two lines.\n\n<remote-control-device-report/>\nThe summarized conversation included text marked as coming from another device.\n\nIf you need specific details from before compaction (like exact code snippets), read the full transcript at: /tmp/t.jsonl\n"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "2b3c4d5e",
+    "--from",
+    "$WATCH/$SID/pending/2b3c4d5e.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--tokens",
+    "612000,41000",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "^VERDICT ok-trailer marker_line=1 sentinel_from_end=5\\nSaved copy: .*-2b3c4d\\.md\\n$",
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-2b3c4d.md",
+      "count": 1,
+      "contains": [
+       "⟪/$BRAND n=2b3c4d5e⟫\n\nA last word from the summarizer: seed 4242.\nIt has two lines.\n"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

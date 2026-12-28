@@ -233,7 +233,7 @@ export type SaveResult = {
   verdict: string | null
   marker_line: number | null
   sentinel_from_end: number | null
-  /** `exists-trailer`: the copy exists and the text differs from it only by Claude Code's trailer after the sentinel. */
+  /** `exists-trailer`: the copy exists and the text is that copy plus lines after the copy's own end. */
   kind: 'saved' | 'exists-match' | 'exists-differs' | 'exists-trailer' | 'refused' | 'failed'
   path: string | null
   reason: string | null

@@ -3,7 +3,7 @@
 // them for the run-time plugin name; otherwise (no block yet, or another name, as in tests) the
 // grammar is the marker grammar with the run-time name.
 import { SPEC } from './spec.gen'
-import { strip } from './normalize'
+import { isNoteTag, strip } from './normalize'
 import { sha256 } from './normalize'
 
 export type Verdict = 'stale' | 'scope-leak' | 'unshaped' | 'ok-unclosed' | 'truncated' | 'ok-trailer' | 'ok'
@@ -140,18 +140,20 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
       scopeMissing = true
     }
   }
+  // The summary's own closing line (the marker's nonce) counts wherever it stands: Claude Code adds
+  // lines after it, more of them with each version. Only without one is another sentinel looked
+  // for, in the last 3 non-blank lines (reported, never a complete summary).
+  const closedAt = nonce === null || markerLine === null ? null : closingLine(lines, nonce, markerLine, g.sentinel)
   let sentinelFromEnd: number | null = null
-  let sentinelNonce: string | null = null
   let sentinelAt: number | null = null
   let k = 0
-  for (let i = lines.length - 1; i >= 0 && k < 3; i--) {
+  for (let i = lines.length - 1; i >= 0 && (closedAt !== null || k < 3); i--) {
     const line = lines[i] ?? ''
     if (line.trim() === '') continue
     k++
-    const m = g.sentinel.exec(line)
-    if (m) {
+    const m = closedAt === null ? g.sentinel.exec(line.trimEnd()) : null
+    if (i === closedAt || (m && m[1] !== nonce)) {
       sentinelFromEnd = k
-      sentinelNonce = m[1] ?? null
       sentinelAt = i
       break
     }
@@ -177,8 +179,8 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
     if (ctx.scope === 'sub' && (scope === 'main' || hasResumeHeading())) return 'scope-leak'
     if (ctx.scope === 'main' && scope === 'sub') return 'scope-leak'
     if (nonce === null) return 'unshaped'
-    if (sentinelFromEnd === null || sentinelNonce !== nonce) return unclosed(lines, scope, g.sentinel) ? 'ok-unclosed' : 'truncated'
-    if (sentinelFromEnd > 1) return 'ok-trailer'
+    if (closedAt === null) return unclosed(lines, scope, g.sentinel) ? 'ok-unclosed' : 'truncated'
+    if (sentinelFromEnd !== 1) return 'ok-trailer'
     return 'ok'
   }
 
@@ -188,15 +190,73 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
   }
 }
 
+const FENCE = /^[ \t]*(?:```|~~~)/
+
+/**
+ * The index of the summary's own closing line, or null: the last line after the marker in the
+ * sentinel grammar with the marker's nonce that ends the body. What follows it is not judged, so
+ * nothing Claude Code or the model adds there makes a complete summary read as cut. A copy of the
+ * line quoted inside the body is not its end: a section heading of the spec follows it, or it is a
+ * quote in a code fence that closes after it (quotedInFence). detect.pm `closing_line` and
+ * tools/fixtures-gen read the same.
+ */
+export function closingLine(lines: readonly string[], nonce: string, markerLine: number, sentinel: RegExp): number | null {
+  const heads = [...specStrings('sections_main'), ...specStrings('sections_subagent')]
+  let fenceAfter = false
+  for (let i = lines.length - 1; i >= markerLine; i--) {
+    const line = lines[i] ?? ''
+    if (heads.some(h => line.startsWith(h))) return null
+    if (FENCE.test(line)) fenceAfter = true
+    if (sentinel.exec(line.trimEnd())?.[1] !== nonce) continue
+    const fences = lines.slice(markerLine, i).filter(l => FENCE.test(l)).length
+    if (!fenceAfter || fences % 2 === 0 || !quotedInFence(lines, markerLine, i, heads)) return i
+  }
+  return null
+}
+
+/**
+ * True when the closing line at `at`, in a code fence that closes after it, is only a quote: text of
+ * the summary's own follows (past the fence's end; not a line Claude Code adds), or the sections
+ * `unclosed_required` lists, for neither form, are complete before it. A heading in a fence is quoted
+ * too and does not count; a fence opened before the first heading holds the whole summary, so its
+ * headings do. Otherwise the model put its own closing line in a fence.
+ */
+function quotedInFence(lines: readonly string[], markerLine: number, at: number, heads: readonly string[]): boolean {
+  const isHead = (l: string): boolean => heads.some(h => l.startsWith(h))
+  const after = lines.slice(at + 1).filter(l => l.trim() !== '')
+  const next = FENCE.test(after[0] ?? '') ? after[1] : after[0]
+  if (next !== undefined && !engineLine(next)) return true
+  const body = lines.slice(markerLine, at)
+  const first = body.findIndex(isHead)
+  if (first < 0) return true
+  let fenced = false
+  const own = body.slice(first).filter(l => {
+    if (!FENCE.test(l)) return !fenced || !isHead(l)
+    fenced = !fenced
+    return false
+  })
+  return !sectionsComplete(own, 'main') && !sectionsComplete(own, 'sub')
+}
+
+/** A line Claude Code adds after a summary: a note's tag line or a listed trailer. */
+function engineLine(line: string): boolean {
+  return isNoteTag(line) || specStrings('copy_trailers').some(t => new RegExp(t).test(line))
+}
+
 /**
  * 0.1.3: true when no body line is in the sentinel grammar (any nonce) and the body holds every
  * section the spec's `unclosed_required` lists for the marker's scope (sub, else main), in that
- * order, with text under the last (or after a colon on its heading line, `## Next steps: 1. ...`): a
+ * order, with text of its own under the last, not a line Claude Code adds after a summary (or text
+ * after a colon on its heading line, `## Next steps: 1. ...`): a
  * summary complete but for its closing line (3 of 77 saved summaries, each complete through Next
  * steps). detect.pm `unclosed` and tools/fixtures-gen read the same.
  */
 export function unclosed(lines: readonly string[], scope: Scope | null, sentinel: RegExp): boolean {
-  if (lines.some(l => sentinel.test(l.trimEnd()))) return false
+  return !lines.some(l => sentinel.test(l.trimEnd())) && sectionsComplete(lines, scope)
+}
+
+/** The sections part of `unclosed`: every required one there, in order, with text of its own under the last. */
+function sectionsComplete(lines: readonly string[], scope: Scope | null): boolean {
   const req = specValue('unclosed_required') as Record<string, unknown> | undefined
   const heads = req !== undefined && req !== null && typeof req === 'object' ? req[scope === 'sub' ? 'sub' : 'main'] : undefined
   if (!Array.isArray(heads) || heads.length === 0) return false
@@ -208,7 +268,8 @@ export function unclosed(lines: readonly string[], scope: Scope | null, sentinel
     j++
   }
   if (/:\s*\S/.test((lines[j - 1] ?? '').slice((heads[heads.length - 1] as string).length))) return true
-  return lines.slice(j).some(l => l.trim() !== '')
+  const first = lines.slice(j).find(l => l.trim() !== '')
+  return first !== undefined && !engineLine(first)
 }
 
 /** A verdict readers treat as ok. */

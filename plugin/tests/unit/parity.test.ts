@@ -114,6 +114,30 @@ describe('CC311-01 2.1.311 summaries: TS detector vs summaries/cc311', () => {
   })
 })
 
+// Claude Code 2.1.346 to 2.1.358: notes (a tag line and its text) before a summary and after its
+// closing line, and one more closing sentence. A summary ends at its own closing line, whatever
+// follows, in a code fence too; a closing line quoted in the body, a cut body and another nonce stay truncated. The Perl
+// detector reads the same table (CC346-01).
+describe('CC346-01 2.1.346 notes around a summary: TS detector vs summaries/cc346', () => {
+  test('every entry gives its tuple; the installed forms are the PostCompact body plus lines after it; nothing is lost', () => {
+    const g = CORPUS_GEN as unknown as Record<string, unknown>
+    const cc = g['CORPUS_CC346'] as { file: string; text: string; verdict: string; marker_line: number | null; sentinel_from_end: number | null; nonce: string | null; scope: string | null; normalized_sha256: string }[] | undefined
+    expect(cc?.length).toBe(20)
+    const got = new Map((cc ?? []).map(c => [c.file.slice(0, 2), detectSummary(c.text, BRAND.name, { dispatchNonce: c.nonce ?? undefined, scope: c.scope === 'sub' ? 'sub' : 'main' })]))
+    for (const c of cc ?? []) {
+      const r = got.get(c.file.slice(0, 2))
+      expect({ file: c.file, verdict: r?.verdict, marker_line: r?.marker_line, sentinel_from_end: r?.sentinel_from_end, sha: r?.sha256 })
+        .toEqual({ file: c.file, verdict: c.verdict, marker_line: c.marker_line, sentinel_from_end: c.sentinel_from_end, sha: c.normalized_sha256 })
+    }
+    expect((cc ?? []).map(c => c.verdict)).toEqual([...Array<string>(4).fill('ok-trailer'), 'ok', 'ok-trailer', 'ok-trailer', ...Array<string>(6).fill('truncated'), 'ok', ...Array<string>(4).fill('ok-trailer'), 'truncated', 'truncated'])
+    const post = got.get('05')?.normalized ?? ''
+    for (const n of ['01', '02', '03', '04']) expect(got.get(n)?.normalized.startsWith(post)).toBe(true)
+    expect(got.get('06')?.normalized.startsWith(post)).toBe(true)
+    expect(got.get('06')?.normalized.endsWith('\n- `bin/test --seed 4242`\nEnd of the note.\n')).toBe(true)
+    for (const n of ['14', '15']) expect(got.get(n)?.normalized.startsWith('<retry-worker/>\nThe line above names the component.\n')).toBe(true)
+  })
+})
+
 // 0.1.3 ok-unclosed (UNCL-01): no closing line; complete main (optional sections left out) and sub
 // bodies read ok-unclosed, an ok verdict; cut inside the body, an empty last section or the main
 // sections out of order stay truncated. The Perl detector reads the same table (UNCL-01).

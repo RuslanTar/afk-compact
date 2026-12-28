@@ -638,6 +638,35 @@ test('halt mode survives a reload (halt.json) until a user-typed turn clears it'
   expect(w.rowsOf('halt').map(r => r.active)).toEqual([false])
 })
 
+// Before 0.1.25 a complete summary read truncated when Claude Code added more lines after it than the
+// plugin knew; two in a row halted the session, and an unattended one had nobody to clear it.
+const HALT_SINCE = '2026-10-21T14:00:10+03:00'
+const roll = (ts: string, verdict: string, more: Record<string, unknown> = {}) =>
+  JSON.stringify({ ev: 'compaction', ts, actor: 'main', verdict, verdict_source: 'postcompact', ...more }) + '\n'
+const HALTED: { name: string; reason?: string; since?: string; rows?: string; lifted: boolean }[] = [
+  { name: 'the PostCompact hook read the halt\'s summary as ok', rows: roll('2026-10-21T13:30:00.000+03:00', 'truncated') + roll('2026-10-21T14:00:10.400+03:00', 'ok'), lifted: true },
+  { name: 'the hook read it as truncated too', rows: roll('2026-10-21T13:30:00.000+03:00', 'ok') + roll('2026-10-21T14:00:05.000+03:00', 'truncated'), lifted: false },
+  { name: 'a good summary after a real halt', rows: roll('2026-10-21T14:00:05.000+03:00', 'truncated') + roll('2026-10-21T15:00:00.000+03:00', 'ok'), lifted: false },
+  { name: 'only an older compaction\'s row', rows: roll('2026-10-21T13:30:00.000+03:00', 'ok'), lifted: false },
+  { name: 'a subagent\'s row', rows: roll('2026-10-21T14:00:05.000+03:00', 'ok', { actor: 'a1b2c3d4e5f600001' }), lifted: false },
+  { name: 'no row', lifted: false },
+  { name: 'another reason', reason: 'thrash', rows: roll('2026-10-21T14:00:05.000+03:00', 'ok'), lifted: false },
+]
+for (const c of HALTED) {
+  test(`CC346-03: a saved halt (${c.reason ?? '2-nonok'}), ${c.name}: ${c.lifted ? 'lifted at load, with its row' : 'stays'}`, async ($, on) => {
+    const w = new World().install(on)
+    w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: c.reason ?? '2-nonok', since: HALT_SINCE }))
+    if (c.rows !== undefined) w.files.set(`${WATCH}/${SID_A}/compactions.jsonl`, c.rows + '{"ev":"compaction","cut')
+    await w.start($)
+    expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual(c.lifted ? [['2-nonok', false]] : [])
+    expect(w.files.get(`${WATCH}/${SID_A}/halt.json`)).toContain(`"active":${String(!c.lifted)}`)
+    w.tokens = 410000
+    await w.userTurn($, 'Background task finished.', 'task-notification')
+    await w.turnEnd($)
+    expect(w.rowsOf('skip').filter(r => r.why === 'halt').length).toBe(c.lifted ? 0 : 1)
+  })
+}
+
 /**
  * Halt on, a task notification's turn running: a prompt of `origin` is queued over it (typed
  * mid-turn, `turnId` set) and starts its own turn after it ends (seen in a real session).

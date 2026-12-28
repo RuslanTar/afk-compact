@@ -63,7 +63,9 @@ our $V = 1;
 
 sub sum0 { my $t = 0; $t += $_ for @_; return $t }
 
-sub deadline_ms { return $DEADLINE_MS }
+# Test seam (STORE_TEST_MODE only): STORE_TEST_RULINGS_DEADLINE_MS widens the deadline, never narrows it (util::wide_ms),
+# for a case whose subject is what the pages say, not how long they took (RP-21, RP-197a, RP-197b).
+sub deadline_ms { return util::wide_ms('STORE_TEST_RULINGS_DEADLINE_MS', $DEADLINE_MS) }
 sub ss_pages { return $SS_PAGES }
 sub page_max { return $PAGE_MAX }
 

@@ -1,0 +1,28 @@
+{
+ "id": "RP-197b",
+ "note": "The rulings pages' deadline (2,000 ms) and the Stop's delivery check (600 ms) have a test seam each (util::wide_ms), for cases whose subject is what the pages say on a loaded host (RP-21). In a plugin copy without the test-stage marker, as installed, they do nothing even with STORE_TEST_MODE=1.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "test_stage": false,
+ "steps": [
+  {
+   "name": "no marker, STORE_TEST_MODE=1: the shipped values",
+   "exec": [
+    "/usr/bin/perl",
+    "-I$PLUGIN/helper/lib",
+    "-e",
+    "require util; require rulingspages; print 'deadline ', rulingspages::deadline_ms(), ' stop ', util::wide_ms('STORE_TEST_RULINGS_STOP_MS', 600), qq(\\n)"
+   ],
+   "env": {
+    "STORE_TEST_RULINGS_DEADLINE_MS": "30000",
+    "STORE_TEST_RULINGS_STOP_MS": "20000"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^deadline 2000 stop 600$"
+    ]
+   }
+  }
+ ]
+}
