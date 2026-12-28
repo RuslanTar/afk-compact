@@ -317,14 +317,17 @@ sub _surely_main {
 }
 
 # The text native-plus adds to Claude Code's own request, which Claude Code puts after a typed note:
-# assets/summary-instruction.txt as it is, with one line more when the user typed a note. A file that
+# assets/summary-instruction.txt as it is. When the user typed a note, the sentence that gives it priority
+# (the spec's `plus_note`) comes first, or with its `leave_out` on nothing is added at all. A file that
 # cannot be read gives '': a plain native compaction, never the plugin's own form.
-our $NOTE_WINS = "A user's /compact note above wins over this.\n";
 sub _plus_text {
     my ($p, $trigger) = @_;
     my $text = eval { assemble::text('summary-instruction') } // return '';
     my $ci = $p->{custom_instructions};
-    return $text . ($trigger eq 'manual' && defined $ci && !ref $ci && $ci =~ /\S/ ? $NOTE_WINS : '');
+    return $text unless $trigger eq 'manual' && defined $ci && !ref $ci && $ci =~ /\S/;
+    my $n = eval { spec::get('plus_note') };
+    return '' unless ref $n eq 'HASH' && defined $n->{first} && "$n->{leave_out}" eq 'false';
+    return "$n->{first}\n$text";
 }
 
 # The newest record the mod of this very process wrote, or undef; `main`: the main session's newest.

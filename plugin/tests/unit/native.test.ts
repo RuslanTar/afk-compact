@@ -6,7 +6,7 @@ import { withText } from '../../hooks/lib/compact'
 import { nativeForm, parseOptions, plusForm } from '../../hooks/lib/config'
 import { HANDOFF_WORDS } from '../../hooks/lib/nudge'
 import { continueLine } from '../../hooks/lib/cont'
-import { detectSummary, isHealthy, isOk, markerText } from '../../hooks/lib/detect'
+import { detectSummary, isHealthy, isOk, markerText, specValue } from '../../hooks/lib/detect'
 import { FACTS_MAX, FACT_MIDTURN, NO_FACTS, factsBlock } from '../../hooks/lib/resume'
 import { assetText } from '../../hooks/lib/assets.gen'
 import { PLUS_CHAIN } from './_gen/helper-replies.gen'
@@ -380,6 +380,12 @@ test('NF-U20: a native compaction while the automation is paused: a job\'s resul
 })
 
 const PLUS = { options: { summary_form: 'native-plus' } }
+const PLUS_NOTE = specValue('plus_note') as { first: string; leave_out: boolean }
+
+test('NF-U24: the added instruction with a typed note: the note has priority by a sentence before the instruction; leaving the instruction out is there, and off', () => {
+  expect(PLUS_NOTE.first).toMatch(/note above .* has priority: .* instruction below differ, follow the note/)
+  expect(PLUS_NOTE.leave_out).toBe(false)
+})
 
 test('NF-U19: native-plus: read in any case, native for every step of the mod, never with rulings_pages on; plusForm tells it from native', () => {
   for (const v of ['native-plus', ' Native-Plus ']) expect([nativeForm(parseOptions({ summary_form: v })), plusForm(parseOptions({ summary_form: v })), parseOptions({ summary_form: v }).notes.invalid]).toEqual([true, true, []])
@@ -434,6 +440,6 @@ test('NF-U23: native-plus: with what the real PreCompact hook prints for the mod
   const text = assetText('summary-instruction', w.name)
   const requests = PLUS_CHAIN.map((c, i) => [w.compacts[i]?.instructions, c.hook.join(w.name)].filter(Boolean).join('\n\n'))
   expect(requests.map(r => r.split(text.trim()).length - 1)).toEqual([1, 1, 1, 0])
-  expect(requests[1]).toBe('keep the SQL\n\n' + text + "A user's /compact note above wins over this.\n")
+  expect(requests[1]).toBe('keep the SQL\n\n' + PLUS_NOTE.first + '\n' + text)
   expect([requests[0], requests[2], requests[3]]).toEqual([text, text, ''])
 })

@@ -1360,7 +1360,7 @@ export const PLUS_CHAIN: readonly { name: string; dispatch: readonly string[]; n
   ],
   "note": "keep the SQL",
   "hook": [
-   "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\nA user's /compact note above wins over this.\n"
+   "The user typed the note above with /compact, and it has priority: wherever the note and the instruction below differ, follow the note, even where the instruction says \"never\" or \"in full\".\nWrite every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
   ]
  },
  {

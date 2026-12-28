@@ -83,7 +83,7 @@ With `summary_form: native` (the default is `handoff`) the plugin sends nothing 
 > Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.
 
 - **When.** Every compaction of the main conversation: your `/compact`, Claude Code's automatic and idle ones, one in the middle of a turn, and the plugin's own. When the hook's data does not say whose compaction it is and the plugin's module has a subagent's under way, nothing is added. Without the module (see [Terms](#terms)) only a subagent that the hook's data names is left out: another one's compaction can look like the main conversation's and gets the text too.
-- **Your note.** What you type after `/compact` stays in the request, before the plugin's text. The plugin then adds one more line, `A user's /compact note above wins over this.`
+- **Your note.** What you type after `/compact` stays in the request, before the plugin's text. The plugin's text then starts with one more sentence: `The user typed the note above with /compact, and it has priority: wherever the note and the instruction below differ, follow the note, even where the instruction says "never" or "in full".` This too is a request to the model, not a guarantee.
 - **When the hook cannot run,** the compaction is a plain `native` one, never one in the plugin's form.
 - **What it does not promise.** It is a request to the model, which can still leave something out. The summaries can be longer.
 
