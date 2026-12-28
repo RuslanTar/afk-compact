@@ -8,16 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Changed
 
-- After every planned compaction the session now goes on by itself with one automatic continue; it stopped until you wrote something. None is sent when the work is done, when only your answer is missing, or when you typed meanwhile. Each counts toward `max_auto_continues_per_hour`.
-- A pause at the hourly limit of automatic continues now ends by itself when the oldest continue is an hour old. Your next message still ends it at once, and `max_auto_continues_per_hour` at 0 still means no automatic continue.
-- After two failed summaries or a compaction loop, the plugin now tries again by itself after 15 minutes, 1 hour and 4 hours, at most three times in 24 hours; it stayed paused until your next message.
+- After every planned compaction the session now goes on by itself with one automatic continue; it stopped until you wrote something. None is sent when the work is done, when only your answer is missing, or after you wrote. Each counts toward `max_auto_continues_per_hour`.
+- A pause after the hourly limit of continues, two failed summaries or a compaction loop now ends by itself after 15 minutes, 1 hour or 4 hours, at most three times in 24 hours in all; it stayed on until your next message.
+- An automatic continue now waits while the prompt box holds text or a question or permission dialog is open, and is dropped once you write or press Esc. Two processes on one session no longer send the same continue twice.
+- A continue that did almost no work, at most three tool calls, no longer leads to a nudge or another compaction of the plugin's.
 - One line in the conversation now says why automatic work paused and when it resumes, and `/afk-compact:status` shows the time too. The toast after a handoff only says where the handoff was saved.
 
 ### Fixed
 
 - Sessions no longer ask you to write something only to make the work go on, for example as a blocker in a handoff report. They ask only for what the work needs from you.
 - When the compaction after a handoff turn fails, or Claude Code compacts during that turn, the session now goes on with the work; it stopped until your next message.
-- A background result that arrives during the idle handoff turn is now acted on right after that turn; it was only noted in the handoff.
+- A background result that arrives during a handoff turn is now acted on by the next automatic continue; it was only noted in the handoff.
+- A closing question in bold, quotes or brackets now counts as a question to you, so the plugin does not go on over it.
 - A pause for bad summaries or a loop no longer carries over into the new conversation after `/clear`.
 
 ## [0.1.25] - 2026-12-28

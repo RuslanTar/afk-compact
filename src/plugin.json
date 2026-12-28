@@ -85,7 +85,7 @@
     "max_auto_continues_per_hour": {
       "type": "number",
       "title": "Automatic continues per hour [default 6]",
-      "description": "How many times in any one hour the plugin may tell a session to keep working by itself after a compaction or a pause; at the limit the work pauses and resumes by itself within the hour. Default 6 (allowed 0 to 10); lower it to limit unattended usage, or set 0 so that no run goes on by itself after a compaction (by default the model is first given a turn to write a handoff, see Handoff before stopping).",
+      "description": "How many times in any one hour the plugin may tell a session to keep working by itself after a compaction or a pause; at the limit the work pauses and resumes by itself later, at most three times a day. Default 6 (allowed 0 to 10); lower it to limit unattended usage, or set 0 so that no run goes on by itself after a compaction (by default the model is first given a turn to write a handoff, see Handoff before stopping).",
       "default": 6,
       "min": 0,
       "max": 10

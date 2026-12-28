@@ -16,7 +16,7 @@ Everything the plugin writes, with the default paths. It deletes none of it on i
 | `~/.local/state/{{plugin}}/disposable/<YYYY-MM-DD>/` | Automatic evidence copies, one folder per compaction, each with a `MANIFEST.tsv`; disposable items of a handoff | evidence sweep after a compaction; `/{{plugin}}:handoff`; deleted only by `prune --apply` |
 | `~/.claude/trash-staging/` (the default before 0.1.2) | Read only, while `disposable_root` is unset or set to the default: the copies an earlier version made there stay, and nothing new is written there | none |
 | `~/Downloads/` (else `<log_dir>/reports/`) | `{{plugin}}-report-<date>_<time>-<install>.zip`, only when you ask for a report | `/{{plugin}}:report` |
-| Claude Code's plugin store | Last seen Claude Code version, auto-continue timestamps, and the pending resume of a paused session with the times of its retries | mod |
+| Claude Code's plugin store | Last seen Claude Code version, auto-continue timestamps, the pending resume of a paused session with the times of earlier ones, and the counts of failed summaries and refills. One small file per automatic continue, with its time and no text, is in the log folder (`<session>/continue-claims/`) | mod, helper |
 | `~/.claude/settings.json` and `~/.claude/settings.json.{{plugin}}-<date>_<time>.bak` | Only through `settings set … --apply` or `settings reset … --apply` (yours, or the model's after your yes; `/{{plugin}}:settings`): the plugin's saved options you named changed or removed, never a consent key, and a copy of the file as it was next to it (the whole file, so any tokens under its `env` too; mode 0600, never pruned) | helper (`settings set`, `settings reset`) |
 
 ## Subagent copies
