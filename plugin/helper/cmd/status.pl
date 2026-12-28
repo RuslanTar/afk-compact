@@ -178,8 +178,8 @@ sub run {
 }
 
 # Lines on summary_form native only: that it is on (or that rulings_pages keeps the plugin's own form),
-# and the saved native copies of this session that still hold the list of the user's messages, because
-# Claude Code's heading of it was not found.
+# and the saved native copies of this session that hold no text, because no section of the summary was
+# recognized as safe to save (copies::native_text).
 sub summary_form_lines {
     my ($sid, $rolls) = @_;
     my @l;
@@ -189,8 +189,8 @@ sub summary_form_lines {
             : 'summary form: handoff (summary_form is native, but rulings_pages is on and needs the plugin\'s form)';
     }
     if (grep { ($_->{verdict} // '') eq 'native' } @$rolls) {
-        my $n = grep { ($_->{fm}{user_messages} // '') eq 'section not found' } @{ copies::session_copies($sid, 'main') };
-        push @l, "native copies that still list all your messages: $n (Claude Code's heading of that list was not found)" if $n;
+        my $n = grep { ($_->{fm}{user_messages} // '') =~ /\Awithheld/ } @{ copies::session_copies($sid, 'main') };
+        push @l, "native copies saved without their text: $n (no section of the summary was recognized; Claude Code's transcript has it)" if $n;
     }
     return @l;
 }

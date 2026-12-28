@@ -305,7 +305,7 @@
     "cwd": "$TMP/work",
     "hook_event_name": "PostCompact",
     "trigger": "manual",
-    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\nWhat the user said:\n- MSG-ONE\n\n</summary>"
+    "compact_summary": "<summary>\nWhat was done: the retry worker.\n\nWhat the user said:\n- MSG-ONE\n\n</summary>"
    },
    "expect": {
     "exit": 0
@@ -366,7 +366,10 @@
       "path": "$ROOT/work/general/compact/*_c2-*.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?section not found"
+       "^user_messages: \"?withheld; sha256 "
+      ],
+      "lacks": [
+       "MSG-ONE"
       ]
      }
     ]
@@ -383,7 +386,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^native copies that still list all your messages: 1 ",
+     "^native copies saved without their text: 1 ",
      "\\(0 not ok\\)"
     ]
    }

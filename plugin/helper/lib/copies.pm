@@ -15,9 +15,9 @@ package copies;
 # `ledger_carried` names them with the summary's own sha256, which copy_sha returns, so a second
 # save of the same summary still matches; a late save from a stash carries nothing (a newer copy may exist by then). The
 # `copy` row gains `ledger {carried, changed, reused}` (counts).
-# A summary in Claude Code's own form (summary_form native, the scan's `native`): its section that
-# lists all the user's messages is left out of the copy (native_text), no ledger line is carried into
-# it and no Status is read in it; frontmatter `user_messages` says so with the whole text's sha256.
+# A summary in Claude Code's own form (summary_form native, the scan's `native`): the copy holds only the
+# sections known not to list the user's messages (native_text), no ledger line is carried into it and no
+# Status is read in it; frontmatter `user_messages` says what was left out, with the whole text's sha256.
 use strict;
 use warnings;
 use utf8;
@@ -63,52 +63,120 @@ sub copy_sha {
     return (sha::hex256($body), $fm);
 }
 
-# The section headings of Claude Code's own summary: the list of all user messages, and the ones its
-# prompt asks for after it, in that order.
-our $MESSAGES_HEAD = 'All user messages';
-our @AFTER_MESSAGES = ('Pending Tasks', 'Current Work', 'Optional Next Step');
-my $HEAD_LEAD = qr/[ \t]{0,3}(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:[0-9]+[.)][ \t]+)?(?:\*\*|__)?/;
+# The sections of Claude Code's own summary that a copy may hold, in the order its prompt asks for them.
+# Its list of all user messages is not among them, under whatever name.
+our @NATIVE_SAFE = (qr/primary request and intent/i, qr/key technical concepts/i, qr/files and code(?: sections?)?/i,
+                    qr/errors?(?: and fix(?:es)?)?/i, qr/problem solving/i, qr/pending tasks?/i, qr/current work/i,
+                    qr/(?:optional )?next steps?/i);
+# What a safe title may be joined with (`Problem Solving / data answers`, `Pending tasks, for next time`); any
+# other second name is not known.
+my $SAFE_JOIN = qr{\s*(?:(?:/|&|\+|,|and\b)\s*(?:rules|(?:data )?(?:answers|results)(?: given)?(?: (?:from )?this (?:session|segment))?)|,\s*(?:when|for)\b[^:.(]*)}i;
+my $LIST_ITEM = qr/\A[ \t]*(?:[-*+][ \t]|[ \t][ \t]*[0-9]+[.)][ \t])/;
+# A line that starts with a name for the user's messages, whatever is before it (a bullet, a number, `#`, bold).
+my $NAMES_LIST = qr/\A[\s\d_*#+.)-]*(?=[^:.]*\b(?:user|your)\b)(?=[^:.]*\bmessages\b|[^:.]*\bmessage (?:list|log|history)\b)/i;
+our $NATIVE_WITHHELD = "(The text of this summary is not saved: its sections were not recognized.)\n";
 
-# native_text(normalized body) -> (the text a file may hold, 1 when the message list was left out).
-# The plugin never stores every message of the user, so the section that lists them goes: from its
-# heading to the last heading, written the same way, of the first section that follows it (a message
-# may itself quote a summary with these headings), or to the end when there is none. A heading is known
-# by its first words: Claude Code often adds to them (`7. Pending Tasks (not started):`). A line of
-# prose can start with them too, so the list's heading is the first such line with a section after it
-# that is written the same way; with none, the first one with nothing but a note in brackets and a colon
-# after the words, else the first with a number, `#` or bold before them. No such heading (another Claude
-# Code version): the text as it is.
+# What frontmatter `user_messages` says for each answer of native_text.
+our %NATIVE_LEFT = (list => 'left out', part => 'section not found, unknown parts left out', none => 'section not found',
+                    withheld => 'withheld');
+
+# _native_head(line) -> (number, title, rest of the line) of a numbered line at the margin, or ().
+sub _native_head {
+    my ($x) = @_;
+    my ($b1, $n, $b2, $t) = $x =~ /\A(?:#{1,6}[ \t]+)?(\*\*|__)?([0-9]{1,4})[.)][ \t]+(\*\*|__)?(\S.*)\z/ or return;
+    my $bold = $b1 // $b2;
+    my $re = defined $bold ? qr/\A(.*?)\Q$bold\E(.*)\z/ : qr/\A([^:]*)(.*)\z/;
+    my ($title, $rest) = $t =~ $re ? ($1, $2) : ($t, '');
+    return ($n + 0, $title, $rest);
+}
+
+# _native_safe(title, rest) -> the place in @NATIVE_SAFE of a title that names one safe section and
+# nothing else (a note in brackets or after a colon may follow), or undef.
+sub _native_safe {
+    my ($title, $rest) = @_;
+    return undef if $title =~ /\bmessages?\b/i || $rest =~ /\b(?:user(?:'s|s')?|your)\s+messages\b/i;
+    for my $k (0 .. $#NATIVE_SAFE) {
+        return $k if $title =~ /\A$NATIVE_SAFE[$k](?:$SAFE_JOIN)?\s*(?:[.:]|\(|\z)/;
+    }
+    return undef;
+}
+
+# _native_break(lines, at, number of the section it is in) -> 1 when this line of a safe section may
+# begin another one: a numbered line at the margin past the section's own number; any other line at the margin
+# written as a heading (`#`, all bold, a colon at its end) or that a list follows; a heading set in by up to
+# three spaces with the next number; a line at any depth that is only a name for the user's messages.
+sub _native_break {
+    my ($l, $i, $cur) = @_;
+    my $x = $l->[$i];
+    return 0 if $x !~ /\S/;
+    my ($n) = _native_head($x);
+    return 1 if defined $n && $n > $cur;
+    my $marked = $x =~ /:[*_]*\s*\z/ || $x =~ /\A[ \t]*(?:[0-9]+[.)][ \t]+)?(\*\*|__)(?:(?!\1).)+\1[:.]?\s*\z/ ? 1 : 0;
+    return 1 if $x =~ $NAMES_LIST && ($marked || $x =~ /:[*_]*\s*["\x{201c}]/ || ($x !~ /[.]\s*\z/ && (() = $x =~ /[A-Za-z]+/g) <= 6));
+    return 1 if $marked && $x =~ /\A {1,3}(?:\*\*|__)?([0-9]{1,4})[.)][ \t]/ && $1 == $cur + 1;
+    return 0 if $x =~ /\A[ \t]/ || $x =~ /\A[-*+][ \t]/;
+    return 1 if $marked || $x =~ /\A#{1,6}[ \t]/;
+    return 0 if defined $n;
+    my ($next) = grep { $l->[$_] =~ /\S/ } $i + 1 .. $#$l;
+    return defined $next && $l->[$next] =~ $LIST_ITEM ? 1 : 0;
+}
+
+# native_text(normalized body) -> (the text a file may hold, what was left out: `list` when a heading named
+# the messages, `part` when only other text was, `none` when nothing was, `withheld` when no section was
+# recognized and the text is only $NATIVE_WITHHELD). Text before the first section never counts.
+# The plugin never stores every message of the user, and Claude Code names their list as it likes
+# (`User messages this segment`), so a copy holds only the sections known to be safe, by the title of their
+# numbered heading, each up to the first line that may begin another. What is left out ends only at a safe
+# heading of the summary's own: a message can quote a whole summary, so that heading is one of the last run
+# in order (counted back from the end, titles and numbers falling), and no quote is open before it.
 sub native_text {
     my ($norm) = @_;
     my @l = split /\n/, $norm, -1;
-    my ($from, $to, $sure);
+    my (%safe, %run, $last);
     for my $i (0 .. $#l) {
-        next unless $l[$i] =~ /\A($HEAD_LEAD)\Q$MESSAGES_HEAD\E\b(.*)/i;
-        my ($lead, $rest) = ($1, $2);
-        my $bare = $rest =~ /\A\s*(?:\([^()]*\)\s*)?(?:\*\*|__)?\s*(?::|\z)/ ? 1 : 0;
-        next unless $bare || $lead =~ /\S/;
-        my $style = join '[0-9]+', map { quotemeta } split /[0-9]+/, $lead, -1;
-        for my $h (@AFTER_MESSAGES) {
-            ($to) = grep { $l[$_] =~ /\A$style\Q$h\E\b/i } reverse $i + 1 .. $#l;
-            last if defined $to;
-        }
-        ($from, $sure) = ($i, $bare) if defined $to || !defined $from || ($bare && !$sure);
-        last if defined $to;
+        my ($n, $title, $rest) = _native_head($l[$i]) or next;
+        my $k = _native_safe($title, $rest);
+        $safe{$i} = [$n, $k] if defined $k;
     }
-    return ($norm, 0) unless defined $from;
-    my $out = join "\n", @l[0 .. $from - 1], (defined $to ? @l[$to .. $#l] : ());
+    for my $i (sort { $b <=> $a } keys %safe) {
+        last if $last && !($safe{$i}[0] < $last->[0] && $safe{$i}[1] < $last->[1]);
+        $run{$i} = 1;
+        $last = $safe{$i};
+    }
+    # in: in a safe section; cur: the number of the last section begun; open: a quote is open in what is left out
+    my ($in, $cur, $open, $numbered, $what, @out) = (0, 0, 0, 0, 'none');
+    for my $i (0 .. $#l) {
+        my ($n, $title) = _native_head($l[$i]);
+        my $s = $safe{$i};
+        if ($s && $n > $cur && ($in || (!$open && ($run{$i} || !$numbered)))) { ($in, $cur) = (1, $n) }
+        elsif ($in && _native_break(\@l, $i, $cur)) {
+            ($in, $open) = (0, 0);
+            $cur = $n if defined $n && $n > $cur;
+            $what = 'part' if $what eq 'none';
+        }
+        $numbered = 1 if defined $n;
+        if ($in) { push @out, $l[$i]; next }
+        $what = 'list' if $numbered && (defined $n ? $title =~ /\bmessages?\b/i : $l[$i] =~ $NAMES_LIST);
+        $open ^= ($l[$i] =~ tr/"//) % 2;
+    }
+    my $out = join "\n", @out;
     $out =~ s/\n*\z//;
-    return ($out eq '' ? '' : "$out\n", 1);
+    return $out eq '' ? ($NATIVE_WITHHELD, 'withheld') : ("$out\n", $what);
 }
 
-# native_held(copy, scan) -> 1 when that copy holds this native summary: its file text and what a
+# native_held(copy, scan [, named]) -> 1 when that copy holds this native summary: its file text and what a
 # copy of this one would be are the same, or one is the start of the other, or the copy holds the
 # whole of it. Claude Code adds lines after a summary it installs, and leaves what the model wrote before
 # it, which this session's stash of the text a PostCompact hook gets does not have (detect::scan_native).
+# With `named` (the copy has this summary's own id) two texts that were both withheld are the same one.
 sub native_held {
-    my ($path, $s) = @_;
-    my (undef, $have) = frontmatter::read(util::read_file($path) // return 0);
-    my ($want) = native_text($s->{normalized});
+    my ($path, $s, $named) = @_;
+    my ($fm, $have) = frontmatter::read(util::read_file($path) // return 0);
+    my ($want, $what) = native_text($s->{normalized});
+    # what is left of a summary can be a part of another one's copy: the same must have been left out
+    my ($left) = ($fm && !ref $fm->{user_messages} ? $fm->{user_messages} // '' : '') =~ /\A([^;]*)/;
+    return 0 if $left ne $NATIVE_LEFT{$what};
+    return $named ? 1 : 0 if $what eq 'withheld';
     ($want) = secrets::redact($want, ['HARD']) if secrets::has_hard(secrets::scan($want));
     ($have, $want) = map { my $x = util::to_bytes($_ // ''); $x =~ s/\s*\z//; $x } ($have, $want);
     return 0 if $have eq '' || $want eq '';
@@ -702,8 +770,8 @@ sub save {
     my $body = $s->{normalized};
     my $messages;
     if ($s->{native}) {
-        ($body, my $cut) = native_text($body);
-        $messages = $cut ? "left out; sha256 $s->{sha256}" : 'section not found';
+        ($body, my $what) = native_text($body);
+        $messages = "$NATIVE_LEFT{$what}; sha256 $s->{sha256}";
     }
     my $redacted;
     my $hits = secrets::scan($body);
@@ -733,7 +801,7 @@ sub save {
                 # Same id6 from another session or another nonce (6 hex of 8 can repeat)
                 # is a true collision, never "already saved": suffix -2, -3, ...
                 my $same = ($efm->{session_id} // '') eq $sid && ($efm->{nonce} // '') eq ($nonce // '');
-                if ($same && defined $esha && ($esha eq $s->{sha256} || ($s->{native} && native_held($existing, $s)))) {
+                if ($same && defined $esha && ($esha eq $s->{sha256} || ($s->{native} && native_held($existing, $s, 1)))) {
                     return { kind => 'exists', path => $existing, match => 1, fm => $efm, sha => $esha };
                 }
                 if (!$same || $cur =~ /^h/) { $cur = $id6 . '-' . ($try + 1); next }

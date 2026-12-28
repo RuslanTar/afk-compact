@@ -25,7 +25,7 @@ Subagent copies may be renamed. When the agent of a subagent copy is not known a
 
 ## Copies in Claude Code's own form
 
-With `summary_form: native` a saved summary leaves out the section in which Claude Code lists all your messages; the header line `user_messages` says so and keeps the checksum of the whole text. Quotes of yours in other sections stay, and a secret of an unusual form can stay too: only the built-in and your own secret rules redact a copy. When the heading of that section is not found, the copy holds the whole text and the header says `section not found`. Like every summary copy, these are kept until you remove them. Until the next turn ends, the raw text of a summary can sit in the private log folder, as before.
+With `summary_form: native` a saved summary leaves out the section in which Claude Code lists all your messages; the header line `user_messages` says so and keeps the checksum of the whole text. Quotes of yours in other sections stay, and a secret of an unusual form can stay too: only the built-in and your own secret rules redact a copy. Claude Code does not always give that section the same name, so a copy holds only the sections known not to be that list (its usual ones, such as Pending Tasks and Current Work); a section with any other name is left out too. The header then says `section not found, unknown parts left out`, or `section not found` when nothing was left out. When no section is recognized, the copy holds no text and the header says `withheld`; Claude Code's own transcript still has the summary. Like every summary copy, these are kept until you remove them. Until the next turn ends, the raw text of a summary can sit in the private log folder, as before.
 
 ## Kept mismatches
 

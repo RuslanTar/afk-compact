@@ -405,7 +405,7 @@ sub _run {
     my $holder = sub {
         my ($s, $first) = @_;
         my %seen;
-        my ($h) = grep { $_ ne '' && !$seen{$_}++ && copies::native_held(rc::root() . "/$_", $s) } $first // (), sort values %$copied;
+        my ($h) = grep { $_ ne '' && !$seen{$_}++ && copies::native_held(rc::root() . "/$_", $s, defined $first && $_ eq $first) } $first // (), sort values %$copied;
         return $h;
     };
     # A native summary whose scope nothing in its hook proved (PostCompact meta `unsure`, or no record
