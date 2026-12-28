@@ -67,10 +67,10 @@
 //!   in that thread only, while this thread reads; both end at the deadline, and the thread closes
 //!   the pipe then, also when a process outside the group still holds its other end. A run cut short
 //!   waits for that before the TERM, as Perl closes its end before the TERM: nothing is written to
-//!   the pipe once the run has answered. When the pipe cannot be made non-blocking or there can be no
-//!   such thread, which Perl does not need, the child cannot be given its input: it and its group get
-//!   KILL before the pipe is closed, so it never reads an empty input as the whole of it, and the
-//!   answer is a failed fork's, -1 with started false.
+//!   the pipe once the run has answered. The thread is made before the child is started and waits for
+//!   the pipe: when there can be none, which Perl does not need, no child is started and the answer
+//!   is a failed fork's, -1 with started false. An empty stdin is closed at once, with no thread. A
+//!   pipe that cannot be made non-blocking is closed unwritten, and the run counts as cut short.
 //! - Differences left (to accept or refuse; none is reached by today's callers
 //!   unless said):
 //!   - std reports an exec-time ENOMEM or EAGAIN as it reports a fork failure, so that is -1
@@ -117,8 +117,7 @@
 //! both, git's callers and smoke count both as failed). The stdin writer's thread blocks in its
 //! write there: it ends when the job's end closes the pipe's other end; one that a process outside
 //! the job holds keeps the thread until that process or the helper ends (accepted: std's pipe end
-//! has no write with a time limit), so a timeout does not wait for the writer there. With no such
-//! thread the job is terminated and the answer is -1 with started false, as on unix. `which` splits PATH on `;` and tries PATHEXT for a name with no extension
+//! has no write with a time limit), so a timeout does not wait for the writer there. `which` splits PATH on `;` and tries PATHEXT for a name with no extension
 //! (a proposal for a Windows run).
 //!
 //! W-PROC-4's read-as-given clause on Windows (the file checked is the file started; std's
@@ -209,6 +208,7 @@ use crate::testkit::{Builtin, Ctx, Tv};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// util::run's options.
@@ -243,7 +243,7 @@ pub struct Outcome {
     /// The child's exit code, 128 + N for a child killed by signal N. -1 when the pipe or the
     /// child cannot be made (Perl's pipe or fork failing: started false; here a spawn error
     /// EMFILE, ENFILE, EAGAIN or ENOMEM, which std also gives for an exec-time ENOMEM or EAGAIN
-    /// where Perl's child exits 127), when its stdin cannot be written (no thread for it: started
+    /// where Perl's child exits 127), when there can be no thread to write its stdin (started
     /// false) and on a timeout (started true). A program that cannot
     /// be started is 127 with started false (Perl's child `_exit(127)` after a failed exec),
     /// a `cwd` it cannot enter 126 with started true (`_exit(126)`): std's spawn() answers
@@ -286,6 +286,10 @@ const REAP_WAIT_MS: u64 = 300;
 const REAP_STEP_MS: u64 = 20;
 /// How often the child's end is looked for once its output has ended.
 const END_STEP_MS: u64 = 2;
+/// The longest one wait of the stdin writer: one that begins late (the thread got no processor after
+/// it had looked at the clock) goes past the deadline by no more, and the TERM waits for it.
+#[cfg(unix)]
+const FEED_STEP_MS: i128 = 50;
 
 /// util::run: runs `argv` with no shell. argv[0] without a `/` is searched on PATH (Perl's
 /// `exec { $argv->[0] } @$argv` is execvp; the PATH is the child's, after `env`); with a `/`
@@ -326,6 +330,22 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
             started,
         }
     };
+    let not_started = || Outcome {
+        exit: -1,
+        out: Vec::new(),
+        timed_out: false,
+        ms: ms(t0),
+        started: false,
+    };
+    // before the child, as Perl's pipes: with nobody to write its stdin none is started. Every
+    // return from here on drops `writer`, which ends a thread that still waits for its pipe.
+    let writer = match &o.stdin {
+        Some(data) if !data.is_empty() => match stdin_writer(data.clone(), t0, o.timeout_ms) {
+            None => return not_started(),
+            writer => writer,
+        },
+        _ => None,
+    };
     // perl.c at the interpreter's start: a SIGCHLD ignored is forced back to its default.
     sys::sigchld_default();
     // Perl's exec takes C strings: each argument ends at its first NUL.
@@ -354,13 +374,7 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
         // with a fork that failed.
         child.kill();
         let _ = child.wait();
-        return Outcome {
-            exit: -1,
-            out: Vec::new(),
-            timed_out: false,
-            ms: ms(t0),
-            started: false,
-        };
+        return not_started();
     };
     // util::run's `local $SIG{TERM, HUP, INT} = $reap`, set after the fork. The clean-up goes
     // first: a signal before the catch then takes the default rule, which still runs it.
@@ -368,26 +382,15 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     drop(guard);
     let catch = crate::exit::child_wait();
 
-    // a program whose start took all the time gets nothing to act on (module text)
-    let written = match (o.stdin.clone(), child.take_stdin()) {
-        (Some(data), Some(w)) if !late() => match sys::write_stdin(w, data, t0, o.timeout_ms) {
-            Ok(written) => Some(written),
-            Err(w) => {
-                // nobody can write it: a start that failed. The pipe stays open until the child has
-                // ended, which so reads no end of an input it was never given
-                group.kill(&mut child, false);
-                let _ = child.wait();
-                drop(w);
-                let_go(group, token, catch);
-                return Outcome {
-                    exit: -1,
-                    out: Vec::new(),
-                    timed_out: false,
-                    ms: ms(t0),
-                    started: false,
-                };
-            }
-        },
+    // a program whose start took all the time gets nothing to act on (module text): its stdin is
+    // closed here, as an empty one is
+    let written = match (writer, child.take_stdin()) {
+        (Some((pipe, written)), Some(w)) if !late() => {
+            #[cfg(test)]
+            GIVEN.set(true);
+            let _ = pipe.send(w);
+            Some(written)
+        }
         _ => None,
     };
     let (out, cut) = match child.take_stdout() {
@@ -424,19 +427,6 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     // Windows: a console event that ended the child first is this process's too; let its
     // handler read the catch before it goes (plat::console_wait_more; a no-op on unix).
     crate::plat::await_console_event(exit);
-    let_go(group, token, catch);
-    Outcome {
-        exit,
-        out,
-        timed_out,
-        ms: ms(t0),
-        started: timed_out || exit != 127,
-    }
-}
-
-/// The end of util::run's `local $SIG` once the child has been waited for: its group's clean-up is
-/// taken back, then the catch.
-fn let_go(group: sys::Group, token: crate::exit::Token, catch: crate::exit::ChildWait) {
     if crate::exit::unregister(token).is_none() {
         // An exit took the clean-up after the child ended and may be running it now: keep the
         // group (Windows: the job and process handles it uses) and wait for that exit to end
@@ -446,14 +436,21 @@ fn let_go(group: sys::Group, token: crate::exit::Token, catch: crate::exit::Chil
     }
     drop(catch);
     group.finish();
+    Outcome {
+        exit,
+        out,
+        timed_out,
+        ms: ms(t0),
+        started: timed_out || exit != 127,
+    }
 }
 
 /// What a unit test makes of the stdin writer's thread, for the runs of the test's own thread.
 #[cfg(test)]
 #[derive(Clone, Copy)]
 enum Writer {
-    /// There can be no thread.
-    None,
+    /// There can be no thread; the system takes this long to say so.
+    None(Duration),
     /// It gets no processor for this long.
     Late(Duration),
 }
@@ -461,27 +458,44 @@ enum Writer {
 #[cfg(test)]
 thread_local! {
     static WRITER: std::cell::Cell<Option<Writer>> = const { std::cell::Cell::new(None) };
+    /// A run of this thread has given its writer the pipe.
+    static GIVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Starts the stdin writer's thread; false when the system has none to give.
-fn writer_thread(f: impl FnOnce() + Send + 'static) -> bool {
+/// A thread that waits for the child's stdin pipe, then writes all of `data` to it (`sys::feed`), and
+/// where it says how that ended, once the pipe is closed. It ends when the first of the two is
+/// dropped before it has the pipe. None when the system has no thread to give.
+fn stdin_writer(
+    data: Vec<u8>,
+    t0: Instant,
+    timeout_ms: u64,
+) -> Option<(mpsc::Sender<sys::Stdin>, mpsc::Receiver<bool>)> {
+    let (give, pipe) = mpsc::channel();
+    let (done, written) = mpsc::channel();
     #[cfg(test)]
-    let f = {
-        let how = WRITER.get();
-        if let Some(Writer::None) = how {
-            return false;
+    let how = WRITER.get();
+    #[cfg(test)]
+    if let Some(Writer::None(d)) = how {
+        std::thread::sleep(d);
+        return None;
+    }
+    let write = move || {
+        #[cfg(test)]
+        if let Some(Writer::Late(d)) = how {
+            std::thread::sleep(d);
         }
-        move || {
-            if let Some(Writer::Late(d)) = how {
-                std::thread::sleep(d);
-            }
-            f()
+        if let Ok(w) = pipe.recv() {
+            let _ = done.send(sys::feed(w, &data, || left_ms(t0, timeout_ms)));
         }
     };
-    std::thread::Builder::new()
-        .name("run-stdin".into())
-        .spawn(f)
-        .is_ok()
+    let thread = std::thread::Builder::new().name("run-stdin".into());
+    thread.spawn(write).ok()?;
+    Some((give, written))
+}
+
+/// What is left of the time limit, a part of a millisecond counted as one.
+fn left_ms(t0: Instant, timeout_ms: u64) -> i128 {
+    i128::from(timeout_ms) - t0.elapsed().as_millis() as i128
 }
 
 /// The child's end, looked for until the run's `elapsed` time comes to `timeout_ms` (not rounded: a
@@ -947,8 +961,6 @@ mod sys {
         /// How many times this thread has called `Group::kill`: a KILL to a group that is gone
         /// leaves no other trace.
         pub static KILLS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-        /// The last group it was called for.
-        pub static KILLED: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
     }
 
     impl Group {
@@ -975,10 +987,7 @@ mod sys {
         /// KILL to the group, then to the child unless it has `ended` (its pid may be another's).
         pub fn kill(&self, _child: &mut super::Kid, ended: bool) {
             #[cfg(test)]
-            {
-                KILLS.set(KILLS.get() + 1);
-                KILLED.set(self.0);
-            }
+            KILLS.set(KILLS.get() + 1);
             if self.0 > 1 {
                 // SAFETY: sends signals; a group or process that is gone gives ESRCH, ignored.
                 unsafe {
@@ -1055,73 +1064,32 @@ mod sys {
         unsafe { libc::faccessat(libc::AT_FDCWD, c.as_ptr(), libc::X_OK, libc::AT_EACCESS) == 0 }
     }
 
-    /// Writes all of `data` to the child's stdin on a thread of its own, with no SIGPIPE
-    /// (Perl: `local $SIG{PIPE} = 'IGNORE'` around its syswrite loop), so a child that ends or
-    /// closes its stdin first gives EPIPE. Linux sends that SIGPIPE to the writing thread,
-    /// where it is blocked and stays pending until the thread ends; macOS sends it to the
-    /// process (probed: blocking it in the thread still ended the process with 141), so there
+    /// The stdin writer's work, on its own thread: all of `data` to the pipe, `left` the milliseconds
+    /// until the deadline. With no SIGPIPE (Perl: `local $SIG{PIPE} = 'IGNORE'` around its syswrite
+    /// loop), so a child that ends or closes its stdin first gives EPIPE. Linux sends that SIGPIPE to
+    /// the writing thread, where it is blocked and stays pending until the thread ends; macOS sends it
+    /// to the process (probed: blocking it in the thread still ended the process with 141), so there
     /// the pipe is marked F_SETNOSIGPIPE first.
-    /// The pipe's end is made non-blocking, as Perl's: at the deadline the thread closes it and ends.
-    /// The answer, given once the pipe is closed: true when all is written or nobody reads it any
-    /// more, false at the deadline. Err: the pipe's end back, still open, when it cannot be made
-    /// non-blocking or there is no thread.
-    pub fn write_stdin(
-        w: ChildStdin,
-        data: Vec<u8>,
-        t0: Instant,
-        timeout_ms: u64,
-    ) -> Result<mpsc::Receiver<bool>, ChildStdin> {
-        if !unblock(w.as_raw_fd()) {
-            return Err(w);
+    /// The pipe's end is made non-blocking, as Perl's, and is closed when this returns: true when all
+    /// is written or nobody reads it any more, false at the deadline or when it stays blocking.
+    pub fn feed(mut w: impl Write + AsRawFd, mut data: &[u8], left: impl Fn() -> i128) -> bool {
+        use std::io::ErrorKind::{Interrupted, WouldBlock};
+        block_sigpipe();
+        let fd = w.as_raw_fd();
+        if !unblock(fd) {
+            return false;
         }
         #[cfg(target_vendor = "apple")]
         // SAFETY: sets one flag on the pipe's write end, which `w` owns.
         unsafe {
-            libc::fcntl(w.as_raw_fd(), libc::F_SETNOSIGPIPE, 1);
+            libc::fcntl(fd, libc::F_SETNOSIGPIPE, 1);
         }
-        let (done, written) = mpsc::channel();
-        // the thread is given the pipe once it is there, so that it is not lost with a failed start
-        let (give, take) = mpsc::channel::<ChildStdin>();
-        let there = super::writer_thread(move || {
-            block_sigpipe();
-            if let Ok(w) = take.recv() {
-                let _ = done.send(feed(w, &data, || left_ms(t0, timeout_ms)));
-            }
-        });
-        if !there {
-            return Err(w);
-        }
-        give.send(w).map_err(|e| e.0)?;
-        Ok(written)
-    }
-
-    /// Waits until `write_stdin`'s thread has closed the pipe: it never blocks in a write and looks
-    /// at the deadline, which has passed, before each one.
-    pub fn await_closed(written: &mpsc::Receiver<bool>) {
-        // (an Err: it has answered already, or is gone, and the pipe with it)
-        let _ = written.recv();
-    }
-
-    /// Makes writes to a pipe's end this process owns non-blocking; false when it stays as it is.
-    fn unblock(fd: libc::c_int) -> bool {
-        // SAFETY: reads and sets the flags of one descriptor (the child has the pipe's other end,
-        // with flags of its own).
-        unsafe {
-            let flags = libc::fcntl(fd, libc::F_GETFL);
-            flags >= 0 && libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) >= 0
-        }
-    }
-
-    /// `write_stdin`'s loop, `left` the milliseconds until the deadline; the pipe's end is closed when
-    /// it returns.
-    fn feed(mut w: impl Write + AsRawFd, mut data: &[u8], left: impl Fn() -> i128) -> bool {
-        use std::io::ErrorKind::{Interrupted, WouldBlock};
         while !data.is_empty() {
             let ms = left();
             if ms <= 0 {
                 return false;
             }
-            match ready(w.as_raw_fd(), libc::POLLOUT, ms) {
+            match ready(fd, libc::POLLOUT, ms.min(super::FEED_STEP_MS)) {
                 Ok(true) => {}
                 Ok(false) => continue,
                 Err(_) => return true,
@@ -1139,9 +1107,21 @@ mod sys {
         true
     }
 
-    /// What is left of the time limit, a part of a millisecond counted as one.
-    fn left_ms(t0: Instant, timeout_ms: u64) -> i128 {
-        i128::from(timeout_ms) - t0.elapsed().as_millis() as i128
+    /// Waits until the stdin writer has closed the pipe: it never blocks in a write and looks
+    /// at the deadline, which has passed, before each one.
+    pub fn await_closed(written: &mpsc::Receiver<bool>) {
+        // (an Err: it has answered already, or is gone, and the pipe with it)
+        let _ = written.recv();
+    }
+
+    /// Makes writes to a pipe's end this process owns non-blocking; false when it stays as it is.
+    fn unblock(fd: libc::c_int) -> bool {
+        // SAFETY: reads and sets the flags of one descriptor (the child has the pipe's other end,
+        // with flags of its own).
+        unsafe {
+            let flags = libc::fcntl(fd, libc::F_GETFL);
+            flags >= 0 && libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) >= 0
+        }
     }
 
     /// poll(2) for `events` on `fd`, for `left` ms at most: whether there is something to do. A signal
@@ -1186,7 +1166,7 @@ mod sys {
         let mut out = Vec::new();
         let mut buf = vec![0u8; super::READ_CHUNK];
         loop {
-            let left = left_ms(t0, timeout_ms);
+            let left = super::left_ms(t0, timeout_ms);
             if left <= 0 {
                 return (out, true);
             }
@@ -1319,12 +1299,39 @@ mod sys {
             assert_eq!(fed(&[0]), (false, Vec::new()));
         }
 
+        /// A wait that begins late does not last until the deadline it was told of: a full pipe is
+        /// looked at again soon.
         #[test]
-        fn a_pipe_that_cannot_be_unblocked_is_told() {
+        fn one_wait_for_a_full_pipe_is_short() {
             let (_r, w) = std::io::pipe().unwrap();
-            assert!(unblock(w.as_raw_fd()));
-            // no descriptor
-            assert!(!unblock(-1));
+            let t0 = Instant::now();
+            // a clock that jumps to the deadline
+            let left = || match t0.elapsed().as_millis() {
+                0..200 => 20_000,
+                _ => 0,
+            };
+            assert!(!feed(w, &vec![0; 4 << 20], left));
+            assert!(t0.elapsed().as_secs() < 10, "{:?}", t0.elapsed());
+        }
+
+        #[test]
+        fn a_pipe_that_cannot_be_unblocked_is_not_written() {
+            /// With no descriptor.
+            struct Not;
+            impl AsRawFd for Not {
+                fn as_raw_fd(&self) -> libc::c_int {
+                    -1
+                }
+            }
+            impl Write for Not {
+                fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                    panic!("written");
+                }
+                fn flush(&mut self) -> std::io::Result<()> {
+                    Ok(())
+                }
+            }
+            assert!(!feed(Not, b"abc", || 1000));
         }
     }
 }
@@ -1949,30 +1956,12 @@ mod sys {
         matches!(errno, 8 | 14 | 4)
     }
 
-    /// Writes all of `data` to the child's stdin (std's pipe or the own start's) on a thread of
-    /// its own, which blocks in the write (module text). The answer: true once all is written or
-    /// nobody reads it any more. Err: the pipe's end back, still open, when there is no thread.
-    pub fn write_stdin(
-        w: Stdin,
-        data: Vec<u8>,
-        _t0: Instant,
-        _timeout_ms: u64,
-    ) -> Result<mpsc::Receiver<bool>, Stdin> {
-        let (done, written) = mpsc::channel();
-        // the thread is given the pipe once it is there, so that it is not lost with a failed start
-        let (give, take) = mpsc::channel::<Stdin>();
-        let there = super::writer_thread(move || {
-            if let Ok(mut w) = take.recv() {
-                let _ = w.write_all(&data);
-                drop(w);
-                let _ = done.send(true);
-            }
-        });
-        if !there {
-            return Err(w);
-        }
-        give.send(w).map_err(|e| e.0)?;
-        Ok(written)
+    /// The stdin writer's work, on its own thread: all of `data` to the pipe (std's or the own
+    /// start's), which blocks in the write (module text). True once all is written or nobody reads it
+    /// any more; the pipe's end is closed then.
+    pub fn feed(mut w: Stdin, data: &[u8], _left: impl Fn() -> i128) -> bool {
+        let _ = w.write_all(data);
+        true
     }
 
     /// No wait here: the writer blocks in its write until the job's end closes the pipe's other end
@@ -2006,7 +1995,7 @@ mod sys {
         }
         let mut out = Vec::new();
         loop {
-            let left = timeout_ms as i128 - t0.elapsed().as_millis() as i128;
+            let left = super::left_ms(t0, timeout_ms);
             if left <= 0 {
                 return (out, true);
             }
@@ -2999,6 +2988,14 @@ mod tests {
     // `exit::child_wait()`, and exit.rs's own test of the catch list runs in this process.
     use super::*;
 
+    /// The few that a unit test needs, while exit.rs's test of the catch list does not run.
+    #[cfg(unix)]
+    fn run(argv: &[OsString], o: &Opts) -> Outcome {
+        let lock = &crate::exit::CATCHES_IN_USE;
+        let _mine = lock.read().unwrap_or_else(|e| e.into_inner());
+        super::run(argv, o)
+    }
+
     /// The leader ends after the TERM, in the first sleep of the 300 ms (it is reaped then) or in the
     /// last (it is not reaped yet); its descendant ignores TERM. Both helpers go on to the end of the
     /// time and then KILL the group. The leader ends only when the test's sleep says so (`go`), so no
@@ -3141,10 +3138,13 @@ mod tests {
             WRITER.set(Some(Writer::Late(Duration::from_millis(
                 1000 * scale + 1500,
             ))));
+            GIVEN.set(false);
             let r = run(&argv, &o);
             WRITER.set(None);
             assert_eq!((r.exit, r.timed_out, r.started), (-1, true, true));
-            if t.0.join("ready").exists() {
+            if !GIVEN.get() {
+                eprintln!("budget x{scale}: the start took all the time, no writer had the pipe");
+            } else if t.0.join("ready").exists() {
                 // (no file: it was not done within the 300 ms before the KILL)
                 match std::fs::read_to_string(t.0.join("saw")) {
                     Ok(saw) => return assert_eq!(saw, "0"),
@@ -3152,48 +3152,41 @@ mod tests {
                 }
             }
         }
-        panic!("the child never got going within its budget");
+        panic!("neither the child nor its writer got going within the budget");
     }
 
-    /// With no thread to write its stdin the child is ended as one that was never started: it does
-    /// not go on with an empty input.
+    /// With no thread to write its stdin the program is never started. (The system's answer takes a
+    /// second here, time for one that was started to leave its mark.)
     #[cfg(unix)]
     #[test]
-    fn a_child_whose_stdin_cannot_be_written_is_a_failed_start() {
+    fn a_program_whose_stdin_nobody_can_write_is_not_started() {
         let t = Tmp::new("no-writer");
-        let script = "sleep 60 & cat > /dev/null; : > \"$1\"; wait";
-        let mark = t.0.join("went-on");
+        let mark = t.0.join("ran");
         let argv = [
             "sh".into(),
             "-c".into(),
-            script.into(),
+            ": > \"$1\"; cat".into(),
             "sh".into(),
             mark.clone().into_os_string(),
         ];
-        let o = Opts {
+        let mut o = Opts {
             timeout_ms: 60_000,
             stdin: Some(b"input".to_vec()),
             ..Opts::default()
         };
-        let kills = sys::KILLS.get();
-        WRITER.set(Some(Writer::None));
+        WRITER.set(Some(Writer::None(Duration::from_secs(1))));
         let r = run(&argv, &o);
+        let ran = mark.exists();
+        // an empty stdin needs no thread
+        o.stdin = Some(Vec::new());
+        let empty = run(&argv, &o);
         WRITER.set(None);
         assert_eq!((r.exit, r.timed_out, r.started), (-1, false, false));
-        assert!(r.out.is_empty());
-        assert_eq!(sys::KILLS.get(), kills + 1);
-        let pid = sys::KILLED.get();
-        assert!(!crate::exit::stops_group(pid), "the clean-up is left");
-        // SAFETY: signal 0 to a group only checks that one of its processes exists.
-        let left = || unsafe { libc::kill(-(pid as libc::pid_t), 0) } == 0;
-        let t0 = Instant::now();
-        while left() && t0.elapsed() < Duration::from_secs(10) {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert!(!left(), "the group {pid} is left");
-        assert!(!mark.exists(), "the child went on with an empty input");
+        assert!(!ran, "the program ran");
+        assert_eq!((empty.exit, &empty.out[..]), (0, &b""[..]));
         // the next run has its writer
-        let r = run(&["cat".into()], &o);
+        o.stdin = Some(b"input".to_vec());
+        let r = run(&argv, &o);
         assert_eq!((r.exit, &r.out[..]), (0, &b"input"[..]));
     }
 

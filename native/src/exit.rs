@@ -116,14 +116,6 @@ pub fn unregister(t: Token) -> Option<Cleanup> {
     Some(list.remove(at).1)
 }
 
-/// Whether a clean-up for this process group is still queued.
-#[cfg(all(test, unix))]
-pub fn stops_group(pgid: i32) -> bool {
-    lock_cleanups()
-        .iter()
-        .any(|(_, c)| matches!(c, Cleanup::KillGroup(g) if *g == pgid))
-}
-
 fn lock_cleanups() -> std::sync::MutexGuard<'static, Vec<(u64, Cleanup)>> {
     CLEANUPS.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -257,6 +249,11 @@ pub const SIGNALS: [i32; 3] = [15, 2, 1];
 pub struct SignalCatch(u64);
 
 static CATCHES: Mutex<Vec<(u64, [Option<i32>; 3])>> = Mutex::new(Vec::new());
+
+/// The unit tests' own: read while one runs a child (a catch of its own), written while the catch
+/// list itself is tested.
+#[cfg(test)]
+pub static CATCHES_IN_USE: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
 fn lock_catches() -> std::sync::MutexGuard<'static, Vec<(u64, [Option<i32>; 3])>> {
     CATCHES.lock().unwrap_or_else(|e| e.into_inner())
@@ -705,7 +702,8 @@ mod tests {
 
     #[test]
     fn signal_catches_nest() {
-        // One test touches CATCHES, so the others' guards do not interleave with it.
+        // no other test's catch comes in between
+        let _alone = CATCHES_IN_USE.write().unwrap_or_else(|e| e.into_inner());
         assert_eq!(caught_code(15), None);
         {
             let _run = child_wait();
