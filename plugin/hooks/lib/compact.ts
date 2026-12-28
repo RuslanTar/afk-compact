@@ -8,7 +8,7 @@ import type { Trigger } from './canary'
 import type { Verdict } from './detect'
 import { assemble } from './assemble'
 import { keysetCanary, triggerCanary } from './canary'
-import { expand, nativeForm, plusForm } from './config'
+import { expand, nativeForm, plusForm, staleThresholds } from './config'
 import { countVerdict } from './cont'
 import { detectSummary, isHealthy, isOk, lastInstrMarker } from './detect'
 import type { RaceBlock } from './handoff-turn'
@@ -492,7 +492,11 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   const main = a.agentId === null
   const actor = a.agentId ?? 'main'
   // The 55.5-min idle check reads this, first, so a later failure cannot hide it.
-  if (main) await noteCompaction(d, a.sid, a.idle === true)
+  // The window may be another one now: the thresholds are read again at their next use.
+  if (main) {
+    staleThresholds(s)
+    await noteCompaction(d, a.sid, a.idle === true)
+  }
   let text: string | undefined
   for (const m of a.messages) if (text === undefined && m.role === 'user') text = summaryText(m.text)
   const native = a.native === true

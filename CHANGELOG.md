@@ -17,9 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - The plugin no longer takes over a lock whose record shows that a native Windows helper wrote it, except one written in the instant before the plugin's own write. No released version has such a helper yet; this lets both run side by side during an update.
 - When a session cannot resume or record a handoff because of a lock that the plugin never takes over by itself, the `pin-locked` message now names the lock file, what is known of its holder (nothing, when the file cannot be read) and what to do.
 - `reconcile` now ends with an error when it cannot write its lock record, as on a full disk; it reported zero counts.
+- On context windows between about 329K and 750K the planned compaction and the nudge now come later: 100,000 and 52,000 tokens below Claude Code's own compaction point, at most at your settings. On a 400K window that is 267K and 315K. Smaller windows still get neither.
+- `compact_soft_max_tokens` no longer lowers the planned compaction, and a value below `compact_target_tokens` now counts as the target. To compact earlier, lower `compact_target_tokens`.
+- When the planned compaction comes before the size you set, `/afk-compact:status` now says why and which context window gives your setting.
 
 ### Fixed
 
+- The plugin now reads the context window again after a compaction, after a model change and when Claude Code reports another one; it went by the window at its start for the whole session.
 - A lock file that cannot be read now counts as held; it counted as free.
 - The plugin no longer changes a shared file when it cannot write its lock record first, as on a full disk; it went on without a working lock.
 - Two calls can no longer work under the same lock when its file is removed while the first one takes it.

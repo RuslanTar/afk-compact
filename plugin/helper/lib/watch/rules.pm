@@ -215,8 +215,10 @@ sub _bg_slots {
 # threshold clamp over the settings when the window is configured.
 sub thresholds {
     my ($ctx, $S, $seen) = @_;
-    return { off => 1 } if rows_of($S, 'triggers_off') || rows_of($S, 'trigger_disabled_small_window');
+    # (the mod reads the window again within a session, so the newest config_effective row decides;
+    # the rows that say off count alone only without one)
     my ($cfg) = reverse rows_of($S, 'config_effective');
+    return { off => 1 } if rows_of($S, 'triggers_off') || (!$cfg && rows_of($S, 'trigger_disabled_small_window'));
     # A disabled row has null thresholds and the computed values in
     # soft_max_raw / target_raw, which are never thresholds (they can be negative): off.
     return { off => 1, why => $cfg->{disabled} }
@@ -280,7 +282,8 @@ sub cc_compact_window {
 # the built-in value, which equals the mod's config.ts constant.
 our %CLAMP = (native_offset => 33000, min_target => 120000, reserve_base => 52000,
               reserve_no_handoff => 100000, window_floor => 100000, soft_ratio => 0.8,
-              target_num => 2, target_den => 3, handoff_tokens_min => 20000, handoff_tokens_max => 150000);
+              target_num => 2, target_den => 3, handoff_tokens_min => 20000, handoff_tokens_max => 150000,
+              target_room => 100000, nudge_room => 52000);
 
 sub clamp_constants {
     my ($spec) = @_;
@@ -295,8 +298,9 @@ sub clamp_constants {
 
 # Fallback: with no mod row (classic-only), the threshold clamp over
 # the settings, the same formula as the mod's clamp(): the window below the floor counts
-# as the floor; `reserve` from `handoff_turn`/`handoff_turn_max_tokens`; disabled below
-# `min_target`. `min_window` is the smallest window that stays enabled ('never' when the
+# as the floor; the target target_room and the nudge nudge_room below the native trigger; on or
+# off by its own condition (config.ts eligible: `reserve` from `handoff_turn`/`handoff_turn_max_tokens`,
+# off below `min_target`). `min_window` is the smallest window that stays enabled ('never' when the
 # configured pair alone is below the minimum). Unknown window (0): undef.
 # 0.1.4: with native_window_tokens unset, `cc_window` (Claude Code's autoCompactWindow,
 # cc_compact_window) is the window, as the mod takes it.
@@ -313,10 +317,11 @@ sub fallback_thresholds {
     $ht = $K->{handoff_tokens_max} if $ht > $K->{handoff_tokens_max};
     my $reserve = ($s->{handoff_turn} // 'halt') eq 'off' ? $K->{reserve_no_handoff} : $K->{reserve_base} + $ht;
     my $native = $w - $K->{native_offset};
-    my $soft = _min($s->{compact_soft_max_tokens}, $native - $reserve, _floor($K->{soft_ratio} * $w));
+    my $gate = _min($s->{compact_soft_max_tokens}, $native - $reserve, _floor($K->{soft_ratio} * $w));
     my $tq = sub { _floor(($_[0] * $K->{target_num}) / $K->{target_den}) };
-    my $target = _min($s->{compact_target_tokens}, $tq->($soft));
-    # The smallest soft_max whose target reaches min_target, then the smallest window giving it.
+    my $target = _min($s->{compact_target_tokens}, $native - $K->{target_room});
+    my $soft = _max($target, _min($s->{compact_soft_max_tokens}, $native - $K->{nudge_room}));
+    # The smallest $gate that reaches min_target, then the smallest window giving it.
     # Integer steps from a close start, with the same float expressions as the clamp.
     my $s0 = _ceil(($K->{min_target} * $K->{target_den}) / $K->{target_num});
     $s0-- while $s0 > 0 && $tq->($s0 - 1) >= $K->{min_target};
@@ -327,7 +332,7 @@ sub fallback_thresholds {
     my $min_window = ($s->{compact_soft_max_tokens} >= $s0 && $s->{compact_target_tokens} >= $K->{min_target})
         ? _max($s0 + $K->{native_offset} + $reserve, $w0, $K->{window_floor}) : 'never';
     return { off => 1, why => 'trigger-disabled-small-window', window => $w, min_window => $min_window,
-             soft_max_raw => $soft, target_raw => $target } if $target < $K->{min_target};
+             soft_max_raw => $soft, target_raw => $target } if _min($s->{compact_target_tokens}, $tq->($gate)) < $K->{min_target};
     return { target => $target, soft_max => $soft, window => $w, native => $native, min_window => $min_window };
 }
 

@@ -384,10 +384,14 @@ export function parseOptions(o: PluginOptions, name?: string): Config {
 export type ClampConstants = {
   native_offset: number; min_target: number; reserve_base: number; reserve_no_handoff: number; window_floor: number
   soft_ratio: number; target_num: number; target_den: number; handoff_tokens_min: number; handoff_tokens_max: number
+  /** How far below the native trigger the planned compaction and the nudge come. */
+  target_room: number
+  nudge_room: number
 }
 export const CLAMP_DEFAULTS: ClampConstants = {
   native_offset: 33000, min_target: 120000, reserve_base: 52000, reserve_no_handoff: 100000, window_floor: 100000,
   soft_ratio: 0.8, target_num: 2, target_den: 3, handoff_tokens_min: 20000, handoff_tokens_max: 150000,
+  target_room: 100000, nudge_room: 52000,
 }
 
 export function clampConstants(v: unknown = specValue('clamp')): ClampConstants {
@@ -416,7 +420,7 @@ export function reserve(cfg: Config, k: ClampConstants = CLAMP): number {
   return cfg.handoff_turn === 'halt' ? k.reserve_base + cfg.handoff_turn_max_tokens : k.reserve_no_handoff
 }
 
-/** ⌊soft × `target_num` / `target_den`⌋ in integer steps (never a float 2/3). */
+/** ⌊soft × `target_num` / `target_den`⌋ in integer steps (never a float 2/3): for the on/off condition only (`eligible`). */
 export function targetOf(soft: number, k: ClampConstants = CLAMP): number {
   return Math.floor((soft * k.target_num) / k.target_den)
 }
@@ -424,6 +428,17 @@ export function targetOf(soft: number, k: ClampConstants = CLAMP): number {
 /** ⌊`soft_ratio` × window⌋. */
 export function softCap(window: number, k: ClampConstants = CLAMP): number {
   return Math.floor(k.soft_ratio * window)
+}
+
+/**
+ * Whether the window is large enough for planned compactions, from the native trigger and the
+ * window: a condition of its own, apart from where the points are (`clamp`). `min_target` is
+ * compared with what the target was before the points moved up to `target_room` and `nudge_room`
+ * below the native trigger, so those switched planned compaction on for no window.
+ */
+export function eligible(cfg: Config, native: number, window: number, k: ClampConstants = CLAMP): boolean {
+  const soft = Math.min(cfg.compact_soft_max_tokens, native - reserve(cfg, k), softCap(window, k))
+  return Math.min(cfg.compact_target_tokens, targetOf(soft, k)) >= k.min_target
 }
 
 export type Effective = {
@@ -441,7 +456,7 @@ export type Effective = {
   target: number
   /** Why plugin compactions and the nudge are off, or null when on. */
   disabled: 'triggers-off' | 'trigger-disabled-small-window' | null
-  /** The computed target is below `min_target` (also computed with triggers off). */
+  /** The window is below the smallest one (`eligible`; also computed with triggers off). */
   small_window: boolean
   /** The smallest window that stays enabled under these settings, or `never`. */
   min_window: number | 'never'
@@ -449,7 +464,7 @@ export type Effective = {
 }
 
 /**
- * `min_window`: target ≥ `min_target` needs soft max ≥ 1.5 × `min_target`
+ * `min_window`, the smallest window `eligible` takes: ≥ `min_target` needs soft max ≥ 1.5 × `min_target`
  * (180,000), so `window − native_offset − reserve` and `0.8 × window` must reach it:
  * `max(213,000 + reserve, 225,000)` with the defaults (329,000; `handoff_turn` off 313,000).
  * Configured values below those floors can never enable: `never`.
@@ -484,7 +499,9 @@ export function settingWindow(setting: number | undefined, contextWindow: number
  * Code's `autoCompactWindow`, the window when `native_window_tokens` is unset (0.1.3; an option set
  * wins). `bd` (0.1.4), the compaction window Claude Code itself settled, comes before the
  * setting: its window is used as it is, and its threshold, when one is given at or below that
- * window, is the native trigger (else window − native_offset). With `triggers` false the
+ * window, is the native trigger (else window − native_offset). The planned compaction comes
+ * `target_room` below that trigger and the nudge `nudge_room` below it, each at most its setting,
+ * and the nudge never before the planned compaction. With `triggers` false the
  * thresholds, the clamped list, `small_window` and `min_window` are computed as with triggers on
  * too, so the row shows what triggers-on would do.
  */
@@ -495,12 +512,12 @@ export function clamp(cfg: Config, contextWindow: number, k: ClampConstants = CL
   const t = window_from === 'breakdown' ? bd!.threshold : undefined
   const native_trigger = t !== undefined && t > 0 && t <= window ? t : window - k.native_offset
   const autocompact_source = window_from === 'breakdown' ? bd!.source ?? null : null
-  const soft_max = Math.min(cfg.compact_soft_max_tokens, native_trigger - reserve(cfg, k), softCap(window, k))
-  const target = Math.min(cfg.compact_target_tokens, targetOf(soft_max, k))
+  const target = Math.min(cfg.compact_target_tokens, native_trigger - k.target_room)
+  const soft_max = Math.max(target, Math.min(cfg.compact_soft_max_tokens, native_trigger - k.nudge_room))
   const clamped: Effective['clamped'] = []
-  if (soft_max < cfg.compact_soft_max_tokens) clamped.push({ key: 'soft_max', configured: cfg.compact_soft_max_tokens, effective: soft_max })
+  if (soft_max !== cfg.compact_soft_max_tokens) clamped.push({ key: 'soft_max', configured: cfg.compact_soft_max_tokens, effective: soft_max })
   if (target < cfg.compact_target_tokens) clamped.push({ key: 'target', configured: cfg.compact_target_tokens, effective: target })
-  const small_window = target < k.min_target
+  const small_window = !eligible(cfg, native_trigger, window, k)
   const disabled = !cfg.triggers ? 'triggers-off' : small_window ? 'trigger-disabled-small-window' : null
   return { window, native_trigger, window_from, autocompact_source, soft_max, target, disabled, small_window, min_window: minWindow(cfg, k), clamped }
 }
@@ -559,21 +576,65 @@ export function optionEnv(o: PluginOptions): Record<string, string> {
 }
 
 /**
- * Computes the effective thresholds once per load (a `/config` change reloads the module) and
- * logs `config_effective`, one `config_clamped` per clamped value, one `config_invalid` per
+ * Computes the effective thresholds at the load (a `/config` change reloads the module) and again
+ * once they are stale (staleThresholds: after a main compaction, or when recheckThresholds finds
+ * another model or window), and logs, when they are not the ones logged last, `config_effective`, one `config_clamped` per clamped value, one `config_invalid` per
  * replaced value, and `triggers_off` or `trigger_disabled_small_window`. A caller while that read
  * runs (one prompt.context started without waiting: alive.ts prepare) waits for the same read.
  */
 export async function effective(d: Deps, sid: string): Promise<Effective> {
   const s = d.state
   if (s.eff) return s.eff
-  s.effReading ??= readEffective(d, sid).finally(() => {
-    s.effReading = undefined
+  if (s.effReading) return s.effReading
+  const p: Promise<Effective> = readEffective(d, sid).finally(() => {
+    if (s.effReading === p) s.effReading = undefined
   })
-  return s.effReading
+  s.effReading = p
+  return p
+}
+
+/** The next use reads the thresholds again; a read under way is not kept. */
+export function staleThresholds(s: Deps['state']): void {
+  s.eff = undefined
+  s.effReading = undefined
+  s.effGen++
+}
+
+/** What the thresholds were read with; an undefined field could not be read. */
+export type WindowSeen = { window?: number; model?: string; setting?: number }
+
+async function settingSeen(d: Deps): Promise<number | undefined> {
+  try {
+    return await d.compactWindowSetting?.()
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * At a main turn's start and end: stale thresholds when the session runs another model, or Claude
+ * Code reports another context window or `autoCompactWindow`, than at their read. A value that
+ * cannot be read now is no change. Nothing with `native_window_tokens` set: that window is fixed.
+ */
+export async function recheckThresholds(d: Deps): Promise<void> {
+  const s = d.state
+  const was = s.effSeen
+  if (!s.eff || was === undefined || d.cfg.native_window_tokens > 0) return
+  let window = 0
+  try {
+    window = (await d.usage()).window
+  } catch {
+    window = 0
+  }
+  const model = await d.model()
+  const setting = await settingSeen(d)
+  if (was.model === undefined && model !== undefined) was.model = model
+  if ((window > 0 && window !== was.window) || (model !== undefined && model !== was.model) || (setting !== undefined && setting !== was.setting)) staleThresholds(s)
 }
 
 async function readEffective(d: Deps, sid: string): Promise<Effective> {
+  const s = d.state
+  const gen = s.effGen
   let window = 0
   try {
     window = (await d.usage()).window
@@ -584,22 +645,27 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
   // (the summary breakdown); without one, its autoCompactWindow setting (0.1.3).
   let setting: number | undefined
   let bd: CompactWindow | undefined
+  let seen: WindowSeen = {}
   if (!(d.cfg.native_window_tokens > 0)) {
+    // Before the breakdown, so a change during that call shows at the next check.
+    const model = await d.model()
+    setting = await settingSeen(d)
+    seen = { ...(window > 0 ? { window } : {}), ...(model !== undefined ? { model } : {}), ...(setting !== undefined ? { setting } : {}) }
     try {
       bd = await d.compactWindow?.()
     } catch {
       bd = undefined
     }
-    if (bd === undefined) {
-      try {
-        setting = await d.compactWindowSetting?.()
-      } catch {
-        setting = undefined
-      }
-    }
   }
   const eff = clamp(d.cfg, window, CLAMP, setting, bd)
-  d.state.eff = eff
+  if (s.effGen === gen) {
+    s.eff = eff
+    s.effSeen = seen
+  }
+  const first = s.effLogged === undefined
+  const now = JSON.stringify(eff)
+  if (s.effLogged === now) return eff
+  s.effLogged = now
   // Disabled: the thresholds are null and the computed values go in the `_raw` fields, which no
   // reader takes as thresholds (they can be negative).
   const off = eff.disabled !== null
@@ -619,9 +685,12 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
     min_window: eff.min_window,
     clamped: eff.clamped.map(c => c.key),
   })
-  for (const c of [...d.cfg.notes.clamped, ...eff.clamped]) await log(d, sid, 'config_clamped', { key: c.key, configured: c.configured, effective: c.effective })
-  for (const key of d.cfg.notes.invalid) await log(d, sid, 'config_invalid', { key })
-  for (const n of d.cfg.notes.noted ?? []) await log(d, sid, 'config_note', { key: n.key, note: n.note })
+  for (const c of [...(first ? d.cfg.notes.clamped : []), ...eff.clamped]) await log(d, sid, 'config_clamped', { key: c.key, configured: c.configured, effective: c.effective })
+  // The options do not change within a load: their notes are logged with its first read only.
+  if (first) {
+    for (const key of d.cfg.notes.invalid) await log(d, sid, 'config_invalid', { key })
+    for (const n of d.cfg.notes.noted ?? []) await log(d, sid, 'config_note', { key: n.key, note: n.note })
+  }
   if (eff.disabled === 'triggers-off') await log(d, sid, 'triggers_off', {})
   if (eff.disabled === 'trigger-disabled-small-window') await log(d, sid, 'trigger_disabled_small_window', { target: eff.target, window: eff.window })
   return eff

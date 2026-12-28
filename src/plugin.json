@@ -64,14 +64,14 @@
     "compact_target_tokens": {
       "type": "number",
       "title": "Compaction target (tokens) [default 400,000]",
-      "description": "Conversation size, in tokens, at which the plugin compacts (has Claude Code summarize the conversation and continue from the summary) as soon as the model finishes a turn, instead of waiting for Claude Code to compact in the middle of a task. Default 400,000 (minimum 100,000); lower it to compact earlier and more often, raise it to keep more history in view; on smaller context windows the plugin lowers it by itself.",
+      "description": "Conversation size, in tokens, at which the plugin compacts (has Claude Code summarize the conversation and continue from the summary) as soon as the model finishes a turn, instead of waiting for Claude Code to compact in the middle of a task. Default 400,000 (minimum 100,000); lower it to compact earlier and more often, raise it to keep more history in view; on context windows under about 533,000 the plugin compacts earlier, 100,000 tokens below Claude Code's own compaction point.",
       "default": 400000,
       "min": 100000
     },
     "compact_soft_max_tokens": {
       "type": "number",
       "title": "Mid-turn nudge point (tokens) [default 600,000]",
-      "description": "Conversation size, in tokens, at which the plugin asks the model, once, in the middle of a long turn to reach a stopping point so the compaction can run cleanly. Default 600,000 (minimum 150,000); keep it above the compaction target, and lower it if long turns keep running into Claude Code's own mid-task compaction.",
+      "description": "Conversation size, in tokens, at which the plugin asks the model, once, in the middle of a long turn to reach a stopping point so the compaction can run cleanly. Default 600,000 (minimum 150,000); keep it above the compaction target (a lower value counts as the target), and lower it if long turns keep running into Claude Code's own mid-task compaction.",
       "default": 600000,
       "min": 150000
     },
@@ -111,7 +111,7 @@
     "handoff_turn_max_tokens": {
       "type": "number",
       "title": "Handoff turn budget (tokens) [default 64,000]",
-      "description": "How many tokens the extra handoff-writing turn may use; the plugin keeps that much room free below Claude Code's own compaction point. Default 64,000 (allowed 20,000 to 150,000); raise it if handoffs get cut short, lower it on small context windows, where a large budget makes the plugin compact earlier.",
+      "description": "How many tokens the extra handoff-writing turn may use; it gets less when less is left below Claude Code's own compaction point. Default 64,000 (allowed 20,000 to 150,000); raise it if handoffs get cut short; a larger budget also raises the smallest context window on which the plugin compacts by itself.",
       "default": 64000,
       "min": 20000,
       "max": 150000

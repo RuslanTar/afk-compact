@@ -105,6 +105,8 @@ sub run {
             next unless defined $eff->{$k};
             my $v = $eff->{$k};
             next if !ref $v && $v =~ /\A-/;    # a raw negative value is never shown
+            # the thresholds are read again within a session: a clamp of an earlier read is not this one's
+            delete $cl{$k} if ref $eff->{clamped} eq 'ARRAY' && !grep { $_ eq $k } @{ $eff->{clamped} };
             $v .= " (clamped from $cl{$k})" if exists $cl{$k};
             push @parts, "$k $v";
         }
@@ -115,6 +117,7 @@ sub run {
         my $state = ($eff->{disabled} && !$small) ? " · plugin compactions off ($eff->{disabled})" : '';
         push @out, 'thresholds: ' . join(' · ', @parts) . $state;
         push @out, small_window_line($eff->{window}, $mw) if $small;
+        push @out, planned_line($eff, $cl{target}) unless $eff->{disabled};
     } else {
         push @out, sprintf('thresholds: no mod row yet (settings: target %s · soft max %s · min_window %s)',
                            rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
@@ -651,7 +654,7 @@ sub _size {
 # is below min_target or compact_soft_max_tokens below soft_needed.
 our %CLAMP_FALLBACK = (native_offset => 33000, min_target => 120000, reserve_base => 52000, reserve_no_handoff => 100000,
                        window_floor => 100000, soft_ratio => 0.8, target_num => 2, target_den => 3,
-                       handoff_tokens_min => 20000, handoff_tokens_max => 150000);
+                       handoff_tokens_min => 20000, handoff_tokens_max => 150000, target_room => 100000);
 sub clamp_constants {
     my $c = spec::has('clamp') ? eval { spec::get('clamp') } : undef;
     my %k = %CLAMP_FALLBACK;
@@ -722,6 +725,17 @@ sub small_window_line {
         if $mw eq 'never';
     return defined $w ? "plugin compactions off: window $w is below $mw, the smallest for these settings"
                       : "plugin compactions off: the window is below $mw, the smallest for these settings";
+}
+
+# Why the planned compaction comes before the size set, and the window that gives it: only when Claude
+# Code's own point holds it back.
+sub planned_line {
+    my ($eff, $set) = @_;
+    my ($t, $n, $w) = map { defined $_ && !ref $_ && /\A\d+\z/ ? $_ : undef } @$eff{qw(target native_trigger window)};
+    return () unless defined $set && $set =~ /\A\d+\z/ && defined $t && defined $n && defined $w && $t < $set && $n <= $w;
+    my $room = clamp_constants()->{target_room};
+    return "planned compaction at $t tokens, not at the $set set: Claude Code compacts by itself at $n on this window, and the plugin stays "
+         . "$room below that so a long turn does not run into it. A window of about " . ($set + $room + $w - $n) . " or more gives $set.";
 }
 
 # ---------------------------------------------------------------- allow rule

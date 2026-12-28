@@ -1,0 +1,326 @@
+{
+ "id": "TR-01",
+ "tz": "Etc/GMT-3",
+ "now": "2026-10-21T14:05:12+03:00",
+ "note": "status on a window where Claude Code's own point holds the planned compaction below compact_target_tokens: why, in plain words, and the window that gives the setting. The newest thresholds of the session count, read again in a load.",
+ "steps": [
+  {
+   "name": "a 400K window",
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "jsonl": [
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 400000,
+       "native_trigger": 367000,
+       "target": 267000,
+       "soft_max": 315000,
+       "disabled": null,
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": [
+        "soft_max",
+        "target"
+       ]
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_clamped",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "key": "soft_max",
+       "configured": 600000,
+       "effective": 315000
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_clamped",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "key": "target",
+       "configured": 400000,
+       "effective": 267000
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^thresholds: target 267000 \\(clamped from 400000\\) · soft_max 315000 \\(clamped from 600000\\) · window 400000 · native_trigger 367000 · min_window 329000$",
+     "^planned compaction at 267000 tokens, not at the 400000 set: Claude Code compacts by itself at 367000 on this window, and the plugin stays 100000 below that so a long turn does not run into it\\. A window of about 533000 or more gives 400000\\.$"
+    ],
+    "stdout_lacks": []
+   }
+  },
+  {
+   "name": "then a 1M window: nothing is clamped any more",
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "jsonl": [
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 400000,
+       "native_trigger": 367000,
+       "target": 267000,
+       "soft_max": 315000,
+       "disabled": null,
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": [
+        "soft_max",
+        "target"
+       ]
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_clamped",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "key": "soft_max",
+       "configured": 600000,
+       "effective": 315000
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_clamped",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "key": "target",
+       "configured": 400000,
+       "effective": 267000
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:03:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 1000000,
+       "native_trigger": 967000,
+       "target": 400000,
+       "soft_max": 600000,
+       "disabled": null,
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": []
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^thresholds: target 400000 · soft_max 600000 · window 1000000 · native_trigger 967000 · min_window 329000$"
+    ],
+    "stdout_lacks": [
+     "clamped from",
+     "^planned compaction at"
+    ]
+   }
+  },
+  {
+   "name": "Claude Code's own threshold, 13000 below its window",
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "jsonl": [
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 400000,
+       "native_trigger": 387000,
+       "target": 287000,
+       "soft_max": 335000,
+       "disabled": null,
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": [
+        "soft_max",
+        "target"
+       ]
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_clamped",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "key": "target",
+       "configured": 400000,
+       "effective": 287000
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_clamped",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "key": "soft_max",
+       "configured": 600000,
+       "effective": 335000
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "A window of about 513000 or more gives 400000\\.$"
+    ],
+    "stdout_lacks": []
+   }
+  },
+  {
+   "name": "a nudge point raised to the target",
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "jsonl": [
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 1000000,
+       "native_trigger": 967000,
+       "target": 400000,
+       "soft_max": 400000,
+       "disabled": null,
+       "small_window": false,
+       "min_window": 329000,
+       "clamped": [
+        "soft_max"
+       ]
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_clamped",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "key": "soft_max",
+       "configured": 300000,
+       "effective": 400000
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^thresholds: target 400000 · soft_max 400000 \\(clamped from 300000\\) · "
+    ],
+    "stdout_lacks": [
+     "^planned compaction at"
+    ]
+   }
+  },
+  {
+   "name": "a small window: off, no such line",
+   "setup": [
+    {
+     "write": "$WATCH/$SID.jsonl",
+     "jsonl": [
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_effective",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "window": 200000,
+       "native_trigger": 167000,
+       "target": null,
+       "soft_max": null,
+       "disabled": "trigger-disabled-small-window",
+       "small_window": true,
+       "min_window": 329000,
+       "clamped": [
+        "soft_max",
+        "target"
+       ],
+       "target_raw": 67000,
+       "soft_max_raw": 115000
+      },
+      {
+       "v": 1,
+       "ts": "2026-10-21T14:00:00+03:00",
+       "ev": "config_clamped",
+       "sid": "$SID",
+       "actor": "main",
+       "writer": "mod",
+       "key": "target",
+       "configured": 400000,
+       "effective": 67000
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^plugin compactions off: window 200000 is below 329000"
+    ],
+    "stdout_lacks": [
+     "^planned compaction at"
+    ]
+   }
+  }
+ ]
+}

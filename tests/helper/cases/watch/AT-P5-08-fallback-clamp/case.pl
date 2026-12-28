@@ -1,29 +1,39 @@
 # AT-P5-08: with no mod `config_effective` row, the
 # watcher's fallback thresholds equal the mod's clamp() (config.ts, plus the A3 window
 # floor) for every window x `handoff_turn`. The table below is config.ts's arithmetic
-# (reserve 52,000 + 64,000 with `halt`, 100,000 with `off`; native = window - 33,000;
-# soft = min(600,000, native - reserve, floor(0.8 window)); target = min(400,000,
-# floor(2 soft / 3)); off below 120,000). min_window: 329,000 (`halt`), 313,000 (`off`).
+# (native = window - 33,000; target = min(400,000, native - 100,000); nudge = min(600,000,
+# native - 52,000), never below the target). On or off is a condition of its own, the one from before
+# these points: reserve 52,000 + 64,000 with `halt`, 100,000 with `off`; off while floor(2/3 of
+# min(600,000, native - reserve, floor(0.8 window))) is below 120,000. min_window: 329,000
+# (`halt`), 313,000 (`off`).
 # The constants come from the spec's `clamp` object when it has them (one shared source).
 my @T = (
-['halt', 100000, 67000, -49000, -32667, 1],
-['halt', 200000, 167000, 51000, 34000, 1],
-['halt', 312999, 279999, 163999, 109332, 1],
-['halt', 313000, 280000, 164000, 109333, 1],
-['halt', 328999, 295999, 179999, 119999, 1],
-['halt', 329000, 296000, 180000, 120000, 0],
-['halt', 350000, 317000, 201000, 134000, 0],
-['halt', 700000, 667000, 551000, 367333, 0],
+['halt', 100000, 67000, 15000, -33000, 1],
+['halt', 200000, 167000, 115000, 67000, 1],
+['halt', 312999, 279999, 227999, 179999, 1],
+['halt', 313000, 280000, 228000, 180000, 1],
+['halt', 328999, 295999, 243999, 195999, 1],
+['halt', 329000, 296000, 244000, 196000, 0],
+['halt', 350000, 317000, 265000, 217000, 0],
+['halt', 400000, 367000, 315000, 267000, 0],
+['halt', 500000, 467000, 415000, 367000, 0],
+['halt', 532999, 499999, 447999, 399999, 0],
+['halt', 533000, 500000, 448000, 400000, 0],
+['halt', 700000, 667000, 600000, 400000, 0],
 ['halt', 800000, 767000, 600000, 400000, 0],
 ['halt', 1000000, 967000, 600000, 400000, 0],
-['off' , 100000, 67000, -33000, -22000, 1],
-['off' , 200000, 167000, 67000, 44666, 1],
-['off' , 312999, 279999, 179999, 119999, 1],
-['off' , 313000, 280000, 180000, 120000, 0],
-['off' , 328999, 295999, 195999, 130666, 0],
-['off' , 329000, 296000, 196000, 130666, 0],
-['off' , 350000, 317000, 217000, 144666, 0],
-['off' , 700000, 667000, 560000, 373333, 0],
+['off' , 100000, 67000, 15000, -33000, 1],
+['off' , 200000, 167000, 115000, 67000, 1],
+['off' , 312999, 279999, 227999, 179999, 1],
+['off' , 313000, 280000, 228000, 180000, 0],
+['off' , 328999, 295999, 243999, 195999, 0],
+['off' , 329000, 296000, 244000, 196000, 0],
+['off' , 350000, 317000, 265000, 217000, 0],
+['off' , 400000, 367000, 315000, 267000, 0],
+['off' , 500000, 467000, 415000, 367000, 0],
+['off' , 532999, 499999, 447999, 399999, 0],
+['off' , 533000, 500000, 448000, 400000, 0],
+['off' , 700000, 667000, 600000, 400000, 0],
 ['off' , 800000, 767000, 600000, 400000, 0],
 ['off' , 1000000, 967000, 600000, 400000, 0],
 );
@@ -60,9 +70,9 @@ my @T = (
         # Below the floor counts as the floor (Claude Code reads it as 100,000).
         my $f = $th->({ native_window_tokens => 50000 });
         $E->is($f->{window}, 100000, 'window 50,000 counts as 100,000');
-        $E->is($f->{soft_max_raw}, -49000, 'floor: raw soft_max as at 100,000');
+        $E->is($f->{soft_max_raw}, 15000, 'floor: raw soft_max as at 100,000');
         # Settings parsed as the mod parses them: ` Off ` folds to off; an unknown value is halt.
-        $E->is($th->({ handoff_turn => ' Off ', native_window_tokens => 313000 })->{target}, 120000, "' Off ' folds to off");
+        $E->is($th->({ handoff_turn => ' Off ', native_window_tokens => 313000 })->{target}, 180000, "' Off ' folds to off");
         $E->ok(($th->({ handoff_turn => 'sometimes', native_window_tokens => 313000 })->{off} ? 1 : 0), "'sometimes' counts as halt");
         # handoff_turn_max_tokens moves the reserve (clamped to 20,000..150,000 as the mod does).
         $E->is($th->({ handoff_turn_max_tokens => 150000, native_window_tokens => 1000000 })->{min_window}, 415000,
@@ -77,6 +87,9 @@ my @T = (
         my $s = $th->({ native_window_tokens => 1000000 }, { clamp => { native_offset => 40000, reserve_base => 60000 } });
         $E->is($s->{native}, 960000, 'spec clamp.native_offset 40,000 is read');
         $E->is($s->{min_window}, 344000, 'spec clamp.reserve_base 60,000 is read (180,000 + 40,000 + 124,000)');
+        $E->is($th->({ native_window_tokens => 400000 }, { clamp => { target_room => 90000 } })->{target}, 277000, 'spec clamp.target_room is read');
+        $E->is($th->({ native_window_tokens => 400000 }, { clamp => { nudge_room => 40000 } })->{soft_max}, 327000, 'spec clamp.nudge_room is read');
+        $E->is($th->({ native_window_tokens => 1000000, compact_soft_max_tokens => 300000 })->{soft_max}, 400000, 'a nudge point set below the target is raised to it');
         my $b = $th->({ native_window_tokens => 1000000 }, { clamp => { native_offset => 'x', min_target => -1 } });
         $E->is($b->{native}, 967000, 'a non-numeric constant takes the built-in value');
         # The mod's config_effective row wins over the fallback: when it
@@ -97,5 +110,15 @@ my @T = (
                           soft_max_raw => 600000, target_raw => 400000, disabled => undef, small_window => 0, min_window => 329000 });
         $E->is($on->{target}, 400000, 'an enabled row gives its target');
         $E->ok(($on->{off} ? 0 : 1), 'and is on');
+        # The window is read again in a load: the newest row decides, in both directions.
+        my $two = sub {
+            my $ctx = watch::ctx::init({ sid => $T::SID, settings => {}, spec => {}, plugin_root => $E->var('PLUGIN'), now => $T::BASE });
+            return watch::rules::thresholds($ctx, { by => { config_effective => [@_], trigger_disabled_small_window => [ { ev => 'trigger_disabled_small_window' } ] } });
+        };
+        my $small = { ev => 'config_effective', window => 200000, native_trigger => 167000, soft_max => undef, target => undef, disabled => 'trigger-disabled-small-window' };
+        my $large = { ev => 'config_effective', window => 1000000, native_trigger => 967000, soft_max => 600000, target => 400000, disabled => undef };
+        $E->is($two->($small, $large)->{target}, 400000, 'a small window, then a large one: on');
+        $E->ok(($two->($large, $small)->{off} ? 1 : 0), 'a large window, then a small one: off');
+        $E->ok(($two->()->{off} ? 1 : 0), 'the small-window row alone: off');
     },
 };

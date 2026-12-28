@@ -1008,7 +1008,9 @@ export const SPEC = {
     "target_num": 2,
     "target_den": 3,
     "handoff_tokens_min": 20000,
-    "handoff_tokens_max": 150000
+    "handoff_tokens_max": 150000,
+    "target_room": 100000,
+    "nudge_room": 52000
   },
   "alert_texts": {
     "A-01": "summary copy missing",

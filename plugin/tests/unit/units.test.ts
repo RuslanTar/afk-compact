@@ -394,34 +394,34 @@ test('state root (0.1.2): the default handoff root reads under an absolute $XDG_
 
 test('clamp arithmetic: AT-P-03 and AT-P-04', () => {
   const p3 = clamp({ ...DEFAULTS, compact_soft_max_tokens: 900000, native_window_tokens: 800000 }, 1000000)
-  expect([p3.soft_max, p3.target, p3.disabled]).toEqual([640000, 400000, null])
-  expect(p3.clamped).toEqual([{ key: 'soft_max', configured: 900000, effective: 640000 }])
+  expect([p3.soft_max, p3.target, p3.disabled]).toEqual([715000, 400000, null])
+  expect(p3.clamped).toEqual([{ key: 'soft_max', configured: 900000, effective: 715000 }])
   const p4 = clamp(DEFAULTS, 200000)
-  expect([p4.soft_max, p4.target, p4.disabled]).toEqual([51000, 34000, 'trigger-disabled-small-window'])
+  expect([p4.soft_max, p4.target, p4.disabled]).toEqual([115000, 67000, 'trigger-disabled-small-window'])
   const off = clamp({ ...DEFAULTS, triggers: false }, 1000000)
   expect([off.disabled, off.clamped, off.small_window]).toEqual(['triggers-off', [], false])
   const small = clamp(DEFAULTS, 350000)
   expect(small.disabled).toBeNull()
 })
 
-test('AT-P-15: clamp at windows 329000 and 328999, defaults: enabled (target 120000) / disabled', () => {
+test('AT-P-15: clamp at windows 329000 and 328999, defaults: enabled (target 196000) / disabled', () => {
   const on = clamp(DEFAULTS, 329000)
-  expect([on.soft_max, on.target, on.disabled]).toEqual([180000, 120000, null])
+  expect([on.soft_max, on.target, on.disabled]).toEqual([244000, 196000, null])
   const off = clamp(DEFAULTS, 328999)
   expect(off.disabled).toBe('trigger-disabled-small-window')
 })
 
-// AT-P-16's "off → 567000" is N − 100,000; the same formula's floor(0.8 × window) = 560,000
-// binds first, so the off value is 560000.
-test('AT-P-16: window 700000: soft max 551000 + clamped; handoff_turn off: 560000 (reserve 52,000 + allowance, else 100,000)', () => {
-  const on = clamp(DEFAULTS, 700000)
-  expect(on.soft_max).toBe(551000)
-  expect(on.clamped).toEqual([{ key: 'soft_max', configured: 600000, effective: 551000 }, { key: 'target', configured: 400000, effective: 367333 }])
-  expect(clamp({ ...DEFAULTS, handoff_turn: 'off' }, 700000).soft_max).toBe(560000)
-  expect(clamp({ ...DEFAULTS, handoff_turn: 'off' }, 720000).soft_max).toBe(576000)
-  expect(clamp({ ...DEFAULTS, handoff_turn: 'off', native_window_tokens: 640000 }, 1000000).soft_max).toBe(507000)
+// The nudge point no longer holds back handoff_turn_max_tokens or a fifth of the window: only the
+// 52,000 below Claude Code's own point.
+test('AT-P-16: the nudge point is min(setting, native - 52000) whatever handoff_turn and its budget are', () => {
+  expect(clamp(DEFAULTS, 700000).clamped).toEqual([])
+  const on = clamp(DEFAULTS, 640000)
+  expect(on.soft_max).toBe(555000)
+  expect(on.clamped).toEqual([{ key: 'soft_max', configured: 600000, effective: 555000 }])
+  expect(clamp({ ...DEFAULTS, handoff_turn: 'off' }, 640000).soft_max).toBe(555000)
+  expect(clamp({ ...DEFAULTS, handoff_turn: 'off', native_window_tokens: 640000 }, 1000000).soft_max).toBe(555000)
+  expect(clamp({ ...DEFAULTS, handoff_turn_max_tokens: 150000 }, 640000).soft_max).toBe(555000)
   expect(clamp(DEFAULTS, 800000).soft_max).toBe(600000)
-  expect(clamp({ ...DEFAULTS, handoff_turn_max_tokens: 150000 }, 800000).soft_max).toBe(565000)
 })
 
 test('handoff_turn / handoff_turn_max_tokens / queue_cmd options: validation, clamp, notes', () => {
@@ -590,7 +590,7 @@ describe('MK-01 a summary marker without its s= field', () => {
 // Effective thresholds: small-window diagnostics.
 test('AT-P5-07: clamp diagnostics: raw negative values, min_window, triggers off computes the clamp, the 100,000 window floor', () => {
   const tiny = clamp(DEFAULTS, 100000)
-  expect([tiny.disabled, tiny.soft_max, tiny.target, tiny.small_window, tiny.min_window]).toEqual(['trigger-disabled-small-window', -49000, -32667, true, 329000])
+  expect([tiny.disabled, tiny.soft_max, tiny.target, tiny.small_window, tiny.min_window]).toEqual(['trigger-disabled-small-window', 15000, -33000, true, 329000])
   const off = clamp({ ...DEFAULTS, triggers: false }, 100000)
   expect([off.disabled, off.small_window, off.min_window]).toEqual(['triggers-off', true, 329000])
   expect(off.clamped.map(c => c.key)).toEqual(['soft_max', 'target'])
@@ -607,11 +607,12 @@ test('AT-P5-07: clamp diagnostics: raw negative values, min_window, triggers off
   expect([clamp(ho, 313000).disabled, clamp(ho, 312999).disabled]).toEqual([null, 'trigger-disabled-small-window'])
 })
 
-// The spec's `clamp` object (parity): the ten keys, each read from the shipped object.
+// The spec's `clamp` object (parity): the twelve keys, each read from the shipped object.
 test('clamp constants: one shared source (the spec-literals clamp object, key by key), else the built-in values', () => {
   expect(CLAMP_DEFAULTS).toEqual({
     native_offset: 33000, min_target: 120000, reserve_base: 52000, reserve_no_handoff: 100000, window_floor: 100000,
     soft_ratio: 0.8, target_num: 2, target_den: 3, handoff_tokens_min: 20000, handoff_tokens_max: 150000,
+    target_room: 100000, nudge_room: 52000,
   })
   expect(clampConstants(undefined)).toEqual(CLAMP_DEFAULTS)
   expect(clampConstants([1, 2])).toEqual(CLAMP_DEFAULTS)
@@ -626,16 +627,46 @@ test('clamp constants: one shared source (the spec-literals clamp object, key by
   }
 })
 
-test('clamp: target = floor(soft x target_num / target_den) in integers, never a float 2/3; the ratios and bounds come from the constants', () => {
+test('clamp: the planned compaction sits 100,000 below Claude Code\'s own point and the nudge 52,000, each at most its setting; the smallest window is unchanged', () => {
+  const at = (w: number, over: Partial<typeof DEFAULTS> = {}) => { const e = clamp({ ...DEFAULTS, ...over }, w); return [e.target, e.soft_max, e.disabled] }
+  expect(at(329000)).toEqual([196000, 244000, null])
+  expect(at(400000)).toEqual([267000, 315000, null])
+  expect(at(500000)).toEqual([367000, 415000, null])
+  expect(at(533000)).toEqual([400000, 448000, null])
+  expect(at(800000)).toEqual([400000, 600000, null])
+  expect(at(1000000)).toEqual([400000, 600000, null])
+  expect(at(328999)[2]).toBe('trigger-disabled-small-window')
+  // Claude Code's own threshold counts, not only the window.
+  const bd = clamp(DEFAULTS, 1000000, CLAMP_DEFAULTS, undefined, { window: 400000, threshold: 387000 })
+  expect([bd.target, bd.soft_max]).toEqual([287000, 335000])
+  // The nudge never comes before the planned compaction.
+  expect(at(1000000, { compact_soft_max_tokens: 300000 })).toEqual([400000, 400000, null])
+  expect(clamp({ ...DEFAULTS, compact_soft_max_tokens: 300000 }, 1000000).clamped).toEqual([{ key: 'soft_max', configured: 300000, effective: 400000 }])
+  // handoff_turn_max_tokens moves the smallest window, not the points.
+  expect(at(420000, { handoff_turn_max_tokens: 150000 })).toEqual([287000, 335000, null])
+})
+
+test('clamp: no window that was off before these points is on now, and none that was on is off', () => {
+  for (const cfg of [DEFAULTS, { ...DEFAULTS, handoff_turn: 'off' as const }, { ...DEFAULTS, handoff_turn_max_tokens: 150000 }, { ...DEFAULTS, compact_soft_max_tokens: 200000 }, { ...DEFAULTS, compact_target_tokens: 110000 }]) {
+    for (let w = 100000; w <= 1000000; w += 7000) {
+      const before = Math.min(cfg.compact_target_tokens, Math.floor((Math.min(cfg.compact_soft_max_tokens, w - 33000 - (cfg.handoff_turn === 'off' ? 100000 : 52000 + cfg.handoff_turn_max_tokens), Math.floor(0.8 * w)) * 2) / 3))
+      expect([w, clamp(cfg, w).disabled === null]).toEqual([w, before >= 120000])
+    }
+  }
+})
+
+test('clamp: the smallest window rests on floor(soft x target_num / target_den) in integers, never a float 2/3; the ratios and bounds come from the constants', () => {
   expect([targetOf(180000), targetOf(179999), targetOf(3)]).toEqual([120000, 119999, 2])
   expect(softCap(225000)).toBe(180000)
   // The 180,000 soft max edge: enabled at min_target exactly.
   const edge = clamp({ ...DEFAULTS, compact_soft_max_tokens: 180000 }, 1000000)
-  expect([edge.soft_max, edge.target, edge.disabled]).toEqual([180000, 120000, null])
+  expect([edge.soft_max, edge.target, edge.disabled]).toEqual([400000, 400000, null])
+  expect(clamp({ ...DEFAULTS, compact_soft_max_tokens: 179999 }, 1000000).disabled).toBe('trigger-disabled-small-window')
   // Other constants change the clamp and min_window the same way (the helper's and watcher's reading).
   const k = { ...CLAMP_DEFAULTS, soft_ratio: 0.5, target_num: 1, target_den: 2 }
   const e = clamp(DEFAULTS, 1000000, k)
-  expect([e.soft_max, e.target, e.min_window]).toEqual([500000, 250000, 480000])
+  expect([e.soft_max, e.target, e.min_window]).toEqual([600000, 400000, 480000])
+  expect([clamp(DEFAULTS, 480000, k).disabled, clamp(DEFAULTS, 479999, k).disabled]).toEqual([null, 'trigger-disabled-small-window'])
   expect(minWindow(DEFAULTS, { ...k, soft_ratio: 0.8 })).toBe(389000)
   // handoff_turn_max_tokens bounds are the object's handoff_tokens_min / _max.
   expect(parseOptions({ handoff_turn_max_tokens: 10 }).handoff_turn_max_tokens).toBe(CLAMP_DEFAULTS.handoff_tokens_min)

@@ -3,7 +3,7 @@
 // test hooks answer `$`) or with a fake Deps.
 import type { EngineInterface, PluginOptions, SessionCompactResult } from 'claude-code'
 import type { ResumePref } from './compact'
-import type { Config, Effective, Paths } from './config'
+import type { Config, Effective, WindowSeen, Paths } from './config'
 import type { HandoffTurn, HaltReason, Published } from './handoff-turn'
 import type { BgTasks, KeepWarm } from './keepwarm'
 import type { BlockArgs } from './resume'
@@ -293,13 +293,13 @@ export interface Deps {
   promptCacheTtl(): Promise<CacheTtl | undefined>
   /**
    * 0.1.3: the merged `autoCompactWindow` setting (the window Claude Code compacts within), read
-   * with the thresholds once per load (config.ts effective) while `native_window_tokens` is unset;
-   * undefined when unset, not a positive number, or the read throws.
+   * with the thresholds and at a turn's start and end (config.ts recheckThresholds) while
+   * `native_window_tokens` is unset; undefined when unset, not a positive number, or the read throws.
    */
   compactWindowSetting?(): Promise<number | undefined>
   /**
    * 0.1.4: the compaction window from the `summary` context breakdown (CompactWindow), read
-   * with the thresholds once per load (config.ts effective) while `native_window_tokens` is unset;
+   * with the thresholds (config.ts effective) while `native_window_tokens` is unset;
    * undefined when the reply has no breakdown (an older Claude Code, no session bound), its window
    * is not a positive number, or the call throws. Then compactWindowSetting is read, as in 0.1.3.
    */
@@ -374,8 +374,14 @@ export type LoadState = {
   /** The load's one init run (alive.ts prepare): its halt mode and idle loads, and its thresholds. */
   init: { loads: Promise<unknown>; thresholds: Promise<unknown> } | undefined
   eff: Effective | undefined
-  /** The thresholds' read while it runs (config.ts effective): one read per load. */
+  /** The thresholds' read while it runs (config.ts effective): its callers share it. */
   effReading?: Promise<Effective>
+  /** Counts staleThresholds calls: a read that one of them overtook is not kept. */
+  effGen: number
+  /** The window, model and setting the thresholds were read with (config.ts recheckThresholds). */
+  effSeen?: WindowSeen
+  /** The thresholds logged last: the same ones are not logged again. */
+  effLogged?: string
   ident: { pid: number | null; pid_lstart: string | null; watch?: string | null; restart?: RestartSetting; restartReports?: RestartReport[] } | undefined
   ccVersion: string | null
   helperMissingLogged: boolean
@@ -800,6 +806,7 @@ export function newState(loadId: string): LoadState {
     loadId,
     init: undefined,
     eff: undefined,
+    effGen: 0,
     ident: undefined,
     ccVersion: null,
     helperMissingLogged: false,

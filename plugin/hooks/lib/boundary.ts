@@ -7,7 +7,7 @@ import type { SessionCompactInput, SessionCompactResult } from 'claude-code'
 import type { Deps, OwnCompact } from './deps'
 import type { MainText, ResumePref } from './compact'
 import { afterStep, cacheRows, dispatchExists, guarded, mainText, nativeTags, stepFailedLine, withText, writeDispatch } from './compact'
-import { effective, nativeForm } from './config'
+import { effective, nativeForm, recheckThresholds } from './config'
 import { autoContinue, lastCycleEnd, thrashCheck } from './cont'
 import { armDigest } from './digest'
 import type { HandoffTurn } from './handoff-turn'
@@ -99,6 +99,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   s.lastTurnEndAt = endAt
   s.lastTurnAnswer = t.reason === 'answer'
   if (isHuman(s.turnOrigin)) s.idleEpisode = { since: endAt, done: false }
+  await recheckThresholds(d)
   await armIdle(d, sid, endAt)
   // Keep-warm: the gap's ping timer, beside the idle timer (keepwarm.ts decides at its due).
   await armKeepWarm(d, sid, endAt)

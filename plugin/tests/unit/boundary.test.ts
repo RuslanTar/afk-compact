@@ -814,7 +814,7 @@ test('AT-P-04: window 200000: trigger_disabled_small_window; no nudge or plugin 
   await w.advance(5000)
   const eff = w.rowsOf('config_effective')[0]
   // Disabled, so the thresholds are null and the computed values are the raw fields.
-  expect([eff?.soft_max, eff?.target, eff?.soft_max_raw, eff?.target_raw]).toEqual([null, null, 51000, 34000])
+  expect([eff?.soft_max, eff?.target, eff?.soft_max_raw, eff?.target_raw]).toEqual([null, null, 115000, 67000])
   expect([eff?.disabled, eff?.small_window, eff?.min_window]).toEqual(['trigger-disabled-small-window', true, 329000])
   expect(w.rowsOf('trigger_disabled_small_window').length).toBe(1)
   expect(w.compacts.length).toBe(0)
@@ -822,15 +822,15 @@ test('AT-P-04: window 200000: trigger_disabled_small_window; no nudge or plugin 
   expect(markerNonce(w, w.compacts[0]?.instructions)).toBeDefined()
 })
 
-test('AT-P-03: soft max 900000 over window 800000: soft_max 640000, target 400000, one config_clamped', {
+test('AT-P-03: soft max 900000 over window 800000: soft_max 715000, target 400000, one config_clamped', {
   options: { compact_soft_max_tokens: 900000, native_window_tokens: 800000 },
 }, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   const eff = w.rowsOf('config_effective')[0]
-  expect(eff?.soft_max).toBe(640000)
+  expect(eff?.soft_max).toBe(715000)
   expect(eff?.target).toBe(400000)
-  expect(w.rowsOf('config_clamped').map(r => [r.key, r.configured, r.effective])).toEqual([['soft_max', 900000, 640000]])
+  expect(w.rowsOf('config_clamped').map(r => [r.key, r.configured, r.effective])).toEqual([['soft_max', 900000, 715000]])
 })
 
 test('AT-Q-08 (mod part): queue_cmd set: the nudge keeps [queue] with @queue_add@ naming this cycle\'s compaction nonce; unset: dropped', { options: { queue_cmd: '/q/bin/queue' } }, async ($, on) => {
@@ -857,12 +857,12 @@ test('AT-Q-08 (mod part): queue_cmd unset: the nudge has no [queue] line', async
   expect((await w.tool($)).context?.[0]).toBe(assemble(w.name, 'checkpoint-nudge', ['continue'], { tokens: '610,000' }))
 })
 
-test('AT-P5-07 (row): window 100000: config_effective has null thresholds, raw -49000 / -32667, min_window 329000; triggers off still computes them', async ($, on) => {
+test('AT-P5-07 (row): window 100000: config_effective has null thresholds, raw 15000 / -33000, min_window 329000; triggers off still computes them', async ($, on) => {
   const w = new World({ window: 100000 }).install(on)
   await w.start($)
   const eff = w.rowsOf('config_effective')[0]
   expect([eff?.soft_max, eff?.target, eff?.soft_max_raw, eff?.target_raw, eff?.disabled, eff?.small_window, eff?.min_window])
-    .toEqual([null, null, -49000, -32667, 'trigger-disabled-small-window', true, 329000])
+    .toEqual([null, null, 15000, -33000, 'trigger-disabled-small-window', true, 329000])
   expect(eff?.clamped).toEqual(['soft_max', 'target'])
 })
 
@@ -870,7 +870,7 @@ test('AT-P5-07 (row, triggers off): small_window, min_window and the clamped lis
   const w = new World({ window: 100000 }).install(on)
   await w.start($)
   const eff = w.rowsOf('config_effective')[0]
-  expect([eff?.disabled, eff?.small_window, eff?.min_window, eff?.soft_max, eff?.soft_max_raw]).toEqual(['triggers-off', true, 329000, null, -49000])
+  expect([eff?.disabled, eff?.small_window, eff?.min_window, eff?.soft_max, eff?.soft_max_raw]).toEqual(['triggers-off', true, 329000, null, 15000])
   expect(eff?.clamped).toEqual(['soft_max', 'target'])
   expect(w.rowsOf('triggers_off').length).toBe(1)
 })
@@ -902,13 +902,13 @@ for (const r of NW_ROWS) {
   })
 }
 
-test('NW-SET (0.1.3): autoCompactWindow 800000: soft max 900000 is clamped to 640000, as with the option set to 800000', { options: { compact_soft_max_tokens: 900000 } }, async ($, on) => {
+test('NW-SET (0.1.3): autoCompactWindow 800000: soft max 900000 is clamped to 715000, as with the option set to 800000', { options: { compact_soft_max_tokens: 900000 } }, async ($, on) => {
   const w = new World().install(on)
   w.policy = { autoCompactWindow: 800000 }
   await w.start($)
   const eff = w.rowsOf('config_effective')[0]
-  expect([eff?.soft_max, eff?.target]).toEqual([640000, 400000])
-  expect(w.rowsOf('config_clamped').map(r => [r.key, r.configured, r.effective])).toEqual([['soft_max', 900000, 640000]])
+  expect([eff?.soft_max, eff?.target]).toEqual([715000, 400000])
+  expect(w.rowsOf('config_clamped').map(r => [r.key, r.configured, r.effective])).toEqual([['soft_max', 900000, 715000]])
 })
 
 test('NW-SET (0.1.3): settings unreadable: the model window', async ($, on) => {
@@ -955,7 +955,7 @@ for (const r of BD_ROWS) {
   })
 }
 
-test('NW-BD (0.1.4): the breakdown is read once per load, not again at later turns', async ($, on) => {
+test('NW-BD (0.1.4): the breakdown is read once while nothing changes, not again at later turns', async ($, on) => {
   const w = new World().install(on)
   w.breakdown = { rawMaxTokens: 500000, autocompactSource: 'env', autoCompactThreshold: 480000 }
   await w.start($)
@@ -965,6 +965,75 @@ test('NW-BD (0.1.4): the breakdown is read once per load, not again at later tur
   await w.turnEnd($)
   expect(w.usageArgs.filter(a => typeof a === 'object' && a !== null && 'breakdown' in a).length).toBe(1)
   expect(w.rowsOf('config_effective').length).toBe(1)
+})
+
+const breakdowns = (w: World): number => w.usageArgs.filter(a => typeof a === 'object' && a !== null && 'breakdown' in a).length
+
+test('WIN-01: the reported window changes in a load: the next turn end reads the thresholds again and compacts by the new ones', { options: { precompact_turn: 'false' } }, async ($, on) => {
+  const w = new World({ tokens: 300000 }).install(on)
+  await w.start($)
+  await w.userTurn($)
+  await w.turnEnd($)
+  await w.advance(3000)
+  expect(w.compacts.length).toBe(0)
+  await w.turnStart($)
+  w.window = 400000
+  await w.turnEnd($)
+  await w.advance(3000)
+  expect(w.rowsOf('config_effective').map(r => [r.window, r.target, r.soft_max])).toEqual([[1000000, 400000, 600000], [400000, 267000, 315000]])
+  expect(w.rowsOf('config_clamped').map(r => [r.key, r.configured, r.effective])).toEqual([['soft_max', 600000, 315000], ['target', 400000, 267000]])
+  expect(w.compacts.length).toBe(1)
+})
+
+test('WIN-02: another model: read again at the next turn start, so the nudge of that turn goes by its window', async ($, on) => {
+  const w = new World().install(on)
+  w.breakdown = { rawMaxTokens: 1000000, autocompactSource: 'auto', autoCompactThreshold: 967000 }
+  await w.start($)
+  await w.userTurn($)
+  await w.turnEnd($)
+  expect(breakdowns(w)).toBe(1)
+  w.model = 'claude-other-model'
+  w.breakdown = { rawMaxTokens: 400000, autocompactSource: 'model-default', autoCompactThreshold: 367000 }
+  await w.turnStart($)
+  w.tokens = 316000
+  expect((await w.tool($)).context?.[0]).toContain('316,000')
+  expect([breakdowns(w), w.rowsOf('config_effective').map(r => r.window)]).toEqual([2, [1000000, 400000]])
+  await w.turnEnd($)
+  expect(breakdowns(w)).toBe(2)
+})
+
+test('WIN-03: a compaction: read again after it; the same thresholds are logged once', async ($, on) => {
+  const w = new World().install(on)
+  w.breakdown = { rawMaxTokens: 800000, autocompactSource: 'settings', autoCompactThreshold: 767000 }
+  await w.start($)
+  await raiseCompact($, { trigger: 'auto' })
+  await w.userTurn($)
+  await w.turnEnd($)
+  expect([breakdowns(w), w.rowsOf('config_effective').length]).toEqual([2, 1])
+  w.breakdown = { rawMaxTokens: 500000, autocompactSource: 'settings', autoCompactThreshold: 467000 }
+  await raiseCompact($, { trigger: 'manual' })
+  await w.userTurn($)
+  await w.turnEnd($)
+  expect(w.rowsOf('config_effective').map(r => [r.window, r.target])).toEqual([[800000, 400000], [500000, 367000]])
+  // a subagent's compaction changes nothing here
+  const n = breakdowns(w)
+  await raiseCompact($, { trigger: 'auto', agentId: 'a5c0ffee0a1b2c3d4' })
+  await w.userTurn($)
+  await w.turnEnd($)
+  expect(breakdowns(w)).toBe(n)
+})
+
+test('WIN-04: a usage or model call that fails is no change', async ($, on) => {
+  const w = new World().install(on)
+  await w.start($)
+  w.model = undefined
+  await w.userTurn($)
+  await w.turnEnd($)
+  expect(breakdowns(w)).toBe(1)
+  w.model = 'claude-test-model'
+  await w.userTurn($)
+  await w.turnEnd($)
+  expect([breakdowns(w), w.rowsOf('config_effective').length]).toEqual([1, 1])
 })
 
 // `compacted.ms` has one definition on every path: from the dispatch record written
