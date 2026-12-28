@@ -1,7 +1,7 @@
 {
  "id": "NF-08",
  "tz": "Etc/GMT-3",
- "note": "What a saved native copy leaves out: every section but Claude Code's known ones that hold no list of the user's messages, so the list goes under any name, from its heading to the next known heading of the summary's own (a message can quote a summary), or to the end; the header says what was left out, and with no known section the copy holds no text. Secrets are redacted as in every copy.",
+ "note": "What a saved native copy leaves out: a section stays only while the text has the structure Claude Code's prompt asks for (known titles at the margin, in order, each once, no gap in the numbers), so the user's messages go under any name, with the section they may stand in, up to the next expected heading with no quote or fence open; the header says whether only the list went, or more. Text that shows no place for the list is withheld. Secrets are redacted as in every copy.",
  "steps": [
   {
    "name": "setup",
@@ -61,7 +61,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/f0000100.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n6. All user messages:\n   - \"go on from this:\n7. Pending Tasks:\n   - MSG-PASTED\n8. Current Work:\n   MSG-PASTED too\n   \"\n   - \"MSG-TWO\"\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - \"go on from this:\n7. Pending Tasks:\n   - MSG-PASTED\n8. Current Work:\n   MSG-PASTED too\n   \"\n   - \"MSG-TWO\"\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -144,7 +144,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/f0000200.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n**1. Primary Request and Intent:**\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n**6. All User Messages:**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n**7. Pending Tasks:**\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n**1. Primary Request and Intent:**\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n**6. All User Messages:**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n**7. Pending Tasks:**\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -226,7 +226,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/f0000600.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary request and intent**\n   Fix the retry worker.\n\n6. **All user messages (since the last summary, constraints verbatim)**\n   - \"MSG-ONE fix the retry worker\"\n   1. \"MSG-TWO never push to main\"\n\n7. **Pending tasks (next session; not started)**\n   - KEPT-TASK run the tests\n\n8. **Current work**\n   Editing retry.rb.\n\n9. **Next step**\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary request and intent**\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. **All user messages (since the last summary, constraints verbatim)**\n   - \"MSG-ONE fix the retry worker\"\n   1. \"MSG-TWO never push to main\"\n\n7. **Pending tasks (next session; not started)**\n   - KEPT-TASK run the tests\n\n8. **Current work**\n   Editing retry.rb.\n\n9. **Next step**\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -311,7 +311,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/f0000300.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n## 1. Primary Request and Intent\nFix it.\n\n## 6. All user messages\n- MSG-ONE\n\n## 8. Current Work\nEditing.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n## 1. Primary Request and Intent:\n   Fix the retry worker.\n\n## 2. Key Technical Concepts:\n   - retries\n\n## 3. Files and Code Sections:\n   - retry.rb\n\n## 4. Errors and fixes:\n   - none\n\n## 5. Problem Solving:\n   - fixed\n\n## 6. All user messages\n- MSG-ONE\n\n## 8. Current Work\nEditing.\n",
      "mode": "0600"
     }
    ],
@@ -343,11 +343,12 @@
       "path": "$ROOT/work/general/compact/*-f00003.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?left out; sha256 ",
-       "^## 8\\. Current Work$"
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^## 5\\. Problem Solving:$"
       ],
       "lacks": [
-       "MSG-"
+       "MSG-",
+       "Current Work"
       ]
      }
     ]
@@ -393,7 +394,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/f0000400.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n6. All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"",
      "mode": "0600"
     }
    ],
@@ -476,7 +477,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/f0000500.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n6. What the user said:\n   - MSG-ONE\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. What the user said:\n   - MSG-ONE\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -508,14 +509,15 @@
       "path": "$ROOT/work/general/compact/*-f00005.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?section not found, unknown parts left out; sha256 ",
+       "^user_messages: \"?list not found, the parts that may hold it left out; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
        "^2\\. Key Technical",
        "^7\\. Pending Tasks:\\n   - run the tests",
        "^9\\. Optional"
       ],
       "lacks": [
        "MSG-",
-       "What the user said"
+       "What the user said",
+       "Problem Solving"
       ]
      }
     ]
@@ -561,7 +563,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/fa000000.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n7. **User messages this segment:**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n8. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n9. **Current Work:**\n   Editing retry.rb.\n\n10. **Next step**\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. **User messages this segment:**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n8. **Current Work:**\n   Editing retry.rb.\n\n9. **Next step**\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -595,9 +597,9 @@
       "has": [
        "^user_messages: \"?left out; sha256 [0-9a-f]{64}",
        "^2\\. \\*\\*Key Technical",
-       "^8\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
-       "^9\\. \\*\\*Current",
-       "^10\\. \\*\\*Next step"
+       "^7\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
+       "^8\\. \\*\\*Current",
+       "^9\\. \\*\\*Next step"
       ],
       "lacks": [
        "MSG-",
@@ -647,7 +649,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/fa010000.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n7. **User messages since the last summary (verbatim)**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n8. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n9. **Current Work:**\n   Editing retry.rb.\n\n10. **Next step**\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. **User messages since the last summary (verbatim)**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n8. **Current Work:**\n   Editing retry.rb.\n\n9. **Next step**\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -681,9 +683,9 @@
       "has": [
        "^user_messages: \"?left out; sha256 [0-9a-f]{64}",
        "^2\\. \\*\\*Key Technical",
-       "^8\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
-       "^9\\. \\*\\*Current",
-       "^10\\. \\*\\*Next step"
+       "^7\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
+       "^8\\. \\*\\*Current",
+       "^9\\. \\*\\*Next step"
       ],
       "lacks": [
        "MSG-",
@@ -733,7 +735,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/fa020000.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n7. **In their own words:**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n8. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\nWhat was asked:\n- \"MSG-THREE\"\n\n9. **Current Work:**\n   Editing retry.rb.\n\n10. **Next step**\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. **In their own words:**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\nWhat was asked:\n- \"MSG-THREE\"\n\n8. **Current Work:**\n   Editing retry.rb.\n\n9. **Next step**\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -765,16 +767,16 @@
       "path": "$ROOT/work/general/compact/*-fa0200.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?section not found, unknown parts left out; sha256 ",
-       "^2\\. \\*\\*Key Technical",
-       "^8\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
-       "^9\\. \\*\\*Current",
-       "^10\\. \\*\\*Next step"
+       "^user_messages: \"?list not found, the parts that may hold it left out; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^4\\. Errors",
+       "^8\\. \\*\\*Current"
       ],
       "lacks": [
        "MSG-",
        "own words",
-       "What was asked"
+       "What was asked",
+       "KEPT-TASK",
+       "Problem Solving"
       ]
      }
     ]
@@ -820,7 +822,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/fa030000.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n7. **Problem Solving and all user messages:**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n8. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n9. **Current Work:**\n   Editing retry.rb.\n\n10. **Next step**\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. **Problem Solving and all user messages:**\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n8. **Current Work:**\n   Editing retry.rb.\n\n9. **Next step**\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -854,13 +856,13 @@
       "has": [
        "^user_messages: \"?left out; sha256 [0-9a-f]{64}",
        "^2\\. \\*\\*Key Technical",
-       "^8\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
-       "^9\\. \\*\\*Current",
-       "^10\\. \\*\\*Next step"
+       "^7\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
+       "^8\\. \\*\\*Current",
+       "^9\\. \\*\\*Next step"
       ],
       "lacks": [
        "MSG-",
-       "Problem Solving"
+       "all user messages"
       ]
      }
     ]
@@ -906,7 +908,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/fa040000.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n   All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n8. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n9. **Current Work:**\n   Editing retry.rb.\n\n10. **Next step**\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n   All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n7. **Current Work:**\n   Editing retry.rb.\n\n8. **Next step**\n   Run the tests.\n",
      "mode": "0600"
     }
    ],
@@ -938,15 +940,18 @@
       "path": "$ROOT/work/general/compact/*-fa0400.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?left out; sha256 [0-9a-f]{64}",
-       "^2\\. \\*\\*Key Technical",
-       "^8\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
-       "^9\\. \\*\\*Current",
-       "^10\\. \\*\\*Next step"
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^3\\. Files",
+       "^5\\. Problem",
+       "^6\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
+       "^7\\. \\*\\*Current",
+       "^8\\. \\*\\*Next step"
       ],
       "lacks": [
        "MSG-",
-       "All user"
+       "All user",
+       "Key Technical"
       ]
      }
     ]
@@ -980,14 +985,14 @@
     "--load-id",
     "l1"
    ],
-   "name": "the list is missing: every other section stays: record",
+   "name": "nothing shows where the messages are: no text is saved: record",
    "now": "2026-10-21T14:20:25+03:00",
    "expect": {
     "exit": 0
    }
   },
   {
-   "name": "the list is missing: every other section stays",
+   "name": "nothing shows where the messages are: no text is saved",
    "now": "2026-10-21T14:20:27+03:00",
    "setup": [
     {
@@ -1024,18 +1029,10 @@
       "path": "$ROOT/work/general/compact/*-fa0500.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?section not found; sha256 ",
-       "^1\\. ",
-       "^2\\. ",
-       "^3\\. [^\\n]*\\n   - `retry.rb`: the user's last",
-       "^4\\. ",
-       "^5\\. ",
-       "^6\\. [^\\n]*\\n   - KEPT-TASK",
-       "^7\\. ",
-       "^8\\. "
+       "^user_messages: \"?withheld; sha256 "
       ],
       "lacks": [
-       "unknown parts"
+       "KEPT-TASK"
       ]
      }
     ]
@@ -1081,7 +1078,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/fa060000.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n7. **User messages this segment:**\n   - \"go on from this:\n1. Primary Request and Intent:\n   MSG-A\n7. Pending Tasks:\n   MSG-B\n8. Current Work:\n   MSG-C\n9. Optional Next Step:\n   MSG-D\"\n   - \"MSG-TWO\"\n\n8. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n9. **Current Work:**\n   Editing retry.rb.\n\n10. **Next step**\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. **User messages this segment:**\n   - \"go on from this:\n1. Primary Request and Intent:\n   MSG-A\n7. Pending Tasks:\n   MSG-B\n8. Current Work:\n   MSG-C\n9. Optional Next Step:\n   MSG-D\"\n   - \"MSG-TWO\"\n\n7. **Pending Tasks:**\n   - KEPT-TASK run the tests\n\n8. **Current Work:**\n   Editing retry.rb.\n\n9. **Next step**\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -1115,9 +1112,9 @@
       "has": [
        "^user_messages: \"?left out; sha256 [0-9a-f]{64}",
        "^2\\. \\*\\*Key Technical",
-       "^8\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
-       "^9\\. \\*\\*Current",
-       "^10\\. \\*\\*Next step"
+       "^7\\. \\*\\*Pending Tasks:\\*\\*\\n   - KEPT-TASK",
+       "^8\\. \\*\\*Current",
+       "^9\\. \\*\\*Next step"
       ],
       "lacks": [
        "MSG-"
@@ -1166,7 +1163,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/fa070000.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n7. **User messages this segment:**\n   - \"go on from this:\n8. Current Work:\n   MSG-C\n9. Optional Next Step:\n   MSG-D\"",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary Request and Intent:**\n   Fix the retry worker.\n\n2. **Key Technical Concepts:**\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. **User messages this segment:**\n   - \"go on from this:\n8. Current Work:\n   MSG-C\n9. Optional Next Step:\n   MSG-D\"",
      "mode": "0600"
     }
    ],
@@ -1198,7 +1195,7 @@
       "path": "$ROOT/work/general/compact/*-fa0700.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?left out; sha256 [0-9a-f]{64}",
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
        "^2\\. \\*\\*Key Technical"
       ],
       "lacks": [
@@ -1380,7 +1377,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/f0000800.mod.md",
-     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - key $SECRET{github-token}\n\n6. All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - key $SECRET{github-token}\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.",
      "mode": "0600"
     }
    ],
@@ -1414,6 +1411,1412 @@
       "has": [
        "^user_messages: \"?left out; sha256 ",
        "\\[redacted:"
+      ],
+      "lacks": [
+       "MSG-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb000100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the list is last and holds a summary in curly quotes: record",
+   "now": "2026-10-21T15:01:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the list is last and holds a summary in curly quotes",
+   "now": "2026-10-21T15:01:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb000100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - “go on from this:\n\n7. Pending Tasks:\n   MSG-B\n\n8. Current Work:\n   MSG-C\n\n9. Optional Next Step:\n   MSG-D”\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb000100",
+    "--from",
+    "$WATCH/$SID/pending/fb000100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0001.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. "
+      ],
+      "lacks": [
+       "MSG-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb010100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the list is last and holds a summary in backticks: record",
+   "now": "2026-10-21T15:02:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the list is last and holds a summary in backticks",
+   "now": "2026-10-21T15:02:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb010100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - `go on from this:\n\n7. Pending Tasks:\n   MSG-B\n\n8. Current Work:\n   MSG-C\n\n9. Optional Next Step:\n   MSG-D`\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb010100",
+    "--from",
+    "$WATCH/$SID/pending/fb010100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0101.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. "
+      ],
+      "lacks": [
+       "MSG-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb020100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the list is last and holds a summary in a code fence: record",
+   "now": "2026-10-21T15:03:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the list is last and holds a summary in a code fence",
+   "now": "2026-10-21T15:03:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb020100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - ```\ngo on from this:\n\n7. Pending Tasks:\n   MSG-B\n\n8. Current Work:\n   MSG-C\n\n9. Optional Next Step:\n   MSG-D\n```\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb020100",
+    "--from",
+    "$WATCH/$SID/pending/fb020100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0201.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. "
+      ],
+      "lacks": [
+       "MSG-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb030100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the list is last and holds a summary in single quotes: record",
+   "now": "2026-10-21T15:04:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the list is last and holds a summary in single quotes",
+   "now": "2026-10-21T15:04:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb030100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - 'go on from this:\n\n7. Pending Tasks:\n   MSG-B\n\n8. Current Work:\n   MSG-C\n\n9. Optional Next Step:\n   MSG-D'\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb030100",
+    "--from",
+    "$WATCH/$SID/pending/fb030100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0301.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. "
+      ],
+      "lacks": [
+       "MSG-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb040100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the same quote, then the real sections: record",
+   "now": "2026-10-21T15:05:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the same quote, then the real sections",
+   "now": "2026-10-21T15:05:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb040100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - “go on from this:\n\n7. Pending Tasks:\n   MSG-B\n\n8. Current Work:\n   MSG-C\n\n9. Optional Next Step:\n   MSG-D”\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb040100",
+    "--from",
+    "$WATCH/$SID/pending/fb040100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0401.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out; sha256 ",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. ",
+       "^7\\. ",
+       "^8\\. ",
+       "^9\\. ",
+       "KEPT-TASK"
+      ],
+      "lacks": [
+       "MSG-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb050100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "a pasted summary with no quotes, the list last: record",
+   "now": "2026-10-21T15:06:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "a pasted summary with no quotes, the list last",
+   "now": "2026-10-21T15:06:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb050100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - go on from this:\n7. Pending Tasks:\n   MSG-B\n\n8. Current Work:\n   MSG-C\n\n9. Optional Next Step:\n   MSG-D\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb050100",
+    "--from",
+    "$WATCH/$SID/pending/fb050100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0501.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. "
+      ],
+      "lacks": [
+       "MSG-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb060100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "a pasted summary with no quotes, then the real sections: record",
+   "now": "2026-10-21T15:07:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "a pasted summary with no quotes, then the real sections",
+   "now": "2026-10-21T15:07:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb060100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - go on from this\n\n7. Pending Tasks:\n   MSG-B\n\n8. Current Work:\n   MSG-C\n\n9. Optional Next Step:\n   MSG-D\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb060100",
+    "--from",
+    "$WATCH/$SID/pending/fb060100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0601.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. "
+      ],
+      "lacks": [
+       "MSG-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb070100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "an indented heading in place of the missing number: record",
+   "now": "2026-10-21T15:08:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "an indented heading in place of the missing number",
+   "now": "2026-10-21T15:08:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb070100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n  6. All user messages this session, in order\n  - MSG-ONE\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb070100",
+    "--from",
+    "$WATCH/$SID/pending/fb070100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0701.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?list not found, the parts that may hold it left out; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^7\\. ",
+       "^8\\. ",
+       "^9\\. "
+      ],
+      "lacks": [
+       "MSG-",
+       "Problem Solving"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb080100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the messages under a repeated number: record",
+   "now": "2026-10-21T15:09:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the messages under a repeated number",
+   "now": "2026-10-21T15:09:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb080100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n5. User requests\n1. \"MSG-ONE\"\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb080100",
+    "--from",
+    "$WATCH/$SID/pending/fb080100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0801.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?list not found, the parts that may hold it left out; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^7\\. ",
+       "^8\\. ",
+       "^9\\. "
+      ],
+      "lacks": [
+       "MSG-",
+       "Problem Solving"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb090100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the messages under a name with no number: record",
+   "now": "2026-10-21T15:10:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the messages under a name with no number",
+   "now": "2026-10-21T15:10:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb090100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\nWhat the user asked for, in order\n> MSG-ONE\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb090100",
+    "--from",
+    "$WATCH/$SID/pending/fb090100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0901.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?list not found, the parts that may hold it left out; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^7\\. ",
+       "^8\\. ",
+       "^9\\. "
+      ],
+      "lacks": [
+       "MSG-",
+       "Problem Solving"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0a0100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the messages under a name over plain text: record",
+   "now": "2026-10-21T15:11:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the messages under a name over plain text",
+   "now": "2026-10-21T15:11:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb0a0100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\nWhat the user asked for, in order\nMSG-ONE one\n\nMSG-TWO two\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0a0100",
+    "--from",
+    "$WATCH/$SID/pending/fb0a0100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0a01.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?list not found, the parts that may hold it left out; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^7\\. ",
+       "^8\\. ",
+       "^9\\. "
+      ],
+      "lacks": [
+       "MSG-",
+       "Problem Solving"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0b0100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the messages under a number of another form: record",
+   "now": "2026-10-21T15:12:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the messages under a number of another form",
+   "now": "2026-10-21T15:12:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb0b0100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n5.1 User instructions, verbatim\n- MSG-ONE\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0b0100",
+    "--from",
+    "$WATCH/$SID/pending/fb0b0100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0b01.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?list not found, the parts that may hold it left out; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^7\\. ",
+       "^8\\. ",
+       "^9\\. "
+      ],
+      "lacks": [
+       "MSG-",
+       "Problem Solving"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0c0100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the messages under a dash: record",
+   "now": "2026-10-21T15:13:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the messages under a dash",
+   "now": "2026-10-21T15:13:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb0c0100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6 - What the user said\n- MSG-ONE\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0c0100",
+    "--from",
+    "$WATCH/$SID/pending/fb0c0100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0c01.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?list not found, the parts that may hold it left out; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^7\\. ",
+       "^8\\. ",
+       "^9\\. "
+      ],
+      "lacks": [
+       "MSG-",
+       "Problem Solving"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0d0100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "an odd quote mark in the list: record",
+   "now": "2026-10-21T15:14:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "an odd quote mark in the list",
+   "now": "2026-10-21T15:14:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb0d0100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - \"make it 6\" wide MSG-ONE\"\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0d0100",
+    "--from",
+    "$WATCH/$SID/pending/fb0d0100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0d01.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out, and other parts with it that could not be told from it; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. "
+      ],
+      "lacks": [
+       "MSG-",
+       "KEPT-TASK"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0e0100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "a code fence and an odd quote mark before the list: record",
+   "now": "2026-10-21T15:15:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "a code fence and an odd quote mark before the list",
+   "now": "2026-10-21T15:15:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb0e0100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n```\n# comment\nsay \"hi\nfoo:\n```\nAFTER-FENCE\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed a 6\" pipe\n\n6. All user messages:\n   - \"MSG-ONE\"\n\n7. Pending Tasks:\n   - KEPT-TASK run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0e0100",
+    "--from",
+    "$WATCH/$SID/pending/fb0e0100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0e01.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out; sha256 ",
+       "AFTER-FENCE",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. ",
+       "^7\\. ",
+       "^8\\. ",
+       "^9\\. "
+      ],
+      "lacks": [
+       "MSG-"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0f0100",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the titles of a partial summary: record",
+   "now": "2026-10-21T15:16:10+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the titles of a partial summary",
+   "now": "2026-10-21T15:16:12+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/fb0f0100.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - \"MSG-ONE\"\n\n7. Pending Tasks:\n   - x\n\n8. Work Completed:\n   y\n\n9. Context for Continuing Work:\n   z\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "fb0f0100",
+    "--from",
+    "$WATCH/$SID/pending/fb0f0100.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-fb0f01.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out; sha256 ",
+       "^1\\. ",
+       "^2\\. ",
+       "^3\\. ",
+       "^4\\. ",
+       "^5\\. ",
+       "^7\\. ",
+       "^8\\. ",
+       "^9\\. "
       ],
       "lacks": [
        "MSG-"

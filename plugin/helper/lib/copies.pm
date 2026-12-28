@@ -63,11 +63,13 @@ sub copy_sha {
     return (sha::hex256($body), $fm);
 }
 
-# The sections of Claude Code's own summary that a copy may hold, in the order its prompt asks for them.
-# Its list of all user messages is not among them, under whatever name.
+# The sections Claude Code's summary prompts ask for (2.1.358: `Current Work` and `Optional Next Step`, or in a
+# partial summary `Work Completed` and `Context for Continuing Work`), numbered from 1, in this order. The list of
+# all user messages is section 6, between the first five (@NATIVE_SAFE below $NATIVE_TAIL) and the others.
 our @NATIVE_SAFE = (qr/primary request and intent/i, qr/key technical concepts/i, qr/files and code(?: sections?)?/i,
-                    qr/errors?(?: and fix(?:es)?)?/i, qr/problem solving/i, qr/pending tasks?/i, qr/current work/i,
-                    qr/(?:optional )?next steps?/i);
+                    qr/errors?(?: and fix(?:es)?)?/i, qr/problem solving/i, qr/pending tasks?/i, qr/current work|work completed/i,
+                    qr/(?:optional )?next steps?|context for continuing work/i);
+our $NATIVE_TAIL = 5;
 # What a safe title may be joined with (`Problem Solving / data answers`, `Pending tasks, for next time`); any
 # other second name is not known.
 my $SAFE_JOIN = qr{\s*(?:(?:/|&|\+|,|and\b)\s*(?:rules|(?:data )?(?:answers|results)(?: given)?(?: (?:from )?this (?:session|segment))?)|,\s*(?:when|for)\b[^:.(]*)}i;
@@ -77,8 +79,8 @@ my $NAMES_LIST = qr/\A[\s\d_*#+.)-]*(?=[^:.]*\b(?:user|your)\b)(?=[^:.]*\bmessag
 our $NATIVE_WITHHELD = "(The text of this summary is not saved: its sections were not recognized.)\n";
 
 # What frontmatter `user_messages` says for each answer of native_text.
-our %NATIVE_LEFT = (list => 'left out', part => 'section not found, unknown parts left out', none => 'section not found',
-                    withheld => 'withheld');
+our %NATIVE_LEFT = (list => 'left out', more => 'left out, and other parts with it that could not be told from it',
+                    part => 'list not found, the parts that may hold it left out', withheld => 'withheld');
 
 # _native_head(line) -> (number, title, rest of the line) of a numbered line at the margin, or ().
 sub _native_head {
@@ -96,91 +98,193 @@ sub _native_safe {
     my ($title, $rest) = @_;
     return undef if $title =~ /\bmessages?\b/i || $rest =~ /\b(?:user(?:'s|s')?|your)\s+messages\b/i;
     for my $k (0 .. $#NATIVE_SAFE) {
-        return $k if $title =~ /\A$NATIVE_SAFE[$k](?:$SAFE_JOIN)?\s*(?:[.:]|\(|\z)/;
+        return $k if $title =~ /\A(?:$NATIVE_SAFE[$k])(?:$SAFE_JOIN)?\s*(?:[.:]|\(|\z)/;
     }
     return undef;
 }
 
-# _native_break(lines, at, number of the section it is in) -> 1 when this line of a safe section may
-# begin another one: a numbered line at the margin past the section's own number; any other line at the margin
-# written as a heading (`#`, all bold, a colon at its end) or that a list follows; a heading set in by up to
-# three spaces with the next number; a line at any depth that is only a name for the user's messages.
-sub _native_break {
-    my ($l, $i, $cur) = @_;
+# _native_named(line) -> 1 when the line, at any depth, is only a name for the user's messages, not prose
+# that starts with the words of one.
+sub _native_named {
+    my ($x) = @_;
+    return 0 unless $x =~ $NAMES_LIST;
+    return 1 if _native_marked($x) || $x =~ /:[*_]*\s*["\x{201c}]/;
+    return $x !~ /[.]\s*\z/ && (() = $x =~ /[A-Za-z]+/g) <= 6 ? 1 : 0;
+}
+
+# Written as a heading: a colon at its end, or all bold.
+sub _native_marked { return $_[0] =~ /:[*_]*\s*\z/ || $_[0] =~ /\A[ \t]*(?:[0-9]+[.)][ \t]+)?(\*\*|__)(?:(?!\1).)+\1[:.]?\s*\z/ ? 1 : 0 }
+
+# _native_foreign(lines, at) -> 1 when a line without a number, at the margin, is written as a heading
+# (`#`, all bold, a colon at its end) or has a list below it: no section of the prompt has one.
+sub _native_foreign {
+    my ($l, $i) = @_;
     my $x = $l->[$i];
-    return 0 if $x !~ /\S/;
-    my ($n) = _native_head($x);
-    return 1 if defined $n && $n > $cur;
-    my $marked = $x =~ /:[*_]*\s*\z/ || $x =~ /\A[ \t]*(?:[0-9]+[.)][ \t]+)?(\*\*|__)(?:(?!\1).)+\1[:.]?\s*\z/ ? 1 : 0;
-    return 1 if $x =~ $NAMES_LIST && ($marked || $x =~ /:[*_]*\s*["\x{201c}]/ || ($x !~ /[.]\s*\z/ && (() = $x =~ /[A-Za-z]+/g) <= 6));
-    return 1 if $marked && $x =~ /\A {1,3}(?:\*\*|__)?([0-9]{1,4})[.)][ \t]/ && $1 == $cur + 1;
-    return 0 if $x =~ /\A[ \t]/ || $x =~ /\A[-*+][ \t]/;
-    return 1 if $marked || $x =~ /\A#{1,6}[ \t]/;
-    return 0 if defined $n;
+    return 0 if $x !~ /\A\S/ || $x =~ /\A[-*+][ \t]/;
+    return 1 if _native_marked($x) || $x =~ /\A#{1,6}[ \t]/;
     my ($next) = grep { $l->[$_] =~ /\S/ } $i + 1 .. $#$l;
     return defined $next && $l->[$next] =~ $LIST_ITEM ? 1 : 0;
 }
 
-# native_text(normalized body) -> (the text a file may hold, what was left out: `list` when a heading named
-# the messages, `part` when only other text was, `none` when nothing was, `withheld` when no section was
-# recognized and the text is only $NATIVE_WITHHELD). Text before the first section never counts.
+# _native_quotes(lines) -> 'shut' when every quote and code fence these lines open is closed again, 'open'
+# when one is still open, 'odd' when the marks do not pair up (6" wide), so nothing can be told.
+sub _native_quotes {
+    my $fence = 0;
+    my $t = join "\n", grep { my $f = $_ =~ /\A(?:[ \t]*(?:[-*+]|[0-9]+[.)])(?=[ \t]))*[ \t]*(?:```|~~~)/; $fence ^= 1 if $f; !$f && !$fence } @_;
+    return 'open' if $fence;
+    return 'open' if ($t =~ tr/`//) % 2;
+    $t =~ s/`[^`]*`/x/g;
+    return 'odd' if $t =~ /[\x{201e}\x{201a}]/;
+    for my $q ([ "\x{201c}", "\x{201d}" ], [ "\x{ab}", "\x{bb}" ]) {
+        my $deep = 0;
+        while ($t =~ /([$q->[0]$q->[1]])/g) { $deep += $1 eq $q->[0] ? 1 : -1; return 'odd' if $deep < 0 || $deep > 1 }
+        return 'open' if $deep;
+    }
+    return 'open' if (() = $t =~ /\x{2018}/g) > (() = $t =~ /\x{2019}/g);
+    my $in = 0;
+    while ($t =~ /"/g) {
+        my ($a, $b) = ($-[0] ? substr($t, $-[0] - 1, 1) : ' ', $+[0] < length $t ? substr($t, $+[0], 1) : ' ');
+        return 'odd' if $in ? $a =~ /\s/ && $b =~ /\w/ : $a =~ /\w/ || $b =~ /\s/;
+        $in = !$in;
+    }
+    return 'open' if $in;
+    # an apostrophe inside or after a word opens nothing
+    return (() = $t =~ /(?<![^\s(\[])'(?=\S)/g) > (() = $t =~ /(?<=\S)'(?!\w)/g) ? 'open' : 'shut';
+}
+
+# A numbered heading at the margin that the prompt knows, the list's included.
+sub _native_known {
+    my ($n, $title, $rest) = _native_head($_[0]) or return 0;
+    return defined _native_safe($title, $rest) || $title =~ /\bmessages\b/i ? 1 : 0;
+}
+
+# native_text(normalized body) -> (the text a file may hold, what was left out: `list` when only the
+# user's messages were, `more` when other text went with them, `part` when no heading named them,
+# `withheld` when nothing is certain and the text is only $NATIVE_WITHHELD). Text before section 1 never counts.
 # The plugin never stores every message of the user, and Claude Code names their list as it likes
-# (`User messages this segment`), so a copy holds only the sections known to be safe, by the title of their
-# numbered heading, each up to the first line that may begin another. What is left out ends only at a safe
-# heading of the summary's own: a message can quote a whole summary, so that heading is one of the last run
-# in order (counted back from the end, titles and numbers falling), and no quote is open before it.
+# (`User messages this segment`), so a section is kept only while the text has the prompt's own structure:
+# headings at the margin, known titles in their order, each once, the numbers without a gap. Any other line
+# that may be a heading shows that the section it stands in may hold the list, so that section goes whole, with
+# what follows, up to the next heading the structure expects, and only when no quote is open there and it
+# stands as the earlier headings do. When nothing shows where the messages are (no heading names them, none of
+# an unknown name or missing number stands in their place), they can be anywhere: the text is withheld.
 sub native_text {
     my ($norm) = @_;
     my @l = split /\n/, $norm, -1;
-    my (%safe, %run, $last);
-    for my $i (0 .. $#l) {
-        my ($n, $title, $rest) = _native_head($l[$i]) or next;
-        my $k = _native_safe($title, $rest);
-        $safe{$i} = [$n, $k] if defined $k;
+    # Lines of a closed code fence are no headings; one that holds a known heading is not trusted as a fence.
+    my %code;
+    for (my $i = 0; $i < @l; $i++) {
+        next unless $l[$i] =~ $detect::FENCE;
+        my $j = $i + 1;
+        $j++ while $j < @l && $l[$j] !~ $detect::FENCE && !_native_known($l[$j]);
+        next unless $j < @l && $l[$j] =~ $detect::FENCE;
+        @code{ $i .. $j } = ();
+        $i = $j;
     }
-    for my $i (sort { $b <=> $a } keys %safe) {
-        last if $last && !($safe{$i}[0] < $last->[0] && $safe{$i}[1] < $last->[1]);
-        $run{$i} = 1;
-        $last = $safe{$i};
-    }
-    # in: in a safe section; cur: the number of the last section begun; open: a quote is open in what is left out
-    my ($in, $cur, $open, $numbered, $what, @out) = (0, 0, 0, 0, 'none');
+    # @keep: the sections kept, [place, first line, line after the last]; open: the last one still runs;
+    # (cur, k): number and place of the last heading taken; out: where the text left out now begins;
+    # skip: the next heading may have one number more, for the list; airy: a blank line stood before every
+    # heading; hid: a known heading was passed over since `out`, as a quote was open there
+    my (@keep, $open, $out);
+    my ($cur, $k, $skip, $airy, $hid, $list, $placed, $more) = (0, -1, 0, 1, 0, 0, 0, 0);
+    my $drop = sub { pop @keep if $open; ($open, $out, $more) = (0, $_[0], 1) };
+    my $stop = @l;
     for my $i (0 .. $#l) {
-        my ($n, $title) = _native_head($l[$i]);
-        my $s = $safe{$i};
-        if ($s && $n > $cur && ($in || (!$open && ($run{$i} || !$numbered)))) { ($in, $cur) = (1, $n) }
-        elsif ($in && _native_break(\@l, $i, $cur)) {
-            ($in, $open) = (0, 0);
-            $cur = $n if defined $n && $n > $cur;
-            $what = 'part' if $what eq 'none';
+        my $x = $l[$i];
+        next if $x !~ /\S/ || (exists $code{$i} && !defined $out);
+        my ($n, $title, $rest) = _native_head($x);
+        my $safe = defined $n ? _native_safe($title, $rest) : undef;
+        if (!$cur) {
+            next unless defined $safe;
+            last if $n != 1 || $safe != 0;
+            ($cur, $k, $open) = (1, 0, 1);
+            push @keep, [ 0, $i ];
+            next;
         }
-        $numbered = 1 if defined $n;
-        if ($in) { push @out, $l[$i]; next }
-        $what = 'list' if $numbered && (defined $n ? $title =~ /\bmessages?\b/i : $l[$i] =~ $NAMES_LIST);
-        $open ^= ($l[$i] =~ tr/"//) % 2;
+        my $names = defined $n && $title =~ /\bmessages\b/i ? 1 : 0;
+        if (defined $safe || ($names && $k < $NATIVE_TAIL && !$list)) {
+            my $quotes = defined $out ? _native_quotes(@l[ $out .. $i - 1 ]) : 'shut';
+            if ($quotes eq 'open') { $hid = 1; next }
+            my $air = $l[ $i - 1 ] !~ /\S/;
+            if ($quotes eq 'shut' && $names) {
+                # the list's own heading; after a gap in the numbers the section before goes too
+                $drop->($i) if $n != $cur + 1 && $open;
+                $keep[-1][2] = $i if $open;
+                ($cur, $open, $out, $skip, $list, $placed) = ($n, 0, $out // $i, 0, 1, 1) if $n > $cur;
+                next;
+            }
+            my $tail = $safe // -1;
+            # the list's number alone is missing before its next section: it is in the one before
+            my $gap = $n == $cur + 2 && ($skip || (!$placed && $k < $NATIVE_TAIL && $tail == $NATIVE_TAIL));
+            my $fits = $quotes eq 'shut' && $tail > $k && ($n == $cur + 1 || $gap);
+            if ($fits && defined $out) {
+                my ($before) = grep { $l[$_] =~ /\S/ } reverse $out .. $i - 1;
+                $fits = 0 if ($airy && !$air) || ($before > $out && $l[$before] =~ /:\s*\z/);
+            }
+            if (!$fits) {
+                # A second heading of a section after the list: a message may quote either one
+                if (grep { $_->[0] >= $NATIVE_TAIL && $_->[0] >= $tail } @keep) { @keep = grep { $_->[0] < $NATIVE_TAIL } @keep; $open = 0 }
+                $placed = 1 if $open && $n > $cur + 1;
+                $drop->($i);
+                $stop = $i;
+                last;
+            }
+            $drop->($i) if $gap && $open;
+            $placed = 1 if $tail >= $NATIVE_TAIL && $k < $NATIVE_TAIL && defined $out;
+            $keep[-1][2] = $i if $open;
+            $airy &&= $air;
+            ($cur, $k, $open, $out, $skip, $hid) = ($n, $tail, 1, undef, 0, 0);
+            push @keep, [ $tail, $i ];
+            next;
+        }
+        next unless $open;
+        if (defined $n) {
+            $drop->($i);
+            if ($n == $cur + 1) { $cur = $n; $placed = 1 if $k < $NATIVE_TAIL }
+        }
+        elsif (_native_named($x)) {
+            $drop->($i);
+            ($list, $placed, $skip) = (1, 1, 1);
+        }
+        elsif (_native_foreign(\@l, $i) || ($x =~ /\A {1,3}(?:\*\*|__)?([0-9]{1,4})[.)][ \t]/ && $1 == $cur + 1 && _native_marked($x))) { $drop->($i) }
     }
-    my $out = join "\n", @out;
-    $out =~ s/\n*\z//;
-    return $out eq '' ? ($NATIVE_WITHHELD, 'withheld') : ("$out\n", $what);
+    $keep[-1][2] = $stop if $open;
+    return ($NATIVE_WITHHELD, 'withheld') unless $placed && @keep;
+    my $out_text = join "\n", map { @l[ $_->[1] .. $_->[2] - 1 ] } @keep;
+    $out_text =~ s/\n*\z//;
+    return ("$out_text\n", !$list ? 'part' : $more || $hid ? 'more' : 'list');
 }
 
-# native_held(copy, scan [, named]) -> 1 when that copy holds this native summary: its file text and what a
-# copy of this one would be are the same, or one is the start of the other, or the copy holds the
-# whole of it. Claude Code adds lines after a summary it installs, and leaves what the model wrote before
-# it, which this session's stash of the text a PostCompact hook gets does not have (detect::scan_native).
+# native_head_sha(normalized body) -> the sha256 of a native summary from its first numbered heading up to its last
+# one, or undef with none: the same for the text a PostCompact hook gets and for the installed one, which
+# differ only before the first section and at the end (detect::scan_native).
+sub native_head_sha {
+    my ($norm) = @_;
+    my @l = split /\n/, $norm, -1;
+    my @h = grep { _native_head($l[$_]) } 0 .. $#l;
+    return @h ? sha::hex256(join "\n", @l[ $h[0] .. $h[-1] ]) : undef;
+}
+
+our $NATIVE_HEAD_SHA = 'up to its last heading sha256';
+
+# native_held(copy, scan [, named]) -> 1 when that copy holds this native summary. What a copy keeps can be
+# the same for two compactions, so the proof is the hash its header has of the whole text up to the last
+# heading (native_head_sha); after that heading the kept texts must be the same, or one the start of the other:
+# Claude Code adds lines after a summary it installs, which the text a PostCompact hook gets does not have.
 # With `named` (the copy has this summary's own id) two texts that were both withheld are the same one.
 sub native_held {
     my ($path, $s, $named) = @_;
     my ($fm, $have) = frontmatter::read(util::read_file($path) // return 0);
     my ($want, $what) = native_text($s->{normalized});
-    # what is left of a summary can be a part of another one's copy: the same must have been left out
-    my ($left) = ($fm && !ref $fm->{user_messages} ? $fm->{user_messages} // '' : '') =~ /\A([^;]*)/;
-    return 0 if $left ne $NATIVE_LEFT{$what};
+    my $note = $fm && !ref $fm->{user_messages} ? $fm->{user_messages} // '' : '';
+    return 0 if ($note =~ /\A([^;]*)/)[0] ne $NATIVE_LEFT{$what};
     return $named ? 1 : 0 if $what eq 'withheld';
+    my $head = native_head_sha($s->{normalized});
+    return 0 unless defined $head && $note =~ /\Q$NATIVE_HEAD_SHA\E $head\b/;
     ($want) = secrets::redact($want, ['HARD']) if secrets::has_hard(secrets::scan($want));
     ($have, $want) = map { my $x = util::to_bytes($_ // ''); $x =~ s/\s*\z//; $x } ($have, $want);
     return 0 if $have eq '' || $want eq '';
-    return index("\n$have\n", "\n$want\n") >= 0 || index("$want\n", "$have\n") == 0 ? 1 : 0;
+    return index("$have\n", "$want\n") == 0 || index("$want\n", "$have\n") == 0 ? 1 : 0;
 }
 
 # Is this path one of the plugin's own raw-summary stashes of this session
@@ -771,7 +875,9 @@ sub save {
     my $messages;
     if ($s->{native}) {
         ($body, my $what) = native_text($body);
-        $messages = "$NATIVE_LEFT{$what}; sha256 $s->{sha256}";
+        my $head = native_head_sha($s->{normalized});
+        $messages = "$NATIVE_LEFT{$what}; sha256 $s->{sha256} (the full summary, in the transcript)"
+                  . (defined $head ? "; $NATIVE_HEAD_SHA $head" : '');
     }
     my $redacted;
     my $hits = secrets::scan($body);
