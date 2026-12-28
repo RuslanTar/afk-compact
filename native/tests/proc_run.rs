@@ -1171,8 +1171,8 @@ fn a_timeout_sends_term_before_kill() {
 ///
 /// The TERM's time is the child's own: the mark it makes then. It is compared with a file made before
 /// the line goes to a helper that runs already, so neither the helper's start nor what it does after
-/// the TERM makes a stop that came too early look late enough. The helper has read the stdin (`more`,
-/// a small file) once by then.
+/// the TERM makes a stop that came too early look late enough. The helper has read the stdin (`more`)
+/// once by then.
 fn stopped_at_the_deadline(name: &str, then: &str, more: &str) {
     let made = |f: &str| std::fs::metadata(f).and_then(|m| m.modified()).ok();
     // a file's time can be this much old (Linux: the kernel's last tick)
@@ -1286,8 +1286,9 @@ fn stdin_is_closed_at_the_deadline() {
 
 #[test]
 fn the_deadline_holds_while_stdin_is_unread() {
-    // more stdin than a pipe holds, to a child that never reads it
-    let stdin = r#""stdin":{"$file":"tests/vectors/detect_tsv.jsonl"},"#;
+    // more stdin than a pipe holds (1 MiB where Linux has pages of 64 KiB), to a child that never
+    // reads it
+    let stdin = r#""stdin":{"$file":"tests/vectors/json_roundtrip.jsonl"},"#;
     stopped_at_the_deadline("stdin-deadline", "sleep 30", stdin);
 }
 
@@ -1300,7 +1301,7 @@ fn the_deadline_holds_after_stdout_is_closed() {
 fn the_deadline_holds_for_stdin_after_the_child_has_ended() {
     // a process the child leaves behind holds the stdin pipe open and never reads it: writing it is
     // part of the run, so the run lasts until the deadline
-    let stdin = r#""stdin":{"$file":"tests/vectors/detect_tsv.jsonl"},"#;
+    let stdin = r#""stdin":{"$file":"tests/vectors/json_roundtrip.jsonl"},"#;
     let then = r#"exec 3<&0; (trap ': > "$1.term"; exit 0' TERM; sleep 30) <&3 3<&- >/dev/null 2>&1 & exit 0"#;
     stopped_at_the_deadline("stdin-left", then, stdin);
 }
