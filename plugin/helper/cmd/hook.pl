@@ -232,13 +232,15 @@ sub on_PreCompact {
         return ('', { instructions => $d });
     }
     rc::emit('precompact_marker_orphan', [nonce => $d->{nonce}, trigger => $trigger]) if $d->{found};
-    # A compaction that keeps Claude Code's own form (summary_form native) gets no text here either:
+    # A compaction that keeps Claude Code's own form (summary_form native) gets no text here either,
+    # and with native-plus the one added instruction (_plus_text), for the main session alone:
     # the mod's record, on disk before this hook runs, decides; with none this helper's setting does, or
     # the form this process's mod last kept, and a classic record says so to the hooks after it.
     my $nrec = _native_record($p);
     if ($nrec) {
-        rc::emit('precompact_shaped', [nonce => $nrec->{nonce}, trigger => $trigger]);
-        return ('', { instructions => $d, rec_nonce => $nrec->{nonce} });
+        my $text = dispatch::is_plus($nrec) && _surely_main($p) ? _plus_text($p, $trigger) : '';
+        rc::emit('precompact_shaped', [nonce => $nrec->{nonce}, trigger => $trigger, (length $text ? (bytes => length $text) : ())]);
+        return ($text, { instructions => $d, rec_nonce => $nrec->{nonce} });
     }
     return _native_fallback($p, $d, $trigger) if settings::native_form(rc::settings()) || _native_mod();
     # Fallback: nonce, dispatch record, assembly and print only (no checkpoint, sweep,
@@ -289,26 +291,65 @@ sub _native_record {
     return @mod && dispatch::is_native($mod[-1]) && $mod[-1]{_epoch} >= util::now() - $NATIVE_RECORD_S ? $mod[-1] : undef;
 }
 
+# 1 when this PreCompact is the main session's: its payload names no subagent, and no subagent's
+# compaction whose payload could be written like this one is still open (its mod record is under
+# $NATIVE_RECORD_S old and the mod logged no end of it). In doubt 0: the added instruction is never
+# for a subagent, and a main compaction without it is a plain native one.
+sub _surely_main {
+    my ($p) = @_;
+    return 0 if defined _who($p);
+    my $w = rc::watch() // return 0;
+    my %open = map { ($_->{nonce} => 1) } grep { dispatch::is_mod($_) && defined $_->{agent_id} && $_->{_epoch} >= util::now() - $NATIVE_RECORD_S }
+               dispatch::all($w, rc::sid());
+    return 1 unless %open;
+    require rollup;
+    delete $open{ $_->{nonce} // '' } for @{ rollup::stream_rows(rc::stream_path('mod'), evs => [qw(compacted compact_rejected)]) };
+    return %open ? 0 : 1;
+}
+
+# The text native-plus adds to Claude Code's own request, which Claude Code puts after a typed note:
+# assets/summary-instruction.txt as it is, with one line more when the user typed a note. A file that
+# cannot be read gives '': a plain native compaction, never the plugin's own form.
+our $NOTE_WINS = "A user's /compact note above wins over this.\n";
+sub _plus_text {
+    my ($p, $trigger) = @_;
+    my $text = eval { assemble::text('summary-instruction') } // return '';
+    my $ci = $p->{custom_instructions};
+    return $text . ($trigger eq 'manual' && defined $ci && !ref $ci && $ci =~ /\S/ ? $NOTE_WINS : '');
+}
+
+# The newest record the mod of this very process wrote, or undef; `main`: the main session's newest.
+sub _mod_last {
+    my ($main) = @_;
+    my $c = rc::claude();
+    my $w = rc::watch() // return undef;
+    return undef unless ref $c eq 'HASH' && defined $c->{pid};
+    my ($last) = grep { dispatch::is_mod($_) && ($_->{pid} // -1) == $c->{pid} && ($_->{pid_lstart} // '') eq ($c->{lstart} // '')
+                        && !($main && defined $_->{agent_id}) } reverse dispatch::all($w, rc::sid());
+    return $last;
+}
+
 # 1 when the newest record the mod of this very process wrote, for any actor and of any age, keeps
 # Claude Code's own form: the mod reads its setting once, so a compaction whose own record is missing (its
 # write failed) or old gets no text either, whatever this helper reads.
 sub _native_mod {
-    my $c = rc::claude();
-    my $w = rc::watch() // return 0;
-    return 0 unless ref $c eq 'HASH' && defined $c->{pid};
-    my ($last) = grep { dispatch::is_mod($_) && ($_->{pid} // -1) == $c->{pid} && ($_->{pid_lstart} // '') eq ($c->{lstart} // '') } reverse dispatch::all($w, rc::sid());
-    return dispatch::is_native($last);
+    return dispatch::is_native(_mod_last());
 }
 
-# A native compaction with no record of the mod's: a classic record tagged native, nothing printed.
+# A native compaction with no record of the mod's: a classic record tagged native, and nothing printed
+# but native-plus's instruction for the main session, when the mod's last main record had it or, with
+# none, this helper's setting says so.
 sub _native_fallback {
     my ($p, $d, $trigger) = @_;
     my $sid = rc::sid();
     my $nonce = nonce::draw($sid);
     my $who = _who($p);
-    _classic_record($sid, $nonce, $trigger, (defined $who && $who =~ /\A[A-Za-z0-9._-]{1,64}\z/ ? $who : 'unknown'), '', 'native');
-    rc::emit('precompact_fallback', [nonce => $nonce, trigger => $trigger, bytes => 0, chain => jsonc::false(), orphan => jsonc::bool($d->{found})]);
-    return ('', { instructions => $d, fallback_nonce => $nonce, rec_nonce => $nonce });
+    my $last = _mod_last(1);
+    my $text = ($last ? dispatch::is_plus($last) : settings::plus_form(rc::settings())) && _surely_main($p) ? _plus_text($p, $trigger) : '';
+    my $bytes = _classic_record($sid, $nonce, $trigger, (defined $who && $who =~ /\A[A-Za-z0-9._-]{1,64}\z/ ? $who : 'unknown'), $text,
+                                'native', (length $text ? ('native-plus') : ()));
+    rc::emit('precompact_fallback', [nonce => $nonce, trigger => $trigger, bytes => $bytes, chain => jsonc::false(), orphan => jsonc::bool($d->{found})]);
+    return ($text, { instructions => $d, fallback_nonce => $nonce, rec_nonce => $nonce });
 }
 
 # _classic_record(sid, nonce, trigger, actor, text, tags...) -> the text's size in bytes, once the

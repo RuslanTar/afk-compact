@@ -86,7 +86,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^note: summary_form: not handoff or native, handoff used$"
+     "^note: summary_form: not handoff, native or native-plus, handoff used$"
     ],
     "stdout_lacks": [
      "^summary form"

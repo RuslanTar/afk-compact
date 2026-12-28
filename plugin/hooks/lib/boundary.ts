@@ -6,7 +6,7 @@
 import type { SessionCompactInput, SessionCompactResult } from 'claude-code'
 import type { Deps, OwnCompact } from './deps'
 import type { MainText, ResumePref } from './compact'
-import { afterStep, cacheRows, dispatchExists, guarded, mainText, stepFailedLine, withText, writeDispatch } from './compact'
+import { afterStep, cacheRows, dispatchExists, guarded, mainText, nativeTags, stepFailedLine, withText, writeDispatch } from './compact'
 import { effective, nativeForm } from './config'
 import { autoContinue, lastCycleEnd, thrashCheck } from './cont'
 import { armDigest } from './digest'
@@ -359,7 +359,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
       }
       const measured = d.cfg.measured_block && cp ? cp.measured_block : null
       prodConsent = cp?.consent['unattended_prod_reads']
-      const main: MainText = native ? { text: '', tags: ['native'] } : await mainText(d, nonce, false, prev, measured, ah?.path, sid)
+      const main: MainText = native ? { text: '', tags: nativeTags(d, true) } : await mainText(d, nonce, false, prev, measured, ah?.path, sid)
       text = main.text
       pref = await resumePref(d, sid, idle !== undefined)
       // The checkpoint above can take seconds: a person may have come back since (idle only).

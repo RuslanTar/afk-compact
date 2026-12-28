@@ -3,7 +3,7 @@
 // block at all. The helper's side: tests/helper/cases/core/NF-*.
 import { expect, test } from 'claude-code/testing'
 import { withText } from '../../hooks/lib/compact'
-import { nativeForm, parseOptions } from '../../hooks/lib/config'
+import { nativeForm, parseOptions, plusForm } from '../../hooks/lib/config'
 import { HANDOFF_WORDS } from '../../hooks/lib/nudge'
 import { continueLine } from '../../hooks/lib/cont'
 import { detectSummary, isHealthy, isOk, markerText } from '../../hooks/lib/detect'
@@ -366,4 +366,37 @@ test('NF-U20: a native compaction while the automation is paused: a job\'s resul
   await pause()
   await w.userTurn($, 'back')
   expect(await blockOf($, w)).toBeUndefined()
+})
+
+const PLUS = { options: { summary_form: 'native-plus' } }
+
+test('NF-U19: native-plus: read in any case, native for every step of the mod, never with rulings_pages on; plusForm tells it from native', () => {
+  for (const v of ['native-plus', ' Native-Plus ']) expect([nativeForm(parseOptions({ summary_form: v })), plusForm(parseOptions({ summary_form: v })), parseOptions({ summary_form: v }).notes.invalid]).toEqual([true, true, []])
+  for (const v of ['handoff', 'native']) expect(plusForm(parseOptions({ summary_form: v }))).toBe(false)
+  const both = parseOptions({ summary_form: 'native-plus', rulings_pages: true })
+  expect([nativeForm(both), plusForm(both)]).toEqual([false, false])
+})
+
+test('NF-U20: native-plus: the mod itself adds nothing to any request (the PreCompact hook does); a main record is tagged for the hook, a subagent\'s is plain native', PLUS, async ($, on) => {
+  const w = world(on)
+  const raised: { trigger: string; agentId?: string; instructions?: string }[] = [
+    { trigger: 'manual', instructions: 'keep the SQL' }, { trigger: 'auto' }, { trigger: 'precompute' }, { trigger: 'auto', agentId: AGENT },
+  ]
+  for (const e of raised) await raiseCompact($, e)
+  expect(w.compacts.map(c => c.instructions)).toEqual(['keep the SQL', undefined, undefined, undefined])
+  const d = w.callsOf('dispatch')
+  expect(d.map(c => [w.flag(c, '--tags'), w.flag(c, '--instr-bytes')])).toEqual([['native,native-plus', '0'], ['native,native-plus', '0'], ['native,native-plus', '0'], ['native', '0']])
+  expect(w.callsOf('prev-copy').length + w.callsOf('checkpoint').length).toBe(0)
+})
+
+test('NF-U21: native-plus: the plugin\'s own planned compaction passes no argument, writes the tagged record first and saves the copy as native does', PLUS, async ($, on) => {
+  const w = world(on, { tokens: 450000 })
+  await w.start($)
+  await w.userTurn($)
+  await w.turnEnd($)
+  await w.advance(3000)
+  expect(w.compacts.map(c => c.instructions)).toEqual([undefined])
+  expect(w.callsOf('dispatch').map(c => [w.flag(c, '--channel'), w.flag(c, '--tags')])).toEqual([['mod-self', 'native,native-plus']])
+  expect(w.callsOf('handoff-turn').length).toBe(0)
+  expect(w.compactLines).toEqual([`${w.name}: compaction done · copy saved`])
 })

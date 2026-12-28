@@ -18,7 +18,7 @@ The names these pages use. Each links to the page that explains it in full.
 | **Saved copy** | A read-only copy of one compaction summary, with the session, branch, commit, trigger and verdict, written once and never edited. |
 | **Resume block** | The short block the first turn after a compaction gets: the saved copy's path, fresh git and background-work facts, and an unanswered question if there was one. |
 | **Ledger** | Numbered lines that every handoff is told to copy unchanged, and so is every summary with the experimental `rulings_pages` setting off (with it on, see [Limits](limitations.md#rulings-pages-experimental)): `U-` your constraints and asks, `D-` decisions, `X-` rejected options. `B-` lines list the work in flight. See [Usage](usage.md). |
-| **Verdict** | One word per compaction that says whether the summary came back complete and in handoff form: `ok`, `ok-trailer`, `ok-unclosed`, `truncated`, `unshaped`, `scope-leak` or `stale`; with `summary_form: native`, `native`, which says only that there is a summary. |
+| **Verdict** | One word per compaction that says whether the summary came back complete and in handoff form: `ok`, `ok-trailer`, `ok-unclosed`, `truncated`, `unshaped`, `scope-leak` or `stale`; with `summary_form: native` or `native-plus`, `native`, which says only that there is a summary. |
 | **Marker and sentinel** | A one-time marker at the top of the summary and an end line at its bottom. The verdict is read from them. |
 | **Nudge** | One note added to a tool result in a long turn, past `compact_soft_max_tokens`, asking the model to reach a stopping point. See [Nudge, auto-continue and halt](#nudge-auto-continue-and-halt). |
 | **Last cycle** | A nudged cycle that will not be followed by an automatic continue: halt mode, the hourly cap, or auto-continue off. With `handoff_turn` on, the model writes a handoff first. See [Handoffs and resume](handoffs-and-resume.md). |
@@ -75,6 +75,19 @@ With `summary_form: native` (the default is `handoff`) the plugin sends nothing 
 - **Verdict.** `native` means saved and not empty. It does not mean checked: nothing in the text is read. Only two empty summaries in a row pause the plugin.
 - **After the compaction** the model gets a short note of measured facts, at most 1,200 characters and without any instruction: that the compaction came in the middle of a turn, that the plugin's automation is paused, a merge or rebase in progress, background tasks still listed as running, a loop skill that is clearly live with the command that starts it again, a question of the last turn nobody answered, a handoff saved just before, and where earlier summaries are. What could not be measured, on a very busy machine say, is named in it, and measured again when the note is delivered. With nothing to say there is no note.
 - **What goes away:** the resume rules, the `Resumed · step 1` line, the `U-`, `D-` and `X-` lines, checked approvals after a compaction, the handoff turn before a planned compaction, and the away digest. `/afk-compact:handoff` and `/afk-compact:resume` work as before.
+
+### The added instruction
+
+`summary_form: native-plus` is `native` with one difference: the plugin's `PreCompact` hook adds this text to Claude Code's own request.
+
+> Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.
+
+- **When.** Every compaction of the main conversation: your `/compact`, Claude Code's automatic and idle ones, one in the middle of a turn, and the plugin's own. Never a subagent's. When the hook's data does not say whose compaction it is and a subagent's may be running, nothing is added.
+- **Your note.** What you type after `/compact` stays in the request, before the plugin's text. The plugin then adds one more line, `A user's /compact note above wins over this.`
+- **When the hook cannot run,** the compaction is a plain `native` one, never one in the plugin's form.
+- **What it does not promise.** It is a request to the model, which can still leave something out. The summaries can be longer.
+
+Everything else on this page about `native` holds for `native-plus` too: the copy, the verdict `native`, the note of measured facts and what goes away.
 
 ## When the plugin acts beside Claude Code's compaction
 

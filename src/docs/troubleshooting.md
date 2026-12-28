@@ -114,7 +114,7 @@ See [Platforms](compatibility.md#platforms).
 |---|---|
 | `ok` | The summary is complete and in handoff form. |
 | `ok-trailer` | Complete and in handoff form, with text after the closing line, such as the notes Claude Code adds there. Counts as ok. |
-| `native` | With `summary_form: native`: Claude Code's own summary was saved and is not empty. Its form is not checked. It counts neither as ok nor as a failure. |
+| `native` | With `summary_form: native` or `native-plus`: Claude Code's own summary was saved and is not empty. Its form is not checked. It counts neither as ok nor as a failure. |
 | `ok-unclosed` | A summary with every required section through its last one (Next steps) but no closing line. It counts as ok: no fallback note, and it never counts toward halt mode. |
 | `truncated` | A summary cut off inside its body. |
 | `unshaped` | The summary carries none of the plugin's marker: it is not in handoff form. |

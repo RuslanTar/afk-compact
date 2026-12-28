@@ -177,16 +177,19 @@ sub run {
     return 0;
 }
 
-# Lines on summary_form native only: that it is on (or that rulings_pages keeps the plugin's own form),
+# Lines on summary_form native and native-plus only: that it is on (or that rulings_pages keeps the plugin's own form),
 # and the saved native copies of this session that hold no text, because no section of the summary was
 # recognized as safe to save (copies::native_text).
 sub summary_form_lines {
     my ($sid, $rolls) = @_;
     my @l;
-    if ((rc::val('summary_form') // '') eq 'native') {
-        push @l, settings::native_form(rc::settings())
+    my $form = rc::val('summary_form') // '';
+    if ($form =~ /\Anative(?:-plus)?\z/) {
+        push @l, settings::plus_form(rc::settings())
+            ? "summary form: native-plus (Claude Code's own request, plus one added instruction)"
+            : settings::native_form(rc::settings())
             ? "summary form: native (Claude Code's own; the plugin adds nothing to a compaction request)"
-            : 'summary form: handoff (summary_form is native, but rulings_pages is on and needs the plugin\'s form)';
+            : "summary form: handoff (summary_form is $form, but rulings_pages is on and needs the plugin's form)";
     }
     if (grep { ($_->{verdict} // '') eq 'native' } @$rolls) {
         my $n = grep { ($_->{fm}{user_messages} // '') =~ /\Awithheld/ } @{ copies::session_copies($sid, 'main') };

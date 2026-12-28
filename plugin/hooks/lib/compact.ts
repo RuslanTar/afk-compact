@@ -8,7 +8,7 @@ import type { Trigger } from './canary'
 import type { Verdict } from './detect'
 import { assemble } from './assemble'
 import { keysetCanary, triggerCanary } from './canary'
-import { expand, nativeForm } from './config'
+import { expand, nativeForm, plusForm } from './config'
 import { countVerdict } from './cont'
 import { detectSummary, isHealthy, isOk, lastInstrMarker } from './detect'
 import type { RaceBlock } from './handoff-turn'
@@ -191,6 +191,11 @@ export async function writeDispatch(d: Deps, r: DispatchRecord): Promise<void> {
 
 export type MainText = { text: string; tags: Tag[] }
 
+/** The record's tags for a compaction that keeps Claude Code's own form: `native-plus` for the main session's only. */
+export function nativeTags(d: Deps, main: boolean): Tag[] {
+  return main && plusForm(d.cfg) ? ['native', 'native-plus'] : ['native']
+}
+
 /**
  * 0.1.20 rulings pages (owner-rulings design §7.2, the first-stage summary wording): with
  * `rulings_pages` on, U- limit rows stay in full, and so does every row neither an earlier summary
@@ -303,7 +308,7 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
   const native = nativeForm(d.cfg)
   if (native) {
     text = ''
-    tags = ['native']
+    tags = nativeTags(d, main)
   } else if (!main) text = assemble(d.name, 'subagent-instructions', [], { nonce })
   else {
     const prev = await prevCopy(d, sid)

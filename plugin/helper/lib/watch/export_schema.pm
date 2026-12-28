@@ -439,7 +439,7 @@ our %SCHEMA = (
     policy => { mods_managed_only => 'bool', hooks_managed_only => 'bool' },
     precompact_fallback => { nonce => 'nonce', trigger => [enum => qw(auto manual)] },
     precompact_marker_orphan => { nonce => 'nonce', trigger => [enum => qw(auto manual)] },
-    precompact_shaped => { nonce => 'nonce', trigger => [enum => qw(auto manual)] },
+    precompact_shaped => { nonce => 'nonce', trigger => [enum => qw(auto manual)], bytes => 'int' },
     precompute_dispatched => { nonce => 'nonce' },
     precompute_not_reused => { nonce => 'nonce' },
     precompute_or_failed => { nonce => 'nonce', trigger => [enum => @TRIGGER] },

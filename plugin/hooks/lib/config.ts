@@ -11,9 +11,10 @@ export type Config = {
   disposable_root: string
   /**
    * Whose form a compaction summary takes: `handoff` the plugin's, `native` Claude Code's own, with
-   * nothing added to its request. `nativeForm` says what a compaction goes by.
+   * nothing added to its request, `native-plus` the same with one instruction that the classic
+   * PreCompact hook adds. `nativeForm` and `plusForm` say what a compaction goes by.
    */
-  summary_form: 'handoff' | 'native'
+  summary_form: 'handoff' | 'native' | 'native-plus'
   triggers: boolean
   compact_target_tokens: number
   compact_soft_max_tokens: number
@@ -299,12 +300,21 @@ function handoffTokens(o: PluginOptions, notes: Config['notes']): number {
 }
 
 /**
- * The form of the compactions that start now: native only with `rulings_pages` off, whose pages find
+ * The form of the compactions that start now: native (`native-plus` included) only with `rulings_pages` off, whose pages find
  * rulings by the `U-` lines of the plugin's own form (settings.pm native_form reads it the same way).
  * Read once per compaction and kept as its dispatch record's tag `native`, which decides from there on.
  */
 export function nativeForm(c: Pick<Config, 'summary_form' | 'rulings_pages'>): boolean {
-  return c.summary_form === 'native' && !c.rulings_pages
+  return c.summary_form !== 'handoff' && !c.rulings_pages
+}
+
+/**
+ * Whether the classic PreCompact hook adds its instruction to the main compactions that start now
+ * (settings.pm plus_form). The mod adds nothing itself: it tags the record `native-plus` for that
+ * hook, so a hook that cannot run leaves a plain native compaction.
+ */
+export function plusForm(c: Pick<Config, 'summary_form' | 'rulings_pages'>): boolean {
+  return c.summary_form === 'native-plus' && nativeForm(c)
 }
 
 /** The token in DEFAULTS.handoff_root and DEFAULTS.disposable_root that stands for the plugin's name. */
@@ -323,7 +333,7 @@ export function parseOptions(o: PluginOptions, name?: string): Config {
     handoff_root: str(o, 'handoff_root', root),
     log_dir: str(o, 'log_dir', DEFAULTS.log_dir),
     disposable_root: str(o, 'disposable_root', disposable),
-    summary_form: choice(o, 'summary_form', ['handoff', 'native'] as const, DEFAULTS.summary_form, DEFAULTS.summary_form, notes),
+    summary_form: choice(o, 'summary_form', ['handoff', 'native', 'native-plus'] as const, DEFAULTS.summary_form, DEFAULTS.summary_form, notes),
     triggers: bool(o, 'triggers', DEFAULTS.triggers),
     compact_target_tokens: num(o, 'compact_target_tokens', DEFAULTS.compact_target_tokens),
     compact_soft_max_tokens: num(o, 'compact_soft_max_tokens', DEFAULTS.compact_soft_max_tokens),

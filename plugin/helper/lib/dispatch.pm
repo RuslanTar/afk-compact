@@ -15,8 +15,9 @@ our @KEYS = qw(v nonce session_id actor agent_id trigger channel resume_pref mid
 our %TRIGGERS = map { $_ => 1 } qw(manual auto plugin precompute unknown);
 our %CHANNELS = map { $_ => 1 } qw(mod-hook mod-self classic);
 our %PREFS = map { $_ => 1 } qw(prompt.context sessionstart prompt.submit none);
-# queue: the queue lines; native: the compaction keeps Claude Code's own summary form
-our %TAGS = map { $_ => 1 } qw(midturn auto chain measured handoff queue native);
+# queue: the queue lines; native: the compaction keeps Claude Code's own summary form; native-plus
+# (beside native, a main record only): PreCompact adds its one instruction
+our %TAGS = map { $_ => 1 } qw(midturn auto chain measured handoff queue native native-plus);
 
 sub path { my ($watch, $sid, $nonce) = @_; return "$watch/$sid/dispatch/$nonce.json" }
 
@@ -89,6 +90,9 @@ sub all {
 }
 
 sub is_native { my ($r) = @_; return ref $r eq 'HASH' && ref $r->{tags} eq 'ARRAY' && grep({ $_ eq 'native' } @{ $r->{tags} }) ? 1 : 0 }
+
+# is_plus(record) -> 1 for a main native compaction whose request gets the added instruction.
+sub is_plus { my ($r) = @_; return is_native($r) && !defined $r->{agent_id} && grep({ $_ eq 'native-plus' } @{ $r->{tags} }) ? 1 : 0 }
 
 # of_actor(record, who) -> 1 when the record can be that actor's. who: undef (the hook payload named no
 # actor: any record can be its own), '' (a subagent whose id is not known) or an agent id.
