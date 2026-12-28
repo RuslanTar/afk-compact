@@ -117,7 +117,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   await undeliveredCheck(d, sid)
   const end = await endHandoffTurn(d, sid, t.reason, t.answer)
   if (end.kind === 'done') {
-    if (end.goOn) goOn(d, 'planned')
+    if (end.goOn) goOn(d, sid, 'planned')
     return
   }
   if (end.kind === 'compact') {
@@ -187,8 +187,8 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   schedule(d, s.nudgedThisTurn || tokens >= eff.soft_max ? 500 : d.cfg.boundary_delay_ms, { exemptHalt, ...(led ? { led } : {}) })
 }
 
-/** The continue of a pre-compaction handoff turn that no plugin compaction follows. */
-function goOn(d: Deps, after: ContAfter): void {
+/** The continue of a pre-compaction handoff turn that no plugin compaction follows, for session `sid` only. */
+function goOn(d: Deps, sid: string, after: ContAfter): void {
   const s = d.state
   if (d.cfg.max_auto_continues_per_hour === 0) return
   s.timer?.cancel()
@@ -196,7 +196,7 @@ function goOn(d: Deps, after: ContAfter): void {
     s.timer = undefined
     s.resumeAfter = true
     s.auto.after = after
-    s.inflight = d.sessionId().then(sid => autoContinue(d, sid)).catch(() => undefined)
+    s.inflight = autoContinue(d, sid).catch(() => undefined)
   })
 }
 
@@ -205,10 +205,14 @@ function schedule(d: Deps, delay: number, opts: BoundaryOpts): void {
   s.timer?.cancel()
   s.timer = d.after(delay, () => {
     s.timer = undefined
-    s.inflight = boundary(d, opts).then(r => {
-      // The handoff turn stopped the work for a compaction that then failed: it goes on without one.
-      if (opts.afterHandoff && !opts.exemptHalt && (r.ran ? !r.ok : r.why === 'compacted')) goOn(d, r.ran ? 'handoff' : 'planned')
-    }).catch(() => undefined)
+    const turns = s.turnSeq
+    s.inflight = (async () => {
+      const sid = await d.sessionId()
+      const r = await boundary(d, opts)
+      // The handoff turn stopped the work for a compaction that then failed: it goes on without one,
+      // unless a turn ran meanwhile (it went on, or a person leads).
+      if (opts.afterHandoff && !opts.exemptHalt && s.turnSeq === turns && (r.ran ? !r.ok : r.why === 'compacted')) goOn(d, sid, r.ran ? 'handoff' : 'planned')
+    })().catch(() => undefined)
   })
 }
 

@@ -517,3 +517,96 @@ test('AR-F2: a continue that worked may lead to the next compaction and its cont
   await w.advance(2000)
   expect([w.compacts.length, conts(w).length]).toEqual([2, 2])
 })
+
+// ---- G: no continue reaches another conversation or runs over a person
+
+/** `/clear`: the old session ends and the same load goes on under a new id. */
+async function clear($: Engine, w: World): Promise<void> {
+  await $.session.end({ sessionId: w.sid, reason: 'clear' } as never)
+  w.sid = SID_B
+}
+
+test('AR-G1: a /clear ends the pause: a background result in the new conversation arms no resume there', { options: CAP3 }, async ($, on) => {
+  const w = new World().install(on, { [DUE]: REC })
+  pausedBefore(w)
+  await w.start($)
+  await clear($, w)
+  w.tokens = 60000
+  await w.userTurn($, 'result', 'task-notification')
+  await w.turnEnd($, 'Handled the result.')
+  await w.advance(3 * HOUR)
+  expect(conts(w).length).toBe(0)
+  expect([w.storeGet(DUE), w.storeGet('cont_due:' + SID_B)]).toEqual([undefined, undefined])
+})
+
+test('AR-G2: the compaction after a handoff turn fails because of a /clear: nothing is sent into the new conversation', async ($, on) => {
+  const w = new World().install(on)
+  w.compactMode = 'reject'
+  let open!: () => void
+  w.compactGate = new Promise<void>(r => { open = r })
+  await w.start($)
+  await turn($, w)
+  await handoffAndCompact($, w)
+  await clear($, w)
+  open()
+  await w.advance(MIN)
+  expect(conts(w).length).toBe(0)
+})
+
+test('AR-G3: a person\'s turn ran while that compaction was failing: they lead, no continue after it', async ($, on) => {
+  const w = new World().install(on)
+  w.compactMode = 'reject'
+  let open!: () => void
+  w.compactGate = new Promise<void>(r => { open = r })
+  await w.start($)
+  await turn($, w)
+  await handoffAndCompact($, w)
+  await w.userTurn($, 'do something else')
+  w.tokens = 60000
+  await w.turnEnd($, 'Did it.')
+  open()
+  await w.advance(MIN)
+  expect(conts(w).length).toBe(0)
+})
+
+test('AR-G4: max_auto_continues_per_hour 0: no continue after a handoff turn whose compaction failed, nor from a record an earlier load left', { options: { max_auto_continues_per_hour: 0 } }, async ($, on) => {
+  const w = new World().install(on, { [DUE]: REC })
+  pausedBefore(w)
+  await w.start($)
+  await w.advance(HOUR)
+  expect([conts(w).length, w.storeGet(DUE)]).toEqual([0, undefined])
+  w.compactMode = 'reject'
+  await turn($, w)
+  await handoffAndCompact($, w)
+  await w.advance(3 * HOUR)
+  expect(conts(w).length).toBe(0)
+})
+
+test('AR-G5: a background result enters when the resume is due: its turn runs first, then one continue', { options: CAP3 }, async ($, on) => {
+  const w = new World().install(on, { [DUE]: REC })
+  pausedBefore(w)
+  await w.start($)
+  w.tokens = 60000
+  await w.advance(5 * MIN - 1000)
+  await w.userTurn($, 'result', 'task-notification')
+  await w.advance(3 * MIN)
+  expect(conts(w).length).toBe(0)
+  await w.turnEnd($, 'Handled it.')
+  await w.advance(2 * MIN)
+  expect(conts(w).length).toBe(1)
+  await w.advance(3 * HOUR)
+  expect(conts(w).length).toBe(1)
+})
+
+test('AR-G6: an idle session: one planned compaction, one continue that finds nothing, and nothing more for a day', async ($, on) => {
+  const w = new World().install(on)
+  w.resumeHere = WAITS
+  await w.start($)
+  await turn($, w)
+  await handoffAndCompact($, w)
+  expect(conts(w).length).toBe(1)
+  await w.advance(1000)
+  await ourTurn($, w, 0, 60000)
+  await w.advance(24 * HOUR)
+  expect([w.compacts.length, conts(w).length]).toEqual([1, 1])
+})

@@ -199,8 +199,15 @@ export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): 
   s.restoreClosed = undefined
   if (reason === 'other') d.state.idleDueSid = undefined
   else await cancelIdle(d, endedSid)
-  // So for a pause's pending resume: kept for the next process at `other` only.
-  if (reason !== 'other') await dropPause(d, endedSid)
+  // So for a pause's pending resume: kept for the next process at `other` only. The pause ends with
+  // its session: the next conversation in this load starts without it, or its first turn end would
+  // arm a resume there.
+  if (reason !== 'other') {
+    s.halt = { active: false, reason: null }
+    s.consecutiveNonOk = 0
+    s.pluginCompactions = []
+    await dropPause(d, endedSid)
+  }
   // SessionEnd `other` keeps the idle record for the next process, the one a warming gap holds too.
   await stopKeepWarm(d, 'session-end', false, reason === 'other')
   s.bgTasks = undefined
