@@ -146,6 +146,44 @@
    }
   },
   {
+   "name": "the next one's continue does not replace it while it waits",
+   "argv": [
+    "auto",
+    "pend",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0004\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"open\":{\"turn\":0,\"dialogs\":[]},\"early\":1,\"after\":\"planned\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "taken",
+     "rec.op.id": "c-5e1f0002"
+    }
+   }
+  },
+  {
+   "name": "it is over",
+   "argv": [
+    "auto",
+    "settle",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0002\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.op": {
+      "null": true
+     }
+    }
+   }
+  },
+  {
    "name": "the next one, whose summary loses its marker",
    "argv": [
     "auto",
