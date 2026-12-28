@@ -1462,7 +1462,8 @@ export function isOwnOrigin(origin: { kind: string; name?: string }, name: strin
 }
 
 /**
- * Our own handoff-turn submit reaching our `prompt.submit` hook after another prompt came first
+ * An extra guard, which nothing relies on: Claude Code 2.1.358 does not run a plugin's own hook for
+ * its own submit. Our own handoff-turn submit reaching our `prompt.submit` hook after another prompt came first
  * (a main turn started, or a prompt entered whose turn has not started), or our continue
  * or digest turn after a person's, or after its session's end: it is dropped there, so it never runs after that turn as a
  * plain one, nor takes the resume block that turn should get. A continue behind

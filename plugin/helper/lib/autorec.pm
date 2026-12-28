@@ -10,9 +10,10 @@ package autorec;
 #   acted     when the person last did so: a load that could not read the record at its turn's start asks by it
 #   owner     {load, pid, start} of the load whose timer runs `op`
 #   op        the one automatic submit under way: {id, kind, after, gen, state, due, seen, left,
-#             retry, token, by, at}. kind: continue, digest or resume (a pause's end). state:
+#             retry, of, token, by, at}. kind: continue, digest or resume (a pause's end). state:
 #             pending -> reserved (a place in the hour is held) -> sending (allowed to go out).
 #             retry: a continue that did not get through, asked again within the day's budget.
+#             of: the id of the try before this one, whose end nobody knew.
 #             seen: its owner last looked at it and could not send. left: why it would send nothing.
 #   halt      the pause: {reason, since, spent, held, cycle}. spent: the day's resumes are used up;
 #             held: nothing resumes it (a person stopped that, or automatic submits are off); cycle: its last cycle's handoff turn has run
@@ -215,6 +216,13 @@ sub apply {
         $op->{seen} = $now;
         return { r => 'ok' };
     }
+    if ($verb eq 'compacted') {
+        # The compaction this continue follows has ended (the PostCompact hook, postcompact.pm): the load
+        # that asked for it may not see that, and `pend` gave it a time of ten minutes for that case.
+        return { r => 'stale' } unless $op && $op->{id} eq $o->{id} && $op->{state} eq 'pending';
+        @$op{qw(due seen)} = ($now, $now) if $op->{due} > $now;
+        return { r => 'ok' };
+    }
     if ($verb eq 'settle') {
         # Nothing is left to do: what waited is over, and its pause with it.
         return { r => 'stale' } unless $mine && $op && $op->{id} eq $o->{id} && $op->{state} eq 'pending';
@@ -242,6 +250,12 @@ sub apply {
         return { r => 'stale' } if $same ? !$mine : $o->{kind} eq 'resume';
         return { r => 'halted' } if $r->{halt} && !($same && $op->{kind} eq 'resume');
         return { r => 'taken' } if $op && !$same && !$mine;
+        if ($same && defined $op->{of} && $o->{found}->($op->{of})) {
+            # The try before this one went out after all, as when a menu had held it: no second one.
+            $r->{op} = undef;
+            ended($r) if $op->{kind} eq 'resume';
+            return { r => 'taken' };
+        }
         $op = newop($r, $o, kind => $o->{kind}, id => $o->{id}, after => $o->{after}, due => $now) unless $same;
         waiting($op);
         # Asked for before its time (`early`): it is due now, for another load that takes over too.
@@ -342,7 +356,7 @@ sub apply {
 
 # An operation whose load is gone. One that only held a place waits again. One that was allowed to
 # go out: when its prompt is in the transcript it was sent; else that cannot be told, and it counts
-# as sent, with one more try later inside the day's budget.
+# as sent, with one more try later inside the day's budget (`reserve` looks for it once more then).
 sub recover {
     my ($r, $o) = @_;
     my $gone = sub {
@@ -371,7 +385,7 @@ sub finish {
     return if $op->{kind} eq 'digest';
     my $due = due($r, $o->{now}, $o->{max});
     if (defined $due) {
-        $r->{op} = newop($r, $o, kind => $op->{kind}, after => $op->{after}, due => $due, left => $op->{left}, retry => $op->{kind} eq 'continue' ? 1 : 0);
+        $r->{op} = newop($r, $o, kind => $op->{kind}, after => $op->{after}, due => $due, left => $op->{left}, retry => $op->{kind} eq 'continue' ? 1 : 0, of => $op->{id});
     } elsif ($r->{halt}) { $r->{halt}{spent} = 1 }
 }
 
@@ -422,7 +436,7 @@ sub looped {
 sub newop {
     my ($r, $o, %a) = @_;
     return { id => $a{id} // ($a{kind} eq 'resume' ? 'p-' : 'a-') . $o->{rnd}, kind => $a{kind}, after => $a{after}, gen => $r->{gen}, state => 'pending',
-             due => $a{due}, seen => $a{due}, left => $a{left}, retry => $a{retry} ? 1 : 0, token => undef, by => undef, at => undef };
+             due => $a{due}, seen => $a{due}, left => $a{left}, retry => $a{retry} ? 1 : 0, of => $a{of}, token => undef, by => undef, at => undef };
 }
 
 sub waiting { my ($op) = @_; @$op{qw(state token by at)} = ('pending', undef, undef, undef); return }

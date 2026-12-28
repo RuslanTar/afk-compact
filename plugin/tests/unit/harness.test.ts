@@ -678,6 +678,11 @@ export class World {
     return { exitCode: 0, stdout: JSON.stringify({ ...reply, rec }) + '\n' }
   }
 
+  /** What the helper's PostCompact hook does to that record (postcompact.pm). */
+  postCompact(sid: string, nonce: string, now: number): void {
+    if (this.files.has(`${WATCH}/${sid}/auto.json`)) this.autoVerb('compacted', sid, { load: 'hook', pid: '', start: '', now, max: 0, rnd: '', id: 'c-' + nonce })
+  }
+
   /** The session's record of automatic work as it is now. */
   auto(sid = this.sid): Rec {
     const raw = this.files.get(`${WATCH}/${sid}/auto.json`)
@@ -878,6 +883,10 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       if (!mine || !op || op.id !== o.id) return { r: 'stale' }
       op.seen = now
       return { r: 'ok' }
+    case 'compacted':
+      if (!op || op.id !== o.id || op.state !== 'pending') return { r: 'stale' }
+      if (op.due > now) op.due = op.seen = now
+      return { r: 'ok' }
     case 'settle':
       if (!mine || !op || op.id !== o.id || op.state !== 'pending') return { r: 'stale' }
       r.op = null
@@ -900,6 +909,11 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       if (it ? !mine : o.kind === 'resume') return { r: 'stale' }
       if (r.halt && !(it && op.kind === 'resume')) return { r: 'halted' }
       if (op && !it && !mine) return { r: 'taken' }
+      if (it && op.of && o.found(op.of)) {
+        r.op = null
+        if (op.kind === 'resume') ended(r)
+        return { r: 'taken' }
+      }
       const x = it ? op : newOp(r, o, { kind: o.kind as Op['kind'], id: o.id, after: o.after, due: now })
       waiting(x)
       if (x.due > now) x.due = now
@@ -1013,7 +1027,7 @@ function finish(r: Rec, o: AutoEnv, at: number, failed: boolean): void {
   }
   if (op.kind === 'digest') return
   const at2 = due(r, o.now, o.max)
-  if (at2 !== undefined) r.op = newOp(r, o, { kind: op.kind, after: op.after, due: at2, left: op.left, retry: op.kind === 'continue' })
+  if (at2 !== undefined) r.op = newOp(r, o, { kind: op.kind, after: op.after, due: at2, left: op.left, retry: op.kind === 'continue', of: op.id })
   else if (r.halt) r.halt.spent = 1
 }
 
@@ -1049,10 +1063,10 @@ function looped(r: Rec): boolean {
   return r.refills.length >= 2 && r.refills.slice(-2).every(x => x.refilled === 1)
 }
 
-function newOp(r: Rec, o: AutoEnv, a: { kind: Op['kind']; id?: string | undefined; after?: string | null | undefined; due: number; left?: string | null | undefined; retry?: boolean }): Op {
+function newOp(r: Rec, o: AutoEnv, a: { kind: Op['kind']; id?: string | undefined; after?: string | null | undefined; due: number; left?: string | null | undefined; retry?: boolean; of?: string }): Op {
   return {
     id: a.id ?? (a.kind === 'resume' ? 'p-' : 'a-') + o.rnd, kind: a.kind, after: a.after ?? null, gen: r.gen, state: 'pending', due: a.due, seen: a.due,
-    left: a.left ?? null, retry: a.retry ? 1 : 0, token: null, by: null, at: null,
+    left: a.left ?? null, retry: a.retry ? 1 : 0, of: a.of ?? null, token: null, by: null, at: null,
   }
 }
 

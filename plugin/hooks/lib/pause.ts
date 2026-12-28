@@ -27,6 +27,12 @@ const LATE_MS = 2 * MINUTE_MS
 const SEEN_MS = 10 * MINUTE_MS
 /** A main turn read back after a reload that shows no sign of life for this long has ended. */
 const RESTORED_MS = 60 * MINUTE_MS
+/**
+ * The commands that leave the conversation, and how long after one, at most, its `session.end` is
+ * waited for. `/clear` is told about 0.3 s before that end; until then the session's id is still the
+ * old one, but a prompt already goes into the next conversation. `/resume` may first show its list.
+ */
+const LEAVES: Record<string, number> = { clear: 30000, exit: 30000, quit: 30000, logout: 30000, branch: 30000, resume: 10 * MINUTE_MS }
 /** A continue's turn of at most this many tool calls did no work (resume-context.txt: ≤3 calls before real work). */
 export const CONT_IDLE_CALLS = 3
 
@@ -51,6 +57,8 @@ export type AutoState = {
   /** Bumped synchronously at every session end, and at every message or Esc of the person's (`Since`). */
   session: number
   person: number
+  /** The person is leaving the conversation (`leaving`): nothing is sent or compacted until it ended, or did not after all (`over`). */
+  leaving: { over: Promise<void>; done: () => void } | undefined
   /** The agents of the session with a permission or question dialog open (`main`: the session itself), and each one's tool calls under way. */
   dialogs: Set<string>
   calls: Map<string, number>
@@ -91,7 +99,7 @@ export type AutoState = {
 export function newAuto(): AutoState {
   return {
     sid: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, steps: Promise.resolve(), untold: [], telling: 0, unsettled: [],
-    session: 0, person: 0, dialogs: new Set(), calls: new Map(), restored: new Set(), restoredTurn: undefined, told: '', toldAt: 0, lane: undefined, asks: false,
+    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), restored: new Set(), restoredTurn: undefined, told: '', toldAt: 0, lane: undefined, asks: false,
     noted: false, turns: 0, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, local: undefined, wait: undefined,
     tick: 0, notBefore: 0, seenAt: 0, looked: 0,
   }
@@ -140,6 +148,22 @@ export async function tellPerson(d: Deps, how: 'message' | 'esc'): Promise<void>
   }
 }
 
+/** The command about to run leaves the conversation: from this moment on everything waits. Synchronous. */
+export function leaving(d: Deps, command: string): void {
+  const ms = LEAVES[command]
+  const a = d.state.auto
+  if (ms === undefined) return
+  stays(d.state)
+  let over = (): void => undefined
+  const mark = { over: new Promise<void>(r => { over = r }), done: () => { a.leaving = undefined; over() } }
+  a.leaving = mark
+  d.after(ms, () => { if (a.leaving === mark) mark.done() })
+}
+
+function stays(s: LoadState): void {
+  s.auto.leaving?.done()
+}
+
 /** The session ended (`/clear` too): nothing of it reaches the next conversation, and no turn of it runs any more. Synchronous. */
 export function sessionEnds(s: LoadState): void {
   s.mainTurnRunning = false
@@ -151,6 +175,7 @@ export function sessionEnds(s: LoadState): void {
   s.auto.dialogs.clear()
   s.auto.restored.clear()
   stopWait(s)
+  stays(s)
 }
 
 /** Its record at any end but `other` (the next process goes on with the work then). */

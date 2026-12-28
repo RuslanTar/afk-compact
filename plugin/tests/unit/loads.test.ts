@@ -20,7 +20,7 @@ export const WORK = 'Status: working\nStep 1: `bin/test`\nGate: none\n## Next st
 type E = Record<string, unknown>
 type Next = (e: E) => Promise<E>
 type Handler = ($: unknown, e: E, next: Next) => Promise<E>
-type Allowed = { id: string; kind: string; sid: string; seq: number; day: boolean }
+type Allowed = { id: string; kind: string; sid: string; seq: number; day: boolean; of: string | null }
 
 /** One load of the plugin in a process. */
 export type Load = {
@@ -41,6 +41,14 @@ export type Proc = {
   pid: number
   sid: string
   load: Load
+  /** What Claude Code itself does for a load: it goes on when that one is gone. */
+  core: Load
+  /** `/clear` is typed and its session.end has not come: a prompt sent now lands in the next conversation. */
+  leaving: boolean
+  /** A menu no plugin is told of (`/config`): a prompt waits in Claude Code until it closes. */
+  menu: { closed: Promise<void>; close: () => void } | undefined
+  /** The running compaction: what a person types meanwhile comes after it. */
+  compacting: Promise<unknown> | undefined
   alive: boolean
   draft: string
   tokens: number
@@ -61,7 +69,8 @@ export type Proc = {
 }
 type Call = { load: Load; name: string; go: () => void }
 type Timer = { load: Load; at: number; fn: () => void; on: boolean }
-export type Send = { at: number; p: Proc; sid: string; text: string; id: string; kind: string; day: boolean }
+/** `at`, `seq`: when Claude Code took it into the conversation (Infinity before that); `asked`: when the plugin sent it. */
+export type Send = { at: number; asked: number; seq: number; p: Proc; sid: string; text: string; id: string; kind: string; day: boolean }
 type Act = { p: Proc; sid: string; how: string; at: number; seq: number; told: number | undefined }
 
 export class Sim {
@@ -86,6 +95,8 @@ export class Sim {
   floor = new Map<string, number>()
   /** Work a compaction stopped, by session, until something goes on with it. */
   owed = new Map<string, { nonce: string; rows: number }>()
+  /** When an operation last asked for its place. */
+  private reserved = new Map<string, number>()
   /** The last step of the record for a person's act, by session. */
   private acted = new Map<string, number>()
   /** Which of the calls under way settles next; those in `held` wait. */
@@ -125,6 +136,13 @@ export class Sim {
     })
   }
 
+  /** What Claude Code answers a load: nothing more once that is gone. */
+  private hears<T>(load: Load, work: Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      work.then(x => { if (!load.dead) resolve(x) }, (err: unknown) => { if (!load.dead) reject(err) })
+    })
+  }
+
   /** The helper: its effect, then its answer, each at a moment of its own. */
   private helper(load: Load, argv: string[], init: { env?: Record<string, string>; stdin?: string } | undefined): Promise<unknown> {
     const p = load.p
@@ -149,9 +167,10 @@ export class Sim {
         if (argv[2] === 'interrupt' && j.r !== 'other') for (const a of this.acts) if (a.p === p && a.sid === sid && a.at <= (auto.at ?? 0)) a.told ??= seq
         if (j.r === 'old') this.owed.delete(sid)
         if (argv[2] === 'lift' && j.r === 'ok') this.floor.set(sid, this.t)
+        if (argv[2] === 'reserve') this.reserved.set(auto.id ?? '', seq)
         if (argv[2] === 'authorise' && j.r === 'ok') {
           const op = j.rec.op?.id === auto.id ? j.rec.op : undefined
-          allowed = { id: auto.id ?? '', kind: auto.kind ?? '', sid, seq, day: op?.kind === 'resume' || op?.retry === 1 }
+          allowed = { id: auto.id ?? '', kind: auto.kind ?? '', sid, seq, day: op?.kind === 'resume' || op?.retry === 1, of: op?.of ?? null }
         }
       }
       return this.ask(load, name + ' answer', () => {
@@ -229,10 +248,14 @@ export class Sim {
     }
   }
 
-  private newLoad(p: Proc): Load {
+  private bare(p: Proc): Load {
     let end = (): void => undefined
     const gone = new Promise<void>(r => { end = r })
-    const load: Load = { p, dead: false, gone, end, hooks: new Map(), allowed: undefined, heard: new Map() }
+    return { p, dead: false, gone, end, hooks: new Map(), allowed: undefined, heard: new Map() }
+  }
+
+  private newLoad(p: Proc): Load {
+    const load = this.bare(p)
     const on = (ev: string, ...rest: unknown[]) => {
       const x = { run: rest[rest.length - 1] as Handler, rescue: undefined as Handler | undefined }
       load.hooks.set(ev, x)
@@ -273,27 +296,38 @@ export class Sim {
     const a = load.allowed
     load.allowed = undefined
     const what = `${p.name} sent ${a?.id ?? 'a prompt'} (${a?.kind ?? '?'})`
+    const send: Send = { at: Infinity, asked: this.t, seq: Infinity, p, sid: a?.sid ?? p.sid, text, id: a?.id ?? '', kind: a?.kind ?? '', day: a?.day ?? false }
+    if (p.leaving) this.fail(what + ' while the conversation was being left')
     if (!a) this.fail(what + ' without a yes of the record')
     else {
       if (a.sid !== p.sid) this.fail(what + ' into another conversation')
       if (this.sends.some(x => x.id === a.id)) this.fail(what + ' twice')
       this.person(p, a.sid, a.id, a.seq, what)
-      this.sends.push({ at: this.t, p, sid: a.sid, text, id: a.id, kind: a.kind, day: a.day })
+      if (this.sends.some(x => x.id === a.of && x.seq < (this.reserved.get(a.id) ?? 0))) this.fail(what + ' though its first try had gone out')
+      this.sends.push(send)
       const same = this.sends.filter(x => x.sid === a.sid && x.kind !== 'handoff')
       const max = (this.options.max_auto_continues_per_hour as number | undefined) ?? 6
-      if (same.filter(x => this.t - x.at < HOUR && x.at > (this.floor.get(a.sid) ?? 0)).length > max) this.fail(what + ' over the hour\'s cap')
-      if (same.filter(x => this.t - x.at < 24 * HOUR && x.day).length > 3) this.fail(what + ' over the day\'s resumes')
+      if (same.filter(x => !(this.t - x.at >= HOUR) && x.at > (this.floor.get(a.sid) ?? 0)).length > max) this.fail(what + ' over the hour\'s cap')
+      if (same.filter(x => !(this.t - x.at >= 24 * HOUR) && x.day).length > 3) this.fail(what + ' over the day\'s resumes')
       if (a.kind !== 'digest') this.owed.delete(a.sid)
     }
     if (p.draft !== '') this.fail(what + ' over a draft')
     if ([...p.dialogs.keys()].some(x => !p.unseen.has(x))) this.fail(what + ' over an open dialog')
     if (p.turn?.begun) this.fail(what + ' into a running turn')
-    const r = (await this.ask(load, 'prompt.submit', () => {
+    return this.hears(load, this.deliver(p, text, send))
+  }
+
+  private async deliver(p: Proc, text: string, send: Send): Promise<E> {
+    while (p.menu) await p.menu.closed
+    const r = (await this.ask(p.core, 'prompt.submit', () => {
+      send.at = this.t
+      send.seq = this.seq
       if (this.refuse(text)) return { drop: 'refused' }
       if (!this.ownHook) return { text }
       return this.raise(p, 'prompt.submit', { text, origin: { kind: 'plugin', name: BRAND.name }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => e)
     })) as E
     if (r.drop !== undefined) return r
+    this.w.transcript += text + '\n'
     await this.enter(p, text, true)
     return { text }
   }
@@ -317,6 +351,7 @@ export class Sim {
     const nonce = markerNonce(this.w, text) ?? ''
     const sid = p.sid
     const what = `${p.name} compacted with ${nonce}`
+    if (p.leaving) this.fail(what + ' while the conversation was being left')
     if (!this.w.files.has(`${WATCH}/${sid}/dispatch/${nonce}.json`)) this.fail(what + ' made for another conversation')
     this.first(nonce, p.turnStart, p.turnEnd)
     this.person(p, sid, nonce, load.heard.get(sid) ?? 0, what)
@@ -327,7 +362,7 @@ export class Sim {
     }
     this.compacts.push({ at: this.t, p, sid, nonce })
     const start = this.seq
-    const done: Promise<E> = this.ask(load, 'session.compact', () => {
+    const done: Promise<E> = this.ask(p.core, 'session.compact', () => {
       if (this.w.compactMode === 'reject') throw new Error('compaction failed')
       const before = p.tokens
       p.tokens = 40000
@@ -335,9 +370,20 @@ export class Sim {
       const led = p.wrote && this.acts.some(x => x.p === p && x.seq > p.turnStart && x.seq < p.turnEnd)
       if (!led && !this.w.helperDown && (this.acted.get(sid) ?? 0) < start) this.owed.set(sid, { nonce, rows: this.w.rows.length })
       return { messages: this.w.summaryMessages(text), tokensBefore: before, tokensAfter: 40000 }
-    })
-    void this.inLine(p, () => Promise.race([done.catch(() => undefined), load.gone]))
-    return done
+    // The helper's own hook runs before the call is answered, whatever became of the load that made it.
+    }).then(r => this.ask(p.core, 'hook PostCompact', () => {
+      if (!this.w.helperDown) this.w.postCompact(sid, nonce, this.t)
+      return r
+    }))
+    this.compacting(p, () => Promise.race([done.catch(() => undefined), p.core.gone]))
+    return this.hears(load, done)
+  }
+
+  /** A compaction in its place among the turns. */
+  private compacting(p: Proc, job: () => Promise<unknown>): void {
+    const run = this.inLine(p, job)
+    p.compacting = run
+    void run.then(() => { if (p.compacting === run) p.compacting = undefined })
   }
 
   private inLine(p: Proc, job: () => Promise<unknown>): Promise<unknown> {
@@ -373,8 +419,9 @@ export class Sim {
   open(name: string, sid = SID_A, pid = 1000 + this.procs.length): Proc {
     const p = {
       name, pid, sid, alive: true, draft: '', tokens: 100000, turn: undefined, queue: [], dialogs: new Map(), agents: new Set(), unseen: new Set(),
-      line: Promise.resolve(), turnStart: ++this.seq, turnEnd: this.seq,
+      line: Promise.resolve(), turnStart: ++this.seq, turnEnd: this.seq, leaving: false, menu: undefined, compacting: undefined,
     } as unknown as Proc
+    p.core = this.bare(p)
     this.procs.push(p)
     this.newLoad(p)
     this.begins(p)
@@ -403,6 +450,9 @@ export class Sim {
     p.alive = false
     this.w.deadPids.add(String(p.pid))
     this.drop(p.load)
+    this.drop(p.core)
+    // What it had not taken in yet is lost.
+    for (const x of this.sends) if (x.p === p && x.at === Infinity) x.at = x.asked
   }
 
   private drop(load: Load): void {
@@ -451,23 +501,46 @@ export class Sim {
   /** Claude Code compacts the session by itself. */
   async native(p: Proc): Promise<void> {
     const before = p.tokens
-    const run = this.inLine(p, () => this.raise(p, 'session.compact', { trigger: 'auto', messages: [KEPT] }, e => {
+    this.compacting(p, () => this.raise(p, 'session.compact', { trigger: 'auto', messages: [KEPT] }, e => {
       p.tokens = 40000
       return { messages: this.w.summaryMessages(String(e.instructions ?? '')), tokensBefore: before, tokensAfter: 40000 }
     }))
-    await run
+    await p.compacting
   }
 
-  /** `/clear`, or another end the process outlives; then the conversation is `to`. */
+  /** A person types a command; the plugin hears of it as it starts. */
+  async command(p: Proc, command: string): Promise<void> {
+    await this.raise(p, 'command.run', { command, args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } }, () => ({}))
+  }
+
+  /**
+   * `/clear`, or another end the process outlives; then the conversation is `to`. Typed during a
+   * compaction it runs after it. The conversation's end is told 0.3 s after the command, and until
+   * then its id is still the old one, though a prompt already lands in the next.
+   */
   async clear(p: Proc, to: string, reason = 'clear'): Promise<void> {
+    while (p.compacting) await p.compacting
+    if (!p.alive || p.leaving) return
+    p.leaving = true
     this.act(p, '/' + reason)
     p.turn = undefined
     p.queue = []
+    void this.command(p, reason)
+    await new Promise<void>(fn => this.timers.push({ load: p.core, at: this.t + 300, fn, on: true }))
     // Its agents end with the conversation.
     for (const x of [...p.dialogs.keys()]) this.answer(p, x)
     await this.raise(p, 'session.end', { sessionId: p.sid, reason }, e => e)
     p.sid = to
     p.tokens = 20000
+    p.leaving = false
+  }
+
+  /** `/config` opens; its `close` closes it. */
+  menu(p: Proc): void {
+    if (p.menu) return
+    let close = (): void => undefined
+    const closed = new Promise<void>(r => { close = r })
+    p.menu = { closed, close: () => { p.menu = undefined; close() } }
   }
 
   async exit(p: Proc, reason = 'prompt_input_exit'): Promise<void> {

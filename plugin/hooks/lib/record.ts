@@ -29,6 +29,8 @@ export type Op = {
   seen: number
   left: string | null
   retry: number
+  /** The try before this one, whose end nobody knew: it is looked for once more before this one goes out. */
+  of: string | null
   token: string | null
   by: Who | null
   at: number | null

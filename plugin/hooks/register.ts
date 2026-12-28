@@ -13,7 +13,7 @@ import { countCall, limitText, onInterjection, onNoted, onStep } from './lib/han
 import { jobStart, recordJob } from './lib/jobs'
 import { randomHex } from './lib/nonce'
 import { noteDialog, personAnswered, personTyped, timeoutNote } from './lib/question'
-import { agentCallEnds, agentCallStarts, dialogOpened, mainAlive, personActs, sessionEnds, tellPerson } from './lib/pause'
+import { agentCallEnds, agentCallStarts, dialogOpened, leaving, mainAlive, personActs, sessionEnds, tellPerson } from './lib/pause'
 import { ASK_TOOL, nudgeText, recordPaths, trackPaths } from './lib/nudge'
 import { clearHalt } from './lib/cont'
 import { cancelIdle, cancelIdleTimer, resumeIdle } from './lib/idle'
@@ -185,8 +185,8 @@ export const register: Register = (on, options) => {
   // One the user asked to wait its turn (`wait`, ctrl+x enter) is not delivered into it.
   // A prompt entering an idle session (no `turnId`) is counted before `next`, which resolves only
   // once its turn started: that turn.start then knows a prompt other than ours entered.
-  // Our own submits reach this hook too (the engine skips only the calling hook): they are told
-  // by origin, are never counted, and a handoff-turn one is dropped if a user prompt came first.
+  // Our own submit does not reach this hook in Claude Code 2.1.358, and nothing relies on that: one
+  // that does is told by its origin, is never counted, and is dropped if a person came first.
   on('prompt.submit', async ($, e, next) => {
     const own = isOwnOrigin(e.origin, $.plugin.name)
     // Before any await: whatever the plugin was about to send by itself gives way to the person, in
@@ -364,6 +364,8 @@ export const register: Register = (on, options) => {
   // cancels the restart; the commands a restart cannot carry block it for the rest of the load.
   // Our own `/exit` never reaches this hook (the engine skips the raising plugin's hooks).
   on('command.run', async ($, e, next) => {
+    // Before any await: from here on a prompt of ours would land in the next conversation.
+    leaving(realDeps($, options, state), e.command)
     await onCommandRun(realDeps($, options, state), e)
     return next(e)
   }).catch(($, e, next) => next(e))

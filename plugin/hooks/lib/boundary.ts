@@ -354,13 +354,17 @@ export async function compactRejected(d: Deps, sid: string, nonce: string, err: 
 /**
  * A person acted since the compaction was due: in this load (`since`), or in another one, which the
  * record's generation tells (one that cannot be read tells nothing); or the session is another one now.
+ * While they are leaving it (pause.ts `leaving`) the answer waits.
  */
 async function personFirst(d: Deps, sid: string, since: Since): Promise<boolean> {
   const s = d.state
   let now: string | undefined
   try {
-    await look(d, sid)
-    now = await d.sessionId()
+    do {
+      await s.auto.leaving?.over
+      await look(d, sid)
+      now = await d.sessionId()
+    } while (s.auto.leaving !== undefined)
   } catch {
     return true
   }
@@ -509,7 +513,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     }
     // So for a person's turn or prompt that came since the checkpoint: the record is closed
     // (`skip: user-first`), nothing is compacted in front of it, nor in another conversation.
-    if (theirs || since.session !== s.auto.session || userFirst(s)) {
+    if (theirs || since.session !== s.auto.session || s.auto.leaving !== undefined || userFirst(s)) {
       await nativeRan(d, sid, withRecord, 'user-first')
       return { ran: false, why: 'busy' }
     }

@@ -306,10 +306,15 @@ describe('BT-05 recorded helper replies', () => {
   for (const [w, steps] of AUTO_WALKS.entries()) {
     test(`the fake helper keeps the record of automatic work by the real one's rules: walk ${w}, ${steps.length} steps`, () => {
       const rec: Rec = emptyRec()
+      const said = new Set<string>()
       for (const [n, [verb, args, real]] of steps.entries()) {
+        if (verb === 'transcript') {
+          said.add(args)
+          continue
+        }
         const before = JSON.stringify(rec)
-        // The one process that runs is the recorded calls' own; the transcript holds nothing.
-        const reply = autoStep(rec, verb, { ...(JSON.parse(args) as AutoArgs), alive: x => Number(x.pid) === 1, found: () => false })
+        // The one process that runs is the recorded calls' own.
+        const reply = autoStep(rec, verb, { ...(JSON.parse(args) as AutoArgs), alive: x => Number(x.pid) === 1, found: id => said.has(id) })
         if (JSON.stringify(rec) !== before) rec.rev++
         expect([n, verb, args, JSON.parse(JSON.stringify({ ...reply, rec }))]).toEqual([n, verb, args, JSON.parse(real)])
       }

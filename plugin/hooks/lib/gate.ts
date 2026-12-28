@@ -5,7 +5,8 @@
 // session's work, or a later try of the same operation took over. Then this load looks once more at
 // what only it can see (its session, the prompt box, dialogs, a running turn) and submits with
 // nothing awaited in between. A message that reaches another process between the record's yes and
-// the submit cannot stop it.
+// the submit cannot stop it, nor can anything done while Claude Code itself keeps the prompt: a
+// menu no plugin is told of (`/config`) holds it until it closes.
 import type { Deps, LoadState } from './deps'
 import { submitPending, submitSettled, userFirst } from './deps'
 import { isBusy } from './idle'
@@ -45,9 +46,9 @@ export function still(s: LoadState, a: Since): boolean {
 /** `later`: ask again in a minute. `stop`: never (another conversation, a person, or a turn that took over). */
 export type Verdict = 'go' | 'later' | 'stop'
 
-/** A question or permission dialog of the session or of an agent of it is open (what an earlier load knew of them is not read yet: taken for open), or text is in the prompt box (unreadable: taken for text). */
+/** The person is leaving the conversation; a question or permission dialog of the session or of an agent of it is open (what an earlier load knew of them is not read yet: taken for open), or text is in the prompt box (unreadable: taken for text). */
 export function personAtWork(s: LoadState, draft: string | undefined): boolean {
-  return !s.auto.ready || s.askOpen > 0 || s.auto.dialogs.size > 0 || draft === undefined || draft.trim() !== ''
+  return s.auto.leaving !== undefined || !s.auto.ready || s.askOpen > 0 || s.auto.dialogs.size > 0 || draft === undefined || draft.trim() !== ''
 }
 
 /** The gate, on what this load knows; synchronous, so nothing can change between its answer and the submit. */
@@ -112,7 +113,6 @@ export async function submitAuto(d: Deps, a: Auto, token: string, text: string):
     if (r?.r !== 'ok') v = r === undefined || r.r === 'open' ? 'later' : 'stop'
   }
   if (v === 'go') {
-    const before = await d.now()
     v = await ask(d, a)
     // Between here and the submit nothing is awaited but `ask`'s own answer, so the gate is asked
     // once more, on this load's state alone, in the same step as the submit.
@@ -121,23 +121,22 @@ export async function submitAuto(d: Deps, a: Auto, token: string, text: string):
       submitPending(s, text, true)
       s.auto.submitting = a
       let ok = true
-      const going = d.submit(text)
-      // Read once it is on its way: the hour and the day count from no earlier than that, though the
-      // computer slept right before.
-      const at = d.now().catch(() => before)
       try {
-        await going
+        await d.submit(text)
       } catch {
         ok = false
       }
+      // Read once it went in: the hour and the day count from no earlier than that, though a menu
+      // held it or the computer slept.
+      const at = await d.now().catch(() => s.auto.rec.op?.at ?? 0)
       s.auto.submitting = undefined
       if (!ok) {
         submitSettled(s)
-        // Our own prompt.submit hook refused it (`refuseOwnSubmit`): a person or a turn came first.
+        // Refused: over when a person or a turn came first, else it counts.
         v = gate(d, a, '')
       }
       if (ok || v === 'go') {
-        await told(d, { sid: a.sid, id: a.key, token, at: await at, failed: ok ? 0 : 1 })
+        await told(d, { sid: a.sid, id: a.key, token, at, failed: ok ? 0 : 1 })
         return ok ? 'submitted' : 'failed'
       }
     }

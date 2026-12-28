@@ -9,8 +9,8 @@ use utf8;
 
 package cmd_auto;
 
-my %VERB = map { $_ => 1 } qw(interrupt lift adopt turn open seen settle pend reserve authorise sent unsent pause cycle evidence);
-my %NEED = (interrupt => [qw(how at)], turn => ['open'], open => ['open'], seen => ['id'], settle => ['id'], pend => [qw(id kind gen due open)],
+my %VERB = map { $_ => 1 } qw(interrupt lift adopt turn open seen compacted settle pend reserve authorise sent unsent pause cycle evidence);
+my %NEED = (interrupt => [qw(how at)], turn => ['open'], open => ['open'], seen => ['id'], compacted => ['id'], settle => ['id'], pend => [qw(id kind gen due open)],
             reserve => [qw(id kind gen)], authorise => [qw(id kind gen)], sent => [qw(id at)], unsent => ['id'], pause => ['reason']);
 my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 

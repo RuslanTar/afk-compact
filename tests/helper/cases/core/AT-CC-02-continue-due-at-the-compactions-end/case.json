@@ -1,0 +1,211 @@
+{
+ "id": "AT-CC-02",
+ "note": "PostCompact: a continue the mod put into the record before its compaction (`pend` with early) is due once that very compaction has ended, for a load that was reloaded during it and never hears of its end; no other compaction's end moves it, and no record is made for it",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "name": "no record of automatic work: none is made",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "\u27ea$BRAND v1 n=5e1f0001 s=main\u27eb\n# LAB-42 GOON 5e1f0001\n## Resume here\nStatus: active\n"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/auto.json",
+      "count": 0
+     }
+    ]
+   },
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "dispatch": {
+      "nonce": "5e1f0001",
+      "actor": "main",
+      "channel": "mod-self",
+      "trigger": "plugin",
+      "age_s": 20,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a continue in the record before its compaction: due in ten minutes, should nobody hear of its end",
+   "argv": [
+    "auto",
+    "pend",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0002\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"open\":{\"turn\":0,\"dialogs\":[]},\"early\":1,\"after\":\"planned\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.op.due": 1792581312000
+    }
+   }
+  },
+  {
+   "name": "another compaction of the session ends: it still waits",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "\u27ea$BRAND v1 n=5e1f0003 s=main\u27eb\n# LAB-42 GOON 5e1f0003\n## Resume here\nStatus: active\n"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/auto.json",
+      "json": {
+       "op": {
+        "id": "c-5e1f0002",
+        "state": "pending",
+        "due": 1792581312000,
+        "seen": 1792581312000
+       }
+      }
+     }
+    ]
+   },
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "5e1f0002",
+      "actor": "main",
+      "channel": "mod-self",
+      "trigger": "plugin",
+      "age_s": 10,
+      "resume_pref": "prompt.context"
+     }
+    },
+    {
+     "dispatch": {
+      "nonce": "5e1f0003",
+      "actor": "main",
+      "channel": "mod-self",
+      "trigger": "plugin",
+      "age_s": 8,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ]
+  },
+  {
+   "name": "its own compaction ends: due now",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "\u27ea$BRAND v1 n=5e1f0002 s=main\u27eb\n# LAB-42 GOON 5e1f0002\n## Resume here\nStatus: active\n"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/auto.json",
+      "json": {
+       "op": {
+        "id": "c-5e1f0002",
+        "state": "pending",
+        "due": 1792580712000,
+        "seen": 1792580712000
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the next one, whose summary loses its marker",
+   "argv": [
+    "auto",
+    "pend",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0004\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"open\":{\"turn\":0,\"dialogs\":[]},\"early\":1,\"after\":\"planned\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.op.id": "c-5e1f0004",
+     "rec.op.due": 1792581312000
+    }
+   }
+  },
+  {
+   "name": "the open dispatch says which one ended: due now",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "<summary>\n# LAB-42 GOON\n## Resume here\nStatus: active\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/auto.json",
+      "json": {
+       "op": {
+        "id": "c-5e1f0004",
+        "state": "pending",
+        "due": 1792580712000,
+        "seen": 1792580712000
+       }
+      }
+     }
+    ]
+   },
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "5e1f0004",
+      "actor": "main",
+      "channel": "mod-self",
+      "trigger": "plugin",
+      "age_s": 5,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ]
+  }
+ ]
+}

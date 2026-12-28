@@ -156,6 +156,87 @@ test('B2: a person writes in another process during the checkpoint: nothing is c
   expect([s.compacts.length, s.conts().length, s.broken]).toEqual([0, 0, []])
 })
 
+// `/clear` tells of itself 0.3 s before the conversation ends, and until then its id is still the old one.
+
+/** A's planned compaction has ended, and its continue stands at the call `name`. */
+async function continueAt(s: Sim, name: string): Promise<Proc> {
+  const a = s.open('A')
+  await s.settle()
+  await turn(s, a)
+  s.t += 5000
+  s.fire()
+  await s.until(a, name)
+  expect([s.compacts.length, s.sends.length]).toEqual([1, 0])
+  return a
+}
+
+for (const at of ['session.compact', 'helper auto reserve', 'helper auto authorise', 'helper auto authorise answer'] as const) {
+  test(`B2: /clear typed when the continue is at ${at}: nothing goes into the new conversation`, async () => {
+    const s = sim()
+    const a = await continueAt(s, at)
+    void s.clear(a, SID_B)
+    await s.advance(HOUR)
+    expect([a.sid, s.sends.length, s.op(), s.op(SID_B), s.broken]).toEqual([SID_B, 0, null, null, []])
+  })
+}
+
+test('B2: /clear typed when the continue\'s last look has begun: nothing goes into the new conversation', async () => {
+  const s = sim()
+  const a = await continueAt(s, 'helper auto authorise answer')
+  await s.until(a, 'prompt.read')
+  void s.clear(a, SID_B)
+  await s.advance(HOUR)
+  expect([s.sends.length, s.broken]).toEqual([0, []])
+})
+
+test('B2: /clear typed while a handoff turn is prepared: it is not sent', async () => {
+  const s = sim({})
+  const a = s.open('A')
+  await s.settle()
+  await turn(s, a)
+  s.t += 2000
+  s.fire()
+  await s.until(a, 'helper auto authorise')
+  void s.clear(a, SID_B)
+  await s.advance(HOUR)
+  expect([s.sends.length, s.compacts.length, s.broken]).toEqual([0, 0, []])
+})
+
+for (const at of ['helper checkpoint', 'helper auto reserve'] as const) {
+  test(`B2: a /clear that ends no conversation, typed at ${at}: the work waits half a minute and goes on`, async () => {
+    const s = sim()
+    const a = s.open('A')
+    await s.settle()
+    await turn(s, a)
+    s.t += 5000
+    s.fire()
+    await s.until(a, at)
+    void s.command(a, 'clear')
+    await s.advance(25000)
+    expect([s.compacts.length, s.conts().length]).toEqual([at === 'helper checkpoint' ? 0 : 1, 0])
+    await s.advance(3 * MIN)
+    expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+  })
+}
+
+test('B2: the list of /resume stays open for minutes: nothing goes out behind it; it is left without a choice: the work goes on', async () => {
+  const s = sim()
+  const a = await continueAt(s, 'helper auto reserve')
+  void s.command(a, 'resume')
+  await s.advance(9 * MIN)
+  expect(s.conts().length).toBe(0)
+  await s.advance(3 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+test('B2: any other command holds nothing up', async () => {
+  const s = sim()
+  const a = await continueAt(s, 'helper auto reserve')
+  void s.command(a, 'status')
+  await s.advance(5000)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
 // ---- B3: a handoff turn waits for the person like any other automatic submit
 
 for (const what of ['text in the prompt box', 'an agent\'s permission dialog'] as const) {
@@ -430,6 +511,101 @@ test('S5: its prompt is in the transcript: it was sent, and no second one follow
   expect([s.conts().length, s.rec().halt, s.broken]).toEqual([0, null, []])
 })
 
+test('S5: the plugin reloads right after its submit, before the prompt is in: one prompt, and no second one that day', async () => {
+  const s = sim()
+  const a = await paused(s)
+  a.tokens = 60000
+  await comesDue(s)
+  await s.until(a, 'prompt.submit')
+  s.reload(a)
+  await s.settle()
+  expect([s.conts().length, a.turn?.own]).toEqual([1, true])
+  await own(s, a, 5, 60000)
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.rec().halt, s.broken]).toEqual([1, null, null, []])
+})
+
+test('S5: the same for a planned continue', async () => {
+  const s = sim()
+  const a = await continueAt(s, 'helper auto authorise answer')
+  await s.until(a, 'prompt.submit')
+  s.reload(a)
+  await s.settle()
+  await own(s, a, 5, 60000)
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+})
+
+// ---- a menu no plugin is told of (`/config`) is open: Claude Code keeps the prompt until it closes
+
+/** A's continue waits in Claude Code behind a menu, ten minutes long. */
+async function behindMenu(s: Sim): Promise<Proc> {
+  const a = s.open('A')
+  await s.settle()
+  await turn(s, a)
+  s.menu(a)
+  await s.advance(10 * MIN)
+  expect([s.conts().length, s.conts()[0]?.at, s.op()?.state]).toEqual([1, Infinity, 'sending'])
+  return a
+}
+
+test('a continue behind a menu goes in once, when the menu closes, and counts from then on', async () => {
+  const s = sim({ ...CODE, max_auto_continues_per_hour: 1 })
+  const a = await behindMenu(s)
+  a.menu?.close()
+  await s.settle()
+  const at = s.conts()[0]?.at ?? 0
+  expect(at - T0).toBeGreaterThan(10 * MIN)
+  expect(Math.abs((s.rec().sends[0]?.at ?? 0) - at)).toBeLessThan(100)
+  await own(s, a, 5, 410000)
+  await s.advance(at + HOUR - s.t - 1000)
+  expect([s.compacts.length, s.conts().length]).toEqual([2, 1])
+  await s.advance(2 * HOUR)
+  expect([s.conts().length, s.broken]).toEqual([2, []])
+})
+
+for (const act of ['message', 'esc'] as const) {
+  test(`a ${act} right after the menu closed: the prompt that waited is in already, and nothing follows it`, async () => {
+    const s = sim()
+    const a = await behindMenu(s)
+    a.menu?.close()
+    if (act === 'message') void s.prompt(a, 'stop now')
+    await s.settle()
+    if (act === 'message') void s.endTurn(a, 'Stopped.', 60000)
+    await s.settle()
+    if (a.turn) void s.endTurn(a, '', 60000, 'aborted')
+    await s.advance(24 * HOUR)
+    expect([s.conts().length, s.op(), s.rec().halt, s.broken]).toEqual([1, null, null, []])
+  })
+}
+
+test('a message in another process while the prompt waits behind the menu: it cannot be taken back, and nothing follows it', async () => {
+  const s = sim()
+  const b = s.open('B')
+  const a = await behindMenu(s)
+  void s.prompt(b, 'stop now')
+  await s.settle()
+  void s.endTurn(b, 'Stopped.', 60000)
+  await s.advance(HOUR)
+  a.menu?.close()
+  await s.settle()
+  await own(s, a, 5, 60000)
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+})
+
+test('an option changed in the menu reloads the plugin while the prompt waits: it goes in when the menu closes, and no second one follows', async () => {
+  const s = sim()
+  const a = await behindMenu(s)
+  s.reload(a)
+  await s.advance(5 * MIN)
+  a.menu?.close()
+  await s.settle()
+  await own(s, a, 5, 60000)
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+})
+
 // ---- S6: a failed start, and what a reload read back
 
 for (const what of ['the record cannot be read', 'the helper does not answer'] as const) {
@@ -614,6 +790,24 @@ for (const how of ['reload', 'crash'] as const) {
     })
   }
 }
+
+test('a reload during a planned compaction: the continue comes within three minutes of its end, not before it', async () => {
+  const s = sim()
+  const a = s.open('A')
+  await s.settle()
+  await turn(s, a)
+  s.t += 5000
+  s.fire()
+  await s.until(a, 'session.compact')
+  const summary = s.calls.find(c => c.name === 'session.compact')
+  if (summary) s.held.add(summary)
+  s.reload(a)
+  await s.advance(5 * MIN)
+  expect([s.compacts.length, s.conts().length, s.op()?.kind]).toEqual([1, 0, 'continue'])
+  s.held.clear()
+  await s.advance(3 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
 
 test('a planned compaction that fails leaves no continue behind; one of a finished lane neither', async () => {
   for (const what of ['reject', 'finished'] as const) {

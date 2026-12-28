@@ -68,8 +68,8 @@ function startAuto(d: Deps, sid: string, first: Promise<void> = Promise.resolve(
   const s = d.state
   if (s.auto.sid !== sid) {
     // A person's act in the old session is still told, and so are its submits.
-    const { session, person, steps, untold, telling, unsettled, dialogs, calls } = s.auto
-    Object.assign(s.auto, newAuto(), { sid, session, person, steps, untold, telling, unsettled, dialogs, calls })
+    const { session, person, leaving, steps, untold, telling, unsettled, dialogs, calls } = s.auto
+    Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, unsettled, dialogs, calls })
     s.halt = { active: false, reason: null }
   }
   const own = s.auto.session

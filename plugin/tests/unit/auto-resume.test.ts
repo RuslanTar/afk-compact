@@ -329,7 +329,7 @@ function pausedBefore(w: World, reason: 'cap' | '2-nonok' = 'cap', op: Partial<O
   const due = op.due ?? T0 + 5 * MIN
   w.setAuto({
     owner: OTHER, halt: { reason, since: T0 - 10 * MIN, spent: 0, held: 0, cycle: 0 },
-    op: { id: 'p-0a0b0c0d', kind: 'resume', after: 'pause', gen: 0, state: 'pending', due, seen: due, left: null, retry: 0, token: null, by: null, at: null, ...op },
+    op: { id: 'p-0a0b0c0d', kind: 'resume', after: 'pause', gen: 0, state: 'pending', due, seen: due, left: null, retry: 0, of: null, token: null, by: null, at: null, ...op },
   }, sid)
   return w
 }
