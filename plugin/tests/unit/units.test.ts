@@ -448,6 +448,12 @@ test('small helpers: token format, question end, temp paths', () => {
   expect(endsWithQuestion('All green.\n\nShould I push now?\n')).toBe(true)
   expect(endsWithQuestion('All green.\n\n**Should I push now?**\n')).toBe(true)
   expect(endsWithQuestion('Is it? Yes.')).toBe(false)
+  // A closing list of options belongs to the question before it; a heading before a list asks nothing.
+  expect(endsWithQuestion('Done.\n\nWhich one should I use?\n\n1. the queue\n2. the cache\n')).toBe(true)
+  expect(endsWithQuestion('**Push now?**\n- yes\n- **no**, wait')).toBe(true)
+  expect(endsWithQuestion('## What changed?\n- the queue\n- the cache')).toBe(false)
+  expect(endsWithQuestion('Which one?\n- the queue\n\nI took the queue.')).toBe(false)
+  expect(endsWithQuestion('Changed:\n- the queue\n- the cache')).toBe(false)
   expect(tempPaths({ command: 'cat /tmp/a.log | wc; ls /private/tmp/b/c.txt', file_path: '/var/folders/x1/T/out.json' })).toEqual([
     '/tmp/a.log', '/private/tmp/b/c.txt', '/var/folders/x1/T/out.json',
   ])

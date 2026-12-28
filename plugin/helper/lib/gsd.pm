@@ -789,12 +789,16 @@ sub _stop {
 
 # Whether an answer ends on a question to the user: its last non-blank line ends with `?`, also
 # behind closing Markdown marks, quotes or brackets (as the plugin's turn-end hook reads it,
-# question.ts asksLine).
+# question.ts askLine), or the line before a closing list of options does.
 sub _asks {
     my ($t) = @_;
     return 0 unless defined $t && !ref $t;
-    my ($last) = grep { /\S/ } reverse split /\n/, $t;
-    return (defined $last && $last =~ /[?\x{FF1F}][*_~`"'\x{201D}\x{2019}\x{BB})\]\s]*\z/) ? 1 : 0;
+    my @l = grep { /\S/ } split /\n/, $t;
+    my $ask = sub { my ($s) = @_; return (defined $s && $s =~ /[?\x{FF1F}][*_~`"'\x{201D}\x{2019}\x{BB})\]\s]*\z/) ? 1 : 0 };
+    return 1 if $ask->($l[-1]);
+    my $n = @l;
+    pop @l while @l && $l[-1] =~ /\A\s*(?:[-*+\x{2022}]|\(?(?:[0-9]{1,2}|[A-Za-z])[.)])\s/;
+    return (@l && @l < $n && $l[-1] !~ /\A\s*#{1,6}\s/ && $ask->($l[-1])) ? 1 : 0;
 }
 
 # Whether a Bash command writes or commits a pause's own files (HANDOFF.json, .continue-here*):

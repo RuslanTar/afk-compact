@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Sessions no longer ask you to write something only to make the work go on, for example as a blocker in a handoff report. They ask only for what the work needs from you.
 - When the compaction after a handoff turn fails, or Claude Code compacts during that turn, the session now goes on with the work; it stopped until your next message.
 - A background result that arrives during a handoff turn is now acted on by the next automatic continue; it was only noted in the handoff.
-- A closing question in bold, quotes or brackets now counts as a question to you, so the plugin does not go on over it.
+- A closing question in bold, quotes or brackets, or with a list of options after it, now counts as a question to you, so the plugin does not go on over it.
 - A pause for bad summaries or a loop no longer carries over into the new conversation after `/clear`.
 
 ## [0.1.25] - 2026-12-28

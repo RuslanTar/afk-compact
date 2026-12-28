@@ -20,7 +20,7 @@ import { commandClass, isHuman, pluginCompactOff, rejectClass, rejectText, userF
 import { compactOff, log, markHeadless, skipClass } from './log'
 import { ownReadings, planShares, recordDeltas, usageFields } from './limits'
 import type { Limit } from './limits'
-import { asksLine, turnQuestion } from './question'
+import { askLine, turnQuestion } from './question'
 import type { ContAfter, Since } from './gate'
 import { sinceNow } from './gate'
 import { drawNonce, randomHex } from './nonce'
@@ -29,11 +29,9 @@ import { armOwed, settleOwed, undeliveredCheck } from './resume'
 import { restartMoment } from './restart'
 import { shadowPrepM3, startShadow } from './shadow'
 
-/** The nudged turn ended on a user-owned question (`?` on the last non-blank line, whatever its formatting). */
+/** The nudged turn ended on a user-owned question (`?` on the last non-blank line, whatever its formatting, or right before a closing list of options). */
 export function endsWithQuestion(answer: string): boolean {
-  const lines = answer.split('\n').map(l => l.trim()).filter(l => l !== '')
-  const last = lines[lines.length - 1]
-  return last !== undefined && asksLine(last)
+  return askLine(answer.split('\n').map(l => l.trim())) >= 0
 }
 
 export type TurnEnd = { reason: string; answer: string }

@@ -47,16 +47,30 @@ export function asksLine(line: string): boolean {
   return /[?？][*_~`"'\u201d\u2019\u00bb)\]\s]*$/.test(line)
 }
 
+const OPTION_RE = /^(?:[-*+•]|\(?(?:\d{1,2}|[A-Za-z])[.)])\s/
+
+/**
+ * The line an answer's closing question is on, or -1: its last non-blank line, or the one before a
+ * closing list of options (a Markdown heading before a list is no question). `lines` are trimmed.
+ */
+export function askLine(lines: readonly string[]): number {
+  let at = lines.length - 1
+  while (at >= 0 && lines[at] === '') at--
+  const last = at
+  while (at >= 0 && (lines[at] === '' || OPTION_RE.test(lines[at] ?? ''))) at--
+  if (asksLine(lines[last] ?? '')) return last
+  return at >= 0 && at < last && !/^#{1,6}\s/.test(lines[at] ?? '') && asksLine(lines[at] ?? '') ? at : -1
+}
+
 /**
  * The question an answer ends on: its last paragraph (the non-blank lines before its last
  * non-blank one, up to a blank line or a Markdown heading, which is left out) when that last line
- * ends in `?`, else undefined.
+ * ends in `?`, else undefined. A list of options after it is left out (`askLine`).
  */
 export function answerQuestion(answer: string): string | undefined {
   const lines = answer.split('\n').map(l => l.trim())
-  let end = lines.length - 1
-  while (end >= 0 && lines[end] === '') end--
-  if (end < 0 || !asksLine(lines[end] ?? '')) return undefined
+  const end = askLine(lines)
+  if (end < 0) return undefined
   let start = end
   while (start > 0 && lines[start - 1] !== '' && !/^#{1,6}\s/.test(lines[start - 1] ?? '')) start--
   const q = clipQuestion(lines.slice(start, end + 1).join('\n'), 'end')
