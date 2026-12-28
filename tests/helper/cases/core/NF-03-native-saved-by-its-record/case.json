@@ -1,7 +1,7 @@
 {
  "id": "NF-03",
  "tz": "Etc/GMT-3",
- "note": "A native main compaction with the mod, after one in the plugin's form with ledger rows: PostCompact leaves the save to the after-step (the summary repeats the earlier marker and holds a Status: finished line; the record wins over both), save-copy saves the installed text (with lines Claude Code adds after it) under the record's nonce with verdict native, without the list of all user messages, with no carried ledger line and no Status read; the next Stop drops the raw stash and raises nothing. A second save says it exists.",
+ "note": "A native main compaction with the mod, after one in the plugin's form with ledger rows: PostCompact leaves the save to the after-step (the summary repeats the earlier marker and holds a Status: finished line; the record wins over both), save-copy saves a pointer under the record's nonce with verdict native: measured facts and where the full summary is, no text of it, no carried ledger line, no Status. A second save says it exists; the next Stop raises nothing; status counts the pointer as saved.",
  "steps": [
   {
    "name": "setup",
@@ -220,7 +220,20 @@
     "files": [
      {
       "path": "$WATCH/$SID/pending/bbbb00.post.md",
-      "count": 1
+      "count": 1,
+      "has": [
+       "^\\{\"v\":1,\"summary\":\"not saved\",\"sha256\":\"[0-9a-f]{64}\",.*\"native\":true\\}$"
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "WORK-"
+      ]
      }
     ]
    }
@@ -256,7 +269,8 @@
     "exit": 0,
     "stdout_has": [
      "^VERDICT native marker_line=- sentinel_from_end=-$",
-     "^Saved copy: .*_c2-bbbb00\\.md$"
+     "^Saved copy: .*_c2-bbbb00\\.md$",
+     "^Summary text: not saved; transcript .*/proj/$SID\\.jsonl$"
     ],
     "files": [
      {
@@ -266,23 +280,31 @@
       "frontmatter": {
        "verdict": "native",
        "nonce": "bbbb0001",
-       "status": "in-progress",
        "writer": "mod",
-       "actor": "main"
+       "actor": "main",
+       "transcript_path": "$TMP/proj/$SID.jsonl"
       },
       "has": [
-       "^user_messages: .*left out; sha256 [0-9a-f]{64}",
-       "^1\\. Primary Request",
-       "^7\\. Pending Tasks:",
-       "^9\\. Optional Next Step:"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ],
       "lacks": [
-       "MSG-ONE",
-       "MSG-TWO",
-       "All user messages",
+       "^ledger_carried",
+       "^status:",
        "U-1",
-       "D-1",
-       "^ledger_carried"
+       "D-1"
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "WORK-"
       ]
      }
     ]
@@ -397,6 +419,16 @@
      {
       "path": "$ROOT/work/general/compact/*.md",
       "count": 2
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "WORK-"
+      ]
      }
     ],
     "rows": [
@@ -484,11 +516,11 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
+     "2/2 compactions saved this session \\(1 as a pointer, without the summary text\\)",
      "last 2 \\(0 not ok\\)",
-     " · native · copy "
-    ],
-    "stdout_lacks": [
-     "saved without their text"
+     " · native · pointer .*_c2-bbbb00\\.md$",
+     " · ok · copy .*_c1-",
+     "^pointers: 1 saved file holds no summary text; the full summary is in Claude Code's transcript .*/proj/$SID\\.jsonl$"
     ]
    }
   }

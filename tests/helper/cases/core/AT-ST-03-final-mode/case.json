@@ -23,7 +23,7 @@
    "stdin_json": {"session_id": "$SID", "transcript_path": "$TMP/proj/$SID.jsonl", "cwd": "$TMP/work", "hook_event_name": "SessionEnd", "reason": "prompt_input_exit"},
    "expect": {"exit": 0, "ms_max": 2500,
     "files": [
-     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["FINALBODY"]},
+     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["^summary_text: not saved$"], "lacks": ["FINALBODY"]},
      {"path": "$ROOT/work/general/compact/*.md", "count": 0},
      {"path": "$WATCH/$SID/pending/*.post.md", "count": 0},
      {"path": "$WATCH/.orphans/$SID", "count": 0}

@@ -58,7 +58,8 @@ sub read_doc {
 }
 
 # Integrity of one document (resume R1): ok | possibly truncated | legacy |
-# unshaped | s=sub, plus marker facts.
+# unshaped | pointer | s=sub, plus marker facts. pointer: a saved file of a compaction that holds no
+# summary text (lib/copies.pm is_pointer); `transcript` is then where the summary is.
 # alias => 1 (read-only alias): the caller has shown the file is
 # in the private store, not an export or an imported copy, and this session's or a lineage
 # predecessor's (own chain); the one exception is skills::session_cmds::link_resume, which reads
@@ -97,7 +98,10 @@ sub integrity {
         }
     }
     my $res;
-    if ($scope && $scope eq 'sub') {
+    my $ptr = $copy && !ref $fm->{summary_text} && ($fm->{summary_text} // '') eq 'not saved' ? 1 : 0;
+    if ($ptr) {
+        $res = ($fm->{kind} // '') eq 'subagent-summary' ? 's=sub' : 'pointer';
+    } elsif ($scope && $scope eq 'sub') {
         $res = 's=sub';
     } elsif ($writer =~ /\A(?:mod|postcompact|postcompact-fallback)\z/) {    # postcompact-fallback: before 0.1.3
         my $v = $fm->{verdict} // ($det ? $det->{verdict} : '') // '';
@@ -116,7 +120,8 @@ sub integrity {
     # a document read only to $READ_MAX bytes is never ok
     $res = 'possibly truncated' if $d->{cut} && $res eq 'ok';
     return { integrity => $res, marker => $marker, sentinel => $sentinel, scope => $scope, nonce => $nonce,
-             verdict => ($det ? $det->{verdict} : undef), former => $former, cut => ($d->{cut} ? 1 : 0) };
+             verdict => ($det ? $det->{verdict} : undef), former => $former, cut => ($d->{cut} ? 1 : 0),
+             ($ptr ? (transcript => $fm->{transcript_path} // '-') : ()) };
 }
 
 # Bucket directories under <root>/<repo>/ (dot names skipped).

@@ -180,9 +180,7 @@
      {
       "path": "$ROOT/work/general/compact/subagents/*.md",
       "count": 1,
-      "has": [
-       "RRSUBBODY"
-      ]
+      "has": ["^summary_text: not saved$"], "lacks": ["RRSUBBODY"]
      }
     ]
    }

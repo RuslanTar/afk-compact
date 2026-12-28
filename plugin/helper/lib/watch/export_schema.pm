@@ -154,12 +154,14 @@ our %SCHEMA = (
               # 0.1.5: counts of the ledger lines carried from the previous copy, changed or reused
               ledger => [obj => { carried => 'int', changed => 'int', reused => 'int' }],
               # 0.1.13: a mismatch that is only Claude Code's trailer after the sentinel
-              trailer => 'bool' },
+              trailer => 'bool',
+              # the saved file is a pointer: it holds no summary text
+              pointer => 'bool' },
     copy_attributed => { id6 => 'id6', nonce => 'nonce', from_rel => 'slot', rel_path => 'slot', actor => 'actor',
                          proof => [enum => qw(a b c slot)], seq => 'int', pre_tokens => 'num', post_tokens => 'num' },
     copy_attribution_ambiguous => { id6 => 'id6', candidates => 'int' },
     copy_attribution_failed => { id6 => 'id6', why => 'word' },
-    stash_dropped => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(redundant)], copy_rel => 'slot' },
+    stash_dropped => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(redundant pointer)], copy_rel => 'slot' },
     stash_kept => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(mismatch after-close)], redacted_n => 'int' },
     orphan_finished => { saved => 'int', kept => 'int', left => 'int' },
     # 0.1.20 (design §6.1): the measured lines the fit step cut

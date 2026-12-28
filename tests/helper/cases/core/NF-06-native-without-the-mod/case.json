@@ -285,7 +285,7 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "Earlier summaries of this conversation (read-only, 1 file from before this one): "
+     "Earlier summaries of this conversation: 1 is only in Claude Code's transcript"
     ],
     "stdout_lacks": [
      "middle of a turn"
@@ -366,10 +366,20 @@
       "path": "$ROOT/work/general/compact/*_c2-*.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?withheld; sha256 "
-      ],
-      "lacks": [
-       "MSG-ONE"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "WORK-"
       ]
      }
     ]
@@ -386,8 +396,9 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^native copies saved without their text: 1 ",
-     "\\(0 not ok\\)"
+     "^pointers: 3 saved files hold no summary text; the full summaries are in Claude Code's transcript .*/proj/$SID\\.jsonl$",
+     "\\(0 not ok\\)",
+     "2/2 compactions saved this session \\(2 as pointers, without the summary text\\)"
     ]
    }
   },

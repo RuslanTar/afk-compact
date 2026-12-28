@@ -9,7 +9,7 @@
 # --copy: the saved copy of this compaction's summary; its approvals are checked against this
 # session's transcript (--transcript, else <config dir>/projects/<slug of the cwd>/<sid>.jsonl) and
 # printed as `Approvals (checked)` lines; a copy that cannot be read yet prints
-# `Approvals: not checked (copy pending)`. Without --copy the block has no approvals line, so the
+# `Approvals: not checked (copy pending)`; for a pointer, `not checked (no summary text saved)`. Without --copy the block has no approvals line, so the
 # summary's approvals stay context. The same transcript gives this session's GSD and Active driver
 # lines (lib/gsd.pm). A leading `~/` in either path is the home folder (the mod passes the saved
 # copy as `save-copy` printed it).
@@ -69,6 +69,7 @@ sub _approvals {
     my ($sid, $cwd, $copy, $transcript) = @_;
     my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
     return ['Approvals: not checked (copy pending)'] unless defined $raw;
+    return ['Approvals: not checked (no summary text saved)'] if copies::is_pointer((frontmatter::read($raw))[0]);
     require "skills/approvals.pm";
     my $tp = (defined $transcript && $transcript ne '') ? $transcript : skills::approvals::transcript_path(undef, $sid, $cwd);
     my ($lines, $row) = eval { skills::approvals::summary_lines(util::text($raw), $tp, $cwd, $sid) };

@@ -27,7 +27,7 @@
    "stdin_json": {"session_id": "$SID", "transcript_path": "$TMP/proj/$SID.jsonl", "cwd": "$TMP/work", "hook_event_name": "SessionStart", "source": "startup"},
    "expect": {"exit": 0, "stdout": "",
     "files": [
-     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["ORPHANBODY"],
+     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["^summary_text: not saved$"], "lacks": ["ORPHANBODY"],
       "frontmatter": {"session_id": "$A", "finished_by": "$SID8", "claude_pid": "777777"}},
      {"path": "$WATCH/$A/pending/*.post.md", "count": 0},
      {"path": "$WATCH/.orphans/$A", "count": 0}

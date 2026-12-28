@@ -129,17 +129,17 @@ sub run {
     push @out, headless_lines($headless);
 
     # last 5 compactions
-    my $rolls = _bytes_deep(rollup::rows($d));
+    my $rolls = rollup::join_copies(_bytes_deep(rollup::rows($d)), $classic);
     my @last = @$rolls > 5 ? @$rolls[-5 .. -1] : @$rolls;
     my $nonok = grep { defined $_->{verdict} && $_->{verdict} !~ /^(?:ok(?:-trailer|-unclosed)?|native)$/ } @last;
-    push @out, summary_form_lines($sid, $rolls);
+    push @out, summary_form_lines($sid);
     # a kept rollup size that disagrees with the boundary row joined by nonce
     my $jc = grep { $_->{join_conflict} } @$rolls;
     push @out, sprintf('compactions: %d in this session; last %d (%d not ok)%s:', scalar @$rolls, scalar @last, $nonok,
                        ($jc ? " · join_conflict $jc" : ''));
     for my $r (reverse @last) {
-        push @out, sprintf('  %s · %s · %s · %s · %s · copy %s', $r->{ts} // '-', $r->{actor} // '-', $r->{seat_state} // '-',
-                           $r->{trigger} // '-', $r->{verdict} // '-',
+        push @out, sprintf('  %s · %s · %s · %s · %s · %s %s', $r->{ts} // '-', $r->{actor} // '-', $r->{seat_state} // '-',
+                           $r->{trigger} // '-', $r->{verdict} // '-', ($r->{pointer} ? 'pointer' : 'copy'),
                            defined $r->{copy_path} ? util::abbrev(rc::root() . "/" . util::fsb($r->{copy_path})) : ($r->{copy} // 'none'));
     }
 
@@ -183,10 +183,10 @@ sub run {
 }
 
 # Lines on summary_form native and native-plus only: that it is on (or that rulings_pages keeps the plugin's own form),
-# and the saved native copies of this session that hold no text, because no section of the summary was
-# recognized as safe to save (copies::native_text).
+# then, in any form, how many of this session's saved files are pointers (copies::is_pointer) and the
+# transcript that has their summaries (the newest one's, with how many when they name more than one).
 sub summary_form_lines {
-    my ($sid, $rolls) = @_;
+    my ($sid) = @_;
     my @l;
     my $form = rc::val('summary_form') // '';
     if ($form =~ /\Anative(?:-plus)?\z/) {
@@ -196,9 +196,13 @@ sub summary_form_lines {
             ? "summary form: native (Claude Code's own; the plugin adds nothing to a compaction request)"
             : "summary form: handoff (summary_form is $form, but rulings_pages is on and needs the plugin's form)";
     }
-    if (grep { ($_->{verdict} // '') eq 'native' } @$rolls) {
-        my $n = grep { ($_->{fm}{user_messages} // '') =~ /\Awithheld/ } @{ copies::session_copies($sid, 'main') };
-        push @l, "native copies saved without their text: $n (no section of the summary was recognized; Claude Code's transcript has it)" if $n;
+    my @p = grep { copies::is_pointer($_->{fm}) } map { @{ copies::session_copies($sid, $_) } } qw(sub main);
+    if (@p) {
+        my %t = map { ($_->{fm}{transcript_path} // '' => 1) } @p;
+        my $tp = $p[-1]{fm}{transcript_path};
+        push @l, sprintf("pointers: %d saved %s no summary text; the full %s in Claude Code's transcript%s%s", scalar @p,
+                         (@p == 1 ? 'file holds' : 'files hold'), (@p == 1 ? 'summary is' : 'summaries are'),
+                         (defined $tp && $tp ne '' ? ' ' . util::abbrev($tp) : ''), (keys %t > 1 ? ' and ' . (keys(%t) - 1) . ' more' : ''));
     }
     return @l;
 }

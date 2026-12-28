@@ -1,7 +1,7 @@
 {
  "id": "NF-05",
  "tz": "Etc/GMT-3",
- "note": "The compaction ran for 700 s and the mod's after-step died: the next Stop raises nothing and saves the stash of the native compaction once, verdict native, without the message list; later only the missing after-step is reported (A-17). A stash whose text no copy holds is kept only redacted and without the list.",
+ "note": "The compaction ran for 700 s and the mod's after-step died: the next Stop raises nothing and saves a pointer for the native compaction once, verdict native; later only the missing after-step is reported (A-17). A raw stash an earlier version left goes, and nothing of its text is kept.",
  "steps": [
   {
    "name": "setup",
@@ -170,13 +170,26 @@
        "nonce": "dddd0001",
        "actor": "main"
       },
-      "lacks": [
-       "MSG-ONE"
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ]
      },
      {
       "path": "$WATCH/$SID/pending/*.md",
       "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "WORK-"
+      ]
      }
     ],
     "rows": [
@@ -231,13 +244,15 @@
       "count": 0
      },
      {
-      "path": "$WATCH/$SID/pending/dddd00.post.mismatch.md",
+      "path": "$WATCH/$SID/pending/*.mismatch.*",
+      "count": 0
+     },
+     {
+      "path": "$ROOT",
       "count": 1,
-      "has": [
+      "tree_lacks": [
+       "MSG-",
        "Other work"
-      ],
-      "lacks": [
-       "MSG-ONE"
       ]
      }
     ],
@@ -245,10 +260,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "stash_kept",
-      "count": 1,
-      "fields": {
-       "why": "mismatch"
-      }
+      "count": 0
      },
      {
       "file": "$WATCH/$SID.alerts.jsonl",

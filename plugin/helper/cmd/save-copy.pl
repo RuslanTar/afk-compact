@@ -6,8 +6,10 @@
 # end: the copy is complete) · `REFUSED: <reason>` (exit 3).
 # --from -: the text the PostCompact hook left for this nonce's after-step (a native summary the mod
 # did not find among the messages); `REFUSED: no-stash` when it left none.
-# --form: the summary's form as the caller asked for it. Without it the nonce's dispatch record says it;
-# with neither, a text that looks like Claude Code's own form is filtered as one (copies::scan_unknown).
+# A third line, `Summary text: not saved; transcript <path or ->`, when that file is a pointer: the text is not
+# provably in the plugin's form (copies::ours) and stays in Claude Code's transcript only.
+# --form: the summary's form as the caller asked for it (else the nonce's dispatch record says it): `native`
+# judges the text as Claude Code's own. --from may be a stub in place of a text (copies::stub).
 use strict;
 use warnings;
 use utf8;
@@ -43,8 +45,8 @@ sub run {
     my $rec = defined $nonce && defined $w ? dispatch::read($w, $sid, $nonce) : undef;
     my $agent = $opt->{agent} // ($rec ? $rec->{agent_id} : undef);
     my $cwd = $opt->{cwd} // do { require Cwd; Cwd::getcwd() };
-    my $native = defined $opt->{form} ? $opt->{form} eq 'native' : $rec ? dispatch::is_native($rec) : undef;
-    my $s = !defined $native ? copies::scan_unknown($text) : $native ? detect::scan_native($text) : detect::scan($text);
+    my $native = defined $opt->{form} ? $opt->{form} eq 'native' : dispatch::is_native($rec);
+    my $s = copies::stub_scan($text) // ($native ? detect::scan_native($text) : detect::scan($text));
     my %vc = (dispatch_nonce => $nonce);
     $vc{marker_has_record} = (defined $s->{nonce} && defined $w && -e dispatch::path($w, $sid, $s->{nonce})) ? 1 : 0 if defined $s->{nonce};
     my $r = copies::save(sid => $sid, text => $text, scan => $s, nonce => $nonce, writer => $opt->{writer}, scope => $opt->{scope},
@@ -57,7 +59,7 @@ sub run {
     # EXISTS sha-differs with --from inside this session's pending/: the stash is settled once:
     # dropped when redundant, else kept redacted
     copies::settle_mismatch(path => $opt->{from}, save => $r, scan => $s);
-    args::out($r->{line1}, $r->{line2});
+    args::out($r->{line1}, $r->{line2}, (defined $r->{transcript} ? 'Summary text: not saved; transcript ' . util::abbrev($r->{transcript}) : ()));
     return $r->{exit};
 }
 

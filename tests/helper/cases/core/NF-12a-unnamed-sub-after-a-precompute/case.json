@@ -1,7 +1,7 @@
 {
  "id": "NF-12a",
  "tz": "Etc/GMT-3",
- "note": "Claude Code has sent a subagent's compaction with the main session's transcript and no agent id. Main has an unused precompute record: the subagent's summary is never main's; one copy, the subagent's.",
+ "note": "Claude Code has sent a subagent's compaction with the main session's transcript and no agent id. Main has an unused precompute record: the subagent's summary is never main's; the subagent's pointer. No boundary row proves whose the unnamed one is, and its hook's text is not the installed one byte for byte, so it keeps a pointer of its own (unattributed): two pointers for one summary, never a lost one.",
  "steps": [
   {
    "name": "setup",
@@ -258,10 +258,10 @@
       "path": "$ROOT/work/general/compact/subagents/*.md",
       "count": 1,
       "has": [
-       "SUB-SUMMARY"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ],
       "frontmatter": {
        "verdict": "native",
@@ -271,11 +271,24 @@
      },
      {
       "path": "$ROOT/work/general/compact/unattributed/*.md",
-      "count": 0
+      "count": 1,
+      "frontmatter": {
+       "summary_text": "not saved"
+      }
      },
      {
       "path": "$WATCH/$SID/pending/*.md",
       "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "WORK-"
+      ]
      }
     ],
     "rows": [
@@ -351,10 +364,10 @@
       "path": "$ROOT/work/general/compact/*.md",
       "count": 1,
       "has": [
-       "MAIN-SUMMARY"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ],
       "frontmatter": {
        "verdict": "native",
@@ -366,10 +379,10 @@
       "path": "$ROOT/work/general/compact/subagents/*.md",
       "count": 1,
       "has": [
-       "SUB-SUMMARY"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ],
       "frontmatter": {
        "verdict": "native",
@@ -380,6 +393,16 @@
      {
       "path": "$WATCH/$SID/pending/*.md",
       "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "WORK-"
+      ]
      }
     ],
     "rows": [

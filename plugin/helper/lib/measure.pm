@@ -254,6 +254,14 @@ sub facts {
     my $loop = gsd_session($sid, $cwd, $g->{toplevel}, $o{transcript}, $left->($gsd::SCAN_MS));
     push @l, ($loop->{status} // '') eq 'timeout' ? $NOT_MEASURED . 'whether a loop skill is running.' : grep { /^Active driver/ } gsd_lines($loop);
     my @old = grep { !defined $nonce || ($_->{fm}{nonce} // '') ne $nonce } @{ copies::session_copies($sid, 'main') };
+    # A pointer holds no summary: its line names the transcript the summaries are in.
+    if (my ($p) = grep { copies::is_pointer($_->{fm}) } reverse @old) {
+        my $n = grep { copies::is_pointer($_->{fm}) } @old;
+        my $tp = $p->{fm}{transcript_path};
+        push @l, sprintf("Earlier summaries of this conversation: %d %s only in Claude Code's transcript%s (rows marked isCompactSummary).",
+                         $n, ($n == 1 ? 'is' : 'are'), (defined $tp && !ref $tp && $tp ne '' ? ' ' . util::abbrev($tp) : ''));
+        @old = grep { !copies::is_pointer($_->{fm}) } @old;
+    }
     if (@old) {
         my $dir = util::dirname($old[-1]{path});
         my $n = grep { util::dirname($_->{path}) eq $dir } @old;

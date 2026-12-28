@@ -101,7 +101,7 @@
    ],
    "expect": {
     "exit": 0,
-    "stdout_re": "^VERDICT unshaped marker_line=- sentinel_from_end=-\\nSaved copy: .*/compact/2026-10-21_14-05-12_${SID8}_c1-1a2b3c\\.md\\n$",
+    "stdout_re": "^VERDICT unshaped marker_line=- sentinel_from_end=-\\nSaved copy: .*/compact/2026-10-21_14-05-12_${SID8}_c1-1a2b3c\\.md\\nSummary text: not saved; transcript .+\\n$",
     "files": [
      {
       "path": "$ROOT/work/general/compact/*.md",

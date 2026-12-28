@@ -15,9 +15,10 @@ package copies;
 # `ledger_carried` names them with the summary's own sha256, which copy_sha returns, so a second
 # save of the same summary still matches; a late save from a stash carries nothing (a newer copy may exist by then). The
 # `copy` row gains `ledger {carried, changed, reused}` (counts).
-# A summary in Claude Code's own form (summary_form native, the scan's `native`): the copy holds only the
-# sections known not to list the user's messages (native_text), no ledger line is carried into it and no
-# Status is read in it; frontmatter `user_messages` says what was left out, with the whole text's sha256.
+# A summary that is not provably in the plugin's own form (`ours`) can list every message of the user, so
+# no text of it is written anywhere: its file is a pointer, the same name and frontmatter with
+# `summary_text: not saved`, the text's sha256 and size, and one sentence that names Claude Code's
+# transcript. Its stash in pending/ is a stub of what code measured (stub, stub_scan).
 use strict;
 use warnings;
 use utf8;
@@ -54,250 +55,73 @@ sub copy_sha {
     my $raw = util::read_file($path) // return (undef, {});
     my ($fm, $body) = frontmatter::read($raw);
     return (undef, {}) unless $fm;
+    return ($fm->{summary_sha256}, $fm) if is_pointer($fm);
     if (defined $fm->{redacted} && $fm->{redacted} =~ /sha256 ([0-9a-f]{64})/) { return ($1, $fm) }
     # 0.1.5: a copy with carried ledger lines records the summary's own sha256 too
     if (defined $fm->{ledger_carried} && !ref $fm->{ledger_carried} && $fm->{ledger_carried} =~ /sha256 ([0-9a-f]{64})/) { return ($1, $fm) }
-    if (defined $fm->{user_messages} && !ref $fm->{user_messages} && $fm->{user_messages} =~ /sha256 ([0-9a-f]{64})/) { return ($1, $fm) }
     # The copy holds the normalized body (final \n); an empty body is written as one \n.
     $body = '' if $body eq "\n";
     return (sha::hex256($body), $fm);
 }
 
-# The sections Claude Code's summary prompts ask for (2.1.358: `Current Work` and `Optional Next Step`, or in a
-# partial summary `Work Completed` and `Context for Continuing Work`), numbered from 1, in this order. The list of
-# all user messages is section 6, between the first five (@NATIVE_SAFE below $NATIVE_TAIL) and the others.
-our @NATIVE_SAFE = (qr/primary request and intent/i, qr/key technical concepts/i, qr/files and code(?: sections?)?/i,
-                    qr/errors?(?: and fix(?:es)?)?/i, qr/problem solving/i, qr/pending tasks?/i, qr/current work|work completed/i,
-                    qr/(?:optional )?next steps?|context for continuing work/i);
-our $NATIVE_TAIL = 5;
-# What a safe title may be joined with (`Problem Solving / data answers`, `Pending tasks, for next time`); any
-# other second name is not known.
-my $SAFE_JOIN = qr{\s*(?:(?:/|&|\+|,|and\b)\s*(?:rules|(?:data )?(?:answers|results)(?: given)?(?: (?:from )?this (?:session|segment))?)|,\s*(?:when|for)\b[^:.(]*)}i;
-my $LIST_ITEM = qr/\A[ \t]*(?:[-*+][ \t]|[ \t][ \t]*[0-9]+[.)][ \t])/;
-# A line that starts with a name for the user's messages, whatever is before it (a bullet, a number, `#`, bold).
-my $NAMES_LIST = qr/\A[\s\d_*#+.)-]*(?=[^:.]*\b(?:user|your)\b)(?=[^:.]*\bmessages\b|[^:.]*\bmessage (?:list|log|history)\b)/i;
-our $NATIVE_WITHHELD = "(The text of this summary is not saved: its sections were not recognized.)\n";
+# is_pointer(frontmatter) -> 1 for a saved file that holds no summary text.
+our $NO_TEXT = 'not saved';
+sub is_pointer { my ($fm) = @_; return ref $fm eq 'HASH' && !ref $fm->{summary_text} && ($fm->{summary_text} // '') eq $NO_TEXT ? 1 : 0 }
 
-# What frontmatter `user_messages` says for each answer of native_text.
-our %NATIVE_LEFT = (list => 'left out', more => 'left out, and other parts with it that could not be told from it',
-                    part => 'list not found, the parts that may hold it left out', withheld => 'withheld');
-
-# _native_head(line) -> (number, title, rest of the line) of a numbered line at the margin, or ().
-sub _native_head {
-    my ($x) = @_;
-    my ($b1, $n, $b2, $t) = $x =~ /\A(?:#{1,6}[ \t]+)?(\*\*|__)?([0-9]{1,4})[.)][ \t]+(\*\*|__)?(\S.*)\z/ or return;
-    my $bold = $b1 // $b2;
-    my $re = defined $bold ? qr/\A(.*?)\Q$bold\E(.*)\z/ : qr/\A([^:]*)(.*)\z/;
-    my ($title, $rest) = $t =~ $re ? ($1, $2) : ($t, '');
-    return ($n + 0, $title, $rest);
+# ours(sid, scan, nonce of this compaction or undef) -> 1 when the summary is provably in the plugin's own form: the
+# marker in its first lines (closing line or not) names a dispatch record of this session that asked for that
+# form, and no other compaction's. Only such a text is ever written to a file.
+sub ours {
+    my ($sid, $s, $nonce) = @_;
+    return 0 if $s->{native} || $s->{stub} || !nonce::valid($s->{nonce}) || (defined $nonce && $nonce ne $s->{nonce});
+    my $r = dispatch::read(rc::watch(), $sid, $s->{nonce});
+    return $r && !dispatch::is_native($r) ? 1 : 0;
 }
 
-# _native_safe(title, rest) -> the place in @NATIVE_SAFE of a title that names one safe section and
-# nothing else (a note in brackets or after a colon may follow), or undef.
-sub _native_safe {
-    my ($title, $rest) = @_;
-    return undef if $title =~ /\bmessages?\b/i || $rest =~ /\b(?:user(?:'s|s')?|your)\s+messages\b/i;
-    for my $k (0 .. $#NATIVE_SAFE) {
-        return $k if $title =~ /\A(?:$NATIVE_SAFE[$k])(?:$SAFE_JOIN)?\s*(?:[.:]|\(|\z)/;
+# holds(copy, sha256, nonce or undef) -> 1 when that file is of this very compaction: the same nonce, or a
+# summary with the same sha256. Nothing weaker: two pointers for one summary do no harm, a lost one does.
+sub holds {
+    my ($path, $sha, $nonce) = @_;
+    my ($have, $fm) = copy_sha($path);
+    return 1 if defined $have && $have eq $sha;
+    return defined $nonce && ($fm->{nonce} // '') eq $nonce ? 1 : 0;
+}
+
+# stub(scan) -> what stands in pending/ in place of a summary that is not ours: one JSON line of measured facts.
+# stub_scan(raw) -> the scan it stands for (`stub` 1, no lines and no text), or undef for a text. The mod's
+# after-step writes the same line with its `verdict` (compact.ts summaryStub).
+my %STUB = (nonce => qr/\A[0-9a-f]{8}\z/, sentinel_nonce => qr/\A[0-9a-f]{8}\z/, scope => qr/\A(?:main|sub|manual)\z/, sentinel_place => qr/\A(?:inside|after-close)\z/,
+            marker_line => qr/\A[0-9]{1,3}\z/, sentinel_from_end => qr/\A[0-9]{1,6}\z/, shape => qr/\A(?:ours|numbered|headings|prose)\z/,
+            check_tokens => qr/\A[0-9]{1,6}\z/, verdict => qr/\A[a-z-]{2,12}\z/);
+my @STUB_BOOL = qw(native empty scope_missing has_main_heading unclosed);
+sub stub {
+    my ($s) = @_;
+    return jsonc::encode_bytes(jsonc::obj(v => 1, summary => $NO_TEXT, sha256 => $s->{sha256} // sha::hex256($s->{normalized}), chars => $s->{chars},
+        shape => detect::shape_class($s), check_tokens => detect::check_tokens($s),
+        (map { ($_ => $s->{$_}) } grep { defined $s->{$_} } qw(nonce scope marker_line sentinel_from_end sentinel_nonce sentinel_place)),
+        (map { ($_ => jsonc::true()) } grep { $_ eq 'empty' ? $s->{normalized} !~ /\S/ : $s->{$_} } @STUB_BOOL))) . "\n";
+}
+sub stub_scan {
+    my ($raw) = @_;
+    return undef unless defined $raw && $raw =~ /\A\{"v":1,"summary":"\Q$NO_TEXT\E",[^\n]*\}\n?\z/;
+    my $j = eval { jsonc::decode($raw) };
+    return undef unless ref $j eq 'HASH' && ($j->{sha256} // '') =~ /\A[0-9a-f]{64}\z/;
+    my %s = (stub => 1, lines => [], normalized => '', sha256 => $j->{sha256}, chars => (($j->{chars} // '') =~ /\A[0-9]{1,9}\z/ ? 0 + $j->{chars} : 0));
+    for my $k (keys %STUB) { $s{$k} = $j->{$k} if defined $j->{$k} && !ref $j->{$k} && $j->{$k} =~ $STUB{$k} }
+    $s{$_} = $j->{$_} ? 1 : 0 for @STUB_BOOL;
+    return \%s;
+}
+
+# where_full(sid, scope, agent, transcript) -> (the transcript that has the summary or undef, the pointer's sentence)
+sub where_full {
+    my ($sid, $scope, $agent, $tp) = @_;
+    my $p = defined $tp && !ref $tp && $tp ne '' ? $tp : undef;
+    if ($scope eq 'sub' && defined $p && defined $agent) {
+        my ($f) = grep { $_->{agent_id} eq $agent } @{ transcript::subagent_files($p, $sid) };
+        $p = $f->{path} if $f;
     }
-    return undef;
-}
-
-# _native_named(line) -> 1 when the line, at any depth, is only a name for the user's messages, not prose
-# that starts with the words of one.
-sub _native_named {
-    my ($x) = @_;
-    return 0 unless $x =~ $NAMES_LIST;
-    return 1 if _native_marked($x) || $x =~ /:[*_]*\s*["\x{201c}]/;
-    return $x !~ /[.]\s*\z/ && (() = $x =~ /[A-Za-z]+/g) <= 6 ? 1 : 0;
-}
-
-# Written as a heading: a colon at its end, or all bold.
-sub _native_marked { return $_[0] =~ /:[*_]*\s*\z/ || $_[0] =~ /\A[ \t]*(?:[0-9]+[.)][ \t]+)?(\*\*|__)(?:(?!\1).)+\1[:.]?\s*\z/ ? 1 : 0 }
-
-# _native_foreign(lines, at) -> 1 when a line without a number, at the margin, is written as a heading
-# (`#`, all bold, a colon at its end) or has a list below it: no section of the prompt has one.
-sub _native_foreign {
-    my ($l, $i) = @_;
-    my $x = $l->[$i];
-    return 0 if $x !~ /\A\S/ || $x =~ /\A[-*+][ \t]/;
-    return 1 if _native_marked($x) || $x =~ /\A#{1,6}[ \t]/;
-    my ($next) = grep { $l->[$_] =~ /\S/ } $i + 1 .. $#$l;
-    return defined $next && $l->[$next] =~ $LIST_ITEM ? 1 : 0;
-}
-
-# _native_quotes(lines) -> 'shut' when every quote and code fence these lines open is closed again, 'open'
-# when one is still open, 'odd' when the marks do not pair up (6" wide), so nothing can be told.
-sub _native_quotes {
-    my $fence = 0;
-    my $t = join "\n", grep { my $f = $_ =~ /\A(?:[ \t]*(?:[-*+]|[0-9]+[.)])(?=[ \t]))*[ \t]*(?:```|~~~)/; $fence ^= 1 if $f; !$f && !$fence } @_;
-    return 'open' if $fence;
-    return 'open' if ($t =~ tr/`//) % 2;
-    $t =~ s/`[^`]*`/x/g;
-    return 'odd' if $t =~ /[\x{201e}\x{201a}]/;
-    for my $q ([ "\x{201c}", "\x{201d}" ], [ "\x{ab}", "\x{bb}" ]) {
-        my $deep = 0;
-        while ($t =~ /([$q->[0]$q->[1]])/g) { $deep += $1 eq $q->[0] ? 1 : -1; return 'odd' if $deep < 0 || $deep > 1 }
-        return 'open' if $deep;
-    }
-    return 'open' if (() = $t =~ /\x{2018}/g) > (() = $t =~ /\x{2019}/g);
-    my $in = 0;
-    while ($t =~ /"/g) {
-        my ($a, $b) = ($-[0] ? substr($t, $-[0] - 1, 1) : ' ', $+[0] < length $t ? substr($t, $+[0], 1) : ' ');
-        return 'odd' if $in ? $a =~ /\s/ && $b =~ /\w/ : $a =~ /\w/ || $b =~ /\s/;
-        $in = !$in;
-    }
-    return 'open' if $in;
-    # an apostrophe inside or after a word opens nothing
-    return (() = $t =~ /(?<![^\s(\[])'(?=\S)/g) > (() = $t =~ /(?<=\S)'(?!\w)/g) ? 'open' : 'shut';
-}
-
-# A numbered heading at the margin that the prompt knows, the list's included.
-sub _native_known {
-    my ($n, $title, $rest) = _native_head($_[0]) or return 0;
-    return defined _native_safe($title, $rest) || $title =~ /\bmessages\b/i ? 1 : 0;
-}
-
-# scan_unknown(text) -> the scan of a summary whose form nothing recorded (its dispatch record could not be
-# written): Claude Code's own when it has no marker of ours in its first lines and a heading of that form, so its
-# message list is not saved. `guessed` unless this helper's setting asks for that form too: the verdict stays unshaped.
-sub scan_unknown {
-    my ($text) = @_;
-    my $s = detect::scan($text);
-    return $s if defined $s->{nonce};
-    my $n = detect::scan_native($text);
-    return $s unless grep { _native_known($_) || (/\A\S/ && _native_marked($_) && _native_named($_)) } split /\n/, $n->{normalized};
-    $n->{guessed} = 1 unless settings::native_form(rc::settings());
-    return $n;
-}
-
-# native_text(normalized body) -> (the text a file may hold, what was left out: `list` when only the
-# user's messages were, `more` when other text went with them, `part` when no heading named them,
-# `withheld` when nothing is certain and the text is only $NATIVE_WITHHELD). Text before section 1 never counts.
-# The plugin never stores every message of the user, and Claude Code names their list as it likes
-# (`User messages this segment`), so a section is kept only while the text has the prompt's own structure:
-# headings at the margin, known titles in their order, each once, the numbers without a gap. Any other line
-# that may be a heading shows that the section it stands in may hold the list, so that section goes whole, with
-# what follows, up to the next heading the structure expects, and only when no quote is open there and it
-# stands as the earlier headings do. When nothing shows where the messages are (no heading names them, none of
-# an unknown name or missing number stands in their place), they can be anywhere: the text is withheld.
-sub native_text {
-    my ($norm) = @_;
-    my @l = split /\n/, $norm, -1;
-    # Lines of a closed code fence are no headings; one that holds a known heading is not trusted as a fence.
-    my %code;
-    for (my $i = 0; $i < @l; $i++) {
-        next unless $l[$i] =~ $detect::FENCE;
-        my $j = $i + 1;
-        $j++ while $j < @l && $l[$j] !~ $detect::FENCE && !_native_known($l[$j]);
-        next unless $j < @l && $l[$j] =~ $detect::FENCE;
-        @code{ $i .. $j } = ();
-        $i = $j;
-    }
-    # @keep: the sections kept, [place, first line, line after the last]; open: the last one still runs;
-    # (cur, k): number and place of the last heading taken; out: where the text left out now begins;
-    # skip: the next heading may have one number more, for the list; airy: a blank line stood before every
-    # heading; hid: a known heading was passed over since `out`, as a quote was open there
-    my (@keep, $open, $out);
-    my ($cur, $k, $skip, $airy, $hid, $list, $placed, $more) = (0, -1, 0, 1, 0, 0, 0, 0);
-    my $drop = sub { pop @keep if $open; ($open, $out, $more) = (0, $_[0], 1) };
-    my $stop = @l;
-    for my $i (0 .. $#l) {
-        my $x = $l[$i];
-        next if $x !~ /\S/ || (exists $code{$i} && !defined $out);
-        my ($n, $title, $rest) = _native_head($x);
-        my $safe = defined $n ? _native_safe($title, $rest) : undef;
-        if (!$cur) {
-            next unless defined $safe;
-            last if $n != 1 || $safe != 0;
-            ($cur, $k, $open) = (1, 0, 1);
-            push @keep, [ 0, $i ];
-            next;
-        }
-        my $names = defined $n && $title =~ /\bmessages\b/i ? 1 : 0;
-        if (defined $safe || ($names && $k < $NATIVE_TAIL && !$list)) {
-            my $quotes = defined $out ? _native_quotes(@l[ $out .. $i - 1 ]) : 'shut';
-            if ($quotes eq 'open') { $hid = 1; next }
-            my $air = $l[ $i - 1 ] !~ /\S/;
-            if ($quotes eq 'shut' && $names) {
-                # the list's own heading; after a gap in the numbers the section before goes too
-                $drop->($i) if $n != $cur + 1 && $open;
-                $keep[-1][2] = $i if $open;
-                ($cur, $open, $out, $skip, $list, $placed) = ($n, 0, $out // $i, 0, 1, 1) if $n > $cur;
-                next;
-            }
-            my $tail = $safe // -1;
-            # the list's number alone is missing before its next section: it is in the one before
-            my $gap = $n == $cur + 2 && ($skip || (!$placed && $k < $NATIVE_TAIL && $tail == $NATIVE_TAIL));
-            my $fits = $quotes eq 'shut' && $tail > $k && ($n == $cur + 1 || $gap);
-            if ($fits && defined $out) {
-                my ($before) = grep { $l[$_] =~ /\S/ } reverse $out .. $i - 1;
-                $fits = 0 if ($airy && !$air) || ($before > $out && $l[$before] =~ /:\s*\z/);
-            }
-            if (!$fits) {
-                # A second heading of a section after the list: a message may quote either one
-                if (grep { $_->[0] >= $NATIVE_TAIL && $_->[0] >= $tail } @keep) { @keep = grep { $_->[0] < $NATIVE_TAIL } @keep; $open = 0 }
-                $placed = 1 if $open && $n > $cur + 1;
-                $drop->($i);
-                $stop = $i;
-                last;
-            }
-            $drop->($i) if $gap && $open;
-            $placed = 1 if $tail >= $NATIVE_TAIL && $k < $NATIVE_TAIL && defined $out;
-            $keep[-1][2] = $i if $open;
-            $airy &&= $air;
-            ($cur, $k, $open, $out, $skip, $hid) = ($n, $tail, 1, undef, 0, 0);
-            push @keep, [ $tail, $i ];
-            next;
-        }
-        next unless $open;
-        if (defined $n) {
-            $drop->($i);
-            if ($n == $cur + 1) { $cur = $n; $placed = 1 if $k < $NATIVE_TAIL }
-        }
-        elsif (_native_named($x)) {
-            $drop->($i);
-            ($list, $placed, $skip) = (1, 1, 1);
-        }
-        elsif (_native_foreign(\@l, $i) || ($x =~ /\A {1,3}(?:\*\*|__)?([0-9]{1,4})[.)][ \t]/ && $1 == $cur + 1 && _native_marked($x))) { $drop->($i) }
-    }
-    $keep[-1][2] = $stop if $open;
-    return ($NATIVE_WITHHELD, 'withheld') unless $placed && @keep;
-    my $out_text = join "\n", map { @l[ $_->[1] .. $_->[2] - 1 ] } @keep;
-    $out_text =~ s/\n*\z//;
-    return ("$out_text\n", !$list ? 'part' : $more || $hid ? 'more' : 'list');
-}
-
-# native_head_sha(normalized body) -> the sha256 of a native summary from its first numbered heading up to its last
-# one, or undef with none: the same for the text a PostCompact hook gets and for the installed one, which
-# differ only before the first section and at the end (detect::scan_native).
-sub native_head_sha {
-    my ($norm) = @_;
-    my @l = split /\n/, $norm, -1;
-    my @h = grep { _native_head($l[$_]) } 0 .. $#l;
-    return @h ? sha::hex256(join "\n", @l[ $h[0] .. $h[-1] ]) : undef;
-}
-
-our $NATIVE_HEAD_SHA = 'up to its last heading sha256';
-
-# native_held(copy, scan [, named]) -> 1 when that copy holds this native summary. What a copy keeps can be
-# the same for two compactions, so the proof is the hash its header has of the whole text up to the last
-# heading (native_head_sha); after that heading the kept texts must be the same, or one the start of the other:
-# Claude Code adds lines after a summary it installs, which the text a PostCompact hook gets does not have.
-# With `named` (the copy has this summary's own id) two texts that were both withheld are the same one.
-sub native_held {
-    my ($path, $s, $named) = @_;
-    my ($fm, $have) = frontmatter::read(util::read_file($path) // return 0);
-    my ($want, $what) = native_text($s->{normalized});
-    my $note = $fm && !ref $fm->{user_messages} ? $fm->{user_messages} // '' : '';
-    return 0 if ($note =~ /\A([^;]*)/)[0] ne $NATIVE_LEFT{$what};
-    return $named ? 1 : 0 if $what eq 'withheld';
-    my $head = native_head_sha($s->{normalized});
-    return 0 unless defined $head && $note =~ /\Q$NATIVE_HEAD_SHA\E $head\b/;
-    ($want) = secrets::redact($want, ['HARD']) if secrets::has_hard(secrets::scan($want));
-    ($have, $want) = map { my $x = util::to_bytes($_ // ''); $x =~ s/\s*\z//; $x } ($have, $want);
-    return 0 if $have eq '' || $want eq '';
-    return index("$have\n", "$want\n") == 0 || index("$want\n", "$have\n") == 0 ? 1 : 0;
+    return ($p, "This file holds no summary text: the full summary is in Claude Code's transcript " . (defined $p ? util::text($p) : "of session $sid")
+              . ($scope eq 'main' ? '' : ', or in a file of its subagents/ folder') . ', in the row marked isCompactSummary, until Claude Code deletes that file.' . "\n");
 }
 
 # Is this path one of the plugin's own raw-summary stashes of this session
@@ -317,14 +141,14 @@ sub own_stash {
 # raw stash goes, so a HARD secret redacted in the copy does not stay beside it. Only our
 # stash files; an unsaved stash (refused, mismatch, deferred) stays for reconcile. The
 # content-free .post.json meta stays. Text after `</summary>` is in no copy: a stash that has some is
-# kept redacted first (_keep, why after-close), and stays when that fails; not so for a native
-# summary (save's `native`), whose stash lists all the user's messages.
+# kept redacted first (_keep, why after-close), and stays when that fails; a text that is not ours
+# (save's `not_ours`) just goes.
 sub drop_stash {
     my ($path, $result, $save) = @_;
     return 0 unless defined $result && $result =~ /\A(?:saved|unattributed|late|exists)\z/;
     return 0 unless own_stash($path);
     my $text = util::read_file($path);
-    return _keep($path, $text, 'after-close', $save) ? 1 : 0 if defined $text && !(ref $save eq 'HASH' && $save->{native}) && _left_out($text);
+    return _keep($path, $text, 'after-close', $save) ? 1 : 0 if defined $text && !(ref $save eq 'HASH' && $save->{not_ours}) && _left_out($text);
     return unlink($path) ? 1 : 0;
 }
 
@@ -356,6 +180,7 @@ sub trailer_only {
 #   redundant: the stash is the copy plus lines after the copy's end (trailer_only, AT-M3-17), and has
 #     no text after a `</summary>` -> the stash goes,
 #     row stash_dropped {id6, nonce, why: redundant, copy_rel};
+#   a text that is not ours (save's `not_ours`): the stash goes, why pointer: no text of it is kept;
 #   else the stash is kept redacted (_keep), why mismatch, or after-close when only that text differs.
 sub settle_mismatch {
     my (%a) = @_;
@@ -363,6 +188,12 @@ sub settle_mismatch {
     return undef unless ref $save eq 'HASH' && ($save->{result} // '') eq 'mismatch';
     return undef unless own_stash($path);
     my $text = util::read_file($path) // return undef;
+    if ($save->{not_ours}) {
+        my ($id6, $nonce) = _stash_ids($path, $save) or return undef;
+        return undef unless unlink $path;
+        rc::emit('stash_dropped', [id6 => $id6, nonce => $nonce, why => 'pointer', copy_rel => $save->{rel}]);
+        return 'dropped';
+    }
     my $s = $a{scan} || detect::scan($text);
     my ($csha) = defined $save->{path} ? copy_sha($save->{path}) : (undef);
     my $only = trailer_only(scan => $s, verdict => $save->{verdict}, sha => $csha);
@@ -392,7 +223,7 @@ sub _keep {
     my ($id6, $nonce, $stem, $kind) = _stash_ids($path, $save) or return undef;
     my $raw_sha = sha::hex256(($s || detect::scan($text))->{normalized});
     my ($csha) = defined $save->{path} ? copy_sha($save->{path}) : (undef);
-    my $chars = $s && $s->{native} ? (native_text($s->{normalized}))[0] : $text;
+    my $chars = $text;
     utf8::decode($chars) unless utf8::is_utf8($chars);
     my ($kept, $rh) = secrets::redact($chars, ['HARD']);
     my $n = 0;
@@ -833,10 +664,22 @@ sub ledger_opts {
             fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re => $tre, none_res => \@none);
 }
 
+# prev_copy(sid, bucket [, text]) -> the session's newest main copy; with `text`, undef when that one is a
+# pointer: its summary's lines cannot be read there.
 sub prev_copy {
-    my ($sid, $bucket) = @_;
+    my ($sid, $bucket, $text) = @_;
     my $c = session_copies($sid, 'main', $bucket);
-    return @$c ? $c->[-1]{path} : undef;
+    return @$c && !($text && is_pointer($c->[-1]{fm})) ? $c->[-1]{path} : undef;
+}
+
+# The transcript of a compaction whose saver was not told it (the mod's after-step): what its PostCompact hook
+# got, else Claude Code's file for this session and folder.
+sub _transcript {
+    my ($sid, $id6, $cwd) = @_;
+    my $sd = rc::sid_dir();
+    my $j = defined $sd ? eval { jsonc::decode(util::read_file("$sd/pending/$id6.post.json") // '') } : undef;
+    return $j->{transcript} if ref $j eq 'HASH' && defined $j->{transcript} && !ref $j->{transcript} && $j->{transcript} ne '';
+    return eval { require "skills/approvals.pm"; skills::approvals::transcript_path(undef, $sid, $cwd) };
 }
 
 # The writer of a copy the classic PostCompact hook saved, the plugin's main saver, or that
@@ -849,7 +692,9 @@ sub postcompact_writer { my ($w) = @_; return defined $w && !ref $w && ($w eq 'p
 # a: sid text nonce writer scope agent tokens cwd transcript trigger dispatch
 #    seat_state channel precomputed scan verdict_ctx late queue_lane evidence where
 #    content_name (the summary repeats an earlier marker: saved under h<sha5> with no
-#    nonce, F2-2)
+#    nonce, F2-2) boundary (its boundary row's uuid)
+# A text that is not `ours` is saved as a pointer: `not_ours` 1 in the result; `transcript` in it, for any
+# file that is a pointer, is where the full summary is.
 sub save {
     my (%a) = @_;
     my $sid = $a{sid};
@@ -857,6 +702,7 @@ sub save {
     $s->{sha256} //= sha::hex256($s->{normalized});
     my $nonce = $a{content_name} ? undef : nonce::valid($a{nonce}) ? $a{nonce} : $s->{nonce};
     $nonce = undef unless nonce::valid($nonce);
+    my $ptr = $a{content_name} || !ours($sid, $s, $nonce) ? 1 : 0;
     my $rec = $a{dispatch} // (defined $nonce ? dispatch::read(rc::watch(), $sid, $nonce) : undef);
     my $scope = $a{scope} // 'unknown';
     my %vc = %{ $a{verdict_ctx} || {} };
@@ -865,8 +711,7 @@ sub save {
     my $verdict = $a{verdict} // detect::verdict($s, %vc);
     my $vline = detect::verdict_line($s, $verdict);
     my $id6 = id6($nonce, $s->{sha256});
-    my %ret = (verdict => $verdict, id6 => $id6, sha256 => $s->{sha256}, line1 => $vline, nonce => $nonce,
-               ($s->{native} ? (native => 1) : ()));
+    my %ret = (verdict => $verdict, id6 => $id6, sha256 => $s->{sha256}, line1 => $vline, nonce => $nonce, ($ptr ? (not_ours => 1) : ()));
 
     my $refuse = sub {
         my ($why) = @_;
@@ -885,16 +730,13 @@ sub save {
 
     # Secret scan of the summary before writing: a HARD hit -> redacted copy.
     my $body = $s->{normalized};
-    my $messages;
-    if ($s->{native}) {
-        ($body, my $what) = native_text($body);
-        my $head = native_head_sha($s->{normalized});
-        $messages = "$NATIVE_LEFT{$what}; sha256 $s->{sha256} (the full summary, in the transcript)"
-                  . (defined $head ? "; $NATIVE_HEAD_SHA $head" : '');
-    }
+    my $tp = $a{transcript} // ($ptr ? _transcript($sid, $id6, $a{cwd}) : undef);
+    my ($full, $sentence) = $ptr ? where_full($sid, $scope, $a{agent}, $tp) : ();
+    $ret{transcript} = $full // '-' if $ptr;
     my $redacted;
     my $hits = secrets::scan($body);
-    if (secrets::has_hard($hits)) {
+    if ($ptr) { $body = $sentence }
+    elsif (secrets::has_hard($hits)) {
         my ($red, $rh) = secrets::redact($body, ['HARD']);
         my $n = 0;
         $n += $_->{count} for @$rh;
@@ -920,7 +762,7 @@ sub save {
                 # Same id6 from another session or another nonce (6 hex of 8 can repeat)
                 # is a true collision, never "already saved": suffix -2, -3, ...
                 my $same = ($efm->{session_id} // '') eq $sid && ($efm->{nonce} // '') eq ($nonce // '');
-                if ($same && defined $esha && ($esha eq $s->{sha256} || ($s->{native} && native_held($existing, $s, 1)))) {
+                if ($same && defined $esha && ($esha eq $s->{sha256} || ($ptr && defined $nonce))) {
                     return { kind => 'exists', path => $existing, match => 1, fm => $efm, sha => $esha };
                 }
                 if (!$same || $cur =~ /^h/) { $cur = $id6 . '-' . ($try + 1); next }
@@ -928,7 +770,7 @@ sub save {
             }
             my $seq = $scope eq 'unknown' ? undef : _seq($dir, $sid8, $actor_tag);
             # a late save (reconcile, from a stash) may come after a newer copy: no carry then
-            my $lg = $a{late} || $scope ne 'main' || $s->{native} ? undef
+            my $lg = $a{late} || $scope ne 'main' || $ptr ? undef
                    : _ledger($scope, $verdict, ledger_base($sid, $bk->{path}, $nonce, $s->{sha256}), $nonce, $s->{sha256}, $body);
             $body = $lg->{text} if $lg && defined $lg->{text};
             $ret{ledger} = $lg->{counts} if $lg && $lg->{counts};
@@ -944,7 +786,7 @@ sub save {
                 actor               => $actor,
                 previous_session_id => $lin->{previous_session_id},
                 lineage_reason      => $lin->{lineage_reason},
-                transcript_path     => $a{transcript},
+                transcript_path     => $tp,
                 claude_pid          => $c->{pid},
                 cc_version          => rc::cc_version(),
                 plugin_version      => ctx::version(),
@@ -955,7 +797,7 @@ sub save {
                 worktree            => $where->{toplevel},
                 branch              => $where->{branch},
                 git_commit          => $where->{head},
-                status              => ($s->{native} ? 'in-progress' : copy_status($body)),
+                (!$ptr ? (status => copy_status($body)) : ()),
                 queue_lane          => $a{queue_lane},
                 previous_handoff    => (defined $prev ? util::abbrev($prev) : undef),
                 trigger             => $a{trigger} // ($rec ? $rec->{trigger} : undef),
@@ -967,7 +809,7 @@ sub save {
                 seat_state          => $a{seat_state},
                 evidence            => $a{evidence},
                 redacted            => $redacted,
-                (defined $messages ? (user_messages => $messages) : ()),
+                ($ptr ? (summary_text => $NO_TEXT, summary_sha256 => $s->{sha256}, summary_chars => $s->{chars}, boundary_uuid => $a{boundary}) : ()),
                 ledger_carried      => ($lg && $lg->{note}),
                 finished_by         => rc::finished_by(),
             ]);
@@ -994,18 +836,20 @@ sub save {
         # so the reply says so (sha-differs-trailer) and the rows carry `trailer` (no escalation)
         my $trailer = !$out->{match} && trailer_only(scan => $s, verdict => $verdict, sha => $out->{sha});
         my @tr = $trailer ? (trailer => jsonc::true()) : ();
-        rc::emit('copy', [nonce => $nonce, id6 => $id6, result => $result, slot => $slot, rel_path => $rel, writer => $a{writer}, @tr]);
+        rc::emit('copy', [nonce => $nonce, id6 => $id6, result => $result, slot => $slot, rel_path => $rel, writer => $a{writer}, @tr,
+                          (is_pointer($out->{fm}) ? (pointer => jsonc::true()) : ())]);
         my $pv = $out->{fm}{verdict};
         if (($a{writer} // '') eq 'mod' && postcompact_writer($out->{fm}{writer}) && defined $pv && $pv ne $verdict) {
             rc::emit('verdict_mismatch', [nonce => $nonce, postcompact => $pv, after_step => $verdict, @tr]);
         }
+        if (is_pointer($out->{fm})) { $ret{transcript} = (where_full($sid, $scope, $a{agent}, $out->{fm}{transcript_path}))[0] // '-' } else { delete $ret{transcript} }
         return { %ret, exit => 0, result => $result, path => $out->{path}, rel => $rel, ($trailer ? (trailer => 1) : ()),
                  line2 => 'EXISTS: ' . util::abbrev($out->{path}) . ($out->{match} ? ' sha-match' : $trailer ? ' sha-differs-trailer' : ' sha-differs') };
     }
     return $refuse->($out->{why} // 'race') unless $out->{kind} eq 'saved';
     my $result = $a{late} ? 'late' : $scope eq 'unknown' ? 'unattributed' : 'saved';
     rc::emit('copy', [nonce => $nonce, id6 => $out->{id6}, result => $result, slot => $slot, rel_path => $rel, writer => $a{writer},
-                      seq => $out->{seq}, redacted => (defined $redacted ? jsonc::true() : jsonc::false()), (defined $a{proof} ? (proof => $a{proof}) : ()),
+                      seq => $out->{seq}, redacted => (defined $redacted ? jsonc::true() : jsonc::false()), ($ptr ? (pointer => jsonc::true()) : ()), (defined $a{proof} ? (proof => $a{proof}) : ()),
                       ($ret{ledger} ? (ledger => jsonc::obj(map { ($_ => $ret{ledger}{$_}) } qw(carried changed reused))) : ())]);
     rc::emit('verdict', [nonce => $nonce, verdict => $verdict, verdict_source => (($a{writer} // '') eq 'mod' ? 'after-step' : 'postcompact'),
                          marker_line => $s->{marker_line}, sentinel_from_end => $s->{sentinel_from_end}]);

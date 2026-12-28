@@ -1,7 +1,7 @@
 {
  "id": "NF-20",
  "tz": "Etc/GMT-3",
- "note": "A summary in Claude Code's own form whose dispatch record is missing still loses its message list: by the form the mod gives save-copy, else by the headings of the text.",
+ "note": "A summary that is not provably in the plugin's form is saved as a pointer: with the mod's word for native and no record, with no word and no record, in the form asked for but with no marker, from a stash with no record, from the classic hook, and a text of no known form.",
  "steps": [
   {
    "name": "setup",
@@ -25,7 +25,7 @@
    ]
   },
   {
-   "name": "the mod's word alone: filtered, native",
+   "name": "the mod's word alone: native, a pointer",
    "now": "2026-10-21T14:01:00+03:00",
    "setup": [
     {
@@ -63,17 +63,27 @@
       "path": "$ROOT/work/general/compact/*-aa2000.md",
       "count": 1,
       "has": [
-       "WORK-ONE"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "WORK-",
+       "Primary Request",
+       "Do it"
       ]
      }
     ]
    }
   },
   {
-   "name": "no word and no record: filtered by the text, and unshaped",
+   "name": "no word and no record: unshaped, a pointer",
    "now": "2026-10-21T14:05:00+03:00",
    "setup": [
     {
@@ -109,17 +119,27 @@
       "path": "$ROOT/work/general/compact/*-aa2100.md",
       "count": 1,
       "has": [
-       "WORK-TWO"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "WORK-",
+       "Primary Request",
+       "Do it"
       ]
      }
     ]
    }
   },
   {
-   "name": "the plugin's own form by the mod's word: kept whole",
+   "name": "asked for in the plugin's form, no marker: a pointer",
    "now": "2026-10-21T14:09:00+03:00",
    "setup": [
     {
@@ -157,15 +177,27 @@
       "path": "$ROOT/work/general/compact/*-aa2200.md",
       "count": 1,
       "has": [
-       "WORK-THREE",
-       "MSG-THREE"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "WORK-",
+       "Primary Request",
+       "Do it"
       ]
      }
     ]
    }
   },
   {
-   "name": "a mod stash with no record: the Stop saves it filtered",
+   "name": "a mod stash with no record: the Stop saves a pointer",
    "now": "2026-10-21T14:13:00+03:00",
    "argv": [
     "hook",
@@ -187,15 +219,25 @@
       "path": "$ROOT/work/general/compact/unattributed/*_aa2300.md",
       "count": 1,
       "has": [
-       "WORK-FOUR"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ]
      },
      {
       "path": "$WATCH/$SID/pending/*.md",
       "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "WORK-",
+       "Primary Request",
+       "Do it"
+      ]
      }
     ]
    },
@@ -237,7 +279,7 @@
    }
   },
   {
-   "name": "its Stop: saved filtered",
+   "name": "its Stop: a pointer",
    "now": "2026-10-21T14:17:30+03:00",
    "argv": [
     "hook",
@@ -259,15 +301,25 @@
       "path": "$ROOT/work/general/compact/*-h*.md",
       "count": 1,
       "has": [
-       "WORK-FIVE"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ]
      },
      {
       "path": "$WATCH/$SID/pending/*.md",
       "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "WORK-",
+       "Primary Request",
+       "Do it"
+      ]
      }
     ]
    },
@@ -295,7 +347,7 @@
    ]
   },
   {
-   "name": "a text of no known form without that form's headings: as it is",
+   "name": "a text of no known form: a pointer",
    "now": "2026-10-21T14:21:00+03:00",
    "setup": [
     {
@@ -331,8 +383,20 @@
       "path": "$ROOT/work/general/compact/*-aa2400.md",
       "count": 1,
       "has": [
-       "^1\\. Do it",
-       "^2\\. Check it"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "WORK-",
+       "Primary Request",
+       "Do it"
       ]
      }
     ]

@@ -62,6 +62,8 @@ sub lines {
 # and no alert is open; else `attention`, with the open alerts by rule.
 #   ok: 5/5 compactions saved this session, no open alerts
 #   attention: 2 open alerts (A-01, A-05); 4/5 compactions saved this session
+# A file that holds no summary text counts as saved and is named: `4/4 compactions saved this session (3 as
+# pointers, without the summary text)`.
 my $SAVED = qr/\A(?:saved|unattributed|late|exists)\z/;
 our @RULINGS_RULES = qw(A-09 A-30 A-31);
 sub verdict {
@@ -72,7 +74,7 @@ sub verdict {
     if (defined $ctx->{sid} && $ctx->{sid} =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/) {
         $scope = 'this session';
         @alerts = @{ watch::alerts::load_existing($ctx)->{open} };
-        @rolls = _rollup_rows(watch::ctx::sid_dir($ctx) . '/compactions.jsonl');
+        @rolls = _with_copies($ctx->{watch}, $ctx->{sid}, _rollup_rows(watch::ctx::sid_dir($ctx) . '/compactions.jsonl'));
     } else {
         $scope = 'in the last 7 days';
         my $cut = $ctx->{now} - 7 * 86400;
@@ -88,7 +90,7 @@ sub verdict {
                 # by the rollup stream's own time: the folder's changes only when an entry is added
                 my $mt = (stat "$w/$f/compactions.jsonl")[9];
                 next unless defined $mt && $mt >= $cut;
-                push @rolls, grep { $recent->($_) } _rollup_rows("$w/$f/compactions.jsonl");
+                push @rolls, _with_copies($w, $f, grep { $recent->($_) } _rollup_rows("$w/$f/compactions.jsonl"));
             }
         }
     }
@@ -97,7 +99,9 @@ sub verdict {
     my $n = 0;
     $n += $_ for values %open;
     my $saved = grep { defined $_->{copy} && !ref $_->{copy} && $_->{copy} =~ $SAVED } @rolls;
+    my $ptr = grep { $_->{pointer} } @rolls;
     my $copies = @rolls ? sprintf('%d/%d compactions saved %s', $saved, scalar @rolls, $scope) : "no compactions $scope";
+    $copies .= sprintf(' (%d as %s, without the summary text)', $ptr, ($ptr == 1 ? 'a pointer' : 'pointers')) if $ptr;
     return "ok: $copies, no open alerts" if !$n && $saved == @rolls;
     return "attention: $copies, no open alerts" unless $n;
     # 0.1.20 (owner-rulings design §6.2): a ledger loss (A-09) or a rulings alert (A-30, A-31) is named
@@ -105,6 +109,16 @@ sub verdict {
     my @rul = grep { $open{$_} } @RULINGS_RULES;
     my $lead = @rul ? 'rulings at risk (' . join(', ', @rul) . '); ' : '';
     return sprintf('attention: %s%d open alert%s (%s); %s', $lead, $n, ($n == 1 ? '' : 's'), join(', ', sort keys %open), $copies);
+}
+
+# The rows with what their session's `copy` rows say of each one's file (core's rollup::join_copies).
+sub _with_copies {
+    my ($w, $sid, @rolls) = @_;
+    return () unless @rolls;
+    my $f = "$w/$sid.classic.jsonl";
+    my $ok = eval { local $SIG{__DIE__}; require rollup; 1 };
+    rollup::join_copies(\@rolls, watch::io::read_jsonl($f, undef, qr/"ev"\s*:\s*"copy"/)) if $ok && -f $f;
+    return @rolls;
 }
 
 # The main and unattributed compaction rows of one rollup stream (precomputed ones and core's

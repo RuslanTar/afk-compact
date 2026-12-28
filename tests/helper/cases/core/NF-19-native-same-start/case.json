@@ -4,7 +4,7 @@
  "options": {
   "summary_form": "native"
  },
- "note": "Two native compactions whose kept sections begin the same: the second is not taken for the first one's copy, because the hash of the whole text up to its last heading differs.",
+ "note": "Two native compactions whose summaries begin the same: two pointers, because the sha256 of the whole text differs.",
  "steps": [
   {
    "name": "setup",
@@ -152,7 +152,7 @@
    }
   },
   {
-   "name": "Stop: saved too, with its new work",
+   "name": "Stop: a pointer of its own",
    "now": "2026-10-21T14:11:00+03:00",
    "setup": [
     {
@@ -196,15 +196,23 @@
       "path": "$ROOT/work/general/compact/*_c2-*.md",
       "count": 1,
       "has": [
-       "NEW-WORK"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ]
      },
      {
       "path": "$WATCH/$SID/pending/*.md",
       "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "NEW-WORK"
+      ]
      }
     ]
    }

@@ -80,6 +80,25 @@ sub rows {
     return \@out;
 }
 
+# join_copies(rollup rows, `copy` rows) -> the rollup rows, each one's `copy` and `copy_path` filled from the
+# newest `copy` row of its nonce, else of its id6, when it was written before its file was saved (a save left
+# to the mod's after-step, which writes no rollup row); `pointer` 1 when that file holds no summary text.
+sub join_copies {
+    my ($rolls, $copies) = @_;
+    my %c;
+    for my $r (@$copies) {
+        next unless ($r->{ev} // '') eq 'copy' && defined $r->{result} && !ref $r->{result} && $r->{result} =~ /\A(?:saved|unattributed|late|exists)\z/;
+        for my $k (qw(nonce id6)) { $c{"$k:$r->{$k}"} = $r if defined $r->{$k} && !ref $r->{$k} && $r->{$k} ne '' }
+    }
+    for my $r (@$rolls) {
+        my ($c) = map { defined $r->{$_} && !ref $r->{$_} ? $c{"$_:$r->{$_}"} // () : () } qw(nonce id6);
+        next unless $c;
+        if (!defined $r->{copy}) { $r->{copy} = $c->{result}; $r->{copy_path} //= $c->{rel_path} }
+        $r->{pointer} = 1 if $c->{pointer} && (!defined $r->{copy_path} || $r->{copy_path} eq ($c->{rel_path} // ''));
+    }
+    return $rolls;
+}
+
 # idle_facts(drec, native) -> (idle, idle_source, idle_gap_s, mismatch) for a main compaction
 # whose boundary row was read. mod = the mod record's `idle`
 # (a classic or missing record: unknown); native = 'notice' | 'return' | undef (the first native

@@ -1,7 +1,7 @@
 {
  "id": "NF-14",
  "tz": "Etc/GMT-3",
- "note": "The message list's heading is told from prose that starts with the same words; what the model wrote before its summary (a sentence, the scratch analysis that quotes messages) is in no copy.",
+ "note": "Whatever stands in a summary of Claude Code's own form (prose with the words of a heading, a quoted tag, a scratch analysis that quotes messages, no known section), its file is a pointer: nothing of it is in any file.",
  "steps": [
   {
    "name": "setup",
@@ -93,15 +93,22 @@
       "path": "$ROOT/work/general/compact/*_c1-cd1410.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?left out; sha256 ",
-       "^   All user messages must be encrypted",
-       "^2\\. Key Technical",
-       "MAIN-SUMMARY",
-       "^7\\. Pending Tasks:",
-       "^9\\. Optional Next Step:"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "analysis>",
+       "I'll summarize",
+       "must be encrypted"
       ]
      }
     ]
@@ -179,14 +186,22 @@
       "path": "$ROOT/work/general/compact/*_c2-cd1420.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?left out; sha256 ",
-       "^   All user messages must be encrypted",
-       "^2\\. Key Technical",
-       "MAIN-SUMMARY"
-      ],
-      "lacks": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
        "MSG-",
-       "^6\\. All user"
+       "Primary Request",
+       "-SUMMARY\\b",
+       "analysis>",
+       "I'll summarize",
+       "must be encrypted"
       ]
      }
     ]
@@ -264,12 +279,22 @@
       "path": "$ROOT/work/general/compact/*_c3-cd1430.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?left out; sha256 ",
-       "^   \\*\\*All user messages\\*\\* must",
-       "MAIN-SUMMARY"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "analysis>",
+       "I'll summarize",
+       "must be encrypted"
       ]
      }
     ]
@@ -347,12 +372,22 @@
       "path": "$ROOT/work/general/compact/*_c4-cd1440.md",
       "count": 1,
       "has": [
-       "^   All user messages must be",
-       "^7\\. Pending",
-       "^user_messages: \"?list not found, the parts that may hold it left out; sha256 [0-9a-f]{64} \\(the full summary, in the transcript\\)"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "analysis>",
+       "I'll summarize",
+       "must be encrypted"
       ]
      }
     ]
@@ -430,13 +465,22 @@
       "path": "$ROOT/work/general/compact/*_c5-cd1450.md",
       "count": 1,
       "has": [
-       "^user_messages: \"?left out; sha256 ",
-       "^1\\. Primary Request",
-       "^<summary>$",
-       "^9\\. Optional"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ]
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "analysis>",
+       "I'll summarize",
+       "must be encrypted"
       ]
      }
     ]
@@ -538,19 +582,27 @@
       "path": "$ROOT/work/general/compact/*-cd1500.md",
       "count": 1,
       "has": [
-       "LATE-SUMMARY",
-       "\\n---\\n+1\\. Primary Request",
-       "^user_messages: \"?left out"
-      ],
-      "lacks": [
-       "MSG-",
-       "analysis",
-       "I'll"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ]
      },
      {
       "path": "$WATCH/$SID/pending/*.md",
       "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "analysis>",
+       "I'll summarize",
+       "must be encrypted"
+      ]
      }
     ]
    },
@@ -707,15 +759,27 @@
       "path": "$ROOT/work/general/compact/*-cd1600.md",
       "count": 1,
       "has": [
-       "NEXT-SUMMARY"
-      ],
-      "lacks": [
-       "MSG-"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ]
      },
      {
       "path": "$WATCH/$SID/pending/*.md",
       "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "analysis>",
+       "I'll summarize",
+       "must be encrypted"
+      ]
      }
     ],
     "rows": [

@@ -84,7 +84,7 @@ sub stale_marker {
     my ($mn, $sha, $sid, $sid_dir) = @a{qw(nonce sha sid sid_dir)};
     return 0 unless defined $mn;
     my $st = util::read_file("$sid_dir/pending/" . substr($mn, 0, 6) . '.post.md');
-    if (defined $st) { return sha::hex256(detect::scan($st)->{normalized}) ne $sha ? 1 : 0 }
+    if (defined $st) { my $x = copies::stub_scan($st); return ($x ? $x->{sha256} : sha::hex256(detect::scan($st)->{normalized})) ne $sha ? 1 : 0 }
     return 0 unless $a{dispatch} && $a{resolved}{$mn};
     # The earlier copy wherever it is (RR-S21-06): the bucket can change between two
     # compactions (a pin, a branch ticket, another cwd), so the copies this session's copy
@@ -169,11 +169,13 @@ sub run {
     my $erec = $stale ? undef : $rec;
     my $id6 = copies::id6($emn, $s->{sha256});
 
-    # 1. stash (0600, unique name), so reconcile can save if we die or defer; the orphan
+    # 1. stash (0600, unique name), so reconcile can save if we die or defer: the text when it is ours, else a
+    # stub of what was measured (copies::stub), so no other text is ever on disk here; the orphan
     # index marker first, so a stash left by a session that ends before it
     # is settled is found by the cross-session finish
     orphans::mark($sid);
-    eval { util::write_excl("$sid_dir/pending/$id6.post.md", $text, 0600) };
+    my $ours = !$stale && copies::ours($sid, $s, $emn);
+    eval { util::write_excl("$sid_dir/pending/$id6.post.md", ($ours ? $text : copies::stub($s)), 0600) };
 
     # 2. dispatch lookup; time join only for seat/channel/trigger, never as scope proof
     my ($tjoin) = grep { ($_->{trigger} // '') ne 'precompute' && !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} }
@@ -248,7 +250,7 @@ sub run {
                              writer => $copies::POSTCOMPACT,
                              scope => $scope, agent => $agent, tokens => $tokens, cwd => $cwd, transcript => $tp,
                              trigger => $trigger, dispatch => $erec, seat_state => $seat, channel => $channel,
-                             precomputed => $precomputed, verdict => $verdict, queue_lane => $lane, evidence => $evid);
+                             precomputed => $precomputed, verdict => $verdict, boundary => ($boundary ? $boundary->{uuid} : undef), queue_lane => $lane, evidence => $evid);
         copies::drop_stash("$sid_dir/pending/$id6.post.md", $save->{result}, $save);
         copies::settle_mismatch(path => "$sid_dir/pending/$id6.post.md", save => $save, scan => $s);
         # Main-proven: sweep whatever the save outcome; a refused
@@ -281,7 +283,7 @@ sub run {
         channel => $channel, seat_state => $seat,
         verdict => $verdict, verdict_source => 'postcompact', marker_line => $s->{marker_line},
         sentinel_from_end => $s->{sentinel_from_end}, sentinel_place => $s->{sentinel_place},
-        fabricated_check_tokens => ($measured || $s->{native} ? 0 : detect::fabricated_check_tokens($s->{normalized})),
+        fabricated_check_tokens => ($measured ? 0 : detect::check_tokens($s)),
         instructions_bytes => ($drec ? $drec->{instructions_bytes} : undef), summary_chars => $s->{chars},
         shape_class => detect::shape_class($s), pre_tokens => ($boundary ? $boundary->{pre} : undef),
         post_tokens => ($boundary ? $boundary->{post} : undef), duration_ms => ($boundary ? $boundary->{duration_ms} : undef),

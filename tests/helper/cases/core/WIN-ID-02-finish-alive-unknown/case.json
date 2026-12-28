@@ -55,7 +55,7 @@
      {"path": "$WATCH/$M2/pending/*.post.md", "count": 1}, {"path": "$WATCH/.orphans/$M2", "count": 1},
      {"path": "$WATCH/$K2/pending/*.post.md", "count": 1}, {"path": "$WATCH/.orphans/$K2", "count": 1},
      {"path": "$WATCH/$G2/pending/*.post.md", "count": 0},
-     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["BODYG"]}
+     {"path": "$ROOT/work/general/compact/unattributed/*.md", "count": 1, "has": ["^summary_text: not saved$"], "lacks": ["BODYG"]}
     ],
     "rows": [{"file": "$WATCH/$SID.classic.jsonl", "ev": "orphan_finished", "count": 1, "fields": {"sid": "$G2"}}]}},
   {"name": "(h) a second gone session's stash",

@@ -246,7 +246,7 @@ sub on_PreCompact {
     # Fallback: nonce, dispatch record, assembly and print only (no checkpoint, sweep,
     # git, GSD or queue call).
     my $nonce = nonce::draw($sid);
-    my $prev = rc::root_ok('handoff_root') ? copies::prev_copy($sid, undef) : undef;
+    my $prev = rc::root_ok('handoff_root') ? copies::prev_copy($sid, undef, 1) : undef;    # the request calls it the full text
     my $prev_abbrev = defined $prev ? util::abbrev($prev) : undef;
     my $qc = rc::val('queue_cmd');
     my $queue = (defined $qc && !ref $qc && $qc ne '') ? 1 : 0;
@@ -1316,7 +1316,7 @@ sub _index_ms {
 }
 
 # The summary Claude Code installed: PostCompact's compact_summary, else this session's newest
-# saved main copy (its body).
+# saved main copy (its body; '' when that is a pointer, which holds no summary text).
 sub _summary_text {
     my ($p) = @_;
     return util::text($p->{compact_summary}) if defined $p->{compact_summary} && !ref $p->{compact_summary} && $p->{compact_summary} =~ /\S/;
@@ -1324,7 +1324,8 @@ sub _summary_text {
     my $last = ref $c eq 'ARRAY' && @$c ? $c->[-1] : undef;
     my $raw = $last ? util::read_file($last->{path}) : undef;
     return '' unless defined $raw;
-    my (undef, $body) = frontmatter::read($raw);
+    my ($fm, $body) = frontmatter::read($raw);
+    return '' if copies::is_pointer($fm);
     return util::text($body // '') // '';
 }
 

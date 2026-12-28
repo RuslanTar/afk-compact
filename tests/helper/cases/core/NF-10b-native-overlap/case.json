@@ -284,7 +284,10 @@
       "path": "$ROOT/work/general/compact/*.md",
       "count": 1,
       "has": [
-       "MAIN-SUMMARY"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ],
       "frontmatter": {
        "nonce": "ab020001",
@@ -295,7 +298,10 @@
       "path": "$ROOT/work/general/compact/subagents/*.md",
       "count": 1,
       "has": [
-       "SUB-SUMMARY"
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
       ],
       "frontmatter": {
        "nonce": "ab020002",
@@ -305,6 +311,16 @@
      {
       "path": "$WATCH/$SID/pending/*.md",
       "count": 0
+     },
+     {
+      "path": "$ROOT",
+      "count": 1,
+      "tree_lacks": [
+       "MSG-",
+       "Primary Request",
+       "-SUMMARY\\b",
+       "WORK-"
+      ]
      }
     ],
     "rows": [

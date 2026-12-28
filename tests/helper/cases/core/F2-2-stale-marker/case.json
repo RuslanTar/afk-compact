@@ -405,7 +405,7 @@
    ],
    "expect": {
     "exit": 0,
-    "stdout_re": "^VERDICT stale .*\\nSaved copy: .*_12222222_c2-d2d2d2\\.md\\n$"
+    "stdout_re": "^VERDICT stale .*\\nSaved copy: .*_12222222_c2-d2d2d2\\.md\\nSummary text: not saved; transcript .+\\n$"
    }
   },
   {

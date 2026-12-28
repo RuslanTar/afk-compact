@@ -1,7 +1,7 @@
 {
  "id": "NF-11",
  "tz": "Etc/GMT-3",
- "note": "handoff, native, handoff in one session: the native copy gets no ledger row and raises no lost-rule alert (A-09); back in the plugin's form, a rule the new summary dropped is carried from the last copy in that form, past the native one.",
+ "note": "handoff, native, handoff in one session: the native compaction's file is a pointer and raises no lost-rule alert (A-09). Back in the plugin's form, a rule the new summary dropped is carried from the last copy in that form, past the pointer, and A-09 names it: a pointer is no previous summary, so the comparison goes past it too.",
  "steps": [
   {
    "name": "setup",
@@ -227,10 +227,25 @@
       "frontmatter": {
        "verdict": "native"
       },
+      "has": [
+       "^summary_text: not saved$",
+       "^summary_sha256: [0-9a-f]{64}$",
+       "^summary_chars: [1-9][0-9]*$",
+       "^This file holds no summary text: the full summary is in Claude Code's transcript "
+      ],
       "lacks": [
-       "U-1",
-       "MSG-ONE"
+       "U-1"
       ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.alerts.jsonl",
+      "ev": "alert",
+      "count": 0,
+      "fields": {
+       "rule": "A-09"
+      }
      }
     ]
    },
@@ -366,9 +381,13 @@
      {
       "file": "$WATCH/$SID.alerts.jsonl",
       "ev": "alert",
-      "count": 0,
+      "count": 1,
       "fields": {
-       "rule": "A-09"
+       "rule": "A-09",
+       "evidence": {
+        "ledger_src": "copy",
+        "lost_U": 1
+       }
       }
      }
     ]

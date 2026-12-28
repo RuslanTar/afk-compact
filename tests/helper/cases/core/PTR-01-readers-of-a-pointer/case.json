@@ -1,0 +1,378 @@
+{
+ "id": "PTR-01",
+ "tz": "Etc/GMT-3",
+ "note": "What reads a saved file that is a pointer (no summary text in it): each says so and names Claude Code's transcript; none takes its sentence for a summary.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a compaction in the plugin's form",
+   "now": "2026-10-21T14:01:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "plugin asks for this form"
+    ]
+   },
+   "capture": {
+    "N": "re:n=([0-9a-f]{8}) s=main"
+   }
+  },
+  {
+   "name": "its PostCompact",
+   "now": "2026-10-21T14:01:20+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=$N s=main⟫\n# LAB-42 — retry in progress\n## Resume here\nStatus: working\nStep 1: `git status`\n## User constraints\nU-1 \"keep the public API unchanged\" — scope lib; ask: open\n## Decisions and do-not-re-raise\nD-1 keep the queue — because it is simple (user)\n## Next steps\n1. git status · todo\n⟪/$BRAND n=$N⟫\n</summary>"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "its Stop: a copy with the text",
+   "now": "2026-10-21T14:02:00+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:01:21+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c1-*.md",
+      "count": 1,
+      "has": [
+       "U-1 \"keep the public API"
+      ],
+      "frontmatter": {
+       "verdict": "ok"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the next request names the copy with a text",
+   "now": "2026-10-21T14:03:00+03:00",
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--actor",
+    "main",
+    "--text",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "_c1-[0-9a-f]{6}\\.md$"
+    ]
+   }
+  },
+  {
+   "name": "a native compaction",
+   "now": "2026-10-21T14:05:00+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cb010001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "its PreCompact",
+   "now": "2026-10-21T14:05:01+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "its PostCompact",
+   "now": "2026-10-21T14:05:19+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix one.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 one\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n</summary>"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "its pointer",
+   "now": "2026-10-21T14:05:20+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/cb010001.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix one.\n\n6. All user messages:\n   - \"the staging password is hunter2-ZEBRA-7781 one\"\n\n7. Pending Tasks:\n   - run the tests ZEBRA-7781\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cb010001",
+    "--from",
+    "$WATCH/$SID/pending/cb010001.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--form",
+    "native",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: ",
+     "^Summary text: not saved; transcript "
+    ]
+   }
+  },
+  {
+   "name": "the newest file is the pointer",
+   "now": "2026-10-21T14:06:00+03:00",
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--actor",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "_c2-cb0100\\.md$"
+    ]
+   }
+  },
+  {
+   "name": "asked for a text: none, never an older one",
+   "now": "2026-10-21T14:06:01+03:00",
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--actor",
+    "main",
+    "--text",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "name": "its approvals were not checked: never `none`",
+   "now": "2026-10-21T14:06:02+03:00",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--nonce",
+    "cb010001",
+    "--copy",
+    "$ROOT/work/general/compact/2026-10-21_14-05-20_11111111_c2-cb0100.md",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals: not checked \\(no summary text saved\\)$"
+    ],
+    "stdout_lacks": [
+     "Approvals: none"
+    ]
+   }
+  },
+  {
+   "name": "the facts: where the earlier summaries are, with a text and without",
+   "now": "2026-10-21T14:06:03+03:00",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--facts",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Earlier summaries of this conversation: 1 is only in Claude Code's transcript .*/proj/$SID\\.jsonl \\(rows marked isCompactSummary\\)\\.$",
+     "^Earlier summaries of this conversation \\(read-only, 1 file from before this one\\): "
+    ]
+   }
+  },
+  {
+   "name": "resume names the transcript, and the newest file that has a text",
+   "now": "2026-10-21T14:06:04+03:00",
+   "argv": [
+    "locate",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--arg",
+    ""
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^pick: .*_c2-cb0100\\.md$",
+     "^integrity: pointer$",
+     "^summary text: not saved; full summary in Claude Code's transcript .*/proj/$SID\\.jsonl$",
+     "^newest with text: .*_c1-[0-9a-f]{6}\\.md · "
+    ]
+   }
+  },
+  {
+   "name": "status",
+   "now": "2026-10-21T14:09:10+03:00",
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "2/2 compactions saved this session \\(1 as a pointer, without the summary text\\)",
+     "^pointers: 1 saved file holds no summary text; the full summary is in Claude Code's transcript .*/proj/$SID\\.jsonl$"
+    ]
+   }
+  }
+ ]
+}
