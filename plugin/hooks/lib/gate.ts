@@ -45,9 +45,9 @@ export function still(s: LoadState, a: Since): boolean {
 /** `later`: ask again in a minute. `stop`: never (another conversation, a person, or a turn that took over). */
 export type Verdict = 'go' | 'later' | 'stop'
 
-/** A question or permission dialog of the session or of an agent of it is open, or text is in the prompt box (unreadable: taken for text). */
+/** A question or permission dialog of the session or of an agent of it is open (what an earlier load knew of them is not read yet: taken for open), or text is in the prompt box (unreadable: taken for text). */
 export function personAtWork(s: LoadState, draft: string | undefined): boolean {
-  return s.askOpen > 0 || s.auto.dialogs.size > 0 || draft === undefined || draft.trim() !== ''
+  return !s.auto.ready || s.askOpen > 0 || s.auto.dialogs.size > 0 || draft === undefined || draft.trim() !== ''
 }
 
 /** The gate, on what this load knows; synchronous, so nothing can change between its answer and the submit. */
@@ -55,6 +55,7 @@ export function gate(d: Deps, a: Auto, draft: string | undefined): Verdict {
   const s = d.state
   const resume = a.kind === 'resume'
   if (!still(s, a) || !sends(d) || (s.halt.active && !resume)) return 'stop'
+  if (s.auto.telling > 0) return 'later'
   // A pause's resume waits for a background turn's end, where any other submit gives way to it.
   if (userFirst(s)) return resume ? 'later' : 'stop'
   if (!a.inline && (isBusy(s) || s.timer !== undefined || s.ownCompact !== undefined || s.restart !== undefined)) return 'later'
@@ -111,7 +112,7 @@ export async function submitAuto(d: Deps, a: Auto, token: string, text: string):
     if (r?.r !== 'ok') v = r === undefined || r.r === 'open' ? 'later' : 'stop'
   }
   if (v === 'go') {
-    const at = await d.now()
+    const before = await d.now()
     v = await ask(d, a)
     // Between here and the submit nothing is awaited but `ask`'s own answer, so the gate is asked
     // once more, on this load's state alone, in the same step as the submit.
@@ -120,8 +121,12 @@ export async function submitAuto(d: Deps, a: Auto, token: string, text: string):
       submitPending(s, text, true)
       s.auto.submitting = a
       let ok = true
+      const going = d.submit(text)
+      // Read once it is on its way: the hour and the day count from no earlier than that, though the
+      // computer slept right before.
+      const at = d.now().catch(() => before)
       try {
-        await d.submit(text)
+        await going
       } catch {
         ok = false
       }
@@ -132,7 +137,7 @@ export async function submitAuto(d: Deps, a: Auto, token: string, text: string):
         v = gate(d, a, '')
       }
       if (ok || v === 'go') {
-        await told(d, { sid: a.sid, id: a.key, token, at, failed: ok ? 0 : 1 })
+        await told(d, { sid: a.sid, id: a.key, token, at: await at, failed: ok ? 0 : 1 })
         return ok ? 'submitted' : 'failed'
       }
     }

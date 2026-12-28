@@ -309,7 +309,7 @@ describe('BT-05 recorded helper replies', () => {
       for (const [n, [verb, args, real]] of steps.entries()) {
         const before = JSON.stringify(rec)
         // The one process that runs is the recorded calls' own; the transcript holds nothing.
-        const reply = autoStep(rec, verb, { ...(JSON.parse(args) as AutoArgs), alive: x => x.pid === '1', found: () => false })
+        const reply = autoStep(rec, verb, { ...(JSON.parse(args) as AutoArgs), alive: x => Number(x.pid) === 1, found: () => false })
         if (JSON.stringify(rec) !== before) rec.rev++
         expect([n, verb, args, JSON.parse(JSON.stringify({ ...reply, rec }))]).toEqual([n, verb, args, JSON.parse(real)])
       }

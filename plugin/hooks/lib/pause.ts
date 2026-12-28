@@ -15,7 +15,8 @@ import type { Auto, ContAfter, Sending } from './gate'
 import { ask, settleSent, sinceNow, still } from './gate'
 import { notHeld, sendContinue, skipRow } from './cont'
 import type { Op, Open, Rec } from './record'
-import { emptyRec, look, sends, step } from './record'
+import { ensureIdent } from './log'
+import { emptyRec, known, look, sends, step, whoAmI } from './record'
 
 const MINUTE_MS = 60000
 /** The timer's longest wait, and its next look while something holds the submit up. */
@@ -38,9 +39,13 @@ export type AutoState = {
   /** This load's copy of the record, and the generation its work now belongs to. */
   rec: Rec
   gen: number
+  /** The record could not be read at the last turn's start: its generation is asked at the next answer. */
+  genAsk: boolean
   /** The steps this load asked for, one after another; a person's act that could not be told yet. */
   steps: Promise<unknown>
-  untold: { sid: string; args: Record<string, unknown> } | undefined
+  untold: { sid: string; args: Record<string, unknown> }[]
+  /** Acts on their way to the record (`tellPerson`): until it has them, nothing goes out here either. */
+  telling: number
   /** Submits whose time the record does not have yet. */
   unsettled: Sending[]
   /** Bumped synchronously at every session end, and at every message or Esc of the person's (`Since`). */
@@ -52,8 +57,9 @@ export type AutoState = {
   /** What of it was read back after a reload and has shown no sign of life since: dialogs, and the main turn (when it was read back). */
   restored: Set<string>
   restoredTurn: number | undefined
-  /** What the record was last told is open here. */
+  /** What the record was last told is open here (`?`: it gave no answer), and when. */
   told: string
+  toldAt: number
   /** What the last main compaction's summary leaves to do (lane.ts `laneLeft`), until the next main turn starts. */
   lane: { finished: boolean; free: boolean } | undefined
   /** The last main turn that was not a handoff turn of the plugin's ended on a question to the user. */
@@ -77,16 +83,17 @@ export type AutoState = {
   wait: { cancel: () => void } | undefined
   tick: number
   notBefore: number
-  /** When what waits was last noted as looked at. */
+  /** When what waits was last noted as looked at, and the timer's last look. */
   seenAt: number
+  looked: number
 }
 
 export function newAuto(): AutoState {
   return {
-    sid: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, steps: Promise.resolve(), untold: undefined, unsettled: [],
-    session: 0, person: 0, dialogs: new Set(), calls: new Map(), restored: new Set(), restoredTurn: undefined, told: '', lane: undefined, asks: false,
+    sid: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, steps: Promise.resolve(), untold: [], telling: 0, unsettled: [],
+    session: 0, person: 0, dialogs: new Set(), calls: new Map(), restored: new Set(), restoredTurn: undefined, told: '', toldAt: 0, lane: undefined, asks: false,
     noted: false, turns: 0, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, local: undefined, wait: undefined,
-    tick: 0, notBefore: 0, seenAt: 0,
+    tick: 0, notBefore: 0, seenAt: 0, looked: 0,
   }
 }
 
@@ -119,30 +126,38 @@ export function personActs(s: LoadState): void {
  */
 export async function tellPerson(d: Deps, how: 'message' | 'esc'): Promise<void> {
   const s = d.state
+  s.auto.telling++
   try {
     const sid = await d.sessionId()
+    const at = await d.now()
     // A load that sends nothing by itself tells only a record that is there.
     if (!sends(d) && (await look(d, sid)) === 'missing') return
-    await step(d, sid, 'interrupt', () => ({ how, own: s.headless ? 0 : 1 }))
+    await step(d, sid, 'interrupt', () => ({ how, at, own: s.headless ? 0 : 1 }))
   } catch {
     // no session id: there is no record to tell
+  } finally {
+    s.auto.telling--
   }
 }
 
-/** The session ended (`/clear` too): nothing of it reaches the next conversation. Synchronous. */
+/** The session ended (`/clear` too): nothing of it reaches the next conversation, and no turn of it runs any more. Synchronous. */
 export function sessionEnds(s: LoadState): void {
+  s.mainTurnRunning = false
   s.auto.session++
   s.auto.sid = undefined
   s.auto.ready = false
   s.auto.next = undefined
   s.auto.local = undefined
+  s.auto.dialogs.clear()
+  s.auto.restored.clear()
   stopWait(s)
 }
 
 /** Its record at any end but `other` (the next process goes on with the work then). */
 export async function tellEnd(d: Deps, sid: string, reason: string | undefined): Promise<void> {
   if (reason === 'other' || (d.state.headless && reason !== 'clear')) return
-  await step(d, sid, 'interrupt', () => ({ how: reason === 'clear' ? 'clear' : 'exit' }))
+  const at = await d.now()
+  await step(d, sid, 'interrupt', () => ({ how: reason === 'clear' ? 'clear' : 'exit', at }))
 }
 
 export function stopWait(s: LoadState): void {
@@ -190,13 +205,13 @@ function quietOr(open: Open): string {
   return open.turn === 0 && open.dialogs.length === 0 ? '' : JSON.stringify(open)
 }
 
-/** A turn or a dialog opened or closed: the record knows while something waits in it. */
+/** A turn or a dialog opened or closed: the record knows of a dialog always (a reload would forget it), of a turn while something waits. */
 export function noteOpen(d: Deps): void {
   void tellOpen(d).catch(() => undefined)
 }
 
-/** `left`: why what waits would send nothing, as this load reads it now (a new load has no summary). */
-export async function tellOpen(d: Deps, withLeft = false): Promise<void> {
+/** `withLeft`: also why what waits would send nothing, as this load reads it now (a new load has no summary); `again`: though nothing changed. */
+export async function tellOpen(d: Deps, withLeft = false, again = false): Promise<void> {
   const s = d.state
   const { sid, rec } = s.auto
   if (sid === undefined || s.headless) return
@@ -205,10 +220,13 @@ export async function tellOpen(d: Deps, withLeft = false): Promise<void> {
   const left = nothingLeft(s) ?? null
   const mine = rec.op !== null && rec.owner?.load === s.loadId
   const news = withLeft && mine && rec.op?.left !== left
-  // With nothing waiting it is not told, but what was told before is taken back.
-  if (!news && (now === s.auto.told || (now !== '' && rec.op === null))) return
+  // With nothing waiting a turn alone is not told, but what was told before is taken back.
+  const turnOnly = now !== '' && open.dialogs.length === 0 && !s.auto.told.includes('"dialogs":["')
+  if (!news && !again && (now === s.auto.told || (turnOnly && rec.op === null))) return
   s.auto.told = now
+  s.auto.toldAt = await d.now()
   if ((await step(d, sid, 'open', () => ({ open, ...(news ? { left } : {}) }))) === undefined) s.auto.told = '?'
+  if (s.auto.told !== '' && s.auto.wait === undefined) await arm(d, PAUSE_TICK_MS)
 }
 
 /** A main turn that is not one of ours starts: a continue that waited gives way, and the work in the record is this load's now. */
@@ -245,23 +263,30 @@ export function mainAlive(s: LoadState): void {
 
 // ---- the timer
 
-/** Looks again when what waits is due, at most a minute from now; no timer when nothing waits. */
-export async function arm(d: Deps): Promise<void> {
+/** Looks again when what waits is due, at most a minute from now; no timer when nothing waits and nothing is to be found out. `least`: not before that. */
+export async function arm(d: Deps, least = 0): Promise<void> {
   const s = d.state
   stopWait(s)
   const a = s.auto
   const n = a.tick
-  if (a.sid === undefined || !sends(d)) return
+  if ((a.sid === undefined && a.untold.length === 0) || !sends(d)) return
   const due = a.rec.op !== null ? a.rec.op.due : a.local?.due
-  if (due === undefined && a.unsettled.length === 0) return
+  if (due === undefined && !toSettle(s)) return
   let ms = PAUSE_TICK_MS
   try {
-    ms = Math.max(due ?? 0, a.notBefore) - (await d.now())
+    const now = await d.now()
+    a.looked = now
+    if (due !== undefined) ms = Math.max(due, a.notBefore) - now
   } catch {
     // the clock could not be read: a minute
   }
   if (a.tick !== n) return
-  again(d, n, Math.min(Math.max(ms, 0), PAUSE_TICK_MS))
+  again(d, n, Math.min(Math.max(ms, least), PAUSE_TICK_MS))
+}
+
+/** Something this load has to find out or to tell though nothing waits: another process may wait for it. */
+function toSettle(s: LoadState): boolean {
+  return s.auto.untold.length > 0 || s.auto.unsettled.length > 0 || s.auto.restored.size > 0 || s.auto.restoredTurn !== undefined || s.auto.told !== ''
 }
 
 function again(d: Deps, n: number, ms: number): void {
@@ -285,16 +310,29 @@ async function onTick(d: Deps, n: number): Promise<number> {
   const s = d.state
   const a = s.auto
   const sid = a.sid
-  if (sid === undefined || (await look(d, sid)) === 'failed' || a.tick !== n) return PAUSE_TICK_MS
+  const start = await d.now()
+  // The computer slept: the other processes on the session get their turn to say what is open there.
+  if (start - a.looked > 5 * PAUSE_TICK_MS) a.notBefore = Math.max(a.notBefore, start + 2 * PAUSE_TICK_MS)
+  a.looked = start
+  if (a.untold.length > 0) await step(d, '', 'none')
+  if (a.tick !== n) return PAUSE_TICK_MS
+  if (sid === undefined) {
+    if (a.untold.length === 0) stopWait(s)
+    return PAUSE_TICK_MS
+  }
+  if ((await look(d, sid)) === 'failed' || a.tick !== n) return PAUSE_TICK_MS
   if (a.flight !== undefined) return PAUSE_TICK_MS
   await settleSent(d)
   const now = await d.now()
+  await checkRestored(d, now)
+  // What is open here is told again now and then: what nobody confirms holds up no other process for ever.
+  if (a.told !== '' && now - a.toldAt >= SEEN_MS) await tellOpen(d, false, true)
   if (a.tick !== n) return PAUSE_TICK_MS
   const op = a.rec.op
   if (op !== null && a.local?.a.key === op.id) a.local = undefined
   if (op === null) {
     if (a.local === undefined) {
-      if (a.unsettled.length === 0) stopWait(s)
+      if (!toSettle(s)) stopWait(s)
       return PAUSE_TICK_MS
     }
     if (now < a.local.due) return Math.min(a.local.due - now, PAUSE_TICK_MS)
@@ -359,13 +397,11 @@ export async function holdContinue(d: Deps, a: Auto, due?: number): Promise<void
   const s = d.state
   if (!still(s, a)) return
   const at = due ?? (await d.now())
-  if (s.auto.rec.op?.id !== a.key) {
-    const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: a.kind, after: a.after ?? null, gen: s.auto.gen, due: at, open: openNow(s) }))
-    if (!still(s, a)) return
-    if (r === undefined) s.auto.local = { a, due: at }
-    else if (r.r !== 'ok') return notHeld(d, a, r.r)
-    else s.auto.told = quietOr(openNow(s))
-  }
+  const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: a.kind, after: a.after ?? null, gen: s.auto.gen, due: at, open: openNow(s), left: nothingLeft(s) ?? null }))
+  if (!still(s, a)) return
+  if (r === undefined) s.auto.local = { a, due: at }
+  else if (r.r !== 'ok') return notHeld(d, a, r.r)
+  else s.auto.told = quietOr(openNow(s))
   if (due === undefined) s.auto.notBefore = at + PAUSE_TICK_MS
   await arm(d)
 }
@@ -381,10 +417,9 @@ async function adopt(d: Deps, sid: string, take: boolean, more: Record<string, u
   const s = d.state
   const r = await step(d, sid, 'adopt', () => ({ take: take ? 1 : 0, ...more }))
   if (r === undefined) return false
-  if (r.r !== 'ok' && r.r !== 'old') return true
+  if (r.r === 'other') return true
   const now = await d.now()
   if (s.auto.sid !== sid) return true
-  s.auto.gen = r.rec.gen
   s.auto.noted ||= r.rec.noted === 1
   s.auto.notBefore = now + PAUSE_TICK_MS
   s.auto.seenAt = now
@@ -397,7 +432,7 @@ async function adopt(d: Deps, sid: string, take: boolean, more: Record<string, u
     s.auto.dialogs.add(x)
     s.auto.restored.add(x)
   }
-  if (r.rec.op !== null) s.auto.told = quietOr(openNow(s))
+  s.auto.told = quietOr(r.open ?? { turn: 0, dialogs: [] })
   return true
 }
 
@@ -412,12 +447,21 @@ export async function loadAuto(d: Deps, sid: string, legacy: () => Promise<Recor
   const s = d.state
   const l = await look(d, sid)
   if (l === 'failed') return false
-  s.auto.gen = s.auto.rec.gen
+  known(s)
   s.auto.noted = s.auto.rec.noted === 1
   const old = l === 'missing' ? await legacy() : undefined
   const { op, halt } = s.auto.rec
-  if (sends(d) && (old !== undefined || op !== null || halt !== null)) {
+  if (Object.keys(s.auto.rec.open).length > 0) {
+    // The record names what is open by the process. With no answer of the helper this one has no name: it is asked again.
+    await ensureIdent(d, sid)
+    if (s.ident?.watch === undefined) return false
+  }
+  const mine = whoAmI(s)
+  // A dialog open in this process before a reload is open still.
+  const kept = Object.values(s.auto.rec.open).some(x => x.pid === mine.pid && x.start === mine.start)
+  if (sends(d) && (old !== undefined || op !== null || halt !== null || kept)) {
     if (!(await adopt(d, sid, true, old !== undefined ? { import: old } : {}))) return false
+    known(s)
   }
   await arm(d)
   return true

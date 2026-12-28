@@ -68,8 +68,8 @@ function startAuto(d: Deps, sid: string, first: Promise<void> = Promise.resolve(
   const s = d.state
   if (s.auto.sid !== sid) {
     // A person's act in the old session is still told, and so are its submits.
-    const { session, person, steps, untold, unsettled, dialogs, calls } = s.auto
-    Object.assign(s.auto, newAuto(), { sid, session, person, steps, untold, unsettled, dialogs, calls })
+    const { session, person, steps, untold, telling, unsettled, dialogs, calls } = s.auto
+    Object.assign(s.auto, newAuto(), { sid, session, person, steps, untold, telling, unsettled, dialogs, calls })
     s.halt = { active: false, reason: null }
   }
   const own = s.auto.session
@@ -160,6 +160,7 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   s.auto.turn = ours && cont ? { calls: 0 } : undefined
   s.auto.lane = undefined
   s.auto.next = undefined
+  s.auto.local = undefined
   // A turn took over; an in-flight respawn is cancelled first.
   if (s.restart !== undefined) await restartInterrupt(d)
   await ensureIdent(d, await d.sessionId())
@@ -167,8 +168,9 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   // A new session id in a headless load (after a `/clear`): its own `headless` row.
   if (s.headless && s.headlessSid !== sid) await markHeadless(d, sid, 'same-load')
   // This turn's work belongs to the generation of now: a person's act in another load since is known.
-  await look(d, sid)
-  s.auto.gen = s.auto.rec.gen
+  // One that cannot be read now is judged when it can (record.ts `known`).
+  s.auto.genAsk = (await look(d, sid)) === 'failed'
+  if (!s.auto.genAsk) s.auto.gen = s.auto.rec.gen
   s.auto.turns++
   s.turnSeq++
   s.turnId = turnId
@@ -248,8 +250,6 @@ export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): 
   s.auto.lane = undefined
   s.auto.asks = false
   s.auto.noted = false
-  s.auto.dialogs.clear()
-  s.auto.restored.clear()
   // SessionEnd `other` keeps the idle record for the next process, the one a warming gap holds too.
   await stopKeepWarm(d, 'session-end', false, reason === 'other')
   s.bgTasks = undefined

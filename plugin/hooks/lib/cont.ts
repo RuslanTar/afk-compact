@@ -11,8 +11,8 @@ import { helperMissing, log } from './log'
 import { randomHex } from './nonce'
 import { claimedElsewhere, continueBlock, logOutcome } from './resume'
 import { submitDropped } from './idle'
-import { holdContinue, nothingLeft } from './pause'
-import { HOUR_MS, inHour, look, step } from './record'
+import { holdContinue, nothingLeft, openNow } from './pause'
+import { HOUR_MS, inHour, look, sends, step } from './record'
 
 /**
  * The continue text's fixed line (the resume block follows when the measure requires it). Its
@@ -232,7 +232,8 @@ async function send(d: Deps, a: Auto, withBlock: boolean): Promise<Sent> {
     await release(d, a, place.token, true)
     return stopped(d, a)
   }
-  let text = continueLine(d.name, a.after, a.key)
+  // A load that did not see the compaction's end cannot say that there was one.
+  let text = continueLine(d.name, a.inline === true || s.auto.lane !== undefined ? a.after : a.after === 'pause' ? 'pause' : 'handoff', a.key)
   /** Where this continue leaves the pending block (`resume`). */
   let resume = ''
   // Another channel may have taken it meanwhile.
@@ -297,6 +298,7 @@ async function sameSession(d: Deps, a: Auto): Promise<boolean> {
 
 /** The row of a continue that may not wait in the record: a person acted, a pause is on, or the session's work goes on elsewhere (autorec.pm `pend`). */
 export async function notHeld(d: Deps, a: Auto, r: string): Promise<void> {
+  if (r === 'paused') return log(d, a.sid, 'continue_capped', { continues_last_hour: await continuesLastHour(d) })
   const result = r === 'halted' ? `halt:${d.state.halt.reason ?? 'unknown'}` : r === 'taken' ? 'skipped:taken' : 'skipped:user-first'
   await log(d, a.sid, 'continue', { result, continues_last_hour: null, ...(a.after !== undefined ? { after: a.after } : {}), op: a.key })
 }
@@ -320,6 +322,28 @@ export async function submitContinue(d: Deps, sid: string, nonce: string): Promi
   if ((await sendContinue(d, a, false)) === 'later') await holdContinue(d, a)
 }
 
+/** How long after its compaction began a continue goes out that the load did not come to: it ended, or was reloaded, during it. */
+const EARLY_MS = 10 * 60000
+
+/**
+ * The continue of a compaction about to begin, in the record already: should this load end or be
+ * reloaded before the compaction's end, the session's next one still sends it. False: the record
+ * does not hold it.
+ */
+export async function pendEarly(d: Deps, a: Auto): Promise<boolean> {
+  const s = d.state
+  // A restart carries the continue by itself (restart.ts).
+  if (!sends(d) || s.halt.active || s.ident?.restart === 'on') return false
+  const due = (await d.now()) + EARLY_MS
+  const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: 'continue', after: a.after ?? null, gen: s.auto.gen, due, open: openNow(s), left: null, early: 1 }))
+  return r?.r === 'ok'
+}
+
+/** That continue is not due after all. */
+export async function dropEarly(d: Deps, a: Auto): Promise<void> {
+  if (d.state.auto.rec.op?.id === a.key) await step(d, a.sid, 'settle', () => ({ id: a.key }))
+}
+
 /**
  * After a planned compaction (a nudge drove it, or the turn-end target did): one continue
  * (`LoadState.auto.next`), not in halt mode, not when nothing is left to do (pause.ts
@@ -339,7 +363,10 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
   await look(d, sid)
   if (s.halt.active) return log(d, sid, 'continue', { result: `halt:${s.halt.reason ?? 'unknown'}`, continues_last_hour: null })
   const left = nothingLeft(s)
-  if (left !== undefined) return skipRow(d, a, left)
+  if (left !== undefined) {
+    await dropEarly(d, a)
+    return skipRow(d, a, left)
+  }
   if (d.cfg.max_auto_continues_per_hour === 0) return log(d, sid, 'continue', { result: 'skipped:disabled', continues_last_hour: null })
   // The nudge already called a capped cycle a last cycle (lastCycleOf); `paused` here is the backstop.
   if ((await sendContinue(d, a)) === 'later') await holdContinue(d, a)

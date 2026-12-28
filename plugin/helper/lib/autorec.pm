@@ -7,6 +7,7 @@ package autorec;
 # The record (times in ms; flags 0 or 1):
 #   v, rev    the form, and a count of the writes
 #   gen       raised by every message, Esc and /clear of a person: work due before it is void
+#   acted     when the person last did so: a load that could not read the record at its turn's start asks by it
 #   owner     {load, pid, start} of the load whose timer runs `op`
 #   op        the one automatic submit under way: {id, kind, after, gen, state, due, seen, left,
 #             retry, token, by, at}. kind: continue, digest or resume (a pause's end). state:
@@ -20,7 +21,8 @@ package autorec;
 #             was allowed and its end is not known yet; it counts until it is. day: counts toward
 #             the day's resumes. kind handoff counts toward nothing here.
 #   floor     a person's message in a pause clears the hour's count: sends up to here do not count
-#   open      {load => {pid, start, turn, dialogs}}: what is open in the loads, while something waits
+#   open      {load => {pid, start, turn, dialogs, at}}: the dialogs open in the loads, and while something
+#             waits their running turns, as last told `at` (again every 10 minutes while it is so)
 use strict;
 use warnings;
 use utf8;
@@ -32,9 +34,11 @@ our $DAY = 24 * $HOUR;
 our @WAITS = (900_000, $HOUR, 4 * $HOUR);
 # A record this far past its last look, of a process that is gone: a person opened an old session.
 our $OLD = $HOUR;
+# What a load told to be open this long ago and not since: it is gone, though its process may run.
+our $STALE = 1_800_000;
 
 sub fresh {
-    return { v => 1, rev => 0, gen => 0, owner => undef, op => undef, halt => undef, nonok => 0, refills => [], noted => 0,
+    return { v => 1, rev => 0, gen => 0, acted => 0, owner => undef, op => undef, halt => undef, nonok => 0, refills => [], noted => 0,
              sends => [], floor => 0, open => {} };
 }
 
@@ -144,11 +148,15 @@ sub apply {
         # a load that does not hold the record any more just goes
         return { r => 'other' } if $how eq 'exit' && !$end;
         $r->{gen}++;
+        # Told late (the helper gave no answer before), it may come after what a person did later in another
+        # load: that is over this load's work too.
+        my $late = $r->{acted} > $o->{at} ? 1 : 0;
+        $r->{acted} = $o->{at} unless $late;
         cancel($r);
         if ($end) { @$r{qw(owner halt nonok refills noted)} = (undef, undef, 0, [], 0) }
         elsif ($r->{halt}) { $r->{halt}{held} = 1 }
         $r->{owner} = $me if $how eq 'message' && $o->{own};
-        return { r => 'ok' };
+        return { r => $late ? 'late' : 'ok' };
     }
     if ($verb eq 'lift') {
         return { r => 'none' } unless $r->{halt};
@@ -164,9 +172,8 @@ sub apply {
             pause($r, $h, $o) if $h;
         }
         my $was = $r->{owner};
-        return { r => 'mine' } if $mine;
         my $reload = $was && same($was, $me) ? 1 : 0;
-        return { r => 'other' } if $was && !$reload && !$o->{take} && $o->{alive}->($was);
+        return { r => 'other' } if $was && !$mine && !$reload && !$o->{take} && $o->{alive}->($was);
         # What was open in this process under an earlier load still is.
         my %kept;
         for my $l (keys %{ $r->{open} }) {
@@ -177,9 +184,10 @@ sub apply {
             delete $r->{open}{$l} if $l ne $me->{load};
         }
         my $open = { turn => $kept{turn} ? 1 : 0, dialogs => [sort keys %{ $kept{dialogs} || {} }] };
-        opened($r, $me, $open) if $r->{op};
+        opened($r, $me, $open, $now);
+        return { r => 'mine', open => $open } if $mine;
         $r->{owner} = $me if $op || $r->{halt};
-        if ($op && !$reload && $op->{state} eq 'pending' && $now - ($op->{due} > $op->{seen} ? $op->{due} : $op->{seen}) > $OLD
+        if ($op && !$reload && $o->{take} && $op->{state} eq 'pending' && $now - ($op->{due} > $op->{seen} ? $op->{due} : $op->{seen}) > $OLD
             && !($was && $o->{alive}->($was))) {
             $r->{op} = undef;
             ended($r) if $r->{halt};
@@ -194,11 +202,11 @@ sub apply {
             if ($op->{kind} ne 'resume') { $r->{op} = undef }
             else { waiting($op) }
         }
-        opened($r, $me, $o->{open});
+        opened($r, $me, $o->{open}, $now);
         return { r => 'ok' };
     }
     if ($verb eq 'open') {
-        opened($r, $me, $o->{open});
+        opened($r, $me, $o->{open}, $now);
         $op->{left} = $o->{left} if $op && $mine && exists $o->{left};
         return { r => 'ok' };
     }
@@ -218,9 +226,12 @@ sub apply {
         return { r => 'stale' } if $o->{gen} != $r->{gen};
         return { r => 'halted' } if $r->{halt};
         return { r => 'taken' } if $op && ($op->{state} ne 'pending' || !$mine);
+        # A full hour is the same pause however it is found: a dialog open just now does not get around it.
+        # (`early`: before its compaction, in case this load does not see the end of it. The hour is asked after.)
+        return pause($r, { reason => 'cap', left => $o->{left} }, $o) if !$o->{early} && room($r, $now, $o->{max}) > $now;
         $r->{op} = newop($r, $o, kind => $o->{kind}, id => $o->{id}, after => $o->{after}, due => $o->{due});
         $r->{owner} = $me;
-        opened($r, $me, $o->{open});
+        opened($r, $me, $o->{open}, $now);
         return { r => 'ok' };
     }
     if ($verb eq 'reserve') {
@@ -443,9 +454,9 @@ sub due {
 sub same { my ($x, $y) = @_; return $x->{pid} ne '' && $x->{pid} eq $y->{pid} && $x->{start} eq $y->{start} ? 1 : 0 }
 
 sub opened {
-    my ($r, $me, $x) = @_;
+    my ($r, $me, $x, $now) = @_;
     return unless $x;
-    if ($x->{turn} || @{ $x->{dialogs} }) { $r->{open}{ $me->{load} } = { pid => $me->{pid}, start => $me->{start}, turn => $x->{turn} ? 1 : 0, dialogs => $x->{dialogs} } }
+    if ($x->{turn} || @{ $x->{dialogs} }) { $r->{open}{ $me->{load} } = { pid => $me->{pid}, start => $me->{start}, turn => $x->{turn} ? 1 : 0, dialogs => $x->{dialogs}, at => $now } }
     else { delete $r->{open}{ $me->{load} } }
 }
 
@@ -455,7 +466,8 @@ sub elsewhere {
     my $n = 0;
     for my $l (keys %{ $r->{open} }) {
         next if $l eq $o->{load};
-        if (!same($r->{open}{$l}, $o) && $o->{alive}->($r->{open}{$l})) { $n++ }
+        my $x = $r->{open}{$l};
+        if ($o->{now} - $x->{at} < $STALE && !same($x, $o) && $o->{alive}->($x)) { $n++ }
         else { delete $r->{open}{$l} }
     }
     return $n;

@@ -8,7 +8,7 @@ import type { Deps, OwnCompact } from './deps'
 import type { ResumePref } from './compact'
 import { afterStep, cacheRows, dispatchExists, guarded, mainText, stepFailedLine, writeDispatch } from './compact'
 import { effective } from './config'
-import { autoContinue, countCompaction, lastCycleEnd, newContinue, setNoted, thrashCheck } from './cont'
+import { autoContinue, countCompaction, dropEarly, lastCycleEnd, newContinue, pendEarly, setNoted, thrashCheck } from './cont'
 import { armDigest } from './digest'
 import type { HandoffTurn } from './handoff-turn'
 import { compactsAfter, endHandoffTurn, haltWins, isHalt, openAndSubmit, planHandoff, planPrecompact, skipped } from './handoff-turn'
@@ -21,10 +21,10 @@ import { compactOff, log, markHeadless, skipClass } from './log'
 import { ownReadings, planShares, recordDeltas, usageFields } from './limits'
 import type { Limit } from './limits'
 import { askLine, turnQuestion } from './question'
-import type { ContAfter, Since } from './gate'
+import type { Auto, ContAfter, Since } from './gate'
 import { sinceNow, still } from './gate'
 import { drawNonce, randomHex } from './nonce'
-import { CONT_IDLE_CALLS, PAUSE_TICK_MS, holdContinue, personActs, tellOpen, tellPerson } from './pause'
+import { CONT_IDLE_CALLS, PAUSE_TICK_MS, holdContinue, tellOpen } from './pause'
 import { look } from './record'
 import { armOwed, settleOwed, undeliveredCheck } from './resume'
 import { restartMoment } from './restart'
@@ -35,7 +35,8 @@ export function endsWithQuestion(answer: string): boolean {
   return askLine(answer.split('\n').map(l => l.trim())) >= 0
 }
 
-export type TurnEnd = { reason: string; answer: string }
+/** `since`: the conversation and the person's last act when the turn ended; `told`: the record is told of an Esc (`tellPerson`). */
+export type TurnEnd = { reason: string; answer: string; since: Since; told: Promise<void> | undefined }
 
 /** What one plugin compaction is exempt from, and the handoff turn it follows. */
 export type BoundaryOpts = {
@@ -103,9 +104,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   const ht = s.handoffTurn?.phase === 'running' ? s.handoffTurn : undefined
   if (!ht) s.auto.asks = s.lastTurnAsksUser
   s.auto.dialogs.delete('main')
-  // Esc: the person is there, so nothing that was due before goes out over them.
-  if (t.reason === 'aborted') personActs(s)
-  const since = sinceNow(s)
+  const since = t.since
   const led = ht?.interjected === true
   const idleCont = s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS
   s.auto.turn = undefined
@@ -120,7 +119,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   await armKeepWarm(d, sid, endAt)
   // A pause outlasts a turn no person started; their Esc in one ends its pending resume.
   await look(d, sid)
-  if (t.reason === 'aborted') await tellPerson(d, 'esc')
+  await t.told
   await tellOpen(d, true)
   // This turn had a result that a handoff turn only noted in view: it is acted on.
   if (!ht && s.auto.noted && t.reason === 'answer') {
@@ -171,7 +170,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
     }
     const h = await planHandoff(d, sid, last, eff, tokens)
     if (h) {
-      startHandoffTimer(d, sid, h)
+      startHandoffTimer(d, sid, h, since)
       return
     }
     exemptHalt = compactsAfter(last)
@@ -197,7 +196,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   if (!s.nudgedThisTurn && last === null && !s.halt.active && !s.headless) {
     const p = await planPrecompact(d, sid, eff, tokens)
     if (p) {
-      startHandoffTimer(d, sid, p)
+      startHandoffTimer(d, sid, p, since)
       return
     }
   }
@@ -235,10 +234,10 @@ const HELD_MAX = 10
  * `turn.start` first cancels the timer (alive.ts). If it cannot start, a `cap` or
  * `continue-off` cycle gets its normal compaction now, with the full text.
  */
-function startHandoffTimer(d: Deps, sid: string, h: HandoffTurn, delay = d.cfg.boundary_delay_ms): void {
+function startHandoffTimer(d: Deps, sid: string, h: HandoffTurn, since: Since, delay = d.cfg.boundary_delay_ms): void {
   const s = d.state
   s.handoffTurn = h
-  h.since ??= sinceNow(s)
+  h.since = since
   s.timer?.cancel()
   s.timer = d.after(delay, () => {
     s.timer = undefined
@@ -250,7 +249,7 @@ function startHandoffTimer(d: Deps, sid: string, h: HandoffTurn, delay = d.cfg.b
         // goes on without its handoff turn, with the compaction that has the full text.
         h.held = (h.held ?? 0) + 1
         if (h.held < HELD_MAX) {
-          if (s.handoffTurn === h && !s.mainTurnRunning) startHandoffTimer(d, sid, h, PAUSE_TICK_MS)
+          if (s.handoffTurn === h && !s.mainTurnRunning) startHandoffTimer(d, sid, h, since, PAUSE_TICK_MS)
           return
         }
         await skipped(d, sid, 'person', h.ht, h.reason)
@@ -259,8 +258,8 @@ function startHandoffTimer(d: Deps, sid: string, h: HandoffTurn, delay = d.cfg.b
         // cancels the handoff turn; a prompt dropped on its way in (now, or already while the
         // close above ran) lets the delay run again.
         if (s.handoffTurn === h && h.phase === 'delay' && !s.mainTurnRunning) {
-          if (s.foreignPrompts > 0) s.afterForeign = () => startHandoffTimer(d, sid, h)
-          else startHandoffTimer(d, sid, h)
+          if (s.foreignPrompts > 0) s.afterForeign = () => startHandoffTimer(d, sid, h, since)
+          else startHandoffTimer(d, sid, h, since)
         }
         return
       }
@@ -268,8 +267,8 @@ function startHandoffTimer(d: Deps, sid: string, h: HandoffTurn, delay = d.cfg.b
       // The turn cannot start: a last cycle for `cap`/`continue-off` and a pre-compaction turn
       // get their normal compaction now, with the full text.
       if (isHalt(h.reason)) {
-        if (compactsAfter(haltWins(d, h.reason))) await boundary(d, { exemptHalt: true, ...(h.since ? { since: h.since } : {}) })
-      } else if (h.reason === 'precompact') await boundary(d, h.since ? { since: h.since } : {})
+        if (compactsAfter(haltWins(d, h.reason))) await boundary(d, { exemptHalt: true, since })
+      } else if (h.reason === 'precompact') await boundary(d, { since })
     })().catch(() => undefined)
   })
 }
@@ -408,11 +407,12 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
   const eff = await effective(d, sid)
   if (eff.disabled) return { ran: false, why: 'small-window' }
   const now = await d.now()
-  const turn0 = s.turnSeq
   if (!ah && !idle && s.lastPluginCompactAt !== undefined && now - s.lastPluginCompactAt < d.cfg.cooldown_ms) return { ran: false, why: 'cooldown' }
   const tokens = (await d.usage()).tokens
   if (!ah && !idle && (tokens === undefined || tokens < eff.target)) return { ran: false, why: 'small' }
   s.busy = true
+  /** This compaction's continue, while the record holds it ahead of the compaction's end (`pendEarly`). */
+  let early: Auto | undefined
   try {
     let nonce: string
     let text: string
@@ -489,6 +489,11 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     // native compaction that started during the write: the rerun after its end reuses this
     // record (`prepared`), so a skipped native one leaves no orphan and no second record.
     const withRecord: BoundaryOpts = { ...opts, prepared: { nonce, text, pref, ...(prodConsent !== undefined ? { prodConsent } : {}) } }
+    const goesOn = !idle && !opts.exemptHalt && (s.resumeAfter || !opts.led) && d.cfg.max_auto_continues_per_hour > 0
+    if (goesOn) {
+      const a: Auto = { ...newContinue(s, sid, 'c-' + nonce, s.resumeAfter ? undefined : 'planned'), ...since }
+      if (await pendEarly(d, a)) early = a
+    }
     // The text above is this conversation's alone: the session's id and its record are read last.
     const theirs = await personFirst(d, sid, since)
     const late = nativeCheck(d, withRecord)
@@ -512,6 +517,9 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     // Our own session.compact hook does not run for this call, so the block is built only after it
     // resolved, while the next turn may already start: a prompt.context call then waits for it.
     const owed = armOwed(s, sid, nonce)
+    // A background result's turn that ran while this was prepared is compacted too: it is over, and
+    // nothing else goes on with the work.
+    const turn0 = s.turnSeq
     try {
       let r
       try {
@@ -546,13 +554,18 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     })
     // Like Claude Code's own idle compaction, the plugin's sends nothing after it: the resume
     // block waits for the next turn (a background result or the person's return).
-    if (!idle && !restarting) await guarded(d, sid, 'continue', () => autoContinue(d, sid))
+    if (!idle && !restarting) {
+      if (s.auto.next !== undefined) early = undefined
+      await guarded(d, sid, 'continue', () => autoContinue(d, sid))
+    }
     // The block not carried by a continue waits for prompt.context; the cap may have entered halt.
     if (s.pending && s.pending.nonce === nonce) s.pending.outcome.halt = s.halt.active
     // A pause's pending resume reads what this compaction's summary leaves to do.
     await tellOpen(d, true)
     return { ran: true, ok: true }
   } finally {
+    // The compaction did not come about, or nothing goes on after it.
+    if (early !== undefined) await dropEarly(d, early).catch(() => undefined)
     s.busy = false
   }
 }

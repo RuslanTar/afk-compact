@@ -1,0 +1,602 @@
+// The plugin more than once on one session: a small engine for tests that need two Claude Code
+// processes (or a reload) and every order of their calls. The kit runs one load of the plugin; here
+// `register` is called for each load with an engine of this file's own. Every `$` call is a promise
+// that `step` settles, one at a time, in call order or as `pick` says, so a test (two-loads.test.ts)
+// can stop between any two of them, and a drawn order (random-loads.test.ts) meets them all.
+// The files and the helper are one World's; the clock is `t`. What the plugin must never do is
+// checked at the moment it does it (`broken`).
+import { expect, test } from 'claude-code/testing'
+import { register } from '../../hooks/register'
+import type { Op, Rec } from '../../hooks/lib/record'
+import { BRAND } from './_gen/brand.gen'
+import { HOME, KEPT, SID_A, T0, WATCH, World, markerNonce } from './harness.test'
+
+export const MIN = 60000
+export const HOUR = 60 * MIN
+export const PUBLISHED = HOME + '/.claude/handoffs/r/LAB-42/2026-10-21_14-09-00_5e55a001_handoff.md'
+export const RECEIPT = 'Wrote handoff to: ' + PUBLISHED
+export const WORK = 'Status: working\nStep 1: `bin/test`\nGate: none\n## Next steps\n1. run `bin/test` · todo\n'
+
+type E = Record<string, unknown>
+type Next = (e: E) => Promise<E>
+type Handler = ($: unknown, e: E, next: Next) => Promise<E>
+type Allowed = { id: string; kind: string; sid: string; seq: number; day: boolean }
+
+/** One load of the plugin in a process. */
+export type Load = {
+  p: Proc
+  dead: boolean
+  gone: Promise<void>
+  end: () => void
+  hooks: Map<string, { run: Handler; rescue: Handler | undefined }>
+  /** The last yes the record gave it, until it submits; when it last heard of the record, by session. */
+  allowed: Allowed | undefined
+  heard: Map<string, number>
+}
+/** `begun`: the plugin was told of its start; `started`: its hooks are done. */
+type Turn = { id: string; text: string; own: boolean; begun: boolean; started: boolean }
+/** One Claude Code process: its session, its prompt box, its turn. */
+export type Proc = {
+  name: string
+  pid: number
+  sid: string
+  load: Load
+  alive: boolean
+  draft: string
+  tokens: number
+  turn: Turn | undefined
+  /** Prompts that wait for the running turn's end. */
+  queue: { text: string; own: boolean; started: () => void }[]
+  /** Agents with an open permission dialog: what answers it. */
+  dialogs: Map<string, () => void>
+  agents: Set<string>
+  /** Dialogs no load here can know of: a reload came before the record had them. */
+  unseen: Set<string>
+  /** Turns and compactions, one after another. */
+  line: Promise<unknown>
+  /** The last turn's start (its hooks done) and end. */
+  turnStart: number
+  turnEnd: number
+}
+type Call = { load: Load; name: string; go: () => void }
+type Timer = { load: Load; at: number; fn: () => void; on: boolean }
+export type Send = { at: number; p: Proc; sid: string; text: string; id: string; kind: string; day: boolean }
+type Act = { p: Proc; sid: string; how: string; at: number; seq: number; told: number | undefined }
+
+export class Sim {
+  readonly w = new World()
+  t = T0
+  /** Rises with every settled call and every event. */
+  seq = 0
+  calls: Call[] = []
+  timers: Timer[] = []
+  procs: Proc[] = []
+  sends: Send[] = []
+  compacts: { at: number; p: Proc; sid: string; nonce: string }[] = []
+  acts: Act[] = []
+  /** What the plugin did against a rule, and sends in the gap the record cannot close. */
+  broken: string[] = []
+  gaps = 0
+  /** The record's steps, for a failure's trace. */
+  steps: string[] = []
+  /** The work an operation belongs to: what a person did here after `end`, or in another process after `start`, is over it. */
+  born = new Map<string, { start: number; end: number }>()
+  /** When a person's message last ended a pause: the hour's count starts again there. */
+  floor = new Map<string, number>()
+  /** Work a compaction stopped, by session, until something goes on with it. */
+  owed = new Map<string, { nonce: string; rows: number }>()
+  /** The last step of the record for a person's act, by session. */
+  private acted = new Map<string, number>()
+  /** Which of the calls under way settles next; those in `held` wait. */
+  pick: (calls: Call[]) => Call | undefined = calls => calls[0]
+  held = new Set<Call>()
+  /** Called before a call settles and when a submit or a compaction is asked for. */
+  at: ((load: Load, name: string) => void) | undefined
+  /** The plugin's own submit runs its own `prompt.submit` hook. */
+  ownHook = false
+  options: Record<string, unknown> = {}
+  /** The user's settings, as `$.settings.read({ key })` answers. */
+  settings: Record<string, unknown> = {}
+  refuse: (text: string) => boolean = () => false
+  readFails = false
+  private turns = 0
+
+  constructor() {
+    this.w.clock = { now: () => this.t } as never
+    this.w.resumeHere = WORK
+  }
+
+  // ---- the engine under a load
+
+  private ask<T>(load: Load, name: string, work: () => T | Promise<T>): Promise<T> {
+    if (load.dead) return new Promise(() => undefined)
+    return new Promise((resolve, reject) => {
+      this.calls.push({
+        load, name,
+        go: () => {
+          try {
+            resolve(work())
+          } catch (err) {
+            reject(err)
+          }
+        },
+      })
+    })
+  }
+
+  /** The helper: its effect, then its answer, each at a moment of its own. */
+  private helper(load: Load, argv: string[], init: { env?: Record<string, string>; stdin?: string } | undefined): Promise<unknown> {
+    const p = load.p
+    const name = ['helper', argv[1], ...(argv[1] === 'auto' ? [argv[2]] : [])].join(' ')
+    return this.ask(load, name, () => {
+      const flag = (k: string): string => argv[argv.indexOf(k) + 1] ?? ''
+      const auto = argv[1] === 'auto' ? (JSON.parse(flag('--json')) as { id?: string; kind?: string; at?: number }) : undefined
+      for (const id of [auto?.id, argv[1] === 'handoff-turn' ? flag('--ht') : undefined]) if (id !== undefined) this.first(id, p.turnStart, p.turnEnd)
+      const r = this.w.helper(argv, init?.env ?? {}, init?.stdin)
+      const seq = this.seq
+      let allowed: Allowed | undefined
+      if (auto !== undefined && r !== 'reject' && r.exitCode === 0) {
+        const j = JSON.parse(r.stdout) as { r: string; rec: Rec }
+        const sid = flag('--sid')
+        const { load: _l, pid: _p, start: _s, now: _n, max: _m, rnd: _r, ...own } = auto as E
+        this.steps.push(`${this.t} ${seq} ${p.name} ${sid === SID_A ? '' : 'other '}${argv[2]} ${JSON.stringify(own)} -> ${j.r} gen ${j.rec.gen} op ${j.rec.op?.id ?? '-'} ${j.rec.op?.state ?? ''} open ${JSON.stringify(j.rec.open)}`)
+        if (j.rec.op) this.first(j.rec.op.id, seq, seq)
+        if (argv[2] === 'interrupt' && j.r !== 'other') {
+          this.owed.delete(sid)
+          this.acted.set(sid, seq)
+        }
+        if (argv[2] === 'interrupt' && j.r !== 'other') for (const a of this.acts) if (a.p === p && a.sid === sid && a.at <= (auto.at ?? 0)) a.told ??= seq
+        if (j.r === 'old') this.owed.delete(sid)
+        if (argv[2] === 'lift' && j.r === 'ok') this.floor.set(sid, this.t)
+        if (argv[2] === 'authorise' && j.r === 'ok') {
+          const op = j.rec.op?.id === auto.id ? j.rec.op : undefined
+          allowed = { id: auto.id ?? '', kind: auto.kind ?? '', sid, seq, day: op?.kind === 'resume' || op?.retry === 1 }
+        }
+      }
+      return this.ask(load, name + ' answer', () => {
+        if (r === 'reject') throw new Error('cannot start')
+        if (allowed) load.allowed = allowed
+        if (auto !== undefined) load.heard.set(flag('--sid'), seq)
+        let stdout = r.stdout
+        if (argv[1] === 'ident') stdout = JSON.stringify({ ...(JSON.parse(stdout) as E), pid: p.pid, pid_lstart: 'start of ' + String(p.pid) }) + '\n'
+        return { exitCode: r.exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+      })
+    })
+  }
+
+  private first(id: string, start: number, end: number): void {
+    if (!this.born.has(id)) this.born.set(id, { start, end })
+  }
+
+  private engine(load: Load): unknown {
+    const p = load.p
+    const w = this.w
+    const ask = <T>(name: string, work: () => T | Promise<T>): Promise<T> => this.ask(load, name, work)
+    const no = (why: string) => (): never => {
+      throw new Error(why)
+    }
+    return {
+      plugin: { name: BRAND.name, root: '/plug' },
+      session: {
+        id: () => ask('session.id', () => p.sid),
+        cwd: () => ask('session.cwd', () => '/w/repo'),
+        usage: () => ask('session.usage', () => ({ startedAt: T0, rateLimits: w.rateLimits, context: { tokens: p.tokens, window: 1000000 } })),
+        version: () => ask('session.version', () => ({ version: '2.1.306' })),
+        model: () => ask('session.model', () => 'claude-test-model'),
+        surfaces: () => ask('session.surfaces', () => ['terminal']),
+        messages: () => ask('session.messages', () => [{ role: p.turn ? 'user' : 'assistant', text: '', toolUses: [] }]),
+        compact: (e: E) => this.compact(load, String(e.instructions ?? '')),
+      },
+      env: { get: (k: string) => ask('env', () => (k === 'HOME' ? HOME : undefined)) },
+      settings: { read: (e: E) => ask('settings', () => ('key' in e ? this.settings[String(e.key)] : {})) },
+      agent: { list: () => ask('agent.list', () => [...p.agents].map(id => ({ id, status: 'running', type: 'x', description: 'x' }))) },
+      command: { run: () => ask('command.run', () => ({})) },
+      model: { fork: () => ask('fork', no('no fork')) },
+      turn: { abort: () => ask('turn.abort', () => undefined) },
+      prompt: {
+        read: () => ask('prompt.read', () => ({ text: p.draft, cursor: 0 })),
+        submit: (e: E) => this.submit(load, String(e.text)),
+      },
+      ui: { invalidate: () => undefined, toast: (t: string) => void w.toasts.push(t), log: (t: string) => void w.uiLogs.push(t) },
+      process: { run: (argv: string[], init?: { env?: Record<string, string>; stdin?: string }) => this.helper(load, [...argv], init) },
+      fs: {
+        read: (f: string) => ask('fs.read', () => {
+          const auto = /\/([^/]+)\/auto\.json$/.exec(f)
+          if (auto && this.readFails) throw new Error('unreadable')
+          if (auto) load.heard.set(auto[1] ?? '', this.seq)
+          const t = w.files.get(f)
+          if (t === undefined) throw new Error('missing')
+          return t
+        }),
+        write: (f: string, t: string) => ask('fs.write', () => void w.files.set(f, t)),
+        exists: (f: string) => ask('fs.exists', () => w.files.has(f)),
+        stat: () => ask('fs.stat', no('missing')),
+      },
+      store: {
+        get: (k: string) => ask('store.get', () => w.storeGet(k)),
+        set: (k: string, v: unknown) => ask('store.set', () => w.storeSet(k, v)),
+        delete: (k: string) => ask('store.delete', () => w.storeSet(k, undefined)),
+      },
+      clock: {
+        now: () => ask('clock.now', () => this.t),
+        after: (ms: number, fn: () => void) => {
+          const x: Timer = { load, at: this.t + ms, fn, on: !load.dead }
+          this.timers.push(x)
+          return { cancel: () => { x.on = false } }
+        },
+      },
+    }
+  }
+
+  private newLoad(p: Proc): Load {
+    let end = (): void => undefined
+    const gone = new Promise<void>(r => { end = r })
+    const load: Load = { p, dead: false, gone, end, hooks: new Map(), allowed: undefined, heard: new Map() }
+    const on = (ev: string, ...rest: unknown[]) => {
+      const x = { run: rest[rest.length - 1] as Handler, rescue: undefined as Handler | undefined }
+      load.hooks.set(ev, x)
+      return { catch: (h: Handler) => { x.rescue = h } }
+    }
+    register(on as never, this.options as never)
+    p.load = load
+    return load
+  }
+
+  /** The event runs the load's hook over `bottom`; a load that ends in it leaves the rest to `bottom`. */
+  private async raise(p: Proc, ev: string, e: E, bottom: (e: E) => E | Promise<E>): Promise<E> {
+    const load = p.load
+    const h = load.hooks.get(ev)
+    if (!h || load.dead) return bottom(e)
+    this.seq++
+    let got: Promise<E> | undefined
+    const next: Next = x => (got ??= Promise.resolve(bottom(x)))
+    const $ = this.engine(load)
+    const run = h.run($, e, next).catch((err: unknown) => {
+      this.broken.push(`${ev}: the hook failed: ${String(err)}`)
+      return h.rescue ? h.rescue($, e, next) : next(e)
+    })
+    return Promise.race([run, load.gone.then(() => next(e))])
+  }
+
+  // ---- what the plugin asks for, checked at that moment
+
+  private fail(what: string): void {
+    this.broken.push(`${what} (at ${Math.round((this.t - T0) / 1000)} s, step ${this.seq})`)
+  }
+
+  private async submit(load: Load, text: string): Promise<E> {
+    const p = load.p
+    if (load.dead) return new Promise(() => undefined)
+    this.seq++
+    this.at?.(load, 'submit')
+    const a = load.allowed
+    load.allowed = undefined
+    const what = `${p.name} sent ${a?.id ?? 'a prompt'} (${a?.kind ?? '?'})`
+    if (!a) this.fail(what + ' without a yes of the record')
+    else {
+      if (a.sid !== p.sid) this.fail(what + ' into another conversation')
+      if (this.sends.some(x => x.id === a.id)) this.fail(what + ' twice')
+      this.person(p, a.sid, a.id, a.seq, what)
+      this.sends.push({ at: this.t, p, sid: a.sid, text, id: a.id, kind: a.kind, day: a.day })
+      const same = this.sends.filter(x => x.sid === a.sid && x.kind !== 'handoff')
+      const max = (this.options.max_auto_continues_per_hour as number | undefined) ?? 6
+      if (same.filter(x => this.t - x.at < HOUR && x.at > (this.floor.get(a.sid) ?? 0)).length > max) this.fail(what + ' over the hour\'s cap')
+      if (same.filter(x => this.t - x.at < 24 * HOUR && x.day).length > 3) this.fail(what + ' over the day\'s resumes')
+      if (a.kind !== 'digest') this.owed.delete(a.sid)
+    }
+    if (p.draft !== '') this.fail(what + ' over a draft')
+    if ([...p.dialogs.keys()].some(x => !p.unseen.has(x))) this.fail(what + ' over an open dialog')
+    if (p.turn?.begun) this.fail(what + ' into a running turn')
+    const r = (await this.ask(load, 'prompt.submit', () => {
+      if (this.refuse(text)) return { drop: 'refused' }
+      if (!this.ownHook) return { text }
+      return this.raise(p, 'prompt.submit', { text, origin: { kind: 'plugin', name: BRAND.name }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => e)
+    })) as E
+    if (r.drop !== undefined) return r
+    await this.enter(p, text, true)
+    return { text }
+  }
+
+  /** A person acted after this work began: here at once, in another process once the record knew it before its yes. */
+  private person(p: Proc, sid: string, id: string, yes: number, what: string): void {
+    const { start, end } = this.born.get(id) ?? { start: 0, end: 0 }
+    for (const x of this.acts) {
+      // What they did last, and where, counts.
+      if (x.sid !== sid || (x.p !== p && this.acts.some(y => y.p === p && y.sid === sid && y.seq > x.seq && y.seq > start))) continue
+      if (x.p === p ? x.seq > end : x.told !== undefined && x.seq > start && x.told < yes) this.fail(`${what} after ${x.p.name}'s ${x.how}`)
+      else if (x.p !== p && x.seq > start) this.gaps++
+    }
+  }
+
+  private async compact(load: Load, text: string): Promise<E> {
+    const p = load.p
+    if (load.dead) return new Promise(() => undefined)
+    this.seq++
+    this.at?.(load, 'compact')
+    const nonce = markerNonce(this.w, text) ?? ''
+    const sid = p.sid
+    const what = `${p.name} compacted with ${nonce}`
+    if (!this.w.files.has(`${WATCH}/${sid}/dispatch/${nonce}.json`)) this.fail(what + ' made for another conversation')
+    this.first(nonce, p.turnStart, p.turnEnd)
+    this.person(p, sid, nonce, load.heard.get(sid) ?? 0, what)
+    if (p.turn) {
+      return this.ask(load, 'session.compact', () => {
+        throw new Error('a turn is running')
+      })
+    }
+    this.compacts.push({ at: this.t, p, sid, nonce })
+    const start = this.seq
+    const done: Promise<E> = this.ask(load, 'session.compact', () => {
+      if (this.w.compactMode === 'reject') throw new Error('compaction failed')
+      const before = p.tokens
+      p.tokens = 40000
+      // With no helper nothing can be written down.
+      if (!this.w.helperDown && (this.acted.get(sid) ?? 0) < start) this.owed.set(sid, { nonce, rows: this.w.rows.length })
+      return { messages: this.w.summaryMessages(text), tokensBefore: before, tokensAfter: 40000 }
+    })
+    void this.inLine(p, () => Promise.race([done.catch(() => undefined), load.gone]))
+    return done
+  }
+
+  private inLine(p: Proc, job: () => Promise<unknown>): Promise<unknown> {
+    p.line = p.line.then(job)
+    return p.line
+  }
+
+  /** A prompt enters: its turn starts now, or after the running one. */
+  private enter(p: Proc, text: string, own: boolean): Promise<void> {
+    return new Promise(started => {
+      if (p.turn) p.queue.push({ text, own, started })
+      else this.begin(p, text, own, started)
+    })
+  }
+
+  private begin(p: Proc, text: string, own: boolean, started: () => void): void {
+    const turn: Turn = { id: 't' + String(++this.turns), text, own, begun: false, started: false }
+    p.turn = turn
+    void this.inLine(p, async () => {
+      if (!p.alive || p.turn !== turn) return started()
+      this.owed.delete(p.sid)
+      turn.begun = true
+      await this.raise(p, 'turn.start', { text, turnId: turn.id }, e => e)
+      p.turnStart = ++this.seq
+      await this.raise(p, 'prompt.context', { blocks: [] }, e => e)
+      turn.started = true
+      started()
+    })
+  }
+
+  // ---- what happens to a process
+
+  open(name: string, sid = SID_A, pid = 1000 + this.procs.length): Proc {
+    const p = {
+      name, pid, sid, alive: true, draft: '', tokens: 100000, turn: undefined, queue: [], dialogs: new Map(), agents: new Set(), unseen: new Set(),
+      line: Promise.resolve(), turnStart: ++this.seq, turnEnd: this.seq,
+    } as unknown as Proc
+    this.procs.push(p)
+    this.newLoad(p)
+    this.begins(p)
+    return p
+  }
+
+  private begins(p: Proc): void {
+    void this.raise(p, 'session.start', { cwd: '/w', surface: 'terminal', isInteractive: true }, e => e)
+  }
+
+  /** The plugin reloads in the running process: nothing of the old load goes on. */
+  reload(p: Proc): void {
+    // An act the record had not heard of goes with the load.
+    this.acts = this.acts.filter(x => x.p !== p || x.told !== undefined)
+    // Nor does the new one know when the running turn began.
+    p.turnStart = this.seq
+    const told = Object.values(this.rec(p.sid).open).filter(x => x.pid === String(p.pid)).flatMap(x => x.dialogs)
+    for (const x of p.dialogs.keys()) if (!told.includes(x)) p.unseen.add(x)
+    this.drop(p.load)
+    this.newLoad(p)
+    this.begins(p)
+  }
+
+  /** The process is gone with no word. */
+  kill(p: Proc): void {
+    p.alive = false
+    this.w.deadPids.add(String(p.pid))
+    this.drop(p.load)
+  }
+
+  private drop(load: Load): void {
+    load.dead = true
+    load.end()
+    this.calls = this.calls.filter(c => c.load !== load)
+    for (const x of this.timers) if (x.load === load) x.on = false
+  }
+
+  private act(p: Proc, how: string): void {
+    this.acts.push({ p, sid: p.sid, how, at: this.t, seq: ++this.seq, told: undefined })
+    this.owed.delete(p.sid)
+  }
+
+  /** A prompt of a person's (or, by `kind`, of a background task) enters; `dropped`: a hook beneath refuses it. */
+  async prompt(p: Proc, text: string, kind = 'composer', dropped = false): Promise<void> {
+    if (kind === 'composer') {
+      this.act(p, 'message')
+      p.draft = ''
+    }
+    const r = await this.raise(p, 'prompt.submit', { text, origin: { kind }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => (dropped ? { drop: 'refused' } : e))
+    if (r.drop === undefined && p.alive) await this.enter(p, text, false)
+  }
+
+  /** The running turn ends; what waited behind it starts next. */
+  async endTurn(p: Proc, answer = 'Done with that step.', tokens = p.tokens, reason: 'answer' | 'aborted' = 'answer'): Promise<void> {
+    const turn = p.turn
+    if (!turn) return
+    p.tokens = tokens
+    p.turn = undefined
+    const next = p.queue.shift()
+    const over = this.inLine(p, () => {
+      if (reason === 'aborted') this.act(p, 'Esc')
+      p.turnEnd = ++this.seq
+      return this.raise(p, 'turn.complete', { answer, durationMs: 1000, isAborted: reason === 'aborted', turnId: turn.id, reason }, e => e)
+    })
+    if (next) this.begin(p, next.text, next.own, next.started)
+    await over
+  }
+
+  async tool(p: Proc): Promise<void> {
+    await this.raise(p, 'tool.call', { tool: 'Bash', command: 'ls' }, () => ({ result: {} }))
+  }
+
+  /** Claude Code compacts the session by itself. */
+  async native(p: Proc): Promise<void> {
+    const before = p.tokens
+    const run = this.inLine(p, () => this.raise(p, 'session.compact', { trigger: 'auto', messages: [KEPT] }, e => {
+      p.tokens = 40000
+      return { messages: this.w.summaryMessages(String(e.instructions ?? '')), tokensBefore: before, tokensAfter: 40000 }
+    }))
+    await run
+  }
+
+  /** `/clear`, or another end the process outlives; then the conversation is `to`. */
+  async clear(p: Proc, to: string, reason = 'clear'): Promise<void> {
+    this.act(p, '/' + reason)
+    p.turn = undefined
+    p.queue = []
+    // Its agents end with the conversation.
+    for (const x of [...p.dialogs.keys()]) this.answer(p, x)
+    await this.raise(p, 'session.end', { sessionId: p.sid, reason }, e => e)
+    p.sid = to
+    p.tokens = 20000
+  }
+
+  async exit(p: Proc, reason = 'prompt_input_exit'): Promise<void> {
+    if (reason !== 'other') this.act(p, 'exit')
+    await this.raise(p, 'session.end', { sessionId: p.sid, reason }, e => e)
+    this.kill(p)
+  }
+
+  /** An agent asks for a permission; `answer` closes its dialog. */
+  dialog(p: Proc, agent: string): void {
+    p.agents.add(agent)
+    const answered = new Promise<E>(r => p.dialogs.set(agent, () => r({ result: {} })))
+    void this.raise(p, 'tool.call', { tool: 'Bash', command: 'ls', agentId: agent }, () => answered)
+    void this.raise(p, 'classic.PermissionRequest', { agent_id: agent }, () => ({}))
+  }
+
+  answer(p: Proc, agent: string): void {
+    p.dialogs.get(agent)?.()
+    p.dialogs.delete(agent)
+    p.unseen.delete(agent)
+    p.agents.delete(agent)
+  }
+
+  // ---- time
+
+  /** Lets the plugin's own code run until it waits for the engine again. */
+  async rest(): Promise<void> {
+    for (let i = 0, n = this.calls.length; i < 40; i++) {
+      await null
+      if (this.calls.length !== n) [i, n] = [0, this.calls.length]
+    }
+  }
+
+  /** Settles one call; false when none is under way. */
+  async step(): Promise<boolean> {
+    await this.rest()
+    const c = this.pick(this.calls.filter(x => !this.held.has(x)))
+    if (!c) return false
+    this.calls.splice(this.calls.indexOf(c), 1)
+    this.seq++
+    this.t++
+    this.at?.(c.load, c.name)
+    if (!c.load.dead) c.go()
+    await this.rest()
+    return true
+  }
+
+  async settle(): Promise<void> {
+    for (let i = 0; await this.step(); i++) if (i > 20000) throw new Error('the calls do not end')
+  }
+
+  /** Settles the calls of one process; the others' stay under way. */
+  async only(p: Proc): Promise<void> {
+    const pick = this.pick
+    this.pick = calls => calls.find(c => c.load.p === p)
+    try {
+      await this.settle()
+    } finally {
+      this.pick = pick
+    }
+  }
+
+  /** What is under way now waits, while everything after it goes on. */
+  hold(): void {
+    for (const c of this.calls) this.held.add(c)
+  }
+
+  /** Settles calls until one of this name is next in the process: it has not been made yet. */
+  async until(p: Proc, name: string): Promise<void> {
+    for (let i = 0; i < 20000; i++) {
+      await this.rest()
+      const c = this.calls[0]
+      if (c?.name === name && c.load.p === p) return
+      if (!(await this.step())) break
+    }
+    throw new Error(`${p.name} never came to ${name}`)
+  }
+
+  /** The timers due by now run. */
+  fire(): void {
+    const due = this.timers.filter(x => x.on && x.at <= this.t).sort((a, b) => a.at - b.at)
+    for (const x of due) {
+      if (!x.on) continue
+      x.on = false
+      x.fn()
+    }
+    this.timers = this.timers.filter(x => x.on)
+  }
+
+  nextTimer(): number | undefined {
+    const on = this.timers.filter(x => x.on).map(x => x.at)
+    return on.length > 0 ? Math.min(...on) : undefined
+  }
+
+  /** The clock moves on, each timer at its time, every call settled before the next. */
+  async advance(ms: number): Promise<void> {
+    const end = this.t + ms
+    await this.settle()
+    for (;;) {
+      const at = this.nextTimer()
+      if (at === undefined || at > end) break
+      this.t = Math.max(this.t, at)
+      this.fire()
+      await this.settle()
+    }
+    this.t = end
+  }
+
+  // ---- reads
+
+  rec(sid = SID_A): Rec {
+    return this.w.auto(sid)
+  }
+
+  op(sid = SID_A): Op | null {
+    return this.rec(sid).op
+  }
+
+  /** The continues, resumes and digests that went out. */
+  conts(sid = SID_A): Send[] {
+    return this.sends.filter(x => x.sid === sid && x.kind !== 'handoff')
+  }
+}
+
+test('the engine of the two-load tests: one load, a planned compaction, one continue', async () => {
+  const s = new Sim()
+  s.options = { precompact_turn: 'false' }
+  const a = s.open('A')
+  await s.settle()
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(5000)
+  expect([s.compacts.length, s.conts().length, a.turn?.own, s.broken]).toEqual([1, 1, true, []])
+})

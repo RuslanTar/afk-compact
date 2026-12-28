@@ -795,7 +795,7 @@ const WAITS = [900000, HR, 4 * HR]
 export type AutoArgs = Who & {
   now: number; max: number; rnd: string; id?: string; kind?: Op['kind'] | 'handoff'; gen?: number; after?: string | null; due?: number; at?: number; token?: string
   how?: string; own?: number; take?: number; import?: { stamps?: number[]; halt?: { reason: string } }; open?: Open; left?: string | null; drop?: number
-  failed?: number; reason?: string; verdict?: number; compacted?: number; turns?: number; target?: number; noted?: number
+  failed?: number; reason?: string; verdict?: number; compacted?: number; turns?: number; target?: number; noted?: number; early?: number
 }
 type AutoEnv = AutoArgs & { alive: (w: Who) => boolean; found: (id: string) => boolean }
 type Answer = Omit<AutoReply, 'rec'>
@@ -822,11 +822,13 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       const end = (o.how === 'clear' || o.how === 'exit') && (mine || r.owner === null)
       if (o.how === 'exit' && !end) return { r: 'other' }
       r.gen++
+      const late = r.acted > (o.at ?? 0)
+      if (!late) r.acted = o.at ?? 0
       cancel(r)
       if (end) Object.assign(r, { owner: null, halt: null, nonok: 0, refills: [], noted: 0 })
       else if (r.halt) r.halt.held = 1
       if (o.how === 'message' && o.own) r.owner = me
-      return { r: 'ok' }
+      return { r: late ? 'late' : 'ok' }
     }
     case 'lift':
       if (!r.halt) return { r: 'none' }
@@ -839,9 +841,8 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
         if (o.import.halt) pause(r, { reason: o.import.halt.reason }, o)
       }
       const old = r.owner
-      if (mine) return { r: 'mine' }
       const reload = old !== null && same(old, me)
-      if (old && !reload && !o.take && o.alive(old)) return { r: 'other' }
+      if (old && !mine && !reload && !o.take && o.alive(old)) return { r: 'other' }
       let turn = 0
       const dialogs = new Set<string>()
       for (const [l, x] of Object.entries(r.open)) {
@@ -851,9 +852,10 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
         if (l !== me.load) delete r.open[l]
       }
       const open: Open = { turn: turn ? 1 : 0, dialogs: [...dialogs].sort() }
-      if (r.op) opened(r, me, open)
+      opened(r, me, open, now)
+      if (mine) return { r: 'mine', open }
       if (op || r.halt) r.owner = me
-      if (op && !reload && op.state === 'pending' && now - Math.max(op.due, op.seen) > HR && !(old && o.alive(old))) {
+      if (op && !reload && o.take && op.state === 'pending' && now - Math.max(op.due, op.seen) > HR && !(old && o.alive(old))) {
         r.op = null
         if (r.halt) ended(r)
         return { r: 'old' }
@@ -866,10 +868,10 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
         if (op.kind !== 'resume') r.op = null
         else waiting(op)
       }
-      opened(r, me, o.open)
+      opened(r, me, o.open, now)
       return { r: 'ok' }
     case 'open':
-      opened(r, me, o.open)
+      opened(r, me, o.open, now)
       if (op && mine && o.left !== undefined) op.left = o.left
       return { r: 'ok' }
     case 'seen':
@@ -885,9 +887,10 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       if (o.gen !== r.gen) return { r: 'stale' }
       if (r.halt) return { r: 'halted' }
       if (op && (op.state !== 'pending' || !mine)) return { r: 'taken' }
+      if (!o.early && room(r, now, o.max) > now) return pause(r, { reason: 'cap', left: o.left }, o)
       r.op = newOp(r, o, { kind: o.kind as Op['kind'], id: o.id, after: o.after, due: o.due ?? 0 })
       r.owner = me
-      opened(r, me, o.open)
+      opened(r, me, o.open, now)
       return { r: 'ok' }
     case 'reserve': {
       if (o.gen !== r.gen) return { r: 'stale' }
@@ -1075,9 +1078,9 @@ function same(x: Who, y: Who): boolean {
   return x.pid !== '' && x.pid === y.pid && x.start === y.start
 }
 
-function opened(r: Rec, me: Who, x: Open | undefined): void {
+function opened(r: Rec, me: Who, x: Open | undefined, at: number): void {
   if (!x) return
-  if (x.turn || x.dialogs.length > 0) r.open[me.load] = { pid: me.pid, start: me.start, turn: x.turn ? 1 : 0, dialogs: x.dialogs }
+  if (x.turn || x.dialogs.length > 0) r.open[me.load] = { pid: me.pid, start: me.start, turn: x.turn ? 1 : 0, dialogs: x.dialogs, at }
   else delete r.open[me.load]
 }
 
@@ -1085,7 +1088,7 @@ function elsewhere(r: Rec, o: AutoEnv): number {
   let n = 0
   for (const [l, x] of Object.entries(r.open)) {
     if (l === o.load) continue
-    if (!same({ load: l, ...x }, o) && o.alive({ load: l, ...x })) n++
+    if (o.now - x.at < 0.5 * HR && !same({ load: l, ...x }, o) && o.alive({ load: l, ...x })) n++
     else delete r.open[l]
   }
   return n

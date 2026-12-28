@@ -8,6 +8,7 @@ import { onCompact, trackNative } from './lib/compact'
 import type { LoadState } from './lib/deps'
 import { claimOwnCompact, isHuman, isOwnOrigin, newState, promptEntering, promptNotEntered, promptQueued, realDeps, refuseOwnSubmit } from './lib/deps'
 import { laneTurnEnd } from './lib/digest'
+import { sinceNow } from './lib/gate'
 import { countCall, limitText, onInterjection, onNoted, onStep } from './lib/handoff-turn'
 import { jobStart, recordJob } from './lib/jobs'
 import { randomHex } from './lib/nonce'
@@ -67,6 +68,8 @@ export const register: Register = (on, options) => {
       laneAgentStarted(state, e.agentId)
       return next(e)
     }
+    // Before any await: a timer that comes due now must see this turn.
+    state.mainTurnRunning = true
     // 0.1.5: a block another loop's prompt.context call passed over, which no prompt carried,
     // has the context read again.
     contextPassedOn(realDeps($, options, state))
@@ -85,11 +88,19 @@ export const register: Register = (on, options) => {
       state.agentTurns.delete(e.agentId)
       agentCallEnds(realDeps($, options, state), e.agentId, true)
     }
+    // Before any await: an Esc ends what was due, and what this turn's end starts goes by the person
+    // as they are now. One who writes while the steps below run comes after it.
+    let told: Promise<void> | undefined
+    if (e.agentId === undefined && e.reason === 'aborted') {
+      personActs(state)
+      told = tellPerson(realDeps($, options, state), 'esc')
+    }
+    const since = sinceNow(state)
     const r = await next(e)
     if (e.agentId !== undefined) return r
     const d = realDeps($, options, state)
     const sid = await prepare(d)
-    await onTurnComplete(d, sid, { reason: e.reason, answer: e.answer })
+    await onTurnComplete(d, sid, { reason: e.reason, answer: e.answer, since, told })
     // Digest rule (b): the end of a turn whose job result unblocked a step reads
     // the work lane again; a lane now finished or hard-blocked still gets its digest, once, with
     // idle_digest: submit or return; with off, the one-line note.

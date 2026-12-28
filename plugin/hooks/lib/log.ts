@@ -197,7 +197,8 @@ export async function helperMissing(d: Deps, sid: string, stage: string): Promis
 
 /** One `ident` call per load: pid, its start time and the helper's effective watch folder. */
 export async function ensureIdent(d: Deps, sid: string): Promise<void> {
-  if (d.state.ident) return
+  // No answer of the helper (an answer names its watch folder, or null) is asked for again.
+  if (d.state.ident && (d.state.ident.pid !== null || d.state.ident.watch !== undefined)) return
   const id = await ident(d, sid)
   if (id) d.state.ident = id
   else {

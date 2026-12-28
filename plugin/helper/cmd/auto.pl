@@ -10,7 +10,7 @@ use utf8;
 package cmd_auto;
 
 my %VERB = map { $_ => 1 } qw(interrupt lift adopt turn open seen settle pend reserve authorise sent unsent pause cycle evidence);
-my %NEED = (interrupt => ['how'], turn => ['open'], open => ['open'], seen => ['id'], settle => ['id'], pend => [qw(id kind gen due open)],
+my %NEED = (interrupt => [qw(how at)], turn => ['open'], open => ['open'], seen => ['id'], settle => ['id'], pend => [qw(id kind gen due open)],
             reserve => [qw(id kind gen)], authorise => [qw(id kind gen)], sent => [qw(id at)], unsent => ['id'], pause => ['reason']);
 my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 
@@ -21,7 +21,7 @@ sub run {
     args::need($opt, qw(json));
     my $o = eval { jsonc::decode($opt->{json}) };
     die "usage: --json is one object\n" unless ref $o eq 'HASH';
-    for my $k (qw(now max), grep { exists $o->{$_} } qw(gen due at turns verdict target noted compacted own take drop failed)) {
+    for my $k (qw(now max), grep { exists $o->{$_} } qw(gen due at turns verdict target noted compacted own take drop failed early)) {
         die "usage: $k is a number\n" unless defined $o->{$k} && !ref $o->{$k} && $o->{$k} =~ /\A[0-9]{1,15}\z/;
         $o->{$k} = 0 + $o->{$k};
     }

@@ -7,9 +7,9 @@
 import type { Deps, LoadState } from './deps'
 import { COMPACT_LINE_DELAY_MS } from './compact'
 import { call } from './helper'
-import { helperMissing, log, stamp } from './log'
+import { ensureIdent, helperMissing, log, stamp } from './log'
 import { randomHex } from './nonce'
-import { arm, noteOpen } from './pause'
+import { PAUSE_TICK_MS, arm, noteOpen } from './pause'
 
 export const HOUR_MS = 3600000
 
@@ -37,6 +37,8 @@ export type Rec = {
   v: number
   rev: number
   gen: number
+  /** When the person last acted. */
+  acted: number
   owner: Who | null
   op: Op | null
   halt: { reason: Reason; since: number; spent: number; held: number; cycle: number } | null
@@ -45,14 +47,15 @@ export type Rec = {
   noted: number
   sends: { id: string; kind: Kind | 'handoff'; at: number; day: number; open: number; by?: Who }[]
   floor: number
-  open: Record<string, { pid: string; start: string } & Open>
+  open: Record<string, { pid: string; start: string; at: number } & Open>
 }
-export type Verb = 'interrupt' | 'lift' | 'adopt' | 'turn' | 'open' | 'seen' | 'settle' | 'pend' | 'reserve' | 'authorise' | 'sent' | 'unsent' | 'pause' | 'cycle' | 'evidence'
+/** `none`: only a person's act that could not be told before (`step`). */
+export type Verb = 'none' | 'interrupt' | 'lift' | 'adopt' | 'turn' | 'open' | 'seen' | 'settle' | 'pend' | 'reserve' | 'authorise' | 'sent' | 'unsent' | 'pause' | 'cycle' | 'evidence'
 /** `r` says how the step went (autorec.pm `apply`); `rec` is the record after it. */
 export type Reply = { r: string; rec: Rec; token?: string; due?: number | null; open?: Open; halted?: Reason; lifted?: Reason }
 
 export function emptyRec(): Rec {
-  return { v: 1, rev: 0, gen: 0, owner: null, op: null, halt: null, nonok: 0, refills: [], noted: 0, sends: [], floor: 0, open: {} }
+  return { v: 1, rev: 0, gen: 0, acted: 0, owner: null, op: null, halt: null, nonok: 0, refills: [], noted: 0, sends: [], floor: 0, open: {} }
 }
 
 export function whoAmI(s: LoadState): Who {
@@ -86,11 +89,24 @@ function take(d: Deps, sid: string, rec: Rec): void {
   s.halt = { active: rec.halt !== null, reason: rec.halt?.reason ?? null }
 }
 
+/**
+ * The generation this load's work belongs to, now that the record could be read. When a person acted
+ * in the session since the last turn began here (or since this load did, in a turn older than it),
+ * that turn's work is over (generation 0).
+ */
+export function known(s: LoadState): void {
+  const { rec } = s.auto
+  s.auto.genAsk = false
+  const began = s.turnSeq > 0 ? s.lastMainTurnAt : s.sessionStartAt
+  s.auto.gen = began !== undefined && rec.acted >= began ? 0 : rec.gen
+}
+
 /** `take`, and the timer when something else waits now. */
 async function took(d: Deps, sid: string, rec: Rec): Promise<void> {
   const a = d.state.auto
   const before = waits(a.rec)
   take(d, sid, rec)
+  if (a.genAsk && a.sid === sid) known(d.state)
   if (!a.ready || waits(a.rec) === before) return
   await arm(d)
   noteOpen(d)
@@ -119,14 +135,26 @@ export async function look(d: Deps, sid: string): Promise<'ok' | 'missing' | 'fa
 export function step(d: Deps, sid: string, verb: Verb, args: () => Record<string, unknown> = () => ({})): Promise<Reply | undefined> {
   const a = d.state.auto
   const run = a.steps.then(async () => {
-    const act = async (x: { sid: string; args: Record<string, unknown> }): Promise<Reply | undefined> => {
-      const r = await ask(d, x.sid, 'interrupt', x.args)
-      a.untold = r === undefined ? x : undefined
-      if (r !== undefined && a.sid === x.sid) a.gen = r.rec.gen
-      return r
+    if (verb === 'interrupt') {
+      const x = { sid, args: args() }
+      const last = a.untold[a.untold.length - 1]
+      if (last?.sid === sid && last.args.how === x.args.how) a.untold.pop()
+      a.untold.push(x)
     }
-    if (a.untold !== undefined && (await act(a.untold)) === undefined) return undefined
-    return verb === 'interrupt' ? act({ sid, args: args() }) : ask(d, sid, verb, args())
+    let told: Reply | undefined
+    for (let x = a.untold[0]; x !== undefined; x = a.untold[0]) {
+      told = await ask(d, x.sid, 'interrupt', x.args)
+      if (told === undefined) {
+        // Told again in a minute, though nothing else happens here: another process may be waiting.
+        // With no folder for a record there is nothing to tell.
+        if ((await d.paths()) === undefined) a.untold = []
+        else if (a.wait === undefined) await arm(d, PAUSE_TICK_MS)
+        return undefined
+      }
+      a.untold.shift()
+      if (a.sid === x.sid && told.r !== 'other') a.gen = told.r === 'late' ? 0 : told.rec.gen
+    }
+    return verb === 'interrupt' || verb === 'none' ? told : ask(d, sid, verb, args())
   })
   a.steps = run.catch(() => undefined)
   return run
@@ -134,6 +162,8 @@ export function step(d: Deps, sid: string, verb: Verb, args: () => Record<string
 
 async function ask(d: Deps, sid: string, verb: Verb, args: Record<string, unknown>): Promise<Reply | undefined> {
   const s = d.state
+  // By its process other loads tell whether this one still runs.
+  await ensureIdent(d, sid)
   const p = await d.paths()
   if (!p) return undefined
   const now = await d.now()
@@ -178,6 +208,9 @@ async function pauseRows(d: Deps, sid: string, r: Reply, now: number): Promise<v
   if (r.halted === 'thrash') await log(d, sid, 'thrash', { compactions: 2 })
   if (r.halted !== undefined) await log(d, sid, 'halt', { reason: r.halted, active: true })
   if (r.lifted !== undefined) await log(d, sid, 'halt', { reason: r.lifted, active: false })
+  if (r.r === 'old' && r.lifted !== undefined && d.cfg.warn_ui && !d.state.headless) {
+    d.uiLog(`${d.name}: automatic work was paused when this session was last open (${PAUSE_TEXT[r.lifted]}). That pause is over.`)
+  }
   const spent = r.r === 'spent'
   if ((r.r !== 'paused' && !spent) || r.rec.halt === null || !d.cfg.warn_ui || d.state.headless) return
   let when = ''

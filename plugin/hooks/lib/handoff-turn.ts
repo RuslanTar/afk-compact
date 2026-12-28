@@ -340,8 +340,9 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
   // open there), then the prompt box and the dialogs here.
   const id = opened
   const ok = await step(d, sid, 'authorise', () => ({ id, kind: 'handoff', gen: s.auto.gen }))
-  const draft = await d.promptDraft()
   if (await otherSession(opened)) return true
+  // The prompt box last: what is typed while another answer is awaited counts.
+  const draft = await d.promptDraft()
   if (cancelled() || ok?.r === 'stale' || ok?.r === 'taken' || !still(s, since)) {
     await handoffTurnClose(d, sid, opened, 'cancelled')
     if (!cancelled()) {

@@ -926,7 +926,7 @@ for (const [open, who, sent] of [[{ turn: 1, dialogs: [] }, HERE, 0], [{ turn: 0
   test(`AR-P4: a reload while ${open.turn ? 'a turn runs' : 'an agent\'s dialog is open'} (${who === HERE ? 'the same process' : 'that process is gone'}): ${sent ? 'the resume goes out' : 'the resume waits'}`, { options: CAP3 }, async ($, on) => {
     const w = pausedBefore(new World().install(on))
     w.agents = [{ id: 'ag1', status: 'running' }]
-    w.setAuto({ open: { 'another-load': { pid: who.pid, start: who.start, turn: open.turn, dialogs: [...open.dialogs] } } })
+    w.setAuto({ open: { 'another-load': { pid: who.pid, start: who.start, turn: open.turn, at: T0, dialogs: [...open.dialogs] } } })
     await w.start($)
     await w.advance(50 * MIN)
     expect(conts(w).length).toBe(sent)
