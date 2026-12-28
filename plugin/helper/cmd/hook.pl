@@ -1226,9 +1226,10 @@ sub on_Stop {
         if $rleft >= $orphans::STOP_MIN_LEFT_MS;
     # a relaunch bumped in this turn that no recorded job matched
     eval { jobrec::on_stop($d) };
-    # the rulings pages: found delivered, or owed to the next prompt (pages_delivered)
+    # the rulings pages: found delivered, or owed to the next prompt (pages_delivered). Test seam (STORE_TEST_MODE
+    # only): STORE_TEST_RULINGS_STOP_MS widens the share, never narrows it (util::wide_ms)
     if (!_sub_payload($p) && -e "$d/rulings/pages.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
-        eval { _rulings_stop($p, _stop_left($RULINGS_STOP_MS, $WATCH_MIN_MS)) };
+        eval { _rulings_stop($p, _stop_left(util::wide_ms('STORE_TEST_RULINGS_STOP_MS', $RULINGS_STOP_MS), $WATCH_MIN_MS)) };
     }
     # the rulings health: retired values stated, at-risk rulings shown only as ids, the counters
     if (!_sub_payload($p) && -e "$d/rulings/health.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
