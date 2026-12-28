@@ -730,3 +730,26 @@ test('B opens the session while A has its place for a planned continue: B sends 
   await s.advance(5 * MIN)
   expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['B'], []])
 })
+
+test('a /clear while the turn\'s end is still worked through: no handoff turn is planned for the new conversation, and no timer looks for one', async () => {
+  const s = sim({})
+  const a = s.open('A')
+  await s.settle()
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.rest()
+  await s.until(a, 'session.usage')
+  await s.step()
+  // The plan of the handoff turn reads its last hour's first.
+  await s.until(a, 'store.get')
+  s.hold()
+  void s.clear(a, SID_B)
+  await s.settle()
+  s.held.clear()
+  await s.advance(MIN)
+  let looks = 0
+  s.at = (_, name) => { if (name === 'prompt.read') looks++ }
+  await s.advance(10 * MIN)
+  expect([looks, s.sends.length, s.compacts.length, s.broken]).toEqual([0, 0, 0, []])
+})

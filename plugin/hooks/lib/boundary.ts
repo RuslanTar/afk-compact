@@ -236,6 +236,12 @@ const HELD_MAX = 10
  */
 function startHandoffTimer(d: Deps, sid: string, h: HandoffTurn, since: Since, delay = d.cfg.boundary_delay_ms): void {
   const s = d.state
+  // Its conversation ended while its turn's end was still worked through: it is not for the next one,
+  // and nothing there would ever end its timer.
+  if (since.session !== s.auto.session) {
+    if (s.handoffTurn === h) s.handoffTurn = undefined
+    return
+  }
   s.handoffTurn = h
   h.since = since
   s.timer?.cancel()
