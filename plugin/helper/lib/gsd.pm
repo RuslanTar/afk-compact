@@ -787,13 +787,14 @@ sub _stop {
     _kill($D, $why, $ts, ($tail // '') . (defined $loose ? " with only a $loose still running" : ' with nothing of its own running'));
 }
 
-# Whether an answer ends on a question to the user: its last non-blank line ends with `?` (as the
-# plugin's turn-end hook reads it, boundary.ts endsWithQuestion).
+# Whether an answer ends on a question to the user: its last non-blank line ends with `?`, also
+# behind closing Markdown marks, quotes or brackets (as the plugin's turn-end hook reads it,
+# question.ts asksLine).
 sub _asks {
     my ($t) = @_;
     return 0 unless defined $t && !ref $t;
     my ($last) = grep { /\S/ } reverse split /\n/, $t;
-    return (defined $last && $last =~ /\?[ \t\r]*\z/) ? 1 : 0;
+    return (defined $last && $last =~ /[?\x{FF1F}][*_~`"'\x{201D}\x{2019}\x{BB})\]\s]*\z/) ? 1 : 0;
 }
 
 # Whether a Bash command writes or commits a pause's own files (HANDOFF.json, .continue-here*):

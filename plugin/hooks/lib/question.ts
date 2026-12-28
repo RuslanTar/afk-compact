@@ -42,6 +42,11 @@ export function clipQuestion(text: string, keep: 'start' | 'end', max = QUESTION
   return out.join('').trimEnd() + '…'
 }
 
+/** The line ends on a question, also behind closing Markdown marks, quotes or brackets (`**May I push?**`). */
+export function asksLine(line: string): boolean {
+  return /[?？][*_~`"'\u201d\u2019\u00bb)\]\s]*$/.test(line)
+}
+
 /**
  * The question an answer ends on: its last paragraph (the non-blank lines before its last
  * non-blank one, up to a blank line or a Markdown heading, which is left out) when that last line
@@ -51,7 +56,7 @@ export function answerQuestion(answer: string): string | undefined {
   const lines = answer.split('\n').map(l => l.trim())
   let end = lines.length - 1
   while (end >= 0 && lines[end] === '') end--
-  if (end < 0 || !(lines[end] ?? '').endsWith('?')) return undefined
+  if (end < 0 || !asksLine(lines[end] ?? '')) return undefined
   let start = end
   while (start > 0 && lines[start - 1] !== '' && !/^#{1,6}\s/.test(lines[start - 1] ?? '')) start--
   const q = clipQuestion(lines.slice(start, end + 1).join('\n'), 'end')

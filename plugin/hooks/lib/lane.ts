@@ -330,6 +330,26 @@ function items(lines: string[]): string[] {
 
 /** Reads the lane facts from a summary's text (the installed summary message or a saved copy). */
 export function laneFacts(text: string): LaneFacts {
+  return readLane(text).facts
+}
+
+/**
+ * What a summary leaves to an automatic continue (pause.ts `nothingLeft`). `finished`: its lane is
+ * (`laneOf`), also when its Next steps say only `see handoff` beside Step 1 none (the form after a
+ * published handoff). `free`: a step can start with no answer, approval or job: Step 1 with no
+ * gate, or a step marked todo that names none and is not the one the Gate line holds.
+ */
+export function laneLeft(text: string, m: { nonok: boolean; driver: boolean }): { finished: boolean; free: boolean } {
+  const { facts: f, gatedFree } = readLane(text)
+  const told = f.status === 'finished' && f.elsewhere ? { ...f, elsewhere: false, listed: true } : f
+  return {
+    finished: laneOf(told, { running: 0, midturn: false, ...m }).lane === 'finished',
+    free: !m.nonok && (f.free > (gatedFree ? 1 : 0) || (f.step1 === 'set' && f.gate === 'none')),
+  }
+}
+
+/** `gatedFree`: Step 1's own Next steps item counts as free by its words, but the Gate line names a blocker. */
+function readLane(text: string): { facts: LaneFacts; gatedFree: boolean } {
   const resume = (section(text, 'resume here') ?? []).join('\n')
   const where = resume !== '' ? resume : text
   const st = STATUS_RE.exec(where)
@@ -360,6 +380,7 @@ export function laneFacts(text: string): LaneFacts {
   let free = 0
   let onJob = 0
   let onUser = 0
+  let gatedFree = false
   for (const [i, item] of list.entries()) {
     const m = lastMark(item)
     if (m === 'done') done++
@@ -368,13 +389,17 @@ export function laneFacts(text: string): LaneFacts {
       const h = i === at1 && mark1 !== w1 ? mark1 : holdOf(item)
       if (h === 'job') onJob++
       else if (h === 'user') onUser++
-      else free++
+      else {
+        free++
+        if (i === at1 && (gate === 'set' || gate === 'job')) gatedFree = true
+      }
     } else unmarked++
   }
-  return {
+  const facts: LaneFacts = {
     status: st?.[1] ?? null, todo, done, unmarked, free, onJob, onUser, elsewhere: ELSEWHERE_RE.test(next.join('\n')), listed: found !== undefined, step1, gate,
     unstable: ACUITY_UNSTABLE.test(where) || MID_STEP.test(where),
   }
+  return { facts, gatedFree }
 }
 
 /** Lane facts read back from a record on disk (a restored block): the shape `laneFacts` gives, else undefined. */
