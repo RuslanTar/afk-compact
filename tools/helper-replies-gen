@@ -361,6 +361,8 @@ SCRIPTS = [
         ("reserve", 2, H, dict(cont("op"), kind="resume")), ("authorise", 2, 10, dict(cont("op"), kind="resume", token="$")), ("adopt", 3, 10, {"take": 1}),
         ("transcript", 3, 0, {"id": "of"}), ("reserve", 3, 5 * H, dict(cont("op"), kind="resume")),
         ("reserve", 2, M, cont("c-15")), ("authorise", 2, 10, cont("c-15", token="$")), ("transcript", 2, 5 * M, {"id": "op"}), ("adopt", 3, 10, {"take": 1}),
+        ("reserve", 2, M, cont("c-16")), ("authorise", 2, 10, cont("c-16", token="$")), ("transcript", 2, 5 * M, {"id": "op"}), ("interrupt", 2, 10, {"how": "message", "own": 1, "at": "now"}),
+        ("adopt", 3, 10, {"take": 1}),
     ],
 ]
 

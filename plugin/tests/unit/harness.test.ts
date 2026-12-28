@@ -1010,6 +1010,7 @@ function recover(r: Rec, o: AutoEnv): void {
   const gone = (w: Who | null | undefined): boolean => !!w && w.load !== o.load && (same(w, o) || !o.alive(w))
   for (const x of r.sends) {
     if (x.open !== 1 || !gone(x.by)) continue
+    x.at = Math.max(x.at, o.found(x.id))
     x.open = 0
     delete x.by
   }

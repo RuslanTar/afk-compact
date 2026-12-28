@@ -1014,6 +1014,24 @@ test('a continue waits, another process takes it over with a turn of its own, an
   expect([s.compacts.length, s.conts().length, s.broken]).toEqual([2, 1, []])
 })
 
+test('a prompt held behind a menu, a message in another process, and its own process is gone before it could tell: it counts from the moment it went in', async () => {
+  const s = sim()
+  const b = s.open('B')
+  const a = await behindMenu(s)
+  void s.prompt(b, 'stop now')
+  await s.settle()
+  void s.endTurn(b, 'Stopped.', 60000)
+  await s.advance(20 * MIN)
+  a.menu?.close()
+  await s.until(a, 'prompt.submit')
+  await s.step()
+  s.kill(a)
+  void s.prompt(b, 'go on')
+  await s.settle()
+  const x = s.rec().sends[0]
+  expect([x?.open, x?.at]).toEqual([0, s.conts()[0]?.at])
+})
+
 test('a person\'s message right after a turn\'s end, refused by a hook: what that end began goes by the person as they were before it, so nothing is compacted', async () => {
   const s = sim()
   const a = s.open('A')

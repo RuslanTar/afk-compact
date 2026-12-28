@@ -368,7 +368,12 @@ sub recover {
         return 0 if !$w || $w->{load} eq $o->{load};
         return same($w, $o) || !$o->{alive}->($w) ? 1 : 0;
     };
-    for my $s (grep { $_->{open} && $gone->($_->{by}) } @{ $r->{sends} }) { $s->{open} = 0; delete $s->{by} }
+    for my $s (grep { $_->{open} && $gone->($_->{by}) } @{ $r->{sends} }) {
+        my $at = $o->{found}->($s->{id});
+        $s->{at} = $at if $at > $s->{at};
+        $s->{open} = 0;
+        delete $s->{by};
+    }
     my $op = $r->{op};
     return unless $op && $op->{state} ne 'pending' && $gone->($op->{by});
     if ($op->{state} eq 'reserved') { waiting($op) }
