@@ -427,8 +427,8 @@ store_supervise() {
 store_native() {
   store_target || return 1
   store_manifest || return 1
-  STORE_PLUGIN_ROOT=$root
-  export STORE_PLUGIN_ROOT
+  STORE_PLUGIN_ROOT=$root STORE_ORIG_PERL5LIB=${PERL5LIB-} STORE_ORIG_PERLLIB=${PERLLIB-} # as store_perl
+  export STORE_PLUGIN_ROOT STORE_ORIG_PERL5LIB STORE_ORIG_PERLLIB
   # the native helper reads the test-stage marker itself (native/src/seams.rs), but a dev build
   # stands in for it: outside test mode it does not get the switch, so no STORE_TEST_* counts
   [ "$store_test" = 1 ] || unset STORE_TEST_MODE
@@ -463,6 +463,8 @@ store_flag() {
   return 1
 }
 
+# A value already in the caller's environment is no fallback of this call: Perl would count it.
+unset STORE_NATIVE_FALLBACK
 store_sel=perl
 store_why=
 store_check=

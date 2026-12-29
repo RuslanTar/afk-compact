@@ -1293,36 +1293,16 @@ fn val_tv(v: &Val) -> Result<Tv, String> {
     })
 }
 
-/// log.pm's `$MAX`: a row with its newline.
-const LOG_MAX: usize = 4096;
-
 /// log::append's line for an object: (the line, or its die message).
 fn log_line(row: &Val) -> Result<Vec<u8>, String> {
-    let mut line = encode_bytes(row);
-    while line.last() == Some(&b'\n') {
-        line.pop();
-    }
-    if line.len() + 1 > LOG_MAX {
-        return Err("row-too-large".into());
-    }
-    if line.contains(&b'\n') {
-        return Err("row-not-one-line".into());
-    }
-    Ok(line)
+    crate::corelib::log::line(encode_bytes(row))
 }
 
 /// Appends `line` and a newline to rows.jsonl in a new temp folder and reads the file back;
 /// the folder goes when done, or with the exit routine's clean-ups.
 fn append_and_read(line: &[u8]) -> Result<Vec<u8>, String> {
     use std::io::Write;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "store-jsonc-bytes-{}-{}",
-        std::process::id(),
-        SEQ.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir(&dir).map_err(|e| format!("temp folder: {e}"))?;
+    let dir = crate::testkit::fresh_dir("jsonc-bytes").map_err(|e| format!("temp folder: {e}"))?;
     let file = dir.join("rows.jsonl");
     let (d, f) = (dir.clone(), file.clone());
     let token = crate::exit::register(crate::exit::Cleanup::Call(Box::new(move || {

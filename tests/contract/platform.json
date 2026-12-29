@@ -754,9 +754,9 @@
    "today": "the helper writes LF only; CRLF inputs behave as with the CRLF fixtures (tests/fixtures/.gitattributes)",
    "src": [
     {"at": "tests/fixtures/.gitattributes:3", "has": ["* -text"]},
-    {"at": ".gitattributes:4", "has": ["* text=auto eol=lf"]},
-    {"at": "tools/check:1827-1828", "has": ["def autocrlf_clone", "core.autocrlf=true"]},
-    {"at": "tools/gates:669-671", "has": ["[\"*.exe\", \"binary\"]"]}
+    {"at": ".gitattributes:4,6", "has": ["* text=auto eol=lf", "*.exe binary"]},
+    {"at": "tools/check:1828-1829", "has": ["def autocrlf_clone", "core.autocrlf=true"]},
+    {"at": "tools/gates:685-687", "has": ["[\"*.exe\", \"binary\"]"]}
    ],
    "windows": [
     {
@@ -767,10 +767,10 @@
    ],
    "rule": "the helper writes LF only; CRLF inputs (handoff files edited on Windows) behave as the Perl helper does with the CRLF fixtures; add *.exe binary to .gitattributes",
    "plan_test": null,
-   "round": "R0b; the .gitattributes line before the first .exe ships",
+   "round": "R0b; the .gitattributes line in R1, before the first .exe ships",
    "also": [
     "tools/check selftest's autocrlf probe (BH-2)",
-    "the *.exe binary line is not in .gitattributes yet; tools/gates' launcher gate (AT-PK-01) fails when an .exe ships without it"
+    "the *.exe binary line is in .gitattributes; tools/gates' launcher gate (AT-PK-01) fails when an .exe ships without it"
    ],
    "origin": {
     "round": "this file's, not the base text's: the base text gives no round",
@@ -1052,7 +1052,7 @@
    "today": "the per-case tz tests set TZ to IANA names (New York, Kolkata, UTC; AT-TS-03-core-stamp); almost every other helper case runs under Etc/GMT-3, the IANA Etc zone whose name has the POSIX-inverted sign (UTC+3): run.pl passes a case's tz to the helper as TZ, UTC when the case names none",
    "src": [
     {"at": "tests/helper/cases/core/AT-TS-03-core-stamp/case.json:18", "has": ["\"America/New_York\", \"Asia/Kolkata\", \"UTC\""]},
-    {"at": "tests/helper/run.pl:3103", "has": ["$e{TZ} = $st->{tz} // $case->{tz} // 'UTC'"]}
+    {"at": "tests/helper/run.pl:3178", "has": ["$e{TZ} = $st->{tz} // $case->{tz} // 'UTC'"]}
    ],
    "windows": [
     {"fact": "Windows' own TZ format differs", "tag": "none"},

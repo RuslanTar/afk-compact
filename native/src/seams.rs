@@ -26,13 +26,15 @@
 //! comma-separated list of actions, run in order after the mode is installed and before the
 //! subcommand:
 //!   print=TEXT     TEXT and a newline on stdout (flushed)
+//!   say=TEXT       TEXT as a command prints a line (args::say: it waits in exit.rs's buffer)
 //!   stderr=TEXT    TEXT and a newline on stderr (written as is, also in hook mode)
 //!   stdin=PREFIX   PREFIX, all of stdin, a newline on stdout
 //!   flood=N        N lines `line <i> of the hook output` on stdout (stops at a write error)
 //!   sleep=SECS     sleep (a decimal number of seconds)
 //!   child=SECS[;ACTION...]
 //!                  run this binary again through proc::run (util::run's runner: a process
-//!                  group of its own, a Job Object on Windows) as `store status` with
+//!                  group of its own, a Job Object on Windows) as `store status SECS;ACTION...`
+//!                  (so its command line says whose it is) with
 //!                  STORE_TEST_NATIVE_DO=ACTION,...,sleep=SECS,exit=0 (the `;`-separated
 //!                  actions first), and wait for it: TERM, INT or HUP (a console event on
 //!                  Windows) then stops the group and exits 143
@@ -53,7 +55,14 @@
 //!   panic          panic (exit 70 in command mode, 0 in hook mode)
 //!   abort          std::process::abort (SIGABRT, no clean-ups: a fatal error's stand-in)
 //!   exit=N         exit N through the exit routine
+//!   perl           hand the call over to Perl now (corelib::handover)
 //! An unknown action is an internal error (exit 70; hook mode: exit 0).
+//!
+//! A second one: STORE_TEST_ANSWER_OUT, a new file in which this process says who answers the call,
+//! for a runner that must not take Perl's answer for this helper's: `native` at the start, then
+//! `to perl` before a hand-over (corelib::handover), which is refused when that cannot be written.
+//! `take_answer_out` takes the variable out of the environment: the file is about this call alone,
+//! and no child of it, whichever helper that is, can write there.
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -128,6 +137,41 @@ pub fn get(name: &str) -> Option<OsString> {
     std::env::var_os(name)
 }
 
+/// STORE_TEST_ANSWER_OUT's path, and its file once `native` is in it.
+static ANSWER: std::sync::OnceLock<(OsString, Option<std::fs::File>)> = std::sync::OnceLock::new();
+
+/// Makes STORE_TEST_ANSWER_OUT's file and removes the variable from this process's environment, so
+/// from every child's. A file that is there, or cannot be written, is left alone: the runner then
+/// finds no answer. Outside test mode nothing is read, removed or made. `main` calls it while the
+/// process has one thread.
+pub fn take_answer_out() {
+    const NAME: &str = "STORE_TEST_ANSWER_OUT";
+    let Some(path) = get(NAME) else { return };
+    // SAFETY: at main's start; no other thread exists yet that could read the environment.
+    unsafe { std::env::remove_var(NAME) };
+    let new = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path);
+    let file = new.and_then(|mut f| f.write_all(b"native\n").map(|()| f));
+    let _ = ANSWER.set((path, file.ok()));
+}
+
+/// Says that Perl answers this call. The name of the note the launcher then leaves when it starts
+/// Perl; None when nobody asked. An error: it could not be said.
+pub fn answer_to_perl() -> std::io::Result<Option<OsString>> {
+    let Some((path, file)) = ANSWER.get() else {
+        return Ok(None);
+    };
+    let mut file = file
+        .as_ref()
+        .ok_or_else(|| std::io::Error::other("no answer file"))?;
+    file.write_all(b"to perl\n")?;
+    let mut note = path.clone();
+    note.push(".launcher");
+    Ok(Some(note))
+}
+
 /// Any other environment variable (HOME, TZ, STORE_PLUGIN_ROOT, ...): clippy.toml refuses
 /// std::env::var and var_os elsewhere, so a STORE_TEST_* name cannot skip `get`.
 #[allow(clippy::disallowed_methods)] // the one reader of the rest of the environment
@@ -177,6 +221,7 @@ fn run_action(name: &str, arg: &str) {
             let _ = out.write_all(b"\n");
             let _ = out.flush();
         }
+        "say" => crate::args::say(arg),
         "stderr" => {
             let mut e = std::io::stderr();
             let _ = e.write_all(arg.as_bytes());
@@ -200,6 +245,7 @@ fn run_action(name: &str, arg: &str) {
             }
             let _ = o.flush();
         }
+        "perl" => crate::exit::exit(crate::corelib::handover::to_perl()),
         "sleep" => std::thread::sleep(secs(arg)),
         "child" => child(arg),
         "pid" => {
@@ -300,7 +346,8 @@ fn child(arg: &str) {
         ],
         ..Default::default()
     };
-    let r = crate::proc::run::run(&[me.into_os_string(), "status".into()], &o);
+    let argv = [me.into_os_string(), "status".into(), arg.into()];
+    let r = crate::proc::run::run(&argv, &o);
     if !r.started {
         panic!("STORE_TEST_NATIVE_DO: child={arg}: cannot start this binary again");
     }
@@ -330,8 +377,7 @@ mod tests {
 
     #[test]
     fn marked_reads_a_regular_file_of_this_user_only() {
-        let base = std::env::temp_dir().join(format!("seams-mark-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::testkit::fresh_dir("seams-mark").unwrap();
         std::fs::create_dir_all(base.join("plain")).unwrap();
         assert!(!super::marked(&base.join("plain")), "no marker");
         std::fs::write(base.join("plain").join(super::MARK), "stage\n").unwrap();

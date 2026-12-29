@@ -14,10 +14,20 @@ use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
+mod common;
+
 fn bin() -> String {
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
     let over = std::env::var("STORE_GUARD_BIN").ok();
     over.unwrap_or_else(|| env!("CARGO_BIN_EXE_store").to_string())
+}
+
+/// The repo folder above native/, read at run time, as in the other test files.
+fn repo() -> std::path::PathBuf {
+    #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
+    let dir = std::env::var_os("CARGO_MANIFEST_DIR");
+    let dir = dir.unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into());
+    std::path::PathBuf::from(dir).join("..")
 }
 
 struct Out {
@@ -160,14 +170,16 @@ fn the_seam_and_test_surface_are_off_outside_test_mode() {
 
 #[test]
 fn command_mode_dies_by_the_signal_after_the_clean_ups() {
+    let dir = common::fresh_dir("guard-tmp");
     for (sig, n) in [("TERM", 15), ("INT", 2), ("HUP", 1)] {
-        let tmp = std::env::temp_dir().join(format!("store-guard-{}-{sig}", std::process::id()));
+        let tmp = dir.join(sig);
         let d = format!("tmp={},signal={sig},sleep=5", tmp.display());
         let o = run(&["status"], Some(&d));
         assert_eq!(o.status.signal(), Some(n), "{sig}: {:?}", o.status);
         assert!(!tmp.exists(), "{sig}: the temp file was not removed");
         assert_eq!(o.stderr, "");
     }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -202,22 +214,14 @@ fn a_signal_catch_maps_the_code() {
     assert!(t0.elapsed() < Duration::from_secs(3));
 }
 
-/// A process that runs: kill(pid, 0) works and it is no zombie (Linux: /proc's state; macOS:
-/// launchd reaps an orphan's zombie at once).
-fn alive(pid: i32) -> bool {
-    // SAFETY: signal 0 only checks that the process exists and may be signalled.
-    if unsafe { libc::kill(pid, 0) } != 0 {
-        return false;
-    }
-    match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
-        Ok(st) => !st.contains(") Z "),
-        Err(_) => true,
-    }
-}
-
 /// The id util::run's child wrote (the seam's `pid=`), or None.
 fn read_pid(p: &std::path::Path) -> Option<i32> {
     std::fs::read_to_string(p).ok()?.trim().parse().ok()
+}
+
+/// util::run's child, while it runs: its command line holds the path it wrote its id to.
+fn child_of(p: &std::path::Path) -> Option<common::Known> {
+    common::Known::find(read_pid(p)?, p.to_str().unwrap())
 }
 
 /// A TERM that arrives while util::run starts its child (the helper prints `ready`, then the
@@ -225,15 +229,18 @@ fn read_pid(p: &std::path::Path) -> Option<i32> {
 /// (exit.rs's spawn guard) or starts none. Before the guard, about a third of these runs left
 /// the child running on macOS and two thirds on Linux. The child writes its id (`pid=`) as it
 /// starts. TERM goes out as soon as `ready` is read, as tools/native-console-check's os lines
-/// did, which is when the child is being started.
+/// did, which is when the child is being started. Such a run may start no child at all, so in the
+/// last runs TERM waits until the child has written its id and is seen running: the test fails
+/// when none is, and those children must be gone too.
 #[test]
 fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
     use std::io::BufRead;
-    let dir = std::env::temp_dir().join(format!("store-guard-spawn-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::fresh_dir("guard-spawn");
     let mut left = Vec::new();
     let mut started = 0;
-    for i in 0..20u64 {
+    const RACES: u64 = 20;
+    const RUNS: u64 = 25;
+    for i in 0..RUNS {
         let pidf = dir.join(format!("child-{i}.pid"));
         let d = format!("print=ready,child=30;pid={}", pidf.display());
         let mut c = cmd(&["status"], true, Some(&d));
@@ -248,6 +255,16 @@ fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
         let mut r = std::io::BufReader::new(ch.stdout.take().unwrap());
         r.read_line(&mut line).unwrap();
         assert_eq!(line, "ready\n", "run {i}");
+        let mut seen = None;
+        if i >= RACES {
+            common::wait_until(30, || read_pid(&pidf).is_some());
+            seen = child_of(&pidf);
+            if seen.is_none() {
+                let _ = ch.kill();
+                let _ = ch.wait();
+                panic!("run {i}: no child seen running: {:?}", read_pid(&pidf));
+            }
+        }
         // SAFETY: sends TERM to the helper this test started and has not reaped yet.
         assert_eq!(
             unsafe { libc::kill(ch.id() as libc::pid_t, libc::SIGTERM) },
@@ -261,34 +278,91 @@ fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
         );
         // a child that outlived the helper keeps running its seam, so it has written its id
         std::thread::sleep(Duration::from_millis(300));
-        if let Some(pid) = read_pid(&pidf) {
+        if read_pid(&pidf).is_some() {
             started += 1;
-            let t0 = Instant::now();
-            while alive(pid) && t0.elapsed() < Duration::from_secs(3) {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            if alive(pid) {
-                left.push((i, pid));
-                // SAFETY: ends the leftover child this test's helper started (a test-mode
-                // `store status`, which TERM ends).
-                unsafe { libc::kill(pid, libc::SIGTERM) };
-            }
+        }
+        // a leftover child is ended as `k` is dropped
+        if let Some(k) = seen.or_else(|| child_of(&pidf))
+            && !k.ends_within(3)
+        {
+            left.push((i, k.pid));
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
     assert!(
         left.is_empty(),
-        "util::run's child still ran after the helper's exit in {} of 20 runs (run, pid): {left:?}; {started} children started",
+        "util::run's child still ran after the helper's exit in {} of {RUNS} runs (run, pid): {left:?}; {started} children started",
         left.len()
     );
+    assert!(
+        started >= RUNS - RACES,
+        "{started} children seen in {RUNS} runs"
+    );
+}
+
+/// What `common::Known` goes by: a lookup that fails is not an end, and a process nobody could look
+/// at until the time was over does not count as ended.
+#[test]
+fn a_lookup_that_fails_is_no_end() {
+    use common::{Look, State, ps_state, seen_ended};
+    use std::cell::Cell;
+    let line = b"Ss    4242 Tue Oct 20 14:05:12 2026 sleep 30 /x\n";
+    let runs = |start: &str| {
+        State::Runs(Look {
+            start: start.into(),
+            pgid: 4242,
+            line: String::from_utf8_lossy(line).into_owned(),
+        })
+    };
+    let start = "Tue Oct 20 14:05:12 2026";
+    assert_eq!(ps_state(Some(0), line, b""), runs(start));
+    assert_eq!(ps_state(Some(1), b"", b""), State::Gone);
+    let zombie = b"Z     4242 Tue Oct 20 14:05:12 2026 <defunct>\n";
+    assert_eq!(ps_state(Some(0), zombie, b""), State::Gone);
+    let failed = b"ps: fork: Resource temporarily unavailable\n";
+    let odd: [(Option<i32>, &[u8], &[u8]); 7] = [
+        // ended by a signal, and another code
+        (None, b"", b""),
+        (Some(2), b"", b""),
+        (Some(1), b"", failed),
+        (Some(0), b"", b""),
+        (Some(0), b"Ss 4242 Tue\n", b""),
+        (Some(1), line, b""),
+        (None, line, b""),
+    ];
+    for (code, out, err) in odd {
+        let state = ps_state(code, out, err);
+        assert_eq!(state, State::Unknown, "{code:?} {out:?}");
+    }
+    // the answers in turn, the last one from then on; an end is seen long before its limit, also on a
+    // busy machine
+    let within = |ms: u64, said: &[&dyn Fn() -> State]| {
+        let n = Cell::new(0);
+        seen_ended(Duration::from_millis(ms), start, || {
+            n.set(n.get() + 1);
+            said[(n.get() - 1).min(said.len() - 1)]()
+        })
+    };
+    let (unknown, gone) = (|| State::Unknown, || State::Gone);
+    let (same, other) = (|| runs(start), || runs("Tue Oct 20 14:05:13 2026"));
+    assert!(!within(200, &[&unknown]));
+    assert!(!within(200, &[&unknown, &same]));
+    assert!(within(60_000, &[&unknown, &gone]));
+    assert!(within(60_000, &[&same, &unknown, &other]));
+    // an answer that comes after the deadline
+    let late = || {
+        std::thread::sleep(Duration::from_millis(300));
+        State::Gone
+    };
+    assert!(!within(200, &[&late]));
 }
 
 /// The seam's `eventmark=`: the first signal to reach the exit path writes its number, before
 /// the clean-ups (tools/native-console-check reads it from util::run's child on Windows).
 #[test]
 fn the_event_mark_names_the_first_signal() {
-    let p = std::env::temp_dir().join(format!("store-guard-mark-{}", std::process::id()));
-    let _ = std::fs::remove_file(&p);
+    let dir = common::fresh_dir("guard-mark");
+    let p = dir.join("mark");
     let o = run(
         &["status"],
         Some(&format!("eventmark={},signal=TERM,sleep=5", p.display())),
@@ -302,6 +376,7 @@ fn the_event_mark_names_the_first_signal() {
     );
     assert_eq!(o.status.code(), Some(0));
     assert!(!p.exists(), "no signal, no mark");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// W-PROC-4's console half through the real binary: the seam's console names reach the exit
@@ -366,6 +441,174 @@ fn a_signal_ignored_at_start_stays_ignored_unless_caught() {
         "a catch takes it: {:?}",
         o.status
     );
+}
+
+/// A command's stdout waits as Perl's does: each line of actions, and a Perl script that does the
+/// same, leave the same text and end the same way. Without a reader the process dies of the write,
+/// after what it did in between.
+#[test]
+fn a_commands_stdout_waits_as_perls_does() {
+    let big = "x".repeat(5000);
+    let twice = format!("say={big},say={big},signal=KILL");
+    let left = format!("{big}\n{}", &big[..8192 - 5001]);
+    // (the actions, the Perl script, what stands on stdout, the signal or else the code)
+    for (does, perl, out, end) in [
+        (
+            "say=a,signal=KILL",
+            "print qq(a\n); kill KILL => $$",
+            "",
+            Err(9),
+        ),
+        (
+            "say=a,signal=TERM,sleep=5",
+            "print qq(a\n); kill TERM => $$; sleep 5",
+            "",
+            Err(15),
+        ),
+        (
+            "say=a,catch=TERM:143,signal=TERM,sleep=5",
+            "use POSIX (); $SIG{TERM} = sub { POSIX::_exit(143) }; print qq(a\n); kill TERM => $$; sleep 5",
+            "",
+            Ok(143),
+        ),
+        ("say=a,exit=3", "print qq(a\n); exit 3", "a\n", Ok(3)),
+        (
+            "say=a,panic",
+            "print qq(a\n); $! = 70; die qq(x\n)",
+            "a\n",
+            Ok(70),
+        ),
+        // a child: what waits is written before it starts
+        (
+            "say=a,child=0,say=b,signal=KILL",
+            "print qq(a\n); system 'true'; print qq(b\n); kill KILL => $$",
+            "a\n",
+            Err(9),
+        ),
+        (
+            twice.as_str(),
+            "print 'x' x 5000, qq(\n) for 1, 2; kill KILL => $$",
+            left.as_str(),
+            Err(9),
+        ),
+    ] {
+        let mut p = Command::new("perl");
+        signals_at_default(&mut p);
+        p.args(["-e", perl]);
+        for (who, o) in [
+            ("perl", run_cmd(p, b"")),
+            ("native", run(&["status"], Some(does))),
+        ] {
+            let got = o.status.code().ok_or(o.status.signal().unwrap_or(-1));
+            assert_eq!((o.stdout.as_str(), got), (out, end), "{who}: {does:.60}");
+        }
+    }
+
+    // nobody reads: the action after the line is done, then SIGPIPE
+    let dir = common::fresh_dir("guard-closed");
+    let done = dir.join("done");
+    let mut c = cmd(
+        &["status"],
+        true,
+        Some(&format!("say=a,pid={},exit=0", done.display())),
+    );
+    let (r, w) = std::io::pipe().unwrap();
+    drop(r);
+    let st = c.stdin(Stdio::null()).stdout(w).status().unwrap();
+    assert_eq!(st.signal(), Some(13), "{st:?}");
+    assert!(done.exists(), "the process ended at its first line");
+
+    // another program in this process's place: what waits is written before it starts
+    let root = dir.join("p");
+    std::fs::create_dir_all(root.join("scripts")).unwrap();
+    // no manifest: the brand is `plugin` (corelib::ctx)
+    let launcher = root.join("scripts").join(["plugin", "-store"].concat());
+    std::fs::write(launcher, "echo launcher\n").unwrap();
+    let mut c = cmd(&["status"], true, Some("say=a,perl"));
+    c.env("STORE_PLUGIN_ROOT", &root);
+    let o = run_cmd(c, b"");
+    assert_eq!(
+        (o.stdout.as_str(), o.status.code()),
+        ("a\nlauncher\n", Some(0))
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A stdout that takes no byte (open for reading alone; a full device where there is one): the write
+/// at the exit is told, with 1 in place of 0; one before a child starts is not.
+#[test]
+fn a_stdout_that_takes_nothing_ends_as_in_perl() {
+    let end = |mut c: Command, full: bool| {
+        let to = if full {
+            std::fs::File::options().write(true).open("/dev/full")
+        } else {
+            std::fs::File::open("/dev/null")
+        };
+        let o = c.stdin(Stdio::null()).stdout(to.unwrap()).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
+        (o.status.code(), err)
+    };
+    let big = "x".repeat(5000);
+    let twice = format!("say={big},say={big},exit=0");
+    let kinds = [false, true];
+    let kinds = &kinds[..1 + usize::from(std::path::Path::new("/dev/full").exists())];
+    for &full in kinds {
+        let told = if full {
+            "Unable to flush stdout: No space left on device\n"
+        } else {
+            "Unable to flush stdout: Bad file descriptor\n"
+        };
+        for (does, perl, code, err) in [
+            ("exit=0", "exit 0", 0, ""),
+            ("say=a,exit=0", "print qq(a\n); exit 0", 1, told),
+            ("say=a,exit=3", "print qq(a\n); exit 3", 3, told),
+            (
+                "say=a,child=0,exit=0",
+                "print qq(a\n); system 'true'; exit 0",
+                0,
+                "",
+            ),
+            (
+                "say=a,child=0,say=b,exit=0",
+                "print qq(a\n); system 'true'; print qq(b\n); exit 0",
+                1,
+                told,
+            ),
+            (
+                twice.as_str(),
+                "print 'x' x 5000, qq(\n) for 1, 2; exit 0",
+                0,
+                "",
+            ),
+        ] {
+            let mut p = Command::new("perl");
+            p.args(["-e", perl]).env("LC_ALL", "C");
+            let want = (Some(code), err.to_string());
+            assert_eq!(end(p, full), want, "perl: {does:.60}");
+            let c = cmd(&["status"], true, Some(does));
+            assert_eq!(end(c, full), want, "native: {does:.60}");
+        }
+
+        // a whole command, whose file is written first
+        let plugin = repo().join("plugin");
+        let side = |native: bool| {
+            let home = common::fresh_dir("guard-usage");
+            let mut c = if native {
+                cmd(&["usage"], false, None)
+            } else {
+                let mut c = Command::new("perl");
+                c.arg(plugin.join("helper/main.pl")).arg("usage");
+                c.env_clear().env("PATH", "/usr/bin:/bin");
+                c
+            };
+            c.env("STORE_PLUGIN_ROOT", &plugin).env("HOME", &home);
+            let r = end(c, full);
+            let _ = std::fs::remove_dir_all(&home);
+            r
+        };
+        assert_eq!(side(false), (Some(1), told.to_string()), "perl: usage");
+        assert_eq!(side(true), side(false), "native: usage");
+    }
 }
 
 #[test]

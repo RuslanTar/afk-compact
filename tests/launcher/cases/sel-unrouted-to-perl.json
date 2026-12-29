@@ -3,7 +3,7 @@
  "spec": [
   "SEL-3"
  ],
- "note": "routing: a subcommand outside the table goes to Perl with no reason of its own and no platform check; one in it goes native; an empty table routes nothing. Steps 4-5: a STORE_NATIVE_FALLBACK already in the caller's environment never reaches Perl or the native helper: both entries unset it at start (SEL-3 (a)); at windows_routed 1 the steps want it gone, and at 0 they also admit today's sh shim, which passes it through (the template change is due with the flip); steps 6-7 (windows) are the same steps for the .exe, which follows the rule from the start; step 8: the subcommand is compared with the table exactly (IDENT is not ident), also with BASHOPTS=nocasematch in the environment (bash 4.1 and later imports it)",
+ "note": "routing: a subcommand outside the table goes to Perl with no reason of its own and no platform check; one in it goes native; an empty table routes nothing. Steps 4-5: a STORE_NATIVE_FALLBACK already in the caller's environment never reaches Perl or the native helper: both entries unset it at start (SEL-3); steps 6-7 (windows) are the same steps for the .exe; step 8: the subcommand is compared with the table exactly (IDENT is not ident), also with BASHOPTS=nocasematch in the environment (bash 4.1 and later imports it)",
  "steps": [
   {
    "argv": [
@@ -81,16 +81,9 @@
     "STORE_NATIVE_FALLBACK": "platform"
    },
    "expect": {
-    "exit": 0
-   },
-   "flag_expect": {
-    "0": {
-     "stdout_re": "^perl $PLUGIN/helper/main\\.pl status fallback=(platform)?\\n$"
-    },
-    "1": {
-     "stdout": "perl $PLUGIN/helper/main.pl status fallback=\n",
-     "note": "helper=perl reason="
-    }
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl status fallback=\n",
+    "note": "helper=perl reason="
    }
   },
   {
@@ -110,15 +103,8 @@
    },
    "expect": {
     "exit": 0,
-    "note": "helper=native target=$TARGET"
-   },
-   "flag_expect": {
-    "0": {
-     "stdout_re": "^stub ident root=$PLUGIN fallback=(platform)?\\n$"
-    },
-    "1": {
-     "stdout": "stub ident root=$PLUGIN fallback=\n"
-    }
+    "note": "helper=native target=$TARGET",
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
    }
   },
   {

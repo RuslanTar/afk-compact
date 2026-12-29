@@ -140,7 +140,8 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 T0 = time.time()
 # tools/check NATIVE_PORTED_VECTORS (tools/lib/test_native_check.py holds the two equal)
 PORTED_VECTORS = ("json_roundtrip", "jsonc_bytes", "sha_vectors", "stamp_spec", "secret_corpus",
-                  "bd2_pins", "w_proc_1", "w_path_1", "w_fs_5", "w_path_3", "w_proc_4", "w_proc_2")
+                  "bd2_pins", "w_proc_1", "w_path_1", "w_fs_5", "w_path_3", "w_proc_4", "w_proc_2",
+                  "w_root_check")
 CALL_LIMIT = 120
 LSTART = re.compile(r"^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}:\d{2} \d{4}$")
 OTHER_LSTART = "Mon Jan 1 00:00:00 2001"

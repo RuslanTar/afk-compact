@@ -113,6 +113,10 @@ libc	src/proc/ident.rs	KERN_PROC	macOS sysctl names
 libc	src/proc/ident.rs	KERN_PROC_PID	macOS sysctl names
 libc	src/proc/ident.rs	KERN_ARGMAX	macOS: the KERN_PROCARGS2 buffer size
 libc	src/proc/ident.rs	KERN_PROCARGS2	macOS: argv[0], what ps -o comm= prints
+libc	src/proc/ident.rs	proc_pidpath	macOS: a process's executable path (identity::_exe, which runs lsof)
+libc	src/proc/ident.rs	PROC_PIDPATHINFO_MAXSIZE	macOS: proc_pidpath's buffer size
+libc	src/proc/ident.rs	geteuid	macOS: another user's executable is not read, as lsof lists none
+libc	src/proc/ident.rs	uid_t	macOS: kinfo_proc's cr_uid
 libc	src/proc/ident.rs	sysconf	Linux: HZ for /proc starttime ticks
 libc	src/proc/ident.rs	_SC_CLK_TCK	Linux: HZ for /proc starttime ticks
 libc	src/proc/ident.rs	setlocale	Linux: LC_TIME from the environment, as Perl's strftime has it (LINUX_LOCALE_NAMES)
@@ -134,18 +138,26 @@ libc	src/proc/run.rs	ENFILE	a spawn failure that is Perl's pipe or fork failing 
 libc	src/proc/run.rs	EAGAIN	a spawn failure that is Perl's pipe or fork failing (exit -1)
 libc	src/proc/run.rs	ENOMEM	a spawn failure that is Perl's pipe or fork failing (exit -1)
 libc	src/proc/run.rs	ENOEXEC	execvp's rule: a file with no #! line runs under /bin/sh (musl has no such rule)
-libc	src/proc/run.rs	ENOENT	unit test: a start failure that is exit 127 (or 126 with a bad cwd)
-libc	src/proc/run.rs	EACCES	unit test: a start failure that is exit 127
+libc	src/proc/run.rs	ENOENT	execvp's rule: the PATH's next part is tried; unit test: a start failure that is exit 127 (or 126 with a bad cwd)
+libc	src/proc/run.rs	EACCES	execvp's rule: the PATH's next part is tried; unit test: a start failure that is exit 127
+libc	src/proc/run.rs	ENOTDIR	execvp's rule: the PATH's next part is tried
+libc	src/proc/run.rs	ESTALE	execvp's rule: the PATH's next part is tried
+libc	src/proc/run.rs	ENODEV	execvp's rule: the PATH's next part is tried
+libc	src/proc/run.rs	ETIMEDOUT	execvp's rule: the PATH's next part is tried
 libc	src/proc/run.rs	sigset_t	SIGPIPE blocked in the stdin writer thread (Perl's local $SIG{PIPE} = 'IGNORE')
 libc	src/proc/run.rs	sigemptyset	SIGPIPE blocked in the stdin writer thread
 libc	src/proc/run.rs	sigaddset	SIGPIPE blocked in the stdin writer thread
 libc	src/proc/run.rs	pthread_sigmask	SIGPIPE blocked in the stdin writer thread
 libc	src/proc/run.rs	SIG_BLOCK	SIGPIPE blocked in the stdin writer thread
 libc	src/proc/run.rs	SIGPIPE	SIGPIPE blocked in the stdin writer thread
-libc	src/proc/run.rs	fcntl	macOS: no SIGPIPE on the child's stdin pipe (F_SETNOSIGPIPE)
+libc	src/proc/run.rs	fcntl	the child's stdin pipe: its write end non-blocking; macOS: no SIGPIPE on it (F_SETNOSIGPIPE)
+libc	src/proc/run.rs	F_GETFL	the write end of the child's stdin pipe non-blocking (util::run's fcntl)
+libc	src/proc/run.rs	F_SETFL	the write end of the child's stdin pipe non-blocking (util::run's fcntl)
+libc	src/proc/run.rs	O_NONBLOCK	the write end of the child's stdin pipe non-blocking (util::run's fcntl)
 libc	src/proc/run.rs	F_SETNOSIGPIPE	macOS: no SIGPIPE on the child's stdin pipe
-libc	src/proc/run.rs	pollfd	util::run's select on the child's stdout, as poll
-libc	src/proc/run.rs	poll	util::run's select on the child's stdout, as poll
+libc	src/proc/run.rs	pollfd	util::run's select on the child's stdout and stdin, as poll
+libc	src/proc/run.rs	poll	util::run's select on the child's stdout and stdin, as poll
+libc	src/proc/run.rs	POLLOUT	util::run's select on the child's stdin, as poll
 libc	src/proc/run.rs	POLLIN	util::run's select on the child's stdout, as poll
 libc	src/proc/run.rs	c_int	poll's timeout; getgroups' count
 libc	src/proc/run.rs	geteuid	Perl's -x rule (cando with the effective ids) for which and the cwd check
@@ -162,6 +174,21 @@ libc	src/proc/run.rs	AT_FDCWD	the kernel's search or run check
 libc	src/proc/run.rs	X_OK	the kernel's search or run check
 libc	src/proc/run.rs	AT_EACCESS	the kernel's search or run check, with the effective ids
 
+## src/corelib/userre.rs
+libc	src/corelib/userre.rs	pthread_self	the worker thread names its own CPU clock
+libc	src/corelib/userre.rs	pthread_getcpuclockid	Linux: a pattern thread's CPU clock (userre's timeout or load)
+libc	src/corelib/userre.rs	clockid_t	Linux: that clock
+libc	src/corelib/userre.rs	clock_gettime	Linux: a pattern thread's CPU time, read by the helper
+libc	src/corelib/userre.rs	timespec	Linux: clock_gettime's answer
+libc	src/corelib/userre.rs	pthread_mach_thread_np	macOS: a pattern thread's port for thread_info
+libc	src/corelib/userre.rs	mach_port_t	macOS: that port
+libc	src/corelib/userre.rs	thread_info	macOS: a pattern thread's CPU time, read by the helper
+libc	src/corelib/userre.rs	thread_basic_info	macOS: thread_info's answer
+libc	src/corelib/userre.rs	time_value_t	macOS: the times in it
+libc	src/corelib/userre.rs	THREAD_BASIC_INFO	macOS: that answer's name
+libc	src/corelib/userre.rs	THREAD_BASIC_INFO_COUNT	macOS: its size
+libc	src/corelib/userre.rs	thread_flavor_t	macOS: the type of its name
+
 ## src/rx.rs
 
 ## src/secrets.rs
@@ -175,7 +202,11 @@ libc	src/plat/fs.rs	EDEADLOCK	Linux: a build-time check that the errno numbers g
 libc	src/plat/fs.rs	ENAMETOOLONG	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
 libc	src/plat/fs.rs	ELOOP	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
 libc	src/plat/fs.rs	EHWPOISON	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
-libc	src/plat/fs.rs	getuid	owned_by_me: the test-stage marker's owner check (seams.rs; lib/testgate.pm's `$l[4] == $<`, the real uid)
+libc	src/plat/fs.rs	getuid	owned_by_me: the test-stage marker's owner check (seams.rs; lib/testgate.pm's `$l[4] == $<`, the real uid); account_home's uid; smoke's claude-<uid> folder
+libc	src/plat/fs.rs	getpwuid_r	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
+libc	src/plat/fs.rs	passwd	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
+libc	src/plat/fs.rs	c_char	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
+libc	src/plat/fs.rs	ERANGE	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
 
 ## src/plat/unix.rs
 libc	src/plat/unix.rs	c_int	signal numbers, fds
@@ -212,7 +243,12 @@ libc	src/plat/unix.rs	_exit	the exit routine's last resort (a clean-up that pani
 
 ## src/plat/windows.rs
 
+## tests/common/mod.rs (shared by the test files)
+
 ## tests/guard.rs
+libc	tests/common/mod.rs	kill	KILL to a process a test started and still knows for its own (Known, Led)
+libc	tests/common/mod.rs	pid_t	the same calls
+libc	tests/common/mod.rs	SIGKILL	the same calls
 libc	tests/guard.rs	signal	TERM, INT and HUP back at their defaults in the child (pre_exec)
 libc	tests/guard.rs	SIG_DFL	TERM, INT and HUP back at their defaults in the child (pre_exec)
 libc	tests/guard.rs	SIGTERM	TERM, INT and HUP back at their defaults in the child (pre_exec)
@@ -241,12 +277,75 @@ libc	tests/proc_run.rs	SIGHUP	HUP to the store process under test
 libc	tests/proc_run.rs	SIG_IGN	INT ignored at the start of the store process (pre_exec)
 libc	tests/proc_run.rs	SIG_DFL	TERM, INT and HUP back at their defaults in the child (pre_exec)
 libc	tests/proc_run.rs	signal	signal dispositions in the child (pre_exec)
-libc	tests/proc_run.rs	SIGKILL	a store process that outlives the signal: KILL to it and the child's group, so the test ends
 libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_exec)
+
+## tests/cmd_queue.rs (R1: queue-add, notice)
+
+## tests/corelib.rs (R1: src/corelib)
+
+## tests/cmd_small.rs (R1: slice A's small commands)
+
+## tests/cmd_smoke.rs (R1: src/corelib/cmd/smoke.rs)
+libc	tests/cmd_smoke.rs	kill	whether a process group is left (kill 0)
+libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## tests/rx.rs (step 8: rx and secrets)
 
 ## tests/plat.rs (step 9)
+
+## src/corelib/testcall.rs
+
+## src/corelib/testroots.rs
+
+## src/corelib/util.rs
+
+## src/corelib/ctx.rs
+
+## src/corelib/spec.rs
+
+## src/corelib/git.rs
+
+## src/corelib/copies.rs
+
+## src/corelib/dispatch.rs
+
+## src/corelib/frontmatter.rs
+
+## src/corelib/handoff_turn.rs
+
+## src/corelib/nonce.rs
+
+## src/corelib/restart.rs
+
+## src/corelib/resumeblock.rs
+
+## src/corelib/roots.rs
+
+## src/corelib/paths.rs
+
+## src/corelib/settings_source.rs
+
+## src/corelib/settings_read.rs
+
+## src/corelib/settings_rules.rs
+
+## src/corelib/log.rs
+
+## src/corelib/rc.rs
+
+## src/corelib/bucket.rs
+
+## src/corelib/nonce.rs
+
+## src/corelib/notice.rs
+
+## src/corelib/queue.rs
+
+## src/corelib/user_secrets.rs
+
+## src/corelib/handover.rs
+
+## src/corelib/testrc.rs
 
 ## src/skills/mod.rs
 

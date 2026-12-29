@@ -93,15 +93,16 @@ NOT_PORTED = re.compile(rb"\A([a-z][a-z0-9-]*): not yet ported\r?\n?\Z")
 # subcommand of tests/contract/cli.json plus `hook` (test_scenarios pins that).
 SLICES = (
     ("R1", "A", ("ident", "dispatch", "handoff-turn", "handoff-state", "log", "notice", "claim", "prev-copy",
-                 "queue-add", "smoke")),
+                 "queue-add", "smoke", "usage")),
     ("R2", "B", ("checkpoint", "save-copy", "sweep", "reconcile", "measure")),
     ("R3", "C", ("hook", "status")),
     ("R3", "D", ("begin", "stamp", "evidence", "publish", "locate", "inventory", "heal-check", "verify",
                  "restore-evidence", "stash", "lane", "pin", "receipt", "wait", "project")),
     ("R4", "E", ("watch", "report")),
+    # usage moved from F to A when R1 was planned again (2026-12-23: the mod calls it)
     # 0.1.x subcommands merged with 0.1.11, and rulings, ledger and handoff with 0.1.22 (slice F: R4 until a slice places them)
-    ("R4", "F", ("trial-measure", "trial-save", "restart", "settings", "migrate", "prune", "queue", "cache", "usage",
-                 "risk", "rulings", "ledger", "handoff")),
+    ("R4", "F", ("trial-measure", "trial-save", "restart", "settings", "migrate", "prune", "queue", "cache", "risk",
+                 "rulings", "ledger", "handoff")),
 )
 SUBCOMMANDS = frozenset(s for _, _, subs in SLICES for s in subs)
 

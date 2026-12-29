@@ -30,18 +30,25 @@
 //!
 //! A caught signal (a live `SignalCatch`) stands for Perl's `local $SIG{...}` handlers that end
 //! in `POSIX::_exit(128 + n)` (util::run's `$reap`, skills/wait.pm). After the clean-ups it
-//! leaves through `plat::hard_exit`, so, as with `_exit`, stdout's buffer is not flushed. Two
-//! differences from Perl stay, decided here (README "Decisions"): the registered clean-ups run
+//! leaves through `plat::hard_exit`, so, as with `_exit`, what waits for stdout is not written.
+//! One difference from Perl stays, decided here (README "Decisions"): the registered clean-ups run
 //! (Perl's `_exit` runs none: a temp file is removed here and left there; `KillGroup` is how
-//! the TERM reaches the group at all), and what is lost differs in size: Perl's STDOUT to a
-//! pipe is block-buffered and loses up to its buffer, std's stdout is line-buffered and loses
-//! only an unfinished line. Windows (W-PROC-4's console half): plat/windows.rs's console handler
+//! the TERM reaches the group at all). Windows (W-PROC-4's console half): plat/windows.rs's console handler
 //! feeds the same path, so Ctrl-C, Ctrl-Break and close give 143 while util::run waits, 130 and
 //! 143 in `wait` and anywhere else (no signal to die by: `plat::die_by_signal` ends the process
 //! with 128 + n, unflushed); child groups are proc::run's Job Objects. Built, unit-tested on
 //! unix (the `console_events_give_w_proc_4_codes` table). On Windows it ran once, in the
 //! native-console step (r0b 5bebe640: 24 of 24 in both variants); that
 //! run is not R0b's Windows proof.
+//!
+//! A command's stdout (`out`, `flush_out`) waits in a buffer as Perl's STDOUT does, so a pipe that
+//! nobody reads any more ends the process (SIGPIPE) where it ends Perl's: after the files a command
+//! writes last, not at its first line. It is written when `OUT_SIZE` bytes are full, at every line on
+//! a terminal, before a child starts or another program takes this process's place (Perl's fork and
+//! exec flush too), and in `exit`, before the clean-ups. A process that a signal (or the hook
+//! watchdog) ends loses what waits, as Perl's. What a write could not take is gone; only when that
+//! is the write in `exit` does the call say so, as perl_destruct: `Unable to flush stdout: ...` on
+//! stderr, and 1 in place of 0.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -113,6 +120,79 @@ fn lock_cleanups() -> std::sync::MutexGuard<'static, Vec<(u64, Cleanup)>> {
     CLEANUPS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// ----------------------------------------------------------------------- stdout
+
+/// PerlIO's buffer.
+const OUT_SIZE: usize = 8192;
+
+static OUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+/// Adds `b` to what waits for stdout (module text). A failed write is ignored, as Perl's print is.
+pub fn out(b: &[u8]) {
+    use std::io::IsTerminal;
+    let lines = std::io::stdout().is_terminal();
+    let mut held = OUT.lock().unwrap_or_else(|e| e.into_inner());
+    hold(&mut held, b, lines, |b| write_out(b).is_ok());
+}
+
+/// PerlIOBuf_write: `held` filled to the brim, written, and so on; with `lines` (a terminal) all of
+/// it is written once `b` holds a newline. A failed write ends it: that part is gone and so is the
+/// rest of `b`.
+fn hold(held: &mut Vec<u8>, b: &[u8], lines: bool, mut write: impl FnMut(&[u8]) -> bool) {
+    let mut rest = b;
+    while !rest.is_empty() {
+        let (now, more) = rest.split_at(rest.len().min(OUT_SIZE - held.len()));
+        held.extend_from_slice(now);
+        rest = more;
+        if held.len() == OUT_SIZE {
+            let wrote = write(held);
+            held.clear();
+            if !wrote {
+                return;
+            }
+        }
+    }
+    if lines && b.contains(&b'\n') {
+        write(held);
+        held.clear();
+    }
+}
+
+/// Writes what waits, before a child or another program starts. A failure is not told, as in Perl.
+pub fn flush_out() {
+    let _ = flush();
+}
+
+/// Writes what waits. Nothing once an exit has begun: that exit decides (a caught signal writes
+/// nothing). Not waited for when another thread writes just now.
+fn flush() -> std::io::Result<()> {
+    if EXITING.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    let held = match OUT.try_lock() {
+        Ok(mut held) => std::mem::take(&mut *held),
+        Err(std::sync::TryLockError::Poisoned(e)) => std::mem::take(&mut *e.into_inner()),
+        Err(std::sync::TryLockError::WouldBlock) => return Ok(()),
+    };
+    write_out(&held)
+}
+
+fn write_out(b: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    if b.is_empty() {
+        return Ok(());
+    }
+    let mut o = std::io::stdout().lock();
+    // std takes a write to a descriptor not open for writing (EBADF) as done; a File tells it
+    #[cfg(unix)]
+    if let Ok(fd) = std::os::fd::AsFd::as_fd(&o).try_clone_to_owned() {
+        let _ = o.flush();
+        return std::fs::File::from(fd).write_all(b);
+    }
+    o.write_all(b)?;
+    o.flush()
+}
+
 // ----------------------------------------------------------------------- the spawn guard
 
 static SPAWN: Mutex<()> = Mutex::new(());
@@ -169,6 +249,11 @@ pub const SIGNALS: [i32; 3] = [15, 2, 1];
 pub struct SignalCatch(u64);
 
 static CATCHES: Mutex<Vec<(u64, [Option<i32>; 3])>> = Mutex::new(Vec::new());
+
+/// The unit tests' own: read while one runs a child (a catch of its own), written while the catch
+/// list itself is tested.
+#[cfg(test)]
+pub static CATCHES_IN_USE: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
 fn lock_catches() -> std::sync::MutexGuard<'static, Vec<(u64, [Option<i32>; 3])>> {
     CATCHES.lock().unwrap_or_else(|e| e.into_inner())
@@ -413,9 +498,18 @@ enum End {
     DieBy(i32),
 }
 
-/// The one way out: clean-ups (once, newest first, within `CLEANUP_GRACE`), then exit with
-/// `code` (0 in hook mode). See the module text for a second caller.
+/// The one way out: what waits for stdout written, clean-ups (once, newest first, within
+/// `CLEANUP_GRACE`), then exit with `code` (0 in hook mode). See the module text for a second caller.
 pub fn exit(code: i32) -> ! {
+    // before the clean-ups' budget starts: a slow reader gets all of it
+    let code = match flush() {
+        Ok(()) => code,
+        Err(e) => {
+            let why = crate::plat::fs::os_reason(&e);
+            err_line(&format!("Unable to flush stdout: {why}"));
+            if code == 0 { 1 } else { code }
+        }
+    };
     leave(code, End::Exit, CLEANUP_GRACE, Caller::Other)
 }
 
@@ -547,6 +641,31 @@ mod tests {
         assert_eq!(signal_exit(2, false, Some(130)), (130, false));
     }
 
+    /// The writes to stdout, and what waits after them (tests/guard.rs compares with Perl).
+    #[test]
+    fn stdout_waits_as_perls_does() {
+        let held = |prints: &[&[u8]], lines: bool| {
+            let (mut held, mut wrote) = (Vec::new(), Vec::new());
+            for p in prints {
+                hold(&mut held, p, lines, |b| {
+                    wrote.push(b.len());
+                    true
+                });
+            }
+            (wrote, held.len())
+        };
+        assert_eq!(held(&[b"a\n", b"b\n"], false), (vec![], 4));
+        assert_eq!(held(&[b"a\n", b"", b"b"], true), (vec![2], 1));
+        let (x, y) = (vec![b'x'; 5000], vec![b'y'; 20_000]);
+        assert_eq!(held(&[&x, &x], false), (vec![8192], 1808));
+        assert_eq!(held(&[&x, &y], false), (vec![8192, 8192, 8192], 424));
+        assert_eq!(held(&[&y[..8192]], false), (vec![8192], 0));
+        // a write that fails takes the rest of its text along
+        let mut left = x.clone();
+        hold(&mut left, &y, false, |_| false);
+        assert!(left.is_empty());
+    }
+
     #[test]
     fn deadlines_follow_hooks_json() {
         // src/hooks.json is the one source: every event's timeout minus 0.3 s.
@@ -583,7 +702,8 @@ mod tests {
 
     #[test]
     fn signal_catches_nest() {
-        // One test touches CATCHES, so the others' guards do not interleave with it.
+        // no other test's catch comes in between
+        let _alone = CATCHES_IN_USE.write().unwrap_or_else(|e| e.into_inner());
         assert_eq!(caught_code(15), None);
         {
             let _run = child_wait();

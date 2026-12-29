@@ -421,6 +421,10 @@ our %SCHEMA = (
     decl_unknown_keys => { keys => 'drop' },
     halt => { reason => 'word', active => 'bool', was => 'bool' },
     helper_missing => {},
+    # why the launcher ran this session's native calls in Perl (cmd/hook.pl _native_fallback)
+    helper_native_fallback => { reason => [enum => qw(platform darwin-old windows-not-routed no-binary not-executable no-runtime quarantine exec-failed)] },
+    # the launcher's own row: no perl or no readable helper for a hook
+    helper_runtime_missing => { event => [enum => qw(PreCompact PostCompact SessionStart SessionEnd Stop SubagentStop StopFailure PermissionDenied UserPromptSubmit)] },
     keyset_change => { surface => 'word', keyset_sha8 => 'hex8', keys => 'drop' },
     lane_unknown => { why => 'word' },
     layers_missing => { id6 => 'id6', trigger => [enum => @TRIGGER] },

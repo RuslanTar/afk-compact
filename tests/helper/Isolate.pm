@@ -63,7 +63,7 @@ package Isolate;
 #     dir options as CLAUDE_PLUGIN_OPTION_<KEY>, as an argv flag in any spelling, `--f v` or
 #     `--f=v`, in the child's settings file and as a named plugin's manifest default (its file
 #     options there, a program it runs and a file it reads, go to the real-home rule below);
-#     CLAUDE_PLUGIN_DATA, STORE_RECORD_DIR, STORE_TEST_TRACE, STORE_RECORD_NOTE, STORE_RECORD_FAULT,
+#     CLAUDE_PLUGIN_DATA, STORE_RECORD_DIR, STORE_TEST_TRACE, STORE_TEST_ANSWER_OUT, STORE_RECORD_NOTE, STORE_RECORD_FAULT,
 #     GIT_DIR, GIT_WORK_TREE and git's other
 #     repository places; --to, --out, --dir), read as the helper reads it (child_path: `~` from the
 #     child's HOME, a relative one against its cwd, `..` by text; on Windows a drive-form store
@@ -182,7 +182,7 @@ our %PINS;
 our @OPTION_ROOT_KEYS = qw(handoff_root log_dir disposable_root);
 our @OPTION_READ_KEYS = qw(queue_cmd otel_log_path);
 our @WRITE_ROOT_KEYS = ((map { 'CLAUDE_PLUGIN_OPTION_' . uc } @OPTION_ROOT_KEYS),
-                        qw(CLAUDE_PLUGIN_DATA STORE_RECORD_DIR STORE_TEST_TRACE STORE_RECORD_NOTE STORE_RECORD_FAULT GIT_DIR GIT_WORK_TREE
+                        qw(CLAUDE_PLUGIN_DATA STORE_RECORD_DIR STORE_TEST_TRACE STORE_TEST_ANSWER_OUT STORE_RECORD_NOTE STORE_RECORD_FAULT GIT_DIR GIT_WORK_TREE
                            GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR));
 our @WRITE_ROOT_FLAGS = ('--root', (map { my $d = $_ =~ tr/_/-/r; ("--$d", ($d ne $_ ? ("--$_") : ())) } @OPTION_ROOT_KEYS),
                          qw(--to --out --dir --git-dir --work-tree));

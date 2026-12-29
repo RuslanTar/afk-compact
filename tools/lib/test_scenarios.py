@@ -943,14 +943,14 @@ class Runs(Base):
     # A change of the slices edits both.
     PLAN_SLICES = (
         ("R1", "A", ("ident", "dispatch", "handoff-turn", "handoff-state", "log", "notice", "claim", "prev-copy",
-                     "queue-add", "smoke")),
+                     "queue-add", "smoke", "usage")),
         ("R2", "B", ("checkpoint", "save-copy", "sweep", "reconcile", "measure")),
         ("R3", "C", ("hook", "status")),
         ("R3", "D", ("begin", "stamp", "evidence", "publish", "locate", "inventory", "heal-check", "verify",
                      "restore-evidence", "stash", "lane", "pin", "receipt", "wait", "project")),
         ("R4", "E", ("watch", "report")),
-        ("R4", "F", ("trial-measure", "trial-save", "restart", "settings", "migrate", "prune", "queue", "cache", "usage",
-                     "risk", "rulings", "ledger", "handoff")),
+        ("R4", "F", ("trial-measure", "trial-save", "restart", "settings", "migrate", "prune", "queue", "cache", "risk",
+                     "rulings", "ledger", "handoff")),
     )
 
     def test_round_gives_the_ported_slices(self):

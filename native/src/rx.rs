@@ -35,7 +35,7 @@
 //! which hold only where the group stood): the prefilter matches a superset, so the exact
 //! engine runs anchored at each prefilter start, in order, and the first that matches is
 //! Perl's leftmost match. The spec rules run with no backtrack limit (Perl has none); the
-//! `wait` user regex ([`Rx::user`]) with [`USER_BACKTRACK_LIMIT`] per attempt, and a deadline
+//! `wait` user regex with [`USER_BACKTRACK_LIMIT`] per attempt, and a deadline
 //! if the caller sets one ([`Rx::until`], checked before each attempt and each match of
 //! [`Rx::all`]): past either a match answers [`RxErr::Limit`], which the caller maps to exit 70
 //! ([`RxErr::EXIT`], as Perl's `--max` alarm exits 70).
@@ -50,13 +50,30 @@
 //! a bare `(?i)` covers the rest of its group, later branches too, emitted as `(?i:...)`
 //! scopes (fancy-regex would carry a bare one past the group into a backreference); under
 //! `/i` a POSIX class is not folded (Perl's `[:upper:]` and `[:lower:]` are then `Cased`,
-//! `[:ascii:]` does not take the long s). Refused (a compile error): `\G`, `\K`, `\X`, `\C`,
-//! `\b{..}`, `\N{name}`, code blocks, verbs, recursion, conditionals, branch reset, the `n`,
-//! `a`, `u`, `l`, `d`, `p` modifiers, and groups nested more than [`MAX_NEST`] deep (the
-//! translation and the engines' parsers recurse per level; Perl's own limit is 999).
+//! `[:ascii:]` does not take the long s).
 //!
-//! Known gaps, none exercised by the goldens or the spec's patterns (the `wait` user regex can
-//! meet them):
+//! **Two refusals.** [`RxErr::Compile`] says that Perl refuses the pattern too (a code block is
+//! one: Perl takes none in a pattern made at run time). [`RxErr::Unsupported`] is for a pattern
+//! Perl takes and this layer does not: `\G`, `\K`, `\X`, `\b{..}`, `\N{name}`, verbs, recursion,
+//! conditionals, branch reset, `(?[..])`, the `n`, `a`, `u`, `l`, `d`, `p` and `xx` modifiers,
+//! `{n,m}` with n > m, a digit that is none in `\x{..}` or `\o{..}`, groups nested more than
+//! [`MAX_NEST`] deep (the translation and the engines' parsers recurse per level; Perl's own
+//! limit is 999), and what an engine itself refuses. It is also the answer where this layer
+//! cannot tell: the reading stops there, so a syntax error after it is not seen, nor is a
+//! property, a character name or a lookbehind length Perl refuses told from one it takes. A
+//! caller must never take it for "invalid" or "no match" (a secret rule dropped so would let a
+//! secret through). The unit test `the_two_refusals_are_perls` holds both to Perl's answers.
+//!
+//! **A user's pattern** is compiled by [`Rx::user`] alone, which takes only what the list in
+//! listed.rs names: runs of plain ASCII, matched by the linear engine on the string's own bytes.
+//! Neither this translation nor the backtracking engine has a part in it. The rest is
+//! [`RxErr::Unsupported`], so the known gaps below, and any not known yet, are out of its reach.
+//!
+//! **A pattern of the spec** is compiled by [`Rx::of_spec`]: the shipped ones, a closed set
+//! (shipped.rs) that the goldens compare with Perl, by this translation; any other one (a damaged
+//! or changed spec) as a user's.
+//!
+//! Known gaps, none exercised by the goldens or the spec's patterns:
 //! - `/i` folds simple case pairs only (Perl also folds `ß` to `ss`), and under ASCII rules
 //!   on the backtracking engine a class still folds the Latin-1 letters C0-FE;
 //! - `\p{..}` uses the regex crate's Unicode tables (16.0) and property names, so it differs
@@ -76,16 +93,16 @@
 //!   private use area (U+100000 to U+10FFFD) another, U+10FFFE and U+10FFFF a third: a literal
 //!   or class that names one of a group takes the whole group (`\x{110000}` matches U+110001),
 //!   and a backreference cannot tell them apart;
-//! - nesting: refused past [`MAX_NEST`] levels (Perl takes 999); the regex crate's own limit
+//! - nesting: unsupported past [`MAX_NEST`] levels (Perl takes 999); the regex crate's own limit
 //!   of 250 counts the scopes the translation adds, and fancy-regex has a lower one for nested
-//!   lookarounds, so a few patterns nested less deep are refused too;
+//!   lookarounds, so a few patterns nested less deep are unsupported too;
 //! - a counted repeat Perl takes (up to 65534) can pass the engines' size limit (128 MiB
 //!   compiled) and not compile;
 //! - the user regex: a fixed backtrack count per attempt where Perl has a wall-clock alarm
 //!   (`--max` plus the slack), so a match Perl finishes inside `--max` can answer
 //!   [`RxErr::Limit`] (exit 70) here: `^(?:(a)|a)+\1?$` on 28 a's and `\nb` stops after
-//!   0.2 s, perl 5.34.1 answered after 80 s. Matching Perl needs the caller to run the match with no
-//!   count ([`Rx::with_limit`] at `usize::MAX`) on a thread it abandons at the deadline (R3).
+//!   0.2 s, perl 5.34.1 answered after 80 s. Matching Perl needs the caller to run the match on
+//!   a thread it abandons at the deadline, as corelib/userre.rs does for the settings' patterns.
 //!
 //! Checks besides the goldens (unit tests): the pinned tables (`\w \s \d \h \v` and every
 //! POSIX class, with and without `/i`) against this machine's perl when it has Unicode
@@ -112,6 +129,10 @@ use crate::testkit::{Builtin, Ctx, Tv};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
+
+mod listed;
+mod shipped;
+pub use listed::Reads;
 
 /// One match: the whole match, then every capture group of the pattern (None: it took no part),
 /// as byte offsets into the string's buffer.
@@ -140,7 +161,9 @@ impl Flags {
                 'm' => f.m = true,
                 's' => f.s = true,
                 'x' => f.x = true,
-                _ => return Err(RxErr::Compile(format!("modifier {c} is not supported"))),
+                _ => {
+                    return Err(RxErr::Unsupported(format!("modifier {c} is not supported")));
+                }
             }
         }
         Ok(f)
@@ -190,6 +213,9 @@ impl Reading {
 pub enum RxErr {
     /// The pattern does not compile (Perl: `qr//` dies).
     Compile(String),
+    /// Perl takes the pattern, or may (the module text, "Two refusals"), and this layer cannot
+    /// match it: never "invalid", never "no match".
+    Unsupported(String),
     /// The backtracking engine gave up (its backtrack limit, or its stack), or the deadline
     /// ([`Rx::until`]) passed: exit 70.
     Limit(String),
@@ -201,7 +227,7 @@ impl RxErr {
 
     pub fn message(&self) -> &str {
         match self {
-            RxErr::Compile(m) | RxErr::Limit(m) => m,
+            RxErr::Compile(m) | RxErr::Unsupported(m) | RxErr::Limit(m) => m,
         }
     }
 }
@@ -209,6 +235,9 @@ impl RxErr {
 enum Engine {
     /// `regex` on the string's own bytes (ASCII rules, Unicode off) or on its prepared copy.
     Lin(regex::bytes::Regex),
+    /// `regex` with Unicode off, on the own bytes of a string of either kind: a user's pattern
+    /// (listed.rs).
+    Plain(regex::bytes::Regex),
     /// `fancy-regex` (Unicode mode) on the prepared copy, with a `regex` prefilter over the
     /// same copy. Under ASCII rules too: a byte string's copy is its Latin-1 reading and the
     /// pattern says `\w`, `\s`, `\d` and `\b` in ASCII terms (fancy-regex's bytes mode refuses a
@@ -233,6 +262,7 @@ pub struct Rx {
     pub kind: (&'static str, &'static str),
     /// Past it a match answers [`RxErr::Limit`] ([`Rx::until`]).
     deadline: Option<Instant>,
+    qr: PStr,
 }
 
 impl Rx {
@@ -241,16 +271,47 @@ impl Rx {
         Rx::with_limit(src, flags, usize::MAX)
     }
 
-    /// The `wait` user regex: as `new`, with [`USER_BACKTRACK_LIMIT`].
-    pub fn user(src: &PStr, flags: Flags) -> Result<Rx, RxErr> {
-        Rx::with_limit(src, flags, USER_BACKTRACK_LIMIT)
+    /// A pattern of the user's, the one way to compile one: only what is on the list of
+    /// listed.rs, which means the same here and in Perl on every string. [`RxErr::Compile`] is then
+    /// Perl's own refusal, and everything else [`RxErr::Unsupported`]. With [`Reads::Span`] it has
+    /// no groups.
+    pub fn user(src: &PStr, reads: Reads) -> Result<Rx, RxErr> {
+        let p = listed::read(src, reads)?;
+        // the list says that Perl takes it
+        let re = lin(&p.re, false).or_else(|e| unsupported(format!("regex: {e}")))?;
+        Ok(Rx {
+            ascii: Some(Engine::Plain(re.clone())),
+            uni: Ok(Engine::Plain(re)),
+            groups: p.groups,
+            kind: ("plain", "plain"),
+            deadline: None,
+            qr: qr_text(src, Flags::default(), false, false),
+        })
     }
 
+    /// A pattern the spec holds: one that shipped (shipped.rs) by the whole translation, any other
+    /// as a user's, so [`RxErr::Compile`] is Perl's refusal and nothing else.
+    pub fn of_spec(src: &PStr) -> Result<Rx, RxErr> {
+        if shipped(src) {
+            Rx::new(src, Flags::default())
+        } else {
+            Rx::user(src, Reads::Groups)
+        }
+    }
+
+    /// Whether [`Rx::of_spec`] leaves this pattern to Perl. The shipped ones compile (a test).
+    pub fn left_to_perl(src: &PStr) -> bool {
+        !shipped(src)
+            && matches!(Rx::user(src, Reads::Groups), Err(e) if !matches!(e, RxErr::Compile(_)))
+    }
+
+    /// `new` with a limit of backtracks for one attempt. Never for a user's pattern
+    /// ([`Rx::user`]).
     pub fn with_limit(src: &PStr, flags: Flags, limit: usize) -> Result<Rx, RxErr> {
         let cps = pattern_cps(src);
-        let uni_engine = || -> Result<(Engine, usize), RxErr> {
+        let uni_engine = || -> Result<(Engine, Tr), RxErr> {
             let tu = translate(&cps, flags, Rules::Unicode)?;
-            Ok((build(&tu, true, limit)?, tu.groups))
+            Ok((build(&tu, true, limit)?, tu))
         };
         let mut ascii = None;
         if !src.utf8 {
@@ -260,17 +321,17 @@ impl Rx {
                 if uni {
                     ta = translate(&cps, flags, Rules::AsciiLatin1)?;
                 }
-                ascii = Some((build(&ta, uni, limit)?, ta.groups));
+                ascii = Some((build(&ta, uni, limit)?, ta));
             }
         }
-        let (ascii, uni, groups) = match ascii {
+        let (ascii, uni, t) = match ascii {
             // a pattern that needs Unicode rules: its Unicode form must compile
             None => {
-                let (u, g) = uni_engine()?;
-                (None, Ok(u), g)
+                let (u, t) = uni_engine()?;
+                (None, Ok(u), t)
             }
             // else a failure of the Unicode form shows on a character string only
-            Some((a, g)) => (Some(a), uni_engine().map(|(u, _)| u), g),
+            Some((a, t)) => (Some(a), uni_engine().map(|(u, _)| u), t),
         };
         let kind = (
             ascii.as_ref().map(Engine::kind).unwrap_or("-"),
@@ -279,10 +340,28 @@ impl Rx {
         Ok(Rx {
             ascii,
             uni,
-            groups,
+            groups: t.groups,
             kind,
             deadline: None,
+            qr: qr_text(src, flags, t.wide, t.run_on),
         })
+    }
+
+    /// `"$re"`, the text Perl gives the compiled pattern (`(?^:SRC)`); its bytes as UTF-8 name
+    /// a pattern's marker file (corelib/userre.rs). Perl's own for every pattern [`Rx::user`]
+    /// takes. Not kept for others: the `u` of a class of several code points with one above FF.
+    pub fn qr(&self) -> &PStr {
+        &self.qr
+    }
+
+    /// Whether this pattern can match on this string at all: a character string needs the
+    /// Unicode form, which an engine may have refused ([`RxErr::Unsupported`]) although the other
+    /// one compiled.
+    pub fn runs_on(&self, s: &PStr) -> Result<(), RxErr> {
+        match &self.ascii {
+            Some(_) if !s.utf8 => Ok(()),
+            _ => self.uni.as_ref().map(|_| ()).map_err(Clone::clone),
+        }
     }
 
     /// A deadline (the `wait` user regex: Perl's `--max` alarm): a match still running at it
@@ -302,15 +381,25 @@ impl Rx {
     /// The leftmost match starting at byte `pos` or later (the text before `pos` is context,
     /// as with Perl's `pos`). `pos` must be a character boundary of a character string.
     pub fn captures_at(&self, hay: &Hay, pos: usize) -> Result<Option<Groups>, RxErr> {
+        self.captures_by(hay, pos, self.deadline)
+    }
+
+    /// [`Rx::captures_at`] with a deadline of this call's own (as [`Rx::until`]).
+    pub fn captures_by(
+        &self,
+        hay: &Hay,
+        pos: usize,
+        deadline: Option<Instant>,
+    ) -> Result<Option<Groups>, RxErr> {
         let engine = match (&self.ascii, hay.s.utf8) {
-            (Some(Engine::Lin(re)), false) => {
+            (Some(Engine::Lin(re)), false) | (Some(Engine::Plain(re)), _) => {
                 return Ok(lin_captures(re, &hay.s.b, pos, self.groups));
             }
             (Some(e), false) => e,
             _ => self.uni.as_ref().map_err(Clone::clone)?,
         };
         let p = hay.prep();
-        let g = engine.captures_at(&p.buf, p.o2p(pos), self.groups, self.deadline)?;
+        let g = engine.captures_at(&p.buf, p.o2p(pos), self.groups, deadline)?;
         Ok(g.map(|g| {
             g.into_iter()
                 .map(|s| s.map(|(a, b)| (p.p2o(a), p.p2o(b))))
@@ -326,12 +415,17 @@ impl Rx {
     /// Perl's `while ($s =~ /$re/g)` loop: every match in order. After an empty match the
     /// search goes on one character later (module doc, "Known gaps").
     pub fn all(&self, hay: &Hay) -> Result<Vec<Groups>, RxErr> {
+        self.all_by(hay, self.deadline)
+    }
+
+    /// [`Rx::all`] with a deadline of this call's own.
+    pub fn all_by(&self, hay: &Hay, deadline: Option<Instant>) -> Result<Vec<Groups>, RxErr> {
         let mut out = Vec::new();
         let len = hay.s.b.len();
         let mut pos = 0;
         while pos <= len {
-            past(self.deadline)?;
-            let Some(g) = self.captures_at(hay, pos)? else {
+            past(deadline)?;
+            let Some(g) = self.captures_by(hay, pos, deadline)? else {
                 break;
             };
             let (s, e) = g[0].unwrap_or((pos, pos));
@@ -368,6 +462,7 @@ impl Engine {
     fn kind(&self) -> &'static str {
         match self {
             Engine::Lin(_) => "regex",
+            Engine::Plain(_) => "plain",
             Engine::Fancy { pre: Some(_), .. } => "fancy+prefilter",
             Engine::Fancy { pre: None, .. } => "fancy",
         }
@@ -383,7 +478,9 @@ impl Engine {
     ) -> Result<Option<Groups>, RxErr> {
         let buf = text.as_bytes();
         let (re, pre) = match self {
-            Engine::Lin(re) => return Ok(lin_captures(re, buf, pos, groups)),
+            Engine::Lin(re) | Engine::Plain(re) => {
+                return Ok(lin_captures(re, buf, pos, groups));
+            }
             Engine::Fancy { re, pre } => (re, pre),
         };
         let run = |p: usize, anchored: bool| -> Result<Option<Groups>, RxErr> {
@@ -424,24 +521,53 @@ impl Engine {
     }
 }
 
+/// The linear engine; `uni`: with Unicode on.
+fn lin(src: &str, uni: bool) -> Result<regex::bytes::Regex, regex::Error> {
+    regex::bytes::RegexBuilder::new(src)
+        .unicode(uni)
+        .size_limit(1 << 27)
+        .dfa_size_limit(1 << 25)
+        .build()
+}
+
+/// Whether the shipped spec holds this pattern, held as it is read from there: ASCII as bytes, any
+/// other text as characters.
+fn shipped(src: &PStr) -> bool {
+    let id = crate::sha::hex256(&neutral(&src.b));
+    src.utf8 != src.b.is_ascii() && shipped::SHA256.contains(&id.as_str())
+}
+
+/// A marker's pattern with the plugin's name in it (after U+27EA, or that and a slash) as `plugin`,
+/// whatever the build calls it: a run of small letters, digits and `-`, which mean themselves.
+fn neutral(b: &[u8]) -> Vec<u8> {
+    const OPEN: &[u8] = "\u{27ea}".as_bytes();
+    let Some(at) = b.windows(OPEN.len()).position(|w| w == OPEN) else {
+        return b.to_vec();
+    };
+    let from = at + OPEN.len();
+    let from = from + usize::from(b.get(from) == Some(&b'/'));
+    let name = |c: &&u8| matches!(c, b'a'..=b'z' | b'0'..=b'9' | b'-');
+    let n = b[from..].iter().take_while(name).count();
+    // a name that a quantifier follows is no name
+    if n == 0 || b.get(from + n) != Some(&b' ') {
+        return b.to_vec();
+    }
+    [&b[..from], b"plugin", &b[from + n..]].concat()
+}
+
 /// `uni`: the engines read the prepared copy (UTF-8), else the string's own bytes.
 fn build(t: &Tr, uni: bool, limit: usize) -> Result<Engine, RxErr> {
-    let cerr = |e: String| RxErr::Compile(format!("regex: {e}"));
-    let lin = |src: &str| {
-        regex::bytes::RegexBuilder::new(src)
-            .unicode(uni)
-            .size_limit(1 << 27)
-            .dfa_size_limit(1 << 25)
-            .build()
-    };
+    // the translation took it, so as far as this layer can tell Perl does too
+    let cerr = |e: String| RxErr::Unsupported(format!("regex: {e}"));
     if !t.hard {
-        return Ok(Engine::Lin(lin(&t.exact).map_err(|e| cerr(e.to_string()))?));
+        let re = lin(&t.exact, uni).map_err(|e| cerr(e.to_string()))?;
+        return Ok(Engine::Lin(re));
     }
     let mut b = fancy_regex::RegexBuilder::new(&t.exact);
     b.backtrack_limit(limit);
     b.delegate_size_limit(1 << 27);
     let re = b.build().map_err(|e| cerr(e.to_string()))?;
-    let pre = t.pre.as_deref().and_then(|p| lin(p).ok());
+    let pre = t.pre.as_deref().and_then(|p| lin(p, uni).ok());
     Ok(Engine::Fancy { re, pre })
 }
 
@@ -487,6 +613,11 @@ impl<'a> Hay<'a> {
             s,
             prep: OnceLock::new(),
         }
+    }
+
+    /// The bytes of the string's buffer.
+    pub fn size(&self) -> usize {
+        self.s.b.len()
     }
 
     fn prep(&self) -> &Prep {
@@ -699,10 +830,47 @@ struct Tr {
     hard: bool,
     force_uni: bool,
     groups: usize,
+    /// A literal above FF ([`qr_text`]'s `u`).
+    wide: bool,
+    /// An `/x` comment runs to the end of the pattern ([`qr_text`]'s newline).
+    run_on: bool,
 }
 
 fn cerr<T>(m: impl Into<String>) -> Result<T, RxErr> {
     Err(RxErr::Compile(m.into()))
+}
+
+fn unsupported<T>(m: impl Into<String>) -> Result<T, RxErr> {
+    Err(RxErr::Unsupported(m.into()))
+}
+
+/// `"$re"` of a compiled pattern: its modifiers, with `u` when it is held as characters or a
+/// literal above FF makes it so, and a newline after a comment that runs to its end.
+fn qr_text(src: &PStr, flags: Flags, wide: bool, run_on: bool) -> PStr {
+    let chars = (src.utf8 && !src.b.is_empty()) || wide;
+    let mut b = b"(?^".to_vec();
+    for (on, c) in [
+        (chars, b'u'),
+        (flags.m, b'm'),
+        (flags.s, b's'),
+        (flags.i, b'i'),
+        (flags.x, b'x'),
+    ] {
+        if on {
+            b.push(c);
+        }
+    }
+    b.push(b':');
+    if chars {
+        b.extend_from_slice(&src.upgraded().b);
+    } else {
+        b.extend_from_slice(&src.b);
+    }
+    if run_on {
+        b.push(b'\n');
+    }
+    b.push(b')');
+    PStr { b, utf8: chars }
 }
 
 struct P<'a> {
@@ -727,17 +895,79 @@ struct P<'a> {
     ctx: usize,
     /// Groups open at the cursor.
     depth: usize,
+    wide: bool,
+    run_on: bool,
+    /// Lookbehinds open at the cursor.
+    behind: usize,
+    /// What the backreferences may still add to the prefilter ([`MAX_REF_TEXT`]).
+    ref_text: usize,
 }
 
 /// The deepest group nesting a pattern may have (Perl's own limit is 999; each level costs
 /// stack in the translation and the engines' parsers, and the regex crate stops at 250).
 pub const MAX_NEST: usize = 250;
 
+/// The most bytes the backreferences of one pattern may add to its prefilter: past it one stands
+/// for any text. Each repeats its group's text, which can hold others, so 200 characters of
+/// pattern could ask for more than any memory holds.
+const MAX_REF_TEXT: usize = 1 << 16;
+
 /// Perl's largest counted repeat (`{n,m}`).
 const MAX_REPEAT: u32 = 65534;
 
+/// Perl refuses a lookbehind that can take more characters. Here one quantifier inside it is
+/// held to that, so nested bounded ones that pass it together still compile (Perl refuses them).
+const MAX_BEHIND: u32 = 255;
+
+/// A quantifier's text can repeat more than `max` times.
+fn repeats_past(q: &str, max: u32) -> bool {
+    match q {
+        "?" => false,
+        "*" | "+" => true,
+        q => {
+            let hi = q.trim_matches(['{', '}']).rsplit(',').next();
+            hi.and_then(|h| h.parse::<u32>().ok())
+                .is_none_or(|h| h > max)
+        }
+    }
+}
+
 /// One translated piece: the exact form and the prefilter form.
 type Piece = (String, String);
+
+/// What `group_head` read.
+enum Head {
+    /// No body to read: a comment, `(?i)`, `(?P=name)`.
+    Whole(Option<Piece>),
+    Open(Box<Group>),
+}
+
+/// An open group: the flags its body starts with, its translated start (both forms), the
+/// engines' `/i` around it, and what its end does.
+struct Group {
+    inner: Flags,
+    start: Piece,
+    outer: bool,
+    kind: Kind,
+}
+
+enum Kind {
+    Plain,
+    /// `(?i:...)` and the like; `scope`: its `/i` is not the engines' outside.
+    Flags {
+        scope: bool,
+    },
+    Capture {
+        idx: usize,
+        ctx: usize,
+    },
+    /// A lookaround: `pre_ok` and the groups counted before it.
+    Look {
+        behind: bool,
+        pre_ok: bool,
+        before: usize,
+    },
+}
 
 enum ClassItem {
     Cp(u64),
@@ -775,6 +1005,10 @@ fn translate(c: &[u64], flags: Flags, rules: Rules) -> Result<Tr, RxErr> {
         amb_i: flags.i,
         ctx: 0,
         depth: 0,
+        wide: false,
+        run_on: false,
+        behind: 0,
+        ref_text: MAX_REF_TEXT,
     };
     let mut fl = flags;
     let (mut e, mut pr) = p.alt(&mut fl)?;
@@ -791,6 +1025,8 @@ fn translate(c: &[u64], flags: Flags, rules: Rules) -> Result<Tr, RxErr> {
         hard: p.hard,
         force_uni: p.force_uni,
         groups: p.groups,
+        wide: p.wide,
+        run_on: p.run_on,
     })
 }
 
@@ -849,6 +1085,21 @@ fn is_word_ascii(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
+/// The digits of `\x{..}` or `\o{..}`: Perl refuses a code point past its range, and reads a
+/// character that is no digit with a warning.
+fn number(digits: &str, radix: u32) -> Result<u64, RxErr> {
+    if digits.is_empty() {
+        return cerr("Empty \\o{} in regex");
+    }
+    if !digits.chars().all(|c| c.is_digit(radix)) {
+        return unsupported("a character that is no digit in a \\x{} or \\o{} is not supported");
+    }
+    u64::from_str_radix(digits, radix)
+        .ok()
+        .filter(|&cp| cp <= i64::MAX as u64)
+        .ok_or_else(|| RxErr::Compile("Use of a code point past the permissible max".into()))
+}
+
 impl P<'_> {
     fn peek(&self) -> Option<char> {
         self.at(0)
@@ -882,14 +1133,16 @@ impl P<'_> {
                     ' ' | '\t' | '\n' | '\r' | '\u{0B}' | '\u{0C}' | '\u{85}' | '\u{200E}'
                     | '\u{200F}' | '\u{2028}' | '\u{2029}',
                 ) => self.i += 1,
-                Some('#') => {
-                    while let Some(c) = self.peek() {
-                        self.i += 1;
-                        if c == '\n' {
-                            break;
+                Some('#') => loop {
+                    match self.next_cp() {
+                        Some(0x0A) => break,
+                        Some(_) => {}
+                        None => {
+                            self.run_on = true;
+                            return;
                         }
                     }
-                }
+                },
                 _ => return,
             }
         }
@@ -934,33 +1187,43 @@ impl P<'_> {
             }
             let outer = self.amb_i;
             self.amb_i = run_i;
-            let atom = self.atom(fl);
-            self.amb_i = outer;
-            let Some((ae, ap)) = atom? else {
-                continue;
+            let atom = if self.eat('(') {
+                self.paren(fl)
+            } else {
+                self.atom(fl)
             };
-            if fl.x {
-                self.skip_x();
-            }
-            match self.quant()? {
-                None => {
-                    run.0.push_str(&ae);
-                    run.1.push_str(&ap);
-                }
-                Some((q, lazy, possessive)) => {
-                    let lz = if lazy { "?" } else { "" };
-                    if possessive {
-                        self.hard = true;
-                        run.0.push_str(&format!("(?>(?:{ae}){q})"));
-                    } else {
-                        run.0.push_str(&format!("(?:{ae}){q}{lz}"));
-                    }
-                    run.1.push_str(&format!("(?:{ap}){q}{lz}"));
-                }
+            self.amb_i = outer;
+            if let Some(piece) = atom? {
+                self.repeated(piece, fl.x, &mut run)?;
             }
         }
         self.flush(&mut e, &mut p, &mut run, run_i);
         Ok((e, p))
+    }
+
+    /// Adds an atom to the run with the quantifier after it (`x`: white space may come first).
+    #[inline(never)] // not in seq's frame, which every open group holds
+    fn repeated(&mut self, (ae, ap): Piece, x: bool, run: &mut Piece) -> Result<(), RxErr> {
+        if x {
+            self.skip_x();
+        }
+        match self.quant()? {
+            None => {
+                run.0.push_str(&ae);
+                run.1.push_str(&ap);
+            }
+            Some((q, lazy, possessive)) => {
+                let lz = if lazy { "?" } else { "" };
+                if possessive {
+                    self.hard = true;
+                    run.0.push_str(&format!("(?>(?:{ae}){q})"));
+                } else {
+                    run.0.push_str(&format!("(?:{ae}){q}{lz}"));
+                }
+                run.1.push_str(&format!("(?:{ap}){q}{lz}"));
+            }
+        }
+        Ok(())
     }
 
     /// Appends a run of atoms read under `/i` = `run_i`, in a scope when the engines read
@@ -1000,8 +1263,13 @@ impl P<'_> {
         };
         let lazy = self.eat('?');
         let possessive = !lazy && self.eat('+');
-        if matches!(self.peek(), Some('*' | '+' | '?')) && !lazy && !possessive {
+        if matches!(self.peek(), Some('*' | '+' | '?'))
+            || (self.peek() == Some('{') && self.brace_quant()?.is_some())
+        {
             return cerr("Nested quantifiers in regex");
+        }
+        if self.behind > 0 && repeats_past(&q, MAX_BEHIND) {
+            return unsupported("Lookbehind longer than 255 not implemented in regex");
         }
         Ok(Some((q, lazy, possessive)))
     }
@@ -1050,7 +1318,8 @@ impl P<'_> {
                 let lo = if l.is_empty() { 0 } else { parse(l)? };
                 let hi = parse(h)?;
                 if lo > hi {
-                    return cerr("Can't do {n,m} with n > m");
+                    // Perl warns and never matches it
+                    return unsupported("{n,m} with n > m");
                 }
                 format!("{{{lo},{hi}}}")
             }
@@ -1066,6 +1335,7 @@ impl P<'_> {
     /// A literal outside a class. On the Latin-1 copy a byte 80-FF does not fold under `/i`
     /// (Perl's ASCII rules fold ASCII letters only).
     fn lit(&mut self, cp: u64) -> Piece {
+        self.wide |= cp > 0xFF;
         let mut s = self.lit_str(cp);
         if self.look_b && (0x80..=0xFF).contains(&cp) {
             self.ctx += 1;
@@ -1090,24 +1360,14 @@ impl P<'_> {
         }
     }
 
+    /// An atom that opens no group.
+    #[inline(never)] // as repeated
     fn atom(&mut self, fl: &mut Flags) -> Result<Option<Piece>, RxErr> {
         let Some(cp) = self.next_cp() else {
             return Ok(None);
         };
         let c = char::from_u32(cp as u32).unwrap_or('\u{FFFD}');
         let piece = match c {
-            '(' => {
-                // a limit of our own: the translation and the engines' parsers recurse per level
-                self.depth += 1;
-                if self.depth > MAX_NEST {
-                    return cerr(format!(
-                        "Too many nested groups in regex (more than {MAX_NEST})"
-                    ));
-                }
-                let g = self.group(fl);
-                self.depth -= 1;
-                return g;
-            }
             '[' => self.class()?,
             '.' => {
                 let s = if fl.s { "(?s:.)" } else { "[^\\n]" };
@@ -1138,45 +1398,68 @@ impl P<'_> {
         Ok(Some(piece))
     }
 
-    fn group(&mut self, fl: &mut Flags) -> Result<Option<Piece>, RxErr> {
+    /// A group, after its `(`. A level of nesting is one frame each of this, `alt` and `seq`, so
+    /// what they do besides is in functions of their own, never inlined: [`MAX_NEST`] levels must
+    /// fit a thread's 2 MiB stack in a debug build too.
+    fn paren(&mut self, fl: &mut Flags) -> Result<Option<Piece>, RxErr> {
+        self.depth += 1;
+        let mut g = match self.group_head(fl)? {
+            Head::Whole(piece) => {
+                self.depth -= 1;
+                return Ok(piece);
+            }
+            Head::Open(g) => g,
+        };
+        let body = self.alt(&mut g.inner);
+        self.depth -= 1;
+        self.group_tail(&g, body)
+    }
+
+    /// The group's start read and its state set up; what is no group with a body, whole.
+    #[inline(never)]
+    fn group_head(&mut self, fl: &mut Flags) -> Result<Head, RxErr> {
+        // a limit of our own: the translation and the engines' parsers recurse per level
+        if self.depth > MAX_NEST {
+            return unsupported(format!(
+                "Too many nested groups in regex (more than {MAX_NEST})"
+            ));
+        }
+        if self.peek() == Some('*')
+            && self
+                .at(1)
+                .is_some_and(|x| x == ':' || x.is_ascii_alphabetic())
+        {
+            return unsupported("(*VERB) is not supported");
+        }
         if !self.eat('?') {
-            return self.capture(fl);
+            return Ok(self.capture(fl));
         }
         let Some(c) = self.peek() else {
             return cerr("Sequence (? incomplete");
-        };
-        let close = |s: &mut Self| {
-            if s.eat(')') {
-                Ok(())
-            } else {
-                cerr("Unmatched ( in regex")
-            }
         };
         match c {
             '#' => {
                 while let Some(x) = self.peek() {
                     self.i += 1;
                     if x == ')' {
-                        return Ok(None);
+                        return Ok(Head::Whole(None));
                     }
                 }
                 cerr("Sequence (?#... not terminated")
             }
             ':' => {
                 self.i += 1;
-                let mut inner = *fl;
-                let (e, p) = self.alt(&mut inner)?;
-                close(self)?;
-                Ok(Some((format!("(?:{e})"), format!("(?:{p})"))))
+                Ok(self.open(*fl, "(?:", "(?:", Kind::Plain))
             }
             '=' | '!' => {
                 self.i += 1;
-                self.look(fl, &format!("(?{c}"))
+                Ok(self.look(fl, &format!("(?{c}"), false))
             }
             '<' if matches!(self.at(1), Some('=' | '!')) => {
                 let k = self.at(1).unwrap_or('=');
                 self.i += 2;
-                self.look(fl, &format!("(?<{k}"))
+                self.behind += 1;
+                Ok(self.look(fl, &format!("(?<{k}"), true))
             }
             '<' | '\'' => {
                 self.i += 1;
@@ -1189,20 +1472,19 @@ impl P<'_> {
             'P' if self.at(1) == Some('=') => {
                 self.i += 2;
                 let name = self.name_until(')')?;
-                self.backref_name(&name)
+                self.backref_name(&name).map(Head::Whole)
             }
             '>' => {
                 self.i += 1;
                 self.hard = true;
-                let mut inner = *fl;
-                let (e, p) = self.alt(&mut inner)?;
-                close(self)?;
-                Ok(Some((format!("(?>{e})"), format!("(?:{p})"))))
+                Ok(self.open(*fl, "(?>", "(?:", Kind::Plain))
             }
             '^' | '-' | 'i' | 'm' | 's' | 'x' | 'a' | 'u' | 'l' | 'd' | 'n' | 'p' => {
                 let mut nf = *fl;
                 let mut on = true;
-                if self.eat('^') {
+                let mut xs = 0;
+                let caret = self.eat('^');
+                if caret {
                     nf = Flags::default();
                 }
                 loop {
@@ -1211,54 +1493,110 @@ impl P<'_> {
                     };
                     self.i += 1;
                     match x {
+                        // `-` may come once, and not after `^`
+                        '-' if caret || !on => {
+                            return cerr("Sequence (?...-...) not recognized");
+                        }
                         '-' => on = false,
                         'i' => nf.i = on,
                         'm' => nf.m = on,
                         's' => nf.s = on,
-                        'x' => nf.x = on,
+                        'x' if xs > 0 => return unsupported("modifier xx is not supported"),
+                        'x' => {
+                            nf.x = on;
+                            xs += 1;
+                        }
                         ':' | ')' => {
                             if x == ')' {
                                 // the rest of the enclosing group (seq emits the scope)
                                 *fl = nf;
-                                return Ok(None);
+                                return Ok(Head::Whole(None));
                             }
-                            let outer = self.amb_i;
+                            let (start, scope) = match (nf.i == self.amb_i, nf.i) {
+                                (true, _) => ("(?:", false),
+                                (_, true) => ("(?i:", true),
+                                (_, false) => ("(?-i:", true),
+                            };
+                            let g = self.open(nf, start, start, Kind::Flags { scope });
                             self.amb_i = nf.i;
-                            let mut inner = nf;
-                            let body = self.alt(&mut inner);
-                            self.amb_i = outer;
-                            let (e, p) = body?;
-                            close(self)?;
-                            if nf.i == outer {
-                                return Ok(Some((format!("(?:{e})"), format!("(?:{p})"))));
-                            }
-                            self.ctx += 1;
-                            let ci = if nf.i { "i" } else { "-i" };
-                            return Ok(Some((format!("(?{ci}:{e})"), format!("(?{ci}:{p})"))));
+                            return Ok(g);
                         }
-                        _ => return cerr(format!("modifier {x} is not supported in (?...)")),
+                        'a' | 'u' | 'l' | 'd' if !on => {
+                            return cerr(format!("modifier {x} may not appear after the -"));
+                        }
+                        'a' | 'u' | 'l' | 'd' | 'n' | 'p' => {
+                            return unsupported(format!("modifier {x} is not supported"));
+                        }
+                        '0'..='9' if !on => return unsupported("recursion is not supported"),
+                        _ => return cerr(format!("Sequence (?{x}...) not recognized")),
                     }
                 }
             }
-            _ => cerr(format!("Sequence (?{c}...) not supported")),
+            '|' | 'R' | '0'..='9' | '+' | '&' | '(' | '[' => {
+                unsupported(format!("(?{c}...) is not supported"))
+            }
+            'P' if self.at(1) == Some('>') => unsupported("(?P>name) is not supported"),
+            _ => cerr(format!("Sequence (?{c}...) not recognized")),
         }
     }
 
-    fn look(&mut self, fl: &Flags, open: &str) -> Result<Option<Piece>, RxErr> {
+    fn open(&self, inner: Flags, exact: &str, pre: &str, kind: Kind) -> Head {
+        Head::Open(Box::new(Group {
+            inner,
+            start: (exact.to_string(), pre.to_string()),
+            outer: self.amb_i,
+            kind,
+        }))
+    }
+
+    fn look(&mut self, fl: &Flags, start: &str, behind: bool) -> Head {
         self.hard = true;
-        let mut inner = *fl;
-        let save_pre = self.pre_ok;
-        let before = self.groups;
-        let (e, _) = self.alt(&mut inner)?;
-        self.pre_ok = save_pre;
-        // a group inside a lookaround consumes nothing of the match: no prefilter text for it
-        for k in before + 1..=self.groups.min(self.gtext.len() - 1) {
-            self.gtext[k] = None;
+        let kind = Kind::Look {
+            behind,
+            pre_ok: self.pre_ok,
+            before: self.groups,
+        };
+        self.open(*fl, start, "", kind)
+    }
+
+    /// The group's `)` after its body, and the whole piece.
+    #[inline(never)]
+    fn group_tail(
+        &mut self,
+        g: &Group,
+        body: Result<Piece, RxErr>,
+    ) -> Result<Option<Piece>, RxErr> {
+        self.amb_i = g.outer;
+        if let Kind::Look { behind: true, .. } = g.kind {
+            self.behind -= 1;
+        }
+        let (e, p) = body?;
+        if let Kind::Look { pre_ok, before, .. } = g.kind {
+            self.pre_ok = pre_ok;
+            // a group inside a lookaround consumes nothing of the match: no prefilter text for it
+            for k in before + 1..=self.groups.min(self.gtext.len() - 1) {
+                self.gtext[k] = None;
+            }
         }
         if !self.eat(')') {
             return cerr("Unmatched ( in regex");
         }
-        Ok(Some((format!("{open}{e})"), "(?:)".into())))
+        let (exact, pre) = &g.start;
+        let pre = match g.kind {
+            Kind::Look { .. } => "(?:)".to_string(),
+            Kind::Capture { idx, ctx } => {
+                if idx < self.gtext.len() {
+                    self.gtext[idx] = Some((p.clone(), self.ctx == ctx));
+                }
+                format!("{pre}{p})")
+            }
+            Kind::Flags { scope } => {
+                self.ctx += usize::from(scope);
+                format!("{pre}{p})")
+            }
+            Kind::Plain => format!("{pre}{p})"),
+        };
+        Ok(Some((format!("{exact}{e})"), pre)))
     }
 
     fn name_until(&mut self, end: char) -> Result<String, RxErr> {
@@ -1278,42 +1616,46 @@ impl P<'_> {
         }
     }
 
-    fn named(&mut self, fl: &Flags, end: char) -> Result<Option<Piece>, RxErr> {
+    fn named(&mut self, fl: &Flags, end: char) -> Result<Head, RxErr> {
         let name = self.name_until(end)?;
-        if name.is_empty() || !name.chars().all(is_word_ascii) {
+        if name.is_empty()
+            || name.starts_with(|c: char| c.is_ascii_digit())
+            || !name.chars().all(|c| is_word_ascii(c) || !c.is_ascii())
+        {
             return cerr("Group name must start with a non-digit word character");
         }
-        self.capture(fl)
+        if !name.is_ascii() {
+            return unsupported("a group name beyond ASCII is not supported");
+        }
+        Ok(self.capture(fl))
     }
 
-    /// A capture group's body (after `(`, `(?<name>`, ...) and its `)`.
-    fn capture(&mut self, fl: &Flags) -> Result<Option<Piece>, RxErr> {
+    /// A capture group (after `(`, `(?<name>`, ...).
+    fn capture(&mut self, fl: &Flags) -> Head {
         self.groups += 1;
-        let idx = self.groups;
-        let ctx = self.ctx;
-        let mut inner = *fl;
-        let (e, p) = self.alt(&mut inner)?;
-        if !self.eat(')') {
-            return cerr("Unmatched ( in regex");
-        }
-        if idx < self.gtext.len() {
-            self.gtext[idx] = Some((p.clone(), self.ctx == ctx));
-        }
-        Ok(Some((format!("({e})"), format!("({p})"))))
+        let kind = Kind::Capture {
+            idx: self.groups,
+            ctx: self.ctx,
+        };
+        self.open(*fl, "(", "(", kind)
     }
 
     /// The prefilter piece must match every text the backreference can (the prefilter is a
     /// superset): the group's own text, case-insensitive (the group, or the reference, may be
     /// under `/i`), when that text holds no assertion and no `/i` scope (those depend on where
-    /// the group stood); else any text.
+    /// the group stood) and the pattern's backreferences have not passed [`MAX_REF_TEXT`]; else any
+    /// text.
     fn backref(&mut self, n: usize) -> Result<Option<Piece>, RxErr> {
         if n == 0 || n > self.total {
             return cerr("Reference to nonexistent group in regex");
         }
         self.hard = true;
-        let pre = match self.gtext.get(n).cloned().flatten() {
-            Some((g, true)) => format!("(?i:(?:{g}))"),
-            Some((_, false)) => "(?s:.*?)".to_string(),
+        let pre = match self.gtext.get(n).and_then(Option::as_ref) {
+            Some((g, true)) if g.len() <= self.ref_text => {
+                self.ref_text -= g.len();
+                format!("(?i:(?:{g}))")
+            }
+            Some(_) => "(?s:.*?)".to_string(),
             None => {
                 self.pre_ok = false;
                 String::new()
@@ -1367,23 +1709,18 @@ impl P<'_> {
                 if self.peek() == Some('{') {
                     let h = self.braced()?;
                     let h: String = h.chars().filter(|&c| c != '_').collect();
-                    if h.is_empty() {
-                        0
-                    } else {
-                        u64::from_str_radix(&h, 16)
-                            .map_err(|_| RxErr::Compile("Non-hex character in \\x{}".into()))?
-                    }
+                    if h.is_empty() { 0 } else { number(&h, 16)? }
                 } else {
                     self.hex_digits(2)
                 }
             }
             'o' => {
                 let o = self.braced()?;
-                u64::from_str_radix(&o, 8)
-                    .map_err(|_| RxErr::Compile("Non-octal character in \\o{}".into()))?
+                number(&o, 8)?
             }
             'c' => {
-                let Some(x) = self.peek() else {
+                let x = self.peek().filter(|x| matches!(x, ' '..='~') && *x != '{');
+                let Some(x) = x else {
                     return cerr("Character following \"\\c\" must be printable ASCII");
                 };
                 self.i += 1;
@@ -1391,9 +1728,16 @@ impl P<'_> {
             }
             'N' if self.peek() == Some('{') => {
                 let n = self.braced()?;
+                if n.is_empty() {
+                    return cerr("Unknown charname '' in regex");
+                }
                 let Some(h) = n.strip_prefix("U+") else {
-                    return cerr("\\N{NAME} is not supported");
+                    return unsupported("\\N{NAME} is not supported");
                 };
+                // several characters (`U+45.4E`), or `_` between digits: Perl takes both
+                if h.contains(['.', '_']) {
+                    return unsupported("\\N{U+...} of this form is not supported");
+                }
                 self.force_uni = true;
                 u64::from_str_radix(h, 16).map_err(|_| {
                     RxErr::Compile("Invalid hexadecimal number in \\N{U+...}".into())
@@ -1435,7 +1779,10 @@ impl P<'_> {
                 self.hard = true;
                 Ok((r"(?=\n?\z)".into(), "(?m:$)".into()))
             }
-            'b' | 'B' if self.peek() == Some('{') => cerr("\\b{...} is not supported"),
+            'b' | 'B' if self.peek() == Some('{') => match self.braced()?.as_str() {
+                "gcb" | "g" | "lb" | "sb" | "wb" => unsupported("\\b{...} is not supported"),
+                x => cerr(format!("'{x}' is an unknown bound type")),
+            },
             'b' | 'B' => {
                 // on the Latin-1 copy the prefilter's `\b` is the bytes' (ASCII) one
                 let pre = if self.look_b {
@@ -1468,7 +1815,8 @@ impl P<'_> {
                 let x = self.property(c)?;
                 s(&x)
             }
-            'G' | 'K' | 'X' | 'C' => cerr(format!("\\{c} is not supported")),
+            'G' | 'K' | 'X' => unsupported(format!("\\{c} is not supported")),
+            'C' => cerr("\\C no longer supported"),
             '0' => {
                 let v = self.octal_from('0', 3);
                 Ok(self.lit(v))
@@ -1554,6 +1902,9 @@ impl P<'_> {
                 _ => return cerr("Empty \\p in regex"),
             }
         };
+        if body.is_empty() {
+            return cerr("Empty \\p{} in regex");
+        }
         let (neg, name) = match body.strip_prefix('^') {
             Some(n) => (c == 'p', n.trim().to_string()),
             None => (c == 'P', body),
@@ -1590,6 +1941,8 @@ impl P<'_> {
         let mut out = String::new();
         let mut posix = String::new();
         let mut first = true;
+        let mut items = 0;
+        let mut single = 0;
         loop {
             let Some(cp) = self.next_cp() else {
                 return cerr("Unmatched [ in regex");
@@ -1599,6 +1952,7 @@ impl P<'_> {
                 break;
             }
             first = false;
+            items += 1;
             let item = match c {
                 '[' if matches!(self.peek(), Some(':' | '.' | '='))
                     && self.posix_end().is_some() =>
@@ -1621,6 +1975,7 @@ impl P<'_> {
                 ClassItem::Cp(a) => a,
             };
             if self.peek() != Some('-') || matches!(self.at(1), None | Some(']')) {
+                single = a;
                 let la = self.lit_str(a);
                 out.push_str(&la);
                 continue;
@@ -1649,6 +2004,8 @@ impl P<'_> {
                 }
             }
         }
+        // a class of one character is that literal ([`Rx::qr`])
+        self.wide |= !neg && items == 1 && single > 0xFF;
         let n = if neg { "^" } else { "" };
         if posix.is_empty() {
             let s = format!("[{n}{out}]");
@@ -3359,44 +3716,285 @@ print join(",", @$_), "\n" for @r;"#;
         }
     }
 
+    /// The patterns of this layer's two refusals, and a few it takes, against `qr/$src/`.
+    /// `Compile` must be Perl's own refusal: a pattern Perl takes is never called invalid.
     #[test]
-    fn refused_constructs_do_not_compile() {
-        for re in [
+    fn the_two_refusals_are_perls() {
+        // Perl takes these; this layer has no answer for them
+        let unsupported = [
+            r"\Ga",
+            r"a\Kb",
+            r"\X",
+            r"\b{wb}",
+            r"\B{gcb}",
+            r"(?|(a)|(b))",
+            r"(a)(?1)",
+            "(?R)",
+            "(?0)",
+            "(a)(?-1)",
+            "(?+1)(a)",
+            "(?&n)(?<n>a)",
+            "(?P>n)(?<n>a)",
+            "(a)?(?(1)b|c)",
+            "(?(DEFINE)(?<n>a))b",
+            "(?[ [a] ])",
+            "(*ACCEPT)",
+            "(*F)",
+            "(*SKIP)a",
+            "(*pla:a)",
+            "(*:a)b",
+            "(?a)a",
+            "(?aa)a",
+            "(?u)a",
+            "(?l)a",
+            "(?d)a",
+            "(?n)(a)",
+            "(?p)a",
+            "(?xx)a",
+            "(?-n)a",
+            "(?-p)a",
+            r"\N{LATIN SMALL LETTER A}",
+            r"\x{zz}",
+            r"[\x{zz}]",
+            r"\x{+1}",
+            r"\o{9}",
+            "a{3,2}",
+            "a{2,1}|b",
+            r"\p{IsFoo}",
+            "(?=a)*",
+            r"\x{4g}",
+            r"\o{19}",
             r"\G",
             r"a\K",
-            r"\X",
-            r"(?{ 1 })",
-            r"(??{ 1 })",
-            r"(*FAIL)",
-            r"(?|a)",
-            r"(?1)",
-            r"(?R)",
-            r"(?(1)a|b)",
-            r"(?a)x",
-            r"(?n)x",
-            r"\b{wb}",
-            r"\N{LATIN SMALL LETTER A}",
-            r"[[:alphabet:]]x",
-            r"[[.a.]]",
+            "(*FAIL)",
+            "(?|a)",
+            "(?(1)a|b)",
+            "(?a)x",
+            "(?n)x",
+        ];
+        // Perl refuses these, and this layer cannot tell
+        let untold = [
+            r"\p{Nope}",
+            r"\p{NoSuchProperty}",
+            "(?1)",
+            "(?<=a+)b",
+            "(?<=a*)b",
+            "(?<!a{2,})b",
+            "(?<=a{256})b",
+            "(?<=(a|b{256}))c",
+            r"\N{nope}",
+            "(*z)a",
+            r"\Ga)",
+            "(?|(a)",
+            "(?<\u{e9}>c)",
+        ];
+        let invalid = [
+            r"\C",
+            r"\b{zz}",
+            r"\b{",
+            "(?{1})",
+            "(??{1})",
+            "(?{ 1 })",
+            "(??{ 1 })",
+            r"\c{",
+            "\\c\u{1}",
+            "(?^-i:a)",
+            "(?-i-m:a)",
+            "(?i--m:a)",
+            "(?--i)a",
+            "(?<1a>x)",
+            "a{1}{2}",
+            "a{1,2}?{2}",
+            "a{1,2}+{2}",
+            "a*+*",
+            "(*)",
+            "(?z)a",
+            "(?-a)a",
+            "(?-u)a",
+            "(?-l)a",
+            "(?-d)a",
+            "(?^-i)a",
+            "(?^i-s:a)",
+            "(?i",
+            "(?i-",
+            "(?^",
+            "(?",
+            "(?Pz)",
+            r"\p1",
+            r"\p",
+            r"\p{}",
+            r"[\N]",
+            r"\x{ffffffffffffffffffff}",
+            r"\x{8000000000000000}",
+            r"\o",
+            r"\o{}",
+            r"\c",
+            r"\N{}",
+            r"\N{U+}",
+            "(?<1a>b)",
+            "(?<a",
+            "(?<>a)",
+            "(?<a-b>c)",
             "a{65535}",
             "a{1,65535}",
             "a{65535,}",
             "a{,65535}",
             "a{4294967296}",
             "a**",
+            "a+*",
+            "a???",
+            "a{2}{3}",
+            "a{2}*",
             "*a",
-            r"\1",
+            "(?i)*",
             "(a",
             "a)",
+            "(?i:a",
+            "(?#abc",
             "[a",
-            r"[z-a]",
+            "[]",
+            "[b-a]",
+            "[[:alphabet:]]x",
+            "[[.a.]]",
+            "[[=a=]]",
+            r"\1",
+            r"\2(a)",
+            r"\8",
+            r"\g{2}(a)",
+            r"(a)\g{-2}",
+            r"\g",
+            r"\g{}",
+            r"\k<n>",
+            r"\k",
             r"a\",
+        ];
+        let taken = [
+            "a",
+            "a*+",
+            "a{2}+",
+            "a??",
+            "a{,3}",
+            "(?<=a?)b",
+            "(?<=a{255})b",
+            "a{ 1 , 2 }",
+            "a{,}",
+            "a{",
+            "{2}",
+            "]",
+            "[]a]",
+            "[a-]",
+            "(?i-)a",
+            "(?-)a",
+            "(?^i:a)",
+            r"\x{}",
+            r"\x{110000}",
+            r"\xzz",
+            r"\12",
+            r"\N{U+e9}",
+            r"[\N{U+e9}]",
+            r"\p{Lu}",
+            r"\p{Script=Greek}",
+            "(?<n>a)\\k{n}",
+            "(?P<n>a)(?P=n)",
+            r"(a)\g{-1}",
+            "^+",
+            r"\z+",
+            "x{0}",
+            "(?#a)b",
+            "a{65534}",
+            "(?x)a #c",
+            "(?x)a #c)",
+            "(?x)a #c\nb",
+            "(?x)#",
+            "a#b",
+            "x[\u{100}]",
+            r"\N{U+100}",
+            r"[\x{100}]",
+            r"[\x{100}a]",
+            r"[^\x{100}]",
+            r"[a-\x{100}]",
+            r"\400",
+            r"[\400]",
+            r"(?i)\x{100}",
+            "caf\u{e9}",
+            r"\x{e9}",
+            "\u{e9}\\x{100}",
+            "",
+        ];
+        let lossy = |p: &PStr| String::from_utf8_lossy(&p.b).into_owned();
+        let src = |re: &str| {
+            // the Latin-1 bytes where a pattern has them (a byte string), else characters
+            let b: Option<Vec<u8>> = re.chars().map(|c| u8::try_from(c as u32).ok()).collect();
+            b.map_or_else(|| PStr::chars(re), |b| PStr::bytes(&b))
+        };
+        let mut cases: Vec<(PStr, &str)> = Vec::new();
+        for (list, kind) in [
+            (&unsupported[..], "unsupported"),
+            (&untold[..], "untold"),
+            (&invalid[..], "invalid"),
+            (&taken[..], "taken"),
         ] {
-            let src = PStr::chars(re);
-            assert!(
-                matches!(Rx::new(&src, Flags::default()), Err(RxErr::Compile(_))),
-                "{re} compiled"
-            );
+            for re in list {
+                cases.push((src(re), kind));
+                cases.push((PStr::chars(re), kind));
+            }
+        }
+        let mut feed = Vec::new();
+        for (p, _) in &cases {
+            feed.extend_from_slice(if p.utf8 { b"c" } else { b"b" });
+            feed.extend_from_slice(crate::sha::hex(&p.b).as_bytes());
+            feed.push(b'\n');
+        }
+        let script = r#"no warnings;
+while (my $l = <STDIN>) {
+  chomp $l; my $s = pack('H*', substr($l, 1)); if ($l =~ /^c/) { utf8::decode($s); utf8::upgrade($s) }
+  my $re = eval { qr/$s/ };
+  if (!defined $re) { print "-\n"; next }
+  my $t = "$re"; utf8::encode($t) if utf8::is_utf8($t); print unpack('H*', $t), "\n";
+}"#;
+        let Some(out) = perl_run(script, &[], feed) else {
+            return;
+        };
+        let out = String::from_utf8(out).unwrap();
+        let perl: Vec<&str> = out.lines().collect();
+        assert_eq!(perl.len(), cases.len());
+        let mut bad = Vec::new();
+        for ((p, kind), perl) in cases.iter().zip(perl) {
+            let got = match Rx::new(p, Flags::default()) {
+                Ok(rx) => {
+                    if crate::sha::hex(&rx.qr().b) != perl {
+                        bad.push(format!("the text of {p:?}: {:?}", lossy(rx.qr())));
+                    }
+                    "taken"
+                }
+                Err(RxErr::Compile(_)) => "invalid",
+                Err(RxErr::Unsupported(_)) if perl == "-" => "untold",
+                Err(RxErr::Unsupported(_)) => "unsupported",
+                Err(RxErr::Limit(m)) => panic!("{p:?}: {m}"),
+            };
+            // held as characters, Perl takes a group name beyond ASCII
+            let want = if p.b == "(?<\u{e9}>c)".as_bytes() {
+                "unsupported"
+            } else {
+                *kind
+            };
+            if got != want || (perl == "-") != matches!(got, "invalid" | "untold") {
+                bad.push(format!("{:?}: {got}, not {want}; perl {perl}", lossy(p)));
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+        // the modifiers in the text, in Perl's order
+        let all = Flags {
+            i: true,
+            m: true,
+            s: true,
+            x: true,
+        };
+        for (src, want) in [
+            (PStr::ascii("a"), "(?^msix:a)"),
+            (PStr::chars("\u{e9}"), "(?^umsix:\u{e9})"),
+        ] {
+            assert_eq!(Rx::new(&src, all).unwrap().qr().b, want.as_bytes());
         }
         // POSIX classes compile under both rules; Perl's largest counted repeat does
         assert!(Rx::new(&PStr::ascii("[[:alpha:]]x"), Flags::default()).is_ok());
@@ -3405,13 +4003,15 @@ print join(",", @$_), "\n" for @r;"#;
     }
 
     #[test]
-    fn deep_nesting_is_a_compile_error_not_a_crash() {
+    fn deep_nesting_is_unsupported_not_a_crash() {
         let nest = |open: &str, n: usize| format!("{}a{}", open.repeat(n), ")".repeat(n));
         for open in ["(?:", "(", "(?=", "(?i:", "(?<n>"] {
             for n in [MAX_NEST + 1, 100_000] {
                 let src = PStr::ascii(&nest(open, n));
                 match Rx::new(&src, Flags::default()) {
-                    Err(RxErr::Compile(m)) => assert!(m.contains("nested"), "{open} x {n}: {m}"),
+                    Err(RxErr::Unsupported(m)) => {
+                        assert!(m.contains("nested"), "{open} x {n}: {m}")
+                    }
                     other => panic!("{open} x {n}: {:?}", other.map(|r| r.kind)),
                 }
             }
@@ -3434,14 +4034,34 @@ print join(",", @$_), "\n" for @r;"#;
         let short = PStr::ascii("aaaaaaaa\nb");
         let rx = Rx::new(&src, Flags::default()).unwrap();
         assert_eq!(rx.is_match(&Hay::new(&short)), Ok(false));
-        // the user regex: a hard pattern well inside the limit
-        let rx = Rx::user(&PStr::ascii("(?<=a)a+$"), Flags::default()).unwrap();
+        // the `wait` regex: a hard pattern well inside the limit
+        let user = |src: &PStr| Rx::with_limit(src, Flags::default(), USER_BACKTRACK_LIMIT);
+        let rx = user(&PStr::ascii("(?<=a)a+$")).unwrap();
         assert_eq!(rx.kind, ("fancy+prefilter", "fancy+prefilter"));
         let line = PStr::ascii(&format!("{}\n", "a".repeat(28)));
         assert_eq!(rx.all(&Hay::new(&line)).unwrap(), vec![vec![Some((1, 28))]]);
-        // the user regex at its own limit (USER_BACKTRACK_LIMIT: Perl's alarm gives exit 70)
-        let rx = Rx::user(&src, Flags::default()).unwrap();
+        // at its own limit (USER_BACKTRACK_LIMIT: Perl's alarm gives exit 70)
+        let rx = user(&src).unwrap();
         assert!(matches!(rx.is_match(&hay), Err(RxErr::Limit(_))));
+    }
+
+    /// Twenty groups, each three times the one before: written out, more than any memory holds.
+    #[test]
+    fn a_chain_of_backreferences_makes_no_text_without_end() {
+        let chain: String = (1..=20).map(|k| format!(r"(\{k}\{k}\{k})")).collect();
+        let src = PStr::ascii(&format!("(a){chain}"));
+        assert_eq!(src.b.len(), 196);
+        let flat = Flags::default();
+        let t = translate(&pattern_cps(&src), flat, Rules::Unicode).unwrap();
+        assert!(t.pre.is_some_and(|p| p.len() < 4 * MAX_REF_TEXT));
+        // the prefilter still lets every match through: 3^n of one letter for the n-th group
+        let four = PStr::ascii(r"(a)(\1\1\1)(\2\2\2)(\3\3\3)");
+        let rx = Rx::new(&four, flat).unwrap();
+        let s = PStr::ascii(&format!("b{}", "a".repeat(1 + 3 + 9 + 27)));
+        assert_eq!(rx.all(&Hay::new(&s)).unwrap()[0][0], Some((1, 41)));
+        // a user's: Perl's from the start
+        let user = Rx::user(&src, Reads::Span);
+        assert!(matches!(user, Err(RxErr::Unsupported(_))));
     }
 
     #[test]
@@ -3450,11 +4070,11 @@ print join(",", @$_), "\n" for @r;"#;
         let src = PStr::ascii(r"(?<=a)b");
         let line = PStr::ascii("ab ab ab");
         let hay = Hay::new(&line);
-        let rx = Rx::user(&src, Flags::default())
+        let rx = Rx::new(&src, Flags::default())
             .unwrap()
             .until(Instant::now() + Duration::from_secs(600));
         assert_eq!(rx.all(&hay).unwrap().len(), 3);
-        let rx = Rx::user(&src, Flags::default())
+        let rx = Rx::new(&src, Flags::default())
             .unwrap()
             .until(Instant::now());
         assert!(matches!(rx.all(&hay), Err(RxErr::Limit(_))));
@@ -3729,14 +4349,6 @@ print join(",", @$_), "\n" for @r;"#;
 
     #[test]
     fn spans_are_perls_on_the_differential_cases() {
-        let have_perl = std::process::Command::new("perl")
-            .arg("-v")
-            .output()
-            .is_ok();
-        if !have_perl {
-            eprintln!("skipped: no perl");
-            return;
-        }
         // one line per case: pattern hex, chars, flags, mode, input hex -> spans as JSON
         let script = r#"no warnings;
 sub unhex { pack "H*", $_[0] }
@@ -3774,21 +4386,11 @@ while (my $l = <STDIN>) {
                 hex(c.3)
             ));
         }
-        let mut child = std::process::Command::new("perl")
-            .args(["-e", script])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .spawn()
-            .unwrap();
-        use std::io::Write;
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(feed.as_bytes())
-            .unwrap();
-        let out = child.wait_with_output().unwrap();
-        let answers = String::from_utf8(out.stdout).unwrap();
+        // written beside the reading: perl answers while it reads
+        let Some(out) = perl_run(script, &[], feed.into_bytes()) else {
+            return; // no perl, and STORE_NO_PERL=1
+        };
+        let answers = String::from_utf8(out).unwrap();
         let lines: Vec<&str> = answers.lines().collect();
         assert_eq!(lines.len(), cases.len());
         let mut bad = Vec::new();
