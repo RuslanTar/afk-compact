@@ -204,11 +204,10 @@ export const register: Register = (on, options) => {
     let told: Promise<void> | undefined
     const theirs = state.auto.theirs
     if (!own && isHuman(e.origin.kind)) {
-      const joins = e.turnId !== undefined
-      personActs(state, 'message', joins)
+      personActs(state, 'message', e.turnId)
       const d = realDeps($, options, state)
       // One limit for the whole wait: a helper that hangs is told later (record.ts `step`).
-      told = Promise.race([tellPerson(d, 'message', joins), new Promise<void>(done => void d.after(PROMPT_WAIT_MS, done))])
+      told = Promise.race([tellPerson(d, 'message', e.turnId !== undefined), new Promise<void>(done => void d.after(PROMPT_WAIT_MS, done))])
     }
     const stays = (): void => {
       if (told !== undefined) personStays(realDeps($, options, state), theirs)

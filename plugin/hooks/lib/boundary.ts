@@ -117,8 +117,8 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   const since = t.since
   // A message of the person's joined the turn: what it was promised holds only if it closes on more work by itself.
   const closes = t.reason === 'answer' && !s.lastTurnAsksUser && !headingAsks(t.answer) && closesOnWork(t.answer)
-  if (closes) s.auto.led = false
-  if (s.auto.led) s.resumeAfter = false
+  if (closes) s.auto.led = undefined
+  if (s.auto.led !== undefined) s.resumeAfter = false
   const idleCont = s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS
   s.auto.turn = undefined
   // The idle episode starts at a human-origin turn's end; the timer is (re)armed at every

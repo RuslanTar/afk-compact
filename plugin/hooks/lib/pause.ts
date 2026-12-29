@@ -58,8 +58,9 @@ export type AutoState = {
   /**
    * A person's message joined the last main turn (the one before it, when that is a handoff turn of the
    * plugin's), and it did not close on a checkpoint block that names work: no continue follows it (`stopped`).
+   * The id of the turn it joined, which this load may hear of before that turn's start.
    */
-  led: boolean
+  led: string | undefined
   /** The operations given to Claude Code from here: none of them is ever taken back or sent again by this load. */
   handed: Set<string>
   /** Bumped synchronously at every session end, and at every message or Esc of the person's (`Since`). */
@@ -113,7 +114,7 @@ export type AutoState = {
 export function newAuto(): AutoState {
   return {
     sid: undefined, since: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, own: undefined, steps: Promise.resolve(), untold: [], telling: 0, handed: new Set(),
-    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, led: false, told: QUIET, lane: undefined, asks: false, asksHead: false,
+    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, led: undefined, told: QUIET, lane: undefined, asks: false, asksHead: false,
     noted: false, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, block: undefined, local: undefined, wait: undefined,
     tick: 0, notBefore: 0, seenAt: 0, looked: 0,
   }
@@ -139,17 +140,17 @@ export function nothingLeft(s: LoadState): Left | undefined {
 
 /** The person led the last turn away from the work; a background result that was only noted since is work all the same. */
 export function stopped(s: LoadState): boolean {
-  return s.auto.led && !s.auto.noted
+  return s.auto.led !== undefined && !s.auto.noted
 }
 
 /**
  * Synchronous, before any await in a hook: nothing of this load that was due goes out any more. `joins`:
- * their message goes into the running turn, which is theirs from now on, whatever it was told before.
+ * their message goes into this running turn, which is theirs from now on, whatever it was told before.
  */
-export function personActs(s: LoadState, how: 'message' | 'esc', joins = false): void {
+export function personActs(s: LoadState, how: 'message' | 'esc', joins?: string): void {
   const a = s.auto
-  if (joins) {
-    a.led = true
+  if (joins !== undefined) {
+    a.led = joins
     a.was = undefined
   }
   a.person++
@@ -243,7 +244,7 @@ export function sessionEnds(s: LoadState): void {
   s.auto.restored.clear()
   s.auto.restoredTurn = false
   s.auto.was = undefined
-  s.auto.led = false
+  s.auto.led = undefined
   s.auto.theirs = false
   s.auto.told = QUIET
   stopWait(s)
@@ -342,7 +343,7 @@ export async function tellOpen(d: Deps, withLeft = false, answered = false): Pro
 /** A main turn starts in the acting process (`turnId`). Not waited for: every later step comes after it. */
 export function tellTurn(d: Deps, sid: string, turnId: string, kind: 'continue' | 'handoff' | 'person' | 'other', why: string | null = null): void {
   if (passive(d.state) || (!sends(d) && d.state.auto.rec.rev === 0)) return
-  void step(d, sid, 'turn', () => ({ kind, why, turn: turnId, led: d.state.auto.led ? 1 : 0 })).catch(() => undefined)
+  void step(d, sid, 'turn', () => ({ kind, why, turn: turnId, led: d.state.auto.led !== undefined ? 1 : 0 })).catch(() => undefined)
 }
 
 /** What a new load has to know of the running turn: its fourth tool call, or that it was told that the work goes on. */
@@ -570,8 +571,8 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
     a.restoredTurn = true
     // How many calls it made is known only from the fourth on: else it counts as a short one.
     if (turn?.kind === 'continue') a.turn = { calls: turn.calls ?? 0 }
-    if (turn?.led === 1) a.led = true
-    if (turn?.kind === 'handoff' && !(a.person > 0 && a.led)) a.was = turn.why ?? 'idle'
+    if (turn?.kind === 'handoff' && a.led === undefined) a.was = turn.why ?? 'idle'
+    if (turn?.led === 1) a.led ??= turn.id ?? ''
     if (turn?.id != null) s.turnId = turn.id
     if (turn?.note === 1) s.resumeAfter = true
     if (turn?.note === 1 || turn?.kind === 'handoff') s.nudgedThisTurn = true

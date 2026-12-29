@@ -162,7 +162,7 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   s.auto.turn = ours && cont ? { calls: 0 } : undefined
   s.auto.was = undefined
   // A handoff turn of the plugin's changes nothing of what the person made of the turn before it.
-  if (!ours || cont) s.auto.led = false
+  if ((!ours || cont) && s.auto.led !== turnId) s.auto.led = undefined
   s.auto.restoredTurn = false
   if (human) s.auto.theirs = true
   s.auto.lane = undefined

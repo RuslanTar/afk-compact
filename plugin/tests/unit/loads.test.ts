@@ -38,8 +38,8 @@ export type Load = {
   /** The sessions it opened in the record: from the answer it knows what an earlier load had open there. */
   opened: Set<string>
 }
-/** `begun`: the plugin was told of its start; `started`: its hooks are done; `theirs`: a person's prompt opened it or went into it; `joined`: a message of theirs came while it ran; `unheard`: a reload came before the record had it. */
-type Turn = { id: string; text: string; own: boolean; begun: boolean; started: boolean; theirs: boolean; joined?: boolean; unheard?: boolean }
+/** `at`: its place among the events; `begun`: the plugin was told of its start; `started`: its hooks are done; `theirs`: a person's prompt opened it or went into it; `joined`: a message of theirs came while it ran; `unheard`: a reload came before the record had it; `cut`: the record was cut while it ran. */
+type Turn = { id: string; at: number; text: string; own: boolean; begun: boolean; started: boolean; theirs: boolean; joined?: boolean; unheard?: boolean; cut?: boolean }
 /** One Claude Code process: its session, its prompt box, its turn. */
 export type Proc = {
   name: string
@@ -78,6 +78,8 @@ export type Proc = {
   turnStart: number
   turnEnd: number
   wrote: boolean
+  /** The main turn's tool calls: Claude Code ends no turn (but with Esc) before their hooks are done. */
+  tools: Promise<unknown>
   /** A message joined the last turn (but for a handoff turn of the plugin's after it), and it did not close on a checkpoint with work: none follows. */
   led: boolean
 }
@@ -179,6 +181,8 @@ export class Sim {
       for (const id of [auto?.id, argv[1] === 'handoff-turn' ? flag('--ht') : undefined]) if (id !== undefined) this.first(id, p, p.turnStart, p.turnEnd)
       const fails = auto === undefined ? undefined : this.fails(argv[2] ?? '', load)
       const real = fails === 'none' ? undefined : this.w.helper(argv, init?.env ?? {}, init?.stdin)
+      // (An answer given in another process goes on with the work by itself, also when nobody hears that it did.)
+      if (fails === 'mute' && real !== undefined && real !== 'reject' && real.stdout.includes('"r":"took"')) this.owed.delete(flag('--sid'))
       const r = real === undefined || fails === 'mute' ? { exitCode: 1, stdout: '' } : real
       if (auto !== undefined) p.deaf[r === 'reject' || r.exitCode !== 0 ? 'add' : 'delete'](argv[2] ?? '')
       const seq = this.seq
@@ -488,7 +492,7 @@ export class Sim {
   }
 
   private begin(p: Proc, text: string, own: boolean, started: () => void, theirs = false): void {
-    const turn: Turn = { id: 't' + String(++this.turns), text, own, begun: false, started: false, theirs }
+    const turn: Turn = { id: 't' + String(++this.turns), at: this.seq, text, own, begun: false, started: false, theirs }
     p.turn = turn
     void this.inLine(p, async () => {
       if (!p.alive || p.turn !== turn) return started()
@@ -509,7 +513,7 @@ export class Sim {
     const p = {
       name, pid, sid, alive: true, draft: '', tokens: 100000, turn: undefined, queue: [], dialogs: new Map(), agents: new Set(), unseen: new Set(),
       line: Promise.resolve(), turnStart: ++this.seq, turnEnd: this.seq, leaving: false, menu: undefined, compacting: undefined,
-      asks: undefined, known: new Set(), deaf: new Set(), blind: false, wrote: false, led: false,
+      asks: undefined, known: new Set(), deaf: new Set(), blind: false, wrote: false, led: false, tools: Promise.resolve(),
     } as unknown as Proc
     p.core = this.bare(p)
     this.procs.push(p)
@@ -525,11 +529,18 @@ export class Sim {
 
   /** The plugin reloads in the running process: nothing of the old load goes on. */
   reload(p: Proc): void {
+    const told = this.rec(p.sid).procs.filter(x => x.pid === String(p.pid))
     // An act the record had not heard of goes with the load.
     this.acts = this.acts.filter(x => x.p !== p || x.told !== undefined || x.how === 'opening')
-    // Nor does the new one know when the running turn began.
+    // A record that was cut since has forgotten this process: it takes the reload for an opening.
+    if (!told.some(x => x.opened)) this.acts.push({ p, sid: p.sid, how: 'opening', at: this.t, seq: this.seq, told: undefined })
+    // Nor does it know of a message in the running turn, or before it, that the record had not heard of.
+    const rec = this.rec(p.sid)
+    const mine = rec.actor?.pid === String(p.pid) && p.turn?.cut !== true
+    p.led &&= mine && p.turn?.own === true && rec.turn !== null
+    if (p.turn) p.turn.joined = p.turn.joined === true && mine && this.acts.some(x => x.p === p && x.how === 'message' && x.seq > (p.turn?.at ?? 0) && x.told !== undefined)
+    // Nor when that turn began.
     p.turnStart = this.seq
-    const told = this.rec(p.sid).procs.filter(x => x.pid === String(p.pid))
     for (const x of p.dialogs.keys()) if (!told.some(y => y.dialogs.includes(x))) p.unseen.add(x)
     // A turn that the record does not have as a person's is one of nobody's for the new load.
     if (p.turn && !told.some(y => y.turn === 1)) {
@@ -537,10 +548,6 @@ export class Sim {
       const { actor, turn } = this.rec(p.sid)
       p.turn.unheard = turn === null || actor?.pid !== String(p.pid)
     }
-    // Nor does it know of a message in it, or before it, that the record had not heard of.
-    const led = this.rec(p.sid).actor?.pid === String(p.pid) && this.rec(p.sid).turn?.led === 1
-    p.led &&= led
-    if (p.turn) p.turn.joined = p.turn.joined === true && led
     if (p.asks && !told.some(y => y.dialogs.includes('main'))) p.asks(false)
     this.drop(p.load)
     p.deaf.clear()
@@ -586,7 +593,7 @@ export class Sim {
     }
     // Typed before the plugin heard of the turn's start, it is taken for one that opens its own.
     const into = p.turn?.begun ? p.turn : undefined
-    if (into && kind === 'composer') into.joined = true
+    if (p.turn && kind === 'composer') p.turn.joined = true
     const r = await this.raise(p, 'prompt.submit', { text, origin: { kind }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => (dropped ? { drop: 'refused' } : e))
     if (kind === 'composer' && r.drop === undefined && into && into === p.turn) into.theirs = true
     if (joins && into && into === p.turn) return
@@ -603,7 +610,9 @@ export class Sim {
     p.wrote = turn.own && !turn.text.includes('Continue from Step 1')
     const led = (turn.joined === true || p.led) && !(reason === 'answer' && answer.includes(BLOCK))
     const next = p.queue.shift()
-    const over = this.inLine(p, () => {
+    const { tools } = p
+    const over = this.inLine(p, async () => {
+      if (reason !== 'aborted') await Promise.race([tools, p.core.gone])
       if (reason === 'aborted') this.act(p, 'Esc')
       p.turnEnd = ++this.seq
       p.led = led
@@ -617,7 +626,9 @@ export class Sim {
   async tool(p: Proc): Promise<void> {
     if (p.turn) p.turn.unheard = false
     if (!p.asks) this.request(p)
-    await this.raise(p, 'tool.call', { tool: 'Bash', command: 'ls' }, () => ({ result: {} }))
+    const run = this.raise(p, 'tool.call', { tool: 'Bash', command: 'ls' }, () => ({ result: {} }))
+    p.tools = Promise.all([p.tools, run])
+    await run
   }
 
   /** A request to the model begins, of the main turn or of an agent: whatever it waited for before is over. */
@@ -844,6 +855,7 @@ export class Sim {
       for (const x of this.sends) if (x.p === p && x.sid === sid && x.at === Infinity) x.at = -Infinity
       p.blind = true
       p.known.clear()
+      if (p.turn) p.turn.cut = true
       // A load that has not opened the session in it yet (it just began) never learns what an earlier one had written there.
       if (p.load.opened.has(sid)) continue
       for (const x of p.dialogs.keys()) p.unseen.add(x)
