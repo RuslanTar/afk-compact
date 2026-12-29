@@ -562,7 +562,8 @@ export async function holdContinue(d: Deps, a: Auto, due?: number): Promise<void
 async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefined): Promise<boolean> {
   const s = d.state
   const a = s.auto
-  const r = await step(d, sid, 'open', () => ({ at: a.since, ...(old !== undefined ? { import: old } : {}) }))
+  const at = a.since
+  const r = await step(d, sid, 'open', () => ({ at, ...(old !== undefined ? { import: old } : {}) }))
   if (r === undefined) return false
   const now = await d.now()
   const box = await d.promptDraft()
@@ -624,7 +625,10 @@ export async function loadAuto(d: Deps, sid: string, legacy: () => Promise<Recor
     await ensureIdent(d, sid)
     if (s.ident?.watch === undefined) return false
   }
-  if (!(await opens(d, sid, l === 'missing' ? await legacy() : undefined))) return false
+  const old = l === 'missing' ? await legacy() : undefined
+  // The person left it meanwhile, and its record has heard of that.
+  if (s.auto.sid !== sid) return false
+  if (!(await opens(d, sid, old))) return false
   known(s)
   await arm(d)
   return true

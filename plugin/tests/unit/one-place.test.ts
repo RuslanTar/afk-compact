@@ -1807,3 +1807,25 @@ test('the session is opened in B while a menu in A holds the handoff prompt, and
     expect([gone, s.rec().actor?.pid, s.conts().map(x => x.p.name), s.broken]).toEqual([gone, String(b.pid), ['B'], []])
   }
 })
+
+test('the person leaves with /clear at every step of a load\'s start: the session they left is not opened after its end', async () => {
+  const wrong: unknown[] = []
+  for (let n = 0; ; n++) {
+    const s = sim()
+    const a = s.open('A')
+    let ran = 0
+    while (ran < n && (await s.step())) ran++
+    if (ran < n) break
+    // The start's call under way is slow: the end of the conversation overtakes it.
+    s.hold()
+    void s.clear(a, SID_B)
+    await s.advance(1000)
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    s.held.clear()
+    await s.advance(5 * MIN)
+    const left = s.rec().procs.length
+    if (left > 0 || s.rec(SID_B).actor?.pid !== String(a.pid) || s.broken.length > 0) wrong.push([n, left, s.broken])
+  }
+  expect(wrong).toEqual([])
+})
