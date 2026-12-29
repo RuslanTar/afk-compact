@@ -541,9 +541,16 @@ sub _run {
             %m = %$j if ref $j eq 'HASH';
             next if $m{scope_deferred};    # step 0's: saved once P3 decides
             next if $m{unsure} && $drop_if_saved->($f, $text, undef);
-            # a deferred unmarked summary: the after-step's nonce, if it ever saved, is copied under it
+            # a deferred unmarked summary: the after-step's nonce, if it ever saved, is copied under it. When that
+            # copy has another text and another hook can be the nonce's (copies::one_hook), this is not its summary:
+            # it has no nonce from here on
             if (!$m{unsure} && !defined $m{nonce} && defined $m{deferred} && exists $copied->{"n:$m{deferred}"}) {
-                next if $drop_if_held->($f, $copied->{"n:$m{deferred}"}, $text);
+                my $rel = $copied->{"n:$m{deferred}"} // '';
+                my ($csha, $fm) = $rel ne '' ? copies::copy_sha(rc::root() . "/$rel") : ();
+                if (!defined $csha || $csha eq $scan_of->($f, $text)->{sha256} || copies::one_hook($m{deferred}, $fm)) {
+                    next if $drop_if_held->($f, $rel, $text);
+                }
+                $m{unsure} = 1;
             }
         }
         my $s = $scan_of->($f, $text);
