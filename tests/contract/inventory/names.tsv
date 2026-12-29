@@ -25,9 +25,9 @@ plugin/helper/lib/copies.pm:31	slot_dir	string	$bucket	interp		return "$bucket/c
 plugin/helper/lib/copies.pm:32	slot_dir	string	$bucket	interp		return "$bucket/compact/unattributed";
 plugin/helper/lib/copies.pm:45	find	string	$bucket	interp		for my $f (util::list_dir("$bucket/$s")) {
 plugin/helper/lib/copies.pm:46	find	string	$bucket	interp		return "$bucket/$s/$f" if $f =~ /[-_]\Q$id6\E\.md$/;
-plugin/helper/lib/copies.pm:235	_keep	code	$stem	sprintf		my $tmp = sprintf('%s/.%s.%s.mismatch.tmp-%d-%04x', $dir, $stem, $kind, $$, int(rand(65536)));
-plugin/helper/lib/copies.pm:238	_keep	string	$stem	interp		my $cand = "$dir/$stem.$kind" . ($try > 1 ? "-$try" : '') . '.mismatch.md';
-plugin/helper/lib/copies.pm:563	session_copies	string	$extra_bucket	interp		$b{$extra_bucket} = 1 if defined $extra_bucket && -d "$extra_bucket/compact";
+plugin/helper/lib/copies.pm:274	_keep	code	$stem	sprintf		my $tmp = sprintf('%s/.%s.%s.mismatch.tmp-%d-%04x', $dir, $stem, $kind, $$, int(rand(65536)));
+plugin/helper/lib/copies.pm:277	_keep	string	$stem	interp		my $cand = "$dir/$stem.$kind" . ($try > 1 ? "-$try" : '') . '.mismatch.md';
+plugin/helper/lib/copies.pm:602	session_copies	string	$extra_bucket	interp		$b{$extra_bucket} = 1 if defined $extra_bucket && -d "$extra_bucket/compact";
 plugin/helper/lib/gsd.pm:234	transcript_path	string	$slug	interp		my $p = "$cfg/projects/$slug/$sid.jsonl";
 plugin/helper/lib/rulingspages.pm:186	others	string	$bucket	interp		next unless $f =~ /\A[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}_[^\/]+\.md\z/ && -f "$bucket/$f" && !-l "$bucket/$f";
 plugin/helper/lib/rulingspages.pm:187	others	string	$bucket	interp		my $raw = util::read_file("$bucket/$f", 8192) // next;

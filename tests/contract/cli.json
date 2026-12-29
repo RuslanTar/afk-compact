@@ -1715,7 +1715,7 @@
           "form": "line",
           "line_no": 2,
           "pattern": "^Saved copy: (.+)$",
-          "src": "plugin/helper/lib/copies.pm:859",
+          "src": "plugin/helper/lib/copies.pm:899",
           "anchor": "line2 => 'Saved copy: '",
           "mod": "plugin/hooks/lib/helper.ts:280",
           "mod_anchor": "/^Saved copy: (.+)$/",
@@ -1727,7 +1727,7 @@
           "line_no": 2,
           "pattern": "^EXISTS: (.+) sha-(match|differs-trailer|differs)$",
           "note": "sha-match: the copy holds this text; sha-differs-trailer: the text is ok-trailer and is the copy plus lines after the copy's own end (which may hold text of the model's own after the closing line), so the copy is complete; sha-differs: any other difference",
-          "src": "plugin/helper/lib/copies.pm:849",
+          "src": "plugin/helper/lib/copies.pm:889",
           "anchor": "($out->{match} ? ' sha-match' : $trailer ? ' sha-differs-trailer' : ' sha-differs')",
           "mod": "plugin/hooks/lib/helper.ts:283",
           "mod_anchor": "/^EXISTS: (.+) sha-(match|differs-trailer|differs)$/",
@@ -1738,7 +1738,7 @@
           "form": "line",
           "line_no": 2,
           "pattern": "^REFUSED: (.+)$",
-          "src": "plugin/helper/lib/copies.pm:721",
+          "src": "plugin/helper/lib/copies.pm:760",
           "anchor": "line2 => \"REFUSED: $why\"",
           "mod": "plugin/hooks/lib/helper.ts:286",
           "mod_anchor": "/^REFUSED: (.+)$/"
@@ -1768,7 +1768,7 @@
         "0": {"meaning": "saved, or an existing copy (EXISTS)", "src": "plugin/helper/cmd/save-copy.pl:64", "anchor": "return $r->{exit};"},
         "3": {
           "meaning": "refused (line 2 says why)",
-          "src": "plugin/helper/lib/copies.pm:721",
+          "src": "plugin/helper/lib/copies.pm:760",
           "writes_before": {
             "src": "plugin/helper/cmd/save-copy.pl:21",
             "anchor": "args::init_sid(",
@@ -2621,7 +2621,7 @@
           "form": "line",
           "pattern": "^reconciled late=[0-9]+ unresolved=[0-9]+ precompute_not_reused=[0-9]+ order_anomaly=[0-9]+ undelivered=[0-9]+(; orphans finished=[0-9]+ kept=[0-9]+ left=[0-9]+)?$",
           "note": "with --orphans the orphan counts follow on the same line",
-          "src": "plugin/helper/lib/reconcile.pm:924",
+          "src": "plugin/helper/lib/reconcile.pm:935",
           "anchor": "reconciled late=%d unresolved=%d precompute_not_reused=%d order_anomaly=%d undelivered=%d",
           "sites": ["plugin/helper/cmd/reconcile.pl:38"]
         }
@@ -2705,16 +2705,16 @@
           "form": "lines",
           "pattern": "^.*$",
           "note": "the status lines (watcher line first, thresholds, compactions, escalations, halt, smoke, policy, roots, mode, relaunch, notes, alerts); never content",
-          "src": "plugin/helper/cmd/status.pl:181",
+          "src": "plugin/helper/cmd/status.pl:183",
           "anchor": "args::out(@out);",
-          "loose": "the status lines are pushed onto @out by many `push @out` lines, with fixed texts such as `thresholds: ` (status.pl:118), `escalations: ` (:155), `halt: %s · continues this hour` (:164) and smoke_lines' `smokeDue: none` (:214, pushed at :168), and printed by one args::out(@out); the format tracer does not follow `push @var`, so a port prints those texts, which this pattern only bounds",
+          "loose": "the status lines are pushed onto @out by many `push @out` lines, with fixed texts such as `thresholds: ` (status.pl:120), `escalations: ` (:157), `halt: %s · continues this hour` (:166) and smoke_lines' `smokeDue: none` (:216, pushed at :170), and printed by one args::out(@out); the format tracer does not follow `push @var`, so a port prints those texts, which this pattern only bounds",
           "sites": ["plugin/helper/cmd/status.pl:91"],
           "cites": [
-            {"at": "plugin/helper/cmd/status.pl:118", "has": ["push @out, 'thresholds: ' . join(' · ', @parts) . $state;"]},
-            {"at": "plugin/helper/cmd/status.pl:155", "has": ["push @out, 'escalations: ' . (@esc ? join(', ', @esc) : 'none');"]},
-            {"at": "plugin/helper/cmd/status.pl:164", "has": ["push @out, sprintf('halt: %s · continues this hour: %d of %s',"]},
-            {"at": "plugin/helper/cmd/status.pl:168", "has": ["push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);"]},
-            {"at": "plugin/helper/cmd/status.pl:214", "has": ["return ('smokeDue: none'"]}
+            {"at": "plugin/helper/cmd/status.pl:120", "has": ["push @out, 'thresholds: ' . join(' · ', @parts) . $state;"]},
+            {"at": "plugin/helper/cmd/status.pl:157", "has": ["push @out, 'escalations: ' . (@esc ? join(', ', @esc) : 'none');"]},
+            {"at": "plugin/helper/cmd/status.pl:166", "has": ["push @out, sprintf('halt: %s · continues this hour: %d of %s',"]},
+            {"at": "plugin/helper/cmd/status.pl:170", "has": ["push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);"]},
+            {"at": "plugin/helper/cmd/status.pl:216", "has": ["return ('smokeDue: none'"]}
           ]
         },
         {
@@ -2726,7 +2726,7 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/status.pl:182"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/status.pl:184"},
         "64": {
           "meaning": "usage error: a bad or unknown flag, a missing required flag or a bad value; one `usage: ...` line on stderr, nothing done",
           "src": "plugin/helper/lib/args.pm:49"

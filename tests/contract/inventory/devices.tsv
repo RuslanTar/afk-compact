@@ -57,6 +57,6 @@ plugin/helper/lib/watch/export.pm:1066	_assemble	code	uname	W-PROC-5		my @u = PO
 plugin/helper/lib/watch/export.pm:1326	cli	code	$^O	platform branch		if (($^O // '') eq 'darwin') {
 plugin/helper/lib/watch/rules.pm:299	cc_compact_window	code	$^O	platform branch		my $managed = $^O eq 'darwin' ? '/Library/Application Support/ClaudeCode/managed-settings.json'
 plugin/helper/lib/watch/rules.pm:300	cc_compact_window	code	$^O	platform branch		: $^O =~ /\A(?:MSWin32|msys|cygwin)\z/ ? (($ENV{ProgramFiles} // $ENV{PROGRAMFILES} // 'C:/Program Files') . '/ClaudeCode/managed-settings.json')
-plugin/helper/lib/watch/rules.pm:1598	task_dirs	string	$< (uid)	W-FS-7		my $root = "$base/claude-$<";
+plugin/helper/lib/watch/rules.pm:1599	task_dirs	string	$< (uid)	W-FS-7		my $root = "$base/claude-$<";
 plugin/helper/lib/watchcall.pm:42	call	code,string	$^O,/dev/null	platform branch,W-FS-7		open(STDOUT, '>', $^O eq 'MSWin32' ? 'nul' : '/dev/null');
 plugin/helper/main.pl:91	-	code,string	$^O,/dev/null	platform branch,W-FS-7		open(STDERR, '>', $^O eq 'MSWin32' ? 'nul' : '/dev/null');

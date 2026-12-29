@@ -17,7 +17,7 @@
 # Rows: 14
 site	sub	in	kind	fallback	decision	code
 plugin/helper/cmd/settings.pl:166	-	string	string			'hard-link' => 'your settings.json has a second name (a hard link) and a write puts a new file under one name only; edit it by hand or in /config',
-plugin/helper/lib/copies.pm:239	_keep	code	call	none: a link error other than EEXIST ends the try loop; the temp file is removed, the raw stash stays, settle_mismatch returns undef and drop_stash 0 (no mismatch copy, no stash_kept row)		if (link($tmp, $cand)) { $target = $cand; last }
+plugin/helper/lib/copies.pm:278	_keep	code	call	none: a link error other than EEXIST ends the try loop; the temp file is removed, the raw stash stays, settle_mismatch returns undef and drop_stash 0 (no mismatch copy, no stash_kept row)		if (link($tmp, $cand)) { $target = $cand; last }
 plugin/helper/lib/rulingspages.pm:1072	-	string	string			. ' that link, so they are not counted here.';
 plugin/helper/lib/settings_write.pm:562	plan	string	string			return { %p, state => 'refused', refusals => [{ why => 'hard-link' }] } if _links($file) > 1;
 plugin/helper/lib/settings_write.pm:631	apply	string	string			return { state => 'refused', why => 'hard-link' } if $st[3] > 1;

@@ -72,9 +72,9 @@ it; none: no helper code compiles it):
 | `secret_rules.*` (18) | `spec.pm:61` (`secrets.pm:107`, also for skills through `skills::core::secrets_scan`; `trial.pm:532`) | - | `watch/export.pm:612` (no core rule set loaded) |
 | `marker_re` | `spec.pm:39` (`detect.pm:189`) | `skills/spec.pm:151` (`skills/publish.pm:375`, `skills/lint.pm:138`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `marker_scopeless_re` (0.1.19) | `spec.pm:39` (`detect.pm:192`, also for skills through `skills::core::detect_summary`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
-| `sentinel_re` | `spec.pm:39` (`detect.pm:146,190`, `handoff_turn.pm:163`, `copies.pm:648`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `sentinel_re` | `spec.pm:39` (`detect.pm:146,190`, `handoff_turn.pm:163`, `copies.pm:687`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `instr_marker_re` | `spec.pm:39` (`detect.pm:422`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42,62`) |
-| `fold_line_re` | `spec.pm:39` (`copies.pm:666`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:340`) |
+| `fold_line_re` | `spec.pm:39` (`copies.pm:705`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:340`) |
 | `wait.exit_markers.*` (3) | - | `skills/wait.pm:80`, `skills/jobs.pm:311` | - |
 | `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:368`) |
 | `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:222`, `skills/approvals.pm:470,497,643`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:479`) |
@@ -85,7 +85,7 @@ it; none: no helper code compiles it):
 | `acuity_re` | `spec.pm:39` (`detect.pm:359`) | `skills/spec.pm:151` (`skills/lint.pm:439`) | - |
 | `claim_tags.verified_re` | - | `skills/spec.pm:166` (`skills/lint.pm:212`) | - |
 | `id_range_re` | - | `skills/spec.pm:151` (`skills/lint.pm:327,545`) | - |
-| `carry.tag_re` | `copies.pm:664` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:600`) | - |
+| `carry.tag_re` | `copies.pm:703` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:600`) | - |
 | `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:450,451`) |
 | `risk_classes.*` (3) | - | `skills/risk.pm:166` (`skills/risk.pm:164`) | - |
 | `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:815`) | - |
@@ -298,9 +298,9 @@ A bare `:N` is read as a line of the file cited before it in its paragraph, and 
 no file citation in its paragraph fails (CITE BARE): write the file name.
 
 ```text
-copies.pm:648 $out->{text} = ledger::carry($body, $r, %o, end_re => (eval {
-copies.pm:664 my $tre = ref $tag eq 'HASH' && defined $tag->{tag_re} ? eval {
-copies.pm:666 fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re
+copies.pm:687 $out->{text} = ledger::carry($body, $r, %o, end_re => (eval {
+copies.pm:703 my $tre = ref $tag eq 'HASH' && defined $tag->{tag_re} ? eval {
+copies.pm:705 fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re
 detect.pm:146 if (@after && _rstrip($after[0]) =~ spec::re('sentinel_re')) {
 plugin/hooks/lib/detect.ts:73 return { marker: new RegExp(marker), scopeless: new RegExp(scopeless)
 plugin/hooks/lib/detect.ts:321 const re = new RegExp(grammar(plugin).instr, 'g')
