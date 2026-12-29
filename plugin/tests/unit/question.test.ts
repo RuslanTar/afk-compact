@@ -201,6 +201,7 @@ describe('question carry: the flow', () => {
         `2. read part 5 (round 2, a later turn) · waits: ${mark} · todo\n`
       await w.start($)
       await w.userTurn($)
+      await w.tool($)
       w.tokens = 410000
       await w.turnEnd($, 'Round 1 is done.\n\n**Which first line?**\n\n**A.** CODES\n**B.** LIST')
       await w.advance(2000)
@@ -230,6 +231,7 @@ describe('question carry: the flow', () => {
       w.resumeHere = `Status: working\nStep 1: ${step1}\nGate: ${gate}\n## Next steps\n${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n`
       await w.start($)
       await w.userTurn($)
+      await w.tool($)
       w.tokens = 410000
       await w.turnEnd($, 'Built and tested.\n\n' + end)
       await w.advance(2000)

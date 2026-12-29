@@ -19,7 +19,7 @@ function sim(options: Record<string, unknown> = CODE): Sim {
 }
 
 /** A turn of a person's (or, by `kind`, one a background result opens), ended at `tokens`. */
-async function turn(s: Sim, p: Proc, tokens = 410000, kind = 'composer', calls = 0): Promise<void> {
+async function turn(s: Sim, p: Proc, tokens = 410000, kind = 'composer', calls = 1): Promise<void> {
   void s.prompt(p, kind === 'composer' ? 'next step please' : 'result ' + String(s.seq), kind)
   await s.settle()
   for (let i = 0; i < calls; i++) {
@@ -935,6 +935,8 @@ test('a /clear while the turn\'s end is still worked through: no handoff turn is
   await s.settle()
   void s.prompt(a, 'next step please')
   await s.settle()
+  void s.tool(a)
+  await s.settle()
   void s.endTurn(a, 'Done with that step.', 410000)
   await s.rest()
   await s.until(a, 'session.usage')
@@ -1017,6 +1019,8 @@ test('a person\'s message right after a turn\'s end, refused by a hook: what tha
   const a = s.open('A')
   await s.settle()
   void s.prompt(a, 'next step please')
+  await s.settle()
+  void s.tool(a)
   await s.settle()
   void s.endTurn(a, 'Done with that step.', 410000)
   await s.rest()
@@ -1229,6 +1233,8 @@ for (const [what, next, comes] of [
     const a = s.open('A')
     await s.settle()
     void s.prompt(a, 'next step please')
+    await s.settle()
+    void s.tool(a)
     await s.settle()
     void s.endTurn(a, HEADED, 410000)
     await s.advance(MIN)

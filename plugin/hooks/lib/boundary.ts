@@ -117,7 +117,10 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   const since = t.since
   // A message of the person's joined the turn: what it was promised holds only if it closes on more work by itself.
   const closes = t.reason === 'answer' && !s.lastTurnAsksUser && !headingAsks(t.answer) && closesOnWork(t.answer)
+  // So is a person's own turn that made no tool call, an answer to a question or to "stop": it cut no work off. And one they ended with Esc.
   if (closes) s.auto.led = undefined
+  else if (s.auto.bare || t.reason === 'aborted') s.auto.led = s.turnId ?? ''
+  s.auto.bare = false
   if (s.auto.led !== undefined) s.resumeAfter = false
   const idleCont = s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS
   s.auto.turn = undefined

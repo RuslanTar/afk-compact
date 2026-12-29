@@ -27,7 +27,7 @@ async function calls(s: Sim, p: Proc, n: number): Promise<void> {
 }
 
 /** A turn of a person's (or, by `kind`, one a background result opens), ended at `tokens`. */
-async function turn(s: Sim, p: Proc, tokens = 410000, kind = 'composer', answer = 'Done with that step.', n = 0): Promise<void> {
+async function turn(s: Sim, p: Proc, tokens = 410000, kind = 'composer', answer = 'Done with that step.', n = 1): Promise<void> {
   void s.prompt(p, kind === 'composer' ? 'next step please' : 'result ' + String(s.seq), kind)
   await s.settle()
   await calls(s, p, n)
@@ -77,7 +77,7 @@ async function paused(s: Sim): Promise<Proc> {
 // ---- B1: nothing goes out over what a person has open anywhere on the session
 
 const OPENS: [string, (s: Sim, a: Proc) => void, (s: Sim, a: Proc) => void][] = [
-  ['a turn of theirs runs', () => undefined, () => undefined],
+  ['a turn of theirs runs', (s, a) => void s.tool(a), () => undefined],
   ['a question is open', (s, a) => s.ask_(a, 'question'), (_, a) => a.asks?.(true)],
   ['a permission is asked', (s, a) => s.ask_(a, 'permission'), (_, a) => a.asks?.(true)],
 ]
@@ -258,6 +258,7 @@ test('R1: the opening of B reaches the record only after a message in A: A still
   s.fails = () => undefined
   await s.advance(3 * MIN)
   expect([s.rec().procs.length, s.rec().actor?.pid]).toEqual([2, String(a.pid)])
+  await calls(s, a, 1)
   void s.endTurn(a, 'Done with that step.', 410000)
   await s.advance(5000)
   expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['A'], []])
@@ -926,6 +927,8 @@ for (const [name, options, summary] of [['a planned compaction and its continue'
       const a = await one(s)
       void s.prompt(a, 'next step please')
       await s.settle()
+      void s.tool(a)
+      await s.settle()
       void s.endTurn(a, 'Done with that step.', 410000)
       let n = 0
       let at = ''
@@ -1130,6 +1133,8 @@ for (const reload of [false, true]) {
     const a = await one(s)
     void s.prompt(a, 'next step please')
     await s.settle()
+    void s.tool(a)
+    await s.settle()
     void s.endTurn(a, 'Done with that step.', 410000)
     await s.advance(5000)
     expect(a.turn?.own).toBe(true)
@@ -1203,6 +1208,8 @@ test('the session is opened in B during the handoff turn before A\'s compaction:
   const s = sim({})
   const a = await one(s)
   void s.prompt(a, 'next step please')
+  await s.settle()
+  void s.tool(a)
   await s.settle()
   void s.endTurn(a, 'Done with that step.', 410000)
   await s.advance(5000)
@@ -1326,6 +1333,7 @@ test('Claude Code refuses the handoff prompt: nothing is held, and the continue 
   const a = await one(s)
   void s.prompt(a, 'next step please')
   await s.settle()
+  await calls(s, a, 1)
   s.refuse = text => !text.includes('Continue from Step 1')
   void s.endTurn(a, 'Done with that step.', 410000)
   await works(s, a, HOUR)
@@ -1336,6 +1344,8 @@ test('a handoff prompt that went in counts toward no hour', async () => {
   const s = sim({ max_auto_continues_per_hour: 1 })
   const a = await one(s)
   void s.prompt(a, 'next step please')
+  await s.settle()
+  void s.tool(a)
   await s.settle()
   void s.endTurn(a, 'Done with that step.', 410000)
   await works(s, a, 10 * MIN)
@@ -1495,6 +1505,8 @@ test('a message starts its turn while a second one is refused by a hook, at ever
     await s.settle()
     void s.prompt(a, 'next step please')
     await s.settle()
+    void s.tool(a)
+    await s.settle()
     void s.endTurn(a, 'Done with that step.', 60000)
     let i = 0
     for (; i === n || (await s.step()); i++) if (i === n) void s.prompt(a, 'wait', 'composer', true)
@@ -1509,6 +1521,7 @@ for (const what of ['a draft typed right after the record\'s yes', 'the record\'
     const a = await one(s)
     void s.prompt(a, 'next step please')
     await s.settle()
+    await calls(s, a, 1)
     let once = true
     if (what.startsWith('a draft')) s.at = (_, name) => {
       if (name !== 'helper auto authorise answer' || !once) return
@@ -1525,3 +1538,93 @@ for (const what of ['a draft typed right after the record\'s yes', 'the record\'
     expect([s.sends.map(x => x.kind), s.compacts.length, s.broken]).toEqual([['handoff', 'continue'], 1, []])
   })
 }
+
+// ---- a person's own turn that made no tool call
+
+/** The person's prompt `text` opens a turn of A, which makes `n` calls and ends full on `answer`; a handoff turn before the compaction ends too. */
+async function asked(s: Sim, text: string, answer: string, n = 0, reload = false): Promise<Proc> {
+  const a = await one(s)
+  void s.prompt(a, text)
+  await s.settle()
+  await calls(s, a, n)
+  if (reload) s.reload(a)
+  await s.settle()
+  void s.endTurn(a, answer, 410000)
+  await s.advance(5000)
+  if (a.turn?.own && !a.turn.text.includes('Continue from Step 1')) void s.endTurn(a, RECEIPT, 410000)
+  await s.advance(5000)
+  return a
+}
+
+for (const options of [CODE, {}]) {
+  const how = 'precompact_turn' in options ? '' : ' (with a handoff turn before the compaction)'
+  for (const [text, answer] of [['stop', STOPPED], ['What does bin/test do?', 'It runs the unit tests.']] as const) {
+    test(`"${text}" as a prompt of its own, answered with no tool call at a full context: compacted, and no continue${how}`, async () => {
+      const s = sim(options)
+      await asked(s, text, answer)
+      await s.advance(24 * HOUR)
+      expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
+    })
+  }
+
+  test(`a person's turn that made one tool call and has no block: the continue comes after its compaction${how}`, async () => {
+    const s = sim(options)
+    await asked(s, 'next step please', 'Did a step.', 1)
+    expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+  })
+
+  test(`a person's turn with no tool call that closes on the block: the continue comes${how}`, async () => {
+    const s = sim(options)
+    await asked(s, 'where are you?', CLOSING)
+    expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+  })
+
+  test(`"stop" as a prompt of its own, and the plugin reloads in that turn: its calls are not known, so the continue comes${how}`, async () => {
+    const s = sim(options)
+    await asked(s, 'stop', STOPPED, 0, true)
+    expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+  })
+}
+
+test('a background result\'s turn with no tool call: the continue comes after its compaction', async () => {
+  const s = sim()
+  const a = await one(s)
+  await turn(s, a, 410000, 'task-notification', 'Noted.', 0)
+  await s.advance(5000)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+})
+
+test('"stop" as a prompt of its own; a background result then comes into the idle handoff turn: one continue acts on it', async () => {
+  const s = sim()
+  const a = await idles(s, p => turn(s, p, 260000, 'composer', STOPPED, 0))
+  void s.prompt(a, 'result', 'task-notification', false, true)
+  await s.settle()
+  void s.endTurn(a, RECEIPT)
+  await works(s, a, MIN)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+test('a menu holds the handoff prompt before a compaction across a reload, and its turn starts only after an Esc of the person: no continue', async () => {
+  const s = sim({})
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  await calls(s, a, 1)
+  s.menu(a)
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(5000)
+  expect(s.sends.map(x => [x.kind, x.at])).toEqual([['handoff', Infinity]])
+  s.reload(a)
+  await s.settle()
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  await calls(s, a, 1)
+  a.menu?.close()
+  await s.settle()
+  void s.endTurn(a, '', 410000, 'aborted')
+  await s.settle()
+  expect(a.turn?.own).toBe(true)
+  void s.endTurn(a, RECEIPT, 410000)
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
+})

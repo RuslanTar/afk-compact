@@ -70,8 +70,8 @@ function startAuto(d: Deps, sid: string, first: Promise<void> = Promise.resolve(
     // A message sent in the moment of a `/clear` may have opened the session again that was left: it ends.
     if (s.auto.sid !== undefined) void tellEnd(d, s.auto.sid, 'resume').catch(() => undefined)
     // What the old session's record has not heard of is still told.
-    const { session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft } = s.auto
-    Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft })
+    const { session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft, bare } = s.auto
+    Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft, bare })
     s.halt = { active: false, reason: null }
   }
   const own = s.auto.session
@@ -162,9 +162,11 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   s.auto.turn = ours && cont ? { calls: 0 } : undefined
   s.auto.was = undefined
   // A handoff turn of the plugin's changes nothing of what the person made of the turn before it.
-  if ((!ours || cont) && s.auto.led !== turnId) s.auto.led = undefined
+  const { led } = s.auto
+  if ((!ours || cont) && led !== turnId) s.auto.led = undefined
   s.auto.restoredTurn = false
   if (human) s.auto.theirs = true
+  s.auto.bare = human
   s.auto.lane = undefined
   s.auto.next = undefined
   s.auto.local = undefined
@@ -205,6 +207,7 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   const came = ours || human ? undefined : s.auto.rec.sends.find(x => text.includes(`[${x.id}]`))
   if (came?.kind === 'handoff') {
     s.auto.was = came.why ?? 'idle'
+    s.auto.led ??= led
     s.nudgedThisTurn = true
   } else if (came !== undefined) s.auto.turn = { calls: 0 }
   // A continue that waited gives way to any turn; a pause outlasts one no person started.

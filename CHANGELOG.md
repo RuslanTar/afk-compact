@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - An automatic continue now waits while the prompt box holds text or a question or permission dialog is open, and is dropped once you write, press Esc or leave with `/clear`. With one session open in two places, only the place you used last goes on by itself.
 - Opening the session in a second place while a turn runs in the first now leaves that turn and its continue there.
 - A message you type into a running turn now decides whether the work goes on: a continue follows only when that turn closes on the checkpoint block with a step that can start.
+- No automatic continue follows a turn that your prompt started and that made no tool call, such as an answer to "stop", unless it closes on that checkpoint block.
 - A waiting continue or pause now outlasts a plugin reload, and the continue after a planned compaction also comes when the plugin reloads or Claude Code ends during it.
 - No automatic continue or handoff prompt is sent twice. When it is unclear whether one went in, the work waits for you or for the end of that Claude Code process.
 - Compaction summaries now ask what each open step waits for: a job, you, or nothing (`waits: none`). A question to you no longer stops the steps marked `waits: none`; an unmarked step after a waiting one counts as waiting too.

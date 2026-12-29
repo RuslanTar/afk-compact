@@ -62,6 +62,8 @@ export type AutoState = {
    * The id of the turn it joined, which this load may hear of before that turn's start.
    */
   led: string | undefined
+  /** A person's prompt opened the running main turn, and it made no tool call yet: it ends as one that is `led`. Not known after a reload: then as one with calls. */
+  bare: boolean
   /** The operations given to Claude Code from here: none of them is ever taken back or sent again by this load. */
   handed: Set<string>
   /** Bumped synchronously at every session end, and at every message or Esc of the person's (`Since`). */
@@ -115,7 +117,7 @@ export type AutoState = {
 export function newAuto(): AutoState {
   return {
     sid: undefined, since: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, own: undefined, steps: Promise.resolve(), untold: [], telling: 0, handed: new Set(),
-    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, led: undefined, told: QUIET, lane: undefined, asks: false, asksHead: false,
+    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, led: undefined, bare: false, told: QUIET, lane: undefined, asks: false, asksHead: false,
     noted: false, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, block: undefined, local: undefined, wait: undefined,
     tick: 0, notBefore: 0, seenAt: 0, looked: 0,
   }
@@ -289,6 +291,7 @@ export function requestStarts(d: Deps, agent: string): void {
 
 export function callStarts(d: Deps, agent: string): void {
   const a = d.state.auto
+  if (agent === 'main') a.bare = false
   if (agent === 'main' && !d.state.mainTurnRunning) {
     // A turn runs whose start this load was never told of (a reload came right after it).
     d.state.mainTurnRunning = true

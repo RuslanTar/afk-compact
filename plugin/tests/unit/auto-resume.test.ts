@@ -42,9 +42,10 @@ const skips = (w: World): unknown[] => w.rowsOf('skip').map(r => r.why)
 /** The lines and toasts that tell the user of a pause. */
 const pauseLines = (w: World): string[] => [...w.uiLogs, ...w.toasts].filter(t => /paused|halt|capped|thrash/i.test(t))
 
-/** One main turn of a person's that ends `answer` at `tokens`. */
+/** One main turn of a person's, with a tool call, that ends `answer` at `tokens`. */
 async function turn($: Engine, w: World, answer = 'Done with that step.', tokens = 410000): Promise<void> {
   await w.userTurn($)
+  await w.tool($)
   w.tokens = tokens
   await w.turnEnd($, answer)
 }
