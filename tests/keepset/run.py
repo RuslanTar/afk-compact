@@ -13,6 +13,10 @@ Usage: tests/keepset/run.py
   the import naming a chunk that
   does not export M through `export{...}` or a path not in the graph, the exporting chunk
   binding M twice or only inside a block, and no module graph at all.
+  Then the version's name (LINKS): Claude Code 2.1.357 and later install as a link named after the
+  version into bundles/<version@hash>/claude.app/Contents/MacOS/claude. The first name on the way
+  from the given path (or `claude` on PATH) to the file that is a version is the one meant; with
+  none, or one in other digits than ASCII ones, the tool refuses (exit 2).
   Prints `ok` or `not ok` per case, then `KEEPSET-TESTS: PASS|FAIL (...)`. Exit 0 or 1.
 """
 import importlib.machinery, importlib.util, os, shutil, struct, subprocess, sys, tempfile
@@ -141,6 +145,41 @@ CASES = [
 ]
 
 
+def links(tmp):
+    """[(name, argv, env, exit, text in the output)]: the ways a version is named through links."""
+    good = next(data for _, data, ok in CASES if ok)
+    home = os.path.join(tmp, "links")
+    versions, bindir = os.path.join(home, "versions"), os.path.join(home, "bin")
+    app = os.path.join(versions, "bundles", "9.9.50@0a1b2c3d4e5f.00000000", "claude.app", "Contents", "MacOS")
+    os.makedirs(app)
+    os.makedirs(bindir)
+    with open(os.path.join(app, "claude"), "wb") as f:
+        f.write(good)
+    os.chmod(os.path.join(app, "claude"), 0o755)
+    version = os.path.join(versions, "9.9.50")
+    os.symlink(os.path.relpath(os.path.join(app, "claude"), versions), version)
+    os.symlink(version, os.path.join(bindir, "claude"))
+    named = os.path.join(home, "current")      # a name that is no version, onto a file that has one
+    with open(os.path.join(home, "9.9.51"), "wb") as f:
+        f.write(good)
+    os.symlink("9.9.51", named)
+    odd = os.path.join(home, "\uff19.9.50")    # a fullwidth 9
+    os.symlink(os.path.join(app, "claude"), odd)
+    loop = os.path.join(home, "loop")
+    os.symlink("loop", loop)
+    env = dict(os.environ, HOME=home)          # no ~/.local/share/claude/versions there
+    path = dict(env, PATH=bindir)
+    return [
+        ("link-into-app", ["--claude", version], env, 0, "respawn-keepset: PASS (1 checked: 9.9.50)"),
+        ("link-to-link-into-app", ["--claude", os.path.join(bindir, "claude")], env, 0, "respawn-keepset: PASS (1 checked: 9.9.50)"),
+        ("path-into-app", [], path, 0, "respawn-keepset: PASS (1 checked: 9.9.50)"),
+        ("link-to-version", ["--claude", named], env, 0, "respawn-keepset: PASS (1 checked: 9.9.51)"),
+        ("app-file-itself", ["--claude", os.path.join(app, "claude")], env, 2, "is a version (x.y.z)"),
+        ("odd-digits-into-app", ["--claude", odd], env, 2, "is a version (x.y.z)"),
+        ("link-loop", ["--claude", loop], env, 2, "is a version (x.y.z)"),
+    ]
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="keepset-tests-")
     fails = []
@@ -164,9 +203,19 @@ def main():
                                      "exit {}, {}".format(p.returncode, out.strip().splitlines()[-1] if out.strip() else "no output")))
             if not ok:
                 fails.append(name)
+        named = links(tmp)
+        for name, argv, env, code, text in named:
+            p = subprocess.run([sys.executable, TOOL] + argv, cwd=REPO, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+            out = p.stdout.strip()
+            ok = p.returncode == code and text in out
+            print("{} {}: exit {}, {}".format("ok" if ok else "not ok", name, p.returncode,
+                                              out.splitlines()[-1] if out else "no output"))
+            if not ok:
+                fails.append(name)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print("KEEPSET-TESTS: {} ({} cases{})".format("FAIL" if fails else "PASS", len(CASES),
+    print("KEEPSET-TESTS: {} ({} cases{})".format("FAIL" if fails else "PASS", len(CASES) + len(named),
                                                   ", failed: " + " ".join(fails) if fails else ""))
     return 1 if fails else 0
 

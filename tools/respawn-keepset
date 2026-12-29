@@ -30,7 +30,8 @@ Usage: tools/respawn-keepset [--claude BIN]... [--record] [--list]
   only when listed in @KEEPSET_CHECKED. A binary whose sanitizer is not found and that is not a
   confirmed AOT build stays a finding (`no sanitizer: ...`).
   Binaries: every version in ~/.local/share/claude/versions/ (else `claude` on PATH), or the
-  --claude ones.
+  --claude ones. A path's version is the first file name that is one, from the path itself along
+  its links: an installed version may be a link into an app folder, whose file is named claude.
   Findings, one line each:
     KEEPSET <v> val|var|bool: <flag> in Claude Code, not in the table
     KEEPSET <v> val|var|bool: <flag> in the table, not in Claude Code
@@ -122,14 +123,26 @@ def read_table():
     return out, text, path
 
 
+def version_of(path):
+    """The first file name that is a version, from the path along its links to the file; None: none is."""
+    for _ in range(40):
+        name = os.path.basename(path)
+        if VERSION.fullmatch(name):
+            return name
+        if not os.path.islink(path):
+            return None
+        path = os.path.normpath(os.path.join(os.path.realpath(os.path.dirname(path)), os.readlink(path)))
+    return None
+
+
 def binaries(given):
     if given:
         out = []
         for b in given:
-            base = os.path.basename(os.path.realpath(b))
-            if not VERSION.fullmatch(base):
-                die("--claude {}: the file name is not a version (x.y.z)".format(b))
-            out.append((base, b))
+            v = version_of(b)
+            if v is None:
+                die("--claude {}: neither its file name nor one its links lead to is a version (x.y.z)".format(b))
+            out.append((v, b))
         return out
     d = os.path.join(os.path.expanduser("~"), ".local", "share", "claude", "versions")
     out = []
@@ -140,8 +153,9 @@ def binaries(given):
                 out.append((v, p))
     if not out:
         c = shutil.which("claude")
-        if c and VERSION.fullmatch(os.path.basename(os.path.realpath(c))):
-            out.append((os.path.basename(os.path.realpath(c)), os.path.realpath(c)))
+        v = version_of(c) if c else None
+        if v is not None:
+            out.append((v, os.path.realpath(c)))
     if not out:
         die("no Claude Code binary (~/.local/share/claude/versions/ is empty and `claude` is not a versioned file)")
     return sorted(out, key=lambda x: vkey(x[0]))
