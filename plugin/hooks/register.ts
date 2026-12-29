@@ -270,6 +270,8 @@ export const register: Register = (on, options) => {
       throw err
     }
     if (r.drop !== undefined) stays()
+    // It is in the running turn, or behind it: the next continue says so.
+    else if (told !== undefined && e.turnId !== undefined) state.auto.wrote = true
     if (note !== undefined && r.drop !== undefined) laneNoteLost(state, note)
     if (passed !== undefined) {
       if (r.drop !== undefined) passedLost(state, passed)

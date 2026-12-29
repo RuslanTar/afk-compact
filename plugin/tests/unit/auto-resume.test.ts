@@ -55,6 +55,7 @@ async function handoffAndCompact($: Engine, w: World): Promise<void> {
   await w.advance(2000)
   await w.turnStart($, w.submits[w.submits.length - 1])
   w.publish(w.lastHt() ?? '', PUBLISHED)
+  await w.tool($)
   await w.turnEnd($, RECEIPT)
   await w.advance(500)
 }
@@ -201,6 +202,7 @@ test('AR-B9: a native compaction inside the pre-compaction handoff turn: the wor
   await raiseCompact($, { trigger: 'auto' })
   w.publish(w.lastHt() ?? '', PUBLISHED)
   w.tokens = 60000
+  await w.tool($)
   await w.turnEnd($, RECEIPT)
   await w.advance(MIN)
   expect([w.compacts.length, conts(w).length]).toEqual([1, 1])
@@ -297,6 +299,7 @@ test('AR-C4: a finished lane: the pause ends quietly, with no continue', { optio
   await w.advance(2000)
   const ht = w.submits.length
   await w.turnStart($, w.submits[0])
+  await w.tool($)
   await w.turnEnd($, 'Handoff written.')
   await w.advance(500)
   expect(w.compacts.length).toBe(1)
@@ -321,6 +324,22 @@ test('AR-C5: a last cycle at the cap (nudge, handoff turn, compaction) resumes b
   expect(conts(w).length).toBe(1)
   expect(conts(w)[0]).toContain(`The ${w.name} plugin adds this after compaction`)
   expect(pauseLines(w).length).toBe(1)
+})
+
+test('AR-C5b: that handoff turn ends in an error, before any tool call: the pause ends by itself all the same', { options: { max_auto_continues_per_hour: 3 } }, async ($, on) => {
+  const w = capped(new World().install(on))
+  w.resumeHere = WORK
+  await w.start($)
+  await w.turnStart($)
+  w.tokens = 610000
+  await w.tool($)
+  await w.turnEnd($, 'Checkpoint: clean · Step 1: run the tests')
+  await w.advance(2000)
+  await w.turnStart($, w.submits[0])
+  await w.turnEnd($, '', 'error')
+  w.tokens = 60000
+  await w.advance(HOUR)
+  expect(conts(w).length).toBe(1)
 })
 
 const OTHER = { load: 'another-load', pid: '1', start: 'long ago', born: 0 }

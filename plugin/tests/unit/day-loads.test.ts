@@ -67,8 +67,10 @@ async function day(loads: number, o: Day): Promise<Count> {
         const result = p.turn.text.startsWith('result')
         if (!result && s.t - x.since < MIN) continue
         const handoff = p.turn.own && !p.turn.text.includes('Continue from Step 1')
-        if (handoff) s.w.publish(s.w.lastHt() ?? '', PUBLISHED)
-        else {
+        if (handoff) {
+          s.w.publish(s.w.lastHt() ?? '', PUBLISHED)
+          void s.tool(p)
+        } else {
           for (let i = 0; i < 5; i++) {
             if (o.grows === undefined) p.tokens = o.tokens
             void s.tool(p)

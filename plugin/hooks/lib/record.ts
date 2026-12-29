@@ -19,7 +19,7 @@ export const HOUR_MS = 3600000
 export type Who = { load: string; pid: string; start: string; born: number }
 /** What a person has open in a process: a turn of theirs, question and permission dialogs (the agents' too), text in the prompt box. */
 export type Open = { turn: number; dialogs: string[]; draft: number }
-/** The acting process's running main turn; `why`: a handoff turn's reason; `calls`: 4 once it made four tool calls, 1 once a person's made its first, else not known; `note`: it was told that the plugin goes on with the work; `id`: Claude Code's name of it; `led`: a person's message joined it (or the turn that this handoff turn follows), so the work goes on after it only if it names work in a checkpoint block. */
+/** The acting process's running main turn; `why`: a handoff turn's reason; `calls`: 1 once a person's or an automatic prompt's made its first tool call, 4 once a continue's made four, else null; `note`: it was told that the plugin goes on with the work; `id`: Claude Code's name of it; `led`: a person's message joined it (or the turn that this handoff turn follows), so the work goes on after it only if it names work in a checkpoint block. */
 export type Turn = { kind: 'continue' | 'handoff' | 'person' | 'other'; why: string | null; calls: number | null; note: number; id: string | null; led: number }
 export type Kind = 'continue' | 'digest' | 'resume'
 export type Reason = '2-nonok' | 'thrash' | 'cap'

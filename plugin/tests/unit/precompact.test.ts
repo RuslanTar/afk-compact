@@ -59,6 +59,7 @@ test('AT-PC-01: model: a turn ends answer at 410K → one [submit-pre]+[submit] 
   expect(w.rowsOf('handoff_turn_start').map(r => [r.ht, r.reason])).toEqual([[ht, 'precompact']])
   w.publish(ht, PUBLISHED)
   w.tokens = 450000
+  await w.tool($)
   await w.turnEnd($, 'Handoff written.')
   await w.advance(499)
   expect(w.compacts.length).toBe(0)
@@ -83,6 +84,7 @@ test('AT-PC-01 (end): not published → the normal compaction with the full text
   if (!PRE) return
   await w.advance(2000)
   await w.turnStart($, '')
+  await w.tool($)
   await w.turnEnd($, 'LINT stop.')
   await w.advance(500)
   expect(w.compacts.length).toBe(1)

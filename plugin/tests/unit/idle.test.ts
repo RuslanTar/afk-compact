@@ -716,6 +716,7 @@ test('AT-IC-06 (published): a handoff published since the last human-origin turn
   await w.turnStart($, '')
   w.publish(w.lastHt() ?? '', PUBLISHED)
   w.tokens = 260000
+  await w.tool($)
   await w.turnEnd($, 'Handoff written.')
   await w.advance(61 * MIN)
   expect(idleSkips(w)).toEqual(['published'])
@@ -1036,6 +1037,7 @@ test('BG-IDLE-07: the turn that publishes a handoff marks the due it armed publi
   await w.turnStart($, '')
   w.publish(w.lastHt() ?? '', PUBLISHED)
   w.tokens = 260000
+  await w.tool($)
   await w.turnEnd($, 'Handoff written.')
   expect(last?.published).toBe(true)
 })

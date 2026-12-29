@@ -26,8 +26,8 @@ package autorec;
 #             asked once more. of: the id of the try before this one. early: it stands in for work a
 #             reload might lose, and gives way to the load's own next step. asks: the turn before it asked the person
 #   turn      {kind, why, calls, note, id, led} of the acting process's running turn: kind continue, handoff (why:
-#             its reason), person or other; calls: 4 once it made that many tool calls, 1 once a person's
-#             made its first, else null; note:
+#             its reason), person or other; calls: 1 once a person's or an automatic prompt's made
+#             its first tool call, 4 once a continue's made that many, else null; note:
 #             it was told that the plugin goes on with the work; id: Claude Code's name of it; led: a person's
 #             message joined it, or the turn that this handoff turn follows, or their Esc ended it, so the work goes on after it only
 #             if it names work in a checkpoint block

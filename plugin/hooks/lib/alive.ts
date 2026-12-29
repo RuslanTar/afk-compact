@@ -74,8 +74,8 @@ function startAuto(d: Deps, sid: string, first: Promise<void> = Promise.resolve(
     const left = s.auto.sid ?? s.auto.stray
     if (left !== undefined && left !== sid) void tellEnd(d, left, 'resume').catch(() => undefined)
     // What the old session's record has not heard of is still told.
-    const { session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft, bare } = s.auto
-    Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft, bare })
+    const { session, person, leaving, steps, untold, telling, handed, dialogs, calls, theirs, draft, bare } = s.auto
+    Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, handed, dialogs, calls, theirs, draft, bare })
     s.halt = { active: false, reason: null }
   }
   const own = s.auto.session
@@ -173,7 +173,7 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   }
   s.auto.restoredTurn = false
   if (human) s.auto.theirs = true
-  s.auto.bare = human
+  s.auto.bare = human ? 'person' : ours ? 'auto' : undefined
   s.auto.lane = undefined
   s.auto.next = undefined
   s.auto.local = undefined
@@ -213,6 +213,9 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
     s.publishedSinceHuman = false
   }
   const came = human ? undefined : named ?? s.auto.rec.sends.find(x => !ours && text.includes(`[${x.id}]`))
+  if (came !== undefined) s.auto.bare = 'auto'
+  // Whose turn this is nobody can say (a reload came while its prompt waited): no other process sends over it.
+  else if (!ours && s.turnOrigin === undefined) s.auto.theirs = true
   if (came?.kind === 'handoff') {
     s.auto.was = came.why ?? 'idle'
     s.auto.led ??= led ?? (came.led === 1 ? came.id : undefined)

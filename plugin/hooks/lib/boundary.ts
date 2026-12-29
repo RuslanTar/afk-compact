@@ -9,7 +9,7 @@ import type { Effective } from './config'
 import type { ResumePref } from './compact'
 import { afterStep, cacheRows, dispatchExists, guarded, mainText, stepFailedLine, writeDispatch } from './compact'
 import { effective } from './config'
-import { autoContinue, countCompaction, dropEarly, lastCycleEnd, newContinue, pendEarly, thrashCheck } from './cont'
+import { autoContinue, countCompaction, dropEarly, lastCycleEnd, lastCycleOf, newContinue, pendEarly, thrashCheck } from './cont'
 import { armDigest } from './digest'
 import type { HaltReason, HandoffTurn } from './handoff-turn'
 import { compactsAfter, endHandoffTurn, haltWins, isHalt, openAndSubmit, planHandoff, planPrecompact, skipped } from './handoff-turn'
@@ -115,14 +115,21 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   s.auto.calls.delete('main')
   s.auto.restoredTurn = false
   const since = t.since
-  // A continue's turn with no tool call found nothing to do, or was told to stop: no further one, and no resume.
-  const quiet = s.auto.turn?.calls === 0 && s.auto.led === undefined
+  // The one rule for every automatic prompt (a continue, a resume, a handoff turn): a turn that answered it with no
+  // tool call found nothing to do, or was told to stop, so nothing more goes out by itself. Only a background result
+  // that was noted is new work (`ledAway`). A message of the person's in the turn makes it theirs.
+  const quiet = t.reason === 'answer' && s.auto.bare === 'auto' && s.auto.led !== s.turnId
   // A message of the person's joined the turn: what it was promised holds only if it names more work by itself.
   const closes = t.reason === 'answer' && !quiet && namesWork(t.answer)
   // So is a person's own turn that made no tool call, an answer to a question or to "stop": it cut no work off. And one they ended with Esc.
-  if (closes) s.auto.led = undefined
-  else if (quiet || s.auto.bare || t.reason === 'aborted') s.auto.led = s.turnId ?? ''
-  s.auto.bare = false
+  if (closes) {
+    s.auto.led = undefined
+    // It counts more than a question in the same text (not than a dialog left unanswered), and than an older summary.
+    s.auto.asks = s.askOpen > 0 || s.askedThisTurn
+    s.auto.asksHead = false
+    if (s.auto.lane !== undefined) s.auto.lane = { finished: false, free: true }
+  } else if (quiet || s.auto.bare === 'person' || t.reason === 'aborted') s.auto.led = s.turnId ?? ''
+  s.auto.bare = undefined
   if (s.auto.led !== undefined) s.resumeAfter = false
   const idleCont = s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS
   s.auto.turn = undefined
@@ -132,16 +139,17 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   s.lastTurnEndAt = endAt
   s.lastTurnAnswer = t.reason === 'answer'
   if (isHuman(s.turnOrigin)) s.idleEpisode = { since: endAt, done: false }
-  await armIdle(d, sid, endAt, idleCont)
+  await armIdle(d, sid, endAt, quiet ? { compactOn: false, turnOn: false } : idleCont ? { compactOn: false } : {})
   // Keep-warm: the gap's ping timer, beside the idle timer (keepwarm.ts decides at its due).
   await armKeepWarm(d, sid, endAt)
   // A pause outlasts a turn no person started; their Esc in one ends its pending resume.
   await look(d, sid)
   await t.told
   await tellDone(d, sid, since, t.reason === 'answer', ht !== undefined ? !ht.interjected : was !== undefined, closes)
+  if (closes) await tellOpen(d, true)
   await undeliveredCheck(d, sid)
   const end = await endHandoffTurn(d, sid, t.reason, t.answer)
-  const nudged = s.lastCycle
+  let nudged = s.lastCycle
   s.lastCycle = null
   // The person used another process last: that one goes on with the work.
   if (passive(s)) return
@@ -160,6 +168,8 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
     else if (t.reason === 'answer' && s.auto.noted) await goOn(d, sid, 'handoff', since)
     return
   }
+  // A message in the turn may have ended the pause it was told of, or the hour has room again: it is no last cycle then.
+  if (nudged !== null) nudged = await lastCycleOf(d, sid)
   // Told that the plugin goes on with the work (the nudge of a cycle that is not the last one).
   const told = s.resumeAfter && nudged === null
   const next = await turnEnds(d, sid, t, { nudged, told, idleCont, ownCompactTurn })
@@ -184,7 +194,10 @@ const NEXT_FIELD_RE = /\s\u00b7\s+[*_]*(?:Dirty in\b[^\n:]*|In flight[*_]*(?: ?\
 function namesWork(answer: string): boolean {
   const line = ' ' + ([...answer.matchAll(BLOCK_RE)].pop()?.[1] ?? '')
   const step = line.slice(0, NEXT_FIELD_RE.exec(line)?.index).trim()
-  return !/^[\W_]*(?:none\b|$)/i.test(step) && laneLeft(`Status: working\nStep 1: ${step}\nGate: none\n## Next steps\n1. ${step} \u00b7 todo\n`, { nonok: false, driver: false }).free
+  // The block has no Approvals section: one that the step names counts, and the continue has the model check it.
+  const rows = (step.match(/\bU-\d{1,4}\b/gi) ?? []).map(u => `- ${u} approval \u2014 action a \u00b7 targets b \u00b7 standing\n`).join('')
+  return /[\p{L}\p{N}]/u.test(step) && !/^[\W_]*none\b/i.test(step) &&
+    laneLeft(`Status: working\nStep 1: ${step}\nGate: none\n## Next steps\n1. ${step} \u00b7 todo\n## Approvals\n${rows}`, { nonok: false, driver: false }).free
 }
 
 /** What stood in the record for the work after this turn (autorec.pm `done`) is not due after all. */

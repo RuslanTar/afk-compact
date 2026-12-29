@@ -15,7 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - A message you type into a running turn now decides whether the work goes on: a continue follows only when that turn's answer has the checkpoint block with a step that can start.
 - No automatic continue follows a turn that your prompt started and that made no tool call, such as an answer to "stop", unless its answer has that checkpoint block.
 - Every automatic continue now tells the model to stop in one line if your latest message asked it to stop or to wait, and to follow your message first if you wrote during the last turn.
-- An automatic continue whose turn made no tool call is followed by no other one, and by no automatic resume after a pause that began in that turn.
+- An automatic prompt that the model answers without a tool call, a continue or the request for a handoff, is now the last one: no continue, resume or handoff turn follows by itself, unless a background result came in.
+- A checkpoint block with a step that can start now counts more than a question behind it.
 - A waiting continue or pause now outlasts a plugin reload, and the continue after a planned compaction also comes when the plugin reloads or Claude Code ends during it.
 - No automatic continue or handoff prompt is sent twice. When it is unclear whether one went in, the work waits for you or for the end of that Claude Code process.
 - Compaction summaries now ask what each open step waits for: a job, you, or nothing (`waits: none`). A question to you no longer stops the other steps.

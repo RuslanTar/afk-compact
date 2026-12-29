@@ -539,13 +539,12 @@ function planOf(u: Use): Usage['rateLimits'] {
 /**
  * Main `turn.complete` (any origin): (re)arms the timer for the kind the policy gives:
  * `compact` at `max(anchor + 54 min, end + 60 s)`, `turn` at `end + 49 min`, `check` at
- * `end + 55.5 min`; `off` arms nothing and drops a timer armed before. `quiet`: a continue's turn
- * that did no work ended, so no compaction of the plugin's follows it (an idle handoff may).
+ * `end + 55.5 min`; `off` arms nothing and drops a timer armed before. `less`: what may not follow
+ * the turn that ended (boundary.ts).
  */
-export async function armIdle(d: Deps, sid: string, endAt: number, quiet = false): Promise<void> {
+export async function armIdle(d: Deps, sid: string, endAt: number, less: { compactOn?: false; turnOn?: false } = {}): Promise<void> {
   const s = d.state
-  const read = await policy(d, sid)
-  const p = quiet ? { ...read, compactOn: false } : read
+  const p = { ...(await policy(d, sid)), ...less }
   const u = await usageOrNone(d)
   const kind = pickKind(p, u?.tokens)
   if (kind === 'off') {
@@ -580,7 +579,7 @@ export async function armIdle(d: Deps, sid: string, endAt: number, quiet = false
     load: s.loadId, anchor, tokens: u?.tokens ?? null, ttl: set ?? (u === undefined ? null : planOf(u).length > 0 ? '1h' : '5m'),
     pct: limits.length > 0 ? Math.max(...limits.map(l => l.percentUsed)) : null,
     spct: spend.length > 0 ? Math.max(...spend.map(l => l.percentUsed)) : null, cc, model,
-    ...(quiet ? { quiet: true as const } : {}),
+    ...(less.compactOn === false ? { quiet: true as const } : {}),
   })
 }
 

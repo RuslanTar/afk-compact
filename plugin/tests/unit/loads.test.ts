@@ -41,7 +41,7 @@ export type Load = {
   /** The sessions it opened in the record: from the answer it knows what an earlier load had open there. */
   opened: Set<string>
 }
-/** `at`: its place among the events; `begun`: the plugin was told of its start; `started`: its hooks are done; `theirs`: a person's prompt opened it or went into it; `joined`: a message of theirs came while it ran; `bare`: a person's prompt or a continue opened it, and it made no tool call yet (that the plugin here knows of); `unheard`: a reload came before the record had it; `cut`: the record was cut while it ran. */
+/** `at`: its place among the events; `begun`: the plugin was told of its start; `started`: its hooks are done; `theirs`: a person's prompt opened it or went into it; `joined`: a message of theirs came while it ran; `bare`: a person's prompt or one of the plugin's opened it, and it made no tool call yet (that the plugin here knows of); `unheard`: a reload came before the record had it; `cut`: the record was cut while it ran. */
 type Turn = { id: string; at: number; text: string; own: boolean; begun: boolean; started: boolean; theirs: boolean; joined?: boolean; bare: boolean; unheard?: boolean; cut?: boolean }
 /** One Claude Code process: its session, its prompt box, its turn. */
 export type Proc = {
@@ -83,7 +83,7 @@ export type Proc = {
   wrote: boolean
   /** The main turn's tool calls: Claude Code ends no turn (but with Esc) before their hooks are done. */
   tools: Promise<unknown>
-  /** The plugin here knows that no continue follows the last turn (but for a handoff turn of its own after it): a message joined it, or it was a person's with no tool call, or Esc ended it, and it had no checkpoint with work; or a continue opened it and it made no tool call. */
+  /** The plugin here knows that no continue follows the last turn (but for a handoff turn of its own after it): a message joined it, or it was a person's with no tool call, or Esc ended it, and it had no checkpoint with work; or a prompt of the plugin's opened it and it made no tool call. */
   led: boolean
   /** After a reload the plugin here takes the running turn for one that the person led: the record had not heard of that one's end. */
   taken?: boolean
@@ -92,7 +92,7 @@ type Call = { load: Load; name: string; go: () => void }
 type Timer = { load: Load; at: number; fn: () => void; on: boolean }
 /** `at`: when Claude Code took it (Infinity before that, -Infinity: never); `seq`: when it was in the conversation; */
 export type Send = { at: number; seq: number; p: Proc; sid: string; text: string; id: string; kind: string; day: boolean }
-/** `moot`: the process was left, but it did not act for the session: nothing of the work ended with it; `first`: it counts from the plugin's first event there; `cut`: the record had it, and was cut. */
+/** `moot`: the process was left, but it did not act for the session: nothing of the work ended with it (or it has no name in the record yet); `first`: it counts from the plugin's first event there; `cut`: the record had it, and was cut. */
 type Act = { p: Proc; sid: string; how: string; at: number; seq: number; told: number | undefined; moot?: boolean; first?: true; cut?: true }
 
 export class Sim {
@@ -184,7 +184,7 @@ export class Sim {
     const name = ['helper', argv[1], ...(argv[1] === 'auto' ? [argv[2]] : [])].join(' ')
     return this.ask(load, name, () => {
       const flag = (k: string): string => argv[argv.indexOf(k) + 1] ?? ''
-      const auto = argv[1] === 'auto' ? (JSON.parse(flag('--json')) as { id?: string; kind?: string; at?: number }) : undefined
+      const auto = argv[1] === 'auto' ? (JSON.parse(flag('--json')) as { id?: string; kind?: string; at?: number; pid?: string }) : undefined
       for (const id of [auto?.id, argv[1] === 'handoff-turn' ? flag('--ht') : undefined]) if (id !== undefined) this.first(id, p, p.turnStart, p.turnEnd)
       const fails = auto === undefined ? undefined : this.fails(argv[2] ?? '', load)
       const real = fails === 'none' || fails === 'malformed' ? undefined : this.w.helper(argv, init?.env ?? {}, init?.stdin)
@@ -197,11 +197,12 @@ export class Sim {
       const seq = this.seq
       let allowed: Allowed | undefined
       if (auto !== undefined && r !== 'reject' && r.exitCode === 0) {
-        const j = JSON.parse(r.stdout) as { r: string; rec: Rec }
+        const j = JSON.parse(r.stdout) as { r: string; rec: Rec; lost?: number }
         const sid = flag('--sid')
         const { load: _l, pid: _p, start: _s, born: _b, now: _n, max: _m, rnd: _r, ...own } = auto as E
         this.steps.push(`${this.t} ${seq} ${p.name} ${sid === SID_A ? '' : 'other '}${argv[2]} ${JSON.stringify(own)} -> ${j.r} gen ${j.rec.gen} op ${j.rec.op?.id ?? '-'} ${j.rec.op?.state ?? ''} acts ${j.rec.actor?.pid ?? '-'} open ${JSON.stringify(j.rec.procs.map(x => [x.pid, x.turn, x.draft, ...x.dialogs]))}`)
-        if (j.rec.op) this.first(j.rec.op.id, p, seq, seq, j.rec.noted > 0)
+        // (After a cut record one continue comes, whatever the turn before it was.)
+        if (j.rec.op) this.first(j.rec.op.id, p, seq, seq, j.rec.noted > 0 || j.lost === 1)
         if (argv[2] === 'interrupt' && j.r !== 'other') {
           this.owed.delete(sid)
           this.acted.set(sid, seq)
@@ -215,6 +216,8 @@ export class Sim {
           // A running process that a `/clear` or `/resume` brought to the session opens it with its first event there.
           if (a.first) a.seq = Math.max(a.seq, ...this.acts.filter(z => z !== a && z.at <= (auto.at ?? 0)).map(z => z.seq + 0.5))
         }
+        // The helper never answered this process, so it has no name in the record yet: what it does counts for nobody.
+        if (auto.pid === '') for (const a of this.acts) if (a.p === p && a.told === seq) a.moot = true
         // An answer given in another process goes on with the work by itself.
         if (how === 'answer') this.owed.delete(sid)
         if (j.r === 'old') this.owed.delete(sid)
@@ -506,7 +509,7 @@ export class Sim {
   }
 
   private begin(p: Proc, text: string, own: boolean, started: () => void, theirs = false): void {
-    const turn: Turn = { id: 't' + String(++this.turns), at: this.seq, text, own, begun: false, started: false, theirs, bare: own ? text.includes('Continue from Step 1') : this.typed.has(text) }
+    const turn: Turn = { id: 't' + String(++this.turns), at: this.seq, text, own, begun: false, started: false, theirs, bare: own || this.typed.has(text) }
     p.turn = turn
     void this.inLine(p, async () => {
       if (!p.alive || p.turn !== turn) return started()
@@ -554,14 +557,11 @@ export class Sim {
     const mine = rec.actor?.pid === String(p.pid) && p.turn?.cut !== true
     if (p.turn) p.turn.joined = p.turn.joined === true && mine && this.acts.some(x => x.p === p && x.how === 'message' && x.seq > (p.turn?.at ?? 0) && x.told !== undefined)
     // Nor that a turn of theirs, or one that a message joined, has ended, when the helper gave no answer to that: the one that ends next is taken for it.
-    p.taken = mine && p.deaf.size > 0 && (rec.turn?.led === 1 || (rec.turn?.kind === 'person' && rec.turn.calls === null))
-    // Nor whether that turn made a tool call, but for a person's that the record has; nor whose the prompts behind it are.
-    if (p.turn) p.turn.bare &&= mine && rec.turn?.kind === 'person'
+    p.taken = mine && p.deaf.size > 0 && (rec.turn?.led === 1 || (rec.turn !== null && rec.turn.kind !== 'other' && rec.turn.calls === null))
+    // Nor whether that turn made a tool call, but for one that the record has; nor whose the prompts behind it are (no other process sends over their turns all the same).
+    if (p.turn) p.turn.bare &&= mine && rec.turn?.id === p.turn.id && rec.turn.kind !== 'other'
     p.turnStart = this.seq
-    for (const x of p.queue) {
-      x.theirs = false
-      this.typed.delete(x.text)
-    }
+    for (const x of p.queue) this.typed.delete(x.text)
     for (const x of p.dialogs.keys()) if (!told.some(y => y.dialogs.includes(x))) p.unseen.add(x)
     // A turn that the record does not have as a person's is one of nobody's for the new load.
     if (p.turn && !told.some(y => y.turn === 1)) {
@@ -672,11 +672,12 @@ export class Sim {
   ask_(p: Proc, what: 'question' | 'permission'): void {
     if (p.asks || !p.turn) return
     p.turn.bare = false
+    const { load } = p
     const answered = new Promise<E>(r => {
       p.asks = yes => {
         p.asks = undefined
-        // A permission is answered either way.
-        if (yes || what === 'permission') this.answers(p)
+        // A permission is answered either way; after a reload the plugin takes a question that ran out of time for answered too.
+        if (yes || what === 'permission' || p.load !== load) this.answers(p)
         r({ result: yes ? { answers: { q: 'yes' } } : {} })
         // The turn goes on with the answer.
         void this.rest().then(() => { if (p.turn && !p.asks) this.request(p) })

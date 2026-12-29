@@ -470,7 +470,7 @@ export class World {
     await this.turnStart($, text)
   }
 
-  async turnEnd($: Engine, answer = 'Done with that step.', reason: 'answer' | 'aborted' = 'answer'): Promise<void> {
+  async turnEnd($: Engine, answer = 'Done with that step.', reason: 'answer' | 'aborted' | 'error' = 'answer'): Promise<void> {
     await $.turn.complete({ answer, durationMs: 1000, isAborted: reason === 'aborted', turnId: 't' + String(this.turnNo), reason })
   }
 
