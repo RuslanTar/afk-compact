@@ -1401,9 +1401,10 @@ export function claimTurn(s: LoadState, turnText: string): boolean {
     s.turnOrigin = s.enteringKinds.splice(Math.max(e, 0), 1)[0]?.kind
   }
   // Other turns (task notifications, ...) may start first: a queued prompt is kept until its
-  // turn starts, or until MAX_ENTERING later turns have started (then it went into its turn).
+  // turn starts, or until MAX_ENTERING later turns have started (then it went into its turn);
+  // a person's for ten times as many.
   for (const k of s.queuedKinds) k.passed++
-  s.queuedKinds = s.queuedKinds.filter(k => k.passed <= MAX_ENTERING)
+  s.queuedKinds = s.queuedKinds.filter(k => k.passed <= MAX_ENTERING * (isHuman(k.kind) ? 10 : 1))
   return ours
 }
 
@@ -1437,7 +1438,9 @@ export const MAX_ENTERING = 4
 export function promptQueued(s: LoadState, kind: string, text: string, over: string): void {
   if (text.trim() === '') return
   s.queuedKinds.push({ kind, text, over, passed: 0 })
-  if (s.queuedKinds.length > MAX_ENTERING) s.queuedKinds.shift()
+  // However many results come behind it, a person's is kept: its turn is theirs.
+  const others = s.queuedKinds.filter(k => !isHuman(k.kind))
+  if (others.length > MAX_ENTERING) s.queuedKinds = s.queuedKinds.filter(k => k !== others[0])
 }
 
 /**

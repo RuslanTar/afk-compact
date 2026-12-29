@@ -1888,6 +1888,41 @@ test('a person\'s message goes into a turn, a background result waits behind it,
   expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
 })
 
+test('a message waits behind a running turn while more results than the plugin keeps come: its turn is the person\'s, so no other place sends over it', async () => {
+  const s = sim()
+  const a = await one(s)
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  await calls(s, a, 1)
+  void s.prompt(a, 'stop')
+  await s.settle()
+  for (let i = 0; i < 6; i++) {
+    void s.prompt(a, 'result ' + String(i), 'task-notification', false, i % 2 === 0)
+    await s.settle()
+  }
+  void s.endTurn(a, 'Done with that step.', 60000)
+  await s.settle()
+  expect([a.turn?.text, s.rec().turn?.kind, s.rec().procs.map(x => x.turn)]).toEqual(['stop', 'person', [1]])
+})
+
+test('five turns of background results start before a message that waits: its turn is still the person\'s', async () => {
+  const s = sim()
+  const a = await one(s)
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  for (let i = 0; i < 5; i++) {
+    void s.prompt(a, 'result ' + String(i), 'task-notification')
+    await s.settle()
+  }
+  void s.prompt(a, 'stop')
+  await s.settle()
+  for (let i = 0; i < 6; i++) {
+    void s.endTurn(a, 'Noted.', 60000)
+    await s.settle()
+  }
+  expect([a.turn?.text, s.rec().turn?.kind]).toEqual(['stop', 'person'])
+})
+
 // ---- what an automatic prompt says, and what follows its turn
 
 test('every continue and resume says near its start to stop when the person asked for that; one after a message into the last turn says that too', async () => {

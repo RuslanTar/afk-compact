@@ -749,15 +749,18 @@ for (const between of [1, 2]) {
   })
 }
 
-test('AF-B5: a queued prompt is kept for MAX_ENTERING later turns, then dropped; one entering idle with the same text takes the entering kind', () => {
+test('AF-B5: a queued prompt is kept for MAX_ENTERING later turns, one of a person for ten times as many, then dropped; one entering idle with the same text takes the entering kind', () => {
   const s = newState('l')
   s.turnId = 'A'
   promptQueued(s, 'composer', 'ok', 'A')
+  promptQueued(s, 'peer', 'hello', 'A')
   for (let i = 0; i < 4; i++) enteredTurn(s, `B${i}`, 'task-notification', NOTE(`b${i}`))
-  expect(s.queuedKinds.length).toBe(1)
-  enteredTurn(s, 'B4', 'task-notification', NOTE('b4'))
+  expect(s.queuedKinds.map(k => k.kind)).toEqual(['composer', 'peer'])
+  for (let i = 4; i < 40; i++) enteredTurn(s, `B${i}`, 'task-notification', NOTE(`b${i}`))
+  expect(s.queuedKinds.map(k => k.kind)).toEqual(['composer'])
+  enteredTurn(s, 'B40', 'task-notification', NOTE('b40'))
   expect(s.queuedKinds).toEqual([])
-  promptQueued(s, 'plugin', 'ok', 'B4')
+  promptQueued(s, 'plugin', 'ok', 'B40')
   s.foreignPrompts = 0
   promptEntering(s, 'composer', 'ok')
   expect(s.queuedKinds).toEqual([])

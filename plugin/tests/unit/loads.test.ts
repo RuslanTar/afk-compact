@@ -64,8 +64,8 @@ export type Proc = {
   /** What a person has open here that the plugin had the time to tell (`open`, `look`); the verbs the helper did not answer last. */
   known: Set<string>
   deaf: Set<string>
-  /** The record was cut, and the plugin here has not read the new one yet. */
-  blind: boolean
+  /** The record was cut (at this event), and the plugin here has not read the new one yet. */
+  blind: number | undefined
   tokens: number
   turn: Turn | undefined
   /** Prompts that wait for the running turn's end. */
@@ -240,7 +240,7 @@ export class Sim {
 
   private hears_(load: Load, sid: string, seq: number): void {
     load.heard.set(sid, seq)
-    if (sid === load.p.sid) load.p.blind = false
+    if (sid === load.p.sid && seq > (load.p.blind ?? -1)) load.p.blind = undefined
   }
 
   private first(id: string, p: Proc, start: number, end: number, noted = this.rec(p.sid).noted > 0): void {
@@ -416,7 +416,7 @@ export class Sim {
     for (const p of this.procs) {
       if (!p.alive) continue
       const now = this.open_(p)
-      if (!p.blind && p.load.opened.has(p.sid) && p.deaf.size === 0 && !this.w.helperDown && !this.calls.some(c => c.load === p.load)) p.known = new Set(now)
+      if (p.blind === undefined && p.load.opened.has(p.sid) && p.deaf.size === 0 && !this.w.helperDown && !this.calls.some(c => c.load === p.load)) p.known = new Set(now)
       else for (const x of p.known) if (!now.includes(x)) p.known.delete(x)
     }
   }
@@ -512,7 +512,7 @@ export class Sim {
       if (!p.alive || p.turn !== turn) return started()
       this.owed.delete(p.sid)
       turn.begun = true
-      if (!turn.own || turn.text.includes('Continue from Step 1')) p.led = false
+      if (!turn.own || turn.text.includes('Continue from Step 1')) p.led = p.taken = false
       await this.raise(p, 'turn.start', { text, turnId: turn.id }, e => e)
       p.turnStart = ++this.seq
       await this.raise(p, 'prompt.context', { blocks: [] }, e => e)
@@ -527,7 +527,7 @@ export class Sim {
     const p = {
       name, pid, sid, alive: true, draft: '', tokens: 100000, turn: undefined, queue: [], dialogs: new Map(), agents: new Set(), unseen: new Set(),
       line: Promise.resolve(), turnStart: ++this.seq, turnEnd: this.seq, leaving: false, menu: undefined, compacting: undefined,
-      asks: undefined, known: new Set(), deaf: new Set(), blind: false, wrote: false, led: false, tools: Promise.resolve(),
+      asks: undefined, known: new Set(), deaf: new Set(), blind: undefined, wrote: false, led: false, tools: Promise.resolve(),
     } as unknown as Proc
     p.core = this.bare(p)
     this.procs.push(p)
@@ -880,7 +880,7 @@ export class Sim {
     for (const x of this.acts) if (x.sid === sid && x.told !== undefined) x.cut = true
     for (const p of this.procs) {
       if (p.sid !== sid) continue
-      p.blind = true
+      p.blind = this.seq
       p.known.clear()
       if (p.turn) p.turn.cut = true
       // A load that has not opened the session in it yet (it just began) never learns what an earlier one had written there.
