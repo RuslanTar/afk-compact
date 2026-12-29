@@ -480,6 +480,32 @@ test('S2: the submit ends in an error of Claude Code: it is not asked again whil
   expect([s.submits, s.conts().map(x => x.at < Infinity), s.broken]).toEqual([2, [false, true], []])
 })
 
+test('S2: a menu in A holds a continue, and the person answers a dialog in B: the work goes on there, but nothing goes out while A may still take that one in', async () => {
+  const s = sim()
+  const b = s.open('B')
+  await s.settle()
+  void s.prompt(b, 'result', 'task-notification')
+  await s.settle()
+  const a = await one(s)
+  s.menu(a)
+  await turn(s, a)
+  await s.advance(MIN)
+  expect([s.conts().length, s.op()?.state]).toEqual([1, 'sending'])
+  s.ask_(b, 'question')
+  await s.settle()
+  b.asks?.(true)
+  await s.settle()
+  expect([s.rec().actor?.pid, s.op()]).toEqual([String(b.pid), null])
+  void s.endTurn(b, 'Done with that step.', 410000)
+  await s.advance(HOUR)
+  expect([s.compacts.length, s.conts().length, s.op()?.state, s.broken]).toEqual([2, 1, 'pending', []])
+  a.menu?.close()
+  await s.settle()
+  await own(s, a)
+  await s.advance(5 * MIN)
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['A', 'B'], []])
+})
+
 test('S2: the process that took the prompt is gone and its transcript does not have it: one new try, with a name of its own', async () => {
   const s = sim()
   const a = await one(s)
@@ -743,6 +769,18 @@ test('the stall: Claude Code compacts by itself in the middle of a nudged turn, 
   expect(s.conts().length).toBe(1)
 })
 
+test('a nudged turn ends full, and the plugin reloads before its compaction: the continue comes all the same', async () => {
+  const s = sim()
+  const a = await nudged(s)
+  await calls(s, a, 1)
+  void s.endTurn(a, CLOSING, 410000)
+  await s.settle()
+  expect([s.compacts.length, s.op()?.early]).toEqual([0, 1])
+  s.reload(a)
+  await works(s, a, HOUR)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
 test('the same with a reload after that compaction: the continue comes within a few minutes', async () => {
   const s = sim()
   const a = await nudged(s)
@@ -811,6 +849,39 @@ test('the compaction a nudged turn was told of would come too soon after the las
   void s.endTurn(a, CLOSING, 610000)
   await s.advance(5000)
   expect([s.compacts.length, s.conts().length, s.w.rowsOf('skip').map(r => r.why), s.broken]).toEqual([1, 2, ['cooldown'], []])
+})
+
+// ---- what the drawn runs found
+
+test('S4: the record is cut while a draft is open in A: the new one is told of it as soon as A reads it', async () => {
+  const s = sim()
+  const a = await one(s)
+  s.type(a, 'half a thought')
+  await s.settle()
+  const b = s.open('B')
+  await s.settle()
+  s.cut(SID_A)
+  await turn(s, b, 60000, 'task-notification')
+  expect(s.rec().procs.map(x => x.pid)).toEqual([String(b.pid)])
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  expect(s.rec().procs.filter(x => x.draft === 1).map(x => x.pid)).toEqual([String(a.pid)])
+})
+
+test('a message and a background result enter at once, and the result\'s turn starts first: the message\'s own turn is still the person\'s', async () => {
+  const s = sim()
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.until(a, 'helper auto interrupt')
+  s.hold()
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  expect(a.turn?.text).toBe('result')
+  s.held.clear()
+  await s.settle()
+  void s.endTurn(a, 'Noted.', 60000)
+  await s.settle()
+  expect([a.turn?.text, s.rec().turn?.kind, s.rec().procs.map(x => x.turn)]).toEqual(['next step please', 'person', [1]])
 })
 
 // ---- a reload at every step of a cycle

@@ -677,6 +677,7 @@ export class Sim {
 
   /** An agent asks for a permission; `answer` closes its dialog. */
   dialog(p: Proc, agent: string): void {
+    if (p.leaving) return
     p.agents.add(agent)
     const answered = new Promise<E>(r => p.dialogs.set(agent, () => r({ result: {} })))
     void this.raise(p, 'tool.call', { tool: 'Bash', command: 'ls', agentId: agent }, () => answered)
