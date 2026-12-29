@@ -30,8 +30,10 @@ separators in what os.path and tempfile return, either separator accepted where 
   no call word goes on the Windows command line, which the MSYS runtime would parse again (each
   start is Git's sh on replay_os.msys_argv's script and word file, every word after it passes
   msys_cmdline_safe, and the file holds the call's own words, the log calls' JSON and the empty
-  --model word included), and a real run of that route here (Git's sh launchers standing in as
-  this host's bash) records the committed replies byte for byte.
+  --model word included), the steps of the walks and the argument forms of `auto` among them, and
+  a real run of that route here (Git's sh launchers standing in as this host's bash, and the
+  helper told that it runs under MSYS, where no pid 1 runs) records the committed replies byte
+  for byte.
 
 Off Windows each start is the one the tools made before (the Mac's X-gen proves the rest). What
 no test here can show: how Git for Windows' sh, Perl and git answer, so fixtures-gen's recipes run
@@ -704,6 +706,28 @@ class FixturesGenBackslashTemp(unittest.TestCase):
         self.assertIn("setups/wb-canary-install.json: no $HOME path is planted", problems)
 
 
+def committed_auto():
+    """What the committed module says `auto` answers: {(sid, verb, --json): [(exit code, stdout), ...]}
+    in the order of the calls, and how many calls that is. A walk's `transcript` and `cut` are no calls."""
+    with open(HR.OUT, encoding="utf-8") as f:
+        text = f.read()
+
+    def rows(name):
+        at = text.index("[\n", text.index("export const " + name))
+        body = text[at:text.index("\n]\n", at) + 2]
+        return json.loads(re.sub(r",\n( ?\])", r"\n\1", body))
+    out, n = {}, 0
+    for w, steps in enumerate(rows("AUTO_WALKS")):
+        for verb, args, reply in steps:
+            if verb not in ("transcript", "cut"):
+                out.setdefault(("%s-%d" % (HR.SID[:-2], w), verb, args), []).append((0, reply + "\n"))
+                n += 1
+    for verb, args, code in rows("AUTO_ARGS"):
+        out.setdefault((HR.SID[:-2] + "-90", verb, args), []).append((code, ""))
+        n += 1
+    return out, n
+
+
 class HelperReplies(unittest.TestCase):
     TMP = "C:\\w\\t\\replies-ab"
     SYS = {"SYSTEMROOT": "C:\\Windows", "WINDIR": "C:\\Windows", "COMSPEC": "C:\\Windows\\System32\\cmd.exe",
@@ -791,7 +815,10 @@ class HelperReplies(unittest.TestCase):
         read: the staged plugin's test marker and each file outside the staged plugin). A start
         on replay_os.msys_argv's script reads its word file: the call is recorded as Git's sh on
         the file's words after the PATH word and the program, and lines gets (the command line,
-        [the PATH word, the program], the word files then in its folder)."""
+        [the PATH word, the program], the word files then in its folder). `auto` answers what the
+        committed module says for that very call, and makes the session's folder as the helper does."""
+        auto = committed_auto()[0]
+
         def run(argv, cwd=None, env=None, **kw):
             if argv[0].endswith("cygpath.exe"):
                 cygpaths.append((argv, env))
@@ -805,6 +832,12 @@ class HelperReplies(unittest.TestCase):
                 assert words[-1] == "", "a word file ends with NUL"
                 argv = [argv[0]] + words[2:-1]
             calls.append((argv, env, kw.get("input")))
+            if argv[2] == "auto":
+                _sh, _launcher, _auto, verb, _s, sid, _d, folder, _j, args = argv
+                assert folder.startswith("/") and folder.endswith("/walks"), folder
+                os.makedirs(os.path.join(os.path.dirname(fs(env["HOME"])), "walks", sid), exist_ok=True)
+                code, said = auto[(sid, verb, args)].pop(0)
+                return subprocess.CompletedProcess(argv, code, said.encode("utf-8"), b"")
             if argv[2:4] == ["handoff-turn", "open"]:    # the folder the helper's open makes
                 os.makedirs(os.path.join(fs(env["HOME"]), ".local", "state", brand, "handoffs", ".watch", HR.SID,
                                          "handoff-turn"), exist_ok=True)
@@ -847,7 +880,10 @@ class HelperReplies(unittest.TestCase):
         for argv, env, data in calls:
             self.assertEqual(argv[0], "C:\\Git\\bin\\sh.exe")
             self.assertTrue(argv[1].endswith(os.path.join("plugin", HR.LAUNCHER_DIR, HR.brand() + "-store")))
-            self.assertEqual(env, cygpaths[0][1])           # the env cygpath spelt the temp dir in
+            # the env cygpath spelt the temp dir in; `auto` has its processes in it too
+            top = "/tmp/" + os.path.basename(os.path.dirname(env["HOME"]))
+            self.assertEqual(env, dict(cygpaths[0][1], STORE_TEST_CLAUDE_PID="1:there", STORE_TEST_PS_W=top + "/ps-w.txt")
+                             if argv[2] == "auto" else cygpaths[0][1])
             self.assertEqual(env["PATH"], "C:\\Git\\mingw64\\bin;C:\\Git\\usr\\bin")
             tmp = os.path.dirname(env["HOME"])
             self.assertEqual((env["TMP"], env["TEMP"], env["USERPROFILE"]), (os.path.dirname(tmp),) * 2 + (env["HOME"],))
@@ -884,7 +920,13 @@ class HelperReplies(unittest.TestCase):
         self.assertIn("", unsafe)                                            # restart gate --model ""
         self.assertTrue(any(a.startswith('{"v":1,"ev":"nudge",') for a in unsafe), unsafe)
         self.assertTrue(any(a.startswith('{"v":1,"ev":"temp_path",') for a in unsafe), unsafe)
-        self.assertEqual(len(calls), len(HR.calls("/tmp/x")) - 1)            # every call but ht_setup's step
+        self.assertEqual(len(calls), self.starts_wanted())
+
+    @staticmethod
+    def starts_wanted():
+        """How many helper calls record() makes: every one of calls() but ht_setup's step, the
+        dispatch and the hook of each chain(), the walks' steps and the argument forms of `auto`."""
+        return len(HR.calls("/tmp/x")) - 1 + 2 * len(HR.chain()) + committed_auto()[1]
 
     @unittest.skipUnless(os.path.exists("/bin/bash"), "Git's sh launchers stand in as /bin/bash")
     def test_record_through_the_word_file_matches_the_committed_replies(self):
@@ -892,7 +934,9 @@ class HelperReplies(unittest.TestCase):
         bin/sh.exe and usr/bin/sh.exe are this host's bash and whose usr/bin holds the runtime's
         dll name, so the script reads the word file and execs the launcher. The replies are the
         committed module's, byte for byte: the route hands every word over as it is, the JSON
-        words of the log calls and the empty --model word included."""
+        words of the log calls and the empty --model word included. The helper is told that it runs
+        under MSYS and that no Windows process has pid 1, as `ps -W` says on every Windows: a walk
+        that counts on one must bring it."""
         git = tempfile.mkdtemp(prefix="xgen-git-")
         self.addCleanup(shutil.rmtree, git, True)
         for d in ("bin", os.path.join("usr", "bin")):
@@ -903,7 +947,12 @@ class HelperReplies(unittest.TestCase):
 
         def posix_setup(tmp, home):
             with mock.patch.object(HR.hostrun, "windows", lambda: False):
-                return HR.Spelling(tmp), HR.helper_env(tmp, home, "/usr/bin:/bin:/usr/sbin:/sbin")
+                env = HR.helper_env(tmp, home, "/usr/bin:/bin:/usr/sbin:/sbin")
+            listing = os.path.join(git, "ps-w.txt")
+            with open(listing, "w") as f:
+                f.write("      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n"
+                        "  4194308       0       0          4   ?             0 09:00:00 System\n")
+            return HR.Spelling(tmp), dict(env, STORE_TEST_OS="msys", STORE_TEST_PS_W=listing)
 
         def run(argv, **kw):
             starts.append(list(argv))
@@ -912,7 +961,7 @@ class HelperReplies(unittest.TestCase):
                 mock.patch.object(HR.hostrun, "tool_argv", lambda p: [sh, p]), \
                 mock.patch.object(HR.subprocess, "run", run):
             text = HR.record()
-        self.assertEqual(len(starts), len(HR.calls("/tmp/x")) - 1)
+        self.assertEqual(len(starts), self.starts_wanted())
         for argv in starts:
             self.assertEqual((argv[0], len(argv), os.path.basename(argv[1])), (sh, 3, "msys-argv.sh"), argv)
         with open(HR.OUT, encoding="utf-8", newline="") as f:

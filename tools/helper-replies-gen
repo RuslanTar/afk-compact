@@ -352,7 +352,7 @@ class Dice:
 
 def walk(w):
     d = Dice(1000 + w)
-    # pid 1 runs on every machine; with no start time given, that is all that is asked
+    # pid 1 runs wherever the walks do (walk_env); with no start time given, that is all that is asked
     here, gone, there = LOADS[0], LOADS[2], LOADS[3]
     now, gen, ids, token, last, me, i = 1792580712000, 0, ["c-0"], {}, None, None, "c-0"
     verbs = ("reserve reserve reserve authorise authorise authorise sent sent sent unsent pend pend settle seen compacted turn turn done done there there "
@@ -436,9 +436,9 @@ def walk(w):
 
 
 # Load 0 and 1 are one live process whose plugin reloads (then load 0 is an old one), 2 is in one that is gone, 3 in a
-# live one of its own (pid 1 again, written another way).
+# live one of its own (pid 1 again, with the start time that walk_env gives it).
 LOADS = [{"load": "l1", "pid": "1", "start": "", "born": 1}, {"load": "l2", "pid": "1", "start": "", "born": 2},
-         {"load": "l3", "pid": "999999991", "start": "long ago", "born": 1}, {"load": "l4", "pid": "01", "start": "", "born": 1}]
+         {"load": "l3", "pid": "999999991", "start": "long ago", "born": 1}, {"load": "l4", "pid": "1", "start": "there", "born": 1}]
 M, H = 60000, 3600000
 QUIET, TURN, ASKS, DRAFT = ({"turn": 0, "dialogs": [], "draft": 0}, {"turn": 1, "dialogs": [], "draft": 0}, {"turn": 0, "dialogs": ["ag1"], "draft": 0},
                             {"turn": 0, "dialogs": [], "draft": 1})
@@ -606,6 +606,16 @@ ARGS = {
 BASE = {"load": "l-1", "pid": "1", "start": "s", "born": 1, "now": 10, "max": 6, "rnd": "0a0b0c0d"}
 
 
+def walk_env(env, tmp, arg_tmp):
+    """env for the `auto` calls: pid 1 runs, and "there" is a start time of it. Windows has no pid 1, so
+    under MSYS the helper reads a `ps -W` listing (written to tmp) in which one runs; elsewhere it
+    asks the system and reads no listing."""
+    with open(os.path.join(tmp, "ps-w.txt"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n"
+                "  4194305       0       0          1   ?             0 09:00:00 walks\n")
+    return dict(env, STORE_TEST_CLAUDE_PID="1:there", STORE_TEST_PS_W=arg_tmp + "/ps-w.txt")
+
+
 def args_checked(run, arg_tmp):
     """[verb, --json text, exit code] of every call in ARGS and its malformed forms. `run`: record()'s, one helper call."""
     out, seen = [], set()
@@ -687,7 +697,7 @@ def record():
         with open(os.path.join(tmp, "summary-trailer.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write(trailer)
 
-        def run(argv, stdin=None):
+        def run(argv, stdin=None, env=env):
             """One helper call, started as this host needs it (start_argv)."""
             data = None if stdin is None else stdin.replace("$TMP", arg_tmp).encode("utf-8")
             cmd, argv_file = start_argv(start + argv, os.path.join(tmp, "argv"))
@@ -728,7 +738,9 @@ def record():
                 sys.exit("helper-replies-gen: {}: PreCompact exit {}".format(label, r.returncode))
             plus.append({"name": label, "dispatch": argv, "note": payload["custom_instructions"],
                          "hook": portable(r.stdout.decode("utf-8"), tmp, home, name, stage, spelling)})
-        steps, checked = walks(run, tmp, arg_tmp, home), args_checked(run, arg_tmp)
+        env_auto = walk_env(env, tmp, arg_tmp)
+        run_auto = lambda argv: run(argv, env=env_auto)
+        steps, checked = walks(run_auto, tmp, arg_tmp, home), args_checked(run_auto, arg_tmp)
         inputs = {"$TMP/summary.txt": text.split(name), "$TMP/summary-trailer.txt": trailer.split(name)}
         stdins = {lab: s[0].split(name) for lab, _a, *s in calls(tmp) if s and lab}
     finally:
