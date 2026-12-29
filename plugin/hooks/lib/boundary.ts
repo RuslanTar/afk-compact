@@ -170,18 +170,34 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
 /** The closing block the nudge asks for says that nothing is left (gsd.pm `_kill` reads it alike). */
 const TASK_DONE = /(?:^|\n)[ \t>*_-]*Checkpoint:[^\n]*?(?:\n[ \t>*_-]*)?\bStep 1:[ \t*_]*none\b[^\w\n]{0,8}task done/
 
-/** The closing block's first line, or two, up to its Step 1; what else of the block may follow it (the last alternative: rows of a list). */
+/** The closing block's first line, or two, up to its Step 1; its other fields, on a line of their own or behind a `·`. */
 const BLOCK_RE = /(?:^|\n)[ \t>*_-]*Checkpoint:[^\n]*?(?:\n[ \t>*_-]*)?\bStep 1:[ \t*_]*([^\n]*)/g
-const BLOCK_ROW = /^[ \t>*_-]*(?:Dirty in|In flight|Saved|Questions)\b|^\s*(?:[-*+\u2022|>]|\d+[.)]|[BQ]-\d|\+\d)/
+const FIELD = '(?:(Dirty in)\\b[^\\n:]*|(In flight)[*_]*(?: ?\\([^)\\n]*\\))?|(Saved|Questions))[*_]*:'
+const FIELD_RE = new RegExp('^[ \\t>*_-]*' + FIELD)
+const INLINE_RE = new RegExp('\\s\\u00b7\\s+[*_]*' + FIELD)
+/** The rows that belong to each field: files, jobs by their ids (or a table of them), questions by theirs. */
+const ROW = '^[ \\t>|*_+\u2022-]*(?:\\d+[.)][ \\t]+)?[*_`]*'
+const FILES_RE = new RegExp(ROW + '(?:~?[\\w@.+-]*/|[\\w@+-]*\\.\\w)')
+const ROWS: Record<string, RegExp> = { 'Dirty in': FILES_RE, 'Saved': FILES_RE, 'In flight': new RegExp(ROW + '(?:B-\\d|\\d+ more\\b)|^[ \\t>]*\\|'), 'Questions': new RegExp(ROW + 'Q-\\d') }
 
 /**
- * The answer ends on the block the nudge asks for, and its Step 1 is work that can start: not `none`, no
- * wait for the person, by the rules a summary's steps are read by (lane.ts `laneLeft`).
+ * The answer ends on the block the nudge asks for, and its Step 1 is work that can start: not `none`, and
+ * held by no form a summary's steps are held by (lane.ts `laneLeft`). Behind it come its own fields and their rows only:
+ * any other text, in whatever Markdown, is a word of its own (`Stopped as requested.`), so there is no block.
  */
 function closesOnWork(answer: string): boolean {
   const m = [...answer.matchAll(BLOCK_RE)].pop()
-  if (m === undefined || answer.slice((m.index ?? 0) + m[0].length).split('\n').some(l => l.trim() !== '' && !BLOCK_ROW.test(l))) return false
-  const step = (m[1] ?? '').split(/\s\u00b7\s+[*_]*(?:Dirty in|In flight|Saved|Questions)\b/)[0]?.trim() ?? ''
+  if (m === undefined) return false
+  const name = (x: RegExpMatchArray | null | undefined) => x?.[1] ?? x?.[2] ?? x?.[3]
+  const last = (l: string) => name([...l.matchAll(new RegExp(INLINE_RE, 'g'))].pop())
+  let field = last(' ' + (m[1] ?? ''))
+  for (const l of answer.slice((m.index ?? 0) + m[0].length).split('\n')) {
+    if (/^[\s`*_-]*$/.test(l)) continue
+    const next = name(FIELD_RE.exec(l))
+    if (next === undefined && (field === undefined || ROWS[field]?.test(l) !== true)) return false
+    if (next !== undefined) field = last(l) ?? next
+  }
+  const step = (m[1] ?? '').slice(0, INLINE_RE.exec(' ' + (m[1] ?? ''))?.index).trim()
   return !/^[\W_]*(?:none\b|$)/i.test(step) && laneLeft(`Status: working\nStep 1: ${step}\nGate: none\n## Next steps\n1. ${step} \u00b7 todo\n`, { nonok: false, driver: false }).free
 }
 

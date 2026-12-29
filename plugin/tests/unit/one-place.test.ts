@@ -1022,6 +1022,9 @@ const NO_WORK: [string, string][] = [
   ['is followed by other words right away', BLOCK + '\nStopped, as you asked.'],
   ['is followed by a question', CLOSING + '\n\nShall I go on?'],
   ['ends on a question', BLOCK + '\nQuestions: Q-1 keep the old key?'],
+  ...['**Stopped as requested.**', '- Stopped as requested.', '* Stopped as requested.', '1. Stopped as requested.', '> Stopped as requested.', '| Stopped as requested. |', '---\nStopped as requested.', '# Stopped', '`Stopped as requested.`', '+1 stopped',
+    'Questions about the rest: none, I stopped.', 'Saved you the trouble: I stopped.'].flatMap(x => ([[`is followed by "${x}"`, CLOSING + '\n\n' + x], [`is followed by "${x}" right away`, CLOSING + '\n' + x]] as [string, string][])),
+  ['is followed by a word after its jobs', BLOCK + '\nIn flight (listed 2026-10-21 14:09 +0200):\n- B-1 abc123 \u00b7 agent\n- Stopped as requested.'],
 ]
 for (const [what, answer] of NO_WORK) {
   test(`a message joins a nudged turn, whose checkpoint block ${what}: no continue`, async () => {
@@ -1039,6 +1042,8 @@ for (const [what, answer] of [
   ['in one line', BLOCK + ' · Dirty in /w/repo: none · In flight: nothing listed · Questions: none'],
   ['with Step 1 on a line of its own', '**Checkpoint:** MID-STEP rebase, remaining two commits\n**Step 1:** `git rebase --continue`'],
   ['with a list of jobs', BLOCK + '\nIn flight (listed 2026-10-21 14:09 +0200):\n- B-1 abc123 · agent · reads the log · due 14:20\nB-2 abd124 · agent\nSaved: none'],
+  ['with rows, emphasis and rules', '```\n' + BLOCK + '\n**Dirty in /w/repo:**\n\n- `src/a.ts`: half done\n- b.ts: the test\n**In flight** (listed 2026-10-21 14:09 +0200):\n| id | what |\n|---|---|\n| B-1 | agent |\n+2 more: B-4, B-5\n**Saved:** /tmp/x.md\n**Questions:**\n1. Q-1 which header \u00b7 CODES or LIST\n```'],
+  ['after other text', 'Stopped the server first.\n\n- One more note.\n\n' + CLOSING],
 ] as const) {
   test(`a message joins a nudged turn, which closes on the block ${what}: the work goes on`, async () => {
     const s = sim()
