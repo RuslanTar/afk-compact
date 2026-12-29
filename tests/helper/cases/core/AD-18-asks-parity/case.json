@@ -1,0 +1,16 @@
+{
+ "id": "AD-18-asks-parity",
+ "note": "Whether an answer ends on a question to the user: gsd.pm _asks (the watcher of a loop's nudged turn) and question.ts askLine (the mod) read the same forms, so both answer the rows of plugin/tests/unit/question.test.ts, which this reads from that file: a question, then options as a list, as labelled lines (`**A:** Yes`) or as emphasised words (`**Yes** or **No**`); a heading, a note or an answer after the question is none",
+ "steps": [
+  {
+   "name": "gsd::_asks over the rows askLine is checked with",
+   "lib": "shared_cases",
+   "args": {
+    "file": "tests/unit/question.test.ts",
+    "list": "ASK_CASES",
+    "kind": "asks",
+    "min": 34
+   }
+  }
+ ]
+}

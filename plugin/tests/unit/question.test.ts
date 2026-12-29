@@ -5,7 +5,7 @@
 // (`[question]`), so it is in front of the user when they return (in one real session a dialog
 // timed out and a compaction 50 s later buried the unanswered question).
 import { describe, expect, test } from 'claude-code/testing'
-import { QUESTION_MAX, answerQuestion, askOf, clipQuestion, dialogQuestions, personAnswered, timedOut } from '../../hooks/lib/question'
+import { QUESTION_MAX, answerQuestion, askLine, askOf, clipQuestion, dialogQuestions, personAnswered, timedOut } from '../../hooks/lib/question'
 import { ARMED_FILE, PENDING_FILE, pendingRecord } from '../../hooks/lib/resume'
 import type { PendingResume } from '../../hooks/lib/deps'
 import { SID_A, SID_B, T0, WATCH, World, raiseCompact } from './harness.test'
@@ -53,6 +53,60 @@ function dialogs(w: World, how: 'timeout' | 'answered'): void {
   w.toolAnswer = tool => tool !== 'AskUserQuestion' ? { result: {} }
     : { result: { questions: [], answers: how === 'answered' ? { 'Q?': 'Yes' } : {}, ...(how === 'timeout' ? { afkTimeoutMs: 600000 } : {}) } }
 }
+
+/**
+ * Whether an answer ends on a question to the user: question.ts `askLine` and gsd.pm `_asks` share
+ * these rows (helper case AD-18 reads them from this file: one JSON object per line).
+ */
+const ASK_CASES: readonly { answer: string; asks: boolean }[] = [
+  // What asks.
+  {"answer": "Done.\n\nMay I push?", "asks": true},
+  {"answer": "Done.\n\n**May I push?**", "asks": true},
+  {"answer": "May I push?\n- Yes\n- No", "asks": true},
+  {"answer": "May I push?\n\n1. Yes\n2. No", "asks": true},
+  {"answer": "**May I push?**\n**A.** Yes\n**B.** No", "asks": true},
+  {"answer": "May I push?\nOption 1: now\nOption 2: later", "asks": true},
+  // A label with a colon, and emphasised words, as a block.
+  {"answer": "May I push?\n**A:** Yes\n**B:** No", "asks": true},
+  {"answer": "May I push?\n\n**Yes** or **No**", "asks": true},
+  {"answer": "**May I push?**\n\n**Yes** or **No**", "asks": true},
+  {"answer": "**May I push?**\n\n**A:** Yes\n\n**B:** No", "asks": true},
+  {"answer": "May I push?\nA: Yes\nB: No", "asks": true},
+  {"answer": "May I push?\n**Yes**, push it now\n**No**, wait for the review", "asks": true},
+  {"answer": "May I push?\n*Yes*\n*No*", "asks": true},
+  {"answer": "May I push?\n`yes` / `no`", "asks": true},
+  {"answer": "May I push?\nReply **yes** or **no**.", "asks": true},
+  {"answer": "May I push?\n__Yes__\n__No__", "asks": true},
+  {"answer": "May I push?\n  **A:** Yes\n  **B:** No  ", "asks": true},
+  {"answer": "May I push?\n- **A:** Yes\n**B:** No", "asks": true},
+  {"answer": "**Which one?**\n**Queue:** faster\n**Cache:** smaller", "asks": true},
+  {"answer": "May I push？\n**A:** Yes\n**B:** No", "asks": true},
+  {"answer": "May I push?\n\n_yes_, _no_", "asks": true},
+  {"answer": "May I push?\n\n**Yes**, **No**", "asks": true},
+  {"answer": "May I push?\n\n**Push** now\n**Wait** for the review", "asks": true},
+  {"answer": "May I push?\n\n- now\n**Later**, after the review", "asks": true},
+  {"answer": "Which one?\n\nI changed a_b_c, _x_y and z.", "asks": false},
+  {"answer": "Which one?\n\nThe orchestra kept `a.ts` ordered `b.ts`.", "asks": false},
+  // What does not: no question before the block, a heading, an answer or a note after the question, long lines.
+  {"answer": "I pushed.\n**A:** Yes\n**B:** No", "asks": false},
+  {"answer": "I pushed.\n\n**Yes** or **No**", "asks": false},
+  {"answer": "## What changed?\n**Queue:** faster\n**Cache:** smaller", "asks": false},
+  {"answer": "## What changed?\n- the queue", "asks": false},
+  {"answer": "Which one?\n\n**Note:** I took the queue.", "asks": false},
+  {"answer": "Which one?\n\nA: the queue", "asks": false},
+  {"answer": "Which one?\n- the queue\n\nI took the queue.", "asks": false},
+  {"answer": "Which one?\nYes, both.", "asks": false},
+  {"answer": "Which one?\n**Queue:** xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n**Cache:** xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "asks": false},
+  {"answer": "Is it? Yes.", "asks": false},
+  {"answer": "All green.", "asks": false},
+  {"answer": "", "asks": false},
+  {"answer": "- a\n- b", "asks": false},
+  {"answer": "**A:** Yes\n**B:** No", "asks": false},
+]
+
+test('askLine: the cases gsd.pm `_asks` reads too', () => {
+  expect(ASK_CASES.filter(c => (askLine(c.answer.split('\n').map(l => l.trim())) >= 0) !== c.asks)).toEqual([])
+})
 
 describe('question carry: the text', () => {
   test('a plain-text question: the last paragraph of an answer whose last non-blank line ends in "?", on one line', () => {
@@ -153,10 +207,33 @@ describe('question carry: the flow', () => {
       expect([w.compacts.length, w.submits.length]).toEqual([1, sent])
       if (sent === 0) return expect(w.rowsOf('skip').map(r => r.why)).toEqual(['asks-user'])
       const b = w.submits[0] ?? ''
-      expect(questionLine(b)).toBe(LEAD + '"**Which first line?**". Unless a later message answers it, ask it again only at the end of a reply that did work.')
+      expect(questionLine(b)).toBe(LEAD + '"**Which first line?**". Unless a later message answers it, it stays open; do not ask it again in this turn.')
       expect(b).toContain('Main session, if a step can start: your first line, before any tool call, is exactly ')
       expect(b).toContain('do the Next steps it does not block (step 4 applies), then end the turn. Drift: ')
       expect(b).not.toContain('open asks again')
+      expect(b).not.toContain('list it last')
+      expect(b.replaceAll('do not ask it again', '')).not.toContain('ask it again')
+    })
+  }
+
+  // The turn asks, and nothing the summary marks free may start.
+  for (const [what, end, step1, gate, steps, sent] of [
+    ['a push marked `waits: none` behind an approval', 'May I push?', 'git push origin main', 'owner approval required', ['git push origin main · waits: none · todo'], 0],
+    ['a merge after the held push', 'May I push?', 'ask user: push', 'ask user: push', ['ask user: push · waits: you · todo', 'merge it after the push · waits: none · todo'], 0],
+    ['options with a colon', 'May I push?\n\n**A:** Yes\n**B:** No', 'ask user: push', 'ask user: push', ['ask user: push · waits: you · todo'], 0],
+    ['options in one line', 'May I push?\n\n**Yes** or **No**', 'ask user: push', 'ask user: push', ['ask user: push · waits: you · todo'], 0],
+    ['tests of non-gated changes', 'May I push?', 'run the tests for non-gated changes', 'none', ['run the tests for non-gated changes · waits: none · todo', 'ask user: push · waits: you · todo'], 1],
+    ['the release notes', 'May I push?', 'ask user: push', 'ask user: push', ['ask user: push · waits: you · todo', 'read the release notes · waits: none · todo'], 1],
+  ] as const) {
+    test(`a turn ending on a question, ${what}: ${sent === 1 ? 'the continue goes out' : 'no continue'}`, { options: { precompact_turn: 'false' } }, async ($, on) => {
+      const w = new World().install(on)
+      w.resumeHere = `Status: working\nStep 1: ${step1}\nGate: ${gate}\n## Next steps\n${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n`
+      await w.start($)
+      await w.userTurn($)
+      w.tokens = 410000
+      await w.turnEnd($, 'Built and tested.\n\n' + end)
+      await w.advance(2000)
+      expect([w.compacts.length, w.submits.length]).toEqual([1, sent])
     })
   }
 

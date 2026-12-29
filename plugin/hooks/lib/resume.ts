@@ -957,14 +957,17 @@ async function freshBlock(
 
 /**
  * What an automatic continue's block says otherwise: the note before it (cont.ts `continueLine`)
- * asks for one short line and no question when nothing can start, so the block neither repeats the
- * open asks in that case nor puts a line of its own first. Each pair stands once in the asset and
- * the block gets no longer (units.test.ts).
+ * asks for one short line and no question when nothing can start, so the block puts no line of its
+ * own first then. It never has a question asked again: the person has it from the turn that asked,
+ * and a continue is no answer. Each pair stands once in the asset and the block gets no longer
+ * (units.test.ts).
  */
 export const CARRIED: readonly (readonly [string, string])[] = [
   ['Main session: your first line', 'Main session, if a step can start: your first line'],
   ['then end the turn with the open asks again.', 'then end the turn.'],
-  ['ask it again at the end of your reply (in Needs you when you print one).', 'ask it again only at the end of a reply that did work.'],
+  ["no dialog again before the person's next own message; list it last.", 'the person has it; do not ask it again.'],
+  ['ask it again at the end of your reply (in Needs you when you print one).', 'it stays open; do not ask it again in this turn.'],
+  ['step 6 applies (text only, no dialog).', 'step 6 applies.'],
 ]
 
 /** A block as an automatic continue carries it now: the delivery rule above, never an idle block's stop for halt mode, which this continue ends, and the wording of `CARRIED`. */
