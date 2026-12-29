@@ -423,15 +423,15 @@ sub _items {
     return grep { /\A\d+\.\s/ } @out;
 }
 
-sub copy_status {
-    my ($body) = @_;
-    my $t = $body // '';
-    utf8::decode($t) unless utf8::is_utf8($t);
+# _read_lane(summary text) -> the lane facts and `gated_free` (lane.ts `readLane`): status (undef
+# with no Status line), todo, done, unmarked, free, on_job, on_user, elsewhere, listed, step1
+# (none|proposed|set|missing), gate (none|job|set|missing), unstable.
+sub _read_lane {
+    my ($t) = @_;
     my (undef, @resume) = _section($t, 'resume here');
     my $where = join("\n", @resume);
     $where = $t if $where eq '';
     my ($w) = $where =~ /^\s*Status:\s*([a-z][a-z-]*)/m;
-    return 'in-progress' unless defined $w;
     my ($s1) = $where =~ /^\s*Step 1:[ \t]*(.*)$/m;
     my $step = defined $s1 ? _trim($s1) : '';
     my $step1 = $step eq '' ? 'missing' : $step =~ /\A`?none\b/i ? 'none' : $step =~ /\|\s*proposed\s*\z/ ? 'proposed' : 'set';
@@ -445,26 +445,66 @@ sub copy_status {
     # a Step 1 that is gated or marked `waits: you` itself holds its item too, whatever its mark
     $mark1 = 'user' if defined $mark1 && ($cmd =~ $GATED_RE || (_waits_of($cmd) // '') eq 'user');
     my $hold1 = !defined $mark1 ? _hold_of($cmd) : $mark1 eq 'none' ? undef : $mark1;
-    my $gate = $g eq '' ? 'missing' : ($g =~ /\A`?none\b/i && !defined $hold1) ? 'none' : 'set';
-    my ($todo, $unmarked, $free, $after) = (0, 0, 0, 0);
+    my $held = $g =~ /\A`?none\b/i ? $hold1 : 'user';
+    my $gate = $g eq '' ? 'missing' : !defined $held ? 'none' : $held eq 'job' ? 'job' : 'set';
+    my %f = (status => $w, todo => 0, done => 0, unmarked => 0, free => 0, on_job => 0, on_user => 0, gated_free => 0,
+             elsewhere => (join("\n", @next) =~ /\bsee handoff\b/i ? 1 : 0), listed => $listed ? 1 : 0, step1 => $step1, gate => $gate,
+             unstable => ($where =~ /(?:^|· )Acuity: unstable\b/m || $where =~ /checkpoint: MID-STEP\b/ ? 1 : 0));
+    my $after = 0;
     for my $i (0 .. $#list) {
         my $item = $list[$i];
         my $m = _last_mark($item);
-        if (!defined $m) { $unmarked++; next }
-        next if $m ne 'todo';
-        $todo++;
+        if (!defined $m) { $f{unmarked}++; next }
+        if ($m eq 'done') { $f{done}++; next }
+        $f{todo}++;
         my $is1 = $i == $at1;
         my $none = (_waits_of($item) // '') eq 'none' ? 1 : 0;
         my $h = $is1 && ($mark1 // '') eq 'user' ? 'user' : _hold_of($item);
-        $free++ if !defined $h && ($none || !$after);
-        $after = 1 if defined $h || ($is1 && $gate eq 'set' && !($none && $g !~ $GATED_RE));
+        if (defined $h) { $f{ $h eq 'job' ? 'on_job' : 'on_user' }++ }
+        elsif ($none || !$after) {
+            $f{free}++;
+            $f{gated_free} = 1 if $is1 && ($gate eq 'set' || $gate eq 'job') && !($none && $g !~ $GATED_RE);
+        }
+        $after = 1 if defined $h || ($is1 && $f{gated_free});
     }
+    return \%f;
+}
+
+# lane_left(summary text, nonok => 0|1, driver => 0|1) -> {finished, free, user}, each 0 or 1: what a
+# summary leaves to an automatic continue, as lane.ts `laneLeft` says (`user`: its `onUser`).
+# nonok: the summary is not in the handoff form; driver: the measure names an Active driver.
+sub lane_left {
+    my ($body, %m) = @_;
+    my $t = $body // '';
+    utf8::decode($t) unless utf8::is_utf8($t);
+    my $f = _read_lane($t);
+    my $w = $f->{status} // '';
+    # lane.ts `laneOf`, with nothing running and no turn under way
+    my $told = $w eq 'finished' && $f->{elsewhere};
+    my $done = $w eq 'finished'
+        ? $f->{todo} == 0 && $f->{unmarked} == 0 && ($f->{step1} eq 'none' || $f->{step1} eq 'proposed') && ($told || $f->{listed})
+        : $w ne 'hard-blocked' && $w ne 'soft-blocked'
+            && $f->{done} > 0 && $f->{todo} == 0 && $f->{unmarked} == 0 && !$f->{elsewhere} && $f->{step1} eq 'none';
+    my $ok = $m{nonok} ? 0 : 1;
+    return {
+        finished => ($ok && !$f->{unstable} && !$m{driver} && $done ? 1 : 0),
+        free => ($ok && ($f->{free} > $f->{gated_free} || ($f->{step1} eq 'set' && $f->{gate} eq 'none')) ? 1 : 0),
+        user => ($ok && $f->{on_user} > 0 ? 1 : 0),
+    };
+}
+
+sub copy_status {
+    my ($body) = @_;
+    my $t = $body // '';
+    utf8::decode($t) unless utf8::is_utf8($t);
+    my $f = _read_lane($t);
+    my $w = $f->{status} // return 'in-progress';
     if ($w eq 'finished' || $w eq 'done') {
-        return 'in-progress' unless $listed && $todo == 0 && $unmarked == 0 && join("\n", @next) !~ /\bsee handoff\b/i;
-        return $step1 eq 'none' || $step1 eq 'proposed' ? 'completed' : 'in-progress';
+        return 'in-progress' unless $f->{listed} && $f->{todo} == 0 && $f->{unmarked} == 0 && !$f->{elsewhere};
+        return $f->{step1} eq 'none' || $f->{step1} eq 'proposed' ? 'completed' : 'in-progress';
     }
     if ($w =~ /\A(?:hard-blocked|soft-blocked|blocked|waiting-owner|waiting-job)\z/) {
-        return 'in-progress' if $free > 0 || ($step1 eq 'set' && $gate eq 'none');
+        return 'in-progress' if $f->{free} > 0 || ($f->{step1} eq 'set' && $f->{gate} eq 'none');
         return 'blocked';
     }
     return 'in-progress';

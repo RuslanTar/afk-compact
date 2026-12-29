@@ -1,0 +1,16 @@
+{
+ "id": "AD-17-lane-left-parity",
+ "note": "What a summary leaves to an automatic continue: copies.pm lane_left (read in the PostCompact hook) and lane.ts laneLeft (read by the mod) are two copies of one rule, so both answer the rows of plugin/tests/unit/lane.test.ts, which this reads from that file: whether the lane is finished, whether a step can start without an answer, an approval or a job, and whether a step is held on the user",
+ "steps": [
+  {
+   "name": "copies::lane_left over the rows laneLeft is checked with",
+   "lib": "shared_cases",
+   "args": {
+    "file": "tests/unit/lane.test.ts",
+    "list": "LEFT_CASES",
+    "kind": "left",
+    "min": 16
+   }
+  }
+ ]
+}

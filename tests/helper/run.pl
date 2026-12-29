@@ -156,6 +156,10 @@
 #     (the staged copy) over a fixed reply, independent of the temp folder's path
 #   builtin hold_parity {file, lists {<const name>: job | user | none}, min}: copies::_hold_of (the
 #     staged copy) over each named string array of a TS test file in the staged plugin
+#   builtin shared_cases {file, list, kind: left | asks, min}: the rows of one const array of a TS test
+#     file in the staged plugin, one JSON object per line, checked with the helper's twin of what the
+#     TS test checks (the staged copies): left: copies::lane_left over the summary the row describes;
+#     asks: gsd::_asks over its `answer`
 #   builtin copy_status {rows [{summary, want}]}: copies::copy_status (the staged copy) over each
 #     fixed summary text, as lane.test.ts reads the same summaries with lane.ts
 #   builtin settings_view {home, common}: settings::view (the staged copy) against the staged
@@ -4236,6 +4240,44 @@ sub builtin {
             $total += @words;
         }
         print "#   hold_parity: $total wordings\n" if $VERBOSE;
+        return @e;
+    }
+    if ($name eq 'shared_cases') {
+        # AD-17, AD-18: one set of cases for lane.ts laneLeft and copies.pm lane_left, and for
+        # question.ts askLine and gsd.pm _asks. lane.test.ts `leftText` builds the summary of a row as here.
+        local @INC = ("$STAGE/helper/lib", @INC);
+        require "copies.pm";
+        require "gsd.pm";
+        my $src = util::read_file("$STAGE/$a->{file}");
+        return ("cannot read $a->{file} in the staged plugin") unless defined $src;
+        utf8::decode($src) unless utf8::is_utf8($src);
+        my ($body) = $src =~ /^const \Q$a->{list}\E\b[^\n]* = \[\n(.*?)^\]$/ms;
+        return ("no `const $a->{list} = [` array in $a->{file}") unless defined $body;
+        my $n = 0;
+        for my $l (split /\n/, $body) {
+            next if $l =~ m{\A\s*(?://|\z)};
+            (my $json = $l) =~ s/\A\s+|,\s*\z//g;
+            utf8::encode($json);
+            my $c = eval { jsonc::decode($json) };
+            if (ref $c ne 'HASH') { push @e, "$a->{list}: not a JSON object: $l"; next }
+            $n++;
+            if ($a->{kind} eq 'asks') {
+                my $got = gsd::_asks($c->{answer}) ? 1 : 0;
+                push @e, "$a->{list}: asks $got: $l" if $got != ($c->{asks} ? 1 : 0);
+                next;
+            }
+            my $i = 0;
+            my $sum = $c->{text} // join("\n", '## Resume here', 'Status: ' . ($c->{status} // 'working') . " \x{b7} Acuity: stable",
+                'Step 1: ' . ($c->{step1} // '`make docs`'), 'Gate: ' . ($c->{gate} // 'none') . " \x{b7} Don't: x",
+                '## Next steps', (map { ++$i . ". $_" } @{ $c->{steps} || [] }), '');
+            my $got = copies::lane_left($sum, nonok => $c->{nonok} ? 1 : 0, driver => $c->{driver} ? 1 : 0);
+            for my $k (qw(finished free user)) {
+                next unless exists $c->{$k};
+                push @e, "$a->{list}: $k $got->{$k}: $l" if $got->{$k} != ($c->{$k} ? 1 : 0);
+            }
+        }
+        push @e, "$a->{list}: $n rows, want at least $a->{min}" if $n < ($a->{min} // 1);
+        print "#   shared_cases: $n rows of $a->{list}\n" if $VERBOSE;
         return @e;
     }
     if ($name eq 'copy_status') {
