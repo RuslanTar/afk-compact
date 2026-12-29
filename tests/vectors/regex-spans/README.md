@@ -74,24 +74,24 @@ it; none: no helper code compiles it):
 | `marker_scopeless_re` (0.1.19) | `spec.pm:39` (`detect.pm:192`, also for skills through `skills::core::detect_summary`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `sentinel_re` | `spec.pm:39` (`detect.pm:146,190`, `handoff_turn.pm:163`, `copies.pm:863`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `instr_marker_re` | `spec.pm:39` (`detect.pm:422`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42,62`) |
-| `fold_line_re` | `spec.pm:39` (`copies.pm:881`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:340`) |
+| `fold_line_re` | `spec.pm:39` (`copies.pm:881`) | `skills/spec.pm:151` (`skills/core.pm:602`) | `watch/spec.pm:54` (`watch/shape.pm:340`) |
 | `wait.exit_markers.*` (3) | - | `skills/wait.pm:80`, `skills/jobs.pm:311` | - |
 | `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:368`) |
-| `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:222`, `skills/approvals.pm:475,502,649`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:481`) |
+| `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:222`, `skills/approvals.pm:479,506,656`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:481`) |
 | `private_path_classes.*` (4) | - | `skills/spec.pm:73` (`skills/lint.pm:301`) | - |
-| `prod_classes.prod-token` | `settings.pm:1056` (`settings.pm:1053`) | `skills/core.pm:556` (`skills/core.pm:551`) | - |
+| `prod_classes.prod-token` | `settings.pm:1056` (`settings.pm:1053`) | `skills/core.pm:558` (`skills/core.pm:553`) | - |
 | `time_re` | - | `skills/spec.pm:151` (`skills/lint.pm:212`) | `watch/spec.pm:54` (`watch/shape.pm:85`) |
 | `time_legacy_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:86`) |
 | `acuity_re` | `spec.pm:39` (`detect.pm:359`) | `skills/spec.pm:151` (`skills/lint.pm:439`) | - |
 | `claim_tags.verified_re` | - | `skills/spec.pm:166` (`skills/lint.pm:212`) | - |
 | `id_range_re` | - | `skills/spec.pm:151` (`skills/lint.pm:327,545`) | - |
-| `carry.tag_re` | `copies.pm:879` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:600`) | - |
+| `carry.tag_re` | `copies.pm:879` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:602`) | - |
 | `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:450,451`) |
 | `risk_classes.*` (3) | - | `skills/risk.pm:166` (`skills/risk.pm:164`) | - |
-| `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:923`) | - |
-| `approval_re`, `approval_context_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:282,296`) | - |
-| `standing_words_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:597`) | - |
-| `protected_branch_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:686`); `skills/risk.pm:591` (`skills/risk.pm:590`) | `watch/sweep.pm:484` (`watch/sweep.pm:483`) |
+| `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:1010`) | - |
+| `approval_re`, `approval_context_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:286,300`) | - |
+| `standing_words_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:601`) | - |
+| `protected_branch_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:693`); `skills/risk.pm:591` (`skills/risk.pm:590`) | `watch/sweep.pm:484` (`watch/sweep.pm:483`) |
 | `lane_re`, `lane_adopt_re`, `receipts.*` (2), `claim_tags.inherited_re`, `claim_tags.superseded_re`, `question_owners_re`, `question_status_re`, `more_handoff_re` | none | none | none |
 
 So no helper site compiles the 9 outward classes with no flags: their goldens here describe a
@@ -314,17 +314,17 @@ secrets.pm:107 return [ @{ spec::secret_rules() }, @x ];
 settings.pm:1053 my @shipped = spec::has('prod_classes') ?
 settings.pm:1053-1056 my @shipped = spec::has('prod_classes') ? ... my $re = eval { qr/$c->{re}/ } or next;
 settings.pm:1056 my $re = eval { qr/$c->{re}/ } or next;
-skills/approvals.pm:282 my $re = skills::spec::regex_at('approval_re') or return undef;
-skills/approvals.pm:296 my $re = skills::spec::regex_at('approval_context_re') or
-skills/approvals.pm:475 for my $set ([ map { $_->{re} } @{ (eval {
-skills/approvals.pm:502 for my $k (@{ (eval { skills::spec::outward_classes() }) || []
-skills/approvals.pm:597 my $re = skills::spec::regex_at('standing_words_re') or return
-skills/approvals.pm:649 for my $c (@{ (eval { skills::spec::outward_classes() }) || []
-skills/approvals.pm:686 my $pre = skills::spec::regex_at('protected_branch_re');
-skills/approvals.pm:923 my $ro = skills::spec::regex_at('readonly_cmd_re');
-skills/core.pm:551 my $spec = eval { skills::spec::get('prod_classes') };
-skills/core.pm:556 my $re = eval { qr/$c->{re}/ } or next;
-skills/core.pm:600 fold_re => skills::spec::fold_line_re(), tag_re =>
+skills/approvals.pm:286 my $re = skills::spec::regex_at('approval_re') or return undef;
+skills/approvals.pm:300 my $re = skills::spec::regex_at('approval_context_re') or
+skills/approvals.pm:479 for my $set ([ map { $_->{re} } @{ (eval {
+skills/approvals.pm:506 for my $k (@{ (eval { skills::spec::outward_classes() }) || []
+skills/approvals.pm:601 my $re = skills::spec::regex_at('standing_words_re') or return
+skills/approvals.pm:656 for my $c (@{ (eval { skills::spec::outward_classes() }) || []
+skills/approvals.pm:693 my $pre = skills::spec::regex_at('protected_branch_re');
+skills/approvals.pm:1010 my $ro = skills::spec::regex_at('readonly_cmd_re');
+skills/core.pm:553 my $spec = eval { skills::spec::get('prod_classes') };
+skills/core.pm:558 my $re = eval { qr/$c->{re}/ } or next;
+skills/core.pm:602 fold_re => skills::spec::fold_line_re(), tag_re =>
 skills/export.pm:160 my ($mre, $sre) = (skills::spec::marker_re(),
 skills/jobs.pm:213 my $classes = eval { skills::spec::outward_classes() } || [];
 skills/jobs.pm:311 my $re = eval { qr/$e->{re}/ } or next;

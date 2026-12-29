@@ -172,6 +172,18 @@ sub last_prompt_epoch {
 # before it starts a new list; a numbered line indented more than the list's first item is part
 # of the current item (a sub-list). A list inside a code block is never the closing list.
 #
+# Words found (0.1.27): summaries name a target in their own way, so a short answer often stands
+# after a text that names none of the recorded targets. With `words => \@w`, $w[i] is set to the
+# class word of the row for a short quote not found by the rules above that is, by all the same row
+# rules, the owner's whole typed message, a whole dialog answer, or one whole numbered line whose
+# number the assistant text it answers has as an item (_words_item). Whether the words belong to the
+# recorded target is not known, so the caller lets them carry less (skills::approvals). Never for a
+# refusal word or a question back, a numbered reply with a refusal in it, or a quote that anywhere
+# answers a text that does name a target and fails the rules above there, or a typed answer with no
+# assistant text of this session before it (a yes to a question in copied history). Never when the
+# text it answers names merge requests and the target is another one (_other_mr), or when the words
+# with the target named stand in a row that does not count (a copy, before a claim, pasted).
+#
 # Quote sources (all four kept as built):
 # Q-1 code checks each quote against the user's own rows at all (O-3);
 # Q-2 a message that holds an approval line (`U-n: approval`) or a moved approval's re-ask item
@@ -891,6 +903,32 @@ sub _dialog_answers {
     return @out;
 }
 
+# _words_item(message, quote record, assistant text) -> 1 when one whole numbered line of the
+# message is the short quote, no line of the message refuses (a numbered one only when the quote
+# names its own number), and the assistant text has an item of that number: `109.`, `**109**:`,
+# `| 109 |`, `Q-109 ·` at the start of a line. An item whose line tells of other outward acts only
+# ("1. Delete feat/old?" for a push) is none.
+sub _words_item {
+    my ($msg, $q, $asst) = @_;
+    my @lines = split /\n/, $msg;
+    return 0 if grep { _fold($_) =~ $ITEM_NO && !(defined $q->{qnum} && $_ =~ $ITEM_RE) } @lines;
+    for my $l (@lines) {
+        next unless $l =~ $ITEM_RE;
+        my ($n, $body) = (0 + $1, $2 // '');
+        next unless _whole($body) eq $q->{wbody} && !(defined $q->{qnum} && $n != $q->{qnum});
+        next if _fold($body) =~ /$ITEM_NO|[?\x{ff1f}]\s*\z/;
+        while ($asst =~ /^([ \t|>*_#+-]*(?:Q-)?$n(?:\*\*|__)?[ \t]*[.):|\x{b7}\x{2013}\x{2014}].*)/mg) {
+            my $iv = _verbs($1);
+            return 1 if !%$iv || grep { $iv->{$_} } keys %{ $q->{averbs} };
+        }
+    }
+    return 0;
+}
+
+# _other_mr(quote record, text answered) -> 1 when the target is a merge request and the text names
+# others only (the caller saw that it does not name the target).
+sub _other_mr { my ($q, $t) = @_; return $q->{mr} && $t =~ /(?<![\w!])!\d|\b(?:MR|PR) ?#?\d/ ? 1 : 0 }
+
 sub quotes_found {
     my ($path, $asks, $sid, %o) = @_;
     my $since = $o{since};
@@ -930,6 +968,7 @@ sub quotes_found {
         my ($qn, $qb) = $qq =~ $ITEM_RE ? (0 + $1, $2 // '') : (undef, $qq);
         $q[$i]{qnum} = $qn;
         $q[$i]{wbody} = _whole($qb);
+        $q[$i]{mr} = grep { /\A(?:\S+ )?(?:MR|PR)? ?[!#]\d/ } @ids;
         $q[$i]{averbs} = _verbs($asks->[$i]{action});
     }
     my $origins = ref $o{origins} eq 'ARRAY' ? $o{origins} : undef;
@@ -943,7 +982,9 @@ sub quotes_found {
     # `start`: the session's own start when `since` is a successor's claim
     # (skills::core::quotes_found); rows before it are copies, rows after it and before `since`
     # come before the claim.
-    my $why = ref $o{why} eq 'ARRAY' ? $o{why} : undef;
+    my $why = ref $o{why} eq 'ARRAY' ? $o{why} : ref $o{words} eq 'ARRAY' ? [] : undef;
+    # `words`: see "Words found" above.
+    my (@words, @veto);
     my $start = defined $o{start} && !ref $o{start} && $o{start} =~ /\A[0-9]+(?:\.[0-9]+)?\z/ && $o{start} < $since ? $o{start} : $since;
     my @near;
     my $any_asst = '';
@@ -1049,7 +1090,10 @@ sub quotes_found {
                     next if $found[$i] || $q[$i]{quote} eq '';
                     if ($q[$i]{short}) {
                         next unless $fw eq $q[$i]{whole};
-                        next unless grep { $d->{ctx} =~ $_ } @{ $q[$i]{ids} };
+                        if (!grep { $d->{ctx} =~ $_ } @{ $q[$i]{ids} }) {
+                            $words[$i] //= 'dialog' unless $ft =~ /$ITEM_NO|[?\x{ff1f}]\s*\z/ || _other_mr($q[$i], $d->{ctx});
+                            next;
+                        }
                     } else {
                         next unless $ft =~ $q[$i]{re};
                     }
@@ -1081,11 +1125,19 @@ sub quotes_found {
         for my $i (0 .. $#q) {
             next if $found[$i] || $q[$i]{quote} eq '';
             if ($q[$i]{short}) {
-                next unless grep { $asst =~ $_ } @{ $q[$i]{ids} };
+                my $plain = $ft !~ $ITEM_RE && !defined $q[$i]{qnum};
+                if (!grep { $asst =~ $_ } @{ $q[$i]{ids} }) {
+                    $words[$i] //= $o if $asst =~ /\S/ && !_other_mr($q[$i], $asst) && ($plain ? $fw eq $q[$i]{whole} && $ft !~ /$ITEM_NO|[?\x{ff1f}]\s*\z/
+                        : $q[$i]{wbody} ne '' && _words_item($t, $q[$i], $asst));
+                    next;
+                }
                 # The whole message when neither it nor the quote is numbered, else one whole
                 # numbered line of it that answers the matching item.
-                if ($ft !~ $ITEM_RE && !defined $q[$i]{qnum}) { next unless $fw eq $q[$i]{whole} }
-                else { next unless $q[$i]{wbody} ne '' && _matching_item($t, $q[$i], $asst) }
+                if ($plain) { next unless $fw eq $q[$i]{whole} }
+                elsif ($q[$i]{wbody} eq '' || !_matching_item($t, $q[$i], $asst)) {
+                    $veto[$i] = 1 if _whole_or_item($t, $q[$i]);
+                    next;
+                }
             } else {
                 next unless $ft =~ $q[$i]{re};
             }
@@ -1095,6 +1147,7 @@ sub quotes_found {
         $asst = '';
     }
     close $fh;
+    @{ $o{words} } = map { $found[$_] || $veto[$_] || defined $near[$_] ? undef : $words[$_] } 0 .. $#q if ref $o{words} eq 'ARRAY';
     @$why = map { $found[$_] || $partial ? undef : $near[$_] } 0 .. $#q if $why;
     return [ map { $found[$_] ? 1 : $partial ? undef : 0 } 0 .. $#q ];
 }

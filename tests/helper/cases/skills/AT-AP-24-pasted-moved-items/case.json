@@ -95,7 +95,7 @@
      "^ADVISORY approval-quote line 12: U-4 goes to Open questions as Q-3, a re-ask; the message holding these words also holds an approval line or a re-ask item, so it was pasted and none of its words count$",
      "^ADVISORY approval-quote line 13: U-5 goes to Open questions as Q-4, a re-ask; the message holding these words also holds an approval line or a re-ask item, so it was pasted and none of its words count$",
      "^ADVISORY approval-quote line 15: U-7 goes to Open questions as Q-5, a re-ask; the message holding these words also holds an approval line or a re-ask item, so it was pasted and none of its words count$",
-     "^ADVISORY approval-quote line 16: U-8 goes to Open questions as Q-6, a re-ask; a quote under 4 words counts only as the user's whole message, or one line of a numbered reply, answering your message that names its target$",
+     "^ADVISORY approval-quote line 16: U-8 goes to Open questions as Q-6, a re-ask; a quote under 4 words counts only as the user's whole message, or one line of a numbered reply, answering your message that names its target; the name may be missing for an ordinary action, never for a gate, a force, a delete or a rewrite$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [

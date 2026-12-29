@@ -105,6 +105,7 @@ Age tier from `date`: **T1** <24 h; **T2** 1–7 days, any T1 drift, or Acuity `
 - `Driver now`: the handoff session's driver, measured now;
 - live sessions on this checkout (pid with matching start time);
 - `Approvals (checked)`: approvals whose quote code found in the user's messages (handoff: frontmatter; summary: this session's transcript);
+- `(checked words only; …)`: check its target first or ask;
 - `Approvals (context only, re-ask)`: approvals that do not carry: a line changed since publish, or one written as context. Re-ask each before acting on it.
 
 These facts win over the handoff's state claims.

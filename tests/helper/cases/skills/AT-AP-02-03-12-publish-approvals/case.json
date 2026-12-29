@@ -123,7 +123,7 @@
     "exit": 3,
     "stdout_has": [
      "^LINT time-format line 29$",
-     "^  why: only the user's own words approve: a quote under 4 words must be their whole message or one numbered line, answering your message that names its target · fix: none needed: ",
+     "^  why: only the user's own words approve: a quote under 4 words must be their whole message, answer or numbered line, for a gate one to a message naming its target · fix: none needed: ",
      "^ADVISORY approval-quote line 12: U-4 goes to Open questions as Q-1, a re-ask; ",
      "^ADVISORY approval-quote line 13: U-5 goes to Open questions as Q-2, a re-ask; ",
      "^ADVISORY approval-quote line 14: U-6 goes to Open questions as Q-3, a re-ask; ",

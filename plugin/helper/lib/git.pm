@@ -160,11 +160,12 @@ sub measure {
 # Reading command lines (0.1.27), for approvals (skills/approvals.pm) and the watcher
 # (watch/rows.pm). Nothing here runs git.
 
-# words(text) -> ([word, ...], ...): the commands of a shell line, split at `&&`, `||`, `;`, `|`,
-# `&` and a line break, each as its words without quotes, backslashes and redirects. An apostrophe
-# between letters and a quote that is never closed are plain characters, so prose reads too.
+# words(text [, shell]) -> ([word, ...], ...): the commands of a shell line, split at `&&`, `||`, `;`, `|`,
+# `&` and a line break, each as its words without quotes, backslashes and redirects. A quote that
+# is never closed is a plain character and so, but in a real command (`shell`), is an apostrophe
+# between letters, so prose reads too.
 sub words {
-    my ($text) = @_;
+    my ($text, $shell) = @_;
     my $s = $text // '';
     my (@seg, @w, $cur);
     my $word = sub { push @w, $cur if defined $cur; undef $cur };
@@ -172,7 +173,7 @@ sub words {
     while (1) {
         if ($s =~ /\G\\\n/gc) { next }
         elsif ($s =~ /\G\\(.)/gcs) { $cur .= $1 }
-        elsif ($s =~ /\G(?<=[A-Za-z])'(?=[A-Za-z])/gc) { $cur .= "'" }
+        elsif (!$shell && $s =~ /\G(?<=[A-Za-z])'(?=[A-Za-z])/gc) { $cur .= "'" }
         elsif ($s =~ /\G'([^']*)'/gc) { $cur .= $1 }
         elsif ($s =~ /\G"((?:[^"\\]|\\.)*)"/gcs) { $cur .= $1 =~ s/\\(["\\\$`])/$1/gr }
         elsif (!defined $cur && $s =~ /\G(?:[0-9]*[<>]&[0-9-]|(?:[0-9]+|&)?[<>]+[ \t]*[^\s;&|<>]+)/gc) { next }
@@ -190,60 +191,85 @@ my %PUSH_PLAIN = map { $_ => 1 } qw(-u --set-upstream -v --verbose -q --quiet --
     -n --dry-run --atomic);
 our $REMOTE = qr/(?:origin|upstream|fork|github|gitlab)/;
 
-# plain_push(words of one command) -> the branch an ordinary push goes to ('' when the command
-# names none: no refspec, or HEAD), else undef. Ordinary is `git [-C <dir>] push [plain options]
-# [<remote> [<branch> | <src>:<dst>]]`: any other option, remote name or character, a second
-# refspec, a tag, a `+` or an empty source is not.
+# plain_push(words of one command) -> {remote, to => [branch or tag, ...]} for an ordinary push,
+# else undef. Ordinary is `git push [plain options] [<remote> [<name> | <src>:<dst>]...]`: any other
+# option (`-C` too: the directory names another repository), remote name or character, a `+` or an
+# empty source is not. `to` is empty when the command names no branch (no refspec, or HEAD).
 sub plain_push {
     my @w = @_;
-    return undef unless @w && shift(@w) eq 'git';
-    splice @w, 0, 2 if @w > 2 && $w[0] eq '-C';
-    return undef unless @w && shift(@w) eq 'push';
+    return undef unless @w >= 2 && shift(@w) eq 'git' && shift(@w) eq 'push';
     @w = grep { !$PUSH_PLAIN{$_} } @w;
-    return undef if @w > 2 || (@w && $w[0] !~ /\A(?:$REMOTE|\.)\z/);
-    return '' if @w < 2 || $w[1] =~ /\A(?:HEAD|\@)\z/;
-    return undef unless $w[1] =~ m{\A(?:[A-Za-z0-9_@][A-Za-z0-9_./~^@-]*:)?(?:refs/heads/)?([A-Za-z0-9_][A-Za-z0-9_./-]*)\z};
-    my $to = $1;
-    return $w[1] =~ m{refs/(?!heads/)} || $to eq 'HEAD' ? undef : $to;
+    my $remote = shift @w;
+    return undef if defined $remote && $remote !~ /\A(?:$REMOTE|\.)\z/;
+    my @to;
+    for my $x (@w) {
+        next if @w == 1 && $x =~ /\A(?:HEAD|\@)\z/;
+        return undef unless $x =~ m{\A(?:[A-Za-z0-9_@][A-Za-z0-9_./~^@-]*:)?(?:refs/heads/)?([A-Za-z0-9_][A-Za-z0-9_./-]*)\z};
+        my $to = $1;
+        return undef if $x =~ m{refs/(?!heads/)} || $to eq 'HEAD';
+        push @to, $to;
+    }
+    return { remote => $remote, to => \@to };
 }
 
-# plain_pushes(command) -> [branch, ...] when every push in a shell line is ordinary and names its
-# branch, else undef. The word "push" anywhere else in the line (a second shell, a commit message)
-# leaves it unknown: undef.
+# plain_pushes(command, cwd) -> ["remote/branch", ...] when every push in a shell line is ordinary
+# and names its branch, else undef. Undef too when the line could push somewhere else than it
+# says: it changes the directory (but to `cwd`, where it runs), a remote, git's configuration or
+# environment, or runs text this cannot read; or when the word "push" stands anywhere else in its
+# parsed words (a second shell, a commit message).
 sub plain_pushes {
-    my ($cmd) = @_;
-    my @to;
-    for my $w (words($cmd)) {
+    my ($cmd, $cwd) = @_;
+    my (@to, $n, $words);
+    for my $w (words($cmd, 1)) {
+        for my $x (@$w) { my $k = () = $x =~ /push/gi; $words += $k }
         my @c = @$w;
-        shift @c while @c && $c[0] =~ /\A(?:rtk|proxy|command|time|nice|timeout|-[nk]|[0-9]+[smh]?)\z/;
-        my $b = plain_push(@c);
-        push @to, $b if defined $b && $b ne '';
+        shift @c while @c && $c[0] =~ /\A(?:rtk|proxy|command|builtin|time|nice|timeout|[({]|-[nk]|[0-9]+[smh]?)\z/;
+        next unless @c;
+        return undef if grep { /\A(?:export |\W*)?GIT_\w+=|\.git\/|\.gitconfig/ } @c;
+        return undef if $c[0] =~ /\A[({]?(?:pushd|popd|chdir|eval|source|\.|\$.*)\z/;
+        return undef if $c[0] =~ /\A[({]?cd\z/ && !(@c == 2 && defined $cwd && $cwd ne '' && $c[1] =~ s{(?<=.)/+\z}{}r eq $cwd =~ s{(?<=.)/+\z}{}r);
+        return undef if $c[0] eq 'git' && @c > 1 && $c[1] =~ /\A(?:remote|config)\z/;
+        my $p = plain_push(@c) or next;
+        next unless @{ $p->{to} };
+        $n++;
+        push @to, map { ($p->{remote} // 'origin') . "/$_" } @{ $p->{to} };
     }
-    my $n = () = ($cmd // '') =~ /push/gi;
-    return @to && $n == @to ? \@to : undef;
+    return $n && $n == $words ? \@to : undef;
 }
 
 # risky(text) -> the id of a command in an action line that always asks again, else undef: a
 # force-push, a branch or tag delete, `rm -r`, a push of every branch, filter-repo or
 # filter-branch. Only a command counts: `git`, `gh`, `glab` or `rm` where a command can stand (or
-# a `push` with nothing but options and refs), up to a "not" or an "and". Prose about such an act
-# ("push the force-refresh fix", "remove the rm -rf call") is none.
-my $NOT = qr/\A(?:no|not|never|without|don't|avoid)\z/i;
-my $BEFORE = qr/\A(?:sudo|nohup|time|command|exec|env|xargs|-exec|rtk|\w+=.*|[0-9]+[smh]?|and|then|run|via|using|by|with|-|—|.*[:,])\z/is;
+# a `push` with nothing but options and refs), and `git` with a remote or a name with a slash
+# among its words wherever it stands; in parentheses and in the quoted text a shell or ssh runs
+# too. It ends at a "not" or an "and", and a "not" in the clause before it takes it back. Prose
+# about such an act ("push the force-refresh fix", "remove the rm -rf call") is none.
+my $NOT = qr/\A\W*(?:no|not|never|without|don't|avoid)\W*\z/i;
+my $BEFORE = qr/\A(?:sudo|nohup|time|command|exec|env|xargs|-exec|rtk|\w+=.*|[0-9]+[smh]?|and|then|run:?|via|using|by|with|-|—|.*,)\z/is;
 sub risky {
     my ($text) = @_;
     for my $w (words($text)) {
         my @c = map { s/\A[`"'(\$]+//r =~ s/[`"',.;)]+\z//r } @$w;
+        my ($not, $shell) = (0, 0);
         for my $i (0 .. $#c) {
-            last if $c[$i] =~ $NOT;
-            next if $i && $w->[$i - 1] !~ $BEFORE;
-            my @a;
-            for my $x (@c[$i + 1 .. $#c]) {
-                last if $x =~ $NOT || $x =~ /\A(?:and|then|but)\z/i;
-                push @a, $x;
+            $not = 0 if $w->[$i] =~ /\A\(/;
+            $not = 1 if $c[$i] =~ $NOT;
+            if ($shell && $w->[$i] =~ /\s/) { my $r = risky($w->[$i]); return $r if defined $r }
+            $shell = 1 if $c[$i] =~ m{\A(?:\S*/)?(?:sh|bash|zsh|dash|ksh|ssh|eval|su)\z};
+            if (!$not) {
+                my @a;
+                for my $k ($i + 1 .. $#c) {
+                    last if $c[$k] =~ $NOT || $c[$k] =~ /\A(?:and|then|but)\z/i;
+                    push @a, $c[$k];
+                    last if $w->[$k] =~ /\)\z/;
+                }
+                my $cmd = lc($c[$i] =~ s{\A.*/}{}sr);
+                my $at = !$i || $w->[$i - 1] =~ $BEFORE || $w->[$i] =~ /\A\(/
+                    || ($cmd eq 'git' && grep { m{\A(?:$REMOTE\z|[^-/]\S*/\S)} } @a);
+                my $r = $at ? _risky($cmd, @a) : undef;
+                return $r if defined $r;
             }
-            my $r = _risky(lc($c[$i] =~ s{\A.*/}{}sr), @a);
-            return $r if defined $r;
+            $not = 0 if $w->[$i] =~ /[,:;.)]\z/;
         }
     }
     return undef;

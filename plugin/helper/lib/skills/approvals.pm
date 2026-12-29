@@ -61,7 +61,11 @@ package skills::approvals;
 #         item: a quote under 4 words is the whole message, or one whole numbered line of it that
 #         answers the one item of the closing list naming a target, or, when no numbered item of
 #         the assistant text names one, itself holds an outward verb of the action or a target
-#         (see transcript.pm "Matching item"); count and log
+#         (see transcript.pm "Matching item"); words found (0.1.27): a short quote that is the
+#         owner's whole message, numbered line or dialog answer, with no target named near it
+#         (transcript.pm "Words found"), carries an action that is no gate and tells of no force,
+#         delete, rewrite or publish (`loose` of classes), on a line of its own that tells the
+#         session to compare the target first; count and log
 #         origin: only the owner's own typing holds the user's words (transcript::person_input,
 #         0.1.19: never another session's relayed message or notice, a notification, a row with
 #         an SDK marker or an unknown origin, whatever origin it carries; the owner's prompts
@@ -252,7 +256,7 @@ my $STATE_WORDS = qr/·[ \t]*(?:once|standing)\b|\bnot yet used\b|\bused[ \t]+[0
 # nothing count as none. A line without targets is read with its action alone and keeps every
 # gate: classes reads the action, a push that names no branch is protected-push (P-2), and so is
 # a local merge that names no branch it merges into (classes).
-my $LOOSE_RE = qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\((?:[^()"]|"[^"]*")*\))?[ \t]+—[ \t]+(?:action[ \t]+)?((?:(?!\bU-[0-9]+:?[ \t]+approval\b|·[ \t]+targets\b).)+?)(?:[ \t]+·[ \t]+targets[ \t]+((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)+?))?[ \t]+·[ \t]+(?:(once|standing(?:[ \t]*\([^)]*\))?)[ \t]+·[ \t]+)?(not yet used|used\b)/;
+my $LOOSE_RE = qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\((?:[^()"]|"[^"]*")*\))?[ \t]+—[ \t]+(?:action:?[ \t]+){0,2}((?:(?!\bU-[0-9]+:?[ \t]+approval\b|·[ \t]+targets?\b).)+?)(?:[ \t]+·[ \t]+targets?:?[ \t]+((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)+?))?[ \t]+·[ \t]+(?:(once|standing(?:[ \t]*\([^)]*\))?)[ \t]+·[ \t]+)?(not yet used|used\b)/;
 my $LOOSE_ANY_RE = qr/\bU-([0-9]+):?[ \t]+approval[ \t]+"/;
 
 # _names_something(text) -> 1 when an action or targets text names something: a letter or a digit
@@ -631,7 +635,8 @@ sub section_lines {
     return \%in;
 }
 
-# classes(entry [, cwd]) -> {outward => [class ids], gate => gate id | undef, to => branch | undef}
+# classes(entry [, cwd]) -> {outward => [class ids], gate => gate id | undef, to => ["remote/branch"...] | undef,
+# loose => 0|1}
 # The outward ids are the class patterns' hits on the action and targets, else the plain
 # words' ($ACTION_WORDS). The gate is read from both ("git push origin
 # feat/x and deploy" names a deploy although a class pattern matched the push). A push, or a
@@ -641,7 +646,9 @@ sub section_lines {
 # refspec and a name after its remote prefix (`fork/main`) counted. Settled as built
 # (see the header): P-1 to P-4; what names a branch for P-2:
 # _push_named. 0.1.27: an ordinary push or merge to a shipped name (_ordinary) is no gate; `to` is
-# the shipped branch such a push goes to, for the watcher.
+# the shipped branches such a push goes to, for the watcher. `loose`: the action tells of a
+# force, a delete, a rewrite, a publish or an HTTP write, though no gate reads them; words found
+# alone never carry these. An action _ordinary takes is not.
 sub classes {
     my ($e, $cwd) = @_;
     my $text = "$e->{action} · $e->{targets_text}";
@@ -680,8 +687,8 @@ sub classes {
     }
     my $merge = $e->{action} =~ /\bmerge\b/i && !$any{'mr-write'};
     # A merge request's merge counts for the user's own list only (0.1.27).
-    my $mr = $e->{action} =~ /\b(?:merg(?:e|es|ing)|land|accept|squash)\b/i;
-    my $to;
+    my $mr = $e->{action} =~ /\b(?:merg(?:e|es|ing)|land)\b|\b(?:accept|squash)\b.*(?:\b(?:MR|PR|branch|merge request|pull request)\b|![0-9])/i;
+    my ($to, $plain);
     if (!defined $gate && ($any{push} || $merge || $mr)) {
         my $pre = skills::spec::regex_at('protected_branch_re');
         my $pb = skills::core::protected();
@@ -712,7 +719,8 @@ sub classes {
         if (!defined $gate && ($any{push} || $merge)) {
             my $is = sub { ($pre && lc($_[0]) =~ $pre) || $def{ $_[0] } };
             my $o = $shipped ? _ordinary($e, $cwd, $is) : undef;
-            $to = $o->{to} if $o && $o->{push} && $is->($o->{to});
+            $plain = 1 if $o;
+            $to = [ map { "$o->{remote}/$_" } grep { $is->($_) } @{ $o->{to} } ] if $o && $o->{push};
             $gate = 'protected-push' if $shipped ? !$o : $any{push} && $PUSH_UNNAMED_IS_GATE && !_push_named($e, $cwd);
         }
         # 0.1.19: a summary line without targets names its branches only in the action, so a local
@@ -720,87 +728,166 @@ sub classes {
         # protected branch unseen: fail closed.
         $gate = 'protected-push' if !defined $gate && !$shipped && $merge && !@{ $e->{targets} || [] } && !_merge_into_named($e->{action}, $cwd);
     }
-    return { outward => \@ids, gate => $gate, prod => $prod, to => $to };
+    my $act = $e->{action} =~ s/\bsquash[- ]merge|--squash\b|\bsquash(?= (?:MR|PR|!))//gir;
+    my $bad = qr/\A(?:force-push|history-rewrite|recursive-delete|publish|http-write)\z/;
+    my $loose = !$plain && (grep({ $_->[0] =~ $bad && $act =~ $_->[1] } @ACTION_WORDS)
+        || grep({ $_->{class} =~ $bad && $act =~ $_->{re} } @{ (eval { skills::spec::outward_classes() }) || [] })
+        || $act =~ /\b(?:forc(?:e|ed|ing|ibly)|remov(?:e|es|ing)|prun(?:e|ing)|overwrit(?:e|es|ing)|clean|discard|eras(?:e|ing)|kill|purg(?:e|ing)|destroy|reset|revert|get(?:ting)? rid)\b/i);
+    return { outward => \@ids, gate => $gate, prod => $prod, to => $to, loose => $loose ? 1 : 0 };
 }
 
 # The grammar of an ordinary push or merge (_ordinary), an allow list: a word outside it asks. A
 # list of bad wordings never closes (0.1.27 review).
 my $NAME = qr{[A-Za-z0-9_][A-Za-z0-9_./-]*};
 my $SHA = qr/[0-9a-f]{7,40}/;
-my $BRANCH = qr{(?:the )?(?:branch )?(?:refs/heads/)?($NAME)(?: branch)?};
+my $RM = qr/(?i:origin|upstream|fork|github|gitlab)/;
+my $TAG = qr/v?[0-9]+(?:\.[0-9A-Za-z-]+)+|vX\.Y\.Z/;
+my $HEADS = qr{(?:the )?(?:local )?(?:branch )?(?:refs/heads/)?};
+my $BRANCH = qr{$HEADS$NAME(?: branch)?};
+my $BRANCHES = qr{$BRANCH(?:(?:, and | and |, )$BRANCH)*};
 # What may follow the action: a condition, the order of a train, "fast-forward only", "no force".
-my $CHECKS = qr{(?:(?:the|its|their|all|both|each) )*(?:(?:full|final) )?(?:CI|tests?|checks?|pipelines?|suites?|gates?|reviews?|builds?)(?: (?:is|are|has|have))?(?: (?:green|pass(?:es|ed)?|done|succeed(?:s|ed)?|finish(?:es|ed)?))?}i;
-my $WHEN = qr/(?:once|when|after) $CHECKS(?: and $CHECKS)*/i;
+my $CHECKS = qr{(?:(?:the|its|their|all|both|each) )*(?:(?:full|final|release) )?(?:CI|tests?|checks?|pipelines?|suites?|gates?|reviews?|builds?)(?: (?:is|are|has|have))?(?: (?:green|pass(?:es|ed)?|done|succeed(?:s|ed)?|finish(?:es|ed)?))?}i;
+my $WHEN = qr/(?:once|when|after|if) $CHECKS(?: and $CHECKS)*/i;
 my $NOFORCE = qr/(?:no|never|not|without|do not|don't)(?: an?)?(?: use)? (?:force(?:[- ]push)?|--force)/i;
 my $KEEP = qr/(?:and )?(?:keep the|(?:do not|don't) delete the|without deleting the)(?: source)? branch/i;
-my $AFTER = qr/(?:$WHEN|$NOFORCE|$KEEP|(?:as a )?(?:fast-forward|ff)(?:[ -]only)?|in (?:(?:the|that|this|train|merge|listed|given) )*order|locally|now|directly|as is|as it is)/i;
+my $FF = qr/(?:as a )?(?:fast-forward|ff)(?:[ -]only)?/i;
+my $AFTER = qr/(?:$WHEN|$NOFORCE|$KEEP|$FF|in (?:(?:the|that|this|train|merge|listed|given) )*order|in this repo(?:sitory)?|without asking(?: again)?|any time|[0-9]+ commits?|locally|now|directly|as is|as it is)/i;
 # What is pushed, beside a commit or a branch name.
-my $WORK = qr/(?:(?:the|these|this|my|our|both|all) )*(?:(?:[0-9]+|one|two|three|four|five|last|latest|new|local|current|reviewed|approved|tested|finished|remaining) )*(?:commits?|changes?|work|fix(?:es)?|merges?|results?|branch|it|them)(?: $SHA(?:(?:,| and|, and) $SHA)*)?/i;
+my $WORK = qr/(?:(?:the|these|this|my|our|both|all|an?|any) )*(?:(?:[0-9]+|one|two|three|four|five|last|latest|new|local|current|reviewed|approved|tested|finished|remaining|gated|ready|release|docs|changelog|readme|merge) )*(?:commits?|changes?|updates?|work|fix(?:es)?|merges?|results?|versions?|release|branch|it|them)(?: $TAG| $SHA(?:(?:,| and|, and) $SHA)*)?/i;
 # How a merge begins, and the words of what is merged, beside merge request ids, commits and
 # branch names.
-my $VERB = qr/(?:(?:squash|ff|fast-forward)[- ])?merge|ff|fast-forward/i;
-my $PART = qr/\A(?:[!#]?[0-9]+|$SHA|MRs?|PRs?|merge|pull|requests?|the|this|these|both|approved|reviewed|green|tested|train|of|and|then|branch|commits?|it|them|HEAD)\z/i;
-my $STATE = qr/ (?:@ (?:(?:head|tip) )?(?:$SHA|[0-9a-f]{4,6}|[a-z]|new|head|tip|HEAD)|at (?:the|its|their) heads?(?: that pass(?:es)? review)?)/;
-my %REPO_WORD;
+my $MERGE = qr/(?:(?:squash|ff|fast-forward)[- ])?merge/i;
+my $PART = qr/\A(?:MRs?|PRs?|merge|pull|requests?|the|this|these|both|approved|reviewed|green|tested|train|of|and|then|branch|commits?|it|them|HEAD)\z/i;
+my $MR = qr/(?:(?:MR|PR|merge request|pull request) [!#]?|[!#])/;
+my $OPEN_MR = qr/(?:,| and)(?: then)? (?:open|create) (?:an?|the)(?: draft)? (?:MR|PR|merge request|pull request)(?: (?:(?:in)?to|against|for) $NAME)?/;
+my $STATE = qr/(?: \@ (?:(?:the|current|local|head|tip) )*(?:$SHA|[0-9a-f]{4,6}|[a-z]|new|head|tip|HEAD)(?: (?:->|→|to) $SHA)?| at (?:the|its|their) heads?(?: that pass(?:es)? review)?| \((?:tip |head )?$SHA\))(?: \(local\))?/;
+my %REPO;
 
-# _ordinary(entry, cwd, is) -> {to => branch, push => 0|1} when the whole action is one ordinary
-# push or merge and the branch it goes to is one the targets name, else undef; `is` tells a shipped
-# protected name. In words: "push [<commits | branch>] to [<remote>/]<branch>", "push <branch> [to
-# <remote>]", "merge | squash-merge | fast-forward <ids, commits or branches> into <branch> [and
-# push it]"; as a command: git::plain_push. A push of a branch may add "and open an MR into
-# <branch>". The branch may follow the name of this repository ("into web main"). An action that
-# names no branch ("push", "git push") goes to the one branch the targets name.
+# _repo(cwd) -> {word => qr, slug => {owner/repo => remote}}: what names this repository in a line,
+# its folder's name or the last part of it (`loyal-web`, `web`), and the owner/repo of each remote's
+# URL, lower-cased.
+sub _repo {
+    my ($cwd) = @_;
+    return $REPO{ $cwd // '' } //= do {
+        my $r = defined $cwd ? eval { skills::gitfacts::where($cwd)->{repo} } : undef;
+        my @w = grep { defined && length } $r, ($r // '') =~ /-([^-]+)\z/;
+        my %slug;
+        my $u = defined $cwd ? eval { skills::gitfacts::git($cwd, 'config', '--get-regexp', '^remote\..*\.url$') } : undef;
+        for my $l (split /\n/, ref $u eq 'HASH' && $u->{rc} == 0 ? $u->{out} // '' : '') {
+            $slug{ lc $2 } //= $1 if $l =~ m{\Aremote\.($git::REMOTE)\.url \S*?[:/]([^/:\s]+/[^/:\s]+?)(?:\.git)?/?\z};
+        }
+        { word => (@w ? qr/(?:(?:${\ join '|', map { quotemeta } @w }) )?/ : qr/(?:)/), slug => \%slug };
+    };
+}
+
+# _ordinary(entry, cwd, is) -> {to => [branch...], remote, push => 0|1} when the whole action is one
+# ordinary push or merge and each branch it goes to is one the targets name, else undef; `is` tells
+# a shipped protected name. In words: "push [<commits | branch>] to [<remote>/]<branch>", "push
+# <branch>[ and <branch>] [to <remote>]", "merge | squash-merge | fast-forward <ids, commits or
+# branches> into <branch> [and push it]"; as a command: git::plain_push, more than one with `&&`. A
+# push of a named branch may add "and open an MR into <branch>". A push may add a tag or a release
+# ("push, tag, release", "push main and tag v1.2.0") when a target names the tag, or the pattern
+# vX.Y.Z. The branch may follow the name of this repository ("into web main"), and its owner/repo
+# stands for the remote. An action that names no branch ("push", "git push") goes to the one branch
+# the targets name. A remote, a merge request's id or its target branch that the action and the
+# targets both name must be the same.
 sub _ordinary {
     my ($e, $cwd, $is) = @_;
-    my ($act, $tgt) = map { _plain_words($_) } $e->{action}, $e->{targets_text};
     $cwd //= skills::util::cwd();
-    my $repo = $REPO_WORD{ $cwd // '' } //= do {
-        my $r = defined $cwd ? eval { skills::gitfacts::where($cwd)->{repo} } : undef;
-        defined $r && $r ne '' ? qr/(?:\Q$r\E )?/ : qr/(?:)/;
-    };
-    # The targets: each a branch or a merge request at its state, and nothing else.
-    $tgt =~ s/ \($AFTER(?:, $AFTER)*\)//g;
-    my (%t, $mr);
+    my $repo = _repo($cwd);
+    my $W = $repo->{word};
+    my ($act, $tgt) = map {
+        my $x = _plain_words($_);
+        $x =~ s{(?<![^ ])(?:git(?:hub|lab)\.com/)?([\w.-]+/[\w.-]+)(?![^ ,])}{$repo->{slug}{ lc $1 } // $1}ge if $x !~ /\Agit /;
+        $x;
+    } $e->{action}, $e->{targets_text};
+    # Targets written behind the action without their label.
+    $tgt = $1 if $tgt eq '' && $act =~ s/ · (.+)\z//;
+    # The targets: each a branch, a merge request, a tag or a remote, at its state, and nothing else.
+    $tgt =~ s/ \($AFTER(?:, $AFTER)*\)| $FF(?=,|\z)//g;
+    my (%t, @mr, %tag, $trem);
     for my $t (split /, /, $tgt) {
-        if ($t =~ /\A$repo(?:(?:MR|PR|merge request|pull request) [!#]?|[!#])[0-9]+(?: into $NAME)?$STATE?\z/ || $t =~ /\A(?:MR|PR) (?:in)?to $NAME(?: \@ new)?\z/) { $mr = 1 }
-        elsif ($t =~ m{\A(?:branch )?$repo(?:$git::REMOTE/)?($NAME)(?: \($git::REMOTE\))?(?: from $NAME)?$STATE?(?: \(base $NAME$STATE?\))?\z}) { $t{$1} = 1 }
+        if ($t =~ /\A$W$MR([0-9]+)(?: into ($NAME))?$STATE?\z/) { push @mr, [ $1, $2 ] }
+        elsif ($t =~ /\A(?:MR|PR) (?:in)?to $NAME(?: \@ new)?\z/) { push @mr, [] }
+        elsif ($t =~ /\Atags? ($TAG)$STATE?\z/) { $tag{$1} = 1 }
+        elsif ($t =~ /\A(?:remote|repo) ($RM)\z/) { $trem = lc $1 }
+        elsif ($t =~ m{\A(?:branch )?$W(?:($RM)[/ ])?($NAME)(?: \(($RM)\))?(?: from $NAME)?$STATE?(?: \(base $NAME$STATE?\))?\z}) { $t{$2} = lc($1 // $3 // '') }
         else { return undef }
     }
     1 while $act =~ s/[,;]? \(?$AFTER\)?\z//;
-    my ($to, $push, $from);
+    my ($push, $from, @to, @rem, @tags);
     if ($act =~ /\Agit /) {
         # A quote, an escape or a variable stays in a word here, so plain_push refuses it.
-        $to = git::plain_push(split / /, $act);
+        my @c = split / && /, $act;
+        for my $c (@c) {
+            my $p = git::plain_push(split / /, $c) or return undef;
+            return undef if @c > 1 && !@{ $p->{to} };
+            push @rem, $p->{remote};
+            push @{ $_ =~ /\A$TAG\z/ && !exists $t{$_} ? \@tags : \@to }, $_ for @{ $p->{to} };
+        }
+        return undef if @tags && !@to;
         $push = 1;
     }
+    elsif ($act =~ s/\A(?:commit(?: $WORK)?(?:,| and)(?: then)? )?push\b//i) {
+        $push = 1;
+        push @tags, '' if $act =~ s/\A(?:(?:, and |, | and |\/)(?:tag|release))+(?= |\z)//;
+        push @tags, $1 // '' if $act =~ s/(?:, and|,| and)(?: then)?(?: push)?(?: the)? tag(?: it| ($TAG))?(?:(?:, and|,| and) release(?: it)?)?\z//;
+        my $mr = $act =~ s/$OPEN_MR\z//;
+        my $place = qr{$W(?:($RM) )?($BRANCHES)(?: (?:on|at) ($RM))?};
+        my $list;
+        if ($act =~ /\A(?: $WORK)?(?: to ($RM))?\z/) { push @rem, $1; return undef if $mr }
+        elsif ($act =~ /\A(?: (?:$WORK|(?:commit )?$SHA))? to $place\z/) { $list = $2; push @rem, $1, $3 }
+        elsif ($act =~ /\A (?:($RM) )?($BRANCHES)(?: to ($RM))?\z/) { $list = $2; push @rem, $1, $3 }
+        elsif ($act =~ /\A $HEADS($NAME)(?: branch)? to $place\z/) {
+            ($from, $list) = ($1, $3);
+            push @rem, $2, $4;
+            return undef if $from ne 'HEAD' && $from =~ $PART;
+        }
+        else { return undef }
+        @to = split /, and | and |, /, $list if defined $list;
+    }
     else {
-        my $into = qr{$repo(?:$git::REMOTE[/ ])?$BRANCH(?: (?:on|at) $git::REMOTE)?};
-        if ($act =~ s/\A(?:commit(?: it| them| the changes)?(?:,| and)(?: then)? )?push\b//i) {
-            $act =~ s/(?:,| and)(?: then)? (?:open|create) (?:an?|the)(?: draft)? (?:MR|PR|merge request|pull request)(?: (?:(?:in)?to|against|for) $NAME)?\z//;
-            $push = 1;
-            if ($act =~ /\A(?: $WORK)?(?: to $git::REMOTE)?\z/) { $to = '' }
-            elsif ($act =~ /\A(?: (?:$WORK|(?:commit )?$SHA))? to $into\z/) { $to = $1 }
-            elsif ($act =~ /\A (?:$git::REMOTE )?$BRANCH(?: to $git::REMOTE)?\z/) { $to = $1 }
-            elsif ($act =~ /\A $BRANCH to $into\z/ && ($1 eq 'HEAD' || $1 !~ $PART)) { ($from, $to) = ($act =~ /\A $BRANCH to $into\z/) }
-        }
-        else {
-            # The branch merged into is pushed too when the line says so.
-            my $p;
-            if ($act =~ s/(?:,| and)(?: then)? push(?:(?: to)? (it|$NAME))?(?: to $git::REMOTE)?\z//) { ($push, $p) = (1, $1) }
-            if ($act =~ /\A$VERB(?: (.+?))? into $into\z/) { ($from, $to) = ($1, $2) }
-            elsif ($act =~ /\A(?:ff|fast-forward) $BRANCH(?: to ($NAME))?\z/i) { ($to, $from) = ($1, $2) }
-            return undef if defined $p && defined $to && $p ne $to && $p !~ /\A(?:it|$git::REMOTE)\z/;
-        }
+        # The branch merged into is pushed too when the line says so.
+        my $p;
+        if ($act =~ s{(?:,| and)(?: then)? push(?: it)?(?: to)?(?: (?:($RM)(?:[ /]|\z))?($NAME)?)?(?: to ($RM))?\z}{}) { ($push, $p) = (1, $2); push @rem, $1, $3 }
+        $act =~ s/ --(?:no-ff|ff-only|squash)\z//;
+        my $to;
+        if ($act =~ /\A(?:$MERGE(?: (.+?))? (?:in)?to|(?:ff|fast-forward) (.+?) into) $W(?:($RM) )?($BRANCH)\z/i) { ($from, $to) = ($1 // $2, $4); push @rem, $3 }
+        elsif ($act =~ /\A(?:ff|fast-forward) ($BRANCH)(?: to ($NAME))?\z/i) { ($to, $from) = ($1, $2) }
+        else { return undef }
+        @to = ($to);
+        $to =~ s{\A$HEADS(?:$RM/)?}{};
+        return undef if defined $p && $p ne $to =~ s/ branch\z//r;
     }
-    return undef unless defined $to;
+    for my $b (@to) {
+        next if $act =~ /\Agit /;
+        $b =~ s/\A$HEADS|(?<=.) branch\z//g;
+        if ($b =~ s{\A($RM)/}{}) { push @rem, $1 }
+        # "heroku/main": an unknown remote, unless it is a branch here.
+        elsif ($b =~ m{\A[^/]+/(.+)\z} && $is->($1) && !_ref_names($cwd)->{$b}) { return undef }
+    }
+    # What is merged: ids the targets hold when they hold any, and names of branches or commits.
+    my $named = 0;
     for my $w (split /, | (?:->|→) | /, ($from // '') =~ s/[()]|:(?= )//gr) {
-        return undef unless $w =~ $PART || $t{$w} || $is->($w) || _branch_word($w, $cwd);
+        next if $w =~ $PART;
+        if ($w =~ /\A[!#]?([0-9]{1,6})\z/) { my $n = $1; return undef if @mr && !grep { defined $_->[0] && $_->[0] == $n } @mr; next }
+        return undef unless $w =~ /\A$SHA\z/ || exists $t{$w} || $is->($w) || _branch_word($w, $cwd);
+        # Targets that name another branch beside the one it goes to name the source.
+        return undef if keys %t > 1 && $w !~ /\A$SHA\z/ && !exists $t{ $w =~ s{\A$RM/}{}r };
+        $named = 1;
     }
-    if ($to eq '') { return undef unless keys %t == 1; ($to) = keys %t }
+    if (!@to) { return undef unless keys %t == 1; @to = keys %t }
     # A train of merge requests names the branch it goes into in the action alone; so does a line
     # with no targets.
-    return undef unless $t{$to} || (!%t && !($push && $mr) && ($is->($to) || _branch_word($to, $cwd)));
-    return { to => $to, push => $push ? 1 : 0 };
+    return undef if grep { !exists $t{$_} } @to
+        and %t || @to > 1 || (@mr && ($push || $named)) || !($is->($to[0]) || _branch_word($to[0], $cwd));
+    return undef if !$push && grep { defined $_->[1] && $_->[1] ne $to[0] } @mr;
+    # A tag is pushed beside the branch only when a target names it.
+    return undef if grep { my $n = $_; $n eq '' ? !%tag : !($tag{$n} || ($tag{'vX.Y.Z'} && $n =~ /\Av?[0-9]+\.[0-9]+\.[0-9]+/)) } @tags;
+    my %r = map { lc $_ => 1 } grep { defined } @rem;
+    my %tr = map { $_ => 1 } grep { defined && $_ ne '' } $trem, map { $t{$_} } @to;
+    return undef if keys %r > 1 || keys %tr > 1 || (%r && %tr && !$tr{ (keys %r)[0] });
+    return { to => \@to, remote => (keys %r)[0] // (keys %tr)[0] // 'origin', push => $push ? 1 : 0 };
 }
 
 # _plain_words(text) -> the text with single spaces, without the quotes around a single word that
@@ -1037,7 +1124,8 @@ sub _default_branches {
 #      quote_floor => [quote_floor(ctx, sid)], context_only => 1 | undef)
 #   -> {blocking => [[rule, where]…], advisory => [...], checked => [U-n…], lines => n,
 #       unchecked => n, context => n, classes => [outward ids of checked approvals],
-#       origins => {U-n => origin class word} for the checked ids}
+#       origins => {U-n => origin class word} for the checked ids,
+#       words => {U-n => 1} for those of them whose words alone were found}
 # context_only (a plugin handoff turn, 0.1.2): every own line must be the context-only form
 # (approval-plugin-turn otherwise); its quote is still checked (approval-quote), and no id is
 # returned as checked. Without it a context-only own line is accepted too, never checked, and a
@@ -1045,7 +1133,7 @@ sub _default_branches {
 # transcript's denied calls, transcript::denied_calls, read in memory only).
 sub lint {
     my ($lines, %a) = @_;
-    my %r = (blocking => [], advisory => [], checked => [], lines => 0, unchecked => 0, context => 0, classes => [], origins => {}, why => {});
+    my %r = (blocking => [], advisory => [], checked => [], lines => 0, unchecked => 0, context => 0, classes => [], origins => {}, words => {}, why => {});
     return \%r unless enabled();
     my $in = section_lines($lines);
     my ($tag_re, $note) = ($a{tag_re}, $a{note} // '');
@@ -1123,17 +1211,23 @@ sub lint {
     my @ask;
     for my $e (@own, @dup) {
         if ($e->{context}) { if (_carried_context($e, $a{chain})) { $e->{ok} = 1; next } }
-        elsif (my $d = _carried($e, $a{chain})) { $e->{ok} = 1; $e->{origin} = _origin_word($d->{origins}{ $e->{id} }); next }
+        elsif (my $d = _carried($e, $a{chain})) { $e->{ok} = 1; $e->{words} = $d->{words}{ $e->{id} }; $e->{origin} = _origin_word($d->{origins}{ $e->{id} }); next }
         push @ask, $e;
     }
     if (@ask) {
         my ($fok, $floor) = ref $a{quote_floor} eq 'ARRAY' ? @{ $a{quote_floor} } : (1, undef);
-        my (@org, @why);
+        my (@org, @why, @words);
         my $res = defined $a{transcript} && $fok
-            ? skills::core::quotes_found($a{transcript}, [ map { _ask($_) } @ask ], $a{sid}, after => $floor, origins => \@org, why => \@why)
+            ? skills::core::quotes_found($a{transcript}, [ map { _ask($_) } @ask ], $a{sid}, after => $floor, origins => \@org, why => \@why, words => \@words)
             : undef;
         for my $k (0 .. $#ask) {
             my $v = $res ? $res->[$k] : undef;
+            # Words found (0.1.27): enough for an action that is no gate; the record keeps that the
+            # target was not named (`words`). A context-only line keeps the strict rule.
+            if (!$v && !$ask[$k]{context} && defined $words[$k] && _words_carry($ask[$k])) {
+                ($v, $org[$k]) = (1, $words[$k]);
+                $ask[$k]{words} = 1;
+            }
             $ask[$k]{quote_res} = $v;
             if ($v) { $ask[$k]{ok} = 1; $ask[$k]{origin} = _origin_word($org[$k]) }
             elsif (defined $v) { $ask[$k]{failed} = 1; $ask[$k]{why} = $why[$k] }
@@ -1170,6 +1264,7 @@ sub lint {
     for my $e (grep { $_->{ok} && !$_->{context} } @own) {
         push @{ $r{checked} }, $e->{id};
         $r{origins}{ $e->{id} } = $e->{origin} // 'unknown';
+        $r{words}{ $e->{id} } = 1 if $e->{words};
         $cls{$_} = 1 for @{ classes($e)->{outward} };
     }
     $r{classes} = [ sort keys %cls ];
@@ -1251,7 +1346,7 @@ sub code_sections {
 }
 # The rule each moved line broke, in plain words (the Open questions item and the ADVISORY line).
 our %MOVE_WHY = (
-    short => 'a quote under 4 words counts only as the user\'s whole message, or one line of a numbered reply, answering your message that names its target',
+    short => 'a quote under 4 words counts only as the user\'s whole message, or one line of a numbered reply, answering your message that names its target; the name may be missing for an ordinary action, never for a gate, a force, a delete or a rewrite',
     long => 'these words are not in a message the user typed in this session or in their answer to a question dialog',
     plugin => 'the plugin asked for this handoff, not the user, so an approval in it may only be written in the context-only form',
     dup => 'another line of Approvals already has this id, and each id may hold one line',
@@ -1455,6 +1550,10 @@ sub move_lines {
 # action's words).
 sub _ask { my ($e) = @_; return { quote => $e->{quote}, targets => $e->{targets}, action => $e->{action} } }
 
+# _words_carry(entry [, cwd]) -> 1 when words found alone let this action carry: no gate, and not
+# `loose` (classes).
+sub _words_carry { my $c = classes(@_); return !defined $c->{gate} && !$c->{loose} ? 1 : 0 }
+
 # An origin class word of %ORIGIN_WORDS, else `unknown`.
 sub _origin_word { my ($w) = @_; return defined $w && !ref $w && $ORIGIN_WORDS{$w} ? $w : 'unknown' }
 
@@ -1497,7 +1596,7 @@ sub _carried_context {
     return 0;
 }
 
-# restore_standing(body, \@chain [, transcript, sid]) -> (body, [ids], {id => origin}, [entries]): a plugin handoff
+# restore_standing(body, \@chain [, transcript, sid]) -> (body, [ids], {id => origin}, [entries], {id => 1 for words alone}): a plugin handoff
 # turn (0.1.16). The model writes every own approval in the context-only shape (the auto-mode
 # classifier blocked a usable approval in a Write the user did not ask for, 0.1.2); code then
 # puts back, byte for byte, each line the own chain's previous file holds as a checked,
@@ -1518,7 +1617,7 @@ sub restore_standing {
     my @lines = split /\n/, $body // '', -1;
     my $in = section_lines(\@lines);
     my $tag_re = skills::spec::regex_at('carry.tag_re');
-    my (@ids, %org, @ents, %done);
+    my (@ids, %org, @ents, %done, %words);
     for my $i (sort { $a <=> $b } keys %$in) {
         next if $tag_re && $lines[$i] =~ $tag_re;
         my $e = context_enabled() ? parse_context_line($lines[$i]) : undef;
@@ -1536,6 +1635,7 @@ sub restore_standing {
             push @ids, $e->{id};
             push @ents, $p;
             $org{ $e->{id} } = _origin_word($d->{origins}{ $e->{id} });
+            $words{ $e->{id} } = 1 if $d->{words}{ $e->{id} };
             last D;
         }
     }
@@ -1543,8 +1643,8 @@ sub restore_standing {
     # per id): leave the body as written.
     my %n;
     for my $i (keys %$in) { my $p = parse_line($lines[$i]) // parse_context_line($lines[$i]); $n{ $p->{id} }++ if $p }
-    return ($body, [], {}, []) if grep { ($n{$_} // 0) != 1 } @ids;
-    return (join("\n", @lines), \@ids, \%org, \@ents);
+    return ($body, [], {}, [], {}) if grep { ($n{$_} // 0) != 1 } @ids;
+    return (join("\n", @lines), \@ids, \%org, \@ents, \%words);
 }
 
 # The ids of a frontmatter approvals_checked value.
@@ -1569,7 +1669,7 @@ sub chain_doc {
     # publish record); a carry or a restore reads only these, never a twin elsewhere in the file.
     my %vl;
     for my $x (@{ _section_entries($d->{body}) }) { $vl{ $x->{id} } = $x->{line} if $good->{ $x->{id} } }
-    return { text => $d->{body} // '', checked => $good, lines => \%vl, origins => origins_of($ctx, $d) };
+    return { text => $d->{body} // '', checked => $good, lines => \%vl, origins => origins_of($ctx, $d), words => words_of($ctx, $d) };
 }
 
 # ---- line hashes
@@ -1630,7 +1730,7 @@ sub _section_entries {
 # hashed id's origin class word (`origins`, no text), so a later carry of
 # the handoff can count it in its approvals_carry row.
 sub record_hashes {
-    my ($ctx, $d, $ids, $origins) = @_;
+    my ($ctx, $d, $ids, $origins, $words) = @_;
     my %want = map { $_ => 1 } @{ $ids || [] };
     return (0, undef) unless %want;
     my $p = hash_path($ctx, $d->{fm}) or return (0, 'no-key');
@@ -1643,6 +1743,9 @@ sub record_hashes {
     return (0, 'no-line') unless %h;
     my %rec = (v => 1, session_id => $d->{fm}{session_id}, nonce => $d->{fm}{nonce}, lines => \%h);
     $rec{origins} = { map { $_ => _origin_word($origins->{$_}) } keys %h } if ref $origins eq 'HASH';
+    # The ids whose words alone were found (0.1.27): no target was named near them.
+    my @wd = grep { ref $words eq 'HASH' && $words->{$_} } sort keys %h;
+    $rec{words} = \@wd if @wd;
     my $json = skills::util::json_encode(\%rec) . "\n";
     my $ok = eval {
         skills::util::mkdir_p(File::Basename::dirname($p));
@@ -1675,6 +1778,13 @@ sub origins_of {
     my $r = _record_of($ctx, $d) or return {};
     return {} unless ref $r->{origins} eq 'HASH';
     return { map { $_ => _origin_word($r->{origins}{$_}) } grep { /\AU-[0-9]+\z/ } keys %{ $r->{origins} } };
+}
+
+# The ids of a handoff's record whose words alone were found: {U-n => 1}.
+sub words_of {
+    my ($ctx, $d) = @_;
+    my $r = _record_of($ctx, $d) or return {};
+    return { map { $_ => 1 } grep { defined && !ref } @{ ref $r->{words} eq 'ARRAY' ? $r->{words} : [] } };
 }
 
 # The record of a handoff: {U-n => hex}, or undef when there is none or it does not fit the file.
@@ -1889,7 +1999,8 @@ sub handoff_lines {
     my %n;
     $n{ $_->{id} }++ for @e;
     my $org = origins_of($ctx, $d);
-    $_->{origin} = $org->{ $_->{id} } for @e;
+    my $wd = words_of($ctx, $d);
+    for (@e) { $_->{origin} = $org->{ $_->{id} }; $_->{words} = $wd->{ $_->{id} } }
     # An id that also has a context-only line is no one's check either.
     # 0.1.16 (review): a carried approval whose action a call was refused for since, in the writing
     # session or in the reading one, is re-ask (approval-denied, read from their transcripts).
@@ -1956,13 +2067,15 @@ sub summary_lines {
     my $root = defined &rc::root ? eval { rc::root() } : undef;
     my $ctx = defined $root && !ref $root && $root ne '' ? { root => $root } : undef;
     my ($fok, $floor) = quote_floor($ctx, $sid);
-    my @org;
+    my (@org, @words);
     my $res = defined $transcript && $fok
-        ? skills::core::quotes_found($transcript, [ map { _ask($_) } @e ], $sid, after => $floor, origins => \@org)
+        ? skills::core::quotes_found($transcript, [ map { _ask($_) } @e ], $sid, after => $floor, origins => \@org, words => \@words)
         : undef;
     my (@ok, @no);
     for my $k (0 .. $#e) {
-        if ($res && $res->[$k]) { $e[$k]{origin} = $org[$k]; push @ok, $e[$k] } else { push @no, $e[$k] }
+        if ($res && $res->[$k]) { $e[$k]{origin} = $org[$k]; push @ok, $e[$k] }
+        elsif ($res && defined $words[$k] && _words_carry($e[$k], $cwd)) { @{ $e[$k] }{qw(origin words)} = ($words[$k], 1); push @ok, $e[$k] }
+        else { push @no, $e[$k] }
     }
     # 0.1.16 (review): an approval whose action a call of this session was refused for is re-ask
     # on this path too, as approval-denied reads it at publish.
@@ -2007,14 +2120,18 @@ sub _report {
     my (@carry, @gate, %cls, %to);
     for my $e (@$ok) {
         my $c = classes($e, $cwd);
-        if (defined $c->{gate}) { push @gate, $e; next }
+        if (defined $c->{gate} || ($e->{words} && $c->{loose})) { push @gate, $e; next }
         next if $e->{used} && !$e->{standing};
         push @carry, $e;
         $cls{$_} = 1 for @{ $c->{outward} };
-        $to{ $c->{to} } = 1 if defined $c->{to};
+        $to{$_} = 1 for @{ $c->{to} || [] };
     }
     require sha;
-    my @out = ('Approvals (checked): ' . (@carry ? join('; ', map { _entry($_) } @carry) : 'none'));
+    my @full = grep { !$_->{words} } @carry;
+    my @words = grep { $_->{words} } @carry;
+    my @out = ('Approvals (checked): ' . (@full ? join('; ', map { _entry($_) } @full) : 'none'));
+    push @out, "Approvals (checked words only; the target is the $source\'s: compare its present state before acting): "
+        . join('; ', map { _entry($_) } @words) if @words;
     push @out, 'Approvals (gate, re-ask): ' . join('; ', map { _entry($_) } @gate) if @gate;
     push @out, 'Approvals (denied, re-ask): ' . join(', ', map { $_->{id} } @$denied) if @$denied;
     push @out, 'Approvals (unchecked): ' . join(', ', map { $_->{id} } @$no) if @$no;
@@ -2022,7 +2139,9 @@ sub _report {
     # quote was found in (class words only, never text).
     return (\@out, { source => $source, checked => scalar(@carry), gate => scalar(@gate), unchecked => scalar(@$no),
                      (@$denied ? (denied => scalar @$denied) : ()),
-                     # The shipped protected branches a carried push goes to, as hashes (0.1.27): the
+                     (@words ? (words => scalar @words) : ()),
+                     # The shipped protected branches a carried push goes to, each with its remote
+                     # (origin when the line names none), as hashes (0.1.27): the
                      # watcher takes a push to such a branch as approved only when it finds it here.
                      (%to ? (push_to => [ sort map { substr(sha::hex256($_), 0, 12) } keys %to ]) : ()),
                      classes => [ sort keys %cls ], (@carry ? (origins => _origin_counts(\@carry)) : ()) });

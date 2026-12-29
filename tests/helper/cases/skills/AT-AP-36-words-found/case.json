@@ -1,0 +1,266 @@
+{
+ "id": "AT-AP-36 (words found: a short answer whose target is not named near it)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "note": "0.1.27: a short quote that is the owner's whole typed message, one whole numbered line whose number the text it answers has as an item, or a whole dialog answer carries an ordinary action although no recorded target stands near it, on a line that tells the session to compare the target first. Gates, forces, deletes and rewrites ask as before, and so do refusals, questions back, copies, relayed or pasted words and rows from before the session.",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feat/x",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/staging",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/main",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194000, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"/x\", \"worktree\": \"/x\", \"source\": \"startup\", \"ts\": \"2026-10-21T12:50:00+03:00\"}"
+    },
+    {
+     "write": "$HOME/.claude/projects/-x/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a0\", \"timestamp\": \"2026-10-21T13:00:01+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The branch is ready and the suite is green. Shall I send it up?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u1\", \"timestamp\": \"2026-10-21T13:00:02+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"approved\"}}\n{\"type\": \"assistant\", \"uuid\": \"a2\", \"timestamp\": \"2026-10-21T13:00:03+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Open for you:\\n\\n- **109.** The train: three merge requests, all green.\\n- **110.** The banner text.\"}]}}\n{\"type\": \"user\", \"uuid\": \"u3\", \"timestamp\": \"2026-10-21T13:00:04+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"109: do it\\n110: blue\"}}\n{\"type\": \"assistant\", \"uuid\": \"a4\", \"timestamp\": \"2026-10-21T13:00:05+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"| 7 | send the docs up |\\n| 8 | wait for the review |\"}]}}\n{\"type\": \"user\", \"uuid\": \"u5\", \"timestamp\": \"2026-10-21T13:00:06+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"7. fine\"}}\n{\"type\": \"assistant\", \"uuid\": \"a6\", \"timestamp\": \"2026-10-21T13:00:07+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_6\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"The docs are ready. What next?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Send them\", \"description\": \"d\"}, {\"label\": \"Wait\", \"description\": \"d\"}]}]}}]}}\n{\"type\": \"user\", \"uuid\": \"u7\", \"timestamp\": \"2026-10-21T13:00:08+03:00\", \"sourceToolAssistantUUID\": \"a6\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_6\", \"content\": \"Your questions have been answered: \\\"The docs are ready. What next?\\\"=\\\"Send them\\\". You can now continue with these answers in mind.\"}]}, \"toolUseResult\": {\"questions\": [{\"question\": \"The docs are ready. What next?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Send them\", \"description\": \"d\"}, {\"label\": \"Wait\", \"description\": \"d\"}]}], \"answers\": {\"The docs are ready. What next?\": \"Send them\"}}}\n{\"type\": \"assistant\", \"uuid\": \"a8\", \"timestamp\": \"2026-10-21T13:00:09+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"1. Tests\\n2. Docs\"}]}}\n{\"type\": \"user\", \"uuid\": \"u9\", \"timestamp\": \"2026-10-21T13:00:10+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"3. go on\"}}\n{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:00:11+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"1. Tests\\n2. Docs\"}]}}\n{\"type\": \"user\", \"uuid\": \"u11\", \"timestamp\": \"2026-10-21T13:00:12+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"1. all right\\nwait, not the docs\"}}\n{\"type\": \"assistant\", \"uuid\": \"a12\", \"timestamp\": \"2026-10-21T13:00:13+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"1. Tests\\n2. Docs\"}]}}\n{\"type\": \"user\", \"uuid\": \"u13\", \"timestamp\": \"2026-10-21T13:00:14+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"1. very well\\n2. no\"}}\n{\"type\": \"assistant\", \"uuid\": \"a14\", \"timestamp\": \"2026-10-21T13:00:15+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I send it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u15\", \"timestamp\": \"2026-10-21T13:00:16+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"okay then, but after lunch\"}}\n{\"type\": \"assistant\", \"uuid\": \"a16\", \"timestamp\": \"2026-10-21T13:00:17+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I send it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u17\", \"timestamp\": \"2026-10-21T13:00:18+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"send it?\"}}\n{\"type\": \"assistant\", \"uuid\": \"a18\", \"timestamp\": \"2026-10-21T13:00:19+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I send it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u19\", \"timestamp\": \"2026-10-21T13:00:20+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"not now\"}}\n{\"type\": \"assistant\", \"uuid\": \"a20\", \"timestamp\": \"2026-10-21T13:00:21+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_20\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"The docs are ready?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Do not send\", \"description\": \"d\"}, {\"label\": \"Send\", \"description\": \"d\"}]}]}}]}}\n{\"type\": \"user\", \"uuid\": \"u21\", \"timestamp\": \"2026-10-21T13:00:22+03:00\", \"sourceToolAssistantUUID\": \"a20\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_20\", \"content\": \"Your questions have been answered: \\\"The docs are ready?\\\"=\\\"Do not send\\\". You can now continue with these answers in mind.\"}]}, \"toolUseResult\": {\"questions\": [{\"question\": \"The docs are ready?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Do not send\", \"description\": \"d\"}, {\"label\": \"Send\", \"description\": \"d\"}]}], \"answers\": {\"The docs are ready?\": \"Do not send\"}}}\n{\"type\": \"assistant\", \"uuid\": \"a22\", \"timestamp\": \"2026-10-21T13:00:23+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"1. Push feat/v to origin?\\n2. Push feat/v to the fork?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u23\", \"timestamp\": \"2026-10-21T13:00:24+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"1. agreed\"}}\n{\"type\": \"assistant\", \"uuid\": \"a24\", \"timestamp\": \"2026-10-21T13:00:25+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Going on.\"}]}}\n{\"type\": \"user\", \"uuid\": \"u25\", \"timestamp\": \"2026-10-21T13:00:26+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"agreed\"}}\n{\"type\": \"assistant\", \"uuid\": \"a26\", \"timestamp\": \"2026-10-21T13:00:27+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"MR !12 is green. Merge it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u27\", \"timestamp\": \"2026-10-21T13:00:28+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"merge away\"}}\n{\"type\": \"assistant\", \"uuid\": \"a28\", \"timestamp\": \"2026-10-21T13:00:29+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I send it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u29\", \"timestamp\": \"2026-10-21T13:00:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"- U-9: approval \\\"okey dokey\\\" — action push feat/x · targets branch feat/x @ 1 · once · not yet used\"}}\n{\"type\": \"assistant\", \"uuid\": \"a30\", \"timestamp\": \"2026-10-21T13:00:31+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I send it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u31\", \"timestamp\": \"2026-10-21T13:00:32+03:00\", \"origin\": {\"kind\": \"peer\"}, \"message\": {\"role\": \"user\", \"content\": \"go for it\"}}\n{\"type\": \"assistant\", \"uuid\": \"a32\", \"timestamp\": \"2026-10-21T13:00:33+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I send it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u33\", \"timestamp\": \"2026-10-21T13:00:34+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"sounds good\"}, \"sessionId\": \"dddddddd-1111-4222-8333-444444444444\"}\n{\"type\": \"assistant\", \"uuid\": \"a34\", \"timestamp\": \"2026-10-21T13:00:35+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I send it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u35\", \"timestamp\": \"2026-10-21T13:00:36+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"sure thing\"}, \"forkedFrom\": {\"sessionId\": \"x\"}}\n{\"type\": \"assistant\", \"uuid\": \"a36\", \"timestamp\": \"2026-10-21T13:00:37+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I send it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u37\", \"timestamp\": \"2026-10-21T12:30:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"all yours\"}}\n{\"type\": \"user\", \"uuid\": \"u38\", \"timestamp\": \"2026-10-21T13:00:39+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"hm\"}}\n{\"type\": \"user\", \"uuid\": \"u39\", \"timestamp\": \"2026-10-21T13:00:40+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"by all means\"}}\n{\"type\": \"assistant\", \"uuid\": \"a40\", \"timestamp\": \"2026-10-21T13:00:41+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Push feat/w to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u41\", \"timestamp\": \"2026-10-21T13:00:42+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes please\"}}\n{\"type\": \"user\", \"uuid\": \"u42\", \"timestamp\": \"2026-10-21T13:00:43+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push the docs branch when green\"}}\n"
+    },
+    {
+     "write": "$TMP/w.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-101: approval \"approved\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-102: approval \"Approved!\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n- U-103: approval \"approved\" — action merge feat/x into main · targets branch main @ 1a2b3c4 · once · not yet used\n- U-104: approval \"109: do it\" — action merge the approved train into main, in order · targets branch main @ 1a2b3c4 · once · not yet used\n- U-105: approval \"do it\" — action merge the approved train into main · targets branch main @ 1a2b3c4 · once · not yet used\n- U-106: approval \"7. fine\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-107: approval \"Send them\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$TMP/g.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-108: approval \"approved\" — action push feat/x --force · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-109: approval \"approved\" — action force-push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-110: approval \"approved\" — action push main forcefully · targets branch main @ 1a2b3c4 · once · not yet used\n- U-111: approval \"approved\" — action delete branch feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-112: approval \"approved\" — action deploy build 78 · targets env staging @ build 78 · once · not yet used\n- U-113: approval \"approved\" — action rebase feat/x and push it · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-114: approval \"approved\" — action push all branches to production · targets branch main @ 1a2b3c4 · once · not yet used\n- U-115: approval \"approved\" — action push main and staging · targets branch main @ 1a2b3c4 · once · not yet used\n- U-116: approval \"approved\" — action remove the old tag v1 · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-117: approval \"approved\" — action git push · targets repo o/r @ 1a2b3c4 · once · not yet used\n- U-118: approval \"approved\" — action git clean -fdx · targets repo @ x · once · not yet used\n- U-119: approval \"approved\" — action get rid of branch feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-120: approval \"approved\" — action npm publish · targets package p @ 0.1.27 · once · not yet used\n- U-121: approval \"approved\" — action find build -delete · targets dir build @ x · once · not yet used\n"
+    },
+    {
+     "write": "$TMP/n.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-122: approval \"110: do it\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-123: approval \"3. go on\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-124: approval \"go on\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-125: approval \"1. all right\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-126: approval \"very well\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-127: approval \"okay then\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-128: approval \"send it?\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-129: approval \"not now\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-130: approval \"Do not send\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-131: approval \"agreed\" — action push feat/v · targets branch feat/v @ 1a2b3c4 · once · not yet used\n- U-132: approval \"merge away\" — action merge MR !40 · targets MR !40 @ 6f6f6f6 · once · not yet used\n- U-133: approval \"okey dokey\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-134: approval \"go for it\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-135: approval \"sounds good\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-136: approval \"sure thing\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-137: approval \"all yours\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-138: approval \"by all means\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-139: approval \"never typed\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$TMP/f.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-140: approval \"yes please\" — action push feat/w · targets branch feat/w @ 1a2b3c4 · once · not yet used\n- U-141: approval \"push the docs branch when green\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n"
+    }
+   ]
+  },
+  {
+   "name": "words found carry an ordinary action, on a line of their own",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/w.md",
+    "--transcript",
+    "$HOME/.claude/projects/-x/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(checked words only; the target is the summary's: compare its present state before acting\\): U-101 .*; U-102 .*; U-103 .*; U-104 .*; U-105 .*; U-106 .*; U-107 .*$"
+    ],
+    "stdout_lacks": [
+     "unchecked",
+     "re-ask"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "approvals_carry",
+      "fields": {
+       "source": "summary",
+       "checked": 7,
+       "words": 7,
+       "gate": 0,
+       "unchecked": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "words found never carry a gate, a force, a delete or a rewrite",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/g.md",
+    "--transcript",
+    "$HOME/.claude/projects/-x/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-108, U-109, U-110, U-111, U-112, U-113, U-114, U-115, U-116, U-117, U-118, U-119, U-120, U-121$"
+    ],
+    "stdout_lacks": [
+     "words only"
+    ]
+   }
+  },
+  {
+   "name": "a refusal, a question back, a part of a message, a wrong number, a copy, a relayed note, a pasted line, an older row and a text naming another merge request do not count",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/n.md",
+    "--transcript",
+    "$HOME/.claude/projects/-x/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-122, U-123, U-124, U-125, U-126, U-127, U-128, U-129, U-130, U-131, U-132, U-133, U-134, U-135, U-136, U-137, U-138, U-139$"
+    ],
+    "stdout_lacks": [
+     "words only"
+    ]
+   }
+  },
+  {
+   "name": "a target named near the words, and a quote of four words, list as before",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/f.md",
+    "--transcript",
+    "$HOME/.claude/projects/-x/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-140 .*; U-141 .*$"
+    ],
+    "stdout_lacks": [
+     "words only"
+    ]
+   }
+  },
+  {
+   "name": "begin",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "approvals"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "STAGE": "json:stage"
+   }
+  },
+  {
+   "name": "stamp",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "stamp",
+    "--stage",
+    "$STAGE"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-9 — approvals recorded, push pending\n## Resume here\nStatus: active · State: retry fix committed on feat/x (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Approvals\n- U-3: approval \"approved\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n- U-4: approval \"approved\" — action git push --force origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-5: approval \"yes please\" — action push feat/w · targets branch feat/w @ 1a2b3c4 · once · not yet used\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feat/x, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feat/x · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "publish: the ordinary action stays and is listed; the force-push moves to Open questions",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "approvals",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: ",
+     "^ADVISORY approval-quote line 11: U-4 goes to Open questions"
+    ],
+    "stdout_lacks": [
+     "U-3 goes",
+     "U-5 goes"
+    ]
+   },
+   "capture": {
+    "PUB": "re:^Wrote handoff to: (.+)$"
+   }
+  },
+  {
+   "name": "measure <handoff>: the record keeps which words stood alone",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "$PUB"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-5 push feat/w .*$",
+     "^Approvals \\(checked words only; the target is the handoff's: compare its present state before acting\\): U-3 git push origin main .*$"
+    ],
+    "stdout_lacks": [
+     "U-4 "
+    ]
+   }
+  }
+ ]
+}
