@@ -102,7 +102,7 @@ class Branch(unittest.TestCase):
                                "DISABLE_PROMPT_CACHING_SONNET", "ENABLE_PROMPT_CACHING_1H", "FORCE_PROMPT_CACHING_5M",
                                "STORE_TEST_IDLE_CACHE_S", "STORE_TEST_MODE", "TZ", "XDG_STATE_HOME"})
         fams = {s["family"] for s in st["sites"] if "family" in s}
-        self.assertEqual(fams, {"CLAUDE_PLUGIN_OPTION_"})
+        self.assertEqual(fams, {"CLAUDE_PLUGIN_OPTION_", "STORE_TEST_OPTION_"})
         vs = contract()["vars"]
         self.assertEqual(sorted(n for n in names if n not in vs), [])
         for n in ("TZ", "LC_ALL", "PERL5OPT", "PERL_UNICODE", "PERLIO", "PERL5DB"):

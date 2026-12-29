@@ -158,7 +158,7 @@ sub _settings {
         }
         $v = _expand($v) if defined $v && !ref $v;
         unless (defined $v) {
-            $v = _expand($ENV{'CLAUDE_PLUGIN_OPTION_' . uc $k});
+            $v = _expand(testgate::opt_env($k));
         }
         $v = $DEFAULTS{$k} unless defined $v;
         $s{$k} = $v;
@@ -192,7 +192,7 @@ sub _watcher_value {
     my ($given) = @_;
     my $raw;
     $raw = $given->{watcher} if $given && exists $given->{watcher} && defined $given->{watcher} && !ref $given->{watcher};
-    $raw = $ENV{CLAUDE_PLUGIN_OPTION_WATCHER} unless defined $raw;
+    $raw = testgate::opt_env('watcher') unless defined $raw;
     return ('shadow', 0) if !defined $raw || index($raw, '${user_config.') == 0;
     my $v = _switch('watcher', $raw);
     return ($v, 0) if defined $v;
