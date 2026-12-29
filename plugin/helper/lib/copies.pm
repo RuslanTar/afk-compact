@@ -543,7 +543,7 @@ sub _items {
 # unstable; `starts`: a step to do that no form holds; `asks`: one that a form holds on the user.
 sub _read_lane {
     my ($t) = @_;
-    $t =~ s/(?!\n)$JS_SPACE/ /g;
+    $t =~ s/(?:(?!\n)$JS_SPACE)+/ /g;
     my (undef, @resume) = _section($t, 'resume here');
     my $where = join("\n", @resume);
     $where = $t if $where eq '';

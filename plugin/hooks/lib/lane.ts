@@ -485,7 +485,7 @@ export function laneLeft(text: string, m: { nonok: boolean; driver: boolean }): 
  * marked `waits: none` by them too, and any other step by its words and marks (`holdOf`).
  */
 function readLane(raw: string): { facts: LaneFacts; starts: boolean; onUser: boolean } {
-  const text = raw.replace(/[^\S\n]/g, ' ')
+  const text = raw.replace(/[^\S\n]+/g, ' ')
   const resume = (section(text, 'resume here') ?? []).join('\n')
   const where = resume !== '' ? resume : text
   const st = STATUS_RE.exec(where)
