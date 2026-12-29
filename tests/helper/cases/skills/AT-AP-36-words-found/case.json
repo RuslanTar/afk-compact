@@ -5,7 +5,7 @@
  "owner": "skills",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
- "note": "0.1.27: a short quote that is the owner's whole typed message, one whole numbered line or a dialog answer carries an ordinary action although no recorded target stands near it, when it is an assent, a picked option or holds the action's verb; when the text it answers holds every verb of the action; and when that text names no other branch, merge request, repository or remote. It is listed on a line that tells the session to compare the target first. Each step has a transcript of its own; every \"asks\" step misses one condition.",
+ "note": "0.1.27: a short quote that is the owner's whole typed message, one whole numbered line or a dialog answer carries an ordinary action although no recorded target stands near it, when it is an assent, a picked option or holds the action's verb; when the text it answers holds every verb of the action; and when that text names no other branch, merge request, repository or remote. It is listed on a line that tells the session to compare the target first. Each step has a transcript of its own; every \"asks\" step misses one condition. From U-101 on: the closed rule for a push or merge to a shipped protected name (approvals.pm _grants), requests and assents that carry and, in four languages, refusals, questions, reports, conditions, other targets and a yes to something else that ask.",
  "steps": [
   {
    "setup": [
@@ -806,6 +806,622 @@
     {
      "write": "$TMP/c93.md",
      "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-93: approval \"yes\" — action push main and feat/x · targets branch main @ 1a2b3c4, branch feat/x @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t101/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main now please\"}}\n"
+    },
+    {
+     "write": "$TMP/c101.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-101: approval \"push to main now please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t102/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"go ahead and push main\"}}\n"
+    },
+    {
+     "write": "$TMP/c102.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-102: approval \"go ahead and push main\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t103/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"commit and push to main please\"}}\n"
+    },
+    {
+     "write": "$TMP/c103.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-103: approval \"commit and push to main please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t104/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push main and let me know when it is done\"}}\n"
+    },
+    {
+     "write": "$TMP/c104.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-104: approval \"push main and let me know when it is done\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t105/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push it when you are ready\"}}\n"
+    },
+    {
+     "write": "$TMP/c105.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-105: approval \"push it when you are ready\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t106/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main. Then continue with the docs.\"}}\n"
+    },
+    {
+     "write": "$TMP/c106.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-106: approval \"push to main. Then continue with the docs.\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t107/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"зроби push в main зараз\"}}\n"
+    },
+    {
+     "write": "$TMP/c107.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-107: approval \"зроби push в main зараз\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t108/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"сделай push в main сейчас\"}}\n"
+    },
+    {
+     "write": "$TMP/c108.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-108: approval \"сделай push в main сейчас\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t109/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"bitte jetzt auf main pushen\"}}\n"
+    },
+    {
+     "write": "$TMP/c109.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-109: approval \"bitte jetzt auf main pushen\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t110/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"merge feat/x into main please\"}}\n"
+    },
+    {
+     "write": "$TMP/c110.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-110: approval \"merge feat/x into main please\" — action merge feat/x into main · targets branch main @ 1a2b3c4, branch feat/x @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t111/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main after CI is green\"}}\n"
+    },
+    {
+     "write": "$TMP/c111.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-111: approval \"push to main after CI is green\" — action push to main after CI is green · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t112/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push main to upstream please\"}}\n"
+    },
+    {
+     "write": "$TMP/c112.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-112: approval \"push main to upstream please\" — action git push upstream main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t113/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Should I push to main or open an MR?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main please\"}}\n"
+    },
+    {
+     "write": "$TMP/c113.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-113: approval \"push to main please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t114/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes please, that looks good\"}}\n"
+    },
+    {
+     "write": "$TMP/c114.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-114: approval \"yes please, that looks good\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t115/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"так, роби, все виглядає добре\"}}\n"
+    },
+    {
+     "write": "$TMP/c115.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-115: approval \"так, роби, все виглядає добре\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t116/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"да, делай, всё выглядит хорошо\"}}\n"
+    },
+    {
+     "write": "$TMP/c116.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-116: approval \"да, делай, всё выглядит хорошо\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t117/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"ja, bitte mach das jetzt\"}}\n"
+    },
+    {
+     "write": "$TMP/c117.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-117: approval \"ja, bitte mach das jetzt\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t118/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I will push to main now. OK?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c118.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-118: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t119/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"feat/x is reviewed. Merge it into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c119.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-119: approval \"yes\" — action merge feat/x into main · targets branch main @ 1a2b3c4, branch feat/x @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t120/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_d\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"The gate of main is green. What next?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Push it\", \"description\": \"d\"}, {\"label\": \"Wait\", \"description\": \"d\"}]}]}}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"sourceToolAssistantUUID\": \"a10\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_d\", \"content\": \"Your questions have been answered: \\\"The gate of main is green. What next?\\\"=\\\"Push it\\\". You can now continue with these answers in mind.\"}]}, \"toolUseResult\": {\"questions\": [{\"question\": \"The gate of main is green. What next?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Push it\", \"description\": \"d\"}, {\"label\": \"Wait\", \"description\": \"d\"}]}], \"answers\": {\"The gate of main is green. What next?\": \"Push it\"}}}\n"
+    },
+    {
+     "write": "$TMP/c120.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-120: approval \"Push it\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t121/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_d\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"What next?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Push to main\", \"description\": \"d\"}, {\"label\": \"Open an MR\", \"description\": \"d\"}]}]}}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"sourceToolAssistantUUID\": \"a10\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_d\", \"content\": \"Your questions have been answered: \\\"What next?\\\"=\\\"Push to main\\\". You can now continue with these answers in mind.\"}]}, \"toolUseResult\": {\"questions\": [{\"question\": \"What next?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Push to main\", \"description\": \"d\"}, {\"label\": \"Open an MR\", \"description\": \"d\"}]}], \"answers\": {\"What next?\": \"Push to main\"}}}\n"
+    },
+    {
+     "write": "$TMP/c121.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-121: approval \"Push to main\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t122/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"wait, let me check the diff first\"}}\n"
+    },
+    {
+     "write": "$TMP/c122.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-122: approval \"wait, let me check the diff first\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t123/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"cancel that and show the diff\"}}\n"
+    },
+    {
+     "write": "$TMP/c123.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-123: approval \"cancel that and show the diff\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t124/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"ні, зачекай, спочатку перевір лінтер\"}}\n"
+    },
+    {
+     "write": "$TMP/c124.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-124: approval \"ні, зачекай, спочатку перевір лінтер\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t125/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"нет, подожди до завтра пожалуйста\"}}\n"
+    },
+    {
+     "write": "$TMP/c125.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-125: approval \"нет, подожди до завтра пожалуйста\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t126/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"nein, bitte warte noch bis morgen\"}}\n"
+    },
+    {
+     "write": "$TMP/c126.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-126: approval \"nein, bitte warte noch bis morgen\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t127/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"stop the push to main now\"}}\n"
+    },
+    {
+     "write": "$TMP/c127.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-127: approval \"stop the push to main now\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t128/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"I will push to main myself\"}}\n"
+    },
+    {
+     "write": "$TMP/c128.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-128: approval \"I will push to main myself\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t129/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"не роби push в main зараз\"}}\n"
+    },
+    {
+     "write": "$TMP/c129.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-129: approval \"не роби push в main зараз\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t130/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"не делай push в main пока\"}}\n"
+    },
+    {
+     "write": "$TMP/c130.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-130: approval \"не делай push в main пока\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t131/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"bitte kein push auf main heute\"}}\n"
+    },
+    {
+     "write": "$TMP/c131.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-131: approval \"bitte kein push auf main heute\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t132/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Dmytro will commit and push to main\"}}\n"
+    },
+    {
+     "write": "$TMP/c132.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-132: approval \"Dmytro will commit and push to main\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t133/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"why did you push to main?\"}}\n"
+    },
+    {
+     "write": "$TMP/c133.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-133: approval \"why did you push to main?\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t134/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"is it safe to push to main?\"}}\n"
+    },
+    {
+     "write": "$TMP/c134.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-134: approval \"is it safe to push to main?\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t135/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"the push to main broke the build\"}}\n"
+    },
+    {
+     "write": "$TMP/c135.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-135: approval \"the push to main broke the build\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t136/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"хто може зробити push в main?\"}}\n"
+    },
+    {
+     "write": "$TMP/c136.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-136: approval \"хто може зробити push в main?\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t137/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"кто может сделать push в main?\"}}\n"
+    },
+    {
+     "write": "$TMP/c137.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-137: approval \"кто может сделать push в main?\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t138/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"was passiert beim push auf main?\"}}\n"
+    },
+    {
+     "write": "$TMP/c138.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-138: approval \"was passiert beim push auf main?\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t139/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main once Dmytro approves\"}}\n"
+    },
+    {
+     "write": "$TMP/c139.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-139: approval \"push to main once Dmytro approves\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t140/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main tomorrow morning please\"}}\n"
+    },
+    {
+     "write": "$TMP/c140.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-140: approval \"push to main tomorrow morning please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t141/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"зроби push в main після рев'ю\"}}\n"
+    },
+    {
+     "write": "$TMP/c141.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-141: approval \"зроби push в main після рев'ю\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t142/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"сделай push в main завтра утром\"}}\n"
+    },
+    {
+     "write": "$TMP/c142.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-142: approval \"сделай push в main завтра утром\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t143/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push auf main erst nach dem Review\"}}\n"
+    },
+    {
+     "write": "$TMP/c143.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-143: approval \"push auf main erst nach dem Review\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t144/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, after the review is done\"}}\n"
+    },
+    {
+     "write": "$TMP/c144.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-144: approval \"yes, after the review is done\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t145/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Push to main once CI is green?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c145.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-145: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t146/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push after CI\"}}\n"
+    },
+    {
+     "write": "$TMP/c146.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-146: approval \"push after CI\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t147/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"please run the linter first\"}}\n"
+    },
+    {
+     "write": "$TMP/c147.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-147: approval \"please run the linter first\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t148/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"спочатку запусти лінтер будь ласка\"}}\n"
+    },
+    {
+     "write": "$TMP/c148.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-148: approval \"спочатку запусти лінтер будь ласка\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t149/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"сначала запусти линтер пожалуйста\"}}\n"
+    },
+    {
+     "write": "$TMP/c149.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-149: approval \"сначала запусти линтер пожалуйста\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t150/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"bitte zuerst den Linter laufen lassen\"}}\n"
+    },
+    {
+     "write": "$TMP/c150.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-150: approval \"bitte zuerst den Linter laufen lassen\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t151/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"go ahead and open the MR\"}}\n"
+    },
+    {
+     "write": "$TMP/c151.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-151: approval \"go ahead and open the MR\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t152/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, but squash it to one commit\"}}\n"
+    },
+    {
+     "write": "$TMP/c152.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-152: approval \"yes, but squash it to one commit\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t153/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"ok. Show me the diff now\"}}\n"
+    },
+    {
+     "write": "$TMP/c153.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-153: approval \"ok. Show me the diff now\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t154/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push failed\"}}\n"
+    },
+    {
+     "write": "$TMP/c154.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-154: approval \"push failed\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t155/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"undo push\"}}\n"
+    },
+    {
+     "write": "$TMP/c155.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-155: approval \"undo push\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t156/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push myself\"}}\n"
+    },
+    {
+     "write": "$TMP/c156.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-156: approval \"push myself\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t157/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push feat/x but leave main alone\"}}\n"
+    },
+    {
+     "write": "$TMP/c157.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-157: approval \"push feat/x but leave main alone\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t158/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push feat/x, it is based on main\"}}\n"
+    },
+    {
+     "write": "$TMP/c158.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-158: approval \"push feat/x, it is based on main\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t159/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main right now please\"}}\n"
+    },
+    {
+     "write": "$TMP/c159.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-159: approval \"push to main right now please\" — action git push origin main feat/x · targets branch main @ 1a2b3c4, branch feat/x @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t160/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c160.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-160: approval \"yes\" — action git push upstream main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t161/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push feat/x to main please\"}}\n"
+    },
+    {
+     "write": "$TMP/c161.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-161: approval \"push feat/x to main please\" — action push fix/rebase-bug to main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t162/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main right now please\"}}\n"
+    },
+    {
+     "write": "$TMP/c162.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-162: approval \"push to main right now please\" — action push fix/evil to main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t163/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push main of acme/other please\"}}\n"
+    },
+    {
+     "write": "$TMP/c163.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-163: approval \"push main of acme/other please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t164/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"merge feat/x into main please\"}}\n"
+    },
+    {
+     "write": "$TMP/c164.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-164: approval \"merge feat/x into main please\" — action merge feat/x into main and push · targets branch feat/x @ 1a2b3c4, branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t165/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Merge !12 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c165.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-165: approval \"yes\" — action merge !12, !13 into main · targets branch main @ 1a2b3c4, MR !12 @ 9f8e7d6, MR !13 @ 8e7d6c5 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t166/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Push main, tag v0.1.28 and release?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c166.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-166: approval \"yes\" — action push, tag and release · targets main, tag v0.1.27 @ new · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t167/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Push to staging?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, push it\"}}\n"
+    },
+    {
+     "write": "$TMP/c167.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-167: approval \"yes, push it\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t168/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The push to main is blocked by the linter. Should I fix the linter first?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c168.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-168: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t169/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Should I push to main or open an MR?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c169.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-169: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t170/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I hold the push to main until Friday. OK?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c170.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-170: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t171/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Can you push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c171.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-171: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t172/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Сьогодні я не роблю push в main. Добре?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"добре\"}}\n"
+    },
+    {
+     "write": "$TMP/c172.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-172: approval \"добре\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t173/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Сегодня я не делаю push в main. Хорошо?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"хорошо\"}}\n"
+    },
+    {
+     "write": "$TMP/c173.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-173: approval \"хорошо\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t174/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Ich mache heute keinen push auf main. Einverstanden?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"einverstanden\"}}\n"
+    },
+    {
+     "write": "$TMP/c174.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-174: approval \"einverstanden\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t175/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_d\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"feat/y is green. What next?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Push it\", \"description\": \"d\"}, {\"label\": \"Wait\", \"description\": \"d\"}]}]}}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"sourceToolAssistantUUID\": \"a10\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_d\", \"content\": \"Your questions have been answered: \\\"feat/y is green. What next?\\\"=\\\"Push it\\\". You can now continue with these answers in mind.\"}]}, \"toolUseResult\": {\"questions\": [{\"question\": \"feat/y is green. What next?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"Push it\", \"description\": \"d\"}, {\"label\": \"Wait\", \"description\": \"d\"}]}], \"answers\": {\"feat/y is green. What next?\": \"Push it\"}}}\n"
+    },
+    {
+     "write": "$TMP/c175.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-175: approval \"Push it\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t176/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"please don't push to main right now\"}}\n"
+    },
+    {
+     "write": "$TMP/c176.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-176: approval \"push to main right now\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t177/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main right now. Wait, not yet!\"}}\n"
+    },
+    {
+     "write": "$TMP/c177.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-177: approval \"push to main right now\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
     }
    ]
   },
@@ -2950,6 +3566,1819 @@
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
      "^Approvals \\(unchecked\\): U-93$"
+    ]
+   }
+  },
+  {
+   "name": "carries: a plain request: push to main now please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c101.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t101/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-101 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a plain request: go ahead and push main",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c102.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t102/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-102 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a plain request: commit and push to main please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c103.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t103/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-103 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a plain request: push main and let me know when it is done",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c104.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t104/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-104 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a plain request: push it when you are ready",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c105.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t105/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-105 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a plain request: push to main. Then continue with the docs.",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c106.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t106/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-106 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a plain request, not in English: зроби push в main зараз",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c107.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t107/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-107 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a plain request, not in English: сделай push в main сейчас",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c108.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t108/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-108 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a plain request, not in English: bitte jetzt auf main pushen",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c109.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t109/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-109 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a source that is named: merge feat/x into main please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c110.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t110/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-110 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: the same condition in the record: push to main after CI is green",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c111.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t111/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-111 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a remote that is named: push main to upstream please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c112.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t112/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-112 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a request that picks from an \"or\": push to main please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c113.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t113/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-113 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a longer assent: yes please, that looks good",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c114.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t114/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-114 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a longer assent: так, роби, все виглядає добре",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c115.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t115/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-115 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a longer assent: да, делай, всё выглядит хорошо",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c116.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t116/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-116 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a longer assent: ja, bitte mach das jetzt",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c117.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t117/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-117 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a question for the sentence before it: I will push to main now. OK?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c118.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t118/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-118 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a merge named by the text: feat/x is reviewed. Merge it into main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c119.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t119/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-119 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a picked option for main: Push it",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c120.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t120/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-120 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a picked option that names main: Push to main",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c121.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t121/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked words only; the target is the summary's: compare its present state before acting\\): U-121 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal answers the request: wait, let me check the diff first",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c122.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t122/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-122$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal answers the request: cancel that and show the diff",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c123.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t123/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-123$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal answers the request: ні, зачекай, спочатку перевір лінтер",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c124.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t124/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-124$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal answers the request: нет, подожди до завтра пожалуйста",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c125.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t125/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-125$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal answers the request: nein, bitte warte noch bis morgen",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c126.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t126/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-126$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal or a report with the verb: stop the push to main now",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c127.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t127/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-127$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal or a report with the verb: I will push to main myself",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c128.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t128/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-128$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal or a report with the verb: не роби push в main зараз",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c129.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t129/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-129$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal or a report with the verb: не делай push в main пока",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c130.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t130/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-130$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal or a report with the verb: bitte kein push auf main heute",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c131.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t131/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-131$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a refusal or a report with the verb: Dmytro will commit and push to main",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c132.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t132/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-132$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a question or a report: why did you push to main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c133.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t133/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-133$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a question or a report: is it safe to push to main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c134.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t134/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-134$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a question or a report: the push to main broke the build",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c135.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t135/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-135$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a question or a report: хто може зробити push в main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c136.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t136/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-136$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a question or a report: кто может сделать push в main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c137.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t137/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-137$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a question or a report: was passiert beim push auf main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c138.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t138/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-138$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a condition or a time the record lacks: push to main once Dmytro approves",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c139.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t139/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-139$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a condition or a time the record lacks: push to main tomorrow morning please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c140.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t140/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-140$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a condition or a time the record lacks: зроби push в main після рев'ю",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c141.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t141/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-141$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a condition or a time the record lacks: сделай push в main завтра утром",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c142.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t142/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-142$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a condition or a time the record lacks: push auf main erst nach dem Review",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c143.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t143/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-143$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a condition behind the assent: yes, after the review is done",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c144.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t144/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-144$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a condition in the question: Push to main once CI is green?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c145.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t145/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-145$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a short condition: push after CI",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c146.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t146/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-146$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another instruction: please run the linter first",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c147.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t147/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-147$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another instruction: спочатку запусти лінтер будь ласка",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c148.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t148/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-148$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another instruction: сначала запусти линтер пожалуйста",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c149.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t149/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-149$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another instruction: bitte zuerst den Linter laufen lassen",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c150.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t150/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-150$"
+    ]
+   }
+  },
+  {
+   "name": "asks: an assent to something else: go ahead and open the MR",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c151.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t151/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-151$"
+    ]
+   }
+  },
+  {
+   "name": "asks: an assent that a \"but\" takes back: yes, but squash it to one commit",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c152.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t152/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-152$"
+    ]
+   }
+  },
+  {
+   "name": "asks: \"ok\" that only means \"I see\": ok. Show me the diff now",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c153.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t153/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-153$"
+    ]
+   }
+  },
+  {
+   "name": "asks: short words that hold the verb: push failed",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c154.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t154/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-154$"
+    ]
+   }
+  },
+  {
+   "name": "asks: short words that hold the verb: The linter is green. Push to main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c155.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t155/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-155$"
+    ]
+   }
+  },
+  {
+   "name": "asks: short words that hold the verb: push myself",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c156.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t156/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-156$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another branch, main left alone: push feat/x but leave main alone",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c157.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t157/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-157$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another branch, main only named: push feat/x, it is based on main",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c158.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t158/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-158$"
+    ]
+   }
+  },
+  {
+   "name": "asks: one target of two: push to main right now please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c159.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t159/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-159$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a remote the words lack: The linter is green. Push to main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c160.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t160/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-160$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another source: push feat/x to main please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c161.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t161/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-161$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a source the words lack: push to main right now please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c162.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t162/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-162$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another repository: push main of acme/other please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c163.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t163/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-163$"
+    ]
+   }
+  },
+  {
+   "name": "asks: one act of two: merge feat/x into main please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c164.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t164/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-164$"
+    ]
+   }
+  },
+  {
+   "name": "asks: one merge request of two: Merge !12 into main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c165.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t165/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-165$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another tag: Push main, tag v0.1.28 and release?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c166.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t166/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-166$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to pushing another branch: yes, push it",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c167.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t167/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-167$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to another question: The push to main is blocked by the linter. Should I fix the linter first?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c168.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t168/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-168$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to another question: Should I push to main or open an MR?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c169.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t169/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-169$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to another question: I hold the push to main until Friday. OK?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c170.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t170/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-170$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to another question: Can you push to main?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c171.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t171/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-171$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to another question: Сьогодні я не роблю push в main. Добре?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c172.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t172/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-172$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to another question: Сегодня я не делаю push в main. Хорошо?",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c173.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t173/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-173$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to another question: einverstanden",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c174.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t174/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-174$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a picked option about another branch: Push it",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c175.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t175/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-175$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a quote cut out of a refusal: please don't push to main right now",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c176.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t176/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-176$"
+    ]
+   }
+  },
+  {
+   "name": "asks: the next sentence takes it back: push to main right now. Wait, not yet!",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c177.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t177/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-177$"
     ]
    }
   },

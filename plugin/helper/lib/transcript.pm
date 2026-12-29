@@ -183,12 +183,13 @@ sub last_prompt_epoch {
 #     action's verbs stand there and no other branch, merge request, repository or remote) says so of
 #     that item, of the assistant text since the last human row, or of the dialog's question with
 #     the picked option. An ask without `fits` never gets there.
-# With `both` in the ask (a push or merge to a shipped protected name) a text that names the target
-# must pass the same two tests before the rules above count it ("Run the linter on main?" asks for
-# no push).
-# A longer quote for such an action must itself hold a verb of the action and name nothing else, or
-# say something beside a refusal in answer to a text that passes the second test (_long_fits):
-# "please run the linter now" is no push.
+# With `grants` in the ask (a push or merge that goes to a shipped protected name) that test
+# (skills::approvals::_grants, a closed rule over the words and the text answered) stands for both,
+# for a quote of any length and also when the text names the target ("Run the linter on main?" asks
+# for no push). With `both` alone (the action goes elsewhere and only names such a branch) a text that
+# names the target must pass the two tests above too, and a longer quote must itself hold a verb of
+# the action and name nothing else, or say something beside a refusal in answer to a text that
+# passes the second test (_long_fits).
 # Whether the words were meant for the recorded target is still not known, so the caller lets them
 # carry less. Never for a numbered reply with a refusal in it, a quote that anywhere answers a text
 # that does name a target and fails the rules above there, a typed answer with no assistant text of
@@ -916,7 +917,7 @@ sub _dialog_answers {
 
 # A short answer that agrees, in English, Ukrainian, Russian and German, one or several in a row
 # ("yes, do it"). A closed list: any other word is no assent.
-my $YES = join '|', map { quotemeta } sort { length $b <=> length $a } (
+our $YES = join '|', map { quotemeta } sort { length $b <=> length $a } (
     'yes', 'y', 'yep', 'yeah', 'yup', 'ok', 'okay', 'sure', 'approve', 'approved', 'confirm', 'confirmed', 'agree', 'agreed', 'go',
     'go ahead', 'go on', 'go for it', 'do it', 'do that', 'do so', 'proceed', 'please do', 'sounds good', 'lgtm', 'of course',
     'так', 'ага', 'ок', 'окей', 'добре', 'гаразд', 'згоден', 'згодна', 'погоджуюсь', 'погоджуюся', 'підтверджую', 'схвалюю',
@@ -972,18 +973,28 @@ sub _words_item {
     for my $l (@lines) {
         next unless $l =~ $ITEM_RE;
         my ($n, $body) = (0 + $1, $2 // '');
-        next unless _whole($body) eq $q->{wbody} && !(defined $q->{qnum} && $n != $q->{qnum}) && _agrees($body, $q);
-        return 1 if grep { $q->{fits}->($_) } _items($asst, $n);
+        next unless _whole($body) eq $q->{wbody} && !(defined $q->{qnum} && $n != $q->{qnum});
+        return 1 if grep { _approves($q, $body, $_, 'item') } _items($asst, $n);
     }
     return 0;
 }
 
-# _long_fits(quote record, text answered) -> 1 when a quote of $SHORT_WORDS words or more counts for
-# its action: always, but for a push or merge to a shipped protected name (`both`) only when the
-# ask's `says` found the act in the quote (`act`), or the quote has a clause that refuses nothing
-# (`open`) and the text it answers fits.
+# _approves(quote record, words, text answered, how) -> 1 when a short answer agrees and the text it
+# answers asks for the action; the ask's `grants` decides both when it has one.
+sub _approves {
+    my ($q, $words, $text, $how) = @_;
+    return $q->{grants}->($words, $text, $how) if $q->{grants};
+    return ($how eq 'label' ? _fold($words) !~ $ITEM_NO : _agrees($words, $q)) && $q->{fits}->($how =~ /\A(?:label|dialog)\z/ ? "$text\n$words" : $text) ? 1 : 0;
+}
+
+# _long_fits(quote record, text answered, how, message) -> 1 when a quote of $SHORT_WORDS words or
+# more counts for its action: always, but for a push or merge to a shipped protected name only when
+# the ask's `grants` says so; when the line names such a name beside another branch it goes to
+# (`both` alone), when the ask's `says` found the act in the quote (`act`), or the quote has a
+# clause that refuses nothing (`open`) and the text it answers fits.
 sub _long_fits {
-    my ($q, $text) = @_;
+    my ($q, $text, $how, $msg) = @_;
+    return $q->{grants}->($q->{quote}, $text, $how, $msg) if $q->{grants};
     return 1 if !$q->{both} || $q->{says} eq 'act';
     return $q->{says} eq 'open' && $q->{fits}->($text) ? 1 : 0;
 }
@@ -1030,6 +1041,7 @@ sub quotes_found {
         $q[$i]{fits} = $asks->[$i]{fits} || sub { 0 };
         $q[$i]{verbs} = $asks->[$i]{verbs} || [];
         $q[$i]{both} = $asks->[$i]{both} ? 1 : 0;
+        $q[$i]{grants} = $asks->[$i]{grants};
         $q[$i]{says} = $q[$i]{both} && $asks->[$i]{says} ? $asks->[$i]{says}->($asks->[$i]{quote}) : '';
         $q[$i]{averbs} = _verbs($asks->[$i]{action});
     }
@@ -1154,14 +1166,13 @@ sub quotes_found {
                         next unless $fw eq $q[$i]{whole};
                         my $named = grep { $d->{ctx} =~ $_ } @{ $q[$i]{ids} };
                         my $ok = !$named || $q[$i]{both}
-                            ? (($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? $ft !~ $ITEM_NO : _agrees($d->{text}, $q[$i]))
-                                && $q[$i]{fits}->(join "\n", grep { defined } $d->{whole} // $d->{ctx}, $d->{text}) : 1;
+                            ? _approves($q[$i], $d->{text}, $d->{whole} // $d->{ctx}, ($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? 'label' : 'dialog') : 1;
                         if (!$named || !$ok) {
                             $words[$i] //= 'dialog' if $ok;
                             next;
                         }
                     } else {
-                        next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], join "\n", grep { defined } $d->{whole} // $d->{ctx}, $d->{text});
+                        next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], $q[$i]{grants} ? $d->{whole} // $d->{ctx} : join("\n", grep { defined } $d->{whole} // $d->{ctx}, $d->{text}), 'dialog', $d->{text});
                     }
                     $found[$i] = 1;
                     $origins->[$i] = 'dialog' if $origins;
@@ -1194,7 +1205,7 @@ sub quotes_found {
                 my $plain = $ft !~ $ITEM_RE && !defined $q[$i]{qnum};
                 my $named = grep { $asst =~ $_ } @{ $q[$i]{ids} };
                 my $ok = !$named || $q[$i]{both}
-                    ? $asst =~ /\S/ && ($plain ? $fw eq $q[$i]{whole} && _agrees($t, $q[$i]) && $q[$i]{fits}->($asst)
+                    ? $asst =~ /\S/ && ($plain ? $fw eq $q[$i]{whole} && _approves($q[$i], $t, $asst, '')
                         : $q[$i]{wbody} ne '' && _words_item($t, $q[$i], $asst)) : 1;
                 if (!$named || !$ok) {
                     $words[$i] //= $o if $ok;
@@ -1208,7 +1219,7 @@ sub quotes_found {
                     next;
                 }
             } else {
-                next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], $asst);
+                next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], $asst, '', $t);
             }
             $found[$i] = 1;
             $origins->[$i] = $o if $origins;

@@ -33,7 +33,7 @@
     },
     {
      "write": "$TMP/copy.md",
-     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals: U-2 approval \"Yes\" — action merge MR !12 · targets MR !12 @ head 9f8e7d6 · once · not yet used; U-7 approval \"Merge MR !12 into feat/x now\" — action merge MR !12 · targets MR !12 @ head 9f8e7d6 · once · not yet used\n- U-12: approval \"rotate the signing keys tonight\" — action rotate keys · targets keyring main @ v3 · once · not yet used\n"
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals: U-2 approval \"Yes\" — action merge MR !12 · targets MR !12 @ head 9f8e7d6 · once · not yet used; U-7 approval \"Merge MR !12 into feat/x now\" — action merge MR !12 · targets MR !12 @ head 9f8e7d6 · once · not yet used\n- U-12: approval \"rotate the signing keys tonight\" — action rotate keys · targets keyring main @ v3 · once · not yet used\n- U-32: approval \"ship the hotfix to the beta ring\" — action git push origin hotfix/beta · targets branch hotfix/beta @ 3c3c3c3 · once · not yet used\n"
     }
    ]
   },
@@ -200,7 +200,7 @@
    }
   },
   {
-   "name": "dialog measure --compact --copy: a dialog label is checked; the question text and another tool's output are not",
+   "name": "dialog measure --compact --copy: a dialog label is checked; the question text and another tool's output are not; \"ship\" is no push to hotfix/beta, which is protected, so that line asks",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -218,7 +218,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-2 merge MR !12 → MR !12 @ head 9f8e7d6$",
-     "^Approvals \\(unchecked\\): U-7, U-12$"
+     "^Approvals \\(unchecked\\): U-7, U-12, U-32$"
     ]
    }
   }

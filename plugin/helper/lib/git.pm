@@ -191,7 +191,8 @@ my %PUSH_PLAIN = map { $_ => 1 } qw(-u --set-upstream -v --verbose -q --quiet --
     -n --dry-run --atomic);
 our $REMOTE = qr/(?:origin|upstream|fork|github|gitlab)/;
 
-# plain_push(words of one command) -> {remote, to => [branch or tag, ...]} for an ordinary push,
+# plain_push(words of one command) -> {remote, to => [branch or tag, ...], from => [the branch of a
+# <src>:<dst> that is another one, ...]} for an ordinary push,
 # else undef. Ordinary is `git push [plain options] [<remote> [<name> | <src>:<dst>]...]`: any other
 # option (`-C` too: the directory names another repository), remote name or character, a `+` or an
 # empty source is not. `to` is empty when the command names no branch (no refspec, or HEAD).
@@ -201,15 +202,16 @@ sub plain_push {
     @w = grep { !$PUSH_PLAIN{$_} } @w;
     my $remote = shift @w;
     return undef if defined $remote && $remote !~ /\A(?:$REMOTE|\.)\z/;
-    my @to;
+    my (@to, @from);
     for my $x (@w) {
         next if @w == 1 && $x =~ /\A(?:HEAD|\@)\z/;
         return undef unless $x =~ m{\A(?:[A-Za-z0-9_@][A-Za-z0-9_./~^@-]*:)?(?:refs/heads/)?([A-Za-z0-9_][A-Za-z0-9_./-]*)\z};
         my $to = $1;
         return undef if $x =~ m{refs/(?!heads/)} || $to eq 'HEAD';
         push @to, $to;
+        push @from, $1 if $x =~ m{\A(?:refs/heads/)?([^:]+):} && $1 ne $to && $1 !~ /\A(?:HEAD|\@|[0-9a-f]{7,40})(?:[~^].*)?\z/;
     }
-    return { remote => $remote, to => \@to };
+    return { remote => $remote, to => \@to, from => \@from };
 }
 
 # plain_pushes(command, cwd) -> ["remote/branch", ...] when every push in a shell line is ordinary
