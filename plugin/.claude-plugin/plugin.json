@@ -96,7 +96,7 @@
     "max_auto_continues_per_hour": {
       "type": "number",
       "title": "Automatic continues per hour [default 6]",
-      "description": "How many times in any one hour the plugin may tell a session to keep working by itself after a compaction. Default 6 (allowed 0 to 10); lower it to limit unattended usage, or set 0 so that every run stops after its compaction and waits for you (by default the model is first given a turn to write a handoff, see Handoff before stopping).",
+      "description": "How many times in any one hour the plugin may tell a session to keep working by itself after a compaction or a pause; at the limit the work pauses and resumes by itself later, at most three times a day. Default 6 (allowed 0 to 10); lower it to limit unattended usage, or set 0 so that no run goes on by itself after a compaction (by default the model is first given a turn to write a handoff, see Handoff before stopping).",
       "default": 6,
       "min": 0,
       "max": 10
@@ -104,7 +104,7 @@
     "handoff_turn": {
       "type": "string",
       "title": "Handoff before stopping [default true]",
-      "description": "true (the default): when the plugin will not continue the work by itself after the coming compaction, it first gives the model one extra turn to write a handoff you can resume from later; false skips that turn, which saves its usage but leaves only the compaction summary.",
+      "description": "true (the default): when the work will not go on right after the coming compaction (the hourly limit is reached, or automatic work is paused or off), the plugin first gives the model one extra turn to write a handoff you can resume from later; false skips that turn, which saves its usage but leaves only the compaction summary.",
       "options": ["true", "false"],
       "default": "true"
     },

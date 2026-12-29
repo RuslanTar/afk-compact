@@ -65,7 +65,7 @@ Gate: <blocker | owner gate | stay in this Claude Code process: <ids> stop on ex
 Live: <N running: B-1 <runtime id>, B-2 <runtime id>; see In flight> | nothing running (checked <stamp>) | nothing running known (not checked)
 ```
 
-One step, never a menu, traced to the latest request or an accepted plan, else `proposed`. The state names the ticket goal, not only the current sub-task. The Gate's `<ids>`: only rows whose `dies on` names exit.
+One step, never a menu, the first that can start (a question or a gated step only if no other can), traced to the latest request or an accepted plan, else `proposed`. The state names the ticket goal, not only the current sub-task. The Gate's `<ids>`: only rows whose `dies on` names exit.
 Acuity tells the next session how carefully to check before acting (its reason shows in State): `unstable` broken build, half-applied migration or destructive step, red test mid-fix, MID-STEP · `watch` jobs running, a pending merge request, pipeline, review or answer, a time limit · `stable` none of these. Rate from facts; the lint flags a rating below what the helper measures. <!-- checked with a lab probe before it shipped; dropped if it shows no benefit -->
 
 ### 4.2 User constraints and approvals
@@ -218,7 +218,7 @@ Every ephemeral path cited anywhere in the body has a durable copy here or sits 
 - pending answer: <the unsent table, number or draft, in full> — send if not already sent
 ```
 
-A todo step held on a running job's result ends `· waits: job · todo`, one held on the user `· waits: you · todo`, as in the compaction summary, whose marks code reads. <!-- 0.1.5: as the summary form -->
+A todo step held on a running job's result ends `· waits: job · todo`, one held on the user's answer or approval (or on a step that needs it) `· waits: you · todo`, any other `· waits: none · todo`, also one the user ordered for a later turn or round, as in the compaction summary, whose marks code reads. <!-- as the summary form -->
 
 An explicit gate (§4.2: always, approval or not), or an outward, destructive, production or self-modifying step no approval in `## Approvals` covers, reads `ask user: <action> (user-run: ! <cmd>)`, never an order. A step an approval covers names it: `<command>` — under U-2. <!-- review-fix: item 1 wording above; the lint compares the command or edit only. Scoped approvals; a gate is asked even when an approval names it -->
 

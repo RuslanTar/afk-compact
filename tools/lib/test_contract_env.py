@@ -2016,7 +2016,7 @@ class Merge0111(unittest.TestCase):
         main = "plugin/helper/main.pl"
         # `!$TEST || ...` reads the seam outside test mode
         self.edit(main, "!($TEST && ($ENV{STORE_TEST_LAZY} || '') eq 'full')", "!(!$TEST || ($ENV{STORE_TEST_LAZY} || '') eq 'full')")
-        self.fails_with(r"^UNGUARDED STORE_TEST_LAZY: the test-only read at plugin/helper/main\.pl:149 ")
+        self.fails_with(r"^UNGUARDED STORE_TEST_LAZY: the test-only read at plugin/helper/main\.pl:151 ")
         self.setUp()
         # an alias that is not a test of '1' is no alias
         self.edit(main, "my $TEST = testgate::on();", "my $TEST = ($ENV{STORE_TEST_MODE} || '') ne '';")

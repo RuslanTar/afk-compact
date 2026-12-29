@@ -11,7 +11,7 @@
     "Port fixes (`port_fixes`): where a ruling has the native helper differ from Perl, the entry gives the native rule, Perl's behaviour and the Perl line it changes; everything else in this file describes Perl, which the native helper copies. A flag, form, rule or vector that a port fix overrides still pins Perl (the replay and these checks run Perl) and names the fix in `port_fix` (\"PF-n\" or a list; a rule may name it in its fact instead): a port built from this file takes the fix's native text there, not the entry's Perl answer. A tagged vector also gives `native`, the native helper's answer to the same input (the keys its own answer uses); `tools/contract-cli --check --vectors --helper cmd=<native>` runs the argv vectors with the native helper and checks a tagged one against `native`, every other one against its own answer. `tools/contract-cli --check` requires the tag where it can tell the contradiction (its header lists the cases), and on a vector refuses a tag of such a fix that the input does not call for, `native` on an untagged vector and a `native` that repeats Perl's answer. Each fix has a PORT-DEBT.md row keyed by its id (pending until the native helper meets it) and scenarios in tests/scenarios that Perl fails (known red) or that need a native helper, or tests/vectors lines tagged with it (`out` native, `perl_out` Perl's). A fix Perl gains later gives `perl_has` (the commit) and its scenarios lose the known_red mark.",
     "Line order (`order`, per subcommand: {\"<exit>\": [[pattern, ...], ...]}): for the outputs the mod parses or a skill routes on (save-copy, heal-check, sweep, publish), the slots of that exit's lines in print order, each the first pattern of the replies that may stand there; a slot may be skipped, and a lines reply's slot may repeat. tools/contract-cli checks that every line or lines reply of that exit is listed and that every case step's stdout follows the order. Other subcommands' line order is left to the golden replay, which compares stdout byte for byte."
   ],
-  "subcommand_count": 47,
+  "subcommand_count": 48,
   "rules": [
     {
       "id": "unknown-subcommand",
@@ -34,7 +34,7 @@
     {
       "id": "load-failure",
       "fact": "A core library that fails to load, a missing cmd/<sub>.pl, or one whose `do` dies: exit 70 with stderr lines (`hook`: drain stdin, exit 0, the `do` case 0 with no drain; `cache --bar`: exit 0 with no output).",
-      "src": "plugin/helper/main.pl:160",
+      "src": "plugin/helper/main.pl:162",
       "anchor": "exit 70;"
     },
     {
@@ -845,7 +845,7 @@
       "exits": {
         "0": {
           "meaning": "always on its own: an unknown event, a bad payload and an internal error included (a TERM while util::run waits for a child is the top-level 143). Through the launcher the Perl hook path turns a normal exit into 0 but not POSIX::_exit or a signal death: util::run's reaper gives 143 there, a signal 128 + its number; the native path (store_supervise) exits 0 (rules: the 143 of util::run)",
-          "src": "plugin/helper/main.pl:212",
+          "src": "plugin/helper/main.pl:214",
           "anchor": "exit($IS_HOOK || $QUIET ? 0 : 70);"
         }
       },
@@ -1715,7 +1715,7 @@
           "form": "line",
           "line_no": 2,
           "pattern": "^Saved copy: (.+)$",
-          "src": "plugin/helper/lib/copies.pm:899",
+          "src": "plugin/helper/lib/copies.pm:1075",
           "anchor": "line2 => 'Saved copy: '",
           "mod": "plugin/hooks/lib/helper.ts:280",
           "mod_anchor": "/^Saved copy: (.+)$/",
@@ -1727,7 +1727,7 @@
           "line_no": 2,
           "pattern": "^EXISTS: (.+) sha-(match|differs-trailer|differs)$",
           "note": "sha-match: the copy holds this text; sha-differs-trailer: the text is ok-trailer and is the copy plus lines after the copy's own end (which may hold text of the model's own after the closing line), so the copy is complete; sha-differs: any other difference",
-          "src": "plugin/helper/lib/copies.pm:889",
+          "src": "plugin/helper/lib/copies.pm:1065",
           "anchor": "($out->{match} ? ' sha-match' : $trailer ? ' sha-differs-trailer' : ' sha-differs')",
           "mod": "plugin/hooks/lib/helper.ts:283",
           "mod_anchor": "/^EXISTS: (.+) sha-(match|differs-trailer|differs)$/",
@@ -1738,7 +1738,7 @@
           "form": "line",
           "line_no": 2,
           "pattern": "^REFUSED: (.+)$",
-          "src": "plugin/helper/lib/copies.pm:760",
+          "src": "plugin/helper/lib/copies.pm:936",
           "anchor": "line2 => \"REFUSED: $why\"",
           "mod": "plugin/hooks/lib/helper.ts:286",
           "mod_anchor": "/^REFUSED: (.+)$/"
@@ -1768,7 +1768,7 @@
         "0": {"meaning": "saved, or an existing copy (EXISTS)", "src": "plugin/helper/cmd/save-copy.pl:64", "anchor": "return $r->{exit};"},
         "3": {
           "meaning": "refused (line 2 says why)",
-          "src": "plugin/helper/lib/copies.pm:760",
+          "src": "plugin/helper/lib/copies.pm:936",
           "writes_before": {
             "src": "plugin/helper/cmd/save-copy.pl:21",
             "anchor": "args::init_sid(",
@@ -2062,6 +2062,359 @@
         }
       },
       "positionals_extra": "ignored"
+    },
+    "auto": {
+      "file": "plugin/helper/cmd/auto.pl",
+      "known_src": "plugin/helper/main.pl:69",
+      "parser": "args",
+      "verbs": {
+        "interrupt": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "lift": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "open": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "there": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "turn": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "done": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "seen": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "compacted": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "settle": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "pend": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "reserve": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "authorise": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "sent": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "unsent": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "pause": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "cycle": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"},
+        "evidence": {"src": "plugin/helper/cmd/auto.pl:20", "anchor": "$verb =~ /\\A(?:interrupt|lift|open", "end": "\\z"}
+      },
+      "positionals": [],
+      "flags": [
+        {
+          "name": "sid",
+          "takes": "value",
+          "repeatable": false,
+          "required": true,
+          "required_src": "plugin/helper/cmd/auto.pl:43",
+          "required_anchor": "die \"usage: --sid is not a session id\\n\" unless args::valid_sid($opt->{sid})",
+          "form": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "pattern_src": "plugin/helper/lib/args.pm:81",
+              "end": "dollar-before-final-newline",
+              "port_fix": "PF-2",
+              "src": "plugin/helper/cmd/auto.pl:43",
+              "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
+              "invalid": "with --dir: usage error `usage: --sid is not a session id`, a placeholder id (args::reserved_sid) too; one `usage: ...` line on stderr, nothing on stdout, exit 64",
+              "invalid_exit": 64
+            },
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "pattern_src": "plugin/helper/lib/args.pm:81",
+              "end": "dollar-before-final-newline",
+              "port_fix": "PF-2",
+              "src": "plugin/helper/cmd/auto.pl:45",
+              "anchor": "args::init_sid($opt",
+              "invalid": "without --dir: usage error `usage: --sid is not a session id` (args.pm:69), exit 64",
+              "invalid_exit": 64,
+              "cites": [{"at": "plugin/helper/lib/args.pm:69", "has": ["die \"usage: --sid is not a session id\\n\" unless"]}]
+            }
+          ],
+          "note": "with --dir the id is only checked: no settings are read and no preamble row is written (init_sid runs in the other branch)",
+          "required_by_hand": "both ways need it: the check with --dir, and args::init_sid in the `else` block without it, which the scan reads as conditional",
+          "src": "plugin/helper/cmd/auto.pl:21"
+        },
+        {
+          "name": "dir",
+          "takes": "value",
+          "repeatable": false,
+          "required": false,
+          "note": "the watch folder `ident` gave the mod; without it the settings say where it is",
+          "form": {
+            "src": "plugin/helper/cmd/auto.pl:42",
+            "anchor": "die \"usage: --dir is an absolute path\\n\" unless $dir =~ m{\\A/};",
+            "pattern": "^/",
+            "pattern_src": "plugin/helper/cmd/auto.pl:42",
+            "invalid": "usage error `usage: --dir is an absolute path`; one `usage: ...` line on stderr, nothing on stdout, exit 64",
+            "invalid_exit": 64
+          },
+          "src": "plugin/helper/cmd/auto.pl:21"
+        },
+        {
+          "name": "json",
+          "takes": "value",
+          "repeatable": false,
+          "required": true,
+          "required_src": "plugin/helper/cmd/auto.pl:22",
+          "required_anchor": "args::need($opt, qw(json));",
+          "note": "the step: load, pid, start, born (who asks), now, max, rnd, and the verb's own keys (auto.pl's %NEED); a key of another form is a usage error too, before anything is read or written",
+          "form": {
+            "src": "plugin/helper/cmd/auto.pl:24",
+            "anchor": "die \"usage: --json is one object\\n\" unless ref $j eq 'HASH';",
+            "derived": [
+              {
+                "src": "plugin/helper/cmd/auto.pl:23",
+                "anchor": "my $j = eval { jsonc::decode($opt->{json}) };",
+                "what": "decoded with jsonc::decode; undefined when that fails"
+              }
+            ],
+            "test": "the value parses as one JSON object",
+            "invalid": "usage error `usage: --json is one object`; one `usage: ...` line on stderr, nothing on stdout, exit 64",
+            "invalid_exit": 64
+          },
+          "src": "plugin/helper/cmd/auto.pl:21"
+        },
+        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/auto.pl:21"},
+        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/auto.pl:21"}
+      ],
+      "stdin": {"read": false},
+      "replies": [
+        {
+          "exit": 0,
+          "form": "json",
+          "json": {
+            "r": "string",
+            "token": "string",
+            "due": ["number", "null"],
+            "there": "object",
+            "turn": ["object", "null"],
+            "in": "array",
+            "in[]": "object",
+            "digest": "string",
+            "halted": "string",
+            "lifted": "string",
+            "lost": "number",
+            "in[].id": "string",
+            "in[].kind": "string",
+            "in[].after": ["string", "null"],
+            "rec": "object",
+            "rec.v": "number",
+            "rec.rev": "number",
+            "rec.gen": "number",
+            "rec.acted": "number",
+            "rec.actor": ["object", "null"],
+            "rec.procs": "array",
+            "rec.procs[]": "object",
+            "rec.op": ["object", "null"],
+            "rec.turn": ["object", "null"],
+            "rec.halt": ["object", "null"],
+            "rec.nonok": "number",
+            "rec.refills": "array",
+            "rec.refills[]": "object",
+            "rec.noted": "number",
+            "rec.sends": "array",
+            "rec.sends[]": "object",
+            "rec.floor": "number",
+            "rec.lost": "number",
+            "rec.actor.load": "string",
+            "rec.actor.pid": "string",
+            "rec.actor.start": "string",
+            "rec.actor.born": "number",
+            "rec.procs[].load": "string",
+            "rec.procs[].pid": "string",
+            "rec.procs[].start": "string",
+            "rec.procs[].born": "number",
+            "rec.procs[].at": "number",
+            "rec.procs[].opened": "number",
+            "rec.procs[].turn": "number",
+            "rec.procs[].draft": "number",
+            "rec.procs[].dialogs": "array",
+            "rec.procs[].dialogs[]": "string",
+            "rec.op.id": "string",
+            "rec.op.kind": "string",
+            "rec.op.after": ["string", "null"],
+            "rec.op.gen": "number",
+            "rec.op.state": "string",
+            "rec.op.due": "number",
+            "rec.op.seen": "number",
+            "rec.op.left": ["string", "null"],
+            "rec.op.retry": "number",
+            "rec.op.of": ["string", "null"],
+            "rec.op.early": "number",
+            "rec.op.asks": "number",
+            "rec.op.token": ["string", "null"],
+            "rec.op.by": ["string", "null"],
+            "rec.op.at": ["number", "null"],
+            "rec.turn.kind": "string",
+            "rec.turn.why": ["string", "null"],
+            "rec.turn.calls": ["number", "null"],
+            "rec.turn.note": "number",
+            "rec.turn.id": ["string", "null"],
+            "rec.turn.led": "number",
+            "rec.halt.reason": "string",
+            "rec.halt.since": "number",
+            "rec.halt.spent": "number",
+            "rec.halt.held": "number",
+            "rec.halt.cycle": "number",
+            "rec.refills[].turns": "number",
+            "rec.refills[].refilled": ["number", "null"],
+            "rec.sends[].id": "string",
+            "rec.sends[].kind": "string",
+            "rec.sends[].at": "number",
+            "rec.sends[].day": "number",
+            "rec.sends[].open": "number",
+            "rec.sends[].by": "object",
+            "rec.sends[].why": ["string", "null"],
+            "rec.sends[].led": "number",
+            "rec.sends[].by.load": "string",
+            "rec.sends[].by.pid": "string",
+            "rec.sends[].by.start": "string",
+            "rec.sends[].by.born": "number"
+          },
+          "note": "one line: the step's answer `r` (autorec.pm apply), what else it has to say, and the record after it; the mod parses it in record.ts `ask`. plugin/tests/unit/_gen/helper-replies.gen.ts AUTO_WALKS holds real replies of every verb and AUTO_ARGS the arguments it refuses",
+          "src": "plugin/helper/cmd/auto.pl:49",
+          "anchor": "print STDOUT jsonc::encode_bytes(autorec::run($dir, $opt->{sid}, $verb, $j)) . \"\\n\";",
+          "vectors": [
+            {
+              "argv": [
+                "auto",
+                "open",
+                "--sid",
+                "abc12345",
+                "--json",
+                "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"at\":1792580712000}"
+              ],
+              "exit": 0
+            },
+            {
+              "argv": [
+                "auto",
+                "turn",
+                "--sid",
+                "abc12345",
+                "--json",
+                "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"kind\":\"person\",\"why\":null,\"turn\":\"t1\"}"
+              ],
+              "exit": 0
+            },
+            {
+              "argv": [
+                "auto",
+                "there",
+                "--sid",
+                "abc12345",
+                "--json",
+                "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"there\":{\"turn\":0,\"dialogs\":[\"main\"],\"draft\":1}}"
+              ],
+              "exit": 0
+            },
+            {
+              "argv": [
+                "auto",
+                "reserve",
+                "--sid",
+                "abc12345",
+                "--json",
+                "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-1\",\"kind\":\"continue\",\"gen\":0}"
+              ],
+              "exit": 0
+            },
+            {
+              "argv": [
+                "auto",
+                "authorise",
+                "--sid",
+                "abc12345",
+                "--json",
+                "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"h-1\",\"kind\":\"handoff\",\"gen\":0,\"why\":\"idle\"}"
+              ],
+              "exit": 0
+            },
+            {
+              "argv": [
+                "auto",
+                "pend",
+                "--sid",
+                "abc12345",
+                "--json",
+                "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-1\",\"kind\":\"continue\",\"gen\":0,\"due\":1792580712000,\"after\":\"planned\",\"left\":null}"
+              ],
+              "exit": 0
+            },
+            {
+              "argv": [
+                "auto",
+                "pause",
+                "--sid",
+                "abc12345",
+                "--json",
+                "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"reason\":\"cap\",\"gen\":0,\"left\":null}"
+              ],
+              "exit": 0
+            },
+            {
+              "argv": [
+                "auto",
+                "evidence",
+                "--sid",
+                "abc12345",
+                "--json",
+                "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"compacted\":1,\"gen\":0}"
+              ],
+              "exit": 0
+            },
+            {
+              "argv": [
+                "auto",
+                "done",
+                "--sid",
+                "abc12345",
+                "--json",
+                "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"answer\":1,\"gen\":0}"
+              ],
+              "exit": 0
+            }
+          ],
+          "conditional": {
+            "in": "only for a record with earlier steps, and a vector starts with none; AUTO_WALKS (plugin/tests/unit/_gen/helper-replies.gen.ts) holds one",
+            "in[]": "only for a record with earlier steps, and a vector starts with none; AUTO_WALKS (plugin/tests/unit/_gen/helper-replies.gen.ts) holds one",
+            "in[].id": "only for a record with earlier steps, and a vector starts with none; AUTO_WALKS (plugin/tests/unit/_gen/helper-replies.gen.ts) holds one",
+            "in[].kind": "only for a record with earlier steps, and a vector starts with none; AUTO_WALKS (plugin/tests/unit/_gen/helper-replies.gen.ts) holds one",
+            "in[].after": "only for a record with earlier steps, and a vector starts with none; AUTO_WALKS (plugin/tests/unit/_gen/helper-replies.gen.ts) holds one",
+            "digest": "only for a record with earlier steps, and a vector starts with none; AUTO_WALKS (plugin/tests/unit/_gen/helper-replies.gen.ts) holds one",
+            "lifted": "only for a record with earlier steps, and a vector starts with none; AUTO_WALKS (plugin/tests/unit/_gen/helper-replies.gen.ts) holds one",
+            "there": "only for a record with earlier steps, and a vector starts with none; AUTO_WALKS (plugin/tests/unit/_gen/helper-replies.gen.ts) holds one"
+          }
+        },
+        {
+          "exit": 3,
+          "form": "line",
+          "pattern": "^REFUSED: (\\S+)$",
+          "src": "plugin/helper/cmd/auto.pl:47",
+          "anchor": "args::out('REFUSED: ' . (rc::root_reason('log_dir') // 'no-watch'))",
+          "note": "without --dir and with no usable log folder: root-in-git, root-in-planning or no-watch"
+        }
+      ],
+      "exits": {
+        "0": {"meaning": "the reply was printed, whatever the step's answer", "src": "plugin/helper/cmd/auto.pl:50"},
+        "3": {
+          "meaning": "refused: no --dir and no usable log folder",
+          "src": "plugin/helper/cmd/auto.pl:47",
+          "untested": "the mod always gives --dir; no case makes the log folder unsafe for auto",
+          "writes_before": {
+            "src": "plugin/helper/cmd/auto.pl:45",
+            "anchor": "args::init_sid(",
+            "what": "without --dir args::init_sid has already run rc::init and rc::preamble, so the session's once rows (config_note and the rest) and their once-markers may be written before this exit (rules: the init_sid order)"
+          }
+        },
+        "64": {
+          "meaning": "usage error: no such verb, a bad or unknown flag, a missing --json or --sid, or arguments of another form; one `usage: ...` line on stderr; nothing is read or written. The mod drops such a step (record.ts `ask`)",
+          "src": "plugin/helper/lib/args.pm:49"
+        },
+        "70": {
+          "meaning": "internal error: one `error: ...` line on stderr (a record that cannot be written, or a lock held for more than 1.5 s)",
+          "src": "plugin/helper/lib/args.pm:51",
+          "untested": "an internal error (a die outside the usage checks); no case forces one"
+        }
+      },
+      "positionals_extra": "ignored",
+      "mod_by_hand": [
+        {
+          "src": "plugin/hooks/lib/record.ts:252",
+          "anchor": "call(d, ['auto', verb, '--sid', sid, '--dir', p.watch, '--json', json])",
+          "unread": ["`verb` sits where a flag may be (not right after a `--name` literal), so the scan cannot read it"],
+          "flags": ["sid", "dir", "json"],
+          "note": "verb is a Verb (record.ts), the helper's verbs without `compacted`, which only the PostCompact hook makes"
+        }
+      ]
     },
     "measure": {
       "file": "plugin/helper/cmd/measure.pl",
@@ -2705,16 +3058,16 @@
           "form": "lines",
           "pattern": "^.*$",
           "note": "the status lines (watcher line first, thresholds, compactions, escalations, halt, smoke, policy, roots, mode, relaunch, notes, alerts); never content",
-          "src": "plugin/helper/cmd/status.pl:183",
+          "src": "plugin/helper/cmd/status.pl:190",
           "anchor": "args::out(@out);",
-          "loose": "the status lines are pushed onto @out by many `push @out` lines, with fixed texts such as `thresholds: ` (status.pl:120), `escalations: ` (:157), `halt: %s · continues this hour` (:166) and smoke_lines' `smokeDue: none` (:216, pushed at :170), and printed by one args::out(@out); the format tracer does not follow `push @var`, so a port prints those texts, which this pattern only bounds",
+          "loose": "the status lines are pushed onto @out by many `push @out` lines, with fixed texts such as `thresholds: ` (status.pl:120), `escalations: ` (:157), `halt: %s · continues this hour` (:173) and smoke_lines' `smokeDue: none` (:223, pushed at :177), and printed by one args::out(@out); the format tracer does not follow `push @var`, so a port prints those texts, which this pattern only bounds",
           "sites": ["plugin/helper/cmd/status.pl:91"],
           "cites": [
             {"at": "plugin/helper/cmd/status.pl:120", "has": ["push @out, 'thresholds: ' . join(' · ', @parts) . $state;"]},
             {"at": "plugin/helper/cmd/status.pl:157", "has": ["push @out, 'escalations: ' . (@esc ? join(', ', @esc) : 'none');"]},
-            {"at": "plugin/helper/cmd/status.pl:166", "has": ["push @out, sprintf('halt: %s · continues this hour: %d of %s',"]},
-            {"at": "plugin/helper/cmd/status.pl:170", "has": ["push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);"]},
-            {"at": "plugin/helper/cmd/status.pl:216", "has": ["return ('smokeDue: none'"]}
+            {"at": "plugin/helper/cmd/status.pl:173", "has": ["push @out, sprintf('halt: %s · continues this hour: %s of %s',"]},
+            {"at": "plugin/helper/cmd/status.pl:177", "has": ["push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);"]},
+            {"at": "plugin/helper/cmd/status.pl:223", "has": ["return ('smokeDue: none'"]}
           ]
         },
         {
@@ -2726,7 +3079,7 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/status.pl:184"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/status.pl:191"},
         "64": {
           "meaning": "usage error: a bad or unknown flag, a missing required flag or a bad value; one `usage: ...` line on stderr, nothing done",
           "src": "plugin/helper/lib/args.pm:49"
@@ -6319,7 +6672,7 @@
           "required": false,
           "form": [
             {
-              "src": "plugin/helper/lib/watch/report.pm:611",
+              "src": "plugin/helper/lib/watch/report.pm:618",
               "anchor": "return 64 if defined $since && $since eq 'bad';",
               "test": "all, Nd (N from 1 to 99999 days) or a real calendar date YYYY-MM-DD, four, two and two digits (watch/export.pm:292-295): month 01 to 12 and day 01 to the month's last (29 February only in a Gregorian leap year: _month_days), taken as local midnight by POSIX::mktime; any other date is refused (2026-02-30, 2026-13-45, 0000-00-00 and 2026-1-5 alike). Perl has done so since 640644a4 (PF-6, merged with 0.1.11); before it mktime normalized a month or day out of range (2026-02-30 was 2026-03-02) (through _since_arg)",
               "invalid": "the three-line usage text on stderr (watch.pl:52 prints it when report_cli or audit_cli returns 64), exit 64",
@@ -6344,7 +6697,7 @@
               ]
             },
             {
-              "src": "plugin/helper/lib/watch/report.pm:661",
+              "src": "plugin/helper/lib/watch/report.pm:668",
               "anchor": "return 64 if defined $since && $since eq 'bad';",
               "test": "all, Nd (N from 1 to 99999 days) or a real calendar date YYYY-MM-DD, four, two and two digits (watch/export.pm:292-295): month 01 to 12 and day 01 to the month's last (29 February only in a Gregorian leap year: _month_days), taken as local midnight by POSIX::mktime; any other date is refused (2026-02-30, 2026-13-45, 0000-00-00 and 2026-1-5 alike). Perl has done so since 640644a4 (PF-6, merged with 0.1.11); before it mktime normalized a month or day out of range (2026-02-30 was 2026-03-02) (through _since_arg)",
               "invalid": "the three-line usage text on stderr (watch.pl:52 prints it when report_cli or audit_cli returns 64), exit 64",
@@ -6369,7 +6722,7 @@
               ]
             }
           ],
-          "src": "plugin/helper/lib/watch/report.pm:592"
+          "src": "plugin/helper/lib/watch/report.pm:599"
         },
         {
           "name": "input",
@@ -6378,9 +6731,9 @@
           "eq_form": true,
           "verbs": ["report", "audit"],
           "required": false,
-          "note": "must name an existing directory (report.pm:594), else exit 64",
-          "cites": [{"at": "plugin/helper/lib/watch/report.pm:594", "has": ["elsif ($x eq '--input') { $o{input} = shift @a; return unless"]}],
-          "src": "plugin/helper/lib/watch/report.pm:594"
+          "note": "must name an existing directory (report.pm:601), else exit 64",
+          "cites": [{"at": "plugin/helper/lib/watch/report.pm:601", "has": ["elsif ($x eq '--input') { $o{input} = shift @a; return unless"]}],
+          "src": "plugin/helper/lib/watch/report.pm:601"
         },
         {
           "name": "out",
@@ -6389,7 +6742,7 @@
           "eq_form": false,
           "verbs": ["report"],
           "required": false,
-          "src": "plugin/helper/lib/watch/report.pm:596"
+          "src": "plugin/helper/lib/watch/report.pm:603"
         },
         {
           "name": "export",
@@ -6398,7 +6751,7 @@
           "eq_form": false,
           "verbs": ["report"],
           "required": false,
-          "src": "plugin/helper/lib/watch/report.pm:597"
+          "src": "plugin/helper/lib/watch/report.pm:604"
         }
       ],
       "stdin": {"read": false},
@@ -6416,10 +6769,10 @@
           "form": "line",
           "verbs": ["report"],
           "pattern": "^WATCH-REPORT .+$",
-          "src": "plugin/helper/lib/watch/report.pm:652",
+          "src": "plugin/helper/lib/watch/report.pm:659",
           "anchor": "print \"WATCH-REPORT $path\\n\";",
           "note": "the written report's path: the default `<watch>/reports/<date>_watch-report[-export][-N].md`, or --out",
-          "sites": ["plugin/helper/lib/watch/report.pm:645"]
+          "sites": ["plugin/helper/lib/watch/report.pm:652"]
         },
         {
           "exit": 0,
@@ -6427,7 +6780,7 @@
           "verbs": ["report"],
           "pattern": "^# Watch report\\n",
           "note": "with --input and no --out: the whole report markdown, nothing written",
-          "src": "plugin/helper/lib/watch/report.pm:632",
+          "src": "plugin/helper/lib/watch/report.pm:639",
           "anchor": "if (!defined $path && defined $o->{input}) { print $md; return 0 }"
         },
         {
@@ -6435,7 +6788,7 @@
           "form": "lines",
           "verbs": ["audit"],
           "pattern": "^AUDIT FAIL .+$",
-          "src": "plugin/helper/lib/watch/report.pm:664",
+          "src": "plugin/helper/lib/watch/report.pm:671",
           "anchor": "print \"AUDIT FAIL $_\\n\" for @$fails;"
         },
         {
@@ -6443,7 +6796,7 @@
           "form": "line",
           "verbs": ["audit"],
           "pattern": ["^AUDIT: PASS \\([0-9]+ sessions\\)$", "^AUDIT: FAIL \\([0-9]+ problems, [0-9]+ sessions\\)$"],
-          "src": "plugin/helper/lib/watch/report.pm:665",
+          "src": "plugin/helper/lib/watch/report.pm:672",
           "anchor": "'AUDIT: FAIL ('"
         },
         {
@@ -6454,7 +6807,7 @@
           "note": "WATCH §6.1 (H-1, port fix PF-14): the watch dir or handoff root is refused, `<key>: <reason>` from watch/ctx.pm refused(); prune deletes and writes nothing; report refuses with --export (the salt) or with neither --input nor --out (the default reports/ folder), before it writes anything",
           "src": "plugin/helper/cmd/watch.pl:90",
           "anchor": "print \"REFUSED: $res->{refused}\\n\";",
-          "sites": ["plugin/helper/lib/watch/report.pm:616"],
+          "sites": ["plugin/helper/lib/watch/report.pm:623"],
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
         {
@@ -6462,7 +6815,7 @@
           "form": "line",
           "verbs": ["report"],
           "pattern": "^REFUSED: \\S.*$",
-          "src": "plugin/helper/lib/watch/report.pm:629",
+          "src": "plugin/helper/lib/watch/report.pm:636",
           "anchor": "print \"REFUSED: identity in the export\\n\"; return 3",
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
@@ -6471,17 +6824,17 @@
           "form": "line",
           "verbs": ["report"],
           "pattern": "^REFUSED: output folder not writable$",
-          "note": "the default reports folder cannot be made; also when no free <date>_watch-report[-N].md name is left after 10,000 tries (report.pm:648)",
-          "src": "plugin/helper/lib/watch/report.pm:635",
+          "note": "the default reports folder cannot be made; also when no free <date>_watch-report[-N].md name is left after 10,000 tries (report.pm:655)",
+          "src": "plugin/helper/lib/watch/report.pm:642",
           "anchor": "print \"REFUSED: output folder not writable\\n\"; return 73",
-          "sites": ["plugin/helper/lib/watch/report.pm:648"]
+          "sites": ["plugin/helper/lib/watch/report.pm:655"]
         },
         {
           "exit": 73,
           "form": "line",
           "verbs": ["report"],
           "note": "the report file named by --out could not be written: watch::export::_write_new prints the line (watch/export.pm:1362 `REFUSED: output file exists` when the name is taken, RF-10 since the 0.1.11 merge; watch/export.pm:1363 and :1376 `REFUSED: output folder not writable`)",
-          "src": "plugin/helper/lib/watch/report.pm:651",
+          "src": "plugin/helper/lib/watch/report.pm:658",
           "anchor": "return 73 unless watch::export::_write_new($path, $md);",
           "pattern": ["^REFUSED: output folder not writable$", "^REFUSED: output file exists$"],
           "cites": [
@@ -6505,14 +6858,14 @@
           "src": "plugin/helper/cmd/watch.pl:50",
           "untested": "an internal error (a die outside the usage checks); no case forces one"
         },
-        "73": {"meaning": "the output folder is not writable", "src": "plugin/helper/lib/watch/report.pm:651", "verbs": ["report"]}
+        "73": {"meaning": "the output folder is not writable", "src": "plugin/helper/lib/watch/report.pm:658", "verbs": ["report"]}
       },
       "constraints": [
         {
           "rule": "not_together",
           "flags": ["export", "input"],
           "verbs": ["report"],
-          "src": "plugin/helper/lib/watch/report.pm:612",
+          "src": "plugin/helper/lib/watch/report.pm:619",
           "anchor": "return 64 if $o->{export} && defined $o->{input};",
           "note": "exit 64 with the usage text"
         }
@@ -8313,7 +8666,7 @@
         },
         "70": {
           "meaning": "without --bar: a library that cannot load, the reason on stderr (main.pl's loader); --bar exits 0 there with nothing on stderr",
-          "src": "plugin/helper/main.pl:160"
+          "src": "plugin/helper/main.pl:162"
         },
         "127": {
           "meaning": "without --bar: a perl that cannot start (a version manager's shim with no perl picked) exits with its own code and error, as the launcher execs it; the launcher runs --bar as a child and exits 0",

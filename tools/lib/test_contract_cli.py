@@ -38,15 +38,15 @@ class Branch(unittest.TestCase):
     def test_check_passes(self):
         code, out = run(["--check"], REPO)
         self.assertEqual(code, 0, out)
-        self.assertRegex(out, r"(?m)^CONTRACT-CLI: PASS \(47 subcommands, 9 hook events, \d+ flags, \d+ mod call sites, ")
+        self.assertRegex(out, r"(?m)^CONTRACT-CLI: PASS \(48 subcommands, 9 hook events, \d+ flags, \d+ mod call sites, ")
 
     def test_counts_are_asserted(self):
-        self.assertEqual(CC.SUBCOMMAND_COUNT, 47)
+        self.assertEqual(CC.SUBCOMMAND_COUNT, 48)
         self.assertEqual(CC.HOOK_EVENT_COUNT, 9)
         with open(os.path.join(REPO, CC.CONTRACT), encoding="utf-8") as f:
             doc = json.load(f)
-        self.assertEqual(doc["subcommand_count"], 47)
-        self.assertEqual(len(doc["subcommands"]), 47)
+        self.assertEqual(doc["subcommand_count"], 48)
+        self.assertEqual(len(doc["subcommands"]), 48)
         self.assertEqual(sorted(doc["subcommands"]["hook"]["verbs"]),
                          sorted(["PreCompact", "PostCompact", "SessionStart", "SessionEnd", "Stop", "SubagentStop",
                                  "StopFailure", "PermissionDenied", "UserPromptSubmit"]))
@@ -450,7 +450,7 @@ class Planted(unittest.TestCase):
 
     def test_subcommand_added(self):
         self.edit("plugin/helper/main.pl", "watch report notice", "watch report notice planted")
-        self.fails(r"^COUNT plugin/helper/main\.pl: %KNOWN has 48 subcommands, want 47",
+        self.fails(r"^COUNT plugin/helper/main\.pl: %KNOWN has 49 subcommands, want 48",
                    r"^NO FILE plugin/helper/cmd/planted\.pl", r"^SUBCOMMAND MISSING planted")
 
     def test_hook_event_removed(self):

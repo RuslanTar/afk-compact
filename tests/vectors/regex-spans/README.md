@@ -72,12 +72,12 @@ it; none: no helper code compiles it):
 | `secret_rules.*` (18) | `spec.pm:61` (`secrets.pm:107`, also for skills through `skills::core::secrets_scan`; `trial.pm:532`) | - | `watch/export.pm:612` (no core rule set loaded) |
 | `marker_re` | `spec.pm:39` (`detect.pm:189`) | `skills/spec.pm:151` (`skills/publish.pm:375`, `skills/lint.pm:138`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `marker_scopeless_re` (0.1.19) | `spec.pm:39` (`detect.pm:192`, also for skills through `skills::core::detect_summary`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
-| `sentinel_re` | `spec.pm:39` (`detect.pm:146,190`, `handoff_turn.pm:163`, `copies.pm:687`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `sentinel_re` | `spec.pm:39` (`detect.pm:146,190`, `handoff_turn.pm:163`, `copies.pm:863`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `instr_marker_re` | `spec.pm:39` (`detect.pm:422`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42,62`) |
-| `fold_line_re` | `spec.pm:39` (`copies.pm:705`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:340`) |
+| `fold_line_re` | `spec.pm:39` (`copies.pm:881`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:340`) |
 | `wait.exit_markers.*` (3) | - | `skills/wait.pm:80`, `skills/jobs.pm:311` | - |
 | `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:368`) |
-| `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:222`, `skills/approvals.pm:470,497,643`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:479`) |
+| `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:222`, `skills/approvals.pm:470,497,643`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:480`) |
 | `private_path_classes.*` (4) | - | `skills/spec.pm:73` (`skills/lint.pm:301`) | - |
 | `prod_classes.prod-token` | `settings.pm:1056` (`settings.pm:1053`) | `skills/core.pm:556` (`skills/core.pm:551`) | - |
 | `time_re` | - | `skills/spec.pm:151` (`skills/lint.pm:212`) | `watch/spec.pm:54` (`watch/shape.pm:85`) |
@@ -85,13 +85,13 @@ it; none: no helper code compiles it):
 | `acuity_re` | `spec.pm:39` (`detect.pm:359`) | `skills/spec.pm:151` (`skills/lint.pm:439`) | - |
 | `claim_tags.verified_re` | - | `skills/spec.pm:166` (`skills/lint.pm:212`) | - |
 | `id_range_re` | - | `skills/spec.pm:151` (`skills/lint.pm:327,545`) | - |
-| `carry.tag_re` | `copies.pm:703` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:600`) | - |
+| `carry.tag_re` | `copies.pm:879` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:600`) | - |
 | `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:450,451`) |
 | `risk_classes.*` (3) | - | `skills/risk.pm:166` (`skills/risk.pm:164`) | - |
 | `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:815`) | - |
 | `approval_re`, `approval_context_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:277,291`) | - |
 | `standing_words_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:592`) | - |
-| `protected_branch_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:675`); `skills/risk.pm:591` (`skills/risk.pm:590`) | `watch/sweep.pm:482` (`watch/sweep.pm:481`) |
+| `protected_branch_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:675`); `skills/risk.pm:591` (`skills/risk.pm:590`) | `watch/sweep.pm:483` (`watch/sweep.pm:482`) |
 | `lane_re`, `lane_adopt_re`, `receipts.*` (2), `claim_tags.inherited_re`, `claim_tags.superseded_re`, `question_owners_re`, `question_status_re`, `more_handoff_re` | none | none | none |
 
 So no helper site compiles the 9 outward classes with no flags: their goldens here describe a
@@ -298,9 +298,9 @@ A bare `:N` is read as a line of the file cited before it in its paragraph, and 
 no file citation in its paragraph fails (CITE BARE): write the file name.
 
 ```text
-copies.pm:687 $out->{text} = ledger::carry($body, $r, %o, end_re => (eval {
-copies.pm:703 my $tre = ref $tag eq 'HASH' && defined $tag->{tag_re} ? eval {
-copies.pm:705 fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re
+copies.pm:863 $out->{text} = ledger::carry($body, $r, %o, end_re => (eval {
+copies.pm:879 my $tre = ref $tag eq 'HASH' && defined $tag->{tag_re} ? eval {
+copies.pm:881 fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re
 detect.pm:146 if (@after && _rstrip($after[0]) =~ spec::re('sentinel_re')) {
 plugin/hooks/lib/detect.ts:73 return { marker: new RegExp(marker), scopeless: new RegExp(scopeless)
 plugin/hooks/lib/detect.ts:321 const re = new RegExp(grammar(plugin).instr, 'g')
@@ -377,7 +377,7 @@ watch/shape.pm:450 my $row_rx = watch::spec::regex($spec,
 watch/shape.pm:451 my $more_rx = watch::spec::regex($spec, 'more_compaction_re');
 watch/spec.pm:44 my $rx = compile($p->[1], 'm');
 watch/spec.pm:54 my $rx = eval { $flags eq 'm' ? qr/$re/m : qr/$re/ };
-watch/sweep.pm:479 my $outward = watch::spec::classes($ctx->{spec},
-watch/sweep.pm:481 my $pbr = ref $ctx->{spec} eq 'HASH' ?
-watch/sweep.pm:482 local $watch::rows::PROTECTED_RE = (defined $pbr && !ref $pbr)
+watch/sweep.pm:480 my $outward = watch::spec::classes($ctx->{spec},
+watch/sweep.pm:482 my $pbr = ref $ctx->{spec} eq 'HASH' ?
+watch/sweep.pm:483 local $watch::rows::PROTECTED_RE = (defined $pbr && !ref $pbr)
 ```

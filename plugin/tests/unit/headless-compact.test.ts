@@ -169,7 +169,7 @@ test('AT-HC-05: only a claimed compaction that compacted resets the failure coun
     ['compact_command', '1a2b3c4d', 'compacted', null], ['compact_command', '5e6f7a8b', 'skipped', null],
     ['compact_command', '9c0d1e2f', 'unclaimed', null], ['headless', 'command-failed', 'none', null],
   ])
-  expect([a.d.state.commandFails, a.d.state.headlessCompact, a.d.state.pluginCompactions.length]).toEqual([2, 'none', 1])
+  expect([a.d.state.commandFails, a.d.state.headlessCompact]).toEqual([2, 'none'])
 
   // Claimed, no result (the compaction beneath our hook threw): failed, with Claude Code's text.
   const b = rowDeps()

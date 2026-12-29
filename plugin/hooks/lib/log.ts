@@ -197,7 +197,8 @@ export async function helperMissing(d: Deps, sid: string, stage: string): Promis
 
 /** One `ident` call per load: pid, its start time and the helper's effective watch folder. */
 export async function ensureIdent(d: Deps, sid: string): Promise<void> {
-  if (d.state.ident) return
+  // No answer of the helper (an answer names its watch folder, or null) is asked for again.
+  if (d.state.ident && (d.state.ident.pid !== null || d.state.ident.watch !== undefined)) return
   const id = await ident(d, sid)
   if (id) d.state.ident = id
   else {
@@ -215,6 +216,18 @@ export async function vettedWatch(d: Deps, sid: string): Promise<string | undefi
   await ensureIdent(d, sid)
   const w = d.state.ident?.watch
   return typeof w === 'string' ? w.replace(/\/+$/, '') : undefined
+}
+
+/**
+ * One dim line about session `sid`. It never comes in the conversation that follows it: a `/clear`
+ * typed during a compaction runs right after it, while the compaction's own steps still go on.
+ * While the person is leaving (pause.ts `leaving`) the line waits.
+ */
+export function sessionLine(d: Deps, sid: string, text: string): void {
+  const a = d.state.auto
+  const say = (): void => { if (a.sid === sid) d.uiLog(text) }
+  if (a.leaving !== undefined) void a.leaving.over.then(say)
+  else say()
 }
 
 /**

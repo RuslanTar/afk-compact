@@ -42,16 +42,86 @@ export function clipQuestion(text: string, keep: 'start' | 'end', max = QUESTION
   return out.join('').trimEnd() + '…'
 }
 
+/** The line ends on a question, also behind closing Markdown marks, quotes or brackets (`**May I push?**`). */
+export function asksLine(line: string): boolean {
+  return /[?？][*_~`"'\u201d\u2019\u00bb)\]\s]*$/.test(line)
+}
+
+const OPTION_RE = /^(?:[-*+•]|\(?(?:\d{1,2}|[A-Za-z])[.)]|option\s+(?:\d{1,2}|[A-Za-z])[.):])\s/i
+const HEADING_RE = /^#{1,6}\s/
+/** Emphasised words to choose from in one line (`**Yes** or **No**`, `Reply `yes` / `no``). */
+const CHOICE_RE = /(\*{1,3}|`|\b_)[^*`]+?\1(?:,|,?\s*(?:or\b|\/|\|))\s*(\*{1,3}|`|_)[^*`]+?\2/i
+/** A label with a colon (`**A:** Yes`), or a line that opens with emphasis (`**Yes**, push it`). */
+const LABEL_RE = /^(?:\d{1,2}|[A-Za-z]):\s/
+const EMPHASIS_RE = /^(?:\*{1,3}|_{1,3}|~~|`)[^\s*_~`]/
+/** Such a line, or a choice, is short: up to this length (code points). */
+const OPTION_MAX = 120
+
+/**
+ * How a line under a question reads as an option, by its form and not its words: `list`, an item of
+ * a list, as written or without its emphasis marks (`**A.** Yes`, `*1)* push now`), or a line of
+ * choices; `line`, a short labelled or emphasised line that asks nothing itself, which counts
+ * only beside another option: one alone is a note or the answer (`**Note:** …`, `A: the queue`).
+ */
+function optionLine(line: string): 'list' | 'line' | undefined {
+  const plain = line.replace(/[*_~`]+/g, '')
+  if (OPTION_RE.test(line) || OPTION_RE.test(plain)) return 'list'
+  if (Array.from(line).length > OPTION_MAX || asksLine(line)) return undefined
+  return CHOICE_RE.test(line) ? 'list' : LABEL_RE.test(plain) || EMPHASIS_RE.test(line) ? 'line' : undefined
+}
+
+/**
+ * The last non-blank line, and the one before the closing block of options (the same without one).
+ * gsd.pm `_asks` reads the same forms: question.test.ts ASK_CASES checks both.
+ */
+function closing(lines: readonly string[]): { last: number; lead: number } {
+  let last = lines.length - 1
+  while (last >= 0 && lines[last] === '') last--
+  let lead = last
+  let list = false
+  let count = 0
+  for (; lead >= 0; lead--) {
+    const line = lines[lead] ?? ''
+    if (line === '') continue
+    const kind = optionLine(line)
+    if (kind === undefined) break
+    list ||= kind === 'list'
+    count++
+  }
+  return { last, lead: list || count > 1 ? lead : last }
+}
+
+/**
+ * The line an answer's closing question is on, or -1: its last non-blank line, or the one before a
+ * closing block of options (`optionLine`). A Markdown heading before one is none here (`headingAsks`). `lines`
+ * are trimmed.
+ */
+export function askLine(lines: readonly string[]): number {
+  const { last, lead } = closing(lines)
+  if (asksLine(lines[last] ?? '')) return last
+  return lead >= 0 && lead < last && !HEADING_RE.test(lines[lead] ?? '') && asksLine(lines[lead] ?? '') ? lead : -1
+}
+
+/**
+ * The answer ends on a heading with a question mark and a list under it: a question with its
+ * options (`## May I push?`), or a report (`## What changed?`). The words do not tell which, so it
+ * counts as a question only for a summary that holds a step on the user (lane.ts `laneLeft`).
+ */
+export function headingAsks(answer: string): boolean {
+  const lines = answer.split('\n').map(l => l.trim())
+  const { last, lead } = closing(lines)
+  return lead >= 0 && lead < last && !asksLine(lines[last] ?? '') && HEADING_RE.test(lines[lead] ?? '') && asksLine(lines[lead] ?? '')
+}
+
 /**
  * The question an answer ends on: its last paragraph (the non-blank lines before its last
  * non-blank one, up to a blank line or a Markdown heading, which is left out) when that last line
- * ends in `?`, else undefined.
+ * ends in `?`, else undefined. A list of options after it is left out (`askLine`).
  */
 export function answerQuestion(answer: string): string | undefined {
   const lines = answer.split('\n').map(l => l.trim())
-  let end = lines.length - 1
-  while (end >= 0 && lines[end] === '') end--
-  if (end < 0 || !(lines[end] ?? '').endsWith('?')) return undefined
+  const end = askLine(lines)
+  if (end < 0) return undefined
   let start = end
   while (start > 0 && lines[start - 1] !== '' && !/^#{1,6}\s/.test(lines[start - 1] ?? '')) start--
   const q = clipQuestion(lines.slice(start, end + 1).join('\n'), 'end')

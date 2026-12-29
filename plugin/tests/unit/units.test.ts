@@ -11,13 +11,14 @@ import { CLOSE, OPEN, detectSummary, grammar, lastInstrMarker, markerText, senti
 import { drawNonce, randomHex } from '../../hooks/lib/nonce'
 import { byteLength, sha256, strip } from '../../hooks/lib/normalize'
 import { endsWithQuestion } from '../../hooks/lib/boundary'
+import { headingAsks } from '../../hooks/lib/question'
 import { cutPrefix, formatTokens, junkPath, tempPaths } from '../../hooks/lib/nudge'
 import { JUNK_PATHS } from './_gen/paths.gen'
 import { QUESTION_MAX } from '../../hooks/lib/question'
 import type { Deps } from '../../hooks/lib/deps'
 import { cacheSOf, compactMinOf, envTruthy } from '../../hooks/lib/deps'
 import { checkpoint } from '../../hooks/lib/helper'
-import { BLOCK_MAX, BLOCK_SOFT, SEE_HANDOFF_OFF, SEE_HANDOFF_ON, STEP1_MAX, fitBlock, keepGsdLines, prodAllowed, rulingsTokens, storeRuntime } from '../../hooks/lib/resume'
+import { BLOCK_MAX, BLOCK_SOFT, CARRIED, SEE_HANDOFF_OFF, SEE_HANDOFF_ON, STEP1_MAX, fitBlock, keepGsdLines, prodAllowed, rulingsTokens, storeRuntime } from '../../hooks/lib/resume'
 import { rulingsMainTokens } from '../../hooks/lib/compact'
 import { isoLocal, makeRow, stamp, zoneOfPath } from '../../hooks/lib/log'
 
@@ -116,7 +117,7 @@ const WORST = {
   store: STORE, idle_min: '49',
   nonce: 'a1b2c3d4', previous_copy: PREV, measured_at: '2026-10-21T04:40:00+03:00', session_id: '9f0e1d2c-3b4a-4596-8877-665544332211',
   saved_copy: PREV, tokens: '612,345', queue_add: NAME + '-store queue-add --sid 9f0e1d2c-3b4a-4596-8877-665544332211 --nonce a1b2c3d4',
-  measured_facts: '', remeasure: '', halt_reason: 'compactions keep repeating without progress', max_calls: '34', handoff_path: PREV,
+  measured_facts: '', remeasure: '', halt_reason: 'the hourly auto-continue limit is reached; the plugin resumes the work by itself within the hour', max_calls: '34', handoff_path: PREV,
   draft_state: 'present', handoff_finish: '`' + NAME + "-store publish --stage '" + PREV + "' --slug lab-123-retry --status in-progress`",
   idle_used_at: '2026-10-21T04:40:00+03:00',
   // 0.1.20 rulings pages: the setting on (the longer forms of the summary's U- words and the [handoff] read rule;
@@ -298,6 +299,19 @@ describe('AT-P-07 assembler (14-character name)', () => {
     expect(s.indexOf(line) < s.indexOf('Measured facts (')).toBe(true)
     expect(assembleText(text('resume-context'), ['idle', 'prod-forbid'], r)).not.toContain('Open question')
   })
+  // The block of an automatic continue does not contradict the note before it: nothing to say first
+  // or to ask again when nothing can start. Each wording it changes stands in the asset once, and
+  // the block gets no longer.
+  test('CARRIED: the wording an automatic continue\'s block changes', () => {
+    const asset = text('resume-context')
+    for (const [from] of CARRIED) expect([from, asset.split(from).length]).toEqual([from, 2])
+    const s = assembleText(asset, ['idle', 'question', 'prod-forbid', 'resumed'], WORST)
+    const c = CARRIED.reduce((b, [from, to]) => b.replace(from, () => to), s)
+    expect(c.length <= s.length).toBe(true)
+    expect(/ask it again (?:at|only)|open asks again|list it last/.test(c)).toBe(false)
+    const bare = assembleText(asset, ['prod-forbid', 'resumed'], WORST)
+    expect(CARRIED.reduce((b, [from, to]) => b.replace(from, () => to), bare).length <= bare.length).toBe(true)
+  })
   // A short message after compaction: a handoff published before the
   // compaction whose report was not sent gets one ack line, not the report; the summary does not
   // copy that report as a pending answer in full.
@@ -446,7 +460,29 @@ test('small helpers: token format, question end, temp paths', () => {
   expect(formatTokens(612345)).toBe('612,345')
   expect(formatTokens(1000000)).toBe('1,000,000')
   expect(endsWithQuestion('All green.\n\nShould I push now?\n')).toBe(true)
+  expect(endsWithQuestion('All green.\n\n**Should I push now?**\n')).toBe(true)
   expect(endsWithQuestion('Is it? Yes.')).toBe(false)
+  // A closing list of options belongs to the question before it; a heading before a list asks nothing.
+  expect(endsWithQuestion('Done.\n\nWhich one should I use?\n\n1. the queue\n2. the cache\n')).toBe(true)
+  expect(endsWithQuestion('**Push now?**\n- yes\n- **no**, wait')).toBe(true)
+  expect(endsWithQuestion('## What changed?\n- the queue\n- the cache')).toBe(false)
+  expect(endsWithQuestion('Which one?\n- the queue\n\nI took the queue.')).toBe(false)
+  expect(endsWithQuestion('Changed:\n- the queue\n- the cache')).toBe(false)
+  // Options with emphasis marks, in one block or several (the second review's reproduction first).
+  for (const options of ['**A.** Yes\n**B.** No', '**A)** Yes\n\n**B)** No', '*1.* now\n*2.* later', '__a.__ now\n- later', '`1.` now', '**Option A:** now\n**Option B:** later', 'Option A. now\noption b) later']) {
+    expect([options, endsWithQuestion('**May I push?**\n\n' + options)]).toEqual([options, true])
+    expect([options, endsWithQuestion('**I pushed.**\n\n' + options)]).toEqual([options, false])
+  }
+  // By their form, whatever the marks: a block of emphasised lines, or one line of alternatives.
+  for (const options of ['**A:** Yes\n**B:** No', '**Yes** or **No**', '`now` / `later`', '**Push** now\n**Wait** for the review', '- now\n**Later**, after the review', '_yes_, _no_']) {
+    expect([options, endsWithQuestion('May I push?\n\n' + options)]).toEqual([options, true])
+    expect([options, endsWithQuestion('I pushed.\n\n' + options)]).toEqual([options, false])
+  }
+  // Text after the question that is no option: the question was answered or is not the end.
+  for (const rest of ['**Note:** I took the queue.', 'A: the queue', 'Yes, both.', 'A. Yes\nI took A.']) expect([rest, endsWithQuestion('Which one?\n\n' + rest)]).toEqual([rest, false])
+  // A heading that asks before a list is told apart: only the summary says whether it is a question.
+  expect(['## May I push?\n- Yes\n- No', '## May I push?\n\n**A.** Yes\n**B.** No', '### **May I push?**\n1. yes'].map(headingAsks)).toEqual([true, true, true])
+  expect(['## Pushed\n- a\n- b', '**May I push?**\n- Yes\n- No', '## What changed?\nThe queue.', '## May I push?\n- Now?', ''].map(headingAsks)).toEqual([false, false, false, false, false])
   expect(tempPaths({ command: 'cat /tmp/a.log | wc; ls /private/tmp/b/c.txt', file_path: '/var/folders/x1/T/out.json' })).toEqual([
     '/tmp/a.log', '/private/tmp/b/c.txt', '/var/folders/x1/T/out.json',
   ])

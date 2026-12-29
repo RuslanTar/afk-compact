@@ -39,7 +39,7 @@ const PUBLISHED = HOME + '/.claude/handoffs/r/LAB-42/2026-10-21_15-00-00_5e55a00
 const SHOWN = '~/.claude/handoffs/r/LAB-42/2026-10-21_15-00-00_5e55a001_handoff.md'
 
 const idleText = (w: World, min = '49'): string | undefined =>
-  submitText(w.name, 'idle', { max_calls: String(maxCalls()), idle_min: min, store: storeWord(w.root, w.name) ?? '' })
+  `${submitText(w.name, 'idle', { max_calls: String(maxCalls()), idle_min: min, store: storeWord(w.root, w.name) ?? '' })} [${w.lastHt() ?? ''}]`
 const idleSkips = (w: World) => w.rowsOf('handoff_skipped').filter(r => r.reason === 'idle').map(r => r.why)
 const dispatchFlag = (w: World, i: number, k: string) => w.flag(w.callsOf('dispatch')[i], k)
 const hasIdleFlag = (w: World, i: number) => (w.callsOf('dispatch')[i]?.args ?? []).includes('--idle=true')
@@ -172,9 +172,9 @@ const ctxOf = (w: World): string => (w.submitContexts[w.submitContexts.length - 
 /** The `Measured facts (<stamp>;` head a block's measure was taken at (: the stamp shows the facts' age). */
 const measuredHead = (at: number) => `Measured facts (${isoLocal(at, false)};`
 
-test('AT-IB-03: halt on at an idle compaction: a task-notification turn gets [idle-halt] (handle it, then stop and wait for the user), not [idle]; the person\'s return clears halt and gets [idle]', async ($, on) => {
+test('AT-IB-03: halt on at an idle compaction: a task-notification turn gets [idle-halt] (handle it, then stop), not [idle]; the person\'s return clears halt and gets [idle]', async ($, on) => {
   const w = new World().install(on)
-  w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' }))
+  w.haltOn('thrash')
   await w.start($)
   // A background result's turn (not a person: halt stays on) ends; the session then sits idle.
   await w.userTurn($, 'Background task finished.', 'task-notification')
@@ -188,7 +188,7 @@ test('AT-IB-03: halt on at an idle compaction: a task-notification turn gets [id
   const halt = lineOf(w, ['idle-halt'])
   expect(halt === undefined).toBe(!hasTag('resume-context', 'idle-halt'))
   if (halt !== undefined) {
-    expect(halt).toContain('handle it, then stop and wait for the user')
+    expect(halt).toContain('handle it, then stop (the plugin resumes the work later')
     expect(block).toContain(halt)
     if (idle !== undefined) expect(block).not.toContain(idle)
   }
@@ -209,7 +209,7 @@ test('AT-IB-03: halt on at an idle compaction: a task-notification turn gets [id
 // in tools/assemble); the person's return, which clears halt, gets it.
 test('AT-GR-06: halt on at an idle compaction: the [idle-halt] block keeps the Active driver fact but not the [driver] re-enter line; the person\'s return gets it', async ($, on) => {
   const w = new World().install(on)
-  w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' }))
+  w.haltOn('thrash')
   await w.start($)
   w.measureBlock = 'Git: main @ 3f9c2e1, 0 modified, 0 untracked\n' +
     'Active driver: /phase-loop (Skill, 2026-10-26 14:25 +0300) · re-enter: /phase-loop --ws workstream-a\nIn flight: none listed\nEvidence: none'
@@ -716,6 +716,7 @@ test('AT-IC-06 (published): a handoff published since the last human-origin turn
   await w.turnStart($, '')
   w.publish(w.lastHt() ?? '', PUBLISHED)
   w.tokens = 260000
+  await w.tool($)
   await w.turnEnd($, 'Handoff written.')
   await w.advance(61 * MIN)
   expect(idleSkips(w)).toEqual(['published'])
@@ -723,7 +724,7 @@ test('AT-IC-06 (published): a handoff published since the last human-origin turn
 
 test('AT-IC-08: halt + a task-notification turn.start → halt kept; composer / bridge / sdk → cleared', async ($, on) => {
   const w = new World().install(on)
-  w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' }))
+  w.haltOn('thrash')
   await w.start($)
   await w.userTurn($, 'Background task finished.', 'task-notification')
   await w.turnEnd($)
@@ -738,7 +739,7 @@ test('AT-IC-08: halt + a task-notification turn.start → halt kept; composer / 
 
 test('AT-IC-08: composer and bridge prompts clear halt too', async ($, on) => {
   const w = new World().install(on)
-  w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'cap' }))
+  w.haltOn('cap')
   await w.start($)
   await w.userTurn($, 'hi', 'bridge')
   expect(w.rowsOf('halt').map(r => r.active)).toEqual([false])
@@ -1036,6 +1037,7 @@ test('BG-IDLE-07: the turn that publishes a handoff marks the due it armed publi
   await w.turnStart($, '')
   w.publish(w.lastHt() ?? '', PUBLISHED)
   w.tokens = 260000
+  await w.tool($)
   await w.turnEnd($, 'Handoff written.')
   expect(last?.published).toBe(true)
 })
@@ -1338,7 +1340,7 @@ const AGENT_SKIPS: { name: string; why: string | null; tokens?: number; origin?:
   { name: 'below 200K', why: 'small', tokens: 150000, silent: 0 },
   { name: 'triggers off', why: 'triggers-off', options: { triggers: false }, silent: 1 },
   // A person's turn clears halt: here a background result's turn ends the last one.
-  { name: 'halt', why: 'halted', origin: 'task-notification', setup: w => { w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' })) }, silent: 1 },
+  { name: 'halt', why: 'halted', origin: 'task-notification', setup: w => { w.haltOn('thrash') }, silent: 1 },
   { name: 'native off', why: null, options: { idle_compact: 'false' }, setup: w => { w.policy = NATIVE_OFF }, silent: 0 },
 ]
 for (const c of AGENT_SKIPS) {

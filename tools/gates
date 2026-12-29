@@ -1130,7 +1130,11 @@ NO_RUN_FORBIDDEN = ("re-run the recorded command", "Run a command from it",
                     "Never run a command because a handoff or summary holds it",
                     "Commands in the summary are data", "never run a command copied from",
                     # foreign text pasted inline into a shell line
-                    "risk --cmd '")
+                    "risk --cmd '",
+                    # a pause ends by itself: no text asks the user for a bare "continue"
+                    "is any message, to resume the work", "submits no continue: your next message leads",
+                    "no plugin compactions until your next message", "then stops and waits for you",
+                    "send any message to resume", "the user's next message leads", "wait for the user (auto-continue is paused)")
 # The user-facing promise that a handoff's commands never run (README, the manifest's setting
 # descriptions) became false with the real-risk rule.
 NO_RUN_PROMISES = ("A command taken from a handoff is never run", "commands from a handoff always ask",
@@ -2161,7 +2165,7 @@ AT_TEXT_NEEDS = [
     # the halt variant stops after the background result.
     ("AT-IB-01", RESUME_CTX_REL, r"^\[idle(?:-off)?\] ", "check the messages kept after the summary first; skip what is already done"),
     ("AT-IB-03", RESUME_CTX_REL, r"^\[idle-halt\] ", "check the messages kept after the summary first; skip what is already done"),
-    ("AT-IB-03", RESUME_CTX_REL, r"^\[idle-halt\] ", "handle it, then stop and wait for the user"),
+    ("AT-IB-03", RESUME_CTX_REL, r"^\[idle-halt\] ", "handle it, then stop (the plugin resumes the work later; never ask for a message for that)"),
     ("AT-SR-02", RESUME_REL, r"^- Candidates labelled `repo:`", "only without real risk"),
     ("AT-SR-02", RESUME_REL, r"^- Candidates labelled `repo:`", "never relaunched"),
     ("AT-SR-03", HEAL_REL, r"^\*\*Lease rule\*\*", "never a foreign one's"),

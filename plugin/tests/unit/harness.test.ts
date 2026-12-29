@@ -6,6 +6,9 @@ import type { On, SessionCompactResult, SessionMessage } from 'claude-code'
 import type { Engine, MockClock } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 import { CLOSE, OPEN, detectSummary, markerText, sentinelText } from '../../hooks/lib/detect'
+import { laneLeft } from '../../hooks/lib/lane'
+import type { Op, Open, Rec, Reply as AutoReply, Turn, Who } from '../../hooks/lib/record'
+import { emptyRec } from '../../hooks/lib/record'
 import { BRAND } from './_gen/brand.gen'
 
 export const HOME = '/hh/u'
@@ -119,6 +122,11 @@ export class World {
   /** The summary's lines after `## Resume here` (away digest phase 1: the lane's Status line and the rest). */
   resumeHere = 'Status: active\n'
   claims = new Map<string, string>()
+  /** Processes that ended (`auto`: a load of theirs is gone), and what the session's transcript holds. */
+  deadPids = new Set<string>()
+  transcript = ''
+  /** When a prompt went into it, by its operation. */
+  saidAt = new Map<string, number>()
   prevCopy = 'none'
   /** `prevCopy` names a pointer: `prev-copy --text` says none. */
   prevIsPointer = false
@@ -134,6 +142,8 @@ export class World {
   postCompactSaved = false
   /** What `save-copy --from -` finds: the text the PostCompact hook left for this nonce (undefined: none). */
   postStash: string | undefined
+  /** The summary's text in `native` mode. */
+  nativeBody = NATIVE_BODY
   /** What `measure --compact --facts` prints. */
   facts = ''
   /** `measure --compact --facts` ends with an error. */
@@ -159,6 +169,10 @@ export class World {
   dropIf: ((text: string) => string | undefined) | undefined
   /** `$.store.get` of a key rejects while this returns true for it (an unreadable store file). */
   storeGetFails: ((key: string) => boolean) | undefined
+  /** `$.fs.read` of a path fails while this returns true for it, though the file is there. */
+  readFails: ((path: string) => boolean) | undefined
+  /** What a read of a path waits for. */
+  atRead: ((path: string) => Promise<void> | undefined) | undefined
   /** `$.session.id` rejects while this returns true (the session not readable). */
   sessionIdFails: (() => boolean) | undefined
   /**
@@ -314,8 +328,9 @@ export class World {
       // Synchronous unless a test holds the write, so no other test's timing moves.
       return this.atWrite ? this.atWrite(e.path).then(write) : write()
     })
-    on('fs.read', (_$, e) => {
-      const t = this.files.get(e.path)
+    on('fs.read', async (_$, e) => {
+      await this.atRead?.(e.path)
+      const t = this.readFails?.(e.path) === true ? undefined : this.files.get(e.path)
       return t === undefined ? { deny: 'missing' } : { value: t }
     })
     on('fs.exists', (_$, e) => ({ value: this.files.has(e.path) }))
@@ -478,7 +493,7 @@ export class World {
     await this.turnStart($, text)
   }
 
-  async turnEnd($: Engine, answer = 'Done with that step.', reason: 'answer' | 'aborted' = 'answer'): Promise<void> {
+  async turnEnd($: Engine, answer = 'Done with that step.', reason: 'answer' | 'aborted' | 'error' = 'answer'): Promise<void> {
     await $.turn.complete({ answer, durationMs: 1000, isAborted: reason === 'aborted', turnId: 't' + String(this.turnNo), reason })
   }
 
@@ -515,7 +530,7 @@ export class World {
     const continued = 'This session is being continued from a previous conversation that ran out of context.\n\n'
     const body = this.summaryBody(nonce, scope)
     if (this.summaryMode === 'native' || this.summaryMode === 'native-empty') {
-      return [{ role: 'user', text: continued + 'Summary:\n' + (this.summaryMode === 'native' ? NATIVE_BODY + NOTES_346 : ''), toolUses: [] }, kept]
+      return [{ role: 'user', text: continued + 'Summary:\n' + (this.summaryMode === 'native' ? this.nativeBody + NOTES_346 : ''), toolUses: [] }, kept]
     }
     if (this.summaryMode === 'cc311') {
       const head = continued + '<system-reminder>\n<tools-used-before-summary>Bash, Read</tools-used-before-summary>\n</system-reminder>\nSummary:\n'
@@ -640,7 +655,9 @@ export class World {
       case 'save-copy': {
         const nonce = flag('--nonce')
         if (flag('--from') === '-' && this.postStash === undefined) return { exitCode: 3, stdout: 'REFUSED: no-stash\n' }
-        const text = flag('--from') === '-' ? this.postStash ?? '' : this.files.get(flag('--from')) ?? ''
+        const text = flag('--from') === '-' ? this.postStash : this.files.get(flag('--from'))
+        // As the real one: `usage: --from cannot be read`.
+        if (text === undefined) return { exitCode: 64, stdout: '' }
         const scope = flag('--scope') === 'sub' ? 'sub' : 'main'
         // the after-step's stub in place of a text that is not ours
         const stub = text.startsWith('{"v":1,"summary":"not saved","sha256":') ? JSON.parse(text) as { sha256: string; verdict: string; marker_line?: number; sentinel_from_end?: number } : undefined
@@ -664,6 +681,10 @@ export class World {
         this.files.set(`${WATCH}/${sid}/resume-claimed/${nonce}`, flag('--channel'))
         return ok('CLAIMED\n')
       }
+      case 'auto':
+        // As the real one: `usage: ...`, and nothing is done.
+        if (autoRefuses(args[0] ?? '', JSON.parse(flag('--json')))) return { exitCode: 64, stdout: '' }
+        return this.autoVerb(args[0] ?? '', sid, JSON.parse(flag('--json')) as AutoArgs)
       case 'measure':
         if (args.includes('--facts') && this.factsFail) return { exitCode: 1, stdout: '' }
         return ok(args.includes('--facts') ? (this.facts === '' ? '' : this.facts + '\n') : this.measureBlock + '\n')
@@ -684,6 +705,40 @@ export class World {
       default:
         return { exitCode: 64, stdout: '' }
     }
+  }
+
+  /** The fake `auto`: the real one's rules (`autoStep`) on the file the mod reads. */
+  autoVerb(verb: string, sid: string, o: AutoArgs): Reply {
+    const path = `${WATCH}/${sid}/auto.json`
+    const raw = this.files.get(path)
+    const { rec, lost } = autoLoad(raw, o.now)
+    const before = JSON.stringify(rec)
+    const reply = autoStep(rec, verb, { ...o, alive: w => !this.deadPids.has(w.pid) && w.pid !== '', found: id => (this.transcript.includes(`[${id}]`) ? this.saidAt.get(id) ?? 1 : 0) })
+    if (lost && raw !== undefined) this.files.set(path + '.bad', raw)
+    if (lost || JSON.stringify(rec) !== before) {
+      rec.rev++
+      this.files.set(path, JSON.stringify(rec) + '\n')
+    }
+    return { exitCode: 0, stdout: JSON.stringify({ ...reply, ...(lost ? { lost: 1 } : {}), rec }) + '\n' }
+  }
+
+  /** What the helper's PostCompact hook does to that record (postcompact.pm). */
+  postCompact(sid: string, nonce: string, now: number): void {
+    if (this.files.get(`${WATCH}/${sid}/auto.json`)?.includes(`"c-${nonce}"`) !== true) return
+    const l = laneLeft(this.summaryBody(nonce, 'main'), { nonok: this.summaryMode !== 'ok', driver: false })
+    this.autoVerb('compacted', sid, { load: 'hook', pid: '', start: '', born: 0, now, max: 0, rnd: '', id: 'c-' + nonce, finished: l.finished ? 1 : 0, free: l.free ? 1 : 0, user: l.onUser ? 1 : 0 })
+  }
+
+  /** The session's record of automatic work as it is now. */
+  auto(sid = this.sid): Rec {
+    const raw = this.files.get(`${WATCH}/${sid}/auto.json`)
+    return autoLoad(raw, this.clock.now()).rec
+  }
+
+  /** Writes it, as an earlier load or another process left it. */
+  setAuto(rec: Partial<Rec>, sid = this.sid): void {
+    const old = this.auto(sid)
+    this.files.set(`${WATCH}/${sid}/auto.json`, JSON.stringify({ ...old, ...rec, rev: old.rev + 1 }) + '\n')
   }
 
   /** The fake `restart` subcommand (the real one: helper cases RS-*). */
@@ -750,6 +805,16 @@ export class World {
     return this.flag(opens[opens.length - 1], '--ht')
   }
 
+  /** Halt mode an earlier load left, with no resume of its own: the day's are used up. */
+  haltOn(reason: 'thrash' | 'cap'): void {
+    this.setAuto({ halt: { reason, since: T0, spent: 1, held: 0, cycle: 0 } })
+  }
+
+  /** No resume of a pause comes within the next hours: the day's are used up. */
+  usedUp(): void {
+    this.setAuto({ sends: [1, 2, 3].map(n => ({ id: `u-${n}`, kind: 'resume' as const, at: T0 - 2 * 3600000, day: 1, open: 0 })) })
+  }
+
   /** The skill published the handoff of this ht (as `publish` writes `<ht>.published`). */
   publish(ht: string, path: string): void {
     this.files.set(`${WATCH}/${this.sid}/handoff-turn/${ht}.published`, path + '\n')
@@ -773,9 +838,512 @@ export class World {
   }
 }
 
+// ---- the record of a session's automatic work: a copy of helper/lib/autorec.pm `apply`, rule for
+// rule and in its order (parity.test.ts holds the two together with recorded walks)
+
+const HR = 3600000
+const DAY = 24 * HR
+const WAITS = [900000, HR, 4 * HR]
+export type AutoArgs = Who & {
+  now: number; max: number; rnd: string; id?: string; kind?: Op['kind'] | 'handoff' | 'person' | 'other'; gen?: number; after?: string | null; due?: number; at?: number
+  token?: string; how?: string; import?: { stamps?: number[]; halt?: { reason: string } }; there?: Open; left?: string | null; drop?: number; refused?: number; unsure?: number
+  answered?: number; runs?: number; turn?: string | null; led?: number; closes?: number; answer?: number; why?: string | null; calls?: number; note?: number; reason?: string; verdict?: number; compacted?: number; target?: number; noted?: number
+  early?: number; asks?: number; finished?: number; free?: number; user?: number
+}
+/** cmd/auto.pl's look at a verb's arguments, before any step: true when it refuses them as malformed. */
+export function autoRefuses(verb: string, o: Record<string, unknown>): boolean {
+  const NEED: Record<string, string[]> = {
+    interrupt: ['how', 'at'], lift: ['at'], open: ['at'], there: [], turn: [], done: ['answer', 'gen'], seen: ['id'], compacted: ['id'], settle: ['id'], pend: ['id', 'kind', 'gen', 'due'],
+    reserve: ['id', 'kind', 'gen'], authorise: ['id', 'kind', 'gen'], sent: ['id', 'at'], unsent: ['id'], pause: ['reason'], cycle: [], evidence: [],
+  }
+  const NUMBERS = 'born gen due at verdict target noted compacted drop refused unsure early asks answer answered calls note finished free user'.split(' ')
+  const text = (x: unknown): string | undefined => (typeof x === 'string' || typeof x === 'number' ? String(x) : undefined)
+  const bad = (k: string, re: RegExp): boolean => !re.test(text(o[k]) ?? ' ')
+  const words: Record<string, RegExp> = verb === 'turn' ? { kind: /^(?:continue|handoff|person|other)$/ }
+    : { how: /^(?:message|esc|clear|exit)$/, kind: /^(?:continue|resume|digest|handoff)$/, reason: /^(?:2-nonok|thrash|cap)$/ }
+  const there = o.there as { dialogs?: unknown } | null | undefined
+  return NEED[verb] === undefined ||
+    ['now', 'max', 'born', ...NUMBERS.filter(k => k !== 'born' && k in o)].some(k => bad(k, k === 'gen' ? /^(?:-1|[0-9]{1,15})$/ : /^[0-9]{1,15}$/)) ||
+    ['load', 'rnd', ...['id', 'token'].filter(k => k in o)].some(k => bad(k, /^[a-z0-9-]{1,64}$/)) ||
+    (NEED[verb] ?? []).some(k => o[k] == null) ||
+    (verb === 'turn' && [o.kind, o.calls, o.note].every(x => x == null)) || (verb === 'there' && [o.there, o.answered].every(x => x == null)) ||
+    Object.entries(words).some(([k, re]) => o[k] != null && bad(k, re)) ||
+    (there != null && !(typeof there === 'object' && Array.isArray(there.dialogs)))
+}
+type AutoEnv = AutoArgs & { alive: (w: Who) => boolean; found: (id: string) => number }
+type Answer = Omit<AutoReply, 'rec'>
+type Halt = NonNullable<Rec['halt']>
+type Seat = Rec['procs'][number]
+
+/** The record in this text (autorec.pm `parse`, as far as a test cuts one). */
+function autoParse(raw: string): Rec | undefined {
+  try {
+    const r = JSON.parse(raw) as Rec
+    return r.v === 2 && typeof r.rev === 'number' && Array.isArray(r.sends) && Array.isArray(r.procs) ? r : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** autorec.pm `load`: the record, and whether it stands in for one that cannot be used. */
+export function autoLoad(raw: string | undefined, now: number): { rec: Rec; lost: boolean } {
+  if (raw === undefined) return { rec: emptyRec(), lost: false }
+  const rec = autoParse(raw)
+  if (rec) return { rec, lost: false }
+  const n = Math.floor(now / 1000)
+  let idle = false
+  try {
+    const j = JSON.parse(raw) as Partial<Rec>
+    idle = !j.op && !j.halt && !j.noted
+  } catch {
+    // cut: what waited is not known
+  }
+  return { rec: { ...emptyRec(), rev: n, gen: n, lost: now, noted: idle ? 0 : now }, lost: true }
+}
+
+export function autoStep(r: Rec, verb: string, o: AutoEnv): Answer {
+  const was = r.halt?.reason
+  const reply = autoApply(r, verb, o)
+  const is = r.halt?.reason
+  return { ...reply, ...(is !== undefined && is !== was ? { halted: is } : {}), ...(was !== undefined && is === undefined ? { lifted: was } : {}) }
+}
+
+function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
+  const me: Who = { load: o.load, pid: o.pid, start: o.start, born: o.born }
+  const now = o.now
+  if (verb === 'compacted') {
+    const op = r.op
+    if (!op || op.id !== o.id || op.state !== 'pending') return { r: 'stale' }
+    if (op.due > now) op.due = op.seen = now
+    op.early = 0
+    op.left = o.finished ? 'finished' : (op.asks === 1 || (op.asks === 2 && o.user)) && !o.free ? 'asks-user' : null
+    return { r: 'ok' }
+  }
+  r.sends = r.sends.filter(x => x.open === 1 || now - x.at < DAY + HR)
+  const p = seat(r, me, now, verb === 'interrupt' && (o.how === 'clear' || o.how === 'exit'))
+  const mine = p !== undefined && r.actor !== null && same(r.actor, me)
+  if (mine) r.actor = me
+  if (verb === 'interrupt') return interrupt(r, o, me, p, mine)
+  if (verb === 'sent') {
+    const x = r.sends.find(y => y.open === 1 && y.id === o.id)
+    if (!x) return { r: 'stale' }
+    if (o.unsure) x.by = { ...(x.by as Who), load: '' }
+    else settled(r, o, x, o.at ?? now, o.refused === 1)
+    return { r: 'ok' }
+  }
+  if (!p) return { r: 'other' }
+  r.procs = r.procs.filter(x => same(x, me) || o.alive(x))
+  if (verb === 'open') return opened(r, o, me, p, mine)
+  const more = mine ? recover(r, o) : {}
+  if (mine && r.lost === now) owed(r, o)
+  if (verb === 'there') {
+    there(p, o.there)
+    const past = o.answered !== undefined && late(r, me, o.answered)
+    if (o.answered) used(p, o.answered)
+    if (o.answered && !mine && !past) {
+      if (r.turn && r.turn.kind !== 'handoff' && r.actor && o.alive(r.actor)) r.noted = 0
+      takes(r, me, true)
+      if (o.runs) runs(r)
+      return { r: 'took' }
+    }
+    if (mine && r.op && o.left !== undefined) r.op.left = o.left
+    return { r: mine ? 'ok' : 'other' }
+  }
+  if (verb === 'done') {
+    p.turn = 0
+    there(p, o.there)
+    if (!mine) return { r: 'other' }
+    const t = r.turn
+    r.turn = null
+    const handoff = t?.kind === 'handoff'
+    if (o.answer && !handoff) r.noted = 0
+    const led = t?.led === 1 || o.led === 1
+    if (led && !o.closes && !r.noted && r.halt && r.op?.kind === 'resume' && r.op.state !== 'sending') {
+      r.op = null
+      r.halt.held = 1
+    }
+    const goes = t !== null && ((handoff && r.noted > r.acted) || ((t.note === 1 || (handoff && t.why === 'precompact')) && (!led || o.closes === 1)))
+    if (goes && o.answer && o.gen === r.gen && !r.halt && !r.op && o.max > 0) {
+      r.op = newOp(r, o, { kind: 'continue', id: 'o-' + o.rnd, after: 'handoff', due: now + 600000, left: o.left, early: 1 })
+    }
+    return { r: 'ok', turn: t, ...more }
+  }
+  if (!mine) return { r: 'other' }
+  const op = r.op
+  const it = op !== null && o.id !== undefined && op.id === o.id
+  const by = op !== null && it && op.by === me.load && op.token !== null && op.token === (o.token ?? '')
+  switch (verb) {
+    case 'lift':
+      if (!r.halt || r.halt.since > (o.at ?? 0)) return { r: 'none' }
+      Object.assign(r, { nonok: 0, refills: [], op: null, halt: null, floor: now })
+      return { r: 'ok' }
+    case 'turn': {
+      if (o.calls !== undefined || o.note) {
+        const t = runs(r)
+        if (o.calls !== undefined) t.calls = o.calls
+        if (o.note) t.note = 1
+        return { r: 'ok' }
+      }
+      r.turn = { kind: o.kind as Turn['kind'], why: o.why ?? null, calls: null, note: 0, id: o.turn ?? null, led: o.led ? 1 : 0 }
+      const last = r.refills[r.refills.length - 1]
+      if (last && last.refilled === null) last.turns++
+      if (op && (o.kind === 'person' || o.kind === 'other') && op.state !== 'sending') {
+        if (op.kind !== 'resume') r.op = null
+        else waiting(op)
+      }
+      return { r: 'ok', ...more }
+    }
+    case 'seen':
+      if (!op || !it) return { r: 'stale', ...more }
+      op.seen = now
+      return { r: 'ok', ...more }
+    case 'settle':
+      if (!op || op.state !== 'pending' || !(it || (o.early && op.early))) return { r: 'stale' }
+      r.op = null
+      if (op.kind === 'resume') ended(r)
+      return { r: 'ok' }
+    case 'pend':
+      if (o.gen !== r.gen) return { r: 'stale' }
+      if (r.halt) return { r: 'halted' }
+      if ((op && (op.state !== 'pending' || (o.early && !op.early && !it))) || booked(r, o.id)) return { r: 'taken' }
+      if (!o.early && !lostHour(r, now) && room(r, now, o.max) > now) return pause(r, { reason: 'cap', left: o.left }, o)
+      r.op = newOp(r, o, { kind: o.kind as Op['kind'], id: o.id, after: o.after, due: o.due ?? 0, left: o.left, early: o.early, asks: o.asks })
+      return { r: 'ok' }
+    case 'reserve': {
+      if (o.gen !== r.gen) return { r: 'stale', ...more }
+      if (booked(r, o.id) || (op && op.state !== 'pending' && !(it && op.state === 'reserved'))) return { r: 'taken', ...more }
+      if (!it && o.kind === 'resume') return { r: 'stale' }
+      if (r.halt && !(it && op.kind === 'resume')) return { r: 'halted' }
+      if (it && op.of && o.found(op.of)) {
+        r.op = null
+        if (op.kind === 'resume') ended(r)
+        return { r: 'taken' }
+      }
+      const x = it ? op : newOp(r, o, { kind: o.kind as Op['kind'], id: o.id, after: o.after, due: now })
+      waiting(x)
+      if (x.due > now) x.due = now
+      const day = x.retry === 1 || x.kind === 'resume'
+      if (day && days(r, now) >= WAITS.length) {
+        const later = due(r, now, o.max)
+        if (later !== undefined) {
+          x.due = x.seen = later
+          return { r: 'cap', due: later }
+        }
+        r.op = null
+        if (r.halt) r.halt.spent = 1
+        return { r: 'spent' }
+      }
+      const free = room(r, now, o.max)
+      if (free > now) {
+        if (x.kind === 'digest') return { r: 'cap', due: free }
+        if (day || lostHour(r, now)) {
+          r.op = x
+          x.due = x.seen = free
+          return { r: 'cap', due: free }
+        }
+        return pause(r, { reason: 'cap', left: x.left }, o)
+      }
+      r.op = x
+      if (elsewhere(r, me) || heldOne(r)) return { r: 'open' }
+      Object.assign(x, { state: 'reserved', token: o.rnd, by: me.load, at: now })
+      return { r: 'ok', token: o.rnd }
+    }
+    case 'authorise':
+      if (o.kind === 'handoff') {
+        if (o.gen !== r.gen) return { r: 'stale' }
+        if ((op && op.state !== 'pending') || booked(r, o.id)) return { r: 'taken' }
+        if (elsewhere(r, me) || heldOne(r)) return { r: 'open' }
+        r.sends.push({ id: o.id ?? '', kind: 'handoff', at: now, day: 0, open: 1, by: me, why: o.why ?? null, led: o.led ? 1 : 0 })
+        return { r: 'ok' }
+      }
+      if (!op || !by || op.state !== 'reserved' || op.gen !== r.gen || o.gen !== r.gen) return { r: 'stale' }
+      if (elsewhere(r, me)) {
+        waiting(op)
+        return { r: 'open' }
+      }
+      Object.assign(op, { state: 'sending', at: now })
+      r.sends.push({ id: op.id, kind: op.kind, at: now, day: op.retry === 1 || op.kind === 'resume' ? 1 : 0, open: 1, by: me })
+      return { r: 'ok' }
+    case 'unsent':
+      if (!op || !by || op.state === 'pending') return { r: 'stale' }
+      r.sends = r.sends.filter(x => !(x.open === 1 && x.id === o.id))
+      if (o.drop && op.kind !== 'resume') r.op = null
+      else waiting(op)
+      return { r: 'ok' }
+    case 'pause':
+      return pause(r, { reason: o.reason ?? '', gen: o.gen, left: o.left }, o)
+    case 'cycle':
+      if (!r.halt) return { r: 'none' }
+      if (r.halt.cycle) return { r: 'used' }
+      r.halt.cycle = 1
+      return { r: 'ok' }
+    case 'evidence': {
+      if (o.noted) {
+        r.noted ||= now
+        const h = r.halt
+        if (h?.held && !h.spent && !r.op && h.since > r.acted && o.max > 0) {
+          h.held = 0
+          r.op = newOp(r, o, { kind: 'resume', after: 'pause', due: due(r, now, o.max) ?? now })
+        }
+      }
+      if (o.verdict !== undefined) {
+        r.nonok = o.verdict ? 0 : r.nonok + 1
+        if (r.nonok >= 2) return pause(r, { reason: '2-nonok', gen: o.gen }, o)
+      }
+      if (o.compacted) r.refills = [...r.refills, { turns: 0, refilled: null }].slice(-2)
+      if (o.target !== undefined) {
+        const f = r.refills[r.refills.length - 1]
+        if (f && f.refilled === null) {
+          if (f.turns >= 3) f.refilled = 0
+          else if (f.turns >= 1 && o.target) f.refilled = 1
+        }
+        if (looped(r) && (!r.halt || r.halt.reason === 'cap')) return pause(r, { reason: 'thrash', gen: o.gen }, o)
+      }
+      return { r: 'ok' }
+    }
+  }
+  throw new Error('usage: unknown verb ' + verb)
+}
+
+function seat(r: Rec, me: Who, now: number, leaves: boolean): Seat | undefined {
+  const p = r.procs.find(x => same(x, me))
+  if (p) {
+    if (p.load !== me.load && me.born < p.born) return undefined
+    return Object.assign(p, me)
+  }
+  if (leaves) return undefined
+  const x: Seat = { ...me, at: 0, opened: 0, turn: 0, dialogs: [], draft: 0 }
+  r.procs = [x, ...r.procs].slice(0, 12)
+  if (!r.actor && (r.rev === 0 || r.lost === now)) r.actor = me
+  return x
+}
+
+function interrupt(r: Rec, o: AutoEnv, me: Who, p: Seat | undefined, mine: boolean): Answer {
+  const at = o.at ?? 0
+  if (o.how === 'clear' || o.how === 'exit') {
+    r.procs = r.procs.filter(x => !same(x, me))
+    if (!r.actor || !same(r.actor, me) || me.born < r.actor.born) return { r: 'other' }
+    r.gen++
+    Object.assign(r, { op: null, actor: null, turn: null, halt: null, nonok: 0, refills: [], noted: 0 })
+    return { r: 'ok' }
+  }
+  const message = o.how === 'message'
+  if (r.acted > at && !mine) {
+    if (p && message) p.turn = 1
+    return { r: 'late' }
+  }
+  r.acted = Math.max(r.acted, at)
+  r.gen++
+  r.op = null
+  if (r.halt) r.halt.held = 1
+  const past = late(r, me, at)
+  if (p) {
+    Object.assign(p, { turn: message ? 1 : 0, draft: message ? 0 : p.draft })
+    used(p, at)
+    if (past) return { r: 'late' }
+    if (!mine) r.turn = null
+    if (r.turn && !message) r.turn.led = 1
+    if (o.runs) {
+      const t = runs(r)
+      t.led = 1
+      if (t.kind === 'handoff') t.kind = 'person'
+    }
+    r.actor = me
+  }
+  return { r: 'ok' }
+}
+
+function runs(r: Rec): Turn {
+  return (r.turn ??= { kind: 'other', why: null, calls: null, note: 0, id: null, led: 0 })
+}
+
+function opened(r: Rec, o: AutoEnv, me: Who, p: Seat, mine: boolean): Answer {
+  const now = o.now
+  if (o.import && r.sends.length === 0 && !r.halt && mine) {
+    for (const at of o.import.stamps ?? []) r.sends.push({ id: `old-${at}`, kind: 'continue', at, day: 0, open: 0 })
+    if (o.import.halt) pause(r, { reason: o.import.halt.reason }, o)
+  }
+  if (p.opened) {
+    const is = { turn: p.turn, dialogs: p.dialogs, draft: p.draft }
+    if (!mine) return { r: 'other', there: is }
+    const more = recover(r, o)
+    owed(r, o)
+    return { r: 'mine', there: is, turn: r.turn, ...more }
+  }
+  p.opened = 1
+  const past = late(r, me, o.at ?? 0)
+  used(p, o.at ?? 0)
+  if (past) return { r: 'other' }
+  const lives = !mine && r.actor !== null && o.alive(r.actor)
+  const { actor } = r
+  if (lives && (r.turn || r.sends.some(x => x.open === 1 && x.kind === 'handoff' && x.by !== undefined && x.by.load !== '' && actor !== null && same(x.by, actor)))) return { r: 'other' }
+  if (!mine) takes(r, me, false)
+  const more = recover(r, o)
+  const op = r.op
+  if (!mine && !lives) {
+    if (now - r.noted > HR) r.noted = 0
+    if (op?.state === 'pending' && now - Math.max(op.due, op.seen) > HR) {
+      r.op = null
+      if (r.halt) ended(r)
+      return { r: 'old', ...more }
+    }
+  }
+  owed(r, o)
+  return { r: 'ok', ...more }
+}
+
+function takes(r: Rec, me: Who, answered: boolean): void {
+  r.gen++
+  Object.assign(r, { actor: me, turn: null })
+  const op = r.op
+  if (!op) return
+  if (answered && op.kind !== 'resume') r.op = null
+  else if (op.state !== 'sending') {
+    waiting(op)
+    op.gen = r.gen
+  }
+}
+
+function owed(r: Rec, o: AutoEnv): void {
+  if (!r.noted || r.noted <= r.acted || r.op || r.halt || r.turn || o.max <= 0) return
+  r.op = newOp(r, o, { kind: 'continue', after: 'handoff', due: room(r, o.now, o.max) })
+}
+
+function there(p: Seat, x: Open | undefined): void {
+  if (x) Object.assign(p, { opened: 1, turn: x.turn ? 1 : 0, dialogs: x.dialogs, draft: x.draft ? 1 : 0 })
+}
+
+function used(p: Seat, at: number): void {
+  if (p.at < at) p.at = at
+}
+
+function late(r: Rec, me: Who, at: number): boolean {
+  return r.procs.some(x => r.actor !== null && same(x, r.actor) && !same(x, me) && x.at > at)
+}
+
+function booked(r: Rec, id: string | undefined): boolean {
+  return r.sends.some(x => x.id === id)
+}
+
+function recover(r: Rec, o: AutoEnv): Pick<Answer, 'in' | 'digest'> {
+  const inn: NonNullable<Answer['in']> = []
+  let digest: string | undefined
+  for (const x of r.sends.filter(y => y.open === 1 && y.by?.load !== o.load)) {
+    const by = x.by as Who
+    const at = o.found(x.id)
+    if (!at && (by.pid === '' ? o.now - x.at < DAY : same(by, o) || o.alive(by))) continue
+    const op = r.op
+    if (at) inn.push({ id: x.id, kind: x.kind, after: op?.id === x.id ? op.after : null })
+    else if (x.kind === 'digest') digest = x.id
+    settled(r, o, x, Math.max(at, x.at), !at)
+  }
+  const op = r.op
+  if (op?.kind === 'digest' && op.state !== 'sending' && op.by !== o.load) {
+    digest = op.id
+    r.op = null
+  } else if (op?.state === 'reserved' && op.by !== o.load) waiting(op)
+  return { ...(inn.length > 0 ? { in: inn } : {}), ...(digest !== undefined ? { digest } : {}) }
+}
+
+function settled(r: Rec, o: AutoEnv, x: Rec['sends'][number], at: number, not: boolean): void {
+  Object.assign(x, { at, open: 0 })
+  delete x.by
+  const op = r.op
+  if (!op || op.id !== x.id) return
+  r.op = null
+  if (!not) {
+    if (op.kind === 'resume') ended(r)
+    return
+  }
+  if (op.kind === 'digest' || op.retry || (o.drop && op.kind !== 'resume')) return
+  const next = due(r, o.now, o.max)
+  if (next !== undefined) r.op = newOp(r, o, { kind: op.kind, after: op.after, due: next, left: op.left, retry: op.kind === 'continue', of: op.id })
+  else if (r.halt) r.halt.spent = 1
+}
+
+function pause(r: Rec, a: { reason: string; gen?: number | undefined; left?: string | null | undefined }, o: AutoEnv): Answer {
+  const h = r.halt
+  if (h) {
+    if (a.reason === 'cap' || h.reason !== 'cap') return { r: 'on' }
+    h.reason = a.reason as Halt['reason']
+    return { r: 'graver' }
+  }
+  r.op = null
+  const held = o.max <= 0 || (a.gen !== undefined && a.gen !== r.gen)
+  const at = due(r, o.now, o.max)
+  r.halt = { reason: a.reason as Halt['reason'], since: o.at ?? o.now, spent: at !== undefined ? 0 : 1, held: held ? 1 : 0, cycle: 0 }
+  if (at !== undefined && !held) r.op = newOp(r, o, { kind: 'resume', after: 'pause', due: at, left: a.left })
+  return { r: 'paused', due: held ? null : at ?? null }
+}
+
+function ended(r: Rec): void {
+  r.halt = null
+  if (r.nonok > 1) r.nonok = 1
+  if (looped(r)) r.refills = r.refills.slice(-1)
+}
+
+function looped(r: Rec): boolean {
+  return r.refills.length >= 2 && r.refills.slice(-2).every(x => x.refilled === 1)
+}
+
+type NewOp = { kind: Op['kind']; id?: string | undefined; after?: string | null | undefined; due: number; left?: string | null | undefined; retry?: boolean; of?: string; early?: number | undefined; asks?: number | undefined }
+function newOp(r: Rec, o: AutoEnv, a: NewOp): Op {
+  return {
+    id: a.id ?? (a.kind === 'resume' ? 'p-' : 'a-') + o.rnd, kind: a.kind, after: a.after ?? null, gen: r.gen, state: 'pending', due: a.due, seen: a.due,
+    left: a.left ?? null, retry: a.retry ? 1 : 0, of: a.of ?? null, early: a.early ? 1 : 0, asks: a.asks ?? 0, token: null, by: null, at: null,
+  }
+}
+
+function waiting(op: Op): void {
+  Object.assign(op, { state: 'pending', token: null, by: null, at: null })
+}
+
+function lostHour(r: Rec, now: number): boolean {
+  return r.lost > 0 && now - r.lost < HR && r.floor < r.lost
+}
+
+function lostDay(r: Rec, now: number): boolean {
+  return r.lost > 0 && now - r.lost < DAY
+}
+
+function days(r: Rec, now: number): number {
+  return lostDay(r, now) ? WAITS.length : r.sends.filter(x => x.day === 1 && (x.open === 1 || now - x.at < DAY)).length
+}
+
+function room(r: Rec, now: number, max: number): number {
+  if (lostHour(r, now)) return r.lost + HR
+  const at = r.sends.filter(x => x.kind !== 'handoff' && (x.open === 1 || (x.at > r.floor && now - x.at < HR))).map(x => (x.open === 1 ? now : x.at)).sort((x, y) => x - y)
+  if (at.length < max) return now
+  return (max > 0 ? (at[at.length - max] ?? now) : now) + HR
+}
+
+function due(r: Rec, now: number, max: number): number | undefined {
+  const free = room(r, now, max)
+  if (lostDay(r, now)) return Math.max(r.lost + DAY, free)
+  const wait = WAITS[days(r, now)]
+  return wait === undefined ? undefined : Math.max(now + wait, free)
+}
+
+function same(x: Who, y: Who): boolean {
+  return x.pid === '' ? x.load === y.load : x.pid === y.pid && x.start === y.start
+}
+
+function heldOne(r: Rec): boolean {
+  return r.sends.some(x => x.open === 1 && x.at > r.acted)
+}
+
+function elsewhere(r: Rec, me: Who): boolean {
+  return r.procs.some(x => !same(x, me) && (x.turn === 1 || x.draft === 1 || x.dialogs.length > 0))
+}
+
 /** A store value as `$.store` keeps it: `JSON.parse(JSON.stringify(value))`. */
 function json(v: unknown): unknown {
   return v === undefined ? undefined : JSON.parse(JSON.stringify(v))
+}
+
+/** A continue's text without the operation's name that ends its first paragraph. */
+export function bare(text: string): string {
+  return text.replace(/ \[[a-z0-9-]+\](?=\n\n|$)/, '')
 }
 
 /** The prompt-box events the kit raises (Claude Code 2.1.311) beyond the 2.1.305 `Engine` type. */

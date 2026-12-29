@@ -13,7 +13,7 @@ Run `<store> status --sid '${CLAUDE_SESSION_ID}'` and relay its lines as printed
 - effective thresholds with `min_window`, clamped values marked; `plugin compactions off: …` when the window is below it;
 - `seat_state` of the last 5 compactions, with trigger, verdict (`native`: Claude Code's own summary form, saved, not checked, no failure) and copy path;
 - open escalations and open watcher alerts, with the last 7 days' counts by rule;
-- halt state and auto-continues used this hour;
+- halt state (a pause that ends by itself names the time) and auto-continues used this hour;
 - `idle compaction: …` (token bands of native idle compaction (Claude Code's), plugin idle compaction and the idle handoff turn, as this session reads your settings; a note while native is on);
 - `keep-warm: on|off …` (`keep_warm_hours`: whether the plugin keeps the cache warm while this session's own background jobs run; then the last idle gap that warmed, with its pings and why it stopped, or `keep-warm off (<why>)` for a gap it did not start in (`no-jobs`, `ttl-5m`, `near-limit`, `no-idle-path`, …); once a later main request came (this skill's own turn sends one), that gap is over and it reads `not warming (the last gap: keep-warm off (<why>))`. This skill's own turn ends a gap's warming, so it shows `stopped: turn` for the gap it interrupted; only `! <store> status --sid <this session id>`, typed by the user, shows a gap still warming);
 - `smokeDue`;

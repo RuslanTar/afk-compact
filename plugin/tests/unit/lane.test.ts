@@ -11,7 +11,7 @@ import type { Tag } from '../../hooks/lib/assemble'
 import { assemble, hasTag } from '../../hooks/lib/assemble'
 import { DEFAULTS, parseOptions } from '../../hooks/lib/config'
 import type { LaneFacts } from '../../hooks/lib/lane'
-import { DIGEST_END_RE, LANE_BASIS_MAX, LANE_WHY_MAX, OFF_LINE_END_RE, asLaneFacts, digestLine, endedRows, laneBasis, laneFacts, laneNote, laneOf, measuredRunning, notifiedTasks, resultDigestLine, runningUnits, startsWork } from '../../hooks/lib/lane'
+import { DIGEST_END_RE, LANE_BASIS_MAX, LANE_WHY_MAX, OFF_LINE_END_RE, asLaneFacts, digestLine, endedRows, laneBasis, laneFacts, laneLeft, laneNote, laneOf, measuredRunning, notifiedTasks, resultDigestLine, runningUnits, startsWork } from '../../hooks/lib/lane'
 import type { Deps, PendingResume } from '../../hooks/lib/deps'
 import { newState } from '../../hooks/lib/deps'
 import { ARMED_FILE, pendingRecord } from '../../hooks/lib/resume'
@@ -264,7 +264,7 @@ test('finished but a step still marked todo: working ([idle]); the row says rech
 
 test('halt mode on: [idle-halt], never [idle-done], and no digest turn', async ($, on) => {
   const w = new World().install(on)
-  w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' }))
+  w.haltOn('thrash')
   w.resumeHere = FINISHED
   await w.start($)
   await w.userTurn($, 'Background task finished.', 'task-notification')
@@ -577,9 +577,9 @@ test('M1: a blocked Status with Step 1 set and `Gate: none` keeps the lane worki
   await staysWorking($, new World().install(on), 'Status: hard-blocked · Acuity: stable · State: x (checkpoint: clean)\nStep 1: `npm test` — for "finish"\nGate: none · Don\'t: x\n## Next steps\n1. `npm test` — done when green · todo\n')
 })
 
-test('M1: a blocked Status with an ungated step marked todo keeps the lane working, though Step 1 is gated', async ($, on) => {
+test('M1: a blocked Status with a step marked `waits: none` keeps the lane working, though Step 1 is gated', async ($, on) => {
   await staysWorking($, new World().install(on), 'Status: soft-blocked · Acuity: stable · State: x (checkpoint: clean)\nStep 1: `git push` — for "ship"\nGate: protected-branch push · Don\'t: x\n' +
-    '## Next steps\n1. `git push` — done when pushed · todo; gated: ask user: push (! git push)\n2. tidy the notes — done when tidy · todo\n')
+    '## Next steps\n1. `git push` — done when pushed · todo; gated: ask user: push (! git push)\n2. tidy the notes — done when tidy · waits: none · todo\n')
 })
 
 test('M2: the last step mark counts ("· done when" is not a mark): a step still to do keeps a finished Status working', async ($, on) => {
@@ -1700,8 +1700,36 @@ const MARKED_USER = [
   'Merge · todo (after review · waits: you)',
 ]
 /**
+ * `waits: none`: the step can run whatever its words say of a wait, an answer, an approval or a job (the
+ * mark leads), unless a form of the template holds it (MARKED_NONE_HELD). Helper case AD-11 reads both lists too.
+ */
+const MARKED_NONE = [
+  'Read part5.txt whole · waits: none',
+  'Read part5.txt whole, not blocked by Q-1 · waits: none',
+  "Round 2, on the user's order, does not wait for Q-1 · waits: none",
+  'When CI finishes, report the result · waits: none',
+  'Write notes — waits: none',
+  'Write notes (waits: none)',
+  'Write notes · todo · waits: none',
+  'run the tests for non-gated changes · waits: none',
+  'Release notes: write the first draft · waits: none',
+  'write the notes, do not push · waits: none',
+  'append part 5 after your go-ahead · waits: none',
+]
+const MARKED_NONE_HELD = [
+  'ask user: push (! git push) · waits: none',
+  'Push the branch · waits: none · waits: you',
+  '`git push origin main` — done when pushed · waits: none',
+  'merge it after the push · waits: none',
+  'Deploy to production · waits: none',
+  'post the result in the channel · waits: none',
+  'gated: ask user: push · waits: none',
+  'release 1.4 · waits: none',
+  'publish the package · waits: none',
+]
+/**
  * Not a wait mark, so the step reads by its words (here free): no `·` or dash, another word, a
- * longer word, no colon, or the form's placeholder copied as it stands (`waits: job|you`).
+ * longer word, no colon, or the form's placeholder copied as it stands (`waits: job|you|none`).
  * Helper case AD-11 reads this list too.
  */
 const NOT_MARKED = [
@@ -1713,6 +1741,8 @@ const NOT_MARKED = [
   'Run the docs build · waits: youth',
   'Run the docs build · waits — job',
   'Run the docs build · waits: job|you',
+  'Run the docs build · waits: job|you|none',
+  'Run the docs build · waits: nonetheless',
   'Run the docs build · waits: you | job',
   'Run the docs build · waits: job/you',
 ]
@@ -1856,30 +1886,285 @@ test('wait marks: `waits: job` holds a step on the job and `waits: you` on the u
   for (const step of NOT_MARKED) expect([step, holdVia(step)]).toEqual([step, 'free'])
   // The placeholder leaves the words to read: a wait in so many words is still the user's.
   expect(holdVia('Wait for CI, then merge · waits: job|you')).toBe('user')
+  expect(holdVia('Wait for CI, then merge · waits: job|you|none')).toBe('user')
+  for (const step of MARKED_NONE) expect([step, holdVia(step)]).toEqual([step, 'free'])
+  for (const step of MARKED_NONE_HELD) expect([step, holdVia(step)]).toEqual([step, 'user'])
+  expect(holdVia('Read the log · waits: none · waits: job')).toBe('job')
+})
+
+/** Resume here and Next steps of a summary, as laneLeft reads them after a compaction. */
+const left = (steps: string[], gate = 'none', step1 = '`make docs` — for "ship"', status = 'working') =>
+  laneLeft(`## Resume here\nStatus: ${status} · Acuity: stable · State: x (checkpoint: clean)\nStep 1: ${step1}\nGate: ${gate} · Don't: x\n## Next steps\n${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n`, { nonok: false, driver: false })
+
+/**
+ * One row of the cases lane.ts `laneLeft` and copies.pm `lane_left` share (helper case AD-17 reads
+ * them from this file: one JSON object per line). `text` is a whole summary; without it `leftText`
+ * builds one. `user`: `onUser`.
+ */
+type LeftCase = {
+  status?: string; step1?: string; gate?: string; steps?: string[]; text?: string; nonok?: boolean; driver?: boolean
+  finished?: boolean; free?: boolean; user?: boolean
+}
+const leftText = (c: LeftCase): string => c.text ?? ['## Resume here', `Status: ${c.status ?? 'working'} · Acuity: stable`, `Step 1: ${c.step1 ?? '`make docs`'}`,
+  `Gate: ${c.gate ?? 'none'} · Don't: x`, '## Next steps', ...(c.steps ?? []).map((x, i) => `${i + 1}. ${x}`), ''].join('\n')
+const checkLeft = (cases: readonly LeftCase[]): void => {
+  const wrong: unknown[] = []
+  for (const c of cases) {
+    const got = laneLeft(leftText(c), { nonok: c.nonok === true, driver: c.driver === true })
+    const out = { ...(c.finished !== undefined ? { finished: got.finished } : {}), ...(c.free !== undefined ? { free: got.free } : {}), ...(c.user !== undefined ? { user: got.onUser } : {}) }
+    if (Object.entries(out).some(([k, v]) => c[k as 'free'] !== v)) wrong.push([c, out])
+  }
+  expect(wrong).toEqual([])
+}
+const LEFT_CASES: readonly LeftCase[] = [
+  {"steps": ["write the notes · todo"], "finished": false, "free": true, "user": false},
+  {"steps": ["write the notes · done"], "step1": "none", "finished": true, "free": false, "user": false},
+  {"status": "finished", "steps": ["write the notes · done"], "step1": "none", "finished": true, "free": false},
+  {"status": "finished", "steps": ["write the notes · done"], "step1": "none", "driver": true, "finished": false},
+  {"status": "finished", "steps": ["write the notes · done"], "step1": "none", "nonok": true, "finished": false, "free": false},
+  {"status": "finished", "steps": ["write the notes · done", "read the log"], "step1": "none", "finished": false},
+  {"status": "finished", "steps": ["write the notes · done"], "step1": "read the log", "finished": false, "free": true},
+  {"text": "## Resume here\nStatus: finished\nStep 1: none\nGate: none\n## Next steps: see handoff\n", "finished": true, "free": false, "user": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Next steps: see handoff\n", "finished": false},
+  {"text": "## Resume here\nStatus: finished\nStep 1: none\nGate: none\n", "finished": false},
+  {"text": "## Resume here\nStatus: finished (checkpoint: MID-STEP merge)\nStep 1: none\nGate: none\n## Next steps\n1. a · done\n", "finished": false},
+  {"text": "no form at all", "finished": false, "free": false, "user": false},
+  {"text": "## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the log · waits: job · todo 2. Ask user: tag · waits: you · todo 3. Write notes · waits: none · todo\n", "finished": false, "free": true, "user": true},
+  {"steps": ["read the log · waits: job · todo"], "step1": "read the log", "free": false, "user": false},
+  {"steps": ["ask user: tag it · waits: you · todo", "write the notes · todo"], "step1": "ask user: tag it", "gate": "ask user: tag", "free": true, "user": true},
+  {"steps": ["ask user: tag it · waits: you · todo", "write the notes · waits: none · todo"], "step1": "ask user: tag it", "gate": "ask user: tag", "free": true, "user": true},
+  // 1. The wait mark. With no mark a step is read by the same forms, wherever it is listed.
+  {"steps": ["write the notes · waits: you · todo"], "free": false, "user": true},
+  {"steps": ["write the notes · todo · waits: you"], "free": false, "user": true},
+  {"steps": ["write the notes · waits: none · todo"], "free": true, "user": false},
+  {"steps": ["push the branch · waits: job · todo"], "free": false, "user": false},
+  {"steps": ["push the branch · todo"], "free": false, "user": true},
+  {"step1": "none", "steps": ["ask user: which header · waits: you · todo", "write the notes · todo"], "free": true, "user": true},
+  // 2. `ask user:` at the start; the words anywhere else are none.
+  {"steps": ["ask user: which header · waits: none · todo"], "free": false},
+  {"steps": ["Ask user: which header · waits: none · todo"], "free": false},
+  {"steps": ["**ask user:** which header · waits: none · todo"], "free": false},
+  {"steps": ["gated: ask user: which header · waits: none · todo"], "free": false},
+  {"steps": ["list the steps that ask user: questions · waits: none · todo"], "free": true},
+  {"steps": ["fix the ask user dialog · waits: none · todo"], "free": true},
+  {"step1": "ask user: push", "steps": ["tidy up · waits: none · todo"], "free": false},
+  // 3. The Gate line: open by a fixed form, else it holds the steps it names, or Step 1.
+  {"gate": "none", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "`none`", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "None.", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "no gate", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "not gated", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "no approval needed", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "stay in this Claude Code process: b1, b2 stop on exit", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "none for round 2 itself; the user's round 2 order is carried out after round 1", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "step 2 needs approval", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "steps 2-3 wait for Q-1", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "none; step 2 requires owner approval", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "owner approval required", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "the header waits for Q-1", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "nonetheless closed", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "step 1 needs approval", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "steps 1 and 2 need approval", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "items 1-3 wait for Q-1", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "step 2: owner approval; the header waits for Q-1", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "stay in this Claude Code process: b1 stop on exit; owner approval required", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "Step 1 requires owner approval and Step 2 is not gated", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "waiting for approval on item 123456789012345678", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "waiting for approval on step 12345", "steps": ["run the cleanup script · waits: none · todo"], "free": false, "user": true},
+  {"gate": "owner approval required", "steps": ["run the cleanup script · waits: none · todo", "read part 5 · waits: none · todo"], "free": true, "user": true},
+  {"gate": "step 1 needs approval", "steps": ["run the cleanup script · waits: none · todo", "read part 5 · waits: none · todo"], "free": true, "user": true},
+  {"gate": "steps 1-2 need approval", "steps": ["run the cleanup script · waits: none · todo", "read part 5 · waits: none · todo"], "free": false, "user": true},
+  {"gate": "steps 1-9999 need approval", "steps": ["run the cleanup script · waits: none · todo", "read part 5 · waits: none · todo"], "free": false, "user": true},
+  // Step 1 may name a later item (the gated one): the first item is then read by itself.
+  {"step1": "git push", "gate": "owner approval required", "steps": ["tidy up · waits: none · todo", "git push · waits: you · todo"], "free": true},
+  // 4. A hard-blocked Status whose note names the step.
+  {"status": "hard-blocked (dropping the old table waits on the user)", "step1": "none", "steps": ["drop the old table · waits: none · todo"], "free": false, "user": true},
+  {"status": "hard-blocked (step 1 waits on the user)", "step1": "none", "steps": ["tidy the cache · waits: none · todo"], "free": false},
+  {"status": "hard-blocked (push waits on the user; notes not started)", "step1": "none", "steps": ["ask user: push · waits: you · todo", "write the notes · waits: none · todo"], "free": true},
+  {"status": "hard-blocked", "step1": "none", "steps": ["write the notes · waits: none · todo"], "free": true},
+  {"status": "working (step 1 waits on the user)", "step1": "none", "steps": ["tidy the cache · waits: none · todo"], "free": true},
+  // 5. The first verb or command acts on others; the same words later in the step, in another word or in a title do not.
+  {"steps": ["git push origin main · waits: none · todo"], "free": false},
+  {"steps": ["`git push origin main` — done when pushed · waits: none · todo"], "free": false},
+  {"steps": ["git -C ../x push · waits: none · todo"], "free": false},
+  {"steps": ["gh pr merge 12 --squash · waits: none · todo"], "free": false},
+  {"steps": ["glab mr create --fill · waits: none · todo"], "free": false},
+  {"steps": ["gh issue comment 4 · waits: none · todo"], "free": false},
+  {"steps": ["gh release create v1 · waits: none · todo"], "free": false},
+  {"steps": ["push the branch · waits: none · todo"], "free": false},
+  {"steps": ["Push. · waits: none · todo"], "free": false},
+  {"steps": ["merge it after the push · waits: none · todo"], "free": false},
+  {"steps": ["Deploy to production · waits: none · todo"], "free": false},
+  {"steps": ["release 1.4 · waits: none · todo"], "free": false},
+  {"steps": ["publish the package · waits: none · todo"], "free": false},
+  {"steps": ["post the agent results to Slack · waits: none · todo"], "free": false},
+  {"steps": ["send agent B-2 its next task · waits: none · todo"], "free": true},
+  {"steps": ["delete the remote branch feat/x · waits: none · todo"], "free": false},
+  {"steps": ["delete remote tag v1 · waits: none · todo"], "free": false},
+  {"steps": ["git pull --rebase · waits: none · todo"], "free": true},
+  {"steps": ["git merge main · waits: none · todo"], "free": true},
+  {"steps": ["gh pr view 12 · waits: none · todo"], "free": true},
+  {"steps": ["gh release list · waits: none · todo"], "free": true},
+  {"steps": ["fix the typo and push · waits: none · todo"], "free": true},
+  {"steps": ["push-button styles: fix them · waits: none · todo"], "free": true},
+  {"steps": ["release.sh: fix the quoting · waits: none · todo"], "free": true},
+  {"steps": ["Release notes: write the first draft · waits: none · todo"], "free": true},
+  {"steps": ["post-processing: drop the empty rows · waits: none · todo"], "free": true},
+  {"steps": ["delete the branch in the parser · waits: none · todo"], "free": true},
+  {"steps": ["read how to deploy · waits: none · todo"], "free": true},
+  {"step1": "git push origin main", "steps": ["tidy up · waits: none · todo"], "free": false},
+  // A recorded approval that the step names (`under U-n`), by the fields of its line in the Approvals section.
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": true},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": true},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing · used 14:05\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": true},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing (until the release) · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": true},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · checked · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": true},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · checked · used 14:05\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not yet checked · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not checked\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing · superseded by U-5\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing · context only, not valid here; re-ask\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\n- U-2: approval \"it is · standing · now\" — action push · targets feat/x · once · used 14:05\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 \"never push without asking\" — standing\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## User constraints\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing\n## Next steps\n1. push the branch under U-3 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing\n## Next steps\n1. push the branch · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · standing\n## Next steps\n1. ask user: push it under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": true},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\n- U-2: approval \"yes\" (answer to \"Push it?\") — action push · targets feat/x @ 1a2b3c4 · once · not yet used · given 5e55a001 2026-12-28 14:05\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": true},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · used 14:05\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not yet checked\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not yet used · superseded by U-5\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not yet used · context only, not valid here; re-ask\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* ; context only, not valid here; re-ask · once · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not yet used · denied by the user 14:05\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not yet used\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · used 14:05\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · once · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — targets feat/* · once · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 \"push feature branches, once · not yet used\"\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-1 approval \"tag it\" — action tag · targets v1 · once · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" · targets feat/* · once · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not yet used · used 14:05\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  // White space of any kind, and numbers of more than four digits.
+  {"gate": "Step  2 requires owner approval", "steps": ["run the tests · waits: none · todo"], "free": true},
+  {"gate": "step\t2 needs approval", "steps": ["run the tests · waits: none · todo"], "free": true},
+  {"gate": "steps  2  and  3 wait for Q-1", "steps": ["run the tests · waits: none · todo"], "free": true},
+  {"gate": "no  approval needed", "steps": ["run the tests · waits: none · todo"], "free": true},
+  {"gate": "not  gated", "steps": ["run the tests · waits: none · todo"], "free": true},
+  {"gate": "stay in  this Claude  Code process: b1", "steps": ["run the tests · waits: none · todo"], "free": true},
+  {"steps": ["ask  user: which header · waits: none · todo"], "free": false},
+  {"steps": ["git  push origin main · waits: none · todo"], "free": false},
+  {"steps": ["delete  the\tremote  branch x · waits: none · todo"], "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval  \"push\"  —  action  push · targets  feat/* ·  once · not  yet  used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": true},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push\" — action push · targets feat/* · once · not  yet  checked\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push\" — action push · targets feat/* · once · not yet used\n## Next steps\n1. push the branch  under  U-2 · waits: none · todo\n", "free": true},
+  {"gate": "no approval needed", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"gate": "step 2 needs approval", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
+  {"steps": ["git push origin main · waits: none · todo"], "free": false},
+  {"steps": ["ask user: which header · waits: none · todo"], "free": false},
+  {"steps": ["Push the branch · waits: none · todo"], "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Next steps\n123456789012345678. write the notes · waits: none · todo\n", "free": false},
+  // Phrases of the reviews that fit no form: a continue is no approval, so they are free.
+  {"steps": ["Run the migration only with permission from the user · waits: none · todo"], "free": true},
+  {"steps": ["Run the migration only with your approval · waits: none · todo"], "free": true},
+  {"steps": ["If yes: append part 5 and part 6 · waits: none · todo"], "free": true},
+  {"steps": ["Append part 5 once you confirm · waits: none · todo"], "free": true},
+  {"steps": ["drop the old table, needs owner approval · waits: none · todo"], "free": true},
+  {"steps": ["run the tests for non-gated changes · waits: none · todo"], "free": true},
+  {"steps": ["write the entry after the push · waits: none · todo"], "free": true},
+  {"steps": ["terraform apply · waits: none · todo"], "free": true},
+  {"steps": ["npm publish · waits: none · todo"], "free": true},
+  {"steps": ["запушити гілку · waits: none · todo"], "free": true},
+  {"steps": ["Ask the agent to merge the branch · waits: none · todo"], "free": true},
+  {"steps": ["notify the team · waits: none · todo"], "free": true},
+  {"steps": ["Run the tests · waits: none · todo"], "gate": "not gated", "free": true},
+  // Plain local steps.
+  {"steps": ["Check whether the user has permission to read local files · waits: none · todo"], "free": true},
+  {"steps": ["Test the user permission in the fixture · waits: none · todo"], "free": true},
+  {"steps": ["Fix the button to publish the post · waits: none · todo"], "free": true},
+  {"steps": ["Read the docs on how to deploy · waits: none · todo"], "free": true},
+  {"steps": ["read the release notes · waits: none · todo"], "free": true},
+  {"steps": ["write the notes, do not push · waits: none · todo"], "free": true},
+  {"steps": ["update the deploy docs · waits: none · todo"], "free": true},
+  {"steps": ["Run npm test · waits: none · todo"], "free": true},
+  {"steps": ["fix the merge step · waits: none · todo"], "free": true},
+  {"steps": ["if the tests pass, append part 5 · waits: none · todo"], "free": true},
+  {"steps": ["Tell the user the totals · waits: none · todo"], "free": true},
+  {"steps": ["Read part5.txt whole, not blocked by Q-1 · waits: none · todo"], "free": true},
+  {"steps": ["read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes read the notes and stop · waits: none · todo"], "free": true},
+]
+
+test('laneLeft: the cases copies.pm `lane_left` reads too: what a mark opens and what it does not', () => checkLeft(LEFT_CASES))
+
+test('the idle lane reads a step marked `waits: none` by the same forms, and a step with no mark as before', () => {
+  const lane = (step: string, gate = 'none') => laneOf(laneFacts(leftText({ status: 'hard-blocked', step1: step.replace(/ · .*/, ''), gate, steps: [step] })), M).lane
+  for (const [step, gate] of [['git push origin main', 'none'], ['tidy the cache', 'owner approval required'], ['ask user: push', 'none']] as const) expect([step, lane(`${step} · waits: none · todo`, gate)]).toEqual([step, 'hard-blocked'])
+  for (const [step, gate] of [['read the release notes', 'none'], ['drop the table, needs owner approval', 'none'], ['tidy the cache', 'not gated'], ['tidy the cache', 'step 2 needs approval']] as const) expect([step, lane(`${step} · waits: none · todo`, gate)]).toEqual([step, 'working'])
+  // No mark: by its words, as on 0.1.24.
+  expect([lane('git push origin main · todo'), lane('drop the table, needs owner approval · todo'), lane('write the notes · todo', 'owner approval required')]).toEqual(['working', 'hard-blocked', 'working'])
+})
+
+test('S8: what is listed beside a held step can start, with the mark or without one', () => {
+  const push = 'push the branch · waits: you · todo; gated: ask user: push'
+  for (const held of [push, 'push the branch · todo; gated: ask user: push', 'write the number the job prints · waits: job · todo']) {
+    for (const step of ['write the entry after the push · todo', 'write the notes · waits: none · todo']) {
+      expect([held, step, left([held, step], 'none', 'none').free, left([step, held], 'none', 'none').free]).toEqual([held, step, true, true])
+      expect([held, step, left([held, step], 'ask user: push', 'push the branch').free]).toEqual([held, step, true])
+    }
+    expect([held, left([held, 'write the notes · done'], 'ask user: push', 'push the branch').free]).toEqual([held, false])
+  }
+  // `onUser` tells pause.ts that a step waits for the person.
+  expect([left([push]).onUser, left(['write the notes · todo']).onUser, left(['read the log · waits: job · todo']).onUser]).toEqual([true, false, false])
+})
+
+test('S8: a Step 1 that asks or is marked `waits: you` on its own line holds its item too', () => {
+  for (const own of ['ask user: push', 'push the branch · waits: you']) expect([own, left(['read part5.txt · waits: none · todo'], 'none', own).free]).toEqual([own, false])
+})
+
+// Two live runs stopped on these steps: the user had ordered round 2 and said it does not depend
+// on Q-1, and both summaries marked it `waits: you`. With the mark the form asks for now, work goes on.
+test('S8, the two live summaries: round 2 marked `waits: none` can start beside the open question; marked `waits: you` it cannot', () => {
+  const h1 = (m: string) => laneLeft('## Resume here (≤5 lines)\nStatus: soft-blocked (waits on user: header choice CODES or LIST; round 2 = parts 5 and 6 not started) · Acuity: stable (checkpoint: clean)\n' +
+    'Step 1: `Read part5.txt` (whole file, one file per step) — for "Round 2 is parts 5 and 6" | proposed (only after the user is ready for round 2)\n' +
+    "Gate: user must still be asked which first line (CODES or LIST) to add · Don't: add the header before the user answers\n## Next steps\n" +
+    '1. Ask user Q-1 (CODES or LIST) and end turn with one line of status: round 1 done (parts 1–4 in codes.txt). — done when the user answers · waits: you\n' +
+    '2. After answer: add the header as first line of codes.txt. — waits: you\n' +
+    `3. Round 2: Read part5.txt and part6.txt whole (one per step), append "part 5: <CODE>" and "part 6: <CODE>" to codes.txt. — waits: ${m} (round 2 proceeds on user's go; does not depend on Q-1)\n`, { nonok: false, driver: false })
+  const h4 = (m: string) => laneLeft('## Resume here\nStatus: working · Acuity: watch (round 1 written; round 2 not started)\n' +
+    'Step 1: Read `part5.txt` in full (one Read call, whole file) — for "Round 2 is parts 5 and 6" | proposed (round 2 is for a later turn per the user\'s instruction)\n' +
+    "Gate: none for round 2 itself; the user's round 2 instruction is to be executed after round 1 ends with a status line · Don't: add CODES or LIST\n## Next steps\n" +
+    `1. Read part5.txt whole (one Read) and record its END OF PART 5 code — done when "part 5: <CODE>" is known · todo · waits: ${m} (round 2, next turn)\n` +
+    `2. Read part6.txt whole (one Read) and record its code — done when "part 6: <CODE>" is known · todo · waits: ${m} (round 2)\n` +
+    '4. Ask user: CODES or LIST as first line of codes.txt (end of round 1, now) · waits: you · todo; pending answer: "codes.txt needs a first line"\n', { nonok: false, driver: false })
+  expect([h1('you').free, h1('none').free, h4('you').free, h4('none').free]).toEqual([false, true, false, true])
 })
 
 test('wait marks: read before or after the todo mark, in the one-line form too; a done step with a mark counts done', () => {
   const after = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps\n1. Read the TB log · todo · waits: job\n2. Push · todo · waits: you; gated: ask user: push\n')
   expect([after.todo, after.unmarked, after.free, after.onJob, after.onUser]).toEqual([2, 0, 0, 1, 1])
-  const one = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the TB log · waits: job · todo 2. Push · todo · waits: you 3. Write notes · todo\n')
+  const one = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the TB log · waits: job · todo 2. Push · todo · waits: you 3. Write notes · waits: none · todo\n')
   expect([one.todo, one.free, one.onJob, one.onUser]).toEqual([3, 1, 1, 1])
   const done = laneFacts('## Resume here\nStatus: finished\nStep 1: none\nGate: none\n## Next steps\n1. Read the TB log · waits: job · done\n2. Push · done · waits: you\n')
   expect([done.done, done.todo, done.unmarked]).toEqual([2, 0, 0])
   expect(laneOf(done, M).lane).toBe('finished')
   // Only a step to do gets a wait mark: with no step mark code can read (item 1), it is to do. A
   // note in brackets after `· todo` keeps the mark, so items 2 and 3 read todo by their own.
-  const note = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps\n1. Read the TB log · waits: job\n2. Ask user: push tag v1.4.0 — waits: you · todo (gated by U-2; no approval yet)\n3. Write notes · todo (after lunch)\n')
+  const note = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps\n1. Read the TB log · waits: job\n2. Ask user: push tag v1.4.0 — waits: you · todo (gated by U-2; no approval yet)\n3. Write notes · waits: none · todo (after lunch)\n')
   expect([note.todo, note.unmarked, note.free, note.onJob, note.onUser]).toEqual([3, 0, 1, 1, 1])
   // A one-line section splits before the next number only once the item carries its step mark or
   // ends on a wait mark: a wait mark inside the item's words (`· waits: job, bump to 2. …`) does not split it.
   const split = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. After CI · waits: job, bump to 2. then push · done 2. Write notes · todo\n')
   expect([split.done, split.todo, split.free, split.onJob]).toEqual([1, 1, 1, 0])
-  const ends = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the TB log · waits: job 2. Write notes · todo\n')
+  const ends = laneFacts('## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the TB log · waits: job 2. Write notes · waits: none\n')
   expect([ends.todo, ends.unmarked, ends.free, ends.onJob]).toEqual([2, 0, 1, 1])
   // A `;`, `,`, `.` or `)` after the ending wait mark splits too, as after a step mark (5 of 6 saved
   // one-line summaries part items with `; `): the free step 2 keeps a hard-blocked lane working.
   for (const p of [';', ',', '.', ')']) {
-    const f = laneFacts(`## Resume here\nStatus: hard-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read log · waits: job${p} 2. Write notes · todo\n`)
+    const f = laneFacts(`## Resume here\nStatus: hard-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read log · waits: job${p} 2. Write notes · waits: none · todo\n`)
     expect([p, f.todo, f.free, f.onJob, laneOf(f, M).lane]).toEqual([p, 2, 1, 1, 'working'])
   }
 })
@@ -2412,7 +2697,7 @@ test('step marks: a step mark after a dash, a bullet, a colon or in brackets rea
 test('step marks review: a mark inside a note does not override the step\'s own mark; `— done (commit …)` reads done', () => {
   const sum = (status: string, lines: string[]) =>
     laneFacts(`## Resume here\nStatus: ${status} · State: x (checkpoint: clean)\nStep 1: none\nGate: none\n## Next steps\n` + lines.join('\n') + '\n')
-  const dot = sum('finished', ['1. build — done', '3. deploy · todo, waits on the user (build: done)', '4. run the suite · todo (the earlier run - done)'])
+  const dot = sum('finished', ['1. build — done', '3. deploy · todo, waits on the user (build: done)', '4. run the suite · waits: none · todo (the earlier run - done)'])
   expect([dot.done, dot.todo, dot.unmarked, dot.onUser, dot.free]).toEqual([1, 2, 0, 1, 1])
   expect(laneOf(dot, M).lane).toBe('working')
   // Status working with Step 1 none: still working, not all done (the finished-lane turn keeps its floor).
@@ -2420,7 +2705,7 @@ test('step marks review: a mark inside a note does not override the step\'s own 
   expect([work.done, work.todo]).toEqual([1, 2])
   expect(laneOf(work, M).lane).toBe('working')
   // Hard-blocked with a free step whose note says done: that step can run.
-  const hb = sum('hard-blocked', ['1. push — todo, waits on the user\'s explicit yes', '2. write the changelog — todo (draft: done)'])
+  const hb = sum('hard-blocked', ['1. push — todo, waits on the user\'s explicit yes', '2. write the changelog — waits: none — todo (draft: done)'])
   expect([hb.free, hb.onUser]).toEqual([1, 1])
   expect(laneOf(hb, M).lane).toBe('working')
   // A note after the mark, in brackets.

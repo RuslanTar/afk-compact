@@ -17,9 +17,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 signals and process calls: 227
+#   S1 signals and process calls: 228
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:-\||\|-)[\x27\x22]|\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:\s*\|[^\x27\x22]*|[^\x27\x22]*\|\s*)[\x27\x22]\s*\)|\$SIG\{|%SIG\b|\buse\s+sigtrap\b|\bPOSIX::(?:_exit|setsid|WNOHANG)\b|(?:^|[^$@%&:>\w])(?:kill|fork|exec|setpgrp|setsid|getpgrp|alarm|waitpid|wait|system|pipe|open3|open2|WNOHANG|getppid|setpgid|sigaction|sigprocmask|ualarm|qx|readpipe)\b|\b(?:POSIX|CORE|CORE::GLOBAL|Time::HiRes)::(?:kill|fork|exec|system|alarm|ualarm|waitpid|wait|getppid|setpgid|sigaction|sigprocmask|pause)\b|(?:^|[^$@%&:>\w])syscall\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 227
+# Rows: 228
 site	sub	in	kind	windows	decision	code
 plugin/helper/cmd/hook.pl:429	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
 plugin/helper/cmd/hook.pl:452	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
@@ -33,7 +33,7 @@ plugin/helper/cmd/report.pl:20	-	code	$SIG{__WARN__}	perl hook		$SIG{__WARN__} =
 plugin/helper/cmd/report.pl:24	-	code	$SIG{__DIE__}	perl hook		my $code = eval { local $SIG{__DIE__}; watch::export::cli([@ARGV], \%seed) };
 plugin/helper/cmd/restart.pl:37	run	string	-	-		short wait-ms)],
 plugin/helper/cmd/restart.pl:80	run	string	-	-		mode => $opt->{mode}, wait_ms => $opt->{'wait-ms'});
-plugin/helper/cmd/status.pl:775	allow_lines	string	-	-		my @l = ('allow rule (default mode): Bash(' . util::text($store) . ' wait *)');
+plugin/helper/cmd/status.pl:782	allow_lines	string	-	-		my @l = ('allow rule (default mode): Bash(' . util::text($store) . ' wait *)');
 plugin/helper/cmd/wait.pl:10	-	string	-	-		exit skills::cli::main('wait', \&skills::wait::run, @ARGV);
 plugin/helper/cmd/watch.pl:28	-	code	$SIG{__WARN__}	perl hook		$SIG{__WARN__} = sub { };
 plugin/helper/cmd/watch.pl:45	-	code	$SIG{__DIE__}	perl hook		local $SIG{__DIE__};
@@ -44,13 +44,14 @@ plugin/helper/lib/cachestate.pm:472	report	string	-	-		$why = 'fork-miss';
 plugin/helper/lib/cachestate.pm:627	bar	string	-	-		$text = ($r->{why} // '') eq 'fork-miss' ? 'cold miss'
 plugin/helper/lib/cachestate.pm:675	_plain	string	-	-		return 'cache cold (' . ($r->{why} eq 'fork-miss' ? 'keep-warm ping missed' : $r->{why}) . ")$tail";
 plugin/helper/lib/copies.pm:412	-	regex	-	-		my $HELD_RE = qr/\b(?:gated|ask user|pending answer|wait(?:s|ing)? (?:on|for)|await(?:s|ing)?|blocked (?:on|by)|needs? (?:an? )?(?:approval|the user|user|owner|you|your))\b/iaa;
+plugin/helper/lib/copies.pm:539	-	string	-	-		my %STOP = map { $_ => 1 } qw(the and for from into with that this these those its are was been has have had will when after once before until user owner ask asks wait waits waiting
 plugin/helper/lib/detect.pm:60	_head_part	regex	-	-		return $x =~ /^This session is being continued/ || $x =~ /^\s*<(?:tools-used-before-summary|analysis|system-reminder)>/
 plugin/helper/lib/detect.pm:118	normalize	regex	-	-		if ($x =~ /^\s*<system-reminder>/) {
 plugin/helper/lib/detect.pm:120	normalize	regex	-	-		$j++ while $j < @l && $l[$j] !~ m{</system-reminder>};
 plugin/helper/lib/gsd.pm:199	-	string	-	-		plugins doctor add-dir export rewind fork btw usage);
 plugin/helper/lib/gsd.pm:201	-	string	-	-		our %TURN_BUILTIN = map { $_ => 1 } qw(loop goal review init resume rewind fork);
 plugin/helper/lib/gsd.pm:211	-	regex	-	-		my $CMD_AT = qr{(?:\A|[;&|\n(`]|\$\()[ \t]*(?:(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*|env|command|exec|time)[ \t]+)*};
-plugin/helper/lib/gsd.pm:1515	_long_opener	regex	-	-		return 0 if $l =~ /"type":"(?:assistant|progress|system|attachment)"/;
+plugin/helper/lib/gsd.pm:1532	_long_opener	regex	-	-		return 0 if $l =~ /"type":"(?:assistant|progress|system|attachment)"/;
 plugin/helper/lib/identity.pm:77	liveness	code	kill 0	W-PROC-3		return (kill(0, $pid) || $!{EPERM}) ? 'run' : 'gone';
 plugin/helper/lib/identity.pm:83	win_probe	code	kill 0	W-PROC-3		if (-e (_proc() . "/$pid")) { return (kill(0, $pid) || $!{EPERM}) ? ('run', 0 + $pid) : ('gone') }
 plugin/helper/lib/identity.pm:85	win_probe	code	kill 0	W-PROC-3		if (defined $m) { return (kill(0, $m) || $!{EPERM}) ? ('run', $m) : ('gone') }
@@ -228,17 +229,17 @@ plugin/helper/lib/watch/export.pm:358	_run_capture	code	alarm	W-PROC-4		alarm 0;
 plugin/helper/lib/watch/export.pm:359	_run_capture	code	kill	W-PROC-4		unless ($ok) { kill 'KILL', $pid }
 plugin/helper/lib/watch/export.pm:530	vocabulary	string	-	-		system-message watch_error_classes PASS FAIL total kinds classic_stream alerts mod_stream rollup events
 plugin/helper/lib/watch/export.pm:685	_readme	string	-	-		'Inside: manifest.json (versions, operating system, file list with sha256 values), config.json',
-plugin/helper/lib/watch/export_schema.pm:53	-	string	-	-		compaction-off error keep-warm fork-miss);
+plugin/helper/lib/watch/export_schema.pm:53	-	string	-	-		compaction-off error keep-warm fork-miss idle-continue other-place);
 plugin/helper/lib/watch/export_schema.pm:93	-	string	-	-		finished_by => 'hash', cc_version_src => [enum => qw(mod exec transcript mirror)],
 plugin/helper/lib/watch/export_schema.pm:262	-	string	-	-		keep_warm_ping => { n => 'int', result => [enum => qw(warm fork-miss nothing-to-fork api-error aborted error late)], cache_read => 'num',
 plugin/helper/lib/watch/export_schema.pm:269	-	string	-	-		keep_warm_stop => { why => [enum => qw(turn session-end session-changed compacted missed fork-miss no-jobs ttl-5m prefix-changed
-plugin/helper/lib/watch/export_schema.pm:270	-	string	-	-		near-limit cutoff off error held-elsewhere reload nothing-to-fork deadline
+plugin/helper/lib/watch/export_schema.pm:270	-	string	-	-		near-limit cutoff off other-place error held-elsewhere reload nothing-to-fork deadline
 plugin/helper/lib/watch/export_schema.pm:369	-	string	-	-		rulings_pages => { source => [enum => qw(startup resume clear compact fork)], gen => 'hex8', pages => 'int', ss => 'int', chars => 'int',
 plugin/helper/lib/watch/export_schema.pm:372	-	string	-	-		pages_delivered => { gen => 'hex8', source => [enum => qw(startup resume clear compact fork)], pages => 'int', ss => 'int', found => 'int',
 plugin/helper/lib/watch/hooks.pm:282	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
 plugin/helper/lib/watch/hooks.pm:321	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
-plugin/helper/lib/watch/report.pm:235	-	string	-	-		my %KW_PING = (warm => 'hit', 'fork-miss' => 'missed', late => 'late');
-plugin/helper/lib/watch/report.pm:323	keep_warm	string	-	-		hit => $g->{res}{warm} // 0, late => $g->{res}{late} // 0, missed => $g->{res}{'fork-miss'} // 0,
+plugin/helper/lib/watch/report.pm:244	-	string	-	-		my %KW_PING = (warm => 'hit', 'fork-miss' => 'missed', late => 'late');
+plugin/helper/lib/watch/report.pm:332	keep_warm	string	-	-		hit => $g->{res}{warm} // 0, late => $g->{res}{late} // 0, missed => $g->{res}{'fork-miss'} // 0,
 plugin/helper/lib/watch/rows.pm:44	person	code	$SIG{__DIE__}	perl hook		$PERSON //= eval { local $SIG{__DIE__}; require transcript; defined &transcript::person_input ? \&transcript::person_input : 0 } || 0;
 plugin/helper/lib/watch/rows.pm:134	classify	string	-	-		if ($type eq 'system' && ($r->{subtype} // '') eq 'compact_boundary') {
 plugin/helper/lib/watch/status.pm:119	_with_copies	code	$SIG{__DIE__}	perl hook		my $ok = eval { local $SIG{__DIE__}; require rollup; 1 };

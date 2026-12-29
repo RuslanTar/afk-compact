@@ -8,11 +8,14 @@ import { onCompact, trackNative } from './lib/compact'
 import type { LoadState } from './lib/deps'
 import { claimOwnCompact, isHuman, isOwnOrigin, newState, promptEntering, promptNotEntered, promptQueued, realDeps, refuseOwnSubmit } from './lib/deps'
 import { laneTurnEnd } from './lib/digest'
-import { countCall, limitText, onInterjection, onStep } from './lib/handoff-turn'
+import { sinceNow } from './lib/gate'
+import { countCall, limitText, onInterjection, onNoted, onStep } from './lib/handoff-turn'
 import { jobStart, recordJob } from './lib/jobs'
 import { randomHex } from './lib/nonce'
 import { noteDialog, personAnswered, personTyped, timeoutNote } from './lib/question'
+import { PROMPT_WAIT_MS, boxIs, callEnds, callStarts, dialogOpened, hasEnded, leaving, mainAlive, noDialog, noteOpen, personActs, personStays, requestStarts, sessionEnds, tellPerson } from './lib/pause'
 import { ASK_TOOL, nudgeText, recordPaths, trackPaths } from './lib/nudge'
+import { clearHalt } from './lib/cont'
 import { cancelIdle, cancelIdleTimer, resumeIdle } from './lib/idle'
 import { cancelKeepWarmTimer, noteBackground, noteEndedTasks, resumeKeepWarm } from './lib/keepwarm'
 import { startsWork } from './lib/lane'
@@ -50,10 +53,13 @@ export const register: Register = (on, options) => {
   // conversation, takes the pending block out of the load (dropped on a `/clear`, else kept on
   // disk for a resume of the same session id) and closes an open handoff turn.
   on('session.end', async ($, e, next) => {
+    sessionEnds(state)
     cancelIdleTimer(realDeps($, options, state))
     cancelKeepWarmTimer(realDeps($, options, state))
     await onSessionEnd(realDeps($, options, state), e.sessionId, e.reason)
-    return next(e)
+    const r = await next(e)
+    hasEnded(realDeps($, options, state))
+    return r
   }).catch(($, e, next) => next(e))
 
   // An agent loop's turn (a subagent, a teammate, a workflow's agent) counts as
@@ -64,6 +70,8 @@ export const register: Register = (on, options) => {
       laneAgentStarted(state, e.agentId)
       return next(e)
     }
+    // Before any await: a timer that comes due now must see this turn.
+    state.mainTurnRunning = true
     // 0.1.5: a block another loop's prompt.context call passed over, which no prompt carried,
     // has the context read again.
     contextPassedOn(realDeps($, options, state))
@@ -78,12 +86,23 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId !== undefined) state.agentTurns.delete(e.agentId)
+    if (e.agentId !== undefined) {
+      state.agentTurns.delete(e.agentId)
+      callEnds(realDeps($, options, state), e.agentId, true)
+    }
+    // Before any await: an Esc ends what was due, and what this turn's end starts goes by the person
+    // as they are now. One who writes while the steps below run comes after it.
+    let told: Promise<void> | undefined
+    if (e.agentId === undefined && e.reason === 'aborted') {
+      personActs(state, 'esc')
+      told = tellPerson(realDeps($, options, state), 'esc')
+    }
+    const since = sinceNow(state)
     const r = await next(e)
     if (e.agentId !== undefined) return r
     const d = realDeps($, options, state)
     const sid = await prepare(d)
-    await onTurnComplete(d, sid, { reason: e.reason, answer: e.answer })
+    await onTurnComplete(d, sid, { reason: e.reason, answer: e.answer, since, told })
     // Digest rule (b): the end of a turn whose job result unblocked a step reads
     // the work lane again; a lane now finished or hard-blocked still gets its digest, once, with
     // idle_digest: submit or return; with off, the one-line note.
@@ -102,7 +121,13 @@ export const register: Register = (on, options) => {
   // refreshed when a request reads it, not at the turn end. Its count lets keep-warm ping again
   // after a fork-miss (keepwarm.ts).
   on('turn.step', async function* ($, e, next) {
+    try {
+      requestStarts(realDeps($, options, state), e.agentId ?? 'main')
+    } catch {
+      // the dialog counts as open until its turn's end
+    }
     if (e.agentId === undefined) {
+      mainAlive(state)
       state.mainReqs++
       try {
         state.lastMainReqAt = await $.clock.now()
@@ -152,6 +177,7 @@ export const register: Register = (on, options) => {
   on('prompt.edit', async ($, e, next) => {
     const r = await next(e)
     void $.clock.now().then(t => { state.lastInputAt = t }, () => undefined)
+    boxIs(realDeps($, options, state), r.text)
     return r
   }).catch(($, e, next) => next(e))
 
@@ -160,6 +186,7 @@ export const register: Register = (on, options) => {
   on('prompt.change', async ($, e, next) => {
     const r = await next(e)
     if (e.origin.kind !== 'plugin' && e.origin.kind !== 'app') void $.clock.now().then(t => { state.lastInputAt = t }, () => undefined)
+    boxIs(realDeps($, options, state), e.text)
     return r
   }).catch(($, e, next) => next(e))
 
@@ -167,10 +194,24 @@ export const register: Register = (on, options) => {
   // One the user asked to wait its turn (`wait`, ctrl+x enter) is not delivered into it.
   // A prompt entering an idle session (no `turnId`) is counted before `next`, which resolves only
   // once its turn started: that turn.start then knows a prompt other than ours entered.
-  // Our own submits reach this hook too (the engine skips only the calling hook): they are told
-  // by origin, are never counted, and a handoff-turn one is dropped if a user prompt came first.
+  // Our own submit does not reach this hook in Claude Code 2.1.358, and nothing relies on that: one
+  // that does is told by its origin, is never counted, and is dropped if a person came first.
   on('prompt.submit', async ($, e, next) => {
     const own = isOwnOrigin(e.origin, $.plugin.name)
+    // Before any await: whatever the plugin was about to send by itself gives way to the person, in
+    // this load at once; the session's record is told beside the steps below, and the prompt goes on
+    // once it knows, so that no other load sends anything over it either.
+    let told: Promise<void> | undefined
+    const theirs = state.auto.theirs
+    if (!own && isHuman(e.origin.kind)) {
+      personActs(state, 'message', e.turnId)
+      const d = realDeps($, options, state)
+      // One limit for the whole wait: a helper that hangs is told later (record.ts `step`).
+      told = Promise.race([tellPerson(d, 'message', e.turnId !== undefined), new Promise<void>(done => void d.after(PROMPT_WAIT_MS, done))])
+    }
+    const stays = (): void => {
+      if (told !== undefined) personStays(realDeps($, options, state), theirs)
+    }
     if (own && refuseOwnSubmit(state)) return { drop: 'a user prompt came first' }
     // 0.1.5: our own prompt does not carry a block another loop's prompt.context call passed
     // over (any other prompt does, below): the turn it opens or joins reads the context again.
@@ -212,10 +253,12 @@ export const register: Register = (on, options) => {
     const passed = own ? undefined : await passedBlockFor(realDeps($, options, state), kind, entering).catch(() => undefined)
     const extra = [note?.text, passed?.text, again?.text].filter((t): t is string => t !== undefined)
     if (extra.length > 0) e = { ...e, context: [...(e.context ?? []), ...extra] }
+    await told
     let r
     try {
       r = await next(e)
     } catch (err) {
+      stays()
       if (note !== undefined) laneNoteLost(state, note)
       if (again !== undefined) againLost(state, again)
       if (passed !== undefined) passedLost(state, passed)
@@ -226,6 +269,9 @@ export const register: Register = (on, options) => {
       }
       throw err
     }
+    if (r.drop !== undefined) stays()
+    // It is in the running turn, or behind it: the next continue says so.
+    else if (told !== undefined && e.turnId !== undefined) state.auto.wrote = true
     if (note !== undefined && r.drop !== undefined) laneNoteLost(state, note)
     if (passed !== undefined) {
       if (r.drop !== undefined) passedLost(state, passed)
@@ -252,6 +298,16 @@ export const register: Register = (on, options) => {
       const d = realDeps($, options, state)
       await cancelIdle(d, await d.sessionId())
     }
+    if (!own && e.turnId !== undefined && r.drop === undefined && !isHuman(kind)) {
+      const d = realDeps($, options, state)
+      await onNoted(d, await d.sessionId(), e.turnId)
+    }
+    // A message typed into a running turn ends a pause too. One that a hook refused leaves the pause
+    // on, but nothing resumes over the person any more (`tellPerson`).
+    if (!own && isHuman(kind) && e.turnId !== undefined && r.drop === undefined) {
+      const d = realDeps($, options, state)
+      await clearHalt(d, await d.sessionId())
+    }
     if (e.turnId !== undefined && e.wait !== true && (e.origin.kind === 'composer' || e.origin.kind === 'bridge')) {
       const d = realDeps($, options, state)
       await onInterjection(d, await prepare(d), e.turnId)
@@ -260,7 +316,21 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
-    if (e.agentId !== undefined) return next(e)
+    if (e.agentId !== undefined) {
+      // An agent's own dialog (its question, or the permission asked for this call) ends with the call.
+      const agent = e.agentId
+      callStarts(realDeps($, options, state), agent)
+      const asks = String(e.tool) === ASK_TOOL
+      if (asks) dialogOpened(realDeps($, options, state), agent)
+      let answered = false
+      try {
+        const r = await next(e)
+        answered = !asks || personAnswered(r)
+        return r
+      } finally {
+        callEnds(realDeps($, options, state), agent, false, answered)
+      }
+    }
     const d = realDeps($, options, state)
     const sid = await prepare(d)
     const tool = String(e.tool)
@@ -270,7 +340,12 @@ export const register: Register = (on, options) => {
     const isAsk = tool === ASK_TOOL
     // An open dialog counts through askOpen; once it settles, only one left unanswered marks the
     // turn as asking the user (an answered dialog blocks nothing after it).
-    if (isAsk) state.askOpen++
+    if (isAsk) {
+      state.askOpen++
+      noteOpen(d)
+    }
+    // A permission asked for this call ends with it.
+    callStarts(d, 'main')
     // The session's directory as the job will see it is read before the call runs.
     const job = await jobStart(d, tool)
     // The temp paths of this call are recorded beside it, never before it: the tool does not
@@ -281,13 +356,19 @@ export const register: Register = (on, options) => {
     // without the local trial config).
     if (tool === 'Skill') await shadowSelfHandoff(d, sid, tool, input)
     let r
+    let answered = false
     try {
       r = await next(e)
+      answered = !isAsk || personAnswered(r)
     } catch (err) {
       if (isAsk) state.askedThisTurn = true
       throw err
     } finally {
-      if (isAsk) state.askOpen--
+      if (isAsk) {
+        state.askOpen--
+        noteOpen(d, answered)
+      }
+      callEnds(d, 'main', false, answered)
     }
     if (isAsk && !personAnswered(r)) state.askedThisTurn = true
     if (r.deny !== undefined) return r
@@ -317,6 +398,8 @@ export const register: Register = (on, options) => {
   // cancels the restart; the commands a restart cannot carry block it for the rest of the load.
   // Our own `/exit` never reaches this hook (the engine skips the raising plugin's hooks).
   on('command.run', async ($, e, next) => {
+    // Before any await: from here on a prompt of ours would land in the next conversation.
+    leaving(realDeps($, options, state), e.command)
     await onCommandRun(realDeps($, options, state), e)
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -338,8 +421,13 @@ export const register: Register = (on, options) => {
     return next(e)
   }).catch(($, e, next) => next(e))
   on('classic.PermissionRequest', async ($, e, next) => {
+    const id = (e as { agent_id?: unknown }).agent_id
+    const agent = typeof id === 'string' && id !== '' ? id : 'main'
+    dialogOpened(realDeps($, options, state), agent)
     void $.clock.now().then(t => noteMode({ state }, e, t), () => undefined)
-    return next(e)
+    const r = await next(e)
+    if ((r as { decision?: unknown }).decision !== undefined) noDialog(realDeps($, options, state), agent)
+    return r
   }).catch(($, e, next) => next(e))
 
   // Restart gate G3b: remote clients attached in this load (observe only).

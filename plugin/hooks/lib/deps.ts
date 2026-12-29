@@ -8,12 +8,14 @@ import type { HandoffTurn, HaltReason, Published } from './handoff-turn'
 import type { BgTasks, KeepWarm } from './keepwarm'
 import type { BlockArgs } from './resume'
 import type { Lane, LaneFacts, LaneResult } from './lane'
+import type { AutoState } from './pause'
 import type { RestartEnv, RestartReport, RestartRun, RestartSetting } from './restart'
 import { optionEnv, parseOptions, paths, windowSetting } from './config'
 import type { Host, Route } from './platform'
 import { ROUTE, helperArgv, isWindows, windowsHome } from './platform'
 import { launchDir } from './launch.gen'
 import { zoneOfPath } from './log'
+import { newAuto } from './pause'
 
 export type RunResult = {
   /** True when the command ran and exited 0. */
@@ -243,7 +245,7 @@ export interface Deps {
    * Rejects for an unknown command, inside a hook the turn waits on, or past the host's input.
    */
   compactCommand(): Promise<{ text: string | undefined }>
-  submit(text: string): Promise<void>
+  submit(text: string): Promise<boolean>
   /**
    * `$.ui.invalidate('prompt.context')`: the engine asks `prompt.context` again for the next turn
    * (its answer otherwise stands once read), so a block left pending for it is still sent.
@@ -353,6 +355,8 @@ export interface Deps {
   commandRun(command: string): Promise<{ text: string | undefined }>
   /** G8: the prompt box's draft (`$.prompt.read`), undefined when it cannot be read. */
   promptDraft(): Promise<string | undefined>
+  /** The main loop is at rest: the conversation's last message is an answer with no tool call. False also when that cannot be read. */
+  mainAtRest?(): Promise<boolean>
   /** G9, G3b: `$.session.surfaces()`, undefined when the call throws. */
   surfaces(): Promise<readonly string[] | undefined>
   /**
@@ -377,6 +381,8 @@ export interface Deps {
 /** What one module load keeps in memory (a reload starts a fresh one). */
 export type LoadState = {
   loadId: string
+  /** When this load first asked for a step of the session's record: of two loads in one process the later one counts. */
+  born?: number
   /** The load's one init run (alive.ts prepare): its halt mode and idle loads, and its thresholds. */
   init: { loads: Promise<unknown>; thresholds: Promise<unknown> } | undefined
   eff: Effective | undefined
@@ -436,7 +442,7 @@ export type LoadState = {
   orphanHt: string | null
   /** Our handoff-turn `$.prompt.submit` call is in flight: our own `prompt.submit` hook drops it when a user prompt came first. */
   handoffSubmitting: boolean
-  /** Our auto-continue's `$.prompt.submit` call is in flight: dropped there the same way (cont.ts). */
+  /** Our continue's `$.prompt.submit` call is in flight with its resume block (cont.ts, resume.ts `takeBlock`). */
   contSubmitting: boolean
   /** The handoff turn deferred for a prompt that entered but has not started its turn: run again if it never does. */
   afterForeign: (() => void) | undefined
@@ -444,11 +450,11 @@ export type LoadState = {
   timer: { cancel: () => void } | undefined
   busy: boolean
   lastPluginCompactAt: number | undefined
-  /** Plugin compactions for the thrash rule: the main turn they ended, and whether refilled. */
-  pluginCompactions: { turnSeq: number; refilled: boolean | null }[]
-  consecutiveNonOk: number
+  /** Halt mode as the session's record has it (record.ts): a copy for reading. */
   halt: { active: boolean; reason: string | null }
   haltToasted: boolean
+  /** The plugin's own continues and the pauses that end by themselves (pause.ts). */
+  auto: AutoState
   /** prompt.context ran in this load (`ctxSeen`). */
   ctxSeen: boolean
   /**
@@ -510,7 +516,7 @@ export type LoadState = {
   /** A pre-compaction turn ran since this load's last main compaction (`again`). */
   precompactRan: boolean
   /** Origin kinds of the prompts counted in `foreignPrompts`, oldest first. */
-  enteringKinds: string[]
+  enteringKinds: { kind: string; text: string }[]
   /**
    * Prompts of others queued while a main turn ran (`turnId` set), oldest first: the origin kind,
    * the text that entered and the turn it was queued over. One delivered into that turn starts
@@ -843,10 +849,9 @@ export function newState(loadId: string): LoadState {
     timer: undefined,
     busy: false,
     lastPluginCompactAt: undefined,
-    pluginCompactions: [],
-    consecutiveNonOk: 0,
     halt: { active: false, reason: null },
     haltToasted: false,
+    auto: newAuto(),
     ctxSeen: false,
     ctxPassed: undefined,
     selfNonces: new Set(),
@@ -1010,10 +1015,9 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
       return { text: typeof r.text === 'string' && r.text.trim() !== '' ? r.text : undefined }
     },
     async submit(text) {
-      // A hook or the engine refuses a submit with a resolved `{ drop }`: that is a failed
-      // submit too, so the caller's `submit-failed` path runs and `ourSubmitPending` is reset.
-      const r = await $.prompt.submit({ text })
-      if (r.drop !== undefined) throw new Error('dropped: ' + String(r.drop))
+      // A hook or the engine refuses a submit with a resolved `{ drop }`. A rejected call says
+      // nothing about it: Claude Code may have the prompt all the same.
+      return (await $.prompt.submit({ text })).drop === undefined
     },
     invalidateContext() {
       try {
@@ -1233,6 +1237,14 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
         return undefined
       }
     },
+    async mainAtRest() {
+      try {
+        const last = (await $.session.messages()).at(-1)
+        return last?.role === 'assistant' && last.toolUses.length === 0
+      } catch {
+        return false
+      }
+    },
     async surfaces() {
       try {
         return [...(await $.session.surfaces())].map(String)
@@ -1386,9 +1398,10 @@ export function claimOwnCompact(s: LoadState, e: { trigger: string; agentId?: st
   return own
 }
 
-/** Before our `$.prompt.submit`: the next main turn.start is ours. */
-export function submitPending(s: LoadState, text: string): void {
+/** Before our `$.prompt.submit`: the next main turn.start is ours (`cont`: a continue's). */
+export function submitPending(s: LoadState, text: string, cont = false): void {
   s.ourSubmitPending = true
+  s.auto.sent = cont
   s.ourSubmitText = text
   s.orphanSubmit = false
   s.orphanHt = null
@@ -1398,6 +1411,7 @@ export function submitPending(s: LoadState, text: string): void {
 export function submitSettled(s: LoadState): void {
   s.ourSubmitPending = false
   s.ourSubmitText = undefined
+  s.auto.sent = false
 }
 
 /** The turn text is the one we submitted (framed or bare; whitespace at the ends aside). */
@@ -1431,13 +1445,16 @@ export function claimTurn(s: LoadState, turnText: string): boolean {
   } else {
     if (s.foreignPrompts > 0) s.foreignPrompts--
     // A prompt queued beside a turn of ours starts its turn after that turn's end, where the
-    // entering count was reset (a bound): its origin kind is still the oldest one kept.
-    s.turnOrigin = s.enteringKinds.shift()
+    // entering count was reset (a bound): its origin kind is still the oldest one kept. Of two that enter
+    // at once the later may start first (a person's waits for the record): its text says which it is.
+    const e = s.enteringKinds.findIndex(k => k.text === t)
+    s.turnOrigin = s.enteringKinds.splice(Math.max(e, 0), 1)[0]?.kind
   }
   // Other turns (task notifications, ...) may start first: a queued prompt is kept until its
-  // turn starts, or until MAX_ENTERING later turns have started (then it went into its turn).
+  // turn starts, or until MAX_ENTERING later turns have started (then it went into its turn);
+  // a person's for ten times as many.
   for (const k of s.queuedKinds) k.passed++
-  s.queuedKinds = s.queuedKinds.filter(k => k.passed <= MAX_ENTERING)
+  s.queuedKinds = s.queuedKinds.filter(k => k.passed <= MAX_ENTERING * (isHuman(k.kind) ? 10 : 1))
   return ours
 }
 
@@ -1455,7 +1472,7 @@ export function promptEntering(s: LoadState, kind = 'unknown', text?: string): v
   // entering one is, and it takes the entering origin kind (no stale kind left behind).
   const t = text?.trim() ?? ''
   if (t !== '') s.queuedKinds = s.queuedKinds.filter(k => k.text.trim() !== t)
-  s.enteringKinds.push(kind)
+  s.enteringKinds.push({ kind, text: t })
   // A bound, as for the count: a kind whose prompt never started a turn is not kept for long.
   if (s.enteringKinds.length > MAX_ENTERING) s.enteringKinds.shift()
 }
@@ -1471,7 +1488,9 @@ export const MAX_ENTERING = 4
 export function promptQueued(s: LoadState, kind: string, text: string, over: string): void {
   if (text.trim() === '') return
   s.queuedKinds.push({ kind, text, over, passed: 0 })
-  if (s.queuedKinds.length > MAX_ENTERING) s.queuedKinds.shift()
+  // However many results come behind it, a person's is kept: its turn is theirs.
+  const others = s.queuedKinds.filter(k => !isHuman(k.kind))
+  if (others.length > MAX_ENTERING) s.queuedKinds = s.queuedKinds.filter(k => k !== others[0])
 }
 
 /**
@@ -1480,7 +1499,7 @@ export function promptQueued(s: LoadState, kind: string, text: string, over: str
  */
 export function promptNotEntered(s: LoadState, kind = 'unknown'): void {
   if (s.foreignPrompts > 0) s.foreignPrompts--
-  const i = s.enteringKinds.lastIndexOf(kind)
+  const i = s.enteringKinds.map(k => k.kind).lastIndexOf(kind)
   if (i >= 0) s.enteringKinds.splice(i, 1)
   else s.enteringKinds.pop()
   const again = s.afterForeign
@@ -1499,14 +1518,17 @@ export function isOwnOrigin(origin: { kind: string; name?: string }, name: strin
 }
 
 /**
- * Our own handoff-turn submit reaching our `prompt.submit` hook after another prompt came first
- * (a main turn started, or a prompt entered whose turn has not started), or our auto-continue
- * after a person's (`userFirst`): it is dropped there, so it never runs after that turn as a
+ * An extra guard, which nothing relies on: Claude Code 2.1.358 does not run a plugin's own hook for
+ * its own submit. Our own handoff-turn submit reaching our `prompt.submit` hook after another prompt came first
+ * (a main turn started, or a prompt entered whose turn has not started), or our continue
+ * or digest turn after a person's, or after its session's end: it is dropped there, so it never runs after that turn as a
  * plain one, nor takes the resume block that turn should get. A continue behind
  * a task notification's entering prompt still runs after that turn, as before.
  */
 export function refuseOwnSubmit(s: LoadState): boolean {
-  return (s.handoffSubmitting && (s.mainTurnRunning || s.foreignPrompts > 0)) || (s.contSubmitting && userFirst(s))
+  const a = s.auto.submitting
+  return (s.handoffSubmitting && (s.mainTurnRunning || s.foreignPrompts > 0)) ||
+    (a !== undefined && (a.session !== s.auto.session || a.person !== s.auto.person || userFirst(s)))
 }
 
 /**
@@ -1516,5 +1538,5 @@ export function refuseOwnSubmit(s: LoadState): boolean {
  * stays on, and the continue still runs after its turn.
  */
 export function userFirst(s: LoadState): boolean {
-  return s.mainTurnRunning || (s.foreignPrompts > 0 && s.enteringKinds.some(isHuman))
+  return s.mainTurnRunning || (s.foreignPrompts > 0 && s.enteringKinds.some(k => isHuman(k.kind)))
 }

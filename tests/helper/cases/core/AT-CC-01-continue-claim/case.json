@@ -1,0 +1,665 @@
+{
+ "id": "AT-CC-01",
+ "note": "auto: one record of a session's automatic work, changed one step at a time under a lock, so processes on one session never send over a person, never send the same submit twice nor pass the hour's cap or the day's resumes together (the rules step by step: the recorded walks of tools/helper-replies-gen)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "needs": [
+  "unix-pid1"
+ ],
+ "steps": [
+  {
+   "name": "8 messages at once: each raises the generation, none is lost",
+   "argv": [
+    "auto",
+    "interrupt",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "parallel_inputs": [
+    {
+     "argv": [
+      "auto",
+      "interrupt",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "interrupt",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "interrupt",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "interrupt",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "interrupt",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "interrupt",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "interrupt",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "interrupt",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the generation after them",
+   "argv": [
+    "auto",
+    "seen",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"x\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "stale",
+     "rec.gen": 8
+    }
+   }
+  },
+  {
+   "name": "work due before a message gets no place",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-old\",\"kind\":\"continue\",\"gen\":7}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "stale"
+    }
+   }
+  },
+  {
+   "name": "8 continues at once: one place",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"00000000\",\"id\":\"c-0\",\"kind\":\"continue\",\"gen\":8}"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "parallel_inputs": [
+    {
+     "argv": [
+      "auto",
+      "reserve",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"00000000\",\"id\":\"c-0\",\"kind\":\"continue\",\"gen\":8}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "reserve",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"00000001\",\"id\":\"c-1\",\"kind\":\"continue\",\"gen\":8}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "reserve",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"00000002\",\"id\":\"c-2\",\"kind\":\"continue\",\"gen\":8}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "reserve",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"00000003\",\"id\":\"c-3\",\"kind\":\"continue\",\"gen\":8}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "reserve",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"00000004\",\"id\":\"c-4\",\"kind\":\"continue\",\"gen\":8}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "reserve",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"00000005\",\"id\":\"c-5\",\"kind\":\"continue\",\"gen\":8}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "reserve",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"00000006\",\"id\":\"c-6\",\"kind\":\"continue\",\"gen\":8}"
+     ]
+    },
+    {
+     "argv": [
+      "auto",
+      "reserve",
+      "--sid",
+      "$SID",
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"00000007\",\"id\":\"c-7\",\"kind\":\"continue\",\"gen\":8}"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "while it is held, another gets none",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-late\",\"kind\":\"continue\",\"gen\":8}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "taken",
+     "rec.op.state": "reserved"
+    }
+   }
+  },
+  {
+   "name": "a message in another process, after the place was given and before the submit: that one acts now",
+   "argv": [
+    "auto",
+    "interrupt",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l3\",\"pid\":\"999999991\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.op": {
+      "null": true
+     },
+     "rec.gen": 9
+    }
+   }
+  },
+  {
+   "name": "the submit is refused",
+   "argv": [
+    "auto",
+    "authorise",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-0\",\"kind\":\"continue\",\"gen\":8,\"token\":\"00000000\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "other"
+    }
+   }
+  },
+  {
+   "name": "the person writes in the first one again",
+   "argv": [
+    "auto",
+    "interrupt",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.gen": 10,
+     "rec.actor.load": "l1"
+    }
+   }
+  },
+  {
+   "name": "one goes out: its place",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"aaaaaaaa\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":10}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "token": "aaaaaaaa"
+    }
+   }
+  },
+  {
+   "name": "asked again by the same load: the later try replaces the first",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"bbbbbbbb\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":10}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "token": "bbbbbbbb"
+    }
+   }
+  },
+  {
+   "name": "the first is refused",
+   "argv": [
+    "auto",
+    "authorise",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":10,\"token\":\"aaaaaaaa\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "stale"
+    }
+   }
+  },
+  {
+   "name": "the later one is allowed, once",
+   "argv": [
+    "auto",
+    "authorise",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":10,\"token\":\"bbbbbbbb\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok"
+    }
+   }
+  },
+  {
+   "name": "not twice",
+   "argv": [
+    "auto",
+    "authorise",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":10,\"token\":\"bbbbbbbb\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "stale"
+    }
+   }
+  },
+  {
+   "name": "it counts from the moment it went out, 40 minutes later",
+   "argv": [
+    "auto",
+    "sent",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792583112000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"token\":\"bbbbbbbb\",\"at\":1792583112000}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.op": {
+      "null": true
+     },
+     "rec.sends.0.at": 1792583112000
+    }
+   }
+  },
+  {
+   "name": "never sent again",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792583172000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":10}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "taken"
+    }
+   }
+  },
+  {
+   "name": "one an hour: the hour counts from the real send, and a full one starts the pause",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792586112000,\"max\":1,\"rnd\":\"cccccccc\",\"id\":\"c-b\",\"kind\":\"continue\",\"gen\":10}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "paused",
+     "halted": "cap",
+     "due": 1792587012000,
+     "rec.op.id": "p-cccccccc",
+     "rec.op.kind": "resume"
+    }
+   }
+  },
+  {
+   "name": "its one last cycle",
+   "argv": [
+    "auto",
+    "cycle",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792586112000,\"max\":6,\"rnd\":\"0a0b0c0d\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok"
+    }
+   }
+  },
+  {
+   "name": "no second one",
+   "argv": [
+    "auto",
+    "cycle",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792586112000,\"max\":6,\"rnd\":\"0a0b0c0d\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "used"
+    }
+   }
+  },
+  {
+   "name": "the resume is allowed",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792587012000,\"max\":6,\"rnd\":\"dddddddd\",\"id\":\"p-cccccccc\",\"kind\":\"resume\",\"gen\":10}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok"
+    }
+   }
+  },
+  {
+   "name": "and on its way",
+   "argv": [
+    "auto",
+    "authorise",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792587012000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"p-cccccccc\",\"kind\":\"resume\",\"gen\":10,\"token\":\"dddddddd\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok"
+    }
+   }
+  },
+  {
+   "name": "the session is opened in another process meanwhile: that one acts now, and what was handed over stays where it is",
+   "argv": [
+    "auto",
+    "open",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l3\",\"pid\":\"999999991\",\"start\":\"\",\"born\":1,\"now\":1792587072000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"at\":1792587072000}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.actor.load": "l3",
+     "rec.op.state": "sending"
+    }
+   }
+  },
+  {
+   "name": "a message told late, after a later one",
+   "argv": [
+    "auto",
+    "interrupt",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792587132000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580711000}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "late"
+    }
+   }
+  },
+  {
+   "name": "a file cut short is put aside: the hour and the day count as used up",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/auto.json",
+     "text": "{\"v\":2,\"gen\":9,"
+    }
+   ],
+   "argv": [
+    "auto",
+    "evidence",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792587312000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"verdict\":0,\"gen\":1792587312}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "lost": 1,
+     "rec.gen": 1792587312,
+     "rec.lost": 1792587312000,
+     "rec.actor.load": "l1",
+     "rec.op.due": 1792590912000
+    },
+    "files": [
+     {
+      "path": "$WATCH/$SID/auto.json.bad"
+     }
+    ]
+   }
+  },
+  {
+   "name": "two failed summaries then: a pause of a day",
+   "argv": [
+    "auto",
+    "evidence",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792587312000,\"max\":6,\"rnd\":\"eeeeeeee\",\"verdict\":0,\"gen\":1792587312}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "paused",
+     "due": 1792673712000
+    }
+   }
+  },
+  {
+   "name": "a verb of its own only",
+   "argv": [
+    "auto",
+    "drop",
+    "--sid",
+    "$SID",
+    "--json",
+    "{}"
+   ],
+   "expect": {
+    "exit": 64,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "an id is a plain word",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"../x\",\"kind\":\"continue\",\"gen\":1}"
+   ],
+   "expect": {
+    "exit": 64,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "--dir is taken as the mod gives it",
+   "argv": [
+    "auto",
+    "interrupt",
+    "--sid",
+    "$SID",
+    "--dir",
+    "$TMP/w",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"esc\",\"at\":1792580712000}"
+   ],
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$TMP/w/$SID/auto.json",
+      "mode": "0600"
+     }
+    ]
+   }
+  }
+ ]
+}

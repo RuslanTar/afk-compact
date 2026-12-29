@@ -23,7 +23,7 @@ and exit codes, each fact with a `src` (`<path>:<line>`, relative to the repo).
 
 The static part is extracted from the Perl source (standard library and tools/lib/perllex.py, which
 marks strings, regexes and comments; no Perl run):
-  - the subcommand list from `%KNOWN` in plugin/helper/main.pl (47, asserted) and the hook
+  - the subcommand list from `%KNOWN` in plugin/helper/main.pl (48, asserted) and the hook
     events from `%EVENTS` in plugin/helper/cmd/hook.pl (9, asserted);
   - parser `args`: the `known`, `bools` and `multi` lists of each `args::parse(...)` call in
     cmd/<sub>.pl (a `\@VAR` list is read from the same file), or, where the cmd file hands its argv
@@ -348,7 +348,7 @@ import perllex  # noqa: E402
 import contract_cite  # noqa: E402
 CONTRACT = "tests/contract/cli.json"
 FORMAT = "store-cli-contract/1"
-SUBCOMMAND_COUNT = 47
+SUBCOMMAND_COUNT = 48
 HOOK_EVENT_COUNT = 9
 MAIN = "plugin/helper/main.pl"
 CMD_DIR = "plugin/helper/cmd"

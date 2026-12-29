@@ -281,10 +281,8 @@ test('AT-RP-07: a compaction while the first prompt.context reads the armed reco
   const gate = new Promise<void>(r => {
     release = r
   })
-  let identCalls = 0
-  w.atHelper = async sub => {
-    if (sub === 'ident' && ++identCalls === 1) await gate
-  }
+  let reads = 0
+  w.atRead = path => (path === ARMED && ++reads === 1 ? gate : undefined)
   w.install(on)
   const pc = $.prompt.context({ blocks: [] })
   await w.settle()
@@ -378,7 +376,7 @@ test('BG-RESUME-02: session.start first on a resume, its threshold read waiting 
   const block = blockOf(w, ctx ?? { blocks: [] }) ?? ''
   expect(block).toContain(SID_A)
   // Halt mode the earlier process left: the restored idle block stops after the background result.
-  if (hasTag('resume-context', 'idle-halt')) expect(block).toContain('handle it, then stop and wait for the user')
+  if (hasTag('resume-context', 'idle-halt')) expect(block).toContain('handle it, then stop (the plugin resumes the work later')
   expect(w.rowsOf('mod_outcome').map(r => [r.nonce, r.resume])).toEqual([['ab0c0001', 'delivered:prompt.context']])
 })
 

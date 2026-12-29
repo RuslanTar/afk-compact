@@ -547,7 +547,7 @@ export function otherLoopContext(s: LoadState): boolean {
  */
 function servedOrigin(s: LoadState): string | undefined {
   if (s.mainTurnRunning) return s.turnOrigin
-  if (s.foreignPrompts > 0) return s.enteringKinds[0]
+  if (s.foreignPrompts > 0) return s.enteringKinds[0]?.kind
   return s.ourSubmitPending ? 'plugin' : s.turnOrigin
 }
 
@@ -1030,6 +1030,27 @@ async function freshBlock(
 }
 
 /**
+ * What an automatic continue's block says otherwise: the note before it (cont.ts `continueLine`)
+ * asks for one short line and no question when nothing can start, so the block puts no line of its
+ * own first then. It never has a question asked again: the person has it from the turn that asked,
+ * and a continue is no answer. Each pair stands once in the asset and the block gets no longer
+ * (units.test.ts).
+ */
+export const CARRIED: readonly (readonly [string, string])[] = [
+  ['Main session: your first line', 'Main session, if a step can start: your first line'],
+  ['then end the turn with the open asks again.', 'then end the turn.'],
+  ["no dialog again before the person's next own message; list it last.", 'the person has it; do not ask it again.'],
+  ['ask it again at the end of your reply (in Needs you when you print one).', 'it stays open; do not ask it again in this turn.'],
+  ['step 6 applies (text only, no dialog).', 'step 6 applies.'],
+]
+
+/** A block as an automatic continue carries it now: the delivery rule above, never the stop for halt mode that an idle or a facts block has, which this continue ends, and the wording of `CARRIED`. */
+export async function continueBlock(d: Deps, pend: PendingResume): Promise<string> {
+  const { block } = await freshBlock(d, pend, pend.args.idle === true || pend.args.native === true ? { ...pend.args, halt: false } : pend.args)
+  return CARRIED.reduce((b, [from, to]) => b.replace(from, () => to), block)
+}
+
+/**
  * At a main `turn.complete`: a block still pending after a whole turn, which no channel
  * claimed, logs `resume_undelivered` and toasts.
  */
@@ -1207,7 +1228,17 @@ function isOutcome(o: unknown): o is Outcome {
 export async function restorePending(d: Deps, sid: string): Promise<PendingResume | undefined> {
   const path = await recordPath(d, sid, ARMED_FILE)
   if (path === undefined) return undefined
-  const j = parseRecord(await d.read(path))
+  let j = parseRecord(await d.read(path))
+  // The block of an away digest that ended with an earlier load of this process (pause.ts `AutoState.block`):
+  // it still waits for the person, though that load may have claimed it for the digest.
+  const { block } = d.state.auto
+  const left = block !== undefined && (!j || j.state !== 'pending')
+  if (left) {
+    const p = await recordPath(d, sid, PENDING_FILE)
+    j = p === undefined ? undefined : parseRecord(await d.read(p))
+    if (j?.nonce !== block) return undefined
+    d.state.auto.block = undefined
+  }
   if (!j || j.v !== 1 || j.state !== 'pending' || j.session_id !== sid) return undefined
   const { nonce, built_at: builtAt, measured_at: measuredAt, args, remeasure, outcome } = j
   if (typeof nonce !== 'string' || !NONCE_RE.test(nonce) || typeof builtAt !== 'number') return undefined
@@ -1232,6 +1263,7 @@ export async function restorePending(d: Deps, sid: string): Promise<PendingResum
   return {
     sid, nonce, block: built.block, builtAt, args: a, resumePref: 'prompt.context', turnSeq: d.state.turnSeq, outcome, persisted: true,
     ...(built.remeasure !== undefined ? { remeasure: built.remeasure } : {}),
+    ...(left ? { heldClaim: true } : {}),
     measuredAt: at,
   }
 }

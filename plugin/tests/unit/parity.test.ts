@@ -17,9 +17,10 @@ import { BRAND } from './_gen/brand.gen'
 import * as CORPUS_GEN from './_gen/corpus.gen'
 import { CORPUS } from './_gen/corpus.gen'
 import { GOLDENS, GOLDEN_COUNT, GOLDEN_RUNTIME } from './_gen/goldens.gen'
-import { HELPER_REPLIES, REPLY_INPUTS, REPLY_NONCE, REPLY_SID } from './_gen/helper-replies.gen'
+import { AUTO_ARGS, AUTO_WALKS, HELPER_REPLIES, REPLY_INPUTS, REPLY_NONCE, REPLY_SID } from './_gen/helper-replies.gen'
 import type { RecordedReply } from './_gen/helper-replies.gen'
-import { World } from './harness.test'
+import type { AutoArgs } from './harness.test'
+import { World, autoLoad, autoRefuses, autoStep } from './harness.test'
 
 const NAME = 'x'.repeat(14)
 
@@ -305,6 +306,36 @@ describe('BT-05 recorded helper replies', () => {
     expect(parseMeasure(join(reply('trial-measure-absent').stdout))).toEqual({ state: 'absent', why: null })
     expect([reply('trial-save-absent').exitCode, JSON.parse(join(reply('trial-save-absent').stdout))]).toEqual([0, { why: 'absent', written: false }])
   })
+
+  test('the fake helper refuses the arguments the real `auto` command refuses, for every verb', () => {
+    const wrong = AUTO_ARGS.filter(([verb, args, code]) => autoRefuses(verb, JSON.parse(args)) !== (code === 64))
+    expect([AUTO_ARGS.length > 300, wrong]).toEqual([true, []])
+  })
+
+  for (const [w, steps] of AUTO_WALKS.entries()) {
+    test(`the fake helper keeps the record of automatic work by the real one's rules: walk ${w}, ${steps.length} steps`, () => {
+      let raw: string | undefined
+      const said = new Map<string, number>()
+      for (const [n, [verb, args, real]] of steps.entries()) {
+        if (verb === 'transcript') {
+          said.set(args, Number(real))
+          continue
+        }
+        if (verb === 'cut') {
+          raw = args
+          continue
+        }
+        const o = JSON.parse(args) as AutoArgs
+        const { rec, lost } = autoLoad(raw, o.now)
+        const before = JSON.stringify(rec)
+        // The one process that runs is the recorded calls' own.
+        const reply = autoStep(rec, verb, { ...o, alive: x => Number(x.pid) === 1, found: id => said.get(id) ?? 0 })
+        if (lost || JSON.stringify(rec) !== before) rec.rev++
+        raw = JSON.stringify(rec)
+        expect([n, verb, args, JSON.parse(JSON.stringify({ ...reply, ...(lost ? { lost: 1 } : {}), rec }))]).toEqual([n, verb, args, JSON.parse(real)])
+      }
+    })
+  }
 
   test('the fake helper answers the same argv with the same exit code and form', () => {
     const w = new World()

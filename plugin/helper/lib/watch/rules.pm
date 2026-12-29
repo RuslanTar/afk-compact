@@ -25,6 +25,8 @@ use watch::hturn;
 
 my %BADV = map { $_ => 1 } qw(unshaped truncated stale);
 my $JOIN_S = 120;
+my $CONT_LATE_S = 30;   # continue_after: the row is written once Claude Code took the submit
+my %AFTER = map { $_ => 1 } qw(planned pause handoff restart native);
 # A-28: a handoff turn's first request that read under this share of its input from the
 # cache, at this many context tokens or more, is cold (the mod applies the same share to a
 # compaction's prefix read and writes compaction_cold).
@@ -1192,7 +1194,8 @@ sub _event_rules {
             if (defined $e->{b_uuid}) {
                 for my $i (0 .. $#$vh) { $pos = $i if ($vh->[$i][0] // '') eq $e->{b_uuid} }
             }
-            if (defined $pos && $pos >= 1 && !$okv->{ $vh->[$pos][1] // q() } && !$okv->{ $vh->[$pos - 1][1] // q() }) {
+            my ($after, $twice) = continue_after($S, $e, $sess);
+            if ($after ne 'pause' && defined $pos && $pos >= 1 && !$okv->{ $vh->[$pos][1] // q() } && !$okv->{ $vh->[$pos - 1][1] // q() }) {
                 $R->(rule => 'A-19', severity => 'critical', id_parts => ['halt', $e->{uuid} // $e->{line}],
                      evidence => { continue_after_halt_cond => \1, line => $e->{line} });
             }
@@ -1202,8 +1205,12 @@ sub _event_rules {
             }
             # 0.1.4: no A-27 after a boundary the plugin never observed (a history boundary, as A-01,
             # A-05 and the hookless A-15 skip it; all 12 rows of the 0.1.2 log were such) or after an
-            # idle compaction (it runs on the idle timer: no nudge comes before it)
-            if (defined $e->{b_uuid} && !$e->{b_nudged} && !a27_quiet($ctx, $S, $sess, $e)) {
+            # idle compaction (it runs on the idle timer: no nudge comes before it), nor for a continue
+            # that says what else it follows (a planned compaction, a pause's end)
+            if ($twice) {
+                $R->(rule => 'A-27', severity => 'warn', id_parts => [$e->{uuid} // $e->{line}],
+                     evidence => { op_sent_twice => \1, line => $e->{line} });
+            } elsif (defined $e->{b_uuid} && $after eq '' && !$e->{b_nudged} && !a27_quiet($ctx, $S, $sess, $e)) {
                 $R->(rule => 'A-27', severity => 'warn', id_parts => [$e->{uuid} // $e->{line}],
                      evidence => { continue_without_nudge => \1, line => $e->{line} });
             }
@@ -1280,6 +1287,39 @@ sub a27_quiet {
     return history_boundary($bt, _pre_near($S, $bt) ? 1 : 0, 0, $obs);
 }
 
+# continue_after(S, continue event, sess) -> (what a swept continue follows, 1 when it went out twice):
+# `after` of its own `continue` row (planned, pause, handoff, restart), else ''. Its own row is the one
+# of the operation its note names (`op`; Claude Code may have held the prompt for minutes, so its time
+# does not matter). For a continue that names none (an older version's) it is the nearest one from
+# $JOIN_S before the transcript row to $CONT_LATE_S after it: the mod writes it once Claude Code took
+# the submit. One operation, or one row without one, explains one continue, also when they are swept
+# apart: the session's watch state keeps which continue took which ($sess->{cont_rows}; an operation
+# for a day, a row for an hour). A second continue of the same operation is a fault whatever it follows.
+sub continue_after {
+    my ($S, $e, $sess) = @_;
+    my $t = _num($e->{ts}) // return ('', 0);
+    my $id = $e->{uuid} // 'line ' . ($e->{line} // '');
+    my $op = $e->{op};
+    my $took = $sess->{cont_rows} ||= {};
+    for my $k (keys %$took) { delete $took->{$k} if ($took->{$k}{t} // 0) < $t - ($k =~ /\Aop / ? 86400 : 3600) }
+    return ('', 1) if defined $op && $took->{"op $op"} && $took->{"op $op"}{id} ne $id;
+    $took->{"op $op"} = { id => $id, t => $t } if defined $op;
+    my (%n, @free);
+    for my $r (rows_of($S, 'continue')) {
+        next unless ($r->{result} // '') eq 'submitted' && defined _t($r) && !ref $r->{ts};
+        my $rop = defined $r->{op} && !ref $r->{op} ? $r->{op} : undef;
+        my $k = defined $rop ? "op $rop" : "$r->{ts} " . ++$n{ $r->{ts} };
+        if (defined $op) { next unless defined $rop && $rop eq $op }
+        else { next if _t($r) < $t - $JOIN_S || _t($r) > $t + $CONT_LATE_S }
+        push @free, [abs(_t($r) - $t), $k, $r] if !$took->{$k} || $took->{$k}{id} eq $id;
+    }
+    my ($own) = sort { $a->[0] <=> $b->[0] || $a->[1] cmp $b->[1] } @free;
+    return ('', 0) if !$own;
+    $took->{ $own->[1] } = { id => $id, t => $t };
+    my $after = $own->[2]{after};
+    return (defined $after && !ref $after && $AFTER{$after} ? $after : '', 0);
+}
+
 sub _num { my ($v) = @_; return (defined $v && !ref $v && $v =~ /\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/) ? 0 + $v : undef }
 
 sub _session_rules {
@@ -1301,6 +1341,11 @@ sub _session_rules {
     }
     for my $r (rows_of($S, 'compact_command')) {
         $compacted{ $r->{nonce} } = 1 if defined $r->{nonce} && !ref $r->{nonce} && ($r->{error_class} // '') =~ /\A(?:no-command|input-ended)\z/;
+    }
+    # The continue of a planned compaction (its operation is named after the dispatch) went out though
+    # the load that ran it was reloaded or ended during it: a later load did the step after it.
+    for my $r (rows_of($S, 'continue')) {
+        $compacted{$1} = 1 if ($r->{result} // '') eq 'submitted' && defined $r->{op} && !ref $r->{op} && $r->{op} =~ /\Ac-(.+)\z/;
     }
     for my $r (rows_of($S, 'compacted')) {
         $compacted{ $r->{nonce} } = 1 if defined $r->{nonce};

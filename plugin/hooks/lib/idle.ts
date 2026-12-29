@@ -59,6 +59,8 @@ import { forkMissed, keepWarmHolds, resultJobOpen } from './keepwarm'
 import { agentIds, laneAtCheck } from './lane'
 import type { LimitNote, Reading, UsageFields, Verdict } from './limits'
 import { judge, limitCtx, noteOf, readingsNow, tierFields } from './limits'
+import { sinceNow } from './gate'
+import { look, passive } from './record'
 import { MIN_ALLOWANCE, OPTIONAL_PER_HOUR, SPENT_MARGIN, dropDeferred, maxCalls, newTurn, openAndSubmit, recentTurns, skipped } from './handoff-turn'
 import { log } from './log'
 
@@ -174,6 +176,8 @@ export type Due = {
   warm?: number | null
   held?: { start: number; pings: number }
   job?: true
+  /** The turn that armed it was a continue that did no work: no compaction of the plugin's. */
+  quiet?: true
 }
 
 /** Every clear of a record: which load cleared which due, and when. */
@@ -206,6 +210,7 @@ function readDue(v: unknown): Due | undefined {
     ...(numOrNull(o.warm) !== null ? { warm: numOrNull(o.warm) } : {}),
     ...(readHeld(o.held) ?? {}),
     ...(o.job === true ? { job: true as const } : {}),
+    ...(o.quiet === true ? { quiet: true as const } : {}),
   }
 }
 
@@ -393,7 +398,7 @@ async function persist(d: Deps, rec: Due): Promise<void> {
 export async function handOverIdle(d: Deps, rec: Due, warm: number, now: number, job = false): Promise<void> {
   const s = d.state
   let kind = rec.kind
-  if (job && kind === 'turn' && idleSwitches(d).compactOn && (await d.nativeIdle()) === 'vetoed') kind = 'compact'
+  if (job && rec.quiet !== true && kind === 'turn' && idleSwitches(d).compactOn && (await d.nativeIdle()) === 'vetoed') kind = 'compact'
   await persist(d, {
     ...rec, kind, due: now, anchor: warm, warm, episode: s.idleEpisode ?? null, answer: s.lastTurnAnswer, published: s.publishedSinceHuman,
     ...(job ? { job: true as const } : {}),
@@ -534,11 +539,12 @@ function planOf(u: Use): Usage['rateLimits'] {
 /**
  * Main `turn.complete` (any origin): (re)arms the timer for the kind the policy gives:
  * `compact` at `max(anchor + 54 min, end + 60 s)`, `turn` at `end + 49 min`, `check` at
- * `end + 55.5 min`; `off` arms nothing and drops a timer armed before.
+ * `end + 55.5 min`; `off` arms nothing and drops a timer armed before. `less`: what may not follow
+ * the turn that ended (boundary.ts).
  */
-export async function armIdle(d: Deps, sid: string, endAt: number): Promise<void> {
+export async function armIdle(d: Deps, sid: string, endAt: number, less: { compactOn?: false; turnOn?: false } = {}): Promise<void> {
   const s = d.state
-  const p = await policy(d, sid)
+  const p = { ...(await policy(d, sid)), ...less }
   const u = await usageOrNone(d)
   const kind = pickKind(p, u?.tokens)
   if (kind === 'off') {
@@ -573,6 +579,7 @@ export async function armIdle(d: Deps, sid: string, endAt: number): Promise<void
     load: s.loadId, anchor, tokens: u?.tokens ?? null, ttl: set ?? (u === undefined ? null : planOf(u).length > 0 ? '1h' : '5m'),
     pct: limits.length > 0 ? Math.max(...limits.map(l => l.percentUsed)) : null,
     spct: spend.length > 0 ? Math.max(...spend.map(l => l.percentUsed)) : null, cc, model,
+    ...(less.compactOn === false ? { quiet: true as const } : {}),
   })
 }
 
@@ -958,6 +965,9 @@ async function fireOnce(d: Deps, rec: Due, now: number, atLoad: boolean, out: Fi
   }
   await writeTombstone(d, sid, rec.due, now)
   if ((await d.sessionId()) !== sid) return skip('session-changed')
+  // The person used another process last: this one starts nothing.
+  await look(d, sid)
+  if (passive(s)) return skip('other-place')
   // Keep-warm: while the gap warms, the record waits there (no turn, no compaction yet).
   if (await keepWarmHolds(d, rec, now)) return skip('keep-warm')
   if (rec.kind === 'compact') return fireCompact(d, rec, now, out)
@@ -1000,10 +1010,11 @@ async function fireOnce(d: Deps, rec: Due, now: number, atLoad: boolean, out: Fi
     return
   }
   const h = newTurn('idle', b.tokens, b.allowance, b.native, b.calls)
+  h.since = sinceNow(s)
   if (rec.kind === 'check') h.idleMin = IDLE_CHECK_MIN_TEXT
   if (b.limit !== undefined) h.limit = b.limit
   s.handoffTurn = h
-  let ok: boolean
+  let ok: boolean | 'held'
   try {
     ok = await openAndSubmit(d, sid, h, n => dispatchExists(d, sid, n))
   } catch (err) {
@@ -1017,8 +1028,10 @@ async function fireOnce(d: Deps, rec: Due, now: number, atLoad: boolean, out: Fi
     return
   }
   out.done = true
-  if (!ok) {
+  if (ok === false || ok === 'held') {
     if (s.handoffTurn === h) s.handoffTurn = undefined
+    // A dialog or text in the prompt box: a person is at it, and the cache does not wait.
+    if (ok === 'held') await skip('present')
     return
   }
   if (h.phase === 'delay') {
@@ -1154,6 +1167,7 @@ export async function compactGuards(d: Deps, sid: string, rec: Due, now: number,
   if (present(s, now)) return no('present')
   // G8-G14: triggers, the window, the minimum, the cache, the limits, halt, an open question.
   if (!d.cfg.triggers) return no('triggers-off')
+  if (rec.quiet === true) return no('idle-continue')
   if ((await effective(d, sid)).disabled) return no('small-window')
   const u = await usageOrNone(d)
   const tokens = u?.tokens ?? rec.tokens ?? undefined

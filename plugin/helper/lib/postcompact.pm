@@ -6,7 +6,7 @@ package postcompact;
 # (copy_deferred: to the mod's after-step, or to reconcile when nothing proves the
 # scope); save-copy --writer postcompact (secret scan inside; `postcompact-fallback` before 0.1.3); main-proven
 # sweep (8 s budget); rollup, verdict and escalation rows. Returns the detector run for
-# watch.on_hook.
+# watch.on_hook. Last, a continue the mod has waiting for this compaction's end is due (_go_on).
 use strict;
 use warnings;
 use utf8;
@@ -124,6 +124,21 @@ sub own_boundary {
     }
     my ($b) = sort { $b->{epoch} <=> $a->{epoch} } grep { $_->{epoch} >= $since - 1 } @b;
     return $b;
+}
+
+# _go_on(watch, sid, nonce): the session's record of automatic work holds the continue of this very
+# compaction, for a load that is reloaded while it runs and never hears of its end: it is due now
+# (autorec.pm `compacted`), with what the summary leaves to it (copies.pm `lane_left`; one in Claude Code's
+# own form says nothing: its verdict is no ok one). autorec is loaded
+# only then: other compactions pay for one file read.
+sub _go_on {
+    my ($watch, $sid, $nonce, $text, %m) = @_;
+    my $raw = util::read_file("$watch/$sid/auto.json") // return;
+    return if index($raw, "\"c-$nonce\"") < 0;
+    require autorec;
+    autorec::run($watch, $sid, 'compacted', { load => 'hook', pid => '', start => '', born => 0, now => int(util::now() * 1000), max => 0, rnd => '', id => "c-$nonce",
+                                                %{ copies::lane_left($text, %m) } });
+    return;
 }
 
 # run(payload, sub { the actor the payload names, as dispatch::of_actor reads it })
@@ -323,6 +338,10 @@ sub run {
             rc::emit('mod_off', [nonce => $drec->{nonce}]) if rc::once('mod_off');
         }
     }
+    my $ended = $emn // ($drec ? $drec->{nonce} : undef);
+    # A record that is only the likeliest ($unsure) says nothing about the main compaction: it may still run.
+    eval { _go_on($watch, $sid, $ended, $text, nonok => ($verdict =~ /\Aok(?:-trailer|-unclosed)?\z/ ? 0 : 1),
+                  driver => (ref $cj eq 'HASH' && ($cj->{measured_block} // '') =~ /^Active driver: /m ? 1 : 0)) } if $actor eq 'main' && !$unsure && defined $ended;
     return { scan => $s, verdict => $verdict, scope => $scope, seat_state => $seat, id6 => $id6, channel => $channel,
              scope_deferred => $scope_deferred, ($nrec ? (rec_nonce => $nrec->{nonce}) : ()) };
 }

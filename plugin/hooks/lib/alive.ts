@@ -6,11 +6,13 @@ import { claimTurn, isHuman } from './deps'
 import { cancelBoundary } from './boundary'
 import { versionCanary } from './canary'
 import { effective, recheckThresholds } from './config'
-import { clearHalt, loadHalt } from './cont'
+import { clearHalt, legacyState } from './cont'
 import { onHandoffTurnStart } from './handoff-turn'
 import { handoffTurnClose } from './helper'
 import { cancelIdle, cancelIdleTimer, loadIdle } from './idle'
 import { cancelKeepWarmTimer, stopKeepWarm } from './keepwarm'
+import { PAUSE_TICK_MS, loadAuto, newAuto, noteOpen, sessionEnds, tellEnd, tellTurn } from './pause'
+import { look } from './record'
 import { ensureIdent, log, markHeadless, stamp } from './log'
 import { claimedElsewhere, dropOwed, logOutcome, settleRecords } from './resume'
 import { showNotice } from './notice'
@@ -27,7 +29,8 @@ export async function writeAlive(d: Deps, sid: string, turnId: string | null): P
 
 /**
  * Once per load, before any handler acts: the Claude Code version, the effective thresholds
- * (`config_effective` and its rows), a halt mode persisted by an earlier load and the idle record.
+ * (`config_effective` and its rows), the session's record of automatic work (its halt mode, and what
+ * waits: pause.ts) and the idle record.
  * One run for the load: every caller waits for the same run, so none acts on a load whose halt
  * mode or idle record is not read yet (the caller that started it sees its failure; the others go
  * on). The thresholds are a part of their own, read beside the loads.
@@ -38,8 +41,9 @@ export async function writeAlive(d: Deps, sid: string, turnId: string | null): P
  * (the resumed session made no request).
  */
 export async function prepare(d: Deps, opts: { inContext?: boolean } = {}): Promise<string> {
-  const sid = await d.sessionId()
   const s = d.state
+  const { session } = s.auto
+  const sid = await d.sessionId()
   let own: LoadInit | undefined
   if (s.init === undefined) {
     own = startInit(d, sid)
@@ -47,13 +51,49 @@ export async function prepare(d: Deps, opts: { inContext?: boolean } = {}): Prom
   }
   const init = own ?? s.init
   await init.loads
+  // The person left it meanwhile: it is not opened again. The next conversation opens with its first event.
+  if (s.auto.session !== session) return sid
+  // Another session id in this load (a `/clear`, a resume in place): its own record. One that could
+  // not be read is read again.
+  if (s.auto.sid !== sid || (!s.auto.ready && s.auto.loading === undefined)) void startAuto(d, sid)
+  await s.auto.loading
   if (opts.inContext !== true) await init.thresholds
   return sid
 }
 
 type LoadInit = { loads: Promise<unknown>; thresholds: Promise<unknown> }
 
-/** The load's one init run: the version first, then the thresholds beside halt mode and the idle record. */
+/**
+ * The session's record, read for `sid`: once per session id in this load. When a read or the helper
+ * fails, the next event reads it again, and so does a timer (the session may be idle).
+ */
+function startAuto(d: Deps, sid: string, first: Promise<void> = Promise.resolve()): Promise<void> {
+  const s = d.state
+  if (s.auto.sid !== sid) {
+    // A message sent in the moment of a `/clear` may have opened the session again that was left: it ends.
+    const left = s.auto.sid ?? s.auto.stray
+    if (left !== undefined && left !== sid) void tellEnd(d, left, 'resume').catch(() => undefined)
+    // What the old session's record has not heard of is still told.
+    const { session, person, leaving, steps, untold, telling, handed, dialogs, calls, theirs, draft, bare } = s.auto
+    Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, handed, dialogs, calls, theirs, draft, bare })
+    s.halt = { active: false, reason: null }
+  }
+  const own = s.auto.session
+  const run = first.then(() => loadAuto(d, sid, () => legacyState(d, sid))).catch(() => false).then(ok => {
+    if (s.auto.session !== own || s.auto.sid !== sid) return
+    s.auto.ready = ok
+    s.auto.loading = undefined
+    if (!ok) {
+      d.after(PAUSE_TICK_MS, () => {
+        if (s.auto.session === own && s.auto.sid === sid && !s.auto.ready) s.inflight = prepare(d).catch(() => undefined)
+      })
+    }
+  })
+  s.auto.loading = run
+  return run
+}
+
+/** The load's one init run: the version first, then the thresholds beside the two records. */
 function startInit(d: Deps, sid: string): LoadInit {
   const s = d.state
   const version = d.version().then(
@@ -66,7 +106,7 @@ function startInit(d: Deps, sid: string): LoadInit {
   )
   return {
     thresholds: version.then(() => effective(d, sid)),
-    loads: version.then(() => loadHalt(d, sid)).then(() => loadIdle(d, sid)),
+    loads: startAuto(d, sid, version).then(() => loadIdle(d, sid)),
   }
 }
 
@@ -119,15 +159,36 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   // more than ours may carry that prompt too; such a turn is never aborted.
   const otherEntering = s.foreignPrompts > 0
   const sent = s.ourSubmitText
+  const cont = s.auto.sent
   const ours = claimTurn(s, text)
   const alone = ours && (!otherEntering || text.trim() === (sent ?? '').trim())
   const human = !ours && isHuman(s.turnOrigin)
+  s.auto.turn = ours && cont ? { calls: 0 } : undefined
+  s.auto.was = undefined
+  // A handoff turn of the plugin's changes nothing of what the person made of the turn before it.
+  const { led } = s.auto
+  if ((!ours || cont) && led !== turnId) {
+    s.auto.led = undefined
+    s.auto.wrote = false
+  }
+  s.auto.restoredTurn = false
+  if (human) s.auto.theirs = true
+  s.auto.bare = human ? 'person' : ours ? 'auto' : undefined
+  s.auto.lane = undefined
+  s.auto.next = undefined
+  s.auto.local = undefined
   // A turn took over; an in-flight respawn is cancelled first.
   if (s.restart !== undefined) await restartInterrupt(d)
   await ensureIdent(d, await d.sessionId())
   const sid = await prepare(d)
+  // A prompt that an earlier load gave to Claude Code, which held it (a menu): its name tells.
+  const named = ours || human ? undefined : s.auto.rec.sends.find(x => text.includes(`[${x.id}]`))
   // A new session id in a headless load (after a `/clear`): its own `headless` row.
   if (s.headless && s.headlessSid !== sid) await markHeadless(d, sid, 'same-load')
+  // This turn's work belongs to the generation of now: a person's act in another load since is known.
+  // One that cannot be read now is judged when it can (record.ts `known`).
+  s.auto.genAsk = (await look(d, sid)) === 'failed'
+  if (!s.auto.genAsk) s.auto.gen = s.auto.rec.gen
   s.turnSeq++
   s.turnId = turnId
   s.nudgedThisTurn = false
@@ -151,6 +212,20 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
     s.idleEpisode = undefined
     s.publishedSinceHuman = false
   }
+  const came = human ? undefined : named ?? s.auto.rec.sends.find(x => !ours && text.includes(`[${x.id}]`))
+  if (came !== undefined) s.auto.bare = 'auto'
+  // Whose turn this is nobody can say (a reload came while its prompt waited): no other process sends over it.
+  else if (!ours && s.turnOrigin === undefined) s.auto.theirs = true
+  if (came?.kind === 'handoff') {
+    s.auto.was = came.why ?? 'idle'
+    s.auto.led ??= led ?? (came.led === 1 ? came.id : undefined)
+    s.nudgedThisTurn = true
+  } else if (came !== undefined) s.auto.turn = { calls: 0 }
+  // A continue that waited gives way to any turn; a pause outlasts one no person started.
+  if (s.auto.turn !== undefined) tellTurn(d, sid, turnId, 'continue')
+  else if (ours || s.auto.was !== undefined) tellTurn(d, sid, turnId, 'handoff', s.auto.was ?? s.handoffTurn?.reason ?? null)
+  else tellTurn(d, sid, turnId, human ? 'person' : 'other')
+  noteOpen(d)
   await onHandoffTurnStart(d, sid, ours, turnId, alone)
   // Before this turn's first nudge check: a model switched since the last turn has its own window.
   await recheckThresholds(d)
@@ -172,6 +247,7 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
  */
 export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): Promise<void> {
   const s = d.state
+  sessionEnds(s)
   cancelBoundary(d)
   cancelIdleTimer(d)
   cancelKeepWarmTimer(d)
@@ -179,6 +255,9 @@ export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): 
   dropOwed(s)
   // The launch note's `go` (or cancel) is the first awaited action.
   await restartOnEnd(d, reason)
+  // What waits, its pause and its evidence end with the session, but at `other`: the next process
+  // goes on with them (pause.ts `loadAuto`). A process the person did not use last ends alone.
+  await tellEnd(d, endedSid, reason)
   s.resumeAfter = false
   s.lastCycle = null
   s.idleAgain = undefined
@@ -196,6 +275,12 @@ export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): 
   s.restoreClosed = undefined
   if (reason === 'other') d.state.idleDueSid = undefined
   else await cancelIdle(d, endedSid)
+  // The next conversation in this load reads its own record (`startAuto`).
+  s.halt = { active: false, reason: null }
+  s.auto.lane = undefined
+  s.auto.asks = false
+  s.auto.asksHead = false
+  s.auto.noted = false
   // SessionEnd `other` keeps the idle record for the next process, the one a warming gap holds too.
   await stopKeepWarm(d, 'session-end', false, reason === 'other')
   s.bgTasks = undefined

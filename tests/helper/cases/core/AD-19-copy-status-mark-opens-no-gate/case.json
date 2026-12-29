@@ -1,0 +1,70 @@
+{
+ "id": "AD-19-copy-status-mark-opens-no-gate",
+ "note": "The saved copy reads a step marked `waits: none` by the template's forms, as lane.ts does (lane.test.ts reads the same): it is held by a Gate line that names it or Step 1, by `ask user:` at its start, by a hard-blocked Status that names it, and when its first verb acts on others (`git push`, `deploy`) with no recorded approval named (`under U-n`); no other words hold it",
+ "steps": [
+  {
+   "name": "copies::copy_status of fixed summaries",
+   "lib": "copy_status",
+   "args": {
+    "rows": [
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: git push origin main — for \"ship\"\nGate: owner approval required\n## Next steps\n1. git push origin main · waits: none · todo\n",
+      "want": "blocked"
+     },
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: git push origin main — for \"ship\"\nGate: none\n## Next steps\n1. git push origin main · waits: none · todo\n",
+      "want": "blocked"
+     },
+     {
+      "summary": "## Resume here\nStatus: soft-blocked\nStep 1: deploy to production — for \"ship\"\nGate: explicit approval\n## Next steps\n1. deploy to production · waits: none · todo\n",
+      "want": "blocked"
+     },
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: push — for \"ship\"\nGate: ask user: push\n## Next steps\n1. ask user: push · waits: you · todo\n2. merge it after the push · waits: none · todo\n",
+      "want": "blocked"
+     },
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: push — for \"ship\"\nGate: ask user: push\n## Next steps\n1. ask user: push · waits: you · todo\n2. check the pipeline after the push · waits: none · todo\n",
+      "want": "in-progress"
+     },
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: push — for \"ship\"\nGate: ask user: push\n## Next steps\n1. ask user: push · waits: you · todo\n2. after step 1, tidy the notes · waits: none · todo\n",
+      "want": "in-progress"
+     },
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: push — for \"ship\"\nGate: ask user: push\n## Next steps\n1. ask user: push · waits: you · todo\n2. after Q-1, write the header · waits: none · todo\n",
+      "want": "in-progress"
+     },
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: push — for \"ship\"\nGate: ask user: push\n## Next steps\n1. ask user: push · waits: you · todo\n2. tidy the notes after the tests · waits: none · todo\n",
+      "want": "in-progress"
+     },
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: push — for \"ship\"\nGate: ask user: push\n## Next steps\n1. ask user: push · waits: you · todo\n2. run the tests for non-gated changes · waits: none · todo\n",
+      "want": "in-progress"
+     },
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: push — for \"ship\"\nGate: ask user: push\n## Approvals: U-2 approval \"push feature branches\" — action push · targets feature/* · standing\n## Next steps\n1. ask user: push · waits: you · todo\n2. `git push origin feature/x` — under U-2 · waits: none · todo\n",
+      "want": "in-progress"
+     },
+     {
+      "summary": "## Resume here\nStatus: hard-blocked\nStep 1: run the migration check — for \"ship\"\nGate: the header waits for Q-1\n## Next steps\n1. run the migration check · waits: none · todo\n",
+      "want": "blocked"
+     },
+     {
+      "summary": "## Resume here\nStatus: soft-blocked\nStep 1: run the migration check — for \"ship\"\nGate: the header waits for Q-1\n## Next steps\n1. run the migration check · waits: none · todo\n",
+      "want": "blocked"
+     },
+     {
+      "summary": "## Resume here\nStatus: soft-blocked\nStep 1: run the migration check — for \"ship\"\nGate: needs the go-ahead\n## Next steps\n1. run the migration check · waits: none · todo\n",
+      "want": "blocked"
+     },
+     {
+      "summary": "## Resume here\nStatus: soft-blocked\nStep 1: run the migration check — for \"ship\"\nGate: no approval needed; Q-1 is open\n## Next steps\n1. run the migration check · waits: none · todo\n",
+      "want": "in-progress"
+     }
+    ]
+   }
+  }
+ ]
+}

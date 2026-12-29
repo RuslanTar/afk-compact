@@ -29,7 +29,10 @@ export type LaneFacts = {
   todo: number
   done: number
   unmarked: number
-  /** Of the steps marked todo, those with no wait mark whose text names no gate, ask, pending answer or wait, and no job trigger leads: a step that can run. */
+  /**
+   * Of the steps marked todo, those that can run: marked `waits: none` and held by no form of the
+   * template (`readLane`), or with no wait mark and a text that names no gate, ask, pending answer or wait, and no job trigger leads.
+   */
   free: number
   /**
    * Of the steps marked todo, those held on a job: a running job's result leads them as their
@@ -50,7 +53,7 @@ export type LaneFacts = {
   /** `Step 1:` is `none`, `proposed`, a step to run, or there is no Step 1 line. */
   step1: 'none' | 'proposed' | 'set' | 'missing'
   /**
-   * The `Gate:` line says `none` (and Step 1 names no ask, wait or job trigger), says `none` while
+   * The `Gate:` line holds nothing of Step 1 (`gateOf`; and Step 1 names no ask, wait or job trigger), holds nothing while
    * Step 1 is held on a job (`job`: it runs once the job's result is in), names a blocker, or is missing.
    */
   gate: 'none' | 'job' | 'set' | 'missing'
@@ -89,7 +92,7 @@ const ACUITY_UNSTABLE = /(?:^|· )Acuity: unstable\b/m
 const MID_STEP = /checkpoint: MID-STEP\b/
 const STEP1_RE = /^\s*Step 1:[ \t]*(.*)$/m
 const GATE_RE = /^\s*Gate:[ \t]*([^·\n]*)/m
-const ITEM_RE = /^\s*\d+\.\s/
+const ITEM_RE = /^\s*\d{1,4}\.\s/
 /**
  * A step mark: `· todo` or `· done` that ends the item's own words (the line end, a `;`, `,`, `.`
  * or `)`, or the next item of a one-line section), so `· done when green` is not one. Since 0.1.5
@@ -101,17 +104,18 @@ const ITEM_RE = /^\s*\d+\.\s/
 const MARK_SEP = '·|•|—|–|:|\\(|\\s--?'
 const MARK_SRC = `(${MARK_SEP})\\s*(todo|done)(?=\\s*$|\\s*[;,.()]|\\s+\\d+\\.\\s)`
 /**
- * A wait mark (0.1.5): `· waits: job` (the step needs a running job's result first) or
- * `· waits: you` (it needs the user), which the summary's model writes on a todo step that waits,
- * before its `· todo` (read after it too). Code reads the hold from the mark, not the wording. A
+ * A wait mark: `· waits: job` (the step needs a running job's result first), `· waits: you` (it
+ * needs the user) or `· waits: none` (it can run, whatever is listed before it), which the
+ * summary's model writes on a todo step before its `· todo` (read after it too). Code reads the
+ * hold from the mark, not the wording. A
  * dash may stand for the `·` (`— waits: you · todo`: 8 of 20 probe summaries wrote one so), and
  * so may any separator a step mark takes (`MARK_SEP`: `- waits: you - todo` and `• waits: you •
  * todo` hold the step as `· waits: you · todo` does). Unlike a step mark, a wait mark inside
- * brackets counts too (`· todo (after review · waits: you)`): it can only hold a step, never free
- * one. The form's own placeholder copied as it stands (`waits: job|you`) is no mark: it names neither.
+ * brackets counts too (`· todo (after review · waits: you)`). The form's own placeholder copied as
+ * it stands (`waits: job|you|none`) is no mark: it names none of them.
  */
-const WAITS_SRC = `(?:${MARK_SEP})\\s*waits:\\s*(job|you)\\b(?!\\s*[|/])`
-/** An explicit gate in the summary form's own words (`gated …: ask user: …`): a `waits: job` mark does not lift it. */
+const WAITS_SRC = `(?:${MARK_SEP})\\s*waits:\\s*(job|you|none)\\b(?!\\s*[|/])`
+/** An explicit gate in the summary form's own words (`gated …: ask user: …`): for the idle lane a `waits: job` mark does not lift it. */
 const GATED_RE = /\b(?:gated|ask user)\b/i
 /**
  * A step that cannot run now, as release-0.1.1b reads it (its own `HELD_RE`, unchanged): it is
@@ -207,8 +211,8 @@ const USER_WINS_RE = new RegExp(`\\b(?:${PRONOUN}|${PERSON}|${APPROVAL})(?![\\w-
  */
 const OWN_REPLY_RE = /(^|[,—]|\bthen\b)(\s*(?:\d+\.\s+)?)(?:repl(?:y|ies)|answers?)(?=\s*(?:$|[,.;·—]|(?:with|and|in)\b))/gi
 /**
- * What holds a step (Step 1's text, or a Next steps item): the user, a running job's result (digest
- * rule (a): it runs once the result is in), or nothing (it can run). No step
+ * What holds a step for the idle lane (Step 1's text, or a Next steps item): the user, a running job's
+ * result (digest rule (a): it runs once the result is in), or nothing (it can run). No step
  * with no wait mark reads more held on a job, or freer, than on release-0.1.1b:
  * - a step release-0.1.1b reads held (`HELD_RE`, on the step as it is) is held on the user, as
  *   there; so is a wait on a job (`Wait for the timer notification, then reply`: a known limit of
@@ -218,26 +222,151 @@ const OWN_REPLY_RE = /(^|[,—]|\bthen\b)(\s*(?:\d+\.\s+)?)(?:repl(?:y|ies)|answ
  * A wait mark (`waitsOf`) leads the wording: `waits: you` is held on the user, `waits: job` on
  * the job (`Wait for CI, then merge · waits: job` too, the known limit of the wording, and a step
  * whose words wait on a person, `Merge, needs owner approval · waits: job`: the model's mark
- * leads), unless the step is gated; so a mark never makes a step free. The wording is
- * the fallback for a step with no mark (an older summary, a
+ * leads), unless the step is gated; `waits: none` leaves the step to the template's forms
+ * (`formHold`). The wording is the fallback for a step with no mark (an older summary, a
  * step the model left unmarked). The job reading takes every space (a no-break space too) as a
- * plain one, as copies.pm `_hold_of` does.
+ * plain one, as copies.pm `_hold_of` does. An automatic continue reads none of these words.
  */
-function holdOf(raw: string): 'user' | 'job' | undefined {
+function holdOf(raw: string, rows: ReadonlySet<string> = NO_ROWS): Hold {
   const w = waitsOf(raw)
-  if (w !== undefined) return w
+  if (w !== undefined) return w === 'none' ? formHold(raw, rows) : w
   if (HELD_RE.test(raw)) return 'user'
   const text = raw.replace(/\s/g, ' ')
   return JOB_RE.test(text) && !USER_WINS_RE.test(text.replace(OWN_REPLY_RE, '$1$2')) ? 'job' : undefined
 }
+type Hold = 'user' | 'job' | undefined
+/** The step's wait marks, in lower case. */
+function waitMarks(item: string): string[] {
+  return [...item.matchAll(new RegExp(WAITS_SRC, 'gi'))].map(m => m[1]?.toLowerCase() ?? '')
+}
 /**
- * The hold a step's wait marks give: `user` when one says `you` (the user wins a mixed pair),
- * `job` when they say `job` and the step is not gated (`GATED_RE`: then the user's), else undefined.
+ * What a step's wait marks say for the idle lane: `user` when one says `you` (the user wins a mixed
+ * pair), `job` when one says `job` (`user` when the step is gated: `GATED_RE`), else `none`; undefined without a mark.
  */
-function waitsOf(item: string): 'user' | 'job' | undefined {
-  const marks = [...item.matchAll(new RegExp(WAITS_SRC, 'gi'))].map(m => m[1]?.toLowerCase())
+function waitsOf(item: string): 'user' | 'job' | 'none' | undefined {
+  const marks = waitMarks(item)
   if (marks.length === 0) return undefined
-  return marks.includes('you') || GATED_RE.test(item) ? 'user' : 'job'
+  return marks.includes('you') ? 'user' : !marks.includes('job') ? 'none' : GATED_RE.test(item) ? 'user' : 'job'
+}
+
+// ---- what holds a step back from an automatic continue: forms of the template, and nothing else.
+// A continue is no approval: the model has the approvals and the permission system, so a step wrongly
+// read as free costs one short turn, and one wrongly held stops the work until the person writes. What
+// fits no form is free. copies.pm has the same rules, word for word; lane.test.ts LEFT_CASES checks both.
+
+const NO_ROWS: ReadonlySet<string> = new Set()
+/** The template's form of a step that is the person's. */
+const ASK_RE = /^(?:gated: )?ask user:/i
+/**
+ * The step's first verb or command acts on others: a short, fixed list. A word with more to it
+ * (`release-notes`, `push.ts`) is another word, and one with a second word and a colon a title (`Release notes: …`).
+ */
+const ACT_RE = new RegExp('^(?:git (?:-C \\S+ )?push|(?:gh|glab) (?:[a-z]+ (?:merge|create|comment)|release (?!view|list|download)[a-z]+)|' +
+  'push|merge|deploy|release|publish|post|delete (?:the )?remote (?:branch|branches|tags?))(?![\\w/-]|\\.\\w)(?! [a-z-]+: )', 'i')
+
+/** A step's words: no number, no marks (each a `;`), no emphasis or code marks, plain spaces. */
+function plainStep(item: string): string {
+  return item.replace(new RegExp(WAITS_SRC, 'gi'), ' ; ').replace(new RegExp(MARK_SRC, 'gim'), ' ; ')
+    .replace(/[`*]/g, ' ').replace(/\s+/g, ' ').replace(/^ ?(?:\d{1,4}\. )? ?/, '')
+}
+
+/**
+ * What the step itself says: the person's by its mark (`waits: you`), by `ask user:` at its start, or by
+ * a first verb that acts on others with no recorded approval named (`under U-2`; `rows`: `approvalRows`);
+ * a job's by `waits: job`.
+ */
+function formHold(item: string, rows: ReadonlySet<string>): Hold {
+  const marks = waitMarks(item)
+  const t = plainStep(item)
+  if (marks.includes('you') || ASK_RE.test(t)) return 'user'
+  if (marks.includes('job')) return 'job'
+  return ACT_RE.test(t) && !covered(t, rows) ? 'user' : undefined
+}
+
+/** The text names a recorded approval (`under U-2`), and each one it names is in `rows`. */
+function covered(t: string, rows: ReadonlySet<string>): boolean {
+  const under = [...t.matchAll(/\bunder (U-\d{1,4})\b/gi)].map(m => m[1]?.toUpperCase() ?? '')
+  return under.length > 0 && under.every(u => rows.has(u))
+}
+
+/** The fields an approval line may have behind its action and targets, each whole. */
+const FIELD_RE = /^(?:once|standing(?: \(until [^)]*\))?|checked[\d :+-]*|not yet used|used [\d :+-]+|given .*)$/i
+/** Its targets, without the note that makes the line context only. */
+const TARGETS_RE = /^targets \S(?!.*; ?context only\b)/i
+/**
+ * The U-n a step can name as its approval: a line of the Approvals section in the template's form
+ * (`U-2 approval "…" — action … · targets … · once · not yet used`) that is standing, or one-time and not
+ * used. Read from its fields, never from the person's quoted words; a line without an action or targets, or
+ * with any other field (`not yet checked`, `superseded by U-5`, `context only, …`, `denied …`), is none.
+ */
+function approvalRows(text: string): Set<string> {
+  const out = new Set<string>()
+  for (const l of section(text, 'approvals') ?? []) {
+    const id = /^[ *-]*(U-\d{1,4}):? approval\b/i.exec(l)?.[1]?.toUpperCase()
+    if (id === undefined) continue
+    const [head = '', ...all] = l.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ').split('\u00b7').map(f => f.trim())
+    const fields = all.filter(f => !TARGETS_RE.test(f))
+    const has = (re: RegExp) => fields.some(f => re.test(f))
+    if (/\baction \S/i.test(head) && fields.length < all.length && fields.every(f => FIELD_RE.test(f)) &&
+      (has(/^standing/i) || (has(/^once/i) && has(/^not yet used/i) && !has(/^used/i)))) out.add(id)
+    else out.delete(id)
+  }
+  return out
+}
+
+/** The steps a text names by number: `step 2`, `steps 2 and 3`, `items 2-4`. Longer numbers than four digits name none. */
+function stepNumbers(t: string): Set<number> {
+  const out = new Set<number>()
+  for (const m of t.matchAll(/\b(?:steps?|items?) (\d{1,4}(?!\d)(?: ?(?:,|and|or|&|\/|-|\u2013|to) ?\d{1,4}(?!\d))*)/gi)) {
+    for (const r of (m[1] ?? '').matchAll(/(\d+)(?: ?(?:-|\u2013|to) ?(\d+))?/gi)) {
+      for (let n = Number(r[1]); n <= Number(r[2] ?? r[1]); n++) out.add(n)
+    }
+  }
+  return out
+}
+const numberOf = (item: string): number => Number(/^(\d{1,4})\./.exec(item)?.[1] ?? 0)
+
+/** The Gate line's forms for no gate, and the one the plugin's own handoff asks for, which holds no step. */
+const NO_GATE_RE = /^(?:none|no gate|not gated|no approval needed)\b/i
+const STAY_RE = /^stay in this Claude Code process\b/i
+/**
+ * The Gate line, split at `;` only. A part holds the steps it names by number (`steps`), or Step 1 when
+ * it names none (`step1`), unless it begins with a form for no gate; so does the line for its Step 1.
+ */
+function gateOf(g: string): { steps: Set<number>; step1: boolean } {
+  const parts = g.replace(/`/g, '').split(';').map(x => x.trim()).filter(x => x !== '' && !NO_GATE_RE.test(x) && !STAY_RE.test(x)).map(stepNumbers)
+  return { steps: new Set(parts.flatMap(x => [...x])), step1: !NO_GATE_RE.test(g.replace(/`/g, '')) && parts.some(x => x.size === 0) }
+}
+
+/** Words that name nothing of their own when two texts are compared (`common`). */
+const STOP = new Set(('the and for from into with that this these those its are was been has have had will when after once before until user owner ask asks wait waits waiting ' +
+  'blocked need needs approval answer question step steps then first last next all any new one two not none yet done todo only also still out off').split(' '))
+/** A text's own words, cut to a stem (`pushed`, `pushing` and `push` are one); a path or file name whole. */
+function stems(t: string): Set<string> {
+  const out = new Set<string>()
+  for (const m of t.toLowerCase().matchAll(/[a-z0-9][a-z0-9_./-]*[a-z0-9]/g)) {
+    const w = m[0]
+    if (w.length < 3 || STOP.has(w)) continue
+    out.add(/^[a-z]+$/.test(w) ? w.replace(/(?:ments?|ing|ed|es|s|e)$/, '').slice(0, 5) : w)
+  }
+  return out
+}
+/** How many words two texts share. */
+function common(a: string, b: string): number {
+  const x = stems(a)
+  return [...stems(b)].filter(w => x.has(w)).length
+}
+/** What the step does, without what it waits for: its first clause, behind `ask user:`. */
+function headOf(item: string): string {
+  const t = plainStep(item).replace(/^(?:gated:? )?ask (?:the )?user:? /i, '')
+  return (/^[^,;:()\u2014\u2013]*/.exec(t)?.[0] ?? '').replace(/\b(?:after|once|when|before|until)\b.*$/i, '')
+}
+
+/** `Status: hard-blocked (…)`: its note names this step as what is blocked (`the push waits on the user`, `step 2`). */
+function statusHolds(note: string, item: string): boolean {
+  const parts = note.split(/[;,()]/)
+  const waits = parts.filter(p => /\b(?:wait|block|ask|need|approv|user|owner|answer|decision|choice|pending|gate)/i.test(p))
+  return (waits.length > 0 ? waits : parts).some(p => stepNumbers(p).has(numberOf(item)) || common(p, headOf(item)) > 0)
 }
 const ELSEWHERE_RE = /\bsee handoff\b/i
 /** Step 1's `— for "<the user's latest request>"` tail (and what follows it). */
@@ -311,7 +440,7 @@ function items(lines: string[]): string[] {
   const out: string[] = []
   for (const raw of lines) {
     const line = raw.trim()
-    const first = /^(\d+)\.\s/.exec(line)
+    const first = /^(\d{1,4})\.\s/.exec(line)
     if (!first) continue
     let next = Number(first[1]) + 1
     let start = 0
@@ -330,51 +459,81 @@ function items(lines: string[]): string[] {
 
 /** Reads the lane facts from a summary's text (the installed summary message or a saved copy). */
 export function laneFacts(text: string): LaneFacts {
+  return readLane(text).facts
+}
+
+/**
+ * What a summary leaves to an automatic continue (pause.ts `nothingLeft`). `finished`: its lane is
+ * (`laneOf`), also when its Next steps say only `see handoff` beside Step 1 none (the form after a
+ * published handoff). `free`: a step no form of the template holds is to do (`readLane`).
+ * `onUser`: one is held on the user. copies.pm `lane_left` answers the same.
+ */
+export function laneLeft(text: string, m: { nonok: boolean; driver: boolean }): { finished: boolean; free: boolean; onUser: boolean } {
+  const { facts: f, starts, onUser } = readLane(text)
+  const told = f.status === 'finished' && f.elsewhere ? { ...f, elsewhere: false, listed: true } : f
+  return {
+    finished: laneOf(told, { running: 0, midturn: false, ...m }).lane === 'finished',
+    free: !m.nonok && starts,
+    onUser: !m.nonok && onUser,
+  }
+}
+
+/**
+ * The lane facts, and what an automatic continue goes by: `starts`, a step to do that no form holds, or
+ * such a Step 1; `onUser`, a step a form holds on the user. The forms: the step's own (`formHold`), the
+ * Gate line (`gateOf`) and the note of a hard-blocked Status that names it. The idle lane reads a step
+ * marked `waits: none` by them too, and any other step by its words and marks (`holdOf`).
+ */
+function readLane(raw: string): { facts: LaneFacts; starts: boolean; onUser: boolean } {
+  const text = raw.replace(/[^\S\n]+/g, ' ')
   const resume = (section(text, 'resume here') ?? []).join('\n')
   const where = resume !== '' ? resume : text
   const st = STATUS_RE.exec(where)
   const s1 = STEP1_RE.exec(where)
   const step = s1?.[1]?.trim() ?? ''
   const step1 = s1 === null || step === '' ? 'missing' : /^`?none\b/i.test(step) ? 'none' : /\|\s*proposed\s*$/.test(step) ? 'proposed' : 'set'
-  const g = GATE_RE.exec(where)?.[1]?.trim()
+  const g = GATE_RE.exec(where)?.[1]?.trim() ?? ''
   const found = section(text, 'next steps')
   const next = found ?? []
   const list = items(next)
-  // A Step 1 that itself asks the user or waits is behind a gate, whatever the Gate line says (its
-  // `— for "<the user's request>"` tail is the user's words, not the step's). Step 1 is the first
-  // Next steps item not done (item 1, or the first after the done ones before it), so that item's
-  // wait mark, while it is to do, is Step 1's; a Gate line that names a blocker stays one,
-  // whatever the mark, and so does a Step 1 that is gated (`GATED_RE`) or marked `waits: you`
-  // itself, as in `waitsOf`: then that item's `waits: job` is the user's too, so its result does
-  // not unblock it.
-  const at1 = list.findIndex(x => lastMark(x) !== 'done')
+  const marks = list.map(lastMark)
+  const rows = approvalRows(text)
+  const gate = gateOf(g)
+  const note = /^\s*Status:\s*hard-blocked\b([^\u00b7\n]*)/m.exec(where)?.[1]
+  // Step 1 is the first Next steps item not done (item 1, or the first after the done ones before
+  // it), so what holds one of the two holds both; its `— for "<the user's request>"` tail is the
+  // user's words, not the step's. A summary may name a later item in Step 1 (the gated push, with
+  // free work listed first), which shares more words with it: then neither line is the first item's (`apart`).
+  const at1 = marks.findIndex(m => m !== 'done')
   const first = at1 < 0 ? undefined : list[at1]
   const own = step.replace(FOR_TAIL, '')
-  const w1 = first !== undefined && lastMark(first) === 'todo' ? waitsOf(first) : undefined
+  const apart = first !== undefined && list.some((x, i) => i !== at1 && marks[i] === 'todo' && common(own, headOf(x)) > common(own, headOf(first)))
+  const own1 = step1 === 'none' ? undefined : formHold(own, rows)
+  const gated1 = gate.step1 || gate.steps.has(first === undefined ? 1 : numberOf(first))
+  const form = (x: string, i: number): Hold =>
+    gate.steps.has(numberOf(x)) || (note !== undefined && statusHolds(note, x)) || (i === at1 && !apart && (gate.step1 || own1 === 'user')) ? 'user' : formHold(x, rows)
+  const forms = list.map((x, i) => marks[i] === 'todo' ? form(x, i) : undefined)
+  const starts = list.some((_, i) => marks[i] === 'todo' && forms[i] === undefined) ||
+    (step1 === 'set' && g !== '' && !gated1 && own1 === undefined && (at1 < 0 || forms[at1] === undefined))
+
+  // The idle lane. The first item's wait mark, while it is to do, is Step 1's; a Gate line that names a
+  // blocker stays one, whatever the mark, and so does a Step 1 that is gated (`GATED_RE`) or marked
+  // `waits: you` itself, as in `waitsOf`: then that item's `waits: job` is the user's too, so its result
+  // does not unblock it.
+  const w1 = first !== undefined && marks[at1] === 'todo' ? waitsOf(first) : undefined
   const mark1 = w1 === 'job' && (GATED_RE.test(own) || waitsOf(own) === 'user') ? 'user' : w1
-  const held = /^`?none\b/i.test(g ?? '') ? mark1 ?? holdOf(own) : 'user'
-  const gate = g === undefined || g === '' ? 'missing' : held === undefined ? 'none' : held === 'job' ? 'job' : 'set'
-  let todo = 0
-  let done = 0
-  let unmarked = 0
-  let free = 0
-  let onJob = 0
-  let onUser = 0
-  for (const [i, item] of list.entries()) {
-    const m = lastMark(item)
-    if (m === 'done') done++
-    else if (m === 'todo') {
-      todo++
-      const h = i === at1 && mark1 !== w1 ? mark1 : holdOf(item)
-      if (h === 'job') onJob++
-      else if (h === 'user') onUser++
-      else free++
-    } else unmarked++
-  }
-  return {
-    status: st?.[1] ?? null, todo, done, unmarked, free, onJob, onUser, elsewhere: ELSEWHERE_RE.test(next.join('\n')), listed: found !== undefined, step1, gate,
+  const held1 = gated1 ? 'user' : mark1 === 'none' ? forms[at1] : mark1 ?? holdOf(own, rows)
+  const holds = list.map((x, i) => marks[i] !== 'todo' ? undefined : waitsOf(x) === 'none' ? forms[i] : i === at1 && mark1 === 'user' ? 'user' : holdOf(x))
+  const count = (m: 'todo' | 'done' | undefined) => marks.filter(x => x === m).length
+  const facts: LaneFacts = {
+    status: st?.[1] ?? null, todo: count('todo'), done: count('done'), unmarked: count(undefined),
+    free: count('todo') - holds.filter(h => h !== undefined).length,
+    onJob: holds.filter(h => h === 'job').length, onUser: holds.filter(h => h === 'user').length,
+    elsewhere: ELSEWHERE_RE.test(next.join('\n')), listed: found !== undefined, step1,
+    gate: g === '' ? 'missing' : held1 === undefined ? 'none' : held1 === 'job' ? 'job' : 'set',
     unstable: ACUITY_UNSTABLE.test(where) || MID_STEP.test(where),
   }
+  return { facts, starts, onUser: forms.includes('user') }
 }
 
 /** Lane facts read back from a record on disk (a restored block): the shape `laneFacts` gives, else undefined. */

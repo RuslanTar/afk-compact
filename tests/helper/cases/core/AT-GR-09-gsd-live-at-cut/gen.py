@@ -200,6 +200,12 @@ class T:
             "Note from the user's $BRAND plugin: context is at 412,000 tokens.\nOnce this turn is over, the plugin compacts the session "
             "into a handoff summary. Then it resumes the work by itself: this is a checkpoint, and the task goes on."]}})
 
+    def goes_on(self):
+        """The continue after a pause or a handoff turn no compaction followed (cont.ts continueLine)."""
+        self.raw("user", {"origin": {"kind": "plugin", "name": "$BRAND"}, "promptSource": "system", "message": {"role": "user", "content":
+                          "The $BRAND plugin sent a message:\nNote from the user's $BRAND plugin: automatic work goes on now. Continue from "
+                          "Step 1 of the summary, or from the next step that can start; first act on any background result that was only noted."}})
+
     def cont(self):
         self.raw("user", {"origin": {"kind": "plugin", "name": "$BRAND"}, "promptSource": "system", "message": {"role": "user", "content":
                           "The $BRAND plugin sent a message:\nNote from the user's $BRAND plugin: the session was compacted at the checkpoint you "
@@ -296,6 +302,13 @@ t.end("Checkpoint: phase 3 wave 1 planned.\nStep 1: run wave 1 of phase 3.")
 t.cut("the turn this plugin's nudge asked to close (the compaction point): still the Active driver", active(AUT))
 t.cont()
 t.cut("this plugin's auto-continue note opens the loop's next turn: Active driver", active(AUT))
+t.gsd("state.begin-phase 3")
+t.nudge()
+t.end("Checkpoint: phase 3 wave 2 planned.\nStep 1: run wave 2 of phase 3.")
+t.goes_on()
+t.cut("so does its note when a pause ends (automatic work goes on now): Active driver", active(AUT))
+t.end("Nothing of the loop can start now.")
+t.cut("that turn is the loop's own, so its ordinary end is a stop: a hint", hint(AUT, "its turn ended"))
 TS.append(t)
 
 t = T(3, "a workflow and a teammate the loop launched still run")
@@ -571,6 +584,22 @@ t.gsd("state.begin-phase 3")
 t.nudge_hook()
 t.end("Checkpoint: clean · Step 1: run wave 2 of phase 3.\nQuestions: Q-1 provider · A or B · A · blocks wave 2\n\nWhich provider should phase 3 use, A or B?")
 t.cut("a Was driving hint, never Active", hint(AUT, "its turn ended", more=["on a question to the user"]))
+TS.append(t)
+
+t = T(128, "the [continue] nudge, but its turn ends on a question with its options in bold")
+t.typed("gsd-autonomous", "--ws " + WS)
+t.gsd("state.begin-phase 3")
+t.nudge_hook()
+t.end("Checkpoint: clean · Step 1: run wave 2 of phase 3.\n\n**Which provider should phase 3 use?**\n\n**A.** the queue\n**The cache**, after the review")
+t.cut("a Was driving hint, never Active", hint(AUT, "its turn ended", more=["on a question to the user"]))
+TS.append(t)
+
+t = T(129, "the [continue] nudge, and its turn ends on a heading with a question mark and a list: a report, no question")
+t.typed("gsd-autonomous", "--ws " + WS)
+t.gsd("state.begin-phase 3")
+t.nudge_hook()
+t.end("Checkpoint: clean · Step 1: run wave 2 of phase 3.\n\n## What changed?\n- **A.** the queue\n- the cache")
+t.cut("no stop: Active driver", active(AUT))
 TS.append(t)
 
 t = T(42, "the [continue] nudge, but an AskUserQuestion ran in its turn")
@@ -1460,7 +1489,7 @@ case = {"id": "AT-GR-09",
                  "queued_command delivery, a typed status look, /goal or /loop, this plugin's own skill, a shell command typed with !), another "
                  "session's turn (a cross-session message, a teammate the loop did not start), an API error ending the turn, the session resumed "
                  "in a new process. A quiet but live loop shown as a hint is accepted. The turn this plugin's checkpoint nudge closes is no stop "
-                 "only in the nudge's [continue] form as the hook adds it (its [halt] sentence wins), and only when that turn asks the user nothing (sessions 40-44, 63); an "
+                 "only in the nudge's [continue] form as the hook adds it (its [halt] sentence wins), and only when that turn asks the user nothing (sessions 40-44, 63, 128, 129); an "
                  "agent woken by SendMessage is not ended by its earlier run's crossed notification (session 46). A queued prompt ends the "
                  "loop's live context at its enqueue, but not a prompt the session scheduled itself, and a pause asked still holds until the "
                  "prompt is delivered (sessions 47, 48, 57, 59, 60, 62); Claude Code's notice that the person stopped background agents is a "

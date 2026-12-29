@@ -50,7 +50,7 @@ my @SKIP_WHY = qw(user-turn headroom compacted asks-user cap no-asset open-faile
                   cooldown disabled halted precompute in-flight native-on native-unknown
                   native-fired agents-running
                   lapsed present newer-turn due-missing prefix-changed adopted-cold input-ended compact-off
-                  compaction-off error keep-warm fork-miss);
+                  compaction-off error keep-warm fork-miss idle-continue other-place);
 my @IDLE_SRC = qw(mod notice return both none);
 # 0.1.7 (hooks/lib/limits.ts): the usage-limit rule a near-limit row or a band compaction went by;
 # 0.1.8: why a reading at the limit did not stop an action (split, no-fresh)
@@ -168,7 +168,7 @@ our %SCHEMA = (
     resume_inject => { nonce => 'nonce', channel => [enum => @CHANNEL], bytes => 'int', nonok_note => 'bool', cut => 'int' },
     nudge => { tokens => 'num', turn_seq => 'int', askq_open => 'bool', halt => 'bool', active => 'bool', last_cycle => 'bool' },
     continue => { result => [pre => [qw(submitted)], [qw(skipped halt)]], continues_last_hour => 'int', halt => 'word',
-                  skipped => 'word', after => [enum => qw(restart)] },
+                  skipped => 'word', after => [enum => qw(restart planned pause handoff native)], op => 'word' },
     # headless loads: the rejection's class; Claude Code's own error text stays local
     compact_rejected => { nonce => 'nonce', attempt => 'int', error_class => [enum => qw(headless turn-running other)], error => 'drop' },
     # a headless load (`claude -p`, the Agent SDK, an app or editor built on it): no nudge in it;
@@ -267,7 +267,7 @@ our %SCHEMA = (
     keep_warm_wait => { n => 'int', gap_s => 'num', next_s => 'num', windows => [list => 'window'], rule => [enum => @LIMIT_RULE],
                         plan => 'word', tier => 'word', %USAGE },
     keep_warm_stop => { why => [enum => qw(turn session-end session-changed compacted missed fork-miss no-jobs ttl-5m prefix-changed
-                                             near-limit cutoff off error held-elsewhere reload nothing-to-fork deadline
+                                             near-limit cutoff off other-place error held-elsewhere reload nothing-to-fork deadline
                                              no-idle-path)],
                         pings => 'int', gap_s => 'num', handover => 'bool', refused => 'bool', windows => [list => 'window'],
                         rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word',
@@ -350,7 +350,7 @@ our %SCHEMA = (
                    target => 'num', soft_max => 'num', native_trigger => 'num', source => 'word', warm_gap_s => 'num',
                    rapid_refill_run => 'int', turns_since_prev => 'int', bypass_suspected => 'bool', main => 'bool',
                    mod_off => 'bool', trigger_unknown => 'bool', arm_fp => 'hash', continue_after_halt_cond => 'bool',
-                   cap => 'int', continues_last_hour => 'int', continue_without_nudge => 'bool', result => 'word',
+                   cap => 'int', continues_last_hour => 'int', continue_without_nudge => 'bool', op_sent_twice => 'bool', result => 'word',
                    relation => 'word', native_thrash => 'bool', mod_thrash => 'bool', batches => 'int',
                    lost_U => 'int', lost_D => 'int', lost_X => 'int', rules => [list => 'word'], hard => 'bool',
                    chars => 'int', growth => 'num', mb => 'num', kind => 'word', read_share => 'num', prefix_read => 'num',
@@ -452,7 +452,7 @@ our %SCHEMA = (
     scope_leak => { nonce => 'nonce', scope => [enum => qw(main sub manual)], marker_scope => [enum => qw(main sub manual)] },
     self_call_hook_ran => { nonce => 'nonce' },
     sessionstart_ambiguous => { candidates => 'int', nonce => 'nonce' },
-    skip => { why => 'word', ht => 'hash' },
+    skip => { why => 'word', ht => 'hash', after => [enum => qw(planned pause handoff restart native)] },
     smoke_fail => { check => 'word', version => 'version' },
     smoke_pass => { version => 'version' },
     stop_timing => { ms => 'int', start_ms => 'int', reconcile_ms => 'int', reconcile_budget_ms => 'int', gsd => 'word',

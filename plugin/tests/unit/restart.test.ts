@@ -10,7 +10,7 @@ import { LAUNCH_ENV } from '../../hooks/lib/launch.gen'
 import { DRIFT_TTL_MS, EXIT_WINDOW_MS, RESPAWN_WATCH_MS, RESTART_GRACE_MS, parseVersion, vcmp } from '../../hooks/lib/restart'
 import type { PendingResume } from '../../hooks/lib/deps'
 import { ARMED_FILE, pendingRecord } from '../../hooks/lib/resume'
-import { SID_A, T0, WATCH, World, raiseCompact } from './harness.test'
+import { SID_A, T0, WATCH, World, bare, raiseCompact } from './harness.test'
 
 const LAUNCH = '/rt/x-501/L-0123456789abcdef'
 const JOB = '/jobs/job1'
@@ -47,6 +47,7 @@ async function runContinue($: Engine, w: World): Promise<void> {
   const t = w.submits[w.submits.length - 1]
   if (t === undefined) return
   await w.turnStart($, t)
+  w.tokens = 60000
   await w.turnEnd($, 'ok')
 }
 
@@ -139,6 +140,12 @@ for (const c of LIVE) {
     await nudgedTurn($, w)
     expect(whys(w, 'refresh_skipped')).toEqual([c.why])
     expect(acts(w)).toEqual([])
+    if (w.draft !== '') {
+      // The continue waits for the prompt box to be empty.
+      expect(w.submits.length).toBe(0)
+      w.draft = ''
+      await w.advance(60000)
+    }
     expect(w.submits.length).toBe(1)
   })
 }
@@ -185,7 +192,7 @@ const G6: { why: string; name: string; before?: (w: World) => void; answer?: str
   { why: 'aborted', name: 'the last turn aborted', reason: 'aborted' },
   { why: 'asks-user', name: 'the last turn asks the user', answer: 'Should I run the migration now?' },
   // A task's turn (a person's prompt would clear halt).
-  { why: 'halted', name: 'halt mode on', kind: 'task-notification', before: w => { w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' })) } },
+  { why: 'halted', name: 'halt mode on', kind: 'task-notification', before: w => { w.haltOn('thrash') } },
   { why: 'headless', name: 'a headless load (G2)', before: w => { w.interactive = false } },
 ]
 for (const c of G6) {
@@ -287,13 +294,17 @@ test('AT-RS-05: after the 5 s grace the plugin sends /exit; our hook sees it fre
   expect(carry(w)).toMatchObject({ state: 'exiting' })
 })
 
-test('AT-RS-05: a draft typed during the grace: cancelled, refresh_skipped draft, the continue once', async ($, on) => {
+test('AT-RS-05: a draft typed during the grace: cancelled, refresh_skipped draft, the continue once the box is empty', async ($, on) => {
   const w = await session($, on)
   await nudgedTurn($, w)
   w.draft = 'wait'
   await w.advance(RESTART_GRACE_MS)
   expect(states(w)).toEqual(['cancelled'])
   expect(whys(w, 'refresh_skipped')).toEqual(['draft'])
+  await w.advance(5 * 60000)
+  expect(w.submits.length).toBe(0)
+  w.draft = ''
+  await w.advance(5 * 60000)
   expect(w.submits.length).toBe(1)
   expect(w.commandRuns.filter(c => c.command === 'exit').length).toBe(0)
 })
@@ -442,7 +453,7 @@ test('AT-RS-08: still alive 5 s after exiting: both notes cancelled first, then 
   expect(states(w)).toEqual(['exiting', 'cancelled'])
   expect(w.rowsOf('refresh_failed')).toEqual([expect.objectContaining({ route: 'fg', why: 'exit-not-run', to: '2.1.312' })])
   expect(w.submits.length).toBe(1)
-  expect(w.storeGet(`cont:${SID_A}`)).toHaveLength(1)
+  expect(w.auto().sends.map(x => x.kind)).toEqual(['continue'])
 })
 
 test('AT-RS-08: an end that began stands the watchdog down', async ($, on) => {
@@ -505,7 +516,7 @@ test('AT-RS-12: after a restart the block arrives once, at prompt.context of the
   w.restartClaimReply = { claimed: true, why: null, route: 'fg', from: '2.1.311', to: '2.1.312', continue: true, at: 1 }
   await w.start($)
   await w.advance(2000)
-  expect(w.submits).toEqual([continueLine(w.name)])
+  expect(w.submits.map(bare)).toEqual([continueLine(w.name)])
   await w.turnStart($, w.submits[0])
   const ctx = await $.prompt.context({ blocks: [] })
   expect(ctx.blocks.filter(b => b.name === `${w.name}-resume`).length).toBe(1)
@@ -668,15 +679,19 @@ test('AT-RS-15: an idle restart that fails runs no continue, even with a nudge l
   const w = await session($, on)
   w.compactMode = 'reject'
   await nudgedTurn($, w)
-  expect(w.submits.length).toBe(0)
   w.compactMode = 'ok'
+  // The nudge said that the plugin goes on with the work: it does so without the compaction, and that uses the nudge up.
+  await w.advance(1000)
+  expect(w.submits.length).toBe(1)
+  await w.turnStart($, w.submits[0])
+  await w.turnEnd($, 'Nothing can start.')
   await w.advance(26 * 60000)
   await raiseCompact(w.engine as never, { trigger: 'auto' })
   expect(w.flag(w.restartCalls('arm')[0], '--continue')).toBe('0')
   w.draft = 'x'
   await w.advance(RESTART_GRACE_MS)
   expect(whys(w, 'refresh_skipped')).toEqual(['draft'])
-  expect(w.submits.length).toBe(0)
+  expect(w.submits.length).toBe(1)
 })
 
 test('AT-RS-05: the launch note not written at exiting (gone, another nonce\'s, ended): no /exit, refresh_failed helper-failed, the continue', async ($, on) => {
@@ -753,6 +768,7 @@ test('AT-RS-03 (G13): a target tried and cancelled is not tried again in the ses
   w.draft = 'x'
   await w.advance(RESTART_GRACE_MS)
   w.draft = ''
+  await w.advance(60000)
   await runContinue($, w)
   await w.advance(11 * 60000)
   await nudgedTurn($, w)
@@ -783,7 +799,7 @@ for (const person of [false, true]) {
     expect(w.uiLogs).toEqual([expect.stringContaining('this session restarted on Claude Code 2.1.312 (was 2.1.311); same session.')])
     if (person) await w.userTurn($, 'hello again')
     await w.advance(2000)
-    expect(w.submits).toEqual(person ? [] : [continueLine(w.name)])
+    expect(w.submits.map(bare)).toEqual(person ? [] : [continueLine(w.name)])
     expect(w.rowsOf('continue').filter(r => r.after === 'restart').length).toBe(person ? 0 : 1)
   })
 }

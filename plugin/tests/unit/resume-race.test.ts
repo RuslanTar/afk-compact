@@ -10,9 +10,11 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { continueLine } from '../../hooks/lib/cont'
-import { SID_A, SID_B, World } from './harness.test'
+import { SID_A, SID_B, World, bare } from './harness.test'
 
 const OPTS = { options: { precompact_turn: 'false' } }
+/** No continue takes the block: these cases follow it to another prompt. */
+const NO_CONT = { options: { precompact_turn: 'false', max_auto_continues_per_hour: 0 } }
 /** The plugin's own idle compaction (idle-compact.test.ts): native idle vetoed, the 54-min timer. */
 const IDLE_ON = { options: { idle_handoff_turn: 'true', precompact_turn: 'false', idle_digest: 'submit' } }
 /** How long a prompt.context call waits for the block (resume.ts OWED_WAIT_MS). */
@@ -154,12 +156,12 @@ for (const midClaim of [false, true]) {
       // The call holds the block while its claim runs: the continue went out meanwhile, without it.
       expect(claimGo).toBeDefined()
       expect(ctx.answered()).toBe(false)
-      expect(conts()).toEqual([continueLine(w.name)])
+      expect(conts().map(bare)).toEqual([continueLine(w.name)])
       claimGo?.()
       await w.settle()
     }
     expect(blockOf(w, await ctx.answer) ?? '').toContain(SID_A)
-    expect(conts()).toEqual([continueLine(w.name)])
+    expect(conts().map(bare)).toEqual([continueLine(w.name)])
     expect(w.rowsOf('continue').map(r => r.result)).toEqual(['submitted'])
     expect(w.claims.get(nonce)).toBe('prompt.context')
     expect(outcomes(w, nonce)).toEqual(['delivered:prompt.context'])
@@ -196,7 +198,7 @@ test(`RR-04: an after-step still running ${WAIT_MS} ms after a prompt.context ca
   expect(w.rowsOf('resume_undelivered')).toEqual([])
 })
 
-test('RR-05: another loop\'s prompt.context call while the block is being built does not wait; the next main prompt carries the block beside it (failed on 0.1.18)', OPTS, async ($, on) => {
+test('RR-05: another loop\'s prompt.context call while the block is being built does not wait; the next main prompt carries the block beside it (failed on 0.1.18)', NO_CONT, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   await $.turn.start({ text: 'work', turnId: 'a1-t1', agentId: 'a1' } as never)
@@ -339,7 +341,7 @@ test('RR-09: an own compaction whose prompt.context ran out of time, then a seco
 })
 
 for (const before of [false, true]) {
-  test(`RR-08: own compaction, a notification while the after-step writes the block's record${before ? ', another one before it' : ''}: the block shows each task it ended ended (failed on 36e9893d0)`, OPTS, async ($, on) => {
+  test(`RR-08: own compaction, a notification while the after-step writes the block's record${before ? ', another one before it' : ''}: the block shows each task it ended ended (failed on 36e9893d0)`, NO_CONT, async ($, on) => {
     const w = new World().install(on)
     w.measureBlock = 'Git: main @ 3f9c2e1, 0 modified, 0 untracked\nIn flight (sidecar 2026-10-21 14:00 +0300):\n' +
       '  ta · shell · running\n  tb · shell · running\n  tc · shell · running\nEvidence: none'

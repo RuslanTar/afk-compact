@@ -377,8 +377,9 @@ sub _test_corrupt {
 # - finished counts as completed only with a Next steps section (a summary cut near its cap can
 #   lose it), every listed step marked done, the steps in the summary (not `see handoff`), and
 #   Step 1 none or proposed; else in-progress;
-# - a blocked word counts as in-progress while a step can run: one marked
-#   todo that names no gate, ask, pending answer, wait or needed approval, or Step 1 set with
+# - a blocked word counts as in-progress while a step can run: one marked todo and `waits: none`
+#   that no form of the template holds (_form_hold, _gate_of), or one that names no gate, ask, pending
+#   answer, wait or needed approval, or Step 1 set with
 #   `Gate: none` (Step 1 itself naming none of them). No step with no wait mark reads more held
 #   on a job, or freer, than on release-0.1.1b (lane.ts
 #   `holdOf`): a step 0.1.1b reads held ($HELD_RE, unchanged) is held on the user, a wait on a
@@ -387,13 +388,12 @@ sub _test_corrupt {
 #   reply …`, `when CI finishes, …`, `After the run, commit`; lane.ts `JOB_RE`) and no person,
 #   pronoun or person's say stands anywhere in it. A job hold is not a step that can run: the
 #   copy is taken with no result in, so it stays blocked (only the session's result turn reads
-#   it working). A wait mark (`· waits: job` or `· waits: you`, after any separator a step
-#   mark takes; lane.ts `WAITS_SRC`) leads the wording: either holds the step (a mark never
-#   makes one free; `waits: job` holds a step whose words wait on a person on the job, unless
-#   it is gated), an item with
+#   it working). A wait mark (`· waits: job`, `· waits: you` or `· waits: none`, after any separator
+#   a step mark takes; lane.ts `WAITS_SRC`) leads the wording: `job` (unless the step is gated) and
+#   `you` hold it, `none` leaves it to the template's forms, an item with
 #   one and no step mark read is to do, and the mark of the first Next steps item not done
 #   (Step 1's item), while it is to do, holds Step 1 under `Gate: none`. The form's placeholder
-#   copied as it stands (`waits: job|you`) is no mark.
+#   copied as it stands (`waits: job|you|none`) is no mark.
 # 0.1.5: the other common marks read too (lane.ts MARK_SRC, word for word): after `—`,
 # `–`, `•`, `:`, `(` or a spaced `-` or `--`, in any case, and a mark may take a note in brackets
 # (`— done (commit 1a2b3c)`). _step_mark says which one counts.
@@ -406,8 +406,8 @@ my $JS_SPACE = qr/[\t\n\x{0B}\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029
 # non-ASCII letter folds to an ASCII one (`café`, `B-٣`, `Müller` read as in lane.ts). The wait
 # mark is read on raw text, so its spaces are JS's (`·<no-break space>waits: job` is one). It
 # reads after the separators a step mark takes ($MARK_RE's, lane.ts `MARK_SEP`: `- waits: you -
-# todo` holds the step), inside brackets too (it can only hold a step, never free one).
-my $WAITS_RE = qr/(?:·|•|—|–|:|\(|$JS_SPACE--?)$JS_SPACE*waits:$JS_SPACE*(job|you)\b(?!$JS_SPACE*[|\/])/iaa;
+# todo` holds the step), inside brackets too.
+my $WAITS_RE = qr/(?:·|•|—|–|:|\(|$JS_SPACE--?)$JS_SPACE*waits:$JS_SPACE*(job|you|none)\b(?!$JS_SPACE*[|\/])/iaa;
 my $GATED_RE = qr/\b(?:gated|ask user)\b/iaa;
 my $HELD_RE = qr/\b(?:gated|ask user|pending answer|wait(?:s|ing)? (?:on|for)|await(?:s|ing)?|blocked (?:on|by)|needs? (?:an? )?(?:approval|the user|user|owner|you|your))\b/iaa;
 # lane.ts `JOB_RE` and its parts, word for word.
@@ -437,27 +437,140 @@ my $J_APPROVAL = q{(?:approv\w*|accept(?:s|ed|ing|ance)?|permi(?:ssions?|ts?|tte
 my $USER_WINS_RE = qr/\b(?:$J_PRONOUN|$J_PERSON|$J_APPROVAL)(?![\w-])/iaa;
 my $OWN_REPLY_RE = qr/(^|[,—]|\bthen\b)(\s*(?:\d+\.\s+)?)(?:repl(?:y|ies)|answers?)(?=\s*(?:$|[,.;·—]|(?:with|and|in)\b))/iaa;
 
-# What holds a step (lane.ts `holdOf`): 'user', 'job', or undef when it can run. Held on the
-# user where release-0.1.1b reads it held ($HELD_RE on the step as it is); else on a job when a
-# job trigger leads it and no user-wins word stands in it; else free, as on 0.1.1b.
+# What holds a step for the idle lane (lane.ts `holdOf`): 'user', 'job', or undef when it can run. Held
+# on the user where release-0.1.1b reads it held ($HELD_RE on the step as it is); else on a job when a
+# job trigger leads it and no user-wins word stands in it; else free, as on 0.1.1b. A wait mark leads.
 sub _hold_of {
-    my ($text) = @_;
+    my ($text, $rows) = @_;
     my $w = _waits_of($text);
-    return $w if defined $w;
+    return $w eq 'none' ? _form_hold($text, $rows) : $w if defined $w;
     return 'user' if $text =~ $HELD_RE;
     $text =~ s/$JS_SPACE/ /g;
     (my $u = $text) =~ s/$OWN_REPLY_RE/$1$2/g;
     return $text =~ $JOB_RE && $u !~ $USER_WINS_RE ? 'job' : undef;
 }
 
-# The hold a step's wait marks give (lane.ts `waitsOf`): 'user' when one says `you`, 'job' when
-# they say `job` and the step is not gated, else undef.
+# What a step's wait marks say for the idle lane (lane.ts `waitsOf`): 'user' when one says `you`, 'job'
+# when one says `job` ('user' when the step is gated), else 'none'; undef without a mark.
 sub _waits_of {
     my ($item) = @_;
-    my @marks = map { lc } $item =~ /$WAITS_RE/g;
-    return undef unless @marks;
-    my $you = grep { $_ eq 'you' } @marks;
-    return $you || $item =~ $GATED_RE ? 'user' : 'job';
+    my %m = map { lc($_) => 1 } $item =~ /$WAITS_RE/g or return undef;
+    return $m{you} ? 'user' : !$m{job} ? 'none' : $item =~ $GATED_RE ? 'user' : 'job';
+}
+
+# ---- what holds a step back from an automatic continue: forms of the template, and nothing else
+# (lane.ts, the block of the same name, says why and has the same patterns; helper case AD-17 checks both
+# sides with one set of rows). What fits no form is free.
+my $ASK_RE = qr/^(?:gated: )?ask user:/iaa;
+my $ACT_RE = qr{^(?:git (?:-C \S+ )?push|(?:gh|glab) (?:[a-z]+ (?:merge|create|comment)|release (?!view|list|download)[a-z]+)|push|merge|deploy|release|publish|post|delete (?:the )?remote (?:branch|branches|tags?))(?![\w/-]|\.\w)(?! [a-z-]+: )}iaa;
+# The fields an approval line may have behind its action and targets, each whole.
+my $FIELD_RE = qr/^(?:once|standing(?: \(until [^)]*\))?|checked[\d :+-]*|not yet used|used [\d :+-]+|given .*)$/iaa;
+my $TARGETS_RE = qr/^targets \S(?!.*; ?context only\b)/iaa;
+my $NO_GATE_RE = qr/^(?:none|no gate|not gated|no approval needed)\b/iaa;
+my $STAY_RE = qr/^stay in this Claude Code process\b/iaa;
+
+# A step's words: no number, no marks (each a `;`), no emphasis or code marks, plain spaces.
+sub _plain_step {
+    my ($t) = @_;
+    $t =~ s/$WAITS_RE/ ; /g;
+    $t =~ s/$MARK_RE/ ; /g;
+    $t =~ s/[`*]/ /g;
+    $t =~ s/$JS_SPACE+/ /g;
+    $t =~ s/^ ?(?:[0-9]{1,4}\. )? ?//;
+    return $t;
+}
+
+# What the step itself says (lane.ts `formHold`): 'user', 'job' or undef. $rows: _approval_rows.
+sub _form_hold {
+    my ($item, $rows) = @_;
+    my %m = map { lc($_) => 1 } $item =~ /$WAITS_RE/g;
+    my $t = _plain_step($item);
+    return 'user' if $m{you} || $t =~ $ASK_RE;
+    return 'job' if $m{job};
+    return $t =~ $ACT_RE && !_covered($t, $rows) ? 'user' : undef;
+}
+
+# lane.ts `covered`: the text names a recorded approval (`under U-2`), and each one it names is in $rows.
+sub _covered {
+    my ($t, $rows) = @_;
+    my @under = map { uc } $t =~ /\bunder (U-\d{1,4})\b/giaa;
+    return @under && !(grep { !$rows || !$rows->{$_} } @under) ? 1 : 0;
+}
+
+# lane.ts `approvalRows`: the U-n of the Approvals section that are standing, or one-time and not used.
+sub _approval_rows {
+    my ($t) = @_;
+    my %out;
+    my (undef, @l) = _section($t, 'approvals');
+    for my $l (@l) {
+        my ($id) = $l =~ /^[ *-]*(U-\d{1,4}):? approval\b/iaa or next;
+        (my $says = $l) =~ s/"[^"]*"|\x{201C}[^\x{201D}]*\x{201D}/ /g;
+        my ($head, @all) = map { _trim($_) } split /·/, $says, -1;
+        my @f = grep { $_ !~ $TARGETS_RE } @all;
+        my $has = sub { my ($re) = @_; return scalar grep { $_ =~ $re } @f };
+        my $ok = $head =~ /\baction \S/iaa && @f < @all && !(grep { $_ !~ $FIELD_RE } @f)
+            && ($has->(qr/^standing/iaa) || ($has->(qr/^once/iaa) && $has->(qr/^not yet used/iaa) && !$has->(qr/^used/iaa)));
+        if ($ok) { $out{ uc $id } = 1 } else { delete $out{ uc $id } }
+    }
+    return \%out;
+}
+
+# lane.ts `stepNumbers`: the steps a text names by number (`steps 2 and 3`, `items 2-4`), as {n => 1}.
+sub _step_numbers {
+    my ($t) = @_;
+    my %out;
+    while ($t =~ /\b(?:steps?|items?) (\d{1,4}(?!\d)(?: ?(?:,|and|or|&|\/|-|\x{2013}|to) ?\d{1,4}(?!\d))*)/giaa) {
+        my $l = $1;
+        while ($l =~ /(\d+)(?: ?(?:-|\x{2013}|to) ?(\d+))?/giaa) { $out{$_} = 1 for $1 + 0 .. ($2 // $1) + 0 }
+    }
+    return \%out;
+}
+sub _number_of { return $_[0] =~ /^([0-9]{1,4})\./ ? $1 + 0 : 0 }
+
+# lane.ts `gateOf`: what the Gate line holds, split at `;` only: {steps => {n => 1}, step1 => 0|1}.
+sub _gate_of {
+    my ($g) = @_;
+    $g =~ s/`//g;
+    my @parts = map { _step_numbers($_) } grep { $_ ne '' && $_ !~ $NO_GATE_RE && $_ !~ $STAY_RE } map { _trim($_) } split /;/, $g;
+    return { steps => { map { %$_ } @parts }, step1 => $g !~ $NO_GATE_RE && (grep { !%$_ } @parts) ? 1 : 0 };
+}
+
+# lane.ts `stems`, `common` (_shares: how many words) and `headOf`: whether two texts name one thing, and what a step does.
+my %STOP = map { $_ => 1 } qw(the and for from into with that this these those its are was been has have had will when after once before until user owner ask asks wait waits waiting
+    blocked need needs approval answer question step steps then first last next all any new one two not none yet done todo only also still out off);
+sub _stems {
+    my ($t) = @_;
+    my %out;
+    for my $w (lc($t) =~ m{[a-z0-9][a-z0-9_./-]*[a-z0-9]}g) {
+        next if length $w < 3 || $STOP{$w};
+        if ($w =~ /\A[a-z]+\z/) { $w =~ s/(?:ments?|ing|ed|es|s|e)\z//; $w = substr($w, 0, 5) }
+        $out{$w} = 1;
+    }
+    return \%out;
+}
+
+sub _shares {
+    my ($x, $y) = (_stems($_[0]), _stems($_[1]));
+    return scalar grep { $x->{$_} } keys %$y;
+}
+
+sub _head_of {
+    my $t = _plain_step($_[0]);
+    $t =~ s/^(?:gated:? )?ask (?:the )?user:? //iaa;
+    ($t) = $t =~ /^([^,;:()\x{2014}\x{2013}]*)/;
+    $t =~ s/\b(?:after|once|when|before|until)\b.*\z//iaa;
+    return $t;
+}
+
+# lane.ts `statusHolds`: the note of `Status: hard-blocked (...)` names this step as what is blocked.
+sub _status_holds {
+    my ($note, $item) = @_;
+    my @parts = split /[;,()]/, $note;
+    my @waits = grep { /\b(?:wait|block|ask|need|approv|user|owner|answer|decision|choice|pending|gate)/iaa } @parts;
+    for my $p (@waits ? @waits : @parts) {
+        return 1 if _step_numbers($p)->{ _number_of($item) } || _shares($p, _head_of($item));
+    }
+    return 0;
 }
 
 sub _trim { my ($s) = @_; $s =~ s/\A\s+|\s+\z//g; return $s }
@@ -521,7 +634,7 @@ sub _items {
     my @out;
     for my $raw (@_) {
         my $line = _trim($raw);
-        next unless $line =~ /\A(\d+)\.\s/;
+        next unless $line =~ /\A([0-9]{1,4})\.\s/;
         my $next = $1 + 1;
         my $start = 0;
         while ($line =~ /\s(\d+)\.\s/g) {
@@ -535,41 +648,104 @@ sub _items {
         }
         push @out, _trim(substr($line, $start));
     }
-    return grep { /\A\d+\.\s/ } @out;
+    return grep { /\A[0-9]{1,4}\.\s/ } @out;
+}
+
+# _read_lane(summary text) -> the lane facts, and `starts` and `asks`, what an automatic continue goes by
+# (lane.ts `readLane`, which says the rules): status (undef with no Status line), todo, done, unmarked,
+# free, on_job, on_user, elsewhere, listed, step1 (none|proposed|set|missing), gate (none|job|set|missing),
+# unstable; `starts`: a step to do that no form holds; `asks`: one that a form holds on the user.
+sub _read_lane {
+    my ($t) = @_;
+    $t =~ s/(?:(?!\n)$JS_SPACE)+/ /g;
+    my (undef, @resume) = _section($t, 'resume here');
+    my $where = join("\n", @resume);
+    $where = $t if $where eq '';
+    my ($w) = $where =~ /^\s*Status:\s*([a-z][a-z-]*)/m;
+    my ($s1) = $where =~ /^\s*Step 1:[ \t]*(.*)$/m;
+    my $step = defined $s1 ? _trim($s1) : '';
+    my $step1 = $step eq '' ? 'missing' : $step =~ /\A`?none\b/i ? 'none' : $step =~ /\|\s*proposed\s*\z/ ? 'proposed' : 'set';
+    my ($g) = $where =~ /^\s*Gate:[ \t]*([^·\n]*)/m;
+    $g = defined $g ? _trim($g) : '';
+    my ($listed, @next) = _section($t, 'next steps');
+    my @list = _items(@next);
+    my @marks = map { _last_mark($_) // '' } @list;
+    my $rows = _approval_rows($t);
+    my $gate = _gate_of($g);
+    my ($note) = $where =~ /^\s*Status:\s*hard-blocked\b([^·\n]*)/m;
+    # Step 1 is the first Next steps item not done; what holds one of the two holds both.
+    my ($at1) = grep { $marks[$_] ne 'done' } 0 .. $#list;
+    $at1 = -1 unless defined $at1;
+    my $first = $at1 < 0 ? '' : $list[$at1];
+    (my $own = $step) =~ s/\s+—\s+for\s+".*\z//;
+    my $near = _shares($own, _head_of($first));
+    my $apart = $at1 >= 0 && grep { $_ != $at1 && $marks[$_] eq 'todo' && _shares($own, _head_of($list[$_])) > $near } 0 .. $#list;
+    my $own1 = $step1 eq 'none' ? undef : _form_hold($own, $rows);
+    my $gated1 = $gate->{step1} || $gate->{steps}{ $at1 < 0 ? 1 : _number_of($first) };
+    my @forms = map {
+        my ($i, $x) = ($_, $list[$_]);
+        $marks[$i] ne 'todo' ? undef
+            : $gate->{steps}{ _number_of($x) } || (defined $note && _status_holds($note, $x))
+                || ($i == $at1 && !$apart && ($gate->{step1} || ($own1 // '') eq 'user')) ? 'user' : _form_hold($x, $rows);
+    } 0 .. $#list;
+    my $starts = (grep { $marks[$_] eq 'todo' && !defined $forms[$_] } 0 .. $#list)
+        || ($step1 eq 'set' && $g ne '' && !$gated1 && !defined $own1 && ($at1 < 0 || !defined $forms[$at1])) ? 1 : 0;
+
+    # The idle lane: the first item's wait mark, while it is to do, is Step 1's.
+    my $w1 = $at1 >= 0 && $marks[$at1] eq 'todo' ? _waits_of($first) : undef;
+    my $mark1 = ($w1 // '') eq 'job' && ($own =~ $GATED_RE || (_waits_of($own) // '') eq 'user') ? 'user' : $w1;
+    my $held1 = $gated1 ? 'user' : !defined $mark1 ? _hold_of($own, $rows) : $mark1 eq 'none' ? $forms[$at1] : $mark1;
+    my @holds = map {
+        $marks[$_] ne 'todo' ? undef : (_waits_of($list[$_]) // '') eq 'none' ? $forms[$_]
+            : $_ == $at1 && ($mark1 // '') eq 'user' ? 'user' : _hold_of($list[$_], $rows);
+    } 0 .. $#list;
+    my $n = sub { my ($m) = @_; return scalar grep { $_ eq $m } @marks };
+    return {
+        status => $w, todo => $n->('todo'), done => $n->('done'), unmarked => $n->(''),
+        free => $n->('todo') - (scalar grep { defined } @holds),
+        on_job => (scalar grep { ($_ // '') eq 'job' } @holds), on_user => (scalar grep { ($_ // '') eq 'user' } @holds),
+        elsewhere => (join("\n", @next) =~ /\bsee handoff\b/i ? 1 : 0), listed => $listed ? 1 : 0, step1 => $step1,
+        gate => $g eq '' ? 'missing' : !defined $held1 ? 'none' : $held1 eq 'job' ? 'job' : 'set',
+        unstable => ($where =~ /(?:^|· )Acuity: unstable\b/m || $where =~ /checkpoint: MID-STEP\b/ ? 1 : 0),
+        starts => $starts, asks => (grep { ($_ // '') eq 'user' } @forms) ? 1 : 0,
+    };
+}
+
+# lane_left(summary text, nonok => 0|1, driver => 0|1) -> {finished, free, user}, each 0 or 1: what a
+# summary leaves to an automatic continue, as lane.ts `laneLeft` says (`user`: its `onUser`).
+# nonok: the summary is not in the handoff form; driver: the measure names an Active driver.
+sub lane_left {
+    my ($body, %m) = @_;
+    my $t = $body // '';
+    utf8::decode($t) unless utf8::is_utf8($t);
+    my $f = _read_lane($t);
+    my $w = $f->{status} // '';
+    # lane.ts `laneOf`, with nothing running and no turn under way
+    my $told = $w eq 'finished' && $f->{elsewhere};
+    my $done = $w eq 'finished'
+        ? $f->{todo} == 0 && $f->{unmarked} == 0 && ($f->{step1} eq 'none' || $f->{step1} eq 'proposed') && ($told || $f->{listed})
+        : $w ne 'hard-blocked' && $w ne 'soft-blocked'
+            && $f->{done} > 0 && $f->{todo} == 0 && $f->{unmarked} == 0 && !$f->{elsewhere} && $f->{step1} eq 'none';
+    my $ok = $m{nonok} ? 0 : 1;
+    return {
+        finished => ($ok && !$f->{unstable} && !$m{driver} && $done ? 1 : 0),
+        free => ($ok && $f->{starts} ? 1 : 0),
+        user => ($ok && $f->{asks} ? 1 : 0),
+    };
 }
 
 sub copy_status {
     my ($body) = @_;
     my $t = $body // '';
     utf8::decode($t) unless utf8::is_utf8($t);
-    my (undef, @resume) = _section($t, 'resume here');
-    my $where = join("\n", @resume);
-    $where = $t if $where eq '';
-    my ($w) = $where =~ /^\s*Status:\s*([a-z][a-z-]*)/m;
-    return 'in-progress' unless defined $w;
-    my ($s1) = $where =~ /^\s*Step 1:[ \t]*(.*)$/m;
-    my $step = defined $s1 ? _trim($s1) : '';
-    my $step1 = $step eq '' ? 'missing' : $step =~ /\A`?none\b/i ? 'none' : $step =~ /\|\s*proposed\s*\z/ ? 'proposed' : 'set';
-    my ($g) = $where =~ /^\s*Gate:[ \t]*([^·\n]*)/m;
-    $g = defined $g ? _trim($g) : '';
-    (my $cmd = $step) =~ s/\s+—\s+for\s+".*\z//;
-    my ($listed, @next) = _section($t, 'next steps');
-    my @list = _items(@next);
-    my ($first) = grep { (_last_mark($_) // '') ne 'done' } @list;
-    my $mark1 = defined $first && (_last_mark($first) // '') eq 'todo' ? _waits_of($first) : undef;
-    my $gate = $g eq '' ? 'missing' : ($g =~ /\A`?none\b/i && !defined($mark1 // _hold_of($cmd))) ? 'none' : 'set';
-    my ($todo, $unmarked, $free) = (0, 0, 0);
-    for my $item (@list) {
-        my $m = _last_mark($item);
-        if (!defined $m) { $unmarked++ }
-        elsif ($m eq 'todo') { $todo++; $free++ unless defined _hold_of($item) }
-    }
+    my $f = _read_lane($t);
+    my $w = $f->{status} // return 'in-progress';
     if ($w eq 'finished' || $w eq 'done') {
-        return 'in-progress' unless $listed && $todo == 0 && $unmarked == 0 && join("\n", @next) !~ /\bsee handoff\b/i;
-        return $step1 eq 'none' || $step1 eq 'proposed' ? 'completed' : 'in-progress';
+        return 'in-progress' unless $f->{listed} && $f->{todo} == 0 && $f->{unmarked} == 0 && !$f->{elsewhere};
+        return $f->{step1} eq 'none' || $f->{step1} eq 'proposed' ? 'completed' : 'in-progress';
     }
     if ($w =~ /\A(?:hard-blocked|soft-blocked|blocked|waiting-owner|waiting-job)\z/) {
-        return 'in-progress' if $free > 0 || ($step1 eq 'set' && $gate eq 'none');
+        return 'in-progress' if $f->{free} > 0 || ($f->{step1} eq 'set' && $f->{gate} eq 'none');
         return 'blocked';
     }
     return 'in-progress';

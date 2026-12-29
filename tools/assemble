@@ -103,7 +103,7 @@ RUNTIME = {"nonce": "a1b2c3d4", "previous_copy": PREV, "measured_at": "2026-10-2
            # + recipe_cap, and core's handoff_turn::finish_command form. That command starts
            # with the `<store>` token, which the resume context defines once; it no longer
            # carries the full launcher word.
-           "halt_reason": "compactions keep repeating without progress", "max_calls": "34", "handoff_path": PREV,
+           "halt_reason": "the hourly auto-continue limit is reached; the work resumes by itself later, a few times a day at most", "max_calls": "34", "handoff_path": PREV,
            "draft_state": "present",
            "handoff_finish": "`<store> publish --stage '" + PREV + "/.staging/9f0e1d2c-a1b2c3d4' --slug example-topic-slug --status in-progress`",
            # [submit-idle]: minutes idle when the pre-idle turn fires (49).
@@ -219,9 +219,8 @@ def assemble(text, tags, drop=()):
 # approval covers its question's items; an ask's status stays the latest when copied); the work
 # lane's Status (working, finished, hard-blocked, soft-blocked, with the blocked meaning) and each
 # Next step's todo or done mark; a saved handoff's one-line report, `✓ Handoff saved: <path>`
-# then ` · Needs you: <n> questions` after a semicolon; and the wait mark of a todo step held on a
-# running job's result or on the user (`· waits: job|you · todo`, a gated step `· waits: you ·
-# todo`), which code reads instead of the step's words (lane.ts waitsOf); 8,991 B then, the
+# then ` · Needs you: <n> questions` after a semicolon; and the wait mark of a todo step
+# (`· waits: job|you|none · todo`, a gated step `· waits: you · todo`), which code reads instead of the step's words (lane.ts waitsOf); 8,991 B then, the
 # worst path's size with a 16-character plugin name (8,976 B with an 11-character one). 0.1.20: the
 # first-stage summary wording of the rulings design (§7.2: U- limit rows in full, the other rulings
 # left to the plugin's pages, never an id range or pointer; +142 B on the worst path, inside the

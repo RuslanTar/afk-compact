@@ -1,0 +1,170 @@
+{
+ "id": "AT-CC-04",
+ "note": "PostCompact after a compaction that kept Claude Code's own form (dispatch tag native): the continue that waits for its end is due then, and the summary is not read for what is left to do. When the main session's and a subagent's compaction are both open and the hook names neither, the continue keeps its time.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "name": "a planned compaction in Claude Code's own form: its continue is in the record before it",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    }
+   ],
+   "argv": [
+    "auto",
+    "pend",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0011\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"early\":1,\"after\":\"planned\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.op.due": 1792581312000
+    }
+   }
+  },
+  {
+   "name": "it ends: due now, and nothing in the summary says that the work is done, whatever it quotes",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "5e1f0011",
+      "actor": "main",
+      "channel": "mod-self",
+      "trigger": "plugin",
+      "age_s": 20,
+      "resume_pref": "prompt.context",
+      "tags": [
+       "native"
+      ]
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n8. Current Work:\n   The last turn closed with this block:\nStatus: finished\nStep 1: none\nGate: none\n## Next steps\n1. run the tests · done\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/auto.json",
+      "json": {
+       "op": {
+        "id": "c-5e1f0011",
+        "state": "pending",
+        "due": 1792580712000,
+        "left": null
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "that one is over",
+   "argv": [
+    "auto",
+    "settle",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0011\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok"
+    }
+   }
+  },
+  {
+   "name": "the next one",
+   "argv": [
+    "auto",
+    "pend",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0013\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"early\":1,\"after\":\"planned\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.op.due": 1792581312000
+    }
+   }
+  },
+  {
+   "name": "a subagent's compaction beside it ends, and the hook names no agent: whose summary it is stays open, so the continue still waits",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "5e1f0012",
+      "actor": "a5c0ffee0a1b2c3d4",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 9,
+      "resume_pref": "none",
+      "tags": [
+       "native"
+      ]
+     }
+    },
+    {
+     "dispatch": {
+      "nonce": "5e1f0013",
+      "actor": "main",
+      "channel": "mod-self",
+      "trigger": "plugin",
+      "age_s": 5,
+      "resume_pref": "prompt.context",
+      "tags": [
+       "native"
+      ]
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n9. Optional Next Step:\n   Run the tests.\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/auto.json",
+      "json": {
+       "op": {
+        "id": "c-5e1f0013",
+        "state": "pending",
+        "due": 1792581312000
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

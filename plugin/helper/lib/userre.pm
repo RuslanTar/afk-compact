@@ -70,7 +70,7 @@ our $GRANT = 0;        # what large texts added to the budget
 # hooks.ts HELPER_MS 2 s, REMEASURE_MS 3 s, SWEEP_MS 10 s, CHECKPOINT_MS 12 s; the ceiling is the
 # budget when not given); hooks: cmd/hook.pl %REGEX_S. The ones that scan evidence get room for
 # a large file.
-our %SUB_S = (map({ $_ => [0.25, 0.4] } qw(log ident dispatch prev-copy claim notice handoff-turn handoff-state)),
+our %SUB_S = (map({ $_ => [0.25, 0.4] } qw(log ident dispatch prev-copy claim auto notice handoff-turn handoff-state)),
               measure => [0.5, 0.6], sweep => [1, 2, 5], 'save-copy' => [1, 2, 5], checkpoint => [1, 2, 6]);
 # Time of its own, outside the budget: ticket_pattern (two tries of its limit: one more after a
 # busy machine) and the scans a caller names with reserve() (the report's manifest)

@@ -16,14 +16,14 @@ import type { RaceBlock } from './handoff-turn'
 import { raceBlock, racedTurn } from './handoff-turn'
 import type { HandoffState } from './helper'
 import { checkpoint, claimBy, dispatch, failClass, handoffState, handoffTurnSupersede, prevCopy, saveCopy, sweep } from './helper'
-import { escalate, helperMissing, log, skipClass, stamp, toastOnce, vettedWatch } from './log'
+import { escalate, helperMissing, log, sessionLine, skipClass, stamp, toastOnce, vettedWatch } from './log'
 import { drawNonce } from './nonce'
 import { carriedQuestion, carriedTimedOut } from './question'
 import { byteLength, sha8 } from './normalize'
 import type { BlockArgs } from './resume'
-import { buildBlockWith, claimedElsewhere, forkUnknown, rulingsFiled, claimedWhere, logLane, logOutcome, openEpisode, persistPending, prodAllowed, scriptReader, settleRecords, step1Of } from './resume'
+import { DRIVER_LINE, buildBlockWith, claimedElsewhere, forkUnknown, rulingsFiled, claimedWhere, logLane, logOutcome, openEpisode, persistPending, prodAllowed, scriptReader, settleRecords, step1Of } from './resume'
 import type { LaneFacts } from './lane'
-import { laneFacts, measuredRunning } from './lane'
+import { laneFacts, laneLeft, measuredRunning } from './lane'
 import { armDigest } from './digest'
 import { shadowPrepM3, startShadow } from './shadow'
 import { restartMoment } from './restart'
@@ -402,7 +402,7 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
   if (main && idle) await guarded(d, sid, 'restart', () => restartMoment(d, sid, { cont: false }))
   if (lines.length > 0) {
     d.after(COMPACT_LINE_DELAY_MS, () => {
-      for (const t of lines) d.uiLog(t)
+      for (const t of lines) sessionLine(d, sid, t)
     })
   }
   return r
@@ -426,9 +426,9 @@ export async function guarded(d: Deps, sid: string, stage: string, fn: () => Pro
 /**
  * Review of the first build: a main after-step that threw never reached
  * its compaction line, so the user still gets one, with the error class and the status pointer.
- * `sink` takes the line in place of `d.uiLog` (a native compaction holds it: COMPACT_LINE_DELAY_MS).
+ * `sink` takes the line (`sessionLine`, or a native compaction holds it: COMPACT_LINE_DELAY_MS).
  */
-export function stepFailedLine(d: Deps, cls: string, sink: (text: string) => void = t => d.uiLog(t)): void {
+export function stepFailedLine(d: Deps, cls: string, sink: (text: string) => void): void {
   if (d.cfg.warn_ui) sink(`${d.name}: compaction done · plugin step failed (${cls}) · see /${d.name}:status`)
 }
 
@@ -451,7 +451,7 @@ export type AfterArgs = {
   idle?: boolean
   /** The compaction kept Claude Code's own form (its record's tag): nothing is read in the summary, and the block holds facts only. */
   native?: boolean
-  /** Takes the compaction line in place of `d.uiLog` (a native compaction holds it: COMPACT_LINE_DELAY_MS). */
+  /** Takes the compaction line in place of `sessionLine` (a native compaction holds it: COMPACT_LINE_DELAY_MS). */
   uiLine?: (text: string) => void
   /**
    * The plugin's own compaction: tasks a notification reported ended while its block was owed
@@ -517,6 +517,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   let text: string | undefined
   for (const m of a.messages) if (text === undefined && m.role === 'user') text = summaryText(m.text)
   const native = a.native === true
+  let summary = text
   let verdict: Verdict = native ? 'native' : 'unshaped'
   // A summary the mod did not find counts toward the 2-in-a-row rule only by the hooks side's verdict.
   let counted = text !== undefined
@@ -546,7 +547,10 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
       verdict = hooks.verdict
       counted = true
       // The `[resumed]` line's Step 1 from that copy too.
-      if (hooks.transcript === undefined) step1 = step1Of(hooks.body)
+      if (hooks.transcript === undefined) {
+        step1 = step1Of(hooks.body)
+        summary = hooks.body
+      }
     } else escalate(d, 'copy-failed')
   } else {
     // What is stashed for the helper: the summary only when its marker says it is this compaction's, in the
@@ -582,8 +586,15 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
       if (sr.verdict !== null && isVerdict(sr.verdict) && (!native || text === undefined)) verdict = sr.verdict
       if (text === undefined && sr.path !== null) counted = true
       transcript = sr.transcript
+      // The session ended meanwhile (`/clear`), and its end settled this stash: it drops one whose
+      // summary a copy holds already, and saves any other. The copy is there then.
+      const settled = main && sr.kind === 'failed' && !(await d.exists(file)) ? await hooksCopy(d, a.sid, a.nonce) : undefined
       if (sr.kind === 'saved') savedCopy = sr.path
-      else if (sr.kind === 'exists-match') {
+      else if (settled !== undefined) {
+        savedCopy = settled.path
+        transcript = settled.transcript
+        await log(d, a.sid, 'copy_exists', { nonce: a.nonce }, actor)
+      } else if (sr.kind === 'exists-match') {
         savedCopy = sr.path
         await log(d, a.sid, 'copy_exists', { nonce: a.nonce }, actor)
       } else if (sr.kind === 'exists-trailer') {
@@ -646,6 +657,13 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     script: await scriptReader(d),
   }
   const built = await buildBlockWith(d, a.sid, blockArgs)
+  // What the continue after this compaction goes by (pause.ts `nothingLeft`), from the hooks side's
+  // copy too when that is the summary this step has. One in Claude Code's own form (`native`, no ok
+  // verdict) never says that the work is done: a continue follows, and its text says when to stop.
+  if (s.auto.sid === a.sid) {
+    s.auto.lane = summary === undefined ? { finished: false, free: false }
+      : laneLeft(summary, { nonok: !isOk(verdict), driver: built.remeasure !== undefined && DRIVER_LINE.test(built.remeasure) })
+  }
   // The idle episode of this compaction (a compaction that is not idle closes the one before).
   if (a.idle === true && !a.midturn && built.block !== '') {
     openEpisode(s, a.sid, a.nonce, blockArgs, built.remeasure, built.measuredAt)
@@ -708,7 +726,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     const running = built.running ?? new Set([...s.agentTurns, ...measuredRunning(built.remeasure)]).size
     const line = compactLine(d.name, { ok: isHealthy(verdict), native, verdict, savedCopy, pointer: transcript !== undefined, notSaved, handoff: a.handoff, running })
     if (a.uiLine !== undefined) a.uiLine(line)
-    else d.uiLog(line)
+    else sessionLine(d, a.sid, line)
   }
   return { verdict }
 }

@@ -10,7 +10,7 @@ import { detectSummary, isHealthy, isOk, markerText } from '../../hooks/lib/dete
 import { FACTS_MAX, FACT_MIDTURN, NO_FACTS, factsBlock } from '../../hooks/lib/resume'
 import { assetText } from '../../hooks/lib/assets.gen'
 import { PLUS_CHAIN } from './_gen/helper-replies.gen'
-import { AGENT, NATIVE_BODY, SID_A, WATCH, World, raiseCompact } from './harness.test'
+import { AGENT, NATIVE_BODY, SID_A, T0, WATCH, World, raiseCompact } from './harness.test'
 
 const NATIVE = { options: { summary_form: 'native' } }
 const RUNNING = 'Running when the last turn ended (2026-10-21 14:03 +0300):\n  bash_7 · shell · running · output /tmp/t/bash_7.output'
@@ -274,14 +274,70 @@ test('NF-U12: the continue after a nudged native compaction names no Step 1 and 
   await w.turnEnd($)
   await w.advance(3000)
   expect(w.submits.length).toBe(1)
-  expect(w.submits[0]?.startsWith(continueLine(w.name, true))).toBe(true)
+  const key = /\[(c-[0-9a-f]+)\]/.exec(w.submits[0] ?? '')?.[1]
+  expect(w.submits[0]?.startsWith(continueLine(w.name, undefined, key, false, true))).toBe(true)
   expect(w.submits[0]).toContain('approves nothing')
   expect(w.submits[0]).not.toContain('Step 1')
 })
 
 test('NF-U13: the asset still holds the words the native nudge leaves out; the handoff texts are as they were', () => {
   expect(assetText('checkpoint-nudge', 'x').split(HANDOFF_WORDS).length).toBe(2)
-  expect(continueLine('x')).toBe("Note from the user's x plugin: the session was compacted at the checkpoint you reached. Continue from Step 1 of the summary; questions the user owns stay open.")
+  expect(continueLine('x')).toContain('Continue from Step 1 of the summary, or from the first step that can start; first act on')
+  expect(continueLine('x')).toContain('A recorded approval covers only the action and the targets it names')
+})
+
+const STOP_LINE = " If the user's own latest message asked you to stop or to wait, do not go on: say so in one line, without a tool call, and end the turn. "
+const WROTE_LINE = 'The user wrote to you during the last turn: follow that message first. '
+
+test('NF-U26: the sentences about stopping and about the user\'s message are the same words in every form; the native one names no Step 1, no recorded approval and no rules of a block', () => {
+  for (const after of [undefined, 'planned', 'pause', 'handoff', 'native', 'restart'] as const) {
+    const [own, native] = [continueLine('x', after, 'c-1', true), continueLine('x', after, 'c-1', true, true)]
+    for (const t of [own, native]) {
+      expect(t).toContain(STOP_LINE + WROTE_LINE + 'Continue ')
+      expect(t.endsWith(' [c-1]')).toBe(true)
+    }
+    expect(own.slice(0, own.indexOf('Continue '))).toBe(native.slice(0, native.indexOf('Continue ')))
+    expect(native).not.toMatch(/Step 1|recorded approval|resume block/)
+    expect(native).toContain('Continue with the next step, or with the first one that can start; first act on any background result')
+    expect(native).toContain('do nothing that waits for the user\'s answer or approval')
+    expect(native).toContain('your whole reply is one line of at most 15 words')
+    expect(continueLine('x', after, 'c-1', false, true)).not.toContain(WROTE_LINE)
+  }
+})
+
+for (const [what, body] of [['no Status and no Next steps', NATIVE_BODY], ['a quote of the plugin\'s fields that says finished', NATIVE_BODY + 'Status: finished\nStep 1: none\nGate: none\n## Next steps\n1. run it \u00b7 done\n']] as const) {
+  test(`NF-U27: a planned native compaction whose summary has ${what}: one continue in the native wording`, NATIVE, async ($, on) => {
+    const w = world(on, { tokens: 450000 })
+    w.nativeBody = body
+    await w.start($)
+    await w.userTurn($)
+    await w.tool($)
+    await w.turnEnd($, 'Done with that step.')
+    await w.advance(10 * 60000)
+    expect([w.compacts.length, w.submits.length]).toEqual([1, 1])
+    expect(w.submits[0]).toContain('Continue with the next step')
+    expect(w.submits[0]).toContain(STOP_LINE)
+    expect(w.rowsOf('continue').map(r => [r.result, r.after])).toEqual([['submitted', 'planned']])
+  })
+}
+
+test('NF-U28: native, the hour\'s continues used up: the resume after the pause has the native wording, and its facts block does not say that work is paused', NATIVE, async ($, on) => {
+  const w = world(on, { tokens: 450000 })
+  w.facts = RUNNING
+  w.setAuto({ sends: [50, 40, 30, 20, 10, 5].map((m, i) => ({ id: `old-${i}`, kind: 'continue', at: T0 - m * 60000, day: 0 as const, open: 0 as const })) })
+  await w.start($)
+  await w.userTurn($)
+  await w.tool($)
+  await w.turnEnd($, 'Done with that step.')
+  await w.advance(5000)
+  expect([w.compacts.length, w.submits.length]).toEqual([1, 0])
+  // One more while it is paused: its block would say so.
+  await raiseCompact($, { trigger: 'auto' })
+  await w.advance(20 * 60000)
+  expect(w.submits.length).toBe(1)
+  expect(w.submits[0]).toContain('automatic work goes on now.' + STOP_LINE + 'Continue with the next step')
+  expect(w.submits[0]).toContain('bash_7')
+  expect(w.submits[0]).not.toContain('are paused')
 })
 
 test('NF-U14: factsBlock: at most 1,200 characters whatever there is; rows go first, then the earlier summaries and the handoff; the mid-turn, paused, driver and question lines stay', () => {
@@ -291,7 +347,7 @@ test('NF-U14: factsBlock: at most 1,200 characters whatever there is; rows go fi
   const all = { midturn: true, halt: true, question: 'q'.repeat(240), handoff: { published: '~/h/' + 'p'.repeat(80) + '.md' } }
   const b = factsBlock('x', at, facts, all, 'cap')
   expect(b.length <= FACTS_MAX).toBe(true)
-  for (const x of [FACT_MIDTURN, 'are paused (the hourly auto-continue limit is reached).', 'Active driver: /loop', 'q'.repeat(240), '  bash_1 · ', ' more']) expect(b).toContain(x)
+  for (const x of [FACT_MIDTURN, 'are paused (the hourly auto-continue limit is reached; the work resumes by itself later, a few times a day at most).', 'Active driver: /loop', 'q'.repeat(240), '  bash_1 · ', ' more']) expect(b).toContain(x)
   const few = factsBlock('x', at, facts, { midturn: false }, null)
   expect((few.match(/^ {2}bash_/gm) ?? []).length).toBe(5)
   expect(few).toContain('  +4 more')
@@ -386,7 +442,7 @@ test('NF-U20: a native compaction while the automation is paused: a job\'s resul
   }
   await pause()
   await w.userTurn($, '<task-notification><task-id>bash_7</task-id><status>completed</status></task-notification>', 'task-notification')
-  expect(await blockOf($, w)).toContain('The plugin\'s own compactions and continues are paused (compaction failed twice in a row).')
+  expect(await blockOf($, w)).toContain('The plugin\'s own compactions and continues are paused (compaction failed twice in a row; the work resumes by itself later, a few times a day at most).')
   await w.turnEnd($)
   await pause()
   await w.userTurn($, 'back')

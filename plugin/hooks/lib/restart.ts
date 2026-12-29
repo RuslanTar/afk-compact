@@ -724,7 +724,7 @@ export async function restartClaim(d: Deps, sid: string): Promise<void> {
       // No prompt of a person (or any turn) in this load since; halt off; the cap free (submitContinue).
       if (s.turnSeq !== turns || s.mainTurnRunning || s.foreignPrompts > 0 || s.halt.active || isHuman(s.turnOrigin)) return
       if ((await d.sessionId()) !== sid) return
-      await submitContinue(d, sid)
+      await submitContinue(d, sid, str(j.nonce)?.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 48) || s.loadId)
     })().catch(() => undefined)
   })
 }

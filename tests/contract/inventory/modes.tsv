@@ -10,9 +10,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 mode calls and octal modes: 194
+#   S1 mode calls and octal modes: 196
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:umask|chmod|mkdir|sysopen|make_path|mkpath|chown|utime)\b|\b0[0-7]{3}\b|\b0o[0-7]{3,4}\b|\bS_I[RWX]\w+\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 194
+# Rows: 196
 site	sub	in	kind	modes	decision	code
 plugin/helper/cmd/hook.pl:458	on_SessionStart	code	-	0600		jsonc::encode_bytes(jsonc::obj(pid => $c->{pid}, pid_lstart => $c->{lstart}, source => $src, ts => util::iso(util::now()))) . "\n", 0600);
 plugin/helper/cmd/hook.pl:471	on_SessionStart	code	-	0600		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
@@ -29,6 +29,8 @@ plugin/helper/cmd/queue.pl:155	run	string	-	-		if (!-x _) { $say->('FAIL', 'prog
 plugin/helper/cmd/smoke.pl:306	run	code	-	0600		util::write_atomic($vf, jsonc::encode_bytes($vj) . "\n", 0600);
 plugin/helper/cmd/trial-save.pl:64	run	code	-	0600		return $none->('exists') unless util::write_excl($p, jsonc::encode_pretty($rec) . "\n", 0600);
 plugin/helper/cmd/trial-save.pl:114	run	code	-	0600		my $made = util::write_excl($rp, jsonc::encode_pretty($rec) . "\n", 0600);
+plugin/helper/lib/autorec.pm:107	locked	code	sysopen	0600		sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
+plugin/helper/lib/autorec.pm:135	run	code	-	0600		util::write_atomic($path, jsonc::encode_bytes($rec) . "\n", 0600);
 plugin/helper/lib/cachestate.pm:113	_put	code	sysopen	-		sysopen(my $fh, $tmp, O_WRONLY | O_CREAT | O_EXCL, $mode) or return 0;
 plugin/helper/lib/cachestate.pm:117	_put	code	chmod	-		chmod $mode, $tmp;
 plugin/helper/lib/cachestate.pm:146	_update	code	-	0600		return _put($f, jsonc::encode_bytes($s) . "\n", 0600);
@@ -39,7 +41,7 @@ plugin/helper/lib/copies.pm:290	_keep	code	-	0600		copy_sha256 => $csha, ts => u
 plugin/helper/lib/copies.pm:337	attribute	code	-	0400		return { why => 'exists' } unless util::write_excl($new, $data, 0400);
 plugin/helper/lib/copies.pm:360	_test_corrupt	code	chmod	0600		chmod 0600, $p;
 plugin/helper/lib/copies.pm:366	_test_corrupt	code	chmod	0400		chmod 0400, $p;
-plugin/helper/lib/copies.pm:860	save	code	-	0400		my $ok = util::write_excl($path, $fm . util::to_bytes($body =~ /\n\z/ ? $body : $body . "\n"), 0400);
+plugin/helper/lib/copies.pm:1036	save	code	-	0400		my $ok = util::write_excl($path, $fm . util::to_bytes($body =~ /\n\z/ ? $body : $body . "\n"), 0400);
 plugin/helper/lib/dispatch.pm:67	write	code	chmod	0700		chmod 0700, "$watch/$sid/dispatch", "$watch/$sid";
 plugin/helper/lib/dispatch.pm:68	write	code	-	0600		return util::write_excl(path($watch, $sid, $h{nonce}), jsonc::encode_bytes($rec) . "\n", 0600);
 plugin/helper/lib/evidence.pm:123	copy	code	-	0600		util::write_excl($ref, $txt, 0600);
@@ -48,7 +50,7 @@ plugin/helper/lib/evidence.pm:142	copy	code	-	0600		util::write_excl($dst, $red,
 plugin/helper/lib/evidence.pm:145	copy	string	-	-		_manifest($dest_dir, %row, copy => $dst, scan => $scan, mode => '0600', meaning => 'automatic evidence copy') if $mf;
 plugin/helper/lib/evidence.pm:148	copy	code	-	0600		util::copy_file($src, $dst, excl => 1, mode => 0600);
 plugin/helper/lib/evidence.pm:151	copy	string	-	-		_manifest($dest_dir, %row, copy => $dst, scan => 'full', mode => '0600', meaning => 'automatic evidence copy') if $mf;
-plugin/helper/lib/gsd.pm:1717	scan	code	-	0600		offset => $off, mark => $mark, dn => $dnsig, cwd => $cwd0, state => $st }) . "\n", 0600) };
+plugin/helper/lib/gsd.pm:1734	scan	code	-	0600		offset => $off, mark => $mark, dn => $dnsig, cwd => $cwd0, state => $st }) . "\n", 0600) };
 plugin/helper/lib/handoff_turn.pm:43	open_ht	code	chmod	0700		chmod 0700, dir($sid_dir);
 plugin/helper/lib/handoff_turn.pm:44	open_ht	code	-	0600		return util::write_excl(_f($sid_dir, $ht, 'json'), jsonc::encode_bytes($rec) . "\n", 0600);
 plugin/helper/lib/handoff_turn.pm:81	bind_stage	code	-	0600		return ($stage, 0) if util::write_excl($f, "$stage\n", 0600);
@@ -68,8 +70,8 @@ plugin/helper/lib/plugver.pm:235	note_load	code	-	0600		return util::write_excl(
 plugin/helper/lib/plugver.pm:255	_locked	code	-	0600		if (!util::write_excl($lock, "$$\n", 0600)) {
 plugin/helper/lib/plugver.pm:296	_prune_locked	code	-	0600		util::write_atomic("$d/.pruned", "\n", 0600);
 plugin/helper/lib/plugver.pm:297	_prune_locked	code	utime	-		utime(int($now), int($now), "$d/.pruned");
-plugin/helper/lib/postcompact.pm:193	run	code	-	0600		eval { util::write_excl("$sid_dir/pending/$id6.post.md", ($ours ? $text : copies::stub($s)), 0600) };
-plugin/helper/lib/postcompact.pm:234	run	code	-	0600		($unsure ? (unsure => jsonc::true(), main_nonce => ($nmain ? $nmain->{nonce} : undef)) : ()))) . "\n", 0600);
+plugin/helper/lib/postcompact.pm:208	run	code	-	0600		eval { util::write_excl("$sid_dir/pending/$id6.post.md", ($ours ? $text : copies::stub($s)), 0600) };
+plugin/helper/lib/postcompact.pm:249	run	code	-	0600		($unsure ? (unsure => jsonc::true(), main_nonce => ($nmain ? $nmain->{nonce} : undef)) : ()))) . "\n", 0600);
 plugin/helper/lib/queue.pm:114	_contract	code	-	0600		ts => util::iso(util::now()))) . "\n", 0600) };
 plugin/helper/lib/queue.pm:185	caps_put	code	-	0600		util::write_atomic($f, jsonc::encode_bytes({ $key => $e }) . "\n", 0600);
 plugin/helper/lib/rc.pm:196	once	code	-	0600		my $ok = eval { util::write_excl("$d/once/$name", '', 0600) };

@@ -800,8 +800,8 @@ class Planted(unittest.TestCase):
         self.save(d)
         code, out = run(["--check"], self.root)
         self.assertEqual(code, 0, out)
-        for name, want in (("run.pl:2382", r"^CITE NOFILE W-PROC-4 also\[0\]: run\.pl:2382 names no file of the checkout"),
-                           ("tests/helper/run.pl:2382", r"^CITE W-PROC-4 also\[0\]: tests/helper/run\.pl:2382 is no range of "
+        for name, want in (("run.pl:2386", r"^CITE NOFILE W-PROC-4 also\[0\]: run\.pl:2386 names no file of the checkout"),
+                           ("tests/helper/run.pl:2386", r"^CITE W-PROC-4 also\[0\]: tests/helper/run\.pl:2386 is no range of "
                                                         r"the item's src for tests/helper/run\.pl ")):
             with self.subTest(name=name):
                 self.reset()

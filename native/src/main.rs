@@ -1,6 +1,6 @@
 //! store: the native helper (helper port, R0b skeleton).
 //!
-//! argv dispatch over the 47 subcommands of tests/contract/cli.json (`hook` included), the
+//! argv dispatch over the 48 subcommands of tests/contract/cli.json (`hook` included), the
 //! test-mode `__test` surface (testcmd.rs), and the hook-mode guard (exit.rs). The order follows
 //! plugin/helper/main.pl:
 //! 1. umask 077 (unix).
@@ -52,6 +52,10 @@ pub struct Sub {
 }
 
 pub const SUBCOMMANDS: &[Sub] = &[
+    Sub {
+        name: "auto",
+        run: None,
+    },
     Sub {
         name: "begin",
         run: None,

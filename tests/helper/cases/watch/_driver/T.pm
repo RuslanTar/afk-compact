@@ -36,7 +36,8 @@ sub prompt {
 sub continue_row {
     my ($t, %o) = @_;
     return { type => 'user', _base($t, %o), origin => { kind => 'plugin', name => ($o{name} // $BRAND) },
-             message => { role => 'user', content => "Note from the user's $BRAND plugin: CANARY-TEXT-continue" } };
+             message => { role => 'user', content => "The $BRAND plugin sent a message:\nNote from the user's $BRAND plugin: CANARY-TEXT-continue"
+                          . (defined $o{op} ? " [$o{op}]\n\nCANARY-TEXT-block [c-00000000]" : '') } };
 }
 sub assistant_text {
     my ($t, %o) = @_;

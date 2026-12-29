@@ -634,12 +634,237 @@
    ]
   },
   {
+   "name": "AT-S-02 a pause with a resume time says when it ends by itself",
+   "now": "2026-10-21T14:31:00+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/auto.json",
+     "json": {
+      "v": 2,
+      "rev": 1,
+      "gen": 0,
+      "op": {
+       "id": "p-0a0b0c0d",
+       "kind": "resume",
+       "after": "pause",
+       "gen": 0,
+       "state": "pending",
+       "due": 1792584340000,
+       "seen": 1792584340000,
+       "left": null,
+       "retry": 0,
+       "token": null,
+       "by": null,
+       "at": null,
+       "of": null,
+       "early": 0,
+       "asks": 0
+      },
+      "halt": {
+       "reason": "cap",
+       "since": 0,
+       "spent": 0,
+       "held": 0,
+       "cycle": 0
+      },
+      "nonok": 0,
+      "refills": [],
+      "noted": 0,
+      "sends": [
+       {
+        "id": "c-1",
+        "kind": "continue",
+        "at": 1792581600000,
+        "day": 0,
+        "open": 0
+       },
+       {
+        "id": "d-1",
+        "kind": "digest",
+        "at": 1792579200000,
+        "day": 0,
+        "open": 0
+       },
+       {
+        "id": "h-1",
+        "kind": "handoff",
+        "at": 1792581900000,
+        "day": 0,
+        "open": 0
+       },
+       {
+        "id": "c-0",
+        "kind": "continue",
+        "at": 1792578000000,
+        "day": 0,
+        "open": 0
+       }
+      ],
+      "floor": 0,
+      "acted": 0,
+      "actor": null,
+      "procs": [],
+      "turn": null,
+      "lost": 0
+     },
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^halt: on \\(cap\\), resumes by itself about 15:05 · continues this hour: 2 of "
+    ]
+   }
+  },
+  {
+   "name": "AT-S-02 a resume time on a later day names the day",
+   "now": "2026-10-21T14:31:00+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/auto.json",
+     "json": {
+      "v": 2,
+      "rev": 1,
+      "gen": 0,
+      "op": {
+       "id": "p-0a0b0c0d",
+       "kind": "resume",
+       "after": "pause",
+       "gen": 0,
+       "state": "pending",
+       "due": 1792649520000,
+       "seen": 1792649520000,
+       "left": null,
+       "retry": 0,
+       "token": null,
+       "by": null,
+       "at": null,
+       "of": null,
+       "early": 0,
+       "asks": 0
+      },
+      "halt": {
+       "reason": "thrash",
+       "since": 0,
+       "spent": 0,
+       "held": 0,
+       "cycle": 0
+      },
+      "nonok": 0,
+      "refills": [],
+      "noted": 0,
+      "sends": [],
+      "floor": 0,
+      "acted": 0,
+      "actor": null,
+      "procs": [],
+      "turn": null,
+      "lost": 0
+     },
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^halt: on \\(thrash\\), resumes by itself about 2026-10-22 09:12 · continues this hour: "
+    ]
+   }
+  },
+  {
+   "name": "AT-S-02 a resume time that has passed is not shown",
+   "now": "2026-10-21T14:31:00+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/auto.json",
+     "json": {
+      "v": 2,
+      "rev": 1,
+      "gen": 0,
+      "op": {
+       "id": "p-0a0b0c0d",
+       "kind": "resume",
+       "after": "pause",
+       "gen": 0,
+       "state": "pending",
+       "due": 1792580740000,
+       "seen": 1792580740000,
+       "left": null,
+       "retry": 0,
+       "token": null,
+       "by": null,
+       "at": null,
+       "of": null,
+       "early": 0,
+       "asks": 0
+      },
+      "halt": {
+       "reason": "cap",
+       "since": 0,
+       "spent": 0,
+       "held": 0,
+       "cycle": 0
+      },
+      "nonok": 0,
+      "refills": [],
+      "noted": 0,
+      "sends": [],
+      "floor": 0,
+      "acted": 0,
+      "actor": null,
+      "procs": [],
+      "turn": null,
+      "lost": 0
+     },
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^halt: on \\(cap\\) · continues this hour: "
+    ]
+   }
+  },
+  {
    "name": "AT-S-02 status after the halt ends",
    "now": "2026-10-21T14:31:00+03:00",
    "setup": [
     {
-     "write": "$WATCH/$SID/halt.json",
-     "text": "{\"active\":false,\"reason\":null,\"since\":\"2026-10-21T14:30:50+03:00\"}\n",
+     "write": "$WATCH/$SID/auto.json",
+     "json": {
+      "v": 2,
+      "rev": 1,
+      "gen": 0,
+      "op": null,
+      "halt": null,
+      "nonok": 0,
+      "refills": [],
+      "noted": 0,
+      "sends": [],
+      "floor": 0,
+      "acted": 0,
+      "actor": null,
+      "procs": [],
+      "turn": null,
+      "lost": 0
+     },
      "mode": "0600"
     }
    ],
@@ -652,6 +877,28 @@
     "exit": 0,
     "stdout_has": [
      "^halt: off · continues this hour: "
+    ]
+   }
+  },
+  {
+   "name": "AT-S-02 a record that is cut: how many went out is not known",
+   "now": "2026-10-21T14:31:00+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/auto.json",
+     "text": "{\"v\":2,\"gen\":9,",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^halt: off · continues this hour: unknown of "
     ]
    }
   }

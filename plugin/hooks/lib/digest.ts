@@ -14,12 +14,14 @@
 // unblocked, the lane is read again at that turn's end (`laneTurnEnd`); finished or hard-blocked
 // now gets one digest turn too (`submitResultDigest`), or the person's return gets it.
 import type { Deps, IdleLane } from './deps'
-import { submitPending, submitSettled } from './deps'
-import { contStamps } from './cont'
+import { continuesLastHour } from './cont'
+import type { Auto } from './gate'
+import { ask, release, reserve, sinceNow, submitAuto } from './gate'
 import { claimBy } from './helper'
 import type { LaneResult } from './lane'
 import { DIGEST_END_RE, OFF_LINE_END_RE, digestLine, laneBasis, laneOf, resultDigestLine, runningUnits, showsDigest } from './lane'
 import { helperMissing, log, stamp } from './log'
+import { passive, step } from './record'
 import { claimedElsewhere, logLane, logOutcome } from './resume'
 
 /** The digest turn waits this long after the compaction (the hook returns first; a person may type). */
@@ -53,7 +55,8 @@ export async function armDigest(d: Deps, sid: string, nonce: string): Promise<vo
  * runs or a prompt is entering (that turn gets the block), halt mode is on, the session is
  * headless, auto-continue is off (`max_auto_continues_per_hour` 0) or at its hourly cap (the digest
  * turn counts against it, as a continue does). The block rides along under the `prompt.submit`
- * claim; a block another channel claimed first keeps that channel.
+ * claim; a block another channel claimed first keeps that channel. When a dialog, a draft or the
+ * session's record stops the submit, the block waits for the next turn all the same.
  */
 export async function submitDigest(d: Deps, sid: string, nonce: string): Promise<void> {
   const s = d.state
@@ -61,61 +64,91 @@ export async function submitDigest(d: Deps, sid: string, nonce: string): Promise
   if (!pend || pend.nonce !== nonce || pend.sid !== sid) return row(d, sid, nonce, 'unknown', 'skipped:taken')
   const lane = pend.lane?.lane ?? 'working'
   if (d.cfg.idle_digest !== 'submit') return row(d, sid, nonce, lane, `skipped:${d.cfg.idle_digest}`)
-  const g = await canSubmit(d, sid)
+  const g = await canSubmit(d, sid, 'd-' + nonce)
   if (typeof g === 'string') return row(d, sid, nonce, lane, g)
-  const c = await claimBy(d, sid, nonce, 'prompt.submit')
-  if (c.result === 'failed') await helperMissing(d, sid, 'claim')
-  s.pending = undefined
-  if (c.result === 'TAKEN') {
+  // The block is claimed only once the digest has its place: one that has none leaves it alone.
+  let claimed = false
+  let elsewhere = false
+  const went = await send(d, g, async () => {
+    const c = await claimBy(d, sid, nonce, 'prompt.submit')
+    if (c.result === 'failed') await helperMissing(d, sid, 'claim')
+    claimed = c.result === 'CLAIMED'
+    elsewhere = c.result === 'TAKEN'
+    if (s.pending === pend) s.pending = undefined
+    return elsewhere ? undefined : `${digestLine(d.name)} [d-${nonce}]\n\n${pend.block}`
+  })
+  if (elsewhere) {
     await row(d, sid, nonce, lane, 'skipped:claimed')
     await logOutcome(d, sid, nonce, pend.outcome, await claimedElsewhere(d, pend))
     return
   }
-  const submitted = await send(d, sid, digestLine(d.name) + '\n\n' + pend.block, g)
-  await row(d, sid, nonce, lane, submitted ? 'submitted' : 'skipped:submit-failed')
-  if (submitted) {
-    if (pend.lane !== undefined) await logLane(d, sid, nonce, pend.args.lane, pend.lane, 'submit', await runningUnits(d, pend.remeasure, new Set()))
-    if (s.idleLane && s.idleLane.nonce === nonce) {
-      s.idleLane.shown = lane
-      if (showsDigest(lane)) s.idleLane.digested = true
-    }
+  if (went !== 'submitted') {
+    // Held up or refused: the block waits for the person all the same.
+    await row(d, sid, nonce, lane, went === 'held' ? 'skipped:busy' : 'skipped:submit-failed')
+    if (g.session === s.auto.session && (s.pending === undefined || s.pending === pend)) {
+      if (claimed) pend.heldClaim = true
+      s.pending = pend
+      // prompt.context may have been read already.
+      d.invalidateContext()
+    } else await logOutcome(d, sid, nonce, pend.outcome, 'dropped:session-end')
+    return
+  }
+  await row(d, sid, nonce, lane, 'submitted')
+  if (pend.lane !== undefined) await logLane(d, sid, nonce, pend.args.lane, pend.lane, 'submit', await runningUnits(d, pend.remeasure, new Set()))
+  if (s.idleLane && s.idleLane.nonce === nonce) {
+    s.idleLane.shown = lane
+    if (showsDigest(lane)) s.idleLane.digested = true
   }
   pend.outcome.halt = s.halt.active
-  await logOutcome(d, sid, nonce, pend.outcome, submitted ? 'delivered:prompt.submit' : 'undelivered')
+  await logOutcome(d, sid, nonce, pend.outcome, 'delivered:prompt.submit')
 }
 
 /**
  * Whether a digest turn may be submitted now: the `digest_submit` result that says why not (the
  * session changed, a turn runs or a prompt is entering, halt mode, a headless session,
- * auto-continue off or at its hourly cap), else the continue stamps it counts against.
+ * auto-continue off or at its hourly cap), else the submit it asks for.
  */
-async function canSubmit(d: Deps, sid: string): Promise<string | { stamps: number[]; now: number }> {
+async function canSubmit(d: Deps, sid: string, key: string): Promise<string | Auto> {
   const s = d.state
+  const auto: Auto = { ...sinceNow(s), sid, key, kind: 'digest', after: undefined }
   if ((await d.sessionId()) !== sid) return 'skipped:session-changed'
-  if (s.mainTurnRunning || s.foreignPrompts > 0 || s.busy || s.handoffTurn !== undefined || s.ourSubmitPending) return 'skipped:busy'
+  if (s.mainTurnRunning || s.foreignPrompts > 0 || s.busy || s.handoffTurn !== undefined || s.ourSubmitPending || passive(s)) return 'skipped:busy'
   if (s.halt.active) return 'skipped:halt'
   if (s.headless) return 'skipped:headless'
   const max = d.cfg.max_auto_continues_per_hour
-  const now = await d.now()
-  const stamps = await contStamps(d, sid, now)
   if (max === 0) return 'skipped:disabled'
-  if (stamps.length >= max) return 'skipped:cap'
-  return { stamps, now }
+  if (((await continuesLastHour(d)) ?? max) >= max) return 'skipped:cap'
+  return auto
 }
 
-/** Submits a digest turn's text (counted against the hourly continue cap); false when the submit failed. */
-async function send(d: Deps, sid: string, text: string, g: { stamps: number[]; now: number }): Promise<boolean> {
+/**
+ * Submits a digest turn's text behind the record and the gate every automatic submit has (gate.ts),
+ * counted against the hourly cap. `held`: nothing went out. It is no work, so it is not asked again
+ * and a full hour starts no pause: the person is there, or their return gets the block. `make` gives
+ * the text once the digest has its place, or nothing when there is none to send after all.
+ */
+async function send(d: Deps, a: Auto, make: () => Promise<string | undefined>): Promise<'submitted' | 'failed' | 'held'> {
   const s = d.state
-  g.stamps.push(g.now)
-  await d.storeSet(`cont:${sid}`, g.stamps)
-  submitPending(s, text)
+  if (s.auto.flight !== undefined || (await ask(d, a)) !== 'go') return 'held'
+  s.auto.flight = a.key
   try {
-    await d.submit(text)
-    return true
-  } catch {
-    submitSettled(s)
-    return false
+    const place = await reserve(d, a)
+    if (typeof place === 'string') return drop(d, a)
+    const text = await make()
+    if (text === undefined) {
+      await release(d, a, place.token, true)
+      return 'held'
+    }
+    const r = await submitAuto(d, a, place.token, text)
+    return r === 'submitted' || r === 'failed' ? r : drop(d, a)
+  } finally {
+    s.auto.flight = undefined
   }
+}
+
+async function drop(d: Deps, a: Auto): Promise<'held'> {
+  if (d.state.auto.rec.op?.id === a.key) await step(d, a.sid, 'settle', () => ({ id: a.key }))
+  return 'held'
 }
 
 /**
@@ -185,10 +218,11 @@ export async function submitResultDigest(d: Deps, sid: string, nonce: string): P
   // The git facts are the stored measure's (no helper call here): the Basis says when it was taken.
   // Stamped before `canSubmit`, so the zone lookup's file check does not widen its gap to `send`.
   const asOf = l.measuredAt !== undefined ? (await stamp(d, l.measuredAt, false)).slice(11, 16) : undefined
-  const g = await canSubmit(d, sid)
+  const g = await canSubmit(d, sid, 'e-' + nonce)
   if (typeof g === 'string') return row(d, sid, nonce, lane, g)
-  const submitted = await send(d, sid, resultDigestLine(d.name, r.lane, laneBasis(l.facts, r.running, l.remeasure, asOf)), g)
-  await row(d, sid, nonce, lane, submitted ? 'submitted' : 'skipped:submit-failed')
+  const went = await send(d, g, async () => resultDigestLine(d.name, r.lane, laneBasis(l.facts, r.running, l.remeasure, asOf)))
+  const submitted = went === 'submitted'
+  await row(d, sid, nonce, lane, submitted ? 'submitted' : went === 'held' ? 'skipped:busy' : 'skipped:submit-failed')
   if (!submitted) return
   l.shown = lane
   l.digested = true

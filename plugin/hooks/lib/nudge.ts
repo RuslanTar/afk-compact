@@ -14,6 +14,8 @@ import { logPaths } from './helper'
 import { escalate, log, makeRow } from './log'
 import { drawNonce } from './nonce'
 import { byteLength } from './normalize'
+import { CONT_IDLE_CALLS, tellOfTurn } from './pause'
+import { passive } from './record'
 
 export const ASK_TOOL = 'AskUserQuestion'
 
@@ -26,7 +28,10 @@ export function formatTokens(n: number): string {
 export async function nudgeText(d: Deps, sid: string): Promise<string | undefined> {
   const s = d.state
   // A headless session gets no nudge: no plugin compaction can follow it there.
-  if (s.nudgedThisTurn || s.headless) return undefined
+  // Nor one that the person used elsewhere last: what follows a nudge happens there alone.
+  if (s.nudgedThisTurn || s.headless || passive(s)) return undefined
+  // Nor a continue's turn before it did any work: it starts no compaction (boundary.ts).
+  if (s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS) return undefined
   const eff = await effective(d, sid)
   if (eff.disabled) return undefined
   let tokens: number | undefined
@@ -41,9 +46,17 @@ export async function nudgeText(d: Deps, sid: string): Promise<string | undefine
   // A last cycle gets `[halt]` with its reason, and the handoff-turn sentence
   // only when that turn can run, so the nudge never promises a resume or a turn that won't come.
   const last = await lastCycleOf(d, sid)
+  if (passive(s)) {
+    // The person went on elsewhere meanwhile.
+    s.nudgedThisTurn = false
+    s.resumeAfter = false
+    return undefined
+  }
   s.lastCycle = last
+  if (last === null) tellOfTurn(d, { note: 1 })
   const tags: Tag[] = last === null ? ['continue'] : ['halt']
-  if (last !== null && (await handoffPossible(d, sid))) tags.push('halt-handoff')
+  // A pause has one last cycle: a later one gets no handoff turn (cont.ts lastCycleEnd).
+  if (last !== null && s.auto.rec.halt?.cycle !== 1 && (await handoffPossible(d, sid))) tags.push('halt-handoff')
   const runtime: Runtime = { tokens: formatTokens(tokens) }
   if (last !== null) runtime.halt_reason = HALT_REASON_TEXT[last]
   // `[queue]` whenever `queue_cmd` is set (no I/O here); the nonce it names is the one this

@@ -2234,12 +2234,12 @@ class PlantedWritersRoots(unittest.TestCase):
         ent = {x["id"]: x for x in doc["entries"]}
         good = json.loads(json.dumps(doc))
         del doc["roots"]["perl_inc_out"]
-        ent["perl_inc_out"]["src"] = "plugin/helper/main.pl:176"
+        ent["perl_inc_out"]["src"] = "plugin/helper/main.pl:178"
         ent["perl_inc_out"]["writers"] = ["hook Notification" if w == "hook <other event>" else w
                                           for w in ent["perl_inc_out"]["writers"]]
         self.put(doc)
         self.fails(r"(?m)^ROOT MISSING perl_inc_out: this tool finds it, tests/contract/files\.json does not describe it$",
-                   r"(?m)^STALE SRC entry perl_inc_out: plugin/helper/main\.pl:176 does not hold \"open\(my \$fh, '>>', \$g\)\"$",
+                   r"(?m)^STALE SRC entry perl_inc_out: plugin/helper/main\.pl:178 does not hold \"open\(my \$fh, '>>', \$g\)\"$",
                    r"(?m)^ENTRY entry perl_inc_out: writers 'hook Notification' is not a subcommand of ")
         g = {x["id"]: x for x in good["entries"]}
         g["perl_inc_out"]["writers"].remove(CF.OTHER_EVENT)

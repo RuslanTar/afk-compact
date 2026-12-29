@@ -5,6 +5,7 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { assemble, hasTag } from '../../hooks/lib/assemble'
 import { rulingsMainTokens } from '../../hooks/lib/compact'
+import { continueLine } from '../../hooks/lib/cont'
 import { storeWord } from '../../hooks/lib/deps'
 import { maxCalls, submitText } from '../../hooks/lib/handoff-turn'
 import { HOME, SID_A, T0, World, markerNonce } from './harness.test'
@@ -16,7 +17,7 @@ const PUBLISHED = HOME + '/.claude/handoffs/r/LAB-42/2026-10-21_14-09-00_5e55a00
 const SHOWN = '~/.claude/handoffs/r/LAB-42/2026-10-21_14-09-00_5e55a001_handoff.md'
 
 const preText = (w: World): string | undefined =>
-  submitText(w.name, 'precompact', { max_calls: String(maxCalls()), store: storeWord(w.root, w.name) ?? '' })
+  `${submitText(w.name, 'precompact', { max_calls: String(maxCalls()), store: storeWord(w.root, w.name) ?? '' })} [${w.lastHt() ?? ''}]`
 
 /** A main turn with no tool call that ends `answer` at `tokens` (not nudged). */
 async function eligibleEnd($: Engine, w: World, answer = 'Done with that step.', tokens = 410000): Promise<void> {
@@ -36,7 +37,7 @@ async function quiet($: Engine, w: World): Promise<void> {
 
 const skips = (w: World) => w.rowsOf('handoff_skipped').map(r => [r.why, r.reason])
 
-test('AT-PC-01: model: a turn ends answer at 410K → one [submit-pre]+[submit] submit after the delay, ht reason precompact, no compaction before it; published → one compaction with [handoff], no continue, no toast', { options: MODEL }, async ($, on) => {
+test('AT-PC-01: model: a turn ends answer at 410K → one [submit-pre]+[submit] submit after the delay, ht reason precompact, no compaction before it; published → one compaction with [handoff], then one continue, no toast', { options: MODEL }, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   await eligibleEnd($, w)
@@ -58,6 +59,7 @@ test('AT-PC-01: model: a turn ends answer at 410K → one [submit-pre]+[submit] 
   expect(w.rowsOf('handoff_turn_start').map(r => [r.ht, r.reason])).toEqual([[ht, 'precompact']])
   w.publish(ht, PUBLISHED)
   w.tokens = 450000
+  await w.tool($)
   await w.turnEnd($, 'Handoff written.')
   await w.advance(499)
   expect(w.compacts.length).toBe(0)
@@ -69,18 +71,20 @@ test('AT-PC-01: model: a turn ends answer at 410K → one [submit-pre]+[submit] 
   const text = assemble(w.name, 'handoff-instructions', ['handoff'], { nonce: w.flag(d, '--nonce') ?? '', handoff_path: SHOWN, measured_at: '', ...rulingsMainTokens(true) })
   if (text.includes(SHOWN)) expect(w.compacts[0]?.instructions).toContain(SHOWN)
   await w.advance(60000)
-  expect(w.submits.length).toBe(1)
+  expect(w.submits.length).toBe(2)
+  expect(w.submits[1]).toContain(continueLine(w.name))
   expect(w.toasts.filter(t => t.includes('handoff'))).toEqual([])
   expect(w.rowsOf('handoff_turn_end').map(r => [r.handoff_turn, r.reason, r.compaction])).toEqual([['published', 'precompact', true]])
 })
 
-test('AT-PC-01 (end): not published → the normal compaction with the full text (no [handoff]); no continue', { options: MODEL }, async ($, on) => {
+test('AT-PC-01 (end): not published → the normal compaction with the full text (no [handoff]), then the continue', { options: MODEL }, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   await eligibleEnd($, w)
   if (!PRE) return
   await w.advance(2000)
   await w.turnStart($, '')
+  await w.tool($)
   await w.turnEnd($, 'LINT stop.')
   await w.advance(500)
   expect(w.compacts.length).toBe(1)
@@ -88,7 +92,7 @@ test('AT-PC-01 (end): not published → the normal compaction with the full text
   expect(w.flag(d, '--tags')?.split(',') ?? []).not.toContain('handoff')
   expect(markerNonce(w, w.compacts[0]?.instructions)).toBe(w.flag(d, '--nonce'))
   await w.advance(60000)
-  expect(w.submits.length).toBe(1)
+  expect(w.submits.length).toBe(2)
 })
 
 test('AT-PC-02 (a): the turn ends on a question → asks-user, then the normal compaction with the full text', { options: MODEL }, async ($, on) => {
@@ -106,7 +110,7 @@ test('AT-PC-02 (b): a handoff turn in the last 60 min → cap (first slot only),
   await eligibleEnd($, w)
   await w.advance(2000)
   expect(skips(w)).toEqual([['cap', 'precompact']])
-  expect([w.compacts.length, w.submits.length]).toEqual([1, 0])
+  expect([w.compacts.length, w.submits.length, w.rowsOf('continue').length]).toEqual([1, 1, 1])
 })
 
 test('AT-PC-02 (d): H < 20K → headroom, then the normal compaction', { options: MODEL }, async ($, on) => {
@@ -115,7 +119,7 @@ test('AT-PC-02 (d): H < 20K → headroom, then the normal compaction', { options
   await eligibleEnd($, w, 'Done.', 745000)
   await w.advance(2000)
   expect(skips(w)).toEqual([['headroom', 'precompact']])
-  expect([w.compacts.length, w.submits.length]).toEqual([1, 0])
+  expect([w.compacts.length, w.submits.length, w.rowsOf('continue').length]).toEqual([1, 1, 1])
 })
 
 test('AT-PC-02 (c): an aborted pre-compaction turn compacts nothing; the next eligible turn end before a compaction → again, then the normal compaction', { options: MODEL }, async ($, on) => {
@@ -132,13 +136,15 @@ test('AT-PC-02 (c): an aborted pre-compaction turn compacts nothing; the next el
   await eligibleEnd($, w)
   await w.advance(2000)
   expect(skips(w)).toEqual([['again', 'precompact']])
-  expect([w.compacts.length, w.submits.length]).toEqual([1, 1])
+  expect([w.compacts.length, w.submits.length, w.rowsOf('continue').length]).toEqual([1, 2, 1])
   // After that compaction, and once the hourly slot is free, a new eligible turn end gets its
   // pre-compaction turn again.
   await w.advance(61 * 60000)
+  await w.turnStart($, w.submits[1])
+  await w.turnEnd($)
   await eligibleEnd($, w)
   await w.advance(2000)
-  expect(w.submits.length).toBe(2)
+  expect(w.submits[2]).toBe(preText(w))
 })
 
 test('AT-PC-03: model, a user turn.start during the delay: no submit, no compaction; handoff_skipped why=user-turn', { options: MODEL }, async ($, on) => {
@@ -153,12 +159,12 @@ test('AT-PC-03: model, a user turn.start during the delay: no submit, no compact
   expect([w.compacts.length, w.submits.length]).toEqual([0, 0])
 })
 
-test('AT-PC-04 (false): as built: no submit, the normal compaction at boundary_delay_ms', { options: { precompact_turn: 'false' } }, async ($, on) => {
+test('AT-PC-04 (false): as built: no handoff turn, the normal compaction at boundary_delay_ms, then the continue', { options: { precompact_turn: 'false' } }, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   await eligibleEnd($, w)
   await w.advance(2000)
-  expect([w.compacts.length, w.submits.length, w.rowsOf('handoff_skipped').length]).toEqual([1, 0, 0])
+  expect([w.compacts.length, w.submits.length, w.rowsOf('continue').length, w.rowsOf('handoff_skipped').length]).toEqual([1, 1, 1, 0])
   expect(w.rowsOf('config_invalid').length).toBe(0)
 })
 

@@ -106,6 +106,7 @@ import { agentIds, notifiedTasks } from './lane'
 import type { LimitNote, UsageFields } from './limits'
 import { judge, limitCtx, noteOf, readingsNow, tierFields } from './limits'
 import { log } from './log'
+import { passive } from './record'
 
 /** The next ping, after the start of the last cache-refreshing request (a share of the cache hour, test-seam-scaled). */
 export const KEEP_WARM_PING_MS = 50 * 60000
@@ -418,6 +419,8 @@ async function blocked(d: Deps, kw: KeepWarm, now: number): Promise<Block | Wait
   const env = await d.idleEnv()
   const scale = scaleOf(env)
   if (d.cfg.keep_warm_hours <= 0 || s.headless) return { why: 'off', handover: true }
+  // The person used another process last (record.ts): nothing goes on here.
+  if (passive(s)) return { why: 'other-place', handover: false }
   if ((await d.sessionId()) !== kw.sid) return { why: 'session-changed', handover: false }
   if ((await compactedSince(d, kw.sid, kw.start)) !== undefined) return { why: 'compacted', handover: false }
   if (now - kw.warm > KEEP_WARM_LATEST_MS * scale) return { why: 'missed', handover: false }

@@ -14,6 +14,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Changed
 
+- After every planned compaction the session now goes on by itself with one automatic continue; it stopped until you wrote something. None is sent when the work is done, when only your answer is missing, or after you wrote. Each counts toward `max_auto_continues_per_hour`.
+- A pause after the hourly limit of continues, two failed summaries or a compaction loop now ends by itself after 15 minutes, 1 hour or 4 hours, at most three times in 24 hours in all; it stayed on until your next message.
+- An automatic continue now waits while the prompt box holds text or a question or permission dialog is open, and is dropped once you write, press Esc or leave with `/clear`. With one session open in two places, only the place you used last goes on by itself.
+- Opening the session in a second place while a turn runs in the first, or while a menu there holds a handoff prompt, now leaves that turn and its continue there.
+- A message you type into a running turn now decides whether the work goes on: a continue follows only when that turn's answer has the checkpoint block with a step that can start.
+- No automatic continue follows a turn that your prompt started and that made no tool call, such as an answer to "stop", unless its answer has that checkpoint block.
+- Every automatic continue now tells the model to stop in one line if your latest message asked it to stop or to wait, and to follow your message first if you wrote during the last turn.
+- An automatic prompt that the model answers without a tool call, a continue or the request for a handoff, is now the last one: no continue, resume or handoff turn follows by itself, unless a background result came in.
+- A checkpoint block with a step that can start now counts more than a question behind it.
+- A waiting continue or pause now outlasts a plugin reload, and the continue after a planned compaction also comes when the plugin reloads or Claude Code ends during it.
+- No automatic continue or handoff prompt is sent twice. When it is unclear whether one went in, the work waits for you or for the end of that Claude Code process.
+- Compaction summaries now ask what each open step waits for: a job, you, or nothing (`waits: none`). A question to you no longer stops the other steps.
+- With a question to you open, only fixed forms of the summary hold a step back: `waits: you` or `waits: job`, `ask user:` at its start, the `Gate:` line, a blocked status that names it, or a first verb that acts on others, such as `push`. Any other step goes on.
+- Such a first verb holds nothing when the step names an approval (`under U-2`) that the summary lists as standing or not yet used.
+- A continue that did almost no work, at most three tool calls, no longer leads to a nudge or another compaction of the plugin's.
+- One line in the conversation now says why automatic work paused and when it resumes, and `/afk-compact:status` shows the time too. The toast after a handoff only says where the handoff was saved.
 - A summary that comes back without the plugin's marker is no longer saved as text, because it can list all your messages; you get a pointer to Claude Code's transcript instead. Copies already saved stay as they are.
 - `/afk-compact:status` and `/afk-compact:resume` name pointers and the transcript that has the full summary, and the line after a compaction says `pointer saved`.
 - On context windows between about 329K and 750K the planned compaction and the nudge now come later: 100,000 and 52,000 tokens below Claude Code's own compaction point, at most at your settings. On a 400K window that is 267K and 315K. Smaller windows still get neither.
@@ -25,6 +41,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Fixed
 
+- Sessions no longer ask you to write something only to make the work go on, for example as a blocker in a handoff report. They ask only for what the work needs from you.
+- When the compaction after a handoff turn fails, or Claude Code compacts during that turn, the session now goes on with the work; it stopped until your next message.
+- When Claude Code compacts by itself in the middle of a turn that was told the work goes on, the session now goes on after that turn; it stopped until your next message.
+- A background result that arrives during a handoff turn is now acted on by the next automatic continue; it was only noted in the handoff.
+- A closing question in bold, quotes or brackets, or with options after it, as a list or as `**Yes** or **No**`, now counts as a question to you, so the plugin does not go on over it.
+- A pause for bad summaries or a loop no longer carries over into the new conversation after `/clear`.
+- `/clear` right after a compaction no longer brings the line about that compaction, or a false `copy NOT saved`, into the new conversation.
 - The plugin now reads the context window again after a compaction, a model change or `/autocompact`, and when Claude Code reports another one; it went by the window at its start for the whole session.
 - Where Claude Code does not report its compaction window, the plugin now also follows the size that `/autocompact` saved for the current model; it saw only the setting for all models.
 - `/afk-compact:status` no longer says `triggers: off` after you turned `triggers` on again in the same session.
