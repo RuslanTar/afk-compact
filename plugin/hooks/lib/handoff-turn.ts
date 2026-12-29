@@ -341,7 +341,12 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
   // open there), then the prompt box and the dialogs here.
   const id = opened
   const ok = await step(d, sid, 'authorise', () => ({ id, kind: 'handoff', gen: s.auto.gen, why: h.reason }))
-  if (await otherSession(opened)) return true
+  // From its yes on the record takes the prompt for one that Claude Code may hold: it is told when none was given.
+  const unused = async (r: true | 'held'): Promise<true | 'held'> => {
+    if (ok === undefined || ok.r === 'ok') await tellSent(d, sid, id, false)
+    return r
+  }
+  if (await otherSession(opened)) return unused(true)
   // The prompt box last: what is typed while another answer is awaited counts.
   const draft = await d.promptDraft()
   if (cancelled() || ok?.r === 'stale' || ok?.r === 'taken' || passive(s) || !still(s, since)) {
@@ -352,11 +357,11 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
       shadowPluginSide(d, h, 'cancelled')
       await skipped(d, sid, 'user-turn', opened, h.reason)
     }
-    return true
+    return unused(true)
   }
   if (ok?.r !== 'ok' || personAtWork(s, draft)) {
     await handoffTurnClose(d, sid, opened, 'cancelled')
-    return cancelled() ? true : 'held'
+    return unused(cancelled() ? true : 'held')
   }
   // No await between the check above and the submit call: a user turn that started meanwhile wins.
   // The shadow forks start here, not awaited, from the same prefix as this turn.

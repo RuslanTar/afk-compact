@@ -1502,3 +1502,26 @@ test('a message starts its turn while a second one is refused by a hook, at ever
     expect([n, a.turn?.text, s.rec().procs[0]?.turn, s.broken]).toEqual([n, 'next step please', 1, []])
   }
 })
+
+for (const what of ['a draft typed right after the record\'s yes', 'the record\'s yes that nobody hears'] as const) {
+  test(`the handoff prompt before a compaction is not given to Claude Code (${what}): it goes out a minute later, and the continue after it`, async () => {
+    const s = sim({})
+    const a = await one(s)
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    let once = true
+    if (what.startsWith('a draft')) s.at = (_, name) => {
+      if (name !== 'helper auto authorise answer' || !once) return
+      once = false
+      s.type(a, 'half a thought')
+    }
+    else s.fails = verb => (verb === 'authorise' ? 'mute' : undefined)
+    void s.endTurn(a, 'Done with that step.', 410000)
+    await s.advance(5000)
+    expect(s.sends.length).toBe(0)
+    s.type(a, '')
+    s.fails = () => undefined
+    await works(s, a, HOUR)
+    expect([s.sends.map(x => x.kind), s.compacts.length, s.broken]).toEqual([['handoff', 'continue'], 1, []])
+  })
+}

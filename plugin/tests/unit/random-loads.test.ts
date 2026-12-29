@@ -89,6 +89,8 @@ function event(s: Sim, d: Dice, p: Proc): string {
       void s.prompt(p, 'result ' + String(s.seq), 'task-notification')
       return 'result'
     case 6:
+      // (Nor does it hear under which id the next conversation has what is typed in that moment.)
+      if (p.leaving) return ''
       s.type(p, 'half a thought')
       return 'draft'
     case 7:
