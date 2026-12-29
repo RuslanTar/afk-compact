@@ -1829,3 +1829,48 @@ test('the person leaves with /clear at every step of a load\'s start: the sessio
   }
   expect(wrong).toEqual([])
 })
+
+test('Esc in the handoff turn before a compaction, and the plugin reloads at every step after it: nothing goes on once the record has the Esc', async () => {
+  const wrong: unknown[] = []
+  for (let n = 0; ; n++) {
+    const s = sim({})
+    const a = await one(s)
+    await turn(s, a, 410000)
+    await s.advance(5000)
+    expect([a.turn?.own, s.rec().turn?.kind]).toEqual([true, 'handoff'])
+    void s.endTurn(a, '', a.tokens, 'aborted')
+    let ran = 0
+    while (ran < n && (await s.step())) ran++
+    if (ran < n) break
+    const told = s.rec().acted === T0 ? false : s.acts.some(x => x.how === 'Esc' && x.told !== undefined)
+    s.reload(a)
+    await s.advance(3 * HOUR)
+    if ((told && s.conts().length > 0) || s.broken.length > 0) wrong.push([n, s.conts().length, s.broken])
+  }
+  expect(wrong).toEqual([])
+})
+
+test('the helper gives no answer at the end of a turn that starts a pause, and "stop" comes at every step of that end: the pause does not resume over it', async () => {
+  const wrong: unknown[] = []
+  for (let n = 0; ; n++) {
+    const s = sim()
+    const a = await one(s)
+    s.w.setAuto({ refills: [{ turns: 1, refilled: 1 }, { turns: 0, refilled: null }] })
+    void s.prompt(a, 'result', 'task-notification')
+    await s.settle()
+    await calls(s, a, 1)
+    s.w.helperDown = true
+    void s.endTurn(a, 'Handled it.', 410000)
+    let ran = 0
+    while (ran < n && (await s.step())) ran++
+    if (ran < n) break
+    void s.prompt(a, 'stop')
+    await s.settle()
+    s.w.helperDown = false
+    await s.advance(2 * MIN)
+    void s.endTurn(a, 'Stopped.', 410000)
+    await s.advance(24 * HOUR)
+    if (s.conts().length > 0 || s.broken.length > 0) wrong.push([n, s.rec().halt?.reason, s.conts().length, s.broken])
+  }
+  expect(wrong).toEqual([])
+})

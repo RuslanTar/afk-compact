@@ -924,7 +924,12 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
     r.turn = null
     const handoff = t?.kind === 'handoff'
     if (o.answer && !handoff) r.noted = 0
-    const goes = t !== null && ((handoff && r.noted > r.acted) || ((t.note === 1 || (handoff && t.why === 'precompact')) && (!(t.led || o.led) || o.closes === 1)))
+    const led = t?.led === 1 || o.led === 1
+    if (led && !o.closes && !r.noted && r.halt && r.op?.kind === 'resume' && r.op.state !== 'sending') {
+      r.op = null
+      r.halt.held = 1
+    }
+    const goes = t !== null && ((handoff && r.noted > r.acted) || ((t.note === 1 || (handoff && t.why === 'precompact')) && (!led || o.closes === 1)))
     if (goes && o.answer && o.gen === r.gen && !r.halt && !r.op && o.max > 0) {
       r.op = newOp(r, o, { kind: 'continue', id: 'o-' + o.rnd, after: 'handoff', due: now + 600000, left: o.left, early: 1 })
     }
@@ -1104,6 +1109,7 @@ function interrupt(r: Rec, o: AutoEnv, me: Who, p: Seat | undefined, mine: boole
     used(p, at)
     if (past) return { r: 'late' }
     if (!mine) r.turn = null
+    if (r.turn && !message) r.turn.led = 1
     if (o.runs) {
       const t = runs(r)
       t.led = 1

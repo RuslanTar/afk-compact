@@ -82,7 +82,7 @@ export type Proc = {
   tools: Promise<unknown>
   /** A message joined the last turn, or it was a person's with no tool call, or Esc ended it (but for a handoff turn of the plugin's after it), and it did not close on a checkpoint with work: none follows. */
   led: boolean
-  /** After a reload the plugin here takes the running turn for one that a message joined: the record had not heard of that one's end. */
+  /** After a reload the plugin here takes the running turn for one that the person led: the record had not heard of that one's end. */
   taken?: boolean
 }
 type Call = { load: Load; name: string; go: () => void }
@@ -542,6 +542,7 @@ export class Sim {
   reload(p: Proc): void {
     const told = this.rec(p.sid).procs.filter(x => x.pid === String(p.pid))
     // An act the record had not heard of goes with the load.
+    if (this.acts.some(x => x.p === p && x.how === 'Esc' && x.told === undefined)) p.led = false
     this.acts = this.acts.filter(x => x.p !== p || x.told !== undefined || x.how === 'opening')
     // A record that was cut since has forgotten this process: it takes the reload for an opening.
     if (!told.some(x => x.opened)) this.acts.push({ p, sid: p.sid, how: 'opening', at: this.t, seq: this.seq, told: undefined })
@@ -549,8 +550,8 @@ export class Sim {
     const rec = this.rec(p.sid)
     const mine = rec.actor?.pid === String(p.pid) && p.turn?.cut !== true
     if (p.turn) p.turn.joined = p.turn.joined === true && mine && this.acts.some(x => x.p === p && x.how === 'message' && x.seq > (p.turn?.at ?? 0) && x.told !== undefined)
-    // Nor that the turn which a message joined has ended, when the helper gave no answer to that: the one that ends next is taken for it.
-    p.taken = mine && p.deaf.size > 0 && rec.turn?.led === 1
+    // Nor that a turn of theirs, or one that a message joined, has ended, when the helper gave no answer to that: the one that ends next is taken for it.
+    p.taken = mine && p.deaf.size > 0 && (rec.turn?.led === 1 || (rec.turn?.kind === 'person' && rec.turn.calls === null))
     // Nor of that turn, or of the prompts behind it, what the record has not: a person's turn, a message into it.
     if (p.turn) p.turn.bare &&= mine && rec.turn?.kind === 'person'
     p.turnStart = this.seq

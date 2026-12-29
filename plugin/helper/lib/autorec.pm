@@ -29,7 +29,7 @@ package autorec;
 #             its reason), person or other; calls: 4 once it made that many tool calls, 1 once a person's
 #             made its first, else null; note:
 #             it was told that the plugin goes on with the work; id: Claude Code's name of it; led: a person's
-#             message joined it, or the turn that this handoff turn follows, so the work goes on after it only
+#             message joined it, or the turn that this handoff turn follows, or their Esc ended it, so the work goes on after it only
 #             if it closes on the checkpoint block
 #   halt      the pause: {reason, since, spent, held, cycle}. spent: the day's resumes are used up;
 #             held: nothing resumes it (a person stopped that, or led the turn before it and no background result was noted since; or automatic submits are off); cycle: its last cycle's handoff turn has run
@@ -237,7 +237,13 @@ sub apply {
         $r->{turn} = undef;
         my $handoff = $t && $t->{kind} eq 'handoff' ? 1 : 0;
         $r->{noted} = 0 if $o->{answer} && !$handoff;
-        my $goes = $t && (($handoff && $r->{noted} > $r->{acted}) || (($t->{note} || ($handoff && ($t->{why} // '') eq 'precompact')) && (!($t->{led} || $o->{led}) || $o->{closes}))) ? 1 : 0;
+        my $led = $t && $t->{led} || $o->{led} ? 1 : 0;
+        if ($led && !$o->{closes} && !$r->{noted} && $r->{halt} && $r->{op} && $r->{op}{kind} eq 'resume' && $r->{op}{state} ne 'sending') {
+            # The pause was told after the person's act, though it began before it: nothing resumes over them.
+            cancel($r);
+            $r->{halt}{held} = 1;
+        }
+        my $goes = $t && (($handoff && $r->{noted} > $r->{acted}) || (($t->{note} || ($handoff && ($t->{why} // '') eq 'precompact')) && (!$led || $o->{closes}))) ? 1 : 0;
         $r->{op} = newop($r, $o, kind => 'continue', id => "o-$o->{rnd}", after => 'handoff', due => $now + $EARLY, left => $o->{left}, early => 1)
             if $goes && $o->{answer} && $o->{gen} == $r->{gen} && !$r->{halt} && !$r->{op} && $o->{max} > 0;
         return { r => 'ok', turn => $t, %more };
@@ -451,6 +457,8 @@ sub interrupt {
         # They opened the session elsewhere since: what waited is void all the same, but that place acts.
         return { r => 'late' } if $late;
         $r->{turn} = undef unless $mine;
+        # Their Esc ends the running turn: should a reload come before its end is told, nothing goes on after it.
+        $r->{turn}{led} = 1 if $r->{turn} && $o->{how} eq 'esc';
         if ($o->{runs}) {
             # It joined the running turn: they lead it from here on.
             runs($r)->{led} = 1;

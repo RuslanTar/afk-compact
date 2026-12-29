@@ -396,6 +396,11 @@ SCRIPTS = [
      ("turn", 1, 10, {"kind": "handoff", "why": "precompact", "turn": "t2", "led": 1}), ends(1, closes=0), ("interrupt", 1, 10, {"how": "message", "at": "now", "runs": 1}), ("turn", 1, 10, {"note": 1}), ends(1, closes=1), ("settle", 1, 10, {"id": "op"}),
      ("turn", 1, M, {"kind": "handoff", "why": "precompact", "turn": "t3"}), ("interrupt", 1, 10, {"how": "message", "at": "now", "runs": 1}), ends(1, closes=0),
      ("turn", 1, M, {"kind": "handoff", "why": "idle", "turn": "t4", "led": 1}), ("evidence", 1, 10, {"gen": "gen", "noted": 1}), ends(1, closes=0)],
+    # Their Esc in a handoff turn, whose end the record hears of from the next load; a pause that is told after a message, though it
+    # began before it: neither goes on over them, but a result that was noted does.
+    [("open", 0, 0, {}), ("turn", 0, M, {"kind": "handoff", "why": "precompact", "turn": "t1"}), ("interrupt", 0, 10, {"how": "esc", "at": "now"}), ("open", 1, 10, {}), ends(1, closes=0),
+     ("interrupt", 1, M, {"how": "message", "at": "now"}), ("pause", 1, 10, {"reason": "thrash", "gen": "gen", "left": None}), ("turn", 1, 10, {"kind": "person", "why": None, "turn": "t2"}), ends(1, closes=1), ends(1, closes=0, led=1),
+     ("lift", 1, 10, {"at": "now"}), ("pause", 1, 10, {"reason": "thrash", "gen": "gen", "left": None}), ("turn", 1, 10, {"kind": "handoff", "why": "thrash", "turn": "t3", "led": 1}), ("evidence", 1, 10, {"gen": "gen", "noted": 1}), ends(1, closes=0, led=1)],
     # A pause that has no resume, since the person led the turn before it: a result noted in it brings one, but not after their Esc,
     # nor once the day's are used up.
     [("open", 0, 0, {}), ("interrupt", 0, 10, {"how": "message", "at": "now"}), ("pause", 0, 10, {"reason": "cap", "gen": "gen", "left": None, "max": 0}), ("evidence", 0, 10, {"gen": "gen", "noted": 1, "max": 0}),
