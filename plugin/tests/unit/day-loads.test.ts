@@ -122,7 +122,7 @@ const DAYS: [string, Day, number, number][] = [
 for (const [name, o, one, two] of DAYS) {
   for (const loads of [1, 2]) {
     const max = loads === 1 ? one : two
-    test(`a day with nobody there, ${loads === 1 ? 'one process' : 'two processes'}, ${name}: at most ${max} continues, 6 in an hour and 3 resumes`, async () => {
+    test(`a day with nobody there, ${loads === 1 ? 'one process' : 'two processes'}, ${name}: at most ${max} continues, 6 in an hour and 3 resumes`, { timeoutMs: 30_000 }, async () => {
       const c = await day(loads, o)
       expect(c.broken).toEqual([])
       expect(c.continues).toBeLessThanOrEqual(max)

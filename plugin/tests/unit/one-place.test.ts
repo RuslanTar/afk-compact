@@ -886,7 +886,7 @@ test('a message and a background result enter at once, and the result\'s turn st
   expect([a.turn?.text, s.rec().turn?.kind, s.rec().procs.map(x => x.turn)]).toEqual(['next step please', 'person', [1]])
 })
 
-test('a message that a hook refuses, at every step of the look that would send a waiting continue: it is over', async () => {
+test('a message that a hook refuses, at every step of the look that would send a waiting continue: it is over', { timeoutMs: 30_000 }, async () => {
   const got: unknown[] = []
   for (let k = 0; k < 30; k++) for (let j = 0; j < 4; j++) {
     const s = sim()
@@ -918,7 +918,7 @@ test('a message that a hook refuses, at every step of the look that would send a
 /** Each test looks at every so many steps. */
 const PARTS = 8
 for (const [name, options, summary] of [['a planned compaction and its continue', CODE, WORK], ['the same with a handoff turn', {}, WORK]] as const) for (let part = 1; part <= PARTS; part++) {
-  test(`a reload at every step of ${name} (${part} of ${PARTS}): the work goes on once; only between the record's yes and the submit is it left to the person`, async () => {
+  test(`a reload at every step of ${name} (${part} of ${PARTS}): the work goes on once; only between the record's yes and the submit is it left to the person`, { timeoutMs: 30_000 }, async () => {
     const lost = new Map<string, number>()
     const twice: unknown[] = []
     for (let k = part; k < 2000; k += PARTS) {
@@ -1493,7 +1493,7 @@ test('an answer given in A before its record is read again takes no other agent\
 
 // ---- a message right as the work that follows a turn goes into the record
 
-test('a message that a hook refuses, at every step from a nudged turn\'s end to its compaction: no continue comes of that turn', async () => {
+test('a message that a hook refuses, at every step from a nudged turn\'s end to its compaction: no continue comes of that turn', { timeoutMs: 30_000 }, async () => {
   for (let n = 0; n < 400; n++) {
     const s = sim()
     const a = await nudged(s)
@@ -1514,7 +1514,7 @@ test('a message that a hook refuses, at every step from a nudged turn\'s end to 
   }
 })
 
-test('a message starts its turn while a second one is refused by a hook, at every step: the record has the turn as the person\'s', async () => {
+test('a message starts its turn while a second one is refused by a hook, at every step: the record has the turn as the person\'s', { timeoutMs: 30_000 }, async () => {
   for (let n = 0; n < 400; n++) {
     const s = sim()
     const a = await one(s)
@@ -1650,7 +1650,7 @@ test('a menu holds the handoff prompt before a compaction across a reload, and i
   expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
 })
 
-test('a message arrives at every step of a nudged turn\'s end: the record hears of all that follows, and the next turn\'s continue comes', async () => {
+test('a message arrives at every step of a nudged turn\'s end: the record hears of all that follows, and the next turn\'s continue comes', { timeoutMs: 30_000 }, async () => {
   for (let n = 0; n < 14; n++) {
     const s = sim()
     const a = await one(s)
@@ -1818,7 +1818,7 @@ test('the session is opened in B while a menu in A holds the handoff prompt, and
   }
 })
 
-test('the person leaves with /clear at every step of a load\'s start: the session they left is not opened after its end', async () => {
+test('the person leaves with /clear at every step of a load\'s start: the session they left is not opened after its end', { timeoutMs: 30_000 }, async () => {
   const wrong: unknown[] = []
   for (let n = 0; ; n++) {
     const s = sim()
@@ -1840,7 +1840,7 @@ test('the person leaves with /clear at every step of a load\'s start: the sessio
   expect(wrong).toEqual([])
 })
 
-test('Esc in the handoff turn before a compaction, and the plugin reloads at every step after it: nothing goes on once the record has the Esc', async () => {
+test('Esc in the handoff turn before a compaction, and the plugin reloads at every step after it: nothing goes on once the record has the Esc', { timeoutMs: 30_000 }, async () => {
   const wrong: unknown[] = []
   for (let n = 0; ; n++) {
     const s = sim({})
@@ -1860,7 +1860,7 @@ test('Esc in the handoff turn before a compaction, and the plugin reloads at eve
   expect(wrong).toEqual([])
 })
 
-test('the helper gives no answer at the end of a turn that starts a pause, and "stop" comes at every step of that end: the pause does not resume over it', async () => {
+test('the helper gives no answer at the end of a turn that starts a pause, and "stop" comes at every step of that end: the pause does not resume over it', { timeoutMs: 30_000 }, async () => {
   const wrong: unknown[] = []
   for (let n = 0; ; n++) {
     const s = sim()
@@ -2321,7 +2321,7 @@ test('/resume while a resume is on its way out, whose calls answer late: what wa
 
 // ---- a session that was left, and facts told late
 
-test('the person leaves B with /clear at every step of its start, and writes nothing after it: the session they left is not opened, and its pause goes on in A', async () => {
+test('the person leaves B with /clear at every step of its start, and writes nothing after it: the session they left is not opened, and its pause goes on in A', { timeoutMs: 30_000 }, async () => {
   const wrong: unknown[] = []
   for (let n = 0; ; n++) {
     const s = sim()

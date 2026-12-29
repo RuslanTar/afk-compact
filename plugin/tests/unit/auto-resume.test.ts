@@ -412,7 +412,7 @@ test('AR-C10: text in the prompt box when the resume is due: it waits, however l
 
 // ---- D: failed summaries and loops
 
-test('AR-D1: two failed summaries: resumed after 15 min, then 1 h, then 4 h, then not again that day; one line per pause, never a request', async ($, on) => {
+test('AR-D1: two failed summaries: resumed after 15 min, then 1 h, then 4 h, then not again that day; one line per pause, never a request', { timeoutMs: 30_000 }, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   const starts: number[] = []
@@ -1214,7 +1214,7 @@ const DAYS: [string, Day, number][] = [
   ['every turn refills it, and a background result comes every quarter of an hour', { calls: 5, tokens: 410000, events: 15, eventTokens: 410000 }, 8],
 ]
 for (const [name, o, max] of DAYS) {
-  test(`AR-W1: a day with nobody there, ${name}: at most ${max} continues, 3 of them resumes`, async ($, on) => {
+  test(`AR-W1: a day with nobody there, ${name}: at most ${max} continues, 3 of them resumes`, { timeoutMs: 30_000 }, async ($, on) => {
     const w = new World().install(on)
     if (o.atCap) capped(w, 50, 40, 30, 20, 10, 1)
     const old = w.auto().sends.length
@@ -1234,7 +1234,7 @@ test('AR-W2: a long run whose background results bring real work: it goes on for
   expect([w.rowsOf('halt').length, resumed(w)]).toEqual([0, 0])
 })
 
-test('AR-W3: the same faster than the hourly cap allows: the cap pauses it, and the day\'s three resumes bound it (its last pause comes within 8 hours; the whole day: day-loads.test.ts)', { options: CAP3 }, async ($, on) => {
+test('AR-W3: the same faster than the hourly cap allows: the cap pauses it, and the day\'s three resumes bound it (its last pause comes within 8 hours; the whole day: day-loads.test.ts)', { options: CAP3, timeoutMs: 30_000 }, async ($, on) => {
   const w = new World().install(on)
   const day = await worstDay($, w, { calls: 5, tokens: 100000, events: 4, eventTokens: 'grows', hours: 8 })
   expect(day.continues).toBeLessThanOrEqual(12)

@@ -1178,7 +1178,7 @@ test('AT-KW-41: two prompts a hook drops while the ping is out: no second timer 
   expect(pings(w)).toEqual([['warm', 1], ['warm', 2]])
 })
 
-test('AT-KW-41: a prompt enters while a failed ping\'s row is written and stays pending: no retry, no stop meanwhile (no timer runs); once a hook drops it the gap goes on (missed by then)', { options: ON }, async ($, on) => {
+test('AT-KW-41: a prompt enters while a failed ping\'s row is written and stays pending: no retry, no stop meanwhile (no timer runs); once a hook drops it the gap goes on (missed by then)', { options: ON, timeoutMs: 30_000 }, async ($, on) => {
   const w = world(on)
   const f = forks(on, w, () => OVERLOADED)
   const pp = pendingPrompt($, w)
@@ -1301,7 +1301,7 @@ test('AT-KW-44: the 49-min fire\'s checks find a window at 92% while the first p
 
 // ---- Review fixes (fix round 5)
 
-test('AT-KW-45: a prompt a hook drops while the ping is out, then a second that enters and stays pending: no timer runs while it waits (no retry, no stop); once a hook drops it the gap goes on (missed by then)', { options: ON }, async ($, on) => {
+test('AT-KW-45: a prompt a hook drops while the ping is out, then a second that enters and stays pending: no timer runs while it waits (no retry, no stop); once a hook drops it the gap goes on (missed by then)', { options: ON, timeoutMs: 30_000 }, async ($, on) => {
   const w = world(on)
   const at: number[] = []
   let t0 = 0

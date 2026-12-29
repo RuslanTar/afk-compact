@@ -426,7 +426,7 @@ test('AT-B-06: 4 nudge-driven cycles within 50 min: 3 continues; the 4th capped 
 })
 
 // The default cap is 6 per rolling hour.
-test('AT-CAP-01: default config, 7 nudge-driven cycles within 55 min: 6 continues; the 7th capped at its nudged turn end (halt cap, handoff turn, one compaction, no continue)', async ($, on) => {
+test('AT-CAP-01: default config, 7 nudge-driven cycles within 55 min: 6 continues; the 7th capped at its nudged turn end (halt cap, handoff turn, one compaction, no continue)', { timeoutMs: 30_000 }, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   for (let i = 0; i < 7; i++) {

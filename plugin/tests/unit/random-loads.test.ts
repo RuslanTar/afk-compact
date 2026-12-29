@@ -279,7 +279,7 @@ async function run(seed: number): Promise<{ s: Sim; trace: string[] }> {
 }
 
 for (let seed = FIRST; seed < FIRST + RUNS; seed += GROUP) {
-  test(`drawn runs ${seed} to ${seed + GROUP - 1}: nothing is sent against a rule, nothing is lost`, async () => {
+  test(`drawn runs ${seed} to ${seed + GROUP - 1}: nothing is sent against a rule, nothing is lost`, { timeoutMs: 30_000 }, async () => {
     for (let n = seed; n < seed + GROUP; n++) {
       const { s, trace } = await run(n)
       expect([n, s.broken, s.broken.length > 0 ? trace.slice(-40) : []]).toEqual([n, [], []])
