@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - After every planned compaction the session now goes on by itself with one automatic continue; it stopped until you wrote something. None is sent when the work is done, when only your answer is missing, or after you wrote. Each counts toward `max_auto_continues_per_hour`.
 - A pause after the hourly limit of continues, two failed summaries or a compaction loop now ends by itself after 15 minutes, 1 hour or 4 hours, at most three times in 24 hours in all; it stayed on until your next message.
-- An automatic continue now waits while the prompt box holds text or a question or permission dialog is open, and is dropped once you write, press Esc or leave with `/clear`, in any process on the session. These processes share one hourly limit, and only one sends a continue.
+- An automatic continue now waits while the prompt box holds text or a question or permission dialog is open, and is dropped once you write, press Esc or leave with `/clear`. Two processes on one session share one record of what waits and what was sent.
 - A waiting continue or pause now outlasts a plugin reload, and the continue after a planned compaction also comes when the plugin reloads or Claude Code ends during it. The limits page lists what the checks cannot cover, such as a prompt held behind an open menu.
 - Compaction summaries now ask what each open step waits for: a job, you, or nothing (`waits: none`). A question to you no longer stops the steps marked `waits: none`; an unmarked step after a waiting one counts as waiting too.
 - A continue that did almost no work, at most three tool calls, no longer leads to a nudge or another compaction of the plugin's.
