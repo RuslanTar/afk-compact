@@ -16,8 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - No automatic continue follows a turn that your prompt started and that made no tool call, such as an answer to "stop", unless it closes on that checkpoint block.
 - A waiting continue or pause now outlasts a plugin reload, and the continue after a planned compaction also comes when the plugin reloads or Claude Code ends during it.
 - No automatic continue or handoff prompt is sent twice. When it is unclear whether one went in, the work waits for you or for the end of that Claude Code process.
-- Compaction summaries now ask what each open step waits for: a job, you, or nothing (`waits: none`). A question to you no longer stops the steps marked `waits: none`; an unmarked step after a waiting one counts as waiting too.
-- `waits: none` opens no gate: a step that needs your approval or answer, or acts on others, such as a push, still waits for you.
+- Compaction summaries now ask what each open step waits for: a job, you, or nothing (`waits: none`). A question to you no longer stops the other steps.
+- With a question to you open, only fixed forms of the summary hold a step back: `waits: you` or `waits: job`, `ask user:` at its start, the `Gate:` line, a blocked status that names it, or a first verb that acts on others, such as `push`. Any other step goes on.
 - A continue that did almost no work, at most three tool calls, no longer leads to a nudge or another compaction of the plugin's.
 - One line in the conversation now says why automatic work paused and when it resumes, and `/afk-compact:status` shows the time too. The toast after a handoff only says where the handoff was saved.
 
