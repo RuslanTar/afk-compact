@@ -376,6 +376,13 @@ sub _step_words {
             $not, q{\b(?:needs?|needing|requir(?:es?|ed|ing)|await(?:s|ing)?|wait(?:s|ing)? (?:on|for)|pending|subject to|after|once|upon|until|ask(?:s|ing)? for|get|request(?:s|ing)?)\s+(?:(?!no\b|not\b|any\b)[\w'-]+\s+){0,4}?}, $say, '\b', $end,
             '|', $not, '\b', $say, q{\s+(?:(?:is|was|still|explicitly)\s+)*(?:required|needed|pending|missing|outstanding|first)\b},
             q{|\b(?:once|if|when|until|after|unless)\s+(?:[\w'-]+\s+){0,3}?approve[ds]\b|\b(?:must|has to|have to)\s+(?:first\s+)?approve\b}),
+        # lane.ts `awaitsAnswer`: the person's answer in the step's own words; a fact it checks before is none.
+        yes => $re->(q{\b(?:if|once|when|on|unless)\s+(?:(?:the\s+)?(?:(?:user|owner)'s\s+|your\s+)?(?:answer|reply)\s+is\s+|(?:it|that|this)\s+(?:is|was)\s+)?(?:an?\s+)?["']?(?:yes\b|(?:no|ok|okay)(?=["']?\s*(?:$|[:;,.)-]|then\b))|(?:confirmed|agreed|accepted|wanted|desired)\b(?!\s+(?:by|in|with|from|as|that)\s+(?!(?:you|the\s+(?:user|owner))\b)))}),
+        fact => $re->(q{\b(?:check|verif|test|whether|compar|see if|look|search|inspect|grep|count|is there|does)}),
+        person_says => $re->(
+            q{\b(?:if|once|when|after|as soon as|unless|until|provided|assuming)\s+(?:you(?:'ve|'re)?\s+(?:(?:have|has|had|do|does|are|is|also|explicitly|first|then|still|would)\s+)*(?:confirm|approv|agree|accept|decid|answer|repl(?:y|ied)|respond|sign(?:ed)? off|say|said|give|gave|allow|permit|authori[sz]|choos|chose|pick|want|like|prefer|wish|ok\b|okay|fine|happy|tell|told|ask|order|request|let)},
+            q{|the\s+(?:user|owner|person)(?:'s)?\s+(?:(?:have|has|had|do|does|are|is|also|explicitly|first|then|still|would)\s+)*(?:confirm|approv|agree|accept|decid|answer|repl(?:y|ie)|respond|sign(?:s|ed)? off|sa(?:ys?|id) (?:yes|so|go|ok)|g(?:ive|ave)\w* (?:the|an?|their) (?:ok|go|yes|word|nod|approval|green)|wants?\b|allow|permit|authori[sz]|ok'?s))},
+            q{|\b(?:after|on|upon|pending|once|until|following)\s+(?:(?:your|(?:the\s+)?(?:user|owner)(?:'s)?)\s+(?:(?:explicit|final|next|own|clear)\s+)?(?:word|yes|nod|say-so|signal|answer|reply|response|decision|choice|verdict|feedback)|(?:(?:your|(?:the\s+)?(?:user|owner)(?:'s)?|explicit)\s+)?confirmation(?!\s+that\b))\b}, $end),
         local => $re->("^(?:$local|$local_cmd)", q{(?![\w-])}),
         local_cmd => $re->('^', $local_cmd, q{(?![\w-])}),
         known => $re->(q{^(?:re-?)?(?:append|appl|us|insert|replac|load|download|dump|print|past|combin|concat|sort|group|rank|number|annotat|highlight|fill|rework|shorten|trim|tighten|polish|wrap|get|bump|try|tri|scan|quer|select|sampl|estimat|calculat|comput|tabulat|plot|render|draw|transcrib|paraphras|proofread|evaluat|assess|audit|diagnos|figur|decid|choos|pick|clarif|learn|touch|mov|pars|adapt|align|tun|validat|assert|prov|demonstrat|finaliz|begin|keep|leav|ask|fold|answer|merg|rout|reword|spell|quot|cit|sum|total|return|work|sketch|say|acknowledg|not)(?:e|ed|es|s|y|ies|ying|[a-z]?ing)?(?![\w-])}),
@@ -510,7 +517,14 @@ sub _needs_person {
     my ($item, $rows) = @_;
     my $t = _plain_step($item);
     return 0 if _covered($t, $rows);
-    return _acts_on_others($t, command => $item =~ /^$JS_SPACE*(?:[0-9]+\.$JS_SPACE+)?[*_]*`/ ? 1 : 0) || $t =~ _step_words()->{say_needed} ? 1 : 0;
+    return _acts_on_others($t, command => $item =~ /^$JS_SPACE*(?:[0-9]+\.$JS_SPACE+)?[*_]*`/ ? 1 : 0) || $t =~ _step_words()->{say_needed} || _awaits_answer($t) ? 1 : 0;
+}
+
+sub _awaits_answer {
+    my ($t) = @_;
+    my $w = _step_words();
+    return 1 if $t =~ $w->{person_says};
+    return $t =~ $w->{yes} && substr($t, 0, $-[0]) !~ $w->{fact} ? 1 : 0;
 }
 
 # lane.ts `covered`: the text names a recorded approval (`under U-2`), and each one it names is in $rows.

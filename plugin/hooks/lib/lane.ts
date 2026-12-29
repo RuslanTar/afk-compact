@@ -272,6 +272,21 @@ const SAY_NEEDED_RE = new RegExp(
   `${NOT}\\b(?:needs?|needing|requir(?:es?|ed|ing)|await(?:s|ing)?|wait(?:s|ing)? (?:on|for)|pending|subject to|after|once|upon|until|ask(?:s|ing)? for|get|request(?:s|ing)?)\\s+(?:(?!no\\b|not\\b|any\\b)[\\w'-]+\\s+){0,4}?${SAY}\\b${NOUN_END}` +
   `|${NOT}\\b${SAY}\\s+(?:(?:is|was|still|explicitly)\\s+)*(?:required|needed|pending|missing|outstanding|first)\\b` +
   `|\\b(?:once|if|when|until|after|unless)\\s+(?:[\\w'-]+\\s+){0,3}?approve[ds]\\b|\\b(?:must|has to|have to)\\s+(?:first\\s+)?approve\\b`, 'i')
+/**
+ * The step waits for the person's answer by its own words: `if yes`, `once you confirm`, `on your word`.
+ * A condition on a fact is none (`if the tests pass`, `check whether it exists; if yes, …`: `FACT_RE`
+ * before it).
+ */
+const YES_RE = new RegExp(String.raw`\b(?:if|once|when|on|unless)\s+(?:(?:the\s+)?(?:(?:user|owner)'s\s+|your\s+)?(?:answer|reply)\s+is\s+|(?:it|that|this)\s+(?:is|was)\s+)?(?:an?\s+)?["']?(?:yes\b|(?:no|ok|okay)(?=["']?\s*(?:$|[:;,.)-]|then\b))|(?:confirmed|agreed|accepted|wanted|desired)\b(?!\s+(?:by|in|with|from|as|that)\s+(?!(?:you|the\s+(?:user|owner))\b)))`, 'i')
+const FACT_RE = new RegExp(String.raw`\b(?:check|verif|test|whether|compar|see if|look|search|inspect|grep|count|is there|does)`, 'i')
+const PERSON_SAYS_RE = new RegExp(
+  String.raw`\b(?:if|once|when|after|as soon as|unless|until|provided|assuming)\s+(?:you(?:'ve|'re)?\s+(?:(?:have|has|had|do|does|are|is|also|explicitly|first|then|still|would)\s+)*(?:confirm|approv|agree|accept|decid|answer|repl(?:y|ied)|respond|sign(?:ed)? off|say|said|give|gave|allow|permit|authori[sz]|choos|chose|pick|want|like|prefer|wish|ok\b|okay|fine|happy|tell|told|ask|order|request|let)` +
+  String.raw`|the\s+(?:user|owner|person)(?:'s)?\s+(?:(?:have|has|had|do|does|are|is|also|explicitly|first|then|still|would)\s+)*(?:confirm|approv|agree|accept|decid|answer|repl(?:y|ie)|respond|sign(?:s|ed)? off|sa(?:ys?|id) (?:yes|so|go|ok)|g(?:ive|ave)\w* (?:the|an?|their) (?:ok|go|yes|word|nod|approval|green)|wants?\b|allow|permit|authori[sz]|ok'?s))` +
+  String.raw`|\b(?:after|on|upon|pending|once|until|following)\s+(?:(?:your|(?:the\s+)?(?:user|owner)(?:'s)?)\s+(?:(?:explicit|final|next|own|clear)\s+)?(?:word|yes|nod|say-so|signal|answer|reply|response|decision|choice|verdict|feedback)|(?:(?:your|(?:the\s+)?(?:user|owner)(?:'s)?|explicit)\s+)?confirmation(?!\s+that\b))\b` + NOUN_END, 'i')
+function awaitsAnswer(t: string): boolean {
+  const yes = YES_RE.exec(t)
+  return PERSON_SAYS_RE.test(t) || (yes !== null && !FACT_RE.test(t.slice(0, yes.index)))
+}
 /** Verbs that open a clause of local work; the acts named after one are its object (`test the deploy`). */
 const LOCAL = '(?:re-?)?(?:read|writ|draft|fix|add|implement|refactor|document|describ|test|check|verif|review|inspect|investigat|analy[sz]|compar|updat|edit|chang|adjust|extend|renam|clean|tid|format|lint|debug|trac|profil|measur|benchmark|count|list|find|search|look|collect|gather|not|record|log|summari[sz]|explain|plan|design|sketch|outlin|study|research|explor|build|compil|install|generat|mock|stub|simulat|reproduc|bisect|rebas|commit|stag|stash|fetch|pull|diff|sav|copy|stor|pars|handl|support|cover|correct|improv|resolv|simplif|optimi[sz]|split|extract|convert|port|mention|translat|remov|delet|wait|watch|monitor|poll|track|see|report|tell|show|answer|reply)(?:e|ed|es|s|y|ies|ying|ing|ting|ning)?'
 /** Commands that change nothing outside this machine. */
@@ -412,13 +427,13 @@ function actsOnOthers(t: string, { gate = false, command = false } = {}): boolea
 
 /**
  * The step needs the person whatever its wait mark says: it names an approval it needs, asks
- * someone, or acts on others; not when it names a recorded approval that covers it (`under U-2`,
+ * someone, waits for an answer (`awaitsAnswer`), or acts on others; not when it names a recorded approval that covers it (`under U-2`,
  * the form's way; `rows` holds the U-n the summary lists and does not call used up or superseded).
  */
 function needsPerson(item: string, rows: ReadonlySet<string>): boolean {
   const t = plainStep(item)
   if (covered(t, rows)) return false
-  return actsOnOthers(t, { command: /^\s*(?:\d+\.\s+)?[*_]*`/.test(item) }) || SAY_NEEDED_RE.test(t)
+  return actsOnOthers(t, { command: /^\s*(?:\d+\.\s+)?[*_]*`/.test(item) }) || SAY_NEEDED_RE.test(t) || awaitsAnswer(t)
 }
 
 /** The text names a recorded approval (`under U-2`), and each one it names is in `rows`. */

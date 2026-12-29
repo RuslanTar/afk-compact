@@ -1723,6 +1723,17 @@ const MARKED_NONE = [
   'read how the deploy script merges the pushed files · waits: none',
   'write the notes, do not push · waits: none',
   'append the counts to NOTES.md without publishing · waits: none',
+  // A condition on a fact, not on an answer.
+  'if the tests pass, append part 5 · waits: none',
+  'append part 5 if the file exists · waits: none',
+  'Check whether part 6 exists; if yes, append it · waits: none',
+  'if no file exists, write one · waits: none',
+  'once the build finishes, read the log · waits: none',
+  'if confirmed by the checksum, append part 5 · waits: none',
+  'when you read part 5, note the counts · waits: none',
+  'append part 5 after confirmation that the tests pass · waits: none',
+  'run the tests; if OK, append part 5 · waits: none',
+  'write the text the user sees when the page loads · waits: none',
 ]
 /** A mark opens no gate, and a step that acts on others needs more than the mark. Helper case AD-11 reads this list too. */
 const MARKED_NONE_HELD = [
@@ -1742,6 +1753,22 @@ const MARKED_NONE_HELD = [
   'post the result in the channel · waits: none',
   'reply to the reviewer on !12 · waits: none',
   'update the MR text: `gh pr edit 12` · waits: none',
+  // The person's answer, in the step's own words.
+  'If yes: append part 5 and part 6 · waits: none',
+  'if approved, append part 5 · waits: none',
+  'Append part 5 once you confirm · waits: none',
+  'append part 5 after your go-ahead · waits: none',
+  'append part 5 on your word · waits: none',
+  'append part 6 (only if the user agrees) · waits: none',
+  'If the answer is yes, append part 5 · waits: none',
+  'if OK: append part 5 · waits: none',
+  'If confirmed, append part 6 · waits: none',
+  'Append part 6 when the user says yes · waits: none',
+  'append part 5 if you want it · waits: none',
+  "write the notes after the user's reply · waits: none",
+  'If no, keep the old header · waits: none',
+  'append part 5 upon confirmation · waits: none',
+  'If confirmed by you, append part 6 · waits: none',
 ]
 /**
  * Not a wait mark, so the step reads by its words (here free): no `·` or dash, another word, a
@@ -1949,6 +1976,9 @@ const LEFT_CASES: readonly LeftCase[] = [
   {"steps": ["read the log · waits: job · todo"], "step1": "read the log", "free": false, "user": false},
   {"steps": ["ask user: tag it · waits: you · todo", "write the notes · todo"], "step1": "ask user: tag it", "gate": "ask user: tag", "free": false, "user": true},
   {"steps": ["ask user: tag it · waits: you · todo", "write the notes · waits: none · todo"], "step1": "ask user: tag it", "gate": "ask user: tag", "free": true, "user": true},
+  // Seen live: the step hangs on the person's yes, though its verb is ordinary work.
+  {"text": "## Resume here\nStatus: hard-blocked\nStep 1: ask user: read part 5 and 6 now?\nGate: user\n## Next steps\n1. ask user: read part 5 and 6 now? · waits: you · todo\n2. If yes: append part 5 and part 6 · waits: none · todo\n", "free": false, "user": true},
+  {"text": "## Resume here\nStatus: hard-blocked\nStep 1: ask user: read part 5 and 6 now?\nGate: user\n## Next steps\n1. ask user: read part 5 and 6 now? · waits: you · todo\n2. If the tests pass: append part 7 · waits: none · todo\n", "free": true, "user": true},
   // The Gate line, the Status and the step itself each hold what `waits: none` calls free.
   {"status": "hard-blocked", "step1": "git push origin main", "gate": "owner approval required", "steps": ["git push origin main · waits: none · todo"], "free": false, "user": true},
   {"step1": "git push origin main", "gate": "owner approval required", "steps": ["git push origin main · todo"], "free": false},
