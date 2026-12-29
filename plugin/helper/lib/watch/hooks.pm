@@ -232,14 +232,18 @@ sub _detect {
 
 # printed_stamps(ctx) -> [the whole stamps the helper printed in this session for the model to copy]: `checked_at`
 # of each handoff stage of this very session (settings.json) and the times `begin` and `stamp` printed for it
-# later (stamps.log, `<ISO time>\t<stamp>`), in <root>/<repo>/<bucket>/.staging/<sid8>-<nonce>/. Only these files,
+# later (stamps.log, `<ISO time>\t<stamp>`), in <root>/<repo>/<bucket>/.staging/<sid8>-<nonce>/, and the session's own
+# stamps.log in its watch folder: what `measure`, the checkpoint and the resume block printed. Only these files,
 # which the helper writes itself; never the transcript or the summary.
 sub printed_stamps {
     my ($ctx) = @_;
     my ($root, $sid) = ($ctx->{root}, $ctx->{sid});
-    return [] unless defined $root && defined $sid && length $sid >= 8;
-    my $pre = lc(substr($sid, 0, 8)) . '-';
     my %t;
+    my $note = sub { for my $l (split /\n/, $_[0] // '') { my (undef, $shown) = split /\t/, $l, 2; $t{$shown} = 1 if defined $shown } };
+    my $own = watch::ctx::sid_dir($ctx);
+    $note->(watch::io::slurp("$own/stamps.log", 1 << 20)) if defined $own;
+    return [ sort keys %t ] unless defined $root && defined $sid && length $sid >= 8;
+    my $pre = lc(substr($sid, 0, 8)) . '-';
     for my $repo (grep { !/\A\./ } watch::io::list_dir($root)) {
         for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
             my $dir = "$root/$repo/$b/.staging";
@@ -247,8 +251,7 @@ sub printed_stamps {
                 my $s = watch::io::read_json_file("$dir/$e/settings.json");
                 next unless ref $s eq 'HASH' && defined $s->{session_id} && $s->{session_id} eq $sid;
                 $t{ $s->{checked_at} } = 1 if defined $s->{checked_at} && !ref $s->{checked_at};
-                my $log = watch::io::slurp("$dir/$e/stamps.log", 1 << 20) // '';
-                for my $l (split /\n/, $log) { my (undef, $shown) = split /\t/, $l, 2; $t{$shown} = 1 if defined $shown }
+                $note->(watch::io::slurp("$dir/$e/stamps.log", 1 << 20));
             }
         }
     }
@@ -317,6 +320,7 @@ sub post_compact {
         section_chars           => $m->{section_chars},
         elements                => $m->{elements},
         fabricated_check_tokens => $m->{fabricated_check_tokens},
+        untimed_check_marks     => $m->{untimed_check_marks},
         measured                => watch::ctx::B($measured),
         measured_stamp          => $stamps[0],
         ledger                  => $m->{ledger},

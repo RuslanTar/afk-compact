@@ -437,7 +437,7 @@
     {"at": "plugin/helper/lib/skills/util.pm:506", "has": ["unless $p =~ m{\\A/}"]},
     {"at": "plugin/helper/lib/util.pm:341", "has": ["if ($p !~ m{^/}) {"]},
     {"at": "plugin/helper/lib/sweep.pm:18,37", "has": ["$p =~ m{^/};"]},
-    {"at": "plugin/helper/lib/measure.pm:198-199", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "git::where($cwd"]},
+    {"at": "plugin/helper/lib/measure.pm:219-220", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "git::where($cwd"]},
     {"at": "plugin/helper/lib/git.pm:147,152", "has": ["util::posix_form($_)", "$top = $t if defined $t && $t =~ m{^/};"]},
     {"at": "plugin/helper/lib/settings.pm:936-937", "has": ["util::root_form(util::to_bytes($x))"]},
     {"at": "plugin/helper/lib/skills/wait.pm:139,150", "has": ["$W->{cond_res}{$kind}", "$W->{guard_res}"]}
@@ -458,7 +458,7 @@
     "rule": "this file's, not the base text's: the clause after the semicolon is the P-W3 answer; the rest is the base text's rule"
    },
    "also": [
-    "a Windows replay-perl run (run A, group R1: 276 records) showed today's Perl under Git Bash failing W-PATH-2 and W-PATH-3: absoluteness is a leading / in every Perl test (skills/util.pm:506 abs_path, util.pm:341 clean_path, settings.pm's repo_roots, sweep.pm:18 and :37, git::where's toplevel; W-PATH-3's today), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling. These are accepted Perl-on-Windows limits by decision: no Perl change (the Windows helper is the native one), the records are classed Perl on Windows, and w_path_3.jsonl holds the port's vectors for the same inputs; W-PATH-2 does not read MSYS /c/ spellings unless state an MSYS Perl helper wrote comes into scope. The same class held R5's 8 extra git calls: git::where dropped a C:/ toplevel, so measure asked git::where again (BASELINE's measure.pm:208 was those lines; measure.pm:198-199 at 0.1.18). Since 0.1.12 (cf10401f) both read drive forms: git.pm:147 passes git's toplevel through util::posix_form before the m{^/} test at :152, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:936-937)",
+    "a Windows replay-perl run (run A, group R1: 276 records) showed today's Perl under Git Bash failing W-PATH-2 and W-PATH-3: absoluteness is a leading / in every Perl test (skills/util.pm:506 abs_path, util.pm:341 clean_path, settings.pm's repo_roots, sweep.pm:18 and :37, git::where's toplevel; W-PATH-3's today), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling. These are accepted Perl-on-Windows limits by decision: no Perl change (the Windows helper is the native one), the records are classed Perl on Windows, and w_path_3.jsonl holds the port's vectors for the same inputs; W-PATH-2 does not read MSYS /c/ spellings unless state an MSYS Perl helper wrote comes into scope. The same class held R5's 8 extra git calls: git::where dropped a C:/ toplevel, so measure asked git::where again (BASELINE's measure.pm:229 was those lines; measure.pm:219-220 at 0.1.18). Since 0.1.12 (cf10401f) both read drive forms: git.pm:147 passes git's toplevel through util::posix_form before the m{^/} test at :152, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:936-937)",
     "the wait grammar (tests/contract/cli.json, wait.pm:139 and :150; FX-04) reads a drive path in every W-PATH-1 form: `X:` then `/` or `\\`, the verbatim `\\\\?\\X:` included (file:\\\\?\\C:\\x is a file condition, not a bad one), and a UNC path, which holds no colon, as any other path; one alternation and no lookahead, so the native helper reads it with a linear regex engine"
    ]
   },
@@ -480,7 +480,7 @@
      "has": ["return 0 unless defined $p && $p =~ m{^/};", "if (defined $t && $t =~ m{^/.+}) {", "return 0 unless defined $p && !ref $p && $p =~ m{^/};"]
     },
     {"at": "plugin/helper/lib/git.pm:152", "has": ["$top = $t if defined $t && $t =~ m{^/};"]},
-    {"at": "plugin/helper/lib/measure.pm:198-206", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "$wt //= git::where($cwd, $left->(2000))->{toplevel}"]},
+    {"at": "plugin/helper/lib/measure.pm:219-227", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "$wt //= git::where($cwd, $left->(2000))->{toplevel}"]},
     {"at": "plugin/helper/lib/git.pm:147", "has": ["util::posix_form($_)"]},
     {"at": "plugin/helper/lib/sweep.pm:16-44", "has": ["sub _temp_root"]},
     {"at": "plugin/helper/lib/skills/prune.pm:398", "has": ["sub _fold_os", "$^O eq 'darwin' || $^O eq 'msys' || $^O eq 'cygwin' || $^O eq 'MSWin32'"]},

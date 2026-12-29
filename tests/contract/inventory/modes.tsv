@@ -10,18 +10,18 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 mode calls and octal modes: 192
+#   S1 mode calls and octal modes: 193
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:umask|chmod|mkdir|sysopen|make_path|mkpath|chown|utime)\b|\b0[0-7]{3}\b|\b0o[0-7]{3,4}\b|\bS_I[RWX]\w+\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 192
+# Rows: 193
 site	sub	in	kind	modes	decision	code
 plugin/helper/cmd/hook.pl:336	on_SessionStart	code	-	0600		jsonc::encode_bytes(jsonc::obj(pid => $c->{pid}, pid_lstart => $c->{lstart}, source => $src, ts => util::iso(util::now()))) . "\n", 0600);
 plugin/helper/cmd/hook.pl:349	on_SessionStart	code	-	0600		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
 plugin/helper/cmd/hook.pl:410	session_compact	code	-	0600		next unless util::write_excl("$d/ss-seen/$c->{nonce}", '', 0600);
-plugin/helper/cmd/hook.pl:477	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
-plugin/helper/cmd/hook.pl:481	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/start-owed", "$at\n", 0600);
-plugin/helper/cmd/hook.pl:487	_rulings_mark	code	-	0600		at => $at)) . "\n", 0600);
-plugin/helper/cmd/hook.pl:491	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
-plugin/helper/cmd/hook.pl:1207	on_Stop	code	-	0600		eval { util::write_atomic("$d/last-stop", util::iso_ms(util::now()) . "\n", 0600) };
+plugin/helper/cmd/hook.pl:478	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
+plugin/helper/cmd/hook.pl:482	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/start-owed", "$at\n", 0600);
+plugin/helper/cmd/hook.pl:488	_rulings_mark	code	-	0600		at => $at)) . "\n", 0600);
+plugin/helper/cmd/hook.pl:492	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
+plugin/helper/cmd/hook.pl:1208	on_Stop	code	-	0600		eval { util::write_atomic("$d/last-stop", util::iso_ms(util::now()) . "\n", 0600) };
 plugin/helper/cmd/migrate.pl:103	_walk	code	-	0700,0600		my $mode = ($st[2] & 0700) || 0600;
 plugin/helper/cmd/queue.pl:18	-	string	-	-		our $SID = '00000000-0000-4000-8000-00000000c0de';
 plugin/helper/cmd/queue.pl:155	run	string	-	-		if (!-x _) { $say->('FAIL', 'program', "$show is not executable", 'chmod +x ' . _shq(util::text($cmd))); return $skip->('the program cannot run') }
@@ -32,7 +32,7 @@ plugin/helper/lib/cachestate.pm:113	_put	code	sysopen	-		sysopen(my $fh, $tmp, O
 plugin/helper/lib/cachestate.pm:117	_put	code	chmod	-		chmod $mode, $tmp;
 plugin/helper/lib/cachestate.pm:146	_update	code	-	0600		return _put($f, jsonc::encode_bytes($s) . "\n", 0600);
 plugin/helper/lib/cachestate.pm:338	keep_shim	code	-	0755		return _put($shim, $want, 0755) ? 'written' : 'failed';
-plugin/helper/lib/checkpoint.pm:114	run	code	-	0600		eval { util::write_excl("$sid_dir/checkpoint/$a{nonce}.json", $json . "\n", 0600) };
+plugin/helper/lib/checkpoint.pm:115	run	code	-	0600		eval { util::write_excl("$sid_dir/checkpoint/$a{nonce}.json", $json . "\n", 0600) };
 plugin/helper/lib/copies.pm:161	_keep	code	-	0600		return undef unless eval { util::write_excl($tmp, $kept, 0600) };
 plugin/helper/lib/copies.pm:176	_keep	code	-	0600		copy_sha256 => $csha, ts => util::iso_ms(util::now()))) . "\n", 0600);
 plugin/helper/lib/copies.pm:223	attribute	code	-	0400		return { why => 'exists' } unless util::write_excl($new, $data, 0400);
@@ -57,6 +57,7 @@ plugin/helper/lib/handoff_turn.pm:114	supersede	code	-	0600		return util::write_
 plugin/helper/lib/keyset.pm:39	check	code	-	0600		my $first = eval { util::write_excl("$w/keyset/$tag", '', 0600) };
 plugin/helper/lib/lock.pm:157	peek	code	sysopen	-		sysopen(my $fh, $path, O_RDWR) or return $!{ENOENT} ? undef : _parse(undef);
 plugin/helper/lib/lock.pm:244	_take	code	sysopen	0600		sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
+plugin/helper/lib/measure.pm:35	shown	string	-	-		$z = '+0000' if $z eq 'Z';
 plugin/helper/lib/notice.pm:46	claim	code	chmod	0700		chmod 0700, "$watch/notice";
 plugin/helper/lib/notice.pm:47	claim	code	-	0600		my $ok = eval { util::write_excl(marker($watch, $id), '', 0600) };
 plugin/helper/lib/orphans.pm:30	mark	code	-	0600		return eval { util::write_excl("$d/$sid", '', 0600); 1 } ? 1 : 0;
@@ -120,7 +121,7 @@ plugin/helper/lib/skills/begin.pm:301	run	code	-	0600		skills::util::write_excl(
 plugin/helper/lib/skills/begin.pm:320	run	code	-	0600		skills::util::write_replace("$stage/$FULL_NAME", _json_lines({ %out, newer_foreign => \@foreign_all, (%unread ? (unread => \%unread) : ()) }) . "\n", 0600);
 plugin/helper/lib/skills/cli.pm:35	main	code	umask	-		umask 077;
 plugin/helper/lib/skills/ctx.pm:308	pin_update	code	-	0600		skills::util::write_replace($path, skills::util::json_encode($new) . "\n", 0600);
-plugin/helper/lib/skills/evidence_cmd.pm:318	_gate_patch	code	-	0600		skills::util::write_excl($p, $out, 0600) or die "evidence: $p exists\n";
+plugin/helper/lib/skills/evidence_cmd.pm:320	_gate_patch	code	-	0600		skills::util::write_excl($p, $out, 0600) or die "evidence: $p exists\n";
 plugin/helper/lib/skills/export.pm:113	write_export	code	-	0600		skills::util::write_excl($tmp, $text, 0600) or die "export tmp exists: $tmp\n";
 plugin/helper/lib/skills/export.pm:122	write_export	code	chmod	0600		chmod 0600, $plan->{path};
 plugin/helper/lib/skills/heal.pm:285	_count	code	-	0600		skills::util::write_replace($file, skills::util::json_encode($c) . "\n", 0600);
@@ -203,6 +204,6 @@ plugin/helper/lib/watch/io.pm:190	write_atomic	code	umask	-		umask $old;
 plugin/helper/lib/watch/io.pm:251	open_locked	code	umask	-		my $old = umask 077;
 plugin/helper/lib/watch/io.pm:252	open_locked	code	sysopen	0600		my $ok = sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600);
 plugin/helper/lib/watch/io.pm:253	open_locked	code	umask	-		umask $old;
-plugin/helper/lib/watch/shape.pm:122	printed_time	string	-	-		if (defined $z) { $z = '+0000' if $z eq 'Z'; $z =~ tr/://d }
+plugin/helper/lib/watch/shape.pm:124	printed_time	string	-	-		if (defined $z) { $z = '+0000' if $z eq 'Z'; $z =~ tr/://d }
 plugin/helper/lib/watchcall.pm:24	error_class	regex	-	-		return 'io' if $e =~ /^(create|open|write|close|rename|mkdir|lock open|lock write)\b/;
 plugin/helper/main.pl:63	-	code	umask	-		umask 077;

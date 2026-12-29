@@ -30,6 +30,7 @@ Under `log_dir` (default `<handoff_root>/.watch/`):
 | `<session>.jsonl` | Mod events: dispatches, compaction results, nudges, continues, halts, resume deliveries, settings in effect |
 | `<session>.classic.jsonl` | Hook and helper events: shaped or fallback, copy results, verdicts, evidence counts, sweep counts, permission denials (tool name and class only), each Stop's timing |
 | `<session>.alerts.jsonl` | Alerts raised for this session, and an `alert_closed` row for each one closed later |
+| `<session>/stamps.log` | The times the helper printed for the model (dates, times and zones only), so a time in a summary can be checked against them |
 | `<session>/compactions.jsonl` | One summary row per compaction. On the plugin's own path, the sizes Claude Code reported (tokens before and after, duration) come in a separate `compaction_boundary` row that readers join by the compaction's nonce; the copy's frontmatter keeps what was known when it was saved |
 | `<session>/bg/slot-0.json` … `slot-19.json` | A fixed ring of 20 background-task snapshots (ids, kinds, status, output paths) |
 | `<session>/dispatch/`, `checkpoint/`, `offsets/`, `paths.jsonl` and small marker files | Per-compaction records, git and project-state measurements, transcript read offsets, and the temp paths the session cited (a piece of a command, such as `/tmp/run-$n`, `/tmp/*.log` or `/tmp/out-%d`, is not recorded) |

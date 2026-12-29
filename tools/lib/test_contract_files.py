@@ -1400,10 +1400,10 @@ class Planted(unittest.TestCase):
         self.fails(r"(?m)^CITE entries\[watch\.classic\] note: " + re.escape(store) + r":9999 is held by no ")
 
     def test_dropped_also_fails_at_its_citation(self):
-        """Review: the two dropped-also plants of an earlier review (the transcript reader's measure.pl:63,
+        """Review: the two dropped-also plants of an earlier review (the transcript reader's measure.pl:67,
         :59 before the merge of 0.1.22; the MANIFEST's prune.pm:743) fail, as their holders' prose cites those lines"""
-        for sec, eid, src, want in (("reads", "read.cc_project_transcript", "plugin/helper/cmd/measure.pl:63",
-                                     r"CITE reads\[read\.cc_project_transcript\] who: measure\.pl:63 is held by no"),
+        for sec, eid, src, want in (("reads", "read.cc_project_transcript", "plugin/helper/cmd/measure.pl:67",
+                                     r"CITE reads\[read\.cc_project_transcript\] who: measure\.pl:67 is held by no"),
                                     ("entries", "root.evidence.manifest", "plugin/helper/lib/skills/prune.pm:743",
                                      r"CITE entries\[root\.evidence\.manifest\] note: skills/prune\.pm:743 is held by no")):
             with self.subTest(entry=eid):

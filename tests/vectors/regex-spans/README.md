@@ -74,19 +74,19 @@ it; none: no helper code compiles it):
 | `marker_scopeless_re` (0.1.19) | `spec.pm:39` (`detect.pm:192`, also for skills through `skills::core::detect_summary`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `sentinel_re` | `spec.pm:39` (`detect.pm:146,190`, `handoff_turn.pm:163`, `copies.pm:573`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `instr_marker_re` | `spec.pm:39` (`detect.pm:398`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42,62`) |
-| `fold_line_re` | `spec.pm:39` (`copies.pm:591`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:321`) |
+| `fold_line_re` | `spec.pm:39` (`copies.pm:591`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:340`) |
 | `wait.exit_markers.*` (3) | - | `skills/wait.pm:80`, `skills/jobs.pm:311` | - |
-| `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:349`) |
-| `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:219`, `skills/approvals.pm:470,497,643`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:479`) |
+| `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:368`) |
+| `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:222`, `skills/approvals.pm:470,497,643`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:479`) |
 | `private_path_classes.*` (4) | - | `skills/spec.pm:73` (`skills/lint.pm:301`) | - |
 | `prod_classes.prod-token` | `settings.pm:1027` (`settings.pm:1024`) | `skills/core.pm:556` (`skills/core.pm:551`) | - |
-| `time_re` | - | `skills/spec.pm:151` (`skills/lint.pm:212`) | `watch/spec.pm:54` (`watch/shape.pm:83`) |
-| `time_legacy_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:84`) |
+| `time_re` | - | `skills/spec.pm:151` (`skills/lint.pm:212`) | `watch/spec.pm:54` (`watch/shape.pm:85`) |
+| `time_legacy_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:86`) |
 | `acuity_re` | `spec.pm:39` (`detect.pm:337`) | `skills/spec.pm:151` (`skills/lint.pm:439`) | - |
 | `claim_tags.verified_re` | - | `skills/spec.pm:166` (`skills/lint.pm:212`) | - |
 | `id_range_re` | - | `skills/spec.pm:151` (`skills/lint.pm:327,545`) | - |
 | `carry.tag_re` | `copies.pm:589` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:600`) | - |
-| `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:431,432`) |
+| `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:450,451`) |
 | `risk_classes.*` (3) | - | `skills/risk.pm:166` (`skills/risk.pm:164`) | - |
 | `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:815`) | - |
 | `approval_re`, `approval_context_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:277,291`) | - |
@@ -338,7 +338,7 @@ skills/lint.pm:451 my $cb = skills::spec::clutter_class('code-block');
 skills/lint.pm:463 my @logcl = grep { defined } map {
 skills/lint.pm:466 my $hr = skills::spec::clutter_class('hash-run');
 skills/lint.pm:545 my $idr = $at{'id-range'} ? skills::spec::id_range_re() : undef;
-skills/measure_handoff.pm:219 my $classes = eval { skills::spec::outward_classes() } || [];
+skills/measure_handoff.pm:222 my $classes = eval { skills::spec::outward_classes() } || [];
 skills/publish.pm:375 my ($mre, $sre) = (skills::spec::marker_re(),
 skills/risk.pm:143 for my $c (@{ skills::spec::get('outward_classes') || [] }) {
 skills/risk.pm:145 my $re = eval { qr/$c->{re}/ } or next;
@@ -369,12 +369,12 @@ watch/ctx.pm:273-278 sub load_spec { ... return ref $spec eq 'HASH' ? $spec : {}
 watch/export.pm:612 my $re = eval { qr/$src/ } or next;
 watch/hooks.pm:42 my @ours = grep { defined } map { watch::spec::regex($spec, $_)
 watch/hooks.pm:62 my $rx = watch::spec::regex($ctx->{spec}, 'instr_marker_re');
-watch/shape.pm:83 my $full = watch::spec::regex($spec || {}, 'time_re') ||
-watch/shape.pm:84 my $legacy = watch::spec::regex($spec || {}, 'time_legacy_re')
-watch/shape.pm:321 my $fold_rx = watch::spec::regex($spec, 'fold_line_re');
-watch/shape.pm:349 my $classes = watch::spec::classes($spec, 'clutter_classes');
-watch/shape.pm:431 my $row_rx = watch::spec::regex($spec,
-watch/shape.pm:432 my $more_rx = watch::spec::regex($spec, 'more_compaction_re');
+watch/shape.pm:85 my $full = watch::spec::regex($spec || {}, 'time_re') ||
+watch/shape.pm:86 my $legacy = watch::spec::regex($spec || {}, 'time_legacy_re')
+watch/shape.pm:340 my $fold_rx = watch::spec::regex($spec, 'fold_line_re');
+watch/shape.pm:368 my $classes = watch::spec::classes($spec, 'clutter_classes');
+watch/shape.pm:450 my $row_rx = watch::spec::regex($spec,
+watch/shape.pm:451 my $more_rx = watch::spec::regex($spec, 'more_compaction_re');
 watch/spec.pm:44 my $rx = compile($p->[1], 'm');
 watch/spec.pm:54 my $rx = eval { $flags eq 'm' ? qr/$re/m : qr/$re/ };
 watch/sweep.pm:479 my $outward = watch::spec::classes($ctx->{spec},

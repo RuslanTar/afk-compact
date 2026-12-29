@@ -433,6 +433,7 @@ sub session_compact {
     my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block), nonok_note => jsonc::bool($nonok),
                                  cut => $resumeblock::LAST_CUT);
     return ('', { dispatch => $nonce }) unless $r eq 'CLAIMED';
+    measure::shown($block);
     my $json = jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart', additionalContext => $block)));
     return ("$json\n", { dispatch => $nonce, resume_bytes => length($block) });
 }

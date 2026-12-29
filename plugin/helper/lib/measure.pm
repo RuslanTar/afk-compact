@@ -20,6 +20,27 @@ use utf8;
 
 our $MAX = 3000;
 
+# shown(text [, sid]): every time in a text the helper prints for the model goes to <watch>/<sid>/stamps.log, one line
+# `<local ISO>\t<stamp>` each, as `begin` and `stamp` write their stage's: the watcher takes a check time of a summary
+# that is in neither log for a fabricated one (lib/watch/hooks.pm printed_stamps). An ISO time is noted as its stamp.
+# Never fails its caller.
+sub shown {
+    my ($text, $sid) = @_;
+    my $w = rc::watch();
+    $sid //= rc::sid();
+    return 0 unless defined $text && defined $w && defined $sid && $sid ne '';
+    my (%t, @l);
+    while ($text =~ /(?<![0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})(?::[0-9]{2}(?:\.[0-9]+)?)? ?(Z|[+-][0-9]{2}:?[0-9]{2})(?![0-9])/g) {
+        my ($d, $m, $z) = ($1, $2, $3);
+        $z = '+0000' if $z eq 'Z';
+        $z =~ tr/://d;
+        push @l, "$d $m $z" unless $t{"$d $m $z"}++;
+    }
+    return 0 unless @l;
+    my $now = util::iso(util::now());
+    return eval { util::append("$w/$sid/stamps.log", join('', map { "$now\t$_\n" } @l)) } ? 1 : 0;
+}
+
 sub git_lines {
     my ($g) = @_;
     return ('git: not measured (timeout)') if $g->{status} eq 'timeout';

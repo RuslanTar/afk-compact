@@ -1,7 +1,8 @@
-# AT-AN-42: a compaction whose summary holds only check times the helper printed in this session raises no A-04
+# AT-AN-42: a compaction whose summary holds only check times the helper printed in this session, or marks with
+# no time in them, raises no A-04
 # (AT-AN-41 has the forms; T-10 a time with no record).
 my $n = 'e0e04200';
-my $b = T::main_body(nonce => $n, W => ['CANARY-TEXT-work: tested, checked 2026-10-21 14:02 +0300', 'Live: nothing running (checked 14:02 +0300)']);
+my $b = T::main_body(nonce => $n, W => ['CANARY-TEXT-work: tested, checked 2026-10-21 14:02 +0300', 'Live: nothing running (checked 14:02 +0300)', 'Released [verified by publish receipt]']);
 {
     files => [
         { path => '$ROOT/repo/lab-42/.staging/' . substr($T::SID, 0, 8) . '-0a0a0a0a/settings.json',
@@ -18,6 +19,7 @@ my $b = T::main_body(nonce => $n, W => ['CANARY-TEXT-work: tested, checked 2026-
         my ($E) = @_;
         my ($r) = $E->rows('classic', 'postcompact');
         $E->is($r->{fabricated_check_tokens}, 0, 'no fabricated token');
+        $E->is($r->{untimed_check_marks}, 1, 'the mark without a time is counted apart');
         $E->count([ $E->alerts('A-04') ], 0, 'no A-04');
     },
 };

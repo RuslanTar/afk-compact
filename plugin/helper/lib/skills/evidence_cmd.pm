@@ -90,6 +90,8 @@ sub run {
         skills::cli::say("Disposable: $disp_dir/ ($note)");
     }
     my $stamp = skills::util::stamp($now);
+    # a time the model may copy: noted as `stamp` notes its own
+    skills::util::append_line("$dir/stamps.log", skills::util::iso_local($now) . "\t$stamp\n") if grep { $_->{status} eq 'missing' } @rows;
     for my $r (@rows) {
         if ($r->{status} eq 'ref-only') {
             skills::cli::say(sprintf('Ref-only: %s — %d B, sha256 %s', $r->{origin}, $r->{bytes} // 0, substr($r->{sha256} // '', 0, 8)));

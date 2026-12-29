@@ -76,6 +76,8 @@ sub size_band {
 my $TIME_RE = '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}';
 my $LEGACY_RE = '(?:[0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2}';
 # Check-time metric only: a date plus a time that is not a whole stamp (no zone, `+hh:mm`, ISO `T`/`Z`).
+# Any time of day, however written (`9:05`, `2 pm`): a mark that holds one claims a time.
+my $CLOCK_RE = qr/(?<![0-9:.])[0-9]{1,2}(?::[0-9]{2}| ?[ap]\.?m\b)/i;
 my $NEAR_RE = qr/[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}(?![0-9])/;
 
 sub time_res {
@@ -131,6 +133,7 @@ sub printed_time {
 # short forms. With a measured block, a token whose whole text equals one of the block's
 # stamps does not count (`$stamps`, from measured_stamps); nor does, with a block or without, a time the
 # helper printed in this session (`$printed` and `$day`, see printed_time). `listed` never counts.
+# A mark in brackets with no time in it at all (`[verified by hand]`) claims none: a slip of form, counted apart.
 sub fabricated {
     my ($body, $measured, $stamps, $spec, $printed, $day) = @_;
     my ($full, $legacy) = time_res($spec);
@@ -170,10 +173,26 @@ sub fabricated {
                 $t = $1 if $o =~ /\b($legacy)(?![0-9])/;
                 $from = $at + $-[0] if $o =~ /\b(?:$NEAR_RE|$legacy)(?![0-9])/;
             }
+            if (!defined $from && _untimed($body, $at)) { pos($body) = $at; next }
         }
         $count->($t, $from);
     }
     return $n;
+}
+
+# untimed_marks(body) -> how many marks in brackets, `[verified …]` or `[checked …]`, hold no time at all.
+sub untimed_marks {
+    my ($body) = @_;
+    my $n = 0;
+    while ($body =~ /\[(?:verified|checked) /g) { $n++ if _untimed($body, pos $body) }
+    return $n;
+}
+
+# _untimed(body, at) -> 1 when the mark whose words start there holds no time up to its bracket or line end.
+sub _untimed {
+    my ($body, $at) = @_;
+    my ($words) = substr($body, $at, 2000) =~ /\A([^\]\n]*)/;
+    return $words =~ $CLOCK_RE ? 0 : 1;
 }
 
 my $ID_RE = qr/\b([UDX])-([0-9]+)\b/;
@@ -484,6 +503,7 @@ sub metrics {
         section_chars           => (@$headings ? \%sec : undef),
         elements                => ($is_main && $roles ? elements($parts, $spec) : undef),
         fabricated_check_tokens => fabricated($body, $a{measured}, $a{measured_stamps}, $spec, $a{printed}, $a{day}),
+        untimed_check_marks     => untimed_marks($body),
         ledger                  => ledger_diff($body, $a{prev}, $a{prev_src}, $spec),
         clutter                 => $clutter,
         tmp_paths               => $tmp,

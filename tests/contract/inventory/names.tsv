@@ -41,7 +41,7 @@ plugin/helper/lib/skills/begin.pm:389	_bucket_holder	string	$pin->{bucket_path},
 plugin/helper/lib/skills/begin.pm:391	_bucket_holder	string	$bucket,$pin->{bucket}	interp		return skills::ctx::sid8($other) if $bp eq $bucket || (defined $pin->{bucket} && !ref $pin->{bucket} && "$ctx->{root}/$pin->{bucket}" eq $bucket);
 plugin/helper/lib/skills/evidence_cmd.pm:34	run	string	$bucket,$s->{stem}	interp		my $keep_dir = "$bucket/evidence/$s->{stem}";
 plugin/helper/lib/skills/evidence_cmd.pm:35	run	string,code	$s->{stem}	interp,concat		my $disp_dir = "$ctx->{disposable}/" . skills::util::ymd($now) . "/$s->{stem}-evidence";
-plugin/helper/lib/skills/evidence_cmd.pm:113	run	string	$bucket	interp		for my $sub ('evidence', 'compact') { my (undef, $b) = _dir_size("$bucket/$sub"); $tot += $b }
+plugin/helper/lib/skills/evidence_cmd.pm:115	run	string	$bucket	interp		for my $sub ('evidence', 'compact') { my (undef, $b) = _dir_size("$bucket/$sub"); $tot += $b }
 plugin/helper/lib/skills/export.pm:36	plan	string	$topic	interp		my $dir = "$m->{root_path}/$topic";
 plugin/helper/lib/skills/export.pm:37	plan	string	$stem,$topic	interp		return { dir => $dir, path => "$dir/$stem.md", rel => "$m->{root_rel}/$topic/$stem.md",
 plugin/helper/lib/skills/export.pm:38	plan	string	$topic,$stem	interp		rel_root => "$topic/$stem.md", topic => $topic, stem => $stem };

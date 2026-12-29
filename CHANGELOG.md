@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Fixed
 
-- The alert about fabricated check times no longer reports a check time that the plugin itself printed for the session's handoff, also when the summary leaves out the date or the zone. A time that is not in the plugin's records still raises it.
+- The alert about fabricated check times no longer reports a time that the plugin's helper printed in the session, also when the summary leaves out the date or the zone. Any other time still raises it.
+- A check mark with no time in it, as in `[verified by hand]`, no longer counts as a fabricated check time. The report counts such marks on a line of their own.
 
 ## [0.1.25] - 2026-12-28
 

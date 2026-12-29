@@ -23,10 +23,12 @@ use skills::gitfacts;
 use skills::approvals;
 
 # run(handoff, settings) → [lines]. $settings is accepted for the seam and
-# not needed: the context resolves the same settings order itself.
+# not needed: the context resolves the same settings order itself. $SID: the session it ran for, undef when unknown.
+our $SID;
 sub run {
     my ($handoff, $settings, %o) = @_;
     skills::util::trace('measure');
+    $SID = undef;
     my @out;
     my $now = skills::util::now();
     push @out, 'Measured facts (' . skills::util::stamp($now) . ')';
@@ -38,6 +40,7 @@ sub run {
     }
     my $ctx = skills::ctx::new({});
     my $id = skills::ctx::resolve_sid($ctx, $o{sid});
+    $SID = $id->{sid} if $id->{source} ne 'token';
     my $fm = $d->{fm};
     my $cwd = skills::util::abs_path($o{cwd} // skills::util::cwd());
     push @out, "cwd: $cwd";

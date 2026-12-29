@@ -1,6 +1,6 @@
 # AT-AN-41: a check time in a summary that the plugin's own helper printed in this session is no fabricated one
 # (the count behind A-04; T-10 and AT-AN-42 have the alert). The helper's record is the session's handoff stage: `checked_at` of `begin` in settings.json, and
-# stamps.log, one line per later `begin` or `stamp`. A time without its date or its zone is a slip of form when
+# stamps.log, one line per later `begin` or `stamp`; and the session's own stamps.log in its watch folder. A time without its date or its zone is a slip of form when
 # that minute was printed on the day it can mean; a time nobody printed, another session's, and one that only the
 # summary or a message names still count.
 my $S = '$ROOT/repo/lab-42/.staging/' . substr($T::SID, 0, 8) . '-0a0a0a0a';
@@ -26,7 +26,12 @@ my @rows = (
     [ 'checked 2026-10-20 13:50 +0300', 0, 'printed on another day, whole' ],
     [ "checked $p 14:06 +0300", 1, "another session's stamp" ],
     [ "checked $p 14:07 +0300", 1, 'named in a message only' ],
-    [ '[verified by hand]', 1, 'no time at all' ],
+    [ '[verified by hand]', 0, 'no time at all: claims none', 1 ],
+    [ '[checked by the test run] and checked the logs', 0, 'the same, checked; a plain word is no mark', 1 ],
+    [ '[verified by the long run of the whole suite, at 14:04]', 1, 'a time far into the mark' ],
+    [ '[verified at 2 pm]', 1, 'a time in another form' ],
+    [ '[verified by hand], [verified 14:04: x]', 1, 'one of each', 1 ],
+    [ "checked $p 14:09 +0300", 0, "in the session's own log (measure, the resume block)" ],
     [ "checked $p 14:03 +0300, checked $p 14:04 +0300", 1, 'one printed, one not' ],
 );
 my @steps;
@@ -40,6 +45,7 @@ for my $i (0 .. $#rows) {
     files => [
         { path => "$S/settings.json", json => { v => 1, session_id => $T::SID, checked_at => "$p 14:02 +0300" } },
         { path => "$S/stamps.log", text => "2026-10-20T13:50:10+03:00\t2026-10-20 13:50 +0300\n${p}T14:03:10+03:00\t$p 14:03 +0300\nno stamp\n" },
+        { path => '$WATCH/$SID/stamps.log', text => "${p}T14:09:10+03:00\t$p 14:09 +0300\n" },
         { path => '$ROOT/repo/lab-42/.staging/' . substr($T::SID, 0, 8) . '-0b0b0b0b/settings.json', json => { v => 1, session_id => $OTHER, checked_at => "$p 14:06 +0300" } },
         map({ { path => sprintf('$WATCH/$SID/dispatch/e0e041%02x.json', $_), json => T::dispatch(sprintf('e0e041%02x', $_), 590 + $_, tags => ['auto']) } } 0 .. $#rows),
     ],
@@ -49,5 +55,6 @@ for my $i (0 .. $#rows) {
         my ($E) = @_;
         my %by = map { ($_->{nonce_found} => $_) } $E->rows('classic', 'postcompact');
         $E->is(($by{ sprintf 'e0e041%02x', $_ } || {})->{fabricated_check_tokens}, $rows[$_][1], "$rows[$_][2]: $rows[$_][0]") for 0 .. $#rows;
+        $E->is(($by{ sprintf 'e0e041%02x', $_ } || {})->{untimed_check_marks}, $rows[$_][3] // 0, "untimed: $rows[$_][0]") for 0 .. $#rows;
     },
 };
