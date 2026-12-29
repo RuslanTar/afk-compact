@@ -11,7 +11,7 @@ import { helperMissing, log } from './log'
 import { randomHex } from './nonce'
 import { claimedElsewhere, continueBlock, logOutcome } from './resume'
 import { submitDropped } from './idle'
-import { holdContinue, nothingLeft, openNow } from './pause'
+import { holdContinue, nothingLeft } from './pause'
 import { HOUR_MS, inHour, look, sends, step } from './record'
 
 /**
@@ -25,7 +25,7 @@ import { HOUR_MS, inHour, look, sends, step } from './record'
  * operation's name, ends it: a later load finds in the transcript whether this one went out.
  */
 export function continueLine(name: string, after?: ContAfter, key?: string): string {
-  const why = after === 'pause' || after === 'handoff' ? 'automatic work goes on now.' : 'the session was compacted at the checkpoint you reached.'
+  const why = after === 'pause' || after === 'handoff' ? 'automatic work goes on now.' : after === 'native' ? 'automatic work goes on now. Claude Code compacted the session in the middle of your last turn.' : 'the session was compacted at the checkpoint you reached.'
   return `Note from the user's ${name} plugin: ${why} Continue from Step 1 of the summary, or from the first step that can start; first act on any background result that was only noted. ` +
     'An open question or approval blocks only the steps that depend on it: do nothing that waits for the user\'s answer or approval, and do every other step they already asked for; only a gated step needs a new go-ahead. ' +
     'If nothing can start, because every step waits for a running job or for the user, this comes before every rule of the resume block: your whole reply is one line of at most 15 words that says which of the two it waits for, such as "Nothing can start: a job is still running." No tool call, no probe, no status, no open question, no other line, no invented work. Never ask the user to write just so that the work goes on.' + (key !== undefined ? ` [${key}]` : '')
@@ -89,7 +89,9 @@ async function falseAlarm(d: Deps, rows: string, since: number): Promise<boolean
 
 /** A person's message ends the pause with its evidence, and clears the hour's count; the day's resumes still count. */
 export async function clearHalt(d: Deps, sid: string): Promise<void> {
-  if (d.state.halt.active) await step(d, sid, 'lift')
+  if (!d.state.halt.active) return
+  const at = Math.round(await d.now())
+  await step(d, sid, 'lift', () => ({ at }))
 }
 
 /** Counts a main verdict for the 2-consecutive-non-ok rule. */
@@ -104,10 +106,10 @@ export async function countCompaction(d: Deps, sid: string): Promise<void> {
   if (d.state.auto.sid === sid) await evidence(d, sid, { compacted: 1 })
 }
 
-/** A background result that a handoff turn only noted, or that a turn has acted on. */
-export async function setNoted(d: Deps, sid: string, noted: boolean): Promise<void> {
-  d.state.auto.noted = noted
-  await evidence(d, sid, { noted: noted ? 1 : 0 })
+/** A background result came that a handoff turn only noted: work is left until a turn has acted on it (pause.ts `tellDone`). */
+export async function setNoted(d: Deps, sid: string): Promise<void> {
+  d.state.auto.noted = true
+  await evidence(d, sid, { noted: 1 })
 }
 
 /**
@@ -125,13 +127,11 @@ export async function thrashCheck(d: Deps, sid: string, atTarget: boolean): Prom
 }
 
 async function evidence(d: Deps, sid: string, what: Record<string, number>): Promise<void> {
-  const a = d.state.auto
-  const turns = a.turns
-  if ((await step(d, sid, 'evidence', () => ({ ...what, turns, gen: a.gen }))) !== undefined) a.turns -= turns
+  await step(d, sid, 'evidence', () => ({ ...what, gen: d.state.auto.gen }))
 }
 
-/** The automatic submits of the last hour, as the record has them. */
-export async function continuesLastHour(d: Deps): Promise<number> {
+/** The automatic submits of the last hour, as the record has them; null: not known (record.ts `inHour`), and then the hour is waited for, not called full. */
+export async function continuesLastHour(d: Deps): Promise<number | null> {
   return inHour(d.state.auto.rec, await d.now())
 }
 
@@ -146,7 +146,7 @@ export async function lastCycleOf(d: Deps, sid: string): Promise<HaltReason | nu
   if (s.halt.active) return s.halt.reason === 'thrash' || s.halt.reason === 'cap' ? s.halt.reason : '2-nonok'
   const max = d.cfg.max_auto_continues_per_hour
   if (max === 0) return 'continue-off'
-  return (await continuesLastHour(d)) >= max ? 'cap' : null
+  return ((await continuesLastHour(d)) ?? 0) >= max ? 'cap' : null
 }
 
 /**
@@ -162,9 +162,10 @@ export async function lastCycleEnd(d: Deps, sid: string, last: HaltReason): Prom
     await log(d, sid, 'continue_capped', { continues_last_hour: await continuesLastHour(d) })
     await step(d, sid, 'pause', () => ({ reason: 'cap', gen: s.auto.gen, left: nothingLeft(s) ?? null }))
   }
+  // One row for the one cycle a pause has.
+  if (s.halt.active && (await step(d, sid, 'cycle'))?.r !== 'ok') return false
   await log(d, sid, 'continue', { result: last === 'continue-off' ? 'skipped:disabled' : `halt:${last}`, continues_last_hour: null })
-  if (!s.halt.active) return true
-  return (await step(d, sid, 'cycle'))?.r === 'ok'
+  return true
 }
 
 /**
@@ -183,15 +184,16 @@ export async function continueDecision(d: Deps, sid: string): Promise<{ go: bool
   if (left !== undefined) return { go: false, why: left }
   const max = d.cfg.max_auto_continues_per_hour
   if (max === 0) return { go: false, why: 'disabled' }
-  if ((await continuesLastHour(d)) >= max) return { go: false, why: 'cap' }
+  if (((await continuesLastHour(d)) ?? 0) >= max) return { go: false, why: 'cap' }
   return { go: true }
 }
 
 /**
- * How a continue went (`sendContinue`). `later`: a dialog, the prompt box, a turn or a missing
+ * How a continue went (`sendContinue`). `later`: a dialog, the prompt box, a turn, another process or a missing
  * answer of the helper holds it up; it still waits. `cap` and `paused`: the hour is full, and the
  * record holds the pause's resume, or this one, for later. `failed`: Claude Code or a hook refused
- * it; it counts as sent, and the record holds one more try inside the day's budget.
+ * it; it counts as sent, and the record holds one more try inside the day's budget (or the call ended
+ * in an error: then none, gate.ts).
  */
 export type Sent = 'submitted' | 'failed' | 'later' | 'stop' | 'taken' | 'cap' | 'paused' | 'spent'
 
@@ -336,7 +338,7 @@ export async function pendEarly(d: Deps, a: Auto): Promise<'ok' | 'person' | 'no
   // A restart carries the continue by itself (restart.ts).
   if (!sends(d) || s.halt.active || s.ident?.restart === 'on') return 'no'
   const due = (await d.now()) + EARLY_MS
-  const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: 'continue', after: a.after ?? null, gen: s.auto.gen, due, open: openNow(s), left: null, early: 1 }))
+  const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: 'continue', after: a.after ?? null, gen: s.auto.gen, due, left: null, early: 1, asks: s.auto.noted ? 0 : s.auto.asks ? 1 : s.auto.asksHead ? 2 : 0 }))
   return r?.r === 'ok' ? 'ok' : r?.r === 'stale' ? 'person' : 'no'
 }
 

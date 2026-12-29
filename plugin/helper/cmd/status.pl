@@ -152,7 +152,7 @@ sub run {
     # resume says when the pause ends by itself, shown while that is ahead. Without a record, what a
     # version up to 0.1.25 left: halt.json as {active, reason, since}, and the mod's continue rows.
     my $now = util::now();
-    my $rec = -e autorec::path(rc::watch(), $sid) ? eval { autorec::load(autorec::path(rc::watch(), $sid), $now * 1000) } : undef;
+    my ($rec) = -e autorec::path(rc::watch(), $sid) ? eval { autorec::load(autorec::path(rc::watch(), $sid), $now * 1000) } : ();
     my $hraw = $rec ? undef : util::read_file("$d/halt.json");
     my $h = $rec ? $rec->{halt} : defined $hraw ? _bytes_deep(eval { jsonc::decode($hraw) }) : undef;
     my $halted = ref $h eq 'HASH' && ($rec || $h->{active} || $h->{halted}) ? 1 : 0;
@@ -161,9 +161,10 @@ sub run {
         : ', resumes by itself about ' . (util::day($ra) eq util::day($now) ? '' : util::day($ra) . ' ') . util::hhmm($ra);
     my $cont = $rec ? autorec::in_hour($rec, $now * 1000) : grep { ($_->{ev} // '') eq 'continue' && ($_->{result} // '') eq 'submitted'
                       && $now - (util::parse_iso($_->{ts} // '') // 0) <= 3600 } @$mod;
-    push @out, sprintf('halt: %s · continues this hour: %d of %s',
+    # (Not known for an hour after a record that could not be read.)
+    push @out, sprintf('halt: %s · continues this hour: %s of %s',
                        ($halted ? 'on (' . ($h->{reason} // 'unknown') . ")$by" : 'off'),
-                       $cont, (eval { settings::num_clamped('max_auto_continues_per_hour') })[0] // rc::val('max_auto_continues_per_hour'));
+                       $cont // 'unknown', (eval { settings::num_clamped('max_auto_continues_per_hour') })[0] // rc::val('max_auto_continues_per_hour'));
 
     push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);
 

@@ -60,6 +60,7 @@ import { agentIds, laneAtCheck } from './lane'
 import type { LimitNote, Reading, UsageFields, Verdict } from './limits'
 import { judge, limitCtx, noteOf, readingsNow, tierFields } from './limits'
 import { sinceNow } from './gate'
+import { look, passive } from './record'
 import { MIN_ALLOWANCE, OPTIONAL_PER_HOUR, SPENT_MARGIN, dropDeferred, maxCalls, newTurn, openAndSubmit, recentTurns, skipped } from './handoff-turn'
 import { log } from './log'
 
@@ -965,6 +966,9 @@ async function fireOnce(d: Deps, rec: Due, now: number, atLoad: boolean, out: Fi
   }
   await writeTombstone(d, sid, rec.due, now)
   if ((await d.sessionId()) !== sid) return skip('session-changed')
+  // The person used another process last: this one starts nothing.
+  await look(d, sid)
+  if (passive(s)) return skip('other-place')
   // Keep-warm: while the gap warms, the record waits there (no turn, no compaction yet).
   if (await keepWarmHolds(d, rec, now)) return skip('keep-warm')
   if (rec.kind === 'compact') return fireCompact(d, rec, now, out)

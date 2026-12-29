@@ -73,11 +73,11 @@ function event(s: Sim, d: Dice, p: Proc): string {
       void s.prompt(p, 'result ' + String(s.seq), 'task-notification')
       return 'result'
     case 6:
-      if (p.draft === '') p.draft = 'half a thought'
+      s.type(p, 'half a thought')
       return 'draft'
     case 7:
     case 8:
-      p.draft = ''
+      s.type(p, '')
       return 'no draft'
     case 9:
       if (!p.dialogs.has('agent-1')) s.dialog(p, 'agent-1')
@@ -158,8 +158,9 @@ async function rest(s: Sim): Promise<string[]> {
     }
     for (const p of s.procs) {
       if (!p.alive) continue
-      p.draft = ''
+      s.type(p, '')
       p.menu?.close()
+      p.asks?.(true)
       s.answer(p, 'agent-1')
       await s.settle()
       for (let i = 0; p.turn && i < 5; i++) {
@@ -220,7 +221,7 @@ async function run(seed: number): Promise<{ s: Sim; trace: string[] }> {
   if (s.broken.length === 0) for (const x of await rest(s)) s.broken.push(x)
   const words = (r: Record<string, unknown>): string => ['ev', 'why', 'result', 'reason', 'active', 'after', 'op', 'nonce', 'skip'].map(k => r[k]).filter(x => x !== undefined && x !== null).join(' ')
   trace.push(...s.w.rows.filter(r => !/^(?:session|policy|config|idle_mode|usage|limit|prompt_ctx|keep)/.test(r.ev)).slice(-16).map(words))
-  trace.push(JSON.stringify([s.rec().op, s.rec().owner, s.rec().open]), JSON.stringify(s.procs.filter(p => p.alive).map(p => [p.name, p.pid, p.sid === SID_A, p.turn?.text.slice(0, 20), p.turn?.started, p.dialogs.size, s.timers.filter(x => x.on && x.load === p.load).map(x => Math.round((x.at - s.t) / 1000))])))
+  trace.push(JSON.stringify([s.rec().op, s.rec().actor, s.rec().procs]), JSON.stringify(s.procs.filter(p => p.alive).map(p => [p.name, p.pid, p.sid === SID_A, p.turn?.text.slice(0, 20), p.turn?.started, p.dialogs.size, s.timers.filter(x => x.on && x.load === p.load).map(x => Math.round((x.at - s.t) / 1000))])))
   return { s, trace }
 }
 

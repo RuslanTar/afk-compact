@@ -19,10 +19,8 @@ import { CORPUS } from './_gen/corpus.gen'
 import { GOLDENS, GOLDEN_COUNT, GOLDEN_RUNTIME } from './_gen/goldens.gen'
 import { AUTO_WALKS, HELPER_REPLIES, REPLY_INPUTS, REPLY_NONCE, REPLY_SID } from './_gen/helper-replies.gen'
 import type { RecordedReply } from './_gen/helper-replies.gen'
-import type { Rec } from '../../hooks/lib/record'
-import { emptyRec } from '../../hooks/lib/record'
 import type { AutoArgs } from './harness.test'
-import { World, autoStep } from './harness.test'
+import { World, autoLoad, autoStep } from './harness.test'
 
 const NAME = 'x'.repeat(14)
 
@@ -305,18 +303,25 @@ describe('BT-05 recorded helper replies', () => {
 
   for (const [w, steps] of AUTO_WALKS.entries()) {
     test(`the fake helper keeps the record of automatic work by the real one's rules: walk ${w}, ${steps.length} steps`, () => {
-      const rec: Rec = emptyRec()
+      let raw: string | undefined
       const said = new Map<string, number>()
       for (const [n, [verb, args, real]] of steps.entries()) {
         if (verb === 'transcript') {
           said.set(args, Number(real))
           continue
         }
+        if (verb === 'cut') {
+          raw = args
+          continue
+        }
+        const o = JSON.parse(args) as AutoArgs
+        const { rec, lost } = autoLoad(raw, o.now)
         const before = JSON.stringify(rec)
         // The one process that runs is the recorded calls' own.
-        const reply = autoStep(rec, verb, { ...(JSON.parse(args) as AutoArgs), alive: x => Number(x.pid) === 1, found: id => said.get(id) ?? 0 })
-        if (JSON.stringify(rec) !== before) rec.rev++
-        expect([n, verb, args, JSON.parse(JSON.stringify({ ...reply, rec }))]).toEqual([n, verb, args, JSON.parse(real)])
+        const reply = autoStep(rec, verb, { ...o, alive: x => Number(x.pid) === 1, found: id => said.get(id) ?? 0 })
+        if (lost || JSON.stringify(rec) !== before) rec.rev++
+        raw = JSON.stringify(rec)
+        expect([n, verb, args, JSON.parse(JSON.stringify({ ...reply, ...(lost ? { lost: 1 } : {}), rec }))]).toEqual([n, verb, args, JSON.parse(real)])
       }
     })
   }

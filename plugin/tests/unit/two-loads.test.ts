@@ -107,7 +107,8 @@ test('B1: the prompt goes on only once the record knows of it: what another proc
   await s.until(b, 'helper auto interrupt')
   expect(b.turn).toBe(undefined)
   await s.settle()
-  expect([b.turn !== undefined, s.rec().gen, a.turn]).toEqual([true, 1, undefined])
+  // Opening the session in B raised it once, the message once more.
+  expect([b.turn !== undefined, s.rec().gen, a.turn]).toEqual([true, 2, undefined])
 })
 
 // ---- B2: no compaction with one conversation's text in another, nor over a person
@@ -245,13 +246,13 @@ for (const what of ['text in the prompt box', 'an agent\'s permission dialog'] a
     const a = s.open('A')
     await s.settle()
     await turn(s, a)
-    if (what === 'text in the prompt box') a.draft = 'do not proceed'
+    if (what === 'text in the prompt box') s.type(a, 'do not proceed')
     else s.dialog(a, 'agent-1')
     await s.advance(3 * MIN)
     expect([s.sends.length, s.compacts.length, s.broken]).toEqual([0, 0, []])
     // No record of a handoff turn stays open for it.
     expect(s.w.rowsOf('handoff_turn_start').length).toBe(0)
-    a.draft = ''
+    s.type(a, '')
     s.answer(a, 'agent-1')
     await s.advance(2 * MIN)
     expect([s.sends.map(x => x.kind), s.broken]).toEqual([['handoff'], []])
@@ -266,7 +267,7 @@ test('B3: text appears in the prompt box while the handoff turn\'s record is ope
   s.t += 2000
   s.fire()
   await s.until(a, 'helper auto authorise')
-  a.draft = 'do not proceed'
+  s.type(a, 'do not proceed')
   await s.settle()
   expect([s.sends.length, s.broken]).toEqual([0, []])
 })
@@ -276,10 +277,10 @@ test('B3: the prompt box stays full: after ten looks the plain compaction comes,
   const a = s.open('A')
   await s.settle()
   await turn(s, a)
-  a.draft = 'half a thought'
+  s.type(a, 'half a thought')
   await s.advance(30 * MIN)
   expect([s.sends.length, s.compacts.length, s.op()?.kind]).toEqual([0, 1, 'continue'])
-  a.draft = ''
+  s.type(a, '')
   await s.advance(2 * MIN)
   expect([s.conts().length, s.broken]).toEqual([1, []])
 })
@@ -301,12 +302,12 @@ test('B4: a pause\'s resume that a draft held for more than an hour is still the
   const s = sim()
   const a = await paused(s)
   a.tokens = 60000
-  a.draft = 'half a thought'
+  s.type(a, 'half a thought')
   await s.advance(80 * MIN)
   s.reload(a)
   await s.advance(5 * MIN)
   expect([s.conts().length, s.op()?.kind]).toEqual([0, 'resume'])
-  a.draft = ''
+  s.type(a, '')
   await s.advance(2 * MIN)
   expect([s.conts().length, s.rec().halt, s.broken]).toEqual([1, null, []])
 })
@@ -326,12 +327,12 @@ test('B4: a planned continue behind an unreadable prompt box for 61 minutes, the
   const a = s.open('A')
   await s.settle()
   await turn(s, a)
-  a.draft = 'x'
+  s.type(a, 'x')
   await s.advance(61 * MIN)
   expect([s.compacts.length, s.op()?.kind]).toEqual([1, 'continue'])
   s.reload(a)
   await s.advance(2 * MIN)
-  a.draft = ''
+  s.type(a, '')
   await s.advance(2 * MIN)
   expect([s.conts().length, s.broken]).toEqual([1, []])
 })
@@ -364,7 +365,7 @@ test('B4: a new process soon after the last one ended goes on with the pause', a
 test('B4: a new process soon after one that was looking at a held resume for hours: the pause goes on', async () => {
   const s = sim()
   const a = await paused(s)
-  a.draft = 'half a thought'
+  s.type(a, 'half a thought')
   await s.advance(5 * HOUR)
   s.kill(a)
   s.t += 30 * MIN
@@ -520,7 +521,7 @@ test('S5: the plugin reloads right after its submit, and the prompt goes in only
   s.hold()
   s.reload(a)
   await s.settle()
-  expect([s.conts().length, a.turn, s.op()?.kind, s.op()?.of]).toEqual([1, undefined, 'resume', s.conts()[0]?.id])
+  expect([s.conts().length, a.turn, s.op()?.state, s.op()?.id]).toEqual([1, undefined, 'sending', s.conts()[0]?.id])
   s.held.clear()
   await s.settle()
   expect(a.turn?.own).toBe(true)
@@ -642,23 +643,19 @@ test('S6: an agent\'s dialog read back after a reload, whose end nobody tells: t
   expect([s.conts().length, s.broken]).toEqual([1, []])
 })
 
-test('S6: a second process sends nothing while the first one\'s turn runs or its dialog is open', async () => {
+test('S6: the session is opened in a second process while a dialog of the first one is open: the resume waits for its answer', async () => {
   const s = sim()
   const a = await paused(s)
-  void s.prompt(a, 'a result', 'task-notification')
+  s.dialog(a, 'agent-1')
   await s.settle()
   const b = s.open('B')
   b.tokens = 60000
   await s.advance(30 * MIN)
-  expect(s.conts().length).toBe(0)
-  s.dialog(a, 'agent-1')
-  await s.settle()
-  void s.endTurn(a, 'Handled it.', 60000)
-  await s.advance(10 * MIN)
-  expect(s.conts().length).toBe(0)
+  expect([s.conts().length, s.op()?.kind]).toEqual([0, 'resume'])
   s.answer(a, 'agent-1')
   await s.advance(5 * MIN)
-  expect([s.conts().length, s.broken]).toEqual([1, []])
+  // The answer was given in A: that is where the person is.
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['A'], []])
 })
 
 test('S6: the first process is gone with its turn: the second one goes on', async () => {
@@ -702,7 +699,7 @@ for (const what of ['text in the prompt box', 'an hour another process filled'] 
     await s.advance(1600 * 1000)
     void s.native(a)
     await s.settle()
-    if (what === 'text in the prompt box') a.draft = 'half a thought'
+    if (what === 'text in the prompt box') s.type(a, 'half a thought')
     s.t += 5000
     s.fire()
     if (what !== 'text in the prompt box') {
@@ -839,14 +836,14 @@ test('two processes whose helper gave no answer at their start: one of them send
   s.w.helperDown = false
   void s.prompt(b, 'a result', 'task-notification')
   await turn(s, a)
-  a.draft = 'half a thought'
-  b.draft = 'another one'
+  s.type(a, 'half a thought')
+  s.type(b, 'another one')
   await s.advance(5000)
   void s.endTurn(b, 'Handled it.', 60000)
   await s.advance(20 * MIN)
   expect([s.conts().length, s.op()?.kind]).toEqual([0, 'continue'])
-  a.draft = ''
-  b.draft = ''
+  s.type(a, '')
+  s.type(b, '')
   await s.advance(10 * MIN)
   expect([s.conts().length, s.broken]).toEqual([1, []])
 })
@@ -992,26 +989,6 @@ test('the record cannot be read from the start of a turn to its compaction, then
   s.reload(a)
   await s.advance(5 * MIN)
   expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
-})
-
-test('a continue waits, another process takes it over with a turn of its own, and the compaction after that turn fails: the continue still goes out', async () => {
-  const s = sim()
-  const a = s.open('A')
-  const b = s.open('B')
-  await s.settle()
-  void s.prompt(a, 'a result', 'task-notification')
-  await s.settle()
-  await turn(s, b)
-  b.draft = 'half a thought'
-  await s.advance(MIN)
-  expect([s.compacts.length, s.conts().length, s.op()?.kind]).toEqual([1, 0, 'continue'])
-  // The reload in A takes the session's work over, with its turn still running.
-  s.reload(a)
-  await s.settle()
-  s.w.compactMode = 'reject'
-  void s.endTurn(a, 'Handled it.', 410000)
-  await s.advance(5 * MIN)
-  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([2, 1, []])
 })
 
 test('a prompt held behind a menu, a message in another process, and its own process is gone before it could tell: it counts from the moment it went in', async () => {

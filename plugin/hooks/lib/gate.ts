@@ -1,24 +1,27 @@
 // The one way an automatic submit goes out (a continue, a pause's resume, the away digest's turn;
 // a handoff turn asks the same last questions, handoff-turn.ts): the session's record (record.ts)
 // gives it a place in the hour (`reserve`), and right before the submit allows exactly this
-// operation (`authorise`) or refuses it: a person acted, in any load, another load holds the
-// session's work, or a later try of the same operation took over. Then this load looks once more at
+// operation (`authorise`) or refuses it: a person acted, in any process, has something open in one, or
+// used another one last. Then this load looks once more at
 // what only it can see (its session, the prompt box, dialogs, a running turn) and submits with
 // nothing awaited in between. A message that reaches another process between the record's yes and
 // the submit cannot stop it, nor can anything done while Claude Code itself keeps the prompt: a
-// menu no plugin is told of (`/config`) holds it until it closes.
+// menu no plugin is told of (`/config`) holds it until it closes. From the record's yes on the
+// operation counts as sent, and once Claude Code has it, it is never sent again while that process
+// lives, whatever became of the answer: Claude Code may still hold it.
 import type { Deps, LoadState } from './deps'
 import { submitPending, submitSettled, userFirst } from './deps'
 import { isBusy } from './idle'
 import type { Kind } from './record'
-import { sends, step } from './record'
+import { passive, sends, step } from './record'
 
 /**
  * What a continue follows, for its text and its row: a planned compaction no nudge drove
- * (`planned`), a pause (`pause`), a handoff turn with no compaction after it (`handoff`), or a
+ * (`planned`), a pause (`pause`), a handoff turn or a nudged one with no compaction after it
+ * (`handoff`), a nudged turn that Claude Code itself compacted the session in (`native`), or a
  * restart (`restart`). Undefined: a nudged turn's compaction.
  */
-export type ContAfter = 'planned' | 'pause' | 'handoff' | 'restart'
+export type ContAfter = 'planned' | 'pause' | 'handoff' | 'restart' | 'native'
 
 /** The conversation and the person's last act in this load when an automatic submit became due. */
 export type Since = { session: number; person: number }
@@ -55,7 +58,7 @@ export function personAtWork(s: LoadState, draft: string | undefined): boolean {
 export function gate(d: Deps, a: Auto, draft: string | undefined): Verdict {
   const s = d.state
   const resume = a.kind === 'resume'
-  if (!still(s, a) || !sends(d) || (s.halt.active && !resume)) return 'stop'
+  if (!still(s, a) || !sends(d) || passive(s) || (s.halt.active && !resume)) return 'stop'
   if (s.auto.telling > 0) return 'later'
   // A pause's resume waits for a background turn's end, where any other submit gives way to it.
   if (userFirst(s)) return resume ? 'later' : 'stop'
@@ -95,15 +98,15 @@ export async function reserve(d: Deps, a: Auto): Promise<Place> {
   return 'stop'
 }
 
-/** Gives the place of `a` back: it waits again, or (`drop`) is over. */
-export async function release(d: Deps, a: Auto, token: string, drop: boolean): Promise<void> {
+/** Gives the place of `a` back, which was never given to Claude Code: it waits again, or (`drop`) is over. */
+export async function release(d: Deps, a: { sid: string; key: string }, token: string, drop: boolean): Promise<void> {
   await step(d, a.sid, 'unsent', () => ({ id: a.key, token, drop: drop ? 1 : 0 }))
 }
 
 /**
- * Submits `text` when the record allows it and the gate says so at
- * that moment. One that Claude Code or a hook refused counts as sent (`failed`), so a hook that
- * refuses every submit is not asked without end.
+ * Submits `text` when the record allows it and the gate says so at that moment. `failed`: Claude Code
+ * or a hook refused it, which counts as sent, so a hook that refuses every submit is not asked without
+ * end; or the call ended in an error, and Claude Code may have it all the same.
  */
 export async function submitAuto(d: Deps, a: Auto, token: string, text: string): Promise<Exclude<Verdict, 'go'> | 'submitted' | 'failed'> {
   const s = d.state
@@ -112,48 +115,30 @@ export async function submitAuto(d: Deps, a: Auto, token: string, text: string):
     const r = await step(d, a.sid, 'authorise', () => ({ id: a.key, kind: a.kind, gen: genOf(s, a), token }))
     if (r?.r !== 'ok') v = r === undefined || r.r === 'open' ? 'later' : 'stop'
   }
-  if (v === 'go') {
-    v = await ask(d, a)
-    // Between here and the submit nothing is awaited but `ask`'s own answer, so the gate is asked
-    // once more, on this load's state alone, in the same step as the submit.
-    if (v === 'go') v = gate(d, a, '')
-    if (v === 'go') {
-      submitPending(s, text, true)
-      s.auto.submitting = a
-      let ok = true
-      try {
-        await d.submit(text)
-      } catch {
-        ok = false
-      }
-      // Read once it went in: the hour and the day count from no earlier than that, though a menu
-      // held it or the computer slept.
-      const at = await d.now().catch(() => s.auto.rec.op?.at ?? 0)
-      s.auto.submitting = undefined
-      if (!ok) {
-        submitSettled(s)
-        // Refused: over when a person or a turn came first, else it counts.
-        v = gate(d, a, '')
-      }
-      if (ok || v === 'go') {
-        await told(d, { sid: a.sid, id: a.key, token, at, failed: ok ? 0 : 1 })
-        return ok ? 'submitted' : 'failed'
-      }
-    }
+  if (v === 'go') v = await ask(d, a)
+  // Between here and the submit nothing is awaited but `ask`'s own answer, so the gate is asked
+  // once more, on this load's state alone, in the same step as the submit.
+  if (v === 'go') v = gate(d, a, '')
+  if (v !== 'go') {
+    await release(d, a, token, v === 'stop')
+    return v
   }
-  await release(d, a, token, v === 'stop')
-  return v
-}
-
-/** What went out and when. Until the record has it, it counts there as on its way; the timer tells it again. */
-export type Sending = { sid: string; id: string; token: string; at: number; failed: number }
-
-async function told(d: Deps, x: Sending): Promise<void> {
-  const { sid, ...args } = x
-  if ((await step(d, sid, 'sent', () => args)) === undefined) d.state.auto.unsettled.push(x)
-}
-
-/** Tells the record what it does not know yet of this load's submits. */
-export async function settleSent(d: Deps): Promise<void> {
-  for (const x of d.state.auto.unsettled.splice(0)) await told(d, x)
+  s.auto.handed.add(a.key)
+  submitPending(s, text, true)
+  s.auto.submitting = a
+  let took: boolean | undefined
+  try {
+    took = await d.submit(text)
+  } catch {
+    // Nobody knows.
+  }
+  // Read once it went in: the hour and the day count from no earlier than that, though a menu
+  // held it or the computer slept.
+  const at = Math.round(await d.now().catch(() => s.auto.rec.op?.at ?? 0))
+  s.auto.submitting = undefined
+  if (took !== true) submitSettled(s)
+  // A refusal is over when a person or a turn came first; else one more try follows it.
+  const over = took === false && gate(d, a, '') === 'stop'
+  await step(d, a.sid, 'sent', () => ({ id: a.key, at, ...(took === undefined ? { unsure: 1 } : took ? {} : { refused: 1, drop: over ? 1 : 0 }) }))
+  return over ? 'stop' : took === true ? 'submitted' : 'failed'
 }

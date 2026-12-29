@@ -189,14 +189,15 @@ def stage_plugin(tmp):
 
 
 # The record of a session's automatic work (helper/lib/autorec.pm): the mod's fake helper holds a copy
-# of its rules, and these walks hold the two together. Each walk is a session of three loads, two of
-# them in one live process and one in a process that is gone, making steps drawn from a fixed seed,
+# of its rules, and these walks hold the two together. Each walk is a session of three processes, one of
+# them gone and one whose plugin reloads, making steps drawn from a fixed seed,
 # with ids, tokens and generations that mostly fit. Walks written by hand (SCRIPTS) come after them, for
-# the answers a drawn one hardly meets; together they must give every answer in ANSWERS (`spent` of
+# the answers a drawn one hardly meets; together they must give every answer in ANSWERS (`other` is what
+# every verb answers a process that does not act for the session: named only where it means more; `spent` of
 # reserve is missing: no steps lead there, only a record that was written some other way).
-WALKS, WALK_STEPS = 6, 60
+WALKS, WALK_STEPS = 6, 70
 ANSWERS = {
-    "interrupt": "ok late other", "lift": "ok none", "adopt": "ok mine other old", "turn": "ok", "open": "ok", "seen": "ok stale",
+    "interrupt": "ok late other", "lift": "ok none", "open": "ok mine other old", "there": "ok other took", "turn": "ok", "done": "ok other", "seen": "ok stale",
     "settle": "ok stale", "compacted": "ok stale", "pend": "ok stale halted taken paused", "reserve": "ok stale taken halted paused cap open",
     "authorise": "ok stale taken open", "sent": "ok stale", "unsent": "ok stale", "pause": "paused on graver", "cycle": "none ok used",
     "evidence": "ok paused graver on",
@@ -218,24 +219,26 @@ class Dice:
 def walk(w):
     d = Dice(1000 + w)
     # pid 1 runs on every machine; with no start time given, that is all that is asked
-    loads = [{"load": "l1", "pid": "1", "start": ""}, {"load": "l2", "pid": "1", "start": ""},
-             {"load": "l3", "pid": "999999991", "start": "long ago"}]
+    here, gone, there = LOADS[0], LOADS[2], LOADS[3]
     now, gen, ids, token, last, me, i = 1792580712000, 0, ["c-0"], {}, None, None, "c-0"
-    verbs = ("reserve reserve reserve authorise authorise authorise sent sent sent unsent pend pend settle seen compacted turn open "
-             "interrupt lift pause cycle evidence evidence evidence evidence adopt adopt").split()
+    verbs = ("reserve reserve reserve authorise authorise authorise sent sent sent unsent pend pend settle seen compacted turn turn done done there there "
+             "interrupt lift pause cycle evidence evidence evidence evidence open open").split()
     for n in range(WALK_STEPS):
         now += d.pick([1000, 60000, 400000, 900000, 3700000, 15000000])
         rnd = "%08x" % (w * 4096 + n)
+        if n == WALK_STEPS // 2:
+            here = LOADS[1]
+        if n == WALK_STEPS * 3 // 4 and w % 2:
+            yield "cut", {"text": ['{"v":2,', '{"v":1,"rev":3,"gen":2,"op":null,"halt":null,"noted":0}'][w % 4 // 2]}
         # a step often follows up on the one before, as the mod's do
-        verb = d.pick({"reserve": ["authorise"], "authorise": ["sent", "sent", "sent", "unsent"], "pend": ["reserve"]}.get(last, [None])) if d.below(5) else None
+        verb = d.pick({"reserve": ["authorise"], "authorise": ["sent", "sent", "sent", "unsent"], "pend": ["reserve"], "turn": ["done", "turn"]}.get(last, [None])) if d.below(5) else None
         if verb is None:
-            verb = d.pick(verbs)
-            me = loads[0] if d.below(3) else d.pick(loads)
+            verb = "open" if n == 0 else d.pick(verbs)
+            me = d.pick([LOADS[0], gone, there]) if d.below(6) == 0 else here
             i = ids[-1] if d.below(4) else d.pick(ids)
-        last = verb
         o = dict(me, now=now, max=d.pick([2, 2, 3, 0]) if w % 3 == 2 else 2, rnd=rnd)
         g = gen if d.below(8) else gen + 1
-        opened = {"turn": d.below(2), "dialogs": d.pick([[], [], ["ag1"]])}
+        is_open = {"turn": d.below(4) == 0 and 1 or 0, "dialogs": d.pick([[], [], [], ["ag1"]]), "draft": d.below(5) == 0 and 1 or 0}
         if verb in ("reserve", "pend"):
             if d.below(2) == 0 and not i.startswith("p-"):
                 i = "c-%d" % n
@@ -245,138 +248,165 @@ def walk(w):
             if verb == "reserve":
                 token[i] = rnd
             else:
-                o.update(due=now + d.pick([0, 500, 900000]), open=opened, left=d.pick([None, "finished"]))
+                o.update(due=now + d.pick([0, 500, 900000]), left=d.pick([None, "finished"]))
                 if d.below(3) == 0:
-                    o.update(early=1)
+                    o.update(early=1, asks=d.below(3))
         elif verb == "authorise":
             o.update(id=i, gen=g, kind="continue", token=token.get(i, rnd))
             if d.below(8) == 0:
                 o.update(id="h-%d" % n, kind="handoff")
-        elif verb in ("sent", "unsent"):
-            o.update(id=i, token=token.get(i, rnd))
-            o.update({"at": now, "failed": d.below(4) == 0 and 1 or 0} if verb == "sent" else {"drop": d.below(2)})
-        elif verb in ("settle", "seen", "compacted"):
+        elif verb == "sent":
+            o.update(id=i, at=now)
+            o.update(d.pick([{}, {}, {}, {"refused": 1}, {"refused": 1, "drop": 1}, {"unsure": 1}]))
+        elif verb == "unsent":
+            o.update(id=i, token=token.get(i, rnd), drop=d.below(2))
+        elif verb == "compacted":
+            o.update(id=i, finished=d.below(2), free=d.below(2), user=d.below(2))
+        elif verb == "settle":
             o.update(id=i)
-        elif verb in ("turn", "open"):
-            o.update(open=opened)
-            if verb == "open" and d.below(2):
+            if d.below(3) == 0:
+                o.update(early=1)
+        elif verb == "seen":
+            o.update(id=i)
+        elif verb == "turn":
+            o.update({"calls": 4} if last == "turn" and d.below(2) else {"note": 1} if last == "turn" else {"kind": d.pick(["continue", "handoff", "handoff", "person", "other"]), "why": d.pick([None, "precompact", "idle"])})
+        elif verb == "done":
+            o.update(there=is_open, answer=d.below(5) and 1, gen=g, left=d.pick([None, "asks-user"]))
+        elif verb == "there":
+            o.update(there=is_open)
+            if d.below(3) == 0:
+                o.update(answered=1)
+            elif d.below(2):
                 o.update(left=d.pick([None, "finished"]))
         elif verb == "interrupt":
-            o.update(how=d.pick(["message", "message", "esc", "clear", "exit"]), own=d.below(2), at=now - d.pick([0, 0, 500000]))
+            o.update(how=d.pick(["message", "message", "esc", "clear", "exit"]), at=now - d.pick([0, 0, 500000]))
+        elif verb == "lift":
+            o.update(at=now - d.pick([0, 0, 500000]))
         elif verb == "pause":
             o.update(reason=d.pick(["cap", "thrash", "2-nonok"]), gen=g, left=None)
         elif verb == "evidence":
-            o.update(gen=g, turns=d.below(3))
+            o.update(gen=g)
             o.update(d.pick([{"verdict": 0}, {"verdict": 0}, {"verdict": 1}, {"compacted": 1}, {"target": 1}, {"target": 0}, {"noted": 1}]))
-        elif verb == "adopt":
-            o.update(take=d.below(2))
-            if n < 5:
-                o.update({"import": {"stamps": [now - 60000], "halt": {"reason": "thrash"}}})
+        elif verb == "open" and n < 5:
+            o.update({"import": {"stamps": [now - 60000], "halt": {"reason": "thrash"}}})
+        last = verb
         reply = yield verb, o
         gen = reply["rec"]["gen"]
         if reply["rec"]["op"] and reply["rec"]["op"]["id"] not in ids:
             ids.append(reply["rec"]["op"]["id"])
 
 
+# Load 0 and 1 are one live process whose plugin reloads (then load 0 is an old one), 2 is in one that is gone, 3 in a
+# live one of its own (pid 1 again, written another way).
+LOADS = [{"load": "l1", "pid": "1", "start": "", "born": 1}, {"load": "l2", "pid": "1", "start": "", "born": 2},
+         {"load": "l3", "pid": "999999991", "start": "long ago", "born": 1}, {"load": "l4", "pid": "01", "start": "", "born": 1}]
 M, H = 60000, 3600000
-QUIET, TURN, ASKS = {"turn": 0, "dialogs": []}, {"turn": 1, "dialogs": []}, {"turn": 0, "dialogs": ["ag1"]}
+QUIET, TURN, ASKS, DRAFT = ({"turn": 0, "dialogs": [], "draft": 0}, {"turn": 1, "dialogs": [], "draft": 0}, {"turn": 0, "dialogs": ["ag1"], "draft": 0},
+                            {"turn": 0, "dialogs": [], "draft": 1})
 
 
 def cont(i, gen=0, **o):
     return dict(o, id=i, kind="continue", gen=gen)
 
 
-def filled(gen=0):
+def sends(i, me=0, ms=M, **o):
+    kind = "resume" if i == "op!" else "continue"
+    i = "op" if i == "op!" else i
+    return [("reserve", me, ms, dict(cont(i), kind=kind)), ("authorise", me, 10, dict(cont(i, token="$"), kind=kind)), ("sent", me, 10, dict({"id": i, "at": "now"}, **o))]
+
+
+def filled():
     # Two continues, the hour's whole with a cap of 2.
-    out = []
-    for i in ("c-1", "c-2"):
-        out += [("reserve", 0, M, cont(i, gen)), ("authorise", 0, 10, cont(i, gen, token="$")), ("sent", 0, 10, {"id": i, "token": "$", "at": "now"})]
-    return out
+    return sends("c-1") + sends("c-2")
 
 
-# (verb, load, ms since the step before, its own arguments). Load 0 and 1 are one live process, 2 is
-# in one that is gone, 3 in a live one of its own (pid 1 again, written another way). "$": the token of the last place given; "now": the
-# time of the step, "later": ten minutes after it; "op": the id of the operation in the record, "of": that
-# of the try before it. The verb `transcript` is no step: from there on the transcript holds that id's prompt, with the time of the step.
+def shows(me, what, **o):
+    return ("there", me, 10, dict(o, there=what))
+
+
+def ends(me, **o):
+    return ("done", me, 10, dict({"there": QUIET, "answer": 1, "gen": "gen", "left": None}, **o))
+
+
+# (verb, load, ms since the step before, its own arguments). The loads: LOADS. "$": the token of the last place given;
+# "now": the time of the step, "later": ten minutes after it; "gen": the record's generation; "op": the id of the
+# operation in the record, "of": that of the try before it. Two verbs are no steps: from `transcript` on the transcript
+# holds that id's prompt, with the time of the step; `cut` leaves this text as the record's file.
 SCRIPTS = [
-    # The pause of a full hour, its last cycle, its resume in another load, then the day's three.
-    filled() + [
+    # The pause of a full hour, its last cycle, what is open elsewhere, its resumes, the day's three.
+    [("open", 0, 0, {}), ("open", 3, 10, {}), ("interrupt", 0, 10, {"how": "message", "at": "now"}), ends(0)] + filled() + [
         ("reserve", 0, M, dict(cont("d-1"), kind="digest")), ("reserve", 0, M, cont("c-3", after="planned")), ("cycle", 0, 10, {}), ("cycle", 0, 10, {}),
-        ("evidence", 0, 10, {"gen": 0, "turns": 1, "verdict": 0}), ("evidence", 0, 10, {"gen": 0, "turns": 1, "verdict": 0}),
-        ("pend", 0, 10, dict(cont("c-4"), due="now", open=QUIET, left=None)), ("adopt", 3, 10, {"take": 0}), ("adopt", 1, 10, {"take": 0}),
-        ("open", 0, 10, {"open": ASKS}), ("adopt", 1, 10, {"take": 0}), ("open", 1, 10, {"open": QUIET, "left": "finished"}), ("seen", 1, 10, {"id": "op"}),
-        ("open", 3, 10, {"open": TURN}), ("reserve", 1, H, dict(cont("op"), kind="resume")), ("open", 3, 10, {"open": TURN}),
-        ("reserve", 1, 10, dict(cont("op"), kind="resume")), ("open", 3, 10, {"open": QUIET}), ("reserve", 1, 10, dict(cont("op"), kind="resume")),
-        ("open", 3, 10, {"open": ASKS}), ("authorise", 1, 10, dict(cont("op"), kind="resume", token="$")), ("authorise", 1, 10, dict(cont("h-1"), kind="handoff")),
-        ("open", 3, 2000000, {"open": QUIET}), ("reserve", 1, 10, dict(cont("op"), kind="resume")), ("authorise", 1, 10, dict(cont("op"), kind="resume", token="$")),
-        ("sent", 1, 10, {"id": "op", "token": "$", "at": "now", "failed": 1}), ("reserve", 1, H, dict(cont("op"), kind="resume")), ("unsent", 1, 10, {"id": "op", "token": "$", "drop": 1}),
-        ("reserve", 1, 10, dict(cont("op"), kind="resume")), ("authorise", 1, 10, dict(cont("op"), kind="resume", token="$")), ("sent", 1, 10, {"id": "op", "token": "$", "at": "now"}),
-        ("evidence", 1, 10, {"gen": 0, "turns": 1, "verdict": 0}), ("reserve", 1, 4 * H, dict(cont("op"), kind="resume")), ("authorise", 1, 10, dict(cont("op"), kind="resume", token="$")),
-        ("sent", 1, 10, {"id": "op", "token": "$", "at": "now", "failed": 1}), ("pause", 1, 10, {"reason": "thrash", "gen": 0, "left": None}), ("lift", 1, 10, {}),
+        ("evidence", 0, 10, {"gen": "gen", "verdict": 0}), ("evidence", 0, 10, {"gen": "gen", "verdict": 0}),
+        ("pend", 0, 10, dict(cont("c-4"), due="now", left=None)), ("reserve", 3, 10, cont("c-4")), ("open", 1, 10, {}), ("open", 0, 10, {}), shows(1, QUIET, left="finished"), ("seen", 1, 10, {"id": "op"}),
+        shows(3, TURN), ("reserve", 1, H, dict(cont("op"), kind="resume")), shows(3, ASKS), ("reserve", 1, 10, dict(cont("op"), kind="resume")), shows(3, QUIET),
+        ("reserve", 1, 10, dict(cont("op"), kind="resume")), shows(3, DRAFT), ("authorise", 1, 10, dict(cont("op", token="$"), kind="resume")), ("authorise", 1, 10, dict(cont("h-1"), kind="handoff")),
+        shows(3, QUIET)] + sends("op!", 1, refused=1) + [("reserve", 1, H, dict(cont("op"), kind="resume")), ("unsent", 1, 10, {"id": "op", "token": "$", "drop": 1})] + sends("op!", 1) + [
+        ("evidence", 1, 10, {"gen": "gen", "verdict": 0})] + sends("op!", 1, 4 * H, refused=1) + [("pause", 1, 10, {"reason": "thrash", "gen": "gen", "left": None}), ("lift", 1, 10, {"at": 0}), ("lift", 1, 10, {"at": "now"})],
+    # Stand-ins, the compaction's end, a person's acts before and after the yes, one told late, Esc in a pause.
+    [("open", 0, 0, {})] + filled() + [
+        ("pend", 0, M, dict(cont("c-5"), due="now", left=None, early=1)), ("turn", 0, 10, {"kind": "other", "why": None}), ends(0),
+        ("pend", 0, M, dict(cont("c-6"), due="now", left="finished")), ("lift", 0, 10, {"at": "now"}), ("interrupt", 0, 10, {"how": "esc", "at": "now"}),
+        ("pend", 0, 2 * H, dict(cont("c-6b"), due="later", left=None, early=1, asks=1)), ("compacted", 1, 10, {"id": "c-6"}), ("compacted", 1, 10, {"id": "op", "finished": 0, "free": 0, "user": 0}),
+        ("compacted", 1, 10, {"id": "op", "finished": 0, "free": 1, "user": 0}), ("pend", 0, 10, dict(cont("c-6b"), due="later", left=None, early=1, asks=2)), ("compacted", 1, 10, {"id": "op", "finished": 0, "free": 0, "user": 1}),
+        ("compacted", 1, 10, {"id": "op", "finished": 1, "free": 0, "user": 0}), ("pend", 0, 10, dict(cont("c-6c"), due="later", left=None, early=1)), ("pend", 0, 10, dict(cont("c-6d"), due="later", left=None)),
+        ("pend", 0, 10, dict(cont("c-6e"), due="later", left=None, early=1)), ("settle", 0, 10, {"id": "none", "early": 1}), ("settle", 0, 10, {"id": "op"}),
+        ("reserve", 0, 10, cont("c-7")), ("compacted", 0, 10, {"id": "op"}), ("pend", 0, 10, dict(cont("c-7b"), due="now", left=None)), ("authorise", 0, 10, dict(cont("h-2"), kind="handoff")),
+        ("authorise", 0, 10, cont("c-7", token="$")), ("interrupt", 3, 10, {"how": "message", "at": "now"}), ("sent", 0, 10, {"id": "c-7", "at": "now"}), ("sent", 0, 10, {"id": "c-7", "at": "now"}),
+        ("reserve", 3, 10, cont("c-8")), ("interrupt", 0, 10, {"how": "message", "at": 0}), ends(0), ends(3), ("interrupt", 0, 10, {"how": "exit", "at": "now"}),
+        ("evidence", 3, 10, {"gen": "gen", "compacted": 1}), ("turn", 3, 10, {"kind": "continue", "why": None}), ("evidence", 3, 10, {"gen": "gen", "target": 1}),
+        ("evidence", 3, 10, {"gen": "gen", "compacted": 1}), ("turn", 3, 10, {"kind": "continue", "why": None}), ("evidence", 3, 10, {"gen": "gen", "target": 1}), ("turn", 3, 10, {"kind": "other", "why": None}),
+        ("interrupt", 3, 10, {"how": "esc", "at": "now"}), ("lift", 3, 10, {"at": "now"}), ("interrupt", 3, 10, {"how": "clear", "at": "now"}), ("open", 3, 10, {}),
     ],
-    # A place in the hour, and people: a message before and after the yes; one told late; Esc in a pause.
-    filled() + [
-        ("pend", 0, M, dict(cont("c-5"), due="now", open=QUIET, left=None, early=1)), ("turn", 0, 10, {"open": TURN}),
-        ("pend", 0, M, dict(cont("c-6"), due="now", open=QUIET, left="finished")), ("settle", 0, 10, {"id": "op"}),
-        ("pend", 0, 2 * H, dict(cont("c-6b"), due="later", open=QUIET, left=None, early=1)), ("compacted", 1, 10, {"id": "c-6"}), ("compacted", 1, 10, {"id": "op"}),
-        ("compacted", 1, 10, {"id": "op"}), ("pend", 0, 10, dict(cont("c-6b"), due="later", open=QUIET, left=None, early=1)), ("pend", 0, 10, dict(cont("c-6c"), due="later", open=QUIET, left=None, early=1)),
-        ("reserve", 0, 10, cont("c-6b")), ("compacted", 0, 10, {"id": "op"}), ("unsent", 3, 10, {"id": "c-6b", "token": "$", "drop": 1}),
-        ("adopt", 3, 10, {"take": 1}), ("unsent", 0, 10, {"id": "c-6b", "token": "$", "drop": 1}), ("adopt", 0, 10, {"take": 1}), ("settle", 0, 10, {"id": "op"}),
-        ("reserve", 0, 10, cont("c-7")), ("pend", 3, 10, dict(cont("c-7b"), due="now", open=QUIET, left=None)), ("authorise", 3, 10, dict(cont("h-2"), kind="handoff")),
-        ("authorise", 0, 10, cont("c-7", token="$")), ("interrupt", 3, 10, {"how": "message", "own": 1, "at": "now"}),
-        ("unsent", 0, 10, {"id": "c-7", "token": "$", "drop": 1}), ("reserve", 0, 10, cont("c-8", 1)), ("reserve", 3, 10, cont("c-8", 1)), ("authorise", 3, 10, cont("c-8", 1, token="$")),
-        ("interrupt", 0, 10, {"how": "esc", "own": 1, "at": "now"}), ("interrupt", 1, 10, {"how": "message", "own": 1, "at": 0}), ("sent", 3, 10, {"id": "c-8", "token": "$", "at": "now"}),
-        ("evidence", 0, 10, {"gen": 3, "turns": 0, "compacted": 1}), ("evidence", 0, 10, {"gen": 3, "turns": 1, "target": 1}),
-        ("evidence", 0, 10, {"gen": 3, "turns": 0, "compacted": 1}), ("evidence", 0, 10, {"gen": 3, "turns": 1, "target": 1}), ("turn", 0, 10, {"open": TURN}),
-        ("interrupt", 0, 10, {"how": "esc", "own": 1, "at": "now"}), ("lift", 0, 10, {}), ("interrupt", 3, 10, {"how": "exit", "at": "now"}), ("interrupt", 0, 10, {"how": "clear", "at": "now"}),
-    ],
-    # Loads that are gone: with a place, with a yes, with a pause of long ago; the day's resumes used up.
-    filled() + [
-        ("reserve", 2, 2 * H, cont("c-9")), ("reserve", 3, 10, cont("c-10")), ("adopt", 3, 10, {"take": 0}), ("reserve", 3, 10, cont("c-9")), ("unsent", 3, 10, {"id": "c-9", "token": "$", "drop": 0}),
-        ("adopt", 2, 10, {"take": 1}), ("reserve", 2, 10, cont("c-9")), ("authorise", 2, 10, cont("c-9", token="$")), ("adopt", 3, 10, {"take": 1}),
-        ("reserve", 3, 20 * M, cont("op")), ("authorise", 3, 10, cont("op", token="$")), ("sent", 3, 10, {"id": "op", "token": "$", "at": "now", "failed": 1}),
-        ("reserve", 3, 2 * H, cont("op")), ("authorise", 3, 10, cont("op", token="$")), ("sent", 3, 10, {"id": "op", "token": "$", "at": "now", "failed": 1}),
-        ("pend", 3, 10, dict(cont("c-11"), due="now", open=QUIET, left=None)), ("reserve", 3, 5 * H, cont("c-11")), ("authorise", 3, 10, cont("c-11", token="$")),
-        ("sent", 3, 10, {"id": "c-11", "token": "$", "at": "now", "failed": 1}), ("pause", 2, 10, {"reason": "cap", "gen": 0, "left": None}), ("adopt", 3, 2 * H, {"take": 1}),
-        ("adopt", 3, 5 * H, {"take": 1}),
-    ],
-    # An hour that another load filled: the day's resume waits for room; the pause of a gone process is old.
-    [
-        ("pause", 0, M, {"reason": "2-nonok", "gen": 0, "left": None}), ("lift", 0, 10, {}), ("pause", 0, M, {"reason": "2-nonok", "gen": 0, "left": None}),
-        ("adopt", 2, M, {"take": 1}), ("adopt", 3, 2 * H, {"take": 0}), ("adopt", 2, 10, {"take": 1}), ("adopt", 3, 2 * H, {"take": 1}),
-    ] + filled() + [
-        ("pend", 0, M, dict(cont("c-12"), due="now", open=QUIET, left=None)), ("interrupt", 0, M, {"how": "exit", "at": "now"}),
-    ],
-    # The day's three resumes are used up, two of them sent after the operation came to wait; a cap of 1.
-    [("pend", 0, M, dict(cont("c-13"), due="now", open=QUIET, left=None))] + [x for n in range(4) for x in (
-        ("reserve", 0, 5 * H, dict(cont("op"), max=1)), ("authorise", 0, 10, dict(cont("op", token="$"), max=1)),
-        ("sent", 0, 10, {"id": "op", "token": "$", "at": "now", "failed": 1, "max": 1}))] + [
-        ("pause", 0, 10, {"reason": "cap", "gen": 0, "left": None}), ("evidence", 0, 10, {"gen": 0, "turns": 0, "verdict": 0}), ("evidence", 0, 10, {"gen": 0, "turns": 0, "verdict": 0}),
-        ("evidence", 0, 10, {"gen": 0, "turns": 0, "verdict": 0}),
-    ],
-    # A try whose end nobody knew went out after all: the one that follows it finds its prompt, and is over with its pause.
-    [
-        ("reserve", 2, M, cont("c-14")), ("authorise", 2, 10, cont("c-14", token="$")), ("adopt", 3, 10, {"take": 1}), ("transcript", 3, 0, {"id": "of"}),
-        ("reserve", 3, 20 * M, cont("op")), ("pause", 2, 3 * H, {"reason": "cap", "gen": 0, "left": None}), ("adopt", 2, 10, {"take": 1}),
-        ("reserve", 2, H, dict(cont("op"), kind="resume")), ("authorise", 2, 10, dict(cont("op"), kind="resume", token="$")), ("adopt", 3, 10, {"take": 1}),
-        ("transcript", 3, 0, {"id": "of"}), ("reserve", 3, 5 * H, dict(cont("op"), kind="resume")),
-        ("reserve", 2, M, cont("c-15")), ("authorise", 2, 10, cont("c-15", token="$")), ("transcript", 2, 5 * M, {"id": "op"}), ("adopt", 3, 10, {"take": 1}),
-        ("reserve", 2, M, cont("c-16")), ("authorise", 2, 10, cont("c-16", token="$")), ("transcript", 2, 5 * M, {"id": "op"}), ("interrupt", 2, 10, {"how": "message", "own": 1, "at": "now"}),
-        ("adopt", 3, 10, {"take": 1}),
-    ],
+    # The session opened in a second process: what waits goes along, but not what was handed over; an answered dialog voids it.
+    [("open", 0, 0, {}), ("pend", 0, M, dict(cont("c-9"), due="now", left=None)), ("reserve", 0, 10, cont("c-9")), ("open", 3, 10, {}), ("authorise", 0, 10, cont("c-9", token="$")),
+     ("reserve", 3, M, cont("c-9")), ("authorise", 3, 10, cont("c-9", token="$")), shows(0, QUIET, answered=1), ("sent", 3, 10, {"id": "c-9", "at": "now"}),
+     ("pend", 0, 10, dict(cont("c-10"), due="now", left=None)), shows(3, QUIET, answered=1), ("pend", 3, 10, dict(cont("c-11"), due="now", left=None)), ("reserve", 3, 10, cont("c-11")),
+     ("authorise", 3, 10, cont("c-11", token="$")), ("interrupt", 0, 10, {"how": "clear", "at": "now"}), ("open", 0, 10, {}), ("reserve", 0, H, cont("c-12")), ("sent", 3, 10, {"id": "c-11", "at": "now", "refused": 1}),
+     ("reserve", 0, H, cont("op")), ("pause", 0, 10, {"reason": "cap", "gen": "gen", "left": None}), shows(3, QUIET, answered=1), ("open", 0, 10, {}), ("pause", 3, 10, {"reason": "cap", "gen": "gen", "left": None}),
+     ("pause", 3, 10, {"reason": "thrash", "gen": "gen", "left": None})],
+    # Processes that are gone: with a place, with a yes, with a pause of long ago; one retry of a continue.
+    [("open", 2, 0, {}), ("reserve", 2, 2 * H, cont("c-13")), ("open", 3, 10, {}), ("reserve", 3, M, cont("c-13"))] + [
+        ("unsent", 3, 10, {"id": "c-13", "token": "$", "drop": 0}), ("interrupt", 2, 10, {"how": "message", "at": "now"}), ("reserve", 2, 10, cont("c-14")), ("authorise", 2, 10, cont("c-14", token="$")),
+        ("interrupt", 3, 10, {"how": "exit", "at": "now"}), ("open", 3, 10, {})] + sends("op", 3, 20 * M, refused=1) + [
+        ("interrupt", 2, 2 * H, {"how": "message", "at": "now"}), ("pause", 2, 10, {"reason": "cap", "gen": "gen", "left": None}), ("interrupt", 3, 10, {"how": "exit", "at": "now"}), ("open", 3, 5 * H, {}),
+        ("evidence", 3, 10, {"gen": "gen", "noted": 1}), ("open", 3, 10, {}), ("settle", 3, 10, {"id": "op"})],
+    # A handoff turn: a result it only noted, a reload in it, a person who leads it; a turn told that the work goes on; a short continue.
+    [("open", 0, 0, {}), ("turn", 0, M, {"kind": "handoff", "why": "idle"}), ("evidence", 0, 10, {"gen": "gen", "noted": 1}), ("open", 1, 10, {}), ends(1), ("reserve", 1, 10, cont("op")), ("authorise", 1, 10, cont("op", token="$")),
+     ("turn", 1, 10, {"kind": "continue", "why": None}), ("sent", 1, 10, {"id": "op", "at": "now"}), ("turn", 1, 10, {"calls": 4}), ends(1),
+     ("turn", 1, M, {"kind": "handoff", "why": "precompact"}), ends(1, gen=9), ("turn", 1, M, {"kind": "handoff", "why": "precompact"}), ends(1), ("turn", 1, M, {"kind": "handoff", "why": "precompact"}),
+     ("interrupt", 1, 10, {"how": "message", "at": "now"}), ends(1), ("turn", 1, M, {"kind": "person", "why": None}), ("turn", 1, 10, {"note": 1}), ends(1, answer=0), ("turn", 1, 10, {"note": 1}), ends(1)],
+    # What became of a submit is not said: found in the transcript, or never; a digest that is left; the hour that another process filled.
+    [("open", 0, 0, {}), ("reserve", 0, M, cont("c-15")), ("authorise", 0, 10, cont("c-15", token="$")), ("sent", 0, 10, {"id": "c-15", "at": "now", "unsure": 1}), ("seen", 0, 5 * H, {"id": "op"}),
+     ("reserve", 0, 10, cont("c-16")), ("transcript", 0, 0, {"id": "op"}), ("seen", 0, 10, {"id": "op"}),
+     ("reserve", 0, H, cont("c-17")), ("authorise", 0, 10, cont("c-17", token="$")), ("open", 1, 10, {}), ("interrupt", 1, 10, {"how": "message", "at": "now"}), ("transcript", 1, 5 * M, {"id": "c-17"}), ends(1),
+     ("reserve", 1, 2 * H, dict(cont("d-2"), kind="digest")), ("open", 0, 10, {}), ("reserve", 2, 10, cont("c-18")), ("interrupt", 2, 10, {"how": "message", "at": "now"}), ("reserve", 2, 10, dict(cont("d-3"), kind="digest")),
+     ("authorise", 2, 10, dict(cont("d-3", token="$"), kind="digest")), ("interrupt", 1, 10, {"how": "clear", "at": "now"}), ("open", 1, 10, {})],
+    # A try that went in after all: the one that follows it finds its prompt, and is over with its pause.
+    [("open", 2, 0, {}), ("reserve", 2, M, cont("c-19")), ("authorise", 2, 10, cont("c-19", token="$")), ("open", 3, 10, {}), ("transcript", 3, 0, {"id": "of"}), ("reserve", 3, 20 * M, cont("op")),
+     ("interrupt", 2, 3 * H, {"how": "message", "at": "now"}), ("pause", 2, 10, {"reason": "cap", "gen": "gen", "left": None}), ("reserve", 2, H, dict(cont("op"), kind="resume")), ("authorise", 2, 10, dict(cont("op", token="$"), kind="resume")),
+     ("interrupt", 3, 0, {"how": "exit", "at": "now"}), ("open", 3, 10, {}), ("transcript", 3, 0, {"id": "of"}), ("reserve", 3, 5 * H, dict(cont("op"), kind="resume"))],
+    # A record that cannot be used: one continue once the hour is over, nothing when none waited; a pause ends a day later.
+    [("open", 0, 0, {}), ("open", 3, 10, {}), ("cut", 0, 0, {"text": '{"v":2,'}), ("seen", 0, M, {"id": "none"}), ("pend", 0, M, dict(cont("c-20"), due="now", left=None)), ("reserve", 0, 10, cont("c-20")),
+     ("reserve", 0, H, cont("c-20")), ("authorise", 0, 10, cont("c-20", token="$")), ("sent", 0, 10, {"id": "c-20", "at": "now", "refused": 1}), ("pause", 0, 10, {"reason": "thrash", "gen": "gen", "left": None}),
+     ("cut", 0, 0, {"text": '{"v":3,"rev":8,"gen":2,"op":null,"halt":null,"noted":0}'}), ("seen", 3, M, {"id": "none"}), ("open", 0, 10, {})],
 ]
 
 
 def script(steps, n):
-    loads = [{"load": "l1", "pid": "1", "start": ""}, {"load": "l2", "pid": "1", "start": ""}, {"load": "l3", "pid": "999999991", "start": "long ago"},
-             {"load": "l4", "pid": "01", "start": ""}]
     now, token, reply = 1792580712000, "", None
     for k, (verb, me, ms, own) in enumerate(steps):
         now += ms
-        op = reply and reply["rec"]["op"]
-        o = dict(loads[me], now=now, max=2, rnd="%08x" % (0xa0000 + n * 4096 + k))
+        rec = reply["rec"] if reply else {"gen": 0, "op": None}
+        op = rec["op"] or {"id": "none", "of": "none"}
+        if verb == "cut":
+            yield verb, own
+            continue
+        o = dict(LOADS[me], now=now, max=2, rnd="%08x" % (0xa0000 + n * 4096 + k))
         for key, v in own.items():
-            o[key] = now if v == "now" else now + 10 * M if v == "later" else token if v == "$" else (op or {"id": "none"})["id"] if v == "op" else op["of"] if v == "of" else v
+            word = v if isinstance(v, str) else None
+            o[key] = {"now": now, "later": now + 10 * M, "$": token, "gen": rec["gen"], "op": op["id"], "of": op["of"]}.get(word, v) if word is not None else v
+        if verb in ("reserve", "authorise", "pend") and own.get("gen") == 0:
+            o["gen"] = rec["gen"]
         reply = yield verb, o
         token = reply.get("token") or token
 
@@ -397,6 +427,11 @@ def walks(launcher, tmp, env):
                     f.write(json.dumps({"type": "user", "message": {"role": "user", "content": "Go on. [%s]" % o["id"]}, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(o["now"] // 1000))}, separators=(",", ":")) + "\n")
                 steps.append([verb, o["id"], str(o["now"] // 1000 * 1000)])
                 continue
+            if verb == "cut":
+                with open("%s/walks/%s-%d/auto.json" % (tmp, SID[:-2], w), "w", encoding="utf-8") as f:
+                    f.write(o["text"])
+                steps.append([verb, o["text"], ""])
+                continue
             args = json.dumps(o, separators=(",", ":"))
             r = subprocess.run([launcher, "auto", verb, "--sid", "%s-%d" % (SID[:-2], w), "--dir", tmp + "/walks", "--json", args],
                                env=env, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
@@ -407,6 +442,7 @@ def walks(launcher, tmp, env):
             steps.append([verb, args, json.dumps(reply, separators=(",", ":"))])
         out.append(steps)
     want = {v + " " + a for v, words in ANSWERS.items() for a in words.split()}
+    got -= {x for x in got - want if x.endswith(" other")}
     if got != want:
         sys.exit("helper-replies-gen: no walk gives {}; not in ANSWERS: {}".format(sorted(want - got), sorted(got - want)))
     return out
@@ -478,7 +514,7 @@ def render(rows, inputs, steps):
             + json.dumps(inputs, ensure_ascii=True, indent=1) + "\n\n"
             "export const HELPER_REPLIES: readonly RecordedReply[] = "
             + json.dumps(rows, ensure_ascii=True, indent=1) + "\n\n"
-            "/** `auto` steps on one record each: the verb, its --json, the reply. In this order, on one record a walk. (`transcript`: the id of a prompt that is in it from there on, and when it went in.) */\n"
+            "/** `auto` steps on one record each: the verb, its --json, the reply. In this order, on one record a walk. (`transcript`: the id of a prompt that is in it from there on, and when it went in; `cut`: what the record's file holds then.) */\n"
             "export const AUTO_WALKS: readonly (readonly (readonly [string, string, string])[])[] = [\n"
             + "".join(" [\n" + "".join("  " + json.dumps(s, ensure_ascii=True) + ",\n" for s in w) + " ],\n" for w in steps) + "]\n")
 

@@ -1,0 +1,773 @@
+// What a third review of automatic continues reproduced (its finding's name is in each test's), and
+// the rules that answer it: one process acts for a session, the one the person used last; an operation
+// goes to Claude Code once; a result that was only noted stays until a turn acted on it; a reload loses
+// neither what the running turn is nor what waits. With the engine of loads.test.ts.
+import { expect, test } from 'claude-code/testing'
+import { SID_A, T0 } from './harness.test'
+import type { Proc } from './loads.test'
+import { HOUR, MIN, PUBLISHED, RECEIPT, Sim, WORK } from './loads.test'
+
+const CODE = { precompact_turn: 'false' }
+const FINISHED = 'Status: finished\nStep 1: none\nGate: none\n## Next steps\n1. run `bin/test` · done\n'
+const BLOCKED = 'Status: hard-blocked\nStep 1: ask user: push the branch\nGate: the user\n## Next steps\n1. ask user: push the branch · waits: you · todo\n'
+
+const sent = (n: number, first = 50) => Array.from({ length: n }, (_, i) => ({ id: `old-${i}`, kind: 'continue' as const, at: T0 - (first - i) * MIN, day: 0, open: 0 }))
+
+function sim(options: Record<string, unknown> = CODE): Sim {
+  const s = new Sim()
+  s.options = options
+  return s
+}
+
+async function calls(s: Sim, p: Proc, n: number): Promise<void> {
+  for (let i = 0; i < n; i++) {
+    void s.tool(p)
+    await s.settle()
+  }
+}
+
+/** A turn of a person's (or, by `kind`, one a background result opens), ended at `tokens`. */
+async function turn(s: Sim, p: Proc, tokens = 410000, kind = 'composer', answer = 'Done with that step.', n = 0): Promise<void> {
+  void s.prompt(p, kind === 'composer' ? 'next step please' : 'result ' + String(s.seq), kind)
+  await s.settle()
+  await calls(s, p, n)
+  void s.endTurn(p, answer, tokens)
+  await s.settle()
+}
+
+/** The turn the plugin's last submit opened ends, after `n` tool calls. */
+async function own(s: Sim, p: Proc, n = 5, tokens = 60000, answer = 'Did a step.'): Promise<void> {
+  await s.settle()
+  expect(p.turn?.own).toBe(true)
+  await calls(s, p, n)
+  void s.endTurn(p, answer, tokens)
+  await s.settle()
+}
+
+/** Every turn of the plugin's own that comes within `ms` does some work and ends. */
+async function works(s: Sim, p: Proc, ms: number, n = 5, tokens = 60000): Promise<void> {
+  const end = s.t + ms
+  while (s.t < end) {
+    await s.advance(Math.min(MIN, end - s.t))
+    for (let i = 0; p.turn && i < 9; i++) {
+      await calls(s, p, n)
+      void s.endTurn(p, 'Did a step.', tokens)
+      await s.settle()
+    }
+  }
+}
+
+async function one(s: Sim): Promise<Proc> {
+  const a = s.open('A')
+  await s.settle()
+  return a
+}
+
+/** A is at a full hour: its compaction's continue becomes a pause of 15 minutes. */
+async function paused(s: Sim): Promise<Proc> {
+  s.w.setAuto({ sends: sent(6) })
+  const a = await one(s)
+  await turn(s, a)
+  await s.advance(5000)
+  expect([s.rec().halt?.reason, s.op()?.kind, s.conts().length]).toEqual(['cap', 'resume', 0])
+  a.tokens = 60000
+  return a
+}
+
+// ---- B1: nothing goes out over what a person has open anywhere on the session
+
+const OPENS: [string, (s: Sim, a: Proc) => void, (s: Sim, a: Proc) => void][] = [
+  ['a turn of theirs runs', () => undefined, () => undefined],
+  ['a question is open', (s, a) => s.ask_(a, 'question'), (_, a) => a.asks?.(true)],
+  ['a permission is asked', (s, a) => s.ask_(a, 'permission'), (_, a) => a.asks?.(true)],
+]
+for (const handoff of [false, true]) {
+  for (const [what, opens, closes] of OPENS) {
+    const how = handoff ? ' (with a handoff turn before the compaction)' : ''
+    test(`B1: ${what} in A, and B was open before: a background result fills B, and nothing automatic happens there${how}`, async () => {
+      const s = sim(handoff ? {} : CODE)
+      const b = s.open('B')
+      await s.settle()
+      const a = await one(s)
+      void s.prompt(a, 'next step please')
+      await s.settle()
+      opens(s, a)
+      await s.settle()
+      await turn(s, b, 410000, 'task-notification')
+      await s.advance(HOUR)
+      expect([s.sends.length, s.compacts.length, s.broken]).toEqual([0, 0, []])
+      closes(s, a)
+      await s.settle()
+      void s.endTurn(a, 'Done with that step.', 410000)
+      await s.advance(5000)
+      expect([s.sends.map(x => x.p.name), s.broken]).toEqual([['A'], []])
+    })
+
+    test(`B1: ${what} in A, then the person opens the session in B, where a background result ends full: its continue waits for A${how}`, async () => {
+      const s = sim(handoff ? {} : CODE)
+      const a = await one(s)
+      void s.prompt(a, 'next step please')
+      await s.settle()
+      opens(s, a)
+      await s.settle()
+      const b = s.open('B')
+      await s.settle()
+      await turn(s, b, 410000, 'task-notification')
+      await s.advance(5 * MIN)
+      expect([s.sends.length, s.broken]).toEqual([0, []])
+      void s.endTurn(a, '', 60000, 'aborted')
+      await works(s, a, HOUR)
+      // Their Esc in A voids what waited: nothing goes on over it.
+      expect([s.conts().length, s.broken]).toEqual([0, []])
+    })
+  }
+}
+
+test('B1: a continue waits behind a draft in A, and the person opens the session in B: it goes along, and waits there for the draft', async () => {
+  const s = sim()
+  const a = await one(s)
+  await turn(s, a)
+  s.type(a, 'half a thought')
+  await s.advance(5 * MIN)
+  expect([s.compacts.length, s.conts().length, s.op()?.kind]).toEqual([1, 0, 'continue'])
+  const id = s.op()?.id
+  const b = s.open('B')
+  b.tokens = 60000
+  await s.advance(HOUR)
+  expect([s.conts().length, s.op()?.id]).toEqual([0, id])
+  s.type(a, '')
+  await s.advance(3 * MIN)
+  expect([s.conts().map(x => [x.p.name, x.id]), s.broken]).toEqual([[['B', id]], []])
+})
+
+// ---- R1: the place the person used last
+
+test('R1: a continue waits in A; the person opens the session in B: it goes out there about a minute later, and never from A', async () => {
+  const s = sim()
+  const a = await one(s)
+  s.menu(a)
+  await turn(s, a)
+  s.dialog(a, 'agent-1')
+  await s.advance(MIN)
+  expect([s.conts().length, s.op()?.state]).toEqual([0, 'pending'])
+  s.answer(a, 'agent-1')
+  const b = s.open('B')
+  b.tokens = 60000
+  await s.settle()
+  const t = s.t
+  await s.advance(3 * MIN)
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['B'], []])
+  expect((s.conts()[0]?.at ?? 0) - t).toBeGreaterThan(50000)
+  a.menu?.close()
+  await works(s, b, 24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+})
+
+test('R1: a continue waits in B; a dialog is answered in A: it is void, and the answer goes on with the work', async () => {
+  const s = sim()
+  const a = await one(s)
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  s.ask_(a, 'question')
+  await s.settle()
+  const b = s.open('B')
+  await s.settle()
+  await turn(s, b, 410000, 'task-notification')
+  await s.advance(5 * MIN)
+  expect([s.conts().length, s.op()?.kind]).toEqual([0, 'continue'])
+  a.asks?.(true)
+  await s.settle()
+  expect([s.op(), s.rec().actor?.pid]).toEqual([null, String(a.pid)])
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(MIN)
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['A'], []])
+})
+
+test('R1: a question in the passive place runs out of time: nobody answered, so the other one goes on acting', async () => {
+  const s = sim()
+  const a = await one(s)
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  s.ask_(a, 'question')
+  await s.settle()
+  const b = s.open('B')
+  await s.settle()
+  a.asks?.(false)
+  await s.settle()
+  expect(s.rec().actor?.pid).toBe(String(b.pid))
+})
+
+test('R1: a pause goes along with its time when the session is opened elsewhere; the place it came from sends nothing', async () => {
+  const s = sim()
+  const a = await paused(s)
+  const due = s.op()?.due ?? 0
+  const b = s.open('B')
+  b.tokens = 60000
+  await s.settle()
+  expect([s.op()?.kind, s.op()?.due]).toEqual(['resume', due])
+  await s.advance(HOUR)
+  expect([s.conts().map(x => x.p.name), a.turn, s.rec().halt, s.broken]).toEqual([['B'], undefined, null, []])
+})
+
+test('S8: B took the pause along and its plugin reloads twice: the newest load of B sends it, once', async () => {
+  const s = sim()
+  await paused(s)
+  const b = s.open('B')
+  b.tokens = 60000
+  await s.settle()
+  s.reload(b)
+  await s.advance(MIN)
+  s.reload(b)
+  await works(s, b, 24 * HOUR)
+  expect([s.conts().map(x => x.p.name), s.rec().halt, s.broken]).toEqual([['B'], null, []])
+})
+
+test('S8: the acting process is gone: the other one, open since before, does nothing by itself; opened again, the work goes on there', async () => {
+  const s = sim()
+  const a = await paused(s)
+  const b = s.open('B')
+  b.tokens = 60000
+  await s.settle()
+  s.kill(b)
+  await s.advance(40 * MIN)
+  expect(s.conts().length).toBe(0)
+  s.kill(a)
+  const c = s.open('C')
+  c.tokens = 60000
+  await works(s, c, 24 * HOUR)
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['C'], []])
+})
+
+// ---- B2: a noted result outlasts whatever happens to the handoff turn
+
+/** A's idle handoff turn runs, and a background result went into it. */
+async function noted(s: Sim): Promise<Proc> {
+  s.options = { ...CODE, idle_handoff_turn: 'true', idle_compact: 'false' }
+  s.settings = { idleCompaction: false }
+  s.w.rateLimits = [{ kind: 'five_hour', percentUsed: 12 }, { kind: 'seven_day', percentUsed: 30 }]
+  const a = await one(s)
+  await turn(s, a, 260000)
+  await s.advance(49 * MIN + 1000)
+  expect(s.sends.map(x => x.kind)).toEqual(['handoff'])
+  void s.prompt(a, '<task-notification>\n<task-id>a1</task-id>\n</task-notification>', 'task-notification')
+  await s.settle()
+  a.queue.length = 0
+  expect(s.rec().noted).toBeGreaterThan(0)
+  return a
+}
+
+for (const when of ['before its end', 'right after its end', 'before the record is told what follows'] as const) {
+  test(`B2: a background result came inside an idle handoff turn, and the plugin reloads ${when}: one continue acts on it`, async () => {
+    const s = sim()
+    const a = await noted(s)
+    s.w.publish(s.w.lastHt() ?? '', PUBLISHED)
+    if (when === 'before its end') s.reload(a)
+    await s.settle()
+    void s.endTurn(a, RECEIPT)
+    if (when === 'right after its end') await s.until(a, 'helper handoff-state')
+    if (when === 'before the record is told what follows') await s.until(a, 'helper auto pend')
+    if (when !== 'before its end') s.reload(a)
+    await works(s, a, 24 * HOUR)
+    expect([s.conts().length, s.rec().noted, s.op(), s.broken]).toEqual([1, 0, null, []])
+  })
+}
+
+test('B2: Esc ends the handoff turn that noted the result, then the plugin reloads: nothing goes on over the person', async () => {
+  const s = sim()
+  const a = await noted(s)
+  void s.endTurn(a, '', 260000, 'aborted')
+  await s.settle()
+  s.reload(a)
+  await works(s, a, 24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
+})
+
+// ---- S1, S2: an operation is given to Claude Code once
+
+for (const how of ['none', 'mute'] as const) {
+  for (const two of [false, true]) {
+    test(`S1: every \`sent\` fails (${how === 'none' ? 'the step is not made' : 'only its answer is lost'}), ${two ? 'two processes' : 'one process'}, a day: no operation goes out twice`, async () => {
+      const s = sim()
+      s.fails = verb => (verb === 'sent' ? how : undefined)
+      const a = await one(s)
+      if (two) {
+        s.open('B')
+        await s.settle()
+      }
+      await turn(s, a)
+      await s.advance(MIN)
+      await works(s, a, 24 * HOUR, 1)
+      expect([s.conts().length, new Set(s.conts().map(x => x.id)).size, s.broken]).toEqual([1, 1, []])
+    })
+  }
+}
+
+test('S1: `sent` fails twice, then the helper answers: the send has its own time, and nothing is asked again', async () => {
+  const s = sim()
+  let n = 0
+  s.fails = verb => (verb === 'sent' && ++n <= 2 ? 'none' : undefined)
+  const a = await one(s)
+  await turn(s, a)
+  await works(s, a, 3 * HOUR)
+  const x = s.rec().sends.find(y => y.id === s.conts()[0]?.id)
+  expect([s.conts().length, x?.open, Math.abs((x?.at ?? 0) - (s.conts()[0]?.at ?? 0)) < 100, s.broken]).toEqual([1, 0, true, []])
+})
+
+for (const verb of ['pend', 'reserve', 'authorise', 'unsent', 'settle', 'seen', 'there', 'turn', 'done', 'evidence', 'open'] as const) {
+  for (const how of ['none', 'mute'] as const) {
+    test(`a single \`${verb}\` ${how === 'none' ? 'is not made' : 'is made, its answer lost'}: the planned continue still goes out once`, async () => {
+      const s = sim()
+      let n = 0
+      s.fails = v => (v === verb && ++n === 1 ? how : undefined)
+      const a = await one(s)
+      await turn(s, a)
+      await works(s, a, 24 * HOUR)
+      expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+    })
+  }
+}
+
+for (const held of [2, 14, 20, 180]) {
+  for (const reloads of [0, 1, 3]) {
+    test(`S2: a menu holds the continue for ${held} minutes, with ${reloads} reloads meanwhile: it goes in once, and counts from then`, async () => {
+      const s = sim()
+      const a = await one(s)
+      await turn(s, a)
+      s.menu(a)
+      await s.advance(MIN)
+      for (let i = 0; i < reloads; i++) {
+        s.reload(a)
+        await s.advance(held * MIN / 3)
+      }
+      await s.advance(held * MIN)
+      expect(s.conts().length).toBe(1)
+      a.menu?.close()
+      await s.settle()
+      expect(a.queue.length).toBe(0)
+      const at = s.conts()[0]?.at ?? 0
+      await works(s, a, 24 * HOUR)
+      expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+      const x = s.rec().sends.find(y => y.id === s.conts()[0]?.id)
+      expect([x?.open, Math.abs((x?.at ?? 0) - at) < 100]).toEqual([0, true])
+    })
+  }
+}
+
+test('S2: six continues in the hour, one of them held by a menu across a reload: a seventh waits for the hour from its entry', async () => {
+  const s = sim()
+  s.w.setAuto({ sends: sent(5, 4) })
+  const a = await one(s)
+  await turn(s, a)
+  s.menu(a)
+  await s.advance(MIN)
+  s.reload(a)
+  await s.advance(65 * MIN)
+  a.menu?.close()
+  await own(s, a, 5, 410000)
+  await works(s, a, 6 * HOUR, 5, 410000)
+  expect(s.broken).toEqual([])
+})
+
+test('S2: the submit ends in an error of Claude Code: it is not asked again while that process lives; the person\'s next message goes on as ever', async () => {
+  const s = sim()
+  const a = await one(s)
+  let n = 0
+  s.breaks = () => ++n === 1
+  await turn(s, a)
+  await works(s, a, 24 * HOUR)
+  expect([s.submits, s.op()?.state]).toEqual([1, 'sending'])
+  await turn(s, a)
+  await works(s, a, HOUR)
+  expect([s.submits, s.conts().length, s.broken]).toEqual([2, 1, []])
+})
+
+test('S2: the process that took the prompt is gone and its transcript does not have it: one new try, with a name of its own', async () => {
+  const s = sim()
+  const a = await one(s)
+  await turn(s, a)
+  s.menu(a)
+  await s.advance(MIN)
+  const id = s.op()?.id
+  s.kill(a)
+  const b = s.open('B')
+  b.tokens = 60000
+  await works(s, b, 24 * HOUR)
+  expect([s.conts().map(x => [x.p.name, x.id === id]), s.broken]).toEqual([[['A', true], ['B', false]], []])
+})
+
+test('M1: Claude Code refuses every continue: one more try, then none', async () => {
+  const s = sim()
+  s.refuse = () => true
+  const a = await one(s)
+  await turn(s, a)
+  await works(s, a, 48 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([2, null, []])
+})
+
+// ---- S3: a person's message ends the pause, whatever the helper answers
+
+for (const how of ['none', 'mute'] as const) {
+  test(`S3: a message in a pause, and its \`lift\` ${how === 'none' ? 'is not made' : 'gets no answer'}: it is told again, and the next compaction's continue comes`, async () => {
+    const s = sim()
+    const a = await paused(s)
+    let n = 0
+    s.fails = verb => (verb === 'lift' && ++n === 1 ? how : undefined)
+    await s.advance(4 * MIN)
+    await turn(s, a)
+    await works(s, a, 2 * HOUR)
+    expect([s.conts().length, s.rec().halt, s.broken]).toEqual([1, null, []])
+  })
+}
+
+// ---- S4: a record that cannot be used is put aside once
+
+const CUT: [string, (raw: string) => string][] = [
+  ['cut', raw => raw.slice(0, 40)],
+  ['without its count', raw => raw.replace(/"rev":\d+/, '"rev":null')],
+  ['of another version', raw => raw.replace('"v":2', '"v":3')],
+  ['empty', () => ''],
+]
+for (const [what, damage] of CUT) {
+  for (const reload of [false, true]) {
+    test(`S4: the record is ${what} while a continue waits behind a draft${reload ? ', and the plugin reloads' : ''}: a new one begins, and one continue comes when the hour is over`, async () => {
+      const s = sim()
+      const a = await one(s)
+      await turn(s, a)
+      s.type(a, 'half a thought')
+      await s.advance(5 * MIN)
+      expect(s.op()?.kind).toBe('continue')
+      const path = [...s.w.files.keys()].find(f => f.endsWith(`/${SID_A}/auto.json`)) ?? ''
+      s.w.files.set(path, damage(s.w.files.get(path) ?? ''))
+      if (reload) s.reload(a)
+      await s.advance(3 * MIN)
+      expect([s.w.files.has(path + '.bad'), s.rec().lost > 0]).toEqual([true, true])
+      s.type(a, '')
+      await s.advance(50 * MIN)
+      expect(s.conts().length).toBe(0)
+      await works(s, a, 48 * HOUR)
+      expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+    })
+  }
+}
+
+// ---- S6, S9: the running turn after a reload
+
+test('S6: the plugin reloads during the second continue, which then ends full after one tool call: no third compaction', async () => {
+  const s = sim()
+  const a = await one(s)
+  await turn(s, a)
+  await s.advance(MIN)
+  await own(s, a, 5, 410000)
+  await s.advance(MIN)
+  expect([s.compacts.length, s.conts().length]).toEqual([2, 2])
+  s.reload(a)
+  await own(s, a, 1, 410000, 'Nothing can start.')
+  await s.advance(24 * HOUR)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([2, 2, []])
+})
+
+test('S6: a reload in every continue, each filling the context again: the loop rule still stops it', async () => {
+  const s = sim()
+  const a = await one(s)
+  await turn(s, a)
+  const end = s.t + 24 * HOUR
+  while (s.t < end) {
+    await s.advance(MIN)
+    if (!a.turn) continue
+    await calls(s, a, 5)
+    s.reload(a)
+    await s.settle()
+    void s.endTurn(a, 'Did a step.', 410000)
+    await s.settle()
+  }
+  expect(s.conts().length).toBeLessThanOrEqual(8)
+  expect(s.broken).toEqual([])
+})
+
+test('S9: a background turn that began in a pause runs for five hours across a reload: nothing goes into it, and the resume comes after its end', async () => {
+  const s = sim()
+  const a = await paused(s)
+  void s.prompt(a, 'a result', 'task-notification')
+  await s.settle()
+  s.reload(a)
+  await s.advance(5 * HOUR)
+  expect(s.conts().length).toBe(0)
+  void s.endTurn(a, 'Handled it.', 60000)
+  await s.advance(3 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+test('S9: that turn ended while the plugin was reloaded, and nobody told: the main loop at rest says so', async () => {
+  const s = sim()
+  const a = await paused(s)
+  void s.prompt(a, 'a result', 'task-notification')
+  await s.settle()
+  s.reload(a)
+  a.turn = undefined
+  await s.advance(30 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+// ---- S7: a digest is no work
+
+/** A native idle compaction of a finished lane, and its digest at the call `name`. */
+async function digest(s: Sim, name: string): Promise<Proc> {
+  s.options = { ...CODE, idle_digest: 'submit' }
+  s.w.resumeHere = FINISHED
+  const a = await one(s)
+  await turn(s, a, 150000)
+  await s.advance(1600 * 1000)
+  void s.native(a)
+  await s.settle()
+  s.t += 5000
+  s.fire()
+  await s.until(a, name)
+  return a
+}
+
+for (const at of ['helper auto reserve answer', 'helper claim', 'helper claim answer', 'helper auto authorise'] as const) {
+  test(`S7: the plugin reloads with a digest at ${at}: nothing is submitted, no continue comes of it, and the person's next turn has its block`, async () => {
+    const s = sim()
+    const a = await digest(s, at)
+    s.reload(a)
+    await s.advance(24 * HOUR)
+    expect([s.sends.length, s.op(), s.w.rowsOf('continue').length]).toEqual([0, null, 0])
+    void s.prompt(a, 'I am back')
+    await s.settle()
+    expect([s.w.rowsOf('mod_outcome').map(r => r.resume), s.broken]).toEqual([['delivered:prompt.context'], []])
+  })
+}
+
+test('S7: Claude Code refuses the digest: the person\'s next turn has its block', async () => {
+  const s = sim()
+  s.refuse = () => true
+  const a = await digest(s, 'helper auto reserve')
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.w.rowsOf('mod_outcome')]).toEqual([1, null, []])
+  void s.prompt(a, 'I am back')
+  await s.settle()
+  expect([s.w.rowsOf('mod_outcome').map(r => r.resume), s.broken]).toEqual([['delivered:prompt.context'], []])
+})
+
+// ---- M2, M3, M4
+
+for (const [what, here, answer] of [['finished', FINISHED, 'Done with that step.'], ['only waits for the user', BLOCKED, 'All in. May I push?']] as const) {
+  test(`M2: the plugin reloads during a planned compaction whose summary says that the work is ${what}: no continue`, async () => {
+    const s = sim()
+    s.w.resumeHere = here
+    const a = await one(s)
+    await turn(s, a, 410000, 'composer', answer)
+    s.t += 5000
+    s.fire()
+    await s.until(a, 'session.compact')
+    s.reload(a)
+    await works(s, a, 24 * HOUR)
+    expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
+  })
+}
+
+test('M3: a resume whose load is gone before it wrote its row gets that row from the load that finds the prompt', async () => {
+  const s = sim()
+  const a = await paused(s)
+  await s.advance((s.op()?.due ?? 0) - s.t - 1000)
+  s.t += 2000
+  s.fire()
+  await s.until(a, 'prompt.submit')
+  const id = s.conts()[0]?.id
+  s.reload(a)
+  await works(s, a, HOUR)
+  expect(s.w.rowsOf('continue').filter(r => r.op === id).map(r => [r.result, r.after])).toEqual([['submitted', 'pause']])
+})
+
+test('M3: twelve nudged background turns in one pause whose resumes are used up: one row says that no continue follows', async () => {
+  const s = sim({})
+  const a = await one(s)
+  s.w.setAuto({ sends: [...sent(6), ...[5, 6, 7].map(h => ({ id: `r-${h}`, kind: 'resume' as const, at: T0 - h * HOUR, day: 1, open: 0 }))] })
+  for (let i = 0; i < 12; i++) {
+    a.tokens = 610000
+    await turn(s, a, 610000, 'task-notification', 'Handled it.', 1)
+    await s.advance(3000)
+    if (a.turn) {
+      s.w.publish(s.w.lastHt() ?? '', PUBLISHED)
+      void s.endTurn(a, RECEIPT)
+    }
+    await s.advance(5 * MIN)
+  }
+  expect([s.w.rowsOf('continue').filter(r => String(r.result).startsWith('halt:')).length, s.broken]).toEqual([1, []])
+})
+
+test('M4: the helper hangs: a person\'s prompt goes on after a second, and the record is told later', async () => {
+  const s = sim()
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.until(a, 'helper auto interrupt')
+  const t = s.t
+  s.hold()
+  await s.settle()
+  expect(a.turn).toBe(undefined)
+  s.t += 1000
+  s.fire()
+  for (let i = 0; i < 400 && !a.turn; i++) await s.step()
+  expect(a.turn).not.toBe(undefined)
+  expect(s.t - t).toBeLessThan(1100)
+  s.held.clear()
+  await s.settle()
+  expect(s.rec().gen).toBe(1)
+})
+
+// ---- a turn told that the work goes on gets its continue, compaction or not
+
+/** A's turn is past the soft maximum and was told that the plugin compacts and goes on. */
+async function nudged(s: Sim): Promise<Proc> {
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  a.tokens = 610000
+  await calls(s, a, 1)
+  expect(s.w.rowsOf('nudge').length).toBe(1)
+  return a
+}
+const CLOSING = 'Checkpoint: clean · Step 1: run `bin/test`'
+
+test('the stall: Claude Code compacts by itself in the middle of a nudged turn, which then ends small: the continue comes, and says so', async () => {
+  const s = sim()
+  const a = await nudged(s)
+  void s.native(a)
+  await s.settle()
+  await calls(s, a, 1)
+  void s.endTurn(a, CLOSING, 60000)
+  await s.advance(5000)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([0, 1, []])
+  expect(s.conts()[0]?.text).toContain('Claude Code compacted the session in the middle of your last turn')
+  expect(s.w.rowsOf('continue').map(r => [r.result, r.after])).toEqual([['submitted', 'native']])
+  await works(s, a, 24 * HOUR)
+  expect(s.conts().length).toBe(1)
+})
+
+test('the same with a reload after that compaction: the continue comes within a few minutes', async () => {
+  const s = sim()
+  const a = await nudged(s)
+  void s.native(a)
+  await s.settle()
+  s.reload(a)
+  await s.settle()
+  void s.endTurn(a, CLOSING, 60000)
+  await works(s, a, 24 * HOUR)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+for (const [what, answer, reason] of [['says that nothing is left', 'Checkpoint: clean · Step 1: none: task done', 'answer'], ['is stopped with Esc', '', 'aborted']] as const) {
+  test(`no continue when that turn ${what}`, async () => {
+    const s = sim()
+    const a = await nudged(s)
+    void s.native(a)
+    await s.settle()
+    void s.endTurn(a, answer, 60000, reason)
+    await s.advance(24 * HOUR)
+    expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
+  })
+}
+
+test('a native compaction in a turn that had no nudge leads to nothing', async () => {
+  const s = sim()
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  void s.native(a)
+  await s.settle()
+  void s.endTurn(a, 'Done with that step.', 60000)
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
+})
+
+test('nor does one of a cycle whose nudge said that no continue follows', async () => {
+  const s = sim()
+  s.w.setAuto({ sends: [...sent(6), ...[5, 6, 7].map(h => ({ id: `r-${h}`, kind: 'resume' as const, at: T0 - h * HOUR, day: 1, open: 0 }))] })
+  const a = await nudged(s)
+  void s.native(a)
+  await s.settle()
+  void s.endTurn(a, CLOSING, 60000)
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.broken]).toEqual([0, []])
+})
+
+test('the compaction a nudged turn was told of fails: the work goes on without one', async () => {
+  const s = sim()
+  s.w.compactMode = 'reject'
+  const a = await nudged(s)
+  void s.endTurn(a, CLOSING, 610000)
+  await s.advance(5000)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+})
+
+test('the compaction a nudged turn was told of would come too soon after the last one: the work goes on without one', async () => {
+  const s = sim({ ...CODE, cooldown_ms: 3600000 })
+  const a = await one(s)
+  await turn(s, a)
+  await s.advance(5000)
+  await calls(s, a, 4)
+  a.tokens = 610000
+  await calls(s, a, 1)
+  expect(s.w.rowsOf('nudge').length).toBe(1)
+  void s.endTurn(a, CLOSING, 610000)
+  await s.advance(5000)
+  expect([s.compacts.length, s.conts().length, s.w.rowsOf('skip').map(r => r.why), s.broken]).toEqual([1, 2, ['cooldown'], []])
+})
+
+// ---- a reload at every step of a cycle
+
+/** Each test looks at every so many steps. */
+const PARTS = 8
+for (const [name, options, summary] of [['a planned compaction and its continue', CODE, WORK], ['the same with a handoff turn', {}, WORK]] as const) for (let part = 1; part <= PARTS; part++) {
+  test(`a reload at every step of ${name} (${part} of ${PARTS}): the work goes on once; only between the record's yes and the submit is it left to the person`, async () => {
+    const lost = new Map<string, number>()
+    const twice: unknown[] = []
+    for (let k = part; k < 2000; k += PARTS) {
+      const s = sim(options)
+      s.w.resumeHere = summary
+      const a = await one(s)
+      void s.prompt(a, 'next step please')
+      await s.settle()
+      void s.endTurn(a, 'Done with that step.', 410000)
+      let n = 0
+      let at = ''
+      let done = false
+      while (!done) {
+        while (n < k && (await s.step())) n++
+        if (n >= k) break
+        // The handoff turn that comes ends well; the cycle is over with the continue's own turn.
+        if (a.turn?.started) {
+          if (a.turn.text.includes('Continue from Step 1')) { done = true; break }
+          s.w.publish(s.w.lastHt() ?? '', PUBLISHED)
+          void s.endTurn(a, RECEIPT)
+          continue
+        }
+        const next = s.nextTimer()
+        if (next === undefined) break
+        s.t = Math.max(s.t, next)
+        s.fire()
+        await s.rest()
+      }
+      if (done) break
+      at = s.lastCall
+      const yes = s.op()?.state === 'sending'
+      const handed = s.conts().length
+      s.reload(a)
+      const end = s.t + 24 * HOUR
+      while (s.t < end) {
+        await s.advance(MIN)
+        for (let i = 0; a.turn && i < 9; i++) {
+          if (a.turn.own && !a.turn.text.includes('Continue from Step 1')) s.w.publish(s.w.lastHt() ?? '', PUBLISHED)
+          await calls(s, a, 5)
+          void s.endTurn(a, 'Did a step.', 60000)
+          await s.settle()
+        }
+      }
+      if (s.conts().length > 1 || s.broken.length > 0) twice.push([k, at, handed, s.conts().length, s.broken])
+      // Before the compaction was asked for, nothing had been promised yet: what is left is an ordinary full session.
+      if (s.conts().length === 0 && s.compacts.length > 0) lost.set(yes ? 'between the yes and the submit' : at, k)
+    }
+    expect(twice).toEqual([])
+    expect([...lost.keys()].filter(x => x !== 'between the yes and the submit')).toEqual([])
+  })
+}

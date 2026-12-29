@@ -241,7 +241,7 @@ export interface Deps {
    * Rejects for an unknown command, inside a hook the turn waits on, or past the host's input.
    */
   compactCommand(): Promise<{ text: string | undefined }>
-  submit(text: string): Promise<void>
+  submit(text: string): Promise<boolean>
   /**
    * `$.ui.invalidate('prompt.context')`: the engine asks `prompt.context` again for the next turn
    * (its answer otherwise stands once read), so a block left pending for it is still sent.
@@ -375,6 +375,8 @@ export interface Deps {
 /** What one module load keeps in memory (a reload starts a fresh one). */
 export type LoadState = {
   loadId: string
+  /** When this load first asked for a step of the session's record: of two loads in one process the later one counts. */
+  born?: number
   /** The load's one init run (alive.ts prepare): its halt mode and idle loads, and its thresholds. */
   init: { loads: Promise<unknown>; thresholds: Promise<unknown> } | undefined
   eff: Effective | undefined
@@ -964,10 +966,9 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
       return { text: typeof r.text === 'string' && r.text.trim() !== '' ? r.text : undefined }
     },
     async submit(text) {
-      // A hook or the engine refuses a submit with a resolved `{ drop }`: that is a failed
-      // submit too, so the caller's `submit-failed` path runs and `ourSubmitPending` is reset.
-      const r = await $.prompt.submit({ text })
-      if (r.drop !== undefined) throw new Error('dropped: ' + String(r.drop))
+      // A hook or the engine refuses a submit with a resolved `{ drop }`. A rejected call says
+      // nothing about it: Claude Code may have the prompt all the same.
+      return (await $.prompt.submit({ text })).drop === undefined
     },
     invalidateContext() {
       try {

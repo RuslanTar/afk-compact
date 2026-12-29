@@ -124,13 +124,15 @@ sub own_boundary {
 
 # _go_on(watch, sid, nonce): the session's record of automatic work holds the continue of this very
 # compaction, for a load that is reloaded while it runs and never hears of its end: it is due now
-# (autorec.pm `compacted`). autorec is loaded only then: other compactions pay for one file read.
+# (autorec.pm `compacted`), with what the summary leaves to it (copies.pm `lane_left`). autorec is loaded
+# only then: other compactions pay for one file read.
 sub _go_on {
-    my ($watch, $sid, $nonce) = @_;
+    my ($watch, $sid, $nonce, $text, %m) = @_;
     my $raw = util::read_file("$watch/$sid/auto.json") // return;
     return if index($raw, "\"c-$nonce\"") < 0;
     require autorec;
-    autorec::run($watch, $sid, 'compacted', { load => 'hook', pid => '', start => '', now => int(util::now() * 1000), max => 0, rnd => '', id => "c-$nonce" });
+    autorec::run($watch, $sid, 'compacted', { load => 'hook', pid => '', start => '', born => 0, now => int(util::now() * 1000), max => 0, rnd => '', id => "c-$nonce",
+                                                %{ copies::lane_left($text, %m) } });
     return;
 }
 
@@ -294,7 +296,8 @@ sub run {
         }
     }
     my $ended = $emn // ($drec ? $drec->{nonce} : undef);
-    eval { _go_on($watch, $sid, $ended) } if $actor eq 'main' && defined $ended;
+    eval { _go_on($watch, $sid, $ended, $text, nonok => ($verdict =~ /\Aok(?:-trailer|-unclosed)?\z/ ? 0 : 1),
+                  driver => (ref $cj eq 'HASH' && ($cj->{measured_block} // '') =~ /^Active driver: /m ? 1 : 0)) } if $actor eq 'main' && defined $ended;
     return { scan => $s, verdict => $verdict, scope => $scope, seat_state => $seat, id6 => $id6, channel => $channel,
              scope_deferred => $scope_deferred };
 }

@@ -1152,7 +1152,17 @@ function isOutcome(o: unknown): o is Outcome {
 export async function restorePending(d: Deps, sid: string): Promise<PendingResume | undefined> {
   const path = await recordPath(d, sid, ARMED_FILE)
   if (path === undefined) return undefined
-  const j = parseRecord(await d.read(path))
+  let j = parseRecord(await d.read(path))
+  // The block of an away digest that ended with an earlier load of this process (pause.ts `AutoState.block`):
+  // it still waits for the person, though that load may have claimed it for the digest.
+  const { block } = d.state.auto
+  const left = block !== undefined && (!j || j.state !== 'pending')
+  if (left) {
+    const p = await recordPath(d, sid, PENDING_FILE)
+    j = p === undefined ? undefined : parseRecord(await d.read(p))
+    if (j?.nonce !== block) return undefined
+    d.state.auto.block = undefined
+  }
   if (!j || j.v !== 1 || j.state !== 'pending' || j.session_id !== sid) return undefined
   const { nonce, built_at: builtAt, measured_at: measuredAt, args, remeasure, outcome } = j
   if (typeof nonce !== 'string' || !NONCE_RE.test(nonce) || typeof builtAt !== 'number') return undefined
@@ -1177,6 +1187,7 @@ export async function restorePending(d: Deps, sid: string): Promise<PendingResum
   return {
     sid, nonce, block: built.block, builtAt, args: a, resumePref: 'prompt.context', turnSeq: d.state.turnSeq, outcome, persisted: true,
     ...(built.remeasure !== undefined ? { remeasure: built.remeasure } : {}),
+    ...(left ? { heldClaim: true } : {}),
     measuredAt: at,
   }
 }

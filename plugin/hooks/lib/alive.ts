@@ -67,9 +67,9 @@ type LoadInit = { loads: Promise<unknown>; thresholds: Promise<unknown> }
 function startAuto(d: Deps, sid: string, first: Promise<void> = Promise.resolve()): Promise<void> {
   const s = d.state
   if (s.auto.sid !== sid) {
-    // A person's act in the old session is still told, and so are its submits.
-    const { session, person, leaving, steps, untold, telling, unsettled, dialogs, calls } = s.auto
-    Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, unsettled, dialogs, calls })
+    // What the old session's record has not heard of is still told.
+    const { session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft } = s.auto
+    Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft })
     s.halt = { active: false, reason: null }
   }
   const own = s.auto.session
@@ -158,6 +158,9 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   const alone = ours && (!otherEntering || text.trim() === (sent ?? '').trim())
   const human = !ours && isHuman(s.turnOrigin)
   s.auto.turn = ours && cont ? { calls: 0 } : undefined
+  s.auto.was = undefined
+  s.auto.restoredTurn = false
+  if (human) s.auto.theirs = true
   s.auto.lane = undefined
   s.auto.next = undefined
   s.auto.local = undefined
@@ -171,7 +174,6 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   // One that cannot be read now is judged when it can (record.ts `known`).
   s.auto.genAsk = (await look(d, sid)) === 'failed'
   if (!s.auto.genAsk) s.auto.gen = s.auto.rec.gen
-  s.auto.turns++
   s.turnSeq++
   s.turnId = turnId
   s.nudgedThisTurn = false
@@ -196,8 +198,9 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
     s.publishedSinceHuman = false
   }
   // A continue that waited gives way to any turn; a pause outlasts one no person started.
-  if (!ours && (s.auto.rec.op !== null || s.halt.active)) await tellTurn(d, sid)
-  else noteOpen(d)
+  if (ours) tellTurn(d, sid, cont ? 'continue' : 'handoff', cont ? null : s.handoffTurn?.reason ?? null)
+  else tellTurn(d, sid, human ? 'person' : 'other')
+  noteOpen(d)
   await onHandoffTurnStart(d, sid, ours, turnId, alone)
   await writeAlive(d, sid, turnId)
 }
@@ -226,7 +229,7 @@ export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): 
   // The launch note's `go` (or cancel) is the first awaited action.
   await restartOnEnd(d, reason)
   // What waits, its pause and its evidence end with the session, but at `other`: the next process
-  // goes on with them (pause.ts `loadAuto`). A load whose work another one took over ends alone.
+  // goes on with them (pause.ts `loadAuto`). A process the person did not use last ends alone.
   await tellEnd(d, endedSid, reason)
   s.resumeAfter = false
   s.lastCycle = null

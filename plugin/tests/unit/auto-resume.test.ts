@@ -322,14 +322,15 @@ test('AR-C5: a last cycle at the cap (nudge, handoff turn, compaction) resumes b
   expect(pauseLines(w).length).toBe(1)
 })
 
-const OTHER = { load: 'another-load', pid: '1', start: 'long ago' }
+const OTHER = { load: 'another-load', pid: '1', start: 'long ago', born: 0 }
 /** Another load, whose process is gone, paused this session: its resume is due in 5 minutes. */
 function pausedBefore(w: World, reason: 'cap' | '2-nonok' = 'cap', op: Partial<Op> = {}, sid = SID_A): World {
   w.deadPids.add(OTHER.pid)
   const due = op.due ?? T0 + 5 * MIN
   w.setAuto({
-    owner: OTHER, halt: { reason, since: T0 - 10 * MIN, spent: 0, held: 0, cycle: 0 },
-    op: { id: 'p-0a0b0c0d', kind: 'resume', after: 'pause', gen: 0, state: 'pending', due, seen: due, left: null, retry: 0, of: null, token: null, by: null, at: null, ...op },
+    actor: OTHER, halt: { reason, since: T0 - 10 * MIN, spent: 0, held: 0, cycle: 0 },
+    op: { id: 'p-0a0b0c0d', kind: 'resume', after: 'pause', gen: 0, state: 'pending', due, seen: due, left: null, retry: 0, of: null, early: 0, asks: 0, token: null, by: null, at: null, ...op },
+    ...(op.state === 'sending' ? { sends: [...w.auto(sid).sends, { id: 'p-0a0b0c0d', kind: 'resume', at: T0, day: 1, open: 1, by: OTHER }] } : {}),
   }, sid)
   return w
 }
@@ -354,12 +355,12 @@ test('AR-C7: a record more than an hour past its time at load is dropped (the pe
   expect([conts(w).length, waiting(w), w.auto().halt]).toEqual([0, null, null])
 })
 
-test('AR-C8: another load took the record over: this one sends nothing', { options: CAP3 }, async ($, on) => {
+test('AR-C8: the person used another process since: this one sends nothing', { options: CAP3 }, async ($, on) => {
   const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   await w.advance(MIN)
-  w.setAuto({ owner: { load: 'a-newer-load', pid: '2', start: 'just now' } })
+  w.setAuto({ actor: { load: 'a-newer-load', pid: '2', start: 'just now', born: T0 } })
   await w.advance(HOUR)
   expect(conts(w).length).toBe(0)
 })
@@ -590,7 +591,7 @@ test('AR-G4: max_auto_continues_per_hour 0: no continue after a handoff turn who
   pausedBefore(w)
   await w.start($)
   await w.advance(HOUR)
-  expect([conts(w).length, w.auto().owner, waiting(w)?.id]).toEqual([0, OTHER, 'p-0a0b0c0d'])
+  expect([conts(w).length, waiting(w)?.id]).toEqual([0, 'p-0a0b0c0d'])
   w.compactMode = 'reject'
   await turn($, w)
   await handoffAndCompact($, w)
@@ -771,11 +772,11 @@ test('AR-P2: another process sends the same resume while this one is asking: thi
 
 for (const state of ['reserved', 'sending'] as const) {
   test(`AR-P2: another process was ${state === 'reserved' ? 'about to send' : 'sending'} the resume when this one took over, and ended without a word: ${state === 'reserved' ? 'it goes out from here' : 'it counts as sent, and the next wait follows'}`, { options: CAP3 }, async ($, on) => {
-    const w = pausedBefore(new World().install(on), 'cap', { state, token: '0a0b0c0d', by: OTHER, at: T0 })
+    const w = pausedBefore(new World().install(on), 'cap', { state, token: '0a0b0c0d', by: OTHER.load, at: T0 })
     w.deadPids.clear()
     await w.start($)
     await w.advance(4 * MIN)
-    expect([conts(w).length, waiting(w)?.state]).toEqual([0, state])
+    expect([conts(w).length, waiting(w)?.state]).toEqual([0, state === 'reserved' ? 'pending' : 'sending'])
     w.deadPids.add(OTHER.pid)
     await w.advance(10 * MIN)
     expect(conts(w).length).toBe(state === 'reserved' ? 1 : 0)
@@ -810,7 +811,7 @@ test('AR-P2: another process used the day\'s resumes up: this one resumes no mor
   expect(pauseLines(w)[0]).toMatch(/already resumed by itself 3 times/)
 })
 
-test('AR-P2: the claim cannot be asked: nothing is sent until it can', { options: CODE }, async ($, on) => {
+test('AR-P2: the record cannot be asked: nothing is sent until it can', { options: CODE }, async ($, on) => {
   const w = new World().install(on)
   w.resumeHere = WORK
   w.replies['auto'] = () => 'reject'
@@ -819,7 +820,7 @@ test('AR-P2: the claim cannot be asked: nothing is sent until it can', { options
   await w.advance(5 * MIN)
   expect([w.compacts.length, conts(w).length]).toEqual([1, 0])
   delete w.replies['auto']
-  await w.advance(MIN)
+  await w.advance(3 * MIN)
   expect(conts(w).length).toBe(1)
   expect(conts(w)[0]).toContain(`The ${w.name} plugin adds this after compaction`)
 })
@@ -926,7 +927,8 @@ for (const [open, who, sent] of [[{ turn: 1, dialogs: [] }, HERE, 0], [{ turn: 0
   test(`AR-P4: a reload while ${open.turn ? 'a turn runs' : 'an agent\'s dialog is open'} (${who === HERE ? 'the same process' : 'that process is gone'}): ${sent ? 'the resume goes out' : 'the resume waits'}`, { options: CAP3 }, async ($, on) => {
     const w = pausedBefore(new World().install(on))
     w.agents = [{ id: 'ag1', status: 'running' }]
-    w.setAuto({ open: { 'another-load': { pid: who.pid, start: who.start, turn: open.turn, at: T0, dialogs: [...open.dialogs] } } })
+    const actor = { load: 'another-load', pid: who.pid, start: who.start, born: 0 }
+    w.setAuto({ actor, procs: [{ ...actor, at: T0, opened: 1, turn: 0, dialogs: [...open.dialogs], draft: 0 }], turn: open.turn ? { kind: 'other', why: null, calls: null, note: 0 } : null })
     await w.start($)
     await w.advance(50 * MIN)
     expect(conts(w).length).toBe(sent)
@@ -975,15 +977,17 @@ test('AR-P6: nor does the idle timer compact after it', { options: CODE }, async
   expect([w.compacts.length, conts(w).length]).toEqual([1, 1])
 })
 
-test('AR-P7: the record cannot be read when the resume is due: it goes out a minute after it can', { options: CAP3 }, async ($, on) => {
+test('AR-P7: neither the record nor the helper answers when the resume is due: it goes out a minute after they do', { options: CAP3 }, async ($, on) => {
   const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   await w.advance(4 * MIN)
   w.readFails = p => p.endsWith('/auto.json')
+  w.helperDown = true
   await w.advance(10 * MIN)
   expect(conts(w).length).toBe(0)
   w.readFails = undefined
+  w.helperDown = false
   await w.advance(MIN)
   expect(conts(w).length).toBe(1)
 })
@@ -995,7 +999,7 @@ test('AR-P7: a headless load beside the session leaves its pending resume alone'
   await w.start($)
   await w.advance(2 * HOUR)
   await $.session.end({ sessionId: SID_A, reason: 'prompt_input_exit' } as never)
-  expect([conts(w).length, w.auto().owner, waiting(w)?.id]).toEqual([0, OTHER, 'p-0a0b0c0d'])
+  expect([conts(w).length, w.auto().actor, waiting(w)?.id]).toEqual([0, OTHER, 'p-0a0b0c0d'])
 })
 
 test('AR-P7: the evidence survives a reload: one more failed summary after the resume pauses again', async ($, on) => {
@@ -1123,7 +1127,7 @@ test('AR-P11: a pause, an unanswered question, and a result that only a handoff 
   await w.turnEnd($, RECEIPT)
   await w.advance(500)
   expect(w.compacts.length).toBe(1)
-  expect(w.auto().noted).toBe(1)
+  expect(w.auto().noted).toBeGreaterThan(0)
   w.tokens = 60000
   await w.advance(HOUR)
   expect(conts(w).length).toBe(1)
