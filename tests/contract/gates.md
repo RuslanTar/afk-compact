@@ -346,7 +346,7 @@ names any pattern that changed, so a change in tools/gates (finding 2's fix, say
 - `store-flags` `FILE_TIME`: `r"(?:^|[\s(!])-[MAC]\s+[$\"'_]|\bstat\s*\(.*\)\s*\)?\s*\[\s*(?:8|9|10)\s*\]|\$s\[\s*(?:8|9|10)\s*\]|" r"->\s*mtime\b|\bmtime\b"`
 - `store-flags` `USE_UTF8`: `r"^\s*use\s+utf8\s*;"`
 - `store-flags` `APPROVALS_BANNED`: `r"approvals never carry|Approvals \(verified\)"`
-- `store-flags` `GATE_CARRY_LINE`: `r"production write.*force-push, history rewrite"`
+- `store-flags` `GATE_CARRY_LINE`: `r"production write.*force-push, published-history rewrite"`
 - `store-flags` `MODEL_PIN_CALL`: `r"\$\.(session\.compact|prompt\.submit|command\.run)\s*\("`
 - `store-flags` `MODEL_PIN_KEY`: `r"(?<![\w$.])(model|effort|fallbackModel|agent)\s*:|\.\.\."`
 - `store-flags` `OBJECT_LITERAL_ARG`: `r"^\s*\{.*\}\s*$"`

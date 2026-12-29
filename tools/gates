@@ -2122,10 +2122,10 @@ GATE_LIST_NEEDS = [
 # names the acts that ask again in the same words and says that main is none. Lines are found by what they say (a production write and a force-push in one
 # line), so a new step-4 variant is held too; GATE_CARRY_AT pins the lines that must exist.
 GATE_CARRY = "even when an approval carries"
-GATE_ACTIONS = ("force-push, history rewrite, branch, tag or recursive delete, push --all/--mirror, push or merge "
+GATE_ACTIONS = ("force-push, published-history rewrite, branch, tag or recursive delete, push --all/--mirror, push or merge "
                 "deploying to production or to a `protected_branches` name, or what the user or the repo wants asked each time")
 GATE_ORDINARY = "main, or a branch only called protected, is no gate"
-GATE_CARRY_LINE = re.compile(r"production write.*force-push, history rewrite")
+GATE_CARRY_LINE = re.compile(r"production write.*force-push, published-history rewrite")
 GATE_CARRY_TEXTS = (RESUME_REL, RESUME_CTX_REL)
 GATE_CARRY_AT = [(RESUME_REL, r"^3\. \*\*Approvals", 1), (RESUME_CTX_REL, r"^\[prod-forbid\] 4\. ", 1),
                  (RESUME_CTX_REL, r"^\[prod-allow\] 4\. ", 1)]
@@ -2172,6 +2172,10 @@ AT_TEXT_NEEDS = [
     ("AT-SR-04", TEMPLATE_REL, r"^8\. \*\*Ledger vs state", "only when it carries no real risk"),
     ("AT-AP-01", TEMPLATE_REL, r"^3\. \*\*Trust\.\*\*", "except an approval recorded with its scope"),
     ("AT-AP-01", HANDOFF_REL, r"^- Approvals \(template", "words verbatim"),
+    # Code checks that the quoted words are the user's, not that they name the action (0.1.27: "feel
+    # free to push" on a line that pushes to main carries), so these texts must say it.
+    ("AT-AP-01", MAIN_REL, r"^## Approvals: ", "only items its words name"),
+    ("AT-AP-01", TEMPLATE_REL, r"^An approval is the user's own words", "Record only the items the user's words name"),
     ("AT-AP-06", RESUME_REL, r"^3\. \*\*Approvals", "still match"),
     ("AT-AP-06", RESUME_REL, r"^3\. \*\*Approvals", "it is not spent"),
     ("AT-AP-06", RESUME_REL, r"^2\. Step 1 is an explicit gate", "no carried approval covers it"),

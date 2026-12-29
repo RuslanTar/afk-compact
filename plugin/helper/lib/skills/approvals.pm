@@ -626,48 +626,89 @@ sub section_lines {
     return \%in;
 }
 
-# What always asks again beside the spec's explicit_gate_classes (0.1.27). The spec's list stays as
-# it is, since `risk` reads it too. An outward class of the action or its targets, or a plain word
-# of the action: only the forms that name the act, so "each MR that is rebased" is a state. A
-# squash merge is a merge.
-our %ALWAYS_ASK = map { $_ => 1 } qw(force-push history-rewrite recursive-delete);
-our @ALWAYS_ASK_WORDS = (
-    [ 'force-push', qr/\bforc(?:e|ed|es|ing|ibly)\b/i ],
-    [ 'history-rewrite', qr/\b(?:rebas(?:e|es|ing)|amend(?:s|ing)?|squash(?:es|ing)?)\b|reset --hard/i ],
-    [ 'recursive-delete', qr/\b(?:delet(?:e|es|ing)|wip(?:e|es|ing)|drop(?:s|ping)?)\b|\brm -r/i ],
-    [ 'ref-delete', qr/\bgit\b[^;&|\n]*\b(?:branch|tag)\b[^;&|\n]*\s-[A-Za-z]*[dD]/ ],
-    [ 'ref-delete', qr/\b(?:gh|glab)\b[^;&|\n]*\bmerge\b[^;&|\n]*\s(?:-[A-Za-z]*d\b|--(?:delete|remove-source)-branch\b)/ ],
-    [ 'ref-delete', qr/\b(?:remov(?:e|es|ing)|prun(?:e|es|ing))[ \t]+(?:\S+[ \t]+){0,3}(?:branch(?:es)?|tags?)\b/i ],
-);
-my $SQUASH_MERGE = qr/\bsquash(?:es|ing)?[- ]?(?=merg)|--squash\b/i;
-# The options of a push that change neither what is pushed nor how: an allow list, so a force, a
-# delete, --all, --mirror, --prune, their abbreviations (`--forc`) and an unknown option ask.
+# What always asks again beside the spec's explicit_gate_classes (0.1.27): a force-push, a branch or
+# tag delete, a recursive delete and a rewrite of published history. The spec's list stays as it
+# is, since `risk` reads it too. A phrase that cannot be tied to one of these keeps its old reading:
+# a plain delete, drop, amend or rebase carries.
+# The options of a push that change neither what is pushed nor how: an allow list, read only for a
+# push to a shipped protected name (_push_unclear), which asked whatever its options before 0.1.27.
 our %PUSH_OPTION = map { $_ => 1 } qw(-u --set-upstream -v --verbose -q --quiet --progress --no-progress --porcelain
     -n --dry-run --atomic --no-atomic --verify --no-verify --signed --no-signed --thin --no-thin -4 -6 --ipv4 --ipv6
     -o --push-option --repo --tags --follow-tags --no-follow-tags --recurse-submodules --no-recurse-submodules);
+my $PUSH_WORD = qr{(?<![\w/.-])push(?![\w/.-])}i;
+my $NO_FORCE = qr/\b(?:no|not|non|never|without)[- ](?:a |any )?(?:forc\w*(?:[- ]?push\w*)?|rebas\w*|amend\w*)/i;
+my $DELETE_WORD = qr/\b(?:delet(?:e|es|ing)|remov(?:e|es|ing)|drop(?:s|ping)?|prun(?:e|es|ing)|wip(?:e|es|ing))\b/i;
+# Words that end what a delete names ("the retry flag on branch feat/x" deletes no branch).
+my $JOINT = qr/(?:on|in|of|at|to|from|with|for|into|by|and|or|then|after|before|once|when)\b/i;
 
 # _always_ask(entry, cwd) -> the id of what makes an approval ask again whatever the user said
-# before, beside the spec's gate classes, else undef: a force-push, a history rewrite, a recursive
-# delete, or a branch or tag delete. Fail closed: an option of a push outside %PUSH_OPTION, and a
-# `+`, a leading `:` or a `*` in what is pushed, ask. The name of a branch that exists in cwd and
-# holds a slash (`fix/rebase-bug`) is not read as words.
+# before, else undef. The action is read clause by clause, and the targets as one more; the name of
+# a branch that exists in cwd and holds a slash (`fix/rebase-bug`) is not read as words.
 sub _always_ask {
     my ($e, $cwd) = @_;
-    my ($act, $tgt) = map { _no_branch_words($_, $cwd) } ($e->{action}, $e->{targets_text});
-    for my $c (@{ (eval { skills::spec::outward_classes() }) || [] }) {
-        return $c->{class} if $ALWAYS_ASK{ $c->{class} } && ($act =~ $c->{re} || $tgt =~ $c->{re});
-    }
-    (my $words = $act) =~ s/$SQUASH_MERGE//g;
-    for my $w (@ALWAYS_ASK_WORDS) { return $w->[0] if $words =~ $w->[1] }
-    for my $seg (split /&&|\|\||[;|\n]/, $act) {
-        next unless $seg =~ m{(?<![\w/.-])push(?![\w/.-])(.*)\z}is;
-        for my $x (map { s/\A[`'"(]+|[`'".,)]+\z//gr } split /\s+/, $1) {
-            return 'force-push' if $x =~ /\A\+/;
-            return 'ref-delete' if $x =~ /\A:/;
-            return 'push-option' if $x =~ /\*/ || ($x =~ /\A(-+[A-Za-z0-9][^=]*)/ && !$PUSH_OPTION{$1});
+    my ($act, $tgt) = map { _no_branch_words($_, $cwd) =~ s/$NO_FORCE//gr } ($e->{action}, $e->{targets_text});
+    my $rewrote = 0;
+    for my $c (split(/&&|\|\||[;|\n]|\b(?:and|then)\b/, $act), $tgt) {
+        return 'recursive-delete' if $c =~ /\brm\b.*\s(?:-[A-Za-z]*[rR][A-Za-z]*(?![\w-])|--r)/
+            || $c =~ /\brecursive(?:ly)?\b.*\b(?:delet|remov)/i || $c =~ /\b(?:delet|remov)\w*\b.*\brecursive(?:ly)?\b/i;
+        return 'history-rewrite' if $c =~ /\bfilter-(?:repo|branch)\b/;
+        return 'ref-delete' if _ref_delete($c, $e, $cwd);
+        return 'force-push' if $c =~ /\bforce[- ]?push/i;
+        if ($c =~ /$PUSH_WORD(.*)/s) {
+            my $rest = $1;
+            # A rebased or amended branch that was pushed before needs a forced push.
+            return 'history-rewrite' if $rewrote;
+            return 'force-push' if $c =~ /\bforc(?:e|ed|es|ing|ibly)\b(?!\s+(?:an?|the)\b)/i;
+            for my $x (map { s/\A[`'"(]+|[`'".,)]+\z//gr } split /\s+/, $rest) {
+                return 'force-push' if $x =~ /\A(?:-[A-Za-z]{0,3}f[A-Za-z]{0,3}|--for.*|\+\S*[A-Za-z]\S*)\z/;
+                return 'ref-delete' if $x =~ /\A(?:-[A-Za-z]{0,3}d[A-Za-z]{0,3}|--de.*|--pru.*|:\S+)\z/;
+            }
         }
+        $rewrote = 1 if $c =~ /\b(?:rebas(?:e|es|ing)|amend(?:s|ing)?)\b/i && $c !~ /\bpull\b/i;
     }
     return undef;
+}
+
+# _ref_delete(clause, entry, cwd) -> 1 when the clause deletes a branch or a tag: a git, gh or glab
+# command that does, or a delete word whose object is one ("the merged branches", "tag v1.2.0", the
+# name of a branch in cwd, or "it" on a line whose target is a branch or a tag). "the tag parser"
+# is none.
+sub _ref_delete {
+    my ($c, $e, $cwd) = @_;
+    return 1 if $c =~ /\bgit\b.*\b(?:branch|tag)\b.*\s(?:-[A-Za-z]*[dD][A-Za-z]*(?![\w-])|--d)/ || $c =~ /\bupdate-ref\s+-d\b/;
+    return 1 if $c =~ /\b(?:gh|glab)\b.*(?:\bmerge\b.*\s-[A-Za-z]*d\b|\s--(?:delete|remove-source)-branch\b|\s--cleanup-tag\b|\bDELETE\b.*\brefs\/(?:heads|tags)\/)/;
+    while ($c =~ /$DELETE_WORD(.*)/gs) {
+        my $o = $1;
+        pos($c) = $-[1];
+        return 1 if $o =~ /\A\s*(?:it|them|both|all)?[\s.!)]*\z/i && ($e->{targets_text} // '') =~ /\A\s*(?:remote )?(?:branch(?:es)?|tags?)\s/i;
+        my @w = map { s/\A[`'"(]+|[`'".:!?)]+\z//gr } split /\s+/, $o =~ s/\A\s+//r;
+        for my $i (0 .. ($#w < 6 ? $#w : 6)) {
+            last if $w[$i] =~ /\A$JOINT\z/;
+            (my $n = $w[$i]) =~ s/,\z//;
+            return 1 if $n eq 'branch/name' || ($n =~ m{/} && _branch_word($n, $cwd) && _ref_names($cwd // skills::util::cwd())->{$n});
+            if ($n =~ /\A(?:branch(?:es)?|tags?)\z/i) {
+                my $next = $w[$i + 1];
+                return 1 if !defined $next || $n ne $w[$i] || $next =~ /\A$JOINT\z|\A(?:locally|too|first|now|there|here|-|—)\z/i
+                    || $next =~ m{/} || $next =~ $TAG_NAME || $next =~ /\A[<]/ || _ref_names($cwd // skills::util::cwd())->{ $next =~ s/,\z//r };
+            }
+            last if $w[$i] =~ /,\z/;
+        }
+    }
+    return 0;
+}
+
+# _push_unclear(entry) -> 1 when a push that names a shipped protected branch has an option outside
+# %PUSH_OPTION, or a `+`, a leading `:` or a `*` in what it pushes: it asked before 0.1.27 and
+# still does.
+sub _push_unclear {
+    my ($e) = @_;
+    for my $c (split /&&|\|\||[;|\n]|\b(?:and|then)\b/, $e->{action} // '') {
+        next unless $c =~ /$PUSH_WORD(.*)/s;
+        for my $x (map { s/\A[`'"(]+|[`'".,)]+\z//gr } split /\s+/, $1) {
+            return 1 if $x =~ /\A[+:]|\*/ || ($x =~ /\A(-+[A-Za-z0-9][^=]*)/ && !$PUSH_OPTION{$1});
+        }
+    }
+    return 0;
 }
 
 # _no_branch_words(text, cwd) -> the text with each name of a branch in cwd that holds a slash
@@ -771,6 +812,7 @@ sub classes {
         $gate = 'protected-push' if !defined $gate && $any{push} && %at && @{ $e->{targets} || [] }
             && (!grep({ $in{$_} } keys %at) || grep { $at{$_} == 2 && !$in{$_} } keys %at);
         $gate = 'protected-push' if !defined $gate && $any{push} && !%at && %in && @{ $e->{targets} } > 1;
+        $gate = 'protected-push' if !defined $gate && $any{push} && $named && _push_unclear($e);
         # 0.1.19: a summary line without targets names its branches only in the action, so a local
         # merge there must name the branch it merges into (`into <branch>`), else it may land on a
         # branch the user listed unseen: fail closed.
