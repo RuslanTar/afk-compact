@@ -183,22 +183,24 @@ const NO_ROWS_RE = /^[\s*_`]*(?:none|nothing listed|not listed)\b/i
 /**
  * The answer ends on the block the nudge asks for, and its Step 1 is work that can start: not `none`, and
  * held by no form a summary's steps are held by (lane.ts `laneLeft`). Behind Step 1 come its own fields only, each
- * with its rows right below it; a field that says `none` has none. Blank lines may stand between fields. Any other
+ * with its rows right below it, or one blank line below when its line ends in the colon; a field that says `none` has none. Blank lines may stand between fields. Any other
  * text, in whatever Markdown, is a word of its own (`Stopped as requested.`), so there is no block.
  */
 function closesOnWork(answer: string): boolean {
   const m = [...answer.matchAll(BLOCK_RE)].pop()
   if (m === undefined) return false
-  /** Whether rows may follow this line: its last field, if it has one, names something or leaves it to them. */
-  const opens = (l: string, first = false): boolean | undefined => {
+  /** Whether rows may follow this line: right below its last field (`next`), also behind one blank line when it has no value of its own (`gap`). */
+  const opens = (l: string, first = false): 'next' | 'gap' | undefined => {
     const f = [...l.matchAll(new RegExp(INLINE_RE, 'g'))].pop() ?? (first ? undefined : FIELD_RE.exec(l))
-    return f == null ? undefined : !NO_ROWS_RE.test(l.slice(f.index + f[0].length))
+    const value = f == null ? 'none' : l.slice(f.index + f[0].length)
+    return NO_ROWS_RE.test(value) ? undefined : /^[\s*_`]*$/.test(value) ? 'gap' : 'next'
   }
-  let rows = opens(' ' + (m[1] ?? ''), true) === true
+  let rows = opens(' ' + (m[1] ?? ''), true)
   for (const l of answer.slice((m.index ?? 0) + m[0].length).split('\n').slice(1)) {
-    if (/^[\s`*_-]*$/.test(l)) rows = false
-    else if (FIELD_RE.test(l)) rows = opens(l) === true
-    else if (!rows || !ROW_RE.test(l)) return false
+    if (/^[\s`*_-]*$/.test(l)) rows = rows === 'gap' && l.trim() === '' ? 'next' : undefined
+    else if (FIELD_RE.test(l)) rows = opens(l)
+    else if (rows === undefined || !ROW_RE.test(l)) return false
+    else rows = 'next'
   }
   const step = (m[1] ?? '').slice(0, INLINE_RE.exec(' ' + (m[1] ?? ''))?.index).trim()
   return !/^[\W_]*(?:none\b|$)/i.test(step) && laneLeft(`Status: working\nStep 1: ${step}\nGate: none\n## Next steps\n1. ${step} \u00b7 todo\n`, { nonok: false, driver: false }).free

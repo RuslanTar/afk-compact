@@ -1030,6 +1030,12 @@ const NO_WORK: [string, string][] = [
   ['is followed by a list line behind a blank one', BLOCK + '\nIn flight (listed 2026-10-21 14:09 +0200):\n- B-1 abc123 \u00b7 agent\n\n- Stopped as requested.'],
   ['is followed by a line right behind its rows', BLOCK + '\nDirty in /w/repo:\n- src/a.ts: half done\nStopped as requested.'],
   ['is followed by a file name in a line of its own', BLOCK + '\nDirty in /w/repo:\n- src/a.ts: half done\n\nsrc/a.ts is as you left it. Stopped as requested.'],
+  ['is followed by a list two blank lines below an empty field', BLOCK + '\nQuestions:\n\n\n- Stopped as requested.'],
+  ['is followed by a list behind a rule below an empty field', BLOCK + '\nQuestions:\n---\n- Stopped as requested.'],
+  ['is followed by a list a blank line below a field with a value', BLOCK + '\nSaved: /tmp/x.md\n\n- Stopped as requested.'],
+  ['is followed by a list a blank line below a field that says none', CLOSING + '\n\n- Stopped as requested, Q-1 is withdrawn.'],
+  ['is followed by a paragraph a blank line below an empty field', BLOCK + '\nQuestions:\n\n**Q-1 is withdrawn. Stopped as requested.**'],
+  ['is followed by a second list below the rows of an empty field', BLOCK + '\nSaved:\n\n- /tmp/x.md\n\n- Stopped as requested.'],
   ['is followed by a list with no field', BLOCK + '\n- src/a.ts: half done'],
 ]
 for (const [what, answer] of NO_WORK) {
@@ -1046,10 +1052,11 @@ for (const [what, answer] of [
   ['in one line', BLOCK + ' · Dirty in /w/repo: none · In flight: nothing listed · Questions: none'],
   ['with Step 1 on a line of its own', '**Checkpoint:** MID-STEP rebase, remaining two commits\n**Step 1:** `git rebase --continue`'],
   ['with a list of jobs', BLOCK + '\nIn flight (listed 2026-10-21 14:09 +0200):\n- B-1 abc123 · agent · reads the log · due 14:20\nB-2 abd124 · agent\nSaved: none'],
-  ['with rows, emphasis and rules', '```\n' + BLOCK + '\n**Dirty in /w/repo:**\n- `src/a.ts`: half done\n- b.ts: the test\n**In flight** (listed 2026-10-21 14:09 +0200):\n| id | what |\n|---|---|\n| B-1 | agent |\n+2 more: B-4, B-5\n**Saved:** /tmp/x.md\n**Questions:**\n1. Q-1 which header \u00b7 CODES or LIST\n```'],
+  ['with rows, emphasis and rules', '```\n' + BLOCK + '\n**Dirty in /w/repo:**\n\n- `src/a.ts`: half done\n- b.ts: the test\n**In flight** (listed 2026-10-21 14:09 +0200):\n| id | what |\n|---|---|\n| B-1 | agent |\n+2 more: B-4, B-5\n**Saved:** /tmp/x.md\n**Questions:**\n1. Q-1 which header \u00b7 CODES or LIST\n```'],
   ...['Dockerfile: add node build stage', 'Makefile: the new target', 'My Notes.md: half done', '\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442.md: \u043f\u0435\u0440\u0448\u0438\u0439 \u0440\u043e\u0437\u0434\u0456\u043b', 'src: 12 files, the move', '**LICENSE**'].map(x =>
     [`with the file "${x}"`, BLOCK + '\nDirty in /w/repo:\n- ' + x + '\n\nIn flight: nothing listed\nSaved: none\nQuestions: none'] as const),
   ['with rows of any words', BLOCK + '\n\nIn flight:\n* the build of the image\n\t+ its log\n\nSaved:\n1) the draft of the reply\n\u2022 the table\n\nQuestions:\n- \u044f\u043a\u0438\u0439 \u0437\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a'],
+  ['with a blank line between each empty field and its list', '**' + BLOCK + '**\n\n**Dirty in /w/repo:**\n\n- Dockerfile: the build stage\n- src/a.ts: half done\n\n**In flight** (listed 2026-10-21 14:09 +0200):\n\n| id | what |\n|---|---|\n| B-1 | agent |\n\n**Saved:** none\n\n**Questions:**\n\n1. Q-1 which header'],
   ['after other text', 'Stopped the server first.\n\n- One more note.\n\n' + CLOSING],
 ] as const) {
   test(`a message joins a nudged turn, which closes on the block ${what}: the work goes on`, async () => {
