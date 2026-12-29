@@ -98,14 +98,17 @@
 //!   host's (then lock-timeout, no stale), even when its pid equals this one's (another pid
 //!   space). A native record is judged by its pid as a record of this helper's is on unix, so a
 //!   crashed native holder's record is still taken over; one cut short (`cut_native`) by its whole
-//!   fields: it waits while its pid is whole and runs, else it is stale, `corrupt`. Empty, corrupt
-//!   and unreadable files go as on unix. Rule (c)'s foreign-age
+//!   fields: it waits while its pid is whole and runs, else it is stale, `corrupt`. Any record cut
+//!   short whose `impl` is whole and another's waits, as its whole record does. Empty and
+//!   unreadable files, and other corrupt ones, go as on unix. Rule (c)'s foreign-age
 //!   exception (such a record whose `ts` is over 15 minutes old is stale, `foreign-age`)
 //!   waits for RW's security and correctness review; until then a crashed MSYS Perl holder's
 //!   record blocks native callers on Windows (Windows routing is off until RW, rule (a)).
 //!   The unit test `w_lock_4_record_rules` and tests/lock.rs run both rule sets on every OS.
 //! - Unlike a native Windows Perl, which has no file identities, the look at the lock's name uses
-//!   dev_ino's ids on Windows too (`sys::named`; compile only until the next run there).
+//!   dev_ino's ids on Windows too (`sys::named`, `same_file`; compile only until the next run
+//!   there). A file system with no ids shows only a missing name; an id that cannot be read for
+//!   another reason is no answer, so the wait goes on.
 //! - Windows reachability: every Windows path into this module goes through plat::fs::path
 //!   (W-ENC's byte-path form, plat/fs.rs), so the release store.exe links the lock code.
 //!   tests/lock.rs is unix only; on Windows the kit's `native-test` step checks W-LOCK-1 to
@@ -121,34 +124,37 @@
 //! texts: `mkdir <dir>: <reason>`, `open <path>: <reason>`, `write: <reason>`,
 //! `close <path>: <reason>`.
 //!
-//! **write_excl** (util::write_excl; claim-race): mkdir_p(dirname), then the whole file before
-//! the path names it. On unix the call makes a file of its own name beside the path,
-//! `<path>.tmp-<pid>-<4 hex>` (as util::write_atomic names its temp), exclusively, 0600, and
-//! opens it a second time read-only (`pin`: the same device and inode, held open so the inode is
-//! not reused), writes the data, sets `mode` through the open handle (fchmod), closes it, checks
-//! that its own name still names the pinned file, links it to the path (link(2) fails on a path
-//! that exists: Ok(false)), checks that the path names the pinned file, and removes its own name
-//! (while it still names that file). So a contender never sees a file without its data and mode,
-//! and a creator that fails (write, chmod, close) takes away no claim a contender read as held:
-//! the path never named its file, and a contender in that window makes the claim and holds it
-//! (the test write_excl_failing_creator_strands_no_contender; before, it got Ok(false) for a file
+//! **write_excl** (util::write_excl; claim-race): mkdir_p(dirname), Ok(false) at once when the
+//! path names anything (Perl's create meets EEXIST before it writes, so a full disk or a quota
+//! cannot turn a claim that is held into an error), then the whole file before the path names
+//! it. On unix the call makes a file of its own name beside the path, `<path>.tmp-<pid>-<4
+//! hex>` (as util::write_atomic names its temp), exclusively, with `mode` (the umask applies),
+//! and opens it a second time read-only (`pin`: the same device and inode, held open so the
+//! inode is not reused), writes the data, sets `mode` through the open handle (fchmod), closes
+//! it, checks that its own name still names the pinned file, links it to the path (link(2)
+//! fails on a path that exists: Ok(false)), checks that the path names the pinned file, and
+//! removes its own name (while it still names that file). So a contender never sees a file
+//! without its data, a mode that cannot be set (some FUSE and SMB mounts) is Perl's chmod, its
+//! result ignored: the file keeps the mode it was made with, never wider than `mode`; and a
+//! creator that fails (write, close; when a contender holds the path by then: Ok(false)) takes
+//! away no claim a contender read as held: the path never named its file, and a contender in
+//! that window makes the claim and holds it (the test
+//! write_excl_creator_past_a_contender_takes_nothing_away; before, it got Ok(false) for a file
 //! the creator then removed). A link that reports an error but took (NFS's lost reply) is the
 //! call's claim: the path names the pinned file. A file another writer put under the call's own
 //! name is never the call's claim: put there before the check, it is not linked and the call
 //! fails (`create <path>: <own name> is no longer the file this call made`); put there between
-//! the check and the link, the path names it and the call fails (`create <path>: the file linked
-//! to the path is not the one this call made (<own name> was replaced)`), leaving it, since the
-//! path is then that writer's claim (the tests write_excl_own_name_replaced_before_the_link and
-//! _at_the_link). A call that dies between making its own name and removing it (a hook's TERM,
-//! then KILL, at its timeout) leaves that file beside the path, as a write_atomic that dies leaves
-//! its temp (PORT-DEBT.md, Native helper residuals, says what reads it). Perl creates at the
-//! path, writes, closes and chmods by path, its result ignored: a contender can see the file
-//! before its data, a chmod that fails is a success and could reach a file another writer put at
-//! the path, and a write or close that fails leaves the file (a claim held by nobody, every later
-//! call 0). This way returns each failure and leaves no file. Unlike Perl, then, a file system
-//! that has hard links but refuses
-//! chmod (some FUSE and SMB mounts) fails every native write_excl where Perl's succeeds; an R1
-//! caller must read the error as a claim not taken.
+//! the check and the link, the path names it and the call fails (`create <path>: the file
+//! linked to the path is not the one this call made (<own name> was replaced)`), leaving it,
+//! since the path is then that writer's claim (the tests
+//! write_excl_own_name_replaced_before_the_link and _at_the_link). A call that dies between
+//! making its own name and removing it (a hook's TERM, then KILL, at its timeout) leaves that
+//! file beside the path, as a write_atomic that dies leaves its temp (PORT-DEBT.md, Native
+//! helper residuals, says what reads it). Perl creates at the path, writes, closes and chmods
+//! by path, its result ignored: a contender can see the file before its data, its chmod could
+//! reach a file another writer put at the path, and a write or close that fails leaves the file
+//! (a claim held by nobody, every later call 0). This way returns those two failures and leaves
+//! no file.
 //! Where the call's own name cannot be made or linked (a file system without hard links, a name
 //! too long for the suffix) and on Windows, the file is made at the path as Perl makes it: an
 //! exclusive create with `mode` (the umask applies), Ok(false) when the file exists, the data
@@ -157,12 +163,11 @@
 //! from there: a mode that cannot be set is Perl's chmod, its result ignored (Ok(true); the file
 //! keeps the mode it was created with, never wider than `mode`; the tests
 //! write_excl_contender_at_the_path_meets_a_claim_that_stays and
-//! write_excl_mode_that_fails_strands_no_claim). Before, the call removed the file and returned
+//! write_excl_mode_that_fails_makes_the_claim). Before, the call removed the file and returned
 //! the error, and a contender that had run in between had Ok(false) for a winner that never was.
 //! The window Perl's way has stays there (PORT-DEBT.md, Native helper residuals): a write or
 //! close that fails leaves the file, a claim held by nobody, as Perl's.
-//! Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`,
-//! `chmod <path>: <reason>`, `close <path>: <reason>`.
+//! Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`, `close <path>: <reason>`.
 //!
 //! **os_lock, os_unlock**: the OS lock alone, blocking or not, for the R1 lock users without
 //! an owner record (sidecar.pm's blocking slot.lock, watch/io.pm's non-blocking open_locked,
@@ -201,8 +206,8 @@
 //!   after the last (a writer kept waiting on the log's lock shows it; `ready` lets a test
 //!   time the wait from when the writer began, not from its process start).
 //! - `claim`: resumeblock::claim's file part: write_excl(`path`, `data`, `mode` (384, 0600));
-//!   when it exists, the first `\S+` of the file, waited for up to 500 ms, with a last look.
-//!   Answer `{"created": true}` or `{"created": false, "who": text or null}`.
+//!   when it exists, the first `\S+` of the file, waited for up to 500 ms (resumeblock's
+//!   claimed_by). Answer `{"created": true}` or `{"created": false, "who": text or null}`.
 //! - `parse`: what a lock file that holds `data` is (`path` is not read): `{"kind"}`, `empty`,
 //!   `corrupt`, `record` or `cut` (a native Windows helper's record cut short), and for the last
 //!   `fields`, its whole fields as JSON.
@@ -212,10 +217,13 @@
 //! Os and owner_record are this step's additions.
 
 use crate::jsonc::{self, Num, PStr, Val};
+use crate::plat::fs::Died;
 use crate::plat::{OsKind, fs};
 use crate::proc::ident;
 use crate::testkit::{Builtin, Ctx, Tv};
 use crate::timefmt;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::time::{Duration, Instant};
@@ -234,8 +242,8 @@ pub struct Owner {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LockErr {
     Timeout,
-    Open(String),
-    Write(String),
+    Open(Died),
+    Write(Died),
 }
 
 /// What the OS lock answered.
@@ -315,8 +323,8 @@ enum Rec {
     Empty,
     /// The file could not be read: held, as nothing can be judged.
     Unreadable,
-    /// No record: not a JSON object, and no native one cut short.
-    Corrupt,
+    /// No record: not a JSON object, and no native one cut short. What can be read of its fields.
+    Corrupt(Val),
     /// A native Windows helper's record cut short (`cut_native`): its whole fields (a Val::Map).
     Cut(Val),
     /// A decoded object (Val::Map).
@@ -343,7 +351,7 @@ fn parse(raw: Option<&[u8]>) -> Rec {
     match jsonc::decode(raw) {
         Ok(v @ Val::Map(_)) => Rec::Obj(v),
         _ if cut_native(raw) => Rec::Cut(cut_fields(raw)),
-        _ => Rec::Corrupt,
+        _ => Rec::Corrupt(cut_fields(raw)),
     }
 }
 
@@ -357,7 +365,7 @@ impl<'a> Cur<'a> {
     /// `\G\s+`: whether there was any white space.
     fn ws(&mut self) -> bool {
         let from = self.i;
-        self.i += self.b[from..].iter().take_while(|&&c| is_space(c)).count();
+        self.i = blanks(self.b, self.i);
         self.i > from
     }
 
@@ -536,17 +544,24 @@ fn cut_native(raw: &[u8]) -> bool {
 
 /// lock.pm `_fields`: the fields in front of the cut that are whole, a string with its closing
 /// quote, a number with the comma after it (its text; null is none); a whole list or object is
-/// passed over.
+/// passed over. A key that comes again replaces its value, as in a Perl hash; each key's place is
+/// found through a hash (as jsonc does), so the time is linear in the text.
 fn cut_fields(raw: &[u8]) -> Val {
     let mut c = Cur { b: raw, i: 0 };
     let mut out: Vec<(PStr, Val)> = Vec::new();
+    let mut at: HashMap<Vec<u8>, usize> = HashMap::new();
     c.ws();
     if c.eat(b'{') {
         while let Some((k, v)) = cut_field(&mut c) {
             let Some(v) = v else { continue };
             let k = cut_text(k);
-            out.retain(|(o, _)| o.key_form() != k.key_form());
-            out.push((k, v));
+            match at.entry(k.key_form().into_owned()) {
+                Entry::Occupied(e) => out[*e.get()] = (k, v),
+                Entry::Vacant(e) => {
+                    e.insert(out.len());
+                    out.push((k, v));
+                }
+            }
         }
     }
     Val::Map(out)
@@ -624,15 +639,21 @@ enum Verdict {
 /// Windows (W-LOCK-4 (c)): a record whose `impl` is not `native-win` is another implementation's
 /// (an MSYS Perl's, whose pid is an MSYS pid and whose start time is absent): cannot check, so
 /// wait, whatever its pid, as for another host's record. A native one is judged by its pid as a
-/// record of this helper's is on unix, one cut short by the fields that are whole. The foreign-age
+/// record of this helper's is on unix, one cut short by the fields that are whole; a record cut
+/// short whose whole `impl` is another's waits as a whole one does. The foreign-age
 /// exception (a foreign record whose `ts` is over 15 minutes old is stale) waits for RW's review.
-/// Empty, corrupt and unreadable files are the same under both.
+/// Empty and unreadable files, and other corrupt ones, are the same under both.
 fn judge(rec: &Rec, me_pid: u32, me_host: &PStr, os: OsKind) -> Verdict {
     let windows = os == OsKind::Windows;
+    let native = NATIVE_WIN.as_bytes();
+    let imp = |v: &Val| v.get("impl").and_then(perl_str).map(|i| i.b);
     let r = match rec {
         Rec::Empty => return Verdict::Go,
         Rec::Unreadable => return Verdict::Wait,
-        Rec::Corrupt => return Verdict::Stale("corrupt"),
+        Rec::Cut(v) | Rec::Corrupt(v) if windows && imp(v).is_some_and(|i| i != native) => {
+            return Verdict::Wait;
+        }
+        Rec::Corrupt(_) => return Verdict::Stale("corrupt"),
         Rec::Cut(v) => {
             return match windows.then(|| judge_pid(v, me_pid, me_host)) {
                 None | Some(Verdict::Wait) => Verdict::Wait,
@@ -641,9 +662,7 @@ fn judge(rec: &Rec, me_pid: u32, me_host: &PStr, os: OsKind) -> Verdict {
         }
         Rec::Obj(v) => v,
     };
-    let imp = r.get("impl").and_then(perl_str).map(|i| i.b);
-    let native = NATIVE_WIN.as_bytes();
-    let unchecked = match &imp {
+    let unchecked = match imp(r) {
         Some(i) if windows => i != native,
         Some(i) => i.starts_with(native),
         None => windows,
@@ -708,6 +727,20 @@ fn perl_str(v: &Val) -> Option<PStr> {
     })
 }
 
+/// Perl's truth of a decoded value.
+pub(crate) fn perl_true(v: &Val) -> bool {
+    match v {
+        Val::Null => false,
+        Val::Bool(b) => *b,
+        Val::Num(Num::Iv(i)) => *i != 0,
+        Val::Num(Num::Uv(u)) => *u != 0,
+        // NaN is true in Perl, and NaN != 0.0.
+        Val::Num(Num::Nv(f)) => *f != 0.0,
+        Val::Str(p) | Val::NumStr(p) => !(p.b.is_empty() || p.b == b"0"),
+        Val::Arr(_) | Val::Obj(_) | Val::Map(_) => true,
+    }
+}
+
 fn is_space(b: u8) -> bool {
     matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)
 }
@@ -743,19 +776,188 @@ fn number_end(b: &[u8], mut i: usize) -> Option<(usize, bool)> {
     Some((i, integer))
 }
 
-/// `inf`, `infinity` or `nan` (any case) at `i`: its end and value.
-fn special_at(b: &[u8], i: usize) -> Option<(usize, f64)> {
-    let low: Vec<u8> = b[i..].iter().take(8).map(u8::to_ascii_lowercase).collect();
-    if low.starts_with(b"infinity") {
-        Some((i + 8, f64::INFINITY))
-    } else if low.starts_with(b"inf") {
-        Some((i + 3, f64::INFINITY))
-    } else if low.starts_with(b"nan") {
-        Some((i + 3, f64::NAN))
-    } else {
-        None
+fn blanks(b: &[u8], i: usize) -> usize {
+    i + b[i..].iter().take_while(|&&c| is_space(c)).count()
+}
+
+/// The place after a sign at `i`, and whether it is a minus.
+fn sign_at(b: &[u8], i: usize) -> (usize, Option<bool>) {
+    match b.get(i) {
+        Some(b'-') => (i + 1, Some(true)),
+        Some(b'+') => (i + 1, Some(false)),
+        _ => (i, None),
     }
 }
+
+/// One of Perl's special numbers in a text.
+struct Special {
+    value: f64,
+    /// Its end, where nothing but white space may follow in a text that looks like a number. None:
+    /// the text does not look like one, and has the value all the same.
+    end: Option<usize>,
+    /// Perl's reader moved past it, so it counts after a plus and a second sign too.
+    moved: bool,
+}
+
+/// What Perl's grok_infnan (numeric.c) takes at `i`, in any case: `inf`, `infinity`, `nan` with
+/// `q` or `s` on either side and a payload in parentheses, and Visual C's `1.#INF`, `1.#IND` and
+/// `1.#QNAN`, whose point may be missing. What follows does not matter, but for a payload that is
+/// a fraction. number_tests.rs has Perl's own answers.
+fn special_at(b: &[u8], i: usize) -> Option<Special> {
+    if !matches!(
+        b.get(i)?.to_ascii_lowercase(),
+        b'1' | b'i' | b'n' | b'q' | b's'
+    ) {
+        return None;
+    }
+    // to Perl's reader a NUL is the end here
+    let mut low = b[i..].to_ascii_lowercase();
+    let nul = low.iter().position(|&c| c == 0);
+    low.truncate(nul.unwrap_or(low.len()));
+    let at = |k: usize| low.get(k).copied();
+    let found = |value: f64, end: Option<usize>, moved: bool| {
+        let end = end.map(|e| i + e);
+        Some(Special { value, end, moved })
+    };
+    let zeros = |k: usize| k + low[k..].iter().take_while(|&&c| c == b'0').count();
+    let mut k = 0;
+    let hash = at(0) == Some(b'1');
+    if hash {
+        k = 1 + usize::from(at(1) == Some(b'.'));
+        if at(k) != Some(b'#') {
+            return None;
+        }
+        k += 1;
+    }
+    let name = &low[k..];
+    if name.starts_with(b"infinity") {
+        return found(f64::INFINITY, Some(k + 8), true);
+    }
+    if name.starts_with(b"infi") {
+        return found(f64::INFINITY, None, false);
+    }
+    if name.starts_with(b"inf") {
+        let end = if hash { zeros(k + 3) } else { k + 3 };
+        return found(f64::INFINITY, Some(end), true);
+    }
+    if hash && name.starts_with(b"ind") {
+        let end = Some(zeros(k + 3)).filter(|e| *e == low.len());
+        return found(f64::NAN, end, true);
+    }
+    let marked = matches!(at(k), Some(b'q' | b's'));
+    k += usize::from(marked);
+    if !low[k..].starts_with(b"nan") {
+        return None;
+    }
+    k += 3;
+    k += usize::from(matches!(at(k), Some(b'q' | b's')));
+    match at(k) {
+        None => found(f64::NAN, Some(k), false),
+        Some(b'(') => {
+            // the payload has one character at least
+            let close = (k + 2..low.len()).find(|&n| low[n] == b')');
+            let Some(close) = close else {
+                return found(f64::NAN, None, false);
+            };
+            match payload(&low[k + 1..close]) {
+                Some(clean) => found(f64::NAN, clean.then_some(low.len()), true),
+                // the C library still reads a plain `nan`
+                None if hash || marked => None,
+                None => found(f64::NAN, None, false),
+            }
+        }
+        Some(_) => found(f64::NAN, Some(k), true),
+    }
+}
+
+/// The text between the parentheses of a `nan(...)`, in lower case: None where grok_infnan gives
+/// up (a fraction, a number past a UV in `0x` or `0b` form, a blank or a sign alone, a word like
+/// another special number), else whether it is a whole number and nothing more.
+fn payload(p: &[u8]) -> Option<bool> {
+    let radix = |mark: &[u8], most: usize, digit: fn(&u8) -> bool| {
+        let d = p.strip_prefix(mark)?;
+        // the place after the last digit, and the digits from the first that is not 0; one `_` may
+        // stand between two
+        let (mut n, mut count) = (0, 0);
+        loop {
+            let k = n + usize::from(n > 0 && d.get(n) == Some(&b'_'));
+            if !d.get(k).is_some_and(digit) {
+                break;
+            }
+            count += usize::from(count > 0 || d[k] != b'0');
+            n = k + 1;
+        }
+        (n > 0).then_some((count <= most, n == d.len()))
+    };
+    let hex = radix(b"0x", 16, u8::is_ascii_hexdigit);
+    if let Some((fits, all)) = hex.or_else(|| radix(b"0b", 64, |c| matches!(c, b'0' | b'1'))) {
+        return fits.then_some(all);
+    }
+    let (start, sign) = sign_at(p, blanks(p, 0));
+    let digits = p[start..].iter().take_while(|c| c.is_ascii_digit()).count();
+    let mut end = start + digits;
+    match p.get(end) {
+        None if digits == 0 => return None,
+        Some(b'.') => return None,
+        Some(b'e') if digits > 0 => {
+            let (e, _) = sign_at(p, end + 1);
+            let power = p.get(e).is_some_and(u8::is_ascii_digit);
+            return (!power).then_some(false);
+        }
+        None => return Some(start == 0),
+        Some(_) => {}
+    }
+    end = blanks(p, end);
+    if end == p.len() {
+        return (digits > 0 || sign == Some(true)).then_some(false);
+    }
+    let special = matches!(p[end], b'i' | b'n' | b'q' | b's' | b'#');
+    (!special || p.len() - end < 3).then_some(false)
+}
+
+/// The decimal number at `i`, without a sign.
+fn decimal_at(b: &[u8], i: usize) -> Option<f64> {
+    let (end, _) = number_end(b, i)?;
+    std::str::from_utf8(&b[i..end]).ok()?.parse().ok()
+}
+
+/// A string's numeric value as Perl's `==` reads it: leading white space, a sign, then the
+/// longest number (`special_at`'s too); 0 when there is none. After a sign with no number right
+/// behind it Perl asks the C library, which takes white space and a sign of its own (`--5` is 5);
+/// the one form of the library's not read here is a `0x` number there.
+pub(crate) fn perl_numify(b: &[u8]) -> f64 {
+    let signed = |v: f64, minus: bool| if minus { -v } else { v };
+    let (i, first) = sign_at(b, blanks(b, 0));
+    let minus = first == Some(true);
+    if let Some(v) = special_at(b, i)
+        .map(|s| s.value)
+        .or_else(|| decimal_at(b, i))
+    {
+        return signed(v, minus);
+    }
+    if first.is_none() {
+        return 0.0;
+    }
+    if !minus
+        && let (j, Some(second)) = sign_at(b, i)
+        && let Some(s) = special_at(b, j).filter(|s| s.moved)
+    {
+        return signed(s.value, second);
+    }
+    let (j, second) = sign_at(b, blanks(b, i));
+    let word = |w: &[u8]| b[j..].len() >= 3 && b[j..j + 3].eq_ignore_ascii_case(w);
+    let v = if word(b"inf") {
+        f64::INFINITY
+    } else if word(b"nan") {
+        f64::NAN
+    } else {
+        decimal_at(b, j).unwrap_or(0.0)
+    };
+    signed(v, minus != (second == Some(true)))
+}
+
+#[cfg(test)]
+mod number_tests;
 
 /// Perl's I_V: an NV to an IV as `SvIV` casts it.
 fn perl_i_v(n: f64) -> i64 {
@@ -786,18 +988,13 @@ fn grok_iv(b: &[u8]) -> Option<i64> {
     }
     let body = i;
     let signed = |v: f64| if neg { -v } else { v };
-    let (end, special, integer) = match special_at(b, i) {
-        Some((end, v)) => (end, Some(v), false),
-        None => {
-            let (end, integer) = number_end(b, i)?;
-            (end, None, integer)
-        }
-    };
-    if !b[end..].iter().all(|&c| is_space(c)) {
-        return None;
+    if let Some(s) = special_at(b, i) {
+        let rest = b.get(blanks(b, s.end?));
+        return matches!(rest, None | Some(0)).then(|| perl_i_v(signed(s.value)));
     }
-    if let Some(v) = special {
-        return Some(perl_i_v(signed(v)));
+    let (end, integer) = number_end(b, i)?;
+    if blanks(b, end) < b.len() {
+        return None;
     }
     let text = std::str::from_utf8(&b[body..end]).ok()?;
     if integer {
@@ -860,23 +1057,19 @@ impl Wait {
     }
 }
 
-/// `<what> <path>: <reason>`, a die text.
-fn at(what: &str, path: &[u8], e: &std::io::Error) -> String {
-    format!("{what} {}: {}", lossy(path), fs::os_reason(e))
-}
-
 /// lock.pm `_take`: the lock file open and the OS lock had (`have_os` false: none here, records
 /// only). Each try makes the folder and opens the name again: a prune may have removed them, and the
 /// file under the name may be a new one.
-fn take(path: &[u8], wait: &Wait) -> Result<Taken, LockErr> {
+fn take(path: &[u8], wait: &Wait, step: &mut impl FnMut(Step)) -> Result<Taken, LockErr> {
     loop {
         fs::mkdir_p(&fs::dirname(path)).map_err(LockErr::Open)?;
-        let fh = open_rw(path).map_err(|e| LockErr::Open(at("lock open", path, &e)))?;
+        let fh = open_rw(path).map_err(|e| LockErr::Open(Died::at("lock open", path, &e)))?;
         match os_lock(&fh, false) {
             Os::Locked => return Ok(Taken { fh, have_os: true }),
             Os::Unsupported => return Ok(Taken { fh, have_os: false }),
             Os::Busy => drop(fh),
         }
+        step(Step::Busy);
         if !wait.pause(10) {
             return Err(LockErr::Timeout);
         }
@@ -886,6 +1079,8 @@ fn take(path: &[u8], wait: &Wait) -> Result<Taken, LockErr> {
 /// Where `with_steps` is in a call: its tests change the lock file there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
+    /// Another holds the OS lock of the file that was opened; it is closed, the wait comes next.
+    Busy,
     /// The lock file is open and the OS lock had.
     Taken,
     /// The record was judged, and may be taken over.
@@ -938,7 +1133,7 @@ fn with_steps<T>(
 ) -> Result<T, LockErr> {
     let t0 = Instant::now();
     let wait = Wait { t0, ms: wait_ms };
-    let mut lock = take(path, &wait)?;
+    let mut lock = take(path, &wait, &mut step)?;
     let me = owner_record_for(owner, os);
     let me_pid = std::process::id();
     let me_host = match me.get("host") {
@@ -962,7 +1157,7 @@ fn with_steps<T>(
             step(Step::Write);
             if let Err(e) = write_record(&mut lock.fh, &line) {
                 drop_first_part(&mut lock.fh, &line);
-                return Err(LockErr::Write(at("lock write", path, &e)));
+                return Err(LockErr::Write(Died::at("lock write", path, &e)));
             }
             step(Step::Written);
             named = sys::named(&lock.fh, path);
@@ -981,7 +1176,7 @@ fn with_steps<T>(
         }
         if named == Some(false) {
             drop(lock);
-            lock = take(path, &wait)?;
+            lock = take(path, &wait, &mut step)?;
         }
     }
     let held = Held { lock, line };
@@ -1000,13 +1195,13 @@ fn drop_first_part(f: &mut File, line: &[u8]) {
 }
 
 /// util::_write_all: syswrite until the whole buffer is written.
-fn write_all(f: &mut File, data: &[u8]) -> Result<(), String> {
+fn write_all(f: &mut File, data: &[u8]) -> Result<(), Died> {
     let mut off = 0;
     while off < data.len() {
         match f.write(&data[off..]) {
-            Ok(0) => return Err("write: wrote nothing".into()),
+            Ok(0) => return Err("write: wrote nothing".to_string().into()),
             Ok(n) => off += n,
-            Err(e) => return Err(format!("write: {}", fs::os_reason(&e))),
+            Err(e) => return Err(format!("write: {}", fs::os_reason(&e)).into()),
         }
     }
     Ok(())
@@ -1014,7 +1209,7 @@ fn write_all(f: &mut File, data: &[u8]) -> Result<(), String> {
 
 /// util::append: one O_APPEND write of the whole buffer under the OS lock where the system
 /// has it (W-LOCK-2; module text).
-pub fn append(path: &[u8], data: &[u8]) -> Result<(), String> {
+pub fn append(path: &[u8], data: &[u8]) -> Result<(), Died> {
     fs::mkdir_p(&fs::dirname(path))?;
     let mut o = OpenOptions::new();
     sys::append_opts(&mut o);
@@ -1022,31 +1217,36 @@ pub fn append(path: &[u8], data: &[u8]) -> Result<(), String> {
     sys::opts(&mut o, 0o600);
     let mut f = o
         .open(fs::path(path))
-        .map_err(|e| format!("open {}: {}", lossy(path), fs::os_reason(&e)))?;
+        .map_err(|e| Died::at("open", path, &e))?;
     let locked = os_lock(&f, true) == Os::Locked;
     let w = write_all(&mut f, data);
     if locked {
         os_unlock(&f);
     }
     w?;
-    sys::close(f).map_err(|e| format!("close {}: {}", lossy(path), fs::os_reason(&e)))
+    sys::close(f).map_err(|e| Died::at("close", path, &e))
+}
+
+/// close(2) with its error (Windows: none is reported).
+pub fn close(f: File) -> std::io::Result<()> {
+    sys::close(f)
 }
 
 /// util::write_excl: an exclusive create; Ok(false) when the file already exists (module
 /// text).
-pub fn write_excl(path: &[u8], data: &[u8], mode: u32) -> Result<bool, String> {
+pub fn write_excl(path: &[u8], data: &[u8], mode: u32) -> Result<bool, Died> {
     write_excl_then(path, data, mode, || {})
 }
 
 /// write_excl with `between` run after the data is written and before the mode is set (tests
 /// change the file system there: the mode must reach the file this call created, through its
-/// handle, and a failure to set it must come back before the path names the file).
+/// handle).
 fn write_excl_then(
     path: &[u8],
     data: &[u8],
     mode: u32,
     between: impl FnOnce(),
-) -> Result<bool, String> {
+) -> Result<bool, Died> {
     write_excl_with(path, data, mode, between, sys::set_mode)
 }
 
@@ -1057,7 +1257,7 @@ fn write_excl_with(
     mode: u32,
     between: impl FnOnce(),
     set: impl Fn(&File, u32) -> std::io::Result<()>,
-) -> Result<bool, String> {
+) -> Result<bool, Died> {
     let link = |a: &std::path::Path, b: &std::path::Path| std::fs::hard_link(a, b);
     write_excl_via(path, data, mode, between, set, Some(link))
 }
@@ -1073,27 +1273,33 @@ fn write_excl_via(
     between: impl FnOnce(),
     set: impl Fn(&File, u32) -> std::io::Result<()>,
     link: Option<impl FnOnce(&std::path::Path, &std::path::Path) -> std::io::Result<()>>,
-) -> Result<bool, String> {
+) -> Result<bool, Died> {
     fs::mkdir_p(&fs::dirname(path))?;
     let dst = fs::path(path);
+    // a claim that is there needs no file of this call's, which a full disk may refuse
+    let held = || std::fs::symlink_metadata(&dst).is_ok();
+    if held() {
+        return Ok(false);
+    }
     let mut between = Some(between);
-    let chmod_err = |e: std::io::Error| format!("chmod {}: {}", lossy(path), fs::os_reason(&e));
-    let close_err = |e: std::io::Error| format!("close {}: {}", lossy(path), fs::os_reason(&e));
-    let staged = link.and_then(|l| sys::stage(path).map(|s| (l, s)));
+    let close_err = |e: std::io::Error| Died::at("close", path, &e);
+    let staged = link.and_then(|l| sys::stage(path, mode).map(|s| (l, s)));
     if let Some((link, (own, mut f, pin))) = staged {
         // the whole file under this call's own name first: data, mode, closed
-        let mut made = write_all(&mut f, data);
+        let made = write_all(&mut f, data);
         if made.is_ok() {
             if let Some(b) = between.take() {
                 b();
             }
-            made = set(&f, mode).map_err(chmod_err);
+            // as Perl's chmod, its result not read: the file keeps the mode it was made with
+            let _ = set(&f, mode);
         }
         let made = made.and_then(|()| sys::close(f).map_err(close_err));
         if let Err(e) = made {
             // the path never named it: no contender read it as a claim
             sys::remove_own(&pin, &own);
-            return Err(e);
+            // another's claim made meanwhile is all that Perl's create would have met
+            return if held() { Ok(false) } else { Err(e) };
         }
         // `pin`, a second open of the file made with it, holds the file's identity (and keeps its
         // inode from being reused): the own name must still name it when it is linked, and the
@@ -1103,7 +1309,8 @@ fn write_excl_via(
                 "create {}: {} is no longer the file this call made",
                 lossy(path),
                 own.display()
-            ));
+            )
+            .into());
         }
         let linked = link(&own, &dst);
         // a link that reports an error but took (NFS's lost reply) still made the claim
@@ -1116,7 +1323,8 @@ fn write_excl_via(
                     "create {}: the file linked to the path is not the one this call made ({} was replaced)",
                     lossy(path),
                     own.display()
-                ));
+                )
+                .into());
             }
             Err(e) if e.kind() == ErrorKind::AlreadyExists => return Ok(false),
             // no hard link here: the file is made at the path, below
@@ -1130,7 +1338,7 @@ fn write_excl_via(
     let mut f = match o.open(&dst) {
         Ok(f) => f,
         Err(e) if e.kind() == ErrorKind::AlreadyExists => return Ok(false),
-        Err(e) => return Err(format!("create {}: {}", lossy(path), fs::os_reason(&e))),
+        Err(e) => return Err(Died::at("create", path, &e)),
     };
     write_all(&mut f, data)?;
     if let Some(b) = between.take() {
@@ -1142,6 +1350,23 @@ fn write_excl_via(
     let _ = set(&f, mode);
     sys::close(f).map_err(close_err)?;
     Ok(true)
+}
+
+/// `sys::named`'s answer on Windows, from the id of the file the name leads to and the open file's.
+/// A file system without ids refuses the question (ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED,
+/// ERROR_INVALID_PARAMETER, ERROR_CALL_NOT_IMPLEMENTED) for both: Some(true), as only a missing name
+/// shows there. Any other error, or ids for one of the two alone, does not say which file it is: None. (Error numbers, not io::ErrorKind, so
+/// the unit test reads them on every OS.)
+#[cfg(any(windows, test))]
+fn same_file(name: std::io::Result<String>, open: std::io::Result<String>) -> Option<bool> {
+    let no_ids = |e: &std::io::Error| matches!(e.raw_os_error(), Some(1 | 50 | 87 | 120));
+    match (name, open) {
+        (Ok(name), Ok(open)) => Some(name == open),
+        // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND: gone since the look at its metadata
+        (Err(e), _) if matches!(e.raw_os_error(), Some(2 | 3)) => Some(false),
+        (Err(name), Err(open)) if no_ids(&name) && no_ids(&open) => Some(true),
+        _ => None,
+    }
 }
 
 #[cfg(unix)]
@@ -1231,14 +1456,14 @@ mod sys {
     }
 
     /// write_excl's own name beside `path` for the whole file, `<path>.tmp-<pid>-<4 hex>` (as
-    /// util::write_atomic names its temp), created exclusively, write-only, 0600 (write_excl sets
-    /// its mode through the handle), and a second, read-only open of it (not following a link nor
+    /// util::write_atomic names its temp), created exclusively, write-only, with `mode` (the umask
+    /// applies; write_excl then sets it through the handle), and a second, read-only open of it (not following a link nor
     /// waiting at a FIFO) that holds its identity (the same device and inode as the first); a name
     /// taken is tried again, up to 8 names. None when none can be made (a name too long for the
     /// suffix, a folder this user cannot write into) or the second open fails or reaches another
     /// file (the made one is then removed while its name still names it): the caller makes the
     /// file at the path instead.
-    pub fn stage(path: &[u8]) -> Option<(std::path::PathBuf, File, File)> {
+    pub fn stage(path: &[u8], mode: u32) -> Option<(std::path::PathBuf, File, File)> {
         use std::os::unix::fs::MetadataExt;
         for _ in 0..8 {
             let mut p = path.to_vec();
@@ -1248,7 +1473,7 @@ mod sys {
             let own = crate::plat::fs::path(&p);
             let mut o = OpenOptions::new();
             o.write(true).create_new(true);
-            opts(&mut o, 0o600);
+            opts(&mut o, mode);
             let f = match o.open(&own) {
                 Ok(f) => f,
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -1299,9 +1524,9 @@ mod sys {
     use super::Os;
     use std::fs::{File, OpenOptions};
     use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
+    use std::os::windows::io::{AsRawHandle, IntoRawHandle};
     use windows_sys::Win32::Foundation::{
-        ERROR_DISK_FULL, ERROR_LOCK_VIOLATION, GetLastError, HANDLE,
+        CloseHandle, ERROR_DISK_FULL, ERROR_LOCK_VIOLATION, GetLastError, HANDLE,
     };
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, LOCKFILE_EXCLUSIVE_LOCK,
@@ -1369,16 +1594,13 @@ mod sys {
     }
 
     /// lock.pm `_named`: whether the lock's name leads to the open file, by the ids of dev_ino
-    /// (where a file has none, only a missing name shows, as in Perl); None when that cannot be told
-    /// (a file whose removal waits for its last handle refuses the look).
+    /// (`same_file`); None when that cannot be told (a file whose removal waits for its last handle
+    /// refuses the look).
     pub fn named(f: &File, path: &[u8]) -> Option<bool> {
         match std::fs::metadata(crate::plat::fs::path(path)) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(false),
             Err(_) => None,
-            Ok(_) => {
-                let ids = crate::plat::fs::dev_ino(path).zip(crate::plat::fs::dev_ino_of(f));
-                Some(ids.is_none_or(|(name, open)| name == open))
-            }
+            Ok(_) => super::same_file(crate::plat::fs::name_id(path), crate::plat::fs::open_id(f)),
         }
     }
 
@@ -1387,9 +1609,15 @@ mod sys {
         iv > 0 && crate::proc::ident::alive(Some(iv), None)
     }
 
+    /// CloseHandle with its error, as Perl's `close($fh) or die`.
     pub fn close(f: File) -> std::io::Result<()> {
-        drop(f);
-        Ok(())
+        let h = f.into_raw_handle();
+        // SAFETY: the handle is this File's, released by into_raw_handle, closed once here.
+        if unsafe { CloseHandle(h as HANDLE) } != 0 {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error())
+        }
     }
 
     /// The mode has no Windows form (W-FS-1's ACLs are RW's): nothing to set.
@@ -1400,7 +1628,7 @@ mod sys {
     /// write_excl makes the file at the path on Windows (Perl's way): there is no mode to set,
     /// so only a write or a close can fail after the create, and those leave the file as Perl's
     /// do; a second name could be held open by a scanner past its removal.
-    pub fn stage(_path: &[u8]) -> Option<(std::path::PathBuf, File, File)> {
+    pub fn stage(_path: &[u8], _mode: u32) -> Option<(std::path::PathBuf, File, File)> {
         None
     }
 
@@ -1600,7 +1828,7 @@ fn lock_with_builtin(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
             let (kind, fields) = match parse(Some(&l.data)) {
                 Rec::Empty => ("empty", None),
                 Rec::Unreadable => ("unreadable", None),
-                Rec::Corrupt => ("corrupt", None),
+                Rec::Corrupt(_) => ("corrupt", None),
                 Rec::Cut(v) => ("cut", Some(jsonc::encode_bytes(&v))),
                 Rec::Obj(_) => ("record", None),
             };
@@ -1612,12 +1840,7 @@ fn lock_with_builtin(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
             if write_excl(&l.path, &l.data, l.mode)? {
                 return Ok(obj(vec![("created", Tv::Bool(true))]));
             }
-            let read = || {
-                let raw = fs::read_file(&l.path, None).unwrap_or_default();
-                let n = raw.iter().take_while(|&&b| !is_space(b)).count();
-                (n > 0).then(|| raw[..n].to_vec())
-            };
-            let who = timefmt::poll(500, 10, read).or_else(read);
+            let who = crate::corelib::resumeblock::claimed_by(&l.path);
             Ok(obj(vec![
                 ("created", Tv::Bool(false)),
                 ("who", who.map_or(Tv::Null, |w| Tv::text(&w))),
@@ -1674,7 +1897,7 @@ fn op_with(l: &Line, owner: &Owner) -> Result<Tv, String> {
     );
     let Inside { after, record, seq } = match r {
         Err(LockErr::Timeout) => return Err("lock-timeout".into()),
-        Err(LockErr::Open(e) | LockErr::Write(e)) => return Err(e),
+        Err(LockErr::Open(e) | LockErr::Write(e)) => return Err(e.into()),
         Ok(inner) => inner?,
     };
     let mut out = vec![
@@ -1715,6 +1938,29 @@ mod tests {
     }
 
     #[test]
+    fn numbers_as_perls_eq_reads_them() {
+        for (s, v) in [
+            ("1234", 1234.0),
+            ("1234abc", 1234.0),
+            ("  +12", 12.0),
+            ("-5", -5.0),
+            ("1.5e3x", 1500.0),
+            (".5", 0.5),
+            ("1.", 1.0),
+            ("1e", 1.0),
+            ("0x10", 0.0),
+            ("abc", 0.0),
+            ("", 0.0),
+            ("\n12\n", 12.0),
+            ("1_000", 1.0),
+        ] {
+            assert_eq!(perl_numify(s.as_bytes()), v, "{s:?}");
+        }
+        assert!(perl_numify(b"Inf").is_infinite());
+        assert!(perl_numify(b"nan").is_nan());
+    }
+
+    #[test]
     fn kill_ivs_as_perls_kill_reads_them() {
         // The probe of src/lock.rs's module text (perl 5.34): what kill(0, $x) gets.
         for (s, v) in [
@@ -1751,7 +1997,24 @@ mod tests {
     }
 
     #[test]
-    fn strings_as_perls() {
+    fn truth_and_strings_as_perls() {
+        let st = |s: &str| Val::Str(PStr::ascii(s));
+        for (v, t) in [
+            (Val::Null, false),
+            (Val::Bool(false), false),
+            (Val::Bool(true), true),
+            (Val::Num(Num::Iv(0)), false),
+            (Val::Num(Num::Nv(0.0)), false),
+            (Val::Num(Num::Nv(f64::NAN)), true),
+            (st(""), false),
+            (st("0"), false),
+            (st("0.0"), true),
+            (st("00"), true),
+            (st(" 0"), true),
+            (Val::Arr(vec![]), true),
+        ] {
+            assert_eq!(perl_true(&v), t, "{v:?}");
+        }
         assert_eq!(perl_str(&Val::Num(Num::Nv(1.0))).unwrap().b, b"1");
         assert_eq!(perl_str(&Val::Num(Num::Nv(1e15))).unwrap().b, b"1e+15");
         assert_eq!(perl_str(&Val::Bool(true)).unwrap().b, b"true");
@@ -1774,7 +2037,7 @@ mod tests {
         let h = ident::host();
         assert_eq!(judge_u(&Rec::Empty, me, &host), Verdict::Go);
         assert_eq!(judge_u(&Rec::Unreadable, me, &host), Verdict::Wait);
-        assert_eq!(judge_u(&Rec::Corrupt, me, &host), Verdict::Stale("corrupt"));
+        assert_eq!(judge_u(&rec("{oops"), me, &host), Verdict::Stale("corrupt"));
         let start = ident::start_time(me).unwrap_or_default();
         for (text, want) in [
             // this host and pid, with this start time or none: ours
@@ -1927,6 +2190,35 @@ mod tests {
             assert_eq!(judge(&r, me, &host, OsKind::Windows), want, "{text}");
             assert_eq!(judge(&r, me, &host, OsKind::Unix), Verdict::Wait, "{text}");
         }
+        // cut short behind a whole `impl` that is another's: kept, as the whole record is
+        for (text, unix) in [
+            (
+                format!(r#"{{"impl":"native-win-2","pid":{ended},"#),
+                Verdict::Wait,
+            ),
+            (r#"{"pid":null,"impl":"native-win-2""#.into(), Verdict::Wait),
+            (
+                format!(r#"{{"impl":"perl","pid":{ended},"#),
+                Verdict::Stale("corrupt"),
+            ),
+        ] {
+            let r = rec(&text);
+            assert_eq!(
+                judge(&r, me, &host, OsKind::Windows),
+                Verdict::Wait,
+                "{text}"
+            );
+            assert_eq!(judge(&r, me, &host, OsKind::Unix), unix, "{text}");
+        }
+        // an `impl` that is itself cut says nothing
+        let r = rec(&format!(
+            r#"{{"pid":{ended},"host":"{h}","impl":"native-win-"#
+        ));
+        assert!(matches!(r, Rec::Cut(_)), "{r:?}");
+        assert_eq!(
+            judge(&r, me, &host, OsKind::Windows),
+            Verdict::Stale("corrupt")
+        );
         assert_eq!(
             judge(&Rec::Unreadable, me, &host, OsKind::Windows),
             Verdict::Wait
@@ -1934,7 +2226,7 @@ mod tests {
         // empty and corrupt go as on unix
         assert_eq!(judge(&Rec::Empty, me, &host, OsKind::Windows), Verdict::Go);
         assert_eq!(
-            judge(&Rec::Corrupt, me, &host, OsKind::Windows),
+            judge(&rec("{oops"), me, &host, OsKind::Windows),
             Verdict::Stale("corrupt")
         );
         // the record each rule set writes
@@ -1957,6 +2249,55 @@ mod tests {
         );
     }
 
+    /// Windows' look at the lock's name: a look-up that failed is no answer, a file system without ids
+    /// is one.
+    #[test]
+    fn a_failed_id_look_up_is_not_the_same_file() {
+        let id = |s: &str| Ok(s.to_string());
+        let err = |n| Err(std::io::Error::from_raw_os_error(n));
+        assert_eq!(same_file(id("1:2"), id("1:2")), Some(true));
+        assert_eq!(same_file(id("1:2"), id("1:3")), Some(false));
+        // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_NETNAME_DELETED
+        for n in [5, 32, 64] {
+            assert_eq!(same_file(err(n), id("1:2")), None, "{n}");
+            assert_eq!(same_file(id("1:2"), err(n)), None, "{n}");
+        }
+        for n in [2, 3] {
+            assert_eq!(same_file(err(n), id("1:2")), Some(false), "{n}");
+        }
+        for n in [1, 50, 87, 120] {
+            assert_eq!(same_file(err(n), err(n)), Some(true), "{n}");
+            // the other look-up failed for a reason of its own, or did give an id
+            for other in [5, 32, 64] {
+                assert_eq!(same_file(err(n), err(other)), None, "{n} {other}");
+                assert_eq!(same_file(err(other), err(n)), None, "{other} {n}");
+            }
+            assert_eq!(same_file(err(n), id("1:2")), None, "{n}");
+            assert_eq!(same_file(id("1:2"), err(n)), None, "{n}");
+        }
+    }
+
+    /// A long text of many keys is read in the time its length asks for (each key looked for among
+    /// all before it would be 450,000,000 comparisons, a minute or more).
+    #[test]
+    fn a_long_record_cut_short_is_read_in_linear_time() {
+        let mut text = String::from("{");
+        for k in 0..30_000 {
+            text.push_str(&format!("\"k{k}\":{k},"));
+        }
+        text.push_str(r#""k7":"last","impl":"native-win","#);
+        let t = Instant::now();
+        let Rec::Cut(v) = rec(&text) else {
+            panic!("no record cut short");
+        };
+        assert!(t.elapsed() < Duration::from_secs(15), "{:?}", t.elapsed());
+        let Val::Map(kv) = &v else { panic!("{v:?}") };
+        assert_eq!(kv.len(), 30_001);
+        let text = |k| v.get(k).and_then(perl_str).map(|p| p.b);
+        assert_eq!(text("k7").as_deref(), Some(&b"last"[..]));
+        assert_eq!(text("k29999").as_deref(), Some(&b"29999"[..]));
+    }
+
     /// A pid that has ended: a child reaped.
     fn ended_pid() -> u32 {
         let mut c = std::process::Command::new(if cfg!(windows) { "cmd" } else { "true" });
@@ -1970,10 +2311,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("store-lock-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        d
+        crate::testkit::fresh_dir(&format!("lock-{name}")).unwrap()
     }
 
     fn bytes(p: &std::path::Path) -> Vec<u8> {
@@ -2214,8 +2552,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// Another process holds the open file's OS lock while a new file takes its name: the wait goes on
-    /// with the new file.
+    /// Another open file holds the OS lock of the file that was opened, then a new file takes its name:
+    /// the next try opens the new one.
     #[cfg(unix)]
     #[test]
     fn a_new_file_under_the_name_is_found_while_waiting() {
@@ -2227,14 +2565,18 @@ mod tests {
             sid: b"s".to_vec(),
             actor: b"a".to_vec(),
         };
-        let r = std::thread::scope(|s| {
-            let call = s.spawn(|| with(&bytes(&p), &owner, LONG, |_| {}, || 7));
-            std::thread::sleep(Duration::from_millis(60));
-            std::fs::write(d.join("new"), b"").unwrap();
-            std::fs::rename(d.join("new"), &p).unwrap();
-            call.join().unwrap()
-        });
-        assert_eq!(r, Ok(7));
+        let mut busy = 0;
+        let swap = |s| {
+            if s == Step::Busy {
+                busy += 1;
+                if busy == 1 {
+                    std::fs::write(d.join("new"), b"").unwrap();
+                    std::fs::rename(d.join("new"), &p).unwrap();
+                }
+            }
+        };
+        let r = with_steps(&bytes(&p), &owner, LONG, OsKind::Unix, swap, |_| {}, || 7);
+        assert_eq!((r, busy), (Ok(7), 1));
         os_unlock(&holder);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -2341,14 +2683,12 @@ mod tests {
         std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
     }
 
-    /// The second review's window: a contender that ran while the creator stood between its data
-    /// and its mode got Ok(false), and the creator, its mode refused, then removed the file: a
-    /// winner that never was, and no claim. The file is seen at the path only with its data and
-    /// mode in place, so a contender in that window finds none, makes the claim and holds it, and
-    /// the failing creator takes nothing away and leaves no file of its own.
+    /// The second review's window: a contender that runs while the creator stands between its data
+    /// and its mode finds no file at the path, makes the claim and holds it; the creator, whose mode
+    /// is refused, takes nothing away, answers that the claim is held and leaves no file of its own.
     #[cfg(unix)]
     #[test]
-    fn write_excl_failing_creator_strands_no_contender() {
+    fn write_excl_creator_past_a_contender_takes_nothing_away() {
         let d = scratch("excl-strand");
         let c = d.join("c/claim");
         let mut contender = None;
@@ -2359,13 +2699,37 @@ mod tests {
             || contender = Some(write_excl(&bytes(&c), b"b\n", 0o600)),
             eperm,
         );
-        let e = r.unwrap_err();
-        assert!(e.starts_with(&format!("chmod {}: ", c.display())), "{e}");
+        assert_eq!(r, Ok(false));
         assert_eq!(contender, Some(Ok(true)), "the contender holds the claim");
         assert_eq!(std::fs::read(&c).unwrap(), b"b\n");
         assert_eq!(mode_of(&c), 0o600);
         assert_eq!(names_in(&d.join("c")), vec!["claim".to_string()]);
         assert_eq!(write_excl(&bytes(&c), b"c\n", 0o600), Ok(false));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A claim that is there is answered before this call makes a file of its own, which a full
+    /// disk could refuse: whatever the path names, a dangling link too, as O_EXCL reads it.
+    #[cfg(unix)]
+    #[test]
+    fn write_excl_meets_a_held_claim_before_it_writes() {
+        let d = scratch("excl-held");
+        let c = d.join("claim");
+        std::fs::create_dir_all(&d).unwrap();
+        for link in [false, true] {
+            if link {
+                std::fs::remove_file(&c).unwrap();
+                std::os::unix::fs::symlink(d.join("none"), &c).unwrap();
+            } else {
+                std::fs::write(&c, b"sessionstart\n").unwrap();
+            }
+            let staged = || panic!("a file was written beside a held claim");
+            assert_eq!(
+                write_excl_then(&bytes(&c), b"a\n", 0o600, staged),
+                Ok(false)
+            );
+            assert_eq!(names_in(&d), vec!["claim".to_string()]);
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -2463,13 +2827,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// A mode write_excl cannot set is an error, `chmod <path>: <reason>`, not a success:
-    /// macOS lets the owner make a file immutable (`chflags uchg`), after which fchmod fails.
-    /// The flag goes on the call's own file, the one name beside the claim, before the path
-    /// names it.
+    /// A mode write_excl cannot set is Perl's chmod, its result not read: macOS lets the owner make
+    /// a file immutable (`chflags uchg`), after which fchmod fails, and link too, so the claim is
+    /// made at the path. The flag goes on the call's own file, the one name beside the claim.
     #[cfg(target_os = "macos")]
     #[test]
-    fn write_excl_reports_a_mode_it_cannot_set() {
+    fn write_excl_makes_the_claim_when_the_mode_cannot_be_set() {
         let d = scratch("excl-mode-err");
         let c = d.join("c/claim");
         let chflags = |flags: &str, p: &std::path::Path| {
@@ -2492,23 +2855,20 @@ mod tests {
         if let Some(p) = &own {
             chflags("nouchg", p);
         }
-        let at_path = c.exists();
+        let at_path = std::fs::read(&c);
         let _ = std::fs::remove_dir_all(&d);
         assert!(own.is_some(), "chflags uchg on the call's own file failed");
-        let e = r.unwrap_err();
-        assert!(e.starts_with(&format!("chmod {}: ", c.display())), "{e}");
-        assert!(!at_path, "the path names a file whose mode was not set");
+        assert_eq!(r, Ok(true));
+        assert_eq!(at_path.unwrap(), b"a\n");
     }
 
-    /// A mode write_excl cannot set strands no claim. Made under the call's own name first, the
-    /// call fails and leaves no file, at the path or of its own name, so the next call makes the
-    /// claim (Ok(true), not Ok(false)). Made at the path (no hard links), the path named the file
-    /// before its mode was set and a contender may have read it as held: the claim is the call's
-    /// (Ok(true), Perl's chmod with its result ignored), the file keeps its data and the mode it was
-    /// created with, and the next call gets Ok(false).
+    /// A mode write_excl cannot set is no failure, made under the call's own name first or at the
+    /// path (no hard links): the claim is the call's (Ok(true), Perl's chmod with its result
+    /// ignored), the file keeps its data and the mode it was created with, and the next call gets
+    /// Ok(false).
     #[cfg(unix)]
     #[test]
-    fn write_excl_mode_that_fails_strands_no_claim() {
+    fn write_excl_mode_that_fails_makes_the_claim() {
         for linked in [true, false] {
             let d = scratch(if linked {
                 "excl-mode-gone"
@@ -2516,21 +2876,16 @@ mod tests {
                 "excl-mode-kept-direct"
             });
             let c = d.join("c/claim");
-            if linked {
-                let r = write_excl_with(&bytes(&c), b"a\n", 0o600, || {}, eperm);
-                let e = r.unwrap_err();
-                assert!(e.starts_with(&format!("chmod {}: ", c.display())), "{e}");
-                assert!(names_in(&d.join("c")).is_empty(), "a file stayed");
-                assert_eq!(write_excl(&bytes(&c), b"b\n", 0o600), Ok(true));
-                assert_eq!(std::fs::read(&c).unwrap(), b"b\n");
+            let r = if linked {
+                write_excl_with(&bytes(&c), b"a\n", 0o600, || {}, eperm)
             } else {
-                let r = write_excl_via(&bytes(&c), b"a\n", 0o600, || {}, eperm, DIRECT);
-                assert_eq!(r, Ok(true));
-                assert_eq!(std::fs::read(&c).unwrap(), b"a\n");
-                assert_eq!(mode_of(&c) & !0o600, 0, "wider than the mode asked");
-                assert_eq!(names_in(&d.join("c")), vec!["claim".to_string()]);
-                assert_eq!(write_excl(&bytes(&c), b"b\n", 0o600), Ok(false));
-            }
+                write_excl_via(&bytes(&c), b"a\n", 0o600, || {}, eperm, DIRECT)
+            };
+            assert_eq!(r, Ok(true));
+            assert_eq!(std::fs::read(&c).unwrap(), b"a\n");
+            assert_eq!(mode_of(&c) & !0o600, 0, "wider than the mode asked");
+            assert_eq!(names_in(&d.join("c")), vec!["claim".to_string()]);
+            assert_eq!(write_excl(&bytes(&c), b"b\n", 0o600), Ok(false));
             let _ = std::fs::remove_dir_all(&d);
         }
     }
@@ -2621,7 +2976,8 @@ mod tests {
         let e = r.unwrap_err();
         assert!(
             e.starts_with(&format!("create {}: ", c.display()))
-                && e.ends_with("is no longer the file this call made"),
+                && e.to_string()
+                    .ends_with("is no longer the file this call made"),
             "{e}"
         );
         assert!(

@@ -1,0 +1,79 @@
+//! Slice A's commands, one file each. `RUN` is what main.rs's SUBCOMMANDS row holds: None until
+//! the command's logic is ported, then `Some(run)` with argv after the subcommand name in and the
+//! exit code out. A part of a command is never routed: `RUN` is set once all of it is in.
+
+pub mod claim;
+pub mod dispatch;
+pub mod handoff_state;
+pub mod handoff_turn;
+pub mod ident;
+pub mod log;
+pub mod notice;
+pub mod prev_copy;
+pub mod queue_add;
+pub mod smoke;
+pub mod usage;
+
+use super::rc::RunCtx;
+use crate::args::{self, Parsed, Stop};
+use std::io::Read;
+
+/// The strict parse of an args subcommand's words (`verb`: argv's first, for one that has verbs).
+fn parse(sub: &str, verb: Option<&[u8]>, words: &[Vec<u8>]) -> Result<Parsed, Stop> {
+    let spec = args::sub_spec(sub).expect("a subcommand");
+    let opt = spec.parse_args_strict(verb, words);
+    Ok(opt.expect("an args subcommand")?)
+}
+
+/// Perl's `read(STDIN, $raw, $max)`: at most `max` bytes of stdin. What came before a read error
+/// counts.
+fn read_stdin(max: usize) -> Vec<u8> {
+    let mut raw = Vec::new();
+    let _ = std::io::stdin()
+        .lock()
+        .take(max as u64)
+        .read_to_end(&mut raw);
+    raw
+}
+
+/// The answer of a command that needs the log folder and has none: `REFUSED: ` and why the
+/// configured one is refused.
+fn no_watch(rc: &RunCtx) -> i32 {
+    let why = rc.root_reason("log_dir").unwrap_or("no-watch");
+    args::say(&format!("REFUSED: {why}"));
+    3
+}
+
+/// The subcommands of slice A, sorted. tools/lib/test_native_check.py holds this list to
+/// tools/lib/scenarios.py SLICES and to tests/helper/run.pl's @NATIVE_SLICE.
+pub const SLICE_A: &[&str] = &[
+    "claim",
+    "dispatch",
+    "handoff-state",
+    "handoff-turn",
+    "ident",
+    "log",
+    "notice",
+    "prev-copy",
+    "queue-add",
+    "smoke",
+    "usage",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slice_a_is_sorted_and_dispatched() {
+        for w in SLICE_A.windows(2) {
+            assert!(w[0] < w[1], "{} before {}", w[0], w[1]);
+        }
+        for name in SLICE_A {
+            assert!(
+                crate::SUBCOMMANDS.iter().any(|s| s.name == *name),
+                "{name} is no subcommand"
+            );
+        }
+    }
+}

@@ -23,13 +23,28 @@
 //!   effective ids, so an ACL counts as it does for chdir) is 126, started true; any other
 //!   start failure 127, started false; EMFILE, ENFILE, EAGAIN and ENOMEM, Perl's pipe or fork
 //!   failing, -1 with started false.
-//! - execvp details the static Linux (musl) build does itself, as glibc's execvp does them for
-//!   Perl: a file with no `#!` line (ENOEXEC) runs through /bin/sh (glibc, macOS; musl's
-//!   execvp does not), so after ENOEXEC the same child is started again as
-//!   `/bin/sh FILE ARGS...`, FILE found on the child's PATH as execvp finds it (an empty part
-//!   is the current folder, a relative part is relative to `cwd`). With the child's PATH unset,
-//!   argv[0] is looked up here along glibc's default "/bin:/usr/bin" (musl's adds
-//!   /usr/local/bin first) and started by that path, argv[0] kept.
+//! - execvp details the static Linux (musl) build does itself, as glibc's execvp does them
+//!   for Perl: a file with no `#!` line (ENOEXEC) runs through /bin/sh (glibc, macOS;
+//!   musl's execvp does not), so after ENOEXEC the child is started again as `/bin/sh FILE
+//!   ARGS...`. A name with no `/` is searched here from the start, once: each file of the
+//!   child's PATH is started in turn (`begin`, `walk`), the errors glibc passes over are
+//!   passed over (ESTALE, ENODEV and ETIMEDOUT too, where musl ends the search), and the
+//!   file that gave ENOEXEC is the one /bin/sh gets. An empty part is the current folder, a
+//!   relative one is relative to `cwd`; argv[0] is kept. A file of an empty part is started
+//!   as `./name`, where glibc starts the bare name, so a script with a `#!` line reads
+//!   `./name` as its `$0`: std searches the PATH for a name with no `/`, and an execve of
+//!   our own is refused by the no-network gate (accepted). A part of 4,096 bytes or more is
+//!   passed over. (glibc then also tries the current folder, as if an empty part came next,
+//!   when another part follows: not copied, since that starts a program from a folder the
+//!   PATH does not name.) With the child's PATH unset the search is glibc's default
+//!   "/bin:/usr/bin" (musl's adds /usr/local/bin first). On macOS the system's own search
+//!   does all of this.
+//! - The deadline and the search: once `timeout_ms` has passed, no further file is started and the
+//!   answer is the timeout's. Perl's child does the searching, so its parent ends the search itself
+//!   at the deadline. Here one start is one call that cannot be left: when a single file's start
+//!   blocks (a dead network mount) and then succeeds, the program has begun after the deadline. It
+//!   gets no stdin and TERM at once, but it can have run for a moment, and the call lasts as long as
+//!   that start; in Perl the program never runs and the call ends at the deadline.
 //! - C strings: Perl's exec, %ENV and chdir cut an argument after argv[0], an env name, an env
 //!   value and `cwd` at the first NUL; so does this file (std refuses a NUL). Only a NUL in
 //!   argv[0] fails the start on both sides (127).
@@ -48,8 +63,14 @@
 //!   guard: an exit that begins there waits for the registration and stops the child, and none
 //!   starts once an exit has begun (Perl, with no handler set yet, dies by the signal there).
 //! - stdin: Perl writes it, without blocking and with SIGPIPE ignored, while it reads the output
-//!   (one select over both). Here a thread writes it, with SIGPIPE blocked in that thread only,
-//!   while this thread reads; both end at the deadline.
+//!   (one select over both). Here a thread writes it, without blocking too and with SIGPIPE blocked
+//!   in that thread only, while this thread reads; both end at the deadline, and the thread closes
+//!   the pipe then, also when a process outside the group still holds its other end. A run cut short
+//!   waits for that before the TERM, as Perl closes its end before the TERM: nothing is written to
+//!   the pipe once the run has answered. The thread is made before the child is started and waits for
+//!   the pipe: when there can be none, which Perl does not need, no child is started and the answer
+//!   is a failed fork's, -1 with started false. An empty stdin is closed at once, with no thread. A
+//!   pipe that cannot be made non-blocking is closed unwritten, and the run counts as cut short.
 //! - Differences left (to accept or refuse; none is reached by today's callers
 //!   unless said):
 //!   - std reports an exec-time ENOMEM or EAGAIN as it reports a fork failure, so that is -1
@@ -85,12 +106,18 @@
 //! Windows (built, not run; W-PROC-4): the child is started suspended and in a
 //! console process group of its own (CREATE_NEW_PROCESS_GROUP, as setpgrp), put in
 //! a Job Object with kill-on-close, then resumed (its threads through Toolhelp, as std keeps
-//! the main thread's handle; when none can be resumed the child is terminated and the run is
-//! -1, started false); a thread reads stdout; a timeout terminates the job; TERM-like exits
-//! come through a `Cleanup::Call` that terminates the job (with no job: the child, through a
-//! duplicated process handle); after a normal end the
+//! the main thread's handle); a thread reads stdout; a timeout terminates the job; TERM-like exits
+//! come through a `Cleanup::Call` that terminates the job; after a normal end the
 //! kill-on-close limit is cleared before the handle closes, so a leftover grandchild lives on
-//! as on unix. `which` splits PATH on `;` and tries PATHEXT for a name with no extension
+//! as on unix. A child that cannot be put in its job (none can be made, or this process runs in a
+//! job that allows no other inside it) or cannot be resumed is terminated and waited for, still
+//! suspended, so nothing of it has run: without the job a timeout would miss what the child
+//! starts. The answer is -1 with started false, Perl's for a fork that failed: the system refused
+//! the process, where 127 says that the program cannot be started (queue-add gives `error` for
+//! both, git's callers and smoke count both as failed). The stdin writer's thread blocks in its
+//! write there: it ends when the job's end closes the pipe's other end; one that a process outside
+//! the job holds keeps the thread until that process or the helper ends (accepted: std's pipe end
+//! has no write with a time limit), so a timeout does not wait for the writer there. `which` splits PATH on `;` and tries PATHEXT for a name with no extension
 //! (a proposal for a Windows run).
 //!
 //! W-PROC-4's read-as-given clause on Windows (the file checked is the file started; std's
@@ -181,6 +208,7 @@ use crate::testkit::{Builtin, Ctx, Tv};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// util::run's options.
@@ -215,7 +243,8 @@ pub struct Outcome {
     /// The child's exit code, 128 + N for a child killed by signal N. -1 when the pipe or the
     /// child cannot be made (Perl's pipe or fork failing: started false; here a spawn error
     /// EMFILE, ENFILE, EAGAIN or ENOMEM, which std also gives for an exec-time ENOMEM or EAGAIN
-    /// where Perl's child exits 127) and on a timeout (started true). A program that cannot
+    /// where Perl's child exits 127), when there can be no thread to write its stdin (started
+    /// false) and on a timeout (started true). A program that cannot
     /// be started is 127 with started false (Perl's child `_exit(127)` after a failed exec),
     /// a `cwd` it cannot enter 126 with started true (`_exit(126)`): std's spawn() answers
     /// both with an Err, which `start_failure` maps to those codes. Perl's other 126, a dup2
@@ -229,6 +258,26 @@ pub struct Outcome {
     pub started: bool,
 }
 
+/// `env` entries that give a child the environment it has under the Perl helper: without what
+/// src/launcher.tmpl unsets before it runs perl (store_perl), as a child can be a script that runs
+/// a perl; with the PERL_BADLANG=0 it sets there; and without STORE_PLUGIN_ROOT, which it sets for
+/// this helper alone (store_native; no child needs it: a launcher that one starts finds its own).
+/// For every child but queue_cmd's, which keeps the whole environment (tests/contract/env.json).
+pub fn perl_route_env() -> Vec<(OsString, Option<OsString>)> {
+    [
+        ("PERL5OPT", None),
+        ("PERL5LIB", None),
+        ("PERLLIB", None),
+        ("PERL5DB", None),
+        ("PERL_UNICODE", None),
+        ("PERLIO", None),
+        ("PERL_BADLANG", Some("0")),
+        ("STORE_PLUGIN_ROOT", None),
+    ]
+    .map(|(k, v)| (k.into(), v.map(OsString::from)))
+    .into()
+}
+
 /// Perl's sysread size in util::run.
 const READ_CHUNK: usize = 65536;
 /// After a timeout's TERM: how long the child's whole group gets, polled every `REAP_STEP_MS`,
@@ -237,6 +286,10 @@ const REAP_WAIT_MS: u64 = 300;
 const REAP_STEP_MS: u64 = 20;
 /// How often the child's end is looked for once its output has ended.
 const END_STEP_MS: u64 = 2;
+/// The longest one wait of the stdin writer: one that begins late (the thread got no processor after
+/// it had looked at the clock) goes past the deadline by no more, and the TERM waits for it.
+#[cfg(unix)]
+const FEED_STEP_MS: i128 = 50;
 
 /// util::run: runs `argv` with no shell. argv[0] without a `/` is searched on PATH (Perl's
 /// `exec { $argv->[0] } @$argv` is execvp; the PATH is the child's, after `env`); with a `/`
@@ -250,6 +303,9 @@ pub fn run(argv: &[OsString], o: &Opts) -> Outcome {
 fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     let t0 = Instant::now();
     let ms = |t0: Instant| t0.elapsed().as_millis() as u64;
+    let late = || t0.elapsed() >= Duration::from_millis(o.timeout_ms);
+    // Perl's fork writes what waits for stdout first; before the spawn guard, which an exit needs
+    crate::exit::flush_out();
     let Some(prog) = argv.first() else {
         // Perl forks, `exec { undef } ()` fails, the child exits 127.
         return Outcome {
@@ -274,48 +330,51 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
             started,
         }
     };
+    let not_started = || Outcome {
+        exit: -1,
+        out: Vec::new(),
+        timed_out: false,
+        ms: ms(t0),
+        started: false,
+    };
+    // before the child, as Perl's pipes: with nobody to write its stdin none is started. Every
+    // return from here on drops `writer`, which ends a thread that still waits for its pipe.
+    let writer = match &o.stdin {
+        Some(data) if !data.is_empty() => match stdin_writer(data.clone(), t0, o.timeout_ms) {
+            None => return not_started(),
+            writer => writer,
+        },
+        _ => None,
+    };
     // perl.c at the interpreter's start: a SIGCHLD ignored is forced back to its default.
     sys::sigchld_default();
     // Perl's exec takes C strings: each argument ends at its first NUL.
     let args: Vec<OsString> = argv[1..].iter().map(|a| sys::c_cut(a)).collect();
-    let program = match sys::resolve(prog, o, std_start) {
-        Ok(p) => p,
-        Err(e) => return failed(e),
-    };
     // exit.rs's spawn guard, from before the start until the group's clean-up is registered (or
     // the child is ended): an exit (a signal or console event handled on another thread) waits
     // for it, so the child it may have started is stopped; once an exit has begun, this thread
     // parks here and starts nothing.
     let guard = crate::exit::spawn_guard();
-    let spawned = start(&program, prog, &args, o, std_start).or_else(|e| {
-        // execvp's ENOEXEC rule (glibc, macOS): a file the kernel cannot run (no `#!` line)
-        // is run by /bin/sh. musl's exec family has no such rule, so the static Linux build
-        // does it here, as Perl on a glibc system does.
-        match sys::noexec_script(&e, &program, o) {
-            Some(file) => {
-                let mut rest = vec![file];
-                rest.extend_from_slice(&args);
-                let sh = std::ffi::OsStr::new("/bin/sh");
-                start(sh, sh, &rest, o, std_start)
-            }
-            None => Err(e),
-        }
-    });
-    let mut child = match spawned {
+    let mut child = match begin(prog, &args, o, std_start, &late) {
         Ok(ch) => ch,
+        // the search ended for the deadline, or failed after it: Perl's parent has given up by then
+        Err(_) if late() => {
+            return Outcome {
+                exit: -1,
+                out: Vec::new(),
+                timed_out: true,
+                ms: ms(t0),
+                started: true,
+            };
+        }
         Err(e) => return failed(e),
     };
     let Some(group) = sys::Group::start(&child) else {
-        // Windows: the suspended child could not be resumed; as a fork that failed.
+        // Windows: no job for the suspended child, or it could not be resumed: it never ran, as
+        // with a fork that failed.
         child.kill();
         let _ = child.wait();
-        return Outcome {
-            exit: -1,
-            out: Vec::new(),
-            timed_out: false,
-            ms: ms(t0),
-            started: false,
-        };
+        return not_started();
     };
     // util::run's `local $SIG{TERM, HUP, INT} = $reap`, set after the fork. The clean-up goes
     // first: a signal before the catch then takes the default rule, which still runs it.
@@ -323,8 +382,15 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     drop(guard);
     let catch = crate::exit::child_wait();
 
-    let written = match (o.stdin.clone(), child.take_stdin()) {
-        (Some(data), Some(w)) => Some(sys::write_stdin(w, data)),
+    // a program whose start took all the time gets nothing to act on (module text): its stdin is
+    // closed here, as an empty one is
+    let written = match (writer, child.take_stdin()) {
+        (Some((pipe, written)), Some(w)) if !late() => {
+            #[cfg(test)]
+            GIVEN.set(true);
+            let _ = pipe.send(w);
+            Some(written)
+        }
         _ => None,
     };
     let (out, cut) = match child.take_stdout() {
@@ -335,18 +401,22 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     // the child's own end
     let left = || Duration::from_millis(o.timeout_ms).saturating_sub(t0.elapsed());
     let cut = cut
-        || written.is_some_and(|w| {
-            matches!(
-                w.recv_timeout(left()),
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-            )
-        });
+        || written
+            .as_ref()
+            .is_some_and(|w| w.recv_timeout(left()) != Ok(true));
+    if cut && let Some(w) = &written {
+        // Perl's `close $in_w`, before the TERM
+        sys::await_closed(w);
+    }
     let ended = if cut {
         None
     } else {
-        let left = u64::try_from(left().as_millis()).unwrap_or(u64::MAX);
-        // the last look: a child that ended in the wait's last sleep ended in time
-        crate::timefmt::poll(left, END_STEP_MS, || child.ended()).or_else(|| child.ended())
+        end_in_time(
+            o.timeout_ms,
+            || t0.elapsed(),
+            std::thread::sleep,
+            || child.ended(),
+        )
     };
     let timed_out = ended.is_none();
     let exit = ended.unwrap_or_else(|| {
@@ -373,6 +443,71 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
         ms: ms(t0),
         started: timed_out || exit != 127,
     }
+}
+
+/// What a unit test makes of the stdin writer's thread, for the runs of the test's own thread.
+#[cfg(test)]
+#[derive(Clone, Copy)]
+enum Writer {
+    /// There can be no thread; the system takes this long to say so.
+    None(Duration),
+    /// It gets no processor for this long.
+    Late(Duration),
+}
+
+#[cfg(test)]
+thread_local! {
+    static WRITER: std::cell::Cell<Option<Writer>> = const { std::cell::Cell::new(None) };
+    /// A run of this thread has given its writer the pipe.
+    static GIVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A thread that waits for the child's stdin pipe, then writes all of `data` to it (`sys::feed`), and
+/// where it says how that ended, once the pipe is closed. It ends when the first of the two is
+/// dropped before it has the pipe. None when the system has no thread to give.
+fn stdin_writer(
+    data: Vec<u8>,
+    t0: Instant,
+    timeout_ms: u64,
+) -> Option<(mpsc::Sender<sys::Stdin>, mpsc::Receiver<bool>)> {
+    let (give, pipe) = mpsc::channel();
+    let (done, written) = mpsc::channel();
+    #[cfg(test)]
+    let how = WRITER.get();
+    #[cfg(test)]
+    if let Some(Writer::None(d)) = how {
+        std::thread::sleep(d);
+        return None;
+    }
+    let write = move || {
+        #[cfg(test)]
+        if let Some(Writer::Late(d)) = how {
+            std::thread::sleep(d);
+        }
+        if let Ok(w) = pipe.recv() {
+            let _ = done.send(sys::feed(w, &data, || left_ms(t0, timeout_ms)));
+        }
+    };
+    let thread = std::thread::Builder::new().name("run-stdin".into());
+    thread.spawn(write).ok()?;
+    Some((give, written))
+}
+
+/// What is left of the time limit, a part of a millisecond counted as one.
+fn left_ms(t0: Instant, timeout_ms: u64) -> i128 {
+    i128::from(timeout_ms) - t0.elapsed().as_millis() as i128
+}
+
+/// The child's end, looked for until the run's `elapsed` time comes to `timeout_ms` (not rounded: a
+/// part of a millisecond left is time left), and once more then: a child that ended in the wait's
+/// last sleep ended in time.
+fn end_in_time<T>(
+    timeout_ms: u64,
+    elapsed: impl Fn() -> Duration,
+    sleep: impl Fn(Duration),
+    mut ended: impl FnMut() -> Option<T>,
+) -> Option<T> {
+    crate::timefmt::poll_on(timeout_ms, END_STEP_MS, elapsed, sleep, &mut ended).or_else(ended)
 }
 
 /// A timed-out child's end: TERM to its group, then KILL to the group unless all of it is found
@@ -581,6 +716,58 @@ fn start(
         .map(Kid::Std)
 }
 
+/// The child started by execvp's rules (glibc, macOS): a file the kernel cannot run (no `#!` line)
+/// is run by /bin/sh, and a name with no `/` is searched on the child's PATH. musl's exec family
+/// has not the first and ends the second at errors glibc passes over, so the static Linux build
+/// walks the PATH itself, as Perl on a glibc system does. Elsewhere the system searches, and the
+/// walk is there only for a file it could not run. `late`: the deadline has passed; nothing more is
+/// started then, and the error is no answer.
+fn begin(
+    prog: &std::ffi::OsStr,
+    args: &[OsString],
+    o: &Opts,
+    std_start: bool,
+    late: &dyn Fn() -> bool,
+) -> std::io::Result<Kid> {
+    let by_sh = |file: OsString| {
+        let mut rest = vec![file];
+        rest.extend_from_slice(args);
+        let sh = std::ffi::OsStr::new("/bin/sh");
+        start(sh, sh, &rest, o, std_start)
+    };
+    let files = sys::on_path(prog, o);
+    if !cfg!(target_os = "linux") || files.is_none() {
+        match start(prog, prog, args, o, std_start) {
+            Err(e) if sys::no_format(&e) && !late() => {}
+            r => return r,
+        }
+    }
+    match files {
+        Some(files) => walk(files, |f| start(f, prog, args, o, std_start), by_sh, late),
+        None => by_sh(prog.to_os_string()),
+    }
+}
+
+/// execvp's search, once over `files` (`sys::on_path`): the first that starts, the first the kernel
+/// cannot run given to `by_sh`, or the first error that ends the search: any one once it is `late`.
+fn walk<T>(
+    files: Vec<(OsString, OsString)>,
+    mut start: impl FnMut(&std::ffi::OsStr) -> std::io::Result<T>,
+    by_sh: impl FnOnce(OsString) -> std::io::Result<T>,
+    late: &dyn Fn() -> bool,
+) -> std::io::Result<T> {
+    let mut last = std::io::Error::from(std::io::ErrorKind::NotFound);
+    for (file, written) in files {
+        match start(&file) {
+            Err(e) if late() => return Err(e),
+            Err(e) if sys::no_format(&e) => return by_sh(written),
+            Err(e) if sys::search_goes_on(&e) => last = e,
+            r => return r,
+        }
+    }
+    Err(last)
+}
+
 /// The child as util::run's fork sets it up: stdout to a pipe, stderr to the null device,
 /// stdin a pipe or the null device, `env`, `cwd` (both already cut by `c_strings`), its own
 /// group (or job), argv[0] `arg0` when `prog` is the path it was found at. Windows: a batch
@@ -641,6 +828,11 @@ fn start_failure(e: &std::io::Error, cwd: Option<&Path>) -> (i32, bool) {
 /// util::which: the first executable `name` on PATH.
 pub fn which(name: &str) -> Option<PathBuf> {
     sys::which(name, crate::seams::env("PATH"))
+}
+
+/// Perl's `-x $path` (a folder may pass); Windows asks only that it is there.
+pub fn executable(p: &Path) -> bool {
+    p.exists() && sys::may_exec(p)
 }
 
 #[cfg(unix)]
@@ -758,31 +950,18 @@ mod sys {
 
     /// glibc's execvp search path when PATH is unset (Perl on Linux).
     const GLIBC_DEFAULT_PATH: &[u8] = b"/bin:/usr/bin";
-
-    /// What to start for argv[0] `prog`. Linux (the static musl build): with the child's PATH
-    /// unset, a name with no `/` is looked up along glibc's "/bin:/usr/bin" (musl's execvp
-    /// would search "/usr/local/bin:/bin:/usr/bin"); the first file the kernel lets this
-    /// user run, as execvp skips one that gives EACCES; Err(ENOENT) when none (Perl's child
-    /// exits 127). Otherwise `prog` itself. (`_std_start`: a Windows test knob.)
-    pub fn resolve(prog: &OsStr, o: &super::Opts, _std_start: bool) -> std::io::Result<OsString> {
-        if !cfg!(target_os = "linux") || prog.as_bytes().contains(&b'/') || child_path(o).is_some()
-        {
-            return Ok(prog.to_os_string());
-        }
-        for d in GLIBC_DEFAULT_PATH.split(|b| *b == b':') {
-            let mut p = d.to_vec();
-            p.push(b'/');
-            p.extend_from_slice(prog.as_bytes());
-            let p = OsString::from_vec(p);
-            if std::fs::metadata(&p).is_ok_and(|m| m.is_file()) && kernel_x(Path::new(&p)) {
-                return Ok(p);
-            }
-        }
-        Err(std::io::Error::from_raw_os_error(libc::ENOENT))
-    }
+    /// Linux's, the NUL counted.
+    const PATH_MAX: usize = 4096;
 
     /// The child's own group: its pgid is its pid (`process_group(0)`).
     pub struct Group(i32);
+
+    #[cfg(test)]
+    thread_local! {
+        /// How many times this thread has called `Group::kill`: a KILL to a group that is gone
+        /// leaves no other trace.
+        pub static KILLS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
 
     impl Group {
         /// Always Some on unix (the child already runs in its group).
@@ -807,6 +986,8 @@ mod sys {
 
         /// KILL to the group, then to the child unless it has `ended` (its pid may be another's).
         pub fn kill(&self, _child: &mut super::Kid, ended: bool) {
+            #[cfg(test)]
+            KILLS.set(KILLS.get() + 1);
             if self.0 > 1 {
                 // SAFETY: sends signals; a group or process that is gone gives ESRCH, ignored.
                 unsafe {
@@ -828,38 +1009,48 @@ mod sys {
         )
     }
 
-    /// The file execvp would hand to /bin/sh after ENOEXEC: `prog` itself when it has a `/`,
-    /// else the first candidate on the child's PATH (after `env`; glibc's "/bin:/usr/bin" when
-    /// it is unset) that is a file the kernel lets this user run, as execvp walks it: `d/prog`
-    /// for a part `d`, `prog` alone for an empty part (the current folder), a relative
-    /// candidate looked at from `cwd` (the child has changed to it). The candidate is handed
-    /// on as written, as execvp hands it to /bin/sh. None for any other error.
-    pub fn noexec_script(e: &std::io::Error, prog: &OsStr, o: &super::Opts) -> Option<OsString> {
-        if e.raw_os_error() != Some(libc::ENOEXEC) {
-            return None;
-        }
+    /// The kernel cannot run the file: no `#!` line and no format it knows.
+    pub fn no_format(e: &std::io::Error) -> bool {
+        e.raw_os_error() == Some(libc::ENOEXEC)
+    }
+
+    /// execvp tries the PATH's next part after this error (glibc's list).
+    pub fn search_goes_on(e: &std::io::Error) -> bool {
+        matches!(
+            e.raw_os_error(),
+            Some(
+                libc::ENOENT
+                    | libc::EACCES
+                    | libc::ENOTDIR
+                    | libc::ESTALE
+                    | libc::ENODEV
+                    | libc::ETIMEDOUT
+            )
+        )
+    }
+
+    /// The files execvp tries for `prog`, in order: `d/prog` for each part `d` of the child's PATH
+    /// (after `env`; glibc's "/bin:/usr/bin" when it is unset), `prog` alone for an empty part (the
+    /// current folder); a part of PATH_MAX bytes or more is left out, as glibc does. Each as it is
+    /// started (`./prog` for an empty part: std would search for a bare name) and as execvp hands it to
+    /// /bin/sh. None for a name with a `/`, which is not searched.
+    pub fn on_path(prog: &OsStr, o: &super::Opts) -> Option<Vec<(OsString, OsString)>> {
         if prog.as_bytes().contains(&b'/') {
-            return Some(prog.to_os_string());
+            return None;
         }
         let path = child_path(o)
             .map(OsString::into_vec)
             .unwrap_or_else(|| GLIBC_DEFAULT_PATH.to_vec());
-        for d in path.split(|b| *b == b':') {
-            let mut cand = d.to_vec();
-            if !cand.is_empty() {
-                cand.push(b'/');
+        let file = |d: &[u8]| {
+            let name = prog.as_bytes();
+            let at = |d: &[u8]| OsString::from_vec([d, b"/", name].concat());
+            match d {
+                b"" => (at(b"."), prog.to_os_string()),
+                d => (at(d), at(d)),
             }
-            cand.extend_from_slice(prog.as_bytes());
-            let cand = PathBuf::from(OsString::from_vec(cand));
-            let at = match &o.cwd {
-                Some(c) if cand.is_relative() => c.join(&cand),
-                _ => cand.clone(),
-            };
-            if std::fs::metadata(&at).is_ok_and(|m| m.is_file()) && kernel_x(&at) {
-                return Some(cand.into_os_string());
-            }
-        }
-        None
+        };
+        let parts = path.split(|b| *b == b':').filter(|d| d.len() < PATH_MAX);
+        Some(parts.map(file).collect())
     }
 
     /// The kernel's own answer to "may this process run (a file) or search (a folder) `p`"
@@ -873,31 +1064,84 @@ mod sys {
         unsafe { libc::faccessat(libc::AT_FDCWD, c.as_ptr(), libc::X_OK, libc::AT_EACCESS) == 0 }
     }
 
-    /// Writes all of `data` to the child's stdin on a thread of its own, with no SIGPIPE
-    /// (Perl: `local $SIG{PIPE} = 'IGNORE'` around its syswrite loop), so a child that ends or
-    /// closes its stdin first gives EPIPE. Linux sends that SIGPIPE to the writing thread,
-    /// where it is blocked and stays pending until the thread ends; macOS sends it to the
-    /// process (probed: blocking it in the thread still ended the process with 141), so there
+    /// The stdin writer's work, on its own thread: all of `data` to the pipe, `left` the milliseconds
+    /// until the deadline. With no SIGPIPE (Perl: `local $SIG{PIPE} = 'IGNORE'` around its syswrite
+    /// loop), so a child that ends or closes its stdin first gives EPIPE. Linux sends that SIGPIPE to
+    /// the writing thread, where it is blocked and stays pending until the thread ends; macOS sends it
+    /// to the process (probed: blocking it in the thread still ended the process with 141), so there
     /// the pipe is marked F_SETNOSIGPIPE first.
-    /// The answer hears from the thread's end: nothing is sent, the channel closes.
-    pub fn write_stdin(mut w: ChildStdin, data: Vec<u8>) -> mpsc::Receiver<()> {
-        let (done, written) = mpsc::channel();
+    /// The pipe's end is made non-blocking, as Perl's, and is closed when this returns: true when all
+    /// is written or nobody reads it any more, false at the deadline or when it stays blocking.
+    pub fn feed(mut w: impl Write + AsRawFd, mut data: &[u8], left: impl Fn() -> i128) -> bool {
+        use std::io::ErrorKind::{Interrupted, WouldBlock};
+        block_sigpipe();
+        let fd = w.as_raw_fd();
+        if !unblock(fd) {
+            return false;
+        }
         #[cfg(target_vendor = "apple")]
         // SAFETY: sets one flag on the pipe's write end, which `w` owns.
         unsafe {
-            libc::fcntl(w.as_raw_fd(), libc::F_SETNOSIGPIPE, 1);
+            libc::fcntl(fd, libc::F_SETNOSIGPIPE, 1);
         }
-        let spawned = std::thread::Builder::new()
-            .name("run-stdin".into())
-            .spawn(move || {
-                block_sigpipe();
-                let _ = w.write_all(&data);
-                drop(w);
-                drop::<mpsc::Sender<()>>(done);
-            });
-        // No thread (resources): the child gets an empty stdin, as when Perl's write fails.
-        drop(spawned);
-        written
+        while !data.is_empty() {
+            let ms = left();
+            if ms <= 0 {
+                return false;
+            }
+            match ready(fd, libc::POLLOUT, ms.min(super::FEED_STEP_MS)) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(_) => return true,
+            }
+            // the wait may have ended late
+            if left() <= 0 {
+                return false;
+            }
+            match w.write(data) {
+                Ok(n) => data = &data[n..],
+                Err(e) if matches!(e.kind(), Interrupted | WouldBlock) => {}
+                Err(_) => return true,
+            }
+        }
+        true
+    }
+
+    /// Waits until the stdin writer has closed the pipe: it never blocks in a write and looks
+    /// at the deadline, which has passed, before each one.
+    pub fn await_closed(written: &mpsc::Receiver<bool>) {
+        // (an Err: it has answered already, or is gone, and the pipe with it)
+        let _ = written.recv();
+    }
+
+    /// Makes writes to a pipe's end this process owns non-blocking; false when it stays as it is.
+    fn unblock(fd: libc::c_int) -> bool {
+        // SAFETY: reads and sets the flags of one descriptor (the child has the pipe's other end,
+        // with flags of its own).
+        unsafe {
+            let flags = libc::fcntl(fd, libc::F_GETFL);
+            flags >= 0 && libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) >= 0
+        }
+    }
+
+    /// poll(2) for `events` on `fd`, for `left` ms at most: whether there is something to do. A signal
+    /// ends the wait early.
+    fn ready(fd: libc::c_int, events: i16, left: i128) -> std::io::Result<bool> {
+        let mut p = libc::pollfd {
+            fd,
+            events,
+            revents: 0,
+        };
+        let wait = left.min(i32::MAX as i128) as libc::c_int;
+        // SAFETY: one pollfd on the stack, for an fd the caller has open.
+        let n = unsafe { libc::poll(&mut p, 1, wait) };
+        if n >= 0 {
+            return Ok(n > 0);
+        }
+        match std::io::Error::last_os_error() {
+            e if e.kind() == std::io::ErrorKind::Interrupted => Ok(false),
+            e => Err(e),
+        }
     }
 
     fn block_sigpipe() {
@@ -922,26 +1166,14 @@ mod sys {
         let mut out = Vec::new();
         let mut buf = vec![0u8; super::READ_CHUNK];
         loop {
-            let left = timeout_ms as i128 - t0.elapsed().as_millis() as i128;
+            let left = super::left_ms(t0, timeout_ms);
             if left <= 0 {
                 return (out, true);
             }
-            let mut p = libc::pollfd {
-                fd,
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            let wait = left.min(i32::MAX as i128) as libc::c_int;
-            // SAFETY: one pollfd on the stack for an fd this function owns.
-            let n = unsafe { libc::poll(&mut p, 1, wait) };
-            if n < 0 {
-                if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
-                    continue;
-                }
-                return (out, false);
-            }
-            if n == 0 {
-                continue;
+            match ready(fd, libc::POLLIN, left) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(_) => return (out, false),
             }
             match r.read(&mut buf) {
                 Ok(0) => return (out, false),
@@ -1041,6 +1273,67 @@ mod sys {
     pub fn os_bytes(s: &OsStr) -> Vec<u8> {
         s.as_bytes().to_vec()
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// A writer whose wait ends after the deadline (the reader made room, or the thread got no
+        /// processor) writes no more.
+        #[test]
+        fn nothing_is_written_after_the_deadline() {
+            let fed = |times: &[i128]| {
+                let (mut r, w) = std::io::pipe().unwrap();
+                let at = std::cell::Cell::new(0);
+                let left = || {
+                    at.set(at.get() + 1);
+                    times[at.get() - 1]
+                };
+                let all = feed(w, b"abc", left);
+                let mut got = Vec::new();
+                r.read_to_end(&mut got).unwrap();
+                (all, got)
+            };
+            assert_eq!(fed(&[1000, 1000]), (true, b"abc".to_vec()));
+            assert_eq!(fed(&[1000, 0]), (false, Vec::new()));
+            assert_eq!(fed(&[0]), (false, Vec::new()));
+        }
+
+        /// A wait that begins late does not last until the deadline it was told of: a full pipe is
+        /// looked at again soon.
+        #[test]
+        fn one_wait_for_a_full_pipe_is_short() {
+            let (_r, w) = std::io::pipe().unwrap();
+            let t0 = Instant::now();
+            // a clock that jumps to the deadline
+            let left = || match t0.elapsed().as_millis() {
+                0..200 => 20_000,
+                _ => 0,
+            };
+            assert!(!feed(w, &vec![0; 4 << 20], left));
+            assert!(t0.elapsed().as_secs() < 10, "{:?}", t0.elapsed());
+        }
+
+        #[test]
+        fn a_pipe_that_cannot_be_unblocked_is_not_written() {
+            /// With no descriptor.
+            struct Not;
+            impl AsRawFd for Not {
+                fn as_raw_fd(&self) -> libc::c_int {
+                    -1
+                }
+            }
+            impl Write for Not {
+                fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                    panic!("written");
+                }
+                fn flush(&mut self) -> std::io::Result<()> {
+                    Ok(())
+                }
+            }
+            assert!(!feed(Not, b"abc", || 1000));
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -1072,7 +1365,7 @@ mod sys {
         DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess,
         GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
         LPPROC_THREAD_ATTRIBUTE_LIST, OpenThread, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-        PROCESS_INFORMATION, PROCESS_TERMINATE, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+        PROCESS_INFORMATION, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW,
         THREAD_SUSPEND_RESUME, TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
     };
 
@@ -1096,12 +1389,6 @@ mod sys {
             Some(t) => OsString::from(t.split('\0').next().unwrap_or("")),
             None => s.to_os_string(),
         }
-    }
-
-    /// `prog` itself (CreateProcess searches; `which` is the proposal below). W-PROC-4's
-    /// read-as-given clause is kept by how `super::start` starts it (module text).
-    pub fn resolve(prog: &OsStr, _o: &super::Opts, _std_start: bool) -> std::io::Result<OsString> {
-        Ok(prog.to_os_string())
     }
 
     /// A program std's Command would start as `<prog>.exe` when that file is there
@@ -1534,11 +1821,9 @@ mod sys {
         true
     }
 
-    /// The child's Job Object (0: none could be made; the child then runs on its own, and
-    /// `proc` is a duplicated handle of it for the exit clean-up).
+    /// The child's Job Object (its handle, as a number: the exit clean-up runs on another thread).
     pub struct Group {
         job: usize,
-        proc: usize,
     }
 
     fn set_kill_on_close(job: HANDLE, on: bool) -> bool {
@@ -1559,7 +1844,8 @@ mod sys {
 
     impl Group {
         /// Puts the suspended child into a new job with kill-on-close, then resumes it. None
-        /// when no thread of it could be resumed (the caller ends the child).
+        /// when there is no such job for it or no thread of it could be resumed: it has not run
+        /// then, and the caller ends it.
         pub fn start(child: &super::Kid) -> Option<Group> {
             let child_h = match child {
                 super::Kid::Std(c) => c.as_raw_handle() as HANDLE,
@@ -1567,74 +1853,35 @@ mod sys {
             };
             // SAFETY: a new unnamed job with default security; checked for null below.
             let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
-            let mut kept = 0usize;
-            if !job.is_null() {
-                // SAFETY: the job handle is ours; the process handle is the child's, live.
-                let ok = set_kill_on_close(job, true)
-                    && unsafe { AssignProcessToJobObject(job, child_h) } != 0;
-                if ok {
-                    kept = job as usize;
-                } else {
-                    // SAFETY: closes the job this function made.
-                    unsafe { CloseHandle(job) };
-                }
+            if job.is_null() {
+                return None;
             }
-            let mut dup: HANDLE = std::ptr::null_mut();
-            if kept == 0 {
-                // SAFETY: duplicates the live child handle into this process, terminate right
-                // only; `dup` is checked and closed in `finish`.
-                let ok = unsafe {
-                    DuplicateHandle(
-                        GetCurrentProcess(),
-                        child_h,
-                        GetCurrentProcess(),
-                        &mut dup,
-                        PROCESS_TERMINATE,
-                        0,
-                        0,
-                    )
-                } != 0;
-                if !ok {
-                    dup = std::ptr::null_mut();
-                }
-            }
-            let g = Group {
-                job: kept,
-                proc: dup as usize,
-            };
-            if !resume_threads(child.id()) {
+            let g = Group { job: job as usize };
+            // SAFETY: the job handle is ours; the process handle is the child's, live.
+            let inside = set_kill_on_close(job, true)
+                && unsafe { AssignProcessToJobObject(job, child_h) } != 0;
+            if !inside || !resume_threads(child.id()) {
                 g.finish();
                 return None;
             }
             Some(g)
         }
 
-        /// The exit routine's clean-up (TERM-like exits, 143): terminate the job, or with no
-        /// job the child itself.
+        /// The exit routine's clean-up (TERM-like exits, 143): terminate the job.
         pub fn cleanup(&self) -> crate::exit::Cleanup {
-            let (job, proc) = (self.job, self.proc);
+            let job = self.job;
             crate::exit::Cleanup::Call(Box::new(move || {
-                // SAFETY: both handles stay open until `finish`, which proc::run calls only
+                // SAFETY: the handle stays open until `finish`, which proc::run calls only
                 // after `unregister` took this clean-up back; when an exit took it instead,
                 // proc::run parks and never calls `finish`.
-                unsafe {
-                    if job != 0 {
-                        TerminateJobObject(job as HANDLE, 143);
-                    } else if proc != 0 {
-                        TerminateProcess(proc as HANDLE, 143);
-                    }
-                }
+                unsafe { TerminateJobObject(job as HANDLE, 143) };
             }))
         }
 
         /// A timeout: the whole job ends (no TERM on Windows).
-        pub fn term(&self, child: &mut super::Kid) {
-            if self.job != 0 {
-                // SAFETY: the job handle stays open until `finish`.
-                unsafe { TerminateJobObject(self.job as HANDLE, 1) };
-            } else {
-                child.kill();
-            }
+        pub fn term(&self, _child: &mut super::Kid) {
+            // SAFETY: the job handle stays open until `finish`.
+            unsafe { TerminateJobObject(self.job as HANDLE, 1) };
         }
 
         /// `term` has ended the whole job already.
@@ -1652,16 +1899,10 @@ mod sys {
         /// After the child ended: kill-on-close cleared, then the handle closed, so a
         /// leftover grandchild lives on as one does on unix.
         pub fn finish(self) {
-            if self.job != 0 {
-                let job = self.job as HANDLE;
-                set_kill_on_close(job, false);
-                // SAFETY: closes the job handle `start` kept.
-                unsafe { CloseHandle(job) };
-            }
-            if self.proc != 0 {
-                // SAFETY: closes the duplicated handle `start` made.
-                unsafe { CloseHandle(self.proc as HANDLE) };
-            }
+            let job = self.job as HANDLE;
+            set_kill_on_close(job, false);
+            // SAFETY: closes the job handle `start` made.
+            unsafe { CloseHandle(job) };
         }
     }
 
@@ -1697,8 +1938,16 @@ mod sys {
         resumed
     }
 
-    /// No ENOEXEC rule on Windows.
-    pub fn noexec_script(_e: &std::io::Error, _prog: &OsStr, _o: &super::Opts) -> Option<OsString> {
+    /// No ENOEXEC rule on Windows, and no search of ours.
+    pub fn no_format(_e: &std::io::Error) -> bool {
+        false
+    }
+
+    pub fn search_goes_on(_e: &std::io::Error) -> bool {
+        false
+    }
+
+    pub fn on_path(_prog: &OsStr, _o: &super::Opts) -> Option<Vec<(OsString, OsString)>> {
         None
     }
 
@@ -1707,19 +1956,17 @@ mod sys {
         matches!(errno, 8 | 14 | 4)
     }
 
-    /// Writes all of `data` to the child's stdin (std's pipe or the own start's) on a thread of
-    /// its own. The answer hears from the thread's end: nothing is sent, the channel closes.
-    pub fn write_stdin(mut w: Stdin, data: Vec<u8>) -> mpsc::Receiver<()> {
-        let (done, written) = mpsc::channel();
-        let _ = std::thread::Builder::new()
-            .name("run-stdin".into())
-            .spawn(move || {
-                let _ = w.write_all(&data);
-                drop(w);
-                drop::<mpsc::Sender<()>>(done);
-            });
-        written
+    /// The stdin writer's work, on its own thread: all of `data` to the pipe (std's or the own
+    /// start's), which blocks in the write (module text). True once all is written or nobody reads it
+    /// any more; the pipe's end is closed then.
+    pub fn feed(mut w: Stdin, data: &[u8], _left: impl Fn() -> i128) -> bool {
+        let _ = w.write_all(data);
+        true
     }
+
+    /// No wait here: the writer blocks in its write until the job's end closes the pipe's other end
+    /// (module text).
+    pub fn await_closed(_written: &mpsc::Receiver<bool>) {}
 
     /// A reader thread and a channel stand in for select on the pipe (std's or the own
     /// start's).
@@ -1748,7 +1995,7 @@ mod sys {
         }
         let mut out = Vec::new();
         loop {
-            let left = timeout_ms as i128 - t0.elapsed().as_millis() as i128;
+            let left = super::left_ms(t0, timeout_ms);
             if left <= 0 {
                 return (out, true);
             }
@@ -1926,6 +2173,28 @@ pub fn exec_rule(
             }
         }
     }
+}
+
+/// `exec_rule` on this host for a configured program (queue_cmd): the word that starts it, or None
+/// when it is not executable (Perl: `-f $cmd && -x _`). Unix: the path as configured, which is the
+/// program's `$0` too; a bare name keeps `Runs::PathSearch`'s split.
+pub fn configured(path: &[u8]) -> Option<OsString> {
+    let facts = |p: &[u8]| {
+        let p = crate::plat::fs::path(p);
+        Facts {
+            file: std::fs::metadata(&p).is_ok_and(|m| m.is_file()),
+            exec: sys::may_exec(&p),
+        }
+    };
+    let word = |p: &[u8]| crate::plat::fs::path(p).into_os_string();
+    if cfg!(windows) {
+        return match exec_rule(path, b"", crate::plat::OsKind::HOST, facts) {
+            (_, Some(Runs::File(p) | Runs::PathSearch(p))) => Some(word(&p)),
+            (_, None) => None,
+        };
+    }
+    let f = facts(path);
+    (f.file && f.exec).then(|| word(path))
 }
 
 /// Rust std's Command on Windows, as platform.json W-PROC-4 recalls it (resolve_exe): a
@@ -2188,14 +2457,7 @@ struct Tree {
 
 impl Tree {
     fn new() -> Result<Tree, String> {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static SEQ: AtomicU64 = AtomicU64::new(0);
-        let dir = std::env::temp_dir().join(format!(
-            "store-w-proc-4-{}-{}",
-            std::process::id(),
-            SEQ.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir(&dir).map_err(|e| format!("temp folder: {e}"))?;
+        let dir = crate::testkit::fresh_dir("w-proc-4").map_err(|e| format!("temp folder: {e}"))?;
         let d = dir.clone();
         let token = crate::exit::register(crate::exit::Cleanup::Call(Box::new(move || {
             let _ = std::fs::remove_dir_all(&d);
@@ -2726,6 +2988,14 @@ mod tests {
     // `exit::child_wait()`, and exit.rs's own test of the catch list runs in this process.
     use super::*;
 
+    /// The few that a unit test needs, while exit.rs's test of the catch list does not run.
+    #[cfg(unix)]
+    fn run(argv: &[OsString], o: &Opts) -> Outcome {
+        let lock = &crate::exit::CATCHES_IN_USE;
+        let _mine = lock.read().unwrap_or_else(|e| e.into_inner());
+        super::run(argv, o)
+    }
+
     /// The leader ends after the TERM, in the first sleep of the 300 ms (it is reaped then) or in the
     /// last (it is not reaped yet); its descendant ignores TERM. Both helpers go on to the end of the
     /// time and then KILL the group. The leader ends only when the test's sleep says so (`go`), so no
@@ -2797,7 +3067,7 @@ mod tests {
                 let mut child = Mine(Kid::Std(c.spawn().unwrap()));
                 let group = sys::Group::start(&child.0).unwrap();
                 wait_for(&d.join("ready"));
-                let sleeps = std::cell::Cell::new(0);
+                let (sleeps, kills) = (std::cell::Cell::new(0), sys::KILLS.get());
                 stop(
                     &group,
                     &mut child.0,
@@ -2812,6 +3082,7 @@ mod tests {
                     },
                 );
                 assert_eq!(sleeps.get(), 15, "KILL at the end of the time");
+                assert_eq!(sys::KILLS.get(), kills + 1);
             } else {
                 let o = Command::new("perl")
                     .arg("-I")
@@ -2839,6 +3110,105 @@ mod tests {
         }
     }
 
+    /// The writer's thread gets no processor until long after the deadline: the run still waits for
+    /// it to close the pipe, and only then sends TERM. The child looks at its stdin when the TERM
+    /// comes: at its end with nothing in it, not still open.
+    #[cfg(unix)]
+    #[test]
+    fn stdin_is_closed_before_the_term() {
+        const CHILD: &str = r#"use Fcntl; my $d = $ARGV[0];
+            my $put = sub { open(my $f, '>', "$d/$_[0].new"); print $f $_[1]; close $f; rename("$d/$_[0].new", "$d/$_[0]") };
+            fcntl(STDIN, F_SETFL, O_NONBLOCK) or die;
+            $SIG{TERM} = sub { my $n = sysread(STDIN, my $b, 9); $put->('saw', $n // 'open'); exit 0 };
+            $put->('ready', '');
+            select(undef, undef, undef, 0.05) for 1 .. 1200;"#;
+        for scale in [1, 4, 16] {
+            let t = Tmp::new("late-writer");
+            let argv = [
+                "perl".into(),
+                "-e".into(),
+                CHILD.into(),
+                t.0.clone().into_os_string(),
+            ];
+            let o = Opts {
+                timeout_ms: 1000 * scale,
+                stdin: Some(b"input".to_vec()),
+                ..Opts::default()
+            };
+            WRITER.set(Some(Writer::Late(Duration::from_millis(
+                1000 * scale + 1500,
+            ))));
+            GIVEN.set(false);
+            let r = run(&argv, &o);
+            WRITER.set(None);
+            assert_eq!((r.exit, r.timed_out, r.started), (-1, true, true));
+            if !GIVEN.get() {
+                eprintln!("budget x{scale}: the start took all the time, no writer had the pipe");
+            } else if t.0.join("ready").exists() {
+                // (no file: it was not done within the 300 ms before the KILL)
+                match std::fs::read_to_string(t.0.join("saw")) {
+                    Ok(saw) => return assert_eq!(saw, "0"),
+                    Err(_) => eprintln!("budget x{scale}: the child did not answer the TERM"),
+                }
+            }
+        }
+        panic!("neither the child nor its writer got going within the budget");
+    }
+
+    /// With no thread to write its stdin the program is never started. (The system's answer takes a
+    /// second here, time for one that was started to leave its mark.)
+    #[cfg(unix)]
+    #[test]
+    fn a_program_whose_stdin_nobody_can_write_is_not_started() {
+        let t = Tmp::new("no-writer");
+        let mark = t.0.join("ran");
+        let argv = [
+            "sh".into(),
+            "-c".into(),
+            ": > \"$1\"; cat".into(),
+            "sh".into(),
+            mark.clone().into_os_string(),
+        ];
+        let mut o = Opts {
+            timeout_ms: 60_000,
+            stdin: Some(b"input".to_vec()),
+            ..Opts::default()
+        };
+        WRITER.set(Some(Writer::None(Duration::from_secs(1))));
+        let r = run(&argv, &o);
+        let ran = mark.exists();
+        // an empty stdin needs no thread
+        o.stdin = Some(Vec::new());
+        let empty = run(&argv, &o);
+        WRITER.set(None);
+        assert_eq!((r.exit, r.timed_out, r.started), (-1, false, false));
+        assert!(!ran, "the program ran");
+        assert_eq!((empty.exit, &empty.out[..]), (0, &b""[..]));
+        // the next run has its writer
+        o.stdin = Some(b"input".to_vec());
+        let r = run(&argv, &o);
+        assert_eq!((r.exit, &r.out[..]), (0, &b"input"[..]));
+    }
+
+    /// A part of a millisecond left is time left: a child that ends within it ended in time.
+    #[test]
+    fn the_last_part_of_a_millisecond_counts() {
+        let now = std::cell::Cell::new(Duration::from_micros(99_300));
+        let sleep = |d| now.set(now.get() + d);
+        // the child ends 0.5 ms later
+        let ended = || (now.get() >= Duration::from_micros(99_800)).then_some(0);
+        assert_eq!(end_in_time(100, || now.get(), sleep, ended), Some(0));
+        // at the limit there is the last look and no wait
+        now.set(Duration::from_millis(100));
+        let looks = std::cell::Cell::new(0);
+        let look = || {
+            looks.set(looks.get() + 1);
+            None::<i32>
+        };
+        assert_eq!(end_in_time(100, || now.get(), sleep, look), None);
+        assert_eq!((looks.get(), now.get()), (1, Duration::from_millis(100)));
+    }
+
     /// A group that ends on TERM is not waited for longer, and gets no KILL.
     #[cfg(unix)]
     #[test]
@@ -2855,7 +3225,9 @@ mod tests {
             assert!(looks.get() < 3000, "the ended group is still waited for");
             std::thread::sleep(Duration::from_millis(10));
         };
+        let kills = sys::KILLS.get();
         stop(&group, &mut child, || Duration::ZERO, nap);
+        assert_eq!(sys::KILLS.get(), kills, "a KILL after the group's end");
         assert!(!group.any_left());
         assert_eq!(child.ended(), Some(143));
     }
@@ -3050,10 +3422,7 @@ mod tests {
     #[cfg(unix)]
     impl Tmp {
         fn new(tag: &str) -> Tmp {
-            let d = std::env::temp_dir().join(format!("store-run-{tag}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&d);
-            std::fs::create_dir_all(&d).unwrap();
-            Tmp(d)
+            Tmp(crate::testkit::fresh_dir(&format!("run-{tag}")).unwrap())
         }
     }
 
@@ -3066,16 +3435,8 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn the_enoexec_retry_walks_path_as_execvp() {
+    fn a_bare_name_is_searched_as_execvp_does() {
         use std::os::unix::fs::PermissionsExt;
-        let t = Tmp::new("noexec");
-        let bin = t.0.join("bin");
-        std::fs::create_dir_all(&bin).unwrap();
-        for f in [bin.join("ns"), t.0.join("ns")] {
-            std::fs::write(&f, b"echo ns\n").unwrap();
-            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        let noexec = std::io::Error::from_raw_os_error(libc::ENOEXEC);
         let os = |s: &str| OsString::from(s);
         let with = |path: Option<&str>, cwd: Option<&Path>| Opts {
             env: vec![(os("PATH"), path.map(os))],
@@ -3083,64 +3444,148 @@ mod tests {
             ..Opts::default()
         };
         let prog = std::ffi::OsStr::new("ns");
-        // Another error: no retry.
-        let enoent = std::io::Error::from_raw_os_error(libc::ENOENT);
+        // as started, and as handed to /bin/sh: an empty part is the current folder
         assert_eq!(
-            sys::noexec_script(&enoent, prog, &with(Some("bin"), Some(&t.0))),
+            sys::on_path(prog, &with(Some("bin::/x"), None)),
+            Some(vec![
+                (os("bin/ns"), os("bin/ns")),
+                (os("./ns"), os("ns")),
+                (os("/x/ns"), os("/x/ns")),
+            ])
+        );
+        // a part too long for any path is left out
+        let long = |n| sys::on_path(prog, &with(Some(&format!("{}:/x", "y".repeat(n))), None));
+        assert_eq!(long(4096), Some(vec![(os("/x/ns"), os("/x/ns"))]));
+        assert_eq!(long(4095).unwrap().len(), 2);
+        let unset = sys::on_path(prog, &with(None, None)).unwrap();
+        assert_eq!(unset[1].0, os("/usr/bin/ns"));
+        // a name with a `/` is not searched
+        assert_eq!(
+            sys::on_path(std::ffi::OsStr::new("./x"), &with(None, None)),
             None
         );
-        // A relative part is looked at from `cwd` and handed on as written.
-        assert_eq!(
-            sys::noexec_script(&noexec, prog, &with(Some("bin"), Some(&t.0))),
-            Some(os("bin/ns"))
-        );
-        // An empty part is the current folder (`cwd`): the bare name.
-        assert_eq!(
-            sys::noexec_script(&noexec, prog, &with(Some("/nonexistent::/bin"), Some(&t.0))),
-            Some(os("ns"))
-        );
-        // The PATH is the child's (env), never this process's.
-        let abs = bin.to_str().unwrap();
-        assert_eq!(
-            sys::noexec_script(&noexec, prog, &with(Some(abs), None)),
-            Some(os(&format!("{abs}/ns")))
-        );
-        assert_eq!(
-            sys::noexec_script(&noexec, prog, &with(Some("/nonexistent"), None)),
-            None
-        );
-        // A name with `/` is itself.
-        assert_eq!(
-            sys::noexec_script(&noexec, std::ffi::OsStr::new("./x"), &with(None, None)),
-            Some(os("./x"))
-        );
+
+        // the search passes over a file whose interpreter is not there, one that may not be run
+        // and a folder, and the script behind them is the one /bin/sh gets, not the first of them
+        let t = Tmp::new("noexec");
+        for (d, text, mode) in [
+            ("a", "#!/nonexistent/interpreter\n", 0o755),
+            ("b", "echo no\n", 0o644),
+            ("d", "echo \"d $1\"\n", 0o755),
+            ("e", "echo no\n", 0o755),
+        ] {
+            std::fs::create_dir_all(t.0.join(d)).unwrap();
+            let f = t.0.join(d).join("ns");
+            std::fs::write(&f, text).unwrap();
+            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+        std::fs::create_dir_all(t.0.join("c/ns")).unwrap();
+        let go = |path: &str| {
+            let o = Opts {
+                timeout_ms: 60_000,
+                ..with(Some(path), Some(&t.0))
+            };
+            let r = run(&[os("ns"), os("x")], &o);
+            (r.exit, String::from_utf8(r.out).unwrap())
+        };
+        assert_eq!(go("a:b:c:none:d:e"), (0, "d x\n".to_string()));
+        assert_eq!(go("a:b:c"), (127, String::new()));
     }
 
+    /// The search goes over the PATH once: what appears behind it is not seen, and the script that
+    /// was reached is the one /bin/sh gets.
+    #[cfg(unix)]
+    #[test]
+    fn the_search_goes_on_as_glibcs_does() {
+        let os = |s: &str| OsString::from(s);
+        let go = |errors: &[i32]| {
+            let files = (0..errors.len())
+                .map(|k| (os(&format!("at{k}")), os(&format!("written{k}"))))
+                .collect();
+            let mut tried = Vec::new();
+            let r = walk(
+                files,
+                |f| {
+                    let e = errors[tried.len()];
+                    tried.push(f.to_os_string());
+                    match e {
+                        0 => Ok(f.to_os_string()),
+                        e => Err(std::io::Error::from_raw_os_error(e)),
+                    }
+                },
+                |f| Ok(os(&format!("sh {}", f.to_str().unwrap()))),
+                &|| false,
+            );
+            (r.map_err(|e| e.raw_os_error()), tried.len())
+        };
+        let on = [
+            libc::ENOENT,
+            libc::EACCES,
+            libc::ENOTDIR,
+            libc::ESTALE,
+            libc::ENODEV,
+            libc::ETIMEDOUT,
+        ];
+        for e in on {
+            assert_eq!(go(&[e, 0, 0]), (Ok(os("at1")), 2), "{e}");
+            assert_eq!(go(&[e, libc::ENOEXEC, 0]), (Ok(os("sh written1")), 2));
+            assert_eq!(go(&[e]), (Err(Some(e)), 1));
+        }
+        for e in [libc::EMFILE, libc::ENOMEM, libc::EAGAIN] {
+            assert_eq!(go(&[e, 0]), (Err(Some(e)), 1), "{e}");
+        }
+    }
+
+    /// A file whose start used the time up is the last one: neither the next file nor /bin/sh is
+    /// started after the deadline.
+    #[cfg(unix)]
+    #[test]
+    fn the_search_ends_at_the_deadline() {
+        use std::cell::Cell;
+        // each start takes 3 s of a clock of 5 s
+        let go = |errors: &[i32]| {
+            let clock = Cell::new(0);
+            let mut tried = 0;
+            let mut shell = false;
+            let r = walk(
+                vec![(OsString::from("f"), OsString::from("f")); errors.len()],
+                |_| {
+                    clock.set(clock.get() + 3);
+                    tried += 1;
+                    match errors[tried - 1] {
+                        0 => Ok(()),
+                        e => Err(std::io::Error::from_raw_os_error(e)),
+                    }
+                },
+                |_| {
+                    shell = true;
+                    Ok(())
+                },
+                &|| clock.get() >= 5,
+            );
+            (r.is_ok(), tried, shell)
+        };
+        let (gone, text) = (libc::ETIMEDOUT, libc::ENOEXEC);
+        assert_eq!(go(&[gone, 0]), (true, 2, false));
+        assert_eq!(go(&[gone, gone, 0]), (false, 2, false));
+        assert_eq!(go(&[text, 0]), (true, 1, true));
+        assert_eq!(go(&[gone, text, 0]), (false, 2, false));
+    }
+
+    /// With no PATH: "/bin:/usr/bin", and argv[0] stays the name.
     #[cfg(target_os = "linux")]
     #[test]
     fn an_unset_path_is_searched_as_glibc_does() {
         let os = |s: &str| OsString::from(s);
         let unset = Opts {
             env: vec![(os("PATH"), None)],
+            timeout_ms: 60_000,
             ..Opts::default()
         };
-        let sh = sys::resolve(std::ffi::OsStr::new("sh"), &unset, false).unwrap();
-        assert!(sh == "/bin/sh" || sh == "/usr/bin/sh", "{sh:?}");
-        let e = sys::resolve(
-            std::ffi::OsStr::new("no-such-program-store-test"),
-            &unset,
-            false,
-        );
-        assert_eq!(e.unwrap_err().raw_os_error(), Some(libc::ENOENT));
-        // A PATH that is set: the name as given (musl's execvp searches it as glibc's).
-        let set = Opts {
-            env: vec![(os("PATH"), Some(os("/x")))],
-            ..Opts::default()
-        };
-        assert_eq!(
-            sys::resolve(std::ffi::OsStr::new("sh"), &set, false).unwrap(),
-            "sh"
-        );
+        let r = run(&["sh", "-c", "echo $0"].map(os), &unset);
+        assert_eq!((r.exit, &r.out[..]), (0, &b"sh\n"[..]));
+        let r = run(&[os("no-such-program-store-test")], &unset);
+        assert_eq!((r.exit, r.started), (127, false));
     }
 
     #[cfg(unix)]
@@ -3202,8 +3647,7 @@ mod tests {
     fn perl_x_matches_perl() {
         // Mode bits against Perl's own -x for a temp file per mode (perl is on every unix
         // host this runs on: the helper needs it).
-        let dir = std::env::temp_dir().join(format!("store-run-x-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::testkit::fresh_dir("run-x").unwrap();
         use std::os::unix::fs::PermissionsExt;
         for mode in [0o000, 0o100, 0o010, 0o001, 0o700, 0o644, 0o755, 0o711] {
             let f = dir.join(format!("m{mode:o}"));

@@ -21,12 +21,16 @@ PATH for one command. On a shared machine, prefix `nice -n 15` and set `CARGO_BU
 | lint, format | `../tools/rust-env cargo clippy --locked --all-targets -- -D warnings`, `../tools/rust-env cargo fmt --check` |
 | a Windows or musl target, checked | the same clippy line with `--target x86_64-pc-windows-gnu` (or `aarch64-pc-windows-gnullvm`, `aarch64-unknown-linux-musl`) |
 | six release binaries | `../tools/native-build` (sha256 and size in `target/dist/BUILD.tsv`; gate 10 MB each, 60 MB together; the host's own target's binary then gets the test-stage gate check, `tools/lib/stagegate.py`) |
+| the distribution files (`scripts/native/`: the six binaries, `MANIFEST`, `SHA256SUMS`, `THIRD_PARTY_NOTICES`), from the commit HEAD, built twice and compared, then checked (size, sums, the launcher over `MANIFEST`, every gate of `tools/gates` with its byte scan of the binaries); nothing is published or put into `plugin/` | `../tools/release --out <empty folder outside the checkout> --names <the competitor-name list>`; needs a Mac for all six (`--target` for a trial of some); tests: `tools/lib/test_release.py` |
 | the shipped side of the test-stage gate (a dev build stands in for the marker) | `../tools/native-build --host --out <dir>`, or `python3 ../tools/lib/stagegate.py <release binary>` (tests: `tools/lib/test_stagegate.py`) |
 | the no-network gate | `../tools/native-netgate` (tests: `tools/lib/test_native_netgate.py`) |
 | the launcher's crash cases on a real binary | `sh ../tests/launcher/shim-suite.sh --only crash- --native target/dist/store-darwin-arm64` |
 | the `__test` surface | `STORE_TEST_MODE=1 target/debug/store __test ping` |
 | the vectors through `__test` | `../tools/vectors-check --helper cmd=target/debug/store [--file sha_vectors --all-ported]` (a dev build: release and fastrel abort on a panic, so a panicking line would end the whole file) |
 | W-TIME's Windows zone code (timefmt.rs `tzdb`, jiff's bundled database) on unix | `../tools/rust-env cargo test --locked --features tzdb-host`, then `../tools/vectors-check --helper cmd=target/debug/store --file stamp_spec --file w_proc_1 --all-ported` over the build it leaves (a check build only; no shipped binary has the feature) |
+| the helper cases in a slice's three modes (from the checkout root; the slice: `--native-subs LIST`, default slice A) | `perl tests/helper/run.pl --mode perl`, then `--mode mixed --native-bin native/target/debug/store` (the slice native, the rest Perl) and `--mode native --native-bin ...` (only the cases that call nothing else; no Perl); a slice call that fell back to Perl fails its case (tests: `tools/lib/test_runner_modes.py`) |
+| the whole case suite in the three modes on GitHub, the modes compared case by case (`tools/lib/suite_modes.py`), and the mod's recorded replies through the native helper | `gh workflow run ci.yml --ref BRANCH -f only=native-suite-ubuntu` (`-f cases=REGEX`: only those cases); the replies alone: `../tools/helper-replies-gen --check --native-bin FILE` |
+| a check that holds for one helper alone | in the case, on the `files` or `rows` entry: `"helper": "perl"` or `"native"`, with `"why"` (tests/helper/run.pl, One helper's checks) |
 | the 63 regex span goldens through `__test regex_spans` | `../tools/vectors-check --helper cmd=target/debug/store --regex-spans [--file secret]` |
 | the Linux half (musl), in a throwaway `--network none` container (from the checkout root) | `tools/native-linux [--target aarch64-unknown-linux-musl]`: builds the musl test binaries and the dev `store`, then runs every test binary, the vectors as X-native runs them, tools/native-console-check, tools/native-test-check, the launcher's crash cases with that `store` under /bin/dash and /bin/bash (`tests/launcher/shim-suite.sh --only crash- --native`; busybox ash is not run there) and the portable Perl lock scenarios (`tests/scenarios/lock-*.json`) on Linux; needs Docker and the node:20 image (never pulled) |
 | all of the above that a step needs, in one command (from the checkout root) | `tools/check native --names <the competitor-name list> [--linux]`: the per-line gates and the launcher text rules over native/ (gates.md R0b items 2-6), then fmt, clippy for the host and the five other shipped targets, cargo test, the no-network gate, `tools/native-build --host` (the release build's test-stage gate) and the vectors runs: the files of testcmd.rs `PORTED` and the span goldens with `--all-ported`, the others without, then the tzdb-host leg (clippy and cargo test with the feature, stamp_spec and w_proc_1 over that build, a sentinel line that only that build answers so on macOS and Linux, then `cargo build --locked` to put the default dev build back) (tools/lib/test_native_check.py pins these); `--linux` adds `tools/native-linux` |
@@ -59,12 +63,13 @@ subset).
 | `src/plat/fs.rs` | util.pm's path and file helpers (`dirname`, `basename`, `mkdir_p`, `read_file` whole; `home`, `clean_path`, `real_path` for the plat step) |
 | `tests/guard.rs` | the binary's own guard run directly: hook mode, command-mode codes, signals, clean-ups and their budget, the seam outside test mode |
 | `clippy.toml` | refuses `std::process::exit`, `std::process::abort` and `std::env::var`/`var_os`/`vars`/`vars_os` outside exit.rs and seams.rs; tools/native-netgate refuses a `clippy::disallowed_methods` (or `style`, `all`) lint attribute anywhere else but tests/ |
-| `src/skills/` `src/watch/` `src/watchexport/` | the slices' modules from R1 on; empty now. `watchexport/` is the report path the no-network gate follows |
+| `src/corelib/` | the port of the helper's core layer (slice A); `cmd/` holds slice A's commands, one file each, whose `RUN` is None until the command is ported; `settings.rs` holds the settings keys, whose rows (`settings_table.rs`) `tools/build` makes from plugin/helper/lib/settings.pm: edit that file, never the rows; `settings_source.rs`, `settings_read.rs` and `settings_rules.rs` hold what reads them; `util.rs` holds util.pm's functions that are in no leaf module, and Perl's string operators over `PStr` |
+| `src/skills/` `src/watch/` `src/watchexport/` | the later slices' modules; empty now. `watchexport/` is the report path the no-network gate follows |
 | `netgate.tsv` | the no-network gate's allow lists: crates, windows-sys features, and per file the libc names, extern symbols, macros and includes |
 
-`core/` is not made: a module named `core` at the crate root shadows the `core`
-crate, so `use core::mem;` names the local module and fails (E0432, checked with rustc 1.99.1);
-the crate is then reachable only as `::core`. The slice that needs it picks another name.
+The core layer's folder is `corelib/`, not `core/`: a module named `core` at the crate root shadows
+the `core` crate, so `use core::mem;` names the local module and fails (E0432, checked with rustc
+1.99.1); the crate is then reachable only as `::core`.
 
 ## How a step adds its part
 
@@ -90,7 +95,9 @@ rows) is no step's.
   for lock.pm's `rc::emit('lock_stale', ...)`, whose rc module comes with the core slice),
   `secrets::{Rules, rules_from_spec, scan, redact, Hit}` (the rules come in as a decoded spec, so
   secrets needs no spec or settings module). The step fills the bodies and may add items; a
-  change of a declared signature is a change for every caller.
+  change of a declared signature is a change for every caller. R1 changed one:
+  `claude_pid` takes the session's folder (rc::sid_dir), whose classic-alive.json holds the
+  start time.
 - **`__test` builtins**: return them from the module's `test_builtins()`, using
   `crate::testkit::{Builtin, Ctx, Tv}`. testcmd.rs lists every module already, so it needs no
   edit (a new module adds one line to `REGISTRIES`). A builtin of `tests/vectors/INDEX.tsv`
@@ -247,6 +254,275 @@ tools/lib/test_native_check.py fail until both say so). Its own check besides:
 `not yet ported` until their step registers them; their line formats are the step's to settle
 and write into its module's header.
 
+## Slice A's shared base (R1)
+
+The Perl functions of the core layer that slice A's commands reach (`function:line` in
+plugin/helper), and where each is here. Made from a static call graph of the 11 commands, then
+checked against the subs a traced run of each command called: the trace found nothing the graph
+lacks but lib/idrange.pm's two pattern makers, which run as that file loads. Every function is in,
+with its comparison against Perl, or its row says why it is not needed.
+
+| Perl file | Functions | Here |
+|---|---|---|
+| `lib/util.pm` | _hires:14 | not needed (std has sub-second time) |
+| `lib/util.pm` | test_mode:20 | `seams` |
+| `lib/util.pm` | os:25, _drive_posix:214, _win_to_posix:237 | not needed (MSYS and Cygwin perl only) |
+| `lib/util.pm` | now:40, clock_ms:49, sleep_ms:51, _offset:56, iso:64, iso_ms:73, _days_from_civil:103, timegm:114, parse_iso:120 | `timefmt` |
+| `lib/util.pm` | home:140, expand_tilde:142, dirname:162, basename:169, clean_path:296, real_path:314, mkdir_p:330, read_file:346 | `plat::fs` |
+| `lib/util.pm` | abbrev:151, root_form:185, posix_form:202, write_atomic:432, list_dir:543, trace:672 | `corelib::util` |
+| `lib/util.pm` | read_tail:364 | not needed yet (transcript::version alone calls it, below) |
+| `lib/util.pm` | _bytes:378, to_bytes:387, text:394, fsb:402 | `corelib::util` (`text`; the others are `PStr::b`) |
+| `lib/util.pm` | _write_all:404, write_excl:416, append:447 | `lock` |
+| `lib/util.pm` | which:569, run:583 | `proc::run` |
+| `lib/testgate.pm` | root:29, marked:40, on:49, ignored:57, note_ignored:65 | `seams` |
+| `lib/args.pm` | parse:8, need:36, valid_sid:79, no_sid:88, unsubstituted:96, reserved_sid:105 | `args` |
+| `lib/args.pm` | main:43, out:77, init_sid:63 | `args` (a body ends early with a `Stop`: a die text, or a call for Perl) |
+| `lib/ctx.pm` | init:12, root:28, brand:29, version:30, launcher:35, store_word:40, store_cmd:51, asset_path:60, user_config:63 | `corelib::ctx` (a `Ctx` the callers pass on) |
+| `lib/spec.pm` | load:13, get:24, has:31, re:34, list:45 | `corelib::spec` |
+| `lib/spec.pm` | secret_rules:53 | `secrets::rules_from_spec` |
+| `lib/git.pm` | available:13, cmd:30, check_ignore:42, check_ignore_forms:60, where:83 | `corelib::git` (`where` is `where_is`; `cmd` is `Git::call`) |
+| `lib/roots.pm` | _worktree_of:25, _time_left:36, _ignored:76, check_path:96, check:163 | `corelib::roots` (`Roots`: one per command, it keeps the answers) |
+| `lib/paths.pm` | for:29, default_root:68, state_default:80, from_default:95, named:107, legacy:120, _moved:134 | `corelib::paths` (`for` is `for_settings`) |
+| `lib/settings.pm` | config_dir:284, consent_dir:305, config_dir_other:313, config_dir_foreign:328, same_settings_file:340, inline_key:378, load_source:407, _marketplace_of:438, _install_of_data:476, _settings_file_options:492, options_key:501, options_source:514 | `corelib::settings_source` |
+| `lib/settings.pm` | account_home:304 | `plat::fs::account_home` |
+| `lib/settings.pm` | switch_read:221, switch_form:238, _unset:258, _coerce:267, resolve:571, _decimal:752, flags_from:1411 | `corelib::settings_read` |
+| `lib/settings.pm` | ticket_re:790, ticket:798, secret_extra:827, glob_linear:861, glob_re:868, list:899, wildcard_prop:1008, pattern_ok:1009, prod:1017, protected:1081, _branch_glob_ok:1099 | `corelib::settings_rules` (`ticket` takes userre::capture as a function, which `corelib::bucket` passes) |
+| `lib/settings.pm` | trim:908 | `corelib::util` |
+| `lib/settings.pm` | _current:774 | not needed (each function takes the value it reads) |
+| `lib/identity.pm` | _is_claude:20, _proc_stat:35, _btime:43, _read_start:189, start_time:218, lstart_epoch:356 | `proc::ident` |
+| `lib/identity.pm` | _proc:52 | `proc::ident` (Linux, for STORE_TEST_PROC_ROOT) |
+| `lib/identity.pm` | cyg:58, win_probe:80, _win_msys:92, win_alt_start:103, _stand_in:121, _winpid_to_pid:128, _ps_w:160, _claude_start:524 | not needed (MSYS and Cygwin perl only) |
+| `lib/identity.pm` | liveness:73 | `proc::ident` (inside `alive`) |
+| `lib/identity.pm` | _fake_proc:368, _parent_and_comm:377, _exe:394, _never_claude:407, _by_exe:422, _walk:450, claude_pid:493, alive_verified:589 | `proc::ident` (`claude_pid` takes rc::sid_dir as an argument; a hook's launcher parent waits for the hook) |
+| `lib/log.pm` | row:13, append:35 | `corelib::log` |
+| `lib/rc.pm` | init:11, sid:38, settings:46, val:47, root:49, watch:50, sid_dir:51, root_ok:52, root_reason:53, read_roots:62, claude:79, cc_version:115, _cc:118, _ver_ok:134, exec_version:149, stream_path:156, envelope:169, emit:178, once:192, preamble:214 | `corelib::rc` (a `RunCtx` the callers pass on; `settings` and `val` are its field `settings`) |
+| `lib/bucket.pm` | _pin_bucket:17, _pin_of:42, slug:52, resolve:61 | `corelib::bucket` |
+| `lib/nonce.pm` | valid:20 | `corelib::nonce` |
+| `lib/notice.pm` | _fallback_text:17, valid_id:22, spec:27, fill:35, marker:37, claim:42 | `corelib::notice` (`text` is the text of `spec`; the id, the version and `shown` wait for status) |
+| `lib/queue.pm` | caps_path:153, _caps_key:155, caps_get:163, caps_put:177, add_supported:190, add:205 | `corelib::queue` (caps_put for an `add` verdict alone: `commands` comes from `lane`, which the listing slices port) |
+| `lib/secrets.pm` | _extra:98, rules:104, _user_spans:120, scan:149, redact:196 | `secrets` (the shipped rules) and `corelib::user_secrets` (the user's, and `RunCtx::scan` and `redact` over both); scan's `lines` waits for publish |
+| `lib/userre.pm` | limits:128, _budget:136, _limit:139, _pool:160, _note:162, _dir:186, _names:187, _name:197, _records:198, _slow:214, _record:220, _child:262, run:372, capture:457 | `corelib::userre` (rc::sid_dir and the `regex_timeout` row come from its `Session` trait) |
+| `lib/userre.pm` | _hires:91, _now:96, _watch:107, _write_all:170, _arm:181, _detach:235 | not needed (the forked child's: a worker thread runs the patterns) |
+
+### The small commands
+
+`claim`, `dispatch`, `handoff-state`, `handoff-turn`, `ident` and `prev-copy` (`corelib::cmd`), whole, with
+what only they reach. native/tests/cmd_small.rs runs each through the binary and through main.pl over the
+same files: the exit code, stdout, stderr and every file left.
+
+| Perl file | Functions | Here |
+|---|---|---|
+| `lib/nonce.pm` | valid:20 | `corelib::nonce` |
+| `lib/dispatch.pm` | path:20, record:23, valid_model:55, write:61 | `corelib::dispatch` |
+| `lib/handoff_turn.pm` | valid_ht:26, dir:27, _f:28, _read_line:30, open_ht:38, record:47, stage_of:85, published_of:86, close_ht:101, supersede:111, finish_command:124, published_ok:148, state:179 | `corelib::handoff_turn` (`record` is `has_record`: these commands ask only whether there is one) |
+| `lib/resumeblock.pm` | claim:135 | `corelib::resumeblock` |
+| `lib/copies.pm` | session_copies:453, prev_copy:572 | `corelib::copies` |
+| `lib/frontmatter.pm` | read:37 | `corelib::frontmatter` (the keys; not the text after them) |
+| `lib/restart.pm` | is_sid:134, is_ver:136, is_short:141, is_ms:142, now_ms:153, carry_path:192, result_path:197, _json_file:201, read_c:688, write_c:690, respawn_result:1055, failed_bg:1093, report_failed:1121 | `corelib::restart` (`failed_bg` without the notes reported before, which `status` asks for) |
+
+Accepted difference: where a file of the plugin's own is damaged (a respawn result whose `rc` is no
+number), Perl also prints a warning of its own on stderr; the native helper prints none.
+
+### What the base settles
+
+For the commands built on these functions:
+
+- **A user's pattern has three answers** (`settings_rules::Pat`): it compiles, Perl refuses it
+  (`Invalid`, Perl's note), or it is left to Perl (`Unsupported`). A user's pattern is compiled by
+  `rx::Rx::user` alone, which runs only what is on an explicit list (`src/rx/listed.rs`). There a match
+  is a run of plain ASCII characters and those characters alone decide it, so no Unicode table, no
+  reading of bytes as characters and no rewriting by an engine has a part in it; the linear engine
+  runs it on the string's own bytes. On the list: printable ASCII, tab, newline and return as they are
+  or escaped (`\t \n \r`, a backslash before punctuation or a blank, `\x01` to `\x7F`); classes of these
+  and of ranges between them; `* + ? {n} {n,} {n,m}` right after one such literal or class; `(..)`,
+  `(?:..)` and `|`; `^`, `\A` and `\z`. Left to Perl is all else: `\d \w \s` and their opposites, `\b`, `.`,
+  `[^..]`, `$`, `(?i)` and every other modifier, lazy and possessive counts, a count after a group, a
+  letter beyond ASCII, lookarounds, named groups, backreferences; a pattern that can match nothing
+  (`a*`, `^`), whose endless loop in Perl takes time from the rules after it; and one whose counts
+  written out, times one more than the groups that are read, pass 10,000. `Unsupported` is never
+  written as Perl's note and never counts as "no match": `settings_read::Resolved::unsupported`, and
+  the `unsupported` list of `secret_extra`, `prod` and `protected`, name the entries. A command that
+  meets one hands the call to Perl (below); while a HARD entry of secret_extra_rules is in the
+  list, no text may be called free of secrets. A pattern Perl itself refuses but words differently
+  can land there too (an unknown `\p{..}` name): then Perl answers it.
+- **A pattern of the spec** is compiled by `rx::Rx::of_spec`. The shipped ones are a closed set
+  (`src/rx/shipped.rs`: the sha256 of each, the plugin's name in a marker apart; a unit test holds the
+  list to the spec and to the span goldens, which compare each with Perl) and run by the whole
+  translation. Any other one, in a damaged or changed spec, is read as a user's: on the list, refused
+  as Perl refuses it, or Perl's. It is never a rule less.
+- **A call that belongs to Perl** (`corelib::rc::NeedsPerl`, `corelib::handover`). `RunCtx::init`
+  answers it when a pattern of ticket_pattern, secret_extra_rules, prod_patterns or
+  protected_branches is unsupported, or one of the spec's that the command matches with: its
+  prod_classes, for `handoff-state` its sentinel_re, for `log` and `queue-add` its secret rules and deny
+  names. It has
+  read the settings and the spec by then, nothing else: no stdin, no file written, nothing printed.
+  `args::main` then runs the launcher in the helper's place with STORE_HELPER=perl added, so the
+  Perl helper gets the same arguments, environment and stdin and its exit code is the call's
+  (STORE_PLUGIN_ROOT, which the launcher sets for the native helper alone, is taken out: Perl never
+  reads it, and its children do not see it on the Perl route). No
+  loop: that value never routes here, and a call that has it already is refused. In test mode the
+  helper says in the file STORE_TEST_ANSWER_OUT names who answers, `native` at its start and
+  `to perl` before a hand-over; the case runner's modes count a native call only by that. The variable
+  leaves the environment at the start, so no child of a call can write there. With no perl, or no
+  launcher to run, the answer is the launcher's `REFUSED: helper-runtime`, exit 3. On Windows the
+  launcher is a child (the `sh` on PATH, every argument quoted); that half compiles and has not run:
+  RW must run it before Windows is routed.
+- **The user's secret rules** (`corelib::user_secrets`) withhold when they give no answer: a HARD rule
+  that was stopped, not reached or cannot match the text makes the hit `regex-timeout` of class
+  HARD, and `redact` replaces the whole text. The answers of one run are kept by the text's
+  characters, as Perl keeps them: a text scanned as bytes and then as characters is scanned once.
+- **A damaged spec's secret rules** (`secrets::rules_from_spec`): a rule holds whatever its `id` is, and
+  the id is written as it came. One difference from Perl: a HARD rule with no `id` (or null) holds too,
+  named `no-id`, where Perl leaves it out and lets the text pass. As text, an id that is a list or an
+  object is an address in Perl, whose length can decide whether a draft fits: a `queue-add` with such a
+  rule in the spec is a call that belongs to Perl, and with no perl it is refused, never sent
+  (`secrets::has_nameless_rule`). `log` writes the id itself, so it needs no Perl.
+- **The consent folder** is the account's home by the user database, never HOME
+  (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
+  but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native
+  helper finds no account home and the consent keys take their safe values, where Perl would read the
+  file. On Windows there is none until RW pins a source, with the same effect.
+- **PF-8** is in `settings_read::flags_from` alone: a flag that starts with `${` is no flag. The
+  environment and the settings file keep Perl's narrower `${user_config.`.
+- Two flags that name one key (`--root`, `--handoff-root`): the last one wins. Perl takes either, by
+  its hash order.
+- `ctx`: the plugin's name comes from its manifest, else it is `plugin`. Perl's step between the two
+  (STORE_LAUNCHER in the environment) is dead: no launcher sets it.
+- The patterns are matched by Perl 5.34's rules everywhere (`rx`), while a Perl helper has its own
+  perl's: 5.38 and later answer a few of them otherwise.
+
+Vectors: `w_root_check` is a builtin (`corelib::testroots`); roots_guard's `forms` and `check` lines
+and settings_prod's `prod` lines run in `cargo test` (testroots.rs), as those files also hold lines of
+later slices. No slice A command reaches what the rest of five files checks, so they moved
+(tests/vectors/README.md, "Which round answers each file"): `detect_tsv` (detect::summary),
+`repo_check` and `assemble_goldens` to slice C, settings_prod's `prod_class` and `handoff_turn_api`
+(what begin and publish call) to slice D.
+
+**bucket copies Perl's double encoding.** A ticket or a predecessor's session id that is a character
+string, joined to a root or repository name that is not ASCII, gives a path encoded twice
+(bucket.pm:78). Both helpers must find the same folder, and a fix would move existing handoffs: it is
+a change of the Perl helper with a migration, not of this port.
+
+In the graph, but never in a slice A call: `transcript::version` and `util::read_tail` (rc::_cc
+asks for them only after rc::note_transcript, which hooks call), and the `mod` source of
+rc::cc_version (rc::note_dispatch, hooks too).
+
+**Accepted differences from Perl in this base.** Each module's header has the detail:
+
+- **The user's patterns** (`corelib::userre`). Perl kills a forked child at the time limit; the
+  native helper abandons a worker thread there and gives the same answer (stopped, and why). A
+  pattern Perl stops and the native helper answers in time is accepted: they all run in
+  linear time here. At most 8 pattern threads live at once; past that a pattern is stopped as
+  `error`, Perl's answer when it cannot fork.
+- **Patterns left to Perl** (`rx::RxErr::Unsupported`, `userre::Pattern::Unsupported`,
+  `userre::Capture::Unsupported`): all that is not on the list above. They are an answer of their
+  own, never "invalid" and never "no match": the call is handed to Perl before it starts
+  (`corelib::handover`), and with no perl it is refused. A pattern Perl refuses gets it too when
+  something that is not on the list comes before the error: Perl then refuses it.
+- **A repeated group of a shipped pattern runs past 65,535 passes** here, where Perl stops the loop
+  and goes on from there, so on so long a run the two can end a match at different places, and with a
+  `|` after the loop find another one. The shipped rules this can reach are `pem` (matched by hand with
+  Perl's limit) and `cookie` (a header of more than 65,535 pairs). A user's pattern with a repeated
+  group is Perl's.
+- **The dialect is Perl 5.34's** on every machine; Perl 5.38 and later answer a few patterns
+  otherwise.
+- **A script found through an empty PATH part** (Linux, a bare `queue_cmd` such as `q` with
+  `PATH=:/usr/bin`) reads `./q` as its `$0`, where glibc's search, and so Perl's child, gives `q`: only an
+  execve of our own could start the bare name, which the no-network gate refuses.
+- **An executable's path on macOS** (`proc::ident::exe`) is read with proc_pidpath, not lsof: no
+  child process, and no time limit that a busy machine can pass.
+- **A process's start time on macOS** (`proc::ident::start_time`) comes from sysctl, not `ps`. So
+  `ident`, `dispatch` and a lock's owner record have it also where Perl finds no `ps` on PATH (or
+  `ps` runs past its limit) and writes null. A record with null and one with the time never make
+  each other's running process look ended: with no recorded time the pid alone decides, and a time
+  the reader cannot check counts as the same (`identity::alive`; tests/lock.rs,
+  `a_start_time_one_helper_cannot_read_leaves_the_holder_live`). What acts on a process asks
+  `alive_verified`, which takes neither as proof.
+
+**`smoke`** (`corelib::cmd::smoke`, compared with cmd/smoke.pl by `tests/cmd_smoke.rs`):
+
+- A shipped baseline (assets/canary-baseline.json) that Perl warns about or dies on (no
+  `cc_version`, a `c9` part of another shape, a `start_re` that does not compile) or whose pattern
+  only Perl takes is a call that belongs to Perl, like a user's pattern above: found before the root
+  checks ask git, a child starts or anything is written. With no perl it is refused, never passed.
+- The children, and git (with macOS's `xcode-select` probe) in every command, get the environment of
+  the Perl route (`proc::run::perl_route_env`): without the six variables the launcher takes out before
+  it starts perl (PERL5OPT, PERL5LIB, ...), with its PERL_BADLANG=0, and without STORE_PLUGIN_ROOT,
+  which the launcher sets for this helper alone and no child needs (a caller's own STORE_PLUGIN_ROOT,
+  which Perl's children would see, cannot be told from it). queue_cmd's child alone keeps the whole
+  environment (tests/contract/env.json), with the caller's own PERL5LIB and PERLLIB.
+- The baseline is read twice: before the root checks to see whose call it is, and after them, where
+  Perl reads it, to be judged. Accepted: when a baseline only Perl takes appears between the two, the
+  call handed over asks git a second time (two sets of `git` steps in a STORE_TEST_TRACE).
+- Accepted: a `start_re` that runs into an engine's own limit ends the call (exit 70), where Perl
+  has none. On Windows the declarations Claude Code writes have no known place, so C9 needs --types.
+- Copied: `--claude` with a `..` after a link that is no link itself is folded as text before it is
+  read (util::real_path), so it can name another file than the one checked; `--version` runs with
+  `--skip-cli` too; the version a binary prints is written to the row as it is.
+
+**queue-add and notice** (`corelib::cmd`, tests/cmd_queue.rs: the same calls through this binary and
+through helper/main.pl on a staged plugin copy, every file compared after each call). Kept as Perl has
+them:
+
+- The ledger (`queue-adds.jsonl`) is read, then the program asked, then a row appended: only the append
+  is under a lock. Two calls with one question at once both ask the program, which gets one client id.
+- `queue-caps.json` is replaced whole, with no lock; of two writers the last one's file stays.
+- A queue program whose path has a byte past 0x7f never finds its own caps entry (the key is written as
+  bytes and read back as characters), so an `unsupported` program is asked again each time.
+
+Accepted differences: a ledger row whose id is a list or an object prints `ARRAY(0x0)` or `HASH(0x0)`,
+where Perl prints an address; a letter that got a lower case after Unicode 13 gives another client id
+than Perl 5.34's `lc`; Perl's own warnings on stderr (a null among the commands of a damaged caps cache) are not
+copied. A panic of the native helper still exits 70, where Perl's eval would say `NOT QUEUED (error)`.
+`notice claim` makes its marker with the lock module's claim: a marker whose close fails (a full disk, a
+network file system) is not left behind, and the answer is `REFUSED: marker-unwritable`, exit 3. Perl has
+the marker by then, answers `seen`, and the notice is never shown. A number of a draft that is whole and
+from 2^53 to 2^62 but written with a point (`"blocks":10000000000000000.0`) is sent as a string (`"1e+16"`);
+Perl 5.34 and 5.36 send the first such number of a process as a number and later ones as strings, 5.40
+sends numbers alone (`jsonc::nv_output`, which every command's JSON goes through: the epoch of a job
+row, read from a damaged pending row such as `"9007199254740991\u0663"`, is one more such number).
+On Windows queue_cmd follows W-PROC-4 (`proc::run::configured`), not `-f` and `-x`; not run there yet.
+
+## `log` and `usage` (R1)
+
+| Perl file | Functions | Here |
+|---|---|---|
+| `cmd/log.pl` | all | `corelib::cmd::log` |
+| `cmd/usage.pl` | all | `corelib::cmd::usage` |
+| `lib/jobrec.pm` | jobs_path:51, pending_path:52, owner:56, caller_ok:77, cwd_slug:90, path_from_result_text:93, path_from_layout:104, output_path:112, _bool_true:140, read_rows:142, _match_pending:155, complete:173 | `corelib::jobrec` ($OUTPUT_PATH_SOURCE is its shipped value, `result-text`); still Perl's: add_pending, unmatched, on_stop, record_of |
+| `lib/cachestate.pm` | base:59, sid_ok:74, file:76, _num:83, _t:85, _safe:90, _put:107, read_state:126, _update:138, note_rows:153, _same_gap:161, _apply:163 | `corelib::cachestate`; still Perl's: on_start, on_end, the shim, stale, the reader and its renderer |
+| `lib/usagerec.pm` | all but from_statusline:202 | `corelib::usagerec` |
+| `lib/sessions.pm` | dir:20, by_pid:21 | `corelib::sessions` |
+
+- **`log` reads stdin last.** The arguments, the settings (and with them the hand-over to Perl) and, for
+  `--stream jobs`, the caller check come first. A batch is checked whole, then written in one
+  `lock::append`; job rows are appended one by one, as in Perl.
+- **`usage` has no run context**: no settings, no row, no hand-over. As main.pl loads no settings.pm for
+  it, a settings flag (`--root`) is a usage error there and here. A usage error is one stderr line and
+  exit 0; an argument that ends with a newline (PF-2) is one too, where the other commands exit 64.
+- **Numbers held as text.** A number text in a damaged cache state that Perl compares is written back
+  as a number (`Val::NumStr`), so it is here.
+
+Tests: `tests/cmd_log.rs` runs whole calls through both helpers' main on a test stage and compares
+stdout, stderr, the exit code and every file left with its mode; also Perl and native batches at the
+same time in one file. The suite cases that call the two run there too, these natively and every
+other call in Perl.
+
+Accepted differences:
+
+- Perl's own warnings are not on stderr: `isn't numeric` and `uninitialized` on damaged files and rows, and
+  `Deep recursion on subroutine "jsonc::_value"` on a valid row or file nested past 100 levels. The tests
+  name each warning they leave out (`World::warns`); any other line of stderr is compared.
+- A number text with a second sign or a blank after its sign (`--5`, `+ 5`) reads as Perl's C library
+  reads it, but for a hexadecimal one (`--0x10`): 0 here, 16 there.
+- On Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its output
+  path is never confirmed and such a job asks before a relaunch.
+- A year below 1000 is written as a Perl on macOS (`0999`) or on a glibc Linux (`999`) writes it, by the
+  system this helper is built for; a Perl on another C library may differ. Perl's strftime has a calendar
+  of its own before March of year 0: it writes January and February of that year two or three days late
+  (1 January as the 3rd, 29 February as 1 March) and most days before it as no date at all
+  (`0000--1-02`). Here they are the C library's days.
+
 ## Decisions taken in the skeleton (R0b step 1)
 
 - **Panic strategy** (left open at first): `panic = "abort"` in release, as the
@@ -280,10 +556,23 @@ and write into its module's header.
 - **A caught signal leaves without a stdout flush** (`exit::catch_signals`, `child_wait`):
   Perl's handlers there end in `POSIX::_exit(128 + n)`. Two differences stay, decided here as
   accepted diffs: the registered clean-ups run (Perl's `_exit` runs none; here a temp file is
-  removed, and `KillGroup` is how the group gets its TERM), and Perl's block-buffered STDOUT to
-  a pipe loses up to its buffer where std's line-buffered stdout loses only an unfinished
-  line. A killed call's stdout can so differ from Perl's by whole lines written before the
-  signal; the `wait-term` scenario's empty stdout holds for both.
+  removed, and `KillGroup` is how the group gets its TERM), and what a command had printed is lost
+  where Perl loses it, up to the buffer (below), but for a child that only one side starts (`ps`,
+  `lsof`). The `wait-term` scenario's empty stdout holds for both.
+- **A command's stdout waits in a buffer** (`exit::out`, `args::out`), as Perl's STDOUT: 8192 bytes,
+  a line at a time on a terminal, written before a child starts, before a hand-over and at the exit,
+  ahead of the clean-ups. So a pipe nobody reads any more ends the call after its last file is
+  written, not at its first line (tests/cmd_smoke.rs, `a_closed_stdout_leaves_the_same_files`).
+  Where the write at the exit fails (a full disk), `Unable to flush stdout: <reason>` stands on
+  stderr and exit 0 becomes 1; an earlier write that fails is not told (tests/guard.rs,
+  `a_stdout_that_takes_nothing_ends_as_in_perl`). Accepted: a call started with no stdout at all
+  (`>&-`) has /dev/null there, by Rust's own start, and one whose parent ignores SIGPIPE has it at
+  its default (above), so neither gives that line; Perl gives it in both.
+  Accepted: where Perl runs `ps` or `lsof` between a line and a file (macOS, the first row of a
+  `smoke` whose Claude Code process has no classic-alive record), its fork writes the line first and
+  a closed pipe ends it before that row; here nothing is started and the row is written. A command
+  that comes later and prints before it matches a user's pattern (Perl forks there) must keep this
+  order itself, and prints with `args::out` or `exit::out` only.
 - **Windows** (built, not run): hook mode's stderr goes to NUL (SetStdHandle), the console
   events give W-PROC-4's codes (SetConsoleCtrlHandler; "Windows parts that need a pin first"
   above), and proc::run starts each child in a console process group of its own
@@ -365,7 +654,14 @@ Rulings the R0b modules carry (each module's header has the detail):
   or above, lone, valid or Latin-1 (`\u00e9`), where jsonc.pm reads it as Latin-1 (PF-13;
   json_roundtrip `edge:escape_keeps_utf8`, `edge:escape_keeps_utf8_e9`, compared with their
   `out`; tests/jsonc.rs holds their character mode to jsonc.pm). A string whose raw bytes are
-  ASCII or not UTF-8 keeps jsonc.pm's reading. The R1 watch and skills slices read JSON
+  ASCII or not UTF-8 keeps jsonc.pm's reading.
+  **What this means for the secret rules** (`log`, `queue-add`): in a document that is not UTF-8 as a
+  whole, a letter beyond ASCII right before a token reads as a letter here and as Latin-1 bytes in
+  Perl, so a shipped rule that starts with `\b` can hit in Perl and not here, or the other way round
+  (`\u00e9` as raw UTF-8, then a token, an escape such as `\u2026` in the same string, and a raw byte FF
+  elsewhere). In a document that is UTF-8 the two agree. The user's own rules are not touched: they
+  hold no `\b` and no letter beyond ASCII. Such a call is not handed to Perl: the draft comes on
+  stdin, which has been read by then, after the preamble's rows are written. The R1 watch and skills slices read JSON
   through `jsonc`, not through copies of watch::json or skills::util::json_decode. T11-Q1 and
   T11-Q2 are settled as copy: their constants copy Perl, their vector
   lines (`edge:cesu_surrogate`, `edge:inf`, `edge:neg_inf`) bind it, and the unit tests run
@@ -388,7 +684,7 @@ Rulings the R0b modules carry (each module's header has the detail):
   (`begin --topic=x` is `begin --topic x`; a unit test runs the getopt-forms vectors through
   the strict parse). The usage error exits 64, except
   in queue-add, which never exits 64 (cli.json): it maps any Err of its parse to `NOT QUEUED
-  (invalid): usage queue-add ...` with exit 0 (to pin with a test when queue-add's run lands).
+  (invalid): usage queue-add ...` with exit 0 (pinned in tests/cmd_queue.rs).
   `args::valid_sid` refuses a final newline; receipt's counts use `args::ascii_count` (PF-4).
   The unit test `strict_parse_meets_cli_json_vectors` runs cli.json's parser-level vectors
   (a tagged one against its `native` answer) and every argv vector the parse refuses.

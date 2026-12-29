@@ -3,7 +3,8 @@
 //! argv dispatch over the 48 subcommands of tests/contract/cli.json (`hook` included), the
 //! test-mode `__test` surface (testcmd.rs), and the hook-mode guard (exit.rs). The order follows
 //! plugin/helper/main.pl:
-//! 1. umask 077 (unix).
+//! 1. umask 077 (unix). Then, in test mode, STORE_TEST_ANSWER_OUT leaves the environment and its
+//!    file is made (seams.rs).
 //! 2. An unknown or missing subcommand, and `__test` outside test mode: `usage: <subcommand>
 //!    [args]` on stderr, exit 64 (main.pl:45).
 //! 3. `hook`: stderr to the null device, SIGPIPE ignored, the watchdog at the event's
@@ -22,6 +23,7 @@
 #![allow(dead_code)]
 
 mod args;
+mod corelib;
 mod exit;
 mod jsonc;
 mod lock;
@@ -45,7 +47,7 @@ use std::io::Read;
 pub type Run = fn(&[OsString]) -> i32;
 
 /// One row per subcommand of tests/contract/cli.json (a test checks the list). `run` is None
-/// until the slice that ports it sets it.
+/// until the slice that ports it sets it (slice A's: `RUN` in its file under corelib/cmd/).
 pub struct Sub {
     pub name: &'static str,
     pub run: Option<Run>,
@@ -70,11 +72,11 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "claim",
-        run: None,
+        run: corelib::cmd::claim::RUN,
     },
     Sub {
         name: "dispatch",
-        run: None,
+        run: corelib::cmd::dispatch::RUN,
     },
     Sub {
         name: "evidence",
@@ -86,11 +88,11 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "handoff-state",
-        run: None,
+        run: corelib::cmd::handoff_state::RUN,
     },
     Sub {
         name: "handoff-turn",
-        run: None,
+        run: corelib::cmd::handoff_turn::RUN,
     },
     Sub {
         name: "heal-check",
@@ -102,7 +104,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "ident",
-        run: None,
+        run: corelib::cmd::ident::RUN,
     },
     Sub {
         name: "inventory",
@@ -122,7 +124,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "log",
-        run: None,
+        run: corelib::cmd::log::RUN,
     },
     Sub {
         name: "measure",
@@ -134,7 +136,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "notice",
-        run: None,
+        run: corelib::cmd::notice::RUN,
     },
     Sub {
         name: "pin",
@@ -142,7 +144,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "prev-copy",
-        run: None,
+        run: corelib::cmd::prev_copy::RUN,
     },
     Sub {
         name: "project",
@@ -162,7 +164,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "queue-add",
-        run: None,
+        run: corelib::cmd::queue_add::RUN,
     },
     Sub {
         name: "receipt",
@@ -202,7 +204,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "smoke",
-        run: None,
+        run: corelib::cmd::smoke::RUN,
     },
     Sub {
         name: "stamp",
@@ -230,7 +232,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "usage",
-        run: None,
+        run: corelib::cmd::usage::RUN,
     },
     Sub {
         name: "verify",
@@ -274,6 +276,7 @@ pub fn plugin_root() -> Option<std::path::PathBuf> {
 
 fn main() {
     plat::set_umask_077();
+    seams::take_answer_out();
     let argv: Vec<OsString> = std::env::args_os().skip(1).collect();
     let Some(first) = argv.first() else { usage() };
     let name = first.as_encoded_bytes();

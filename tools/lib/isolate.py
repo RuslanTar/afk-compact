@@ -55,8 +55,8 @@ root_problems(e, allowed, argv=None, cwd=None, readonly=(), allow_real_claude=Fa
   helper reads one, settings.pm's dir options OPTION_ROOT_KEYS as CLAUDE_PLUGIN_OPTION_<KEY>, as
   an argv flag in any spelling, `--f v` or `--f=v`, in the child's settings file and as a named
   plugin's manifest default, its file options OPTION_READ_KEYS there going to the real-home rule; CLAUDE_PLUGIN_DATA, STORE_RECORD_DIR,
-  STORE_TEST_TRACE, STORE_RECORD_NOTE (a file the launcher makes in test mode, a relative name
-  too), STORE_RECORD_FAULT (one the recorder makes), GIT_DIR, GIT_WORK_TREE and git's other repository places; --to, --out, --dir),
+  STORE_TEST_TRACE, STORE_TEST_ANSWER_OUT (a file the native helper makes in test mode),
+  STORE_RECORD_NOTE (a file the launcher makes in test mode, a relative name too), STORE_RECORD_FAULT (one the recorder makes), GIT_DIR, GIT_WORK_TREE and git's other repository places; --to, --out, --dir),
   read as the helper reads it (child_path: `~` from the child's HOME, a relative one against its
   cwd, `..` by text; on Windows Git Bash's /x/... drive form and /tmp mount form in their Windows
   spelling, msys_path), passes path_problems and has no link under it that resolves outside allowed;
@@ -236,8 +236,8 @@ OPTION_ROOT_KEYS = ("handoff_root", "log_dir", "disposable_root")
 # paths, which the real-home rule holds (Isolate.pm @OPTION_READ_KEYS)
 OPTION_READ_KEYS = ("queue_cmd", "otel_log_path")
 WRITE_ROOT_KEYS = tuple("CLAUDE_PLUGIN_OPTION_" + k.upper() for k in OPTION_ROOT_KEYS) + (
-    "CLAUDE_PLUGIN_DATA", "STORE_RECORD_DIR", "STORE_TEST_TRACE", "STORE_RECORD_NOTE", "STORE_RECORD_FAULT", "GIT_DIR",
-    "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
+    "CLAUDE_PLUGIN_DATA", "STORE_RECORD_DIR", "STORE_TEST_TRACE", "STORE_TEST_ANSWER_OUT", "STORE_RECORD_NOTE", "STORE_RECORD_FAULT",
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
 WRITE_ROOT_FLAGS = ("--root",) + tuple(f for k in OPTION_ROOT_KEYS for f in dict.fromkeys(("--" + k.replace("_", "-"), "--" + k))) + (
     "--to", "--out", "--dir", "--git-dir", "--work-tree")
 # the env names whose folders a child reads programs from, never writes as a root

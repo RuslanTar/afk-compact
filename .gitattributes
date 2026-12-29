@@ -2,3 +2,5 @@
 # core.autocrlf says, so the launcher keeps `#!/bin/sh\n` and runs on a Git for Windows
 # checkout. tests/fixtures/.gitattributes keeps its CRLF fixtures byte-exact (-text).
 * text=auto eol=lf
+# The native helper's Windows binaries (W-FS-6): never a line-end change, no text diff.
+*.exe binary

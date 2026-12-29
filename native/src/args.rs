@@ -79,6 +79,8 @@
 //! or `{"usage": TEXT}`: args.pm's one stderr line (`usage: ...`, args::main's first line) or
 //! skills::cli's reason (the stderr line is `<sub>: usage: <reason>`, `getopt_usage_line`).
 
+use crate::corelib::rc::{Init, RunCtx};
+use crate::corelib::settings::flags_from;
 use crate::jsonc::{Num, PStr};
 use crate::testkit::{Builtin, Ctx, Tv};
 use std::collections::VecDeque;
@@ -225,7 +227,7 @@ fn flag_word(x: &[u8]) -> Option<(&[u8], Option<&[u8]>)> {
 }
 
 /// args::parse (args.pm:8-34).
-fn parse(argv: &[Vec<u8>], spec: &ArgsSpec) -> Result<Parsed, Usage> {
+pub(crate) fn parse(argv: &[Vec<u8>], spec: &ArgsSpec) -> Result<Parsed, Usage> {
     let mut out = Parsed::default();
     let mut i = 0;
     while i < argv.len() {
@@ -386,6 +388,115 @@ pub fn sid_arg(opt: &Parsed) -> Result<&[u8], Usage> {
         return Err(Usage(u));
     }
     Ok(sid)
+}
+
+/// How a command's body ends early.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Stop {
+    /// Perl's die: its text (`usage: ...`: exit 64, any other: exit 70).
+    Die(PStr),
+    /// The call belongs to Perl (corelib::rc `NeedsPerl`, or smoke's baseline). Only before stdin
+    /// is read and anything is written or printed (git may have run: the root checks).
+    Perl,
+}
+
+impl Stop {
+    /// `die TEXT`; the text of a usage error starts with `usage: `.
+    pub fn die(text: &str) -> Stop {
+        Stop::Die(PStr::bytes(text.as_bytes()))
+    }
+}
+
+impl From<Usage> for Stop {
+    fn from(u: Usage) -> Stop {
+        Stop::Die(PStr::bytes(&u.0))
+    }
+}
+
+/// A die text of the core layer's functions.
+impl From<String> for Stop {
+    fn from(e: String) -> Stop {
+        Stop::Die(PStr::bytes(e.as_bytes()))
+    }
+}
+
+/// A die text of the file helpers: its bytes, as Perl prints them.
+impl From<crate::plat::fs::Died> for Stop {
+    fn from(e: crate::plat::fs::Died) -> Stop {
+        Stop::Die(PStr::bytes(&e.0))
+    }
+}
+
+/// `RunCtx::init` refuses such a pattern before anything runs, so this is an internal error.
+impl From<crate::corelib::settings_rules::Unsupported> for Stop {
+    fn from(_: crate::corelib::settings_rules::Unsupported) -> Stop {
+        Stop::die("a pattern of the settings is not supported by the native helper")
+    }
+}
+
+/// args::main: a command's body, and its exit code. A die prints its first line on stderr, `usage:`
+/// as it is and exit 64, else after `error: ` and exit 70; 2 is never used.
+pub fn main(body: impl FnOnce() -> Result<i32, Stop>) -> i32 {
+    match body() {
+        Ok(code) => exit_code(code),
+        Err(Stop::Perl) => crate::corelib::handover::to_perl(),
+        Err(Stop::Die(e)) => {
+            use std::io::Write;
+            let (mut line, code) = die_line(&e);
+            line.push(b'\n');
+            let _ = std::io::stderr().lock().write_all(&line);
+            code
+        }
+    }
+}
+
+pub(crate) fn exit_code(code: i32) -> i32 {
+    if code == 2 { 70 } else { code }
+}
+
+/// The stderr line of a die text, without its newline, and the exit code.
+pub(crate) fn die_line(e: &PStr) -> (Vec<u8>, i32) {
+    let e = match e.b.as_slice() {
+        b"" | b"0" => &b"internal error"[..],
+        b => b.split(|&c| c == b'\n').next().unwrap_or(b""),
+    };
+    if e.starts_with(b"usage:") {
+        (e.to_vec(), 64)
+    } else {
+        ([&b"error: "[..], e].concat(), 70)
+    }
+}
+
+/// args::out: one line on stdout, a character string as UTF-8. It waits in exit.rs's buffer as in
+/// Perl's STDOUT, so what the command does after it is done before a closed pipe can end the process.
+pub fn out(l: &PStr) {
+    let mut b = l.b.clone();
+    b.push(b'\n');
+    crate::exit::out(&b);
+}
+
+/// `out` of a text of this helper's own.
+pub fn say(l: &str) {
+    out(&PStr::bytes(l.as_bytes()));
+}
+
+/// args::init_sid: the session id checked (`sid_arg`), the run context for it with the settings
+/// among the flags, and the preamble's rows. `sub`: the subcommand; `writer`: None is `helper`.
+pub fn init_sid(
+    sub: &'static str,
+    opt: &Parsed,
+    writer: Option<&'static str>,
+) -> Result<RunCtx, Stop> {
+    let sid = sid_arg(opt)?.to_vec();
+    let mut rc = RunCtx::start(Init {
+        sub,
+        sid: Some(sid),
+        writer,
+        actor: None,
+        flags: flags_from(opt),
+    })?;
+    rc.preamble();
+    Ok(rc)
 }
 
 // ------------------------------------------------------------------------------ sid forms

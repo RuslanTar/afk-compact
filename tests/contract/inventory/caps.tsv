@@ -56,48 +56,48 @@ plugin/helper/cmd/handoff-turn.pl:51	S1	run	code	named	-	max_calls	-	-	-		rc::em
 plugin/helper/cmd/handoff-turn.pl:52	S1	run	code	named	-	max_tokens	-	-	-		max_tokens => 0 + $opt->{'max-tokens'}], actor => 'main');
 plugin/helper/cmd/hook.pl:46	S2	-	code	size	-	-	1 << 20	-	-		our $GSD_WARM_LAG = 1 << 20;
 plugin/helper/cmd/hook.pl:159	S1	run	code	measure	length	-	-	-	-		if (defined $r && length $r) {
-plugin/helper/cmd/hook.pl:199	S1	run	code	measure	length	-	-	-	-		$out = $note if defined $note && !ref $note && $note =~ /\A\{/ && !$script && !(defined $out && length $out);
-plugin/helper/cmd/hook.pl:209	S1	run	code	measure	length	-	-	-	-		if (defined $out && length $out) {
-plugin/helper/cmd/hook.pl:242	S1	on_PreCompact	code	measure	length	-	-	-	-		rc::emit('precompact_shaped', [nonce => $nrec->{nonce}, trigger => $trigger, (length $text ? (bytes => length $text) : ())]);
-plugin/helper/cmd/hook.pl:375	S1	_classic_record	code	measure	length	-	-	-	bytes		my $bytes = do { my $c = $text; utf8::encode($c); length $c };
-plugin/helper/cmd/hook.pl:383	S1	_classic_record	code	measure	substr	-	-	-	-		instructions_sha8 => substr(sha::hex256($text), 0, 8), instructions_bytes => $bytes,
-plugin/helper/cmd/hook.pl:420	S1	_owed_done	code	measure	seek	-	-	-	-		seek($fh, 0, 2);
-plugin/helper/cmd/hook.pl:468	S3	on_SessionStart	code	reader	-	-	read_file:(none)	-	-		my $last = util::read_file("$pd/last-version");
-plugin/helper/cmd/hook.pl:561	S1	session_compact	code	measure	length	-	-	-	-		my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block), nonok_note => jsonc::bool($nonok),
-plugin/helper/cmd/hook.pl:565	S1	session_compact	code	measure	length	-	-	-	-		return (_start_json($block), { dispatch => $nonce, resume_bytes => length($block) });
-plugin/helper/cmd/hook.pl:599	S1	_native_start	code	measure	length	-	-	-	-		my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block));
-plugin/helper/cmd/hook.pl:602	S1	_native_start	code	measure	length	-	-	-	-		return [ $block, { dispatch => $nonce, resume_bytes => length($block) } ];
-plugin/helper/cmd/hook.pl:655	S3	_rulings_mark	code	reader	-	-	read_file:64	-	-		my $w = util::read_file("$d/rulings/window", 64) // '';
-plugin/helper/cmd/hook.pl:721	S3	_subagent_how	code	reader	-	-	read_file:65536	65536	-		my $head = util::read_file(util::fsb($tp), 65536) // return undef;
-plugin/helper/cmd/hook.pl:764	S1	_parent8	code	measure	substr	-	-	-	-		sub _parent8 { my ($sid) = @_; my $ps = eval { scalar rulings::fork_parent($sid) }; return defined $ps ? substr($ps, 0, 8) : undef }
-plugin/helper/cmd/hook.pl:814	S2	-	code	size	-	-	1 << 20	-	-		our $PROMPT_TAIL = 1 << 20;
-plugin/helper/cmd/hook.pl:833	S1	_prompt_seen	code	measure	seek	-	-	-	-		seek($fh, $from, 0) or return 0;
-plugin/helper/cmd/hook.pl:977	S3	prompt_page	code	reader	-	-	read_file:256	256	-		my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
-plugin/helper/cmd/hook.pl:993	S1	prompt_page	code	measure	length	-	-	-	-		my $check = $has_c ? _prompt_check(length $page) : '';
-plugin/helper/cmd/hook.pl:994	S1	prompt_page	code	measure	length	-	-	-	-		my $ctx = join "\n\n", grep { length } $page, $check;
-plugin/helper/cmd/hook.pl:996	S1	prompt_page	code	measure	length	-	-	-	-		eval { rulingspages::note_printed(@$PROMPT_CARRIED, $ctx) } if $PROMPT_CARRIED && length $page;
-plugin/helper/cmd/hook.pl:998	S1	prompt_page	code	measure	length	-	-	-	-		eval { rulingspages::note_lined($PROMPT_LINED, $ctx, $p->{transcript_path}) } if $PROMPT_LINED && length $page;
-plugin/helper/cmd/hook.pl:1000	S1	prompt_page	code	measure	length	-	-	-	-		return '' unless length $ctx || length $again;
-plugin/helper/cmd/hook.pl:1001	S1	prompt_page	code	measure	length	-	-	-	-		return jsonc::encode(jsonc::obj((length $again ? (systemMessage => $again) : ()),
-plugin/helper/cmd/hook.pl:1002	S1	prompt_page	code	measure	length	-	-	-	-		(length $ctx ? (hookSpecificOutput => jsonc::obj(hookEventName => 'UserPromptSubmit', additionalContext => $ctx)) : ()))) . "\n";
-plugin/helper/cmd/hook.pl:1016	S1	_prompt_check	code	measure,named	length	page_max	-	-	-		return '' if length $t && $used + length($t) + 2 > rulingspages::page_max();
-plugin/helper/cmd/hook.pl:1018	S1	_prompt_check	code	measure	length	-	-	-	-		rc::emit('summary_check_shown', [gen => $s->{gen}, chars => length $t, in_force => $s->{in_force}, full => $s->{full},
-plugin/helper/cmd/hook.pl:1020	S1	_prompt_check	code	measure	length	-	-	-	-		at_risk => scalar @{ $s->{risk} || [] }, stale => scalar @{ $s->{stale} || [] }]) if length $t;
-plugin/helper/cmd/hook.pl:1033	S1	_notice_again	code	measure	length	-	-	-	-		rc::emit('notice_again', [shown => scalar(() = $m =~ /\(([a-z0-9]+-[0-9a-f]{8})\)$/mg)]) if length $m;
-plugin/helper/cmd/hook.pl:1334	S3	_summary_text	code	reader	-	-	read_file:(none)	-	-		my $raw = $last ? util::read_file($last->{path}) : undef;
-plugin/helper/cmd/hook.pl:1429	S2	_warm_gsd	code	size,reader	-	-	256 * 1024, read_file:256 * 1024	256,1024	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
-plugin/helper/cmd/hook.pl:1496	S1	-	code	named	-	GUARD_MAX	-	-	-		our $GUARD_MAX = 32;
-plugin/helper/cmd/hook.pl:1506	S1	_guard_rules	code	named	-	GUARD_MAX	-	-	-		last if $n > $GUARD_MAX;
-plugin/helper/cmd/hook.pl:1510	S1	_guard_rules	code	measure	substr	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
-plugin/helper/cmd/hook.pl:1511	S1	_guard_rules	code	measure	index	-	-	-	-		next if $src eq '' || index($src, "\n") >= 0;
-plugin/helper/cmd/hook.pl:1539	S3	_turn_kind	code	reader	-	-	read_file:(none)	-	-		my $ls = util::read_file("$d/last-stop");
-plugin/helper/cmd/hook.pl:1553	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $classic = rollup::stream_rows(rc::stream_path('classic'), evs => ['resume_receipt', 'heal', 'copy'], tail => 256 * 1024);
-plugin/helper/cmd/hook.pl:1556	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $rolls = rollup::stream_rows("$d/compactions.jsonl", tail => 256 * 1024);
-plugin/helper/cmd/hook.pl:1564	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $mod = rollup::stream_rows(rc::stream_path('mod'), evs => ['nudge'], tail => 256 * 1024);
-plugin/helper/cmd/hook.pl:1580	S3	_pending_post	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$d/pending/$f") // next;
-plugin/helper/cmd/hook.pl:1596	S1	_pending_post	code	measure	index	-	-	-	-		next unless index($line, q{compact_boundary}) >= 0 && $line !~ m{"isSidechain"\s*:\s*true};
-plugin/helper/cmd/hook.pl:1611	S2	_tail512	code	size,reader	-	-	512 * 1024, read_tail:512 * 1024	512,1024	-		return util::read_tail($path, 512 * 1024);
-plugin/helper/cmd/hook.pl:1621	S1	_calls_since	code	measure	index	-	-	-	-		next unless index($line, '"tool_use"') >= 0;
+plugin/helper/cmd/hook.pl:200	S1	run	code	measure	length	-	-	-	-		$out = $note if defined $note && !ref $note && $note =~ /\A\{/ && !$script && !(defined $out && length $out);
+plugin/helper/cmd/hook.pl:210	S1	run	code	measure	length	-	-	-	-		if (defined $out && length $out) {
+plugin/helper/cmd/hook.pl:243	S1	on_PreCompact	code	measure	length	-	-	-	-		rc::emit('precompact_shaped', [nonce => $nrec->{nonce}, trigger => $trigger, (length $text ? (bytes => length $text) : ())]);
+plugin/helper/cmd/hook.pl:376	S1	_classic_record	code	measure	length	-	-	-	bytes		my $bytes = do { my $c = $text; utf8::encode($c); length $c };
+plugin/helper/cmd/hook.pl:384	S1	_classic_record	code	measure	substr	-	-	-	-		instructions_sha8 => substr(sha::hex256($text), 0, 8), instructions_bytes => $bytes,
+plugin/helper/cmd/hook.pl:421	S1	_owed_done	code	measure	seek	-	-	-	-		seek($fh, 0, 2);
+plugin/helper/cmd/hook.pl:482	S3	on_SessionStart	code	reader	-	-	read_file:(none)	-	-		my $last = util::read_file("$pd/last-version");
+plugin/helper/cmd/hook.pl:575	S1	session_compact	code	measure	length	-	-	-	-		my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block), nonok_note => jsonc::bool($nonok),
+plugin/helper/cmd/hook.pl:579	S1	session_compact	code	measure	length	-	-	-	-		return (_start_json($block), { dispatch => $nonce, resume_bytes => length($block) });
+plugin/helper/cmd/hook.pl:613	S1	_native_start	code	measure	length	-	-	-	-		my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block));
+plugin/helper/cmd/hook.pl:616	S1	_native_start	code	measure	length	-	-	-	-		return [ $block, { dispatch => $nonce, resume_bytes => length($block) } ];
+plugin/helper/cmd/hook.pl:669	S3	_rulings_mark	code	reader	-	-	read_file:64	-	-		my $w = util::read_file("$d/rulings/window", 64) // '';
+plugin/helper/cmd/hook.pl:735	S3	_subagent_how	code	reader	-	-	read_file:65536	65536	-		my $head = util::read_file(util::fsb($tp), 65536) // return undef;
+plugin/helper/cmd/hook.pl:778	S1	_parent8	code	measure	substr	-	-	-	-		sub _parent8 { my ($sid) = @_; my $ps = eval { scalar rulings::fork_parent($sid) }; return defined $ps ? substr($ps, 0, 8) : undef }
+plugin/helper/cmd/hook.pl:828	S2	-	code	size	-	-	1 << 20	-	-		our $PROMPT_TAIL = 1 << 20;
+plugin/helper/cmd/hook.pl:847	S1	_prompt_seen	code	measure	seek	-	-	-	-		seek($fh, $from, 0) or return 0;
+plugin/helper/cmd/hook.pl:991	S3	prompt_page	code	reader	-	-	read_file:256	256	-		my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
+plugin/helper/cmd/hook.pl:1007	S1	prompt_page	code	measure	length	-	-	-	-		my $check = $has_c ? _prompt_check(length $page) : '';
+plugin/helper/cmd/hook.pl:1008	S1	prompt_page	code	measure	length	-	-	-	-		my $ctx = join "\n\n", grep { length } $page, $check;
+plugin/helper/cmd/hook.pl:1010	S1	prompt_page	code	measure	length	-	-	-	-		eval { rulingspages::note_printed(@$PROMPT_CARRIED, $ctx) } if $PROMPT_CARRIED && length $page;
+plugin/helper/cmd/hook.pl:1012	S1	prompt_page	code	measure	length	-	-	-	-		eval { rulingspages::note_lined($PROMPT_LINED, $ctx, $p->{transcript_path}) } if $PROMPT_LINED && length $page;
+plugin/helper/cmd/hook.pl:1014	S1	prompt_page	code	measure	length	-	-	-	-		return '' unless length $ctx || length $again;
+plugin/helper/cmd/hook.pl:1015	S1	prompt_page	code	measure	length	-	-	-	-		return jsonc::encode(jsonc::obj((length $again ? (systemMessage => $again) : ()),
+plugin/helper/cmd/hook.pl:1016	S1	prompt_page	code	measure	length	-	-	-	-		(length $ctx ? (hookSpecificOutput => jsonc::obj(hookEventName => 'UserPromptSubmit', additionalContext => $ctx)) : ()))) . "\n";
+plugin/helper/cmd/hook.pl:1030	S1	_prompt_check	code	measure,named	length	page_max	-	-	-		return '' if length $t && $used + length($t) + 2 > rulingspages::page_max();
+plugin/helper/cmd/hook.pl:1032	S1	_prompt_check	code	measure	length	-	-	-	-		rc::emit('summary_check_shown', [gen => $s->{gen}, chars => length $t, in_force => $s->{in_force}, full => $s->{full},
+plugin/helper/cmd/hook.pl:1034	S1	_prompt_check	code	measure	length	-	-	-	-		at_risk => scalar @{ $s->{risk} || [] }, stale => scalar @{ $s->{stale} || [] }]) if length $t;
+plugin/helper/cmd/hook.pl:1047	S1	_notice_again	code	measure	length	-	-	-	-		rc::emit('notice_again', [shown => scalar(() = $m =~ /\(([a-z0-9]+-[0-9a-f]{8})\)$/mg)]) if length $m;
+plugin/helper/cmd/hook.pl:1348	S3	_summary_text	code	reader	-	-	read_file:(none)	-	-		my $raw = $last ? util::read_file($last->{path}) : undef;
+plugin/helper/cmd/hook.pl:1443	S2	_warm_gsd	code	size,reader	-	-	256 * 1024, read_file:256 * 1024	256,1024	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
+plugin/helper/cmd/hook.pl:1510	S1	-	code	named	-	GUARD_MAX	-	-	-		our $GUARD_MAX = 32;
+plugin/helper/cmd/hook.pl:1520	S1	_guard_rules	code	named	-	GUARD_MAX	-	-	-		last if $n > $GUARD_MAX;
+plugin/helper/cmd/hook.pl:1524	S1	_guard_rules	code	measure	substr	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
+plugin/helper/cmd/hook.pl:1525	S1	_guard_rules	code	measure	index	-	-	-	-		next if $src eq '' || index($src, "\n") >= 0;
+plugin/helper/cmd/hook.pl:1553	S3	_turn_kind	code	reader	-	-	read_file:(none)	-	-		my $ls = util::read_file("$d/last-stop");
+plugin/helper/cmd/hook.pl:1567	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $classic = rollup::stream_rows(rc::stream_path('classic'), evs => ['resume_receipt', 'heal', 'copy'], tail => 256 * 1024);
+plugin/helper/cmd/hook.pl:1570	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $rolls = rollup::stream_rows("$d/compactions.jsonl", tail => 256 * 1024);
+plugin/helper/cmd/hook.pl:1578	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $mod = rollup::stream_rows(rc::stream_path('mod'), evs => ['nudge'], tail => 256 * 1024);
+plugin/helper/cmd/hook.pl:1594	S3	_pending_post	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$d/pending/$f") // next;
+plugin/helper/cmd/hook.pl:1610	S1	_pending_post	code	measure	index	-	-	-	-		next unless index($line, q{compact_boundary}) >= 0 && $line !~ m{"isSidechain"\s*:\s*true};
+plugin/helper/cmd/hook.pl:1625	S2	_tail512	code	size,reader	-	-	512 * 1024, read_tail:512 * 1024	512,1024	-		return util::read_tail($path, 512 * 1024);
+plugin/helper/cmd/hook.pl:1635	S1	_calls_since	code	measure	index	-	-	-	-		next unless index($line, '"tool_use"') >= 0;
 plugin/helper/cmd/log.pl:22	S1	-	code	named,size	-	BATCH_MAX	1024 * 1024	1024	-		our $BATCH_MAX = 1024 * 1024;
 plugin/helper/cmd/log.pl:28	S1	_check	code	measure	index	-	-	-	-		return (undef, "usage: $what must be one line") if index($line, "\n") >= 0;
 plugin/helper/cmd/log.pl:34	S1	_check	code	measure,named	length	MAX	-	-	-		return (undef, 'REFUSED: row-too-large') if length($bytes) + 1 > $log::MAX;

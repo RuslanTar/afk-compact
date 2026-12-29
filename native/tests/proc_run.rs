@@ -4,7 +4,7 @@
 //! the PATH search (the child's PATH after `env`), exits 126 and 127 and their `started`, a
 //! death by signal, -1 on a timeout (and KILL 300 ms after an ignored TERM), the output cap,
 //! stdin (also to a child that never reads it), env set and unset, util::which. Then TERM, INT
-//! and HUP to a `store __test proc_run` (and to the Perl driver) waiting on `sleep 30` exit
+//! and HUP to a `store __test proc_run` (and to the Perl driver) waiting on a sleeper exit
 //! 143 with the sleeper's process group gone, while it reads the child's stdout and in the
 //! final wait after the child closed it; INT ignored at the start of the process too. After a
 //! finished line the signals are the process's own again: TERM kills it, an INT ignored at
@@ -17,7 +17,7 @@
 //! stderr, not failed; the fields that do not depend on time (exit, timed_out, started) are
 //! checked exactly, a time-dependent `out` by rule. A property that is itself a time window
 //! (TERM seen before the KILL 300 ms later, the TERM-to-KILL gap) fails only when it is missed
-//! in each of three runs.
+//! in each of three runs. Each side has its own attempts and its own verdict (`each_side`).
 //!
 //! The scenarios that hold the plan's cases (tests/scenarios: slow-child-term, slow-child-hup,
 //! checkpoint-queue-term, wait-term, wait-int) drive subcommands no R0b step ports; they run
@@ -32,6 +32,8 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+
+mod common;
 
 fn bin() -> String {
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
@@ -250,10 +252,7 @@ struct Tmp(PathBuf);
 
 impl Tmp {
     fn new(tag: &str) -> Tmp {
-        let d = std::env::temp_dir().join(format!("store-proc-run-{}-{tag}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        Tmp(d)
+        Tmp(common::fresh_dir(&format!("proc-run-{tag}")))
     }
 
     fn file(&self, name: &str, text: &str, mode: u32) -> String {
@@ -295,6 +294,82 @@ fn line(id: &str, input: &str) -> String {
 
 const PATH: &str = "/usr/bin:/bin";
 
+/// The argv (JSON) of a shell script and its arguments. A path goes to a script as an argument and
+/// stands there in double quotes, never in the script's text: a folder's name may hold a space.
+fn sh(script: &str, args: &[&str]) -> String {
+    let words = [&["sh", "-c", script, "sh"], args].concat();
+    let words: Vec<String> = words.iter().map(|w| q(w)).collect();
+    format!("[{}]", words.join(","))
+}
+
+// Each script below writes `x`, then the file `$1`: with that file there, an answer without `x` has
+// lost it (`lost`), and is no slow start.
+
+/// A sleeper in the background, both ids in `$1`, another sleep.
+const GROUP: &str =
+    r#"echo x; sleep 30 & echo $! > "$1.tmp"; echo $$ >> "$1.tmp"; mv "$1.tmp" "$1"; sleep 30"#;
+
+/// The same with TERM ignored by both: the sleeper's id in `$1.sleeper`, the shell's own in `$1`.
+const DEAF: &str = r#"trap '' TERM; echo x; sleep 30 & echo $! > "$1.tmp"; mv "$1.tmp" "$1.sleeper"
+    echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; wait"#;
+
+/// Writes `x`, then its id to `$1`, then does `then`. A TERM makes `$1.term`.
+fn stopped(then: &str) -> String {
+    format!(
+        r#"trap ': > "$1.term"; exit 0' TERM; echo x; echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; {then}"#
+    )
+}
+
+/// Late when the answer has not the `x` its child has written: once that can be the deadline between
+/// the two, three times it is a loss.
+fn lost(a: &str) -> Result<(), Miss> {
+    match out_of(a) {
+        r#""x\n""# => Ok(()),
+        r#""""# => Err(Miss::Late(format!("x is lost: {a}"))),
+        _ => panic!("{a}"),
+    }
+}
+
+#[test]
+fn the_scripts_take_a_path_with_a_space() {
+    let t = Tmp::new("names");
+    std::fs::create_dir(t.0.join("Build Logs")).unwrap();
+    // what an unquoted path would write to
+    let other = t.file("Build", "mine", 0o644);
+    // (no pattern character: with the quotes lost, `mv` would take whatever it matches)
+    let f = t.path("Build Logs/ids of it");
+    let there = |end: &str| common::wait_until(30, || Path::new(&format!("{f}{end}")).exists());
+    for (script, ids) in [
+        (GROUP.to_string(), 2),
+        (DEAF.to_string(), 1),
+        (stopped("sleep 30"), 1),
+    ] {
+        let mut c = Command::new("/bin/sh");
+        c.args(["-c", &script, "sh", &f])
+            .current_dir(&t.0)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let led = common::Led::start(&mut c);
+        let made = there("");
+        let left = std::fs::read_to_string(&other).unwrap_or_default();
+        assert_eq!(left, "mine", "{script}");
+        assert!(made, "no id of {script}");
+        assert_eq!(read_pids(&f).len(), ids, "{script}");
+        if script == DEAF {
+            assert!(there(".sleeper"));
+        }
+        if script.contains(".term") {
+            // SAFETY: TERM to the group of a child that is not waited for yet.
+            unsafe { libc::kill(-(led.id() as libc::pid_t), libc::SIGTERM) };
+            assert!(there(".term"), "no mark of {script}");
+        }
+        drop(led);
+        std::fs::remove_file(&f).unwrap();
+        assert_eq!(std::fs::read_to_string(&other).unwrap(), "mine", "{script}");
+    }
+}
+
 /// A run line with no `timeout_ms` of its own gets 60 s: its answer then does not depend on
 /// how loaded the machine is (util::run's default, 5 s, is not what these cases check).
 fn long(input: &str) -> String {
@@ -314,6 +389,33 @@ fn out_of(answer: &str) -> &str {
         .expect("a timed_out field")
         + start;
     &answer[start..end]
+}
+
+/// The text of a JSON string (`out_of`), as both sides write one (DRIVER's jstr).
+fn unquoted(json: &str) -> String {
+    let inside = json.strip_prefix('"').and_then(|s| s.strip_suffix('"'));
+    let mut s = inside.expect("a JSON string").chars();
+    let mut o = String::new();
+    while let Some(c) = s.next() {
+        o.push(match c {
+            '\\' => match s.next() {
+                Some('n') => '\n',
+                Some('r') => '\r',
+                Some('t') => '\t',
+                Some('u') => {
+                    let hex: String = s.by_ref().take(4).collect();
+                    u32::from_str_radix(&hex, 16)
+                        .ok()
+                        .and_then(char::from_u32)
+                        .unwrap_or_else(|| panic!("\\u{hex}"))
+                }
+                Some(c @ ('"' | '\\')) => c,
+                c => panic!("the escape {c:?}"),
+            },
+            c => c,
+        });
+    }
+    o
 }
 
 /// Why a timed attempt did not count: the child did not get going within its budget (the
@@ -347,6 +449,44 @@ fn timed(what: &str, attempt: impl Fn(u64) -> Result<(), Miss>) {
     note(format!(
         "INCONCLUSIVE {what}: the child did not get going within its budget"
     ));
+}
+
+/// `timed` for each side by itself: its own attempts and its own verdict, so what one side misses
+/// hides nothing of the other's. Each attempt gets a new folder, so none finds an earlier one's files.
+fn each_side(what: &str, attempt: impl Fn(Side, u64, &Tmp) -> Result<(), Miss> + Sync) {
+    both(|side| {
+        timed(&format!("{what}, {side:?}"), |scale| {
+            attempt(side, scale, &Tmp::new("try"))
+        })
+    });
+}
+
+#[test]
+fn a_side_that_is_late_three_times_fails_whatever_the_other_does() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let says = |late: Side, times: u64| {
+        let (lates, others) = (AtomicU64::new(0), AtomicU64::new(0));
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            each_side("(a made-up case)", |side, _, _| {
+                if side == late {
+                    match lates.fetch_add(1, Ordering::Relaxed) {
+                        n if n < times => Err(Miss::Late("made up".into())),
+                        _ => Ok(()),
+                    }
+                } else {
+                    match others.fetch_add(1, Ordering::Relaxed) {
+                        0 => Err(Miss::NotGoing("made up".into())),
+                        _ => Ok(()),
+                    }
+                }
+            })
+        }))
+        .is_ok()
+    };
+    for side in [Side::Native, Side::Perl] {
+        assert!(!says(side, 3), "{side:?}: three late attempts passed");
+        assert!(says(side, 2), "{side:?}: the third attempt was in time");
+    }
 }
 
 /// One long-lived `store __test proc_run` (or Perl driver): lines in, answers out, its stdin
@@ -604,6 +744,17 @@ fn same_answers_as_perl() {
         ("max-out-1", r#"{"argv":["echo","hello"],"max_out":1}"#.into()),
         // Always timed out, before any read: the one timeout case that does not depend on time.
         ("timeout-0", r#"{"argv":["true"],"timeout_ms":0}"#.into()),
+        (
+            "timeout-0-not-found",
+            r#"{"argv":["no-such-program-store-test"],"timeout_ms":0}"#.into(),
+        ),
+        (
+            "path-part-too-long",
+            format!(
+                r#"{{"argv":["onpath","a1"],"env":{{"PATH":{}}}}}"#,
+                q(&format!("{}:{bin}:/bin", "x".repeat(4096)))
+            ),
+        ),
         // More stdin than a pipe holds to a child that answers while it reads.
         (
             "stdin-large",
@@ -682,8 +833,15 @@ fn same_answers_as_perl() {
     has("stdin-bytes", r#""out":{"$b64":"/wABAn8="}"#);
     has("stdin-never-read", r#""exit":0"#);
     has("stdin-large", r#""exit":0"#);
-    let sent = std::fs::metadata(repo().join("tests/vectors/detect_tsv.jsonl")).unwrap();
-    assert!(get("stdin-large").len() as u64 > sent.len(), "stdin-large");
+    // more than a pipe holds, back to the last byte
+    let sent = std::fs::read_to_string(repo().join("tests/vectors/detect_tsv.jsonl")).unwrap();
+    let back = unquoted(out_of(&get("stdin-large")));
+    assert!(
+        back == sent,
+        "stdin-large: {} bytes of {}",
+        back.len(),
+        sent.len()
+    );
     has("max-out-0", r#""out":"","#);
     has("max-out-1", r#""out":"hello\n""#);
     has(
@@ -821,47 +979,41 @@ fn staged_output_is_kept_in_whole_reads() {
 
 #[test]
 fn timed_out_runs_keep_what_was_read() {
-    // The child prints a line, then sleeps past the timeout (TERM ends it, or it ignores TERM
-    // and the KILL 300 ms later does). Exact on both sides: exit -1, timed_out, started; `out`
-    // is the line or, when the child did not get to print it in time, empty (precondition).
-    timed("timeout cases", |scale| {
-        let t = 1500 * scale;
+    // The child prints a line, leaves its mark, then sleeps past the timeout (TERM ends it, or it
+    // ignores TERM and the KILL 300 ms later does). Exact on both sides: exit -1, timed_out,
+    // started; `out` is the line, unless the child did not get to print it in time (no mark).
+    each_side("timeout cases", |side, scale, t| {
         let s = 5 * scale;
-        let cases = [
-            (
-                "timeout",
-                format!(r#"{{"argv":["sh","-c","echo start; sleep {s}"],"timeout_ms":{t}}}"#),
-                r#""start\n""#,
-            ),
-            (
-                "timeout-term-ignored",
-                format!(
-                    r#"{{"argv":["sh","-c","trap '' TERM; echo x; sleep {s}"],"timeout_ms":{t}}}"#
-                ),
-                r#""x\n""#,
-            ),
-        ];
-        let lines: Vec<String> = cases.iter().map(|(id, i, _)| line(id, i)).collect();
-        let (n, p) = both(|side| answers(side, &lines, PATH, &[]));
-        let mut empty = Vec::new();
-        for (side, got) in [(Side::Native, &n), (Side::Perl, &p)] {
-            assert_eq!(got.len(), cases.len(), "{side:?}: {got:?}");
-            for ((id, _, want), a) in cases.iter().zip(got.iter()) {
-                assert!(
-                    a.contains(r#""exit":-1,"#) && a.contains(r#""timed_out":true,"started":true"#),
-                    "{side:?} {id}: {a}"
-                );
-                let out = out_of(a);
-                assert!(out == *want || out == r#""""#, "{side:?} {id}: {a}");
-                if out == r#""""# {
-                    empty.push(format!("{side:?} {id}"));
-                }
+        let cases = [("timeout", ""), ("timeout-term-ignored", "trap '' TERM; ")];
+        let lines: Vec<String> = cases
+            .iter()
+            .map(|(id, first)| {
+                let script = format!(r#"{first}echo x; : > "$1"; sleep {s}"#);
+                let argv = sh(&script, &[&t.path(id)]);
+                line(
+                    id,
+                    &format!(r#"{{"argv":{argv},"timeout_ms":{}}}"#, 1500 * scale),
+                )
+            })
+            .collect();
+        let got = answers(side, &lines, PATH, &[]);
+        assert_eq!(got.len(), cases.len(), "{side:?}: {got:?}");
+        for a in &got {
+            assert!(
+                a.contains(r#""exit":-1,"#) && a.contains(r#""timed_out":true,"started":true"#),
+                "{side:?}: {a}"
+            );
+        }
+        // a loss counts also when the other child did not get going
+        let there = |id: &str| Path::new(&t.path(id)).exists();
+        for ((id, _), a) in cases.iter().zip(&got) {
+            if there(id) {
+                lost(a)?;
             }
         }
-        if empty.is_empty() {
-            Ok(())
-        } else {
-            Err(Miss::NotGoing(format!("no first line: {empty:?}")))
+        match cases.iter().find(|(id, _)| !there(id)) {
+            Some((id, _)) => Err(Miss::NotGoing(format!("no mark of {id}"))),
+            None => Ok(()),
         }
     });
 }
@@ -900,46 +1052,36 @@ fn a_timeout_takes_the_group_along() {
     // sh starts a background sleeper (same group, same stdout pipe) and sleeps; at the
     // timeout both get TERM through the group, and neither is left. Precondition: the pid
     // file is written before the timeout.
-    let t = Tmp::new("group");
-    timed("group timeout", |scale| {
-        let r = both(|side| {
-            let pids = t.path(&format!("pids-{side:?}-{scale}"));
-            let script = format!(
-                "sleep 30 & echo $! > {pids}.tmp; echo $$ >> {pids}.tmp; mv {pids}.tmp {pids}; sleep 30"
-            );
-            let lines = vec![line(
-                "group",
-                &format!(
-                    r#"{{"argv":["sh","-c",{}],"timeout_ms":{}}}"#,
-                    q(&script),
-                    1500 * scale
-                ),
-            )];
-            let t0 = Instant::now();
-            let a = answers(side, &lines, PATH, &[]);
-            assert!(
-                a[0].contains(r#""exit":-1,"out":"","timed_out":true"#),
-                "{side:?}: {}",
-                a[0]
-            );
-            // Far less than the 30 s the sleepers would take: the answer does not wait on them.
-            assert!(t0.elapsed() < Duration::from_secs(25), "{side:?}");
-            let p = read_pids(&pids);
-            if p.len() != 2 {
-                return Err(format!("{side:?}: pid file {p:?}"));
-            }
-            for pid in p {
-                assert!(
-                    wait_gone(|| alive(pid), 10000),
-                    "{side:?}: {pid} still runs"
-                );
-            }
-            Ok(())
-        });
-        match r {
-            (Ok(()), Ok(())) => Ok(()),
-            (a, b) => Err(Miss::NotGoing(format!("{a:?} {b:?}"))),
+    each_side("group timeout", |side, scale, t| {
+        let pids = t.path("pids");
+        let lines = vec![line(
+            "group",
+            &format!(
+                r#"{{"argv":{},"timeout_ms":{}}}"#,
+                sh(GROUP, &[&pids]),
+                1500 * scale
+            ),
+        )];
+        let t0 = Instant::now();
+        let a = answers(side, &lines, PATH, &[]);
+        assert!(
+            a[0].contains(r#""exit":-1,"#) && a[0].contains(r#""timed_out":true"#),
+            "{side:?}: {}",
+            a[0]
+        );
+        // Far less than the 30 s the sleepers would take: the answer does not wait on them.
+        assert!(t0.elapsed() < Duration::from_secs(25), "{side:?}");
+        let p = read_pids(&pids);
+        if p.len() != 2 {
+            return Err(Miss::NotGoing(format!("pid file {p:?}")));
         }
+        for pid in p {
+            assert!(
+                wait_gone(|| alive(pid), 10000),
+                "{side:?}: {pid} still runs"
+            );
+        }
+        lost(&a[0])
     });
 }
 
@@ -952,150 +1094,200 @@ fn an_ignored_term_gets_kill_after_300_ms() {
     // three runs only when the wait is longer than 300 ms. While the session waits
     // on its stdin after the answer, the timed-out leader is reaped (no zombie) and the
     // sleeper is gone.
-    let t = Tmp::new("kill");
-    timed("TERM-to-KILL wait", |scale| {
-        let r = both(|side| {
-            let sp = t.path(&format!("sleeper-{side:?}-{scale}"));
-            let lp = t.path(&format!("leader-{side:?}-{scale}"));
-            let script = format!(
-                "trap '' TERM; sleep 30 & echo $! > {sp}.tmp; mv {sp}.tmp {sp}; \
-                 echo $$ > {lp}.tmp; mv {lp}.tmp {lp}; echo x; wait"
-            );
-            let timeout = 1500 * scale;
-            let mut s = Session::start(side, false);
-            let (warm, _) = s.ask("warm", &long(r#"{"argv":["true"]}"#));
-            assert!(warm.contains(r#""exit":0,"#), "{side:?}: {warm}");
-            let (a, took) = s.ask(
-                "kill",
-                &format!(
-                    r#"{{"argv":["sh","-c",{}],"timeout_ms":{timeout}}}"#,
-                    q(&script)
-                ),
-            );
+    each_side("TERM-to-KILL wait", |side, scale, t| {
+        let lp = t.path("leader");
+        let timeout = 1500 * scale;
+        let mut s = Session::start(side, false);
+        let (warm, _) = s.ask("warm", &long(r#"{"argv":["true"]}"#));
+        assert!(warm.contains(r#""exit":0,"#), "{side:?}: {warm}");
+        let (a, took) = s.ask(
+            "kill",
+            &format!(r#"{{"argv":{},"timeout_ms":{timeout}}}"#, sh(DEAF, &[&lp])),
+        );
+        assert!(
+            a.contains(r#""exit":-1,"#) && a.contains(r#""timed_out":true,"started":true"#),
+            "{side:?}: {a}"
+        );
+        let (sleeper, leader) = (read_pids(&format!("{lp}.sleeper")), read_pids(&lp));
+        for pid in &leader {
             assert!(
-                a.contains(r#""exit":-1,"#) && a.contains(r#""timed_out":true,"started":true"#),
-                "{side:?}: {a}"
+                !zombie(*pid),
+                "{side:?}: the timed-out leader {pid} is not reaped"
             );
-            let (sleeper, leader) = (read_pids(&sp), read_pids(&lp));
-            if out_of(&a) != r#""x\n""# || sleeper.len() != 1 || leader.len() != 1 {
-                drop(s.end(false, 30));
-                return Err(Miss::NotGoing(format!("{side:?}: {a}")));
-            }
-            assert!(
-                !zombie(leader[0]),
-                "{side:?}: the timed-out leader {} is not reaped",
-                leader[0]
-            );
-            assert!(
-                wait_gone(|| alive(sleeper[0]), 5000),
-                "{side:?}: the sleeper {} outlived the KILL",
-                sleeper[0]
-            );
-            let (st, in_time, _) = s.end(false, 30);
-            assert!(in_time && st.success(), "{side:?}: {st:?}");
-            let ms = took.as_millis() as u64;
-            assert!(ms >= timeout + 290, "{side:?}: {ms} ms");
-            if ms > timeout + 900 {
-                return Err(Miss::Late(format!(
-                    "{side:?}: {ms} ms for a {timeout} ms timeout"
-                )));
-            }
-            Ok(())
-        });
-        match r {
-            (Ok(()), Ok(())) => Ok(()),
-            (Err(Miss::NotGoing(w)), _) | (_, Err(Miss::NotGoing(w))) => Err(Miss::NotGoing(w)),
-            (Err(e), _) | (_, Err(e)) => Err(e),
         }
+        for pid in &sleeper {
+            assert!(
+                wait_gone(|| alive(*pid), 5000),
+                "{side:?}: the sleeper {pid} outlived the KILL"
+            );
+        }
+        let (st, in_time, _) = s.end(false, 30);
+        assert!(in_time && st.success(), "{side:?}: {st:?}");
+        if sleeper.len() != 1 || leader.len() != 1 {
+            return Err(Miss::NotGoing(a));
+        }
+        let ms = took.as_millis() as u64;
+        assert!(ms >= timeout + 290, "{side:?}: {ms} ms");
+        if ms > timeout + 900 {
+            return Err(Miss::Late(format!("{ms} ms for a {timeout} ms timeout")));
+        }
+        lost(&a)
     });
 }
 
 #[test]
 fn a_timeout_sends_term_before_kill() {
     // A child that traps TERM leaves a mark and exits: the mark is there, so TERM came (KILL
-    // cannot be trapped), within the 300 ms before KILL. Precondition: its first line.
-    let t = Tmp::new("term");
-    timed("TERM before KILL", |scale| {
-        let r = both(|side| {
-            let mark = t.path(&format!("mark-{side:?}-{scale}"));
-            let script = format!("trap ': > {mark}; exit 0' TERM; echo x; sleep 30 & wait");
-            let lines = vec![line(
-                "term",
-                &format!(
-                    r#"{{"argv":["sh","-c",{}],"timeout_ms":{}}}"#,
-                    q(&script),
-                    1500 * scale
-                ),
-            )];
-            let a = answers(side, &lines, PATH, &[]);
-            assert!(
-                a[0].contains(r#""exit":-1,"#) && a[0].contains(r#""timed_out":true"#),
-                "{side:?}: {}",
-                a[0]
-            );
-            if out_of(&a[0]) != r#""x\n""# {
-                return Err(Miss::NotGoing(format!("{side:?}: {}", a[0])));
-            }
-            if !Path::new(&mark).exists() {
-                return Err(Miss::Late(format!(
-                    "{side:?}: no TERM mark before the KILL"
-                )));
-            }
-            Ok(())
-        });
-        match r {
-            (Ok(()), Ok(())) => Ok(()),
-            (Err(Miss::NotGoing(w)), _) | (_, Err(Miss::NotGoing(w))) => Err(Miss::NotGoing(w)),
-            (Err(e), _) | (_, Err(e)) => Err(e),
+    // cannot be trapped), within the 300 ms before KILL. Precondition: its id, written once the trap is set.
+    each_side("TERM before KILL", |side, scale, t| {
+        let f = t.path("term");
+        let lines = vec![line(
+            "term",
+            &format!(
+                r#"{{"argv":{},"timeout_ms":{}}}"#,
+                sh(&stopped("sleep 30 & wait"), &[&f]),
+                1500 * scale
+            ),
+        )];
+        let a = answers(side, &lines, PATH, &[]);
+        assert!(
+            a[0].contains(r#""exit":-1,"#) && a[0].contains(r#""timed_out":true"#),
+            "{side:?}: {}",
+            a[0]
+        );
+        if read_pids(&f).len() != 1 {
+            return Err(Miss::NotGoing(a[0].clone()));
         }
+        if !Path::new(&format!("{f}.term")).exists() {
+            return Err(Miss::Late("no TERM mark before the KILL".into()));
+        }
+        lost(&a[0])
     });
 }
 
-/// A child that writes its pid file and `x`, then does `then` for 30 s, is stopped at the deadline
-/// on both sides: the first line kept, the answer long before 30 s, the group gone.
+/// A child that writes `x` and then its pid file, then does `then` for 30 s, is stopped at the
+/// deadline on both sides, and not before it: the first line kept, the answer long before 30 s, the
+/// group gone.
+///
+/// The TERM's time is the child's own: the mark it makes then. It is compared with a file made before
+/// the line goes to a helper that runs already, so neither the helper's start nor what it does after
+/// the TERM makes a stop that came too early look late enough. The helper has read the stdin (`more`)
+/// once by then.
 fn stopped_at_the_deadline(name: &str, then: &str, more: &str) {
-    let t = Tmp::new(name);
-    timed(name, |scale| {
-        let r = both(|side| {
-            let pf = t.path(&format!("pid-{side:?}-{scale}"));
-            let script = format!("echo $$ > {pf}.tmp; mv {pf}.tmp {pf}; echo x; {then}");
-            let lines = vec![line(
-                name,
-                &format!(
-                    r#"{{"argv":["sh","-c",{}],{more}"timeout_ms":{}}}"#,
-                    q(&script),
-                    1500 * scale
-                ),
-            )];
-            let t0 = Instant::now();
-            let a = answers(side, &lines, PATH, &[]);
+    let made = |f: &str| std::fs::metadata(f).and_then(|m| m.modified()).ok();
+    // a file's time can be this much old (Linux: the kernel's last tick)
+    let tick = Duration::from_millis(10);
+    each_side(name, |side, scale, t| {
+        let pf = t.path("pid");
+        let timeout = 1500 * scale;
+        let mut s = Session::start(side, false);
+        let (warm, _) = s.ask(
+            "warm",
+            &format!(r#"{{"argv":["true"],{more}"timeout_ms":60000}}"#),
+        );
+        assert!(warm.contains(r#""exit":0,"#), "{side:?}: {warm}");
+        let sent = made(&t.file("sent", "", 0o600)).unwrap();
+        let (a, took) = s.ask(
+            name,
+            &format!(
+                r#"{{"argv":{},{more}"timeout_ms":{timeout}}}"#,
+                sh(&stopped(then), &[&pf])
+            ),
+        );
+        let (st, in_time, err) = s.end(false, 30);
+        assert!(in_time && st.success(), "{side:?}: {st:?}");
+        assert_eq!(err, "", "{side:?}: the helper's stderr");
+        assert!(
+            a.contains(r#""exit":-1,"#) && a.contains(r#""timed_out":true,"started":true"#),
+            "{side:?}: {a}"
+        );
+        assert!(took < Duration::from_secs(25), "{side:?}");
+        let term = made(&format!("{pf}.term"));
+        if let Some(term) = term {
+            let ran = term.duration_since(sent).unwrap_or_default();
             assert!(
-                a[0].contains(r#""exit":-1,"#)
-                    && a[0].contains(r#""timed_out":true,"started":true"#),
-                "{side:?}: {}",
-                a[0]
+                ran + tick >= Duration::from_millis(timeout),
+                "{side:?}: TERM after {ran:?} of {timeout} ms"
             );
-            assert!(t0.elapsed() < Duration::from_secs(25), "{side:?}");
-            let pid = read_pids(&pf);
-            if out_of(&a[0]) != r#""x\n""# || pid.len() != 1 {
-                return Err(format!("{side:?}: {}", a[0]));
-            }
-            assert!(
-                wait_gone(|| group_alive(pid[0]), 10000),
-                "{side:?}: the group {pid:?} is left"
-            );
-            Ok(())
-        });
-        match r {
-            (Ok(()), Ok(())) => Ok(()),
-            (a, b) => Err(Miss::NotGoing(format!("{a:?} {b:?}"))),
         }
+        let pid = read_pids(&pf);
+        if pid.len() != 1 {
+            return Err(Miss::NotGoing(a));
+        }
+        assert!(
+            wait_gone(|| group_alive(pid[0]), 10000),
+            "{side:?}: the group {pid:?} is left"
+        );
+        if term.is_none() {
+            return Err(Miss::Late("no TERM mark before the KILL".into()));
+        }
+        lost(&a)
+    });
+}
+
+#[test]
+fn stdin_is_closed_at_the_deadline() {
+    // A process that left the group holds the stdin pipe and reads it only after the answer: it gets
+    // what the pipe held at the answer (FIONREAD) and then the end, not one byte from a writer that
+    // still waits for room. Each side is a session, so the helper runs on meanwhile.
+    let file = "tests/vectors/json_roundtrip.jsonl";
+    let sent = std::fs::metadata(repo().join(file)).unwrap().len();
+    // (it ends by itself in 60 s, or with the test's folder)
+    let holder = r#"use POSIX (); POSIX::setsid(); my $d = $ARGV[0]; my $t = time;
+        my $put = sub { open(my $f, '>', "$d.tmp"); print $f $_[1]; close $f; rename("$d.tmp", "$d.$_[0]") };
+        $put->('ready', '');
+        until (-e "$d.go") { exit 1 if time - $t > 60 || !-e "$d.ready"; select(undef, undef, undef, 0.01) }
+        my ($n, $k, $b, $held) = (0, 0, '', pack('i', 0));
+        ioctl(STDIN, $^O eq 'darwin' ? 0x4004667f : 0x541b, $held) or $held = pack('i', -1);
+        $n += $k while $k = sysread(STDIN, $b, 65536);
+        $put->('got', unpack('i', $held) . " $n\n");"#;
+    let script = r#"exec 3<&0; perl -e "$1" "$2" <&3 >/dev/null 2>&1 3<&- & exit 0"#;
+    each_side("stdin closed at the deadline", |side, scale, t| {
+        let at = t.path("holder");
+        let mut s = Session::start(side, false);
+        let (a, _) = s.ask(
+            "closed",
+            &format!(
+                r#"{{"argv":{},"stdin":{{"$file":{}}},"timeout_ms":{}}}"#,
+                sh(script, &[holder, &at]),
+                q(file),
+                1500 * scale
+            ),
+        );
+        assert!(
+            a.contains(r#""exit":-1,"out":"","timed_out":true,"started":true"#),
+            "{side:?}: {a}"
+        );
+        let going = Path::new(&format!("{at}.ready")).exists();
+        std::fs::write(format!("{at}.go"), "").unwrap();
+        if !going {
+            drop(s.end(false, 30));
+            return Err(Miss::NotGoing(a));
+        }
+        let got = format!("{at}.got");
+        assert!(
+            wait_gone(|| !Path::new(&got).exists(), 30_000),
+            "{side:?}: stdin has no end"
+        );
+        let got = std::fs::read_to_string(&got).unwrap();
+        let got: Vec<i64> = got.split_whitespace().map(|n| n.parse().unwrap()).collect();
+        assert!(
+            got[1] == got[0] && got[1] < sent as i64,
+            "{side:?}: {got:?} bytes (held, read) of {sent}"
+        );
+        let (st, in_time, _) = s.end(false, 30);
+        assert!(in_time && st.success(), "{side:?}: {st:?}");
+        if got[1] == 0 {
+            return Err(Miss::NotGoing("nothing was written by the deadline".into()));
+        }
+        Ok(())
     });
 }
 
 #[test]
 fn the_deadline_holds_while_stdin_is_unread() {
-    // more stdin than a pipe holds, to a child that never reads it
+    // more stdin than a pipe holds (1 MiB where Linux has pages of 64 KiB), to a child that never
+    // reads it
     let stdin = r#""stdin":{"$file":"tests/vectors/json_roundtrip.jsonl"},"#;
     stopped_at_the_deadline("stdin-deadline", "sleep 30", stdin);
 }
@@ -1110,7 +1302,7 @@ fn the_deadline_holds_for_stdin_after_the_child_has_ended() {
     // a process the child leaves behind holds the stdin pipe open and never reads it: writing it is
     // part of the run, so the run lasts until the deadline
     let stdin = r#""stdin":{"$file":"tests/vectors/json_roundtrip.jsonl"},"#;
-    let then = "exec 3<&0; sleep 30 <&3 >/dev/null 2>&1 & exit 0";
+    let then = r#"exec 3<&0; (trap ': > "$1.term"; exit 0' TERM; sleep 30) <&3 3<&- >/dev/null 2>&1 & exit 0"#;
     stopped_at_the_deadline("stdin-left", then, stdin);
 }
 
@@ -1119,26 +1311,27 @@ fn a_leftover_grandchild_outlives_a_normal_run() {
     // util::run's clean-up is only for a run that is cut short: after a normal end the
     // helper's exit does not signal the child's (now empty of its leader) group, so a
     // grandchild that left the pipe lives on (Perl has no clean-up list at all).
+    let t = Tmp::new("grandchild");
+    // the folder's path in the grandchild's command line: no other process has it
+    let word = t.path("");
+    let script = "perl -e 'sleep 30' \"$1\" >/dev/null 2>&1 & echo $!";
+    let input = long(&format!(
+        r#"{{"argv":["sh","-c",{},"sh",{}]}}"#,
+        q(script),
+        q(&word)
+    ));
     let (n, p) = both(|side| {
-        let lines = vec![line(
-            "gc",
-            &long(r#"{"argv":["sh","-c","sleep 30 >/dev/null 2>&1 & echo $!"]}"#),
-        )];
-        let a = answers(side, &lines, PATH, &[]);
+        let a = answers(side, &[line("gc", &input)], PATH, &[]);
         let start = a[0].find(r#""out":""#).unwrap() + 7;
         let end = a[0][start..].find('\\').unwrap() + start;
-        a[0][start..end].parse::<i32>().unwrap()
+        common::Known::find(a[0][start..end].parse().unwrap(), &word)
     });
     std::thread::sleep(Duration::from_millis(300));
-    let (na, pa) = (alive(n), alive(p));
-    for pid in [n, p] {
-        // SAFETY: KILL to the grandchild this test started (its pid from its own echo).
-        unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
-    }
-    assert!(pa, "Perl: the grandchild {p} was stopped");
+    let runs = |k: &Option<common::Known>| k.as_ref().is_some_and(|k| k.runs());
+    assert!(runs(&p), "Perl: the grandchild was stopped");
     assert!(
-        na,
-        "native: the grandchild {n} was stopped at the helper's exit"
+        runs(&n),
+        "native: the grandchild was stopped at the helper's exit"
     );
 }
 
@@ -1149,6 +1342,9 @@ fn sigchld_ignored_at_start_changes_nothing() {
     // before it spawns, so each child's status is still there to wait for.
     let t = Tmp::new("chld");
     t.file("ns", "echo \"ns $1\"\n", 0o755);
+    // a file the search of the PATH passes over: its interpreter is not there
+    std::fs::create_dir(t.0.join("bad")).unwrap();
+    t.file("bad/ns", "#!/nonexistent/interpreter\n", 0o755);
     let dir = t.0.to_str().unwrap().to_string();
     let cases: Vec<(&str, String)> = vec![
         ("echo", r#"{"argv":["echo","hello"]}"#.into()),
@@ -1167,6 +1363,13 @@ fn sigchld_ignored_at_start_changes_nothing() {
             format!(
                 r#"{{"argv":["ns","b"],"env":{{"PATH":{}}}}}"#,
                 q(&format!("{dir}:{PATH}"))
+            ),
+        ),
+        (
+            "no-shebang-behind-a-bad-one",
+            format!(
+                r#"{{"argv":["ns","c"],"env":{{"PATH":{}}}}}"#,
+                q(&format!("{dir}/bad:{dir}:{PATH}"))
             ),
         ),
         (
@@ -1190,6 +1393,7 @@ fn sigchld_ignored_at_start_changes_nothing() {
         r#""exit":143,"#,
         r#""exit":0,"out":"ns a\n""#,
         r#""exit":0,"out":"ns b\n""#,
+        r#""exit":0,"out":"ns c\n""#,
         r#""exit":127,"#,
         r#""exit":0,"out":"after\n""#,
     ];
@@ -1198,7 +1402,7 @@ fn sigchld_ignored_at_start_changes_nothing() {
     }
 }
 
-/// `store __test proc_run` (or the Perl driver) waiting on `sleep 30` in its own group: the
+/// `store __test proc_run` (or the Perl driver) waiting on a 30 s sleeper in its own group: the
 /// signal gives exit 143 and no process of the group is left. `closed`: the child closes its
 /// stdout first, so the signal lands in util::run's final wait (after the read loop's EOF)
 /// rather than in the read.
@@ -1206,12 +1410,17 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     let t = Tmp::new(&format!("sig-{side:?}-{sig}-{ignore_int}-{closed}"));
     let pidf = t.path("pid");
     let close = if closed { "exec >&-; " } else { "" };
-    let script = format!("echo $$ > {pidf}.tmp; mv {pidf}.tmp {pidf}; {close}exec sleep 30");
+    // util::run sets its handlers after the fork and feeds stdin after that: a child that has read
+    // stdin to its end before it writes its id shows that the signal finds them set
+    let script = format!(
+        r#"cat > "$1.in"; echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; {close}exec perl -e 'sleep 30' "$1""#
+    );
     let input = line(
         "wait",
         &format!(
-            r#"{{"argv":["sh","-c",{}],"timeout_ms":60000}}"#,
-            q(&script)
+            r#"{{"argv":["sh","-c",{},"sh",{}],"stdin":"go","timeout_ms":60000}}"#,
+            q(&script),
+            q(&pidf)
         ),
     );
     let mut c = command(side, PATH, &[]);
@@ -1234,12 +1443,26 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert_eq!(child_pid.len(), 1, "{side:?}: no child pid in 30 s");
-    let pgid = child_pid[0];
-    assert!(
-        group_alive(pgid),
-        "{side:?}: the child's group (pid = pgid)"
-    );
+    // held by its number, its start time and the pid file's path in its command line; ended with
+    // this function, whichever way that goes
+    let sleeper = match child_pid[..] {
+        [pid] => common::Known::find(pid, &pidf),
+        _ => None,
+    };
+    let Some(sleeper) = sleeper else {
+        let _ = ch.kill();
+        let _ = ch.wait();
+        panic!("{side:?}: no child seen running in 30 s: {child_pid:?}");
+    };
+    let pgid = sleeper.pid;
+    if sleeper.pgid != pgid {
+        let _ = ch.kill();
+        let _ = ch.wait();
+        panic!(
+            "{side:?}: the child {pgid} is in the group {}",
+            sleeper.pgid
+        );
+    }
     if closed {
         // Time for the child's `exec >&-` and the helper's EOF. Signalled earlier, the case
         // is the read one above; the answer is the same either way.
@@ -1254,8 +1477,6 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     }
     if ch.try_wait().unwrap().is_none() {
         let _ = ch.kill();
-        // SAFETY: the child's group was checked live above; KILL ends what is left of it.
-        unsafe { libc::kill(-(pgid as libc::pid_t), libc::SIGKILL) };
     }
     drop(i);
     let o = ch.wait_with_output().unwrap();
@@ -1267,7 +1488,7 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     );
     assert_eq!(String::from_utf8_lossy(&o.stderr), "", "{side:?}");
     assert!(
-        wait_gone(|| group_alive(pgid), 10000),
+        sleeper.ends_within(10) && wait_gone(|| group_alive(pgid), 10000),
         "{side:?} signal {sig}: the group {pgid} is still there 10 s later"
     );
 }

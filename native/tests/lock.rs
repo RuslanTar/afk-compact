@@ -81,6 +81,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+mod common;
+
 fn bin() -> String {
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
     let over = std::env::var("STORE_GUARD_BIN").ok();
@@ -513,6 +515,8 @@ fn qp(p: &Path) -> String {
 struct Call {
     side: Side,
     child: Child,
+    /// Writes the lines; it ends with them, or with the child.
+    feeder: std::thread::JoinHandle<()>,
 }
 
 struct Done {
@@ -559,10 +563,17 @@ fn start_by(by: &[&str], side: Side, ins: &[String], env: &[(&str, &str)]) -> Ca
     for (k, i) in ins.iter().enumerate() {
         text.push_str(&format!("{{\"id\":{},\"in\":{i}}}\n", k + 1));
     }
+    // beside the reading in `finish`: the child answers while it reads, so with both pipes full
+    // each side would wait for the other
     let mut stdin = child.stdin.take().unwrap();
-    stdin.write_all(text.as_bytes()).unwrap();
-    drop(stdin);
-    Call { side, child }
+    let feeder = std::thread::spawn(move || {
+        let _ = stdin.write_all(text.as_bytes());
+    });
+    Call {
+        side,
+        child,
+        feeder,
+    }
 }
 
 fn start(side: Side, ins: &[String]) -> Call {
@@ -571,6 +582,7 @@ fn start(side: Side, ins: &[String]) -> Call {
 
 fn finish(c: Call) -> Done {
     let out = c.child.wait_with_output().unwrap();
+    c.feeder.join().unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     let mut answers = Vec::new();
@@ -599,6 +611,7 @@ fn one(side: Side, i: String) -> Result<J, String> {
 fn kill(mut c: Call) {
     let _ = c.child.kill();
     let _ = c.child.wait();
+    let _ = c.feeder.join();
 }
 
 fn now_ms() -> i64 {
@@ -623,10 +636,7 @@ struct Tmp(PathBuf);
 
 impl Tmp {
     fn new(name: &str) -> Tmp {
-        let d = std::env::temp_dir().join(format!("store-lock-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        Tmp(d)
+        Tmp(common::fresh_dir(&format!("lock-{name}")))
     }
     fn p(&self, rel: &str) -> PathBuf {
         self.0.join(rel)
@@ -1151,6 +1161,63 @@ fn a_killed_holder_is_taken_over_as_dead() {
                 );
             }
         }
+    }
+}
+
+/// A Perl helper that finds no `ps` (and on Linux no /proc) writes no start time, where the native
+/// one always has it (README, accepted differences). Neither way round does a running holder look
+/// ended: a record with no start time rests on the pid alone, and a start time that the reader
+/// cannot check is no difference.
+#[test]
+fn a_start_time_one_helper_cannot_read_leaves_the_holder_live() {
+    let t = Tmp::new("no-ps");
+    let perl = Command::new("perl")
+        .args(["-MConfig", "-e", "print $Config{perlpath}"])
+        .output()
+        .unwrap();
+    std::fs::create_dir(t.p("bin")).unwrap();
+    std::fs::create_dir(t.p("proc")).unwrap();
+    let perl = String::from_utf8(perl.stdout).unwrap();
+    std::os::unix::fs::symlink(perl, t.p("bin/perl")).unwrap();
+    let (bin, proc) = (t.p("bin"), t.p("proc"));
+    let blind = [
+        ("PATH", bin.to_str().unwrap()),
+        ("STORE_TEST_PROC_ROOT", proc.to_str().unwrap()),
+    ];
+    // (the holder and whether it writes a start time, the caller): `blind` is the Perl side
+    for (holder, caller) in [
+        ((Perl, false), (Native, true)),
+        ((Perl, false), (Perl, true)),
+        ((Perl, false), (Perl, false)),
+        ((Native, true), (Perl, false)),
+        ((Perl, true), (Perl, false)),
+    ] {
+        let what = format!("holder {holder:?}, caller {caller:?}");
+        let env = |sees: bool| if sees { &[][..] } else { &blind[..] };
+        let name = format!("{holder:?}-{caller:?}").replace(['(', ')', ',', ' '], "");
+        let (lock, ready) = (t.p(&name), t.p(&format!("{name}.ready")));
+        // the record without the OS lock, so it alone keeps the caller out
+        let hold = format!(
+            "{{\"op\":\"record\",\"path\":{},\"ready\":{},\"hold_ms\":60000}}",
+            qp(&lock),
+            qp(&ready)
+        );
+        let h = start_env(holder.0, &[hold], env(holder.1));
+        assert!(
+            wait_for(&ready, Duration::from_secs(60)),
+            "{what}: no record"
+        );
+        let record = read(&lock);
+        assert_eq!(
+            record.contains("\"pid_lstart\":null"),
+            !holder.1,
+            "{what}: {record}"
+        );
+        let call = format!("{{\"path\":{},\"wait_ms\":100}}", qp(&lock));
+        let d = finish(start_env(caller.0, &[call], env(caller.1)));
+        assert_eq!(verdict(&d.answers[0]), "error: lock-timeout", "{what}");
+        assert_eq!(read(&lock), record, "{what}: the holder's record stays");
+        kill(h);
     }
 }
 
@@ -1759,7 +1826,9 @@ fn a_record_that_cannot_be_written_is_an_error() {
             let e = d.answers[0].clone().expect_err("an error");
             let at = format!("lock write {}: ", lock.display());
             assert!(e.starts_with(&at), "{side:?}: {e} {}", d.stderr);
-            assert_eq!(read(&lock), "", "{side:?}");
+            // the file is there and can be read (`read` gives "" for one that is not)
+            let left = std::fs::read(&lock).unwrap_or_else(|e| panic!("{side:?}: {e}"));
+            assert_eq!(String::from_utf8_lossy(&left), "", "{side:?}");
             assert!(!ran.exists(), "{side:?}: the callback ran");
             e[at.len()..].to_string()
         })
@@ -1788,7 +1857,7 @@ fn a_leading_zero_pid_gives_perl_what_ps_names() {
     let t = Tmp::new("lead-zero-ps");
     let bin = t.p("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    let args = t.p("ps-args");
+    let args = t.p("ps-args"); // beside the folder of the stand-in, which finds it from its own name
     let ps = bin.join("ps");
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
     let path = format!(
@@ -1806,7 +1875,7 @@ fn a_leading_zero_pid_gives_perl_what_ps_names() {
     {
         std::fs::write(
             &ps,
-            format!("#!/bin/sh\necho \"$*\" >> '{}'\n{answer}\n", args.display()),
+            format!("#!/bin/sh\necho \"$*\" >> \"${{0%/*}}/../ps-args\"\n{answer}\n"),
         )
         .unwrap();
         std::fs::set_permissions(&ps, std::fs::Permissions::from_mode(0o755)).unwrap();

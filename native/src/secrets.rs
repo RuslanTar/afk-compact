@@ -28,8 +28,13 @@
 //!   of 65,535 header lines: on a long unterminated block the engines would run out of
 //!   fancy-regex's fixed stack (about 1 MB of text).
 //!
-//! Not as in Perl: a rule whose `re` or `id` is a list or an object is left out (Perl
-//! stringifies the reference, `ARRAY(0x...)`, and compiles that). A match error panics in
+//! An `id` of any form is kept as it came and names the rule ([`name_of`]). Not as in Perl: a
+//! HARD rule with no `id` holds too, as `no-id` (Perl leaves it out, as it does a WARN one); a
+//! list or an object is named without its address; a rule whose `re` is one is left out (Perl
+//! stringifies the reference, `ARRAY(0x...)`, and compiles that); and a pattern that is Perl's
+//! ([`Rx::of_spec`]: neither a shipped one nor on the list of a user's patterns) is an error of
+//! [`rules_from_spec`], never a rule less: the text would pass unchecked. A command that scans
+//! hands the call to Perl before it gets there ([`left_to_perl`]). A match error panics in
 //! [`scan`], [`redact`] and [`denied_base`], which the exit routine turns into exit 70 (exit 0
 //! with nothing done in hook mode). A spec rule or deny regex that compiled can give only
 //! [`crate::rx::RxErr::Limit`]: they run with no backtrack limit, so that is fancy-regex's
@@ -40,8 +45,9 @@
 //! `denied_name`'s path forms (the path and its real target, secrets.pm `_forms`) need
 //! util::real_path (the plat step) and are the caller's: [`denied_base`] takes one basename.
 
-use crate::jsonc::{Num, PStr, Val};
-use crate::rx::{Flags, Hay, Rx};
+use crate::corelib::util;
+use crate::jsonc::{self, Num, PStr, Val};
+use crate::rx::{Flags, Hay, Rx, RxErr};
 use crate::testkit::{Builtin, Ctx, Tv};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -53,7 +59,8 @@ pub struct Rules {
 }
 
 struct Rule {
-    id: String,
+    /// As the spec has it.
+    id: Val,
     class: String,
     rx: Rx,
     min_entropy: Option<f64>,
@@ -63,6 +70,17 @@ struct Rule {
     trail: bool,
     /// The shipped `pem` rule: matched by [`pem_at`], not the engines.
     pem: bool,
+}
+
+impl Rule {
+    fn hit(&self, count: usize) -> Hit {
+        Hit {
+            rule: lossy(&name_of(&self.id)),
+            id: self.id.clone(),
+            class: self.class.clone(),
+            count,
+        }
+    }
 }
 
 /// The shipped spec's `pem` rule (plugin/assets/handoff-spec.json), byte for byte. Its header
@@ -182,48 +200,68 @@ fn pem_line(b: &[u8], q: usize) -> Option<usize> {
 }
 
 /// One scan hit: `{rule, class, count}` (no values).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Hit {
+    /// The rule's name as text.
     pub rule: String,
+    /// The rule's id as the spec has it, whatever its form.
+    pub id: Val,
     pub class: String,
     pub count: usize,
 }
 
-/// A scalar of the spec as Perl's string: None for undef, a list or an object.
+/// A scalar of the spec as Perl's string (a JSON true or false: `true`, `false`); None for undef,
+/// a list or an object.
 fn scalar(v: &Val) -> Option<PStr> {
     match v {
         Val::Str(p) | Val::NumStr(p) => Some(p.clone()),
         Val::Num(Num::Iv(i)) => Some(PStr::ascii(&i.to_string())),
         Val::Num(Num::Uv(u)) => Some(PStr::ascii(&u.to_string())),
         Val::Num(Num::Nv(f)) => Some(PStr::ascii(&perl_nv(*f))),
-        Val::Bool(b) => Some(PStr::ascii(if *b { "1" } else { "" })),
+        Val::Bool(b) => Some(PStr::ascii(if *b { "true" } else { "false" })),
         Val::Null | Val::Arr(_) | Val::Obj(_) | Val::Map(_) => None,
     }
 }
 
+/// A rule's id as text; a list or an object without the address Perl prints.
+pub fn name_of(id: &Val) -> PStr {
+    match id {
+        Val::Arr(_) => PStr::ascii("ARRAY(0x0)"),
+        Val::Obj(_) | Val::Map(_) => PStr::ascii("HASH(0x0)"),
+        id => util::scalar(id).unwrap_or_else(|| PStr::ascii("")),
+    }
+}
+
 /// A float as a string: Rust's shortest form. Perl writes `%.15g`; the two differ past 15
-/// digits and in exponent form, which no spec rule's `re`, `id` or `class` is.
+/// digits and in exponent form, which no spec rule's `re` or `class` is.
 fn perl_nv(f: f64) -> String {
     format!("{f}")
 }
 
-/// Perl's numeric value of a scalar (a leading decimal number, else 0).
-fn numeric(v: &Val) -> Option<f64> {
+/// `eval { qr/$src/ }` by `make`: None when Perl refuses the pattern; an error when it may take one
+/// this helper does not match.
+fn compile(src: &PStr, make: Make) -> Result<Option<Rx>, String> {
+    match make(src) {
+        Ok(rx) => Ok(Some(rx)),
+        Err(RxErr::Compile(_)) => Ok(None),
+        Err(e) => Err(format!("spec: a pattern is not supported: {}", e.message())),
+    }
+}
+
+/// How a rule's pattern is compiled: [`Rx::of_spec`] (the unit tests of what a match becomes use
+/// patterns of their own).
+type Make = fn(&PStr) -> Result<Rx, RxErr>;
+
+/// Perl's numeric value of a scalar (a leading number after ASCII blanks, else 0). 0 for a list or
+/// an object, where Perl takes its address.
+pub(crate) fn numeric(v: &Val) -> Option<f64> {
     match v {
         Val::Null => None,
         Val::Num(Num::Iv(i)) => Some(*i as f64),
         Val::Num(Num::Uv(u)) => Some(*u as f64),
         Val::Num(Num::Nv(f)) => Some(*f),
         Val::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
-        Val::Str(p) | Val::NumStr(p) => {
-            let t = String::from_utf8_lossy(&p.b);
-            let t = t.trim_start();
-            let end = (1..=t.len())
-                .rev()
-                .find(|&k| t.is_char_boundary(k) && t[..k].parse::<f64>().is_ok())
-                .unwrap_or(0);
-            Some(t[..end].parse().unwrap_or(0.0))
-        }
+        Val::Str(p) | Val::NumStr(p) => Some(crate::lock::perl_numify(&p.b)),
         Val::Arr(_) | Val::Obj(_) | Val::Map(_) => Some(0.0),
     }
 }
@@ -253,42 +291,101 @@ fn trail_rx() -> &'static Rx {
     })
 }
 
+/// The items of the spec's `secret_rules`: a list, or an object with the list `rules`.
+fn rule_list(raw: &Val) -> Result<&[Val], String> {
+    match raw {
+        Val::Map(_) | Val::Obj(_) => match raw.get("rules") {
+            None | Some(Val::Null) => Ok(&[]),
+            Some(Val::Arr(a)) => Ok(a),
+            Some(_) => Err("spec: secret_rules.rules is not a list".into()),
+        },
+        Val::Arr(a) => Ok(a),
+        _ => Ok(&[]),
+    }
+}
+
+/// Whether a rule of the spec's `secret_rules` has a list or an object for an id. As text that is
+/// an address in Perl, whose length no other program knows: what counts a mark's bytes is Perl's.
+pub fn has_nameless_rule(raw: &Val) -> bool {
+    let nameless = |r: &Val| matches!(r.get("id"), Some(Val::Arr(_) | Val::Obj(_) | Val::Map(_)));
+    rule_list(raw).is_ok_and(|l| l.iter().any(nameless))
+}
+
+/// Whether [`rules_from_spec`] would end at a pattern that is Perl's ([`Rx::left_to_perl`]): the
+/// whole call belongs to Perl (corelib::rc), found before it reads or writes anything.
+pub fn left_to_perl(spec: &Val) -> bool {
+    fn items(v: Option<&Val>) -> &[Val] {
+        match v {
+            Some(Val::Arr(a)) => a,
+            _ => &[],
+        }
+    }
+    let raw = spec.get("secret_rules");
+    let inside = |key: &str| match raw {
+        Some(r @ (Val::Map(_) | Val::Obj(_))) => items(r.get(key)),
+        _ => &[],
+    };
+    let rules = items(raw).iter().chain(inside("rules"));
+    let deny = inside("deny_names")
+        .iter()
+        .chain(items(spec.get("deny_names")));
+    rules
+        .filter_map(|r| r.get("re").and_then(scalar))
+        .chain(deny.filter_map(deny_re))
+        .any(|re| Rx::left_to_perl(&re))
+}
+
+/// The pattern of an item of deny_names that is no glob (`!ref $s`: a JSON true or false is a
+/// reference).
+fn deny_re(d: &Val) -> Option<PStr> {
+    if d.get("glob").is_some_and(|g| !matches!(g, Val::Null)) {
+        return None;
+    }
+    let s = match d {
+        Val::Map(_) | Val::Obj(_) => d.get("re").unwrap_or(&Val::Null),
+        _ => d,
+    };
+    match s {
+        Val::Bool(_) => None,
+        _ => scalar(s),
+    }
+}
+
 /// spec::secret_rules and deny_names / deny_except of a decoded spec document.
 pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
+    rules_by(spec, Rx::of_spec)
+}
+
+fn rules_by(spec: &Val, make: Make) -> Result<Rules, String> {
     if !matches!(spec, Val::Map(_) | Val::Obj(_)) {
         return Err("spec: not an object".into());
     }
     let raw = spec
         .get("secret_rules")
         .ok_or("spec: key secret_rules missing")?;
-    let list: &[Val] = match raw {
-        Val::Map(_) | Val::Obj(_) => match raw.get("rules") {
-            None | Some(Val::Null) => &[],
-            Some(Val::Arr(a)) => a,
-            Some(_) => return Err("spec: secret_rules.rules is not a list".into()),
-        },
-        Val::Arr(a) => a,
-        _ => &[],
-    };
     let mut rules = Vec::new();
-    for r in list {
+    for r in rule_list(raw)? {
         if !matches!(r, Val::Map(_) | Val::Obj(_)) {
             continue;
         }
-        let (Some(src), Some(id)) = (r.get("re").and_then(scalar), r.get("id").and_then(scalar))
-        else {
-            continue;
-        };
-        let Ok(rx) = Rx::new(&src, Flags::default()) else {
+        let Some(src) = r.get("re").and_then(scalar) else {
             continue;
         };
         let class = match r.get("class").and_then(scalar) {
             Some(c) => uc(&c),
             None => "WARN".into(),
         };
+        let id = match r.get("id") {
+            None | Some(Val::Null) if class == "HARD" => jsonc::s("no-id"),
+            None | Some(Val::Null) => continue,
+            Some(id) => id.clone(),
+        };
+        let Some(rx) = compile(&src, make)? else {
+            continue;
+        };
         let trail = trail_rx().is_match(&Hay::new(&src)).unwrap_or(false);
         rules.push(Rule {
-            id: lossy(&id),
+            id,
             class,
             rx,
             min_entropy: r.get("min_entropy").and_then(numeric),
@@ -298,7 +395,7 @@ pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
             pem: src.b == PEM_SRC.as_bytes(),
         });
     }
-    let (deny, deny_except) = deny_names(spec, raw);
+    let (deny, deny_except) = deny_names(spec, raw, make)?;
     Ok(Rules {
         rules,
         deny,
@@ -308,7 +405,7 @@ pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
 
 /// spec.pm `deny_names`: regexes beside (`deny_names`) or inside (`secret_rules.deny_names`)
 /// the rules, or `{globs, except_globs}` (`*` and `?` within one name).
-fn deny_names(spec: &Val, sr: &Val) -> (Vec<Rx>, Vec<Rx>) {
+fn deny_names(spec: &Val, sr: &Val, make: Make) -> Result<(Vec<Rx>, Vec<Rx>), String> {
     enum Src<'a> {
         Item(&'a Val),
         Glob(&'a Val),
@@ -334,29 +431,27 @@ fn deny_names(spec: &Val, sr: &Val) -> (Vec<Rx>, Vec<Rx>) {
         }
         _ => {}
     }
-    let name_re = |s: Src| -> Option<Rx> {
+    let name_re = |s: Src| -> Result<Option<Rx>, String> {
+        let glob = |g: &Val| scalar(g).map(|g| glob_rx(&g)).transpose();
         match s {
-            Src::Glob(g) => scalar(g).and_then(|g| glob_rx(&g)),
+            Src::Glob(g) => glob(g),
             Src::Item(d) => {
                 if let Some(g) = d.get("glob").filter(|g| !matches!(g, Val::Null)) {
-                    return scalar(g).and_then(|g| glob_rx(&g));
+                    return glob(g);
                 }
-                let s = match d {
-                    Val::Map(_) | Val::Obj(_) => d.get("re")?,
-                    _ => d,
-                };
-                Rx::new(&scalar(s)?, Flags::default()).ok()
+                deny_re(d).map_or(Ok(None), |s| compile(&s, make))
             }
         }
     };
-    (
-        src.into_iter().filter_map(name_re).collect(),
-        exc.into_iter().filter_map(name_re).collect(),
-    )
+    let all = |list: Vec<Src>| -> Result<Vec<Rx>, String> {
+        let list: Result<Vec<Option<Rx>>, String> = list.into_iter().map(name_re).collect();
+        Ok(list?.into_iter().flatten().collect())
+    };
+    Ok((all(src)?, all(exc)?))
 }
 
 /// spec.pm `_glob_re`: `*` is `[^/]*`, `?` is `[^/]`, the rest quoted, anchored at both ends.
-fn glob_rx(g: &PStr) -> Option<Rx> {
+fn glob_rx(g: &PStr) -> Result<Rx, String> {
     let mut re = b"\\A".to_vec();
     for &x in &g.b {
         match x {
@@ -380,7 +475,8 @@ fn glob_rx(g: &PStr) -> Option<Rx> {
         },
         Flags::default(),
     )
-    .ok()
+    // Perl takes every glob: one that does not compile here is no glob less
+    .map_err(|e| format!("spec: a glob is not supported: {}", e.message()))
 }
 
 /// secrets.pm `_denied_base`: the basename matches a deny name and no except glob.
@@ -450,6 +546,7 @@ fn char_len(b: &[u8], o: usize) -> usize {
 fn perl_true(v: Option<&Val>) -> bool {
     match v {
         None | Some(Val::Null) => false,
+        Some(Val::Bool(b)) => *b,
         Some(Val::Arr(_) | Val::Obj(_) | Val::Map(_)) => true,
         Some(x) => scalar(x).is_some_and(|p| !(p.b.is_empty() || p.b == b"0")),
     }
@@ -615,7 +712,7 @@ fn matches_with(r: &Rule, text: &PStr, hay: &Hay, skip_paths: bool) -> Vec<(usiz
         let g = match found {
             Ok(Some(g)) => g,
             Ok(None) => break,
-            Err(e) => panic!("secret rule {}: {}", r.id, e.message()),
+            Err(e) => panic!("secret rule {}: {}", lossy(&name_of(&r.id)), e.message()),
         };
         let Some((ms, me)) = g[0] else { break };
         if ms == me {
@@ -657,40 +754,95 @@ fn matches_with(r: &Rule, text: &PStr, hay: &Hay, skip_paths: bool) -> Vec<(usiz
     spans
 }
 
-/// secrets::scan.
+/// secrets.pm's $TIMEOUT_RULE: the hit of a user's rule that gave no answer.
+pub const TIMEOUT_RULE: &str = "regex-timeout";
+
+/// The user's own rules over one text (secrets.pm `_user_spans`; corelib::user_secrets runs
+/// them): what each rule that answered found, in the setting's order, and the class of those that
+/// did not (HARD when one of them is).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UserSpans {
+    pub rules: Vec<UserHits>,
+    pub stopped: Option<&'static str>,
+}
+
+/// One of the user's rules: its matches' count and spans, those that touch as one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UserHits {
+    pub id: PStr,
+    pub class: &'static str,
+    pub count: usize,
+    pub spans: Vec<(usize, usize)>,
+}
+
+fn stopped_hit(class: &str) -> Hit {
+    Hit {
+        rule: TIMEOUT_RULE.into(),
+        id: jsonc::s(TIMEOUT_RULE),
+        class: class.into(),
+        count: 1,
+    }
+}
+
+fn user_hit(u: &UserHits) -> Option<Hit> {
+    (u.count > 0).then(|| Hit {
+        rule: lossy(&u.id),
+        id: Val::Str(u.id.clone()),
+        class: u.class.into(),
+        count: u.count,
+    })
+}
+
+/// secrets::scan with the shipped rules alone.
 pub fn scan(rules: &Rules, text: &PStr) -> Vec<Hit> {
+    scan_with(rules, text, &UserSpans::default())
+}
+
+/// secrets::scan: the shipped rules' hits, the user's, then the stopped ones' (HARD: the text is
+/// not clean).
+pub fn scan_with(rules: &Rules, text: &PStr, user: &UserSpans) -> Vec<Hit> {
     if text.b.is_empty() {
         return Vec::new();
     }
     let hay = Hay::new(text);
+    let own = user.rules.iter().filter_map(user_hit);
     rules
         .rules
         .iter()
         .filter_map(|r| {
             let n = matches(r, text, &hay).len();
-            (n > 0).then(|| Hit {
-                rule: r.id.clone(),
-                class: r.class.clone(),
-                count: n,
-            })
+            (n > 0).then(|| r.hit(n))
         })
+        .chain(own)
+        .chain(user.stopped.map(stopped_hit))
         .collect()
+}
+
+/// secrets::redact with the shipped rules alone.
+pub fn redact(rules: &Rules, text: &PStr, classes: Option<&[&str]>) -> (PStr, Vec<Hit>) {
+    redact_with(rules, text, classes, &UserSpans::default())
 }
 
 /// secrets::redact: the text with each hit replaced by `[redacted:<rule>]`, and the hits.
 /// `classes`: None for every rule, else the classes kept (an empty list keeps every rule, as
 /// Perl's `%only` is then empty). Overlapping or touching spans merge; a merged span is
-/// labelled by the rule first in the spec's list.
-pub fn redact(
+/// labelled by the rule first in the spec's list, the user's after those. `user`: the user's rules
+/// of the same classes; when one gave no answer the whole text is replaced.
+pub fn redact_with(
     rules: &Rules,
     text: &PStr,
     classes: Option<&[&str]>,
-) -> (crate::jsonc::PStr, Vec<Hit>) {
+    user: &UserSpans,
+) -> (PStr, Vec<Hit>) {
     let only = classes.filter(|c| !c.is_empty());
     let hay = Hay::new(text);
     let mut hits = Vec::new();
+    // (start, end, rank): 0 is the stopped rules' label, then the rules in order
+    let mut labels = vec![PStr::ascii(TIMEOUT_RULE)];
     let mut spans: Vec<(usize, usize, usize)> = Vec::new();
-    for (rank, r) in rules.rules.iter().enumerate() {
+    for r in &rules.rules {
+        labels.push(name_of(&r.id));
+        let rank = labels.len() - 1;
         if let Some(only) = only
             && !only.contains(&r.class.as_str())
         {
@@ -700,12 +852,18 @@ pub fn redact(
         if s.is_empty() {
             continue;
         }
-        hits.push(Hit {
-            rule: r.id.clone(),
-            class: r.class.clone(),
-            count: s.len(),
-        });
+        hits.push(r.hit(s.len()));
         spans.extend(s.into_iter().map(|(a, b)| (a, b, rank)));
+    }
+    for u in &user.rules {
+        labels.push(u.id.clone());
+        let rank = labels.len() - 1;
+        hits.extend(user_hit(u));
+        spans.extend(u.spans.iter().map(|&(a, b)| (a, b, rank)));
+    }
+    if let Some(class) = user.stopped {
+        hits.push(stopped_hit(class));
+        spans.push((0, text.b.len(), 0));
     }
     spans.sort_by(|x, y| x.0.cmp(&y.0).then(y.1.cmp(&x.1)));
     let mut merged: Vec<(usize, usize, usize)> = Vec::new();
@@ -726,23 +884,19 @@ pub fn redact(
     if merged.is_empty() {
         return (text.clone(), hits);
     }
-    let mut out = Vec::with_capacity(text.b.len());
+    // joined as Perl joins them: a label that is a character string turns bytes into characters
+    let mut parts = Vec::with_capacity(merged.len() * 4 + 1);
     let mut at = 0;
     for (s, e, rank) in merged {
-        out.extend_from_slice(&text.b[at..s]);
-        out.extend_from_slice(b"[redacted:");
-        out.extend_from_slice(rules.rules[rank].id.as_bytes());
-        out.push(b']');
+        parts.push(piece(text, at, s));
+        parts.push(PStr::ascii("[redacted:"));
+        parts.push(labels[rank].clone());
+        parts.push(PStr::ascii("]"));
         at = e;
     }
-    out.extend_from_slice(&text.b[at..]);
-    (
-        PStr {
-            b: out,
-            utf8: text.utf8,
-        },
-        hits,
-    )
+    parts.push(piece(text, at, text.b.len()));
+    let parts: Vec<&PStr> = parts.iter().collect();
+    (util::cat(&parts), hits)
 }
 
 // ---- __test secret_corpus, bd2_pins
@@ -904,8 +1058,13 @@ mod tests {
         obj(vec![("id", s(id)), ("class", s(class)), ("re", s(re))])
     }
 
+    /// Any pattern rx.rs takes: these tests are about what becomes of a match.
+    fn any(src: &PStr) -> Result<Rx, RxErr> {
+        Rx::new(src, Flags::default())
+    }
+
     fn rules(list: Vec<Val>) -> Rules {
-        rules_from_spec(&map(vec![("secret_rules", Val::Arr(list))])).unwrap()
+        rules_by(&map(vec![("secret_rules", Val::Arr(list))]), any).unwrap()
     }
 
     #[test]
@@ -919,12 +1078,23 @@ mod tests {
             s("not a hash"),
             obj(vec![("id", s("c")), ("re", s("y"))]),
         ]);
-        let ids: Vec<(&str, &str)> = r
-            .rules
-            .iter()
-            .map(|x| (x.id.as_str(), x.class.as_str()))
-            .collect();
-        assert_eq!(ids, vec![("a", "HARD"), ("c", "WARN")]);
+        let ids = |r: &Rules| -> Vec<(Val, String)> {
+            let l = r.rules.iter();
+            l.map(|x| (x.id.clone(), x.class.clone())).collect()
+        };
+        let want = [("a", "HARD"), ("c", "WARN")].map(|(i, c)| (s(i), c.to_string()));
+        assert_eq!(ids(&r), want);
+        // an id of any form, and a HARD rule without one
+        let l = Val::Arr(vec![]);
+        let r = rules(vec![
+            obj(vec![("id", l.clone()), ("re", s("x"))]),
+            obj(vec![("id", Val::Null), ("re", s("x"))]),
+            obj(vec![("class", s("Hard")), ("re", s("x"))]),
+        ]);
+        let want = [(l, "WARN"), (s("no-id"), "HARD")].map(|(i, c)| (i, c.to_string()));
+        assert_eq!(ids(&r), want);
+        let (t, _) = redact(&r, &PStr::ascii("a x"), Some(&["WARN"]));
+        assert_eq!(t.b, b"a [redacted:ARRAY(0x0)]");
         // the {rules: [...]} form
         let doc = map(vec![(
             "secret_rules",
@@ -943,6 +1113,44 @@ mod tests {
         assert_eq!(hits[0].count, 3, "values one comma apart both hit");
         let (red, _) = redact(&r, &t, None);
         assert_eq!(red.b, b"[redacted:p],[redacted:p];[redacted:p]");
+    }
+
+    #[test]
+    fn a_number_in_a_text_reads_as_perl_reads_it() {
+        let texts = [
+            "",
+            "12",
+            " \t\n\u{b}\u{c}\r12x",
+            "\u{2003}12",
+            "\u{a0}12",
+            "\u{85}12",
+            "\u{1c}12",
+            "1\u{661}",
+            "\u{661}",
+            "+5",
+            "-5.",
+            ".5",
+            ".",
+            "1e",
+            "1e+2x",
+            "0x10",
+            "1_000",
+            "inf",
+            "-INFx",
+            "1e400",
+            "\u{0}5",
+        ];
+        let script = "no warnings; use utf8; binmode STDIN, ':utf8'; local $/ = \"\\x01\"; \
+                      while (my $l = <STDIN>) { chomp $l; print 0 + $l, \"\\n\" }";
+        let feed = texts.map(|t| format!("{t}\u{1}")).concat();
+        let Some(out) = crate::rx::perl_run(script, &[], feed.into_bytes()) else {
+            return;
+        };
+        let one = |t: &str| {
+            let n = numeric(&Val::Str(PStr::chars(t))).unwrap();
+            jsonc::fmt_num(jsonc::nv_add_zero(n)) + "\n"
+        };
+        assert_eq!(texts.map(one).concat(), String::from_utf8(out).unwrap());
     }
 
     #[test]
@@ -992,6 +1200,83 @@ mod tests {
         }
     }
 
+    /// A JSON true or false in a rule's fields and in the deny names, against secrets.pm.
+    #[test]
+    fn json_booleans_in_a_rule_read_as_perl_reads_them() {
+        let doc = r#"{"secret_rules": {"rules": [
+            {"id": "re", "class": "HARD", "re": true},
+            {"id": "re-f", "class": "warn", "re": false},
+            {"id": true, "class": "WARN", "re": "abc"},
+            {"id": "class", "class": true, "re": "abc"},
+            {"id": "class-f", "class": false, "re": "abc"},
+            {"id": "path", "re": "x+/y+/z+", "skip_paths": true},
+            {"id": "path-f", "re": "x+/y+/z+", "skip_paths": false},
+            {"id": "low", "re": "q+", "min_entropy": true},
+            {"id": "low-f", "re": "q+", "min_entropy": false},
+            {"id": "high", "re": "[ab]+[c-f]+", "min_entropy": true}
+        ], "deny_names": [true, {"re": false}, {"glob": true}]},
+        "deny_names": {"globs": [false], "except_globs": [true]}}"#;
+        let texts = ["true false 1 abc", "/xx/yy/zz 0", "qqq abef", "1 0"];
+        let names = ["true", "xtrue", "false", "xfalse", "1", "0", "x"];
+        let script = r#"no warnings;
+my $repo = shift; unshift @INC, "$repo/plugin/helper/lib";
+require "$_.pm" for qw(util jsonc sha ctx spec settings paths roots log rc identity lock nonce git detect assemble secrets);
+ctx::init("$repo/plugin/helper");
+my ($doc, $texts, $names) = split /\0/, do { local $/; <STDIN> };
+my $d = jsonc::decode($doc); *spec::load = sub { $d };
+print join(",", map { "$_->{rule}:$_->{class}:$_->{count}" } @{ secrets::scan($_) }), "\n" for split /\n/, $texts;
+print secrets::_denied_base($_) ? 1 : 0, "\n" for split /\n/, $names;"#;
+        let feed = [doc, &texts.join("\n"), &names.join("\n")].join("\0");
+        let repo = crate::testkit::repo_dir();
+        let Some(out) = crate::rx::perl_run(script, &[repo.as_os_str()], feed.into_bytes()) else {
+            return;
+        };
+        let r = rules_from_spec(&crate::jsonc::decode(doc.as_bytes()).unwrap()).unwrap();
+        let mut got = String::new();
+        for t in texts {
+            let hits: Vec<String> = scan(&r, &PStr::ascii(t))
+                .iter()
+                .map(|x| format!("{}:{}:{}", x.rule, x.class, x.count))
+                .collect();
+            got.push_str(&format!("{}\n", hits.join(",")));
+        }
+        for n in names {
+            got.push_str(&format!("{}\n", u8::from(denied_base(&r, &PStr::ascii(n)))));
+        }
+        assert_eq!(got, String::from_utf8(out).unwrap());
+        assert!(got.starts_with("re:HARD:1,re-f:WARN:1,true:WARN:1,class:TRUE:1,class-f:FALSE:1"));
+    }
+
+    #[test]
+    fn a_pattern_only_perl_takes_is_an_error_not_a_rule_less() {
+        for (re, ok) in [
+            ("(?|a)", false),
+            // Perl skips the comment and takes the +
+            ("PIN(?#comment)+", false),
+            (r"\bPIN[0-9]{4}", false),
+            ("PIN[0-9]{4}", true),
+            ("(", true),
+        ] {
+            let doc = map(vec![(
+                "secret_rules",
+                Val::Arr(vec![rule("x", "HARD", re)]),
+            )]);
+            assert_eq!(rules_from_spec(&doc).is_ok(), ok, "{re}");
+            assert_eq!(left_to_perl(&doc), !ok, "{re}");
+            let doc = map(vec![
+                ("secret_rules", Val::Arr(vec![])),
+                ("deny_names", Val::Arr(vec![s(re)])),
+            ]);
+            assert_eq!(rules_from_spec(&doc).is_ok(), ok, "{re}");
+            assert_eq!(left_to_perl(&doc), !ok, "{re}");
+            let inside = |key| map(vec![(key, Val::Arr(vec![obj(vec![("re", s(re))])]))]);
+            for key in ["rules", "deny_names"] {
+                let doc = map(vec![("secret_rules", inside(key))]);
+                assert_eq!(left_to_perl(&doc), !ok, "{key} {re}");
+            }
+        }
+    }
+
     #[test]
     fn deny_names_take_globs_and_except_globs() {
         let doc = map(vec![
@@ -1027,7 +1312,7 @@ mod tests {
             ),
             (
                 "deny_names",
-                Val::Arr(vec![obj(vec![("re", s(r"\.key$"))])]),
+                Val::Arr(vec![obj(vec![("re", s(r"\.key\z"))])]),
             ),
         ]);
         let r = rules_from_spec(&doc).unwrap();

@@ -67,17 +67,19 @@ pub fn dirname(p: &[u8]) -> Vec<u8> {
     }
 }
 
-/// util::basename: trailing slashes dropped, then the part after the last `/`.
+/// util::basename: trailing slashes dropped, then the part after the last `/`. As Perl's patterns
+/// read a newline: slashes before one at the end count as trailing (it stays), and only a `/` on
+/// the first line is looked for (`s{/+$}{}; s{^.*/}{}`).
 pub fn basename(p: &[u8]) -> Vec<u8> {
-    let mut end = p.len();
-    while end > 0 && p[end - 1] == b'/' {
-        end -= 1;
-    }
-    let t = &p[..end];
-    match t.iter().rposition(|b| *b == b'/') {
-        Some(i) => t[i + 1..].to_vec(),
-        None => t.to_vec(),
-    }
+    let (body, end) = match p.strip_suffix(b"\n") {
+        Some(body) if body.ends_with(b"/") => (body, &b"\n"[..]),
+        _ => (p, &b""[..]),
+    };
+    let keep = body.iter().rposition(|b| *b != b'/').map_or(0, |i| i + 1);
+    let t = [&body[..keep], end].concat();
+    let line = t.split(|b| *b == b'\n').next().unwrap_or(b"");
+    let from = line.iter().rposition(|b| *b == b'/').map_or(0, |i| i + 1);
+    t[from..].to_vec()
 }
 
 /// A byte path as an OS path.
@@ -173,16 +175,32 @@ pub fn dev_ino(p: &[u8]) -> Option<String> {
     }
     #[cfg(windows)]
     {
-        let (serial, file_id, index) = win_file_id(&path(p))?;
-        Some(win_key(serial, file_id, index))
+        name_id(p).ok()
     }
 }
 
-/// dev_ino's key of an open file (Windows; unix compares the device and inode themselves).
+/// dev_ino's key with the error of a look-up that failed (Windows; unix compares the device and
+/// inode themselves).
 #[cfg(windows)]
-pub fn dev_ino_of(f: &std::fs::File) -> Option<String> {
+pub fn name_id(p: &[u8]) -> std::io::Result<String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE,
+    };
+    let f = std::fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path(p))?;
+    open_id(&f)
+}
+
+/// `name_id` of an open file.
+#[cfg(windows)]
+pub fn open_id(f: &std::fs::File) -> std::io::Result<String> {
     let (serial, file_id, index) = win_open_id(f)?;
-    Some(win_key(serial, file_id, index))
+    Ok(win_key(serial, file_id, index))
 }
 
 /// dev_ino's Windows key from its numbers (pure, so unix tests run it): the volume serial, then
@@ -202,24 +220,7 @@ fn win_key(serial: u32, file_id: Option<u128>, index: u64) -> String {
 /// dev_ino's Windows numbers: (dwVolumeSerialNumber, FILE_ID_INFO's FileId when the file
 /// system gives one, nFileIndexHigh << 32 | nFileIndexLow).
 #[cfg(windows)]
-fn win_file_id(p: &std::path::Path) -> Option<(u32, Option<u128>, u64)> {
-    use std::os::windows::fs::OpenOptionsExt;
-    use windows_sys::Win32::Storage::FileSystem::{
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
-        FILE_SHARE_WRITE,
-    };
-    let f = std::fs::OpenOptions::new()
-        .access_mode(FILE_READ_ATTRIBUTES)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        .open(p)
-        .ok()?;
-    win_open_id(&f)
-}
-
-/// `win_file_id` of an open file.
-#[cfg(windows)]
-fn win_open_id(f: &std::fs::File) -> Option<(u32, Option<u128>, u64)> {
+fn win_open_id(f: &std::fs::File) -> std::io::Result<(u32, Option<u128>, u64)> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::HANDLE;
     use windows_sys::Win32::Storage::FileSystem::{
@@ -231,7 +232,7 @@ fn win_open_id(f: &std::fs::File) -> Option<(u32, Option<u128>, u64)> {
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
     // SAFETY: the handle is f's, open for the call; info lives across it.
     if unsafe { GetFileInformationByHandle(h, &mut info) } == 0 {
-        return None;
+        return Err(std::io::Error::last_os_error());
     }
     let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
     // SAFETY: plain data, filled by the call.
@@ -246,7 +247,7 @@ fn win_open_id(f: &std::fs::File) -> Option<(u32, Option<u128>, u64)> {
         )
     };
     let file_id = (got != 0).then(|| u128::from_le_bytes(id.FileId.Identifier));
-    Some((info.dwVolumeSerialNumber, file_id, index))
+    Ok((info.dwVolumeSerialNumber, file_id, index))
 }
 
 /// Whether the file at `p` itself (a last part that is a link is not followed) is owned by the
@@ -266,8 +267,7 @@ pub fn owned_by_me(p: &std::path::Path) -> bool {
         let Ok(m) = std::fs::symlink_metadata(p) else {
             return false;
         };
-        // SAFETY: getuid has no preconditions and cannot fail.
-        m.uid() == unsafe { libc::getuid() }
+        Some(m.uid()) == real_uid()
     }
     #[cfg(windows)]
     {
@@ -362,11 +362,46 @@ fn win_owner_is_token_user(p: &std::path::Path) -> Option<bool> {
     Some(unsafe { EqualSid(owner, user) } != 0)
 }
 
+/// A die text of the file helpers, without its newline: bytes, as the path in it need not be UTF-8
+/// and Perl prints it as it is. As a String it is lossy.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Died(pub Vec<u8>);
+
+impl Died {
+    /// `<what> <path>: <reason>`.
+    pub fn at(what: &str, path: &[u8], e: &std::io::Error) -> Died {
+        Died([what.as_bytes(), b" ", path, b": ", os_reason(e).as_bytes()].concat())
+    }
+
+    pub fn starts_with(&self, text: &str) -> bool {
+        self.0.starts_with(text.as_bytes())
+    }
+}
+
+impl std::fmt::Display for Died {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&String::from_utf8_lossy(&self.0))
+    }
+}
+
+impl From<String> for Died {
+    fn from(text: String) -> Died {
+        Died(text.into_bytes())
+    }
+}
+
+impl From<Died> for String {
+    fn from(e: Died) -> String {
+        e.to_string()
+    }
+}
+
 /// util::mkdir_p: the folder and its missing parents, each made with mode 0700 (unix), walked
 /// as Perl walks them (parent first, by `dirname`). Err `mkdir <dir>: <reason>` for the first
 /// component that could not be made, as Perl dies: `<reason>` is the OS's error text alone
-/// (Perl's `$!`), without Rust's ` (os error N)`.
-pub fn mkdir_p(dir: &[u8]) -> Result<(), String> {
+/// (Perl's `$!`), without Rust's ` (os error N)`; it is what the look for a folder after the
+/// failed mkdir met (no such file, when the parent takes no new entry), else mkdir's own.
+pub fn mkdir_p(dir: &[u8]) -> Result<(), Died> {
     if path(dir).is_dir() {
         return Ok(());
     }
@@ -385,12 +420,15 @@ pub fn mkdir_p(dir: &[u8]) -> Result<(), String> {
     let b = std::fs::DirBuilder::new();
     match b.create(path(dir)) {
         Ok(()) => Ok(()),
-        Err(_) if path(dir).is_dir() => Ok(()),
-        Err(e) => Err(format!(
-            "mkdir {}: {}",
-            String::from_utf8_lossy(dir),
-            os_reason(&e)
-        )),
+        Err(e) => {
+            // Perl's `-d` after the failed mkdir sets `$!` anew when there is nothing to look at
+            let e = match std::fs::metadata(path(dir)) {
+                Ok(m) if m.is_dir() => return Ok(()),
+                Ok(_) => e,
+                Err(gone) => gone,
+            };
+            Err(Died::at("mkdir", dir, &e))
+        }
     }
 }
 
@@ -644,6 +682,62 @@ pub fn home() -> Vec<u8> {
     }
 }
 
+/// Perl's `$<`: the real uid. None on Windows.
+pub fn real_uid() -> Option<u32> {
+    #[cfg(unix)]
+    {
+        // SAFETY: getuid has no preconditions and cannot fail.
+        Some(unsafe { libc::getuid() })
+    }
+    #[cfg(windows)]
+    {
+        None
+    }
+}
+
+/// settings::account_home (`(getpwuid($<))[7]`): the account's home folder in the user
+/// database, whatever HOME says, or None (no entry, or an empty folder). The consent keys rest on
+/// it, so it never falls back to HOME; std's home_dir reads HOME first, hence the libc call.
+/// The Linux builds are musl, whose getpwuid_r reads /etc/passwd (and asks nscd), not the name
+/// services of a glibc perl: an account known only to those has no home here, and the consent
+/// keys take their safe values. Windows: none until RW pins a source (native/README.md).
+pub fn account_home() -> Option<Vec<u8>> {
+    #[cfg(unix)]
+    {
+        let mut size = 1024;
+        loop {
+            // SAFETY: plain data, filled by the call.
+            let mut pw: libc::passwd = unsafe { std::mem::zeroed() };
+            let mut buf: Vec<libc::c_char> = vec![0; size];
+            let mut found: *mut libc::passwd = std::ptr::null_mut();
+            // SAFETY: pw, buf (of the length given) and found live across the call.
+            let rc = unsafe {
+                libc::getpwuid_r(
+                    libc::getuid(),
+                    &mut pw,
+                    buf.as_mut_ptr(),
+                    buf.len(),
+                    &mut found,
+                )
+            };
+            if rc == libc::ERANGE && size < 1 << 20 {
+                size *= 4;
+                continue;
+            }
+            if rc != 0 || found.is_null() || pw.pw_dir.is_null() {
+                return None;
+            }
+            // SAFETY: the call set pw_dir to a NUL-terminated string inside buf, still alive.
+            let dir = unsafe { std::ffi::CStr::from_ptr(pw.pw_dir) }.to_bytes();
+            return (!dir.is_empty()).then(|| dir.to_vec());
+        }
+    }
+    #[cfg(windows)]
+    {
+        None
+    }
+}
+
 /// W-PATH-4's Windows home from the values of HOME and USERPROFILE (None: unset): HOME when
 /// set and not empty, else USERPROFILE, in W-PATH-1's output form; empty when neither gives
 /// one. An empty HOME falls through, as the mod's windowsHome (plugin/hooks/lib/platform.ts)
@@ -751,7 +845,7 @@ pub fn real_path(p: &[u8]) -> Option<Vec<u8>> {
 /// the Windows rules: up to the nearest existing ancestor, never above the root (`/`, `X:/`,
 /// `//server/share/`), its real path, then the parts that do not exist appended (a root's own
 /// final `/` is not doubled). Under unix rules this is util::real_path's walk exactly.
-fn real_with(
+pub(crate) fn real_with(
     p: Vec<u8>,
     os: super::OsKind,
     exists: impl Fn(&[u8]) -> bool,
@@ -836,7 +930,7 @@ mod tests {
 
     #[test]
     fn mkdir_p_and_read_file() {
-        let base = std::env::temp_dir().join(format!("store-fs-test-{}", std::process::id()));
+        let base = crate::testkit::fresh_dir("fs-test").unwrap();
         let deep = base.join("x/y");
         let deep_b = deep.to_str().unwrap().as_bytes();
         mkdir_p(deep_b).unwrap();
@@ -864,7 +958,10 @@ mod tests {
         // without max.
         let file_as_dir = f.join("z");
         let err = mkdir_p(file_as_dir.to_str().unwrap().as_bytes()).unwrap_err();
-        assert_eq!(err, format!("mkdir {}: File exists", f.display()));
+        assert_eq!(
+            err.to_string(),
+            format!("mkdir {}: File exists", f.display())
+        );
         assert_eq!(read_file(deep_b, None), None);
         assert_eq!(read_file(deep_b, Some(10)), None);
         std::fs::remove_dir_all(&base).unwrap();
@@ -880,8 +977,8 @@ mod tests {
             eprintln!("skipped: no /usr/bin/perl or plugin/helper/lib/util.pm");
             return;
         }
-        let base = std::env::temp_dir().join(format!("store-fs-perl-{}", std::process::id()));
-        std::fs::create_dir_all(base.join("x")).unwrap();
+        let base = crate::testkit::fresh_dir("fs-perl").unwrap();
+        std::fs::create_dir(base.join("x")).unwrap();
         std::fs::write(base.join("x/file"), b"").unwrap();
         let cases: Vec<String> = ["x/file/z", "x/file/z/w", "x/new/deeper", "x"]
             .iter()
@@ -906,12 +1003,12 @@ mod tests {
             .lines()
             .map(String::from)
             .collect();
-        std::fs::remove_dir_all(&base).unwrap();
-        std::fs::create_dir_all(base.join("x")).unwrap();
+        std::fs::remove_dir_all(base.join("x")).unwrap();
+        std::fs::create_dir(base.join("x")).unwrap();
         std::fs::write(base.join("x/file"), b"").unwrap();
         let mut ours: Vec<String> = cases
             .iter()
-            .map(|d| mkdir_p(d.as_bytes()).err().unwrap_or_default())
+            .map(|d| mkdir_p(d.as_bytes()).err().unwrap_or_default().to_string())
             .collect();
         for m in [None, Some(10)] {
             ours.push(match read_file(cases[3].as_bytes(), m) {
@@ -936,8 +1033,7 @@ mod tests {
             eprintln!("skipped: no /usr/bin/perl or plugin/helper/lib/util.pm");
             return;
         }
-        let base = std::env::temp_dir().join(format!("store-fs-real-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::testkit::fresh_dir("fs-real").unwrap();
         std::fs::create_dir_all(base.join("d/e")).unwrap();
         std::os::unix::fs::symlink(base.join("d"), base.join("l")).unwrap();
         std::os::unix::fs::symlink(base.join("nowhere"), base.join("dangling")).unwrap();
@@ -1224,8 +1320,7 @@ mod tests {
             .chain([std::path::PathBuf::from("/usr/bin/perl")])
             .find(|p| p.is_file())
             .expect("dev_ino_matches_perl_stat needs a perl on PATH or at /usr/bin/perl");
-        let base = std::env::temp_dir().join(format!("store-fs-devino-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::testkit::fresh_dir("fs-devino").unwrap();
         std::fs::create_dir_all(base.join("d")).unwrap();
         std::fs::write(base.join("f"), b"x").unwrap();
         std::os::unix::fs::symlink(base.join("f"), base.join("l")).unwrap();
@@ -1258,8 +1353,7 @@ mod tests {
     /// a missing file is not.
     #[test]
     fn owned_by_me_compares_the_owner() {
-        let base = std::env::temp_dir().join(format!("store-owner-test-{}", std::process::id()));
-        std::fs::create_dir_all(&base).unwrap();
+        let base = crate::testkit::fresh_dir("owner-test").unwrap();
         let f = base.join("mine");
         std::fs::write(&f, b"x").unwrap();
         assert!(owned_by_me(&f), "a file this test made");

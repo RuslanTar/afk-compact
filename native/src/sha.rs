@@ -533,8 +533,7 @@ mod tests {
 
     #[test]
     fn hex256_read_answers() {
-        let base = std::env::temp_dir().join(format!("store-sha-read-{}", std::process::id()));
-        std::fs::create_dir_all(&base).unwrap();
+        let base = crate::testkit::fresh_dir("sha-read").unwrap();
         let f = base.join("f");
         std::fs::write(&f, b"abc").unwrap();
         let p = |q: &Path| q.display().to_string().into_bytes();
@@ -566,8 +565,7 @@ mod tests {
 
     #[test]
     fn hex256_file_answers() {
-        let base = std::env::temp_dir().join(format!("store-sha-{}", std::process::id()));
-        std::fs::create_dir_all(&base).unwrap();
+        let base = crate::testkit::fresh_dir("sha").unwrap();
         let f = base.join("f");
         let data: Vec<u8> = (0..200_000u32).map(|i| (i * 31 + 5) as u8).collect();
         std::fs::write(&f, &data).unwrap();

@@ -103,6 +103,33 @@ class NativeGate(unittest.TestCase):
         shipped = {t[1] for t in NB.TARGETS}
         self.assertEqual(set(CHK.NATIVE_CLIPPY_TARGETS[1:]) | {"aarch64-apple-darwin"}, shipped)
 
+    def test_one_pinned_toolchain(self):
+        """native/rust-toolchain.toml, tools/install-rust-toolchain and tools/rust-env name one
+        Rust version, and the install the toml's targets and components"""
+        def text(*parts):
+            with open(os.path.join(REPO, *parts), encoding="utf-8") as f:
+                return f.read()
+
+        toml, inst = text("native", "rust-toolchain.toml"), text("tools", "install-rust-toolchain")
+        channel = re.search(r'(?m)^channel = "([^"]+)"$', toml).group(1)
+        for src in (inst, text("tools", "rust-env")):
+            self.assertEqual(re.search(r"(?m)^RUST_VERSION=(.*)$", src).group(1), channel)
+        for key in ("targets", "components"):
+            want = re.findall(r'"([^"]+)"', re.search(r"(?ms)^" + key + r" = \[(.*?)\]", toml).group(1))
+            self.assertEqual(re.search(r'(?m)^' + key.upper() + r'="([^"]*)"$', inst).group(1).split(), want)
+
+    def test_slice_a_is_one_list(self):
+        """native/src/corelib/cmd/mod.rs SLICE_A and tests/helper/run.pl @NATIVE_SLICE hold the
+        subcommands of tools/lib/scenarios.py SLICES' slice A"""
+        import scenarios
+        with open(os.path.join(REPO, "native", "src", "corelib", "cmd", "mod.rs"), encoding="utf-8") as f:
+            m = re.search(r"pub const SLICE_A: &\[&str\] = &\[(.*?)\];", f.read(), re.S)
+        want = sorted(next(subs for _, sl, subs in scenarios.SLICES if sl == "A"))
+        self.assertEqual(re.findall(r'"([a-z-]+)"', m.group(1)), want)
+        with open(os.path.join(REPO, "tests", "helper", "run.pl"), encoding="utf-8") as f:
+            m = re.search(r"(?m)^our @NATIVE_SLICE = qw\(([^)]*)\);$", f.read())
+        self.assertEqual(m.group(1).split(), want)
+
     def test_ported_files_are_testcmd_ported(self):
         p = ported()
         self.assertEqual(len(p), len(set(p)))
@@ -120,11 +147,11 @@ class NativeGate(unittest.TestCase):
              [vc, "--helper", "cmd=S", "--all-ported", "--file", "json_roundtrip", "--file", "jsonc_bytes",
               "--file", "sha_vectors", "--file", "stamp_spec", "--file", "secret_corpus", "--file", "bd2_pins",
               "--file", "w_proc_1", "--file", "w_path_1", "--file", "w_fs_5", "--file", "w_path_3",
-              "--file", "w_proc_4", "--file", "w_proc_2"]),
+              "--file", "w_proc_4", "--file", "w_proc_2", "--file", "w_root_check"]),
             ("vectors-check (not yet ported)",
              [vc, "--helper", "cmd=S", "--file", "detect_tsv", "--file", "settings_prod", "--file", "repo_check",
               "--file", "assemble_goldens", "--file", "handoff_turn_api", "--file", "roots_guard",
-              "--file", "w_fs_2", "--file", "w_enc_paths", "--file", "w_root_check"]),
+              "--file", "w_fs_2", "--file", "w_enc_paths"]),
             ("vectors-check --regex-spans --all-ported", [vc, "--helper", "cmd=S", "--regex-spans", "--all-ported"]),
         ])
 

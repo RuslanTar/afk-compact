@@ -5,6 +5,7 @@
 # with STORE_TEST_MODE=1, and asserts exit codes, stdout, files, log rows and traces.
 #
 # Usage: tests/helper/run.pl [--filter RE] [--keep] [-v] [--fixtures DIR] [--helper H] [--native-subs LIST]
+#                            [--mode perl|mixed|native] [--native-bin FILE]
 #                            [--shard K/N] [--record DIR] [--assume-missing LIST]
 #                            <case dir|case.json|cases root>...
 #   --shard K/N  run every Nth case file of the sorted list, starting with the Kth (1 <= K <= N),
@@ -26,6 +27,22 @@
 #                Without --helper the launcher's own routing decides (today: Perl for all).
 #   --native-subs LIST  STORE_NATIVE_SUBS for every helper call (test mode): the routing table
 #                for mixed runs
+#   --native-bin FILE  stage FILE, a build of native/ for this host, as the native helper (with a
+#                manifest line for every platform): what --helper native, a --native-subs list and
+#                --mode mixed and native run. No plugin as built holds one
+#   --mode MODE  one of the three runs a slice of the native helper must pass (the slice: the
+#                --native-subs list, default @NATIVE_SLICE). Not with --helper:
+#                  perl    every call in Perl (--helper perl); takes no --native-bin
+#                  mixed   the slice's calls native, every other call in Perl
+#                  native  every call native, never Perl; runs only the cases whose helper calls
+#                          are all the slice's (case_calls), the rest are skipped
+#                In mixed and native a slice call that the launcher did not run natively fails its
+#                case (the launcher falls back to Perl on its own, and such a run would pass as a
+#                native one), and so does one the native helper handed to Perl itself; a run with
+#                no native call at all fails too. A step that checks Perl code in this process (lib)
+#                checks Perl in every mode. A case or step whose env names STORE_NATIVE_SUBS or
+#                STORE_HELPER tests the routing: the mode sets neither for it. Mixed and native take
+#                no --record: the recorder needs the launcher's note for itself.
 #   --record DIR call recording, with --plugin naming a test build (tools/build
 #                --test-build; the shipped launcher has no recorder): every helper call writes a
 #                raw capture under DIR, an absolute folder outside every git work tree
@@ -247,6 +264,17 @@
 # Step "needs": the skip tokens above for one step: a step whose needs this machine lacks is not
 #   run (no options, setup or call; `#   not run here: <step> (needs ...)` under the case line,
 #   and a `# steps not run here` count), and the steps after it run as they are
+# One helper's checks (expect files and rows): an entry with "helper": "perl" and "why": <reason>
+#   holds for the Perl helper alone, one with "helper": "native" for the native one. Under --mode
+#   mixed and native an entry for the other helper is left out when the launcher's note says which
+#   one ran the step's calls; every other check of the step counts, and a `not checked` line names
+#   each one left out of a native call. Without such a note (every other run) the calls count as
+#   Perl's.
+# Step "hands_over": <why>: the native helper leaves this call to Perl by design (a user's pattern
+#   not on its list, native/README.md). Under --mode mixed and native a call of the slice must then
+#   have been handed over and answered by Perl, and fails when the native helper answered it; with
+#   no such field a hand-over fails. In every other run, and for a call Perl gets anyway, it says
+#   nothing. The step's checks are Perl's.
 # Expected file modes (expect files mode): under a Windows Perl whose chmod does not set the
 #   mode stat reads back (Git for Windows' noacl mounts), only the owner write bit is compared,
 #   and the run ends with a `# modes compared by the owner write bit only` count
@@ -309,7 +337,8 @@
 #   write_roots: the helper's dir options as CLAUDE_PLUGIN_OPTION_<KEY>, as any flag spelling,
 #   `--f v` or `--f=v`, in the settings file and as the manifest's default, its file options there
 #   held by the real-home rule;
-#   CLAUDE_PLUGIN_DATA, STORE_RECORD_DIR, STORE_TEST_TRACE, STORE_RECORD_NOTE (a file the launcher
+#   CLAUDE_PLUGIN_DATA, STORE_RECORD_DIR, STORE_TEST_TRACE, STORE_TEST_ANSWER_OUT (a file
+#   the native helper makes), STORE_RECORD_NOTE (a file the launcher
 #   makes in test mode), STORE_RECORD_FAULT (one the recorder makes), GIT_DIR, GIT_WORK_TREE and
 #   git's other repository places; --to, --out, --dir); when its cwd lies in a repository whose
 #   gitfile, commondir, core.worktree or include.path leads out of them; when any other env value
@@ -507,7 +536,12 @@ our %SESSIONS;
 # 27 bytes on the Linux rows) put a reply trimmed to its real 3,072 B over the cap.
 our $TMP_REF_BYTES = 82;
 my ($FILTER, $KEEP, $VERBOSE, $PLUGIN_SRC, $REPO_TMP_BASE, $REPO_TMP_GIVEN, $FIXTURES_DIR, @ARGS);
-my ($HELPER, $NATIVE_SUBS);
+my ($HELPER, $NATIVE_SUBS, $MODE, $NATIVE_BIN);
+# slice A, --mode's default slice (tools/lib/test_native_check.py holds it to scenarios.py SLICES)
+our @NATIVE_SLICE = qw(claim dispatch handoff-state handoff-turn ident log notice prev-copy queue-add smoke usage);
+# --mode mixed and native: the calls that ran natively and in Perl, and what the case in flight's
+# calls did against the mode (native_note)
+our ($RAN_NATIVE, $RAN_PERL, @NOT_NATIVE) = (0, 0);
 # sandbox_note: set once this process has said the host has no OS write sandbox, or was told
 # (--no-sandbox-note) that its top-level run did; a variable of this process, never an
 # environment name (drop_env took every STORE_* name, and the HOME-GUARD checks of a runner's
@@ -568,6 +602,8 @@ while (@ARGV) {
     if ($a eq '--fixtures') { $FIXTURES_DIR = Cwd::abs_path(shift @ARGV); next }
     if ($a eq '--helper') { $HELPER = shift @ARGV; next }
     if ($a eq '--native-subs') { $NATIVE_SUBS = shift @ARGV; next }
+    if ($a eq '--native-bin') { $NATIVE_BIN = shift @ARGV // ''; next }
+    if ($a eq '--mode') { $MODE = shift @ARGV // ''; next }
     if ($a eq '--record') { $RECORD = shift @ARGV; next }
     if ($a eq '--assume-missing') { $ASSUME_MISSING{$_} = 1 for grep { length } split /,/, (shift @ARGV // ''); next }
     if ($a eq '--known-red') { $KNOWN_RED_OS = shift @ARGV // ''; next }
@@ -586,6 +622,23 @@ for my $t (sort keys %ASSUME_MISSING) {
 }
 die "run.pl: --helper is perl, native, stub or cmd=<argv prefix>\n"
     if defined $HELPER && $HELPER !~ /\A(?:perl|native|stub|cmd=\S.*)\z/s;
+if (defined $MODE) {
+    my $bad = $MODE !~ /\A(?:perl|mixed|native)\z/ ? '--mode is perl, mixed or native'
+        : defined $HELPER ? '--mode picks the helper itself: drop --helper'
+        : $MODE eq 'perl' && (defined $NATIVE_BIN || defined $NATIVE_SUBS) ? '--mode perl runs no native helper: drop --native-bin and --native-subs'
+        : $MODE ne 'perl' && defined $RECORD ? "--mode $MODE reads the launcher's note, which the recorder takes: drop --record"
+        : $MODE ne 'perl' && !defined $NATIVE_BIN ? "--mode $MODE needs --native-bin FILE"
+        : $MODE ne 'perl' && defined $NATIVE_SUBS && $NATIVE_SUBS !~ /\S/ ? "--mode $MODE needs a subcommand in --native-subs" : undef;
+    if (defined $bad) { print STDERR "run.pl: $bad\n"; exit 2 }
+    $HELPER = $MODE if $MODE ne 'mixed';
+    @NATIVE_SLICE = split ' ', $NATIVE_SUBS if defined $NATIVE_SUBS;
+    $NATIVE_SUBS = $MODE eq 'mixed' ? join(' ', @NATIVE_SLICE) : undef;
+}
+if (defined $NATIVE_BIN) {
+    if (($HELPER // '') =~ /\A(?:perl|stub|cmd=)/) { print STDERR "run.pl: --native-bin is no use with --helper $HELPER\n"; exit 2 }
+    if (!-f $NATIVE_BIN || !-x _) { print STDERR "run.pl: --native-bin $NATIVE_BIN is no program\n"; exit 2 }
+    $NATIVE_BIN = Cwd::abs_path($NATIVE_BIN);
+}
 # refuse_record(text): a --record folder this run must not use; exit 2 (not die, whose exit
 # status is whatever errno happens to be).
 sub refuse_record { print STDERR "run.pl: --record $_[0]\n"; exit 2 }
@@ -1176,6 +1229,11 @@ sub stage_plugin {
         util::copy_file("$REPO/tests/launcher/stub-helper", "$dst/$LAUNCHER_DIR/native/stub-helper", mode => 0755);
         util::write_atomic("$dst/$LAUNCHER_DIR/native/MANIFEST", "* exe stub-helper\n", 0644);
     }
+    if (defined $NATIVE_BIN) {
+        util::mkdir_p("$dst/$LAUNCHER_DIR/native");
+        util::copy_file($NATIVE_BIN, "$dst/$LAUNCHER_DIR/native/store-test.exe", mode => 0755);
+        util::write_atomic("$dst/$LAUNCHER_DIR/native/MANIFEST", "* exe store-test.exe\n", 0644);
+    }
     # CR-F34: in this staged copy (and with STORE_TEST_MODE=1) the consent keys come from the
     # case's $HOME/.claude/settings.json; without the file, from the account's home.
     util::write_atomic("$dst/.test-consent-home", "helper test stage\n", 0644);
@@ -1313,6 +1371,7 @@ $KNOWN_RED_OS //= windows_perl() ? 'windows' : 'none';
 # A mark names a limit of Perl's: it applies only when every helper call runs Perl.
 my $MARKS_OFF = $KNOWN_RED_OS eq 'none' ? undef : not_perl_alone();
 print "# stage: spec $STAGE_INFO{spec}; baseline $STAGE_INFO{baseline}\n";
+print "# mode $MODE" . ($MODE eq 'perl' ? '' : ", native: @NATIVE_SLICE") . "\n" if defined $MODE;
 print "# known_red marks on $KNOWN_RED_OS not applied: $MARKS_OFF (not every call runs Perl)\n" if defined $MARKS_OFF;
 # the runner holds no name drop_env takes as its cases start: drop_env took every one at start, so
 # one here is a start-up step's (sandbox_note's once-said mark, say) and every child would get it;
@@ -1383,12 +1442,19 @@ for my $cf (@CASES) {
         print "ok $N - $id # SKIP " . ($stub_case ? 'a stub case (--helper stub)' : 'not a stub case') . "\n";
         next;
     }
+    if (($MODE // '') eq 'native' && defined(my $other = not_the_slices($scan))) {
+        $SKIPPED++;
+        print "ok $N - $id # SKIP --mode native: $other\n";
+        next;
+    }
+    @NOT_NATIVE = ();
     @STEP_NOT_RUN = ();
     @CASE_NOTES = ();
     $CASE_IN_FLIGHT = "$N - $id";
     $NOTES_HELD = 1;
     my @errs = eval { run_case($case, File::Basename::dirname($cf)) };
     push @errs, "runner error: $@" if $@;
+    push @errs, @NOT_NATIVE;
     $NOTES_HELD = 0;
     # a name HOME-GUARD's drop_env takes (STORE_*, CLAUDE*, XDG_*, GIT_*, ...) that the case set in
     # the runner's own environment, which held none as the case started (above the loop), fails it
@@ -1459,8 +1525,14 @@ print "# zones with no tz database file here, run in their exact POSIX form: "
     . join(', ', map { "$_ as $ZONE_MAPPED{$_}" } sort keys %ZONE_MAPPED) . "\n" if %ZONE_MAPPED;
 my $EMPTY_SHARD = $SHARD_N && !defined $FILTER && !$STEPS_RUN;
 print "# shard $SHARD_K/$SHARD_N ran no step of any case: failed\n" if $EMPTY_SHARD;
+my $NO_NATIVE = defined $MODE && $MODE ne 'perl' && !$RAN_NATIVE;
+print "# mode $MODE: $RAN_NATIVE helper calls ran natively, $RAN_PERL in Perl\n" if defined $MODE && $MODE ne 'perl';
+print "# mode $MODE ran no call natively: failed\n" if $NO_NATIVE;
+my $EXIT = $FAILED || $EMPTY_SHARD || $NO_NATIVE ? 1 : 0;
 cleanup();
-exit($FAILED || $EMPTY_SHARD ? 1 : 0);
+# the last line of a --mode run: tools/lib/suite_modes.py takes a log without it as cut short
+print "# mode $MODE: the run ended, exit $EXIT\n" if defined $MODE;
+exit($EXIT);
 
 # cleanup(): R2-R4, once per run (the normal end, or END after a die or a signal). --keep
 # keeps everything; a failed case keeps its c<N> dirs and stage/ (the staged plugin it ran
@@ -2477,14 +2549,16 @@ sub iso_ago {
 # (a write) or kept (an append). A link swapped into a folder on the way between the check and
 # the open so writes nothing outside: at most an empty new file, which it does not write in.
 # roots => [dirs]: those folders in place of the work dirs (the --record folder's own files).
+# excl => 1: path must be new; anything there, a link too, fails the open and stays as it is.
 sub open_guarded {
     my ($what, $p, $append, %o) = @_;
     my $roots = $o{roots} // work_roots();
     write_guard($what, $p, roots => $roots);
     util::mkdir_p(util::dirname($p));
     write_guard($what, $p, roots => $roots);
-    my $at = -l $p ? (Isolate::real_path($p) // $p) : $p;
-    sysopen(my $fh, $at, O_WRONLY | O_CREAT | NOFOLLOW | ($append ? Fcntl::O_APPEND() : 0), 0666) or die "write $p: $!\n";
+    my $at = !$o{excl} && -l $p ? (Isolate::real_path($p) // $p) : $p;
+    my $how = ($append ? Fcntl::O_APPEND() : 0) | ($o{excl} ? Fcntl::O_EXCL() : 0);
+    sysopen(my $fh, $at, O_WRONLY | O_CREAT | NOFOLLOW | $how, 0666) or die "write $p: $!\n";
     my $real = Isolate::real_path($at);
     my @h = stat $fh;
     my @l = defined $real ? lstat $real : ();
@@ -2954,7 +3028,8 @@ sub setup {
     # but the excepted names, for a PATH that lacks a tool. PATH=/bin does not do that on
     # hosts where /bin is a link to /usr/bin (Debian, Ubuntu, Fedora). Where a helper run starts
     # outside the OS sandbox, child_guard refuses a link out of the work dirs: there each program
-    # of a folder outside them gets a script that starts it, and other entries are left out.
+    # of a folder outside them gets a script that starts it, and other entries are left out. Either
+    # way an entry dir has already (a stub the case made) fails the case: it is never replaced.
     if (exists $s->{bin_mirror}) {
         my $dir = $s->{dir} // die "bin_mirror needs dir\n";
         my %skip = map { ($_ => 1) } @{ $s->{except} || [] };
@@ -2966,7 +3041,7 @@ sub setup {
                 my $prog = "$s->{bin_mirror}/$e";
                 next unless -f $prog && -x _;
                 (my $q = $prog) =~ s/'/'\\''/g;
-                write_text("$dir/$e", "#!/bin/sh\nexec '$q' \"\$@\"\n", '0755');
+                write_text("$dir/$e", "#!/bin/sh\nexec '$q' \"\$@\"\n", '0755', excl => 1);
                 next;
             }
             symlink("$s->{bin_mirror}/$e", "$dir/$e") or die "bin_mirror $dir/$e: $!\n";
@@ -3114,6 +3189,10 @@ sub child_env {
     $e{STORE_TEST_NOW} = $now if defined $now;
     $e{STORE_HELPER} = $HELPER eq 'stub' ? 'native' : $HELPER if defined $HELPER && $HELPER !~ /\Acmd=/;
     $e{STORE_NATIVE_SUBS} = $NATIVE_SUBS if defined $NATIVE_SUBS;
+    # a case or step that names a routing switch sets its own routing (NF-*), whatever the mode
+    if (defined $MODE && grep { ref $_ eq 'HASH' && (exists $_->{STORE_HELPER} || exists $_->{STORE_NATIVE_SUBS}) } $case->{env}, $st->{env}) {
+        delete @e{qw(STORE_HELPER STORE_NATIVE_SUBS)};
+    }
     $e{STORE_TEST_RULINGS_CHECK_MS} = $OUTER_CHECK_MS if defined $OUTER_CHECK_MS;
     # T-8 (0.1.4): a repo-based case's work folder (tmp_base "repo", under the repo's tmp/) is not an
     # ephemeral path to the publish lint, so a checkout under /tmp runs these cases as any other;
@@ -3316,6 +3395,98 @@ sub reap_marked {
     return $n;
 }
 
+# in_slice(argv) -> 1 when the call (its subcommand first) is one of --mode's slice, read as the
+# launcher reads its routing table: `sub`, or `sub+--flag` with that flag among the arguments.
+sub in_slice {
+    my ($sub, @args) = @_;
+    return 0 unless defined $sub;
+    for my $e (@NATIVE_SLICE) {
+        return 1 if $e eq $sub;
+        my ($s, $flag) = split /\+/, $e, 2;
+        return 1 if defined $flag && $s eq $sub && grep { $_ eq $flag } @args;
+    }
+    return 0;
+}
+
+# case_calls(case) -> (its helper calls, each [subcommand, args...]; why they cannot all be read, or
+# undef): the calls of its steps, parallel inputs, setup and teardown runs, and those an exec step
+# makes by $STORE, itself or in a shell text (`$STORE <sub> ...`). A script the case writes is not
+# read: in --mode native its calls are native too, so one outside the slice fails, it does not pass.
+sub case_calls {
+    my ($case) = @_;
+    my (@calls, $why);
+    my $exec = sub {
+        my @w = grep { defined && !ref } @{ ref $_[0] eq 'ARRAY' ? $_[0] : [] };
+        if (@w && $w[0] eq '$STORE') { push @calls, [@w[1 .. $#w]]; return }
+        for my $x (@w) {
+            my $named = () = $x =~ /\$STORE(?![A-Za-z0-9_])|\$BRAND-store/g;
+            my @c = $x =~ /\$STORE(?![A-Za-z0-9_])["']?[ \t]+([a-z][a-z-]*[^;&|\n]*)/g;
+            if ($named != @c) { $why //= 'an exec step runs the launcher in a way not read here'; return }
+            push @calls, map { [split ' ', $_] } @c;
+        }
+    };
+    my @st = $case->{steps} ? @{ $case->{steps} } : ($case, ref $case->{then} eq 'ARRAY' ? @{ $case->{then} } : ());
+    push @st, { setup => $case->{teardown} } if ref $case->{teardown} eq 'ARRAY';
+    for my $s (grep { ref $_ eq 'HASH' } @st) {
+        $why //= 'a risk corpus step' if $s->{risk_corpus};
+        push @calls, $s->{argv} if ref $s->{argv} eq 'ARRAY';
+        $exec->($s->{exec}) if $s->{exec};
+        push @calls, map { $_->{argv} } grep { ref $_ eq 'HASH' && ref $_->{argv} eq 'ARRAY' } @{ $s->{parallel_inputs} || [] };
+        push @calls, map { $_->{run} } grep { ref $_ eq 'HASH' && ref $_->{run} eq 'ARRAY' } $s, @{ ref $s->{setup} eq 'ARRAY' ? $s->{setup} : [] };
+    }
+    return (\@calls, $why);
+}
+
+# not_the_slices(case) -> why --mode native does not run the case, or undef when it does.
+sub not_the_slices {
+    my ($case) = @_;
+    my ($calls, $why) = case_calls($case);
+    return $why if defined $why;
+    return 'no helper call' unless @$calls;
+    my %other = map { ($_->[0] // '(no subcommand)') => 1 } grep { !in_slice(@$_) } @$calls;
+    return %other ? 'calls ' . join(', ', sort keys %other) : undef;
+}
+
+# native_note(file, argv): --mode mixed and native: which helper the launcher picked for a call,
+# from its note (STORE_RECORD_NOTE, a new file in the case folder). The note is the first launcher's:
+# a native helper that hands the call to Perl (native/README.md, a call that belongs to Perl) starts
+# the launcher again, which leaves that note as it is. So a native call counts only by what the
+# helper itself says, in the new file STORE_TEST_ANSWER_OUT names (native/src/seams.rs): `native` at
+# its start, and `to perl` before a hand-over, which it does not make when it cannot say so. The
+# launcher of that hand-over gets a note of its own (<that file>.launcher): with it, Perl ran. The
+# helper takes the name out of its environment, so no child of the call writes there, and what a Perl
+# child loads or a case traces (STORE_TEST_PERL_INC_OUT) counts for nothing. An error of the case in
+# flight: a slice call not run natively, and any native call that does not say who answered (a build
+# older than this, a file that could not be written). A step's "hands_over" ($by_design) turns the
+# first round: its slice call must have been handed over. -> 1 when the call ran natively
+sub native_note {
+    my ($f, $answer, $argv, $by_design) = @_;
+    $by_design = undef unless in_slice(@$argv);
+    my @files = ($f, $answer, "$answer.launcher");
+    my ($note, $said, $second) = map { -f $_ && !-l $_ ? util::read_file($_, 4096) // '' : '' } @files;
+    unlink @files;
+    s/\s+\z// for $note, $second;
+    my $odd;
+    if ($note =~ /\Ahelper=native /) {
+        if ($said eq "native\n") {
+            $RAN_NATIVE++;
+            push @NOT_NATIVE, "--mode $MODE: `$argv->[0]` ran natively, but the step says it is handed to Perl: $by_design" if defined $by_design;
+            return 1;
+        }
+        if ($said ne "native\nto perl\n") { $odd = 'the helper did not say who answered (STORE_TEST_ANSWER_OUT): an older build, or its file could not be written' }
+        elsif ($second =~ /\Ahelper=perl /) {
+            $RAN_PERL++;
+            return 0 if defined $by_design;
+            $note .= ', handed to Perl';
+        }
+        else { $odd = 'handed to Perl, which did not run' }
+        $note .= ", $odd" if defined $odd;
+    } elsif ($note ne '') { $RAN_PERL++ }
+    push @NOT_NATIVE, "--mode $MODE: `$argv->[0]` did not run natively (" . ($note ne '' ? $note : 'the launcher left no note') . ')'
+        if defined $odd || in_slice(@$argv);
+    return 0;
+}
+
 sub invoke {
     my ($st, $case, $V, $cdir, $i) = @_;
     my $env = child_env($st, $case, $V, $i);
@@ -3402,13 +3573,31 @@ sub invoke {
                 push @CALLS, [$tag, 'recorded'];
             }
         }
+        # --mode mixed and native: the launcher notes the helper it picks (test mode only, so not in
+        # a case that runs outside a test stage). A call the step kills may leave no note, and a case
+        # that names the switches itself tests the routing: neither is held to the mode. The name is
+        # one a recording skips (STORE_RECORD_SKIP)
+        my ($note, $answer);
+        die "step $i: \"hands_over\" wants a text that says why\n" if exists $st->{hands_over} && (ref $st->{hands_over} || ($st->{hands_over} // '') !~ /\S/);
+        if (defined $MODE && $MODE ne 'perl' && $is_call && !defined $st->{kill_after_ms}
+            && !(exists $case->{test_stage} && !$case->{test_stage}) && ($e{STORE_TEST_MODE} // '') eq '1'
+            && !grep { ref $_ eq 'HASH' && (exists $_->{STORE_HELPER} || exists $_->{STORE_NATIVE_SUBS}) } $case->{env}, $st->{env}) {
+            for my $k (grep { exists $e{$_} } qw(STORE_RECORD_NOTE STORE_TEST_ANSWER_OUT)) {
+                die "step $i names $k itself: --mode $MODE tells by it which helper answered the call\n";
+            }
+            # a name no other call or step can write: it is in this call's environment alone
+            $note = "$V->{TMP}/err-$i-$kk-" . util::rand_hex(8) . '.helper';
+            $answer = "$note.answer";
+            $e{STORE_RECORD_NOTE} = $note;
+            $e{STORE_TEST_ANSWER_OUT} = $answer;
+        }
         my $runs_helper = $outside[$kk - 1];
         my $sbx = !$runs_helper || ($HELPER_SANDBOXED && !$st->{outlives_step}) ? 1 : 0;
         # a recorded call's run may write the --record folder (its recorder's raw captures and
         # blobs), wherever its launcher lies (a case's stage_overlay copy too); no other run may
         push @procs, { pid => spawn($pp->[0], \%e, $pp->[1], $pp->[2], $pp->[3], $cwd, sandbox => $sbx, record => defined $rec_tag),
                        outf => $pp->[2], errf => $pp->[3], t0 => $t0, sandboxed => $sbx, rec_tag => $rec_tag, rec_fault => $rec_fault,
-                       outside => $runs_helper };
+                       outside => $runs_helper, note => $note, answer => $answer, call => [@{ $pp->[0] }[1 .. $#{ $pp->[0] }]] };
     }
     if (defined $st->{kill_after_ms}) {
         util::sleep_ms($st->{kill_after_ms});
@@ -3433,6 +3622,7 @@ sub invoke {
     # every process of this run's sandbox, one that left its session too, ends with the step
     reap_marked() if grep { $_->{sandboxed} } @procs;
     take_record_note($_->{rec_tag}, $_->{rec_fault}) for grep { defined $_->{rec_tag} } @procs;
+    $_->{native} = native_note($_->{note}, $_->{answer}, $_->{call}, $st->{hands_over}) for grep { defined $_->{note} } @procs;
     return \@procs;
 }
 
@@ -4489,8 +4679,10 @@ sub guard_form_plants {
             push @e, "child_guard let $t->[0] pass" . ($died ? ", or refused it for another reason: $@" : '') unless $died && $@ =~ /\Arun\.pl: refused to start a test child.*$t->[4]/;
         }
     }
-    push @e, "child_guard let STORE_RECORD_NOTE outside the work dirs pass"
-        unless $guard->({ STORE_RECORD_NOTE => "$out/planted-note" }) && $@ =~ /write root STORE_RECORD_NOTE .*outside this run's work dirs/;
+    for my $k (qw(STORE_RECORD_NOTE STORE_TEST_ANSWER_OUT)) {
+        push @e, "child_guard let $k outside the work dirs pass"
+            unless $guard->({ $k => "$out/planted-note" }) && $@ =~ /write root $k .*outside this run's work dirs/;
+    }
     push @e, "child_guard refused STORE_RECORD_NOTE in the case folder: $@"
         unless eval { child_guard(with_profile({ HOME => "$tmp/home", STORE_RECORD_NOTE => "note", TZ => 'Etc/GMT-3' }), 'a test child', undef, $tmp); 1 };
     util::mkdir_p("$tmp/cfg-home/.claude");
@@ -9019,10 +9211,36 @@ sub tmp_norm_len {
     return ($len, $n);
 }
 
+# one_helpers(entries, native, errors) -> the files or rows entries that hold for the helper that ran
+# the step ("helper": "perl" or "native", with a "why"); each one left out of a native call is a
+# note of the case. native: 1 when the native helper ran every call of the step, 0 when it ran none,
+# undef when it ran some calls of a parallel step: a file or a row belongs to no one call of it, so
+# such an entry is then an error, never left out.
+sub one_helpers {
+    my ($list, $native, $errs) = @_;
+    my @keep;
+    for my $f (@{ $list || [] }) {
+        my $h = $f->{helper};
+        if (!defined $h) { push @keep, $f; next }
+        if ($h !~ /\A(?:perl|native)\z/ || ($f->{why} // '') !~ /\S/) { push @$errs, 'an entry for one helper wants "helper": "perl" or "native" and a "why"'; next }
+        if (!defined $native) {
+            push @$errs, 'both helpers ran calls of this parallel step, so the check for the ' . $h . ' helper alone cannot be tied to one call: '
+                . ($f->{path} // "rows $f->{ev}") . '; give the calls steps of their own';
+            next;
+        }
+        if (($h eq 'native') == !!$native) { push @keep, $f; next }
+        case_note '#   not checked, the native helper ran the call: ' . ($f->{path} // "rows $f->{ev}") . ": $f->{why}\n" if $native;
+    }
+    return \@keep;
+}
+
 sub check {
     my ($x, $res, $V, $st) = @_;
     $x = subst_deep($x, $V);
     my @e;
+    my $ran = grep { $_->{native} } @$res;
+    my $native = !$ran ? 0 : $ran == @$res ? 1 : undef;
+    $x->{$_} = one_helpers($x->{$_}, $native, \@e) for grep { $x->{$_} } qw(files rows);
     for my $r (@$res) {
         my $out = $r->{out};
         my $outc = $out;

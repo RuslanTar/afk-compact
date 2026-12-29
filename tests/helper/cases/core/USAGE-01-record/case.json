@@ -66,6 +66,8 @@
       }
      },
      {
+      "helper": "perl",
+      "why": "the list of Perl libraries the call loaded, which main.pl writes",
       "path": "$TMP/inc.txt",
       "lines": 1,
       "has": [
