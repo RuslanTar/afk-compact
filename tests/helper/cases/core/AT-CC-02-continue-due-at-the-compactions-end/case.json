@@ -16,7 +16,7 @@
     "cwd": "$TMP/work",
     "hook_event_name": "PostCompact",
     "trigger": "manual",
-    "compact_summary": "\u27ea$BRAND v1 n=5e1f0001 s=main\u27eb\n# LAB-42 GOON 5e1f0001\n## Resume here\nStatus: active\n"
+    "compact_summary": "⟪$BRAND v1 n=5e1f0001 s=main⟫\n# LAB-42 GOON 5e1f0001\n## Resume here\nStatus: active\n"
    },
    "expect": {
     "exit": 0,
@@ -73,7 +73,7 @@
     "cwd": "$TMP/work",
     "hook_event_name": "PostCompact",
     "trigger": "manual",
-    "compact_summary": "\u27ea$BRAND v1 n=5e1f0003 s=main\u27eb\n# LAB-42 GOON 5e1f0003\n## Resume here\nStatus: active\n"
+    "compact_summary": "⟪$BRAND v1 n=5e1f0003 s=main⟫\n# LAB-42 GOON 5e1f0003\n## Resume here\nStatus: active\n"
    },
    "expect": {
     "exit": 0,
@@ -126,7 +126,7 @@
     "cwd": "$TMP/work",
     "hook_event_name": "PostCompact",
     "trigger": "manual",
-    "compact_summary": "\u27ea$BRAND v1 n=5e1f0002 s=main\u27eb\n# LAB-42 GOON 5e1f0002\n## Resume here\nStatus: active\n"
+    "compact_summary": "⟪$BRAND v1 n=5e1f0002 s=main⟫\n# LAB-42 GOON 5e1f0002\n## Resume here\nStatus: active\n"
    },
    "expect": {
     "exit": 0,

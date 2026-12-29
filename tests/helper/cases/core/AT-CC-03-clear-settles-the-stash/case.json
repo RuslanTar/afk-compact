@@ -31,7 +31,7 @@
     "cwd": "$TMP/work",
     "hook_event_name": "PostCompact",
     "trigger": "manual",
-    "compact_summary": "\u27ea$BRAND v1 n=5e1f0011 s=main\u27eb\n# LAB-42 GOON\n## Resume here\nStatus: active\n"
+    "compact_summary": "⟪$BRAND v1 n=5e1f0011 s=main⟫\n# LAB-42 GOON\n## Resume here\nStatus: active\n"
    },
    "expect": {
     "exit": 0,
@@ -53,7 +53,7 @@
    "setup": [
     {
      "write": "$WATCH/$SID/pending/5e1f0011.mod.md",
-     "text": "\u27ea$BRAND v1 n=5e1f0011 s=main\u27eb\n# LAB-42 GOON\n## Resume here\nStatus: active\n"
+     "text": "⟪$BRAND v1 n=5e1f0011 s=main⟫\n# LAB-42 GOON\n## Resume here\nStatus: active\n"
     }
    ],
    "argv": [
