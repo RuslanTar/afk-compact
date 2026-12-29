@@ -86,8 +86,9 @@ my @T = (
                'reserve 52,000 + 150,000: min_window 415,000');
         $E->is($th->({ handoff_turn_max_tokens => 900000, native_window_tokens => 1000000 })->{min_window}, 415000,
                'handoff_turn_max_tokens clamped to 150,000');
-        $E->is($th->({ compact_target_tokens => 100000, native_window_tokens => 1000000 })->{min_window}, 'never',
-               'target 100,000: min_window never');
+        $E->is($th->({ compact_target_tokens => 100000, native_window_tokens => 1000000 })->{min_window}, 329000,
+               'target 100,000 counts as 120,000: min_window as with the default');
+        $E->is($th->({ compact_target_tokens => 100000, native_window_tokens => 1000000 })->{target}, 120000, 'and the planned compaction at 120,000');
         $E->ok(($th->({ triggers => 'false', native_window_tokens => 1000000 })->{off} ? 1 : 0), 'triggers false: off');
         $E->ok((!defined $th->({}) ? 1 : 0), 'window unknown (0): no fallback thresholds');
         # The shared constants: a spec `clamp` object changes the result.

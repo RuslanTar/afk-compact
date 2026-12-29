@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - With `handoff_turn` off, the settings list and the report now mark a compaction target or nudge point that a `native_window_tokens` between 313,000 and 329,000 holds back.
 - After you delete a saved copy, a later summary that repeats its marker no longer stays as raw text in the plugin's `pending` folder; it is saved as a pointer.
 - When the main session and a subagent compact at the same time and one summary has no marker, the other's own summary is no longer marked `stale` and filed under `unattributed/`. Each summary keeps its own file.
+- A `compact_target_tokens` below 120,000 no longer turns the planned compaction off: it counts as 120,000, which is now the minimum the setting names. When `compact_soft_max_tokens` is too low, `/afk-compact:status` names the smallest value that works.
 - A lock file that cannot be read now counts as held; it counted as free.
 - The plugin no longer changes a shared file when it cannot write its lock record first, as on a full disk; it went on without a working lock.
 - Two calls can no longer work under the same lock when its file is removed while the first one takes it.

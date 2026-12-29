@@ -102,7 +102,7 @@ See [Platforms](compatibility.md#platforms).
 
 **You see:** `plugin compactions off: window <W> is below <N>, the smallest for these settings` in `/{{plugin}}:status`.
 
-- **Cause:** Claude Code treats windows below 100,000 as 100,000, and the plugin's own compactions need a larger window. `/{{plugin}}:status` ends its `thresholds:` line with `min_window <N>`, the smallest window that turns plugin compactions on with your settings (`min_window 329000` with the defaults), or `min_window never` when `compact_target_tokens` or `compact_soft_max_tokens` is set too low for any window.
+- **Cause:** Claude Code treats windows below 100,000 as 100,000, and the plugin's own compactions need a larger window. `/{{plugin}}:status` ends its `thresholds:` line with `min_window <N>`, the smallest window that turns plugin compactions on with your settings (`min_window 329000` with the defaults), or `min_window never` when `compact_soft_max_tokens` is set too low for any window (below 180,000).
 - **What still runs:** native auto-compaction, shaping, copies and verdicts.
 - **Fix:** none is needed when the window is meant to be small: only the plugin's own compactions are off on it. Otherwise compare `compact_target_tokens` and `compact_soft_max_tokens` with `min_window`; see [Settings](configuration.md#settings).
 

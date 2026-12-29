@@ -335,7 +335,8 @@ export function parseOptions(o: PluginOptions, name?: string): Config {
     disposable_root: str(o, 'disposable_root', disposable),
     summary_form: choice(o, 'summary_form', ['handoff', 'native', 'native-plus'] as const, DEFAULTS.summary_form, DEFAULTS.summary_form, notes),
     triggers: bool(o, 'triggers', DEFAULTS.triggers),
-    compact_target_tokens: num(o, 'compact_target_tokens', DEFAULTS.compact_target_tokens),
+    // below `min_target` no window would get a planned compaction (`eligible`): a lower value counts as that
+    compact_target_tokens: bounded(o, 'compact_target_tokens', DEFAULTS.compact_target_tokens, CLAMP.min_target, Infinity, notes, false),
     compact_soft_max_tokens: num(o, 'compact_soft_max_tokens', DEFAULTS.compact_soft_max_tokens),
     native_window_tokens: nativeWindow(o, notes),
     boundary_delay_ms: num(o, 'boundary_delay_ms', DEFAULTS.boundary_delay_ms),

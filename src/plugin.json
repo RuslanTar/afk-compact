@@ -64,9 +64,9 @@
     "compact_target_tokens": {
       "type": "number",
       "title": "Compaction target (tokens) [default 400,000]",
-      "description": "Conversation size, in tokens, at which the plugin compacts (has Claude Code summarize the conversation and continue from the summary) as soon as the model finishes a turn, instead of waiting for Claude Code to compact in the middle of a task. Default 400,000 (minimum 100,000); lower it to compact earlier and more often, raise it to keep more history in view; on context windows under about 533,000 the plugin compacts earlier, 100,000 tokens below Claude Code's own compaction point.",
+      "description": "Conversation size, in tokens, at which the plugin compacts (has Claude Code summarize the conversation and continue from the summary) as soon as the model finishes a turn, instead of waiting for Claude Code to compact in the middle of a task. Default 400,000 (minimum 120,000, a lower number counts as that); lower it to compact earlier and more often, raise it to keep more history in view; on context windows under about 533,000 the plugin compacts earlier, 100,000 tokens below Claude Code's own compaction point.",
       "default": 400000,
-      "min": 100000
+      "min": 120000
     },
     "compact_soft_max_tokens": {
       "type": "number",

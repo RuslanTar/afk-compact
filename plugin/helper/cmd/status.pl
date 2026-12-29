@@ -84,7 +84,7 @@ sub run {
     if (!defined $sid) {
         push @out, "session: unknown (no session id); this session's compactions, escalations, halt, policy and hook rows are not shown";
         push @out, sprintf('thresholds: settings only (target %s · soft max %s · min_window %s)',
-                           rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
+                           target_set(), rc::val('compact_soft_max_tokens'), min_window());
         push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines(undef);
         push @out, store_lines($opt->{cwd}, undef, undef, undef, undef, []);
         push @out, watch_lines(undef);
@@ -107,6 +107,8 @@ sub run {
             next if !ref $v && $v =~ /\A-/;    # a raw negative value is never shown
             # the thresholds are read again within a session: a clamp of an earlier read is not this one's
             delete $cl{$k} if ref $eff->{clamped} eq 'ARRAY' && !grep { $_ eq $k } @{ $eff->{clamped} };
+            my $raw = $k eq 'target' && !exists $cl{$k} ? rc::val('compact_target_tokens') : undef;
+            $cl{$k} = $raw if defined $raw && $raw < $v && $v == target_set();
             $v .= " (clamped from $cl{$k})" if exists $cl{$k};
             push @parts, "$k $v";
         }
@@ -120,7 +122,7 @@ sub run {
         push @out, planned_line($eff, $cl{target}, $cl{soft_max} // $eff->{soft_max}) unless $eff->{disabled};
     } else {
         push @out, sprintf('thresholds: no mod row yet (settings: target %s · soft max %s · min_window %s)',
-                           rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
+                           target_set(), rc::val('compact_soft_max_tokens'), min_window());
     }
     # the newest thresholds row says it; a triggers_off row alone counts only without one
     push @out, 'triggers: off (triggers-off)'
@@ -656,8 +658,8 @@ sub _size {
 # The smallest window that keeps plugin compactions on with these settings, from the shared
 # clamp constants (spec `clamp`, the same object the mod and the watcher read; these literals
 # are its fallback): max(soft_needed + native_offset + reserve, ceil(soft_needed / soft_ratio)),
-# soft_needed = ceil(min_target * target_den / target_num); `never` when compact_target_tokens
-# is below min_target or compact_soft_max_tokens below soft_needed.
+# soft_needed = ceil(min_target * target_den / target_num); `never` when compact_soft_max_tokens is
+# below soft_needed. A compact_target_tokens below min_target counts as that (config.ts; target_set).
 our %CLAMP_FALLBACK = (native_offset => 33000, min_target => 120000, reserve_base => 52000, reserve_no_handoff => 100000,
                        window_floor => 100000, soft_ratio => 0.8, target_num => 2, target_den => 3,
                        handoff_tokens_min => 20000, handoff_tokens_max => 150000, target_room => 100000);
@@ -672,12 +674,20 @@ sub clamp_constants {
 
 sub _ceil { my ($x) = @_; my $i = int($x); return $i < $x ? $i + 1 : $i }
 
+# The planned compaction the settings ask for: a value below the smallest one counts as that.
+sub target_set {
+    my $v = rc::val('compact_target_tokens') // 0;
+    my $least = clamp_constants()->{min_target};
+    return $v < $least ? $least : $v;
+}
+
+sub _soft_needed { my ($c) = @_; return _ceil($c->{min_target} * $c->{target_den} / $c->{target_num}) }
+
 sub min_window {
     my $c = clamp_constants();
-    my $target = rc::val('compact_target_tokens') // 0;
     my $soft = rc::val('compact_soft_max_tokens') // 0;
-    my $need = _ceil($c->{min_target} * $c->{target_den} / $c->{target_num});
-    return 'never' if $target < $c->{min_target} || $soft < $need;
+    my $need = _soft_needed($c);
+    return 'never' if $soft < $need;
     my $ht = settings::trim(lc(rc::val('handoff_turn') // 'halt'));
     my $h = settings::whole('handoff_turn_max_tokens', rc::val('handoff_turn_max_tokens') // 64000);
     $h = $c->{handoff_tokens_min} if $h < $c->{handoff_tokens_min};
@@ -727,8 +737,11 @@ sub headless_lines {
 sub small_window_line {
     my ($win, $mw) = @_;
     my $w = (defined $win && !ref $win && $win =~ /\A\d+\z/) ? $win : undef;
-    return 'plugin compactions off: no window turns them on with these settings (compact_target_tokens or compact_soft_max_tokens too low)'
-        if $mw eq 'never';
+    if ($mw eq 'never') {
+        my ($v, $least) = (rc::val('compact_soft_max_tokens') // 0, _soft_needed(clamp_constants()));
+        return 'plugin compactions off on every window: ' . ($v < $least ? "compact_soft_max_tokens is $v, and the smallest that works is $least"
+                                                                          : 'a setting this session started with is too low');
+    }
     return defined $w ? "plugin compactions off: window $w is below $mw, the smallest for these settings"
                       : "plugin compactions off: the window is below $mw, the smallest for these settings";
 }
