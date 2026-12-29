@@ -14,7 +14,8 @@ import { logPaths } from './helper'
 import { escalate, log, makeRow } from './log'
 import { drawNonce } from './nonce'
 import { byteLength } from './normalize'
-import { CONT_IDLE_CALLS } from './pause'
+import { CONT_IDLE_CALLS, tellOfTurn } from './pause'
+import { passive } from './record'
 
 export const ASK_TOOL = 'AskUserQuestion'
 
@@ -27,7 +28,8 @@ export function formatTokens(n: number): string {
 export async function nudgeText(d: Deps, sid: string): Promise<string | undefined> {
   const s = d.state
   // A headless session gets no nudge: no plugin compaction can follow it there.
-  if (s.nudgedThisTurn || s.headless) return undefined
+  // Nor one that the person used elsewhere last: what follows a nudge happens there alone.
+  if (s.nudgedThisTurn || s.headless || passive(s)) return undefined
   // Nor a continue's turn before it did any work: it starts no compaction (boundary.ts).
   if (s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS) return undefined
   const eff = await effective(d, sid)
@@ -45,6 +47,7 @@ export async function nudgeText(d: Deps, sid: string): Promise<string | undefine
   // only when that turn can run, so the nudge never promises a resume or a turn that won't come.
   const last = await lastCycleOf(d, sid)
   s.lastCycle = last
+  if (last === null) tellOfTurn(d, { note: 1 })
   const tags: Tag[] = last === null ? ['continue'] : ['halt']
   // A pause has one last cycle: a later one gets no handoff turn (cont.ts lastCycleEnd).
   if (last !== null && s.auto.rec.halt?.cycle !== 1 && (await handoffPossible(d, sid))) tags.push('halt-handoff')

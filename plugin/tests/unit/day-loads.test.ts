@@ -113,7 +113,7 @@ const DAYS: [string, Day, number, number][] = [
   ['every summary fails, past the soft maximum', { tokens: 610000, summaries: 'unshaped' }, 4, 4],
   ['real work fills it every 9.5 minutes', { tokens: 410000, grows: 9.5, hours: 10 }, 24, 24],
   ['the same with an agent\'s dialog open for a moment at every full hour', { tokens: 410000, grows: 9.5, dialogs: true, hours: 10 }, 24, 24],
-  ['real work fills it every 10.02 minutes, just inside the hourly limit', { tokens: 410000, grows: 10.02, hours: 12 }, 72, 24],
+  ['real work fills it every 10.02 minutes, just inside the hourly limit', { tokens: 410000, grows: 10.02, hours: 12 }, 72, 72],
   ['the same without handoff turns, the first submit half a minute late', { options: CODE, tokens: 410000, grows: 10.02, late: true, hours: 10 }, 24, 24],
 ]
 

@@ -679,15 +679,19 @@ test('AT-RS-15: an idle restart that fails runs no continue, even with a nudge l
   const w = await session($, on)
   w.compactMode = 'reject'
   await nudgedTurn($, w)
-  expect(w.submits.length).toBe(0)
   w.compactMode = 'ok'
+  // The nudge said that the plugin goes on with the work: it does so without the compaction, and that uses the nudge up.
+  await w.advance(1000)
+  expect(w.submits.length).toBe(1)
+  await w.turnStart($, w.submits[0])
+  await w.turnEnd($, 'Nothing can start.')
   await w.advance(26 * 60000)
   await raiseCompact(w.engine as never, { trigger: 'auto' })
   expect(w.flag(w.restartCalls('arm')[0], '--continue')).toBe('0')
   w.draft = 'x'
   await w.advance(RESTART_GRACE_MS)
   expect(whys(w, 'refresh_skipped')).toEqual(['draft'])
-  expect(w.submits.length).toBe(0)
+  expect(w.submits.length).toBe(1)
 })
 
 test('AT-RS-05: the launch note not written at exiting (gone, another nonce\'s, ended): no /exit, refresh_failed helper-failed, the continue', async ($, on) => {

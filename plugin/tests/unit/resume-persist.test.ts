@@ -281,10 +281,8 @@ test('AT-RP-07: a compaction while the first prompt.context reads the armed reco
   const gate = new Promise<void>(r => {
     release = r
   })
-  let identCalls = 0
-  w.atHelper = async sub => {
-    if (sub === 'ident' && ++identCalls === 1) await gate
-  }
+  let reads = 0
+  w.atRead = path => (path === ARMED && ++reads === 1 ? gate : undefined)
   w.install(on)
   const pc = $.prompt.context({ blocks: [] })
   await w.settle()

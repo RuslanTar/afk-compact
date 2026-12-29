@@ -26,7 +26,7 @@ use watch::hturn;
 my %BADV = map { $_ => 1 } qw(unshaped truncated stale);
 my $JOIN_S = 120;
 my $CONT_LATE_S = 30;   # continue_after: the row is written once Claude Code took the submit
-my %AFTER = map { $_ => 1 } qw(planned pause handoff restart);
+my %AFTER = map { $_ => 1 } qw(planned pause handoff restart native);
 # A-28: a handoff turn's first request that read under this share of its input from the
 # cache, at this many context tokens or more, is cold (the mod applies the same share to a
 # compaction's prefix read and writes compaction_cold).

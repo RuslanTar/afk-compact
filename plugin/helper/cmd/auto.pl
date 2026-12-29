@@ -9,10 +9,11 @@ use utf8;
 
 package cmd_auto;
 
-my %VERB = map { $_ => 1 } qw(interrupt lift adopt turn open seen compacted settle pend reserve authorise sent unsent pause cycle evidence);
-my %NEED = (interrupt => [qw(how at)], turn => ['open'], open => ['open'], seen => ['id'], compacted => ['id'], settle => ['id'], pend => [qw(id kind gen due open)],
-            reserve => [qw(id kind gen)], authorise => [qw(id kind gen)], sent => [qw(id at)], unsent => ['id'], pause => ['reason']);
+my %VERB = map { $_ => 1 } qw(interrupt lift open there turn done seen compacted settle pend reserve authorise sent unsent pause cycle evidence);
+my %NEED = (interrupt => [qw(how at)], lift => ['at'], there => ['there'], done => [qw(there answer gen)], seen => ['id'], compacted => ['id'], settle => ['id'],
+            pend => [qw(id kind gen due)], reserve => [qw(id kind gen)], authorise => [qw(id kind gen)], sent => [qw(id at)], unsent => ['id'], pause => ['reason']);
 my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
+my %TURN = (kind => qr/continue|handoff|person|other/);
 
 sub run {
     my ($verb, @rest) = @_;
@@ -21,7 +22,7 @@ sub run {
     args::need($opt, qw(json));
     my $o = eval { jsonc::decode($opt->{json}) };
     die "usage: --json is one object\n" unless ref $o eq 'HASH';
-    for my $k (qw(now max), grep { exists $o->{$_} } qw(gen due at turns verdict target noted compacted own take drop failed early)) {
+    for my $k (qw(now max), qw(born), grep { exists $o->{$_} } qw(gen due at verdict target noted compacted drop refused unsure early asks answer answered calls note finished free user)) {
         die "usage: $k is a number\n" unless defined $o->{$k} && !ref $o->{$k} && $o->{$k} =~ /\A[0-9]{1,15}\z/;
         $o->{$k} = 0 + $o->{$k};
     }
@@ -29,8 +30,10 @@ sub run {
         die "usage: $k is 1 to 64 of a-z, 0-9 and -\n" unless defined $o->{$k} && !ref $o->{$k} && $o->{$k} =~ /\A[a-z0-9-]{1,64}\z/;
     }
     for my $k (@{ $NEED{$verb} || [] }) { die "usage: $verb needs $k\n" unless defined $o->{$k} }
-    for my $k (grep { defined $o->{$_} } keys %WORD) { die "usage: no such $k\n" unless $o->{$k} =~ /\A(?:$WORD{$k})\z/ }
-    die "usage: open is {turn, dialogs}\n" if defined $o->{open} && !(ref $o->{open} eq 'HASH' && ref $o->{open}{dialogs} eq 'ARRAY');
+    die "usage: turn needs kind, calls or note\n" if $verb eq 'turn' && !grep { defined $o->{$_} } qw(kind calls note);
+    my %word = $verb eq 'turn' ? %TURN : %WORD;
+    for my $k (grep { defined $o->{$_} } keys %word) { die "usage: no such $k\n" unless $o->{$k} =~ /\A(?:$word{$k})\z/ }
+    die "usage: there is {turn, dialogs, draft}\n" if defined $o->{there} && !(ref $o->{there} eq 'HASH' && ref $o->{there}{dialogs} eq 'ARRAY');
     for my $k (qw(pid start token)) { $o->{$k} = defined $o->{$k} ? "$o->{$k}" : '' }
     my $dir = $opt->{dir};
     if (defined $dir) {

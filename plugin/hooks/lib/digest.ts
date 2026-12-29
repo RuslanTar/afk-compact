@@ -16,12 +16,12 @@
 import type { Deps, IdleLane } from './deps'
 import { continuesLastHour } from './cont'
 import type { Auto } from './gate'
-import { ask, reserve, sinceNow, submitAuto } from './gate'
+import { ask, release, reserve, sinceNow, submitAuto } from './gate'
 import { claimBy } from './helper'
 import type { LaneResult } from './lane'
 import { DIGEST_END_RE, OFF_LINE_END_RE, digestLine, laneBasis, laneOf, resultDigestLine, runningUnits, showsDigest } from './lane'
 import { helperMissing, log, stamp } from './log'
-import { step } from './record'
+import { passive, step } from './record'
 import { claimedElsewhere, logLane, logOutcome } from './resume'
 
 /** The digest turn waits this long after the compaction (the hook returns first; a person may type). */
@@ -66,36 +66,41 @@ export async function submitDigest(d: Deps, sid: string, nonce: string): Promise
   if (d.cfg.idle_digest !== 'submit') return row(d, sid, nonce, lane, `skipped:${d.cfg.idle_digest}`)
   const g = await canSubmit(d, sid, 'd-' + nonce)
   if (typeof g === 'string') return row(d, sid, nonce, lane, g)
-  const c = await claimBy(d, sid, nonce, 'prompt.submit')
-  if (c.result === 'failed') await helperMissing(d, sid, 'claim')
-  s.pending = undefined
-  if (c.result === 'TAKEN') {
+  // The block is claimed only once the digest has its place: one that has none leaves it alone.
+  let claimed = false
+  let elsewhere = false
+  const went = await send(d, g, async () => {
+    const c = await claimBy(d, sid, nonce, 'prompt.submit')
+    if (c.result === 'failed') await helperMissing(d, sid, 'claim')
+    claimed = c.result === 'CLAIMED'
+    elsewhere = c.result === 'TAKEN'
+    if (s.pending === pend) s.pending = undefined
+    return elsewhere ? undefined : digestLine(d.name) + '\n\n' + pend.block
+  })
+  if (elsewhere) {
     await row(d, sid, nonce, lane, 'skipped:claimed')
     await logOutcome(d, sid, nonce, pend.outcome, await claimedElsewhere(d, pend))
     return
   }
-  const went = await send(d, g, digestLine(d.name) + '\n\n' + pend.block)
-  if (went === 'held') {
-    await row(d, sid, nonce, lane, 'skipped:busy')
-    if (g.session === s.auto.session && s.pending === undefined) {
-      if (c.result === 'CLAIMED') pend.heldClaim = true
+  if (went !== 'submitted') {
+    // Held up or refused: the block waits for the person all the same.
+    await row(d, sid, nonce, lane, went === 'held' ? 'skipped:busy' : 'skipped:submit-failed')
+    if (g.session === s.auto.session && (s.pending === undefined || s.pending === pend)) {
+      if (claimed) pend.heldClaim = true
       s.pending = pend
       // prompt.context may have been read already.
       d.invalidateContext()
     } else await logOutcome(d, sid, nonce, pend.outcome, 'dropped:session-end')
     return
   }
-  const submitted = went === 'submitted'
-  await row(d, sid, nonce, lane, submitted ? 'submitted' : 'skipped:submit-failed')
-  if (submitted) {
-    if (pend.lane !== undefined) await logLane(d, sid, nonce, pend.args.lane, pend.lane, 'submit', await runningUnits(d, pend.remeasure, new Set()))
-    if (s.idleLane && s.idleLane.nonce === nonce) {
-      s.idleLane.shown = lane
-      if (showsDigest(lane)) s.idleLane.digested = true
-    }
+  await row(d, sid, nonce, lane, 'submitted')
+  if (pend.lane !== undefined) await logLane(d, sid, nonce, pend.args.lane, pend.lane, 'submit', await runningUnits(d, pend.remeasure, new Set()))
+  if (s.idleLane && s.idleLane.nonce === nonce) {
+    s.idleLane.shown = lane
+    if (showsDigest(lane)) s.idleLane.digested = true
   }
   pend.outcome.halt = s.halt.active
-  await logOutcome(d, sid, nonce, pend.outcome, submitted ? 'delivered:prompt.submit' : 'undelivered')
+  await logOutcome(d, sid, nonce, pend.outcome, 'delivered:prompt.submit')
 }
 
 /**
@@ -107,27 +112,33 @@ async function canSubmit(d: Deps, sid: string, key: string): Promise<string | Au
   const s = d.state
   const auto: Auto = { ...sinceNow(s), sid, key, kind: 'digest', after: undefined }
   if ((await d.sessionId()) !== sid) return 'skipped:session-changed'
-  if (s.mainTurnRunning || s.foreignPrompts > 0 || s.busy || s.handoffTurn !== undefined || s.ourSubmitPending) return 'skipped:busy'
+  if (s.mainTurnRunning || s.foreignPrompts > 0 || s.busy || s.handoffTurn !== undefined || s.ourSubmitPending || passive(s)) return 'skipped:busy'
   if (s.halt.active) return 'skipped:halt'
   if (s.headless) return 'skipped:headless'
   const max = d.cfg.max_auto_continues_per_hour
   if (max === 0) return 'skipped:disabled'
-  if ((await continuesLastHour(d)) >= max) return 'skipped:cap'
+  if (((await continuesLastHour(d)) ?? max) >= max) return 'skipped:cap'
   return auto
 }
 
 /**
  * Submits a digest turn's text behind the record and the gate every automatic submit has (gate.ts),
  * counted against the hourly cap. `held`: nothing went out. It is no work, so it is not asked again
- * and a full hour starts no pause: the person is there, or their return gets the block.
+ * and a full hour starts no pause: the person is there, or their return gets the block. `make` gives
+ * the text once the digest has its place, or nothing when there is none to send after all.
  */
-async function send(d: Deps, a: Auto, text: string): Promise<'submitted' | 'failed' | 'held'> {
+async function send(d: Deps, a: Auto, make: () => Promise<string | undefined>): Promise<'submitted' | 'failed' | 'held'> {
   const s = d.state
   if (s.auto.flight !== undefined || (await ask(d, a)) !== 'go') return 'held'
   s.auto.flight = a.key
   try {
     const place = await reserve(d, a)
     if (typeof place === 'string') return drop(d, a)
+    const text = await make()
+    if (text === undefined) {
+      await release(d, a, place.token, true)
+      return 'held'
+    }
     const r = await submitAuto(d, a, place.token, text)
     return r === 'submitted' || r === 'failed' ? r : drop(d, a)
   } finally {
@@ -209,7 +220,7 @@ export async function submitResultDigest(d: Deps, sid: string, nonce: string): P
   const asOf = l.measuredAt !== undefined ? (await stamp(d, l.measuredAt, false)).slice(11, 16) : undefined
   const g = await canSubmit(d, sid, 'e-' + nonce)
   if (typeof g === 'string') return row(d, sid, nonce, lane, g)
-  const went = await send(d, g, resultDigestLine(d.name, r.lane, laneBasis(l.facts, r.running, l.remeasure, asOf)))
+  const went = await send(d, g, async () => resultDigestLine(d.name, r.lane, laneBasis(l.facts, r.running, l.remeasure, asOf)))
   const submitted = went === 'submitted'
   await row(d, sid, nonce, lane, submitted ? 'submitted' : went === 'held' ? 'skipped:busy' : 'skipped:submit-failed')
   if (!submitted) return

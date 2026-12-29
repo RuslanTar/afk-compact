@@ -6,7 +6,8 @@ import type { On, SessionCompactResult, SessionMessage } from 'claude-code'
 import type { Engine, MockClock } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 import { CLOSE, OPEN, detectSummary, markerText, sentinelText } from '../../hooks/lib/detect'
-import type { Op, Open, Rec, Reply as AutoReply, Who } from '../../hooks/lib/record'
+import { laneLeft } from '../../hooks/lib/lane'
+import type { Op, Open, Rec, Reply as AutoReply, Turn, Who } from '../../hooks/lib/record'
 import { emptyRec } from '../../hooks/lib/record'
 import { BRAND } from './_gen/brand.gen'
 
@@ -149,6 +150,8 @@ export class World {
   storeGetFails: ((key: string) => boolean) | undefined
   /** `$.fs.read` of a path fails while this returns true for it, though the file is there. */
   readFails: ((path: string) => boolean) | undefined
+  /** What a read of a path waits for. */
+  atRead: ((path: string) => Promise<void> | undefined) | undefined
   /** `$.session.id` rejects while this returns true (the session not readable). */
   sessionIdFails: (() => boolean) | undefined
   /**
@@ -302,7 +305,8 @@ export class World {
       // Synchronous unless a test holds the write, so no other test's timing moves.
       return this.atWrite ? this.atWrite(e.path).then(write) : write()
     })
-    on('fs.read', (_$, e) => {
+    on('fs.read', async (_$, e) => {
+      await this.atRead?.(e.path)
       const t = this.readFails?.(e.path) === true ? undefined : this.files.get(e.path)
       return t === undefined ? { deny: 'missing' } : { value: t }
     })
@@ -672,25 +676,28 @@ export class World {
   autoVerb(verb: string, sid: string, o: AutoArgs): Reply {
     const path = `${WATCH}/${sid}/auto.json`
     const raw = this.files.get(path)
-    const rec = raw === undefined ? emptyRec() : (JSON.parse(raw) as Rec)
+    const { rec, lost } = autoLoad(raw, o.now)
     const before = JSON.stringify(rec)
     const reply = autoStep(rec, verb, { ...o, alive: w => !this.deadPids.has(w.pid) && w.pid !== '', found: id => (this.transcript.includes(`[${id}]`) ? this.saidAt.get(id) ?? 1 : 0) })
-    if (JSON.stringify(rec) !== before) {
+    if (lost && raw !== undefined) this.files.set(path + '.bad', raw)
+    if (lost || JSON.stringify(rec) !== before) {
       rec.rev++
       this.files.set(path, JSON.stringify(rec) + '\n')
     }
-    return { exitCode: 0, stdout: JSON.stringify({ ...reply, rec }) + '\n' }
+    return { exitCode: 0, stdout: JSON.stringify({ ...reply, ...(lost ? { lost: 1 } : {}), rec }) + '\n' }
   }
 
   /** What the helper's PostCompact hook does to that record (postcompact.pm). */
   postCompact(sid: string, nonce: string, now: number): void {
-    if (this.files.has(`${WATCH}/${sid}/auto.json`)) this.autoVerb('compacted', sid, { load: 'hook', pid: '', start: '', now, max: 0, rnd: '', id: 'c-' + nonce })
+    if (this.files.get(`${WATCH}/${sid}/auto.json`)?.includes(`"c-${nonce}"`) !== true) return
+    const l = laneLeft(this.summaryBody(nonce, 'main'), { nonok: this.summaryMode !== 'ok', driver: false })
+    this.autoVerb('compacted', sid, { load: 'hook', pid: '', start: '', born: 0, now, max: 0, rnd: '', id: 'c-' + nonce, finished: l.finished ? 1 : 0, free: l.free ? 1 : 0, user: l.onUser ? 1 : 0 })
   }
 
   /** The session's record of automatic work as it is now. */
   auto(sid = this.sid): Rec {
     const raw = this.files.get(`${WATCH}/${sid}/auto.json`)
-    return raw === undefined ? emptyRec() : (JSON.parse(raw) as Rec)
+    return autoLoad(raw, this.clock.now()).rec
   }
 
   /** Writes it, as an earlier load or another process left it. */
@@ -800,15 +807,44 @@ export class World {
 // rule and in its order (parity.test.ts holds the two together with recorded walks)
 
 const HR = 3600000
+const DAY = 24 * HR
 const WAITS = [900000, HR, 4 * HR]
 export type AutoArgs = Who & {
-  now: number; max: number; rnd: string; id?: string; kind?: Op['kind'] | 'handoff'; gen?: number; after?: string | null; due?: number; at?: number; token?: string
-  how?: string; own?: number; take?: number; import?: { stamps?: number[]; halt?: { reason: string } }; open?: Open; left?: string | null; drop?: number
-  failed?: number; reason?: string; verdict?: number; compacted?: number; turns?: number; target?: number; noted?: number; early?: number
+  now: number; max: number; rnd: string; id?: string; kind?: Op['kind'] | 'handoff' | 'person' | 'other'; gen?: number; after?: string | null; due?: number; at?: number
+  token?: string; how?: string; import?: { stamps?: number[]; halt?: { reason: string } }; there?: Open; left?: string | null; drop?: number; refused?: number; unsure?: number
+  answered?: number; answer?: number; why?: string | null; calls?: number; note?: number; reason?: string; verdict?: number; compacted?: number; target?: number; noted?: number
+  early?: number; asks?: number; finished?: number; free?: number; user?: number
 }
 type AutoEnv = AutoArgs & { alive: (w: Who) => boolean; found: (id: string) => number }
 type Answer = Omit<AutoReply, 'rec'>
 type Halt = NonNullable<Rec['halt']>
+type Seat = Rec['procs'][number]
+
+/** The record in this text (autorec.pm `parse`, as far as a test cuts one). */
+function autoParse(raw: string): Rec | undefined {
+  try {
+    const r = JSON.parse(raw) as Rec
+    return r.v === 2 && typeof r.rev === 'number' && Array.isArray(r.sends) && Array.isArray(r.procs) ? r : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** autorec.pm `load`: the record, and whether it stands in for one that cannot be used. */
+export function autoLoad(raw: string | undefined, now: number): { rec: Rec; lost: boolean } {
+  if (raw === undefined) return { rec: emptyRec(), lost: false }
+  const rec = autoParse(raw)
+  if (rec) return { rec, lost: false }
+  const n = Math.floor(now / 1000)
+  let idle = false
+  try {
+    const j = JSON.parse(raw) as Partial<Rec>
+    idle = !j.op && !j.halt && !j.noted
+  } catch {
+    // cut: what waited is not known
+  }
+  return { rec: { ...emptyRec(), rev: n, gen: n, lost: now, noted: idle ? 0 : now }, lost: true }
+}
 
 export function autoStep(r: Rec, verb: string, o: AutoEnv): Answer {
   const was = r.halt?.reason
@@ -818,101 +854,100 @@ export function autoStep(r: Rec, verb: string, o: AutoEnv): Answer {
 }
 
 function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
-  const me: Who = { load: o.load, pid: o.pid, start: o.start }
+  const me: Who = { load: o.load, pid: o.pid, start: o.start, born: o.born }
   const now = o.now
-  r.sends = r.sends.filter(x => x.open === 1 || now - x.at < 25 * HR)
-  recover(r, o)
+  if (verb === 'compacted') {
+    const op = r.op
+    if (!op || op.id !== o.id || op.state !== 'pending') return { r: 'stale' }
+    if (op.due > now) op.due = op.seen = now
+    op.left = o.finished ? 'finished' : (op.asks === 1 || (op.asks === 2 && o.user)) && !o.free ? 'asks-user' : null
+    return { r: 'ok' }
+  }
+  r.sends = r.sends.filter(x => x.open === 1 || now - x.at < DAY + HR)
+  const p = seat(r, me, now, verb === 'interrupt' && (o.how === 'clear' || o.how === 'exit'))
+  const mine = p !== undefined && r.actor !== null && same(r.actor, me)
+  if (mine) r.actor = me
+  if (verb === 'interrupt') return interrupt(r, o, me, p, mine)
+  if (verb === 'sent') {
+    const x = r.sends.find(y => y.open === 1 && y.id === o.id)
+    if (!x) return { r: 'stale' }
+    if (o.unsure) x.by = { ...(x.by as Who), load: '' }
+    else settled(r, o, x, o.at ?? now, o.refused === 1)
+    return { r: 'ok' }
+  }
+  if (!p) return { r: 'other' }
+  r.procs = r.procs.filter(x => same(x, me) || o.alive(x))
+  if (verb === 'open') return opened(r, o, me, p, mine)
+  const more = mine ? recover(r, o) : {}
+  if (mine && r.lost === now) owed(r, o)
+  if (verb === 'there') {
+    there(p, o.there, now)
+    if (o.answered && !mine) {
+      takes(r, me, true)
+      return { r: 'took' }
+    }
+    if (mine && r.op && o.left !== undefined) r.op.left = o.left
+    return { r: mine ? 'ok' : 'other' }
+  }
+  if (verb === 'done') {
+    there(p, o.there, now)
+    if (!mine) return { r: 'other' }
+    const t = r.turn
+    r.turn = null
+    const handoff = t?.kind === 'handoff'
+    if (o.answer && !handoff) r.noted = 0
+    const goes = t !== null && (t.note === 1 || (handoff && (t.why === 'precompact' || r.noted > r.acted)))
+    if (goes && o.answer && o.gen === r.gen && !r.halt && !r.op && o.max > 0) {
+      r.op = newOp(r, o, { kind: 'continue', id: 'o-' + o.rnd, after: 'handoff', due: now + 600000, left: o.left, early: 1 })
+    }
+    return { r: 'ok', turn: t, ...more }
+  }
+  if (!mine) return { r: 'other' }
   const op = r.op
-  const mine = r.owner?.load === me.load
-  const by = op !== null && op.by?.load === me.load && op.id === o.id
+  const it = op !== null && o.id !== undefined && op.id === o.id
+  const by = op !== null && it && op.by === me.load && op.token !== null && op.token === (o.token ?? '')
   switch (verb) {
-    case 'interrupt': {
-      if (o.how === 'clear' || o.how === 'exit') delete r.open[me.load]
-      const end = (o.how === 'clear' || o.how === 'exit') && (mine || r.owner === null)
-      if (o.how === 'exit' && !end) return { r: 'other' }
-      r.gen++
-      const late = r.acted > (o.at ?? 0)
-      if (!late) r.acted = o.at ?? 0
-      cancel(r)
-      if (end) Object.assign(r, { owner: null, halt: null, nonok: 0, refills: [], noted: 0 })
-      else if (r.halt) r.halt.held = 1
-      if (o.how === 'message' && o.own) r.owner = me
-      return { r: late ? 'late' : 'ok' }
-    }
     case 'lift':
-      if (!r.halt) return { r: 'none' }
-      cancel(r)
-      Object.assign(r, { nonok: 0, refills: [], halt: null, floor: now, owner: me })
+      if (!r.halt || r.halt.since > (o.at ?? 0)) return { r: 'none' }
+      Object.assign(r, { nonok: 0, refills: [], op: null, halt: null, floor: now })
       return { r: 'ok' }
-    case 'adopt': {
-      if (o.import && r.rev === 0) {
-        for (const at of o.import.stamps ?? []) r.sends.push({ id: `old-${at}`, kind: 'continue', at, day: 0, open: 0 })
-        if (o.import.halt) pause(r, { reason: o.import.halt.reason }, o)
+    case 'turn': {
+      if (o.calls !== undefined || o.note) {
+        r.turn ??= { kind: 'other', why: null, calls: null, note: 0 }
+        if (o.calls !== undefined) r.turn.calls = o.calls
+        if (o.note) r.turn.note = 1
+        return { r: 'ok' }
       }
-      const old = r.owner
-      const reload = old !== null && same(old, me)
-      if (old && !mine && !reload && !o.take && o.alive(old)) return { r: 'other' }
-      let turn = 0
-      const dialogs = new Set<string>()
-      for (const [l, x] of Object.entries(r.open)) {
-        if (!same({ load: l, ...x }, me)) continue
-        turn ||= x.turn
-        for (const y of x.dialogs) dialogs.add(y)
-        if (l !== me.load) delete r.open[l]
-      }
-      const open: Open = { turn: turn ? 1 : 0, dialogs: [...dialogs].sort() }
-      opened(r, me, open, now)
-      if (mine) return { r: 'mine', open }
-      if (op || r.halt) r.owner = me
-      if (op && !reload && o.take && op.state === 'pending' && now - Math.max(op.due, op.seen) > HR && !(old && o.alive(old))) {
-        r.op = null
-        if (r.halt) ended(r)
-        return { r: 'old' }
-      }
-      return { r: 'ok', open }
-    }
-    case 'turn':
-      if (op || r.halt) r.owner = me
-      if (op && op.state !== 'sending') {
+      r.turn = { kind: o.kind as Turn['kind'], why: o.why ?? null, calls: null, note: 0 }
+      const last = r.refills[r.refills.length - 1]
+      if (last && last.refilled === null) last.turns++
+      if (op && (o.kind === 'person' || o.kind === 'other') && op.state !== 'sending') {
         if (op.kind !== 'resume') r.op = null
         else waiting(op)
       }
-      opened(r, me, o.open, now)
-      return { r: 'ok' }
-    case 'open':
-      opened(r, me, o.open, now)
-      if (op && mine && o.left !== undefined) op.left = o.left
-      return { r: 'ok' }
+      return { r: 'ok', ...more }
+    }
     case 'seen':
-      if (!mine || !op || op.id !== o.id) return { r: 'stale' }
+      if (!op || !it) return { r: 'stale', ...more }
       op.seen = now
-      return { r: 'ok' }
-    case 'compacted':
-      if (!op || op.id !== o.id || op.state !== 'pending') return { r: 'stale' }
-      if (op.due > now) op.due = op.seen = now
-      return { r: 'ok' }
+      return { r: 'ok', ...more }
     case 'settle':
-      if (!mine || !op || op.id !== o.id || op.state !== 'pending') return { r: 'stale' }
+      if (!op || op.state !== 'pending' || !(it || (o.early && op.early))) return { r: 'stale' }
       r.op = null
       if (op.kind === 'resume') ended(r)
       return { r: 'ok' }
     case 'pend':
       if (o.gen !== r.gen) return { r: 'stale' }
       if (r.halt) return { r: 'halted' }
-      if (op && (op.state !== 'pending' || !mine || (o.early && op.id !== o.id))) return { r: 'taken' }
-      if (!o.early && room(r, now, o.max) > now) return pause(r, { reason: 'cap', left: o.left }, o)
-      r.op = newOp(r, o, { kind: o.kind as Op['kind'], id: o.id, after: o.after, due: o.due ?? 0 })
-      r.owner = me
-      opened(r, me, o.open, now)
+      if ((op && (op.state !== 'pending' || (o.early && !op.early && !it))) || booked(r, o.id)) return { r: 'taken' }
+      if (!o.early && !lostHour(r, now) && room(r, now, o.max) > now) return pause(r, { reason: 'cap', left: o.left }, o)
+      r.op = newOp(r, o, { kind: o.kind as Op['kind'], id: o.id, after: o.after, due: o.due ?? 0, left: o.left, early: o.early, asks: o.asks })
       return { r: 'ok' }
     case 'reserve': {
-      if (o.gen !== r.gen) return { r: 'stale' }
-      if (r.sends.some(x => x.id === o.id)) return { r: 'taken' }
-      const it = op !== null && op.id === o.id
-      if (op && op.state !== 'pending' && !(by && op.state === 'reserved')) return { r: 'taken' }
-      if (it ? !mine : o.kind === 'resume') return { r: 'stale' }
+      if (o.gen !== r.gen) return { r: 'stale', ...more }
+      if (booked(r, o.id) || (op && op.state !== 'pending' && !(it && op.state === 'reserved'))) return { r: 'taken', ...more }
+      if (!it && o.kind === 'resume') return { r: 'stale' }
       if (r.halt && !(it && op.kind === 'resume')) return { r: 'halted' }
-      if (op && !it && !mine) return { r: 'taken' }
       if (it && op.of && o.found(op.of)) {
         r.op = null
         if (op.kind === 'resume') ended(r)
@@ -923,6 +958,11 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       if (x.due > now) x.due = now
       const day = x.retry === 1 || x.kind === 'resume'
       if (day && days(r, now) >= WAITS.length) {
+        const later = due(r, now, o.max)
+        if (later !== undefined) {
+          x.due = x.seen = later
+          return { r: 'cap', due: later }
+        }
         r.op = null
         if (r.halt) r.halt.spent = 1
         return { r: 'spent' }
@@ -930,54 +970,40 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       const free = room(r, now, o.max)
       if (free > now) {
         if (x.kind === 'digest') return { r: 'cap', due: free }
-        if (day) {
+        if (day || lostHour(r, now)) {
+          r.op = x
           x.due = x.seen = free
           return { r: 'cap', due: free }
         }
         return pause(r, { reason: 'cap', left: x.left }, o)
       }
       r.op = x
-      r.owner = me
-      if (elsewhere(r, o)) return { r: 'open' }
-      Object.assign(x, { state: 'reserved', token: o.rnd, by: me, at: now })
+      if (elsewhere(r, me) || heldOne(r)) return { r: 'open' }
+      Object.assign(x, { state: 'reserved', token: o.rnd, by: me.load, at: now })
       return { r: 'ok', token: o.rnd }
     }
     case 'authorise':
       if (o.kind === 'handoff') {
         if (o.gen !== r.gen) return { r: 'stale' }
-        if ((op && op.state !== 'pending') || r.sends.some(x => x.id === o.id)) return { r: 'taken' }
-        if (elsewhere(r, o)) return { r: 'open' }
+        if ((op && op.state !== 'pending') || booked(r, o.id)) return { r: 'taken' }
+        if (elsewhere(r, me) || heldOne(r)) return { r: 'open' }
         r.sends.push({ id: o.id ?? '', kind: 'handoff', at: now, day: 0, open: 0 })
         return { r: 'ok' }
       }
-      if (!op || !by || !mine || op.state !== 'reserved' || op.token !== o.token || op.gen !== r.gen || o.gen !== r.gen) return { r: 'stale' }
-      if (elsewhere(r, o)) {
+      if (!op || !by || op.state !== 'reserved' || op.gen !== r.gen || o.gen !== r.gen) return { r: 'stale' }
+      if (elsewhere(r, me)) {
         waiting(op)
         return { r: 'open' }
       }
       Object.assign(op, { state: 'sending', at: now })
+      r.sends.push({ id: op.id, kind: op.kind, at: now, day: op.retry === 1 || op.kind === 'resume' ? 1 : 0, open: 1, by: me })
       return { r: 'ok' }
-    case 'sent': {
-      if (op && by && op.state === 'sending' && op.token === o.token) {
-        finish(r, o, o.at ?? now, o.failed === 1)
-        return { r: 'ok' }
-      }
-      const x = r.sends.find(y => y.open === 1 && y.id === o.id)
-      if (!x) return { r: 'stale' }
-      Object.assign(x, { at: o.at, open: 0 })
-      delete x.by
-      return { r: 'ok' }
-    }
-    case 'unsent': {
-      if (op && by && op.state !== 'pending' && op.token === o.token) {
-        if (o.drop && mine && op.kind !== 'resume') r.op = null
-        else waiting(op)
-        return { r: 'ok' }
-      }
-      const n = r.sends.length
+    case 'unsent':
+      if (!op || !by || op.state === 'pending') return { r: 'stale' }
       r.sends = r.sends.filter(x => !(x.open === 1 && x.id === o.id))
-      return { r: n > r.sends.length ? 'ok' : 'stale' }
-    }
+      if (o.drop && op.kind !== 'resume') r.op = null
+      else waiting(op)
+      return { r: 'ok' }
     case 'pause':
       return pause(r, { reason: o.reason ?? '', gen: o.gen, left: o.left }, o)
     case 'cycle':
@@ -986,9 +1012,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       r.halt.cycle = 1
       return { r: 'ok' }
     case 'evidence': {
-      const last = r.refills[r.refills.length - 1]
-      if (last && last.refilled === null && o.turns) last.turns += o.turns
-      if (o.noted !== undefined) r.noted = o.noted
+      if (o.noted && !r.noted) r.noted = now
       if (o.verdict !== undefined) {
         r.nonok = o.verdict ? 0 : r.nonok + 1
         if (r.nonok >= 2) return pause(r, { reason: '2-nonok', gen: o.gen }, o)
@@ -1008,41 +1032,135 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
   throw new Error('usage: unknown verb ' + verb)
 }
 
-function recover(r: Rec, o: AutoEnv): void {
-  const gone = (w: Who | null | undefined): boolean => !!w && w.load !== o.load && (same(w, o) || !o.alive(w))
-  for (const x of r.sends) {
-    if (x.open !== 1 || !gone(x.by)) continue
-    x.at = Math.max(x.at, o.found(x.id))
-    x.open = 0
-    delete x.by
+function seat(r: Rec, me: Who, now: number, leaves: boolean): Seat | undefined {
+  const p = r.procs.find(x => same(x, me))
+  if (p) {
+    if (p.load !== me.load && me.born < p.born) return undefined
+    return Object.assign(p, me)
   }
+  if (leaves) return undefined
+  const x: Seat = { ...me, at: now, opened: 0, turn: 0, dialogs: [], draft: 0 }
+  r.procs = [x, ...r.procs].slice(0, 12)
+  if (!r.actor && (r.rev === 0 || r.lost === now)) r.actor = me
+  return x
+}
+
+function interrupt(r: Rec, o: AutoEnv, me: Who, p: Seat | undefined, mine: boolean): Answer {
+  const at = o.at ?? 0
+  if (o.how === 'clear' || o.how === 'exit') {
+    r.procs = r.procs.filter(x => !same(x, me))
+    if (!r.actor || !same(r.actor, me) || me.born < r.actor.born) return { r: 'other' }
+    r.gen++
+    Object.assign(r, { op: null, actor: null, turn: null, halt: null, nonok: 0, refills: [], noted: 0 })
+    return { r: 'ok' }
+  }
+  const message = o.how === 'message'
+  if (r.acted > at && !mine) {
+    if (p && message) p.turn = 1
+    return { r: 'late' }
+  }
+  r.acted = Math.max(r.acted, at)
+  r.gen++
+  r.op = null
+  if (r.halt) r.halt.held = 1
+  if (p) {
+    if (!mine) r.turn = null
+    if (r.turn?.kind === 'handoff' && message) r.turn.kind = 'person'
+    r.actor = me
+    Object.assign(p, { turn: message ? 1 : 0, draft: message ? 0 : p.draft, at: o.now })
+  }
+  return { r: 'ok' }
+}
+
+function opened(r: Rec, o: AutoEnv, me: Who, p: Seat, mine: boolean): Answer {
+  const now = o.now
+  if (o.import && r.sends.length === 0 && !r.halt && mine) {
+    for (const at of o.import.stamps ?? []) r.sends.push({ id: `old-${at}`, kind: 'continue', at, day: 0, open: 0 })
+    if (o.import.halt) pause(r, { reason: o.import.halt.reason }, o)
+  }
+  if (p.opened) {
+    const is = { turn: p.turn, dialogs: p.dialogs, draft: p.draft }
+    if (!mine) return { r: 'other', there: is }
+    const more = recover(r, o)
+    owed(r, o)
+    return { r: 'mine', there: is, turn: r.turn, ...more }
+  }
+  p.opened = 1
+  const lives = !mine && r.actor !== null && o.alive(r.actor)
+  if (!mine) takes(r, me, false)
+  const more = recover(r, o)
   const op = r.op
-  if (!op || op.state === 'pending' || !gone(op.by)) return
-  if (op.state === 'reserved') waiting(op)
-  else if (o.max > 0) {
-    const at = o.found(op.id)
-    finish(r, o, Math.max(at, op.at ?? 0), at === 0)
+  if (!mine && !lives) {
+    if (now - r.noted > HR) r.noted = 0
+    if (op?.state === 'pending' && now - Math.max(op.due, op.seen) > HR) {
+      r.op = null
+      if (r.halt) ended(r)
+      return { r: 'old', ...more }
+    }
+  }
+  owed(r, o)
+  return { r: 'ok', ...more }
+}
+
+function takes(r: Rec, me: Who, answered: boolean): void {
+  r.gen++
+  Object.assign(r, { actor: me, turn: null })
+  const op = r.op
+  if (!op) return
+  if (answered && op.kind !== 'resume') r.op = null
+  else if (op.state !== 'sending') {
+    waiting(op)
+    op.gen = r.gen
   }
 }
 
-function finish(r: Rec, o: AutoEnv, at: number, failed: boolean): void {
-  const op = r.op as Op
-  r.sends.push({ id: op.id, kind: op.kind, at, day: op.retry === 1 || op.kind === 'resume' ? 1 : 0, open: 0 })
+function owed(r: Rec, o: AutoEnv): void {
+  if (!r.noted || r.noted <= r.acted || r.op || r.halt || r.turn || o.max <= 0) return
+  r.op = newOp(r, o, { kind: 'continue', after: 'handoff', due: room(r, o.now, o.max) })
+}
+
+function there(p: Seat, x: Open | undefined, now: number): void {
+  if (x) Object.assign(p, { turn: x.turn ? 1 : 0, dialogs: x.dialogs, draft: x.draft ? 1 : 0, at: now })
+}
+
+function booked(r: Rec, id: string | undefined): boolean {
+  return r.sends.some(x => x.id === id)
+}
+
+function recover(r: Rec, o: AutoEnv): Pick<Answer, 'in' | 'digest'> {
+  const inn: NonNullable<Answer['in']> = []
+  let digest: string | undefined
+  for (const x of r.sends.filter(y => y.open === 1 && y.by?.load !== o.load)) {
+    const by = x.by as Who
+    const at = o.found(x.id)
+    if (!at && (by.pid === '' ? o.now - x.at < DAY : same(by, o) || o.alive(by))) continue
+    const op = r.op
+    if (at) inn.push({ id: x.id, kind: x.kind, after: op?.id === x.id ? op.after : null })
+    else if (x.kind === 'digest') digest = x.id
+    settled(r, o, x, Math.max(at, x.at), !at)
+  }
+  const op = r.op
+  if (op?.kind === 'digest' && op.state !== 'sending' && op.by !== o.load) {
+    digest = op.id
+    r.op = null
+  } else if (op?.state === 'reserved' && op.by !== o.load) waiting(op)
+  return { ...(inn.length > 0 ? { in: inn } : {}), ...(digest !== undefined ? { digest } : {}) }
+}
+
+function settled(r: Rec, o: AutoEnv, x: Rec['sends'][number], at: number, not: boolean): void {
+  Object.assign(x, { at, open: 0 })
+  delete x.by
+  const op = r.op
+  if (!op || op.id !== x.id) return
   r.op = null
-  if (!failed) {
+  if (!not) {
     if (op.kind === 'resume') ended(r)
     return
   }
-  if (op.kind === 'digest') return
-  const at2 = due(r, o.now, o.max)
-  if (at2 !== undefined) r.op = newOp(r, o, { kind: op.kind, after: op.after, due: at2, left: op.left, retry: op.kind === 'continue', of: op.id })
+  if (op.kind === 'digest' || op.retry || (o.drop && op.kind !== 'resume')) return
+  const next = due(r, o.now, o.max)
+  if (next !== undefined) r.op = newOp(r, o, { kind: op.kind, after: op.after, due: next, left: op.left, retry: op.kind === 'continue', of: op.id })
   else if (r.halt) r.halt.spent = 1
-}
-
-function cancel(r: Rec): void {
-  const op = r.op
-  if (op?.state === 'sending') r.sends.push({ id: op.id, kind: op.kind, at: op.at ?? 0, day: op.retry === 1 || op.kind === 'resume' ? 1 : 0, open: 1, by: op.by as Who })
-  r.op = null
 }
 
 function pause(r: Rec, a: { reason: string; gen?: number | undefined; left?: string | null | undefined }, o: AutoEnv): Answer {
@@ -1052,11 +1170,10 @@ function pause(r: Rec, a: { reason: string; gen?: number | undefined; left?: str
     h.reason = a.reason as Halt['reason']
     return { r: 'graver' }
   }
-  cancel(r)
+  r.op = null
   const held = o.max <= 0 || (a.gen !== undefined && a.gen !== r.gen)
   const at = due(r, o.now, o.max)
   r.halt = { reason: a.reason as Halt['reason'], since: o.now, spent: at !== undefined ? 0 : 1, held: held ? 1 : 0, cycle: 0 }
-  r.owner = { load: o.load, pid: o.pid, start: o.start }
   if (at !== undefined && !held) r.op = newOp(r, o, { kind: 'resume', after: 'pause', due: at, left: a.left })
   return { r: 'paused', due: held ? null : at ?? null }
 }
@@ -1071,10 +1188,11 @@ function looped(r: Rec): boolean {
   return r.refills.length >= 2 && r.refills.slice(-2).every(x => x.refilled === 1)
 }
 
-function newOp(r: Rec, o: AutoEnv, a: { kind: Op['kind']; id?: string | undefined; after?: string | null | undefined; due: number; left?: string | null | undefined; retry?: boolean; of?: string }): Op {
+type NewOp = { kind: Op['kind']; id?: string | undefined; after?: string | null | undefined; due: number; left?: string | null | undefined; retry?: boolean; of?: string; early?: number | undefined; asks?: number | undefined }
+function newOp(r: Rec, o: AutoEnv, a: NewOp): Op {
   return {
     id: a.id ?? (a.kind === 'resume' ? 'p-' : 'a-') + o.rnd, kind: a.kind, after: a.after ?? null, gen: r.gen, state: 'pending', due: a.due, seen: a.due,
-    left: a.left ?? null, retry: a.retry ? 1 : 0, of: a.of ?? null, token: null, by: null, at: null,
+    left: a.left ?? null, retry: a.retry ? 1 : 0, of: a.of ?? null, early: a.early ? 1 : 0, asks: a.asks ?? 0, token: null, by: null, at: null,
   }
 }
 
@@ -1082,39 +1200,42 @@ function waiting(op: Op): void {
   Object.assign(op, { state: 'pending', token: null, by: null, at: null })
 }
 
+function lostHour(r: Rec, now: number): boolean {
+  return r.lost > 0 && now - r.lost < HR && r.floor < r.lost
+}
+
+function lostDay(r: Rec, now: number): boolean {
+  return r.lost > 0 && now - r.lost < DAY
+}
+
 function days(r: Rec, now: number): number {
-  return r.sends.filter(x => x.day === 1 && (x.open === 1 || now - x.at < 24 * HR)).length
+  return lostDay(r, now) ? WAITS.length : r.sends.filter(x => x.day === 1 && (x.open === 1 || now - x.at < DAY)).length
 }
 
 function room(r: Rec, now: number, max: number): number {
+  if (lostHour(r, now)) return r.lost + HR
   const at = r.sends.filter(x => x.kind !== 'handoff' && (x.open === 1 || (x.at > r.floor && now - x.at < HR))).map(x => (x.open === 1 ? now : x.at)).sort((x, y) => x - y)
   if (at.length < max) return now
   return (max > 0 ? (at[at.length - max] ?? now) : now) + HR
 }
 
 function due(r: Rec, now: number, max: number): number | undefined {
+  const free = room(r, now, max)
+  if (lostDay(r, now)) return Math.max(r.lost + DAY, free)
   const wait = WAITS[days(r, now)]
-  return wait === undefined ? undefined : Math.max(now + wait, room(r, now, max))
+  return wait === undefined ? undefined : Math.max(now + wait, free)
 }
 
 function same(x: Who, y: Who): boolean {
-  return x.pid !== '' && x.pid === y.pid && x.start === y.start
+  return x.pid === '' ? x.load === y.load : x.pid === y.pid && x.start === y.start
 }
 
-function opened(r: Rec, me: Who, x: Open | undefined, at: number): void {
-  if (!x) return
-  if (x.turn || x.dialogs.length > 0) r.open[me.load] = { pid: me.pid, start: me.start, turn: x.turn ? 1 : 0, dialogs: x.dialogs, at }
-  else delete r.open[me.load]
+function heldOne(r: Rec): boolean {
+  return r.sends.some(x => x.open === 1 && x.at > r.acted)
 }
 
-function elsewhere(r: Rec, o: AutoEnv): number {
-  let n = 0
-  for (const [l, x] of Object.entries(r.open)) {
-    if (l === o.load) continue
-    if (o.now - x.at < 0.5 * HR && !same({ load: l, ...x }, o) && o.alive({ load: l, ...x })) n++
-    else delete r.open[l]
-  }
-  return n
+function elsewhere(r: Rec, me: Who): boolean {
+  return r.procs.some(x => !same(x, me) && (x.turn === 1 || x.draft === 1 || x.dialogs.length > 0))
 }
 
 /** A store value as `$.store` keeps it: `JSON.parse(JSON.stringify(value))`. */

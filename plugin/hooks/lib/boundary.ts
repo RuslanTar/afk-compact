@@ -5,12 +5,13 @@
 // and its after-step runs in our own hook (`onOwnCompact`), which that command does reach.
 import type { SessionCompactInput, SessionCompactResult } from 'claude-code'
 import type { Deps, OwnCompact } from './deps'
+import type { Effective } from './config'
 import type { ResumePref } from './compact'
 import { afterStep, cacheRows, dispatchExists, guarded, mainText, stepFailedLine, writeDispatch } from './compact'
 import { effective } from './config'
-import { autoContinue, countCompaction, dropEarly, lastCycleEnd, newContinue, pendEarly, setNoted, thrashCheck } from './cont'
+import { autoContinue, countCompaction, dropEarly, lastCycleEnd, newContinue, pendEarly, thrashCheck } from './cont'
 import { armDigest } from './digest'
-import type { HandoffTurn } from './handoff-turn'
+import type { HaltReason, HandoffTurn } from './handoff-turn'
 import { compactsAfter, endHandoffTurn, haltWins, isHalt, openAndSubmit, planHandoff, planPrecompact, skipped } from './handoff-turn'
 import type { Checkpoint } from './helper'
 import { checkpoint, prevCopy } from './helper'
@@ -24,8 +25,8 @@ import { askLine, headingAsks, turnQuestion } from './question'
 import type { Auto, ContAfter, Since } from './gate'
 import { sinceNow, still } from './gate'
 import { drawNonce, randomHex } from './nonce'
-import { CONT_IDLE_CALLS, PAUSE_TICK_MS, holdContinue, tellOpen } from './pause'
-import { look } from './record'
+import { CONT_IDLE_CALLS, PAUSE_TICK_MS, holdContinue, tellDone, tellOpen } from './pause'
+import { look, passive, step } from './record'
 import { armOwed, settleOwed, undeliveredCheck } from './resume'
 import { restartMoment } from './restart'
 import { shadowPrepM3, startShadow } from './shadow'
@@ -46,6 +47,8 @@ export type BoundaryOpts = {
   since?: Since
   /** A person typed into the handoff turn that just ended: they lead, so no continue follows. */
   led?: true
+  /** The turn before it was told that the plugin goes on with the work (the nudge's `[continue]`): without a compaction a continue comes all the same. */
+  told?: true
   /** The compaction after a handoff turn: also exempt from cooldown and the target check. */
   afterHandoff?: {
     ht: string
@@ -102,11 +105,15 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   if (t.reason !== 'answer') s.resumeAfter = false
   // A handoff turn's report is no question of the work's: what the turn before it asked still counts.
   const ht = s.handoffTurn?.phase === 'running' ? s.handoffTurn : undefined
-  if (!ht) {
+  // One that an earlier load of this process began (a reload): only its reason is known.
+  const { was } = s.auto
+  if (!ht && was === undefined) {
     s.auto.asks = s.lastTurnAsksUser
     s.auto.asksHead = headingAsks(t.answer)
   }
   s.auto.dialogs.delete('main')
+  s.auto.calls.delete('main')
+  s.auto.restoredTurn = false
   const since = t.since
   const led = ht?.interjected === true
   const idleCont = s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS
@@ -123,43 +130,75 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   // A pause outlasts a turn no person started; their Esc in one ends its pending resume.
   await look(d, sid)
   await t.told
-  await tellOpen(d, true)
-  // This turn had a result that a handoff turn only noted in view: it is acted on.
-  if (!ht && s.auto.noted && t.reason === 'answer') {
-    await setNoted(d, sid, false)
-  }
+  await tellDone(d, sid, t.reason === 'answer', ht !== undefined ? !led : was !== undefined)
   await undeliveredCheck(d, sid)
   const end = await endHandoffTurn(d, sid, t.reason, t.answer)
+  const nudged = s.lastCycle
+  s.lastCycle = null
+  // The person used another process last: that one goes on with the work.
+  if (passive(s)) return
   if (end.kind === 'done') {
     if (end.goOn !== undefined) await goOn(d, sid, end.goOn, since)
+    else await dropStandIn(d, sid)
     return
   }
   if (end.kind === 'compact') {
     schedule(d, 500, { exemptHalt: end.exemptHalt, since, afterHandoff: { ht: end.ht, path: end.path, reported: end.reported, stats: end.stats, seq } })
     return
   }
-  const nudged = s.lastCycle
-  s.lastCycle = null
+  if (was !== undefined && !(led && ht !== undefined)) {
+    // Its report is in its folder; the compaction that follows it writes the whole form.
+    if (t.reason === 'answer' && was === 'precompact') schedule(d, 500, { since, told: true })
+    else if (t.reason === 'answer' && s.auto.noted) await goOn(d, sid, 'handoff', since)
+    return
+  }
+  // Told that the plugin goes on with the work (the nudge of a cycle that is not the last one).
+  const told = s.resumeAfter && nudged === null
+  const next = await turnEnds(d, sid, t, { nudged, told, led, idleCont, ownCompactTurn })
+  if (!told || next === 'set') return
+  if (next === 'none' || TASK_DONE.test(t.answer)) return dropStandIn(d, sid)
+  // No compaction follows, or Claude Code compacted by itself inside the turn: the work goes on all the same.
+  await goOn(d, sid, s.compactedInTurn === s.turnSeq ? 'native' : 'handoff', since)
+}
+
+/** The closing block the nudge asks for says that nothing is left (gsd.pm `_kill` reads it alike). */
+const TASK_DONE = /(?:^|\n)[ \t>*_-]*Checkpoint:[^\n]*?(?:\n[ \t>*_-]*)?\bStep 1:[ \t*_]*none\b[^\w\n]{0,8}task done/
+
+/** What stood in the record for the work after this turn (autorec.pm `done`) is not due after all. */
+async function dropStandIn(d: Deps, sid: string): Promise<void> {
+  const { op } = d.state.auto.rec
+  if (op?.early === 1 && op.state === 'pending') await step(d, sid, 'settle', () => ({ id: op.id, early: 1 }))
+}
+
+type Ended = { nudged: HaltReason | null; told: boolean; led: boolean; idleCont: boolean; ownCompactTurn: boolean }
+
+/**
+ * What the end of a turn that was no handoff turn leads to: `set`, a compaction or a handoff turn is on
+ * its way; `none`, nothing follows; `goes-on`, no compaction comes, so a turn that was told that the
+ * work goes on gets its continue without one.
+ */
+async function turnEnds(d: Deps, sid: string, t: TurnEnd, { nudged, told, led, idleCont, ownCompactTurn }: Ended): Promise<'set' | 'none' | 'goes-on'> {
+  const s = d.state
+  const { since } = t
   // A headless session with no `/compact` path left: no plugin compaction (Claude Code rejects
   // the call there). With the path, no nudge came, so `last` is null: no handoff turn below.
   // Nor at the end of the turn our own `/compact` ran in: never a repeat without a prompt.
-  if (pluginCompactOff(s) || ownCompactTurn) return
-  const eff = await effective(d, sid)
-  if (eff.disabled) return
-  if (t.reason !== 'answer') return
+  if (pluginCompactOff(s) || ownCompactTurn || t.reason !== 'answer') return 'none'
+  const eff: Effective = await effective(d, sid)
+  if (eff.disabled) return 'goes-on'
   let tokens: number | undefined
   try {
     tokens = (await d.usage()).tokens
   } catch {
     tokens = undefined
   }
-  if (tokens === undefined) return
+  if (tokens === undefined) return 'goes-on'
   // A continue's turn that did no work starts no compaction, on any path below, nor a pause for the
   // context it found full: each would only bring the next continue (the nudge and the idle
   // compaction keep the same rule).
   if (idleCont) {
     if (tokens >= eff.target) await log(d, sid, 'skip', { why: 'idle-continue' })
-    return
+    return 'none'
   }
   await thrashCheck(d, sid, tokens >= eff.target)
   // A thrash halt found just now outranks the cap or continue-off the nudge saw.
@@ -169,30 +208,30 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
     // A last cycle: no continue; its handoff turn comes before the compaction.
     if (!(await lastCycleEnd(d, sid, last))) {
       if (tokens >= eff.target) await log(d, sid, 'skip', { why: 'halt' })
-      return
+      return 'none'
     }
     const h = await planHandoff(d, sid, last, eff, tokens)
     if (h) {
       startHandoffTimer(d, sid, h, since)
-      return
+      return 'set'
     }
     exemptHalt = compactsAfter(last)
   }
-  if (tokens < eff.target) return
+  if (tokens < eff.target) return 'goes-on'
   if (s.askOpen > 0) {
     await log(d, sid, 'skip', { why: 'asks' })
-    return
+    return 'goes-on'
   }
   if (s.halt.active && !exemptHalt) {
     await log(d, sid, 'skip', { why: 'halt' })
-    return
+    return 'none'
   }
   const now = await d.now()
   if (s.lastPluginCompactAt !== undefined && now - s.lastPluginCompactAt < d.cfg.cooldown_ms) {
     await log(d, sid, 'skip', { why: 'cooldown' })
-    return
+    return 'goes-on'
   }
-  if (s.busy) return
+  if (s.busy) return 'set'
   // With `precompact_turn: model`, an eligible turn end that was not nudged gets its
   // pre-compaction handoff turn first; a skip leaves the normal compaction, as with `code`.
   // A headless session gets no pre-compaction turn: the plugin submits no model turn there.
@@ -200,13 +239,14 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
     const p = await planPrecompact(d, sid, eff, tokens)
     if (p) {
       startHandoffTimer(d, sid, p, since)
-      return
+      return 'set'
     }
   }
-  schedule(d, s.nudgedThisTurn || tokens >= eff.soft_max ? 500 : d.cfg.boundary_delay_ms, { exemptHalt, since, ...(led ? { led } : {}) })
+  schedule(d, s.nudgedThisTurn || tokens >= eff.soft_max ? 500 : d.cfg.boundary_delay_ms, { exemptHalt, since, ...(led ? { led: true as const } : {}), ...(told ? { told: true as const } : {}) })
+  return 'set'
 }
 
-/** The continue of a pre-compaction or pre-idle handoff turn that no plugin compaction follows, for session `sid` only. */
+/** The continue of a turn that no plugin compaction follows though the work was to go on after it, for session `sid` only. */
 async function goOn(d: Deps, sid: string, after: ContAfter, since: Since): Promise<void> {
   // In the record before its short delay, so a reload in between keeps it.
   if (d.cfg.max_auto_continues_per_hour > 0) await holdContinue(d, { ...newContinue(d.state, sid, 'h-' + randomHex(8), after), ...since }, (await d.now()) + 500)
@@ -222,9 +262,10 @@ function schedule(d: Deps, delay: number, opts: BoundaryOpts): void {
     s.inflight = (async () => {
       const sid = await d.sessionId()
       const r = await boundary(d, opts)
-      // The handoff turn stopped the work for a compaction that then failed: it goes on without one,
-      // unless a turn ran meanwhile (it went on, or a person leads).
-      if (opts.afterHandoff && !opts.exemptHalt && s.turnSeq === turns && (r.ran ? !r.ok : r.why === 'compacted')) await goOn(d, sid, r.ran ? 'handoff' : 'planned', since)
+      // The turn stopped the work for a compaction that then did not come: it goes on without one,
+      // unless a turn ran meanwhile (it went on, or a person leads), or a native one's end is waited for.
+      const goes = (opts.afterHandoff !== undefined || opts.told === true) && !opts.exemptHalt && !s.halt.active && s.turnSeq === turns
+      if (goes && (r.ran ? !r.ok : s.afterNative === undefined)) await goOn(d, sid, !r.ran && r.why === 'compacted' ? 'planned' : 'handoff', since)
     })().catch(() => undefined)
   })
 }
@@ -355,7 +396,7 @@ export async function compactRejected(d: Deps, sid: string, nonce: string, err: 
 }
 
 /**
- * A person acted since the compaction was due: in this load (`since`), or in another one, which the
+ * A person acted since the compaction was due: in this load (`since`), or in another process, which the
  * record's generation tells (one that cannot be read tells nothing); or the session is another one now.
  * While they are leaving it (pause.ts `leaving`) the answer waits.
  */
@@ -371,7 +412,7 @@ async function personFirst(d: Deps, sid: string, since: Since): Promise<boolean>
   } catch {
     return true
   }
-  return now !== sid || !still(s, since) || s.auto.rec.gen !== s.auto.gen
+  return now !== sid || !still(s, since) || s.auto.rec.gen !== s.auto.gen || passive(s)
 }
 
 /** `nativeCheck` with its rows: `ran` (a native compaction ran since), `wait`, or undefined (go on). */
@@ -409,7 +450,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
   const since = opts.since ?? sinceNow(s)
   opts = { ...opts, since }
   if (pluginCompactOff(s)) return { ran: false, why: 'compact-off' }
-  if (s.busy || userFirst(s)) return { ran: false, why: 'busy' }
+  if (s.busy || userFirst(s) || passive(s)) return { ran: false, why: 'busy' }
   if (s.askOpen > 0) return { ran: false, why: 'asks-user' }
   if (s.halt.active && !opts.exemptHalt) return { ran: false, why: 'halted' }
   // No await before this check, so a native compaction's end cannot slip past unseen.
@@ -426,6 +467,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
   s.busy = true
   /** This compaction's continue, while the record holds it ahead of the compaction's end (`pendEarly`). */
   let early: Auto | undefined
+  let restarting = false
   try {
     let nonce: string
     let text: string
@@ -565,7 +607,6 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     if (s.resumeAfter) s.auto.next = { ...newContinue(s, sid, 'c-' + nonce, planned ? 'planned' : undefined), ...since, inline: true }
     // The restart moment, before the continue; an armed restart owns the
     // continue (it runs it once if the restart fails before the process ends).
-    let restarting = false
     await guarded(d, sid, 'restart', async () => {
       restarting = await restartMoment(d, sid, { cont: !idle })
     })
@@ -581,8 +622,9 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     await tellOpen(d, true)
     return { ran: true, ok: true }
   } finally {
-    // The compaction did not come about, or nothing goes on after it.
-    if (early !== undefined) await dropEarly(d, early).catch(() => undefined)
+    // The compaction did not come about, or nothing goes on after it. (One that a turn was told of is
+    // replaced by the continue that comes without a compaction, `schedule`.)
+    if (early !== undefined && (restarting || (opts.told !== true && ah === undefined))) await dropEarly(d, early).catch(() => undefined)
     s.busy = false
   }
 }

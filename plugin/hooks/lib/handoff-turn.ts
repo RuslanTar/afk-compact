@@ -19,10 +19,11 @@ import { drawNonce } from './nonce'
 import { clearHalt, setNoted } from './cont'
 import type { ContAfter, Since } from './gate'
 import { personAtWork, sinceNow, still } from './gate'
+import { CONT_IDLE_CALLS, tellOfTurn } from './pause'
 import { storeRuntime } from './resume'
 import { IDLE_MIN_TEXT, gapSeconds, limitFields, markIdlePublished, submitDropped } from './idle'
 import type { LimitNote, UsageFields } from './limits'
-import { HOUR_MS, step } from './record'
+import { HOUR_MS, passive, step } from './record'
 import { shadowPluginSide, shadowPrepM2, shadowPresent, shadowStartM2 } from './shadow'
 
 /** Why a cycle will not auto-continue (the `handoff-turn open --reason` values of a last cycle). */
@@ -343,10 +344,10 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
   if (await otherSession(opened)) return true
   // The prompt box last: what is typed while another answer is awaited counts.
   const draft = await d.promptDraft()
-  if (cancelled() || ok?.r === 'stale' || ok?.r === 'taken' || !still(s, since)) {
+  if (cancelled() || ok?.r === 'stale' || ok?.r === 'taken' || passive(s) || !still(s, since)) {
     await handoffTurnClose(d, sid, opened, 'cancelled')
     if (!cancelled()) {
-      // A person acted, in this load or in another one: nothing is written or compacted over them.
+      // A person acted, in this load or in another process: nothing is written or compacted over them.
       s.handoffTurn = undefined
       shadowPluginSide(d, h, 'cancelled')
       await skipped(d, sid, 'user-turn', opened, h.reason)
@@ -364,7 +365,7 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
   submitPending(s, text)
   s.handoffSubmitting = true
   try {
-    await d.submit(text)
+    if (!(await d.submit(text))) throw new Error('refused')
   } catch {
     s.handoffSubmitting = false
     submitSettled(s)
@@ -461,7 +462,8 @@ function running(d: Deps): HandoffTurn | undefined {
 
 /** A main `tool.call` before `next(e)`: counted in the handoff turn and in a continue's turn, denied or not. */
 export function countCall(d: Deps): void {
-  if (d.state.auto.turn) d.state.auto.turn.calls++
+  const t = d.state.auto.turn
+  if (t && ++t.calls === CONT_IDLE_CALLS + 1) tellOfTurn(d, { calls: 4 })
   const h = running(d)
   if (h) h.calls++
 }
@@ -518,7 +520,7 @@ export async function onInterjection(d: Deps, sid: string, turnId: string): Prom
  */
 export async function onNoted(d: Deps, sid: string, turnId: string): Promise<void> {
   if (running(d)?.turnId !== turnId) return
-  await setNoted(d, sid, true)
+  await setNoted(d, sid)
 }
 
 /** What the end of the handoff turn leaves to do. */
