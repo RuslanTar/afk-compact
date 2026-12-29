@@ -113,7 +113,11 @@ sub of_actor {
 # subagent's with the main session's transcript and no agent id. The compaction under way always has an
 # open record, so rec is certain (sure 1) only while one actor alone has any; else it is the likeliest
 # one, and no proof of the scope. main: the main session's own record then, for when a boundary row proves it.
-sub open_native {
+sub open_native { my ($all, $who, %o) = @_; return open_record($all, $who, %o, native => 1) }
+
+# open_record(records oldest first, who, done, closed, native => 0|1) -> the same for a summary of the plugin's own
+# form that holds no marker of its own (native 0): its record is found by its actor too, and is as uncertain.
+sub open_record {
     my ($all, $who, %o) = @_;
     my (%past, %open, @found);
     for my $r (reverse @$all) {
@@ -126,7 +130,7 @@ sub open_native {
     }
     my $pick = sub {
         my ($r) = ((grep { ($_->{trigger} // '') ne 'precompute' } @_), @_);
-        return $r && is_native($r) ? $r : undef;
+        return $r && is_native($r) == ($o{native} ? 1 : 0) ? $r : undef;
     };
     return { rec => $pick->(@found), sure => (keys %open > 1 ? 0 : 1), main => $pick->(grep { !defined $_->{agent_id} } @found) };
 }

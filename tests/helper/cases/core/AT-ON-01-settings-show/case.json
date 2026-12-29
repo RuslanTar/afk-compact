@@ -20,7 +20,7 @@
               "settings.triggers.default": true, "settings.triggers.value": true, "settings.triggers.kind": "boolean",
               "settings.max_auto_continues_per_hour.default": 6, "settings.max_auto_continues_per_hour.min": 0,
               "settings.max_auto_continues_per_hour.max": 10, "settings.max_auto_continues_per_hour.kind": "number",
-              "settings.compact_target_tokens.min": 100000, "settings.compact_target_tokens.max": {"null": true},
+              "settings.compact_target_tokens.min": 120000, "settings.compact_target_tokens.max": {"null": true},
               "settings.cooldown_ms.tier": "advanced", "settings.cooldown_ms.section": "compaction",
               "settings.handoff_root.kind": "path", "settings.handoff_root.value": {"re": "/handoffs$"},
               "settings.disposable_root.kind": "path", "settings.disposable_root.default": "~/.local/state/$BRAND/disposable",

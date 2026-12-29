@@ -600,6 +600,13 @@ test('AT-P5-07: clamp diagnostics: raw negative values, min_window, triggers off
   expect(parseOptions({ native_window_tokens: 100000 }).notes.clamped).toEqual([])
   expect(minWindow({ ...DEFAULTS, handoff_turn: 'off' })).toBe(313000)
   expect(minWindow({ ...DEFAULTS, compact_target_tokens: 100000 })).toBe('never')
+  // a target below the smallest one counts as that, so it never turns the planned compaction off
+  for (const low of [1, 100000, 119999]) {
+    const p = parseOptions({ compact_target_tokens: low })
+    expect([p.compact_target_tokens, p.notes.clamped]).toEqual([120000, [{ key: 'compact_target_tokens', configured: low, effective: 120000 }]])
+    expect([clamp(p, 1000000).disabled, clamp(p, 1000000).target, clamp(p, 1000000).min_window]).toEqual([null, 120000, 329000])
+  }
+  expect(parseOptions({ compact_target_tokens: 120000 }).notes.clamped).toEqual([])
   expect(minWindow({ ...DEFAULTS, compact_soft_max_tokens: 170000 })).toBe('never')
   // min_window is the edge: enabled there, disabled one token below.
   expect([clamp(DEFAULTS, 329000).disabled, clamp(DEFAULTS, 328999).disabled]).toEqual([null, 'trigger-disabled-small-window'])

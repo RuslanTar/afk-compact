@@ -1,0 +1,261 @@
+{
+ "id": "OV-05",
+ "tz": "Etc/GMT-3",
+ "note": "As OV-04 with the pointer still there: main's own summary gets a file of its own beside it, with its text and its nonce.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "main record",
+   "now": "2026-10-21T14:01:05+03:00",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd35a001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "auto",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the subagent ends, no marker, no record, unnamed",
+   "now": "2026-10-21T14:01:30+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\nSUB-SUMMARY\n\n3. Files and Code Sections:\n   - retry.rb\n\n4. Errors and fixes:\n   - none\n\n5. Problem Solving:\n   - fixed\n\n6. All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n</summary>"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "a turn ends",
+   "now": "2026-10-21T14:01:45+03:00",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/subagents/*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$"
+      ],
+      "frontmatter": {
+       "nonce": "cd35a001"
+      }
+     }
+    ]
+   },
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID/subagents/agent-a5c0ffee0a1b2c3d4.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:01:32+03:00",
+        "uuid": "b-sub"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "main ends, its own summary",
+   "now": "2026-10-21T14:02:00+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪{{plugin}} v1 n=cd35a001 s=main⟫\n## Resume here\nStatus: working\nStep 1: MAIN-OWN\n⟪/{{plugin}} n=cd35a001⟫\n</summary>"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "main's after-step",
+   "now": "2026-10-21T14:02:02+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/cd35a001.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n⟪{{plugin}} v1 n=cd35a001 s=main⟫\n## Resume here\nStatus: working\nStep 1: MAIN-OWN\n⟪/{{plugin}} n=cd35a001⟫\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cd35a001",
+    "--from",
+    "$WATCH/$SID/pending/cd35a001.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl",
+    "--agent",
+    "a5c0ffee0a1b2c3d4"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "Stop",
+   "now": "2026-10-21T14:20:00+03:00",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/subagents/*.md",
+      "count": 1,
+      "has": [
+       "^summary_text: not saved$"
+      ]
+     },
+     {
+      "path": "$ROOT/work/general/compact/unattributed/*.md",
+      "count": 0
+     },
+     {
+      "path": "$ROOT/work/general/compact/*.md",
+      "count": 1,
+      "has": [
+       "MAIN-OWN"
+      ],
+      "frontmatter": {
+       "nonce": "cd35a001",
+       "actor": "main",
+       "verdict": "ok"
+      }
+     },
+     {
+      "path": "$WATCH/$SID/pending/*.md",
+      "count": 0
+     }
+    ]
+   },
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:01:28+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/proj/$SID/subagents/agent-a5c0ffee0a1b2c3d4.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:01:31+03:00",
+        "trigger": "auto",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -368,7 +368,8 @@ sub fallback_thresholds {
     my $native = $w - $K->{native_offset};
     my $gate = _min($s->{compact_soft_max_tokens}, $native - $reserve, _floor($K->{soft_ratio} * $w));
     my $tq = sub { _floor(($_[0] * $K->{target_num}) / $K->{target_den}) };
-    my $target = _min($s->{compact_target_tokens}, $native - $K->{target_room});
+    my $set = _max($s->{compact_target_tokens}, $K->{min_target});    # as config.ts reads a lower value
+    my $target = _min($set, $native - $K->{target_room});
     $target = _min($target, $s->{compact_soft_max_tokens}) if $s->{compact_soft_max_tokens} != $SOFT_DEFAULT;
     my $soft = _max($target, _min($s->{compact_soft_max_tokens}, $native - $K->{nudge_room}));
     # The smallest $gate that reaches min_target, then the smallest window giving it.
@@ -379,10 +380,10 @@ sub fallback_thresholds {
     my $w0 = _ceil($s0 / $K->{soft_ratio});
     $w0-- while $w0 > 0 && _floor($K->{soft_ratio} * ($w0 - 1)) >= $s0;
     $w0++ while _floor($K->{soft_ratio} * $w0) < $s0;
-    my $min_window = ($s->{compact_soft_max_tokens} >= $s0 && $s->{compact_target_tokens} >= $K->{min_target})
+    my $min_window = ($s->{compact_soft_max_tokens} >= $s0)
         ? _max($s0 + $K->{native_offset} + $reserve, $w0, $K->{window_floor}) : 'never';
     return { off => 1, why => 'trigger-disabled-small-window', window => $w, min_window => $min_window,
-             soft_max_raw => $soft, target_raw => $target } if _min($s->{compact_target_tokens}, $tq->($gate)) < $K->{min_target};
+             soft_max_raw => $soft, target_raw => $target } if _min($set, $tq->($gate)) < $K->{min_target};
     return { target => $target, soft_max => $soft, window => $w, native => $native, min_window => $min_window };
 }
 

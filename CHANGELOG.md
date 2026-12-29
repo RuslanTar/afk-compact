@@ -31,6 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - The smallest window that `/afk-compact:status` names now goes by the compaction point Claude Code reports; it could say that a window of 400,000 is below 329,000.
 - With `handoff_turn` off, the settings list and the report now mark a compaction target or nudge point that a `native_window_tokens` between 313,000 and 329,000 holds back.
 - After you delete a saved copy, a later summary that repeats its marker no longer stays as raw text in the plugin's `pending` folder; it is saved as a pointer.
+- When the main session and a subagent compact at the same time and one summary has no marker, the other's own summary is no longer marked `stale` and filed under `unattributed/`. Each summary keeps its own file.
+- A `compact_target_tokens` below 120,000 no longer turns the planned compaction off: it counts as 120,000, which is now the minimum the setting names. When `compact_soft_max_tokens` is too low, `/afk-compact:status` names the smallest value that works.
 - The alert about fabricated check times no longer reports a time that the plugin's helper printed in the session, also when the summary leaves out the date or the zone. Any other time still raises it.
 - A check mark with no time in it, as in `[verified by hand]`, no longer counts as a fabricated check time. The report counts such marks on a line of their own.
 

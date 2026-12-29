@@ -87,6 +87,45 @@ sub holds {
     return defined $nonce && ($fm->{nonce} // '') eq $nonce ? 1 : 0;
 }
 
+# others(copy, scan, nonce or undef) -> 1 when that file, of this nonce, is another compaction's: it has another text
+# and not the nonce's marker, so it was put under the nonce by its time or its actor. A marker decides over
+# both; between two texts without one the hooks do (one_hook), and else each gets a file. Not in Claude Code's
+# own form, where no summary has a marker and the record alone names a file.
+sub others {
+    my ($path, $s, $nonce) = @_;
+    return 0 if $s->{native} || !defined $path;
+    my ($have, $fm) = copy_sha($path);
+    return 0 if !defined $have || $have eq $s->{sha256} || ($fm->{verdict} // '') eq 'native';
+    if (is_pointer($fm)) {
+        my $n = $nonce // $fm->{nonce};
+        return defined $s->{nonce} && defined $n && $s->{nonce} eq $n || !one_hook($n, $fm) ? 1 : 0;
+    }
+    my (undef, $body) = frontmatter::read(util::read_file($path) // '');
+    my $n = defined $body ? detect::scan($body)->{nonce} : undef;
+    return defined $n && $n eq ($nonce // $fm->{nonce} // '') ? 0 : 1;
+}
+
+# one_hook(nonce, frontmatter of a file under it) -> 1 when the hook's summary and the after-step's of that nonce are of
+# one compaction, whatever their checksums (the installed text can end with a line the plugin does not know). An
+# after-step always comes after the PostCompact hook of its own compaction, so that is certain when one hook took its
+# summary for this nonce's with no other actor's record open (its meta: `deferred`, not `unsure`) and no other hook
+# that can be the nonce's ran from then until the after-step saved (the file's date when the mod wrote it, else now).
+sub one_hook {
+    my ($nonce, $fm) = @_;
+    my $sd = rc::sid_dir();
+    return 0 unless defined $sd && nonce::valid($nonce);
+    my @m;
+    for my $f (grep { /\.post\.json\z/ } util::list_dir("$sd/pending")) {
+        my $j = eval { jsonc::decode(util::read_file("$sd/pending/$f") // '') };
+        next unless ref $j eq 'HASH' && defined(my $e = util::parse_iso($j->{ts} // ''));
+        push @m, { e => $e, nonce => $j->{nonce}, took => !$j->{unsure} && !defined $j->{nonce} && ($j->{deferred} // '') eq $nonce ? 1 : 0 };
+    }
+    my @took = grep { $_->{took} } @m;
+    return 0 unless @took == 1;
+    my $till = ($fm->{writer} // '') eq 'mod' ? (util::parse_iso($fm->{date} // '') // return 0) + 1 : util::now();
+    return (grep { !$_->{took} && $_->{e} >= $took[0]{e} && $_->{e} <= $till && ($_->{nonce} // $nonce) eq $nonce } @m) ? 0 : 1;
+}
+
 # stub(scan) -> what stands in pending/ in place of a summary that is not ours: one JSON line of measured facts.
 # stub_scan(raw) -> the scan it stands for (`stub` 1, no lines and no text), or undef for a text. The mod's
 # after-step writes the same line with its `verdict` (compact.ts summaryStub).
@@ -764,6 +803,7 @@ sub save {
                 # Same id6 from another session or another nonce (6 hex of 8 can repeat)
                 # is a true collision, never "already saved": suffix -2, -3, ...
                 my $same = ($efm->{session_id} // '') eq $sid && ($efm->{nonce} // '') eq ($nonce // '');
+                if ($same && defined $nonce && others($existing, $s, $nonce)) { $cur = $id6 . '-' . ($try + 1); next }
                 if ($same && defined $esha && ($esha eq $s->{sha256} || ($ptr && defined $nonce))) {
                     return { kind => 'exists', path => $existing, match => 1, fm => $efm, sha => $esha };
                 }

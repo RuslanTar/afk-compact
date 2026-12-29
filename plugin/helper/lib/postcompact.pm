@@ -15,13 +15,15 @@ use utf8;
 # the same table as reconcile's windows (floor 120 s, tuned by reconcile's rule).
 our $LATE_WINDOW_S = 600;
 
-# _resolved(sid_dir, classic) -> (\%nonce_resolved, \%nonce_copy_rels): nonces this session
-# already compacted under, and the copies (paths under <root>) its copy rows name for each.
+# _resolved(sid_dir, classic) -> (\%nonce_resolved, \%nonce_copy_rels, \%nonce_marked): nonces this session
+# already compacted under, the copies (paths under <root>) its copy rows name for each, and those a saved
+# summary with a marker was filed under (its verdict row has the marker's line).
 sub _resolved {
     my ($sid_dir, $classic) = @_;
-    my (%r, %rel);
+    my (%r, %rel, %marked);
     for my $row (@{ rollup::rows($sid_dir) }) { $r{ $row->{nonce} } = 1 if defined $row->{nonce} && ($row->{join} // '') ne 'newest' }
-    for my $row (@{ rollup::stream_rows($classic, evs => [qw(copy copy_deferred)]) }) {
+    for my $row (@{ rollup::stream_rows($classic, evs => [qw(copy copy_deferred verdict)]) }) {
+        $marked{ $row->{nonce} } = 1 if ($row->{ev} // '') eq 'verdict' && defined $row->{nonce} && defined $row->{marker_line};
         next unless ($row->{ev} // '') =~ /^(copy|copy_deferred)$/ && defined $row->{nonce};
         next if ($row->{ev} eq 'copy') && ($row->{result} // '') =~ /^failed/;
         next if ($row->{why} // '') eq 'actor';    # the likeliest record, not a proven one: still open
@@ -29,7 +31,7 @@ sub _resolved {
         push @{ $rel{ $row->{nonce} } }, $row->{rel_path}
             if $row->{ev} eq 'copy' && defined $row->{rel_path} && !ref $row->{rel_path} && $row->{rel_path} ne '';
     }
-    return (\%r, \%rel);
+    return (\%r, \%rel, \%marked);
 }
 
 # Nonces of mod dispatches that will get no after-step: the mod logged the
@@ -77,9 +79,9 @@ sub _trigger {
 }
 
 # F2-2: does the summary repeat the marker of an earlier compaction of this
-# session? Yes when that marker's copy, or its unsaved stash, holds another body, and when a copy was
-# saved under it and is gone (the user deleted it; a row that only puts a summary down under the nonce
-# by its time does not count: this may be the marker's own). Such a summary is
+# session? Yes when that marker's copy, or its unsaved stash, holds another body, and when that copy is
+# gone (the user deleted it). Only a summary that had the marker itself counts (`marked`): one without a
+# marker is under the nonce by its time or its actor, and this may be the marker's own. Such a summary is
 # saved under a content name (h<sha5>), verdict stale, never lost.
 sub stale_marker {
     my (%a) = @_;
@@ -87,7 +89,7 @@ sub stale_marker {
     return 0 unless defined $mn;
     my $st = util::read_file("$sid_dir/pending/" . substr($mn, 0, 6) . '.post.md');
     if (defined $st) { my $x = copies::stub_scan($st); return ($x ? $x->{sha256} : sha::hex256(detect::scan($st)->{normalized})) ne $sha ? 1 : 0 }
-    return 0 unless $a{dispatch} && $a{resolved}{$mn};
+    return 0 unless $a{dispatch} && $a{resolved}{$mn} && ($a{marked} || {})->{$mn};
     # The earlier copy wherever it is (RR-S21-06): the bucket can change between two
     # compactions (a pin, a branch ticket, another cwd), so the copies this session's copy
     # rows name for the nonce come first, then the current bucket.
@@ -99,10 +101,9 @@ sub stale_marker {
     my %seen;
     for my $ex (grep { !$seen{$_}++ && -f $_ } @cand) {
         my ($esha, $efm) = copies::copy_sha($ex);
-        next unless defined $esha && ($efm->{session_id} // '') eq $sid && ($efm->{nonce} // '') eq $mn;
-        return $esha ne $sha ? 1 : 0;
+        return 0 if defined $esha && $esha eq $sha && ($efm->{session_id} // '') eq $sid && ($efm->{nonce} // '') eq $mn;
     }
-    return @{ ($a{copy_rels} || {})->{$mn} || [] } ? 1 : 0;
+    return 1;
 }
 
 # The boundary row of this compaction, when it is already written (S-21: usually not):
@@ -142,7 +143,7 @@ sub run {
     my $rec = defined $mn ? dispatch::read($watch, $sid, $mn) : undef;
     my @all = dispatch::all($watch, $sid);
     my $classic_path = rc::stream_path('classic');
-    my ($resolved, $copy_rels) = _resolved($sid_dir, $classic_path);
+    my ($resolved, $copy_rels, $marked) = _resolved($sid_dir, $classic_path);
     my $closed = _mod_closed();
 
     # A compaction that kept Claude Code's own form (dispatch tag native) is known by its record, never
@@ -166,9 +167,21 @@ sub run {
 
     # A stale marker counts as no marker for the name, the dispatch and the proof (F2-2).
     my $stale = stale_marker(nonce => $mn, sha => $s->{sha256}, sid => $sid, sid_dir => $sid_dir, cwd => $cwd,
-                             dispatch => $rec, resolved => $resolved, copy_rels => $copy_rels);
+                             dispatch => $rec, resolved => $resolved, copy_rels => $copy_rels, marked => $marked);
     my $emn = $stale || $unsure ? undef : $nrec ? $nrec->{nonce} : $mn;
     my $erec = $stale ? undef : $rec;
+
+    # A summary of the plugin's own form without a marker of its own is known by its record too: the newest
+    # open one of its actor. As above, that record is only the likeliest when more than one actor has an
+    # open one: then nothing is filed under its nonce unless a boundary row proves whose summary it is.
+    my $orec;
+    if (!$s->{native} && !defined $emn) {
+        my $who = $actor_of ? $actor_of->() : undef;
+        my @near = grep { ($_->{trigger} // '') ne 'precompute' && $_->{_epoch} >= $now - $LATE_WINDOW_S } @all;
+        my $o = dispatch::open_record(\@near, $who, done => $resolved, closed => $closed);
+        $orec = $o->{rec};
+        ($unsure, $nmain) = (1, $o->{main}) if $orec && !$o->{sure};
+    }
     my $id6 = copies::id6($emn, $s->{sha256});
 
     # 1. stash (0600, unique name), so reconcile can save if we die or defer: the text when it is ours, else a
@@ -182,8 +195,8 @@ sub run {
     # 2. dispatch lookup; time join only for seat/channel/trigger, never as scope proof
     my ($tjoin) = grep { ($_->{trigger} // '') ne 'precompute' && !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} }
                          && $_->{_epoch} >= $now - 120 && $_->{_epoch} <= $now + 5 } reverse @all;
-    $tjoin = undef if $s->{native};
-    my $drec = $erec // $tjoin // $nrec;
+    $tjoin = undef if $s->{native} || $unsure;
+    my $drec = $erec // $tjoin // $nrec // ($unsure ? $orec : undef);
     rc::note_dispatch($drec) if $drec;
     my $join = $unsure ? 'newest' : $nrec ? 'record' : $erec ? 'nonce' : $tjoin ? 'time' : undef;
 
@@ -198,7 +211,7 @@ sub run {
 
     # defer rule: no usable marker, and an unresolved mod-hook/mod-self
     # dispatch <= $LATE_WINDOW_S old that can still get its after-step. The newest open dispatch
-    # decides: a newer classic one (a PreCompact fallback) means this compaction is the
+    # of the summary's actor decides: a newer classic one (a PreCompact fallback) means this compaction is the
     # classic one; a dispatch the mod logged as rejected or skipped gets no after-step.
     # A native summary goes to the after-step of its open mod record, whatever that one's age (none
     # comes for a precomputed one: it is saved here, or by reconcile when its actor is not certain).
@@ -206,9 +219,7 @@ sub run {
     if ($s->{native}) {
         $deferred = $nrec if $nrec && dispatch::is_mod($nrec) && ($nrec->{trigger} // '') ne 'precompute';
     } elsif (!defined $emn) {
-        my ($open) = grep { ($_->{trigger} // '') ne 'precompute' && !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} }
-                            && $_->{_epoch} >= $now - $LATE_WINDOW_S } reverse @all;
-        $deferred = $open if $open && dispatch::is_mod($open);
+        $deferred = $orec if $orec && dispatch::is_mod($orec);
     }
     # Nothing proves the scope here -> no save and no sweep now; reconcile proves it
     # with P3 at the next Stop and saves (main, sub, or unattributed when still unknown).
