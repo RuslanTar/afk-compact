@@ -1628,3 +1628,40 @@ test('a menu holds the handoff prompt before a compaction across a reload, and i
   await s.advance(24 * HOUR)
   expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
 })
+
+test('a message arrives at every step of a nudged turn\'s end: the record hears of all that follows, and the next turn\'s continue comes', async () => {
+  for (let n = 0; n < 14; n++) {
+    const s = sim()
+    const a = await one(s)
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    await calls(s, a, 1)
+    void s.endTurn(a, 'Done with that step.', 410000)
+    for (let i = 0; i < n; i++) await s.step()
+    void s.prompt(a, 'also look at the log')
+    await s.settle()
+    await calls(s, a, 1)
+    void s.endTurn(a, 'Done with that step.', 410000)
+    await s.advance(5000)
+    expect([n, s.compacts.length, s.conts().length, s.broken]).toEqual([n, 1, 1, []])
+  }
+})
+
+for (const verb of ['turn', 'done', 'there'] as const) {
+  test(`the helper refuses a fact as malformed (${verb}): it is dropped with a row, and what comes behind it is told`, async () => {
+    const s = sim()
+    const a = await one(s)
+    let n = 0
+    s.fails = v => (v === verb && n++ === 0 ? 'malformed' : undefined)
+    if (verb === 'there') {
+      s.type(a, 'dra')
+      await s.settle()
+      s.type(a, '')
+    }
+    await turn(s, a, 60000)
+    await turn(s, a)
+    await s.advance(5000)
+    expect([n > 0, s.compacts.length, s.conts().length, s.broken]).toEqual([true, 1, 1, []])
+    expect(s.w.rowsOf('helper_missing').map(r => [r.stage, r.error_class])).toEqual([['auto', 'exit-64']])
+  })
+}

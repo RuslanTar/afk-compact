@@ -8,7 +8,7 @@
 // the timer.
 import type { Deps, LoadState } from './deps'
 import { COMPACT_LINE_DELAY_MS } from './compact'
-import { call } from './helper'
+import { call, failClass } from './helper'
 import { ensureIdent, helperMissing, log, sessionLine, stamp } from './log'
 import { randomHex } from './nonce'
 import { PAUSE_TICK_MS, arm, noteOpen } from './pause'
@@ -194,7 +194,7 @@ export function step(d: Deps, sid: string, verb: Verb, args: () => Record<string
   const run = a.steps.then(async () => {
     const fact = FACTS.includes(verb)
     if (fact) keep(a.untold, { sid, verb, args: args() })
-    let told: Reply | undefined
+    let told: Reply | 'malformed' | undefined
     for (let x = a.untold[0]; x !== undefined; x = a.untold[0]) {
       told = await ask(d, x.sid, x.verb, x.args.gen !== undefined && x.args.gen !== -1 && a.sid === x.sid ? { ...x.args, gen: a.gen } : x.args)
       if (told === undefined) {
@@ -205,16 +205,18 @@ export function step(d: Deps, sid: string, verb: Verb, args: () => Record<string
         return undefined
       }
       a.untold.shift()
+      // Asked again it would be refused again, and hold up all that comes behind it.
+      if (told === 'malformed') continue
       if (x.verb === 'interrupt' && a.sid === x.sid && told.r !== 'other') {
         a.gen = told.r === 'late' ? 0 : told.rec.gen
         a.own = x.args.at as number
       }
       if (told.r === 'took' && a.sid === x.sid) a.gen = told.rec.gen
     }
-    if (fact || verb === 'none') return told
+    if (fact || verb === 'none') return heard(told)
     // The generation of this load's work is not known yet (`genAsk`): any answer tells it first.
-    if (a.genAsk && a.sid === sid && args().gen !== undefined && (await ask(d, sid, 'seen', { id: 'none' })) === undefined) return undefined
-    return ask(d, sid, verb, args())
+    if (a.genAsk && a.sid === sid && args().gen !== undefined && heard(await ask(d, sid, 'seen', { id: 'none' })) === undefined) return undefined
+    return heard(await ask(d, sid, verb, args()))
   })
   a.steps = run.catch(() => undefined)
   return run
@@ -231,7 +233,14 @@ function keep(untold: Fact[], x: Fact): void {
   }
 }
 
-async function ask(d: Deps, sid: string, verb: Verb, args: Record<string, unknown>): Promise<Reply | undefined> {
+function heard(r: Reply | 'malformed' | undefined): Reply | undefined {
+  return r === 'malformed' ? undefined : r
+}
+
+/** The exit code of a call whose arguments the helper refuses (args.pm `main`): nothing was done. */
+const USAGE = 64
+
+async function ask(d: Deps, sid: string, verb: Verb, args: Record<string, unknown>): Promise<Reply | 'malformed' | undefined> {
   const s = d.state
   // By its process other loads tell whether this one still runs.
   await ensureIdent(d, sid)
@@ -241,6 +250,10 @@ async function ask(d: Deps, sid: string, verb: Verb, args: Record<string, unknow
   s.born ??= now
   const json = JSON.stringify({ ...whoAmI(s), now, max: sends(d) ? d.cfg.max_auto_continues_per_hour : 0, rnd: randomHex(8), ...args })
   const r = await call(d, ['auto', verb, '--sid', sid, '--dir', p.watch, '--json', json])
+  if (r.exitCode === USAGE) {
+    void log(d, sid, 'helper_missing', { stage: 'auto', error_class: failClass(r) }).catch(() => undefined)
+    return 'malformed'
+  }
   let reply: Reply | undefined
   try {
     const j = r.ok ? (JSON.parse(r.stdout.trim()) as Reply) : undefined

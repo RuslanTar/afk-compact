@@ -443,6 +443,38 @@ def script(steps, n):
         token = reply.get("token") or token
 
 
+# Arguments of each verb that the command takes, and what it needs of them; then every one with a value of
+# another form (REFUSED): the fake helper has to refuse the same ones.
+ARGS = {
+    "interrupt": {"how": "message", "at": 5}, "lift": {"at": 5}, "open": {"at": 5}, "there": {"there": {"turn": 0, "dialogs": [], "draft": 0}, "answered": 5},
+    "turn": {"kind": "person", "calls": 4, "note": 1}, "done": {"answer": 1, "gen": 0}, "seen": {"id": "a-1"},
+    "compacted": {"id": "a-1", "finished": 0, "free": 0, "user": 0}, "settle": {"id": "a-1", "early": 1},
+    "pend": {"id": "a-1", "kind": "continue", "gen": 0, "due": 5, "early": 1, "asks": 0}, "reserve": {"id": "a-1", "kind": "continue", "gen": 0},
+    "authorise": {"id": "a-1", "kind": "handoff", "gen": 0, "token": "t-1"}, "sent": {"id": "a-1", "at": 5, "refused": 1, "unsure": 0, "drop": 0},
+    "unsent": {"id": "a-1", "token": "t-1", "drop": 1}, "pause": {"reason": "cap", "gen": 0}, "cycle": {}, "evidence": {"verdict": 1, "target": 0, "noted": 1, "compacted": 1, "gen": 0},
+}
+BASE = {"load": "l-1", "pid": "1", "start": "s", "born": 1, "now": 10, "max": 6, "rnd": "0a0b0c0d"}
+
+
+def args_checked(launcher, tmp, env):
+    out, seen = [], set()
+    for verb, own in list(ARGS.items()) + [("none", {})]:
+        tries = [own] + [{k: v for k, v in own.items() if k != x} for x in own]
+        for k in list(own) + ([x for x in BASE if x not in ("pid", "start")] if verb == "interrupt" else []):
+            tries += [{**own, k: v} for v in (-1, 0, 2, 1.5, "", "7", "Not one", None, [], 10 ** 15)]
+        for t in tries:
+            text = json.dumps({**BASE, **t}, separators=(",", ":"))
+            if (verb, text) in seen:
+                continue
+            seen.add((verb, text))
+            r = subprocess.run([launcher, "auto", verb, "--sid", "%s-%d" % (SID[:-2], 90), "--dir", tmp + "/walks", "--json", text],
+                               env=env, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+            if r.returncode not in (0, 64):
+                sys.exit("helper-replies-gen: auto {} {} exits {}: {}".format(verb, text, r.returncode, r.stderr.decode()))
+            out.append([verb, text, r.returncode])
+    return out
+
+
 def walks(launcher, tmp, env):
     out, got = [], set()
     for w in range(WALKS + len(SCRIPTS)):
@@ -522,7 +554,7 @@ def record():
                     label, out, r.returncode, want))
             rows.append({"name": label, "argv": [portable(a, tmp, home, name, stage) for a in argv],
                          "exitCode": r.returncode, "stdout": portable(out, tmp, home, name, stage)})
-        steps = walks(launcher, tmp, env)
+        steps, checked = walks(launcher, tmp, env), args_checked(launcher, tmp, env)
         inputs = {"$TMP/summary.txt": text.split(name), "$TMP/summary-trailer.txt": trailer.split(name)}
         stdins = {lab: s[0].split(name) for lab, _a, *s in calls(tmp) if s and lab}
     finally:
@@ -530,10 +562,10 @@ def record():
     for r in rows:
         if r["name"] in stdins:
             r["stdin"] = stdins[r["name"]]
-    return render(rows, inputs, steps)
+    return render(rows, inputs, steps, checked)
 
 
-def render(rows, inputs, steps):
+def render(rows, inputs, steps, checked):
     return ("// GEN by tools/helper-replies-gen from real helper runs (BT-05). Do not edit; run the tool.\n"
             "// Strings are kept in parts split at the plugin name: join the parts with a name.\n"
             "// $PLUGIN stands for the plugin folder, $TMP for the run's temp dir and ~ for its HOME.\n\n"
@@ -548,7 +580,10 @@ def render(rows, inputs, steps):
             + json.dumps(rows, ensure_ascii=True, indent=1) + "\n\n"
             "/** `auto` steps on one record each: the verb, its --json, the reply. In this order, on one record a walk. (`transcript`: the id of a prompt that is in it from there on, and when it went in; `cut`: what the record's file holds then.) */\n"
             "export const AUTO_WALKS: readonly (readonly (readonly [string, string, string])[])[] = [\n"
-            + "".join(" [\n" + "".join("  " + json.dumps(s, ensure_ascii=True) + ",\n" for s in w) + " ],\n" for w in steps) + "]\n")
+            + "".join(" [\n" + "".join("  " + json.dumps(s, ensure_ascii=True) + ",\n" for s in w) + " ],\n" for w in steps) + "]\n\n"
+            "/** `auto` calls with arguments of every form: the verb, its --json, the exit code (64: refused as malformed). */\n"
+            "export const AUTO_ARGS: readonly (readonly [string, string, number])[] = [\n"
+            + "".join(" " + json.dumps(s, ensure_ascii=True) + ",\n" for s in checked) + "]\n")
 
 
 def main(argv):

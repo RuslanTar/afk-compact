@@ -650,6 +650,8 @@ export class World {
         return ok('CLAIMED\n')
       }
       case 'auto':
+        // As the real one: `usage: ...`, and nothing is done.
+        if (autoRefuses(args[0] ?? '', JSON.parse(flag('--json')))) return { exitCode: 64, stdout: '' }
         return this.autoVerb(args[0] ?? '', sid, JSON.parse(flag('--json')) as AutoArgs)
       case 'measure':
         return ok(this.measureBlock + '\n')
@@ -814,6 +816,26 @@ export type AutoArgs = Who & {
   token?: string; how?: string; import?: { stamps?: number[]; halt?: { reason: string } }; there?: Open; left?: string | null; drop?: number; refused?: number; unsure?: number
   answered?: number; runs?: number; turn?: string | null; led?: number; closes?: number; answer?: number; why?: string | null; calls?: number; note?: number; reason?: string; verdict?: number; compacted?: number; target?: number; noted?: number
   early?: number; asks?: number; finished?: number; free?: number; user?: number
+}
+/** cmd/auto.pl's look at a verb's arguments, before any step: true when it refuses them as malformed. */
+export function autoRefuses(verb: string, o: Record<string, unknown>): boolean {
+  const NEED: Record<string, string[]> = {
+    interrupt: ['how', 'at'], lift: ['at'], open: ['at'], there: [], turn: [], done: ['answer', 'gen'], seen: ['id'], compacted: ['id'], settle: ['id'], pend: ['id', 'kind', 'gen', 'due'],
+    reserve: ['id', 'kind', 'gen'], authorise: ['id', 'kind', 'gen'], sent: ['id', 'at'], unsent: ['id'], pause: ['reason'], cycle: [], evidence: [],
+  }
+  const NUMBERS = 'born gen due at verdict target noted compacted drop refused unsure early asks answer answered calls note finished free user'.split(' ')
+  const text = (x: unknown): string | undefined => (typeof x === 'string' || typeof x === 'number' ? String(x) : undefined)
+  const bad = (k: string, re: RegExp): boolean => !re.test(text(o[k]) ?? ' ')
+  const words: Record<string, RegExp> = verb === 'turn' ? { kind: /^(?:continue|handoff|person|other)$/ }
+    : { how: /^(?:message|esc|clear|exit)$/, kind: /^(?:continue|resume|digest|handoff)$/, reason: /^(?:2-nonok|thrash|cap)$/ }
+  const there = o.there as { dialogs?: unknown } | null | undefined
+  return NEED[verb] === undefined ||
+    ['now', 'max', ...NUMBERS.filter(k => k in o)].some(k => bad(k, k === 'gen' ? /^(?:-1|[0-9]{1,15})$/ : /^[0-9]{1,15}$/)) ||
+    ['load', 'rnd', ...['id', 'token'].filter(k => k in o)].some(k => bad(k, /^[a-z0-9-]{1,64}$/)) ||
+    (NEED[verb] ?? []).some(k => o[k] == null) ||
+    (verb === 'turn' && [o.kind, o.calls, o.note].every(x => x == null)) || (verb === 'there' && [o.there, o.answered].every(x => x == null)) ||
+    Object.entries(words).some(([k, re]) => o[k] != null && bad(k, re)) ||
+    (there != null && !(typeof there === 'object' && Array.isArray(there.dialogs)))
 }
 type AutoEnv = AutoArgs & { alive: (w: Who) => boolean; found: (id: string) => number }
 type Answer = Omit<AutoReply, 'rec'>

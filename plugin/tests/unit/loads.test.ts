@@ -139,8 +139,8 @@ export class Sim {
   submits = 0
   lastCall = ''
   readFails = false
-  /** The verbs of the record's helper that give no answer now: `none`, the step is not made; `mute`, it is. */
-  fails: (verb: string, load: Load) => 'none' | 'mute' | undefined = () => undefined
+  /** The verbs of the record's helper that give no answer now: `none`, the step is not made; `mute`, it is; `malformed`: refused by its usage. */
+  fails: (verb: string, load: Load) => 'none' | 'mute' | 'malformed' | undefined = () => undefined
   private turns = 0
 
   constructor() {
@@ -182,10 +182,12 @@ export class Sim {
       const auto = argv[1] === 'auto' ? (JSON.parse(flag('--json')) as { id?: string; kind?: string; at?: number }) : undefined
       for (const id of [auto?.id, argv[1] === 'handoff-turn' ? flag('--ht') : undefined]) if (id !== undefined) this.first(id, p, p.turnStart, p.turnEnd)
       const fails = auto === undefined ? undefined : this.fails(argv[2] ?? '', load)
-      const real = fails === 'none' ? undefined : this.w.helper(argv, init?.env ?? {}, init?.stdin)
+      const real = fails === 'none' || fails === 'malformed' ? undefined : this.w.helper(argv, init?.env ?? {}, init?.stdin)
       // (An answer given in another process goes on with the work by itself, also when nobody hears that it did.)
       if (fails === 'mute' && real !== undefined && real !== 'reject' && real.stdout.includes('"r":"took"')) this.owed.delete(flag('--sid'))
-      const r = real === undefined || fails === 'mute' ? { exitCode: 1, stdout: '' } : real
+      const r = real === undefined || fails === 'mute' ? { exitCode: fails === 'malformed' ? 64 : 1, stdout: '' } : real
+      // The plugin asks for nothing the real command refuses.
+      if (auto !== undefined && fails !== 'malformed' && r !== 'reject' && r.exitCode === 64) this.fail(`${p.name} called auto ${argv[2]} with arguments it refuses: ${flag('--json')}`)
       if (auto !== undefined) p.deaf[r === 'reject' || r.exitCode !== 0 ? 'add' : 'delete'](argv[2] ?? '')
       const seq = this.seq
       let allowed: Allowed | undefined

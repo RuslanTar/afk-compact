@@ -22,8 +22,9 @@ sub run {
     args::need($opt, qw(json));
     my $o = eval { jsonc::decode($opt->{json}) };
     die "usage: --json is one object\n" unless ref $o eq 'HASH';
+    # (gen -1: of no generation, since a person acted before the step was asked for.)
     for my $k (qw(now max), qw(born), grep { exists $o->{$_} } qw(gen due at verdict target noted compacted drop refused unsure early asks answer answered calls note finished free user)) {
-        die "usage: $k is a number\n" unless defined $o->{$k} && !ref $o->{$k} && $o->{$k} =~ /\A[0-9]{1,15}\z/;
+        die "usage: $k is a number\n" unless defined $o->{$k} && !ref $o->{$k} && $o->{$k} =~ ($k eq 'gen' ? qr/\A(?:-1|[0-9]{1,15})\z/ : qr/\A[0-9]{1,15}\z/);
         $o->{$k} = 0 + $o->{$k};
     }
     for my $k (qw(load rnd), grep { exists $o->{$_} } qw(id token)) {
