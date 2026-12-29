@@ -814,7 +814,7 @@ const WAITS = [900000, HR, 4 * HR]
 export type AutoArgs = Who & {
   now: number; max: number; rnd: string; id?: string; kind?: Op['kind'] | 'handoff' | 'person' | 'other'; gen?: number; after?: string | null; due?: number; at?: number
   token?: string; how?: string; import?: { stamps?: number[]; halt?: { reason: string } }; there?: Open; left?: string | null; drop?: number; refused?: number; unsure?: number
-  answered?: number; runs?: number; turn?: string | null; led?: number; closes?: number; answer?: number; why?: string | null; calls?: number; note?: number; reason?: string; verdict?: number; compacted?: number; target?: number; noted?: number
+  answered?: number; runs?: number; turn?: string | null; led?: number; queued?: number; closes?: number; answer?: number; why?: string | null; calls?: number; note?: number; reason?: string; verdict?: number; compacted?: number; target?: number; noted?: number
   early?: number; asks?: number; finished?: number; free?: number; user?: number
 }
 /** cmd/auto.pl's look at a verb's arguments, before any step: true when it refuses them as malformed. */
@@ -830,7 +830,7 @@ export function autoRefuses(verb: string, o: Record<string, unknown>): boolean {
     : { how: /^(?:message|esc|clear|exit)$/, kind: /^(?:continue|resume|digest|handoff)$/, reason: /^(?:2-nonok|thrash|cap)$/ }
   const there = o.there as { dialogs?: unknown } | null | undefined
   return NEED[verb] === undefined ||
-    ['now', 'max', ...NUMBERS.filter(k => k in o)].some(k => bad(k, k === 'gen' ? /^(?:-1|[0-9]{1,15})$/ : /^[0-9]{1,15}$/)) ||
+    ['now', 'max', 'born', ...NUMBERS.filter(k => k !== 'born' && k in o)].some(k => bad(k, k === 'gen' ? /^(?:-1|[0-9]{1,15})$/ : /^[0-9]{1,15}$/)) ||
     ['load', 'rnd', ...['id', 'token'].filter(k => k in o)].some(k => bad(k, /^[a-z0-9-]{1,64}$/)) ||
     (NEED[verb] ?? []).some(k => o[k] == null) ||
     (verb === 'turn' && [o.kind, o.calls, o.note].every(x => x == null)) || (verb === 'there' && [o.there, o.answered].every(x => x == null)) ||
@@ -951,7 +951,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
         if (o.note) t.note = 1
         return { r: 'ok' }
       }
-      r.turn = { kind: o.kind as Turn['kind'], why: o.why ?? null, calls: null, note: 0, id: o.turn ?? null, led: o.led ? 1 : 0 }
+      r.turn = { kind: o.kind as Turn['kind'], why: o.why ?? null, calls: null, note: 0, id: o.turn ?? null, led: o.led ? 1 : 0, queued: o.queued ? 1 : 0 }
       const last = r.refills[r.refills.length - 1]
       if (last && last.refilled === null) last.turns++
       if (op && (o.kind === 'person' || o.kind === 'other') && op.state !== 'sending') {
@@ -1121,7 +1121,7 @@ function interrupt(r: Rec, o: AutoEnv, me: Who, p: Seat | undefined, mine: boole
 }
 
 function runs(r: Rec): Turn {
-  return (r.turn ??= { kind: 'other', why: null, calls: null, note: 0, id: null, led: 0 })
+  return (r.turn ??= { kind: 'other', why: null, calls: null, note: 0, id: null, led: 0, queued: 0 })
 }
 
 function opened(r: Rec, o: AutoEnv, me: Who, p: Seat, mine: boolean): Answer {

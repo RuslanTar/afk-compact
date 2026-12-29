@@ -175,27 +175,30 @@ const BLOCK_RE = /(?:^|\n)[ \t>*_-]*Checkpoint:[^\n]*?(?:\n[ \t>*_-]*)?\bStep 1:
 const FIELD = '(?:(Dirty in)\\b[^\\n:]*|(In flight)[*_]*(?: ?\\([^)\\n]*\\))?|(Saved|Questions))[*_]*:'
 const FIELD_RE = new RegExp('^[ \\t>*_-]*' + FIELD)
 const INLINE_RE = new RegExp('\\s\\u00b7\\s+[*_]*' + FIELD)
-/** The rows that belong to each field: files, jobs by their ids (or a table of them), questions by theirs. */
-const ROW = '^[ \\t>|*_+\u2022-]*(?:\\d+[.)][ \\t]+)?[*_`]*'
-const FILES_RE = new RegExp(ROW + '(?:~?[\\w@.+-]*/|[\\w@+-]*\\.\\w)')
-const ROWS: Record<string, RegExp> = { 'Dirty in': FILES_RE, 'Saved': FILES_RE, 'In flight': new RegExp(ROW + '(?:B-\\d|\\d+ more\\b)|^[ \\t>]*\\|'), 'Questions': new RegExp(ROW + 'Q-\\d') }
+/** A row of a field, by its form alone: a list line, a table line, or the template's own `B-n …` and `+N more: …`. */
+const ROW_RE = /^[ \t>]*(?:(?:[-*+\u2022]|\d{1,3}[.)])[ \t]+\S|\||\+\d|B-\d)/
+/** The field's words for no rows. */
+const NO_ROWS_RE = /^[\s*_`]*(?:none|nothing listed|not listed)\b/i
 
 /**
  * The answer ends on the block the nudge asks for, and its Step 1 is work that can start: not `none`, and
- * held by no form a summary's steps are held by (lane.ts `laneLeft`). Behind it come its own fields and their rows only:
- * any other text, in whatever Markdown, is a word of its own (`Stopped as requested.`), so there is no block.
+ * held by no form a summary's steps are held by (lane.ts `laneLeft`). Behind Step 1 come its own fields only, each
+ * with its rows right below it; a field that says `none` has none. Blank lines may stand between fields. Any other
+ * text, in whatever Markdown, is a word of its own (`Stopped as requested.`), so there is no block.
  */
 function closesOnWork(answer: string): boolean {
   const m = [...answer.matchAll(BLOCK_RE)].pop()
   if (m === undefined) return false
-  const name = (x: RegExpMatchArray | null | undefined) => x?.[1] ?? x?.[2] ?? x?.[3]
-  const last = (l: string) => name([...l.matchAll(new RegExp(INLINE_RE, 'g'))].pop())
-  let field = last(' ' + (m[1] ?? ''))
-  for (const l of answer.slice((m.index ?? 0) + m[0].length).split('\n')) {
-    if (/^[\s`*_-]*$/.test(l)) continue
-    const next = name(FIELD_RE.exec(l))
-    if (next === undefined && (field === undefined || ROWS[field]?.test(l) !== true)) return false
-    if (next !== undefined) field = last(l) ?? next
+  /** Whether rows may follow this line: its last field, if it has one, names something or leaves it to them. */
+  const opens = (l: string, first = false): boolean | undefined => {
+    const f = [...l.matchAll(new RegExp(INLINE_RE, 'g'))].pop() ?? (first ? undefined : FIELD_RE.exec(l))
+    return f == null ? undefined : !NO_ROWS_RE.test(l.slice(f.index + f[0].length))
+  }
+  let rows = opens(' ' + (m[1] ?? ''), true) === true
+  for (const l of answer.slice((m.index ?? 0) + m[0].length).split('\n').slice(1)) {
+    if (/^[\s`*_-]*$/.test(l)) rows = false
+    else if (FIELD_RE.test(l)) rows = opens(l) === true
+    else if (!rows || !ROW_RE.test(l)) return false
   }
   const step = (m[1] ?? '').slice(0, INLINE_RE.exec(' ' + (m[1] ?? ''))?.index).trim()
   return !/^[\W_]*(?:none\b|$)/i.test(step) && laneLeft(`Status: working\nStep 1: ${step}\nGate: none\n## Next steps\n1. ${step} \u00b7 todo\n`, { nonok: false, driver: false }).free

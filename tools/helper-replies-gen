@@ -270,7 +270,7 @@ def walk(w):
         elif verb == "seen":
             o.update(id=i)
         elif verb == "turn":
-            o.update({"calls": 4} if last == "turn" and d.below(2) else {"note": 1} if last == "turn" else {"kind": d.pick(["continue", "handoff", "handoff", "person", "other"]), "why": d.pick([None, "precompact", "idle"]), "turn": "t%d" % n, "led": d.below(4) == 0 and 1 or 0})
+            o.update({"calls": 4} if last == "turn" and d.below(2) else {"note": 1} if last == "turn" else {"kind": d.pick(["continue", "handoff", "handoff", "person", "other"]), "why": d.pick([None, "precompact", "idle"]), "turn": "t%d" % n, "led": d.below(4) == 0 and 1 or 0, "queued": n % 5 == 0 and 1 or 0})
         elif verb == "done":
             o.update(there=is_open, answer=d.below(5) and 1, closes=d.below(2), led=d.below(4) == 0 and 1 or 0, gen=g, left=d.pick([None, "asks-user"]))
         elif verb == "there":
@@ -478,8 +478,10 @@ def args_checked(launcher, tmp, env):
         tries = [own] + [{k: v for k, v in own.items() if k != x} for x in own]
         for k in list(own) + ([x for x in BASE if x not in ("pid", "start")] if verb == "interrupt" else []):
             tries += [{**own, k: v} for v in (-1, 0, 2, 1.5, "", "7", "Not one", None, [], 10 ** 15)]
-        for t in tries:
-            text = json.dumps({**BASE, **t}, separators=(",", ":"))
+        # (And without each of what every call carries.)
+        for t in tries + ([{x: Ellipsis} for x in BASE] if verb == "interrupt" else []):
+            whole = {**BASE, **(own if Ellipsis in t.values() else {}), **t}
+            text = json.dumps({k: v for k, v in whole.items() if v is not Ellipsis}, separators=(",", ":"))
             if (verb, text) in seen:
                 continue
             seen.add((verb, text))

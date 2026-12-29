@@ -64,7 +64,7 @@ export type AutoState = {
   led: string | undefined
   /** A person's prompt opened the running main turn, and it made no tool call yet: it ends as one that is `led`. */
   bare: boolean
-  /** An earlier load was told of a message into the turn that ran then: a turn whose prompt this load knows nothing of is that message's. */
+  /** An earlier load was told of a message into the turn that ran then, or knew of one that still waited behind it: a turn whose prompt this load knows nothing of is that message's. */
   queued: boolean
   /** The operations given to Claude Code from here: none of them is ever taken back or sent again by this load. */
   handed: Set<string>
@@ -354,7 +354,8 @@ export async function tellOpen(d: Deps, withLeft = false, answered = false): Pro
 /** A main turn starts in the acting process (`turnId`). Not waited for: every later step comes after it. */
 export function tellTurn(d: Deps, sid: string, turnId: string, kind: 'continue' | 'handoff' | 'person' | 'other', why: string | null = null): void {
   if (passive(d.state) || (!sends(d) && d.state.auto.rec.rev === 0)) return
-  void step(d, sid, 'turn', () => ({ kind, why, turn: turnId, led: d.state.auto.led !== undefined ? 1 : 0 })).catch(() => undefined)
+  const queued = d.state.auto.queued || d.state.queuedKinds.some(x => isHuman(x.kind)) ? 1 : 0
+  void step(d, sid, 'turn', () => ({ kind, why, turn: turnId, led: d.state.auto.led !== undefined ? 1 : 0, queued })).catch(() => undefined)
 }
 
 /** What a new load has to know of the running turn: its fourth tool call, a person's first, or that it was told that the work goes on. */
@@ -580,7 +581,7 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
   const theirs = a.own === undefined ? there.turn === 1 : a.theirs
   // (A turn that starts here just now is the one of that message.)
   if (s.turnSeq === 0) a.theirs = theirs
-  if (turn?.led === 1 && turn.kind !== 'handoff') a.queued = true
+  if ((turn?.led === 1 && turn.kind !== 'handoff') || turn?.queued === 1) a.queued = true
   if (s.turnSeq === 0 && !s.mainTurnRunning && (theirs || turn !== undefined || there.dialogs.includes('main'))) {
     s.mainTurnRunning = true
     a.restoredTurn = true

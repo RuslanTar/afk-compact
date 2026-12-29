@@ -17,6 +17,9 @@ export const PUBLISHED = HOME + '/.claude/handoffs/r/LAB-42/2026-10-21_14-09-00_
 export const RECEIPT = 'Wrote handoff to: ' + PUBLISHED
 /** What the nudge asks a turn to close on, with work left. */
 export const BLOCK = 'Checkpoint: clean · Step 1: run `bin/test`'
+/** Its other fields; and whether an answer ends on that block, with nothing or just these behind it. */
+export const FIELDS = '\nDirty in /w/repo: none\nIn flight: nothing listed\nSaved: none\nQuestions: none'
+export const onBlock = (answer: string): boolean => answer.endsWith(BLOCK) || answer.endsWith(BLOCK + FIELDS)
 export const WORK = 'Status: working\nStep 1: `bin/test`\nGate: none\n## Next steps\n1. run `bin/test` · todo\n'
 
 type E = Record<string, unknown>
@@ -66,7 +69,7 @@ export type Proc = {
   tokens: number
   turn: Turn | undefined
   /** Prompts that wait for the running turn's end. */
-  queue: { text: string; own: boolean; theirs: boolean; started: () => void }[]
+  queue: { text: string; own: boolean; theirs: boolean; started: () => void; act?: Act | undefined }[]
   /** Agents with an open permission dialog: what answers it. */
   dialogs: Map<string, () => void>
   agents: Set<string>
@@ -495,9 +498,9 @@ export class Sim {
   }
 
   /** A prompt enters: its turn starts now, or after the running one. */
-  private enter(p: Proc, text: string, own: boolean, theirs = false): Promise<void> {
+  private enter(p: Proc, text: string, own: boolean, theirs = false, act?: Act): Promise<void> {
     return new Promise(started => {
-      if (p.turn) p.queue.push({ text, own, theirs, started })
+      if (p.turn) p.queue.push({ text, own, theirs, started, act })
       else this.begin(p, text, own, started, theirs)
     })
   }
@@ -556,7 +559,8 @@ export class Sim {
     if (p.turn) p.turn.bare &&= mine && rec.turn?.kind === 'person'
     p.turnStart = this.seq
     for (const x of p.queue) {
-      x.theirs &&= mine && rec.turn?.led === 1
+      // (The record hears of one with the message itself, or when the turn it waits behind starts.)
+      x.theirs &&= mine && x.act?.told !== undefined && (rec.turn?.led === 1 || rec.turn?.id === p.turn?.id)
       if (!x.theirs) this.typed.delete(x.text)
     }
     for (const x of p.dialogs.keys()) if (!told.some(y => y.dialogs.includes(x))) p.unseen.add(x)
@@ -605,8 +609,10 @@ export class Sim {
   async prompt(p: Proc, text: string, kind = 'composer', dropped = false, joins = false): Promise<void> {
     // Sent in the moment a conversation is left (or right before), it is told under the old one's id, but its turn runs in the next.
     const { sid, leaving } = p
+    let act: Act | undefined
     if (kind === 'composer') {
       this.act(p, 'message')
+      act = this.acts[this.acts.length - 1]
       p.draft = ''
       this.typed.add(text)
     }
@@ -616,7 +622,7 @@ export class Sim {
     const r = await this.raise(p, 'prompt.submit', { text, origin: { kind }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => (dropped ? { drop: 'refused' } : e))
     if (kind === 'composer' && r.drop === undefined && into && into === p.turn) into.theirs = true
     if (joins && into && into === p.turn) return
-    if (r.drop === undefined && p.alive) await this.enter(p, text, false, kind === 'composer' && !leaving && !p.leaving && p.sid === sid)
+    if (r.drop === undefined && p.alive) await this.enter(p, text, false, kind === 'composer' && !leaving && !p.leaving && p.sid === sid, act)
   }
 
   /** The running turn ends; what waited behind it starts next. */
@@ -627,14 +633,14 @@ export class Sim {
     p.tokens = tokens
     p.turn = undefined
     p.wrote = turn.own && !turn.text.includes('Continue from Step 1')
-    const led = (turn.joined === true || turn.bare || reason === 'aborted' || p.led) && !(reason === 'answer' && answer.includes(BLOCK))
+    const led = (turn.joined === true || turn.bare || reason === 'aborted' || p.led) && !(reason === 'answer' && onBlock(answer))
     const next = p.queue.shift()
     const { tools } = p
     const over = this.inLine(p, async () => {
       if (reason !== 'aborted') await Promise.race([tools, p.core.gone])
       if (reason === 'aborted') this.act(p, 'Esc')
       p.turnEnd = ++this.seq
-      p.led = led || (p.taken === true && !(reason === 'answer' && answer.includes(BLOCK)))
+      p.led = led || (p.taken === true && !(reason === 'answer' && onBlock(answer)))
       p.taken = false
       return this.raise(p, 'turn.complete', { answer, durationMs: 1000, isAborted: reason === 'aborted', turnId: turn.id, reason }, e => e)
     })
