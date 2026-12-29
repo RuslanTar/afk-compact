@@ -2047,6 +2047,8 @@ const LEFT_CASES: readonly LeftCase[] = [
   {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 \"push feature branches, once · not yet used\"\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
   {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-1 approval \"tag it\" — action tag · targets v1 · once · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
   {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" · targets feat/* · once · not yet used\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Approvals\nU-2 approval \"push feature branches\" — action push · targets feat/* · once · not yet used · used 14:05\n## Next steps\n1. push the branch under U-2 · waits: none · todo\n", "free": false},
   // White space of any kind, and numbers of more than four digits.
   {"gate": "no approval needed", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
   {"gate": "step 2 needs approval", "steps": ["run the cleanup script · waits: none · todo"], "free": true},
