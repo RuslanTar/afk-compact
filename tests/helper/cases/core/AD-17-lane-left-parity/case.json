@@ -9,7 +9,7 @@
     "file": "tests/unit/lane.test.ts",
     "list": "LEFT_CASES",
     "kind": "left",
-    "min": 520
+    "min": 670
    }
   }
  ]
