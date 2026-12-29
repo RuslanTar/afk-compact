@@ -859,7 +859,7 @@ class Planted(unittest.TestCase):
     def test_file_only_list_changed(self):
         self.edit("plugin/helper/lib/settings.pm", "relaunch_allow unattended_prod_reads queue_cmd restart_on_update);",
                   "relaunch_allow unattended_prod_reads queue_cmd restart_on_update stall_min);")
-        self.fails_with(r"^OPTION ENV-IGNORED DIFFERS plugin/helper/lib/settings\.pm:195: %FILE_ONLY holds .*"
+        self.fails_with(r"^OPTION ENV-IGNORED DIFFERS plugin/helper/lib/settings\.pm:200: %FILE_ONLY holds .*"
                         r"CLAUDE_PLUGIN_OPTION_STALL_MIN",
                         r"^OPTION ENV-FALLBACK CLAUDE_PLUGIN_OPTION_STALL_MIN: watch/ctx\.pm \(plugin/helper/lib/watch/ctx\.pm:51\) "
                         r"reads it from the environment",

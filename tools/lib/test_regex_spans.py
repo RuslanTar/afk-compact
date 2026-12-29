@@ -401,7 +401,7 @@ class PlantedGen(unittest.TestCase):
                 # a name that resolves to no file, another spelling of a line citation, the mod's code
                 ("cite-nofile", "utils.pm:1", r"utils\.pm:1 names no file of the checkout"),
                 ("cite-form", "util.pm line 1", r"`util\.pm line 1` is a line citation in a form that is not read"),
-                ("cite-ts", "plugin/hooks/lib/detect.ts:180", r"plugin/hooks/lib/detect\.ts:180 is in no line"),
+                ("cite-ts", "plugin/hooks/lib/detect.ts:188", r"plugin/hooks/lib/detect\.ts:188 is in no line"),
                 # Review: a file with no extension, written with its folder; the other spellings
                 ("cite-store", STORE + ":9999", re.escape(STORE) + r":9999 is in no line"),
                 ("cite-form-of", "line 1 of util.pm", r"`line 1 of util\.pm` is a line citation in a form that is not read"),

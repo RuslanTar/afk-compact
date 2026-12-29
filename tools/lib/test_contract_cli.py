@@ -703,12 +703,12 @@ class Planted(unittest.TestCase):
                 self.fails(want)
         self.fresh()
         self.plant_line("plugin/helper/cmd/prev-copy.pl", self.PREV, "my @nn = ('actor'); args::need($opt, @nn);")
-        self.fails(r"^REQUIRED UNREADABLE prev-copy --args::need: plugin/helper/cmd/prev-copy\.pl:11 ")
+        self.fails(r"^REQUIRED UNREADABLE prev-copy --args::need: plugin/helper/cmd/prev-copy\.pl:12 ")
         # a two-flag condition through a hash slice is a constraint, which must be cited
         self.fresh()
         self.plant_line("plugin/helper/cmd/prev-copy.pl", self.PREV,
                         "my ($act, $cw) = @$opt{qw(actor cwd)}; die \"usage: --actor or --cwd\\n\" unless defined $act || defined $cw;")
-        self.fails(r"^CONSTRAINT MISSING prev-copy: the usage die at plugin/helper/cmd/prev-copy\.pl:11 reads --actor, --cwd together")
+        self.fails(r"^CONSTRAINT MISSING prev-copy: the usage die at plugin/helper/cmd/prev-copy\.pl:12 reads --actor, --cwd together")
 
     def test_value_checks_are_not_requirements(self):
         loc = "plugin/helper/lib/skills/locate.pm"
@@ -760,10 +760,10 @@ class Planted(unittest.TestCase):
 
     def test_phantom_exit(self):
         self.contract(lambda d: d["subcommands"]["ident"]["exits"].update(
-            {"11": {"meaning": "stalled", "src": "plugin/assets/handoff-spec.json:531", "anchor": "\"stalled\": 11",
+            {"11": {"meaning": "stalled", "src": "plugin/assets/handoff-spec.json:538", "anchor": "\"stalled\": 11",
                     "untested": "never"}}))
         self.fails(r"^EXIT PHANTOM ident 11: the scan does not derive it, no case expects it, and its src "
-                   r"plugin/assets/handoff-spec\.json:531 is not in ident's code")
+                   r"plugin/assets/handoff-spec\.json:538 is not in ident's code")
 
     IDENT_LINE = "    my $c = rc::claude();\n"
 
@@ -1859,7 +1859,7 @@ class Merge0111Rules(unittest.TestCase):
         # the not_together constraint at that line cites it
         self.contract(lambda d: d["subcommands"]["measure"].update(
             constraints=[k for k in d["subcommands"]["measure"]["constraints"] if k["rule"] != "not_together"]))
-        self.fails(r"^REQUIRED UNREADABLE measure --brief: plugin/helper/cmd/measure\.pl:32 names the flag in its message")
+        self.fails(r"^REQUIRED UNREADABLE measure --brief: plugin/helper/cmd/measure\.pl:35 names the flag in its message")
 
     def test_frontmatter_fence_names_no_flag(self):
         fence = "/\\A---\\r?\\n(.*?)\\r?\\n---\\r?\\n/s"

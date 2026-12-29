@@ -754,8 +754,8 @@ class Planted(unittest.TestCase):
                  r"^CITE W-HOOK-1 today: src/launcher\.tmpl:127-139 is no range of the item's src"),
                 ("W-HOOK-1", "today", "(:374, :381, :424)", "(:240-241, :381, :424)",
                  r"^CITE W-HOOK-1 today: :240-241 \(read as src/launcher\.tmpl:240-241, "),
-                ("W-PATH-7", "today", "(spec.gen.ts:596-608:", "(spec.gen.ts:488-500:",
-                 r"^CITE W-PATH-7 today: spec\.gen\.ts:488-500 is no range of the item's src"),
+                ("W-PATH-7", "today", "(spec.gen.ts:603-615:", "(spec.gen.ts:495-507:",
+                 r"^CITE W-PATH-7 today: spec\.gen\.ts:495-507 is no range of the item's src"),
                 ("W-MOD-2", "rule", "", " (platforms.ts:3)", r"^CITE NOFILE W-MOD-2 rule: platforms\.ts:3 names no file")):
             with self.subTest(item=iid, new=new):
                 d = self.doc()
@@ -776,7 +776,7 @@ class Planted(unittest.TestCase):
         # a stale line (the reaper moved from :419-424 to :620-623), a bare lib name, a skills
         # name, a cmd file, an ` and :N` and a `, :N` continuation, and a text outside today
         it["today"] += " (util.pm:460-465)"
-        it["also"][0] += "; wait.pm:73-74; smoke.pl:182; queue.pm:28 and :215; settings.pm:195, :31"
+        it["also"][0] += "; wait.pm:73-74; smoke.pl:182; queue.pm:28 and :215; settings.pm:200, :31"
         it["origin"]["today"] += " (lock.pm:44)"
         # a commit's possessive is no version (a review): write the version
         it["rule"] += " (651c10b1's util.pm:9)"
@@ -789,8 +789,8 @@ class Planted(unittest.TestCase):
                          r"^CITE W-PROC-4 also\[0\]: settings\.pm:31 is no range ",
                          r"^CITE W-PROC-4 origin\.today: lock\.pm:44 is no range .* for plugin/helper/lib/lock\.pm ",
                          r"^CITE W-PROC-4 rule: util\.pm:9 is no range ")
-        # the ranges the item's src gives pass: util.pm:664-667, queue.pm:28, settings.pm:195
-        self.assertNotRegex(out, r"CITE W-PROC-4 \S+: (util\.pm:664|queue\.pm:28 |settings\.pm:195 )")
+        # the ranges the item's src gives pass: util.pm:664-667, queue.pm:28, settings.pm:200
+        self.assertNotRegex(out, r"CITE W-PROC-4 \S+: (util\.pm:664|queue\.pm:28 |settings\.pm:200 )")
         self.reset()
         # another version's lines are not read; a .pl name that is no helper file fails (CITE
         # NOFILE), and the same file named with its folder is read (and held to the item's src)
@@ -800,8 +800,8 @@ class Planted(unittest.TestCase):
         self.save(d)
         code, out = run(["--check"], self.root)
         self.assertEqual(code, 0, out)
-        for name, want in (("run.pl:2380", r"^CITE NOFILE W-PROC-4 also\[0\]: run\.pl:2380 names no file of the checkout"),
-                           ("tests/helper/run.pl:2380", r"^CITE W-PROC-4 also\[0\]: tests/helper/run\.pl:2380 is no range of "
+        for name, want in (("run.pl:2382", r"^CITE NOFILE W-PROC-4 also\[0\]: run\.pl:2382 names no file of the checkout"),
+                           ("tests/helper/run.pl:2382", r"^CITE W-PROC-4 also\[0\]: tests/helper/run\.pl:2382 is no range of "
                                                         r"the item's src for tests/helper/run\.pl ")):
             with self.subTest(name=name):
                 self.reset()

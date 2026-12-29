@@ -291,7 +291,7 @@ class Branch(unittest.TestCase):
             self.assertIn("umask 077", ent[i]["note"], i)
         self.assertIn("umask 077", doc["about"])
         self.assertIn("launcher shell's own pid", ent["watch.classic"]["note"])
-        self.assertEqual(ent["watch.sid.dispatch"]["keys"]["mod"]["src"], "plugin/hooks/lib/compact.ts:173")
+        self.assertEqual(ent["watch.sid.dispatch"]["keys"]["mod"]["src"], "plugin/hooks/lib/compact.ts:174")
         rids = [r["id"] for r in doc["reads"]]
         for i in ("read.queue_add_file", "read.wait_files", "read.report_zip", "read.watch_input", "read.downloads", "read.urandom",
                   "read.statusline_settings", "read.test_stage", "read.claude_bin"):
@@ -1282,7 +1282,7 @@ class Planted(unittest.TestCase):
     def test_a_keep_src_is_spelled_one_way(self):
         """Review: the own-line and is-a-removal rules compare src strings, and a
         src line accepted any digits and path, so `prune.pm:0735` (the removal's own line) and
-        `resumeblock.pm:0148` (a removal) skipped both; a src with a leading zero, an empty, `.` or
+        `resumeblock.pm:0179` (a removal) skipped both; a src with a leading zero, an empty, `.` or
         `..` part or a `\\` is no <path>:<line>, so each fails as BAD SRC"""
         rows = "plugin/helper/lib/"
         r735, r77 = rows + "skills/prune.pm:735", rows + "watch/prune.pm:97"
@@ -1291,7 +1291,7 @@ class Planted(unittest.TestCase):
             (r735, "disp.stash", {"src": rows + "skills/./prune.pm:735", "anchor": "unlink $f->{path}"}),
             (r735, "disp.stash", {"src": rows + "skills//prune.pm:735", "anchor": "unlink $f->{path}"}),
             (r735, "disp.stash", {"src": rows + "watch/../skills/prune.pm:735", "anchor": "unlink $f->{path}"}),
-            (r77, "watch.sid.resume_armed", {"src": rows + "resumeblock.pm:0148", "anchor": "rename($f"}),
+            (r77, "watch.sid.resume_armed", {"src": rows + "resumeblock.pm:0179", "anchor": "rename($f"}),
             (r735, "root.evidence.manifest", {"src": rows + "skills/prune.pm:0233", "anchor": "'MANIFEST.tsv'"}),
         ]
         for src, eid, keep in cases:
@@ -1303,7 +1303,7 @@ class Planted(unittest.TestCase):
                 self.fails(r"(?m)^BAD SRC REMOVAL " + re.escape(src) + ": except " + re.escape(eid) + " keep: "
                            + re.escape(repr(keep["src"])) + r" is not <path>:<line> \(")
         # Review: on a file system that ignores letter case (macOS,
-        # Windows) `Resumeblock.pm` opens as resumeblock.pm, so the removal line resumeblock.pm:148
+        # Windows) `Resumeblock.pm` opens as resumeblock.pm, so the removal line resumeblock.pm:179
         # cited so skipped the is-a-removal compare; a path not spelled as the file is fails (where
         # case counts, it does not exist)
         cases = [
@@ -1400,10 +1400,10 @@ class Planted(unittest.TestCase):
         self.fails(r"(?m)^CITE entries\[watch\.classic\] note: " + re.escape(store) + r":9999 is held by no ")
 
     def test_dropped_also_fails_at_its_citation(self):
-        """Review: the two dropped-also plants of an earlier review (the transcript reader's measure.pl:67,
+        """Review: the two dropped-also plants of an earlier review (the transcript reader's measure.pl:79,
         :59 before the merge of 0.1.22; the MANIFEST's prune.pm:743) fail, as their holders' prose cites those lines"""
-        for sec, eid, src, want in (("reads", "read.cc_project_transcript", "plugin/helper/cmd/measure.pl:67",
-                                     r"CITE reads\[read\.cc_project_transcript\] who: measure\.pl:67 is held by no"),
+        for sec, eid, src, want in (("reads", "read.cc_project_transcript", "plugin/helper/cmd/measure.pl:79",
+                                     r"CITE reads\[read\.cc_project_transcript\] who: measure\.pl:79 is held by no"),
                                     ("entries", "root.evidence.manifest", "plugin/helper/lib/skills/prune.pm:743",
                                      r"CITE entries\[root\.evidence\.manifest\] note: skills/prune\.pm:743 is held by no")):
             with self.subTest(entry=eid):
@@ -1515,8 +1515,8 @@ class Planted(unittest.TestCase):
         edit(self.d, "plugin/helper/lib/dispatch.pm", "        ts                 =>",
              "        planted            => 1,\n        ts                 =>")
         edit(self.d, "plugin/helper/lib/dispatch.pm", "(handoff_ht => $f{handoff_ht})", "(handoff => $f{handoff_ht})")
-        self.fails(r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:27 builds \[.*'planted'.*\], files\.json lists ",
-                   r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:27 builds optional keys \['handoff', 'model'\] "
+        self.fails(r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:29 builds \[.*'planted'.*\], files\.json lists ",
+                   r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:29 builds optional keys \['handoff', 'model'\] "
                    r"\(conditional items\), files\.json lists \['handoff_ht', 'model'\]$")
 
     def test_keys_quoted_upper_and_comma_form(self):
@@ -1524,7 +1524,7 @@ class Planted(unittest.TestCase):
         for planted, shown in (("'planted' => 1, ts =>", "'planted'"), ("Planted => 1, ts =>", "'Planted'"),
                                ("'planted', 1, ts =>", "\"?'planted'\"")):
             edit(self.d, "plugin/helper/lib/dispatch.pm", "        ts                 =>", "        " + planted)
-            self.fails(r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:27 builds \[.*" + re.escape(shown))
+            self.fails(r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:29 builds \[.*" + re.escape(shown))
             edit(self.d, "plugin/helper/lib/dispatch.pm", "        " + planted, "        ts                 =>")
         edit(self.d, "plugin/helper/lib/lock.pm", "host => identity::host(),", "host => identity::host(), 'impl' => 1,")
         self.fails(r"(?m)^LOCK RECORD: lock\.pm's owner record is \[.*'impl'.*\], files\.json says ")
@@ -1532,8 +1532,8 @@ class Planted(unittest.TestCase):
     def test_mod_dispatch_keys(self):
         edit(self.d, "plugin/hooks/lib/compact.ts", "v: 1, nonce: r.nonce,", "v: 1, planted: true, nonce: r.nonce,")
         edit(self.d, "plugin/hooks/lib/compact.ts", "{ handoff_ht: r.handoffHt }", "{ handoff: r.handoffHt }")
-        self.fails(r"(?m)^KEYS watch\.sid\.dispatch: the mod's object at plugin/hooks/lib/compact\.ts:173 has \['v', 'planted', ",
-                   r"(?m)^KEYS watch\.sid\.dispatch: the mod's object at plugin/hooks/lib/compact\.ts:173 spreads optional keys "
+        self.fails(r"(?m)^KEYS watch\.sid\.dispatch: the mod's object at plugin/hooks/lib/compact\.ts:174 has \['v', 'planted', ",
+                   r"(?m)^KEYS watch\.sid\.dispatch: the mod's object at plugin/hooks/lib/compact\.ts:174 spreads optional keys "
                    r"\['handoff', 'model'\], files\.json lists \['handoff_ht', 'model'\]$")
 
     def test_proc_field_regression_moves_the_anchor(self):
@@ -1547,10 +1547,10 @@ class Planted(unittest.TestCase):
         array is a difference; both in the Perl lists the tool reads."""
         cond = "        (defined $f{planted} ? (planted => $f{planted}) : ()),\n        (defined $f{handoff_ht}"
         edit(self.d, "plugin/helper/lib/dispatch.pm", "        (defined $f{handoff_ht}", cond)
-        self.fails(r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:27 builds optional keys "
+        self.fails(r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:29 builds optional keys "
                    r"\['handoff_ht', 'model', 'planted'\] \(conditional items\), files\.json lists \['handoff_ht', 'model'\]$")
         edit(self.d, "plugin/helper/lib/dispatch.pm", cond, "        %planted,\n        (defined $f{handoff_ht}")
-        self.fails(r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:27 builds \[.*'\?%planted'.*\]")
+        self.fails(r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:29 builds \[.*'\?%planted'.*\]")
         edit(self.d, "plugin/helper/lib/orphans.pm", "done => jsonc::bool($done), after => $after",
              "done => jsonc::bool($done), after => $after, ($x ? (planted => 1) : ())")
         self.fails(r"(?m)^KEYS watch\.orphans\.fullscan: plugin/helper/lib/orphans\.pm:204 builds optional keys \['planted'\]")
@@ -1830,7 +1830,7 @@ class WritersRootsAndSeams(unittest.TestCase):
                       removed=[self.LOAD])
 
     def test_a_move_keeps_its_sources_inode(self):
-        """`move` (plugver.pm:287, :289, :337; restart.pm:834; resumeblock.pm:148): 0.1.11 moves
+        """`move` (plugver.pm:287, :289, :337; restart.pm:834; resumeblock.pm:179): 0.1.11 moves
         a load record, the loads folder, the claimed carry note and the armed resume record by
         one rename. The rename keeps the inode; a port that copies the file, sets its source's
         mtime and unlinks the source (a new inode) fails, as does a new folder in place of the
