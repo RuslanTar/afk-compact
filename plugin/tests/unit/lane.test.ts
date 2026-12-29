@@ -1889,6 +1889,47 @@ test('wait marks: `waits: job` holds a step on the job and `waits: you` on the u
 const left = (steps: string[], gate = 'none', step1 = '`make docs` — for "ship"', status = 'working') =>
   laneLeft(`## Resume here\nStatus: ${status} · Acuity: stable · State: x (checkpoint: clean)\nStep 1: ${step1}\nGate: ${gate} · Don't: x\n## Next steps\n${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n`, { nonok: false, driver: false })
 
+/**
+ * One row of the cases lane.ts `laneLeft` and copies.pm `lane_left` share (helper case AD-17 reads
+ * them from this file: one JSON object per line). `text` is a whole summary; without it `leftText`
+ * builds one. `user`: `onUser`.
+ */
+type LeftCase = {
+  status?: string; step1?: string; gate?: string; steps?: string[]; text?: string; nonok?: boolean; driver?: boolean
+  finished?: boolean; free?: boolean; user?: boolean
+}
+const leftText = (c: LeftCase): string => c.text ?? ['## Resume here', `Status: ${c.status ?? 'working'} · Acuity: stable`, `Step 1: ${c.step1 ?? '`make docs`'}`,
+  `Gate: ${c.gate ?? 'none'} · Don't: x`, '## Next steps', ...(c.steps ?? []).map((x, i) => `${i + 1}. ${x}`), ''].join('\n')
+const checkLeft = (cases: readonly LeftCase[]): void => {
+  const wrong: unknown[] = []
+  for (const c of cases) {
+    const got = laneLeft(leftText(c), { nonok: c.nonok === true, driver: c.driver === true })
+    const out = { ...(c.finished !== undefined ? { finished: got.finished } : {}), ...(c.free !== undefined ? { free: got.free } : {}), ...(c.user !== undefined ? { user: got.onUser } : {}) }
+    if (Object.entries(out).some(([k, v]) => c[k as 'free'] !== v)) wrong.push([c, out])
+  }
+  expect(wrong).toEqual([])
+}
+const LEFT_CASES: readonly LeftCase[] = [
+  {"steps": ["write the notes · todo"], "finished": false, "free": true, "user": false},
+  {"steps": ["write the notes · done"], "step1": "none", "finished": true, "free": false, "user": false},
+  {"status": "finished", "steps": ["write the notes · done"], "step1": "none", "finished": true, "free": false},
+  {"status": "finished", "steps": ["write the notes · done"], "step1": "none", "driver": true, "finished": false},
+  {"status": "finished", "steps": ["write the notes · done"], "step1": "none", "nonok": true, "finished": false, "free": false},
+  {"status": "finished", "steps": ["write the notes · done", "read the log"], "step1": "none", "finished": false},
+  {"status": "finished", "steps": ["write the notes · done"], "step1": "read the log", "finished": false, "free": true},
+  {"text": "## Resume here\nStatus: finished\nStep 1: none\nGate: none\n## Next steps: see handoff\n", "finished": true, "free": false, "user": false},
+  {"text": "## Resume here\nStatus: working\nStep 1: none\nGate: none\n## Next steps: see handoff\n", "finished": false},
+  {"text": "## Resume here\nStatus: finished\nStep 1: none\nGate: none\n", "finished": false},
+  {"text": "## Resume here\nStatus: finished (checkpoint: MID-STEP merge)\nStep 1: none\nGate: none\n## Next steps\n1. a · done\n", "finished": false},
+  {"text": "no form at all", "finished": false, "free": false, "user": false},
+  {"text": "## Resume here\nStatus: soft-blocked\nStep 1: none\nGate: none\n## Next steps: 1. Read the log · waits: job · todo 2. Ask user: tag · waits: you · todo 3. Write notes · waits: none · todo\n", "finished": false, "free": true, "user": true},
+  {"steps": ["read the log · waits: job · todo"], "step1": "read the log", "free": false, "user": false},
+  {"steps": ["ask user: tag it · waits: you · todo", "write the notes · todo"], "step1": "ask user: tag it", "gate": "ask user: tag", "free": false, "user": true},
+  {"steps": ["ask user: tag it · waits: you · todo", "write the notes · waits: none · todo"], "step1": "ask user: tag it", "gate": "ask user: tag", "free": true, "user": true},
+]
+
+test('laneLeft: the cases copies.pm `lane_left` reads too', () => checkLeft(LEFT_CASES))
+
 test('S8: a step listed after a held one can start only when it is marked `waits: none`', () => {
   const push = 'push the branch · waits: you · todo; gated: ask user: push'
   // `merge it after the push`: nothing says that it can go first, so it waits with the push.
