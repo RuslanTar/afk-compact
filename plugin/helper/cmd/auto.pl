@@ -10,7 +10,7 @@ use utf8;
 package cmd_auto;
 
 my %VERB = map { $_ => 1 } qw(interrupt lift open there turn done seen compacted settle pend reserve authorise sent unsent pause cycle evidence);
-my %NEED = (interrupt => [qw(how at)], lift => ['at'], there => ['there'], done => [qw(there answer gen)], seen => ['id'], compacted => ['id'], settle => ['id'],
+my %NEED = (interrupt => [qw(how at)], lift => ['at'], open => ['at'], done => [qw(answer gen)], seen => ['id'], compacted => ['id'], settle => ['id'],
             pend => [qw(id kind gen due)], reserve => [qw(id kind gen)], authorise => [qw(id kind gen)], sent => [qw(id at)], unsent => ['id'], pause => ['reason']);
 my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -31,6 +31,7 @@ sub run {
     }
     for my $k (@{ $NEED{$verb} || [] }) { die "usage: $verb needs $k\n" unless defined $o->{$k} }
     die "usage: turn needs kind, calls or note\n" if $verb eq 'turn' && !grep { defined $o->{$_} } qw(kind calls note);
+    die "usage: there needs there or answered\n" if $verb eq 'there' && !grep { defined $o->{$_} } qw(there answered);
     my %word = $verb eq 'turn' ? %TURN : %WORD;
     for my $k (grep { defined $o->{$_} } keys %word) { die "usage: no such $k\n" unless $o->{$k} =~ /\A(?:$word{$k})\z/ }
     die "usage: there is {turn, dialogs, draft}\n" if defined $o->{there} && !(ref $o->{there} eq 'HASH' && ref $o->{there}{dialogs} eq 'ARRAY');

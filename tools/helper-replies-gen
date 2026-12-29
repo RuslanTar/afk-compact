@@ -275,7 +275,7 @@ def walk(w):
         elif verb == "there":
             o.update(there=is_open)
             if d.below(3) == 0:
-                o.update(answered=1)
+                o.update(answered=now - d.pick([0, 0, 500000]))
             elif d.below(2):
                 o.update(left=d.pick([None, "finished"]))
         elif verb == "interrupt":
@@ -287,8 +287,10 @@ def walk(w):
         elif verb == "evidence":
             o.update(gen=g)
             o.update(d.pick([{"verdict": 0}, {"verdict": 0}, {"verdict": 1}, {"compacted": 1}, {"target": 1}, {"target": 0}, {"noted": 1}]))
-        elif verb == "open" and n < 5:
-            o.update({"import": {"stamps": [now - 60000], "halt": {"reason": "thrash"}}})
+        elif verb == "open":
+            o.update(at=now - d.pick([0, 0, 500000]))
+            if n < 5:
+                o.update({"import": {"stamps": [now - 60000], "halt": {"reason": "thrash"}}})
         last = verb
         reply = yield verb, o
         gen = reply["rec"]["gen"]
@@ -303,6 +305,10 @@ LOADS = [{"load": "l1", "pid": "1", "start": "", "born": 1}, {"load": "l2", "pid
 M, H = 60000, 3600000
 QUIET, TURN, ASKS, DRAFT = ({"turn": 0, "dialogs": [], "draft": 0}, {"turn": 1, "dialogs": [], "draft": 0}, {"turn": 0, "dialogs": ["ag1"], "draft": 0},
                             {"turn": 0, "dialogs": [], "draft": 1})
+
+
+# Before every step of a walk.
+EARLY = 1792580000000
 
 
 def cont(i, gen=0, **o):
@@ -357,12 +363,18 @@ SCRIPTS = [
         ("evidence", 3, 10, {"gen": "gen", "compacted": 1}), ("turn", 3, 10, {"kind": "continue", "why": None}), ("evidence", 3, 10, {"gen": "gen", "target": 1}), ("turn", 3, 10, {"kind": "other", "why": None}),
         ("interrupt", 3, 10, {"how": "esc", "at": "now"}), ("lift", 3, 10, {"at": "now"}), ("interrupt", 3, 10, {"how": "clear", "at": "now"}), ("open", 3, 10, {}),
     ],
+    # Told late: an opening after a message elsewhere, an answer and a message after an opening elsewhere (the message voids what waited).
+    [("open", 0, 0, {}), ("interrupt", 0, 10, {"how": "message", "at": "now"}), ("open", 3, 10, {"at": EARLY}), ends(0), ("open", 3, 10, {}), ("pend", 0, M, dict(cont("c-21"), due="now", left=None)),
+     ("interrupt", 3, 10, {"how": "message", "at": "now"}), ("pend", 3, 10, dict(cont("c-22"), due="now", left=None)), shows(0, QUIET, answered=EARLY), ("reserve", 3, 10, cont("c-22")),
+     ("open", 2, 10, {})],
+    [("open", 0, 0, {}), ("pend", 0, M, dict(cont("c-23"), due="now", left=None)), ("open", 3, 10, {}), ("interrupt", 0, 10, {"how": "message", "at": EARLY}), ("reserve", 3, 10, cont("c-23")), ends(3),
+     shows(0, ASKS), ("done", 0, 10, {"answer": 1, "gen": "gen", "left": None}), ("there", 0, 10, {"answered": "now"})],
     # The session opened in a second process: what waits goes along, but not what was handed over; an answered dialog voids it.
     [("open", 0, 0, {}), ("pend", 0, M, dict(cont("c-9"), due="now", left=None)), ("reserve", 0, 10, cont("c-9")), ("open", 3, 10, {}), ("authorise", 0, 10, cont("c-9", token="$")),
-     ("reserve", 3, M, cont("c-9")), ("authorise", 3, 10, cont("c-9", token="$")), shows(0, QUIET, answered=1), ("sent", 3, 10, {"id": "c-9", "at": "now"}),
-     ("pend", 0, 10, dict(cont("c-10"), due="now", left=None)), shows(3, QUIET, answered=1), ("pend", 3, 10, dict(cont("c-11"), due="now", left=None)), ("reserve", 3, 10, cont("c-11")),
+     ("reserve", 3, M, cont("c-9")), ("authorise", 3, 10, cont("c-9", token="$")), shows(0, QUIET, answered="now"), ("sent", 3, 10, {"id": "c-9", "at": "now"}),
+     ("pend", 0, 10, dict(cont("c-10"), due="now", left=None)), shows(3, QUIET, answered="now"), ("pend", 3, 10, dict(cont("c-11"), due="now", left=None)), ("reserve", 3, 10, cont("c-11")),
      ("authorise", 3, 10, cont("c-11", token="$")), ("interrupt", 0, 10, {"how": "clear", "at": "now"}), ("open", 0, 10, {}), ("reserve", 0, H, cont("c-12")), ("sent", 3, 10, {"id": "c-11", "at": "now", "refused": 1}),
-     ("reserve", 0, H, cont("op")), ("pause", 0, 10, {"reason": "cap", "gen": "gen", "left": None}), shows(3, QUIET, answered=1), ("open", 0, 10, {}), ("pause", 3, 10, {"reason": "cap", "gen": "gen", "left": None}),
+     ("reserve", 0, H, cont("op")), ("pause", 0, 10, {"reason": "cap", "gen": "gen", "left": None}), shows(3, QUIET, answered="now"), ("open", 0, 10, {}), ("pause", 3, 10, {"reason": "cap", "gen": "gen", "left": None}),
      ("pause", 3, 10, {"reason": "thrash", "gen": "gen", "left": None})],
     # Processes that are gone: with a place, with a yes, with a pause of long ago; one retry of a continue.
     [("open", 2, 0, {}), ("reserve", 2, 2 * H, cont("c-13")), ("open", 3, 10, {}), ("reserve", 3, M, cont("c-13"))] + [
@@ -402,6 +414,8 @@ def script(steps, n):
             yield verb, own
             continue
         o = dict(LOADS[me], now=now, max=2, rnd="%08x" % (0xa0000 + n * 4096 + k))
+        if verb == "open":
+            o["at"] = now
         for key, v in own.items():
             word = v if isinstance(v, str) else None
             o[key] = {"now": now, "later": now + 10 * M, "$": token, "gen": rec["gen"], "op": op["id"], "of": op["of"]}.get(word, v) if word is not None else v

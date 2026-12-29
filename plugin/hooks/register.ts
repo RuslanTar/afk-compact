@@ -13,7 +13,7 @@ import { countCall, limitText, onInterjection, onNoted, onStep } from './lib/han
 import { jobStart, recordJob } from './lib/jobs'
 import { randomHex } from './lib/nonce'
 import { noteDialog, personAnswered, personTyped, timeoutNote } from './lib/question'
-import { PROMPT_WAIT_MS, boxIs, callEnds, callStarts, dialogOpened, leaving, mainAlive, noDialog, noteOpen, personActs, personStays, sessionEnds, tellPerson } from './lib/pause'
+import { PROMPT_WAIT_MS, boxIs, callEnds, callStarts, dialogOpened, hasEnded, leaving, mainAlive, noDialog, noteOpen, personActs, personStays, sessionEnds, tellPerson } from './lib/pause'
 import { ASK_TOOL, nudgeText, recordPaths, trackPaths } from './lib/nudge'
 import { clearHalt } from './lib/cont'
 import { cancelIdle, cancelIdleTimer, resumeIdle } from './lib/idle'
@@ -57,7 +57,9 @@ export const register: Register = (on, options) => {
     cancelIdleTimer(realDeps($, options, state))
     cancelKeepWarmTimer(realDeps($, options, state))
     await onSessionEnd(realDeps($, options, state), e.sessionId, e.reason)
-    return next(e)
+    const r = await next(e)
+    hasEnded(realDeps($, options, state))
+    return r
   }).catch(($, e, next) => next(e))
 
   // An agent loop's turn (a subagent, a teammate, a workflow's agent) counts as

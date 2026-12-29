@@ -881,8 +881,10 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
   const more = mine ? recover(r, o) : {}
   if (mine && r.lost === now) owed(r, o)
   if (verb === 'there') {
-    there(p, o.there, now)
-    if (o.answered && !mine) {
+    there(p, o.there)
+    const past = o.answered !== undefined && late(r, me, o.answered)
+    if (o.answered) used(p, o.answered)
+    if (o.answered && !mine && !past) {
       takes(r, me, true)
       return { r: 'took' }
     }
@@ -890,7 +892,8 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
     return { r: mine ? 'ok' : 'other' }
   }
   if (verb === 'done') {
-    there(p, o.there, now)
+    p.turn = 0
+    there(p, o.there)
     if (!mine) return { r: 'other' }
     const t = r.turn
     r.turn = null
@@ -1039,7 +1042,7 @@ function seat(r: Rec, me: Who, now: number, leaves: boolean): Seat | undefined {
     return Object.assign(p, me)
   }
   if (leaves) return undefined
-  const x: Seat = { ...me, at: now, opened: 0, turn: 0, dialogs: [], draft: 0 }
+  const x: Seat = { ...me, at: 0, opened: 0, turn: 0, dialogs: [], draft: 0 }
   r.procs = [x, ...r.procs].slice(0, 12)
   if (!r.actor && (r.rev === 0 || r.lost === now)) r.actor = me
   return x
@@ -1063,11 +1066,14 @@ function interrupt(r: Rec, o: AutoEnv, me: Who, p: Seat | undefined, mine: boole
   r.gen++
   r.op = null
   if (r.halt) r.halt.held = 1
+  const past = late(r, me, at)
   if (p) {
+    Object.assign(p, { turn: message ? 1 : 0, draft: message ? 0 : p.draft })
+    used(p, at)
+    if (past) return { r: 'late' }
     if (!mine) r.turn = null
     if (r.turn?.kind === 'handoff' && message) r.turn.kind = 'person'
     r.actor = me
-    Object.assign(p, { turn: message ? 1 : 0, draft: message ? 0 : p.draft, at: o.now })
   }
   return { r: 'ok' }
 }
@@ -1086,6 +1092,9 @@ function opened(r: Rec, o: AutoEnv, me: Who, p: Seat, mine: boolean): Answer {
     return { r: 'mine', there: is, turn: r.turn, ...more }
   }
   p.opened = 1
+  const past = late(r, me, o.at ?? 0)
+  used(p, o.at ?? 0)
+  if (past) return { r: 'other' }
   const lives = !mine && r.actor !== null && o.alive(r.actor)
   if (!mine) takes(r, me, false)
   const more = recover(r, o)
@@ -1119,8 +1128,16 @@ function owed(r: Rec, o: AutoEnv): void {
   r.op = newOp(r, o, { kind: 'continue', after: 'handoff', due: room(r, o.now, o.max) })
 }
 
-function there(p: Seat, x: Open | undefined, now: number): void {
-  if (x) Object.assign(p, { turn: x.turn ? 1 : 0, dialogs: x.dialogs, draft: x.draft ? 1 : 0, at: now })
+function there(p: Seat, x: Open | undefined): void {
+  if (x) Object.assign(p, { turn: x.turn ? 1 : 0, dialogs: x.dialogs, draft: x.draft ? 1 : 0 })
+}
+
+function used(p: Seat, at: number): void {
+  if (p.at < at) p.at = at
+}
+
+function late(r: Rec, me: Who, at: number): boolean {
+  return r.procs.some(x => r.actor !== null && same(x, r.actor) && !same(x, me) && x.at > at)
 }
 
 function booked(r: Rec, id: string | undefined): boolean {

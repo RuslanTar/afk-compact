@@ -15,8 +15,8 @@ package autorec;
 #   gen       raised by a person's message and Esc and by a change of the actor: work due before it is void
 #   acted     when the person last wrote or pressed Esc: a load that could not read the record at its turn's start asks by it
 #   actor     {load, pid, start, born}: the acting process and its newest load (born: when that load began)
-#   procs     [{load, pid, start, born, at, opened, turn, dialogs, draft}] the processes on the session (opened: `open` said so),
-#             and what a person has open in each: a turn of theirs, question and permission dialogs (the
+#   procs     [{load, pid, start, born, at, opened, turn, dialogs, draft}] the processes on the session (at: when the person last
+#             opened it there, wrote, pressed Esc or answered; opened: `open` said so), and what a person has open in each: a turn of theirs, question and permission dialogs (the
 #             agents' too), text in the prompt box. While another process has any, nothing goes out
 #   op        the one automatic submit that waits or goes out: {id, kind, after, gen, state, due, seen,
 #             left, retry, of, early, asks, token, by, at}. kind: continue, digest or resume (a pause's
@@ -210,8 +210,10 @@ sub apply {
     my %more = $mine ? recover($r, $o) : ();
     owed($r, $o) if $mine && $r->{lost} == $now;
     if ($verb eq 'there') {
-        there($p, $o->{there}, $now);
-        if ($o->{answered} && !$mine) {
+        there($p, $o->{there});
+        my $late = $o->{answered} && late($r, $me, $o->{answered});
+        used($p, $o->{answered}) if $o->{answered};
+        if ($o->{answered} && !$mine && !$late) {
             takes($r, $me, 1);
             return { r => 'took' };
         }
@@ -220,8 +222,9 @@ sub apply {
     }
     if ($verb eq 'done') {
         # The main turn ended. What it was told of, or left undone by a handoff turn, is written down in the
-        # same step, so no reload from here on loses it.
-        there($p, $o->{there}, $now);
+        # same step, so no reload from here on loses it. (Without `there` the load does not know yet what else is open.)
+        $p->{turn} = 0;
+        there($p, $o->{there});
         return { r => 'other' } unless $mine;
         my $t = $r->{turn};
         $r->{turn} = undef;
@@ -397,7 +400,7 @@ sub seat {
         return $p;
     }
     return undef if $leaves;
-    $p = { %$me, at => $now, opened => 0, turn => 0, dialogs => [], draft => 0 };
+    $p = { %$me, at => 0, opened => 0, turn => 0, dialogs => [], draft => 0 };
     unshift @{ $r->{procs} }, $p;
     splice @{ $r->{procs} }, $PROCS if @{ $r->{procs} } > $PROCS;
     # (So does the first to ask after a record was lost.)
@@ -426,12 +429,16 @@ sub interrupt {
     $r->{gen}++;
     cancel($r);
     $r->{halt}{held} = 1 if $r->{halt};
+    my $late = late($r, $me, $o->{at});
     if ($p) {
+        @$p{qw(turn draft)} = ($o->{how} eq 'message' ? 1 : 0, $o->{how} eq 'message' ? 0 : $p->{draft});
+        used($p, $o->{at});
+        # They opened the session elsewhere since: what waited is void all the same, but that place acts.
+        return { r => 'late' } if $late;
         $r->{turn} = undef unless $mine;
         # They lead it from here on.
         $r->{turn}{kind} = 'person' if $r->{turn} && $r->{turn}{kind} eq 'handoff' && $o->{how} eq 'message';
         $r->{actor} = $me;
-        @$p{qw(turn draft at)} = ($o->{how} eq 'message' ? 1 : 0, $o->{how} eq 'message' ? 0 : $p->{draft}, $o->{now});
     }
     return { r => 'ok' };
 }
@@ -453,6 +460,10 @@ sub opened {
         return { r => 'mine', there => $is, turn => $r->{turn}, %more };
     }
     $p->{opened} = 1;
+    my $late = late($r, $me, $o->{at});
+    used($p, $o->{at});
+    # Told late, after what the person did in the process that acts.
+    return { r => 'other' } if $late;
     my $lives = $r->{actor} && !$mine && $o->{alive}->($r->{actor}) ? 1 : 0;
     takes($r, $me, 0) unless $mine;
     my %more = recover($r, $o);
@@ -494,10 +505,17 @@ sub owed {
 }
 
 sub there {
-    my ($p, $x, $now) = @_;
-    return unless $x;
-    @$p{qw(turn dialogs draft at)} = ($x->{turn} ? 1 : 0, $x->{dialogs}, $x->{draft} ? 1 : 0, $now);
+    my ($p, $x) = @_;
+    @$p{qw(turn dialogs draft)} = ($x->{turn} ? 1 : 0, $x->{dialogs}, $x->{draft} ? 1 : 0) if $x;
     return;
+}
+
+# The person used this process at that time; and whether they used the acting one, which is another, after it.
+sub used { my ($p, $at) = @_; $p->{at} = $at if $p->{at} < $at; return }
+
+sub late {
+    my ($r, $me, $at) = @_;
+    return scalar grep { $r->{actor} && same($_, $r->{actor}) && !same($_, $me) && $_->{at} > $at } @{ $r->{procs} };
 }
 
 sub booked { my ($r, $id) = @_; return scalar grep { $_->{id} eq $id } @{ $r->{sends} } }

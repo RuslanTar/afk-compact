@@ -3,7 +3,7 @@
 // goes to Claude Code once; a result that was only noted stays until a turn acted on it; a reload loses
 // neither what the running turn is nor what waits. With the engine of loads.test.ts.
 import { expect, test } from 'claude-code/testing'
-import { SID_A, T0 } from './harness.test'
+import { SID_A, SID_B, T0 } from './harness.test'
 import type { Proc } from './loads.test'
 import { HOUR, MIN, PUBLISHED, RECEIPT, Sim, WORK } from './loads.test'
 
@@ -195,6 +195,105 @@ test('R1: a question in the passive place runs out of time: nobody answered, so 
   a.asks?.(false)
   await s.settle()
   expect(s.rec().actor?.pid).toBe(String(b.pid))
+})
+
+for (const what of ['an answer', 'a message'] as const) {
+  test(`R1: ${what} in A reaches the record only after the session was opened in B: B still acts, and nothing goes out over it`, async () => {
+    const s = sim()
+    const a = await one(s)
+    await turn(s, a)
+    s.type(a, 'half a thought')
+    await s.advance(MIN)
+    void s.prompt(a, 'result', 'task-notification')
+    await s.settle()
+    s.ask_(a, 'question')
+    await s.settle()
+    const old = a.load
+    s.fails = (_, load) => (load === old ? 'none' : undefined)
+    if (what === 'an answer') a.asks?.(true)
+    else void s.prompt(a, 'next step please')
+    await s.advance(5000)
+    const b = s.open('B')
+    b.tokens = 60000
+    await s.settle()
+    expect(s.rec().actor?.pid).toBe(String(b.pid))
+    s.fails = () => undefined
+    await s.advance(3 * MIN)
+    expect([s.rec().actor?.pid, s.broken]).toEqual([String(b.pid), []])
+    void s.endTurn(a, 'Done with that step.', 410000)
+    await s.advance(HOUR)
+    expect([s.sends.filter(x => x.p === a).length, s.compacts.length, s.broken]).toEqual([0, 1, []])
+  })
+}
+
+test('R1: a continue goes along to B, and only then the record hears of an earlier message in A: it is void, and B still acts', async () => {
+  const s = sim()
+  const a = await one(s)
+  await turn(s, a)
+  s.type(a, 'half a thought')
+  await s.advance(MIN)
+  s.fails = (_, load) => (load === a.load ? 'none' : undefined)
+  void s.prompt(a, 'next step please')
+  await s.advance(2000)
+  const b = s.open('B')
+  b.tokens = 60000
+  await s.settle()
+  expect([s.op()?.kind, s.rec().actor?.pid]).toEqual(['continue', String(b.pid)])
+  s.fails = () => undefined
+  await s.advance(59000)
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(HOUR)
+  expect([s.op(), s.sends.length, s.rec().actor?.pid, s.broken]).toEqual([null, 0, String(b.pid), []])
+})
+
+test('R1: the opening of B reaches the record only after a message in A: A still acts', async () => {
+  const s = sim()
+  const a = await one(s)
+  const b = s.open('B')
+  s.fails = (_, load) => (load === b.load ? 'none' : undefined)
+  await s.advance(5000)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  s.fails = () => undefined
+  await s.advance(3 * MIN)
+  expect([s.rec().procs.length, s.rec().actor?.pid]).toEqual([2, String(a.pid)])
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(5000)
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['A'], []])
+})
+
+test('R1: a message right after a reload, before the record is read again: an agent\'s dialog that was open stays in it', async () => {
+  const s = sim()
+  const a = await one(s)
+  s.dialog(a, 'agent-1')
+  await s.settle()
+  s.reload(a)
+  void s.prompt(a, 'next step please', 'composer', true)
+  await s.settle()
+  expect(s.rec().procs.map(x => [x.turn, x.dialogs])).toEqual([[0, ['agent-1']]])
+  await turn(s, a)
+  await s.advance(5 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([0, []])
+  s.answer(a, 'agent-1')
+  await s.advance(3 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+test('R1: A takes up the session of B (`/resume` in place) and the person types there: that opens it, and what waited in B waits for the draft', async () => {
+  const s = sim()
+  const b = s.open('B', SID_B)
+  const a = await one(s)
+  await turn(s, b)
+  s.dialog(b, 'agent-1')
+  await s.advance(MIN)
+  void s.clear(a, SID_B, 'resume')
+  await s.advance(1000)
+  s.type(a, 'half a thought')
+  await s.settle()
+  expect([s.rec(SID_B).actor?.pid, s.op(SID_B)?.kind]).toEqual([String(a.pid), 'continue'])
+  s.answer(b, 'agent-1')
+  await s.advance(HOUR)
+  expect([s.conts(SID_B).length, s.broken]).toEqual([0, []])
 })
 
 test('R1: a pause goes along with its time when the session is opened elsewhere; the place it came from sends nothing', async () => {

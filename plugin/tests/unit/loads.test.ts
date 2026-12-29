@@ -103,6 +103,8 @@ export class Sim {
   owed = new Map<string, { nonce: string; rows: number }>()
   /** When an operation last asked for its place. */
   private reserved = new Map<string, number>()
+  /** The work a load found to have nothing left: its row comes next. */
+  private over = new Map<Load, { sid: string; rows: number }>()
   /** The last step of the record for a person's act, by session. */
   private acted = new Map<string, number>()
   /** Which of the calls under way settles next; those in `held` wait. */
@@ -187,6 +189,7 @@ export class Sim {
         if (how === 'answer') this.owed.delete(sid)
         if (j.r === 'old') this.owed.delete(sid)
         if (argv[2] === 'lift' && j.r === 'ok') this.floor.set(sid, this.t)
+        if (argv[2] === 'settle' && j.r === 'ok') this.over.set(load, { sid, rows: this.w.rows.length })
         if (argv[2] === 'reserve') this.reserved.set(auto.id ?? '', seq)
         if (argv[2] === 'authorise' && j.r === 'ok') {
           const op = j.rec.op?.id === auto.id ? j.rec.op : undefined
@@ -389,11 +392,15 @@ export class Sim {
   /** A person acted after this work began: here at once, in another process once the record knew it before its yes. */
   private person(p: Proc, sid: string, id: string, yes: number, what: string): void {
     const { start, end } = this.born.get(id) ?? { start: 0, end: 0 }
+    const leaves = (x: Act): boolean => x.how === 'exit' || x.how.startsWith('/')
+    const brings = (x: Act): boolean => ['opening', 'answer'].includes(x.how)
     for (const x of this.acts) {
-      // What they did last, and where, counts.
-      if (x.sid !== sid || (x.p !== p && this.acts.some(y => y.p === p && y.sid === sid && y.seq > x.seq && y.seq > start))) continue
+      // What they did last, and where, counts; but opening the session does not undo a message or Esc.
+      if (x.sid !== sid || (x.p !== p && this.acts.some(y => y.p === p && y.sid === sid && y.seq > x.seq && y.seq > start && (brings(x) || y.how !== 'opening')))) continue
+      // What another process left with is over; a message here that the record heard of after that is not.
+      if (x.p !== p && leaves(x) && this.acts.some(y => y.p === p && y.sid === sid && y.how === 'message' && (y.told ?? 0) > (x.told ?? Infinity))) continue
       // Opening the session and an answer in this process only bring the work here.
-      if (x.p === p && ['opening', 'answer'].includes(x.how)) continue
+      if (x.p === p && brings(x)) continue
       if (x.p === p ? x.seq > end : x.told !== undefined && x.seq > start && x.told < yes) this.fail(`${what} after ${x.p.name}'s ${x.how}`)
       else if (x.p !== p && x.seq > start) this.gaps++
     }
@@ -519,6 +526,9 @@ export class Sim {
   private drop(load: Load): void {
     load.dead = true
     load.end()
+    // Gone before its row, which says why nothing goes on.
+    const over = this.over.get(load)
+    if (over && !this.w.rows.slice(over.rows).some(r => r.ev === 'skip')) this.owed.delete(over.sid)
     this.calls = this.calls.filter(c => c.load !== load)
     for (const x of this.timers) if (x.load === load) x.on = false
   }

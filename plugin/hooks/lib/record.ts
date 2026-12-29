@@ -52,6 +52,7 @@ export type Rec = {
   /** When the person last wrote or pressed Esc. */
   acted: number
   actor: Who | null
+  /** `at`: when the person last used that process: opened the session there, wrote, pressed Esc or answered. */
   procs: (Who & { at: number; opened: number } & Open)[]
   op: Op | null
   turn: Turn | null

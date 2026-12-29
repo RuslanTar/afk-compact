@@ -12,6 +12,7 @@
 // session in another process, or answers a dialog there, has that one act from then on.
 import type { Deps, LoadState } from './deps'
 import type { Auto, ContAfter } from './gate'
+import { prepare } from './alive'
 import { ask, release, sinceNow, still } from './gate'
 import { notHeld, sendContinue, skipRow } from './cont'
 import type { Fact, Op, Open, Rec } from './record'
@@ -37,6 +38,8 @@ const QUIET = JSON.stringify({ turn: 0, dialogs: [], draft: 0 } satisfies Open)
 export type AutoState = {
   /** The session id this state is about; undefined between a session's end and the next one's first event. */
   sid: string | undefined
+  /** When the session was opened in this load, as first asked. */
+  since: number | undefined
   /** Its record is read and its work taken over (`loadAuto`); `loading` is that run. */
   ready: boolean
   loading: Promise<void> | undefined
@@ -104,7 +107,7 @@ export type AutoState = {
 
 export function newAuto(): AutoState {
   return {
-    sid: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, own: undefined, steps: Promise.resolve(), untold: [], telling: 0, handed: new Set(),
+    sid: undefined, since: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, own: undefined, steps: Promise.resolve(), untold: [], telling: 0, handed: new Set(),
     session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, told: QUIET, lane: undefined, asks: false, asksHead: false,
     noted: false, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, block: undefined, local: undefined, wait: undefined,
     tick: 0, notBefore: 0, seenAt: 0, looked: 0,
@@ -177,7 +180,8 @@ export function boxIs(d: Deps, text: unknown): void {
   const draft = typeof text === 'string' && text.trim() !== ''
   if (draft === a.draft) return
   a.draft = draft
-  noteOpen(d)
+  if (a.sid === undefined) typedFirst(d)
+  else noteOpen(d)
 }
 
 /** The command about to run leaves the conversation: from this moment on everything waits. Synchronous. */
@@ -190,6 +194,18 @@ export function leaving(d: Deps, command: string): void {
   const mark = { over: new Promise<void>(r => { over = r }), done: () => { a.leaving = undefined; over() } }
   a.leaving = mark
   d.after(ms, () => { if (a.leaving === mark) mark.done() })
+}
+
+/** Its end is told. */
+export function hasEnded(d: Deps): void {
+  stays(d.state)
+  typedFirst(d)
+}
+
+/** A session taken up in a running process (`/resume`) is opened by its first event here: text in the prompt box is one. */
+function typedFirst(d: Deps): void {
+  const { sid, leaving, draft } = d.state.auto
+  if (draft && sid === undefined && leaving === undefined) void prepare(d).catch(() => undefined)
 }
 
 function stays(s: LoadState): void {
@@ -211,7 +227,6 @@ export function sessionEnds(s: LoadState): void {
   s.auto.theirs = false
   s.auto.told = QUIET
   stopWait(s)
-  stays(s)
 }
 
 /** Its record at any end but `other` (the next process goes on with the work then). */
@@ -276,15 +291,19 @@ export function noteOpen(d: Deps, answered = false): void {
 /** `withLeft`: also why what waits would send nothing, as this load reads it now (a new load has no summary); `answered`: a person answered a dialog here (told always: this load may not know yet that another process acts). */
 export async function tellOpen(d: Deps, withLeft = false, answered = false): Promise<void> {
   const s = d.state
+  // An act has its time, as a message has (`tellPerson`): one that is told late takes nothing back.
+  const at = answered ? Math.round(await d.now()) : undefined
   const { sid, rec } = s.auto
   if (sid === undefined || (!sends(d) && rec.rev === 0)) return
   const open = openNow(s)
   const now = JSON.stringify(open)
   const left = nothingLeft(s) ?? null
   const news = withLeft && rec.op !== null && rec.op.left !== left && !passive(s)
-  if (!news && !answered && now === s.auto.told) return
-  s.auto.told = now
-  await step(d, sid, 'there', () => ({ there: open, ...(news ? { left } : {}), ...(answered ? { answered: 1 } : {}) }))
+  // Before the record is read here, what an earlier load knew of may be open too: `opens` tells it all.
+  const { ready } = s.auto
+  if (!answered && (!ready || (!news && now === s.auto.told))) return
+  if (ready) s.auto.told = now
+  await step(d, sid, 'there', () => ({ ...(ready ? { there: open } : {}), ...(news ? { left } : {}), ...(at !== undefined ? { answered: at } : {}) }))
 }
 
 /** A main turn starts in the acting process. Not waited for: every later step comes after it. */
@@ -309,8 +328,9 @@ export async function tellDone(d: Deps, sid: string, answer: boolean, handoff: b
   if (answer && !handoff) a.noted = false
   if (!sends(d) && a.rec.rev === 0) return
   const there = openNow(s)
-  a.told = JSON.stringify(there)
-  await step(d, sid, 'done', () => ({ there, answer: answer ? 1 : 0, gen: a.gen, left: nothingLeft(s) ?? null }))
+  const { ready } = a
+  if (ready) a.told = JSON.stringify(there)
+  await step(d, sid, 'done', () => ({ ...(ready ? { there } : {}), answer: answer ? 1 : 0, gen: a.gen, left: nothingLeft(s) ?? null }))
 }
 
 /** What a reload read back is checked against what the engine says now. No time ends a turn: only its end does, or a main loop at rest. */
@@ -495,7 +515,8 @@ export async function holdContinue(d: Deps, a: Auto, due?: number): Promise<void
 async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefined): Promise<boolean> {
   const s = d.state
   const a = s.auto
-  const r = await step(d, sid, 'open', () => (old !== undefined ? { import: old } : {}))
+  const at = (a.since ??= Math.round(await d.now()))
+  const r = await step(d, sid, 'open', () => ({ at, ...(old !== undefined ? { import: old } : {}) }))
   if (r === undefined) return false
   const now = await d.now()
   const box = await d.promptDraft()
@@ -508,10 +529,12 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
   a.told = JSON.stringify(there)
   if (box !== undefined) a.draft = box.trim() !== ''
   const turn = r.turn ?? undefined
-  if (s.turnSeq === 0 && !s.mainTurnRunning && (there.turn === 1 || turn !== undefined || there.dialogs.includes('main'))) {
+  // The record has the turn from this load itself: what it knows now counts (a message that did not enter).
+  const theirs = a.own === undefined ? there.turn === 1 : a.theirs
+  if (s.turnSeq === 0 && !s.mainTurnRunning && (theirs || turn !== undefined || there.dialogs.includes('main'))) {
     s.mainTurnRunning = true
     a.restoredTurn = true
-    a.theirs = there.turn === 1
+    a.theirs = theirs
     // How many calls it made is known only from the fourth on: else it counts as a short one.
     if (turn?.kind === 'continue') a.turn = { calls: turn.calls ?? 0 }
     if (turn?.kind === 'handoff') a.was = turn.why ?? 'idle'
@@ -523,6 +546,7 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
     a.dialogs.add(x)
     a.restored.add(x)
   }
+  a.ready = true
   await tellOpen(d)
   return true
 }
