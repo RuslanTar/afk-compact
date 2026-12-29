@@ -177,17 +177,16 @@ Union by runtime id (agent id, run id, task id, pid); `B-n` is only a handle. Li
 
 ## R8 Report, then ask once
 
-About 15 lines, this order, `None` where empty, no recap. The Status, Goal, Drift, Binding, Could not verify and Next lines are the read-back.
+Short, this order, no recap. Leave out a line with nothing useful to say, except Status, Goal and Next. The Status, Goal, Drift, Binding, Could not verify and Next lines are the read-back. <!-- no filled-in empty lines -->
 
 ```
-Status: on-track | drifted | blocked
-Handoff: <path> · <age> · <relation> · <integrity> · Location: <worktree> · <branch> · <HEAD>
+Status: on-track | drifted | blocked · Handoff: <path> · <age> · <relation, integrity: only when not own and ok> · <worktree> · <branch> · <HEAD>
 Goal: <ticket goal>; latest request: <quote or paraphrase>
-Drift: <changed rows only> | no drift (checked <stamp>)
-In flight: <B-n id: status → action> | nothing running (checked <stamp>)
-Evidence: <n ok; n missing/withheld/redacted/pruned> | no manifest
-Binding: U-1 …, U-2 … (pointer if >5) · approvals carried: U-n (<action>) | none · settled: D-…, X-… · decided without you (say if any is wrong): D-n <choice> (source agent, the handoff's own session)
-Could not verify: <items> | None
+Drift: <changed rows only>
+In flight: <B-n id: status → action>
+Evidence: <missing, withheld, redacted or pruned items that a next step needs>
+Binding: <the U- rules the next steps touch> · approvals carried: U-n (<action>) · decided without you (say if any is wrong): <D-n choice of source agent that changes result, scope, cost or risk>
+Could not verify: <items a next step rests on>
 Next: Starting <Step 1> now | Stopped: <stop rule>
 ```
 

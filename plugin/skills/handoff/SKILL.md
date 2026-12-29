@@ -106,19 +106,19 @@ Write the body to `<stage>/body.md`, from the `#` title to Next steps in templat
 
 It lints and secret-scans the draft and recipes, adds frontmatter, marker and sentinel, files the stage into `evidence/<stem>/` and the manifest, publishes by exclusive create and re-reads the last line. It prints `LINT` (blocking) and `ADVISORY` lines, then one receipt: `Wrote handoff to: <path>` or `REFUSED: <reason>`. In repo mode one export line follows the written receipt: `Exported to repository: <path> (…)`, `Export refused: <reason>` (the handoff is still saved) or `Not exported: <how to accept>`.
 - `LINT` → one round = one Write of `body.md` (or of the recipe) that fixes every LINT line, then publish again. Never one Edit per LINT line. After 2 failed rounds → C. `LINT private-path` (repo mode) is fixed the same way: the path would reach git, so write a durable path or a pointer instead.
-- `ADVISORY` → at most one round: if one Edit fixes it, Edit and publish again; else list it in the report. A LINT round in progress absorbs it. `section-cap` alone starts no round: list it in the report.
+- `ADVISORY` → at most one round: if one Edit fixes it, Edit and publish again; else leave it (Step 8 says which ones the report names). A LINT round in progress absorbs it. `section-cap` alone starts no round and is not reported.
 - `ADVISORY secret-warn rules=<ids> lines=<n>,…` → take the value out of those body lines and say where it lives, or report those rule ids; never the value.
 - Saved only when the receipt says so.
 
-## Step 8 — Report (8 items, this order; the verdict's list and its `Coming up:` line may add lines)
+## Step 8 — Report (short)
 
-Published, then compacted before this report: the report is only `✓ Handoff saved: <path>`, plus ` · Needs you: <n> questions (in the handoff)` when Open questions has user-owned items; the file holds the rest.
+Say only what the user can use now; the file holds the rest. A line below that has nothing useful to say is left out: no heading, no "none", no "nothing to do", never filler. Usually 3 to 8 lines in all.
 
-1. The receipt, verbatim, and the export line under it when printed.
-2. `Resume with: /afk-compact:resume <path>`
-3. Status word and Step 1.
-4. `Running now, stops if Claude Code exits: B-1 <what>, …. /clear does not stop it; its result arrives in the new conversation. Keep this terminal open until <condition>, or accept the loss.` Only rows whose `dies on` names exit. With a workflow row add `A workflow stopped after /clear resumes only from the original conversation (/resume it first).` No such row: `nothing running (checked <stamp>)` or `nothing running known (not checked)` when nothing is in flight, else omit this item.
-5. Evidence counts (copied, ref-only, redacted, withheld), the disposable retention note if used, any quota warning.
-6. `carry_notice` and `plugin_notice` verbatim when set, advisories (a `secret-warn` by its rule ids), the bucket if it came from your slug (re-pinned to the user's topic: `ownership.repin` `ok`, say from where; or still differs: `refused`, name the holder), ownership conflicts, what could not be verified; omit when none.
-7. `Decided without you (say if any is wrong): D-4 <choice>, D-5 <choice>`, for this session's `D-` lines with source `agent`; omit when none.
-8. Last, the verdict: `Needs you:` and numbered items in plain words, each with what to do, your recommendation and what it blocks; or the one line `Nothing needed from you`. A bare "continue" is never an item: the plugin resumes paused work itself, so ask only what the work needs from the user. Needs that come later, not now, go on one `Coming up:` line, never in the list.
+Published, then compacted before this report: the report is only `✓ Handoff saved: <path>`, plus ` · Needs you: <n> questions (in the handoff)` when Open questions has user-owned items.
+
+1. Always: `✓ Handoff saved. Resume with: /afk-compact:resume <path>`, the path copied from the receipt; under it the export line when one was printed.
+2. `Next: <Step 1 in a few plain words>`; without it when the work is finished.
+3. Only for rows whose `dies on` names exit: `Running: <what, in plain words>. Keep this terminal open until <condition>: exit stops it, /clear does not.` With a workflow row add `A workflow stopped after /clear resumes only from the original conversation (/resume it first).`
+4. Only choices of yours (this session's `D-` lines with source `agent`) that the user may want to overturn, because they change the result, scope, cost or risk: `Decided without you (say if any is wrong): D-4 <choice>`. Technical details stay in the file; with some left out add `(<n> more in the handoff)`.
+5. Only what the user must know to trust or resume the handoff, one line each: `carry_notice` and `plugin_notice` verbatim, a `withheld` or `missing` item that a resume needs, `secret-warn` rule ids, a quota warning, an ownership conflict, a bucket that differs from the user's topic (`ownership.repin`), a fact Step 1 rests on that could not be verified. Evidence counts, `section-cap` and other advisories about form, and ledger lines carried as designed are not reported.
+6. Always, last, the verdict: `Needs you:` and numbered items in plain words, each with what to do, your recommendation and what it blocks; or the one line `Nothing needed from you`. A bare "continue" is never an item: the plugin resumes paused work itself, so ask only what the work needs from the user. A need that comes later goes on one `Coming up:` line, never in the list.

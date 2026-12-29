@@ -1431,7 +1431,7 @@ CLEAR_FORBIDDEN = re.compile(r"\b(?:die|dies|lost|stops?|killed|ends?|gone)\s+(?
 CLEAR_EXIT_FORBIDDEN = re.compile(r'only "Move to background and exit" keeps'
                                   r"|unless (?:the user|you) (?:picks?|moves?|moved)\b[^.]*background", re.I)
 CLEAR_NEEDS = ((HANDOFF_REL, "CL-01", "stay in this Claude Code process: <ids> stop on exit"),
-               (HANDOFF_REL, "CL-01", "Running now, stops if Claude Code exits:"),
+               (HANDOFF_REL, "CL-01", "exit stops it, /clear does not"),
                (TEMPLATE_REL, "CL-01", "stay in this Claude Code process: <ids> stop on exit"),
                (RESUME_REL, "CL-01", "works only from the original conversation"),
                (SPEC_REL, "CL-02", "hands only shells, agents and workflows"),
