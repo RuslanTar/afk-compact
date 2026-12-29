@@ -79,7 +79,8 @@ type Call = { load: Load; name: string; go: () => void }
 type Timer = { load: Load; at: number; fn: () => void; on: boolean }
 /** `at`: when Claude Code took it (Infinity before that, -Infinity: never); `seq`: when it was in the conversation; */
 export type Send = { at: number; seq: number; p: Proc; sid: string; text: string; id: string; kind: string; day: boolean }
-type Act = { p: Proc; sid: string; how: string; at: number; seq: number; told: number | undefined }
+/** `moot`: the process was left, but it did not act for the session: nothing of the work ended with it. */
+type Act = { p: Proc; sid: string; how: string; at: number; seq: number; told: number | undefined; moot?: boolean }
 
 export class Sim {
   readonly w = new World()
@@ -185,6 +186,7 @@ export class Sim {
           this.acted.set(sid, seq)
         }
         if (argv[2] === 'interrupt' && j.r !== 'other') for (const a of this.acts) if (a.p === p && a.sid === sid && a.at <= (auto.at ?? 0)) a.told ??= seq
+        if (argv[2] === 'interrupt' && j.r === 'other') for (const a of this.acts) if (a.p === p && a.sid === sid && a.told === undefined && (a.how === 'exit' || a.how.startsWith('/'))) a.moot = true
         const how = argv[2] === 'open' && !['mine', 'other'].includes(j.r) ? 'opening' : j.r === 'took' ? 'answer' : undefined
         if (how !== undefined) for (const a of this.acts) if (a.p === p && a.sid === sid && a.how === how) a.told ??= seq
         // An answer given in another process goes on with the work by itself.
@@ -408,7 +410,7 @@ export class Sim {
       if (x.sid !== sid || (x.p !== p && this.acts.some(y => (y.p === p || (y.p === from && y.how !== 'opening')) && y.sid === sid && y.seq > start && (y.seq > x.seq ? brings(x) || y.how !== 'opening' : x.how === 'opening' && y.how === 'opening' && (y.told ?? 0) > (x.told ?? Infinity))))) continue
       // What another process left with is over; an act here that the record heard of after that is not.
       const left = this.acts.find(z => z.p === x.p && z.sid === sid && leaves(z) && z.seq >= x.seq)
-      if (x.p !== p && from === p && leaves(x)) continue
+      if (x.moot || (x.p !== p && from === p && leaves(x))) continue
       if (x.p !== p && left && this.acts.some(y => y.p === p && y.sid === sid && y.how !== 'opening' && (y.told ?? 0) > (left.told ?? Infinity))) continue
       // Opening the session and an answer in this process only bring the work here.
       if (x.p === p && brings(x)) continue

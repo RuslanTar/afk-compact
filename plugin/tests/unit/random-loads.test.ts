@@ -206,7 +206,8 @@ async function rest(s: Sim): Promise<string[]> {
   for (const sid of [SID_A, SID_B]) {
     const live = s.procs.filter(p => p.alive && p.sid === sid)
     if (live.length === 0) continue
-    if (s.stuck(sid)) continue
+    // Nor does one follow a yes whose load was gone before it submitted: nobody can tell that it did not.
+    if (s.stuck(sid) || s.op(sid)?.state === 'sending') continue
     const rec = s.rec(sid)
     // The process that acted is gone, and nobody opened the session or did anything in it since: the work waits for that.
     if (rec.actor && !live.some(p => String(p.pid) === rec.actor?.pid)) continue

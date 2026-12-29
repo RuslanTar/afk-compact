@@ -468,7 +468,7 @@ async function onTick(d: Deps, n: number): Promise<number> {
 
 function autoOf(s: LoadState, sid: string, op: Op): Auto {
   const after = op.after === 'planned' || op.after === 'pause' || op.after === 'handoff' || op.after === 'restart' || op.after === 'native' ? (op.after as ContAfter) : undefined
-  return { ...sinceNow(s), sid, key: op.id, kind: op.kind, after }
+  return { ...sinceNow(s), sid, key: op.id, kind: op.kind, after, gen: op.gen }
 }
 
 /** What waits is due: it goes out, waits another minute, or is over. */

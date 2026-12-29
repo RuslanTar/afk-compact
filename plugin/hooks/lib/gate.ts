@@ -33,6 +33,8 @@ export type Auto = Since & {
   key: string
   kind: Kind
   after: ContAfter | undefined
+  /** Read from the record: the generation it had there (it is over when a person's act comes between). */
+  gen?: number
   /** Due inside the compaction it follows (boundary.ts): the plugin's own busy mark is this one's. */
   inline?: true
 }
@@ -81,6 +83,7 @@ export async function ask(d: Deps, a: Auto): Promise<Verdict> {
 
 /** The generation `a` belongs to: its own once the record holds it, else the one of this load's work now. */
 function genOf(s: LoadState, a: Auto): number {
+  if (a.gen !== undefined) return a.gen
   const op = s.auto.rec.op
   return op?.id === a.key ? op.gen : s.auto.gen
 }

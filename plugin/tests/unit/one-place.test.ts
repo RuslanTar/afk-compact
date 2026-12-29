@@ -884,6 +884,33 @@ test('a message and a background result enter at once, and the result\'s turn st
   expect([a.turn?.text, s.rec().turn?.kind, s.rec().procs.map(x => x.turn)]).toEqual(['next step please', 'person', [1]])
 })
 
+test('a message that a hook refuses, at every step of the look that would send a waiting continue: it is over', async () => {
+  const got: unknown[] = []
+  for (let k = 0; k < 30; k++) for (let j = 0; j < 4; j++) {
+    const s = sim()
+    const a = await one(s)
+    s.dialog(a, 'agent-1')
+    await turn(s, a)
+    await s.advance(MIN)
+    s.answer(a, 'agent-1')
+    await s.settle()
+    s.t = s.nextTimer() ?? s.t
+    s.fire()
+    for (let i = 0; i < k; i++) await s.step()
+    const before = s.submits
+    void s.prompt(a, 'next step please', 'composer', true)
+    // The look goes on for `j` calls more before the record hears of the message.
+    for (let i = 0; i < j; i++) await s.step()
+    const pick = s.pick
+    s.pick = calls => calls[calls.length - 1]
+    await s.settle()
+    s.pick = pick
+    await s.advance(HOUR)
+    if (s.submits > before || s.broken.length > 0) got.push([k, j, s.submits, s.broken])
+  }
+  expect(got).toEqual([])
+})
+
 // ---- a reload at every step of a cycle
 
 /** Each test looks at every so many steps. */
