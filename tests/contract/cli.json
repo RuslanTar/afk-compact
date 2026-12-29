@@ -45,7 +45,7 @@
     },
     {
       "id": "args-forms",
-      "fact": "parser args: `--key value` and `--key=value`; a bools flag alone means 1, `--flag=v` gives v (`--b=0` is '0'); a repeated value flag keeps the last value (multi flags keep all); `--` ends the flags; any other word is a positional. Flag names match [A-Za-z0-9][A-Za-z0-9-]*, and the pattern's `$` also matches before a final newline, so `--sid\\n v` is the flag sid with the value v (`--sid\\n` alone is `usage: --sid needs a value`). Most bodies read a bools flag with Perl truthiness ('' and '0' false, any other string true): log --stdin, measure --compact, checkpoint --measured, reconcile --final, --orphans and --full, smoke --skip-cli; so `--stdin=false` or `--compact=no` is on and `--compact=0` is off (log.pl:72, measure.pl:26). dispatch --idle is the exception: it has its own value form (1 or true, 0 or false, anything else a usage error; the flag's form, dispatch.pl:36-37). A value flag takes the next word whatever it is: `--sid --root X` gives sid='--root' and X a positional (then the --sid form check refuses it); `--k=` gives the empty string, which args::need counts as missing; a flag with no next word is `usage: --k needs a value`. A single-dash word (`-k`) is a positional, not a flag. Positionals, stray words included, go to the rest list, which most args subcommands never read, so they are ignored (each subcommand's positionals_extra). The vectors are probed with the helper's own parsers (Getopt::Long 2.52, perl 5.34.1). The native helper differs (port_fixes): a final newline in any argument is refused (PF-2), and an unread positional or an empty `--k=` is a usage error (PF-3). Vectors that a port fix contradicts are tagged `port_fix` (they pin Perl; the parse vectors stay args::parse's answer, and PF-3's refusal of an unread positional happens in each subcommand, not in the parser).",
+      "fact": "parser args: `--key value` and `--key=value`; a bools flag alone means 1, `--flag=v` gives v (`--b=0` is '0'); a repeated value flag keeps the last value (multi flags keep all); `--` ends the flags; any other word is a positional. Flag names match [A-Za-z0-9][A-Za-z0-9-]*, and the pattern's `$` also matches before a final newline, so `--sid\\n v` is the flag sid with the value v (`--sid\\n` alone is `usage: --sid needs a value`). Most bodies read a bools flag with Perl truthiness ('' and '0' false, any other string true): log --stdin, measure --compact, checkpoint --measured, reconcile --final, --orphans and --full, smoke --skip-cli; so `--stdin=false` or `--compact=no` is on and `--compact=0` is off (log.pl:72, measure.pl:29). dispatch --idle is the exception: it has its own value form (1 or true, 0 or false, anything else a usage error; the flag's form, dispatch.pl:36-37). A value flag takes the next word whatever it is: `--sid --root X` gives sid='--root' and X a positional (then the --sid form check refuses it); `--k=` gives the empty string, which args::need counts as missing; a flag with no next word is `usage: --k needs a value`. A single-dash word (`-k`) is a positional, not a flag. Positionals, stray words included, go to the rest list, which most args subcommands never read, so they are ignored (each subcommand's positionals_extra). The vectors are probed with the helper's own parsers (Getopt::Long 2.52, perl 5.34.1). The native helper differs (port_fixes): a final newline in any argument is refused (PF-2), and an unread positional or an empty `--k=` is a usage error (PF-3). Vectors that a port fix contradicts are tagged `port_fix` (they pin Perl; the parse vectors stay args::parse's answer, and PF-3's refusal of an unread positional happens in each subcommand, not in the parser).",
       "src": "plugin/helper/lib/args.pm:17",
       "anchor": "if ($x =~ /^--([A-Za-z0-9][A-Za-z0-9-]*)(?:=(.*))?$/s) {",
       "vectors": [
@@ -90,7 +90,7 @@
           ]
         },
         {"at": "plugin/helper/cmd/log.pl:72", "has": ["if ($opt->{stdin})"]},
-        {"at": "plugin/helper/cmd/measure.pl:26", "has": ["if ($opt->{compact})"]}
+        {"at": "plugin/helper/cmd/measure.pl:29", "has": ["if ($opt->{compact})"]}
       ]
     },
     {
@@ -111,10 +111,10 @@
     },
     {
       "id": "args-settings-flags",
-      "fact": "parser args: settings_flags are value flags of every args subcommand; the consent and protective keys among them are taken and ignored with the note `<key>: settings file only`, never a usage error. A settings flag whose value is '' or starts with `${user_config.` counts as not given (settings.pm:261), so the next source applies (environment, settings file, default); any other value is taken as written, so `--log-dir '${HOME}'` is a folder named `${HOME}` under the current folder (rule unset-values).",
-      "src": "plugin/helper/lib/settings.pm:249",
+      "fact": "parser args: settings_flags are value flags of every args subcommand; the consent and protective keys among them are taken and ignored with the note `<key>: settings file only`, never a usage error. A settings flag whose value is '' or starts with `${user_config.` counts as not given (settings.pm:282), so the next source applies (environment, settings file, default); any other value is taken as written, so `--log-dir '${HOME}'` is a folder named `${HOME}` under the current folder (rule unset-values).",
+      "src": "plugin/helper/lib/settings.pm:270",
       "anchor": "consent and protective keys: every subcommand takes the flag and ignores it",
-      "cites": [{"at": "plugin/helper/lib/settings.pm:261", "has": ["return 1 if !ref $v && ($v eq '' || index($v, '${user_config.')"]}]
+      "cites": [{"at": "plugin/helper/lib/settings.pm:282", "has": ["return 1 if !ref $v && ($v eq '' || index($v, '${user_config.')"]}]
     },
     {
       "id": "args-exits",
@@ -344,8 +344,8 @@
     },
     {
       "id": "unset-values",
-      "fact": "An empty or unfilled-placeholder flag value counts as not given, by two different rules. Parser args: a settings flag (settings_flags) whose value is '' or starts with `${user_config.` is unset (settings.pm:258-262 _unset), and the next source (environment, settings file, default) applies; any other `${...}` value is taken as written (--keep-days '${foo}' is `not a number, default used`; a folder `${HOME}` is a relative path, which the root rule refuses as invalid since 0.1.11, RF-2, so the next source applies). Parser getopt: skills::util::unset_value (skills/util.pm:515-520) counts '' and any value starting with `${` as not given; it applies to the flags begin passes through skills::ctx::new (--root, --disposable-root, --keep-days, --quota-mb, --queue-cmd: the default is used and begin's config.<key> gets the note `unsubstituted; default used` or `empty; default used`, skills/ctx.pm:41-43), to begin --topic (slug: no topic, so the bucket falls through to general and the stem ends with the bucket's name), locate --cwd and --arg, pin --lane, and every getopt --sid (skills::ctx::resolve_sid, skills/ctx.pm:209: the session record decides). The handoff skill relies on this: it passes `--root '${user_config.handoff_root}'` and the other settings in single quotes, and an install whose settings are not filled sends the placeholder text itself. Each affected getopt flag gives `unset`. The native helper has one rule, '' or a `${` prefix, in every parser (port_fixes PF-8).",
-      "src": "plugin/helper/lib/settings.pm:261",
+      "fact": "An empty or unfilled-placeholder flag value counts as not given, by two different rules. Parser args: a settings flag (settings_flags) whose value is '' or starts with `${user_config.` is unset (settings.pm:279-283 _unset), and the next source (environment, settings file, default) applies; any other `${...}` value is taken as written (--keep-days '${foo}' is `not a number, default used`; a folder `${HOME}` is a relative path, which the root rule refuses as invalid since 0.1.11, RF-2, so the next source applies). Parser getopt: skills::util::unset_value (skills/util.pm:515-520) counts '' and any value starting with `${` as not given; it applies to the flags begin passes through skills::ctx::new (--root, --disposable-root, --keep-days, --quota-mb, --queue-cmd: the default is used and begin's config.<key> gets the note `unsubstituted; default used` or `empty; default used`, skills/ctx.pm:41-43), to begin --topic (slug: no topic, so the bucket falls through to general and the stem ends with the bucket's name), locate --cwd and --arg, pin --lane, and every getopt --sid (skills::ctx::resolve_sid, skills/ctx.pm:209: the session record decides). The handoff skill relies on this: it passes `--root '${user_config.handoff_root}'` and the other settings in single quotes, and an install whose settings are not filled sends the placeholder text itself. Each affected getopt flag gives `unset`. The native helper has one rule, '' or a `${` prefix, in every parser (port_fixes PF-8).",
+      "src": "plugin/helper/lib/settings.pm:282",
       "anchor": "index($v, '${user_config.') == 0",
       "vectors": [
         {
@@ -390,7 +390,7 @@
         }
       ],
       "cites": [
-        {"at": "plugin/helper/lib/settings.pm:258-262", "has": ["sub _unset {", "return 0;"]},
+        {"at": "plugin/helper/lib/settings.pm:279-283", "has": ["sub _unset {", "return 0;"]},
         {"at": "plugin/helper/lib/skills/ctx.pm:209", "has": ["sub resolve_sid {"]},
         {"at": "plugin/helper/lib/skills/ctx.pm:41-43", "has": ["if (skills::util::unset_value($v)) {", "next;"]},
         {"at": "plugin/helper/lib/skills/util.pm:515-520", "has": ["sub unset_value {", "return 0;\n}"]}
@@ -508,7 +508,7 @@
       "ruling": "small flaw 4; the rule kept is the getopt one (an unfilled `${...}` never names a real folder, so the default applies); port-only",
       "native": "One rule for a flag value that counts as not given, in every parser: '' or a value that starts with `${` (an unfilled placeholder such as `${user_config.handoff_root}` or `${CLAUDE_SESSION_ID}`). It applies where today either rule applies: the args subcommands' settings flags and the getopt flags that pass through skills::util::unset_value (rule unset-values). The next source then applies (environment, settings file, default).",
       "perl": "Two rules (rule unset-values): settings.pm _unset takes '' and a `${user_config.` prefix, so an args settings flag `--log-dir '${foo}'` is a folder named `${foo}` under the current folder; skills::util::unset_value takes '' and any `${` prefix.",
-      "src": "plugin/helper/lib/settings.pm:261",
+      "src": "plugin/helper/lib/settings.pm:282",
       "anchor": "return 1 if !ref $v && ($v eq '' || index($v, '${user_config.') == 0);",
       "subcommands": ["*"],
       "scenarios": ["pf-unset-values"]
@@ -629,10 +629,10 @@
       "meaning": "`REFUSED: <reason>` printed; the refused request is not carried out, but what was written before the refusal stays: an args subcommand after args::init_sid has run rc::preamble (its once rows), `log --stream jobs` writes a jobs_caller_refused row, publish appends to attempts.log and logs a handoff_publish row, heal-check logs a heal row and `project init` a project_init row (each exit's writes_before; tools/contract-cli finds the getopt refusals that log a row first)",
       "src": "plugin/helper/lib/skills/cli.pm:3"
     },
-    "10": {"meaning": "`wait`: pending, the --max cap was reached; run the same command again", "src": "plugin/assets/handoff-spec.json:638"},
-    "11": {"meaning": "`wait`: stalled, no growth for --stall seconds", "src": "plugin/assets/handoff-spec.json:639"},
-    "12": {"meaning": "`wait`: ended, a --while guard stopped holding", "src": "plugin/assets/handoff-spec.json:640"},
-    "13": {"meaning": "`wait`: overdue, the --deadline passed", "src": "plugin/assets/handoff-spec.json:641"},
+    "10": {"meaning": "`wait`: pending, the --max cap was reached; run the same command again", "src": "plugin/assets/handoff-spec.json:645"},
+    "11": {"meaning": "`wait`: stalled, no growth for --stall seconds", "src": "plugin/assets/handoff-spec.json:646"},
+    "12": {"meaning": "`wait`: ended, a --while guard stopped holding", "src": "plugin/assets/handoff-spec.json:647"},
+    "13": {"meaning": "`wait`: overdue, the --deadline passed", "src": "plugin/assets/handoff-spec.json:648"},
     "64": {
       "meaning": "usage error (unknown subcommand, bad or unknown flag); the usage text on stderr: one line for the args and getopt subcommands, watch's three-line and report's two-line usage text. Nothing is done when the parser or the --sid check refuses; a usage die after args::init_sid comes after its once rows (rules, each exit's writes_before)",
       "src": "plugin/helper/lib/skills/cli.pm:3"
@@ -652,21 +652,21 @@
     }
   },
   "settings_flags": [
-    {"name": "root", "key": "handoff_root", "src": "plugin/helper/lib/settings.pm:247"},
-    {"name": "log-dir", "key": "log_dir", "src": "plugin/helper/lib/settings.pm:247"},
-    {"name": "disposable-root", "key": "disposable_root", "src": "plugin/helper/lib/settings.pm:247"},
-    {"name": "keep-days", "key": "disposable_keep_days", "src": "plugin/helper/lib/settings.pm:248"},
-    {"name": "quota-mb", "key": "evidence_quota_mb", "src": "plugin/helper/lib/settings.pm:248"},
-    {"name": "repo-roots", "key": "repo_roots", "src": "plugin/helper/lib/settings.pm:251"},
-    {"name": "relaunch-auto", "key": "relaunch_auto", "src": "plugin/helper/lib/settings.pm:251"},
-    {"name": "relaunch-allow", "key": "relaunch_allow", "src": "plugin/helper/lib/settings.pm:251"},
-    {"name": "unattended-prod-reads", "key": "unattended_prod_reads", "src": "plugin/helper/lib/settings.pm:252"},
-    {"name": "prod-patterns", "key": "prod_patterns", "src": "plugin/helper/lib/settings.pm:252"},
-    {"name": "queue-cmd", "key": "queue_cmd", "src": "plugin/helper/lib/settings.pm:252"},
-    {"name": "secret-extra-rules", "key": "secret_extra_rules", "src": "plugin/helper/lib/settings.pm:253"},
-    {"name": "protected-branches", "key": "protected_branches", "src": "plugin/helper/lib/settings.pm:253"},
-    {"name": "prune-protected-roots", "key": "prune_protected_roots", "src": "plugin/helper/lib/settings.pm:254"},
-    {"name": "restart-on-update", "key": "restart_on_update", "src": "plugin/helper/lib/settings.pm:255"}
+    {"name": "root", "key": "handoff_root", "src": "plugin/helper/lib/settings.pm:268"},
+    {"name": "log-dir", "key": "log_dir", "src": "plugin/helper/lib/settings.pm:268"},
+    {"name": "disposable-root", "key": "disposable_root", "src": "plugin/helper/lib/settings.pm:268"},
+    {"name": "keep-days", "key": "disposable_keep_days", "src": "plugin/helper/lib/settings.pm:269"},
+    {"name": "quota-mb", "key": "evidence_quota_mb", "src": "plugin/helper/lib/settings.pm:269"},
+    {"name": "repo-roots", "key": "repo_roots", "src": "plugin/helper/lib/settings.pm:272"},
+    {"name": "relaunch-auto", "key": "relaunch_auto", "src": "plugin/helper/lib/settings.pm:272"},
+    {"name": "relaunch-allow", "key": "relaunch_allow", "src": "plugin/helper/lib/settings.pm:272"},
+    {"name": "unattended-prod-reads", "key": "unattended_prod_reads", "src": "plugin/helper/lib/settings.pm:273"},
+    {"name": "prod-patterns", "key": "prod_patterns", "src": "plugin/helper/lib/settings.pm:273"},
+    {"name": "queue-cmd", "key": "queue_cmd", "src": "plugin/helper/lib/settings.pm:273"},
+    {"name": "secret-extra-rules", "key": "secret_extra_rules", "src": "plugin/helper/lib/settings.pm:274"},
+    {"name": "protected-branches", "key": "protected_branches", "src": "plugin/helper/lib/settings.pm:274"},
+    {"name": "prune-protected-roots", "key": "prune_protected_roots", "src": "plugin/helper/lib/settings.pm:275"},
+    {"name": "restart-on-update", "key": "restart_on_update", "src": "plugin/helper/lib/settings.pm:276"}
   ],
   "subcommands": {
     "hook": {
@@ -693,7 +693,7 @@
           "verbs": ["SessionStart"],
           "required": false,
           "note": "`hook SessionStart --page N`: page N of the rulings pages, as one hookSpecificOutput line, and nothing else runs (no preamble, no keyset check, no on_SessionStart); the line takes N only as one digit 1-9 followed by nothing (`\\A[1-9]\\z`), and any other value, a --page given to another event, or a --page with no value leaves the event's own run (hook takes no other flag and never refuses: rule hook-quiet)",
-          "src": "plugin/helper/cmd/hook.pl:447"
+          "src": "plugin/helper/cmd/hook.pl:611"
         }
       ],
       "stdin": {
@@ -708,8 +708,8 @@
           "form": "text",
           "verbs": ["PreCompact"],
           "pattern": "^[\\s\\S]+$",
-          "note": "the fallback compaction instructions (assets), printed when the payload carries no shaped marker with its record; else nothing",
-          "src": "plugin/helper/cmd/hook.pl:271",
+          "note": "the fallback compaction instructions (assets), printed when the payload carries no shaped marker with its record; for a compaction in Claude Code's own form (summary_form native-plus) the one added instruction (assets/summary-instruction.txt) for the main session, and nothing with native; else nothing",
+          "src": "plugin/helper/cmd/hook.pl:266",
           "anchor": "return ($text, { instructions => $d, fallback_nonce => $nonce });",
           "sites": ["plugin/helper/cmd/hook.pl:211"],
           "loose": "the fallback compaction instructions are the assets text hook.pl reads and returns; this pattern only says it is not empty"
@@ -720,7 +720,7 @@
           "verbs": ["SessionStart"],
           "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
           "note": "one line, only for source compact when this hook claimed the resume block; else nothing",
-          "src": "plugin/helper/cmd/hook.pl:437",
+          "src": "plugin/helper/cmd/hook.pl:568",
           "anchor": "hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart'",
           "vectors": [
             {
@@ -728,10 +728,10 @@
               "stdin": "{\"session_id\":\"abc12345\",\"hook_event_name\":\"SessionStart\",\"source\":\"compact\",\"cwd\":\"<cwd>\"}",
               "exit": 0,
               "json_has": {"hookSpecificOutput.hookEventName": "SessionStart"},
-              "note": "no dispatch in the last 600 s: the hook draws a nonce, claims the resume block and prints it (hook.pl:421, :433)",
+              "note": "no dispatch in the last 600 s: the hook draws a nonce, claims the resume block and prints it (hook.pl:549, :561)",
               "cites": [
-                {"at": "plugin/helper/cmd/hook.pl:421", "has": ["$nonce = nonce::draw($sid);"]},
-                {"at": "plugin/helper/cmd/hook.pl:433", "has": ["my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart',"]}
+                {"at": "plugin/helper/cmd/hook.pl:549", "has": ["$nonce = nonce::draw($sid);"]},
+                {"at": "plugin/helper/cmd/hook.pl:561", "has": ["my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart',"]}
               ]
             }
           ]
@@ -742,7 +742,7 @@
           "verbs": ["SessionStart"],
           "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
           "note": "`hook SessionStart --page N`: page N of the rulings pages as one line, printed as UTF-8; nothing when the rulings pages are off, there is no page N, the payload is a subagent's, or a startup or /clear has neither a proven lineage nor a transcript that already holds rows. A render that missed its deadline or died prints the fixed line of the next reply",
-          "src": "plugin/helper/cmd/hook.pl:785",
+          "src": "plugin/helper/cmd/hook.pl:949",
           "anchor": "return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart', additionalContext => $text))) . \"\\n\";",
           "sites": ["plugin/helper/cmd/hook.pl:164"]
         },
@@ -752,7 +752,7 @@
           "verbs": ["SessionStart"],
           "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
           "note": "`hook SessionStart --page N` whose render missed the rulings deadline (2 s from the hook's start; 0.1.23, before it nothing was printed): one fixed line in the page's place, with no ruling's text (rulingspages::late_line: the page was not built in time, the counts read before the deadline, per source, what could not be read said to be unknown, and the `rulings pages --page N` command that prints it). The page is owed to the next prompt: page 1 as a pending render, page 2 or 3 as a rulings/late-<n>.json mark",
-          "src": "plugin/helper/cmd/hook.pl:758",
+          "src": "plugin/helper/cmd/hook.pl:922",
           "anchor": "return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart',",
           "sites": ["plugin/helper/cmd/hook.pl:164"],
           "vectors": [
@@ -787,7 +787,7 @@
             "hookSpecificOutput.additionalContext": "string"
           },
           "note": "`hook UserPromptSubmit`: what is owed to this prompt, as one line printed as UTF-8: systemMessage, the watcher notices a Stop delivered while the user was away, shown once more; hookSpecificOutput, a rulings page and the summary check owed to the prompt. A page is owed when it lies past the start pages, its start page missed the deadline, a Stop did not find it on the transcript's live branch, a fresh render is due (the summary changed the rows after the start page, or that page had the caveat header), or a finished compaction's start page 1 never ran with the setting on (its start-owed mark). A render that misses the deadline here or dies (0.1.23) leaves the page owed and puts rulingspages::late_line's fixed line in its place, once per owed page (again unless a read of at most 200 ms, LINE_CHECK_MS, proves that line's own row still on the live branch; a start page's line stands as it is). Nothing when nothing is owed (five file tests), the rulings pages are off, or the payload is a subagent's",
-          "src": "plugin/helper/cmd/hook.pl:837",
+          "src": "plugin/helper/cmd/hook.pl:1001",
           "anchor": "return jsonc::encode(jsonc::obj((length $again ? (systemMessage => $again) : ()),",
           "sites": ["plugin/helper/cmd/hook.pl:164"],
           "vectors": [
@@ -838,7 +838,7 @@
             "UserPromptSubmit"
           ],
           "note": "every other event and path prints nothing (`hook Stop` with no A-30 or A-31 notice to show, `hook UserPromptSubmit` when nothing is owed to the prompt, `hook SessionStart --page N` with no page N); an internal error writes one watch_error row and prints nothing, except one inside a rulings page's render, which prints that page's fixed late line",
-          "src": "plugin/helper/cmd/hook.pl:361",
+          "src": "plugin/helper/cmd/hook.pl:483",
           "anchor": "return ('', {});"
         }
       ],
@@ -907,7 +907,7 @@
             "restart_reports[].to": ["string", "null"],
             "restart_reports[].code": "string"
           },
-          "note": "one line; watch is the effective log folder after the unsafe-root checks, null when every candidate was refused; restart is the restart_on_update setting (settings file only), restart_reports the failed background restarts (ident.pl:20-24) (restart: off, shadow or on, settings.pm:177)",
+          "note": "one line; watch is the effective log folder after the unsafe-root checks, null when every candidate was refused; restart is the restart_on_update setting (settings file only), restart_reports the failed background restarts (ident.pl:20-24) (restart: off, shadow or on, settings.pm:182)",
           "src": "plugin/helper/cmd/ident.pl:22",
           "anchor": "pid => $c->{pid}, pid_lstart => $c->{lstart}, execpath_version",
           "mod": "plugin/hooks/lib/helper.ts:71",
@@ -924,7 +924,7 @@
                 "restart_reports => [map { jsonc::obj(short => $_->{short}, to => $_->{to}, code => $_->{code}) } @rep])));"
               ]
             },
-            {"at": "plugin/helper/lib/settings.pm:177", "has": ["resume_proceed => [qw(true false)], restart_on_update => [qw(on"]}
+            {"at": "plugin/helper/lib/settings.pm:182", "has": ["resume_proceed => [qw(true false)], restart_on_update => [qw(on"]}
           ]
         }
       ],
@@ -1064,9 +1064,9 @@
           "form": {
             "src": "plugin/helper/cmd/dispatch.pl:29",
             "anchor": "$dispatch::TAGS{$t}",
-            "values": ["midturn", "auto", "chain", "measured", "handoff", "queue"],
-            "values_src": "plugin/helper/lib/dispatch.pm:18",
-            "invalid": "usage error `usage: --tags from midturn,auto,chain,measured,handoff,queue`, exit 64",
+            "values": ["midturn", "auto", "chain", "measured", "handoff", "queue", "native", "native-plus"],
+            "values_src": "plugin/helper/lib/dispatch.pm:20",
+            "invalid": "usage error `usage: --tags from midturn,auto,chain,measured,handoff,queue,native,native-plus`, exit 64",
             "invalid_exit": 64,
             "note": "a comma-separated list; empty items are dropped (dispatch.pl:28), each other item must be one of these",
             "derived": [
@@ -1077,7 +1077,7 @@
               },
               {
                 "src": "plugin/helper/cmd/dispatch.pl:29",
-                "anchor": "for my $t (@tags) { die \"usage: --tags from midturn,auto,chain,measured,handoff,queue\\n\" unless $dispatch::TAGS{$t} }",
+                "anchor": "for my $t (@tags) { die \"usage: --tags from midturn,auto,chain,measured,handoff,queue,native,native-plus\\n\" unless $dispatch::TAGS{$t} }",
                 "what": "each item checked in turn"
               }
             ],
@@ -1271,12 +1271,12 @@
           "takes": "value",
           "repeatable": false,
           "required": true,
-          "required_src": "plugin/helper/cmd/prev-copy.pl:11",
+          "required_src": "plugin/helper/cmd/prev-copy.pl:12",
           "required_anchor": "my $sid = args::init_sid($opt);",
           "form": {
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
             "pattern_src": "plugin/helper/lib/args.pm:81",
-            "src": "plugin/helper/cmd/prev-copy.pl:11",
+            "src": "plugin/helper/cmd/prev-copy.pl:12",
             "anchor": "args::init_sid($opt",
             "invalid": "usage error `usage: --sid is not a session id` (args.pm:69), exit 64",
             "invalid_exit": 64,
@@ -1284,7 +1284,7 @@
             "port_fix": "PF-2",
             "cites": [{"at": "plugin/helper/lib/args.pm:69", "has": ["die \"usage: --sid is not a session id\\n\" unless"]}]
           },
-          "src": "plugin/helper/cmd/prev-copy.pl:10"
+          "src": "plugin/helper/cmd/prev-copy.pl:11"
         },
         {
           "name": "actor",
@@ -1292,17 +1292,25 @@
           "repeatable": false,
           "required": false,
           "form": {
-            "src": "plugin/helper/cmd/prev-copy.pl:13",
+            "src": "plugin/helper/cmd/prev-copy.pl:14",
             "anchor": "unless $actor eq 'main'",
             "test": "the word main (absent: main)",
             "invalid": "usage error `usage: --actor main`, exit 64",
             "invalid_exit": 64
           },
-          "src": "plugin/helper/cmd/prev-copy.pl:10"
+          "src": "plugin/helper/cmd/prev-copy.pl:11"
         },
-        {"name": "cwd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/prev-copy.pl:10"},
-        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/prev-copy.pl:10"},
-        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/prev-copy.pl:10"}
+        {"name": "cwd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/prev-copy.pl:11"},
+        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/prev-copy.pl:11"},
+        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/prev-copy.pl:11"},
+        {
+          "name": "text",
+          "takes": "bool",
+          "repeatable": false,
+          "required": false,
+          "note": "`none` also when the newest main copy is a pointer, which holds no summary text",
+          "src": "plugin/helper/cmd/prev-copy.pl:11"
+        }
       ],
       "stdin": {"read": false},
       "replies": [
@@ -1310,20 +1318,20 @@
           "exit": 0,
           "form": "line",
           "pattern": "^(none|[~/].*)$",
-          "note": "the ~-abbreviated absolute path of this session's newest main copy, or none",
-          "src": "plugin/helper/cmd/prev-copy.pl:16",
+          "note": "the ~-abbreviated absolute path of this session's newest main copy, or none; with --text also none when that copy is a pointer",
+          "src": "plugin/helper/cmd/prev-copy.pl:17",
           "anchor": "util::abbrev($p) : 'none'",
-          "mod": "plugin/hooks/lib/helper.ts:201",
+          "mod": "plugin/hooks/lib/helper.ts:204",
           "mod_anchor": "p !== 'none'"
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/prev-copy.pl:17"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/prev-copy.pl:18"},
         "64": {
           "meaning": "usage error: a bad or unknown flag, a missing required flag or a bad value; one `usage: ...` line on stderr; nothing is written when the parser or the --sid check refuses (see writes_before for the later checks)",
           "src": "plugin/helper/lib/args.pm:49",
           "writes_before": {
-            "src": "plugin/helper/cmd/prev-copy.pl:11",
+            "src": "plugin/helper/cmd/prev-copy.pl:12",
             "anchor": "args::init_sid(",
             "what": "args::init_sid has already run rc::init and rc::preamble, so the session's once rows (config_note and the rest) and their once-markers may be written before this exit (rules: the init_sid order)"
           }
@@ -1452,10 +1460,10 @@
             "consent": "object",
             "consent.unattended_prod_reads": "string"
           },
-          "note": "one line of at most 6 KB (measured_block is dropped first); git is an object or a status word; consent.unattended_prod_reads is forbid or allow (checkpoint.pm:26: allow only when the settings file's prod reads say allow); the mod keeps a consent value only when it is a string (plugin/hooks/lib/helper.ts:219) and allows unattended prod reads only for allow; checkpoint_ms gives each step's milliseconds as a number; git is {branch, head, count, ahead, behind} in a work tree, else a status word (not-git, `not measured (timeout)`, ...)",
+          "note": "one line of at most 6 KB (measured_block is dropped first); git is an object or a status word; consent.unattended_prod_reads is forbid or allow (checkpoint.pm:26: allow only when the settings file's prod reads say allow); the mod keeps a consent value only when it is a string (plugin/hooks/lib/helper.ts:222) and allows unattended prod reads only for allow; checkpoint_ms gives each step's milliseconds as a number; git is {branch, head, count, ahead, behind} in a work tree, else a status word (not-git, `not measured (timeout)`, ...)",
           "src": "plugin/helper/lib/checkpoint.pm:98",
           "anchor": "measured_block => $block,",
-          "mod": "plugin/hooks/lib/helper.ts:216",
+          "mod": "plugin/hooks/lib/helper.ts:219",
           "mod_anchor": "measured_block?: unknown; lane?: unknown; checkpoint_ms?: unknown; consent?: unknown",
           "sites": ["plugin/helper/cmd/checkpoint.pl:20"],
           "vectors": [
@@ -1482,7 +1490,7 @@
           },
           "cites": [
             {"at": "plugin/helper/lib/checkpoint.pm:26", "has": ["sub _prod_reads"]},
-            {"at": "plugin/hooks/lib/helper.ts:219", "has": ["if (typeof v === 'string') consent[k] = v"]}
+            {"at": "plugin/hooks/lib/helper.ts:222", "has": ["if (typeof v === 'string') consent[k] = v"]}
           ]
         }
       ],
@@ -1522,12 +1530,12 @@
           "takes": "value",
           "repeatable": false,
           "required": true,
-          "required_src": "plugin/helper/cmd/save-copy.pl:15",
+          "required_src": "plugin/helper/cmd/save-copy.pl:21",
           "required_anchor": "my $sid = args::init_sid($opt);",
           "form": {
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
             "pattern_src": "plugin/helper/lib/args.pm:81",
-            "src": "plugin/helper/cmd/save-copy.pl:15",
+            "src": "plugin/helper/cmd/save-copy.pl:21",
             "anchor": "args::init_sid($opt",
             "invalid": "usage error `usage: --sid is not a session id` (args.pm:69), exit 64",
             "invalid_exit": 64,
@@ -1535,52 +1543,52 @@
             "port_fix": "PF-2",
             "cites": [{"at": "plugin/helper/lib/args.pm:69", "has": ["die \"usage: --sid is not a session id\\n\" unless"]}]
           },
-          "src": "plugin/helper/cmd/save-copy.pl:14"
+          "src": "plugin/helper/cmd/save-copy.pl:20"
         },
         {
           "name": "nonce",
           "takes": "value",
           "repeatable": false,
           "required": true,
-          "required_src": "plugin/helper/cmd/save-copy.pl:16",
+          "required_src": "plugin/helper/cmd/save-copy.pl:22",
           "required_anchor": "args::need($opt, qw(nonce from writer scope));",
           "form": {
-            "src": "plugin/helper/cmd/save-copy.pl:18",
+            "src": "plugin/helper/cmd/save-copy.pl:24",
             "anchor": "!nonce::valid($nonce)",
             "pattern": "^[0-9a-f]{8}$",
             "pattern_src": "plugin/helper/lib/nonce.pm:20",
             "end": "dollar-before-final-newline",
             "invalid": "usage error `usage: --nonce is 8 lowercase hex or -`, exit 64",
             "invalid_exit": 64,
-            "note": "`-` means no nonce (save-copy.pl:17)",
+            "note": "`-` means no nonce (save-copy.pl:23)",
             "derived": [
               {
-                "src": "plugin/helper/cmd/save-copy.pl:17",
+                "src": "plugin/helper/cmd/save-copy.pl:23",
                 "anchor": "my $nonce = $opt->{nonce} eq '-' ? undef : $opt->{nonce};",
                 "what": "`-` means no nonce, and the check is skipped"
               }
             ],
             "port_fix": "PF-2",
-            "cites": [{"at": "plugin/helper/cmd/save-copy.pl:17", "has": ["my $nonce = $opt->{nonce} eq '-' ? undef : $opt->{nonce};"]}]
+            "cites": [{"at": "plugin/helper/cmd/save-copy.pl:23", "has": ["my $nonce = $opt->{nonce} eq '-' ? undef : $opt->{nonce};"]}]
           },
-          "src": "plugin/helper/cmd/save-copy.pl:14"
+          "src": "plugin/helper/cmd/save-copy.pl:20"
         },
         {
           "name": "from",
           "takes": "value",
           "repeatable": false,
           "required": true,
-          "required_src": "plugin/helper/cmd/save-copy.pl:16",
+          "required_src": "plugin/helper/cmd/save-copy.pl:22",
           "required_anchor": "args::need($opt, qw(nonce from writer scope));",
           "form": {
-            "src": "plugin/helper/cmd/save-copy.pl:29",
+            "src": "plugin/helper/cmd/save-copy.pl:44",
             "anchor": "die \"usage: --from cannot be read\\n\" unless defined $text;",
             "test": "util::read_file reads it: open('<:raw') then read, and undefined for a path it cannot open or a directory (util.pm:387-390; PF-5, Perl since 640644a4), so a missing, unreadable or folder path is `usage: --from cannot be read`, exit 64, nothing saved",
-            "invalid": "usage error `usage: --from cannot be read`, exit 64",
+            "invalid": "usage error `usage: --from cannot be read`, exit 64; `-` without a stash of this nonce answers `REFUSED: no-stash`, exit 3, before it (save-copy.pl:40)",
             "invalid_exit": 64,
             "derived": [
               {
-                "src": "plugin/helper/cmd/save-copy.pl:28",
+                "src": "plugin/helper/cmd/save-copy.pl:43",
                 "anchor": "my $text = util::read_file($opt->{from});",
                 "what": "read whole with util::read_file: open '<:raw' then read; undefined when the open fails or the path is a directory (PF-5)"
               }
@@ -1599,72 +1607,94 @@
                 "stdout": ""
               }
             ],
-            "cites": [{"at": "plugin/helper/lib/util.pm:387-390", "has": ["sub read_file {", "if (-d $fh) { close $fh; return undef }"]}]
+            "cites": [
+              {"at": "plugin/helper/cmd/save-copy.pl:40", "has": ["args::out('REFUSED: no-stash'); return 3"]},
+              {"at": "plugin/helper/lib/util.pm:387-390", "has": ["sub read_file {", "if (-d $fh) { close $fh; return undef }"]}
+            ]
           },
-          "src": "plugin/helper/cmd/save-copy.pl:14"
+          "note": "`-`: the text the PostCompact hook left for this nonce's native after-step (<sid>/pending/<id6>.post.md)",
+          "src": "plugin/helper/cmd/save-copy.pl:20"
         },
         {
           "name": "writer",
           "takes": "value",
           "repeatable": false,
           "required": true,
-          "required_src": "plugin/helper/cmd/save-copy.pl:16",
+          "required_src": "plugin/helper/cmd/save-copy.pl:22",
           "required_anchor": "args::need($opt, qw(nonce from writer scope));",
           "form": {
-            "src": "plugin/helper/cmd/save-copy.pl:19",
+            "src": "plugin/helper/cmd/save-copy.pl:25",
             "anchor": "/^(mod|postcompact|postcompact-fallback)$/",
             "pattern": "^(mod|postcompact|postcompact-fallback)$",
-            "pattern_src": "plugin/helper/cmd/save-copy.pl:19",
+            "pattern_src": "plugin/helper/cmd/save-copy.pl:25",
             "end": "dollar-before-final-newline",
             "invalid": "usage error `usage: --writer mod|postcompact`, exit 64",
             "invalid_exit": 64,
             "port_fix": "PF-2"
           },
-          "src": "plugin/helper/cmd/save-copy.pl:14"
+          "src": "plugin/helper/cmd/save-copy.pl:20"
         },
         {
           "name": "scope",
           "takes": "value",
           "repeatable": false,
           "required": true,
-          "required_src": "plugin/helper/cmd/save-copy.pl:16",
+          "required_src": "plugin/helper/cmd/save-copy.pl:22",
           "required_anchor": "args::need($opt, qw(nonce from writer scope));",
           "form": {
-            "src": "plugin/helper/cmd/save-copy.pl:22",
+            "src": "plugin/helper/cmd/save-copy.pl:28",
             "anchor": "/^(main|sub|unknown)$/",
             "pattern": "^(main|sub|unknown)$",
-            "pattern_src": "plugin/helper/cmd/save-copy.pl:22",
+            "pattern_src": "plugin/helper/cmd/save-copy.pl:28",
             "end": "dollar-before-final-newline",
             "invalid": "usage error `usage: --scope main|sub|unknown`, exit 64",
             "invalid_exit": 64,
             "port_fix": "PF-2"
           },
-          "src": "plugin/helper/cmd/save-copy.pl:14"
+          "src": "plugin/helper/cmd/save-copy.pl:20"
         },
-        {"name": "agent", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:14"},
+        {
+          "name": "form",
+          "takes": "value",
+          "repeatable": false,
+          "required": false,
+          "note": "the summary's form as the caller asked for it; without it the nonce's dispatch record says it",
+          "form": {
+            "port_fix": "PF-2",
+            "src": "plugin/helper/cmd/save-copy.pl:29",
+            "anchor": "$opt->{form} !~ /^(native|handoff)$/",
+            "pattern": "^(native|handoff)$",
+            "pattern_src": "plugin/helper/cmd/save-copy.pl:29",
+            "end": "dollar-before-final-newline",
+            "invalid": "usage error `usage: --form native|handoff`, exit 64",
+            "invalid_exit": 64
+          },
+          "src": "plugin/helper/cmd/save-copy.pl:20"
+        },
+        {"name": "agent", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:20"},
         {
           "name": "tokens",
           "takes": "value",
           "repeatable": false,
           "required": false,
           "form": {
-            "src": "plugin/helper/cmd/save-copy.pl:25",
+            "src": "plugin/helper/cmd/save-copy.pl:32",
             "anchor": "/^(\\d*),(\\d*)$/",
             "pattern": "^(\\d*),(\\d*)$",
-            "pattern_src": "plugin/helper/cmd/save-copy.pl:25",
+            "pattern_src": "plugin/helper/cmd/save-copy.pl:32",
             "end": "dollar-before-final-newline",
             "invalid": "usage error `usage: --tokens B,A`, exit 64",
             "invalid_exit": 64,
-            "note": "before and after counts, either may be empty (save-copy.pl:25)",
+            "note": "before and after counts, either may be empty (save-copy.pl:32)",
             "classes": "ascii",
             "port_fix": "PF-2"
           },
-          "src": "plugin/helper/cmd/save-copy.pl:14"
+          "src": "plugin/helper/cmd/save-copy.pl:20"
         },
-        {"name": "cwd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:14"},
-        {"name": "transcript", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:14"},
-        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:14"},
-        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:14"}
+        {"name": "cwd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:20"},
+        {"name": "transcript", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:20"},
+        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:20"},
+        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/save-copy.pl:20"}
       ],
       "stdin": {"read": false},
       "replies": [
@@ -1674,22 +1704,22 @@
           "line_no": 1,
           "pattern": "^VERDICT (\\S+) marker_line=(\\S+) sentinel_from_end=(\\S+)$",
           "note": "line 1; - for an absent number",
-          "src": "plugin/helper/lib/detect.pm:389",
+          "src": "plugin/helper/lib/detect.pm:413",
           "anchor": "VERDICT %s marker_line=%s sentinel_from_end=%s",
-          "mod": "plugin/hooks/lib/helper.ts:265",
+          "mod": "plugin/hooks/lib/helper.ts:272",
           "mod_anchor": "/^VERDICT (\\S+) marker_line=(\\S+) sentinel_from_end=(\\S+)$/",
-          "sites": ["plugin/helper/cmd/save-copy.pl:47"]
+          "sites": ["plugin/helper/cmd/save-copy.pl:63"]
         },
         {
           "exit": 0,
           "form": "line",
           "line_no": 2,
           "pattern": "^Saved copy: (.+)$",
-          "src": "plugin/helper/lib/copies.pm:762",
+          "src": "plugin/helper/lib/copies.pm:859",
           "anchor": "line2 => 'Saved copy: '",
-          "mod": "plugin/hooks/lib/helper.ts:273",
+          "mod": "plugin/hooks/lib/helper.ts:280",
           "mod_anchor": "/^Saved copy: (.+)$/",
-          "sites": ["plugin/helper/cmd/save-copy.pl:47"]
+          "sites": ["plugin/helper/cmd/save-copy.pl:63"]
         },
         {
           "exit": 0,
@@ -1697,30 +1727,50 @@
           "line_no": 2,
           "pattern": "^EXISTS: (.+) sha-(match|differs-trailer|differs)$",
           "note": "sha-match: the copy holds this text; sha-differs-trailer: the text is ok-trailer and is the copy plus lines after the copy's own end (which may hold text of the model's own after the closing line), so the copy is complete; sha-differs: any other difference",
-          "src": "plugin/helper/lib/copies.pm:752",
+          "src": "plugin/helper/lib/copies.pm:849",
           "anchor": "($out->{match} ? ' sha-match' : $trailer ? ' sha-differs-trailer' : ' sha-differs')",
-          "mod": "plugin/hooks/lib/helper.ts:276",
+          "mod": "plugin/hooks/lib/helper.ts:283",
           "mod_anchor": "/^EXISTS: (.+) sha-(match|differs-trailer|differs)$/",
-          "sites": ["plugin/helper/cmd/save-copy.pl:47"]
+          "sites": ["plugin/helper/cmd/save-copy.pl:63"]
         },
         {
           "exit": 3,
           "form": "line",
           "line_no": 2,
           "pattern": "^REFUSED: (.+)$",
-          "src": "plugin/helper/lib/copies.pm:631",
+          "src": "plugin/helper/lib/copies.pm:721",
           "anchor": "line2 => \"REFUSED: $why\"",
-          "mod": "plugin/hooks/lib/helper.ts:279",
+          "mod": "plugin/hooks/lib/helper.ts:286",
           "mod_anchor": "/^REFUSED: (.+)$/"
+        },
+        {
+          "exit": 0,
+          "form": "line",
+          "line_no": 3,
+          "pattern": "^Summary text: not saved; transcript (.+)$",
+          "note": "only when the file of line 2 is a pointer: its text is not provably in the plugin's form and stays in Claude Code's transcript (`-`: no path known)",
+          "src": "plugin/helper/cmd/save-copy.pl:63",
+          "anchor": "'Summary text: not saved; transcript '",
+          "mod": "plugin/hooks/lib/helper.ts:292",
+          "mod_anchor": "/^Summary text: not saved; transcript (.+)$/"
+        },
+        {
+          "exit": 3,
+          "form": "line",
+          "line_no": 1,
+          "pattern": "^REFUSED: no-stash$",
+          "note": "the only line: `--from -` and the PostCompact hook left no native text under this nonce",
+          "src": "plugin/helper/cmd/save-copy.pl:40",
+          "anchor": "args::out('REFUSED: no-stash')"
         }
       ],
       "exits": {
-        "0": {"meaning": "saved, or an existing copy (EXISTS)", "src": "plugin/helper/cmd/save-copy.pl:48", "anchor": "return $r->{exit};"},
+        "0": {"meaning": "saved, or an existing copy (EXISTS)", "src": "plugin/helper/cmd/save-copy.pl:64", "anchor": "return $r->{exit};"},
         "3": {
           "meaning": "refused (line 2 says why)",
-          "src": "plugin/helper/lib/copies.pm:631",
+          "src": "plugin/helper/lib/copies.pm:721",
           "writes_before": {
-            "src": "plugin/helper/cmd/save-copy.pl:15",
+            "src": "plugin/helper/cmd/save-copy.pl:21",
             "anchor": "args::init_sid(",
             "what": "args::init_sid has already run rc::init and rc::preamble, so the session's once rows (config_note and the rest) and their once-markers may be written before this exit (rules: the init_sid order)"
           }
@@ -1729,7 +1779,7 @@
           "meaning": "usage error: a bad or unknown flag, a missing required flag or a bad value; one `usage: ...` line on stderr; nothing is written when the parser or the --sid check refuses (see writes_before for the later checks)",
           "src": "plugin/helper/lib/args.pm:49",
           "writes_before": {
-            "src": "plugin/helper/cmd/save-copy.pl:15",
+            "src": "plugin/helper/cmd/save-copy.pl:21",
             "anchor": "args::init_sid(",
             "what": "args::init_sid has already run rc::init and rc::preamble, so the session's once rows (config_note and the rest) and their once-markers may be written before this exit (rules: the init_sid order)"
           }
@@ -1744,9 +1794,10 @@
       "order": {
         "0": [
           ["^VERDICT (\\S+) marker_line=(\\S+) sentinel_from_end=(\\S+)$"],
-          ["^Saved copy: (.+)$", "^EXISTS: (.+) sha-(match|differs-trailer|differs)$"]
+          ["^Saved copy: (.+)$", "^EXISTS: (.+) sha-(match|differs-trailer|differs)$"],
+          ["^Summary text: not saved; transcript (.+)$"]
         ],
-        "3": [["^VERDICT (\\S+) marker_line=(\\S+) sentinel_from_end=(\\S+)$"], ["^REFUSED: (.+)$"]]
+        "3": [["^VERDICT (\\S+) marker_line=(\\S+) sentinel_from_end=(\\S+)$", "^REFUSED: no-stash$"], ["^REFUSED: (.+)$"]]
       }
     },
     "sweep": {
@@ -1932,10 +1983,11 @@
           "form": {
             "src": "plugin/helper/cmd/claim.pl:15",
             "anchor": "$resumeblock::CHANNELS{ $opt->{channel} }",
-            "values": ["sessionstart", "prompt.context", "prompt.submit"],
-            "values_src": "plugin/helper/lib/resumeblock.pm:133",
-            "invalid": "usage error `usage: --channel sessionstart|prompt.context|prompt.submit`, exit 64",
-            "invalid_exit": 64
+            "values": ["sessionstart", "prompt.context", "prompt.submit", "none"],
+            "values_src": "plugin/helper/lib/resumeblock.pm:164",
+            "invalid": "usage error `usage: --channel sessionstart|prompt.context|prompt.submit|none`, exit 64",
+            "invalid_exit": 64,
+            "note": "none: a facts block with nothing to say was not sent, so no check waits for it"
           },
           "src": "plugin/helper/cmd/claim.pl:11"
         },
@@ -1950,7 +2002,7 @@
           "pattern": "^CLAIMED$",
           "src": "plugin/helper/cmd/claim.pl:18",
           "anchor": "args::out($r eq 'CLAIMED' ? 'CLAIMED' : \"TAKEN $who\");",
-          "mod": "plugin/hooks/lib/helper.ts:304",
+          "mod": "plugin/hooks/lib/helper.ts:313",
           "mod_anchor": "s === 'CLAIMED'"
         },
         {
@@ -1960,7 +2012,7 @@
           "note": "the channel that holds the claim",
           "src": "plugin/helper/cmd/claim.pl:18",
           "anchor": "args::out($r eq 'CLAIMED' ? 'CLAIMED' : \"TAKEN $who\");",
-          "mod": "plugin/hooks/lib/helper.ts:305",
+          "mod": "plugin/hooks/lib/helper.ts:314",
           "mod_anchor": "s.startsWith('TAKEN')"
         },
         {
@@ -1969,16 +2021,16 @@
           "pattern": "^REFUSED: no-watch$",
           "src": "plugin/helper/cmd/claim.pl:17",
           "anchor": "args::out(\"REFUSED: $who\")",
-          "note": "claim's only refusal: no usable log folder (resumeblock.pm:137 `rc::sid_dir() // return ('REFUSED', 'no-watch')`), whatever the root's reason; unlike dispatch, log, handoff-turn, handoff-state and notice, claim never prints the root reason (root-in-git, root-in-planning)",
+          "note": "claim's only refusal: no usable log folder (resumeblock.pm:168 `rc::sid_dir() // return ('REFUSED', 'no-watch')`), whatever the root's reason; unlike dispatch, log, handoff-turn, handoff-state and notice, claim never prints the root reason (root-in-git, root-in-planning)",
           "holes": [
             {
               "print": "plugin/helper/cmd/claim.pl:17",
               "n": 0,
               "values": ["no-watch"],
-              "values_src": ["plugin/helper/lib/resumeblock.pm:137"]
+              "values_src": ["plugin/helper/lib/resumeblock.pm:168"]
             }
           ],
-          "cites": [{"at": "plugin/helper/lib/resumeblock.pm:137", "has": ["my $d = rc::sid_dir() // return ('REFUSED', 'no-watch');"]}]
+          "cites": [{"at": "plugin/helper/lib/resumeblock.pm:168", "has": ["my $d = rc::sid_dir() // return ('REFUSED', 'no-watch');"]}]
         }
       ],
       "exits": {
@@ -2021,7 +2073,7 @@
           "name": "handoff",
           "required": false,
           "note": "the second form, `measure <handoff>` (no --compact): exactly one",
-          "src": "plugin/helper/cmd/measure.pl:51",
+          "src": "plugin/helper/cmd/measure.pl:62",
           "anchor": "unless @$rest == 1"
         }
       ],
@@ -2031,29 +2083,29 @@
           "takes": "value",
           "repeatable": false,
           "required": {"when": "with --compact"},
-          "required_src": "plugin/helper/cmd/measure.pl:27",
+          "required_src": "plugin/helper/cmd/measure.pl:30",
           "required_anchor": "my $sid = args::init_sid($opt);",
           "form": {
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
             "pattern_src": "plugin/helper/lib/args.pm:81",
-            "src": "plugin/helper/cmd/measure.pl:27",
+            "src": "plugin/helper/cmd/measure.pl:30",
             "anchor": "args::init_sid($opt",
-            "invalid": "with --compact: usage error `usage: --sid is not a session id`, exit 64; the `measure <handoff>` form does not check it and gives it to rc::init as the rows' sid (measure.pl:52)",
+            "invalid": "with --compact: usage error `usage: --sid is not a session id`, exit 64; the `measure <handoff>` form does not check it and gives it to rc::init as the rows' sid (measure.pl:63)",
             "invalid_exit": 64,
             "end": "dollar-before-final-newline",
             "port_fix": "PF-2",
-            "cites": [{"at": "plugin/helper/cmd/measure.pl:52", "has": ["rc::init(sid => $opt->{sid}, writer => 'helper', flags =>"]}]
+            "cites": [{"at": "plugin/helper/cmd/measure.pl:63", "has": ["rc::init(sid => $opt->{sid}, writer => 'helper', flags =>"]}]
           },
-          "src": "plugin/helper/cmd/measure.pl:25"
+          "src": "plugin/helper/cmd/measure.pl:28"
         },
-        {"name": "cwd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:25"},
+        {"name": "cwd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:28"},
         {
           "name": "nonce",
           "takes": "value",
           "repeatable": false,
           "required": false,
           "form": {
-            "src": "plugin/helper/cmd/measure.pl:28",
+            "src": "plugin/helper/cmd/measure.pl:31",
             "anchor": "!nonce::valid($opt->{nonce})",
             "pattern": "^[0-9a-f]{8}$",
             "pattern_src": "plugin/helper/lib/nonce.pm:20",
@@ -2063,40 +2115,48 @@
             "note": "with --compact only",
             "port_fix": "PF-2"
           },
-          "src": "plugin/helper/cmd/measure.pl:25"
+          "src": "plugin/helper/cmd/measure.pl:28"
         },
-        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:25"},
-        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:25"},
-        {"name": "queue-cmd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:25"},
-        {"name": "disposable-root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:25"},
-        {"name": "copy", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:25"},
-        {"name": "transcript", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:25"},
+        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:28"},
+        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:28"},
+        {"name": "queue-cmd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:28"},
+        {"name": "disposable-root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:28"},
+        {"name": "copy", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:28"},
+        {"name": "transcript", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:28"},
         {
           "name": "budget-ms",
           "takes": "value",
           "repeatable": false,
           "required": false,
           "form": {
-            "src": "plugin/helper/cmd/measure.pl:29",
+            "src": "plugin/helper/cmd/measure.pl:32",
             "anchor": "$opt->{'budget-ms'} !~ /\\A[1-9][0-9]{0,5}\\z/",
             "pattern": "^[1-9][0-9]{0,5}$",
-            "pattern_src": "plugin/helper/cmd/measure.pl:29",
+            "pattern_src": "plugin/helper/cmd/measure.pl:32",
             "end": "\\z",
             "invalid": "usage error `usage: --budget-ms is a number of milliseconds`, exit 64",
             "invalid_exit": 64,
             "note": "with --compact only; without --compact the flag is not read"
           },
-          "src": "plugin/helper/cmd/measure.pl:25"
+          "src": "plugin/helper/cmd/measure.pl:28"
         },
-        {"name": "compact", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:24"},
-        {"name": "brief", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:24"},
+        {"name": "compact", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:27"},
+        {"name": "brief", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:27"},
+        {
+          "name": "facts",
+          "takes": "bool",
+          "repeatable": false,
+          "required": false,
+          "note": "with --compact: the facts lines after a compaction that kept Claude Code's own summary form, in place of the re-measure block",
+          "src": "plugin/helper/cmd/measure.pl:27"
+        },
         {
           "name": "all",
           "takes": "bool",
           "repeatable": false,
           "required": false,
           "note": "with --compact (0.1.20): the re-measure block keeps every measured line, the one a cut note in the resume block names",
-          "src": "plugin/helper/cmd/measure.pl:24"
+          "src": "plugin/helper/cmd/measure.pl:27"
         }
       ],
       "stdin": {"read": false},
@@ -2106,9 +2166,9 @@
           "form": "text",
           "pattern": "^[\\s\\S]*$",
           "note": "--compact: the re-measure block, at most 3,000 B, cut at a line boundary",
-          "src": "plugin/helper/cmd/measure.pl:47",
+          "src": "plugin/helper/cmd/measure.pl:58",
           "anchor": "args::out($facts)",
-          "mod": "plugin/hooks/lib/helper.ts:327",
+          "mod": "plugin/hooks/lib/helper.ts:336",
           "mod_anchor": "r.stdout.replace(/\\s+$/, '')",
           "loose": "the re-measure block is measure::compact's text, cut to 3,000 B at a line boundary; this pattern only bounds it"
         },
@@ -2117,27 +2177,37 @@
           "form": "line",
           "pattern": "^git: (.+ @ .+, dirty [0-9]+|not measured \\(timeout\\)|not a repository|unavailable|branch name too long) · in flight: (not listed|[0-9]+ running, [0-9]+ ended)$",
           "note": "--compact --brief: one line, the git facts and the newest in-flight slot's counts (measure.pm brief; over $BRIEF_MAX bytes the branch name is dropped)",
-          "src": "plugin/helper/cmd/measure.pl:33",
+          "src": "plugin/helper/cmd/measure.pl:36",
           "anchor": "args::out(measure::brief($sid, $cwd));"
+        },
+        {
+          "exit": 0,
+          "form": "text",
+          "pattern": "^[\\s\\S]*$",
+          "note": "--compact --facts: the facts lines (measure.pm facts); nothing printed when none applies",
+          "src": "plugin/helper/cmd/measure.pl:46",
+          "anchor": "args::out($text) if $text ne '';",
+          "mod": "plugin/hooks/lib/helper.ts:346",
+          "mod_anchor": "r.stdout.replace(/\\s+$/, '')",
+          "loose": "the lines measure::facts builds; a port prints those texts, which this pattern only bounds"
         },
         {
           "exit": 0,
           "form": "lines",
           "pattern": "^.*$",
           "note": "measure <handoff>: the Measured facts lines",
-          "src": "plugin/helper/cmd/measure.pl:57",
+          "src": "plugin/helper/cmd/measure.pl:68",
           "anchor": "args::out(@lines);",
-          "loose": "the Measured facts lines are built into @lines before one args::out(@lines) (measure.pl:57); a port prints the texts measure::facts builds, which this pattern only bounds"
+          "loose": "the Measured facts lines are built into @lines before one args::out(@lines) (measure.pl:68); a port prints the texts measure::facts builds, which this pattern only bounds"
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/measure.pl:48"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/measure.pl:59"},
         "64": {
           "meaning": "usage error: a bad or unknown flag, a missing required flag or a bad value; one `usage: ...` line on stderr; nothing is written when the parser or the --sid check refuses (see writes_before for the later checks)",
           "src": "plugin/helper/lib/args.pm:49",
-          "untested": "no case gives measure a bad or unknown flag; the shared path (args::main) is covered by the dispatch, log, handoff-turn, handoff-state and notice cases",
           "writes_before": {
-            "src": "plugin/helper/cmd/measure.pl:27",
+            "src": "plugin/helper/cmd/measure.pl:30",
             "anchor": "args::init_sid(",
             "what": "args::init_sid has already run rc::init and rc::preamble, so the session's once rows (config_note and the rest) and their once-markers may be written before the --compact form's --nonce check fails (the `measure <handoff>` form runs rc::init after its own check) (rules: the init_sid order)"
           }
@@ -2153,27 +2223,40 @@
         {
           "rule": "not_together",
           "flags": ["brief", "copy"],
-          "src": "plugin/helper/cmd/measure.pl:32",
+          "src": "plugin/helper/cmd/measure.pl:35",
           "anchor": "--brief takes no --copy",
+          "note": "with --compact; without it the next constraint refuses first"
+        },
+        {
+          "rule": "not_together",
+          "flags": ["facts", "copy"],
+          "src": "plugin/helper/cmd/measure.pl:42",
+          "anchor": "--facts takes no --copy",
           "note": "with --compact; without it the next constraint refuses first"
         },
         {
           "rule": "needs",
           "flags": ["copy", "compact"],
-          "src": "plugin/helper/cmd/measure.pl:50",
-          "anchor": "--copy, --brief and --all need --compact"
+          "src": "plugin/helper/cmd/measure.pl:61",
+          "anchor": "--copy, --brief, --facts and --all need --compact"
         },
         {
           "rule": "needs",
           "flags": ["brief", "compact"],
-          "src": "plugin/helper/cmd/measure.pl:50",
-          "anchor": "--copy, --brief and --all need --compact"
+          "src": "plugin/helper/cmd/measure.pl:61",
+          "anchor": "--copy, --brief, --facts and --all need --compact"
+        },
+        {
+          "rule": "needs",
+          "flags": ["facts", "compact"],
+          "src": "plugin/helper/cmd/measure.pl:61",
+          "anchor": "--copy, --brief, --facts and --all need --compact"
         },
         {
           "rule": "needs",
           "flags": ["all", "compact"],
-          "src": "plugin/helper/cmd/measure.pl:50",
-          "anchor": "--copy, --brief and --all need --compact"
+          "src": "plugin/helper/cmd/measure.pl:61",
+          "anchor": "--copy, --brief, --facts and --all need --compact"
         }
       ]
     },
@@ -2538,7 +2621,7 @@
           "form": "line",
           "pattern": "^reconciled late=[0-9]+ unresolved=[0-9]+ precompute_not_reused=[0-9]+ order_anomaly=[0-9]+ undelivered=[0-9]+(; orphans finished=[0-9]+ kept=[0-9]+ left=[0-9]+)?$",
           "note": "with --orphans the orphan counts follow on the same line",
-          "src": "plugin/helper/lib/reconcile.pm:864",
+          "src": "plugin/helper/lib/reconcile.pm:924",
           "anchor": "reconciled late=%d unresolved=%d precompute_not_reused=%d order_anomaly=%d undelivered=%d",
           "sites": ["plugin/helper/cmd/reconcile.pl:38"]
         }
@@ -2622,16 +2705,16 @@
           "form": "lines",
           "pattern": "^.*$",
           "note": "the status lines (watcher line first, thresholds, compactions, escalations, halt, smoke, policy, roots, mode, relaunch, notes, alerts); never content",
-          "src": "plugin/helper/cmd/status.pl:175",
+          "src": "plugin/helper/cmd/status.pl:181",
           "anchor": "args::out(@out);",
-          "loose": "the status lines are pushed onto @out by many `push @out` lines, with fixed texts such as `thresholds: ` (status.pl:116), `escalations: ` (:149), `halt: %s · continues this hour` (:158) and smoke_lines' `smokeDue: none` (:183, pushed at :162), and printed by one args::out(@out); the format tracer does not follow `push @var`, so a port prints those texts, which this pattern only bounds",
+          "loose": "the status lines are pushed onto @out by many `push @out` lines, with fixed texts such as `thresholds: ` (status.pl:118), `escalations: ` (:155), `halt: %s · continues this hour` (:164) and smoke_lines' `smokeDue: none` (:214, pushed at :168), and printed by one args::out(@out); the format tracer does not follow `push @var`, so a port prints those texts, which this pattern only bounds",
           "sites": ["plugin/helper/cmd/status.pl:91"],
           "cites": [
-            {"at": "plugin/helper/cmd/status.pl:116", "has": ["push @out, 'thresholds: ' . join(' · ', @parts) . $state;"]},
-            {"at": "plugin/helper/cmd/status.pl:149", "has": ["push @out, 'escalations: ' . (@esc ? join(', ', @esc) : 'none');"]},
-            {"at": "plugin/helper/cmd/status.pl:158", "has": ["push @out, sprintf('halt: %s · continues this hour: %d of %s',"]},
-            {"at": "plugin/helper/cmd/status.pl:162", "has": ["push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);"]},
-            {"at": "plugin/helper/cmd/status.pl:183", "has": ["return ('smokeDue: none'"]}
+            {"at": "plugin/helper/cmd/status.pl:118", "has": ["push @out, 'thresholds: ' . join(' · ', @parts) . $state;"]},
+            {"at": "plugin/helper/cmd/status.pl:155", "has": ["push @out, 'escalations: ' . (@esc ? join(', ', @esc) : 'none');"]},
+            {"at": "plugin/helper/cmd/status.pl:164", "has": ["push @out, sprintf('halt: %s · continues this hour: %d of %s',"]},
+            {"at": "plugin/helper/cmd/status.pl:168", "has": ["push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);"]},
+            {"at": "plugin/helper/cmd/status.pl:214", "has": ["return ('smokeDue: none'"]}
           ]
         },
         {
@@ -2643,7 +2726,7 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/status.pl:176"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/status.pl:182"},
         "64": {
           "meaning": "usage error: a bad or unknown flag, a missing required flag or a bad value; one `usage: ...` line on stderr, nothing done",
           "src": "plugin/helper/lib/args.pm:49"
@@ -4256,7 +4339,7 @@
           "exit": 0,
           "form": "lines",
           "pattern": ["^[a-z][a-z_ -]*: .*$", "^repository has [0-9]+ handoff exports under .+; not read \\(repo mode .+\\)$"],
-          "note": "then key: value lines (pick, relation, age, integrity, cut (0.1.20: a pick read to 4 MiB only), date, session, title, parts (0.1.20: a pick over one part of `handoff read`), export, source, foreign, evidence, in-flight, parent, warn, newer, candidate, production, queue, state-file, draft); and the note `repository has N handoff exports under R; not read (repo mode X)` (locate.pm:73), printed with the other notes after pick",
+          "note": "then key: value lines (pick, relation, age, integrity, summary text and newest with text (a pick that is a pointer), cut (0.1.20: a pick read to 4 MiB only), date, session, title, parts (0.1.20: a pick over one part of `handoff read`), export, source, foreign, evidence, in-flight, parent, warn, newer, candidate, production, queue, state-file, draft); and the note `repository has N handoff exports under R; not read (repo mode X)` (locate.pm:73), printed with the other notes after pick",
           "src": "plugin/helper/lib/skills/locate.pm:152",
           "anchor": "skills::cli::say(\"pick: \" . ($pick ? $pick->{path} : 'none'));",
           "sites": [
@@ -4265,38 +4348,40 @@
             "plugin/helper/lib/skills/locate.pm:163",
             "plugin/helper/lib/skills/locate.pm:164",
             "plugin/helper/lib/skills/locate.pm:165",
-            "plugin/helper/lib/skills/locate.pm:169",
-            "plugin/helper/lib/skills/locate.pm:171",
-            "plugin/helper/lib/skills/locate.pm:172",
-            "plugin/helper/lib/skills/locate.pm:172",
-            "plugin/helper/lib/skills/locate.pm:173",
+            "plugin/helper/lib/skills/locate.pm:166",
+            "plugin/helper/lib/skills/locate.pm:170",
             "plugin/helper/lib/skills/locate.pm:175",
+            "plugin/helper/lib/skills/locate.pm:177",
+            "plugin/helper/lib/skills/locate.pm:178",
+            "plugin/helper/lib/skills/locate.pm:178",
             "plugin/helper/lib/skills/locate.pm:179",
-            "plugin/helper/lib/skills/locate.pm:180",
-            "plugin/helper/lib/skills/locate.pm:180",
-            "plugin/helper/lib/skills/locate.pm:183",
-            "plugin/helper/lib/skills/locate.pm:184",
+            "plugin/helper/lib/skills/locate.pm:181",
             "plugin/helper/lib/skills/locate.pm:185",
             "plugin/helper/lib/skills/locate.pm:186",
-            "plugin/helper/lib/skills/locate.pm:195",
-            "plugin/helper/lib/skills/locate.pm:199",
+            "plugin/helper/lib/skills/locate.pm:186",
+            "plugin/helper/lib/skills/locate.pm:189",
+            "plugin/helper/lib/skills/locate.pm:190",
+            "plugin/helper/lib/skills/locate.pm:191",
+            "plugin/helper/lib/skills/locate.pm:192",
             "plugin/helper/lib/skills/locate.pm:201",
-            "plugin/helper/lib/skills/locate.pm:201",
+            "plugin/helper/lib/skills/locate.pm:205",
             "plugin/helper/lib/skills/locate.pm:207",
-            "plugin/helper/lib/skills/locate.pm:211",
-            "plugin/helper/lib/skills/locate.pm:214",
-            "plugin/helper/lib/skills/locate.pm:221",
-            "plugin/helper/lib/skills/locate.pm:224",
-            "plugin/helper/lib/skills/locate.pm:231",
-            "plugin/helper/lib/skills/locate.pm:240",
-            "plugin/helper/lib/skills/locate.pm:246"
+            "plugin/helper/lib/skills/locate.pm:207",
+            "plugin/helper/lib/skills/locate.pm:213",
+            "plugin/helper/lib/skills/locate.pm:217",
+            "plugin/helper/lib/skills/locate.pm:220",
+            "plugin/helper/lib/skills/locate.pm:227",
+            "plugin/helper/lib/skills/locate.pm:230",
+            "plugin/helper/lib/skills/locate.pm:237",
+            "plugin/helper/lib/skills/locate.pm:246",
+            "plugin/helper/lib/skills/locate.pm:252"
           ],
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds",
           "cites": [{"at": "plugin/helper/lib/skills/locate.pm:73", "has": ["push @notes, \"repository has $m->{exports} handoff exports"]}]
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/locate.pm:249"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/locate.pm:255"},
         "64": {
           "meaning": "usage error: `<sub>: usage: ...` on stderr (Getopt rejects an unknown flag, a missing value or a stray argument); nothing done",
           "src": "plugin/helper/lib/skills/cli.pm:47",
@@ -5879,24 +5964,24 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "done: a --for condition holds", "src": "plugin/assets/handoff-spec.json:636", "anchor": "\"done\": 0"},
+        "0": {"meaning": "done: a --for condition holds", "src": "plugin/assets/handoff-spec.json:643", "anchor": "\"done\": 0"},
         "3": {
           "meaning": "refused: a marker: or exit: path that is not a regular file or cannot be read (the --for forms), or the spec lacks the wait keys",
-          "src": "plugin/assets/handoff-spec.json:637",
+          "src": "plugin/assets/handoff-spec.json:644",
           "anchor": "\"refused\": 3"
         },
-        "10": {"meaning": "pending: --max reached", "src": "plugin/assets/handoff-spec.json:638", "anchor": "\"pending\": 10"},
-        "11": {"meaning": "stalled", "src": "plugin/assets/handoff-spec.json:639", "anchor": "\"stalled\": 11"},
-        "12": {"meaning": "ended: a --while guard broke", "src": "plugin/assets/handoff-spec.json:640", "anchor": "\"ended\": 12"},
-        "13": {"meaning": "overdue: --deadline passed", "src": "plugin/assets/handoff-spec.json:641", "anchor": "\"overdue\": 13"},
+        "10": {"meaning": "pending: --max reached", "src": "plugin/assets/handoff-spec.json:645", "anchor": "\"pending\": 10"},
+        "11": {"meaning": "stalled", "src": "plugin/assets/handoff-spec.json:646", "anchor": "\"stalled\": 11"},
+        "12": {"meaning": "ended: a --while guard broke", "src": "plugin/assets/handoff-spec.json:647", "anchor": "\"ended\": 12"},
+        "13": {"meaning": "overdue: --deadline passed", "src": "plugin/assets/handoff-spec.json:648", "anchor": "\"overdue\": 13"},
         "64": {
           "meaning": "usage: a bad --for or --while (the flags' forms: no cond_res or guard_res match, a bad pid, a marker regex too long, holding a forbidden text or not compiling), --max, --stall or --deadline out of form, --stall without a marker: or exit: --for, a stray argument",
-          "src": "plugin/assets/handoff-spec.json:642",
+          "src": "plugin/assets/handoff-spec.json:649",
           "anchor": "\"usage\": 64"
         },
         "70": {
           "meaning": "internal: the hard alarm at --max + 5 s (an overrun)",
-          "src": "plugin/assets/handoff-spec.json:643",
+          "src": "plugin/assets/handoff-spec.json:650",
           "anchor": "\"internal\": 70"
         },
         "130": {"meaning": "SIGINT", "src": "plugin/helper/lib/skills/wait.pm:67", "anchor": "128 + 2"},
@@ -6234,7 +6319,7 @@
           "required": false,
           "form": [
             {
-              "src": "plugin/helper/lib/watch/report.pm:610",
+              "src": "plugin/helper/lib/watch/report.pm:611",
               "anchor": "return 64 if defined $since && $since eq 'bad';",
               "test": "all, Nd (N from 1 to 99999 days) or a real calendar date YYYY-MM-DD, four, two and two digits (watch/export.pm:292-295): month 01 to 12 and day 01 to the month's last (29 February only in a Gregorian leap year: _month_days), taken as local midnight by POSIX::mktime; any other date is refused (2026-02-30, 2026-13-45, 0000-00-00 and 2026-1-5 alike). Perl has done so since 640644a4 (PF-6, merged with 0.1.11); before it mktime normalized a month or day out of range (2026-02-30 was 2026-03-02) (through _since_arg)",
               "invalid": "the three-line usage text on stderr (watch.pl:52 prints it when report_cli or audit_cli returns 64), exit 64",
@@ -6259,7 +6344,7 @@
               ]
             },
             {
-              "src": "plugin/helper/lib/watch/report.pm:660",
+              "src": "plugin/helper/lib/watch/report.pm:661",
               "anchor": "return 64 if defined $since && $since eq 'bad';",
               "test": "all, Nd (N from 1 to 99999 days) or a real calendar date YYYY-MM-DD, four, two and two digits (watch/export.pm:292-295): month 01 to 12 and day 01 to the month's last (29 February only in a Gregorian leap year: _month_days), taken as local midnight by POSIX::mktime; any other date is refused (2026-02-30, 2026-13-45, 0000-00-00 and 2026-1-5 alike). Perl has done so since 640644a4 (PF-6, merged with 0.1.11); before it mktime normalized a month or day out of range (2026-02-30 was 2026-03-02) (through _since_arg)",
               "invalid": "the three-line usage text on stderr (watch.pl:52 prints it when report_cli or audit_cli returns 64), exit 64",
@@ -6284,7 +6369,7 @@
               ]
             }
           ],
-          "src": "plugin/helper/lib/watch/report.pm:591"
+          "src": "plugin/helper/lib/watch/report.pm:592"
         },
         {
           "name": "input",
@@ -6293,9 +6378,9 @@
           "eq_form": true,
           "verbs": ["report", "audit"],
           "required": false,
-          "note": "must name an existing directory (report.pm:593), else exit 64",
-          "cites": [{"at": "plugin/helper/lib/watch/report.pm:593", "has": ["elsif ($x eq '--input') { $o{input} = shift @a; return unless"]}],
-          "src": "plugin/helper/lib/watch/report.pm:593"
+          "note": "must name an existing directory (report.pm:594), else exit 64",
+          "cites": [{"at": "plugin/helper/lib/watch/report.pm:594", "has": ["elsif ($x eq '--input') { $o{input} = shift @a; return unless"]}],
+          "src": "plugin/helper/lib/watch/report.pm:594"
         },
         {
           "name": "out",
@@ -6304,7 +6389,7 @@
           "eq_form": false,
           "verbs": ["report"],
           "required": false,
-          "src": "plugin/helper/lib/watch/report.pm:595"
+          "src": "plugin/helper/lib/watch/report.pm:596"
         },
         {
           "name": "export",
@@ -6313,7 +6398,7 @@
           "eq_form": false,
           "verbs": ["report"],
           "required": false,
-          "src": "plugin/helper/lib/watch/report.pm:596"
+          "src": "plugin/helper/lib/watch/report.pm:597"
         }
       ],
       "stdin": {"read": false},
@@ -6331,10 +6416,10 @@
           "form": "line",
           "verbs": ["report"],
           "pattern": "^WATCH-REPORT .+$",
-          "src": "plugin/helper/lib/watch/report.pm:651",
+          "src": "plugin/helper/lib/watch/report.pm:652",
           "anchor": "print \"WATCH-REPORT $path\\n\";",
           "note": "the written report's path: the default `<watch>/reports/<date>_watch-report[-export][-N].md`, or --out",
-          "sites": ["plugin/helper/lib/watch/report.pm:644"]
+          "sites": ["plugin/helper/lib/watch/report.pm:645"]
         },
         {
           "exit": 0,
@@ -6342,7 +6427,7 @@
           "verbs": ["report"],
           "pattern": "^# Watch report\\n",
           "note": "with --input and no --out: the whole report markdown, nothing written",
-          "src": "plugin/helper/lib/watch/report.pm:631",
+          "src": "plugin/helper/lib/watch/report.pm:632",
           "anchor": "if (!defined $path && defined $o->{input}) { print $md; return 0 }"
         },
         {
@@ -6350,7 +6435,7 @@
           "form": "lines",
           "verbs": ["audit"],
           "pattern": "^AUDIT FAIL .+$",
-          "src": "plugin/helper/lib/watch/report.pm:663",
+          "src": "plugin/helper/lib/watch/report.pm:664",
           "anchor": "print \"AUDIT FAIL $_\\n\" for @$fails;"
         },
         {
@@ -6358,7 +6443,7 @@
           "form": "line",
           "verbs": ["audit"],
           "pattern": ["^AUDIT: PASS \\([0-9]+ sessions\\)$", "^AUDIT: FAIL \\([0-9]+ problems, [0-9]+ sessions\\)$"],
-          "src": "plugin/helper/lib/watch/report.pm:664",
+          "src": "plugin/helper/lib/watch/report.pm:665",
           "anchor": "'AUDIT: FAIL ('"
         },
         {
@@ -6369,7 +6454,7 @@
           "note": "WATCH §6.1 (H-1, port fix PF-14): the watch dir or handoff root is refused, `<key>: <reason>` from watch/ctx.pm refused(); prune deletes and writes nothing; report refuses with --export (the salt) or with neither --input nor --out (the default reports/ folder), before it writes anything",
           "src": "plugin/helper/cmd/watch.pl:90",
           "anchor": "print \"REFUSED: $res->{refused}\\n\";",
-          "sites": ["plugin/helper/lib/watch/report.pm:615"],
+          "sites": ["plugin/helper/lib/watch/report.pm:616"],
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
         {
@@ -6377,7 +6462,7 @@
           "form": "line",
           "verbs": ["report"],
           "pattern": "^REFUSED: \\S.*$",
-          "src": "plugin/helper/lib/watch/report.pm:628",
+          "src": "plugin/helper/lib/watch/report.pm:629",
           "anchor": "print \"REFUSED: identity in the export\\n\"; return 3",
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
@@ -6386,17 +6471,17 @@
           "form": "line",
           "verbs": ["report"],
           "pattern": "^REFUSED: output folder not writable$",
-          "note": "the default reports folder cannot be made; also when no free <date>_watch-report[-N].md name is left after 10,000 tries (report.pm:647)",
-          "src": "plugin/helper/lib/watch/report.pm:634",
+          "note": "the default reports folder cannot be made; also when no free <date>_watch-report[-N].md name is left after 10,000 tries (report.pm:648)",
+          "src": "plugin/helper/lib/watch/report.pm:635",
           "anchor": "print \"REFUSED: output folder not writable\\n\"; return 73",
-          "sites": ["plugin/helper/lib/watch/report.pm:647"]
+          "sites": ["plugin/helper/lib/watch/report.pm:648"]
         },
         {
           "exit": 73,
           "form": "line",
           "verbs": ["report"],
           "note": "the report file named by --out could not be written: watch::export::_write_new prints the line (watch/export.pm:1362 `REFUSED: output file exists` when the name is taken, RF-10 since the 0.1.11 merge; watch/export.pm:1363 and :1376 `REFUSED: output folder not writable`)",
-          "src": "plugin/helper/lib/watch/report.pm:650",
+          "src": "plugin/helper/lib/watch/report.pm:651",
           "anchor": "return 73 unless watch::export::_write_new($path, $md);",
           "pattern": ["^REFUSED: output folder not writable$", "^REFUSED: output file exists$"],
           "cites": [
@@ -6420,14 +6505,14 @@
           "src": "plugin/helper/cmd/watch.pl:50",
           "untested": "an internal error (a die outside the usage checks); no case forces one"
         },
-        "73": {"meaning": "the output folder is not writable", "src": "plugin/helper/lib/watch/report.pm:650", "verbs": ["report"]}
+        "73": {"meaning": "the output folder is not writable", "src": "plugin/helper/lib/watch/report.pm:651", "verbs": ["report"]}
       },
       "constraints": [
         {
           "rule": "not_together",
           "flags": ["export", "input"],
           "verbs": ["report"],
-          "src": "plugin/helper/lib/watch/report.pm:611",
+          "src": "plugin/helper/lib/watch/report.pm:612",
           "anchor": "return 64 if $o->{export} && defined $o->{input};",
           "note": "exit 64 with the usage text"
         }
@@ -8327,17 +8412,17 @@
       "known_src": "plugin/helper/main.pl:74",
       "parser": "args",
       "verbs": {
-        "show": {"src": "plugin/helper/lib/rulings.pm:5220", "anchor": "show|index|check|filed"},
-        "index": {"src": "plugin/helper/lib/rulings.pm:5220", "anchor": "show|index|check|filed"},
-        "check": {"src": "plugin/helper/lib/rulings.pm:5220", "anchor": "show|index|check|filed"},
-        "filed": {"src": "plugin/helper/lib/rulings.pm:5220", "anchor": "show|index|check|filed"}
+        "show": {"src": "plugin/helper/lib/rulings.pm:5224", "anchor": "show|index|check|filed"},
+        "index": {"src": "plugin/helper/lib/rulings.pm:5224", "anchor": "show|index|check|filed"},
+        "check": {"src": "plugin/helper/lib/rulings.pm:5224", "anchor": "show|index|check|filed"},
+        "filed": {"src": "plugin/helper/lib/rulings.pm:5224", "anchor": "show|index|check|filed"}
       },
       "positionals": [
         {
           "name": "ids",
           "required": false,
           "verbs": ["show"],
-          "src": "plugin/helper/lib/rulings.pm:5308",
+          "src": "plugin/helper/lib/rulings.pm:5312",
           "anchor": "expand_ids($ix, @$rest)",
           "note": "the ids to show (`U-7`, `D-7′`, `D-7'`, `Q-26`, `1a2b3c4d:U-5`) and ranges (`U-1–U-16`, `U-1 to U-16`, `U-1..16`); a word that names no id is the usage error `usage: not an id: <words>`; required unless --bucket, which takes none"
         }
@@ -8348,19 +8433,19 @@
           "takes": "value",
           "repeatable": false,
           "required": true,
-          "required_src": "plugin/helper/lib/rulings.pm:5249",
+          "required_src": "plugin/helper/lib/rulings.pm:5253",
           "required_anchor": "die \"usage: --sid is required (this command reads one session's rulings)\\n\" if args::no_sid($opt->{sid});",
           "required_by_hand": "index and check require it through args::init_sid, which the scan reads as conditional: it sits in the `else` block of `if ($verb eq 'show')`, which every index and check run takes",
           "form": [
             {
-              "src": "plugin/helper/lib/rulings.pm:5231",
+              "src": "plugin/helper/lib/rulings.pm:5235",
               "anchor": "args::no_sid($opt->{sid})",
               "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
               "invalid": "usage error `usage: --sid is required (this command reads one session's count)`, exit 64",
               "invalid_exit": 64
             },
             {
-              "src": "plugin/helper/lib/rulings.pm:5232",
+              "src": "plugin/helper/lib/rulings.pm:5236",
               "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
               "pattern_src": "plugin/helper/lib/args.pm:81",
@@ -8370,14 +8455,14 @@
               "port_fix": "PF-2"
             },
             {
-              "src": "plugin/helper/lib/rulings.pm:5249",
+              "src": "plugin/helper/lib/rulings.pm:5253",
               "anchor": "args::no_sid($opt->{sid})",
               "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
               "invalid": "usage error `usage: --sid is required (this command reads one session's rulings)`, exit 64",
               "invalid_exit": 64
             },
             {
-              "src": "plugin/helper/lib/rulings.pm:5250",
+              "src": "plugin/helper/lib/rulings.pm:5254",
               "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
               "pattern_src": "plugin/helper/lib/args.pm:81",
@@ -8387,7 +8472,7 @@
               "port_fix": "PF-2"
             },
             {
-              "src": "plugin/helper/lib/rulings.pm:5258",
+              "src": "plugin/helper/lib/rulings.pm:5262",
               "anchor": "args::init_sid($opt",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
               "pattern_src": "plugin/helper/lib/args.pm:81",
@@ -8399,7 +8484,7 @@
             }
           ],
           "note": "show and filed run init_sid's checks themselves and write nothing (filed: no row; show: rc::init only); index and check run args::init_sid, so the session's once rows may be written",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
         {
           "name": "cwd",
@@ -8407,29 +8492,29 @@
           "repeatable": false,
           "required": false,
           "note": "the folder whose handoff bucket is read (bucket::resolve); the current folder when not given; with no --transcript, show also looks for the session's transcript from it; filed does not read it",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
-        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/lib/rulings.pm:5221"},
-        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/lib/rulings.pm:5221"},
+        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/lib/rulings.pm:5225"},
+        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/lib/rulings.pm:5225"},
         {
           "name": "transcript",
           "takes": "value",
           "repeatable": false,
           "required": {"when": "verb check"},
-          "required_src": "plugin/helper/lib/rulings.pm:5257",
+          "required_src": "plugin/helper/lib/rulings.pm:5261",
           "required_anchor": "die \"usage: $CMD check needs --transcript PATH\\n\" if $verb eq 'check' && !defined $opt->{transcript};",
           "note": "check: the transcript the quotes are checked against; filed: the transcript whose newest compaction the unfiled count must be newer than, and with --delivered the one the pages must lie in (when it is no file, both read the one the count's check read, else the session's own); show: the transcript its window check runs on (a finished check that read every row there that can be an input is used as it is, else the check runs again in memory, at most 3 s) and the whole units of record are read back from; without it show uses the one the session's last finished check read, else the session's own as gsd::transcript_path finds it; index does not read it",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
         {
           "name": "bucket",
           "takes": "bool",
           "repeatable": false,
           "required": {"when": "verb show with no ids"},
-          "required_src": "plugin/helper/lib/rulings.pm:5253",
+          "required_src": "plugin/helper/lib/rulings.pm:5257",
           "required_anchor": "die \"usage: $CMD show <ids> (U-7, U-1..U-16, D-7') or --bucket\\n\" unless @$rest || $opt->{bucket};",
           "note": "show --bucket prints the rulings other sessions filed in this bucket (each session's newest handoff; never a general bucket) and takes no ids; with any other verb it is the usage error `usage: --bucket goes with show only`",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
         {
           "name": "delivered",
@@ -8437,7 +8522,7 @@
           "repeatable": false,
           "required": false,
           "note": "filed --delivered (the mod's compaction words, 0.1.23): `filed` is printed only when this session's last render of the rulings pages since the newest compaction reached the model too (rulingspages::delivered, the classic PreCompact's reader), else `undelivered <why>`; a count that is not 0, or none, prints as without it; with any other verb it is the usage error `usage: --delivered goes with filed only`",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         }
       ],
       "stdin": {"read": false},
@@ -8448,11 +8533,11 @@
           "verbs": ["filed"],
           "pattern": "^(filed|unfiled [0-9]+|none|undelivered (owed|none|missed|older|error))$",
           "note": "the count of owner messages the summary check found unfiled, read only when the check is newer than the transcript's newest compaction (sessions::rulings_unfiled): `filed` none unfiled, `unfiled N`, `none` no such count. With --delivered and none unfiled, `filed` also needs every page of the session's last render of the rulings pages found on the transcript's live branch since its newest compaction (rulingspages::delivered); else `undelivered <why>`: `owed` pages are owed to a prompt (a pending render or a compaction's start-owed mark), `none` no render of this session's pages, `missed` a page not found, no longer on the live branch, or not decided within the scan's 1 s, `older` a main compaction after that render, or a transcript that is not there or cannot be read that far, `error` the reader died. Writes nothing",
-          "src": "plugin/helper/lib/rulings.pm:5243",
+          "src": "plugin/helper/lib/rulings.pm:5247",
           "anchor": "args::out($out);",
           "holes": [
             {
-              "print": "plugin/helper/lib/rulings.pm:5243",
+              "print": "plugin/helper/lib/rulings.pm:5247",
               "n": 1,
               "values": ["owed", "none", "missed", "older", "error"],
               "values_src": [
@@ -8460,7 +8545,7 @@
                 "plugin/helper/lib/rulingspages.pm:1316",
                 "plugin/helper/lib/rulingspages.pm:1333",
                 "plugin/helper/lib/rulingspages.pm:1334",
-                "plugin/helper/lib/rulings.pm:5241"
+                "plugin/helper/lib/rulings.pm:5245"
               ],
               "not_values": ["delivered", "undelivered"]
             }
@@ -8544,7 +8629,7 @@
             "ambiguous": "number"
           },
           "note": "one line of counts, never text: the cache path (abbreviated), the handoffs read, the quotes checked by provenance (`other`, 0.1.23: words found only in a row the session test reads as another session's), and the index's counts; writes the quote pins and the index cache",
-          "src": "plugin/helper/lib/rulings.pm:5263",
+          "src": "plugin/helper/lib/rulings.pm:5267",
           "anchor": "args::out(jsonc::encode(jsonc::obj(index => util::abbrev(cache_path() // ''), docs => $ix->{docs},",
           "vectors": [
             {
@@ -8587,10 +8672,10 @@
             "ambiguous": "number"
           },
           "enums": {
-            "cache": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:3166", "plugin/helper/lib/rulings.pm:3176"]}
+            "cache": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:3170", "plugin/helper/lib/rulings.pm:3180"]}
           },
           "note": "one line of counts, never text: the cache path (abbreviated; null with no session folder), whether the index was built or the cache was current, the handoffs read and the index's counts",
-          "src": "plugin/helper/lib/rulings.pm:5283",
+          "src": "plugin/helper/lib/rulings.pm:5287",
           "anchor": "args::out(jsonc::encode(jsonc::obj(index => (defined $path ? util::abbrev($path) : undef), cache => $how,",
           "vectors": [
             {
@@ -8610,7 +8695,7 @@
             "^no other session in this bucket filed a ruling$"
           ],
           "note": "show --bucket with no other session's rulings to show",
-          "src": "plugin/helper/lib/rulings.pm:5272",
+          "src": "plugin/helper/lib/rulings.pm:5276",
           "anchor": "args::out(util::basename($bk->{path}) eq 'general' ? 'no other sessions are read for a general bucket (it mixes unrelated work)'"
         },
         {
@@ -8619,9 +8704,9 @@
           "verbs": ["show"],
           "pattern": "^(From session [A-Za-z0-9._-]{1,8} \\([^\\n]+; its ids are its own\\):\\n([^\\n]*\\n)*)+$",
           "note": "show --bucket: per other session, a `From session <the first 8 characters of its id> (<handoff file>; its ids are its own):` line, then that session's rows as its newest handoff filed them, one line each",
-          "src": "plugin/helper/lib/rulings.pm:5275",
+          "src": "plugin/helper/lib/rulings.pm:5279",
           "anchor": "args::out('From session ' . substr($x->{sid}, 0, 8) . ' (' . util::text(util::basename($x->{path})) . '; its ids are its own):');",
-          "sites": ["plugin/helper/lib/rulings.pm:5276"]
+          "sites": ["plugin/helper/lib/rulings.pm:5280"]
         },
         {
           "exit": 0,
@@ -8632,9 +8717,9 @@
             "^The plugin cannot find the transcript of session [A-Za-z0-9._-]{1,8} now, so no check of the owner's inputs since its last check could run: a row named below as retired, replaced or not in force may be back in force through an input he gave since that check\\.\\n([^\\n]*\\n)+$"
           ],
           "note": "show <ids>: the rows as in the next reply, under a first line that says the states rest on no window check that read every input: the check did not finish in its 3 s share or failed, or (the second text) a session with a finished check whose transcript is not found now; a session with neither a check nor a transcript gets no line",
-          "src": "plugin/helper/lib/rulings.pm:5311",
+          "src": "plugin/helper/lib/rulings.pm:5315",
           "anchor": "args::out($cav) if defined $cav;",
-          "sites": ["plugin/helper/lib/rulings.pm:5312", "plugin/helper/lib/rulings.pm:5313"],
+          "sites": ["plugin/helper/lib/rulings.pm:5316", "plugin/helper/lib/rulings.pm:5317"],
           "vectors": [
             {
               "argv": ["ledger", "show", "--sid", "abc12345", "U-1"],
@@ -8653,13 +8738,13 @@
           "verbs": ["show"],
           "pattern": ["^.*[UDXQ]-[0-9]+.*$", "^  · .+$", "^not in the rulings index: .+$"],
           "note": "the stored rows of the ids asked for, in order. Each row prints the line its handoff filed it on, byte for byte, in any row form ledger::norm_line reads (`- U-7: ...`; a numbered, `*`, `+` or round bullet; a bold, bracketed or struck id; a task box, a blockquote or a [from] tag before it; a table row with the id in any cell), a reused id shown as `U-7′ (another item than U-7)`; an owner-checked row prints `- <id>: <its checked facts>`, a row with no line `<id>: (status only)`, and an open question its own line (`| Q-n | ... |`, `- Q-n: ...` or `Q-n: ...`). Every such line holds its id (U-, D-, X- or Q- and digits), so one pattern reads them all. After each row one `  · ` line of what code knows about it (state, part replacements, provenance, drift, the other session, a fact only the model states), and last the ids the index lacks. The states rest on a window check that read every row of the session's transcript that can be an input: its last finished one, else the same check run now in memory (at most 3 s); when neither holds, the caveat line of the reply above comes first. Writes nothing",
-          "src": "plugin/helper/lib/rulings.pm:5312",
+          "src": "plugin/helper/lib/rulings.pm:5316",
           "anchor": "args::out(@$lines);",
-          "sites": ["plugin/helper/lib/rulings.pm:5313"]
+          "sites": ["plugin/helper/lib/rulings.pm:5317"]
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/rulings.pm:5244"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/rulings.pm:5248"},
         "64": {
           "meaning": "usage error: a bad or unknown verb or flag, a missing required flag, a bad value or a word the verb does not take; one `usage: ...` line on stderr, nothing written (index and check: args::init_sid comes after every other check)",
           "src": "plugin/helper/lib/args.pm:49"
@@ -8690,17 +8775,17 @@
             "note": "cmd/rulings.pl drops the verb and hands the rest to rulingspages::cli, which has no verb word: its parse has these flags, the main parse the others"
           }
         },
-        "show": {"src": "plugin/helper/lib/rulings.pm:5220", "anchor": "show|index|check|filed"},
-        "index": {"src": "plugin/helper/lib/rulings.pm:5220", "anchor": "show|index|check|filed"},
-        "check": {"src": "plugin/helper/lib/rulings.pm:5220", "anchor": "show|index|check|filed"},
-        "filed": {"src": "plugin/helper/lib/rulings.pm:5220", "anchor": "show|index|check|filed"}
+        "show": {"src": "plugin/helper/lib/rulings.pm:5224", "anchor": "show|index|check|filed"},
+        "index": {"src": "plugin/helper/lib/rulings.pm:5224", "anchor": "show|index|check|filed"},
+        "check": {"src": "plugin/helper/lib/rulings.pm:5224", "anchor": "show|index|check|filed"},
+        "filed": {"src": "plugin/helper/lib/rulings.pm:5224", "anchor": "show|index|check|filed"}
       },
       "positionals": [
         {
           "name": "ids",
           "required": false,
           "verbs": ["show"],
-          "src": "plugin/helper/lib/rulings.pm:5308",
+          "src": "plugin/helper/lib/rulings.pm:5312",
           "anchor": "expand_ids($ix, @$rest)",
           "note": "the ids to show (`U-7`, `D-7′`, `D-7'`, `Q-26`, `1a2b3c4d:U-5`) and ranges (`U-1–U-16`, `U-1 to U-16`, `U-1..16`); a word that names no id is the usage error `usage: not an id: <words>`; required unless --bucket, which takes none"
         }
@@ -8862,19 +8947,19 @@
           "repeatable": false,
           "verbs": ["show", "index", "check", "filed"],
           "required": true,
-          "required_src": "plugin/helper/lib/rulings.pm:5249",
+          "required_src": "plugin/helper/lib/rulings.pm:5253",
           "required_anchor": "die \"usage: --sid is required (this command reads one session's rulings)\\n\" if args::no_sid($opt->{sid});",
           "required_by_hand": "index and check require it through args::init_sid, which the scan reads as conditional: it sits in the `else` block of `if ($verb eq 'show')`, which every index and check run takes",
           "form": [
             {
-              "src": "plugin/helper/lib/rulings.pm:5231",
+              "src": "plugin/helper/lib/rulings.pm:5235",
               "anchor": "args::no_sid($opt->{sid})",
               "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
               "invalid": "usage error `usage: --sid is required (this command reads one session's count)`, exit 64",
               "invalid_exit": 64
             },
             {
-              "src": "plugin/helper/lib/rulings.pm:5232",
+              "src": "plugin/helper/lib/rulings.pm:5236",
               "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
               "pattern_src": "plugin/helper/lib/args.pm:81",
@@ -8884,14 +8969,14 @@
               "port_fix": "PF-2"
             },
             {
-              "src": "plugin/helper/lib/rulings.pm:5249",
+              "src": "plugin/helper/lib/rulings.pm:5253",
               "anchor": "args::no_sid($opt->{sid})",
               "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
               "invalid": "usage error `usage: --sid is required (this command reads one session's rulings)`, exit 64",
               "invalid_exit": 64
             },
             {
-              "src": "plugin/helper/lib/rulings.pm:5250",
+              "src": "plugin/helper/lib/rulings.pm:5254",
               "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
               "pattern_src": "plugin/helper/lib/args.pm:81",
@@ -8901,7 +8986,7 @@
               "port_fix": "PF-2"
             },
             {
-              "src": "plugin/helper/lib/rulings.pm:5258",
+              "src": "plugin/helper/lib/rulings.pm:5262",
               "anchor": "args::init_sid($opt",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
               "pattern_src": "plugin/helper/lib/args.pm:81",
@@ -8913,7 +8998,7 @@
             }
           ],
           "note": "show and filed run init_sid's checks themselves and write nothing (filed: no row; show: rc::init only); index and check run args::init_sid, so the session's once rows may be written",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
         {
           "name": "cwd",
@@ -8922,7 +9007,7 @@
           "verbs": ["show", "index", "check", "filed"],
           "required": false,
           "note": "the folder whose handoff bucket is read (bucket::resolve); the current folder when not given; with no --transcript, show also looks for the session's transcript from it; filed does not read it",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
         {
           "name": "root",
@@ -8930,7 +9015,7 @@
           "repeatable": false,
           "verbs": ["show", "index", "check", "filed"],
           "required": false,
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
         {
           "name": "log-dir",
@@ -8938,7 +9023,7 @@
           "repeatable": false,
           "verbs": ["show", "index", "check", "filed"],
           "required": false,
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
         {
           "name": "transcript",
@@ -8946,10 +9031,10 @@
           "repeatable": false,
           "verbs": ["show", "index", "check", "filed"],
           "required": {"when": "verb check"},
-          "required_src": "plugin/helper/lib/rulings.pm:5257",
+          "required_src": "plugin/helper/lib/rulings.pm:5261",
           "required_anchor": "die \"usage: $CMD check needs --transcript PATH\\n\" if $verb eq 'check' && !defined $opt->{transcript};",
           "note": "check: the transcript the quotes are checked against; filed: the transcript whose newest compaction the unfiled count must be newer than, and with --delivered the one the pages must lie in (when it is no file, both read the one the count's check read, else the session's own); show: the transcript its window check runs on (a finished check that read every row there that can be an input is used as it is, else the check runs again in memory, at most 3 s) and the whole units of record are read back from; without it show uses the one the session's last finished check read, else the session's own as gsd::transcript_path finds it; index does not read it",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
         {
           "name": "bucket",
@@ -8957,10 +9042,10 @@
           "repeatable": false,
           "verbs": ["show", "index", "check", "filed"],
           "required": {"when": "verb show with no ids"},
-          "required_src": "plugin/helper/lib/rulings.pm:5253",
+          "required_src": "plugin/helper/lib/rulings.pm:5257",
           "required_anchor": "die \"usage: $CMD show <ids> (U-7, U-1..U-16, D-7') or --bucket\\n\" unless @$rest || $opt->{bucket};",
           "note": "show --bucket prints the rulings other sessions filed in this bucket (each session's newest handoff; never a general bucket) and takes no ids; with any other verb it is the usage error `usage: --bucket goes with show only`",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         },
         {
           "name": "delivered",
@@ -8969,7 +9054,7 @@
           "verbs": ["show", "index", "check", "filed"],
           "required": false,
           "note": "filed --delivered (the mod's compaction words, 0.1.23): `filed` is printed only when this session's last render of the rulings pages since the newest compaction reached the model too (rulingspages::delivered, the classic PreCompact's reader), else `undelivered <why>`; a count that is not 0, or none, prints as without it; with any other verb it is the usage error `usage: --delivered goes with filed only`",
-          "src": "plugin/helper/lib/rulings.pm:5221"
+          "src": "plugin/helper/lib/rulings.pm:5225"
         }
       ],
       "stdin": {"read": false},
@@ -8980,13 +9065,13 @@
           "verbs": ["filed"],
           "pattern": "^(filed|unfiled [0-9]+|none|undelivered (owed|none|missed|older|error))$",
           "note": "the count of owner messages the summary check found unfiled, read only when the check is newer than the transcript's newest compaction (sessions::rulings_unfiled): `filed` none unfiled, `unfiled N`, `none` no such count. With --delivered and none unfiled, `filed` also needs every page of the session's last render of the rulings pages found on the transcript's live branch since its newest compaction (rulingspages::delivered); else `undelivered <why>`: `owed` pages are owed to a prompt (a pending render or a compaction's start-owed mark), `none` no render of this session's pages, `missed` a page not found, no longer on the live branch, or not decided within the scan's 1 s, `older` a main compaction after that render, or a transcript that is not there or cannot be read that far, `error` the reader died. Writes nothing",
-          "src": "plugin/helper/lib/rulings.pm:5243",
+          "src": "plugin/helper/lib/rulings.pm:5247",
           "anchor": "args::out($out);",
-          "mod": "plugin/hooks/lib/resume.ts:305",
+          "mod": "plugin/hooks/lib/resume.ts:314",
           "mod_anchor": "r.stdout.trim() === 'filed'",
           "holes": [
             {
-              "print": "plugin/helper/lib/rulings.pm:5243",
+              "print": "plugin/helper/lib/rulings.pm:5247",
               "n": 1,
               "values": ["owed", "none", "missed", "older", "error"],
               "values_src": [
@@ -8994,7 +9079,7 @@
                 "plugin/helper/lib/rulingspages.pm:1316",
                 "plugin/helper/lib/rulingspages.pm:1333",
                 "plugin/helper/lib/rulingspages.pm:1334",
-                "plugin/helper/lib/rulings.pm:5241"
+                "plugin/helper/lib/rulings.pm:5245"
               ],
               "not_values": ["delivered", "undelivered"]
             }
@@ -9078,7 +9163,7 @@
             "ambiguous": "number"
           },
           "note": "one line of counts, never text: the cache path (abbreviated), the handoffs read, the quotes checked by provenance (`other`, 0.1.23: words found only in a row the session test reads as another session's), and the index's counts; writes the quote pins and the index cache",
-          "src": "plugin/helper/lib/rulings.pm:5263",
+          "src": "plugin/helper/lib/rulings.pm:5267",
           "anchor": "args::out(jsonc::encode(jsonc::obj(index => util::abbrev(cache_path() // ''), docs => $ix->{docs},",
           "vectors": [
             {
@@ -9121,10 +9206,10 @@
             "ambiguous": "number"
           },
           "enums": {
-            "cache": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:3166", "plugin/helper/lib/rulings.pm:3176"]}
+            "cache": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:3170", "plugin/helper/lib/rulings.pm:3180"]}
           },
           "note": "one line of counts, never text: the cache path (abbreviated; null with no session folder), whether the index was built or the cache was current, the handoffs read and the index's counts",
-          "src": "plugin/helper/lib/rulings.pm:5283",
+          "src": "plugin/helper/lib/rulings.pm:5287",
           "anchor": "args::out(jsonc::encode(jsonc::obj(index => (defined $path ? util::abbrev($path) : undef), cache => $how,",
           "vectors": [
             {
@@ -9144,7 +9229,7 @@
             "^no other session in this bucket filed a ruling$"
           ],
           "note": "show --bucket with no other session's rulings to show",
-          "src": "plugin/helper/lib/rulings.pm:5272",
+          "src": "plugin/helper/lib/rulings.pm:5276",
           "anchor": "args::out(util::basename($bk->{path}) eq 'general' ? 'no other sessions are read for a general bucket (it mixes unrelated work)'"
         },
         {
@@ -9153,9 +9238,9 @@
           "verbs": ["show"],
           "pattern": "^(From session [A-Za-z0-9._-]{1,8} \\([^\\n]+; its ids are its own\\):\\n([^\\n]*\\n)*)+$",
           "note": "show --bucket: per other session, a `From session <the first 8 characters of its id> (<handoff file>; its ids are its own):` line, then that session's rows as its newest handoff filed them, one line each",
-          "src": "plugin/helper/lib/rulings.pm:5275",
+          "src": "plugin/helper/lib/rulings.pm:5279",
           "anchor": "args::out('From session ' . substr($x->{sid}, 0, 8) . ' (' . util::text(util::basename($x->{path})) . '; its ids are its own):');",
-          "sites": ["plugin/helper/lib/rulings.pm:5276"]
+          "sites": ["plugin/helper/lib/rulings.pm:5280"]
         },
         {
           "exit": 0,
@@ -9166,9 +9251,9 @@
             "^The plugin cannot find the transcript of session [A-Za-z0-9._-]{1,8} now, so no check of the owner's inputs since its last check could run: a row named below as retired, replaced or not in force may be back in force through an input he gave since that check\\.\\n([^\\n]*\\n)+$"
           ],
           "note": "show <ids>: the rows as in the next reply, under a first line that says the states rest on no window check that read every input: the check did not finish in its 3 s share or failed, or (the second text) a session with a finished check whose transcript is not found now; a session with neither a check nor a transcript gets no line",
-          "src": "plugin/helper/lib/rulings.pm:5311",
+          "src": "plugin/helper/lib/rulings.pm:5315",
           "anchor": "args::out($cav) if defined $cav;",
-          "sites": ["plugin/helper/lib/rulings.pm:5312", "plugin/helper/lib/rulings.pm:5313"],
+          "sites": ["plugin/helper/lib/rulings.pm:5316", "plugin/helper/lib/rulings.pm:5317"],
           "vectors": [
             {
               "argv": ["rulings", "show", "--sid", "abc12345", "U-1"],
@@ -9187,9 +9272,9 @@
           "verbs": ["show"],
           "pattern": ["^.*[UDXQ]-[0-9]+.*$", "^  · .+$", "^not in the rulings index: .+$"],
           "note": "the stored rows of the ids asked for, in order. Each row prints the line its handoff filed it on, byte for byte, in any row form ledger::norm_line reads (`- U-7: ...`; a numbered, `*`, `+` or round bullet; a bold, bracketed or struck id; a task box, a blockquote or a [from] tag before it; a table row with the id in any cell), a reused id shown as `U-7′ (another item than U-7)`; an owner-checked row prints `- <id>: <its checked facts>`, a row with no line `<id>: (status only)`, and an open question its own line (`| Q-n | ... |`, `- Q-n: ...` or `Q-n: ...`). Every such line holds its id (U-, D-, X- or Q- and digits), so one pattern reads them all. After each row one `  · ` line of what code knows about it (state, part replacements, provenance, drift, the other session, a fact only the model states), and last the ids the index lacks. The states rest on a window check that read every row of the session's transcript that can be an input: its last finished one, else the same check run now in memory (at most 3 s); when neither holds, the caveat line of the reply above comes first. Writes nothing",
-          "src": "plugin/helper/lib/rulings.pm:5312",
+          "src": "plugin/helper/lib/rulings.pm:5316",
           "anchor": "args::out(@$lines);",
-          "sites": ["plugin/helper/lib/rulings.pm:5313"]
+          "sites": ["plugin/helper/lib/rulings.pm:5317"]
         },
         {
           "exit": 0,
@@ -9245,7 +9330,7 @@
           },
           "maps": {"parts": "number"},
           "enums": {
-            "index": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:3166", "plugin/helper/lib/rulings.pm:3176"]}
+            "index": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:3170", "plugin/helper/lib/rulings.pm:3180"]}
           },
           "note": "`rulings pages` without --page: one line of what the pages hold (counts, sizes, the rows' ids, the content hash as gen), never text; read-only but for a fork's rulings/copied.json note (--sid)",
           "src": "plugin/helper/lib/rulingspages.pm:2315",
@@ -9269,7 +9354,7 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/rulings.pm:5244"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/rulings.pm:5248"},
         "64": {
           "meaning": "usage error: a bad or unknown verb or flag, a missing required flag, a bad value or a word the verb does not take; one `usage: ...` line on stderr, nothing written (index and check: args::init_sid comes after every other check)",
           "src": "plugin/helper/lib/args.pm:49"

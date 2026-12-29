@@ -23,30 +23,30 @@
       "src": "plugin/helper/lib/sessions.pm:41",
       "anchor": "substr($sid, 0, 8)"
     },
-    "nonce": {"re": "[0-9a-f]{8}", "meaning": "an 8-hex nonce", "src": "plugin/helper/lib/reconcile.pm:468", "anchor": "([0-9a-f]{8})\\.mod\\.md"},
+    "nonce": {"re": "[0-9a-f]{8}", "meaning": "an 8-hex nonce", "src": "plugin/helper/lib/reconcile.pm:525", "anchor": "([0-9a-f]{8})\\.mod\\.md"},
     "id6": {
       "re": "[0-9a-f]{6}|h[0-9a-f]{5}(?:-\\d+)?",
       "meaning": "a compaction's 6-character id (h... for a hook-only one)",
-      "src": "plugin/helper/lib/copies.pm:68",
+      "src": "plugin/helper/lib/copies.pm:135",
       "anchor": "(?:[0-9a-f]{6}|h[0-9a-f]{5}(?:-\\d+)?)"
     },
-    "stash": {"re": "post|mod", "meaning": "a stash's kind", "src": "plugin/helper/lib/copies.pm:163", "anchor": "my $cand = \"$dir/$stem.$kind\""},
+    "stash": {"re": "post|mod", "meaning": "a stash's kind", "src": "plugin/helper/lib/copies.pm:238", "anchor": "my $cand = \"$dir/$stem.$kind\""},
     "stem": {
       "re": "[0-9a-f]{6}|h[0-9a-f]{5}(?:-\\d+)?|[0-9a-f]{8}",
       "meaning": "a stash's file stem (id6, or a mod stash's nonce)",
-      "src": "plugin/helper/lib/copies.pm:68",
+      "src": "plugin/helper/lib/copies.pm:135",
       "anchor": "(?:[0-9a-f]{6}|h[0-9a-f]{5}(?:-\\d+)?)"
     },
     "mext": {
       "re": "md|json",
       "meaning": "a mismatch file's extension (.md, then its .json side file)",
-      "src": "plugin/helper/lib/copies.pm:169",
+      "src": "plugin/helper/lib/copies.pm:244",
       "anchor": "(my $side = $target) =~ s/\\.md\\z/.json/;"
     },
     "dash_n": {
       "re": "(?:-\\d+)?",
       "meaning": "an optional -<n> that makes a name unique",
-      "src": "plugin/helper/lib/copies.pm:163",
+      "src": "plugin/helper/lib/copies.pm:238",
       "anchor": "($try > 1 ? \"-$try\" : '')"
     },
     "ht": {
@@ -74,7 +74,7 @@
       "src": "plugin/helper/lib/sessions.pm:35",
       "anchor": "return defined $e ? \"$c->{pid}-$e\" : \"$c->{pid}-0\";"
     },
-    "hex": {"re": "[0-9a-f]+", "meaning": "lower-case hex", "src": "plugin/helper/lib/watch/hooks.pm:299", "anchor": "\"/fingerprints/$fp.seen\""},
+    "hex": {"re": "[0-9a-f]+", "meaning": "lower-case hex", "src": "plugin/helper/lib/watch/hooks.pm:317", "anchor": "\"/fingerprints/$fp.seen\""},
     "event": {"re": "[A-Za-z]+", "meaning": "a hook event name", "src": "plugin/helper/lib/keyset.pm:38", "anchor": "(my $tag = \"$event-$ks8\")"},
     "item": {
       "re": "[A-Za-z0-9._:-]+",
@@ -127,7 +127,7 @@
     "datamkt": {
       "re": "[A-Za-z0-9_-]+",
       "meaning": "the marketplace part of the plugin's data folder name, each character outside A-Z, a-z, 0-9, _ and - read as - (own_data_name)",
-      "src": "plugin/helper/cmd/hook.pl:375",
+      "src": "plugin/helper/cmd/hook.pl:497",
       "anchor": "(my $id = \"$b\\@$m\") =~ s/[^A-Za-z0-9_-]/-/g;"
     },
     "hex16": {
@@ -177,7 +177,7 @@
     },
     "plugin_data": {
       "meaning": "the plugins/data folder that holds CLAUDE_PLUGIN_DATA, when that is an absolute .../plugins/data/<folder> path with no `.` or `..` part (cmd/hook.pl own_data_dir); the helper writes only its own data folder there, <plugin>-<marketplace> (own_data_name): CLAUDE_PLUGIN_DATA itself when it is that folder, else the folder of that name beside it (another plugin's folder is never written). Any other CLAUDE_PLUGIN_DATA: none",
-      "src": "plugin/helper/cmd/hook.pl:391",
+      "src": "plugin/helper/cmd/hook.pl:513",
       "anchor": "return undef unless @seg >= 4 && !grep({ $_ eq '.' || $_ eq '..' } @seg) && $seg[-3] eq 'plugins' && $seg[-2] eq 'data';"
     },
     "test_trace": {
@@ -198,7 +198,7 @@
     },
     "case_tmp": {
       "meaning": "a test case's temp folder ($TMP): only the fixtures' stubs write here directly",
-      "src": "tests/helper/run.pl:3105",
+      "src": "tests/helper/run.pl:3107",
       "anchor": "$e{STORE_TEST_TRACE} = \"$V->{TMP}/trace-$i.log\";"
     },
     "state_base": {
@@ -213,12 +213,12 @@
     },
     "config_dir": {
       "meaning": "Claude Code's config folder as settings::config_dir reads it: CLAUDE_CONFIG_DIR when set and not empty (~ expanded), else <home>/.claude; the settings writer rewrites its settings.json and puts its backups beside it",
-      "src": "plugin/helper/lib/settings.pm:284",
+      "src": "plugin/helper/lib/settings.pm:305",
       "anchor": "sub config_dir { return $ENV{CLAUDE_CONFIG_DIR} && $ENV{CLAUDE_CONFIG_DIR} ne '' ? util::expand_tilde($ENV{CLAUDE_CONFIG_DIR}) : util::home() . '/.claude' }"
     },
     "settings_target": {
       "meaning": "the file a symbolic link <config folder>/settings.json names (the pre-state's links followed): the settings writer rewrites the link's target, never the link (settings_write.pm _real, Cwd::abs_path)",
-      "src": "plugin/helper/lib/settings_write.pm:488",
+      "src": "plugin/helper/lib/settings_write.pm:486",
       "anchor": "sub _real { my ($f) = @_; return Cwd::abs_path(util::fsb($f)) // $f }"
     },
     "stage": {
@@ -387,11 +387,11 @@
           "anchor": "push @rows, @{ watch::io::read_jsonl($in->{$k}, \\$bad) };"
         },
         {
-          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1388), hook PostCompact (postcompact.pm:24)",
-          "src": "plugin/helper/lib/rollup.pm:132",
+          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1553), hook PostCompact (postcompact.pm:24)",
+          "src": "plugin/helper/lib/rollup.pm:152",
           "anchor": "open(my $fh, '<:raw', $path) or return \\@out;",
           "cites": [
-            {"at": "plugin/helper/cmd/hook.pl:1388", "has": ["my $classic = rollup::stream_rows(rc::stream_path('classic'),"]},
+            {"at": "plugin/helper/cmd/hook.pl:1553", "has": ["my $classic = rollup::stream_rows(rc::stream_path('classic'),"]},
             {"at": "plugin/helper/lib/postcompact.pm:24", "has": ["for my $row (@{ rollup::stream_rows($classic, evs => [qw(copy"]}
           ]
         },
@@ -408,12 +408,12 @@
         },
         {
           "who": "the watcher's copy rows (watch::hooks::_copy_rows, read_jsonl)",
-          "src": "plugin/helper/lib/watch/hooks.pm:97",
+          "src": "plugin/helper/lib/watch/hooks.pm:100",
           "anchor": "push @r, @{ watch::io::read_jsonl($f, undef, qr/\"ev\"\\s*:\\s*\"copy(?:_attributed)?\"/) } if -f $f;"
         },
         {
           "who": "watch status reads the last 8 KB of the newest classic stream (watch::status::last_row_ts)",
-          "src": "plugin/helper/lib/watch/status.pm:239",
+          "src": "plugin/helper/lib/watch/status.pm:253",
           "anchor": "open(my $fh, '<:raw', $p) or return undef;"
         }
       ],
@@ -464,18 +464,18 @@
           "anchor": "push @rows, @{ watch::io::read_jsonl($in->{$k}, \\$bad) };"
         },
         {
-          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: reconcile (reconcile.pm:777), hook PostCompact (postcompact.pm:40), hook PermissionDenied (_turn_kind, hook.pl:1399)",
-          "src": "plugin/helper/lib/rollup.pm:132",
+          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: reconcile (reconcile.pm:838), hook PostCompact (postcompact.pm:41), hook PermissionDenied (_turn_kind, hook.pl:1564)",
+          "src": "plugin/helper/lib/rollup.pm:152",
           "anchor": "open(my $fh, '<:raw', $path) or return \\@out;",
           "cites": [
-            {"at": "plugin/helper/cmd/hook.pl:1399", "has": ["my $mod = rollup::stream_rows(rc::stream_path('mod'), evs =>"]},
-            {"at": "plugin/helper/lib/postcompact.pm:40", "has": ["for my $row (@{ rollup::stream_rows(rc::stream_path('mod'), evs"]},
-            {"at": "plugin/helper/lib/reconcile.pm:777", "has": ["for my $row (@{ rollup::stream_rows(rc::stream_path('mod'), evs"]}
+            {"at": "plugin/helper/cmd/hook.pl:1564", "has": ["my $mod = rollup::stream_rows(rc::stream_path('mod'), evs =>"]},
+            {"at": "plugin/helper/lib/postcompact.pm:41", "has": ["for my $row (@{ rollup::stream_rows(rc::stream_path('mod'), evs"]},
+            {"at": "plugin/helper/lib/reconcile.pm:838", "has": ["for my $row (@{ rollup::stream_rows(rc::stream_path('mod'), evs"]}
           ]
         },
         {
           "who": "the watcher's copy rows (watch::hooks::_copy_rows, read_jsonl)",
-          "src": "plugin/helper/lib/watch/hooks.pm:97",
+          "src": "plugin/helper/lib/watch/hooks.pm:100",
           "anchor": "push @r, @{ watch::io::read_jsonl($f, undef, qr/\"ev\"\\s*:\\s*\"copy(?:_attributed)?\"/) } if -f $f;"
         }
       ],
@@ -519,7 +519,7 @@
         },
         {
           "who": "watch status counts the week's alerts (watch::status::week_counts, read_jsonl)",
-          "src": "plugin/helper/lib/watch/status.pm:118",
+          "src": "plugin/helper/lib/watch/status.pm:132",
           "anchor": "for my $r (@{ watch::io::read_jsonl($p) }) {"
         }
       ],
@@ -534,7 +534,7 @@
       "path": "<sid>",
       "kind": "dir",
       "mode": "0700",
-      "mode_src": {"src": "plugin/helper/lib/dispatch.pm:65", "anchor": "chmod 0700, \"$watch/$sid/dispatch\", \"$watch/$sid\";"},
+      "mode_src": {"src": "plugin/helper/lib/dispatch.pm:67", "anchor": "chmod 0700, \"$watch/$sid/dispatch\", \"$watch/$sid\";"},
       "write": "mkdir",
       "form": "the session folder (rc::sid_dir)",
       "writers": [
@@ -580,9 +580,9 @@
       "process": "helper",
       "src": "plugin/helper/lib/rc.pm:51",
       "anchor": "sub sid_dir",
-      "also": [{"src": "plugin/helper/lib/dispatch.pm:65", "anchor": "chmod 0700, \"$watch/$sid/dispatch\", \"$watch/$sid\";"}],
+      "also": [{"src": "plugin/helper/lib/dispatch.pm:67", "anchor": "chmod 0700, \"$watch/$sid/dispatch\", \"$watch/$sid\";"}],
       "write_src": {"src": "plugin/helper/lib/util.pm:375", "anchor": "mkdir_p($parent) unless -d $parent"},
-      "note": "re-moded: dispatch::write chmods an existing <sid>/ to 0700 (dispatch.pm:65); the mod's $.fs.write can make <sid>/ first (mod-alive.json at session.start, alive.ts:25) with Claude Code's folder mode; the helper's mkdir_p leaves an existing folder's mode as it is, so only that chmod changes it",
+      "note": "re-moded: dispatch::write chmods an existing <sid>/ to 0700 (dispatch.pm:67); the mod's $.fs.write can make <sid>/ first (mod-alive.json at session.start, alive.ts:25) with Claude Code's folder mode; the helper's mkdir_p leaves an existing folder's mode as it is, so only that chmod changes it",
       "cites": [{"at": "plugin/hooks/lib/alive.ts:25", "has": ["await d.write(`${p.watch}/${sid}/mod-alive.json`"]}]
     },
     {
@@ -605,7 +605,7 @@
       "unlocked_readers": [
         {
           "who": "the watcher (watch::hooks printed_stamps) reads the session's own stamps at PostCompact",
-          "src": "plugin/helper/lib/watch/hooks.pm:244",
+          "src": "plugin/helper/lib/watch/hooks.pm:258",
           "anchor": "$note->(watch::io::slurp(\"$own/stamps.log\", 1 << 20)) if defined $own;"
         }
       ],
@@ -638,14 +638,14 @@
         },
         {
           "who": "status and hooks (rollup::stream_rows, a plain open)",
-          "src": "plugin/helper/lib/rollup.pm:53",
+          "src": "plugin/helper/lib/rollup.pm:54",
           "anchor": "open(my $fh, '<:raw', \"$sid_dir/compactions.jsonl\") or return \\@out;"
         },
         {
-          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1391)",
-          "src": "plugin/helper/lib/rollup.pm:132",
+          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1556)",
+          "src": "plugin/helper/lib/rollup.pm:152",
           "anchor": "open(my $fh, '<:raw', $path) or return \\@out;",
-          "cites": [{"at": "plugin/helper/cmd/hook.pl:1391", "has": ["my $rolls = rollup::stream_rows(\"$d/compactions.jsonl\", tail =>"]}]
+          "cites": [{"at": "plugin/helper/cmd/hook.pl:1556", "has": ["my $rolls = rollup::stream_rows(\"$d/compactions.jsonl\", tail =>"]}]
         },
         {
           "who": "reconcile::_new_lines, from the offset reconcile.json keeps (under reconcile.lock, not the stream's flock): _ingest_rolls (reconcile.pm:382)",
@@ -655,7 +655,7 @@
         },
         {
           "who": "watch status (watch::status::join_conflict_lines, read_jsonl)",
-          "src": "plugin/helper/lib/watch/status.pm:174",
+          "src": "plugin/helper/lib/watch/status.pm:188",
           "anchor": "my (undef, undef, $n) = watch::rules::join_rollup(watch::io::read_jsonl($p));"
         },
         {
@@ -820,7 +820,7 @@
       "path": "<sid>/dispatch",
       "kind": "dir",
       "mode": "0700",
-      "mode_src": {"src": "plugin/helper/lib/dispatch.pm:65", "anchor": "chmod 0700, \"$watch/$sid/dispatch\", \"$watch/$sid\";"},
+      "mode_src": {"src": "plugin/helper/lib/dispatch.pm:67", "anchor": "chmod 0700, \"$watch/$sid/dispatch\", \"$watch/$sid\";"},
       "write": "mkdir",
       "form": "dispatch records folder",
       "writers": ["dispatch", "hook PreCompact"],
@@ -829,9 +829,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/dispatch.pm:64",
+      "src": "plugin/helper/lib/dispatch.pm:66",
       "anchor": "util::mkdir_p(\"$watch/$sid/dispatch\")",
-      "also": [{"src": "plugin/helper/lib/dispatch.pm:65", "anchor": "chmod 0700, \"$watch/$sid/dispatch\", \"$watch/$sid\";"}],
+      "also": [{"src": "plugin/helper/lib/dispatch.pm:67", "anchor": "chmod 0700, \"$watch/$sid/dispatch\", \"$watch/$sid\";"}],
       "note": "re-moded: dispatch::write chmods it to 0700 after mkdir_p, also when it existed"
     },
     {
@@ -841,7 +841,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/lib/dispatch.pm:66",
+        "src": "plugin/helper/lib/dispatch.pm:68",
         "anchor": "return util::write_excl(path($watch, $sid, $h{nonce}), jsonc::encode_bytes($rec) . \"\\n\", 0600);"
       },
       "write": "excl",
@@ -857,7 +857,7 @@
           "process": "mod",
           "write": "foreign",
           "form": "the same JSON object, keys in the helper's order, written with $.fs.write when the helper's dispatch call fails",
-          "src": "plugin/hooks/lib/compact.ts:183",
+          "src": "plugin/hooks/lib/compact.ts:184",
           "anchor": "await d.write(path, JSON.stringify(rec) + '\\n')"
         }
       ],
@@ -886,20 +886,20 @@
           {"key": "handoff_ht", "types": ["string"], "optional": true},
           {"key": "model", "types": ["string"], "optional": true}
         ],
-        "src": "plugin/helper/lib/dispatch.pm:27",
+        "src": "plugin/helper/lib/dispatch.pm:29",
         "anchor": "return jsonc::obj(",
         "extract": true,
-        "note": "in this order (jsonc::obj); tags: strings from %dispatch::TAGS; handoff_ht and model only when given (model: the session's model the mod read, 0.1.x); the mod's co-writer writes the same keys in the same order, handoff_ht and model by spreads (compact.ts:180-181; held by `mod`)",
-        "mod": {"src": "plugin/hooks/lib/compact.ts:173", "anchor": "const rec = {"},
+        "note": "in this order (jsonc::obj); tags: strings from %dispatch::TAGS; handoff_ht and model only when given (model: the session's model the mod read, 0.1.x); the mod's co-writer writes the same keys in the same order, handoff_ht and model by spreads (compact.ts:181-182; held by `mod`)",
+        "mod": {"src": "plugin/hooks/lib/compact.ts:174", "anchor": "const rec = {"},
         "cites": [
           {
-            "at": "plugin/hooks/lib/compact.ts:180-181",
+            "at": "plugin/hooks/lib/compact.ts:181-182",
             "has": ["...(r.handoffHt !== undefined ? { handoff_ht: r.handoffHt } : {}),", "...(model !== undefined ? { model } : {}),"]
           }
         ]
       },
       "process": "helper",
-      "src": "plugin/helper/lib/dispatch.pm:66",
+      "src": "plugin/helper/lib/dispatch.pm:68",
       "anchor": "return util::write_excl(path($watch, $sid, $h{nonce})"
     },
     {
@@ -909,7 +909,7 @@
       "kind": "file",
       "mode": null,
       "write": "foreign",
-      "form": "JSON object {pid, pid_lstart, load_id, turn_id, ts}: the mod's liveness record, one whole-file write at session.start and at every main turn.start; pid and pid_lstart come from the helper's `ident` and are compared as text with the helper's own (postcompact.pm:56, :60, watch/hooks.pm:196-201)",
+      "form": "JSON object {pid, pid_lstart, load_id, turn_id, ts}: the mod's liveness record, one whole-file write at session.start and at every main turn.start; pid and pid_lstart come from the helper's `ident` and are compared as text with the helper's own (postcompact.pm:57, :61, watch/hooks.pm:210-215)",
       "writers": [],
       "removers": ["watch"],
       "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:97", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
@@ -918,7 +918,7 @@
       "readers": [
         {
           "who": "hook PostCompact's channel (postcompact.pm)",
-          "src": "plugin/helper/lib/postcompact.pm:56",
+          "src": "plugin/helper/lib/postcompact.pm:57",
           "anchor": "my $raw = defined $sid_dir ? util::read_file(\"$sid_dir/mod-alive.json\") : undef;"
         },
         {
@@ -928,7 +928,7 @@
         },
         {
           "who": "the watcher (watch::hooks::mod_alive_this_turn)",
-          "src": "plugin/helper/lib/watch/hooks.pm:196",
+          "src": "plugin/helper/lib/watch/hooks.pm:210",
           "anchor": "my $alive = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . '/mod-alive.json');"
         }
       ],
@@ -937,10 +937,10 @@
       "anchor": "await d.write(`${p.watch}/${sid}/mod-alive.json`",
       "note": "written with the mod's $.fs.write (plugin/hooks/lib/deps.ts): mode, atomicity and the parent folders are Claude Code's",
       "cites": [
-        {"at": "plugin/helper/lib/postcompact.pm:56", "has": ["my $raw = defined $sid_dir ?"]},
-        {"at": "plugin/helper/lib/postcompact.pm:60", "has": ["&& (!defined $alive->{pid_lstart} || !defined $c->{lstart} ||"]},
+        {"at": "plugin/helper/lib/postcompact.pm:57", "has": ["my $raw = defined $sid_dir ?"]},
+        {"at": "plugin/helper/lib/postcompact.pm:61", "has": ["&& (!defined $alive->{pid_lstart} || !defined $c->{lstart} ||"]},
         {
-          "at": "plugin/helper/lib/watch/hooks.pm:196-201",
+          "at": "plugin/helper/lib/watch/hooks.pm:210-215",
           "has": ["my $alive = watch::io::read_json_file(watch::ctx::sid_dir($ctx)", "&& \"$alive->{pid_lstart}\" ne \"$ctx->{pid_lstart}\";"]
         }
       ]
@@ -1009,12 +1009,12 @@
       "readers": [
         {
           "who": "status shows halt mode (it also takes a `halted` key)",
-          "src": "plugin/helper/cmd/status.pl:152",
+          "src": "plugin/helper/cmd/status.pl:158",
           "anchor": "my $hraw = util::read_file(\"$d/halt.json\");"
         }
       ],
       "process": "mod",
-      "src": "plugin/hooks/lib/cont.ts:76",
+      "src": "plugin/hooks/lib/cont.ts:83",
       "anchor": "if (path) await d.write(path, JSON.stringify({ active: true, reason, since: await stamp(d, await d.now(), false) }) + '\\n')",
       "note": "written with the mod's $.fs.write (plugin/hooks/lib/deps.ts): mode, atomicity and the parent folders are Claude Code's"
     },
@@ -1297,7 +1297,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/postcompact.pm:155",
+      "src": "plugin/helper/lib/postcompact.pm:180",
       "anchor": "util::write_excl(\"$sid_dir/pending/$id6.post.md\""
     },
     {
@@ -1307,39 +1307,49 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/lib/postcompact.pm:155",
-        "anchor": "eval { util::write_excl(\"$sid_dir/pending/$id6.post.md\", $text, 0600) };"
+        "src": "plugin/helper/lib/postcompact.pm:180",
+        "anchor": "eval { util::write_excl(\"$sid_dir/pending/$id6.post.md\", ($ours ? $text : copies::stub($s)), 0600) };"
       },
       "write": "excl",
-      "form": "text: a PostCompact summary stash (may hold an unredacted summary); removed once its copy is made",
+      "form": "text: a PostCompact summary stash (may hold an unredacted summary), or, for a text not provably in the plugin's form, a stub of what was measured (copies::stub) with no text of it; removed once its copy is made",
       "writers": ["hook PostCompact"],
-      "removers": ["hook SessionEnd", "hook SessionStart", "hook Stop", "reconcile"],
+      "removers": ["hook SessionEnd", "hook SessionStart", "hook Stop", "reconcile", "save-copy"],
       "removers_src": {
         "hook SessionEnd": [
-          {"src": "plugin/helper/lib/copies.pm:86", "anchor": "return unlink($path) ? 1 : 0;"},
-          {"src": "plugin/helper/lib/copies.pm:129", "anchor": "return undef unless unlink $path;"},
-          {"src": "plugin/helper/lib/copies.pm:178", "anchor": "unlink $path;"}
+          {"src": "plugin/helper/lib/copies.pm:154", "anchor": "return unlink($path) ? 1 : 0;"},
+          {"src": "plugin/helper/lib/copies.pm:195", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:204", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:253", "anchor": "unlink $path;"}
         ],
         "hook SessionStart": [
-          {"src": "plugin/helper/lib/copies.pm:86", "anchor": "return unlink($path) ? 1 : 0;"},
-          {"src": "plugin/helper/lib/copies.pm:129", "anchor": "return undef unless unlink $path;"},
-          {"src": "plugin/helper/lib/copies.pm:178", "anchor": "unlink $path;"}
+          {"src": "plugin/helper/lib/copies.pm:154", "anchor": "return unlink($path) ? 1 : 0;"},
+          {"src": "plugin/helper/lib/copies.pm:195", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:204", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:253", "anchor": "unlink $path;"}
         ],
         "hook Stop": [
-          {"src": "plugin/helper/lib/copies.pm:86", "anchor": "return unlink($path) ? 1 : 0;"},
-          {"src": "plugin/helper/lib/copies.pm:129", "anchor": "return undef unless unlink $path;"},
-          {"src": "plugin/helper/lib/copies.pm:178", "anchor": "unlink $path;"}
+          {"src": "plugin/helper/lib/copies.pm:154", "anchor": "return unlink($path) ? 1 : 0;"},
+          {"src": "plugin/helper/lib/copies.pm:195", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:204", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:253", "anchor": "unlink $path;"}
         ],
         "reconcile": [
-          {"src": "plugin/helper/lib/copies.pm:86", "anchor": "return unlink($path) ? 1 : 0;"},
-          {"src": "plugin/helper/lib/copies.pm:129", "anchor": "return undef unless unlink $path;"},
-          {"src": "plugin/helper/lib/copies.pm:178", "anchor": "unlink $path;"}
+          {"src": "plugin/helper/lib/copies.pm:154", "anchor": "return unlink($path) ? 1 : 0;"},
+          {"src": "plugin/helper/lib/copies.pm:195", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:204", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:253", "anchor": "unlink $path;"}
+        ],
+        "save-copy": [
+          {"src": "plugin/helper/lib/copies.pm:154", "anchor": "return unlink($path) ? 1 : 0;"},
+          {"src": "plugin/helper/lib/copies.pm:195", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:204", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:253", "anchor": "unlink $path;"}
         ]
       },
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/postcompact.pm:155",
+      "src": "plugin/helper/lib/postcompact.pm:180",
       "anchor": "util::write_excl(\"$sid_dir/pending/$id6.post.md\""
     },
     {
@@ -1356,7 +1366,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/postcompact.pm:187",
+      "src": "plugin/helper/lib/postcompact.pm:217",
       "anchor": "util::write_excl(\"$sid_dir/pending/$id6.post.json\"",
       "keys": {
         "list": [
@@ -1375,13 +1385,16 @@
           {"key": "scope_deferred", "types": ["bool"]},
           {"key": "stale", "types": ["bool"]},
           {"key": "marker", "types": ["string", "null"]},
-          {"key": "join", "types": ["string", "null"]}
+          {"key": "join", "types": ["string", "null"]},
+          {"key": "native", "types": ["bool"], "optional": true},
+          {"key": "unsure", "types": ["bool"], "optional": true},
+          {"key": "main_nonce", "types": ["string", "null"], "optional": true}
         ],
-        "src": "plugin/helper/lib/postcompact.pm:187",
+        "src": "plugin/helper/lib/postcompact.pm:217",
         "anchor": "jsonc::encode_bytes(jsonc::obj(",
         "extract": true,
-        "note": "in this order (jsonc::obj); trigger, cwd and transcript are the PostCompact payload's values as given (strings in the records); tokens [pre, post] from the boundary, null without one; ts util::iso_ms; dispatch, deferred: dispatch nonces; read back by reconcile (reconcile.pm:477)",
-        "cites": [{"at": "plugin/helper/lib/reconcile.pm:477", "has": ["my $raw = util::read_file(\"$sid_dir/pending/$id6.post.json\");"]}]
+        "note": "in this order (jsonc::obj); trigger, cwd and transcript are the PostCompact payload's values as given (strings in the records); tokens [pre, post] from the boundary, null without one; ts util::iso_ms; dispatch, deferred: dispatch nonces; read back by reconcile (reconcile.pm:534)",
+        "cites": [{"at": "plugin/helper/lib/reconcile.pm:534", "has": ["my $raw = util::read_file(\"$sid_dir/pending/$id6.post.json\");"]}]
       }
     },
     {
@@ -1396,20 +1409,22 @@
       "removers": ["hook Stop", "save-copy"],
       "removers_src": {
         "hook Stop": [
-          {"src": "plugin/helper/lib/copies.pm:86", "anchor": "return unlink($path) ? 1 : 0;"},
-          {"src": "plugin/helper/lib/copies.pm:129", "anchor": "return undef unless unlink $path;"},
-          {"src": "plugin/helper/lib/copies.pm:178", "anchor": "unlink $path;"}
+          {"src": "plugin/helper/lib/copies.pm:154", "anchor": "return unlink($path) ? 1 : 0;"},
+          {"src": "plugin/helper/lib/copies.pm:195", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:204", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:253", "anchor": "unlink $path;"}
         ],
         "save-copy": [
-          {"src": "plugin/helper/lib/copies.pm:86", "anchor": "return unlink($path) ? 1 : 0;"},
-          {"src": "plugin/helper/lib/copies.pm:129", "anchor": "return undef unless unlink $path;"},
-          {"src": "plugin/helper/lib/copies.pm:178", "anchor": "unlink $path;"}
+          {"src": "plugin/helper/lib/copies.pm:154", "anchor": "return unlink($path) ? 1 : 0;"},
+          {"src": "plugin/helper/lib/copies.pm:195", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:204", "anchor": "return undef unless unlink $path;"},
+          {"src": "plugin/helper/lib/copies.pm:253", "anchor": "unlink $path;"}
         ]
       },
       "lock": null,
       "read_unlocked": false,
       "process": "mod",
-      "src": "plugin/helper/lib/copies.pm:86",
+      "src": "plugin/helper/lib/copies.pm:154",
       "anchor": "return unlink($path) ? 1 : 0;"
     },
     {
@@ -1418,16 +1433,16 @@
       "path": "<sid>/pending/<stem>.<stash><dash_n>.mismatch.<mext>",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/copies.pm:161", "anchor": "return undef unless eval { util::write_excl($tmp, $kept, 0600) };"},
+      "mode_src": {"src": "plugin/helper/lib/copies.pm:236", "anchor": "return undef unless eval { util::write_excl($tmp, $kept, 0600) };"},
       "write": "link",
       "form": "a stash kept aside when its copy does not match, or when it holds text after `</summary>`, which no copy holds (.md: the stash text, redacted; .json: the ids, the two texts' sha256, the redactions, and the copy's path and sha256; the stash_kept row says why: mismatch or after-close)",
       "writers": ["hook PostCompact", "hook SessionEnd", "hook SessionStart", "hook Stop", "reconcile", "save-copy"],
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/copies.pm:163",
+      "src": "plugin/helper/lib/copies.pm:238",
       "anchor": "my $cand = \"$dir/$stem.$kind\"",
-      "write_src": {"src": "plugin/helper/lib/copies.pm:164", "anchor": "link($tmp, $cand)"}
+      "write_src": {"src": "plugin/helper/lib/copies.pm:239", "anchor": "link($tmp, $cand)"}
     },
     {
       "id": "watch.sid.swept.dir",
@@ -1486,18 +1501,18 @@
       "lock": "self",
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/copies.pm:664",
+      "src": "plugin/helper/lib/copies.pm:758",
       "anchor": "lock::with(\"$sid_dir/seq.lock\", $owner, sub {",
       "lock_sites": [
         {
-          "src": "plugin/helper/lib/copies.pm:210",
+          "src": "plugin/helper/lib/copies.pm:285",
           "anchor": "lock::with(\"$sd/seq.lock\", { sid => $sid, actor => $agent }, sub {",
           "wait_ms": 500,
           "log": true,
           "actor": "the agent (copies::attribute)"
         },
         {
-          "src": "plugin/helper/lib/copies.pm:664",
+          "src": "plugin/helper/lib/copies.pm:758",
           "anchor": "lock::with(\"$sid_dir/seq.lock\", $owner, sub {",
           "wait_ms": 5000,
           "log": true,
@@ -1750,14 +1765,15 @@
           "anchor": "my $dir = watch::ctx::sid_dir($ctx) . '/bg';"
         },
         {
-          "who": "sidecar::newest, for evidence (evidence.pm:170), checkpoint (checkpoint.pm:42), measure (measure.pm:226, :266) and sweep (sweep.pm:63)",
+          "who": "sidecar::newest, for evidence (evidence.pm:170), checkpoint (checkpoint.pm:42), measure (measure.pm:226, :269, :312) and sweep (sweep.pm:63)",
           "src": "plugin/helper/lib/sidecar.pm:107",
           "anchor": "my $raw = util::read_file(\"$sid_dir/bg/$f\") // next;",
           "cites": [
             {"at": "plugin/helper/lib/checkpoint.pm:42", "has": ["my $slot = defined $sid_dir ? sidecar::newest($sid_dir) : undef;"]},
             {"at": "plugin/helper/lib/evidence.pm:170", "has": ["my $slot = eval { sidecar::newest($sd) };"]},
             {"at": "plugin/helper/lib/measure.pm:226", "has": ["push @l, inflight_lines(defined $sid_dir ?"]},
-            {"at": "plugin/helper/lib/measure.pm:266", "has": ["my $slot = defined $sid_dir ? sidecar::newest($sid_dir) : undef;"]},
+            {"at": "plugin/helper/lib/measure.pm:269", "has": ["my $slot = defined $sid_dir ? sidecar::newest($sid_dir) : undef;"]},
+            {"at": "plugin/helper/lib/measure.pm:312", "has": ["my $slot = defined $sid_dir ? sidecar::newest($sid_dir) : undef;"]},
             {"at": "plugin/helper/lib/sweep.pm:63", "has": ["my $slot = sidecar::newest($sid_dir);"]}
           ]
         }
@@ -1815,7 +1831,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:335",
+      "src": "plugin/helper/cmd/hook.pl:457",
       "anchor": "util::write_atomic(\"$d/classic-alive.json\"",
       "keys": {
         "list": [
@@ -1824,7 +1840,7 @@
           {"key": "source", "types": ["string"]},
           {"key": "ts", "types": ["string"]}
         ],
-        "src": "plugin/helper/cmd/hook.pl:336",
+        "src": "plugin/helper/cmd/hook.pl:458",
         "anchor": "jsonc::encode_bytes(jsonc::obj(",
         "extract": true,
         "note": "in this order (jsonc::obj; it happens to be sorted too); ts util::iso (whole seconds)"
@@ -1837,7 +1853,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/cmd/hook.pl:1208",
+        "src": "plugin/helper/cmd/hook.pl:1373",
         "anchor": "eval { util::write_atomic(\"$d/last-stop\", util::iso_ms(util::now()) . \"\\n\", 0600) };"
       },
       "write": "atomic",
@@ -1848,7 +1864,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:1208",
+      "src": "plugin/helper/cmd/hook.pl:1373",
       "anchor": "util::write_atomic(\"$d/last-stop\""
     },
     {
@@ -1866,7 +1882,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:410",
+      "src": "plugin/helper/cmd/hook.pl:538",
       "anchor": "util::write_excl(\"$d/ss-seen/$c->{nonce}\""
     },
     {
@@ -1875,7 +1891,7 @@
       "path": "<sid>/ss-seen/<nonce>",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/cmd/hook.pl:410", "anchor": "next unless util::write_excl(\"$d/ss-seen/$c->{nonce}\", '', 0600);"},
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:538", "anchor": "next unless util::write_excl(\"$d/ss-seen/$c->{nonce}\", '', 0600);"},
       "write": "excl",
       "form": "empty marker: SessionStart saw this dispatch",
       "writers": ["hook SessionStart"],
@@ -1884,7 +1900,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:410",
+      "src": "plugin/helper/cmd/hook.pl:538",
       "anchor": "util::write_excl(\"$d/ss-seen/$c->{nonce}\""
     },
     {
@@ -1902,7 +1918,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/resumeblock.pm:139",
+      "src": "plugin/helper/lib/resumeblock.pm:170",
       "anchor": "util::mkdir_p(\"$d/resume-claimed\")"
     },
     {
@@ -1911,7 +1927,7 @@
       "path": "<sid>/resume-claimed/<nonce>",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/resumeblock.pm:140", "anchor": "if (util::write_excl($f, \"$channel\\n\", 0600)) {"},
+      "mode_src": {"src": "plugin/helper/lib/resumeblock.pm:171", "anchor": "if (util::write_excl($f, \"$channel\\n\", 0600)) {"},
       "write": "excl",
       "form": "one line: the channel that claimed the resume block",
       "writers": ["claim", "hook SessionStart"],
@@ -1920,7 +1936,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/resumeblock.pm:140",
+      "src": "plugin/helper/lib/resumeblock.pm:171",
       "anchor": "if (util::write_excl($f, \"$channel\\n\", 0600))"
     },
     {
@@ -2056,7 +2072,7 @@
         },
         {
           "who": "status lists the jobs",
-          "src": "plugin/helper/cmd/status.pl:441",
+          "src": "plugin/helper/cmd/status.pl:472",
           "anchor": "my @jobs = defined $d ? grep { ($_->{ev} // '') eq 'job' } @{ jobrec::read_rows(jobrec::jobs_path($d)) } : ();"
         },
         {
@@ -2201,7 +2217,7 @@
       "write_src": {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""},
       "also": [
         {"src": "plugin/helper/lib/rulingspages.pm:1166", "anchor": "\"$d/rulings\""},
-        {"src": "plugin/helper/lib/rulings.pm:3025", "anchor": "\"$d/rulings/index.json\""}
+        {"src": "plugin/helper/lib/rulings.pm:3029", "anchor": "\"$d/rulings/index.json\""}
       ],
       "cites": [{"at": "plugin/helper/lib/watch/io.pm:140", "has": ["my $ok = mkdir($dir, 0700) || -d $dir;"]}]
     },
@@ -2212,7 +2228,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/lib/rulings.pm:3172",
+        "src": "plugin/helper/lib/rulings.pm:3176",
         "anchor": "util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig)) . \"\\n\", 0600)"
       },
       "write": "atomic",
@@ -2224,9 +2240,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulings.pm:3025",
+      "src": "plugin/helper/lib/rulings.pm:3029",
       "anchor": "\"$d/rulings/index.json\"",
-      "write_src": {"src": "plugin/helper/lib/rulings.pm:3172", "anchor": "util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig))"},
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:3176", "anchor": "util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig))"},
       "keys": {
         "list": [
           {"key": "v", "types": ["int"]},
@@ -2244,7 +2260,7 @@
           {"key": "stray", "types": ["array"]},
           {"key": "ambiguous", "types": ["array"]}
         ],
-        "src": "plugin/helper/lib/rulings.pm:3208",
+        "src": "plugin/helper/lib/rulings.pm:3212",
         "anchor": "return jsonc::obj(",
         "extract": true
       }
@@ -2255,7 +2271,7 @@
       "path": "<sid>/rulings/pins.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulings.pm:3059", "anchor": "pins => \\@l)) . \"\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:3063", "anchor": "pins => \\@l)) . \"\\n\", 0600);"},
       "write": "atomic",
       "form": "JSON object {v, sid, tsize, pins} (rulings::_write_pins): the quote check's pins, content-free: per pin its id, q (the first 16 hex of the sha256 of the folded quote), provenance, times (at, checked, last; kl the keep time and lo, since 0.1.23, the order time, each with its typing's form, klf and lof), the unit of record as a hash and the row's offset (us or ue, uo) and marks; tsize the transcript's size at the check. Written by rulings::check(write => 1): PreCompact's window check (cmd/hook.pl _rulings_mark), PostCompact's (_rulings_index), a page command's start or prompt check (_start_check: SessionStart --page N, UserPromptSubmit), publish (rulingshealth::publish) and `rulings|ledger check`",
       "order": "listed",
@@ -2265,9 +2281,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulings.pm:3026",
+      "src": "plugin/helper/lib/rulings.pm:3030",
       "anchor": "\"$d/rulings/pins.json\"",
-      "write_src": {"src": "plugin/helper/lib/rulings.pm:3059", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:3063", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
       "keys": {
         "list": [
           {"key": "v", "types": ["int"]},
@@ -2275,7 +2291,7 @@
           {"key": "tsize", "types": ["int"], "optional": true},
           {"key": "pins", "types": ["array"]}
         ],
-        "src": "plugin/helper/lib/rulings.pm:3059",
+        "src": "plugin/helper/lib/rulings.pm:3063",
         "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(",
         "extract": true
       }
@@ -2363,7 +2379,7 @@
       "path": "<sid>/rulings/stash.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2829", "anchor": "@l ])) . \"\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2831", "anchor": "@l ])) . \"\\n\", 0600);"},
       "write": "atomic",
       "form": "JSON object {v, list} (rulings::note_stash): the main PostCompact summaries noted, the newest $STASH_KEEP (8): each {id6, sha (the summary's sha256), at}; content-free",
       "order": "listed",
@@ -2373,12 +2389,12 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulings.pm:2802",
+      "src": "plugin/helper/lib/rulings.pm:2804",
       "anchor": "\"$w/$sid/rulings/stash.json\"",
-      "write_src": {"src": "plugin/helper/lib/rulings.pm:2829", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2831", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
       "keys": {
         "list": [{"key": "v", "types": ["int"]}, {"key": "list", "types": ["array"]}],
-        "src": "plugin/helper/lib/rulings.pm:2829",
+        "src": "plugin/helper/lib/rulings.pm:2831",
         "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(",
         "extract": true
       }
@@ -2389,24 +2405,24 @@
       "path": "<sid>/rulings/compacting.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/cmd/hook.pl:478", "anchor": "util::write_atomic(\"$d/rulings/compacting.json\""},
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:642", "anchor": "util::write_atomic(\"$d/rulings/compacting.json\""},
       "write": "atomic",
       "form": "JSON object {v, at, wr, ss}: the mark of a main compaction under way: PreCompact writes {v, at} (cmd/hook.pl _rulings_mark) and, once its window check finished, wr (rulings::mark_compacting); a SessionStart --page 1 of a compaction that renders before PostCompact adds ss {n, rows_gen, at} (what it rendered); PostCompact removes it (rulings::clear_compacting). A mark older than $COMPACTING_MAX_S (1,800 s) is not read",
       "order": "listed",
       "writers": ["hook PreCompact", "hook SessionStart"],
       "removers": ["hook PostCompact", "watch"],
       "removers_src": {
-        "hook PostCompact": {"src": "plugin/helper/lib/rulings.pm:2931", "anchor": "my $p = _compacting_path($sid) // return; unlink $p"},
+        "hook PostCompact": {"src": "plugin/helper/lib/rulings.pm:2933", "anchor": "my $p = _compacting_path($sid) // return; unlink $p"},
         "watch": {"src": "plugin/helper/lib/watch/prune.pm:97", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
       },
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:478",
+      "src": "plugin/helper/cmd/hook.pl:642",
       "anchor": "util::write_atomic(\"$d/rulings/compacting.json\", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . \"\\n\", 0600)",
       "also": [
-        {"src": "plugin/helper/lib/rulings.pm:2899", "anchor": "\"$w/$sid/rulings/compacting.json\""},
-        {"src": "plugin/helper/lib/rulings.pm:2925", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, at =>"}
+        {"src": "plugin/helper/lib/rulings.pm:2901", "anchor": "\"$w/$sid/rulings/compacting.json\""},
+        {"src": "plugin/helper/lib/rulings.pm:2927", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, at =>"}
       ],
       "keys": {
         "list": [
@@ -2415,11 +2431,11 @@
           {"key": "wr", "types": ["bool"], "optional": true},
           {"key": "ss", "types": ["object"], "optional": true}
         ],
-        "src": "plugin/helper/cmd/hook.pl:478",
+        "src": "plugin/helper/cmd/hook.pl:642",
         "anchor": "jsonc::obj(v => 1, at => $at)",
         "also": [
-          {"src": "plugin/helper/lib/rulings.pm:2926", "anchor": "($wr ? (wr => jsonc::true()) : ())"},
-          {"src": "plugin/helper/lib/rulings.pm:2927", "anchor": "(%ss ? (ss => jsonc::obj("}
+          {"src": "plugin/helper/lib/rulings.pm:2928", "anchor": "($wr ? (wr => jsonc::true()) : ())"},
+          {"src": "plugin/helper/lib/rulings.pm:2929", "anchor": "(%ss ? (ss => jsonc::obj("}
         ]
       }
     },
@@ -2429,7 +2445,7 @@
       "path": "<sid>/rulings/checked.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2946", "anchor": ". \"\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2948", "anchor": ". \"\\n\", 0600);"},
       "write": "atomic",
       "form": "JSON object {v, at, size, tp} (rulings::note_checked): the last window check that finished under a hook's deadline: the transcript it read (tp, a path) and that file's size when the check began; content-free",
       "order": "listed",
@@ -2439,9 +2455,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulings.pm:2938",
+      "src": "plugin/helper/lib/rulings.pm:2940",
       "anchor": "\"$w/$sid/rulings/checked.json\"",
-      "write_src": {"src": "plugin/helper/lib/rulings.pm:2945", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2947", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
       "keys": {
         "list": [
           {"key": "v", "types": ["int"]},
@@ -2449,7 +2465,7 @@
           {"key": "size", "types": ["int"]},
           {"key": "tp", "types": ["string"]}
         ],
-        "src": "plugin/helper/lib/rulings.pm:2945",
+        "src": "plugin/helper/lib/rulings.pm:2947",
         "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(",
         "extract": true
       }
@@ -2473,7 +2489,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:487",
+      "src": "plugin/helper/cmd/hook.pl:651",
       "anchor": "util::write_atomic(\"$d/rulings/unfiled.json\", jsonc::encode_bytes(jsonc::obj(v => 1, sid => rc::sid(), stale => jsonc::true(), read => jsonc::false(),",
       "also": [
         {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""},
@@ -2499,10 +2515,10 @@
           {"key": "ds", "types": ["string"], "optional": true},
           {"key": "pending", "types": ["array"], "optional": true}
         ],
-        "src": "plugin/helper/cmd/hook.pl:487",
+        "src": "plugin/helper/cmd/hook.pl:651",
         "anchor": "jsonc::obj(v => 1, sid => rc::sid(), stale => jsonc::true(), read => jsonc::false(),",
         "also": [
-          {"src": "plugin/helper/cmd/hook.pl:488", "anchor": "at => $at"},
+          {"src": "plugin/helper/cmd/hook.pl:652", "anchor": "at => $at"},
           {
             "src": "plugin/helper/lib/rulingshealth.pm:80",
             "anchor": "sid => $sid, since => $u->{since}, count => $u->{count}, read => jsonc::bool($u->{read}),"
@@ -2661,8 +2677,8 @@
       "removers_src": {
         "hook PostCompact": {"src": "plugin/helper/lib/rulingshealth.pm:815", "anchor": "unlink \"$d/check-owed\""},
         "hook UserPromptSubmit": [
-          {"src": "plugin/helper/cmd/hook.pl:849", "anchor": "if (!$s || $s->{shown}) { unlink $flag; return '' }"},
-          {"src": "plugin/helper/cmd/hook.pl:853", "anchor": "unlink $flag;"}
+          {"src": "plugin/helper/cmd/hook.pl:1013", "anchor": "if (!$s || $s->{shown}) { unlink $flag; return '' }"},
+          {"src": "plugin/helper/cmd/hook.pl:1017", "anchor": "unlink $flag;"}
         ],
         "watch": {"src": "plugin/helper/lib/watch/prune.pm:97", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
       },
@@ -2671,7 +2687,7 @@
       "process": "helper",
       "src": "plugin/helper/lib/rulingshealth.pm:815",
       "anchor": "util::write_atomic(\"$d/check-owed\", \"$gen\\n\", 0600)",
-      "also": [{"src": "plugin/helper/cmd/hook.pl:846", "anchor": "'/rulings/check-owed'"}]
+      "also": [{"src": "plugin/helper/cmd/hook.pl:1010", "anchor": "'/rulings/check-owed'"}]
     },
     {
       "id": "watch.sid.rulings.start_owed",
@@ -2679,29 +2695,29 @@
       "path": "<sid>/rulings/start-owed",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/cmd/hook.pl:482", "anchor": "util::write_atomic(\"$d/rulings/start-owed\", \"$at\\n\", 0600)"},
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:646", "anchor": "util::write_atomic(\"$d/rulings/start-owed\", \"$at\\n\", 0600)"},
       "write": "atomic",
       "form": "one line `<at>\\n` (PreCompact's ISO time in milliseconds): a main PreCompact with the setting on owes this compaction's start pages (cmd/hook.pl _rulings_mark, 0.1.23); once that compaction finished, PostCompact appends a second line `done\\n` (_owed_done), whatever the setting reads then. Removed by a SessionStart --page 1 that runs with the setting on, once its outcome is written: its render missed (the pages are then owed in pending.json), or it rendered, for a compaction's start always and for another start only when the render is not behind a compaction's summary (session_page); else by the UserPromptSubmit that finds the `done` line and turns the mark into pending.json (prompt_page). While it exists rulingspages::delivered reads the pages as owed",
       "writers": ["hook PostCompact", "hook PreCompact"],
       "removers": ["hook SessionStart", "hook UserPromptSubmit", "watch"],
       "removers_src": {
         "hook SessionStart": [
-          {"src": "plugin/helper/cmd/hook.pl:751", "anchor": "unlink $owed if defined $owed;"},
-          {"src": "plugin/helper/cmd/hook.pl:766", "anchor": "unless ($r->{n}) { unlink $owed if defined $owed; return '' }"},
-          {"src": "plugin/helper/cmd/hook.pl:768", "anchor": "unlink $owed if defined $owed;"}
+          {"src": "plugin/helper/cmd/hook.pl:915", "anchor": "unlink $owed if defined $owed;"},
+          {"src": "plugin/helper/cmd/hook.pl:930", "anchor": "unless ($r->{n}) { unlink $owed if defined $owed; return '' }"},
+          {"src": "plugin/helper/cmd/hook.pl:932", "anchor": "unlink $owed if defined $owed;"}
         ],
-        "hook UserPromptSubmit": {"src": "plugin/helper/cmd/hook.pl:824", "anchor": "unlink \"$d/rulings/start-owed\" if $has_p;"},
+        "hook UserPromptSubmit": {"src": "plugin/helper/cmd/hook.pl:988", "anchor": "unlink \"$d/rulings/start-owed\" if $has_p;"},
         "watch": {"src": "plugin/helper/lib/watch/prune.pm:97", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
       },
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:482",
+      "src": "plugin/helper/cmd/hook.pl:646",
       "anchor": "util::write_atomic(\"$d/rulings/start-owed\", \"$at\\n\", 0600)",
       "also": [
-        {"src": "plugin/helper/cmd/hook.pl:297", "anchor": "open(my $fh, '+<', \"$d/rulings/start-owed\") or return;"},
-        {"src": "plugin/helper/cmd/hook.pl:299", "anchor": "print {$fh} \"done\\n\";"},
-        {"src": "plugin/helper/cmd/hook.pl:745", "anchor": "\"$sd/rulings/start-owed\""}
+        {"src": "plugin/helper/cmd/hook.pl:419", "anchor": "open(my $fh, '+<', \"$d/rulings/start-owed\") or return;"},
+        {"src": "plugin/helper/cmd/hook.pl:421", "anchor": "print {$fh} \"done\\n\";"},
+        {"src": "plugin/helper/cmd/hook.pl:909", "anchor": "\"$sd/rulings/start-owed\""}
       ],
       "note": "hook PostCompact does not write it atomically: it opens the file that is there (`+<`: never made, no lock), seeks to its end and prints `done\\n`, so the inode stays and a mark a page 1 unlinked meanwhile does not come back. No writes_by item can say so (none of the write methods' calls is a plain `+<` open), so a recording of that call would be judged as an atomic write"
     },
@@ -2732,7 +2748,7 @@
       "path": "<sid>/rulings/window",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/cmd/hook.pl:492", "anchor": "util::write_atomic(\"$d/rulings/window\""},
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:656", "anchor": "util::write_atomic(\"$d/rulings/window\""},
       "write": "atomic",
       "form": "one line `<n>\\n`: the session's compaction window count, one more at each main PreCompact with the setting on (cmd/hook.pl _rulings_mark; a value of more than 9 digits or none reads as 0); rulingspages::window reads it",
       "writers": ["hook PreCompact"],
@@ -2741,7 +2757,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:492",
+      "src": "plugin/helper/cmd/hook.pl:656",
       "anchor": "util::write_atomic(\"$d/rulings/window\", (($w =~ /\\A([0-9]{1,9})\\s*\\z/ ? $1 : 0) + 1) . \"\\n\", 0600)",
       "also": [{"src": "plugin/helper/lib/rulingspages.pm:2246", "anchor": "\"$d/window\""}]
     },
@@ -2939,7 +2955,7 @@
           "process": "mod",
           "write": "foreign",
           "form": "the same empty marker, written with $.fs.write before the mod's stash (an existing one is fine)",
-          "src": "plugin/hooks/lib/compact.ts:514",
+          "src": "plugin/hooks/lib/compact.ts:568",
           "anchor": "await d.write(`${stash}/.orphans/${a.sid}`, '')"
         }
       ],
@@ -3048,9 +3064,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/hooks.pm:299",
+      "src": "plugin/helper/lib/watch/hooks.pm:317",
       "anchor": "\"/fingerprints/$fp.seen\"",
-      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:299", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
+      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:317", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
     },
     {
       "id": "watch.fingerprints",
@@ -3065,9 +3081,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/hooks.pm:299",
+      "src": "plugin/helper/lib/watch/hooks.pm:317",
       "anchor": "\"/fingerprints/$fp.seen\"",
-      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:299", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
+      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:317", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
     },
     {
       "id": "watch.heal.dir",
@@ -3282,7 +3298,7 @@
         },
         {
           "who": "status shows smokeDue",
-          "src": "plugin/helper/cmd/status.pl:181",
+          "src": "plugin/helper/cmd/status.pl:212",
           "anchor": "my $vraw = util::read_file(rc::watch() . '/version.json');"
         },
         {
@@ -3356,9 +3372,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/report.pm:633",
+      "src": "plugin/helper/lib/watch/report.pm:634",
       "anchor": "my $dir = \"$ctx->{watch}/reports\";",
-      "write_src": {"src": "plugin/helper/lib/watch/report.pm:634", "anchor": "watch::io::mkdir_p($dir) or do {"}
+      "write_src": {"src": "plugin/helper/lib/watch/report.pm:635", "anchor": "watch::io::mkdir_p($dir) or do {"}
     },
     {
       "id": "watch.reports",
@@ -3419,7 +3435,7 @@
       "src": "plugin/helper/lib/util.pm:477",
       "anchor": "my $tmp = sprintf('%s.tmp-%d-%04x', $path, $$, int(rand(65536)));",
       "also": [
-        {"src": "plugin/helper/lib/copies.pm:160", "anchor": "my $tmp = sprintf('%s/.%s.%s.mismatch.tmp-%d-%04x'"},
+        {"src": "plugin/helper/lib/copies.pm:235", "anchor": "my $tmp = sprintf('%s/.%s.%s.mismatch.tmp-%d-%04x'"},
         {"src": "plugin/helper/lib/watch/export.pm:1365", "anchor": "my $tmp = sprintf('%s.tmp-%d', $path, $$);"},
         {"src": "plugin/helper/lib/watch/io.pm:187", "anchor": "my $tmp = sprintf('%s.tmp-%d-%04x', $path, $$, int(rand(0x10000)));"},
         {"src": "plugin/helper/lib/rulingspages.pm:1136", "anchor": "@r = $code->();"}
@@ -3573,16 +3589,16 @@
           "anchor": "my $pin = skills::ctx::pin_read($ctx, $other) or next;"
         },
         {
-          "who": "bucket::_pin_bucket, from bucket::resolve (postcompact.pm:93, checkpoint.pm:79, copies.pm:637, skills/core.pm:446, cmd/prev-copy.pl:14, cmd/sweep.pl:16) and from queue-add's lane_name through bucket::_pin_of (cmd/queue-add.pl:146)",
+          "who": "bucket::_pin_bucket, from bucket::resolve (postcompact.pm:96, checkpoint.pm:79, copies.pm:727, skills/core.pm:446, cmd/prev-copy.pl:16, cmd/sweep.pl:16) and from queue-add's lane_name through bucket::_pin_of (cmd/queue-add.pl:146)",
           "src": "plugin/helper/lib/bucket.pm:20",
           "anchor": "my $raw = util::read_file(\"$root/.sessions/$sid.json\") // return undef;",
           "cites": [
-            {"at": "plugin/helper/cmd/prev-copy.pl:14", "has": ["my $bk = bucket::resolve($sid, $opt->{cwd} // do { require Cwd;"]},
+            {"at": "plugin/helper/cmd/prev-copy.pl:16", "has": ["my $p = copies::prev_copy($sid, $bk->{path}, $opt->{text});"]},
             {"at": "plugin/helper/cmd/queue-add.pl:146", "has": ["my $b = bucket::_pin_of(rc::sid()) // return undef;"]},
             {"at": "plugin/helper/cmd/sweep.pl:16", "has": ["my $bk = bucket::resolve($sid, $cwd);"]},
             {"at": "plugin/helper/lib/checkpoint.pm:79", "has": ["my $bk = bucket::resolve($sid, $a{cwd}, undef, $where->{in_git}"]},
-            {"at": "plugin/helper/lib/copies.pm:637", "has": ["my $bk = bucket::resolve($sid, $a{cwd}, undef, $where);"]},
-            {"at": "plugin/helper/lib/postcompact.pm:93", "has": ["my $bk = bucket::resolve($sid, $a{cwd});"]},
+            {"at": "plugin/helper/lib/copies.pm:727", "has": ["my $bk = bucket::resolve($sid, $a{cwd}, undef, $where);"]},
+            {"at": "plugin/helper/lib/postcompact.pm:96", "has": ["my $bk = bucket::resolve($sid, $a{cwd});"]},
             {"at": "plugin/helper/lib/skills/core.pm:446", "has": ["my $r = bucket::resolve($sid, $cwd, $topic);"]}
           ]
         },
@@ -3965,7 +3981,7 @@
         },
         {
           "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
-          "src": "plugin/helper/lib/watch/hooks.pm:254",
+          "src": "plugin/helper/lib/watch/hooks.pm:268",
           "anchor": "$note->(watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20));"
         }
       ],
@@ -3999,7 +4015,7 @@
         },
         {
           "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
-          "src": "plugin/helper/lib/watch/hooks.pm:254",
+          "src": "plugin/helper/lib/watch/hooks.pm:268",
           "anchor": "$note->(watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20));"
         }
       ]
@@ -4303,9 +4319,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/copies.pm:22",
+      "src": "plugin/helper/lib/copies.pm:26",
       "anchor": "our @SLOTS = ('compact', 'compact/subagents', 'compact/unattributed');",
-      "write_src": {"src": "plugin/helper/lib/copies.pm:723", "anchor": "util::mkdir_p($dir);"}
+      "write_src": {"src": "plugin/helper/lib/copies.pm:818", "anchor": "util::mkdir_p($dir);"}
     },
     {
       "id": "root.compact.main",
@@ -4314,34 +4330,34 @@
       "kind": "file",
       "mode": "0400",
       "mode_src": {
-        "src": "plugin/helper/lib/copies.pm:725",
+        "src": "plugin/helper/lib/copies.pm:820",
         "anchor": "my $ok = util::write_excl($path, $fm . util::to_bytes($body =~ /\\n\\z/ ? $body : $body . \"\\n\"), 0400);"
       },
       "write": "excl",
       "form": "a compaction copy (frontmatter + summary), read-only (0400); its seq is chosen and the file made under the writing session's seq.lock (a lock per session, not per bucket)",
       "writers": ["hook PostCompact", "hook SessionEnd", "hook Stop", "save-copy"],
       "lock": "watch.sid.seq_lock",
-      "lock_src": {"src": "plugin/helper/lib/copies.pm:664", "anchor": "lock::with(\"$sid_dir/seq.lock\", $owner, sub {"},
+      "lock_src": {"src": "plugin/helper/lib/copies.pm:758", "anchor": "lock::with(\"$sid_dir/seq.lock\", $owner, sub {"},
       "read_unlocked": true,
       "unlocked_readers": [
         {
           "who": "locate, inventory and begin read the copies (skills::store::export_docs)",
-          "src": "plugin/helper/lib/skills/store.pm:199",
+          "src": "plugin/helper/lib/skills/store.pm:204",
           "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
         },
         {
-          "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:238), save (copies.pm:658) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
-          "src": "plugin/helper/lib/copies.pm:494",
+          "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:249), save (copies.pm:752) and prev-copy (cmd/prev-copy.pl:16), all before seq.lock",
+          "src": "plugin/helper/lib/copies.pm:569",
           "anchor": "my $raw = util::read_file(\"$dir/$f\", 8192) // next;",
           "cites": [
-            {"at": "plugin/helper/cmd/hook.pl:238", "has": ["my $prev = rc::root_ok('handoff_root') ?"]},
-            {"at": "plugin/helper/cmd/prev-copy.pl:15", "has": ["my $p = copies::prev_copy($sid, $bk->{path});"]},
-            {"at": "plugin/helper/lib/copies.pm:658", "has": ["my $prev = prev_copy($sid, $bk->{path});"]}
+            {"at": "plugin/helper/cmd/hook.pl:249", "has": ["my $prev = rc::root_ok('handoff_root') ?"]},
+            {"at": "plugin/helper/cmd/prev-copy.pl:16", "has": ["my $p = copies::prev_copy($sid, $bk->{path}, $opt->{text});"]},
+            {"at": "plugin/helper/lib/copies.pm:752", "has": ["my $prev = prev_copy($sid, $bk->{path});"]}
           ]
         }
       ],
       "process": "helper",
-      "src": "plugin/helper/lib/copies.pm:725",
+      "src": "plugin/helper/lib/copies.pm:820",
       "anchor": "my $ok = util::write_excl($path, $fm . util::to_bytes($body =~ /\\n\\z/ ? $body : $body . \"\\n\"), 0400);"
     },
     {
@@ -4357,9 +4373,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/copies.pm:22",
+      "src": "plugin/helper/lib/copies.pm:26",
       "anchor": "our @SLOTS = ('compact', 'compact/subagents', 'compact/unattributed');",
-      "write_src": {"src": "plugin/helper/lib/copies.pm:723", "anchor": "util::mkdir_p($dir);"}
+      "write_src": {"src": "plugin/helper/lib/copies.pm:818", "anchor": "util::mkdir_p($dir);"}
     },
     {
       "id": "root.compact.subagents",
@@ -4367,39 +4383,39 @@
       "path": "<part>/<part>/compact/subagents/<stamp>_<name>.md",
       "kind": "file",
       "mode": "0400",
-      "mode_src": {"src": "plugin/helper/lib/copies.pm:223", "anchor": "return { why => 'exists' } unless util::write_excl($new, $data, 0400);"},
+      "mode_src": {"src": "plugin/helper/lib/copies.pm:298", "anchor": "return { why => 'exists' } unless util::write_excl($new, $data, 0400);"},
       "write": "excl",
       "form": "a compaction copy (frontmatter + summary), read-only (0400); its seq is chosen and the file made under the writing session's seq.lock (a lock per session, not per bucket)",
       "writers": ["hook PostCompact", "hook SessionEnd", "hook SessionStart", "hook Stop", "reconcile", "save-copy"],
       "removers": ["hook SessionEnd", "hook SessionStart", "hook Stop", "reconcile"],
       "removers_src": {
-        "hook SessionEnd": {"src": "plugin/helper/lib/copies.pm:232", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"},
-        "hook SessionStart": {"src": "plugin/helper/lib/copies.pm:232", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"},
-        "hook Stop": {"src": "plugin/helper/lib/copies.pm:232", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"},
-        "reconcile": {"src": "plugin/helper/lib/copies.pm:232", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"}
+        "hook SessionEnd": {"src": "plugin/helper/lib/copies.pm:307", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"},
+        "hook SessionStart": {"src": "plugin/helper/lib/copies.pm:307", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"},
+        "hook Stop": {"src": "plugin/helper/lib/copies.pm:307", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"},
+        "reconcile": {"src": "plugin/helper/lib/copies.pm:307", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"}
       },
       "lock": "watch.sid.seq_lock",
-      "lock_src": {"src": "plugin/helper/lib/copies.pm:664", "anchor": "lock::with(\"$sid_dir/seq.lock\", $owner, sub {"},
+      "lock_src": {"src": "plugin/helper/lib/copies.pm:758", "anchor": "lock::with(\"$sid_dir/seq.lock\", $owner, sub {"},
       "read_unlocked": true,
       "unlocked_readers": [
         {
           "who": "locate, inventory and begin read the copies (skills::store::export_docs)",
-          "src": "plugin/helper/lib/skills/store.pm:199",
+          "src": "plugin/helper/lib/skills/store.pm:204",
           "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
         },
         {
-          "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:238), save (copies.pm:658) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
-          "src": "plugin/helper/lib/copies.pm:494",
+          "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:249), save (copies.pm:752) and prev-copy (cmd/prev-copy.pl:16), all before seq.lock",
+          "src": "plugin/helper/lib/copies.pm:569",
           "anchor": "my $raw = util::read_file(\"$dir/$f\", 8192) // next;",
           "cites": [
-            {"at": "plugin/helper/cmd/hook.pl:238", "has": ["my $prev = rc::root_ok('handoff_root') ?"]},
-            {"at": "plugin/helper/cmd/prev-copy.pl:15", "has": ["my $p = copies::prev_copy($sid, $bk->{path});"]},
-            {"at": "plugin/helper/lib/copies.pm:658", "has": ["my $prev = prev_copy($sid, $bk->{path});"]}
+            {"at": "plugin/helper/cmd/hook.pl:249", "has": ["my $prev = rc::root_ok('handoff_root') ?"]},
+            {"at": "plugin/helper/cmd/prev-copy.pl:16", "has": ["my $p = copies::prev_copy($sid, $bk->{path}, $opt->{text});"]},
+            {"at": "plugin/helper/lib/copies.pm:752", "has": ["my $prev = prev_copy($sid, $bk->{path});"]}
           ]
         },
         {
           "who": "copies::attribute reads the old sub-unknown copy before it takes seq.lock (reconcile.pm:233)",
-          "src": "plugin/helper/lib/copies.pm:200",
+          "src": "plugin/helper/lib/copies.pm:275",
           "anchor": "my $raw = util::read_file($old) // return { why => 'unreadable' };",
           "cites": [
             {
@@ -4410,19 +4426,19 @@
         }
       ],
       "process": "helper",
-      "src": "plugin/helper/lib/copies.pm:725",
+      "src": "plugin/helper/lib/copies.pm:820",
       "anchor": "my $ok = util::write_excl($path, $fm . util::to_bytes($body =~ /\\n\\z/ ? $body : $body . \"\\n\"), 0400);",
       "also": [
-        {"src": "plugin/helper/lib/copies.pm:223", "anchor": "return { why => 'exists' } unless util::write_excl($new, $data, 0400);"},
-        {"src": "plugin/helper/lib/copies.pm:232", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"},
+        {"src": "plugin/helper/lib/copies.pm:298", "anchor": "return { why => 'exists' } unless util::write_excl($new, $data, 0400);"},
+        {"src": "plugin/helper/lib/copies.pm:307", "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };"},
         {
           "src": "plugin/helper/lib/reconcile.pm:233",
           "anchor": "my $r = copies::attribute(path => $path, agent => $bd->{a}, proof => $proof);"
         }
       ],
-      "note": "copies::attribute (reconcile's fill, reconcile.pm:233) re-creates a sub-unknown copy as <stamp>_<sid8>-a<agent8>_c<seq>-<id6>.md (excl, 0400) and unlinks the old name: reconcile::_run runs for reconcile, hook Stop, hook SessionEnd (hook.pl:1196) and the orphans pass (orphans.pm:92, from hook SessionStart, Stop and SessionEnd)",
+      "note": "copies::attribute (reconcile's fill, reconcile.pm:233) re-creates a sub-unknown copy as <stamp>_<sid8>-a<agent8>_c<seq>-<id6>.md (excl, 0400) and unlinks the old name: reconcile::_run runs for reconcile, hook Stop, hook SessionEnd (hook.pl:1361) and the orphans pass (orphans.pm:92, from hook SessionStart, Stop and SessionEnd)",
       "cites": [
-        {"at": "plugin/helper/cmd/hook.pl:1196", "has": ["my $n = eval { reconcile::run(transcript =>"]},
+        {"at": "plugin/helper/cmd/hook.pl:1361", "has": ["my $n = eval { reconcile::run(transcript =>"]},
         {"at": "plugin/helper/lib/orphans.pm:92", "has": ["my $n = reconcile::run_locked(transcript =>"]}
       ]
     },
@@ -4439,9 +4455,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/copies.pm:22",
+      "src": "plugin/helper/lib/copies.pm:26",
       "anchor": "our @SLOTS = ('compact', 'compact/subagents', 'compact/unattributed');",
-      "write_src": {"src": "plugin/helper/lib/copies.pm:723", "anchor": "util::mkdir_p($dir);"}
+      "write_src": {"src": "plugin/helper/lib/copies.pm:818", "anchor": "util::mkdir_p($dir);"}
     },
     {
       "id": "root.compact.unattributed",
@@ -4450,24 +4466,24 @@
       "kind": "file",
       "mode": "0400",
       "mode_src": {
-        "src": "plugin/helper/lib/copies.pm:725",
+        "src": "plugin/helper/lib/copies.pm:820",
         "anchor": "my $ok = util::write_excl($path, $fm . util::to_bytes($body =~ /\\n\\z/ ? $body : $body . \"\\n\"), 0400);"
       },
       "write": "excl",
       "form": "a compaction copy (frontmatter + summary), read-only (0400); its seq is chosen and the file made under the writing session's seq.lock (a lock per session, not per bucket)",
       "writers": ["hook SessionEnd", "hook SessionStart", "hook Stop", "reconcile", "save-copy"],
       "lock": "watch.sid.seq_lock",
-      "lock_src": {"src": "plugin/helper/lib/copies.pm:664", "anchor": "lock::with(\"$sid_dir/seq.lock\", $owner, sub {"},
+      "lock_src": {"src": "plugin/helper/lib/copies.pm:758", "anchor": "lock::with(\"$sid_dir/seq.lock\", $owner, sub {"},
       "read_unlocked": true,
       "unlocked_readers": [
         {
           "who": "locate, inventory and begin read the copies (skills::store::export_docs)",
-          "src": "plugin/helper/lib/skills/store.pm:199",
+          "src": "plugin/helper/lib/skills/store.pm:204",
           "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
         }
       ],
       "process": "helper",
-      "src": "plugin/helper/lib/copies.pm:725",
+      "src": "plugin/helper/lib/copies.pm:820",
       "anchor": "my $ok = util::write_excl($path, $fm . util::to_bytes($body =~ /\\n\\z/ ? $body : $body . \"\\n\"), 0400);"
     },
     {
@@ -4947,7 +4963,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/cmd/hook.pl:349",
+        "src": "plugin/helper/cmd/hook.pl:471",
         "anchor": "eval { util::write_atomic(\"$pd/last-version\", \"$ev\\n\", 0600) } if !defined $last || $last ne $ev;"
       },
       "write": "atomic",
@@ -4956,7 +4972,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:349",
+      "src": "plugin/helper/cmd/hook.pl:471",
       "anchor": "util::write_atomic(\"$pd/last-version\""
     },
     {
@@ -4989,9 +5005,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:393",
+      "src": "plugin/helper/cmd/hook.pl:515",
       "anchor": "return $p if $seg[-1] eq $own;",
-      "write_src": {"src": "plugin/helper/cmd/hook.pl:349", "anchor": "util::write_atomic(\"$pd/last-version\""}
+      "write_src": {"src": "plugin/helper/cmd/hook.pl:471", "anchor": "util::write_atomic(\"$pd/last-version\""}
     },
     {
       "id": "plugin_data.root",
@@ -5008,7 +5024,7 @@
       "process": "helper",
       "src": "plugin/helper/lib/util.pm:371",
       "anchor": "sub mkdir_p {",
-      "write_src": {"src": "plugin/helper/cmd/hook.pl:349", "anchor": "util::write_atomic(\"$pd/last-version\""}
+      "write_src": {"src": "plugin/helper/cmd/hook.pl:471", "anchor": "util::write_atomic(\"$pd/last-version\""}
     },
     {
       "id": "trace",
@@ -5227,7 +5243,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/report.pm:630",
+      "src": "plugin/helper/lib/watch/report.pm:631",
       "anchor": "my $path = $o->{out};",
       "write_src": {"src": "plugin/helper/lib/watch/export.pm:1372", "anchor": "rename($tmp, $path)"}
     },
@@ -5611,15 +5627,15 @@
       "lock": null,
       "read_unlocked": false,
       "process": "mod",
-      "src": "plugin/hooks/lib/resume.ts:1026",
+      "src": "plugin/hooks/lib/resume.ts:1100",
       "anchor": "export const PENDING_FILE = 'resume-pending.json'",
       "removers": ["hook SessionStart", "watch"],
       "removers_src": {
-        "hook SessionStart": {"src": "plugin/helper/lib/resumeblock.pm:174", "anchor": "rename($f, \"$d/resume-armed.json\") or return undef;"},
+        "hook SessionStart": {"src": "plugin/helper/lib/resumeblock.pm:205", "anchor": "rename($f, \"$d/resume-armed.json\") or return undef;"},
         "watch": {"src": "plugin/helper/lib/watch/prune.pm:97", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
       },
-      "note": "hook SessionStart (source resume) moves it to resume-armed.json by one rename (resumeblock.pm:174, hook.pl:341), which counts as its removal",
-      "cites": [{"at": "plugin/helper/cmd/hook.pl:341", "has": ["eval { resumeblock::arm($d, $sid) } if $src eq 'resume';"]}]
+      "note": "hook SessionStart (source resume) moves it to resume-armed.json by one rename (resumeblock.pm:205, hook.pl:463), which counts as its removal",
+      "cites": [{"at": "plugin/helper/cmd/hook.pl:463", "has": ["eval { resumeblock::arm($d, $sid) } if $src eq 'resume';"]}]
     },
     {
       "id": "watch.sid.resume_armed",
@@ -5627,30 +5643,30 @@
       "path": "<sid>/resume-armed.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/resumeblock.pm:196", "anchor": "resume => $resume, ts => util::iso(util::now()))) . \"\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/resumeblock.pm:227", "anchor": "resume => $resume, ts => util::iso(util::now()))) . \"\\n\", 0600);"},
       "write": "atomic",
       "form": "JSON object: the pending record a resume armed (moved here as the mod wrote it), then settled {v, state, session_id, nonce, resume, ts}",
       "writers": ["hook SessionStart", "hook Stop"],
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "move": [{"src": "plugin/helper/lib/resumeblock.pm:174", "anchor": "rename($f, \"$d/resume-armed.json\") or return undef;"}],
-      "src": "plugin/helper/lib/resumeblock.pm:195",
+      "move": [{"src": "plugin/helper/lib/resumeblock.pm:205", "anchor": "rename($f, \"$d/resume-armed.json\") or return undef;"}],
+      "src": "plugin/helper/lib/resumeblock.pm:226",
       "anchor": "util::write_atomic($f, jsonc::encode_bytes(jsonc::obj(v => 1, state => 'settled', session_id => $sid, nonce => $nonce,",
       "order": "listed",
       "removers": ["watch"],
       "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:97", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
       "also": [
-        {"src": "plugin/helper/lib/resumeblock.pm:174", "anchor": "rename($f, \"$d/resume-armed.json\") or return undef;"},
-        {"src": "plugin/helper/cmd/hook.pl:341", "anchor": "eval { resumeblock::arm($d, $sid) } if $src eq 'resume';"},
-        {"src": "plugin/helper/cmd/hook.pl:1212", "anchor": "eval { resumeblock::settle_armed($d, rc::sid()) };"}
+        {"src": "plugin/helper/lib/resumeblock.pm:205", "anchor": "rename($f, \"$d/resume-armed.json\") or return undef;"},
+        {"src": "plugin/helper/cmd/hook.pl:463", "anchor": "eval { resumeblock::arm($d, $sid) } if $src eq 'resume';"},
+        {"src": "plugin/helper/cmd/hook.pl:1377", "anchor": "eval { resumeblock::settle_armed($d, rc::sid()) };"}
       ],
       "co_writers": [
         {
           "process": "mod",
           "write": "foreign",
           "form": "the same settled object, when the mod settles a record it armed or delivered",
-          "src": "plugin/hooks/lib/resume.ts:1027",
+          "src": "plugin/hooks/lib/resume.ts:1101",
           "anchor": "export const ARMED_FILE = 'resume-armed.json'"
         }
       ],
@@ -5663,10 +5679,10 @@
           {"key": "resume", "types": ["string"]},
           {"key": "ts", "types": ["string"]}
         ],
-        "src": "plugin/helper/lib/resumeblock.pm:195",
+        "src": "plugin/helper/lib/resumeblock.pm:226",
         "anchor": "util::write_atomic($f, jsonc::encode_bytes(jsonc::obj(",
         "extract": true,
-        "mod": {"src": "plugin/hooks/lib/resume.ts:1079", "anchor": "await d.write(path, JSON.stringify({"},
+        "mod": {"src": "plugin/hooks/lib/resume.ts:1153", "anchor": "await d.write(path, JSON.stringify({"},
         "note": "the rename at SessionStart moves the mod's pending record here as it is (its own keys); only Stop's settle writes this list"
       }
     },
@@ -5954,10 +5970,10 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/settings_write.pm:499",
+      "src": "plugin/helper/lib/settings_write.pm:497",
       "anchor": "my $file = settings::config_dir() . '/settings.json';",
       "write_src": {
-        "src": "plugin/helper/lib/settings_write.pm:610",
+        "src": "plugin/helper/lib/settings_write.pm:608",
         "anchor": "_put($tmp, $data, $mode, 'write', sub { rename($tmp, $real) or die \"rename: $!\\n\" })"
       },
       "seam_writers": [
@@ -5966,11 +5982,11 @@
           "env": "STORE_TEST_SETTINGS_RACE",
           "write": "rdwr",
           "what": "test mode only: after the backup, the text of STORE_TEST_SETTINGS_RACE is written over the settings file in place (open '>', the same inode; another program writing it then, AT-SW-03), so the apply refuses changed-now and that in-place write is the call's only change",
-          "src": "plugin/helper/lib/settings_write.pm:648",
+          "src": "plugin/helper/lib/settings_write.pm:646",
           "anchor": "open(my $fh, '>:raw', $real) or die \"race seam: $!\\n\";"
         }
       ],
-      "mode_src": {"src": "plugin/helper/lib/settings_write.pm:629", "anchor": "my @st = stat $real;"}
+      "mode_src": {"src": "plugin/helper/lib/settings_write.pm:627", "anchor": "my @st = stat $real;"}
     },
     {
       "id": "config.settings_backup",
@@ -5979,7 +5995,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/lib/settings_write.pm:576",
+        "src": "plugin/helper/lib/settings_write.pm:574",
         "anchor": "if (!sysopen($fh, $path, Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL(), 0600)) {"
       },
       "write": "excl",
@@ -5988,10 +6004,10 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/settings_write.pm:617",
+      "src": "plugin/helper/lib/settings_write.pm:615",
       "anchor": "return settings::config_dir() . '/settings.json.' . ctx::brand() . \"-$stamp\" . ($n > 1 ? \"-$n\" : '') . '.bak';",
       "write_src": {
-        "src": "plugin/helper/lib/settings_write.pm:576",
+        "src": "plugin/helper/lib/settings_write.pm:574",
         "anchor": "sysopen($fh, $path, Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL(), 0600)"
       }
     },
@@ -6002,7 +6018,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/lib/settings_write.pm:576",
+        "src": "plugin/helper/lib/settings_write.pm:574",
         "anchor": "if (!sysopen($fh, $path, Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL(), 0600)) {"
       },
       "write": "excl",
@@ -6011,10 +6027,10 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/settings_write.pm:609",
+      "src": "plugin/helper/lib/settings_write.pm:607",
       "anchor": "my $tmp = sprintf('%s.%s-tmp-%d-%04x', $real, ctx::brand(), $$, int(rand(65536)));",
       "write_src": {
-        "src": "plugin/helper/lib/settings_write.pm:576",
+        "src": "plugin/helper/lib/settings_write.pm:574",
         "anchor": "sysopen($fh, $path, Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL(), 0600)"
       },
       "note": "a linked settings file's temp sits beside the link's target (settings_target), with the same name form"
@@ -6031,10 +6047,10 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/settings_write.pm:628",
+      "src": "plugin/helper/lib/settings_write.pm:626",
       "anchor": "my $real = _real($p->{file});",
       "write_src": {
-        "src": "plugin/helper/lib/settings_write.pm:610",
+        "src": "plugin/helper/lib/settings_write.pm:608",
         "anchor": "_put($tmp, $data, $mode, 'write', sub { rename($tmp, $real) or die \"rename: $!\\n\" })"
       },
       "seam_writers": [
@@ -6043,11 +6059,11 @@
           "env": "STORE_TEST_SETTINGS_RACE",
           "write": "rdwr",
           "what": "test mode only: after the backup, the text of STORE_TEST_SETTINGS_RACE is written over the settings file in place (open '>', the same inode; another program writing it then, AT-SW-03), so the apply refuses changed-now and that in-place write is the call's only change",
-          "src": "plugin/helper/lib/settings_write.pm:648",
+          "src": "plugin/helper/lib/settings_write.pm:646",
           "anchor": "open(my $fh, '>:raw', $real) or die \"race seam: $!\\n\";"
         }
       ],
-      "mode_src": {"src": "plugin/helper/lib/settings_write.pm:629", "anchor": "my @st = stat $real;"}
+      "mode_src": {"src": "plugin/helper/lib/settings_write.pm:627", "anchor": "my @st = stat $real;"}
     },
     {
       "id": "watch.supersede_lock",
@@ -6746,7 +6762,7 @@
       "what": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json (settings::config_dir)",
       "form": "JSON: Claude Code's user settings; the helper reads pluginConfigs.<plugin>.options (handoff_root, log_dir, ...)",
       "who": "every subcommand that reads a setting (settings::_settings_file_options)",
-      "src": "plugin/helper/lib/settings.pm:545",
+      "src": "plugin/helper/lib/settings.pm:566",
       "anchor": "my $raw = util::read_file($file);"
     },
     {
@@ -6754,9 +6770,9 @@
       "what": "$CLAUDE_CONFIG_DIR/settings.json, $HOME/.claude/settings.json, and <cwd or work tree>/.claude/settings.json and settings.local.json",
       "form": "JSON: permissions.allow entries (status names the plugin folders they allow)",
       "who": "status (_allow_files, _rule_folders)",
-      "src": "plugin/helper/cmd/status.pl:744",
+      "src": "plugin/helper/cmd/status.pl:791",
       "anchor": "my $raw = util::read_file($f, 4 * 1024 * 1024) // return ();",
-      "also": [{"src": "plugin/helper/cmd/status.pl:735", "anchor": "push @f, \"$p/.claude/settings.json\", \"$p/.claude/settings.local.json\""}]
+      "also": [{"src": "plugin/helper/cmd/status.pl:782", "anchor": "push @f, \"$p/.claude/settings.json\", \"$p/.claude/settings.local.json\""}]
     },
     {
       "id": "read.statusline_settings",
@@ -6796,7 +6812,7 @@
       "id": "read.cc_project_transcript",
       "what": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<cwd with every non-alphanumeric as ->/<sid>.jsonl",
       "form": "JSON lines: a session's transcript (found by name, tested with -f): an origin session's for the jobs; since 0.1.16 each session's on the own line for the carried approvals",
-      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:118, and the hook's approvals line when the hook gave no transcript, measure.pl:67) and pin (session_cmds.pm:118), through skills::approvals::transcript_path (approvals.pm:1611) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:1796), read by transcript::denied_calls and skills::core::quotes_found; since 0.1.23 `rulings show` and `ledger show` (rulings::show_transcript, rulings.pm:5196: with no --transcript, when the transcript the session's last check read is not there) and the rulings pages, for a session before a /clear (rulingspages::_link_tp, rulingspages.pm:1036: when neither its file beside this session's transcript nor the one its last check read is there), and sessions::rulings_transcript (sessions.pm:234, the unfiled count's transcript) and status (status.pl:384), both when the transcript the last check read is not there, all through gsd::transcript_path (gsd.pm:234), which falls back to the one project folder that holds the file (gsd.pm:238)",
+      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:118, and the hook's approvals line when the hook gave no transcript, measure.pl:79) and pin (session_cmds.pm:118), through skills::approvals::transcript_path (approvals.pm:1611) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:1796), read by transcript::denied_calls and skills::core::quotes_found; since 0.1.23 `rulings show` and `ledger show` (rulings::show_transcript, rulings.pm:5200: with no --transcript, when the transcript the session's last check read is not there) and the rulings pages, for a session before a /clear (rulingspages::_link_tp, rulingspages.pm:1036: when neither its file beside this session's transcript nor the one its last check read is there), and sessions::rulings_transcript (sessions.pm:234, the unfiled count's transcript) and status (status.pl:415), both when the transcript the last check read is not there, all through gsd::transcript_path (gsd.pm:234), which falls back to the one project folder that holds the file (gsd.pm:238)",
       "src": "plugin/helper/lib/skills/jobs.pm:454",
       "anchor": "my $p = \"$cfg/projects/$slug/$origin.jsonl\";",
       "also": [
@@ -6809,7 +6825,7 @@
           "src": "plugin/helper/lib/skills/publish.pm:129",
           "anchor": "my $transcript = skills::approvals::transcript_path($ctx, $s->{session_id}, $s->{cwd}, $s->{worktree});"
         },
-        {"src": "plugin/helper/cmd/measure.pl:67", "anchor": "skills::approvals::transcript_path(undef, $sid, $cwd);"},
+        {"src": "plugin/helper/cmd/measure.pl:79", "anchor": "skills::approvals::transcript_path(undef, $sid, $cwd);"},
         {
           "src": "plugin/helper/lib/skills/measure_handoff.pm:118",
           "anchor": "my ($al, $arow) = skills::approvals::handoff_lines($d, $ctx, $id->{sid});"
@@ -6821,14 +6837,14 @@
           "anchor": "my @hit = grep { -f \"$cfg/projects/$_/$sid.jsonl\" } util::list_dir(\"$cfg/projects\");"
         },
         {
-          "src": "plugin/helper/lib/rulings.pm:5196",
+          "src": "plugin/helper/lib/rulings.pm:5200",
           "anchor": "gsd::transcript_path($sid, undef, $cwd // eval { require Cwd; Cwd::getcwd() })"
         },
         {"src": "plugin/helper/lib/rulingspages.pm:1036", "anchor": "gsd::transcript_path($ps, undef, eval { require Cwd; Cwd::getcwd() })"}
       ],
       "cites": [
         {
-          "at": "plugin/helper/cmd/status.pl:384",
+          "at": "plugin/helper/cmd/status.pl:415",
           "has": ["// eval { require \"gsd.pm\"; gsd::transcript_path($sid, undef, $CWD // do { require Cwd; Cwd::getcwd() }) };"]
         },
         {
@@ -6933,7 +6949,7 @@
       "anchor": "my $raw = util::read_file($path, 256 * 1024) // return undef;",
       "also": [
         {
-          "src": "plugin/helper/lib/skills/locate.pm:236",
+          "src": "plugin/helper/lib/skills/locate.pm:242",
           "anchor": "push @sf, \"$top/.planning/HANDOFF.json\" if -f \"$top/.planning/HANDOFF.json\";"
         }
       ]
@@ -6956,7 +6972,7 @@
       "what": "any file a caller names for a copy: save-copy --from, the evidence and sweep sources (the other caller-named inputs are read.queue_add_file, read.wait_files, read.report_zip and read.watch_input)",
       "form": "bytes: scanned for secrets (secrets.pm) and hashed before a copy",
       "who": "save-copy, evidence, sweep, hook PostCompact",
-      "src": "plugin/helper/cmd/save-copy.pl:28",
+      "src": "plugin/helper/cmd/save-copy.pl:43",
       "anchor": "my $text = util::read_file($opt->{from});",
       "also": [{"src": "plugin/helper/lib/secrets.pm:313", "anchor": "my $raw = util::read_file($path, $SCAN_MAX + 1);"}]
     },
@@ -6991,7 +7007,7 @@
       "who": "watch report, watch audit (watch::report::load)",
       "src": "plugin/helper/lib/watch/report.pm:35",
       "anchor": "$dir = \"$dir/rows\" if -d \"$dir/rows\"",
-      "also": [{"src": "plugin/helper/lib/watch/report.pm:593", "anchor": "elsif ($x eq '--input') { $o{input} = shift @a;"}]
+      "also": [{"src": "plugin/helper/lib/watch/report.pm:594", "anchor": "elsif ($x eq '--input') { $o{input} = shift @a;"}]
     },
     {
       "id": "read.downloads",
@@ -7032,32 +7048,37 @@
       "why": "cachestate::_put removes its own temp file when the write or the rename failed",
       "own": ["state.cache.tmp"]
     },
-    "plugin/helper/lib/copies.pm:86": {
+    "plugin/helper/lib/copies.pm:154": {
       "anchor": "return unlink($path) ? 1 : 0;",
       "why": "copies::drop_stash: the raw stash goes once a copy holds the summary and the stash has no text after `</summary>` (one that has some goes through copies::_keep first)",
       "reach": [{"ids": ["watch.sid.pending.post_md", "watch.sid.pending.mod_md"]}]
     },
-    "plugin/helper/lib/copies.pm:129": {
+    "plugin/helper/lib/copies.pm:195": {
+      "anchor": "return undef unless unlink $path;",
+      "why": "copies::settle_mismatch drops a stash whose text is not provably in the plugin's form: the saved file is a pointer, and no text of it is kept",
+      "reach": [{"ids": ["watch.sid.pending.post_md", "watch.sid.pending.mod_md"]}]
+    },
+    "plugin/helper/lib/copies.pm:204": {
       "anchor": "return undef unless unlink $path;",
       "why": "copies::settle_mismatch drops a stash that is the copy plus lines after the copy's own end (redundant) and has no text after `</summary>`",
       "reach": [{"ids": ["watch.sid.pending.post_md", "watch.sid.pending.mod_md"]}]
     },
-    "plugin/helper/lib/copies.pm:167": {
+    "plugin/helper/lib/copies.pm:242": {
       "anchor": "unlink $tmp;",
       "why": "the mismatch temp file `.<stem>.<kind>.mismatch.tmp-<pid>-<hex>`, removed once linked to its name",
       "own": ["watch.tmp"]
     },
-    "plugin/helper/lib/copies.pm:178": {
+    "plugin/helper/lib/copies.pm:253": {
       "anchor": "unlink $path;",
       "why": "copies::_keep (called by settle_mismatch and drop_stash) removes the raw stash once its redacted .mismatch.md copy is made",
       "reach": [{"ids": ["watch.sid.pending.post_md", "watch.sid.pending.mod_md"]}]
     },
-    "plugin/helper/lib/copies.pm:229": {
+    "plugin/helper/lib/copies.pm:304": {
       "anchor": "unlink $new;",
       "why": "copies::attribute removes the new copy it wrote when the read-back does not verify",
       "own": ["root.compact.subagents"]
     },
-    "plugin/helper/lib/copies.pm:232": {
+    "plugin/helper/lib/copies.pm:307": {
       "anchor": "unlink($old) or do { unlink $new; return { why => 'unlink' } };",
       "why": "copies::attribute unlinks the old sub-unknown copy once the new one verifies (or, when that fails, the new one)",
       "reach": [{"ids": ["root.compact.subagents"]}],
@@ -7153,7 +7174,7 @@
       "why": "a kill removes the pid file of the respawn an earlier call started",
       "reach": [{"ids": ["watch.sid.respawn_pid"]}]
     },
-    "plugin/helper/lib/resumeblock.pm:174": {
+    "plugin/helper/lib/resumeblock.pm:205": {
       "anchor": "rename($f, \"$d/resume-armed.json\") or return undef;",
       "why": "arming renames the mod's resume-pending.json to resume-armed.json",
       "reach": [{"ids": ["watch.sid.resume_pending"]}]
@@ -7163,12 +7184,12 @@
       "why": "the by-pid records of sessions no longer live are unlinked",
       "reach": [{"ids": ["root.sessions.live", "root.sessions.ended"]}]
     },
-    "plugin/helper/lib/settings_write.pm:599": {
+    "plugin/helper/lib/settings_write.pm:597": {
       "anchor": "unlink $path;",
       "why": "settings_write::_put removes the file it created (the backup, or the settings temp file) when the write failed",
       "own": ["config.settings_backup", "config.settings_tmp"]
     },
-    "plugin/helper/lib/settings_write.pm:610": {
+    "plugin/helper/lib/settings_write.pm:608": {
       "anchor": "_put($tmp, $data, $mode, 'write', sub { rename($tmp, $real) or die \"rename: $!\\n\" }) or die \"create a temp fil",
       "why": "the settings temp file `<file>.<brand>-tmp-<pid>-<hex>` is renamed over the settings file",
       "own": ["config.settings_tmp"]
@@ -7283,17 +7304,17 @@
       "why": "watch prune rmdirs the folders of an old session set, <sid>/ itself last",
       "reach": [{"under": "watch.sid", "kind": "dir", "self": true}]
     },
-    "plugin/helper/cmd/hook.pl:849": {
+    "plugin/helper/cmd/hook.pl:1013": {
       "anchor": "if (!$s || $s->{shown}) { unlink $flag; return '' }",
       "why": "the summary check owed to this prompt is gone or was shown: the prompt removes the owed mark (cmd/hook.pl _prompt_check)",
       "reach": [{"ids": ["watch.sid.rulings.check_owed"]}]
     },
-    "plugin/helper/cmd/hook.pl:853": {
+    "plugin/helper/cmd/hook.pl:1017": {
       "anchor": "unlink $flag;",
       "why": "the prompt that shows the summary check removes the owed mark (cmd/hook.pl _prompt_check)",
       "reach": [{"ids": ["watch.sid.rulings.check_owed"]}]
     },
-    "plugin/helper/lib/rulings.pm:2931": {
+    "plugin/helper/lib/rulings.pm:2933": {
       "anchor": "my $p = _compacting_path($sid) // return; unlink $p",
       "why": "PostCompact removes the mark of the compaction under way that its PreCompact wrote (rulings::clear_compacting)",
       "reach": [{"ids": ["watch.sid.rulings.compacting"]}]
@@ -7318,22 +7339,22 @@
       "why": "the pages owed to the next prompt are carried, superseded by a page 1 that is not behind, or spent by a PostCompact whose summary changed no row (rulingspages::pending_clear)",
       "reach": [{"ids": ["watch.sid.rulings.pending"]}]
     },
-    "plugin/helper/cmd/hook.pl:751": {
+    "plugin/helper/cmd/hook.pl:915": {
       "anchor": "unlink $owed if defined $owed;",
       "why": "a start page 1 whose render missed its deadline has written the pages owed to the next prompt (pending.json), so it spends the compaction's start-owed mark (cmd/hook.pl session_page)",
       "reach": [{"ids": ["watch.sid.rulings.start_owed"]}]
     },
-    "plugin/helper/cmd/hook.pl:766": {
+    "plugin/helper/cmd/hook.pl:930": {
       "anchor": "unless ($r->{n}) { unlink $owed if defined $owed; return '' }",
       "why": "a start page 1 that rendered and found no page to show spends the start-owed mark: a compaction's start always, another start only when its render is not behind a compaction's summary (cmd/hook.pl session_page)",
       "reach": [{"ids": ["watch.sid.rulings.start_owed"]}]
     },
-    "plugin/helper/cmd/hook.pl:768": {
+    "plugin/helper/cmd/hook.pl:932": {
       "anchor": "unlink $owed if defined $owed;",
       "why": "a start page 1 that rendered spends the start-owed mark once the delivery state is written (note_render), under the same condition (cmd/hook.pl session_page)",
       "reach": [{"ids": ["watch.sid.rulings.start_owed"]}]
     },
-    "plugin/helper/cmd/hook.pl:824": {
+    "plugin/helper/cmd/hook.pl:988": {
       "anchor": "unlink \"$d/rulings/start-owed\" if $has_p;",
       "why": "the first prompt that runs with the setting on after a finished compaction whose start pages never ran turns the start-owed mark into the pages owed (pending.json) and removes it once that file is there (cmd/hook.pl prompt_page)",
       "reach": [{"ids": ["watch.sid.rulings.start_owed"]}]
@@ -7418,12 +7439,12 @@
         "ev": "copy",
         "key": "writer",
         "values": "the envelope's writer (classic or helper), then the copy's own writer (mod, postcompact-fallback, ...): they differ in most rows",
-        "src": "plugin/helper/lib/copies.pm:756",
+        "src": "plugin/helper/lib/copies.pm:853",
         "anchor": "rel_path => $rel, writer => $a{writer},",
         "also": [
-          {"src": "plugin/helper/lib/copies.pm:630", "anchor": "rel_path => undef, writer => $a{writer}]);"},
-          {"src": "plugin/helper/lib/copies.pm:746", "anchor": "rel_path => $rel, writer => $a{writer}, @tr]);"},
-          {"src": "plugin/helper/lib/reconcile.pm:510", "anchor": "writer => ($kind eq 'mod' ? 'mod' : $copies::POSTCOMPACT),"}
+          {"src": "plugin/helper/lib/copies.pm:720", "anchor": "rel_path => undef, writer => $a{writer}]);"},
+          {"src": "plugin/helper/lib/copies.pm:841", "anchor": "rel_path => $rel, writer => $a{writer}, @tr,"},
+          {"src": "plugin/helper/lib/reconcile.pm:571", "anchor": "writer => ($kind eq 'mod' ? 'mod' : $copies::POSTCOMPACT),"}
         ]
       },
       {
@@ -7455,15 +7476,15 @@
         "values": "the call's actor (unknown, main, ...), then the agent the copy is attributed to",
         "src": "plugin/helper/lib/reconcile.pm:243",
         "anchor": "rel_path => $r->{rel}, actor => $bd->{a},",
-        "also": [{"src": "plugin/helper/lib/reconcile.pm:546", "anchor": "actor => $slot_actor, proof => 'slot',"}]
+        "also": [{"src": "plugin/helper/lib/reconcile.pm:607", "anchor": "actor => $slot_actor, proof => 'slot',"}]
       },
       {
         "ev": "session",
         "key": "pid",
         "values": "rc::claude's pid twice (the envelope and the field read the same process): the same value",
-        "src": "plugin/helper/cmd/hook.pl:356",
+        "src": "plugin/helper/cmd/hook.pl:478",
         "anchor": "pid => $c->{pid}, pid_lstart => $c->{lstart},",
-        "also": [{"src": "plugin/helper/cmd/hook.pl:1185", "anchor": "pid => $c->{pid}, pid_lstart => $c->{lstart}]);"}]
+        "also": [{"src": "plugin/helper/cmd/hook.pl:1350", "anchor": "pid => $c->{pid}, pid_lstart => $c->{lstart}]);"}]
       }
     ],
     "notes": [
@@ -7474,7 +7495,7 @@
       },
       {
         "what": "a rollup row written later (reconcile's, for a deferred or earlier compaction) passes ts: that compaction's time from util::iso, in whole seconds",
-        "src": "plugin/helper/lib/reconcile.pm:832",
+        "src": "plugin/helper/lib/reconcile.pm:892",
         "anchor": "ts => util::iso($it->{e}), session_id => $sid,"
       },
       {
@@ -7518,7 +7539,7 @@
     "src": "plugin/helper/lib/lock.pm:259",
     "anchor": "my $me = { sid => $owner->{sid}",
     "pid_lstart": {
-      "form": "`ps -o lstart=` text in the C locale (the ps branch runs ps with LC_ALL=C and LANG=C), local time, runs of spaces collapsed to one: `%a %b %e %H:%M:%S %Y` with %e's leading space dropped (`Tue Oct 21 14:05:12 2026`, `Sat Nov 1 09:03:07 2026`); on Linux the /proc branch makes it from the start ticks of /proc/<pid>/stat (proc(5) field 22, starttime) / HZ plus btime, with POSIX::strftime (see deviations: it formats in the inherited locale); 1 s resolution. lstart_epoch reads it back (all digits pass through as epoch); a text it cannot read gives undef, and a by-pid record is then named `<pid>-0` (sessions.pm:35). Compared as text: lock staleness (identity::alive) and mod-alive.json's pid_lstart (postcompact.pm:60).",
+      "form": "`ps -o lstart=` text in the C locale (the ps branch runs ps with LC_ALL=C and LANG=C), local time, runs of spaces collapsed to one: `%a %b %e %H:%M:%S %Y` with %e's leading space dropped (`Tue Oct 21 14:05:12 2026`, `Sat Nov 1 09:03:07 2026`); on Linux the /proc branch makes it from the start ticks of /proc/<pid>/stat (proc(5) field 22, starttime) / HZ plus btime, with POSIX::strftime (see deviations: it formats in the inherited locale); 1 s resolution. lstart_epoch reads it back (all digits pass through as epoch); a text it cannot read gives undef, and a by-pid record is then named `<pid>-0` (sessions.pm:35). Compared as text: lock staleness (identity::alive) and mod-alive.json's pid_lstart (postcompact.pm:61).",
       "re": "[A-Z][a-z]{2} [A-Z][a-z]{2} \\d{1,2} \\d\\d:\\d\\d:\\d\\d \\d{4}",
       "examples": ["Tue Oct 21 14:05:12 2026", "Sat Nov 1 09:03:07 2026"],
       "src": "plugin/helper/lib/identity.pm:202",
@@ -7536,7 +7557,7 @@
         {
           "id": "strftime-locale",
           "what": "the Linux /proc branch formats with POSIX::strftime and sets no locale (no setlocale or LC_* anywhere in plugin/helper or src/launcher.tmpl except this ps branch's env), so under a non-English LC_TIME/LC_ALL the day and month names are localized: probed with /usr/bin/perl 5.34 on macOS (the same strftime call): de_DE.UTF-8 `Di. Okt. 21 16:05:12 2025`, fr_FR.UTF-8 `mar. oct. 21 16:05:12 2025`, C `Tue Oct 21 16:05:12 2025`. Such a text fails `re` and lstart_epoch. Not run on Linux",
-          "port": "do not copy: the native helper writes the C-locale form. While unix routing goes slice by slice on a machine with a non-English LC_TIME, pid_lstart texts are compared as text, and a by-pid record's file name holds lstart_epoch of it. Where Perl and the native helper read the same process differently, each reads the other's records as another process: a by-pid `live-` record of a live session reads as ended (sessions::record_live -> identity::alive, sessions.pm:451-456), so sessions::ended (sessions.pm:537-542) lets another session run the cross-session finish of that live session's stashes (orphans.pm:81-91); jobrec::caller_ok refuses a live parent (jobrec.pm:84); the skills' pid_state (skills/ctx.pm:172, through skills::ctx::record_live) reads the same by-pid records' live process as gone; and mod-alive.json's pid_lstart, the `ident` answer the mod stored (log.ts:201-202), stops matching the helper's own reading (postcompact.pm:55-57), so the mod reads as gone. The lock record is exposed only on a file system without flock: with flock a contender reads the record only after it holds the lock (lock.pm:240-248), and a live holder has truncated it before it unlocks (lock.pm:293-294). Perl formatting in the C locale before any unix per-slice routing is a Perl change (a call to be made, with a port-debt row in its commit)",
+          "port": "do not copy: the native helper writes the C-locale form. While unix routing goes slice by slice on a machine with a non-English LC_TIME, pid_lstart texts are compared as text, and a by-pid record's file name holds lstart_epoch of it. Where Perl and the native helper read the same process differently, each reads the other's records as another process: a by-pid `live-` record of a live session reads as ended (sessions::record_live -> identity::alive, sessions.pm:451-456), so sessions::ended (sessions.pm:537-542) lets another session run the cross-session finish of that live session's stashes (orphans.pm:81-91); jobrec::caller_ok refuses a live parent (jobrec.pm:84); the skills' pid_state (skills/ctx.pm:172, through skills::ctx::record_live) reads the same by-pid records' live process as gone; and mod-alive.json's pid_lstart, the `ident` answer the mod stored (log.ts:201-202), stops matching the helper's own reading (postcompact.pm:56-58), so the mod reads as gone. The lock record is exposed only on a file system without flock: with flock a contender reads the record only after it holds the lock (lock.pm:240-248), and a live holder has truncated it before it unlocks (lock.pm:293-294). Perl formatting in the C locale before any unix per-slice routing is a Perl change (a call to be made, with a port-debt row in its commit)",
           "src": "plugin/helper/lib/identity.pm:202",
           "anchor": "$s = POSIX::strftime('%a %b %e %H:%M:%S %Y', localtime $epoch);",
           "cites": [
@@ -7548,7 +7569,7 @@
               "has": ["return { state => 'none' } unless -d \"$sd/pending\";", "my $meta = _newest_meta($sd);"]
             },
             {
-              "at": "plugin/helper/lib/postcompact.pm:55-57",
+              "at": "plugin/helper/lib/postcompact.pm:56-58",
               "has": ["my $sid_dir = rc::sid_dir();", "my $alive = defined $raw ? eval { jsonc::decode($raw) } : undef;"]
             },
             {
@@ -7565,7 +7586,7 @@
         }
       ],
       "cites": [
-        {"at": "plugin/helper/lib/postcompact.pm:60", "has": ["&& (!defined $alive->{pid_lstart} || !defined $c->{lstart} ||"]},
+        {"at": "plugin/helper/lib/postcompact.pm:61", "has": ["&& (!defined $alive->{pid_lstart} || !defined $c->{lstart} ||"]},
         {"at": "plugin/helper/lib/sessions.pm:35", "has": ["return defined $e ? \"$c->{pid}-$e\" : \"$c->{pid}-0\";"]}
       ]
     },
@@ -7638,8 +7659,8 @@
             "anchor": "push @rows, @{ watch::io::read_jsonl($in->{$k}, \\$bad) };"
           },
           {
-            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1388), hook PostCompact (postcompact.pm:24)",
-            "src": "plugin/helper/lib/rollup.pm:132",
+            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1553), hook PostCompact (postcompact.pm:24)",
+            "src": "plugin/helper/lib/rollup.pm:152",
             "anchor": "open(my $fh, '<:raw', $path) or return \\@out;"
           },
           {
@@ -7654,12 +7675,12 @@
           },
           {
             "who": "the watcher's copy rows (watch::hooks::_copy_rows, read_jsonl)",
-            "src": "plugin/helper/lib/watch/hooks.pm:97",
+            "src": "plugin/helper/lib/watch/hooks.pm:100",
             "anchor": "push @r, @{ watch::io::read_jsonl($f, undef, qr/\"ev\"\\s*:\\s*\"copy(?:_attributed)?\"/) } if -f $f;"
           },
           {
             "who": "watch status reads the last 8 KB of the newest classic stream (watch::status::last_row_ts)",
-            "src": "plugin/helper/lib/watch/status.pm:239",
+            "src": "plugin/helper/lib/watch/status.pm:253",
             "anchor": "open(my $fh, '<:raw', $p) or return undef;"
           }
         ]
@@ -7684,13 +7705,13 @@
             "anchor": "push @rows, @{ watch::io::read_jsonl($in->{$k}, \\$bad) };"
           },
           {
-            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: reconcile (reconcile.pm:777), hook PostCompact (postcompact.pm:40), hook PermissionDenied (_turn_kind, hook.pl:1399)",
-            "src": "plugin/helper/lib/rollup.pm:132",
+            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: reconcile (reconcile.pm:838), hook PostCompact (postcompact.pm:41), hook PermissionDenied (_turn_kind, hook.pl:1564)",
+            "src": "plugin/helper/lib/rollup.pm:152",
             "anchor": "open(my $fh, '<:raw', $path) or return \\@out;"
           },
           {
             "who": "the watcher's copy rows (watch::hooks::_copy_rows, read_jsonl)",
-            "src": "plugin/helper/lib/watch/hooks.pm:97",
+            "src": "plugin/helper/lib/watch/hooks.pm:100",
             "anchor": "push @r, @{ watch::io::read_jsonl($f, undef, qr/\"ev\"\\s*:\\s*\"copy(?:_attributed)?\"/) } if -f $f;"
           }
         ]
@@ -7716,7 +7737,7 @@
           },
           {
             "who": "watch status counts the week's alerts (watch::status::week_counts, read_jsonl)",
-            "src": "plugin/helper/lib/watch/status.pm:118",
+            "src": "plugin/helper/lib/watch/status.pm:132",
             "anchor": "for my $r (@{ watch::io::read_jsonl($p) }) {"
           }
         ]
@@ -7727,7 +7748,7 @@
         "readers": [
           {
             "who": "the watcher (watch::hooks printed_stamps) reads the session's own stamps at PostCompact",
-            "src": "plugin/helper/lib/watch/hooks.pm:244",
+            "src": "plugin/helper/lib/watch/hooks.pm:258",
             "anchor": "$note->(watch::io::slurp(\"$own/stamps.log\", 1 << 20)) if defined $own;"
           }
         ]
@@ -7743,12 +7764,12 @@
           },
           {
             "who": "status and hooks (rollup::stream_rows, a plain open)",
-            "src": "plugin/helper/lib/rollup.pm:53",
+            "src": "plugin/helper/lib/rollup.pm:54",
             "anchor": "open(my $fh, '<:raw', \"$sid_dir/compactions.jsonl\") or return \\@out;"
           },
           {
-            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1391)",
-            "src": "plugin/helper/lib/rollup.pm:132",
+            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1556)",
+            "src": "plugin/helper/lib/rollup.pm:152",
             "anchor": "open(my $fh, '<:raw', $path) or return \\@out;"
           },
           {
@@ -7758,7 +7779,7 @@
           },
           {
             "who": "watch status (watch::status::join_conflict_lines, read_jsonl)",
-            "src": "plugin/helper/lib/watch/status.pm:174",
+            "src": "plugin/helper/lib/watch/status.pm:188",
             "anchor": "my (undef, undef, $n) = watch::rules::join_rollup(watch::io::read_jsonl($p));"
           },
           {
@@ -7806,7 +7827,7 @@
             "anchor": "my $dir = watch::ctx::sid_dir($ctx) . '/bg';"
           },
           {
-            "who": "sidecar::newest, for evidence (evidence.pm:170), checkpoint (checkpoint.pm:42), measure (measure.pm:226, :266) and sweep (sweep.pm:63)",
+            "who": "sidecar::newest, for evidence (evidence.pm:170), checkpoint (checkpoint.pm:42), measure (measure.pm:226, :269, :312) and sweep (sweep.pm:63)",
             "src": "plugin/helper/lib/sidecar.pm:107",
             "anchor": "my $raw = util::read_file(\"$sid_dir/bg/$f\") // next;"
           }
@@ -7852,7 +7873,7 @@
           },
           {
             "who": "status lists the jobs",
-            "src": "plugin/helper/cmd/status.pl:441",
+            "src": "plugin/helper/cmd/status.pl:472",
             "anchor": "my @jobs = defined $d ? grep { ($_->{ev} // '') eq 'job' } @{ jobrec::read_rows(jobrec::jobs_path($d)) } : ();"
           },
           {
@@ -7948,7 +7969,7 @@
             "anchor": "my $pin = skills::ctx::pin_read($ctx, $other) or next;"
           },
           {
-            "who": "bucket::_pin_bucket, from bucket::resolve (postcompact.pm:93, checkpoint.pm:79, copies.pm:637, skills/core.pm:446, cmd/prev-copy.pl:14, cmd/sweep.pl:16) and from queue-add's lane_name through bucket::_pin_of (cmd/queue-add.pl:146)",
+            "who": "bucket::_pin_bucket, from bucket::resolve (postcompact.pm:96, checkpoint.pm:79, copies.pm:727, skills/core.pm:446, cmd/prev-copy.pl:16, cmd/sweep.pl:16) and from queue-add's lane_name through bucket::_pin_of (cmd/queue-add.pl:146)",
             "src": "plugin/helper/lib/bucket.pm:20",
             "anchor": "my $raw = util::read_file(\"$root/.sessions/$sid.json\") // return undef;"
           },
@@ -7980,7 +8001,7 @@
           },
           {
             "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
-            "src": "plugin/helper/lib/watch/hooks.pm:254",
+            "src": "plugin/helper/lib/watch/hooks.pm:268",
             "anchor": "$note->(watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20));"
           }
         ]
@@ -7996,7 +8017,7 @@
           },
           {
             "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
-            "src": "plugin/helper/lib/watch/hooks.pm:254",
+            "src": "plugin/helper/lib/watch/hooks.pm:268",
             "anchor": "$note->(watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20));"
           }
         ]
@@ -8029,12 +8050,12 @@
         "readers": [
           {
             "who": "locate, inventory and begin read the copies (skills::store::export_docs)",
-            "src": "plugin/helper/lib/skills/store.pm:199",
+            "src": "plugin/helper/lib/skills/store.pm:204",
             "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
           },
           {
-            "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:238), save (copies.pm:658) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
-            "src": "plugin/helper/lib/copies.pm:494",
+            "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:249), save (copies.pm:752) and prev-copy (cmd/prev-copy.pl:16), all before seq.lock",
+            "src": "plugin/helper/lib/copies.pm:569",
             "anchor": "my $raw = util::read_file(\"$dir/$f\", 8192) // next;"
           }
         ]
@@ -8045,17 +8066,17 @@
         "readers": [
           {
             "who": "locate, inventory and begin read the copies (skills::store::export_docs)",
-            "src": "plugin/helper/lib/skills/store.pm:199",
+            "src": "plugin/helper/lib/skills/store.pm:204",
             "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
           },
           {
-            "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:238), save (copies.pm:658) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
-            "src": "plugin/helper/lib/copies.pm:494",
+            "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:249), save (copies.pm:752) and prev-copy (cmd/prev-copy.pl:16), all before seq.lock",
+            "src": "plugin/helper/lib/copies.pm:569",
             "anchor": "my $raw = util::read_file(\"$dir/$f\", 8192) // next;"
           },
           {
             "who": "copies::attribute reads the old sub-unknown copy before it takes seq.lock (reconcile.pm:233)",
-            "src": "plugin/helper/lib/copies.pm:200",
+            "src": "plugin/helper/lib/copies.pm:275",
             "anchor": "my $raw = util::read_file($old) // return { why => 'unreadable' };"
           }
         ]
@@ -8066,7 +8087,7 @@
         "readers": [
           {
             "who": "locate, inventory and begin read the copies (skills::store::export_docs)",
-            "src": "plugin/helper/lib/skills/store.pm:199",
+            "src": "plugin/helper/lib/skills/store.pm:204",
             "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
           }
         ]

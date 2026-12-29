@@ -17,10 +17,10 @@
 # Rows: 14
 site	sub	in	kind	fallback	decision	code
 plugin/helper/cmd/settings.pl:166	-	string	string			'hard-link' => 'your settings.json has a second name (a hard link) and a write puts a new file under one name only; edit it by hand or in /config',
-plugin/helper/lib/copies.pm:164	_keep	code	call	none: a link error other than EEXIST ends the try loop; the temp file is removed, the raw stash stays, settle_mismatch returns undef and drop_stash 0 (no mismatch copy, no stash_kept row)		if (link($tmp, $cand)) { $target = $cand; last }
+plugin/helper/lib/copies.pm:239	_keep	code	call	none: a link error other than EEXIST ends the try loop; the temp file is removed, the raw stash stays, settle_mismatch returns undef and drop_stash 0 (no mismatch copy, no stash_kept row)		if (link($tmp, $cand)) { $target = $cand; last }
 plugin/helper/lib/rulingspages.pm:1072	-	string	string			. ' that link, so they are not counted here.';
-plugin/helper/lib/settings_write.pm:564	plan	string	string			return { %p, state => 'refused', refusals => [{ why => 'hard-link' }] } if _links($file) > 1;
-plugin/helper/lib/settings_write.pm:633	apply	string	string			return { state => 'refused', why => 'hard-link' } if $st[3] > 1;
+plugin/helper/lib/settings_write.pm:562	plan	string	string			return { %p, state => 'refused', refusals => [{ why => 'hard-link' }] } if _links($file) > 1;
+plugin/helper/lib/settings_write.pm:631	apply	string	string			return { state => 'refused', why => 'hard-link' } if $st[3] > 1;
 plugin/helper/lib/skills/approvals.pm:1657	own_relation	string	string			my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';
 plugin/helper/lib/skills/export.pm:114	write_export	code	call	none: the temp file is removed; when the target then exists its sha256 gives exists or export-exists, else the export dies `export link <path>: <error>`		my $ok = link($tmp, $plan->{path});
 plugin/helper/lib/skills/export.pm:118	write_export	string	string			die "export link $plan->{path}: $err\n" unless -e $plan->{path};
