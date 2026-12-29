@@ -186,6 +186,9 @@ sub last_prompt_epoch {
 # With `both` in the ask (a push or merge to a shipped protected name) a text that names the target
 # must pass the same two tests before the rules above count it ("Run the linter on main?" asks for
 # no push).
+# A longer quote for such an action must itself hold a verb of the action and name nothing else, or
+# say something beside a refusal in answer to a text that passes the second test (_long_fits):
+# "please run the linter now" is no push.
 # Whether the words were meant for the recorded target is still not known, so the caller lets them
 # carry less. Never for a numbered reply with a refusal in it, a quote that anywhere answers a text
 # that does name a target and fails the rules above there, a typed answer with no assistant text of
@@ -975,6 +978,16 @@ sub _words_item {
     return 0;
 }
 
+# _long_fits(quote record, text answered) -> 1 when a quote of $SHORT_WORDS words or more counts for
+# its action: always, but for a push or merge to a shipped protected name (`both`) only when the
+# ask's `says` found the act in the quote (`act`), or the quote has a clause that refuses nothing
+# (`open`) and the text it answers fits.
+sub _long_fits {
+    my ($q, $text) = @_;
+    return 1 if !$q->{both} || $q->{says} eq 'act';
+    return $q->{says} eq 'open' && $q->{fits}->($text) ? 1 : 0;
+}
+
 sub quotes_found {
     my ($path, $asks, $sid, %o) = @_;
     my $since = $o{since};
@@ -1017,6 +1030,7 @@ sub quotes_found {
         $q[$i]{fits} = $asks->[$i]{fits} || sub { 0 };
         $q[$i]{verbs} = $asks->[$i]{verbs} || [];
         $q[$i]{both} = $asks->[$i]{both} ? 1 : 0;
+        $q[$i]{says} = $q[$i]{both} && $asks->[$i]{says} ? $asks->[$i]{says}->($asks->[$i]{quote}) : '';
         $q[$i]{averbs} = _verbs($asks->[$i]{action});
     }
     my $origins = ref $o{origins} eq 'ARRAY' ? $o{origins} : undef;
@@ -1038,7 +1052,7 @@ sub quotes_found {
     my $any_asst = '';
     my (%xasked, @xorder);
     my @found = map { $_->{quote} eq '' ? 0 : undef } @q;
-    my $need_asst = grep { $_->{short} } @q;
+    my $need_asst = grep { $_->{short} || $_->{both} } @q;
     my $size = -s $path;
     open(my $fh, '<:raw', $path) or return undef;
     my $partial = defined $size && $size > $QUOTE_SCAN_MAX;
@@ -1147,7 +1161,7 @@ sub quotes_found {
                             next;
                         }
                     } else {
-                        next unless $ft =~ $q[$i]{re};
+                        next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], join "\n", grep { defined } $d->{whole} // $d->{ctx}, $d->{text});
                     }
                     $found[$i] = 1;
                     $origins->[$i] = 'dialog' if $origins;
@@ -1194,7 +1208,7 @@ sub quotes_found {
                     next;
                 }
             } else {
-                next unless $ft =~ $q[$i]{re};
+                next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], $asst);
             }
             $found[$i] = 1;
             $origins->[$i] = $o if $origins;

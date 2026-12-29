@@ -694,6 +694,118 @@
     {
      "write": "$TMP/c79.md",
      "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-79: approval \"yes\" — action find build -delete · targets dir build @ x · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t80/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"feel free to push to main from now on\"}}\n"
+    },
+    {
+     "write": "$TMP/c80.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-80: approval \"feel free to push to main from now on\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t81/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Choose what 0.1.19 ships.\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"whatever is ready. I don't care the scope. ship what's ready and continue with the next version if anything left to do. Lmk if I need to run any commands. Ship yourself if possible\"}}\n"
+    },
+    {
+     "write": "$TMP/c81.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-81: approval \"whatever is ready. I don't care the scope. ship what's ready and continue with the next version if anything left to do. Lmk if I need to run any commands. Ship yourself if possible\" — action push, tag, release a gated version to RuslanTar/afk-compact · targets main fast-forward only, tag vX.Y.Z · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t82/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Coming up: your yes to push, tag and release 0.1.13 once its gate is green.\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no need to ask. do as soon as ready\"}}\n"
+    },
+    {
+     "write": "$TMP/c82.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-82: approval \"no need to ask. do as soon as ready\" — action push, tag, release a gated version to RuslanTar/afk-compact · targets main fast-forward only, tag vX.Y.Z · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t83/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Which linter?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"please run the linter now\"}}\n"
+    },
+    {
+     "write": "$TMP/c83.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-83: approval \"please run the linter now\" — action push feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t84/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Push main and feat/x?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c84.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-84: approval \"yes\" — action push main and feat/x · targets branch main @ 1a2b3c4, branch feat/x @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t85/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Which linter?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"please run the linter now\"}}\n"
+    },
+    {
+     "write": "$TMP/c85.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-85: approval \"please run the linter now\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t86/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Which linter?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"run the linter on main please\"}}\n"
+    },
+    {
+     "write": "$TMP/c86.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-86: approval \"run the linter on main please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t87/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"don't push to main before Friday\"}}\n"
+    },
+    {
+     "write": "$TMP/c87.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-87: approval \"don't push to main before Friday\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t88/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I push main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"don't do that yet please\"}}\n"
+    },
+    {
+     "write": "$TMP/c88.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-88: approval \"don't do that yet please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t89/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push feat/y to origin please\"}}\n"
+    },
+    {
+     "write": "$TMP/c89.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-89: approval \"push feat/y to origin please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t90/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"ship whatever is ready today\"}}\n"
+    },
+    {
+     "write": "$TMP/c90.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-90: approval \"ship whatever is ready today\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t91/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"I pushed main myself today\"}}\n"
+    },
+    {
+     "write": "$TMP/c91.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-91: approval \"I pushed main myself today\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t92/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_d\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"Which linter shall I run on main?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"the strict one from CI\", \"description\": \"d\"}, {\"label\": \"none\", \"description\": \"d\"}]}]}}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"sourceToolAssistantUUID\": \"a10\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_d\", \"content\": \"Your questions have been answered: \\\"Which linter shall I run on main?\\\"=\\\"the strict one from CI\\\". You can now continue with these answers in mind.\"}]}, \"toolUseResult\": {\"questions\": [{\"question\": \"Which linter shall I run on main?\", \"header\": \"H\", \"multiSelect\": false, \"options\": [{\"label\": \"the strict one from CI\", \"description\": \"d\"}, {\"label\": \"none\", \"description\": \"d\"}]}], \"answers\": {\"Which linter shall I run on main?\": \"the strict one from CI\"}}}\n"
+    },
+    {
+     "write": "$TMP/c92.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-92: approval \"the strict one from CI\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t93/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Push feat/x to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c93.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-93: approval \"yes\" — action push main and feat/x · targets branch main @ 1a2b3c4, branch feat/x @ 1a2b3c4 · once · not yet used\n"
     }
    ]
   },
@@ -2508,6 +2620,336 @@
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
      "^Approvals \\(unchecked\\): U-79$"
+    ]
+   }
+  },
+  {
+   "name": "carries: a long quote that asks for the push",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c80.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t80/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-80 "
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "approvals_carry",
+      "fields": {
+       "source": "summary",
+       "checked": 1,
+       "push_to": [
+        "e52d7adb77ca"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "carries: a real standing approval: \"ship what's ready\" for push, tag, release",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c81.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t81/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-81 "
+    ]
+   }
+  },
+  {
+   "name": "carries: a real standing approval, in answer to a text that asks for push, tag and release",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c82.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t82/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-82 "
+    ]
+   }
+  },
+  {
+   "name": "carries: a long quote on an unprotected branch, as before",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c83.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t83/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-83 "
+    ]
+   }
+  },
+  {
+   "name": "carries: both targets named",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c84.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t84/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-84 "
+    ]
+   }
+  },
+  {
+   "name": "asks: a long quote about something else",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c85.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t85/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-85$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a long quote that names main for something else",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c86.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t86/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-86$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a long quote that refuses the push",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c87.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t87/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-87$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a long quote that puts it off, in answer to the question",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c88.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t88/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-88$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a long quote that asks for another push",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c89.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t89/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-89$"
+    ]
+   }
+  },
+  {
+   "name": "asks: \"ship\" is no bare push",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c90.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t90/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-90$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a long quote that reports",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c91.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t91/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-91$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a dialog answer of four words about something else",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c92.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t92/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-92$"
+    ]
+   }
+  },
+  {
+   "name": "asks: two targets, only the unprotected one named",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c93.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t93/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-93$"
     ]
    }
   },

@@ -396,18 +396,18 @@ plugin/helper/lib/skills/approvals.pm:796	S1	_ordinary	code	cwd	resolves	-	W-FS-
 plugin/helper/lib/skills/approvals.pm:967	S1	_branch_word	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
 plugin/helper/lib/skills/approvals.pm:968	S1	_branch_word	code	-e	yes	expr	-		return 0 if defined $cwd && -e "$cwd/$w";
 plugin/helper/lib/skills/approvals.pm:1109	S1	_default_branches	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
-plugin/helper/lib/skills/approvals.pm:1622	S1	_fits	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
-plugin/helper/lib/skills/approvals.pm:1749	S1	chain_doc	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
-plugin/helper/lib/skills/approvals.pm:1791	S1	_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return $p if -e $p || -l $p;
-plugin/helper/lib/skills/approvals.pm:1853	S1	_record_of	code	-f,-l	yes,no	expr,expr	W-FS-4		return undef unless -f $p && !-l $p;
-plugin/helper/lib/skills/approvals.pm:1912	S1	transcript_path	code	abs_path	resolves	-	W-FS-4		for my $c (grep { defined && $_ ne '' } map { ($_, skills::util::abs_path($_)) } grep { defined } @cwds) {
-plugin/helper/lib/skills/approvals.pm:1916	S1	transcript_path	code	-f	yes	expr	-		return $p if -f $p;
-plugin/helper/lib/skills/approvals.pm:1983	S1	claim_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return (-e $p || -l $p) ? $p : undef;
-plugin/helper/lib/skills/approvals.pm:1993	S1	successor_claim	code	-e,-l	yes,no	expr,expr	W-FS-4		return undef unless -e $p || -l $p;
-plugin/helper/lib/skills/approvals.pm:2041	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($path);
-plugin/helper/lib/skills/approvals.pm:2044	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $r = skills::util::abs_path($root);
-plugin/helper/lib/skills/approvals.pm:2101	S1	handoff_lines	code	getcwd	resolves	-	W-FS-4		push @tx, [ transcript_path($ctx, $s, $d->{fm}{worktree}, eval { require Cwd; Cwd::getcwd() }), $s ];
-plugin/helper/lib/skills/approvals.pm:2200	S1	_denied_unread	code	-f	yes	expr	-		return scalar grep { !defined $_->[0] || !-f $_->[0] } @{ $txs || [] };
+plugin/helper/lib/skills/approvals.pm:1648	S1	_same_target	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
+plugin/helper/lib/skills/approvals.pm:1780	S1	chain_doc	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
+plugin/helper/lib/skills/approvals.pm:1822	S1	_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return $p if -e $p || -l $p;
+plugin/helper/lib/skills/approvals.pm:1884	S1	_record_of	code	-f,-l	yes,no	expr,expr	W-FS-4		return undef unless -f $p && !-l $p;
+plugin/helper/lib/skills/approvals.pm:1943	S1	transcript_path	code	abs_path	resolves	-	W-FS-4		for my $c (grep { defined && $_ ne '' } map { ($_, skills::util::abs_path($_)) } grep { defined } @cwds) {
+plugin/helper/lib/skills/approvals.pm:1947	S1	transcript_path	code	-f	yes	expr	-		return $p if -f $p;
+plugin/helper/lib/skills/approvals.pm:2014	S1	claim_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return (-e $p || -l $p) ? $p : undef;
+plugin/helper/lib/skills/approvals.pm:2024	S1	successor_claim	code	-e,-l	yes,no	expr,expr	W-FS-4		return undef unless -e $p || -l $p;
+plugin/helper/lib/skills/approvals.pm:2072	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($path);
+plugin/helper/lib/skills/approvals.pm:2075	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $r = skills::util::abs_path($root);
+plugin/helper/lib/skills/approvals.pm:2132	S1	handoff_lines	code	getcwd	resolves	-	W-FS-4		push @tx, [ transcript_path($ctx, $s, $d->{fm}{worktree}, eval { require Cwd; Cwd::getcwd() }), $s ];
+plugin/helper/lib/skills/approvals.pm:2231	S1	_denied_unread	code	-f	yes	expr	-		return scalar grep { !defined $_->[0] || !-f $_->[0] } @{ $txs || [] };
 plugin/helper/lib/skills/begin.pm:76	S1	run	code	abs_path,cwd	resolves,resolves	-,-	W-FS-4		my $cwd = skills::util::abs_path($o->{cwd} // skills::util::cwd());
 plugin/helper/lib/skills/begin.pm:123	S1	run	code	-e	yes	expr	-		last unless -e $stage;
 plugin/helper/lib/skills/begin.pm:292	S1	run	code	-f	yes	expr	-		gsd_state => ($gs && defined $gs->{state} && -f $gs->{state} ? $gs->{state} : undef),
@@ -629,13 +629,13 @@ plugin/helper/lib/testgate.pm:44	S1	marked	code	-f,-l	no,no	_ (from lstat),_ (fr
 plugin/helper/lib/transcript.pm:83	S1	version	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
 plugin/helper/lib/transcript.pm:99	S1	boundaries	code	-f	yes	expr	-		return \@out unless defined $path && -f $path;
 plugin/helper/lib/transcript.pm:117	S1	last_prompt_epoch	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
-plugin/helper/lib/transcript.pm:981	S1	quotes_found	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _;
-plugin/helper/lib/transcript.pm:1042	S1	quotes_found	code	-s	yes	expr	-		my $size = -s $path;
-plugin/helper/lib/transcript.pm:1321	S1	denied_calls	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _;
-plugin/helper/lib/transcript.pm:1338	S1	_denied_agent_files	code	-d	yes	expr	-		next unless -d $d;
-plugin/helper/lib/transcript.pm:1341	S1	_denied_agent_files	code	-d	yes	expr	-		for my $run (grep { /\A[A-Za-z0-9_.-]+\z/ && !/\A\.\.?\z/ && -d "$w/$_" } util::list_dir($w)) {
-plugin/helper/lib/transcript.pm:1431	S1	subagent_files	code	-d	yes	expr	-		next unless -d $d;
-plugin/helper/lib/transcript.pm:1451	S1	temp_paths	code	-f	yes	expr	-		return [] unless defined $path && -f $path;
+plugin/helper/lib/transcript.pm:994	S1	quotes_found	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _;
+plugin/helper/lib/transcript.pm:1056	S1	quotes_found	code	-s	yes	expr	-		my $size = -s $path;
+plugin/helper/lib/transcript.pm:1335	S1	denied_calls	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _;
+plugin/helper/lib/transcript.pm:1352	S1	_denied_agent_files	code	-d	yes	expr	-		next unless -d $d;
+plugin/helper/lib/transcript.pm:1355	S1	_denied_agent_files	code	-d	yes	expr	-		for my $run (grep { /\A[A-Za-z0-9_.-]+\z/ && !/\A\.\.?\z/ && -d "$w/$_" } util::list_dir($w)) {
+plugin/helper/lib/transcript.pm:1445	S1	subagent_files	code	-d	yes	expr	-		next unless -d $d;
+plugin/helper/lib/transcript.pm:1465	S1	temp_paths	code	-f	yes	expr	-		return [] unless defined $path && -f $path;
 plugin/helper/lib/trial.pm:48	S1	_real	code	real_path	resolves	-	W-FS-4		sub _real { my ($p) = @_; return defined $p && $p ne '' ? util::text(util::real_path($p)) : undef }
 plugin/helper/lib/trial.pm:115	S1	load	code	-e	yes	expr	-		return { state => 'absent' } unless -e $p;
 plugin/helper/lib/trial.pm:116	S1	load	code	-f,-l	yes,no	expr,expr	W-FS-4		return { state => 'bad', why => 'not-a-file' } unless -f $p && !-l $p;

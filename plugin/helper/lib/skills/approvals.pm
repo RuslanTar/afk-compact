@@ -1347,7 +1347,7 @@ sub code_sections {
 # The rule each moved line broke, in plain words (the Open questions item and the ADVISORY line).
 our %MOVE_WHY = (
     short => 'a quote under 4 words counts only as the user\'s whole message, or one line of a numbered reply, answering your message that names its target; the name may be missing for an ordinary action, never for a gate, a force, a delete or a rewrite',
-    long => 'these words are not in a message the user typed in this session or in their answer to a question dialog',
+    long => 'these words are not in a message the user typed in this session or in their answer to a question dialog, or do not ask for this push or merge to a protected branch',
     plugin => 'the plugin asked for this handoff, not the user, so an approval in it may only be written in the context-only form',
     dup => 'another line of Approvals already has this id, and each id may hold one line',
     copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
@@ -1547,11 +1547,13 @@ sub move_lines {
 }
 
 # One quote check's ask: the quote, the targets and the action (the matching-item rule reads the
-# action's words), and for words found (transcript.pm) the action's verbs and the test of a text.
+# action's words), and for words found (transcript.pm) the action's verbs and the tests of a
+# text answered and of the words themselves.
 sub _ask {
     my ($e, $cwd) = @_;
     my $verbs = _verbs_of($e);
-    return { quote => $e->{quote}, targets => $e->{targets}, action => $e->{action}, both => classes($e, $cwd)->{plain}, verbs => $verbs, fits => sub { _fits($e, $verbs, $cwd, $_[0]) } };
+    return { quote => $e->{quote}, targets => $e->{targets}, action => $e->{action}, both => classes($e, $cwd)->{plain}, verbs => $verbs, fits => sub { _fits($e, $verbs, $cwd, $_[0]) },
+             says => sub { _says($e, $verbs, $cwd, $_[0]) } };
 }
 
 # _verbs_of(entry) -> [stems] of the action's verbs, taken from its words, no list of verbs: the
@@ -1606,19 +1608,43 @@ sub _names {
     return \%n;
 }
 
-# _fits(entry, verbs, cwd, text) -> 1 when a text a short answer replies to asks for the action
-# (0.1.27, words found): each verb of the action stands in it by stem (not as a report: "pushed", nor in a clause
-# that puts it off: "not", "later"),
-# and when it names anything recognisable (_names), it names the target: one of the names is the
-# target's, and of each kind the target has, one is. A target of no recognisable kind (files, a
-# channel) contradicts none. The target's names are those of the targets
-# field, else of the action; a push or merge that names no remote goes to origin.
+# _asked(text) -> [stems] of the words of a text that can ask for an act: none of a report
+# ("pushed"), nor of a clause that refuses it or puts it off ("not", "later").
+sub _asked {
+    my $ask = join ' ', grep { !/\b(?:not|no|never|later|without|cannot)\b|n['\x{2019}]t\b/i } split /[.!?:;,\n]+/, $_[0] // '';
+    return [ map { transcript::stem($_) } grep { !/ed\z/i } $ask =~ /([^\W\d_]+)/g ];
+}
+
+# _fits(entry, verbs, cwd, text) -> 1 when a text the user's words reply to asks for the action
+# (0.1.27): each verb of the action stands in it by stem (_asked), and it names nothing else
+# (_same_target).
 sub _fits {
     my ($e, $verbs, $cwd, $text) = @_;
     return 0 unless @$verbs;
-    my $ask = join ' ', grep { !/\b(?:not|no|never|later|without|cannot)\b|n['\x{2019}]t\b/i } split /[.!?:;,\n]+/, $text // '';
-    my %w = map { transcript::stem($_) => 1 } grep { !/ed\z/i } $ask =~ /([^\W\d_]+)/g;
+    my %w = map { $_ => 1 } @{ _asked($text) };
     for my $v (@$verbs) { return 0 if grep { !$w{$_} } split /-/, $v }
+    return _same_target($e, $cwd, $text);
+}
+
+# _says(entry, verbs, cwd, quote) -> `act` when the user's own words hold a verb of the action and
+# name nothing else, `open` when they hold neither but have a clause that refuses nothing, else ''.
+# "ship", "publish" and "release" are one verb here: shipping a version is releasing it, so "ship
+# what's ready" covers "push, tag, release", not a bare push.
+sub _says {
+    my ($e, $verbs, $cwd, $quote) = @_;
+    my $one = sub { $_[0] =~ /\A(?:ship|publish)\z/ ? 'releas' : $_[0] };
+    my %w = map { $one->($_) => 1 } @{ _asked($quote) };
+    return '' unless %w && _same_target($e, $cwd, $quote);
+    return scalar(grep { !grep { !$w{$_} } map { $one->($_) } split /-/, $_ } @$verbs) ? 'act' : 'open';
+}
+
+# _same_target(entry, cwd, text) -> 1 when a text that names anything recognisable (_names) names the
+# target: one of the names is the target's, and of each kind the target has, one is; a protected
+# branch among the targets must be named when any branch is. The target's names are those of the
+# targets field, else of the action; a push or merge that names no remote goes to origin. A target
+# of no recognisable kind (files, a channel) contradicts none.
+sub _same_target {
+    my ($e, $cwd, $text) = @_;
     $cwd //= skills::util::cwd();
     my $said = _names($text, $cwd);
     return 1 unless %$said;
@@ -1627,6 +1653,11 @@ sub _fits {
     if (!$t->{branch} && $e->{action} =~ /\b(?:in)?to (.+)/i) { my $b = _names($1, $cwd)->{branch}; $t->{branch} = $b if $b }
     return 1 unless grep { $_ ne 'remote' } keys %$t;
     $t->{remote} //= _names($e->{action}, $cwd)->{remote} // { origin => 1 };
+    if ($said->{branch}) {
+        my $pre = skills::spec::regex_at('protected_branch_re');
+        my %def = map { $_ => 1 } _default_branches($cwd);
+        return 0 if grep { (($pre && lc($_) =~ $pre) || $def{$_}) && !$said->{branch}{$_} } keys %{ $t->{branch} || {} };
+    }
     my $hit = 0;
     for my $k (keys %$said) {
         my $m = grep { $t->{$k}{$_} } keys %{ $said->{$k} };

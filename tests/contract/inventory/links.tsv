@@ -21,7 +21,7 @@ plugin/helper/lib/copies.pm:278	_keep	code	call	none: a link error other than EE
 plugin/helper/lib/rulingspages.pm:1072	-	string	string			. ' that link, so they are not counted here.';
 plugin/helper/lib/settings_write.pm:562	plan	string	string			return { %p, state => 'refused', refusals => [{ why => 'hard-link' }] } if _links($file) > 1;
 plugin/helper/lib/settings_write.pm:631	apply	string	string			return { state => 'refused', why => 'hard-link' } if $st[3] > 1;
-plugin/helper/lib/skills/approvals.pm:1961	own_relation	string	string			my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';
+plugin/helper/lib/skills/approvals.pm:1992	own_relation	string	string			my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';
 plugin/helper/lib/skills/export.pm:114	write_export	code	call	none: the temp file is removed; when the target then exists its sha256 gives exists or export-exists, else the export dies `export link <path>: <error>`		my $ok = link($tmp, $plan->{path});
 plugin/helper/lib/skills/export.pm:118	write_export	string	string			die "export link $plan->{path}: $err\n" unless -e $plan->{path};
 plugin/helper/lib/skills/prune.pm:196	_unit_files	string	string			if (-l _ || (!-f _ && !-d _)) { push @out, { rel => $r, path => $p, bytes => 0, keep => 'link' }; next }

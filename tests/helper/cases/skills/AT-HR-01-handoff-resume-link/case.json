@@ -1092,7 +1092,7 @@
     "exit": 3,
     "stdout_has": [
      "^LINT time-format line 24$",
-     "^ADVISORY approval-quote line 10: U-3 goes to Open questions as Q-1, a re-ask; these words are not in a message the user typed in this session or in their answer to a question dialog$",
+     "^ADVISORY approval-quote line 10: U-3 goes to Open questions as Q-1, a re-ask; these words are not in a message the user typed in this session or in their answer to a question dialog, or do not ask for this push or merge to a protected branch$",
      "^REFUSED: lint \\([0-9]+ blocking\\)"
     ],
     "stdout_lacks": [

@@ -406,7 +406,7 @@
    ]
   },
   {
-   "name": "a gate named in words beside a push, and a src:dst refspec to main on a line whose target is feat/x, ask; a local merge into main and a push to the remote default branch carry (0.1.27)",
+   "name": "a gate named in words beside a push, and a src:dst refspec to main on a line whose target is feat/x, ask; a local merge into main and a push to the remote default branch ask too, since the quotes name a merge request and another branch (0.1.27)",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -423,7 +423,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked\\): U-9 merge feat/x into main locally → branch main @ 1a2b3c4; U-10 push feat/x to dev → branch dev @ 1a2b3c4$",
+     "^Approvals \\(unchecked\\): U-9, U-10$",
      "^Approvals \\(gate, re-ask\\): U-7 git push origin feat/x and deploy → branch feat/x @ 1a2b3c4; U-8 git push origin feat/x:main → branch feat/x @ 1a2b3c4$"
     ]
    }
