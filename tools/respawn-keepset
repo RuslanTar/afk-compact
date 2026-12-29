@@ -37,10 +37,12 @@ Usage: tools/respawn-keepset [--claude BIN]... [--record] [--list]
     KEEPSET <v> val|var|bool: <flag> in the table, not in Claude Code
     KEEPSET <v> walk: the sanitizer's walk differs from the one respawn_drops follows
     KEEPSET <v> no sanitizer: <what was not found>
-    KEEPSET no readable version: every Claude Code here is an AOT build, so nothing was checked
+    KEEPSET nothing to compare: <the versions seen, and why each does not count>
   Findings count for a version listed in @KEEPSET_CHECKED and for the newest one that is not an
-  AOT build; an older version not listed only gets a note. A listed version that is not
-  installed gets a note.
+  AOT build when it is newer than every listed one. Any other version only gets a note, also when
+  nothing newer can be read; so does a listed version that is not installed. When no version
+  counts, the table was compared with nothing: that is a finding of its own, since a check that
+  compared nothing must not pass, and a listed version has to be installed.
   --record  add every installed version that matches to @KEEPSET_CHECKED (restart.pm rewritten);
             AOT notes do not stop it, any finding does.
   --list    print each version's Sets instead.
@@ -143,7 +145,7 @@ def binaries(given):
             if v is None:
                 die("--claude {}: neither its file name nor one its links lead to is a version (x.y.z)".format(b))
             out.append((v, b))
-        return out
+        return sorted(out, key=lambda x: vkey(x[0]))
     d = os.path.join(os.path.expanduser("~"), ".local", "share", "claude", "versions")
     out = []
     if os.path.isdir(d):
@@ -642,13 +644,21 @@ def main(argv):
     read = [(v, sanitizer(p)) for v, p in bins]
     aot = [v for v, (_, _, err) in read if err == AOT]
     readable = [v for v, _ in bins if v not in aot]
-    newest = readable[-1] if readable else None
     checked = set(table["checked"])
+    top = max(checked, key=vkey) if checked else None
+    counted = {v for v in readable if v in checked}
+    if readable and (top is None or vkey(readable[-1]) > vkey(top)):
+        counted.add(readable[-1])
     findings, notes, matching = [], [], []
-    if newest is None:
-        findings.append("KEEPSET no readable version: every Claude Code here is an AOT build, so nothing was checked")
+    if not counted:
+        findings.append("KEEPSET nothing to compare: no version listed in @KEEPSET_CHECKED{} could be read ({}); "
+                        "a listed version is needed: {}".format(
+                            " and none newer than " + top if top else "",
+                            "; ".join("{}: {}".format(v, "an AOT build" if v in aot else
+                                                      "older than {} and not listed".format(top)) for v, _ in bins),
+                            " ".join(sorted(checked, key=vkey)) or "none is listed yet"))
     for v, (walk, sets, err) in read:
-        counts = v in checked or v == newest
+        counts = v in counted
         mine = []
         if err == AOT:
             if v in checked:
@@ -674,7 +684,8 @@ def main(argv):
         if not mine:
             matching.append(v)
             if v not in checked:
-                notes.append("KEEPSET {}: matches the table, not in @KEEPSET_CHECKED (--record adds it)".format(v))
+                notes.append("KEEPSET {}: matches the table, not in @KEEPSET_CHECKED{}".format(
+                    v, " (--record adds it)" if counted else ""))
         elif counts:
             findings += mine
         else:

@@ -1492,9 +1492,10 @@ class ProbeCounts(unittest.TestCase):
 
 
 class InstalledClaude(unittest.TestCase):
-    """X-tools' launcher-flags and respawn-keepset probes run in a planted copy under iso_env(),
-    whose fake home has no Claude Code: they name the account's installed ones by path
-    (installed_claudes, oldest first; launcher-flags the newest), else both are skipped with a NOTE."""
+    """X-tools' launcher-flags probe runs in a planted copy under iso_env(), whose fake home has no
+    Claude Code: it names the account's newest installed one by path (installed_claudes, oldest
+    first), else it is skipped with a NOTE. The respawn-keepset probe runs on a fixture binary, the
+    same whatever is installed."""
 
     def setUp(self):
         p = mock.patch.dict(os.environ)   # these read the folder: CHECK_CLAUDE_VERSIONS unset
@@ -1519,19 +1520,42 @@ class InstalledClaude(unittest.TestCase):
                 self.assertEqual(CHK.installed_claudes(), got)
             plist, _ = self.probes_with(home)
             self.assertEqual(plist["launcher-flags"], ["tools/launcher-flags", "--claude", got[1]])
-            self.assertEqual(plist["respawn-keepset"], ["tools/respawn-keepset", "--claude", got[0], "--claude", got[1]])
+            self.assertTrue(callable(plist["respawn-keepset"]))
 
     def test_skipped_with_a_note(self):
         with tempfile.TemporaryDirectory(prefix="cc-home-") as home:
             plist, out = self.probes_with(home)
             self.assertNotIn("launcher-flags", plist)
-            self.assertNotIn("respawn-keepset", plist)
-            self.assertIn("X-tools: NOTE the launcher-flags and respawn-keepset probes are skipped", out)
+            self.assertTrue(callable(plist["respawn-keepset"]))
+            self.assertIn("X-tools: NOTE the launcher-flags probe is skipped", out)
+
+    def test_keepset_probe_needs_no_claude(self):
+        """The probe passes on the clean table and reports both planted faults, with no Claude Code
+        in the account's home and with CHECK_CLAUDE_VERSIONS naming one that is not there."""
+        with tempfile.TemporaryDirectory(prefix="cc-home-") as home, tempfile.TemporaryDirectory(prefix="cc-tree-") as d:
+            with mock.patch.object(CHK.isolate, "account_home", return_value=home), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                probe = {p[0]: p for p in CHK.probes(CHK.brand()["name"])}["respawn-keepset"]
+            for rel in ("tools/respawn-keepset", "plugin/helper/lib/restart.pm"):
+                os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+                shutil.copy(os.path.join(REPO, rel), os.path.join(d, rel))
+            _, _, argv, plant, want, prep = probe
+            self.assertIsNone(prep)
+            os.environ["CHECK_CLAUDE_VERSIONS"] = "2.1.9"
+            code, out = CHK.probe_run(argv, d)
+            self.assertEqual(code, 0, out)
+            self.assertRegex(out, r"(?m)^respawn-keepset: PASS \(1 checked: ")
+            plant(d)
+            code, out = CHK.probe_run(argv, d)
+            self.assertEqual(code, 1, out)
+            self.assertEqual(len(want), 2)
+            for w in want:
+                self.assertRegex(out, "(?m)" + w)
 
 
 class ClaudeVersionsOverride(unittest.TestCase):
     """CHECK_CLAUDE_VERSIONS limits installed_claudes() (so X-launcher's launcher-flags and
-    respawn-keepset and the X-tools probes of both) to the versions it names, each installed;
+    respawn-keepset and the X-tools probe of the first) to the versions it names, each installed;
     unset, every installed version counts as before. A bad value stops main before any step."""
 
     ENV = "CHECK_CLAUDE_VERSIONS"
@@ -1558,8 +1582,7 @@ class ClaudeVersionsOverride(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             plist = {p[0]: p[2] for p in CHK.probes(CHK.brand()["name"])}
         self.assertEqual(plist["launcher-flags"], ["tools/launcher-flags", "--claude", self.p("2.1.11")[0]])
-        self.assertEqual(plist["respawn-keepset"],
-                         ["tools/respawn-keepset", "--claude", self.p("2.1.9")[0], "--claude", self.p("2.1.11")[0]])
+        self.assertTrue(callable(plist["respawn-keepset"]))   # a fixture binary: no version counts there
         argvs = []
         with mock.patch.object(CHK, "run", lambda argv, label, **kw: argvs.append(list(argv))):
             CHK.x_launcher("phase0", root="/r")

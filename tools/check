@@ -121,7 +121,7 @@ background restart's keep-set in restart.pm against the respawnFlags sanitizer o
 installed Claude Code, read from the binary, never run; with CHECK_CLAUDE_VERSIONS set, both
 get only its versions, by path), tests/keepset/run.py (its reader
 scope check on fixture binaries: a well-scoped reader passes, each broken scope fact leaves the
-walk different), then tests/launcher/run.sh
+walk different; which versions count), then tests/launcher/run.sh
 (its cases with a stub claude under every installed POSIX shell); integration adds
 tests/launcher/docker.sh (the same cases on Linux: debian:bookworm-slim with dash as /bin/sh
 and bash, and the local launcher-test-alpine:1 with busybox ash and zsh; no network, no
@@ -241,7 +241,7 @@ STORE_CHECK_REPO_TMP (set by BT-02 for the copy's run): X-H's --repo-tmp;
 LAUNCHER_DOCKER=skip (X-launcher without its Docker part);
 CHECK_CLAUDE_VERSIONS=x.y.z[,x.y.z...] (the Claude Code versions a run is tested on: every step
 that counts the installed versions, X-launcher's launcher-flags and respawn-keepset and the
-X-tools probes of both, counts only these, so a version installed mid-run does not enter it; each
+X-tools probe of the first, counts only these, so a version installed mid-run does not enter it; each
 must be installed in the account's own ~/.local/share/claude/versions/, and an empty value or
 item, a version not in x.y.z form, one named twice or one not installed stops the run before its
 first step with exit 2; the run prints the versions it counts and the installed ones it leaves
@@ -846,6 +846,19 @@ def probes(name):
                 raise Fail("X-tools respawn-keepset: restart.pm has no " + old.strip())
             t = t.replace(old, new, 1)
         write_text(p, t)
+
+    def respawn_keepset_run(d):
+        """The copy's tools/respawn-keepset on a fixture binary (tests/keepset/run.py's good one),
+        whose Sets are this tree's own, unplanted table: no installed Claude Code is read."""
+        loader = importlib.machinery.SourceFileLoader("keepset_fixture", os.path.join(REPO, "tests", "keepset", "run.py"))
+        ks = importlib.util.module_from_spec(importlib.util.spec_from_loader("keepset_fixture", loader))
+        loader.exec_module(ks)
+        with tempfile.TemporaryDirectory(prefix="keepset-") as t:
+            b = os.path.join(t, KEEPSET_FIXTURE)
+            ks.write_good(b)
+            r = subprocess.run([os.path.join(d, "tools", "respawn-keepset"), "--claude", b], cwd=d,
+                               capture_output=True, text=True, env=iso_env())
+        return r.returncode, r.stdout + r.stderr
 
     def npm(d):
         write_text(os.path.join(d, "plugin", "package.json"), '{"dependencies":{"left-pad":"1.3.0"}}\n')
@@ -2493,6 +2506,9 @@ def probes(name):
          [r"^X-H REFUSED: X-H: exit 255; the runner did not finish"], None),
         ("module-rule", "X-validate (Claude Code module rules)", validate_copy, module_rule,
          [r"^X-validate error hooks\.json \S*register\.ts: .*register\.ts", r"^X-validate REFUSED: X-validate plugin: exit 1, [1-9]"], None),
+        ("respawn-keepset", "restart keep-set", respawn_keepset_run, respawn_keepset,
+         [r"^KEEPSET [0-9.]+ var: --tools in Claude Code, not in the table$",
+          r"^KEEPSET [0-9.]+ bool: --resume in the table, not in Claude Code$"], None),
         ("planning", "private notes", ["tools/gates", "plugin", "--names", os.devnull, "--brand", name, "--only", "planning"],
          planning_track,
          [r"^GATE planning plugin/\.planning/nested\.md: planning tracked",
@@ -2500,21 +2516,17 @@ def probes(name):
     ]
     installed = installed_claudes()
     if installed:
-        # the fake home of iso_env() has no Claude Code: the account's installed ones, by path
-        # (launcher-flags runs the newest's --help with the fake HOME; respawn-keepset only reads)
+        # the fake home of iso_env() has no Claude Code: the account's newest installed one, by path
+        # (launcher-flags runs its --help with the fake HOME)
         out += [
             ("launcher-flags", "restart launcher flags", ["tools/launcher-flags", "--claude", installed[-1]],
              launcher_flags,
              [r"^LAUNCHER-FLAGS missing --verbose$",
               r"^LAUNCHER-FLAGS arity --tools: table val, help var$",
               r"^LAUNCHER-FLAGS missing command doctor$"], None),
-            ("respawn-keepset", "restart keep-set",
-             ["tools/respawn-keepset"] + [a for b in installed for a in ("--claude", b)], respawn_keepset,
-             [r"^KEEPSET [0-9.]+ var: --tools in Claude Code, not in the table$",
-              r"^KEEPSET [0-9.]+ bool: --resume in the table, not in Claude Code$"], None),
         ]
     else:
-        print("X-tools: NOTE the launcher-flags and respawn-keepset probes are skipped: no Claude Code in "
+        print("X-tools: NOTE the launcher-flags probe is skipped: no Claude Code in "
               "~/.local/share/claude/versions/ of the account's home")
     if pinned:
         out += [
@@ -2641,6 +2653,10 @@ class AfterClean:
     def on(self, out):
         m = re.search(self.rx, out, re.M)
         return self.make(int(m.group(1))) if m else None
+
+
+# The fixture binary's version in the respawn-keepset probe: newer than any that can be listed.
+KEEPSET_FIXTURE = "9999.0.0"
 
 
 def probe_run(argv, d):

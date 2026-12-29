@@ -13,8 +13,8 @@ one copy, which is put back after each: every file, link and folder a prep or pl
 A plant that fails there is run again on a fresh copy of its own, and only a failure there counts,
 so a restore that missed something cannot fail a plant that is fine.
 
-The probe list is the one this machine's selftest runs (the launcher-flags, respawn-keepset and
-strict canary probes are in it only where their Claude Code is installed). Preps that need git
+The probe list is the one this machine's selftest runs (the launcher-flags and strict canary
+probes are in it only where their Claude Code is installed). Preps that need git
 history run git in X-tools' own fake home (iso_env), as in a selftest.
 """
 import importlib.machinery, importlib.util, os, shutil, stat, tempfile, unittest

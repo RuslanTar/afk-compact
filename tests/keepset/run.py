@@ -17,9 +17,14 @@ Usage: tests/keepset/run.py
   version into bundles/<version@hash>/claude.app/Contents/MacOS/claude. The first name on the way
   from the given path (or `claude` on PATH) to the file that is a version is the one meant; with
   none, or one in other digits than ASCII ones, the tool refuses (exit 2).
+  Then which versions count (RULE), run in a small copy of the tool and its table: a listed one
+  and the newest readable one when it is newer than every listed one. With none of them there is
+  nothing to compare: exit 1, one line that names each version seen and why it does not count,
+  no other finding and nothing recorded. The order of the --claude paths changes nothing.
+  tools/check's X-tools probe `respawn-keepset` runs on the good binary (write_good).
   Prints `ok` or `not ok` per case, then `KEEPSET-TESTS: PASS|FAIL (...)`. Exit 0 or 1.
 """
-import importlib.machinery, importlib.util, os, shutil, struct, subprocess, sys, tempfile
+import importlib.machinery, importlib.util, os, re, shutil, struct, subprocess, sys, tempfile
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -114,6 +119,17 @@ def build(sani, reader=None, decoy=None, graph=True):
     return binary(chunks, graph)
 
 
+def write_good(path):
+    """Write the good binary to path (its file name is the version): its Sets are this tree's table."""
+    with open(path, "wb") as f:
+        f.write(build(sani_chunk(), reader_chunk()))
+
+
+def aot():
+    """An AOT build: the entry point holds nothing, another module the compiled image."""
+    return binary([("/$bunfs/root/cli", ""), ("/$bunfs/root/image", "BUNAOT01 fixture")])
+
+
 def wrapped(extra):
     return sani_chunk(extra=extra)
 
@@ -180,6 +196,55 @@ def links(tmp):
     ]
 
 
+def rule(tmp):
+    """[(name, versions in the order given, more argv, exit, lines wanted, texts refused)] and the
+    folder of the tool's copy: which versions count, by a table that lists 2.1.333 and 2.1.337."""
+    root = os.path.join(tmp, "rule")
+    for rel in ("tools/respawn-keepset", rk.TABLE):
+        os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+        shutil.copy(os.path.join(REPO, rel), os.path.join(root, rel))
+    table = os.path.join(root, rk.TABLE)
+    with open(table, encoding="utf-8") as f:
+        t = f.read()
+    t, n = re.subn(r"^our @KEEPSET_CHECKED = qw\([^)]*\);", "our @KEEPSET_CHECKED = qw(2.1.333 2.1.337);", t, flags=re.M)
+    if n != 1:
+        sys.exit("tests/keepset: restart.pm has no single @KEEPSET_CHECKED")
+    with open(table, "w", encoding="utf-8") as f:
+        f.write(t)
+    good = build(sani_chunk(), reader_chunk())
+    lit = 'new Set(["'
+    differs = build(sani_chunk().replace(lit, lit + '--planted","', 1), reader_chunk())
+    if differs == good:
+        sys.exit("tests/keepset: no Set to plant on")
+    bins = os.path.join(root, "bins")
+    os.mkdir(bins)
+    for v, data in (("2.1.99", differs), ("2.1.325", differs), ("2.1.326", good), ("2.1.337", good), ("2.1.350", differs),
+                    ("2.1.351", good), ("2.1.357", aot()), ("2.1.358", aot())):
+        with open(os.path.join(bins, v), "wb") as f:
+            f.write(data)
+    none = "KEEPSET nothing to compare: no version listed in @KEEPSET_CHECKED and none newer than 2.1.337 could be read ("
+    older = "{}: older than 2.1.337 and not listed"
+    image = "{}: an AOT build"
+    end = "); a listed version is needed: 2.1.333 2.1.337"
+    note = "KEEPSET {}: differs from the table (an older version not listed; not a finding)"
+    planted = "KEEPSET {} val: --planted in Claude Code, not in the table"
+    line = "KEEPSET nothing to compare"
+    return root, bins, [
+        ("older-beside-listed", ["2.1.325", "2.1.337"], [], 0, [note.format("2.1.325")], [line, "--planted"]),
+        ("older-beside-aot", ["2.1.325", "2.1.357", "2.1.358"], [], 1,
+         [note.format("2.1.325"), none + "; ".join([older.format("2.1.325"), image.format("2.1.357"), image.format("2.1.358")]) + end],
+         ["--planted", "PASS"]),
+        ("older-alone", ["2.1.325"], [], 1, [none + older.format("2.1.325") + end], ["--planted", "PASS"]),
+        ("older-that-matches", ["2.1.326"], ["--record"], 1, [none + older.format("2.1.326") + end], ["PASS", "@KEEPSET_CHECKED = "]),
+        ("aot-alone", ["2.1.358", "2.1.357"], ["--record"], 1,
+         [none + image.format("2.1.357") + "; " + image.format("2.1.358") + end], ["PASS", "@KEEPSET_CHECKED = "]),
+        ("newer-differs", ["2.1.350"], [], 1, [planted.format("2.1.350")], [line, "PASS"]),
+        ("newest-given-first", ["2.1.350", "2.1.99", "2.1.337"], [], 1,
+         [planted.format("2.1.350"), note.format("2.1.99")], [line, "PASS", planted.format("2.1.99")]),
+        ("newest-matches-given-first", ["2.1.351", "2.1.325"], [], 0, [note.format("2.1.325")], [line, "--planted"]),
+    ]
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="keepset-tests-")
     fails = []
@@ -213,9 +278,24 @@ def main():
                                               out.splitlines()[-1] if out else "no output"))
             if not ok:
                 fails.append(name)
+        root, bins, rules = rule(tmp)
+        with open(os.path.join(root, rk.TABLE), "rb") as f:
+            table = f.read()
+        for name, versions, more, code, wanted, refused in rules:
+            p = subprocess.run([sys.executable, os.path.join(root, "tools", "respawn-keepset")]
+                               + [a for v in versions for a in ("--claude", os.path.join(bins, v))] + more, cwd=root,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+            lines = p.stdout.splitlines()
+            with open(os.path.join(root, rk.TABLE), "rb") as f:
+                same = f.read() == table
+            ok = (p.returncode == code and same and all(lines.count(w) == 1 for w in wanted)
+                  and not any(r in p.stdout for r in refused))
+            print("{} {}: exit {}, {}".format("ok" if ok else "not ok", name, p.returncode, lines[-1] if lines else "no output"))
+            if not ok:
+                fails.append(name)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print("KEEPSET-TESTS: {} ({} cases{})".format("FAIL" if fails else "PASS", len(CASES) + len(named),
+    print("KEEPSET-TESTS: {} ({} cases{})".format("FAIL" if fails else "PASS", len(CASES) + len(named) + len(rules),
                                                   ", failed: " + " ".join(fails) if fails else ""))
     return 1 if fails else 0
 
