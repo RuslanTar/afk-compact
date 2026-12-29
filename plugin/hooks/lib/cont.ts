@@ -4,7 +4,7 @@ import type { Deps, LoadState } from './deps'
 import type { Verdict } from './detect'
 import { isOk } from './detect'
 import type { Auto, ContAfter } from './gate'
-import { ask, release, reserve, sinceNow, still, submitAuto } from './gate'
+import { ask, genNow, release, reserve, sinceNow, still, submitAuto } from './gate'
 import type { HaltReason } from './handoff-turn'
 import { claimBy } from './helper'
 import { helperMissing, log } from './log'
@@ -343,7 +343,7 @@ export async function pendEarly(d: Deps, a: Auto): Promise<'ok' | 'person' | 'no
   // A restart carries the continue by itself (restart.ts).
   if (!sends(d) || s.halt.active || s.ident?.restart === 'on') return 'no'
   const due = (await d.now()) + EARLY_MS
-  const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: 'continue', after: a.after ?? null, gen: s.auto.gen, due, left: null, early: 1, asks: s.auto.noted ? 0 : s.auto.asks ? 1 : s.auto.asksHead ? 2 : 0 }))
+  const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: 'continue', after: a.after ?? null, gen: genNow(s, a), due, left: null, early: 1, asks: s.auto.noted ? 0 : s.auto.asks ? 1 : s.auto.asksHead ? 2 : 0 }))
   return r?.r === 'ok' ? 'ok' : r?.r === 'stale' ? 'person' : 'no'
 }
 

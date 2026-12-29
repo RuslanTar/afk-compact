@@ -1463,3 +1463,42 @@ test('an answer given in A before its record is read again takes no other agent\
   await s.advance(HOUR)
   expect([s.conts().length, s.broken]).toEqual([0, []])
 })
+
+// ---- a message right as the work that follows a turn goes into the record
+
+test('a message that a hook refuses, at every step from a nudged turn\'s end to its compaction: no continue comes of that turn', async () => {
+  for (let n = 0; n < 400; n++) {
+    const s = sim()
+    const a = await nudged(s)
+    void s.endTurn(a, CLOSING, 610000)
+    await s.rest()
+    let i = 0
+    while (s.compacts.length === 0) {
+      if (i++ === n) void s.prompt(a, 'wait', 'composer', true)
+      if (await s.step()) continue
+      const next = s.nextTimer()
+      if (next === undefined || i > n + 400) break
+      s.t = Math.max(s.t, next)
+      s.fire()
+    }
+    if (i <= n) return
+    await s.advance(HOUR)
+    expect([n, s.conts().length, s.op(), s.broken]).toEqual([n, 0, null, []])
+  }
+})
+
+test('a message starts its turn while a second one is refused by a hook, at every step: the record has the turn as the person\'s', async () => {
+  for (let n = 0; n < 400; n++) {
+    const s = sim()
+    const a = await one(s)
+    void s.prompt(a, 'result', 'task-notification')
+    await s.settle()
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    void s.endTurn(a, 'Done with that step.', 60000)
+    let i = 0
+    for (; i === n || (await s.step()); i++) if (i === n) void s.prompt(a, 'wait', 'composer', true)
+    if (i <= n) return
+    expect([n, a.turn?.text, s.rec().procs[0]?.turn, s.broken]).toEqual([n, 'next step please', 1, []])
+  }
+})

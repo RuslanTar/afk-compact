@@ -91,11 +91,16 @@ export async function tellSent(d: Deps, sid: string, id: string, took: boolean |
   await step(d, sid, 'sent', () => ({ id, at, ...(took === undefined ? { unsure: 1 } : took ? {} : { refused: 1, drop: over ? 1 : 0 }) }))
 }
 
-/** The generation `a` belongs to: its own once the record holds it, else the one of this load's work now. */
+/** The generation `a` belongs to: its own once the record holds it, else the one of this load's work now (`genNow`). */
 function genOf(s: LoadState, a: Auto): number {
   if (a.gen !== undefined) return a.gen
   const op = s.auto.rec.op
-  return op?.id === a.key ? op.gen : s.auto.gen
+  return op?.id === a.key ? op.gen : genNow(s, a)
+}
+
+/** The generation of this load's work, for a step that is made after others: none (-1) once a person acted here since `a` was due. */
+export function genNow(s: LoadState, a: Since): number {
+  return still(s, a) ? s.auto.gen : -1
 }
 
 /** A place in the hour for `a`, or why there is none (autorec.pm `reserve`). */

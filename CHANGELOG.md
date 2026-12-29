@@ -11,8 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - After every planned compaction the session now goes on by itself with one automatic continue; it stopped until you wrote something. None is sent when the work is done, when only your answer is missing, or after you wrote. Each counts toward `max_auto_continues_per_hour`.
 - A pause after the hourly limit of continues, two failed summaries or a compaction loop now ends by itself after 15 minutes, 1 hour or 4 hours, at most three times in 24 hours in all; it stayed on until your next message.
 - An automatic continue now waits while the prompt box holds text or a question or permission dialog is open, and is dropped once you write, press Esc or leave with `/clear`. With one session open in two places, only the place you used last goes on by itself.
+- Opening the session in a second place while a turn runs in the first now leaves that turn and its continue there.
+- A message you type into a running turn now decides whether the work goes on: a continue follows only when that turn closes on the checkpoint block with a step that can start.
 - A waiting continue or pause now outlasts a plugin reload, and the continue after a planned compaction also comes when the plugin reloads or Claude Code ends during it.
-- No automatic continue is sent twice. When it is unclear whether one went in, the work waits for you or for the end of that Claude Code process.
+- No automatic continue or handoff prompt is sent twice. When it is unclear whether one went in, the work waits for you or for the end of that Claude Code process.
 - Compaction summaries now ask what each open step waits for: a job, you, or nothing (`waits: none`). A question to you no longer stops the steps marked `waits: none`; an unmarked step after a waiting one counts as waiting too.
 - `waits: none` opens no gate: a step that needs your approval or answer, or acts on others, such as a push, still waits for you.
 - A continue that did almost no work, at most three tool calls, no longer leads to a nudge or another compaction of the plugin's.

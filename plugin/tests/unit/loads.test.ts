@@ -87,8 +87,8 @@ type Call = { load: Load; name: string; go: () => void }
 type Timer = { load: Load; at: number; fn: () => void; on: boolean }
 /** `at`: when Claude Code took it (Infinity before that, -Infinity: never); `seq`: when it was in the conversation; */
 export type Send = { at: number; seq: number; p: Proc; sid: string; text: string; id: string; kind: string; day: boolean }
-/** `moot`: the process was left, but it did not act for the session: nothing of the work ended with it. */
-type Act = { p: Proc; sid: string; how: string; at: number; seq: number; told: number | undefined; moot?: boolean }
+/** `moot`: the process was left, but it did not act for the session: nothing of the work ended with it; `first`: it counts from the plugin's first event there; `cut`: the record had it, and was cut. */
+type Act = { p: Proc; sid: string; how: string; at: number; seq: number; told: number | undefined; moot?: boolean; first?: true; cut?: true }
 
 export class Sim {
   readonly w = new World()
@@ -200,7 +200,12 @@ export class Sim {
         if (argv[2] === 'interrupt' && j.r !== 'other') for (const a of this.acts) if (a.p === p && a.sid === sid && a.at <= (auto.at ?? 0)) a.told ??= seq
         if (argv[2] === 'interrupt' && j.r === 'other') for (const a of this.acts) if (a.p === p && a.sid === sid && a.told === undefined && (a.how === 'exit' || a.how.startsWith('/'))) a.moot = true
         const how = argv[2] === 'open' && !['mine', 'other'].includes(j.r) ? 'opening' : j.r === 'took' ? 'answer' : undefined
-        if (how !== undefined) for (const a of this.acts) if (a.p === p && a.sid === sid && a.how === how) a.told ??= seq
+        if (how !== undefined) for (const a of this.acts) {
+          if (a.p !== p || a.sid !== sid || a.how !== how || a.told !== undefined) continue
+          a.told = seq
+          // A running process that a `/clear` or `/resume` brought to the session opens it with its first event there.
+          if (a.first) a.seq = Math.max(a.seq, ...this.acts.filter(z => z !== a && z.at <= (auto.at ?? 0)).map(z => z.seq + 0.5))
+        }
         // An answer given in another process goes on with the work by itself.
         if (how === 'answer') this.owed.delete(sid)
         if (j.r === 'old') this.owed.delete(sid)
@@ -427,7 +432,7 @@ export class Sim {
       if (x.sid !== sid || (x.p !== p && this.acts.some(y => (y.p === p || (y.p === from && y.how !== 'opening')) && y.sid === sid && y.seq > start && (y.seq > x.seq ? brings(x) || y.how !== 'opening' : x.how === 'opening' && y.how === 'opening' && (y.told ?? 0) > (x.told ?? Infinity))))) continue
       // What another process left with is over; an act here that the record heard of after that is not.
       const left = this.acts.find(z => z.p === x.p && z.sid === sid && leaves(z) && z.seq >= x.seq)
-      if (x.moot || (x.p !== p && from === p && leaves(x))) continue
+      if (x.moot || (x.cut && (x.p !== p || x.how === 'opening')) || (x.p !== p && from === p && leaves(x))) continue
       if (x.p !== p && left && this.acts.some(y => y.p === p && y.sid === sid && y.how !== 'opening' && (y.told ?? 0) > (left.told ?? Infinity))) continue
       // Opening the session and an answer in this process only bring the work here.
       if (x.p === p && brings(x)) continue
@@ -539,8 +544,9 @@ export class Sim {
     const mine = rec.actor?.pid === String(p.pid) && p.turn?.cut !== true
     p.led &&= mine && p.turn?.own === true && rec.turn !== null
     if (p.turn) p.turn.joined = p.turn.joined === true && mine && this.acts.some(x => x.p === p && x.how === 'message' && x.seq > (p.turn?.at ?? 0) && x.told !== undefined)
-    // Nor when that turn began.
+    // Nor when that turn began, and whose the prompts behind it are.
     p.turnStart = this.seq
+    for (const x of p.queue) x.theirs = false
     for (const x of p.dialogs.keys()) if (!told.some(y => y.dialogs.includes(x))) p.unseen.add(x)
     // A turn that the record does not have as a person's is one of nobody's for the new load.
     if (p.turn && !told.some(y => y.turn === 1)) {
@@ -585,8 +591,8 @@ export class Sim {
    * `joins`: the running turn takes it in, and none of its own follows.
    */
   async prompt(p: Proc, text: string, kind = 'composer', dropped = false, joins = false): Promise<void> {
-    // Sent in the moment a conversation is left, it is told under the old one's id, but its turn runs in the next.
-    const known = !p.leaving
+    // Sent in the moment a conversation is left (or right before), it is told under the old one's id, but its turn runs in the next.
+    const { sid, leaving } = p
     if (kind === 'composer') {
       this.act(p, 'message')
       p.draft = ''
@@ -597,7 +603,7 @@ export class Sim {
     const r = await this.raise(p, 'prompt.submit', { text, origin: { kind }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => (dropped ? { drop: 'refused' } : e))
     if (kind === 'composer' && r.drop === undefined && into && into === p.turn) into.theirs = true
     if (joins && into && into === p.turn) return
-    if (r.drop === undefined && p.alive) await this.enter(p, text, false, kind === 'composer' && known)
+    if (r.drop === undefined && p.alive) await this.enter(p, text, false, kind === 'composer' && !leaving && !p.leaving && p.sid === sid)
   }
 
   /** The running turn ends; what waited behind it starts next. */
@@ -710,7 +716,7 @@ export class Sim {
     await this.raise(p, 'session.end', { sessionId: p.sid, reason }, e => e)
     p.sid = to
     p.known.clear()
-    this.acts.push({ p, sid: to, how: 'opening', at: this.t, seq: ++this.seq, told: undefined })
+    this.acts.push({ p, sid: to, how: 'opening', at: this.t, seq: ++this.seq, told: undefined, first: true })
     p.tokens = 20000
     p.leaving = false
   }
@@ -849,10 +855,11 @@ export class Sim {
     if (text === undefined) return
     this.w.files.set(path, text.slice(0, 20))
     this.owed.delete(sid)
+    // A prompt that Claude Code may still hold is forgotten too: one more continue may come after the hour. And what a person did in which process.
+    for (const x of this.sends) if (x.sid === sid && x.at === Infinity) x.at = -Infinity
+    for (const x of this.acts) if (x.sid === sid && x.told !== undefined) x.cut = true
     for (const p of this.procs) {
       if (p.sid !== sid) continue
-      // A prompt it may still hold is forgotten too: one more continue may come after the hour.
-      for (const x of this.sends) if (x.p === p && x.sid === sid && x.at === Infinity) x.at = -Infinity
       p.blind = true
       p.known.clear()
       if (p.turn) p.turn.cut = true

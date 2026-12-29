@@ -108,6 +108,8 @@ function event(s: Sim, d: Dice, p: Proc): string {
       void s.clear(p, p.sid === SID_A ? SID_B : SID_A, d.pick(['clear', 'resume']))
       return 'clear'
     case 13:
+      // (In the 0.3 s of a `/clear` the new load would open the session that is being left.)
+      if (p.leaving) return ''
       s.reload(p)
       return 'reload'
     case 14:

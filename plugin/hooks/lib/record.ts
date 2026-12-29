@@ -196,7 +196,7 @@ export function step(d: Deps, sid: string, verb: Verb, args: () => Record<string
     if (fact) keep(a.untold, { sid, verb, args: args() })
     let told: Reply | undefined
     for (let x = a.untold[0]; x !== undefined; x = a.untold[0]) {
-      told = await ask(d, x.sid, x.verb, 'gen' in x.args && a.sid === x.sid ? { ...x.args, gen: a.gen } : x.args)
+      told = await ask(d, x.sid, x.verb, x.args.gen !== undefined && x.args.gen !== -1 && a.sid === x.sid ? { ...x.args, gen: a.gen } : x.args)
       if (told === undefined) {
         // Told again in a minute, though nothing else happens here: another process may go by it.
         // With no folder for a record there is nothing to tell.

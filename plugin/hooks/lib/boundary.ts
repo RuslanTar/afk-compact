@@ -133,7 +133,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   // A pause outlasts a turn no person started; their Esc in one ends its pending resume.
   await look(d, sid)
   await t.told
-  await tellDone(d, sid, t.reason === 'answer', ht !== undefined ? !ht.interjected : was !== undefined, closes)
+  await tellDone(d, sid, since, t.reason === 'answer', ht !== undefined ? !ht.interjected : was !== undefined, closes)
   await undeliveredCheck(d, sid)
   const end = await endHandoffTurn(d, sid, t.reason, t.answer)
   const nudged = s.lastCycle

@@ -902,7 +902,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
     r.turn = null
     const handoff = t?.kind === 'handoff'
     if (o.answer && !handoff) r.noted = 0
-    const goes = t !== null && ((handoff && r.noted > r.acted) || ((t.note === 1 || (handoff && t.why === 'precompact')) && (!t.led || o.closes === 1)))
+    const goes = t !== null && ((handoff && r.noted > r.acted) || ((t.note === 1 || (handoff && t.why === 'precompact')) && (!(t.led || o.led) || o.closes === 1)))
     if (goes && o.answer && o.gen === r.gen && !r.halt && !r.op && o.max > 0) {
       r.op = newOp(r, o, { kind: 'continue', id: 'o-' + o.rnd, after: 'handoff', due: now + 600000, left: o.left, early: 1 })
     }

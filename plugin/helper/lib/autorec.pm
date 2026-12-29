@@ -236,7 +236,7 @@ sub apply {
         $r->{turn} = undef;
         my $handoff = $t && $t->{kind} eq 'handoff' ? 1 : 0;
         $r->{noted} = 0 if $o->{answer} && !$handoff;
-        my $goes = $t && (($handoff && $r->{noted} > $r->{acted}) || (($t->{note} || ($handoff && ($t->{why} // '') eq 'precompact')) && (!$t->{led} || $o->{closes}))) ? 1 : 0;
+        my $goes = $t && (($handoff && $r->{noted} > $r->{acted}) || (($t->{note} || ($handoff && ($t->{why} // '') eq 'precompact')) && (!($t->{led} || $o->{led}) || $o->{closes}))) ? 1 : 0;
         $r->{op} = newop($r, $o, kind => 'continue', id => "o-$o->{rnd}", after => 'handoff', due => $now + $EARLY, left => $o->{left}, early => 1)
             if $goes && $o->{answer} && $o->{gen} == $r->{gen} && !$r->{halt} && !$r->{op} && $o->{max} > 0;
         return { r => 'ok', turn => $t, %more };

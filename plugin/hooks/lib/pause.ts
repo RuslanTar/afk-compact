@@ -11,9 +11,10 @@
 // one has no timer for it. A person's message or Esc in any of them ends what waits; one who opens the
 // session in another process, or answers a dialog there, has that one act from then on.
 import type { Deps, LoadState } from './deps'
-import type { Auto, ContAfter } from './gate'
+import type { Auto, ContAfter, Since } from './gate'
+import { isHuman } from './deps'
 import { prepare } from './alive'
-import { ask, release, sinceNow, still } from './gate'
+import { ask, genNow, release, sinceNow, still } from './gate'
 import { notHeld, sendContinue, skipRow } from './cont'
 import type { Fact, Op, Open, Rec } from './record'
 import { ensureIdent } from './log'
@@ -188,9 +189,10 @@ export async function tellPerson(d: Deps, how: 'message' | 'esc', joins = false)
 /** A prompt a person sent waits this long at most for the record to know of it. */
 export const PROMPT_WAIT_MS = 1000
 
-/** Their prompt did not enter: `before`, a turn of theirs ran already. */
+/** Their prompt did not enter: `before`, a turn of theirs ran already (or one began meanwhile, of an earlier prompt). */
 export function personStays(d: Deps, before: boolean): void {
-  d.state.auto.theirs = before
+  const s = d.state
+  s.auto.theirs = before || (s.mainTurnRunning && isHuman(s.turnOrigin))
   noteOpen(d)
 }
 
@@ -352,8 +354,8 @@ export function tellOfTurn(d: Deps, what: { calls: 4 } | { note: 1 }): void {
   if (sid !== undefined && sends(d)) void step(d, sid, 'turn', () => what).catch(() => undefined)
 }
 
-/** The main turn ended (`answer`: by itself; `closes`: on a checkpoint block that names work): what is open here now, and what it leaves, in one step. */
-export async function tellDone(d: Deps, sid: string, answer: boolean, handoff: boolean, closes = false): Promise<void> {
+/** The main turn ended (`answer`: by itself; `closes`: on a checkpoint block that names work; `since`: its end): what is open here now, and what it leaves, in one step. */
+export async function tellDone(d: Deps, sid: string, since: Since, answer: boolean, handoff: boolean, closes = false): Promise<void> {
   const s = d.state
   const a = s.auto
   a.theirs = false
@@ -364,7 +366,7 @@ export async function tellDone(d: Deps, sid: string, answer: boolean, handoff: b
   const there = openNow(s)
   const { ready } = a
   if (ready) a.told = JSON.stringify(there)
-  await step(d, sid, 'done', () => ({ ...(ready ? { there } : {}), answer: answer ? 1 : 0, closes: closes ? 1 : 0, gen: a.gen, left: nothingLeft(s) ?? null }))
+  await step(d, sid, 'done', () => ({ ...(ready ? { there } : {}), answer: answer ? 1 : 0, closes: closes ? 1 : 0, led: a.led !== undefined ? 1 : 0, gen: genNow(s, since), left: nothingLeft(s) ?? null }))
 }
 
 /** What a reload read back is checked against what the engine says now. No time ends a turn: only its end does, or a main loop at rest. */
@@ -385,7 +387,7 @@ async function checkRestored(d: Deps): Promise<void> {
     s.mainTurnRunning = false
     a.turn = undefined
     a.dialogs.delete('main')
-    await tellDone(d, a.sid, true, a.was !== undefined)
+    await tellDone(d, a.sid, sinceNow(s), true, a.was !== undefined)
   } else await tellOpen(d)
 }
 
@@ -531,7 +533,7 @@ export async function holdContinue(d: Deps, a: Auto, due?: number): Promise<void
   const s = d.state
   if (!still(s, a)) return
   const at = due ?? (await d.now())
-  const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: a.kind, after: a.after ?? null, gen: s.auto.gen, due: at, left: nothingLeft(s) ?? null }))
+  const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: a.kind, after: a.after ?? null, gen: genNow(s, a), due: at, left: nothingLeft(s) ?? null }))
   if (!still(s, a)) return
   if (r === undefined) s.auto.local = { a, due: at }
   else if (r.r !== 'ok') return notHeld(d, a, r.r)
