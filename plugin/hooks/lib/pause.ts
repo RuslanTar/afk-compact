@@ -55,6 +55,11 @@ export type AutoState = {
   untold: Fact[]
   /** Acts on their way to the record (`tellPerson`): until it has them, nothing goes out here either. */
   telling: number
+  /**
+   * A person's message joined the last main turn (the one before it, when that is a handoff turn of the
+   * plugin's), and it did not close on a checkpoint block that names work: no continue follows it (`stopped`).
+   */
+  led: boolean
   /** The operations given to Claude Code from here: none of them is ever taken back or sent again by this load. */
   handed: Set<string>
   /** Bumped synchronously at every session end, and at every message or Esc of the person's (`Since`). */
@@ -108,7 +113,7 @@ export type AutoState = {
 export function newAuto(): AutoState {
   return {
     sid: undefined, since: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, own: undefined, steps: Promise.resolve(), untold: [], telling: 0, handed: new Set(),
-    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, told: QUIET, lane: undefined, asks: false, asksHead: false,
+    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, led: false, told: QUIET, lane: undefined, asks: false, asksHead: false,
     noted: false, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, block: undefined, local: undefined, wait: undefined,
     tick: 0, notBefore: 0, seenAt: 0, looked: 0,
   }
@@ -132,9 +137,21 @@ export function nothingLeft(s: LoadState): Left | undefined {
 
 // ---- the person and the session
 
-/** Synchronous, before any await in a hook: nothing of this load that was due goes out any more. */
-export function personActs(s: LoadState, how: 'message' | 'esc'): void {
+/** The person led the last turn away from the work; a background result that was only noted since is work all the same. */
+export function stopped(s: LoadState): boolean {
+  return s.auto.led && !s.auto.noted
+}
+
+/**
+ * Synchronous, before any await in a hook: nothing of this load that was due goes out any more. `joins`:
+ * their message goes into the running turn, which is theirs from now on, whatever it was told before.
+ */
+export function personActs(s: LoadState, how: 'message' | 'esc', joins = false): void {
   const a = s.auto
+  if (joins) {
+    a.led = true
+    a.was = undefined
+  }
   a.person++
   a.next = undefined
   a.local = undefined
@@ -147,7 +164,7 @@ export function personActs(s: LoadState, how: 'message' | 'esc'): void {
  * from any load, and a pause has no resume. This process acts for the session from now on. Their
  * prompt waits for this one call, `PROMPT_WAIT_MS` at most (register.ts); then the record is told later.
  */
-export async function tellPerson(d: Deps, how: 'message' | 'esc'): Promise<void> {
+export async function tellPerson(d: Deps, how: 'message' | 'esc', joins = false): Promise<void> {
   const s = d.state
   s.auto.telling++
   try {
@@ -159,7 +176,7 @@ export async function tellPerson(d: Deps, how: 'message' | 'esc'): Promise<void>
       const open = JSON.parse(s.auto.told) as Open
       s.auto.told = JSON.stringify({ ...open, turn: how === 'message' ? 1 : 0, draft: how === 'message' ? 0 : open.draft })
     }
-    await step(d, sid, 'interrupt', () => ({ how, at }))
+    await step(d, sid, 'interrupt', () => ({ how, at, ...(joins ? { runs: 1 } : {}) }))
   } catch {
     // no session id: there is no record to tell
   } finally {
@@ -226,6 +243,7 @@ export function sessionEnds(s: LoadState): void {
   s.auto.restored.clear()
   s.auto.restoredTurn = false
   s.auto.was = undefined
+  s.auto.led = false
   s.auto.theirs = false
   s.auto.told = QUIET
   stopWait(s)
@@ -247,14 +265,23 @@ export function stopWait(s: LoadState): void {
 /** A question or permission dialog of an agent (`main`: of the session itself) opened. */
 export function dialogOpened(d: Deps, agent: string): void {
   const a = d.state.auto
-  a.restored.delete(agent)
   a.dialogs.add(agent)
   noteOpen(d)
 }
 
 /** A hook answered the permission: no dialog came. */
 export function noDialog(d: Deps, agent: string): void {
-  if (d.state.auto.dialogs.delete(agent)) noteOpen(d)
+  const a = d.state.auto
+  if (!a.restored.has(agent) && a.dialogs.delete(agent)) noteOpen(d)
+}
+
+/**
+ * A request to the model begins, of the main turn or of an agent: every call before it is over. So a
+ * dialog read back after a reload, whose call this load does not see end, was answered.
+ */
+export function requestStarts(d: Deps, agent: string): void {
+  const a = d.state.auto
+  if (a.restored.delete(agent) && a.dialogs.delete(agent)) noteOpen(d, true)
 }
 
 export function callStarts(d: Deps, agent: string): void {
@@ -265,22 +292,21 @@ export function callStarts(d: Deps, agent: string): void {
     a.restoredTurn = true
   }
   a.calls.set(agent, (a.calls.get(agent) ?? 0) + 1)
-  // It works again: the dialog read back after a reload is answered.
-  if (a.restored.delete(agent) && a.dialogs.delete(agent)) noteOpen(d)
 }
 
 /**
  * A tool call of an agent ended, or its turn did (`all`). Which call a permission dialog belongs to is
  * not told, so its dialog counts as open until none of its calls is under way. Its end is the person's
  * answer (`answered` false: a question ran out of time): one given here has this process act from then on.
+ * One read back after a reload is of a call this load does not see end: another call's end says nothing of it.
  */
 export function callEnds(d: Deps, agent: string, all = false, answered = true): void {
   const { calls, dialogs, restored } = d.state.auto
   const left = all ? 0 : (calls.get(agent) ?? 1) - 1
   if (left > 0) return void calls.set(agent, left)
   calls.delete(agent)
-  restored.delete(agent)
-  if (dialogs.delete(agent)) noteOpen(d, answered && !all)
+  if (all) restored.delete(agent)
+  if (!restored.has(agent) && dialogs.delete(agent)) noteOpen(d, answered && !all)
 }
 
 // ---- what a person has open here, for the other processes and for a reload
@@ -310,13 +336,13 @@ export async function tellOpen(d: Deps, withLeft = false, answered = false): Pro
   const { ready } = s.auto
   if (!answered && (!ready || (!news && now === s.auto.told))) return
   if (ready) s.auto.told = now
-  await step(d, sid, 'there', () => ({ ...(ready ? { there: open } : {}), ...(news ? { left } : {}), ...(at !== undefined ? { answered: at } : {}) }))
+  await step(d, sid, 'there', () => ({ ...(ready ? { there: open } : {}), ...(news ? { left } : {}), ...(at !== undefined ? { answered: at, ...(s.mainTurnRunning ? { runs: 1 } : {}) } : {}) }))
 }
 
-/** A main turn starts in the acting process. Not waited for: every later step comes after it. */
-export function tellTurn(d: Deps, sid: string, kind: 'continue' | 'handoff' | 'person' | 'other', why: string | null = null): void {
+/** A main turn starts in the acting process (`turnId`). Not waited for: every later step comes after it. */
+export function tellTurn(d: Deps, sid: string, turnId: string, kind: 'continue' | 'handoff' | 'person' | 'other', why: string | null = null): void {
   if (passive(d.state) || (!sends(d) && d.state.auto.rec.rev === 0)) return
-  void step(d, sid, 'turn', () => ({ kind, why })).catch(() => undefined)
+  void step(d, sid, 'turn', () => ({ kind, why, turn: turnId, led: d.state.auto.led ? 1 : 0 })).catch(() => undefined)
 }
 
 /** What a new load has to know of the running turn: its fourth tool call, or that it was told that the work goes on. */
@@ -325,8 +351,8 @@ export function tellOfTurn(d: Deps, what: { calls: 4 } | { note: 1 }): void {
   if (sid !== undefined && sends(d)) void step(d, sid, 'turn', () => what).catch(() => undefined)
 }
 
-/** The main turn ended (`answer`: by itself): what is open here now, and what it leaves, in one step. */
-export async function tellDone(d: Deps, sid: string, answer: boolean, handoff: boolean): Promise<void> {
+/** The main turn ended (`answer`: by itself; `closes`: on a checkpoint block that names work): what is open here now, and what it leaves, in one step. */
+export async function tellDone(d: Deps, sid: string, answer: boolean, handoff: boolean, closes = false): Promise<void> {
   const s = d.state
   const a = s.auto
   a.theirs = false
@@ -337,7 +363,7 @@ export async function tellDone(d: Deps, sid: string, answer: boolean, handoff: b
   const there = openNow(s)
   const { ready } = a
   if (ready) a.told = JSON.stringify(there)
-  await step(d, sid, 'done', () => ({ ...(ready ? { there } : {}), answer: answer ? 1 : 0, gen: a.gen, left: nothingLeft(s) ?? null }))
+  await step(d, sid, 'done', () => ({ ...(ready ? { there } : {}), answer: answer ? 1 : 0, closes: closes ? 1 : 0, gen: a.gen, left: nothingLeft(s) ?? null }))
 }
 
 /** What a reload read back is checked against what the engine says now. No time ends a turn: only its end does, or a main loop at rest. */
@@ -544,7 +570,9 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
     a.restoredTurn = true
     // How many calls it made is known only from the fourth on: else it counts as a short one.
     if (turn?.kind === 'continue') a.turn = { calls: turn.calls ?? 0 }
-    if (turn?.kind === 'handoff') a.was = turn.why ?? 'idle'
+    if (turn?.led === 1) a.led = true
+    if (turn?.kind === 'handoff' && !(a.person > 0 && a.led)) a.was = turn.why ?? 'idle'
+    if (turn?.id != null) s.turnId = turn.id
     if (turn?.note === 1) s.resumeAfter = true
     if (turn?.note === 1 || turn?.kind === 'handoff') s.nudgedThisTurn = true
   }

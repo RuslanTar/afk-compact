@@ -18,7 +18,7 @@ import { log } from './log'
 import { drawNonce } from './nonce'
 import { clearHalt, setNoted } from './cont'
 import type { ContAfter, Since } from './gate'
-import { personAtWork, sinceNow, still } from './gate'
+import { personAtWork, sinceNow, still, tellSent } from './gate'
 import { CONT_IDLE_CALLS, tellOfTurn } from './pause'
 import { storeRuntime } from './resume'
 import { IDLE_MIN_TEXT, gapSeconds, limitFields, markIdlePublished, submitDropped } from './idle'
@@ -340,7 +340,7 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
   // The last questions: the session's record (a person's act in another load, a turn or a dialog
   // open there), then the prompt box and the dialogs here.
   const id = opened
-  const ok = await step(d, sid, 'authorise', () => ({ id, kind: 'handoff', gen: s.auto.gen }))
+  const ok = await step(d, sid, 'authorise', () => ({ id, kind: 'handoff', gen: s.auto.gen, why: h.reason }))
   if (await otherSession(opened)) return true
   // The prompt box last: what is typed while another answer is awaited counts.
   const draft = await d.promptDraft()
@@ -362,14 +362,22 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
   // The shadow forks start here, not awaited, from the same prefix as this turn.
   shadowStartM2(d, h, shadow, opened)
   h.phase = 'submitted'
-  submitPending(s, text)
+  // Its name ends it, as a continue's: a later load finds it by that, in the transcript and at its turn's start.
+  const named = `${text} [${opened}]`
+  submitPending(s, named)
   s.handoffSubmitting = true
+  let took: boolean | undefined
   try {
-    if (!(await d.submit(text))) throw new Error('refused')
+    took = await d.submit(named)
   } catch {
-    s.handoffSubmitting = false
-    submitSettled(s)
-    if (userFirst()) {
+    // Nobody knows: nothing more goes out while Claude Code may hold it (autorec.pm `held`).
+  }
+  s.handoffSubmitting = false
+  if (took !== true) submitSettled(s)
+  const first = userFirst()
+  await tellSent(d, sid, opened, took)
+  if (took !== true) {
+    if (first) {
       // Our prompt.submit hook dropped it: a user prompt came first, and its turn cancels the
       // handoff turn (`why=user-turn`, at its turn.start). Our prompt never runs.
       s.orphanSubmit = false
@@ -384,7 +392,6 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
     await handoffTurnClose(d, sid, opened, 'cancelled')
     return false
   }
-  s.handoffSubmitting = false
   shadowPluginSide(d, h, 'submitted')
   return true
 }
@@ -516,10 +523,12 @@ export async function onInterjection(d: Deps, sid: string, turnId: string): Prom
 /**
  * `prompt.submit` of another's prompt delivered into the running handoff turn: a background result
  * it only notes. It stays recorded until a turn that is no handoff turn ended with it in view
- * (boundary.ts onTurnComplete), and until then work is left whatever the summary says.
+ * (boundary.ts onTurnComplete), and until then work is left whatever the summary says. One that an
+ * earlier load began is known by its id in the record (pause.ts `opens`).
  */
 export async function onNoted(d: Deps, sid: string, turnId: string): Promise<void> {
-  if (running(d)?.turnId !== turnId) return
+  const s = d.state
+  if ((running(d)?.turnId ?? (s.auto.was !== undefined ? s.turnId : undefined)) !== turnId) return
   await setNoted(d, sid)
 }
 

@@ -161,6 +161,8 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   const human = !ours && isHuman(s.turnOrigin)
   s.auto.turn = ours && cont ? { calls: 0 } : undefined
   s.auto.was = undefined
+  // A handoff turn of the plugin's changes nothing of what the person made of the turn before it.
+  if (!ours || cont) s.auto.led = false
   s.auto.restoredTurn = false
   if (human) s.auto.theirs = true
   s.auto.lane = undefined
@@ -199,9 +201,16 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
     s.idleEpisode = undefined
     s.publishedSinceHuman = false
   }
+  // A prompt that an earlier load gave to Claude Code, which held it (a menu): its name tells.
+  const came = ours || human ? undefined : s.auto.rec.sends.find(x => text.includes(`[${x.id}]`))
+  if (came?.kind === 'handoff') {
+    s.auto.was = came.why ?? 'idle'
+    s.nudgedThisTurn = true
+  } else if (came !== undefined) s.auto.turn = { calls: 0 }
   // A continue that waited gives way to any turn; a pause outlasts one no person started.
-  if (ours) tellTurn(d, sid, cont ? 'continue' : 'handoff', cont ? null : s.handoffTurn?.reason ?? null)
-  else tellTurn(d, sid, human ? 'person' : 'other')
+  if (s.auto.turn !== undefined) tellTurn(d, sid, turnId, 'continue')
+  else if (ours || s.auto.was !== undefined) tellTurn(d, sid, turnId, 'handoff', s.auto.was ?? s.handoffTurn?.reason ?? null)
+  else tellTurn(d, sid, turnId, human ? 'person' : 'other')
   noteOpen(d)
   await onHandoffTurnStart(d, sid, ours, turnId, alone)
   await writeAlive(d, sid, turnId)

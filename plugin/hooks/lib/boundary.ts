@@ -21,11 +21,12 @@ import { commandClass, isHuman, pluginCompactOff, rejectClass, rejectText, userF
 import { compactOff, log, markHeadless, sessionLine, skipClass } from './log'
 import { ownReadings, planShares, recordDeltas, usageFields } from './limits'
 import type { Limit } from './limits'
+import { laneLeft } from './lane'
 import { askLine, headingAsks, turnQuestion } from './question'
 import type { Auto, ContAfter, Since } from './gate'
 import { sinceNow, still } from './gate'
 import { drawNonce, randomHex } from './nonce'
-import { CONT_IDLE_CALLS, PAUSE_TICK_MS, holdContinue, tellDone, tellOpen } from './pause'
+import { CONT_IDLE_CALLS, PAUSE_TICK_MS, holdContinue, stopped as ledAway, tellDone, tellOpen } from './pause'
 import { look, passive, step } from './record'
 import { armOwed, settleOwed, undeliveredCheck } from './resume'
 import { restartMoment } from './restart'
@@ -45,8 +46,6 @@ export type BoundaryOpts = {
   exemptHalt?: boolean
   /** The conversation and the person's last act when it was due: its continue goes by them (gate.ts). */
   since?: Since
-  /** A person typed into the handoff turn that just ended: they lead, so no continue follows. */
-  led?: true
   /** The turn before it was told that the plugin goes on with the work (the nudge's `[continue]`): without a compaction a continue comes all the same. */
   told?: true
   /** The compaction after a handoff turn: also exempt from cooldown and the target check. */
@@ -112,10 +111,14 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
     s.auto.asksHead = headingAsks(t.answer)
   }
   s.auto.dialogs.delete('main')
+  s.auto.restored.delete('main')
   s.auto.calls.delete('main')
   s.auto.restoredTurn = false
   const since = t.since
-  const led = ht?.interjected === true
+  // A message of the person's joined the turn: what it was promised holds only if it closes on more work by itself.
+  const closes = t.reason === 'answer' && !s.lastTurnAsksUser && !headingAsks(t.answer) && closesOnWork(t.answer)
+  if (closes) s.auto.led = false
+  if (s.auto.led) s.resumeAfter = false
   const idleCont = s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS
   s.auto.turn = undefined
   // The idle episode starts at a human-origin turn's end; the timer is (re)armed at every
@@ -130,7 +133,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   // A pause outlasts a turn no person started; their Esc in one ends its pending resume.
   await look(d, sid)
   await t.told
-  await tellDone(d, sid, t.reason === 'answer', ht !== undefined ? !led : was !== undefined)
+  await tellDone(d, sid, t.reason === 'answer', ht !== undefined ? !ht.interjected : was !== undefined, closes)
   await undeliveredCheck(d, sid)
   const end = await endHandoffTurn(d, sid, t.reason, t.answer)
   const nudged = s.lastCycle
@@ -146,7 +149,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
     schedule(d, 500, { exemptHalt: end.exemptHalt, since, afterHandoff: { ht: end.ht, path: end.path, reported: end.reported, stats: end.stats, seq } })
     return
   }
-  if (was !== undefined && !(led && ht !== undefined)) {
+  if (was !== undefined) {
     // Its report is in its folder; the compaction that follows it writes the whole form.
     if (t.reason === 'answer' && was === 'precompact') schedule(d, 500, { since, told: true })
     else if (t.reason === 'answer' && s.auto.noted) await goOn(d, sid, 'handoff', since)
@@ -154,7 +157,7 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   }
   // Told that the plugin goes on with the work (the nudge of a cycle that is not the last one).
   const told = s.resumeAfter && nudged === null
-  const next = await turnEnds(d, sid, t, { nudged, told, led, idleCont, ownCompactTurn })
+  const next = await turnEnds(d, sid, t, { nudged, told, idleCont, ownCompactTurn })
   if (!told || next === 'set') return
   if (next === 'none' || TASK_DONE.test(t.answer)) return dropStandIn(d, sid)
   // No compaction follows, or Claude Code compacted by itself inside the turn: the work goes on all the same.
@@ -164,20 +167,35 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
 /** The closing block the nudge asks for says that nothing is left (gsd.pm `_kill` reads it alike). */
 const TASK_DONE = /(?:^|\n)[ \t>*_-]*Checkpoint:[^\n]*?(?:\n[ \t>*_-]*)?\bStep 1:[ \t*_]*none\b[^\w\n]{0,8}task done/
 
+/** The closing block's first line, or two, up to its Step 1; what else of the block may follow it (the last alternative: rows of a list). */
+const BLOCK_RE = /(?:^|\n)[ \t>*_-]*Checkpoint:[^\n]*?(?:\n[ \t>*_-]*)?\bStep 1:[ \t*_]*([^\n]*)/g
+const BLOCK_ROW = /^[ \t>*_-]*(?:Dirty in|In flight|Saved|Questions)\b|^\s*(?:[-*+\u2022|>]|\d+[.)]|[BQ]-\d|\+\d)/
+
+/**
+ * The answer ends on the block the nudge asks for, and its Step 1 is work that can start: not `none`, no
+ * wait for the person, by the rules a summary's steps are read by (lane.ts `laneLeft`).
+ */
+function closesOnWork(answer: string): boolean {
+  const m = [...answer.matchAll(BLOCK_RE)].pop()
+  if (m === undefined || answer.slice((m.index ?? 0) + m[0].length).split('\n').some(l => l.trim() !== '' && !BLOCK_ROW.test(l))) return false
+  const step = (m[1] ?? '').split(/\s\u00b7\s+[*_]*(?:Dirty in|In flight|Saved|Questions)\b/)[0]?.trim() ?? ''
+  return !/^[\W_]*(?:none\b|$)/i.test(step) && laneLeft(`Status: working\nStep 1: ${step}\nGate: none\n## Next steps\n1. ${step} \u00b7 todo\n`, { nonok: false, driver: false }).free
+}
+
 /** What stood in the record for the work after this turn (autorec.pm `done`) is not due after all. */
 async function dropStandIn(d: Deps, sid: string): Promise<void> {
   const { op } = d.state.auto.rec
   if (op?.early === 1 && op.state === 'pending') await step(d, sid, 'settle', () => ({ id: op.id, early: 1 }))
 }
 
-type Ended = { nudged: HaltReason | null; told: boolean; led: boolean; idleCont: boolean; ownCompactTurn: boolean }
+type Ended = { nudged: HaltReason | null; told: boolean; idleCont: boolean; ownCompactTurn: boolean }
 
 /**
  * What the end of a turn that was no handoff turn leads to: `set`, a compaction or a handoff turn is on
  * its way; `none`, nothing follows; `goes-on`, no compaction comes, so a turn that was told that the
  * work goes on gets its continue without one.
  */
-async function turnEnds(d: Deps, sid: string, t: TurnEnd, { nudged, told, led, idleCont, ownCompactTurn }: Ended): Promise<'set' | 'none' | 'goes-on'> {
+async function turnEnds(d: Deps, sid: string, t: TurnEnd, { nudged, told, idleCont, ownCompactTurn }: Ended): Promise<'set' | 'none' | 'goes-on'> {
   const s = d.state
   const { since } = t
   // A headless session with no `/compact` path left: no plugin compaction (Claude Code rejects
@@ -242,12 +260,13 @@ async function turnEnds(d: Deps, sid: string, t: TurnEnd, { nudged, told, led, i
       return 'set'
     }
   }
-  schedule(d, s.nudgedThisTurn || tokens >= eff.soft_max ? 500 : d.cfg.boundary_delay_ms, { exemptHalt, since, ...(led ? { led: true as const } : {}), ...(told ? { told: true as const } : {}) })
+  schedule(d, s.nudgedThisTurn || tokens >= eff.soft_max ? 500 : d.cfg.boundary_delay_ms, { exemptHalt, since, ...(told ? { told: true as const } : {}) })
   return 'set'
 }
 
-/** The continue of a turn that no plugin compaction follows though the work was to go on after it, for session `sid` only. */
+/** The continue of a turn that no plugin compaction follows though the work was to go on after it, for session `sid` only; none after one that the person led away from the work. */
 async function goOn(d: Deps, sid: string, after: ContAfter, since: Since): Promise<void> {
+  if (ledAway(d.state)) return
   // In the record before its short delay, so a reload in between keeps it.
   if (d.cfg.max_auto_continues_per_hour > 0) await holdContinue(d, { ...newContinue(d.state, sid, 'h-' + randomHex(8), after), ...since }, (await d.now()) + 500)
 }
@@ -544,7 +563,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     // native compaction that started during the write: the rerun after its end reuses this
     // record (`prepared`), so a skipped native one leaves no orphan and no second record.
     const withRecord: BoundaryOpts = { ...opts, prepared: { nonce, text, pref, ...(prodConsent !== undefined ? { prodConsent } : {}) } }
-    const goesOn = !idle && !opts.exemptHalt && (s.resumeAfter || !opts.led) && d.cfg.max_auto_continues_per_hour > 0
+    const goesOn = !idle && !opts.exemptHalt && (s.resumeAfter || !ledAway(s)) && d.cfg.max_auto_continues_per_hour > 0
     let person = false
     if (goesOn) {
       const a: Auto = { ...newContinue(s, sid, 'c-' + nonce, s.resumeAfter ? undefined : 'planned'), ...since }
@@ -601,8 +620,8 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
       settleOwed(s, owed)
     }
     // A planned compaction continues too, but not a last cycle's (its pause or the setting decides),
-    // nor after a person typed into the handoff turn, nor when a turn ran since.
-    const planned = !idle && !opts.exemptHalt && !opts.led && !s.resumeAfter && s.turnSeq === turn0 && d.cfg.max_auto_continues_per_hour > 0
+    // nor after a turn that the person led away from the work, nor when a turn ran since.
+    const planned = !idle && !opts.exemptHalt && !ledAway(s) && !s.resumeAfter && s.turnSeq === turn0 && d.cfg.max_auto_continues_per_hour > 0
     if (planned) s.resumeAfter = true
     if (s.resumeAfter) s.auto.next = { ...newContinue(s, sid, 'c-' + nonce, planned ? 'planned' : undefined), ...since, inline: true }
     // The restart moment, before the continue; an armed restart owns the

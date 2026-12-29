@@ -15,7 +15,7 @@ const TURN = hasAsset('handoff-turn')
 const halted = (w: World, reason: keyof typeof HALT_REASON_TEXT, tokens = '610,000') =>
   assemble(w.name, 'checkpoint-nudge', TURN ? ['halt', 'halt-handoff'] : ['halt'], { tokens, halt_reason: HALT_REASON_TEXT[reason] })
 const handoffSubmit = (w: World, reason: keyof typeof HALT_REASON_TEXT) =>
-  assembleIf(w.name, 'handoff-turn', ['submit', 'submit-halt'], { halt_reason: HALT_REASON_TEXT[reason], max_calls: String(maxCalls()), store: storeWord(w.root, w.name) ?? '' })
+  `${assembleIf(w.name, 'handoff-turn', ['submit', 'submit-halt'], { halt_reason: HALT_REASON_TEXT[reason], max_calls: String(maxCalls()), store: storeWord(w.root, w.name) ?? '' })} [${w.lastHt() ?? ''}]`
 
 /** The continue's fixed line after its opening words. */
 const CONT = continueLine('x').replace("Note from the user's x plugin: ", '')

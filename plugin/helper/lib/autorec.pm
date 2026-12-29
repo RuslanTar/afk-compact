@@ -5,7 +5,7 @@ package autorec;
 # this one by recorded replies.
 #
 # One process acts for a session: the one the person used last (`actor`: they wrote, pressed Esc,
-# answered a dialog or opened the session there). Only its newest load may ask for a step of the work;
+# answered a dialog, or opened the session there while no turn ran in the one before). Only its newest load may ask for a step of the work;
 # every other process and an older load get `other`. A person's act in another process makes that one
 # the actor and raises the generation: a message, Esc or an answer voids what waited, while opening the
 # session there takes it along. One operation id goes out once at most.
@@ -25,15 +25,17 @@ package autorec;
 #             not send. left: why it would send nothing. retry: a continue that did not get through,
 #             asked once more. of: the id of the try before this one. early: it stands in for work a
 #             reload might lose, and gives way to the load's own next step. asks: the turn before it asked the person
-#   turn      {kind, why, calls, note} of the acting process's running turn: kind continue, handoff (why:
+#   turn      {kind, why, calls, note, id, led} of the acting process's running turn: kind continue, handoff (why:
 #             its reason), person or other; calls: 4 once it made that many tool calls, else null; note:
-#             it was told that the plugin goes on with the work
+#             it was told that the plugin goes on with the work; id: Claude Code's name of it; led: a person's
+#             message joined it, or the turn that this handoff turn follows, so the work goes on after it only
+#             if it closes on the checkpoint block
 #   halt      the pause: {reason, since, spent, held, cycle}. spent: the day's resumes are used up;
 #             held: nothing resumes it (a person stopped that, or automatic submits are off); cycle: its last cycle's handoff turn has run
 #   nonok, refills    the evidence for the next pause
 #   noted     when a background result came that a handoff turn only noted, until a turn has acted on it.
 #             With nothing under way for it a continue is made, unless a person acted since (`owed`).
-#   sends     {id, kind, at, day, open} of the last day, booked before each goes out; the time is set
+#   sends     {id, kind, at, day, open, why} of the last day (why: a handoff turn's reason), booked before each goes out; the time is set
 #             right once it is known. open: what became of it is not known yet, so it counts until it is. day: counts toward
 #             the day's resumes. kind handoff counts toward nothing here.
 #   floor     a person's message in a pause clears the hour's count: sends up to here do not count
@@ -215,7 +217,10 @@ sub apply {
         my $late = $o->{answered} && late($r, $me, $o->{answered});
         used($p, $o->{answered}) if $o->{answered};
         if ($o->{answered} && !$mine && !$late) {
+            # A turn that runs where the person was before has the result in view.
+            $r->{noted} = 0 if $r->{turn} && $r->{turn}{kind} ne 'handoff' && $o->{alive}->($r->{actor});
             takes($r, $me, 1);
+            runs($r) if $o->{runs};
             return { r => 'took' };
         }
         $r->{op}{left} = $o->{left} if $mine && $r->{op} && exists $o->{left};
@@ -231,7 +236,7 @@ sub apply {
         $r->{turn} = undef;
         my $handoff = $t && $t->{kind} eq 'handoff' ? 1 : 0;
         $r->{noted} = 0 if $o->{answer} && !$handoff;
-        my $goes = $t && ($t->{note} || ($handoff && (($t->{why} // '') eq 'precompact' || $r->{noted} > $r->{acted}))) ? 1 : 0;
+        my $goes = $t && (($handoff && $r->{noted} > $r->{acted}) || (($t->{note} || ($handoff && ($t->{why} // '') eq 'precompact')) && (!$t->{led} || $o->{closes}))) ? 1 : 0;
         $r->{op} = newop($r, $o, kind => 'continue', id => "o-$o->{rnd}", after => 'handoff', due => $now + $EARLY, left => $o->{left}, early => 1)
             if $goes && $o->{answer} && $o->{gen} == $r->{gen} && !$r->{halt} && !$r->{op} && $o->{max} > 0;
         return { r => 'ok', turn => $t, %more };
@@ -254,12 +259,12 @@ sub apply {
     if ($verb eq 'turn') {
         # A main turn starts; or, with `calls` or `note`, the running one made its fourth call or was told that the work goes on.
         if (defined $o->{calls} || $o->{note}) {
-            $r->{turn} //= { kind => 'other', why => undef, calls => undef, note => 0 };
+            runs($r);
             $r->{turn}{calls} = $o->{calls} if defined $o->{calls};
             $r->{turn}{note} = 1 if $o->{note};
             return { r => 'ok' };
         }
-        $r->{turn} = { kind => $o->{kind}, why => $o->{why}, calls => undef, note => 0 };
+        $r->{turn} = { kind => $o->{kind}, why => $o->{why}, calls => undef, note => 0, id => $o->{turn}, led => $o->{led} ? 1 : 0 };
         $r->{refills}[-1]{turns}++ if @{ $r->{refills} } && !defined $r->{refills}[-1]{refilled};
         # A waiting continue gives way to any turn that is no automatic one's; a pause's end waits for its end.
         if ($op && $o->{kind} =~ /\A(?:person|other)\z/ && $op->{state} ne 'sending') {
@@ -338,7 +343,7 @@ sub apply {
             return { r => 'stale' } if $o->{gen} != $r->{gen};
             return { r => 'taken' } if ($op && $op->{state} ne 'pending') || booked($r, $o->{id});
             return { r => 'open' } if elsewhere($r, $me) || held($r);
-            push @{ $r->{sends} }, { id => $o->{id}, kind => 'handoff', at => $now, day => 0, open => 0 };
+            push @{ $r->{sends} }, { id => $o->{id}, kind => 'handoff', at => $now, day => 0, open => 1, by => { %$me }, why => $o->{why} };
             return { r => 'ok' };
         }
         return { r => 'stale' } unless $by && $op->{state} eq 'reserved' && $op->{gen} == $r->{gen} && $o->{gen} == $r->{gen};
@@ -437,15 +442,22 @@ sub interrupt {
         # They opened the session elsewhere since: what waited is void all the same, but that place acts.
         return { r => 'late' } if $late;
         $r->{turn} = undef unless $mine;
-        # They lead it from here on.
-        $r->{turn}{kind} = 'person' if $r->{turn} && $r->{turn}{kind} eq 'handoff' && $o->{how} eq 'message';
+        if ($o->{runs}) {
+            # It joined the running turn: they lead it from here on.
+            runs($r)->{led} = 1;
+            $r->{turn}{kind} = 'person' if $r->{turn}{kind} eq 'handoff';
+        }
         $r->{actor} = $me;
     }
     return { r => 'ok' };
 }
 
+# A main turn runs in the acting process, whatever the record knew of it.
+sub runs { my ($r) = @_; return $r->{turn} //= { kind => 'other', why => undef, calls => undef, note => 0, id => undef, led => 0 } }
+
 # A load begins. A process that said so before had its plugin reloaded: it is told what is open there. Any
-# other one is where the person opened the session: it acts from now on, and what waits goes along.
+# other one is where the person opened the session: it acts from now on, and what waits goes along; but while a
+# turn runs in the process that acts, that one goes on acting, until the person does something here.
 sub opened {
     my ($r, $o, $me, $p, $mine) = @_;
     my $now = $o->{now};
@@ -466,6 +478,7 @@ sub opened {
     # Told late, after what the person did in the process that acts.
     return { r => 'other' } if $late;
     my $lives = $r->{actor} && !$mine && $o->{alive}->($r->{actor}) ? 1 : 0;
+    return { r => 'other' } if $lives && $r->{turn};
     takes($r, $me, 0) unless $mine;
     my %more = recover($r, $o);
     my $op = $r->{op};

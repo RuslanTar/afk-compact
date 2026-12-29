@@ -81,6 +81,16 @@ export async function ask(d: Deps, a: Auto): Promise<Verdict> {
   return sid === a.sid ? gate(d, a, draft) : 'stop'
 }
 
+/**
+ * A prompt of the plugin's own was given to Claude Code: `took` says whether it went in, undefined when the
+ * call ended in an error and nobody knows. Read once it went in: the hour and the day count from no
+ * earlier than that, though a menu held it or the computer slept.
+ */
+export async function tellSent(d: Deps, sid: string, id: string, took: boolean | undefined, over = false): Promise<void> {
+  const at = Math.round(await d.now().catch(() => d.state.auto.rec.sends.find(x => x.id === id)?.at ?? 0))
+  await step(d, sid, 'sent', () => ({ id, at, ...(took === undefined ? { unsure: 1 } : took ? {} : { refused: 1, drop: over ? 1 : 0 }) }))
+}
+
 /** The generation `a` belongs to: its own once the record holds it, else the one of this load's work now. */
 function genOf(s: LoadState, a: Auto): number {
   if (a.gen !== undefined) return a.gen
@@ -139,13 +149,10 @@ export async function submitAuto(d: Deps, a: Auto, token: string, text: string):
   } catch {
     // Nobody knows.
   }
-  // Read once it went in: the hour and the day count from no earlier than that, though a menu
-  // held it or the computer slept.
-  const at = Math.round(await d.now().catch(() => s.auto.rec.op?.at ?? 0))
   s.auto.submitting = undefined
   if (took !== true) submitSettled(s)
   // A refusal is over when a person or a turn came first; else one more try follows it.
   const over = took === false && gate(d, a, '') === 'stop'
-  await step(d, a.sid, 'sent', () => ({ id: a.key, at, ...(took === undefined ? { unsure: 1 } : took ? {} : { refused: 1, drop: over ? 1 : 0 }) }))
+  await tellSent(d, a.sid, a.key, took, over)
   return over ? 'stop' : took === true ? 'submitted' : 'failed'
 }

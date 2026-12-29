@@ -46,6 +46,12 @@ export async function nudgeText(d: Deps, sid: string): Promise<string | undefine
   // A last cycle gets `[halt]` with its reason, and the handoff-turn sentence
   // only when that turn can run, so the nudge never promises a resume or a turn that won't come.
   const last = await lastCycleOf(d, sid)
+  if (passive(s)) {
+    // The person went on elsewhere meanwhile.
+    s.nudgedThisTurn = false
+    s.resumeAfter = false
+    return undefined
+  }
   s.lastCycle = last
   if (last === null) tellOfTurn(d, { note: 1 })
   const tags: Tag[] = last === null ? ['continue'] : ['halt']

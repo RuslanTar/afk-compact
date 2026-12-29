@@ -658,7 +658,7 @@ test('S6: the session is opened in a second process while a dialog of the first 
   expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['A'], []])
 })
 
-test('S6: the first process is gone with its turn: the second one goes on', async () => {
+test('S6: the session is opened in B during a turn of A, and A is gone with it: B goes on once the person does something there', async () => {
   const s = sim()
   const a = await paused(s)
   void s.prompt(a, 'a result', 'task-notification')
@@ -667,6 +667,9 @@ test('S6: the first process is gone with its turn: the second one goes on', asyn
   b.tokens = 60000
   await s.advance(30 * MIN)
   s.kill(a)
+  await s.advance(5 * MIN)
+  expect([s.conts().length, s.broken]).toEqual([0, []])
+  await turn(s, b)
   await s.advance(5 * MIN)
   expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['B'], []])
 })

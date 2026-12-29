@@ -812,7 +812,7 @@ const WAITS = [900000, HR, 4 * HR]
 export type AutoArgs = Who & {
   now: number; max: number; rnd: string; id?: string; kind?: Op['kind'] | 'handoff' | 'person' | 'other'; gen?: number; after?: string | null; due?: number; at?: number
   token?: string; how?: string; import?: { stamps?: number[]; halt?: { reason: string } }; there?: Open; left?: string | null; drop?: number; refused?: number; unsure?: number
-  answered?: number; answer?: number; why?: string | null; calls?: number; note?: number; reason?: string; verdict?: number; compacted?: number; target?: number; noted?: number
+  answered?: number; runs?: number; turn?: string | null; led?: number; closes?: number; answer?: number; why?: string | null; calls?: number; note?: number; reason?: string; verdict?: number; compacted?: number; target?: number; noted?: number
   early?: number; asks?: number; finished?: number; free?: number; user?: number
 }
 type AutoEnv = AutoArgs & { alive: (w: Who) => boolean; found: (id: string) => number }
@@ -886,7 +886,9 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
     const past = o.answered !== undefined && late(r, me, o.answered)
     if (o.answered) used(p, o.answered)
     if (o.answered && !mine && !past) {
+      if (r.turn && r.turn.kind !== 'handoff' && r.actor && o.alive(r.actor)) r.noted = 0
       takes(r, me, true)
+      if (o.runs) runs(r)
       return { r: 'took' }
     }
     if (mine && r.op && o.left !== undefined) r.op.left = o.left
@@ -900,7 +902,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
     r.turn = null
     const handoff = t?.kind === 'handoff'
     if (o.answer && !handoff) r.noted = 0
-    const goes = t !== null && (t.note === 1 || (handoff && (t.why === 'precompact' || r.noted > r.acted)))
+    const goes = t !== null && ((handoff && r.noted > r.acted) || ((t.note === 1 || (handoff && t.why === 'precompact')) && (!t.led || o.closes === 1)))
     if (goes && o.answer && o.gen === r.gen && !r.halt && !r.op && o.max > 0) {
       r.op = newOp(r, o, { kind: 'continue', id: 'o-' + o.rnd, after: 'handoff', due: now + 600000, left: o.left, early: 1 })
     }
@@ -917,12 +919,12 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       return { r: 'ok' }
     case 'turn': {
       if (o.calls !== undefined || o.note) {
-        r.turn ??= { kind: 'other', why: null, calls: null, note: 0 }
-        if (o.calls !== undefined) r.turn.calls = o.calls
-        if (o.note) r.turn.note = 1
+        const t = runs(r)
+        if (o.calls !== undefined) t.calls = o.calls
+        if (o.note) t.note = 1
         return { r: 'ok' }
       }
-      r.turn = { kind: o.kind as Turn['kind'], why: o.why ?? null, calls: null, note: 0 }
+      r.turn = { kind: o.kind as Turn['kind'], why: o.why ?? null, calls: null, note: 0, id: o.turn ?? null, led: o.led ? 1 : 0 }
       const last = r.refills[r.refills.length - 1]
       if (last && last.refilled === null) last.turns++
       if (op && (o.kind === 'person' || o.kind === 'other') && op.state !== 'sending') {
@@ -991,7 +993,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
         if (o.gen !== r.gen) return { r: 'stale' }
         if ((op && op.state !== 'pending') || booked(r, o.id)) return { r: 'taken' }
         if (elsewhere(r, me) || heldOne(r)) return { r: 'open' }
-        r.sends.push({ id: o.id ?? '', kind: 'handoff', at: now, day: 0, open: 0 })
+        r.sends.push({ id: o.id ?? '', kind: 'handoff', at: now, day: 0, open: 1, by: me, why: o.why ?? null })
         return { r: 'ok' }
       }
       if (!op || !by || op.state !== 'reserved' || op.gen !== r.gen || o.gen !== r.gen) return { r: 'stale' }
@@ -1073,10 +1075,18 @@ function interrupt(r: Rec, o: AutoEnv, me: Who, p: Seat | undefined, mine: boole
     used(p, at)
     if (past) return { r: 'late' }
     if (!mine) r.turn = null
-    if (r.turn?.kind === 'handoff' && message) r.turn.kind = 'person'
+    if (o.runs) {
+      const t = runs(r)
+      t.led = 1
+      if (t.kind === 'handoff') t.kind = 'person'
+    }
     r.actor = me
   }
   return { r: 'ok' }
+}
+
+function runs(r: Rec): Turn {
+  return (r.turn ??= { kind: 'other', why: null, calls: null, note: 0, id: null, led: 0 })
 }
 
 function opened(r: Rec, o: AutoEnv, me: Who, p: Seat, mine: boolean): Answer {
@@ -1097,6 +1107,7 @@ function opened(r: Rec, o: AutoEnv, me: Who, p: Seat, mine: boolean): Answer {
   used(p, o.at ?? 0)
   if (past) return { r: 'other' }
   const lives = !mine && r.actor !== null && o.alive(r.actor)
+  if (lives && r.turn) return { r: 'other' }
   if (!mine) takes(r, me, false)
   const more = recover(r, o)
   const op = r.op

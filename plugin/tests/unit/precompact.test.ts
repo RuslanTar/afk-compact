@@ -17,7 +17,7 @@ const PUBLISHED = HOME + '/.claude/handoffs/r/LAB-42/2026-10-21_14-09-00_5e55a00
 const SHOWN = '~/.claude/handoffs/r/LAB-42/2026-10-21_14-09-00_5e55a001_handoff.md'
 
 const preText = (w: World): string | undefined =>
-  submitText(w.name, 'precompact', { max_calls: String(maxCalls()), store: storeWord(w.root, w.name) ?? '' })
+  `${submitText(w.name, 'precompact', { max_calls: String(maxCalls()), store: storeWord(w.root, w.name) ?? '' })} [${w.lastHt() ?? ''}]`
 
 /** A main turn with no tool call that ends `answer` at `tokens` (not nudged). */
 async function eligibleEnd($: Engine, w: World, answer = 'Done with that step.', tokens = 410000): Promise<void> {

@@ -75,7 +75,7 @@ export async function submitDigest(d: Deps, sid: string, nonce: string): Promise
     claimed = c.result === 'CLAIMED'
     elsewhere = c.result === 'TAKEN'
     if (s.pending === pend) s.pending = undefined
-    return elsewhere ? undefined : digestLine(d.name) + '\n\n' + pend.block
+    return elsewhere ? undefined : `${digestLine(d.name)} [d-${nonce}]\n\n${pend.block}`
   })
   if (elsewhere) {
     await row(d, sid, nonce, lane, 'skipped:claimed')

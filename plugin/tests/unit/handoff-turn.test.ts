@@ -58,8 +58,10 @@ async function handoffTurnStarts($: Engine, w: World): Promise<void> {
   await w.turnStart($, '')
 }
 
+/** The last handoff turn's prompt: its name ends it. */
 function submitText(w: World, reason: keyof typeof HALT_REASON_TEXT): string | undefined {
-  return assembleIf(w.name, 'handoff-turn', ['submit', 'submit-halt'], { halt_reason: HALT_REASON_TEXT[reason], max_calls: String(C), store: storeWord(w.root, w.name) ?? '' })
+  const text = assembleIf(w.name, 'handoff-turn', ['submit', 'submit-halt'], { halt_reason: HALT_REASON_TEXT[reason], max_calls: String(C), store: storeWord(w.root, w.name) ?? '' })
+  return text === undefined ? undefined : `${text} [${w.lastHt() ?? ''}]`
 }
 
 function bandText(w: World, band: 'near' | 'spent' | 'imminent'): string | undefined {
@@ -937,7 +939,7 @@ for (const kind of ['scheduled-trigger', 'composer']) test(`a ${kind} prompt tha
   await w.start($)
   await lastCycleTurn($, w)
   if (!TURN) return
-  const ours = submitText(w, 'cap') ?? ''
+  const ours = (): string => submitText(w, 'cap') ?? ''
   const USER = 'the user typed this'
   let held: Promise<unknown> | undefined
   let reached!: () => void
@@ -967,7 +969,7 @@ for (const kind of ['scheduled-trigger', 'composer']) test(`a ${kind} prompt tha
     expect([w.submits, w.compacts.length, w.rowsOf('handoff_skipped')[0]?.why]).toEqual([[USER], 0, 'user-turn'])
     return
   }
-  expect(w.submits).toEqual([USER, ours])
+  expect(w.submits).toEqual([USER, ours()])
   const ht = w.lastHt() ?? ''
   expect(ht).not.toBe(first)
   await handoffTurnStarts($, w)
@@ -981,7 +983,7 @@ test('our handoff-turn submit refused because a user prompt entered as it went i
   await w.start($)
   await lastCycleTurn($, w)
   if (!TURN) return
-  const ours = submitText(w, 'cap') ?? ''
+  const ours = (): string => submitText(w, 'cap') ?? ''
   const USER = 'the user typed this'
   let held: Promise<unknown> | undefined
   let reached!: () => void
@@ -994,14 +996,14 @@ test('our handoff-turn submit refused because a user prompt entered as it went i
       await gate
       return
     }
-    if (text !== ours || held !== undefined) return
+    if (text !== ours() || held !== undefined) return
     held = $.prompt.submit({ text: USER, origin: { kind: 'composer' } } as never)
     await atBottom
   }
   // Our own prompt.submit hook drops ours in this state (refuseOwnSubmit); a hook beneath stands in for it here.
-  w.dropIf = text => (text === ours ? 'a user prompt came first' : undefined)
+  w.dropIf = text => (text === ours() ? 'a user prompt came first' : undefined)
   await w.advance(2000)
-  expect(w.submits).toEqual([ours, USER])
+  expect(w.submits).toEqual([ours(), USER])
   const ht = w.lastHt() ?? ''
   expect(w.rowsOf('handoff_skipped').length).toBe(0)
   expect(w.callsOf('handoff-turn').map(c => [c.args[0], w.flag(c, '--ht')])).toEqual([['open', ht], ['close', ht]])
@@ -1014,7 +1016,7 @@ test('our handoff-turn submit refused because a user prompt entered as it went i
   w.tokens = 100000
   await w.turnEnd($, 'Here you go.')
   await w.advance(60000)
-  expect(w.submits).toEqual([ours, USER])
+  expect(w.submits).toEqual([ours(), USER])
   // The next turn is the user's, not an orphaned prompt of ours: it gets its checkpoint nudge.
   await w.turnStart($, 'more please')
   w.tokens = 640000
@@ -1053,20 +1055,20 @@ test('REG-register-42: a peer hook beneath rewrites our handoff-turn prompt: its
   await w.start($)
   await lastCycleTurn($, w)
   if (!TURN) return
-  const ours = submitText(w, 'cap') ?? ''
+  const ours = (): string => submitText(w, 'cap') ?? ''
   const REWORDED = 'A peer plugin reworded this prompt.'
-  w.rewrite = text => (text === ours ? REWORDED : undefined)
+  w.rewrite = text => (text === ours() ? REWORDED : undefined)
   // The engine runs our submit through every hook but the calling one, so our prompt.submit hook
   // sees it (d.ts); the kit skips the whole plugin, so the test raises that pass itself.
   let echoed = false
   w.atSubmit = async text => {
-    if (echoed || text !== ours) return
+    if (echoed || text !== ours()) return
     echoed = true
-    await $.prompt.submit({ text: ours, origin: { kind: 'plugin', name: w.name } } as never)
+    await $.prompt.submit({ text: ours(), origin: { kind: 'plugin', name: w.name } } as never)
   }
   await w.advance(2000)
   expect(echoed).toBe(true)
-  expect(w.submits).toEqual([ours, ours])
+  expect(w.submits).toEqual([ours(), ours()])
   expect(w.submitOrigins).toEqual([{ kind: 'plugin', name: w.name }, { kind: 'plugin', name: w.name }])
   const ht = w.lastHt() ?? ''
   await w.turnStart($, REWORDED)
@@ -1164,10 +1166,10 @@ async function orphanQueued($: Engine, w: World): Promise<{ ours: string; ht: st
   await w.start($)
   await lastCycleTurn($, w)
   if (!TURN) return undefined
-  const ours = submitText(w, 'cap') ?? ''
+  const ours = (): string => submitText(w, 'cap') ?? ''
   let fired = false
   w.atSubmit = async text => {
-    if (fired || text !== ours) return
+    if (fired || text !== ours()) return
     fired = true
     await $.prompt.submit({ text: 'the user typed this', origin: { kind: 'composer' } } as never)
     await w.turnStart($, 'the user typed this')
@@ -1176,7 +1178,7 @@ async function orphanQueued($: Engine, w: World): Promise<{ ours: string; ht: st
   expect(fired).toBe(true)
   w.tokens = 100000
   await w.turnEnd($, 'Here you go.')
-  return { ours, ht: w.lastHt() ?? '', haltRows: w.rowsOf('halt').length }
+  return { ours: ours(), ht: w.lastHt() ?? '', haltRows: w.rowsOf('halt').length }
 }
 
 // Abort the leftover turn (AT-OT-01, AT-OT-02).
@@ -1244,10 +1246,10 @@ test('Enter reaches prompt.submit only after our prompt went past our hook, and 
   await w.start($)
   await lastCycleTurn($, w)
   if (!TURN) return
-  const ours = submitText(w, 'cap') ?? ''
+  const ours = (): string => submitText(w, 'cap') ?? ''
   let fired = false
   w.atSubmit = async text => {
-    if (fired || text !== ours) return
+    if (fired || text !== ours()) return
     fired = true
     // The user pressed Enter as our prompt went in, past our hook: their prompt passes prompt.submit, then its turn starts.
     await $.prompt.submit({ text: 'the user typed this', origin: { kind: 'composer' } } as never)
@@ -1267,7 +1269,7 @@ test('Enter reaches prompt.submit only after our prompt went past our hook, and 
   // Our queued prompt's turn: still ours (no second halt row), not a handoff turn, aborted at
   // its start, no nudge.
   const haltRows = w.rowsOf('halt').length
-  await w.turnStart($, ours)
+  await w.turnStart($, ours())
   expect(w.rowsOf('halt').length).toBe(haltRows)
   expect(w.rowsOf('handoff_turn_start').length).toBe(0)
   expect(w.aborts.length).toBe(1)
@@ -1281,7 +1283,7 @@ test('a user prompt entering beside our submit while our own turn starts first: 
   await w.start($)
   await lastCycleTurn($, w)
   if (!TURN) return
-  const ours = submitText(w, 'cap') ?? ''
+  const ours = (): string => submitText(w, 'cap') ?? ''
   let held: Promise<unknown> | undefined
   let reached!: () => void
   const atBottom = new Promise<void>(r => { reached = r })
@@ -1293,10 +1295,10 @@ test('a user prompt entering beside our submit while our own turn starts first: 
       await gate
       return
     }
-    if (text !== ours || held !== undefined) return
+    if (text !== ours() || held !== undefined) return
     held = $.prompt.submit({ text: 'run the tests next', origin: { kind: 'composer' } } as never)
     await atBottom
-    await w.turnStart($, ours)
+    await w.turnStart($, ours())
   }
   await w.advance(2000)
   const ht = w.lastHt() ?? ''
@@ -1341,7 +1343,7 @@ test('Our submit dropped for an entering prompt of a trigger, that prompt droppe
   await w.start($)
   await lastCycleTurn($, w)
   if (!TURN) return
-  const ours = submitText(w, 'continue-off') ?? ''
+  const ours = (): string => submitText(w, 'continue-off') ?? ''
   const USER = 'the user typed this'
   let held: Promise<unknown> | undefined
   let reached!: () => void
@@ -1355,19 +1357,21 @@ test('Our submit dropped for an entering prompt of a trigger, that prompt droppe
       await gate
       return
     }
-    if (text !== ours || held !== undefined) return
+    if (text !== ours() || held !== undefined) return
     held = $.prompt.submit({ text: USER, origin: { kind: 'scheduled-trigger' } } as never)
     await atBottom
   }
-  w.dropIf = text => (text === USER ? 'refused by a guard' : text === ours && dropOurs ? 'a user prompt came first' : undefined)
+  w.dropIf = text => (text === USER ? 'refused by a guard' : text === ours() && dropOurs ? 'a user prompt came first' : undefined)
   await w.advance(2000)
-  expect(w.submits).toEqual([ours, USER])
+  expect(w.submits).toEqual([ours(), USER])
   dropOurs = false
   open()
   await held
   await w.settle()
   await w.advance(2000)
-  expect(w.submits).toEqual([ours, USER, ours])
+  // (Each try has a name of its own.)
+  const unnamed = (t: string): string => t.replace(/ \[[0-9a-f]{8}\]$/, '')
+  expect(w.submits.map(unnamed)).toEqual([unnamed(ours()), USER, unnamed(ours())])
   await handoffTurnStarts($, w)
   expect(w.rowsOf('handoff_turn_start').length).toBe(1)
   w.tokens = 100000

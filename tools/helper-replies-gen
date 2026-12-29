@@ -254,7 +254,8 @@ def walk(w):
         elif verb == "authorise":
             o.update(id=i, gen=g, kind="continue", token=token.get(i, rnd))
             if d.below(8) == 0:
-                o.update(id="h-%d" % n, kind="handoff")
+                o.update(id="h-%d" % n, kind="handoff", why="precompact")
+                ids.append(o["id"])
         elif verb == "sent":
             o.update(id=i, at=now)
             o.update(d.pick([{}, {}, {}, {"refused": 1}, {"refused": 1, "drop": 1}, {"unsure": 1}]))
@@ -269,17 +270,19 @@ def walk(w):
         elif verb == "seen":
             o.update(id=i)
         elif verb == "turn":
-            o.update({"calls": 4} if last == "turn" and d.below(2) else {"note": 1} if last == "turn" else {"kind": d.pick(["continue", "handoff", "handoff", "person", "other"]), "why": d.pick([None, "precompact", "idle"])})
+            o.update({"calls": 4} if last == "turn" and d.below(2) else {"note": 1} if last == "turn" else {"kind": d.pick(["continue", "handoff", "handoff", "person", "other"]), "why": d.pick([None, "precompact", "idle"]), "turn": "t%d" % n, "led": d.below(4) == 0 and 1 or 0})
         elif verb == "done":
-            o.update(there=is_open, answer=d.below(5) and 1, gen=g, left=d.pick([None, "asks-user"]))
+            o.update(there=is_open, answer=d.below(5) and 1, closes=d.below(2), gen=g, left=d.pick([None, "asks-user"]))
         elif verb == "there":
             o.update(there=is_open)
             if d.below(3) == 0:
-                o.update(answered=now - d.pick([0, 0, 500000]))
+                o.update(answered=now - d.pick([0, 0, 500000]), runs=d.below(2))
             elif d.below(2):
                 o.update(left=d.pick([None, "finished"]))
         elif verb == "interrupt":
             o.update(how=d.pick(["message", "message", "esc", "clear", "exit"]), at=now - d.pick([0, 0, 500000]))
+            if o["how"] == "message" and d.below(2):
+                o.update(runs=1)
         elif verb == "lift":
             o.update(at=now - d.pick([0, 0, 500000]))
         elif verb == "pause":
@@ -387,6 +390,21 @@ SCRIPTS = [
      ("turn", 1, 10, {"kind": "continue", "why": None}), ("sent", 1, 10, {"id": "op", "at": "now"}), ("turn", 1, 10, {"calls": 4}), ends(1),
      ("turn", 1, M, {"kind": "handoff", "why": "precompact"}), ends(1, gen=9), ("turn", 1, M, {"kind": "handoff", "why": "precompact"}), ends(1), ("turn", 1, M, {"kind": "handoff", "why": "precompact"}),
      ("interrupt", 1, 10, {"how": "message", "at": "now"}), ends(1), ("turn", 1, M, {"kind": "person", "why": None}), ("turn", 1, 10, {"note": 1}), ends(1, answer=0), ("turn", 1, 10, {"note": 1}), ends(1)],
+    # A message joins a turn that was told that the work goes on, or a handoff turn: only the checkpoint block that closes it lets
+    # the work go on, and so with a handoff turn after it; a result that such a handoff turn only noted is work all the same.
+    [("open", 0, 0, {}), ("turn", 0, M, {"kind": "person", "why": None, "turn": "t1"}), ("turn", 0, 10, {"note": 1}), ("interrupt", 0, 10, {"how": "message", "at": "now", "runs": 1}), ("open", 1, 10, {}), ends(1, closes=0),
+     ("turn", 1, 10, {"kind": "handoff", "why": "precompact", "turn": "t2", "led": 1}), ends(1, closes=0), ("interrupt", 1, 10, {"how": "message", "at": "now", "runs": 1}), ("turn", 1, 10, {"note": 1}), ends(1, closes=1), ("settle", 1, 10, {"id": "op"}),
+     ("turn", 1, M, {"kind": "handoff", "why": "precompact", "turn": "t3"}), ("interrupt", 1, 10, {"how": "message", "at": "now", "runs": 1}), ends(1, closes=0),
+     ("turn", 1, M, {"kind": "handoff", "why": "idle", "turn": "t4", "led": 1}), ("evidence", 1, 10, {"gen": "gen", "noted": 1}), ends(1, closes=0)],
+    # The session opened in a second process while a turn runs in the first: that one goes on acting, until the person answers in the
+    # second (what the turn has in view is the first one's) or it is gone.
+    [("open", 0, 0, {}), ("evidence", 0, M, {"gen": "gen", "noted": 1}), ("turn", 0, 10, {"kind": "continue", "why": None, "turn": "t1"}), ("open", 3, 10, {}), ("pend", 3, 10, dict(cont("c-31"), due="now", left=None)),
+     shows(3, QUIET, answered="now", runs=1), ("open", 3, 10, {}), ends(0), ends(3), ("interrupt", 2, 10, {"how": "message", "at": "now"}), ("turn", 2, 10, {"kind": "person", "why": None, "turn": "t2"}), ("interrupt", 0, 10, {"how": "exit", "at": "now"}),
+     ("open", 0, 10, {})],
+    # A handoff prompt counts toward no hour, but nothing goes out beside it until it is known what became of it.
+    [("open", 0, 0, {}), ("authorise", 0, M, dict(cont("h-3"), kind="handoff", why="idle")), ("reserve", 0, 10, cont("c-32")), ("sent", 0, 10, {"id": "h-3", "at": "now", "unsure": 1}), ("reserve", 0, H, cont("c-32")),
+     ("transcript", 0, 0, {"id": "h-3"}), ("reserve", 0, 10, cont("c-32")), ("unsent", 0, 10, {"id": "c-32", "token": "$", "drop": 1}), ("authorise", 0, 10, dict(cont("h-4"), kind="handoff", why="idle")), ("sent", 0, 10, {"id": "h-4", "at": "now", "refused": 1}),
+     ("reserve", 0, 10, cont("c-33")), ("unsent", 0, 10, {"id": "c-33", "token": "$", "drop": 1}), ("pend", 0, 10, dict(cont("c-34", gen=9), due="now", left=None))],
     # What became of a submit is not said: found in the transcript, or never; a digest that is left; the hour that another process filled.
     [("open", 0, 0, {}), ("reserve", 0, M, cont("c-15")), ("authorise", 0, 10, cont("c-15", token="$")), ("sent", 0, 10, {"id": "c-15", "at": "now", "unsure": 1}), ("seen", 0, 5 * H, {"id": "op"}),
      ("reserve", 0, 10, cont("c-16")), ("transcript", 0, 0, {"id": "op"}), ("seen", 0, 10, {"id": "op"}),

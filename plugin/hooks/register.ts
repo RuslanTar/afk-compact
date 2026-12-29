@@ -13,7 +13,7 @@ import { countCall, limitText, onInterjection, onNoted, onStep } from './lib/han
 import { jobStart, recordJob } from './lib/jobs'
 import { randomHex } from './lib/nonce'
 import { noteDialog, personAnswered, personTyped, timeoutNote } from './lib/question'
-import { PROMPT_WAIT_MS, boxIs, callEnds, callStarts, dialogOpened, hasEnded, leaving, mainAlive, noDialog, noteOpen, personActs, personStays, sessionEnds, tellPerson } from './lib/pause'
+import { PROMPT_WAIT_MS, boxIs, callEnds, callStarts, dialogOpened, hasEnded, leaving, mainAlive, noDialog, noteOpen, personActs, personStays, requestStarts, sessionEnds, tellPerson } from './lib/pause'
 import { ASK_TOOL, nudgeText, recordPaths, trackPaths } from './lib/nudge'
 import { clearHalt } from './lib/cont'
 import { cancelIdle, cancelIdleTimer, resumeIdle } from './lib/idle'
@@ -121,6 +121,11 @@ export const register: Register = (on, options) => {
   // refreshed when a request reads it, not at the turn end. Its count lets keep-warm ping again
   // after a fork-miss (keepwarm.ts).
   on('turn.step', async function* ($, e, next) {
+    try {
+      requestStarts(realDeps($, options, state), e.agentId ?? 'main')
+    } catch {
+      // the dialog counts as open until its turn's end
+    }
     if (e.agentId === undefined) {
       mainAlive(state)
       state.mainReqs++
@@ -199,10 +204,11 @@ export const register: Register = (on, options) => {
     let told: Promise<void> | undefined
     const theirs = state.auto.theirs
     if (!own && isHuman(e.origin.kind)) {
-      personActs(state, 'message')
+      const joins = e.turnId !== undefined
+      personActs(state, 'message', joins)
       const d = realDeps($, options, state)
       // One limit for the whole wait: a helper that hangs is told later (record.ts `step`).
-      told = Promise.race([tellPerson(d, 'message'), new Promise<void>(done => void d.after(PROMPT_WAIT_MS, done))])
+      told = Promise.race([tellPerson(d, 'message', joins), new Promise<void>(done => void d.after(PROMPT_WAIT_MS, done))])
     }
     const stays = (): void => {
       if (told !== undefined) personStays(realDeps($, options, state), theirs)

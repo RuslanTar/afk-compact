@@ -39,7 +39,7 @@ const PUBLISHED = HOME + '/.claude/handoffs/r/LAB-42/2026-10-21_15-00-00_5e55a00
 const SHOWN = '~/.claude/handoffs/r/LAB-42/2026-10-21_15-00-00_5e55a001_handoff.md'
 
 const idleText = (w: World, min = '49'): string | undefined =>
-  submitText(w.name, 'idle', { max_calls: String(maxCalls()), idle_min: min, store: storeWord(w.root, w.name) ?? '' })
+  `${submitText(w.name, 'idle', { max_calls: String(maxCalls()), idle_min: min, store: storeWord(w.root, w.name) ?? '' })} [${w.lastHt() ?? ''}]`
 const idleSkips = (w: World) => w.rowsOf('handoff_skipped').filter(r => r.reason === 'idle').map(r => r.why)
 const dispatchFlag = (w: World, i: number, k: string) => w.flag(w.callsOf('dispatch')[i], k)
 const hasIdleFlag = (w: World, i: number) => (w.callsOf('dispatch')[i]?.args ?? []).includes('--idle=true')

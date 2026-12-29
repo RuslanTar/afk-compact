@@ -1,6 +1,6 @@
 // Drawn runs of two processes on one session (loads.test.ts): fixed seeds, a clock of the test's
-// own, every call settled in a drawn order while people write, press Esc, `/clear`, type a draft, open
-// a menu, close, reopen and reload, background results come, summaries fail and the helper stops
+// own, every call settled in a drawn order while people write (also into a running turn), press Esc, `/clear`,
+// type a draft, open a menu, close, reopen, open the session once more elsewhere and reload, background results come, summaries fail and the helper stops
 // answering.
 // After every step `Sim.broken` says whether the plugin sent over a person, twice, over a cap or into
 // another conversation. When the noise ends, no unfinished work may be left without a timer, unless
@@ -8,7 +8,7 @@
 import { expect, test } from 'claude-code/testing'
 import { SID_A, SID_B } from './harness.test'
 import type { Proc } from './loads.test'
-import { HOUR, MIN, PUBLISHED, RECEIPT, Sim, WORK } from './loads.test'
+import { BLOCK, HOUR, MIN, PUBLISHED, RECEIPT, Sim, WORK } from './loads.test'
 
 /** The runs, and the events of each. A hunt runs more of them from a stage copy. */
 const FIRST = 1
@@ -48,6 +48,12 @@ function event(s: Sim, d: Dice, p: Proc): string {
       void s.tool(p)
       return 'tool'
     }
+    if (d.below(10) === 0) {
+      // The turn takes it in, or it waits for one of its own.
+      const [kind, joins] = [d.pick(['composer', 'composer', 'task-notification']), d.below(3) > 0]
+      void s.prompt(p, 'message ' + String(s.seq), kind, false, joins)
+      return `${kind === 'composer' ? 'message' : 'result'} into the turn${joins ? '' : ', with one of its own after it'}`
+    }
     if (p.asks && d.below(2) === 0) {
       const yes = d.below(4) > 0
       p.asks(yes)
@@ -61,10 +67,10 @@ function event(s: Sim, d: Dice, p: Proc): string {
     const handoff = p.turn.own && !p.turn.text.includes('Continue from Step 1')
     if (handoff && d.below(5) > 0) s.w.publish(s.w.lastHt() ?? '', PUBLISHED)
     const tokens = d.pick([60000, 100000, 410000, 410000, 410000, 610000])
-    const answer = handoff ? RECEIPT : d.below(12) === 0 ? 'Shall I also update the docs?' : 'Did a step.'
+    const answer = d.below(p.turn.joined ? 2 : 6) === 0 ? 'Did a step.\n' + BLOCK : handoff ? RECEIPT : d.below(12) === 0 ? 'Shall I also update the docs?' : 'Did a step.'
     for (let i = d.below(6); i > 0; i--) void s.tool(p)
     void s.endTurn(p, answer, tokens)
-    return `turn ends at ${tokens}`
+    return `turn ends at ${tokens}${answer.includes(BLOCK) ? ' on the block' : ''}`
   }
   switch (d.below(30)) {
     case 0:
@@ -152,6 +158,15 @@ function event(s: Sim, d: Dice, p: Proc): string {
       s.breaks = () => no
       return no ? 'our prompts end in an error' : 'our prompts end in no error'
     }
+    case 26:
+      // Opened once more, while all goes on here.
+      if (d.below(2) === 0 || p.leaving || s.procs.filter(x => x.alive).length > 3) return ''
+      s.open(String.fromCharCode(65 + s.procs.length), p.sid)
+      return `${s.procs[s.procs.length - 1]?.name} opens beside it`
+    case 27:
+      if (!p.dialogs.has('agent-1')) return ''
+      void s.agentTool(p, 'agent-1')
+      return 'another call of the agent that asks'
     default:
       return ''
   }
@@ -231,7 +246,6 @@ async function run(seed: number): Promise<{ s: Sim; trace: string[] }> {
   s.open('A')
   s.open('B')
   s.pick = calls => calls[d.below(calls.length)]
-  let names = 2
   for (let i = 0; i < EVENTS && s.broken.length === 0; i++) {
     let p = d.pick(s.procs.filter(x => x.alive))
     if (d.below(40) === 0) {
@@ -241,7 +255,7 @@ async function run(seed: number): Promise<{ s: Sim; trace: string[] }> {
       else void s.exit(p, how === 'exit' ? 'prompt_input_exit' : 'other')
       const sid = p.sid
       if (d.below(3) === 0) s.t += d.pick([MIN, 20 * MIN, 2 * HOUR])
-      p = s.open(String.fromCharCode(65 + names++), sid)
+      p = s.open(String.fromCharCode(65 + s.procs.length), sid)
       trace.push(`${p.name} opens`)
     } else {
       const what = event(s, d, p)

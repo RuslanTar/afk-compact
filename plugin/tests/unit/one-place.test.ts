@@ -5,7 +5,7 @@
 import { expect, test } from 'claude-code/testing'
 import { SID_A, SID_B, T0 } from './harness.test'
 import type { Proc } from './loads.test'
-import { HOUR, MIN, PUBLISHED, RECEIPT, Sim, WORK } from './loads.test'
+import { BLOCK, HOUR, MIN, PUBLISHED, RECEIPT, Sim, WORK } from './loads.test'
 
 const CODE = { precompact_turn: 'false' }
 const FINISHED = 'Status: finished\nStep 1: none\nGate: none\n## Next steps\n1. run `bin/test` · done\n'
@@ -166,11 +166,11 @@ test('R1: a continue waits in A; the person opens the session in B: it goes out 
 test('R1: a continue waits in B; a dialog is answered in A: it is void, and the answer goes on with the work', async () => {
   const s = sim()
   const a = await one(s)
+  const b = s.open('B')
+  await s.settle()
   void s.prompt(a, 'result', 'task-notification')
   await s.settle()
   s.ask_(a, 'question')
-  await s.settle()
-  const b = s.open('B')
   await s.settle()
   await turn(s, b, 410000, 'task-notification')
   await s.advance(5 * MIN)
@@ -186,11 +186,11 @@ test('R1: a continue waits in B; a dialog is answered in A: it is void, and the 
 test('R1: a question in the passive place runs out of time: nobody answered, so the other one goes on acting', async () => {
   const s = sim()
   const a = await one(s)
+  const b = s.open('B')
+  await s.settle()
   void s.prompt(a, 'result', 'task-notification')
   await s.settle()
   s.ask_(a, 'question')
-  await s.settle()
-  const b = s.open('B')
   await s.settle()
   a.asks?.(false)
   await s.settle()
@@ -204,12 +204,13 @@ for (const what of ['an answer', 'a message'] as const) {
     await turn(s, a)
     s.type(a, 'half a thought')
     await s.advance(MIN)
+    // (Nor does the record hear of the turn it comes in: with that, A would go on acting.)
+    const old = a.load
+    s.fails = (_, load) => (load === old ? 'none' : undefined)
     void s.prompt(a, 'result', 'task-notification')
     await s.settle()
     s.ask_(a, 'question')
     await s.settle()
-    const old = a.load
-    s.fails = (_, load) => (load === old ? 'none' : undefined)
     if (what === 'an answer') a.asks?.(true)
     else void s.prompt(a, 'next step please')
     await s.advance(5000)
@@ -752,7 +753,7 @@ async function nudged(s: Sim): Promise<Proc> {
   expect(s.w.rowsOf('nudge').length).toBe(1)
   return a
 }
-const CLOSING = 'Checkpoint: clean · Step 1: run `bin/test`'
+const CLOSING = BLOCK + '\nDirty in /w/repo: none\nIn flight: nothing listed\nSaved: none\nQuestions: none'
 
 test('the stall: Claude Code compacts by itself in the middle of a nudged turn, which then ends small: the continue comes, and says so', async () => {
   const s = sim()
@@ -968,3 +969,491 @@ for (const [name, options, summary] of [['a planned compaction and its continue'
     expect([...lost.keys()].filter(x => x !== 'between the yes and the submit')).toEqual([])
   })
 }
+
+// ---- the fourth review: a person's message that joins a running turn withdraws what the turn was promised
+
+/** A message goes into the running turn, which takes it in: no turn of its own follows. */
+async function joins(s: Sim, p: Proc, text: string): Promise<void> {
+  void s.prompt(p, text, 'composer', false, true)
+  await s.settle()
+}
+const STOP = 'Stop here. Do not continue.'
+const STOPPED = 'Stopped.'
+
+for (const native of [false, true]) {
+  for (const [end, tokens] of [['small', 60000], ['full', 610000]] as const) {
+    const how = `${native ? 'that Claude Code compacted ' : ''}and ends ${end}`
+    test(`a message joins a nudged turn ${how} on "Stopped.": no continue`, async () => {
+      const s = sim()
+      const a = await nudged(s)
+      if (native) void s.native(a)
+      await s.settle()
+      await joins(s, a, STOP)
+      void s.endTurn(a, STOPPED, tokens)
+      await s.advance(24 * HOUR)
+      // The planned compaction is no continue: a full context still gets it.
+      expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([end === 'full' ? 1 : 0, 0, null, []])
+    })
+
+    test(`a message joins a nudged turn ${how} on the checkpoint block: one continue`, async () => {
+      const s = sim()
+      const a = await nudged(s)
+      if (native) void s.native(a)
+      await s.settle()
+      await joins(s, a, 'also look at the log')
+      void s.endTurn(a, 'The log is clean.\n\n' + CLOSING, tokens)
+      await works(s, a, 24 * HOUR)
+      expect([s.conts().length, s.broken]).toEqual([1, []])
+    })
+  }
+}
+
+const NO_WORK: [string, string][] = [
+  ['says that nothing is left', 'Checkpoint: clean · Step 1: none: task done'],
+  ['waits for the person', 'Checkpoint: clean · Step 1: ask user: push the branch'],
+  ['names a push that nobody approved', 'Checkpoint: clean · Step 1: git push origin main'],
+  ['has no step', 'Checkpoint: clean · Step 1:'],
+  ['is followed by other words', CLOSING + '\n\nStopped, as you asked.'],
+  ['is followed by other words right away', BLOCK + '\nStopped, as you asked.'],
+  ['is followed by a question', CLOSING + '\n\nShall I go on?'],
+  ['ends on a question', BLOCK + '\nQuestions: Q-1 keep the old key?'],
+]
+for (const [what, answer] of NO_WORK) {
+  test(`a message joins a nudged turn, whose checkpoint block ${what}: no continue`, async () => {
+    const s = sim()
+    const a = await nudged(s)
+    await joins(s, a, STOP)
+    // (The engine of these tests takes any block for one with work.)
+    if (a.turn) a.turn.joined = false
+    void s.endTurn(a, answer, 60000)
+    await s.advance(24 * HOUR)
+    expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
+  })
+}
+for (const [what, answer] of [
+  ['in one line', BLOCK + ' · Dirty in /w/repo: none · In flight: nothing listed · Questions: none'],
+  ['with Step 1 on a line of its own', '**Checkpoint:** MID-STEP rebase, remaining two commits\n**Step 1:** `git rebase --continue`'],
+  ['with a list of jobs', BLOCK + '\nIn flight (listed 2026-10-21 14:09 +0200):\n- B-1 abc123 · agent · reads the log · due 14:20\nB-2 abd124 · agent\nSaved: none'],
+] as const) {
+  test(`a message joins a nudged turn, which closes on the block ${what}: the work goes on`, async () => {
+    const s = sim()
+    const a = await nudged(s)
+    await joins(s, a, 'also look at the log')
+    if (a.turn) a.turn.joined = false
+    void s.endTurn(a, answer, 60000)
+    await works(s, a, HOUR)
+    expect([s.conts().length, s.broken]).toEqual([1, []])
+  })
+}
+
+test('a message joins a turn, the nudge comes after it, and the turn ends on "Stopped.": no continue', async () => {
+  const s = sim()
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  await joins(s, a, STOP)
+  a.tokens = 610000
+  await calls(s, a, 1)
+  expect(s.w.rowsOf('nudge').length).toBe(1)
+  void s.endTurn(a, STOPPED, 610000)
+  await s.advance(24 * HOUR)
+  expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
+})
+
+for (const options of [CODE, {}]) {
+  const how = 'precompact_turn' in options ? '' : ', a handoff turn before it'
+  test(`a message joins a turn with no nudge, which ends full on "Stopped.": it is compacted${how}, and no continue follows`, async () => {
+    const s = sim(options)
+    const a = await one(s)
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    await joins(s, a, STOP)
+    void s.endTurn(a, STOPPED, 410000)
+    await s.advance(5000)
+    if (a.turn) void s.endTurn(a, RECEIPT, 410000)
+    await s.advance(24 * HOUR)
+    expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
+  })
+}
+
+test('the same, and the plugin reloads in that handoff turn: no continue', async () => {
+  const s = sim({})
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  await joins(s, a, STOP)
+  void s.endTurn(a, STOPPED, 410000)
+  await s.advance(5000)
+  expect(a.turn?.own).toBe(true)
+  s.reload(a)
+  await s.settle()
+  void s.endTurn(a, RECEIPT, 410000)
+  await s.advance(24 * HOUR)
+  expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
+})
+
+for (const when of ['before the message', 'after the message'] as const) {
+  for (const [answer, n] of [[STOPPED, 0], [CLOSING, 1]] as const) {
+    test(`a message joins a nudged turn, and the plugin reloads ${when}: ${n} continue after "${answer.slice(0, 10)}"`, async () => {
+      const s = sim()
+      const a = await nudged(s)
+      if (when === 'before the message') s.reload(a)
+      await s.settle()
+      await joins(s, a, STOP)
+      if (when === 'after the message') s.reload(a)
+      await s.settle()
+      void s.endTurn(a, answer, 60000)
+      await works(s, a, 24 * HOUR)
+      expect([s.conts().length, s.op(), s.broken]).toEqual([n, null, []])
+    })
+  }
+}
+
+for (const [answer, n] of [[STOPPED, 0], [CLOSING, 1]] as const) {
+  test(`a message joins a nudged turn, and the plugin reloads right after its end: ${n} continue after "${answer.slice(0, 10)}"`, async () => {
+    const s = sim()
+    const a = await nudged(s)
+    await joins(s, a, STOP)
+    void s.endTurn(a, answer, 60000)
+    await s.until(a, 'helper auto done answer')
+    s.reload(a)
+    await works(s, a, 24 * HOUR)
+    expect([s.conts().length, s.op(), s.broken]).toEqual([n, null, []])
+  })
+}
+
+for (const reload of [false, true]) {
+  test(`a message joins the handoff turn before a compaction${reload ? ', which a reload read back' : ''}: "Stopped." is followed by no continue`, async () => {
+    const s = sim({})
+    const a = await one(s)
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    void s.endTurn(a, 'Done with that step.', 410000)
+    await s.advance(5000)
+    expect(a.turn?.own).toBe(true)
+    if (reload) s.reload(a)
+    await s.settle()
+    await joins(s, a, STOP)
+    void s.endTurn(a, STOPPED, 410000)
+    await s.advance(24 * HOUR)
+    expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
+  })
+}
+
+test('a message joins a nudged turn of a full hour, which ends on "Stopped.": the pause has no resume', async () => {
+  const s = sim()
+  s.w.setAuto({ sends: sent(6) })
+  const a = await nudged(s)
+  await joins(s, a, STOP)
+  void s.endTurn(a, STOPPED, 610000)
+  await s.advance(5000)
+  if (a.turn) void s.endTurn(a, RECEIPT, 610000)
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
+})
+
+/** A's idle handoff turn runs after a turn that `first` made. */
+async function idles(s: Sim, first: (a: Proc) => Promise<void>): Promise<Proc> {
+  s.options = { ...CODE, idle_handoff_turn: 'true', idle_compact: 'false' }
+  s.settings = { idleCompaction: false }
+  s.w.rateLimits = [{ kind: 'five_hour', percentUsed: 12 }, { kind: 'seven_day', percentUsed: 30 }]
+  const a = await one(s)
+  await first(a)
+  await s.advance(49 * MIN + 1000)
+  expect(s.sends.map(x => x.kind)).toEqual(['handoff'])
+  return a
+}
+
+test('a person stopped the work; a background result then comes into the idle handoff turn: one continue acts on it', async () => {
+  const s = sim()
+  const a = await idles(s, async p => {
+    void s.prompt(p, 'next step please')
+    await s.settle()
+    await joins(s, p, STOP)
+    void s.endTurn(p, STOPPED, 260000)
+  })
+  void s.prompt(a, 'result', 'task-notification', false, true)
+  await s.settle()
+  void s.endTurn(a, RECEIPT)
+  await works(s, a, 24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+})
+
+// ---- opening the session elsewhere while a turn runs in the place that acts
+
+for (const native of [false, true]) {
+  test(`the session is opened in B during a nudged turn of A${native ? ' that Claude Code compacted' : ''}: A goes on acting, and its continue comes there`, async () => {
+    const s = sim()
+    const a = await nudged(s)
+    if (native) void s.native(a)
+    await s.settle()
+    s.open('B')
+    await s.settle()
+    void s.endTurn(a, CLOSING, 60000)
+    await works(s, a, 24 * HOUR)
+    expect([s.conts().map(x => x.p.name), s.op(), s.broken]).toEqual([['A'], null, []])
+  })
+}
+
+test('the session is opened in B during the handoff turn before A\'s compaction: that compaction and its continue come in A', async () => {
+  const s = sim({})
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(5000)
+  expect(a.turn?.own).toBe(true)
+  s.open('B')
+  await s.settle()
+  void s.endTurn(a, RECEIPT, 410000)
+  await works(s, a, 24 * HOUR)
+  expect([s.compacts.map(x => x.p.name), s.conts().map(x => x.p.name), s.broken]).toEqual([['A'], ['A'], []])
+})
+
+for (const act of ['nothing', 'an answer', 'a reload after an answer'] as const) {
+  test(`A's continue acts on a noted result while the session is opened in B (${act} there): it is acted on once`, async () => {
+    const s = sim()
+    const a = await noted(s)
+    void s.endTurn(a, RECEIPT)
+    await s.advance(5000)
+    expect([s.conts().length, a.turn?.own]).toEqual([1, true])
+    await calls(s, a, 5)
+    const b = s.open('B')
+    await s.settle()
+    if (act !== 'nothing') {
+      s.dialog(b, 'agent-1')
+      await s.settle()
+      s.answer(b, 'agent-1')
+      await s.settle()
+      expect(s.rec().actor?.pid).toBe(String(b.pid))
+      if (act !== 'an answer') s.reload(b)
+      await s.settle()
+    }
+    void s.endTurn(a, 'Did a step.', 60000)
+    await works(s, b, HOUR)
+    await works(s, a, 24 * HOUR)
+    expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+  })
+}
+
+test('B opened the session during a turn of A, and A is gone in it: the next opening takes the work over', async () => {
+  const s = sim()
+  const a = await noted(s)
+  s.open('B')
+  await s.settle()
+  expect(s.rec().actor?.pid).toBe(String(a.pid))
+  s.kill(a)
+  await s.advance(MIN)
+  const c = s.open('C')
+  await works(s, c, 24 * HOUR)
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['C'], []])
+})
+
+test('a message in B takes over from a running turn of A: that turn\'s end leaves nothing to do', async () => {
+  const s = sim()
+  const a = await nudged(s)
+  const b = s.open('B')
+  await s.settle()
+  await turn(s, b, 60000)
+  expect(s.rec().actor?.pid).toBe(String(b.pid))
+  void s.endTurn(a, CLOSING, 610000)
+  await s.advance(24 * HOUR)
+  expect([s.sends.length, s.compacts.length, s.op(), s.broken]).toEqual([0, 0, null, []])
+})
+
+test('the person goes on in B while A looks whether its cycle is the last one: A gets no nudge', async () => {
+  const s = sim()
+  const a = await one(s)
+  const b = s.open('B')
+  await s.settle()
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  a.tokens = 610000
+  void s.tool(a)
+  // The last answer before that look: the context's size.
+  let usage = 0
+  s.at = (l, name) => { if (l === a.load && name === 'session.usage') usage = s.seq }
+  while (usage === 0 && (await s.step()));
+  s.at = undefined
+  await s.rest()
+  void s.prompt(b, 'I go on here')
+  await s.only(b)
+  await s.settle()
+  expect([s.rec().actor?.pid, s.w.rowsOf('nudge').length]).toEqual([String(b.pid), 0])
+})
+
+// ---- a handoff prompt that Claude Code may hold
+
+test('a menu holds the handoff prompt of a full hour across a reload: the pause\'s resume waits for it', async () => {
+  const s = sim({})
+  s.w.setAuto({ sends: sent(6) })
+  const a = await nudged(s)
+  s.menu(a)
+  void s.endTurn(a, CLOSING, 610000)
+  await s.advance(5000)
+  expect(s.sends.map(x => [x.kind, x.at])).toEqual([['handoff', Infinity]])
+  s.reload(a)
+  a.tokens = 60000
+  await s.advance(HOUR)
+  expect([s.sends.length, s.broken]).toEqual([1, []])
+  a.menu?.close()
+  await works(s, a, 24 * HOUR)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+test('the handoff prompt before a compaction ends in an error of Claude Code: no continue beside it, until the person writes', async () => {
+  const s = sim({})
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  s.breaks = () => true
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(5000)
+  s.breaks = () => false
+  await s.advance(24 * HOUR)
+  expect([s.sends.map(x => x.kind), s.compacts.length, s.broken]).toEqual([['handoff'], 1, []])
+  await turn(s, a)
+  await works(s, a, HOUR)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})
+
+test('Claude Code refuses the handoff prompt: nothing is held, and the continue comes after the compaction', async () => {
+  const s = sim({})
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  s.refuse = text => !text.includes('Continue from Step 1')
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await works(s, a, HOUR)
+  expect([s.sends.map(x => x.kind), s.compacts.length, s.broken]).toEqual([['handoff', 'continue'], 1, []])
+})
+
+test('a handoff prompt that went in counts toward no hour', async () => {
+  const s = sim({ max_auto_continues_per_hour: 1 })
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await works(s, a, 10 * MIN)
+  expect([s.sends.map(x => x.kind), s.rec().halt, s.broken]).toEqual([['handoff', 'continue'], null, []])
+})
+
+// ---- what arrives after a reload
+
+test('a menu holds a continue across a reload: its turn is a continue\'s, so a short one that ends full starts no compaction', async () => {
+  const s = sim()
+  const a = await one(s)
+  await turn(s, a)
+  s.menu(a)
+  await s.advance(5000)
+  expect(s.conts().map(x => x.at)).toEqual([Infinity])
+  s.reload(a)
+  await s.settle()
+  a.menu?.close()
+  await s.settle()
+  expect([a.turn?.own, s.rec().turn?.kind]).toEqual([true, 'continue'])
+  await calls(s, a, 1)
+  void s.endTurn(a, 'Nothing can start: a job is still running.', 610000)
+  await s.advance(24 * HOUR)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+})
+
+test('a menu holds the handoff prompt before a compaction across a reload: its turn is that handoff turn, and the compaction and one continue follow', async () => {
+  const s = sim({})
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  s.menu(a)
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(5000)
+  s.reload(a)
+  await s.settle()
+  a.menu?.close()
+  await s.settle()
+  expect([a.turn?.own, s.rec().turn?.kind, s.rec().turn?.why]).toEqual([true, 'handoff', 'precompact'])
+  void s.endTurn(a, RECEIPT, 410000)
+  await works(s, a, 24 * HOUR)
+  expect([s.sends.map(x => x.kind), s.compacts.length, s.broken]).toEqual([['handoff', 'continue'], 1, []])
+})
+
+test('the plugin reloads during the idle handoff turn, and only then a background result comes into it: one continue acts on it', async () => {
+  const s = sim()
+  const a = await idles(s, p => turn(s, p, 260000))
+  s.reload(a)
+  await s.advance(MIN)
+  void s.prompt(a, 'result', 'task-notification', false, true)
+  await s.settle()
+  expect(s.rec().noted).toBeGreaterThan(0)
+  s.w.publish(s.w.lastHt() ?? '', PUBLISHED)
+  void s.endTurn(a, RECEIPT)
+  await works(s, a, 24 * HOUR)
+  expect([s.conts().length, s.rec().noted, s.op(), s.broken]).toEqual([1, 0, null, []])
+})
+
+// ---- a dialog read back after a reload
+
+/** A dialog is open in a background turn of A, and a continue waits in B, which the person used last; then A's plugin reloads. */
+async function askedInA(s: Sim, agent: boolean): Promise<{ a: Proc; b: Proc }> {
+  const a = await one(s)
+  const b = s.open('B')
+  await s.settle()
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  if (agent) s.dialog(a, 'agent-1')
+  else s.ask_(a, 'question')
+  await s.settle()
+  await turn(s, b)
+  await s.advance(5000)
+  expect([s.rec().actor?.pid, s.op()?.state, s.conts().length]).toEqual([String(b.pid), 'pending', 0])
+  s.reload(a)
+  await s.settle()
+  return { a, b }
+}
+
+for (const agent of [false, true]) {
+  const whose = agent ? 'an agent\'s' : 'the session\'s own'
+  test(`${whose} dialog is open in A across a reload, and another tool call starts and ends there: it stays open, and B sends nothing over it`, async () => {
+    const s = sim()
+    const { a } = await askedInA(s, agent)
+    if (agent) void s.agentTool(a, 'agent-1')
+    else void s.tool(a)
+    await s.advance(HOUR)
+    expect([s.conts().length, s.broken]).toEqual([0, []])
+  })
+
+  test(`${whose} dialog is open in A across a reload, and the person answers it: A acts from then on`, async () => {
+    const s = sim()
+    const { a } = await askedInA(s, agent)
+    if (agent) s.answer(a, 'agent-1')
+    else a.asks?.(true)
+    await s.settle()
+    expect([s.rec().actor?.pid, s.op(), s.rec().procs.flatMap(x => x.dialogs)]).toEqual([String(a.pid), null, []])
+    await s.advance(HOUR)
+    expect([s.conts().length, s.broken]).toEqual([0, []])
+  })
+}
+
+test('a dialog of the session\'s own is open in A across a reload, and its turn ends with it: B goes on', async () => {
+  const s = sim()
+  const { a, b } = await askedInA(s, false)
+  a.asks = undefined
+  void s.endTurn(a, 'Done.', 60000)
+  await works(s, b, HOUR)
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['B'], []])
+})
+
+test('an answer given in A before its record is read again takes no other agent\'s dialog out of it', async () => {
+  const s = sim()
+  const { a } = await askedInA(s, true)
+  // The new load does not get to open the session in the record before another agent's dialog is answered.
+  s.fails = verb => (verb === 'open' ? 'none' : undefined)
+  s.reload(a)
+  await s.settle()
+  s.dialog(a, 'agent-2')
+  await s.settle()
+  s.answer(a, 'agent-2')
+  await s.settle()
+  expect(s.rec().procs.find(x => x.pid === String(a.pid))?.dialogs).toContain('agent-1')
+  await s.advance(HOUR)
+  expect([s.conts().length, s.broken]).toEqual([0, []])
+})

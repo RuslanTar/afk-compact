@@ -19,8 +19,8 @@ export const HOUR_MS = 3600000
 export type Who = { load: string; pid: string; start: string; born: number }
 /** What a person has open in a process: a turn of theirs, question and permission dialogs (the agents' too), text in the prompt box. */
 export type Open = { turn: number; dialogs: string[]; draft: number }
-/** The acting process's running main turn; `why`: a handoff turn's reason; `calls`: 4 once it made four tool calls, else not known; `note`: it was told that the plugin goes on with the work. */
-export type Turn = { kind: 'continue' | 'handoff' | 'person' | 'other'; why: string | null; calls: number | null; note: number }
+/** The acting process's running main turn; `why`: a handoff turn's reason; `calls`: 4 once it made four tool calls, else not known; `note`: it was told that the plugin goes on with the work; `id`: Claude Code's name of it; `led`: a person's message joined it (or the turn that this handoff turn follows), so the work goes on after it only if it closes on the checkpoint block. */
+export type Turn = { kind: 'continue' | 'handoff' | 'person' | 'other'; why: string | null; calls: number | null; note: number; id: string | null; led: number }
 export type Kind = 'continue' | 'digest' | 'resume'
 export type Reason = '2-nonok' | 'thrash' | 'cap'
 export type Op = {
@@ -60,7 +60,7 @@ export type Rec = {
   nonok: number
   refills: { turns: number; refilled: number | null }[]
   noted: number
-  sends: { id: string; kind: Kind | 'handoff'; at: number; day: number; open: number; by?: Who }[]
+  sends: { id: string; kind: Kind | 'handoff'; at: number; day: number; open: number; by?: Who; why?: string | null }[]
   floor: number
   lost: number
 }

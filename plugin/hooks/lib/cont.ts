@@ -11,7 +11,7 @@ import { helperMissing, log } from './log'
 import { randomHex } from './nonce'
 import { claimedElsewhere, continueBlock, logOutcome } from './resume'
 import { submitDropped } from './idle'
-import { holdContinue, nothingLeft } from './pause'
+import { holdContinue, nothingLeft, stopped as ledAway } from './pause'
 import { HOUR_MS, inHour, look, sends, step } from './record'
 
 /**
@@ -127,7 +127,12 @@ export async function thrashCheck(d: Deps, sid: string, atTarget: boolean): Prom
 }
 
 async function evidence(d: Deps, sid: string, what: Record<string, number>): Promise<void> {
-  await step(d, sid, 'evidence', () => ({ ...what, gen: d.state.auto.gen }))
+  await step(d, sid, 'evidence', () => ({ ...what, gen: d.state.auto.gen, ...noResume(d.state) }))
+}
+
+/** A pause that begins after a turn the person led away from the work has no resume (autorec.pm `pause`: held). */
+function noResume(s: LoadState): { max?: 0 } {
+  return ledAway(s) ? { max: 0 } : {}
 }
 
 /** The automatic submits of the last hour, as the record has them; null: not known (record.ts `inHour`), and then the hour is waited for, not called full. */
@@ -160,7 +165,7 @@ export async function lastCycleEnd(d: Deps, sid: string, last: HaltReason): Prom
   s.resumeAfter = false
   if (last === 'cap' && !s.halt.active) {
     await log(d, sid, 'continue_capped', { continues_last_hour: await continuesLastHour(d) })
-    await step(d, sid, 'pause', () => ({ reason: 'cap', gen: s.auto.gen, left: nothingLeft(s) ?? null }))
+    await step(d, sid, 'pause', () => ({ reason: 'cap', gen: s.auto.gen, left: nothingLeft(s) ?? null, ...noResume(s) }))
   }
   // One row for the one cycle a pause has.
   if (s.halt.active && (await step(d, sid, 'cycle'))?.r !== 'ok') return false
