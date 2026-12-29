@@ -1015,7 +1015,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
         if (o.gen !== r.gen) return { r: 'stale' }
         if ((op && op.state !== 'pending') || booked(r, o.id)) return { r: 'taken' }
         if (elsewhere(r, me) || heldOne(r)) return { r: 'open' }
-        r.sends.push({ id: o.id ?? '', kind: 'handoff', at: now, day: 0, open: 1, by: me, why: o.why ?? null })
+        r.sends.push({ id: o.id ?? '', kind: 'handoff', at: now, day: 0, open: 1, by: me, why: o.why ?? null, led: o.led ? 1 : 0 })
         return { r: 'ok' }
       }
       if (!op || !by || op.state !== 'reserved' || op.gen !== r.gen || o.gen !== r.gen) return { r: 'stale' }

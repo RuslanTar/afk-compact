@@ -62,8 +62,10 @@ export type AutoState = {
    * The id of the turn it joined, which this load may hear of before that turn's start.
    */
   led: string | undefined
-  /** A person's prompt opened the running main turn, and it made no tool call yet: it ends as one that is `led`. Not known after a reload: then as one with calls. */
+  /** A person's prompt opened the running main turn, and it made no tool call yet: it ends as one that is `led`. */
   bare: boolean
+  /** An earlier load was told of a message into the turn that ran then: a turn whose prompt this load knows nothing of is that message's. */
+  queued: boolean
   /** The operations given to Claude Code from here: none of them is ever taken back or sent again by this load. */
   handed: Set<string>
   /** Bumped synchronously at every session end, and at every message or Esc of the person's (`Since`). */
@@ -117,7 +119,7 @@ export type AutoState = {
 export function newAuto(): AutoState {
   return {
     sid: undefined, since: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, own: undefined, steps: Promise.resolve(), untold: [], telling: 0, handed: new Set(),
-    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, led: undefined, bare: false, told: QUIET, lane: undefined, asks: false, asksHead: false,
+    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, led: undefined, bare: false, queued: false, told: QUIET, lane: undefined, asks: false, asksHead: false,
     noted: false, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, block: undefined, local: undefined, wait: undefined,
     tick: 0, notBefore: 0, seenAt: 0, looked: 0,
   }
@@ -291,7 +293,11 @@ export function requestStarts(d: Deps, agent: string): void {
 
 export function callStarts(d: Deps, agent: string): void {
   const a = d.state.auto
-  if (agent === 'main') a.bare = false
+  if (agent === 'main' && a.bare) {
+    // A reload goes by it: a turn of theirs with no call ends the work.
+    tellOfTurn(d, { calls: 1 })
+    a.bare = false
+  }
   if (agent === 'main' && !d.state.mainTurnRunning) {
     // A turn runs whose start this load was never told of (a reload came right after it).
     d.state.mainTurnRunning = true
@@ -351,8 +357,8 @@ export function tellTurn(d: Deps, sid: string, turnId: string, kind: 'continue' 
   void step(d, sid, 'turn', () => ({ kind, why, turn: turnId, led: d.state.auto.led !== undefined ? 1 : 0 })).catch(() => undefined)
 }
 
-/** What a new load has to know of the running turn: its fourth tool call, or that it was told that the work goes on. */
-export function tellOfTurn(d: Deps, what: { calls: 4 } | { note: 1 }): void {
+/** What a new load has to know of the running turn: its fourth tool call, a person's first, or that it was told that the work goes on. */
+export function tellOfTurn(d: Deps, what: { calls: 1 | 4 } | { note: 1 }): void {
   const { sid } = d.state.auto
   if (sid !== undefined && sends(d)) void step(d, sid, 'turn', () => what).catch(() => undefined)
 }
@@ -388,6 +394,8 @@ async function checkRestored(d: Deps): Promise<void> {
     // It ended while the plugin was reloaded, and nobody told.
     a.restoredTurn = false
     s.mainTurnRunning = false
+    if (a.bare) a.led ??= s.turnId ?? ''
+    a.bare = false
     a.turn = undefined
     a.dialogs.delete('main')
     await tellDone(d, a.sid, sinceNow(s), true, a.was !== undefined)
@@ -571,6 +579,7 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
   const theirs = a.own === undefined ? there.turn === 1 : a.theirs
   // (A turn that starts here just now is the one of that message.)
   if (s.turnSeq === 0) a.theirs = theirs
+  if (turn?.led === 1 && turn.kind !== 'handoff') a.queued = true
   if (s.turnSeq === 0 && !s.mainTurnRunning && (theirs || turn !== undefined || there.dialogs.includes('main'))) {
     s.mainTurnRunning = true
     a.restoredTurn = true
@@ -578,6 +587,7 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
     if (turn?.kind === 'continue') a.turn = { calls: turn.calls ?? 0 }
     if (turn?.kind === 'handoff' && a.led === undefined) a.was = turn.why ?? 'idle'
     if (turn?.led === 1) a.led ??= turn.id ?? ''
+    if (turn?.kind === 'person' && turn.calls === null) a.bare = true
     if (turn?.id != null) s.turnId = turn.id
     if (turn?.note === 1) s.resumeAfter = true
     if (turn?.note === 1 || turn?.kind === 'handoff') s.nudgedThisTurn = true

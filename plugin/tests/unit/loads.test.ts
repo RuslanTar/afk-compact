@@ -546,14 +546,13 @@ export class Sim {
     // Nor does it know of a message in the running turn, or before it, that the record had not heard of.
     const rec = this.rec(p.sid)
     const mine = rec.actor?.pid === String(p.pid) && p.turn?.cut !== true
-    p.led &&= mine && p.turn?.own === true && rec.turn !== null
     if (p.turn) p.turn.joined = p.turn.joined === true && mine && this.acts.some(x => x.p === p && x.how === 'message' && x.seq > (p.turn?.at ?? 0) && x.told !== undefined)
-    // Nor how many calls that turn made, when it began, and whose the prompts behind it are.
-    if (p.turn) p.turn.bare = false
+    // Nor of that turn, or of the prompts behind it, what the record has not: a person's turn, a message into it.
+    if (p.turn) p.turn.bare &&= mine && rec.turn?.kind === 'person'
     p.turnStart = this.seq
     for (const x of p.queue) {
-      x.theirs = false
-      this.typed.delete(x.text)
+      x.theirs &&= mine && rec.turn?.led === 1
+      if (!x.theirs) this.typed.delete(x.text)
     }
     for (const x of p.dialogs.keys()) if (!told.some(y => y.dialogs.includes(x))) p.unseen.add(x)
     // A turn that the record does not have as a person's is one of nobody's for the new load.

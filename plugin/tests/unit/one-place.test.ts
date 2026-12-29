@@ -1382,6 +1382,7 @@ test('a menu holds the handoff prompt before a compaction across a reload: its t
   const a = await one(s)
   void s.prompt(a, 'next step please')
   await s.settle()
+  await calls(s, a, 1)
   s.menu(a)
   void s.endTurn(a, 'Done with that step.', 410000)
   await s.advance(5000)
@@ -1584,10 +1585,11 @@ for (const options of [CODE, {}]) {
     expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
   })
 
-  test(`"stop" as a prompt of its own, and the plugin reloads in that turn: its calls are not known, so the continue comes${how}`, async () => {
+  test(`"stop" as a prompt of its own, and the plugin reloads in that turn: no continue${how}`, async () => {
     const s = sim(options)
     await asked(s, 'stop', STOPPED, 0, true)
-    expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+    await s.advance(24 * HOUR)
+    expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 0, []])
   })
 }
 
@@ -1670,3 +1672,63 @@ for (const verb of ['turn', 'done', 'there'] as const) {
     expect(s.w.rowsOf('helper_missing').map(r => [r.stage, r.error_class])).toEqual([['auto', 'exit-64']])
   })
 }
+
+for (const reloads of [0, 1, 2]) {
+  test(`"stop" waits behind a running turn, and the plugin reloads ${reloads} times in that one: its turn is the person's, so no continue comes and B sends nothing over it`, async () => {
+    const s = sim()
+    const a = await one(s)
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    await calls(s, a, 1)
+    void s.prompt(a, 'stop')
+    await s.settle()
+    for (let i = 0; i < reloads; i++) {
+      s.reload(a)
+      await s.settle()
+    }
+    void s.endTurn(a, 'Done with that step.', 60000)
+    await s.settle()
+    expect([a.turn?.text, s.rec().turn?.kind, s.rec().procs.map(x => x.turn)]).toEqual(['stop', 'person', [1]])
+    void s.endTurn(a, 'Stopped.', 410000)
+    await s.advance(24 * HOUR)
+    expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
+  })
+}
+
+for (const reloads of [0, 1, 2]) {
+  test(`a turn a message led ends on "Stopped.", a menu holds the handoff prompt after it, and the plugin reloads ${reloads} times: no continue`, async () => {
+    const s = sim({})
+    const a = await one(s)
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    await calls(s, a, 1)
+    void s.prompt(a, 'Stop here. Do not continue.', 'composer', false, true)
+    await s.settle()
+    s.menu(a)
+    void s.endTurn(a, 'Stopped.', 410000)
+    await s.advance(5000)
+    for (let i = 0; i < reloads; i++) {
+      s.reload(a)
+      await s.settle()
+    }
+    a.menu?.close()
+    await s.settle()
+    expect([a.turn?.own, s.rec().turn?.kind, s.rec().turn?.led]).toEqual([true, 'handoff', 1])
+    void s.endTurn(a, RECEIPT, 410000)
+    await s.advance(24 * HOUR)
+    expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
+  })
+}
+
+test('the plugin reloads in a person\'s turn after its first tool call: the continue comes', async () => {
+  const s = sim()
+  const a = await one(s)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  await calls(s, a, 1)
+  s.reload(a)
+  await s.settle()
+  void s.endTurn(a, 'Done with that step.', 410000)
+  await s.advance(5000)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+})

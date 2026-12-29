@@ -158,7 +158,7 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   const cont = s.auto.sent
   const ours = claimTurn(s, text)
   const alone = ours && (!otherEntering || text.trim() === (sent ?? '').trim())
-  const human = !ours && isHuman(s.turnOrigin)
+  let human = !ours && isHuman(s.turnOrigin)
   s.auto.turn = ours && cont ? { calls: 0 } : undefined
   s.auto.was = undefined
   // A handoff turn of the plugin's changes nothing of what the person made of the turn before it.
@@ -174,6 +174,13 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   if (s.restart !== undefined) await restartInterrupt(d)
   await ensureIdent(d, await d.sessionId())
   const sid = await prepare(d)
+  // A prompt that an earlier load gave to Claude Code, which held it (a menu): its name tells.
+  const named = ours || human ? undefined : s.auto.rec.sends.find(x => text.includes(`[${x.id}]`))
+  // One that waited behind the turn a reload came in: the person's, when they wrote into that turn.
+  if (!ours && s.turnOrigin === undefined && s.auto.queued && named === undefined) {
+    human = s.auto.theirs = s.auto.bare = true
+    s.turnOrigin = 'composer'
+  } else s.auto.queued = false
   // A new session id in a headless load (after a `/clear`): its own `headless` row.
   if (s.headless && s.headlessSid !== sid) await markHeadless(d, sid, 'same-load')
   // This turn's work belongs to the generation of now: a person's act in another load since is known.
@@ -203,11 +210,10 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
     s.idleEpisode = undefined
     s.publishedSinceHuman = false
   }
-  // A prompt that an earlier load gave to Claude Code, which held it (a menu): its name tells.
-  const came = ours || human ? undefined : s.auto.rec.sends.find(x => text.includes(`[${x.id}]`))
+  const came = human ? undefined : named ?? s.auto.rec.sends.find(x => !ours && text.includes(`[${x.id}]`))
   if (came?.kind === 'handoff') {
     s.auto.was = came.why ?? 'idle'
-    s.auto.led ??= led
+    s.auto.led ??= led ?? (came.led === 1 ? came.id : undefined)
     s.nudgedThisTurn = true
   } else if (came !== undefined) s.auto.turn = { calls: 0 }
   // A continue that waited gives way to any turn; a pause outlasts one no person started.

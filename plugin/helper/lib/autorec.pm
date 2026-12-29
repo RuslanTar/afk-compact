@@ -26,7 +26,8 @@ package autorec;
 #             asked once more. of: the id of the try before this one. early: it stands in for work a
 #             reload might lose, and gives way to the load's own next step. asks: the turn before it asked the person
 #   turn      {kind, why, calls, note, id, led} of the acting process's running turn: kind continue, handoff (why:
-#             its reason), person or other; calls: 4 once it made that many tool calls, else null; note:
+#             its reason), person or other; calls: 4 once it made that many tool calls, 1 once a person's
+#             made its first, else null; note:
 #             it was told that the plugin goes on with the work; id: Claude Code's name of it; led: a person's
 #             message joined it, or the turn that this handoff turn follows, so the work goes on after it only
 #             if it closes on the checkpoint block
@@ -35,7 +36,7 @@ package autorec;
 #   nonok, refills    the evidence for the next pause
 #   noted     when a background result came that a handoff turn only noted, until a turn has acted on it.
 #             With nothing under way for it a continue is made, unless a person acted since (`owed`).
-#   sends     {id, kind, at, day, open, why} of the last day (why: a handoff turn's reason), booked before each goes out; the time is set
+#   sends     {id, kind, at, day, open, why, led} of the last day (why: a handoff turn's reason; led: the person led the turn that one follows), booked before each goes out; the time is set
 #             right once it is known. open: what became of it is not known yet, so it counts until it is. day: counts toward
 #             the day's resumes. kind handoff counts toward nothing here.
 #   floor     a person's message in a pause clears the hour's count: sends up to here do not count
@@ -257,7 +258,7 @@ sub apply {
         return { r => 'ok' };
     }
     if ($verb eq 'turn') {
-        # A main turn starts; or, with `calls` or `note`, the running one made its fourth call or was told that the work goes on.
+        # A main turn starts; or, with `calls` or `note`, the running one made its first or fourth call or was told that the work goes on.
         if (defined $o->{calls} || $o->{note}) {
             runs($r);
             $r->{turn}{calls} = $o->{calls} if defined $o->{calls};
@@ -343,7 +344,7 @@ sub apply {
             return { r => 'stale' } if $o->{gen} != $r->{gen};
             return { r => 'taken' } if ($op && $op->{state} ne 'pending') || booked($r, $o->{id});
             return { r => 'open' } if elsewhere($r, $me) || held($r);
-            push @{ $r->{sends} }, { id => $o->{id}, kind => 'handoff', at => $now, day => 0, open => 1, by => { %$me }, why => $o->{why} };
+            push @{ $r->{sends} }, { id => $o->{id}, kind => 'handoff', at => $now, day => 0, open => 1, by => { %$me }, why => $o->{why}, led => $o->{led} ? 1 : 0 };
             return { r => 'ok' };
         }
         return { r => 'stale' } unless $by && $op->{state} eq 'reserved' && $op->{gen} == $r->{gen} && $o->{gen} == $r->{gen};

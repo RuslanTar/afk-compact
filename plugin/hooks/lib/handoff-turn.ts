@@ -340,7 +340,7 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
   // The last questions: the session's record (a person's act in another load, a turn or a dialog
   // open there), then the prompt box and the dialogs here.
   const id = opened
-  const ok = await step(d, sid, 'authorise', () => ({ id, kind: 'handoff', gen: s.auto.gen, why: h.reason }))
+  const ok = await step(d, sid, 'authorise', () => ({ id, kind: 'handoff', gen: s.auto.gen, why: h.reason, led: s.auto.led !== undefined ? 1 : 0 }))
   // From its yes on the record takes the prompt for one that Claude Code may hold: it is told when none was given.
   const unused = async (r: true | 'held'): Promise<true | 'held'> => {
     if (ok === undefined || ok.r === 'ok') await tellSent(d, sid, id, false)
