@@ -477,7 +477,7 @@ test('S2: the submit ends in an error of Claude Code: it is not asked again whil
   expect([s.submits, s.op()?.state]).toEqual([1, 'sending'])
   await turn(s, a)
   await works(s, a, HOUR)
-  expect([s.submits, s.conts().length, s.broken]).toEqual([2, 1, []])
+  expect([s.submits, s.conts().map(x => x.at < Infinity), s.broken]).toEqual([2, [false, true], []])
 })
 
 test('S2: the process that took the prompt is gone and its transcript does not have it: one new try, with a name of its own', async () => {

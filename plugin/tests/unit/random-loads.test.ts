@@ -48,6 +48,16 @@ function event(s: Sim, d: Dice, p: Proc): string {
       void s.tool(p)
       return 'tool'
     }
+    if (p.asks && d.below(2) === 0) {
+      const yes = d.below(4) > 0
+      p.asks(yes)
+      return yes ? 'answered its question' : 'its question timed out'
+    }
+    if (d.below(6) === 0) {
+      const what = d.pick(['question', 'permission'] as const)
+      s.ask_(p, what)
+      return what
+    }
     const handoff = p.turn.own && !p.turn.text.includes('Continue from Step 1')
     if (handoff && d.below(5) > 0) s.w.publish(s.w.lastHt() ?? '', PUBLISHED)
     const tokens = d.pick([60000, 100000, 410000, 410000, 410000, 610000])
@@ -56,7 +66,7 @@ function event(s: Sim, d: Dice, p: Proc): string {
     void s.endTurn(p, answer, tokens)
     return `turn ends at ${tokens}`
   }
-  switch (d.below(26)) {
+  switch (d.below(30)) {
     case 0:
       void s.prompt(p, 'message ' + String(s.seq))
       return 'message'
@@ -125,6 +135,22 @@ function event(s: Sim, d: Dice, p: Proc): string {
       if (d.below(3) > 0) return ''
       void s.command(p, d.pick(['clear', 'resume']))
       return 'a command that leaves nothing'
+    case 22:
+    case 23: {
+      const verb = d.pick(['', '', 'interrupt', 'lift', 'open', 'there', 'turn', 'done', 'seen', 'settle', 'pend', 'reserve', 'authorise', 'sent', 'unsent', 'pause', 'cycle', 'evidence'])
+      const how = d.pick(['none', 'mute'] as const)
+      s.fails = v => (v === verb ? how : undefined)
+      return verb === '' ? 'every step answers' : `${verb} gives no answer (${how})`
+    }
+    case 24:
+      if (d.below(4) > 0) return ''
+      s.cut(p.sid)
+      return 'the record is cut'
+    case 25: {
+      const no = d.below(4) === 0
+      s.breaks = () => no
+      return no ? 'our prompts end in an error' : 'our prompts end in no error'
+    }
     default:
       return ''
   }
@@ -143,6 +169,8 @@ async function rest(s: Sim): Promise<string[]> {
   s.pick = calls => calls[0]
   s.w.helperDown = false
   s.readFails = false
+  s.fails = () => undefined
+  s.breaks = () => false
   s.w.compactMode = 'ok'
   s.w.summaryMode = 'ok'
   s.refuse = () => false
@@ -177,7 +205,10 @@ async function rest(s: Sim): Promise<string[]> {
   for (const sid of [SID_A, SID_B]) {
     const live = s.procs.filter(p => p.alive && p.sid === sid)
     if (live.length === 0) continue
+    if (s.stuck(sid)) continue
     const rec = s.rec(sid)
+    // A process that left the session with no word (the helper down, and then a reload) has things open there until it ends.
+    if (s.procs.some(p => p.alive && p.sid !== sid && rec.procs.some(x => x.pid === String(p.pid)))) continue
     if (rec.op) left.push(`${rec.op.id} still waits in ${sid}`)
     if (rec.halt && !rec.halt.spent && !rec.halt.held) left.push(`a pause without an end in ${sid}`)
     const o = s.owed.get(sid)

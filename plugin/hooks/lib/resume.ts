@@ -479,7 +479,7 @@ export function otherLoopContext(s: LoadState): boolean {
  */
 function servedOrigin(s: LoadState): string | undefined {
   if (s.mainTurnRunning) return s.turnOrigin
-  if (s.foreignPrompts > 0) return s.enteringKinds[0]
+  if (s.foreignPrompts > 0) return s.enteringKinds[0]?.kind
   return s.ourSubmitPending ? 'plugin' : s.turnOrigin
 }
 

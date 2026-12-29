@@ -185,6 +185,7 @@ sub apply {
         my $op = $r->{op};
         return { r => 'stale' } unless $op && $op->{id} eq $o->{id} && $op->{state} eq 'pending';
         @$op{qw(due seen)} = ($now, $now) if $op->{due} > $now;
+        $op->{early} = 0;
         $op->{left} = $o->{finished} ? 'finished' : ($op->{asks} == 1 || ($op->{asks} == 2 && $o->{user})) && !$o->{free} ? 'asks-user' : undef;
         return { r => 'ok' };
     }
@@ -506,7 +507,8 @@ sub owed {
 
 sub there {
     my ($p, $x) = @_;
-    @$p{qw(turn dialogs draft)} = ($x->{turn} ? 1 : 0, $x->{dialogs}, $x->{draft} ? 1 : 0) if $x;
+    # Told only by a load that opened the session (the record may be a new one since).
+    @$p{qw(opened turn dialogs draft)} = (1, $x->{turn} ? 1 : 0, $x->{dialogs}, $x->{draft} ? 1 : 0) if $x;
     return;
 }
 

@@ -498,7 +498,7 @@ export type LoadState = {
   /** A pre-compaction turn ran since this load's last main compaction (`again`). */
   precompactRan: boolean
   /** Origin kinds of the prompts counted in `foreignPrompts`, oldest first. */
-  enteringKinds: string[]
+  enteringKinds: { kind: string; text: string }[]
   /**
    * Prompts of others queued while a main turn ran (`turnId` set), oldest first: the origin kind,
    * the text that entered and the turn it was queued over. One delivered into that turn starts
@@ -1395,8 +1395,10 @@ export function claimTurn(s: LoadState, turnText: string): boolean {
   } else {
     if (s.foreignPrompts > 0) s.foreignPrompts--
     // A prompt queued beside a turn of ours starts its turn after that turn's end, where the
-    // entering count was reset (a bound): its origin kind is still the oldest one kept.
-    s.turnOrigin = s.enteringKinds.shift()
+    // entering count was reset (a bound): its origin kind is still the oldest one kept. Of two that enter
+    // at once the later may start first (a person's waits for the record): its text says which it is.
+    const e = s.enteringKinds.findIndex(k => k.text === t)
+    s.turnOrigin = s.enteringKinds.splice(Math.max(e, 0), 1)[0]?.kind
   }
   // Other turns (task notifications, ...) may start first: a queued prompt is kept until its
   // turn starts, or until MAX_ENTERING later turns have started (then it went into its turn).
@@ -1419,7 +1421,7 @@ export function promptEntering(s: LoadState, kind = 'unknown', text?: string): v
   // entering one is, and it takes the entering origin kind (no stale kind left behind).
   const t = text?.trim() ?? ''
   if (t !== '') s.queuedKinds = s.queuedKinds.filter(k => k.text.trim() !== t)
-  s.enteringKinds.push(kind)
+  s.enteringKinds.push({ kind, text: t })
   // A bound, as for the count: a kind whose prompt never started a turn is not kept for long.
   if (s.enteringKinds.length > MAX_ENTERING) s.enteringKinds.shift()
 }
@@ -1444,7 +1446,7 @@ export function promptQueued(s: LoadState, kind: string, text: string, over: str
  */
 export function promptNotEntered(s: LoadState, kind = 'unknown'): void {
   if (s.foreignPrompts > 0) s.foreignPrompts--
-  const i = s.enteringKinds.lastIndexOf(kind)
+  const i = s.enteringKinds.map(k => k.kind).lastIndexOf(kind)
   if (i >= 0) s.enteringKinds.splice(i, 1)
   else s.enteringKinds.pop()
   const again = s.afterForeign
@@ -1483,5 +1485,5 @@ export function refuseOwnSubmit(s: LoadState): boolean {
  * stays on, and the continue still runs after its turn.
  */
 export function userFirst(s: LoadState): boolean {
-  return s.mainTurnRunning || (s.foreignPrompts > 0 && s.enteringKinds.some(isHuman))
+  return s.mainTurnRunning || (s.foreignPrompts > 0 && s.enteringKinds.some(k => isHuman(k.kind)))
 }

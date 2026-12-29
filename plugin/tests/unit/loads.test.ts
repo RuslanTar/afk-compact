@@ -34,8 +34,8 @@ export type Load = {
   allowed: Allowed | undefined
   heard: Map<string, number>
 }
-/** `begun`: the plugin was told of its start; `started`: its hooks are done; `theirs`: a person's prompt opened it or went into it. */
-type Turn = { id: string; text: string; own: boolean; begun: boolean; started: boolean; theirs: boolean }
+/** `begun`: the plugin was told of its start; `started`: its hooks are done; `theirs`: a person's prompt opened it or went into it; `unheard`: a reload came before the record had it. */
+type Turn = { id: string; text: string; own: boolean; begun: boolean; started: boolean; theirs: boolean; unheard?: boolean }
 /** One Claude Code process: its session, its prompt box, its turn. */
 export type Proc = {
   name: string
@@ -54,9 +54,11 @@ export type Proc = {
   draft: string
   /** The session's own question or permission dialog is open in its turn: what answers it. */
   asks: ((answered: boolean) => void) | undefined
-  /** What a person has open here that the plugin had the time to tell (`open`, `look`); the helper did not answer it last. */
+  /** What a person has open here that the plugin had the time to tell (`open`, `look`); the verbs the helper did not answer last. */
   known: Set<string>
-  deaf: boolean
+  deaf: Set<string>
+  /** What was open here when the record was cut: it hears of it with the next change. */
+  missed: Set<string>
   tokens: number
   turn: Turn | undefined
   /** Prompts that wait for the running turn's end. */
@@ -96,7 +98,7 @@ export class Sim {
   /** The record's steps, for a failure's trace. */
   steps: string[] = []
   /** The work an operation belongs to: what a person did here after `end`, or in another process after `start`, is over it. */
-  born = new Map<string, { start: number; end: number }>()
+  born = new Map<string, { p: Proc; start: number; end: number }>()
   /** When a person's message last ended a pause: the hour's count starts again there. */
   floor = new Map<string, number>()
   /** Work a compaction stopped, by session, until something goes on with it. */
@@ -165,11 +167,11 @@ export class Sim {
     return this.ask(load, name, () => {
       const flag = (k: string): string => argv[argv.indexOf(k) + 1] ?? ''
       const auto = argv[1] === 'auto' ? (JSON.parse(flag('--json')) as { id?: string; kind?: string; at?: number }) : undefined
-      for (const id of [auto?.id, argv[1] === 'handoff-turn' ? flag('--ht') : undefined]) if (id !== undefined) this.first(id, p.turnStart, p.turnEnd)
+      for (const id of [auto?.id, argv[1] === 'handoff-turn' ? flag('--ht') : undefined]) if (id !== undefined) this.first(id, p, p.turnStart, p.turnEnd)
       const fails = auto === undefined ? undefined : this.fails(argv[2] ?? '', load)
       const real = fails === 'none' ? undefined : this.w.helper(argv, init?.env ?? {}, init?.stdin)
       const r = real === undefined || fails === 'mute' ? { exitCode: 1, stdout: '' } : real
-      if (auto !== undefined) p.deaf = r === 'reject' || r.exitCode !== 0
+      if (auto !== undefined) p.deaf[r === 'reject' || r.exitCode !== 0 ? 'add' : 'delete'](argv[2] ?? '')
       const seq = this.seq
       let allowed: Allowed | undefined
       if (auto !== undefined && r !== 'reject' && r.exitCode === 0) {
@@ -177,7 +179,7 @@ export class Sim {
         const sid = flag('--sid')
         const { load: _l, pid: _p, start: _s, born: _b, now: _n, max: _m, rnd: _r, ...own } = auto as E
         this.steps.push(`${this.t} ${seq} ${p.name} ${sid === SID_A ? '' : 'other '}${argv[2]} ${JSON.stringify(own)} -> ${j.r} gen ${j.rec.gen} op ${j.rec.op?.id ?? '-'} ${j.rec.op?.state ?? ''} acts ${j.rec.actor?.pid ?? '-'} open ${JSON.stringify(j.rec.procs.map(x => [x.pid, x.turn, x.draft, ...x.dialogs]))}`)
-        if (j.rec.op) this.first(j.rec.op.id, seq, seq)
+        if (j.rec.op) this.first(j.rec.op.id, p, seq, seq)
         if (argv[2] === 'interrupt' && j.r !== 'other') {
           this.owed.delete(sid)
           this.acted.set(sid, seq)
@@ -199,7 +201,7 @@ export class Sim {
       return this.ask(load, name + ' answer', () => {
         if (r === 'reject') throw new Error('cannot start')
         if (allowed) load.allowed = allowed
-        if (auto !== undefined) load.heard.set(flag('--sid'), seq)
+        if (auto !== undefined && r.exitCode === 0) load.heard.set(flag('--sid'), seq)
         let stdout = r.stdout
         if (argv[1] === 'ident') stdout = JSON.stringify({ ...(JSON.parse(stdout) as E), pid: p.pid, pid_lstart: 'start of ' + String(p.pid) }) + '\n'
         return { exitCode: r.exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
@@ -207,8 +209,8 @@ export class Sim {
     })
   }
 
-  private first(id: string, start: number, end: number): void {
-    if (!this.born.has(id)) this.born.set(id, { start, end })
+  private first(id: string, p: Proc, start: number, end: number): void {
+    if (!this.born.has(id)) this.born.set(id, { p, start, end })
   }
 
   private engine(load: Load): unknown {
@@ -317,7 +319,6 @@ export class Sim {
     this.seq++
     this.at?.(load, 'submit')
     this.submits++
-    if (this.breaks()) throw new Error('the engine failed')
     const a = load.allowed
     load.allowed = undefined
     const what = `${p.name} sent ${a?.id ?? 'a prompt'} (${a?.kind ?? '?'})`
@@ -343,7 +344,9 @@ export class Sim {
     if (p.draft !== '') this.fail(what + ' over a draft')
     if (p.asks) this.fail(what + ' over the session\'s own dialog')
     if ([...p.dialogs.keys()].some(x => !p.unseen.has(x))) this.fail(what + ' over an open dialog')
-    if (p.turn?.begun) this.fail(what + ' into a running turn')
+    if (p.turn?.begun && !p.turn.unheard) this.fail(what + ' into a running turn')
+    // Whether Claude Code has it nobody can tell: it may come any time while the process lives.
+    if (this.breaks()) throw new Error('the engine failed')
     return this.hears(load, this.deliver(p, text, send))
   }
 
@@ -374,8 +377,10 @@ export class Sim {
   private look(): void {
     for (const p of this.procs) {
       if (!p.alive) continue
-      const now = this.open_(p)
-      if (!p.deaf && !this.w.helperDown && !this.calls.some(c => c.load === p.load)) p.known = new Set(now)
+      const all = this.open_(p)
+      for (const x of p.missed) if (!all.includes(x)) p.missed.delete(x)
+      const now = all.filter(x => !p.missed.has(x))
+      if (p.deaf.size === 0 && !this.w.helperDown && !this.calls.some(c => c.load === p.load)) p.known = new Set(now)
       else for (const x of p.known) if (!now.includes(x)) p.known.delete(x)
     }
   }
@@ -391,14 +396,16 @@ export class Sim {
 
   /** A person acted after this work began: here at once, in another process once the record knew it before its yes. */
   private person(p: Proc, sid: string, id: string, yes: number, what: string): void {
-    const { start, end } = this.born.get(id) ?? { start: 0, end: 0 }
+    const { p: from, start, end } = this.born.get(id) ?? { p, start: 0, end: 0 }
     const leaves = (x: Act): boolean => x.how === 'exit' || x.how.startsWith('/')
     const brings = (x: Act): boolean => ['opening', 'answer'].includes(x.how)
     for (const x of this.acts) {
-      // What they did last, and where, counts; but opening the session does not undo a message or Esc.
-      if (x.sid !== sid || (x.p !== p && this.acts.some(y => y.p === p && y.sid === sid && y.seq > x.seq && y.seq > start && (brings(x) || y.how !== 'opening')))) continue
-      // What another process left with is over; a message here that the record heard of after that is not.
-      if (x.p !== p && leaves(x) && this.acts.some(y => y.p === p && y.sid === sid && y.how === 'message' && (y.told ?? 0) > (x.told ?? Infinity))) continue
+      // What they did last, and where (here, or where this work began), counts; but opening the session does not undo a message or Esc. (Of two
+      // openings at once, the one the record heard of last.)
+      if (x.sid !== sid || (x.p !== p && this.acts.some(y => (y.p === p || (y.p === from && y.how !== 'opening')) && y.sid === sid && y.seq > start && (y.seq > x.seq ? brings(x) || y.how !== 'opening' : x.how === 'opening' && y.how === 'opening' && (y.told ?? 0) > (x.told ?? Infinity))))) continue
+      // What another process left with is over; an act here that the record heard of after that is not.
+      const left = this.acts.find(z => z.p === x.p && z.sid === sid && leaves(z) && z.seq >= x.seq)
+      if (x.p !== p && left && this.acts.some(y => y.p === p && y.sid === sid && y.how !== 'opening' && (y.told ?? 0) > (left.told ?? Infinity))) continue
       // Opening the session and an answer in this process only bring the work here.
       if (x.p === p && brings(x)) continue
       if (x.p === p ? x.seq > end : x.told !== undefined && x.seq > start && x.told < yes) this.fail(`${what} after ${x.p.name}'s ${x.how}`)
@@ -416,7 +423,7 @@ export class Sim {
     const what = `${p.name} compacted with ${nonce}`
     if (p.leaving) this.fail(what + ' while the conversation was being left')
     if (!this.w.files.has(`${WATCH}/${sid}/dispatch/${nonce}.json`)) this.fail(what + ' made for another conversation')
-    this.first(nonce, p.turnStart, p.turnEnd)
+    this.first(nonce, p, p.turnStart, p.turnEnd)
     this.person(p, sid, nonce, load.heard.get(sid) ?? 0, what)
     if (p.turn) {
       return this.ask(load, 'session.compact', () => {
@@ -483,7 +490,7 @@ export class Sim {
     const p = {
       name, pid, sid, alive: true, draft: '', tokens: 100000, turn: undefined, queue: [], dialogs: new Map(), agents: new Set(), unseen: new Set(),
       line: Promise.resolve(), turnStart: ++this.seq, turnEnd: this.seq, leaving: false, menu: undefined, compacting: undefined,
-      asks: undefined, known: new Set(), deaf: false,
+      asks: undefined, known: new Set(), deaf: new Set(), missed: new Set(),
     } as unknown as Proc
     p.core = this.bare(p)
     this.procs.push(p)
@@ -506,9 +513,14 @@ export class Sim {
     const told = this.rec(p.sid).procs.filter(x => x.pid === String(p.pid))
     for (const x of p.dialogs.keys()) if (!told.some(y => y.dialogs.includes(x))) p.unseen.add(x)
     // A turn that the record does not have as a person's is one of nobody's for the new load.
-    if (p.turn && !told.some(y => y.turn === 1)) p.turn.theirs = false
+    if (p.turn && !told.some(y => y.turn === 1)) {
+      p.turn.theirs = false
+      const { actor, turn } = this.rec(p.sid)
+      p.turn.unheard = turn === null || actor?.pid !== String(p.pid)
+    }
     if (p.asks && !told.some(y => y.dialogs.includes('main'))) p.asks(false)
     this.drop(p.load)
+    p.deaf.clear()
     this.newLoad(p)
     this.begins(p)
   }
@@ -540,14 +552,17 @@ export class Sim {
 
   /** A prompt of a person's (or, by `kind`, of a background task) enters; `dropped`: a hook beneath refuses it. */
   async prompt(p: Proc, text: string, kind = 'composer', dropped = false): Promise<void> {
+    // Sent in the moment a conversation is left, it is told under the old one's id, but its turn runs in the next.
+    const known = !p.leaving
     if (kind === 'composer') {
       this.act(p, 'message')
       p.draft = ''
     }
-    const into = p.turn
+    // Typed before the plugin heard of the turn's start, it is taken for one that opens its own.
+    const into = p.turn?.begun ? p.turn : undefined
     const r = await this.raise(p, 'prompt.submit', { text, origin: { kind }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => (dropped ? { drop: 'refused' } : e))
     if (kind === 'composer' && r.drop === undefined && into && into === p.turn) into.theirs = true
-    if (r.drop === undefined && p.alive) await this.enter(p, text, false, kind === 'composer')
+    if (r.drop === undefined && p.alive) await this.enter(p, text, false, kind === 'composer' && known)
   }
 
   /** The running turn ends; what waited behind it starts next. */
@@ -569,6 +584,7 @@ export class Sim {
   }
 
   async tool(p: Proc): Promise<void> {
+    if (p.turn) p.turn.unheard = false
     await this.raise(p, 'tool.call', { tool: 'Bash', command: 'ls' }, () => ({ result: {} }))
   }
 
@@ -578,7 +594,8 @@ export class Sim {
     const answered = new Promise<E>(r => {
       p.asks = yes => {
         p.asks = undefined
-        if (yes) this.answers(p)
+        // A permission is answered either way.
+        if (yes || what === 'permission') this.answers(p)
         r({ result: yes ? { answers: { q: 'yes' } } : {} })
       }
     })
@@ -752,6 +769,27 @@ export class Sim {
       await this.settle()
     }
     this.t = end
+  }
+
+  /** The record is cut short: nothing of what it held is known any more. */
+  cut(sid: string): void {
+    const path = `${WATCH}/${sid}/auto.json`
+    const text = this.w.files.get(path)
+    if (text === undefined) return
+    this.w.files.set(path, text.slice(0, 20))
+    this.owed.delete(sid)
+    for (const p of this.procs) {
+      if (p.sid !== sid) continue
+      // A prompt it may still hold is forgotten too: one more continue may come after the hour.
+      for (const x of this.sends) if (x.p === p && x.sid === sid && x.at === Infinity) x.at = -Infinity
+      p.missed = new Set(this.open_(p))
+      p.known.clear()
+    }
+  }
+
+  /** Claude Code may hold a prompt of ours here, and will never say: what follows waits for a person. */
+  stuck(sid: string): boolean {
+    return this.sends.some(x => x.sid === sid && x.at === Infinity && x.p.alive)
   }
 
   // ---- reads

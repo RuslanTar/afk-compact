@@ -860,6 +860,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
     const op = r.op
     if (!op || op.id !== o.id || op.state !== 'pending') return { r: 'stale' }
     if (op.due > now) op.due = op.seen = now
+    op.early = 0
     op.left = o.finished ? 'finished' : (op.asks === 1 || (op.asks === 2 && o.user)) && !o.free ? 'asks-user' : null
     return { r: 'ok' }
   }
@@ -1129,7 +1130,7 @@ function owed(r: Rec, o: AutoEnv): void {
 }
 
 function there(p: Seat, x: Open | undefined): void {
-  if (x) Object.assign(p, { turn: x.turn ? 1 : 0, dialogs: x.dialogs, draft: x.draft ? 1 : 0 })
+  if (x) Object.assign(p, { opened: 1, turn: x.turn ? 1 : 0, dialogs: x.dialogs, draft: x.draft ? 1 : 0 })
 }
 
 function used(p: Seat, at: number): void {

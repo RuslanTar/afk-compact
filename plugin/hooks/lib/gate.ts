@@ -98,9 +98,13 @@ export async function reserve(d: Deps, a: Auto): Promise<Place> {
   return 'stop'
 }
 
-/** Gives the place of `a` back, which was never given to Claude Code: it waits again, or (`drop`) is over. */
-export async function release(d: Deps, a: { sid: string; key: string }, token: string, drop: boolean): Promise<void> {
-  await step(d, a.sid, 'unsent', () => ({ id: a.key, token, drop: drop ? 1 : 0 }))
+/**
+ * Gives the place of `a` back, which was never given to Claude Code: it waits again, or (`drop`) is over. When
+ * the session ended here meanwhile, its end says what is over: at `other` the next process goes on with it.
+ */
+export async function release(d: Deps, a: { sid: string; key: string; session?: number }, token: string, drop: boolean): Promise<void> {
+  const over = drop && a.session === d.state.auto.session
+  await step(d, a.sid, 'unsent', () => ({ id: a.key, token, drop: over ? 1 : 0 }))
 }
 
 /**

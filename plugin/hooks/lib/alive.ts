@@ -67,6 +67,8 @@ type LoadInit = { loads: Promise<unknown>; thresholds: Promise<unknown> }
 function startAuto(d: Deps, sid: string, first: Promise<void> = Promise.resolve()): Promise<void> {
   const s = d.state
   if (s.auto.sid !== sid) {
+    // A message sent in the moment of a `/clear` may have opened the session again that was left: it ends.
+    if (s.auto.sid !== undefined) void tellEnd(d, s.auto.sid, 'resume').catch(() => undefined)
     // What the old session's record has not heard of is still told.
     const { session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft } = s.auto
     Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft })

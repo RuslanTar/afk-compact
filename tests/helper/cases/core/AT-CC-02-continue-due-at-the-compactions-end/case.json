@@ -51,7 +51,7 @@
     "--sid",
     "$SID",
     "--json",
-    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0002\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"open\":{\"turn\":0,\"dialogs\":[]},\"early\":1,\"after\":\"planned\"}"
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0002\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"early\":1,\"after\":\"planned\"}"
    ],
    "expect": {
     "exit": 0,
@@ -153,7 +153,7 @@
     "--sid",
     "$SID",
     "--json",
-    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0004\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"open\":{\"turn\":0,\"dialogs\":[]},\"early\":1,\"after\":\"planned\"}"
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0004\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"early\":1,\"after\":\"planned\"}"
    ],
    "expect": {
     "exit": 0,
@@ -171,7 +171,7 @@
     "--sid",
     "$SID",
     "--json",
-    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0002\"}"
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0002\"}"
    ],
    "expect": {
     "exit": 0,
@@ -191,7 +191,7 @@
     "--sid",
     "$SID",
     "--json",
-    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0004\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"open\":{\"turn\":0,\"dialogs\":[]},\"early\":1,\"after\":\"planned\"}"
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-5e1f0004\",\"kind\":\"continue\",\"gen\":0,\"due\":1792581312000,\"early\":1,\"after\":\"planned\"}"
    ],
    "expect": {
     "exit": 0,

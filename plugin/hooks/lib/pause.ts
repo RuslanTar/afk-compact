@@ -257,6 +257,11 @@ export function noDialog(d: Deps, agent: string): void {
 
 export function callStarts(d: Deps, agent: string): void {
   const a = d.state.auto
+  if (agent === 'main' && !d.state.mainTurnRunning) {
+    // A turn runs whose start this load was never told of (a reload came right after it).
+    d.state.mainTurnRunning = true
+    a.restoredTurn = true
+  }
   a.calls.set(agent, (a.calls.get(agent) ?? 0) + 1)
   // It works again: the dialog read back after a reload is answered.
   if (a.restored.delete(agent) && a.dialogs.delete(agent)) noteOpen(d)
@@ -515,8 +520,7 @@ export async function holdContinue(d: Deps, a: Auto, due?: number): Promise<void
 async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefined): Promise<boolean> {
   const s = d.state
   const a = s.auto
-  const at = (a.since ??= Math.round(await d.now()))
-  const r = await step(d, sid, 'open', () => ({ at, ...(old !== undefined ? { import: old } : {}) }))
+  const r = await step(d, sid, 'open', () => ({ at: a.since, ...(old !== undefined ? { import: old } : {}) }))
   if (r === undefined) return false
   const now = await d.now()
   const box = await d.promptDraft()
@@ -561,6 +565,7 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
  */
 export async function loadAuto(d: Deps, sid: string, legacy: () => Promise<Record<string, unknown> | undefined>): Promise<boolean> {
   const s = d.state
+  s.auto.since ??= Math.round(await d.now())
   const l = await look(d, sid)
   if (l === 'failed') return false
   if (s.headless || (l === 'missing' && !sends(d))) {

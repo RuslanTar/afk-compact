@@ -640,10 +640,9 @@
     {
      "write": "$WATCH/$SID/auto.json",
      "json": {
-      "v": 1,
+      "v": 2,
       "rev": 1,
       "gen": 0,
-      "owner": null,
       "op": {
        "id": "p-0a0b0c0d",
        "kind": "resume",
@@ -656,7 +655,10 @@
        "retry": 0,
        "token": null,
        "by": null,
-       "at": null
+       "at": null,
+       "of": null,
+       "early": 0,
+       "asks": 0
       },
       "halt": {
        "reason": "cap",
@@ -699,7 +701,11 @@
        }
       ],
       "floor": 0,
-      "open": {}
+      "acted": 0,
+      "actor": null,
+      "procs": [],
+      "turn": null,
+      "lost": 0
      },
      "mode": "0600"
     }
@@ -723,10 +729,9 @@
     {
      "write": "$WATCH/$SID/auto.json",
      "json": {
-      "v": 1,
+      "v": 2,
       "rev": 1,
       "gen": 0,
-      "owner": null,
       "op": {
        "id": "p-0a0b0c0d",
        "kind": "resume",
@@ -739,7 +744,10 @@
        "retry": 0,
        "token": null,
        "by": null,
-       "at": null
+       "at": null,
+       "of": null,
+       "early": 0,
+       "asks": 0
       },
       "halt": {
        "reason": "thrash",
@@ -753,7 +761,11 @@
       "noted": 0,
       "sends": [],
       "floor": 0,
-      "open": {}
+      "acted": 0,
+      "actor": null,
+      "procs": [],
+      "turn": null,
+      "lost": 0
      },
      "mode": "0600"
     }
@@ -777,10 +789,9 @@
     {
      "write": "$WATCH/$SID/auto.json",
      "json": {
-      "v": 1,
+      "v": 2,
       "rev": 1,
       "gen": 0,
-      "owner": null,
       "op": {
        "id": "p-0a0b0c0d",
        "kind": "resume",
@@ -793,7 +804,10 @@
        "retry": 0,
        "token": null,
        "by": null,
-       "at": null
+       "at": null,
+       "of": null,
+       "early": 0,
+       "asks": 0
       },
       "halt": {
        "reason": "cap",
@@ -807,7 +821,11 @@
       "noted": 0,
       "sends": [],
       "floor": 0,
-      "open": {}
+      "acted": 0,
+      "actor": null,
+      "procs": [],
+      "turn": null,
+      "lost": 0
      },
      "mode": "0600"
     }
@@ -831,10 +849,9 @@
     {
      "write": "$WATCH/$SID/auto.json",
      "json": {
-      "v": 1,
+      "v": 2,
       "rev": 1,
       "gen": 0,
-      "owner": null,
       "op": null,
       "halt": null,
       "nonok": 0,
@@ -842,7 +859,11 @@
       "noted": 0,
       "sends": [],
       "floor": 0,
-      "open": {}
+      "acted": 0,
+      "actor": null,
+      "procs": [],
+      "turn": null,
+      "lost": 0
      },
      "mode": "0600"
     }
@@ -856,6 +877,28 @@
     "exit": 0,
     "stdout_has": [
      "^halt: off · continues this hour: "
+    ]
+   }
+  },
+  {
+   "name": "AT-S-02 a record that is cut: how many went out is not known",
+   "now": "2026-10-21T14:31:00+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/auto.json",
+     "text": "{\"v\":2,\"gen\":9,",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^halt: off · continues this hour: unknown of "
     ]
    }
   }
