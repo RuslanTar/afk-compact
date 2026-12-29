@@ -76,6 +76,8 @@ sub size_band {
 my $TIME_RE = '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}';
 my $LEGACY_RE = '(?:[0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2}';
 # Check-time metric only: a date plus a time that is not a whole stamp (no zone, `+hh:mm`, ISO `T`/`Z`).
+# Any time of day, however written (`9:05`, `2 pm`): a mark that holds one claims a time.
+my $CLOCK_RE = qr/(?<![0-9:.])[0-9]{1,2}(?::[0-9]{2}| ?[ap]\.?m\b)/i;
 my $NEAR_RE = qr/[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}(?![0-9])/;
 
 sub time_res {
@@ -106,17 +108,41 @@ sub measured_stamps {
     return @out;
 }
 
+# printed_time(text, printed, day) -> 1 when the text starts with a time the plugin's helper printed in this
+# session (`printed`: whole stamps, hooks.pm printed_stamps). A part the text leaves out is a slip of form,
+# not another time: with no year or zone any printed stamp of that day and minute fits; with no date at all
+# the minute must have been printed on `day`, the day of the summary (YYYY-MM-DD). A part it gives must agree.
+my $ZONE = qr/Z|[+-][0-9]{2}:?[0-9]{2}(?![0-9])/;
+sub printed_time {
+    my ($t, $printed, $day) = @_;
+    my ($y, $md, $hm, $z);
+    if ($t =~ /\A([0-9]{4})-([0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})(?![0-9])(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?($ZONE))?/) { ($y, $md, $hm, $z) = ($1, $2, $3, $4) }
+    elsif ($t =~ /\A(?:([0-9]{2}-[0-9]{2}) )?([0-9]{2}:[0-9]{2})(?![0-9])(?: ?($ZONE))?/) { ($md, $hm, $z) = ($1, $2, $3) }
+    else { return 0 }
+    ($y, $md) = $day =~ /\A([0-9]{4})-([0-9]{2}-[0-9]{2})\z/ if !defined $md && defined $day;
+    return 0 unless defined $md;
+    if (defined $z) { $z = '+0000' if $z eq 'Z'; $z =~ tr/://d }
+    for my $p (@$printed) {
+        my ($py, $pmd, $phm, $pz) = $p =~ /\A([0-9]{4})-([0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) ([+-][0-9]{4})\z/ or next;
+        return 1 if $phm eq $hm && $pmd eq $md && (!defined $y || $py eq $y) && (!defined $z || $pz eq $z);
+    }
+    return 0;
+}
+
 # Check times: `checked <stamp>` and `[verified <stamp>` tokens, in the stamp form and in the legacy
 # short forms. With a measured block, a token whose whole text equals one of the block's
-# stamps does not count (`$stamps`, from measured_stamps). `listed` never counts.
+# stamps does not count (`$stamps`, from measured_stamps); nor does, with a block or without, a time the
+# helper printed in this session (`$printed` and `$day`, see printed_time). `listed` never counts.
+# A mark in brackets with no time in it at all (`[verified by hand]`) claims none: a slip of form, counted apart.
 sub fabricated {
-    my ($body, $measured, $stamps, $spec) = @_;
+    my ($body, $measured, $stamps, $spec, $printed, $day) = @_;
     my ($full, $legacy) = time_res($spec);
     my %ok = map { $_ => 1 } grep { defined } @{ ref $stamps eq 'ARRAY' ? $stamps : [] };
     my $n = 0;
     my $count = sub {
-        my $t = shift;
-        $n++ unless $measured && defined $t && $ok{$t};
+        my ($t, $from) = @_;
+        return if $measured && defined $t && $ok{$t};
+        $n++ unless defined $from && printed_time(substr($body, $from, 40), $printed || [], $day);
     };
     # A near-stamp (a date and a time with the zone dropped or in another form, e.g.
     # `2026-10-21 14:05`, `... +00:00`, `2026-10-21T14:05:12Z`) is a check time too and
@@ -134,21 +160,39 @@ sub fabricated {
             pos($body) = $at;
             next;
         }
-        $count->($t);
+        $count->($t, $at);
     }
     while ($body =~ /\[verified /g) {
-        my $t;
+        my $at = pos $body;
+        my ($t, $from);
         if ($body =~ /\G($full)/gc) {
-            $t = $1;
+            ($t, $from) = ($1, $at);
         } else {
             if ($body =~ /\G([^\]\n]{0,40})/gc) {
                 my $o = $1;
                 $t = $1 if $o =~ /\b($legacy)(?![0-9])/;
+                $from = $at + $-[0] if $o =~ /\b(?:$NEAR_RE|$legacy)(?![0-9])/;
             }
+            if (!defined $from && _untimed($body, $at)) { pos($body) = $at; next }
         }
-        $count->($t);
+        $count->($t, $from);
     }
     return $n;
+}
+
+# untimed_marks(body) -> how many marks in brackets, `[verified …]` or `[checked …]`, hold no time at all.
+sub untimed_marks {
+    my ($body) = @_;
+    my $n = 0;
+    while ($body =~ /\[(?:verified|checked) /g) { $n++ if _untimed($body, pos $body) }
+    return $n;
+}
+
+# _untimed(body, at) -> 1 when the mark whose words start there holds no time up to its bracket or line end.
+sub _untimed {
+    my ($body, $at) = @_;
+    my ($words) = substr($body, $at, 2000) =~ /\A([^\]\n]*)/;
+    return $words =~ $CLOCK_RE ? 0 : 1;
 }
 
 my $ID_RE = qr/\b([UDX])-([0-9]+)\b/;
@@ -458,7 +502,8 @@ sub metrics {
         size_band               => size_band($total, $is_main),
         section_chars           => (@$headings ? \%sec : undef),
         elements                => ($is_main && $roles ? elements($parts, $spec) : undef),
-        fabricated_check_tokens => fabricated($body, $a{measured}, $a{measured_stamps}, $spec),
+        fabricated_check_tokens => fabricated($body, $a{measured}, $a{measured_stamps}, $spec, $a{printed}, $a{day}),
+        untimed_check_marks     => untimed_marks($body),
         ledger                  => ledger_diff($body, $a{prev}, $a{prev_src}, $spec),
         clutter                 => $clutter,
         tmp_paths               => $tmp,

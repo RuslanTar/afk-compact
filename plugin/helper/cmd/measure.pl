@@ -42,6 +42,7 @@ sub run {
             die "usage: --facts takes no --copy\n" if defined $opt->{copy};
             $o{budget_ms} = $opt->{'budget-ms'} - (util::clock_ms() - $t0) if defined $opt->{'budget-ms'};
             my $text = measure::facts($sid, $cwd, $opt->{nonce}, %o);
+            measure::shown($text);
             args::out($text) if $text ne '';
             return 0;
         }
@@ -51,7 +52,10 @@ sub run {
         $o{all} = 1 if $opt->{all};
         # the mod puts this block in the resume block, whose first line defines <store>
         $o{named} = 1;
-        args::out(measure::compact($sid, $cwd, $opt->{nonce}, %o));
+        my $facts = measure::compact($sid, $cwd, $opt->{nonce}, %o);
+        # with the time of this very print: the mod's resume block heads these facts with it
+        measure::shown(util::stamp(util::now()) . "\n$facts");
+        args::out($facts);
         return 0;
     }
     die "usage: --copy, --brief, --facts and --all need --compact\n" if defined $opt->{copy} || $opt->{brief} || $opt->{facts} || $opt->{all};
@@ -60,6 +64,7 @@ sub run {
     require "skills/measure_handoff.pm";
     my @lines = skills::measure_handoff::run($rest->[0], rc::settings(), sid => $opt->{sid});
     @lines = @{ $lines[0] } if @lines == 1 && ref $lines[0] eq 'ARRAY';    # the seam may return an array ref
+    measure::shown(join("\n", @lines), $skills::measure_handoff::SID) if defined $skills::measure_handoff::SID;
     args::out(@lines);
     return 0;
 }

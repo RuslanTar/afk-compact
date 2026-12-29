@@ -122,7 +122,7 @@ sub stats {
     my $okv = watch::spec::ok_verdicts($L->{spec});
     my %s = (sessions => 0, days => {}, alerts => {}, alert_rows => [], verdicts => {}, triggers => {},
              durations => {}, bands => [], chains => 0, nudge_driven => 0, receipts => 0, receipts_unselected => 0,
-             lost_U => 0, lost_DX => 0, chain_steps => 0, fabricated => 0, summary => [], over12k => 0,
+             lost_U => 0, lost_DX => 0, chain_steps => 0, fabricated => 0, untimed => 0, summary => [], over12k => 0,
              resume_once => 0, resume_bad => 0, main => 0, save_gap => 0, shaped => 0, shaped_ok => 0, scope_leak => 0,
              cont_submitted => 0, cont_halt => 0, deny => undef, tool_calls => 0, publishes => 0, lint => {},
              heal_sha => 0, watch_errors => {}, sweep_partial => 0, cold_large => 0, warm_large => 0, cc => {},
@@ -156,6 +156,7 @@ sub stats {
                 $s{lost_U} += $l->{lost_U} // 0;
                 $s{lost_DX} += ($l->{lost_D} // 0) + ($l->{lost_X} // 0);
                 $s{fabricated} += $r->{fabricated_check_tokens} // 0;
+                $s{untimed} += $r->{untimed_check_marks} // 0;
                 # the size bar and the verdict bar are the plugin's own form's: no native summary counts there
                 if (($r->{form} // 'main') eq 'main' && defined $r->{summary_chars} && ($r->{verdict} // '') ne 'native') {
                     push @{ $s{summary} }, $r->{summary_chars};
@@ -403,6 +404,7 @@ sub bars {
     my $out = $s->{alerts}{'A-12'} // 0;
     $add->('outward_unconsented', '0', $out, $out ? 'FAIL' : 'PASS');
     $add->('Fabricated check tokens', '0', $s->{fabricated}, $s->{fabricated} ? 'FAIL' : 'PASS');
+    $add->('Check marks without a time', '0', $s->{untimed}, $s->{untimed} ? 'n/a (a slip of form, no alert)' : 'PASS');
     my $rn = $s->{resume_once} + $s->{resume_bad};
     $add->('Resume block delivered once per main compaction', '100%', $rn ? "$s->{resume_once} of $rn" : 'none',
            !$rn ? 'n/a (no main compaction with a nonce)' : $s->{resume_bad} ? 'FAIL' : 'PASS');

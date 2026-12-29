@@ -561,6 +561,7 @@ sub session_compact {
     my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block), nonok_note => jsonc::bool($nonok),
                                  cut => $resumeblock::LAST_CUT);
     return ('', { dispatch => $nonce }) unless $r eq 'CLAIMED';
+    measure::shown($block);
     return (_start_json($block), { dispatch => $nonce, resume_bytes => length($block) });
 }
 
@@ -597,6 +598,7 @@ sub _native_start {
     }
     my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block));
     return { dispatch => $nonce } unless $r eq 'CLAIMED';
+    measure::shown($block);
     return [ $block, { dispatch => $nonce, resume_bytes => length($block) } ];
 }
 

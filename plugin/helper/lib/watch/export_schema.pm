@@ -141,7 +141,7 @@ our %SCHEMA = (
         trigger => [enum => qw(auto manual)], nonce_found => 'nonce', rec_nonce => 'nonce', scope_found => [enum => qw(main sub manual)],
         verdict => [enum => @VERDICT], marker_line => 'int', sentinel_from_end => 'int', summary_chars => 'int',
         size_band => 'word', form => [enum => qw(main sub)], main_headings => 'int',
-        section_chars => [counts => 'heading'], elements => [counts => 'word'], fabricated_check_tokens => 'int',
+        section_chars => [counts => 'heading'], elements => [counts => 'word'], fabricated_check_tokens => 'int', untimed_check_marks => 'int',
         measured => 'bool', measured_stamp => 'stamp',
         ledger => [obj => { lost_U => 'int', lost_D => 'int', lost_X => 'int', folded => 'int', ledger_chars => 'int',
                             overlap_pct => 'num', ledger_src => [enum => qw(copy transcript none)],

@@ -58,7 +58,7 @@ my $S = '2026-10-21 14:05 +0300';
         $E->is($got{verified_same}, 0, '[verified <measured stamp>');
         $E->is($got{verified_other}, 1, '[verified <other stamp>');
         $E->is($got{verified_legacy}, 1, '[verified HH:MM against a stamp');
-        $E->is($got{verified_none}, 1, '[verified with no time');
+        $E->is($got{verified_none}, 0, '[verified with no time');
         $E->is($got{legacy_equal}, 0, 'legacy token equal to a legacy measured time');
         $E->is($got{listed}, 0, 'listed is never counted');
         $E->is($got{unmeasured_stamps_ignored}, 1, 'stamps count only with measured:true');

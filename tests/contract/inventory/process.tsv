@@ -23,10 +23,10 @@
 site	sub	in	kind	windows	decision	code
 plugin/helper/cmd/hook.pl:307	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
 plugin/helper/cmd/hook.pl:330	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
-plugin/helper/cmd/hook.pl:629	_start_check	code,string	-	-		$fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
-plugin/helper/cmd/hook.pl:703	session_page	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
-plugin/helper/cmd/hook.pl:1323	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
-plugin/helper/cmd/hook.pl:1347	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
+plugin/helper/cmd/hook.pl:630	_start_check	code,string	-	-		$fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
+plugin/helper/cmd/hook.pl:704	session_page	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
+plugin/helper/cmd/hook.pl:1324	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
+plugin/helper/cmd/hook.pl:1348	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
 plugin/helper/cmd/queue.pl:19	-	comment	-	-		our $WAIT_MS = 5000;    # the plugin's longest list wait (a checkpoint, begin)
 plugin/helper/cmd/queue.pl:177	run	string	-	-		'answer list within 1.5 s, the plugin\'s shortest wait (3 s after a compaction, 5 s at a checkpoint)');
 plugin/helper/cmd/report.pl:20	-	code	$SIG{__WARN__}	perl hook		$SIG{__WARN__} = sub { };
@@ -235,10 +235,10 @@ plugin/helper/lib/watch/export_schema.pm:267	-	string	-	-		keep_warm_stop => { w
 plugin/helper/lib/watch/export_schema.pm:268	-	string	-	-		near-limit cutoff off error held-elsewhere reload nothing-to-fork deadline
 plugin/helper/lib/watch/export_schema.pm:367	-	string	-	-		rulings_pages => { source => [enum => qw(startup resume clear compact fork)], gen => 'hex8', pages => 'int', ss => 'int', chars => 'int',
 plugin/helper/lib/watch/export_schema.pm:370	-	string	-	-		pages_delivered => { gen => 'hex8', source => [enum => qw(startup resume clear compact fork)], pages => 'int', ss => 'int', found => 'int',
-plugin/helper/lib/watch/hooks.pm:240	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
-plugin/helper/lib/watch/hooks.pm:273	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
-plugin/helper/lib/watch/report.pm:233	-	string	-	-		my %KW_PING = (warm => 'hit', 'fork-miss' => 'missed', late => 'late');
-plugin/helper/lib/watch/report.pm:321	keep_warm	string	-	-		hit => $g->{res}{warm} // 0, late => $g->{res}{late} // 0, missed => $g->{res}{'fork-miss'} // 0,
+plugin/helper/lib/watch/hooks.pm:268	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
+plugin/helper/lib/watch/hooks.pm:303	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
+plugin/helper/lib/watch/report.pm:234	-	string	-	-		my %KW_PING = (warm => 'hit', 'fork-miss' => 'missed', late => 'late');
+plugin/helper/lib/watch/report.pm:322	keep_warm	string	-	-		hit => $g->{res}{warm} // 0, late => $g->{res}{late} // 0, missed => $g->{res}{'fork-miss'} // 0,
 plugin/helper/lib/watch/rows.pm:44	person	code	$SIG{__DIE__}	perl hook		$PERSON //= eval { local $SIG{__DIE__}; require transcript; defined &transcript::person_input ? \&transcript::person_input : 0 } || 0;
 plugin/helper/lib/watch/rows.pm:134	classify	string	-	-		if ($type eq 'system' && ($r->{subtype} // '') eq 'compact_boundary') {
 plugin/helper/lib/watch/sweep.pm:202	idle_notice	string	-	-		return undef unless ref $r eq 'HASH' && ($r->{type} // '') eq 'system' && defined $r->{content} && !ref $r->{content};

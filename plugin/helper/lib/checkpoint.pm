@@ -91,6 +91,7 @@ sub run {
         my $facts = measure::compact($sid, $a{cwd}, $a{nonce}, git => $g, lane => $lane, worktree => $where->{toplevel}, gsd => $gsd,
                                      evidence_rows => $sw->{rows}, max => 3000 - 40, quiet => 1);
         $block = measure::cap(["Measured facts (" . util::iso(util::now()) . "):", split(/\n/, $facts)], 3000);
+        measure::shown($block);
     }
     $ms{total} = util::clock_ms() - $t0;
     my $obj = {

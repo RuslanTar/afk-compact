@@ -183,6 +183,12 @@
      },
      {
       "path": "$TMP/s/scratch.txt"
+     },
+     {
+      "path": "$STAGE/stamps.log",
+      "has": [
+       "^\\S+\\t2026-10-21 14:05 \\+0300$"
+      ]
      }
     ],
     "absent": [

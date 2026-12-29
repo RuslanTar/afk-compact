@@ -403,13 +403,13 @@
       "name": "git-optional-locks",
       "ruling": "fix 1 of the three (the port makes all three)",
       "native": "Every git child the native helper runs gets GIT_OPTIONAL_LOCKS=0, whatever subcommand runs it (begin, publish, locate, measure <handoff>, evidence, and project, heal-check and pin through skills::gitfacts::where too), so no helper call takes .git/index.lock or rewrites a stale index in the user's repository. The other variables of lib/git.pm's runner (GIT_TERMINAL_PROMPT, LC_ALL) are not part of this ruling (env.json).",
-      "perl": "Only lib/git.pm's runner sets it (hooks, checkpoint, status, measure --compact). skills::util::run, the getopt subcommands' runner (skills/gitfacts.pm:27 for gitfacts::facts and gitfacts::where, which begin, publish, locate, measure <handoff>, evidence, project (project_cmd.pm:116, :155), heal-check (heal.pm:260, :302) and pin (session_cmds.pm:94) reach; skills/evidence_cmd.pm:127), runs git with the caller's environment, so a status-type call may replace a stale index (81 of the 197 index-bearing refresh calls of golden-d3-r1 did).",
+      "perl": "Only lib/git.pm's runner sets it (hooks, checkpoint, status, measure --compact). skills::util::run, the getopt subcommands' runner (skills/gitfacts.pm:27 for gitfacts::facts and gitfacts::where, which begin, publish, locate, measure <handoff>, evidence, project (project_cmd.pm:116, :155), heal-check (heal.pm:260, :302) and pin (session_cmds.pm:94) reach; skills/evidence_cmd.pm:129), runs git with the caller's environment, so a status-type call may replace a stale index (81 of the 197 index-bearing refresh calls of golden-d3-r1 did).",
       "src": "plugin/helper/lib/skills/gitfacts.pm:27",
       "anchor": "skills::util::run(['git', '-C', $cwd, @args], 2000",
       "subcommands": ["begin", "publish", "locate", "measure", "evidence", "project", "heal-check", "pin"],
       "scenarios": ["pf-git-optional-locks"],
       "cites": [
-        {"at": "plugin/helper/lib/skills/evidence_cmd.pm:127", "has": ["skills::util::run([ map { skills::util::bytes($_) } 'git'"]},
+        {"at": "plugin/helper/lib/skills/evidence_cmd.pm:129", "has": ["skills::util::run([ map { skills::util::bytes($_) } 'git'"]},
         {"at": "plugin/helper/lib/skills/heal.pm:260", "has": ["skills::gitfacts::where(skills::util::cwd())"]},
         {"at": "plugin/helper/lib/skills/heal.pm:302", "has": ["skills::gitfacts::where(skills::util::cwd())"]},
         {"at": "plugin/helper/lib/skills/project_cmd.pm:116", "has": ["skills::gitfacts::where($cwd)"]},
@@ -693,7 +693,7 @@
           "verbs": ["SessionStart"],
           "required": false,
           "note": "`hook SessionStart --page N`: page N of the rulings pages, as one hookSpecificOutput line, and nothing else runs (no preamble, no keyset check, no on_SessionStart); the line takes N only as one digit 1-9 followed by nothing (`\\A[1-9]\\z`), and any other value, a --page given to another event, or a --page with no value leaves the event's own run (hook takes no other flag and never refuses: rule hook-quiet)",
-          "src": "plugin/helper/cmd/hook.pl:446"
+          "src": "plugin/helper/cmd/hook.pl:447"
         }
       ],
       "stdin": {
@@ -720,7 +720,7 @@
           "verbs": ["SessionStart"],
           "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
           "note": "one line, only for source compact when this hook claimed the resume block; else nothing",
-          "src": "plugin/helper/cmd/hook.pl:436",
+          "src": "plugin/helper/cmd/hook.pl:437",
           "anchor": "hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart'",
           "vectors": [
             {
@@ -742,7 +742,7 @@
           "verbs": ["SessionStart"],
           "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
           "note": "`hook SessionStart --page N`: page N of the rulings pages as one line, printed as UTF-8; nothing when the rulings pages are off, there is no page N, the payload is a subagent's, or a startup or /clear has neither a proven lineage nor a transcript that already holds rows. A render that missed its deadline or died prints the fixed line of the next reply",
-          "src": "plugin/helper/cmd/hook.pl:784",
+          "src": "plugin/helper/cmd/hook.pl:785",
           "anchor": "return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart', additionalContext => $text))) . \"\\n\";",
           "sites": ["plugin/helper/cmd/hook.pl:164"]
         },
@@ -752,7 +752,7 @@
           "verbs": ["SessionStart"],
           "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
           "note": "`hook SessionStart --page N` whose render missed the rulings deadline (2 s from the hook's start; 0.1.23, before it nothing was printed): one fixed line in the page's place, with no ruling's text (rulingspages::late_line: the page was not built in time, the counts read before the deadline, per source, what could not be read said to be unknown, and the `rulings pages --page N` command that prints it). The page is owed to the next prompt: page 1 as a pending render, page 2 or 3 as a rulings/late-<n>.json mark",
-          "src": "plugin/helper/cmd/hook.pl:757",
+          "src": "plugin/helper/cmd/hook.pl:758",
           "anchor": "return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart',",
           "sites": ["plugin/helper/cmd/hook.pl:164"],
           "vectors": [
@@ -787,7 +787,7 @@
             "hookSpecificOutput.additionalContext": "string"
           },
           "note": "`hook UserPromptSubmit`: what is owed to this prompt, as one line printed as UTF-8: systemMessage, the watcher notices a Stop delivered while the user was away, shown once more; hookSpecificOutput, a rulings page and the summary check owed to the prompt. A page is owed when it lies past the start pages, its start page missed the deadline, a Stop did not find it on the transcript's live branch, a fresh render is due (the summary changed the rows after the start page, or that page had the caveat header), or a finished compaction's start page 1 never ran with the setting on (its start-owed mark). A render that misses the deadline here or dies (0.1.23) leaves the page owed and puts rulingspages::late_line's fixed line in its place, once per owed page (again unless a read of at most 200 ms, LINE_CHECK_MS, proves that line's own row still on the live branch; a start page's line stands as it is). Nothing when nothing is owed (five file tests), the rulings pages are off, or the payload is a subagent's",
-          "src": "plugin/helper/cmd/hook.pl:836",
+          "src": "plugin/helper/cmd/hook.pl:837",
           "anchor": "return jsonc::encode(jsonc::obj((length $again ? (systemMessage => $again) : ()),",
           "sites": ["plugin/helper/cmd/hook.pl:164"],
           "vectors": [
@@ -1453,7 +1453,7 @@
             "consent.unattended_prod_reads": "string"
           },
           "note": "one line of at most 6 KB (measured_block is dropped first); git is an object or a status word; consent.unattended_prod_reads is forbid or allow (checkpoint.pm:26: allow only when the settings file's prod reads say allow); the mod keeps a consent value only when it is a string (plugin/hooks/lib/helper.ts:219) and allows unattended prod reads only for allow; checkpoint_ms gives each step's milliseconds as a number; git is {branch, head, count, ahead, behind} in a work tree, else a status word (not-git, `not measured (timeout)`, ...)",
-          "src": "plugin/helper/lib/checkpoint.pm:97",
+          "src": "plugin/helper/lib/checkpoint.pm:98",
           "anchor": "measured_block => $block,",
           "mod": "plugin/hooks/lib/helper.ts:216",
           "mod_anchor": "measured_block?: unknown; lane?: unknown; checkpoint_ms?: unknown; consent?: unknown",
@@ -2021,7 +2021,7 @@
           "name": "handoff",
           "required": false,
           "note": "the second form, `measure <handoff>` (no --compact): exactly one",
-          "src": "plugin/helper/cmd/measure.pl:48",
+          "src": "plugin/helper/cmd/measure.pl:51",
           "anchor": "unless @$rest == 1"
         }
       ],
@@ -2038,11 +2038,11 @@
             "pattern_src": "plugin/helper/lib/args.pm:81",
             "src": "plugin/helper/cmd/measure.pl:27",
             "anchor": "args::init_sid($opt",
-            "invalid": "with --compact: usage error `usage: --sid is not a session id`, exit 64; the `measure <handoff>` form does not check it and gives it to rc::init as the rows' sid (measure.pl:49)",
+            "invalid": "with --compact: usage error `usage: --sid is not a session id`, exit 64; the `measure <handoff>` form does not check it and gives it to rc::init as the rows' sid (measure.pl:52)",
             "invalid_exit": 64,
             "end": "dollar-before-final-newline",
             "port_fix": "PF-2",
-            "cites": [{"at": "plugin/helper/cmd/measure.pl:49", "has": ["rc::init(sid => $opt->{sid}, writer => 'helper', flags =>"]}]
+            "cites": [{"at": "plugin/helper/cmd/measure.pl:52", "has": ["rc::init(sid => $opt->{sid}, writer => 'helper', flags =>"]}]
           },
           "src": "plugin/helper/cmd/measure.pl:25"
         },
@@ -2106,8 +2106,8 @@
           "form": "text",
           "pattern": "^[\\s\\S]*$",
           "note": "--compact: the re-measure block, at most 3,000 B, cut at a line boundary",
-          "src": "plugin/helper/cmd/measure.pl:44",
-          "anchor": "args::out(measure::compact(",
+          "src": "plugin/helper/cmd/measure.pl:47",
+          "anchor": "args::out($facts)",
           "mod": "plugin/hooks/lib/helper.ts:327",
           "mod_anchor": "r.stdout.replace(/\\s+$/, '')",
           "loose": "the re-measure block is measure::compact's text, cut to 3,000 B at a line boundary; this pattern only bounds it"
@@ -2125,13 +2125,13 @@
           "form": "lines",
           "pattern": "^.*$",
           "note": "measure <handoff>: the Measured facts lines",
-          "src": "plugin/helper/cmd/measure.pl:53",
+          "src": "plugin/helper/cmd/measure.pl:57",
           "anchor": "args::out(@lines);",
-          "loose": "the Measured facts lines are built into @lines before one args::out(@lines) (measure.pl:53); a port prints the texts measure::facts builds, which this pattern only bounds"
+          "loose": "the Measured facts lines are built into @lines before one args::out(@lines) (measure.pl:57); a port prints the texts measure::facts builds, which this pattern only bounds"
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/measure.pl:45"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/measure.pl:48"},
         "64": {
           "meaning": "usage error: a bad or unknown flag, a missing required flag or a bad value; one `usage: ...` line on stderr; nothing is written when the parser or the --sid check refuses (see writes_before for the later checks)",
           "src": "plugin/helper/lib/args.pm:49",
@@ -2160,19 +2160,19 @@
         {
           "rule": "needs",
           "flags": ["copy", "compact"],
-          "src": "plugin/helper/cmd/measure.pl:47",
+          "src": "plugin/helper/cmd/measure.pl:50",
           "anchor": "--copy, --brief and --all need --compact"
         },
         {
           "rule": "needs",
           "flags": ["brief", "compact"],
-          "src": "plugin/helper/cmd/measure.pl:47",
+          "src": "plugin/helper/cmd/measure.pl:50",
           "anchor": "--copy, --brief and --all need --compact"
         },
         {
           "rule": "needs",
           "flags": ["all", "compact"],
-          "src": "plugin/helper/cmd/measure.pl:47",
+          "src": "plugin/helper/cmd/measure.pl:50",
           "anchor": "--copy, --brief and --all need --compact"
         }
       ]
@@ -3921,14 +3921,14 @@
           "exit": 0,
           "form": "line",
           "pattern": "^Ref-only: .+ — [0-9]+ B, sha256 (?:[0-9a-f]{8})?$",
-          "src": "plugin/helper/lib/skills/evidence_cmd.pm:95",
+          "src": "plugin/helper/lib/skills/evidence_cmd.pm:97",
           "anchor": "'Ref-only: %s — %d B, sha256 %s'",
           "holes": [
             {
-              "print": "plugin/helper/lib/skills/evidence_cmd.pm:95",
+              "print": "plugin/helper/lib/skills/evidence_cmd.pm:97",
               "n": 2,
               "shape": "(?:[0-9a-f]{8})?",
-              "shape_src": {"src": "plugin/helper/lib/skills/evidence_cmd.pm:95", "anchor": "substr($r->{sha256} // '', 0, 8)"},
+              "shape_src": {"src": "plugin/helper/lib/skills/evidence_cmd.pm:97", "anchor": "substr($r->{sha256} // '', 0, 8)"},
               "example": "e3b0c442",
               "rejects": ["e3b0c44", "e3b0c4429", "E3B0C442", "e3b0c44g", "-"]
             }
@@ -3938,16 +3938,16 @@
           "exit": 0,
           "form": "line",
           "pattern": "^Volatile: .+$",
-          "src": "plugin/helper/lib/skills/evidence_cmd.pm:97",
+          "src": "plugin/helper/lib/skills/evidence_cmd.pm:99",
           "anchor": "skills::cli::say(\"Volatile: $r->{origin} — missing at $stamp\");",
-          "sites": ["plugin/helper/lib/skills/evidence_cmd.pm:107", "plugin/helper/lib/skills/evidence_cmd.pm:102"],
+          "sites": ["plugin/helper/lib/skills/evidence_cmd.pm:109", "plugin/helper/lib/skills/evidence_cmd.pm:104"],
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^WARN quota .+ [0-9]+$",
-          "src": "plugin/helper/lib/skills/evidence_cmd.pm:115",
+          "src": "plugin/helper/lib/skills/evidence_cmd.pm:117",
           "anchor": "sprintf('WARN quota %s %d'",
           "note": "when over the quota; the bucket's absolute path, which may hold spaces"
         },
@@ -3962,7 +3962,7 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/evidence_cmd.pm:117"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/evidence_cmd.pm:119"},
         "3": {
           "meaning": "refused: the result so far, then `REFUSED: <reason>` and any lines after it",
           "src": "plugin/helper/lib/skills/cli.pm:43"
@@ -6234,7 +6234,7 @@
           "required": false,
           "form": [
             {
-              "src": "plugin/helper/lib/watch/report.pm:608",
+              "src": "plugin/helper/lib/watch/report.pm:610",
               "anchor": "return 64 if defined $since && $since eq 'bad';",
               "test": "all, Nd (N from 1 to 99999 days) or a real calendar date YYYY-MM-DD, four, two and two digits (watch/export.pm:292-295): month 01 to 12 and day 01 to the month's last (29 February only in a Gregorian leap year: _month_days), taken as local midnight by POSIX::mktime; any other date is refused (2026-02-30, 2026-13-45, 0000-00-00 and 2026-1-5 alike). Perl has done so since 640644a4 (PF-6, merged with 0.1.11); before it mktime normalized a month or day out of range (2026-02-30 was 2026-03-02) (through _since_arg)",
               "invalid": "the three-line usage text on stderr (watch.pl:52 prints it when report_cli or audit_cli returns 64), exit 64",
@@ -6259,7 +6259,7 @@
               ]
             },
             {
-              "src": "plugin/helper/lib/watch/report.pm:658",
+              "src": "plugin/helper/lib/watch/report.pm:660",
               "anchor": "return 64 if defined $since && $since eq 'bad';",
               "test": "all, Nd (N from 1 to 99999 days) or a real calendar date YYYY-MM-DD, four, two and two digits (watch/export.pm:292-295): month 01 to 12 and day 01 to the month's last (29 February only in a Gregorian leap year: _month_days), taken as local midnight by POSIX::mktime; any other date is refused (2026-02-30, 2026-13-45, 0000-00-00 and 2026-1-5 alike). Perl has done so since 640644a4 (PF-6, merged with 0.1.11); before it mktime normalized a month or day out of range (2026-02-30 was 2026-03-02) (through _since_arg)",
               "invalid": "the three-line usage text on stderr (watch.pl:52 prints it when report_cli or audit_cli returns 64), exit 64",
@@ -6284,7 +6284,7 @@
               ]
             }
           ],
-          "src": "plugin/helper/lib/watch/report.pm:589"
+          "src": "plugin/helper/lib/watch/report.pm:591"
         },
         {
           "name": "input",
@@ -6293,9 +6293,9 @@
           "eq_form": true,
           "verbs": ["report", "audit"],
           "required": false,
-          "note": "must name an existing directory (report.pm:591), else exit 64",
-          "cites": [{"at": "plugin/helper/lib/watch/report.pm:591", "has": ["elsif ($x eq '--input') { $o{input} = shift @a; return unless"]}],
-          "src": "plugin/helper/lib/watch/report.pm:591"
+          "note": "must name an existing directory (report.pm:593), else exit 64",
+          "cites": [{"at": "plugin/helper/lib/watch/report.pm:593", "has": ["elsif ($x eq '--input') { $o{input} = shift @a; return unless"]}],
+          "src": "plugin/helper/lib/watch/report.pm:593"
         },
         {
           "name": "out",
@@ -6304,7 +6304,7 @@
           "eq_form": false,
           "verbs": ["report"],
           "required": false,
-          "src": "plugin/helper/lib/watch/report.pm:593"
+          "src": "plugin/helper/lib/watch/report.pm:595"
         },
         {
           "name": "export",
@@ -6313,7 +6313,7 @@
           "eq_form": false,
           "verbs": ["report"],
           "required": false,
-          "src": "plugin/helper/lib/watch/report.pm:594"
+          "src": "plugin/helper/lib/watch/report.pm:596"
         }
       ],
       "stdin": {"read": false},
@@ -6331,10 +6331,10 @@
           "form": "line",
           "verbs": ["report"],
           "pattern": "^WATCH-REPORT .+$",
-          "src": "plugin/helper/lib/watch/report.pm:649",
+          "src": "plugin/helper/lib/watch/report.pm:651",
           "anchor": "print \"WATCH-REPORT $path\\n\";",
           "note": "the written report's path: the default `<watch>/reports/<date>_watch-report[-export][-N].md`, or --out",
-          "sites": ["plugin/helper/lib/watch/report.pm:642"]
+          "sites": ["plugin/helper/lib/watch/report.pm:644"]
         },
         {
           "exit": 0,
@@ -6342,7 +6342,7 @@
           "verbs": ["report"],
           "pattern": "^# Watch report\\n",
           "note": "with --input and no --out: the whole report markdown, nothing written",
-          "src": "plugin/helper/lib/watch/report.pm:629",
+          "src": "plugin/helper/lib/watch/report.pm:631",
           "anchor": "if (!defined $path && defined $o->{input}) { print $md; return 0 }"
         },
         {
@@ -6350,7 +6350,7 @@
           "form": "lines",
           "verbs": ["audit"],
           "pattern": "^AUDIT FAIL .+$",
-          "src": "plugin/helper/lib/watch/report.pm:661",
+          "src": "plugin/helper/lib/watch/report.pm:663",
           "anchor": "print \"AUDIT FAIL $_\\n\" for @$fails;"
         },
         {
@@ -6358,7 +6358,7 @@
           "form": "line",
           "verbs": ["audit"],
           "pattern": ["^AUDIT: PASS \\([0-9]+ sessions\\)$", "^AUDIT: FAIL \\([0-9]+ problems, [0-9]+ sessions\\)$"],
-          "src": "plugin/helper/lib/watch/report.pm:662",
+          "src": "plugin/helper/lib/watch/report.pm:664",
           "anchor": "'AUDIT: FAIL ('"
         },
         {
@@ -6369,7 +6369,7 @@
           "note": "WATCH §6.1 (H-1, port fix PF-14): the watch dir or handoff root is refused, `<key>: <reason>` from watch/ctx.pm refused(); prune deletes and writes nothing; report refuses with --export (the salt) or with neither --input nor --out (the default reports/ folder), before it writes anything",
           "src": "plugin/helper/cmd/watch.pl:90",
           "anchor": "print \"REFUSED: $res->{refused}\\n\";",
-          "sites": ["plugin/helper/lib/watch/report.pm:613"],
+          "sites": ["plugin/helper/lib/watch/report.pm:615"],
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
         {
@@ -6377,7 +6377,7 @@
           "form": "line",
           "verbs": ["report"],
           "pattern": "^REFUSED: \\S.*$",
-          "src": "plugin/helper/lib/watch/report.pm:626",
+          "src": "plugin/helper/lib/watch/report.pm:628",
           "anchor": "print \"REFUSED: identity in the export\\n\"; return 3",
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
@@ -6386,17 +6386,17 @@
           "form": "line",
           "verbs": ["report"],
           "pattern": "^REFUSED: output folder not writable$",
-          "note": "the default reports folder cannot be made; also when no free <date>_watch-report[-N].md name is left after 10,000 tries (report.pm:645)",
-          "src": "plugin/helper/lib/watch/report.pm:632",
+          "note": "the default reports folder cannot be made; also when no free <date>_watch-report[-N].md name is left after 10,000 tries (report.pm:647)",
+          "src": "plugin/helper/lib/watch/report.pm:634",
           "anchor": "print \"REFUSED: output folder not writable\\n\"; return 73",
-          "sites": ["plugin/helper/lib/watch/report.pm:645"]
+          "sites": ["plugin/helper/lib/watch/report.pm:647"]
         },
         {
           "exit": 73,
           "form": "line",
           "verbs": ["report"],
           "note": "the report file named by --out could not be written: watch::export::_write_new prints the line (watch/export.pm:1362 `REFUSED: output file exists` when the name is taken, RF-10 since the 0.1.11 merge; watch/export.pm:1363 and :1376 `REFUSED: output folder not writable`)",
-          "src": "plugin/helper/lib/watch/report.pm:648",
+          "src": "plugin/helper/lib/watch/report.pm:650",
           "anchor": "return 73 unless watch::export::_write_new($path, $md);",
           "pattern": ["^REFUSED: output folder not writable$", "^REFUSED: output file exists$"],
           "cites": [
@@ -6420,14 +6420,14 @@
           "src": "plugin/helper/cmd/watch.pl:50",
           "untested": "an internal error (a die outside the usage checks); no case forces one"
         },
-        "73": {"meaning": "the output folder is not writable", "src": "plugin/helper/lib/watch/report.pm:648", "verbs": ["report"]}
+        "73": {"meaning": "the output folder is not writable", "src": "plugin/helper/lib/watch/report.pm:650", "verbs": ["report"]}
       },
       "constraints": [
         {
           "rule": "not_together",
           "flags": ["export", "input"],
           "verbs": ["report"],
-          "src": "plugin/helper/lib/watch/report.pm:609",
+          "src": "plugin/helper/lib/watch/report.pm:611",
           "anchor": "return 64 if $o->{export} && defined $o->{input};",
           "note": "exit 64 with the usage text"
         }

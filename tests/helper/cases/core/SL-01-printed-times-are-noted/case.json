@@ -1,0 +1,169 @@
+{
+ "id": "SL-01",
+ "tz": "Etc/GMT-3",
+ "note": "Every time the helper prints for the model is noted in the session's stamps.log, one line `<ISO>\\t<stamp>` each: the watcher takes a check time that is in no such log for a fabricated one (AT-AN-41). evidence notes its own in the stage's (HT-EV-01).",
+ "steps": [
+  {
+   "name": "measure --compact, as the mod calls it before its resume block",
+   "now": "2026-10-21T14:05:12+03:00",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    }
+   ],
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/stamps.log",
+      "mode": "0600",
+      "has": [
+       "^\\S+\\t2026-10-21 14:05 \\+0300$"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "measure <handoff>, as the resume skill calls it",
+   "now": "2026-10-21T14:07:12+03:00",
+   "setup": [
+    {
+     "write": "$TMP/h.md",
+     "content": "---\nkind: handoff\nsession_id: 99999999-9999-4999-8999-999999999999\n---\n# LAB-9 x\n"
+    }
+   ],
+   "argv": [
+    "measure",
+    "$TMP/h.md",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Measured facts \\(2026-10-21 14:07 \\+0300\\)$"
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$SID/stamps.log",
+      "mode": "0600",
+      "has": [
+       "^\\S+\\t2026-10-21 14:05 \\+0300$",
+       "^\\S+\\t2026-10-21 14:07 \\+0300$"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact"
+   },
+   "name": "the helper's own resume block",
+   "now": "2026-10-21T14:09:12+03:00",
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Measured facts (2026-10-21T14:09:12+03:00"
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$SID/stamps.log",
+      "mode": "0600",
+      "has": [
+       "^\\S+\\t2026-10-21 14:05 \\+0300$",
+       "^\\S+\\t2026-10-21 14:07 \\+0300$",
+       "^\\S+\\t2026-10-21 14:09 \\+0300$"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact"
+   },
+   "name": "a block that is not given out notes nothing",
+   "now": "2026-10-21T14:11:12+03:00",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "5a5a5a01",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "files": [
+     {
+      "path": "$WATCH/$SID/stamps.log",
+      "mode": "0600",
+      "has": [
+       "^\\S+\\t2026-10-21 14:09 \\+0300$"
+      ],
+      "lacks": [
+       "2026-10-21 14:11"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the checkpoint's measured facts",
+   "now": "2026-10-21T14:13:12+03:00",
+   "argv": [
+    "checkpoint",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "5a5a5a02",
+    "--cwd",
+    "$TMP/work",
+    "--measured"
+   ],
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/stamps.log",
+      "mode": "0600",
+      "has": [
+       "^\\S+\\t2026-10-21 14:13 \\+0300$"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
