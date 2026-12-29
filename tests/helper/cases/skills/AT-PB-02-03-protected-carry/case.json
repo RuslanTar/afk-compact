@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "The add-only protected_branches setting: every place that decides protected-push reads the user's protected_branches beside the shipped list. AT-PB-02 (approvals carry gate, measure --compact --copy): without the setting a checked approval to push to qa-env carries (in words and as a refspec; origin/qa-env exists in the repo, since a name without a slash names a branch only when it is one there, P-2); with qa-env, or the glob QA-*, in the setting it is the protected-push gate (re-ask) while a push to feat/x still carries; an entry that tries to remove main (`!main`, `-main`, `main/`, a regex) is ignored and the push to main stays a gate; an invalid entry beside a valid one never widens the carry (the valid one still applies). AT-PB-03 (risk): a push to qa-env is protected-push only with the setting (refspec, and a bare push on branch qa-env through a glob); `!main` leaves a push to main protected-push",
+ "note": "The add-only protected_branches setting: every place that decides protected-push reads the user's protected_branches beside the shipped list. AT-PB-02 (approvals carry gate, measure --compact --copy): without the setting a checked approval to push to qa-env carries (in words and as a refspec; origin/qa-env exists in the repo, since a name without a slash names a branch only when it is one there, P-2); with qa-env, or the glob QA-*, in the setting it is the protected-push gate (re-ask) while a push to feat/x still carries; an entry that tries to remove main (`!main`, `-main`, `main/`, a regex) is ignored and changes nothing (the push to main asks because its line's target is feat/x, 0.1.27; AT-AP-34 has main on the list); an invalid entry beside a valid one never widens the carry (the valid one still applies). AT-PB-03 (risk): a push to qa-env is protected-push only with the setting (refspec, and a bare push on branch qa-env through a glob); `!main` leaves a push to main protected-push",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -18,7 +18,7 @@
     {"write": "$TMP/c/push-main.txt", "content": "git push origin main"},
     {"write": "$TMP/c/push-bare.txt", "content": "git push"}
   ]},
-  {"name": "AT-PB-02 no setting: the push to qa-env carries (refspec and words); the push to main is the shipped gate",
+  {"name": "AT-PB-02 no setting: the push to qa-env carries (refspec and words); the push to main asks, since its target names feat/x only",
    "cwd": "$TMP/repo",
    "argv": ["measure", "--sid", "$SID", "--compact", "--cwd", "$TMP/repo", "--copy", "$TMP/copy.md", "--transcript", "$HOME/.claude/projects/-x/$SID.jsonl"],
    "expect": {"exit": 0,
@@ -39,7 +39,7 @@
    "expect": {"exit": 0,
     "stdout_has": ["^Approvals \\(checked\\): U-3 git push origin feat/x → branch feat/x @ 1a2b3c4$",
                    "^Approvals \\(gate, re-ask\\): U-2 .*; U-4 .*; U-5 push to qa-env → branch qa-env @ 1a2b3c4$"]}},
-  {"name": "AT-PB-02 no entry unprotects main: exclusions and regexes are ignored, main stays the gate",
+  {"name": "AT-PB-02 exclusions and regexes are ignored: they list no branch, and the push to main asks as without them",
    "options": {"protected_branches": "!main;-main;main/;^(?!main).*$;!*"},
    "cwd": "$TMP/repo",
    "argv": ["measure", "--sid", "$SID", "--compact", "--cwd", "$TMP/repo", "--copy", "$TMP/copy.md", "--transcript", "$HOME/.claude/projects/-x/$SID.jsonl"],

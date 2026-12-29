@@ -109,8 +109,8 @@ plugin/helper/lib/sessions.pm:146	write_lineage	string	-	-		return undef unless 
 plugin/helper/lib/sessions.pm:191	fork_unknown	string	-	-		return ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork' ? 1 : 0;
 plugin/helper/lib/settings.pm:1042	pattern_ok	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$p/ };
 plugin/helper/lib/skills/approvals.pm:181	-	regex	-	-		our $PROD_WRITE_WORDS = qr/\b(?:fix|change|edit|set|add|remove|enable|disable|rotate|trigger|kill|stop|start|roll[ -]?back|promote|purge|flush|clear|backfill|import|load|sync|send|run|execute|migrat\w*|release|upgrade|downgrade|install|uni…
-plugin/helper/lib/skills/approvals.pm:743	_push_named	regex	-	-		if ($x =~ /\A-/) { $take = 1 if $x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/; next }
-plugin/helper/lib/skills/approvals.pm:1150	-	string	-	-		copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
+plugin/helper/lib/skills/approvals.pm:817	_push_named	regex	-	-		if ($x =~ /\A-/) { $take = 1 if $x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/; next }
+plugin/helper/lib/skills/approvals.pm:1224	-	string	-	-		copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
 plugin/helper/lib/skills/cli.pm:24	opts	code	$SIG{__WARN__}	perl hook		local $SIG{__WARN__} = sub { push @err, $_[0] };
 plugin/helper/lib/skills/ctx.pm:160	liveness	code	kill 0	W-PROC-3		return (kill(0, $pid) || $!{EPERM}) ? 'run' : 'gone';
 plugin/helper/lib/skills/inventory.pm:74	run	code	kill 0	W-PROC-3		skills::cli::say("leftover pid: $pid alive=" . (kill(0, $pid) || $!{EPERM} ? 'yes' : 'no') . ' (start time not recorded)');
@@ -241,7 +241,7 @@ plugin/helper/lib/watch/hooks.pm:321	post_compact	code	$SIG{__DIE__}	perl hook		
 plugin/helper/lib/watch/report.pm:244	-	string	-	-		my %KW_PING = (warm => 'hit', 'fork-miss' => 'missed', late => 'late');
 plugin/helper/lib/watch/report.pm:332	keep_warm	string	-	-		hit => $g->{res}{warm} // 0, late => $g->{res}{late} // 0, missed => $g->{res}{'fork-miss'} // 0,
 plugin/helper/lib/watch/rows.pm:44	person	code	$SIG{__DIE__}	perl hook		$PERSON //= eval { local $SIG{__DIE__}; require transcript; defined &transcript::person_input ? \&transcript::person_input : 0 } || 0;
-plugin/helper/lib/watch/rows.pm:134	classify	string	-	-		if ($type eq 'system' && ($r->{subtype} // '') eq 'compact_boundary') {
+plugin/helper/lib/watch/rows.pm:137	classify	string	-	-		if ($type eq 'system' && ($r->{subtype} // '') eq 'compact_boundary') {
 plugin/helper/lib/watch/status.pm:119	_with_copies	code	$SIG{__DIE__}	perl hook		my $ok = eval { local $SIG{__DIE__}; require rollup; 1 };
 plugin/helper/lib/watch/sweep.pm:202	idle_notice	string	-	-		return undef unless ref $r eq 'HASH' && ($r->{type} // '') eq 'system' && defined $r->{content} && !ref $r->{content};
 plugin/helper/lib/watch/sweep.pm:204	idle_notice	code	$SIG{__DIE__}	perl hook		my $p = eval { local $SIG{__DIE__}; require transcript; transcript::idle_prefixes() };

@@ -36,19 +36,19 @@ package skills::approvals;
 #         P-1 $ACTION_WORDS reads a plain-words action ("push feat/x") into outward class ids, and
 #         a gate named in plain words counts beside a class pattern's hit
 #         ("push feat/x and deploy" never carries a deploy);
+#         0.1.27: a branch's name alone is no gate. An ordinary push or merge to any branch, main
+#         included, carries; `risk` (foreign commands, the automatic relaunch) still counts the
+#         shipped names as protected. What always asks again beside the spec's gate classes:
+#         _always_ask;
 #         P-2 a push approval that names no branch is protected-push ($PUSH_UNNAMED_IS_GATE), as
 #         `risk` counts an unknown push destination: "yes, push it" is re-asked after a
 #         compaction; only a `branch <name>`, a `git push` refspec or a name right after "push"
 #         names a branch, and only a name with a letter and a slash or a branch that exists in cwd
 #         (_push_named, _branch_word; not `HEAD`, a number, a filler word, a tag, a command
 #         substitution, a file path or a repo slug);
-#         P-3 a local merge (not a merge request) whose words name a protected branch is
-#         protected-push ("merge feat/x into main" is re-asked);
-#         P-4 a name after its remote prefix counts as that branch (`team/release` is `release`);
-#         the remote's default branch is protected, as in `risk` (spec §4 Explicit gate, §12
-#         protected-push; not a reading);
-#         a branch in the user's add-only `protected_branches` setting is
-#         protected too (beside the shipped list, never instead of it);
+#         P-3 a push or a merge whose words name a branch in the user's `protected_branches`
+#         setting is protected-push;
+#         P-4 a name after its remote prefix counts as that branch (`team/qa-env` is `qa-env`);
 #   quotes (transcript::quotes_found): all four
 #         rules as built: Q-1 code checks the quote (O-3, this module at
 #         all), Q-2 a message holding an approval line was pasted and does not count, Q-3 rows of
@@ -626,14 +626,75 @@ sub section_lines {
     return \%in;
 }
 
-# classes(entry [, cwd]) -> {outward => [class ids], gate => gate id | undef}
+# What always asks again beside the spec's explicit_gate_classes (0.1.27). The spec's list stays as
+# it is, since `risk` reads it too. An outward class of the action or its targets, or a plain word
+# of the action: only the forms that name the act, so "each MR that is rebased" is a state. A
+# squash merge is a merge.
+our %ALWAYS_ASK = map { $_ => 1 } qw(force-push history-rewrite recursive-delete);
+our @ALWAYS_ASK_WORDS = (
+    [ 'force-push', qr/\bforc(?:e|ed|es|ing|ibly)\b/i ],
+    [ 'history-rewrite', qr/\b(?:rebas(?:e|es|ing)|amend(?:s|ing)?|squash(?:es|ing)?)\b|reset --hard/i ],
+    [ 'recursive-delete', qr/\b(?:delet(?:e|es|ing)|wip(?:e|es|ing)|drop(?:s|ping)?)\b|\brm -r/i ],
+    [ 'ref-delete', qr/\bgit\b[^;&|\n]*\b(?:branch|tag)\b[^;&|\n]*\s-[A-Za-z]*[dD]/ ],
+    [ 'ref-delete', qr/\b(?:gh|glab)\b[^;&|\n]*\bmerge\b[^;&|\n]*\s(?:-[A-Za-z]*d\b|--(?:delete|remove-source)-branch\b)/ ],
+    [ 'ref-delete', qr/\b(?:remov(?:e|es|ing)|prun(?:e|es|ing))[ \t]+(?:\S+[ \t]+){0,3}(?:branch(?:es)?|tags?)\b/i ],
+);
+my $SQUASH_MERGE = qr/\bsquash(?:es|ing)?[- ]?(?=merg)|--squash\b/i;
+# The options of a push that change neither what is pushed nor how: an allow list, so a force, a
+# delete, --all, --mirror, --prune, their abbreviations (`--forc`) and an unknown option ask.
+our %PUSH_OPTION = map { $_ => 1 } qw(-u --set-upstream -v --verbose -q --quiet --progress --no-progress --porcelain
+    -n --dry-run --atomic --no-atomic --verify --no-verify --signed --no-signed --thin --no-thin -4 -6 --ipv4 --ipv6
+    -o --push-option --repo --tags --follow-tags --no-follow-tags --recurse-submodules --no-recurse-submodules);
+
+# _always_ask(entry, cwd) -> the id of what makes an approval ask again whatever the user said
+# before, beside the spec's gate classes, else undef: a force-push, a history rewrite, a recursive
+# delete, or a branch or tag delete. Fail closed: an option of a push outside %PUSH_OPTION, and a
+# `+`, a leading `:` or a `*` in what is pushed, ask. The name of a branch that exists in cwd and
+# holds a slash (`fix/rebase-bug`) is not read as words.
+sub _always_ask {
+    my ($e, $cwd) = @_;
+    my ($act, $tgt) = map { _no_branch_words($_, $cwd) } ($e->{action}, $e->{targets_text});
+    for my $c (@{ (eval { skills::spec::outward_classes() }) || [] }) {
+        return $c->{class} if $ALWAYS_ASK{ $c->{class} } && ($act =~ $c->{re} || $tgt =~ $c->{re});
+    }
+    (my $words = $act) =~ s/$SQUASH_MERGE//g;
+    for my $w (@ALWAYS_ASK_WORDS) { return $w->[0] if $words =~ $w->[1] }
+    for my $seg (split /&&|\|\||[;|\n]/, $act) {
+        next unless $seg =~ m{(?<![\w/.-])push(?![\w/.-])(.*)\z}is;
+        for my $x (map { s/\A[`'"(]+|[`'".,)]+\z//gr } split /\s+/, $1) {
+            return 'force-push' if $x =~ /\A\+/;
+            return 'ref-delete' if $x =~ /\A:/;
+            return 'push-option' if $x =~ /\*/ || ($x =~ /\A(-+[A-Za-z0-9][^=]*)/ && !$PUSH_OPTION{$1});
+        }
+    }
+    return undef;
+}
+
+# _no_branch_words(text, cwd) -> the text with each name of a branch in cwd that holds a slash
+# replaced by `branch/name` (after a remote prefix too, and on either side of a refspec).
+sub _no_branch_words {
+    my ($s, $cwd) = @_;
+    $s = $s // '';
+    return $s unless $s =~ m{/};
+    my $names = _ref_names($cwd // skills::util::cwd());
+    $s =~ s{([A-Za-z0-9_][A-Za-z0-9._/-]*/[A-Za-z0-9._/-]*[A-Za-z0-9_-])}{
+        my $w = $1;
+        my $b = $w =~ s{\Arefs/(?:heads|remotes)/}{}r;
+        my $r = $b =~ s{\A[^/]+/}{}r;
+        ($names->{$b} || ($r =~ m{/} && $names->{$r})) ? 'branch/name' : $w
+    }gex;
+    return $s;
+}
+
+# classes(entry [, cwd]) -> {outward => [class ids], gate => gate id | undef, named => 0|1}
 # The outward ids are the class patterns' hits on the action and targets, else the plain
 # words' ($ACTION_WORDS). The gate is read from both ("git push origin
-# feat/x and deploy" names a deploy although a class pattern matched the push). A push, or a
-# local merge (not a merge request), whose words name a protected branch is protected-push:
-# protected_branch_re, an entry of the user's protected_branches setting (
-# add-only) or the remote default branch of origin or upstream in cwd, each side of a `src:dst`
-# refspec and a name after its remote prefix (`fork/main`) counted. Settled as built
+# feat/x and deploy" names a deploy although a class pattern matched the push); _always_ask adds
+# its own. A push or a merge whose words name an entry of the user's
+# protected_branches setting is protected-push, each side of a `src:dst` refspec and a name after
+# its remote prefix (`fork/qa-env`) counted. A shipped name (protected_branch_re, or the remote
+# default branch of origin or upstream in cwd) is no gate (0.1.27); `named` tells it, for the
+# watcher, which sees only that some push was approved. Settled as built
 # (see the header): P-1 to P-4; what names a branch for P-2:
 # _push_named.
 sub classes {
@@ -655,6 +716,7 @@ sub classes {
     $any{push} = 1 if $any{'force-push'};
     my %gates = map { $_ => 1 } @{ (eval { skills::spec::get(q(explicit_gate_classes)) }) || [] };
     my ($gate) = grep { $gates{$_} } @ids, (grep { $word{$_} } map { $_->[0] } @ACTION_WORDS);
+    $gate //= _always_ask($e, $cwd);
     # Production: one named read carries; a write or an unclear action is the
     # prod-write gate.
     my $prod;
@@ -671,38 +733,50 @@ sub classes {
         else { $gate = 'prod-write' }
     }
     my $merge = $e->{action} =~ /\bmerge\b/i && !$any{'mr-write'};
-    if (!defined $gate && ($any{push} || $merge)) {
+    my $named = 0;
+    # A merge request's merge into a branch the user listed asks too (0.1.27), as the setting says.
+    if (!defined $gate && ($any{push} || $e->{action} =~ /\bmerg(?:e|es|ing)\b/i)) {
         my $pre = skills::spec::regex_at('protected_branch_re');
         my $pb = skills::core::protected();
         my %def = map { $_ => 1 } _default_branches($cwd);
         my $protected = 0;
+        my (%at, %in);    # shipped names in the action (2: where a src:dst refspec goes) and in the targets
         for my $t (@{ $e->{targets} }, $e->{action}) {
             my $id = $t =~ s/\s+@\s.*\z//sr;
+            my $to = \$t == \$e->{action} ? \%at : \%in;
             for my $w (split /[\s`'"]+/, $id) {
                 # Sentence marks around a name ("to main!", "(main)", "main/"); a `:` inside
                 # stays the refspec split below.
                 $w =~ s/[.,;:!?)\]>\/]+\z//;
                 $w =~ s/\A[(\[<]+//;
                 next if $w eq '';
-                for my $part (split /:/, $w) {
-                    my $b = $part =~ s{\A\+}{}r;
+                my @part = split /:/, $w;
+                for my $i (0 .. $#part) {
+                    my $b = $part[$i] =~ s{\A\+}{}r;
                     $b =~ s{\Arefs/(?:heads|remotes)/}{};
                     for my $n ($b, ($b =~ m{\A[^/]+/(.+)\z} ? $1 : ())) {
-                        $protected = 1 if ($pre && lc($n) =~ $pre) || $def{$n} || defined skills::core::protected_user($n, $pb);
+                        if (($pre && lc($n) =~ $pre) || $def{$n}) { $named = 1; $to->{$n} = $i ? 2 : $to->{$n} || 1 }
+                        $protected = 1 if defined skills::core::protected_user($n, $pb);
                     }
                 }
             }
         }
-        # `--all`, `--branches` and `--mirror` push every branch, protected ones too, whatever the
+        # `--all`, `--branches` and `--mirror` push every branch, the user's listed ones too, whatever the
         # target names (0.1.16 review; `--tags` is the unnamed-push rule's, as before).
         $protected = 1 if $any{push} && $e->{action} =~ /(?<![\w-])--(?:all|branches|mirror)(?![\w-])/;
         $gate = 'protected-push' if $protected || ($any{push} && $PUSH_UNNAMED_IS_GATE && !_push_named($e, $cwd));
+        # 0.1.27: a push to a shipped name carries only when the targets, if there are any, name the
+        # branch too: an action that pushes to main on a line whose target is feat/x contradicts it.
+        # The other way round, a shipped name that only one of several targets holds is unclear.
+        $gate = 'protected-push' if !defined $gate && $any{push} && %at && @{ $e->{targets} || [] }
+            && (!grep({ $in{$_} } keys %at) || grep { $at{$_} == 2 && !$in{$_} } keys %at);
+        $gate = 'protected-push' if !defined $gate && $any{push} && !%at && %in && @{ $e->{targets} } > 1;
         # 0.1.19: a summary line without targets names its branches only in the action, so a local
         # merge there must name the branch it merges into (`into <branch>`), else it may land on a
-        # protected branch unseen: fail closed.
+        # branch the user listed unseen: fail closed.
         $gate = 'protected-push' if !defined $gate && $merge && !@{ $e->{targets} || [] } && !_merge_into_named($e->{action}, $cwd);
     }
-    return { outward => \@ids, gate => $gate, prod => $prod };
+    return { outward => \@ids, gate => $gate, prod => $prod, named => $named };
 }
 
 # _merge_into_named(action, cwd) -> 1 when a merge action names the branch it merges into: a word
@@ -1903,6 +1977,9 @@ sub _report {
         next if $e->{used} && !$e->{standing};
         push @carry, $e;
         $cls{$_} = 1 for @{ $c->{outward} };
+        # 0.1.27: the watcher takes a push to a shipped protected name as approved only by an
+        # approval that names one.
+        $cls{'protected-push'} = 1 if $c->{named} && grep { $_ eq 'push' } @{ $c->{outward} };
     }
     my @out = ('Approvals (checked): ' . (@carry ? join('; ', map { _entry($_) } @carry) : 'none'));
     push @out, 'Approvals (gate, re-ask): ' . join('; ', map { _entry($_) } @gate) if @gate;

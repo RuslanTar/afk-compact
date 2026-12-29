@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too. Before, every push to a protected branch was asked again.
+- A force-push, a history rewrite, a branch or tag delete and a recursive delete are now always asked again after a compaction or a resume, as deploys and production writes are.
+- To be asked before every push or merge to a branch, `main` included, list it in `protected_branches`. A merge request into a listed branch now asks again too.
+
 ## [0.1.26] - 2026-12-29
 
 afk-compact 0.1.26 lets a session go on by itself after a planned compaction or a pause; until now it stopped until you wrote something. An experimental setting, off by default, keeps Claude Code's own form for compaction summaries. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.

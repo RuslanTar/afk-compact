@@ -63,9 +63,10 @@ our $PROTECTED_RE;
 our $PROTECTED_USER = [];
 our $PROTECTED_BOUNDED;
 
-# 1 when a git push in the command names a protected destination: a refspec's destination (or
-# the ref named) matching protected_branch_re or one of the user's entries, lower-cased, or
-# --all, --mirror, --branches. A push with no refspec goes to a branch the transcript does not
+# What a git push in the command names: 2 for a destination (a refspec's, or the ref named) that
+# matches one of the user's entries, lower-cased, or --all, --mirror, --branches (no approval
+# carries for these); 1 for one that matches protected_branch_re only (0.1.27: an approval that
+# names such a branch carries); else 0. A push with no refspec goes to a branch the transcript does not
 # show: 0 (the watcher has no git state). Quotes and backslashes are removed first, as the shell
 # would.
 sub push_protected {
@@ -74,6 +75,7 @@ sub push_protected {
     my $bounded = ref $PROTECTED_BOUNDED eq 'HASH' && ref $PROTECTED_BOUNDED->{globs} eq 'ARRAY' && @{ $PROTECTED_BOUNDED->{globs} }
                   && defined &settings::protected_user ? $PROTECTED_BOUNDED : undef;
     return 0 unless (defined $pre || @user || $bounded) && defined $cmd;
+    my $named = 0;
     (my $c = $cmd) =~ s/\\(.)/$1/gs;
     $c =~ tr/"'//d;
     for my $seg (split /\|\||&&|[|;&\n]/, $c) {
@@ -83,7 +85,7 @@ sub push_protected {
         my ($pi) = grep { $w[$_] eq 'push' } $gi + 1 .. $#w;
         next unless defined $pi;
         my @a = @w[$pi + 1 .. $#w];
-        return 1 if grep { /\A--(?:all|mirror|branches)\z/ } @a;
+        return 2 if grep { /\A--(?:all|mirror|branches)\z/ } @a;
         my @pos = grep { !/\A-/ } @a;
         shift @pos;
         for my $rs (@pos) {
@@ -91,11 +93,12 @@ sub push_protected {
             $d =~ s/\A\+//;
             $d =~ s{\Arefs/heads/}{};
             next if $d eq '';
-            return 1 if (defined $pre && lc($d) =~ $pre) || grep { lc($d) =~ $_ } @user;
-            return 1 if $bounded && defined settings::protected_user($d, $bounded);
+            return 2 if grep { lc($d) =~ $_ } @user;
+            return 2 if $bounded && defined settings::protected_user($d, $bounded);
+            $named = 1 if defined $pre && lc($d) =~ $pre;
         }
     }
-    return 0;
+    return $named;
 }
 
 # 0.1.11: the cache facts of an assistant line, counts and classes only: `usage` {read, creation,
@@ -244,10 +247,12 @@ sub classify {
             if ($name eq 'Bash') {
                 my $cmd = defined $in->{command} && !ref $in->{command} ? $in->{command} : '';
                 $c{outward} = bash_classes($cmd, $outward || []);
-                $c{protected} = 1 if ($PROTECTED_RE || @{ $PROTECTED_USER || [] }
-                                      || (ref $PROTECTED_BOUNDED eq 'HASH' && @{ $PROTECTED_BOUNDED->{globs} || [] }))
-                                     && grep({ $_ eq 'push' || $_ eq 'force-push' } @{ $c{outward} })
-                                     && push_protected($cmd, $PROTECTED_RE, $PROTECTED_USER);
+                if (($PROTECTED_RE || @{ $PROTECTED_USER || [] }
+                     || (ref $PROTECTED_BOUNDED eq 'HASH' && @{ $PROTECTED_BOUNDED->{globs} || [] }))
+                    && grep({ $_ eq 'push' || $_ eq 'force-push' } @{ $c{outward} })) {
+                    my $p = push_protected($cmd, $PROTECTED_RE, $PROTECTED_USER);
+                    $c{protected} = $p if $p;
+                }
                 $c{readonly} = $cmd =~ $READONLY_BASH ? 1 : 0;
                 if (defined $brand) {
                     my $store = quotemeta($brand . '-store');

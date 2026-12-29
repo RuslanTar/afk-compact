@@ -55,8 +55,8 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked\\): U-30 rerun lane step 0 → lane:bench @ step 0; U-31 rerun lane step 1 → lane:bench @ step 1; U-32 rerun lane step 2 → lane:bench @ step 2; U-33 rerun lane step 3 → lane:bench @ step 3; U-36 rerun lane step 6 → lane:bench @ step 6$",
-     "^Approvals \\(gate, re-ask\\): U-20 deploy build 81 [^;]*; U-21 deploy build 83 [^;]*; U-22 deploy build 84 [^;]*; U-23 deploy build 85 [^;]*; U-24 deploy build 86 [^;]*; U-40 deploy build 78 to production [^;]*; U-41 git push origin feat/x:main [^;]*; U-42 git push origin feat/x:main [^;]*$"
+     "^Approvals \\(checked\\): U-30 rerun lane step 0 → lane:bench @ step 0; U-31 rerun lane step 1 → lane:bench @ step 1; U-32 rerun lane step 2 → lane:bench @ step 2; U-33 rerun lane step 3 → lane:bench @ step 3; U-36 rerun lane step 6 → lane:bench @ step 6; U-41 git push origin feat/x:main [^;]*; U-42 git push origin feat/x:main [^;]*$",
+     "^Approvals \\(gate, re-ask\\): U-20 deploy build 81 [^;]*; U-21 deploy build 83 [^;]*; U-22 deploy build 84 [^;]*; U-23 deploy build 85 [^;]*; U-24 deploy build 86 [^;]*; U-40 deploy build 78 to production [^;]*$"
     ],
     "stdout_lacks": [
      "U-34",

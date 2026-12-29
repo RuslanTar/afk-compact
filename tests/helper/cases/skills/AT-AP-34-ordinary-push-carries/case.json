@@ -1,0 +1,131 @@
+{
+ "id": "AT-AP-34 (an ordinary push or merge carries to any branch)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "0.1.27: a checked approval carries for an ordinary push or merge to any branch, main (here the remote's default branch), staging and release branches included. Still asked again: a force-push in any spelling (an abbreviated option too), a history rewrite, a branch or tag delete, a recursive delete, --all, --branches, --mirror and a wildcard refspec, a deploy (staging too), production, a line that mixes one of these with an ordinary push, a push that names no branch, and a push to main on a line whose targets name another branch. A name in the user's protected_branches setting still asks. An unchecked approval still asks.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feat/x",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/remotes/origin/main",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "symbolic-ref",
+      "refs/remotes/origin/HEAD",
+      "refs/remotes/origin/main"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/staging",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/release/1.2",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/fix/rebase-bug",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194000, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"/x\", \"worktree\": \"/x\", \"source\": \"startup\", \"ts\": \"2026-10-21T12:50:00+03:00\"}"
+    },
+    {
+     "write": "$HOME/.claude/projects/-x/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q1\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"feel free to push to main from now on\"}}\n"
+    },
+    {
+     "write": "$TMP/copy.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-101: approval \"feel free to push to main from now on\" — action git push origin main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-102: approval \"feel free to push to main from now on\" — action push to main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-103: approval \"feel free to push to main from now on\" — action merge feat/x into main locally · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-104: approval \"feel free to push to main from now on\" — action git push origin feat/x:main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-105: approval \"feel free to push to main from now on\" — action squash-merge MR !12 into main · targets MR !12 @ 9f8e7d6 · standing · not yet used\n- U-106: approval \"feel free to push to main from now on\" — action merge into main each MR that is rebased and green · targets MR !12 @ 9f8e7d6, MR !13 @ 8e7d6c5 · standing · not yet used\n- U-107: approval \"feel free to push to main from now on\" — action git push origin release/1.2 · targets branch release/1.2 @ 1a2b3c4 · standing · not yet used\n- U-108: approval \"feel free to push to main from now on\" — action git push origin fix/rebase-bug · targets branch fix/rebase-bug @ 1a2b3c4 · standing · not yet used\n- U-109: approval \"feel free to push to main from now on\" — action git push -u origin main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-110: approval \"feel free to push to main from now on\" — action merge feat/x into main and push it to origin · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-111: approval \"feel free to push to main from now on\" — action git push origin staging · targets branch staging @ 1a2b3c4 · standing · not yet used\n- U-112: approval \"feel free to push to main from now on\" — action git push --force origin main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-113: approval \"feel free to push to main from now on\" — action git push -f origin main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-114: approval \"feel free to push to main from now on\" — action git push --forc origin main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-115: approval \"feel free to push to main from now on\" — action git push origin +main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-116: approval \"feel free to push to main from now on\" — action git push --force-with-lease origin feat/x · targets branch feat/x @ 1a2b3c4 · standing · not yet used\n- U-117: approval \"feel free to push to main from now on\" — action force-push feat/x · targets branch feat/x @ 1a2b3c4 · standing · not yet used\n- U-118: approval \"feel free to push to main from now on\" — action push main with force · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-119: approval \"feel free to push to main from now on\" — action git push origin :main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-120: approval \"feel free to push to main from now on\" — action git push --del origin main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-121: approval \"feel free to push to main from now on\" — action git push origin --delete feat/x · targets branch feat/x @ 1a2b3c4 · standing · not yet used\n- U-122: approval \"feel free to push to main from now on\" — action git branch -D feat/x · targets branch feat/x @ 1a2b3c4 · standing · not yet used\n- U-123: approval \"feel free to push to main from now on\" — action git tag -d rc2 · targets tag rc2 @ 1a2b3c4 · standing · not yet used\n- U-124: approval \"feel free to push to main from now on\" — action git push origin main and git branch -D feat/x · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-125: approval \"feel free to push to main from now on\" — action gh pr merge 5 --squash --delete-branch · targets PR #5 @ 9f8e7d6 · standing · not yet used\n- U-126: approval \"feel free to push to main from now on\" — action push to main and remove the old branch · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-127: approval \"feel free to push to main from now on\" — action git push --mirror origin · targets repo origin @ 1a2b3c4 · standing · not yet used\n- U-128: approval \"feel free to push to main from now on\" — action git push --all origin · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-129: approval \"feel free to push to main from now on\" — action git push origin main refs/heads/* · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-130: approval \"feel free to push to main from now on\" — action deploy build 78 and git push origin main · targets env staging @ build 78, branch main @ 1a2b3c4 · standing · not yet used\n- U-131: approval \"feel free to push to main from now on\" — action deploy build 78 · targets env staging @ build 78 · standing · not yet used\n- U-132: approval \"feel free to push to main from now on\" — action deploy build 78 to production · targets env production @ build 78 · standing · not yet used\n- U-133: approval \"feel free to push to main from now on\" — action push to main, which releases to production · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-134: approval \"feel free to push to main from now on\" — action git rebase main and git push origin feat/x · targets branch feat/x @ 1a2b3c4 · standing · not yet used\n- U-135: approval \"feel free to push to main from now on\" — action amend the last commit and push to main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-136: approval \"feel free to push to main from now on\" — action rm -rf build and git push origin main · targets branch main @ 1a2b3c4 · standing · not yet used\n- U-137: approval \"feel free to push to main from now on\" — action push it · targets the retry fix @ 1a2b3c4 · standing · not yet used\n- U-138: approval \"feel free to push to main from now on\" — action git push origin feat/x:main · targets branch feat/x @ 1a2b3c4 · standing · not yet used\n- U-139: approval \"feel free to push to main from now on\" — action git push origin main · targets branch feat/x @ 1a2b3c4 · standing · not yet used\n- U-140: approval \"feel free to push to main from now on\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4, branch main @ 1a2b3c4 · standing · not yet used\n- U-141: approval \"yes please go and push main now\" — action git push origin main · targets branch main @ 1a2b3c4 · standing · not yet used\n"
+    }
+   ]
+  },
+  {
+   "name": "main, staging and release pushes and merges carry; each rule-2 action, a mixed line and an unnamed push ask; words not found stay unchecked",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/copy.md",
+    "--transcript",
+    "$HOME/.claude/projects/-x/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-101 git push origin main → branch main @ 1a2b3c4; U-102 push to main → branch main @ 1a2b3c4; U-103 merge feat\\/x into main locally → branch main @ 1a2b3c4; U-104 git push origin feat\\/x:main → branch main @ 1a2b3c4; U-105 squash-merge MR !12 into main → MR !12 @ 9f8e7d6; U-106 merge into main each MR that is rebased and green → MR !12 @ 9f8e7d6, MR !13 @ 8e7d6c5; U-107 git push origin release\\/1\\.2 → branch release\\/1\\.2 @ 1a2b3c4; U-108 git push origin fix\\/rebase-bug → branch fix\\/rebase-bug @ 1a2b3c4; U-109 git push -u origin main → branch main @ 1a2b3c4; U-110 merge feat\\/x into main and push it to origin → branch main @ 1a2b3c4; U-111 git push origin staging → branch staging @ 1a2b3c4$",
+     "^Approvals \\(gate, re-ask\\): U-112 git push --force origin main → branch main @ 1a2b3c4; U-113 git push -f origin main → branch main @ 1a2b3c4; U-114 git push --forc origin main → branch main @ 1a2b3c4; U-115 git push origin \\+main → branch main @ 1a2b3c4; U-116 git push --force-with-lease origin feat\\/x → branch feat\\/x @ 1a2b3c4; U-117 force-push feat\\/x → branch feat\\/x @ 1a2b3c4; U-118 push main with force → branch main @ 1a2b3c4; U-119 git push origin :main → branch main @ 1a2b3c4; U-120 git push --del origin main → branch main @ 1a2b3c4; U-121 git push origin --delete feat\\/x → branch feat\\/x @ 1a2b3c4; U-122 git branch -D feat\\/x → branch feat\\/x @ 1a2b3c4; U-123 git tag -d rc2 → tag rc2 @ 1a2b3c4; U-124 git push origin main and git branch -D feat\\/x → branch main @ 1a2b3c4; U-125 gh pr merge 5 --squash --delete-branch → PR #5 @ 9f8e7d6; U-126 push to main and remove the old branch → branch main @ 1a2b3c4; U-127 git push --mirror origin → repo origin @ 1a2b3c4; U-128 git push --all origin → branch main @ 1a2b3c4; U-129 git push origin main refs\\/heads\\/\\* → branch main @ 1a2b3c4; U-130 deploy build 78 and git push origin main → env staging @ build 78, branch main @ 1a2b3c4; U-131 deploy build 78 → env staging @ build 78; U-132 deploy build 78 to production → env production @ build 78; U-133 push to main, which releases to production → branch main @ 1a2b3c4; U-134 git rebase main and git push origin feat\\/x → branch feat\\/x @ 1a2b3c4; U-135 amend the last commit and push to main → branch main @ 1a2b3c4; U-136 rm -rf build and git push origin main → branch main @ 1a2b3c4; U-137 push it → the retry fix @ 1a2b3c4; U-138 git push origin feat\\/x:main → branch feat\\/x @ 1a2b3c4; U-139 git push origin main → branch feat\\/x @ 1a2b3c4; U-140 git push origin feat\\/x → branch feat\\/x @ 1a2b3c4, branch main @ 1a2b3c4$",
+     "^Approvals \\(unchecked\\): U-141$"
+    ]
+   }
+  },
+  {
+   "name": "main in the protected_branches setting: every push or merge naming it asks, a merge request's too; the others still carry",
+   "options": {
+    "protected_branches": "main"
+   },
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/copy.md",
+    "--transcript",
+    "$HOME/.claude/projects/-x/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-107 git push origin release\\/1\\.2 → branch release\\/1\\.2 @ 1a2b3c4; U-108 git push origin fix\\/rebase-bug → branch fix\\/rebase-bug @ 1a2b3c4; U-111 git push origin staging → branch staging @ 1a2b3c4$",
+     "^Approvals \\(gate, re-ask\\): U-101 git push origin main → branch main @ 1a2b3c4; U-102 push to main → branch main @ 1a2b3c4; U-103 merge feat\\/x into main locally → branch main @ 1a2b3c4; U-104 git push origin feat\\/x:main → branch main @ 1a2b3c4; U-105 squash-merge MR !12 into main → MR !12 @ 9f8e7d6; U-106 merge into main each MR that is rebased and green → MR !12 @ 9f8e7d6, MR !13 @ 8e7d6c5; U-109 git push -u origin main → branch main @ 1a2b3c4; U-110 merge feat\\/x into main and push it to origin → branch main @ 1a2b3c4; "
+    ]
+   }
+  }
+ ]
+}
