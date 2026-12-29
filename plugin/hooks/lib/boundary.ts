@@ -121,17 +121,19 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   const quiet = t.reason === 'answer' && s.auto.bare === 'auto' && s.auto.led !== s.turnId
   // A message of the person's joined the turn: what it was promised holds only if it names more work by itself.
   const closes = t.reason === 'answer' && !quiet && namesWork(t.answer)
+  const joined = s.auto.led !== undefined && s.auto.led === s.turnId
   // So is a person's own turn that made no tool call, an answer to a question or to "stop": it cut no work off. And one they ended with Esc.
   if (closes) {
     s.auto.led = undefined
     // It counts more than a question in the same text (not than a dialog left unanswered), and than an older summary.
     s.auto.asks = s.askOpen > 0 || s.askedThisTurn
     s.auto.asksHead = false
-    if (s.auto.lane !== undefined) s.auto.lane = { finished: false, free: true }
+    if (s.auto.lane !== undefined) s.auto.lane = { finished: false, free: !s.auto.asks || s.auto.lane.free }
   } else if (quiet || s.auto.bare === 'person' || t.reason === 'aborted') s.auto.led = s.turnId ?? ''
   s.auto.bare = undefined
   if (s.auto.led !== undefined) s.resumeAfter = false
-  const idleCont = s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS
+  // (What the person asked for in it and it names as work is no idle continue's.)
+  const idleCont = s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS && !(joined && closes)
   s.auto.turn = undefined
   // The idle episode starts at a human-origin turn's end; the timer is (re)armed at every
   // main turn end, whatever its origin.
@@ -170,6 +172,8 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   }
   // A message in the turn may have ended the pause it was told of, or the hour has room again: it is no last cycle then.
   if (nudged !== null) nudged = await lastCycleOf(d, sid)
+  // A handoff turn they wrote into cut work off all the same: that goes on also when no compaction follows.
+  if (closes && ht?.interjected === true && ht.reason !== 'idle') s.resumeAfter = true
   // Told that the plugin goes on with the work (the nudge of a cycle that is not the last one).
   const told = s.resumeAfter && nudged === null
   const next = await turnEnds(d, sid, t, { nudged, told, idleCont, ownCompactTurn })
@@ -237,6 +241,8 @@ async function turnEnds(d: Deps, sid: string, t: TurnEnd, { nudged, told, idleCo
     return 'none'
   }
   await thrashCheck(d, sid, tokens >= eff.target)
+  // A pause that begins here takes over what the turn leaves (`tellDone` came before it).
+  await tellOpen(d, true)
   // A thrash halt found just now outranks the cap or continue-off the nudge saw.
   const last = nudged === null ? null : haltWins(d, nudged)
   let exemptHalt = false
