@@ -255,8 +255,9 @@ export class Sim {
         read: (f: string) => ask('fs.read', () => {
           const auto = /\/([^/]+)\/auto\.json$/.exec(f)
           if (auto && this.readFails) throw new Error('unreadable')
-          if (auto) this.hears_(load, auto[1] ?? '', this.seq)
           const t = w.files.get(f)
+          // (A cut one says nothing.)
+          if (auto && t?.trimEnd().endsWith('}')) this.hears_(load, auto[1] ?? '', this.seq)
           if (t === undefined) throw new Error('missing')
           return t
         }),
@@ -414,7 +415,7 @@ export class Sim {
       if (x.p !== p && left && this.acts.some(y => y.p === p && y.sid === sid && y.how !== 'opening' && (y.told ?? 0) > (left.told ?? Infinity))) continue
       // Opening the session and an answer in this process only bring the work here.
       if (x.p === p && brings(x)) continue
-      if (x.p === p ? x.seq > end : x.told !== undefined && x.seq > start && x.told < yes) this.fail(`${what} after ${x.p.name}'s ${x.how}`)
+      if (x.p === p ? x.seq > end : x.told !== undefined && x.seq > (x.p === from ? end : start) && x.told < yes) this.fail(`${what} after ${x.p.name}'s ${x.how}`)
       else if (x.p !== p && x.seq > start) this.gaps++
     }
   }
