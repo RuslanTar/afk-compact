@@ -2151,6 +2151,92 @@ test('a message that a hook refuses joins a nudged turn: the continue does not t
   expect([s.conts().map(x => x.text.includes(WROTE)), s.broken]).toEqual([[false], []])
 })
 
+for (const [what, summary, conts] of [['waits for the person', BLOCKED, 0], ['has a free step', WORK, 1]] as const) {
+  test(`Claude Code compacts in a nudged turn and its summary ${what}; then a question runs out of time, and the turn ends on the block: ${conts} continue`, async () => {
+    const s = sim()
+    const a = await nudged(s)
+    s.w.resumeHere = summary
+    void s.native(a)
+    await s.settle()
+    s.ask_(a, 'question')
+    await s.settle()
+    a.asks?.(false)
+    await s.settle()
+    void s.endTurn(a, CLOSING, 60000)
+    await works(s, a, 24 * HOUR)
+    expect([s.conts().length, s.op(), s.broken]).toEqual([conts, null, []])
+  })
+}
+
+/** Its next full turn is the second one in a row: the session pauses for a loop. */
+async function looping(s: Sim): Promise<Proc> {
+  const a = await one(s)
+  s.w.setAuto({ refills: [{ turns: 1, refilled: 1 }, { turns: 0, refilled: null }] })
+  return a
+}
+
+for (const n of [1, 3]) {
+  test(`a message joins the turn of the resume after a loop, which makes ${n} tool calls and ends full on the block: the work goes on; without the message it does not`, async () => {
+    for (const joined of [true, false]) {
+      const s = sim()
+      const a = await looping(s)
+      await turn(s, a, 610000, 'task-notification')
+      expect(s.rec().halt?.reason).toBe('thrash')
+      await s.advance(17 * MIN)
+      expect(s.conts().map(x => x.kind)).toEqual(['resume'])
+      await calls(s, a, n)
+      if (joined) await joins(s, a, 'also check the logs')
+      void s.endTurn(a, CLOSING, 615000)
+      await works(s, a, 24 * HOUR)
+      expect([joined, s.conts().length > 1, s.broken]).toEqual([joined, joined, []])
+    }
+  })
+}
+
+for (const [what, native] of [['the compaction after it fails', false], ['Claude Code compacts in it', true]] as const) {
+  test(`a message joins the handoff turn before a compaction, which ends on the block, and ${what}: one continue`, async () => {
+    const s = sim({})
+    const a = await one(s)
+    await turn(s, a)
+    await s.advance(5000)
+    expect(s.sends.map(x => x.kind)).toEqual(['handoff'])
+    await joins(s, a, 'also look at the log')
+    await calls(s, a, 2)
+    if (native) void s.native(a)
+    else s.w.compactMode = 'reject'
+    await s.settle()
+    void s.endTurn(a, CLOSING, native ? 60000 : 410000)
+    await works(s, a, 24 * HOUR)
+    expect([s.conts().length, s.op(), s.broken]).toEqual([1, null, []])
+  })
+}
+
+test('a message joins an idle handoff turn, which ends on the block: it was told of no more work, so no continue comes, as after any turn of theirs', async () => {
+  const s = sim()
+  const a = await idles(s, p => turn(s, p, 260000))
+  await joins(s, a, 'also look at the log')
+  await calls(s, a, 2)
+  void s.endTurn(a, CLOSING, 100000)
+  await works(s, a, 12 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
+})
+
+test('a question runs out of time in the turn that starts a pause for a loop: the pause does not resume over it, though the turn ends on the block', async () => {
+  const s = sim()
+  const a = await looping(s)
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  s.ask_(a, 'question')
+  await s.settle()
+  a.asks?.(false)
+  await s.settle()
+  void s.endTurn(a, CLOSING, 410000)
+  await s.settle()
+  expect([s.rec().halt?.reason, s.op()?.left]).toEqual(['thrash', 'asks-user'])
+  await works(s, a, 24 * HOUR)
+  expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
+})
+
 // ---- whose turn it is, and whose timer
 
 test('the plugin reloads in B while a person\'s prompt waits there: nothing goes out in A over its turn', async () => {
