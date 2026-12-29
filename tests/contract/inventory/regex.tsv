@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 3079
+#   S1 lines with =~, !~ or qr: 3110
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 3079
+# Rows: 3110
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/auto.pl:14	-	3	qr ; qr ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	qr/message|esc|clear|exit/ ; qr/continue|resume|digest|handoff/ ; qr/2-nonok|thrash|cap/		my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 plugin/helper/cmd/auto.pl:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/continue|handoff|person|other/		my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -469,6 +469,35 @@ plugin/helper/lib/git.pm:138	measure	1	match	-	-	-	-	-	-	-	linear	-	/^HEAD/		$br
 plugin/helper/lib/git.pm:141	measure	1	match	-	-	\S	-	-	-	-	linear	-	/^(\S+)/		my $head = $h->{exit} == 0 ? ($h->{out} =~ /^(\S+)/)[0] : undef;
 plugin/helper/lib/git.pm:148	measure	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if (defined $d && $d =~ /\S/) {
 plugin/helper/lib/git.pm:152	measure	1	match	-	-	-	-	-	-	-	linear	-	m{^/}		$top = $t if defined $t && $t =~ m{^/};
+plugin/helper/lib/git.pm:173	words	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G\\\n/gc		if ($s =~ /\G\\\n/gc) { next }
+plugin/helper/lib/git.pm:174	words	1	match	gcs	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G\\(.)/gcs		elsif ($s =~ /\G\\(.)/gcs) { $cur .= $1 }
+plugin/helper/lib/git.pm:175	words	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G,lookbehind,lookahead	-	/\G(?<=[A-Za-z])'(?=[A-Za-z])/gc		elsif ($s =~ /\G(?<=[A-Za-z])'(?=[A-Za-z])/gc) { $cur .= "'" }
+plugin/helper/lib/git.pm:176	words	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G'([^']*)'/gc		elsif ($s =~ /\G'([^']*)'/gc) { $cur .= $1 }
+plugin/helper/lib/git.pm:177	words	2	match ; subst	gcs ; gr	- ; -	- ; -	\G,/gc ; -	- ; -	- ; -	- ; /r	fancy:\G ; linear	- ; -	/\G"((?:[^"\\]|\\.)*)"/gcs ; s/\\(["\\\$`])/$1/gr		elsif ($s =~ /\G"((?:[^"\\]|\\.)*)"/gcs) { $cur .= $1 =~ s/\\(["\\\$`])/$1/gr }
+plugin/helper/lib/git.pm:178	words	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G(?:[0-9]*[<>]&[0-9-]|(?:[0-9]+|&)?[<>]+[ \t]*[^\s;&|<>]+)/gc		elsif (!defined $cur && $s =~ /\G(?:[0-9]*[<>]&[0-9-]|(?:[0-9]+|&)?[<>]+[ \t]*[^\s;&|<>]+)/gc) { next }
+plugin/helper/lib/git.pm:179	words	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G[ \t\r]+/gc		elsif ($s =~ /\G[ \t\r]+/gc) { $word->() }
+plugin/helper/lib/git.pm:180	words	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G(?:&&|\|\||[;|&\n])/gc		elsif ($s =~ /\G(?:&&|\|\||[;|&\n])/gc) { $end->() }
+plugin/helper/lib/git.pm:181	words	1	match	gcs	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G(.)/gcs		elsif ($s =~ /\G(.)/gcs) { $cur .= $1 }
+plugin/helper/lib/git.pm:191	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/(?:origin|upstream|fork|github|gitlab)/		our $REMOTE = qr/(?:origin|upstream|fork|github|gitlab)/;
+plugin/helper/lib/git.pm:203	plain_push	1	match	-	-	-	-	-	-	-	dynamic	$REMOTE	/\A(?:$REMOTE|\.)\z/		return undef if @w > 2 || (@w && $w[0] !~ /\A(?:$REMOTE|\.)\z/);
+plugin/helper/lib/git.pm:204	plain_push	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:HEAD|\@)\z/		return '' if @w < 2 || $w[1] =~ /\A(?:HEAD|\@)\z/;
+plugin/helper/lib/git.pm:205	plain_push	1	match	-	-	-	-	-	-	-	linear	-	m{\A(?:[A-Za-z0-9_@][A-Za-z0-9_./~^@-]*:)?(?:refs/heads/)?([A-Za-z0-9_][A-Za-z0-9_./-]*)\z}		return undef unless $w[1] =~ m{\A(?:[A-Za-z0-9_@][A-Za-z0-9_./~^@-]*:)?(?:refs/heads/)?([A-Za-z0-9_][A-Za-z0-9_./-]*)\z};
+plugin/helper/lib/git.pm:207	plain_push	1	match	-	-	-	-	-	-	-	fancy:lookahead	-	m{refs/(?!heads/)}		return $w[1] =~ m{refs/(?!heads/)} || $to eq 'HEAD' ? undef : $to;
+plugin/helper/lib/git.pm:218	plain_pushes	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:rtk|proxy|command|time|nice|timeout|-[nk]|[0-9]+[smh]?)\z/		shift @c while @c && $c[0] =~ /\A(?:rtk|proxy|command|time|nice|timeout|-[nk]|[0-9]+[smh]?)\z/;
+plugin/helper/lib/git.pm:222	plain_pushes	1	match	gi	-	-	-	-	/i	-	linear	-	/push/gi		my $n = () = ($cmd // '') =~ /push/gi;
+plugin/helper/lib/git.pm:231	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/\A(?:no|not|never|without|don't|avoid)\z/i		my $NOT = qr/\A(?:no|not|never|without|don't|avoid)\z/i;
+plugin/helper/lib/git.pm:232	-	1	qr	is	-	-	-	\w	/i	-	linear	-	qr/\A(?:sudo|nohup|time|command|exec|env|xargs|-exec|rtk|\w+=.*|[0-9]+[smh]?|and|then|run|via|using|by|with|-|—|.*[:,])\z/is		my $BEFORE = qr/\A(?:sudo|nohup|time|command|exec|env|xargs|-exec|rtk|\w+=.*|[0-9]+[smh]?|and|then|run|via|using|by|with|-|—|.*[:,])\z/is;
+plugin/helper/lib/git.pm:236	risky	2	subst ; subst	r ; r	- ; -	- ; -	- ; -	- ; -	- ; -	/r ; /r	linear ; linear	- ; -	s/\A[`"'(\$]+//r ; s/[`"',.;)]+\z//r		my @c = map { s/\A[`"'(\$]+//r =~ s/[`"',.;)]+\z//r } @$w;
+plugin/helper/lib/git.pm:238	risky	1	dyn =~	-	?	?	?	?	?	-	dynamic	$NOT	$NOT		last if $c[$i] =~ $NOT;
+plugin/helper/lib/git.pm:239	risky	1	dyn !~	-	?	?	?	?	?	-	dynamic	$BEFORE	$BEFORE		next if $i && $w->[$i - 1] !~ $BEFORE;
+plugin/helper/lib/git.pm:242	risky	2	dyn =~ ; match	- ; i	? ; -	? ; -	? ; -	? ; -	? ; /i	- ; -	dynamic ; linear	$NOT ; -	$NOT ; /\A(?:and|then|but)\z/i		last if $x =~ $NOT || $x =~ /\A(?:and|then|but)\z/i;
+plugin/helper/lib/git.pm:245	risky	1	subst	sr	-	-	-	-	-	/r	linear	-	s{\A.*/}}sr		my $r = _risky(lc($c[$i] =~ s{\A.*/}{}sr), @a);
+plugin/helper/lib/git.pm:263	_long	1	subst	sr	-	-	-	-	-	/r	linear	-	s/=.*//sr		return scalar grep { my $x = lc($_ =~ s/=.*//sr); length $x >= $least && index($o, $x) == 0 } @$a;
+plugin/helper/lib/git.pm:272	_risky	1	match	-	-	-	-	\b	-	-	linear	-	/\A(?:pr|mr) merge\b/		return 'ref-delete' if $s =~ /\A(?:pr|mr) merge\b/
+plugin/helper/lib/git.pm:274	_risky	1	match	-	-	-	-	\b	-	-	linear	-	/\Arelease delete\b/		return 'ref-delete' if $s =~ /\Arelease delete\b/ && grep { $_ eq '--cleanup-tag' } @a;
+plugin/helper/lib/git.pm:280	_risky	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A-/ ; /\A(?:-[Cc]|--(?:git-dir|work-tree|namespace))\z/		while (@a && $a[0] =~ /\A-/) { splice @a, 0, $a[0] =~ /\A(?:-[Cc]|--(?:git-dir|work-tree|namespace))\z/ ? 2 : 1 }
+plugin/helper/lib/git.pm:282	_risky	1	match	-	-	-	-	-	-	-	linear	-	/\Afilter-(?:repo|branch)\z/		return 'history-rewrite' if $cmd =~ /\Afilter-(?:repo|branch)\z/;
+plugin/helper/lib/git.pm:292	_risky	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/		if ($x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/) { shift @a; next }
 plugin/helper/lib/gsd.pm:209	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/		my $WS = qr/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/;
 plugin/helper/lib/gsd.pm:210	-	1	qr	-	-	-	-	-	-	-	dynamic	$WS	qr{\A(?:workstreams/($WS)/)?(?:STATE\.md|ROADMAP\.md|REQUIREMENTS\.md|PROJECT\.md|HANDOFF\.json|\.continue-here[^/]*|phases/.+)\z}		my $STATE_FILE = qr{\A(?:workstreams/($WS)/)?(?:STATE\.md|ROADMAP\.md|REQUIREMENTS\.md|PROJECT\.md|HANDOFF\.json|\.continue-here[^/]*|phases/.+)\z};
 plugin/helper/lib/gsd.pm:211	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr{(?:\A|[;&|\n(`]|\$\()[ \t]*(?:(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*|env|command|exec|time)[ \t]+)*}		my $CMD_AT = qr{(?:\A|[;&|\n(`]|\$\()[ \t]*(?:(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*|env|command|exec|time)[ \t]+)*};
@@ -1748,222 +1777,225 @@ plugin/helper/lib/sidecar.pm:31	tasks_of	1	qr	-	$	-	-	-	-	-	linear	-	qr{^/[^\n]{
 plugin/helper/lib/sidecar.pm:62	write	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $st = (defined $raw && $raw =~ /\S/) ? (eval { jsonc::decode($raw) } || {}) : {};
 plugin/helper/lib/sidecar.pm:85	note_scratchpad	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	m{^/} ; /[\n\r]/		return 0 unless defined $sid_dir && defined $p && !ref $p && $p =~ m{^/} && length($p) <= 4096 && $p !~ /[\n\r]/;
 plugin/helper/lib/sidecar.pm:106	newest	1	match	-	$	-	-	\d	-	-	linear	-	/^slot-\d+\.json$/		next unless $f =~ /^slot-\d+\.json$/;
-plugin/helper/lib/skills/approvals.pm:149	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9_.\/:=,-]*[A-Za-z0-9_\/-]\z/		our $PROD_READ_WORD_RE = qr/\A[A-Za-z0-9_.\/:=,-]*[A-Za-z0-9_\/-]\z/;
-plugin/helper/lib/skills/approvals.pm:152	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:,-]*\z/		our $PROD_READ_ARG_RE = qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:,-]*\z/;
-plugin/helper/lib/skills/approvals.pm:154	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:=,-]*\z/		our $PROD_READ_VAL_RE = qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:=,-]*\z/;
-plugin/helper/lib/skills/approvals.pm:176	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9_.\/:=!#+-]+\z/		our $PROD_TARGET_WORD_RE = qr/\A[A-Za-z0-9_.\/:=!#+-]+\z/;
-plugin/helper/lib/skills/approvals.pm:181	-	1	qr	i	-	-	-	\b,\w	/i	-	linear	-	qr/\b(?:fix|change|edit|set|add|remove|enable|disable|rotate|trigger|kill|stop|start|roll[ -]?back|promote|purge|flush|clear|backfill|import|load|sync|send|run|execute|migrat\w*|release|upgrade|downg…		our $PROD_WRITE_WORDS = qr/\b(?:fix|change|edit|set|add|remove|enable|disable|rotate|trigger|kill|stop|start|roll[ -]?back|promote|purge|flush|clear|backfill|import|load|sync|send|run|execute|migrat\w*|release|upgrade|downgrade|install|uni…
-plugin/helper/lib/skills/approvals.pm:192	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/\A(?:the|branch|to|up|on|onto|into)\z/i		our $PUSH_FILLER = qr/\A(?:the|branch|to|up|on|onto|into)\z/i;
-plugin/helper/lib/skills/approvals.pm:198	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[vV]?[0-9]+(?:\.[0-9]+)*(?:[-+][0-9A-Za-z.-]+)?\z/		our $TAG_NAME = qr/\A[vV]?[0-9]+(?:\.[0-9]+)*(?:[-+][0-9A-Za-z.-]+)?\z/;
-plugin/helper/lib/skills/approvals.pm:201	-	1	qr	i	-	-	-	\b,\w	/i	-	fancy:lookbehind,lookahead	-	qr/--(?:follow-)?tags\b|\brefs\/tags\/|(?<![\w\/-])tags?(?![\w\/-])/i		our $PUSH_TAG = qr/--(?:follow-)?tags\b|\brefs\/tags\/|(?<![\w\/-])tags?(?![\w\/-])/i;
-plugin/helper/lib/skills/approvals.pm:207	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9_-]{1,64}\z/		my $NONCE_RE = qr/\A[A-Za-z0-9_-]{1,64}\z/;
-plugin/helper/lib/skills/approvals.pm:211	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bforce[- ]?push|--force\b/i		[ 'force-push', qr/\bforce[- ]?push|--force\b/i ],
-plugin/helper/lib/skills/approvals.pm:212	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bpush/i		[ 'push', qr/\bpush/i ],
-plugin/helper/lib/skills/approvals.pm:213	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\b(?:merge|pull)[- ]request|\b(?:MR|PR)s?\b|![0-9]+/		[ 'mr-write', qr/\b(?:merge|pull)[- ]request|\b(?:MR|PR)s?\b|![0-9]+/ ],
-plugin/helper/lib/skills/approvals.pm:214	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bpublish|\brelease\b/i		[ 'publish', qr/\bpublish|\brelease\b/i ],
-plugin/helper/lib/skills/approvals.pm:215	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bdeploy|\broll[- ]?out\b/i		[ 'deploy', qr/\bdeploy|\broll[- ]?out\b/i ],
-plugin/helper/lib/skills/approvals.pm:216	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bsecrets?\b|\benv(?:ironment)?[- ]var|\bconfig[- ]var/i		[ 'env-write', qr/\bsecrets?\b|\benv(?:ironment)?[- ]var|\bconfig[- ]var/i ],
-plugin/helper/lib/skills/approvals.pm:220	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bterraform|\btofu\b|\bpulumi|\bkubectl|\bhelm\b|\binfra(?:structure)?\b/i		[ 'infra-write', qr/\bterraform|\btofu\b|\bpulumi|\bkubectl|\bhelm\b|\binfra(?:structure)?\b/i ],
-plugin/helper/lib/skills/approvals.pm:221	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\brebase|\bamend|\bsquash|reset --hard/i		[ 'history-rewrite', qr/\brebase|\bamend|\bsquash|reset --hard/i ],
-plugin/helper/lib/skills/approvals.pm:222	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bdelete|\bwipe|\bdrop\b|\brm -r/i		[ 'recursive-delete', qr/\bdelete|\bwipe|\bdrop\b|\brm -r/i ],
-plugin/helper/lib/skills/approvals.pm:223	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\b(?:POST|PUT|PATCH|DELETE)\b|\bwebhook/		[ 'http-write', qr/\b(?:POST|PUT|PATCH|DELETE)\b|\bwebhook/ ],
-plugin/helper/lib/skills/approvals.pm:226	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bterraform|\btofu\b|\bpulumi|\binfra(?:structure)?\b/i		my $INFRA_OTHER_RE = qr/\bterraform|\btofu\b|\bpulumi|\binfra(?:structure)?\b/i;
-plugin/helper/lib/skills/approvals.pm:227	-	1	qr	-	-	\s	-	\b	-	-	linear	-	qr/\bU-[0-9]+:\s*approval\b/		my $LINE_RE = qr/\bU-[0-9]+:\s*approval\b/;
-plugin/helper/lib/skills/approvals.pm:229	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/·[ \t]*(?:once|standing)\b|\bnot yet used\b|\bused[ \t]+[0-9]{4}-[0-9]{2}-[0-9]{2}\b/		my $STATE_WORDS = qr/·[ \t]*(?:once|standing)\b|\bnot yet used\b|\bused[ \t]+[0-9]{4}-[0-9]{2}-[0-9]{2}\b/;
-plugin/helper/lib/skills/approvals.pm:250	-	1	qr	-	-	-	-	\b	-	-	fancy:lookahead	-	qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\((?:[^()"]|"[^"]*")*\))?[ \t]+—[ \t]+(?:action[ \t]+)?((?:(?!\bU-[0-9]+:?[ \t]+approval\b|·[ \t]+targets\b).)+?)(?:[ \t]+·[ \t]+targets[ \t]+((?:…		my $LOOSE_RE = qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\((?:[^()"]|"[^"]*")*\))?[ \t]+—[ \t]+(?:action[ \t]+)?((?:(?!\bU-[0-9]+:?[ \t]+approval\b|·[ \t]+targets\b).)+?)(?:[ \t]+·[ \t]+targets[ \t]+((?:(?!\bU-[0-9]+:?[ \t]+appr…
-plugin/helper/lib/skills/approvals.pm:251	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\bU-([0-9]+):?[ \t]+approval[ \t]+"/		my $LOOSE_ANY_RE = qr/\bU-([0-9]+):?[ \t]+approval[ \t]+"/;
-plugin/helper/lib/skills/approvals.pm:258	_names_something	1	subst	g	-	-	-	-	-	-	linear	-	s/<[^<>]*>|…|\.\.\.//g		$s =~ s/<[^<>]*>|…|\.\.\.//g;
-plugin/helper/lib/skills/approvals.pm:259	_names_something	1	match	i	-	\s	-	-	/i	-	linear	-	/\A[\s`'"*_]*action[\s`'"*_.:]*\z/i		return 0 if $s =~ /\A[\s`'"*_]*action[\s`'"*_.:]*\z/i;
-plugin/helper/lib/skills/approvals.pm:260	_names_something	1	match	-	-	-	-	\W	-	-	linear	-	/[^\W_]/		return $s =~ /[^\W_]/ ? 1 : 0;    # a word character but `_` (perl-base trims the Unicode property tables)
-plugin/helper/lib/skills/approvals.pm:271	is_approval_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$LINE_RE	$LINE_RE		sub is_approval_line { my ($l) = @_; return defined $l && $l =~ $LINE_RE ? 1 : 0 }
-plugin/helper/lib/skills/approvals.pm:278	parse_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		return undef unless defined $l && $l =~ $re;
-plugin/helper/lib/skills/approvals.pm:292	parse_context_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		return undef unless defined $l && $l =~ $re;
-plugin/helper/lib/skills/approvals.pm:295	parse_context_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$STATE_WORDS	$STATE_WORDS		return undef if "$e{action} · $e{targets_text}" =~ $STATE_WORDS;
-plugin/helper/lib/skills/approvals.pm:330	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/[\s"'`=,;()\[\]{}<>|&\\]+/		my $DENY_TOKEN_SPLIT = qr/[\s"'`=,;()\[\]{}<>|&\\]+/;
-plugin/helper/lib/skills/approvals.pm:354	-	1	qr	xs	-	-	\G	\w	-	-	fancy:\G,lookbehind,lookahead	-	qr/\G(?:↵    ( \$?\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)↵    | "(?:[^"\\]|\\.)*"↵    | '[^']*' )↵  | (?<!<)<<(?!<)(-?)[ \t]*(?:'(\w+)'|"(\w+)"|\\?(\w+))↵  | (\n)↵  | (&&|\|\||[;|&])↵  | (.)↵)/xs		my $DENY_HEREDOC_SCAN = qr/\G(?:
-plugin/helper/lib/skills/approvals.pm:364	-	1	qr	-	-	\s	-	\w	-	-	linear	-	qr{(?:[-+]\w*o\s+\w+|--?[\w-]+)}		my $DENY_SH_OPT = qr{(?:[-+]\w*o\s+\w+|--?[\w-]+)};
-plugin/helper/lib/skills/approvals.pm:367	-	1	qr	s	-	\s,\S	-	\w	-	-	dynamic	$DENY_SH_OPT	qr{(?:\A|[\s(])(?:(?:\S*/)?(?:ba|z|k|da|fi)?sh\s+(?:$DENY_SH_OPT\s+)*-\w*c\w*\s+|(?:\S*/)?ssh\s.*|eval\s+)\z}s		my $DENY_SHELL = qr{(?:\A|[\s(])(?:(?:\S*/)?(?:ba|z|k|da|fi)?sh\s+(?:$DENY_SH_OPT\s+)*-\w*c\w*\s+|(?:\S*/)?ssh\s.*|eval\s+)\z}s;
-plugin/helper/lib/skills/approvals.pm:371	-	1	qr	s	-	\s,\S	-	-	-	-	dynamic	$DENY_SH_OPT	qr{(?:\A|[\s(])(?:(?:\S*/)?(?:ba|z|k|da|fi)?sh(?:\s+$DENY_SH_OPT)*(?:\s+-[abd-z]*s[abd-z]*(?:\s+\S+)*)?|(?:\S*/)?ssh\s.*?)\s*\z}s		my $DENY_RUNNER = qr{(?:\A|[\s(])(?:(?:\S*/)?(?:ba|z|k|da|fi)?sh(?:\s+$DENY_SH_OPT)*(?:\s+-[abd-z]*s[abd-z]*(?:\s+\S+)*)?|(?:\S*/)?ssh\s.*?)\s*\z}s;
-plugin/helper/lib/skills/approvals.pm:378	_deny_mask	1	subst	ge	-	-	-	-	-	ge	linear	-	s{"((?:[^"\\]|\\.)*)"|'([^']*)'}↵        my ($d, $sq) = ($1, $2);↵        my $q = defined $d ? $d =~ s/\\(.)/$1/gsr : $sq;↵        $q =~ /\s/ ? do { push @q, $q; " \x01" . $#q . "\x01 " } : " $q ";↵ …		$text =~ s{"((?:[^"\\]|\\.)*)"|'([^']*)'}{
-plugin/helper/lib/skills/approvals.pm:380	_deny_mask	1	subst	gsr	-	-	-	-	-	/r	linear	-	s/\\(.)/$1/gsr		my $q = defined $d ? $d =~ s/\\(.)/$1/gsr : $sq;
-plugin/helper/lib/skills/approvals.pm:381	_deny_mask	1	match	-	-	\s	-	-	-	-	linear	-	/\s/		$q =~ /\s/ ? do { push @q, $q; " \x01" . $#q . "\x01 " } : " $q ";
-plugin/helper/lib/skills/approvals.pm:391	_deny_bash	1	match	gc	-	-	/gc	-	-	-	dynamic	$DENY_HEREDOC_SCAN	/$DENY_HEREDOC_SCAN/gc		while ($cmd =~ /$DENY_HEREDOC_SCAN/gc) {
-plugin/helper/lib/skills/approvals.pm:400	_deny_bash	1	subst	r	-	-	-	-	-	/r	linear	-	s/\A\t+//r		my ($k) = grep { ($dash ? $lines[$_] =~ s/\A\t+//r : $lines[$_]) eq $tag } 0 .. $#lines;
-plugin/helper/lib/skills/approvals.pm:406	_deny_bash	1	match	-	-	-	-	-	-	-	fancy:lookahead	-	/\A[^|&;]*\|(?!\|)([^|&;]*)/		my ($next) = substr($whole, $end) =~ /\A[^|&;]*\|(?!\|)([^|&;]*)/;
-plugin/helper/lib/skills/approvals.pm:407	_deny_bash	1	dyn =~	-	?	?	?	?	?	-	dynamic	$DENY_RUNNER	$DENY_RUNNER		my $runner = $pre =~ $DENY_RUNNER ? $pre
-plugin/helper/lib/skills/approvals.pm:408	_deny_bash	1	dyn =~	-	?	?	?	?	?	-	dynamic	$DENY_RUNNER	$DENY_RUNNER		: defined $next && $next =~ $DENY_RUNNER ? $next : undef;
-plugin/helper/lib/skills/approvals.pm:428	_deny_bash	1	subst	g	-	-	-	\d	-	-	linear	-	s/\x01\d+\x01/ /g		(my $bare = $p) =~ s/\x01\d+\x01/ /g;
-plugin/helper/lib/skills/approvals.pm:431	_deny_bash	1	match	g	-	-	$-[..]	\d	-	-	linear	-	/\x01(\d+)\x01/g		while ($p =~ /\x01(\d+)\x01/g) { push @marks, [ $1, substr($p, 0, $-[0]) ] }
-plugin/helper/lib/skills/approvals.pm:434	_deny_bash	1	subst	g	-	-	-	\d	-	-	linear	-	s/\x01\d+\x01/ /g		$pre =~ s/\x01\d+\x01/ /g;
-plugin/helper/lib/skills/approvals.pm:435	_deny_bash	1	dyn =~	-	?	?	?	?	?	-	dynamic	$DENY_SHELL	$DENY_SHELL		next unless $pre =~ $DENY_SHELL && _deny_outward($q[$n]);
-plugin/helper/lib/skills/approvals.pm:450	_deny_bash	1	subst	g	-	-	-	\d	-	-	linear	-	s/\x01\d+\x01/ /g		(my $w = (_deny_mask($runner))[0]) =~ s/\x01\d+\x01/ /g;
-plugin/helper/lib/skills/approvals.pm:472	_deny_outward_at	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		next unless $p =~ $re;
-plugin/helper/lib/skills/approvals.pm:479	_deny_outward_at	1	match	-	-	\S	-	-	-	-	linear	-	/(\S*)\z/		substr($p, 0, $at) =~ /(\S*)\z/;
-plugin/helper/lib/skills/approvals.pm:492	_deny_keys	1	match	-	-	-	-	-	-	-	linear	-	/\Amcp__(.+?)__(.+)\z/		if ($tool =~ /\Amcp__(.+?)__(.+)\z/) {
-plugin/helper/lib/skills/approvals.pm:494	_deny_keys	1	match	-	-	-	-	-	-	-	linear	-	/[a-z]/		$word{$w} = 1 if length($w) >= 3 && $w =~ /[a-z]/ && !$DENY_STOP{$w};
-plugin/helper/lib/skills/approvals.pm:498	_deny_keys	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$k->{re} ; $k->{re})	$k->{re} ; $k->{re})		$cls{ $k->{class} } = 1 if $tool =~ $k->{re} || ($tool eq 'Bash' && $ctext =~ $k->{re});
-plugin/helper/lib/skills/approvals.pm:500	_deny_keys	1	dyn =~	-	?	?	?	?	?	-	dynamic	$w->[1]	$w->[1]		if ($tool eq 'Bash') { for my $w (@ACTION_WORDS) { $cls{ $w->[0] } = 1 if $ctext =~ $w->[1] } }
-plugin/helper/lib/skills/approvals.pm:509	_deny_tokens	1	subst	-	-	-	-	-	-	-	linear	-	s/[.:?]+\z//		$t =~ s/[.:?]+\z//;
-plugin/helper/lib/skills/approvals.pm:510	_deny_tokens	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		next if length($t) < 3 || $t =~ /\A-/;
-plugin/helper/lib/skills/approvals.pm:513	_deny_tokens	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/[A-Za-z0-9]{2}/ ; /[0-9\/.:#!\@_-]/		next unless $t =~ /[A-Za-z0-9]{2}/ && $t =~ /[0-9\/.:#!\@_-]/;
-plugin/helper/lib/skills/approvals.pm:516	_deny_tokens	1	match	-	-	-	-	-	-	-	linear	-	m{/([^/]{3,})\z}		if ($t =~ m{/([^/]{3,})\z}) {
-plugin/helper/lib/skills/approvals.pm:518	_deny_tokens	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/[0-9.:#!\@_-]/ ; /[A-Za-z0-9]{2}/		push @tok, $base if $base =~ /[0-9.:#!\@_-]/ && $base =~ /[A-Za-z0-9]{2}/;
-plugin/helper/lib/skills/approvals.pm:521	_deny_tokens	1	match	-	-	-	-	-	-	-	linear	-	/\A[^\@\/]+\@([^\@\/]{3,})\z/		if ($t =~ /\A[^\@\/]+\@([^\@\/]{3,})\z/) {
-plugin/helper/lib/skills/approvals.pm:523	_deny_tokens	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/[0-9.:_-]/ ; /[A-Za-z0-9]{2}/		push @tok, $host if $host =~ /[0-9.:_-]/ && $host =~ /[A-Za-z0-9]{2}/;
-plugin/helper/lib/skills/approvals.pm:536	_denied	1	match	-	-	-	-	\w	-	-	fancy:lookbehind,lookahead	\Q$t	/(?<![\w.\/-])\Q$t\E(?![\w\/-]|\.\w)/		for my $t (@{ $k->{tok} }, @{ $k->{run} || [] }) { return 1 if $text =~ /(?<![\w.\/-])\Q$t\E(?![\w\/-]|\.\w)/ }
-plugin/helper/lib/skills/approvals.pm:537	_denied	1	match	-	-	-	-	-	-	-	fancy:lookbehind,lookahead	\Q$w	/(?<![a-z0-9])\Q$w\E(?![a-z0-9])/		for my $w (@{ $k->{word} }) { return 1 if $lc =~ /(?<![a-z0-9])\Q$w\E(?![a-z0-9])/ }
-plugin/helper/lib/skills/approvals.pm:541	_denied	1	dyn =~	-	?	?	?	?	?	-	dynamic	$w->[1]	$w->[1]		for my $w (@ACTION_WORDS) { $h{ $w->[0] } = 1 if $e->{action} =~ $w->[1] }
-plugin/helper/lib/skills/approvals.pm:552	_finish	1	match	-	-	-	-	\b	-	-	linear	-	/\Aused\b/		$e->{used} = $e->{state} =~ /\Aused\b/ ? 1 : 0;
-plugin/helper/lib/skills/approvals.pm:556	_finish	1	match	-	-	-	-	\b	-	-	linear	-	/\Astanding\b/		$e->{standing} = ($e->{scope} =~ /\Astanding\b/ && standing_words($e->{quote})) ? 1 : 0;
-plugin/helper/lib/skills/approvals.pm:576	_fold_words	1	subst	g	-	-	-	-	-	-	linear	-	s/\xe2\x80[\x98\x99]/'/g		(my $w = lc($q // '')) =~ s/\xe2\x80[\x98\x99]/'/g;
-plugin/helper/lib/skills/approvals.pm:577	_fold_words	1	subst	g	-	-	-	-	-	-	linear	-	s/[\x{2018}\x{2019}`]/'/g		$w =~ s/[\x{2018}\x{2019}`]/'/g;
-plugin/helper/lib/skills/approvals.pm:578	_fold_words	1	subst	ge	-	\s	-	-	-	ge	linear	-	s{(\s+)} index($1, "\n") >= 0 ? "\n" : ' ' }ge		$w =~ s{(\s+)}{ index($1, "\n") >= 0 ? "\n" : ' ' }ge;
-plugin/helper/lib/skills/approvals.pm:579	_fold_words	1	tr	-	-	-	-	-	-	-	tr	-	\n ->  		(my $one = $w) =~ tr/\n/ /;
-plugin/helper/lib/skills/approvals.pm:585	-	1	qr	-	-	-	-	-	-	-	fancy:lookbehind,lookahead	-	qr/(?<![a-z'])(?:this once|just once|only once|one time|this time|today only|only today|for now)(?![a-z'])/		my $ONCE_WORDS = qr/(?<![a-z'])(?:this once|just once|only once|one time|this time|today only|only today|for now)(?![a-z'])/;
-plugin/helper/lib/skills/approvals.pm:597	_standing_spans	1	match	g	-	-	-	-	-	-	dynamic	$re	/$re/g		while ($w =~ /$re/g) {
-plugin/helper/lib/skills/approvals.pm:604	_standing_spans	1	match	-	-	-	-	-	-	-	linear	-	/\A[^a-z'-]?without asking/		if (substr($w, $at) =~ /\A[^a-z'-]?without asking/) {
-plugin/helper/lib/skills/approvals.pm:605	_standing_spans	1	match	-	-	-	-	-	-	-	linear	-	/([^.;!?]*)\z/		my ($clause) = substr($w, 0, $at + 1) =~ /([^.;!?]*)\z/;
-plugin/helper/lib/skills/approvals.pm:606	_standing_spans	1	match	-	-	-	-	-	-	-	fancy:lookahead	-	/(?:^|[^a-z'])(?:not|don'?t|never|no)(?![a-z'])/		next if defined $clause && $clause =~ /(?:^|[^a-z'])(?:not|don'?t|never|no)(?![a-z'])/;
-plugin/helper/lib/skills/approvals.pm:609	_standing_spans	1	match	-	-	-	-	-	-	-	linear	-	/([^.;!?\n]*)\z/		my ($head) = substr($wl, 0, $at) =~ /([^.;!?\n]*)\z/;
-plugin/helper/lib/skills/approvals.pm:610	_standing_spans	1	match	-	-	-	-	-	-	-	linear	-	/\A([^.;!?\n]*)/		my ($tail) = substr($wl, $at) =~ /\A([^.;!?\n]*)/;
-plugin/helper/lib/skills/approvals.pm:611	_standing_spans	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ONCE_WORDS	$ONCE_WORDS		next if (($head // '') . ($tail // '')) =~ $ONCE_WORDS;
-plugin/helper/lib/skills/approvals.pm:623	section_lines	3	match ; match ; match	- ; - ; -	- ; - ; -	\s ; - ; \s	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; \Q$HEADING	/\A##\s/ ; /\A###/ ; /\A\Q$HEADING\E\s*\z/		if ($l =~ /\A##\s/ && $l !~ /\A###/) { $on = ($l =~ /\A\Q$HEADING\E\s*\z/) ? 1 : 0; next }
-plugin/helper/lib/skills/approvals.pm:638	-	1	qr	i	-	-	-	\w	/i	-	fancy:lookbehind,lookahead	-	qr{(?<![\w/.-])push(?![\w/.-])}i		my $PUSH_WORD = qr{(?<![\w/.-])push(?![\w/.-])}i;
-plugin/helper/lib/skills/approvals.pm:639	-	1	qr	i	-	-	-	\b,\w	/i	-	linear	-	qr/\b(?:no|not|non|never|without)[- ](?:a |any )?(?:forc\w*(?:[- ]?push\w*)?|rebas\w*|amend\w*)/i		my $NO_FORCE = qr/\b(?:no|not|non|never|without)[- ](?:a |any )?(?:forc\w*(?:[- ]?push\w*)?|rebas\w*|amend\w*)/i;
-plugin/helper/lib/skills/approvals.pm:640	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\b(?:delet(?:e|es|ing)|remov(?:e|es|ing)|drop(?:s|ping)?|prun(?:e|es|ing)|wip(?:e|es|ing))\b/i		my $DELETE_WORD = qr/\b(?:delet(?:e|es|ing)|remov(?:e|es|ing)|drop(?:s|ping)?|prun(?:e|es|ing)|wip(?:e|es|ing))\b/i;
-plugin/helper/lib/skills/approvals.pm:642	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/(?:on|in|of|at|to|from|with|for|into|by|and|or|then|after|before|once|when)\b/i		my $JOINT = qr/(?:on|in|of|at|to|from|with|for|into|by|and|or|then|after|before|once|when)\b/i;
-plugin/helper/lib/skills/approvals.pm:649	_always_ask	1	subst	gr	-	-	-	-	-	/r	dynamic	$NO_FORCE	s/$NO_FORCE//gr		my ($act, $tgt) = map { _no_branch_words($_, $cwd) =~ s/$NO_FORCE//gr } ($e->{action}, $e->{targets_text});
-plugin/helper/lib/skills/approvals.pm:652	_always_ask	1	match	-	-	\s	-	\b,\w	-	-	fancy:lookahead	-	/\brm\b.*\s(?:-[A-Za-z]*[rR][A-Za-z]*(?![\w-])|--r)/		return 'recursive-delete' if $c =~ /\brm\b.*\s(?:-[A-Za-z]*[rR][A-Za-z]*(?![\w-])|--r)/
-plugin/helper/lib/skills/approvals.pm:653	_always_ask	2	match ; match	i ; i	- ; -	- ; -	- ; -	\b ; \b,\w	/i ; /i	- ; -	linear ; linear	- ; -	/\brecursive(?:ly)?\b.*\b(?:delet|remov)/i ; /\b(?:delet|remov)\w*\b.*\brecursive(?:ly)?\b/i		|| $c =~ /\brecursive(?:ly)?\b.*\b(?:delet|remov)/i || $c =~ /\b(?:delet|remov)\w*\b.*\brecursive(?:ly)?\b/i;
-plugin/helper/lib/skills/approvals.pm:654	_always_ask	1	match	-	-	-	-	\b	-	-	linear	-	/\bfilter-(?:repo|branch)\b/		return 'history-rewrite' if $c =~ /\bfilter-(?:repo|branch)\b/;
-plugin/helper/lib/skills/approvals.pm:656	_always_ask	1	match	i	-	-	-	\b	/i	-	linear	-	/\bforce[- ]?push/i		return 'force-push' if $c =~ /\bforce[- ]?push/i;
-plugin/helper/lib/skills/approvals.pm:657	_always_ask	1	match	s	-	-	-	-	-	-	dynamic	$PUSH_WORD	/$PUSH_WORD(.*)/s		if ($c =~ /$PUSH_WORD(.*)/s) {
-plugin/helper/lib/skills/approvals.pm:661	_always_ask	1	match	i	-	\s	-	\b	/i	-	fancy:lookahead	-	/\bforc(?:e|ed|es|ing|ibly)\b(?!\s+(?:an?|the)\b)/i		return 'force-push' if $c =~ /\bforc(?:e|ed|es|ing|ibly)\b(?!\s+(?:an?|the)\b)/i;
-plugin/helper/lib/skills/approvals.pm:663	_always_ask	1	match	-	-	\S	-	-	-	-	linear	-	/\A(?:-[A-Za-z]{0,3}f[A-Za-z]{0,3}|--for.*|\+\S*[A-Za-z]\S*)\z/		return 'force-push' if $x =~ /\A(?:-[A-Za-z]{0,3}f[A-Za-z]{0,3}|--for.*|\+\S*[A-Za-z]\S*)\z/;
-plugin/helper/lib/skills/approvals.pm:664	_always_ask	1	match	-	-	\S	-	-	-	-	linear	-	/\A(?:-[A-Za-z]{0,3}d[A-Za-z]{0,3}|--de.*|--pru.*|:\S+)\z/		return 'ref-delete' if $x =~ /\A(?:-[A-Za-z]{0,3}d[A-Za-z]{0,3}|--de.*|--pru.*|:\S+)\z/;
-plugin/helper/lib/skills/approvals.pm:667	_always_ask	2	match ; match	i ; i	- ; -	- ; -	- ; -	\b ; \b	/i ; /i	- ; -	linear ; linear	- ; -	/\b(?:rebas(?:e|es|ing)|amend(?:s|ing)?)\b/i ; /\bpull\b/i		$rewrote = 1 if $c =~ /\b(?:rebas(?:e|es|ing)|amend(?:s|ing)?)\b/i && $c !~ /\bpull\b/i;
-plugin/helper/lib/skills/approvals.pm:678	_ref_delete	2	match ; match	- ; -	- ; -	\s ; \s	- ; -	\b,\w ; \b	- ; -	- ; -	fancy:lookahead ; linear	- ; -	/\bgit\b.*\b(?:branch|tag)\b.*\s(?:-[A-Za-z]*[dD][A-Za-z]*(?![\w-])|--d)/ ; /\bupdate-ref\s+-d\b/		return 1 if $c =~ /\bgit\b.*\b(?:branch|tag)\b.*\s(?:-[A-Za-z]*[dD][A-Za-z]*(?![\w-])|--d)/ || $c =~ /\bupdate-ref\s+-d\b/;
-plugin/helper/lib/skills/approvals.pm:679	_ref_delete	1	match	-	-	\s	-	\b	-	-	linear	-	/\b(?:gh|glab)\b.*(?:\bmerge\b.*\s-[A-Za-z]*d\b|\s--(?:delete|remove-source)-branch\b|\s--cleanup-tag\b|\bDELETE\b.*\brefs\/(?:heads|tags)\/)/		return 1 if $c =~ /\b(?:gh|glab)\b.*(?:\bmerge\b.*\s-[A-Za-z]*d\b|\s--(?:delete|remove-source)-branch\b|\s--cleanup-tag\b|\bDELETE\b.*\brefs\/(?:heads|tags)\/)/;
-plugin/helper/lib/skills/approvals.pm:680	_ref_delete	1	match	gs	-	-	-	-	-	-	dynamic	$DELETE_WORD	/$DELETE_WORD(.*)/gs		while ($c =~ /$DELETE_WORD(.*)/gs) {
-plugin/helper/lib/skills/approvals.pm:683	_ref_delete	2	match ; match	i ; i	- ; -	\s ; \s	- ; -	- ; -	/i ; /i	- ; -	linear ; linear	- ; -	/\A\s*(?:it|them|both|all)?[\s.!)]*\z/i ; /\A\s*(?:remote )?(?:branch(?:es)?|tags?)\s/i		return 1 if $o =~ /\A\s*(?:it|them|both|all)?[\s.!)]*\z/i && ($e->{targets_text} // '') =~ /\A\s*(?:remote )?(?:branch(?:es)?|tags?)\s/i;
-plugin/helper/lib/skills/approvals.pm:684	_ref_delete	3	subst ; split ; subst	gr ; - ; r	- ; - ; -	- ; \s ; \s	- ; - ; -	- ; - ; -	- ; - ; -	/r ; - ; /r	linear ; linear ; linear	- ; - ; -	s/\A[`'"(]+|[`'".:!?)]+\z//gr ; /\s+/ ; s/\A\s+//r		my @w = map { s/\A[`'"(]+|[`'".:!?)]+\z//gr } split /\s+/, $o =~ s/\A\s+//r;
-plugin/helper/lib/skills/approvals.pm:686	_ref_delete	1	match	-	-	-	-	-	-	-	dynamic	$JOINT	/\A$JOINT\z/		last if $w[$i] =~ /\A$JOINT\z/;
-plugin/helper/lib/skills/approvals.pm:687	_ref_delete	1	subst	-	-	-	-	-	-	-	linear	-	s/,\z//		(my $n = $w[$i]) =~ s/,\z//;
-plugin/helper/lib/skills/approvals.pm:688	_ref_delete	1	match	-	-	-	-	-	-	-	linear	-	m{/}		return 1 if $n eq 'branch/name' || ($n =~ m{/} && _branch_word($n, $cwd) && _ref_names($cwd // skills::util::cwd())->{$n});
-plugin/helper/lib/skills/approvals.pm:689	_ref_delete	1	match	i	-	-	-	-	/i	-	linear	-	/\A(?:branch(?:es)?|tags?)\z/i		if ($n =~ /\A(?:branch(?:es)?|tags?)\z/i) {
-plugin/helper/lib/skills/approvals.pm:691	_ref_delete	1	match	i	-	-	-	-	/i	-	dynamic	$JOINT	/\A$JOINT\z|\A(?:locally|too|first|now|there|here|-|—)\z/i		return 1 if !defined $next || $n ne $w[$i] || $next =~ /\A$JOINT\z|\A(?:locally|too|first|now|there|here|-|—)\z/i
-plugin/helper/lib/skills/approvals.pm:692	_ref_delete	4	match ; dyn =~ ; match ; subst	- ; - ; - ; r	- ; ? ; - ; -	- ; ? ; - ; -	- ; ? ; - ; -	- ; ? ; - ; -	- ; ? ; - ; -	- ; - ; - ; /r	linear ; dynamic ; linear ; linear	- ; $TAG_NAME ; - ; -	m{/} ; $TAG_NAME ; /\A[<]/ ; s/,\z//r		|| $next =~ m{/} || $next =~ $TAG_NAME || $next =~ /\A[<]/ || _ref_names($cwd // skills::util::cwd())->{ $next =~ s/,\z//r };
-plugin/helper/lib/skills/approvals.pm:694	_ref_delete	1	match	-	-	-	-	-	-	-	linear	-	/,\z/		last if $w[$i] =~ /,\z/;
-plugin/helper/lib/skills/approvals.pm:706	_push_unclear	1	match	s	-	-	-	-	-	-	dynamic	$PUSH_WORD	/$PUSH_WORD(.*)/s		next unless $c =~ /$PUSH_WORD(.*)/s;
-plugin/helper/lib/skills/approvals.pm:708	_push_unclear	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A[+:]|\*/ ; /\A(-+[A-Za-z0-9][^=]*)/		return 1 if $x =~ /\A[+:]|\*/ || ($x =~ /\A(-+[A-Za-z0-9][^=]*)/ && !$PUSH_OPTION{$1});
-plugin/helper/lib/skills/approvals.pm:719	_no_branch_words	1	match	-	-	-	-	-	-	-	linear	-	m{/}		return $s unless $s =~ m{/};
-plugin/helper/lib/skills/approvals.pm:721	_no_branch_words	1	subst	gex	-	-	-	-	-	ge	linear	-	s{([A-Za-z0-9_][A-Za-z0-9._/-]*/[A-Za-z0-9._/-]*[A-Za-z0-9_-])}↵        my $w = $1;↵        my $b = $w =~ s{\Arefs/(?:heads|remotes)/}{}r;↵        my $r = $b =~ s{\A[^/]+/}{}r;↵        ($names->{$b} …		$s =~ s{([A-Za-z0-9_][A-Za-z0-9._/-]*/[A-Za-z0-9._/-]*[A-Za-z0-9_-])}{
-plugin/helper/lib/skills/approvals.pm:723	_no_branch_words	1	subst	r	-	-	-	-	-	/r	linear	-	s{\Arefs/(?:heads|remotes)/}}r		my $b = $w =~ s{\Arefs/(?:heads|remotes)/}{}r;
-plugin/helper/lib/skills/approvals.pm:724	_no_branch_words	1	subst	r	-	-	-	-	-	/r	linear	-	s{\A[^/]+/}}r		my $r = $b =~ s{\A[^/]+/}{}r;
-plugin/helper/lib/skills/approvals.pm:725	_no_branch_words	1	match	-	-	-	-	-	-	-	linear	-	m{/}		($names->{$b} || ($r =~ m{/} && $names->{$r})) ? 'branch/name' : $w
-plugin/helper/lib/skills/approvals.pm:746	classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$c->{re}	$c->{re}		push @ids, $c->{class} if $text =~ $c->{re} && !$seen{ $c->{class} }++;
-plugin/helper/lib/skills/approvals.pm:748	classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$w->[1]	$w->[1]		for my $w (@ACTION_WORDS) { $word{ $w->[0] } = 1 if $e->{action} =~ $w->[1] }
-plugin/helper/lib/skills/approvals.pm:751	classes	1	dyn !~	-	?	?	?	?	?	-	dynamic	$INFRA_OTHER_RE	$INFRA_OTHER_RE		delete $word{'infra-write'} if $word{'infra-write'} && $e->{action} !~ $INFRA_OTHER_RE && _tool_read($e->{action});
-plugin/helper/lib/skills/approvals.pm:769	classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$c->{re})	$c->{re})		if ($text =~ $c->{re}) { $prod = 'write'; last }
-plugin/helper/lib/skills/approvals.pm:776	classes	1	match	i	-	-	-	\b	/i	-	linear	-	/\bmerge\b/i		my $merge = $e->{action} =~ /\bmerge\b/i && !$any{'mr-write'};
-plugin/helper/lib/skills/approvals.pm:779	classes	1	match	i	-	-	-	\b	/i	-	linear	-	/\bmerg(?:e|es|ing)\b/i		if (!defined $gate && ($any{push} || $e->{action} =~ /\bmerg(?:e|es|ing)\b/i)) {
-plugin/helper/lib/skills/approvals.pm:786	classes	1	subst	sr	-	\s	-	-	-	/r	linear	-	s/\s+@\s.*\z//sr		my $id = $t =~ s/\s+@\s.*\z//sr;
-plugin/helper/lib/skills/approvals.pm:791	classes	1	subst	-	-	-	-	-	-	-	linear	-	s/[.,;:!?)\]>\/]+\z//		$w =~ s/[.,;:!?)\]>\/]+\z//;
-plugin/helper/lib/skills/approvals.pm:792	classes	1	subst	-	-	-	-	-	-	-	linear	-	s/\A[(\[<]+//		$w =~ s/\A[(\[<]+//;
-plugin/helper/lib/skills/approvals.pm:796	classes	1	subst	r	-	-	-	-	-	/r	linear	-	s{\A\+}}r		my $b = $part[$i] =~ s{\A\+}{}r;
-plugin/helper/lib/skills/approvals.pm:797	classes	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/(?:heads|remotes)/}}		$b =~ s{\Arefs/(?:heads|remotes)/}{};
-plugin/helper/lib/skills/approvals.pm:798	classes	1	match	-	-	-	-	-	-	-	linear	-	m{\A[^/]+/(.+)\z}		for my $n ($b, ($b =~ m{\A[^/]+/(.+)\z} ? $1 : ())) {
-plugin/helper/lib/skills/approvals.pm:799	classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$pre)	$pre)		if (($pre && lc($n) =~ $pre) || $def{$n}) { $named = 1; $to->{$n} = $i ? 2 : $to->{$n} || 1 }
-plugin/helper/lib/skills/approvals.pm:807	classes	1	match	-	-	-	-	\w	-	-	fancy:lookbehind,lookahead	-	/(?<![\w-])--(?:all|branches|mirror)(?![\w-])/		$protected = 1 if $any{push} && $e->{action} =~ /(?<![\w-])--(?:all|branches|mirror)(?![\w-])/;
-plugin/helper/lib/skills/approvals.pm:828	_merge_into_named	1	match	gi	-	\s	-	\b	/i	-	linear	-	/\binto[ \t]+(?:the[ \t]+)?(?:branch[ \t]+)?[`'"]?([^\s`'",;)]+)/gi		while (($act // '') =~ /\binto[ \t]+(?:the[ \t]+)?(?:branch[ \t]+)?[`'"]?([^\s`'",;)]+)/gi) {
-plugin/helper/lib/skills/approvals.pm:829	_merge_into_named	1	subst	-	-	-	-	-	-	-	linear	-	s/[.:!?]+\z//		(my $w = $1) =~ s/[.:!?]+\z//;
-plugin/helper/lib/skills/approvals.pm:843	_push_named	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PUSH_TAG	$PUSH_TAG		return 0 if grep { ($_ // '') =~ $PUSH_TAG } @{ $e->{targets} }, $e->{action};
-plugin/helper/lib/skills/approvals.pm:845	_push_named	1	subst	sr	-	\s	-	-	-	/r	linear	-	s/\s+@\s.*\z//sr		my $id = ($t // '') =~ s/\s+@\s.*\z//sr;
-plugin/helper/lib/skills/approvals.pm:846	_push_named	1	match	gi	-	\s	-	\b	/i	-	linear	-	/\bbranch[ \t]+[`'"]?([^\s`'",;)]+)/gi		while ($id =~ /\bbranch[ \t]+[`'"]?([^\s`'",;)]+)/gi) { return 1 if _branch_word($1, $cwd) }
-plugin/helper/lib/skills/approvals.pm:851	_push_named	1	match	s	-	-	-	\b	-	-	linear	-	/\bgit\b.*?\bpush\b(.*)\z/s		next unless $seg =~ /\bgit\b.*?\bpush\b(.*)\z/s;
-plugin/helper/lib/skills/approvals.pm:853	_push_named	1	match	-	-	-	-	-	-	-	linear	-	/[\$`]/		return 0 if $rest =~ /[\$`]/;
-plugin/helper/lib/skills/approvals.pm:859	_push_named	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A-/ ; /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/		if ($x =~ /\A-/) { $take = 1 if $x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/; next }
-plugin/helper/lib/skills/approvals.pm:861	_push_named	2	split ; subst	- ; r	- ; -	- ; -	- ; -	- ; -	- ; -	- ; /r	linear ; linear	- ; -	/:/ ; s/\A\+//r		for my $side (split /:/, $x =~ s/\A\+//r) { return 1 if _branch_word($side, $cwd) }
-plugin/helper/lib/skills/approvals.pm:867	_push_named	1	match	i	-	-	-	-	/i	-	linear	-	/\A(?:force-?)?push(?:ed|es|ing)?\z/i		next unless $w[$i] =~ /\A(?:force-?)?push(?:ed|es|ing)?\z/i;
-plugin/helper/lib/skills/approvals.pm:869	_push_named	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PUSH_FILLER	$PUSH_FILLER		$j++ while $j <= $#w && $w[$j] =~ $PUSH_FILLER;
-plugin/helper/lib/skills/approvals.pm:884	_branch_word	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/(?:heads|remotes)/}}		$w =~ s{\Arefs/(?:heads|remotes)/}{};
-plugin/helper/lib/skills/approvals.pm:885	_branch_word	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	m{\A[A-Za-z0-9_][A-Za-z0-9._/-]*\z} ; m{//|[/.]\z} ; /[A-Za-z]/		return 0 unless $w =~ m{\A[A-Za-z0-9_][A-Za-z0-9._/-]*\z} && $w !~ m{//|[/.]\z} && $w =~ /[A-Za-z]/;
-plugin/helper/lib/skills/approvals.pm:886	_branch_word	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A(?:HEAD|@)(?:[~^].*)?\z/ ; /\.[A-Za-z][A-Za-z0-9]{0,5}\z/		return 0 if $w =~ /\A(?:HEAD|@)(?:[~^].*)?\z/ || $w =~ /\.[A-Za-z][A-Za-z0-9]{0,5}\z/;
-plugin/helper/lib/skills/approvals.pm:887	_branch_word	1	dyn =~	-	?	?	?	?	?	-	dynamic	$TAG_NAME	$TAG_NAME		return 0 if $BRANCH_STOP{ lc $w } || $w =~ $TAG_NAME;
-plugin/helper/lib/skills/approvals.pm:890	_branch_word	1	match	-	-	-	-	-	-	-	linear	-	m{/}		return 1 if $w =~ m{/};
-plugin/helper/lib/skills/approvals.pm:905	_ref_names	1	match	-	-	-	-	-	-	-	linear	-	m{\Arefs/heads/(.+)\z}		if ($l =~ m{\Arefs/heads/(.+)\z}) { $n{$1} = 1 }
-plugin/helper/lib/skills/approvals.pm:906	_ref_names	1	match	-	-	-	-	-	-	-	linear	-	m{\Arefs/remotes/[^/]+/(.+)\z}		elsif ($l =~ m{\Arefs/remotes/[^/]+/(.+)\z} && $1 ne 'HEAD') { $n{$1} = 1 }
-plugin/helper/lib/skills/approvals.pm:922	_prod_read	1	subst	g	-	-	-	-	-	-	linear	-	s/\A +| +\z//g		$act =~ s/\A +| +\z//g;
-plugin/helper/lib/skills/approvals.pm:923	_prod_read	1	match	s	-	-	-	-	-	-	fancy:backref	-	/\A([`"'])(.*)\1\z/s		$act = $2 if $act =~ /\A([`"'])(.*)\1\z/s;
-plugin/helper/lib/skills/approvals.pm:924	_prod_read	1	subst	g	-	-	-	-	-	-	linear	-	s/\A +| +\z//g		$act =~ s/\A +| +\z//g;
-plugin/helper/lib/skills/approvals.pm:926	_prod_read	1	dyn !~	-	?	?	?	?	?	-	dynamic	$PROD_READ_WORD_RE	$PROD_READ_WORD_RE		return 0 unless @w && !grep { $_ !~ $PROD_READ_WORD_RE || $PROD_CLAUSE_WORDS{ lc $_ } } @w;
-plugin/helper/lib/skills/approvals.pm:932	_prod_read	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ro	$ro		return 0 unless $ro && $act =~ $ro;
-plugin/helper/lib/skills/approvals.pm:938	_prod_read	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$PROD_WRITE_WORDS ; $risk_write	$PROD_WRITE_WORDS ; $risk_write		return 0 if $text =~ $PROD_WRITE_WORDS || !defined $risk_write || $text =~ $risk_write;
-plugin/helper/lib/skills/approvals.pm:950	_tool_read	1	subst	g	-	-	-	-	-	-	linear	-	s/\A +| +\z//g		$act =~ s/\A +| +\z//g;
-plugin/helper/lib/skills/approvals.pm:951	_tool_read	1	match	s	-	-	-	-	-	-	fancy:backref	-	/\A([`"'])(.*)\1\z/s		$act = $2 if $act =~ /\A([`"'])(.*)\1\z/s;
-plugin/helper/lib/skills/approvals.pm:952	_tool_read	1	subst	g	-	-	-	-	-	-	linear	-	s/\A +| +\z//g		$act =~ s/\A +| +\z//g;
-plugin/helper/lib/skills/approvals.pm:954	_tool_read	1	dyn !~	-	?	?	?	?	?	-	dynamic	$PROD_READ_WORD_RE	$PROD_READ_WORD_RE		return 0 unless @w && !grep { $_ !~ $PROD_READ_WORD_RE || $PROD_CLAUSE_WORDS{ lc $_ } } @w;
-plugin/helper/lib/skills/approvals.pm:965	_read_words	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z][a-z-]*\z/		return undef unless @$w && $w->[0] =~ /\A[a-z][a-z-]*\z/;
-plugin/helper/lib/skills/approvals.pm:969	_read_words	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		if ($t !~ /\A-/) {
-plugin/helper/lib/skills/approvals.pm:970	_read_words	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PROD_READ_ARG_RE	$PROD_READ_ARG_RE		return undef unless $t =~ $PROD_READ_ARG_RE;
-plugin/helper/lib/skills/approvals.pm:974	_read_words	1	match	s	-	-	-	-	-	-	linear	-	/\A(--?[A-Za-z][A-Za-z-]*)=(.*)\z/s		my ($name, $val) = $t =~ /\A(--?[A-Za-z][A-Za-z-]*)=(.*)\z/s ? ($1, $2) : ($t, undef);
-plugin/helper/lib/skills/approvals.pm:975	_read_words	1	match	-	-	-	-	-	-	-	linear	-	/\A(-o)([a-z]+)\z/		($name, $val) = ($1, $2) if !exists $flags->{$name} && $t =~ /\A(-o)([a-z]+)\z/ && exists $flags->{$1};
-plugin/helper/lib/skills/approvals.pm:980	_read_words	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PROD_READ_VAL_RE	$PROD_READ_VAL_RE		return undef unless ref $kind ? $kind->{$val} : $val =~ $PROD_READ_VAL_RE;
-plugin/helper/lib/skills/approvals.pm:1014	_prod_targets	1	match	-	-	-	-	-	-	-	linear	-	/\Alane:[A-Za-z0-9_.\/-]+\z/		next if $t =~ /\Alane:[A-Za-z0-9_.\/-]+\z/;
-plugin/helper/lib/skills/approvals.pm:1015	_prod_targets	1	match	s	-	-	-	-	-	-	linear	-	/\A(.+?) @ (.+)\z/s		my @sides = $t =~ /\A(.+?) @ (.+)\z/s or return 0;
-plugin/helper/lib/skills/approvals.pm:1019	_prod_targets	1	dyn !~	-	?	?	?	?	?	-	dynamic	$PROD_TARGET_WORD_RE	$PROD_TARGET_WORD_RE		return 0 if grep { $_ !~ $PROD_TARGET_WORD_RE || $PROD_CLAUSE_WORDS{ lc $_ } } @w;
-plugin/helper/lib/skills/approvals.pm:1036	_default_branches	1	match	-	-	-	-	-	-	-	linear	\Q$r	m{\A\Q$r\E/(.+)\z}		push @b, $1 if defined $x && $x =~ m{\A\Q$r\E/(.+)\z};
-plugin/helper/lib/skills/approvals.pm:1070	lint	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		my $tagged = $tag_re && $l =~ $tag_re ? 1 : 0;
-plugin/helper/lib/skills/approvals.pm:1078	lint	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next unless $l =~ /\S/;
-plugin/helper/lib/skills/approvals.pm:1082	lint	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$LINE_RE ; -	$LINE_RE ; /"[^"]+"/		push @{ $r{blocking} }, [ $shape, $where ] unless $l =~ $LINE_RE && $l =~ /"[^"]+"/ && index($l, $note) >= 0;
-plugin/helper/lib/skills/approvals.pm:1096	lint	1	match	i	-	-	-	\b	/i	-	linear	-	/\bdenied\b/i		if (!$e) { push @{ $r{blocking} }, [ ($dn_ok && $l =~ /\bdenied\b/i ? 'approval-denied' : 'approval-shape'), $where ]; next }
-plugin/helper/lib/skills/approvals.pm:1101	lint	1	match	i	-	\s	-	\b	/i	-	linear	-	/·\s*denied\b/i		if ($at >= 0 && substr($l, $at) =~ /·\s*denied\b/i) { push @{ $r{blocking} }, [ 'approval-denied', $where ]; next }
-plugin/helper/lib/skills/approvals.pm:1171	lint	1	match	-	-	-	-	\b	-	-	linear	-	/\Astanding\b/		for my $e (grep { !$_->{context} && !$_->{failed} && ($_->{scope} // '') =~ /\Astanding\b/ && !standing_words($_->{quote}) } @own) {
-plugin/helper/lib/skills/approvals.pm:1225	code_sections	1	match	-	-	\s	-	-	-	-	linear	-	/\A##\s/		$end->() if $l =~ /\A##\s/;
-plugin/helper/lib/skills/approvals.pm:1228	code_sections	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if ($l !~ /\S/) { ($blank, $pc) = (1, undef); next }
-plugin/helper/lib/skills/approvals.pm:1229	code_sections	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/`{3}|~{3}/ ; m{\A[ \t]*(?:(?:[-*+]|[0-9]+[.)])[ \t]+)*(?:>|<[A-Za-z/!?])}		if ($l =~ /`{3}|~{3}/ || $l =~ m{\A[ \t]*(?:(?:[-*+]|[0-9]+[.)])[ \t]+)*(?:>|<[A-Za-z/!?])}) { $bad = 1; next }
-plugin/helper/lib/skills/approvals.pm:1236	code_sections	1	match	gc	-	\S	\G,/gc	-	-	-	fancy:\G,lookahead	-	/\G([ \t]*)([-*+]|[0-9]{1,9}[.)])([ \t]+)(?=\S)/gc		while ($l =~ /\G([ \t]*)([-*+]|[0-9]{1,9}[.)])([ \t]+)(?=\S)/gc) {
-plugin/helper/lib/skills/approvals.pm:1242	code_sections	1	match	s	-	-	-	-	-	-	linear	-	/\A([ \t]*)(?:([-*+]|[0-9]{1,9}[.)])([ \t]+|\z))?(.*)\z/s		my ($ws, $m, $sp, $rest) = $l =~ /\A([ \t]*)(?:([-*+]|[0-9]{1,9}[.)])([ \t]+|\z))?(.*)\z/s;
-plugin/helper/lib/skills/approvals.pm:1244	code_sections	1	match	-	-	-	-	-	-	-	fancy:backref	-	/\A[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*\z|\A {0,3}#{1,6}(?:[ \t]|\z)/		my $brk = $l =~ /\A[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*\z|\A {0,3}#{1,6}(?:[ \t]|\z)/;
-plugin/helper/lib/skills/approvals.pm:1245	code_sections	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A[0-9]/ ; /\A1[.)]\z/		undef $m if defined $m && !$brk && ($rest eq '' || ($m =~ /\A[0-9]/ && $m !~ /\A1[.)]\z/ && defined $pc && $w >= $pc));
-plugin/helper/lib/skills/approvals.pm:1282	move_why	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:copy|claim|pasted)\z/		return $MOVE_WHY{$why} if defined $why && $why =~ /\A(?:copy|claim|pasted)\z/;
-plugin/helper/lib/skills/approvals.pm:1283	move_why	1	match	-	-	\s	-	\b	-	-	linear	-	/\bU-[0-9]+:\s*approval\s+"(.+?)"/		my ($q) = ($l // '') =~ /\bU-[0-9]+:\s*approval\s+"(.+?)"/;
-plugin/helper/lib/skills/approvals.pm:1323	move_lines	1	match	-	-	-	-	-	-	-	linear	-	/\Aline ([0-9]+)\z/		my ($n) = $MOVE_RULES{ $it->[0] } && ($it->[1] // '') =~ /\Aline ([0-9]+)\z/ ? ($1) : ();
-plugin/helper/lib/skills/approvals.pm:1325	move_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re)	$tag_re)		if ($i >= 0 && $in->{$i} && is_approval_line($lines[$i]) && !($tag_re && $lines[$i] =~ $tag_re)) {
-plugin/helper/lib/skills/approvals.pm:1331	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A##\s/		my ($oq) = grep { $lines[$_] =~ /\A##\s/ && index($lines[$_], $OPEN_HEADING) == 0 } 0 .. $#lines;
-plugin/helper/lib/skills/approvals.pm:1340	move_lines	1	match	-	-	\s	-	\b	-	-	linear	-	/\b(U-[0-9]+):\s*approval\b/		my ($id) = $l =~ /\b(U-[0-9]+):\s*approval\b/;
-plugin/helper/lib/skills/approvals.pm:1343	move_lines	1	match	-	-	-	-	-	-	-	linear	\Q$e->{quote}	/"\Q$e->{quote}\E"( \(answer to ".+?"\))? — action /		my ($ask) = $l =~ /"\Q$e->{quote}\E"( \(answer to ".+?"\))? — action /;
-plugin/helper/lib/skills/approvals.pm:1346	move_lines	1	match	-	-	-	-	-	-	-	linear	-	/( · denied [^·]+?)(?: · given .+)?\z/		my ($dn) = $l =~ /( · denied [^·]+?)(?: · given .+)?\z/;
-plugin/helper/lib/skills/approvals.pm:1350	move_lines	1	subst	-	-	\s	-	\b	-	-	linear	-	s/\A.*?\bU-[0-9]+:\s*approval\s*//		(my $rest = $l) =~ s/\A.*?\bU-[0-9]+:\s*approval\s*//;
-plugin/helper/lib/skills/approvals.pm:1354	move_lines	1	subst	g	-	\s	-	\b	-	-	linear	-	s/\b(U-[0-9]+):(\s*approval\b)/$1$2/g		$what =~ s/\b(U-[0-9]+):(\s*approval\b)/$1$2/g;
-plugin/helper/lib/skills/approvals.pm:1364	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*(?:[-*+]\s+)?(U-[0-9]+):/		delete $to{$1} if $lines[$i] =~ /\A\s*(?:[-*+]\s+)?(U-[0-9]+):/;
-plugin/helper/lib/skills/approvals.pm:1369	move_lines	1	match	-	-	\s	-	\b	-	-	linear	-	/\b(U-[0-9]+):\s*approval\b/		for my $i (grep { $in->{$_} && !$mv{$_} } 0 .. $#lines) { $kept_id{$1} = 1 if $lines[$i] =~ /\b(U-[0-9]+):\s*approval\b/ }
-plugin/helper/lib/skills/approvals.pm:1370	move_lines	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $drop = !grep { $lines[$_] =~ /\S/ && !$mv{$_} } keys %$in;
-plugin/helper/lib/skills/approvals.pm:1377	move_lines	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$tag_re) ; -	$tag_re) ; /\(was U-[0-9]+; not carried:/		next if $in->{$i} || $mv{$i} || ($tag_re && $lines[$i] =~ $tag_re) || $lines[$i] =~ /\(was U-[0-9]+; not carried:/;
-plugin/helper/lib/skills/approvals.pm:1385	move_lines	1	subst	ge	-	-	-	\w	-	ge	fancy:lookbehind,lookahead	-	s{(?<![\w-])(?<!\.\.)(?<!–)(U-[0-9]+)(?![\w-])(?!\.\.|–)(?!\.\w)}↵                my ($id, $at) = ($1, $-[0]);↵                my $m = $to{$id};↵                if ($m && substr($orig, 0, $at) !~ /\b…		$seg[$k] =~ s{(?<![\w-])(?<!\.\.)(?<!–)(U-[0-9]+)(?![\w-])(?!\.\.|–)(?!\.\w)}{
-plugin/helper/lib/skills/approvals.pm:1388	move_lines	1	match	-	-	-	-	\b	-	-	linear	-	/\bU-[0-9]+ to \z/		if ($m && substr($orig, 0, $at) !~ /\bU-[0-9]+ to \z/) {
-plugin/helper/lib/skills/approvals.pm:1402	move_lines	1	subst	ge	-	-	-	\b	-	ge	linear	-	s{\b([Ss]ee (?:the )?)(## )?Approvals\b} my $h = $2 // ''; $both ? "$1${h}Approvals and ${h}Open questions" : "$1${h}Open questions" }ge		$pt += $seg[$k] =~ s{\b([Ss]ee (?:the )?)(## )?Approvals\b}{ my $h = $2 // ''; $both ? "$1${h}Approvals and ${h}Open questions" : "$1${h}Open questions" }ge;
-plugin/helper/lib/skills/approvals.pm:1419	move_lines	2	match ; match	- ; -	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A##\s/ ; /\A###/		$end++ while $end <= $#lines && !($lines[$end] =~ /\A##\s/ && $lines[$end] !~ /\A###/);
-plugin/helper/lib/skills/approvals.pm:1424	move_lines	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my @body_idx = grep { $sec[$_] =~ /\S/ } 0 .. $#sec;
-plugin/helper/lib/skills/approvals.pm:1425	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*none\s*\z/		if (@body_idx == 1 && $sec[ $body_idx[0] ] =~ /\A\s*none\s*\z/) {
-plugin/helper/lib/skills/approvals.pm:1430	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A[\s>|*-]*Queued:/		my ($qd) = grep { $sec[$_] =~ /\A[\s>|*-]*Queued:/ } 0 .. $#sec;
-plugin/helper/lib/skills/approvals.pm:1434	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*\|/		if ($at > 0 && $sec[ $at - 1 ] =~ /\A\s*\|/) { unshift @ins, ''; unshift @iorg, $add_org[0] }
-plugin/helper/lib/skills/approvals.pm:1451	move_lines	1	match	-	-	\s	-	-	-	-	linear	\Q$HEADING	/\A\Q$HEADING\E\s*\z/		my ($ah) = grep { $out[$_] =~ /\A\Q$HEADING\E\s*\z/ } 0 .. $#out;
-plugin/helper/lib/skills/approvals.pm:1452	move_lines	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if (defined $ah && !grep { $out[$_] =~ /\S/ } keys %$ai) {
-plugin/helper/lib/skills/approvals.pm:1531	restore_standing	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $lines[$i] =~ $tag_re;
-plugin/helper/lib/skills/approvals.pm:1592	hash_path	1	dyn =~	-	?	?	?	?	?	-	dynamic	$NONCE_RE	$NONCE_RE		return undef unless skills::ctx::valid_sid($sid) && $n =~ $NONCE_RE;
-plugin/helper/lib/skills/approvals.pm:1627	_section_entries	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $lines[$i] =~ $tag_re;
-plugin/helper/lib/skills/approvals.pm:1670	_record_of	1	subst	-	-	-	-	-	-	-	linear	\Q$ctx->{root}	s{\A\Q$ctx->{root}\E/\.sessions/}}		(my $rel = $p) =~ s{\A\Q$ctx->{root}\E/\.sessions/}{};
-plugin/helper/lib/skills/approvals.pm:1695	hashes_of	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\AU-[0-9]+\z/ ; /\A[0-9a-f]{64}\z/		$h{$id} = $x if $id =~ /\AU-[0-9]+\z/ && defined $x && !ref $x && $x =~ /\A[0-9a-f]{64}\z/;
-plugin/helper/lib/skills/approvals.pm:1726	transcript_path	1	subst	g	-	-	-	-	-	-	linear	-	s/[^A-Za-z0-9]/-/g		(my $slug = $c) =~ s/[^A-Za-z0-9]/-/g;
-plugin/helper/lib/skills/approvals.pm:1773	own_relation	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z][a-z-]{0,23}\z/		my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';
-plugin/helper/lib/skills/approvals.pm:1858	_in_store	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$r =~ s{/+\z}{};
-plugin/helper/lib/skills/approvals.pm:1871	handoff_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re)	$tag_re)		my @own_idx = grep { !($tag_re && $lines[$_] =~ $tag_re) } sort { $a <=> $b } keys %$in;
-plugin/helper/lib/skills/approvals.pm:1936	summary_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $l =~ $tag_re;
-plugin/helper/lib/skills/approvals.pm:1940	summary_lines	1	match	g	-	-	-	\b	-	-	fancy:lookahead	-	/\bU-([0-9]+):?[ \t]+approval[ \t]+"[^"]*"((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)*)/g		while ($l =~ /\bU-([0-9]+):?[ \t]+approval[ \t]+"[^"]*"((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)*)/g) {
-plugin/helper/lib/skills/approvals.pm:1942	summary_lines	1	match	-	-	-	-	\b	-	-	linear	-	/;[ \t]*context only\b/		$cxid{"U-$cn"} = 1 if $seg =~ /;[ \t]*context only\b/;
-plugin/helper/lib/skills/approvals.pm:1944	summary_lines	1	match	g	-	-	-	-	-	-	dynamic	$LOOSE_RE	/$LOOSE_RE/g		while ($l =~ /$LOOSE_RE/g) {
-plugin/helper/lib/skills/approvals.pm:1955	summary_lines	1	match	g	-	-	-	-	-	-	dynamic	$LOOSE_ANY_RE	/$LOOSE_ANY_RE/g		while ($l =~ /$LOOSE_ANY_RE/g) {
+plugin/helper/lib/skills/approvals.pm:154	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9_.\/:=,-]*[A-Za-z0-9_\/-]\z/		our $PROD_READ_WORD_RE = qr/\A[A-Za-z0-9_.\/:=,-]*[A-Za-z0-9_\/-]\z/;
+plugin/helper/lib/skills/approvals.pm:157	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:,-]*\z/		our $PROD_READ_ARG_RE = qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:,-]*\z/;
+plugin/helper/lib/skills/approvals.pm:159	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:=,-]*\z/		our $PROD_READ_VAL_RE = qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:=,-]*\z/;
+plugin/helper/lib/skills/approvals.pm:181	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9_.\/:=!#+-]+\z/		our $PROD_TARGET_WORD_RE = qr/\A[A-Za-z0-9_.\/:=!#+-]+\z/;
+plugin/helper/lib/skills/approvals.pm:186	-	1	qr	i	-	-	-	\b,\w	/i	-	linear	-	qr/\b(?:fix|change|edit|set|add|remove|enable|disable|rotate|trigger|kill|stop|start|roll[ -]?back|promote|purge|flush|clear|backfill|import|load|sync|send|run|execute|migrat\w*|release|upgrade|downg…		our $PROD_WRITE_WORDS = qr/\b(?:fix|change|edit|set|add|remove|enable|disable|rotate|trigger|kill|stop|start|roll[ -]?back|promote|purge|flush|clear|backfill|import|load|sync|send|run|execute|migrat\w*|release|upgrade|downgrade|install|uni…
+plugin/helper/lib/skills/approvals.pm:197	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/\A(?:the|branch|to|up|on|onto|into)\z/i		our $PUSH_FILLER = qr/\A(?:the|branch|to|up|on|onto|into)\z/i;
+plugin/helper/lib/skills/approvals.pm:203	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[vV]?[0-9]+(?:\.[0-9]+)*(?:[-+][0-9A-Za-z.-]+)?\z/		our $TAG_NAME = qr/\A[vV]?[0-9]+(?:\.[0-9]+)*(?:[-+][0-9A-Za-z.-]+)?\z/;
+plugin/helper/lib/skills/approvals.pm:206	-	1	qr	i	-	-	-	\b,\w	/i	-	fancy:lookbehind,lookahead	-	qr/--(?:follow-)?tags\b|\brefs\/tags\/|(?<![\w\/-])tags?(?![\w\/-])/i		our $PUSH_TAG = qr/--(?:follow-)?tags\b|\brefs\/tags\/|(?<![\w\/-])tags?(?![\w\/-])/i;
+plugin/helper/lib/skills/approvals.pm:212	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9_-]{1,64}\z/		my $NONCE_RE = qr/\A[A-Za-z0-9_-]{1,64}\z/;
+plugin/helper/lib/skills/approvals.pm:216	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bforce[- ]?push|--force\b/i		[ 'force-push', qr/\bforce[- ]?push|--force\b/i ],
+plugin/helper/lib/skills/approvals.pm:217	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bpush/i		[ 'push', qr/\bpush/i ],
+plugin/helper/lib/skills/approvals.pm:218	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\b(?:merge|pull)[- ]request|\b(?:MR|PR)s?\b|![0-9]+/		[ 'mr-write', qr/\b(?:merge|pull)[- ]request|\b(?:MR|PR)s?\b|![0-9]+/ ],
+plugin/helper/lib/skills/approvals.pm:219	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bpublish|\brelease\b/i		[ 'publish', qr/\bpublish|\brelease\b/i ],
+plugin/helper/lib/skills/approvals.pm:220	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bdeploy|\broll[- ]?out\b/i		[ 'deploy', qr/\bdeploy|\broll[- ]?out\b/i ],
+plugin/helper/lib/skills/approvals.pm:221	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bsecrets?\b|\benv(?:ironment)?[- ]var|\bconfig[- ]var/i		[ 'env-write', qr/\bsecrets?\b|\benv(?:ironment)?[- ]var|\bconfig[- ]var/i ],
+plugin/helper/lib/skills/approvals.pm:225	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bterraform|\btofu\b|\bpulumi|\bkubectl|\bhelm\b|\binfra(?:structure)?\b/i		[ 'infra-write', qr/\bterraform|\btofu\b|\bpulumi|\bkubectl|\bhelm\b|\binfra(?:structure)?\b/i ],
+plugin/helper/lib/skills/approvals.pm:226	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\brebase|\bamend|\bsquash|reset --hard/i		[ 'history-rewrite', qr/\brebase|\bamend|\bsquash|reset --hard/i ],
+plugin/helper/lib/skills/approvals.pm:227	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bdelete|\bwipe|\bdrop\b|\brm -r/i		[ 'recursive-delete', qr/\bdelete|\bwipe|\bdrop\b|\brm -r/i ],
+plugin/helper/lib/skills/approvals.pm:228	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\b(?:POST|PUT|PATCH|DELETE)\b|\bwebhook/		[ 'http-write', qr/\b(?:POST|PUT|PATCH|DELETE)\b|\bwebhook/ ],
+plugin/helper/lib/skills/approvals.pm:231	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bterraform|\btofu\b|\bpulumi|\binfra(?:structure)?\b/i		my $INFRA_OTHER_RE = qr/\bterraform|\btofu\b|\bpulumi|\binfra(?:structure)?\b/i;
+plugin/helper/lib/skills/approvals.pm:232	-	1	qr	-	-	\s	-	\b	-	-	linear	-	qr/\bU-[0-9]+:\s*approval\b/		my $LINE_RE = qr/\bU-[0-9]+:\s*approval\b/;
+plugin/helper/lib/skills/approvals.pm:234	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/·[ \t]*(?:once|standing)\b|\bnot yet used\b|\bused[ \t]+[0-9]{4}-[0-9]{2}-[0-9]{2}\b/		my $STATE_WORDS = qr/·[ \t]*(?:once|standing)\b|\bnot yet used\b|\bused[ \t]+[0-9]{4}-[0-9]{2}-[0-9]{2}\b/;
+plugin/helper/lib/skills/approvals.pm:255	-	1	qr	-	-	-	-	\b	-	-	fancy:lookahead	-	qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\((?:[^()"]|"[^"]*")*\))?[ \t]+—[ \t]+(?:action[ \t]+)?((?:(?!\bU-[0-9]+:?[ \t]+approval\b|·[ \t]+targets\b).)+?)(?:[ \t]+·[ \t]+targets[ \t]+((?:…		my $LOOSE_RE = qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\((?:[^()"]|"[^"]*")*\))?[ \t]+—[ \t]+(?:action[ \t]+)?((?:(?!\bU-[0-9]+:?[ \t]+approval\b|·[ \t]+targets\b).)+?)(?:[ \t]+·[ \t]+targets[ \t]+((?:(?!\bU-[0-9]+:?[ \t]+appr…
+plugin/helper/lib/skills/approvals.pm:256	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\bU-([0-9]+):?[ \t]+approval[ \t]+"/		my $LOOSE_ANY_RE = qr/\bU-([0-9]+):?[ \t]+approval[ \t]+"/;
+plugin/helper/lib/skills/approvals.pm:263	_names_something	1	subst	g	-	-	-	-	-	-	linear	-	s/<[^<>]*>|…|\.\.\.//g		$s =~ s/<[^<>]*>|…|\.\.\.//g;
+plugin/helper/lib/skills/approvals.pm:264	_names_something	1	match	i	-	\s	-	-	/i	-	linear	-	/\A[\s`'"*_]*action[\s`'"*_.:]*\z/i		return 0 if $s =~ /\A[\s`'"*_]*action[\s`'"*_.:]*\z/i;
+plugin/helper/lib/skills/approvals.pm:265	_names_something	1	match	-	-	-	-	\W	-	-	linear	-	/[^\W_]/		return $s =~ /[^\W_]/ ? 1 : 0;    # a word character but `_` (perl-base trims the Unicode property tables)
+plugin/helper/lib/skills/approvals.pm:276	is_approval_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$LINE_RE	$LINE_RE		sub is_approval_line { my ($l) = @_; return defined $l && $l =~ $LINE_RE ? 1 : 0 }
+plugin/helper/lib/skills/approvals.pm:283	parse_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		return undef unless defined $l && $l =~ $re;
+plugin/helper/lib/skills/approvals.pm:297	parse_context_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		return undef unless defined $l && $l =~ $re;
+plugin/helper/lib/skills/approvals.pm:300	parse_context_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$STATE_WORDS	$STATE_WORDS		return undef if "$e{action} · $e{targets_text}" =~ $STATE_WORDS;
+plugin/helper/lib/skills/approvals.pm:335	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/[\s"'`=,;()\[\]{}<>|&\\]+/		my $DENY_TOKEN_SPLIT = qr/[\s"'`=,;()\[\]{}<>|&\\]+/;
+plugin/helper/lib/skills/approvals.pm:359	-	1	qr	xs	-	-	\G	\w	-	-	fancy:\G,lookbehind,lookahead	-	qr/\G(?:↵    ( \$?\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)↵    | "(?:[^"\\]|\\.)*"↵    | '[^']*' )↵  | (?<!<)<<(?!<)(-?)[ \t]*(?:'(\w+)'|"(\w+)"|\\?(\w+))↵  | (\n)↵  | (&&|\|\||[;|&])↵  | (.)↵)/xs		my $DENY_HEREDOC_SCAN = qr/\G(?:
+plugin/helper/lib/skills/approvals.pm:369	-	1	qr	-	-	\s	-	\w	-	-	linear	-	qr{(?:[-+]\w*o\s+\w+|--?[\w-]+)}		my $DENY_SH_OPT = qr{(?:[-+]\w*o\s+\w+|--?[\w-]+)};
+plugin/helper/lib/skills/approvals.pm:372	-	1	qr	s	-	\s,\S	-	\w	-	-	dynamic	$DENY_SH_OPT	qr{(?:\A|[\s(])(?:(?:\S*/)?(?:ba|z|k|da|fi)?sh\s+(?:$DENY_SH_OPT\s+)*-\w*c\w*\s+|(?:\S*/)?ssh\s.*|eval\s+)\z}s		my $DENY_SHELL = qr{(?:\A|[\s(])(?:(?:\S*/)?(?:ba|z|k|da|fi)?sh\s+(?:$DENY_SH_OPT\s+)*-\w*c\w*\s+|(?:\S*/)?ssh\s.*|eval\s+)\z}s;
+plugin/helper/lib/skills/approvals.pm:376	-	1	qr	s	-	\s,\S	-	-	-	-	dynamic	$DENY_SH_OPT	qr{(?:\A|[\s(])(?:(?:\S*/)?(?:ba|z|k|da|fi)?sh(?:\s+$DENY_SH_OPT)*(?:\s+-[abd-z]*s[abd-z]*(?:\s+\S+)*)?|(?:\S*/)?ssh\s.*?)\s*\z}s		my $DENY_RUNNER = qr{(?:\A|[\s(])(?:(?:\S*/)?(?:ba|z|k|da|fi)?sh(?:\s+$DENY_SH_OPT)*(?:\s+-[abd-z]*s[abd-z]*(?:\s+\S+)*)?|(?:\S*/)?ssh\s.*?)\s*\z}s;
+plugin/helper/lib/skills/approvals.pm:383	_deny_mask	1	subst	ge	-	-	-	-	-	ge	linear	-	s{"((?:[^"\\]|\\.)*)"|'([^']*)'}↵        my ($d, $sq) = ($1, $2);↵        my $q = defined $d ? $d =~ s/\\(.)/$1/gsr : $sq;↵        $q =~ /\s/ ? do { push @q, $q; " \x01" . $#q . "\x01 " } : " $q ";↵ …		$text =~ s{"((?:[^"\\]|\\.)*)"|'([^']*)'}{
+plugin/helper/lib/skills/approvals.pm:385	_deny_mask	1	subst	gsr	-	-	-	-	-	/r	linear	-	s/\\(.)/$1/gsr		my $q = defined $d ? $d =~ s/\\(.)/$1/gsr : $sq;
+plugin/helper/lib/skills/approvals.pm:386	_deny_mask	1	match	-	-	\s	-	-	-	-	linear	-	/\s/		$q =~ /\s/ ? do { push @q, $q; " \x01" . $#q . "\x01 " } : " $q ";
+plugin/helper/lib/skills/approvals.pm:396	_deny_bash	1	match	gc	-	-	/gc	-	-	-	dynamic	$DENY_HEREDOC_SCAN	/$DENY_HEREDOC_SCAN/gc		while ($cmd =~ /$DENY_HEREDOC_SCAN/gc) {
+plugin/helper/lib/skills/approvals.pm:405	_deny_bash	1	subst	r	-	-	-	-	-	/r	linear	-	s/\A\t+//r		my ($k) = grep { ($dash ? $lines[$_] =~ s/\A\t+//r : $lines[$_]) eq $tag } 0 .. $#lines;
+plugin/helper/lib/skills/approvals.pm:411	_deny_bash	1	match	-	-	-	-	-	-	-	fancy:lookahead	-	/\A[^|&;]*\|(?!\|)([^|&;]*)/		my ($next) = substr($whole, $end) =~ /\A[^|&;]*\|(?!\|)([^|&;]*)/;
+plugin/helper/lib/skills/approvals.pm:412	_deny_bash	1	dyn =~	-	?	?	?	?	?	-	dynamic	$DENY_RUNNER	$DENY_RUNNER		my $runner = $pre =~ $DENY_RUNNER ? $pre
+plugin/helper/lib/skills/approvals.pm:413	_deny_bash	1	dyn =~	-	?	?	?	?	?	-	dynamic	$DENY_RUNNER	$DENY_RUNNER		: defined $next && $next =~ $DENY_RUNNER ? $next : undef;
+plugin/helper/lib/skills/approvals.pm:433	_deny_bash	1	subst	g	-	-	-	\d	-	-	linear	-	s/\x01\d+\x01/ /g		(my $bare = $p) =~ s/\x01\d+\x01/ /g;
+plugin/helper/lib/skills/approvals.pm:436	_deny_bash	1	match	g	-	-	$-[..]	\d	-	-	linear	-	/\x01(\d+)\x01/g		while ($p =~ /\x01(\d+)\x01/g) { push @marks, [ $1, substr($p, 0, $-[0]) ] }
+plugin/helper/lib/skills/approvals.pm:439	_deny_bash	1	subst	g	-	-	-	\d	-	-	linear	-	s/\x01\d+\x01/ /g		$pre =~ s/\x01\d+\x01/ /g;
+plugin/helper/lib/skills/approvals.pm:440	_deny_bash	1	dyn =~	-	?	?	?	?	?	-	dynamic	$DENY_SHELL	$DENY_SHELL		next unless $pre =~ $DENY_SHELL && _deny_outward($q[$n]);
+plugin/helper/lib/skills/approvals.pm:455	_deny_bash	1	subst	g	-	-	-	\d	-	-	linear	-	s/\x01\d+\x01/ /g		(my $w = (_deny_mask($runner))[0]) =~ s/\x01\d+\x01/ /g;
+plugin/helper/lib/skills/approvals.pm:477	_deny_outward_at	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		next unless $p =~ $re;
+plugin/helper/lib/skills/approvals.pm:484	_deny_outward_at	1	match	-	-	\S	-	-	-	-	linear	-	/(\S*)\z/		substr($p, 0, $at) =~ /(\S*)\z/;
+plugin/helper/lib/skills/approvals.pm:497	_deny_keys	1	match	-	-	-	-	-	-	-	linear	-	/\Amcp__(.+?)__(.+)\z/		if ($tool =~ /\Amcp__(.+?)__(.+)\z/) {
+plugin/helper/lib/skills/approvals.pm:499	_deny_keys	1	match	-	-	-	-	-	-	-	linear	-	/[a-z]/		$word{$w} = 1 if length($w) >= 3 && $w =~ /[a-z]/ && !$DENY_STOP{$w};
+plugin/helper/lib/skills/approvals.pm:503	_deny_keys	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$k->{re} ; $k->{re})	$k->{re} ; $k->{re})		$cls{ $k->{class} } = 1 if $tool =~ $k->{re} || ($tool eq 'Bash' && $ctext =~ $k->{re});
+plugin/helper/lib/skills/approvals.pm:505	_deny_keys	1	dyn =~	-	?	?	?	?	?	-	dynamic	$w->[1]	$w->[1]		if ($tool eq 'Bash') { for my $w (@ACTION_WORDS) { $cls{ $w->[0] } = 1 if $ctext =~ $w->[1] } }
+plugin/helper/lib/skills/approvals.pm:514	_deny_tokens	1	subst	-	-	-	-	-	-	-	linear	-	s/[.:?]+\z//		$t =~ s/[.:?]+\z//;
+plugin/helper/lib/skills/approvals.pm:515	_deny_tokens	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		next if length($t) < 3 || $t =~ /\A-/;
+plugin/helper/lib/skills/approvals.pm:518	_deny_tokens	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/[A-Za-z0-9]{2}/ ; /[0-9\/.:#!\@_-]/		next unless $t =~ /[A-Za-z0-9]{2}/ && $t =~ /[0-9\/.:#!\@_-]/;
+plugin/helper/lib/skills/approvals.pm:521	_deny_tokens	1	match	-	-	-	-	-	-	-	linear	-	m{/([^/]{3,})\z}		if ($t =~ m{/([^/]{3,})\z}) {
+plugin/helper/lib/skills/approvals.pm:523	_deny_tokens	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/[0-9.:#!\@_-]/ ; /[A-Za-z0-9]{2}/		push @tok, $base if $base =~ /[0-9.:#!\@_-]/ && $base =~ /[A-Za-z0-9]{2}/;
+plugin/helper/lib/skills/approvals.pm:526	_deny_tokens	1	match	-	-	-	-	-	-	-	linear	-	/\A[^\@\/]+\@([^\@\/]{3,})\z/		if ($t =~ /\A[^\@\/]+\@([^\@\/]{3,})\z/) {
+plugin/helper/lib/skills/approvals.pm:528	_deny_tokens	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/[0-9.:_-]/ ; /[A-Za-z0-9]{2}/		push @tok, $host if $host =~ /[0-9.:_-]/ && $host =~ /[A-Za-z0-9]{2}/;
+plugin/helper/lib/skills/approvals.pm:541	_denied	1	match	-	-	-	-	\w	-	-	fancy:lookbehind,lookahead	\Q$t	/(?<![\w.\/-])\Q$t\E(?![\w\/-]|\.\w)/		for my $t (@{ $k->{tok} }, @{ $k->{run} || [] }) { return 1 if $text =~ /(?<![\w.\/-])\Q$t\E(?![\w\/-]|\.\w)/ }
+plugin/helper/lib/skills/approvals.pm:542	_denied	1	match	-	-	-	-	-	-	-	fancy:lookbehind,lookahead	\Q$w	/(?<![a-z0-9])\Q$w\E(?![a-z0-9])/		for my $w (@{ $k->{word} }) { return 1 if $lc =~ /(?<![a-z0-9])\Q$w\E(?![a-z0-9])/ }
+plugin/helper/lib/skills/approvals.pm:546	_denied	1	dyn =~	-	?	?	?	?	?	-	dynamic	$w->[1]	$w->[1]		for my $w (@ACTION_WORDS) { $h{ $w->[0] } = 1 if $e->{action} =~ $w->[1] }
+plugin/helper/lib/skills/approvals.pm:557	_finish	1	match	-	-	-	-	\b	-	-	linear	-	/\Aused\b/		$e->{used} = $e->{state} =~ /\Aused\b/ ? 1 : 0;
+plugin/helper/lib/skills/approvals.pm:561	_finish	1	match	-	-	-	-	\b	-	-	linear	-	/\Astanding\b/		$e->{standing} = ($e->{scope} =~ /\Astanding\b/ && standing_words($e->{quote})) ? 1 : 0;
+plugin/helper/lib/skills/approvals.pm:581	_fold_words	1	subst	g	-	-	-	-	-	-	linear	-	s/\xe2\x80[\x98\x99]/'/g		(my $w = lc($q // '')) =~ s/\xe2\x80[\x98\x99]/'/g;
+plugin/helper/lib/skills/approvals.pm:582	_fold_words	1	subst	g	-	-	-	-	-	-	linear	-	s/[\x{2018}\x{2019}`]/'/g		$w =~ s/[\x{2018}\x{2019}`]/'/g;
+plugin/helper/lib/skills/approvals.pm:583	_fold_words	1	subst	ge	-	\s	-	-	-	ge	linear	-	s{(\s+)} index($1, "\n") >= 0 ? "\n" : ' ' }ge		$w =~ s{(\s+)}{ index($1, "\n") >= 0 ? "\n" : ' ' }ge;
+plugin/helper/lib/skills/approvals.pm:584	_fold_words	1	tr	-	-	-	-	-	-	-	tr	-	\n ->  		(my $one = $w) =~ tr/\n/ /;
+plugin/helper/lib/skills/approvals.pm:590	-	1	qr	-	-	-	-	-	-	-	fancy:lookbehind,lookahead	-	qr/(?<![a-z'])(?:this once|just once|only once|one time|this time|today only|only today|for now)(?![a-z'])/		my $ONCE_WORDS = qr/(?<![a-z'])(?:this once|just once|only once|one time|this time|today only|only today|for now)(?![a-z'])/;
+plugin/helper/lib/skills/approvals.pm:602	_standing_spans	1	match	g	-	-	-	-	-	-	dynamic	$re	/$re/g		while ($w =~ /$re/g) {
+plugin/helper/lib/skills/approvals.pm:609	_standing_spans	1	match	-	-	-	-	-	-	-	linear	-	/\A[^a-z'-]?without asking/		if (substr($w, $at) =~ /\A[^a-z'-]?without asking/) {
+plugin/helper/lib/skills/approvals.pm:610	_standing_spans	1	match	-	-	-	-	-	-	-	linear	-	/([^.;!?]*)\z/		my ($clause) = substr($w, 0, $at + 1) =~ /([^.;!?]*)\z/;
+plugin/helper/lib/skills/approvals.pm:611	_standing_spans	1	match	-	-	-	-	-	-	-	fancy:lookahead	-	/(?:^|[^a-z'])(?:not|don'?t|never|no)(?![a-z'])/		next if defined $clause && $clause =~ /(?:^|[^a-z'])(?:not|don'?t|never|no)(?![a-z'])/;
+plugin/helper/lib/skills/approvals.pm:614	_standing_spans	1	match	-	-	-	-	-	-	-	linear	-	/([^.;!?\n]*)\z/		my ($head) = substr($wl, 0, $at) =~ /([^.;!?\n]*)\z/;
+plugin/helper/lib/skills/approvals.pm:615	_standing_spans	1	match	-	-	-	-	-	-	-	linear	-	/\A([^.;!?\n]*)/		my ($tail) = substr($wl, $at) =~ /\A([^.;!?\n]*)/;
+plugin/helper/lib/skills/approvals.pm:616	_standing_spans	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ONCE_WORDS	$ONCE_WORDS		next if (($head // '') . ($tail // '')) =~ $ONCE_WORDS;
+plugin/helper/lib/skills/approvals.pm:628	section_lines	3	match ; match ; match	- ; - ; -	- ; - ; -	\s ; - ; \s	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; \Q$HEADING	/\A##\s/ ; /\A###/ ; /\A\Q$HEADING\E\s*\z/		if ($l =~ /\A##\s/ && $l !~ /\A###/) { $on = ($l =~ /\A\Q$HEADING\E\s*\z/) ? 1 : 0; next }
+plugin/helper/lib/skills/approvals.pm:650	classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$c->{re}	$c->{re}		push @ids, $c->{class} if $text =~ $c->{re} && !$seen{ $c->{class} }++;
+plugin/helper/lib/skills/approvals.pm:652	classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$w->[1]	$w->[1]		for my $w (@ACTION_WORDS) { $word{ $w->[0] } = 1 if $e->{action} =~ $w->[1] }
+plugin/helper/lib/skills/approvals.pm:655	classes	1	dyn !~	-	?	?	?	?	?	-	dynamic	$INFRA_OTHER_RE	$INFRA_OTHER_RE		delete $word{'infra-write'} if $word{'infra-write'} && $e->{action} !~ $INFRA_OTHER_RE && _tool_read($e->{action});
+plugin/helper/lib/skills/approvals.pm:674	classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$c->{re})	$c->{re})		if ($text =~ $c->{re}) { $prod = 'write'; last }
+plugin/helper/lib/skills/approvals.pm:681	classes	1	match	i	-	-	-	\b	/i	-	linear	-	/\bmerge\b/i		my $merge = $e->{action} =~ /\bmerge\b/i && !$any{'mr-write'};
+plugin/helper/lib/skills/approvals.pm:683	classes	1	match	i	-	-	-	\b	/i	-	linear	-	/\b(?:merg(?:e|es|ing)|land|accept|squash)\b/i		my $mr = $e->{action} =~ /\b(?:merg(?:e|es|ing)|land|accept|squash)\b/i;
+plugin/helper/lib/skills/approvals.pm:691	classes	1	subst	sr	-	\s	-	-	-	/r	linear	-	s/\s+@\s.*\z//sr		my $id = $t =~ s/\s+@\s.*\z//sr;
+plugin/helper/lib/skills/approvals.pm:695	classes	1	subst	-	-	-	-	-	-	-	linear	-	s/[.,;:!?)\]>\/]+\z//		$w =~ s/[.,;:!?)\]>\/]+\z//;
+plugin/helper/lib/skills/approvals.pm:696	classes	1	subst	-	-	-	-	-	-	-	linear	-	s/\A[(\[<]+//		$w =~ s/\A[(\[<]+//;
+plugin/helper/lib/skills/approvals.pm:699	classes	1	subst	r	-	-	-	-	-	/r	linear	-	s{\A\+}}r		my $b = $part =~ s{\A\+}{}r;
+plugin/helper/lib/skills/approvals.pm:700	classes	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/(?:heads|remotes)/}}		$b =~ s{\Arefs/(?:heads|remotes)/}{};
+plugin/helper/lib/skills/approvals.pm:701	classes	1	match	-	-	-	-	-	-	-	linear	-	m{\A[^/]+/(.+)\z}		for my $n ($b, ($b =~ m{\A[^/]+/(.+)\z} ? $1 : ())) {
+plugin/helper/lib/skills/approvals.pm:702	classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$pre)	$pre)		$shipped = 1 if ($pre && lc($n) =~ $pre) || $def{$n};
+plugin/helper/lib/skills/approvals.pm:710	classes	1	match	-	-	-	-	\w	-	-	fancy:lookbehind,lookahead	-	/(?<![\w-])--(?:all|branches|mirror)(?![\w-])/		$protected = 1 if $any{push} && $e->{action} =~ /(?<![\w-])--(?:all|branches|mirror)(?![\w-])/;
+plugin/helper/lib/skills/approvals.pm:713	classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$pre)	$pre)		my $is = sub { ($pre && lc($_[0]) =~ $pre) || $def{ $_[0] } };
+plugin/helper/lib/skills/approvals.pm:728	-	1	qr	-	-	-	-	-	-	-	linear	-	qr{[A-Za-z0-9_][A-Za-z0-9_./-]*}		my $NAME = qr{[A-Za-z0-9_][A-Za-z0-9_./-]*};
+plugin/helper/lib/skills/approvals.pm:729	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/[0-9a-f]{7,40}/		my $SHA = qr/[0-9a-f]{7,40}/;
+plugin/helper/lib/skills/approvals.pm:730	-	1	qr	-	-	-	-	-	-	-	dynamic	$NAME	qr{(?:the )?(?:branch )?(?:refs/heads/)?($NAME)(?: branch)?}		my $BRANCH = qr{(?:the )?(?:branch )?(?:refs/heads/)?($NAME)(?: branch)?};
+plugin/helper/lib/skills/approvals.pm:732	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr{(?:(?:the|its|their|all|both|each) )*(?:(?:full|final) )?(?:CI|tests?|checks?|pipelines?|suites?|gates?|reviews?|builds?)(?: (?:is|are|has|have))?(?: (?:green|pass(?:es|ed)?|done|succeed(?:s|ed)?|…		my $CHECKS = qr{(?:(?:the|its|their|all|both|each) )*(?:(?:full|final) )?(?:CI|tests?|checks?|pipelines?|suites?|gates?|reviews?|builds?)(?: (?:is|are|has|have))?(?: (?:green|pass(?:es|ed)?|done|succeed(?:s|ed)?|finish(?:es|ed)?))?}i;
+plugin/helper/lib/skills/approvals.pm:733	-	1	qr	i	-	-	-	-	/i	-	dynamic	$CHECKS	qr/(?:once|when|after) $CHECKS(?: and $CHECKS)*/i		my $WHEN = qr/(?:once|when|after) $CHECKS(?: and $CHECKS)*/i;
+plugin/helper/lib/skills/approvals.pm:734	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/(?:no|never|not|without|do not|don't)(?: an?)?(?: use)? (?:force(?:[- ]push)?|--force)/i		my $NOFORCE = qr/(?:no|never|not|without|do not|don't)(?: an?)?(?: use)? (?:force(?:[- ]push)?|--force)/i;
+plugin/helper/lib/skills/approvals.pm:735	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/(?:and )?(?:keep the|(?:do not|don't) delete the|without deleting the)(?: source)? branch/i		my $KEEP = qr/(?:and )?(?:keep the|(?:do not|don't) delete the|without deleting the)(?: source)? branch/i;
+plugin/helper/lib/skills/approvals.pm:736	-	1	qr	i	-	-	-	-	/i	-	dynamic	$WHEN,$NOFORCE,$KEEP	qr/(?:$WHEN|$NOFORCE|$KEEP|(?:as a )?(?:fast-forward|ff)(?:[ -]only)?|in (?:(?:the|that|this|train|merge|listed|given) )*order|locally|now|directly|as is|as it is)/i		my $AFTER = qr/(?:$WHEN|$NOFORCE|$KEEP|(?:as a )?(?:fast-forward|ff)(?:[ -]only)?|in (?:(?:the|that|this|train|merge|listed|given) )*order|locally|now|directly|as is|as it is)/i;
+plugin/helper/lib/skills/approvals.pm:738	-	1	qr	i	-	-	-	-	/i	-	dynamic	$SHA	qr/(?:(?:the|these|this|my|our|both|all) )*(?:(?:[0-9]+|one|two|three|four|five|last|latest|new|local|current|reviewed|approved|tested|finished|remaining) )*(?:commits?|changes?|work|fix(?:es)?|merge…		my $WORK = qr/(?:(?:the|these|this|my|our|both|all) )*(?:(?:[0-9]+|one|two|three|four|five|last|latest|new|local|current|reviewed|approved|tested|finished|remaining) )*(?:commits?|changes?|work|fix(?:es)?|merges?|results?|branch|it|them)(?…
+plugin/helper/lib/skills/approvals.pm:741	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/(?:(?:squash|ff|fast-forward)[- ])?merge|ff|fast-forward/i		my $VERB = qr/(?:(?:squash|ff|fast-forward)[- ])?merge|ff|fast-forward/i;
+plugin/helper/lib/skills/approvals.pm:742	-	1	qr	i	-	-	-	-	/i	-	dynamic	$SHA	qr/\A(?:[!#]?[0-9]+|$SHA|MRs?|PRs?|merge|pull|requests?|the|this|these|both|approved|reviewed|green|tested|train|of|and|then|branch|commits?|it|them|HEAD)\z/i		my $PART = qr/\A(?:[!#]?[0-9]+|$SHA|MRs?|PRs?|merge|pull|requests?|the|this|these|both|approved|reviewed|green|tested|train|of|and|then|branch|commits?|it|them|HEAD)\z/i;
+plugin/helper/lib/skills/approvals.pm:743	-	1	qr	-	-	-	-	-	-	-	dynamic	$SHA	qr/ (?:@ (?:(?:head|tip) )?(?:$SHA|[0-9a-f]{4,6}|[a-z]|new|head|tip|HEAD)|at (?:the|its|their) heads?(?: that pass(?:es)? review)?)/		my $STATE = qr/ (?:@ (?:(?:head|tip) )?(?:$SHA|[0-9a-f]{4,6}|[a-z]|new|head|tip|HEAD)|at (?:the|its|their) heads?(?: that pass(?:es)? review)?)/;
+plugin/helper/lib/skills/approvals.pm:759	_ordinary	2	qr ; qr	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	\Q$r ; -	qr/(?:\Q$r\E )?/ ; qr/(?:)/		defined $r && $r ne '' ? qr/(?:\Q$r\E )?/ : qr/(?:)/;
+plugin/helper/lib/skills/approvals.pm:762	_ordinary	1	subst	g	-	-	-	-	-	-	dynamic	$AFTER	s/ \($AFTER(?:, $AFTER)*\)//g		$tgt =~ s/ \($AFTER(?:, $AFTER)*\)//g;
+plugin/helper/lib/skills/approvals.pm:765	_ordinary	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	dynamic ; dynamic	$repo,$NAME,$STATE ; $NAME	/\A$repo(?:(?:MR|PR|merge request|pull request) [!#]?|[!#])[0-9]+(?: into $NAME)?$STATE?\z/ ; /\A(?:MR|PR) (?:in)?to $NAME(?: \@ new)?\z/		if ($t =~ /\A$repo(?:(?:MR|PR|merge request|pull request) [!#]?|[!#])[0-9]+(?: into $NAME)?$STATE?\z/ || $t =~ /\A(?:MR|PR) (?:in)?to $NAME(?: \@ new)?\z/) { $mr = 1 }
+plugin/helper/lib/skills/approvals.pm:766	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$repo,$git::REMOTE,$NAME,$STATE	m{\A(?:branch )?$repo(?:$git::REMOTE/)?($NAME)(?: \($git::REMOTE\))?(?: from $NAME)?$STATE?(?: \(base $NAME$STATE?\))?\z}		elsif ($t =~ m{\A(?:branch )?$repo(?:$git::REMOTE/)?($NAME)(?: \($git::REMOTE\))?(?: from $NAME)?$STATE?(?: \(base $NAME$STATE?\))?\z}) { $t{$1} = 1 }
+plugin/helper/lib/skills/approvals.pm:769	_ordinary	1	subst	-	-	-	-	-	-	-	dynamic	$AFTER	s/[,;]? \(?$AFTER\)?\z//		1 while $act =~ s/[,;]? \(?$AFTER\)?\z//;
+plugin/helper/lib/skills/approvals.pm:771	_ordinary	1	match	-	-	-	-	-	-	-	linear	-	/\Agit /		if ($act =~ /\Agit /) {
+plugin/helper/lib/skills/approvals.pm:777	_ordinary	1	qr	-	-	-	-	-	-	-	dynamic	$repo,$git::REMOTE[/ ],$BRANCH,$git::REMOTE	qr{$repo(?:$git::REMOTE[/ ])?$BRANCH(?: (?:on|at) $git::REMOTE)?}		my $into = qr{$repo(?:$git::REMOTE[/ ])?$BRANCH(?: (?:on|at) $git::REMOTE)?};
+plugin/helper/lib/skills/approvals.pm:778	_ordinary	1	subst	i	-	-	-	\b	/i	-	linear	-	s/\A(?:commit(?: it| them| the changes)?(?:,| and)(?: then)? )?push\b//i		if ($act =~ s/\A(?:commit(?: it| them| the changes)?(?:,| and)(?: then)? )?push\b//i) {
+plugin/helper/lib/skills/approvals.pm:779	_ordinary	1	subst	-	-	-	-	-	-	-	dynamic	$NAME	s/(?:,| and)(?: then)? (?:open|create) (?:an?|the)(?: draft)? (?:MR|PR|merge request|pull request)(?: (?:(?:in)?to|against|for) $NAME)?\z//		$act =~ s/(?:,| and)(?: then)? (?:open|create) (?:an?|the)(?: draft)? (?:MR|PR|merge request|pull request)(?: (?:(?:in)?to|against|for) $NAME)?\z//;
+plugin/helper/lib/skills/approvals.pm:781	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$WORK,$git::REMOTE	/\A(?: $WORK)?(?: to $git::REMOTE)?\z/		if ($act =~ /\A(?: $WORK)?(?: to $git::REMOTE)?\z/) { $to = '' }
+plugin/helper/lib/skills/approvals.pm:782	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$WORK,$SHA,$into	/\A(?: (?:$WORK|(?:commit )?$SHA))? to $into\z/		elsif ($act =~ /\A(?: (?:$WORK|(?:commit )?$SHA))? to $into\z/) { $to = $1 }
+plugin/helper/lib/skills/approvals.pm:783	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$git::REMOTE,$BRANCH	/\A (?:$git::REMOTE )?$BRANCH(?: to $git::REMOTE)?\z/		elsif ($act =~ /\A (?:$git::REMOTE )?$BRANCH(?: to $git::REMOTE)?\z/) { $to = $1 }
+plugin/helper/lib/skills/approvals.pm:784	_ordinary	3	match ; dyn !~ ; match	- ; - ; -	- ; ? ; -	- ; ? ; -	- ; ? ; -	- ; ? ; -	- ; ? ; -	- ; - ; -	dynamic ; dynamic ; dynamic	$BRANCH,$into ; $PART) ; $BRANCH,$into	/\A $BRANCH to $into\z/ ; $PART) ; /\A $BRANCH to $into\z/		elsif ($act =~ /\A $BRANCH to $into\z/ && ($1 eq 'HEAD' || $1 !~ $PART)) { ($from, $to) = ($act =~ /\A $BRANCH to $into\z/) }
+plugin/helper/lib/skills/approvals.pm:789	_ordinary	1	subst	-	-	-	-	-	-	-	dynamic	$NAME,$git::REMOTE	s/(?:,| and)(?: then)? push(?:(?: to)? (it|$NAME))?(?: to $git::REMOTE)?\z//		if ($act =~ s/(?:,| and)(?: then)? push(?:(?: to)? (it|$NAME))?(?: to $git::REMOTE)?\z//) { ($push, $p) = (1, $1) }
+plugin/helper/lib/skills/approvals.pm:790	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$VERB,$into	/\A$VERB(?: (.+?))? into $into\z/		if ($act =~ /\A$VERB(?: (.+?))? into $into\z/) { ($from, $to) = ($1, $2) }
+plugin/helper/lib/skills/approvals.pm:791	_ordinary	1	match	i	-	-	-	-	/i	-	dynamic	$BRANCH,$NAME	/\A(?:ff|fast-forward) $BRANCH(?: to ($NAME))?\z/i		elsif ($act =~ /\A(?:ff|fast-forward) $BRANCH(?: to ($NAME))?\z/i) { ($to, $from) = ($1, $2) }
+plugin/helper/lib/skills/approvals.pm:792	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$git::REMOTE	/\A(?:it|$git::REMOTE)\z/		return undef if defined $p && defined $to && $p ne $to && $p !~ /\A(?:it|$git::REMOTE)\z/;
+plugin/helper/lib/skills/approvals.pm:796	_ordinary	2	split ; subst	- ; gr	- ; -	- ; -	- ; -	- ; -	- ; -	- ; /r	linear ; fancy:lookahead	- ; -	/, | (?:->|→) | / ; s/[()]|:(?= )//gr		for my $w (split /, | (?:->|→) | /, ($from // '') =~ s/[()]|:(?= )//gr) {
+plugin/helper/lib/skills/approvals.pm:797	_ordinary	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PART	$PART		return undef unless $w =~ $PART || $t{$w} || $is->($w) || _branch_word($w, $cwd);
+plugin/helper/lib/skills/approvals.pm:810	_plain_words	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+/ /g		$s =~ s/\s+/ /g;
+plugin/helper/lib/skills/approvals.pm:811	_plain_words	1	subst	g	-	-	-	-	-	-	linear	-	s/\A | \z//g		$s =~ s/\A | \z//g;
+plugin/helper/lib/skills/approvals.pm:812	_plain_words	2	subst ; match	g ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	fancy:lookbehind,backref,lookahead ; linear	- ; -	s/(?<![^ (])([`'"])([A-Za-z0-9_!#][A-Za-z0-9_.\/!#-]*)\1(?![^ ,.)])/$2/g ; /\Agit /		$s =~ s/(?<![^ (])([`'"])([A-Za-z0-9_!#][A-Za-z0-9_.\/!#-]*)\1(?![^ ,.)])/$2/g unless $s =~ /\Agit /;
+plugin/helper/lib/skills/approvals.pm:813	_plain_words	1	subst	r	-	-	-	\w	-	/r	fancy:lookbehind	-	s/(?<=\w)[.!]\z//r		return $s =~ s/(?<=\w)[.!]\z//r;
+plugin/helper/lib/skills/approvals.pm:820	_merge_into_named	1	match	gi	-	\s	-	\b	/i	-	linear	-	/\binto[ \t]+(?:the[ \t]+)?(?:branch[ \t]+)?[`'"]?([^\s`'",;)]+)/gi		while (($act // '') =~ /\binto[ \t]+(?:the[ \t]+)?(?:branch[ \t]+)?[`'"]?([^\s`'",;)]+)/gi) {
+plugin/helper/lib/skills/approvals.pm:821	_merge_into_named	1	subst	-	-	-	-	-	-	-	linear	-	s/[.:!?]+\z//		(my $w = $1) =~ s/[.:!?]+\z//;
+plugin/helper/lib/skills/approvals.pm:835	_push_named	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PUSH_TAG	$PUSH_TAG		return 0 if grep { ($_ // '') =~ $PUSH_TAG } @{ $e->{targets} }, $e->{action};
+plugin/helper/lib/skills/approvals.pm:837	_push_named	1	subst	sr	-	\s	-	-	-	/r	linear	-	s/\s+@\s.*\z//sr		my $id = ($t // '') =~ s/\s+@\s.*\z//sr;
+plugin/helper/lib/skills/approvals.pm:838	_push_named	1	match	gi	-	\s	-	\b	/i	-	linear	-	/\bbranch[ \t]+[`'"]?([^\s`'",;)]+)/gi		while ($id =~ /\bbranch[ \t]+[`'"]?([^\s`'",;)]+)/gi) { return 1 if _branch_word($1, $cwd) }
+plugin/helper/lib/skills/approvals.pm:843	_push_named	1	match	s	-	-	-	\b	-	-	linear	-	/\bgit\b.*?\bpush\b(.*)\z/s		next unless $seg =~ /\bgit\b.*?\bpush\b(.*)\z/s;
+plugin/helper/lib/skills/approvals.pm:845	_push_named	1	match	-	-	-	-	-	-	-	linear	-	/[\$`]/		return 0 if $rest =~ /[\$`]/;
+plugin/helper/lib/skills/approvals.pm:851	_push_named	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A-/ ; /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/		if ($x =~ /\A-/) { $take = 1 if $x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/; next }
+plugin/helper/lib/skills/approvals.pm:853	_push_named	2	split ; subst	- ; r	- ; -	- ; -	- ; -	- ; -	- ; -	- ; /r	linear ; linear	- ; -	/:/ ; s/\A\+//r		for my $side (split /:/, $x =~ s/\A\+//r) { return 1 if _branch_word($side, $cwd) }
+plugin/helper/lib/skills/approvals.pm:859	_push_named	1	match	i	-	-	-	-	/i	-	linear	-	/\A(?:force-?)?push(?:ed|es|ing)?\z/i		next unless $w[$i] =~ /\A(?:force-?)?push(?:ed|es|ing)?\z/i;
+plugin/helper/lib/skills/approvals.pm:861	_push_named	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PUSH_FILLER	$PUSH_FILLER		$j++ while $j <= $#w && $w[$j] =~ $PUSH_FILLER;
+plugin/helper/lib/skills/approvals.pm:876	_branch_word	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/(?:heads|remotes)/}}		$w =~ s{\Arefs/(?:heads|remotes)/}{};
+plugin/helper/lib/skills/approvals.pm:877	_branch_word	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	m{\A[A-Za-z0-9_][A-Za-z0-9._/-]*\z} ; m{//|[/.]\z} ; /[A-Za-z]/		return 0 unless $w =~ m{\A[A-Za-z0-9_][A-Za-z0-9._/-]*\z} && $w !~ m{//|[/.]\z} && $w =~ /[A-Za-z]/;
+plugin/helper/lib/skills/approvals.pm:878	_branch_word	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A(?:HEAD|@)(?:[~^].*)?\z/ ; /\.[A-Za-z][A-Za-z0-9]{0,5}\z/		return 0 if $w =~ /\A(?:HEAD|@)(?:[~^].*)?\z/ || $w =~ /\.[A-Za-z][A-Za-z0-9]{0,5}\z/;
+plugin/helper/lib/skills/approvals.pm:879	_branch_word	1	dyn =~	-	?	?	?	?	?	-	dynamic	$TAG_NAME	$TAG_NAME		return 0 if $BRANCH_STOP{ lc $w } || $w =~ $TAG_NAME;
+plugin/helper/lib/skills/approvals.pm:882	_branch_word	1	match	-	-	-	-	-	-	-	linear	-	m{/}		return 1 if $w =~ m{/};
+plugin/helper/lib/skills/approvals.pm:897	_ref_names	1	match	-	-	-	-	-	-	-	linear	-	m{\Arefs/heads/(.+)\z}		if ($l =~ m{\Arefs/heads/(.+)\z}) { $n{$1} = 1 }
+plugin/helper/lib/skills/approvals.pm:898	_ref_names	1	match	-	-	-	-	-	-	-	linear	-	m{\Arefs/remotes/[^/]+/(.+)\z}		elsif ($l =~ m{\Arefs/remotes/[^/]+/(.+)\z} && $1 ne 'HEAD') { $n{$1} = 1 }
+plugin/helper/lib/skills/approvals.pm:914	_prod_read	1	subst	g	-	-	-	-	-	-	linear	-	s/\A +| +\z//g		$act =~ s/\A +| +\z//g;
+plugin/helper/lib/skills/approvals.pm:915	_prod_read	1	match	s	-	-	-	-	-	-	fancy:backref	-	/\A([`"'])(.*)\1\z/s		$act = $2 if $act =~ /\A([`"'])(.*)\1\z/s;
+plugin/helper/lib/skills/approvals.pm:916	_prod_read	1	subst	g	-	-	-	-	-	-	linear	-	s/\A +| +\z//g		$act =~ s/\A +| +\z//g;
+plugin/helper/lib/skills/approvals.pm:918	_prod_read	1	dyn !~	-	?	?	?	?	?	-	dynamic	$PROD_READ_WORD_RE	$PROD_READ_WORD_RE		return 0 unless @w && !grep { $_ !~ $PROD_READ_WORD_RE || $PROD_CLAUSE_WORDS{ lc $_ } } @w;
+plugin/helper/lib/skills/approvals.pm:924	_prod_read	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ro	$ro		return 0 unless $ro && $act =~ $ro;
+plugin/helper/lib/skills/approvals.pm:930	_prod_read	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$PROD_WRITE_WORDS ; $risk_write	$PROD_WRITE_WORDS ; $risk_write		return 0 if $text =~ $PROD_WRITE_WORDS || !defined $risk_write || $text =~ $risk_write;
+plugin/helper/lib/skills/approvals.pm:942	_tool_read	1	subst	g	-	-	-	-	-	-	linear	-	s/\A +| +\z//g		$act =~ s/\A +| +\z//g;
+plugin/helper/lib/skills/approvals.pm:943	_tool_read	1	match	s	-	-	-	-	-	-	fancy:backref	-	/\A([`"'])(.*)\1\z/s		$act = $2 if $act =~ /\A([`"'])(.*)\1\z/s;
+plugin/helper/lib/skills/approvals.pm:944	_tool_read	1	subst	g	-	-	-	-	-	-	linear	-	s/\A +| +\z//g		$act =~ s/\A +| +\z//g;
+plugin/helper/lib/skills/approvals.pm:946	_tool_read	1	dyn !~	-	?	?	?	?	?	-	dynamic	$PROD_READ_WORD_RE	$PROD_READ_WORD_RE		return 0 unless @w && !grep { $_ !~ $PROD_READ_WORD_RE || $PROD_CLAUSE_WORDS{ lc $_ } } @w;
+plugin/helper/lib/skills/approvals.pm:957	_read_words	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z][a-z-]*\z/		return undef unless @$w && $w->[0] =~ /\A[a-z][a-z-]*\z/;
+plugin/helper/lib/skills/approvals.pm:961	_read_words	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		if ($t !~ /\A-/) {
+plugin/helper/lib/skills/approvals.pm:962	_read_words	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PROD_READ_ARG_RE	$PROD_READ_ARG_RE		return undef unless $t =~ $PROD_READ_ARG_RE;
+plugin/helper/lib/skills/approvals.pm:966	_read_words	1	match	s	-	-	-	-	-	-	linear	-	/\A(--?[A-Za-z][A-Za-z-]*)=(.*)\z/s		my ($name, $val) = $t =~ /\A(--?[A-Za-z][A-Za-z-]*)=(.*)\z/s ? ($1, $2) : ($t, undef);
+plugin/helper/lib/skills/approvals.pm:967	_read_words	1	match	-	-	-	-	-	-	-	linear	-	/\A(-o)([a-z]+)\z/		($name, $val) = ($1, $2) if !exists $flags->{$name} && $t =~ /\A(-o)([a-z]+)\z/ && exists $flags->{$1};
+plugin/helper/lib/skills/approvals.pm:972	_read_words	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PROD_READ_VAL_RE	$PROD_READ_VAL_RE		return undef unless ref $kind ? $kind->{$val} : $val =~ $PROD_READ_VAL_RE;
+plugin/helper/lib/skills/approvals.pm:1006	_prod_targets	1	match	-	-	-	-	-	-	-	linear	-	/\Alane:[A-Za-z0-9_.\/-]+\z/		next if $t =~ /\Alane:[A-Za-z0-9_.\/-]+\z/;
+plugin/helper/lib/skills/approvals.pm:1007	_prod_targets	1	match	s	-	-	-	-	-	-	linear	-	/\A(.+?) @ (.+)\z/s		my @sides = $t =~ /\A(.+?) @ (.+)\z/s or return 0;
+plugin/helper/lib/skills/approvals.pm:1011	_prod_targets	1	dyn !~	-	?	?	?	?	?	-	dynamic	$PROD_TARGET_WORD_RE	$PROD_TARGET_WORD_RE		return 0 if grep { $_ !~ $PROD_TARGET_WORD_RE || $PROD_CLAUSE_WORDS{ lc $_ } } @w;
+plugin/helper/lib/skills/approvals.pm:1028	_default_branches	1	match	-	-	-	-	-	-	-	linear	\Q$r	m{\A\Q$r\E/(.+)\z}		push @b, $1 if defined $x && $x =~ m{\A\Q$r\E/(.+)\z};
+plugin/helper/lib/skills/approvals.pm:1062	lint	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		my $tagged = $tag_re && $l =~ $tag_re ? 1 : 0;
+plugin/helper/lib/skills/approvals.pm:1070	lint	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next unless $l =~ /\S/;
+plugin/helper/lib/skills/approvals.pm:1074	lint	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$LINE_RE ; -	$LINE_RE ; /"[^"]+"/		push @{ $r{blocking} }, [ $shape, $where ] unless $l =~ $LINE_RE && $l =~ /"[^"]+"/ && index($l, $note) >= 0;
+plugin/helper/lib/skills/approvals.pm:1088	lint	1	match	i	-	-	-	\b	/i	-	linear	-	/\bdenied\b/i		if (!$e) { push @{ $r{blocking} }, [ ($dn_ok && $l =~ /\bdenied\b/i ? 'approval-denied' : 'approval-shape'), $where ]; next }
+plugin/helper/lib/skills/approvals.pm:1093	lint	1	match	i	-	\s	-	\b	/i	-	linear	-	/·\s*denied\b/i		if ($at >= 0 && substr($l, $at) =~ /·\s*denied\b/i) { push @{ $r{blocking} }, [ 'approval-denied', $where ]; next }
+plugin/helper/lib/skills/approvals.pm:1163	lint	1	match	-	-	-	-	\b	-	-	linear	-	/\Astanding\b/		for my $e (grep { !$_->{context} && !$_->{failed} && ($_->{scope} // '') =~ /\Astanding\b/ && !standing_words($_->{quote}) } @own) {
+plugin/helper/lib/skills/approvals.pm:1217	code_sections	1	match	-	-	\s	-	-	-	-	linear	-	/\A##\s/		$end->() if $l =~ /\A##\s/;
+plugin/helper/lib/skills/approvals.pm:1220	code_sections	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if ($l !~ /\S/) { ($blank, $pc) = (1, undef); next }
+plugin/helper/lib/skills/approvals.pm:1221	code_sections	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/`{3}|~{3}/ ; m{\A[ \t]*(?:(?:[-*+]|[0-9]+[.)])[ \t]+)*(?:>|<[A-Za-z/!?])}		if ($l =~ /`{3}|~{3}/ || $l =~ m{\A[ \t]*(?:(?:[-*+]|[0-9]+[.)])[ \t]+)*(?:>|<[A-Za-z/!?])}) { $bad = 1; next }
+plugin/helper/lib/skills/approvals.pm:1228	code_sections	1	match	gc	-	\S	\G,/gc	-	-	-	fancy:\G,lookahead	-	/\G([ \t]*)([-*+]|[0-9]{1,9}[.)])([ \t]+)(?=\S)/gc		while ($l =~ /\G([ \t]*)([-*+]|[0-9]{1,9}[.)])([ \t]+)(?=\S)/gc) {
+plugin/helper/lib/skills/approvals.pm:1234	code_sections	1	match	s	-	-	-	-	-	-	linear	-	/\A([ \t]*)(?:([-*+]|[0-9]{1,9}[.)])([ \t]+|\z))?(.*)\z/s		my ($ws, $m, $sp, $rest) = $l =~ /\A([ \t]*)(?:([-*+]|[0-9]{1,9}[.)])([ \t]+|\z))?(.*)\z/s;
+plugin/helper/lib/skills/approvals.pm:1236	code_sections	1	match	-	-	-	-	-	-	-	fancy:backref	-	/\A[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*\z|\A {0,3}#{1,6}(?:[ \t]|\z)/		my $brk = $l =~ /\A[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*\z|\A {0,3}#{1,6}(?:[ \t]|\z)/;
+plugin/helper/lib/skills/approvals.pm:1237	code_sections	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A[0-9]/ ; /\A1[.)]\z/		undef $m if defined $m && !$brk && ($rest eq '' || ($m =~ /\A[0-9]/ && $m !~ /\A1[.)]\z/ && defined $pc && $w >= $pc));
+plugin/helper/lib/skills/approvals.pm:1274	move_why	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:copy|claim|pasted)\z/		return $MOVE_WHY{$why} if defined $why && $why =~ /\A(?:copy|claim|pasted)\z/;
+plugin/helper/lib/skills/approvals.pm:1275	move_why	1	match	-	-	\s	-	\b	-	-	linear	-	/\bU-[0-9]+:\s*approval\s+"(.+?)"/		my ($q) = ($l // '') =~ /\bU-[0-9]+:\s*approval\s+"(.+?)"/;
+plugin/helper/lib/skills/approvals.pm:1315	move_lines	1	match	-	-	-	-	-	-	-	linear	-	/\Aline ([0-9]+)\z/		my ($n) = $MOVE_RULES{ $it->[0] } && ($it->[1] // '') =~ /\Aline ([0-9]+)\z/ ? ($1) : ();
+plugin/helper/lib/skills/approvals.pm:1317	move_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re)	$tag_re)		if ($i >= 0 && $in->{$i} && is_approval_line($lines[$i]) && !($tag_re && $lines[$i] =~ $tag_re)) {
+plugin/helper/lib/skills/approvals.pm:1323	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A##\s/		my ($oq) = grep { $lines[$_] =~ /\A##\s/ && index($lines[$_], $OPEN_HEADING) == 0 } 0 .. $#lines;
+plugin/helper/lib/skills/approvals.pm:1332	move_lines	1	match	-	-	\s	-	\b	-	-	linear	-	/\b(U-[0-9]+):\s*approval\b/		my ($id) = $l =~ /\b(U-[0-9]+):\s*approval\b/;
+plugin/helper/lib/skills/approvals.pm:1335	move_lines	1	match	-	-	-	-	-	-	-	linear	\Q$e->{quote}	/"\Q$e->{quote}\E"( \(answer to ".+?"\))? — action /		my ($ask) = $l =~ /"\Q$e->{quote}\E"( \(answer to ".+?"\))? — action /;
+plugin/helper/lib/skills/approvals.pm:1338	move_lines	1	match	-	-	-	-	-	-	-	linear	-	/( · denied [^·]+?)(?: · given .+)?\z/		my ($dn) = $l =~ /( · denied [^·]+?)(?: · given .+)?\z/;
+plugin/helper/lib/skills/approvals.pm:1342	move_lines	1	subst	-	-	\s	-	\b	-	-	linear	-	s/\A.*?\bU-[0-9]+:\s*approval\s*//		(my $rest = $l) =~ s/\A.*?\bU-[0-9]+:\s*approval\s*//;
+plugin/helper/lib/skills/approvals.pm:1346	move_lines	1	subst	g	-	\s	-	\b	-	-	linear	-	s/\b(U-[0-9]+):(\s*approval\b)/$1$2/g		$what =~ s/\b(U-[0-9]+):(\s*approval\b)/$1$2/g;
+plugin/helper/lib/skills/approvals.pm:1356	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*(?:[-*+]\s+)?(U-[0-9]+):/		delete $to{$1} if $lines[$i] =~ /\A\s*(?:[-*+]\s+)?(U-[0-9]+):/;
+plugin/helper/lib/skills/approvals.pm:1361	move_lines	1	match	-	-	\s	-	\b	-	-	linear	-	/\b(U-[0-9]+):\s*approval\b/		for my $i (grep { $in->{$_} && !$mv{$_} } 0 .. $#lines) { $kept_id{$1} = 1 if $lines[$i] =~ /\b(U-[0-9]+):\s*approval\b/ }
+plugin/helper/lib/skills/approvals.pm:1362	move_lines	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $drop = !grep { $lines[$_] =~ /\S/ && !$mv{$_} } keys %$in;
+plugin/helper/lib/skills/approvals.pm:1369	move_lines	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$tag_re) ; -	$tag_re) ; /\(was U-[0-9]+; not carried:/		next if $in->{$i} || $mv{$i} || ($tag_re && $lines[$i] =~ $tag_re) || $lines[$i] =~ /\(was U-[0-9]+; not carried:/;
+plugin/helper/lib/skills/approvals.pm:1377	move_lines	1	subst	ge	-	-	-	\w	-	ge	fancy:lookbehind,lookahead	-	s{(?<![\w-])(?<!\.\.)(?<!–)(U-[0-9]+)(?![\w-])(?!\.\.|–)(?!\.\w)}↵                my ($id, $at) = ($1, $-[0]);↵                my $m = $to{$id};↵                if ($m && substr($orig, 0, $at) !~ /\b…		$seg[$k] =~ s{(?<![\w-])(?<!\.\.)(?<!–)(U-[0-9]+)(?![\w-])(?!\.\.|–)(?!\.\w)}{
+plugin/helper/lib/skills/approvals.pm:1380	move_lines	1	match	-	-	-	-	\b	-	-	linear	-	/\bU-[0-9]+ to \z/		if ($m && substr($orig, 0, $at) !~ /\bU-[0-9]+ to \z/) {
+plugin/helper/lib/skills/approvals.pm:1394	move_lines	1	subst	ge	-	-	-	\b	-	ge	linear	-	s{\b([Ss]ee (?:the )?)(## )?Approvals\b} my $h = $2 // ''; $both ? "$1${h}Approvals and ${h}Open questions" : "$1${h}Open questions" }ge		$pt += $seg[$k] =~ s{\b([Ss]ee (?:the )?)(## )?Approvals\b}{ my $h = $2 // ''; $both ? "$1${h}Approvals and ${h}Open questions" : "$1${h}Open questions" }ge;
+plugin/helper/lib/skills/approvals.pm:1411	move_lines	2	match ; match	- ; -	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A##\s/ ; /\A###/		$end++ while $end <= $#lines && !($lines[$end] =~ /\A##\s/ && $lines[$end] !~ /\A###/);
+plugin/helper/lib/skills/approvals.pm:1416	move_lines	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my @body_idx = grep { $sec[$_] =~ /\S/ } 0 .. $#sec;
+plugin/helper/lib/skills/approvals.pm:1417	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*none\s*\z/		if (@body_idx == 1 && $sec[ $body_idx[0] ] =~ /\A\s*none\s*\z/) {
+plugin/helper/lib/skills/approvals.pm:1422	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A[\s>|*-]*Queued:/		my ($qd) = grep { $sec[$_] =~ /\A[\s>|*-]*Queued:/ } 0 .. $#sec;
+plugin/helper/lib/skills/approvals.pm:1426	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*\|/		if ($at > 0 && $sec[ $at - 1 ] =~ /\A\s*\|/) { unshift @ins, ''; unshift @iorg, $add_org[0] }
+plugin/helper/lib/skills/approvals.pm:1443	move_lines	1	match	-	-	\s	-	-	-	-	linear	\Q$HEADING	/\A\Q$HEADING\E\s*\z/		my ($ah) = grep { $out[$_] =~ /\A\Q$HEADING\E\s*\z/ } 0 .. $#out;
+plugin/helper/lib/skills/approvals.pm:1444	move_lines	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if (defined $ah && !grep { $out[$_] =~ /\S/ } keys %$ai) {
+plugin/helper/lib/skills/approvals.pm:1523	restore_standing	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $lines[$i] =~ $tag_re;
+plugin/helper/lib/skills/approvals.pm:1584	hash_path	1	dyn =~	-	?	?	?	?	?	-	dynamic	$NONCE_RE	$NONCE_RE		return undef unless skills::ctx::valid_sid($sid) && $n =~ $NONCE_RE;
+plugin/helper/lib/skills/approvals.pm:1619	_section_entries	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $lines[$i] =~ $tag_re;
+plugin/helper/lib/skills/approvals.pm:1662	_record_of	1	subst	-	-	-	-	-	-	-	linear	\Q$ctx->{root}	s{\A\Q$ctx->{root}\E/\.sessions/}}		(my $rel = $p) =~ s{\A\Q$ctx->{root}\E/\.sessions/}{};
+plugin/helper/lib/skills/approvals.pm:1687	hashes_of	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\AU-[0-9]+\z/ ; /\A[0-9a-f]{64}\z/		$h{$id} = $x if $id =~ /\AU-[0-9]+\z/ && defined $x && !ref $x && $x =~ /\A[0-9a-f]{64}\z/;
+plugin/helper/lib/skills/approvals.pm:1718	transcript_path	1	subst	g	-	-	-	-	-	-	linear	-	s/[^A-Za-z0-9]/-/g		(my $slug = $c) =~ s/[^A-Za-z0-9]/-/g;
+plugin/helper/lib/skills/approvals.pm:1765	own_relation	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z][a-z-]{0,23}\z/		my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';
+plugin/helper/lib/skills/approvals.pm:1850	_in_store	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$r =~ s{/+\z}{};
+plugin/helper/lib/skills/approvals.pm:1863	handoff_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re)	$tag_re)		my @own_idx = grep { !($tag_re && $lines[$_] =~ $tag_re) } sort { $a <=> $b } keys %$in;
+plugin/helper/lib/skills/approvals.pm:1928	summary_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $l =~ $tag_re;
+plugin/helper/lib/skills/approvals.pm:1932	summary_lines	1	match	g	-	-	-	\b	-	-	fancy:lookahead	-	/\bU-([0-9]+):?[ \t]+approval[ \t]+"[^"]*"((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)*)/g		while ($l =~ /\bU-([0-9]+):?[ \t]+approval[ \t]+"[^"]*"((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)*)/g) {
+plugin/helper/lib/skills/approvals.pm:1934	summary_lines	1	match	-	-	-	-	\b	-	-	linear	-	/;[ \t]*context only\b/		$cxid{"U-$cn"} = 1 if $seg =~ /;[ \t]*context only\b/;
+plugin/helper/lib/skills/approvals.pm:1936	summary_lines	1	match	g	-	-	-	-	-	-	dynamic	$LOOSE_RE	/$LOOSE_RE/g		while ($l =~ /$LOOSE_RE/g) {
+plugin/helper/lib/skills/approvals.pm:1947	summary_lines	1	match	g	-	-	-	-	-	-	dynamic	$LOOSE_ANY_RE	/$LOOSE_ANY_RE/g		while ($l =~ /$LOOSE_ANY_RE/g) {
 plugin/helper/lib/skills/begin.pm:44	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A(?:lane|auto):[A-Za-z0-9._\/-]+\z/		my $LANE_RE = qr/\A(?:lane|auto):[A-Za-z0-9._\/-]+\z/;
 plugin/helper/lib/skills/begin.pm:58	slug	1	subst	g	-	-	-	-	-	-	linear	-	s/[^a-z0-9]+/-/g		$s =~ s/[^a-z0-9]+/-/g;
 plugin/helper/lib/skills/begin.pm:59	slug	1	subst	g	-	-	-	-	-	-	linear	-	s/\A-+|-+\z//g		$s =~ s/\A-+|-+\z//g;
@@ -2906,31 +2938,30 @@ plugin/helper/lib/watch/report.pm:600	_opts	1	match	-	-	-	-	-	-	-	linear	-	/\A--
 plugin/helper/lib/watch/report.pm:602	_opts	1	match	-	-	-	-	-	-	-	linear	-	/\A--input=(.+)\z/		elsif ($x =~ /\A--input=(.+)\z/) { $o{input} = $1; return unless -d $o{input} }
 plugin/helper/lib/watch/rows.pm:18	-	1	qr	-	-	\s	-	\b	-	-	linear	-	qr/\A\s*(?:git\s+(?:status|log|diff|show|rev-parse|branch)\b|ls\b|rg\b|head\b|tail\b|wc\b|date\b)/		my $READONLY_BASH = qr/\A\s*(?:git\s+(?:status|log|diff|show|rev-parse|branch)\b|ls\b|rg\b|head\b|tail\b|wc\b|date\b)/;
 plugin/helper/lib/watch/rows.pm:53	bash_classes	1	dyn =~	-	?	?	?	?	?	-	dynamic	$cl->[1]	$cl->[1]		for my $cl (@$outward) { push @c, $cl->[0] if $cmd =~ $cl->[1] }
-plugin/helper/lib/watch/rows.pm:79	push_protected	1	subst	gs	-	-	-	-	-	-	linear	-	s/\\(.)/$1/gs		(my $c = $cmd) =~ s/\\(.)/$1/gs;
-plugin/helper/lib/watch/rows.pm:80	push_protected	1	tr	d	-	-	-	-	-	-	tr	-	"' -> 		$c =~ tr/"'//d;
-plugin/helper/lib/watch/rows.pm:92	push_protected	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/:/ ; /:/		my $d = $rs =~ /:/ ? (split /:/, $rs, 2)[1] : $rs;
-plugin/helper/lib/watch/rows.pm:93	push_protected	1	subst	-	-	-	-	-	-	-	linear	-	s/\A\+//		$d =~ s/\A\+//;
-plugin/helper/lib/watch/rows.pm:94	push_protected	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/heads/}}		$d =~ s{\Arefs/heads/}{};
-plugin/helper/lib/watch/rows.pm:96	push_protected	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		return 2 if grep { lc($d) =~ $_ } @user;
-plugin/helper/lib/watch/rows.pm:98	push_protected	1	dyn =~	-	?	?	?	?	?	-	dynamic	$pre	$pre		$named = 1 if defined $pre && lc($d) =~ $pre;
-plugin/helper/lib/watch/rows.pm:112	_cache_facts	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,15}\z/		my $n = sub { my $v = shift; return (defined $v && !ref $v && $v =~ /\A[0-9]{1,15}\z/) ? 0 + $v : undef };
-plugin/helper/lib/watch/rows.pm:118	_cache_facts	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_-]{1,80}\z/		$f->{msg_id} = $msg->{id} if defined $msg->{id} && !ref $msg->{id} && $msg->{id} =~ /\A[A-Za-z0-9_-]{1,80}\z/;
-plugin/helper/lib/watch/rows.pm:155	classify	1	match	i	-	-	-	-	/i	-	linear	-	/autocompact_thrash/i		$f{error_class} = $all =~ /autocompact_thrash/i ? 'thrash'
-plugin/helper/lib/watch/rows.pm:156	classify	1	match	i	-	-	-	-	/i	-	linear	-	/Error compacting conversation/i		: $all =~ /Error compacting conversation/i ? 'compact'
-plugin/helper/lib/watch/rows.pm:157	classify	1	match	i	-	-	-	-	/i	-	linear	-	/prompt is too long|prompt[-_ ]too[-_ ]long/i		: $all =~ /prompt is too long|prompt[-_ ]too[-_ ]long/i ? 'prompt-too-long'
-plugin/helper/lib/watch/rows.pm:194	classify	1	match	i	-	-	-	-	/i	-	linear	-	/timed out/i		timed_out => (_text_of($_->{content}) =~ /timed out/i ? 1 : 0) } }
-plugin/helper/lib/watch/rows.pm:199	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		if ($u && ($u->{taskType} // q()) eq q(local_workflow) && defined $u->{taskId} && !ref $u->{taskId} && $u->{taskId} =~ /\A[0-9A-Za-z_-]{1,64}\z/
-plugin/helper/lib/watch/rows.pm:200	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		&& defined $u->{runId} && !ref $u->{runId} && $u->{runId} =~ /\A[0-9A-Za-z_-]{1,64}\z/) {
-plugin/helper/lib/watch/rows.pm:220	classify	1	match	-	-	-	-	-	-	-	linear	\Q$brand	/Note from the user's \Q$brand\E plugin: [^\n]*\[([a-z]-[0-9A-Za-z]{1,64})\][ \t]*(?:\n|\z)/		$f{op} = $1 if $f{kind} eq 'continue' && $text =~ /Note from the user's \Q$brand\E plugin: [^\n]*\[([a-z]-[0-9A-Za-z]{1,64})\][ \t]*(?:\n|\z)/;
-plugin/helper/lib/watch/rows.pm:230	classify	2	match ; match	- ; -	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	dynamic ; dynamic	$q ; $q	/\A\s*$q(?:\s|\z)/ ; /<command-name>$q<\/command-name>/		if ($text =~ /\A\s*$q(?:\s|\z)/ || $text =~ /<command-name>$q<\/command-name>/) {
-plugin/helper/lib/watch/rows.pm:232	classify	2	match ; match	- ; -	- ; -	\s,\S ; \s,\S	- ; -	- ; -	- ; -	- ; -	dynamic ; linear	$q ; -	/\A\s*$q\s+\S/ ; /<command-args>\s*\S/		$f{resume_args} = ($text =~ /\A\s*$q\s+\S/ || $text =~ /<command-args>\s*\S/) ? 1 : 0;
-plugin/helper/lib/watch/rows.pm:246	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,80}\z/		my %c = (id => $u->{id}, name => ($name =~ /\A[A-Za-z0-9_.:-]{1,80}\z/ ? $name : 'other'));
-plugin/helper/lib/watch/rows.pm:256	classify	1	dyn =~	-	?	?	?	?	?	-	dynamic	$READONLY_BASH	$READONLY_BASH		$c{readonly} = $cmd =~ $READONLY_BASH ? 1 : 0;
-plugin/helper/lib/watch/rows.pm:259	classify	1	match	-	-	\s	-	\b	-	-	dynamic	$store	/(?:\A|[\s\/])$store\s+heal-check\b/		if ($cmd =~ /(?:\A|[\s\/])$store\s+heal-check\b/) { $c{heal} = 1 }
-plugin/helper/lib/watch/rows.pm:260	classify	1	match	-	-	\s	-	\b	-	-	dynamic	$store	/(?:\A|[\s\/])$store\s+(?:locate|measure|verify|inventory)\b/		elsif ($cmd =~ /(?:\A|[\s\/])$store\s+(?:locate|measure|verify|inventory)\b/) { $c{readonly} = 1 }
-plugin/helper/lib/watch/rows.pm:274	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,80}\z/		$c{stop_id} = $id if defined $id && !ref $id && $id =~ /\A[A-Za-z0-9_.:-]{1,80}\z/;
-plugin/helper/lib/watch/rows.pm:278	classify	1	match	-	-	-	-	-	-	-	linear	-	/\Amcp__/		} elsif ($name =~ /\Amcp__/) {
-plugin/helper/lib/watch/rows.pm:304	tail_rows	1	match	-	-	-	-	-	-	-	linear	-	/\n\z/		last unless $line =~ /\n\z/;
+plugin/helper/lib/watch/rows.pm:77	push_protected	1	subst	gs	-	-	-	-	-	-	linear	-	s/\\(.)/$1/gs		(my $c = $cmd) =~ s/\\(.)/$1/gs;
+plugin/helper/lib/watch/rows.pm:78	push_protected	1	tr	d	-	-	-	-	-	-	tr	-	"' -> 		$c =~ tr/"'//d;
+plugin/helper/lib/watch/rows.pm:91	push_protected	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/:/ ; /:/		my $d = $rs =~ /:/ ? (split /:/, $rs, 2)[1] : $rs;
+plugin/helper/lib/watch/rows.pm:92	push_protected	1	subst	-	-	-	-	-	-	-	linear	-	s/\A\+//		$d =~ s/\A\+//;
+plugin/helper/lib/watch/rows.pm:93	push_protected	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/heads/}}		$d =~ s{\Arefs/heads/}{};
+plugin/helper/lib/watch/rows.pm:95	push_protected	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$pre) ; $_	$pre) ; $_		return 1 if (defined $pre && lc($d) =~ $pre) || grep { lc($d) =~ $_ } @user;
+plugin/helper/lib/watch/rows.pm:110	_cache_facts	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,15}\z/		my $n = sub { my $v = shift; return (defined $v && !ref $v && $v =~ /\A[0-9]{1,15}\z/) ? 0 + $v : undef };
+plugin/helper/lib/watch/rows.pm:116	_cache_facts	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_-]{1,80}\z/		$f->{msg_id} = $msg->{id} if defined $msg->{id} && !ref $msg->{id} && $msg->{id} =~ /\A[A-Za-z0-9_-]{1,80}\z/;
+plugin/helper/lib/watch/rows.pm:153	classify	1	match	i	-	-	-	-	/i	-	linear	-	/autocompact_thrash/i		$f{error_class} = $all =~ /autocompact_thrash/i ? 'thrash'
+plugin/helper/lib/watch/rows.pm:154	classify	1	match	i	-	-	-	-	/i	-	linear	-	/Error compacting conversation/i		: $all =~ /Error compacting conversation/i ? 'compact'
+plugin/helper/lib/watch/rows.pm:155	classify	1	match	i	-	-	-	-	/i	-	linear	-	/prompt is too long|prompt[-_ ]too[-_ ]long/i		: $all =~ /prompt is too long|prompt[-_ ]too[-_ ]long/i ? 'prompt-too-long'
+plugin/helper/lib/watch/rows.pm:192	classify	1	match	i	-	-	-	-	/i	-	linear	-	/timed out/i		timed_out => (_text_of($_->{content}) =~ /timed out/i ? 1 : 0) } }
+plugin/helper/lib/watch/rows.pm:197	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		if ($u && ($u->{taskType} // q()) eq q(local_workflow) && defined $u->{taskId} && !ref $u->{taskId} && $u->{taskId} =~ /\A[0-9A-Za-z_-]{1,64}\z/
+plugin/helper/lib/watch/rows.pm:198	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		&& defined $u->{runId} && !ref $u->{runId} && $u->{runId} =~ /\A[0-9A-Za-z_-]{1,64}\z/) {
+plugin/helper/lib/watch/rows.pm:218	classify	1	match	-	-	-	-	-	-	-	linear	\Q$brand	/Note from the user's \Q$brand\E plugin: [^\n]*\[([a-z]-[0-9A-Za-z]{1,64})\][ \t]*(?:\n|\z)/		$f{op} = $1 if $f{kind} eq 'continue' && $text =~ /Note from the user's \Q$brand\E plugin: [^\n]*\[([a-z]-[0-9A-Za-z]{1,64})\][ \t]*(?:\n|\z)/;
+plugin/helper/lib/watch/rows.pm:228	classify	2	match ; match	- ; -	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	dynamic ; dynamic	$q ; $q	/\A\s*$q(?:\s|\z)/ ; /<command-name>$q<\/command-name>/		if ($text =~ /\A\s*$q(?:\s|\z)/ || $text =~ /<command-name>$q<\/command-name>/) {
+plugin/helper/lib/watch/rows.pm:230	classify	2	match ; match	- ; -	- ; -	\s,\S ; \s,\S	- ; -	- ; -	- ; -	- ; -	dynamic ; linear	$q ; -	/\A\s*$q\s+\S/ ; /<command-args>\s*\S/		$f{resume_args} = ($text =~ /\A\s*$q\s+\S/ || $text =~ /<command-args>\s*\S/) ? 1 : 0;
+plugin/helper/lib/watch/rows.pm:244	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,80}\z/		my %c = (id => $u->{id}, name => ($name =~ /\A[A-Za-z0-9_.:-]{1,80}\z/ ? $name : 'other'));
+plugin/helper/lib/watch/rows.pm:260	classify	1	dyn =~	-	?	?	?	?	?	-	dynamic	$READONLY_BASH	$READONLY_BASH		$c{readonly} = $cmd =~ $READONLY_BASH ? 1 : 0;
+plugin/helper/lib/watch/rows.pm:263	classify	1	match	-	-	\s	-	\b	-	-	dynamic	$store	/(?:\A|[\s\/])$store\s+heal-check\b/		if ($cmd =~ /(?:\A|[\s\/])$store\s+heal-check\b/) { $c{heal} = 1 }
+plugin/helper/lib/watch/rows.pm:264	classify	1	match	-	-	\s	-	\b	-	-	dynamic	$store	/(?:\A|[\s\/])$store\s+(?:locate|measure|verify|inventory)\b/		elsif ($cmd =~ /(?:\A|[\s\/])$store\s+(?:locate|measure|verify|inventory)\b/) { $c{readonly} = 1 }
+plugin/helper/lib/watch/rows.pm:278	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,80}\z/		$c{stop_id} = $id if defined $id && !ref $id && $id =~ /\A[A-Za-z0-9_.:-]{1,80}\z/;
+plugin/helper/lib/watch/rows.pm:282	classify	1	match	-	-	-	-	-	-	-	linear	-	/\Amcp__/		} elsif ($name =~ /\Amcp__/) {
+plugin/helper/lib/watch/rows.pm:308	tail_rows	1	match	-	-	-	-	-	-	-	linear	-	/\n\z/		last unless $line =~ /\n\z/;
 plugin/helper/lib/watch/rules.pm:205	_bg_slots	1	match	-	-	-	-	-	-	-	linear	-	/\Aslot-[0-9]+\.json\z/		next unless $f =~ /\Aslot-[0-9]+\.json\z/;
 plugin/helper/lib/watch/rules.pm:250	_canonical_model	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s+|\s+\z//g		$m =~ s/\A\s+|\s+\z//g;
 plugin/helper/lib/watch/rules.pm:251	_canonical_model	1	subst	s	-	-	-	-	-	-	linear	-	s{\A.*/}}s		$m =~ s{\A.*/}{}s;
@@ -2961,35 +2992,35 @@ plugin/helper/lib/watch/rules.pm:1014	_a01_resolved	1	match	-	-	-	-	-	-	-	linear
 plugin/helper/lib/watch/rules.pm:1015	_a01_resolved	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:saved|exists|late)\z/		next unless copy_of($S, $nonce, undef) =~ /\A(?:saved|exists|late)\z/;
 plugin/helper/lib/watch/rules.pm:1107	idle_compaction	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:notice|return)\z/		return 1 if ref $c->{B} eq 'HASH' && defined $c->{B}{idle_notice} && !ref $c->{B}{idle_notice} && $c->{B}{idle_notice} =~ /\A(?:notice|return)\z/;
 plugin/helper/lib/watch/rules.pm:1115	idle_compaction	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		next unless ($D->{channel} // '') =~ /\Amod-/ && !defined $D->{agent_id} && ($D->{trigger} // '') ne 'precompute';
-plugin/helper/lib/watch/rules.pm:1180	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:compact|thrash|prompt-too-long)\z/		} elsif ($k eq 'api_error' && $e->{class} =~ /\A(?:compact|thrash|prompt-too-long)\z/) {
-plugin/helper/lib/watch/rules.pm:1189	_event_rules	1	match	i	-	-	-	-	/i	-	linear	-	/workflow/i		next unless $type =~ /workflow/i;
-plugin/helper/lib/watch/rules.pm:1190	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Aok/		my $healed = grep { ($_->{item} // '') eq $e->{stop_id} && ($_->{result} // '') =~ /\Aok/ } rows_of($S, 'heal');
-plugin/helper/lib/watch/rules.pm:1233	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		if (defined $n && !ref $n && $n =~ /\A[0-9]+\z/ && $n > $max_cont) {
-plugin/helper/lib/watch/rules.pm:1274	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:text|tool)\z/		my $c = defined $r->{carrier} && !ref $r->{carrier} && $r->{carrier} =~ /\A(?:text|tool)\z/ ? $r->{carrier} : 'other';
-plugin/helper/lib/watch/rules.pm:1287	a27_quiet	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:notice|return)\z/		return 1 if defined $e->{b_idle_notice} && !ref $e->{b_idle_notice} && $e->{b_idle_notice} =~ /\A(?:notice|return)\z/;
-plugin/helper/lib/watch/rules.pm:1308	continue_after	1	match	-	-	-	-	-	-	-	linear	-	/\Aop /		for my $k (keys %$took) { delete $took->{$k} if ($took->{$k}{t} // 0) < $t - ($k =~ /\Aop / ? 86400 : 3600) }
-plugin/helper/lib/watch/rules.pm:1327	_num	1	match	-	-	-	-	-	-	-	linear	-	/\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/		sub _num { my ($v) = @_; return (defined $v && !ref $v && $v =~ /\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/) ? 0 + $v : undef }
-plugin/helper/lib/watch/rules.pm:1347	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:no-command|input-ended)\z/		$compacted{ $r->{nonce} } = 1 if defined $r->{nonce} && !ref $r->{nonce} && ($r->{error_class} // '') =~ /\A(?:no-command|input-ended)\z/;
-plugin/helper/lib/watch/rules.pm:1352	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Ac-(.+)\z/		$compacted{$1} = 1 if ($r->{result} // '') eq 'submitted' && defined $r->{op} && !ref $r->{op} && $r->{op} =~ /\Ac-(.+)\z/;
-plugin/helper/lib/watch/rules.pm:1368	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		next unless ($d->{channel} // '') =~ /\Amod-/ && !$excluded->($d);
-plugin/helper/lib/watch/rules.pm:1395	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		my $n = $q->{ci_nonce} // ($rec && ($rec->{channel} // '') =~ /\Amod-/ ? $q->{rec_nonce} : undef);
-plugin/helper/lib/watch/rules.pm:1433	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Ahalt:/		next unless ($r->{result} // '') =~ /\Ahalt:/;
-plugin/helper/lib/watch/rules.pm:1437	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Awrote/		my $wrote = grep { ($_->{result} // '') =~ /\Awrote/ && defined _t($_) && _t($_) >= $from }
-plugin/helper/lib/watch/rules.pm:1440	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Awrote/		$wrote ||= ($ht && grep { ($_->{result} // q()) =~ /\Awrote/ && ($_->{ht} // q()) eq $ht->{ht} } rows_of($S, q(handoff_publish))) ? 1 : 0;
-plugin/helper/lib/watch/rules.pm:1453	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:idle|precompact)\z/		&& ($_->{why} // '') ne 'again' && ($_->{reason} // '') !~ /\A(?:idle|precompact)\z/ }
-plugin/helper/lib/watch/rules.pm:1463	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		next unless defined $r->{calls} && !ref $r->{calls} && $r->{calls} =~ /\A[0-9]+\z/ && $r->{calls} > 20;
-plugin/helper/lib/watch/rules.pm:1505	_session_rules	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d{4}-\d\d-\d\d)/		next unless defined $r->{ts} && $r->{ts} =~ /\A(\d{4}-\d\d-\d\d)/;
-plugin/helper/lib/watch/rules.pm:1542	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:running|pending)\z/		next unless defined $t->{id} && ($t->{status} // 'running') =~ /\A(?:running|pending)\z/;
-plugin/helper/lib/watch/rules.pm:1579	task_output	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		return undef unless defined $id && !ref $id && $id =~ /\A[0-9A-Za-z_-]{1,64}\z/;
-plugin/helper/lib/watch/rules.pm:1592	task_output	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		$to = "$d/$to" unless $to =~ m{\A/};
-plugin/helper/lib/watch/rules.pm:1597	task_output	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		return undef unless defined $run && !ref $run && $run =~ /\A[0-9A-Za-z_-]{1,64}\z/;
-plugin/helper/lib/watch/rules.pm:1615	progress_mtime	1	match	-	-	-	-	-	-	-	linear	-	m{\A(.+/subagents/workflows/[0-9A-Za-z_-]{1,64})/journal\.jsonl\z}		if ($p =~ m{\A(.+/subagents/workflows/[0-9A-Za-z_-]{1,64})/journal\.jsonl\z}) {
-plugin/helper/lib/watch/rules.pm:1618	progress_mtime	1	match	-	-	-	-	-	-	-	linear	-	/\Aagent-[0-9A-Za-z_-]{1,64}\.jsonl\z/		next unless $f =~ /\Aagent-[0-9A-Za-z_-]{1,64}\.jsonl\z/;
-plugin/helper/lib/watch/rules.pm:1631	project_dirs	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		return () unless $sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/;
-plugin/helper/lib/watch/rules.pm:1633	project_dirs	1	match	-	-	-	-	-	-	-	linear	\Q$sid	m{\A(.+)/\Q$sid\E\.jsonl\z}		return ($1) if defined $tp && !ref $tp && $tp =~ m{\A(.+)/\Q$sid\E\.jsonl\z};
-plugin/helper/lib/watch/rules.pm:1643	task_dirs	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		if ($sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/) {
-plugin/helper/lib/watch/rules.pm:1647	task_dirs	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$base =~ s{/+\z}{};
-plugin/helper/lib/watch/rules.pm:1650	task_dirs	1	match	-	-	-	-	-	-	-	linear	\Q$sid	m{([^/]+)/\Q$sid\E\.jsonl\z}		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
+plugin/helper/lib/watch/rules.pm:1182	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:compact|thrash|prompt-too-long)\z/		} elsif ($k eq 'api_error' && $e->{class} =~ /\A(?:compact|thrash|prompt-too-long)\z/) {
+plugin/helper/lib/watch/rules.pm:1191	_event_rules	1	match	i	-	-	-	-	/i	-	linear	-	/workflow/i		next unless $type =~ /workflow/i;
+plugin/helper/lib/watch/rules.pm:1192	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Aok/		my $healed = grep { ($_->{item} // '') eq $e->{stop_id} && ($_->{result} // '') =~ /\Aok/ } rows_of($S, 'heal');
+plugin/helper/lib/watch/rules.pm:1235	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		if (defined $n && !ref $n && $n =~ /\A[0-9]+\z/ && $n > $max_cont) {
+plugin/helper/lib/watch/rules.pm:1276	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:text|tool)\z/		my $c = defined $r->{carrier} && !ref $r->{carrier} && $r->{carrier} =~ /\A(?:text|tool)\z/ ? $r->{carrier} : 'other';
+plugin/helper/lib/watch/rules.pm:1289	a27_quiet	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:notice|return)\z/		return 1 if defined $e->{b_idle_notice} && !ref $e->{b_idle_notice} && $e->{b_idle_notice} =~ /\A(?:notice|return)\z/;
+plugin/helper/lib/watch/rules.pm:1310	continue_after	1	match	-	-	-	-	-	-	-	linear	-	/\Aop /		for my $k (keys %$took) { delete $took->{$k} if ($took->{$k}{t} // 0) < $t - ($k =~ /\Aop / ? 86400 : 3600) }
+plugin/helper/lib/watch/rules.pm:1329	_num	1	match	-	-	-	-	-	-	-	linear	-	/\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/		sub _num { my ($v) = @_; return (defined $v && !ref $v && $v =~ /\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/) ? 0 + $v : undef }
+plugin/helper/lib/watch/rules.pm:1349	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:no-command|input-ended)\z/		$compacted{ $r->{nonce} } = 1 if defined $r->{nonce} && !ref $r->{nonce} && ($r->{error_class} // '') =~ /\A(?:no-command|input-ended)\z/;
+plugin/helper/lib/watch/rules.pm:1354	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Ac-(.+)\z/		$compacted{$1} = 1 if ($r->{result} // '') eq 'submitted' && defined $r->{op} && !ref $r->{op} && $r->{op} =~ /\Ac-(.+)\z/;
+plugin/helper/lib/watch/rules.pm:1370	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		next unless ($d->{channel} // '') =~ /\Amod-/ && !$excluded->($d);
+plugin/helper/lib/watch/rules.pm:1397	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		my $n = $q->{ci_nonce} // ($rec && ($rec->{channel} // '') =~ /\Amod-/ ? $q->{rec_nonce} : undef);
+plugin/helper/lib/watch/rules.pm:1435	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Ahalt:/		next unless ($r->{result} // '') =~ /\Ahalt:/;
+plugin/helper/lib/watch/rules.pm:1439	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Awrote/		my $wrote = grep { ($_->{result} // '') =~ /\Awrote/ && defined _t($_) && _t($_) >= $from }
+plugin/helper/lib/watch/rules.pm:1442	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Awrote/		$wrote ||= ($ht && grep { ($_->{result} // q()) =~ /\Awrote/ && ($_->{ht} // q()) eq $ht->{ht} } rows_of($S, q(handoff_publish))) ? 1 : 0;
+plugin/helper/lib/watch/rules.pm:1455	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:idle|precompact)\z/		&& ($_->{why} // '') ne 'again' && ($_->{reason} // '') !~ /\A(?:idle|precompact)\z/ }
+plugin/helper/lib/watch/rules.pm:1465	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		next unless defined $r->{calls} && !ref $r->{calls} && $r->{calls} =~ /\A[0-9]+\z/ && $r->{calls} > 20;
+plugin/helper/lib/watch/rules.pm:1507	_session_rules	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d{4}-\d\d-\d\d)/		next unless defined $r->{ts} && $r->{ts} =~ /\A(\d{4}-\d\d-\d\d)/;
+plugin/helper/lib/watch/rules.pm:1544	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:running|pending)\z/		next unless defined $t->{id} && ($t->{status} // 'running') =~ /\A(?:running|pending)\z/;
+plugin/helper/lib/watch/rules.pm:1581	task_output	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		return undef unless defined $id && !ref $id && $id =~ /\A[0-9A-Za-z_-]{1,64}\z/;
+plugin/helper/lib/watch/rules.pm:1594	task_output	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		$to = "$d/$to" unless $to =~ m{\A/};
+plugin/helper/lib/watch/rules.pm:1599	task_output	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		return undef unless defined $run && !ref $run && $run =~ /\A[0-9A-Za-z_-]{1,64}\z/;
+plugin/helper/lib/watch/rules.pm:1617	progress_mtime	1	match	-	-	-	-	-	-	-	linear	-	m{\A(.+/subagents/workflows/[0-9A-Za-z_-]{1,64})/journal\.jsonl\z}		if ($p =~ m{\A(.+/subagents/workflows/[0-9A-Za-z_-]{1,64})/journal\.jsonl\z}) {
+plugin/helper/lib/watch/rules.pm:1620	progress_mtime	1	match	-	-	-	-	-	-	-	linear	-	/\Aagent-[0-9A-Za-z_-]{1,64}\.jsonl\z/		next unless $f =~ /\Aagent-[0-9A-Za-z_-]{1,64}\.jsonl\z/;
+plugin/helper/lib/watch/rules.pm:1633	project_dirs	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		return () unless $sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/;
+plugin/helper/lib/watch/rules.pm:1635	project_dirs	1	match	-	-	-	-	-	-	-	linear	\Q$sid	m{\A(.+)/\Q$sid\E\.jsonl\z}		return ($1) if defined $tp && !ref $tp && $tp =~ m{\A(.+)/\Q$sid\E\.jsonl\z};
+plugin/helper/lib/watch/rules.pm:1645	task_dirs	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		if ($sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/) {
+plugin/helper/lib/watch/rules.pm:1649	task_dirs	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$base =~ s{/+\z}{};
+plugin/helper/lib/watch/rules.pm:1652	task_dirs	1	match	-	-	-	-	-	-	-	linear	\Q$sid	m{([^/]+)/\Q$sid\E\.jsonl\z}		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
 plugin/helper/lib/watch/shape.pm:29	_slug	1	subst	-	-	\s	-	-	-	-	linear	-	s/^#+\s*//		(my $s = lc $h) =~ s/^#+\s*//;
 plugin/helper/lib/watch/shape.pm:30	_slug	1	subst	g	-	-	-	-	-	-	linear	-	s/[^a-z0-9]+/_/g		$s =~ s/[^a-z0-9]+/_/g;
 plugin/helper/lib/watch/shape.pm:31	_slug	1	subst	g	$	-	-	-	-	-	linear	-	s/^_+|_+$//g		$s =~ s/^_+|_+$//g;
@@ -3109,8 +3140,8 @@ plugin/helper/lib/watch/sweep.pm:52	subagent_files	1	subst	-	-	-	-	-	-	-	linear	
 plugin/helper/lib/watch/sweep.pm:63	want_subagents	1	match	-	-	-	-	-	-	-	linear	-	/\.json\z/		next unless $f =~ /\.json\z/;
 plugin/helper/lib/watch/sweep.pm:101	scan_file	1	subst	-	-	-	-	-	-	-	linear	-	s/\.jsonl\z//		$stem =~ s/\.jsonl\z//;
 plugin/helper/lib/watch/sweep.pm:133	scan_file	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next unless $line =~ /\S/;
-plugin/helper/lib/watch/sweep.pm:483	run	1	qr	-	-	-	-	-	-	-	dynamic	$pbr	qr/$pbr/		local $watch::rows::PROTECTED_RE = (defined $pbr && !ref $pbr) ? eval { qr/$pbr/ } : undef;
-plugin/helper/lib/watch/sweep.pm:504	run	1	subst	g	-	-	-	-	-	-	linear	-	s/\Aagent-|\.jsonl\z//g		(my $agent = _basename($sf)) =~ s/\Aagent-|\.jsonl\z//g;
+plugin/helper/lib/watch/sweep.pm:484	run	1	qr	-	-	-	-	-	-	-	dynamic	$pbr	qr/$pbr/		local $watch::rows::PROTECTED_RE = (defined $pbr && !ref $pbr) ? eval { qr/$pbr/ } : undef;
+plugin/helper/lib/watch/sweep.pm:505	run	1	subst	g	-	-	-	-	-	-	linear	-	s/\Aagent-|\.jsonl\z//g		(my $agent = _basename($sf)) =~ s/\Aagent-|\.jsonl\z//g;
 plugin/helper/lib/watchcall.pm:20	error_class	1	match	-	-	-	-	-	-	-	linear	-	/^spec:/		return 'spec' if $e =~ /^spec:/;
 plugin/helper/lib/watchcall.pm:21	error_class	1	match	-	-	-	-	-	-	-	linear	-	/^json:/		return 'json' if $e =~ /^json:/;
 plugin/helper/lib/watchcall.pm:22	error_class	1	match	-	-	-	-	-	-	-	linear	-	/^assemble:/		return 'assets' if $e =~ /^assemble:/;

@@ -63,10 +63,9 @@ our $PROTECTED_RE;
 our $PROTECTED_USER = [];
 our $PROTECTED_BOUNDED;
 
-# What a git push in the command names: 2 for a destination (a refspec's, or the ref named) that
-# matches one of the user's entries, lower-cased, or --all, --mirror, --branches (no approval
-# carries for these); 1 for one that matches protected_branch_re only (0.1.27: an approval that
-# names such a branch carries); else 0. A push with no refspec goes to a branch the transcript does not
+# 1 when a git push in the command names a protected destination: a refspec's destination (or
+# the ref named) matching protected_branch_re or one of the user's entries, lower-cased, or
+# --all, --mirror, --branches. A push with no refspec goes to a branch the transcript does not
 # show: 0 (the watcher has no git state). Quotes and backslashes are removed first, as the shell
 # would.
 sub push_protected {
@@ -75,7 +74,6 @@ sub push_protected {
     my $bounded = ref $PROTECTED_BOUNDED eq 'HASH' && ref $PROTECTED_BOUNDED->{globs} eq 'ARRAY' && @{ $PROTECTED_BOUNDED->{globs} }
                   && defined &settings::protected_user ? $PROTECTED_BOUNDED : undef;
     return 0 unless (defined $pre || @user || $bounded) && defined $cmd;
-    my $named = 0;
     (my $c = $cmd) =~ s/\\(.)/$1/gs;
     $c =~ tr/"'//d;
     for my $seg (split /\|\||&&|[|;&\n]/, $c) {
@@ -85,7 +83,8 @@ sub push_protected {
         my ($pi) = grep { $w[$_] eq 'push' } $gi + 1 .. $#w;
         next unless defined $pi;
         my @a = @w[$pi + 1 .. $#w];
-        return 2 if grep { /\A--(?:all|mirror|branches)\z/ } @a;
+        # git takes an abbreviated option too, and a `*` names every branch (0.1.27).
+        return 1 if grep { /\A--(?:all?|b[a-z]*|m[a-z]*)\z/ || /\*/ } @a;
         my @pos = grep { !/\A-/ } @a;
         shift @pos;
         for my $rs (@pos) {
@@ -93,12 +92,11 @@ sub push_protected {
             $d =~ s/\A\+//;
             $d =~ s{\Arefs/heads/}{};
             next if $d eq '';
-            return 2 if grep { lc($d) =~ $_ } @user;
-            return 2 if $bounded && defined settings::protected_user($d, $bounded);
-            $named = 1 if defined $pre && lc($d) =~ $pre;
+            return 1 if (defined $pre && lc($d) =~ $pre) || grep { lc($d) =~ $_ } @user;
+            return 1 if $bounded && defined settings::protected_user($d, $bounded);
         }
     }
-    return $named;
+    return 0;
 }
 
 # 0.1.11: the cache facts of an assistant line, counts and classes only: `usage` {read, creation,
@@ -247,11 +245,17 @@ sub classify {
             if ($name eq 'Bash') {
                 my $cmd = defined $in->{command} && !ref $in->{command} ? $in->{command} : '';
                 $c{outward} = bash_classes($cmd, $outward || []);
-                if (($PROTECTED_RE || @{ $PROTECTED_USER || [] }
-                     || (ref $PROTECTED_BOUNDED eq 'HASH' && @{ $PROTECTED_BOUNDED->{globs} || [] }))
-                    && grep({ $_ eq 'push' || $_ eq 'force-push' } @{ $c{outward} })) {
-                    my $p = push_protected($cmd, $PROTECTED_RE, $PROTECTED_USER);
-                    $c{protected} = $p if $p;
+                $c{protected} = 1 if ($PROTECTED_RE || @{ $PROTECTED_USER || [] }
+                                      || (ref $PROTECTED_BOUNDED eq 'HASH' && @{ $PROTECTED_BOUNDED->{globs} || [] }))
+                                     && grep({ $_ eq 'push' || $_ eq 'force-push' } @{ $c{outward} })
+                                     && push_protected($cmd, $PROTECTED_RE, $PROTECTED_USER);
+                # The branches such a push goes to, hashed as an approvals_carry row keeps them, when
+                # every push of the command is an ordinary one (0.1.27); else no approval covers it.
+                if ($c{protected}) {
+                    require git;
+                    require sha;
+                    my $to = git::plain_pushes($cmd);
+                    $c{push_to} = [ map { substr(sha::hex256($_), 0, 12) } @$to ] if $to;
                 }
                 $c{readonly} = $cmd =~ $READONLY_BASH ? 1 : 0;
                 if (defined $brand) {

@@ -157,4 +157,146 @@ sub measure {
              ms => $ms->() };
 }
 
+# Reading command lines (0.1.27), for approvals (skills/approvals.pm) and the watcher
+# (watch/rows.pm). Nothing here runs git.
+
+# words(text) -> ([word, ...], ...): the commands of a shell line, split at `&&`, `||`, `;`, `|`,
+# `&` and a line break, each as its words without quotes, backslashes and redirects. An apostrophe
+# between letters and a quote that is never closed are plain characters, so prose reads too.
+sub words {
+    my ($text) = @_;
+    my $s = $text // '';
+    my (@seg, @w, $cur);
+    my $word = sub { push @w, $cur if defined $cur; undef $cur };
+    my $end = sub { $word->(); push @seg, [@w] if @w; @w = () };
+    while (1) {
+        if ($s =~ /\G\\\n/gc) { next }
+        elsif ($s =~ /\G\\(.)/gcs) { $cur .= $1 }
+        elsif ($s =~ /\G(?<=[A-Za-z])'(?=[A-Za-z])/gc) { $cur .= "'" }
+        elsif ($s =~ /\G'([^']*)'/gc) { $cur .= $1 }
+        elsif ($s =~ /\G"((?:[^"\\]|\\.)*)"/gcs) { $cur .= $1 =~ s/\\(["\\\$`])/$1/gr }
+        elsif (!defined $cur && $s =~ /\G(?:[0-9]*[<>]&[0-9-]|(?:[0-9]+|&)?[<>]+[ \t]*[^\s;&|<>]+)/gc) { next }
+        elsif ($s =~ /\G[ \t\r]+/gc) { $word->() }
+        elsif ($s =~ /\G(?:&&|\|\||[;|&\n])/gc) { $end->() }
+        elsif ($s =~ /\G(.)/gcs) { $cur .= $1 }
+        else { last }
+    }
+    $end->();
+    return @seg;
+}
+
+# The options of a push that change neither what is pushed nor what the server or the hooks do.
+my %PUSH_PLAIN = map { $_ => 1 } qw(-u --set-upstream -v --verbose -q --quiet --progress --no-progress --porcelain
+    -n --dry-run --atomic);
+our $REMOTE = qr/(?:origin|upstream|fork|github|gitlab)/;
+
+# plain_push(words of one command) -> the branch an ordinary push goes to ('' when the command
+# names none: no refspec, or HEAD), else undef. Ordinary is `git [-C <dir>] push [plain options]
+# [<remote> [<branch> | <src>:<dst>]]`: any other option, remote name or character, a second
+# refspec, a tag, a `+` or an empty source is not.
+sub plain_push {
+    my @w = @_;
+    return undef unless @w && shift(@w) eq 'git';
+    splice @w, 0, 2 if @w > 2 && $w[0] eq '-C';
+    return undef unless @w && shift(@w) eq 'push';
+    @w = grep { !$PUSH_PLAIN{$_} } @w;
+    return undef if @w > 2 || (@w && $w[0] !~ /\A(?:$REMOTE|\.)\z/);
+    return '' if @w < 2 || $w[1] =~ /\A(?:HEAD|\@)\z/;
+    return undef unless $w[1] =~ m{\A(?:[A-Za-z0-9_@][A-Za-z0-9_./~^@-]*:)?(?:refs/heads/)?([A-Za-z0-9_][A-Za-z0-9_./-]*)\z};
+    my $to = $1;
+    return $w[1] =~ m{refs/(?!heads/)} || $to eq 'HEAD' ? undef : $to;
+}
+
+# plain_pushes(command) -> [branch, ...] when every push in a shell line is ordinary and names its
+# branch, else undef. The word "push" anywhere else in the line (a second shell, a commit message)
+# leaves it unknown: undef.
+sub plain_pushes {
+    my ($cmd) = @_;
+    my @to;
+    for my $w (words($cmd)) {
+        my @c = @$w;
+        shift @c while @c && $c[0] =~ /\A(?:rtk|proxy|command|time|nice|timeout|-[nk]|[0-9]+[smh]?)\z/;
+        my $b = plain_push(@c);
+        push @to, $b if defined $b && $b ne '';
+    }
+    my $n = () = ($cmd // '') =~ /push/gi;
+    return @to && $n == @to ? \@to : undef;
+}
+
+# risky(text) -> the id of a command in an action line that always asks again, else undef: a
+# force-push, a branch or tag delete, `rm -r`, a push of every branch, filter-repo or
+# filter-branch. Only a command counts: `git`, `gh`, `glab` or `rm` where a command can stand (or
+# a `push` with nothing but options and refs), up to a "not" or an "and". Prose about such an act
+# ("push the force-refresh fix", "remove the rm -rf call") is none.
+my $NOT = qr/\A(?:no|not|never|without|don't|avoid)\z/i;
+my $BEFORE = qr/\A(?:sudo|nohup|time|command|exec|env|xargs|-exec|rtk|\w+=.*|[0-9]+[smh]?|and|then|run|via|using|by|with|-|—|.*[:,])\z/is;
+sub risky {
+    my ($text) = @_;
+    for my $w (words($text)) {
+        my @c = map { s/\A[`"'(\$]+//r =~ s/[`"',.;)]+\z//r } @$w;
+        for my $i (0 .. $#c) {
+            last if $c[$i] =~ $NOT;
+            next if $i && $w->[$i - 1] !~ $BEFORE;
+            my @a;
+            for my $x (@c[$i + 1 .. $#c]) {
+                last if $x =~ $NOT || $x =~ /\A(?:and|then|but)\z/i;
+                push @a, $x;
+            }
+            my $r = _risky(lc($c[$i] =~ s{\A.*/}{}sr), @a);
+            return $r if defined $r;
+        }
+    }
+    return undef;
+}
+
+# _short(\@args, letters, stop) -> 1 when a bundle of short options (`-fu`) holds one of the letters
+# before a letter of `stop`, whose value the rest of the word is.
+sub _short {
+    my ($a, $l, $stop) = @_;
+    return scalar grep { /\A-[^-$stop$l]*[$l]/ } @$a;
+}
+
+# _long(\@args, option, least) -> 1 when one is that long option or an abbreviation of it, as git
+# reads them, of at least so many characters.
+sub _long {
+    my ($a, $o, $least) = @_;
+    return scalar grep { my $x = lc($_ =~ s/=.*//sr); length $x >= $least && index($o, $x) == 0 } @$a;
+}
+
+sub _risky {
+    my ($cmd, @a) = @_;
+    if ($cmd eq 'rm') { return _short(\@a, 'rR', '=') || _long(\@a, '--recursive', 3) ? 'recursive-delete' : undef }
+    return 'history-rewrite' if $cmd eq 'git-filter-repo';
+    if ($cmd eq 'gh' || $cmd eq 'glab') {
+        my $s = join ' ', map { lc } grep { !/\A-/ } @a;
+        return 'ref-delete' if $s =~ /\A(?:pr|mr) merge\b/
+            && (_short(\@a, 'd', $cmd eq 'gh' ? 'tbFAR' : 'mR') || grep { /\A--(?:delete|remove-source)-branch(?:=true)?\z/ } @a);
+        return 'ref-delete' if $s =~ /\Arelease delete\b/ && grep { $_ eq '--cleanup-tag' } @a;
+        return 'ref-delete' if grep({ $_ eq 'api' } @a) && grep({ /\A(?:-X|--method=)?DELETE\z/i } @a)
+            && grep { m{/(?:git/refs/(?:heads|tags)|repository/(?:branches|tags))/} } @a;
+        return undef;
+    }
+    if ($cmd eq 'git') {
+        while (@a && $a[0] =~ /\A-/) { splice @a, 0, $a[0] =~ /\A(?:-[Cc]|--(?:git-dir|work-tree|namespace))\z/ ? 2 : 1 }
+        $cmd = lc(shift(@a) // '');
+        return 'history-rewrite' if $cmd =~ /\Afilter-(?:repo|branch)\z/;
+        return 'ref-delete' if ($cmd eq 'branch' || $cmd eq 'tag') && (_short(\@a, 'dD', 'umFn') || _long(\@a, '--delete', 3));
+        return 'ref-delete' if $cmd eq 'update-ref' && _short(\@a, 'd', 'm');
+        return undef unless $cmd eq 'push';
+    }
+    elsif ($cmd ne 'push' || grep { !m{\A(?:-.+|$REMOTE|\S+/\S+)\z} } @a) { return undef }
+    # The value of -o and its kind is no option and no refspec.
+    my @o;
+    while (@a) {
+        my $x = shift @a;
+        if ($x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/) { shift @a; next }
+        push @o, $x;
+    }
+    return 'force-push' if _short(\@o, 'f', 'o') || grep { /\A(?:--for|\+[^\s+])/i } @o;
+    return 'ref-delete' if _short(\@o, 'd', 'o') || _long(\@o, '--delete', 4) || _long(\@o, '--prune', 5) || grep { /\A:[^\s:]/ } @o;
+    return 'protected-push' if _long(\@o, '--all', 4) || _long(\@o, '--branches', 3) || _long(\@o, '--mirror', 3)
+        || grep { /\*/ } @o;
+    return undef;
+}
+
 1;

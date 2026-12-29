@@ -8,8 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Changed
 
-- An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too. Before, every push to a protected branch was asked again.
-- A force-push, a rewrite of published history, a branch or tag delete and a recursive delete are now always asked again after a compaction or a resume, as deploys and production writes are.
+- An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too, when it was recorded as just that and names the branch. Anything more on a protected branch still asks again, as every push to one did before.
+- A force-push, a rewrite of published history, a branch or tag delete and a recursive delete now ask again on any branch after a compaction or a resume, as deploys and production writes do.
 - To be asked before every push or merge to a branch, `main` included, list it in `protected_branches`. A merge request into a listed branch now asks again too.
 
 ## [0.1.26] - 2026-12-29

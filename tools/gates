@@ -2122,9 +2122,9 @@ GATE_LIST_NEEDS = [
 # names the acts that ask again in the same words and says that main is none. Lines are found by what they say (a production write and a force-push in one
 # line), so a new step-4 variant is held too; GATE_CARRY_AT pins the lines that must exist.
 GATE_CARRY = "even when an approval carries"
-GATE_ACTIONS = ("force-push, published-history rewrite, branch, tag or recursive delete, push --all/--mirror, push or merge "
+GATE_ACTIONS = ("force-push, published-history rewrite, branch, tag or recursive delete, push --all/--branches/--mirror, push or merge "
                 "deploying to production or to a `protected_branches` name, or what the user or the repo wants asked each time")
-GATE_ORDINARY = "main, or a branch only called protected, is no gate"
+GATE_ORDINARY = "an ordinary push or merge, to main too, is no gate"
 GATE_CARRY_LINE = re.compile(r"production write.*force-push, published-history rewrite")
 GATE_CARRY_TEXTS = (RESUME_REL, RESUME_CTX_REL)
 GATE_CARRY_AT = [(RESUME_REL, r"^3\. \*\*Approvals", 1), (RESUME_CTX_REL, r"^\[prod-forbid\] 4\. ", 1),
