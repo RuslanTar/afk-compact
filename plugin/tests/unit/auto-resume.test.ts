@@ -1086,6 +1086,8 @@ test('AR-P9: the continue\'s text: stop in one line, act on nothing that waits f
   // Live runs: an open question stopped free work, and ordered work waited for a "go-ahead".
   expect(conts(w)[0]).toMatch(/blocks only the steps that depend on it/)
   expect(conts(w)[0]).toMatch(/do every other step they already asked for; only a gated step needs a new go-ahead/)
+  // A step under U-n is free to go on by its line in the summary: the turn checks that it is the same step.
+  expect(conts(w)[0]).toMatch(/A recorded approval covers only the action and the targets it names: act on it only if both match\./)
   expect(conts(w)[0]).toMatch(/No tool call, no probe, no status, no open question, no other line, no invented work\./)
 })
 

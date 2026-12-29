@@ -348,9 +348,10 @@ sub _waits_of {
 # (lane.ts, the block of the same name, says why and has the same patterns; helper case AD-17 checks both
 # sides with one set of rows). What fits no form is free.
 my $ASK_RE = qr/^(?:gated: )?ask user:/iaa;
-my $ACT_RE = qr{^(?:git (?:-C \S+ )?push|(?:gh|glab) (?:[a-z]+ (?:merge|create|comment)|release (?!view|list|download)[a-z]+)|push|merge|deploy|release|publish|post|send|delete (?:the )?remote (?:branch|branches|tags?))(?![\w/-]|\.\w)(?! [a-z-]+: )}iaa;
+my $ACT_RE = qr{^(?:git (?:-C \S+ )?push|(?:gh|glab) (?:[a-z]+ (?:merge|create|comment)|release (?!view|list|download)[a-z]+)|push|merge|deploy|release|publish|post|delete (?:the )?remote (?:branch|branches|tags?))(?![\w/-]|\.\w)(?! [a-z-]+: )}iaa;
 # The fields an approval line may have behind its action and targets, each whole.
 my $FIELD_RE = qr/^(?:once|standing(?: \(until [^)]*\))?|checked[\d :+-]*|not yet used|used [\d :+-]+|given .*)$/iaa;
+my $TARGETS_RE = qr/^targets \S(?!.*; ?context only\b)/iaa;
 my $NO_GATE_RE = qr/^(?:none|no gate|not gated|no approval needed)\b/iaa;
 my $STAY_RE = qr/^stay in this Claude Code process\b/iaa;
 
@@ -382,7 +383,7 @@ sub _covered {
     return @under && !(grep { !$rows || !$rows->{$_} } @under) ? 1 : 0;
 }
 
-# lane.ts `approvalRows`: the U-n of the Approvals section that are standing, or checked and not used.
+# lane.ts `approvalRows`: the U-n of the Approvals section that are standing, or one-time and not used.
 sub _approval_rows {
     my ($t) = @_;
     my %out;
@@ -390,10 +391,11 @@ sub _approval_rows {
     for my $l (@l) {
         my ($id) = $l =~ /^[ *-]*(U-\d{1,4}):? approval\b/iaa or next;
         (my $says = $l) =~ s/"[^"]*"|\x{201C}[^\x{201D}]*\x{201D}/ /g;
-        my (undef, @f) = split /·/, $says, -1;
-        @f = grep { !/^targets\b/iaa } map { _trim($_) } @f;
-        my $ok = !(grep { $_ !~ $FIELD_RE } @f)
-            && ((grep { /^standing/iaa } @f) || ((grep { /^checked/iaa } @f) && !grep { /^used/iaa } @f));
+        my ($head, @all) = map { _trim($_) } split /·/, $says, -1;
+        my @f = grep { $_ !~ $TARGETS_RE } @all;
+        my $has = sub { my ($re) = @_; return scalar grep { $_ =~ $re } @f };
+        my $ok = $head =~ /\baction \S/iaa && @f < @all && !(grep { $_ !~ $FIELD_RE } @f)
+            && ($has->(qr/^standing/iaa) || ($has->(qr/^once/iaa) && $has->(qr/^not yet used/iaa) && !$has->(qr/^used/iaa)));
         if ($ok) { $out{ uc $id } = 1 } else { delete $out{ uc $id } }
     }
     return \%out;

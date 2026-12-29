@@ -262,7 +262,7 @@ const ASK_RE = /^(?:gated: )?ask user:/i
  * (`release-notes`, `push.ts`) is another word, and one with a second word and a colon a title (`Release notes: …`).
  */
 const ACT_RE = new RegExp('^(?:git (?:-C \\S+ )?push|(?:gh|glab) (?:[a-z]+ (?:merge|create|comment)|release (?!view|list|download)[a-z]+)|' +
-  'push|merge|deploy|release|publish|post|send|delete (?:the )?remote (?:branch|branches|tags?))(?![\\w/-]|\\.\\w)(?! [a-z-]+: )', 'i')
+  'push|merge|deploy|release|publish|post|delete (?:the )?remote (?:branch|branches|tags?))(?![\\w/-]|\\.\\w)(?! [a-z-]+: )', 'i')
 
 /** A step's words: no number, no marks (each a `;`), no emphasis or code marks, plain spaces. */
 function plainStep(item: string): string {
@@ -291,20 +291,24 @@ function covered(t: string, rows: ReadonlySet<string>): boolean {
 
 /** The fields an approval line may have behind its action and targets, each whole. */
 const FIELD_RE = /^(?:once|standing(?: \(until [^)]*\))?|checked[\d :+-]*|not yet used|used [\d :+-]+|given .*)$/i
+/** Its targets, without the note that makes the line context only. */
+const TARGETS_RE = /^targets \S(?!.*; ?context only\b)/i
 /**
- * The U-n a step can name as its approval: a line of the Approvals section (`U-2 approval "…" — action
- * … · targets … · once · checked · not yet used`) that is standing, or checked and not used. Read from its
- * fields, never from the person's quoted words; a line with any other field (`not yet checked`,
- * `superseded by U-5`, `context only, …`) is none.
+ * The U-n a step can name as its approval: a line of the Approvals section in the template's form
+ * (`U-2 approval "…" — action … · targets … · once · not yet used`) that is standing, or one-time and not
+ * used. Read from its fields, never from the person's quoted words; a line without an action or targets, or
+ * with any other field (`not yet checked`, `superseded by U-5`, `context only, …`, `denied …`), is none.
  */
 function approvalRows(text: string): Set<string> {
   const out = new Set<string>()
   for (const l of section(text, 'approvals') ?? []) {
     const id = /^[ *-]*(U-\d{1,4}):? approval\b/i.exec(l)?.[1]?.toUpperCase()
     if (id === undefined) continue
-    const fields = l.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ').split('\u00b7').slice(1).map(f => f.trim()).filter(f => !/^targets\b/i.test(f))
+    const [head = '', ...all] = l.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ').split('\u00b7').map(f => f.trim())
+    const fields = all.filter(f => !TARGETS_RE.test(f))
     const has = (re: RegExp) => fields.some(f => re.test(f))
-    if (fields.every(f => FIELD_RE.test(f)) && (has(/^standing/i) || (has(/^checked/i) && !has(/^used/i)))) out.add(id)
+    if (/\baction \S/i.test(head) && fields.length < all.length && fields.every(f => FIELD_RE.test(f)) &&
+      (has(/^standing/i) || (has(/^once/i) && has(/^not yet used/i) && !has(/^used/i)))) out.add(id)
     else out.delete(id)
   }
   return out

@@ -27,7 +27,7 @@ import { HOUR_MS, inHour, look, sends, step } from './record'
 export function continueLine(name: string, after?: ContAfter, key?: string): string {
   const why = after === 'pause' || after === 'handoff' ? 'automatic work goes on now.' : after === 'native' ? 'automatic work goes on now. Claude Code compacted the session in the middle of your last turn.' : 'the session was compacted at the checkpoint you reached.'
   return `Note from the user's ${name} plugin: ${why} Continue from Step 1 of the summary, or from the first step that can start; first act on any background result that was only noted. ` +
-    'An open question or approval blocks only the steps that depend on it: do nothing that waits for the user\'s answer or approval, and do every other step they already asked for; only a gated step needs a new go-ahead. ' +
+    'An open question or approval blocks only the steps that depend on it: do nothing that waits for the user\'s answer or approval, and do every other step they already asked for; only a gated step needs a new go-ahead. A recorded approval covers only the action and the targets it names: act on it only if both match. ' +
     'If nothing can start, because every step waits for a running job or for the user, this comes before every rule of the resume block: your whole reply is one line of at most 15 words that says which of the two it waits for, such as "Nothing can start: a job is still running." No tool call, no probe, no status, no open question, no other line, no invented work. Never ask the user to write just so that the work goes on.' + (key !== undefined ? ` [${key}]` : '')
 }
 
