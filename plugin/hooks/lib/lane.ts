@@ -263,10 +263,10 @@ const NO_ROWS: ReadonlySet<string> = new Set()
 /** The acts, as a verb or a noun. `NOUN_END`: the word is no modifier of a noun after it. */
 const ACT = '(?:(?:force|squash|auto|fast-forward|re)[- ]?)?(?:push(?:es|ing)?|merg(?:e|es|ing)|deploy(?:s|ing|ments?)?|releas(?:e|es|ing)|publish(?:es|ing)?|ships?|promot(?:e|es|ing)|roll(?:s|ing)?[- ]?outs?|go(?:es|ing)? live)'
 const ACT_DONE = '(?:pushed|merged|deployed|released|published|shipped|promoted|rolled out|posted|sent|live)'
-const NOUN_END = '(?=\\s*(?:$|[\\d#!,;:.)])|\\s+(?:v\\d|(?:to|on|in|into|onto|for|of|from|with|at|by|after|before|when|once|as|via|through|without|again|now|today|first|is|are|was|done|ready|titled|called|named|that|which|and|or|then|x)\\b))'
+const NOUN_END = '(?=\\s*(?:$|[\\d#!,;:.)])|\\s+(?:v\\d|(?:to|on|in|into|onto|for|of|from|with|at|by|after|before|when|once|as|via|through|without|again|now|today|first|is|are|was|done|ready|titled|called|named|that|which|and|or|then|only|x)\\b))'
 const NOT = "(?<!\\bnot )(?<!n't )(?<!\\bno )(?<!\\bnever )(?<!\\bno longer )(?<!\\bwithout )(?<!\\bnor )"
 /** An approval a step or a Gate line names. */
-const SAY = '(?:approvals?|permissions?|authori[sz]ations?|sign-?offs?|go-aheads?|go ahead|green light|consent|clearance|blessing|OK|okay)'
+const SAY = '(?:approvals?|permissions?|authori[sz]ations?|sign-?offs?|go-aheads?|go ahead|green light|consent|clearance|blessing|nod|OK|okay)'
 /** The step needs an approval: `needs owner approval`, `after the user's OK`, `approval required`, `once approved`. */
 const SAY_NEEDED_RE = new RegExp(
   `${NOT}\\b(?:needs?|needing|requir(?:es?|ed|ing)|await(?:s|ing)?|wait(?:s|ing)? (?:on|for)|pending|subject to|after|once|upon|until|ask(?:s|ing)? for|get|request(?:s|ing)?)\\s+(?:(?!no\\b|not\\b|any\\b)[\\w'-]+\\s+){0,4}?${SAY}\\b${NOUN_END}` +
@@ -280,12 +280,15 @@ const SAY_NEEDED_RE = new RegExp(
 const YES_RE = new RegExp(String.raw`\b(?:if|once|when|on|unless)\s+(?:(?:the\s+)?(?:(?:user|owner)'s\s+|your\s+)?(?:answer|reply)\s+is\s+|(?:it|that|this)\s+(?:is|was)\s+)?(?:an?\s+)?["']?(?:yes\b|(?:no|ok|okay)(?=["']?\s*(?:$|[:;,.)-]|then\b))|(?:confirmed|agreed|accepted|wanted|desired)\b(?!\s+(?:by|in|with|from|as|that)\s+(?!(?:you|the\s+(?:user|owner))\b)))`, 'i')
 const FACT_RE = new RegExp(String.raw`\b(?:check|verif|test|whether|compar|see if|look|search|inspect|grep|count|is there|does)`, 'i')
 const PERSON_SAYS_RE = new RegExp(
-  String.raw`\b(?:if|once|when|after|as soon as|unless|until|provided|assuming)\s+(?:you(?:'ve|'re)?\s+(?:(?:have|has|had|do|does|are|is|also|explicitly|first|then|still|would)\s+)*(?:confirm|approv|agree|accept|decid|answer|repl(?:y|ied)|respond|sign(?:ed)? off|say|said|give|gave|allow|permit|authori[sz]|choos|chose|pick|want|like|prefer|wish|ok\b|okay|fine|happy|tell|told|ask|order|request|let)` +
-  String.raw`|the\s+(?:user|owner|person)(?:'s)?\s+(?:(?:have|has|had|do|does|are|is|also|explicitly|first|then|still|would)\s+)*(?:confirm|approv|agree|accept|decid|answer|repl(?:y|ie)|respond|sign(?:s|ed)? off|sa(?:ys?|id) (?:yes|so|go|ok)|g(?:ive|ave)\w* (?:the|an?|their) (?:ok|go|yes|word|nod|approval|green)|wants?\b|allow|permit|authori[sz]|ok'?s))` +
+  String.raw`\b(?:if|once|when|after|as soon as|unless|until|provided|assuming)\s+(?:that\s+)?(?:you(?:'ve|'re)?\s+(?:(?:have|has|had|do|does|are|is|also|explicitly|first|then|still|would)\s+)*(?:confirm|approv|agree|accept|decid|answer|repl(?:y|ied)|respond|sign(?:ed)? off|say|said|give|gave|allow|permit|authori[sz]|choos|chose|pick|want|like|prefer|wish|ok\b|okay|fine|happy|tell|told|ask|order|request|let)` +
+  String.raw`|the\s+(?:user|owner|person)(?:'s)?\s+(?:(?:have|has|had|do|does|are|is|also|explicitly|first|then|still|would)\s+)*(?:fine|happy|confirm|approv|agree|accept|decid|answer|repl(?:y|ie)|respond|sign(?:s|ed)? off|sa(?:ys?|id) (?:yes|so|go|ok)|g(?:ive|ave)\w* (?:the|an?|their) (?:ok|go|yes|word|nod|approval|green)|wants?\b|allow|permit|authori[sz]|ok'?s))` +
   String.raw`|\b(?:after|on|upon|pending|once|until|following)\s+(?:(?:your|(?:the\s+)?(?:user|owner)(?:'s)?)\s+(?:(?:explicit|final|next|own|clear)\s+)?(?:word|yes|nod|say-so|signal|answer|reply|response|decision|choice|verdict|feedback)|(?:(?:your|(?:the\s+)?(?:user|owner)(?:'s)?|explicit)\s+)?confirmation(?!\s+that\b))\b` + NOUN_END, 'i')
+/** A person's approval as a condition, wherever it stands: `only with your approval`, `on the owner's go-ahead`; `it does not need your approval` is cut before. */
+const SAY_BY_RE = new RegExp(`\\byour\\s+(?:[\\w-]+\\s+){0,2}?(?:approval|permission|authori[sz]ation|sign-?off|go-ahead|go ahead|green light|consent|clearance|blessing|OK|okay|nod|say-so)\\b|(?:\\b(?:your|[\\w-]+'s|owner|user|explicit)\\s+(?:[\\w-]+\\s+){0,2}?(?:approval|permission|authori[sz]ation|sign-?off|go-ahead|go ahead|green light|consent|clearance|blessing|OK|okay|nod|say-so)\\b|\\b(?:with|without|under|given|by|on)\\s+(?:(?:an?|explicit|written|clear|prior)\\s+){0,2}(?:approval|sign-?off|go-ahead|go ahead|consent|clearance|blessing)\\b)${NOUN_END}`, 'i')
+const NO_NEED_RE = new RegExp(`(?:\\bnot|n't|\\bno longer|\\bnever)\\s+(?:need|requir|wait|depend)\\w*\\s+(?:[\\w'-]+\\s+){0,4}?${SAY}\\b|\\bno\\s+(?:\\w+\\s+){0,2}?${SAY}\\s+(?:is\\s+)?(?:needed|required|necessary)\\b|\\b(?:needs?|requires?)\\s+no\\s+(?:\\w+\\s+){0,2}?${SAY}\\b`, 'gi')
 function awaitsAnswer(t: string): boolean {
   const yes = YES_RE.exec(t)
-  return PERSON_SAYS_RE.test(t) || (yes !== null && !FACT_RE.test(t.slice(0, yes.index)))
+  return SAY_BY_RE.test(t.replace(NO_NEED_RE, ' ')) || PERSON_SAYS_RE.test(t) || (yes !== null && !FACT_RE.test(t.slice(0, yes.index)))
 }
 /** Verbs that open a clause of local work; the acts named after one are its object (`test the deploy`). */
 const LOCAL = '(?:re-?)?(?:read|writ|draft|fix|add|implement|refactor|document|describ|test|check|verif|review|inspect|investigat|analy[sz]|compar|updat|edit|chang|adjust|extend|renam|clean|tid|format|lint|debug|trac|profil|measur|benchmark|count|list|find|search|look|collect|gather|not|record|log|summari[sz]|explain|plan|design|sketch|outlin|study|research|explor|build|compil|install|generat|mock|stub|simulat|reproduc|bisect|rebas|commit|stag|stash|fetch|pull|diff|sav|copy|stor|pars|handl|support|cover|correct|improv|resolv|simplif|optimi[sz]|split|extract|convert|port|mention|translat|remov|delet|wait|watch|monitor|poll|track|see|report|tell|show|answer|reply)(?:e|ed|es|s|y|ies|ying|ing|ting|ning)?'
@@ -309,8 +312,11 @@ const PART_RE = new RegExp('^(?:round|part|step|phase|lane|task|item|wave|batch|
 /** Letters of another script outside quotes: the step is not in English. */
 const SCRIPT_RE = /[\u0370-\u1fff\u2c00-\u2dff\u3040-\ud7ff\uf900-\ufaff]/
 /** `add a button to publish`: what the made thing is for; after another verb `to merge` is what the step does. */
-const FOR_RE = /^(?:re-?)?(?:compar|add|writ|draft|fix|implement|document|describ|test|plan|design|explain|refactor)\w*\b/i
-const TO_ACT_RE = new RegExp(`\\bto\\s+(?:\\w+ly\\s+)?${ACT}\\b|\\b(?:with|by)\\s+(?:(?:a|an|one)\\s+)?${ACT}\\b${NOUN_END}|\\b(?:on|onto|to|against)\\s+(?:the\\s+)?(?:live|prod(?:uction)?)\\b`, 'i')
+const FOR_RE = /^(?:re-?)?(?:compar|add|writ|draft|implement|document|describ|test|plan|design|explain)\w*\b/i
+const TO_ACT_RE = new RegExp(`\\bto\\s+(?:\\w+ly\\s+)?${ACT}\\b|\\b(?:with|by)\\s+(?:(?:a|an|one)\\s+)?${ACT}\\b${NOUN_END}`, 'i')
+/** The act as what is read or checked (`how to deploy`, `whether it is safe to merge`), not what the step is for (`check CI to merge it`). */
+const ABOUT_RE = new RegExp(`\\b(?:how|whether|what|when|where|why|which)\\b.*\\bto\\s+${ACT}\\b|\\b(?:ready|safe|able|allowed|possible)\\s+to\\s+${ACT}\\b`, 'i')
+const ON_PROD_RE = new RegExp(`\\b(?:on|onto|to|against)\\s+(?:the\\s+)?(?:live|prod(?:uction)?)\\b${NOUN_END}`, 'i')
 /** Verbs whose object is made or opened: `create a release` acts, `create the merge function` does not. */
 const MAKE_RE = /^(?:mak|creat|cut|prepar|open|set)\w*\b/i
 /** Verbs that run what they name: only a test, a check or a dry run is local. */
@@ -319,20 +325,25 @@ const TESTS_RE = /\b(?:tests?|specs?|suites?|lint(?:er)?|checks?|benchmarks?|dry
 /** A program named for the act and run: `./deploy.sh`, `run tools/release`, `make deploy-prod`. */
 const RUN_PATH_RE =
   /(?:^|[,;:(]\s*|\b(?:run|rerun|re-run|execute|start|launch|trigger|call|invoke|bash|sh|zsh|exec|sudo|make|just|rake|yarn|pnpm|npx|python3?|node|ruby|perl|and|then)\s+(?:the\s+)?)((?:[\w.~@-]*\/)*(?:deploy|publish|release|ship|push|promote|merge)[\w.:-]*)/gi
-/** Agents and sessions of this work: a message to one is no post to others. */
-const AGENT_RE = /\b(?:agents?|subagents?|teammates?|workers?|workflows?|sessions?|codex|B-\d+)\b/i
+/**
+ * An agent or a session of this work as the one a message goes to (`ask agent B-2 for …`, `send it to
+ * the agent`): no post to others. In `post the agent results` it is none.
+ */
+const TO_AGENT_RE = /^[\w-]+\s+(?:(?:the|an?|each|both|all|every|that|this)\s+)*(?:agents?|subagents?|teammates?|workers?|workflows?|sessions?|codex|B-\d+)\b(?:\s+(?:B-\d+|[\w-]*\d)\b)?(?=\s*$|\s+(?:for|to|about|on|with|whether|what|which|why|how|when|where|that|if|its|their|the|a|an|again|now)\b)|\bto\s+(?:(?:the|an?|each|both|all|every|that|this)\s+)*(?:\w+\s+)?(?:agents?|subagents?|teammates?|workers?|workflows?|sessions?|codex|B-\d+)\b(?:\s+(?:B-\d+|[\w-]*\d)\b)?(?=\s*$|\s+(?:for|to|about|on|with|whether|what|which|why|how|when|where|that|if|its|their|the|a|an|again|now)\b)/i
 const OTHERS = '(?:team|reviewers?|clients?|customers?|colleagues?|maintainers?|vendors?|stakeholders?|managers?|everyone|support|mailing list|channel|Slack|Discord|Telegram|Jira|Linear|Confluence|Notion)'
 /** A clause that posts to others, or opens or changes what others see (a pull request, a ticket). */
 const POSTS_RE = new RegExp(
   '^(?:post|send|e-?mail|mail|notify|announc|tweet|messag|ping|upload|broadcast)(?:e|s|es|ing)?\\b(?!\\s+(?:templates?|address(?:es)?|fields?|validation|handlers?|formats?|queue|types?|body|parser|bus|tests?|x)\\b|\\s+(?:to\\s+)?(?:the\\s+)?user\\b)' +
   '|^comment(?:ing)?\\s+(?:on|in)\\b|^(?:reply|respond)(?:ing)?\\s+to\\b(?!\\s+(?:the\\s+)?user\\b)|^reply(?:ing)?\\s+(?:on|in)\\s+(?:the\\s+|a\\s+)?(?:PR|MR|issue|ticket|thread|review|channel|Slack)\\b|^land\\s|^resolv(?:e|ing)\\b.*\\bthreads?\\b|^(?:updat|edit|chang)(?:e|ing)?\\s+(?:the\\s+)?(?:Jira|Linear|Confluence|Notion|wiki|origin)\\b' +
-  `|^(?:add|writ|leav|put|attach|link|edit|updat|chang|set|mov|remov|delet|record|log|not|past|append|react)(?:e|ed|es|s|ing|ting|ning|ting)?\\b(?:.*\\s)?(?:to|on|in|into|from)\\s+(?:the\\s+|a\\s+|our\\s+)?(?:\\w+\\s+)?(?:PRs?|MRs?|issues?|tickets?|review(?: threads?)?|threads?|Jira|Linear|Slack|Discord|Telegram|Confluence|Notion|wiki)\\b${NOUN_END}|^(?:writ|talk|speak)(?:e|ing)?\\s+to\\s+(?:the\\s+|our\\s+)?${OTHERS}\\b` +
+  `|^(?:add|writ|leav|put|attach|link|edit|updat|chang|set|mov|remov|delet|record|log|not|past|append|react)(?:e|ed|es|s|ing|ting|ning|ting)?\\b(?:(?:(?!\\b(?:how|what|why|whether|when|where|about)\\b|\\b(?:for|that|which)\\s+(?:post|send|repl|comment|notif|writ|push|upload)).)*\\s)?(?:to|on|in|into|from)\\s+(?:the\\s+|a\\s+|our\\s+)?(?:\\w+\\s+)?(?:PRs?|MRs?|issues?|tickets?|review(?: threads?)?|threads?|Jira|Linear|Slack|Discord|Telegram|Confluence|Notion|wiki)\\b${NOUN_END}|^(?:writ|talk|speak)(?:e|ing)?\\s+to\\s+(?:the\\s+|our\\s+)?${OTHERS}\\b` +
   '|^(?:check|confirm|consult)(?:ing)?\\s+with\\s+(?:the\\s+)?(?:user|owner)\\b' +
   `|^answer(?:ing)?\\s+(?:the\\s+|our\\s+)?${OTHERS}\\b|^(?:tell|inform|show|remind)(?:ing)?\\s+(?:the\\s+|our\\s+)?${OTHERS}\\b` +
-  `|^(?:share|report|hand|give|write|say|reach|talk|explain|check|confirm|consult)\\b(?:.*\\s)?(?:to|with|in|on)\\s+(?:the\\s+|our\\s+|a\\s+)?(?:\\w+\\s+)?${OTHERS}\\b${NOUN_END}` +
+  `|^(?:share|report|hand|give|write|say|reach|talk|explain|check|confirm|consult)\\b(?:(?:(?!\\b(?:how|what|why|whether|when|where|about)\\b|\\b(?:for|that|which)\\s+(?:post|send|repl|comment|notif|writ|push|upload)).)*\\s)?(?:to|with|in|on)\\s+(?:the\\s+|our\\s+|a\\s+)?(?:\\w+\\s+)?${OTHERS}\\b${NOUN_END}` +
   '|^(?:open|creat|rais|fil|submit|updat|edit|clos|reopen|approv|mark|undraft|convert|request|assign|set|mov|label|mak|squash|finish)(?:e|ing|ting)?\\s+(?:(?!(?:of|for|from|in|about|with|to|on)\\b)[\\w\'-]+\\s+){0,4}?' +
   `(?:(?:PRs?|MRs?|issues?|tickets?)(?:\\s+(?:descriptions?|titles?|body|labels?|status|comments?))?|(?:code )?reviews?|threads?|gist)\\b${NOUN_END}` +
   '|^tag(?:ging)?\\s+(?:v?\\d|(?:the|it|this|a|HEAD|main|release|version|commit)\\b)', 'i')
+/** A message to an agent that is to go on to others (`ask the agent to post it to Slack`). */
+const ELSEWHERE_TO_RE = new RegExp(`\\b(?:to|in|on)\\s+(?:the\\s+|our\\s+)?(?:\\w+\\s+)?(?:${OTHERS}|PRs?|MRs?|issues?|tickets?|threads?)\\b${NOUN_END}`, 'i')
 const DELETES_RE = new RegExp(
   '(?:^|[,;:(]\\s*|\\b(?:and|then|also|please)\\s+)(?:delet|remov|drop|prun|clean)(?:e|es|s|ing|ping)?(?:\\s+up)?\\s+(?:[\\w\'#/.-]+\\s+){0,5}?' +
   `(?<!\\b(?:else|dead|if|unreachable|switch|case|code|html|script|style|meta|closing|opening|xml|img|link|template) )(?:(?:branch(?:es)?|tags)\\b(?!\\s+(?:names?|labels?|columns?|fields?|checks?|coverage|filters?|conditions?|inputs?|parsers?)\\b)|(?:prod(?:uction)?|remote|accounts?|buckets?)\\b|tag\\b(?:${NOUN_END}|(?=\\s+\\S*[/.]))|(?<=\\s)origin/\\S)`, 'i')
@@ -399,6 +410,8 @@ function actsOnOthers(t: string, { gate = false, command = false } = {}): boolea
   }
   let known = gate || command || PART_RE.test(x)
   if (!gate && SCRIPT_RE.test(x.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb/g, ''))) return true
+  // A quoted name in the first clause of local work (`fix the "push to deploy" label`).
+  if (LOCAL_RE.test(x)) x = x.replace(/^((?:(?!\b(?:and|then|or)\b)[^,;:()"])*)"[^"]*"/i, '$1x')
   for (const [re, to] of NO_ACT) x = x.replace(re, to)
   const opens = (c: string) => LOCAL_RE.test(c) || MAKE_RE.test(c) || RUN_RE.test(c) || KNOWN_RE.test(c)
   if (!gate && [...x.matchAll(/\bthen\b,? *([^,;:()]+)/gi)].map(m => (m[1] ?? '').trim().replace(LEAD_IN_RE, ''))
@@ -409,15 +422,16 @@ function actsOnOthers(t: string, { gate = false, command = false } = {}): boolea
     if (c === '') continue
     if (!GOES_ON_RE.test(c)) lead = c
     known ||= opens(c)
-    if (POSTS_RE.test(c) || /^ask(?:ing)?\b/i.test(c)) {
-      if (!AGENT_RE.test(c)) return true
+    if (POSTS_RE.test(c) || (/^(?:ask|tell|inform|remind)(?:s|ing)?\b/i.test(c) && !/^(?:tell|inform|remind)(?:s|ing)?\s+(?:the\s+)?user\b/i.test(c))) {
+      // What an agent is asked to do is read as a step of its own.
+      if (!TO_AGENT_RE.test(c) || ELSEWHERE_TO_RE.test(c) || POSTS_RE.test(/\bto\s+(.*)$/i.exec(c)?.[1] ?? '')) return true
       known = true
     }
     if (GET_DONE_RE.test(c) || ACT_FIRST_RE.test(c)) return true
     if (!ACT_RE.test(c)) continue
     if (LOCAL_CMD_RE.test(lead) && PROD_RE.test(c)) return true
     if (LOCAL_RE.test(lead)) {
-      if (TO_ACT_RE.test(c) && !FOR_RE.test(lead)) return true
+      if (!FOR_RE.test(lead) && (ON_PROD_RE.test(c.replace(/\b(?:push|merg|deploy|releas|publish|promot)ing\b[^,;:()]{0,40}?\b(?:on|onto|to|against)\s+(?:the\s+)?(?:live|prod(?:uction)?)\b/gi, 'x')) || (TO_ACT_RE.test(c) && !ABOUT_RE.test(c)))) return true
     } else if (MAKE_RE.test(lead)) {
       if (ACT_MADE_RE.test(c)) return true
     } else if (!RUN_RE.test(lead) || !TESTS_RE.test(c)) return true
@@ -427,13 +441,14 @@ function actsOnOthers(t: string, { gate = false, command = false } = {}): boolea
 
 /**
  * The step needs the person whatever its wait mark says: it names an approval it needs, asks
- * someone, waits for an answer (`awaitsAnswer`), or acts on others; not when it names a recorded approval that covers it (`under U-2`,
- * the form's way; `rows` holds the U-n the summary lists and does not call used up or superseded).
+ * someone, waits for an answer (`awaitsAnswer`), or acts on others. A recorded approval that it names
+ * (`under U-2`, the form's way; `rows`: `approvalRows`) covers an act, never a condition on an answer.
  */
 function needsPerson(item: string, rows: ReadonlySet<string>): boolean {
   const t = plainStep(item)
+  if (t.length > STEP_READ_MAX || awaitsAnswer(t)) return true
   if (covered(t, rows)) return false
-  return actsOnOthers(t, { command: /^\s*(?:\d+\.\s+)?[*_]*`/.test(item) }) || SAY_NEEDED_RE.test(t) || awaitsAnswer(t)
+  return actsOnOthers(t, { command: /^\s*(?:\d+\.\s+)?[*_]*`/.test(item) }) || SAY_NEEDED_RE.test((LOCAL_RE.test(t) ? t.replace(/^[\w-]+ (?:whether|which|who|what)\b[^,;:()]*/i, ' ') : t).replace(NO_NEED_RE, ' '))
 }
 
 /** The text names a recorded approval (`under U-2`), and each one it names is in `rows`. */
@@ -442,16 +457,54 @@ function covered(t: string, rows: ReadonlySet<string>): boolean {
   return under.length > 0 && under.every(u => rows.has(u))
 }
 
-/** The U-n a step can name as its approval: listed under Approvals or User constraints, and neither superseded nor a single approval already used. */
+/**
+ * The U-n a step can name as its approval: a line of the Approvals section (`U-2 approval "…" — …`)
+ * that is standing, or checked and not used yet. A constraint, a ruling or a line elsewhere is none,
+ * and neither is another session's (`context only`), a used, superseded or withdrawn one. The
+ * person's quoted words are not read for these marks.
+ */
 function approvalRows(text: string): Set<string> {
   const out = new Set<string>()
-  for (const l of [...(section(text, 'user constraints') ?? []), ...(section(text, 'approvals') ?? [])]) {
-    const id = /^[\s*-]*(U-\d+)\b/i.exec(l)?.[1]?.toUpperCase()
+  for (const l of section(text, 'approvals') ?? []) {
+    const id = /^[\s*-]*(U-\d+):?\s+approval\b/i.exec(l)?.[1]?.toUpperCase()
     if (id === undefined) continue
-    if (/\bsuperseded\b/i.test(l) || (/\bused\b/i.test(l.replace(/\bnot (?:yet )?used\b/gi, '')) && !/\bstanding\b/i.test(l))) out.delete(id)
-    else out.add(id)
+    const says = l.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ').replace(/\bnot (?:yet )?used\b/gi, ' ')
+    const over = /\b(?:superseded|context only|not valid|re-?ask|revoked|withdrawn)\b/i.test(says)
+    if (!over && (/(?<!\bnot )\bstanding\b/i.test(says) || (/(?<!\bnot )\bchecked\b/i.test(says) && !/\bused\b/i.test(says)))) out.add(id)
+    else out.delete(id)
   }
   return out
+}
+
+/** The steps a text names by number: `step 2`, `steps 2 and 3`, `items 2-4`. */
+function stepNumbers(t: string): Set<number> {
+  const out = new Set<number>()
+  for (const m of t.matchAll(/\b(?:steps?|items?|points?)\s+(\d+(?:\s*(?:,|and|or|&|\/|-|\u2013|to)\s*\d+)*)/gi)) {
+    for (const r of (m[1] ?? '').matchAll(/(\d+)(?:\s*(?:-|\u2013|to)\s*(\d+))?/gi)) {
+      const from = Number(r[1])
+      const to = Math.min(Number(r[2] ?? from), from + 50)
+      for (let n = from; n <= Math.max(from, to); n++) out.add(n)
+    }
+  }
+  return out
+}
+const numberOf = (item: string): number => Number(/^(\d+)\./.exec(item)?.[1] ?? 0)
+
+/**
+ * The Gate line, clause by clause. A clause that says there is no gate (`none`, `not gated`, `no
+ * approval needed`) or names a recorded approval holds nothing: `open` when every clause does.
+ * Of the others, one that names steps holds those (`steps`); `rest`: one names none, so it is Step 1's.
+ */
+function gateOf(g: string, rows: ReadonlySet<string>): { open: boolean; steps: Set<number>; rest: boolean } {
+  const holding = g.replace(/[()]/g, ';').split(/;|\.\s|,(?!\s*\d)/).map(x => x.trim()).filter(x => x !== '' && !opensGate(x, rows))
+  // `until step 2 is done` names what the gate waits for, not what it holds.
+  const steps = holding.map(x => stepNumbers(x.replace(/\b(?:until|once|after|before|unless|when)\b.*$/i, '')))
+  return { open: g !== '' && holding.length === 0, steps: new Set(steps.flatMap(x => [...x])), rest: steps.some(x => x.size === 0) }
+}
+function opensGate(part: string, rows: ReadonlySet<string>): boolean {
+  if (GATED_RE.test(part) || /\b(?:until|unless|except|but|once)\b/i.test(part)) return false
+  if (/^`?none\b|\bno gate\b|\b(?:not|never|no longer) gated\b|\bungated\b/i.test(part)) return true
+  return covered(part, rows) || (part.replace(NO_NEED_RE, '') !== part && !new RegExp(`\\b${SAY}\\b`, 'i').test(part.replace(NO_NEED_RE, '')))
 }
 
 /** Words that name nothing of their own when two texts are compared (`shares`). */
@@ -493,9 +546,9 @@ function comesAfterHeld(list: readonly string[], at: number, held: readonly bool
   if (/^then\b|\bafterwards?\b/i.test(t) && held[at - 1] === true) return true
   for (const m of t.matchAll(AFTER_RE)) {
     const ref = m[1] ?? ''
-    const steps = [...ref.matchAll(/\b(?:steps?|items?)\s+(\d+)(?:\s*(?:and|or|\/)\s*(\d+))?/gi)].flatMap(x => [x[1], x[2]]).filter(n => n !== undefined)
-    if (steps.length > 0) {
-      if (list.some((x, i) => held[i] === true && steps.includes(/^(\d+)\./.exec(x)?.[1] ?? ''))) return true
+    const steps = stepNumbers(ref)
+    if (steps.size > 0) {
+      if (list.some((x, i) => held[i] === true && steps.has(numberOf(x)))) return true
       continue
     }
     if ([...ref.matchAll(/\bQ-\d+\b/gi)].some(q => asked(q[0].toUpperCase()))) return true
@@ -506,12 +559,12 @@ function comesAfterHeld(list: readonly string[], at: number, held: readonly bool
 }
 
 /**
- * The Gate line is another step's: it names an open question or a later step, no approval and
+ * A Gate line with no step's number is another step's: it names an open question, no approval and
  * nothing of this step. By the form that line names Step 1's own blocker, so any other one holds it.
  */
 function gateElsewhere(g: string, step: string): boolean {
   const says = g.replace(NO_SAY_RE, ' ')
-  return !GATED_RE.test(g) && /\bQ-\d+\b|\bstep (?:[2-9]|\d\d)\b/i.test(g) &&
+  return !GATED_RE.test(g) && /\bQ-\d+\b/i.test(g) &&
     !/\bapprov|\bconfirm|\ballow/i.test(says) && !new RegExp(`\\b${SAY}\\b`, 'i').test(says) && !actsOnOthers(plainStep(g), { gate: true }) && !shares(g, headOf(step))
 }
 /** `no approval needed`, `without approval`: a Gate line that says so names none. */
@@ -519,10 +572,9 @@ const NO_SAY_RE = new RegExp(`\\b(?:no|not|without)\\s+(?:\\w+\\s+){0,2}?${SAY}(
 
 /** `Status: hard-blocked (…)`: its note names this step as what is blocked (`the push waits on the user`, `step 2`). */
 function statusHolds(note: string, item: string): boolean {
-  const n = /^(\d+)\./.exec(item)?.[1]
   const parts = note.split(/[;,()]/)
   const waits = parts.filter(p => /\b(?:wait|block|ask|need|approv|user|owner|answer|decision|choice|pending|gate)/i.test(p))
-  return (waits.length > 0 ? waits : parts).some(p => [...p.matchAll(/\bsteps? (\d+)/gi)].some(m => m[1] === n) || shares(p, headOf(item)))
+  return (waits.length > 0 ? waits : parts).some(p => stepNumbers(p).has(numberOf(item)) || shares(p, headOf(item)))
 }
 const ELSEWHERE_RE = /\bsee handoff\b/i
 /** Step 1's `— for "<the user's latest request>"` tail (and what follows it). */
@@ -650,14 +702,16 @@ function readLane(text: string): { facts: LaneFacts; starts: boolean } {
   const step = s1?.[1]?.trim() ?? ''
   const step1 = s1 === null || step === '' ? 'missing' : /^`?none\b/i.test(step) ? 'none' : /\|\s*proposed\s*$/.test(step) ? 'proposed' : 'set'
   const g = GATE_RE.exec(where)?.[1]?.trim()
-  const ungated = /^`?none\b/i.test(g ?? '')
   const found = section(text, 'next steps')
   const next = found ?? []
   const list = items(next)
   const marks = list.map(lastMark)
   const rows = approvalRows(text)
+  const gates = gateOf(g ?? '', rows)
+  const ungated = /^`?none\b/i.test(g ?? '') || gates.open
   const note = /^\s*Status:\s*hard-blocked\b([^·\n]*)/m.exec(where)?.[1]
-  const blocked = (x: string) => note !== undefined && statusHolds(note, x)
+  /** The Gate line names the item by its number, or a hard-blocked Status names it. */
+  const blocked = (x: string) => gates.steps.has(numberOf(x)) || (note !== undefined && statusHolds(note, x))
   const questions = section(text, 'open questions') ?? []
   const asked = (q: string) => !questions.some(l => new RegExp(`\\b${q}\\b`, 'i').test(l) && /\banswered\b/i.test(l))
   // A Step 1 that itself asks the user or waits is behind a gate, whatever the Gate line says (its
@@ -667,7 +721,7 @@ function readLane(text: string): { facts: LaneFacts; starts: boolean } {
   // whatever the mark, and so does a Step 1 that is gated (`GATED_RE`), marked `waits: you` or, beside
   // a `waits: none`, needs the person itself, as in `waitsOf`: then that item is the user's too,
   // whatever its own mark. A Gate line holds an item marked `waits: none` unless it is another
-  // step's (`gateElsewhere`); under `hard-blocked` it always does. A summary may name a later item in
+  // step's (`gateElsewhere`, or by number: `gateOf`); under `hard-blocked` one with no number always does. A summary may name a later item in
   // Step 1 (the gated push, with free work listed first), which shares more words with it: then neither line
   // is the first item's (`apart`).
   const at1 = marks.findIndex(m => m !== 'done')
@@ -676,9 +730,8 @@ function readLane(text: string): { facts: LaneFacts; starts: boolean } {
   const apart = first !== undefined && list.some((x, i) => i !== at1 && marks[i] === 'todo' && common(own, headOf(x)) > common(own, headOf(first)))
   const ownNeeds = step1 !== 'none' && step1 !== 'missing' && needsPerson(own, rows)
   const w1 = first !== undefined && marks[at1] === 'todo' ? waitsOf(first, rows) : undefined
-  // `Gate: approved under U-2` names a recorded approval, so it holds nothing; the step's own words still do.
-  const gateHolds = !ungated && (g ?? '') !== '' && !(!GATED_RE.test(g ?? '') && covered(g ?? '', rows)) &&
-    (note !== undefined || !gateElsewhere(g ?? '', `${own} ; ${first ?? ''}`))
+  // A Gate line whose every clause names other steps by number is not Step 1's.
+  const gateHolds = !ungated && gates.rest && (note !== undefined || !gateElsewhere(g ?? '', `${own} ; ${first ?? ''}`))
   const mark1 = w1 !== undefined && (GATED_RE.test(own) || waitsOf(own, rows) === 'user' ||
     (w1 === 'none' && (blocked(first ?? '') || (!apart && (gateHolds || ownNeeds))))) ? 'user' : w1
   const hold1 = mark1 === 'none' ? undefined : mark1 ?? holdOf(own, rows)
@@ -689,7 +742,7 @@ function readLane(text: string): { facts: LaneFacts; starts: boolean } {
   const gated1 = (i: number) => i === at1 && marks[i] === 'todo' && !none[i] && (gate === 'set' || gate === 'job')
   /** Which items cannot start: the held ones, then each that says it comes after one of them (`also`: which others are held, and which are read so). */
   const spread = (also: (x: string, i: number) => boolean, reads: (i: number) => boolean): boolean[] => {
-    const held = list.map((x, i) => marks[i] === 'todo' && (holds[i] !== undefined || gated1(i) || also(x, i)))
+    const held = list.map((x, i) => marks[i] === 'todo' && (holds[i] !== undefined || also(x, i)))
     for (let more = true; more;) {
       more = false
       for (const i of list.keys()) {
@@ -698,8 +751,8 @@ function readLane(text: string): { facts: LaneFacts; starts: boolean } {
     }
     return held
   }
-  const held = spread(() => false, i => none[i] === true)
-  const strict = spread((x, i) => blocked(x) || needsPerson(x, rows) || (i === at1 && !apart && ownNeeds), () => true)
+  const held = spread((_, i) => gated1(i), i => none[i] === true)
+  const strict = spread((x, i) => (gated1(i) && (gates.rest || gate === 'job')) || blocked(x) || needsPerson(x, rows) || (i === at1 && !apart && ownNeeds), () => true)
   const count = (m: 'todo' | 'done' | undefined) => marks.filter(x => x === m).length
   /** The items that can start: one with no mark only while no held one is listed before it. */
   const can = (no: readonly boolean[], i: number) => marks[i] === 'todo' && no[i] !== true && (none[i] === true || !no.slice(0, i).includes(true))
