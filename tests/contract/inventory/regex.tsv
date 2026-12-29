@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 3160
+#   S1 lines with =~, !~ or qr: 3182
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 3160
+# Rows: 3182
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/auto.pl:14	-	3	qr ; qr ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	qr/message|esc|clear|exit/ ; qr/continue|resume|digest|handoff/ ; qr/2-nonok|thrash|cap/		my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 plugin/helper/cmd/auto.pl:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/continue|handoff|person|other/		my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -2023,20 +2023,35 @@ plugin/helper/lib/skills/approvals.pm:1517	move_lines	1	match	-	-	\s	-	-	-	-	lin
 plugin/helper/lib/skills/approvals.pm:1521	move_lines	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*\|/		if ($at > 0 && $sec[ $at - 1 ] =~ /\A\s*\|/) { unshift @ins, ''; unshift @iorg, $add_org[0] }
 plugin/helper/lib/skills/approvals.pm:1538	move_lines	1	match	-	-	\s	-	-	-	-	linear	\Q$HEADING	/\A\Q$HEADING\E\s*\z/		my ($ah) = grep { $out[$_] =~ /\A\Q$HEADING\E\s*\z/ } 0 .. $#out;
 plugin/helper/lib/skills/approvals.pm:1539	move_lines	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if (defined $ah && !grep { $out[$_] =~ /\S/ } keys %$ai) {
-plugin/helper/lib/skills/approvals.pm:1622	restore_standing	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $lines[$i] =~ $tag_re;
-plugin/helper/lib/skills/approvals.pm:1684	hash_path	1	dyn =~	-	?	?	?	?	?	-	dynamic	$NONCE_RE	$NONCE_RE		return undef unless skills::ctx::valid_sid($sid) && $n =~ $NONCE_RE;
-plugin/helper/lib/skills/approvals.pm:1719	_section_entries	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $lines[$i] =~ $tag_re;
-plugin/helper/lib/skills/approvals.pm:1765	_record_of	1	subst	-	-	-	-	-	-	-	linear	\Q$ctx->{root}	s{\A\Q$ctx->{root}\E/\.sessions/}}		(my $rel = $p) =~ s{\A\Q$ctx->{root}\E/\.sessions/}{};
-plugin/helper/lib/skills/approvals.pm:1797	hashes_of	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\AU-[0-9]+\z/ ; /\A[0-9a-f]{64}\z/		$h{$id} = $x if $id =~ /\AU-[0-9]+\z/ && defined $x && !ref $x && $x =~ /\A[0-9a-f]{64}\z/;
-plugin/helper/lib/skills/approvals.pm:1828	transcript_path	1	subst	g	-	-	-	-	-	-	linear	-	s/[^A-Za-z0-9]/-/g		(my $slug = $c) =~ s/[^A-Za-z0-9]/-/g;
-plugin/helper/lib/skills/approvals.pm:1875	own_relation	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z][a-z-]{0,23}\z/		my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';
-plugin/helper/lib/skills/approvals.pm:1960	_in_store	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$r =~ s{/+\z}{};
-plugin/helper/lib/skills/approvals.pm:1973	handoff_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re)	$tag_re)		my @own_idx = grep { !($tag_re && $lines[$_] =~ $tag_re) } sort { $a <=> $b } keys %$in;
-plugin/helper/lib/skills/approvals.pm:2039	summary_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $l =~ $tag_re;
-plugin/helper/lib/skills/approvals.pm:2043	summary_lines	1	match	g	-	-	-	\b	-	-	fancy:lookahead	-	/\bU-([0-9]+):?[ \t]+approval[ \t]+"[^"]*"((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)*)/g		while ($l =~ /\bU-([0-9]+):?[ \t]+approval[ \t]+"[^"]*"((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)*)/g) {
-plugin/helper/lib/skills/approvals.pm:2045	summary_lines	1	match	-	-	-	-	\b	-	-	linear	-	/;[ \t]*context only\b/		$cxid{"U-$cn"} = 1 if $seg =~ /;[ \t]*context only\b/;
-plugin/helper/lib/skills/approvals.pm:2047	summary_lines	1	match	g	-	-	-	-	-	-	dynamic	$LOOSE_RE	/$LOOSE_RE/g		while ($l =~ /$LOOSE_RE/g) {
-plugin/helper/lib/skills/approvals.pm:2058	summary_lines	1	match	g	-	-	-	-	-	-	dynamic	$LOOSE_ANY_RE	/$LOOSE_ANY_RE/g		while ($l =~ /$LOOSE_ANY_RE/g) {
+plugin/helper/lib/skills/approvals.pm:1566	_verbs_of	1	subst	-	-	-	-	-	-	-	linear	-	s/ · .*//		$act =~ s/ · .*//;
+plugin/helper/lib/skills/approvals.pm:1567	_verbs_of	1	subst	-	-	-	-	-	-	-	dynamic	$AFTER	s/[,;]? \(?$AFTER\)?\z//		1 while $act =~ s/[,;]? \(?$AFTER\)?\z//;
+plugin/helper/lib/skills/approvals.pm:1568	_verbs_of	2	match ; match	i ; g	- ; -	- ; -	- ; -	- ; \w	/i ; -	- ; -	linear ; linear	- ; -	/\Atags?\z/i ; m{([\w./-]+)}g		my %t = map { lc $_ => 1 } grep { !/\Atags?\z/i } ($e->{targets_text} // '') =~ m{([\w./-]+)}g;
+plugin/helper/lib/skills/approvals.pm:1572	_verbs_of	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A(?:git|gh|glab)\z/ ; /\A(?:pr|mr|release|and|then)\z/		if (@w && $w[0] =~ /\A(?:git|gh|glab)\z/) { shift @w; shift @w while @w > 1 && $w[0] =~ /\A(?:pr|mr|release|and|then)\z/ }
+plugin/helper/lib/skills/approvals.pm:1573	_verbs_of	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:and|then)\z/		shift @w while @w && $w[0] =~ /\A(?:and|then)\z/;
+plugin/helper/lib/skills/approvals.pm:1575	_verbs_of	1	match	-	-	-	-	\W,\d	-	-	linear	-	/\A[^\W\d_]+(?:-[^\W\d_]+)*\z/		next if $w !~ /\A[^\W\d_]+(?:-[^\W\d_]+)*\z/ || $SMALL{$w} || (@v && $t{$w});
+plugin/helper/lib/skills/approvals.pm:1576	_verbs_of	2	split ; subst	- ; r	- ; -	- ; -	- ; -	- ; -	- ; -	- ; /r	linear ; linear	- ; -	/-/ ; s/\A(?:squash|ff)-//r		push @v, join '-', map { transcript::stem($_) } split /-/, $w =~ s/\A(?:squash|ff)-//r;
+plugin/helper/lib/skills/approvals.pm:1594	_names	1	match	gi	-	-	-	\w,\b	/i	-	fancy:lookbehind	-	/(?:(?<![\w!])[!#]|\b(?:MRs?|PRs?|merge requests?|pull requests?) [!#]?|merge_requests\/|\/pull\/)([0-9]{1,6})\b/gi		$n{mr}{ 0 + $1 } = 1 while $s =~ /(?:(?<![\w!])[!#]|\b(?:MRs?|PRs?|merge requests?|pull requests?) [!#]?|merge_requests\/|\/pull\/)([0-9]{1,6})\b/gi;
+plugin/helper/lib/skills/approvals.pm:1598	_names	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; \w	- ; -	- ; -	linear ; linear	- ; -	m{://} ; m{\A\w[\w./-]*\z}		next if $w eq '' || $w =~ m{://} || $w !~ m{\A\w[\w./-]*\z};
+plugin/helper/lib/skills/approvals.pm:1600	_names	1	match	i	-	-	-	-	/i	-	linear	-	/\A(?:origin|upstream|fork)\z/i		if ($w =~ /\A(?:origin|upstream|fork)\z/i) { $n{remote}{ lc $w } = 1; next }
+plugin/helper/lib/skills/approvals.pm:1601	_names	1	subst	-	-	-	-	-	-	-	dynamic+fancy:lookahead	$RM	s{\A($RM)/(?=.)}}		if ($w =~ s{\A($RM)/(?=.)}{}) { $n{remote}{ lc $1 } = 1 }
+plugin/helper/lib/skills/approvals.pm:1603	_names	2	match ; match	i ; -	- ; -	- ; -	- ; -	- ; \b	/i ; -	- ; -	linear ; linear	- ; -	/\A(?:releases?|stable)\z/i ; /\A(?:to|into|onto|branch)\b|\bbranch\z/		next if $w =~ /\A(?:releases?|stable)\z/i && $by !~ /\A(?:to|into|onto|branch)\b|\bbranch\z/;
+plugin/helper/lib/skills/approvals.pm:1604	_names	1	dyn =~	-	?	?	?	?	?	-	dynamic	$pre)	$pre)		$n{branch}{$w} = 1 if ($pre && lc($w) =~ $pre) || $def{$w} || _branch_word($w, $cwd);
+plugin/helper/lib/skills/approvals.pm:1620	_fits	2	match ; match	i ; g	- ; -	- ; -	- ; -	- ; \W,\d	/i ; -	- ; -	linear ; linear	- ; -	/ed\z/i ; /([^\W\d_]+)/g		my %w = map { transcript::stem($_) => 1 } grep { !/ed\z/i } $ask =~ /([^\W\d_]+)/g;
+plugin/helper/lib/skills/approvals.pm:1627	_fits	1	match	i	-	-	-	\b	/i	-	linear	-	/\b(?:in)?to (.+)/i		if (!$t->{branch} && $e->{action} =~ /\b(?:in)?to (.+)/i) { my $b = _names($1, $cwd)->{branch}; $t->{branch} = $b if $b }
+plugin/helper/lib/skills/approvals.pm:1708	restore_standing	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $lines[$i] =~ $tag_re;
+plugin/helper/lib/skills/approvals.pm:1770	hash_path	1	dyn =~	-	?	?	?	?	?	-	dynamic	$NONCE_RE	$NONCE_RE		return undef unless skills::ctx::valid_sid($sid) && $n =~ $NONCE_RE;
+plugin/helper/lib/skills/approvals.pm:1805	_section_entries	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $lines[$i] =~ $tag_re;
+plugin/helper/lib/skills/approvals.pm:1851	_record_of	1	subst	-	-	-	-	-	-	-	linear	\Q$ctx->{root}	s{\A\Q$ctx->{root}\E/\.sessions/}}		(my $rel = $p) =~ s{\A\Q$ctx->{root}\E/\.sessions/}{};
+plugin/helper/lib/skills/approvals.pm:1883	hashes_of	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\AU-[0-9]+\z/ ; /\A[0-9a-f]{64}\z/		$h{$id} = $x if $id =~ /\AU-[0-9]+\z/ && defined $x && !ref $x && $x =~ /\A[0-9a-f]{64}\z/;
+plugin/helper/lib/skills/approvals.pm:1914	transcript_path	1	subst	g	-	-	-	-	-	-	linear	-	s/[^A-Za-z0-9]/-/g		(my $slug = $c) =~ s/[^A-Za-z0-9]/-/g;
+plugin/helper/lib/skills/approvals.pm:1961	own_relation	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z][a-z-]{0,23}\z/		my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';
+plugin/helper/lib/skills/approvals.pm:2046	_in_store	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$r =~ s{/+\z}{};
+plugin/helper/lib/skills/approvals.pm:2059	handoff_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re)	$tag_re)		my @own_idx = grep { !($tag_re && $lines[$_] =~ $tag_re) } sort { $a <=> $b } keys %$in;
+plugin/helper/lib/skills/approvals.pm:2125	summary_lines	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tag_re	$tag_re		next if $tag_re && $l =~ $tag_re;
+plugin/helper/lib/skills/approvals.pm:2129	summary_lines	1	match	g	-	-	-	\b	-	-	fancy:lookahead	-	/\bU-([0-9]+):?[ \t]+approval[ \t]+"[^"]*"((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)*)/g		while ($l =~ /\bU-([0-9]+):?[ \t]+approval[ \t]+"[^"]*"((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)*)/g) {
+plugin/helper/lib/skills/approvals.pm:2131	summary_lines	1	match	-	-	-	-	\b	-	-	linear	-	/;[ \t]*context only\b/		$cxid{"U-$cn"} = 1 if $seg =~ /;[ \t]*context only\b/;
+plugin/helper/lib/skills/approvals.pm:2133	summary_lines	1	match	g	-	-	-	-	-	-	dynamic	$LOOSE_RE	/$LOOSE_RE/g		while ($l =~ /$LOOSE_RE/g) {
+plugin/helper/lib/skills/approvals.pm:2144	summary_lines	1	match	g	-	-	-	-	-	-	dynamic	$LOOSE_ANY_RE	/$LOOSE_ANY_RE/g		while ($l =~ /$LOOSE_ANY_RE/g) {
 plugin/helper/lib/skills/begin.pm:44	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A(?:lane|auto):[A-Za-z0-9._\/-]+\z/		my $LANE_RE = qr/\A(?:lane|auto):[A-Za-z0-9._\/-]+\z/;
 plugin/helper/lib/skills/begin.pm:58	slug	1	subst	g	-	-	-	-	-	-	linear	-	s/[^a-z0-9]+/-/g		$s =~ s/[^a-z0-9]+/-/g;
 plugin/helper/lib/skills/begin.pm:59	slug	1	subst	g	-	-	-	-	-	-	linear	-	s/\A-+|-+\z//g		$s =~ s/\A-+|-+\z//g;
@@ -2541,115 +2556,122 @@ plugin/helper/lib/transcript.pm:59	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/^Continue th
 plugin/helper/lib/transcript.pm:60	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/^The messages after this summary are the most recent messages from before compaction/		qr/^The messages after this summary are the most recent messages from before compaction/,
 plugin/helper/lib/transcript.pm:74	summary_facts	2	match ; dyn =~	- ; -	$ ; ?	\s ; ?	- ; ?	- ; ?	- ; ?	- ; -	linear ; dynamic	- ; $_	/^\s*$/ ; $_		while (@l && ($l[-1] =~ /^\s*$/ || grep { $l[-1] =~ $_ } @ENGINE_TRAILERS)) { pop @l }
 plugin/helper/lib/transcript.pm:89	version	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.+-]*)?\z/		return $j->{version} if $j->{version} =~ /^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.+-]*)?\z/;
-plugin/helper/lib/transcript.pm:289	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A[\s\x{AD}\x{600}-\x{605}\x{61C}\x{6DD}\x{70F}\x{890}-\x{891}\x{8E2}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{206F}\x{FEFF}\x{FFF9}-\x{FFFB}\x{110BD}\x{110CD}\x{13430…		my $LEAD = qr/\A[\s\x{AD}\x{600}-\x{605}\x{61C}\x{6DD}\x{70F}\x{890}-\x{891}\x{8E2}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{206F}\x{FEFF}\x{FFF9}-\x{FFFB}\x{110BD}\x{110CD}\x{13430}-\x{1343F}\x{1BCA0}-\x{1BCA3…
-plugin/helper/lib/transcript.pm:290	-	1	qr	-	-	-	-	\b	-	-	dynamic	$LEAD	qr/$LEAD(?:Another Claude session sent a message|\[Cross-session |<(?:teammate-message|cross-session-message|agent-message)\b|Here is a note offered by a side agent:|\[Request interrupted)/		my $NEVER = qr/$LEAD(?:Another Claude session sent a message|\[Cross-session |<(?:teammate-message|cross-session-message|agent-message)\b|Here is a note offered by a side agent:|\[Request interrupted)/;
-plugin/helper/lib/transcript.pm:291	-	1	qr	-	-	-	-	-	-	-	dynamic	$LEAD	qr/$LEAD<[A-Za-z\/!?]/		my $TAG = qr/$LEAD<[A-Za-z\/!?]/;
-plugin/helper/lib/transcript.pm:292	-	1	qr	-	-	\s	-	-	-	-	dynamic	$LEAD	qr/$LEAD<(?:bash-input|command-name|command-message|command-args|ide_opened_file|ide_selection)>|$LEAD<pasted_content[\s>]/		my $OWNER_TAG = qr/$LEAD<(?:bash-input|command-name|command-message|command-args|ide_opened_file|ide_selection)>|$LEAD<pasted_content[\s>]/;
-plugin/helper/lib/transcript.pm:299	-	1	qr	-	-	-	-	\b	-	-	dynamic	$LEAD	qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/		my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
-plugin/helper/lib/transcript.pm:304	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\bU-[0-9]+:[ \t]*approval\b|\bwords recorded as the user['\x{2019}]s:|\bre-ask before acting:[ \t]*as written:|\(was U-[0-9]+; not carried:/		my $PASTED = qr/\bU-[0-9]+:[ \t]*approval\b|\bwords recorded as the user['\x{2019}]s:|\bre-ask before acting:[ \t]*as written:|\(was U-[0-9]+; not carried:/;
-plugin/helper/lib/transcript.pm:307	-	1	qr	s	-	-	-	-	-	-	linear	-	qr/\A[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?([0-9]{1,3})[.):](?:\*\*|__)?(?:[ \t]+(.*))?\z/s		my $ITEM_RE = qr/\A[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?([0-9]{1,3})[.):](?:\*\*|__)?(?:[ \t]+(.*))?\z/s;
-plugin/helper/lib/transcript.pm:312	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[ \t]*(?:`{3,}[^`]*|~{3,}.*)\z/		our $FENCE_LINE = qr/\A[ \t]*(?:`{3,}[^`]*|~{3,}.*)\z/;
-plugin/helper/lib/transcript.pm:321	fences	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$FENCE_LINE ; -	$FENCE_LINE ; /\A[ \t]*(`{3,}|~{3,})/		my ($run) = $l =~ $FENCE_LINE ? $l =~ /\A[ \t]*(`{3,}|~{3,})/ : ();
-plugin/helper/lib/transcript.pm:323	fences	1	match	-	-	\s	-	-	-	-	linear	\Q$run	/\A[ \t]*\Q$run\E\s*\z/		if (defined $run && substr($run, 0, 1) eq substr($open, 0, 1) && length($run) >= length($open) && $l =~ /\A[ \t]*\Q$run\E\s*\z/) {
-plugin/helper/lib/transcript.pm:340	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/force[- ]?push(?:es|ed|ing)?/		[ 'force-push', qr/force[- ]?push(?:es|ed|ing)?/ ],
-plugin/helper/lib/transcript.pm:341	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/push(?:es|ed|ing)?/		[ 'push',       qr/push(?:es|ed|ing)?/ ],
-plugin/helper/lib/transcript.pm:342	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/merg(?:e|es|ed|ing)/		[ 'merge',      qr/merg(?:e|es|ed|ing)/ ],
-plugin/helper/lib/transcript.pm:343	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/publish(?:es|ed|ing)?/		[ 'publish',    qr/publish(?:es|ed|ing)?/ ],
-plugin/helper/lib/transcript.pm:344	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/deploy(?:s|ed|ing)?/		[ 'deploy',     qr/deploy(?:s|ed|ing)?/ ],
-plugin/helper/lib/transcript.pm:345	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/rebas(?:e|es|ed|ing)/		[ 'rebase',     qr/rebas(?:e|es|ed|ing)/ ],
-plugin/helper/lib/transcript.pm:346	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/squash(?:es|ed|ing)?/		[ 'squash',     qr/squash(?:es|ed|ing)?/ ],
-plugin/helper/lib/transcript.pm:347	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/amend(?:s|ed|ing)?/		[ 'amend',      qr/amend(?:s|ed|ing)?/ ],
-plugin/helper/lib/transcript.pm:348	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/delet(?:e|es|ed|ing)/		[ 'delete',     qr/delet(?:e|es|ed|ing)/ ],
-plugin/helper/lib/transcript.pm:349	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/wip(?:e|es|ed|ing)/		[ 'wipe',       qr/wip(?:e|es|ed|ing)/ ],
-plugin/helper/lib/transcript.pm:353	-	1	qr	i	-	-	-	-	/i	-	fancy:lookbehind,lookahead	-	qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i		my $ITEM_NO = qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i;
-plugin/helper/lib/transcript.pm:356	_whole	1	subst	-	-	\s	-	-	-	-	linear	-	s/[.!\s]+\z//		sub _whole { my ($s) = @_; my $x = lc _fold($s); $x =~ s/[.!\s]+\z//; return $x }
-plugin/helper/lib/transcript.pm:365	_verbs	1	match	-	-	-	-	-	-	-	dynamic+fancy:lookbehind,lookahead	$re	/(?<![a-z0-9_])$re(?![a-z0-9_-])/		$v{ $x->[0] } = 1 if $t =~ /(?<![a-z0-9_])$re(?![a-z0-9_-])/;
-plugin/helper/lib/transcript.pm:388	_lists	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next if $l !~ /\S/;
-plugin/helper/lib/transcript.pm:389	_lists	1	match	-	-	-	-	-	-	-	linear	-	/\A([ \t]*)/		my ($li) = $l =~ /\A([ \t]*)/;
-plugin/helper/lib/transcript.pm:390	_lists	1	subst	gr	-	-	-	-	-	/r	linear	-	s/\t/    /gr		my $w = length($li =~ s/\t/    /gr);
-plugin/helper/lib/transcript.pm:391	_lists	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		if ($l =~ $ITEM_RE && !(defined $cur && $w > $ind)) {
-plugin/helper/lib/transcript.pm:416	_matching_item	2	dyn !~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$ITEM_RE ; $ITEM_NO	$ITEM_RE ; $ITEM_NO		return 0 if grep { $_ !~ $ITEM_RE && _fold($_) =~ $ITEM_NO } @lines;
-plugin/helper/lib/transcript.pm:419	_matching_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		next unless $l =~ $ITEM_RE;
-plugin/helper/lib/transcript.pm:424	_matching_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_NO	$ITEM_NO		next if $fl =~ $ITEM_NO;
-plugin/helper/lib/transcript.pm:426	_matching_item	1	match	-	-	\s	-	-	-	-	linear	-	/[?\x{ff1f}]\s*\z/		next if $fl =~ /[?\x{ff1f}]\s*\z/;
-plugin/helper/lib/transcript.pm:429	_matching_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		my $names = sub { my ($it) = @_; scalar grep { $it =~ $_ } @{ $q->{ids} } };
-plugin/helper/lib/transcript.pm:441	_matching_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		return 1 if grep { $fl =~ $_ } @{ $q->{ids} };
-plugin/helper/lib/transcript.pm:451	_chars	1	match	-	-	-	-	-	-	-	linear	-	/[^\x00-\x7f]/		return $s if utf8::is_utf8($s) || $s !~ /[^\x00-\x7f]/;
-plugin/helper/lib/transcript.pm:456	_fold	2	subst ; subst	g ; g	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	s/\s+/ /g ; s/\A | \z//g		sub _fold { my ($s) = @_; $s = _chars($s); $s =~ s/\s+/ /g; $s =~ s/\A | \z//g; return $s }
-plugin/helper/lib/transcript.pm:491	_sdk	1	match	-	-	-	-	-	-	-	linear	-	/\Asdk-/		return 0 unless grep { defined $_->{entrypoint} && !ref $_->{entrypoint} && $_->{entrypoint} =~ /\Asdk-/ } @h;
-plugin/helper/lib/transcript.pm:545	person_input	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NEVER ; $NOT_TYPED	$NEVER ; $NOT_TYPED		return if grep { $_ =~ $NEVER || $_ =~ $NOT_TYPED } @p;
-plugin/helper/lib/transcript.pm:547	person_input	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$TAG ; $OWNER_TAG	$TAG ; $OWNER_TAG		return if $k eq 'none' && $t =~ $TAG && $t !~ $OWNER_TAG;
-plugin/helper/lib/transcript.pm:567	-	1	qr	-	-	-	-	-	-	-	dynamic	$LEAD	qr/$LEAD\[Request interrupted/		my $INTERRUPT = qr/$LEAD\[Request interrupted/;
-plugin/helper/lib/transcript.pm:591	owner_input	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NEVER ; $INTERRUPT	$NEVER ; $INTERRUPT		return if $s =~ $NEVER && $s !~ $INTERRUPT;
-plugin/helper/lib/transcript.pm:596	owner_input	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NOT_TYPED ; $INTERRUPT)	$NOT_TYPED ; $INTERRUPT)		while ($s =~ $NOT_TYPED || $s =~ $INTERRUPT) {
-plugin/helper/lib/transcript.pm:599	owner_input	1	match	-	-	-	-	\w,\b	-	-	dynamic	$LEAD	/\A$LEAD<([A-Za-z][\w-]*)\b/		if ($s =~ /\A$LEAD<([A-Za-z][\w-]*)\b/) {
-plugin/helper/lib/transcript.pm:603	owner_input	1	match	g	-	-	-	\w	-	-	fancy:lookahead	\Q$tag	m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g		while ($s =~ m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g) {
-plugin/helper/lib/transcript.pm:609	owner_input	1	match	s	-	-	-	-	-	-	dynamic	$LEAD	/\A$LEAD\[Request interrupted[^\]\n]*\](.*)\z/s		} elsif ($s =~ /\A$LEAD\[Request interrupted[^\]\n]*\](.*)\z/s) {
-plugin/helper/lib/transcript.pm:614	owner_input	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NEVER ; $INTERRUPT	$NEVER ; $INTERRUPT		return if $s =~ $NEVER && $s !~ $INTERRUPT;
-plugin/helper/lib/transcript.pm:617	owner_input	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next if $added && $s !~ /\S/;
-plugin/helper/lib/transcript.pm:623	owner_input	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$TAG ; $OWNER_TAG	$TAG ; $OWNER_TAG		$mark = 1 if $k eq 'none' && $t =~ $TAG && $t !~ $OWNER_TAG;
-plugin/helper/lib/transcript.pm:650	typed_form	1	match	-	-	-	-	\b	-	-	dynamic	$LEAD	/\A$LEAD<task-notification\b/		return 0 if grep { _chars($_) =~ /\A$LEAD<task-notification\b/ } _text_parts($c);
-plugin/helper/lib/transcript.pm:671	interrupt_row	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NOT_TYPED ; $INTERRUPT)	$NOT_TYPED ; $INTERRUPT)		while ($s =~ $NOT_TYPED && $s !~ $INTERRUPT) {
-plugin/helper/lib/transcript.pm:672	interrupt_row	1	match	-	-	-	-	\w,\b	-	-	dynamic	$LEAD	/\A$LEAD<([A-Za-z][\w-]*)\b/		last unless $s =~ /\A$LEAD<([A-Za-z][\w-]*)\b/;
-plugin/helper/lib/transcript.pm:674	interrupt_row	1	match	g	-	-	-	\w	-	-	fancy:lookahead	\Q$tag	m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g		while ($s =~ m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g) {
-plugin/helper/lib/transcript.pm:683	interrupt_row	1	dyn =~	-	?	?	?	?	?	-	dynamic	$INTERRUPT	$INTERRUPT		return 1 if $s =~ $INTERRUPT;
-plugin/helper/lib/transcript.pm:801	_picked_labels	1	subst	s	-	-	-	-	-	-	linear	-	s/\A("(?:[^"\\]|\\.)*")//s		if ($rest =~ s/\A("(?:[^"\\]|\\.)*")//s) {
-plugin/helper/lib/transcript.pm:806	_picked_labels	1	subst	s	-	-	-	-	-	-	fancy:lookahead	-	s/\A(.*?)(?=, |\z)//s		$rest =~ s/\A(.*?)(?=, |\z)//s;
-plugin/helper/lib/transcript.pm:811	_picked_labels	1	subst	-	-	-	-	-	-	-	linear	-	s/\A, //		return () unless $rest =~ s/\A, //;
-plugin/helper/lib/transcript.pm:868	_dialog_answers	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $noted = $n =~ /\S/ && index($shown, " notes: $n") >= 0 ? 1 : 0;
-plugin/helper/lib/transcript.pm:899	_dialog_answers	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		ord => join("\n\n", map { dialog_order($_) } sort { $a->{key} cmp $b->{key} } @qs) } if $resp =~ /\S/ && index($shown, $resp) >= 0;
-plugin/helper/lib/transcript.pm:902	_dialog_answers	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PASTED	$PASTED		if (grep { $_->{text} =~ $PASTED } @out) { push @$pasted, @out if $pasted; return () }
-plugin/helper/lib/transcript.pm:914	_words_item	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$ITEM_NO ; $ITEM_RE)	$ITEM_NO ; $ITEM_RE)		return 0 if grep { _fold($_) =~ $ITEM_NO && !(defined $q->{qnum} && $_ =~ $ITEM_RE) } @lines;
-plugin/helper/lib/transcript.pm:916	_words_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		next unless $l =~ $ITEM_RE;
-plugin/helper/lib/transcript.pm:919	_words_item	1	match	-	-	\s	-	-	-	-	dynamic	$ITEM_NO	/$ITEM_NO|[?\x{ff1f}]\s*\z/		next if _fold($body) =~ /$ITEM_NO|[?\x{ff1f}]\s*\z/;
-plugin/helper/lib/transcript.pm:920	_words_item	1	match	mg	-	-	-	-	-	-	dynamic	$n	/^([ \t|>*_#+-]*(?:Q-)?$n(?:\*\*|__)?[ \t]*[.):|\x{b7}\x{2013}\x{2014}].*)/mg		while ($asst =~ /^([ \t|>*_#+-]*(?:Q-)?$n(?:\*\*|__)?[ \t]*[.):|\x{b7}\x{2013}\x{2014}].*)/mg) {
-plugin/helper/lib/transcript.pm:930	_other_mr	1	match	-	-	-	-	\w,\d,\b	-	-	fancy:lookbehind	-	/(?<![\w!])!\d|\b(?:MR|PR) ?#?\d/		sub _other_mr { my ($q, $t) = @_; return $q->{mr} && $t =~ /(?<![\w!])!\d|\b(?:MR|PR) ?#?\d/ ? 1 : 0 }
-plugin/helper/lib/transcript.pm:937	quotes_found	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+(?:\.[0-9]+)?\z/		return undef unless defined $sid && !ref $sid && $sid ne '' && defined $since && !ref $since && $since =~ /\A[0-9]+(?:\.[0-9]+)?\z/;
-plugin/helper/lib/transcript.pm:943	quotes_found	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+(?:\.[0-9]+)?\z/		return undef unless defined $until && !ref $until && $until =~ /\A[0-9]+(?:\.[0-9]+)?\z/ && $until > $since;
-plugin/helper/lib/transcript.pm:952	quotes_found	1	subst	s	-	\s	-	-	-	-	linear	-	s/\s+@\s.*\z//s		$id =~ s/\s+@\s.*\z//s;
-plugin/helper/lib/transcript.pm:953	quotes_found	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s+|\s+\z//g		$id =~ s/\A\s+|\s+\z//g;
-plugin/helper/lib/transcript.pm:956	quotes_found	1	match	-	-	\S	-	-	-	-	linear	-	/(\S+)\z/		my ($last) = $id =~ /(\S+)\z/;
-plugin/helper/lib/transcript.pm:961	quotes_found	3	match ; match ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	\w ; \w ; -	- ; - ; -	- ; - ; -	linear ; linear ; dynamic	- ; - ; $p,\Q$_,$s	/\A\w/ ; /\w\z/ ; qr/$p\Q$_\E$s/		$q[$i]{ids} = [ map { my $p = /\A\w/ ? '(?<![\w-])' : ''; my $s = /\w\z/ ? '(?![\w-]|[.\/][\w-])' : ''; qr/$p\Q$_\E$s/ } @ids ];
-plugin/helper/lib/transcript.pm:963	quotes_found	1	match	-	-	-	-	\w	-	-	linear	-	/\A\w/		my $pre = $qq =~ /\A\w/ ? '(?<!\w)' : '';
-plugin/helper/lib/transcript.pm:964	quotes_found	1	match	-	-	-	-	\w	-	-	linear	-	/\w\z/		my $post = $qq =~ /\w\z/ ? '(?!\w)' : '';
-plugin/helper/lib/transcript.pm:965	quotes_found	1	qr	-	-	-	-	-	-	-	dynamic	$pre,\Q$qq,$post	qr/$pre\Q$qq\E$post/		$q[$i]{re} = qr/$pre\Q$qq\E$post/;
-plugin/helper/lib/transcript.pm:968	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		my ($qn, $qb) = $qq =~ $ITEM_RE ? (0 + $1, $2 // '') : (undef, $qq);
-plugin/helper/lib/transcript.pm:988	quotes_found	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+(?:\.[0-9]+)?\z/		my $start = defined $o{start} && !ref $o{start} && $o{start} =~ /\A[0-9]+(?:\.[0-9]+)?\z/ && $o{start} < $since ? $o{start} : $since;
-plugin/helper/lib/transcript.pm:1093	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		if (!grep { $d->{ctx} =~ $_ } @{ $q[$i]{ids} }) {
-plugin/helper/lib/transcript.pm:1094	quotes_found	1	match	-	-	\s	-	-	-	-	dynamic	$ITEM_NO	/$ITEM_NO|[?\x{ff1f}]\s*\z/		$words[$i] //= 'dialog' unless $ft =~ /$ITEM_NO|[?\x{ff1f}]\s*\z/ || _other_mr($q[$i], $d->{ctx});
-plugin/helper/lib/transcript.pm:1098	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$q[$i]{re}	$q[$i]{re}		next unless $ft =~ $q[$i]{re};
-plugin/helper/lib/transcript.pm:1122	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PASTED)	$PASTED)		if ($t =~ $PASTED) { _why_near(\@q, \@found, \@near, 'pasted', $t, '', 1) if $why; $asst = ''; next }
-plugin/helper/lib/transcript.pm:1128	quotes_found	1	dyn !~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		my $plain = $ft !~ $ITEM_RE && !defined $q[$i]{qnum};
-plugin/helper/lib/transcript.pm:1129	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		if (!grep { $asst =~ $_ } @{ $q[$i]{ids} }) {
-plugin/helper/lib/transcript.pm:1130	quotes_found	2	match ; match	- ; -	- ; -	\S ; \s	- ; -	- ; -	- ; -	- ; -	linear ; dynamic	- ; $ITEM_NO	/\S/ ; /$ITEM_NO|[?\x{ff1f}]\s*\z/		$words[$i] //= $o if $asst =~ /\S/ && !_other_mr($q[$i], $asst) && ($plain ? $fw eq $q[$i]{whole} && $ft !~ /$ITEM_NO|[?\x{ff1f}]\s*\z/
-plugin/helper/lib/transcript.pm:1142	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$q[$i]{re}	$q[$i]{re}		next unless $ft =~ $q[$i]{re};
-plugin/helper/lib/transcript.pm:1175	_whole_or_item	2	split ; dyn =~	- ; -	- ; ?	- ; ?	- ; ?	- ; ?	- ; ?	- ; -	linear ; dynamic	- ; $ITEM_RE	/\n/ ; $ITEM_RE		for my $l (split /\n/, $t) { return 1 if $l =~ $ITEM_RE && _whole($2 // '') eq $q->{wbody} }
-plugin/helper/lib/transcript.pm:1188	_why_near	1	dyn =~	-	?	?	?	?	?	-	dynamic	$q->[$i]{re}	$q->[$i]{re}		if (!$q->[$i]{short}) { next unless $ft =~ $q->[$i]{re} }
-plugin/helper/lib/transcript.pm:1190	_why_near	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		else { next unless (grep { $ctx =~ $_ } @{ $q->[$i]{ids} }) && _whole_or_item($t, $q->[$i]) }
-plugin/helper/lib/transcript.pm:1213	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*Permission for this action (?:was|has been) denied by (?:the )?(?:Claude Code )?auto[- ]mode classifier/		[ classifier => qr/\A\s*Permission for this action (?:was|has been) denied by (?:the )?(?:Claude Code )?auto[- ]mode classifier/ ],
-plugin/helper/lib/transcript.pm:1214	-	1	qr	-	-	\s,\S	-	-	-	-	linear	-	qr/\A\s*Permission to use \S+ (?:[\s\S]*? )?has been denied/		[ rule       => qr/\A\s*Permission to use \S+ (?:[\s\S]*? )?has been denied/ ],
-plugin/helper/lib/transcript.pm:1215	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*(?:<tool_use_error>\s*)?File is in a directory that is denied by your permission settings/		[ rule       => qr/\A\s*(?:<tool_use_error>\s*)?File is in a directory that is denied by your permission settings/ ],
-plugin/helper/lib/transcript.pm:1216	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*Permission for this command was denied by a built-in Claude Code safety check/		[ rule       => qr/\A\s*Permission for this command was denied by a built-in Claude Code safety check/ ],
-plugin/helper/lib/transcript.pm:1217	-	1	qr	-	-	\s,\S	-	-	-	-	linear	-	qr/\A\s*Claude requested permissions to write to [\s\S]+?, but you haven't granted it yet/		[ rule       => qr/\A\s*Claude requested permissions to write to [\s\S]+?, but you haven't granted it yet/ ],
-plugin/helper/lib/transcript.pm:1219	-	1	qr	-	-	\s,\S	-	-	-	-	linear	-	qr/\A\s*Claude requested permissions to edit [\s\S]+? which is a sensitive file/		[ rule       => qr/\A\s*Claude requested permissions to edit [\s\S]+? which is a sensitive file/ ],
-plugin/helper/lib/transcript.pm:1220	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*This command requires approval/		[ rule       => qr/\A\s*This command requires approval/ ],
-plugin/helper/lib/transcript.pm:1221	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*This (?:Bash )?command contains multiple operations\. The following parts? requires? approval/		[ rule       => qr/\A\s*This (?:Bash )?command contains multiple operations\. The following parts? requires? approval/ ],
-plugin/helper/lib/transcript.pm:1222	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*A [A-Za-z ]{1,40} in this command can't be checked before it runs/		[ rule       => qr/\A\s*A [A-Za-z ]{1,40} in this command can't be checked before it runs/ ],
-plugin/helper/lib/transcript.pm:1223	-	1	qr	-	-	\s,\S	-	-	-	-	linear	-	qr/\A\s*\S+ (?:from|to) '[^\n]*?' was blocked by a deny rule/		[ rule       => qr/\A\s*\S+ (?:from|to) '[^\n]*?' was blocked by a deny rule/ ],
-plugin/helper/lib/transcript.pm:1224	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*The user doesn't want to proceed with this tool use/		[ user       => qr/\A\s*The user doesn't want to proceed with this tool use/ ],
-plugin/helper/lib/transcript.pm:1225	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*Permission for this tool use[ ]was denied\. The tool use[ ]was rejected/		[ user       => qr/\A\s*Permission for this tool use[ ]was denied\. The tool use[ ]was rejected/ ],
-plugin/helper/lib/transcript.pm:1247	_denied_class	1	match	-	-	-	-	-	-	-	linear	-	/\Auser/		return 'user' if $src =~ /\Auser/;
-plugin/helper/lib/transcript.pm:1252	_denied_class	1	dyn =~	-	?	?	?	?	?	-	dynamic	$d->[1]	$d->[1]		for my $d (@DENIED) { return $d->[0] if $t =~ $d->[1] }
-plugin/helper/lib/transcript.pm:1279	_denied_agent_files	1	subst	-	-	-	-	-	-	-	linear	-	s/\.jsonl\z//		(my $stem = util::basename($path)) =~ s/\.jsonl\z//;
-plugin/helper/lib/transcript.pm:1372	subagent_files	1	subst	-	$	-	-	-	-	-	linear	-	s/\.jsonl$//		$stem =~ s/\.jsonl$//;
-plugin/helper/lib/transcript.pm:1378	subagent_files	1	match	-	$	-	-	-	-	-	linear	-	/^agent-([A-Za-z0-9_-]+)\.jsonl$/		next unless $f =~ /^agent-([A-Za-z0-9_-]+)\.jsonl$/;
-plugin/helper/lib/transcript.pm:1400	temp_paths	1	match	g	-	\s	-	-	-	-	linear	-	/([^\s"'<>\\|;&\x60]+)/g		while ($tail =~ /([^\s"'<>\\|;&\x60]+)/g) {
-plugin/helper/lib/transcript.pm:1403	temp_paths	1	match	g	-	\s	\G	-	-	-	fancy:\G	-	m{((?:/private)?/(?:tmp|var/folders)/[^\s"'<>\\|;&\x60]+|(?:\A|\G)[^\s"'<>\\|;&\x60]*/tasks/[A-Za-z0-9_.-]+\.output)}g		while ($w =~ m{((?:/private)?/(?:tmp|var/folders)/[^\s"'<>\\|;&\x60]+|(?:\A|\G)[^\s"'<>\\|;&\x60]*/tasks/[A-Za-z0-9_.-]+\.output)}g) {
-plugin/helper/lib/transcript.pm:1405	temp_paths	1	subst	-	$	-	-	-	-	-	linear	-	s/[),.:]+$//		$p =~ s/[),.:]+$//;
-plugin/helper/lib/transcript.pm:1410	temp_paths	1	match	-	-	-	-	-	-	-	linear	-	m{^/.+}		if (defined $tmpdir && $tmpdir =~ m{^/.+}) {
-plugin/helper/lib/transcript.pm:1412	temp_paths	1	subst	-	$	-	-	-	-	-	linear	-	s{/+$}}		$t =~ s{/+$}{};
-plugin/helper/lib/transcript.pm:1413	temp_paths	1	match	g	-	\s	-	-	-	-	linear	\Q$t	m{(\Q$t\E/[^\s"'<>\\|;&\x60]+)}g		while ($tail =~ m{(\Q$t\E/[^\s"'<>\\|;&\x60]+)}g) {
-plugin/helper/lib/transcript.pm:1415	temp_paths	1	subst	-	$	-	-	-	-	-	linear	-	s/[),.:]+$//		$p =~ s/[),.:]+$//;
+plugin/helper/lib/transcript.pm:297	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A[\s\x{AD}\x{600}-\x{605}\x{61C}\x{6DD}\x{70F}\x{890}-\x{891}\x{8E2}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{206F}\x{FEFF}\x{FFF9}-\x{FFFB}\x{110BD}\x{110CD}\x{13430…		my $LEAD = qr/\A[\s\x{AD}\x{600}-\x{605}\x{61C}\x{6DD}\x{70F}\x{890}-\x{891}\x{8E2}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{206F}\x{FEFF}\x{FFF9}-\x{FFFB}\x{110BD}\x{110CD}\x{13430}-\x{1343F}\x{1BCA0}-\x{1BCA3…
+plugin/helper/lib/transcript.pm:298	-	1	qr	-	-	-	-	\b	-	-	dynamic	$LEAD	qr/$LEAD(?:Another Claude session sent a message|\[Cross-session |<(?:teammate-message|cross-session-message|agent-message)\b|Here is a note offered by a side agent:|\[Request interrupted)/		my $NEVER = qr/$LEAD(?:Another Claude session sent a message|\[Cross-session |<(?:teammate-message|cross-session-message|agent-message)\b|Here is a note offered by a side agent:|\[Request interrupted)/;
+plugin/helper/lib/transcript.pm:299	-	1	qr	-	-	-	-	-	-	-	dynamic	$LEAD	qr/$LEAD<[A-Za-z\/!?]/		my $TAG = qr/$LEAD<[A-Za-z\/!?]/;
+plugin/helper/lib/transcript.pm:300	-	1	qr	-	-	\s	-	-	-	-	dynamic	$LEAD	qr/$LEAD<(?:bash-input|command-name|command-message|command-args|ide_opened_file|ide_selection)>|$LEAD<pasted_content[\s>]/		my $OWNER_TAG = qr/$LEAD<(?:bash-input|command-name|command-message|command-args|ide_opened_file|ide_selection)>|$LEAD<pasted_content[\s>]/;
+plugin/helper/lib/transcript.pm:307	-	1	qr	-	-	-	-	\b	-	-	dynamic	$LEAD	qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/		my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
+plugin/helper/lib/transcript.pm:312	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\bU-[0-9]+:[ \t]*approval\b|\bwords recorded as the user['\x{2019}]s:|\bre-ask before acting:[ \t]*as written:|\(was U-[0-9]+; not carried:/		my $PASTED = qr/\bU-[0-9]+:[ \t]*approval\b|\bwords recorded as the user['\x{2019}]s:|\bre-ask before acting:[ \t]*as written:|\(was U-[0-9]+; not carried:/;
+plugin/helper/lib/transcript.pm:315	-	1	qr	s	-	-	-	-	-	-	linear	-	qr/\A[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?([0-9]{1,3})[.):](?:\*\*|__)?(?:[ \t]+(.*))?\z/s		my $ITEM_RE = qr/\A[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?([0-9]{1,3})[.):](?:\*\*|__)?(?:[ \t]+(.*))?\z/s;
+plugin/helper/lib/transcript.pm:320	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[ \t]*(?:`{3,}[^`]*|~{3,}.*)\z/		our $FENCE_LINE = qr/\A[ \t]*(?:`{3,}[^`]*|~{3,}.*)\z/;
+plugin/helper/lib/transcript.pm:329	fences	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$FENCE_LINE ; -	$FENCE_LINE ; /\A[ \t]*(`{3,}|~{3,})/		my ($run) = $l =~ $FENCE_LINE ? $l =~ /\A[ \t]*(`{3,}|~{3,})/ : ();
+plugin/helper/lib/transcript.pm:331	fences	1	match	-	-	\s	-	-	-	-	linear	\Q$run	/\A[ \t]*\Q$run\E\s*\z/		if (defined $run && substr($run, 0, 1) eq substr($open, 0, 1) && length($run) >= length($open) && $l =~ /\A[ \t]*\Q$run\E\s*\z/) {
+plugin/helper/lib/transcript.pm:348	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/force[- ]?push(?:es|ed|ing)?/		[ 'force-push', qr/force[- ]?push(?:es|ed|ing)?/ ],
+plugin/helper/lib/transcript.pm:349	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/push(?:es|ed|ing)?/		[ 'push',       qr/push(?:es|ed|ing)?/ ],
+plugin/helper/lib/transcript.pm:350	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/merg(?:e|es|ed|ing)/		[ 'merge',      qr/merg(?:e|es|ed|ing)/ ],
+plugin/helper/lib/transcript.pm:351	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/publish(?:es|ed|ing)?/		[ 'publish',    qr/publish(?:es|ed|ing)?/ ],
+plugin/helper/lib/transcript.pm:352	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/deploy(?:s|ed|ing)?/		[ 'deploy',     qr/deploy(?:s|ed|ing)?/ ],
+plugin/helper/lib/transcript.pm:353	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/rebas(?:e|es|ed|ing)/		[ 'rebase',     qr/rebas(?:e|es|ed|ing)/ ],
+plugin/helper/lib/transcript.pm:354	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/squash(?:es|ed|ing)?/		[ 'squash',     qr/squash(?:es|ed|ing)?/ ],
+plugin/helper/lib/transcript.pm:355	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/amend(?:s|ed|ing)?/		[ 'amend',      qr/amend(?:s|ed|ing)?/ ],
+plugin/helper/lib/transcript.pm:356	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/delet(?:e|es|ed|ing)/		[ 'delete',     qr/delet(?:e|es|ed|ing)/ ],
+plugin/helper/lib/transcript.pm:357	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/wip(?:e|es|ed|ing)/		[ 'wipe',       qr/wip(?:e|es|ed|ing)/ ],
+plugin/helper/lib/transcript.pm:361	-	1	qr	i	-	-	-	-	/i	-	fancy:lookbehind,lookahead	-	qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i		my $ITEM_NO = qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i;
+plugin/helper/lib/transcript.pm:364	_whole	1	subst	-	-	\s	-	-	-	-	linear	-	s/[.!\s]+\z//		sub _whole { my ($s) = @_; my $x = lc _fold($s); $x =~ s/[.!\s]+\z//; return $x }
+plugin/helper/lib/transcript.pm:373	_verbs	1	match	-	-	-	-	-	-	-	dynamic+fancy:lookbehind,lookahead	$re	/(?<![a-z0-9_])$re(?![a-z0-9_-])/		$v{ $x->[0] } = 1 if $t =~ /(?<![a-z0-9_])$re(?![a-z0-9_-])/;
+plugin/helper/lib/transcript.pm:396	_lists	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next if $l !~ /\S/;
+plugin/helper/lib/transcript.pm:397	_lists	1	match	-	-	-	-	-	-	-	linear	-	/\A([ \t]*)/		my ($li) = $l =~ /\A([ \t]*)/;
+plugin/helper/lib/transcript.pm:398	_lists	1	subst	gr	-	-	-	-	-	/r	linear	-	s/\t/    /gr		my $w = length($li =~ s/\t/    /gr);
+plugin/helper/lib/transcript.pm:399	_lists	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		if ($l =~ $ITEM_RE && !(defined $cur && $w > $ind)) {
+plugin/helper/lib/transcript.pm:424	_matching_item	2	dyn !~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$ITEM_RE ; $ITEM_NO	$ITEM_RE ; $ITEM_NO		return 0 if grep { $_ !~ $ITEM_RE && _fold($_) =~ $ITEM_NO } @lines;
+plugin/helper/lib/transcript.pm:427	_matching_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		next unless $l =~ $ITEM_RE;
+plugin/helper/lib/transcript.pm:432	_matching_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_NO	$ITEM_NO		next if $fl =~ $ITEM_NO;
+plugin/helper/lib/transcript.pm:434	_matching_item	1	match	-	-	\s	-	-	-	-	linear	-	/[?\x{ff1f}]\s*\z/		next if $fl =~ /[?\x{ff1f}]\s*\z/;
+plugin/helper/lib/transcript.pm:437	_matching_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		my $names = sub { my ($it) = @_; scalar grep { $it =~ $_ } @{ $q->{ids} } };
+plugin/helper/lib/transcript.pm:449	_matching_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		return 1 if grep { $fl =~ $_ } @{ $q->{ids} };
+plugin/helper/lib/transcript.pm:459	_chars	1	match	-	-	-	-	-	-	-	linear	-	/[^\x00-\x7f]/		return $s if utf8::is_utf8($s) || $s !~ /[^\x00-\x7f]/;
+plugin/helper/lib/transcript.pm:464	_fold	2	subst ; subst	g ; g	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	s/\s+/ /g ; s/\A | \z//g		sub _fold { my ($s) = @_; $s = _chars($s); $s =~ s/\s+/ /g; $s =~ s/\A | \z//g; return $s }
+plugin/helper/lib/transcript.pm:499	_sdk	1	match	-	-	-	-	-	-	-	linear	-	/\Asdk-/		return 0 unless grep { defined $_->{entrypoint} && !ref $_->{entrypoint} && $_->{entrypoint} =~ /\Asdk-/ } @h;
+plugin/helper/lib/transcript.pm:553	person_input	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NEVER ; $NOT_TYPED	$NEVER ; $NOT_TYPED		return if grep { $_ =~ $NEVER || $_ =~ $NOT_TYPED } @p;
+plugin/helper/lib/transcript.pm:555	person_input	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$TAG ; $OWNER_TAG	$TAG ; $OWNER_TAG		return if $k eq 'none' && $t =~ $TAG && $t !~ $OWNER_TAG;
+plugin/helper/lib/transcript.pm:575	-	1	qr	-	-	-	-	-	-	-	dynamic	$LEAD	qr/$LEAD\[Request interrupted/		my $INTERRUPT = qr/$LEAD\[Request interrupted/;
+plugin/helper/lib/transcript.pm:599	owner_input	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NEVER ; $INTERRUPT	$NEVER ; $INTERRUPT		return if $s =~ $NEVER && $s !~ $INTERRUPT;
+plugin/helper/lib/transcript.pm:604	owner_input	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NOT_TYPED ; $INTERRUPT)	$NOT_TYPED ; $INTERRUPT)		while ($s =~ $NOT_TYPED || $s =~ $INTERRUPT) {
+plugin/helper/lib/transcript.pm:607	owner_input	1	match	-	-	-	-	\w,\b	-	-	dynamic	$LEAD	/\A$LEAD<([A-Za-z][\w-]*)\b/		if ($s =~ /\A$LEAD<([A-Za-z][\w-]*)\b/) {
+plugin/helper/lib/transcript.pm:611	owner_input	1	match	g	-	-	-	\w	-	-	fancy:lookahead	\Q$tag	m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g		while ($s =~ m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g) {
+plugin/helper/lib/transcript.pm:617	owner_input	1	match	s	-	-	-	-	-	-	dynamic	$LEAD	/\A$LEAD\[Request interrupted[^\]\n]*\](.*)\z/s		} elsif ($s =~ /\A$LEAD\[Request interrupted[^\]\n]*\](.*)\z/s) {
+plugin/helper/lib/transcript.pm:622	owner_input	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NEVER ; $INTERRUPT	$NEVER ; $INTERRUPT		return if $s =~ $NEVER && $s !~ $INTERRUPT;
+plugin/helper/lib/transcript.pm:625	owner_input	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next if $added && $s !~ /\S/;
+plugin/helper/lib/transcript.pm:631	owner_input	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$TAG ; $OWNER_TAG	$TAG ; $OWNER_TAG		$mark = 1 if $k eq 'none' && $t =~ $TAG && $t !~ $OWNER_TAG;
+plugin/helper/lib/transcript.pm:658	typed_form	1	match	-	-	-	-	\b	-	-	dynamic	$LEAD	/\A$LEAD<task-notification\b/		return 0 if grep { _chars($_) =~ /\A$LEAD<task-notification\b/ } _text_parts($c);
+plugin/helper/lib/transcript.pm:679	interrupt_row	2	dyn =~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$NOT_TYPED ; $INTERRUPT)	$NOT_TYPED ; $INTERRUPT)		while ($s =~ $NOT_TYPED && $s !~ $INTERRUPT) {
+plugin/helper/lib/transcript.pm:680	interrupt_row	1	match	-	-	-	-	\w,\b	-	-	dynamic	$LEAD	/\A$LEAD<([A-Za-z][\w-]*)\b/		last unless $s =~ /\A$LEAD<([A-Za-z][\w-]*)\b/;
+plugin/helper/lib/transcript.pm:682	interrupt_row	1	match	g	-	-	-	\w	-	-	fancy:lookahead	\Q$tag	m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g		while ($s =~ m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g) {
+plugin/helper/lib/transcript.pm:691	interrupt_row	1	dyn =~	-	?	?	?	?	?	-	dynamic	$INTERRUPT	$INTERRUPT		return 1 if $s =~ $INTERRUPT;
+plugin/helper/lib/transcript.pm:809	_picked_labels	1	subst	s	-	-	-	-	-	-	linear	-	s/\A("(?:[^"\\]|\\.)*")//s		if ($rest =~ s/\A("(?:[^"\\]|\\.)*")//s) {
+plugin/helper/lib/transcript.pm:814	_picked_labels	1	subst	s	-	-	-	-	-	-	fancy:lookahead	-	s/\A(.*?)(?=, |\z)//s		$rest =~ s/\A(.*?)(?=, |\z)//s;
+plugin/helper/lib/transcript.pm:819	_picked_labels	1	subst	-	-	-	-	-	-	-	linear	-	s/\A, //		return () unless $rest =~ s/\A, //;
+plugin/helper/lib/transcript.pm:876	_dialog_answers	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $noted = $n =~ /\S/ && index($shown, " notes: $n") >= 0 ? 1 : 0;
+plugin/helper/lib/transcript.pm:907	_dialog_answers	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		ord => join("\n\n", map { dialog_order($_) } sort { $a->{key} cmp $b->{key} } @qs) } if $resp =~ /\S/ && index($shown, $resp) >= 0;
+plugin/helper/lib/transcript.pm:910	_dialog_answers	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PASTED	$PASTED		if (grep { $_->{text} =~ $PASTED } @out) { push @$pasted, @out if $pasted; return () }
+plugin/helper/lib/transcript.pm:923	-	1	qr	-	-	-	-	-	-	-	dynamic	$YES	qr/\A(?:$YES)(?:[ ,\/]+(?:$YES|please|bitte|будь ласка|пожалуйста))*\z/		my $ASSENT = qr/\A(?:$YES)(?:[ ,\/]+(?:$YES|please|bitte|будь ласка|пожалуйста))*\z/;
+plugin/helper/lib/transcript.pm:928	stem	1	subst	-	-	-	-	\w	-	-	fancy:lookbehind	-	s/(?<=\w\w)(?:ing|ed|es|s|e)\z//		$w =~ s/(?<=\w\w)(?:ing|ed|es|s|e)\z//;
+plugin/helper/lib/transcript.pm:929	stem	1	subst	-	-	-	-	-	-	-	fancy:backref	-	s/([bdgmnprt])\1\z/$1/		$w =~ s/([bdgmnprt])\1\z/$1/;
+plugin/helper/lib/transcript.pm:930	stem	1	subst	-	-	-	-	\w	-	-	fancy:lookbehind	-	s/(?<=\w)i\z/y/		$w =~ s/(?<=\w)i\z/y/;
+plugin/helper/lib/transcript.pm:938	_agrees	1	match	-	-	\s	-	-	-	-	dynamic	$ITEM_NO	/$ITEM_NO|[?\x{ff1f}]\s*\z/		return 0 if _fold($t) =~ /$ITEM_NO|[?\x{ff1f}]\s*\z/;
+plugin/helper/lib/transcript.pm:940	_agrees	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ASSENT	$ASSENT		return 1 if _whole($t) =~ $ASSENT;
+plugin/helper/lib/transcript.pm:941	_agrees	1	match	g	-	-	-	-	-	-	linear	-	/([A-Za-z]+)/g		return scalar(grep { $v{ stem($_) } } $t =~ /([A-Za-z]+)/g) ? 1 : 0;
+plugin/helper/lib/transcript.pm:951	_items	1	match	-	-	-	-	-	-	-	linear	-	/\A[ \t|>*_#+-]*(?:Q-)?([0-9]{1,3})(?:\*\*|__)?[ \t]*[.):|\x{b7}\x{2013}\x{2014}]/		if ($l =~ /\A[ \t|>*_#+-]*(?:Q-)?([0-9]{1,3})(?:\*\*|__)?[ \t]*[.):|\x{b7}\x{2013}\x{2014}]/) {
+plugin/helper/lib/transcript.pm:955	_items	1	match	-	-	\S	-	-	-	-	linear	-	/\A\S/		elsif ($blank && $l =~ /\A\S/) { $in = 0 }
+plugin/helper/lib/transcript.pm:956	_items	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		$blank = $l !~ /\S/;
+plugin/helper/lib/transcript.pm:968	_words_item	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$ITEM_NO ; $ITEM_RE)	$ITEM_NO ; $ITEM_RE)		return 0 if grep { _fold($_) =~ $ITEM_NO && !(defined $q->{qnum} && $_ =~ $ITEM_RE) } @lines;
+plugin/helper/lib/transcript.pm:970	_words_item	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		next unless $l =~ $ITEM_RE;
+plugin/helper/lib/transcript.pm:983	quotes_found	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+(?:\.[0-9]+)?\z/		return undef unless defined $sid && !ref $sid && $sid ne '' && defined $since && !ref $since && $since =~ /\A[0-9]+(?:\.[0-9]+)?\z/;
+plugin/helper/lib/transcript.pm:989	quotes_found	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+(?:\.[0-9]+)?\z/		return undef unless defined $until && !ref $until && $until =~ /\A[0-9]+(?:\.[0-9]+)?\z/ && $until > $since;
+plugin/helper/lib/transcript.pm:998	quotes_found	1	subst	s	-	\s	-	-	-	-	linear	-	s/\s+@\s.*\z//s		$id =~ s/\s+@\s.*\z//s;
+plugin/helper/lib/transcript.pm:999	quotes_found	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s+|\s+\z//g		$id =~ s/\A\s+|\s+\z//g;
+plugin/helper/lib/transcript.pm:1002	quotes_found	1	match	-	-	\S	-	-	-	-	linear	-	/(\S+)\z/		my ($last) = $id =~ /(\S+)\z/;
+plugin/helper/lib/transcript.pm:1007	quotes_found	3	match ; match ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	\w ; \w ; -	- ; - ; -	- ; - ; -	linear ; linear ; dynamic	- ; - ; $p,\Q$_,$s	/\A\w/ ; /\w\z/ ; qr/$p\Q$_\E$s/		$q[$i]{ids} = [ map { my $p = /\A\w/ ? '(?<![\w-])' : ''; my $s = /\w\z/ ? '(?![\w-]|[.\/][\w-])' : ''; qr/$p\Q$_\E$s/ } @ids ];
+plugin/helper/lib/transcript.pm:1009	quotes_found	1	match	-	-	-	-	\w	-	-	linear	-	/\A\w/		my $pre = $qq =~ /\A\w/ ? '(?<!\w)' : '';
+plugin/helper/lib/transcript.pm:1010	quotes_found	1	match	-	-	-	-	\w	-	-	linear	-	/\w\z/		my $post = $qq =~ /\w\z/ ? '(?!\w)' : '';
+plugin/helper/lib/transcript.pm:1011	quotes_found	1	qr	-	-	-	-	-	-	-	dynamic	$pre,\Q$qq,$post	qr/$pre\Q$qq\E$post/		$q[$i]{re} = qr/$pre\Q$qq\E$post/;
+plugin/helper/lib/transcript.pm:1014	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		my ($qn, $qb) = $qq =~ $ITEM_RE ? (0 + $1, $2 // '') : (undef, $qq);
+plugin/helper/lib/transcript.pm:1036	quotes_found	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+(?:\.[0-9]+)?\z/		my $start = defined $o{start} && !ref $o{start} && $o{start} =~ /\A[0-9]+(?:\.[0-9]+)?\z/ && $o{start} < $since ? $o{start} : $since;
+plugin/helper/lib/transcript.pm:1141	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		my $named = grep { $d->{ctx} =~ $_ } @{ $q[$i]{ids} };
+plugin/helper/lib/transcript.pm:1143	quotes_found	2	match ; dyn !~	- ; -	- ; ?	- ; ?	- ; ?	- ; ?	- ; ?	- ; -	linear ; dynamic	- ; $ITEM_NO	/\A(?:label|multi)\z/ ; $ITEM_NO		? (($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? $ft !~ $ITEM_NO : _agrees($d->{text}, $q[$i]))
+plugin/helper/lib/transcript.pm:1150	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$q[$i]{re}	$q[$i]{re}		next unless $ft =~ $q[$i]{re};
+plugin/helper/lib/transcript.pm:1174	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$PASTED)	$PASTED)		if ($t =~ $PASTED) { _why_near(\@q, \@found, \@near, 'pasted', $t, '', 1) if $why; $asst = ''; next }
+plugin/helper/lib/transcript.pm:1180	quotes_found	1	dyn !~	-	?	?	?	?	?	-	dynamic	$ITEM_RE	$ITEM_RE		my $plain = $ft !~ $ITEM_RE && !defined $q[$i]{qnum};
+plugin/helper/lib/transcript.pm:1181	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		my $named = grep { $asst =~ $_ } @{ $q[$i]{ids} };
+plugin/helper/lib/transcript.pm:1183	quotes_found	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		? $asst =~ /\S/ && ($plain ? $fw eq $q[$i]{whole} && _agrees($t, $q[$i]) && $q[$i]{fits}->($asst)
+plugin/helper/lib/transcript.pm:1197	quotes_found	1	dyn =~	-	?	?	?	?	?	-	dynamic	$q[$i]{re}	$q[$i]{re}		next unless $ft =~ $q[$i]{re};
+plugin/helper/lib/transcript.pm:1230	_whole_or_item	2	split ; dyn =~	- ; -	- ; ?	- ; ?	- ; ?	- ; ?	- ; ?	- ; -	linear ; dynamic	- ; $ITEM_RE	/\n/ ; $ITEM_RE		for my $l (split /\n/, $t) { return 1 if $l =~ $ITEM_RE && _whole($2 // '') eq $q->{wbody} }
+plugin/helper/lib/transcript.pm:1243	_why_near	1	dyn =~	-	?	?	?	?	?	-	dynamic	$q->[$i]{re}	$q->[$i]{re}		if (!$q->[$i]{short}) { next unless $ft =~ $q->[$i]{re} }
+plugin/helper/lib/transcript.pm:1245	_why_near	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		else { next unless (grep { $ctx =~ $_ } @{ $q->[$i]{ids} }) && _whole_or_item($t, $q->[$i]) }
+plugin/helper/lib/transcript.pm:1268	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*Permission for this action (?:was|has been) denied by (?:the )?(?:Claude Code )?auto[- ]mode classifier/		[ classifier => qr/\A\s*Permission for this action (?:was|has been) denied by (?:the )?(?:Claude Code )?auto[- ]mode classifier/ ],
+plugin/helper/lib/transcript.pm:1269	-	1	qr	-	-	\s,\S	-	-	-	-	linear	-	qr/\A\s*Permission to use \S+ (?:[\s\S]*? )?has been denied/		[ rule       => qr/\A\s*Permission to use \S+ (?:[\s\S]*? )?has been denied/ ],
+plugin/helper/lib/transcript.pm:1270	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*(?:<tool_use_error>\s*)?File is in a directory that is denied by your permission settings/		[ rule       => qr/\A\s*(?:<tool_use_error>\s*)?File is in a directory that is denied by your permission settings/ ],
+plugin/helper/lib/transcript.pm:1271	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*Permission for this command was denied by a built-in Claude Code safety check/		[ rule       => qr/\A\s*Permission for this command was denied by a built-in Claude Code safety check/ ],
+plugin/helper/lib/transcript.pm:1272	-	1	qr	-	-	\s,\S	-	-	-	-	linear	-	qr/\A\s*Claude requested permissions to write to [\s\S]+?, but you haven't granted it yet/		[ rule       => qr/\A\s*Claude requested permissions to write to [\s\S]+?, but you haven't granted it yet/ ],
+plugin/helper/lib/transcript.pm:1274	-	1	qr	-	-	\s,\S	-	-	-	-	linear	-	qr/\A\s*Claude requested permissions to edit [\s\S]+? which is a sensitive file/		[ rule       => qr/\A\s*Claude requested permissions to edit [\s\S]+? which is a sensitive file/ ],
+plugin/helper/lib/transcript.pm:1275	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*This command requires approval/		[ rule       => qr/\A\s*This command requires approval/ ],
+plugin/helper/lib/transcript.pm:1276	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*This (?:Bash )?command contains multiple operations\. The following parts? requires? approval/		[ rule       => qr/\A\s*This (?:Bash )?command contains multiple operations\. The following parts? requires? approval/ ],
+plugin/helper/lib/transcript.pm:1277	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*A [A-Za-z ]{1,40} in this command can't be checked before it runs/		[ rule       => qr/\A\s*A [A-Za-z ]{1,40} in this command can't be checked before it runs/ ],
+plugin/helper/lib/transcript.pm:1278	-	1	qr	-	-	\s,\S	-	-	-	-	linear	-	qr/\A\s*\S+ (?:from|to) '[^\n]*?' was blocked by a deny rule/		[ rule       => qr/\A\s*\S+ (?:from|to) '[^\n]*?' was blocked by a deny rule/ ],
+plugin/helper/lib/transcript.pm:1279	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*The user doesn't want to proceed with this tool use/		[ user       => qr/\A\s*The user doesn't want to proceed with this tool use/ ],
+plugin/helper/lib/transcript.pm:1280	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/\A\s*Permission for this tool use[ ]was denied\. The tool use[ ]was rejected/		[ user       => qr/\A\s*Permission for this tool use[ ]was denied\. The tool use[ ]was rejected/ ],
+plugin/helper/lib/transcript.pm:1302	_denied_class	1	match	-	-	-	-	-	-	-	linear	-	/\Auser/		return 'user' if $src =~ /\Auser/;
+plugin/helper/lib/transcript.pm:1307	_denied_class	1	dyn =~	-	?	?	?	?	?	-	dynamic	$d->[1]	$d->[1]		for my $d (@DENIED) { return $d->[0] if $t =~ $d->[1] }
+plugin/helper/lib/transcript.pm:1334	_denied_agent_files	1	subst	-	-	-	-	-	-	-	linear	-	s/\.jsonl\z//		(my $stem = util::basename($path)) =~ s/\.jsonl\z//;
+plugin/helper/lib/transcript.pm:1427	subagent_files	1	subst	-	$	-	-	-	-	-	linear	-	s/\.jsonl$//		$stem =~ s/\.jsonl$//;
+plugin/helper/lib/transcript.pm:1433	subagent_files	1	match	-	$	-	-	-	-	-	linear	-	/^agent-([A-Za-z0-9_-]+)\.jsonl$/		next unless $f =~ /^agent-([A-Za-z0-9_-]+)\.jsonl$/;
+plugin/helper/lib/transcript.pm:1455	temp_paths	1	match	g	-	\s	-	-	-	-	linear	-	/([^\s"'<>\\|;&\x60]+)/g		while ($tail =~ /([^\s"'<>\\|;&\x60]+)/g) {
+plugin/helper/lib/transcript.pm:1458	temp_paths	1	match	g	-	\s	\G	-	-	-	fancy:\G	-	m{((?:/private)?/(?:tmp|var/folders)/[^\s"'<>\\|;&\x60]+|(?:\A|\G)[^\s"'<>\\|;&\x60]*/tasks/[A-Za-z0-9_.-]+\.output)}g		while ($w =~ m{((?:/private)?/(?:tmp|var/folders)/[^\s"'<>\\|;&\x60]+|(?:\A|\G)[^\s"'<>\\|;&\x60]*/tasks/[A-Za-z0-9_.-]+\.output)}g) {
+plugin/helper/lib/transcript.pm:1460	temp_paths	1	subst	-	$	-	-	-	-	-	linear	-	s/[),.:]+$//		$p =~ s/[),.:]+$//;
+plugin/helper/lib/transcript.pm:1465	temp_paths	1	match	-	-	-	-	-	-	-	linear	-	m{^/.+}		if (defined $tmpdir && $tmpdir =~ m{^/.+}) {
+plugin/helper/lib/transcript.pm:1467	temp_paths	1	subst	-	$	-	-	-	-	-	linear	-	s{/+$}}		$t =~ s{/+$}{};
+plugin/helper/lib/transcript.pm:1468	temp_paths	1	match	g	-	\s	-	-	-	-	linear	\Q$t	m{(\Q$t\E/[^\s"'<>\\|;&\x60]+)}g		while ($tail =~ m{(\Q$t\E/[^\s"'<>\\|;&\x60]+)}g) {
+plugin/helper/lib/transcript.pm:1470	temp_paths	1	subst	-	$	-	-	-	-	-	linear	-	s/[),.:]+$//		$p =~ s/[),.:]+$//;
 plugin/helper/lib/trial.pm:23	-	1	qr	m	/m	-	-	-	-	-	linear	-	qr/^=== OLD-HANDOFF START(?: ([^\n]*?))? ===[ \t]*$/m		our $OLD_START = qr/^=== OLD-HANDOFF START(?: ([^\n]*?))? ===[ \t]*$/m;
 plugin/helper/lib/trial.pm:24	-	1	qr	m	/m	-	-	-	-	-	linear	-	qr/^=== OLD-HANDOFF END ===[ \t]*$/m		our $OLD_END = qr/^=== OLD-HANDOFF END ===[ \t]*$/m;
 plugin/helper/lib/trial.pm:31	-	1	qr	-	$	-	-	-	-	-	linear	-	qr/^skipped:(?:facts-timeout|no-limits|near-limit|cold|repo-skipped|not-owner-config|cc-version|m3-off)$/		our $SKIP_RE = qr/^skipped:(?:facts-timeout|no-limits|near-limit|cold|repo-skipped|not-owner-config|cc-version|m3-off)$/;

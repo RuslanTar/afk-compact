@@ -62,8 +62,8 @@ package skills::approvals;
 #         answers the one item of the closing list naming a target, or, when no numbered item of
 #         the assistant text names one, itself holds an outward verb of the action or a target
 #         (see transcript.pm "Matching item"); words found (0.1.27): a short quote that is the
-#         owner's whole message, numbered line or dialog answer, with no target named near it
-#         (transcript.pm "Words found"), carries an action that is no gate and tells of no force,
+#         owner's whole message, numbered line or dialog answer, an assent to a text that asks for
+#         the action and names nothing else (_fits; transcript.pm "Words found"), carries an action that is no gate and tells of no force,
 #         delete, rewrite or publish (`loose` of classes), on a line of its own that tells the
 #         session to compare the target first; count and log
 #         origin: only the owner's own typing holds the user's words (transcript::person_input,
@@ -636,7 +636,7 @@ sub section_lines {
 }
 
 # classes(entry [, cwd]) -> {outward => [class ids], gate => gate id | undef, to => ["remote/branch"...] | undef,
-# loose => 0|1}
+# loose => 0|1, plain => 1 for an ordinary action at a shipped protected name}
 # The outward ids are the class patterns' hits on the action and targets, else the plain
 # words' ($ACTION_WORDS). The gate is read from both ("git push origin
 # feat/x and deploy" names a deploy although a class pattern matched the push). A push, or a
@@ -733,7 +733,7 @@ sub classes {
     my $loose = !$plain && (grep({ $_->[0] =~ $bad && $act =~ $_->[1] } @ACTION_WORDS)
         || grep({ $_->{class} =~ $bad && $act =~ $_->{re} } @{ (eval { skills::spec::outward_classes() }) || [] })
         || $act =~ /\b(?:forc(?:e|ed|ing|ibly)|remov(?:e|es|ing)|prun(?:e|ing)|overwrit(?:e|es|ing)|clean|discard|eras(?:e|ing)|kill|purg(?:e|ing)|destroy|reset|revert|get(?:ting)? rid)\b/i);
-    return { outward => \@ids, gate => $gate, prod => $prod, to => $to, loose => $loose ? 1 : 0 };
+    return { outward => \@ids, gate => $gate, prod => $prod, to => $to, plain => $plain, loose => $loose ? 1 : 0 };
 }
 
 # The grammar of an ordinary push or merge (_ordinary), an allow list: a word outside it asks. A
@@ -1547,8 +1547,94 @@ sub move_lines {
 }
 
 # One quote check's ask: the quote, the targets and the action (the matching-item rule reads the
-# action's words).
-sub _ask { my ($e) = @_; return { quote => $e->{quote}, targets => $e->{targets}, action => $e->{action} } }
+# action's words), and for words found (transcript.pm) the action's verbs and the test of a text.
+sub _ask {
+    my ($e, $cwd) = @_;
+    my $verbs = _verbs_of($e);
+    return { quote => $e->{quote}, targets => $e->{targets}, action => $e->{action}, both => classes($e, $cwd)->{plain}, verbs => $verbs, fits => sub { _fits($e, $verbs, $cwd, $_[0]) } };
+}
+
+# _verbs_of(entry) -> [stems] of the action's verbs, taken from its words, no list of verbs: the
+# first word (of a git, gh or glab command its subcommand) and the first word after a comma, an
+# "and", a "then" or a command separator, unless that is a small word, a target or no plain word. A
+# noun taken for a verb only makes more to be found in the text (it asks).
+my %SMALL = map { $_ => 1 } qw(a an the this that these those both all each every any it its them their my our no not never without
+    only in into on onto to up from for with by at of as after before once when if until while local);
+sub _verbs_of {
+    my ($e) = @_;
+    my $act = _plain_words($e->{action});
+    $act =~ s/ · .*//;
+    1 while $act =~ s/[,;]? \(?$AFTER\)?\z//;
+    my %t = map { lc $_ => 1 } grep { !/\Atags?\z/i } ($e->{targets_text} // '') =~ m{([\w./-]+)}g;
+    my @v;
+    for my $c (split /\s*(?:&&|\|\||[;,|])\s*|\s+(?:and|then)\s+/, $act) {
+        my @w = grep { !/\A-/ } split / /, $c;
+        if (@w && $w[0] =~ /\A(?:git|gh|glab)\z/) { shift @w; shift @w while @w > 1 && $w[0] =~ /\A(?:pr|mr|release|and|then)\z/ }
+        shift @w while @w && $w[0] =~ /\A(?:and|then)\z/;
+        my $w = lc($w[0] // '');
+        next if $w !~ /\A[^\W\d_]+(?:-[^\W\d_]+)*\z/ || $SMALL{$w} || (@v && $t{$w});
+        push @v, join '-', map { transcript::stem($_) } split /-/, $w =~ s/\A(?:squash|ff)-//r;
+    }
+    # An act that only prepares or looks, beside another one, need not have been asked for.
+    my @do = grep { !/\A(?:prepar|draft|check|verify|review|list|show|read)\z/ } @v;
+    return @do ? \@do : \@v;
+}
+
+# _names(text, cwd) -> {branch|mr|repo|remote => {name => 1}}: what a text names that is
+# recognisable: a merge request's id, this repository's own owner/repo, a remote, a word with a
+# slash that is no file, a protected name and a branch that exists here. "release" and "stable" are
+# branches only beside a word that says so.
+sub _names {
+    my ($s, $cwd) = @_;
+    my (%n, $prev);
+    my $repo = _repo($cwd);
+    my $pre = skills::spec::regex_at('protected_branch_re');
+    my %def = map { $_ => 1 } _default_branches($cwd);
+    $s = $s // '';
+    $n{mr}{ 0 + $1 } = 1 while $s =~ /(?:(?<![\w!])[!#]|\b(?:MRs?|PRs?|merge requests?|pull requests?) [!#]?|merge_requests\/|\/pull\/)([0-9]{1,6})\b/gi;
+    my @w = map { s/\A[^\w.~\/]+|[^\w]+\z//gr } split /[\s`'"*,;()\[\]<>|]+/, $s;
+    for my $i (0 .. $#w) {
+        my $w = $w[$i];
+        next if $w eq '' || $w =~ m{://} || $w !~ m{\A\w[\w./-]*\z};
+        if ($repo->{slug}{ lc $w }) { $n{repo}{ lc $w } = 1; next }
+        if ($w =~ /\A(?:origin|upstream|fork)\z/i) { $n{remote}{ lc $w } = 1; next }
+        if ($w =~ s{\A($RM)/(?=.)}{}) { $n{remote}{ lc $1 } = 1 }
+        my $by = lc(($i ? $w[$i - 1] : '') . ' ' . ($w[$i + 1] // ''));
+        next if $w =~ /\A(?:releases?|stable)\z/i && $by !~ /\A(?:to|into|onto|branch)\b|\bbranch\z/;
+        $n{branch}{$w} = 1 if ($pre && lc($w) =~ $pre) || $def{$w} || _branch_word($w, $cwd);
+    }
+    return \%n;
+}
+
+# _fits(entry, verbs, cwd, text) -> 1 when a text a short answer replies to asks for the action
+# (0.1.27, words found): each verb of the action stands in it by stem (not as a report: "pushed", nor in a clause
+# that puts it off: "not", "later"),
+# and when it names anything recognisable (_names), it names the target: one of the names is the
+# target's, and of each kind the target has, one is. A target of no recognisable kind (files, a
+# channel) contradicts none. The target's names are those of the targets
+# field, else of the action; a push or merge that names no remote goes to origin.
+sub _fits {
+    my ($e, $verbs, $cwd, $text) = @_;
+    return 0 unless @$verbs;
+    my $ask = join ' ', grep { !/\b(?:not|no|never|later|without|cannot)\b|n['\x{2019}]t\b/i } split /[.!?:;,\n]+/, $text // '';
+    my %w = map { transcript::stem($_) => 1 } grep { !/ed\z/i } $ask =~ /([^\W\d_]+)/g;
+    for my $v (@$verbs) { return 0 if grep { !$w{$_} } split /-/, $v }
+    $cwd //= skills::util::cwd();
+    my $said = _names($text, $cwd);
+    return 1 unless %$said;
+    my $t = _names(($e->{targets_text} // '') ne '' ? $e->{targets_text} : $e->{action}, $cwd);
+    # Merge requests as targets: the branch they go into stands in the action.
+    if (!$t->{branch} && $e->{action} =~ /\b(?:in)?to (.+)/i) { my $b = _names($1, $cwd)->{branch}; $t->{branch} = $b if $b }
+    return 1 unless grep { $_ ne 'remote' } keys %$t;
+    $t->{remote} //= _names($e->{action}, $cwd)->{remote} // { origin => 1 };
+    my $hit = 0;
+    for my $k (keys %$said) {
+        my $m = grep { $t->{$k}{$_} } keys %{ $said->{$k} };
+        return 0 if !$m && $t->{$k};
+        $hit ||= $m || $k eq 'repo';
+    }
+    return $hit ? 1 : 0;
+}
 
 # _words_carry(entry [, cwd]) -> 1 when words found alone let this action carry: no gate, and not
 # `loose` (classes).
@@ -2069,7 +2155,7 @@ sub summary_lines {
     my ($fok, $floor) = quote_floor($ctx, $sid);
     my (@org, @words);
     my $res = defined $transcript && $fok
-        ? skills::core::quotes_found($transcript, [ map { _ask($_) } @e ], $sid, after => $floor, origins => \@org, words => \@words)
+        ? skills::core::quotes_found($transcript, [ map { _ask($_, $cwd) } @e ], $sid, after => $floor, origins => \@org, words => \@words)
         : undef;
     my (@ok, @no);
     for my $k (0 .. $#e) {

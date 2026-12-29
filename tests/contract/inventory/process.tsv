@@ -17,9 +17,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 signals and process calls: 233
+#   S1 signals and process calls: 234
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:-\||\|-)[\x27\x22]|\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:\s*\|[^\x27\x22]*|[^\x27\x22]*\|\s*)[\x27\x22]\s*\)|\$SIG\{|%SIG\b|\buse\s+sigtrap\b|\bPOSIX::(?:_exit|setsid|WNOHANG)\b|(?:^|[^$@%&:>\w])(?:kill|fork|exec|setpgrp|setsid|getpgrp|alarm|waitpid|wait|system|pipe|open3|open2|WNOHANG|getppid|setpgid|sigaction|sigprocmask|ualarm|qx|readpipe)\b|\b(?:POSIX|CORE|CORE::GLOBAL|Time::HiRes)::(?:kill|fork|exec|system|alarm|ualarm|waitpid|wait|getppid|setpgid|sigaction|sigprocmask|pause)\b|(?:^|[^$@%&:>\w])syscall\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 233
+# Rows: 234
 site	sub	in	kind	windows	decision	code
 plugin/helper/cmd/hook.pl:429	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
 plugin/helper/cmd/hook.pl:452	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
@@ -116,6 +116,7 @@ plugin/helper/lib/skills/approvals.pm:735	classes	regex	-	-		|| $act =~ /\b(?:fo
 plugin/helper/lib/skills/approvals.pm:743	-	regex	-	-		my $RM = qr/(?i:origin|upstream|fork|github|gitlab)/;
 plugin/helper/lib/skills/approvals.pm:938	_push_named	regex	-	-		if ($x =~ /\A-/) { $take = 1 if $x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/; next }
 plugin/helper/lib/skills/approvals.pm:1353	-	string	-	-		copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
+plugin/helper/lib/skills/approvals.pm:1600	_names	regex	-	-		if ($w =~ /\A(?:origin|upstream|fork)\z/i) { $n{remote}{ lc $w } = 1; next }
 plugin/helper/lib/skills/cli.pm:24	opts	code	$SIG{__WARN__}	perl hook		local $SIG{__WARN__} = sub { push @err, $_[0] };
 plugin/helper/lib/skills/ctx.pm:160	liveness	code	kill 0	W-PROC-3		return (kill(0, $pid) || $!{EPERM}) ? 'run' : 'gone';
 plugin/helper/lib/skills/inventory.pm:74	run	code	kill 0	W-PROC-3		skills::cli::say("leftover pid: $pid alive=" . (kill(0, $pid) || $!{EPERM} ? 'yes' : 'no') . ' (start time not recorded)');
@@ -166,8 +167,8 @@ plugin/helper/lib/statusline.pm:98	name	string	-	-		if (($n eq 'exec' || $n eq '
 plugin/helper/lib/statusline.pm:160	samples	string	-	-		['keep-warm ping missed', { state => 'cold', why => 'fork-miss', ttl => '1h', source => 'claude-code', now => 0 }],
 plugin/helper/lib/transcript.pm:44	idle_notice	string	-	-		return undef unless index($line, '"system"') >= 0;
 plugin/helper/lib/transcript.pm:49	idle_notice	string	-	-		return undef unless ref $j eq 'HASH' && ($j->{type} // '') eq 'system' && defined $j->{content} && !ref $j->{content};
-plugin/helper/lib/transcript.pm:299	-	regex	-	-		my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
-plugin/helper/lib/transcript.pm:353	-	regex	-	-		my $ITEM_NO = qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i;
+plugin/helper/lib/transcript.pm:307	-	regex	-	-		my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
+plugin/helper/lib/transcript.pm:361	-	regex	-	-		my $ITEM_NO = qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i;
 plugin/helper/lib/trial.pm:29	-	string	-	-		our %ARM_STATUS = map { $_ => 1 } qw(ok reuse cancelled aborted api-error empty nothing-to-fork denied rejected no-scan
 plugin/helper/lib/userre.pm:110	_watch	code	-	-		return { el => sub { _now() - $t0 }, floor => sub { }, wait => sub { my $n = select(my $ro = $_[0], undef, undef, $_[1]); return ($n, $ro) } };
 plugin/helper/lib/userre.pm:116	_watch	code	-	-		wait => sub {

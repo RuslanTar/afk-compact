@@ -176,13 +176,21 @@ sub last_prompt_epoch {
 # after a text that names none of the recorded targets. With `words => \@w`, $w[i] is set to the
 # class word of the row for a short quote not found by the rules above that is, by all the same row
 # rules, the owner's whole typed message, a whole dialog answer, or one whole numbered line whose
-# number the assistant text it answers has as an item (_words_item). Whether the words belong to the
-# recorded target is not known, so the caller lets them carry less (skills::approvals). Never for a
-# refusal word or a question back, a numbered reply with a refusal in it, or a quote that anywhere
-# answers a text that does name a target and fails the rules above there, or a typed answer with no
-# assistant text of this session before it (a yes to a question in copied history). Never when the
-# text it answers names merge requests and the target is another one (_other_mr), or when the words
-# with the target named stand in a row that does not count (a copy, before a claim, pasted).
+# number the assistant text it answers has as an item (_items), when
+#   - it is an assent ($ASSENT, a closed list), a picked dialog option, or holds a verb of the
+#     action (the ask's `verbs`, stems), and is no refusal and no question back; and
+#   - the text it answers fits the approval: the ask's `fits` (skills::approvals::_fits: the
+#     action's verbs stand there and no other branch, merge request, repository or remote) says so of
+#     that item, of the assistant text since the last human row, or of the dialog's question with
+#     the picked option. An ask without `fits` never gets there.
+# With `both` in the ask (a push or merge to a shipped protected name) a text that names the target
+# must pass the same two tests before the rules above count it ("Run the linter on main?" asks for
+# no push).
+# Whether the words were meant for the recorded target is still not known, so the caller lets them
+# carry less. Never for a numbered reply with a refusal in it, a quote that anywhere answers a text
+# that does name a target and fails the rules above there, a typed answer with no assistant text of
+# this session before it (a yes to a question in copied history), or words that stand, with the
+# target named, in a row that does not count (a copy, before a claim, pasted).
 #
 # Quote sources (all four kept as built):
 # Q-1 code checks each quote against the user's own rows at all (O-3);
@@ -903,11 +911,57 @@ sub _dialog_answers {
     return @out;
 }
 
+# A short answer that agrees, in English, Ukrainian, Russian and German, one or several in a row
+# ("yes, do it"). A closed list: any other word is no assent.
+my $YES = join '|', map { quotemeta } sort { length $b <=> length $a } (
+    'yes', 'y', 'yep', 'yeah', 'yup', 'ok', 'okay', 'sure', 'approve', 'approved', 'confirm', 'confirmed', 'agree', 'agreed', 'go',
+    'go ahead', 'go on', 'go for it', 'do it', 'do that', 'do so', 'proceed', 'please do', 'sounds good', 'lgtm', 'of course',
+    'так', 'ага', 'ок', 'окей', 'добре', 'гаразд', 'згоден', 'згодна', 'погоджуюсь', 'погоджуюся', 'підтверджую', 'схвалюю',
+    'схвалено', 'роби', 'давай', 'звісно', 'продовжуй', 'да', 'хорошо', 'ладно', 'согласен', 'согласна', 'подтверждаю', 'одобряю',
+    'одобрено', 'делай', 'конечно', 'продолжай', 'вперед', 'вперёд', 'ja', 'klar', 'einverstanden', 'bestätigt', 'genehmigt',
+    'mach das', 'mach es', 'mach weiter', 'in ordnung', 'passt', 'nur zu');
+my $ASSENT = qr/\A(?:$YES)(?:[ ,\/]+(?:$YES|please|bitte|будь ласка|пожалуйста))*\z/;
+
+# stem(word) -> a word without its English ending, lower-cased: push, pushes, pushing; copy, copies.
+sub stem {
+    my $w = lc($_[0] // '');
+    $w =~ s/(?<=\w\w)(?:ing|ed|es|s|e)\z//;
+    $w =~ s/([bdgmnprt])\1\z/$1/;
+    $w =~ s/(?<=\w)i\z/y/;
+    return $w;
+}
+
+# _agrees(words, quote record) -> 1 when a short answer is an assent or holds a verb of the action,
+# and is neither a refusal nor a question back.
+sub _agrees {
+    my ($t, $q) = @_;
+    return 0 if _fold($t) =~ /$ITEM_NO|[?\x{ff1f}]\s*\z/;
+    my %v = map { $_ => 1 } @{ $q->{verbs} };
+    return 1 if _whole($t) =~ $ASSENT;
+    return scalar(grep { $v{ stem($_) } } $t =~ /([A-Za-z]+)/g) ? 1 : 0;
+}
+
+# _items(text, number) -> the items of that number in an assistant text, each with the lines under
+# it: `109.`, `**109**:`, `| 109 |`, `Q-109 ·` at the start of a line, up to the next item or an
+# unindented line after a blank one.
+sub _items {
+    my ($text, $n) = @_;
+    my (@out, $in, $blank);
+    for my $l (split /\n/, $text) {
+        if ($l =~ /\A[ \t|>*_#+-]*(?:Q-)?([0-9]{1,3})(?:\*\*|__)?[ \t]*[.):|\x{b7}\x{2013}\x{2014}]/) {
+            $in = $1 == $n ? 1 : 0;
+            push @out, '' if $in;
+        }
+        elsif ($blank && $l =~ /\A\S/) { $in = 0 }
+        $blank = $l !~ /\S/;
+        $out[-1] .= "$l\n" if $in;
+    }
+    return @out;
+}
+
 # _words_item(message, quote record, assistant text) -> 1 when one whole numbered line of the
-# message is the short quote, no line of the message refuses (a numbered one only when the quote
-# names its own number), and the assistant text has an item of that number: `109.`, `**109**:`,
-# `| 109 |`, `Q-109 ·` at the start of a line. An item whose line tells of other outward acts only
-# ("1. Delete feat/old?" for a push) is none.
+# message is the short quote and agrees, no line of the message refuses (a numbered one only when
+# the quote names its own number), and an item of that number in the assistant text fits.
 sub _words_item {
     my ($msg, $q, $asst) = @_;
     my @lines = split /\n/, $msg;
@@ -915,19 +969,11 @@ sub _words_item {
     for my $l (@lines) {
         next unless $l =~ $ITEM_RE;
         my ($n, $body) = (0 + $1, $2 // '');
-        next unless _whole($body) eq $q->{wbody} && !(defined $q->{qnum} && $n != $q->{qnum});
-        next if _fold($body) =~ /$ITEM_NO|[?\x{ff1f}]\s*\z/;
-        while ($asst =~ /^([ \t|>*_#+-]*(?:Q-)?$n(?:\*\*|__)?[ \t]*[.):|\x{b7}\x{2013}\x{2014}].*)/mg) {
-            my $iv = _verbs($1);
-            return 1 if !%$iv || grep { $iv->{$_} } keys %{ $q->{averbs} };
-        }
+        next unless _whole($body) eq $q->{wbody} && !(defined $q->{qnum} && $n != $q->{qnum}) && _agrees($body, $q);
+        return 1 if grep { $q->{fits}->($_) } _items($asst, $n);
     }
     return 0;
 }
-
-# _other_mr(quote record, text answered) -> 1 when the target is a merge request and the text names
-# others only (the caller saw that it does not name the target).
-sub _other_mr { my ($q, $t) = @_; return $q->{mr} && $t =~ /(?<![\w!])!\d|\b(?:MR|PR) ?#?\d/ ? 1 : 0 }
 
 sub quotes_found {
     my ($path, $asks, $sid, %o) = @_;
@@ -968,7 +1014,9 @@ sub quotes_found {
         my ($qn, $qb) = $qq =~ $ITEM_RE ? (0 + $1, $2 // '') : (undef, $qq);
         $q[$i]{qnum} = $qn;
         $q[$i]{wbody} = _whole($qb);
-        $q[$i]{mr} = grep { /\A(?:\S+ )?(?:MR|PR)? ?[!#]\d/ } @ids;
+        $q[$i]{fits} = $asks->[$i]{fits} || sub { 0 };
+        $q[$i]{verbs} = $asks->[$i]{verbs} || [];
+        $q[$i]{both} = $asks->[$i]{both} ? 1 : 0;
         $q[$i]{averbs} = _verbs($asks->[$i]{action});
     }
     my $origins = ref $o{origins} eq 'ARRAY' ? $o{origins} : undef;
@@ -1090,8 +1138,12 @@ sub quotes_found {
                     next if $found[$i] || $q[$i]{quote} eq '';
                     if ($q[$i]{short}) {
                         next unless $fw eq $q[$i]{whole};
-                        if (!grep { $d->{ctx} =~ $_ } @{ $q[$i]{ids} }) {
-                            $words[$i] //= 'dialog' unless $ft =~ /$ITEM_NO|[?\x{ff1f}]\s*\z/ || _other_mr($q[$i], $d->{ctx});
+                        my $named = grep { $d->{ctx} =~ $_ } @{ $q[$i]{ids} };
+                        my $ok = !$named || $q[$i]{both}
+                            ? (($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? $ft !~ $ITEM_NO : _agrees($d->{text}, $q[$i]))
+                                && $q[$i]{fits}->(join "\n", grep { defined } $d->{whole} // $d->{ctx}, $d->{text}) : 1;
+                        if (!$named || !$ok) {
+                            $words[$i] //= 'dialog' if $ok;
                             next;
                         }
                     } else {
@@ -1126,9 +1178,12 @@ sub quotes_found {
             next if $found[$i] || $q[$i]{quote} eq '';
             if ($q[$i]{short}) {
                 my $plain = $ft !~ $ITEM_RE && !defined $q[$i]{qnum};
-                if (!grep { $asst =~ $_ } @{ $q[$i]{ids} }) {
-                    $words[$i] //= $o if $asst =~ /\S/ && !_other_mr($q[$i], $asst) && ($plain ? $fw eq $q[$i]{whole} && $ft !~ /$ITEM_NO|[?\x{ff1f}]\s*\z/
-                        : $q[$i]{wbody} ne '' && _words_item($t, $q[$i], $asst));
+                my $named = grep { $asst =~ $_ } @{ $q[$i]{ids} };
+                my $ok = !$named || $q[$i]{both}
+                    ? $asst =~ /\S/ && ($plain ? $fw eq $q[$i]{whole} && _agrees($t, $q[$i]) && $q[$i]{fits}->($asst)
+                        : $q[$i]{wbody} ne '' && _words_item($t, $q[$i], $asst)) : 1;
+                if (!$named || !$ok) {
+                    $words[$i] //= $o if $ok;
                     next;
                 }
                 # The whole message when neither it nor the quote is numbered, else one whole
