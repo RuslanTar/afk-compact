@@ -82,6 +82,8 @@ export type Proc = {
   tools: Promise<unknown>
   /** A message joined the last turn, or it was a person's with no tool call, or Esc ended it (but for a handoff turn of the plugin's after it), and it did not close on a checkpoint with work: none follows. */
   led: boolean
+  /** After a reload the plugin here takes the running turn for one that a message joined: the record had not heard of that one's end. */
+  taken?: boolean
 }
 type Call = { load: Load; name: string; go: () => void }
 type Timer = { load: Load; at: number; fn: () => void; on: boolean }
@@ -406,12 +408,12 @@ export class Sim {
     return [...(p.turn?.begun && p.turn.theirs ? [`turn ${p.turn.id}`] : []), ...(p.draft !== '' ? ['draft'] : []), ...(p.asks ? ['dialog'] : []), ...[...p.dialogs.keys()].filter(x => !p.unseen.has(x)).map(x => `dialog ${x}`)]
   }
 
-  /** The plugin in `p` has nothing under way: the record knows what is open there, unless the helper did not answer. */
+  /** The plugin in `p` has nothing under way: the record knows what is open there, unless the helper did not answer, or this load has not opened the session in it yet (it asks once a minute). */
   private look(): void {
     for (const p of this.procs) {
       if (!p.alive) continue
       const now = this.open_(p)
-      if (!p.blind && p.deaf.size === 0 && !this.w.helperDown && !this.calls.some(c => c.load === p.load)) p.known = new Set(now)
+      if (!p.blind && p.load.opened.has(p.sid) && p.deaf.size === 0 && !this.w.helperDown && !this.calls.some(c => c.load === p.load)) p.known = new Set(now)
       else for (const x of p.known) if (!now.includes(x)) p.known.delete(x)
     }
   }
@@ -547,6 +549,8 @@ export class Sim {
     const rec = this.rec(p.sid)
     const mine = rec.actor?.pid === String(p.pid) && p.turn?.cut !== true
     if (p.turn) p.turn.joined = p.turn.joined === true && mine && this.acts.some(x => x.p === p && x.how === 'message' && x.seq > (p.turn?.at ?? 0) && x.told !== undefined)
+    // Nor that the turn which a message joined has ended, when the helper gave no answer to that: the one that ends next is taken for it.
+    p.taken = mine && p.deaf.size > 0 && rec.turn?.led === 1
     // Nor of that turn, or of the prompts behind it, what the record has not: a person's turn, a message into it.
     if (p.turn) p.turn.bare &&= mine && rec.turn?.kind === 'person'
     p.turnStart = this.seq
@@ -629,7 +633,8 @@ export class Sim {
       if (reason !== 'aborted') await Promise.race([tools, p.core.gone])
       if (reason === 'aborted') this.act(p, 'Esc')
       p.turnEnd = ++this.seq
-      p.led = led
+      p.led = led || (p.taken === true && !(reason === 'answer' && answer.includes(BLOCK)))
+      p.taken = false
       return this.raise(p, 'turn.complete', { answer, durationMs: 1000, isAborted: reason === 'aborted', turnId: turn.id, reason }, e => e)
     })
     if (next) this.begin(p, next.text, next.own, next.started, next.theirs)
