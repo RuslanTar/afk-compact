@@ -11,7 +11,7 @@ import { COMPACT_LINE_DELAY_MS } from './compact'
 import { call } from './helper'
 import { ensureIdent, helperMissing, log, sessionLine, stamp } from './log'
 import { randomHex } from './nonce'
-import { PAUSE_TICK_MS, arm } from './pause'
+import { PAUSE_TICK_MS, arm, noteOpen } from './pause'
 
 export const HOUR_MS = 3600000
 
@@ -153,7 +153,13 @@ export function known(s: LoadState): void {
 async function took(d: Deps, sid: string, rec: Rec): Promise<void> {
   const a = d.state.auto
   const before = waits(a.rec)
+  const { lost } = a.rec
   take(d, sid, rec)
+  if (a.ready && a.sid === sid && a.rec.lost !== lost) {
+    // A new record, in place of one that could not be used: it has not heard what is open here.
+    a.told = ''
+    noteOpen(d)
+  }
   if (a.genAsk && a.sid === sid) known(d.state)
   if (!a.ready || waits(a.rec) === before) return
   await arm(d)

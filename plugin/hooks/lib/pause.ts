@@ -73,7 +73,7 @@ export type AutoState = {
   restoredTurn: boolean
   /** The running main turn is a handoff turn an earlier load began: its reason. */
   was: string | undefined
-  /** What the record was last told is open here (`openNow`). */
+  /** What the record was last told is open here (`openNow`); empty: a new record, told nothing yet. */
   told: string
   /** What the last main compaction's summary leaves to do (lane.ts `laneLeft`), until the next main turn starts. */
   lane: { finished: boolean; free: boolean; onUser?: boolean } | undefined
@@ -155,8 +155,10 @@ export async function tellPerson(d: Deps, how: 'message' | 'esc'): Promise<void>
     const at = Math.round(await d.now())
     // A load that sends nothing by itself tells only a record that is there.
     if (!sends(d) && (await look(d, sid)) === 'missing') return
-    const open = JSON.parse(s.auto.told) as Open
-    s.auto.told = JSON.stringify({ ...open, turn: how === 'message' ? 1 : 0, draft: how === 'message' ? 0 : open.draft })
+    if (s.auto.told !== '') {
+      const open = JSON.parse(s.auto.told) as Open
+      s.auto.told = JSON.stringify({ ...open, turn: how === 'message' ? 1 : 0, draft: how === 'message' ? 0 : open.draft })
+    }
     await step(d, sid, 'interrupt', () => ({ how, at }))
   } catch {
     // no session id: there is no record to tell
@@ -535,10 +537,11 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
   const turn = r.turn ?? undefined
   // The record has the turn from this load itself: what it knows now counts (a message that did not enter).
   const theirs = a.own === undefined ? there.turn === 1 : a.theirs
+  // (A turn that starts here just now is the one of that message.)
+  if (s.turnSeq === 0) a.theirs = theirs
   if (s.turnSeq === 0 && !s.mainTurnRunning && (theirs || turn !== undefined || there.dialogs.includes('main'))) {
     s.mainTurnRunning = true
     a.restoredTurn = true
-    a.theirs = theirs
     // How many calls it made is known only from the fourth on: else it counts as a short one.
     if (turn?.kind === 'continue') a.turn = { calls: turn.calls ?? 0 }
     if (turn?.kind === 'handoff') a.was = turn.why ?? 'idle'

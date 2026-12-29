@@ -57,8 +57,8 @@ export type Proc = {
   /** What a person has open here that the plugin had the time to tell (`open`, `look`); the verbs the helper did not answer last. */
   known: Set<string>
   deaf: Set<string>
-  /** What was open here when the record was cut: it hears of it with the next change. */
-  missed: Set<string>
+  /** The record was cut, and the plugin here has not read the new one yet. */
+  blind: boolean
   tokens: number
   turn: Turn | undefined
   /** Prompts that wait for the running turn's end. */
@@ -201,12 +201,17 @@ export class Sim {
       return this.ask(load, name + ' answer', () => {
         if (r === 'reject') throw new Error('cannot start')
         if (allowed) load.allowed = allowed
-        if (auto !== undefined && r.exitCode === 0) load.heard.set(flag('--sid'), seq)
+        if (auto !== undefined && r.exitCode === 0) this.hears_(load, flag('--sid'), seq)
         let stdout = r.stdout
         if (argv[1] === 'ident') stdout = JSON.stringify({ ...(JSON.parse(stdout) as E), pid: p.pid, pid_lstart: 'start of ' + String(p.pid) }) + '\n'
         return { exitCode: r.exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
       })
     })
+  }
+
+  private hears_(load: Load, sid: string, seq: number): void {
+    load.heard.set(sid, seq)
+    if (sid === load.p.sid) load.p.blind = false
   }
 
   private first(id: string, p: Proc, start: number, end: number): void {
@@ -248,7 +253,7 @@ export class Sim {
         read: (f: string) => ask('fs.read', () => {
           const auto = /\/([^/]+)\/auto\.json$/.exec(f)
           if (auto && this.readFails) throw new Error('unreadable')
-          if (auto) load.heard.set(auto[1] ?? '', this.seq)
+          if (auto) this.hears_(load, auto[1] ?? '', this.seq)
           const t = w.files.get(f)
           if (t === undefined) throw new Error('missing')
           return t
@@ -377,10 +382,8 @@ export class Sim {
   private look(): void {
     for (const p of this.procs) {
       if (!p.alive) continue
-      const all = this.open_(p)
-      for (const x of p.missed) if (!all.includes(x)) p.missed.delete(x)
-      const now = all.filter(x => !p.missed.has(x))
-      if (p.deaf.size === 0 && !this.w.helperDown && !this.calls.some(c => c.load === p.load)) p.known = new Set(now)
+      const now = this.open_(p)
+      if (!p.blind && p.deaf.size === 0 && !this.w.helperDown && !this.calls.some(c => c.load === p.load)) p.known = new Set(now)
       else for (const x of p.known) if (!now.includes(x)) p.known.delete(x)
     }
   }
@@ -405,6 +408,7 @@ export class Sim {
       if (x.sid !== sid || (x.p !== p && this.acts.some(y => (y.p === p || (y.p === from && y.how !== 'opening')) && y.sid === sid && y.seq > start && (y.seq > x.seq ? brings(x) || y.how !== 'opening' : x.how === 'opening' && y.how === 'opening' && (y.told ?? 0) > (x.told ?? Infinity))))) continue
       // What another process left with is over; an act here that the record heard of after that is not.
       const left = this.acts.find(z => z.p === x.p && z.sid === sid && leaves(z) && z.seq >= x.seq)
+      if (x.p !== p && from === p && leaves(x)) continue
       if (x.p !== p && left && this.acts.some(y => y.p === p && y.sid === sid && y.how !== 'opening' && (y.told ?? 0) > (left.told ?? Infinity))) continue
       // Opening the session and an answer in this process only bring the work here.
       if (x.p === p && brings(x)) continue
@@ -436,9 +440,9 @@ export class Sim {
       if (this.w.compactMode === 'reject') throw new Error('compaction failed')
       const before = p.tokens
       p.tokens = 40000
-      // With no helper nothing can be written down. A person who typed into the handoff turn leads.
+      // With no helper nothing can be written down (a reload then loses what this load alone knows). A person who typed into the handoff turn leads.
       const led = p.wrote && this.acts.some(x => x.p === p && x.seq > p.turnStart && x.seq < p.turnEnd)
-      if (!led && !this.w.helperDown && (this.acted.get(sid) ?? 0) < start) this.owed.set(sid, { nonce, rows: this.w.rows.length })
+      if (!led && !this.w.helperDown && p.deaf.size === 0 && (this.acted.get(sid) ?? 0) < start) this.owed.set(sid, { nonce, rows: this.w.rows.length })
       return { messages: this.w.summaryMessages(text), tokensBefore: before, tokensAfter: 40000 }
     // The helper's own hook runs before the call is answered, whatever became of the load that made it.
     }).then(r => this.ask(p.core, 'hook PostCompact', () => {
@@ -490,7 +494,7 @@ export class Sim {
     const p = {
       name, pid, sid, alive: true, draft: '', tokens: 100000, turn: undefined, queue: [], dialogs: new Map(), agents: new Set(), unseen: new Set(),
       line: Promise.resolve(), turnStart: ++this.seq, turnEnd: this.seq, leaving: false, menu: undefined, compacting: undefined,
-      asks: undefined, known: new Set(), deaf: new Set(), missed: new Set(),
+      asks: undefined, known: new Set(), deaf: new Set(), blind: false,
     } as unknown as Proc
     p.core = this.bare(p)
     this.procs.push(p)
@@ -638,6 +642,8 @@ export class Sim {
     while (p.compacting) await p.compacting
     if (!p.alive || p.leaving) return
     p.leaving = true
+    // The command took the place of what was in the box.
+    this.type(p, '')
     this.act(p, '/' + reason)
     p.asks?.(false)
     p.turn = undefined
@@ -664,6 +670,7 @@ export class Sim {
 
   async exit(p: Proc, reason = 'prompt_input_exit'): Promise<void> {
     if (reason !== 'other') this.act(p, 'exit')
+    p.leaving = true
     await this.raise(p, 'session.end', { sessionId: p.sid, reason }, e => e)
     this.kill(p)
   }
@@ -782,7 +789,7 @@ export class Sim {
       if (p.sid !== sid) continue
       // A prompt it may still hold is forgotten too: one more continue may come after the hour.
       for (const x of this.sends) if (x.p === p && x.sid === sid && x.at === Infinity) x.at = -Infinity
-      p.missed = new Set(this.open_(p))
+      p.blind = true
       p.known.clear()
     }
   }

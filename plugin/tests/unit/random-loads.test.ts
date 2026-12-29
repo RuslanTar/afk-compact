@@ -90,7 +90,8 @@ function event(s: Sim, d: Dice, p: Proc): string {
       s.type(p, '')
       return 'no draft'
     case 9:
-      if (!p.dialogs.has('agent-1')) s.dialog(p, 'agent-1')
+      // (An agent comes from a turn, so the plugin knows the session.)
+      if (!p.dialogs.has('agent-1') && s.rec(p.sid).procs.some(x => x.pid === String(p.pid))) s.dialog(p, 'agent-1')
       return 'dialog'
     case 10:
     case 11:
@@ -207,6 +208,8 @@ async function rest(s: Sim): Promise<string[]> {
     if (live.length === 0) continue
     if (s.stuck(sid)) continue
     const rec = s.rec(sid)
+    // The process that acted is gone, and nobody opened the session or did anything in it since: the work waits for that.
+    if (rec.actor && !live.some(p => String(p.pid) === rec.actor?.pid)) continue
     // A process that left the session with no word (the helper down, and then a reload) has things open there until it ends.
     if (s.procs.some(p => p.alive && p.sid !== sid && rec.procs.some(x => x.pid === String(p.pid)))) continue
     if (rec.op) left.push(`${rec.op.id} still waits in ${sid}`)
