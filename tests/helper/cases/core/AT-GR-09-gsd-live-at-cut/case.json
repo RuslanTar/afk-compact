@@ -13305,7 +13305,7 @@
         "content": [
          {
           "type": "text",
-          "text": "Checkpoint: clean · Step 1: run wave 2 of phase 3.\n\n**Which provider should phase 3 use?**\n\n**A.** the queue\n**Option B:** the cache"
+          "text": "Checkpoint: clean · Step 1: run wave 2 of phase 3.\n\n**Which provider should phase 3 use?**\n\n**A.** the queue\n**The cache**, after the review"
          }
         ]
        }

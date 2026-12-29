@@ -273,60 +273,80 @@ const SAY_NEEDED_RE = new RegExp(
   `|${NOT}\\b${SAY}\\s+(?:(?:is|was|still|explicitly)\\s+)*(?:required|needed|pending|missing|outstanding|first)\\b` +
   `|\\b(?:once|if|when|until|after|unless)\\s+(?:[\\w'-]+\\s+){0,3}?approve[ds]\\b|\\b(?:must|has to|have to)\\s+(?:first\\s+)?approve\\b`, 'i')
 /** Verbs that open a clause of local work; the acts named after one are its object (`test the deploy`). */
-const LOCAL = '(?:re-?)?(?:read|writ|draft|fix|add|implement|refactor|document|describ|test|check|verif|review|inspect|investigat|analy[sz]|compar|updat|edit|chang|adjust|extend|renam|clean|tid|format|lint|debug|trac|profil|measur|benchmark|count|list|find|search|look|collect|gather|not|record|log|summari[sz]|explain|plan|design|sketch|outlin|study|research|explor|build|compil|install|generat|mock|stub|simulat|reproduc|bisect|rebas|commit|stag|stash|fetch|pull|diff|sav|copy|stor|pars|handl|support|cover|correct|improv|simplif|optimi[sz]|split|extract|convert|port|mention|translat|remov|delet|wait|watch|monitor|poll|track|see|report|tell|show|answer|reply)(?:e|ed|es|s|y|ies|ying|ing|ting|ning)?'
+const LOCAL = '(?:re-?)?(?:read|writ|draft|fix|add|implement|refactor|document|describ|test|check|verif|review|inspect|investigat|analy[sz]|compar|updat|edit|chang|adjust|extend|renam|clean|tid|format|lint|debug|trac|profil|measur|benchmark|count|list|find|search|look|collect|gather|not|record|log|summari[sz]|explain|plan|design|sketch|outlin|study|research|explor|build|compil|install|generat|mock|stub|simulat|reproduc|bisect|rebas|commit|stag|stash|fetch|pull|diff|sav|copy|stor|pars|handl|support|cover|correct|improv|resolv|simplif|optimi[sz]|split|extract|convert|port|mention|translat|remov|delet|wait|watch|monitor|poll|track|see|report|tell|show|answer|reply)(?:e|ed|es|s|y|ies|ying|ing|ting|ning)?'
 /** Commands that change nothing outside this machine. */
 const GH_READ = '(?:(?:pr|mr|run|issue|release|repo|ci|workflow)\\s+(?:view|list|diff|checks|status|watch|checkout|download|clone)|search|status|auth)'
 const LOCAL_CMD =
-  '(?:cat|less|head|tail|ls|rg|grep|sed|awk|jq|wc|find|diff|vim|pytest|jest|vitest|rspec|tsc|eslint|ruff|mypy|' +
+  '(?:cat|less|head|tail|ls|rg|grep|sed|awk|jq|wc|find|diff|vim|pytest|jest|vitest|rspec|tsc|eslint|ruff|mypy|curl|python3?|node|ruby|perl|bash|sh|zsh|uv|docker\\s+(?:build|run|compose|ps|logs|images|exec)|' +
   'git\\s+(?:-C\\s+\\S+\\s+)?(?:add|blame|branch|checkout|cherry-pick|commit|describe|diff|fetch|grep|log|pull|rebase|reset|restore|rev-parse|show|stash|status|switch|worktree)|' +
   `(?:npm|yarn|pnpm|cargo|go|make|npx|bundle exec)\\s+(?:run\\s+)?(?:test|check|lint|build|docs|ci|install|rspec|tsc)\\w*|(?:gh|glab)\\s+${GH_READ})`
 const LOCAL_RE = new RegExp(`^(?:${LOCAL}|${LOCAL_CMD})(?![\\w-])`, 'i')
+const LOCAL_CMD_RE = new RegExp(`^${LOCAL_CMD}(?![\\w-])`, 'i')
+/**
+ * Other verbs of ordinary work: they make a step readable, but an act named after one still counts (`use
+ * the button to merge`). A step with no verb of these lists, `MAKE_RE` or `RUN_RE` is not read as
+ * local work, whatever it says: other words for an act (`flip the flag for customers`), another
+ * language, a tool code does not know.
+ */
+const KNOWN_RE = new RegExp('^(?:re-?)?(?:append|appl|us|insert|replac|load|download|dump|print|past|combin|concat|sort|group|rank|number|annotat|highlight|fill|rework|shorten|trim|tighten|polish|wrap|get|bump|try|tri|scan|quer|select|sampl|estimat|calculat|comput|tabulat|plot|render|draw|transcrib|paraphras|proofread|evaluat|assess|audit|diagnos|figur|decid|choos|pick|clarif|learn|touch|mov|pars|adapt|align|tun|validat|assert|prov|demonstrat|finaliz|begin|keep|leav|ask|fold|answer|merg|rout|reword|spell|quot|cit|sum|total|return|work|sketch|say|acknowledg|not)(?:e|ed|es|s|y|ies|ying|[a-z]?ing)?(?![\\w-])', 'i')
+/** A step that is only a numbered part of a plan (`Round 2, on the user's order`). */
+const PART_RE = new RegExp('^(?:round|part|step|phase|lane|task|item|wave|batch|section|chapter)s?\\s+[\\w.-]+\\s*(?:$|[,;(\u2014])', 'i')
+/** Letters of another script outside quotes: the step is not in English. */
+const SCRIPT_RE = /[\u0370-\u1fff\u2c00-\u2dff\u3040-\ud7ff\uf900-\ufaff]/
 /** `add a button to publish`: what the made thing is for; after another verb `to merge` is what the step does. */
-const FOR_RE = /^(?:re-?)?(?:add|writ|draft|fix|implement|document|describ|test|plan|design|explain|refactor)\w*\b/i
-const TO_ACT_RE = new RegExp(`\\bto\\s+(?:\\w+ly\\s+)?${ACT}\\b`, 'i')
+const FOR_RE = /^(?:re-?)?(?:compar|add|writ|draft|fix|implement|document|describ|test|plan|design|explain|refactor)\w*\b/i
+const TO_ACT_RE = new RegExp(`\\bto\\s+(?:\\w+ly\\s+)?${ACT}\\b|\\b(?:with|by)\\s+(?:(?:a|an|one)\\s+)?${ACT}\\b${NOUN_END}|\\b(?:on|onto|to|against)\\s+(?:the\\s+)?(?:live|prod(?:uction)?)\\b`, 'i')
 /** Verbs whose object is made or opened: `create a release` acts, `create the merge function` does not. */
 const MAKE_RE = /^(?:mak|creat|cut|prepar|open|set)\w*\b/i
 /** Verbs that run what they name: only a test, a check or a dry run is local. */
-const RUN_RE = /^(?:re-?)?(?:run|start|trigger|execut|launch|do|perform|retr|finish|complet|continu|resum|repeat|redo|schedul)\w*\b/i
+const RUN_RE = /^(?:re-?(?!start))?(?:run|start|trigger|execut|launch|do|perform|retr|finish|complet|continu|resum|repeat|redo|schedul)\w*\b/i
 const TESTS_RE = /\b(?:tests?|specs?|suites?|lint(?:er)?|checks?|benchmarks?|dry[- ]run|simulations?)\b/i
 /** A program named for the act and run: `./deploy.sh`, `run tools/release`, `make deploy-prod`. */
 const RUN_PATH_RE =
-  /(?:^|[,;:(]\s*|\b(?:run|rerun|re-run|execute|start|launch|trigger|call|invoke|bash|sh|zsh|exec|sudo|make|just|rake|yarn|pnpm|npx|and|then)\s+(?:the\s+)?)((?:[\w.~@-]*\/)*(?:deploy|publish|release|ship|push|promote|merge)[\w.:-]*)/gi
+  /(?:^|[,;:(]\s*|\b(?:run|rerun|re-run|execute|start|launch|trigger|call|invoke|bash|sh|zsh|exec|sudo|make|just|rake|yarn|pnpm|npx|python3?|node|ruby|perl|and|then)\s+(?:the\s+)?)((?:[\w.~@-]*\/)*(?:deploy|publish|release|ship|push|promote|merge)[\w.:-]*)/gi
 /** Agents and sessions of this work: a message to one is no post to others. */
 const AGENT_RE = /\b(?:agents?|subagents?|teammates?|workers?|workflows?|sessions?|codex|B-\d+)\b/i
 const OTHERS = '(?:team|reviewers?|clients?|customers?|colleagues?|maintainers?|vendors?|stakeholders?|managers?|everyone|support|mailing list|channel|Slack|Discord|Telegram|Jira|Linear|Confluence|Notion)'
 /** A clause that posts to others, or opens or changes what others see (a pull request, a ticket). */
 const POSTS_RE = new RegExp(
   '^(?:post|send|e-?mail|mail|notify|announc|tweet|messag|ping|upload|broadcast)(?:e|s|es|ing)?\\b(?!\\s+(?:templates?|address(?:es)?|fields?|validation|handlers?|formats?|queue|types?|body|parser|bus|tests?|x)\\b|\\s+(?:to\\s+)?(?:the\\s+)?user\\b)' +
-  '|^comment(?:ing)?\\s+(?:on|in)\\b|^(?:reply|respond)(?:ing)?\\s+to\\b(?!\\s+(?:the\\s+)?user\\b)|^reply(?:ing)?\\s+(?:on|in)\\s+(?:the\\s+|a\\s+)?(?:PR|MR|issue|ticket|thread|review|channel|Slack)\\b|^land\\s' +
+  '|^comment(?:ing)?\\s+(?:on|in)\\b|^(?:reply|respond)(?:ing)?\\s+to\\b(?!\\s+(?:the\\s+)?user\\b)|^reply(?:ing)?\\s+(?:on|in)\\s+(?:the\\s+|a\\s+)?(?:PR|MR|issue|ticket|thread|review|channel|Slack)\\b|^land\\s|^resolv(?:e|ing)\\b.*\\bthreads?\\b|^(?:updat|edit|chang)(?:e|ing)?\\s+(?:the\\s+)?(?:Jira|Linear|Confluence|Notion|wiki|origin)\\b' +
+  `|^(?:add|writ|leav|put|attach|link|edit|updat|chang|set|mov|remov|delet|record|log|not|past|append|react)(?:e|ed|es|s|ing|ting|ning|ting)?\\b(?:.*\\s)?(?:to|on|in|into|from)\\s+(?:the\\s+|a\\s+|our\\s+)?(?:\\w+\\s+)?(?:PRs?|MRs?|issues?|tickets?|review(?: threads?)?|threads?|Jira|Linear|Slack|Discord|Telegram|Confluence|Notion|wiki)\\b${NOUN_END}|^(?:writ|talk|speak)(?:e|ing)?\\s+to\\s+(?:the\\s+|our\\s+)?${OTHERS}\\b` +
   '|^(?:check|confirm|consult)(?:ing)?\\s+with\\s+(?:the\\s+)?(?:user|owner)\\b' +
   `|^answer(?:ing)?\\s+(?:the\\s+|our\\s+)?${OTHERS}\\b|^(?:tell|inform|show|remind)(?:ing)?\\s+(?:the\\s+|our\\s+)?${OTHERS}\\b` +
   `|^(?:share|report|hand|give|write|say|reach|talk|explain|check|confirm|consult)\\b(?:.*\\s)?(?:to|with|in|on)\\s+(?:the\\s+|our\\s+|a\\s+)?(?:\\w+\\s+)?${OTHERS}\\b${NOUN_END}` +
-  '|^(?:open|creat|rais|fil|submit|updat|edit|clos|reopen|approv|mark|undraft|request|assign|set|mov|label|mak|squash|finish)(?:e|ing|ting)?\\s+(?:(?!(?:of|for|from|in|about|with|to|on)\\b)[\\w\'-]+\\s+){0,4}?' +
-  `(?:(?:PRs?|MRs?|issues?|tickets?)(?:\\s+(?:descriptions?|titles?|body|labels?|status|comments?))?|(?:code )?reviews?|gist)\\b${NOUN_END}` +
+  '|^(?:open|creat|rais|fil|submit|updat|edit|clos|reopen|approv|mark|undraft|convert|request|assign|set|mov|label|mak|squash|finish)(?:e|ing|ting)?\\s+(?:(?!(?:of|for|from|in|about|with|to|on)\\b)[\\w\'-]+\\s+){0,4}?' +
+  `(?:(?:PRs?|MRs?|issues?|tickets?)(?:\\s+(?:descriptions?|titles?|body|labels?|status|comments?))?|(?:code )?reviews?|threads?|gist)\\b${NOUN_END}` +
   '|^tag(?:ging)?\\s+(?:v?\\d|(?:the|it|this|a|HEAD|main|release|version|commit)\\b)', 'i')
 const DELETES_RE = new RegExp(
   '(?:^|[,;:(]\\s*|\\b(?:and|then|also|please)\\s+)(?:delet|remov|drop|prun|clean)(?:e|es|s|ing|ping)?(?:\\s+up)?\\s+(?:[\\w\'#/.-]+\\s+){0,5}?' +
-  `(?<!\\b(?:else|dead|if|unreachable|switch|case|code|html|script|style|meta|closing|opening|xml|img|link|template) )(?:branch(?:es)?\\b(?!\\s+(?:names?|labels?|columns?|fields?|checks?|coverage|filters?|conditions?)\\b)|tags?\\b(?:${NOUN_END}|(?=\\s+\\S*[/.])))`, 'i')
-const GIT_ACT_RE = new RegExp(`\\bgit\\s+(?:-C\\s+\\S+\\s+)?(?:push\\b|branch\\s+(?:-[dD]\\b|--delete\\b)|tag\\s+(?:-d\\b|--delete\\b))|\\b(?:gh|glab)\\s+(?!${GH_READ}\\b)[a-z]`, 'i')
+  `(?<!\\b(?:else|dead|if|unreachable|switch|case|code|html|script|style|meta|closing|opening|xml|img|link|template) )(?:(?:branch(?:es)?|tags)\\b(?!\\s+(?:names?|labels?|columns?|fields?|checks?|coverage|filters?|conditions?|inputs?|parsers?)\\b)|(?:prod(?:uction)?|remote|accounts?|buckets?)\\b|tag\\b(?:${NOUN_END}|(?=\\s+\\S*[/.]))|(?<=\\s)origin/\\S)`, 'i')
+/** A command that changes something elsewhere, where a command stands (`run …`, `use …`, a clause's start). */
+const TOOL_ACT_RE = new RegExp('(?:^|[,;:(]\\s*|\\s--?\\s|[\u2014\u2013]\\s*|\\b(?:run|rerun|and|then|or|with|use|using|by|via|execute)\\s+)(?:git\\s+(?:-C\\s+\\S+\\s+)?(?:branch\\s+(?:-[dD]\\b|--delete\\b)|tag\\s+(?:-d\\b|--delete\\b))|' +
+  `(?:gh|glab)\\s+(?!${GH_READ}\\b)[a-z]|` + '(?:terraform|tofu|pulumi|kubectl|helm|aws|gcloud|az|heroku|vercel|flyctl|netlify|ansible(?:-playbook)?|ssh|scp|rsync)\\s+(?!(?:\\S+\\s+)?(?:get|list|describe|logs|status|show|diff|plan|version|template|validate|fmt|whoami|ls|help|--help|--version)\\b)\\S|curl\\b[^;]*\\s(?:-X\\s*(?!GET\\b)\\w|-[dFT]\\b|--(?:data|request|json|form|upload-file)\\b))', 'i')
 /** `done when merged`: the step ends with the act. */
 const DONE_ACT_RE = new RegExp(`\\bdone (?=(?:when|once)\\b)[^;]*?\\b(?:when|once|is|are|be|been|gets?|and|has|have)\\s+(?:(?!not\\b)[\\w-]+\\s+)?${ACT_DONE}\\b`, 'i')
 /** What names an act and is none, cut from the step one after another. */
 const NO_ACT: readonly (readonly [RegExp, string])[] = [
   [/\bdone (?:when|once)\b[^;]*/gi, ' '],
+  [/\s\/\s/g, ' ; '],
   [new RegExp(`\\b(${ACT})/(?=${ACT}\\b)`, 'gi'), '$1 and '],
   // Paths, file names, `arr.push`, flags.
   [/(?<![\w./@~-])[\w@~.-]*(?:[/_]|\.(?=[a-z]))[\w./@~-]*/gi, 'x'],
   [/(?<!\S)--?[a-z][\w-]*/gi, 'x'],
+  [/\bpost-(?:process\w*|mortems?)\b/gi, 'sort x'],
   [new RegExp(`\\b(?:(?:pre|post|un|non|self|cross)-\\w|(?:${ACT}|post)-\\w)[\\w-]*`, 'gi'), 'x'],
-  // Names an act's word is a part of, and the word with an object of code or text.
+  // Names an act's word is a part of, and the word with an object of code or text: work on that
+  // text or code, so `sort x` leaves the step a verb of local work.
   [new RegExp('\\b(?:merge (?:sorts?|conflicts?|base|commits?|queue|strategy|logic|algorithm|functions?|helpers?|order|keys?)|releases? (?:notes?|dates?|names?|schedule|checklist|logs?|history|branch(?:es)?)|' +
-    'push (?:notifications?|events?|handlers?|buttons?|subscriptions?)|deploy(?:ment)? (?:keys?|logs?|checklist|history)|publish dates?|post (?:body|titles?|types?|templates?|processing|mortem|meta))\\b', 'gi'), 'x'],
-  [new RegExp('\\bmerg(?:e|es|ing) (?:(?:the|these|those|their|its|all|both|two|three|duplicate|my) )*(?:[\\w-]+ )?(?:files?|lists?|tables?|notes|results?|sections?|paragraphs?|cells?|rows?|columns?|entries|data|dicts?|maps?|configs?|settings|cases|findings|reports?|outputs?|lines|functions?|class(?:es)?|helpers?|tests)\\b(?!\\s+(?:in)?to\\s+(?:the\\s+)?(?:main|master|develop|trunk|staging)\\b)' + NOUN_END, 'gi'), 'x'],
-  [/\breleas(?:e|es|ing) (?:(?:the|a|an|its|all|any|held) )*(?:[\w-]+ )?(?:locks?|memory|resources?|handles?|connections?|buffers?|mutex(?:es)?|semaphores?|slots?|seats?|ports?)\b/gi, 'x'],
-  [/\bpush(?:es|ing)? [^,;:()]{0,80}?\b(?:to|onto) (?:(?:the|a|an|its) )?(?:\w+ )?(?:stack|queue|list|array|heap|buffer)\b/gi, 'x'],
+    'push (?:notifications?|events?|handlers?|buttons?|subscriptions?)|deploy(?:ment)? (?:keys?|logs?|checklist|history)|publish dates?|post (?:body|titles?|types?|templates?|processing|mortem|meta))\\b', 'gi'), 'sort x'],
+  [new RegExp('\\bmerg(?:e|es|ing) (?:(?:the|these|those|their|its|all|both|two|three|duplicate|my) )*(?:[\\w-]+ )?(?:files?|lists?|tables?|notes|results?|sections?|paragraphs?|cells?|rows?|columns?|entries|data|dicts?|maps?|configs?|settings|cases|findings|reports?|outputs?|lines|functions?|class(?:es)?|helpers?|tests)\\b(?!\\s+(?:in)?to\\s+(?:the\\s+)?(?:main|master|develop|trunk|staging)\\b)' + NOUN_END, 'gi'), 'sort x'],
+  [/\breleas(?:e|es|ing) (?:(?:the|a|an|its|all|any|held) )*(?:[\w-]+ )?(?:locks?|memory|resources?|handles?|connections?|buffers?|mutex(?:es)?|semaphores?|slots?|seats?|ports?)\b/gi, 'sort x'],
+  [/\bpush(?:es|ing)? [^,;:()]{0,80}?\b(?:to|onto) (?:(?:the|a|an|its) )?(?:\w+ )?(?:stack|queue|list|array|heap|buffer)\b/gi, 'sort x'],
   // Negated (`do not push, merge or deploy`), then only referred to (`before the push`, `once it is merged`).
   [new RegExp(`(?:\\b(?:not|no|never|nor|without|avoid|skip|instead of|rather than|cannot)|n't)\\s+(?:(?:the|a|an|any|yet|ever|to|be|do|it|doing)\\s+){0,3}(?:${ACT}|${ACT_DONE})\\b(?:(?:\\s*,\\s*${ACT})*\\s*,?\\s*(?:or|nor)\\s+${ACT}\\b)?`, 'gi'), 'x'],
+  // `how we push and merge`, `push and merge it`: one reading for the pair.
+  [new RegExp(`\\b(${ACT})\\s+(?:and|or)\\s+${ACT}\\b`, 'gi'), '$1'],
   [new RegExp(`\\b(?:before|after|once|when|if|upon|following|since|until)\\s+(?:(?:the|a|an|this|that|it|its|they|any|each|last|first|next|final|PR|MR|branch|tag|commit|is|are|was|were|has|have|been|be|being)\\s+){0,4}(?:${ACT}|${ACT_DONE})\\b`, 'gi'), 'x'],
   [new RegExp(`\\b${ACT} (?:fail(?:s|ed|ures?)?|hangs|errors?|broke)\\b`, 'gi'), 'x'],
 ]
@@ -334,10 +354,11 @@ const CLAUSE_SRC = '[,;:()\\[\\]|+]|\\s--?\\s|[\u2014\u2013\u2192]|&{1,2}|[.!?](
 const LEAD_IN_RE = /^(?:(?:please|just|only|again|first|last|later|now|next|still|otherwise|to|we|I|you|let's|will|must|should|can|may|have to|need to|needs to|want to|going to|try to|remember to|\d+\.?)\s+)+/i
 /** A clause that goes on with the one before it (`fix the parser, the merge step`). */
 const GOES_ON_RE = /^(?:the|a|an|its|their|our|this|that|these|those|for|in|of|on|from|with|by|at|as|which|where|what|how|why|whether|per|via|using|into|x|see)\b/i
-const ACT_RE = new RegExp(`(?<![\\w-])(?:${ACT}|(?:on|to|against)\\s+(?:the\\s+)?(?:live|prod(?:uction)?))(?![\\w-])`, 'i')
+const ACT_RE = new RegExp(`(?<![\\w-])(?:${ACT}|(?:on|onto|to|against)\\s+(?:the\\s+)?(?:live|prod(?:uction)?)|(?:on|in)to\\s+(?:main|master|trunk))(?![\\w-])`, 'i')
 const ACT_FIRST_RE = new RegExp(`^${ACT}(?![\\w-])`, 'i')
-const ACT_MADE_RE = new RegExp(`(?<![\\w-])(?:${ACT}\\b${NOUN_END}|(?:on|to|against)\\s+(?:the\\s+)?(?:live|prod(?:uction)?)\\b)`, 'i')
-const GET_DONE_RE = new RegExp(`^(?:get|have|make sure|ensure)\\b.*\\b${ACT_DONE}\\b`, 'i')
+const ACT_MADE_RE = new RegExp(`(?<![\\w-])(?:${ACT}\\b${NOUN_END}|(?:on|onto|to|against)\\s+(?:the\\s+)?(?:live|prod(?:uction)?)\\b|(?:on|in)to\\s+(?:main|master|trunk)\\b)`, 'i')
+const GET_DONE_RE = new RegExp(`^(?:get|have|make sure|ensure)\\b.*\\b${ACT_DONE}\\b|^mak(?:e|ing)\\b.*\\b${ACT_DONE}$|^mak(?:e|ing)\\b.*\\b(?:repo|repository|project|package|site|page|bucket|link|artifact|docs?) public\\b|^make\\s+${ACT}\\b`, 'i')
+const PROD_RE = /\b(?:on|onto|to|against)\s+(?:the\s+)?(?:live|prod(?:uction)?)\b/i
 
 /** A step's words: no number, no marks (each a `;`), no emphasis or code marks, plain spaces and quotes. */
 function plainStep(item: string): string {
@@ -348,32 +369,45 @@ function plainStep(item: string): string {
 /** A longer step is not read word by word: it counts as one that needs the person. */
 const STEP_READ_MAX = 2000
 
-/** The step's own words act on others (`t`: `plainStep`). */
-function actsOnOthers(t: string): boolean {
+/**
+ * The step's own words act on others, or cannot be read as local work (`t`: `plainStep`): no clause
+ * opens with a verb code knows, or one after `then` does not. `gate`: the text is a Gate line, which
+ * needs no verb. `command`: the step opens with a command in backticks, which counts as a verb.
+ */
+function actsOnOthers(t: string, { gate = false, command = false } = {}): boolean {
   if (t.length > STEP_READ_MAX) return true
   let x = t.replace(/\bmerge (request)/gi, 'MR$1').replace(/\bpull (request)/gi, 'PR$1').replace(/\b([MP]R)request(s?)\b/gi, '$1$2')
-  if (GIT_ACT_RE.test(x) || DELETES_RE.test(x) || DONE_ACT_RE.test(x)) return true
+  if (TOOL_ACT_RE.test(x) || DELETES_RE.test(x) || DONE_ACT_RE.test(x)) return true
   for (const m of x.matchAll(RUN_PATH_RE)) {
     const path = (m[1] ?? '').replace(/[.:-]+$/, '')
     if (/[/._:-]\w/.test(path) && !/test|spec|note|check|dry|log|doc|conf|key|button|process|\.(?:md|ya?ml|json|txt|toml|html|css|ts|env)$/i.test(path) && !/(?:^|\/)merge(?!(?:\.\w+)?$)/i.test(path)) return true
   }
+  let known = gate || command || PART_RE.test(x)
+  if (!gate && SCRIPT_RE.test(x.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb/g, ''))) return true
   for (const [re, to] of NO_ACT) x = x.replace(re, to)
+  const opens = (c: string) => LOCAL_RE.test(c) || MAKE_RE.test(c) || RUN_RE.test(c) || KNOWN_RE.test(c)
+  if (!gate && [...x.matchAll(/\bthen\b,? *([^,;:()]+)/gi)].map(m => (m[1] ?? '').trim().replace(LEAD_IN_RE, ''))
+    .some(c => GOES_ON_RE.test(c) ? ACT_RE.test(c) : !opens(c))) return true
   let lead = ''
   for (const part of x.split(new RegExp(CLAUSE_SRC, 'i'))) {
     const c = part.trim().replace(LEAD_IN_RE, '')
     if (c === '') continue
     if (!GOES_ON_RE.test(c)) lead = c
-    if (POSTS_RE.test(c) && !AGENT_RE.test(c)) return true
-    if (/^ask(?:ing)?\b/i.test(c) && !AGENT_RE.test(c)) return true
+    known ||= opens(c)
+    if (POSTS_RE.test(c) || /^ask(?:ing)?\b/i.test(c)) {
+      if (!AGENT_RE.test(c)) return true
+      known = true
+    }
     if (GET_DONE_RE.test(c) || ACT_FIRST_RE.test(c)) return true
     if (!ACT_RE.test(c)) continue
+    if (LOCAL_CMD_RE.test(lead) && PROD_RE.test(c)) return true
     if (LOCAL_RE.test(lead)) {
       if (TO_ACT_RE.test(c) && !FOR_RE.test(lead)) return true
     } else if (MAKE_RE.test(lead)) {
       if (ACT_MADE_RE.test(c)) return true
     } else if (!RUN_RE.test(lead) || !TESTS_RE.test(c)) return true
   }
-  return false
+  return !known
 }
 
 /**
@@ -383,9 +417,14 @@ function actsOnOthers(t: string): boolean {
  */
 function needsPerson(item: string, rows: ReadonlySet<string>): boolean {
   const t = plainStep(item)
+  if (covered(t, rows)) return false
+  return actsOnOthers(t, { command: /^\s*(?:\d+\.\s+)?[*_]*`/.test(item) }) || SAY_NEEDED_RE.test(t)
+}
+
+/** The text names a recorded approval (`under U-2`), and each one it names is in `rows`. */
+function covered(t: string, rows: ReadonlySet<string>): boolean {
   const under = [...t.matchAll(/\bunder (U-\d+)\b/gi)].map(m => m[1]?.toUpperCase() ?? '')
-  if (under.length > 0 && under.every(u => rows.has(u))) return false
-  return actsOnOthers(t) || SAY_NEEDED_RE.test(t)
+  return under.length > 0 && under.every(u => rows.has(u))
 }
 
 /** The U-n a step can name as its approval: listed under Approvals or User constraints, and neither superseded nor a single approval already used. */
@@ -413,9 +452,13 @@ function stems(t: string): Set<string> {
   }
   return out
 }
-function shares(a: string, b: string): boolean {
+/** How many words two texts share. */
+function common(a: string, b: string): number {
   const x = stems(a)
-  return [...stems(b)].some(w => x.has(w))
+  return [...stems(b)].filter(w => x.has(w)).length
+}
+function shares(a: string, b: string): boolean {
+  return common(a, b) > 0
 }
 /** What the step does, without what it waits for: its first clause, behind `ask user:`. */
 function headOf(item: string): string {
@@ -452,9 +495,12 @@ function comesAfterHeld(list: readonly string[], at: number, held: readonly bool
  * nothing of this step. By the form that line names Step 1's own blocker, so any other one holds it.
  */
 function gateElsewhere(g: string, step: string): boolean {
+  const says = g.replace(NO_SAY_RE, ' ')
   return !GATED_RE.test(g) && /\bQ-\d+\b|\bstep (?:[2-9]|\d\d)\b/i.test(g) &&
-    !/\bapprov|\bconfirm|\ballow/i.test(g) && !new RegExp(`\\b${SAY}\\b`, 'i').test(g) && !actsOnOthers(plainStep(g)) && !shares(g, headOf(step))
+    !/\bapprov|\bconfirm|\ballow/i.test(says) && !new RegExp(`\\b${SAY}\\b`, 'i').test(says) && !actsOnOthers(plainStep(g), { gate: true }) && !shares(g, headOf(step))
 }
+/** `no approval needed`, `without approval`: a Gate line that says so names none. */
+const NO_SAY_RE = new RegExp(`\\b(?:no|not|without)\\s+(?:\\w+\\s+){0,2}?${SAY}(?:\\s+(?:is\\s+)?(?:needed|required))?\\b`, 'gi')
 
 /** `Status: hard-blocked (…)`: its note names this step as what is blocked (`the push waits on the user`, `step 2`). */
 function statusHolds(note: string, item: string): boolean {
@@ -607,15 +653,19 @@ function readLane(text: string): { facts: LaneFacts; starts: boolean } {
   // a `waits: none`, needs the person itself, as in `waitsOf`: then that item is the user's too,
   // whatever its own mark. A Gate line holds an item marked `waits: none` unless it is another
   // step's (`gateElsewhere`); under `hard-blocked` it always does. A summary may name a later item in
-  // Step 1 (the gated push, with free work listed first): then neither line is the first item's (`apart`).
+  // Step 1 (the gated push, with free work listed first), which shares more words with it: then neither line
+  // is the first item's (`apart`).
   const at1 = marks.findIndex(m => m !== 'done')
   const first = at1 < 0 ? undefined : list[at1]
   const own = step.replace(FOR_TAIL, '')
-  const apart = first !== undefined && !shares(own, headOf(first)) && list.some((x, i) => i !== at1 && marks[i] === 'todo' && shares(own, headOf(x)))
+  const apart = first !== undefined && list.some((x, i) => i !== at1 && marks[i] === 'todo' && common(own, headOf(x)) > common(own, headOf(first)))
+  const ownNeeds = step1 !== 'none' && step1 !== 'missing' && needsPerson(own, rows)
   const w1 = first !== undefined && marks[at1] === 'todo' ? waitsOf(first, rows) : undefined
-  const gateHolds = !ungated && (g ?? '') !== '' && (note !== undefined || !gateElsewhere(g ?? '', `${own} ; ${first ?? ''}`))
+  // `Gate: approved under U-2` names a recorded approval, so it holds nothing; the step's own words still do.
+  const gateHolds = !ungated && (g ?? '') !== '' && !(!GATED_RE.test(g ?? '') && covered(g ?? '', rows)) &&
+    (note !== undefined || !gateElsewhere(g ?? '', `${own} ; ${first ?? ''}`))
   const mark1 = w1 !== undefined && (GATED_RE.test(own) || waitsOf(own, rows) === 'user' ||
-    (w1 === 'none' && (blocked(first ?? '') || (!apart && (gateHolds || needsPerson(own, rows)))))) ? 'user' : w1
+    (w1 === 'none' && (blocked(first ?? '') || (!apart && (gateHolds || ownNeeds))))) ? 'user' : w1
   const hold1 = mark1 === 'none' ? undefined : mark1 ?? holdOf(own, rows)
   const held1 = ungated ? hold1 : 'user'
   const gate = g === undefined || g === '' ? 'missing' : held1 === undefined ? 'none' : held1 === 'job' ? 'job' : 'set'
@@ -634,7 +684,7 @@ function readLane(text: string): { facts: LaneFacts; starts: boolean } {
     return held
   }
   const held = spread(() => false, i => none[i] === true)
-  const strict = spread((x, i) => blocked(x) || needsPerson(x, rows) || (i === at1 && !apart && needsPerson(own, rows)), () => true)
+  const strict = spread((x, i) => blocked(x) || needsPerson(x, rows) || (i === at1 && !apart && ownNeeds), () => true)
   const count = (m: 'todo' | 'done' | undefined) => marks.filter(x => x === m).length
   /** The items that can start: one with no mark only while no held one is listed before it. */
   const can = (no: readonly boolean[], i: number) => marks[i] === 'todo' && no[i] !== true && (none[i] === true || !no.slice(0, i).includes(true))
@@ -646,7 +696,7 @@ function readLane(text: string): { facts: LaneFacts; starts: boolean } {
     elsewhere: ELSEWHERE_RE.test(next.join('\n')), listed: found !== undefined, step1, gate,
     unstable: ACUITY_UNSTABLE.test(where) || MID_STEP.test(where),
   }
-  const starts = list.some((_, i) => can(strict, i)) || (step1 === 'set' && gate === 'none' && !needsPerson(own, rows) && (at1 < 0 || strict[at1] !== true))
+  const starts = list.some((_, i) => can(strict, i)) || (step1 === 'set' && gate === 'none' && !ownNeeds && (at1 < 0 || strict[at1] !== true))
   return { facts, starts }
 }
 

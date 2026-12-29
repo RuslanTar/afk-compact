@@ -16,7 +16,8 @@
      "MARKED_JOB": "job",
      "MARKED_USER": "user",
      "NOT_MARKED": "none",
-     "MARKED_NONE": "none"
+     "MARKED_NONE": "none",
+     "MARKED_NONE_HELD": "user"
     },
     "min": 9
    }

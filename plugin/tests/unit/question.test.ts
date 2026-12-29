@@ -81,6 +81,12 @@ const ASK_CASES: readonly { answer: string; asks: boolean }[] = [
   {"answer": "May I push?\n- **A:** Yes\n**B:** No", "asks": true},
   {"answer": "**Which one?**\n**Queue:** faster\n**Cache:** smaller", "asks": true},
   {"answer": "May I push？\n**A:** Yes\n**B:** No", "asks": true},
+  {"answer": "May I push?\n\n_yes_, _no_", "asks": true},
+  {"answer": "May I push?\n\n**Yes**, **No**", "asks": true},
+  {"answer": "May I push?\n\n**Push** now\n**Wait** for the review", "asks": true},
+  {"answer": "May I push?\n\n- now\n**Later**, after the review", "asks": true},
+  {"answer": "Which one?\n\nI changed a_b_c, _x_y and z.", "asks": false},
+  {"answer": "Which one?\n\nThe orchestra kept `a.ts` ordered `b.ts`.", "asks": false},
   // What does not: no question before the block, a heading, an answer or a note after the question, long lines.
   {"answer": "I pushed.\n**A:** Yes\n**B:** No", "asks": false},
   {"answer": "I pushed.\n\n**Yes** or **No**", "asks": false},

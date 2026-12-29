@@ -362,13 +362,13 @@ sub _step_words {
     my $end = q{(?=\s*(?:$|[\d#!,;:.)])|\s+(?:v\d|(?:to|on|in|into|onto|for|of|from|with|at|by|after|before|when|once|as|via|through|without|again|now|today|first|is|are|was|done|ready|titled|called|named|that|which|and|or|then|x)\b))};
     my $not = q{(?<!\bnot )(?<!n't )(?<!\bno )(?<!\bnever )(?<!\bno longer )(?<!\bwithout )(?<!\bnor )};
     my $say = q{(?:approvals?|permissions?|authori[sz]ations?|sign-?offs?|go-aheads?|go ahead|green light|consent|clearance|blessing|OK|okay)};
-    my $local = q{(?:re-?)?(?:read|writ|draft|fix|add|implement|refactor|document|describ|test|check|verif|review|inspect|investigat|analy[sz]|compar|updat|edit|chang|adjust|extend|renam|clean|tid|format|lint|debug|trac|profil|measur|benchmark|count|list|find|search|look|collect|gather|not|record|log|summari[sz]|explain|plan|design|sketch|outlin|study|research|explor|build|compil|install|generat|mock|stub|simulat|reproduc|bisect|rebas|commit|stag|stash|fetch|pull|diff|sav|copy|stor|pars|handl|support|cover|correct|improv|simplif|optimi[sz]|split|extract|convert|port|mention|translat|remov|delet|wait|watch|monitor|poll|track|see|report|tell|show|answer|reply)(?:e|ed|es|s|y|ies|ying|ing|ting|ning)?};
+    my $local = q{(?:re-?)?(?:read|writ|draft|fix|add|implement|refactor|document|describ|test|check|verif|review|inspect|investigat|analy[sz]|compar|updat|edit|chang|adjust|extend|renam|clean|tid|format|lint|debug|trac|profil|measur|benchmark|count|list|find|search|look|collect|gather|not|record|log|summari[sz]|explain|plan|design|sketch|outlin|study|research|explor|build|compil|install|generat|mock|stub|simulat|reproduc|bisect|rebas|commit|stag|stash|fetch|pull|diff|sav|copy|stor|pars|handl|support|cover|correct|improv|resolv|simplif|optimi[sz]|split|extract|convert|port|mention|translat|remov|delet|wait|watch|monitor|poll|track|see|report|tell|show|answer|reply)(?:e|ed|es|s|y|ies|ying|ing|ting|ning)?};
     my $gh_read = q{(?:(?:pr|mr|run|issue|release|repo|ci|workflow)\s+(?:view|list|diff|checks|status|watch|checkout|download|clone)|search|status|auth)};
-    my $local_cmd = q{(?:cat|less|head|tail|ls|rg|grep|sed|awk|jq|wc|find|diff|vim|pytest|jest|vitest|rspec|tsc|eslint|ruff|mypy|}
+    my $local_cmd = q{(?:cat|less|head|tail|ls|rg|grep|sed|awk|jq|wc|find|diff|vim|pytest|jest|vitest|rspec|tsc|eslint|ruff|mypy|curl|python3?|node|ruby|perl|bash|sh|zsh|uv|docker\s+(?:build|run|compose|ps|logs|images|exec)|}
         . q{git\s+(?:-C\s+\S+\s+)?(?:add|blame|branch|checkout|cherry-pick|commit|describe|diff|fetch|grep|log|pull|rebase|reset|restore|rev-parse|show|stash|status|switch|worktree)|}
         . q{(?:npm|yarn|pnpm|cargo|go|make|npx|bundle exec)\s+(?:run\s+)?(?:test|check|lint|build|docs|ci|install|rspec|tsc)\w*|(?:gh|glab)\s+} . $gh_read . ')';
     my $others = q{(?:team|reviewers?|clients?|customers?|colleagues?|maintainers?|vendors?|stakeholders?|managers?|everyone|support|mailing list|channel|Slack|Discord|Telegram|Jira|Linear|Confluence|Notion)};
-    my $prod = q{(?:on|to|against)\s+(?:the\s+)?(?:live|prod(?:uction)?)};
+    my $prod = q{(?:(?:on|onto|to|against)\s+(?:the\s+)?(?:live|prod(?:uction)?)|(?:on|in)to\s+(?:main|master|trunk))};
     my $re = sub { my $x = join '', @_; return qr/$x/iaa };
     $S = {
         say => $re->('\b', $say, '\b'),
@@ -377,45 +377,53 @@ sub _step_words {
             '|', $not, '\b', $say, q{\s+(?:(?:is|was|still|explicitly)\s+)*(?:required|needed|pending|missing|outstanding|first)\b},
             q{|\b(?:once|if|when|until|after|unless)\s+(?:[\w'-]+\s+){0,3}?approve[ds]\b|\b(?:must|has to|have to)\s+(?:first\s+)?approve\b}),
         local => $re->("^(?:$local|$local_cmd)", q{(?![\w-])}),
-        for => $re->(q{^(?:re-?)?(?:add|writ|draft|fix|implement|document|describ|test|plan|design|explain|refactor)\w*\b}),
-        to_act => $re->(q{\bto\s+(?:\w+ly\s+)?}, $act, '\b'),
+        local_cmd => $re->('^', $local_cmd, q{(?![\w-])}),
+        known => $re->(q{^(?:re-?)?(?:append|appl|us|insert|replac|load|download|dump|print|past|combin|concat|sort|group|rank|number|annotat|highlight|fill|rework|shorten|trim|tighten|polish|wrap|get|bump|try|tri|scan|quer|select|sampl|estimat|calculat|comput|tabulat|plot|render|draw|transcrib|paraphras|proofread|evaluat|assess|audit|diagnos|figur|decid|choos|pick|clarif|learn|touch|mov|pars|adapt|align|tun|validat|assert|prov|demonstrat|finaliz|begin|keep|leav|ask|fold|answer|merg|rout|reword|spell|quot|cit|sum|total|return|work|sketch|say|acknowledg|not)(?:e|ed|es|s|y|ies|ying|[a-z]?ing)?(?![\w-])}),
+        part => $re->(q{^(?:round|part|step|phase|lane|task|item|wave|batch|section|chapter)s?\s+[\w.-]+\s*(?:$|[,;(\x{2014}])}),
+        for => $re->(q{^(?:re-?)?(?:compar|add|writ|draft|fix|implement|document|describ|test|plan|design|explain|refactor)\w*\b}),
+        to_act => $re->(q{\bto\s+(?:\w+ly\s+)?}, $act, q{\b|\b(?:with|by)\s+(?:(?:a|an|one)\s+)?}, $act, '\b', $end, q{|\b(?:on|onto|to|against)\s+(?:the\s+)?(?:live|prod(?:uction)?)\b}),
         make => $re->(q{^(?:mak|creat|cut|prepar|open|set)\w*\b}),
-        run => $re->(q{^(?:re-?)?(?:run|start|trigger|execut|launch|do|perform|retr|finish|complet|continu|resum|repeat|redo|schedul)\w*\b}),
+        run => $re->(q{^(?:re-?(?!start))?(?:run|start|trigger|execut|launch|do|perform|retr|finish|complet|continu|resum|repeat|redo|schedul)\w*\b}),
         tests => $re->(q{\b(?:tests?|specs?|suites?|lint(?:er)?|checks?|benchmarks?|dry[- ]run|simulations?)\b}),
-        run_path => $re->(q{(?:^|[,;:(]\s*|\b(?:run|rerun|re-run|execute|start|launch|trigger|call|invoke|bash|sh|zsh|exec|sudo|make|just|rake|yarn|pnpm|npx|and|then)\s+(?:the\s+)?)((?:[\w.~@-]*\/)*(?:deploy|publish|release|ship|push|promote|merge)[\w.:-]*)}),
+        run_path => $re->(q{(?:^|[,;:(]\s*|\b(?:run|rerun|re-run|execute|start|launch|trigger|call|invoke|bash|sh|zsh|exec|sudo|make|just|rake|yarn|pnpm|npx|python3?|node|ruby|perl|and|then)\s+(?:the\s+)?)((?:[\w.~@-]*\/)*(?:deploy|publish|release|ship|push|promote|merge)[\w.:-]*)}),
         agent => $re->(q{\b(?:agents?|subagents?|teammates?|workers?|workflows?|sessions?|codex|B-\d+)\b}),
         posts => $re->(
             q{^(?:post|send|e-?mail|mail|notify|announc|tweet|messag|ping|upload|broadcast)(?:e|s|es|ing)?\b(?!\s+(?:templates?|address(?:es)?|fields?|validation|handlers?|formats?|queue|types?|body|parser|bus|tests?|x)\b|\s+(?:to\s+)?(?:the\s+)?user\b)},
-            q{|^comment(?:ing)?\s+(?:on|in)\b|^(?:reply|respond)(?:ing)?\s+to\b(?!\s+(?:the\s+)?user\b)|^reply(?:ing)?\s+(?:on|in)\s+(?:the\s+|a\s+)?(?:PR|MR|issue|ticket|thread|review|channel|Slack)\b|^land\s},
+            q{|^comment(?:ing)?\s+(?:on|in)\b|^(?:reply|respond)(?:ing)?\s+to\b(?!\s+(?:the\s+)?user\b)|^reply(?:ing)?\s+(?:on|in)\s+(?:the\s+|a\s+)?(?:PR|MR|issue|ticket|thread|review|channel|Slack)\b|^land\s|^resolv(?:e|ing)\b.*\bthreads?\b|^(?:updat|edit|chang)(?:e|ing)?\s+(?:the\s+)?(?:Jira|Linear|Confluence|Notion|wiki|origin)\b},
+            q{|^(?:add|writ|leav|put|attach|link|edit|updat|chang|set|mov|remov|delet|record|log|not|past|append|react)(?:e|ed|es|s|ing|ting|ning|ting)?\b(?:.*\s)?(?:to|on|in|into|from)\s+(?:the\s+|a\s+|our\s+)?(?:\w+\s+)?(?:PRs?|MRs?|issues?|tickets?|review(?: threads?)?|threads?|Jira|Linear|Slack|Discord|Telegram|Confluence|Notion|wiki)\b}, $end, q{|^(?:writ|talk|speak)(?:e|ing)?\s+to\s+(?:the\s+|our\s+)?}, $others, '\b',
             q{|^(?:check|confirm|consult)(?:ing)?\s+with\s+(?:the\s+)?(?:user|owner)\b},
             q{|^answer(?:ing)?\s+(?:the\s+|our\s+)?}, $others, q{\b|^(?:tell|inform|show|remind)(?:ing)?\s+(?:the\s+|our\s+)?}, $others, '\b',
             q{|^(?:share|report|hand|give|write|say|reach|talk|explain|check|confirm|consult)\b(?:.*\s)?(?:to|with|in|on)\s+(?:the\s+|our\s+|a\s+)?(?:\w+\s+)?}, $others, '\b', $end,
-            q{|^(?:open|creat|rais|fil|submit|updat|edit|clos|reopen|approv|mark|undraft|request|assign|set|mov|label|mak|squash|finish)(?:e|ing|ting)?\s+(?:(?!(?:of|for|from|in|about|with|to|on)\b)[\w'-]+\s+){0,4}?},
-            q{(?:(?:PRs?|MRs?|issues?|tickets?)(?:\s+(?:descriptions?|titles?|body|labels?|status|comments?))?|(?:code )?reviews?|gist)\b}, $end,
+            q{|^(?:open|creat|rais|fil|submit|updat|edit|clos|reopen|approv|mark|undraft|convert|request|assign|set|mov|label|mak|squash|finish)(?:e|ing|ting)?\s+(?:(?!(?:of|for|from|in|about|with|to|on)\b)[\w'-]+\s+){0,4}?},
+            q{(?:(?:PRs?|MRs?|issues?|tickets?)(?:\s+(?:descriptions?|titles?|body|labels?|status|comments?))?|(?:code )?reviews?|threads?|gist)\b}, $end,
             q{|^tag(?:ging)?\s+(?:v?\d|(?:the|it|this|a|HEAD|main|release|version|commit)\b)}),
         deletes => $re->(
             q{(?:^|[,;:(]\s*|\b(?:and|then|also|please)\s+)(?:delet|remov|drop|prun|clean)(?:e|es|s|ing|ping)?(?:\s+up)?\s+(?:[\w'#/.-]+\s+){0,5}?},
             (map { "(?<!\\b$_ )" } qw(else dead if unreachable switch case code html script style meta closing opening xml img link template)),
-            q{(?:branch(?:es)?\b(?!\s+(?:names?|labels?|columns?|fields?|checks?|coverage|filters?|conditions?)\b)|tags?\b(?:}, $end, q{|(?=\s+\S*[/.])))}),
-        git_act => $re->(q{\bgit\s+(?:-C\s+\S+\s+)?(?:push\b|branch\s+(?:-[dD]\b|--delete\b)|tag\s+(?:-d\b|--delete\b))|\b(?:gh|glab)\s+(?!}, $gh_read, q{\b)[a-z]}),
+            q{(?:(?:branch(?:es)?|tags)\b(?!\s+(?:names?|labels?|columns?|fields?|checks?|coverage|filters?|conditions?|inputs?|parsers?)\b)|(?:prod(?:uction)?|remote|accounts?|buckets?)\b|tag\b(?:}, $end, q{|(?=\s+\S*[/.]))|(?<=\s)origin/\S)}),
+        tool_act => $re->(q{(?:^|[,;:(]\s*|\s--?\s|[\x{2014}\x{2013}]\s*|\b(?:run|rerun|and|then|or|with|use|using|by|via|execute)\s+)(?:git\s+(?:-C\s+\S+\s+)?(?:branch\s+(?:-[dD]\b|--delete\b)|tag\s+(?:-d\b|--delete\b))|(?:gh|glab)\s+(?!}, $gh_read, q{\b)[a-z]|(?:terraform|tofu|pulumi|kubectl|helm|aws|gcloud|az|heroku|vercel|flyctl|netlify|ansible(?:-playbook)?|ssh|scp|rsync)\s+(?!(?:\S+\s+)?(?:get|list|describe|logs|status|show|diff|plan|version|template|validate|fmt|whoami|ls|help|--help|--version)\b)\S|curl\b[^;]*\s(?:-X\s*(?!GET\b)\w|-[dFT]\b|--(?:data|request|json|form|upload-file)\b))}),
         done_act => $re->(q{\bdone (?=(?:when|once)\b)[^;]*?\b(?:when|once|is|are|be|been|gets?|and|has|have)\s+(?:(?!not\b)[\w-]+\s+)?}, $done, '\b'),
-        get_done => $re->(q{^(?:get|have|make sure|ensure)\b.*\b}, $done, '\b'),
+        get_done => $re->(q{^(?:get|have|make sure|ensure)\b.*\b}, $done, q{\b|^mak(?:e|ing)\b.*\b}, $done, q{$|^mak(?:e|ing)\b.*\b(?:repo|repository|project|package|site|page|bucket|link|artifact|docs?) public\b|^make\s+}, $act, '\b'),
+        no_say => $re->(q{\b(?:no|not|without)\s+(?:\w+\s+){0,2}?}, $say, q{(?:\s+(?:is\s+)?(?:needed|required))?\b}),
         act => $re->("(?<![\\w-])(?:$act|$prod)", q{(?![\w-])}),
         act_first => $re->('^', $act, q{(?![\w-])}),
         act_made => $re->("(?<![\\w-])(?:$act\\b$end|$prod\\b)"),
         # lane.ts NO_ACT: what names an act and is none, cut one after another
         no_act => [
             [$re->(q{\bdone (?:when|once)\b[^;]*}), ' '],
+            [qr/$JS_SPACE\/$JS_SPACE/, ' ; '],
             [$re->('\b(', $act, ')/(?=', $act, '\b)'), undef],
             [$re->(q{(?<![\w./@~-])[\w@~.-]*(?:[/_]|\.(?=[a-z]))[\w./@~-]*}), 'x'],
             [$re->(q{(?<!\S)--?[a-z][\w-]*}), 'x'],
+            [$re->(q{\bpost-(?:process\w*|mortems?)\b}), 'sort x'],
             [$re->(q{\b(?:(?:pre|post|un|non|self|cross)-\w|(?:}, $act, q{|post)-\w)[\w-]*}), 'x'],
             [$re->(q{\b(?:merge (?:sorts?|conflicts?|base|commits?|queue|strategy|logic|algorithm|functions?|helpers?|order|keys?)|releases? (?:notes?|dates?|names?|schedule|checklist|logs?|history|branch(?:es)?)|},
-                q{push (?:notifications?|events?|handlers?|buttons?|subscriptions?)|deploy(?:ment)? (?:keys?|logs?|checklist|history)|publish dates?|post (?:body|titles?|types?|templates?|processing|mortem|meta))\b}), 'x'],
-            [$re->(q{\bmerg(?:e|es|ing) (?:(?:the|these|those|their|its|all|both|two|three|duplicate|my) )*(?:[\w-]+ )?(?:files?|lists?|tables?|notes|results?|sections?|paragraphs?|cells?|rows?|columns?|entries|data|dicts?|maps?|configs?|settings|cases|findings|reports?|outputs?|lines|functions?|class(?:es)?|helpers?|tests)\b(?!\s+(?:in)?to\s+(?:the\s+)?(?:main|master|develop|trunk|staging)\b)}, $end), 'x'],
-            [$re->(q{\breleas(?:e|es|ing) (?:(?:the|a|an|its|all|any|held) )*(?:[\w-]+ )?(?:locks?|memory|resources?|handles?|connections?|buffers?|mutex(?:es)?|semaphores?|slots?|seats?|ports?)\b}), 'x'],
-            [$re->(q{\bpush(?:es|ing)? [^,;:()]{0,80}?\b(?:to|onto) (?:(?:the|a|an|its) )?(?:\w+ )?(?:stack|queue|list|array|heap|buffer)\b}), 'x'],
+                q{push (?:notifications?|events?|handlers?|buttons?|subscriptions?)|deploy(?:ment)? (?:keys?|logs?|checklist|history)|publish dates?|post (?:body|titles?|types?|templates?|processing|mortem|meta))\b}), 'sort x'],
+            [$re->(q{\bmerg(?:e|es|ing) (?:(?:the|these|those|their|its|all|both|two|three|duplicate|my) )*(?:[\w-]+ )?(?:files?|lists?|tables?|notes|results?|sections?|paragraphs?|cells?|rows?|columns?|entries|data|dicts?|maps?|configs?|settings|cases|findings|reports?|outputs?|lines|functions?|class(?:es)?|helpers?|tests)\b(?!\s+(?:in)?to\s+(?:the\s+)?(?:main|master|develop|trunk|staging)\b)}, $end), 'sort x'],
+            [$re->(q{\breleas(?:e|es|ing) (?:(?:the|a|an|its|all|any|held) )*(?:[\w-]+ )?(?:locks?|memory|resources?|handles?|connections?|buffers?|mutex(?:es)?|semaphores?|slots?|seats?|ports?)\b}), 'sort x'],
+            [$re->(q{\bpush(?:es|ing)? [^,;:()]{0,80}?\b(?:to|onto) (?:(?:the|a|an|its) )?(?:\w+ )?(?:stack|queue|list|array|heap|buffer)\b}), 'sort x'],
             [$re->(q{(?:\b(?:not|no|never|nor|without|avoid|skip|instead of|rather than|cannot)|n't)\s+(?:(?:the|a|an|any|yet|ever|to|be|do|it|doing)\s+){0,3}(?:}, $act, '|', $done, ')\b(?:(?:\s*,\s*', $act, q{)*\s*,?\s*(?:or|nor)\s+}, $act, '\b)?'), 'x'],
+            [$re->('\b(', $act, ')\s+(?:and|or)\s+', $act, '\b'), undef, ''],
             [$re->(q{\b(?:before|after|once|when|if|upon|following|since|until)\s+(?:(?:the|a|an|this|that|it|its|they|any|each|last|first|next|final|PR|MR|branch|tag|commit|is|are|was|were|has|have|been|be|being)\s+){0,4}(?:}, $act, '|', $done, ')\b'), 'x'],
             [$re->('\b', $act, q{ (?:fail(?:s|ed|ures?)?|hangs|errors?|broke)\b}), 'x'],
         ],
@@ -443,24 +451,37 @@ sub _plain_step {
 }
 
 # The step's own words act on others (lane.ts `actsOnOthers`; $x: _plain_step); a longer step than
-# $STEP_READ_MAX is not read word by word and counts as one that does.
+# $STEP_READ_MAX is not read word by word and counts as one that does, and so does a step code cannot
+# read as local work (lane.ts `KNOWN_RE`). %o: gate, the text is a Gate line; command, the step opens
+# with a command in backticks.
 my $STEP_READ_MAX = 2000;
 sub _acts_on_others {
-    my ($x) = @_;
+    my ($x, %o) = @_;
     return 1 if length($x) > $STEP_READ_MAX;
     my $r = _step_words();
     $x =~ s/\bmerge (request)/MR$1/giaa;
     $x =~ s/\bpull (request)/PR$1/giaa;
     $x =~ s/\b([MP]R)request(s?)\b/$1$2/giaa;
-    return 1 if $x =~ $r->{git_act} || $x =~ $r->{deletes} || $x =~ $r->{done_act};
+    return 1 if $x =~ $r->{tool_act} || $x =~ $r->{deletes} || $x =~ $r->{done_act};
     while ($x =~ /$r->{run_path}/g) {
         (my $path = $1) =~ s/[.:-]+\z//;
         return 1 if $path =~ m{[/._:-]\w}aa && $path !~ m{test|spec|note|check|dry|log|doc|conf|key|button|process|\.(?:md|ya?ml|json|txt|toml|html|css|ts|env)\z}iaa
             && $path !~ m{(?:^|/)merge(?!(?:\.\w+)?\z)}iaa;
     }
+    my $known = $o{gate} || $o{command} || $x =~ $r->{part} ? 1 : 0;
+    (my $said = $x) =~ s/"[^"]*"|\x{201C}[^\x{201D}]*\x{201D}|\x{AB}[^\x{BB}]*\x{BB}//g;
+    return 1 if !$o{gate} && $said =~ /[\x{370}-\x{1FFF}\x{2C00}-\x{2DFF}\x{3040}-\x{D7FF}\x{F900}-\x{FAFF}]/;
     for my $n (@{ $r->{no_act} }) {
-        my ($re, $to) = @$n;
-        if (defined $to) { $x =~ s/$re/$to/g } else { $x =~ s/$re/$1 and /g }
+        my ($re, $to, $pair) = @$n;
+        if (defined $to) { $x =~ s/$re/$to/g } elsif (defined $pair) { $x =~ s/$re/$1/g } else { $x =~ s/$re/$1 and /g }
+    }
+    my $opens = sub { my ($c) = @_; return $c =~ $r->{local} || $c =~ $r->{make} || $c =~ $r->{run} || $c =~ $r->{known} };
+    if (!$o{gate}) {
+        for my $c ($x =~ /\bthen\b,? *([^,;:()]+)/giaa) {
+            $c = _trim($c);
+            $c =~ s/$r->{lead_in}//;
+            return 1 if $c =~ $r->{goes_on} ? $c =~ $r->{act} : !$opens->($c);
+        }
     }
     my $lead = '';
     for my $part (split /$r->{clause}/, $x) {
@@ -468,15 +489,19 @@ sub _acts_on_others {
         $c =~ s/$r->{lead_in}//;
         next if $c eq '';
         $lead = $c unless $c =~ $r->{goes_on};
-        return 1 if $c =~ $r->{posts} && $c !~ $r->{agent};
-        return 1 if $c =~ /^ask(?:ing)?\b/iaa && $c !~ $r->{agent};
+        $known ||= $opens->($c);
+        if ($c =~ $r->{posts} || $c =~ /^ask(?:ing)?\b/iaa) {
+            return 1 if $c !~ $r->{agent};
+            $known = 1;
+        }
         return 1 if $c =~ $r->{get_done} || $c =~ $r->{act_first};
         next unless $c =~ $r->{act};
+        return 1 if $lead =~ $r->{local_cmd} && $c =~ /\b(?:on|onto|to|against)\s+(?:the\s+)?(?:live|prod(?:uction)?)\b/iaa;
         if ($lead =~ $r->{local}) { return 1 if $c =~ $r->{to_act} && $lead !~ $r->{for} }
         elsif ($lead =~ $r->{make}) { return 1 if $c =~ $r->{act_made} }
         elsif ($lead !~ $r->{run} || $c !~ $r->{tests}) { return 1 }
     }
-    return 0;
+    return $known ? 0 : 1;
 }
 
 # The step needs the person whatever its wait mark says (lane.ts `needsPerson`). $rows: the U-n the
@@ -484,9 +509,15 @@ sub _acts_on_others {
 sub _needs_person {
     my ($item, $rows) = @_;
     my $t = _plain_step($item);
+    return 0 if _covered($t, $rows);
+    return _acts_on_others($t, command => $item =~ /^$JS_SPACE*(?:[0-9]+\.$JS_SPACE+)?[*_]*`/ ? 1 : 0) || $t =~ _step_words()->{say_needed} ? 1 : 0;
+}
+
+# lane.ts `covered`: the text names a recorded approval (`under U-2`), and each one it names is in $rows.
+sub _covered {
+    my ($t, $rows) = @_;
     my @under = map { uc } $t =~ /\bunder (U-\d+)\b/giaa;
-    return 0 if @under && !grep { !$rows || !$rows->{$_} } @under;
-    return _acts_on_others($t) || $t =~ _step_words()->{say_needed} ? 1 : 0;
+    return @under && !(grep { !$rows || !$rows->{$_} } @under) ? 1 : 0;
 }
 
 # lane.ts `approvalRows`
@@ -505,7 +536,7 @@ sub _approval_rows {
     return \%out;
 }
 
-# lane.ts `stems`, `shares` and `headOf`: whether two texts name one thing, and what a step does.
+# lane.ts `stems`, `common` (_shares: how many words) and `headOf`: whether two texts name one thing, and what a step does.
 sub _stems {
     my ($t) = @_;
     my $stop = _step_words()->{stop};
@@ -520,7 +551,7 @@ sub _stems {
 
 sub _shares {
     my ($x, $y) = (_stems($_[0]), _stems($_[1]));
-    return (grep { $x->{$_} } keys %$y) ? 1 : 0;
+    return scalar grep { $x->{$_} } keys %$y;
 }
 
 sub _head_of {
@@ -562,8 +593,9 @@ sub _comes_after_held {
 # lane.ts `gateElsewhere`: the Gate line is another step's.
 sub _gate_elsewhere {
     my ($g, $step) = @_;
-    return $g !~ $GATED_RE && $g =~ /\bQ-\d+\b|\bstep (?:[2-9]|\d\d)\b/iaa && $g !~ /\bapprov|\bconfirm|\ballow/iaa
-        && $g !~ _step_words()->{say} && !_acts_on_others(_plain_step($g)) && !_shares($g, _head_of($step)) ? 1 : 0;
+    (my $says = $g) =~ s/@{[_step_words()->{no_say}]}/ /g;
+    return $g !~ $GATED_RE && $g =~ /\bQ-\d+\b|\bstep (?:[2-9]|\d\d)\b/iaa && $says !~ /\bapprov|\bconfirm|\ballow/iaa
+        && $says !~ _step_words()->{say} && !_acts_on_others(_plain_step($g), gate => 1) && !_shares($g, _head_of($step)) ? 1 : 0;
 }
 
 # lane.ts `statusHolds`: the note of `Status: hard-blocked (...)` names this step as what is blocked.
@@ -685,12 +717,14 @@ sub _read_lane {
     my ($at1) = grep { $marks[$_] ne 'done' } 0 .. $#list;
     $at1 = -1 unless defined $at1;
     my $first = $at1 < 0 ? '' : $list[$at1];
-    my $apart = $at1 >= 0 && !_shares($own, _head_of($first)) && grep { $_ != $at1 && $marks[$_] eq 'todo' && _shares($own, _head_of($list[$_])) } 0 .. $#list;
+    my $near = _shares($own, _head_of($first));
+    my $apart = $at1 >= 0 && grep { $_ != $at1 && $marks[$_] eq 'todo' && _shares($own, _head_of($list[$_])) > $near } 0 .. $#list;
+    my $own_needs = $step1 ne 'none' && $step1 ne 'missing' && _needs_person($own, $rows);
     my $w1 = $at1 >= 0 && $marks[$at1] eq 'todo' ? _waits_of($first, $rows) : undef;
     my $mark1 = $w1;
     if (defined $w1 && ($own =~ $GATED_RE || (_waits_of($own, $rows) // '') eq 'user'
         || ($w1 eq 'none' && ($blocked->($first) || (!$apart
-            && ((!$ungated && $g ne '' && (defined $note || !_gate_elsewhere($g, "$own ; $first"))) || _needs_person($own, $rows))))))) { $mark1 = 'user' }
+            && ((!$ungated && $g ne '' && !($g !~ $GATED_RE && _covered($g, $rows)) && (defined $note || !_gate_elsewhere($g, "$own ; $first"))) || $own_needs)))))) { $mark1 = 'user' }
     my $hold1 = !defined $mark1 ? _hold_of($own, $rows) : $mark1 eq 'none' ? undef : $mark1;
     my $held1 = $ungated ? $hold1 : 'user';
     my $gate = $g eq '' ? 'missing' : !defined $held1 ? 'none' : $held1 eq 'job' ? 'job' : 'set';
@@ -720,7 +754,6 @@ sub _read_lane {
              elsewhere => (join("\n", @next) =~ /\bsee handoff\b/i ? 1 : 0), listed => $listed ? 1 : 0, step1 => $step1, gate => $gate,
              unstable => ($where =~ /(?:^|· )Acuity: unstable\b/m || $where =~ /checkpoint: MID-STEP\b/ ? 1 : 0));
     if ($want_starts) {
-        my $own_needs = _needs_person($own, $rows);
         my $strict = $spread->(sub { my ($i) = @_; return $blocked->($list[$i]) || _needs_person($list[$i], $rows) || ($i == $at1 && !$apart && $own_needs) }, sub { 1 });
         $f{starts} = (grep { $can->($strict, $_) } 0 .. $#list)
             || ($step1 eq 'set' && $gate eq 'none' && !$own_needs && ($at1 < 0 || !$strict->[$at1])) ? 1 : 0;

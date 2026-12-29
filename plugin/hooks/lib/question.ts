@@ -50,7 +50,7 @@ export function asksLine(line: string): boolean {
 const OPTION_RE = /^(?:[-*+•]|\(?(?:\d{1,2}|[A-Za-z])[.)]|option\s+(?:\d{1,2}|[A-Za-z])[.):])\s/i
 const HEADING_RE = /^#{1,6}\s/
 /** Emphasised words to choose from in one line (`**Yes** or **No**`, `Reply `yes` / `no``). */
-const CHOICE_RE = /(\*{1,3}|`)[^*`]+\1,?\s*(?:or|\/|\|)\s*(\*{1,3}|`)[^*`]+\2/i
+const CHOICE_RE = /(\*{1,3}|`|\b_)[^*`]+?\1(?:,|,?\s*(?:or\b|\/|\|))\s*(\*{1,3}|`|_)[^*`]+?\2/i
 /** A label with a colon (`**A:** Yes`), or a line that opens with emphasis (`**Yes**, push it`). */
 const LABEL_RE = /^(?:\d{1,2}|[A-Za-z]):\s/
 const EMPHASIS_RE = /^(?:\*{1,3}|_{1,3}|~~|`)[^\s*_~`]/

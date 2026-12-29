@@ -308,6 +308,7 @@ describe('AT-P-07 assembler (14-character name)', () => {
     const s = assembleText(asset, ['idle', 'question', 'prod-forbid', 'resumed'], WORST)
     const c = CARRIED.reduce((b, [from, to]) => b.replace(from, () => to), s)
     expect(c.length <= s.length).toBe(true)
+    expect(/ask it again (?:at|only)|open asks again|list it last/.test(c)).toBe(false)
     const bare = assembleText(asset, ['prod-forbid', 'resumed'], WORST)
     expect(CARRIED.reduce((b, [from, to]) => b.replace(from, () => to), bare).length <= bare.length).toBe(true)
   })
@@ -471,6 +472,11 @@ test('small helpers: token format, question end, temp paths', () => {
   for (const options of ['**A.** Yes\n**B.** No', '**A)** Yes\n\n**B)** No', '*1.* now\n*2.* later', '__a.__ now\n- later', '`1.` now', '**Option A:** now\n**Option B:** later', 'Option A. now\noption b) later']) {
     expect([options, endsWithQuestion('**May I push?**\n\n' + options)]).toEqual([options, true])
     expect([options, endsWithQuestion('**I pushed.**\n\n' + options)]).toEqual([options, false])
+  }
+  // By their form, whatever the marks: a block of emphasised lines, or one line of alternatives.
+  for (const options of ['**A:** Yes\n**B:** No', '**Yes** or **No**', '`now` / `later`', '**Push** now\n**Wait** for the review', '- now\n**Later**, after the review', '_yes_, _no_']) {
+    expect([options, endsWithQuestion('May I push?\n\n' + options)]).toEqual([options, true])
+    expect([options, endsWithQuestion('I pushed.\n\n' + options)]).toEqual([options, false])
   }
   // Text after the question that is no option: the question was answered or is not the end.
   for (const rest of ['**Note:** I took the queue.', 'A: the queue', 'Yes, both.', 'A. Yes\nI took A.']) expect([rest, endsWithQuestion('Which one?\n\n' + rest)]).toEqual([rest, false])

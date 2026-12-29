@@ -590,7 +590,7 @@ t = T(128, "the [continue] nudge, but its turn ends on a question with its optio
 t.typed("gsd-autonomous", "--ws " + WS)
 t.gsd("state.begin-phase 3")
 t.nudge_hook()
-t.end("Checkpoint: clean · Step 1: run wave 2 of phase 3.\n\n**Which provider should phase 3 use?**\n\n**A.** the queue\n**Option B:** the cache")
+t.end("Checkpoint: clean · Step 1: run wave 2 of phase 3.\n\n**Which provider should phase 3 use?**\n\n**A.** the queue\n**The cache**, after the review")
 t.cut("a Was driving hint, never Active", hint(AUT, "its turn ended", more=["on a question to the user"]))
 TS.append(t)
 
