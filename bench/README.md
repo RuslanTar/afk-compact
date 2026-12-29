@@ -27,5 +27,5 @@ The method for comparing afk-compact with Claude Code's native compaction.
 - **Capabilities native lacks** (for example the documented resume command after `/clear`) are behaviour tests with pass rates in both arms, never recall numbers.
 - **Analysis.** Paired by seed. Paired cluster bootstrap for the 95% CI, exact sign-flip permutation for the p-value, Holm across the two co-primaries. The README may say the plugin kept more (or less) only for a co-primary rejected under Holm; otherwise it says "no detectable difference at this n", with the CI.
 - **Stopping rules.** n is fixed per stage; there is no early stop for efficacy or futility. Runs stop on budget, on account limits, or when a pilot gate fails. Invalid runs are retried once and listed.
-- **What is published.** Every run, invalid ones with their reasons: scenarios, keys, summaries, saved copies, answers, judge outputs, the tables behind every chart, the pre-registration and every deviation from it.
+- **What is public now.** The method ([METHOD.md](METHOD.md)) and a note on the earlier lab runs ([PRIOR.md](PRIOR.md)).
 - **Limits, stated in advance.** The plugin's author runs the benchmark. One model, one synthetic setting, one account. A cut at about 160K tokens, not the larger real cut. Real load profiles come from one user's sessions.
