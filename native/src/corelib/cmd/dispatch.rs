@@ -70,7 +70,7 @@ fn dispatch(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         .collect();
     check(
         tags.iter().all(|t| one_of(&TAGS, t)),
-        "usage: --tags from midturn,auto,chain,measured,handoff,queue",
+        &format!("usage: --tags from {}", TAGS.join(",")),
     )?;
     let handoff_ht = opt.value("handoff-ht");
     check(

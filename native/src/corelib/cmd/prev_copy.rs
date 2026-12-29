@@ -1,5 +1,6 @@
-//! `prev-copy --sid S --actor main [--cwd DIR]` (plugin/helper/cmd/prev-copy.pl): the path of this
-//! session's newest main copy by its frontmatter `date`, the home folder as `~`, or `none`.
+//! `prev-copy --sid S --actor main [--text] [--cwd DIR]` (plugin/helper/cmd/prev-copy.pl): the path of
+//! this session's newest main copy by its frontmatter `date`, the home folder as `~`, or `none`; with
+//! `--text` also `none` when that one is a pointer (no summary text in it).
 
 use crate::args::{self, Stop};
 use crate::corelib::{bucket, copies, util};
@@ -25,7 +26,7 @@ fn prev_copy(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     let cwd = opt.value("cwd").map(<[u8]>::to_vec).or_else(here);
     let sid = rc.sid().unwrap_or(b"").to_vec();
     let at = bucket::resolve(&mut rc, &sid, cwd.as_deref(), None, None)?;
-    match copies::prev_copy(&rc, &sid, &at.path) {
+    match copies::prev_copy(&rc, &sid, &at.path, opt.truthy("text")) {
         Some(p) => args::out(&util::abbrev(&p.b)),
         None => args::say("none"),
     }

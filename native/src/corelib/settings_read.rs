@@ -572,6 +572,11 @@ fn own_words(ctx: &Ctx, r: &mut Resolved) {
             ["run", "skip-spend", "skip"],
             "run",
         ),
+        (
+            "summary_form",
+            ["handoff", "native", "native-plus"],
+            "handoff",
+        ),
         ("restart_on_update", ["off", "shadow", "on"], "off"),
     ] {
         let mut x = util::trim(&util::lc(&r.text(name)));

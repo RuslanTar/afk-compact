@@ -11,8 +11,18 @@ use crate::timefmt;
 pub const TRIGGERS: [&str; 5] = ["manual", "auto", "plugin", "precompute", "unknown"];
 pub const CHANNELS: [&str; 3] = ["mod-hook", "mod-self", "classic"];
 pub const PREFS: [&str; 4] = ["prompt.context", "sessionstart", "prompt.submit", "none"];
-/// `queue`: the queue lines.
-pub const TAGS: [&str; 6] = ["midturn", "auto", "chain", "measured", "handoff", "queue"];
+/// `queue`: the queue lines. `native`: the compaction keeps Claude Code's own summary form;
+/// `native-plus` (beside `native`, a main record only): one instruction is added to it.
+pub const TAGS: [&str; 8] = [
+    "midturn",
+    "auto",
+    "chain",
+    "measured",
+    "handoff",
+    "queue",
+    "native",
+    "native-plus",
+];
 
 /// What a record is made of; the numbers are digits as they were given.
 #[derive(Clone, Debug, Default)]

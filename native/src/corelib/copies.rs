@@ -14,7 +14,12 @@ use crate::timefmt;
 pub struct SavedCopy {
     pub path: PStr,
     pub epoch: f64,
+    /// copies::is_pointer: a saved file that holds no summary text.
+    pub pointer: bool,
 }
+
+/// `$NO_TEXT`: a pointer's `summary_text`.
+const NO_TEXT: &str = "not saved";
 
 /// How many bytes at the start of `b` are `ok`.
 fn run(b: &[u8], ok: fn(&u8) -> bool) -> usize {
@@ -144,7 +149,12 @@ pub fn session_copies(
                 continue;
             }
             let epoch = at("date").and_then(|d| epoch_of(&d)).unwrap_or(0.0);
-            out.push(SavedCopy { path, epoch });
+            let text = front.get("summary_text").and_then(util::plain);
+            out.push(SavedCopy {
+                path,
+                epoch,
+                pointer: text.is_some_and(|t| util::is(&t, NO_TEXT)),
+            });
         }
     }
     out.sort_by(|a, b| {
@@ -155,8 +165,8 @@ pub fn session_copies(
     out
 }
 
-/// copies::prev_copy: the session's newest main copy.
-pub fn prev_copy(rc: &RunCtx, sid: &[u8], bucket: &PStr) -> Option<PStr> {
-    let last = session_copies(rc, sid, "main", Some(bucket)).pop();
-    last.map(|c| c.path)
+/// copies::prev_copy: the session's newest main copy; with `text`, None when that one is a pointer.
+pub fn prev_copy(rc: &RunCtx, sid: &[u8], bucket: &PStr, text: bool) -> Option<PStr> {
+    let last = session_copies(rc, sid, "main", Some(bucket)).pop()?;
+    (!(text && last.pointer)).then_some(last.path)
 }

@@ -223,8 +223,8 @@ pub enum Capture {
 /// timeout.
 pub fn sub_limits(sub: &str) -> Option<(f64, f64, Option<f64>)> {
     Some(match sub {
-        "log" | "ident" | "dispatch" | "prev-copy" | "claim" | "notice" | "handoff-turn"
-        | "handoff-state" => (0.25, 0.4, None),
+        "log" | "ident" | "dispatch" | "prev-copy" | "claim" | "auto" | "notice"
+        | "handoff-turn" | "handoff-state" => (0.25, 0.4, None),
         "measure" => (0.5, 0.6, None),
         "sweep" | "save-copy" => (1.0, 2.0, Some(5.0)),
         "checkpoint" => (1.0, 2.0, Some(6.0)),

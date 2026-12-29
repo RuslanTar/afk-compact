@@ -719,7 +719,7 @@ fn claim_matches_perl() {
     let file = format!("{WATCH}/{SID}/resume-claimed/{NONCE}");
     let of = |want: &str, args: &[&str]| call(want, "claim").args(args);
     let hex = "64 usage: --nonce is 8 lowercase hex";
-    let channel = "64 usage: --channel sessionstart|prompt.context|prompt.submit";
+    let channel = "64 usage: --channel sessionstart|prompt.context|prompt.submit|none";
     let mut cases = usage_cases("claim");
     cases.extend([
         of("64 usage: --nonce is required", &[]),
@@ -740,6 +740,7 @@ fn claim_matches_perl() {
             "0 CLAIMED\n",
             &["--nonce", NONCE, "--channel=prompt.submit"],
         ),
+        of("0 CLAIMED\n", &["--nonce", NONCE, "--channel", "none"]),
         claimed("0 CLAIMED\n").env("CLAUDE_CODE_EXECPATH", "/x/2.1.333"),
         claimed("0 CLAIMED\n").args(&["--root", "@D/caf\u{e9}"]),
         // the session's folder is there, with other modes
@@ -816,11 +817,11 @@ fn dispatch_matches_perl() {
             &["--resume-pref", ""],
         ),
         (
-            "--tags from midturn,auto,chain,measured,handoff,queue",
+            "--tags from midturn,auto,chain,measured,handoff,queue,native,native-plus",
             &["--tags", "auto,x", "--handoff-ht", "x"],
         ),
         (
-            "--tags from midturn,auto,chain,measured,handoff,queue",
+            "--tags from midturn,auto,chain,measured,handoff,queue,native,native-plus",
             &["--tags", "auto, queue"],
         ),
         (
@@ -853,7 +854,7 @@ fn dispatch_matches_perl() {
             "--resume-pref",
             "sessionstart",
             "--tags",
-            "midturn,auto,chain,measured,handoff,queue",
+            "midturn,auto,chain,measured,handoff,queue,native,native-plus",
             "--midturn",
             "true",
             "--instr-sha8",
@@ -1388,6 +1389,13 @@ fn front(date: &str) -> String {
     format!("---\nkind: compact-summary\nsession_id: {SID}\nactor: main\n{date}\n---\nbody\n")
 }
 
+/// The same with a `summary_text` line, as a pointer has it.
+fn pointer(text: &str) -> String {
+    front(&format!(
+        "date: 2026-10-21T13:00:00+03:00\nsummary_text: {text}"
+    ))
+}
+
 #[test]
 fn prev_copy_matches_perl() {
     let stage = Stage::new("prev");
@@ -1412,6 +1420,34 @@ fn prev_copy_matches_perl() {
                 front("date: 2026-10-21T13:00:00+03:00"),
             )
             .env("STORE_TEST_MODE", ""),
+        // --text: a pointer (no summary text in it) counts as none, only when it is the newest
+        prev("0 none\n")
+            .args(&["--text"])
+            .file(format!("{c}/{one}"), pointer("not saved")),
+        prev(&found).file(format!("{c}/{one}"), pointer("not saved")),
+        prev(&found)
+            .args(&["--text=0"])
+            .file(format!("{c}/{one}"), pointer("not saved")),
+        prev("0 none\n")
+            .args(&["--text=x"])
+            .file(format!("{c}/{one}"), pointer("\"not saved\"")),
+        prev(&found)
+            .args(&["--text"])
+            .file(format!("{c}/{one}"), pointer("[\"not saved\"]")),
+        prev(&found)
+            .args(&["--text"])
+            .file(format!("{c}/{one}"), pointer("Not saved")),
+        prev(&found).args(&["--text"]).file(
+            format!("{c}/{one}"),
+            front("date: 2026-10-21T13:00:00+03:00"),
+        ),
+        prev("0 none\n")
+            .args(&["--text"])
+            .file(
+                format!("{c}/{one}"),
+                front("date: 2026-10-21T12:00:00+03:00"),
+            )
+            .file(format!("{c}/{}", name("12-00-00", 2)), pointer("not saved")),
         // the date decides, not the name, over every bucket
         prev(&found)
             .file(

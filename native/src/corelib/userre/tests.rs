@@ -434,7 +434,7 @@ print join(' ', $_, @{ $userre::SUB_S{$_} }), "\n" for sort keys %userre::SUB_S;
         assert_eq!(l, format!("{sub} {a} {b}{c}"));
         n += 1;
     }
-    assert_eq!(n, 12);
+    assert_eq!(n, 13);
     assert!(sub_limits("status").is_none());
 }
 

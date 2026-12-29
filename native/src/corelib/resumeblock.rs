@@ -7,8 +7,8 @@ use crate::jsonc::{PStr, Val};
 use crate::plat::fs::{self, Died};
 use crate::timefmt;
 
-/// %CHANNELS.
-pub const CHANNELS: [&str; 3] = ["sessionstart", "prompt.context", "prompt.submit"];
+/// %CHANNELS. `none`: a facts block with nothing to say was not sent, so no check waits for it.
+pub const CHANNELS: [&str; 4] = ["sessionstart", "prompt.context", "prompt.submit", "none"];
 
 /// Who has the claim.
 #[derive(Clone, Debug, PartialEq, Eq)]
