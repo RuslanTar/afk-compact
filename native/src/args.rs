@@ -1317,6 +1317,30 @@ impl SubSpec {
     }
 }
 
+const AUTO_VERBS: ArgsVerbs = ArgsVerbs {
+    words: &[
+        "interrupt",
+        "lift",
+        "open",
+        "there",
+        "turn",
+        "done",
+        "seen",
+        "compacted",
+        "settle",
+        "pend",
+        "reserve",
+        "authorise",
+        "sent",
+        "unsent",
+        "pause",
+        "cycle",
+        "evidence",
+    ],
+    usage: "usage: auto <verb> --sid S --json '{...}'",
+    before_parse: true,
+    own: &[],
+};
 const HANDOFF_TURN_VERBS: ArgsVerbs = ArgsVerbs {
     words: &["open", "supersede", "close"],
     usage: "usage: handoff-turn open|supersede|close --sid S --ht H ...",
@@ -1406,6 +1430,7 @@ const fn one(spec: &'static [&'static str]) -> GetoptForm {
 /// (lib/skills/*.pm).
 #[rustfmt::skip]
 pub const SUBS: &[SubSpec] = &[
+    entry("auto", args(&["sid", "dir", "json", "root", "log-dir"], &[]), SID_ARGS).verbs(AUTO_VERBS),
     entry("begin", SubParser::Getopt(&[one(&["sid=s", "topic=s", "topic-explicit", "root=s",
         "disposable-root=s", "keep-days=s", "quota-mb=s", "queue-cmd=s", "cwd=s"])]),
         SID_CTX_IGNORED),
@@ -1435,12 +1460,12 @@ pub const SUBS: &[SubSpec] = &[
     entry("log", args(&["sid", "stream", "json", "root", "log-dir", "disposable-root"], &["stdin"]),
         SID_ARGS),
     entry("measure", args(&["sid", "cwd", "nonce", "root", "log-dir", "queue-cmd",
-        "disposable-root", "copy", "transcript", "budget-ms"], &["compact", "brief", "all"]), SID_ARGS),
+        "disposable-root", "copy", "transcript", "budget-ms"], &["compact", "brief", "facts", "all"]), SID_ARGS),
     entry("migrate", args(&["root", "log-dir", "disposable-root"], &["apply"]), &[]),
     entry("notice", args(&["id", "sid", "root", "log-dir"], &[]), SID_ARGS).verbs(NOTICE_VERBS),
     entry("pin", SubParser::Getopt(&[one(&["sid=s", "resumed-from=s", "lane=s"])]),
         SID_CTX_IGNORED),
-    entry("prev-copy", args(&["sid", "actor", "cwd", "root", "log-dir"], &[]), SID_ARGS),
+    entry("prev-copy", args(&["sid", "actor", "cwd", "root", "log-dir"], &["text"]), SID_ARGS),
     entry("project", SubParser::Getopt(&[
         GetoptForm { verb: Some("status"), spec: &["cwd=s", "json"] },
         GetoptForm { verb: Some("init"), spec: &["cwd=s"] },
@@ -1465,7 +1490,7 @@ pub const SUBS: &[SubSpec] = &[
     entry("risk", SubParser::Getopt(&[one(&["cmd-file=s", "source=s", "cwd=s"])]), &[]),
     entry("rulings", args(&["sid", "cwd", "root", "log-dir", "transcript"],
         &["bucket", "delivered"]), SID_ARGS).verbs(RULINGS_VERBS),
-    entry("save-copy", args(&["sid", "nonce", "from", "writer", "scope", "agent", "tokens", "cwd",
+    entry("save-copy", args(&["sid", "nonce", "from", "writer", "scope", "form", "agent", "tokens", "cwd",
         "transcript", "root", "log-dir"], &[]), SID_ARGS),
     entry("settings", args(&["plan", "root", "log-dir", "tier"], &["apply", "all", "json"]),
         SID_EXIT0).verbs(SETTINGS_VERBS),
@@ -2299,7 +2324,7 @@ mod tests {
             assert_eq!(have, want, "{}", s.name);
             seen += have.len();
         }
-        assert_eq!(seen, 29);
+        assert_eq!(seen, 30);
     }
 
     #[test]

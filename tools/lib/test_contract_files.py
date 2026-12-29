@@ -198,7 +198,10 @@ class Branch(unittest.TestCase):
         one needs that pass again before it joins the list."""
         doc = contract()
         got = [e["id"] for e in doc["entries"] if e["lock"] is not None and not e["read_unlocked"]]
-        self.assertEqual(got, ["watch.sid.seq_lock", "watch.sid.reconcile_lock", "watch.sid.restart_lock", "watch.sid.reconcile",
+        # 0.1.26: auto.lock is opened for its flock alone (autorec.pm locked, prune.pm _hold; by lock.pm
+        # on a file system without flock), and auto.json.bad, which run() renames auto.json to, is read by no code
+        self.assertEqual(got, ["watch.sid.auto_bad", "watch.sid.auto_lock",
+                               "watch.sid.seq_lock", "watch.sid.reconcile_lock", "watch.sid.restart_lock", "watch.sid.reconcile",
                                "watch.sid.bg.slot_lock",
                                "watch.sid.offsets", "watch.orphans.lock", "watch.heal.count_lock", "trace",
                                # 0.1.11: the superseded mark is read only by watch/supersede.pm _mark,

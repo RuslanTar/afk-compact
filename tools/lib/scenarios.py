@@ -99,9 +99,9 @@ SLICES = (
     ("R3", "D", ("begin", "stamp", "evidence", "publish", "locate", "inventory", "heal-check", "verify",
                  "restore-evidence", "stash", "lane", "pin", "receipt", "wait", "project")),
     ("R4", "E", ("watch", "report")),
-    # 0.1.x subcommands merged with 0.1.11, and rulings, ledger and handoff with 0.1.22 (slice F: R4 until a slice places them)
+    # 0.1.x subcommands merged with 0.1.11, rulings, ledger and handoff with 0.1.22, and auto with 0.1.26 (slice F: R4 until a slice places them)
     ("R4", "F", ("trial-measure", "trial-save", "restart", "settings", "migrate", "prune", "queue", "cache", "usage",
-                 "risk", "rulings", "ledger", "handoff")),
+                 "risk", "rulings", "ledger", "handoff", "auto")),
 )
 SUBCOMMANDS = frozenset(s for _, _, subs in SLICES for s in subs)
 

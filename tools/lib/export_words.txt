@@ -272,6 +272,7 @@ experiment
 export-view-failed
 export_schema
 fabricated_check_tokens
+facts
 fail
 failed
 fails
@@ -372,6 +373,7 @@ id_only
 identity
 identity_list_size
 idle
+idle-continue
 idle_compact
 idle_compact_off
 idle_digest
@@ -518,6 +520,7 @@ names
 native
 native-fired
 native-on
+native-plus
 native-unknown
 native-window
 native_offset
@@ -549,6 +552,7 @@ nonce
 nonce_found
 nonce_match
 none
+none-empty
 none-subagent
 nonok
 nonok_note
@@ -581,6 +585,8 @@ ok-unclosed
 on
 on-hold
 only
+op
+op_sent_twice
 open
 open-failed
 opening
@@ -597,6 +603,7 @@ os
 otel_log_path
 other
 other-90
+other-place
 other-text
 other_item
 others
@@ -623,6 +630,7 @@ partial
 pass
 path
 paths
+pause
 pct_after
 pct_before
 pending
@@ -635,6 +643,7 @@ ping_results
 ping_s
 pings
 plan
+planned
 plugin
 plugin_compact
 plugin_origin_rows
@@ -699,6 +708,7 @@ reads_cut
 reason
 reason_class
 reasons
+rec_nonce
 recheck
 reconcile_budget_ms
 reconcile_ms
@@ -909,6 +919,7 @@ summary
 summary_chars
 summary_check_shown
 summary_flags
+summary_form
 summary_line
 superseded: rule changed in 0.1.3
 superseded: rule changed in 0.1.4
@@ -994,6 +1005,7 @@ unshaped
 unstable
 unsupported-os
 untagged
+untimed_check_marks
 unverified
 unzip
 usage_age_s
@@ -1131,6 +1143,7 @@ from
 gap_list
 gap_list_truncated
 gaps
+handoff
 handoff_mode
 handoff_reuse_window_min
 handoff_root
@@ -1217,6 +1230,7 @@ ping_results
 pings
 plugin
 plugin_version
+pointer
 precompact
 precompact_fallback
 precompact_turn
@@ -1279,6 +1293,7 @@ stop
 stop_failure
 stops_by
 summaries
+summary_form
 system
 tags
 task

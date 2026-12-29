@@ -1,0 +1,59 @@
+{
+ "id": "auto-reserve-race",
+ "note": "8 `auto reserve` calls at once, each for a continue of its own, on one session's record of automatic work (auto.json, changed in one step under auto.lock: autorec.pm run): one gets the place and its token, the other 7 are told it is taken, and the record holds one reserved continue (5 rounds)",
+ "golden": [
+  "AT-CC-01 step 4"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "rounds": 5,
+ "setup": [
+  {
+   "run": [
+    "auto",
+    "interrupt",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"at\":1792580712000}"
+   ],
+   "exit": 0
+  }
+ ],
+ "callers": [
+  {
+   "name": "reserve",
+   "count": 8,
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"born\":1,\"now\":1792580712000,\"max\":6,\"rnd\":\"0000000$N\",\"id\":\"c-$N\",\"kind\":\"continue\",\"gen\":1}"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stdout_count": {
+   "\\A\\{\"r\":\"ok\",.*\\},\"token\":\"0000000[1-8]\"\\}\\n\\Z": 1,
+   "\\A\\{\"r\":\"taken\",": 7
+  },
+  "files": [
+   {
+    "path": "$WATCH/$SID/auto.json",
+    "count": 1,
+    "json_lines": true,
+    "lines": 1,
+    "contains": [
+     "\"state\":\"reserved\""
+    ],
+    "mode": "0600"
+   },
+   {
+    "path": "$WATCH/$SID/auto.json.*",
+    "count": 0
+   }
+  ]
+ }
+}

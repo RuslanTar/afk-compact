@@ -119,6 +119,8 @@ checks it): see "Golden case steps" below.
 | `lock-stale-start-time` | W-LOCK-3, W-PROC-3 | a record whose pid runs with another start time (a reused pid) is stale: `lock_stale` reason `start-time` at once |
 | `append-interleave` | W-LOCK-2 | 8 writers x 12 rows of `log --json`, rows near the 4 KB limit: 96 whole JSON lines, every (writer, row) once |
 | `claim-race` | | 2 `claim` calls at once on one nonce: one `CLAIMED`, one `TAKEN prompt.context`, one `resume_inject` row (5 rounds) |
+| `auto-interrupt-race` | | 8 `auto interrupt` calls at once on one session's record of automatic work: 8 generations, none lost, and a continue due before them is stale (5 rounds; AT-CC-01) |
+| `auto-reserve-race` | | 8 `auto reserve` calls at once, each for its own continue: one gets the place and its token, 7 answer `taken` (5 rounds; AT-CC-01) |
 | `keep-warm-state-writers` | | 8 `log --stdin` calls at once, 10 keep_warm_start rows each: the session's cache state stays one valid JSON line and no temp file is left (3 rounds; 0.1.7 keep-warm, CACHE-02) |
 | `report-name-clash` | | 12 `watch report` calls at once with no --out: each takes its own `<date>_watch-report[-n].md` by an exclusive create (3 rounds; RF-10) |
 | `restart-claim-race` | | 2 `restart claim --bg` calls at once on one sent restart record: one `restart.claimed-<load>.json`, no `restart.json` (5 rounds; AT-RS-24) |
@@ -235,6 +237,8 @@ helper's, and MSYS `$$` is not a Windows pid.
 | HT-WA-07 step 10 (SIGTERM) | `wait-term` |
 | HT-WA-07 step 11 (SIGINT) | `wait-int` |
 | AT-RS-14 (helper part), AT-RS-22, AT-RS-24, AT-RS-41, AT-RS-42 step 68 (parallel `restart claim`) | `restart-claim-race` |
+| AT-CC-01 step 1 (parallel `auto interrupt`) | `auto-interrupt-race` |
+| AT-CC-01 step 4 (parallel `auto reserve`) | `auto-reserve-race` |
 | CACHE-02-keep-warm-state step 37 (parallel `log --stdin`) | `keep-warm-state-writers` |
 | RF-10 (watch report picks its file name by exclusive create) step 3 (parallel `watch report`) | `report-name-clash` |
 
