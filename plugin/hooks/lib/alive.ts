@@ -41,8 +41,9 @@ export async function writeAlive(d: Deps, sid: string, turnId: string | null): P
  * (the resumed session made no request).
  */
 export async function prepare(d: Deps, opts: { inContext?: boolean } = {}): Promise<string> {
-  const sid = await d.sessionId()
   const s = d.state
+  const { session } = s.auto
+  const sid = await d.sessionId()
   let own: LoadInit | undefined
   if (s.init === undefined) {
     own = startInit(d, sid)
@@ -50,6 +51,8 @@ export async function prepare(d: Deps, opts: { inContext?: boolean } = {}): Prom
   }
   const init = own ?? s.init
   await init.loads
+  // The person left it meanwhile: it is not opened again. The next conversation opens with its first event.
+  if (s.auto.session !== session) return sid
   // Another session id in this load (a `/clear`, a resume in place): its own record. One that could
   // not be read is read again.
   if (s.auto.sid !== sid || (!s.auto.ready && s.auto.loading === undefined)) void startAuto(d, sid)
@@ -68,7 +71,8 @@ function startAuto(d: Deps, sid: string, first: Promise<void> = Promise.resolve(
   const s = d.state
   if (s.auto.sid !== sid) {
     // A message sent in the moment of a `/clear` may have opened the session again that was left: it ends.
-    if (s.auto.sid !== undefined) void tellEnd(d, s.auto.sid, 'resume').catch(() => undefined)
+    const left = s.auto.sid ?? s.auto.stray
+    if (left !== undefined && left !== sid) void tellEnd(d, left, 'resume').catch(() => undefined)
     // What the old session's record has not heard of is still told.
     const { session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft, bare } = s.auto
     Object.assign(s.auto, newAuto(), { sid, session, person, leaving, steps, untold, telling, handed, dialogs, calls, draft, bare })
@@ -158,12 +162,15 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   const cont = s.auto.sent
   const ours = claimTurn(s, text)
   const alone = ours && (!otherEntering || text.trim() === (sent ?? '').trim())
-  let human = !ours && isHuman(s.turnOrigin)
+  const human = !ours && isHuman(s.turnOrigin)
   s.auto.turn = ours && cont ? { calls: 0 } : undefined
   s.auto.was = undefined
   // A handoff turn of the plugin's changes nothing of what the person made of the turn before it.
   const { led } = s.auto
-  if ((!ours || cont) && led !== turnId) s.auto.led = undefined
+  if ((!ours || cont) && led !== turnId) {
+    s.auto.led = undefined
+    s.auto.wrote = false
+  }
   s.auto.restoredTurn = false
   if (human) s.auto.theirs = true
   s.auto.bare = human
@@ -176,11 +183,6 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   const sid = await prepare(d)
   // A prompt that an earlier load gave to Claude Code, which held it (a menu): its name tells.
   const named = ours || human ? undefined : s.auto.rec.sends.find(x => text.includes(`[${x.id}]`))
-  // One that waited behind the turn a reload came in: the person's, when they wrote into that turn.
-  if (!ours && s.turnOrigin === undefined && s.auto.queued && named === undefined) {
-    human = s.auto.theirs = s.auto.bare = true
-    s.turnOrigin = 'composer'
-  } else s.auto.queued = false
   // A new session id in a headless load (after a `/clear`): its own `headless` row.
   if (s.headless && s.headlessSid !== sid) await markHeadless(d, sid, 'same-load')
   // This turn's work belongs to the generation of now: a person's act in another load since is known.

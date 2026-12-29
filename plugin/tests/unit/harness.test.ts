@@ -814,7 +814,7 @@ const WAITS = [900000, HR, 4 * HR]
 export type AutoArgs = Who & {
   now: number; max: number; rnd: string; id?: string; kind?: Op['kind'] | 'handoff' | 'person' | 'other'; gen?: number; after?: string | null; due?: number; at?: number
   token?: string; how?: string; import?: { stamps?: number[]; halt?: { reason: string } }; there?: Open; left?: string | null; drop?: number; refused?: number; unsure?: number
-  answered?: number; runs?: number; turn?: string | null; led?: number; queued?: number; closes?: number; answer?: number; why?: string | null; calls?: number; note?: number; reason?: string; verdict?: number; compacted?: number; target?: number; noted?: number
+  answered?: number; runs?: number; turn?: string | null; led?: number; closes?: number; answer?: number; why?: string | null; calls?: number; note?: number; reason?: string; verdict?: number; compacted?: number; target?: number; noted?: number
   early?: number; asks?: number; finished?: number; free?: number; user?: number
 }
 /** cmd/auto.pl's look at a verb's arguments, before any step: true when it refuses them as malformed. */
@@ -951,7 +951,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
         if (o.note) t.note = 1
         return { r: 'ok' }
       }
-      r.turn = { kind: o.kind as Turn['kind'], why: o.why ?? null, calls: null, note: 0, id: o.turn ?? null, led: o.led ? 1 : 0, queued: o.queued ? 1 : 0 }
+      r.turn = { kind: o.kind as Turn['kind'], why: o.why ?? null, calls: null, note: 0, id: o.turn ?? null, led: o.led ? 1 : 0 }
       const last = r.refills[r.refills.length - 1]
       if (last && last.refilled === null) last.turns++
       if (op && (o.kind === 'person' || o.kind === 'other') && op.state !== 'sending') {
@@ -1121,7 +1121,7 @@ function interrupt(r: Rec, o: AutoEnv, me: Who, p: Seat | undefined, mine: boole
 }
 
 function runs(r: Rec): Turn {
-  return (r.turn ??= { kind: 'other', why: null, calls: null, note: 0, id: null, led: 0, queued: 0 })
+  return (r.turn ??= { kind: 'other', why: null, calls: null, note: 0, id: null, led: 0 })
 }
 
 function opened(r: Rec, o: AutoEnv, me: Who, p: Seat, mine: boolean): Answer {
@@ -1238,7 +1238,7 @@ function pause(r: Rec, a: { reason: string; gen?: number | undefined; left?: str
   r.op = null
   const held = o.max <= 0 || (a.gen !== undefined && a.gen !== r.gen)
   const at = due(r, o.now, o.max)
-  r.halt = { reason: a.reason as Halt['reason'], since: o.now, spent: at !== undefined ? 0 : 1, held: held ? 1 : 0, cycle: 0 }
+  r.halt = { reason: a.reason as Halt['reason'], since: o.at ?? o.now, spent: at !== undefined ? 0 : 1, held: held ? 1 : 0, cycle: 0 }
   if (at !== undefined && !held) r.op = newOp(r, o, { kind: 'resume', after: 'pause', due: at, left: a.left })
   return { r: 'paused', due: held ? null : at ?? null }
 }

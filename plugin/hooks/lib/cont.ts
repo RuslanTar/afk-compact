@@ -21,12 +21,14 @@ import { HOUR_MS, inHour, look, sends, step } from './record'
  * says to act on nothing that waits for approval, to repeat no question and to stop in one line. In
  * live runs a session stopped at an open question though other work was free, asked for a go-ahead
  * on work already ordered, named the open items again, and, when nothing could start, went by the
- * block's rules after this note instead of one line: the text rules out each. `key`, the
- * operation's name, ends it: a later load finds in the transcript whether this one went out.
+ * block's rules after this note instead of one line: the text rules out each. Whether the person
+ * stopped the work is for the model to say, which has their message in view; `wrote`: one came into
+ * the last turn. `key`, the operation's name, ends it: a later load finds in the transcript whether
+ * this one went out.
  */
-export function continueLine(name: string, after?: ContAfter, key?: string): string {
+export function continueLine(name: string, after?: ContAfter, key?: string, wrote = false): string {
   const why = after === 'pause' || after === 'handoff' ? 'automatic work goes on now.' : after === 'native' ? 'automatic work goes on now. Claude Code compacted the session in the middle of your last turn.' : 'the session was compacted at the checkpoint you reached.'
-  return `Note from the user's ${name} plugin: ${why} Continue from Step 1 of the summary, or from the first step that can start; first act on any background result that was only noted. ` +
+  return `Note from the user's ${name} plugin: ${why} If the user's own latest message asked you to stop or to wait, do not go on: say so in one line, without a tool call, and end the turn. ${wrote ? 'The user wrote to you during the last turn: follow that message first. ' : ''}Continue from Step 1 of the summary, or from the first step that can start; first act on any background result that was only noted. ` +
     'An open question or approval blocks only the steps that depend on it: do nothing that waits for the user\'s answer or approval, and do every other step they already asked for; only a gated step needs a new go-ahead. A recorded approval covers only the action and the targets it names: act on it only if both match. ' +
     'If nothing can start, because every step waits for a running job or for the user, this comes before every rule of the resume block: your whole reply is one line of at most 15 words that says which of the two it waits for, such as "Nothing can start: a job is still running." No tool call, no probe, no status, no open question, no other line, no invented work. Never ask the user to write just so that the work goes on.' + (key !== undefined ? ` [${key}]` : '')
 }
@@ -87,9 +89,9 @@ async function falseAlarm(d: Deps, rows: string, since: number): Promise<boolean
   return last !== undefined && last.verdict_source === 'postcompact' && typeof last.verdict === 'string' && isOk(last.verdict as Verdict)
 }
 
-/** A person's message ends the pause with its evidence, and clears the hour's count; the day's resumes still count. */
+/** A person's message ends the pause with its evidence, and clears the hour's count; the day's resumes still count. One the record has not heard of yet is ended too. */
 export async function clearHalt(d: Deps, sid: string): Promise<void> {
-  if (!d.state.halt.active) return
+  if (!d.state.halt.active && d.state.auto.untold.length === 0) return
   const at = Math.round(await d.now())
   await step(d, sid, 'lift', () => ({ at }))
 }
@@ -127,12 +129,13 @@ export async function thrashCheck(d: Deps, sid: string, atTarget: boolean): Prom
 }
 
 async function evidence(d: Deps, sid: string, what: Record<string, number>): Promise<void> {
-  await step(d, sid, 'evidence', () => ({ ...what, gen: d.state.auto.gen, ...noResume(d.state) }))
+  const at = Math.round(await d.now())
+  await step(d, sid, 'evidence', () => ({ ...what, at, gen: d.state.auto.gen, ...noResume(d.state) }))
 }
 
-/** A pause that begins after a turn the person led away from the work has no resume (autorec.pm `pause`: held). */
+/** A pause that begins after a turn the person led away from the work has no resume (autorec.pm `pause`: held). For one inside it the turn's end decides (`done`). */
 function noResume(s: LoadState): { max?: 0 } {
-  return ledAway(s) ? { max: 0 } : {}
+  return ledAway(s) && !s.mainTurnRunning ? { max: 0 } : {}
 }
 
 /** The automatic submits of the last hour, as the record has them; null: not known (record.ts `inHour`), and then the hour is waited for, not called full. */
@@ -241,7 +244,7 @@ async function send(d: Deps, a: Auto, withBlock: boolean): Promise<Sent> {
     return stopped(d, a)
   }
   // A load that did not see the compaction's end cannot say that there was one.
-  let text = continueLine(d.name, a.inline === true || s.auto.lane !== undefined ? a.after : a.after === 'pause' ? 'pause' : 'handoff', a.key)
+  let text = continueLine(d.name, a.inline === true || s.auto.lane !== undefined ? a.after : a.after === 'pause' ? 'pause' : 'handoff', a.key, s.auto.wrote)
   /** Where this continue leaves the pending block (`resume`). */
   let resume = ''
   // Another channel may have taken it meanwhile.

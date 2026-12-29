@@ -982,6 +982,9 @@ async function joins(s: Sim, p: Proc, text: string): Promise<void> {
 }
 const STOP = 'Stop here. Do not continue.'
 const STOPPED = 'Stopped.'
+/** What every continue and resume says for a person who stopped the work, and for one who wrote during the last turn. */
+const ASKED = 'If the user\'s own latest message asked you to stop or to wait, do not go on: say so in one line, without a tool call, and end the turn.'
+const WROTE = 'The user wrote to you during the last turn: follow that message first.'
 
 for (const native of [false, true]) {
   for (const [end, tokens] of [['small', 60000], ['full', 610000]] as const) {
@@ -1018,25 +1021,6 @@ const NO_WORK: [string, string][] = [
   ['waits for the person', 'Checkpoint: clean · Step 1: ask user: push the branch'],
   ['names a push that nobody approved', 'Checkpoint: clean · Step 1: git push origin main'],
   ['has no step', 'Checkpoint: clean · Step 1:'],
-  ['is followed by other words', CLOSING + '\n\nStopped, as you asked.'],
-  ['is followed by other words right away', BLOCK + '\nStopped, as you asked.'],
-  ['is followed by a question', CLOSING + '\n\nShall I go on?'],
-  ['ends on a question', BLOCK + '\nQuestions: Q-1 keep the old key?'],
-  ...['**Stopped as requested.**', '- Stopped as requested.', '* Stopped as requested.', '1. Stopped as requested.', '> Stopped as requested.', '| Stopped as requested. |', '---\nStopped as requested.', '# Stopped', '`Stopped as requested.`', '+1 stopped',
-    'Questions about the rest: none, I stopped.', 'Saved you the trouble: I stopped.'].flatMap(x => ([[`is followed by "${x}"`, CLOSING + '\n\n' + x], [`is followed by "${x}" right away`, CLOSING + '\n' + x]] as [string, string][])),
-  ['is followed by a closing word about a question', CLOSING + '\n\n**Q-1 is withdrawn. Stopped as requested.**'],
-  ['is followed by a list line about a question right away', CLOSING + '\n- Q-1 is withdrawn. Stopped as requested.'],
-  ['is followed by a list line about a job, with none listed', BLOCK + '\nIn flight: nothing listed\n- B-1 is cancelled. Stopped as requested.'],
-  ['is followed by a list line behind a blank one', BLOCK + '\nIn flight (listed 2026-10-21 14:09 +0200):\n- B-1 abc123 \u00b7 agent\n\n- Stopped as requested.'],
-  ['is followed by a line right behind its rows', BLOCK + '\nDirty in /w/repo:\n- src/a.ts: half done\nStopped as requested.'],
-  ['is followed by a file name in a line of its own', BLOCK + '\nDirty in /w/repo:\n- src/a.ts: half done\n\nsrc/a.ts is as you left it. Stopped as requested.'],
-  ['is followed by a list two blank lines below an empty field', BLOCK + '\nQuestions:\n\n\n- Stopped as requested.'],
-  ['is followed by a list behind a rule below an empty field', BLOCK + '\nQuestions:\n---\n- Stopped as requested.'],
-  ['is followed by a list a blank line below a field with a value', BLOCK + '\nSaved: /tmp/x.md\n\n- Stopped as requested.'],
-  ['is followed by a list a blank line below a field that says none', CLOSING + '\n\n- Stopped as requested, Q-1 is withdrawn.'],
-  ['is followed by a paragraph a blank line below an empty field', BLOCK + '\nQuestions:\n\n**Q-1 is withdrawn. Stopped as requested.**'],
-  ['is followed by a second list below the rows of an empty field', BLOCK + '\nSaved:\n\n- /tmp/x.md\n\n- Stopped as requested.'],
-  ['is followed by a list with no field', BLOCK + '\n- src/a.ts: half done'],
 ]
 for (const [what, answer] of NO_WORK) {
   test(`a message joins a nudged turn, whose checkpoint block ${what}: no continue`, async () => {
@@ -1051,22 +1035,20 @@ for (const [what, answer] of NO_WORK) {
 for (const [what, answer] of [
   ['in one line', BLOCK + ' · Dirty in /w/repo: none · In flight: nothing listed · Questions: none'],
   ['with Step 1 on a line of its own', '**Checkpoint:** MID-STEP rebase, remaining two commits\n**Step 1:** `git rebase --continue`'],
-  ['with a list of jobs', BLOCK + '\nIn flight (listed 2026-10-21 14:09 +0200):\n- B-1 abc123 · agent · reads the log · due 14:20\nB-2 abd124 · agent\nSaved: none'],
-  ['with rows, emphasis and rules', '```\n' + BLOCK + '\n**Dirty in /w/repo:**\n\n- `src/a.ts`: half done\n- b.ts: the test\n**In flight** (listed 2026-10-21 14:09 +0200):\n| id | what |\n|---|---|\n| B-1 | agent |\n+2 more: B-4, B-5\n**Saved:** /tmp/x.md\n**Questions:**\n1. Q-1 which header \u00b7 CODES or LIST\n```'],
-  ...['Dockerfile: add node build stage', 'Makefile: the new target', 'My Notes.md: half done', '\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442.md: \u043f\u0435\u0440\u0448\u0438\u0439 \u0440\u043e\u0437\u0434\u0456\u043b', 'src: 12 files, the move', '**LICENSE**'].map(x =>
-    [`with the file "${x}"`, BLOCK + '\nDirty in /w/repo:\n- ' + x + '\n\nIn flight: nothing listed\nSaved: none\nQuestions: none'] as const),
-  ['with rows of any words', BLOCK + '\n\nIn flight:\n* the build of the image\n\t+ its log\n\nSaved:\n1) the draft of the reply\n\u2022 the table\n\nQuestions:\n- \u044f\u043a\u0438\u0439 \u0437\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a'],
-  ['with a blank line between each empty field and its list', '**' + BLOCK + '**\n\n**Dirty in /w/repo:**\n\n- Dockerfile: the build stage\n- src/a.ts: half done\n\n**In flight** (listed 2026-10-21 14:09 +0200):\n\n| id | what |\n|---|---|\n| B-1 | agent |\n\n**Saved:** none\n\n**Questions:**\n\n1. Q-1 which header'],
+  ['with files of odd names and blank lines', BLOCK + '\n\n**Dirty in C:\\work\\repo:**\n\n- Dockerfile: add node build stage\n- документ.md: перший розділ\n\n\n- src: 12 files, the move'],
+  ['with tables, one without outer pipes', '```\n' + BLOCK + '\n**In flight:**\nJob | State\n--- | ---\nB-1 | running\n\n| id | what |\n|---|---|\n| B-2 | agent |\n```'],
+  ['with a closing sentence', BLOCK + '\n\n**Questions:** _none_\n- Stopped as requested.\n\nThe log is clean.'],
   ['after other text', 'Stopped the server first.\n\n- One more note.\n\n' + CLOSING],
 ] as const) {
-  test(`a message joins a nudged turn, which closes on the block ${what}: the work goes on`, async () => {
+  test(`a message joins a nudged turn, which has the block ${what}: the work goes on`, async () => {
     const s = sim()
     const a = await nudged(s)
     await joins(s, a, 'also look at the log')
-    if (a.turn) a.turn.joined = false
+    if (a.turn && !answer.includes(BLOCK)) a.turn.joined = false
     void s.endTurn(a, answer, 60000)
     await works(s, a, HOUR)
     expect([s.conts().length, s.broken]).toEqual([1, []])
+    expect(s.conts()[0]?.text).toContain(WROTE)
   })
 }
 
@@ -1693,7 +1675,7 @@ for (const verb of ['turn', 'done', 'there'] as const) {
 }
 
 for (const reloads of [0, 1, 2]) {
-  test(`"stop" waits behind a running turn, and the plugin reloads ${reloads} times in that one: its turn is the person's, so no continue comes and B sends nothing over it`, async () => {
+  test(`"stop" waits behind a running turn, and the plugin reloads ${reloads} times in that one: ${reloads === 0 ? 'its turn is the person\'s, so no continue comes' : 'whose it is nobody can tell, so one continue comes, and no second one'}`, async () => {
     const s = sim()
     const a = await one(s)
     void s.prompt(a, 'next step please')
@@ -1707,10 +1689,10 @@ for (const reloads of [0, 1, 2]) {
     }
     void s.endTurn(a, 'Done with that step.', 60000)
     await s.settle()
-    expect([a.turn?.text, s.rec().turn?.kind, s.rec().procs.map(x => x.turn)]).toEqual(['stop', 'person', [1]])
+    expect([a.turn?.text, s.rec().turn?.kind]).toEqual(['stop', reloads === 0 ? 'person' : 'other'])
     void s.endTurn(a, 'Stopped.', 410000)
-    await s.advance(24 * HOUR)
-    expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
+    await works(s, a, 24 * HOUR, 0, 410000)
+    expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, reloads === 0 ? 0 : 1, null, []])
   })
 }
 
@@ -1889,28 +1871,135 @@ test('the helper gives no answer at the end of a turn that starts a pause, and "
   expect(wrong).toEqual([])
 })
 
-for (const [what, kind] of [['a question of theirs', 'composer'], ['a background result', 'task-notification']] as const) {
-  for (const reloads of [1, 2]) {
-    test(`${what} and then "stop" wait behind a nudged turn, and the plugin reloads ${reloads} times while the first of them runs: "stop" is still the person's`, async () => {
-      const s = sim()
-      const a = await nudged(s)
-      void s.prompt(a, 'Where are we?', kind)
-      await s.settle()
-      void s.prompt(a, STOP)
-      await s.settle()
-      void s.endTurn(a, 'Done with that step.', 60000)
-      await s.advance(2 * MIN)
-      for (let i = 0; i < reloads; i++) {
-        s.reload(a)
-        await s.advance(MIN)
-      }
-      expect([a.turn?.text, a.queue.map(x => x.theirs)]).toEqual(['Where are we?', [true]])
-      void s.endTurn(a, 'Two of five parts are done.', 60000)
-      await s.settle()
-      expect([a.turn?.text, s.rec().turn?.kind, s.rec().procs.map(x => x.turn)]).toEqual([STOP, 'person', [1]])
-      void s.endTurn(a, 'Stopped.', 410000)
-      await s.advance(24 * HOUR)
-      expect([s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([1, 0, null, []])
-    })
-  }
+test('a person\'s message goes into a turn, a background result waits behind it, and the plugin reloads there: the result\'s turn is not taken for theirs, so its continue comes', async () => {
+  const s = sim()
+  const a = await nudged(s)
+  void s.prompt(a, 'also look at the log', 'composer', false, true)
+  await s.settle()
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  s.reload(a)
+  await s.settle()
+  void s.endTurn(a, 'The log is clean.', 60000)
+  await s.settle()
+  expect([a.turn?.text, s.rec().turn?.kind]).toEqual(['result', 'other'])
+  void s.endTurn(a, 'Noted.', 410000)
+  await s.advance(5000)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+})
+
+// ---- what an automatic prompt says, and what follows its turn
+
+test('every continue and resume says near its start to stop when the person asked for that; one after a message into the last turn says that too', async () => {
+  const s = sim()
+  const a = await nudged(s)
+  await joins(s, a, 'also look at the log')
+  void s.endTurn(a, CLOSING, 610000)
+  await s.advance(5000)
+  expect(s.conts().map(x => [x.text.includes(ASKED), x.text.indexOf(ASKED) < x.text.indexOf('Continue from Step 1'), x.text.includes(WROTE)])).toEqual([[true, true, true]])
+  // The turn after that has no message in it.
+  await own(s, a)
+  await s.advance(HOUR)
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  await calls(s, a, 1)
+  void s.endTurn(a, 'Handled it.', 410000)
+  await s.advance(5000)
+  expect(s.conts().map(x => x.text.includes(WROTE))).toEqual([true, false])
+  const p = sim()
+  await paused(p)
+  await p.advance(20 * MIN)
+  expect([p.conts().map(x => [x.kind, x.text.includes(ASKED), x.text.includes(WROTE)]), p.broken]).toEqual([[['resume', true, false]], []])
+})
+
+for (const [what, n, resumes] of [['no tool call', 0, 0], ['no tool call and has the block', 0, 0], ['one tool call', 1, 1], ['one tool call, before a reload', 1, 1], ['no tool call, takes in a message and has the block', 0, 1]] as const) {
+  test(`a pause begins inside a continue's turn that makes ${what}: ${resumes} resume`, async () => {
+    const s = sim()
+    const a = await one(s)
+    await turn(s, a)
+    await s.advance(5000)
+    expect([a.turn?.own, s.conts().length]).toEqual([true, 1])
+    s.w.setAuto({ ...s.rec(), nonok: 1 })
+    s.w.summaryMode = 'unshaped'
+    if (what.includes('message')) await joins(s, a, 'also look at the log')
+    void s.native(a)
+    await s.settle()
+    s.w.summaryMode = 'ok'
+    await calls(s, a, n)
+    if (what.includes('reload')) s.reload(a)
+    await s.settle()
+    void s.endTurn(a, what.includes('block') ? CLOSING : 'Nothing can start: a job is still running.', 60000)
+    await works(s, a, 24 * HOUR)
+    expect([s.conts().length - 1, s.op(), s.broken]).toEqual([resumes, null, []])
+  })
 }
+
+test('a continue\'s turn with no tool call that has the block, at a full context: nothing follows it', async () => {
+  for (const reload of [false, true]) {
+    const s = sim()
+    const a = await one(s)
+    await turn(s, a)
+    await s.advance(5000)
+    if (reload) s.reload(a)
+    await s.settle()
+    void s.endTurn(a, 'You asked me to stop.\n' + CLOSING, 610000)
+    await s.advance(24 * HOUR)
+    expect([reload, s.compacts.length, s.conts().length, s.op(), s.broken]).toEqual([reload, 1, 1, null, []])
+  }
+})
+
+// ---- a session that was left, and facts told late
+
+test('the person leaves B with /clear at every step of its start, and writes nothing after it: the session they left is not opened, and its pause goes on in A', async () => {
+  const wrong: unknown[] = []
+  for (let n = 0; ; n++) {
+    const s = sim()
+    const a = await paused(s)
+    const b = s.open('B')
+    let ran = 0
+    while (ran < n && (await s.step())) ran++
+    if (ran < n) break
+    s.hold()
+    void s.clear(b, SID_B)
+    await s.advance(1000)
+    s.held.clear()
+    await s.settle()
+    const [rows, stays] = [s.w.rows.length, s.rec().procs.some(x => x.pid === String(b.pid))]
+    await works(s, a, 24 * HOUR)
+    const opened = s.steps.some(x => x.includes(' B open ') && x.includes('acts 1001'))
+    const dropped = s.w.rows.slice(rows).filter(r => String(r.result).startsWith('skipped:') || r.ev === 'skip').length
+    // (Opened there before it was left, the session's work ended with it.)
+    if (stays || (!opened && s.conts().length === 0) || dropped > 1 || s.broken.length > 0) wrong.push([n, stays, opened, s.conts().length, dropped, s.broken])
+  }
+  expect(wrong).toEqual([])
+})
+
+test('the conversation changes and nobody tells the plugin: what waits is tried once, not every minute', async () => {
+  const s = sim()
+  const a = await paused(s)
+  a.sid = SID_B
+  const rows = s.w.rows.length
+  await s.advance(24 * HOUR)
+  expect([s.conts().length, s.w.rows.slice(rows).filter(r => r.ev === 'submit_dropped').length]).toEqual([0, 1])
+})
+
+test('the record hears of a pause only with the message that came after it: the message ends the pause, and the work goes on after its turn', async () => {
+  const s = sim()
+  const a = await one(s)
+  s.w.setAuto({ refills: [{ turns: 1, refilled: 1 }, { turns: 0, refilled: null }] })
+  void s.prompt(a, 'result', 'task-notification')
+  await s.settle()
+  await calls(s, a, 1)
+  s.w.helperDown = true
+  void s.endTurn(a, 'Handled it.', 410000)
+  await s.advance(5000)
+  void s.prompt(a, 'next step please')
+  await s.settle()
+  s.w.helperDown = false
+  await s.advance(2 * MIN)
+  expect([s.rec().halt, s.rec().refills]).toEqual([null, []])
+  await calls(s, a, 1)
+  void s.endTurn(a, CLOSING, 410000)
+  await s.advance(5000)
+  expect([s.conts().length, s.broken]).toEqual([1, []])
+})

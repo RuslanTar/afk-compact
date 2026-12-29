@@ -270,7 +270,7 @@ def walk(w):
         elif verb == "seen":
             o.update(id=i)
         elif verb == "turn":
-            o.update({"calls": 4} if last == "turn" and d.below(2) else {"note": 1} if last == "turn" else {"kind": d.pick(["continue", "handoff", "handoff", "person", "other"]), "why": d.pick([None, "precompact", "idle"]), "turn": "t%d" % n, "led": d.below(4) == 0 and 1 or 0, "queued": n % 5 == 0 and 1 or 0})
+            o.update({"calls": 4} if last == "turn" and d.below(2) else {"note": 1} if last == "turn" else {"kind": d.pick(["continue", "handoff", "handoff", "person", "other"]), "why": d.pick([None, "precompact", "idle"]), "turn": "t%d" % n, "led": d.below(4) == 0 and 1 or 0})
         elif verb == "done":
             o.update(there=is_open, answer=d.below(5) and 1, closes=d.below(2), led=d.below(4) == 0 and 1 or 0, gen=g, left=d.pick([None, "asks-user"]))
         elif verb == "there":
@@ -288,7 +288,7 @@ def walk(w):
         elif verb == "pause":
             o.update(reason=d.pick(["cap", "thrash", "2-nonok"]), gen=g, left=None)
         elif verb == "evidence":
-            o.update(gen=g)
+            o.update(gen=g, at=now - d.pick([0, 0, 500000]))
             o.update(d.pick([{"verdict": 0}, {"verdict": 0}, {"verdict": 1}, {"compacted": 1}, {"target": 1}, {"target": 0}, {"noted": 1}]))
         elif verb == "open":
             o.update(at=now - d.pick([0, 0, 500000]))

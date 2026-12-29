@@ -39,6 +39,8 @@ const QUIET = JSON.stringify({ turn: 0, dialogs: [], draft: 0 } satisfies Open)
 export type AutoState = {
   /** The session id this state is about; undefined between a session's end and the next one's first event. */
   sid: string | undefined
+  /** The id a message was told under between those two: the next conversation's, or still the old one's. */
+  stray: string | undefined
   /** When the session was opened in this load, as first asked. */
   since: number | undefined
   /** Its record is read and its work taken over (`loadAuto`); `loading` is that run. */
@@ -58,14 +60,15 @@ export type AutoState = {
   telling: number
   /**
    * A person's message joined the last main turn (the one before it, when that is a handoff turn of the
-   * plugin's), and it did not close on a checkpoint block that names work: no continue follows it (`stopped`).
+   * plugin's), and it named no work in a checkpoint block: no continue follows it (`stopped`). So it is after a
+   * turn of theirs with no tool call, one they ended with Esc, and a continue's with no tool call.
    * The id of the turn it joined, which this load may hear of before that turn's start.
    */
   led: string | undefined
+  /** One joined it, whatever its end said: the next continue says so (cont.ts `continueLine`). */
+  wrote: boolean
   /** A person's prompt opened the running main turn, and it made no tool call yet: it ends as one that is `led`. */
   bare: boolean
-  /** An earlier load was told of a message into the turn that ran then, or knew of one that still waited behind it: a turn whose prompt this load knows nothing of is that message's. */
-  queued: boolean
   /** The operations given to Claude Code from here: none of them is ever taken back or sent again by this load. */
   handed: Set<string>
   /** Bumped synchronously at every session end, and at every message or Esc of the person's (`Since`). */
@@ -118,8 +121,8 @@ export type AutoState = {
 
 export function newAuto(): AutoState {
   return {
-    sid: undefined, since: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, own: undefined, steps: Promise.resolve(), untold: [], telling: 0, handed: new Set(),
-    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, led: undefined, bare: false, queued: false, told: QUIET, lane: undefined, asks: false, asksHead: false,
+    sid: undefined, stray: undefined, since: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, genAsk: false, own: undefined, steps: Promise.resolve(), untold: [], telling: 0, handed: new Set(),
+    session: 0, person: 0, leaving: undefined, dialogs: new Set(), calls: new Map(), theirs: false, draft: false, restored: new Set(), restoredTurn: false, was: undefined, led: undefined, wrote: false, bare: false, told: QUIET, lane: undefined, asks: false, asksHead: false,
     noted: false, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, block: undefined, local: undefined, wait: undefined,
     tick: 0, notBefore: 0, seenAt: 0, looked: 0,
   }
@@ -156,6 +159,7 @@ export function personActs(s: LoadState, how: 'message' | 'esc', joins?: string)
   const a = s.auto
   if (joins !== undefined) {
     a.led = joins
+    a.wrote = true
     a.was = undefined
   }
   a.person++
@@ -175,6 +179,7 @@ export async function tellPerson(d: Deps, how: 'message' | 'esc', joins = false)
   s.auto.telling++
   try {
     const sid = await d.sessionId()
+    if (s.auto.sid === undefined) s.auto.stray = sid
     const at = Math.round(await d.now())
     // A load that sends nothing by itself tells only a record that is there.
     if (!sends(d) && (await look(d, sid)) === 'missing') return
@@ -251,6 +256,7 @@ export function sessionEnds(s: LoadState): void {
   s.auto.restoredTurn = false
   s.auto.was = undefined
   s.auto.led = undefined
+  s.auto.wrote = false
   s.auto.theirs = false
   s.auto.told = QUIET
   stopWait(s)
@@ -354,8 +360,7 @@ export async function tellOpen(d: Deps, withLeft = false, answered = false): Pro
 /** A main turn starts in the acting process (`turnId`). Not waited for: every later step comes after it. */
 export function tellTurn(d: Deps, sid: string, turnId: string, kind: 'continue' | 'handoff' | 'person' | 'other', why: string | null = null): void {
   if (passive(d.state) || (!sends(d) && d.state.auto.rec.rev === 0)) return
-  const queued = d.state.auto.queued || d.state.queuedKinds.some(x => isHuman(x.kind)) ? 1 : 0
-  void step(d, sid, 'turn', () => ({ kind, why, turn: turnId, led: d.state.auto.led !== undefined ? 1 : 0, queued })).catch(() => undefined)
+  void step(d, sid, 'turn', () => ({ kind, why, turn: turnId, led: d.state.auto.led !== undefined ? 1 : 0 })).catch(() => undefined)
 }
 
 /** What a new load has to know of the running turn: its fourth tool call, a person's first, or that it was told that the work goes on. */
@@ -364,7 +369,7 @@ export function tellOfTurn(d: Deps, what: { calls: 1 | 4 } | { note: 1 }): void 
   if (sid !== undefined && sends(d)) void step(d, sid, 'turn', () => what).catch(() => undefined)
 }
 
-/** The main turn ended (`answer`: by itself; `closes`: on a checkpoint block that names work; `since`: its end): what is open here now, and what it leaves, in one step. */
+/** The main turn ended (`answer`: by itself; `closes`: it named work in a checkpoint block; `since`: its end): what is open here now, and what it leaves, in one step. */
 export async function tellDone(d: Deps, sid: string, since: Since, answer: boolean, handoff: boolean, closes = false): Promise<void> {
   const s = d.state
   const a = s.auto
@@ -525,6 +530,8 @@ async function fire(d: Deps, a: Auto, op: Op | undefined, now: number): Promise<
     return skipRow(d, a, left)
   }
   const r = await sendContinue(d, a)
+  // Not here any more, and nobody told: the next event reads the record of the session that is.
+  if (r === 'stop' && (await d.sessionId()) !== a.sid) return stopWait(s)
   if (r === 'later') await seen(d, a, now)
   else if (s.auto.local?.a.key === a.key) s.auto.local = undefined
 }
@@ -581,12 +588,11 @@ async function opens(d: Deps, sid: string, old: Record<string, unknown> | undefi
   const theirs = a.own === undefined ? there.turn === 1 : a.theirs
   // (A turn that starts here just now is the one of that message.)
   if (s.turnSeq === 0) a.theirs = theirs
-  if ((turn?.led === 1 && turn.kind !== 'handoff') || turn?.queued === 1) a.queued = true
   if (s.turnSeq === 0 && !s.mainTurnRunning && (theirs || turn !== undefined || there.dialogs.includes('main'))) {
     s.mainTurnRunning = true
     a.restoredTurn = true
-    // How many calls it made is known only from the fourth on: else it counts as a short one.
-    if (turn?.kind === 'continue') a.turn = { calls: turn.calls ?? 0 }
+    // How many calls it made is known only from the fourth on: else it counts as a short one, not as one with none.
+    if (turn?.kind === 'continue') a.turn = { calls: turn.calls ?? 1 }
     if (turn?.kind === 'handoff' && a.led === undefined) a.was = turn.why ?? 'idle'
     if (turn?.led === 1) a.led ??= turn.id ?? ''
     if (turn?.kind === 'person' && turn.calls === null) a.bare = true

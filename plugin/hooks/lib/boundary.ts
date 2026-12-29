@@ -115,11 +115,13 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   s.auto.calls.delete('main')
   s.auto.restoredTurn = false
   const since = t.since
-  // A message of the person's joined the turn: what it was promised holds only if it closes on more work by itself.
-  const closes = t.reason === 'answer' && !s.lastTurnAsksUser && !headingAsks(t.answer) && closesOnWork(t.answer)
+  // A continue's turn with no tool call found nothing to do, or was told to stop: no further one, and no resume.
+  const quiet = s.auto.turn?.calls === 0 && s.auto.led === undefined
+  // A message of the person's joined the turn: what it was promised holds only if it names more work by itself.
+  const closes = t.reason === 'answer' && !quiet && namesWork(t.answer)
   // So is a person's own turn that made no tool call, an answer to a question or to "stop": it cut no work off. And one they ended with Esc.
   if (closes) s.auto.led = undefined
-  else if (s.auto.bare || t.reason === 'aborted') s.auto.led = s.turnId ?? ''
+  else if (quiet || s.auto.bare || t.reason === 'aborted') s.auto.led = s.turnId ?? ''
   s.auto.bare = false
   if (s.auto.led !== undefined) s.resumeAfter = false
   const idleCont = s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS
@@ -170,39 +172,18 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
 /** The closing block the nudge asks for says that nothing is left (gsd.pm `_kill` reads it alike). */
 const TASK_DONE = /(?:^|\n)[ \t>*_-]*Checkpoint:[^\n]*?(?:\n[ \t>*_-]*)?\bStep 1:[ \t*_]*none\b[^\w\n]{0,8}task done/
 
-/** The closing block's first line, or two, up to its Step 1; its other fields, on a line of their own or behind a `·`. */
+/** The first line, or two, of the block the nudge asks for, up to its Step 1; and the next field behind that on the same line. */
 const BLOCK_RE = /(?:^|\n)[ \t>*_-]*Checkpoint:[^\n]*?(?:\n[ \t>*_-]*)?\bStep 1:[ \t*_]*([^\n]*)/g
-const FIELD = '(?:(Dirty in)\\b[^\\n:]*|(In flight)[*_]*(?: ?\\([^)\\n]*\\))?|(Saved|Questions))[*_]*:'
-const FIELD_RE = new RegExp('^[ \\t>*_-]*' + FIELD)
-const INLINE_RE = new RegExp('\\s\\u00b7\\s+[*_]*' + FIELD)
-/** A row of a field, by its form alone: a list line, a table line, or the template's own `B-n …` and `+N more: …`. */
-const ROW_RE = /^[ \t>]*(?:(?:[-*+\u2022]|\d{1,3}[.)])[ \t]+\S|\||\+\d|B-\d)/
-/** The field's words for no rows. */
-const NO_ROWS_RE = /^[\s*_`]*(?:none|nothing listed|not listed)\b/i
+const NEXT_FIELD_RE = /\s\u00b7\s+[*_]*(?:Dirty in\b[^\n:]*|In flight[*_]*(?: ?\([^)\n]*\))?|Saved|Questions)[*_]*:/
 
 /**
- * The answer ends on the block the nudge asks for, and its Step 1 is work that can start: not `none`, and
- * held by no form a summary's steps are held by (lane.ts `laneLeft`). Behind Step 1 come its own fields only, each
- * with its rows right below it, or one blank line below when its line ends in the colon; a field that says `none` has none. Blank lines may stand between fields. Any other
- * text, in whatever Markdown, is a word of its own (`Stopped as requested.`), so there is no block.
+ * The answer has that block, and its Step 1 is work that can start: not `none`, and held by no form a
+ * summary's steps are held by (lane.ts `laneLeft`). What stands around the block says nothing here:
+ * whether the person stopped the work is for the model that gets the continue (cont.ts `continueLine`).
  */
-function closesOnWork(answer: string): boolean {
-  const m = [...answer.matchAll(BLOCK_RE)].pop()
-  if (m === undefined) return false
-  /** Whether rows may follow this line: right below its last field (`next`), also behind one blank line when it has no value of its own (`gap`). */
-  const opens = (l: string, first = false): 'next' | 'gap' | undefined => {
-    const f = [...l.matchAll(new RegExp(INLINE_RE, 'g'))].pop() ?? (first ? undefined : FIELD_RE.exec(l))
-    const value = f == null ? 'none' : l.slice(f.index + f[0].length)
-    return NO_ROWS_RE.test(value) ? undefined : /^[\s*_`]*$/.test(value) ? 'gap' : 'next'
-  }
-  let rows = opens(' ' + (m[1] ?? ''), true)
-  for (const l of answer.slice((m.index ?? 0) + m[0].length).split('\n').slice(1)) {
-    if (/^[\s`*_-]*$/.test(l)) rows = rows === 'gap' && l.trim() === '' ? 'next' : undefined
-    else if (FIELD_RE.test(l)) rows = opens(l)
-    else if (rows === undefined || !ROW_RE.test(l)) return false
-    else rows = 'next'
-  }
-  const step = (m[1] ?? '').slice(0, INLINE_RE.exec(' ' + (m[1] ?? ''))?.index).trim()
+function namesWork(answer: string): boolean {
+  const line = ' ' + ([...answer.matchAll(BLOCK_RE)].pop()?.[1] ?? '')
+  const step = line.slice(0, NEXT_FIELD_RE.exec(line)?.index).trim()
   return !/^[\W_]*(?:none\b|$)/i.test(step) && laneLeft(`Status: working\nStep 1: ${step}\nGate: none\n## Next steps\n1. ${step} \u00b7 todo\n`, { nonok: false, driver: false }).free
 }
 

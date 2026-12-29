@@ -12,8 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - A pause after the hourly limit of continues, two failed summaries or a compaction loop now ends by itself after 15 minutes, 1 hour or 4 hours, at most three times in 24 hours in all; it stayed on until your next message.
 - An automatic continue now waits while the prompt box holds text or a question or permission dialog is open, and is dropped once you write, press Esc or leave with `/clear`. With one session open in two places, only the place you used last goes on by itself.
 - Opening the session in a second place while a turn runs in the first, or while a menu there holds a handoff prompt, now leaves that turn and its continue there.
-- A message you type into a running turn now decides whether the work goes on: a continue follows only when that turn closes on the checkpoint block, with nothing after it and a step that can start. A plugin reload does not change that.
-- No automatic continue follows a turn that your prompt started and that made no tool call, such as an answer to "stop", unless it closes on that checkpoint block.
+- A message you type into a running turn now decides whether the work goes on: a continue follows only when that turn's answer has the checkpoint block with a step that can start.
+- No automatic continue follows a turn that your prompt started and that made no tool call, such as an answer to "stop", unless its answer has that checkpoint block.
+- Every automatic continue now tells the model to stop in one line if your latest message asked it to stop or to wait, and to follow your message first if you wrote during the last turn.
+- An automatic continue whose turn made no tool call is followed by no other one, and by no automatic resume after a pause that began in that turn.
 - A waiting continue or pause now outlasts a plugin reload, and the continue after a planned compaction also comes when the plugin reloads or Claude Code ends during it.
 - No automatic continue or handoff prompt is sent twice. When it is unclear whether one went in, the work waits for you or for the end of that Claude Code process.
 - Compaction summaries now ask what each open step waits for: a job, you, or nothing (`waits: none`). A question to you no longer stops the other steps.

@@ -929,7 +929,7 @@ for (const [open, who, sent] of [[{ turn: 1, dialogs: [] }, HERE, 0], [{ turn: 0
     const w = pausedBefore(new World().install(on))
     w.agents = [{ id: 'ag1', status: 'running' }]
     const actor = { load: 'another-load', pid: who.pid, start: who.start, born: 0 }
-    w.setAuto({ actor, procs: [{ ...actor, at: T0, opened: 1, turn: 0, dialogs: [...open.dialogs], draft: 0 }], turn: open.turn ? { kind: 'other', why: null, calls: null, note: 0, id: null, led: 0, queued: 0 } : null })
+    w.setAuto({ actor, procs: [{ ...actor, at: T0, opened: 1, turn: 0, dialogs: [...open.dialogs], draft: 0 }], turn: open.turn ? { kind: 'other', why: null, calls: null, note: 0, id: null, led: 0 } : null })
     await w.start($)
     await w.advance(50 * MIN)
     expect(conts(w).length).toBe(sent)

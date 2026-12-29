@@ -17,9 +17,9 @@ export const PUBLISHED = HOME + '/.claude/handoffs/r/LAB-42/2026-10-21_14-09-00_
 export const RECEIPT = 'Wrote handoff to: ' + PUBLISHED
 /** What the nudge asks a turn to close on, with work left. */
 export const BLOCK = 'Checkpoint: clean · Step 1: run `bin/test`'
-/** Its other fields; and whether an answer ends on that block, with nothing or just these behind it. */
+/** Its other fields; and whether an answer has that block, whatever stands behind it. */
 export const FIELDS = '\nDirty in /w/repo: none\nIn flight: nothing listed\nSaved: none\nQuestions: none'
-export const onBlock = (answer: string): boolean => answer.endsWith(BLOCK) || answer.endsWith(BLOCK + FIELDS)
+export const onBlock = (answer: string): boolean => answer.includes(BLOCK)
 export const WORK = 'Status: working\nStep 1: `bin/test`\nGate: none\n## Next steps\n1. run `bin/test` · todo\n'
 
 type E = Record<string, unknown>
@@ -41,7 +41,7 @@ export type Load = {
   /** The sessions it opened in the record: from the answer it knows what an earlier load had open there. */
   opened: Set<string>
 }
-/** `at`: its place among the events; `begun`: the plugin was told of its start; `started`: its hooks are done; `theirs`: a person's prompt opened it or went into it; `joined`: a message of theirs came while it ran; `bare`: a person's prompt opened it, and it made no tool call yet (that the plugin here knows of); `unheard`: a reload came before the record had it; `cut`: the record was cut while it ran. */
+/** `at`: its place among the events; `begun`: the plugin was told of its start; `started`: its hooks are done; `theirs`: a person's prompt opened it or went into it; `joined`: a message of theirs came while it ran; `bare`: a person's prompt or a continue opened it, and it made no tool call yet (that the plugin here knows of); `unheard`: a reload came before the record had it; `cut`: the record was cut while it ran. */
 type Turn = { id: string; at: number; text: string; own: boolean; begun: boolean; started: boolean; theirs: boolean; joined?: boolean; bare: boolean; unheard?: boolean; cut?: boolean }
 /** One Claude Code process: its session, its prompt box, its turn. */
 export type Proc = {
@@ -69,7 +69,7 @@ export type Proc = {
   tokens: number
   turn: Turn | undefined
   /** Prompts that wait for the running turn's end. */
-  queue: { text: string; own: boolean; theirs: boolean; started: () => void; act?: Act | undefined }[]
+  queue: { text: string; own: boolean; theirs: boolean; started: () => void }[]
   /** Agents with an open permission dialog: what answers it. */
   dialogs: Map<string, () => void>
   agents: Set<string>
@@ -83,7 +83,7 @@ export type Proc = {
   wrote: boolean
   /** The main turn's tool calls: Claude Code ends no turn (but with Esc) before their hooks are done. */
   tools: Promise<unknown>
-  /** A message joined the last turn, or it was a person's with no tool call, or Esc ended it (but for a handoff turn of the plugin's after it), and it did not close on a checkpoint with work: none follows. */
+  /** The plugin here knows that no continue follows the last turn (but for a handoff turn of its own after it): a message joined it, or it was a person's with no tool call, or Esc ended it, and it had no checkpoint with work; or a continue opened it and it made no tool call. */
   led: boolean
   /** After a reload the plugin here takes the running turn for one that the person led: the record had not heard of that one's end. */
   taken?: boolean
@@ -119,7 +119,7 @@ export class Sim {
   owed = new Map<string, { nonce: string; rows: number }>()
   /** The texts of a person's prompts that the plugin where they wait was told of: it knows their turns by them. */
   private typed = new Set<string>()
-  /** The operations that came of a turn the person led away from the work (`Proc.led`). */
+  /** The operations that came of a turn that none follows (`Proc.led`). */
   private against = new Set<string>()
   /** When an operation last asked for its place. */
   private reserved = new Map<string, number>()
@@ -371,7 +371,7 @@ export class Sim {
       const held = this.sends.find(x => x.at === Infinity && x.p.alive && x.sid === a.sid && !this.taken(x))
       if (held) this.fail(`${what} while ${held.p.name} still held ${held.id}`)
       for (const x of a.over) this.fail(`${what} over ${x}`)
-      if (this.against.has(a.id) && (a.kind === 'continue' || a.kind === 'resume')) this.fail(what + ' though the person led the turn before it, which did not close on a checkpoint')
+      if (this.against.has(a.id) && (a.kind === 'continue' || a.kind === 'resume')) this.fail(what + ' though none follows the turn before it')
       this.sends.push(send)
       const same = this.sends.filter(x => x.sid === a.sid && x.kind !== 'handoff')
       const max = (this.options.max_auto_continues_per_hour as number | undefined) ?? 6
@@ -498,15 +498,15 @@ export class Sim {
   }
 
   /** A prompt enters: its turn starts now, or after the running one. */
-  private enter(p: Proc, text: string, own: boolean, theirs = false, act?: Act): Promise<void> {
+  private enter(p: Proc, text: string, own: boolean, theirs = false): Promise<void> {
     return new Promise(started => {
-      if (p.turn) p.queue.push({ text, own, theirs, started, act })
+      if (p.turn) p.queue.push({ text, own, theirs, started })
       else this.begin(p, text, own, started, theirs)
     })
   }
 
   private begin(p: Proc, text: string, own: boolean, started: () => void, theirs = false): void {
-    const turn: Turn = { id: 't' + String(++this.turns), at: this.seq, text, own, begun: false, started: false, theirs, bare: !own && this.typed.has(text) }
+    const turn: Turn = { id: 't' + String(++this.turns), at: this.seq, text, own, begun: false, started: false, theirs, bare: own ? text.includes('Continue from Step 1') : this.typed.has(text) }
     p.turn = turn
     void this.inLine(p, async () => {
       if (!p.alive || p.turn !== turn) return started()
@@ -555,13 +555,12 @@ export class Sim {
     if (p.turn) p.turn.joined = p.turn.joined === true && mine && this.acts.some(x => x.p === p && x.how === 'message' && x.seq > (p.turn?.at ?? 0) && x.told !== undefined)
     // Nor that a turn of theirs, or one that a message joined, has ended, when the helper gave no answer to that: the one that ends next is taken for it.
     p.taken = mine && p.deaf.size > 0 && (rec.turn?.led === 1 || (rec.turn?.kind === 'person' && rec.turn.calls === null))
-    // Nor of that turn, or of the prompts behind it, what the record has not: a person's turn, a message into it.
+    // Nor whether that turn made a tool call, but for a person's that the record has; nor whose the prompts behind it are.
     if (p.turn) p.turn.bare &&= mine && rec.turn?.kind === 'person'
     p.turnStart = this.seq
     for (const x of p.queue) {
-      // (The record hears of one with the message itself, or when the turn it waits behind starts.)
-      x.theirs &&= mine && x.act?.told !== undefined && (rec.turn?.led === 1 || rec.turn?.id === p.turn?.id)
-      if (!x.theirs) this.typed.delete(x.text)
+      x.theirs = false
+      this.typed.delete(x.text)
     }
     for (const x of p.dialogs.keys()) if (!told.some(y => y.dialogs.includes(x))) p.unseen.add(x)
     // A turn that the record does not have as a person's is one of nobody's for the new load.
@@ -609,10 +608,8 @@ export class Sim {
   async prompt(p: Proc, text: string, kind = 'composer', dropped = false, joins = false): Promise<void> {
     // Sent in the moment a conversation is left (or right before), it is told under the old one's id, but its turn runs in the next.
     const { sid, leaving } = p
-    let act: Act | undefined
     if (kind === 'composer') {
       this.act(p, 'message')
-      act = this.acts[this.acts.length - 1]
       p.draft = ''
       this.typed.add(text)
     }
@@ -622,7 +619,7 @@ export class Sim {
     const r = await this.raise(p, 'prompt.submit', { text, origin: { kind }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => (dropped ? { drop: 'refused' } : e))
     if (kind === 'composer' && r.drop === undefined && into && into === p.turn) into.theirs = true
     if (joins && into && into === p.turn) return
-    if (r.drop === undefined && p.alive) await this.enter(p, text, false, kind === 'composer' && !leaving && !p.leaving && p.sid === sid, act)
+    if (r.drop === undefined && p.alive) await this.enter(p, text, false, kind === 'composer' && !leaving && !p.leaving && p.sid === sid)
   }
 
   /** The running turn ends; what waited behind it starts next. */
@@ -633,7 +630,7 @@ export class Sim {
     p.tokens = tokens
     p.turn = undefined
     p.wrote = turn.own && !turn.text.includes('Continue from Step 1')
-    const led = (turn.joined === true || turn.bare || reason === 'aborted' || p.led) && !(reason === 'answer' && onBlock(answer))
+    const led = (turn.joined === true || turn.bare || reason === 'aborted' || p.led) && !(reason === 'answer' && onBlock(answer) && !(turn.own && turn.bare && turn.joined !== true))
     const next = p.queue.shift()
     const { tools } = p
     const over = this.inLine(p, async () => {

@@ -25,13 +25,12 @@ package autorec;
 #             not send. left: why it would send nothing. retry: a continue that did not get through,
 #             asked once more. of: the id of the try before this one. early: it stands in for work a
 #             reload might lose, and gives way to the load's own next step. asks: the turn before it asked the person
-#   turn      {kind, why, calls, note, id, led, queued} of the acting process's running turn: kind continue, handoff (why:
+#   turn      {kind, why, calls, note, id, led} of the acting process's running turn: kind continue, handoff (why:
 #             its reason), person or other; calls: 4 once it made that many tool calls, 1 once a person's
 #             made its first, else null; note:
 #             it was told that the plugin goes on with the work; id: Claude Code's name of it; led: a person's
 #             message joined it, or the turn that this handoff turn follows, or their Esc ended it, so the work goes on after it only
-#             if it closes on the checkpoint block; queued: a prompt of theirs still waited behind it when it began, so a
-#             load that comes meanwhile knows whose the next turn is
+#             if it names work in a checkpoint block
 #   halt      the pause: {reason, since, spent, held, cycle}. spent: the day's resumes are used up;
 #             held: nothing resumes it (a person stopped that, or led the turn before it and no background result was noted since; or automatic submits are off); cycle: its last cycle's handoff turn has run
 #   nonok, refills    the evidence for the next pause
@@ -272,7 +271,7 @@ sub apply {
             $r->{turn}{note} = 1 if $o->{note};
             return { r => 'ok' };
         }
-        $r->{turn} = { kind => $o->{kind}, why => $o->{why}, calls => undef, note => 0, id => $o->{turn}, led => $o->{led} ? 1 : 0, queued => $o->{queued} ? 1 : 0 };
+        $r->{turn} = { kind => $o->{kind}, why => $o->{why}, calls => undef, note => 0, id => $o->{turn}, led => $o->{led} ? 1 : 0 };
         $r->{refills}[-1]{turns}++ if @{ $r->{refills} } && !defined $r->{refills}[-1]{refilled};
         # A waiting continue gives way to any turn that is no automatic one's; a pause's end waits for its end.
         if ($op && $o->{kind} =~ /\A(?:person|other)\z/ && $op->{state} ne 'sending') {
@@ -471,7 +470,7 @@ sub interrupt {
 }
 
 # A main turn runs in the acting process, whatever the record knew of it.
-sub runs { my ($r) = @_; return $r->{turn} //= { kind => 'other', why => undef, calls => undef, note => 0, id => undef, led => 0, queued => 0 } }
+sub runs { my ($r) = @_; return $r->{turn} //= { kind => 'other', why => undef, calls => undef, note => 0, id => undef, led => 0 } }
 
 # A load begins. A process that said so before had its plugin reloaded: it is told what is open there. Any
 # other one is where the person opened the session: it acts from now on, and what waits goes along; but while a
@@ -616,7 +615,8 @@ sub pause {
     # So it is where this load sends nothing by itself (max 0).
     my $held = $o->{max} <= 0 || (defined $a->{gen} && $a->{gen} != $r->{gen}) ? 1 : 0;
     my $due = due($r, $o->{now}, $o->{max});
-    $r->{halt} = { reason => $a->{reason}, since => $o->{now}, spent => defined $due ? 0 : 1, held => $held, cycle => 0 };
+    # (`at`: when the evidence for it came, which may be told late.)
+    $r->{halt} = { reason => $a->{reason}, since => $o->{at} // $o->{now}, spent => defined $due ? 0 : 1, held => $held, cycle => 0 };
     $r->{op} = newop($r, $o, kind => 'resume', after => 'pause', due => $due, left => $a->{left}) if defined $due && !$held;
     return { r => 'paused', due => $held ? undef : $due };
 }
