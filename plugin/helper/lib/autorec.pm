@@ -32,7 +32,7 @@ package autorec;
 #             message joined it, or the turn that this handoff turn follows, so the work goes on after it only
 #             if it closes on the checkpoint block
 #   halt      the pause: {reason, since, spent, held, cycle}. spent: the day's resumes are used up;
-#             held: nothing resumes it (a person stopped that, or automatic submits are off); cycle: its last cycle's handoff turn has run
+#             held: nothing resumes it (a person stopped that, or led the turn before it and no background result was noted since; or automatic submits are off); cycle: its last cycle's handoff turn has run
 #   nonok, refills    the evidence for the next pause
 #   noted     when a background result came that a handoff turn only noted, until a turn has acted on it.
 #             With nothing under way for it a continue is made, unless a person acted since (`owed`).
@@ -374,7 +374,15 @@ sub apply {
     }
     if ($verb eq 'evidence') {
         my $f = $r->{refills};
-        $r->{noted} = $now if $o->{noted} && !$r->{noted};
+        if ($o->{noted}) {
+            $r->{noted} = $now unless $r->{noted};
+            my $h = $r->{halt};
+            if ($h && $h->{held} && !$h->{spent} && !$r->{op} && $h->{since} > $r->{acted} && $o->{max} > 0) {
+                # The pause had no resume since the person led the turn before it, but this is work all the same.
+                $h->{held} = 0;
+                $r->{op} = newop($r, $o, kind => 'resume', after => 'pause', due => due($r, $now, $o->{max}));
+            }
+        }
         if (defined $o->{verdict}) {
             $r->{nonok} = $o->{verdict} ? 0 : $r->{nonok} + 1;
             return pause($r, { reason => '2-nonok', gen => $o->{gen} }, $o) if $r->{nonok} >= 2;
@@ -458,7 +466,7 @@ sub runs { my ($r) = @_; return $r->{turn} //= { kind => 'other', why => undef, 
 
 # A load begins. A process that said so before had its plugin reloaded: it is told what is open there. Any
 # other one is where the person opened the session: it acts from now on, and what waits goes along; but while a
-# turn runs in the process that acts, that one goes on acting, until the person does something here.
+# turn runs in the process that acts, or a handoff prompt waits there, that one goes on acting, until the person does something here.
 sub opened {
     my ($r, $o, $me, $p, $mine) = @_;
     my $now = $o->{now};
@@ -479,7 +487,8 @@ sub opened {
     # Told late, after what the person did in the process that acts.
     return { r => 'other' } if $late;
     my $lives = $r->{actor} && !$mine && $o->{alive}->($r->{actor}) ? 1 : 0;
-    return { r => 'other' } if $lives && $r->{turn};
+    # A handoff prompt that Claude Code still holds there (a menu is open) is the turn that comes next.
+    return { r => 'other' } if $lives && ($r->{turn} || grep { $_->{open} && $_->{kind} eq 'handoff' && $_->{by}{load} ne '' && same($_->{by}, $r->{actor}) } @{ $r->{sends} });
     takes($r, $me, 0) unless $mine;
     my %more = recover($r, $o);
     my $op = $r->{op};

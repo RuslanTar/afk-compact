@@ -1164,11 +1164,16 @@ test('a message joins a nudged turn of a full hour, which ends on "Stopped.": th
   expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
 })
 
-/** A's idle handoff turn runs after a turn that `first` made. */
-async function idles(s: Sim, first: (a: Proc) => Promise<void>): Promise<Proc> {
+/** The session's idle time brings a handoff turn. */
+function idleTurns(s: Sim): void {
   s.options = { ...CODE, idle_handoff_turn: 'true', idle_compact: 'false' }
   s.settings = { idleCompaction: false }
   s.w.rateLimits = [{ kind: 'five_hour', percentUsed: 12 }, { kind: 'seven_day', percentUsed: 30 }]
+}
+
+/** A's idle handoff turn runs after a turn that `first` made. */
+async function idles(s: Sim, first: (a: Proc) => Promise<void>): Promise<Proc> {
+  idleTurns(s)
   const a = await one(s)
   await first(a)
   await s.advance(49 * MIN + 1000)
@@ -1731,4 +1736,74 @@ test('the plugin reloads in a person\'s turn after its first tool call: the cont
   void s.endTurn(a, 'Done with that step.', 410000)
   await s.advance(5000)
   expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
+})
+
+test('a question joins a nudged turn of a full hour, and a background result comes into the handoff turn after it: the pause resumes at its time and acts on it, once', async () => {
+  const s = sim({})
+  s.w.setAuto({ sends: sent(6) })
+  const a = await nudged(s)
+  void s.prompt(a, 'Where are we?', 'composer', false, true)
+  await s.settle()
+  void s.endTurn(a, 'Two of five parts are done.', 610000)
+  await s.advance(5000)
+  expect([a.turn?.own, s.rec().turn?.kind, s.rec().halt?.held, s.op()]).toEqual([true, 'handoff', 1, null])
+  void s.prompt(a, 'result', 'task-notification', false, true)
+  await s.settle()
+  const t0 = s.t
+  void s.endTurn(a, RECEIPT, 610000)
+  await works(s, a, 25 * HOUR)
+  expect([s.rec().noted, s.rec().halt, s.conts().filter(x => x.id !== '').map(x => x.kind), s.broken]).toEqual([0, null, ['resume'], []])
+  expect((s.conts()[0]?.at ?? 0) - t0 >= 15 * MIN).toBe(true)
+})
+
+for (const what of ['compaction', 'idle'] as const) {
+  test(`the session is opened in B while a menu in A holds the handoff prompt (${what}): A goes on acting, and one continue comes there`, async () => {
+    const s = sim({})
+    if (what === 'idle') idleTurns(s)
+    const a = await one(s)
+    await turn(s, a, what === 'idle' ? 260000 : 60000)
+    if (what === 'compaction') {
+      void s.prompt(a, 'next step please')
+      await s.settle()
+      await calls(s, a, 1)
+    }
+    s.menu(a)
+    if (what === 'compaction') void s.endTurn(a, 'Done with that step.', 410000)
+    await s.advance(what === 'idle' ? 49 * MIN + 1000 : 5000)
+    expect(s.sends.map(x => [x.kind, x.at])).toEqual([['handoff', Infinity]])
+    s.open('B')
+    await s.advance(MIN)
+    a.menu?.close()
+    await s.settle()
+    expect([a.turn?.own, s.rec().turn?.kind]).toEqual([true, 'handoff'])
+    if (what === 'idle') {
+      void s.prompt(a, 'result', 'task-notification', false, true)
+      await s.settle()
+    }
+    void s.endTurn(a, RECEIPT)
+    await works(s, a, 24 * HOUR)
+    expect([s.compacts.length, s.conts().map(x => x.p.name), s.broken]).toEqual([what === 'idle' ? 0 : 1, ['A'], []])
+  })
+}
+
+test('the session is opened in B while a menu in A holds the handoff prompt, and A is then gone, or the person writes in B: the session goes on there', async () => {
+  for (const gone of [true, false]) {
+    const s = sim({})
+    const a = await one(s)
+    void s.prompt(a, 'next step please')
+    await s.settle()
+    await calls(s, a, 1)
+    s.menu(a)
+    void s.endTurn(a, 'Done with that step.', 410000)
+    await s.advance(5000)
+    const b = s.open('B')
+    await s.advance(MIN)
+    if (gone) s.kill(a)
+    await turn(s, b, 410000)
+    if (!gone) a.menu?.close()
+    await s.advance(5000)
+    if (b.turn) void s.endTurn(b, RECEIPT)
+    await works(s, b, HOUR)
+    expect([gone, s.rec().actor?.pid, s.conts().map(x => x.p.name), s.broken]).toEqual([gone, String(b.pid), ['B'], []])
+  }
 })

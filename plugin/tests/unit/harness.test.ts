@@ -1040,7 +1040,14 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
       r.halt.cycle = 1
       return { r: 'ok' }
     case 'evidence': {
-      if (o.noted && !r.noted) r.noted = now
+      if (o.noted) {
+        r.noted ||= now
+        const h = r.halt
+        if (h?.held && !h.spent && !r.op && h.since > r.acted && o.max > 0) {
+          h.held = 0
+          r.op = newOp(r, o, { kind: 'resume', after: 'pause', due: due(r, now, o.max) ?? now })
+        }
+      }
       if (o.verdict !== undefined) {
         r.nonok = o.verdict ? 0 : r.nonok + 1
         if (r.nonok >= 2) return pause(r, { reason: '2-nonok', gen: o.gen }, o)
@@ -1129,7 +1136,8 @@ function opened(r: Rec, o: AutoEnv, me: Who, p: Seat, mine: boolean): Answer {
   used(p, o.at ?? 0)
   if (past) return { r: 'other' }
   const lives = !mine && r.actor !== null && o.alive(r.actor)
-  if (lives && r.turn) return { r: 'other' }
+  const { actor } = r
+  if (lives && (r.turn || r.sends.some(x => x.open === 1 && x.kind === 'handoff' && x.by !== undefined && x.by.load !== '' && actor !== null && same(x.by, actor)))) return { r: 'other' }
   if (!mine) takes(r, me, false)
   const more = recover(r, o)
   const op = r.op
