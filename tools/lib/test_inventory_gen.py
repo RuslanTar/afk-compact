@@ -929,7 +929,7 @@ class Planted(unittest.TestCase):
         self.fails(r"^JSON CLI DIFFERS project plugin/helper/lib/skills/project_cmd\.pm:\d+: cli\.json lists key decl\.valid, "
                    r"the printed value has no such key$",
                    r"^JSON CLI DIFFERS project \S+: the printed value has key decl\.ok, cli\.json does not list it$",
-                   r"^JSON CLI DIFFERS checkpoint plugin/helper/lib/checkpoint\.pm:97: cli\.json lists key measured_block, ")
+                   r"^JSON CLI DIFFERS checkpoint plugin/helper/lib/checkpoint\.pm:98: cli\.json lists key measured_block, ")
 
 
     # ---- other spellings of each list's class get a row (or an UNLISTED line)

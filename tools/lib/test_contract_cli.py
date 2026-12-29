@@ -1194,8 +1194,8 @@ class FollowedValuesAndReplies(unittest.TestCase):
                   "$_[0] =~ /^[0-9a-f]{8}$/ && $_[0] ne '00000000' ? 1 : 0 }")
         self.fails(r"^FORM dispatch --nonce: the validator nonce::valid \(plugin/helper/lib/nonce\.pm:\d+\) checks more than one regex")
         self.fresh()
-        self.edit("plugin/helper/lib/dispatch.pm", "our %TAGS = map { $_ => 1 } qw(midturn auto chain measured handoff queue);",
-                  "our %TAGS = map { $_ => 1 } qw(midturn auto chain measured handoff queue);\n$CHANNELS{extra} = 1;")
+        self.edit("plugin/helper/lib/dispatch.pm", "our %TAGS = map { $_ => 1 } qw(midturn auto chain measured handoff queue native native-plus);",
+                  "our %TAGS = map { $_ => 1 } qw(midturn auto chain measured handoff queue native native-plus);\n$CHANNELS{extra} = 1;")
         self.fails(r"^FORM dispatch --channel: %CHANNELS \(plugin/helper/lib/dispatch\.pm:\d+\) is changed after its definition")
 
     def test_reply_formats(self):
@@ -1473,7 +1473,7 @@ class NestedKeysAndDialect(unittest.TestCase):
         self.contract(lambda d: self.rep(d, "begin", 1)["enums"]["ownership.repin.result"]["values"].append("maybe"))
         self.fails(r"^BAD begin reply #1: enums ownership\.repin\.result value 'maybe' is on none of its values_src lines")
         self.fresh()
-        self.edit("plugin/helper/cmd/hook.pl", "additionalContext => $block)", "additional_context => $block)")
+        self.edit("plugin/helper/cmd/hook.pl", "additionalContext => $_[0])", "additional_context => $_[0])")
         self.fails(r"^JSON KEY MISSING hook reply #2: the jsonc::obj literal at plugin/helper/cmd/hook\.pl:\d+ prints "
                    r"hookSpecificOutput\.additional_context")
 
@@ -1734,8 +1734,8 @@ class OrderFromCaseRegexes(unittest.TestCase):
 
     def test_reversed_case_regex_fails(self):
         self.edit("tests/helper/cases/core/AT-M3-15/case.json",
-                  '"^VERDICT unshaped marker_line=- sentinel_from_end=-\\\\nSaved copy: .*/compact/2026-10-21_14-05-12_${SID8}_c1-1a2b3c\\\\.md\\\\n$"',
-                  '"^Saved copy: .*/compact/2026-10-21_14-05-12_${SID8}_c1-1a2b3c\\\\.md\\\\nVERDICT unshaped marker_line=- sentinel_from_end=-\\\\n$"')
+                  '"^VERDICT unshaped marker_line=- sentinel_from_end=-\\\\nSaved copy: .*/compact/2026-10-21_14-05-12_${SID8}_c1-1a2b3c\\\\.md\\\\nSummary text: not saved; transcript .+\\\\n$"',
+                  '"^Saved copy: .*/compact/2026-10-21_14-05-12_${SID8}_c1-1a2b3c\\\\.md\\\\nVERDICT unshaped marker_line=- sentinel_from_end=-\\\\nSummary text: not saved; transcript .+\\\\n$"')
         self.fails(r"^ORDER CASE save-copy: tests/helper/cases/core/AT-M3-15/case\.json \(exit 0\) asserts \(stdout_re\) "
                    r"'VERDICT unshaped marker_line=- sentinel_from_end=-' after '\^Saved copy: ")
         self.fresh()
@@ -1845,13 +1845,13 @@ class Merge0111Rules(unittest.TestCase):
         self.fails(r"^EXIT[^\n]*cache[^\n]*64")
 
     def test_constraint_after_a_returning_block(self):
-        # measure's `die "usage: --copy, --brief and --all need --compact"` follows `if ($opt->{compact}) { ...
+        # measure's `die "usage: --copy, --brief, --facts and --all need --compact"` follows `if ($opt->{compact}) { ...
         # return 0; }`: it runs only without --compact, so the needs rules hold; without the return
         # the die would refuse --compact --copy too (`0;` keeps the line numbers)
         self.edit("plugin/helper/cmd/measure.pl",
-                  "        return 0;\n    }\n    die \"usage: --copy, --brief and --all need --compact\\n\"",
-                  "        0;\n    }\n    die \"usage: --copy, --brief and --all need --compact\\n\"")
-        self.fails(r"^CONSTRAINT measure constraint #2: with --compact, --copy given the source refuses argv, the rule "
+                  "        return 0;\n    }\n    die \"usage: --copy, --brief, --facts and --all need --compact\\n\"",
+                  "        0;\n    }\n    die \"usage: --copy, --brief, --facts and --all need --compact\\n\"")
+        self.fails(r"^CONSTRAINT measure constraint #3: with --compact, --copy given the source refuses argv, the rule "
                    r"needs says it takes")
 
     def test_refusal_cited_by_a_constraint(self):
@@ -2265,7 +2265,7 @@ class AnchoredFixedShapes(unittest.TestCase):
         self.fails(r"^HOLE SHAPE evidence reply #1: the print at plugin/helper/lib/skills/evidence_cmd\.pm:79 cuts a value to "
                    r"8 characters at plugin/helper/lib/skills/evidence_cmd\.pm:80 ")
         self.fresh()
-        self.contract(lambda d: self.reply(d, "evidence", ev + ":95").update(
+        self.contract(lambda d: self.reply(d, "evidence", ev + ":97").update(
             pattern="^Ref-only: .+ \u2014 [0-9]+ B, sha256 [0-9a-f]{0,8}$"))
         self.fails(r"^HOLE SHAPE evidence reply #4 hole 2: the line 'Ref-only: ab \u2014 12 B, sha256 e3b0c44' \(the reject "
                    r"'e3b0c44' at the hole\) matches a pattern of the reply")
