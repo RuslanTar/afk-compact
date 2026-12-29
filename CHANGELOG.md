@@ -6,9 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-29
+
+afk-compact 0.1.26 lets a session go on by itself after a planned compaction or a pause; until now it stopped until you wrote something. An experimental setting, off by default, keeps Claude Code's own form for compaction summaries. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
+
 ### Added
 
-- A new setting, `summary_form`. With `native` the plugin adds nothing to any compaction request, so the summary is Claude Code's own, and the model then gets a short note of measured facts or none. The default, `handoff`, works as before.
+- A new experimental setting, `summary_form`. With `native` the plugin adds nothing to any compaction request, so the summary is Claude Code's own, and the model then gets a short note of measured facts or none. The default, `handoff`, works as before.
 - `summary_form` also takes `native-plus`: as `native`, plus one short instruction to write every section in full and keep decisions and your rules with their reasons. Beside a note after `/compact` it is left out. Without the plugin's module a subagent can get it too.
 - With `summary_form: native` or `native-plus` the plugin saves no summary text, only a pointer: time, trigger, length, checksum and the path of Claude Code's transcript. When Claude Code deletes that transcript, the summary is gone.
 
@@ -792,7 +796,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.25...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.26...HEAD
+[0.1.26]: https://github.com/RuslanTar/afk-compact/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/RuslanTar/afk-compact/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/RuslanTar/afk-compact/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/RuslanTar/afk-compact/compare/v0.1.22...v0.1.23
