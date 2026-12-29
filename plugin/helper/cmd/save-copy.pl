@@ -36,7 +36,8 @@ sub run {
         my $sd = rc::sid_dir();
         my $f = defined $sd && defined $nonce ? "$sd/pending/" . substr($nonce, 0, 6) . '.post' : undef;
         my $m = defined $f ? eval { jsonc::decode(util::read_file("$f.json") // '') } : undef;
-        if (!(ref $m eq 'HASH' && $m->{native} && ($m->{nonce} // '') eq $nonce && -f "$f.md")) { args::out('REFUSED: no-stash'); return 3 }
+        my $have = ref $m eq 'HASH' && $m->{native} && ($m->{nonce} // '') eq $nonce && -f "$f.md";
+        if (!$have) { args::out('REFUSED: no-stash'); return 3 }
         $opt->{from} = "$f.md";
     }
     my $text = util::read_file($opt->{from});
