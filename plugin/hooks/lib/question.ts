@@ -49,24 +49,51 @@ export function asksLine(line: string): boolean {
 
 const OPTION_RE = /^(?:[-*+•]|\(?(?:\d{1,2}|[A-Za-z])[.)]|option\s+(?:\d{1,2}|[A-Za-z])[.):])\s/i
 const HEADING_RE = /^#{1,6}\s/
+/** Emphasised words to choose from in one line (`**Yes** or **No**`, `Reply `yes` / `no``). */
+const CHOICE_RE = /(\*{1,3}|`)[^*`]+\1,?\s*(?:or|\/|\|)\s*(\*{1,3}|`)[^*`]+\2/i
+/** A label with a colon (`**A:** Yes`), or a line that opens with emphasis (`**Yes**, push it`). */
+const LABEL_RE = /^(?:\d{1,2}|[A-Za-z]):\s/
+const EMPHASIS_RE = /^(?:\*{1,3}|_{1,3}|~~|`)[^\s*_~`]/
+/** Such a line, or a choice, is short: up to this length (code points). */
+const OPTION_MAX = 120
 
-/** One option of a list, as written or without its emphasis marks (`**A.** Yes`, `*1)* push now`). */
-function optionLine(line: string): boolean {
-  return OPTION_RE.test(line) || OPTION_RE.test(line.replace(/[*_~`]+/g, ''))
+/**
+ * How a line under a question reads as an option, by its form and not its words: `list`, an item of
+ * a list, as written or without its emphasis marks (`**A.** Yes`, `*1)* push now`), or a line of
+ * choices; `line`, a short labelled or emphasised line that asks nothing itself, which counts
+ * only beside another option: one alone is a note or the answer (`**Note:** …`, `A: the queue`).
+ */
+function optionLine(line: string): 'list' | 'line' | undefined {
+  const plain = line.replace(/[*_~`]+/g, '')
+  if (OPTION_RE.test(line) || OPTION_RE.test(plain)) return 'list'
+  if (Array.from(line).length > OPTION_MAX || asksLine(line)) return undefined
+  return CHOICE_RE.test(line) ? 'list' : LABEL_RE.test(plain) || EMPHASIS_RE.test(line) ? 'line' : undefined
 }
 
-/** The last non-blank line, and the one before the closing list of options (the same without one). */
+/**
+ * The last non-blank line, and the one before the closing block of options (the same without one).
+ * gsd.pm `_asks` reads the same forms: question.test.ts ASK_CASES checks both.
+ */
 function closing(lines: readonly string[]): { last: number; lead: number } {
   let last = lines.length - 1
   while (last >= 0 && lines[last] === '') last--
   let lead = last
-  while (lead >= 0 && (lines[lead] === '' || optionLine(lines[lead] ?? ''))) lead--
-  return { last, lead }
+  let list = false
+  let count = 0
+  for (; lead >= 0; lead--) {
+    const line = lines[lead] ?? ''
+    if (line === '') continue
+    const kind = optionLine(line)
+    if (kind === undefined) break
+    list ||= kind === 'list'
+    count++
+  }
+  return { last, lead: list || count > 1 ? lead : last }
 }
 
 /**
  * The line an answer's closing question is on, or -1: its last non-blank line, or the one before a
- * closing list of options. A Markdown heading before a list is none here (`headingAsks`). `lines`
+ * closing block of options (`optionLine`). A Markdown heading before one is none here (`headingAsks`). `lines`
  * are trimmed.
  */
 export function askLine(lines: readonly string[]): number {

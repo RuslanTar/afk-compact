@@ -789,21 +789,27 @@ sub _stop {
 
 # Whether an answer ends on a question to the user: its last non-blank line ends with `?`, also
 # behind closing Markdown marks, quotes or brackets (as the plugin's turn-end hook reads it,
-# question.ts askLine), or the line before a closing list of options does (each option as written or
-# without its emphasis marks; a heading before a list is no question).
+# question.ts askLine), or the line before a closing block of options does (question.ts optionLine: a
+# list item, as written or without its emphasis marks, or a line of choices; or two or more short
+# labelled or emphasised lines; a heading before one is no question).
 sub _asks {
     my ($t) = @_;
     return 0 unless defined $t && !ref $t;
     my @l = grep { /\S/ } split /\n/, $t;
     my $ask = sub { my ($s) = @_; return (defined $s && $s =~ /[?\x{FF1F}][*_~`"'\x{201D}\x{2019}\x{BB})\]\s]*\z/) ? 1 : 0 };
     return 1 if $ask->($l[-1]);
-    my $n = @l;
-    my $opt = qr/\A\s*(?:[-*+\x{2022}]|\(?(?:[0-9]{1,2}|[A-Za-z])[.)]|option\s+(?:[0-9]{1,2}|[A-Za-z])[.):])\s/i;
+    my ($n, $list) = (scalar @l, 0);
+    my $opt = qr/\A(?:[-*+\x{2022}]|\(?(?:[0-9]{1,2}|[A-Za-z])[.)]|option\s+(?:[0-9]{1,2}|[A-Za-z])[.):])\s/i;
     while (@l) {
-        (my $plain = $l[-1]) =~ s/[*_~`]+//g;
-        last unless $l[-1] =~ $opt || $plain =~ $opt;
+        (my $o = $l[-1]) =~ s/\A\s+|\s+\z//g;
+        (my $plain = $o) =~ s/[*_~`]+//g;
+        if ($o =~ $opt || $plain =~ $opt) { $list = 1 }
+        elsif (length($o) > 120 || $ask->($o)) { last }
+        elsif ($o =~ m{(\*{1,3}|`)[^*`]+\1,?\s*(?:or|/|\|)\s*(\*{1,3}|`)[^*`]+\2}i) { $list = 1 }
+        elsif ($plain !~ /\A(?:[0-9]{1,2}|[A-Za-z]):\s/ && $o !~ /\A(?:\*{1,3}|_{1,3}|~~|`)[^\s*_~`]/) { last }
         pop @l;
     }
+    return 0 unless $list || $n - @l > 1;
     return (@l && @l < $n && $l[-1] !~ /\A\s*#{1,6}\s/ && $ask->($l[-1])) ? 1 : 0;
 }
 
