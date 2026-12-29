@@ -528,9 +528,9 @@ fn every_subcommand_flag_matches_perl() {
     let forms = forms();
     assert_eq!(
         forms.len(),
-        60,
-        "27 args + 17 getopt subcommands, project's 3 verbs, handoff-turn's 3, notice's 2, \
-         settings' 5, queue's 1, handoff's 1, ledger's 4, rulings' 5"
+        77,
+        "28 args + 17 getopt subcommands, project's 3 verbs, handoff-turn's 3, notice's 2, \
+         settings' 5, queue's 1, handoff's 1, ledger's 4, rulings' 5, auto's 17"
     );
     let mut native_in = Vec::new();
     let mut perl_in = Vec::new();

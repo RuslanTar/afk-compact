@@ -246,8 +246,9 @@ class Branch(unittest.TestCase):
         self.assertIn("lastVersion", ent["watch.version"]["form"])
         self.assertEqual([x["id"] for x in doc["summary"]["co_written"]],
                          ["watch.sid.dispatch", "watch.orphans.mark", "watch.version", "watch.sid.resume_armed"])
-        # report and watch: recorded since the d7 pair; handoff, ledger and rulings (0.1.20) after the d8 pair
-        self.assertEqual(doc["coverage"]["source_only"], ["handoff", "ledger", "rulings"])
+        # report and watch: recorded since the d7 pair; handoff, ledger and rulings (0.1.20) and
+        # auto (0.1.26) after the d8 pair
+        self.assertEqual(doc["coverage"]["source_only"], ["auto", "handoff", "ledger", "rulings"])
         for i in ("watch.classic", "watch.mod", "watch.alerts", "watch.sid", "watch.sid.dispatch", "watch.sid.mod_alive"):
             self.assertIn("watch", ent[i]["removers"], i)
         self.assertNotIn("removers", ent["watch.sid.pending.post_json"])   # prune never removes a stash
@@ -954,7 +955,7 @@ class RecordChecks(unittest.TestCase):
         write(self.recs.root, CF.GOLDEN_MARK, "written by tools/golden-record\n")
         code, out = self.check()
         self.assertEqual(code, 1, out)
-        self.assertRegex(out, r"(?m)^COVERAGE golden: coverage\.source_only is \['handoff', 'ledger', 'rulings'\], the "
+        self.assertRegex(out, r"(?m)^COVERAGE golden: coverage\.source_only is \['auto', 'handoff', 'ledger', 'rulings'\], the "
                               r"subcommands no record calls are \[.*'begin'.*\]$")
 
     def test_no_records_folder(self):
