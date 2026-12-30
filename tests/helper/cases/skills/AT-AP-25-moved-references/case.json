@@ -394,7 +394,7 @@
       "expect": {
         "exit": 0,
         "stdout_has": [
-          "^Approvals \\(context only, re-ask\\): U-9 \\(plugin handoff\\)$"
+          "^Approvals \\(context only, re-ask\\): U-9 \\(plugin handoff\\)\\. Ask the user before acting on it"
         ]
       }
     },

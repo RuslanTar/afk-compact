@@ -67,8 +67,8 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-44 git push origin feat/t44; U-45 git push origin main; U-48 merge feat/t48 into feat/t48b; U-49 git push origin feat/t49 → branch feat/t49 @ 1a2b3c4$",
-     "^Approvals \\(gate, re-ask\\): U-46 push the fix; U-47 merge feat/t47$",
-     "^Approvals \\(not read, re-ask\\): U-40, U-41, U-42, U-43$"
+     "^Approvals \\(gate, re-ask\\): U-46 push the fix; U-47 merge feat/t47\\. Ask the user before acting on it",
+     "^Approvals \\(not read, re-ask\\): U-40, U-41, U-42, U-43\\. Ask the user before acting on it"
     ],
     "stdout_lacks": [
      "unchecked",

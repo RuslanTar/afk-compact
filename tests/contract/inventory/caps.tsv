@@ -36,7 +36,7 @@
 #   decision  empty: bytes, chars, or not a cap
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 measures and named caps: 1478
+#   S1 measures and named caps: 1483
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
 #   S2 sizes written inline (N * 1024, N * 1000, N << M, N ** M, 1_048_576): 76
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | wc -l
@@ -46,7 +46,7 @@
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:\$\w+|@\w+|@\{\s*\$\w+\s*\}|\bscalar\s*\(?\s*@(?:\w+|\{\s*\$\w+\s*\})\s*\)?|\bkeys\s*\(?\s*%(?:\$?\w+|\{\s*\$\w+\s*\})\s*\)?)\s*(?:>=?|<=?|==|!=)\s*(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\b|\$#(?:\{\s*\$?\w+\s*\}|\w+)\s*(?:>=?|<=?|==|!=)\s*\d{3,}\b|\b(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\s*(?:>=?|<=?|==|!=)\s*(?:\$#?\w+|@\w+|\bscalar\b)|(?:^|[^\w$@%])x\s*\d{4,}\b|\bsplice\s*\(?\s*@\w+\s*,\s*\d{4,}\b|\.\.\s*\d{3,}\s*\]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | rg --no-config -v -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' | wc -l
 #   S5 calls of the file-local length wrappers (lint.pm _chars, queue-add.pl _bytes): 1
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^\w$:>])(?:_chars|_bytes)\s*\(' plugin/helper/lib/skills/lint.pm plugin/helper/cmd/queue-add.pl | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | rg --no-config -v -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' | rg --no-config -v -e '(?:\$\w+|@\w+|@\{\s*\$\w+\s*\}|\bscalar\s*\(?\s*@(?:\w+|\{\s*\$\w+\s*\})\s*\)?|\bkeys\s*\(?\s*%(?:\$?\w+|\{\s*\$\w+\s*\})\s*\)?)\s*(?:>=?|<=?|==|!=)\s*(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\b|\$#(?:\{\s*\$?\w+\s*\}|\w+)\s*(?:>=?|<=?|==|!=)\s*\d{3,}\b|\b(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\s*(?:>=?|<=?|==|!=)\s*(?:\$#?\w+|@\w+|\bscalar\b)|(?:^|[^\w$@%])x\s*\d{4,}\b|\bsplice\s*\(?\s*@\w+\s*,\s*\d{4,}\b|\.\.\s*\d{3,}\s*\]' | wc -l
-# Rows: 1782
+# Rows: 1787
 site	scan	sub	in	kind	measure	caps	size	numbers	hint	decision	code
 plugin/helper/cmd/cache.pl:18	S1	-	code	named,size	-	STDIN_MAX	1024 * 1024	1024	-		our $STDIN_MAX = 1024 * 1024;
 plugin/helper/cmd/cache.pl:33	S1	run	code	measure,named	read	STDIN_MAX	-	-	bytes		my $n = read(STDIN, $raw, $STDIN_MAX + 1) // 0;
@@ -106,7 +106,7 @@ plugin/helper/cmd/log.pl:75	S1	run	code	measure,named	read	BATCH_MAX	-	-	bytes		
 plugin/helper/cmd/log.pl:76	S1	run	code	named	-	BATCH_MAX	-	-	-		if ($n > $BATCH_MAX) { args::out('REFUSED: batch-too-large'); return 3 }
 plugin/helper/cmd/log.pl:111	S1	_read_stdin	code	measure,named	read	BATCH_MAX	-	-	bytes		my $n = read(STDIN, $raw, $BATCH_MAX + 1) // 0;
 plugin/helper/cmd/log.pl:112	S1	_read_stdin	code	named	-	BATCH_MAX	-	-	-		return $n > $BATCH_MAX ? undef : $raw;
-plugin/helper/cmd/measure.pl:75	S2	_approvals	code	size,reader	-	-	1024 * 1024, read_file:1024 * 1024	1024	-		my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
+plugin/helper/cmd/measure.pl:76	S2	_approvals	code	size,reader	-	-	1024 * 1024, read_file:1024 * 1024	1024	-		my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
 plugin/helper/cmd/migrate.pl:33	S1	-	code	named	-	LIST_MAX	-	-	-		our $LIST_MAX = 10;
 plugin/helper/cmd/migrate.pl:86	S1	_walk	code	measure	substr	-	-	-	-		if (-f _ && defined(my $ls = _live_file($r, $live))) { $acc->{live}{ substr($ls, 0, 8) }++; next }
 plugin/helper/cmd/migrate.pl:123	S1	_list	code	named	-	LIST_MAX	-	-	chars		my @out = map { "    $label: " . util::text($_) } @l[0 .. ($#l < $LIST_MAX - 1 ? $#l : $LIST_MAX - 1)];
@@ -1079,49 +1079,54 @@ plugin/helper/lib/sidecar.pm:85	S1	note_scratchpad	code	measure	length	-	-	4096	
 plugin/helper/lib/sidecar.pm:96	S3	scratchpad	code	reader	-	-	read_file:(none)	-	-		my $raw = defined $sid_dir ? util::read_file("$sid_dir/scratchpad.json") : undef;
 plugin/helper/lib/sidecar.pm:107	S3	newest	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$sid_dir/bg/$f") // next;
 plugin/helper/lib/skills/approvals.pm:214	S1	-	code	named	-	ENTRY_MAX	-	160	-		our $ENTRY_MAX = 160;
-plugin/helper/lib/skills/approvals.pm:401	S1	_deny_bash	code	measure	substr	-	-	-	-		my $hit = substr($cmd, $-[0], $+[0] - $-[0]);
-plugin/helper/lib/skills/approvals.pm:403	S1	_deny_bash	code	measure	length	-	-	-	-		push @tags, [ $3 // $4 // $5, $2, $part, length($whole) + length($hit) ];
-plugin/helper/lib/skills/approvals.pm:408	S1	_deny_bash	code	measure	substr	-	-	-	-		my @lines = split /\n/, substr($cmd, $at), -1;
-plugin/helper/lib/skills/approvals.pm:412	S1	_deny_bash	code	measure	length	-	-	-	-		$at = defined $k ? $at + length(join "\n", @lines[0 .. $k]) + 1 : length $cmd;
-plugin/helper/lib/skills/approvals.pm:413	S1	_deny_bash	code	measure	length	-	-	-	-		$at = length $cmd if $at > length $cmd;
-plugin/helper/lib/skills/approvals.pm:415	S1	_deny_bash	code	measure	substr	-	-	-	-		my ($next) = substr($whole, $end) =~ /\A[^|&;]*\|(?!\|)([^|&;]*)/;
-plugin/helper/lib/skills/approvals.pm:440	S1	_deny_bash	code	measure	substr	-	-	-	-		while ($p =~ /\x01(\d+)\x01/g) { push @marks, [ $1, substr($p, 0, $-[0]) ] }
-plugin/helper/lib/skills/approvals.pm:453	S1	_deny_bash	code	measure	substr	-	-	-	-		push @run_words, substr($bare, 0, $at);
-plugin/helper/lib/skills/approvals.pm:454	S1	_deny_bash	code	measure	substr	-	-	-	-		push @out, substr($bare, $at);
-plugin/helper/lib/skills/approvals.pm:488	S1	_deny_outward_at	code	measure	substr	-	-	-	-		substr($p, 0, $at) =~ /(\S*)\z/;
-plugin/helper/lib/skills/approvals.pm:489	S1	_deny_outward_at	code	measure	length	-	-	-	-		return $at - length $1;
-plugin/helper/lib/skills/approvals.pm:503	S1	_deny_keys	code	measure	length	-	-	-	-		$word{$w} = 1 if length($w) >= 3 && $w =~ /[a-z]/ && !$DENY_STOP{$w};
-plugin/helper/lib/skills/approvals.pm:519	S1	_deny_tokens	code	measure	length	-	-	-	-		next if length($t) < 3 || $t =~ /\A-/;
-plugin/helper/lib/skills/approvals.pm:587	S1	_fold_words	code	measure	index	-	-	-	-		$w =~ s{(\s+)}{ index($1, "\n") >= 0 ? "\n" : ' ' }ge;
-plugin/helper/lib/skills/approvals.pm:608	S1	_standing_spans	code	measure	substr	-	-	-	-		my @before = split / /, substr($w, 0, $at + 1);
-plugin/helper/lib/skills/approvals.pm:613	S1	_standing_spans	code	measure	substr	-	-	-	-		if (substr($w, $at) =~ /\A[^a-z'-]?without asking/) {
-plugin/helper/lib/skills/approvals.pm:614	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($clause) = substr($w, 0, $at + 1) =~ /([^.;!?]*)\z/;
-plugin/helper/lib/skills/approvals.pm:618	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($head) = substr($wl, 0, $at) =~ /([^.;!?\n]*)\z/;
-plugin/helper/lib/skills/approvals.pm:619	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($tail) = substr($wl, $at) =~ /\A([^.;!?\n]*)/;
-plugin/helper/lib/skills/approvals.pm:779	S1	_repo	code	measure	length	-	-	-	-		my @w = grep { defined && length } $r, ($r // '') =~ /-([^-]+)\z/;
-plugin/helper/lib/skills/approvals.pm:858	S1	_mr_named	code	measure,compare	length	-	$text > 2000	2000	-		return undef if length $text > 2000;
-plugin/helper/lib/skills/approvals.pm:1228	S1	lint	code	measure	index	-	-	-	-		push @{ $r{blocking} }, [ $shape, $where ] unless $l =~ $LINE_RE && $l =~ /"[^"]+"/ && index($l, $note) >= 0;
-plugin/helper/lib/skills/approvals.pm:1246	S1	lint	code	measure	index	-	-	-	-		my $at = index($l, " — action $e->{action} · targets ");
-plugin/helper/lib/skills/approvals.pm:1247	S1	lint	code	measure	substr	-	-	-	-		if ($at >= 0 && substr($l, $at) =~ /·\s*denied\b/i) { push @{ $r{blocking} }, [ 'approval-denied', $where ]; next }
-plugin/helper/lib/skills/approvals.pm:1437	S1	move_why	code	measure	length	-	-	-	-		my @w = grep { length } split /\s+/, $q // '';
-plugin/helper/lib/skills/approvals.pm:1484	S1	move_lines	code	measure	index	-	-	-	-		my ($oq) = grep { $lines[$_] =~ /\A##\s/ && index($lines[$_], $OPEN_HEADING) == 0 } 0 .. $#lines;
-plugin/helper/lib/skills/approvals.pm:1541	S1	move_lines	code	measure	substr	-	-	-	-		if ($m && substr($orig, 0, $at) !~ /\bU-[0-9]+ to \z/) {
-plugin/helper/lib/skills/approvals.pm:1641	S1	_listed	code	measure	index	-	-	-	-		for my $n ($w, ($w =~ m{\A[^/]+/(.+)\z} ? $1 : ())) { return 1 if defined skills::core::protected_user($n, $pb) && index("$e->{action} $e->{targets_text}", $n) < 0 }
-plugin/helper/lib/skills/approvals.pm:1966	S1	_request	code	measure	length	-	-	-	-		my ($w, $at, $n) = ($1, $-[1], length $1);
-plugin/helper/lib/skills/approvals.pm:1967	S1	_request	code	measure	substr	-	-	-	-		substr($s, $at, $n) = '' unless $w =~ /$HOLD|$CONN|$OTHER|$B(?:$ACTS|and|to|from|in|on|of)$E|[0-9]/ || %{ _names($w, $cwd) };
-plugin/helper/lib/skills/approvals.pm:2098	S1	_read	code	measure	length	-	-	-	-		return undef if length $s > ($asked ? 8 * $LONG : $LONG);
-plugin/helper/lib/skills/approvals.pm:2202	S1	_own_terms	code	measure	length	-	-	-	-		return 1 if length $s->[$i] > $LONG;
-plugin/helper/lib/skills/approvals.pm:2296	S1	_grants	code	measure	length	-	-	-	-		return 0 if grep { length $_->[1] > $LONG } @l;
-plugin/helper/lib/skills/approvals.pm:2348	S1	_around	code	measure	length	-	-	-	-		my @end = map { $all .= ($all eq '' ? '' : ' ') . transcript::_fold($_->[1]); length $all } @m;
-plugin/helper/lib/skills/approvals.pm:2349	S1	_around	code	measure	rindex	-	-	-	-		my $p = rindex $all, $at;
-plugin/helper/lib/skills/approvals.pm:2351	S1	_around	code	measure	length	-	-	-	-		my @in = grep { $end[$_] > $p && ($_ ? $end[ $_ - 1 ] + 1 : 0) < $p + length $at } 0 .. $#m;
-plugin/helper/lib/skills/approvals.pm:2587	S3	record_hashes	code	reader	-	-	read_file:65536	65536	-		my $have = skills::util::read_file($p, 65536);
-plugin/helper/lib/skills/approvals.pm:2599	S3	_record_of	code	reader	-	-	read_file:65536	65536	-		my $r = eval { skills::util::json_decode(skills::util::read_file($p, 65536)) };
-plugin/helper/lib/skills/approvals.pm:2674	S1	_entry	code	measure,named	substr,length	ENTRY_MAX	-	-	-		$t = substr($t, 0, $ENTRY_MAX - 1) . '…' if length($t) > $ENTRY_MAX;
-plugin/helper/lib/skills/approvals.pm:2739	S3	successor_claim	code	reader	-	-	read_file:65536	65536	-		my $c = eval { skills::util::json_decode(skills::util::read_file($p, 65536)) };
-plugin/helper/lib/skills/approvals.pm:2792	S1	_in_store	code	measure	index	-	-	-	-		return 1 if index($p, "$r/") == 0;
-plugin/helper/lib/skills/approvals.pm:2854	S1	handoff_lines	code	measure	substr	-	-	-	-		my @bad = sort { (substr($a, 2) <=> substr($b, 2)) } keys %ctx_only;
-plugin/helper/lib/skills/approvals.pm:2977	S1	_report	code	measure	substr	-	-	-	-		(%to ? (push_to => [ sort map { substr(sha::hex256($_), 0, 12) } keys %to ]) : ()),
+plugin/helper/lib/skills/approvals.pm:404	S1	_deny_bash	code	measure	substr	-	-	-	-		my $hit = substr($cmd, $-[0], $+[0] - $-[0]);
+plugin/helper/lib/skills/approvals.pm:406	S1	_deny_bash	code	measure	length	-	-	-	-		push @tags, [ $3 // $4 // $5, $2, $part, length($whole) + length($hit) ];
+plugin/helper/lib/skills/approvals.pm:411	S1	_deny_bash	code	measure	substr	-	-	-	-		my @lines = split /\n/, substr($cmd, $at), -1;
+plugin/helper/lib/skills/approvals.pm:415	S1	_deny_bash	code	measure	length	-	-	-	-		$at = defined $k ? $at + length(join "\n", @lines[0 .. $k]) + 1 : length $cmd;
+plugin/helper/lib/skills/approvals.pm:416	S1	_deny_bash	code	measure	length	-	-	-	-		$at = length $cmd if $at > length $cmd;
+plugin/helper/lib/skills/approvals.pm:418	S1	_deny_bash	code	measure	substr	-	-	-	-		my ($next) = substr($whole, $end) =~ /\A[^|&;]*\|(?!\|)([^|&;]*)/;
+plugin/helper/lib/skills/approvals.pm:443	S1	_deny_bash	code	measure	substr	-	-	-	-		while ($p =~ /\x01(\d+)\x01/g) { push @marks, [ $1, substr($p, 0, $-[0]) ] }
+plugin/helper/lib/skills/approvals.pm:456	S1	_deny_bash	code	measure	substr	-	-	-	-		push @run_words, substr($bare, 0, $at);
+plugin/helper/lib/skills/approvals.pm:457	S1	_deny_bash	code	measure	substr	-	-	-	-		push @out, substr($bare, $at);
+plugin/helper/lib/skills/approvals.pm:491	S1	_deny_outward_at	code	measure	substr	-	-	-	-		substr($p, 0, $at) =~ /(\S*)\z/;
+plugin/helper/lib/skills/approvals.pm:492	S1	_deny_outward_at	code	measure	length	-	-	-	-		return $at - length $1;
+plugin/helper/lib/skills/approvals.pm:506	S1	_deny_keys	code	measure	length	-	-	-	-		$word{$w} = 1 if length($w) >= 3 && $w =~ /[a-z]/ && !$DENY_STOP{$w};
+plugin/helper/lib/skills/approvals.pm:522	S1	_deny_tokens	code	measure	length	-	-	-	-		next if length($t) < 3 || $t =~ /\A-/;
+plugin/helper/lib/skills/approvals.pm:590	S1	_fold_words	code	measure	index	-	-	-	-		$w =~ s{(\s+)}{ index($1, "\n") >= 0 ? "\n" : ' ' }ge;
+plugin/helper/lib/skills/approvals.pm:611	S1	_standing_spans	code	measure	substr	-	-	-	-		my @before = split / /, substr($w, 0, $at + 1);
+plugin/helper/lib/skills/approvals.pm:616	S1	_standing_spans	code	measure	substr	-	-	-	-		if (substr($w, $at) =~ /\A[^a-z'-]?without asking/) {
+plugin/helper/lib/skills/approvals.pm:617	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($clause) = substr($w, 0, $at + 1) =~ /([^.;!?]*)\z/;
+plugin/helper/lib/skills/approvals.pm:621	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($head) = substr($wl, 0, $at) =~ /([^.;!?\n]*)\z/;
+plugin/helper/lib/skills/approvals.pm:622	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($tail) = substr($wl, $at) =~ /\A([^.;!?\n]*)/;
+plugin/helper/lib/skills/approvals.pm:787	S1	_repo	code	measure	length	-	-	-	-		my @w = grep { defined && length } $r, ($r // '') =~ /-([^-]+)\z/;
+plugin/helper/lib/skills/approvals.pm:867	S1	_untitled	code	measure,compare	length	-	$act > 2000	2000	-		return $e if length $act > 2000;
+plugin/helper/lib/skills/approvals.pm:1242	S1	lint	code	measure	index	-	-	-	-		push @{ $r{blocking} }, [ $shape, $where ] unless $l =~ $LINE_RE && $l =~ /"[^"]+"/ && index($l, $note) >= 0;
+plugin/helper/lib/skills/approvals.pm:1260	S1	lint	code	measure	index	-	-	-	-		my $at = index($l, " — action $e->{action} · targets ");
+plugin/helper/lib/skills/approvals.pm:1261	S1	lint	code	measure	substr	-	-	-	-		if ($at >= 0 && substr($l, $at) =~ /·\s*denied\b/i) { push @{ $r{blocking} }, [ 'approval-denied', $where ]; next }
+plugin/helper/lib/skills/approvals.pm:1451	S1	move_why	code	measure	length	-	-	-	-		my @w = grep { length } split /\s+/, $q // '';
+plugin/helper/lib/skills/approvals.pm:1498	S1	move_lines	code	measure	index	-	-	-	-		my ($oq) = grep { $lines[$_] =~ /\A##\s/ && index($lines[$_], $OPEN_HEADING) == 0 } 0 .. $#lines;
+plugin/helper/lib/skills/approvals.pm:1555	S1	move_lines	code	measure	substr	-	-	-	-		if ($m && substr($orig, 0, $at) !~ /\bU-[0-9]+ to \z/) {
+plugin/helper/lib/skills/approvals.pm:1663	S1	_listed	code	measure	index	-	-	-	-		for my $n ($w, ($w =~ m{\A[^/]+/(.+)\z} ? $1 : ())) { return 1 if defined skills::core::protected_user($n, $pb) && index("$e->{action} $e->{targets_text}", $n) < 0 }
+plugin/helper/lib/skills/approvals.pm:1988	S1	_request	code	measure	length	-	-	-	-		my ($w, $at, $n) = ($1, $-[1], length $1);
+plugin/helper/lib/skills/approvals.pm:1989	S1	_request	code	measure	substr	-	-	-	-		substr($s, $at, $n) = '' unless $w =~ /$HOLD|$CONN|$OTHER|$B(?:$ACTS|and|to|from|in|on|of)$E|[0-9]/ || %{ _names($w, $cwd) };
+plugin/helper/lib/skills/approvals.pm:2121	S1	_read	code	measure	length	-	-	-	-		return undef if length $s > ($asked ? 8 * $LONG : $LONG);
+plugin/helper/lib/skills/approvals.pm:2226	S1	_own_terms	code	measure	length	-	-	-	-		return 1 if length $s->[$i] > $LONG;
+plugin/helper/lib/skills/approvals.pm:2316	S1	_grants	code	measure	length	-	-	-	-		return 0 if grep { length $_->[1] > $LONG } @l;
+plugin/helper/lib/skills/approvals.pm:2413	S1	_heard_act	code	measure	length	-	-	300	-		return undef if grep { length > 300 || $_ =~ /$WIDER|$B$ACTS(?:e?s|e?d|ing)?$E/i } @own, @theirs;
+plugin/helper/lib/skills/approvals.pm:2439	S1	_narrows	code	measure,compare	length	-	$t > 2000	2000	-		return undef if length $t > 2000;
+plugin/helper/lib/skills/approvals.pm:2483	S1	_around	code	measure	length	-	-	-	-		my @end = map { $all .= ($all eq '' ? '' : ' ') . transcript::_fold($_->[1]); length $all } @m;
+plugin/helper/lib/skills/approvals.pm:2484	S1	_around	code	measure	rindex	-	-	-	-		my $p = rindex $all, $at;
+plugin/helper/lib/skills/approvals.pm:2486	S1	_around	code	measure	length	-	-	-	-		my @in = grep { $end[$_] > $p && ($_ ? $end[ $_ - 1 ] + 1 : 0) < $p + length $at } 0 .. $#m;
+plugin/helper/lib/skills/approvals.pm:2722	S3	record_hashes	code	reader	-	-	read_file:65536	65536	-		my $have = skills::util::read_file($p, 65536);
+plugin/helper/lib/skills/approvals.pm:2734	S3	_record_of	code	reader	-	-	read_file:65536	65536	-		my $r = eval { skills::util::json_decode(skills::util::read_file($p, 65536)) };
+plugin/helper/lib/skills/approvals.pm:2809	S1	_entry	code	measure,named	substr,length	ENTRY_MAX	-	-	-		$t = substr($t, 0, $ENTRY_MAX - 1) . '…' if length($t) > $ENTRY_MAX;
+plugin/helper/lib/skills/approvals.pm:2874	S3	successor_claim	code	reader	-	-	read_file:65536	65536	-		my $c = eval { skills::util::json_decode(skills::util::read_file($p, 65536)) };
+plugin/helper/lib/skills/approvals.pm:2927	S1	_in_store	code	measure	index	-	-	-	-		return 1 if index($p, "$r/") == 0;
+plugin/helper/lib/skills/approvals.pm:2989	S1	handoff_lines	code	measure	substr	-	-	-	-		my @bad = sort { (substr($a, 2) <=> substr($b, 2)) } keys %ctx_only;
+plugin/helper/lib/skills/approvals.pm:3034	S1	summary_lines	code	measure,compare	length	-	$seg <= 2000	2000	-		if (defined $q && $q =~ /\S/ && length $seg <= 2000 && $seg =~ /\b(not yet used|used)\b/) {
+plugin/helper/lib/skills/approvals.pm:3035	S1	summary_lines	code	measure	substr	-	-	-	-		push @e, _finish({ n => substr($id, 2), id => $id, quote => $q, action => $seg, targets_text => '', rest => $seg, unread => 1,
+plugin/helper/lib/skills/approvals.pm:3128	S1	protected_line	code	measure	length	-	-	200	-		for my $b (map { s/[^\x21-\x7e]+/?/gr } @b) { last if length($t) + length($b) > 200; $t .= ($n++ ? ', ' : '') . $b }
+plugin/helper/lib/skills/approvals.pm:3166	S1	_report	code	measure	substr	-	-	-	-		(%to ? (push_to => [ sort map { substr(sha::hex256($_), 0, 12) } keys %to ]) : ()),
 plugin/helper/lib/skills/begin.pm:35	S1	-	code	named	-	MAX_BYTES	-	3072	-		our $MAX_BYTES = 3072;
 plugin/helper/lib/skills/begin.pm:43	S1	-	code	named,size	-	PATHS_READ_MAX	1024 * 1024	1024	-		our $PATHS_READ_MAX = 1024 * 1024;
 plugin/helper/lib/skills/begin.pm:60	S1	slug	code	measure	substr	-	-	-	-		$s = substr($s, 0, 48);
@@ -1415,28 +1420,28 @@ plugin/helper/lib/transcript.pm:891	S1	_dialog_answers	code	measure	index	-	-	-	
 plugin/helper/lib/transcript.pm:913	S1	_dialog_answers	code	measure	index	-	-	-	-		ord => join("\n\n", map { dialog_order($_) } sort { $a->{key} cmp $b->{key} } @qs) } if $resp =~ /\S/ && index($shown, $resp) >= 0;
 plugin/helper/lib/transcript.pm:922	S1	-	code	measure	length	-	-	-	-		our $YES = join '|', map { quotemeta } sort { length $b <=> length $a } (
 plugin/helper/lib/transcript.pm:1038	S1	quotes_found	code	measure	length	-	-	-	-		push @ids, $last if defined $last && $last ne $id && length($last) >= 2;
-plugin/helper/lib/transcript.pm:1082	S1	quotes_found	code	named	-	QUOTE_SCAN_MAX	-	-	-		my $partial = defined $size && $size > $QUOTE_SCAN_MAX;
-plugin/helper/lib/transcript.pm:1083	S1	quotes_found	code	measure,named	seek	QUOTE_SCAN_MAX	-	-	-		if ($partial) { seek($fh, $size - $QUOTE_SCAN_MAX, 0); my $skip = <$fh> }
-plugin/helper/lib/transcript.pm:1103	S1	quotes_found	code	measure	index	-	-	-	-		if (index($line, '"assistant"') >= 0
-plugin/helper/lib/transcript.pm:1104	S1	quotes_found	code	measure	index	-	-	-	-		&& ($need_asst || index($line, $ASK_TOOL) >= 0
-plugin/helper/lib/transcript.pm:1105	S1	quotes_found	code	measure	index	-	-	-	-		|| (%asked && index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %asked)
-plugin/helper/lib/transcript.pm:1106	S1	quotes_found	code	measure	index	-	-	-	-		|| (%xasked && index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %xasked))) {
-plugin/helper/lib/transcript.pm:1115	S1	quotes_found	code	measure	substr,length	-	-	-	-		$any_asst = substr($any_asst, -$ASSISTANT_KEEP) if length($any_asst) > $ASSISTANT_KEEP;
-plugin/helper/lib/transcript.pm:1122	S1	quotes_found	code	measure	substr,length	-	-	-	-		$asst = substr($asst, -$ASSISTANT_KEEP) if length($asst) > $ASSISTANT_KEEP;
-plugin/helper/lib/transcript.pm:1137	S1	quotes_found	code	measure	index	-	-	-	-		next unless index($line, '"user"') >= 0 || index($line, '"queued_command"') >= 0;
-plugin/helper/lib/transcript.pm:1138	S1	quotes_found	code	measure	index	-	-	-	-		if (index($line, '"tool_use_id"') >= 0) {
-plugin/helper/lib/transcript.pm:1283	S1	_why_near	code	measure	index	-	-	-	-		elsif ($pasted) { next unless index($ft, qq{"$q->[$i]{quote}"}) >= 0 }
-plugin/helper/lib/transcript.pm:1326	S1	-	code	named	-	DENIED_VALUE_MAX	-	200	-		our $DENIED_VALUE_MAX = 200;      # longer input values (a body, a description) are skipped
-plugin/helper/lib/transcript.pm:1327	S1	-	code	named	-	DENIED_TEXT_MAX	-	2000	-		our $DENIED_TEXT_MAX = 2000;
-plugin/helper/lib/transcript.pm:1328	S1	-	code	named	-	DENIED_AGENT_FILES_MAX	-	2000	-		our $DENIED_AGENT_FILES_MAX = 2000;
-plugin/helper/lib/transcript.pm:1385	S1	_denied_agent_files	code	named	-	DENIED_AGENT_FILES_MAX	-	-	-		splice(@out, $DENIED_AGENT_FILES_MAX) if @out > $DENIED_AGENT_FILES_MAX;
-plugin/helper/lib/transcript.pm:1396	S1	_denied_in_file	code	measure	index	-	-	-	-		next unless index($line, '"tool_use_id"') >= 0 && grep { index($line, $_) >= 0 } @DENIED_HINTS;
-plugin/helper/lib/transcript.pm:1412	S1	_denied_in_file	code	measure	seek	-	-	-	-		seek($fh, 0, 0);
-plugin/helper/lib/transcript.pm:1415	S1	_denied_in_file	code	measure	index	-	-	-	-		next unless index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %res;
-plugin/helper/lib/transcript.pm:1450	S1	_denied_text	code	measure,named	length	DENIED_VALUE_MAX	-	-	-		elsif (defined $x && !ref $x && length($x) <= $DENIED_VALUE_MAX) { push @v, $x }
-plugin/helper/lib/transcript.pm:1456	S1	_denied_text	code	measure,named	substr,length	DENIED_TEXT_MAX	-	-	-		$t = substr($t, 0, $DENIED_TEXT_MAX) if length($t) > $DENIED_TEXT_MAX;
-plugin/helper/lib/transcript.pm:1491	S2	temp_paths	code	size,reader	-	-	5 * 1024 * 1024, read_tail:5 * 1024 * 1024	1024	-		my $tail = util::read_tail($path, 5 * 1024 * 1024) // return [];
-plugin/helper/lib/transcript.pm:1496	S1	temp_paths	code	measure	index	-	-	-	-		next unless index($w, '/tmp/') >= 0 || index($w, '/var/folders/') >= 0 || index($w, '/tasks/') >= 0;
+plugin/helper/lib/transcript.pm:1084	S1	quotes_found	code	named	-	QUOTE_SCAN_MAX	-	-	-		my $partial = defined $size && $size > $QUOTE_SCAN_MAX;
+plugin/helper/lib/transcript.pm:1085	S1	quotes_found	code	measure,named	seek	QUOTE_SCAN_MAX	-	-	-		if ($partial) { seek($fh, $size - $QUOTE_SCAN_MAX, 0); my $skip = <$fh> }
+plugin/helper/lib/transcript.pm:1105	S1	quotes_found	code	measure	index	-	-	-	-		if (index($line, '"assistant"') >= 0
+plugin/helper/lib/transcript.pm:1106	S1	quotes_found	code	measure	index	-	-	-	-		&& ($need_asst || index($line, $ASK_TOOL) >= 0
+plugin/helper/lib/transcript.pm:1107	S1	quotes_found	code	measure	index	-	-	-	-		|| (%asked && index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %asked)
+plugin/helper/lib/transcript.pm:1108	S1	quotes_found	code	measure	index	-	-	-	-		|| (%xasked && index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %xasked))) {
+plugin/helper/lib/transcript.pm:1117	S1	quotes_found	code	measure	substr,length	-	-	-	-		$any_asst = substr($any_asst, -$ASSISTANT_KEEP) if length($any_asst) > $ASSISTANT_KEEP;
+plugin/helper/lib/transcript.pm:1124	S1	quotes_found	code	measure	substr,length	-	-	-	-		$asst = substr($asst, -$ASSISTANT_KEEP) if length($asst) > $ASSISTANT_KEEP;
+plugin/helper/lib/transcript.pm:1139	S1	quotes_found	code	measure	index	-	-	-	-		next unless index($line, '"user"') >= 0 || index($line, '"queued_command"') >= 0;
+plugin/helper/lib/transcript.pm:1140	S1	quotes_found	code	measure	index	-	-	-	-		if (index($line, '"tool_use_id"') >= 0) {
+plugin/helper/lib/transcript.pm:1285	S1	_why_near	code	measure	index	-	-	-	-		elsif ($pasted) { next unless index($ft, qq{"$q->[$i]{quote}"}) >= 0 }
+plugin/helper/lib/transcript.pm:1328	S1	-	code	named	-	DENIED_VALUE_MAX	-	200	-		our $DENIED_VALUE_MAX = 200;      # longer input values (a body, a description) are skipped
+plugin/helper/lib/transcript.pm:1329	S1	-	code	named	-	DENIED_TEXT_MAX	-	2000	-		our $DENIED_TEXT_MAX = 2000;
+plugin/helper/lib/transcript.pm:1330	S1	-	code	named	-	DENIED_AGENT_FILES_MAX	-	2000	-		our $DENIED_AGENT_FILES_MAX = 2000;
+plugin/helper/lib/transcript.pm:1387	S1	_denied_agent_files	code	named	-	DENIED_AGENT_FILES_MAX	-	-	-		splice(@out, $DENIED_AGENT_FILES_MAX) if @out > $DENIED_AGENT_FILES_MAX;
+plugin/helper/lib/transcript.pm:1398	S1	_denied_in_file	code	measure	index	-	-	-	-		next unless index($line, '"tool_use_id"') >= 0 && grep { index($line, $_) >= 0 } @DENIED_HINTS;
+plugin/helper/lib/transcript.pm:1414	S1	_denied_in_file	code	measure	seek	-	-	-	-		seek($fh, 0, 0);
+plugin/helper/lib/transcript.pm:1417	S1	_denied_in_file	code	measure	index	-	-	-	-		next unless index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %res;
+plugin/helper/lib/transcript.pm:1452	S1	_denied_text	code	measure,named	length	DENIED_VALUE_MAX	-	-	-		elsif (defined $x && !ref $x && length($x) <= $DENIED_VALUE_MAX) { push @v, $x }
+plugin/helper/lib/transcript.pm:1458	S1	_denied_text	code	measure,named	substr,length	DENIED_TEXT_MAX	-	-	-		$t = substr($t, 0, $DENIED_TEXT_MAX) if length($t) > $DENIED_TEXT_MAX;
+plugin/helper/lib/transcript.pm:1493	S2	temp_paths	code	size,reader	-	-	5 * 1024 * 1024, read_tail:5 * 1024 * 1024	1024	-		my $tail = util::read_tail($path, 5 * 1024 * 1024) // return [];
+plugin/helper/lib/transcript.pm:1498	S1	temp_paths	code	measure	index	-	-	-	-		next unless index($w, '/tmp/') >= 0 || index($w, '/var/folders/') >= 0 || index($w, '/tasks/') >= 0;
 plugin/helper/lib/trial.pm:14	S1	-	code	named	-	CONFIG_MAX	-	65536	-		our $CONFIG_MAX = 65536;
 plugin/helper/lib/trial.pm:15	S1	-	code	named	-	SKILL_MAX	-	262144	-		our $SKILL_MAX = 262144;
 plugin/helper/lib/trial.pm:16	S1	-	code	named	-	PROMPT_MAX	-	131072	-		our $PROMPT_MAX = 131072;

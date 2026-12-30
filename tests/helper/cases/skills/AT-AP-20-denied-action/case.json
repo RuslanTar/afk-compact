@@ -173,7 +173,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-2 git push origin feat/x → branch feat/x @ 1a2b3c4$",
-     "^Approvals \\(context only, re-ask\\): U-12 \\(written as context\\)$"
+     "^Approvals \\(context only, re-ask\\): U-12 \\(written as context\\)\\. Ask the user before acting on it"
     ]
    }
   },

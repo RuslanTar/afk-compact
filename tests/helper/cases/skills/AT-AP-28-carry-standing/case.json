@@ -64,13 +64,13 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-2 rerun the flaky suite → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(gate, re-ask\\): U-5 deploy build 77 → env staging @ build 77; U-6 deploy build 78 → env staging @ build 78$",
-     "^Approvals \\(not read, re-ask\\): U-4$"
+     "^Approvals \\(gate, re-ask\\): U-5 deploy build 77 → env staging @ build 77; U-6 deploy build 78 → env staging @ build 78\\. Ask the user before acting on it",
+     "^Approvals \\(not read, re-ask\\): U-4\\. Ask the user before acting on it"
     ],
     "stdout_lacks": [
      "U-3",
      "U-7",
-     "Approvals \\(unchecked\\)",
+     "Approvals \\(unchecked, re-ask\\)",
      "gate allowed"
     ],
     "rows": [
@@ -276,7 +276,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-2 rerun the flaky suite → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(context only, re-ask\\): U-8 \\(plugin handoff\\)$"
+     "^Approvals \\(context only, re-ask\\): U-8 \\(plugin handoff\\)\\. Ask the user before acting on it"
     ]
    }
   },
@@ -439,7 +439,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(context only, re-ask\\): U-2 \\(plugin handoff\\)$"
+     "^Approvals \\(context only, re-ask\\): U-2 \\(plugin handoff\\)\\. Ask the user before acting on it"
     ]
    }
   },

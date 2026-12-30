@@ -8,14 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Changed
 
-- An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too, when it was recorded as just that and names the branch. Anything more on a protected branch still asks again, as every push to one did before.
+- An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too, in whatever words Claude's summary recorded it. It covers what you were asked or wrote, with its conditions; a record of more still asks again.
 - A short answer of yours, such as "yes" or "109: approved", now carries an ordinary action over a compaction when it answers a message that asks for that act, in whatever words. Deploys, production writes, force-pushes, deletes and history rewrites still ask again then.
 - For `main` and the other built-in protected names the plugin reads your whole message and the option you picked with its description. They must hold the request or a clear yes; a refusal, a time, a condition the record lacks or another topic asks again.
 - Approvals to merge a merge request into `main` can ask again where 0.1.26 carried them, by the same rule: "merge !41 when the pipeline is green" recorded without the condition, "run the tests and merge !41", a yes to another question, or a message with other instructions in it.
-- A merge request recorded with a second number in its title asks again too, such as "merge MR !73 (fixes #12) into main" after a yes to !73: the number counts as another merge request.
 - An approval to push, tag and release stays valid when it names the branch and the tag, or the pattern `vX.Y.Z`.
 - A force-push, `git filter-repo` or `git filter-branch`, a branch or tag delete and a recursive delete now ask again on any branch after a compaction or a resume when they are recorded as a command, as deploys and production writes do.
 - To be asked before every push or merge to a branch, `main` included, list it in `protected_branches`. A merge request into a listed branch now asks again too, also when only your words or Claude's question name that branch.
+- After a compaction or a resume every approval that has to be asked again now says so in plain words, and the branches in `protected_branches` are named as ones to ask for even when you approved. An approval line that cannot be read is always listed.
 - The report after a handoff is short now: the resume line, the next step, what stops when Claude Code exits, and what is needed from you. The rest is in the handoff file.
 - The reports after a handoff and of `/afk-compact:resume` now leave out lines that have nothing to say.
 

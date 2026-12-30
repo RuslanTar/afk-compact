@@ -3074,7 +3074,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-24$"
+     "^Approvals \\(unchecked, re-ask\\): U-24\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3097,7 +3097,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-25$"
+     "^Approvals \\(unchecked, re-ask\\): U-25\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3120,7 +3120,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-26$"
+     "^Approvals \\(unchecked, re-ask\\): U-26\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3143,7 +3143,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-27$"
+     "^Approvals \\(unchecked, re-ask\\): U-27\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3166,7 +3166,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-28$"
+     "^Approvals \\(unchecked, re-ask\\): U-28\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3189,7 +3189,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-29$"
+     "^Approvals \\(unchecked, re-ask\\): U-29\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3212,7 +3212,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-30$"
+     "^Approvals \\(unchecked, re-ask\\): U-30\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3235,7 +3235,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-31$"
+     "^Approvals \\(unchecked, re-ask\\): U-31\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3258,7 +3258,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-32$"
+     "^Approvals \\(unchecked, re-ask\\): U-32\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3281,7 +3281,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-33$"
+     "^Approvals \\(unchecked, re-ask\\): U-33\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3304,7 +3304,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-34$"
+     "^Approvals \\(unchecked, re-ask\\): U-34\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3327,7 +3327,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-35$"
+     "^Approvals \\(unchecked, re-ask\\): U-35\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3350,7 +3350,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-36$"
+     "^Approvals \\(unchecked, re-ask\\): U-36\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3373,7 +3373,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-37$"
+     "^Approvals \\(unchecked, re-ask\\): U-37\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3396,7 +3396,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-38$"
+     "^Approvals \\(unchecked, re-ask\\): U-38\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3419,7 +3419,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-39$"
+     "^Approvals \\(unchecked, re-ask\\): U-39\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3442,7 +3442,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-40$"
+     "^Approvals \\(unchecked, re-ask\\): U-40\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3465,7 +3465,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-41$"
+     "^Approvals \\(unchecked, re-ask\\): U-41\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3488,7 +3488,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-42$"
+     "^Approvals \\(unchecked, re-ask\\): U-42\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3511,7 +3511,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-43$"
+     "^Approvals \\(unchecked, re-ask\\): U-43\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3534,7 +3534,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-44$"
+     "^Approvals \\(unchecked, re-ask\\): U-44\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3557,7 +3557,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-45$"
+     "^Approvals \\(unchecked, re-ask\\): U-45\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3580,7 +3580,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-46$"
+     "^Approvals \\(unchecked, re-ask\\): U-46\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3603,7 +3603,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-47$"
+     "^Approvals \\(unchecked, re-ask\\): U-47\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3626,7 +3626,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-48$"
+     "^Approvals \\(unchecked, re-ask\\): U-48\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3649,7 +3649,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-49$"
+     "^Approvals \\(unchecked, re-ask\\): U-49\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3672,7 +3672,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-50$"
+     "^Approvals \\(unchecked, re-ask\\): U-50\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3695,7 +3695,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-51$"
+     "^Approvals \\(unchecked, re-ask\\): U-51\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3718,7 +3718,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-52$"
+     "^Approvals \\(unchecked, re-ask\\): U-52\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3741,7 +3741,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-53$"
+     "^Approvals \\(unchecked, re-ask\\): U-53\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3764,7 +3764,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-54$"
+     "^Approvals \\(unchecked, re-ask\\): U-54\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3787,7 +3787,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-55$"
+     "^Approvals \\(unchecked, re-ask\\): U-55\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3810,7 +3810,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-56$"
+     "^Approvals \\(unchecked, re-ask\\): U-56\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3833,7 +3833,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-57$"
+     "^Approvals \\(unchecked, re-ask\\): U-57\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3856,7 +3856,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-58$"
+     "^Approvals \\(unchecked, re-ask\\): U-58\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3879,7 +3879,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-59$"
+     "^Approvals \\(unchecked, re-ask\\): U-59\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3902,7 +3902,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-60$"
+     "^Approvals \\(unchecked, re-ask\\): U-60\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3925,7 +3925,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-61$"
+     "^Approvals \\(unchecked, re-ask\\): U-61\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3948,7 +3948,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-62$"
+     "^Approvals \\(unchecked, re-ask\\): U-62\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3971,7 +3971,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-63$"
+     "^Approvals \\(unchecked, re-ask\\): U-63\\. Ask the user before acting on it"
     ]
    }
   },
@@ -3994,7 +3994,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-64$"
+     "^Approvals \\(unchecked, re-ask\\): U-64\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4017,7 +4017,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-65$"
+     "^Approvals \\(unchecked, re-ask\\): U-65\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4040,7 +4040,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-66$"
+     "^Approvals \\(unchecked, re-ask\\): U-66\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4063,7 +4063,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-67$"
+     "^Approvals \\(unchecked, re-ask\\): U-67\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4086,7 +4086,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-68$"
+     "^Approvals \\(unchecked, re-ask\\): U-68\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4109,7 +4109,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-69$"
+     "^Approvals \\(unchecked, re-ask\\): U-69\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4132,7 +4132,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-70$"
+     "^Approvals \\(unchecked, re-ask\\): U-70\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4155,7 +4155,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-71$"
+     "^Approvals \\(unchecked, re-ask\\): U-71\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4178,7 +4178,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-72$"
+     "^Approvals \\(unchecked, re-ask\\): U-72\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4201,7 +4201,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-73$"
+     "^Approvals \\(unchecked, re-ask\\): U-73\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4224,7 +4224,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-74$"
+     "^Approvals \\(unchecked, re-ask\\): U-74\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4247,7 +4247,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-75$"
+     "^Approvals \\(unchecked, re-ask\\): U-75\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4270,7 +4270,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-76$"
+     "^Approvals \\(unchecked, re-ask\\): U-76\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4293,7 +4293,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-77$"
+     "^Approvals \\(unchecked, re-ask\\): U-77\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4316,7 +4316,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-78$"
+     "^Approvals \\(unchecked, re-ask\\): U-78\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4339,7 +4339,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-79$"
+     "^Approvals \\(unchecked, re-ask\\): U-79\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4485,7 +4485,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-85$"
+     "^Approvals \\(unchecked, re-ask\\): U-85\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4508,7 +4508,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-86$"
+     "^Approvals \\(unchecked, re-ask\\): U-86\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4531,7 +4531,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-87$"
+     "^Approvals \\(unchecked, re-ask\\): U-87\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4554,7 +4554,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-88$"
+     "^Approvals \\(unchecked, re-ask\\): U-88\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4577,7 +4577,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-89$"
+     "^Approvals \\(unchecked, re-ask\\): U-89\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4600,7 +4600,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-90$"
+     "^Approvals \\(unchecked, re-ask\\): U-90\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4623,7 +4623,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-91$"
+     "^Approvals \\(unchecked, re-ask\\): U-91\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4646,7 +4646,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-92$"
+     "^Approvals \\(unchecked, re-ask\\): U-92\\. Ask the user before acting on it"
     ]
    }
   },
@@ -4669,7 +4669,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-93$"
+     "^Approvals \\(unchecked, re-ask\\): U-93\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5217,7 +5217,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-122$"
+     "^Approvals \\(unchecked, re-ask\\): U-122\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5240,7 +5240,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-123$"
+     "^Approvals \\(unchecked, re-ask\\): U-123\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5263,7 +5263,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-124$"
+     "^Approvals \\(unchecked, re-ask\\): U-124\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5286,7 +5286,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-125$"
+     "^Approvals \\(unchecked, re-ask\\): U-125\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5309,7 +5309,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-126$"
+     "^Approvals \\(unchecked, re-ask\\): U-126\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5332,7 +5332,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-127$"
+     "^Approvals \\(unchecked, re-ask\\): U-127\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5355,7 +5355,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-128$"
+     "^Approvals \\(unchecked, re-ask\\): U-128\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5378,7 +5378,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-129$"
+     "^Approvals \\(unchecked, re-ask\\): U-129\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5401,7 +5401,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-130$"
+     "^Approvals \\(unchecked, re-ask\\): U-130\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5424,7 +5424,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-131$"
+     "^Approvals \\(unchecked, re-ask\\): U-131\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5447,7 +5447,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-132$"
+     "^Approvals \\(unchecked, re-ask\\): U-132\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5470,7 +5470,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-133$"
+     "^Approvals \\(unchecked, re-ask\\): U-133\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5493,7 +5493,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-134$"
+     "^Approvals \\(unchecked, re-ask\\): U-134\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5516,7 +5516,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-135$"
+     "^Approvals \\(unchecked, re-ask\\): U-135\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5539,7 +5539,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-136$"
+     "^Approvals \\(unchecked, re-ask\\): U-136\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5562,7 +5562,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-137$"
+     "^Approvals \\(unchecked, re-ask\\): U-137\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5585,7 +5585,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-138$"
+     "^Approvals \\(unchecked, re-ask\\): U-138\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5608,7 +5608,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-139$"
+     "^Approvals \\(unchecked, re-ask\\): U-139\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5631,7 +5631,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-140$"
+     "^Approvals \\(unchecked, re-ask\\): U-140\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5654,7 +5654,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-141$"
+     "^Approvals \\(unchecked, re-ask\\): U-141\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5677,7 +5677,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-142$"
+     "^Approvals \\(unchecked, re-ask\\): U-142\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5700,7 +5700,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-143$"
+     "^Approvals \\(unchecked, re-ask\\): U-143\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5723,7 +5723,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-144$"
+     "^Approvals \\(unchecked, re-ask\\): U-144\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5746,7 +5746,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-145$"
+     "^Approvals \\(unchecked, re-ask\\): U-145\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5769,7 +5769,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-146$"
+     "^Approvals \\(unchecked, re-ask\\): U-146\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5792,7 +5792,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-147$"
+     "^Approvals \\(unchecked, re-ask\\): U-147\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5815,7 +5815,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-148$"
+     "^Approvals \\(unchecked, re-ask\\): U-148\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5838,7 +5838,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-149$"
+     "^Approvals \\(unchecked, re-ask\\): U-149\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5861,7 +5861,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-150$"
+     "^Approvals \\(unchecked, re-ask\\): U-150\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5884,7 +5884,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-151$"
+     "^Approvals \\(unchecked, re-ask\\): U-151\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5907,7 +5907,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-152$"
+     "^Approvals \\(unchecked, re-ask\\): U-152\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5930,7 +5930,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-153$"
+     "^Approvals \\(unchecked, re-ask\\): U-153\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5953,7 +5953,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-154$"
+     "^Approvals \\(unchecked, re-ask\\): U-154\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5976,7 +5976,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-155$"
+     "^Approvals \\(unchecked, re-ask\\): U-155\\. Ask the user before acting on it"
     ]
    }
   },
@@ -5999,7 +5999,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-156$"
+     "^Approvals \\(unchecked, re-ask\\): U-156\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6022,7 +6022,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-157$"
+     "^Approvals \\(unchecked, re-ask\\): U-157\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6045,7 +6045,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-158$"
+     "^Approvals \\(unchecked, re-ask\\): U-158\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6068,7 +6068,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-159$"
+     "^Approvals \\(unchecked, re-ask\\): U-159\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6091,7 +6091,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-160$"
+     "^Approvals \\(unchecked, re-ask\\): U-160\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6114,7 +6114,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-161$"
+     "^Approvals \\(unchecked, re-ask\\): U-161\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6137,7 +6137,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-162$"
+     "^Approvals \\(unchecked, re-ask\\): U-162\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6160,7 +6160,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-163$"
+     "^Approvals \\(unchecked, re-ask\\): U-163\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6183,7 +6183,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-164$"
+     "^Approvals \\(unchecked, re-ask\\): U-164\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6206,7 +6206,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-165$"
+     "^Approvals \\(unchecked, re-ask\\): U-165\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6229,7 +6229,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-166$"
+     "^Approvals \\(unchecked, re-ask\\): U-166\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6252,7 +6252,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-167$"
+     "^Approvals \\(unchecked, re-ask\\): U-167\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6275,7 +6275,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-168$"
+     "^Approvals \\(unchecked, re-ask\\): U-168\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6298,7 +6298,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-169$"
+     "^Approvals \\(unchecked, re-ask\\): U-169\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6321,7 +6321,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-170$"
+     "^Approvals \\(unchecked, re-ask\\): U-170\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6344,7 +6344,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-171$"
+     "^Approvals \\(unchecked, re-ask\\): U-171\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6367,7 +6367,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-172$"
+     "^Approvals \\(unchecked, re-ask\\): U-172\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6390,7 +6390,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-173$"
+     "^Approvals \\(unchecked, re-ask\\): U-173\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6413,7 +6413,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-174$"
+     "^Approvals \\(unchecked, re-ask\\): U-174\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6436,7 +6436,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-175$"
+     "^Approvals \\(unchecked, re-ask\\): U-175\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6459,7 +6459,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-176$"
+     "^Approvals \\(unchecked, re-ask\\): U-176\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6482,7 +6482,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-177$"
+     "^Approvals \\(unchecked, re-ask\\): U-177\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6505,7 +6505,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-201$"
+     "^Approvals \\(unchecked, re-ask\\): U-201\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6528,7 +6528,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-202$"
+     "^Approvals \\(unchecked, re-ask\\): U-202\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6551,7 +6551,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-203$"
+     "^Approvals \\(unchecked, re-ask\\): U-203\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6574,7 +6574,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-204$"
+     "^Approvals \\(unchecked, re-ask\\): U-204\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6597,7 +6597,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-205$"
+     "^Approvals \\(unchecked, re-ask\\): U-205\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6620,7 +6620,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-206$"
+     "^Approvals \\(unchecked, re-ask\\): U-206\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6643,7 +6643,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-207$"
+     "^Approvals \\(unchecked, re-ask\\): U-207\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6666,7 +6666,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-208$"
+     "^Approvals \\(unchecked, re-ask\\): U-208\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6689,7 +6689,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-209$"
+     "^Approvals \\(unchecked, re-ask\\): U-209\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6712,7 +6712,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-210$"
+     "^Approvals \\(unchecked, re-ask\\): U-210\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6735,7 +6735,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-211$"
+     "^Approvals \\(unchecked, re-ask\\): U-211\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6758,7 +6758,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-212$"
+     "^Approvals \\(unchecked, re-ask\\): U-212\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6781,7 +6781,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-213$"
+     "^Approvals \\(unchecked, re-ask\\): U-213\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6804,7 +6804,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-214$"
+     "^Approvals \\(unchecked, re-ask\\): U-214\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6827,7 +6827,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-215$"
+     "^Approvals \\(unchecked, re-ask\\): U-215\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6875,7 +6875,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-217$"
+     "^Approvals \\(unchecked, re-ask\\): U-217\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6898,7 +6898,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-218$"
+     "^Approvals \\(unchecked, re-ask\\): U-218\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6921,7 +6921,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-219$"
+     "^Approvals \\(unchecked, re-ask\\): U-219\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6944,7 +6944,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-220$"
+     "^Approvals \\(unchecked, re-ask\\): U-220\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6967,7 +6967,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-221$"
+     "^Approvals \\(unchecked, re-ask\\): U-221\\. Ask the user before acting on it"
     ]
    }
   },
@@ -6990,7 +6990,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-222$"
+     "^Approvals \\(unchecked, re-ask\\): U-222\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7013,7 +7013,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-223$"
+     "^Approvals \\(unchecked, re-ask\\): U-223\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7036,7 +7036,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-224$"
+     "^Approvals \\(unchecked, re-ask\\): U-224\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7059,7 +7059,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-225$"
+     "^Approvals \\(unchecked, re-ask\\): U-225\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7082,7 +7082,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-226$"
+     "^Approvals \\(unchecked, re-ask\\): U-226\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7105,7 +7105,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-227$"
+     "^Approvals \\(unchecked, re-ask\\): U-227\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7128,7 +7128,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-228$"
+     "^Approvals \\(unchecked, re-ask\\): U-228\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7151,7 +7151,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-229$"
+     "^Approvals \\(unchecked, re-ask\\): U-229\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7174,7 +7174,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-230$"
+     "^Approvals \\(unchecked, re-ask\\): U-230\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7197,7 +7197,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-231$"
+     "^Approvals \\(unchecked, re-ask\\): U-231\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7370,7 +7370,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-238$"
+     "^Approvals \\(unchecked, re-ask\\): U-238\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7393,7 +7393,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-239$"
+     "^Approvals \\(unchecked, re-ask\\): U-239\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7441,7 +7441,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-241$"
+     "^Approvals \\(unchecked, re-ask\\): U-241\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7464,7 +7464,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-242$"
+     "^Approvals \\(unchecked, re-ask\\): U-242\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7487,7 +7487,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-243$"
+     "^Approvals \\(unchecked, re-ask\\): U-243\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7510,7 +7510,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-244$"
+     "^Approvals \\(unchecked, re-ask\\): U-244\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7533,7 +7533,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-245$"
+     "^Approvals \\(unchecked, re-ask\\): U-245\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7556,7 +7556,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-246$"
+     "^Approvals \\(unchecked, re-ask\\): U-246\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7579,7 +7579,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-247$"
+     "^Approvals \\(unchecked, re-ask\\): U-247\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7602,7 +7602,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-248$"
+     "^Approvals \\(unchecked, re-ask\\): U-248\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7700,7 +7700,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-252$"
+     "^Approvals \\(unchecked, re-ask\\): U-252\\. Ask the user before acting on it"
     ]
    }
   },
@@ -7723,7 +7723,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-253$"
+     "^Approvals \\(unchecked, re-ask\\): U-253\\. Ask the user before acting on it"
     ]
    },
    "options": {
@@ -7749,7 +7749,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-254$"
+     "^Approvals \\(unchecked, re-ask\\): U-254\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8272,7 +8272,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-275$"
+     "^Approvals \\(unchecked, re-ask\\): U-275\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8295,7 +8295,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-276$"
+     "^Approvals \\(unchecked, re-ask\\): U-276\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8318,7 +8318,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-277$"
+     "^Approvals \\(unchecked, re-ask\\): U-277\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8341,7 +8341,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-278$"
+     "^Approvals \\(unchecked, re-ask\\): U-278\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8364,7 +8364,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-279$"
+     "^Approvals \\(unchecked, re-ask\\): U-279\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8462,7 +8462,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-301$"
+     "^Approvals \\(unchecked, re-ask\\): U-301\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8485,7 +8485,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-302$"
+     "^Approvals \\(unchecked, re-ask\\): U-302\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8508,7 +8508,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-303$"
+     "^Approvals \\(unchecked, re-ask\\): U-303\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8531,7 +8531,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-304$"
+     "^Approvals \\(unchecked, re-ask\\): U-304\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8554,7 +8554,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-305$"
+     "^Approvals \\(unchecked, re-ask\\): U-305\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8577,7 +8577,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-306$"
+     "^Approvals \\(unchecked, re-ask\\): U-306\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8600,7 +8600,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-307$"
+     "^Approvals \\(unchecked, re-ask\\): U-307\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8623,7 +8623,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-308$"
+     "^Approvals \\(unchecked, re-ask\\): U-308\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8646,7 +8646,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-309$"
+     "^Approvals \\(unchecked, re-ask\\): U-309\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8669,7 +8669,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-310$"
+     "^Approvals \\(unchecked, re-ask\\): U-310\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8692,7 +8692,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-311$"
+     "^Approvals \\(unchecked, re-ask\\): U-311\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8715,7 +8715,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-312$"
+     "^Approvals \\(unchecked, re-ask\\): U-312\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8738,7 +8738,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-313$"
+     "^Approvals \\(unchecked, re-ask\\): U-313\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8761,7 +8761,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-314$"
+     "^Approvals \\(unchecked, re-ask\\): U-314\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8784,7 +8784,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-315$"
+     "^Approvals \\(unchecked, re-ask\\): U-315\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8807,7 +8807,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-316$"
+     "^Approvals \\(unchecked, re-ask\\): U-316\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8830,7 +8830,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-317$"
+     "^Approvals \\(unchecked, re-ask\\): U-317\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8853,7 +8853,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-318$"
+     "^Approvals \\(unchecked, re-ask\\): U-318\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8876,7 +8876,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-319$"
+     "^Approvals \\(unchecked, re-ask\\): U-319\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8899,7 +8899,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-320$"
+     "^Approvals \\(unchecked, re-ask\\): U-320\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8922,7 +8922,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-321$"
+     "^Approvals \\(unchecked, re-ask\\): U-321\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8945,7 +8945,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-322$"
+     "^Approvals \\(unchecked, re-ask\\): U-322\\. Ask the user before acting on it"
     ]
    }
   },
@@ -8968,7 +8968,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-323$"
+     "^Approvals \\(unchecked, re-ask\\): U-323\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9241,7 +9241,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-334$"
+     "^Approvals \\(unchecked, re-ask\\): U-334\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9264,7 +9264,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-335$"
+     "^Approvals \\(unchecked, re-ask\\): U-335\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9287,7 +9287,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-336$"
+     "^Approvals \\(unchecked, re-ask\\): U-336\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9310,7 +9310,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-337$"
+     "^Approvals \\(unchecked, re-ask\\): U-337\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9333,7 +9333,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-338$"
+     "^Approvals \\(unchecked, re-ask\\): U-338\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9381,7 +9381,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-340$"
+     "^Approvals \\(unchecked, re-ask\\): U-340\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9404,7 +9404,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-341$"
+     "^Approvals \\(unchecked, re-ask\\): U-341\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9427,7 +9427,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-342$"
+     "^Approvals \\(unchecked, re-ask\\): U-342\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9450,7 +9450,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-343$"
+     "^Approvals \\(unchecked, re-ask\\): U-343\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9498,7 +9498,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-345$"
+     "^Approvals \\(unchecked, re-ask\\): U-345\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9721,7 +9721,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-354$"
+     "^Approvals \\(unchecked, re-ask\\): U-354\\. Ask the user before acting on it"
     ]
    }
   },
@@ -9744,12 +9744,12 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-355$"
+     "^Approvals \\(gate, re-ask\\): U-355 .*\\. Ask the user before acting on it"
     ]
    }
   },
   {
-   "name": "asks: a yes to !73, a record with a second number in its title",
+   "name": "carries: a yes to !73, a record with a second number in its title",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -9766,8 +9766,11 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-356$"
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-356 "
+    ],
+    "stdout_lacks": [
+     "unchecked",
+     "re-ask"
     ]
    }
   },

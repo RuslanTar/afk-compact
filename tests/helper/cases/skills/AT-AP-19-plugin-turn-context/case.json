@@ -234,7 +234,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(context only, re-ask\\): U-2 \\(plugin handoff\\), U-12 \\(plugin handoff\\)$"
+     "^Approvals \\(context only, re-ask\\): U-2 \\(plugin handoff\\), U-12 \\(plugin handoff\\)\\. Ask the user before acting on it"
     ],
     "stdout_lacks": [
      "^Approvals \\(checked\\): U-"

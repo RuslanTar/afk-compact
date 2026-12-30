@@ -218,7 +218,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-2 merge MR !12 → MR !12 @ head 9f8e7d6$",
-     "^Approvals \\(unchecked\\): U-7, U-12, U-32$"
+     "^Approvals \\(unchecked, re-ask\\): U-7, U-12, U-32\\. Ask the user before acting on it"
     ]
    }
   }

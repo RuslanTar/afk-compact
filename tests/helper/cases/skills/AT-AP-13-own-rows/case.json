@@ -213,7 +213,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-11 git push origin feat/x → branch feat/x @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -236,7 +236,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-2, U-11$"
+     "^Approvals \\(unchecked, re-ask\\): U-2, U-11\\. Ask the user before acting on it"
     ]
    }
   },
@@ -259,7 +259,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-11 git push origin feat/x → branch feat/x @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-6$"
+     "^Approvals \\(unchecked, re-ask\\): U-6\\. Ask the user before acting on it"
     ]
    }
   },

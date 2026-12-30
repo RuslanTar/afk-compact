@@ -1053,6 +1053,8 @@ sub quotes_found {
         $q[$i]{verbs} = $asks->[$i]{verbs} || [];
         $q[$i]{both} = $asks->[$i]{both} ? 1 : 0;
         $q[$i]{grants} = $asks->[$i]{grants};
+        # `all`: every answer is asked, not the first that fits (skills::approvals::_heard_act).
+        $q[$i]{all} = $asks->[$i]{all};
         $q[$i]{listed} = $asks->[$i]{listed} || sub { 0 };
         $q[$i]{says} = $q[$i]{both} && $asks->[$i]{says} ? $asks->[$i]{says}->($asks->[$i]{quote}) : '';
         $q[$i]{averbs} = _verbs($asks->[$i]{action});
@@ -1173,7 +1175,7 @@ sub quotes_found {
                 my $ft = _fold($d->{text});
                 my $fw = _whole($d->{text});
                 for my $i (0 .. $#q) {
-                    next if $found[$i] || $q[$i]{quote} eq '';
+                    next if $found[$i] && !$q[$i]{all} || $q[$i]{quote} eq '';
                     next unless $q[$i]{short} ? $fw eq $q[$i]{whole} : $ft =~ $q[$i]{re};
                     next if $q[$i]{listed}->($d->{text}, $d->{ctx});
                     if ($q[$i]{short}) {
@@ -1213,7 +1215,7 @@ sub quotes_found {
         my $ft = _fold($t);
         my $fw = _whole($t);
         for my $i (0 .. $#q) {
-            next if $found[$i] || $q[$i]{quote} eq '';
+            next if $found[$i] && !$q[$i]{all} || $q[$i]{quote} eq '';
             if ($q[$i]{short}) {
                 my $plain = $ft !~ $ITEM_RE && !defined $q[$i]{qnum};
                 my $named = grep { $asst =~ $_ } @{ $q[$i]{ids} };

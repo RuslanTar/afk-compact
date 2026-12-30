@@ -250,7 +250,7 @@
     "stdout_lacks": [
      "^Approvals.*\\bU-(?:2|3|5|6|12|13)\\b",
      "context only",
-     "^Approvals \\(unchecked\\)",
+     "^Approvals \\(unchecked, re-ask\\)",
      "^Approvals \\(gate"
     ],
     "rows": [
@@ -528,7 +528,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(context only, re-ask\\): U-9 \\(plugin handoff\\)$"
+     "^Approvals \\(context only, re-ask\\): U-9 \\(plugin handoff\\)\\. Ask the user before acting on it"
     ],
     "stdout_lacks": [
      "^Approvals.*\\bU-(?:7|8|10)\\b"

@@ -116,7 +116,7 @@ sub run {
         }
     }
     my ($al, $arow) = skills::approvals::handoff_lines($d, $ctx, $id->{sid});
-    push @out, @$al;
+    push @out, @$al, skills::approvals::protected_line();
     $ctx->log('approvals_carry', $arow) if $arow;
     push @out, @{ needs_ask($d) };
     return \@out;

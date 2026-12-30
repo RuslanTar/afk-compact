@@ -1191,7 +1191,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 bin/restart retry → branch feat/x @ $HEADSHA$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
