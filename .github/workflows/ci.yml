@@ -176,6 +176,8 @@ jobs:
       - name: The case runner's native modes, the settings table and the slice lists
         run: |
           export PATH="/usr/bin:$PATH" STORE_NATIVE_BIN="$PWD/native/target/debug/store"
+          # test_native_netgate resolves crates offline that no build of ours downloads
+          (cd native && ../tools/rust-env cargo fetch --locked)
           cd tools/lib
           python3 -B -m unittest -v test_runner_modes test_suite_modes test_settings_table test_native_check.NativeGate test_native_netgate
 
