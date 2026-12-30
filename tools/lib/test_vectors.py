@@ -192,6 +192,8 @@ class Branch(unittest.TestCase):
     ESCAPE_PROSE = {"PORT-DEBT.md": "ledger prose",
                     "native/src/jsonc.rs": "code: the decoder's doc and its unit tests' byte literals",
                     "native/src/testkit.rs": "code: the __test harness's JSON reader and its tests",
+                    "native/tests/cmd_queue.rs": "code: a question record's JSON as a byte literal",
+                    "native/tests/corelib.rs": "code: JSON inputs as raw and byte literals",
                     "native/tests/jsonc.rs": "code: inputs beside jsonc.pm's twin",
                     "tests/contract/cli.json": "port_fixes prose (PF-12, PF-13); their pins are vectors",
                     "tests/helper/run.pl": "a comment",
