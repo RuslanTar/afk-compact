@@ -1116,7 +1116,7 @@ def no_args_inline_hits(target, brand):
 
 
 READBACK_ALWAYS = "Always write Status, Goal and Next:"
-READBACK_ADD = "only when it has something to report"
+READBACK_ADD = "Before Next, a line for each true fact only:"
 
 
 def readback_hits(target, brand):

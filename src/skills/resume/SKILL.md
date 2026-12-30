@@ -186,15 +186,13 @@ Goal: <ticket goal>; latest request: <quote or paraphrase>
 Next: Starting <Step 1> now | Stopped: <stop rule>
 ```
 
-Between Goal and Next add one of these, or a part, only when it has something to report, never "none": <!-- no filled-in empty lines -->
-
-```
-Drift: <changed rows only>
-In flight: <B-n id: status → action>
-Evidence: <missing, withheld, redacted or pruned items that a next step needs>
-Binding: <the U- rules the next steps touch> · approvals carried: U-n (<action>) · decided without you (say if any is wrong): <D-n choice of source agent that changes result, scope, cost or risk>
-Could not verify: <items a next step rests on>
-```
+Before Next, a line for each true fact only: <!-- no filled-in empty lines: Haiku filled in a template of these lines, conditions left 3 empty ones of 10 in three live runs -->
+- HEAD, branch or files changed: `Drift:` how.
+- A job runs, ended or failed: `In flight:` id, status, action.
+- An item a next step needs is gone: `Evidence:` which.
+- A U- rule or carried approval applies: `Binding:` it.
+- An agent's D-n changes result, scope, cost or risk: `Decided without you (say if wrong):` it.
+- An unchecked fact a next step needs: `Could not verify:` it.
 
 End with the verdict: `Needs you:` and numbered items in plain language, or the one line `Nothing needed from you`; needs that come later go on one `Coming up:` line, never in the list. Under `resume_proceed: confirm` (R9) the first item is the user's go. For each item give: <!-- the agent's own D- lines are shown so the user can overturn them; this verdict in plain words; review-fix: under confirm the work waits on the user's go -->
 - what it is and why it matters;
@@ -202,6 +200,8 @@ End with the verdict: `Needs you:` and numbered items in plain language, or the 
 - what it blocks.
 
 Write owner steps as a walk-through: where, what, the exact command. Never shorten questions or owner steps to fit the report. Ask only questions the user owns. Settle agent-raised ones yourself, or label your choice `proposed`. Ask in the report text, not with a prompt that holds the turn open. A timeout or a missing reply is not an answer; never ask that question in a dialog again before the user's next own message: list it under `Needs you`. <!-- 0.1.3 (usage review: 9 questions asked again in a dialog right after one timed out at 600 s; one session 5 times, ~40 min blocked) -->
+
+Last, reread: delete each line but the verdict saying none, nothing or not needed.
 
 ## R9 Proceed or stop
 

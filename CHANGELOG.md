@@ -18,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - To be asked before every push or merge to a branch, `main` included, list it in `protected_branches`. A merge request into a listed branch now asks again too, also when only your words or Claude's question name that branch.
 - After a compaction or a resume every approval that has to be asked again now says so in plain words, and the branches in `protected_branches` are named as ones to ask for even when you approved. An approval line that cannot be read is always listed.
 - The report after a handoff is short now: the resume line, the next step, what stops when Claude Code exits, and what is needed from you. The rest is in the handoff file.
-- The reports after a handoff and of `/afk-compact:resume` now leave out lines that have nothing to say.
+- The reports after a handoff and of `/afk-compact:resume` now ask Claude to leave out lines that have nothing to say.
 
 ## [0.1.26] - 2026-12-30
 
