@@ -177,7 +177,7 @@ jobs:
         run: |
           export PATH="/usr/bin:$PATH" STORE_NATIVE_BIN="$PWD/native/target/debug/store"
           cd tools/lib
-          python3 -B -m unittest -v test_runner_modes test_suite_modes test_settings_table test_native_check.NativeGate
+          python3 -B -m unittest -v test_runner_modes test_suite_modes test_settings_table test_native_check.NativeGate test_native_netgate
 
   # The port's contract checks, which tools/check integration runs too: what a change of the Perl
   # helper, its cases or tests/contract leaves stale (vectors, inventories, cited lines, the ledger).
@@ -199,9 +199,9 @@ jobs:
             echo "::endgroup::"
           done
           exit $rc
-      # three test files that fail on a change of native/ or a gate, which only the integration run holds otherwise
-      - name: The tests of the no-network gate, the gate plan and the vectors
-        run: cd tools/lib && python3 -B -m unittest test_native_netgate test_contract_gates test_vectors.Branch
+      # two test files that fail on a change of native/ or a gate, which only the integration run holds otherwise
+      - name: The tests of the gate plan and the vectors
+        run: cd tools/lib && python3 -B -m unittest test_contract_gates test_vectors.Branch
       # job helper runs these too, but not in a run of the native jobs alone. No TMPDIR: on Linux
       # RUNNER_TEMP lies in the account's home, where the runner's home rule refuses its work dirs
       - name: The case runner's own cases
