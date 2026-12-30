@@ -514,15 +514,15 @@ plugin/helper/lib/sidecar.pm:107	newest	string	interp	-		my $raw = util::read_fi
 plugin/helper/lib/skills/approvals.pm:725	classes	string	interp	-		$to = [ map { "$o->{remote}/$_" } grep { $is->($_) } @{ $o->{to} } ] if $o && $o->{push};
 plugin/helper/lib/skills/approvals.pm:1021	_branch_word	string	interp	-		return 0 if defined $cwd && -e "$cwd/$w";
 plugin/helper/lib/skills/approvals.pm:1167	_default_branches	string	interp	-		my $x = eval { skills::gitfacts::line(skills::gitfacts::git($cwd, 'symbolic-ref', '--short', '-q', "refs/remotes/$r/HEAD")) };
-plugin/helper/lib/skills/approvals.pm:2253	hash_path	string	interp	-		return "$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json";
-plugin/helper/lib/skills/approvals.pm:2272	_found	string	interp	-		my $p = "$r/.sessions/$rel";
-plugin/helper/lib/skills/approvals.pm:2275	_found	string	interp	-		return "$ctx->{root}/.sessions/$rel";
-plugin/helper/lib/skills/approvals.pm:2392	transcript_path	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
-plugin/helper/lib/skills/approvals.pm:2397	transcript_path	string	interp	$slug		my $p = "$cfg/projects/$slug/$sid.jsonl";
-plugin/helper/lib/skills/approvals.pm:2457	claim_path	string	interp	-		sub claim_path { my ($ctx, $s) = @_; return "$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json" }
-plugin/helper/lib/skills/approvals.pm:2464	claim_found	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
-plugin/helper/lib/skills/approvals.pm:2474	successor_claim	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
-plugin/helper/lib/skills/approvals.pm:2529	_in_store	string	interp	-		return 1 if index($p, "$r/") == 0;
+plugin/helper/lib/skills/approvals.pm:2428	hash_path	string	interp	-		return "$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json";
+plugin/helper/lib/skills/approvals.pm:2447	_found	string	interp	-		my $p = "$r/.sessions/$rel";
+plugin/helper/lib/skills/approvals.pm:2450	_found	string	interp	-		return "$ctx->{root}/.sessions/$rel";
+plugin/helper/lib/skills/approvals.pm:2567	transcript_path	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
+plugin/helper/lib/skills/approvals.pm:2572	transcript_path	string	interp	$slug		my $p = "$cfg/projects/$slug/$sid.jsonl";
+plugin/helper/lib/skills/approvals.pm:2632	claim_path	string	interp	-		sub claim_path { my ($ctx, $s) = @_; return "$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json" }
+plugin/helper/lib/skills/approvals.pm:2639	claim_found	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
+plugin/helper/lib/skills/approvals.pm:2649	successor_claim	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
+plugin/helper/lib/skills/approvals.pm:2704	_in_store	string	interp	-		return 1 if index($p, "$r/") == 0;
 plugin/helper/lib/skills/begin.pm:92	run	string	interp	$topic		my $want = "$ctx->{root}/$g->{repo}/$topic";
 plugin/helper/lib/skills/begin.pm:122	run	string	interp	$bucket		$stage = "$bucket/.staging/$id->{sid8}-$nonce";
 plugin/helper/lib/skills/begin.pm:127	run	string	interp	$bucket		skills::util::mkdir_p("$bucket/.staging");
@@ -740,13 +740,13 @@ plugin/helper/lib/sweep.pm:105	run	code	concat	-		my $index = rc::watch() . '/ev
 plugin/helper/lib/sweep.pm:136	run	string	interp	$a{bucket}		my $sum = evidence::du("$a{bucket}/evidence") + evidence::du("$a{bucket}/compact");
 plugin/helper/lib/sweep.pm:140	run	code	concat	$a{bucket}		my $rel = index($a{bucket}, rc::root() . '/') == 0 ? substr($a{bucket}, length(rc::root()) + 1) : util::abbrev($a{bucket});
 plugin/helper/lib/testgate.pm:43	marked	string	interp	-		my @l = defined $r ? lstat("$r/$MARK") : ();
-plugin/helper/lib/transcript.pm:1362	_denied_agent_files	string	interp	-		my $d = "$dir/$base/subagents";
-plugin/helper/lib/transcript.pm:1364	_denied_agent_files	string	interp	-		push @out, map { "$d/$_" } grep { /\Aagent-[A-Za-z0-9_-]+\.jsonl\z/ } util::list_dir($d);
-plugin/helper/lib/transcript.pm:1365	_denied_agent_files	string	interp	-		my $w = "$d/workflows";
-plugin/helper/lib/transcript.pm:1366	_denied_agent_files	string	interp	-		for my $run (grep { /\A[A-Za-z0-9_.-]+\z/ && !/\A\.\.?\z/ && -d "$w/$_" } util::list_dir($w)) {
-plugin/helper/lib/transcript.pm:1367	_denied_agent_files	string	interp	-		push @out, map { "$w/$run/$_" } grep { /\Aagent-[A-Za-z0-9_-]+\.jsonl\z/ } util::list_dir("$w/$run");
-plugin/helper/lib/transcript.pm:1455	subagent_files	string	interp	-		my $d = "$dir/$base/subagents";
-plugin/helper/lib/transcript.pm:1459	subagent_files	string	interp	-		push @out, { path => "$d/$f", agent_id => $1 };
+plugin/helper/lib/transcript.pm:1376	_denied_agent_files	string	interp	-		my $d = "$dir/$base/subagents";
+plugin/helper/lib/transcript.pm:1378	_denied_agent_files	string	interp	-		push @out, map { "$d/$_" } grep { /\Aagent-[A-Za-z0-9_-]+\.jsonl\z/ } util::list_dir($d);
+plugin/helper/lib/transcript.pm:1379	_denied_agent_files	string	interp	-		my $w = "$d/workflows";
+plugin/helper/lib/transcript.pm:1380	_denied_agent_files	string	interp	-		for my $run (grep { /\A[A-Za-z0-9_.-]+\z/ && !/\A\.\.?\z/ && -d "$w/$_" } util::list_dir($w)) {
+plugin/helper/lib/transcript.pm:1381	_denied_agent_files	string	interp	-		push @out, map { "$w/$run/$_" } grep { /\Aagent-[A-Za-z0-9_-]+\.jsonl\z/ } util::list_dir("$w/$run");
+plugin/helper/lib/transcript.pm:1469	subagent_files	string	interp	-		my $d = "$dir/$base/subagents";
+plugin/helper/lib/transcript.pm:1473	subagent_files	string	interp	-		push @out, { path => "$d/$f", agent_id => $1 };
 plugin/helper/lib/trial.pm:35	dir	code	concat	-		sub dir { return util::home() . '/.cache/' . ctx::brand() . '-trial' }
 plugin/helper/lib/trial.pm:36	config_path	code	concat	-		sub config_path { return dir() . '/trial.json' }
 plugin/helper/lib/trial.pm:45	inside	string	interp	-		return index($p, "$r/") == 0 ? 1 : 0;

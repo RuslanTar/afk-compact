@@ -183,6 +183,7 @@ sub last_prompt_epoch {
 #     action's verbs stand there and no other branch, merge request, repository or remote) says so of
 #     that item, of the assistant text since the last human row, or of the dialog's question with
 #     the picked option. An ask without `fits` never gets there.
+# An answer to a question about a branch the user listed never counts for a line that leaves it out (`listed`).
 # With `grants` in the ask (a push or merge that goes to a shipped protected name) that test
 # (skills::approvals::_grants, a closed rule over the words and the text answered) stands for both,
 # for a quote of any length and also when the text names the target ("Run the linter on main?" asks
@@ -895,12 +896,13 @@ sub _dialog_answers {
             }
         }
         push @mine, { text => $n, ctx => $q->{text}, kind => 'notes', picks => 1 } if $noted;
-        $_->{noted} = $noted for @mine;
+        ($_->{noted}, $_->{note}) = ($noted, $noted ? $n : undef) for @mine;
         # the question an answer agrees to, whole: the header, the question and the picked options'
         # descriptions (a typed answer or notes picked none)
         my %d = ref $q->{desc} eq 'HASH' ? %{ $q->{desc} } : ();
         for my $m (@mine) {
             my @pk = $m->{kind} eq 'label' ? ($m->{text}) : $m->{kind} eq 'multi' ? (grep { $isl{$_} } split /, /, $m->{text}) : ();
+            $m->{descs} = [ map { $d{$_} // () } @pk ];
             $m->{whole} = join "\n", grep { defined && /\S/ } $q->{header}, $q->{text}, map { $d{$_} } @pk;
             $m->{ord} = dialog_order($q);
         }
@@ -974,20 +976,29 @@ sub _words_item {
         next unless $l =~ $ITEM_RE;
         my ($n, $body) = (0 + $1, $2 // '');
         next unless _whole($body) eq $q->{wbody} && !(defined $q->{qnum} && $n != $q->{qnum});
-        return 1 if grep { _approves($q, $body, $_, 'item') } _items($asst, $n);
+        return 1 if grep { _approves($q, $body, $_, 'item', $msg, $n) } _items($asst, $n);
     }
     return 0;
 }
 
-# _approves(quote record, words, text answered, how) -> 1 when a short answer agrees and the text it
+# _answers(quote record, dialog answer) -> what the ask's `grants` says of an answer in a dialog: the words with
+# the note the user wrote beside them, the question, and the picked options' descriptions.
+sub _answers {
+    my ($q, $d) = @_;
+    my $how = ($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? 'label' : 'dialog';
+    my $msg = join "\n", grep { defined && /\S/ } $d->{text}, $how eq 'label' ? $d->{note} : ();
+    return $q->{grants}->($d->{text}, $d->{ctx}, $how, $msg, undef, $d->{descs});
+}
+
+# _approves(quote record, words, text answered, how [, message, item number]) -> 1 when a short answer agrees and the text it
 # answers asks for the action; the ask's `grants` decides both when it has one.
 sub _approves {
-    my ($q, $words, $text, $how) = @_;
-    return $q->{grants}->($words, $text, $how) if $q->{grants};
+    my ($q, $words, $text, $how, $msg, $n) = @_;
+    return $q->{grants}->($words, $text, $how, $msg // $words, $n) if $q->{grants};
     return ($how eq 'label' ? _fold($words) !~ $ITEM_NO : _agrees($words, $q)) && $q->{fits}->($how =~ /\A(?:label|dialog)\z/ ? "$text\n$words" : $text) ? 1 : 0;
 }
 
-# _long_fits(quote record, text answered, how, message) -> 1 when a quote of $SHORT_WORDS words or
+# _long_fits(quote record, text answered [, how, message]) -> 1 when a quote of $SHORT_WORDS words or
 # more counts for its action: always, but for a push or merge to a shipped protected name only when
 # the ask's `grants` says so; when the line names such a name beside another branch it goes to
 # (`both` alone), when the ask's `says` found the act in the quote (`act`), or the quote has a
@@ -1042,6 +1053,7 @@ sub quotes_found {
         $q[$i]{verbs} = $asks->[$i]{verbs} || [];
         $q[$i]{both} = $asks->[$i]{both} ? 1 : 0;
         $q[$i]{grants} = $asks->[$i]{grants};
+        $q[$i]{listed} = $asks->[$i]{listed} || sub { 0 };
         $q[$i]{says} = $q[$i]{both} && $asks->[$i]{says} ? $asks->[$i]{says}->($asks->[$i]{quote}) : '';
         $q[$i]{averbs} = _verbs($asks->[$i]{action});
     }
@@ -1162,17 +1174,18 @@ sub quotes_found {
                 my $fw = _whole($d->{text});
                 for my $i (0 .. $#q) {
                     next if $found[$i] || $q[$i]{quote} eq '';
+                    next unless $q[$i]{short} ? $fw eq $q[$i]{whole} : $ft =~ $q[$i]{re};
+                    next if $q[$i]{listed}->($d->{text}, $d->{ctx});
                     if ($q[$i]{short}) {
-                        next unless $fw eq $q[$i]{whole};
                         my $named = grep { $d->{ctx} =~ $_ } @{ $q[$i]{ids} };
                         my $ok = !$named || $q[$i]{both}
-                            ? _approves($q[$i], $d->{text}, $d->{whole} // $d->{ctx}, ($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? 'label' : 'dialog') : 1;
+                            ? $q[$i]{grants} ? _answers($q[$i], $d) : _approves($q[$i], $d->{text}, $d->{whole} // $d->{ctx}, ($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? 'label' : 'dialog') : 1;
                         if (!$named || !$ok) {
                             $words[$i] //= 'dialog' if $ok;
                             next;
                         }
                     } else {
-                        next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], $q[$i]{grants} ? $d->{whole} // $d->{ctx} : join("\n", grep { defined } $d->{whole} // $d->{ctx}, $d->{text}), 'dialog', $d->{text});
+                        next unless $ft =~ $q[$i]{re} && ($q[$i]{grants} ? _answers($q[$i], $d) : _long_fits($q[$i], join "\n", grep { defined } $d->{whole} // $d->{ctx}, $d->{text}));
                     }
                     $found[$i] = 1;
                     $origins->[$i] = 'dialog' if $origins;
@@ -1207,6 +1220,7 @@ sub quotes_found {
                 my $ok = !$named || $q[$i]{both}
                     ? $asst =~ /\S/ && ($plain ? $fw eq $q[$i]{whole} && _approves($q[$i], $t, $asst, '')
                         : $q[$i]{wbody} ne '' && _words_item($t, $q[$i], $asst)) : 1;
+                $ok = 0 if $ok && $q[$i]{listed}->($t, $asst);
                 if (!$named || !$ok) {
                     $words[$i] //= $o if $ok;
                     next;
@@ -1219,7 +1233,7 @@ sub quotes_found {
                     next;
                 }
             } else {
-                next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], $asst, '', $t);
+                next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], $asst, '', $t) && !$q[$i]{listed}->($t, $asst);
             }
             $found[$i] = 1;
             $origins->[$i] = $o if $origins;

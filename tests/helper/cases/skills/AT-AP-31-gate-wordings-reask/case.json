@@ -38,7 +38,7 @@
    ]
   },
   {
-   "name": "every deploy approval re-asks, whatever the words: a question (N1), a negated sentence (N2), a but-never clause (N3), a gate the words do not name (N4) and a plain deploy (N8); an ordinary push to main carries (N5, N6, N7, N9 with a remote prefix)",
+   "name": "every deploy approval re-asks, whatever the words: a question (N1), a negated sentence (N2), a but-never clause (N3), a gate the words do not name (N4) and a plain deploy (N8); an ordinary push to main carries (N6, N7, N9 with a remote prefix), but not beside a clause that is no known remark (N5)",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -55,7 +55,8 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked\\): U-65 git push origin main → branch main @ 1a2b3c4; U-66 git push origin main → branch main @ 1a2b3c4; U-67 git push origin main → branch main @ 1a2b3c4; U-69 git push origin HEAD:main → branch origin/main @ 1a2b3c4$",
+     "^Approvals \\(checked\\): U-66 git push origin main → branch main @ 1a2b3c4; U-67 git push origin main → branch main @ 1a2b3c4; U-69 git push origin HEAD:main → branch origin/main @ 1a2b3c4$",
+     "^Approvals \\(unchecked\\): U-65$",
      "^Approvals \\(gate, re-ask\\): U-61 deploy build 78 → env staging @ build 78; U-62 deploy build 78 → env staging @ build 78; U-63 deploy build 78 to production → env production @ build 78; U-64 deploy build 78 to production → env production @ build 78; U-68 deploy build 78 → env staging @ build 78$"
     ],
     "stdout_lacks": [

@@ -116,9 +116,9 @@ plugin/helper/lib/skills/approvals.pm:740	classes	regex	-	-		|| $act =~ /\b(?:fo
 plugin/helper/lib/skills/approvals.pm:748	-	regex	-	-		my $RM = qr/(?i:origin|upstream|fork|github|gitlab)/;
 plugin/helper/lib/skills/approvals.pm:991	_push_named	regex	-	-		if ($x =~ /\A-/) { $take = 1 if $x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/; next }
 plugin/helper/lib/skills/approvals.pm:1406	-	string	-	-		copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
-plugin/helper/lib/skills/approvals.pm:1658	_names	regex	-	-		if ($w =~ /\A(?:origin|upstream|fork)\z/i) { $n{remote}{ lc $w } = 1; next }
-plugin/helper/lib/skills/approvals.pm:1744	-	regex	-	-		my $HOLD = qr/$B(?:no|not|nope|nah|never|cannot|\w+n't|dont|without|nobody|none|nothing|neither|wait|stop|cancel|hold|holding|skip|later|pause|abort|postpone|delay|avoid|undo|revert|refrain|forget|block|leave|except|only|myself|ourselves|f…
-plugin/helper/lib/skills/approvals.pm:2092	_around	regex	-	-		push @in, $in[-1] + 1 if $next && $next->[1] =~ /\A(?:no|wait|stop|hold|actually|ні|зачекай|чекай|стоп|нет|подожди|nein|warte|halt|stopp)$E(?! need| problem)/i;
+plugin/helper/lib/skills/approvals.pm:1676	_names	regex	-	-		if ($w =~ /\A(?:origin|upstream|fork)\z/i) { $n{remote}{ lc $w } = 1; next }
+plugin/helper/lib/skills/approvals.pm:1767	-	regex	-	-		my $HOLD = qr/$B(?:no|not|nope|nah|never|cannot|\w+n't|dont|without|nobody|none|nothing|neither|wait|stop|cancel|hold|holding|skip|later|pause|abort|postpone|delay|avoid|undo|revert|refrain|forget|block|leave|except|only|myself|ourselves|f…
+plugin/helper/lib/skills/approvals.pm:2117	-	regex	-	-		my $TERMS = qr/$B(?:first|only|until|till|before|unless|later|wait|tomorrow|tonight|afterwards|after|once|when(?:ever)?|if|as soon as|(?:mon|tues|wednes|thurs|fri|satur|sun)day|next week|at (?:noon|[0-9])|спочатку|спершу|сначала|після|посл…
 plugin/helper/lib/skills/cli.pm:24	opts	code	$SIG{__WARN__}	perl hook		local $SIG{__WARN__} = sub { push @err, $_[0] };
 plugin/helper/lib/skills/ctx.pm:160	liveness	code	kill 0	W-PROC-3		return (kill(0, $pid) || $!{EPERM}) ? 'run' : 'gone';
 plugin/helper/lib/skills/inventory.pm:74	run	code	kill 0	W-PROC-3		skills::cli::say("leftover pid: $pid alive=" . (kill(0, $pid) || $!{EPERM} ? 'yes' : 'no') . ' (start time not recorded)');
@@ -169,8 +169,8 @@ plugin/helper/lib/statusline.pm:98	name	string	-	-		if (($n eq 'exec' || $n eq '
 plugin/helper/lib/statusline.pm:160	samples	string	-	-		['keep-warm ping missed', { state => 'cold', why => 'fork-miss', ttl => '1h', source => 'claude-code', now => 0 }],
 plugin/helper/lib/transcript.pm:44	idle_notice	string	-	-		return undef unless index($line, '"system"') >= 0;
 plugin/helper/lib/transcript.pm:49	idle_notice	string	-	-		return undef unless ref $j eq 'HASH' && ($j->{type} // '') eq 'system' && defined $j->{content} && !ref $j->{content};
-plugin/helper/lib/transcript.pm:311	-	regex	-	-		my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
-plugin/helper/lib/transcript.pm:365	-	regex	-	-		my $ITEM_NO = qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i;
+plugin/helper/lib/transcript.pm:312	-	regex	-	-		my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
+plugin/helper/lib/transcript.pm:366	-	regex	-	-		my $ITEM_NO = qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i;
 plugin/helper/lib/trial.pm:29	-	string	-	-		our %ARM_STATUS = map { $_ => 1 } qw(ok reuse cancelled aborted api-error empty nothing-to-fork denied rejected no-scan
 plugin/helper/lib/userre.pm:110	_watch	code	-	-		return { el => sub { _now() - $t0 }, floor => sub { }, wait => sub { my $n = select(my $ro = $_[0], undef, undef, $_[1]); return ($n, $ro) } };
 plugin/helper/lib/userre.pm:116	_watch	code	-	-		wait => sub {
