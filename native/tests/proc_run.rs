@@ -362,7 +362,10 @@ fn the_scripts_take_a_path_with_a_space() {
         if script.contains(".term") {
             // SAFETY: TERM to the group of a child that is not waited for yet.
             unsafe { libc::kill(-(led.id() as libc::pid_t), libc::SIGTERM) };
-            assert!(there(".term"), "no mark of {script}");
+            // a TERM between the shell's fork and the start of its `sleep` misses the sleep: the shell
+            // then takes its trap only when the 30 s are over
+            let marked = common::wait_until(60, || Path::new(&format!("{f}.term")).exists());
+            assert!(marked, "no mark of {script}");
         }
         drop(led);
         std::fs::remove_file(&f).unwrap();
