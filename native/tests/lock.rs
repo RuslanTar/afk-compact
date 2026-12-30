@@ -546,9 +546,7 @@ fn start_by(by: &[&str], side: Side, ins: &[String], env: &[(&str, &str)]) -> Ca
     }
     let mut c = Command::new(&argv[0]);
     c.args(&argv[1..]);
-    // LC_ALL=C: on Linux Perl's lstart takes the inherited locale's day and month names where
-    // the native one writes C names (src/proc/ident.rs LINUX_LOCALE_NAMES; tests/timefmt.rs
-    // checks that difference), so a localized host would fail the start time checks here.
+    // LC_ALL=C: the same error texts on every host
     c.env("STORE_TEST_MODE", "1")
         .env("TZ", "UTC")
         .env("LC_ALL", "C")

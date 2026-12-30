@@ -21,23 +21,9 @@
 //!   start time moved with the process's memory; this file no
 //!   longer has a switch for that reading. The unit test `identity_pm_reads_field_22` reads
 //!   identity.pm on every OS and fails if its pattern ever reads another field.
-//! - **Linux's day and month names (`LINUX_LOCALE_NAMES`).** Perl's Linux branch formats with
-//!   POSIX::strftime in the locale it inherits (LC_ALL, LC_TIME, LANG), not C, so a German
-//!   locale gives `Di Okt 27 18:08:03 2026` (glibc 2.43; lstart_epoch then answers
-//!   undef). With the constant true this takes the same path, `setlocale(LC_TIME, "")` once and
-//!   strftime's `%a` and `%b`, but it cannot copy Perl: the static musl binary has no locale
-//!   data unless MUSL_LOCPATH names catalogs (Alpine's musl-locales). So the shipped Linux
-//!   binary writes C names where a glibc Perl with that locale installed writes localized ones
-//!   (measured: de_DE.UTF-8 built with localedef on Ubuntu, glibc 2.43, Perl 5.40), and with
-//!   MUSL_LOCPATH it writes musl's names, which need not be glibc's. Without MUSL_LOCPATH, true
-//!   and false give the same text. They agree in the C, POSIX, C.UTF-8 and en_* locales and
-//!   wherever the named locale is not installed (glibc falls back to C). Where they differ,
-//!   mixed Perl and native use disagrees on pid_lstart (alive() reads a live holder as stale)
-//!   and on by-pid keys (Perl's lstart_epoch of a localized text is undef: `<pid>-0`). The port
-//!   contract (tests/contract/files.json, pid_lstart's deviation: "do not copy") and W-PROC-1's
-//!   rule say C names, which is `LINUX_LOCALE_NAMES = false`; the brief said copy Perl; the
-//!   root decides. Names that are not UTF-8 are read lossily. macOS and Windows use C names
-//!   (Perl's `ps` runs with LC_ALL=C).
+//! - **Day and month names.** English on every OS and under every LC_TIME, as identity.pm's
+//!   `_lstart_text` writes them. A Linux record from before it may hold another language's names:
+//!   `same_start_text` takes such a record by its day of the month, time and year.
 //! - **Linux, /proc/<pid>/stat unreadable.** Perl then runs `ps -o lstart=`, which reads the
 //!   same file and prints nothing; this answers None without a child.
 //! - **lstart_epoch.** identity.pm's pattern: an unknown month name is Perl's `undef - 1` = -1
@@ -122,11 +108,6 @@ use crate::testkit::{Builtin, Ctx, Tv};
 use crate::timefmt;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
-
-/// true: lstart's names from strftime in the inherited LC_TIME, Perl's mechanism (the static
-/// musl binary still writes C names, the module text); false: C names, the port contract's and
-/// W-PROC-1's rule. A recorded choice.
-pub const LINUX_LOCALE_NAMES: bool = true;
 
 fn start_cache() -> &'static Mutex<BTreeMap<u32, Option<String>>> {
     static START: OnceLock<Mutex<BTreeMap<u32, Option<String>>>> = OnceLock::new();
@@ -349,9 +330,37 @@ enum Now {
 /// alive()'s last step: the start time read now against the recorded one.
 fn same_start(now: &Now, lstart: &str) -> bool {
     match now {
-        Now::Text(t) => t == lstart,
+        Now::Text(t) => same_start_text(t, lstart),
         Now::Unknown | Now::Denied => true,
     }
+}
+
+/// identity::same_start: the start time read now against a recorded text. One with day and month
+/// names of another language is compared by its day of the month, time and year (the module text).
+pub(crate) fn same_start_text(now: &str, rec: &str) -> bool {
+    if now == rec {
+        return true;
+    }
+    let mut words = rec.split(' ');
+    let english = words.next().is_some_and(|d| timefmt::DAYS.contains(&d))
+        && words.next().is_some_and(|m| timefmt::MONS.contains(&m))
+        && words.next().is_some();
+    !english && start_tail(now).is_some_and(|t| start_tail(rec) == Some(t))
+}
+
+/// The end of a start time behind its names: ` D HH:MM:SS YYYY`, None in any other form.
+fn start_tail(s: &str) -> Option<[&str; 3]> {
+    let mut back = s.rsplitn(4, ' ');
+    let (year, time, day) = (back.next()?, back.next()?, back.next()?);
+    let named = back.next()?.ends_with(|c: char| !c.is_whitespace());
+    let digits = |t: &str| t.bytes().all(|b| b.is_ascii_digit());
+    let clock = time.len() == 8
+        && time.bytes().enumerate().all(|(i, b)| match i {
+            2 | 5 => b == b':',
+            _ => b.is_ascii_digit(),
+        });
+    let whole = named && clock && year.len() == 4 && digits(year);
+    (whole && matches!(day.len(), 1 | 2) && digits(day)).then_some([day, time, year])
 }
 
 /// Perl's `getppid`, with no test seam (jobrec::caller_ok). Windows: 0 when the parent is not kept
@@ -656,8 +665,7 @@ fn e5_anchor(first: u32, claude_pid: Option<&[u8]>, util_os: &str) -> Option<i64
 
 #[cfg(target_os = "linux")]
 mod os {
-    use super::LINUX_LOCALE_NAMES;
-    use crate::timefmt::{self, Tm};
+    use crate::timefmt;
     use std::path::PathBuf;
     use std::sync::OnceLock;
 
@@ -698,44 +706,9 @@ mod os {
         let (_, _, ticks) = super::proc_stat(&stat(pid)?)?;
         let epoch = btime().checked_add(i64::try_from(ticks / hz()).ok()?)?;
         let t = timefmt::localtime(epoch)?;
-        let (day, mon) = names(&t);
-        Some(timefmt::lstart_text(&t, &day, &mon).replace("  ", " "))
-    }
-
-    /// `%a` and `%b` in the inherited LC_TIME (LINUX_LOCALE_NAMES), else C.
-    fn names(t: &Tm) -> (String, String) {
-        let c = || {
-            (
-                timefmt::DAYS[t.wday as usize % 7].to_string(),
-                timefmt::MONS[(t.mon as usize + 11) % 12].to_string(),
-            )
-        };
-        if !LINUX_LOCALE_NAMES {
-            return c();
-        }
-        static LOCALE: std::sync::Once = std::sync::Once::new();
-        // SAFETY: once per process, before any strftime here; nothing else in the helper uses
-        // the C library's LC_TIME.
-        LOCALE.call_once(|| unsafe {
-            libc::setlocale(libc::LC_TIME, c"".as_ptr());
-        });
-        // SAFETY: tm is plain data; only the fields %a and %b read are set.
-        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-        tm.tm_wday = (t.wday % 7) as libc::c_int;
-        tm.tm_mon = ((t.mon + 11) % 12) as libc::c_int;
-        tm.tm_mday = t.mday as libc::c_int;
-        tm.tm_year = (t.year - 1900) as libc::c_int;
-        let one = |fmt: &std::ffi::CStr| -> Option<String> {
-            let mut buf = [0u8; 128];
-            // SAFETY: buf's length is passed; strftime writes at most that, NUL included.
-            let n =
-                unsafe { libc::strftime(buf.as_mut_ptr().cast(), buf.len(), fmt.as_ptr(), &tm) };
-            (n > 0).then(|| String::from_utf8_lossy(&buf[..n]).into_owned())
-        };
-        match (one(c"%a"), one(c"%b")) {
-            (Some(d), Some(m)) => (d, m),
-            _ => c(),
-        }
+        let day = timefmt::DAYS[t.wday as usize % 7];
+        let mon = timefmt::MONS[(t.mon as usize + 11) % 12];
+        Some(timefmt::lstart_text(&t, day, mon).replace("  ", " "))
     }
 
     pub fn parent_and_comm(pid: u32) -> Option<(u32, Vec<u8>)> {
@@ -989,7 +962,14 @@ fn unix_host() -> Option<String> {
         .take_while(|&&c| c != 0)
         .map(|&c| c.to_ne_bytes()[0])
         .collect();
-    Some(String::from_utf8_lossy(&n).into_owned())
+    Some(host_text(n))
+}
+
+/// identity::host's characters: the name read as UTF-8, else each byte as Latin-1.
+#[cfg(unix)]
+fn host_text(name: Vec<u8>) -> String {
+    String::from_utf8(name)
+        .unwrap_or_else(|e| e.as_bytes().iter().map(|&b| char::from(b)).collect())
 }
 
 #[cfg(windows)]
@@ -1378,6 +1358,38 @@ fn proc_ident(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_older_localized_start_time_is_the_same_time() {
+        let now = "Thu Oct 1 04:05:12 2026";
+        for rec in [
+            now,
+            "Do Okt 1 04:05:12 2026",
+            "Do. Okt. 1 04:05:12 2026",
+            "jeu. août 1 04:05:12 2026",
+        ] {
+            assert!(same_start_text(now, rec), "{rec}");
+        }
+        for rec in [
+            "Fri Oct 1 04:05:12 2026",
+            "Thu Sep 1 04:05:12 2026",
+            "Do Okt 2 04:05:12 2026",
+            "Do Okt 1 04:05:13 2026",
+            "Do Okt 1 04:05:12 2025",
+            "1 04:05:12 2026",
+            "x",
+            "",
+        ] {
+            assert!(!same_start_text(now, rec), "{rec}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_host_name_is_read_as_characters() {
+        assert_eq!(host_text("München".as_bytes().to_vec()), "München");
+        assert_eq!(host_text(b"M\xfcnchen".to_vec()), "München");
+    }
 
     /// Real /proc/<pid>/stat lines recorded on Linux (aarch64, Docker), as the fix for
     /// field 22 recorded them: (line, comm, ppid, field 22 starttime, field 23 vsize).
