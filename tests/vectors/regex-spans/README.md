@@ -88,7 +88,7 @@ it; none: no helper code compiles it):
 | `carry.tag_re` | `copies.pm:879` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:602`) | - |
 | `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:450,451`) |
 | `risk_classes.*` (3) | - | `skills/risk.pm:166` (`skills/risk.pm:164`) | - |
-| `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:1063`) | - |
+| `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:1076`) | - |
 | `approval_re`, `approval_context_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:286,300`) | - |
 | `standing_words_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:601`) | - |
 | `protected_branch_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:694`); `skills/risk.pm:591` (`skills/risk.pm:590`) | `watch/sweep.pm:484` (`watch/sweep.pm:483`) |
@@ -321,7 +321,7 @@ skills/approvals.pm:506 for my $k (@{ (eval { skills::spec::outward_classes() })
 skills/approvals.pm:601 my $re = skills::spec::regex_at('standing_words_re') or return
 skills/approvals.pm:657 for my $c (@{ (eval { skills::spec::outward_classes() }) || []
 skills/approvals.pm:694 my $pre = skills::spec::regex_at('protected_branch_re');
-skills/approvals.pm:1063 my $ro = skills::spec::regex_at('readonly_cmd_re');
+skills/approvals.pm:1076 my $ro = skills::spec::regex_at('readonly_cmd_re');
 skills/core.pm:553 my $spec = eval { skills::spec::get('prod_classes') };
 skills/core.pm:558 my $re = eval { qr/$c->{re}/ } or next;
 skills/core.pm:602 fold_re => skills::spec::fold_line_re(), tag_re =>

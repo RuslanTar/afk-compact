@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too, when it was recorded as just that and names the branch. Anything more on a protected branch still asks again, as every push to one did before.
 - A short answer of yours, such as "yes" or "109: approved", now carries an ordinary action over a compaction when it answers a message that asks for that act, in whatever words. Deploys, production writes, force-pushes, deletes and history rewrites still ask again then.
-- For `main` and the other built-in protected names the plugin reads your whole message and the option you picked with its description. They must hold the request or a clear yes to it; a refusal, a condition the record lacks or another topic asks again.
+- For `main` and the other built-in protected names the plugin reads your whole message and the option you picked with its description. They must hold the request or a clear yes; a refusal, a time, a condition the record lacks or another topic asks again.
 - Approvals to merge a merge request into `main` can ask again where 0.1.26 carried them, by the same rule: "merge !41 when the pipeline is green" recorded without the condition, "run the tests and merge !41", a yes to another question, or a message with other instructions in it.
 - An approval to push, tag and release stays valid when it names the branch and the tag, or the pattern `vX.Y.Z`.
 - A force-push, `git filter-repo` or `git filter-branch`, a branch or tag delete and a recursive delete now ask again on any branch after a compaction or a resume when they are recorded as a command, as deploys and production writes do.

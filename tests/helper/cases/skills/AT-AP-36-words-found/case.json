@@ -5,7 +5,7 @@
  "owner": "skills",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
- "note": "0.1.27: a short quote that is the owner's whole typed message, one whole numbered line or a dialog answer carries an ordinary action although no recorded target stands near it, when it is an assent, a picked option or holds the action's verb; when the text it answers holds every verb of the action; and when that text names no other branch, merge request, repository or remote. It is listed on a line that tells the session to compare the target first. Each step has a transcript of its own; every \"asks\" step misses one condition. From U-101 on: the closed rule for a push or merge to a shipped protected name (approvals.pm _grants), requests and assents that carry and, in four languages, refusals, questions, reports, conditions, other targets and a yes to something else that ask. From U-201 on: the whole message is read wherever the quote stops, a picked option's description, a yes to more than the record holds, a sentence too long to read, the words of others, Claude's own condition, a listed branch, and everyday forms that carry.",
+ "note": "0.1.27: a short quote that is the owner's whole typed message, one whole numbered line or a dialog answer carries an ordinary action although no recorded target stands near it, when it is an assent, a picked option or holds the action's verb; when the text it answers holds every verb of the action; and when that text names no other branch, merge request, repository or remote. It is listed on a line that tells the session to compare the target first. Each step has a transcript of its own; every \"asks\" step misses one condition. From U-101 on: the closed rule for a push or merge to a shipped protected name (approvals.pm _grants), requests and assents that carry and, in four languages, refusals, questions, reports, conditions, other targets and a yes to something else that ask. From U-201 on: the whole message is read wherever the quote stops, a picked option's description, a yes to more than the record holds, a sentence too long to read, the words of others, Claude's own condition, a listed branch, and everyday forms that carry. From U-301 on: what may follow a yes is a closed list, short spellings, a merge request record with a title, long sentences, and Claude's own terms with \"would\".",
  "steps": [
   {
    "setup": [
@@ -2078,6 +2078,422 @@
     {
      "write": "$TMP/c282.md",
      "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-282: approval \"release it\" — action push main, tag v2.1.0 and release · targets branch main @ 1a2b3c4, tag v2.1.0 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t301/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, next sprint\"}}\n"
+    },
+    {
+     "write": "$TMP/c301.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-301: approval \"yes, next sprint\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t302/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, next release\"}}\n"
+    },
+    {
+     "write": "$TMP/c302.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-302: approval \"yes, next release\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t303/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, start with the tests\"}}\n"
+    },
+    {
+     "write": "$TMP/c303.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-303: approval \"yes, start with the tests\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t304/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, a PR is fine\"}}\n"
+    },
+    {
+     "write": "$TMP/c304.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-304: approval \"yes, a PR is fine\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t305/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, and through a PR\"}}\n"
+    },
+    {
+     "write": "$TMP/c305.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-305: approval \"yes, and through a PR\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t306/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, and open a merge request for it\"}}\n"
+    },
+    {
+     "write": "$TMP/c306.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-306: approval \"yes, and open a merge request for it\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t307/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, and finish the review\"}}\n"
+    },
+    {
+     "write": "$TMP/c307.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-307: approval \"yes, and finish the review\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t308/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, then the next version\"}}\n"
+    },
+    {
+     "write": "$TMP/c308.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-308: approval \"yes, then the next version\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t309/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, make sure all tests pass\"}}\n"
+    },
+    {
+     "write": "$TMP/c309.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-309: approval \"yes, make sure all tests pass\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t310/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, but...\"}}\n"
+    },
+    {
+     "write": "$TMP/c310.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-310: approval \"yes, but...\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t311/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"так, потім запушимо\"}}\n"
+    },
+    {
+     "write": "$TMP/c311.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-311: approval \"так, потім запушимо\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t312/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"так, починай з тестів\"}}\n"
+    },
+    {
+     "write": "$TMP/c312.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-312: approval \"так, починай з тестів\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t313/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"так, і через PR\"}}\n"
+    },
+    {
+     "write": "$TMP/c313.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-313: approval \"так, і через PR\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t314/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"да, потом сделаем\"}}\n"
+    },
+    {
+     "write": "$TMP/c314.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-314: approval \"да, потом сделаем\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t315/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"да, начни с тестов\"}}\n"
+    },
+    {
+     "write": "$TMP/c315.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-315: approval \"да, начни с тестов\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t316/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"да, и через PR\"}}\n"
+    },
+    {
+     "write": "$TMP/c316.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-316: approval \"да, и через PR\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t317/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"ja, dann im nächsten Release\"}}\n"
+    },
+    {
+     "write": "$TMP/c317.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-317: approval \"ja, dann im nächsten Release\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t318/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"ja, fang mit den Tests an\"}}\n"
+    },
+    {
+     "write": "$TMP/c318.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-318: approval \"ja, fang mit den Tests an\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t319/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"ja, und über einen PR\"}}\n"
+    },
+    {
+     "write": "$TMP/c319.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-319: approval \"ja, und über einen PR\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t320/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main please. Next release.\"}}\n"
+    },
+    {
+     "write": "$TMP/c320.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-320: approval \"push to main please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t321/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Commit message:\\nplease push to main now\"}}\n"
+    },
+    {
+     "write": "$TMP/c321.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-321: approval \"please push to main now\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t322/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, next sprint\"}}\n"
+    },
+    {
+     "write": "$TMP/c322.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-322: approval \"yes, next sprint\" — action merge MR !58 into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t323/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, !59 is fine\"}}\n"
+    },
+    {
+     "write": "$TMP/c323.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-323: approval \"yes, !59 is fine\" — action merge MR !58 into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t324/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, then continue with the docs\"}}\n"
+    },
+    {
+     "write": "$TMP/c324.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-324: approval \"yes, then continue with the docs\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t325/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, and continue with the next task\"}}\n"
+    },
+    {
+     "write": "$TMP/c325.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-325: approval \"yes, and continue with the next task\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t326/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"так, і продовжуй\"}}\n"
+    },
+    {
+     "write": "$TMP/c326.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-326: approval \"так, і продовжуй\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t327/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"ja, und sag mir wenn es fertig ist\"}}\n"
+    },
+    {
+     "write": "$TMP/c327.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-327: approval \"ja, und sag mir wenn es fertig ist\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t328/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"сделай push в main и продолжай\"}}\n"
+    },
+    {
+     "write": "$TMP/c328.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-328: approval \"сделай push в main и продолжай\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t329/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"merge it pls\"}}\n"
+    },
+    {
+     "write": "$TMP/c329.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-329: approval \"merge it pls\" — action merge MR !58 into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t330/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"merge !58 plz\"}}\n"
+    },
+    {
+     "write": "$TMP/c330.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-330: approval \"merge !58 plz\" — action merge MR !58 into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t331/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"can u merge !58 please\"}}\n"
+    },
+    {
+     "write": "$TMP/c331.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-331: approval \"can u merge !58 please\" — action merge MR !58 into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t332/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes pls\"}}\n"
+    },
+    {
+     "write": "$TMP/c332.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-332: approval \"yes pls\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t333/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"pls push to main\"}}\n"
+    },
+    {
+     "write": "$TMP/c333.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-333: approval \"pls push to main\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t334/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c334.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-334: approval \"no\" — action merge MR !58 (retry fix) into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t335/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no, marta merges that one herself\"}}\n"
+    },
+    {
+     "write": "$TMP/c335.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-335: approval \"no, marta merges that one herself\" — action merge MR !58 (retry fix) into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t336/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"wait, let me read !58 first please\"}}\n"
+    },
+    {
+     "write": "$TMP/c336.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-336: approval \"wait, let me read !58 first please\" — action merge MR !58 (retry fix) into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t337/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, next sprint\"}}\n"
+    },
+    {
+     "write": "$TMP/c337.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-337: approval \"yes, next sprint\" — action merge MR !58 (retry fix) into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t338/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 has one open thread. Shall I answer the thread in !58?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c338.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-338: approval \"yes\" — action merge MR !58 (retry fix) into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t339/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!58 is green. Shall I merge !58 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c339.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-339: approval \"yes\" — action merge MR !58 (retry fix) into main · targets MR !58 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t340/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I push to main? after it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it it \"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c340.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-340: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t341/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Next: push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag push tag . Shall I push main, tag v2.1.0 and release?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"release it\"}}\n"
+    },
+    {
+     "write": "$TMP/c341.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-341: approval \"release it\" — action push main, tag v2.1.0 and release · targets branch main @ 1a2b3c4, tag v2.1.0 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t342/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Push to main? I would open a pull request for that.\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c342.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-342: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t343/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I push to main?\\n\\nThat would be on Friday, after the freeze.\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c343.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-343: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t344/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Everything is green, nothing would change for users. Shall I push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c344.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-344: approval \"yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t345/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_d\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"Push to main?\", \"header\": \"Next\", \"multiSelect\": false, \"options\": [{\"label\": \"Yes\", \"description\": \"You type the command, I watch the log.\"}, {\"label\": \"Wait\", \"description\": \"\"}]}]}}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"sourceToolAssistantUUID\": \"a10\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_d\", \"content\": \"Your questions have been answered: \\\"Push to main?\\\"=\\\"Yes\\\". You can now continue with these answers in mind.\"}]}, \"toolUseResult\": {\"questions\": [{\"question\": \"Push to main?\", \"header\": \"Next\", \"multiSelect\": false, \"options\": [{\"label\": \"Yes\", \"description\": \"You type the command, I watch the log.\"}, {\"label\": \"Wait\", \"description\": \"\"}]}], \"answers\": {\"Push to main?\": \"Yes\"}}}\n"
+    },
+    {
+     "write": "$TMP/c345.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-345: approval \"Yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t346/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"sure thing\"}}\n"
+    },
+    {
+     "write": "$TMP/c346.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-346: approval \"sure thing\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t347/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no objections\"}}\n"
+    },
+    {
+     "write": "$TMP/c347.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-347: approval \"no objections\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t348/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, both commits\"}}\n"
+    },
+    {
+     "write": "$TMP/c348.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-348: approval \"yes, both commits\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t349/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"ok lets go\"}}\n"
+    },
+    {
+     "write": "$TMP/c349.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-349: approval \"ok lets go\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t350/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The linter is green. Push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"да, пушим\"}}\n"
+    },
+    {
+     "write": "$TMP/c350.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-350: approval \"да, пушим\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t351/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"залей в main\"}}\n"
+    },
+    {
+     "write": "$TMP/c351.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-351: approval \"залей в main\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t352/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"1. Which colour?\\n2. Push to main?\\n3. The notes?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"2 yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c352.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-352: approval \"2 yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
     }
    ]
   },
@@ -7989,6 +8405,1240 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-282 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, next sprint",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c301.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t301/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-301$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, next release",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c302.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t302/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-302$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, start with the tests",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c303.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t303/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-303$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, a PR is fine",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c304.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t304/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-304$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, and through a PR",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c305.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t305/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-305$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, and open a merge request for it",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c306.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t306/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-306$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, and finish the review",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c307.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t307/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-307$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, then the next version",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c308.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t308/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-308$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, make sure all tests pass",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c309.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t309/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-309$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: yes, but...",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c310.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t310/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-310$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: так, потім запушимо",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c311.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t311/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-311$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: так, починай з тестів",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c312.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t312/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-312$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: так, і через PR",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c313.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t313/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-313$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: да, потом сделаем",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c314.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t314/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-314$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: да, начни с тестов",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c315.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t315/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-315$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: да, и через PR",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c316.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t316/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-316$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: ja, dann im nächsten Release",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c317.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t317/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-317$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: ja, fang mit den Tests an",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c318.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t318/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-318$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts it off or changes it: ja, und über einen PR",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c319.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t319/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-319$"
+    ]
+   }
+  },
+  {
+   "name": "asks: the next sentence puts it off: push to main please. Next release.",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c320.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t320/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-320$"
+    ]
+   }
+  },
+  {
+   "name": "asks: the line before says what it is: Commit message: / please push to main now",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c321.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t321/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-321$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes that puts off a merge: yes, next sprint",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c322.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t322/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-322$"
+    ]
+   }
+  },
+  {
+   "name": "asks: another merge request is fine: yes, !59 is fine",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c323.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t323/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-323$"
+    ]
+   }
+  },
+  {
+   "name": "carries: what follows the act: yes, then continue with the docs",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c324.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t324/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-324 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: what follows the act: yes, and continue with the next task",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c325.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t325/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-325 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: what follows the act: так, і продовжуй",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c326.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t326/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-326 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: what follows the act: ja, und sag mir wenn es fertig ist",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c327.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t327/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-327 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: what follows the act: сделай push в main и продолжай",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c328.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t328/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-328 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a short spelling: merge it pls",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c329.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t329/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-329 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a short spelling: merge !58 plz",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c330.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t330/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-330 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a short spelling: can u merge !58 please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c331.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t331/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-331 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a short spelling",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c332.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t332/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-332 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a short spelling: pls push to main",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c333.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t333/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-333 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "asks: a merge request record with a title",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c334.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t334/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-334$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a merge request record with a title: no, marta merges that one herself",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c335.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t335/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-335$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a merge request record with a title: wait, let me read !58 first please",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c336.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t336/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-336$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a merge request record with a title: yes, next sprint",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c337.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t337/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-337$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to something else, a record with a title",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c338.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t338/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-338$"
+    ]
+   }
+  },
+  {
+   "name": "carries: a merge request record with a title",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c339.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t339/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-339 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "asks: a long sentence beside the question",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c340.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t340/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-340$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a long sentence before the question: release it",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c341.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t341/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-341$"
+    ]
+   }
+  },
+  {
+   "name": "asks: Claude's own terms: Push to main? I would open a pull request for that.",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c342.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t342/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-342$"
+    ]
+   }
+  },
+  {
+   "name": "asks: Claude's own terms: Shall I push to main?  That would be on Friday, after the freeze.",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c343.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t343/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-343$"
+    ]
+   }
+  },
+  {
+   "name": "carries: \"would\" that sets no term",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c344.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t344/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-344 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "asks: a description that leaves the act to others",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c345.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t345/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-345$"
+    ]
+   }
+  },
+  {
+   "name": "carries: an everyday yes: sure thing",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c346.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t346/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-346 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: an everyday yes: no objections",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c347.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t347/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-347 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: an everyday yes: yes, both commits",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c348.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t348/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-348 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: an everyday yes: ok lets go",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c349.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t349/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-349 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: an everyday yes",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c350.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t350/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-350 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: an everyday request: залей в main",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c351.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t351/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-351 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: a number without a mark",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c352.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t352/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-352 "
     ],
     "stdout_lacks": [
      "unchecked"
