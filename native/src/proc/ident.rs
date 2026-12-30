@@ -360,18 +360,13 @@ fn start_tail<'a>(words: &[&'a str]) -> Option<[&'a str; 3]> {
     let &[ref names @ .., day, time, year] = words else {
         return None;
     };
-    let named = |t: &str| !t.contains(char::is_whitespace);
     let digits = |t: &str| t.bytes().all(|b| b.is_ascii_digit());
     let clock = time.len() == 8
         && time.bytes().enumerate().all(|(i, b)| match i {
             2 | 5 => b == b':',
             _ => b.is_ascii_digit(),
         });
-    let whole = names.len() >= 2
-        && names.iter().all(|t| named(t))
-        && clock
-        && year.len() == 4
-        && digits(year);
+    let whole = names.len() >= 2 && clock && year.len() == 4 && digits(year);
     (whole && matches!(day.len(), 1 | 2) && digits(day)).then_some([day, time, year])
 }
 
@@ -1381,7 +1376,7 @@ mod tests {
             "jeu. août 1 04:05:12 2026",
             "Th 5 Thg 10 1 04:05:12 2026",
             "N okt  1 04:05:12 2026",
-            "C  okt 1 04:05:12 2026",
+            "C\u{a0} okt 1 04:05:12 2026",
             "Thu Oct  1 04:05:12 2026",
             "الخميس تشرين الأول 1 04:05:12 2026",
         ] {
