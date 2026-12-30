@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 3604
+#   S1 lines with =~, !~ or qr: 3606
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 3604
+# Rows: 3606
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/auto.pl:14	-	3	qr ; qr ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	qr/message|esc|clear|exit/ ; qr/continue|resume|digest|handoff/ ; qr/2-nonok|thrash|cap/		my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 plugin/helper/cmd/auto.pl:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/continue|handoff|person|other/		my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -446,10 +446,10 @@ plugin/helper/lib/evidence.pm:86	copy	1	match	-	-	-	-	-	-	-	linear	-	m{/tasks/[^
 plugin/helper/lib/evidence.pm:101	copy	1	match	-	$	-	-	-	-	-	linear	-	m{/tasks/[^/]+\.output$}		my $is_task = $src =~ m{/tasks/[^/]+\.output$} ? 1 : 0;
 plugin/helper/lib/evidence.pm:166	agent_output	1	match	i	-	-	-	-	/i	-	linear	-	/\.jsonl\z/i		return 'a' if defined $real && $real ne $src && ($real =~ /\.jsonl\z/i || secrets::never_copy($real));
 plugin/helper/lib/evidence.pm:167	agent_output	1	match	-	-	-	-	-	-	-	linear	-	/\A(.+)\.output\z/		my ($id) = util::basename($src) =~ /\A(.+)\.output\z/;
-plugin/helper/lib/evidence.pm:177	agent_output	1	match	-	-	\s	-	-	-	-	linear	-	/^\s*\{/		return undef unless defined $l && $l =~ /^\s*\{/;
-plugin/helper/lib/evidence.pm:195	_first_line	1	subst	-	-	\S	-	-	-	-	linear	-	s/\A(?:[^\S\n]*\n)+//		$from = 0 if $buf =~ s/\A(?:[^\S\n]*\n)+//;
-plugin/helper/lib/evidence.pm:199	_first_line	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if ($total >= $cap) { close $fh; return ($buf =~ /\S/ ? ($buf, 1) : (undef, 0)) }
-plugin/helper/lib/evidence.pm:206	_first_line	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return ($buf =~ /\S/ ? ($buf, 0) : (undef, 0));
+plugin/helper/lib/evidence.pm:176	agent_output	1	match	-	-	\s	-	-	-	-	linear	-	/^\s*\{/		return undef unless defined $l && $l =~ /^\s*\{/;
+plugin/helper/lib/evidence.pm:194	_first_line	1	subst	-	-	\S	-	-	-	-	linear	-	s/\A(?:[^\S\n]*\n)+//		$from = 0 if $buf =~ s/\A(?:[^\S\n]*\n)+//;
+plugin/helper/lib/evidence.pm:198	_first_line	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if ($total >= $cap) { close $fh; return ($buf =~ /\S/ ? ($buf, 1) : (undef, 0)) }
+plugin/helper/lib/evidence.pm:205	_first_line	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return ($buf =~ /\S/ ? ($buf, 0) : (undef, 0));
 plugin/helper/lib/frontmatter.pm:12	-	1	qr	-	$	-	-	-	-	-	linear	-	qr/^[A-Za-z0-9_~\/][A-Za-z0-9_.:\/@+~ ,()=-]*$/		my $PLAIN = qr/^[A-Za-z0-9_~\/][A-Za-z0-9_.:\/@+~ ,()=-]*$/;
 plugin/helper/lib/frontmatter.pm:22	_scalar	4	dyn =~ ; match ; match ; match	- ; - ; - ; -	? ; $ ; - ; -	? ; \s ; - ; -	? ; - ; - ; -	? ; - ; - ; -	? ; - ; - ; -	- ; - ; - ; -	dynamic ; linear ; linear ; linear	$PLAIN ; - ; - ; -	$PLAIN ; /\s$/ ; /: / ; / #/		return util::to_bytes($s) if $s =~ $PLAIN && $s !~ /\s$/ && $s !~ /: / && $s !~ / #/;
 plugin/helper/lib/frontmatter.pm:41	read	1	match	s	-	-	-	-	-	-	linear	-	/\A---\n(.*?)\n---\n(.*)\z/s		return () unless $text =~ /\A---\n(.*?)\n---\n(.*)\z/s;
@@ -751,6 +751,8 @@ plugin/helper/lib/jobrec.pm:178	complete	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ID_RE	$
 plugin/helper/lib/jobrec.pm:189	complete	1	match	-	-	-	-	-	-	-	linear	-	m{^/}		my $cwd = (defined $in->{cwd} && !ref $in->{cwd} && $in->{cwd} =~ m{^/}) ? $in->{cwd} : undef;
 plugin/helper/lib/jobrec.pm:199	complete	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		my $epoch = $pend ? (($pend->{epoch} // 1) =~ /^\d+$/ ? $pend->{epoch} + 1 : 2) : 1;
 plugin/helper/lib/jobrec.pm:234	add_pending	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{64}\z/		die "jobrec: pending needs sha256\n" unless defined $p->{sha256} && $p->{sha256} =~ /\A[0-9a-f]{64}\z/;
+plugin/helper/lib/jobrec.pm:288	records_of	1	match	-	-	-	-	-	-	-	linear	-	m{\\(?:u00[2-7]|/)}		next unless $all || $l =~ m{\\(?:u00[2-7]|/)} || _names_wanted($l, \%want);
+plugin/helper/lib/jobrec.pm:300	_names_wanted	1	match	g	-	\s	-	-	-	-	linear	-	/"task_id"(?:\s*:\s*"([^"\\]*)")?/g		while ($l =~ /"task_id"(?:\s*:\s*"([^"\\]*)")?/g) { return 1 if !defined $1 || $want->{$1} }
 plugin/helper/lib/jsonc.pm:61	_ws	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G[ \t\r\n]*/gc		$$t =~ /\G[ \t\r\n]*/gc;
 plugin/helper/lib/jsonc.pm:109	_value	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G(-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)/gc		if ($$t =~ /\G(-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)/gc) {
 plugin/helper/lib/jsonc.pm:114	_value	1	match	gc	-	-	\G,pos(),/gc	-	-	-	fancy:\G	-	/\Gtrue/gc		if ($$t =~ /\Gtrue/gc)  { $$p = pos($$t); return $true }
@@ -1782,10 +1784,10 @@ plugin/helper/lib/settings_write.pm:654	apply	1	subst	sr	-	-	-	-	-	/r	linear	-	s
 plugin/helper/lib/sha.pm:36	hex256_file	1	match	-	-	-	-	\b	-	-	linear	-	/^([0-9a-f]{64})\b/		if ($r->{exit} == 0 && $r->{out} =~ /^([0-9a-f]{64})\b/) { return $1 }
 plugin/helper/lib/sidecar.pm:19	-	1	qr	-	$	-	-	-	-	-	linear	-	qr/^[A-Za-z0-9._:\/-]{1,128}$/		my $ID_RE = qr/^[A-Za-z0-9._:\/-]{1,128}$/;
 plugin/helper/lib/sidecar.pm:21	_clean	2	dyn =~ ; qr	- ; i	? ; $	? ; -	? ; -	? ; -	? ; /i	- ; -	dynamic ; linear	($re ; -	($re ; qr/^[a-z0-9_ -]{1,40}$/i		sub _clean { my ($v, $re) = @_; return (defined $v && !ref $v && $v =~ ($re // qr/^[a-z0-9_ -]{1,40}$/i)) ? $v : undef }
-plugin/helper/lib/sidecar.pm:31	tasks_of	1	qr	-	$	-	-	-	-	-	linear	-	qr{^/[^\n]{1,1024}$}		my $out = $job ? _clean($job->{output_path}, qr{^/[^\n]{1,1024}$}) : undef;
-plugin/helper/lib/sidecar.pm:62	write	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $st = (defined $raw && $raw =~ /\S/) ? (eval { jsonc::decode($raw) } || {}) : {};
-plugin/helper/lib/sidecar.pm:85	note_scratchpad	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	m{^/} ; /[\n\r]/		return 0 unless defined $sid_dir && defined $p && !ref $p && $p =~ m{^/} && length($p) <= 4096 && $p !~ /[\n\r]/;
-plugin/helper/lib/sidecar.pm:106	newest	1	match	-	$	-	-	\d	-	-	linear	-	/^slot-\d+\.json$/		next unless $f =~ /^slot-\d+\.json$/;
+plugin/helper/lib/sidecar.pm:34	tasks_of	1	qr	-	$	-	-	-	-	-	linear	-	qr{^/[^\n]{1,1024}$}		my $out = $job ? _clean($job->{output_path}, qr{^/[^\n]{1,1024}$}) : undef;
+plugin/helper/lib/sidecar.pm:65	write	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $st = (defined $raw && $raw =~ /\S/) ? (eval { jsonc::decode($raw) } || {}) : {};
+plugin/helper/lib/sidecar.pm:88	note_scratchpad	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	m{^/} ; /[\n\r]/		return 0 unless defined $sid_dir && defined $p && !ref $p && $p =~ m{^/} && length($p) <= 4096 && $p !~ /[\n\r]/;
+plugin/helper/lib/sidecar.pm:109	newest	1	match	-	$	-	-	\d	-	-	linear	-	/^slot-\d+\.json$/		next unless $f =~ /^slot-\d+\.json$/;
 plugin/helper/lib/skills/approvals.pm:158	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9_.\/:=,-]*[A-Za-z0-9_\/-]\z/		our $PROD_READ_WORD_RE = qr/\A[A-Za-z0-9_.\/:=,-]*[A-Za-z0-9_\/-]\z/;
 plugin/helper/lib/skills/approvals.pm:161	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:,-]*\z/		our $PROD_READ_ARG_RE = qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:,-]*\z/;
 plugin/helper/lib/skills/approvals.pm:163	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:=,-]*\z/		our $PROD_READ_VAL_RE = qr/\A[A-Za-z0-9][A-Za-z0-9_.\/:=,-]*\z/;

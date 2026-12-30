@@ -40,13 +40,13 @@
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
 #   S2 sizes written inline (N * 1024, N * 1000, N << M, N ** M, 1_048_576): 77
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | wc -l
-#   S3 reader calls with a size argument, tail =>: 186
+#   S3 reader calls with a size argument, tail =>: 187
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | wc -l
 #   S4 a size variable compared with a 4+ digit literal (either side; hex, _ and exponent literals, $#a with 3+ digits) and 4+ digit repetition, splice and slice bounds: 41
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:\$\w+|@\w+|@\{\s*\$\w+\s*\}|\bscalar\s*\(?\s*@(?:\w+|\{\s*\$\w+\s*\})\s*\)?|\bkeys\s*\(?\s*%(?:\$?\w+|\{\s*\$\w+\s*\})\s*\)?)\s*(?:>=?|<=?|==|!=)\s*(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\b|\$#(?:\{\s*\$?\w+\s*\}|\w+)\s*(?:>=?|<=?|==|!=)\s*\d{3,}\b|\b(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\s*(?:>=?|<=?|==|!=)\s*(?:\$#?\w+|@\w+|\bscalar\b)|(?:^|[^\w$@%])x\s*\d{4,}\b|\bsplice\s*\(?\s*@\w+\s*,\s*\d{4,}\b|\.\.\s*\d{3,}\s*\]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | rg --no-config -v -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' | wc -l
 #   S5 calls of the file-local length wrappers (lint.pm _chars, queue-add.pl _bytes): 1
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^\w$:>])(?:_chars|_bytes)\s*\(' plugin/helper/lib/skills/lint.pm plugin/helper/cmd/queue-add.pl | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | rg --no-config -v -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' | rg --no-config -v -e '(?:\$\w+|@\w+|@\{\s*\$\w+\s*\}|\bscalar\s*\(?\s*@(?:\w+|\{\s*\$\w+\s*\})\s*\)?|\bkeys\s*\(?\s*%(?:\$?\w+|\{\s*\$\w+\s*\})\s*\)?)\s*(?:>=?|<=?|==|!=)\s*(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\b|\$#(?:\{\s*\$?\w+\s*\}|\w+)\s*(?:>=?|<=?|==|!=)\s*\d{3,}\b|\b(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\s*(?:>=?|<=?|==|!=)\s*(?:\$#?\w+|@\w+|\bscalar\b)|(?:^|[^\w$@%])x\s*\d{4,}\b|\bsplice\s*\(?\s*@\w+\s*,\s*\d{4,}\b|\.\.\s*\d{3,}\s*\]' | wc -l
-# Rows: 1814
+# Rows: 1815
 site	scan	sub	in	kind	measure	caps	size	numbers	hint	decision	code
 plugin/helper/cmd/cache.pl:18	S1	-	code	named,size	-	STDIN_MAX	1024 * 1024	1024	-		our $STDIN_MAX = 1024 * 1024;
 plugin/helper/cmd/cache.pl:33	S1	run	code	measure,named	read	STDIN_MAX	-	-	bytes		my $n = read(STDIN, $raw, $STDIN_MAX + 1) // 0;
@@ -317,11 +317,11 @@ plugin/helper/lib/evidence.pm:136	S2	copy	code	size,reader	-	-	12 * 1024 * 1024,
 plugin/helper/lib/evidence.pm:138	S3	copy	code	reader	-	-	_excerpt:40	-	-		if ($class eq 'excerpt') { ($raw) = _excerpt($raw, 40); $scan = 'excerpt' }
 plugin/helper/lib/evidence.pm:143	S1	copy	code	measure	length	-	-	-	-		$$used += length $red;
 plugin/helper/lib/evidence.pm:162	S1	-	code	named,size	-	FIRST_LINE_MAX	12 * 1024 * 1024	1024	-		our $FIRST_LINE_MAX = 12 * 1024 * 1024;
-plugin/helper/lib/evidence.pm:176	S1	agent_output	code	named	-	FIRST_LINE_MAX	-	-	-		my ($l, $cut) = _first_line($src, $FIRST_LINE_MAX);
-plugin/helper/lib/evidence.pm:196	S1	_first_line	code	measure	index	-	-	-	-		my $nl = index($buf, "\n", $from);    # scan only the bytes not searched yet
-plugin/helper/lib/evidence.pm:197	S1	_first_line	code	measure	substr	-	-	-	-		if ($nl >= 0) { close $fh; return (substr($buf, 0, $nl), 0) }
-plugin/helper/lib/evidence.pm:198	S1	_first_line	code	measure	length	-	-	-	-		$from = length $buf;
-plugin/helper/lib/evidence.pm:200	S1	_first_line	code	measure,size	read	-	64 * 1024	1024	bytes		my $n = read($fh, my $chunk, 64 * 1024);
+plugin/helper/lib/evidence.pm:175	S1	agent_output	code	named	-	FIRST_LINE_MAX	-	-	-		my ($l, $cut) = _first_line($src, $FIRST_LINE_MAX);
+plugin/helper/lib/evidence.pm:195	S1	_first_line	code	measure	index	-	-	-	-		my $nl = index($buf, "\n", $from);    # scan only the bytes not searched yet
+plugin/helper/lib/evidence.pm:196	S1	_first_line	code	measure	substr	-	-	-	-		if ($nl >= 0) { close $fh; return (substr($buf, 0, $nl), 0) }
+plugin/helper/lib/evidence.pm:197	S1	_first_line	code	measure	length	-	-	-	-		$from = length $buf;
+plugin/helper/lib/evidence.pm:199	S1	_first_line	code	measure,size	read	-	64 * 1024	1024	bytes		my $n = read($fh, my $chunk, 64 * 1024);
 plugin/helper/lib/git.pm:73	S1	check_ignore_forms	code	measure	substr	-	-	-	-		push @a, ($line eq '' || $pat eq '' || substr($pat, 0, 1) eq '!') ? [0] : [1, "$src\0$line\0$pat"];
 plugin/helper/lib/git.pm:291	S1	_long	code	measure	length,index	-	-	-	-		return scalar grep { my $x = lc($_ =~ s/=.*//sr); length $x >= $least && index($o, $x) == 0 } @$a;
 plugin/helper/lib/gsd.pm:163	S1	-	code	named,size	-	ROW_MAX	4 * 1024 * 1024	1024	-		our $ROW_MAX = 4 * 1024 * 1024;       # a longer row is never decoded
@@ -431,6 +431,7 @@ plugin/helper/lib/jobrec.pm:145	S3	read_rows	code	reader	-	-	read_file:(none)	-	
 plugin/helper/lib/jobrec.pm:193	S1	complete	code	measure,named	length	LAUNCHED_MAX	-	-	-		my $launched = (defined $in->{launched_at} && !ref $in->{launched_at} && length($in->{launched_at}) <= $LAUNCHED_MAX
 plugin/helper/lib/jobrec.pm:217	S1	complete	code	measure,named	length	MAX	-	-	-		my $fits = sub { return length(jsonc::encode_bytes($_[0])) + 1 <= $log::MAX };
 plugin/helper/lib/jobrec.pm:258	S1	on_stop	code	measure	substr	-	-	-	-		my $sha8 = substr($p->{sha256} // '', 0, 8);
+plugin/helper/lib/jobrec.pm:286	S3	records_of	code	reader	-	-	read_file:(none)	-	-		for my $l (reverse split /\n/, (util::read_file(jobs_path($sid_dir)) // '')) {
 plugin/helper/lib/jsonc.pm:54	S1	decode	code	measure	length	-	-	-	-		die "json: trailing text at $pos\n" if $pos < length $text;
 plugin/helper/lib/jsonc.pm:69	S1	_value	code	measure	substr	-	-	-	-		my $c = substr($$t, $$p, 1);
 plugin/helper/lib/jsonc.pm:75	S1	_value	code	measure	substr	-	-	-	-		if (substr($$t, $$p, 1) eq '}') { $$p++; return \%h }
@@ -1069,15 +1070,15 @@ plugin/helper/lib/sha.pm:62	S1	pure_hex256	code	measure	length	-	-	-	-		my $len 
 plugin/helper/lib/sha.pm:66	S1	pure_hex256	code	measure	length	-	-	120	-		$msg .= "\0" x ((120 - (length($msg) % 64)) % 64);
 plugin/helper/lib/sha.pm:69	S1	pure_hex256	code	measure	length	-	-	-	-		for (my $off = 0; $off < length $msg; $off += 64) {
 plugin/helper/lib/sha.pm:70	S1	pure_hex256	code	measure	substr	-	-	-	-		my @w = unpack('N16', substr($msg, $off, 64));
-plugin/helper/lib/sidecar.pm:36	S1	tasks_of	code	measure	length	-	-	-	-		command_chars => (defined $cmd ? length($cmd) : undef));
-plugin/helper/lib/sidecar.pm:53	S1	write	code	measure	substr	-	-	-	-		my $hash = substr(sha::hex256(jsonc::encode([$tasks, $crons])), 0, 8);
-plugin/helper/lib/sidecar.pm:59	S1	write	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
-plugin/helper/lib/sidecar.pm:70	S1	write	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
-plugin/helper/lib/sidecar.pm:71	S1	write	code	measure	truncate	-	-	-	-		truncate($fh, 0);
-plugin/helper/lib/sidecar.pm:72	S1	write	code	measure	syswrite	-	-	-	-		syswrite($fh, jsonc::encode_bytes({ n => $n + 1, last => $hash }) . "\n");
-plugin/helper/lib/sidecar.pm:85	S1	note_scratchpad	code	measure	length	-	-	4096	-		return 0 unless defined $sid_dir && defined $p && !ref $p && $p =~ m{^/} && length($p) <= 4096 && $p !~ /[\n\r]/;
-plugin/helper/lib/sidecar.pm:96	S3	scratchpad	code	reader	-	-	read_file:(none)	-	-		my $raw = defined $sid_dir ? util::read_file("$sid_dir/scratchpad.json") : undef;
-plugin/helper/lib/sidecar.pm:107	S3	newest	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$sid_dir/bg/$f") // next;
+plugin/helper/lib/sidecar.pm:39	S1	tasks_of	code	measure	length	-	-	-	-		command_chars => (defined $cmd ? length($cmd) : undef));
+plugin/helper/lib/sidecar.pm:56	S1	write	code	measure	substr	-	-	-	-		my $hash = substr(sha::hex256(jsonc::encode([$tasks, $crons])), 0, 8);
+plugin/helper/lib/sidecar.pm:62	S1	write	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
+plugin/helper/lib/sidecar.pm:73	S1	write	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
+plugin/helper/lib/sidecar.pm:74	S1	write	code	measure	truncate	-	-	-	-		truncate($fh, 0);
+plugin/helper/lib/sidecar.pm:75	S1	write	code	measure	syswrite	-	-	-	-		syswrite($fh, jsonc::encode_bytes({ n => $n + 1, last => $hash }) . "\n");
+plugin/helper/lib/sidecar.pm:88	S1	note_scratchpad	code	measure	length	-	-	4096	-		return 0 unless defined $sid_dir && defined $p && !ref $p && $p =~ m{^/} && length($p) <= 4096 && $p !~ /[\n\r]/;
+plugin/helper/lib/sidecar.pm:99	S3	scratchpad	code	reader	-	-	read_file:(none)	-	-		my $raw = defined $sid_dir ? util::read_file("$sid_dir/scratchpad.json") : undef;
+plugin/helper/lib/sidecar.pm:110	S3	newest	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$sid_dir/bg/$f") // next;
 plugin/helper/lib/skills/approvals.pm:214	S1	-	code	named	-	ENTRY_MAX	-	160	-		our $ENTRY_MAX = 160;
 plugin/helper/lib/skills/approvals.pm:407	S1	_deny_bash	code	measure	substr	-	-	-	-		my $hit = substr($cmd, $-[0], $+[0] - $-[0]);
 plugin/helper/lib/skills/approvals.pm:409	S1	_deny_bash	code	measure	length	-	-	-	-		push @tags, [ $3 // $4 // $5, $2, $part, length($whole) + length($hit) ];

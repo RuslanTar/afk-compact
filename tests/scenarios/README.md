@@ -260,7 +260,7 @@ helper's, and MSYS `$$` is not a Windows pid.
 - **Lock users other than seq.lock and the log append.** Every lock scenario runs `save-copy`,
   `log` or `hook Stop`. These lock primitives have no concurrent scenario, so R0b ports
   them with none:
-  - the blocking `slot.lock` with no owner record (`sidecar.pm:57-58`);
+  - the blocking `slot.lock` with no owner record (`sidecar.pm:60-61`);
   - the non-blocking `open_locked` that skips when busy (`watch/io.pm:247`);
   - watch `append_row` (`watch/io.pm:153`);
   - `reconcile.lock` with `wait_ms` 300 (`reconcile.pm:310`);

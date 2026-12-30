@@ -10,13 +10,13 @@
 # Columns: as in regex.tsv.
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 split, grep/map blocks and s/// statements with a regex literal: 377
+#   S1 split, grep/map blocks and s/// statements with a regex literal: 379
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | wc -l
 #   S2 match positions: pos(), $-[..], $+[..], $#+: 76
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | wc -l
 #   S3 patterns held in strings: re => '...', $NAME_RE = '...': 5
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bre\s*=>\s*[\x27\x22]|\$\w*_RE\s*=\s*[\x27\x22]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | rg --no-config -v -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' | wc -l
-# Rows: 458
+# Rows: 460
 site	scan	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/dispatch.pl:28	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/,/		my @tags = grep { $_ ne '' } split /,/, ($opt->{tags} // '');
 plugin/helper/cmd/hook.pl:298	S1	_open_mod	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)-[0-9a-f]+\.json\z/		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
@@ -101,6 +101,8 @@ plugin/helper/lib/idrange.pm:88	S1	expand	1	split	-	-	\s	-	-	-	-	linear	-	/[\s,]
 plugin/helper/lib/jobrec.pm:62	S1	owner	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+-\d+)\.ended-([^.]+)\.json$/		my %ended = map { /^(\d+-\d+)\.ended-([^.]+)\.json$/ ? ("$1/$2" => 1) : () } util::list_dir($dir);
 plugin/helper/lib/jobrec.pm:98	S1	path_from_result_text	2	match ; match	- ; -	$ ; $	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	\Q$task ; \Q$task	m{/\Q$task\E\.output$} ; m{/\Q$task\E\.output$}		@p = grep { m{/\Q$task\E\.output$} } @p if defined $task && grep { m{/\Q$task\E\.output$} } @p;
 plugin/helper/lib/jobrec.pm:145	S1	read_rows	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, (util::read_file($f) // '')) {
+plugin/helper/lib/jobrec.pm:284	S1	records_of	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._:\/-]+\z/		my $all = grep { !/\A[A-Za-z0-9._:\/-]+\z/ } keys %want;
+plugin/helper/lib/jobrec.pm:286	S1	records_of	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (reverse split /\n/, (util::read_file(jobs_path($sid_dir)) // '')) {
 plugin/helper/lib/jsonc.pm:60	S2	_ws	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($$t) = $$p;
 plugin/helper/lib/jsonc.pm:62	S2	_ws	0	pos	-	-	-	pos()	-	-	-	-	-	-		$$p = pos($$t);
 plugin/helper/lib/jsonc.pm:108	S2	_value	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($$t) = $$p;

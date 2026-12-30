@@ -177,7 +177,7 @@ plugin/helper/lib/evidence.pm:112	copy	string	interp	-		my $txt = "origin: $src\
 plugin/helper/lib/evidence.pm:120	copy	string	interp	-		$txt .= "--- head/tail (redacted) ---\n$ex";
 plugin/helper/lib/evidence.pm:144	copy	string	interp	-		util::append($index, join("\t", $sha // '-', $dst, $src, $row{bytes}, util::iso(util::now())) . "\n") if defined $index && defined $sha;
 plugin/helper/lib/evidence.pm:150	copy	string	interp	-		util::append($index, join("\t", $sha // '-', $dst, $src, $row{bytes}, util::iso(util::now())) . "\n") if defined $index && defined $sha;
-plugin/helper/lib/evidence.pm:217	du	string	interp	-		my $p = "$d/$e";
+plugin/helper/lib/evidence.pm:216	du	string	interp	-		my $p = "$d/$e";
 plugin/helper/lib/git.pm:149	measure	string	interp	-		$op = 'merge' if -e "$d/MERGE_HEAD";
 plugin/helper/lib/git.pm:150	measure	string	interp	-		$op = 'rebase' if -d "$d/rebase-merge" || -d "$d/rebase-apply";
 plugin/helper/lib/git.pm:178	words	regex	interp	-		elsif ($s =~ /\G"((?:[^"\\]|\\.)*)"/gcs) { $cur .= $1 =~ s/\\(["\\\$`])/$1/gr }
@@ -504,13 +504,13 @@ plugin/helper/lib/settings_write.pm:473	consent_lines	string	interp	-		my @l = (
 plugin/helper/lib/settings_write.pm:478	consent_lines	string	interp	-		push @l, "  $key: or type: ! printf '%s' " . _sq($json) . ' | claude plugin configure ' . _sq($pk // "$brand\@<marketplace>") . ' --values-stdin';
 plugin/helper/lib/settings_write.pm:497	plan	code	concat	-		my $file = settings::config_dir() . '/settings.json';
 plugin/helper/lib/settings_write.pm:615	backup_path	code	concat	-		return settings::config_dir() . '/settings.json.' . ctx::brand() . "-$stamp" . ($n > 1 ? "-$n" : '') . '.bak';
-plugin/helper/lib/sidecar.pm:54	write	string	interp	-		my $dir = "$sid_dir/bg";
-plugin/helper/lib/sidecar.pm:57	write	string	interp	-		sysopen($fh, "$dir/slot.lock", O_RDWR | O_CREAT, 0600) or die "slot lock: $!\n";
-plugin/helper/lib/sidecar.pm:69	write	string	interp	-		util::write_atomic("$dir/slot-$k.json", jsonc::encode_bytes($slot) . "\n", 0600);
-plugin/helper/lib/sidecar.pm:88	note_scratchpad	string	interp	-		util::write_atomic("$sid_dir/scratchpad.json",
-plugin/helper/lib/sidecar.pm:96	scratchpad	string	interp	-		my $raw = defined $sid_dir ? util::read_file("$sid_dir/scratchpad.json") : undef;
-plugin/helper/lib/sidecar.pm:105	newest	string	interp	-		for my $f (util::list_dir("$sid_dir/bg")) {
-plugin/helper/lib/sidecar.pm:107	newest	string	interp	-		my $raw = util::read_file("$sid_dir/bg/$f") // next;
+plugin/helper/lib/sidecar.pm:57	write	string	interp	-		my $dir = "$sid_dir/bg";
+plugin/helper/lib/sidecar.pm:60	write	string	interp	-		sysopen($fh, "$dir/slot.lock", O_RDWR | O_CREAT, 0600) or die "slot lock: $!\n";
+plugin/helper/lib/sidecar.pm:72	write	string	interp	-		util::write_atomic("$dir/slot-$k.json", jsonc::encode_bytes($slot) . "\n", 0600);
+plugin/helper/lib/sidecar.pm:91	note_scratchpad	string	interp	-		util::write_atomic("$sid_dir/scratchpad.json",
+plugin/helper/lib/sidecar.pm:99	scratchpad	string	interp	-		my $raw = defined $sid_dir ? util::read_file("$sid_dir/scratchpad.json") : undef;
+plugin/helper/lib/sidecar.pm:108	newest	string	interp	-		for my $f (util::list_dir("$sid_dir/bg")) {
+plugin/helper/lib/sidecar.pm:110	newest	string	interp	-		my $raw = util::read_file("$sid_dir/bg/$f") // next;
 plugin/helper/lib/skills/approvals.pm:731	classes	string	interp	-		$to = [ map { "$o->{remote}/$_" } grep { $is->($_) } @{ $o->{to} } ] if $o && $o->{push};
 plugin/helper/lib/skills/approvals.pm:1069	_branch_word	string	interp	-		return 0 if defined $cwd && -e "$cwd/$w";
 plugin/helper/lib/skills/approvals.pm:1215	_default_branches	string	interp	-		my $x = eval { skills::gitfacts::line(skills::gitfacts::git($cwd, 'symbolic-ref', '--short', '-q', "refs/remotes/$r/HEAD")) };

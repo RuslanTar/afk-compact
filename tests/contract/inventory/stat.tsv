@@ -156,9 +156,9 @@ plugin/helper/lib/evidence.pm:64	S1	_manifest	code	-e	yes	expr	-		util::append($
 plugin/helper/lib/evidence.pm:81	S1	copy	code	-e,-f	yes,yes	expr,_ (from -e)	-		if (!-e $src || !-f _) { return { %row, status => 'missing' } }
 plugin/helper/lib/evidence.pm:82	S1	copy	code	stat	yes	-	-		my @st = stat $src;
 plugin/helper/lib/evidence.pm:165	S1	agent_output	code	real_path	resolves	-	W-FS-4		my $real = eval { util::real_path($src) };
-plugin/helper/lib/evidence.pm:218	S1	du	code	-l	no	expr	W-FS-4		if (-l $p) { next }
-plugin/helper/lib/evidence.pm:219	S1	du	code	-d	no	_ (from -l)	-		elsif (-d _) { push @stack, $p }
-plugin/helper/lib/evidence.pm:220	S1	du	code	-f,-s	no,no	_ (from -l),_ (from -l)	-		elsif (-f _) { $n += -s _ }
+plugin/helper/lib/evidence.pm:217	S1	du	code	-l	no	expr	W-FS-4		if (-l $p) { next }
+plugin/helper/lib/evidence.pm:218	S1	du	code	-d	no	_ (from -l)	-		elsif (-d _) { push @stack, $p }
+plugin/helper/lib/evidence.pm:219	S1	du	code	-f,-s	no,no	_ (from -l),_ (from -l)	-		elsif (-f _) { $n += -s _ }
 plugin/helper/lib/git.pm:18	S1	available	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($BIN) // $BIN;
 plugin/helper/lib/git.pm:20	S1	available	code	-x	yes	expr	-		my $xs = util::which('xcode-select') // (-x '/usr/bin/xcode-select' ? '/usr/bin/xcode-select' : undef);
 plugin/helper/lib/git.pm:87	S1	where	code	-d	yes	expr	-		return $res unless defined $cwd && -d $cwd;

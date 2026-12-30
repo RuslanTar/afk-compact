@@ -20,6 +20,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - The report after a handoff is short now: the resume line, the next step, what stops when Claude Code exits, and what is needed from you. The rest is in the handoff file.
 - The reports after a handoff and of `/afk-compact:resume` now ask Claude to leave out lines that have nothing to say.
 
+### Fixed
+
+- In long sessions with many background tasks the end of every turn, and of every subagent, could wait several seconds for the plugin. It now reads its list of background jobs once instead of once per task, which takes milliseconds.
+
 ## [0.1.26] - 2026-12-30
 
 afk-compact 0.1.26 lets a session go on by itself after a planned compaction or a pause; until now it stopped until you wrote something. An experimental setting, off by default, keeps Claude Code's own form for compaction summaries. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
