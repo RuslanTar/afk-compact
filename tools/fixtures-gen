@@ -68,7 +68,7 @@ Checks run by --check (the WP-fix exit list):
             outside the bundle's file list, entry over 50 MB, total over 200 MB, ratio over 100) and verify (manifest
             sha256, pattern classes) verdict equals beta/cases.json; zip members are secret-scanned
   manifests the transcript manifests (transcripts/P5-replay/replay.json, fill-joins/joins.json,
-            idle-cases.json) agree with the payloads, dispatch records and corpus files they name;
+            transcripts/idle-cases.json) agree with the payloads, dispatch records and corpus files they name;
             each fill-joins outcome follows the fill join order over the rows no earlier copy
             joined (sha with the engine trailers cut, else by time: candidates within SUB_WINDOW_S
             on either side, and a fill only for exactly one whose row is in the P3 sub
@@ -2584,9 +2584,14 @@ def join_ref(c, summ, bounds, pay, b, taken=()):
     return {"filled": False}, holders, cands
 
 
+# not beside its transcripts: a copy of the tree for another machine leaves out every folder called transcripts,
+# and tools/contract-env counts the STORE_TEST_* name this file holds
+JOINS = "fill-joins/joins.json"
+
+
 def check_joins(b):
     p = []
-    m = json.loads(read(os.path.join(TRANSCRIPTS, "fill-joins", "joins.json")))
+    m = json.loads(read(os.path.join(FIX, JOINS)))
     summ, bounds = {}, {}
     for k, agent in m["agents"].items():
         rows = jsonl_rows("transcripts/fill-joins/subagents/agent-{}.jsonl".format(agent))
@@ -2691,15 +2696,15 @@ def check_idle(b):
 
 def check_manifests(b):
     problems, n = [], 0
-    for name, fn in (("P5-replay/replay.json", check_replay), ("fill-joins/joins.json", check_joins), ("idle-cases.json", check_idle)):
-        if not os.path.exists(os.path.join(TRANSCRIPTS, name)):
-            problems.append("manifests: transcripts/{} missing".format(name))
+    for name, fn in (("transcripts/P5-replay/replay.json", check_replay), (JOINS, check_joins), ("transcripts/idle-cases.json", check_idle)):
+        if not os.path.exists(os.path.join(FIX, name)):
+            problems.append("manifests: {} missing".format(name))
             continue
         n += 1
         try:
             problems += fn(b)
         except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
-            problems.append("manifests transcripts/{}: {}: {}".format(name, type(e).__name__, e))
+            problems.append("manifests {}: {}: {}".format(name, type(e).__name__, e))
     return problems, n
 # The scope-proof table (transcripts/scope-cases.json; the scope rule).
 SCOPE_CASES = os.path.join(FIX, "transcripts", "scope-cases.json")
