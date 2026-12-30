@@ -11,6 +11,7 @@ TOOL = os.path.join(REPO, "tools", "contract-env")
 PARTS = ("plugin/helper", "plugin/hooks", "plugin/skills", "plugin/.claude-plugin/plugin.json", "plugin/scripts",
          "src/launcher.tmpl", "src/recorder.pl", "tests/helper", "tests/fixtures", "tests/launcher", "tests/contract",
          "tools/contract-env", "brand.json")
+LINKED = ("tests/helper", "tests/fixtures", "tests/launcher")
 
 
 def load_tool():
@@ -144,18 +145,27 @@ def read(d, rel):
 
 
 def write(d, rel, text):
-    with open(os.path.join(d, *rel.split("/")), "w", encoding="utf-8", newline="") as f:
+    p = os.path.join(d, *rel.split("/"))
+    if os.path.islink(p):    # a file copy_parts linked: never through the link into the checkout
+        os.remove(p)
+    with open(p, "w", encoding="utf-8", newline="") as f:
         f.write(text)
 
 
+def link(s, t):
+    os.symlink(s, t)
+
+
 def copy_parts(tmp):
+    """The parts, copied; the files of LINKED (over 150 MB, which the tool only reads) as links to the checkout's."""
     d = os.path.join(tmp, "repo")
     for rel in PARTS:
         s = os.path.join(REPO, *rel.split("/"))
         t = os.path.join(d, *rel.split("/"))
         os.makedirs(os.path.dirname(t), exist_ok=True)
         if os.path.isdir(s):
-            shutil.copytree(s, t, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(s, t, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"),
+                            copy_function=link if rel in LINKED else shutil.copy2)
         else:
             shutil.copy2(s, t)
     return d
