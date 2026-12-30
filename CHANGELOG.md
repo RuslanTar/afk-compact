@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - An approval to push, tag and release stays valid when it names the branch and the tag, or the pattern `vX.Y.Z`.
 - A force-push, `git filter-repo` or `git filter-branch`, a branch or tag delete and a recursive delete now ask again on any branch after a compaction or a resume when they are recorded as a command, as deploys and production writes do.
 - To be asked before every push or merge to a branch, `main` included, list it in `protected_branches`. A merge request into a listed branch now asks again too, also when only your words or Claude's question name that branch.
+- The report after a handoff is short now: the resume line, the next step, what stops when Claude Code exits, and what is needed from you. The rest is in the handoff file.
+- The reports after a handoff and of `/afk-compact:resume` now leave out lines that have nothing to say.
 
 ## [0.1.26] - 2026-12-30
 
