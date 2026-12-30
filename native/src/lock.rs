@@ -1094,10 +1094,20 @@ thread_local! {
     static NO_OS_LOCK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// lock.pm `_flock`: an error that is not a busy lock counts as "no OS lock here" only after it came
+/// LOCK_TRIES times in a row, so that a passing one does not leave a caller with records only beside
+/// others that hold the lock.
 fn try_os_lock(fh: &File) -> Os {
+    const LOCK_TRIES: u32 = 3;
     #[cfg(test)]
     if NO_OS_LOCK.get() {
         return Os::Unsupported;
+    }
+    for _ in 1..LOCK_TRIES {
+        match os_lock(fh, false) {
+            Os::Unsupported => std::thread::sleep(Duration::from_millis(10)),
+            got => return got,
+        }
     }
     os_lock(fh, false)
 }
@@ -2383,7 +2393,7 @@ mod tests {
             sid: b"s".to_vec(),
             actor: b"a".to_vec(),
         };
-        for (gone, want) in [(1, true), (OPEN_TRIES - 1, true), (OPEN_TRIES, false)] {
+        for (gone, want) in [(1, true), (9, true), (10, false)] {
             let d = scratch(&format!("open-again-{gone}"));
             let dir = d.join("locks");
             let mut opens = 0;
@@ -2405,7 +2415,7 @@ mod tests {
             );
             assert_eq!(r.is_ok(), want, "{gone}: {r:?}");
             assert!(want || matches!(r, Err(LockErr::Open(_))), "{r:?}");
-            assert_eq!(opens, (gone + 1).min(OPEN_TRIES), "{gone}");
+            assert_eq!(opens, (gone + 1).min(10), "{gone}");
         }
     }
 
@@ -2441,7 +2451,9 @@ mod tests {
             if cfg!(windows) { NATIVE_WIN } else { "test" }
         );
         let p = scratch("no-os-lock").join("x.lock");
-        let call = |replace: bool| {
+        // when the other's record comes: never, right after our write, 15 ms after it
+        let call = |after: Option<u64>| {
+            let mut late = None;
             let mut ran = false;
             let r = with_steps(
                 &bytes(&p),
@@ -2449,18 +2461,32 @@ mod tests {
                 100,
                 OsKind::HOST,
                 |s| {
-                    if replace && s == Step::Written {
+                    let (Some(ms), Step::Written) = (after, s) else {
+                        return;
+                    };
+                    if ms == 0 {
                         std::fs::write(&p, &theirs).unwrap();
+                        return;
                     }
+                    let (p, theirs) = (p.clone(), theirs.clone());
+                    late = Some(std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(ms));
+                        std::fs::write(&p, &theirs).unwrap();
+                    }));
                 },
                 |_| {},
                 || ran = true,
             );
+            if let Some(t) = late {
+                t.join().unwrap();
+            }
             (r, ran)
         };
-        let alone = call(false);
-        let replaced = call(true);
+        let alone = call(None);
+        let replaced = call(Some(0));
         let left = std::fs::read_to_string(&p).unwrap();
+        std::fs::write(&p, "").unwrap();
+        let later = call(Some(15));
         other.kill().unwrap();
         other.wait().unwrap();
         assert!(matches!(alone, (Ok(()), true)), "{alone:?}");
@@ -2469,6 +2495,7 @@ mod tests {
             "{replaced:?}"
         );
         assert_eq!(left, theirs);
+        assert!(matches!(later, (Err(LockErr::Timeout), false)), "{later:?}");
     }
 
     /// A long text of many keys is read in the time its length asks for (each key looked for among

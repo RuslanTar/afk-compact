@@ -23,8 +23,10 @@
 //!   and pid 1 (another user's: `(launchd)`); claude_pid, alive (with and without the
 //!   STORE_TEST_CLAUDE_PID seam, malformed seams, alive before and after claude_pid) and host
 //!   against Perl.
-//! - Locale: LANG, LC_ALL and LC_TIME set to German and French. Both write C names whatever
-//!   locale is installed.
+//! - Locale: LANG, LC_ALL and LC_TIME set to German and French. Where Perl's text has C names
+//!   (macOS; Linux without those locales installed) both must agree; where Perl's names are
+//!   localized (a glibc Linux with the locale installed), the native must write C names, the
+//!   documented difference (src/proc/ident.rs, Day and month names).
 //! - With the `tzdb-host` feature (`cargo test --features tzdb-host`; tools/check native runs
 //!   it), the binary reads every TZ value through timefmt's Windows zone code (jiff's bundled
 //!   database, W-TIME) on unix, and the same Perl comparisons check that code. Its documented
@@ -320,7 +322,7 @@ while (my $line = <STDIN>) {
     elsif ($fn eq 'now')        { $v = util::now() }
     elsif ($fn eq 'lstart_epoch') { $v = identity::lstart_epoch($a[0]) }
     elsif ($fn eq 'start_time') { $v = identity::start_time($a[0]) }
-    elsif ($fn eq 'host')       { $v = identity::host() }
+    elsif ($fn eq 'host')       { $v = identity::host(); utf8::encode($v) }
     elsif ($fn eq 'alive')      { $v = identity::alive($a[0], $a[1] eq "\x01undef" ? undef : $a[1]) ? 1 : 0 }
     elsif ($fn eq 'claude_pid') { my $c = identity::claude_pid(); $v = join("\t", $c->{pid}, $c->{lstart} // "\x01undef", $c->{found}) }
     elsif ($fn eq 'parent_and_comm') { my ($p, $c) = identity::_parent_and_comm($a[0]); $v = defined $p ? "$p\t$c" : undef }
@@ -1187,9 +1189,10 @@ fn c_names(t: &str) -> bool {
 }
 
 #[test]
-fn every_locale_gives_c_names() {
+fn localized_names_are_perls_or_c() {
     let s = Sleepers::new(1);
     let pid = s.pids()[0];
+    let mut localized = 0;
     for env in [
         &[
             ("TZ", "UTC"),
@@ -1203,9 +1206,27 @@ fn every_locale_gives_c_names() {
         let p = perl(&[format!("start_time\t-\t{pid}")], env);
         let n = native("proc_ident", &[start_time_in(pid)], env)[0].text();
         eprintln!("locale {env:?}: perl {:?} native {n:?}", p[0]);
-        assert!(c_names(&p[0]), "{env:?}: perl {:?}", p[0]);
-        assert_eq!(n, p[0], "{env:?}");
+        if c_names(&p[0]) {
+            assert_eq!(n, p[0], "{env:?}");
+            continue;
+        }
+        // Perl's names are localized (a glibc Linux with that locale installed): the static
+        // musl binary writes C names, the documented difference (src/proc/ident.rs,
+        // Day and month names)
+        localized += 1;
+        if !cfg!(target_os = "linux") {
+            panic!("{env:?}: Perl's names are localized off Linux: {:?}", p[0]);
+        }
+        assert!(c_names(&n), "{env:?}: native {n:?}");
+        let tail = |t: &str| {
+            t.rsplitn(4, ' ')
+                .take(3)
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(tail(&n), tail(&p[0]), "{env:?}: the day, time and year");
     }
+    eprintln!("locale: {localized} of 4 with Perl's localized names (C names in the native)");
 }
 
 // ---------------------------------------------------------------- the parent walk

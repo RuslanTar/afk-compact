@@ -21,9 +21,12 @@
 //!   start time moved with the process's memory; this file no
 //!   longer has a switch for that reading. The unit test `identity_pm_reads_field_22` reads
 //!   identity.pm on every OS and fails if its pattern ever reads another field.
-//! - **Day and month names.** English on every OS and under every LC_TIME, as identity.pm's
-//!   `_lstart_text` writes them. A Linux record from before it may hold another language's names:
-//!   `same_start_text` takes such a record by its day of the month, time and year.
+//! - **Day and month names.** English on every OS and under every LC_TIME. Perl's Linux branch
+//!   formats with POSIX::strftime in the locale it inherits (`Di Okt 27 18:08:03 2026`), which this
+//!   does not copy (tests/contract/files.json, strftime-locale). Both compare through
+//!   `same_start_text`, which takes one time in two languages as the same; alive_verified wants the
+//!   same text, and lstart_epoch of a localized one is Perl's undef (by-pid keys `<pid>-0`): until
+//!   Perl writes English names too, mixed routing on such a host needs LC_TIME=C.
 //! - **Linux, /proc/<pid>/stat unreadable.** Perl then runs `ps -o lstart=`, which reads the
 //!   same file and prints nothing; this answers None without a child.
 //! - **lstart_epoch.** identity.pm's pattern: an unknown month name is Perl's `undef - 1` = -1
@@ -287,7 +290,7 @@ pub fn alive(pid: Option<i64>, lstart: Option<&str>) -> bool {
     if let Some((p, l)) = seam_claude()
         && p == pid
     {
-        return l == lstart;
+        return same_start_text(&l, lstart);
     }
     let now = match start_time(pid as u32) {
         Some(t) => Now::Text(t),
@@ -335,31 +338,35 @@ fn same_start(now: &Now, lstart: &str) -> bool {
     }
 }
 
-/// identity::same_start: the start time read now against a recorded text. One with day and month
-/// names of another language is compared by its day of the month, time and year (the module text).
-pub(crate) fn same_start_text(now: &str, rec: &str) -> bool {
-    if now == rec {
+/// identity::same_start: two start times are the same time. Unless both have English day and month
+/// names, their day of the month, time and year decide (the module text).
+pub(crate) fn same_start_text(a: &str, b: &str) -> bool {
+    if a == b {
         return true;
     }
-    let mut words = rec.split(' ');
-    let english = words.next().is_some_and(|d| timefmt::DAYS.contains(&d))
-        && words.next().is_some_and(|m| timefmt::MONS.contains(&m))
-        && words.next().is_some();
-    !english && start_tail(now).is_some_and(|t| start_tail(rec) == Some(t))
+    let english = |t: &str| {
+        let mut words = t.split(' ');
+        words.next().is_some_and(|d| timefmt::DAYS.contains(&d))
+            && words.next().is_some_and(|m| timefmt::MONS.contains(&m))
+            && words.next().is_some()
+    };
+    !(english(a) && english(b)) && start_tail(a).is_some_and(|t| start_tail(b) == Some(t))
 }
 
-/// The end of a start time behind its names: ` D HH:MM:SS YYYY`, None in any other form.
+/// The end of a start time behind its two names: `D`, `HH:MM:SS`, `YYYY`; None in any other form.
 fn start_tail(s: &str) -> Option<[&str; 3]> {
-    let mut back = s.rsplitn(4, ' ');
-    let (year, time, day) = (back.next()?, back.next()?, back.next()?);
-    let named = back.next()?.ends_with(|c: char| !c.is_whitespace());
+    let words: Vec<&str> = s.split(' ').collect();
+    let &[day_name, month, day, time, year] = words.as_slice() else {
+        return None;
+    };
+    let named = |t: &str| !t.is_empty() && !t.contains(char::is_whitespace);
     let digits = |t: &str| t.bytes().all(|b| b.is_ascii_digit());
     let clock = time.len() == 8
         && time.bytes().enumerate().all(|(i, b)| match i {
             2 | 5 => b == b':',
             _ => b.is_ascii_digit(),
         });
-    let whole = named && clock && year.len() == 4 && digits(year);
+    let whole = named(day_name) && named(month) && clock && year.len() == 4 && digits(year);
     (whole && matches!(day.len(), 1 | 2) && digits(day)).then_some([day, time, year])
 }
 
@@ -1369,6 +1376,7 @@ mod tests {
             "jeu. août 1 04:05:12 2026",
         ] {
             assert!(same_start_text(now, rec), "{rec}");
+            assert!(same_start_text(rec, now), "{rec}");
         }
         for rec in [
             "Fri Oct 1 04:05:12 2026",
@@ -1377,10 +1385,12 @@ mod tests {
             "Do Okt 1 04:05:13 2026",
             "Do Okt 1 04:05:12 2025",
             "1 04:05:12 2026",
+            "x 1 04:05:12 2026",
             "x",
             "",
         ] {
             assert!(!same_start_text(now, rec), "{rec}");
+            assert!(!same_start_text(rec, now), "{rec}");
         }
     }
 
