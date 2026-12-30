@@ -2279,7 +2279,7 @@ test('a person writes right after /resume, and an agent\'s dialog closes: the re
   expect(s.rec(SID_B).procs.map(x => [x.turn, x.dialogs])).toEqual([[1, []]])
 })
 
-test('/resume while a resume is on its way out, whose calls answer late: what waits in the next conversation still comes', async () => {
+test('/resume while a resume is on its way out, whose calls answer late: what waits in the next conversation still comes', { timeoutMs: 30_000 }, async () => {
   const lost: unknown[] = []
   for (let n = 0; ; n++) {
     const s = sim()

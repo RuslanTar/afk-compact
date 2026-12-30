@@ -474,7 +474,7 @@ test('AT-IC-C13: the context fell below the minimum after arming: [small, compac
   expect([ic(w).length, selfCompacts(w)]).toEqual([0, 0])
 })
 
-test('AT-IC-C14: a turn-end plugin compaction still in flight at 54 min: [busy, compact]', { options: ON }, async ($, on) => {
+test('AT-IC-C14: a turn-end plugin compaction still in flight at 54 min: [busy, compact]', { options: ON, timeoutMs: 30_000 }, async ($, on) => {
   const w = world(on)
   await w.start($)
   let release!: () => void

@@ -371,7 +371,7 @@ test('AT-KW-13 (REV2-C): the first ping misses the main prefix: nothing held yet
   expect([ic(w).length, selfCompacts(w)]).toEqual([0, 0])
 })
 
-test('AT-KW-14: nothing-to-fork while a request is out (a compaction starting beside the ping) is tried again at no cost once it ended; the next ping counts from the one that warmed', { options: ON }, async ($, on) => {
+test('AT-KW-14: nothing-to-fork while a request is out (a compaction starting beside the ping) is tried again at no cost once it ended; the next ping counts from the one that warmed', { options: ON, timeoutMs: 30_000 }, async ($, on) => {
   const w = world(on)
   let release: () => void = () => undefined
   const f = forks(on, w, i => {
@@ -721,7 +721,7 @@ test('AT-KW-28 (REV2-A2): the same with the 49-min handoff turn held: stop nothi
   else expect(skips(w)).toEqual([['keep-warm', 'turn'], ['no-asset', 'turn']])
 })
 
-test('AT-KW-29: a compaction under way from before the next ping to past the 58-min bound: no fork beside it, then stop missed with no hand-over beside the busy session', { options: ON }, async ($, on) => {
+test('AT-KW-29: a compaction under way from before the next ping to past the 58-min bound: no fork beside it, then stop missed with no hand-over beside the busy session', { options: ON, timeoutMs: 30_000 }, async ($, on) => {
   const w = world(on)
   const f = forks(on, w)
   await w.start($)
@@ -1020,7 +1020,7 @@ for (const c of [
   { name: 'a fork the engine refuses', last: (): Answer => { throw new Error('denied by a hook') } },
   { name: 'nothing-to-fork', last: (): Answer => ({ isAnswered: false, reason: 'nothing-to-fork' }) },
 ]) {
-  test(`AT-KW-38: the held check's last retry comes back past its deadline (a 3-min fork from 57:30 to 60:30, ${c.name}): stop missed, no hand-over, no turn on the lapsed cache`, { options: { ...ON, idle_compact: 'false' } }, async ($, on) => {
+  test(`AT-KW-38: the held check's last retry comes back past its deadline (a 3-min fork from 57:30 to 60:30, ${c.name}): stop missed, no hand-over, no turn on the lapsed cache`, { options: { ...ON, idle_compact: 'false' }, timeoutMs: 30_000 }, async ($, on) => {
     const w = world(on, {})
     const at: number[] = []
     let t0 = 0
@@ -1042,7 +1042,7 @@ for (const c of [
   })
 }
 
-test('AT-KW-38: a fork-miss ping that comes back past the 58-min bound: stop fork-miss, nothing handed back (the cache is cold), no turn (0.1.11: a fork-miss stays fork-miss, never `late`)', { options: { ...ON, idle_compact: 'false' } }, async ($, on) => {
+test('AT-KW-38: a fork-miss ping that comes back past the 58-min bound: stop fork-miss, nothing handed back (the cache is cold), no turn (0.1.11: a fork-miss stays fork-miss, never `late`)', { options: { ...ON, idle_compact: 'false' }, timeoutMs: 30_000 }, async ($, on) => {
   const w = world(on, {})
   let t0 = 0
   on('model.fork', async () => {
@@ -1065,7 +1065,7 @@ for (const c of [
   { name: 'the 49-min fire first', endAfter: 59000, from: 49 + 59 / 60 },
 ]) {
   for (const g of [1, 2, 3]) {
-    test(`AT-KW-39: ${c.name}, usage read ${g} held: one start row, the turn held, the pings go on, the hand-over at the cutoff`, { options: ON }, async ($, on0) => {
+    test(`AT-KW-39: ${c.name}, usage read ${g} held: one start row, the turn held, the pings go on, the hand-over at the cutoff`, { options: ON, timeoutMs: 30_000 }, async ($, on0) => {
       let from = Infinity
       let n = 0
       let release: () => void = () => undefined

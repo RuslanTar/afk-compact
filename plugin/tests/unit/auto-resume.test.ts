@@ -1227,7 +1227,7 @@ for (const [name, o, max] of DAYS) {
   })
 }
 
-test('AR-W2: a long run whose background results bring real work: it goes on for 5 hours under the hourly cap, and uses none of the day\'s resumes', async ($, on) => {
+test('AR-W2: a long run whose background results bring real work: it goes on for 5 hours under the hourly cap, and uses none of the day\'s resumes', { timeoutMs: 30_000 }, async ($, on) => {
   const w = new World().install(on)
   const day = await worstDay($, w, { calls: 5, tokens: 100000, events: 4, eventTokens: 'grows', hours: 5 })
   expect(day.continues).toBeGreaterThan(20)

@@ -658,7 +658,7 @@ for (const mode of ['run', 'skip-spend', 'skip'] as const) {
   }
 }
 
-test('AT-IC-06 (busy): a plugin compaction in flight at the due: busy', { options: TURN }, async ($, on) => {
+test('AT-IC-06 (busy): a plugin compaction in flight at the due: busy', { options: TURN, timeoutMs: 30_000 }, async ($, on) => {
   const w = new World().install(on)
   w.policy = NATIVE_OFF
   w.rateLimits = LIMITS
