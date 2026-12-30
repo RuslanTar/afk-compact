@@ -383,10 +383,10 @@ plugin/helper/lib/watch/export.pm:647	S1	_fb_entropy	1	split	-	-	-	-	-	-	-	linea
 plugin/helper/lib/watch/export.pm:1462	S1	_section_id_problems	1	match	-	-	-	-	-	-	-	linear	-	m{\Arows/}		for my $n (sort grep { m{\Arows/} } keys %$data) {
 plugin/helper/lib/watch/export.pm:1464	S1	_section_id_problems	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $data->{$n}) {
 plugin/helper/lib/watch/hooks.pm:43	S1	foreign_header	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $text) {
-plugin/helper/lib/watch/hooks.pm:256	S1	printed_stamps	2	split ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\n/ ; /\t/		my $note = sub { for my $l (split /\n/, $_[0] // '') { my (undef, $shown) = split /\t/, $l, 2; $t{$shown} = 1 if defined $shown } };
-plugin/helper/lib/watch/hooks.pm:261	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $repo (grep { !/\A\./ } watch::io::list_dir($root)) {
-plugin/helper/lib/watch/hooks.pm:262	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
-plugin/helper/lib/watch/hooks.pm:324	S1	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,40}\z/		$hits = [ grep { defined && !ref && /\A[A-Za-z0-9_.:-]{1,40}\z/ } @{ $hits || [] } ];
+plugin/helper/lib/watch/hooks.pm:257	S1	printed_stamps	2	split ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\n/ ; /\t/		my $note = sub { for my $l (split /\n/, $_[0] // '') { my (undef, $shown) = split /\t/, $l, 2; $t{$shown} = 1 if defined $shown } };
+plugin/helper/lib/watch/hooks.pm:262	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $repo (grep { !/\A\./ } watch::io::list_dir($root)) {
+plugin/helper/lib/watch/hooks.pm:263	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
+plugin/helper/lib/watch/hooks.pm:325	S1	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,40}\z/		$hits = [ grep { defined && !ref && /\A[A-Za-z0-9_.:-]{1,40}\z/ } @{ $hits || [] } ];
 plugin/helper/lib/watch/json.pm:15	S2	decode	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($s) = 0;
 plugin/helper/lib/watch/json.pm:19	S2	decode	0	pos	-	-	-	pos()	-	-	-	-	-	-		die "json: trailing data at " . pos($s) . "\n" if pos($s) != length($s);
 plugin/helper/lib/watch/json.pm:39	S2	_value	0	pos	-	-	-	pos()	-	-	-	-	-	-		die "json: ',' or '}' expected at " . pos($$r) . "\n";

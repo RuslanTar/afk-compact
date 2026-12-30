@@ -238,8 +238,8 @@ plugin/helper/lib/watch/export_schema.pm:270	-	string	-	-		near-limit cutoff off
 plugin/helper/lib/watch/export_schema.pm:369	-	string	-	-		rulings_pages => { source => [enum => qw(startup resume clear compact fork)], gen => 'hex8', pages => 'int', ss => 'int', chars => 'int',
 plugin/helper/lib/watch/export_schema.pm:372	-	string	-	-		pages_delivered => { gen => 'hex8', source => [enum => qw(startup resume clear compact fork)], pages => 'int', ss => 'int', found => 'int',
 plugin/helper/lib/watch/export_schema.pm:427	-	string	-	-		helper_native_fallback => { reason => [enum => qw(platform darwin-old windows-not-routed no-binary not-executable no-runtime quarantine exec-failed)] },
-plugin/helper/lib/watch/hooks.pm:282	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
-plugin/helper/lib/watch/hooks.pm:321	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
+plugin/helper/lib/watch/hooks.pm:283	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
+plugin/helper/lib/watch/hooks.pm:322	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
 plugin/helper/lib/watch/report.pm:244	-	string	-	-		my %KW_PING = (warm => 'hit', 'fork-miss' => 'missed', late => 'late');
 plugin/helper/lib/watch/report.pm:332	keep_warm	string	-	-		hit => $g->{res}{warm} // 0, late => $g->{res}{late} // 0, missed => $g->{res}{'fork-miss'} // 0,
 plugin/helper/lib/watch/rows.pm:44	person	code	$SIG{__DIE__}	perl hook		$PERSON //= eval { local $SIG{__DIE__}; require transcript; defined &transcript::person_input ? \&transcript::person_input : 0 } || 0;

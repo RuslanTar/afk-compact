@@ -1658,14 +1658,14 @@ plugin/helper/lib/watch/hooks.pm:178	S1	previous_summary	code	measure	length,ind
 plugin/helper/lib/watch/hooks.pm:190	S1	_summary_texts	code	measure	seek	-	-	-	-		seek($fh, $from, 0);
 plugin/helper/lib/watch/hooks.pm:193	S1	_summary_texts	code	measure	index	-	-	-	-		next unless index($line, $watch::rows::SUMMARY_HEAD) >= 0;
 plugin/helper/lib/watch/hooks.pm:198	S1	_summary_texts	code	measure	index	-	-	-	-		push @out, $t if defined $t && index($t, $watch::rows::SUMMARY_HEAD) == 0;
-plugin/helper/lib/watch/hooks.pm:226	S2	mod_alive_this_turn	code	size,reader	-	-	1 << 20, tail_rows:1 << 20	-	-		my $rows = watch::rows::tail_rows($ctx->{payload}{transcript_path}, 1 << 20, $ctx->{brand}, []);
-plugin/helper/lib/watch/hooks.pm:258	S2	printed_stamps	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		$note->(watch::io::slurp("$own/stamps.log", 1 << 20)) if defined $own;
-plugin/helper/lib/watch/hooks.pm:259	S1	printed_stamps	code	measure	length	-	-	-	-		return [ sort keys %t ] unless defined $root && defined $sid && length $sid >= 8;
-plugin/helper/lib/watch/hooks.pm:260	S1	printed_stamps	code	measure	substr	-	-	-	-		my $pre = lc(substr($sid, 0, 8)) . '-';
-plugin/helper/lib/watch/hooks.pm:264	S1	printed_stamps	code	measure	index	-	-	-	-		for my $e (grep { index($_, $pre) == 0 } watch::io::list_dir($dir)) {
-plugin/helper/lib/watch/hooks.pm:268	S2	printed_stamps	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		$note->(watch::io::slurp("$dir/$e/stamps.log", 1 << 20));
-plugin/helper/lib/watch/hooks.pm:361	S1	_main_headings	code	measure	length	-	-	-	-		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
-plugin/helper/lib/watch/hooks.pm:369	S1	_looks_main	code	measure	length	-	-	-	-		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
+plugin/helper/lib/watch/hooks.pm:227	S2	mod_alive_this_turn	code	size,reader	-	-	1 << 20, tail_rows:1 << 20	-	-		my $rows = watch::rows::tail_rows($ctx->{payload}{transcript_path}, 1 << 20, $ctx->{brand}, []);
+plugin/helper/lib/watch/hooks.pm:259	S2	printed_stamps	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		$note->(watch::io::slurp("$own/stamps.log", 1 << 20)) if defined $own;
+plugin/helper/lib/watch/hooks.pm:260	S1	printed_stamps	code	measure	length	-	-	-	-		return [ sort keys %t ] unless defined $root && defined $sid && length $sid >= 8;
+plugin/helper/lib/watch/hooks.pm:261	S1	printed_stamps	code	measure	substr	-	-	-	-		my $pre = lc(substr($sid, 0, 8)) . '-';
+plugin/helper/lib/watch/hooks.pm:265	S1	printed_stamps	code	measure	index	-	-	-	-		for my $e (grep { index($_, $pre) == 0 } watch::io::list_dir($dir)) {
+plugin/helper/lib/watch/hooks.pm:269	S2	printed_stamps	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		$note->(watch::io::slurp("$dir/$e/stamps.log", 1 << 20));
+plugin/helper/lib/watch/hooks.pm:362	S1	_main_headings	code	measure	length	-	-	-	-		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
+plugin/helper/lib/watch/hooks.pm:370	S1	_looks_main	code	measure	length	-	-	-	-		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
 plugin/helper/lib/watch/io.pm:14	S1	-	code	named	-	MAX_ROW	-	4096	-		our $MAX_ROW = 4096;
 plugin/helper/lib/watch/io.pm:79	S4	iso	code	compare	-	-	$ms >= 1000	1000	-		if ($ms >= 1000) { $sec += 1; $ms -= 1000 }
 plugin/helper/lib/watch/io.pm:138	S1	mkdir_p	code	measure	length	-	-	-	-		mkdir_p($parent) if length $parent && $parent ne $dir && !-d $parent;

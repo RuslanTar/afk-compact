@@ -74,7 +74,7 @@
       "src": "plugin/helper/lib/sessions.pm:35",
       "anchor": "return defined $e ? \"$c->{pid}-$e\" : \"$c->{pid}-0\";"
     },
-    "hex": {"re": "[0-9a-f]+", "meaning": "lower-case hex", "src": "plugin/helper/lib/watch/hooks.pm:317", "anchor": "\"/fingerprints/$fp.seen\""},
+    "hex": {"re": "[0-9a-f]+", "meaning": "lower-case hex", "src": "plugin/helper/lib/watch/hooks.pm:318", "anchor": "\"/fingerprints/$fp.seen\""},
     "event": {"re": "[A-Za-z]+", "meaning": "a hook event name", "src": "plugin/helper/lib/keyset.pm:38", "anchor": "(my $tag = \"$event-$ks8\")"},
     "item": {
       "re": "[A-Za-z0-9._:-]+",
@@ -607,7 +607,7 @@
       "unlocked_readers": [
         {
           "who": "the watcher (watch::hooks printed_stamps) reads the session's own stamps at PostCompact",
-          "src": "plugin/helper/lib/watch/hooks.pm:258",
+          "src": "plugin/helper/lib/watch/hooks.pm:259",
           "anchor": "$note->(watch::io::slurp(\"$own/stamps.log\", 1 << 20)) if defined $own;"
         }
       ],
@@ -911,7 +911,7 @@
       "kind": "file",
       "mode": null,
       "write": "foreign",
-      "form": "JSON object {pid, pid_lstart, load_id, turn_id, ts}: the mod's liveness record, one whole-file write at session.start and at every main turn.start; pid and pid_lstart come from the helper's `ident` and are compared as text with the helper's own (postcompact.pm:59, :63, watch/hooks.pm:210-215)",
+      "form": "JSON object {pid, pid_lstart, load_id, turn_id, ts}: the mod's liveness record, one whole-file write at session.start and at every main turn.start; pid and pid_lstart come from the helper's `ident` and are compared as text with the helper's own (postcompact.pm:59, :63, watch/hooks.pm:210-216)",
       "writers": [],
       "removers": ["watch"],
       "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:97", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
@@ -942,7 +942,7 @@
         {"at": "plugin/helper/lib/postcompact.pm:59", "has": ["my $raw = defined $sid_dir ?"]},
         {"at": "plugin/helper/lib/postcompact.pm:63", "has": ["&& (!defined $alive->{pid_lstart} || !defined $c->{lstart} ||"]},
         {
-          "at": "plugin/helper/lib/watch/hooks.pm:210-215",
+          "at": "plugin/helper/lib/watch/hooks.pm:210-216",
           "has": [
             "my $alive = watch::io::read_json_file(watch::ctx::sid_dir($ctx)",
             "&& !identity::same_start(\"$ctx->{pid_lstart}\", \"$alive->{pid_lstart}\");"
@@ -3168,9 +3168,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/hooks.pm:317",
+      "src": "plugin/helper/lib/watch/hooks.pm:318",
       "anchor": "\"/fingerprints/$fp.seen\"",
-      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:317", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
+      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:318", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
     },
     {
       "id": "watch.fingerprints",
@@ -3185,9 +3185,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/hooks.pm:317",
+      "src": "plugin/helper/lib/watch/hooks.pm:318",
       "anchor": "\"/fingerprints/$fp.seen\"",
-      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:317", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
+      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:318", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
     },
     {
       "id": "watch.heal.dir",
@@ -4084,7 +4084,7 @@
         },
         {
           "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
-          "src": "plugin/helper/lib/watch/hooks.pm:268",
+          "src": "plugin/helper/lib/watch/hooks.pm:269",
           "anchor": "$note->(watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20));"
         }
       ],
@@ -4118,7 +4118,7 @@
         },
         {
           "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
-          "src": "plugin/helper/lib/watch/hooks.pm:268",
+          "src": "plugin/helper/lib/watch/hooks.pm:269",
           "anchor": "$note->(watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20));"
         }
       ]
@@ -7868,7 +7868,7 @@
         "readers": [
           {
             "who": "the watcher (watch::hooks printed_stamps) reads the session's own stamps at PostCompact",
-            "src": "plugin/helper/lib/watch/hooks.pm:258",
+            "src": "plugin/helper/lib/watch/hooks.pm:259",
             "anchor": "$note->(watch::io::slurp(\"$own/stamps.log\", 1 << 20)) if defined $own;"
           }
         ]
@@ -8137,7 +8137,7 @@
           },
           {
             "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
-            "src": "plugin/helper/lib/watch/hooks.pm:268",
+            "src": "plugin/helper/lib/watch/hooks.pm:269",
             "anchor": "$note->(watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20));"
           }
         ]
@@ -8153,7 +8153,7 @@
           },
           {
             "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
-            "src": "plugin/helper/lib/watch/hooks.pm:268",
+            "src": "plugin/helper/lib/watch/hooks.pm:269",
             "anchor": "$note->(watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20));"
           }
         ]

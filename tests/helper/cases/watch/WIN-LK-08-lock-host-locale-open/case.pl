@@ -3,13 +3,13 @@
 #   host: a host name with letters outside ASCII. A crashed holder's record from this host is taken
 #     over (its name was compared as bytes with characters, so the lock stayed held for good); the
 #     same record from another host is held.
-#   start: one start time in two languages is the same time when day, clock and year are; two English
-#     ones are compared as they stand, and a text of another form is no start time.
+#   start: one start time in two languages is the same time when day, clock and year are, also when
+#     a name is of several words; two English ones are compared as they stand, and a text of another form is no start time.
 #   open: the lock's folder goes away between its mkdir and the open: made and opened again; when it
 #     always goes, the call dies after a few tries.
 #   noflock: no flock on this file system. Alone, the code runs. When another caller's record
-#     replaces ours, right after it was written or 15 ms later, also when a signal cuts the wait
-#     short, ours waits, and that record stays.
+#     replaces ours, right after it was written or later in the wait, after a signal cut its first
+#     sleep short, ours waits, and that record stays.
 #   passing: an error of flock that goes away is no missing flock: the lock is taken.
 #   language: the records of a running process whose start time another helper wrote in another
 #     language are that process's: alive, not gone, the owner of its jobs, the binder of its launch
@@ -67,9 +67,10 @@ if ($mode eq 'host') {
 elsif ($mode eq 'start') {
     my $now = 'Thu Oct 1 04:05:12 2026';
     my $both = sub { join '', map { identity::same_start($now, $_), identity::same_start($_, $now) } @_ };
-    print 'same=', $both->($now, 'Do Okt 1 04:05:12 2026', 'Do. Okt. 1 04:05:12 2026', "jeu. ao\xc3\xbbt 1 04:05:12 2026", 'gio ott 1 04:05:12 2026');
+    print 'same=', $both->($now, 'Do Okt 1 04:05:12 2026', 'Do. Okt. 1 04:05:12 2026', "jeu. ao\xc3\xbbt 1 04:05:12 2026", 'gio ott 1 04:05:12 2026',
+        'Th 5 Thg 10 1 04:05:12 2026', "\xd8\xa7\xd9\x84 \xd8\xaa\xd8\xb4 \xd8\xa7\xd9\x84 1 04:05:12 2026");
     print ' other=', $both->('Fri Oct 1 04:05:12 2026', 'Thu Sep 1 04:05:12 2026', 'Do Okt 2 04:05:12 2026', 'Do Okt 1 04:05:13 2026',
-        'Do Okt 1 04:05:12 2025', '1 04:05:12 2026', 'x 1 04:05:12 2026', 'x', ''), "\n";
+        'Do Okt 1 04:05:12 2025', 'Th 5 Thg 1 2 04:05:12 2026', 'Th 5  1 04:05:12 2026', '1 04:05:12 2026', 'x 1 04:05:12 2026', 'x', ''), "\n";
 }
 elsif ($mode eq 'open') {
     my @r;
@@ -90,13 +91,19 @@ elsif ($mode eq 'noflock') {
     my ($late, $cut);
     no warnings qw(redefine once);
     *lock::_write_record = sub { my $ok = $orig->(@_); if ($_[1] ne '') { $put->($theirs) unless $late; $cut = $late } return $ok };
-    # the first sleep after the write ends early, as on a signal; the record comes after it
+    # late, on a clock of the test's own: the first sleep after the write ends early, as on a
+    # signal, with nothing written; the record comes in the second
+    my ($at, $clock) = (0, \&util::clock_ms);
+    *util::clock_ms = sub { return $late ? $at : $clock->() };
     *util::sleep_ms = sub {
-        return $sleep->(@_) unless $cut;
-        $cut = 0;
-        $sleep->(4);
-        $put->($theirs);
-        return 0;
+        return $sleep->(@_) unless $late;
+        if ($cut) {
+            if ($cut++ == 1) { $at += 4; return 0 }
+            $put->($theirs);
+            $cut = 0;
+        }
+        $at += $_[0];
+        return 1;
     };
     for (0, 1) {
         $late = $_;
@@ -120,7 +127,7 @@ elsif ($mode eq 'language') {
     (my $root = $path) =~ s{/[^/]*\z}{};
     my $now = identity::start_time($$);
     my ($tail) = $now =~ /\A\S+ \S+ (.*)\z/;
-    my $old = "Xy. Zz\xc3\xa4. $tail";
+    my $old = "Xy. Zz\xc3\xa4 1 $tail";
     (my $off = $old) =~ s/[0-9]{4}\z/1999/;
     my ($c, @out);
     no warnings qw(redefine once);
@@ -177,7 +184,7 @@ PERL
     expect => sub {
         my ($E) = @_;
         $E->is($got{host}, "own: err= ran=1 other: err=lock-timeout ran=0 written=1\n", 'host: a name outside ASCII is this host');
-        $E->is($got{start}, "same=1111111111 other=000000000000000000\n", 'start: one time in two languages');
+        $E->is($got{start}, "same=11111111111111 other=0000000000000000000000\n", 'start: one time in two languages');
         $E->is($got{open}, "err= ran=1 opens=1 | err= ran=1 opens=1 | err=lock open PATH ran=0 opens=0\n", 'open: tried again when the folder went away, ten times');
         $E->is($got{noflock}, "alone: err= ran=1 left=0 replaced: err=lock-timeout ran=0 kept=1 late: err=lock-timeout ran=0 kept=1\n", 'noflock: a replaced record waits');
         $E->is($got{passing}, "1 0\n", 'passing: flock is asked three times before records alone hold the lock');

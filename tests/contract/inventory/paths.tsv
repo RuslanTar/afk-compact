@@ -841,13 +841,13 @@ plugin/helper/lib/watch/export.pm:1321	cli	string	interp	-		print 'NOT INCLUDED:
 plugin/helper/lib/watch/hooks.pm:25	dispatch_record	code	concat	-		my $d = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . "/dispatch/$nonce.json");
 plugin/helper/lib/watch/hooks.pm:166	previous_summary	code	concat	-		my $path = $rel =~ m{\A/} ? $rel : $ctx->{root} . '/' . $rel;
 plugin/helper/lib/watch/hooks.pm:210	mod_alive_this_turn	code	concat	-		my $alive = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . '/mod-alive.json');
-plugin/helper/lib/watch/hooks.pm:258	printed_stamps	string	interp	-		$note->(watch::io::slurp("$own/stamps.log", 1 << 20)) if defined $own;
-plugin/helper/lib/watch/hooks.pm:262	printed_stamps	string	interp	-		for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
-plugin/helper/lib/watch/hooks.pm:263	printed_stamps	string	interp	-		my $dir = "$root/$repo/$b/.staging";
-plugin/helper/lib/watch/hooks.pm:265	printed_stamps	string	interp	-		my $s = watch::io::read_json_file("$dir/$e/settings.json");
-plugin/helper/lib/watch/hooks.pm:268	printed_stamps	string	interp	-		$note->(watch::io::slurp("$dir/$e/stamps.log", 1 << 20));
-plugin/helper/lib/watch/hooks.pm:304	post_compact	code	concat	-		my $cp = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . "/checkpoint/$nonce.json");
-plugin/helper/lib/watch/hooks.pm:317	post_compact	code	concat	-		$fp_new = $fp ? watch::io::excl_create($ctx->{watch} . "/fingerprints/$fp.seen", '') : 0;
+plugin/helper/lib/watch/hooks.pm:259	printed_stamps	string	interp	-		$note->(watch::io::slurp("$own/stamps.log", 1 << 20)) if defined $own;
+plugin/helper/lib/watch/hooks.pm:263	printed_stamps	string	interp	-		for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
+plugin/helper/lib/watch/hooks.pm:264	printed_stamps	string	interp	-		my $dir = "$root/$repo/$b/.staging";
+plugin/helper/lib/watch/hooks.pm:266	printed_stamps	string	interp	-		my $s = watch::io::read_json_file("$dir/$e/settings.json");
+plugin/helper/lib/watch/hooks.pm:269	printed_stamps	string	interp	-		$note->(watch::io::slurp("$dir/$e/stamps.log", 1 << 20));
+plugin/helper/lib/watch/hooks.pm:305	post_compact	code	concat	-		my $cp = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . "/checkpoint/$nonce.json");
+plugin/helper/lib/watch/hooks.pm:318	post_compact	code	concat	-		$fp_new = $fp ? watch::io::excl_create($ctx->{watch} . "/fingerprints/$fp.seen", '') : 0;
 plugin/helper/lib/watch/hturn.pm:25	dir_of	code	concat	-		sub dir_of { return watch::ctx::sid_dir($_[0]) . '/handoff-turn' }
 plugin/helper/lib/watch/hturn.pm:37	records	string	interp	-		my $j = watch::io::read_json_file("$dir/$f");
 plugin/helper/lib/watch/hturn.pm:42	records	string	interp	-		published => (-e "$dir/$ht.published" ? 1 : 0) };

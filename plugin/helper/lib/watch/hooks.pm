@@ -211,6 +211,7 @@ sub mod_alive_this_turn {
     return 0 unless ref $alive eq 'HASH';
     if (defined $ctx->{pid} && defined $alive->{pid}) {
         return 0 unless $alive->{pid} == $ctx->{pid};
+        require "identity.pm" unless defined &identity::same_start;
         return 0 if defined $ctx->{pid_lstart} && defined $alive->{pid_lstart}
                     && !identity::same_start("$ctx->{pid_lstart}", "$alive->{pid_lstart}");
     }

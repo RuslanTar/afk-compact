@@ -697,7 +697,7 @@ plugin/helper/lib/identity.pm:594	alive_verified	1	match	-	$	-	-	\d	-	-	linear	-
 plugin/helper/lib/identity.pm:607	launcher_above	2	match ; match	- ; -	$ ; $	- ; -	- ; -	\d ; \d	- ; -	- ; -	linear ; linear	- ; -	/^\d+$/ ; /^\d+$/		return 'not-ancestor' unless defined $pid && $pid =~ /^\d+$/ && defined $launcher && $launcher =~ /^\d+$/;
 plugin/helper/lib/identity.pm:640	same_start	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /		my $en = qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /;
 plugin/helper/lib/identity.pm:641	same_start	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$en ; $en	$en ; $en		return 0 if $x =~ $en && $y =~ $en;
-plugin/helper/lib/identity.pm:642	same_start	1	qr	-	-	\S	-	-	-	-	linear	-	qr/\A\S+ \S+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/		my $form = qr/\A\S+ \S+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
+plugin/helper/lib/identity.pm:642	same_start	1	qr	-	-	\S	-	-	-	-	linear	-	qr/\A\S+(?: \S+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/		my $form = qr/\A\S+(?: \S+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
 plugin/helper/lib/identity.pm:643	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($x) = $x =~ $form or return 0;
 plugin/helper/lib/identity.pm:644	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($y) = $y =~ $form or return 0;
 plugin/helper/lib/idrange.pm:44	re	1	qr	-	-	-	-	-	-	-	dynamic	$s	qr/$s/		qr/$s/;
@@ -2811,12 +2811,12 @@ plugin/helper/lib/watch/hooks.pm:144	copy_text	1	match	m	/m	-	-	-	-	-	linear	-	/
 plugin/helper/lib/watch/hooks.pm:156	previous_summary	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:saved|exists|late)\z/		next unless ($r->{result} // '') =~ /\A(?:saved|exists|late)\z/;
 plugin/helper/lib/watch/hooks.pm:165	previous_summary	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.(?:/|\z)}		if (defined $rel && !ref $rel && $rel !~ m{(?:\A|/)\.\.(?:/|\z)}) {
 plugin/helper/lib/watch/hooks.pm:166	previous_summary	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $path = $rel =~ m{\A/} ? $rel : $ctx->{root} . '/' . $rel;
-plugin/helper/lib/watch/hooks.pm:227	mod_alive_this_turn	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:prompt|continue)\z/		my ($start) = map { $_->{ts} } grep { ($_->{kind} // '') =~ /\A(?:prompt|continue)\z/ && defined $_->{ts} } reverse @$rows;
-plugin/helper/lib/watch/hooks.pm:297	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|manual)\z/		elsif (defined $scope && $scope =~ /\A(?:main|manual)\z/) { $is_main = 1 }
-plugin/helper/lib/watch/hooks.pm:307	post_compact	1	match	-	-	-	-	\b	-	-	linear	-	/\bchecked |\[verified /		my $printed = $body =~ /\bchecked |\[verified / ? printed_stamps($ctx) : [];
-plugin/helper/lib/watch/hooks.pm:331	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|sub|manual)\z/		scope_found             => (defined $scope && $scope =~ /\A(?:main|sub|manual)\z/ ? $scope : undef),
-plugin/helper/lib/watch/hooks.pm:361	_main_headings	1	match	m	-	-	-	-	-	-	linear	\Q$h	/^\Q$h\E/m		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
-plugin/helper/lib/watch/hooks.pm:369	_looks_main	1	match	m	-	-	-	-	-	-	linear	\Q$_	/^\Q$_\E/m		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
+plugin/helper/lib/watch/hooks.pm:228	mod_alive_this_turn	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:prompt|continue)\z/		my ($start) = map { $_->{ts} } grep { ($_->{kind} // '') =~ /\A(?:prompt|continue)\z/ && defined $_->{ts} } reverse @$rows;
+plugin/helper/lib/watch/hooks.pm:298	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|manual)\z/		elsif (defined $scope && $scope =~ /\A(?:main|manual)\z/) { $is_main = 1 }
+plugin/helper/lib/watch/hooks.pm:308	post_compact	1	match	-	-	-	-	\b	-	-	linear	-	/\bchecked |\[verified /		my $printed = $body =~ /\bchecked |\[verified / ? printed_stamps($ctx) : [];
+plugin/helper/lib/watch/hooks.pm:332	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|sub|manual)\z/		scope_found             => (defined $scope && $scope =~ /\A(?:main|sub|manual)\z/ ? $scope : undef),
+plugin/helper/lib/watch/hooks.pm:362	_main_headings	1	match	m	-	-	-	-	-	-	linear	\Q$h	/^\Q$h\E/m		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
+plugin/helper/lib/watch/hooks.pm:370	_looks_main	1	match	m	-	-	-	-	-	-	linear	\Q$_	/^\Q$_\E/m		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
 plugin/helper/lib/watch/hturn.pm:35	records	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9a-f]{8})\.json\z/		next unless $f =~ /\A([0-9a-f]{8})\.json\z/;
 plugin/helper/lib/watch/io.pm:53	parse_iso	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?\z/		return undef unless $s =~ /\A(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?\z/;
 plugin/helper/lib/watch/io.pm:58	parse_iso	1	match	-	-	-	-	\d	-	-	linear	-	/([+-])(\d\d):?(\d\d)/		my ($sign, $hh, $mm) = $z =~ /([+-])(\d\d):?(\d\d)/;
