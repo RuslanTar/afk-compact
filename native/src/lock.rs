@@ -1120,8 +1120,9 @@ const SETTLE: Duration = Duration::from_millis(30);
 /// lock two callers can both read a free lock and both write; the later record stands, and the one
 /// it replaced waits for it. Both still go on when the later one stops for longer than that between
 /// its last read and its write.
-fn settled(f: &mut File, line: &[u8]) -> bool {
+fn settled(f: &mut File, line: &[u8], step: &mut impl FnMut(Step)) -> bool {
     std::thread::sleep(SETTLE);
+    step(Step::Settled);
     read_raw(f).is_some_and(|now| now == line)
 }
 
@@ -1158,6 +1159,8 @@ enum Step {
     Write,
     /// Our record is written; the name is looked at again next.
     Written,
+    /// Without the OS lock: SETTLE has passed; our record is read again next.
+    Settled,
 }
 
 /// lock::with(path, owner, fn, wait_ms => 5000): runs `f` holding the lock and the owner
@@ -1229,7 +1232,7 @@ fn with_steps<T>(
                 return Err(LockErr::Write(Died::at("lock write", path, &e)));
             }
             step(Step::Written);
-            let ours = lock.have_os || settled(&mut lock.fh, &line);
+            let ours = lock.have_os || settled(&mut lock.fh, &line, &mut step);
             named = sys::named(&lock.fh, path);
             if named == Some(true) && ours {
                 if let Verdict::Stale(why) = verdict {
@@ -2451,9 +2454,9 @@ mod tests {
             if cfg!(windows) { NATIVE_WIN } else { "test" }
         );
         let p = scratch("no-os-lock").join("x.lock");
-        // when the other's record comes: never, right after our write, 15 ms after it
-        let call = |after: Option<u64>| {
-            let mut late = None;
+        // when the other's record comes: never, right after our write, at the end of the wait
+        let call = |at: Option<Step>| {
+            let mut times = Vec::new();
             let mut ran = false;
             let r = with_steps(
                 &bytes(&p),
@@ -2461,32 +2464,25 @@ mod tests {
                 100,
                 OsKind::HOST,
                 |s| {
-                    let (Some(ms), Step::Written) = (after, s) else {
-                        return;
-                    };
-                    if ms == 0 {
-                        std::fs::write(&p, &theirs).unwrap();
-                        return;
+                    if matches!(s, Step::Written | Step::Settled) {
+                        times.push(Instant::now());
                     }
-                    let (p, theirs) = (p.clone(), theirs.clone());
-                    late = Some(std::thread::spawn(move || {
-                        std::thread::sleep(Duration::from_millis(ms));
+                    if at == Some(s) {
                         std::fs::write(&p, &theirs).unwrap();
-                    }));
+                    }
                 },
                 |_| {},
                 || ran = true,
             );
-            if let Some(t) = late {
-                t.join().unwrap();
-            }
+            assert_eq!(times.len(), 2);
+            assert!(times[1] - times[0] >= SETTLE);
             (r, ran)
         };
         let alone = call(None);
-        let replaced = call(Some(0));
+        let replaced = call(Some(Step::Written));
         let left = std::fs::read_to_string(&p).unwrap();
         std::fs::write(&p, "").unwrap();
-        let later = call(Some(15));
+        let later = call(Some(Step::Settled));
         other.kill().unwrap();
         other.wait().unwrap();
         assert!(matches!(alone, (Ok(()), true)), "{alone:?}");
