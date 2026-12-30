@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- On a computer whose name has letters outside ASCII, a lock left by a crashed helper is now taken over; it stayed held until you deleted the file.
+- On Linux with another language set, start times of processes are now always written with English names, so two helpers with different language settings no longer take each other's running session as ended.
+- A lock whose folder is cleaned up at the same moment is now made again instead of failing.
+- On a file system without file locks (`flock`), two helpers that take a lock at the same moment now almost never both get it.
+
 ## [0.1.26] - 2026-12-30
 
 afk-compact 0.1.26 lets a session go on by itself after a planned compaction or a pause; until now it stopped until you wrote something. An experimental setting, off by default, keeps Claude Code's own form for compaction summaries. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.

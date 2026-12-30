@@ -220,8 +220,8 @@ plugin/helper/lib/jsonc.pm:198	S5	encode	string	hand	hand	-	-	hand()	-	-		return
 plugin/helper/lib/jsonc.pm:201	S5	encode	string	hand	hand	-	-	hand()	-	-		return '{' . join(',', map { _str($_) . ':' . encode($v->{$_}) } sort keys %$v) . '}';
 plugin/helper/lib/jsonc.pm:204	S5	encode	string	hand	hand	-	-	hand()	-	-		return '[' . join(',', map { encode($_) } @$v) . ']';
 plugin/helper/lib/keyset.pm:42	S1	check	code	rc::emit	encode_bytes (log::append)	keyset_change	yes	event:flow=none, keyset_sha8:flow=hex8, baseline_sha8:flow=none, added:arr=none, missing:arr=none	-	-		rc::emit('keyset_change', [event => $event, keyset_sha8 => $ks8, baseline_sha8 => $ks->{sha8},
-plugin/helper/lib/lock.pm:261	S1	with	code	jsonc::encode_bytes	encode_bytes	-	-	(from $me)	-	-		my $line = jsonc::encode_bytes($me) . "\n";
-plugin/helper/lib/lock.pm:281	S1	with	code	rc::emit	encode_bytes (log::append)	lock_stale	yes	lock:flow=word, reason:flow=word	-	-		rc::emit('lock_stale', [lock => util::basename($path), reason => $why]) if $state eq 'stale' && ($o{log} // 1);
+plugin/helper/lib/lock.pm:283	S1	with	code	jsonc::encode_bytes	encode_bytes	-	-	(from $me)	-	-		my $line = jsonc::encode_bytes($me) . "\n";
+plugin/helper/lib/lock.pm:304	S1	with	code	rc::emit	encode_bytes (log::append)	lock_stale	yes	lock:flow=word, reason:flow=word	-	-		rc::emit('lock_stale', [lock => util::basename($path), reason => $why]) if $state eq 'stale' && ($o{log} // 1);
 plugin/helper/lib/log.pm:19	S1	row	code	jsonc::obj	obj	-	-	v:num, ts:flow, ev:flow, sid:flow, actor:flow|str, writer:flow|str, pid:flow, plugin_version:flow, cc_version:flow, turn_seq:flow, +@f	returned by row	-		return jsonc::obj(
 plugin/helper/lib/log.pm:37	S1	append	code	jsonc::encode_bytes	encode_bytes	-	-	(from $row)	-	-		my $line = ref $row ? jsonc::encode_bytes($row) : $row;
 plugin/helper/lib/measure.pm:239	S1	compact	code	rc::emit	encode_bytes (log::append)	measure	yes	bytes:flow=int, ms:num=num	-	-		rc::emit('measure', [bytes => $bytes, ms => util::clock_ms() - $t0]) unless $o{quiet};

@@ -190,22 +190,22 @@ plugin/helper/lib/identity.pm:83	S1	win_probe	code	-e	yes	expr	-		if (-e (_proc(
 plugin/helper/lib/identity.pm:95	S1	_win_msys	code	-e	yes	expr	-		return defined $m && $m != $pid && -e (_proc() . "/$m") ? $m : undef;
 plugin/helper/lib/identity.pm:194	S1	_read_start	code	-e	yes	expr	-		if ($cyg && $pid > 0 && !-e (_proc() . "/$pid")) {
 plugin/helper/lib/identity.pm:197	S1	_read_start	code,string	-r,string:stat	yes,-	expr,-	-		if (($os eq 'linux' || $cyg) && -r (_proc() . "/$pid/stat")) {
-plugin/helper/lib/identity.pm:232	S1	start_time_own	code	-e	yes	expr	-		return undef unless defined $pid && $pid =~ /^\d+$/ && -e (_proc() . "/$pid");
-plugin/helper/lib/identity.pm:273	S1	start_epochs	code,string	-r,string:stat	yes,-	expr,-	-		my $proc = ($os eq 'linux' || $cyg) && -r (_proc() . '/self/stat');
-plugin/helper/lib/identity.pm:277	S1	start_epochs	code,string	-r,string:stat	yes,-	expr,-	-		if ($proc && -r (_proc() . "/$p/stat")) {
-plugin/helper/lib/identity.pm:293	S1	start_epochs	code	-e	yes	expr	-		} elsif ($cyg && !-e (_proc() . "/$p")) {
-plugin/helper/lib/identity.pm:306	S1	start_epochs	code	-e	yes	expr	-		} elsif ($proc && !-e (_proc() . "/$p")) {
-plugin/helper/lib/identity.pm:380	S1	_parent_and_comm	code,string	-r,string:stat	yes,-	expr,-	-		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
-plugin/helper/lib/identity.pm:382	S1	_parent_and_comm	code	readlink	reads	-	W-FS-4		my $exe = readlink("/proc/$pid/exe");
-plugin/helper/lib/identity.pm:397	S1	_exe	code	readlink	reads	-	W-FS-4		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
-plugin/helper/lib/identity.pm:398	S1	_exe	code	-x	yes	expr	-		my $lsof = -x '/usr/sbin/lsof' ? '/usr/sbin/lsof' : (util::which('lsof') // return undef);
-plugin/helper/lib/identity.pm:581	S1	alive_own	code	-e	yes	expr	-		my (undef, $now) = -e (_proc() . "/$pid") ? _read_start($pid) : ();
+plugin/helper/lib/identity.pm:230	S1	start_time_own	code	-e	yes	expr	-		return undef unless defined $pid && $pid =~ /^\d+$/ && -e (_proc() . "/$pid");
+plugin/helper/lib/identity.pm:271	S1	start_epochs	code,string	-r,string:stat	yes,-	expr,-	-		my $proc = ($os eq 'linux' || $cyg) && -r (_proc() . '/self/stat');
+plugin/helper/lib/identity.pm:275	S1	start_epochs	code,string	-r,string:stat	yes,-	expr,-	-		if ($proc && -r (_proc() . "/$p/stat")) {
+plugin/helper/lib/identity.pm:289	S1	start_epochs	code	-e	yes	expr	-		} elsif ($cyg && !-e (_proc() . "/$p")) {
+plugin/helper/lib/identity.pm:300	S1	start_epochs	code	-e	yes	expr	-		} elsif ($proc && !-e (_proc() . "/$p")) {
+plugin/helper/lib/identity.pm:374	S1	_parent_and_comm	code,string	-r,string:stat	yes,-	expr,-	-		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
+plugin/helper/lib/identity.pm:376	S1	_parent_and_comm	code	readlink	reads	-	W-FS-4		my $exe = readlink("/proc/$pid/exe");
+plugin/helper/lib/identity.pm:391	S1	_exe	code	readlink	reads	-	W-FS-4		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
+plugin/helper/lib/identity.pm:392	S1	_exe	code	-x	yes	expr	-		my $lsof = -x '/usr/sbin/lsof' ? '/usr/sbin/lsof' : (util::which('lsof') // return undef);
+plugin/helper/lib/identity.pm:575	S1	alive_own	code	-e	yes	expr	-		my (undef, $now) = -e (_proc() . "/$pid") ? _read_start($pid) : ();
 plugin/helper/lib/jobrec.pm:123	S1	output_path	code	-e	yes	expr	-		result_text => (defined $rt ? jsonc::obj(path => $rt, exists => jsonc::bool(-e $rt)) : undef),
 plugin/helper/lib/jobrec.pm:124	S1	output_path	code	-e	yes	expr	-		layout      => (defined $ly ? jsonc::obj(path => $ly, exists => jsonc::bool(-e $ly)) : undef),
 plugin/helper/lib/jobrec.pm:125	S1	output_path	code	-e	yes	expr	-		(defined $ls ? (layout_session => jsonc::obj(path => $ls, exists => jsonc::bool(-e $ls))) : ()),
 plugin/helper/lib/jobrec.pm:255	S1	on_stop	code	-f	yes	expr	-		return 0 unless -f pending_path($sid_dir);
-plugin/helper/lib/lock.pm:220	S1	_named	code	stat	yes	-	-		my @p = stat $path;
-plugin/helper/lib/lock.pm:223	S1	_named	code	stat	yes	-	-		my @f = stat $fh;
+plugin/helper/lib/lock.pm:223	S1	_named	code	stat	yes	-	-		my @p = stat $path;
+plugin/helper/lib/lock.pm:226	S1	_named	code	stat	yes	-	-		my @f = stat $fh;
 plugin/helper/lib/measure.pm:72	S1	inflight_lines	code	-e	yes	expr	-		if (defined $x->{output_path}) { $line .= " · output $x->{output_path} (" . (-e $x->{output_path} ? 'exists' : 'missing') . ')' }
 plugin/helper/lib/measure.pm:112	S1	gsd_session	code	-d	yes	expr	-		cache_dir => (defined $sid_dir && -d $sid_dir ? $sid_dir : undef), budget_ms => $ms) }
 plugin/helper/lib/measure.pm:174	S1	_sweep_rows	code	-d	yes	expr	-		return undef unless defined $n && $n eq $nonce && -d $dest;

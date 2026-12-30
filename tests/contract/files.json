@@ -1599,10 +1599,7 @@
       "path": "<sid>/seq.lock",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {
-        "src": "plugin/helper/lib/lock.pm:244",
-        "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die \"lock open $path: $!\\n\";"
-      },
+      "mode_src": {"src": "plugin/helper/lib/lock.pm:261", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"},
       "write": "lockfile",
       "form": "lock file: flock plus the owner record (lock_record) while held, empty after; guards the copy seq numbers and boundaries.count",
       "writers": ["hook PostCompact", "hook SessionEnd", "hook SessionStart", "hook Stop", "reconcile", "save-copy"],
@@ -1643,7 +1640,7 @@
       "path": "<sid>/reconcile.lock",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/lock.pm:244", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"},
+      "mode_src": {"src": "plugin/helper/lib/lock.pm:261", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"},
       "write": "lockfile",
       "form": "lock file: one reconciler per session (owner record while held)",
       "writers": ["hook SessionEnd", "hook SessionStart", "hook Stop", "reconcile"],
@@ -1677,10 +1674,7 @@
       "path": "<sid>/restart.lock",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {
-        "src": "plugin/helper/lib/lock.pm:244",
-        "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die \"lock open $path: $!\\n\";"
-      },
+      "mode_src": {"src": "plugin/helper/lib/lock.pm:261", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"},
       "write": "lockfile",
       "form": "lock file: one restart state change per session at a time (owner record while held)",
       "writers": ["restart"],
@@ -3079,10 +3073,7 @@
       "path": ".orphans/.lock",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {
-        "src": "plugin/helper/lib/lock.pm:244",
-        "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die \"lock open $path: $!\\n\";"
-      },
+      "mode_src": {"src": "plugin/helper/lib/lock.pm:261", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"},
       "write": "lockfile",
       "form": "lock file: guards the full-scan cursor",
       "writers": ["hook SessionEnd", "hook SessionStart", "hook Stop", "reconcile"],
@@ -3235,10 +3226,7 @@
       "path": "heal/<sid>/<item>.count.lock",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {
-        "src": "plugin/helper/lib/lock.pm:244",
-        "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die \"lock open $path: $!\\n\";"
-      },
+      "mode_src": {"src": "plugin/helper/lib/lock.pm:261", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"},
       "write": "lockfile",
       "form": "lock file: guards one restart counter",
       "writers": ["heal-check"],
@@ -3641,10 +3629,7 @@
       "path": ".sessions/<sid>.json.lock",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {
-        "src": "plugin/helper/lib/lock.pm:244",
-        "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die \"lock open $path: $!\\n\";"
-      },
+      "mode_src": {"src": "plugin/helper/lib/lock.pm:261", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"},
       "write": "lockfile",
       "form": "lock file: guards the session pin (owner record while held)",
       "writers": ["pin", "publish"],
@@ -7034,7 +7019,7 @@
     {
       "id": "read.proc",
       "what": "/proc/<pid>/stat and /proc/stat (Linux; MSYS and Cygwin perl too since 0.1.4; STORE_TEST_PROC_ROOT stands in for /proc in test mode); under MSYS and Cygwin perl also /proc/<pid>/winpid of every /proc pid (0.1.13's Windows pid map, without Cygwin::winpid_to_pid), and in test mode the files STORE_TEST_WINPIDS and STORE_TEST_PS_W name (the map and the `ps -W` listing)",
-      "form": "text: comm, ppid and the start ticks, which proc(5) puts in field 22 (starttime); btime. The pattern (identity.pm:38) skips 17 fields after the ppid, so its last group is field 22 (bfaccb3; before it the pattern skipped 18 and read field 23, vsize: a Linux record written by that code holds btime + vsize/HZ and reads as another process's, identity.pm:539); winpid: the process's Windows pid, one number (at most 64 bytes read; kept $WIN_CACHE_MS)",
+      "form": "text: comm, ppid and the start ticks, which proc(5) puts in field 22 (starttime); btime. The pattern (identity.pm:38) skips 17 fields after the ppid, so its last group is field 22 (bfaccb3; before it the pattern skipped 18 and read field 23, vsize: a Linux record written by that code holds btime + vsize/HZ and reads as another process's, identity.pm:533); winpid: the process's Windows pid, one number (at most 64 bytes read; kept $WIN_CACHE_MS)",
       "who": "identity (start_time, the parent walk; _winpid_to_pid and _ps_w for a Windows pid under MSYS and Cygwin perl)",
       "src": "plugin/helper/lib/identity.pm:37",
       "anchor": "my $raw = util::read_file(_proc() . \"/$pid/stat\") // return;",
@@ -7045,7 +7030,7 @@
         {"src": "plugin/helper/lib/identity.pm:132", "anchor": "util::read_file($ENV{STORE_TEST_WINPIDS})"},
         {"src": "plugin/helper/lib/identity.pm:165", "anchor": "$raw = util::read_file($ENV{STORE_TEST_PS_W});"}
       ],
-      "cites": [{"at": "plugin/helper/lib/identity.pm:539", "has": ["# A Linux record written before the start-time fix holds btime"]}]
+      "cites": [{"at": "plugin/helper/lib/identity.pm:533", "has": ["# A Linux record written before the start-time fix holds btime"]}]
     },
     {
       "id": "read.git_admin",
@@ -7638,7 +7623,7 @@
     ]
   },
   "lock_record": {
-    "about": "lock::with writes this one JSON line (jsonc::encode_bytes of a hash: the keys sorted, as `keys` lists them) into the lock file once it holds flock(LOCK_EX|LOCK_NB) (polled every 10 ms up to wait_ms: 5000 by default, per call site in each lock entry's lock_sites), and truncates the file to empty when done. Then, while the file holds a record: a native Windows helper's record (its `impl` starts with `native-win`) is never broken, also one cut short that can only be a native one (lock::_cut_native); any other record that is not a JSON object is stale (reason `corrupt`); a file that cannot be read counts as held; another host's record is never broken; a record of a dead pid, or of a live pid whose start time text differs (identity::alive compares pid_lstart as text), is stale (reason `dead` or `start-time`); a stale record is taken over with one lock_stale row (none with log => 0: lock_sites `log`); a record with this host's name, the caller's own pid and its start time is reused; any other live record is waited on, polled every 20 ms, up to the same wait_ms from the first try, then lock-timeout. Right before the write the record is read again and the lock's name must lead to the open file, and the name is checked once more after it; else all is judged again, within the same wait. The caller's code runs only once the whole record is written (else `lock write <path>: <why>`), and the file is emptied after it only when it still holds exactly that record. On a file system without flock the record alone is the lock. lock.pm:149 judges a holder by identity::alive_own (its pid is the holder's own $$: identity::alive outside MSYS and Cygwin perl; there kill 0 and its own /proc start time only, never the Windows pid map or `ps -W`). identity::alive: a record whose pid_lstart is null or empty is alive whenever its pid may run, with no start-time check (identity.pm:554-555); a record with a pid_lstart is stale only when its start time reads now and differs (under MSYS and Cygwin perl its Windows start time differs too); a start time that cannot be read now counts as alive (alive-unknown, RF-3 since 0.1.11; identity.pm:559-560). Test seam (STORE_TEST_MODE=1 only): STORE_TEST_CLAUDE_PID=<pid>:<lstart> makes that pid's start time <lstart> for the comparison (identity.pm:556).",
+    "about": "lock::with writes this one JSON line (jsonc::encode_bytes of a hash: the keys sorted, as `keys` lists them) into the lock file once it holds flock(LOCK_EX|LOCK_NB) (polled every 10 ms up to wait_ms: 5000 by default, per call site in each lock entry's lock_sites), and truncates the file to empty when done. Then, while the file holds a record: a native Windows helper's record (its `impl` starts with `native-win`) is never broken, also one cut short that can only be a native one (lock::_cut_native); any other record that is not a JSON object is stale (reason `corrupt`); a file that cannot be read counts as held; another host's record is never broken; a record of a dead pid, or of a live pid whose start time differs (identity::alive compares pid_lstart as text; a text with day and month names of another language, which Linux helpers wrote before `_lstart_text`, by its day of the month, time and year: identity::same_start), is stale (reason `dead` or `start-time`); a stale record is taken over with one lock_stale row (none with log => 0: lock_sites `log`); a record with this host's name, the caller's own pid and its start time is reused; any other live record is waited on, polled every 20 ms, up to the same wait_ms from the first try, then lock-timeout. Right before the write the record is read again and the lock's name must lead to the open file, and the name is checked once more after it; else all is judged again, within the same wait. The caller's code runs only once the whole record is written (else `lock write <path>: <why>`), and the file is emptied after it only when it still holds exactly that record. The folder and the file are made and opened again, 10 times at most, when a prune removes the folder in between. On a file system without flock the record alone is the lock: the caller reads its record again 30 ms after the write and, when another one is there, waits as for any live holder. lock.pm:152 judges a holder by identity::alive_own (its pid is the holder's own $$: identity::alive outside MSYS and Cygwin perl; there kill 0 and its own /proc start time only, never the Windows pid map or `ps -W`). identity::alive: a record whose pid_lstart is null or empty is alive whenever its pid may run, with no start-time check (identity.pm:548-549); a record with a pid_lstart is stale only when its start time reads now and differs (under MSYS and Cygwin perl its Windows start time differs too); a start time that cannot be read now counts as alive (alive-unknown, RF-3 since 0.1.11; identity.pm:553-554). Test seam (STORE_TEST_MODE=1 only): STORE_TEST_CLAUDE_PID=<pid>:<lstart> makes that pid's start time <lstart> for the comparison (identity.pm:550).",
     "keys": [
       {
         "key": "actor",
@@ -7646,7 +7631,12 @@
         "meaning": "the caller's actor: a role name at reconcile's and the finisher's locks (`reconcile`, `finish`), the agent at copies::attribute, the stage's actor in the skills; `unknown` when not given (each lock entry's lock_sites)",
         "types_as": "row_envelope"
       },
-      {"key": "host", "types": ["string"], "meaning": "POSIX::uname's node name, `unknown` without one", "types_as": "root.sessions.live"},
+      {
+        "key": "host",
+        "types": ["string"],
+        "meaning": "POSIX::uname's node name, `unknown` without one; read as UTF-8 (else each byte as Latin-1), so it equals itself in a decoded record",
+        "types_as": "root.sessions.live"
+      },
       {"key": "pid", "types": ["int"], "meaning": "the helper process's pid ($$)", "types_as": "root.sessions.live"},
       {
         "key": "pid_lstart",
@@ -7662,55 +7652,24 @@
         "types_as": "root.sessions.live"
       }
     ],
-    "src": "plugin/helper/lib/lock.pm:259",
+    "src": "plugin/helper/lib/lock.pm:281",
     "anchor": "my $me = { sid => $owner->{sid}",
     "pid_lstart": {
-      "form": "`ps -o lstart=` text in the C locale (the ps branch runs ps with LC_ALL=C and LANG=C), local time, runs of spaces collapsed to one: `%a %b %e %H:%M:%S %Y` with %e's leading space dropped (`Tue Oct 21 14:05:12 2026`, `Sat Nov 1 09:03:07 2026`); on Linux the /proc branch makes it from the start ticks of /proc/<pid>/stat (proc(5) field 22, starttime) / HZ plus btime, with POSIX::strftime (see deviations: it formats in the inherited locale); 1 s resolution. lstart_epoch reads it back (all digits pass through as epoch); a text it cannot read gives undef, and a by-pid record is then named `<pid>-0` (sessions.pm:35). Compared as text: lock staleness (identity::alive) and mod-alive.json's pid_lstart (postcompact.pm:63).",
+      "form": "`ps -o lstart=` text in the C locale (the ps branch runs ps with LC_ALL=C and LANG=C), local time, runs of spaces collapsed to one: `%a %b %e %H:%M:%S %Y` with %e's leading space dropped (`Tue Oct 21 14:05:12 2026`, `Sat Nov 1 09:03:07 2026`); on Linux the /proc branch makes it from the start ticks of /proc/<pid>/stat (proc(5) field 22, starttime) / HZ plus btime, with the same English names under every locale (identity::_lstart_text); 1 s resolution. lstart_epoch reads it back (all digits pass through as epoch); a text it cannot read gives undef, and a by-pid record is then named `<pid>-0` (sessions.pm:35). Compared as text: lock staleness (identity::alive) and mod-alive.json's pid_lstart (postcompact.pm:63).",
       "re": "[A-Z][a-z]{2} [A-Z][a-z]{2} \\d{1,2} \\d\\d:\\d\\d:\\d\\d \\d{4}",
       "examples": ["Tue Oct 21 14:05:12 2026", "Sat Nov 1 09:03:07 2026"],
-      "src": "plugin/helper/lib/identity.pm:202",
-      "anchor": "$s = POSIX::strftime('%a %b %e %H:%M:%S %Y', localtime $epoch);",
+      "src": "plugin/helper/lib/identity.pm:630",
+      "anchor": "return sprintf('%s %s %d %02d:%02d:%02d %d'",
       "also": [
-        {"src": "plugin/helper/lib/identity.pm:208", "anchor": "my $r = util::run([$ps, '-o', 'lstart=', '-p', $pid]"},
-        {"src": "plugin/helper/lib/identity.pm:203", "anchor": "$s =~ s/  / /g;"},
+        {"src": "plugin/helper/lib/identity.pm:206", "anchor": "my $r = util::run([$ps, '-o', 'lstart=', '-p', $pid]"},
         {
-          "src": "plugin/helper/lib/identity.pm:361",
+          "src": "plugin/helper/lib/identity.pm:355",
           "anchor": "return undef unless $l =~ /^\\w{3} (\\w{3}) +(\\d+) (\\d\\d):(\\d\\d):(\\d\\d) (\\d{4})$/;"
         },
-        {"src": "plugin/helper/lib/identity.pm:198", "anchor": "my (undef, undef, $ticks) = _proc_stat($pid);"}
+        {"src": "plugin/helper/lib/identity.pm:198", "anchor": "my (undef, undef, $ticks) = _proc_stat($pid);"},
+        {"src": "plugin/helper/lib/identity.pm:636", "anchor": "sub same_start {"}
       ],
-      "deviations": [
-        {
-          "id": "strftime-locale",
-          "what": "the Linux /proc branch formats with POSIX::strftime and sets no locale (no setlocale or LC_* anywhere in plugin/helper or src/launcher.tmpl except this ps branch's env), so under a non-English LC_TIME/LC_ALL the day and month names are localized: probed with /usr/bin/perl 5.34 on macOS (the same strftime call): de_DE.UTF-8 `Di. Okt. 21 16:05:12 2025`, fr_FR.UTF-8 `mar. oct. 21 16:05:12 2025`, C `Tue Oct 21 16:05:12 2025`. Such a text fails `re` and lstart_epoch. Not run on Linux",
-          "port": "do not copy: the native helper writes the C-locale form. While unix routing goes slice by slice on a machine with a non-English LC_TIME, pid_lstart texts are compared as text, and a by-pid record's file name holds lstart_epoch of it. Where Perl and the native helper read the same process differently, each reads the other's records as another process: a by-pid `live-` record of a live session reads as ended (sessions::record_live -> identity::alive, sessions.pm:451-456), so sessions::ended (sessions.pm:537-542) lets another session run the cross-session finish of that live session's stashes (orphans.pm:81-91); jobrec::caller_ok refuses a live parent (jobrec.pm:84); the skills' pid_state (skills/ctx.pm:172, through skills::ctx::record_live) reads the same by-pid records' live process as gone; and mod-alive.json's pid_lstart, the `ident` answer the mod stored (log.ts:202-203), stops matching the helper's own reading (postcompact.pm:58-60), so the mod reads as gone. The lock record is exposed only on a file system without flock: with flock a contender reads the record only after it holds the lock (lock.pm:240-248), and a live holder has truncated it before it unlocks (lock.pm:293-294). Perl formatting in the C locale before any unix per-slice routing is a Perl change (a call to be made, with a port-debt row in its commit)",
-          "src": "plugin/helper/lib/identity.pm:202",
-          "anchor": "$s = POSIX::strftime('%a %b %e %H:%M:%S %Y', localtime $epoch);",
-          "cites": [
-            {"at": "plugin/helper/lib/jobrec.pm:84", "has": ["return (undef, 'parent') unless $pp == $o->{pid} &&"]},
-            {"at": "plugin/helper/lib/lock.pm:240-248", "has": ["sub _take {", "_pause($t0, $wait, 10) or die \"lock-timeout\\n\";"]},
-            {"at": "plugin/helper/lib/lock.pm:293-294", "has": ["_clear($fh, $line);", "$release->();"]},
-            {
-              "at": "plugin/helper/lib/orphans.pm:81-91",
-              "has": ["return { state => 'none' } unless -d \"$sd/pending\";", "my $meta = _newest_meta($sd);"]
-            },
-            {
-              "at": "plugin/helper/lib/postcompact.pm:58-60",
-              "has": ["my $sid_dir = rc::sid_dir();", "my $alive = defined $raw ? eval { jsonc::decode($raw) } : undef;"]
-            },
-            {
-              "at": "plugin/helper/lib/sessions.pm:451-456",
-              "has": ["sub record_live {", "return identity::alive($rec->{pid}, $rec->{pid_lstart}) ? 1 : 0;\n}"]
-            },
-            {
-              "at": "plugin/helper/lib/sessions.pm:537-542",
-              "has": ["sub ended {", "return (grep { record_live($_) } @{ $r->{live} }) ? 0 : 1;\n}"]
-            },
-            {"at": "plugin/helper/lib/skills/ctx.pm:172", "has": ["sub pid_state {"]},
-            {"at": "plugin/hooks/lib/log.ts:202-203", "has": ["const id = await ident(d, sid)", "if (id) d.state.ident = id"]}
-          ]
-        }
-      ],
+      "deviations": [],
       "cites": [
         {"at": "plugin/helper/lib/postcompact.pm:63", "has": ["&& (!defined $alive->{pid_lstart} || !defined $c->{lstart} ||"]},
         {"at": "plugin/helper/lib/sessions.pm:35", "has": ["return defined $e ? \"$c->{pid}-$e\" : \"$c->{pid}-0\";"]}
@@ -7718,12 +7677,12 @@
     },
     "cites": [
       {
-        "at": "plugin/helper/lib/identity.pm:554-555",
+        "at": "plugin/helper/lib/identity.pm:548-549",
         "has": ["return 1 if $lv eq 'unknown';", "return 1 unless defined $lstart && $lstart ne '';"]
       },
-      {"at": "plugin/helper/lib/identity.pm:556", "has": ["if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} &&"]},
-      {"at": "plugin/helper/lib/identity.pm:559-560", "has": ["my $now = start_time($pid);", "return 1 unless defined $now;"]},
-      {"at": "plugin/helper/lib/lock.pm:149", "has": ["return 'held' if identity::alive_own($pid, $ps);"]}
+      {"at": "plugin/helper/lib/identity.pm:550", "has": ["if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} &&"]},
+      {"at": "plugin/helper/lib/identity.pm:553-554", "has": ["my $now = start_time($pid);", "return 1 unless defined $now;"]},
+      {"at": "plugin/helper/lib/lock.pm:152", "has": ["return 'held' if identity::alive_own($pid, $ps);"]}
     ]
   },
   "summary": {

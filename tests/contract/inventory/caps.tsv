@@ -412,10 +412,10 @@ plugin/helper/lib/identity.pm:132	S3	_winpid_to_pid	code	reader	-	-	read_file:(n
 plugin/helper/lib/identity.pm:143	S3	_winpid_to_pid	code	reader	-	-	read_file:64	-	-		my $raw = util::read_file(_proc() . "/$p/winpid", 64) // next;
 plugin/helper/lib/identity.pm:150	S1	_winpid_to_pid	code	named	-	CYG_MAX_PID	-	-	-		return undef unless defined $m && !ref $m && $m =~ /\A[1-9][0-9]*\z/ && $m < $CYG_MAX_PID;
 plugin/helper/lib/identity.pm:165	S3	_ps_w	code	reader	-	-	read_file:(none)	-	-		$raw = util::read_file($ENV{STORE_TEST_PS_W});
-plugin/helper/lib/identity.pm:265	S3	start_epochs	code	reader	-	-	read_file:(none)	-	-		for my $l (split /\n/, util::read_file($ENV{STORE_TEST_PROC_STARTS}) // '') {
-plugin/helper/lib/identity.pm:370	S3	_fake_proc	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($ENV{STORE_TEST_PROC}) // return;
-plugin/helper/lib/identity.pm:401	S1	_exe	code	measure	substr	-	-	-	-		for my $l (split /\n/, $r->{out} // '') { return substr($l, 1) if $l =~ m{^n/} }
-plugin/helper/lib/identity.pm:512	S3	claude_pid	code	reader	-	-	read_file:4096	4096	-		my $raw = defined $d ? util::read_file("$d/classic-alive.json", 4096) : undef;
+plugin/helper/lib/identity.pm:263	S3	start_epochs	code	reader	-	-	read_file:(none)	-	-		for my $l (split /\n/, util::read_file($ENV{STORE_TEST_PROC_STARTS}) // '') {
+plugin/helper/lib/identity.pm:364	S3	_fake_proc	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($ENV{STORE_TEST_PROC}) // return;
+plugin/helper/lib/identity.pm:395	S1	_exe	code	measure	substr	-	-	-	-		for my $l (split /\n/, $r->{out} // '') { return substr($l, 1) if $l =~ m{^n/} }
+plugin/helper/lib/identity.pm:506	S3	claude_pid	code	reader	-	-	read_file:4096	4096	-		my $raw = defined $d ? util::read_file("$d/classic-alive.json", 4096) : undef;
 plugin/helper/lib/idrange.pm:74	S1	expand	code	measure	substr	-	-	-	-		push @chunks, [0, substr($s, $pos, $-[0] - $pos)], [1, substr($s, $-[0], $+[0] - $-[0])];
 plugin/helper/lib/idrange.pm:77	S1	expand	code	measure	substr	-	-	-	-		push @chunks, [0, substr($s, $pos)];
 plugin/helper/lib/idrange.pm:80	S1	expand	code	named	-	max =>	-	-	-		my @r = ids($c->[1], kinds => $kinds, max => $max, cli => ($o{cli} // 1));
@@ -459,14 +459,14 @@ plugin/helper/lib/ledger.pm:398	S1	_ord	code	measure	length	-	-	-	-		return (len
 plugin/helper/lib/ledger.pm:407	S1	carry	code	measure	length	-	-	-	-		for my $sec (grep { defined && length } $o{user}, $o{decisions}) {
 plugin/helper/lib/ledger.pm:420	S1	_heading_at	code	measure	length	-	-	-	-		for my $i (0 .. $#$secs) { return $i if length $hs && $secs->[$i] eq $hs }
 plugin/helper/lib/ledger.pm:489	S1	_entry_kind	code	measure	substr	-	-	-	-		return substr($li->{first}, 0, 1);
-plugin/helper/lib/lock.pm:45	S1	_raw	code	measure	sysseek	-	-	-	-		return undef unless defined sysseek($fh, 0, SEEK_SET);
-plugin/helper/lib/lock.pm:48	S1	_raw	code	measure	sysread,length	-	-	65536	bytes		my $n = sysread($fh, $raw, 65536, length $raw);
-plugin/helper/lib/lock.pm:78	S1	_cut_native	code	measure	index	-	-	-	-		$ours = 0 unless $whole ? $key eq $want : $want ne '' && index($want, $key) == 0;
-plugin/helper/lib/lock.pm:88	S1	_cut_native	code	measure	index	-	-	-	-		return $v =~ /\Anative-win/ || (!$all && index('native-win', $v) == 0) if $impl;
-plugin/helper/lib/lock.pm:197	S1	_write_record	code	measure	sysseek,truncate	-	-	-	-		return 0 unless defined sysseek($fh, 0, SEEK_SET) && truncate($fh, 0);
-plugin/helper/lib/lock.pm:199	S1	_write_record	code	measure	length	-	-	-	-		while ($off < length $line) {
-plugin/helper/lib/lock.pm:200	S1	_write_record	code	measure	syswrite,length	-	-	-	-		my $n = syswrite($fh, $line, length($line) - $off, $off);
-plugin/helper/lib/lock.pm:275	S1	with	code	measure	truncate,index	-	-	-	-		truncate($fh, 0) if defined $left && $left ne '' && index($line, $left) == 0;
+plugin/helper/lib/lock.pm:48	S1	_raw	code	measure	sysseek	-	-	-	-		return undef unless defined sysseek($fh, 0, SEEK_SET);
+plugin/helper/lib/lock.pm:51	S1	_raw	code	measure	sysread,length	-	-	65536	bytes		my $n = sysread($fh, $raw, 65536, length $raw);
+plugin/helper/lib/lock.pm:81	S1	_cut_native	code	measure	index	-	-	-	-		$ours = 0 unless $whole ? $key eq $want : $want ne '' && index($want, $key) == 0;
+plugin/helper/lib/lock.pm:91	S1	_cut_native	code	measure	index	-	-	-	-		return $v =~ /\Anative-win/ || (!$all && index('native-win', $v) == 0) if $impl;
+plugin/helper/lib/lock.pm:200	S1	_write_record	code	measure	sysseek,truncate	-	-	-	-		return 0 unless defined sysseek($fh, 0, SEEK_SET) && truncate($fh, 0);
+plugin/helper/lib/lock.pm:202	S1	_write_record	code	measure	length	-	-	-	-		while ($off < length $line) {
+plugin/helper/lib/lock.pm:203	S1	_write_record	code	measure	syswrite,length	-	-	-	-		my $n = syswrite($fh, $line, length($line) - $off, $off);
+plugin/helper/lib/lock.pm:297	S1	with	code	measure	truncate,index	-	-	-	-		truncate($fh, 0) if defined $left && $left ne '' && index($line, $left) == 0;
 plugin/helper/lib/log.pm:11	S1	-	code	named	-	MAX	-	4096	-		our $MAX = 4096;
 plugin/helper/lib/log.pm:40	S1	append	code	measure,named	length	MAX	-	-	-		die "row-too-large\n" if length($line) + 1 > $MAX;
 plugin/helper/lib/log.pm:41	S1	append	code	measure	index	-	-	-	-		die "row-not-one-line\n" if index($line, "\n") >= 0;

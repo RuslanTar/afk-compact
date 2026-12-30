@@ -80,10 +80,10 @@ plugin/helper/lib/gsd.pm:1773	S1	state	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for 
 plugin/helper/lib/handoff_turn.pm:159	S1	published_ok	2	match ; split	- ; -	- ; -	\S ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\S/ ; /\n/		my ($last) = grep { /\S/ } reverse split /\n/, $tail;
 plugin/helper/lib/identity.pm:132	S1	_winpid_to_pid	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, util::read_file($ENV{STORE_TEST_WINPIDS}) // '') {
 plugin/helper/lib/identity.pm:142	S1	_winpid_to_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		for my $p (grep { /\A[1-9][0-9]*\z/ } util::list_dir(_proc())) {
-plugin/helper/lib/identity.pm:262	S1	start_epochs	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		my @want = grep { defined && !ref && /\A[1-9][0-9]{0,9}\z/ } @{ $pids || [] };
-plugin/helper/lib/identity.pm:265	S1	start_epochs	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, util::read_file($ENV{STORE_TEST_PROC_STARTS}) // '') {
-plugin/helper/lib/identity.pm:327	S1	_ps_starts	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out} // '') {
-plugin/helper/lib/identity.pm:371	S1	_fake_proc	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $raw) {
+plugin/helper/lib/identity.pm:260	S1	start_epochs	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		my @want = grep { defined && !ref && /\A[1-9][0-9]{0,9}\z/ } @{ $pids || [] };
+plugin/helper/lib/identity.pm:263	S1	start_epochs	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, util::read_file($ENV{STORE_TEST_PROC_STARTS}) // '') {
+plugin/helper/lib/identity.pm:321	S1	_ps_starts	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out} // '') {
+plugin/helper/lib/identity.pm:365	S1	_fake_proc	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $raw) {
 plugin/helper/lib/idrange.pm:74	S2	expand	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		push @chunks, [0, substr($s, $pos, $-[0] - $pos)], [1, substr($s, $-[0], $+[0] - $-[0])];
 plugin/helper/lib/idrange.pm:75	S2	expand	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$pos = $+[0];
 plugin/helper/lib/idrange.pm:88	S1	expand	1	split	-	-	\s	-	-	-	-	linear	-	/[\s,]+/		for my $tok (grep { length } split /[\s,]+/, $c->[1]) {
@@ -103,7 +103,7 @@ plugin/helper/lib/ledger.pm:198	S2	_superseded	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-
 plugin/helper/lib/ledger.pm:233	S1	_words	1	split	-	-	-	-	\w	-	-	linear	-	/[^\w.\/-]+/		for my $x (split /[^\w.\/-]+/, lc($s // '')) {
 plugin/helper/lib/ledger.pm:318	S1	_scan	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text // '', -1) {
 plugin/helper/lib/ledger.pm:404	S1	carry	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $draft, -1;
-plugin/helper/lib/lock.pm:189	S1	blocker	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]{1,255}\z/		($host, $here) = map { /\A[A-Za-z0-9._-]{1,255}\z/ ? $_ : 'a name with other characters' } $host, $here;
+plugin/helper/lib/lock.pm:192	S1	blocker	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]{1,255}\z/		($host, $here) = map { /\A[A-Za-z0-9._-]{1,255}\z/ ? $_ : 'a name with other characters' } $host, $here;
 plugin/helper/lib/measure.pm:177	S1	_sweep_rows	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $m) {
 plugin/helper/lib/measure.pm:178	S1	_sweep_rows	1	split	-	-	-	-	-	-	-	linear	-	/\t/		my ($copy, $origin, undef, undef, undef, undef, undef, $scan) = split /\t/, $l;
 plugin/helper/lib/measure.pm:192	S1	_evidence_rows	1	match	-	$	-	-	-	-	-	linear	-	/\.json$/		grep { /\.json$/ } util::list_dir("$sid_dir/checkpoint");

@@ -210,16 +210,16 @@ plugin/helper/lib/identity.pm:95	_win_msys	code	concat	-		return defined $m && $
 plugin/helper/lib/identity.pm:143	_winpid_to_pid	code	concat	-		my $raw = util::read_file(_proc() . "/$p/winpid", 64) // next;
 plugin/helper/lib/identity.pm:194	_read_start	code	concat	-		if ($cyg && $pid > 0 && !-e (_proc() . "/$pid")) {
 plugin/helper/lib/identity.pm:197	_read_start	code	concat	-		if (($os eq 'linux' || $cyg) && -r (_proc() . "/$pid/stat")) {
-plugin/helper/lib/identity.pm:232	start_time_own	code	concat	-		return undef unless defined $pid && $pid =~ /^\d+$/ && -e (_proc() . "/$pid");
-plugin/helper/lib/identity.pm:273	start_epochs	code	concat	-		my $proc = ($os eq 'linux' || $cyg) && -r (_proc() . '/self/stat');
-plugin/helper/lib/identity.pm:277	start_epochs	code	concat	-		if ($proc && -r (_proc() . "/$p/stat")) {
-plugin/helper/lib/identity.pm:293	start_epochs	code	concat	-		} elsif ($cyg && !-e (_proc() . "/$p")) {
-plugin/helper/lib/identity.pm:306	start_epochs	code	concat	-		} elsif ($proc && !-e (_proc() . "/$p")) {
-plugin/helper/lib/identity.pm:380	_parent_and_comm	code	concat	-		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
-plugin/helper/lib/identity.pm:382	_parent_and_comm	string	interp	-		my $exe = readlink("/proc/$pid/exe");
-plugin/helper/lib/identity.pm:397	_exe	string	interp	-		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
-plugin/helper/lib/identity.pm:512	claude_pid	string	interp	-		my $raw = defined $d ? util::read_file("$d/classic-alive.json", 4096) : undef;
-plugin/helper/lib/identity.pm:581	alive_own	code	concat	-		my (undef, $now) = -e (_proc() . "/$pid") ? _read_start($pid) : ();
+plugin/helper/lib/identity.pm:230	start_time_own	code	concat	-		return undef unless defined $pid && $pid =~ /^\d+$/ && -e (_proc() . "/$pid");
+plugin/helper/lib/identity.pm:271	start_epochs	code	concat	-		my $proc = ($os eq 'linux' || $cyg) && -r (_proc() . '/self/stat');
+plugin/helper/lib/identity.pm:275	start_epochs	code	concat	-		if ($proc && -r (_proc() . "/$p/stat")) {
+plugin/helper/lib/identity.pm:289	start_epochs	code	concat	-		} elsif ($cyg && !-e (_proc() . "/$p")) {
+plugin/helper/lib/identity.pm:300	start_epochs	code	concat	-		} elsif ($proc && !-e (_proc() . "/$p")) {
+plugin/helper/lib/identity.pm:374	_parent_and_comm	code	concat	-		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
+plugin/helper/lib/identity.pm:376	_parent_and_comm	string	interp	-		my $exe = readlink("/proc/$pid/exe");
+plugin/helper/lib/identity.pm:391	_exe	string	interp	-		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
+plugin/helper/lib/identity.pm:506	claude_pid	string	interp	-		my $raw = defined $d ? util::read_file("$d/classic-alive.json", 4096) : undef;
+plugin/helper/lib/identity.pm:575	alive_own	code	concat	-		my (undef, $now) = -e (_proc() . "/$pid") ? _read_start($pid) : ();
 plugin/helper/lib/jobrec.pm:51	jobs_path	string	interp	-		sub jobs_path    { my ($sid_dir) = @_; return "$sid_dir/jobs.jsonl" }
 plugin/helper/lib/jobrec.pm:52	pending_path	string	interp	-		sub pending_path { my ($sid_dir) = @_; return "$sid_dir/jobs-pending.jsonl" }
 plugin/helper/lib/jobrec.pm:62	owner	string	interp	-		my %ended = map { /^(\d+-\d+)\.ended-([^.]+)\.json$/ ? ("$1/$2" => 1) : () } util::list_dir($dir);

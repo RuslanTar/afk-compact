@@ -4023,7 +4023,7 @@
             "ownership.repin.result": {"values": ["ok", "refused"], "values_src": ["plugin/helper/lib/skills/begin.pm:96", "plugin/helper/lib/skills/begin.pm:98"]},
             "ownership.pin_lock": {
               "values": ["free", "held", "stale"],
-              "values_src": ["plugin/helper/lib/lock.pm:139", "plugin/helper/lib/lock.pm:140", "plugin/helper/lib/lock.pm:141"]
+              "values_src": ["plugin/helper/lib/lock.pm:142", "plugin/helper/lib/lock.pm:143", "plugin/helper/lib/lock.pm:144"]
             },
             "queue.mode": {
               "values": ["off", "on", "degraded"],

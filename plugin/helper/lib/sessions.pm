@@ -71,7 +71,7 @@ sub _gone {
     return 0 if $lv eq 'unknown';
     return 0 unless defined $lstart && !ref $lstart && $lstart ne '';
     my $now = identity::start_time($pid);
-    return 0 unless defined $now && $now ne $lstart;
+    return 0 if !defined $now || identity::same_start($now, $lstart);
     return 1 unless identity::cyg();
     my $alt = identity::win_alt_start($pid);
     return defined $alt && $alt eq $lstart ? 0 : 1;

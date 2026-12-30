@@ -178,7 +178,7 @@ sub pid_state {
     return 'unverified' unless defined $recorded && $recorded ne '';
     my $now = skills::core::lstart($pid);
     return 'unverified' unless defined $now;
-    return 'match' if _norm_ls($now) eq _norm_ls($recorded);
+    return 'match' if identity::same_start(_norm_ls($now), _norm_ls($recorded));
     my $alt = _cyg() && defined &identity::win_alt_start ? identity::win_alt_start($pid) : undef;
     return defined $alt && _norm_ls($alt) eq _norm_ls($recorded) ? 'match' : 'gone';
 }

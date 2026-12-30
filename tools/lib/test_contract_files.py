@@ -221,14 +221,9 @@ class Branch(unittest.TestCase):
         for ok in ("Tue Oct 21 14:05:12 2026", "Sat Nov 1 09:03:07 2026"):
             self.assertRegex(ok, r"\A(?:" + rx + r")\Z")
         self.assertNotRegex("Sat Nov  1 09:03:07 2026", r"\A(?:" + rx + r")\Z")
-        # the Linux /proc branch's localized text is a deviation, not the form
+        # a localized text (a Linux record from before _lstart_text) is not the form, and no longer a deviation
         self.assertNotRegex("Di. Okt. 21 16:05:12 2025", r"\A(?:" + rx + r")\Z")
-        devs = {x["id"]: x for x in doc["lock_record"]["pid_lstart"]["deviations"]}
-        self.assertIn("locale", devs["strftime-locale"]["what"])
-        # the /proc pattern reads field 22 since bfaccb3: no field-23 deviation is left
-        self.assertNotIn("proc-field-23", devs)
-        for dv in devs.values():
-            self.assertIn("do not copy", dv["port"])
+        self.assertEqual(doc["lock_record"]["pid_lstart"]["deviations"], [])
         rp = next(r for r in doc["reads"] if r["id"] == "read.proc")
         self.assertIn("field 22", rp["form"])
         also = {a["src"]: a["anchor"] for a in rp["also"]}
@@ -1093,7 +1088,7 @@ class Planted(unittest.TestCase):
         a remover renamed in both places, a mode_src moved to another write, a dropped pin and a
         changed mode each fail"""
         WF81 = {"src": "plugin/helper/lib/watch/prune.pm:101", "anchor": "rmdir $d;"}
-        LOCK = {"src": "plugin/helper/lib/lock.pm:244", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"}
+        LOCK = {"src": "plugin/helper/lib/lock.pm:261", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"}
 
         def rename_remover(e):
             e["removers"] = ["sweep"]
@@ -1104,7 +1099,7 @@ class Planted(unittest.TestCase):
             ("disp.evidence.dir", lambda e: e["removers_src"].update(prune=WF81), r"removers_src prune at .*watch/prune\.pm:101 is not in the code prune runs"),
             ("watch.classic", lambda e: e["removers_src"].update(watch=WF81), r"removers_src watch at .*:101 removes no file"),
             ("watch.classic", lambda e: e.pop("removers_src"), r"removers \['watch'\] need removers_src"),
-            ("disp.stash", lambda e: e.update(mode_src=LOCK), r"mode_src plugin/helper/lib/lock\.pm:244 is none of the entry's pinned lines"),
+            ("disp.stash", lambda e: e.update(mode_src=LOCK), r"mode_src plugin/helper/lib/lock\.pm:261 is none of the entry's pinned lines"),
             ("disp.stash", lambda e: e.pop("mode_src"), r"mode 0600 needs mode_src"),
             ("disp.stash", lambda e: e.update(mode="0644"), r"mode 0644, but mode_src .* gives no 0644"),
             ("disp.evidence.dir", lambda e: e.update(mode="0755"), r"mode 0755, but mode_src .* gives no 0755"),
