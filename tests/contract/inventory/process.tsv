@@ -17,9 +17,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 signals and process calls: 239
+#   S1 signals and process calls: 240
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:-\||\|-)[\x27\x22]|\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:\s*\|[^\x27\x22]*|[^\x27\x22]*\|\s*)[\x27\x22]\s*\)|\$SIG\{|%SIG\b|\buse\s+sigtrap\b|\bPOSIX::(?:_exit|setsid|WNOHANG)\b|(?:^|[^$@%&:>\w])(?:kill|fork|exec|setpgrp|setsid|getpgrp|alarm|waitpid|wait|system|pipe|open3|open2|WNOHANG|getppid|setpgid|sigaction|sigprocmask|ualarm|qx|readpipe)\b|\b(?:POSIX|CORE|CORE::GLOBAL|Time::HiRes)::(?:kill|fork|exec|system|alarm|ualarm|waitpid|wait|getppid|setpgid|sigaction|sigprocmask|pause)\b|(?:^|[^$@%&:>\w])syscall\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 239
+# Rows: 240
 site	sub	in	kind	windows	decision	code
 plugin/helper/cmd/hook.pl:433	-	string	-	-		our %NATIVE_FALLBACK = map { $_ => 1 } qw(platform darwin-old windows-not-routed no-binary not-executable no-runtime quarantine exec-failed);
 plugin/helper/cmd/hook.pl:443	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
@@ -253,6 +253,7 @@ plugin/helper/lib/watch/report.pm:244	-	string	-	-		my %KW_PING = (warm => 'hit'
 plugin/helper/lib/watch/report.pm:332	keep_warm	string	-	-		hit => $g->{res}{warm} // 0, late => $g->{res}{late} // 0, missed => $g->{res}{'fork-miss'} // 0,
 plugin/helper/lib/watch/rows.pm:44	person	code	$SIG{__DIE__}	perl hook		$PERSON //= eval { local $SIG{__DIE__}; require transcript; defined &transcript::person_input ? \&transcript::person_input : 0 } || 0;
 plugin/helper/lib/watch/rows.pm:141	classify	string	-	-		if ($type eq 'system' && ($r->{subtype} // '') eq 'compact_boundary') {
+plugin/helper/lib/watch/rows.pm:261	classify	code	$SIG{__DIE__}	perl hook		if ($c{protected} && eval { local $SIG{__DIE__}; require "git.pm"; require "sha.pm"; 1 }) {
 plugin/helper/lib/watch/status.pm:119	_with_copies	code	$SIG{__DIE__}	perl hook		my $ok = eval { local $SIG{__DIE__}; require rollup; 1 };
 plugin/helper/lib/watch/sweep.pm:202	idle_notice	string	-	-		return undef unless ref $r eq 'HASH' && ($r->{type} // '') eq 'system' && defined $r->{content} && !ref $r->{content};
 plugin/helper/lib/watch/sweep.pm:204	idle_notice	code	$SIG{__DIE__}	perl hook		my $p = eval { local $SIG{__DIE__}; require transcript; transcript::idle_prefixes() };

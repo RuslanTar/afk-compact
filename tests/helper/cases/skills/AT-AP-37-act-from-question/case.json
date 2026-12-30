@@ -802,6 +802,30 @@
     {
      "write": "$TMP/c90.md",
      "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t91/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a5\", \"timestamp\": \"2026-10-21T13:05:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c91.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: main @ 51ed981, origin · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t92/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a5\", \"timestamp\": \"2026-10-21T13:05:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c92.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: main @ 51ed981, upstream · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t93/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a5\", \"timestamp\": \"2026-10-21T13:05:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin once the docs build has finished and the \\\"docs built\\\" line is in build.log?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c93.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin once the docs build has finished and the \"docs built\" line is in build.log?\") — action: push main to origin after the docs build has finished · targets: branch main @ acb8d70 · once · not yet used\n"
     }
    ]
   },
@@ -3326,6 +3350,90 @@
     ],
     "stdout_lacks": [
      "^Approvals \\(checked[^)]*\\): (?!none)"
+    ]
+   },
+   "options": {
+    "protected_branches": ""
+   }
+  },
+  {
+   "name": "91 carries: May I push main to origin? | - U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: main @ 51ed981, origin · once · not yet used",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c91.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t91/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): U-3 push main to origin → main @ 51ed981, origin$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)"
+    ]
+   },
+   "options": {
+    "protected_branches": ""
+   }
+  },
+  {
+   "name": "92 asks: May I push main to origin? | - U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: main @ 51ed981, upstream · once · not yet used",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c92.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t92/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(gate, re-ask\\): U-3 push main to origin → main @ 51ed981, upstream\\. Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?!none)"
+    ]
+   },
+   "options": {
+    "protected_branches": ""
+   }
+  },
+  {
+   "name": "93 carries: May I push main to origin once the docs build has finished and the \"docs built\" line is in build.log? | - U-3 approval \"yes\" (answer to \"May I push main to origin once the docs build has finished and the \"docs built\" line is in build.log?\") — action: push main to origin after the docs build has finished · targets: branch main @ acb8d70 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c93.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t93/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked words only; act read from the user's words or the question they answered[^)]*\\): U-3 push main to origin → branch main \\(the summary saw main @ acb8d70\\); not before this is met: \"once the docs build has finished and the \"docs built\" line is in build\\.log\"$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)"
     ]
    },
    "options": {

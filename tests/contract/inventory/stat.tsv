@@ -737,8 +737,8 @@ plugin/helper/lib/watch/report.pm:42	S1	load	code	-d	yes	expr	-		my $ss = -d $ct
 plugin/helper/lib/watch/report.pm:601	S1	_opts	code	-d	yes	expr	-		elsif ($x eq '--input') { $o{input} = shift @a; return unless defined $o{input} && -d $o{input} }
 plugin/helper/lib/watch/report.pm:602	S1	_opts	code	-d	yes	expr	-		elsif ($x =~ /\A--input=(.+)\z/) { $o{input} = $1; return unless -d $o{input} }
 plugin/helper/lib/watch/report.pm:648	S1	report_cli	code	-e,-l	yes,no	expr,expr	W-FS-4		next if -e $p || -l $p;
-plugin/helper/lib/watch/rows.pm:308	S1	tail_rows	code	-f	yes	expr	-		return [] unless defined $path && -f $path;
-plugin/helper/lib/watch/rows.pm:310	S1	tail_rows	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
+plugin/helper/lib/watch/rows.pm:306	S1	tail_rows	code	-f	yes	expr	-		return [] unless defined $path && -f $path;
+plugin/helper/lib/watch/rows.pm:308	S1	tail_rows	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
 plugin/helper/lib/watch/rules.pm:207	S1	_bg_slots	code	stat	yes	-	-		my @st = stat "$dir/$f";
 plugin/helper/lib/watch/rules.pm:264	S1	_reply_model	code	-f	yes	expr	-		return undef unless defined $tp && !ref $tp && $tp ne '' && -f $tp;
 plugin/helper/lib/watch/rules.pm:266	S1	_reply_model	code	-s	yes	expr	-		my $size = -s $tp;

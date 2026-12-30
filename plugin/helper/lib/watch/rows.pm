@@ -257,10 +257,8 @@ sub classify {
                                      && push_protected($cmd, $PROTECTED_RE, $PROTECTED_USER);
                 # The protected branches such a push goes to, each with its remote and hashed as an
                 # approvals_carry row keeps them, when every push of the command is an ordinary one
-                # (0.1.27); else no approval covers it.
-                if ($c{protected}) {
-                    require git;
-                    require sha;
+                # (0.1.27); else no approval covers it, nor when git.pm or sha.pm does not load.
+                if ($c{protected} && eval { local $SIG{__DIE__}; require "git.pm"; require "sha.pm"; 1 }) {
                     my $b = ref $PROTECTED_BOUNDED eq 'HASH' && defined &settings::protected_user ? $PROTECTED_BOUNDED : undef;
                     my @to = grep { $_ =~ m{\A[^/]+/(.+)\z} && _protected_name("$1", $PROTECTED_RE, $PROTECTED_USER, $b) }
                         @{ git::plain_pushes($cmd, ref $r->{cwd} ? undef : $r->{cwd}) || [] };

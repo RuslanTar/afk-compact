@@ -1917,7 +1917,7 @@ plugin/helper/lib/skills/approvals.pm:823	_ordinary	1	subst	g	-	-	-	-	-	-	dynami
 plugin/helper/lib/skills/approvals.pm:826	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$W,$MR,$NAME,$STATE	/\A$W$MR([0-9]+)(?: into ($NAME))?$STATE?\z/		if ($t =~ /\A$W$MR([0-9]+)(?: into ($NAME))?$STATE?\z/) { push @mr, [ $1, $2 ] }
 plugin/helper/lib/skills/approvals.pm:827	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$NAME	/\A(?:MR|PR) (?:in)?to $NAME(?: \@ new)?\z/		elsif ($t =~ /\A(?:MR|PR) (?:in)?to $NAME(?: \@ new)?\z/) { push @mr, [] }
 plugin/helper/lib/skills/approvals.pm:828	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$TAG,$STATE	/\Atags? ($TAG)$STATE?\z/		elsif ($t =~ /\Atags? ($TAG)$STATE?\z/) { $tag{$1} = 1 }
-plugin/helper/lib/skills/approvals.pm:829	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$RM	/\A(?:remote|repo) ($RM)\z/		elsif ($t =~ /\A(?:remote|repo) ($RM)\z/) { $trem = lc $1 }
+plugin/helper/lib/skills/approvals.pm:829	_ordinary	2	match ; match	- ; i	- ; -	- ; -	- ; -	- ; -	- ; /i	- ; -	dynamic ; linear	$RM ; -	/\A(?:remote|repo) ($RM)\z/ ; /\A(origin|upstream)\z/i		elsif ($t =~ /\A(?:remote|repo) ($RM)\z/ || $t =~ /\A(origin|upstream)\z/i) { $trem = lc $1 }
 plugin/helper/lib/skills/approvals.pm:830	_ordinary	1	match	-	-	-	-	-	-	-	dynamic	$W,$RM,$NAME,$STATE	m{\A(?:branch )?$W(?:($RM)[/ ])?($NAME)(?: \(($RM)\))?(?: from $NAME)?$STATE?(?: \(base $NAME$STATE?\))?\z}		elsif ($t =~ m{\A(?:branch )?$W(?:($RM)[/ ])?($NAME)(?: \(($RM)\))?(?: from $NAME)?$STATE?(?: \(base $NAME$STATE?\))?\z}) { $t{$2} = lc($1 // $3 // '') }
 plugin/helper/lib/skills/approvals.pm:870	_untitled	1	subst	gi	-	-	-	\b	/i	-	linear	-	s/\b(?:fix(?:es)?|closes?|refs?|see) #[0-9]+\b//gi		$x =~ s/\b(?:fix(?:es)?|closes?|refs?|see) #[0-9]+\b//gi;
 plugin/helper/lib/skills/approvals.pm:871	_untitled	2	match ; match	- ; i	- ; -	- ; -	- ; -	- ; -	- ; /i	- ; -	linear ; dynamic	- ; $WIDER,$HOLD,$OTHER,$B,$CONN,$ACTS	/[!#][0-9]/ ; /$WIDER|$HOLD|$OTHER|$B(?:$CONN|$ACTS)/i		return $all if $x =~ /[!#][0-9]/ || $x =~ /$WIDER|$HOLD|$OTHER|$B(?:$CONN|$ACTS)/i;
@@ -3270,13 +3270,13 @@ plugin/helper/lib/watch/rows.pm:224	classify	1	match	-	-	-	-	-	-	-	linear	\Q$bra
 plugin/helper/lib/watch/rows.pm:234	classify	2	match ; match	- ; -	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	dynamic ; dynamic	$q ; $q	/\A\s*$q(?:\s|\z)/ ; /<command-name>$q<\/command-name>/		if ($text =~ /\A\s*$q(?:\s|\z)/ || $text =~ /<command-name>$q<\/command-name>/) {
 plugin/helper/lib/watch/rows.pm:236	classify	2	match ; match	- ; -	- ; -	\s,\S ; \s,\S	- ; -	- ; -	- ; -	- ; -	dynamic ; linear	$q ; -	/\A\s*$q\s+\S/ ; /<command-args>\s*\S/		$f{resume_args} = ($text =~ /\A\s*$q\s+\S/ || $text =~ /<command-args>\s*\S/) ? 1 : 0;
 plugin/helper/lib/watch/rows.pm:250	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,80}\z/		my %c = (id => $u->{id}, name => ($name =~ /\A[A-Za-z0-9_.:-]{1,80}\z/ ? $name : 'other'));
-plugin/helper/lib/watch/rows.pm:265	classify	1	match	-	-	-	-	-	-	-	linear	-	m{\A[^/]+/(.+)\z}		my @to = grep { $_ =~ m{\A[^/]+/(.+)\z} && _protected_name("$1", $PROTECTED_RE, $PROTECTED_USER, $b) }
-plugin/helper/lib/watch/rows.pm:269	classify	1	dyn =~	-	?	?	?	?	?	-	dynamic	$READONLY_BASH	$READONLY_BASH		$c{readonly} = $cmd =~ $READONLY_BASH ? 1 : 0;
-plugin/helper/lib/watch/rows.pm:272	classify	1	match	-	-	\s	-	\b	-	-	dynamic	$store	/(?:\A|[\s\/])$store\s+heal-check\b/		if ($cmd =~ /(?:\A|[\s\/])$store\s+heal-check\b/) { $c{heal} = 1 }
-plugin/helper/lib/watch/rows.pm:273	classify	1	match	-	-	\s	-	\b	-	-	dynamic	$store	/(?:\A|[\s\/])$store\s+(?:locate|measure|verify|inventory)\b/		elsif ($cmd =~ /(?:\A|[\s\/])$store\s+(?:locate|measure|verify|inventory)\b/) { $c{readonly} = 1 }
-plugin/helper/lib/watch/rows.pm:287	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,80}\z/		$c{stop_id} = $id if defined $id && !ref $id && $id =~ /\A[A-Za-z0-9_.:-]{1,80}\z/;
-plugin/helper/lib/watch/rows.pm:291	classify	1	match	-	-	-	-	-	-	-	linear	-	/\Amcp__/		} elsif ($name =~ /\Amcp__/) {
-plugin/helper/lib/watch/rows.pm:317	tail_rows	1	match	-	-	-	-	-	-	-	linear	-	/\n\z/		last unless $line =~ /\n\z/;
+plugin/helper/lib/watch/rows.pm:263	classify	1	match	-	-	-	-	-	-	-	linear	-	m{\A[^/]+/(.+)\z}		my @to = grep { $_ =~ m{\A[^/]+/(.+)\z} && _protected_name("$1", $PROTECTED_RE, $PROTECTED_USER, $b) }
+plugin/helper/lib/watch/rows.pm:267	classify	1	dyn =~	-	?	?	?	?	?	-	dynamic	$READONLY_BASH	$READONLY_BASH		$c{readonly} = $cmd =~ $READONLY_BASH ? 1 : 0;
+plugin/helper/lib/watch/rows.pm:270	classify	1	match	-	-	\s	-	\b	-	-	dynamic	$store	/(?:\A|[\s\/])$store\s+heal-check\b/		if ($cmd =~ /(?:\A|[\s\/])$store\s+heal-check\b/) { $c{heal} = 1 }
+plugin/helper/lib/watch/rows.pm:271	classify	1	match	-	-	\s	-	\b	-	-	dynamic	$store	/(?:\A|[\s\/])$store\s+(?:locate|measure|verify|inventory)\b/		elsif ($cmd =~ /(?:\A|[\s\/])$store\s+(?:locate|measure|verify|inventory)\b/) { $c{readonly} = 1 }
+plugin/helper/lib/watch/rows.pm:285	classify	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,80}\z/		$c{stop_id} = $id if defined $id && !ref $id && $id =~ /\A[A-Za-z0-9_.:-]{1,80}\z/;
+plugin/helper/lib/watch/rows.pm:289	classify	1	match	-	-	-	-	-	-	-	linear	-	/\Amcp__/		} elsif ($name =~ /\Amcp__/) {
+plugin/helper/lib/watch/rows.pm:315	tail_rows	1	match	-	-	-	-	-	-	-	linear	-	/\n\z/		last unless $line =~ /\n\z/;
 plugin/helper/lib/watch/rules.pm:205	_bg_slots	1	match	-	-	-	-	-	-	-	linear	-	/\Aslot-[0-9]+\.json\z/		next unless $f =~ /\Aslot-[0-9]+\.json\z/;
 plugin/helper/lib/watch/rules.pm:250	_canonical_model	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s+|\s+\z//g		$m =~ s/\A\s+|\s+\z//g;
 plugin/helper/lib/watch/rules.pm:251	_canonical_model	1	subst	s	-	-	-	-	-	-	linear	-	s{\A.*/}}s		$m =~ s{\A.*/}{}s;

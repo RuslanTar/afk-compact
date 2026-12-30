@@ -826,7 +826,7 @@ sub _ordinary {
         if ($t =~ /\A$W$MR([0-9]+)(?: into ($NAME))?$STATE?\z/) { push @mr, [ $1, $2 ] }
         elsif ($t =~ /\A(?:MR|PR) (?:in)?to $NAME(?: \@ new)?\z/) { push @mr, [] }
         elsif ($t =~ /\Atags? ($TAG)$STATE?\z/) { $tag{$1} = 1 }
-        elsif ($t =~ /\A(?:remote|repo) ($RM)\z/) { $trem = lc $1 }
+        elsif ($t =~ /\A(?:remote|repo) ($RM)\z/ || $t =~ /\A(origin|upstream)\z/i) { $trem = lc $1 }
         elsif ($t =~ m{\A(?:branch )?$W(?:($RM)[/ ])?($NAME)(?: \(($RM)\))?(?: from $NAME)?$STATE?(?: \(base $NAME$STATE?\))?\z}) { $t{$2} = lc($1 // $3 // '') }
         else { return undef }
     }

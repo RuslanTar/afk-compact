@@ -1724,8 +1724,8 @@ plugin/helper/lib/watch/rows.pm:210	S1	classify	code	measure	index	-	-	-	-		if (
 plugin/helper/lib/watch/rows.pm:214	S1	classify	code	measure	length	-	-	-	-		$f{chars} = length $text;
 plugin/helper/lib/watch/rows.pm:221	S1	classify	code	measure	index	-	-	-	-		$f{ht_submit} = 1 if $f{kind} eq 'continue' && index($text, "Note from the user's $brand plugin: ") >= 0
 plugin/helper/lib/watch/rows.pm:222	S1	classify	code	measure	index	-	-	-	-		&& index($text, $HT_SUBMIT) >= 0;
-plugin/helper/lib/watch/rows.pm:267	S1	classify	code	measure	substr	-	-	-	-		$c{push_to} = [ map { substr(sha::hex256($_), 0, 12) } @to ] if @to;
-plugin/helper/lib/watch/rows.pm:312	S1	tail_rows	code	measure	seek	-	-	-	-		seek($fh, $from, 0);
+plugin/helper/lib/watch/rows.pm:265	S1	classify	code	measure	substr	-	-	-	-		$c{push_to} = [ map { substr(sha::hex256($_), 0, 12) } @to ] if @to;
+plugin/helper/lib/watch/rows.pm:310	S1	tail_rows	code	measure	seek	-	-	-	-		seek($fh, $from, 0);
 plugin/helper/lib/watch/rules.pm:34	S2	-	code	size	-	-	100_000	100_000	-		our $COLD_MIN_TOKENS = 100_000;
 plugin/helper/lib/watch/rules.pm:36	S1	-	code	named	-	A23_HELD_MAX	-	-	-		our $A23_HELD_MAX = 50;
 plugin/helper/lib/watch/rules.pm:38	S1	-	code	named	-	BMETA_MAX	-	-	-		our $BMETA_MAX = 50;
