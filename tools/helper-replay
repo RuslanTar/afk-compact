@@ -262,6 +262,20 @@ def track(path):
     return path
 
 
+def temp_dir(prefix, under=None):
+    """tempfile.mkdtemp (the prefix and 8 random characters, mode 0700), but noted in _TEMP before it is
+    made: a signal between the two would leave a folder that nothing removes."""
+    base = os.path.realpath(under or tempfile.gettempdir())
+    while True:
+        path = track(os.path.join(base, prefix + os.urandom(4).hex()))
+        try:
+            os.mkdir(path, 0o700)
+            return path
+        except FileExistsError:
+            with _TEMP_LOCK:
+                _TEMP.discard(path)
+
+
 def remove_tree(path):
     # read-only files and folders too, without the chmod program (none on Windows)
     replay_os.remove_tree(path)
@@ -755,7 +769,7 @@ def temp_root(want_len, tag, under=None, name=None):
             g = want_len - len(os.fsencode(os.path.join(s, "replay-" + "x" * 8))) - tail
             if g >= 0:
                 d, gap = s, g
-    base = track(os.path.realpath(tempfile.mkdtemp(prefix="replay-p" if gap == 1 else "replay-", dir=d)))
+    base = temp_dir("replay-p" if gap == 1 else "replay-", d)
     path = padded(base, want_len, name)
     os.makedirs(path, exist_ok=True)
     return base, path
@@ -928,7 +942,7 @@ class Replayer:
         self.fix_len = fix_len
         self.args = args
         self.rules = normalize.load(os.path.join(REPO, "tests", "golden", "NORMALIZE.json"))
-        self.work = track(os.path.realpath(tempfile.mkdtemp(prefix="replay-stage-")))
+        self.work = temp_dir("replay-stage-")
         plugin = args.plugin or os.path.join(REPO, "plugin")
         self.notes = []
         self._fix_base = None
@@ -1113,7 +1127,7 @@ class Replayer:
         # the recorded length, else the shortest one, padded with nested names when longer
         room = (self.fix_len or 0) - len(os.fsencode(under)) - 1 - 8
         prefix = ("fixtures-" + "p" * 64)[:room] if 1 <= room <= 64 else "f"
-        base = track(os.path.realpath(tempfile.mkdtemp(prefix=prefix, dir=under)))
+        base = temp_dir(prefix, under)
         dst = padded(base, self.fix_len) if room > 64 else base
         try:
             callrec.tree_write(fx, callrec.BlobStore(os.path.join(self.args.records, "blobs")), dst)
@@ -2157,7 +2171,7 @@ def child_record(a):
 
 def run_session(args):
     """A session recording (raw captures): convert into a temp record set, then replay it."""
-    out = track(os.path.realpath(tempfile.mkdtemp(prefix="replay-session-")))
+    out = temp_dir("replay-session-")
     try:
         conv = callrec.Converter(args.session, out)
         n = 0

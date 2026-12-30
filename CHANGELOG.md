@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
-## [0.1.26] - 2026-12-29
+## [0.1.26] - 2026-12-30
 
 afk-compact 0.1.26 lets a session go on by itself after a planned compaction or a pause; until now it stopped until you wrote something. An experimental setting, off by default, keeps Claude Code's own form for compaction summaries. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
 

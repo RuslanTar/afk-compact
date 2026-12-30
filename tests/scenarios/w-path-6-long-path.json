@@ -1,6 +1,6 @@
 {
  "id": "w-path-6-long-path",
- "note": "W-PATH-6: a save under a path over 300 characters works, and the path comes out in the output form, never with \\\\?\\. A session pin names a bucket 24 folders deep ($DEEP, 263 characters), so the copy save-copy writes is $ROOT plus 314 characters (the bucket, /compact/ and a 41-character name) and its folder is $ROOT plus 272, so both are over 300 characters wherever $TMP lies; the helper makes every folder of it. save-copy prints the copy as ~/.local/state/<brand>/handoffs/$DEEP/compact/<name> (the 0.1.2 state root) and logs it as rel_path, then prev-copy lists that folder, reads the copy's frontmatter and prints the same path. The runner's own files and rows reads use only short paths ($TMP/s.md, the pin under $ROOT/.sessions, $WATCH) apart from the unix files check, so on Windows its result needs no long-path support of the runner's own: expect_on.windows drops that files check (Python reads a path over 260 characters there only with LongPathsEnabled 1, which the PC of the Windows baseline has and a default PC does not, tests/windows/BASELINE.md), and prev-copy's read stands for it. The round's cleanup does walk the deep tree: replay_os.remove_tree goes by the \\\\?\\ form on Windows (extended_path), so it is removed with LongPathsEnabled 0 too [I: not run on Windows]; before that, a remove that failed there was silent and left the tree in the kit's temp root. Not covered: the lock file is $WATCH/$SID/seq.lock, a short path (R0b's __test kit step sends a lock path over 260 characters, W-PATH-6), and nothing here reads a long cwd or --from",
+ "note": "W-PATH-6: a save under a path over 300 characters works, and the path comes out in the output form, never with \\\\?\\. A session pin names a bucket 24 folders deep ($DEEP, 263 characters), so the copy save-copy writes is $ROOT plus 314 characters (the bucket, /compact/ and a 41-character name) and its folder is $ROOT plus 272, so both are over 300 characters wherever $TMP lies; the helper makes every folder of it. The dispatch record its marker names is there, since save-copy keeps a summary's text only then (a pointer otherwise). save-copy prints the copy as ~/.local/state/<brand>/handoffs/$DEEP/compact/<name> (the 0.1.2 state root) and logs it as rel_path, then prev-copy lists that folder, reads the copy's frontmatter and prints the same path. The runner's own files and rows reads use only short paths ($TMP/s.md, the pin under $ROOT/.sessions, $WATCH) apart from the unix files check, so on Windows its result needs no long-path support of the runner's own: expect_on.windows drops that files check (Python reads a path over 260 characters there only with LongPathsEnabled 1, which the PC of the Windows baseline has and a default PC does not, tests/windows/BASELINE.md), and prev-copy's read stands for it. The round's cleanup does walk the deep tree: replay_os.remove_tree goes by the \\\\?\\ form on Windows (extended_path), so it is removed with LongPathsEnabled 0 too [I: not run on Windows]; before that, a remove that failed there was silent and left the tree in the kit's temp root. Not covered: the lock file is $WATCH/$SID/seq.lock, a short path (R0b's __test kit step sends a lock path over 260 characters, W-PATH-6), and nothing here reads a long cwd or --from",
  "round": "R2, when slice B ports save-copy (prev-copy is slice A's, R1); R0b checks long paths on Windows through the R0b __test kit step (a __test lock_with line whose lock path is over 260 characters)",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
@@ -17,6 +17,28 @@
   {
    "write": "$TMP/s.md",
    "text": "<summary>\n⟪$BRAND v1 n=c1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c1000001⟫\n</summary>\n"
+  },
+  {
+   "write": "$WATCH/$SID/dispatch/c1000001.json",
+   "json": {
+    "v": 1,
+    "nonce": "c1000001",
+    "session_id": "$SID",
+    "actor": "main",
+    "agent_id": null,
+    "trigger": "auto",
+    "channel": "mod-hook",
+    "resume_pref": "none",
+    "midturn": false,
+    "tags": [],
+    "instructions_sha8": "00000000",
+    "instructions_bytes": 4000,
+    "cc_version": "2.1.306",
+    "load_id": "test",
+    "pid": 424242,
+    "pid_lstart": "Tue Oct 21 09:00:00 2026",
+    "ts": "2026-10-21T14:04:52+03:00"
+   }
   },
   {
    "write": "$ROOT/.sessions/$SID.json",

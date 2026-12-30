@@ -153,6 +153,16 @@ class Home:
         assert r.returncode == 0 and r.stderr == b"", (event, r.returncode, r.stderr)
         return r
 
+    def dispatch(self, nonce):
+        """The record a compaction request in the plugin's own form leaves, with this nonce."""
+        d = os.path.join(self.watch, SID, "dispatch")
+        os.makedirs(d, 0o700, exist_ok=True)
+        with open(os.path.join(d, nonce + ".json"), "w", encoding="utf-8") as f:
+            json.dump({"v": 1, "nonce": nonce, "session_id": SID, "actor": "unknown", "agent_id": None, "trigger": "manual",
+                       "channel": "classic", "resume_pref": "sessionstart", "midturn": False, "tags": [],
+                       "instructions_sha8": "00000000", "instructions_bytes": 4000, "cc_version": None, "load_id": None,
+                       "pid": None, "pid_lstart": None, "ts": NOW}, f)
+
     def sequence(self, summary="<summary>\n# work\n## Resume here\nStatus: active\n</summary>"):
         """SessionStart, the mod's ident and log, PreCompact, PostCompact, prev-copy, Stop."""
         out = [self.hook("SessionStart", source="startup")]
@@ -322,7 +332,10 @@ class Recorder(unittest.TestCase):
     # a stash is never blobbed, a secret in stdin is withheld
     def test_stash_never_blobbed_and_secret_withheld(self):
         h = self.mk()
-        h.sequence(summary="<summary>\n# work\n## Resume here\nStatus: active\ntoken " + TOKEN + "\n</summary>")
+        # the helper keeps a summary's text only when its marker names a dispatch record of this session
+        h.dispatch("c1000001")
+        h.sequence(summary="<summary>\n\u27ea" + NAME + " v1 n=c1000001 s=main\u27eb\n# work\n## Resume here\nStatus: active\ntoken "
+                           + TOKEN + "\n\u27ea/" + NAME + " n=c1000001\u27eb\n</summary>")
         stash = [p for p, b in tree(os.path.join(h.watch, SID)).items() if b and TOKEN.encode() in b]
         self.assertTrue(any("pending/" in p for p in stash), "the helper stashed the summary: {}".format(stash))
         leaks = [p for p, b in tree(h.recordings).items() if b and TOKEN.encode() in b]
