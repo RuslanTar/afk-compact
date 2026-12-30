@@ -5728,7 +5728,7 @@
    }
   },
   {
-   "name": "asks: a condition in the question: Push to main once CI is green?",
+   "name": "carries, with the condition printed: a condition in the question: Push to main once CI is green?",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -5746,7 +5746,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked, re-ask\\): U-145\\. Ask the user before acting on it"
+     "^Approvals \\(checked words only; act read from [^)]*\\): U-145 Push to main → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once CI is green\"$"
     ]
    }
   },
