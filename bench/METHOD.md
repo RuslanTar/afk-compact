@@ -5,7 +5,7 @@ Version 1.0, written 2026-11-12, before any bench-v2 run.
 
 Inputs this design rests on: the earlier lab runs ([PRIOR.md](PRIOR.md)), the weighting of the earlier plugin text, a profile of real compaction use, a loss analysis of real sessions, and cost data from the author's own use. Reproducible numbers here come from the design scripts `prior_variance.py`, `power_v2.py`, `cost_v2.py` and `calib_usage.py`. None of them calls a model.
 
-Not in the repository yet: the run book (cited below by section), the design, lab and campaign scripts named below (`prior_variance.py`, `gen_harbourline.py`, `report_run.py`, `blind.py`, `run_checks.py`, `stats2.py`, ...), `FREEZE-2.md` and `docs/benchmark.md`. They are published with the results.
+Not in the repository: the run book (cited below by section), the design, lab and campaign scripts named below (`prior_variance.py`, `gen_harbourline.py`, `report_run.py`, `blind.py`, `run_checks.py`, `stats2.py`, ...), `FREEZE-2.md` and `docs/benchmark.md`.
 
 ---
 
@@ -368,7 +368,7 @@ A fact with no reason group scores 0 or 2. "unknown" scores 0 on planted facts a
 - A key may change after data only for both arms at once, before arm-level results are seen.
 - The change is listed in the results with its effect.
 
-**Audit.** The author hand-checks a random 10% of answer rows, arm hidden. The disagreement rate is published.
+**Audit.** The author hand-checks a random 10% of answer rows, arm hidden.
 
 ### 6.4 SC-B and SC-C keys
 
@@ -731,7 +731,7 @@ Caps are set at about 1.6 times the estimate, so a cap hit signals a malfunction
 
 - **Who sees what.** No arm-level outcome number is computed or reported before the final analysis (section 10.3). Progress reports show only validity, spend, cost per arm, and arm-blind pooled means.
 - **Judges.** Blinded ids, shuffled order, one item per fresh call, arm markers stripped (`blind.py check` must report 0 hits), and the key file sealed until scoring ends. Summary form still reveals the arm; this is disclosed.
-- **Audit.** The author hand-checks a random 10% of key-graded answer rows and judge cells, arm hidden, before unblinding. The disagreement rate is published. A systematic key error found here is fixed for both arms (section 6.3).
+- **Audit.** The author hand-checks a random 10% of key-graded answer rows and judge cells, arm hidden, before unblinding. A systematic key error found here is fixed for both arms (section 6.3).
 
 ## 15. Charts
 
@@ -804,7 +804,7 @@ The headline shows v2 data only (no pooling).
 
 | Threat | Handling |
 |---|---|
-| The author benchmarks his own plugin | Pre-registration before any run. Deterministic keys as primary. Blind judges and an audit by the author. Every run published. The README states who ran it. |
+| The author benchmarks his own plugin | Pre-registration before any run. Deterministic keys as primary. Blind judges and an audit by the author. The README states who ran it. |
 | Quiz categories match the plugin's ledger sections | Facts outside its sections are included (numbers, tool-found ids, procedures, failed approaches). Results go per type. Null-expected lenses (H5, H8, H11, H15) are reported with the same weight. |
 | Cut at 160K, not the author's 413K median | Stated. Mode R (stage B) measures 410K. 160K is the real auto-compaction point of 200K-window users. A smaller cut likely favours native, so it is conservative for the plugin claim. |
 | One model (Opus 5.5), one synthetic setting, one account | Stated. The Sonnet replication is in stage B. Seeded values stop recall from priors. |
@@ -818,18 +818,6 @@ The headline shows v2 data only (no pooling).
 | Plugin keep-warm changes what "idle" means | It is the plugin's default and is recorded per run. Panel 8 shows the outcome, not a forced matching path. |
 | Version drift | The binary is pinned by full path and its sha256 checked before every run. The snapshot sha is fixed. Arms run at the same time. Results hold for these versions only. |
 | Author-specific load (agents, peer sessions) | Real profiles come from one user's orchestration-heavy sessions. This is stated in every public use. |
-
-## 18. What gets published, whatever the outcome
-
-Every run (invalid ones with reasons) is published, with:
-- `scenario.json`, `facts.json` and `keys.json`;
-- the summaries and saved copies;
-- quiz answers, judge outputs and the key file (after unblinding);
-- `answers.csv`, `presence.csv`, `behavior.csv`, `runs.csv`, `cost.csv`, `stats.json` and `stats.csv`;
-- every SVG;
-- this pre-registration, FREEZE-2 and every deviation.
-
-User-local paths are scrubbed before anything enters the repository (the run book, section 14).
 
 ---
 
