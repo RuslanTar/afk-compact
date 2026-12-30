@@ -668,36 +668,36 @@ plugin/helper/lib/identity.pm:211	_read_start	1	subst	g	-	\s	-	-	-	-	linear	-	s/
 plugin/helper/lib/identity.pm:220	start_time	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return undef unless defined $pid && $pid =~ /^\d+$/;
 plugin/helper/lib/identity.pm:232	start_time_own	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return undef unless defined $pid && $pid =~ /^\d+$/ && -e (_proc() . "/$pid");
 plugin/helper/lib/identity.pm:266	start_epochs	1	match	-	-	\s	-	\d	-	-	linear	-	/\A\s*(\d+)\s+(\d+|\?)\s*\z/		$t{$1} = ($2 eq '?' ? undef : 0 + $2) if $l =~ /\A\s*(\d+)\s+(\d+|\?)\s*\z/;
-plugin/helper/lib/identity.pm:324	_ps_starts	1	match	-	-	\s,\S	-	\d	-	-	linear	-	/\A\s*(\d+)\s+(\S.*?)\s*\z/		next unless $l =~ /\A\s*(\d+)\s+(\S.*?)\s*\z/;
-plugin/helper/lib/identity.pm:326	_ps_starts	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+/ /g		$s =~ s/\s+/ /g;
-plugin/helper/lib/identity.pm:343	key_live	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d+)-(\d+)\z/		return 0 unless defined $key && $key =~ /\A(\d+)-(\d+)\z/ && $1 > 1;
-plugin/helper/lib/identity.pm:368	lstart_epoch	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return 0 + $l if $l =~ /^\d+$/;
-plugin/helper/lib/identity.pm:370	lstart_epoch	1	match	-	$	-	-	\w,\d	-	-	linear	-	/^\w{3} (\w{3}) +(\d+) (\d\d):(\d\d):(\d\d) (\d{4})$/		return undef unless $l =~ /^\w{3} (\w{3}) +(\d+) (\d\d):(\d\d):(\d\d) (\d{4})$/;
-plugin/helper/lib/identity.pm:381	_fake_proc	1	match	-	$	\s	-	\d	-	-	linear	-	/^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/		return ($2, $3) if $l =~ /^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/ && $1 == $pid;
-plugin/helper/lib/identity.pm:396	_parent_and_comm	1	match	s	$	\s	-	\d	-	-	linear	-	/^\s*(\d+)\s+(.*?)\s*$/s		return unless $r->{exit} == 0 && $r->{out} =~ /^\s*(\d+)\s+(.*?)\s*$/s;
-plugin/helper/lib/identity.pm:405	_exe	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return undef unless defined $pid && $pid =~ /^\d+$/;
-plugin/helper/lib/identity.pm:410	_exe	2	split ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\n/ ; m{^n/}		for my $l (split /\n/, $r->{out} // '') { return substr($l, 1) if $l =~ m{^n/} }
-plugin/helper/lib/identity.pm:419	_never_claude	1	subst	s	-	\s	-	-	-	-	linear	-	s/\s.*//s		(my $b = $comm) =~ s/\s.*//s;
-plugin/helper/lib/identity.pm:421	_never_claude	1	subst	-	-	-	-	-	-	-	linear	-	s/^-//		$b =~ s/^-//;
-plugin/helper/lib/identity.pm:461	_walk	1	match	-	$	-	-	-	-	-	linear	-	/^[1-9][0-9]*$/		my $env = (defined $ENV{CLAUDE_PID} && $ENV{CLAUDE_PID} =~ /^[1-9][0-9]*$/) ? 0 + $ENV{CLAUDE_PID} : 0;
-plugin/helper/lib/identity.pm:504	claude_pid	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/) {
-plugin/helper/lib/identity.pm:511	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		my $first = util::test_mode() && ($ENV{STORE_TEST_PPID} // '') =~ /\A[0-9]+\z/ ? 0 + $ENV{STORE_TEST_PPID} : getppid();
-plugin/helper/lib/identity.pm:517	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A([1-9][0-9]*):([1-9][0-9]*)\z/		$first = 0 + $2 if defined $lp && !ref $lp && $lp =~ /\A([1-9][0-9]*):([1-9][0-9]*)\z/ && $1 == $first;
-plugin/helper/lib/identity.pm:523	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		my $ls = ref $rec eq 'HASH' && defined $rec->{pid} && !ref $rec->{pid} && $rec->{pid} =~ /\A[1-9][0-9]*\z/ && $rec->{pid} == $pid
-plugin/helper/lib/identity.pm:524	claude_pid	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		&& defined $rec->{pid_lstart} && !ref $rec->{pid_lstart} && $rec->{pid_lstart} =~ /\S/ ? $rec->{pid_lstart} : undef;
-plugin/helper/lib/identity.pm:535	_claude_start	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		if (cyg() && defined $ENV{CLAUDE_PID} && $ENV{CLAUDE_PID} =~ /\A[1-9][0-9]*\z/ && $ENV{CLAUDE_PID} == $pid) {
-plugin/helper/lib/identity.pm:560	alive	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
-plugin/helper/lib/identity.pm:565	alive	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
-plugin/helper/lib/identity.pm:584	alive_own	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
-plugin/helper/lib/identity.pm:587	alive_own	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
-plugin/helper/lib/identity.pm:600	alive_verified	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
-plugin/helper/lib/identity.pm:603	alive_verified	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
-plugin/helper/lib/identity.pm:616	launcher_above	2	match ; match	- ; -	$ ; $	- ; -	- ; -	\d ; \d	- ; -	- ; -	linear ; linear	- ; -	/^\d+$/ ; /^\d+$/		return 'not-ancestor' unless defined $pid && $pid =~ /^\d+$/ && defined $launcher && $launcher =~ /^\d+$/;
-plugin/helper/lib/identity.pm:651	same_start	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /		my $en = qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /;
-plugin/helper/lib/identity.pm:652	same_start	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$en ; $en	$en ; $en		return $x eq $y ? 1 : 0 if $x =~ $en && $y =~ $en;
-plugin/helper/lib/identity.pm:653	same_start	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/		my $form = qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
-plugin/helper/lib/identity.pm:654	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($x) = $x =~ $form or return 0;
-plugin/helper/lib/identity.pm:655	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($y) = $y =~ $form or return 0;
+plugin/helper/lib/identity.pm:325	_ps_starts	1	match	-	-	\s,\S	-	\d	-	-	linear	-	/\A\s*(\d+)\s+(\S.*?)\s*\z/		next unless $l =~ /\A\s*(\d+)\s+(\S.*?)\s*\z/;
+plugin/helper/lib/identity.pm:327	_ps_starts	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+/ /g		$s =~ s/\s+/ /g;
+plugin/helper/lib/identity.pm:344	key_live	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d+)-(\d+)\z/		return 0 unless defined $key && $key =~ /\A(\d+)-(\d+)\z/ && $1 > 1;
+plugin/helper/lib/identity.pm:369	lstart_epoch	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return 0 + $l if $l =~ /^\d+$/;
+plugin/helper/lib/identity.pm:371	lstart_epoch	1	match	-	$	-	-	\w,\d	-	-	linear	-	/^\w{3} (\w{3}) +(\d+) (\d\d):(\d\d):(\d\d) (\d{4})$/		return undef unless $l =~ /^\w{3} (\w{3}) +(\d+) (\d\d):(\d\d):(\d\d) (\d{4})$/;
+plugin/helper/lib/identity.pm:382	_fake_proc	1	match	-	$	\s	-	\d	-	-	linear	-	/^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/		return ($2, $3) if $l =~ /^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/ && $1 == $pid;
+plugin/helper/lib/identity.pm:397	_parent_and_comm	1	match	s	$	\s	-	\d	-	-	linear	-	/^\s*(\d+)\s+(.*?)\s*$/s		return unless $r->{exit} == 0 && $r->{out} =~ /^\s*(\d+)\s+(.*?)\s*$/s;
+plugin/helper/lib/identity.pm:406	_exe	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return undef unless defined $pid && $pid =~ /^\d+$/;
+plugin/helper/lib/identity.pm:411	_exe	2	split ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\n/ ; m{^n/}		for my $l (split /\n/, $r->{out} // '') { return substr($l, 1) if $l =~ m{^n/} }
+plugin/helper/lib/identity.pm:420	_never_claude	1	subst	s	-	\s	-	-	-	-	linear	-	s/\s.*//s		(my $b = $comm) =~ s/\s.*//s;
+plugin/helper/lib/identity.pm:422	_never_claude	1	subst	-	-	-	-	-	-	-	linear	-	s/^-//		$b =~ s/^-//;
+plugin/helper/lib/identity.pm:462	_walk	1	match	-	$	-	-	-	-	-	linear	-	/^[1-9][0-9]*$/		my $env = (defined $ENV{CLAUDE_PID} && $ENV{CLAUDE_PID} =~ /^[1-9][0-9]*$/) ? 0 + $ENV{CLAUDE_PID} : 0;
+plugin/helper/lib/identity.pm:505	claude_pid	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/) {
+plugin/helper/lib/identity.pm:512	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		my $first = util::test_mode() && ($ENV{STORE_TEST_PPID} // '') =~ /\A[0-9]+\z/ ? 0 + $ENV{STORE_TEST_PPID} : getppid();
+plugin/helper/lib/identity.pm:518	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A([1-9][0-9]*):([1-9][0-9]*)\z/		$first = 0 + $2 if defined $lp && !ref $lp && $lp =~ /\A([1-9][0-9]*):([1-9][0-9]*)\z/ && $1 == $first;
+plugin/helper/lib/identity.pm:524	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		my $ls = ref $rec eq 'HASH' && defined $rec->{pid} && !ref $rec->{pid} && $rec->{pid} =~ /\A[1-9][0-9]*\z/ && $rec->{pid} == $pid
+plugin/helper/lib/identity.pm:525	claude_pid	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		&& defined $rec->{pid_lstart} && !ref $rec->{pid_lstart} && $rec->{pid_lstart} =~ /\S/ ? $rec->{pid_lstart} : undef;
+plugin/helper/lib/identity.pm:536	_claude_start	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		if (cyg() && defined $ENV{CLAUDE_PID} && $ENV{CLAUDE_PID} =~ /\A[1-9][0-9]*\z/ && $ENV{CLAUDE_PID} == $pid) {
+plugin/helper/lib/identity.pm:561	alive	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
+plugin/helper/lib/identity.pm:566	alive	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
+plugin/helper/lib/identity.pm:585	alive_own	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
+plugin/helper/lib/identity.pm:588	alive_own	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
+plugin/helper/lib/identity.pm:601	alive_verified	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
+plugin/helper/lib/identity.pm:604	alive_verified	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
+plugin/helper/lib/identity.pm:617	launcher_above	2	match ; match	- ; -	$ ; $	- ; -	- ; -	\d ; \d	- ; -	- ; -	linear ; linear	- ; -	/^\d+$/ ; /^\d+$/		return 'not-ancestor' unless defined $pid && $pid =~ /^\d+$/ && defined $launcher && $launcher =~ /^\d+$/;
+plugin/helper/lib/identity.pm:652	same_start	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /		my $en = qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /;
+plugin/helper/lib/identity.pm:653	same_start	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$en ; $en	$en ; $en		return $x eq $y ? 1 : 0 if $x =~ $en && $y =~ $en;
+plugin/helper/lib/identity.pm:654	same_start	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/		my $form = qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
+plugin/helper/lib/identity.pm:655	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($x) = $x =~ $form or return 0;
+plugin/helper/lib/identity.pm:656	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($y) = $y =~ $form or return 0;
 plugin/helper/lib/idrange.pm:44	re	1	qr	-	-	-	-	-	-	-	dynamic	$s	qr/$s/		qr/$s/;
 plugin/helper/lib/idrange.pm:55	ids	1	match	-	-	\s	-	-	-	-	dynamic	$kinds,$ell,$en,$cli	/\A\s*([$kinds])-0*([0-9]+)\s*(?:\.\.|$ell|$en|\s(?:to|through)\s$cli)\s*(?:([$kinds])-)?0*([0-9]+)\s*\z/		my ($k, $lo, $k2, $hi) = $text =~ /\A\s*([$kinds])-0*([0-9]+)\s*(?:\.\.|$ell|$en|\s(?:to|through)\s$cli)\s*(?:([$kinds])-)?0*([0-9]+)\s*\z/
 plugin/helper/lib/idrange.pm:73	expand	1	match	g	-	-	-	-	-	-	dynamic	$r	/$r/g		while ($s =~ /$r/g) {

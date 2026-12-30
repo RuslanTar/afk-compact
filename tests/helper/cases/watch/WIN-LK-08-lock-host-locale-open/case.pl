@@ -42,6 +42,20 @@ BEGIN {
     };
 }
 my ($lib, $path, $mode) = @ARGV;
+# a pid that is also, as a Windows pid, a process whose start is told in another language: which of
+# the two a record names is unknown, so its start is
+sub _mapped_kept {
+    my ($start) = @_;
+    no warnings qw(redefine once);
+    mkdir "$path.proc"; mkdir "$path.proc/$_" for 'self', 77;
+    for ('self/stat', '77/stat') { open(my $o, '>', "$path.proc/$_") or die; print {$o} "1\n" }
+    local *util::os = sub { return 'msys' };
+    local *identity::_proc = sub { return "$path.proc" };
+    local *identity::_proc_stat = sub { return (1, 'x', 100) };
+    local *identity::_btime = sub { return 1_790_000_000 };
+    local *identity::win_alt_start = sub { return $start };
+    return !defined identity::start_epochs([77])->{77};
+}
 unshift @INC, $lib;
 require $_ for qw(util.pm jsonc.pm identity.pm rc.pm lock.pm);
 my $slurp = sub { open(my $r, '<:raw', $path) or return ''; local $/; return <$r> // '' };
@@ -187,7 +201,7 @@ elsif ($mode eq 'language') {
         local *identity::liveness = sub { return 'run' };
         local *identity::start_time = sub { return 'Sat Jan 2 03:04:05 1999' };
         local *identity::win_alt_start = sub { return $now };
-        $row->(mapped => identity::alive($$, $r), !sessions::_gone($$, $r), skills::ctx::pid_state($$, $r) eq 'match');
+        $row->(mapped => _mapped_kept($r), identity::alive($$, $r), !sessions::_gone($$, $r), skills::ctx::pid_state($$, $r) eq 'match');
     }
     print join(' ', @out), "\n";
 }
@@ -219,7 +233,7 @@ PERL
         $E->is($got{open}, "err= ran=1 opens=1 | err= ran=1 opens=1 | err=lock open PATH ran=0 opens=0\n", 'open: tried again when the folder went away, ten times');
         $E->is($got{noflock}, "alone: err= ran=1 left=0 replaced: err=lock-timeout ran=0 kept=1 late: err=lock-timeout ran=0 kept=1 slept=30\n", 'noflock: a replaced record waits');
         $E->is($got{passing}, "1 0\n", 'passing: flock is asked three times before records alone hold the lock');
-        $E->is($got{language}, 'alive=111111 verified=0 bound=1 owner=1 own=1 mod=111 mapped=111 alive=000000 verified=0 bound=0 owner=0 own=0 mod=000 mapped=000' . "\n",
+        $E->is($got{language}, 'alive=111111 verified=0 bound=1 owner=1 own=1 mod=111 mapped=1111 alive=000000 verified=0 bound=0 owner=0 own=0 mod=000 mapped=1000' . "\n",
                'language: a start time in another language is its process\'s');
         $E->is($got{digit}, "err= ran=1 gonegone\n", 'digit: digits outside ASCII are no pid');
     },

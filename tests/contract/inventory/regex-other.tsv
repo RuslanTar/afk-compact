@@ -82,9 +82,9 @@ plugin/helper/lib/identity.pm:132	S1	_winpid_to_pid	1	split	-	-	-	-	-	-	-	linear
 plugin/helper/lib/identity.pm:142	S1	_winpid_to_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		for my $p (grep { /\A[1-9][0-9]*\z/ } util::list_dir(_proc())) {
 plugin/helper/lib/identity.pm:262	S1	start_epochs	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		my @want = grep { defined && !ref && /\A[1-9][0-9]{0,9}\z/ } @{ $pids || [] };
 plugin/helper/lib/identity.pm:265	S1	start_epochs	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, util::read_file($ENV{STORE_TEST_PROC_STARTS}) // '') {
-plugin/helper/lib/identity.pm:323	S1	_ps_starts	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out} // '') {
-plugin/helper/lib/identity.pm:380	S1	_fake_proc	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $raw) {
-plugin/helper/lib/identity.pm:650	S1	same_start	2	subst ; subst	g ; g	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	s/ +/ /g ; s/\A | \z//g		for ($x, $y) { s/ +/ /g; s/\A | \z//g }
+plugin/helper/lib/identity.pm:324	S1	_ps_starts	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out} // '') {
+plugin/helper/lib/identity.pm:381	S1	_fake_proc	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $raw) {
+plugin/helper/lib/identity.pm:651	S1	same_start	2	subst ; subst	g ; g	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	s/ +/ /g ; s/\A | \z//g		for ($x, $y) { s/ +/ /g; s/\A | \z//g }
 plugin/helper/lib/idrange.pm:74	S2	expand	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		push @chunks, [0, substr($s, $pos, $-[0] - $pos)], [1, substr($s, $-[0], $+[0] - $-[0])];
 plugin/helper/lib/idrange.pm:75	S2	expand	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$pos = $+[0];
 plugin/helper/lib/idrange.pm:88	S1	expand	1	split	-	-	\s	-	-	-	-	linear	-	/[\s,]+/		for my $tok (grep { length } split /[\s,]+/, $c->[1]) {

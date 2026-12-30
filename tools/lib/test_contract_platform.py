@@ -293,7 +293,7 @@ PROBE_SESSION_RULES = {
                 "native lock do not exclude each other in either order (the P-W7 row of PROBES.md), so no "
                 "clause alone keeps a mixed install apart, and a hold that has no record yet is covered by none of "
                 "them (lock-held-no-record stays an expected failure under MSYS Perl). A record that a Perl helper "
-                "wrote under MSYS holds an MSYS pid (lock.pm:296) and, before 0.1.17, no start time (P-W7), so the native helper never"
+                "wrote under MSYS holds an MSYS pid (lock.pm:296) and, before 0.1.4, no start time (P-W7), so the native helper never"
                 " reads that pid as a Windows pid: (c) treats the record as cannot-check",
     "W-PROC-2": "; on Windows the walk finds claude.exe 1, 2 or 3 parents above the hook form's own program (exec, "
                 "powershell and mod forms: its direct parent; a powershell form that starts powershell: two; a shell "
@@ -389,7 +389,7 @@ PLAN_WINDOWS["W-LOCK-4"] = [
      " was .NET's FileStream.Lock, so LockFileEx itself is inferred", "M"),
     ("MSYS $$ is an MSYS pid, not the Windows pid", "M"),
     ("MSYS ps has no -o (ps -o lstart exits 1, unknown option -- o), so the Perl helper writes no start "
-     "time there (before 0.1.17, which takes it from /proc/<pid>/stat)", "M"),
+     "time there (before 0.1.4, which takes it from /proc/<pid>/stat)", "M"),
     ("after a plugin update an older session can keep running the old version for up to 14 days of cache "
      "life, so an old Perl and a new native helper can overlap", "I"),
 ]

@@ -283,8 +283,9 @@ sub start_epochs {
                 # process (win_alt_start) with another start: which one a record names cannot be
                 # told here, so its start is unknown (a record with either start is kept)
                 if ($cyg && defined $out{$p}) {
-                    my $alt = lstart_epoch(win_alt_start($p));
-                    $out{$p} = undef if defined $alt && abs($alt - $out{$p}) > 2;
+                    my $s = win_alt_start($p);
+                    my $alt = lstart_epoch($s);    # (undef for a start in another language)
+                    $out{$p} = undef if defined $s && (!defined $alt || abs($alt - $out{$p}) > 2);
                 }
                 next;
             }

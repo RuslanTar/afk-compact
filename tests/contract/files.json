@@ -7022,7 +7022,7 @@
     {
       "id": "read.proc",
       "what": "/proc/<pid>/stat and /proc/stat (Linux; MSYS and Cygwin perl too since 0.1.4; STORE_TEST_PROC_ROOT stands in for /proc in test mode); under MSYS and Cygwin perl also /proc/<pid>/winpid of every /proc pid (0.1.13's Windows pid map, without Cygwin::winpid_to_pid), and in test mode the files STORE_TEST_WINPIDS and STORE_TEST_PS_W name (the map and the `ps -W` listing)",
-      "form": "text: comm, ppid and the start ticks, which proc(5) puts in field 22 (starttime); btime. The pattern (identity.pm:38) skips 17 fields after the ppid, so its last group is field 22 (bfaccb3; before it the pattern skipped 18 and read field 23, vsize: a Linux record written by that code holds btime + vsize/HZ and reads as another process's, identity.pm:548); winpid: the process's Windows pid, one number (at most 64 bytes read; kept $WIN_CACHE_MS)",
+      "form": "text: comm, ppid and the start ticks, which proc(5) puts in field 22 (starttime); btime. The pattern (identity.pm:38) skips 17 fields after the ppid, so its last group is field 22 (bfaccb3; before it the pattern skipped 18 and read field 23, vsize: a Linux record written by that code holds btime + vsize/HZ and reads as another process's, identity.pm:549); winpid: the process's Windows pid, one number (at most 64 bytes read; kept $WIN_CACHE_MS)",
       "who": "identity (start_time, the parent walk; _winpid_to_pid and _ps_w for a Windows pid under MSYS and Cygwin perl)",
       "src": "plugin/helper/lib/identity.pm:37",
       "anchor": "my $raw = util::read_file(_proc() . \"/$pid/stat\") // return;",
@@ -7033,7 +7033,7 @@
         {"src": "plugin/helper/lib/identity.pm:132", "anchor": "util::read_file($ENV{STORE_TEST_WINPIDS})"},
         {"src": "plugin/helper/lib/identity.pm:165", "anchor": "$raw = util::read_file($ENV{STORE_TEST_PS_W});"}
       ],
-      "cites": [{"at": "plugin/helper/lib/identity.pm:548", "has": ["# A Linux record written before the start-time fix holds btime"]}]
+      "cites": [{"at": "plugin/helper/lib/identity.pm:549", "has": ["# A Linux record written before the start-time fix holds btime"]}]
     },
     {
       "id": "read.git_admin",
@@ -7626,7 +7626,7 @@
     ]
   },
   "lock_record": {
-    "about": "lock::with writes this one JSON line (jsonc::encode_bytes of a hash: the keys sorted, as `keys` lists them) into the lock file once it holds flock(LOCK_EX|LOCK_NB) (polled every 10 ms up to wait_ms: 5000 by default, per call site in each lock entry's lock_sites), and truncates the file to empty when done. Then, while the file holds a record: a native Windows helper's record (its `impl` starts with `native-win`) is never broken, also one cut short that can only be a native one (lock::_cut_native); any other record that is not a JSON object is stale (reason `corrupt`); a file that cannot be read counts as held; another host's record is never broken; a record of a dead pid, or of a live pid whose start time differs (identity::alive compares pid_lstart through identity::same_start: as text, and one time in two languages by its day of the month, time and year), is stale (reason `dead` or `start-time`); a stale record is taken over with one lock_stale row (none with log => 0: lock_sites `log`); a record with this host's name, the caller's own pid and its start time is reused; any other live record is waited on, polled every 20 ms, up to the same wait_ms from the first try, then lock-timeout. Right before the write the record is read again and the lock's name must lead to the open file, and the name is checked once more after it; else all is judged again, within the same wait. The caller's code runs only once the whole record is written (else `lock write <path>: <why>`), and the file is emptied after it only when it still holds exactly that record. The folder and the file are made and opened again, 10 times at most, when a prune removes the folder in between. An error of flock other than a busy lock counts as no flock once it came three times in a row. On a file system without flock the record alone is the lock: the caller reads its record again 30 ms after the write and, when another one is there, waits as for any live holder. lock.pm:152 judges a holder by identity::alive_own (its pid is the holder's own $$: identity::alive outside MSYS and Cygwin perl; there kill 0 and its own /proc start time only, never the Windows pid map or `ps -W`). identity::alive: a record whose pid_lstart is null or empty is alive whenever its pid may run, with no start-time check (identity.pm:563-564); a record with a pid_lstart is stale only when its start time reads now and differs (under MSYS and Cygwin perl its Windows start time differs too); a start time that cannot be read now counts as alive (alive-unknown, RF-3 since 0.1.11; identity.pm:568-569). Test seam (STORE_TEST_MODE=1 only): STORE_TEST_CLAUDE_PID=<pid>:<lstart> makes that pid's start time <lstart> for the comparison (identity.pm:565).",
+    "about": "lock::with writes this one JSON line (jsonc::encode_bytes of a hash: the keys sorted, as `keys` lists them) into the lock file once it holds flock(LOCK_EX|LOCK_NB) (polled every 10 ms up to wait_ms: 5000 by default, per call site in each lock entry's lock_sites), and truncates the file to empty when done. Then, while the file holds a record: a native Windows helper's record (its `impl` starts with `native-win`) is never broken, also one cut short that can only be a native one (lock::_cut_native); any other record that is not a JSON object is stale (reason `corrupt`); a file that cannot be read counts as held; another host's record is never broken; a record of a dead pid, or of a live pid whose start time differs (identity::alive compares pid_lstart through identity::same_start: as text, and one time in two languages by its day of the month, time and year), is stale (reason `dead` or `start-time`); a stale record is taken over with one lock_stale row (none with log => 0: lock_sites `log`); a record with this host's name, the caller's own pid and its start time is reused; any other live record is waited on, polled every 20 ms, up to the same wait_ms from the first try, then lock-timeout. Right before the write the record is read again and the lock's name must lead to the open file, and the name is checked once more after it; else all is judged again, within the same wait. The caller's code runs only once the whole record is written (else `lock write <path>: <why>`), and the file is emptied after it only when it still holds exactly that record. The folder and the file are made and opened again, 10 times at most, when a prune removes the folder in between. An error of flock other than a busy lock counts as no flock once it came three times in a row. On a file system without flock the record alone is the lock: the caller reads its record again 30 ms after the write and, when another one is there, waits as for any live holder. lock.pm:152 judges a holder by identity::alive_own (its pid is the holder's own $$: identity::alive outside MSYS and Cygwin perl; there kill 0 and its own /proc start time only, never the Windows pid map or `ps -W`). identity::alive: a record whose pid_lstart is null or empty is alive whenever its pid may run, with no start-time check (identity.pm:564-565); a record with a pid_lstart is stale only when its start time reads now and differs (under MSYS and Cygwin perl its Windows start time differs too); a start time that cannot be read now counts as alive (alive-unknown, RF-3 since 0.1.11; identity.pm:569-570). Test seam (STORE_TEST_MODE=1 only): STORE_TEST_CLAUDE_PID=<pid>:<lstart> makes that pid's start time <lstart> for the comparison (identity.pm:566).",
     "keys": [
       {
         "key": "actor",
@@ -7667,7 +7667,7 @@
         {"src": "plugin/helper/lib/identity.pm:208", "anchor": "my $r = util::run([$ps, '-o', 'lstart=', '-p', $pid]"},
         {"src": "plugin/helper/lib/identity.pm:203", "anchor": "$s =~ s/  / /g;"},
         {
-          "src": "plugin/helper/lib/identity.pm:370",
+          "src": "plugin/helper/lib/identity.pm:371",
           "anchor": "return undef unless $l =~ /^\\w{3} (\\w{3}) +(\\d+) (\\d\\d):(\\d\\d):(\\d\\d) (\\d{4})$/;"
         },
         {"src": "plugin/helper/lib/identity.pm:198", "anchor": "my (undef, undef, $ticks) = _proc_stat($pid);"}
@@ -7711,11 +7711,11 @@
     },
     "cites": [
       {
-        "at": "plugin/helper/lib/identity.pm:563-564",
+        "at": "plugin/helper/lib/identity.pm:564-565",
         "has": ["return 1 if $lv eq 'unknown';", "return 1 unless defined $lstart && $lstart ne '';"]
       },
-      {"at": "plugin/helper/lib/identity.pm:565", "has": ["if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} &&"]},
-      {"at": "plugin/helper/lib/identity.pm:568-569", "has": ["my $now = start_time($pid);", "return 1 unless defined $now;"]},
+      {"at": "plugin/helper/lib/identity.pm:566", "has": ["if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} &&"]},
+      {"at": "plugin/helper/lib/identity.pm:569-570", "has": ["my $now = start_time($pid);", "return 1 unless defined $now;"]},
       {"at": "plugin/helper/lib/lock.pm:152", "has": ["return 'held' if identity::alive_own($pid, $ps);"]}
     ]
   },
