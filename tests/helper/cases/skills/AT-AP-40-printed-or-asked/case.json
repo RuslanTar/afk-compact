@@ -27,7 +27,7 @@
      "git": [
       "config",
       "remote.origin.url",
-      "git@github.com:RuslanTar/afk-compact.git"
+      "git@github.com:acme/app.git"
      ],
      "cwd": "$TMP/repo"
     },
