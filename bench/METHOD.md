@@ -54,7 +54,7 @@ Not in the repository yet: the run book (cited below by section), the design, la
 - n;
 - the CI.
 
-The study measures matched cut points at about 160K tokens in a synthetic seeded repository, on one model. It says nothing about other models, other window sizes, or the author's real sessions. If native compaction keeps the facts, or the plugin does not help, the README says that or makes no claim. Every run is published, including invalid runs with their reasons. No number appears anywhere before the campaign has produced it.
+The study measures matched cut points at about 160K tokens in a synthetic seeded repository, on one model. It says nothing about other models, other window sizes, or the author's real sessions. If native compaction keeps the facts, or the plugin does not help, the README says that or makes no claim. No number appears anywhere before the campaign has produced it.
 
 **What may not be claimed.**
 - "afk-compact retains X% more" from the real-use facts (and similar). They have no native baseline and stay as text under the figure, labelled as the author's own use.
