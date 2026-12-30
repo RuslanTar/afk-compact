@@ -5578,7 +5578,7 @@
    }
   },
   {
-   "name": "152 asks: live target | May I push main to origin? | U-1: approval \"yes\" — action push main to origin (answer to \"May I push main to origin?\") · targets main @ 1a2b3c4 (approval unverified now) · once · ",
+   "name": "152 carries: live target | May I push main to origin? | U-1: approval \"yes\" — action push main to origin (answer to \"May I push main to origin?\") · targets main @ 1a2b3c4 (approval unverified now) · once · ",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -5598,10 +5598,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"approval unverified now\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },

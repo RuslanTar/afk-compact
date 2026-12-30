@@ -1011,15 +1011,15 @@ sub _long_fits {
 }
 
 # `log` => \@answers: each message the user typed in this session and each answer in a dialog, in order,
-# {n, ts, text, ctx (the text before it, or the dialog's question), how, note}; the last $LOG_MAX of them.
+# {n, ts, text, ctx (the text before it, or the dialog's question), how, note, descs (of the picked options)}; the last $LOG_MAX of them.
 our $AT = 0;
 our $LOG_MAX = 400;
 my $LOG_CTX = 16 * 1024;
 sub _log {
-    my ($log, $j, $text, $ctx, $how, $note) = @_;
+    my ($log, $j, $text, $ctx, $how, $note, $descs) = @_;
     $AT++;
     return unless $log;
-    push @$log, { n => $AT, ts => _row_epoch($j), text => $text, ctx => length($ctx) > $LOG_CTX ? substr($ctx, -$LOG_CTX) : $ctx, how => $how, note => $note };
+    push @$log, { n => $AT, ts => _row_epoch($j), text => $text, ctx => length($ctx) > $LOG_CTX ? substr($ctx, -$LOG_CTX) : $ctx, how => $how, note => $note, descs => $descs || [] };
     shift @$log if @$log > $LOG_MAX;
 }
 
@@ -1188,7 +1188,7 @@ sub quotes_found {
             my @ans = _dialog_answers($j, \%asked, ($why ? \@pa : undef));
             _why_near(\@q, \@found, \@near, 'pasted', $_->{text}, '', 1) for @pa;
             for my $d (@ans) {
-                _log($o{log}, $j, $d->{text}, $d->{ctx} // '', ($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? 'label' : 'dialog', $d->{note});
+                _log($o{log}, $j, $d->{text}, $d->{ctx} // '', ($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? 'label' : 'dialog', $d->{note}, $d->{descs});
                 my $ft = _fold($d->{text});
                 my $fw = _whole($d->{text});
                 for my $i (0 .. $#q) {

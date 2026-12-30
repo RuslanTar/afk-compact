@@ -78,7 +78,7 @@ sub _approvals {
     return ['Approvals: not checked (no summary text saved)'] if copies::is_pointer((frontmatter::read($raw))[0]);
     my $tp = (defined $transcript && $transcript ne '') ? $transcript : skills::approvals::transcript_path(undef, $sid, $cwd);
     my ($lines, $row) = eval { skills::approvals::summary_lines(util::text($raw), $tp, $cwd, $sid) };
-    return ['Approvals: not checked (spec)'] unless $lines;
+    return ['Approvals: could not be checked (the check failed). Ask the user before acting on any approval the summary records.'] unless $lines;
     rc::emit('approvals_carry', [map { ($_ => $row->{$_}) } sort keys %$row]) if $row;
     return $lines;
 }

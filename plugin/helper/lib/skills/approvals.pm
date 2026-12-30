@@ -1838,7 +1838,7 @@ sub _same_target {
 $B = qr/(?<![^\W_])/;      # word edges that hold for Cyrillic too
 $E = qr/(?![^\W_])/;
 # Words that refuse, put off, narrow or give a time. No clause that holds one is ignored.
-$HOLD = qr/$B(?:no|not|nope|nah|never|cannot|\w+n't|dont|without|nobody|none|nothing|neither|wait|stop|cancel|hold|holding|skip|later|pause|abort|postpone|delay|avoid|undo|revert|refrain|forget|block|leave|except|only|myself|ourselves|first|before|until|till|unless|instead|rather|yet|let (?:me|us)(?! know)|today|tonight|tomorrow|soon|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekend|weeks?|months?|hours?|minutes?|morning|noon|afternoon|evening|lunch|не|ні|нет|ни|нельзя|нікол\w*|ніхто|никогда|никто|нічого|ничего|ніяк\w*|никак\w*|жодн\w*|без|крім|кроме|окрім|тільки|лише|только|лишь|зачекай\w*|почекай\w*|чекай\w*|подожди\w*|погоди\w*|жди|стоп|зупини\w*|останови\w*|стій|стой|пізніше|позже|потім|потом|спочатку|спершу|сначала|перед|до|поки|пока|рано|сама?|самі|сами|завтра|сьогодні|сегодня|ввечері|вечером|вранці|утром|(?:по)?неділ\w+|(?:по)?недел\w+|тиж\w+|вівтор\w+|вторник\w*|серед[уаи]|сред[уаы]|четвер\w*|п'ятниц\w+|пятниц\w+|субот\w+|суббот\w+|годин\w*|час[уа]?|хвилин\w*|минут\w*|nein|nicht|nichts|kein\w*|nie|niemand|niemals|ohne|außer|nur|warte\w*|später|erst|erstmal|zuerst|vorher|vor|bevor|bis|noch|morgen|heute|abend\w*|stopp?|halt|lass\w*|selbst|selber|\w+tags?|woche\w*|stunden?|minuten?)$E/i;
+$HOLD = qr/$B(?:no|not|nope|nah|never|cannot|\w+n't|dont|without|nobody|none|nothing|neither|wait|stop|cancel|hold|holding|skip|later|pause|abort|postpone|delay|avoid|undo|revert|refrain|forget|block|leave|except|only|myself|ourselves|first|before|until|till|unless|instead|rather|yet|let (?:me|us)(?! know)|today|tonight|tomorrow|soon|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekend|weeks?|months?|hours?|minutes?|morning|noon|afternoon|evening|lunch|не|ні|нет|ни|нельзя|нікол\w*|ніхто|никогда|никто|нічого|ничего|ніяк\w*|никак\w*|жодн\w*|без|крім|кроме|окрім|тільки|лише|только|лишь|зачекай\w*|почекай\w*|чекай\w*|подожди\w*|погоди\w*|жди|стоп|зупини\w*|останови\w*|стій|стой|пізніше|позже|потім|потом|спочатку|спершу|сначала|перед|до|поки|пока|рано|сама?|самі|сами|завтра|сьогодні|сегодня|ввечері|вечером|вранці|утром|(?:по)?неділ\w+|(?:по)?недел\w+|тиж\w+|вівтор\w+|вторник\w*|серед[уаи]|сред[уаы]|четвер\w*|п'ятниц\w+|пятниц\w+|субот\w+|суббот\w+|годин\w*|час[уа]?|хвилин\w*|минут\w*|nein|nicht|nichts|kein\w*|nie|niemand|niemals|ohne|außer|nur|warte\w*|später|erst|erstmal|zuerst|vorher|vor|bevor|bis|noch|morgen|heute|abend\w*|stopp?|halt|lass\w*|selbst|selber|\w+tags?|woche\w*|stunden?|minuten?|hang on|(?:one|a) (?:sec|second|moment|min)|пауз\w*)$E/i;
 # Phrases with such a word that refuse nothing.
 my $CALM = qr/$B(?:(?:i )?(?:don't|do not) (?:care|mind)(?: about)?|no (?:problem|worries|rush|objections?)|не против|не проти|kein problem)$E/i;
 my $CALMED = qr/(?:(?:with |about |to )?(?:it|that|this|the (?:rest|docs?|readme|wording|name|scope))|(?:from|on) my side|from me|at all|here)/i;
@@ -2235,6 +2235,7 @@ sub _asking {
     return () unless defined $i;
     my $raw = $s[$i];
     my $x = _english($s[$i]) =~ s/[.!?\x{ff1f}\s]+\z//r;
+    $x =~ s/(?<=\w),? (?=(?:without|no|not) )$NOACT\z//i;
     my $will = 0;
     if ($x =~ $TAGQ) {
         return () unless $i;
@@ -2411,7 +2412,7 @@ sub _heard {
     my $any = { acts => {}, to => [], src => [], ids => [], tag => {} };
     my @s = _around($quote, $msg, $num) or return;
     my ($asked, $ahow) = _item_of($text, $how, \@s);
-    return if _risky($asked, join "\n", map { $_->[1] } @s);
+    return unless _risky($asked, join("\n", map { $_->[1] } @s), $cwd);
     my $w = _read([ map { _english($_->[1] =~ s/ ?\(recommended\)\z//ir) } @s ], $any, $cwd, $is, 0, 0) or return;
     my ($r, $own, $theirs, $from, $raw) = (undef, [ @{ $w->{cond} } ], [], $asked);
     if (@{ $w->{req} }) {
@@ -2428,7 +2429,7 @@ sub _heard {
         return if @{ $a->{req} } != 1 || grep { !/\A(?:$OPEN )*(?:$STATUS|$CHECKED|$COUNTED|$CALM)\z/ } @{ $a->{beside} || [] };
         ($r, $theirs) = ($a->{req}[0], [ @{ $a->{cond} } ]);
     }
-    return ($r, $own, $theirs, $from, $is, $raw);
+    return ($r, $own, $theirs, $from, $is, $raw, $asked);
 }
 
 # _heard_act(record, cwd, words, text answered, how, message, item number, descriptions) -> the one ordinary push or
@@ -2448,14 +2449,14 @@ sub _heard_act {
     my $key = join "\0", map { $_ // '' } $cwd, $quote, $text, $how, $msg, $num, @{ $desc || [] };
     my $h = $HEARD{$key} //= [ _heard($cwd, $quote, $text, $how, $msg, $num) ];
     return undef unless @$h;
-    my ($r, $own, $theirs, $src, $is, $raw) = @$h;
+    my ($r, $own, $theirs, $src, $is, $raw, $ctx) = @$h;
     my @own = @$own;
     my @theirs = @$theirs;
     my ($do, @more) = keys %{ $r->{acts} };
     return undef if @more || $do !~ /\A(?:push|merge)\z/ || @{ $r->{to} } != 1 || $r->{all} || @{ $r->{tags} } || !defined $r->{text};
     my ($to, @ids) = ($r->{to}[0], @{ $r->{ids} });
     return undef if $do eq 'merge' && !@ids == !@{ $r->{src} };
-    my $l = _line_of($e, $do, $r, $cwd, $is, [ @own, @theirs ], $raw) or return undef;
+    my $l = _line_of($e, $do, $r, $cwd, $is, [ @own, @theirs ], $raw, $ctx) or return undef;
     # Of several merge requests the record's own.
     if (@{ $l->{mr} }) { my %m = map { $_ => 1 } @{ $l->{mr} }; @ids = grep { $m{$_} } @ids }
     my %h = (map({ $_ => $e->{$_} } qw(n id quote scope state used standing)), record => $e, words => 1,
@@ -2500,35 +2501,37 @@ sub _as_written {
 # question's own condition, or asks, or is printed word for word as the summary's note. Nothing is dropped.
 my $SHAS = qr/[0-9a-f]{7,40}(?:\x{2026}|\.\.\.)?/;
 # When the state was read; that it was not; how far ahead it is; a push that forces nothing.
-my $SINCE = qr/(?:(?:at|from|since|in|as of|by) )?(?:the )?(?:session|conversation)(?:[- ]| )start(?:'s)?(?: (?:git )?(?:status|snapshot))?|(?:when|as) (?:asked|answered)|at the time of the (?:question|answer)/i;
-my $UNSEEN = qr/(?:(?:its |the )?(?:local )?(?:tip|head|commit|state) )?(?:not (?:yet )?(?:seen|checked|looked (?:at|up)|read|verified)|unverified|unchecked)(?: now| yet)?(?: (?:whether|if) (?:(?:it|this) is )?(?:ahead|behind|up to date|current)(?: of $RM)?)?/i;
+my $SINCE = qr/(?:(?:at|from|since|in|as of|by) )?(?:the )?(?:session|conversation)(?:[- ]| )start(?:'s)?(?: (?:git )?(?:status|snapshot))?|(?:when|as) (?:asked|answered)|at (?:the )?(?:time of (?:the )?)?(?:question|answer|approval)(?: time)?/i;
+my $UNSEEN = qr/(?:(?:its |the )?(?:local )?(?:tip|head|commit|state) )?(?:not (?:yet )?(?:seen|checked|looked (?:at|up)|read|verified|recorded|noted|known)|unverified|unchecked)(?: now| yet)?(?: (?:whether|if) (?:(?:it|this) is )?(?:ahead|behind|up to date|current)(?: of $RM)?)?/i;
 my $AHEAD = qr/[0-9]+ (?:(?:new )?commits? )?ahead(?: of (?:$RM\/)?$NAME)?(?::? $SHAS(?:(?:,| and|, and) $SHAS)*)?/i;
 # "does not cover force-push", "covers no force-push": a whole clause that only leaves a force-push out.
 my $NOTFORCED = qr/(?:(?:and|but) )?(?:(?:it|this|that|(?:the|this) approval) )?(?:(?:(?:(?:does|do|did|is|are) not|(?:does|do|did|is|are)n['\x{2019}]?t) (?:(?:meant )?to )?(?:cover|include|allow|approve|permit)|not (?:cover|includ|allow|approv|permitt)ing|exclud(?:es|ing))(?: an?| any| the)?|(?:covers?|includes?|allows?|approves?|permits?|covering|including|allowing) no) force[- ]?push(?:es|ing)?/i;
-my $GENTLE = qr/$NOFORCE|$NOTFORCED|(?:a )?(?:normal|plain|ordinary|regular) push(?: only)?|(?:an? )?force[- ]push(?:es|ing)? (?:(?:is|are) not|(?:is|are)n['\x{2019}]t|not) (?:covered|approved|allowed|included|permitted)|(?:an? )?force[- ]?push(?:es|ing)? (?:is |are )?excluded|(?:as )?(?:a )?fast-forward(?: only| push)?/i;
+my $GENTLE = qr/$NOFORCE|$NOTFORCED|(?:a )?(?:normal|plain|ordinary|regular|non-?force(?:d)?) push(?: only)?|non-?forced?|(?:an? )?force[- ]push(?:es|ing)? (?:(?:is|are) not|(?:is|are)n['\x{2019}]t|not) (?:covered|approved|allowed|included|permitted)|(?:an? )?force[- ]?push(?:es|ing)? (?:is |are )?excluded|(?:as )?(?:a )?fast-forward(?: only| push)?/i;
 my $ITEM = qr/(?:(?:the |its |local |current |branch )*(?:tip|head) )?(?:(?:is |was )?(?:$SHAS|in) )?(?:$SINCE)|(?:(?:the |its |local |current )*(?:tip|head) )?$SHAS|$UNSEEN|$AHEAD|$GENTLE/i;
 my $PAREN = qr/ ?\((?:$ITEM)(?:[,;] (?:$ITEM))*\)/;
-my $AT_STATE = qr/ (?:tip|head) (?:is |was )?$SHAS(?: $SINCE)?|(?: (?:is|was))? ?\@ ?(?:$UNSEEN|(?:(?:the |its |local |current )*(?:tip |head )?$SHAS|(?:the |its |local |current )*(?:tip|head))(?: $SINCE)?)/i;
+my $AT_STATE = qr/ at $SHAS(?: $SINCE)?| (?:tip|head) (?:is |was )?$SHAS(?: $SINCE)?|(?: (?:is|was))? ?\@ ?(?:$UNSEEN|(?:(?:the |its |local |current )*(?:tip |head )?$SHAS|(?:the |its |local |current )*(?:tip|head))(?: $SINCE)?)/i;
 # "as step 3 of the plan".
 my $PLAN = qr/(?:(?:the|this|its|my|our) )?(?:plan|list|order|work|page work|sequence|U-[0-9]+)/i;
 my $AS_STEP = qr/(?:as (?:in )?)?(?:the |a )?(?:(?:last|first|final|next) )?step(?: [0-9]+)?(?: (?:of|in|from|per) $PLAN)?/i;
 # An order that points to a step by its number or the plan's id: printed, with the step to do before it.
 my $ORDER = qr/(?:to be (?:pushed|merged),? )?(?:(?:it )?(?:comes|follows|goes|runs) )?(?:(?:after|once|when|following|behind) )?(?:the )?(?:[\w.-]+ ){0,3}step(?: [0-9]+)?(?: (?:is|has) (?:done|finished))?(?: (?:of|in|per|from|under)(?: the order of)? $PLAN)*/i;
+# Harmless too: a limit to the act itself, and this repository. Printed: another act that is ruled out ("no tag"),
+# and a place at the end.
+my $NARROW = qr/(?:(?:and|but) )?(?:only(?: (?:this|that|it))?|nothing (?:else|more)|no (?:other|further|more) (?:branch(?:es)?|commits?|remotes?))|(?:(?:in|of|to|from) )?this (?:repo(?:sitory)?|worktree|checkout|clone)|(?:the )?remote/i;
+my $BARRED = qr/(?:(?:and|but) )?(?:no|not|without)(?: an?| any| the)? (?:tags?|tagging|releas(?:es?|ing)|deploy(?:s|ing|ment)?|publish(?:ing)?)(?: (?:or|and)(?: no| an?| any)? (?:tags?|tagging|releas(?:es?|ing)|deploy(?:s|ing|ment)?|publish(?:ing)?))?/i;
+my $LASTLY = qr/at the (?:very )?end|after (?:this|that) step/i;
 # Words that hold an act back or say that it ran, as a report tells them; $HOLD has the user's own.
 my $HELD = qr/$B(?:paus\w+|stopp\w+|postpon\w+|delay\w*|block\w*|held|pending|wait\w*|cancel\w*|object\w*|needs?|requires?|again|afterwards|chang\w+ (?:his|her|their|its|the|my|our) minds?|t[ao]k(?:es?|en|ing)|took (?:it )?back|back out|used|pushed|merged|spent|consumed|executed|completed|finished|done|already|went out|not valid|dry[- ]runs?|simulat\w+|rehears\w+|pretend\w*|поче\w+|зачека\w+|подожд\w+|warte\w*)$E|~~/i;
 
 # _line_of(record, act, request, cwd, is, [conditions], the sentence that asks) -> {mr => [ids it names],
 # notes => [[text, order]...], seen => commit}, or undef when the record asks.
 sub _line_of {
-    my ($e, $do, $r, $cwd, $is, $conds, $raw) = @_;
+    my ($e, $do, $r, $cwd, $is, $conds, $raw, $ctx) = @_;
     return undef if !defined $e->{rest} || length $e->{rest} > 2000;
     my $to = $r->{to}[0];
-    my $f = $LINE{ join "\0", $e->{pre} // '', $e->{rest} } //= _fields($e);
+    my $f = $LINE{ join "\0", $e->{pre} // '', $e->{rest}, $ctx // '' } //= _fields($e, $ctx);
     # The question the record quotes is the one found, whole or a part of it.
-    if (@{ $f->{asked} }) {
-        my $q = _same_words($raw // '');
-        return undef if $q eq '' || grep { my $x = _same_words($_); $x ne '' && index($q, $x) < 0 && index($x, $q) < 0 } @{ $f->{asked} };
-    }
+    return undef unless _asked_so($f->{asked}, $raw, $ctx);
     my $all = join(' · ', $f->{action}, $f->{targets}, @{ $f->{more} }) =~ s/\((?:fix(?:es)?|closes?|refs?|see) #[0-9]+\)//gir;
     my %rem = map { lc $_ => 1 } @{ $r->{rem} } ? @{ $r->{rem} } : 'origin';
     my %b = map { $_ => 1 } $to, @{ $r->{src} };
@@ -2543,6 +2546,9 @@ sub _line_of {
     # The act: the shortest beginning of the action that parses to it.
     my $x = $f->{action};
     my $own = $x;
+    $x =~ s/\A(push|merg)(?:ing|e? of)(?= )/lc $1 eq 'merg' ? 'merge' : 'push'/ie;
+    $x =~ s/\A((?:git )?push|merge) only(?= )/$1/i;
+    $x =~ s/\Apush (?:the|this) (?:current|checked-out) branch(?: \((?=\Q$to\E\))|, )(\Q$to\E)\)?/push $1/i;
     $x = _english($x) if $x =~ /[^\x00-\x7f]/ && $x =~ /[^\W_a-zA-Z0-9]/;
     my $rest = _act_at($x, $do, $to, $cwd, $is);
     my $names = join '|', map { quotemeta } sort { length $b <=> length $a } keys %b, (map { ("$_/$to", $_) } keys %rem), map { ("MR !$_", "PR !$_", "!$_", "#$_") } keys %i;
@@ -2555,10 +2561,15 @@ sub _line_of {
         $rest = '';
     }
     elsif ($do eq 'push') { 1 while $rest =~ s/\A(?:$AT_STATE|$PAREN| branch\b| (?:to|on|at|\x{2192}|->) (?:the )?(?:remote |branch )*(?:$names)(?![\w\/-]|\.\w))//i }
-    $rest =~ s/\A(?:$AT_STATE|$PAREN)+//;
+    1 while $rest =~ s/\A(?:$AT_STATE|$PAREN| only| (?:with|as|by) $GENTLE| to the remote| (?:of|in|from) (?:this|the) (?:(?:main|current|same) )?(?:repo(?:sitory)?|worktree|checkout|clone))(?= |[,;:.]|\z)//i;
     # What is tied to the act by a small word is another object, place or way.
-    $rest =~ s/\A in (?:this|the) (?:[\w-]+ )?repo(?:sitory)?(?= |[,;:.]|\z)//i if $rest !~ /\A in the ([\w-]+) repo/i || ' ' . lc($1) . ' ' =~ /\A${\ $repo->{word}} \z/ || lc $1 eq lc($repo->{name} // '');
-    if ($rest =~ /\A ?(?:to|of|from|into|onto|on|in|over|at|via|through|for|by|under|against|instead)\b/i) { return undef }
+    $rest =~ s/\A in (?:this|the) (?:[\w-]+ )?repo(?:sitory)?(?= |[,;:.]|\z)//i if $rest !~ /\A in the ([\w-]+) repo/i || (' ' . lc($1) . ' ') =~ /\A${\ $repo->{word}} \z/ || lc $1 eq lc($repo->{name} // '');
+    if ($rest !~ /\A $LASTLY(?=[ ,;:.)]|\z)/) {
+        return undef if $rest =~ /\A ?(?:to|of|from|into|onto|on|in|over|at|via|through|for|by|under|against|instead)\b/i;
+        # So is another word right behind the branch ("push main notes"), but for one that tells of the act.
+        return undef if $rest =~ /\A ([^\W_][\w-]*)/ && $1 !~ /\A(?:as|per|incl|including|containing|with|without|using|after|once|when|if|now|please|right|immediately|directly|then|and|plus|only|no|not)\z/i;
+        return undef if $rest =~ /\A [^,;:.(\x{2014}]* (?:to|onto|into) /i;
+    }
     if ($rest =~ /\A(?:,| and| &| \+| plus|, and)\s*([\w.\/-]+)(.*)\z/is) {
         my ($w, $after) = ($1, $2);
         return undef if $rest !~ /\A,\s/ && $w !~ /\A(?:then|report|tell|watch|pull|update|continue|check|let|go|start|show|write|note)\z/i;
@@ -2569,11 +2580,11 @@ sub _line_of {
     my $take = sub {
         my ($t, $at) = @_;
         for my $c (_parts($t)) {
-            next if $c =~ $same;
+            next if $c =~ $same || $c =~ /\A(?:(?:to|on) )?(?:(?:the )?remote )?(?:$names)\z/i;
             my $k = _part($c, $conds) // return 0;
             # A note that names the branch again, or a repository, tells of another place.
-            return 0 if $k == 1 && $c =~ /(?<![\w\/-])(?:$names)(?![\w\/-])|\brepo(?:sitory|s)?\b|\@|\bapprov|\b(?:permission|consent)\b/i;
-            return 0 if $k == 1 && $at && $c =~ /\A(?:to|of|from|into|onto|on|in|over|at|via|through|for|by|and)\b/i;
+            return 0 if $k == 1 && $c =~ /(?<![\w\/-])(?:$names)(?![\w\/-])|\brepo(?:sitory|s)?\b|\@/i;
+            return 0 if $k == 1 && $at && $c =~ /\A(?:to|of|from|into|onto|on|in|over|at|via|through|for|by|and)\b/i && $c !~ /\A$LASTLY\z/;
             push @notes, [ $c, $k - 1 ] if $k;
         }
         return 1;
@@ -2608,12 +2619,16 @@ sub _line_of {
 # _fields(record) -> its line in parts: {asked => [questions it quotes], action, targets, more => [every
 # other text: before the id, behind the state, any other field]}.
 sub _fields {
-    my ($e) = @_;
+    my ($e, $ctx) = @_;
     my $t = $e->{rest} =~ s/\s+/ /gr;
     my @asked;
-    my $intro = qr/(?:\b(?:in|the|my|your|as|an?|to|this|text|question|answer(?:ing|ed|s)?|repl(?:y|ied|ying)|response|asked|quoting|for)\b[ :]*)+/i;
-    $t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?(?:$intro)?"([^\n]*?\?)"(?=[ )\x{b7}\x{2014},.;:]|\z)\)?/push @asked, $1; ' '/ge;
-    $t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?$intro"([^"]*)"\)?/push @asked, $1; ' '/ge;
+    my $said = ' ' . _same_words($ctx);
+    my $intro = qr/(?:\b(?:in|the|my|your|U-[0-9]+['\x{2019}]s|as|an?|to|this|text|question|answer(?:ing|ed|s)?|repl(?:y|ied|ying)|response|asked|quoting|for)\b[ :]*)+/i;
+    $t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?(?:$intro)?"([^\n]*?\?)"(?=[ )\x{b7}\x{2014},.;:]|\z)\)?/ my ($all, $q) = ($&, $1); $q !~ m{"} || index($said, ' ' . _same_words($q)) >= 0 ? (push(@asked, $q), ' ')[1] : $all /ge;
+    # A question ends at its own closing quote mark: one with quote marks inside must stand in the text answered.
+    $t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?(?:$intro)?"([^"\n]*\?)"(?=[ )\x{b7}\x{2014},.;:]|\z)\)?/push @asked, $1; ' '/ge;
+    # Other quoted words are the text answered, or a part to be read.
+    $t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?($intro)"([^"]*)"\)?/ my ($all, $i, $q) = ($&, $1, $2); $i =~ m{answer|question|asked}i || index($said, ' ' . _same_words($q)) >= 0 ? (push(@asked, $q), ' ')[1] : $all /ge;
     $t =~ s/[`*]//g;
     $t =~ s/ [-\x{2013}\x{2014}] / \x{2014} /g;
     my @more = ($e->{pre} // '') =~ /\w|~~/ ? $e->{pre} =~ s/[\s:]+\z//r : ();
@@ -2625,7 +2640,10 @@ sub _fields {
     $act = shift @f // '';
     for my $p (@f) {
         if ($p =~ s/\Atargets?:? //i) { if ($tgt eq '') { $tgt = $p } else { push @more, $p } }
-        elsif ($p =~ /\A(?:once|standing(?: ?\([^)]*\))?|given [0-9a-f]{8} .*)\z/) { }
+        elsif ($p =~ /\A(?:once|standing)\z/) { }
+        # The limit of a standing approval, and what stands behind the time it was given.
+        elsif ($p =~ /\Astanding ?\((.*)\)\z/) { push @more, $1 }
+        elsif ($p =~ /\Agiven [0-9a-f]{8}(?: [0-9]{4}-[0-9]{2}-[0-9]{2}(?:[ T][0-9:]+\S*)?)?(.*)\z/) { push @more, $1 }
         else { push @more, $p }
     }
     # The state may close any part.
@@ -2641,7 +2659,24 @@ sub _fields {
 }
 
 # _same_words(text) -> its words in lower case, to compare two questions.
-sub _same_words { return join ' ', map { lc } (transcript::_chars($_[0] // '') =~ s/['\x{2019}]//gr) =~ /(\w+)/g }
+# "May you push" and "Shall I push" are one question.
+sub _same_words {
+    return join ' ', map { /\A(?:i|you|we)\z/ ? 'i' : /\A(?:may|shall|should|can|could)\z/ ? 'shall' : $_ } map { lc } (transcript::_chars($_[0] // '') =~ s/['\x{2019}]//gr) =~ /(\w+)/g;
+}
+
+# _asked_so([questions a record quotes], the sentence that asks, the text answered) -> 1 when each is that sentence, a
+# part of it, or that sentence with what stands around it there.
+sub _asked_so {
+    my ($asked, $raw, $ctx) = @_;
+    return 1 unless @$asked;
+    my ($q, $all) = map { ' ' . _same_words($_) } $raw, $ctx;
+    return 0 if $q eq ' ';
+    for my $x (map { ' ' . _same_words($_) } @$asked) {
+        next if $x eq ' ' || index($q, $x) >= 0;
+        return 0 unless index($x, $q) >= 0 && index($all, $x) >= 0;
+    }
+    return 1;
+}
 
 # _act_at(text, act, branch, cwd, is) -> what follows the shortest beginning of the text that is that act to
 # that branch, else undef.
@@ -2676,16 +2711,20 @@ sub _parts {
 # 2 for an order of steps, undef when it asks.
 sub _part {
     my ($t, $conds) = @_;
-    return 0 if $t =~ /\A(?:$ITEM|$AS_STEP|once|now|please)\z/i;
+    return 1 if $t =~ /\A(?:(?:not |un)verified|$BARRED|$LASTLY)\z/i;
+    return 0 if $t =~ /\A(?:$ITEM|$AS_STEP|$NARROW|once|now|please)\z/i;
+    # "docs only": what the page or commit is about.
+    return 1 if $t =~ /\A([\w-]+) only\z/i && $1 !~ /$WIDER|$HOLD|$HELD/;
     my $w = sub { my %w; $w{ transcript::stem($_) } = 1 for grep { !/\A(?:after|once|when|whenever|if|as|soon|the|a|an|its|it|is|are|has|have|been|and|in|on|of|to|that|this)\z/i } $_[0] =~ /([\w.]*\w)/g; \%w };
-    for my $c (@$conds) {
+    # The question's own condition, told as one: "finished" alone reports a state.
+    for my $c ($t =~ /\A$CONN/i ? @$conds : ()) {
         my ($h, $have) = ($w->($t), $w->($c));
         return 0 if %$h && !grep { !$have->{$_} } keys %$h;
     }
     # "as step 3 of the plan when CI is green": the rest speaks for itself.
     if ($t =~ s/\A$AS_STEP(?= )//i) { return _part($t =~ s/\A //r, $conds) }
     return 2 if $t =~ /\A$ORDER\z/ && $t =~ /step [0-9]|U-[0-9]/i && $t !~ /$WIDER|$HOLD|$B(?:used|spent)$E/i;
-    return undef if $t =~ /$WIDER|$HOLD|$HELD|$B$CONN|$B(?:push|merg|ship|publish|tag)\w*$E/i || $t =~ /\b[UA]-[0-9]/;
+    return undef if $t =~ /$WIDER|$HOLD|$HELD|$B$CONN|$B(?:push|merg|ship|publish|tag)\w*$E|$B(?:all|every|any) (?:the |other )?(?:branch|remote|repo)\w*$E/i || $t =~ /\b[UA]-[0-9]/;
     return 1;
 }
 
@@ -2701,13 +2740,13 @@ sub _only {
 # _outside(record, conditions, reading of _ordinary, cwd) -> the notes of the text beside a plain record's own fields (before its id, behind
 # its state), as _line_of has them; undef when that text asks.
 sub _outside {
-    my ($e, $conds, $o, $cwd) = @_;
+    my ($e, $conds, $o, $cwd, $raw, $ctx) = @_;
     $cwd //= skills::util::cwd();
     return undef if length($e->{rest} // '') > 2000;
     my @b = (@{ $o->{to} }, @{ $o->{src} });
     my $same = _only($o->{acts}{merge} ? 'merge' : 'push', join '|', map { quotemeta } sort { length $b <=> length $a } @b, $o->{remote}, (map { "$o->{remote}/$_" } @b), map { ("MR !$_", "PR !$_", "!$_", "#$_") } @{ $o->{ids} });
-    my $f = _fields($e);
-    my ($act) = grep { /\w/ } $f->{action};
+    my $f = _fields($e, $ctx);
+    return undef unless _asked_so($f->{asked}, $raw, $ctx);
     my @m = grep { ($e->{action} // '') !~ /\Q$_\E/ && ($e->{targets_text} // '') !~ /\Q$_\E/ } @{ $f->{more} };
     # Beside its fields too the record names no other remote, branch or merge request.
     my $all = join(' \x{b7} ', @m) =~ s/\((?:fix(?:es)?|closes?|refs?|see) #[0-9]+\)//gir;
@@ -2727,20 +2766,35 @@ sub _outside {
     return $sum > 200 ? undef : \@notes;
 }
 
-# A question or an answer that itself tells of a deploy, production or a way around a rule.
+# A deploy, production or a way around a rule, told in a question or an answer.
 my $RISKY = qr/$B(?:deploy\w*|production|prod|bypass\w*|overrid\w+|roll(?:s|ing)?[- ]?out\w*|деплой\w*|прод(?:акшн\w*|у|і|е)?)$E|--no-verify|$B(?:drop|overwrit|rewrit|delet|remov)\w* .*\b(?:commits?|history|remote)\b/i;
+# _risky(text answered, the user's words, cwd) -> undef when the push or merge itself does such a thing, so that it asks:
+# told by the user, by the sentence that asks, or by one that names a push, a merge or a branch or has it, this or that
+# as its subject. Else [sentences beside the question that tell of one]: the block prints them. A clause that
+# refuses it ("nothing goes to production") tells of none.
 sub _risky {
-    my ($text, $words) = @_;
-    my $no = sub { my $x = _english($_[0]); $x =~ s/$B$NOACT//g; $x =~ s/$B(?:no|not a|without a?) ?deploy\w*//gi; $x };
-    return 1 if $no->($words // '') =~ $RISKY;
+    my ($text, $words, $cwd) = @_;
+    my $tells = sub {
+        my $x = _english($_[0]) =~ s/$B$NOACT//gr;
+        for my $c (split /[,;:()]| (?:and|but|so|then|und|і|та|и) | [\x{2013}\x{2014}-] /, $x) {
+            next unless $c =~ $RISKY;
+            return 1 unless substr($c, 0, $-[0]) =~ /$B(?:no|not|nothing|never|nobody|none|without|kein\w*|nicht|ohne|не|нічого|ничего|без)$E(?! (?:only|just)\b)|n't\b/i;
+        }
+        return 0;
+    };
+    return undef if $tells->($words // '');
     my @s = map { $_->[1] } _sentences(_unquoted($text // ''));
     my ($at) = grep { $s[$_] =~ /[?\x{ff1f}]/ } reverse 0 .. $#s;
+    my @also;
     for my $i (0 .. $#s) {
-        next if length $s[$i] > $LONG;
-        my $x = $no->($s[$i]);
-        return 1 if $x =~ $RISKY && ((defined $at && $i >= $at - 1) || $x =~ /$B(?:push|merge)\w*$E/i);
+        next if length $s[$i] > $LONG || !$tells->($s[$i]);
+        my $x = _english($s[$i]);
+        # "OK?" asks for the sentence before it.
+        return undef if defined $at && ($i == $at || $i == $at - 1 && _english($s[$at]) =~ s/[.!?\x{ff1f}\s]+\z//r =~ $TAGQ);
+        return undef if $x =~ /$B(?:push|merg)\w*$E|\A(?:(?:and|but|so|then|note|also)[,:]? )*(?:it|this|that)$E/i || grep { !/\Aprod/i } keys %{ _names($x, $cwd)->{branch} || {} };
+        push @also, $s[$i] =~ s/\s+/ /gr if defined $at && $i >= $at - 1;
     }
-    return 0;
+    return length(join '', @also) > 200 ? undef : \@also;
 }
 
 # _unquoted(text) -> the text without what it only quotes: lines behind ">", a code fence, and a question told of
@@ -2760,23 +2814,25 @@ sub _unquoted {
 # record's words, the newest first; the first that grants the act is the yes. It must be unused: no
 # other record of that act is marked used since. And it must be the user's last word on the act (_stands).
 sub _settle {
-    my ($e, $log, $es, $cwd) = @_;
+    my ($e, $log, $es, $cwd, $spent) = @_;
     my $c = $e->{heard} ? undef : classes($e, $cwd);
     my $try = sub {
         my @a = @_;
-        return _heard_act($e, $cwd, @a) if $e->{heard};
-        return undef if _risky($a[1], $a[3]);
-        return { %$e, conds => $e->{open} } if _grants($e, $c->{ord}, $cwd, @a);
-        return _conditional($e, $cwd, @a);
+        my @s = _around(@a[0, 3, 4]) or return undef;
+        my ($asked) = _item_of(@a[1, 2], \@s);
+        my $also = _risky($asked, join("\n", map { $_->[1] } @s), $cwd) or return undef;
+        my $h = $e->{heard} ? _heard_act($e, $cwd, @a) : _grants($e, $c->{ord}, $cwd, @a) ? { %$e, conds => $e->{open} } : _conditional($e, $cwd, @a);
+        return $h ? { %$h, also => $also } : undef;
     };
-    my ($h, $n);
+    my ($h, $n, @a);
     for my $hit (@{ $e->{hits} || [] }) {
-        ($n, my @a) = @$hit;
+        ($n, @a) = @$hit;
         $h = $try->(@a) and last;
     }
     return undef unless $h;
     if (!$h->{record}) {
-        my $m = _outside($e, $h->{conds}, $c->{ord}, $cwd) or return undef;
+        my ($text, $how) = _item_of(@a[1, 2], [ _around(@a[0, 3, 4]) ]);
+        my $m = _outside($e, $h->{conds}, $c->{ord}, $cwd, (_asking($text, $how))[2], $text) or return undef;
         $h->{notes} = $m;
     }
     my $o = $h->{record} ? _ordinary($h, $cwd // skills::util::cwd(), sub { 0 }) : $c->{ord};
@@ -2784,22 +2840,32 @@ sub _settle {
     my %act = (do => $do, to => { map { $_ => 1 } @{ $o->{to} } }, ids => { map { $_ => 1 } @{ $o->{ids} } });
     my ($yes) = grep { $_->{n} == $n } @$log;
     if (!$e->{standing} && !$e->{used}) {
-        for my $u (grep { $_->{used} && $_ != $e && $_->{id} ne $e->{id} } @$es) {
-            next unless _tells($u, \%act, $cwd);
+        for my $u ((grep { $_->{used} && $_ != $e && $_->{id} ne $e->{id} } @$es), grep { $_->{id} ne $e->{id} } @{ $spent || [] }) {
+            next unless !$u->{line} && _tells($u, \%act, $cwd) || _spends($u->{rest} // '', \%act, $cwd);
             my $at = _used_at($u);
             if (!defined $at || !$yes || !defined $yes->{ts} || $yes->{ts} < $at + 60) { $e->{asks} = "$u->{id} of the same act is used"; return undef }
         }
     }
     my $last = _stands(\%act, $n, $log, $try, $cwd);
     if (!$last) { $e->{asks} = 'the user wrote or answered something newer about it'; return undef }
-    return ref $last ? { %$last, notes => $h->{notes} } : $h;
+    return { %{ $last->{entry} // $h }, notes => $h->{notes}, later => $last->{later} };
 }
 
 # _used_at(record) -> the time of its used mark, or undef.
 sub _used_at {
     my ($e) = @_;
-    my ($y, $m, $d, $h, $i) = ($e->{rest} // '') =~ /\bused ([0-9]{4})-([0-9]{2})-([0-9]{2})[ T]([0-9]{2}):([0-9]{2})/ or return undef;
+    my ($y, $m, $d, $h, $i) = ($e->{rest} // '') =~ /\b(?:used|done|pushed|merged) ([0-9]{4})-([0-9]{2})-([0-9]{2})[ T]([0-9]{2}):([0-9]{2})/ or return undef;
     return util::parse_iso("$y-$m-${d}T$h:$i:00");
+}
+
+# _spends(text, act, cwd) -> 1 when a used record of another form names the act's verb, or a word for sending, and its
+# branch or one of its merge requests.
+sub _spends {
+    my ($t, $act, $cwd) = @_;
+    return 0 unless $t =~ ($act->{do} eq 'push' ? qr/$B(?:push|updat|send|sent|publish|upload|sync)\w*/i : qr/$B(?:merg|land)\w*/i);
+    return 0 if $act->{do} eq 'push' && $t =~ /$B(?:merg|rebas)\w*/i && $t !~ /$B(?:push)\w*/i;
+    my $n = _names($t, $cwd);
+    return grep({ $act->{ids}{$_} } keys %{ $n->{mr} || {} }) || !%{ $act->{ids} } && grep({ $act->{to}{$_} } keys %{ $n->{branch} || {} }) ? 1 : 0;
 }
 
 # _tells(record, act, cwd) -> 1 when the record's action tells of that act: its verb, and its branch or one of its merge requests,
@@ -2816,42 +2882,96 @@ sub _tells {
     return $n->{branch} || $n->{mr} ? 0 : 1;
 }
 
-# _stands(act, number of the yes, log, try, cwd) -> 1 when nothing the user wrote or answered after the yes is about the
-# act; an entry when a later answer or request approves it again, with the conditions of that one; 0 when
-# one refuses, puts it off, is not clear, or is a "wait" as a whole.
+# _stands(act, number of the yes, log, try, cwd) -> undef when the approval no longer stands, else {entry => that of a
+# later answer or request that approves the act again, with its conditions; later => [sentences the user wrote later
+# about it]}. It ends with a "wait" as a whole; with a refusal as a whole in the first message behind the yes, unless
+# that answers a question about something else; with any answer but a clean yes to a later question about the act, or to
+# one with no object of its own ("Shall I go on?"); with a yes to one that leaves the act or the branch alone; and with a
+# later sentence that names the act, the branch or the approval and holds a word of $HOLD or $HELD or a condition. Any
+# other such sentence is printed, two at the most.
 my $HALT = qr/\A(?:(?:please|ok|okay|no|oh|hey|hm+|uh|well|actually|sorry|just|wait|stop|hold on|стоп|зачекай|подожди)[,.! ]+)*(?:wait|stop|hold(?: on| off| it)?|not yet|cancel(?: it| that)?|abort|pause|стоп|зачекай\w*|почекай\w*|чекай\w*|подожди\w*|погоди\w*|стой|стій|warte\w*|halt|stopp)(?:[, ]+(?:please|a (?:minute|moment|second|bit)|there|now|it|that|all|everything|with (?:it|that|this|everything)|bitte|будь ласка|пожалуйста))*[.!\x{2026}\s]*\z/i;
+# What a refusal may hold beside its own word, and what a question without an object of its own may.
+my $FILL = qr/(?:do|it|that|this|them|please|now|a|sec|second|moment|minute|min|bit|for|so|just|everything|thanks|mind|your|horses|on|off|with|ok|okay|oh|sorry|hey|hm+|be|like|yet|още|ще|еще|ещё|треба|надо|нужно|потрібно|зараз|сейчас|это|це|es|das|bitte|jetzt|danke)/i;
+my $LEADS = qr/(?:is (?:it|that|this)|and|so|now|then|ok|okay|please|shall|should|may|can|could|do|does|will|would|want|like|i|we|you|me|us|to|is|still|fine|just|also|really|alright|right|soll|ich|wir|мені|мне|чи)/i;
+my $LEAVE = qr/$B(?:keep\w*|leav\w+|left|local(?:ly)?|stay\w*|alone|yourself|cancel\w*|instead|untouched)$E/i;
+my $READ_MAX = 2 * 1024 * 1024;
+sub _refusal {
+    my $x = _english($_[0]) =~ s/$CALM|$NOASK/ x /gr;
+    $x =~ s/[^\w\s']+/ /g;
+    return 0 unless $x =~ s/$HOLD/ /g;
+    $x =~ s/$B(?:$FILL)$E/ /g;
+    return $x !~ /\w/ ? 1 : 0;
+}
+
 sub _stands {
     my ($act, $n, $log, $try, $cwd) = @_;
     # The log keeps the last answers only.
-    return 0 if @$log && $log->[0]{n} > $n + 1;
+    return undef if @$log && $log->[0]{n} > $n + 1;
+    my @rows = grep { $_->{n} > $n } @$log;
+    my $size = 0;
+    for (@rows) { $size += length($_->{text}) + length $_->{ctx}; return undef if $size > $READ_MAX }
     my $verb = $act->{do} eq 'push' ? qr/$B(?:push\w*|пуш\w*|запуш\w*)$E/i : qr/$B(?:merg\w*|мерд?ж\w*|змерд?ж\w*)$E/i;
+    my $send = qr/$B(?:send|put|move|bring|upload|sync|land|ship|publish|update|get)$E/i;
+    my $to = join '|', map { quotemeta } keys %{ $act->{to} };
+    # "the main point" is no branch.
+    my $branch = sub { $_[0] =~ s/\b(?:the|an?|our|your|my|this|these|those|its|one|two|three) main (?!(?:branch|is|was|now|and|or|to)\b)(?=[a-z])//gir =~ /(?<![\w\/-])(?:$to)(?![\w\/-]|\.\w)/ };
     my $ours = sub {
-        my ($x) = @_;
-        my $m = _names($x, $cwd);
+        my $m = _names($_[0], $cwd);
         return 0 if $m->{branch} && !grep { $act->{to}{$_} } keys %{ $m->{branch} };
         return 0 if $m->{mr} && %{ $act->{ids} } && !grep { $act->{ids}{$_} } keys %{ $m->{mr} };
         return 1;
     };
-    my $last = 1;
-    for my $r (grep { $_->{n} > $n } @$log) {
-        return 0 if $r->{text} =~ $HALT;
+    my $clean = sub {
+        my $w = _read([ map { _english($_->[1]) } _sentences($_[0]) ], { acts => {}, to => [], src => [], ids => [], tag => {} }, $cwd, sub { 0 }, 0, 0);
+        return $w && $w->{yes} && !@{ $w->{cond} } && !@{ $w->{req} };
+    };
+    my ($entry, @later);
+    my $first = 1;
+    for my $r (@rows) {
+        return undef if $r->{text} =~ $HALT;
         my @s = map { $_->[1] } _sentences(_unquoted($r->{ctx}));
-        # "OK?" asks for the sentence before it.
-        my %ask = map { my $i = $_; map { $_ => 1 } $i, ($i && _english($s[$i]) =~ s/[.!?\x{ff1f}\s]+\z//r =~ $TAGQ ? $i - 1 : ()) } grep { $s[$_] =~ /[?\x{ff1f}]/ } 0 .. $#s;
-        my @ask = grep { length() <= $LONG } map { $s[$_] } sort { $a <=> $b } keys %ask;
+        # "OK?" asks for the sentence before it. A dialog's question may lack its mark.
+        my %ask = map { my $i = $_; map { $_ => 1 } $i, ($i && _english($s[$i]) =~ s/[.!?\x{ff1f}\s]+\z//r =~ $TAGQ ? $i - 1 : ()) } grep { $s[$_] =~ /[?\x{ff1f}]/ || $r->{how} && $_ == $#s } 0 .. $#s;
+        my @ask = map { _english($_) } grep { length() <= $LONG } map { $s[$_] } sort { $a <=> $b } keys %ask;
         my ($x) = $r->{ctx} =~ $verb ? _asking($r->{ctx}, $r->{how}) : ();
-        my $again = grep { my $q = _english($_); $q =~ $verb && $ours->($q) } @ask, $x // ();
-        my @own = map { _english($_->[1]) } _sentences($r->{text});
-        my @note = map { _english($_->[1]) } _sentences($r->{note} // '');
-        my $back = grep {
-            my $t = $_ =~ s/$CALM|$NOASK|$B$NOACT/ /gr;
-            ($t =~ $verb || grep { $t =~ /(?<![\w\/-])\Q$_\E(?![\w\/-])/ } keys %{ $act->{to} }) && $ours->($t) && $t =~ /$HOLD|$HELD|$B$CONN/i;
-        } grep { length() <= $LONG } @own, @note;
-        next unless $again || $back;
-        my $h = $try->($r->{text}, $r->{ctx}, $r->{how}, $r->{text}, undef, []) or return 0;
-        $last = $h;
+        push @ask, $x if defined $x && !@ask;
+        my $about = grep { $_ =~ $verb && $ours->($_) } @ask, $x // ();
+        my $sent = grep { $_ =~ $send && ($branch->($_) || $_ =~ /$B(?:origin|the (?:\w+ )?commits?)$E/i) && $ours->($_) } @ask;
+        my $left = grep { ($branch->($_) || $_ =~ $verb) && $ours->($_) && $_ =~ $LEAVE || $_ =~ /$B(?:hold|wait|stop|cancel|keep)$E.* (?:it|this|that)$E(?: (?:local\w*|back|off|up))?(?: for now)?\W*\z/i && $_ !~ /$B(?:keep) (?:it|this|that)\W*\z/i } @ask;
+        my $bare = @ask ? $ask[-1] : '';
+        $bare =~ s/[.!?\x{ff1f},]+/ /g;
+        1 while $bare =~ s/\A\s*(?:$LEADS)(?=\s|\z)//;
+        $bare =~ s/\A\s+|\s+\z//g;
+        my $open = @ask && $bare =~ /\A(?:(?:go ahead|go on|proceed|continue|carry on|weiter(?:machen)?|fortfahren|продовж\w*|продолж\w*|it|[a-z]+ (?:(?:on|ahead) )?(?:with )?(?:it|this|that|them))(?: with (?:it|this|that))?)?(?: ?\b(?:anyway|now|still|then|too|here|please))*\z/i;
+        my $dialog = $r->{how} && grep { $branch->($_) && $ours->($_) } @ask;
+        my $picked = join "\n", $r->{text}, $r->{note} // (), @{ $r->{descs} };
+        return undef if $dialog && !$about && _english($picked) =~ /$LEAVE|$HOLD/;
+        if ($about || $sent || $left || $open) {
+            my $h = $try->($r->{text}, $r->{ctx}, $r->{how}, $r->{text}, undef, $r->{descs});
+            return undef if !$h && ($about || $left || !$clean->($r->{text}) || grep { $_ =~ /$HOLD|$B$CONN/ } @{ $r->{descs} });
+            ($entry, $first, @later) = ($h, 1) if $h;
+            next;
+        }
+        if ($first && !$r->{how}) {
+            $first = 0;
+            my ($head) = $r->{text} =~ /\A([^,.!;\n]+)[,.!;]/;
+            return undef if !@ask && (_refusal($r->{text}) || ($head // '') =~ $HALT);
+        }
+        for my $s (map { $_->[1] } map { _sentences($_) } $r->{text}, $r->{note} // ()) {
+            if (length $s > $LONG) { return undef if $s =~ $verb; next }
+            my $t = _english($s) =~ s/$CALM|$NOASK|$B$NOACT/ /gr;
+            next unless ($t =~ $verb || $branch->($t) || $t =~ /$B(?:my|the) (?:yes|ok|okay|approvals?|go-ahead|permission)$E/i) && $ours->($t);
+            # "after the push, tell me the hash": what comes behind the act.
+            my $u = $t =~ s/$B(?:after|once|when|as soon as) (?:you(?:'re| are| have)? )?(?:(?:done|finished|ready) )?(?:with )?(?:the|that|this|your) (?:push|merge)(?: is (?:done|in|through|finished))?$E(?! (?:is|has|was|by)\b)//gir;
+            if (my $h = $try->($r->{text}, $r->{ctx}, $r->{how}, $r->{text}, undef, $r->{descs})) { ($entry, $first, @later) = ($h, 1); last }
+            return undef if $u =~ /$HOLD|$HELD|$B$CONN/i;
+            # An order to push or merge something is no limit of this one ("yes, push it to qa").
+            next if $t =~ /\A(?:(?:$OPEN|(?:$transcript::YES)$E),? )*(?:push|merge)$E/i;
+            push @later, $s =~ s/\s+/ /gr;
+        }
+        return undef if @later > 2 || length(join '', @later) > 200;
     }
-    return $last;
+    return { entry => $entry, later => \@later };
 }
 
 # _item_of(text answered, how, sentences of the message) -> (text, how): a long answer to a numbered item answers that item.
@@ -3400,26 +3520,29 @@ sub summary_lines {
     my ($text, $transcript, $cwd, $sid) = @_;
     return ([], undef) unless enabled();
     my $tag_re = skills::spec::regex_at('carry.tag_re');
-    my (@e, %seen, @unread, $in);
+    my (@e, %seen, @unread, $in, @loose, @spent);
+    # A heading may hold the first record ("## Approvals: U-2 approval ...").
+    my $head = qr/\A\Q$HEADING\E\s*(?::|\z)/;
     # A line that is indented, or in the section one that begins no item, belongs to the item before it.
     my $item = qr/(?:[*+-]|[0-9]+[.)]|\|)[ \t]|\s*\z|#|<|\W*\b[A-Z]{1,3}-[0-9]/;
     my (@lines, @named);
     my $sec = 0;
     for my $l (split /\n/, $text // '') {
-        if ($l =~ /\A#{1,6} /) { $sec = $l =~ /\A\Q$HEADING\E\s*\z/ ? 1 : 0 }
-        elsif (@lines && $lines[-1] =~ /\bapprov\w*\b/i && $lines[-1] !~ /\A#/ && $l =~ /\S/ && $l !~ /\b[UA]-[0-9]+:?[ \t]+approval\b/ && ($l =~ /\A[ \t]+/ || ($sec && $l !~ /\A$item/))) {
+        if ($l =~ /\A#{1,6} /) { $sec = $l =~ $head ? 1 : 0 }
+        elsif (@lines && $lines[-1] =~ /\bapprov\w*\b/i && $lines[-1] !~ /\A#(?!.*\bapproval:?[ \t]+")/ && $l =~ /\S/ && $l !~ /\b[UA]-[0-9]+:?[ \t]+approval\b/ && ($l =~ /\A[ \t]+/ || ($sec && $l !~ /\A$item/))) {
             $lines[-1] .= $l =~ s/\A[ \t]*(?:[*+-][ \t]+)?/ \x{2014} /r;
             next;
         }
         push @lines, $l;
     }
     for my $l (@lines) {
-        $in = $l =~ /\A\Q$HEADING\E\s*(?:\n|\z)/ ? 1 : 0 if $l =~ /\A#{1,6} /;
+        $in = $l =~ $head ? 1 : 0 if $l =~ /\A#{1,6} /;
         next if $tag_re && $l =~ $tag_re;
         # A context-only approval grants nothing and is no shape fault; only its own segment (up to
         # the next `U-n approval`) is skipped, so a real approval on the same line is still read.
         # `rest`: all that stands behind the words, notes too; `pre`: what stands before the id (_fields).
         my (%got, %cxid, %rest, %pre);
+        my $was = @unread + @e;
         my $pre = '';
         my $end = 0;
         while ($l =~ /(?<![\w-])([UA]-[0-9]+):?[ \t]+approval:?[ \t]+"([^"]*)"((?:(?!\b[UA]-[0-9]+:?[ \t]+approval\b).)*)/g) {
@@ -3460,10 +3583,13 @@ sub summary_lines {
         # A line with another id, or with none, is no approval this check can hold to an id. In the section
         # every item that tells of one is listed when it was not read.
         push @unread, grep { !$seen{$_}++ } $l =~ /\b(?![UA]-)([A-Z]{1,3}-[0-9]+):?[ \t]+approval:?[ \t]+["\x{201c}]/g;
+        push @spent, { line => 1, id => ($l =~ /\b([UA]-[0-9]+)\b/ ? $1 : ''), rest => $l } if !%got && !%cxid && $l !~ /\bnot yet used\b/ && ($in || $l =~ /\b[UA]-[0-9]+:?[ \t]+approval:?[ \t]+"/) && $l =~ /$B(?:used|done|spent|executed|completed|pushed|merged)$E/i;
+        push @loose, $l if $in && $l =~ /\w/ && $l !~ /\A(?:#|\s*<[!]--)/ && !%got && !%cxid && @unread + @e == $was && $l !~ /\bcontext only\b/ && !_said_nothing($l);
         if ($in && $l !~ /\A(?:#|\s*<[!]--)/ && !%got && !%cxid && $l !~ /\|\s*:?-+:?\s*\||\bcontext only\b/) {
             my ($id) = $l =~ /\A[\s*+|>~-]*(?:approval +)?([A-Z]{1,3}-[0-9]+[a-z]?)(?![\w-])/i;
             next unless $l =~ /\bapprov(?:al|ed)\b/i && (defined $id || $l =~ /["\x{201c}\x{ab}]/) || (defined $id && $id =~ /\A[UA]-/i);
             next if defined $id && grep { $_->{id} eq $id } @e;
+            pop @loose if @loose && $loose[-1] eq $l && defined $id;
             $id //= 'a line without an id';
             push @unread, $id unless $seen{$id}++;
         }
@@ -3489,7 +3615,7 @@ sub summary_lines {
         my $hit = sub { my ($n) = @_; return !$res ? undef : $res->[$n] ? $org[$n] // 'unknown' : $words[$n] };
         # A push or merge to a shipped protected name: the answer that counts, and whether it still does.
         if ($e[$k]{hits}) {
-            my $h = defined $hit->($k) ? _settle($e[$k], \@log, \@e, $cwd) : undef;
+            my $h = defined $hit->($k) ? _settle($e[$k], \@log, \@e, $cwd, \@spent) : undef;
             if ($h) {
                 $h->{origin} = $hit->($k);
                 $h->{words} = 1 if !$res->[$k];
@@ -3505,6 +3631,12 @@ sub summary_lines {
         elsif ($res && defined $words[$n] && _words_carry($e[$k], $cwd)) { @{ $e[$k] }{qw(origin words)} = ($words[$n], 1); push @ok, $e[$k] }
         else { push @no, $e[$k] }
     }
+    # Text of the section that belongs to no record is about them all: one that holds them back makes each ask.
+    my $sec_text = join '; ', map { s/\A[\s*+|>~-]+|[\s|*]+\z//gr =~ s/\s+/ /gr } @loose;
+    if (@ok && $sec_text ne '' && (length $sec_text > 200 || _english($sec_text) =~ /$HOLD|$HELD|$B(?:void\w*|all|none|withdr\w+|revok\w+|expir\w*|lapsed|invalid|no longer|subject to)$E/i)) {
+        $_->{asks} = 'other text of the section may hold it' for @ok;
+        push @no, splice @ok;
+    }
     # 0.1.16 (review): an approval whose action a call of this session was refused for is re-ask
     # on this path too, as approval-denied reads it at publish.
     my $txs = [ [ $transcript, $sid ] ];
@@ -3512,8 +3644,17 @@ sub summary_lines {
     my ($keep, $den) = _split_denied(\@ok, $txs);
     my ($out, $row) = _report($keep, \@no, 'summary', $cwd, $den);
     $row->{denied_unread} = $unread if $unread;
+    push @$out, "Approvals (other text of the section): \"$sec_text\" (if this limits, holds or ends an approval, ask first)" if $sec_text ne '' && $row->{checked};
     if (@unread) { push @$out, _unread_line(@unread); $row->{unread} = scalar @unread }
     return ($out, $row);
+}
+
+# _said_nothing(line) -> 1 for a line of the section that only says there is nothing (more), or a table's head.
+sub _said_nothing {
+    my $x = $_[0] =~ s/\A[\s*+|>~(-]+|[\s|*).]+\z//gr;
+    return 1 if $x !~ /\w/ || $x =~ /\A(?:none|nothing|n\/a)(?: (?:yet|else|more|given|recorded|so far))?\z/i;
+    return 1 if $x =~ /\A(?:there (?:are|is) )?no (?:other|more|further) (?:standing )?approvals?(?: (?:were |was |is |are )?(?:given|recorded|pending|needed|found))?\z/i;
+    return $_[0] =~ /\A\s*\|/ && !grep { !/\A(?:ids?|words|quote|approval|action|targets?|scope|state|status|once|standing|answer|question|used|notes?|)\z/i } split /\s*[|\/]\s*/, $x;
 }
 
 # _split_denied(\@entries, [[transcript, sid]…]) -> (\@kept, \@denied): the entries whose action a
@@ -3556,8 +3697,11 @@ sub _unmet { return join '', map { "; not before this is met: \"$_\"" } @{ $_[0]
 # _noted(entry) -> what the summary's line adds, word for word, marked as its own.
 sub _noted {
     my ($e) = @_;
-    my @n = @{ $e->{notes} || [] } or return '';
-    return '; the summary adds: ' . join(', ', map { "\"$_->[0]\"" } @n) . ' (' . (grep({ $_->[1] } @n) ? 'do that step first; ' : '') . 'if this limits, holds or ends the approval, ask first)';
+    my $act = $e->{action} =~ /\bmerge\b/i ? 'merge' : 'push';
+    my $by = sub { my ($by, $l, $if) = @_; return @{ $l || [] } ? "; $by: " . join(', ', map { "\"$_\"" } @$l) . " (if $if)" : '' };
+    my $more = $by->('the question also said', $e->{also}, "the $act itself does this, ask first") . $by->('the user wrote later', $e->{later}, 'this limits, holds or ends the approval, ask first');
+    my @n = @{ $e->{notes} || [] } or return $more;
+    return '; the summary adds: ' . join(', ', map { "\"$_->[0]\"" } @n) . ' (' . (grep({ $_->[1] } @n) ? 'do that step first; ' : '') . 'if this limits, holds or ends the approval, ask first)' . $more;
 }
 
 # protected_line() -> the block's line that names the branches of the user's `protected_branches`; none

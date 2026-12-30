@@ -11974,7 +11974,7 @@
    }
   },
   {
-   "name": "325 asks: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main, tests green, no release · targets branch main @ 1a2b3c4 · once · not yet used",
+   "name": "325 carries: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main, tests green, no release · targets branch main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -11994,15 +11994,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"tests green\", \"no release\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
   {
-   "name": "326 asks: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main, not a deploy · targets branch main @ 1a2b3c4 · once · not yet used",
+   "name": "326 carries: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main, not a deploy · targets branch main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -12022,15 +12022,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"not a deploy\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
   {
-   "name": "327 asks: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main (no tag) · targets branch main @ 1a2b3c4 · once · not yet used",
+   "name": "327 carries: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main (no tag) · targets branch main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -12050,10 +12050,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"no tag\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
