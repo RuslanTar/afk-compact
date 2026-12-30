@@ -101,7 +101,7 @@ sub run {
             skills::cli::say("pid: $r->{pid} session " . skills::ctx::sid8($hs) . " live=$state");
         }
     }
-    if (defined $d->{fm}{claude_pid} && $d->{fm}{claude_pid} =~ /\A\d+\z/) {
+    if (defined $d->{fm}{claude_pid} && $d->{fm}{claude_pid} =~ /\A[0-9]+\z/) {
         my $lv = skills::ctx::liveness($d->{fm}{claude_pid});
         skills::cli::say("claude_pid: $d->{fm}{claude_pid} ("
             . ($lv eq 'run' ? 'running; match by record above'

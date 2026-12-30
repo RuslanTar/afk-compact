@@ -65,7 +65,7 @@ our $CLOSE_GONE_MS = 300;
 # (identity::win_alt_start).
 sub _gone {
     my ($pid, $lstart) = @_;
-    return 0 unless defined $pid && !ref $pid && $pid =~ /^\d+$/ && $pid > 0;
+    return 0 unless defined $pid && !ref $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
     my $lv = identity::liveness($pid);
     return 1 if $lv eq 'gone';
     return 0 if $lv eq 'unknown';
@@ -74,7 +74,7 @@ sub _gone {
     return 0 if !defined $now || identity::same_start($now, $lstart);
     return 1 unless identity::cyg();
     my $alt = identity::win_alt_start($pid);
-    return defined $alt && $alt eq $lstart ? 0 : 1;
+    return defined $alt && identity::same_start($alt, $lstart) ? 0 : 1;
 }
 
 # close_gone(sid, budget_ms => N) -> the number of ended- records written. A process that

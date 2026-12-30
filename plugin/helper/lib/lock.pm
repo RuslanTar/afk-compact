@@ -243,9 +243,24 @@ sub _pause {
 our $SETTLE_MS = 30;
 sub _settled {
     my ($fh, $line) = @_;
-    util::sleep_ms($SETTLE_MS);
+    my $end = util::clock_ms() + $SETTLE_MS;
+    while ((my $left = $end - util::clock_ms()) > 0) { util::sleep_ms($left) }    # (a signal ends a sleep)
     my $now = _raw($fh);
     return defined $now && $now eq $line ? 1 : 0;
+}
+
+# _flock(fh) -> 1 when it is ours, 0 while another has it, undef when this file system has none: any
+# other error, $FLOCK_TRIES times in a row, so that a passing one does not leave a caller with
+# records only beside others that hold the lock
+our $FLOCK_TRIES = 3;
+sub _flock {
+    my ($fh) = @_;
+    for my $n (1 .. $FLOCK_TRIES) {
+        return 1 if flock($fh, LOCK_EX | LOCK_NB);
+        return 0 if $!{EWOULDBLOCK} || $!{EAGAIN};
+        util::sleep_ms(10) if $n < $FLOCK_TRIES;
+    }
+    return undef;
 }
 
 # _take(path, t0, wait) -> (fh, 1 when flock holds it): dies "lock-timeout" while another has it.
@@ -262,8 +277,9 @@ sub _take {
             die "lock open $path: $!\n" if ++$n >= $OPEN_TRIES || !($!{ENOENT} || $!{EINVAL});
         }
         else {
-            return ($fh, 1) if flock($fh, LOCK_EX | LOCK_NB);
-            return ($fh, 0) if !$!{EWOULDBLOCK} && !$!{EAGAIN};    # no flock here: records only
+            my $got = _flock($fh);
+            return ($fh, 1) if $got;
+            return ($fh, 0) if !defined $got;    # no flock here: records only
             close $fh;
             $n = 0;
             _pause($t0, $wait, 10) or die "lock-timeout\n";

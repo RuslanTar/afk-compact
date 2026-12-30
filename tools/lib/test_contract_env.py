@@ -394,7 +394,7 @@ class Planted(unittest.TestCase):
         self.edit_doc(f)
         out = self.fails_with(r"^VAR GONE LC_TIME: in the implicit list \(IMPLICIT_VARS\), not in env\.json$",
                               r"^VAR GONE POSIXLY_CORRECT: ", r"^VAR GONE GIT_DIR: ", r"^VAR GONE PERL_HASH_SEED: ",
-                              r"^VAR GONE LC_TIME: plugin/helper/lib/skills/gitfacts\.pm:27 is ",
+                              r"^VAR GONE LC_TIME: plugin/helper/lib/identity\.pm:202 is strftime with a locale name",
                               r"^VAR GONE POSIXLY_CORRECT: plugin/helper/lib/skills/cli\.pm:25 is a Getopt::Long parser, which reads it$",
                               r"^VAR GONE GIT_DIR: plugin/helper/lib/skills/gitfacts\.pm:27 is a git child")
 
@@ -404,7 +404,7 @@ class Planted(unittest.TestCase):
             doc["vars"]["TZ"]["implicit"] = doc["vars"]["TZ"]["implicit"][:1]
             doc["vars"]["CDPATH"]["implicit"] = []
         self.edit_doc(f)
-        self.fails_with(r"^IMPLICIT MISSING LC_ALL: plugin/helper/lib/skills/gitfacts\.pm:27 is ",
+        self.fails_with(r"^IMPLICIT MISSING LC_ALL: plugin/helper/lib/identity\.pm:202 is strftime with a locale name",
                         r"^IMPLICIT MISSING TZ: plugin/helper/lib/util\.pm:99 is a local-time conversion",
                         r"^IMPLICIT MISSING TZ: src/launcher\.tmpl:%d is the shim's date; "
                         % line_of("src/launcher.tmpl", "ts=$(date '+%Y-%m-%dT%H:%M:%S%z'"),
@@ -2004,12 +2004,12 @@ class Merge0111(unittest.TestCase):
         ident = "plugin/helper/lib/identity.pm"
         # a second, unguarded call of the sub
         self.edit(ident, "sub _parent_and_comm {\n", "sub _parent_and_comm { my $x0 = _fake_proc(0);\n")
-        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:364: _fake_proc is also called "
-                        r"at plugin/helper/lib/identity\.pm:371$")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:370: _fake_proc is also called "
+                        r"at plugin/helper/lib/identity\.pm:377$")
         self.setUp()
         # the call's own test negated
         self.edit(ident, "    return _fake_proc($pid) if util::test_mode()", "    return _fake_proc($pid) if !util::test_mode()")
-        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:364: line 373 does not call _fake_proc "
+        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:370: line 379 does not call _fake_proc "
                         r"under a positive test-mode test on that line$")
 
     def test_negated_group_and_alias(self):

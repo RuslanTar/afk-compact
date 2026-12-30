@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ### Fixed
 
 - On a computer whose name has letters outside ASCII, a lock left by a crashed helper is now taken over; it stayed held until you deleted the file.
-- On Linux with another language set, start times of processes are now always written with English names, so two helpers with different language settings no longer take each other's running session as ended.
+- On Linux, two sessions that run under different languages no longer take each other's running process as ended.
 - A lock whose folder is cleaned up at the same moment is now made again instead of failing.
 - On a file system without file locks (`flock`), two helpers that take a lock at the same moment now almost never both get it.
 

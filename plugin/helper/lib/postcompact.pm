@@ -60,7 +60,7 @@ sub seat_state {
     my $alive = defined $raw ? eval { jsonc::decode($raw) } : undef;
     my $c = rc::claude();
     if (ref $alive eq 'HASH' && defined $alive->{pid} && $alive->{pid} == ($c->{pid} // -1)
-        && (!defined $alive->{pid_lstart} || !defined $c->{lstart} || $alive->{pid_lstart} eq $c->{lstart})) {
+        && (!defined $alive->{pid_lstart} || !defined $c->{lstart} || identity::same_start($c->{lstart}, $alive->{pid_lstart}))) {
         my $turn = transcript::last_prompt_epoch($transcript);
         my $ats = util::parse_iso($alive->{ts} // '');
         if (!defined $turn || (defined $ats && $ats >= $turn - 2)) { return ('classic-only', 'bypass_suspected') }

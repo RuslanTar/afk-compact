@@ -212,7 +212,7 @@ sub mod_alive_this_turn {
     if (defined $ctx->{pid} && defined $alive->{pid}) {
         return 0 unless $alive->{pid} == $ctx->{pid};
         return 0 if defined $ctx->{pid_lstart} && defined $alive->{pid_lstart}
-                    && "$alive->{pid_lstart}" ne "$ctx->{pid_lstart}";
+                    && !identity::same_start("$ctx->{pid_lstart}", "$alive->{pid_lstart}");
     }
     # The mod's turn_id is the `turn.start` turnId, minted per turn; the
     # payload's prompt_id is a different id. Equal ids prove it; different ids

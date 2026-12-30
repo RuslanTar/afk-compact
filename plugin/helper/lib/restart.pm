@@ -353,7 +353,7 @@ sub bound_sid {
 sub rebindable {
     my ($by, $c) = @_;
     return 0 unless $by && defined $c && defined $c->{pid};
-    return 1 if $by->{pid} == $c->{pid} && defined $c->{lstart} && $by->{lstart} eq $c->{lstart};
+    return 1 if $by->{pid} == $c->{pid} && defined $c->{lstart} && identity::same_start($c->{lstart}, $by->{lstart});
     return identity::alive($by->{pid}, $by->{lstart}) ? 0 : 1;
 }
 

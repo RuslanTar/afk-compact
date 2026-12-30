@@ -66,7 +66,7 @@ sub owner {
         next unless $1 == $c->{pid};
         my $j = eval { jsonc::decode(util::read_file("$dir/$f") // '') };
         next unless ref $j eq 'HASH' && ($j->{session_id} // '') eq $sid;
-        next unless defined $j->{pid_lstart} && defined $c->{lstart} && $j->{pid_lstart} eq $c->{lstart};
+        next unless defined $j->{pid_lstart} && defined $c->{lstart} && identity::same_start($c->{lstart}, $j->{pid_lstart});
         return { pid => 0 + $j->{pid}, lstart => $j->{pid_lstart},
                  cwd => (defined $j->{cwd} && !ref $j->{cwd} && $j->{cwd} =~ m{^/} ? $j->{cwd} : undef) };
     }
