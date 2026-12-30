@@ -243,8 +243,7 @@ sub _pause {
 our $SETTLE_MS = 30;
 sub _settled {
     my ($fh, $line) = @_;
-    my $end = util::clock_ms() + $SETTLE_MS;
-    while ((my $left = $end - util::clock_ms()) > 0) { util::sleep_ms($left) }    # (a signal ends a sleep)
+    util::poll($SETTLE_MS, $SETTLE_MS, sub { 0 });    # (a signal ends a sleep, and the clock may be set)
     my $now = _raw($fh);
     return defined $now && $now eq $line ? 1 : 0;
 }

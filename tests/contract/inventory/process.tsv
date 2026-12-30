@@ -56,9 +56,9 @@ plugin/helper/lib/gsd.pm:1532	_long_opener	regex	-	-		return 0 if $l =~ /"type":
 plugin/helper/lib/identity.pm:77	liveness	code	kill 0	W-PROC-3		return (kill(0, $pid) || $!{EPERM}) ? 'run' : 'gone';
 plugin/helper/lib/identity.pm:83	win_probe	code	kill 0	W-PROC-3		if (-e (_proc() . "/$pid")) { return (kill(0, $pid) || $!{EPERM}) ? ('run', 0 + $pid) : ('gone') }
 plugin/helper/lib/identity.pm:85	win_probe	code	kill 0	W-PROC-3		if (defined $m) { return (kill(0, $m) || $!{EPERM}) ? ('run', $m) : ('gone') }
-plugin/helper/lib/identity.pm:310	start_epochs	code	kill 0	W-PROC-3		if (!(kill(0, $p) || $!{EPERM})) { $out{$p} = 0; next }
-plugin/helper/lib/identity.pm:502	claude_pid	code	getppid	W-PROC-2		my $first = util::test_mode() && ($ENV{STORE_TEST_PPID} // '') =~ /\A[0-9]+\z/ ? 0 + $ENV{STORE_TEST_PPID} : getppid();
-plugin/helper/lib/identity.pm:576	alive_own	code	kill 0	W-PROC-3		return 0 unless kill(0, $pid) || $!{EPERM};
+plugin/helper/lib/identity.pm:306	start_epochs	code	kill 0	W-PROC-3		if (!(kill(0, $p) || $!{EPERM})) { $out{$p} = 0; next }
+plugin/helper/lib/identity.pm:511	claude_pid	code	getppid	W-PROC-2		my $first = util::test_mode() && ($ENV{STORE_TEST_PPID} // '') =~ /\A[0-9]+\z/ ? 0 + $ENV{STORE_TEST_PPID} : getppid();
+plugin/helper/lib/identity.pm:585	alive_own	code	kill 0	W-PROC-3		return 0 unless kill(0, $pid) || $!{EPERM};
 plugin/helper/lib/jobrec.pm:80	caller_ok	code	getppid	W-PROC-2		my $pp = getppid();
 plugin/helper/lib/lock.pm:153	_judge	code	kill 0	W-PROC-3		return ('stale', defined $pid && $pid =~ /\A[0-9]+\z/ && (kill(0, $pid) || $!{EPERM}) ? 'start-time' : 'dead');
 plugin/helper/lib/rc.pm:123	_cc	string	-	-		elsif (defined(my $e = exec_version())) { ($v, $src) = ($e, 'exec') }

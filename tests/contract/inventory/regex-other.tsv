@@ -10,13 +10,13 @@
 # Columns: as in regex.tsv.
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 split, grep/map blocks and s/// statements with a regex literal: 328
+#   S1 split, grep/map blocks and s/// statements with a regex literal: 329
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | wc -l
 #   S2 match positions: pos(), $-[..], $+[..], $#+: 73
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | wc -l
 #   S3 patterns held in strings: re => '...', $NAME_RE = '...': 5
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bre\s*=>\s*[\x27\x22]|\$\w*_RE\s*=\s*[\x27\x22]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | rg --no-config -v -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' | wc -l
-# Rows: 406
+# Rows: 407
 site	scan	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/dispatch.pl:28	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/,/		my @tags = grep { $_ ne '' } split /,/, ($opt->{tags} // '');
 plugin/helper/cmd/hook.pl:299	S1	_open_mod	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)-[0-9a-f]+\.json\z/		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
@@ -82,8 +82,9 @@ plugin/helper/lib/identity.pm:132	S1	_winpid_to_pid	1	split	-	-	-	-	-	-	-	linear
 plugin/helper/lib/identity.pm:142	S1	_winpid_to_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		for my $p (grep { /\A[1-9][0-9]*\z/ } util::list_dir(_proc())) {
 plugin/helper/lib/identity.pm:262	S1	start_epochs	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		my @want = grep { defined && !ref && /\A[1-9][0-9]{0,9}\z/ } @{ $pids || [] };
 plugin/helper/lib/identity.pm:265	S1	start_epochs	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, util::read_file($ENV{STORE_TEST_PROC_STARTS}) // '') {
-plugin/helper/lib/identity.pm:327	S1	_ps_starts	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out} // '') {
-plugin/helper/lib/identity.pm:371	S1	_fake_proc	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $raw) {
+plugin/helper/lib/identity.pm:323	S1	_ps_starts	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out} // '') {
+plugin/helper/lib/identity.pm:380	S1	_fake_proc	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $raw) {
+plugin/helper/lib/identity.pm:650	S1	same_start	2	subst ; subst	g ; g	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	s/ +/ /g ; s/\A | \z//g		for ($x, $y) { s/ +/ /g; s/\A | \z//g }
 plugin/helper/lib/idrange.pm:74	S2	expand	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		push @chunks, [0, substr($s, $pos, $-[0] - $pos)], [1, substr($s, $-[0], $+[0] - $-[0])];
 plugin/helper/lib/idrange.pm:75	S2	expand	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$pos = $+[0];
 plugin/helper/lib/idrange.pm:88	S1	expand	1	split	-	-	\s	-	-	-	-	linear	-	/[\s,]+/		for my $tok (grep { length } split /[\s,]+/, $c->[1]) {

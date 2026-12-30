@@ -193,13 +193,13 @@ plugin/helper/lib/identity.pm:197	S1	_read_start	code,string	-r,string:stat	yes,
 plugin/helper/lib/identity.pm:232	S1	start_time_own	code	-e	yes	expr	-		return undef unless defined $pid && $pid =~ /^\d+$/ && -e (_proc() . "/$pid");
 plugin/helper/lib/identity.pm:273	S1	start_epochs	code,string	-r,string:stat	yes,-	expr,-	-		my $proc = ($os eq 'linux' || $cyg) && -r (_proc() . '/self/stat');
 plugin/helper/lib/identity.pm:277	S1	start_epochs	code,string	-r,string:stat	yes,-	expr,-	-		if ($proc && -r (_proc() . "/$p/stat")) {
-plugin/helper/lib/identity.pm:293	S1	start_epochs	code	-e	yes	expr	-		} elsif ($cyg && !-e (_proc() . "/$p")) {
-plugin/helper/lib/identity.pm:306	S1	start_epochs	code	-e	yes	expr	-		} elsif ($proc && !-e (_proc() . "/$p")) {
-plugin/helper/lib/identity.pm:380	S1	_parent_and_comm	code,string	-r,string:stat	yes,-	expr,-	-		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
-plugin/helper/lib/identity.pm:382	S1	_parent_and_comm	code	readlink	reads	-	W-FS-4		my $exe = readlink("/proc/$pid/exe");
-plugin/helper/lib/identity.pm:397	S1	_exe	code	readlink	reads	-	W-FS-4		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
-plugin/helper/lib/identity.pm:398	S1	_exe	code	-x	yes	expr	-		my $lsof = -x '/usr/sbin/lsof' ? '/usr/sbin/lsof' : (util::which('lsof') // return undef);
-plugin/helper/lib/identity.pm:581	S1	alive_own	code	-e	yes	expr	-		my (undef, $now) = -e (_proc() . "/$pid") ? _read_start($pid) : ();
+plugin/helper/lib/identity.pm:291	S1	start_epochs	code	-e	yes	expr	-		} elsif ($cyg && !-e (_proc() . "/$p")) {
+plugin/helper/lib/identity.pm:302	S1	start_epochs	code	-e	yes	expr	-		} elsif ($proc && !-e (_proc() . "/$p")) {
+plugin/helper/lib/identity.pm:389	S1	_parent_and_comm	code,string	-r,string:stat	yes,-	expr,-	-		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
+plugin/helper/lib/identity.pm:391	S1	_parent_and_comm	code	readlink	reads	-	W-FS-4		my $exe = readlink("/proc/$pid/exe");
+plugin/helper/lib/identity.pm:406	S1	_exe	code	readlink	reads	-	W-FS-4		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
+plugin/helper/lib/identity.pm:407	S1	_exe	code	-x	yes	expr	-		my $lsof = -x '/usr/sbin/lsof' ? '/usr/sbin/lsof' : (util::which('lsof') // return undef);
+plugin/helper/lib/identity.pm:590	S1	alive_own	code	-e	yes	expr	-		my (undef, $now) = -e (_proc() . "/$pid") ? _read_start($pid) : ();
 plugin/helper/lib/jobrec.pm:123	S1	output_path	code	-e	yes	expr	-		result_text => (defined $rt ? jsonc::obj(path => $rt, exists => jsonc::bool(-e $rt)) : undef),
 plugin/helper/lib/jobrec.pm:124	S1	output_path	code	-e	yes	expr	-		layout      => (defined $ly ? jsonc::obj(path => $ly, exists => jsonc::bool(-e $ly)) : undef),
 plugin/helper/lib/jobrec.pm:125	S1	output_path	code	-e	yes	expr	-		(defined $ls ? (layout_session => jsonc::obj(path => $ls, exists => jsonc::bool(-e $ls))) : ()),

@@ -22,10 +22,10 @@ plugin/helper/cmd/smoke.pl:73	bundled_types	string	$< (uid)	W-FS-7		my $base = u
 plugin/helper/cmd/smoke.pl:75	bundled_types	code	$< (uid)	W-FS-7		return undef unless @bs && -d _ && $bs[4] == $<;
 plugin/helper/lib/git.pm:17	available	code	$^O	platform branch		if ($^O eq 'darwin') {
 plugin/helper/lib/identity.pm:166	_ps_w	code	$^O	platform branch		} elsif (($^O eq 'msys' || $^O eq 'cygwin') && !_stand_in()) {
-plugin/helper/lib/identity.pm:380	_parent_and_comm	code	$^O	platform branch		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
-plugin/helper/lib/identity.pm:382	_parent_and_comm	string	/proc/$pid/exe	W-PROC-1, W-PROC-2		my $exe = readlink("/proc/$pid/exe");
-plugin/helper/lib/identity.pm:397	_exe	string,code	/proc/$pid/exe,$^O	W-PROC-1, W-PROC-2,platform branch		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
-plugin/helper/lib/identity.pm:623	host	code	uname	W-PROC-5		my @u = POSIX::uname();
+plugin/helper/lib/identity.pm:389	_parent_and_comm	code	$^O	platform branch		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
+plugin/helper/lib/identity.pm:391	_parent_and_comm	string	/proc/$pid/exe	W-PROC-1, W-PROC-2		my $exe = readlink("/proc/$pid/exe");
+plugin/helper/lib/identity.pm:406	_exe	string,code	/proc/$pid/exe,$^O	W-PROC-1, W-PROC-2,platform branch		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
+plugin/helper/lib/identity.pm:632	host	code	uname	W-PROC-5		my @u = POSIX::uname();
 plugin/helper/lib/jobrec.pm:107	path_from_layout	code	$^O	platform branch		my $base = $^O eq 'darwin' ? '/private/tmp' : '/tmp';
 plugin/helper/lib/jobrec.pm:108	path_from_layout	string	$< (uid)	W-PATH-5		return "$base/claude-$</" . cwd_slug($cwd) . "/$sid/tasks/$task.output";
 plugin/helper/lib/lock.pm:225	_named	code	$^O	platform branch		return 1 if $^O eq 'MSWin32' || !$p[1];

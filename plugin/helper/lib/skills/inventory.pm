@@ -69,7 +69,7 @@ sub run {
             my ($class) = $restart =~ /\b(auto|ask|never)\b/;
             skills::cli::say(join ' · ', "row: $bn", ($rid eq '' ? '?' : $rid), ($kind // '?'), 'class ' . ($class // 'ask'));
         }
-        if ($l =~ /\ALeftover:\s*(\d+)\s*\x{b7}\s*(\d*)/) {
+        if ($l =~ /\ALeftover:\s*([0-9]+)\s*\x{b7}\s*([0-9]*)/) {
             my ($pid, $port) = ($1, $2);
             skills::cli::say("leftover pid: $pid alive=" . (kill(0, $pid) || $!{EPERM} ? 'yes' : 'no') . ' (start time not recorded)');
             skills::cli::say("port: $port listening=" . _listening($port)) if $port ne '';

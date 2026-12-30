@@ -9,7 +9,7 @@
 #     always goes, the call dies after a few tries.
 #   noflock: no flock on this file system. Alone, the code runs. When another caller's record
 #     replaces ours, right after it was written or later in the wait, after a signal cut its first
-#     sleep short, ours waits, and that record stays.
+#     sleep short, ours waits, and that record stays. A clock set back makes the wait no longer.
 #   passing: an error of flock that goes away is no missing flock: the lock is taken.
 #   language: the records of a running process whose start time another helper wrote in another
 #     language are that process's: alive, not gone, the owner of its jobs, the binder of its launch
@@ -23,9 +23,11 @@ my $code = <<'PERL';
 use strict;
 use warnings;
 use Errno ();
+our $STAY;
 our ($GONE, $OPENS, $NOFLOCK, $OTHER, $PATH) = (0, 0, 0, undef, $ARGV[1]);
 BEGIN {
     no strict 'refs';
+    *CORE::GLOBAL::exit = sub { die "stay\n" if $main::STAY; CORE::exit($_[0] // 0) };
     *CORE::GLOBAL::sysopen = sub (*$$;$) {
         if ($main::GONE) {
             $main::OPENS++;
@@ -68,9 +70,14 @@ elsif ($mode eq 'start') {
     my $now = 'Thu Oct 1 04:05:12 2026';
     my $both = sub { join '', map { identity::same_start($now, $_), identity::same_start($_, $now) } @_ };
     print 'same=', $both->($now, 'Do Okt 1 04:05:12 2026', 'Do. Okt. 1 04:05:12 2026', "jeu. ao\xc3\xbbt 1 04:05:12 2026", 'gio ott 1 04:05:12 2026',
-        'Th 5 Thg 10 1 04:05:12 2026', "\xd8\xa7\xd9\x84 \xd8\xaa\xd8\xb4 \xd8\xa7\xd9\x84 1 04:05:12 2026");
+        'Th 5 Thg 10 1 04:05:12 2026', 'N okt  1 04:05:12 2026', 'C  okt 1 04:05:12 2026', 'Thu Oct  1 04:05:12 2026', "\xd8\xa7\xd9\x84 \xd8\xaa\xd8\xb4 \xd8\xa7\xd9\x84 1 04:05:12 2026");
     print ' other=', $both->('Fri Oct 1 04:05:12 2026', 'Thu Sep 1 04:05:12 2026', 'Do Okt 2 04:05:12 2026', 'Do Okt 1 04:05:13 2026',
-        'Do Okt 1 04:05:12 2025', 'Th 5 Thg 1 2 04:05:12 2026', 'Th 5  1 04:05:12 2026', '1 04:05:12 2026', 'x 1 04:05:12 2026', 'x', ''), "\n";
+        'Do Okt 1 04:05:12 2025', 'Th 5 Thg 1 2 04:05:12 2026', '1 04:05:12 2026', 'x 1 04:05:12 2026', 'x', '');
+    # the record names' keys of one process, written in English, in Italian and without a start (0)
+    my $e = identity::lstart_epoch($now);
+    my @k = ($e, $e + 2, identity::lstart_epoch('gio ott 1 04:05:12 2026'), 0, $e + 86400);
+    print ' keys=', join('', map { identity::key_live("77-$_", { 77 => $e }) } @k);
+    print ' ', join('', map { identity::key_live("77-$_", { 77 => identity::_key_epoch($e) }) } @k), "\n";
 }
 elsif ($mode eq 'open') {
     my @r;
@@ -110,7 +117,12 @@ elsif ($mode eq 'noflock') {
         unlink $path;
         print $late ? ' late: ' : ' replaced: ', $try->(), ' kept=', ($slurp->() eq $theirs ? 1 : 0);
     }
-    print "\n";
+    # a clock set back in the wait does not make it longer
+    my $slept = 0;
+    *util::sleep_ms = sub { $slept += $_[0]; $at += $slept > 30 ? $_[0] : -3_600_000; return 1 };
+    open(my $fh, '+<', $path) or die;
+    lock::_settled($fh, '');
+    print " slept=$slept\n";
 }
 elsif ($mode eq 'passing') {
     my @r;
@@ -123,7 +135,10 @@ elsif ($mode eq 'passing') {
     print "@r\n";
 }
 elsif ($mode eq 'language') {
-    require $_ for qw(sessions.pm jobrec.pm restart.pm skills/core.pm skills/ctx.pm skills/jobs.pm);
+    require $_ for qw(sessions.pm jobrec.pm restart.pm skills/core.pm skills/ctx.pm skills/jobs.pm dispatch.pm transcript.pm postcompact.pm rollup.pm);
+    # (cmd/hook.pl reads its input to the end, then ends the process with its run's answer)
+    open(STDIN, '<', '/dev/null') or die;
+    { local ($STAY, @ARGV) = (1); eval { require "$lib/../cmd/hook.pl" }; die $@ if $@ !~ /\Astay/ }
     (my $root = $path) =~ s{/[^/]*\z}{};
     my $now = identity::start_time($$);
     my ($tail) = $now =~ /\A\S+ \S+ (.*)\z/;
@@ -134,6 +149,17 @@ elsif ($mode eq 'language') {
     *rc::root = sub { return $root };
     *rc::root_ok = sub { return 1 };
     *rc::claude = sub { return $c };
+    *rc::watch = sub { return $root };
+    *rc::sid = sub { return 'aaaaaaaa-1111-4111-8111-111111111111' };
+    *rc::sid_dir = sub { return "$root/" . rc::sid() };
+    *identity::claude_pid = sub { return $c };
+    my $put_at = sub {
+        my ($p, $h) = @_;
+        util::mkdir_p(util::dirname($p));
+        open(my $o, '>:raw', $p) or die "$p: $!";
+        print {$o} jsonc::encode_bytes($h);
+        close $o;
+    };
     *sessions::read_dirs = sub { return ("$root/.sessions") };
     util::mkdir_p(sessions::by_pid());
     my $sid = 'aaaaaaaa-1111-4111-8111-111111111111';
@@ -151,6 +177,11 @@ elsif ($mode eq 'language') {
         sessions::write_live($sid, $root, $root, 'startup', undef);
         $c = { pid => $$, lstart => $now };
         $row->(owner => scalar jobrec::owner($sid));
+        $row->(own => (skills::ctx::own_record({ root => $root }))[0]);
+        # the mod's records of this very process: its last dispatch, its open one, its liveness file
+        $put_at->("$root/$sid/dispatch/0a1b2c3d.json", { channel => 'mod-hook', nonce => '0a1b2c3d', pid => $$, pid_lstart => $r, ts => util::iso() });
+        $put_at->("$root/$sid/mod-alive.json", { pid => $$, pid_lstart => $r, ts => util::iso() });
+        $row->(mod => scalar cmd_hook::_mod_last(), scalar(my @o = cmd_hook::_open_mod()), (postcompact::seat_state({ channel => 'classic' }, undef))[1] eq 'bypass_suspected');
         # MSYS: the pid is another process's too, and the start this record names is the mapped one's
         local *identity::cyg = sub { return 1 };
         local *identity::liveness = sub { return 'run' };
@@ -184,11 +215,11 @@ PERL
     expect => sub {
         my ($E) = @_;
         $E->is($got{host}, "own: err= ran=1 other: err=lock-timeout ran=0 written=1\n", 'host: a name outside ASCII is this host');
-        $E->is($got{start}, "same=11111111111111 other=0000000000000000000000\n", 'start: one time in two languages');
+        $E->is($got{start}, "same=11111111111111111111 other=00000000000000000000 keys=11110 11110\n", 'start: one time in two languages');
         $E->is($got{open}, "err= ran=1 opens=1 | err= ran=1 opens=1 | err=lock open PATH ran=0 opens=0\n", 'open: tried again when the folder went away, ten times');
-        $E->is($got{noflock}, "alone: err= ran=1 left=0 replaced: err=lock-timeout ran=0 kept=1 late: err=lock-timeout ran=0 kept=1\n", 'noflock: a replaced record waits');
+        $E->is($got{noflock}, "alone: err= ran=1 left=0 replaced: err=lock-timeout ran=0 kept=1 late: err=lock-timeout ran=0 kept=1 slept=30\n", 'noflock: a replaced record waits');
         $E->is($got{passing}, "1 0\n", 'passing: flock is asked three times before records alone hold the lock');
-        $E->is($got{language}, 'alive=111111 verified=0 bound=1 owner=1 mapped=111 alive=000000 verified=0 bound=0 owner=0 mapped=000' . "\n",
+        $E->is($got{language}, 'alive=111111 verified=0 bound=1 owner=1 own=1 mod=111 mapped=111 alive=000000 verified=0 bound=0 owner=0 own=0 mod=000 mapped=000' . "\n",
                'language: a start time in another language is its process\'s');
         $E->is($got{digit}, "err= ran=1 gonegone\n", 'digit: digits outside ASCII are no pid');
     },

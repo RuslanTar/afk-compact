@@ -55,7 +55,7 @@ PLAN_RULES = {
                 "same polling; open with read, write and delete sharing, so other processes can still read the record "
                 "and rename or delete files. A failed lock call means held only when another process holds the byte: "
                 "keep polling up to wait_ms, then lock-timeout; any other failure switches to records-only mode, where "
-                "the record loop alone keeps callers apart, as lock.pm:282 does today",
+                "the record loop alone keeps callers apart, as lock.pm:281 does today",
     "W-LOCK-2": "open for read+append, lock as in W-LOCK-1 except that the lock call blocks with no timeout "
                 "(LockFileEx without LOCKFILE_FAIL_IMMEDIATELY), as flock does today, and the row is written without "
                 "the lock when locking fails, as util.pm:493-495 does; one write per row",
@@ -293,7 +293,7 @@ PROBE_SESSION_RULES = {
                 "native lock do not exclude each other in either order (the P-W7 row of PROBES.md), so no "
                 "clause alone keeps a mixed install apart, and a hold that has no record yet is covered by none of "
                 "them (lock-held-no-record stays an expected failure under MSYS Perl). A record that a Perl helper "
-                "wrote under MSYS holds an MSYS pid (lock.pm:297) and no start time (P-W7), so the native helper never"
+                "wrote under MSYS holds an MSYS pid (lock.pm:296) and, before 0.1.17, no start time (P-W7), so the native helper never"
                 " reads that pid as a Windows pid: (c) treats the record as cannot-check",
     "W-PROC-2": "; on Windows the walk finds claude.exe 1, 2 or 3 parents above the hook form's own program (exec, "
                 "powershell and mod forms: its direct parent; a powershell form that starts powershell: two; a shell "
@@ -389,7 +389,7 @@ PLAN_WINDOWS["W-LOCK-4"] = [
      " was .NET's FileStream.Lock, so LockFileEx itself is inferred", "M"),
     ("MSYS $$ is an MSYS pid, not the Windows pid", "M"),
     ("MSYS ps has no -o (ps -o lstart exits 1, unknown option -- o), so the Perl helper writes no start "
-     "time there", "M"),
+     "time there (before 0.1.17, which takes it from /proc/<pid>/stat)", "M"),
     ("after a plugin update an older session can keep running the old version for up to 14 days of cache "
      "life, so an old Perl and a new native helper can overlap", "I"),
 ]
@@ -880,27 +880,27 @@ class Planted(unittest.TestCase):
         """a citation in about is held by the contract's top-level `cites` list, one in a probe's
         question by the probe's own `cites`, not by the top-level list (a review)"""
         d = self.doc()
-        d["about"] += " (lock.pm:282)"
+        d["about"] += " (lock.pm:281)"
         self.save(d)
-        self.fails(r"^CITE about: lock\.pm:282 is held by no \{src, anchor\} pair, checked citation or `cites` entry of "
+        self.fails(r"^CITE about: lock\.pm:281 is held by no \{src, anchor\} pair, checked citation or `cites` entry of "
                    r"the contract ")
-        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:282", "has": ["flock"]}]
+        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:281", "has": ["flock"]}]
         self.save(d)
         code, out = run(["--check"], self.root)
         self.assertEqual(code, 0, out)
-        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:282", "has": ["no such text"]}]
+        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:281", "has": ["no such text"]}]
         self.save(d)
-        self.fails(r"^CITE the contract cites plugin/helper/lib/lock\.pm:282: lines 282 hold none of ")
+        self.fails(r"^CITE the contract cites plugin/helper/lib/lock\.pm:281: lines 281 hold none of ")
         self.reset()
         d = self.doc()
-        d["probes"][0]["question"] += " (lock.pm:282)"
-        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:282", "has": ["flock"]}]
+        d["probes"][0]["question"] += " (lock.pm:281)"
+        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:281", "has": ["flock"]}]
         self.save(d)
-        self.fails(r"^CITE probes\[0\] question: lock\.pm:282 is held by no \{src, anchor\} pair, checked citation or "
+        self.fails(r"^CITE probes\[0\] question: lock\.pm:281 is held by no \{src, anchor\} pair, checked citation or "
                    r"`cites` entry of probes\[0\] ",
-                   r"^CITE UNUSED the contract cites plugin/helper/lib/lock\.pm:282: ")
+                   r"^CITE UNUSED the contract cites plugin/helper/lib/lock\.pm:281: ")
         del d["cites"]
-        d["probes"][0]["cites"] = [{"at": "plugin/helper/lib/lock.pm:282", "has": ["flock"]}]
+        d["probes"][0]["cites"] = [{"at": "plugin/helper/lib/lock.pm:281", "has": ["flock"]}]
         self.save(d)
         code, out = run(["--check"], self.root)
         self.assertEqual(code, 0, out)

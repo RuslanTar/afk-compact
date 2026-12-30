@@ -1093,7 +1093,7 @@ class Planted(unittest.TestCase):
         a remover renamed in both places, a mode_src moved to another write, a dropped pin and a
         changed mode each fail"""
         WF81 = {"src": "plugin/helper/lib/watch/prune.pm:101", "anchor": "rmdir $d;"}
-        LOCK = {"src": "plugin/helper/lib/lock.pm:276", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"}
+        LOCK = {"src": "plugin/helper/lib/lock.pm:275", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"}
 
         def rename_remover(e):
             e["removers"] = ["sweep"]
