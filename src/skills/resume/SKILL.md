@@ -178,17 +178,22 @@ Union by runtime id (agent id, run id, task id, pid); `B-n` is only a handle. Li
 
 ## R8 Report, then ask once
 
-Short, this order, no recap. Always write Status, Goal and Next. Write any other line or part only when it reports something: leave out one that would say none, nothing or unchanged. <!-- no filled-in empty lines -->
+Short, this order, no recap. Always write Status, Goal and Next:
 
 ```
 Status: on-track | drifted | blocked · Handoff: <path> · <age> · <relation, integrity: only when not own and ok> · <worktree> · <branch> · <HEAD>
 Goal: <ticket goal>; latest request: <quote or paraphrase>
+Next: Starting <Step 1> now | Stopped: <stop rule>
+```
+
+Between Goal and Next add one of these, or a part, only when it has something to report, never "none": <!-- no filled-in empty lines -->
+
+```
 Drift: <changed rows only>
 In flight: <B-n id: status → action>
 Evidence: <missing, withheld, redacted or pruned items that a next step needs>
 Binding: <the U- rules the next steps touch> · approvals carried: U-n (<action>) · decided without you (say if any is wrong): <D-n choice of source agent that changes result, scope, cost or risk>
 Could not verify: <items a next step rests on>
-Next: Starting <Step 1> now | Stopped: <stop rule>
 ```
 
 End with the verdict: `Needs you:` and numbered items in plain language, or the one line `Nothing needed from you`; needs that come later go on one `Coming up:` line, never in the list. Under `resume_proceed: confirm` (R9) the first item is the user's go. For each item give: <!-- the agent's own D- lines are shown so the user can overturn them; this verdict in plain words; review-fix: under confirm the work waits on the user's go -->

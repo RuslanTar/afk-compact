@@ -99,8 +99,8 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
                inside the template), `spec §N`, handoff `Step N[.M]`/`Steps N–M` and resume
                `R<n>`/`5a`-`5d` resolves, and its target's first word equals the recorded map
   no-args-inline AT-TX-06, AT-WB-15: no `$ARGUMENTS` in a shipped SKILL, reference or asset
-  readback     AT-TX-07: resume R8 report block has no `*`-marked line; the sentence
-               that names the lines always written
+  readback     AT-TX-07: resume R8 report blocks have no `*`-marked line; the sentences on
+               the lines always written (alone in the first block) and the added ones
   no-run-text  AT-TX-08 / AT-SR-10: no skill or asset says NO_RUN_FORBIDDEN (the
                old never-run wording, or foreign text inline in a `risk --cmd '…'` call); the
                resume SKILL, resume-context line 1. and handoff Step 2 hold their check-then-act
@@ -1115,12 +1115,13 @@ def no_args_inline_hits(target, brand):
     return out
 
 
-READBACK_SENTENCE = "Always write Status, Goal and Next."
+READBACK_ALWAYS = "Always write Status, Goal and Next:"
+READBACK_ADD = "only when it has something to report"
 
 
 def readback_hits(target, brand):
-    """AT-TX-07 (resume-rem-7): the resume SKILL R8 report block has no `*`-marked line, and R8
-    names the lines that are always written."""
+    """AT-TX-07 (resume-rem-7): the resume SKILL R8 report blocks have no `*`-marked line; R8 names
+    the lines that are always written, and its first block holds these alone."""
     path, lines = _shipped(target, RESUME_REL, brand)
     if lines is None:
         return [_missing(path, "AT-TX-07 readback")]
@@ -1132,11 +1133,16 @@ def readback_hits(target, brand):
     if len(fence) < 2:
         out.append((path, None, "AT-TX-07 block", "AT-TX-07 block: R8 has no fenced report block", ""))
     else:
-        for ln in r8[fence[0] + 1:fence[1]]:
-            if re.match(r"^\s*\*", ln):
-                out.append((path, None, "AT-TX-07 starred", "AT-TX-07 starred: R8 report line {!r}".format(ln[:60]), ln))
-    if READBACK_SENTENCE not in "\n".join(r8):
-        out.append((path, None, "AT-TX-07 sentence", "AT-TX-07 sentence: R8 lacks {!r}".format(READBACK_SENTENCE), ""))
+        for a, b in zip(fence[::2], fence[1::2]):
+            for ln in r8[a + 1:b]:
+                if re.match(r"^\s*\*", ln):
+                    out.append((path, None, "AT-TX-07 starred", "AT-TX-07 starred: R8 report line {!r}".format(ln[:60]), ln))
+        first = [ln.lstrip("* ").split(":")[0] for ln in r8[fence[0] + 1:fence[1]]]
+        if first != ["Status", "Goal", "Next"]:
+            out.append((path, None, "AT-TX-07 block", "AT-TX-07 block: R8's first block holds {}".format(", ".join(first)), ""))
+    for text in (READBACK_ALWAYS, READBACK_ADD):
+        if text not in "\n".join(r8):
+            out.append((path, None, "AT-TX-07 sentence", "AT-TX-07 sentence: R8 lacks {!r}".format(text), ""))
     return out
 
 
