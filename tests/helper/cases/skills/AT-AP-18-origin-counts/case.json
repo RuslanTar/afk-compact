@@ -56,8 +56,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-2 git push origin feat/x → branch feat/x @ 1a2b3c4; U-4 git push origin feat/z → branch feat/z @ 1a2b3c4; U-5 git push origin feat/t → branch feat/t @ 1a2b3c4; U-6 git push origin feat/u → branch feat/u @ 1a2b3c4$",
-     "^Approvals \\(gate, re-ask\\): U-7 git push origin main → branch main @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-3$"
+     "^Approvals \\(unchecked\\): U-3, U-7$"
     ],
     "rows": [
      {
@@ -66,8 +65,8 @@
       "fields": {
        "source": "summary",
        "checked": 4,
-       "gate": 1,
-       "unchecked": 1,
+       "gate": 0,
+       "unchecked": 2,
        "origins": {
         "human": 1,
         "none": 1,

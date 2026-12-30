@@ -25,7 +25,7 @@ The private store is never written inside a git work tree unless that path is gi
 ## Outward steps need your words
 
 - A lost background job starts again by itself only when it is read-only or on your allowlist; production writes and anything with outside effects always ask. See [Lost background jobs](background-jobs.md#lost-background-jobs).
-- An approval carries across a compaction only when your words are found in a message you typed and its targets still match. Deploys, production writes and pushes to a protected branch always ask again. See [Safety and approvals](safety-and-approvals.md).
+- An approval carries across a compaction only when your words are found in a message you typed and its targets still match. It lapses only for risky or production-affecting actions: deploys, production writes, force-pushes, branch, tag or recursive deletes and the branches you listed always ask again. See [Safety and approvals](safety-and-approvals.md).
 - The six settings that let the plugin act without asking are read from your own settings file only, and the plugin never changes them. See [Consent keys](configuration.md#consent-keys).
 
 ## Every default is listed with its cost

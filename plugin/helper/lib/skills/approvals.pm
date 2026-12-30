@@ -43,7 +43,12 @@ package skills::approvals;
 #         (_push_named, _branch_word; not `HEAD`, a number, a filler word, a tag, a command
 #         substitution, a file path or a repo slug);
 #         P-3 a local merge (not a merge request) whose words name a protected branch is
-#         protected-push ("merge feat/x into main" is re-asked);
+#         protected-push;
+#         0.1.27: P-1 to P-4 are the default for a shipped protected name, and one thing carries:
+#         a push or a merge whose whole action fits the small grammar of _ordinary ("git push
+#         origin main", "merge feat/x into main") and goes to a branch the line's targets name.
+#         A branch of the user's setting always asks, and so does a command git::risky knows
+#         (a force-push, a branch or tag delete, `rm -r`), on any branch;
 #         P-4 a name after its remote prefix counts as that branch (`team/release` is `release`);
 #         the remote's default branch is protected, as in `risk` (spec §4 Explicit gate, §12
 #         protected-push; not a reading);
@@ -56,7 +61,11 @@ package skills::approvals;
 #         item: a quote under 4 words is the whole message, or one whole numbered line of it that
 #         answers the one item of the closing list naming a target, or, when no numbered item of
 #         the assistant text names one, itself holds an outward verb of the action or a target
-#         (see transcript.pm "Matching item"); count and log
+#         (see transcript.pm "Matching item"); words found (0.1.27): a short quote that is the
+#         owner's whole message, numbered line or dialog answer, an assent to a text that asks for
+#         the action and names nothing else (_fits; transcript.pm "Words found"), carries an action that is no gate and tells of no force,
+#         delete, rewrite or publish (`loose` of classes), on a line of its own that tells the
+#         session to compare the target first; count and log
 #         origin: only the owner's own typing holds the user's words (transcript::person_input,
 #         0.1.19: never another session's relayed message or notice, a notification, a row with
 #         an SDK marker or an unknown origin, whatever origin it carries; the owner's prompts
@@ -247,7 +256,7 @@ my $STATE_WORDS = qr/·[ \t]*(?:once|standing)\b|\bnot yet used\b|\bused[ \t]+[0
 # nothing count as none. A line without targets is read with its action alone and keeps every
 # gate: classes reads the action, a push that names no branch is protected-push (P-2), and so is
 # a local merge that names no branch it merges into (classes).
-my $LOOSE_RE = qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\((?:[^()"]|"[^"]*")*\))?[ \t]+—[ \t]+(?:action[ \t]+)?((?:(?!\bU-[0-9]+:?[ \t]+approval\b|·[ \t]+targets\b).)+?)(?:[ \t]+·[ \t]+targets[ \t]+((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)+?))?[ \t]+·[ \t]+(?:(once|standing(?:[ \t]*\([^)]*\))?)[ \t]+·[ \t]+)?(not yet used|used\b)/;
+my $LOOSE_RE = qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\((?:[^()"]|"[^"]*")*\))?[ \t]+—[ \t]+(?:action:?[ \t]+){0,2}((?:(?!\bU-[0-9]+:?[ \t]+approval\b|·[ \t]+targets?\b).)+?)(?:[ \t]+·[ \t]+targets?:?[ \t]+((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)+?))?[ \t]+·[ \t]+(?:(once|standing(?:[ \t]*\([^)]*\))?)[ \t]+·[ \t]+)?(not yet used|used\b)/;
 my $LOOSE_ANY_RE = qr/\bU-([0-9]+):?[ \t]+approval[ \t]+"/;
 
 # _names_something(text) -> 1 when an action or targets text names something: a letter or a digit
@@ -626,7 +635,8 @@ sub section_lines {
     return \%in;
 }
 
-# classes(entry [, cwd]) -> {outward => [class ids], gate => gate id | undef}
+# classes(entry [, cwd]) -> {outward => [class ids], gate => gate id | undef, to => ["remote/branch"...] | undef,
+# loose => 0|1, plain => 1 for an ordinary action at a shipped protected name}
 # The outward ids are the class patterns' hits on the action and targets, else the plain
 # words' ($ACTION_WORDS). The gate is read from both ("git push origin
 # feat/x and deploy" names a deploy although a class pattern matched the push). A push, or a
@@ -635,7 +645,11 @@ sub section_lines {
 # add-only) or the remote default branch of origin or upstream in cwd, each side of a `src:dst`
 # refspec and a name after its remote prefix (`fork/main`) counted. Settled as built
 # (see the header): P-1 to P-4; what names a branch for P-2:
-# _push_named.
+# _push_named. 0.1.27: an ordinary push or merge to a shipped name (_ordinary) is no gate; `to` is
+# the shipped branches such a push goes to, for the watcher. `loose`: the action tells of a
+# force, a delete, a rewrite, a publish or an HTTP write, though no gate reads them; words found
+# alone never carry these. An action _ordinary takes is not. `ord`: _ordinary's reading when the
+# action goes to a shipped protected name; the user's words are then read by _grants.
 sub classes {
     my ($e, $cwd) = @_;
     my $text = "$e->{action} · $e->{targets_text}";
@@ -655,6 +669,8 @@ sub classes {
     $any{push} = 1 if $any{'force-push'};
     my %gates = map { $_ => 1 } @{ (eval { skills::spec::get(q(explicit_gate_classes)) }) || [] };
     my ($gate) = grep { $gates{$_} } @ids, (grep { $word{$_} } map { $_->[0] } @ACTION_WORDS);
+    require git;
+    $gate //= git::risky($e->{action});
     # Production: one named read carries; a write or an unclear action is the
     # prod-write gate.
     my $prod;
@@ -671,11 +687,14 @@ sub classes {
         else { $gate = 'prod-write' }
     }
     my $merge = $e->{action} =~ /\bmerge\b/i && !$any{'mr-write'};
-    if (!defined $gate && ($any{push} || $merge)) {
+    # A merge request's merge counts for the user's own list only (0.1.27).
+    my $mr = $e->{action} =~ /\b(?:merg(?:e|es|ing)|land|integrate|ff|fast-forward)\b|\b(?:accept|squash)\b.*(?:\b(?:MR|PR|branch|merge request|pull request)\b|![0-9])/i;
+    my ($to, $plain, $ord, $unread);
+    if (!defined $gate && ($any{push} || $merge || $mr)) {
         my $pre = skills::spec::regex_at('protected_branch_re');
         my $pb = skills::core::protected();
         my %def = map { $_ => 1 } _default_branches($cwd);
-        my $protected = 0;
+        my ($protected, $shipped) = (0, 0);
         for my $t (@{ $e->{targets} }, $e->{action}) {
             my $id = $t =~ s/\s+@\s.*\z//sr;
             for my $w (split /[\s`'"]+/, $id) {
@@ -688,7 +707,8 @@ sub classes {
                     my $b = $part =~ s{\A\+}{}r;
                     $b =~ s{\Arefs/(?:heads|remotes)/}{};
                     for my $n ($b, ($b =~ m{\A[^/]+/(.+)\z} ? $1 : ())) {
-                        $protected = 1 if ($pre && lc($n) =~ $pre) || $def{$n} || defined skills::core::protected_user($n, $pb);
+                        $shipped = 1 if ($pre && lc($n) =~ $pre) || $def{$n};
+                        $protected = 1 if defined skills::core::protected_user($n, $pb);
                     }
                 }
             }
@@ -696,13 +716,254 @@ sub classes {
         # `--all`, `--branches` and `--mirror` push every branch, protected ones too, whatever the
         # target names (0.1.16 review; `--tags` is the unnamed-push rule's, as before).
         $protected = 1 if $any{push} && $e->{action} =~ /(?<![\w-])--(?:all|branches|mirror)(?![\w-])/;
-        $gate = 'protected-push' if $protected || ($any{push} && $PUSH_UNNAMED_IS_GATE && !_push_named($e, $cwd));
+        $gate = 'protected-push' if $protected;
+        my $is = sub { ($pre && lc($_[0]) =~ $pre) || $def{ $_[0] } };
+        if (!defined $gate && ($any{push} || $merge)) {
+            my $o = $shipped ? _ordinary($e, $cwd, $is) : undef;
+            $plain = 1 if $o;
+            $ord = $o;
+            $to = [ map { "$o->{remote}/$_" } grep { $is->($_) } @{ $o->{to} } ] if $o && $o->{push};
+            $gate = 'protected-push' if $shipped ? !$o : $any{push} && $PUSH_UNNAMED_IS_GATE && !_push_named($e, $cwd);
+        }
         # 0.1.19: a summary line without targets names its branches only in the action, so a local
         # merge there must name the branch it merges into (`into <branch>`), else it may land on a
         # protected branch unseen: fail closed.
-        $gate = 'protected-push' if !defined $gate && $merge && !@{ $e->{targets} || [] } && !_merge_into_named($e->{action}, $cwd);
+        $gate = 'protected-push' if !defined $gate && !$shipped && $merge && !@{ $e->{targets} || [] } && !_merge_into_named($e->{action}, $cwd);
+        # A merge request's merge is no gate, but its words are read by the closed rule too.
+        # One outside the grammar ("merge MR !58 (retry fix) into main") is read for its ids and branch alone.
+        if (!defined $gate && $shipped && $mr && !$ord) { $ord = _ordinary($e, $cwd, $is) // _mr_named($e, $is) or $unread = 1 }
+        undef $ord unless $ord && grep { $is->($_) } @{ $ord->{to} };
     }
-    return { outward => \@ids, gate => $gate, prod => $prod };
+    my $act = $e->{action} =~ s/\bsquash[- ]merge|--squash\b|\bsquash(?= (?:MR|PR|!))//gir;
+    my $bad = qr/\A(?:force-push|history-rewrite|recursive-delete|publish|http-write)\z/;
+    my $loose = !$plain && (grep({ $_->[0] =~ $bad && $act =~ $_->[1] } @ACTION_WORDS)
+        || grep({ $_->{class} =~ $bad && $act =~ $_->{re} } @{ (eval { skills::spec::outward_classes() }) || [] })
+        || $act =~ /\b(?:forc(?:e|ed|ing|ibly)|remov(?:e|es|ing)|prun(?:e|ing)|overwrit(?:e|es|ing)|clean|discard|eras(?:e|ing)|kill|purg(?:e|ing)|destroy|reset|revert|get(?:ting)? rid)\b/i);
+    return { outward => \@ids, gate => $gate, prod => $prod, to => $to, plain => $plain, ord => $ord, unread => $unread, loose => $loose ? 1 : 0 };
+}
+
+# The grammar of an ordinary push or merge (_ordinary), an allow list: a word outside it asks. A
+# list of bad wordings never closes (0.1.27 review).
+my $NAME = qr{[A-Za-z0-9_][A-Za-z0-9_./-]*};
+my $SHA = qr/[0-9a-f]{7,40}/;
+my $RM = qr/(?i:origin|upstream|fork|github|gitlab)/;
+my $TAG = qr/v?[0-9]+(?:\.[0-9A-Za-z-]+)+|vX\.Y\.Z/;
+my $HEADS = qr{(?:the )?(?:local )?(?:branch )?(?:refs/heads/)?};
+my $BRANCH = qr{$HEADS$NAME(?: branch)?};
+my $BRANCHES = qr{$BRANCH(?:(?:, and | and |, )$BRANCH)*};
+# What may follow the action: a condition, the order of a train, "fast-forward only", "no force".
+my $CHECKS = qr{(?:(?:the|its|their|all|both|each) )*(?:(?:full|final|release) )?(?:CI|tests?|checks?|pipelines?|suites?|gates?|reviews?|builds?|everything)(?: (?:is|are|has|have))?(?: (?:green|pass(?:es|ed)?|done|succeed(?:s|ed)?|finish(?:es|ed)?))?}i;
+my $WHEN = qr/(?:once|when|after|if) $CHECKS(?: and $CHECKS)*/i;
+my $NOFORCE = qr/(?:no|never|not|without|do not|don't)(?: an?)?(?: use)? (?:force(?:[- ]push)?|--force)/i;
+my $KEEP = qr/(?:and )?(?:keep the|(?:do not|don't) delete the|without deleting the)(?: source)? branch/i;
+my $FF = qr/(?:as a )?(?:fast-forward|ff)(?:[ -]only)?/i;
+my $AFTER = qr/(?:$WHEN|$NOFORCE|$KEEP|$FF|in (?:(?:the|that|this|train|merge|listed|given) )*order|in this repo(?:sitory)?|without asking(?: again)?|any time|[0-9]+ commits?|locally|now|directly|as is|as it is)/i;
+# What is pushed, beside a commit or a branch name.
+my $WORK = qr/(?:(?:the|these|this|my|our|both|all|an?|any) )*(?:(?:[0-9]+|one|two|three|four|five|last|latest|new|local|current|reviewed|approved|tested|finished|remaining|gated|ready|release|docs|changelog|readme|merge) )*(?:commits?|changes?|updates?|work|fix(?:es)?|merges?|results?|versions?|release|branch|it|them)(?: $TAG| $SHA(?:(?:,| and|, and) $SHA)*)?/i;
+# How a merge begins, and the words of what is merged, beside merge request ids, commits and
+# branch names.
+my $MERGE = qr/(?:(?:squash|ff|fast-forward)[- ])?merge/i;
+my $PART = qr/\A(?:MRs?|PRs?|merge|pull|requests?|the|this|these|both|approved|reviewed|green|tested|train|of|and|then|branch|commits?|it|them|HEAD)\z/i;
+my $MR = qr/(?:(?:MR|PR|merge request|pull request) [!#]?|[!#])/;
+my $OPEN_MR = qr/(?:,| and)(?: then)? (?:open|create) (?:an?|the)(?: draft)? (?:MR|PR|merge request|pull request)(?: (?:(?:in)?to|against|for) $NAME)?/;
+my $STATE = qr/(?: \@ (?:(?:the|current|local|head|tip) )*(?:$SHA|[0-9a-f]{4,6}|[a-z]|new|head|tip|HEAD)(?: (?:->|→|to) $SHA)?| at (?:the|its|their) heads?(?: that pass(?:es)? review)?| \((?:tip |head )?$SHA\))(?: \(local\))?/;
+my %REPO;
+
+# _repo(cwd) -> {word => qr, slug => {owner/repo => remote}, remote => {remote => 1}, host => {github |
+# gitlab => remote}}: what names this repository in a line, its folder's name or the last part of it
+# (`loyal-web`, `web`), and the owner/repo and the host of each remote's URL, lower-cased.
+sub _repo {
+    my ($cwd) = @_;
+    return $REPO{ $cwd // '' } //= do {
+        my $r = defined $cwd ? eval { skills::gitfacts::where($cwd)->{repo} } : undef;
+        my @w = grep { defined && length } $r, ($r // '') =~ /-([^-]+)\z/;
+        my (%slug, %rem, %host);
+        my $u = defined $cwd ? eval { skills::gitfacts::git($cwd, 'config', '--get-regexp', '^remote\..*\.url$') } : undef;
+        for my $l (split /\n/, ref $u eq 'HASH' && $u->{rc} == 0 ? $u->{out} // '' : '') {
+            $rem{ lc $1 } = 1 if $l =~ /\Aremote\.(\S+)\.url /;
+            $host{ lc $2 } //= $1 if $l =~ /\Aremote\.($git::REMOTE)\.url \S*?(github|gitlab)\.com[:\/]/;
+            $slug{ lc $2 } //= $1 if $l =~ m{\Aremote\.($git::REMOTE)\.url \S*?[:/]([^/:\s]+/[^/:\s]+?)(?:\.git)?/?\z};
+        }
+        { word => (@w ? qr/(?:(?:${\ join '|', map { quotemeta } @w }) )?/ : qr/(?:)/), slug => \%slug, remote => \%rem, host => \%host };
+    };
+}
+
+# _ordinary(entry, cwd, is) -> {to => [branch...], remote, push => 0|1} when the whole action is one
+# ordinary push or merge and each branch it goes to is one the targets name, else undef; `is` tells
+# a shipped protected name. In words: "push [<commits | branch>] to [<remote>/]<branch>", "push
+# <branch>[ and <branch>] [to <remote>]", "merge | squash-merge | fast-forward <ids, commits or
+# branches> into <branch> [and push it]"; as a command: git::plain_push, more than one with `&&`. A
+# push of a named branch may add "and open an MR into <branch>". A push may add a tag or a release
+# ("push, tag, release", "push main and tag v1.2.0") when a target names the tag, or the pattern
+# vX.Y.Z. The branch may follow the name of this repository ("into web main"), and its owner/repo
+# stands for the remote. An action that names no branch ("push", "git push") goes to the one branch
+# the targets name. A remote, a merge request's id or its target branch that the action and the
+# targets both name must be the same.
+sub _ordinary {
+    my ($e, $cwd, $is) = @_;
+    $cwd //= skills::util::cwd();
+    my $repo = _repo($cwd);
+    my $W = $repo->{word};
+    my ($act, $tgt) = map {
+        my $x = _plain_words($_);
+        $x =~ s{(?<![^ ])(?:git(?:hub|lab)\.com/)?([\w.-]+/[\w.-]+)(?![^ ,])}{$repo->{slug}{ lc $1 } // $1}ge if $x !~ /\Agit /;
+        $x;
+    } $e->{action}, $e->{targets_text};
+    # Targets written behind the action without their label.
+    $tgt = $1 if $tgt eq '' && $act =~ s/ · (.+)\z//;
+    # The targets: each a branch, a merge request, a tag or a remote, at its state, and nothing else.
+    $tgt =~ s/ \($AFTER(?:, $AFTER)*\)| $FF(?=,|\z)//g;
+    my (%t, @mr, %tag, $trem);
+    for my $t (split /, /, $tgt) {
+        if ($t =~ /\A$W$MR([0-9]+)(?: into ($NAME))?$STATE?\z/) { push @mr, [ $1, $2 ] }
+        elsif ($t =~ /\A(?:MR|PR) (?:in)?to $NAME(?: \@ new)?\z/) { push @mr, [] }
+        elsif ($t =~ /\Atags? ($TAG)$STATE?\z/) { $tag{$1} = 1 }
+        elsif ($t =~ /\A(?:remote|repo) ($RM)\z/) { $trem = lc $1 }
+        elsif ($t =~ m{\A(?:branch )?$W(?:($RM)[/ ])?($NAME)(?: \(($RM)\))?(?: from $NAME)?$STATE?(?: \(base $NAME$STATE?\))?\z}) { $t{$2} = lc($1 // $3 // '') }
+        else { return undef }
+    }
+    my $p = _act($act, $cwd, $is, \%t, $W) or return undef;
+    my ($push, @to) = ($p->{acts}{push}, @{ $p->{to} });
+    return undef if $p->{acts}{merge} && !@to;
+    # What is merged: ids the targets hold when they hold any, and names of branches or commits.
+    # Targets that name another branch beside the one it goes to name the source.
+    for my $n (@{ $p->{ids} }) { return undef if @mr && !grep { defined $_->[0] && $_->[0] == $n } @mr }
+    return undef if !$p->{git} && keys %t > 1 && grep { !exists $t{$_} } @{ $p->{src} };
+    if (!@to) { return undef unless keys %t == 1; @to = keys %t }
+    # A train of merge requests names the branch it goes into in the action alone; so does a line
+    # with no targets.
+    return undef if grep { !exists $t{$_} } @to
+        and %t || @to > 1 || (@mr && ($push || $p->{named})) || !($is->($to[0]) || _branch_word($to[0], $cwd));
+    return undef if !$push && grep { defined $_->[1] && $_->[1] ne $to[0] } @mr;
+    # A tag is pushed beside the branch only when a target names it.
+    return undef if grep { !_tag_among($_, \%tag) } @{ $p->{tags} };
+    my %r = map { lc $_ => 1 } @{ $p->{rem} };
+    my %tr = map { $_ => 1 } grep { defined && $_ ne '' } $trem, map { $t{$_} } @to;
+    return undef if keys %r > 1 || keys %tr > 1 || (%r && %tr && !$tr{ (keys %r)[0] });
+    # For the user's words (_covers): every branch beside the ones it goes to, and every id; `bare`:
+    # the ones of them the targets do not name.
+    my %to = map { $_ => 1 } @to;
+    my %src = map { $_ => 1 } grep { !$to{$_} } @{ $p->{src} }, keys %t;
+    my %id = map { $_ => 1 } @{ $p->{ids} }, map { $_->[0] // () } @mr;
+    return { to => \@to, remote => (keys %r)[0] // (keys %tr)[0] // 'origin', push => $push ? 1 : 0,
+             acts => $p->{acts}, src => [ sort keys %src ], ids => [ sort keys %id ], tag => \%tag,
+             bare => [ grep { !$to{$_} && !exists $t{$_} } @{ $p->{src} } ] };
+}
+
+# _mr_named(entry, is) -> _ordinary's reading of a merge request's merge that is outside that grammar, by the ids
+# and the one shipped protected branch behind "into" or "to" that the record names; undef without them.
+sub _mr_named {
+    my ($e, $is) = @_;
+    my $text = "$e->{action} · $e->{targets_text}";
+    return undef if length $text > 2000;
+    my %id = map { 0 + $_ => 1 } $text =~ /$MR([0-9]{1,6})\b/g;
+    my %to = map { $_ => 1 } grep { $is->($_) } map { s/[.\/-]+\z//r } $e->{action} =~ /\b(?:in)?to $HEADS(?:$RM\/)?($NAME)/g;
+    return undef unless %id && keys %to == 1;
+    return { to => [ keys %to ], remote => 'origin', push => 0, acts => { merge => 1 }, src => [], ids => [ sort keys %id ], tag => {}, bare => [] };
+}
+
+# _tag_among(name, {tag => 1}) -> 1 when the tags hold the name ('' is any), or the pattern vX.Y.Z.
+sub _tag_among {
+    my ($n, $tag) = @_;
+    return %$tag ? 1 : 0 if $n eq '';
+    my %t = map { s/\Av(?=[0-9])//r => 1 } keys %$tag;
+    return $t{ $n =~ s/\Av(?=[0-9])//r } || ($tag->{'vX.Y.Z'} && $n =~ /\Av?[0-9]+\.[0-9]+\.[0-9]+/) ? 1 : 0;
+}
+
+# _act(text, cwd, is, {target branch => 1}, repository word) -> what one push or merge in the
+# grammar above does, else undef: {acts => {push|merge|tag|release|mr => 1}, to => [branch...], src =>
+# [branch it comes from...], ids => [merge request...], rem => [remote...], tags => [tag or ''...],
+# named => 1 when a source is named, git => 1 for a command}. A merge may name no branch it goes into
+# here; _ordinary refuses that in a recorded action. The user's own words are read by it too
+# (_request).
+sub _act {
+    my ($act, $cwd, $is, $t, $W) = @_;
+    1 while $act =~ s/[,;]? \(?$AFTER\)?\z//;
+    my ($push, $from, @to, @rem, @tags, @src, %do);
+    my $git = $act =~ /\Agit / ? 1 : 0;
+    if ($git) {
+        # A quote, an escape or a variable stays in a word here, so plain_push refuses it.
+        my @c = split / && /, $act;
+        for my $c (@c) {
+            my $p = git::plain_push(split / /, $c) or return undef;
+            return undef if @c > 1 && !@{ $p->{to} };
+            push @rem, $p->{remote};
+            push @{ $_ =~ /\A$TAG\z/ && !exists $t->{$_} ? \@tags : \@to }, $_ for @{ $p->{to} };
+            push @src, @{ $p->{from} };
+        }
+        return undef if @tags && !@to;
+        $do{tag} = 1 if @tags;
+        $push = 1;
+    }
+    elsif ($act =~ s/\A(?:commit(?: $WORK)?(?:,| and)(?: then)? )?push\b//i) {
+        $push = 1;
+        if ($act =~ s/\A((?:(?:, and |, | and |\/)(?:tag|release))+)(?= |\z)//) {
+            push @tags, '';
+            $do{$_} = 1 for $1 =~ /tag|release/g;
+            # "push, tag and release 0.1.13"
+            push @tags, $1 if $act =~ s/\A ($TAG)(?= to |\z)//;
+        }
+        if ($act =~ s/(?:, and|,| and)(?: then)?(?: push)?(?: the)? tag(?: it| ($TAG))?((?:, and|,| and) release(?: it)?)?\z//) {
+            push @tags, $1 // '';
+            @do{ 'tag', $2 ? 'release' : () } = (1, 1);
+        }
+        my $mr = $act =~ s/$OPEN_MR\z//;
+        $do{mr} = 1 if $mr;
+        my $place = qr{$W(?:($RM) )?($BRANCHES)(?: (?:on|at) ($RM))?};
+        my $list;
+        if ($act =~ /\A(?: $WORK)?(?: to ($RM))?\z/) { push @rem, $1; return undef if $mr }
+        elsif ($act =~ /\A(?: (?:$WORK|(?:commit )?$SHA))? to $place\z/) { $list = $2; push @rem, $1, $3 }
+        elsif ($act =~ /\A (?:($RM) )?($BRANCHES)(?: to ($RM))?\z/) { $list = $2; push @rem, $1, $3 }
+        elsif ($act =~ /\A $HEADS($NAME)(?: branch)? to $place\z/) {
+            ($from, $list) = ($1, $3);
+            push @rem, $2, $4;
+            return undef if $from ne 'HEAD' && $from =~ $PART;
+        }
+        else { return undef }
+        @to = split /, and | and |, /, $list if defined $list;
+    }
+    else {
+        $do{merge} = 1;
+        # The branch merged into is pushed too when the line says so.
+        my $p;
+        if ($act =~ s{(?:,| and)(?: then)? push(?: it)?(?: to)?(?: (?:($RM)(?:[ /]|\z))?($NAME)?)?(?: to ($RM))?\z}{}) { ($push, $p) = (1, $2); push @rem, $1, $3 }
+        $act =~ s/ --(?:no-ff|ff-only|squash)\z//;
+        my $to;
+        if ($act =~ /\A(?:$MERGE(?: (.+?))? (?:in)?to|(?:ff|fast-forward) (.+?) into) $W(?:($RM) )?($BRANCH)\z/i) { ($from, $to) = ($1 // $2, $4); push @rem, $3 }
+        elsif ($act =~ /\A(?:ff|fast-forward) ($BRANCH)(?: to ($NAME))?\z/i) { ($to, $from) = ($1, $2) }
+        elsif ($act =~ /\A$MERGE(?: (.+))?\z/i) { $from = $1 }
+        else { return undef }
+        @to = $to // ();
+        $to =~ s{\A$HEADS(?:$RM/)?}{} if defined $to;
+        return undef if defined $p && $p ne ($to // '') =~ s/ branch\z//r;
+    }
+    for my $b (@to) {
+        next if $git;
+        $b =~ s/\A$HEADS|(?<=.) branch\z//g;
+        if ($b =~ s{\A($RM)/}{}) { push @rem, $1 }
+        # "heroku/main": an unknown remote, unless it is a branch here.
+        elsif ($b =~ m{\A[^/]+/(.+)\z} && $is->($1) && !_ref_names($cwd)->{$b}) { return undef }
+    }
+    my ($named, @ids) = (0);
+    for my $w (split /, | (?:->|→) | /, ($from // '') =~ s/[()]|:(?= )//gr) {
+        next if $w =~ $PART;
+        if ($w =~ /\A[!#]?([0-9]{1,6})\z/) { push @ids, 0 + $1; next }
+        return undef unless $w =~ /\A$SHA\z/ || exists $t->{$w} || $is->($w) || _branch_word($w, $cwd);
+        push @src, $w =~ s{\A$RM/}{}r unless $w =~ /\A$SHA\z/;
+        $named = 1;
+    }
+    $do{push} = 1 if $push;
+    return { acts => \%do, to => \@to, src => \@src, ids => \@ids, rem => [ grep { defined } @rem ], tags => \@tags, named => $named, git => $git };
+}
+
+# _plain_words(text) -> the text with single spaces, without the quotes around a single word that
+# is no option and no refspec, and without a full stop at its end.
+sub _plain_words {
+    my $s = $_[0] // '';
+    $s =~ s/\s+/ /g;
+    $s =~ s/\A | \z//g;
+    $s =~ s/(?<![^ (])([`'"])([A-Za-z0-9_!#][A-Za-z0-9_.\/!#-]*)\1(?![^ ,.)])/$2/g unless $s =~ /\Agit /;
+    return $s =~ s/(?<=\w)[.!]\z//r;
 }
 
 # _merge_into_named(action, cwd) -> 1 when a merge action names the branch it merges into: a word
@@ -929,7 +1190,8 @@ sub _default_branches {
 #      quote_floor => [quote_floor(ctx, sid)], context_only => 1 | undef)
 #   -> {blocking => [[rule, where]…], advisory => [...], checked => [U-n…], lines => n,
 #       unchecked => n, context => n, classes => [outward ids of checked approvals],
-#       origins => {U-n => origin class word} for the checked ids}
+#       origins => {U-n => origin class word} for the checked ids,
+#       words => {U-n => 1} for those of them whose words alone were found}
 # context_only (a plugin handoff turn, 0.1.2): every own line must be the context-only form
 # (approval-plugin-turn otherwise); its quote is still checked (approval-quote), and no id is
 # returned as checked. Without it a context-only own line is accepted too, never checked, and a
@@ -937,7 +1199,7 @@ sub _default_branches {
 # transcript's denied calls, transcript::denied_calls, read in memory only).
 sub lint {
     my ($lines, %a) = @_;
-    my %r = (blocking => [], advisory => [], checked => [], lines => 0, unchecked => 0, context => 0, classes => [], origins => {}, why => {});
+    my %r = (blocking => [], advisory => [], checked => [], lines => 0, unchecked => 0, context => 0, classes => [], origins => {}, words => {}, why => {});
     return \%r unless enabled();
     my $in = section_lines($lines);
     my ($tag_re, $note) = ($a{tag_re}, $a{note} // '');
@@ -1015,17 +1277,23 @@ sub lint {
     my @ask;
     for my $e (@own, @dup) {
         if ($e->{context}) { if (_carried_context($e, $a{chain})) { $e->{ok} = 1; next } }
-        elsif (my $d = _carried($e, $a{chain})) { $e->{ok} = 1; $e->{origin} = _origin_word($d->{origins}{ $e->{id} }); next }
+        elsif (my $d = _carried($e, $a{chain})) { $e->{ok} = 1; $e->{words} = $d->{words}{ $e->{id} }; $e->{origin} = _origin_word($d->{origins}{ $e->{id} }); next }
         push @ask, $e;
     }
     if (@ask) {
         my ($fok, $floor) = ref $a{quote_floor} eq 'ARRAY' ? @{ $a{quote_floor} } : (1, undef);
-        my (@org, @why);
+        my (@org, @why, @words);
         my $res = defined $a{transcript} && $fok
-            ? skills::core::quotes_found($a{transcript}, [ map { _ask($_) } @ask ], $a{sid}, after => $floor, origins => \@org, why => \@why)
+            ? skills::core::quotes_found($a{transcript}, [ map { _ask($_) } @ask ], $a{sid}, after => $floor, origins => \@org, why => \@why, words => \@words)
             : undef;
         for my $k (0 .. $#ask) {
             my $v = $res ? $res->[$k] : undef;
+            # Words found (0.1.27): enough for an action that is no gate; the record keeps that the
+            # target was not named (`words`). A context-only line keeps the strict rule.
+            if (!$v && !$ask[$k]{context} && defined $words[$k] && _words_carry($ask[$k])) {
+                ($v, $org[$k]) = (1, $words[$k]);
+                $ask[$k]{words} = 1;
+            }
             $ask[$k]{quote_res} = $v;
             if ($v) { $ask[$k]{ok} = 1; $ask[$k]{origin} = _origin_word($org[$k]) }
             elsif (defined $v) { $ask[$k]{failed} = 1; $ask[$k]{why} = $why[$k] }
@@ -1062,6 +1330,7 @@ sub lint {
     for my $e (grep { $_->{ok} && !$_->{context} } @own) {
         push @{ $r{checked} }, $e->{id};
         $r{origins}{ $e->{id} } = $e->{origin} // 'unknown';
+        $r{words}{ $e->{id} } = 1 if $e->{words};
         $cls{$_} = 1 for @{ classes($e)->{outward} };
     }
     $r{classes} = [ sort keys %cls ];
@@ -1143,8 +1412,8 @@ sub code_sections {
 }
 # The rule each moved line broke, in plain words (the Open questions item and the ADVISORY line).
 our %MOVE_WHY = (
-    short => 'a quote under 4 words counts only as the user\'s whole message, or one line of a numbered reply, answering your message that names its target',
-    long => 'these words are not in a message the user typed in this session or in their answer to a question dialog',
+    short => 'a quote under 4 words counts only as the user\'s whole message, or one line of a numbered reply, answering your message that names its target; the name may be missing for an ordinary action, never for a gate, a force, a delete or a rewrite',
+    long => 'these words are not in a message the user typed in this session or in their answer to a question dialog, or do not ask for this push or merge to a protected branch',
     plugin => 'the plugin asked for this handoff, not the user, so an approval in it may only be written in the context-only form',
     dup => 'another line of Approvals already has this id, and each id may hold one line',
     copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
@@ -1344,8 +1613,777 @@ sub move_lines {
 }
 
 # One quote check's ask: the quote, the targets and the action (the matching-item rule reads the
-# action's words).
-sub _ask { my ($e) = @_; return { quote => $e->{quote}, targets => $e->{targets}, action => $e->{action} } }
+# action's words), and for words found (transcript.pm) the action's verbs and the tests of a
+# text answered and of the words themselves; `grants` for a push or merge to a shipped protected
+# name, which stands for both tests, and `listed` (_listed).
+sub _ask {
+    my ($e, $cwd) = @_;
+    my $verbs = _verbs_of($e);
+    my $c = classes($e, $cwd);
+    return { quote => $e->{quote}, targets => $e->{targets}, action => $e->{action}, both => $c->{plain} || $c->{ord} || $c->{unread}, verbs => $verbs,
+             listed => sub { _listed($e, @_) },
+             ($c->{ord} ? (grants => sub { _grants($e, $c->{ord}, $cwd, @_) }) : ()), fits => sub { _fits($e, $verbs, $cwd, $_[0]) },
+             says => sub { _says($e, $verbs, $cwd, $_[0]) } };
+}
+
+# _listed(entry, words, text answered) -> 1 when the words, or the question they answer, name a branch of the
+# user's `protected_branches` for a push or a merge whose record leaves it out ("Merge !41 into
+# qa-env?" recorded as "merge !41"): a push or merge there always asks.
+sub _listed {
+    my ($e, $words, $text) = @_;
+    my $pb = skills::core::protected();
+    return 0 unless $e->{action} =~ /\b(?:push|merg|land|integrate|ff\b|fast-forward|squash)/i;
+    my @s = map { $_->[1] } _sentences($text);
+    my ($ask) = grep { /[?\x{ff1f}]/ } reverse @s;
+    for my $w (map { split /[\s`'"*,;()\[\]<>|]+/ } transcript::_chars($words // ''), defined $ask ? $ask : @s) {
+        $w =~ s/\A[^\w.~\/]+|[^\w]+\z//g;
+        next if $w !~ /\w/;
+        for my $n ($w, ($w =~ m{\A[^/]+/(.+)\z} ? $1 : ())) { return 1 if defined skills::core::protected_user($n, $pb) && index("$e->{action} $e->{targets_text}", $n) < 0 }
+    }
+    return 0;
+}
+
+# _verbs_of(entry) -> [stems] of the action's verbs, taken from its words, no list of verbs: the
+# first word (of a git, gh or glab command its subcommand) and the first word after a comma, an
+# "and", a "then" or a command separator, unless that is a small word, a target or no plain word. A
+# noun taken for a verb only makes more to be found in the text (it asks).
+my %SMALL = map { $_ => 1 } qw(a an the this that these those both all each every any it its them their my our no not never without
+    only in into on onto to up from for with by at of as after before once when if until while local);
+sub _verbs_of {
+    my ($e) = @_;
+    my $act = _plain_words($e->{action});
+    $act =~ s/ · .*//;
+    1 while $act =~ s/[,;]? \(?$AFTER\)?\z//;
+    my %t = map { lc $_ => 1 } grep { !/\Atags?\z/i } ($e->{targets_text} // '') =~ m{([\w./-]+)}g;
+    my @v;
+    for my $c (split /\s*(?:&&|\|\||[;,|])\s*|\s+(?:and|then)\s+/, $act) {
+        my @w = grep { !/\A-/ } split / /, $c;
+        if (@w && $w[0] =~ /\A(?:git|gh|glab)\z/) { shift @w; shift @w while @w > 1 && $w[0] =~ /\A(?:pr|mr|release|and|then)\z/ }
+        shift @w while @w && $w[0] =~ /\A(?:and|then)\z/;
+        my $w = lc($w[0] // '');
+        next if $w !~ /\A[^\W\d_]+(?:-[^\W\d_]+)*\z/ || $SMALL{$w} || (@v && $t{$w});
+        push @v, join '-', map { transcript::stem($_) } split /-/, $w =~ s/\A(?:squash|ff)-//r;
+    }
+    # An act that only prepares or looks, beside another one, need not have been asked for.
+    my @do = grep { !/\A(?:prepar|draft|check|verify|review|list|show|read)\z/ } @v;
+    return @do ? \@do : \@v;
+}
+
+# _names(text, cwd) -> {branch|mr|repo|remote => {name => 1}}: what a text names that is
+# recognisable: a merge request's id, this repository's own owner/repo, a remote, a word with a
+# slash that is no file, a protected name and a branch that exists here. "release" and "stable" are
+# branches only beside a word that says so.
+sub _names {
+    my ($s, $cwd) = @_;
+    my (%n, $prev);
+    my $repo = _repo($cwd);
+    my $pre = skills::spec::regex_at('protected_branch_re');
+    my %def = map { $_ => 1 } _default_branches($cwd);
+    $s = $s // '';
+    $n{mr}{ 0 + $1 } = 1 while $s =~ /(?:(?<![\w!])[!#]|\b(?:MRs?|PRs?|merge requests?|pull requests?) [!#]?|merge_requests\/|\/pull\/)([0-9]{1,6})\b/gi;
+    my @w = map { s/\A[^\w.~\/]+|[^\w]+\z//gr } split /[\s`'"*,;()\[\]<>|]+/, $s;
+    for my $i (0 .. $#w) {
+        my $w = $w[$i];
+        next if $w eq '' || $w =~ m{://} || $w !~ m{\A\w[\w./-]*\z};
+        if ($repo->{slug}{ lc $w }) { $n{repo}{ lc $w } = 1; next }
+        if ($w =~ /\A(?:origin|upstream|fork)\z/i) { $n{remote}{ lc $w } = 1; next }
+        if ($w =~ s{\A($RM)/(?=.)}{}) { $n{remote}{ lc $1 } = 1 }
+        my $by = lc(($i ? $w[$i - 1] : '') . ' ' . ($w[$i + 1] // ''));
+        next if $w =~ /\A(?:releases?|stable)\z/i && $by !~ /\A(?:to|into|onto|branch)\b|\bbranch\z/;
+        $n{branch}{$w} = 1 if ($pre && lc($w) =~ $pre) || $def{$w} || _branch_word($w, $cwd);
+    }
+    return \%n;
+}
+
+# _asked(text) -> [stems] of the words of a text that can ask for an act: none of a report
+# ("pushed"), nor of a clause that refuses it or puts it off ("not", "later").
+sub _asked {
+    my $ask = join ' ', grep { !/\b(?:not|no|never|later|without|cannot)\b|n['\x{2019}]t\b/i } split /[.!?:;,\n]+/, $_[0] // '';
+    return [ map { transcript::stem($_) } grep { !/ed\z/i } $ask =~ /([^\W\d_]+)/g ];
+}
+
+# _fits(entry, verbs, cwd, text) -> 1 when a text the user's words reply to asks for the action
+# (0.1.27): each verb of the action stands in it by stem (_asked), and it names nothing else
+# (_same_target).
+sub _fits {
+    my ($e, $verbs, $cwd, $text) = @_;
+    return 0 unless @$verbs;
+    my %w = map { $_ => 1 } @{ _asked($text) };
+    for my $v (@$verbs) { return 0 if grep { !$w{$_} } split /-/, $v }
+    return _same_target($e, $cwd, $text);
+}
+
+# _says(entry, verbs, cwd, quote) -> `act` when the user's own words hold a verb of the action and
+# name nothing else, `open` when they hold neither but have a clause that refuses nothing, else ''.
+# "ship", "publish" and "release" are one verb here: shipping a version is releasing it, so "ship
+# what's ready" covers "push, tag, release", not a bare push.
+sub _says {
+    my ($e, $verbs, $cwd, $quote) = @_;
+    my $one = sub { $_[0] =~ /\A(?:ship|publish)\z/ ? 'releas' : $_[0] };
+    my %w = map { $one->($_) => 1 } @{ _asked($quote) };
+    return '' unless %w && _same_target($e, $cwd, $quote);
+    return scalar(grep { !grep { !$w{$_} } map { $one->($_) } split /-/, $_ } @$verbs) ? 'act' : 'open';
+}
+
+# _same_target(entry, cwd, text) -> 1 when a text that names anything recognisable (_names) names the
+# target: one of the names is the target's, and of each kind the target has, one is; a protected
+# branch among the targets must be named when any branch is. The target's names are those of the
+# targets field, else of the action; a push or merge that names no remote goes to origin. A target
+# of no recognisable kind (files, a channel) contradicts none.
+sub _same_target {
+    my ($e, $cwd, $text) = @_;
+    $cwd //= skills::util::cwd();
+    my $said = _names($text, $cwd);
+    return 1 unless %$said;
+    my $t = _names(($e->{targets_text} // '') ne '' ? $e->{targets_text} : $e->{action}, $cwd);
+    # Merge requests as targets: the branch they go into stands in the action.
+    if (!$t->{branch} && $e->{action} =~ /\b(?:in)?to (.+)/i) { my $b = _names($1, $cwd)->{branch}; $t->{branch} = $b if $b }
+    return 1 unless grep { $_ ne 'remote' } keys %$t;
+    $t->{remote} //= _names($e->{action}, $cwd)->{remote} // { origin => 1 };
+    if ($said->{branch}) {
+        my $pre = skills::spec::regex_at('protected_branch_re');
+        my %def = map { $_ => 1 } _default_branches($cwd);
+        return 0 if grep { (($pre && lc($_) =~ $pre) || $def{$_}) && !$said->{branch}{$_} } keys %{ $t->{branch} || {} };
+    }
+    my $hit = 0;
+    for my $k (keys %$said) {
+        my $m = grep { $t->{$k}{$_} } keys %{ $said->{$k} };
+        return 0 if !$m && $t->{$k};
+        $hit ||= $m || $k eq 'repo';
+    }
+    return $hit ? 1 : 0;
+}
+
+# The user's words for a push or merge to a shipped protected name (0.1.27): a closed rule, so what is
+# not recognised asks. A list of refusals never closes: three rounds of one each left new holes.
+#
+# _grants(entry, _ordinary's reading, cwd, words, text answered, how, message, item number, descriptions) -> 1
+# when the words approve the recorded action. `how`: `item` (the text answered is one numbered item),
+# `label` or `dialog` (the words are a picked option or another answer in a dialog, the text is its
+# question), else ''.
+#   1. The words only locate the message they stand in; all of it is read, so the verdict does not
+#      hang on where a quote stops (_around). Of numbered answers only the one with the words counts,
+#      with every unnumbered line. Lines in a code fence and quoted with ">" are not the user's.
+#   2. The message is read clause by clause (_read). A clause is a REQUEST when, after small openers
+#      (please, yes, you can), all of it parses by _act; an ASSENT when it is a word of
+#      transcript::$YES or a standing phrase; a CONDITION when it begins as one; or a REMARK of a
+#      closed set (_remark: thanks, "CI is green", "I checked the diff", what to do after the act:
+#      "tell me when it is done", "then continue with the docs", each closed to its last noun, so that
+#      "then through a PR" and "next sprint" are none). A refusal, a time or a condition is read before
+#      any remark. Any other clause makes it ask, and so does a sentence over $LONG characters.
+#   3. An assent takes its request from the text answered: its last sentence that asks (_asking).
+#      A condition Claude sets for itself beside it (_own_terms), or a picked option's description
+#      that tells of anything but that act (_described), makes it ask.
+#   4. The request must cover the recorded action (_covers), and hold no condition that the record
+#      does not hold too (_held).
+my $B = qr/(?<![^\W_])/;      # word edges that hold for Cyrillic too
+my $E = qr/(?![^\W_])/;
+# Words that refuse, put off, narrow or give a time. No clause that holds one is ignored.
+my $HOLD = qr/$B(?:no|not|nope|nah|never|cannot|\w+n't|dont|without|nobody|none|nothing|neither|wait|stop|cancel|hold|holding|skip|later|pause|abort|postpone|delay|avoid|undo|revert|refrain|forget|block|leave|except|only|myself|ourselves|first|before|until|till|unless|instead|rather|yet|let (?:me|us)(?! know)|today|tonight|tomorrow|soon|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekend|weeks?|months?|hours?|minutes?|morning|noon|afternoon|evening|lunch|не|ні|нет|ни|нельзя|нікол\w*|ніхто|никогда|никто|нічого|ничего|ніяк\w*|никак\w*|жодн\w*|без|крім|кроме|окрім|тільки|лише|только|лишь|зачекай\w*|почекай\w*|чекай\w*|подожди\w*|погоди\w*|жди|стоп|зупини\w*|останови\w*|стій|стой|пізніше|позже|потім|потом|спочатку|спершу|сначала|перед|до|поки|пока|рано|сама?|самі|сами|завтра|сьогодні|сегодня|ввечері|вечером|вранці|утром|(?:по)?неділ\w+|(?:по)?недел\w+|тиж\w+|вівтор\w+|вторник\w*|серед[уаи]|сред[уаы]|четвер\w*|п'ятниц\w+|пятниц\w+|субот\w+|суббот\w+|годин\w*|час[уа]?|хвилин\w*|минут\w*|nein|nicht|nichts|kein\w*|nie|niemand|niemals|ohne|außer|nur|warte\w*|später|erst|erstmal|zuerst|vorher|vor|bevor|bis|noch|morgen|heute|abend\w*|stopp?|halt|lass\w*|selbst|selber|\w+tags?|woche\w*|stunden?|minuten?)$E/i;
+# Phrases with such a word that refuse nothing.
+my $CALM = qr/$B(?:(?:i )?(?:don't|do not) (?:care|mind)(?: about)?|no (?:problem|worries|rush|objections?)|не против|не проти|kein problem)$E/i;
+my $CALMED = qr/(?:(?:with |about |to )?(?:it|that|this|the (?:rest|docs?|readme|wording|name|scope))|(?:from|on) my side|from me|at all|here)/i;
+# An act the record does not hold may be ruled out: "do not deploy", "no PR needed".
+my $NOACT = qr/(?:(?:and|but) )?(?:(?:please )?(?:no|do not|don't|without)(?: need for)?(?: an?| the| any)? (deploy(?:ing|ment)?|releas(?:e|ing)|publish(?:ing)?|tag(?:ging|s)?|(?:open(?:ing)? )?(?:an? )?(?:PR|MR|pull request|merge request)|force(?:[- ]push(?:ing)?)?|merg(?:e|ing)|rebas(?:e|ing)|squash(?:ing)?)(?: (?:is )?(?:needed|necessary|required))?(?: (?:yet|it|this|anything|please|for (?:this|it|that)))*)/i;
+# Phrases that approve without asking again; each is an assent.
+my $NOASK = qr/$B(?:(?:there is |there's )?no need to ask|(?:you )?(?:don't|do not) (?:need to |have to )?ask|without asking|не питай|можеш не питати|без питань|не спрашивай|можешь не спрашивать|без вопросов|frag nicht|ohne (?:zu fragen|nachfrage))(?: me)?(?: again)?$E/i;
+my $OTHER = qr/$B(?:or|або|чи|или|либо|oder)$E/i;
+# The remarks (_remark), each a closed list to its last word: "yes, and through a PR" and "yes, next
+# sprint" differ from "yes, and then the docs" by their nouns alone. A state that is good, and of what; what a
+# count names; a finished check of the user's; a wish to be told; how the work goes on after the act.
+my $GOOD = qr/(?:(?:all |now |really |very )*(?:green|good|nice|fine|ok|okay|ready|done|right|great|correct|clean|approved|finished|perfect))/i;
+my $DET = qr/(?:the|all|both|my|your|our|its|these|those|full|unit|local|last|[0-9]+)/i;
+my $TESTS = qr/(?:tests?|specs?|checks?|CI|pipelines?|suites?|gates?|builds?|linter)/i;
+my $STATUS = qr/(?:(?:$DET )*(?:it|this|that|everything|all|both|$TESTS|diffs?|changes?|commits?|code|docs?|changelog|readme|pages?|tables?|charts?|text|fix|main|$MR[0-9]+)(?: (?:is|are|looks?|seems?|reads?)|'s) $GOOD|(?:$DET )*$TESTS(?: has| have| all)* (?:pass(?:ed|es)?|green)|$GOOD|(?:все|всё) (?:добре|хорошо|гаразд))/i;
+my $COUNTED = qr/(?:[0-9]+|one|two|three|four|five|all) (?:[a-z-]+ )?[a-z]+/;
+my $WHOLE = qr/(?:all|both|all of (?:it|them)|both of them|(?:all|both|all (?:[2-9]|two|three|four|five))(?: (?:commits|changes))?|all [2-9])/i;
+my $CHECKED = qr/(?:i(?:'ve| have)?(?: also| just| already)* )?(?:checked|reviewed|tested|read|verified|looked (?:at|through)|fixed|seen|saw|updated|finished)(?: (?:it|them|that|this|everything|all of it|$MR[0-9]+|(?:the|your|all) (?:(?:last|new|whole|full) )?(?:diffs?|changes?|commits?|code|plan|reports?|pages?|docs?|readme|changelog|text|tables?|charts?|summary|list|MR|PR|fix|typos?|tests?)))?/i;
+# What the work after the act may be about. None is a review, a test run, a branch or a merge request: "yes, then
+# the tests" may put the act off or change it. $DOC: named alone behind "then" or "next:".
+my $ADJ = qr/(?:the|your|our|my|this|these|its|all|both|another|an?|new|old|other|remaining|open|rest of the|current|design|status|usage|merged|stale|unused|temp|temporary)/i;
+my $DOC = qr/(?:(?:$ADJ|readme|docs?|report) )*(?:docs?|documentation|readme|changelog|release notes|notes|pages?|pictures?|images?|charts?|tables?|texts?|wording|typos?|reports?|summary|backlog|todos?|tickets?|issues?|worktrees?|backups?|disk|disk usage|logs?|benchmark|bench|(?:task|phase|step|item|topic|ticket) #?[0-9]+)|die dokus?|die dokumentation|документаці\w+|документаци\w+|доки/i;
+my $OBJ = qr/(?:$DOC|(?:$ADJ )*(?:plan|work|list|rest|tasks?|steps?|items?|phases?|topics?)|(?:the )?next(?: (?:one|version|release|task|step|item|phase|topic|page|ticket|issue|thing|MR|PR))?|(?:der|die|dem|den) (?:doku|dokumentation|nächsten? (?:aufgabe|schritt|punkt|phase|version))|наступн\w+ (?:задач|крок|фаз|верс|пункт)\w*|следующ\w+ (?:задач|шаг|фаз|верс|пункт)\w*|фаз\w+ [0-9]+)/i;
+my $ONWARD = qr/(?: (?:in|of|on|for|with|to) $OBJ)?(?: (?:too|again|as well|now|please|afterwards|after that|then|будь ласка|пожалуйста|bitte))*(?: (?:if|when|while) (?:there (?:is|are) |there's )?(?:anything|something|work|any|more)(?: (?:is|are|left|open|more|still|remains?|remaining|else|to do))*)?/i;
+# The ends of an act the user wants to hear of.
+my $ENDS = qr/(?:the|it|that|this|all|everything|something|anything|you|you're|it's|is|are|has|have|been|push|merge|release|main|jobs?|run|$TESTS|goes|went|gets?|done|green|red|finish(?:ed|es)?|completed?|ready|through|out|in|live|pushed|merged|released|there|online|fails?|failed|breaks?|broke|wrong|pass(?:es|ed)?|and|буде|будет|все|всё|це|це|закінчиш|закончишь|готово|готовий|готов|зелений|зелёный|пройде|пройдёт|es|alles|fertig|ist|grün|durch)/i;
+my $TELL = qr/(?:(?:let (?:me|us) know|tell (?:me|us|the team|everybody|everyone)|lmk|ping me|report(?: back)?|keep me posted|скажи|дай знати|дай знать|повідом|сообщи|напиши мені|напиши мне|sag (?:mir )?bescheid|sag mir|melde dich)(?: (?:мені|мне))?(?: (?:when|once|after|as soon as|if|коли|як|когда|как|wenn|sobald)(?: $ENDS)+| if (?:i|you) need (?:(?:to (?:run|do) )?(?:anything|something)|help|to run (?:any|a|some) commands?)| about it| here| how it (?:went|goes)| (?:the )?(?:results?|outcome|numbers|hash|link)(?: after(?:wards)?)?)?)/i;
+my $GOES = qr/(?:(?:continue|proceed|move on|carry on|go on|keep going|mach weiter|weiter)(?: (?:with|to|on|mit|zu) (?:$OBJ|$MR[0-9]+))?|(?:продовжуй|переходь|продолжай|переходи)(?: (?:з|із|до|с|со|к|to) $OBJ)?)/i;
+my $STARTS = qr/(?:(?:start|begin)(?: with| on)?|починай|почни|начинай|начни|fang)(?: (?:з|із|с|со|mit))? (?:$OBJ|$MR[0-9]+|(?:version )?$TAG)(?: an)?/i;
+my $NEXT = qr/(?:update|fix|add|write|close|finish|prepare|clean up|rename|work on|watch|shorten|онови|обнови|виправ|исправь|aktualisiere) $OBJ|(?:delete|remove|close) the (?:(?:source|old|merged|feature) )?(?:branch|worktree)|watch (?:the )?$TESTS|(?:check|look at) (?:the )?(?:disk(?: usage)?|worktrees?|backups?|backlog)/i;
+# A look at something may come before the act unless the user says "then" ("yes, and show me the page").
+my $LOOKS = qr/(?:look at|look into|check|show me|explain|clean) $DOC|rebase $MR[0-9]+|pull(?: main)?/i;
+# How a condition begins, and the ones that say no more than "when you can".
+my $CONN = qr/(?:(?:but|and) )?(?:after|once|when(?:ever)?|if|as soon as|as long as|assuming|provided|providing|given|in case|pending|subject to|depending on|за умови|при условии|vorausgesetzt|unter der bedingung|після|коли|якщо|як тільки|щойно|после|когда|если|как только|nach|nachdem|wenn|sobald|falls|sofern)$E/i;
+my $FREE = qr/(?:when(?:ever)?|as soon as|once|if) (?:(?:you|you're|it|it's|that|that's|they|they're|all|everything|is|are|feel) )*(?:ready|possible|can|like|want)/i;
+# What may open a request, and what may follow a request or an assent and says nothing of its own.
+my $OPEN = qr/(?:jetzt|зараз|сейчас|please|kindly|and|so|but|also|just|now|alright|all right|great|perfect|cool|you (?:can|may)(?: now| also)?|(?:can|could) you|i(?:'d| would)? (?:want|like) you to|feel free to|go ahead(?: and| with)?|i (?:approve|confirm)|let'?s|always|you have my (?:ok|okay|yes|approval|go-ahead) to|(?:you are|you're) free to|ok(?:ay)? to|run(?= git push )|будь ласка|прошу|можеш|можете|можна|і|й|та|пожалуйста|можешь|можно|а|bitte|du kannst|du darfst|kannst du|gerne?)$E/i;
+my $TAIL = qr/(?:please|now|right now|right away|straight away|immediately|asap|already|again|directly|then|too|here|for me|thanks|thank you|thx|yourself|by yourself|on your own|from now on|any ?time|always|(?:to|with|by|from) me|when ready|whenever|будь ласка|зараз|негайно|одразу|дякую|пожалуйста|сейчас|прямо|сразу|спасибо|мені|мне|bitte|jetzt|sofort|direkt|gleich|danke(?: dir)?|тут|здесь|hier|$FREE)/i;
+my $THANKS = qr/(?:(?:many )?thanks|thank you|thx|дякую|спасибо|danke|great|good|nice|perfect|cool)(?: (?:work|job|dir|you|a lot|so much|(?:work|job) today))?/i;
+my $THANKFOR = qr/(?:(?:many )?thanks|thank you|thx|дякую|спасибо|danke) (?:for|за|für) (?:the|your|this|that|all|den|die|das) (?!.*\b(?:PR|MR|merge request|pull request|branch)s?\b)[\w' -]+/i;
+# Assents beside transcript::$YES that need more than a word.
+my $SURE = qr/\+1|absolutely|definitely|(?:fine|ok|okay|good) (?:by|with|for) me|(?:yes )?you (?:can|may)|all (?:is )?(?:good|fine|green)|(?:you have |you've got )?my (?:ok|okay|yes|approval|go-ahead)|(?:(?:that|this|it|all|everything) )?(?:looks|sounds|is) (?:good|fine|ok|okay|great)|fine|sure thing|no objections?|k|ye|yess+|i(?: am|'m) (?:ok|okay|fine) with (?:it|this|that)|let'?s (?:go|do (?:it|this|that))|do (?:all of it|it all|them all|all|both)|(?:it|that|this|all|everything)(?:'s|s) (?:good|fine|ok|okay|great)|(?:все|всё) (?:виглядає|выглядит) (?:добре|хорошо|нормально)|(?:(?:das|alles) )?sieht gut aus|do|do this|mach|mach das|mach es|зроби це|роби це|сделай это|делай это/i;
+# An assent that may only mean "I see": it counts when nothing else stands beside it.
+my $WEAK = qr/\A(?:fine|ok|okay|ок|окей|добре|гаразд|хорошо|ладно|(?:(?:that|this|it|all|everything) )?(?:looks|sounds|is) \w+)\z/i;
+# "go ahead and <something else>" agrees to that, not to what was asked.
+my $GOON = qr/\A(?:$OPEN )*(?:go|go ahead|go on|proceed)\z/i;
+# How a sentence of the text answered asks: what follows is the request.
+my $YOUR = qr/$B(?:your|a) (?:yes|ok|okay|go|approval|go-ahead|confirmation) (?:to|for|on)$E/i;
+my $LEAD = qr/(?:$YOUR|$B(?:(?:please )?(?:confirm|approve)|(?:shall|should|may|can|could) (?:i|we)|(?:do|would) you (?:want|like) (?:me|us) to|want me to|(?:is it |are you )?(?:ok|okay|fine|ready|good|clear)(?: for me| with you)? to|чи (?:мені|можна|можу)|мені|можна|можу я|підтверди|мне|можно(?: мне)?|могу я|подтверди|soll ich|sollen wir|darf ich|kann ich|bestätige)$E)/i;
+my $IFYOU = qr/\Aif you (?:agree|approve|confirm|like|want|say (?:so|yes)|are ok(?:ay)?(?: with (?:it|that))?),? (?:then )?(?=i(?:'ll| will)$E)/i;
+my $WILL = qr/\A(?:i will|i'll|i'd|i would(?: now)?|i am going to|i'm going to|next i will|я зроблю|я сделаю|ich mache)$E/i;
+# A question that only asks for a yes to the sentence before it.
+my $TAGQ = qr/\A(?:is (?:that|this) (?:ok|okay|fine|alright)|ok|okay|agreed|agree|alright|all right|right|yes|fine|добре|гаразд|згоден|згодна|ок|хорошо|согласен|согласна|einverstanden|in ordnung|passt das|oder|(?:shall|should|may|can) i(?: go ahead| proceed| do (?:it|that|so))?|go|yes\/no)\z/i;
+# A step that may stand before "and push": work on the change itself. Any other clause before an
+# "and" may be the subject of the verb ("Dmytro will commit and push to main").
+my $WORKS = qr/\A(?!.*:)(?!.*\b(?:reviews?|QA|approvals?|sign-?off)\b)(?!.*\b(?:how|that|who|which|why|whether|about|to|for)\b)(?:$OPEN )*(?!\S+(?: \S+)*? (?:this|these|following|lines?|text|sentences?|words)$E)(?:commit|fix|add|update|bump|finish|apply|format|write|save|squash|approve|закоміть|закоммить|виправ|исправь)$E/i;
+# Shipping a version is its push, its tag and its release; "release it" is the release alone.
+my $VERSION = qr/(?:(?:the )?(?:next |new |gated |tested |ready )*(?:version|release|build)(?: $TAG)?|$TAG|it|this|that|them|everything|(?:what(?:ever)?(?:'s| is| you have)?|all that is|everything that is) ready|all)/i;
+my $SHIPS = qr/\A(ship|publish|release|tag)(?: $VERSION)?((?:, and|,| and) release(?: it)?)?\z/i;
+# A bare list of acts ("commit, push and merge"): beside "from now on" or "feel free to" it is a
+# standing permission for each of them, whatever the source.
+my $ACTS = qr/(?:commit|push|merge|fast-forward|tag|release|ship|publish)/i;
+my $LIST = qr/\A$ACTS(?:(?:, and |, | and )$ACTS)*\z/;
+
+# _counted(text) -> 1 when a text in parentheses only counts, names or tells a state.
+sub _counted {
+    for my $c (split /, | and /, $_[0]) {
+        return 0 if $c =~ /\A$HOLD\z/ || $c !~ /\A(?:$COUNTED|$STATUS|$NOFORCE|$FF|yes\/no|[0-9a-z][\w.\/-]*)\z/;
+    }
+    return 1;
+}
+
+# _english(text) -> the text with single spaces, without quote marks, and with the small words and
+# the push and merge verbs of the Ukrainian, Russian and German forms put in English, so that _act
+# can read "зроби push в main" and "auf main pushen". Anything else stays and is not recognised.
+sub _english {
+    my $s = transcript::_chars($_[0] // '');
+    $s =~ s/[\x{2018}\x{2019}\x{2bc}]/'/g;
+    $s =~ s/[`"*\x{201c}\x{201d}\x{201e}\x{ab}\x{bb}]//g;
+    $s =~ s/\s+/ /g;
+    $s =~ s/\A | \z//g;
+    $s =~ s/$B(?:pls|plz|pleas)$E/please/gi;
+    $s =~ s/$B(can|could) u$E/$1 you/gi;
+    $s =~ s/${B}u (?=(?:can|may)$E)/you /gi;
+    $s =~ s/$B(?:psuh|pushh|puhs)$E/push/gi;
+    $s =~ s/$B(?:merg|mrege|megre)$E/merge/gi;
+    $s =~ s/${B}go ahed$E/go ahead/gi;
+    $s =~ s/${B}commit ?\+ ?push$E/commit and push/gi;
+    $s =~ s/\A(?:a )?direct (?=push to )//i;
+    $s =~ s/\Apush,? tag,? (?:and )?release\z/push, tag and release/i;
+    $s =~ s/${B}cut (?:the|a) release$E/release it/gi;
+    $s =~ s/$B(merge(?: (?:it|$MR[0-9]+))?) (?:with|as)(?: an?)? squash(?: commit)?$E/$1/gi;
+    my $do = qr/(?:з?роби(?:ти|мо)?|зробіть|с?дела(?:й|йте|ть)|mach(?:e|en|st)?)(?: (?:bitte|einen|den|ein|das|мені|мне))*/i;
+    $s =~ s/$B(?:пуш|пушик)$E/push/gi;
+    $s =~ s/$B$do (?=(?:push|merge|commit)$E)//gi;
+    $s =~ s/$B$do (?:реліз|релиз|release)$E/release it/gi;
+    # "залей в main" puts the work there; without "to" it may be an upload.
+    $s =~ s/$B(?:залий|залей)(?= (?:(?:все|всё|зміни|изменения|це|это) )?(?:в|у|на) )/push/gi;
+    $s =~ s/\x{1f44d}[\x{1f3fb}-\x{1f3ff}]?/ yes /g;
+    $s =~ s/\A +| +\z//g;
+    $s =~ s/  +/ /g;
+    $s =~ s/$B(?:за|з|с)?пуш(?:и|ь|ити|ить|іть|те|ни|ай)?$E|${B}пушимо?$E|$B(?:за)?push(?:e|en|ити|ить|и|ь)$E/push/gi;
+    $s =~ s/$B(?:за|з|с)?мерд?ж(?:и|ь|ити|ить|іть|те)?$E|$B(?:влий|влити|злий|злити|влей|влить|слей|слить|mergen?)$E/merge/gi;
+    $s =~ s/$B(?:в|у|на|до|во|auf|nach|zu|in den|in)(?= (?:(?:branch|гілку|ветку|den branch) )?[A-Za-z0-9_][A-Za-z0-9_.\/-]*(?:[ ,.!?]|\z))/to/gi if $s =~ /$B(?:push|merge)$E/i && $s !~ /$B(?:in this|in the|in order)$E/i;
+    $s =~ s/$B(?:гілку|ветку|den branch)$E/branch/gi;
+    $s =~ s/$B(?:це|його|її|это|его|её|es|das)$E/it/gi if $s =~ /$B(?:push|merge)$E/i;
+    $s =~ s/$B(?:(?:die )?änderungen|зміни|изменения)$E/changes/gi;
+    $s =~ s/$B(?:і|й|та|и|und)$E/and/gi;
+    $s =~ s/$B(?:але|но|aber)$E/but/gi;
+    $s =~ s/ & / and /g;
+    $s =~ s/$B(?:squash|approve)(?: (?:it|![0-9]+|the [MP]R))? and merge$E/merge/gi;
+    $s =~ s/(?<=[0-9]) and then (?=[!#]?[0-9])/ and /g;
+    $s =~ s/$B(push|commit) (?:this|that|everything|all of it)(?= to | and |\z)/$1 it/gi;
+    $s =~ s/ ?[:;]-?[)D]\z//;
+    # What stands in parentheses goes when it only counts, names or tells a state ("3 commits, all
+    # green"), not when it is a sentence ("Olena does it").
+    $s =~ s/ \(([^()]*)\)(?=[ ,.!?]|\z)/_counted($1) ? '' : " ($1)"/ge;
+    # The German verb stands last.
+    $s =~ s/$B((?:it |changes )?to [\w.\/-]+(?: now| jetzt)?) (push|merge)$E/$2 $1/i;
+    return $s;
+}
+
+# _sentences(text) -> ([number or undef, sentence], ...): split at line breaks and sentence ends, each
+# without its bullet and item number.
+sub _sentences {
+    my ($text) = @_;
+    my @out;
+    for my $l (split /\n+/, transcript::_chars($text // '')) {
+        $l =~ s/\A\s*(?:[-*+#|\x{2022}]+\s+)*(?:\*\*|__)?//;
+        my $n = $l =~ s/\A(?:Q-)?([0-9]{1,3})(?:\*\*|__)?\s*[.):|\x{b7}](?:\*\*|__)?(?=\s|\z)\s*// || $l =~ s/\A([0-9]{1,3}) (?:[-\x{2013}\x{2014}] )?(?=(?:$transcript::YES)$E)//i ? 0 + $1 : undef;
+        push @out, map { [ $n, $_ ] } grep { /[^\W_]|\x{1f44d}/ } split /(?<=[.!?\x{ff1f};])\s+/, $l;
+    }
+    return @out;
+}
+
+# _clauses(sentence) -> ([separator before it, clause], ...). A comma, an "and" or a "but" may stand
+# inside a request too, so the caller joins them again.
+sub _clauses {
+    my ($s) = @_;
+    $s =~ s/[\s.!?\x{ff1f};,:|]+\z//;
+    my @p = split /(, (?:and |but )?| (?:and|but) |,(?=\S)|;| [-\x{2013}\x{2014}]+ | ?[()] ?)/, $s;
+    my @out;
+    my $sep = '';
+    for my $i (0 .. $#p) {
+        if ($i % 2) { $sep .= $p[$i]; next }
+        next if $p[$i] !~ /\S/;
+        push @out, [ $sep, $p[$i] ];
+        $sep = '';
+    }
+    return @out;
+}
+
+# _request(clause, cwd, is, noun) -> what the clause asks for, in _act's shape, with
+# `cond` => [its conditions] and `standing`; undef when it is no request in this grammar. `noun`: the
+# clause follows "confirm" or "your yes to", so "the merges into main" is a request too.
+sub _request {
+    my ($s, $cwd, $is, $noun) = @_;
+    my $yes = $transcript::YES;
+    my ($standing, @cond) = (0);
+    return undef if $s =~ /[?\x{ff1f}]/;
+    while ($s =~ s/\A($OPEN|(?:$yes)$E) +//i) {
+        my $o = lc $1;
+        $standing = 1 if $o eq 'feel free to';
+        $noun = 1 if $o =~ /\Ago ahead with\z|\A(?:i )?(?:approved?|confirm(?:ed)?)\z/;
+    }
+    while (1) {
+        if ($s =~ s/[, ]+($TAIL)\z//i) { $standing = 1 if $1 =~ /\A(?:from now on|any ?time|always)\z/i; next }
+        # "without asking" and the rest of _act's small words stay for _act.
+        if ($s =~ s/[, ]+($CONN .+)\z//i) { push @cond, $1; next }
+        last;
+    }
+    $s =~ s/\A(?:the |this |a )?(push|merge|release|tag)(?:e?s)?(?: of)?$E/$1/i if $noun;
+    # Nothing else can begin a request: do not parse a long clause for it.
+    return undef unless $s =~ /\A(?:(?:do )?$ACTS|ff|squash(?:-merge)?|git)$E/i;
+    $s =~ s/ (?=without )$NOACT\z// if $s =~ / without /;
+    # "all three", "both of them", "them all": the ones the text names.
+    $s =~ s/\A(merge|push) (?:them |these )?(?:all|both)(?: (?:of )?(?:them|these|the)| two| three| four| five| [2-9])*(?= (?:in)?to |\z)/$1 them/i;
+    $s =~ s/\A(push|merge) (?:directly|straight|now)(?= (?:in)?to )/$1/i;
+    $s =~ s/ (?:your|our|my) (?=\w)/ the /gi;
+    $s =~ s/\A(?:do )?(push|merge)(?: (?:please|bitte))?(?= |\z)/$1/i;
+    $s =~ s/\A(push|merge) what(?:ever)?(?:'s| is) ready(?= (?:in)?to |\z)/$1 it/i;
+    # "the retry fix": what is pushed is not compared, so a few words that name nothing may tell it.
+    if ($s =~ /\A(?:push|merge) the ((?:[\w-]+ ){1,4})(?:fix(?:es)?|changes?|commits?|updates?|work)(?= (?:in)?to )/i) {
+        my ($w, $at, $n) = ($1, $-[1], length $1);
+        substr($s, $at, $n) = '' unless $w =~ /$HOLD|$CONN|$OTHER|$B(?:$ACTS|and|to|from|in|on|of)$E|[0-9]/ || %{ _names($w, $cwd) };
+    }
+    my $r;
+    if ($s =~ $LIST) {
+        my %a = map { my $x = lc $_; ($x eq 'fast-forward' ? 'merge' : $x eq 'publish' ? 'ship' : $x) => 1 } $s =~ /($ACTS)/g;
+        delete $a{commit};
+        $r = { acts => \%a, to => [], src => [], ids => [], rem => [], tags => [], all => $standing } if %a;
+    }
+    elsif ($s =~ $SHIPS) {
+        my ($v, $and) = (lc $1, $2);
+        my %a = (($v eq 'publish' ? 'ship' : $v) => 1);
+        $a{release} = 1 if $and;
+        $r = { acts => \%a, to => [], src => [], ids => [], rem => [], tags => [ $s =~ /(?<= )($TAG)$E/g ] };
+    }
+    else {
+        my $repo = _repo($cwd);
+        my $x = _plain_words($s);
+        $x =~ s{(?<![^ ])(?:git(?:hub|lab)\.com/)?([\w.-]+/[\w.-]+)(?![^ ,])}{$repo->{slug}{ lc $1 } // $1}ge if $x !~ /\Agit /;
+        $r = _act($x, $cwd, $is, {}, $repo->{word});
+        # "push to main and continue" goes to one branch: a word that is no branch here names none.
+        return undef if $r && grep { !$is->($_) && !_branch_word($_, $cwd) } @{ $r->{to} };
+    }
+    return undef unless $r;
+    $r->{cond} = \@cond;
+    return $r;
+}
+
+# _assent(clause) -> (1 | 2 for a weak one, [conditions]) when the clause agrees, else ().
+sub _assent {
+    my ($s) = @_;
+    my $yes = $transcript::YES;
+    my @cond;
+    return () if $s =~ /[?\x{ff1f}]/;
+    return (1, []) if $s =~ /\A(?:$OPEN )*$NOASK\z/;
+    $s =~ s/(?<=go ahead) with (?:it|this|that)$E//i;
+    1 while $s !~ /\A(?:$yes)\z/i && $s =~ s/\A$OPEN +//i;
+    while ($s !~ /\A(?:$yes)\z/i) {
+        next if $s =~ s/ $TAIL\z//i;
+        if ($s =~ s/ ($CONN .+)\z//i) { push @cond, $1; next }
+        last;
+    }
+    return ($s =~ $WEAK ? 2 : 1, \@cond) if $s =~ /\A(?:$yes|$SURE)(?:[ \/]+(?:$yes|$SURE|$TAIL))*\z/i;
+    return ();
+}
+
+# _held(condition, entry) -> 1 when the record holds the same condition: each word of it that names
+# something ("CI", "Dmytro") stands in a condition of the action or in what it says of the work
+# ("a gated version").
+sub _held {
+    my ($c, $e) = @_;
+    return 1 if $c =~ /\A$FREE\z/;
+    my $have = join ' ', "$e->{action} $e->{targets_text}" =~ /($WHEN|\b(?:gated|reviewed|approved|tested)\b)/gi;
+    # CI, a pipeline, checks and tests are one thing here.
+    my $one = sub { $_[0] =~ /\A(?:ci|pipelines?|checks?|tests?|suites?|builds?)\z/i ? 'ci' : transcript::stem($_[0]) };
+    my %h = map { $one->($_) => 1 } $have =~ /([^\W\d_]+)/g;
+    my @w = grep { !/\A(?:after|once|when|whenever|if|as|soon|the|its|it|this|that|a|an|all|both|each|and|is|are|has|have|been|green|pass|passes|passed|done|succeeds?|succeeded|finish|finishes|finished)\z/i } $c =~ /([^\W_]+)/g;
+    return @w && !grep({ !$h{ $one->($_) } } @w) ? 1 : 0;
+}
+
+# How many joined clauses _read tries as a request: one request may span $SPAN clauses ("merge !1, !2
+# and !3"), and a text with more than $TRIES is not read (it asks). Every try parses, so without a
+# bound a long sentence would outlast the hooks.
+my $SPAN = 40;
+my $TRIES = 160;
+
+# How long a sentence may be: a longer one is not read, for the same reason.
+my $LONG = 2000;
+
+# _remark(clause, separator before it, what stands before it, asked) -> 1 for a clause that says
+# nothing about whether to act, by a closed set: thanks, a state that is good, a finished check of the
+# user, a wish to be told, no care for the rest, an act the record lacks that is ruled out, and (`done`: a
+# request or a clear assent stands before it) what comes after the act; 2 for work on the change, which
+# counts only before a request. A word of $HOLD makes it none, but in a phrase that refuses nothing. `asked`:
+# Claude's own sentence, which a yes agrees to as a whole: it may name what the act is about and other work.
+sub _remark {
+    my ($t, $sep, $st, $asked, $o) = @_;
+    $t =~ s/\A(?:$transcript::YES) //i unless $t =~ /\A$GOES$ONWARD\z/;
+    if (my ($a) = $t =~ /\A$NOACT\z/i) {
+        my ($k) = lc($a) =~ /(deploy|releas|publish|tag|force|merg|rebas|squash|[pm]r\z|request)/;
+        $k = { releas => 'release', merg => 'merge', pr => 'mr', request => 'mr', publish => 'release' }->{$k // ''} // $k // '';
+        return $o->{acts}{$k} ? 0 : 1;
+    }
+    return 1 if $t =~ /\A$THANKS\z/;
+    return 1 if $t =~ /\Asquash(?: it| them)?\z/i && $o->{acts}{merge};
+    my $x = $t =~ s/$CALM|$NOASK/ /gr;
+    # "Then start the docs": the word orders the work behind the act, and only what follows may do so.
+    my $then = $st->{done} && $x =~ s/\A(?:(?:and|also) )*(?:then|afterwards|after that|потім|потом|далі|дальше|danach|dann|next(?: (?:task|step|topic|item|up))?:)(?= \S)//i;
+    return 0 if $x =~ $HOLD;
+    return 1 if $t =~ /\A(?:$THANKFOR|(?!but\z)$OPEN(?: $OPEN)*)\z/;
+    return 0 if $sep =~ /but/ || $t =~ /\Abut /i;
+    return 1 if $t =~ /\A(?:$OPEN )*$TELL\z/;
+    return 0 if grep { $o->{verbs}{ transcript::stem($_) } } ($x =~ s/\b(?:merge|pull) requests?\b//gir) =~ /([^\W\d_]+)/g;
+    if ($t =~ /\A(?:$OPEN )*(?:$STATUS|$CHECKED|$WHOLE)\z/ || $t =~ /\A(?:$OPEN )*$VERSION\z/ && ($asked || $t !~ /$B(?:next|new)$E/i)) {
+        return 1 if $asked;
+        # Not of another merge request or version than the record's: "yes, !59 is fine", "yes, v2.2.0".
+        return 0 if @{ $o->{ids} || [] } && grep { my $i = $_; !grep { $_ == $i } @{ $o->{ids} } } $t =~ /$MR([0-9]+)/g;
+        return grep({ !_tag_among($_, $o->{tag} || {}) } $t =~ /(?<![\w.])($TAG)$E/g) ? 0 : 1;
+    }
+    return 1 if $t =~ /\A(?:$OPEN )*$CALM(?: $CALMED)*\z/;
+    if ($asked) {
+        return 1 if $t =~ $WORKS || $t =~ /\A(?:$COUNTED|(?:the |these |both |all )?(?:[\w-]+ ){0,3}(?:merge requests?|MRs?|PRs?|commits?|changes|files?|branch(?:es)?)(?: (?:of|from|in|on) [\w .\/-]+)?|[\w.\/-]+)\z/;
+        return 0 unless $st->{done};
+        # "and tell the team", "then we look at the docs": not a clause with a subject of its own, but for "then".
+        return 1 if $then;
+        return 1 if ($sep =~ /and/ && $t =~ / / || $t =~ /\A(?:and|also) \S/i) && $t !~ /\A(?:(?:and|also) )*(?:(?i:i|you|he|she|it|we|they|that|this|there|the|a|an|my|our|your|his|her|their|ich|du|er|sie|wir|я|ти|ты|він|он|вона|она|ми|мы|вони|они)$E|[A-Z\x{410}-\x{42f}])/;
+    }
+    elsif ($st->{done}) {
+        (my $y = $x) =~ s/\A +//;
+        1 while $y =~ s/\A(?:$OPEN|also) +//i;
+        $y =~ s/\A(?:we|i)(?: (?:can|will))? (?=\S)//i if $then;
+        return 1 if $y =~ /\A$GOES$ONWARD\z/;
+        return 1 if ($then || $st->{req} || $sep =~ /and/ || $t =~ /\A(?:and|also) /i) && $y =~ /\A$NEXT$ONWARD\z/;
+        # Releases behind a push the user asked for: more than the record, not another way to it.
+        return 1 if $st->{req} && $sep =~ /and/ && $y =~ /\Acreate (?:the |a )?releases?\z/;
+        return 1 if ($then || $st->{req} && $sep =~ /and/ || $y =~ / (?:then|after that|afterwards)\z/) && $y =~ /\A$STARTS$ONWARD\z/;
+        return 1 if ($then || $st->{req}) && $y =~ /\A$LOOKS$ONWARD\z/;
+        return 1 if $then && $y =~ /\A$DOC$ONWARD\z/;
+    }
+    return !$asked && $t =~ $WORKS ? 2 : 0;
+}
+
+# _read(sentences, reading, cwd, is, noun, asked) -> what a list of sentences says: {req => [...], yes => 1 | 2,
+# cond => [...], other => n of the remarks beside it, first, last => 1 when its first, last clause is
+# a request}, or undef when it holds a clause that is none of them (_grants).
+sub _read {
+    my ($ss, $o, $cwd, $is, $noun, $asked) = @_;
+    my $v = { %$o, verbs => { map { transcript::stem($_) => 1 } keys %{ $o->{acts} }, ($o->{acts}{release} ? 'ship' : ()) } };
+    my $out = { req => [], cond => [], other => 0 };
+    my ($tries, $work) = (0, 0);
+    for my $s0 (@$ss) {
+        my $s = $s0;
+        return undef if length $s > ($asked ? 8 * $LONG : $LONG);
+        # A line that ends in a colon tells what the next one is ("Commit message:").
+        return undef if !$asked && $s =~ /:\s*\z/;
+        # "can you push to main?" asks for it; any other question makes the words no approval.
+        $s =~ s/\A((?:(?:$OPEN|(?:$transcript::YES)),? )*)(?:can|could) you ([^?]+)\?\z/$1$2/i && $s =~ /$B$ACTS$E/ && ($s = "please $s") unless $asked;
+        return undef if $s =~ /[?\x{ff1f}]/;
+        $s =~ s/\A(approved|confirmed|agreed|yes|ok|okay): /$1, /i;
+        my $polite = $s ne $s0 ? @{ $out->{req} } : -1;
+        my @c = _clauses($s);
+        my ($i, $known, $before) = (0, 1, '');
+        CLAUSE: while ($i < @c) {
+            my $t0 = $c[$i][1];
+            # "ok, then push to main": the "then" follows a yes. After anything else it is a "not yet".
+            $t0 =~ s/\Athen //i if $known == 2;
+            my $head = "$t0 ";
+            1 while $head =~ s/\A(?:$OPEN|(?:$transcript::YES)$E) +//i;
+            if ($head eq '' || $head =~ /\A(?:(?:the|this|a|do) )?(?:$ACTS(?:e?s)?|ff|squash(?:-merge)?|git)$E/i) {
+                my $end = $i + $SPAN < $#c ? $i + $SPAN : $#c;
+                for my $j (reverse $i .. $end) {
+                    return undef if ++$tries > $TRIES;
+                    my $r = _request($t0 . join('', map { @{ $c[$_] } } $i + 1 .. $j), $cwd, $is, $noun && !$i) or next;
+                    # "Dmytro will commit" + "and push to main": the verb may be somebody else's.
+                    return undef unless $known;
+                    push @{ $out->{req} }, $r;
+                    $work = 0;
+                    push @{ $out->{cond} }, @{ $r->{cond} };
+                    $out->{first} = 1 if !$i;
+                    ($i, $known, $out->{last}) = ($j + 1, 1, 1);
+                    next CLAUSE;
+                }
+            }
+            my ($sep, $t, $last) = (@{ $c[$i] }, $before);
+            $before = $t;
+            $i++;
+            if (my ($y, $cond) = _assent($t)) {
+                $out->{yes} = $y if !$out->{yes} || $y == 1;
+                push @{ $out->{cond} }, @$cond;
+                $known = 2;
+                next;
+            }
+            if ($t =~ /\A$CONN /) { push @{ $out->{cond} }, $t; $known = 1; next }
+            # "go ahead and open the MR" agrees to that.
+            return undef if $last =~ $GOON && $sep =~ /and/;
+            my $req = @{ $out->{req} } ? 1 : 0;
+            my $is_remark = _remark($t, $sep, { req => $req, done => $req || ($out->{yes} // 0) == 1 }, $asked, $v) or return undef;
+            $work = 1 if $is_remark == 2;
+            next if $t =~ /\A(?:$THANKS|$OPEN(?: $OPEN)*)\z/;
+            $out->{last} = 0;
+            # Only work on the change itself may stand before an "and push" ("fix the typo and push").
+            $known = $i < @c && $c[$i][0] !~ /[,()\x{2013}\x{2014}-]/ && $t !~ $WORKS ? 0 : 1;
+            $out->{other}++;
+        }
+        return undef if $polite >= 0 && @{ $out->{req} } == $polite;
+    }
+    # Work on the change with no request behind it: "yes, fix the typo" is about that work.
+    return undef if $work;
+    return $out;
+}
+
+# _asking(text, how) -> (the request sentence, 1 when it follows a noun lead) of the text answered: its
+# last sentence that asks, by a question mark or by "confirm" or "your yes to". A question that only
+# asks "OK?" asks for the sentence before it. Of a numbered item that asks nothing, its first
+# sentence. () when there is none, when it offers an "or", or when it refuses.
+sub _asking {
+    my ($text, $how) = @_;
+    my @s = grep { /[^\W\d_]/ } map { $_->[1] } _sentences($how eq 'item' ? ($text // '') =~ s/ ?\| ?/\n/gr : $text);
+    my ($i) = grep { $s[$_] =~ /[?\x{ff1f}]/ || _english($s[$_]) =~ /\A(?:please )?(?:confirm|approve)$E|$YOUR|$IFYOU/i } reverse 0 .. $#s;
+    $i //= 0 if $how eq 'item' && @s;
+    return () unless defined $i;
+    my $x = _english($s[$i]) =~ s/[.!?\x{ff1f}\s]+\z//r;
+    my $will = 0;
+    if ($x =~ $TAGQ) {
+        return () unless $i;
+        $x = _english($s[ --$i ]) =~ s/[.!?\x{ff1f}\s]+\z//r;
+        $will = 1;
+    }
+    else { $x =~ s/, $TAGQ\z// && ($will = 1) }
+    return () if $x =~ /\A(?:can|could|will|would) you (?!like|want)/i;
+    $will = 1 if $x =~ s/$IFYOU//;
+    return () if _own_terms(\@s, $i);
+    $x =~ s/\A(?:чи|ob) +|\A(?:next(?: step)?|last step|now|ready|done): //i;
+    return () if $x =~ $OTHER || ($x =~ s/$CALM|$NOASK/ /gr) =~ $HOLD;
+    my $noun = 0;
+    if ($will && $x =~ s/$WILL +//) { }
+    elsif ($x =~ s/\A(.*?)$LEAD:? +//i) {
+        my $pre = $1;
+        $noun = 1;
+        # What follows a colon only describes it.
+        $x =~ s/: /, /g;
+        return () if $pre =~ /\A$CONN /;
+    }
+    return ($x, $noun);
+}
+
+# _own_terms([sentences], index of the one that asks) -> 1 when Claude ties its own act to a condition or a
+# time beside the question: "I would do it after QA signs off". Read are the sentence before, all
+# behind it, and any other that names a push, a merge or "do it". What waits for the user's yes is
+# none ("I will not push before you say yes"), nor is what follows the act ("CI starts after the push").
+my $SELF = qr/$B(?:i|we)(?:'ll|'d)?$E|$B(?:я|ми|мы|ich|wir)$E/i;
+my $TERMS = qr/$B(?:first|only|until|till|before|unless|later|wait(?:ing)?|hold|tomorrow|tonight|afterwards|after|once|when(?:ever)?|if|as soon as|(?:mon|tues|wednes|thurs|fri|satur|sun)day|next week|at (?:noon|[0-9])|спочатку|спершу|сначала|після|после|коли|когда|завтра|лише|тільки|только|erst|zuerst|nach|sobald|wenn|morgen|nur)$E|[0-9]:[0-9]/i;
+sub _own_terms {
+    my ($s, $at) = @_;
+    for my $i (0 .. $#$s) {
+        next if $i == $at;
+        return 1 if length $s->[$i] > $LONG;
+        my $x = _english($s->[$i]);
+        $x =~ s/$B(?:before|until|till|once|when|if|after|unless|as soon as) (?:you(?:r (?:yes|ok|okay|go|approval|go-ahead))?$E(?: (?:say|agree|approve|confirm|give|are|want|like|tell)\b[\w ']*)?)//gi;
+        $x =~ s/$B(?:after|once) (?:the|that|this|it) ?(?:push|merge|is (?:in|pushed|merged))$E//gi;
+        # "I would open a pull request for that": another way than the one asked about.
+        return 1 if $i >= $at - 1 && $x =~ /$B(?:would|i'd|we'd|rather|recommend|suggest|propose|prefer)$E.*(?:$B(?:PR|MR|pull request|merge request)s?$E|$B(?:not|n't|against)$E)/i;
+        next unless $x =~ $TERMS;
+        my $act = $x =~ /$B(?:push|merge|do (?:it|that|this|so))(?:e?s)?$E/i;
+        next unless $i >= $at - 1 || $act;
+        # Told of the past, it is no condition ("After the last fix all tests pass").
+        return 1 if $x =~ /$SELF (?:(?:will|would|can|shall|plan to|want to|only|then|first|also|now|just|have to|need to|must) )*(?!(?:have|had|did|was|were|\w+ed)$E)\w/i;
+        return 1 if $x =~ /$B(?:it|that|this|push|merge)$E.*(?:\b(?:will|would|could|should)\b|happens?|goes|comes|starts?|follows)/i && $i >= $at - 1;
+        return 1 if $x =~ /\A$CONN / && $act;
+    }
+    return 0;
+}
+
+# _described(description, reading, cwd, is) -> 1 when a picked option's description fits a yes: each
+# sentence states the recorded act by the grammar of _request, or names no act and no other
+# branch, and none holds a word of $HOLD, an "or" or a condition.
+sub _described {
+    my ($d, $o, $cwd, $is) = @_;
+    my %mine = map { $_ => 1 } @{ $o->{to} }, @{ $o->{src} };
+    for my $s (map { $_->[1] } _sentences($d)) {
+        my $x = _english($s) =~ s/[\s.!;:,]+\z//r;
+        $x =~ s/\A(?:i |it |this |that )?(?:will |'ll )?(push|merg|releas|tag|commit)(?:e?s)?(?= )/$1 eq 'merg' ? 'merge' : $1 eq 'releas' ? 'release' : $1/ie;
+        $x =~ s/(?: with| as) a (?:merge|squash) commit$E//i if $x =~ /\Amerge /;
+        if (my $r = _request($x, $cwd, $is)) {
+            return 0 if @{ $r->{cond} };
+            return 0 unless _covers($r, $o, $cwd) || !grep({ !$o->{acts}{$_} } keys %{ $r->{acts} }) && !grep({ !$mine{$_} } @{ $r->{to} }, @{ $r->{src} }) && !@{ $r->{rem} };
+            next;
+        }
+        # What comes after the act is no condition of it ("CI runs after the push").
+        $x =~ s/$B(?:after|once) (?:the|that|this) (?:push|merge)$E//gi;
+        for my $c (split /, | and |; /, $x) {
+            next if $c =~ /\A(?:$NOFORCE|$FF)\z/ || _remark($c, '', {}, 0, { acts => $o->{acts}, verbs => {} }) && $c =~ /\A$NOACT\z/i;
+            return 0 if $c =~ $HOLD || $c =~ $OTHER || $c =~ /$B$CONN/ || $c =~ /[?\x{ff1f}]/;
+            # Somebody else's part in it, a thing still owed, or a way the record does not tell.
+            return 0 if $c =~ /$B(?:you|needs?|requires?|missing|still|pending|then|forc(?:e|ed|es|ing)|(?:re|over)writ\w+|reviews|approves|confirms|signs|looks|waits?|waiting)$E/i;
+            return 0 if $c =~ /$B(?:beforehand|in between|just|local|(?:does|do|handles?|takes?) (?:it|that|this|over|care|a look))$E/i;
+            return 0 if $c =~ /$B(?!commits?$E)(?:$ACTS|deploy|rebas|squash|publish|open|creat)\w*$E|$B(?:PR|MR|pull request|merge request)s?$E/i;
+        }
+        my $n = _names($x, $cwd);
+        return 0 if grep { !$mine{$_} } keys %{ $n->{branch} || {} };
+        return 0 if grep { $_ ne $o->{remote} } keys %{ $n->{remote} || {} };
+    }
+    return 1;
+}
+
+# _merged([requests]) -> one: every act and name of them all.
+sub _merged {
+    my ($rs) = @_;
+    my $m = { acts => {}, all => 0, map { $_ => [] } qw(to src ids rem tags) };
+    for my $r (@$rs) {
+        $m->{acts}{$_} = 1 for keys %{ $r->{acts} };
+        push @{ $m->{$_} }, @{ $r->{$_} } for qw(to src ids rem tags);
+        $m->{all} ||= $r->{all};
+    }
+    return $m;
+}
+
+sub _grants {
+    my ($e, $o, $cwd, $quote, $text, $how, $msg, $num, $desc) = @_;
+    $cwd //= skills::util::cwd();
+    my $pre = skills::spec::regex_at('protected_branch_re');
+    my %def = map { $_ => 1 } _default_branches($cwd);
+    my $is = sub { ($pre && lc($_[0]) =~ $pre) || $def{ $_[0] } };
+    my @s = _around($quote, $msg, $num) or return 0;
+    # A long answer to a numbered item answers that item.
+    my ($no) = map { $_->[0] // () } @s;
+    if (!$how && defined $no) {
+        my @it = transcript::_items($text, $no);
+        ($text, $how) = ($it[0], 'item') if @it == 1;
+    }
+    my @q = map { _english($_->[1] =~ s/ ?\(recommended\)\z//ir) } @s;
+    my $w = _read(\@q, $o, $cwd, $is, 0, 0) or return 0;
+    if ($how eq 'label') { for my $d (@{ $desc || [] }) { return 0 unless _described($d, $o, $cwd, $is) } }
+    my ($r, @cond) = (undef, @{ $w->{cond} });
+    my ($ask, $noun) = _asking($text, $how);
+    if (@{ $w->{req} }) { $r = _merged($w->{req}) }
+    else {
+        return 0 unless $w->{yes} && !($w->{yes} == 2 && $w->{other}) && defined $ask;
+        my $a = _read([$ask], $o, $cwd, $is, $noun, 1) or return 0;
+        # "I am ready to push, shall I run the linter": the request must be what is asked. After a
+        # lead or in an item it stands first, else last.
+        return 0 unless @{ $a->{req} } && ($noun || $how eq 'item' ? $a->{first} : $a->{last});
+        $r = _merged($a->{req});
+        push @cond, @{ $a->{cond} };
+    }
+    return 0 if grep { !_held($_, $e) } @cond;
+    return 0 if grep { $_ ne $o->{remote} } keys %{ _names(join("\n", @q), $cwd)->{remote} || {} };
+    # "release it" is all three acts when the text answered lists them.
+    if ($r->{acts}{release} && $o->{acts}{release}) {
+        my @l = _sentences($text);
+        return 0 if grep { length $_->[1] > $LONG } @l;
+        my @all = grep { / push$E.* tag$E.* release$E/i && $_ !~ $HOLD } map { ' ' . _english($_->[1]) } @l;
+        @{ $r->{acts} }{qw(push tag)} = (1, 1) if @all;
+    }
+    return 0 unless _covers($r, $o, $cwd);
+    # A standing list of acts does not say that one protected branch goes into another.
+    return !grep({ $is->($_) } @{ $o->{bare} }) ? 1 : 0 if $r->{all};
+    # A request that names no branch is about what the words around it name.
+    my %mine = map { $_ => 1 } @{ $o->{to} }, @{ $o->{src} };
+    if (!@{ $r->{to} }) {
+        my $n = _names(join("\n", @q), $cwd);
+        return 0 if grep { !$mine{$_} } keys %{ $n->{branch} || {} };
+        my $near = _names(defined $ask && $how !~ /\A(?:label|dialog)\z/ && %{ _names($ask, $cwd)->{branch} || {} } ? $ask : $text, $cwd);
+        my @b = keys %{ $near->{branch} || {} };
+        @b = grep { $is->($_) } @b if $o->{acts}{merge};
+        return 0 if @b && grep { my $b = $_; !grep { $_ eq $b } @b } @{ $o->{to} };
+        return 0 if defined $ask && grep { !$mine{$_} } keys %{ _names($ask, $cwd)->{branch} || {} };
+        my $rem = _names($ask // $text, $cwd)->{remote} || {};
+        return 0 if %$rem && !$rem->{ $o->{remote} };
+    }
+    elsif (!@{ $w->{req} }) {
+        my $n = _names(join("\n", @q), $cwd);
+        return 0 if grep { !$mine{$_} } keys %{ $n->{branch} || {} };
+    }
+    # A source or a merge request that the request leaves out must be the one the text names.
+    my $n = _names($text, $cwd);
+    if (!@{ $r->{ids} } && @{ $o->{ids} } && $n->{mr}) { return 0 if grep { !$n->{mr}{$_} } @{ $o->{ids} } }
+    my %said = map { $_ => 1 } @{ $r->{src} }, @{ $r->{to} };
+    if (my @src = grep { !$said{$_} } @{ $o->{src} }) {
+        my %to = map { $_ => 1 } @{ $o->{to} };
+        my @b = sort grep { !$to{$_} } keys %{ $n->{branch} || {} };
+        my $here = skills::gitfacts::line(skills::gitfacts::git($cwd, 'rev-parse', '--abbrev-ref', 'HEAD')) // '';
+        return 0 unless @b ? "@b" eq "@src" : @src == 1 && $src[0] eq $here;
+    }
+    return 1;
+}
+
+# _around(quote, message, item number) -> the sentences ([item number, text]) of the message that count for
+# the quote: all, but of its numbered lines only the one the quote stands in (`item number`, or where the
+# quote is found). A line in a code fence or behind a ">" is not the user's own word; () when the
+# quote stands in no other.
+sub _around {
+    my ($quote, $msg, $num) = @_;
+    return _sentences($quote) unless defined $msg;
+    my @l = split /\n/, transcript::_chars($msg);
+    my ($fence) = transcript::fences(\@l);
+    my @own = grep { !$fence->{$_} && $l[$_] !~ /\A\s*>/ } 0 .. $#l;
+    my @m = _sentences(join "\n", @l[@own]);
+    my %n = defined $num ? ($num => 1) : ();
+    if (!%n) {
+        my $at = join ' ', map { transcript::_fold($_->[1]) } _sentences($quote);
+        my $all = '';
+        my @end = map { $all .= ($all eq '' ? '' : ' ') . transcript::_fold($_->[1]); length $all } @m;
+        my $p = rindex $all, $at;
+        return @own == @l ? @m : () if $p < 0;
+        my @in = grep { $end[$_] > $p && ($_ ? $end[ $_ - 1 ] + 1 : 0) < $p + length $at } 0 .. $#m;
+        return @m if grep { !defined $m[$_][0] } @in;
+        %n = map { $m[$_][0] => 1 } @in;
+    }
+    return grep { !defined $_->[0] || $n{ $_->[0] } } @m;
+}
+
+# _covers(request, _ordinary's reading, cwd) -> 1 when the request holds every act the record does and
+# goes to the same branches, names no source or remote that the record lacks, names every merge request and tag
+# of the record when it names any, and names a remote that is not the default. A request that names no branch covers one branch.
+sub _covers {
+    my ($r, $o, $cwd) = @_;
+    for my $a (keys %{ $o->{acts} }) { return 0 unless $r->{acts}{$a} || ($r->{acts}{ship} && $o->{acts}{release}) }
+    my %to = map { $_ => 1 } @{ $o->{to} };
+    my %rt = map { $_ => 1 } @{ $r->{to} };
+    return 0 if grep { !$to{$_} } keys %rt;
+    return 0 if %rt ? grep { !$rt{$_} } keys %to : keys %to > 1 && !$r->{all};
+    my %src = map { $_ => 1 } @{ $o->{src} };
+    return 0 if grep { !$src{$_} && !$to{$_} } @{ $r->{src} };
+    my %id = map { $_ => 1 } @{ $o->{ids} };
+    my %ri = map { $_ => 1 } @{ $r->{ids} };
+    # A yes to more merge requests or tags than the record holds covers the record, never one to fewer.
+    return 0 if %ri && (!%id || grep { !$ri{$_} } keys %id);
+    my %rg = map { $_ => 1 } grep { $_ ne '' } @{ $r->{tags} };
+    return 0 if %rg && grep { $_ eq 'vX.Y.Z' ? !grep({ _tag_among($_, $o->{tag}) } keys %rg) : !_tag_among($_, \%rg) } keys %{ $o->{tag} };
+    # "GitHub" is the remote there, when no remote has that name. The default is origin or the only
+    # remote; `.` is this repository itself.
+    my $repo = _repo($cwd);
+    my ($to, @rem) = map { my $x = lc $_; !$repo->{remote}{$x} && $repo->{host}{$x} || $x } $o->{remote}, @{ $r->{rem} };
+    return 0 if grep { $_ ne $to } @rem;
+    return @rem || $to =~ /\A(?:origin|\.)\z/ || (keys %{ $repo->{remote} } == 1 && $repo->{remote}{$to}) ? 1 : 0;
+}
+
+# _words_carry(entry [, cwd]) -> 1 when words found alone let this action carry: no gate, and not
+# `loose` (classes).
+sub _words_carry { my $c = classes(@_); return !defined $c->{gate} && !$c->{loose} ? 1 : 0 }
 
 # An origin class word of %ORIGIN_WORDS, else `unknown`.
 sub _origin_word { my ($w) = @_; return defined $w && !ref $w && $ORIGIN_WORDS{$w} ? $w : 'unknown' }
@@ -1389,7 +2427,7 @@ sub _carried_context {
     return 0;
 }
 
-# restore_standing(body, \@chain [, transcript, sid]) -> (body, [ids], {id => origin}, [entries]): a plugin handoff
+# restore_standing(body, \@chain [, transcript, sid]) -> (body, [ids], {id => origin}, [entries], {id => 1 for words alone}): a plugin handoff
 # turn (0.1.16). The model writes every own approval in the context-only shape (the auto-mode
 # classifier blocked a usable approval in a Write the user did not ask for, 0.1.2); code then
 # puts back, byte for byte, each line the own chain's previous file holds as a checked,
@@ -1410,7 +2448,7 @@ sub restore_standing {
     my @lines = split /\n/, $body // '', -1;
     my $in = section_lines(\@lines);
     my $tag_re = skills::spec::regex_at('carry.tag_re');
-    my (@ids, %org, @ents, %done);
+    my (@ids, %org, @ents, %done, %words);
     for my $i (sort { $a <=> $b } keys %$in) {
         next if $tag_re && $lines[$i] =~ $tag_re;
         my $e = context_enabled() ? parse_context_line($lines[$i]) : undef;
@@ -1428,6 +2466,7 @@ sub restore_standing {
             push @ids, $e->{id};
             push @ents, $p;
             $org{ $e->{id} } = _origin_word($d->{origins}{ $e->{id} });
+            $words{ $e->{id} } = 1 if $d->{words}{ $e->{id} };
             last D;
         }
     }
@@ -1435,8 +2474,8 @@ sub restore_standing {
     # per id): leave the body as written.
     my %n;
     for my $i (keys %$in) { my $p = parse_line($lines[$i]) // parse_context_line($lines[$i]); $n{ $p->{id} }++ if $p }
-    return ($body, [], {}, []) if grep { ($n{$_} // 0) != 1 } @ids;
-    return (join("\n", @lines), \@ids, \%org, \@ents);
+    return ($body, [], {}, [], {}) if grep { ($n{$_} // 0) != 1 } @ids;
+    return (join("\n", @lines), \@ids, \%org, \@ents, \%words);
 }
 
 # The ids of a frontmatter approvals_checked value.
@@ -1461,7 +2500,7 @@ sub chain_doc {
     # publish record); a carry or a restore reads only these, never a twin elsewhere in the file.
     my %vl;
     for my $x (@{ _section_entries($d->{body}) }) { $vl{ $x->{id} } = $x->{line} if $good->{ $x->{id} } }
-    return { text => $d->{body} // '', checked => $good, lines => \%vl, origins => origins_of($ctx, $d) };
+    return { text => $d->{body} // '', checked => $good, lines => \%vl, origins => origins_of($ctx, $d), words => words_of($ctx, $d) };
 }
 
 # ---- line hashes
@@ -1522,7 +2561,7 @@ sub _section_entries {
 # hashed id's origin class word (`origins`, no text), so a later carry of
 # the handoff can count it in its approvals_carry row.
 sub record_hashes {
-    my ($ctx, $d, $ids, $origins) = @_;
+    my ($ctx, $d, $ids, $origins, $words) = @_;
     my %want = map { $_ => 1 } @{ $ids || [] };
     return (0, undef) unless %want;
     my $p = hash_path($ctx, $d->{fm}) or return (0, 'no-key');
@@ -1535,6 +2574,9 @@ sub record_hashes {
     return (0, 'no-line') unless %h;
     my %rec = (v => 1, session_id => $d->{fm}{session_id}, nonce => $d->{fm}{nonce}, lines => \%h);
     $rec{origins} = { map { $_ => _origin_word($origins->{$_}) } keys %h } if ref $origins eq 'HASH';
+    # The ids whose words alone were found (0.1.27): no target was named near them.
+    my @wd = grep { ref $words eq 'HASH' && $words->{$_} } sort keys %h;
+    $rec{words} = \@wd if @wd;
     my $json = skills::util::json_encode(\%rec) . "\n";
     my $ok = eval {
         skills::util::mkdir_p(File::Basename::dirname($p));
@@ -1567,6 +2609,13 @@ sub origins_of {
     my $r = _record_of($ctx, $d) or return {};
     return {} unless ref $r->{origins} eq 'HASH';
     return { map { $_ => _origin_word($r->{origins}{$_}) } grep { /\AU-[0-9]+\z/ } keys %{ $r->{origins} } };
+}
+
+# The ids of a handoff's record whose words alone were found: {U-n => 1}.
+sub words_of {
+    my ($ctx, $d) = @_;
+    my $r = _record_of($ctx, $d) or return {};
+    return { map { $_ => 1 } grep { defined && !ref } @{ ref $r->{words} eq 'ARRAY' ? $r->{words} : [] } };
 }
 
 # The record of a handoff: {U-n => hex}, or undef when there is none or it does not fit the file.
@@ -1781,7 +2830,8 @@ sub handoff_lines {
     my %n;
     $n{ $_->{id} }++ for @e;
     my $org = origins_of($ctx, $d);
-    $_->{origin} = $org->{ $_->{id} } for @e;
+    my $wd = words_of($ctx, $d);
+    for (@e) { $_->{origin} = $org->{ $_->{id} }; $_->{words} = $wd->{ $_->{id} } }
     # An id that also has a context-only line is no one's check either.
     # 0.1.16 (review): a carried approval whose action a call was refused for since, in the writing
     # session or in the reading one, is re-ask (approval-denied, read from their transcripts).
@@ -1848,13 +2898,15 @@ sub summary_lines {
     my $root = defined &rc::root ? eval { rc::root() } : undef;
     my $ctx = defined $root && !ref $root && $root ne '' ? { root => $root } : undef;
     my ($fok, $floor) = quote_floor($ctx, $sid);
-    my @org;
+    my (@org, @words);
     my $res = defined $transcript && $fok
-        ? skills::core::quotes_found($transcript, [ map { _ask($_) } @e ], $sid, after => $floor, origins => \@org)
+        ? skills::core::quotes_found($transcript, [ map { _ask($_, $cwd) } @e ], $sid, after => $floor, origins => \@org, words => \@words)
         : undef;
     my (@ok, @no);
     for my $k (0 .. $#e) {
-        if ($res && $res->[$k]) { $e[$k]{origin} = $org[$k]; push @ok, $e[$k] } else { push @no, $e[$k] }
+        if ($res && $res->[$k]) { $e[$k]{origin} = $org[$k]; push @ok, $e[$k] }
+        elsif ($res && defined $words[$k] && _words_carry($e[$k], $cwd)) { @{ $e[$k] }{qw(origin words)} = ($words[$k], 1); push @ok, $e[$k] }
+        else { push @no, $e[$k] }
     }
     # 0.1.16 (review): an approval whose action a call of this session was refused for is re-ask
     # on this path too, as approval-denied reads it at publish.
@@ -1896,15 +2948,21 @@ sub _denied_unread {
 sub _report {
     my ($ok, $no, $source, $cwd, $denied) = @_;
     $denied ||= [];
-    my (@carry, @gate, %cls);
+    my (@carry, @gate, %cls, %to);
     for my $e (@$ok) {
         my $c = classes($e, $cwd);
-        if (defined $c->{gate}) { push @gate, $e; next }
+        if (defined $c->{gate} || ($e->{words} && $c->{loose})) { push @gate, $e; next }
         next if $e->{used} && !$e->{standing};
         push @carry, $e;
         $cls{$_} = 1 for @{ $c->{outward} };
+        $to{$_} = 1 for @{ $c->{to} || [] };
     }
-    my @out = ('Approvals (checked): ' . (@carry ? join('; ', map { _entry($_) } @carry) : 'none'));
+    require sha;
+    my @full = grep { !$_->{words} } @carry;
+    my @words = grep { $_->{words} } @carry;
+    my @out = ('Approvals (checked): ' . (@full ? join('; ', map { _entry($_) } @full) : 'none'));
+    push @out, "Approvals (checked words only; the target is the $source\'s: compare its present state before acting): "
+        . join('; ', map { _entry($_) } @words) if @words;
     push @out, 'Approvals (gate, re-ask): ' . join('; ', map { _entry($_) } @gate) if @gate;
     push @out, 'Approvals (denied, re-ask): ' . join(', ', map { $_->{id} } @$denied) if @$denied;
     push @out, 'Approvals (unchecked): ' . join(', ', map { $_->{id} } @$no) if @$no;
@@ -1912,6 +2970,11 @@ sub _report {
     # quote was found in (class words only, never text).
     return (\@out, { source => $source, checked => scalar(@carry), gate => scalar(@gate), unchecked => scalar(@$no),
                      (@$denied ? (denied => scalar @$denied) : ()),
+                     (@words ? (words => scalar @words) : ()),
+                     # The shipped protected branches a carried push goes to, each with its remote
+                     # (origin when the line names none), as hashes (0.1.27): the
+                     # watcher takes a push to such a branch as approved only when it finds it here.
+                     (%to ? (push_to => [ sort map { substr(sha::hex256($_), 0, 12) } keys %to ]) : ()),
                      classes => [ sort keys %cls ], (@carry ? (origins => _origin_counts(\@carry)) : ()) });
 }
 

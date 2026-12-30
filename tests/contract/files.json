@@ -1866,7 +1866,7 @@
       "unlocked_readers": [
         {
           "who": "the skills' newest-slot reader",
-          "src": "plugin/helper/lib/skills/core.pm:493",
+          "src": "plugin/helper/lib/skills/core.pm:495",
           "anchor": "my $d = eval { skills::util::json_decode(skills::util::read_file(\"$sid_dir/bg/$f\", 262144)) };"
         },
         {
@@ -2187,7 +2187,7 @@
         },
         {
           "who": "the skills' job rows (skills::core::job_rows)",
-          "src": "plugin/helper/lib/skills/core.pm:502",
+          "src": "plugin/helper/lib/skills/core.pm:504",
           "anchor": "sub job_rows   { my ($sid_dir) = @_; my $r = eval { jobrec::read_rows(jobrec::jobs_path($sid_dir)) };"
         }
       ],
@@ -2213,7 +2213,7 @@
       "process": "helper",
       "src": "plugin/helper/lib/watch/sweep.pm:34",
       "anchor": "'/offsets/'",
-      "write_src": {"src": "plugin/helper/lib/watch/sweep.pm:477", "anchor": "watch::io::open_locked(_off_path($ctx, $main))"}
+      "write_src": {"src": "plugin/helper/lib/watch/sweep.pm:478", "anchor": "watch::io::open_locked(_off_path($ctx, $main))"}
     },
     {
       "id": "watch.sid.offsets",
@@ -2232,7 +2232,7 @@
       "process": "helper",
       "src": "plugin/helper/lib/watch/sweep.pm:34",
       "anchor": "'/offsets/'",
-      "write_src": {"src": "plugin/helper/lib/watch/sweep.pm:477", "anchor": "watch::io::open_locked(_off_path($ctx, $main))"}
+      "write_src": {"src": "plugin/helper/lib/watch/sweep.pm:478", "anchor": "watch::io::open_locked(_off_path($ctx, $main))"}
     },
     {
       "id": "watch.sid.cache.dir",
@@ -3704,7 +3704,7 @@
           "anchor": "my $pin = skills::ctx::pin_read($ctx, $other) or next;"
         },
         {
-          "who": "bucket::_pin_bucket, from bucket::resolve (postcompact.pm:98, checkpoint.pm:79, copies.pm:942, skills/core.pm:446, cmd/prev-copy.pl:16, cmd/sweep.pl:16) and from queue-add's lane_name through bucket::_pin_of (cmd/queue-add.pl:146)",
+          "who": "bucket::_pin_bucket, from bucket::resolve (postcompact.pm:98, checkpoint.pm:79, copies.pm:942, skills/core.pm:448, cmd/prev-copy.pl:16, cmd/sweep.pl:16) and from queue-add's lane_name through bucket::_pin_of (cmd/queue-add.pl:146)",
           "src": "plugin/helper/lib/bucket.pm:20",
           "anchor": "my $raw = util::read_file(\"$root/.sessions/$sid.json\") // return undef;",
           "cites": [
@@ -3714,7 +3714,7 @@
             {"at": "plugin/helper/lib/checkpoint.pm:79", "has": ["my $bk = bucket::resolve($sid, $a{cwd}, undef, $where->{in_git}"]},
             {"at": "plugin/helper/lib/copies.pm:942", "has": ["my $bk = bucket::resolve($sid, $a{cwd}, undef, $where);"]},
             {"at": "plugin/helper/lib/postcompact.pm:98", "has": ["my $bk = bucket::resolve($sid, $a{cwd});"]},
-            {"at": "plugin/helper/lib/skills/core.pm:446", "has": ["my $r = bucket::resolve($sid, $cwd, $topic);"]}
+            {"at": "plugin/helper/lib/skills/core.pm:448", "has": ["my $r = bucket::resolve($sid, $cwd, $topic);"]}
           ]
         },
         {
@@ -6403,9 +6403,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/approvals.pm:1477",
+      "src": "plugin/helper/lib/skills/approvals.pm:2516",
       "anchor": "return \"$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json\";",
-      "write_src": {"src": "plugin/helper/lib/skills/approvals.pm:1540", "anchor": "skills::util::mkdir_p(File::Basename::dirname($p));"}
+      "write_src": {"src": "plugin/helper/lib/skills/approvals.pm:2582", "anchor": "skills::util::mkdir_p(File::Basename::dirname($p));"}
     },
     {
       "id": "root.sessions.approvals",
@@ -6413,7 +6413,7 @@
       "path": ".sessions/approvals/<sid>.<nonce>.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/skills/approvals.pm:1541", "anchor": "skills::util::write_excl($p, $json, 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/skills/approvals.pm:2583", "anchor": "skills::util::write_excl($p, $json, 0600);"},
       "write": "excl",
       "form": "JSON object {v, session_id, nonce, lines, origins}: the line hashes of a published handoff's checked approvals and each one's origin word (record_hashes; never rewritten)",
       "order": "sorted",
@@ -6429,18 +6429,18 @@
           {"key": "lines", "types": ["object"]},
           {"key": "origins", "types": ["object"], "optional": true}
         ],
-        "src": "plugin/helper/lib/skills/approvals.pm:1536",
+        "src": "plugin/helper/lib/skills/approvals.pm:2575",
         "anchor": "my %rec = (v => 1, session_id => $d->{fm}{session_id}, nonce => $d->{fm}{nonce}, lines => \\%h);",
         "also": [
           {
-            "src": "plugin/helper/lib/skills/approvals.pm:1537",
+            "src": "plugin/helper/lib/skills/approvals.pm:2576",
             "anchor": "$rec{origins} = { map { $_ => _origin_word($origins->{$_}) } keys %h } if ref $origins eq 'HASH';"
           }
         ]
       },
-      "src": "plugin/helper/lib/skills/approvals.pm:1477",
+      "src": "plugin/helper/lib/skills/approvals.pm:2516",
       "anchor": "return \"$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json\";",
-      "write_src": {"src": "plugin/helper/lib/skills/approvals.pm:1541", "anchor": "skills::util::write_excl($p, $json, 0600);"}
+      "write_src": {"src": "plugin/helper/lib/skills/approvals.pm:2583", "anchor": "skills::util::write_excl($p, $json, 0600);"}
     },
     {
       "id": "root.sessions.successors.dir",
@@ -6455,7 +6455,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/approvals.pm:1671",
+      "src": "plugin/helper/lib/skills/approvals.pm:2720",
       "anchor": "sub claim_path { my ($ctx, $s) = @_; return \"$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json\" }",
       "write_src": {
         "src": "plugin/helper/lib/skills/session_cmds.pm:193",
@@ -6484,7 +6484,7 @@
         "src": "plugin/helper/lib/skills/session_cmds.pm:188",
         "anchor": "session_id => $sid, lineage_reason => 'handoff-resume', ts => skills::util::iso_local()"
       },
-      "src": "plugin/helper/lib/skills/approvals.pm:1671",
+      "src": "plugin/helper/lib/skills/approvals.pm:2720",
       "anchor": "sub claim_path { my ($ctx, $s) = @_; return \"$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json\" }",
       "write_src": {
         "src": "plugin/helper/lib/skills/session_cmds.pm:193",
@@ -6928,13 +6928,13 @@
       "id": "read.cc_project_transcript",
       "what": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<cwd with every non-alphanumeric as ->/<sid>.jsonl",
       "form": "JSON lines: a session's transcript (found by name, tested with -f): an origin session's for the jobs; since 0.1.16 each session's on the own line for the carried approvals",
-      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:118, and the hook's approvals line when the hook gave no transcript, measure.pl:79) and pin (session_cmds.pm:118), through skills::approvals::transcript_path (approvals.pm:1611) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:1796), read by transcript::denied_calls and skills::core::quotes_found; since 0.1.23 `rulings show` and `ledger show` (rulings::show_transcript, rulings.pm:5200: with no --transcript, when the transcript the session's last check read is not there) and the rulings pages, for a session before a /clear (rulingspages::_link_tp, rulingspages.pm:1036: when neither its file beside this session's transcript nor the one its last check read is there), and sessions::rulings_transcript (sessions.pm:234, the unfiled count's transcript) and status (status.pl:424), both when the transcript the last check read is not there, all through gsd::transcript_path (gsd.pm:234), which falls back to the one project folder that holds the file (gsd.pm:238)",
+      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:118, and the hook's approvals line when the hook gave no transcript, measure.pl:79) and pin (session_cmds.pm:118), through skills::approvals::transcript_path (approvals.pm:2660) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:2846), read by transcript::denied_calls and skills::core::quotes_found; since 0.1.23 `rulings show` and `ledger show` (rulings::show_transcript, rulings.pm:5200: with no --transcript, when the transcript the session's last check read is not there) and the rulings pages, for a session before a /clear (rulingspages::_link_tp, rulingspages.pm:1036: when neither its file beside this session's transcript nor the one its last check read is there), and sessions::rulings_transcript (sessions.pm:234, the unfiled count's transcript) and status (status.pl:424), both when the transcript the last check read is not there, all through gsd::transcript_path (gsd.pm:234), which falls back to the one project folder that holds the file (gsd.pm:238)",
       "src": "plugin/helper/lib/skills/jobs.pm:454",
       "anchor": "my $p = \"$cfg/projects/$slug/$origin.jsonl\";",
       "also": [
-        {"src": "plugin/helper/lib/skills/approvals.pm:1611", "anchor": "my $p = \"$cfg/projects/$slug/$sid.jsonl\";"},
+        {"src": "plugin/helper/lib/skills/approvals.pm:2660", "anchor": "my $p = \"$cfg/projects/$slug/$sid.jsonl\";"},
         {
-          "src": "plugin/helper/lib/skills/approvals.pm:1796",
+          "src": "plugin/helper/lib/skills/approvals.pm:2846",
           "anchor": "push @tx, [ transcript_path($ctx, $s, $d->{fm}{worktree}, eval { require Cwd; Cwd::getcwd() }), $s ];"
         },
         {
@@ -7961,7 +7961,7 @@
         "readers": [
           {
             "who": "the skills' newest-slot reader",
-            "src": "plugin/helper/lib/skills/core.pm:493",
+            "src": "plugin/helper/lib/skills/core.pm:495",
             "anchor": "my $d = eval { skills::util::json_decode(skills::util::read_file(\"$sid_dir/bg/$f\", 262144)) };"
           },
           {
@@ -8021,7 +8021,7 @@
           },
           {
             "who": "the skills' job rows (skills::core::job_rows)",
-            "src": "plugin/helper/lib/skills/core.pm:502",
+            "src": "plugin/helper/lib/skills/core.pm:504",
             "anchor": "sub job_rows   { my ($sid_dir) = @_; my $r = eval { jobrec::read_rows(jobrec::jobs_path($sid_dir)) };"
           }
         ]
@@ -8112,7 +8112,7 @@
             "anchor": "my $pin = skills::ctx::pin_read($ctx, $other) or next;"
           },
           {
-            "who": "bucket::_pin_bucket, from bucket::resolve (postcompact.pm:98, checkpoint.pm:79, copies.pm:942, skills/core.pm:446, cmd/prev-copy.pl:16, cmd/sweep.pl:16) and from queue-add's lane_name through bucket::_pin_of (cmd/queue-add.pl:146)",
+            "who": "bucket::_pin_bucket, from bucket::resolve (postcompact.pm:98, checkpoint.pm:79, copies.pm:942, skills/core.pm:448, cmd/prev-copy.pl:16, cmd/sweep.pl:16) and from queue-add's lane_name through bucket::_pin_of (cmd/queue-add.pl:146)",
             "src": "plugin/helper/lib/bucket.pm:20",
             "anchor": "my $raw = util::read_file(\"$root/.sessions/$sid.json\") // return undef;"
           },

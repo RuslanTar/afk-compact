@@ -387,7 +387,8 @@ sub _analyze {
                 for my $cls (@{ $call->{outward} || [] }) {
                     _ev($res, k => 'outward', line => $line, ts => $f->{ts}, class => $cls, call_no => $w->{calls},
                         win_kind => $w->{kind}, win_uuid => $w->{uuid}, win_line => $w->{line}, win_ts => $w->{ts},
-                        args => $w->{args} ? 1 : 0, ($call->{protected} ? (protected => 1) : ()));
+                        args => $w->{args} ? 1 : 0, ($call->{protected} ? (protected => 1) : ()),
+                        ($call->{push_to} ? (push_to => $call->{push_to}) : ()));
                 }
             }
             if ($w->{kind} eq 'boundary' && defined $call->{stop_id}) {

@@ -83,19 +83,26 @@ sub push_protected {
         my ($pi) = grep { $w[$_] eq 'push' } $gi + 1 .. $#w;
         next unless defined $pi;
         my @a = @w[$pi + 1 .. $#w];
-        return 1 if grep { /\A--(?:all|mirror|branches)\z/ } @a;
+        # git takes an abbreviated option too, and a `*` names every branch (0.1.27).
+        return 1 if grep { /\A--(?:all?|b[a-z]*|m[a-z]*)\z/ || /\*/ } @a;
         my @pos = grep { !/\A-/ } @a;
         shift @pos;
         for my $rs (@pos) {
             my $d = $rs =~ /:/ ? (split /:/, $rs, 2)[1] : $rs;
             $d =~ s/\A\+//;
             $d =~ s{\Arefs/heads/}{};
+            $d =~ s/[)}]+\z//;
             next if $d eq '';
-            return 1 if (defined $pre && lc($d) =~ $pre) || grep { lc($d) =~ $_ } @user;
-            return 1 if $bounded && defined settings::protected_user($d, $bounded);
+            return 1 if _protected_name($d, $pre, \@user, $bounded);
         }
     }
     return 0;
+}
+
+sub _protected_name {
+    my ($d, $pre, $user, $bounded) = @_;
+    return 1 if (defined $pre && lc($d) =~ $pre) || grep { lc($d) =~ $_ } @{ $user || [] };
+    return $bounded && defined settings::protected_user($d, $bounded) ? 1 : 0;
 }
 
 # 0.1.11: the cache facts of an assistant line, counts and classes only: `usage` {read, creation,
@@ -248,6 +255,17 @@ sub classify {
                                       || (ref $PROTECTED_BOUNDED eq 'HASH' && @{ $PROTECTED_BOUNDED->{globs} || [] }))
                                      && grep({ $_ eq 'push' || $_ eq 'force-push' } @{ $c{outward} })
                                      && push_protected($cmd, $PROTECTED_RE, $PROTECTED_USER);
+                # The protected branches such a push goes to, each with its remote and hashed as an
+                # approvals_carry row keeps them, when every push of the command is an ordinary one
+                # (0.1.27); else no approval covers it.
+                if ($c{protected}) {
+                    require git;
+                    require sha;
+                    my $b = ref $PROTECTED_BOUNDED eq 'HASH' && defined &settings::protected_user ? $PROTECTED_BOUNDED : undef;
+                    my @to = grep { $_ =~ m{\A[^/]+/(.+)\z} && _protected_name("$1", $PROTECTED_RE, $PROTECTED_USER, $b) }
+                        @{ git::plain_pushes($cmd, ref $r->{cwd} ? undef : $r->{cwd}) || [] };
+                    $c{push_to} = [ map { substr(sha::hex256($_), 0, 12) } @to ] if @to;
+                }
                 $c{readonly} = $cmd =~ $READONLY_BASH ? 1 : 0;
                 if (defined $brand) {
                     my $store = quotemeta($brand . '-store');

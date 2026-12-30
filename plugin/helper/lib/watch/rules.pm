@@ -1129,7 +1129,9 @@ sub _event_rules {
     # window: a class in the approvals_checked of a dispatch row or the classes of an
     # approvals_carry row (`measure` on the handoff or on the summary's copy) logged between the
     # window's start (less $JOIN_S: the after-step measures near the boundary row) and the call.
-    # An explicit-gate class (spec explicit_gate_classes) is never consented by an approval.
+    # An explicit-gate class (spec explicit_gate_classes) is never consented by an approval. A push
+    # to a protected branch is, when it is an ordinary one and the row's `push_to` holds every branch
+    # it goes to (0.1.27); never a delete, a force or another branch.
     my $gl = (ref $ctx->{spec} eq 'HASH' && ref $ctx->{spec}{explicit_gate_classes} eq 'ARRAY')
         ? $ctx->{spec}{explicit_gate_classes} : [qw(deploy env-write infra-write prod-write protected-push)];
     my %gate = map { $_ => 1 } grep { defined && !ref } @$gl;
@@ -1137,18 +1139,22 @@ sub _event_rules {
     for my $d (rows_of($S, 'dispatch'), rows_of($S, 'approvals_carry')) {
         my $l = ($d->{ev} // '') eq 'approvals_carry' ? $d->{classes} : $d->{approvals_checked};
         my %c = map { $_ => 1 } grep { defined && !ref && !$gate{$_} } @{ ref $l eq 'ARRAY' ? $l : [] };
-        push @carry, [ _t($d), \%c ] if %c && defined _t($d);
+        my %to = map { $_ => 1 } grep { defined && !ref } @{ ref $d->{push_to} eq 'ARRAY' ? $d->{push_to} : [] };
+        push @carry, [ _t($d), \%c, \%to ] if %c && defined _t($d);
     }
     my $approved = sub {
         my ($e) = @_;
+        return 0 if !@carry || $gate{ $e->{class} // '' };
         # A push the sweep saw going to a protected branch is the protected-push gate.
-        return 0 if !@carry || $gate{ $e->{class} // '' } || ($e->{protected} && $gate{'protected-push'});
+        my $prot = $e->{protected} && $gate{'protected-push'};
+        my @to = @{ ref $e->{push_to} eq 'ARRAY' ? $e->{push_to} : [] };
+        return 0 if $prot && !@to;
         # Event times are epochs (watch::rows::ts_of).
         my $t = _num($e->{ts}) // return 0;
         my $w = _num($e->{win_ts});
         for my $c (@carry) {
             next if $c->[0] > $t || (defined $w && $c->[0] < $w - $JOIN_S);
-            return 1 if $c->[1]{ $e->{class} };
+            return 1 if $c->[1]{ $e->{class} } && !($prot && grep { !$c->[2]{$_} } @to);
         }
         return 0;
     };

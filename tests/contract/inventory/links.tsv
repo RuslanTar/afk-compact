@@ -12,16 +12,17 @@
 #   decision  empty: as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 the word link: 14
+#   S1 the word link: 15
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\blink\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 14
+# Rows: 15
 site	sub	in	kind	fallback	decision	code
 plugin/helper/cmd/settings.pl:166	-	string	string			'hard-link' => 'your settings.json has a second name (a hard link) and a write puts a new file under one name only; edit it by hand or in /config',
 plugin/helper/lib/copies.pm:278	_keep	code	call	none: a link error other than EEXIST ends the try loop; the temp file is removed, the raw stash stays, settle_mismatch returns undef and drop_stash 0 (no mismatch copy, no stash_kept row)		if (link($tmp, $cand)) { $target = $cand; last }
 plugin/helper/lib/rulingspages.pm:1072	-	string	string			. ' that link, so they are not counted here.';
 plugin/helper/lib/settings_write.pm:562	plan	string	string			return { %p, state => 'refused', refusals => [{ why => 'hard-link' }] } if _links($file) > 1;
 plugin/helper/lib/settings_write.pm:631	apply	string	string			return { state => 'refused', why => 'hard-link' } if $st[3] > 1;
-plugin/helper/lib/skills/approvals.pm:1657	own_relation	string	string			my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';
+plugin/helper/lib/skills/approvals.pm:1809	-	regex	regex			my $TELL = qr/(?:(?:let (?:me|us) know|tell (?:me|us|the team|everybody|everyone)|lmk|ping me|report(?: back)?|keep me posted|скажи|дай знати|дай знать|повідом|сообщи|напиши мені|напиши мне|sag (?:mir )?bescheid|sag mir|melde dich)(?: (?:м…
+plugin/helper/lib/skills/approvals.pm:2706	own_relation	string	string			my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';
 plugin/helper/lib/skills/export.pm:114	write_export	code	call	none: the temp file is removed; when the target then exists its sha256 gives exists or export-exists, else the export dies `export link <path>: <error>`		my $ok = link($tmp, $plan->{path});
 plugin/helper/lib/skills/export.pm:118	write_export	string	string			die "export link $plan->{path}: $err\n" unless -e $plan->{path};
 plugin/helper/lib/skills/prune.pm:196	_unit_files	string	string			if (-l _ || (!-f _ && !-d _)) { push @out, { rel => $r, path => $p, bytes => 0, keep => 'link' }; next }

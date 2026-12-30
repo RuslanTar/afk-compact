@@ -8,7 +8,7 @@ Each handoff is a set of short sections, in this order. A section with nothing i
 
 - **Resume here:** status, how stable the state is, the next step (**Step 1**: one exact command or edit), the **Gate** (what blocks it, or none), the likeliest mistake to avoid, and what is running now.
 - **User constraints:** your own words and asks, each with its state (open, partly done, done, superseded). Lines carry the id `U-` and a number.
-- **Approvals:** what you approved, for which targets, once or standing. Deploys, production writes and pushes to a protected branch are asked again.
+- **Approvals:** what you approved, for which targets, once or standing. An approval of an ordinary push or merge stays valid, for main too; deploys, production writes, force-pushes and branch, tag or recursive deletes are asked again.
 - **Decisions and do-not-re-raise:** the choices made and why (`D-`), and the options rejected, refuted or failed (`X-`).
 - **In flight:** background work still running (`B-`), with a command to check it and whether it may restart by itself, asks first or never restarts.
 - **Live state:** claims about the outside world, each with when it was last seen and a command to re-check it.
