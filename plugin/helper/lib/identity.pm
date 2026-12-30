@@ -641,7 +641,7 @@ sub host {
 # different locales, or this one and the native helper, which always writes English names, spell one
 # time in two ways: unless both have English names, the day of the month, the time and the year
 # decide. A name may be of several words (Vietnamese `Thg 1`) or end
-# in a space (Estonian `jaan `), so runs of spaces count as one. That leaves out the month, so a caller that acts on the process asks alive_verified, which
+# in a space (Estonian `jaan `; Latvian `C` with a no-break one): runs of spaces count as one. That leaves out the month, so a caller that acts on the process asks alive_verified, which
 # wants the same text. A later version may write English names only once the versions that compare
 # start times as plain text are gone: those read such a record of a running process as ended.
 sub same_start {
@@ -650,7 +650,7 @@ sub same_start {
     for ($x, $y) { s/ +/ /g; s/\A | \z//g }
     my $en = qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /;
     return $x eq $y ? 1 : 0 if $x =~ $en && $y =~ $en;
-    my $form = qr/\A\S+(?: \S+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
+    my $form = qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
     ($x) = $x =~ $form or return 0;
     ($y) = $y =~ $form or return 0;
     return $x eq $y ? 1 : 0;

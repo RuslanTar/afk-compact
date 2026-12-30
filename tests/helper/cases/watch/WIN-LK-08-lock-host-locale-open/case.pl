@@ -70,7 +70,7 @@ elsif ($mode eq 'start') {
     my $now = 'Thu Oct 1 04:05:12 2026';
     my $both = sub { join '', map { identity::same_start($now, $_), identity::same_start($_, $now) } @_ };
     print 'same=', $both->($now, 'Do Okt 1 04:05:12 2026', 'Do. Okt. 1 04:05:12 2026', "jeu. ao\xc3\xbbt 1 04:05:12 2026", 'gio ott 1 04:05:12 2026',
-        'Th 5 Thg 10 1 04:05:12 2026', 'N okt  1 04:05:12 2026', 'C  okt 1 04:05:12 2026', 'Thu Oct  1 04:05:12 2026', "\xd8\xa7\xd9\x84 \xd8\xaa\xd8\xb4 \xd8\xa7\xd9\x84 1 04:05:12 2026");
+        'Th 5 Thg 10 1 04:05:12 2026', 'N okt  1 04:05:12 2026', "C\xa0 okt 1 04:05:12 2026", 'Thu Oct  1 04:05:12 2026', "\xd8\xa7\xd9\x84 \xd8\xaa\xd8\xb4 \xd8\xa7\xd9\x84 1 04:05:12 2026");
     print ' other=', $both->('Fri Oct 1 04:05:12 2026', 'Thu Sep 1 04:05:12 2026', 'Do Okt 2 04:05:12 2026', 'Do Okt 1 04:05:13 2026',
         'Do Okt 1 04:05:12 2025', 'Th 5 Thg 1 2 04:05:12 2026', '1 04:05:12 2026', 'x 1 04:05:12 2026', 'x', '');
     # the record names' keys of one process, written in English, in Italian and without a start (0)

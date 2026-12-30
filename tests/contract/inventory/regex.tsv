@@ -695,7 +695,7 @@ plugin/helper/lib/identity.pm:603	alive_verified	1	match	-	$	-	-	\d	-	-	linear	-
 plugin/helper/lib/identity.pm:616	launcher_above	2	match ; match	- ; -	$ ; $	- ; -	- ; -	\d ; \d	- ; -	- ; -	linear ; linear	- ; -	/^\d+$/ ; /^\d+$/		return 'not-ancestor' unless defined $pid && $pid =~ /^\d+$/ && defined $launcher && $launcher =~ /^\d+$/;
 plugin/helper/lib/identity.pm:651	same_start	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /		my $en = qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /;
 plugin/helper/lib/identity.pm:652	same_start	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$en ; $en	$en ; $en		return $x eq $y ? 1 : 0 if $x =~ $en && $y =~ $en;
-plugin/helper/lib/identity.pm:653	same_start	1	qr	-	-	\S	-	-	-	-	linear	-	qr/\A\S+(?: \S+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/		my $form = qr/\A\S+(?: \S+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
+plugin/helper/lib/identity.pm:653	same_start	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/		my $form = qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
 plugin/helper/lib/identity.pm:654	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($x) = $x =~ $form or return 0;
 plugin/helper/lib/identity.pm:655	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($y) = $y =~ $form or return 0;
 plugin/helper/lib/idrange.pm:44	re	1	qr	-	-	-	-	-	-	-	dynamic	$s	qr/$s/		qr/$s/;
