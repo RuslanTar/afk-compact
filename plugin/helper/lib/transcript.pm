@@ -314,7 +314,7 @@ my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdou
 # skills::approvals::move_lines: `words recorded as the user's:` before the words, `as written:`
 # for a line that did not parse, `(was U-<k>; not carried:` after them): those words failed the
 # quote check, so a message pasting them must not make them count.
-my $PASTED = qr/\bU-[0-9]+:[ \t]*approval\b|\bwords recorded as the user['\x{2019}]s:|\bre-ask before acting:[ \t]*as written:|\(was U-[0-9]+; not carried:/;
+my $PASTED = qr/\b[UA]-[0-9]+:[ \t]*approval\b|\bwords recorded as the user['\x{2019}]s:|\bre-ask before acting:[ \t]*as written:|\(was U-[0-9]+; not carried:/;
 # Matching item: an item line of a numbered list (an optional `-`/`*`/`+` bullet and a bold
 # mark around the number), its number and its text.
 my $ITEM_RE = qr/\A[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?([0-9]{1,3})[.):](?:\*\*|__)?(?:[ \t]+(.*))?\z/s;

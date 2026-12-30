@@ -1054,7 +1054,7 @@
    }
   },
   {
-   "name": "9 asks: real line of A-opus-xy1",
+   "name": "9 carries: real line of A-opus-xy1",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -1071,10 +1071,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(not read, re-ask\\): A-1\\. Ask the user before acting on it"
+     "^Approvals \\(checked words only; act read from the user's words or the question they answered[^)]*\\): A-1 push main to origin → branch main \\(the summary saw main @ a09291e\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?!none)"
+     "re-ask\\)"
     ]
    },
    "options": {
@@ -3245,7 +3245,7 @@
    }
   },
   {
-   "name": "87 asks: May I push main to origin? | - A-1 approval \"yes\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
+   "name": "87 carries: May I push main to origin? | - A-1 approval \"yes\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -3262,10 +3262,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(not read, re-ask\\): A-1\\. Ask the user before acting on it"
+     "^Approvals \\(checked words only; act read from the user's words or the question they answered[^)]*\\): A-1 push main to origin → branch main \\(the summary saw main @ 51ed981\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?!none)"
+     "re-ask\\)"
     ]
    },
    "options": {

@@ -5646,7 +5646,7 @@
    }
   },
   {
-   "name": "99 asks: R3 new condition | Shall I push to main once the docs are built? | U-2 approval \"yes\" — action: git push origin main · targets: branch main @ 1a2b3c4 · once · not yet used | last word: yes",
+   "name": "99 carries: R3 new condition | Shall I push to main once the docs are built? | U-2 approval \"yes\" — action: git push origin main · targets: branch main @ 1a2b3c4 · once · not yet used | last word: yes",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -5666,10 +5666,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-2\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once the docs are built\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 "
+     "re-ask\\)[^\\n]*\\bU-2\\b"
     ]
    }
   },
@@ -10938,7 +10938,7 @@
    }
   },
   {
-   "name": "288 asks: k shape | The page is built. Shall I push to main? | A-1: approval \"yes\" — action push main · targets main @ 1a2b3c4 at session start · once · not yet used",
+   "name": "288 carries: k shape | The page is built. Shall I push to main? | A-1: approval \"yes\" — action push main · targets main @ 1a2b3c4 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -10958,10 +10958,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?A-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?A-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?A-1 "
+     "re-ask\\)[^\\n]*\\bA-1\\b"
     ]
    }
   },
@@ -12618,7 +12618,7 @@
    }
   },
   {
-   "name": "348 asks: note 4 | The page is built. Shall I push to main? | A-1: approval \"yes\" — action push main · targets main @ 1a2b3c4 at session start · once · not yet used",
+   "name": "348 carries: note 4 | The page is built. Shall I push to main? | A-1: approval \"yes\" — action push main · targets main @ 1a2b3c4 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -12638,10 +12638,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?A-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?A-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?A-1 "
+     "re-ask\\)[^\\n]*\\bA-1\\b"
     ]
    }
   },
