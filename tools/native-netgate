@@ -67,9 +67,11 @@ What it checks (every rule below, from gates.md):
   - no file reached from watchexport/ (mod, use crate::..., crate::...:: paths, super::, self::,
     child modules, globs) is the module crate::skills::inventory. A reached file's `mod`
     declarations are followed, except main.rs's (it declares every top-level module: reaching
-    an item there reaches what that item names); super:: and self:: start from the inline
+    an item there reaches what that item names, its impl and use lines included; the crate root
+    itself, a glob of it or a name not found there reaches all that main.rs names); a visibility (`pub(crate)`) and the name a
+    `mod` declares are no reference; super:: and self:: start from the inline
     module around them (`mod tests { use super::*; }`). Module stubs take the `__test` types
-    from testkit.rs, which names no other module, so they do not reach testcmd.rs's registry.
+    from testkit.rs, so they do not reach testcmd.rs's registry.
 Not covered (gates.md): a child process (std::process::Command running curl), and the pinned
 crates' own code; the runtime half is R4.
 """
@@ -379,6 +381,51 @@ def paths_in(toks, skip):
             i = j + 1
             continue
         i += 1
+    return res
+
+
+def names_nothing(toks, at, last):
+    """True for a path that refers to no item: a visibility's (`pub(crate)`, `pub(in crate::x)`), and
+    the name a `mod` declares (its file is followed as a child module; main.rs's are not)."""
+    def tok(i):
+        return toks[i] if 0 <= i < len(toks) else None
+    if is_i(tok(at - 1), "mod"):
+        return at == last
+    if is_i(tok(at - 1), "in"):
+        return is_i(tok(at - 3), "pub") and is_p(tok(at - 2), "(") and is_p(tok(last + 1), ")")
+    return (at == last and toks[at][1] in ("crate", "self", "super") and is_i(tok(at - 2), "pub")
+            and is_p(tok(at - 1), "(") and is_p(tok(at + 1), ")"))
+
+
+def top_items(toks):
+    """A file's top-level items: (first token, last token, name). The name is None for one that has
+    none of its own or is not understood (impl, use, a macro call): it counts for every item."""
+    res, i = [], 0
+    while i < len(toks):
+        start, kind, name, j = i, None, None, i
+        while j < len(toks):
+            t = toks[j]
+            if kind is None and t[0] == "ident" and t[1] in ("fn", "const", "static", "type", "struct", "enum", "union", "trait",
+                                                             "mod", "use", "impl", "macro_rules"):
+                n = j + 1
+                if t[1] == "const" and n < len(toks) and is_i(toks[n]) and toks[n][1] in ("fn", "unsafe", "async", "extern"):
+                    j += 1
+                    continue
+                kind = t[1]
+                if n < len(toks) and is_i(toks[n], "mut"):
+                    n += 1
+                if kind not in ("use", "impl", "macro_rules") and n < len(toks) and toks[n][0] == "ident":
+                    name = toks[n][1]
+            if is_p(t, ";"):
+                break
+            if is_p(t, "(") or is_p(t, "[") or is_p(t, "{"):
+                j = match_close(toks, j)
+                if is_p(t, "{") and kind not in ("const", "static", "type", "use"):
+                    break
+            j += 1
+        j = min(j, len(toks) - 1)
+        res.append((start, j, name))
+        i = j + 1
     return res
 
 
@@ -889,6 +936,7 @@ class Gate:
         self.mods = {}     # module path -> rel file
         self.refs = {}     # rel file -> set of module paths it refers to
         self.children = {}  # rel file -> child module names (mod x;)
+        self.root_items = {}  # top-level item of src/main.rs (None: any other line) -> what it refers to
         parsed = {}
         for path in self.rs_files():
             rel = self.rel(path)
@@ -921,6 +969,13 @@ class Gate:
         aliases = {}
         refs = set()
         children = set()
+        own_items = top_items(toks) if rel == "src/main.rs" else []
+
+        def add_ref(idx, ref):
+            refs.add(ref)
+            for a, b, name in own_items:
+                if a <= idx <= b:
+                    self.root_items.setdefault(name, set()).add(ref)
         # inline modules (`mod tests { ... }`): a path's super:: and self:: start from the
         # innermost one around it
         file_mod = self.module_of(rel) or ("crate", "<outside src>")
@@ -939,7 +994,7 @@ class Gate:
             for segs, alias, glob, line in items:
                 full = self.resolve(segs, aliases)
                 self.check_path(full, line, rel, allow_libc, exception, where, from_use=True)
-                refs.add((ctx, tuple(full)))
+                add_ref(start, (ctx, tuple(full)))
                 root = full[0] if full else ""
                 if glob:
                     if root in PROTECTED and (len(full) == 1 or root in ("libc", "windows_sys", "windows_link", "windows_targets")
@@ -969,7 +1024,8 @@ class Gate:
         for segs, line, last, lead, at in paths_in(toks, skip):
             full = segs if lead else self.resolve(segs, aliases)
             self.check_path(full, line, rel, allow_libc, exception, where, from_use=False)
-            refs.add((module_at(at), tuple(full)))
+            if not names_nothing(toks, at, last):
+                add_ref(at, (module_at(at), tuple(full)))
         if rel not in LANE_LINT_FILES and not rel.startswith("tests/"):
             for k in range(len(toks) - 2):
                 if is_i(toks[k], "clippy") and is_p(toks[k + 1], "::") and is_i(toks[k + 2]) and toks[k + 2][1] in LANE_LINTS:
@@ -1145,6 +1201,9 @@ class Gate:
             if m[:len(EXCEPTION_MODULE)] == EXCEPTION_MODULE:
                 hit_at = m
                 continue
+            item = m[1] if m[0] == "item of crate" else None
+            if item is not None:
+                m = ("crate",)
             rel = self.mods.get(m)
             if rel is None:
                 continue
@@ -1155,7 +1214,12 @@ class Gate:
             if m != ("crate",):
                 for k in kids:
                     todo.append(here + (k,))
-            for ctx, ref in self.refs.get(rel, set()):
+            named = self.refs.get(rel, set())
+            if item is not None:
+                named = self.root_items[item] | self.root_items.get(None, set())
+            for ctx, ref in named:
+                if m == ("crate",) and ctx == m and ref and ref[0] in self.root_items:
+                    todo.append(("item of crate", ref[0]))
                 target = self.ref_module(ref, ctx, kids if ctx == here else set())
                 if target is None:
                     continue
@@ -1169,7 +1233,9 @@ class Gate:
                     if target[:n] in self.mods:
                         best = target[:n]
                         break
-                if best:
+                if best == ("crate",) and len(target) > 1 and target[1] in self.root_items:
+                    todo.append(("item of crate", target[1]))
+                elif best:
                     todo.append(best)
                 if len(target) > 1:
                     for mm in self.mods:
