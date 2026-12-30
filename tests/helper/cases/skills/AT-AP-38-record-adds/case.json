@@ -4742,7 +4742,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 push to main → branch main \\(the summary saw main @ 1a2b3c4\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); the question also said: \"The deploy page of the docs is done and 96 checks pass\\.\" \\(if the push itself does this, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-2\\b"
@@ -5610,7 +5610,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 git push origin main → branch main @ 1a2b3c4$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 git push origin main → branch main @ 1a2b3c4; the question also said: \"The deploy page of the docs is done and 96 checks pass\\.\" \\(if the push itself does this, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-2\\b"
@@ -7514,7 +7514,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the user wrote later: \"stop using the old picture\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"

@@ -354,7 +354,7 @@ plugin/helper/lib/sidecar.pm:67	S1	write	code	jsonc::obj	obj	-	-	v:num, ts:flow,
 plugin/helper/lib/sidecar.pm:69	S1	write	code	jsonc::encode_bytes	encode_bytes	-	-	(from $slot)	-	-		util::write_atomic("$dir/slot-$k.json", jsonc::encode_bytes($slot) . "\n", 0600);
 plugin/helper/lib/sidecar.pm:72	S1	write	code	jsonc::encode_bytes	encode_bytes	-	-	n:num, last:flow	-	-		syswrite($fh, jsonc::encode_bytes({ n => $n + 1, last => $hash }) . "\n");
 plugin/helper/lib/sidecar.pm:89	S1	note_scratchpad	code	jsonc::encode_bytes ; jsonc::obj	encode_bytes ; obj	- ; -	- ; -	obj(scratchpad_dir:flow, source:flow, ts:flow) ; scratchpad_dir:flow, source:flow, ts:flow	-	-		jsonc::encode_bytes(jsonc::obj(scratchpad_dir => $p, source => $source, ts => util::iso(util::now()))) . "\n", 0600);
-plugin/helper/lib/skills/approvals.pm:3235	S1	record_hashes	code	skills::util::json_encode	skills-json	-	-	(from \%rec)	-	-		my $json = skills::util::json_encode(\%rec) . "\n";
+plugin/helper/lib/skills/approvals.pm:3246	S1	record_hashes	code	skills::util::json_encode	skills-json	-	-	(from \%rec)	-	-		my $json = skills::util::json_encode(\%rec) . "\n";
 plugin/helper/lib/skills/begin.pm:301	S1	run	code	skills::util::json_encode	skills-json	-	-	(from \%stage_settings)	-	-		skills::util::write_excl("$stage/settings.json", skills::util::json_encode(\%stage_settings) . "\n", 0600)
 plugin/helper/lib/skills/begin.pm:574	S1	_json_lines	code	skills::util::json_encode	skills-json	-	-	(from $_)	-	-		return "[\n" . join(",\n", map { $in . skills::util::json_encode($_) } @$v) . "\n$ind]";
 plugin/helper/lib/skills/begin.pm:576	S1	_json_lines	code	skills::util::json_encode	skills-json	-	-	(from $v)	-	-		return skills::util::json_encode($v);

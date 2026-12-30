@@ -2516,10 +2516,10 @@ my $AS_STEP = qr/(?:as (?:in )?)?(?:the |a )?(?:(?:last|first|final|next) )?step
 # An order that points to a step by its number or the plan's id: printed, with the step to do before it.
 my $ORDER = qr/(?:to be (?:pushed|merged),? )?(?:(?:it )?(?:comes|follows|goes|runs) )?(?:(?:after|once|when|following|behind) )?(?:the )?(?:[\w.-]+ ){0,3}step(?: [0-9]+)?(?: (?:is|has) (?:done|finished))?(?: (?:of|in|per|from|under)(?: the order of)? $PLAN)*/i;
 # Harmless too: a limit to the act itself, and this repository. Printed: another act that is ruled out ("no tag"),
-# and a place at the end.
+# a place at the end and what the push is for.
 my $NARROW = qr/(?:(?:and|but) )?(?:only(?: (?:this|that|it))?|nothing (?:else|more)|no (?:other|further|more) (?:branch(?:es)?|commits?|remotes?))|(?:(?:in|of|to|from) )?this (?:repo(?:sitory)?|worktree|checkout|clone)|(?:the )?remote/i;
 my $BARRED = qr/(?:(?:and|but) )?(?:no|not|without)(?: an?| any| the)? (?:tags?|tagging|releas(?:es?|ing)|deploy(?:s|ing|ment)?|publish(?:ing)?)(?: (?:or|and)(?: no| an?| any)? (?:tags?|tagging|releas(?:es?|ing)|deploy(?:s|ing|ment)?|publish(?:ing)?))?/i;
-my $LASTLY = qr/at the (?:very )?end|after (?:this|that) step/i;
+my $LASTLY = qr/at the (?:very )?end|after (?:this|that) step|in one go|to (?:publish|share|show) $DOC/i;
 # Words that hold an act back or say that it ran, as a report tells them; $HOLD has the user's own.
 my $HELD = qr/$B(?:paus\w+|stopp\w+|postpon\w+|delay\w*|block\w*|held|pending|wait\w*|cancel\w*|object\w*|needs?|requires?|again|afterwards|chang\w+ (?:his|her|their|its|the|my|our) minds?|t[ao]k(?:es?|en|ing)|took (?:it )?back|back out|used|pushed|merged|spent|consumed|executed|completed|finished|done|already|went out|not valid|dry[- ]runs?|simulat\w+|rehears\w+|pretend\w*|поче\w+|зачека\w+|подожд\w+|warte\w*)$E|~~/i;
 
@@ -2792,7 +2792,7 @@ sub _risky {
         # "OK?" asks for the sentence before it.
         return undef if defined $at && ($i == $at || $i == $at - 1 && _english($s[$at]) =~ s/[.!?\x{ff1f}\s]+\z//r =~ $TAGQ);
         return undef if $x =~ /$B(?:push|merg)\w*$E|\A(?:(?:and|but|so|then|note|also)[,:]? )*(?:it|this|that)$E/i || grep { !/\Aprod/i } keys %{ _names($x, $cwd)->{branch} || {} };
-        push @also, $s[$i] =~ s/\s+/ /gr if defined $at && $i >= $at - 1;
+        push @also, $s[$i] =~ s/\s+/ /gr if defined $at && $i >= $at - 3;
     }
     return length(join '', @also) > 200 ? undef : \@also;
 }
@@ -2837,7 +2837,7 @@ sub _settle {
     }
     my $o = $h->{record} ? _ordinary($h, $cwd // skills::util::cwd(), sub { 0 }) : $c->{ord};
     my ($do) = grep { $o->{acts}{$_} } qw(merge push);
-    my %act = (do => $do, to => { map { $_ => 1 } @{ $o->{to} } }, ids => { map { $_ => 1 } @{ $o->{ids} } });
+    my %act = (do => $do, to => { map { $_ => 1 } @{ $o->{to} } }, ids => { map { $_ => 1 } @{ $o->{ids} } }, src => { map { $_ => 1 } @{ $o->{src} } });
     my ($yes) = grep { $_->{n} == $n } @$log;
     if (!$e->{standing} && !$e->{used}) {
         for my $u ((grep { $_->{used} && $_ != $e && $_->{id} ne $e->{id} } @$es), grep { $_->{id} ne $e->{id} } @{ $spent || [] }) {
@@ -2888,11 +2888,14 @@ sub _tells {
 # that answers a question about something else; with any answer but a clean yes to a later question about the act, or to
 # one with no object of its own ("Shall I go on?"); with a yes to one that leaves the act or the branch alone; and with a
 # later sentence that names the act, the branch or the approval and holds a word of $HOLD or $HELD or a condition. Any
-# other such sentence is printed, two at the most.
+# other such sentence is printed, two at the most. So is, of the messages that answer no question, the first and the
+# newest sentence that holds back or tells another way without naming the act ("keep it local", "push it as a draft
+# PR"): it never makes the approval ask. A first message that begins with a plain "no," asks.
 my $HALT = qr/\A(?:(?:please|ok|okay|no|oh|hey|hm+|uh|well|actually|sorry|just|wait|stop|hold on|стоп|зачекай|подожди)[,.! ]+)*(?:wait|stop|hold(?: on| off| it)?|not yet|cancel(?: it| that)?|abort|pause|стоп|зачекай\w*|почекай\w*|чекай\w*|подожди\w*|погоди\w*|стой|стій|warte\w*|halt|stopp)(?:[, ]+(?:please|a (?:minute|moment|second|bit)|there|now|it|that|all|everything|with (?:it|that|this|everything)|bitte|будь ласка|пожалуйста))*[.!\x{2026}\s]*\z/i;
 # What a refusal may hold beside its own word, and what a question without an object of its own may.
 my $FILL = qr/(?:do|it|that|this|them|please|now|a|sec|second|moment|minute|min|bit|for|so|just|everything|thanks|mind|your|horses|on|off|with|ok|okay|oh|sorry|hey|hm+|be|like|yet|още|ще|еще|ещё|треба|надо|нужно|потрібно|зараз|сейчас|это|це|es|das|bitte|jetzt|danke)/i;
-my $LEADS = qr/(?:is (?:it|that|this)|and|so|now|then|ok|okay|please|shall|should|may|can|could|do|does|will|would|want|like|i|we|you|me|us|to|is|still|fine|just|also|really|alright|right|soll|ich|wir|мені|мне|чи)/i;
+my $GENERAL = qr/(?:do|go ahead|go on|proceed|continue|push|merge|send|put|run|start)/i;
+my $LEADS = qr/(?:is (?:it|that|this)(?= .*$B$GENERAL$E)|and|so|now|then|ok|okay|please|shall|should|may|can|could|do(?= (?:i|we|you)$E)|does|will|would|want|like|i|we|you|me|us|to|is|still|fine|just|also|really|alright|right|soll|ich|wir|мені|мне|чи)/i;
 my $LEAVE = qr/$B(?:keep\w*|leav\w+|left|local(?:ly)?|stay\w*|alone|yourself|cancel\w*|instead|untouched)$E/i;
 my $READ_MAX = 2 * 1024 * 1024;
 sub _refusal {
@@ -2925,8 +2928,9 @@ sub _stands {
         my $w = _read([ map { _english($_->[1]) } _sentences($_[0]) ], { acts => {}, to => [], src => [], ids => [], tag => {} }, $cwd, sub { 0 }, 0, 0);
         return $w && $w->{yes} && !@{ $w->{cond} } && !@{ $w->{req} };
     };
-    my ($entry, @later);
+    my ($entry, @later, @soft);
     my $first = 1;
+    my $soft = sub { my $x = $_[0] =~ s/\s+/ /gr; $x = substr($x, 0, 99) . "\x{2026}" if length $x > 100; pop @soft if @soft > 1; push @soft, $x };
     for my $r (@rows) {
         return undef if $r->{text} =~ $HALT;
         my @s = map { $_->[1] } _sentences(_unquoted($r->{ctx}));
@@ -2937,41 +2941,48 @@ sub _stands {
         push @ask, $x if defined $x && !@ask;
         my $about = grep { $_ =~ $verb && $ours->($_) } @ask, $x // ();
         my $sent = grep { $_ =~ $send && ($branch->($_) || $_ =~ /$B(?:origin|the (?:\w+ )?commits?)$E/i) && $ours->($_) } @ask;
-        my $left = grep { ($branch->($_) || $_ =~ $verb) && $ours->($_) && $_ =~ $LEAVE || $_ =~ /$B(?:hold|wait|stop|cancel|keep)$E.* (?:it|this|that)$E(?: (?:local\w*|back|off|up))?(?: for now)?\W*\z/i && $_ !~ /$B(?:keep) (?:it|this|that)\W*\z/i } @ask;
+        my $left = grep { ($branch->($_) || $_ =~ $verb) && $ours->($_) && $_ =~ $LEAVE || $_ =~ /$B(?:(?:hold|wait)$E.* (?:it|this|that)(?: (?:back|off|up))?|keep (?:it|this|that) (?:local\w*|back))(?: for now)?\W*\z/i } @ask;
         my $bare = @ask ? $ask[-1] : '';
         $bare =~ s/[.!?\x{ff1f},]+/ /g;
         1 while $bare =~ s/\A\s*(?:$LEADS)(?=\s|\z)//;
         $bare =~ s/\A\s+|\s+\z//g;
-        my $open = @ask && $bare =~ /\A(?:(?:go ahead|go on|proceed|continue|carry on|weiter(?:machen)?|fortfahren|продовж\w*|продолж\w*|it|[a-z]+ (?:(?:on|ahead) )?(?:with )?(?:it|this|that|them))(?: with (?:it|this|that))?)?(?: ?\b(?:anyway|now|still|then|too|here|please))*\z/i;
+        my $open = @ask && $bare =~ /\A(?:(?:go ahead|go on|proceed|continue|carry on|weiter(?:machen)?|fortfahren|продовж\w*|продолж\w*|$GENERAL (?:with )?(?:it|this|that|them))(?: with (?:it|this|that))?)?(?: ?\b(?:anyway|now|still|then|too|here|please))*\z/i;
         my $dialog = $r->{how} && grep { $branch->($_) && $ours->($_) } @ask;
         my $picked = join "\n", $r->{text}, $r->{note} // (), @{ $r->{descs} };
         return undef if $dialog && !$about && _english($picked) =~ /$LEAVE|$HOLD/;
         if ($about || $sent || $left || $open) {
             my $h = $try->($r->{text}, $r->{ctx}, $r->{how}, $r->{text}, undef, $r->{descs});
             return undef if !$h && ($about || $left || !$clean->($r->{text}) || grep { $_ =~ /$HOLD|$B$CONN/ } @{ $r->{descs} });
-            ($entry, $first, @later) = ($h, 1) if $h;
+            if ($h) { ($entry, $first, @later) = ($h, 1); @soft = () }
             next;
         }
         if ($first && !$r->{how}) {
             $first = 0;
             my ($head) = $r->{text} =~ /\A([^,.!;\n]+)[,.!;]/;
-            return undef if !@ask && (_refusal($r->{text}) || ($head // '') =~ $HALT);
+            return undef if !@ask && (_refusal($r->{text}) || ($head // '') =~ $HALT || $r->{text} =~ /\A\s*(?:no|nope|nah|нет|нєт|ні|nein)\s*(?:[,.!;:]|[-\x{2013}\x{2014}] )/i);
         }
         for my $s (map { $_->[1] } map { _sentences($_) } $r->{text}, $r->{note} // ()) {
             if (length $s > $LONG) { return undef if $s =~ $verb; next }
             my $t = _english($s) =~ s/$CALM|$NOASK|$B$NOACT/ /gr;
+            # An order to push or merge something is no limit of this one ("yes, push it to qa"), but one to another branch
+            # or a pull request may be another way.
+            my $order = $t =~ /\A(?:(?:$OPEN|(?:$transcript::YES)$E),? )*(?:push|merge)$E/i;
+            my $way = $order && ($t =~ /$B(?:branch|fork|upstream|PR|MR|(?:pull|merge) request|squash\w*|tag|force)$E/i || grep { !$act->{to}{$_} && !$act->{src}{$_} } keys %{ _names($t, $cwd)->{branch} || {} });
+            if ($way && $t !~ /$HOLD|$HELD|$B$CONN/i || !@ask && !$order && !($t =~ $verb || $branch->($t)) && $ours->($t)
+                && _english($s) =~ s/$CALM|$NOASK/ /gr =~ /$HOLD|$HELD|$LEAVE|$B$CONN|$B(?:PR|MR|(?:pull|merge) request)$E/i) {
+                $soft->($s) unless $t =~ /$B(?:my|the) (?:yes|ok|okay|approvals?|go-ahead|permission)$E/i;
+            }
             next unless ($t =~ $verb || $branch->($t) || $t =~ /$B(?:my|the) (?:yes|ok|okay|approvals?|go-ahead|permission)$E/i) && $ours->($t);
             # "after the push, tell me the hash": what comes behind the act.
             my $u = $t =~ s/$B(?:after|once|when|as soon as) (?:you(?:'re| are| have)? )?(?:(?:done|finished|ready) )?(?:with )?(?:the|that|this|your) (?:push|merge)(?: is (?:done|in|through|finished))?$E(?! (?:is|has|was|by)\b)//gir;
-            if (my $h = $try->($r->{text}, $r->{ctx}, $r->{how}, $r->{text}, undef, $r->{descs})) { ($entry, $first, @later) = ($h, 1); last }
+            if (my $h = $try->($r->{text}, $r->{ctx}, $r->{how}, $r->{text}, undef, $r->{descs})) { ($entry, $first, @later) = ($h, 1); @soft = (); last }
             return undef if $u =~ /$HOLD|$HELD|$B$CONN/i;
-            # An order to push or merge something is no limit of this one ("yes, push it to qa").
-            next if $t =~ /\A(?:(?:$OPEN|(?:$transcript::YES)$E),? )*(?:push|merge)$E/i;
+            next if $order;
             push @later, $s =~ s/\s+/ /gr;
         }
         return undef if @later > 2 || length(join '', @later) > 200;
     }
-    return { entry => $entry, later => \@later };
+    return { entry => $entry, later => [ @later, @soft ] };
 }
 
 # _item_of(text answered, how, sentences of the message) -> (text, how): a long answer to a numbered item answers that item.
@@ -3633,7 +3644,15 @@ sub summary_lines {
     }
     # Text of the section that belongs to no record is about them all: one that holds them back makes each ask.
     my $sec_text = join '; ', map { s/\A[\s*+|>~-]+|[\s|*]+\z//gr =~ s/\s+/ /gr } @loose;
-    if (@ok && $sec_text ne '' && (length $sec_text > 200 || _english($sec_text) =~ /$HOLD|$HELD|$B(?:void\w*|all|none|withdr\w+|revok\w+|expir\w*|lapsed|invalid|no longer|subject to)$E/i)) {
+    # A line about another act alone ("Deploys are not approved.") holds none of them.
+    my %mine = map { %{ _names("$_->{action} \x{b7} $_->{targets_text}", $cwd)->{branch} || {} }, $_->{id} => 1 } @e;
+    my $mine = join '|', map { quotemeta } keys %mine;
+    my $about = join '; ', grep {
+        my $x = _english($_) =~ s/$B(?:force[- ]?push\w*)$E/FORCE/gir;
+        $x !~ /FORCE|$B(?:deploy\w*|tag(?:s|ged|ging)?|releas\w+|delet\w+)$E/i || $x =~ /$B(?:push\w*|merg\w*|all|none|approvals|every\w*|any\w*|both|these|those|they|them)$E/i || $x =~ /(?<![\w\/-])(?:$mine)(?![\w\/-])/;
+    } @loose;
+    $sec_text = substr($sec_text, 0, 199) . "\x{2026}" if length $sec_text > 200 && length $about <= 200;
+    if (@ok && $about ne '' && (length $about > 200 || _english($about) =~ /$HOLD|$HELD|$B(?:void\w*|all|none|withdr\w+|revok\w+|expir\w*|lapsed|invalid|no longer|subject to)$E/i)) {
         $_->{asks} = 'other text of the section may hold it' for @ok;
         push @no, splice @ok;
     }
