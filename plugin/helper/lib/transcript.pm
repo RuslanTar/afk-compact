@@ -1010,8 +1010,22 @@ sub _long_fits {
     return $q->{says} eq 'open' && $q->{fits}->($text) ? 1 : 0;
 }
 
+# `log` => \@answers: each message the user typed in this session and each answer in a dialog, in order,
+# {n, ts, text, ctx (the text before it, or the dialog's question), how, note}; the last $LOG_MAX of them.
+our $AT = 0;
+our $LOG_MAX = 400;
+my $LOG_CTX = 16 * 1024;
+sub _log {
+    my ($log, $j, $text, $ctx, $how, $note) = @_;
+    $AT++;
+    return unless $log;
+    push @$log, { n => $AT, ts => _row_epoch($j), text => $text, ctx => length($ctx) > $LOG_CTX ? substr($ctx, -$LOG_CTX) : $ctx, how => $how, note => $note };
+    shift @$log if @$log > $LOG_MAX;
+}
+
 sub quotes_found {
     my ($path, $asks, $sid, %o) = @_;
+    $AT = 0;
     my $since = $o{since};
     return undef unless defined $path && -f $path && -r _;
     # Fail closed: without this session's id and start no row can be shown to be its own.
@@ -1055,6 +1069,8 @@ sub quotes_found {
         $q[$i]{grants} = $asks->[$i]{grants};
         # `all`: every answer is asked, not the first that fits (skills::approvals::_heard_act).
         $q[$i]{all} = $asks->[$i]{all};
+        # `hit`: told the number of each answer that counts for the ask ($AT, its place in `log`).
+        $q[$i]{hit} = $asks->[$i]{hit} || sub { };
         $q[$i]{listed} = $asks->[$i]{listed} || sub { 0 };
         $q[$i]{says} = $q[$i]{both} && $asks->[$i]{says} ? $asks->[$i]{says}->($asks->[$i]{quote}) : '';
         $q[$i]{averbs} = _verbs($asks->[$i]{action});
@@ -1172,6 +1188,7 @@ sub quotes_found {
             my @ans = _dialog_answers($j, \%asked, ($why ? \@pa : undef));
             _why_near(\@q, \@found, \@near, 'pasted', $_->{text}, '', 1) for @pa;
             for my $d (@ans) {
+                _log($o{log}, $j, $d->{text}, $d->{ctx} // '', ($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? 'label' : 'dialog', $d->{note});
                 my $ft = _fold($d->{text});
                 my $fw = _whole($d->{text});
                 for my $i (0 .. $#q) {
@@ -1183,13 +1200,14 @@ sub quotes_found {
                         my $ok = !$named || $q[$i]{both}
                             ? $q[$i]{grants} ? _answers($q[$i], $d) : _approves($q[$i], $d->{text}, $d->{whole} // $d->{ctx}, ($d->{kind} // '') =~ /\A(?:label|multi)\z/ ? 'label' : 'dialog') : 1;
                         if (!$named || !$ok) {
-                            $words[$i] //= 'dialog' if $ok;
+                            if ($ok) { $words[$i] //= 'dialog'; $q[$i]{hit}->($AT) }
                             next;
                         }
                     } else {
                         next unless $ft =~ $q[$i]{re} && ($q[$i]{grants} ? _answers($q[$i], $d) : _long_fits($q[$i], join "\n", grep { defined } $d->{whole} // $d->{ctx}, $d->{text}));
                     }
                     $found[$i] = 1;
+                    $q[$i]{hit}->($AT);
                     $origins->[$i] = 'dialog' if $origins;
                 }
             }
@@ -1212,6 +1230,7 @@ sub quotes_found {
         next unless defined $o;
         $any_asst = '';
         if ($t =~ $PASTED) { _why_near(\@q, \@found, \@near, 'pasted', $t, '', 1) if $why; $asst = ''; next }
+        _log($o{log}, $j, $t, $asst, '', undef);
         my $ft = _fold($t);
         my $fw = _whole($t);
         for my $i (0 .. $#q) {
@@ -1224,7 +1243,7 @@ sub quotes_found {
                         : $q[$i]{wbody} ne '' && _words_item($t, $q[$i], $asst)) : 1;
                 $ok = 0 if $ok && $q[$i]{listed}->($t, $asst);
                 if (!$named || !$ok) {
-                    $words[$i] //= $o if $ok;
+                    if ($ok) { $words[$i] //= $o; $q[$i]{hit}->($AT) }
                     next;
                 }
                 # The whole message when neither it nor the quote is numbered, else one whole
@@ -1238,6 +1257,7 @@ sub quotes_found {
                 next unless $ft =~ $q[$i]{re} && _long_fits($q[$i], $asst, '', $t) && !$q[$i]{listed}->($t, $asst);
             }
             $found[$i] = 1;
+            $q[$i]{hit}->($AT);
             $origins->[$i] = $o if $origins;
         }
         $asst = '';

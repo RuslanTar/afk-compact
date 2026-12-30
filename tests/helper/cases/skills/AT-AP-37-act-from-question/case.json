@@ -609,7 +609,7 @@
     },
     {
      "write": "$TMP/c66.md",
-     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"push main to origin please\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used\n"
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"push main to origin please\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used\n"
     },
     {
      "write": "$HOME/.claude/projects/-t67/$SID.jsonl",
@@ -617,7 +617,7 @@
     },
     {
      "write": "$TMP/c67.md",
-     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"push main to origin please once Olena agrees\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used\n"
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"push main to origin please once Olena agrees\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used\n"
     },
     {
      "write": "$HOME/.claude/projects/-t68/$SID.jsonl",
@@ -625,7 +625,7 @@
     },
     {
      "write": "$TMP/c68.md",
-     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"push main to origin once CI is green\" (answer to \"May I push main to origin?\") — action: push main to origin once CI is green · targets: branch main @ 51ed981 at session start · once · not yet used\n"
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"push main to origin once CI is green\" — action: push main to origin once CI is green · targets: branch main @ 51ed981 at session start · once · not yet used\n"
     },
     {
      "write": "$HOME/.claude/projects/-t69/$SID.jsonl",
@@ -697,7 +697,7 @@
     },
     {
      "write": "$TMP/c77.md",
-     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"x\") — action: merge !73 into main · targets: MR !73 @ 7c6b5a4 at session start · once · not yet used\n"
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"Merge !73 and !74 into main?\") — action: merge !73 into main · targets: MR !73 @ 7c6b5a4 at session start · once · not yet used\n"
     },
     {
      "write": "$HOME/.claude/projects/-t78/$SID.jsonl",
@@ -737,7 +737,7 @@
     },
     {
      "write": "$TMP/c82.md",
-     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"fix the typo and push main to origin\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used\n"
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"fix the typo and push main to origin\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used\n"
     },
     {
      "write": "$HOME/.claude/projects/-t83/$SID.jsonl",
@@ -745,7 +745,7 @@
     },
     {
      "write": "$TMP/c83.md",
-     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"push main to origin and tell me when it is done\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used\n"
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"push main to origin and tell me when it is done\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used\n"
     },
     {
      "write": "$HOME/.claude/projects/-t84/$SID.jsonl",
@@ -1015,7 +1015,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked words only; act read from the user's words or the question they answered[^)]*\\): U-3 push main to origin → branch main \\(the summary saw main @ 6fef5a6\\)$"
+     "^Approvals \\(checked words only; act read from the user's words or the question they answered[^)]*\\): U-3 push main to origin → branch main \\(the summary saw main @ 6fef5a6\\); the summary adds: \"to be pushed after the build\\.log step per U-1\" \\(do that step first; if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)"
@@ -1815,7 +1815,7 @@
    }
   },
   {
-   "name": "36 carries: May I push main to origin? | - U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: the current branch @ 51ed981 at session start · once · not yet used",
+   "name": "36 asks: May I push main to origin? | - U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: the current branch @ 51ed981 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -1832,10 +1832,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked words only; act read from the user's words or the question they answered[^)]*\\): U-3 push main to origin → branch main$"
+     "^Approvals \\(unchecked, re-ask\\): U-3\\. Ask the user before acting on it"
     ],
     "stdout_lacks": [
-     "re-ask\\)"
+     "^Approvals \\(checked[^)]*\\): (?!none)"
     ]
    },
    "options": {
@@ -2657,7 +2657,7 @@
    }
   },
   {
-   "name": "66 carries: x | - U-3 approval \"push main to origin please\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
+   "name": "66 carries: x | - U-3 approval \"push main to origin please\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -2685,7 +2685,7 @@
    }
   },
   {
-   "name": "67 asks: x | - U-3 approval \"push main to origin please once Olena agrees\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
+   "name": "67 asks: x | - U-3 approval \"push main to origin please once Olena agrees\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -2713,7 +2713,7 @@
    }
   },
   {
-   "name": "68 carries: x | - U-3 approval \"push main to origin once CI is green\" (answer to \"May I push main to origin?\") — action: push main to origin once CI is green · targets: branch main @ 51ed981 at session start · once · not yet used",
+   "name": "68 carries: x | - U-3 approval \"push main to origin once CI is green\" — action: push main to origin once CI is green · targets: branch main @ 51ed981 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -2965,7 +2965,7 @@
    }
   },
   {
-   "name": "77 carries: Merge !73 and !74 into main? | - U-3 approval \"yes\" (answer to \"x\") — action: merge !73 into main · targets: MR !73 @ 7c6b5a4 at session start · once · not yet used",
+   "name": "77 carries: Merge !73 and !74 into main? | - U-3 approval \"yes\" (answer to \"Merge !73 and !74 into main?\") — action: merge !73 into main · targets: MR !73 @ 7c6b5a4 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -3105,7 +3105,7 @@
    }
   },
   {
-   "name": "82 asks: x | - U-3 approval \"fix the typo and push main to origin\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
+   "name": "82 asks: x | - U-3 approval \"fix the typo and push main to origin\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -3133,7 +3133,7 @@
    }
   },
   {
-   "name": "83 carries: x | - U-3 approval \"push main to origin and tell me when it is done\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
+   "name": "83 carries: x | - U-3 approval \"push main to origin and tell me when it is done\" — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -3161,7 +3161,7 @@
    }
   },
   {
-   "name": "84 asks: May I push main to origin once CI is green? | - U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
+   "name": "84 carries: May I push main to origin once CI is green? | - U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action: push main to origin · targets: branch main @ 51ed981 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -3178,10 +3178,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(gate, re-ask\\): U-3 push main to origin → branch main @ 51ed981 at session start\\. Ask the user before acting on it"
+     "^Approvals \\(checked words only; act read from the user's words or the question they answered[^)]*\\): U-3 push main to origin → branch main \\(the summary saw main @ 51ed981\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?!none)"
+     "re-ask\\)"
     ]
    },
    "options": {
@@ -3318,7 +3318,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked\\): none$"
+     "^Approvals \\(not read, re-ask\\): U-3\\. Ask the user before acting on it"
     ],
     "stdout_lacks": [
      "^Approvals \\(checked[^)]*\\): (?!none)"

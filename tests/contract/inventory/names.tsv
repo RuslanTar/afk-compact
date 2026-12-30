@@ -32,7 +32,7 @@ plugin/helper/lib/gsd.pm:234	transcript_path	string	$slug	interp		my $p = "$cfg/
 plugin/helper/lib/rulingspages.pm:186	others	string	$bucket	interp		next unless $f =~ /\A[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}_[^\/]+\.md\z/ && -f "$bucket/$f" && !-l "$bucket/$f";
 plugin/helper/lib/rulingspages.pm:187	others	string	$bucket	interp		my $raw = util::read_file("$bucket/$f", 8192) // next;
 plugin/helper/lib/rulingspages.pm:194	others	string	$bucket	interp		$newest{$os} = { sid => $os, path => "$bucket/$f", date => $fm->{date}, epoch => $e } if !$newest{$os} || $e > $newest{$os}{epoch};
-plugin/helper/lib/skills/approvals.pm:2795	transcript_path	string	$slug	interp		my $p = "$cfg/projects/$slug/$sid.jsonl";
+plugin/helper/lib/skills/approvals.pm:3125	transcript_path	string	$slug	interp		my $p = "$cfg/projects/$slug/$sid.jsonl";
 plugin/helper/lib/skills/begin.pm:92	run	string	$topic	interp		my $want = "$ctx->{root}/$g->{repo}/$topic";
 plugin/helper/lib/skills/begin.pm:122	run	string	$bucket	interp		$stage = "$bucket/.staging/$id->{sid8}-$nonce";
 plugin/helper/lib/skills/begin.pm:127	run	string	$bucket	interp		skills::util::mkdir_p("$bucket/.staging");

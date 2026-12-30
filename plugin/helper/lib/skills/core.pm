@@ -210,6 +210,8 @@ sub quotes_found {
     $w{why} = $o{why} if ref $o{why} eq 'ARRAY';
     # `words` (0.1.27): the short quotes whose words alone were found.
     $w{words} = $o{words} if ref $o{words} eq 'ARRAY';
+    # `log`: the user's messages and answers in order (skills::approvals::_stands).
+    $w{log} = $o{log} if ref $o{log} eq 'ARRAY';
     my $r = transcript::quotes_found($path, $asks, $sid, %w);
     return ref $r eq 'ARRAY' ? $r : undef;
 }
