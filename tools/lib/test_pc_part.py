@@ -1,7 +1,7 @@
 """tests/helper/pc-part.sh and pc-contracts.py, which run the cases of run.pl --part pc and the contract tests on
 another machine: what they count, their last line and their exit code.
 Run: python3 -B tools/lib/test_pc_part.py"""
-import json, os, subprocess, sys, textwrap, unittest
+import json, os, shutil, subprocess, sys, tempfile, textwrap, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import isolate  # noqa: E402
@@ -41,6 +41,13 @@ class Commands(parts.Base):
         put("P00", exec=["/usr/bin/env"], expect={"exit": 0, "stdout_lacks": ["LEAK", "^CLAUDE"], "stdout_has": [r"^HOME=.*/store-part\."]})
         code, out, err = self.pc_part(r, "cases", "1/4", LEAK="1", CLAUDE_CONFIG_DIR="/x")
         self.assertEqual((code, last(out)), (0, "pc-part cases 1/4: 8 of 33 cases, passed 8, failed 0, skipped 0, not run 0"), out + err)
+        # from a short temp folder too, a run's own TMPDIR is as long as CI's (the page sizes of RP-148k)
+        put("P00", exec=["/usr/bin/env"], expect={"exit": 0, "stdout_has": [r"^TMPDIR=(?=.{54}/store-h-).*/store-part\."]})
+        short = tempfile.mkdtemp(prefix="p", dir="/tmp")
+        self.addCleanup(shutil.rmtree, short, True)
+        code, out, err = self.pc_part(r, "cases", "1/4", TMPDIR=short)
+        self.assertEqual((code, os.listdir(short)), (0, []), out + err)
+        put("P00", exec=[parts.TRUE], expect={"exit": 0})
         # a failed, a skipped and a not run case are named, with why; the other quarters do not see them
         put("P04", exec=[parts.TRUE], expect={"exit": 7})
         put("P08", needs=["msys-perl"], exec=[parts.TRUE], expect={"exit": 0})

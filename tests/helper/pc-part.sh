@@ -49,7 +49,11 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 130' INT TERM HUP
-mkdir "$own/home" "$own/tmp" "$own/log" || stop "no folder can be made in $own"
+# Each run's TMPDIR, $own/$pad/<0 to 3>, is at least as long as the one of CI's Linux jobs, which stands in
+# for a Mac's own: the pages of a few cases (RP-148k) are sized for it, since a page holds the plugin's path.
+pad=t
+while [ "$(printf '%s' "$own/$pad/0" | wc -c)" -lt 54 ]; do pad=${pad}t; done
+mkdir "$own/home" "$own/$pad" "$own/log" || stop "no folder can be made in $own"
 printf '#!/bin/sh\nexit 0\n' > "$own/start" && chmod 755 "$own/start" && "$own/start" 2>/dev/null ||
   stop "programs cannot be started from $base (a noexec mount?): give another TMPDIR"
 
@@ -64,11 +68,11 @@ if [ "$what" = cases ]; then
 fi
 n=0
 while [ "$n" -lt 4 ]; do
-  mkdir "$own/tmp/$n"
+  mkdir "$own/$pad/$n"
   if [ "$what" = cases ]; then
-    clean "$own/tmp/$n" perl tests/helper/run.pl --part pc --shard "$((k + 4 * n))/16" tests/helper/cases > "$own/log/$n" 2>&1 &
+    clean "$own/$pad/$n" perl tests/helper/run.pl --part pc --shard "$((k + 4 * n))/16" tests/helper/cases > "$own/log/$n" 2>&1 &
   else
-    clean "$own/tmp/$n" python3 -B tests/helper/pc-contracts.py "$((n + 1))/4" > "$own/log/$n" 2>&1 &
+    clean "$own/$pad/$n" python3 -B tests/helper/pc-contracts.py "$((n + 1))/4" > "$own/log/$n" 2>&1 &
   fi
   pids="$pids $!"
   n=$((n + 1))
