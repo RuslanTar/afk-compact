@@ -167,7 +167,7 @@ sub run {
     }
     my $out = '';
     my $extra = {};
-    eval { _native_fallback() } if $event eq 'SessionStart';
+    eval { _launcher_fallback() } if $event eq 'SessionStart';
     my $ok = eval {
         rc::preamble();
         keyset::check($event, $p) if $KEYSET_EVENTS{$event};
@@ -431,7 +431,7 @@ sub _owed_done {
 # other value writes nothing. It runs in an eval of its own (run), before the event's work, which a
 # failed marker or row does not touch.
 our %NATIVE_FALLBACK = map { $_ => 1 } qw(platform darwin-old windows-not-routed no-binary not-executable no-runtime quarantine exec-failed);
-sub _native_fallback {
+sub _launcher_fallback {
     my $why = $ENV{STORE_NATIVE_FALLBACK};
     return unless defined $why && $NATIVE_FALLBACK{$why};
     rc::emit('helper_native_fallback', [reason => $why]) if rc::once("helper_native_fallback.$why");
