@@ -2494,6 +2494,38 @@
     {
      "write": "$TMP/c352.md",
      "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-352: approval \"2 yes\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t353/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main, then tell me\"}}\n"
+    },
+    {
+     "write": "$TMP/c353.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-353: approval \"push to main, then tell me\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t354/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Anything else?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push to main, then tell me and tag it\"}}\n"
+    },
+    {
+     "write": "$TMP/c354.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-354: approval \"push to main, then tell me and tag it\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t355/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!73 is green. Shall I merge !73 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c355.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-355: approval \"yes\" — action merge MR !73 (and !74) into main · targets MR !73 @ 9f8e7d6 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t356/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"a10\", \"timestamp\": \"2026-10-21T13:10:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"!73 is green. Shall I merge !73 into main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u10\", \"timestamp\": \"2026-10-21T13:10:30+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c356.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-356: approval \"yes\" — action merge MR !73 (fixes #12) into main · targets MR !73 @ 9f8e7d6 · once · not yet used\n"
     }
    ]
   },
@@ -9642,6 +9674,100 @@
     ],
     "stdout_lacks": [
      "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "carries: what follows the act: push to main, then tell me",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c353.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t353/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:checked|checked words only;[^)]*)\\): U-353 "
+    ],
+    "stdout_lacks": [
+     "unchecked"
+    ]
+   }
+  },
+  {
+   "name": "asks: more work behind the wish to be told: push to main, then tell me and tag it",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c354.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t354/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-354$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to !73 alone, a record that names !74 too",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c355.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t355/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-355$"
+    ]
+   }
+  },
+  {
+   "name": "asks: a yes to !73, a record with a second number in its title",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c356.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t356/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$",
+     "^Approvals \\(unchecked\\): U-356$"
     ]
    }
   },

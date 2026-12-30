@@ -2054,7 +2054,7 @@ sub _remark {
     return 0 if $x =~ $HOLD;
     return 1 if $t =~ /\A(?:$THANKFOR|(?!but\z)$OPEN(?: $OPEN)*)\z/;
     return 0 if $sep =~ /but/ || $t =~ /\Abut /i;
-    return 1 if $t =~ /\A(?:$OPEN )*$TELL\z/;
+    return 1 if ($then ? $x =~ s/\A +//r : $t) =~ /\A(?:$OPEN )*$TELL\z/;
     return 0 if grep { $o->{verbs}{ transcript::stem($_) } } ($x =~ s/\b(?:merge|pull) requests?\b//gir) =~ /([^\W\d_]+)/g;
     if ($t =~ /\A(?:$OPEN )*(?:$STATUS|$CHECKED|$WHOLE)\z/ || $t =~ /\A(?:$OPEN )*$VERSION\z/ && ($asked || $t !~ /$B(?:next|new)$E/i)) {
         return 1 if $asked;
