@@ -353,10 +353,11 @@ pub(crate) fn same_start_text(a: &str, b: &str) -> bool {
     !(english(a) && english(b)) && start_tail(a).is_some_and(|t| start_tail(b) == Some(t))
 }
 
-/// The end of a start time behind its two names: `D`, `HH:MM:SS`, `YYYY`; None in any other form.
+/// The end of a start time behind its day and month names, each of one or more words (Vietnamese
+/// `Thg 1`): `D`, `HH:MM:SS`, `YYYY`; None in any other form.
 fn start_tail(s: &str) -> Option<[&str; 3]> {
     let words: Vec<&str> = s.split(' ').collect();
-    let &[day_name, month, day, time, year] = words.as_slice() else {
+    let [names @ .., day, time, year] = words.as_slice() else {
         return None;
     };
     let named = |t: &str| !t.is_empty() && !t.contains(char::is_whitespace);
@@ -366,7 +367,11 @@ fn start_tail(s: &str) -> Option<[&str; 3]> {
             2 | 5 => b == b':',
             _ => b.is_ascii_digit(),
         });
-    let whole = named(day_name) && named(month) && clock && year.len() == 4 && digits(year);
+    let whole = names.len() >= 2
+        && names.iter().all(|t| named(t))
+        && clock
+        && year.len() == 4
+        && digits(year);
     (whole && matches!(day.len(), 1 | 2) && digits(day)).then_some([day, time, year])
 }
 
@@ -1374,6 +1379,8 @@ mod tests {
             "Do Okt 1 04:05:12 2026",
             "Do. Okt. 1 04:05:12 2026",
             "jeu. août 1 04:05:12 2026",
+            "Th 5 Thg 10 1 04:05:12 2026",
+            "الخميس تشرين الأول 1 04:05:12 2026",
         ] {
             assert!(same_start_text(now, rec), "{rec}");
             assert!(same_start_text(rec, now), "{rec}");
@@ -1384,6 +1391,8 @@ mod tests {
             "Do Okt 2 04:05:12 2026",
             "Do Okt 1 04:05:13 2026",
             "Do Okt 1 04:05:12 2025",
+            "Th 5 Thg 1 2 04:05:12 2026",
+            "Th 5  1 04:05:12 2026",
             "1 04:05:12 2026",
             "x 1 04:05:12 2026",
             "x",
