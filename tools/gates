@@ -99,7 +99,8 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
                inside the template), `spec §N`, handoff `Step N[.M]`/`Steps N–M` and resume
                `R<n>`/`5a`-`5d` resolves, and its target's first word equals the recorded map
   no-args-inline AT-TX-06, AT-WB-15: no `$ARGUMENTS` in a shipped SKILL, reference or asset
-  readback     AT-TX-07: resume R8 report block has no `*`-marked line; the read-back sentence
+  readback     AT-TX-07: resume R8 report block has no `*`-marked line; the sentence
+               that names the lines always written
   no-run-text  AT-TX-08 / AT-SR-10: no skill or asset says NO_RUN_FORBIDDEN (the
                old never-run wording, or foreign text inline in a `risk --cmd '…'` call); the
                resume SKILL, resume-context line 1. and handoff Step 2 hold their check-then-act
@@ -1114,12 +1115,12 @@ def no_args_inline_hits(target, brand):
     return out
 
 
-READBACK_SENTENCE = "The Status, Goal, Drift, Binding, Could not verify and Next lines are the read-back."
+READBACK_SENTENCE = "Always write Status, Goal and Next."
 
 
 def readback_hits(target, brand):
     """AT-TX-07 (resume-rem-7): the resume SKILL R8 report block has no `*`-marked line, and R8
-    names its read-back lines."""
+    names the lines that are always written."""
     path, lines = _shipped(target, RESUME_REL, brand)
     if lines is None:
         return [_missing(path, "AT-TX-07 readback")]

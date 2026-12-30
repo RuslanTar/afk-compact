@@ -178,7 +178,7 @@ Union by runtime id (agent id, run id, task id, pid); `B-n` is only a handle. Li
 
 ## R8 Report, then ask once
 
-Short, this order, no recap. Leave out a line with nothing useful to say, except Status, Goal and Next. The Status, Goal, Drift, Binding, Could not verify and Next lines are the read-back. <!-- no filled-in empty lines -->
+Short, this order, no recap. Always write Status, Goal and Next. Write any other line or part only when it reports something: leave out one that would say none, nothing or unchanged. <!-- no filled-in empty lines -->
 
 ```
 Status: on-track | drifted | blocked · Handoff: <path> · <age> · <relation, integrity: only when not own and ok> · <worktree> · <branch> · <HEAD>
