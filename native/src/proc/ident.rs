@@ -371,19 +371,29 @@ pub(crate) fn same_start_text(a: &str, b: &str) -> bool {
     start_tail(&a).is_some_and(|t| start_tail(&b) == Some(t))
 }
 
-/// Whether two start times may be one instant: they are the same, one of them cannot be read, or they
-/// differ as the clocks of two time zones do (whole quarters of an hour, 26 hours at most). A record
-/// written before the machine's time zone changed is such a one: its process has not ended by that.
+/// Whether two start times may be one instant: they are the same, or they differ as the clocks of two
+/// time zones do (whole quarters of an hour, 26 hours at most; of one with names in another language the
+/// clock alone says it). A record written before the machine's time zone changed is such a one: its
+/// process has not ended by that. A text of no such form is no start time, so another one.
 pub(crate) fn may_be_same_start(a: &str, b: &str) -> bool {
     if same_start_text(a, b) {
         return true;
     }
-    let line = |t: &str| str::split_whitespace(t).collect::<Vec<_>>().join(" ");
-    let (Some(a), Some(b)) = (lstart_epoch(&line(a)), lstart_epoch(&line(b))) else {
-        return true;
+    let words = |t| -> Vec<&str> { str::split_whitespace(t).collect() };
+    let (a, b) = (words(a), words(b));
+    let clocks = start_tail(&a).zip(start_tail(&b));
+    let Some(([_, a_time, _], [_, b_time, _])) = clocks else {
+        return false;
     };
-    let d = a.abs_diff(b);
-    d.is_multiple_of(900) && d <= 26 * 3600
+    if let (Some(a), Some(b)) = (lstart_epoch(&a.join(" ")), lstart_epoch(&b.join(" "))) {
+        let d = a.abs_diff(b);
+        return d.is_multiple_of(900) && d <= 26 * 3600;
+    }
+    let seconds = |t: &str| {
+        t.split(':')
+            .fold(0i64, |n, p| n * 60 + p.parse().unwrap_or(0))
+    };
+    (seconds(a_time) - seconds(b_time)) % 900 == 0
 }
 
 /// The end of a start time behind its day and month names, each of one or more words (Vietnamese
@@ -1662,7 +1672,7 @@ mod tests {
             "Tue Oct 20 12:05:12 2026",
             "Tue Oct 20 19:35:12 2026",
             "Wed Oct 21 01:05:12 2026",
-            "x",
+            "di. okt. 21 01:05:12 2026",
         ] {
             assert!(may_be_same_start(same, NOW), "{same}");
         }
@@ -1671,6 +1681,9 @@ mod tests {
             "Tue Oct 20 14:06:12 2026",
             "Sun Oct 18 14:05:12 2026",
             "Tue Oct 20 14:05:12 2025",
+            "di. okt. 20 14:06:12 2026",
+            "x",
+            "",
         ] {
             assert!(!may_be_same_start(other, NOW), "{other}");
         }
