@@ -118,9 +118,12 @@ pub const PORTED: &[&str] = &[
     "stamp",
     "stash",
     "sweep",
+    "trial-measure",
+    "trial-save",
     "usage",
     "verify",
     "wait",
+    "watch",
 ];
 
 #[cfg(test)]
