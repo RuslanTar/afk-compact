@@ -5,10 +5,8 @@
 #![cfg(unix)]
 
 mod common;
-#[path = "common/pair.rs"]
-mod pair;
 
-use pair::{Case, NOW_MS, SID, Side, Stage, case, same};
+use common::pair::{Case, NOW_MS, SID, Side, Stage, case, same};
 
 const TOKEN: &str = "0123456789abcdef";
 const NONCE: &str = "00112233445566aa";
@@ -544,7 +542,8 @@ fn a_jobs_flags_are_judged_as_perl_judges_them() {
         vec!["x", "--permission-mode", "auto", "--name", "--resume"],
     ];
     // each flag Perl knows, alone, with a value and with two
-    let pm = std::fs::read_to_string(pair::repo().join("plugin/helper/lib/restart.pm")).unwrap();
+    let pm =
+        std::fs::read_to_string(common::pair::repo().join("plugin/helper/lib/restart.pm")).unwrap();
     let known: Vec<String> = ["KEEP_VAL", "KEEP_BOOL", "DROP_OK"]
         .iter()
         .flat_map(|name| {
@@ -1104,7 +1103,7 @@ fn a_cancel_ends_the_recorded_process() {
             .args(&["--nonce", NONCE])
             .file(own("restart.json"), c_note("bg", "sent", 5, &[]))
             .file(own("restart-respawn.pid"), rec);
-        let seen = pair::run(&stage, &stage.dir.join("c"), &c, side);
+        let seen = common::pair::run(&stage, &stage.dir.join("c"), &c, side);
         let gone = common::wait_until(20, || !matches!(child.borrow_mut().try_wait(), Ok(None)));
         if !gone {
             child.borrow_mut().kill().unwrap();

@@ -4,10 +4,8 @@
 #![cfg(unix)]
 
 mod common;
-#[path = "common/pair.rs"]
-mod pair;
 
-use pair::{Case, SID, Seen, Stage, case, same_but};
+use common::pair::{Case, SID, Seen, Stage, case, same_but};
 
 const OLD: &str = "acct/.claude/handoffs";
 const NEW: &str = "acct/.local/state/afk-compact/handoffs";

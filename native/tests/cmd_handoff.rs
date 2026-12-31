@@ -3,10 +3,8 @@
 #![cfg(unix)]
 
 mod common;
-#[path = "common/pair.rs"]
-mod pair;
 
-use pair::{Case, Stage, case, same};
+use common::pair::{Case, Stage, case, same};
 
 /// `handoff read @D/h.md` over a file of these bytes.
 fn read(want: &str, data: impl AsRef<[u8]>) -> Case {
@@ -71,7 +69,7 @@ fn real_texts_are_read_as_perl_reads_them() {
         "native/README.md",
         "plugin/helper/lib/rulings.pm",
     ] {
-        let data = std::fs::read(pair::repo().join(f)).unwrap();
+        let data = std::fs::read(common::pair::repo().join(f)).unwrap();
         // whichever parts there are: Perl's answer decides
         all.extend((1..=9).map(|n| read("", &data).with("--part", n.to_string())));
     }
@@ -126,8 +124,9 @@ fn refusals_and_odd_paths_are_perls() {
         all.extend([named("1"), named("2")]);
         let gone = [b"@D/no ", name].concat();
         let gone = of("70 error: cannot read @D/no ", &["read"]).arg(gone);
-        // Perl warns of a wide character in the path
-        all.push(if name.is_ascii() { gone } else { gone.warns() });
+        // Perl warns of a wide character in the path; one that is no UTF-8 stays bytes, with no warning
+        let wide = std::str::from_utf8(name).is_ok_and(|n| !n.is_ascii());
+        all.push(if wide { gone.warns() } else { gone });
     }
     all.push(of("70 error: cannot read ", &["read"]).arg(b"@D/\xff\xe9.md"));
     same(&stage, &all);
