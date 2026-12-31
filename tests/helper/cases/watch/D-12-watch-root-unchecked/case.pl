@@ -2,10 +2,17 @@
 # a dotfiles repository that ignores .claude/ and .local/state/<plugin>/ (an ok root), but this helper call's root-check
 # deadline ($roots::DEADLINE) has already passed, so git check-ignore cannot run: the library
 # PreCompact writes nothing and `status` says root-unchecked. A later launcher call (its own
-# deadline and roots cache) checks again and writes.
+# deadline and roots cache) checks again and writes. That deadline is PreCompact's own 500 ms by the
+# real clock, and on a busy host a launcher call can run out of it too and rightly write nothing: the
+# call is made up to six times, until one has written its row.
 my $pre = watch::json::encode({ session_id => '$SID', transcript_path => '$PROJ/$SID.jsonl', cwd => '$HOME/work',
                                 hook_event_name => 'PreCompact', trigger => 'auto', custom_instructions => undef });
 my $rows = 0;
+my $written = sub {
+    my ($v) = @_;
+    my $r = watch::io::read_jsonl("$v->{WATCH}/$v->{SID}.classic.jsonl");
+    return scalar grep { ($_->{ev} // '') eq 'precompact' } @$r;
+};
 {
     needs => ['cmd:git'],
     needs_note => 'the ignored-root test asks git check-ignore',
@@ -24,10 +31,10 @@ my $rows = 0;
         { call => 'code', code => sub {
               my ($v) = @_;
               $roots::DEADLINE = undef;
-              my $r = watch::io::read_jsonl("$v->{WATCH}/$v->{SID}.classic.jsonl");
-              $rows = scalar grep { ($_->{ev} // '') eq 'precompact' } @$r;
+              $rows = $written->($v);
           } },
-        { call => 'cli', at => 40, argv => ['hook', 'PreCompact'], stdin => $pre, stdin_vars => 1, any_stdout => 1 },
+        (map { { call => 'cli', at => 40 + $_, argv => ['hook', 'PreCompact'], stdin => $pre, stdin_vars => 1, any_stdout => 1,
+                 unless => $written } } 0 .. 5),
     ],
     expect => sub {
         my ($E) = @_;

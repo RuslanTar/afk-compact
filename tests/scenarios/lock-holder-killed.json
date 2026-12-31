@@ -1,12 +1,9 @@
 {
  "id": "lock-holder-killed",
- "note": "a holder takes seq.lock (the OS lock and its owner record with its own pid and start time) and is killed (KILL; TerminateProcess on Windows) 400 ms later while a save-copy waits for it: the save takes the lock over within its wait, writes one lock_stale row with reason dead and saves c1. The holder is the runner's stand-in: the helper has no seam that pauses it inside lock::with (lock-helper-killed kills a real helper there). On Windows the OS releases a dead holder's lock after a delay that depends on the system (W-LOCK-3), so there the save may also refuse with lock-timeout (expect_on.windows). It needs a helper that sees the stand-in's hold (stand-in-hold): Git Bash's MSYS Perl sees neither its LockFileEx lock (P-W7) nor its Windows pid (S6) and takes the lock at once, so pass or fail there was a race with the 400 ms kill (on Windows the save ended after 234 to 305 ms); it is NOT RUN under an MSYS Perl until R1's W-LOCK-4 (b) rule makes Perl wait on an impl native-win record. Every PASS line gives the delay from the kill to the save's end",
+ "note": "a holder takes seq.lock (the OS lock and its owner record with its own pid and start time) and is killed (KILL; TerminateProcess on Windows) 400 ms later while a save-copy waits for it: the save takes the lock over within its wait, writes one lock_stale row with reason dead and saves c1. The holder is the runner's stand-in: the helper has no seam that pauses it inside lock::with (lock-helper-killed kills a real helper there). On Windows the OS releases a dead holder's lock after a delay that depends on the system (W-LOCK-3), so there the save may also refuse with lock-timeout (expect_on.windows). There Git Bash's MSYS Perl always refuses: it never breaks a native-win record, also not a dead holder's. Every PASS line gives the delay from the kill to the save's end",
  "covers": [
   "W-LOCK-1",
   "W-LOCK-3"
- ],
- "needs": [
-  "stand-in-hold"
  ],
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",

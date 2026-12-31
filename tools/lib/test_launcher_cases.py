@@ -1100,7 +1100,7 @@ class XPortStrict(unittest.TestCase):
 
 class RunCase(unittest.TestCase):
     """run_case's step results, with run_step mocked: a step that cannot run here is skipped and
-    listed, and a step that misses only a timing bound runs once more."""
+    listed, and a step that misses only a timing bound runs again."""
 
     def runner(self, results):
         r = LC.Runner.__new__(LC.Runner)
@@ -1133,14 +1133,25 @@ class RunCase(unittest.TestCase):
         state, lines = self.runner([[], LC.HarnessFail("CTRL_C: could not reach the entry's console")]).run_case(self.CASE)
         self.assertEqual((state, lines), ("fail", ["step 2 (b): the runner: CTRL_C: could not reach the entry's console"]))
 
-    def test_timing_miss_reruns_once(self):
+    def test_timing_miss_reruns(self):
         late = "ended 3360 ms after the record note, want at most 3000"
         state, lines = self.runner([[], [late], [], []]).run_case(self.CASE)
         self.assertEqual(state, "pass")
         self.assertEqual(lines[0], "3 steps, 1 rerun after a timing miss: step 2 (b): " + late)
-        state, lines = self.runner([[], [late], [late]]).run_case(self.CASE)
+        # late four times, in time at the fifth run
+        state, lines = self.runner([[]] + [[late]] * 4 + [[], []]).run_case(self.CASE)
+        self.assertEqual((state, lines[0]), ("pass", "3 steps, 1 rerun after a timing miss: step 2 (b): " + late))
+        # late every time: no sixth run
+        state, lines = self.runner([[]] + [[late]] * 5).run_case(self.CASE)
         self.assertEqual(state, "fail")
         self.assertEqual(lines, ["step 2 (b): " + late, "the first run missed too: " + late])
+        # too early is no matter of load: one rerun
+        early = "ended 900 ms after the record note, want at least 1550"
+        state, lines = self.runner([[], [early], [early]]).run_case(self.CASE)
+        self.assertEqual((state, lines), ("fail", ["step 2 (b): " + early, "the first run missed too: " + early]))
+        # another problem in a rerun ends it
+        state, lines = self.runner([[], [late], ["exit 1, want 0", late]]).run_case(self.CASE)
+        self.assertEqual((state, lines[0]), ("fail", "step 2 (b): exit 1, want 0"))
         # another problem beside the timing bound: no rerun
         state, lines = self.runner([["exit 1, want 0", late]]).run_case(self.CASE)
         self.assertEqual((state, lines[0]), ("fail", "step 1 (a): exit 1, want 0"))
