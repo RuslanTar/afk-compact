@@ -22,6 +22,8 @@ pub mod lint;
 pub mod live;
 pub mod locate;
 pub mod measure_handoff;
+pub mod patterns;
+pub mod perl;
 pub mod pins;
 pub mod project_cmd;
 pub mod prune;
@@ -49,10 +51,13 @@ pub mod wait;
 pub mod wait_scan;
 pub mod workfacts;
 
-/// This module's `__test` builtins (testcmd.rs): `skills` (testskills.rs).
+/// This module's `__test` builtins (testcmd.rs): `skills` (testskills.rs), and the approvals'.
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[crate::testkit::Builtin {
-        name: "skills",
-        run: testskills::call,
-    }]
+    &[
+        crate::testkit::Builtin {
+            name: "skills",
+            run: testskills::call,
+        },
+        approvals::testcall::BUILTIN,
+    ]
 }

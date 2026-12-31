@@ -427,6 +427,10 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/skills/gitfacts.rs
 
+## src/skills/patterns.rs
+
+## src/skills/perl.rs
+
 ## src/skills/quotes.rs
 
 ## src/skills/spec.rs
@@ -442,6 +446,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/skills/approvals/prod.rs
 
 ## src/skills/approvals/summary.rs
+
+## src/skills/approvals/testcall.rs
 
 ## src/skills/approvals/words.rs
 
