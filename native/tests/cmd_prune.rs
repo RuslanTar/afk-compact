@@ -42,7 +42,27 @@ fn run(w: &World, who: Who, tree: Tree, more: &[&str], apply: bool) -> Vec<(Answ
 
 /// Both sides the same; the native answers.
 fn same(w: &World, tree: Tree, more: &[&str], apply: bool) -> Vec<(Answer, Left)> {
-    let p = run(w, Who::Perl, tree, more, apply);
+    same_but(w, tree, more, apply, None)
+}
+
+/// The same, where Perl warns on stderr with a line that begins so, which this helper does not
+/// (native/README.md).
+fn same_but(
+    w: &World,
+    tree: Tree,
+    more: &[&str],
+    apply: bool,
+    warns: Option<&str>,
+) -> Vec<(Answer, Left)> {
+    let mut p = run(w, Who::Perl, tree, more, apply);
+    if let Some(warns) = warns {
+        for (a, _) in &mut p {
+            let all = a.2.clone();
+            let kept = all.split_inclusive('\n').filter(|l| !l.starts_with(warns));
+            a.2 = kept.collect();
+            assert_ne!(a.2, all, "Perl gives no such warning");
+        }
+    }
     let n = run(w, Who::Native, tree, more, apply);
     assert_eq!(n.len(), p.len(), "{more:?}: {:?}\n{:?}", n[0].0, p[0].0);
     for (i, (n, p)) in n.iter().zip(&p).enumerate() {
@@ -330,7 +350,8 @@ fn usage_and_refusals() {
     assert!(has(&n[0].1, "2026-08-01_old/log.txt"));
 }
 
-/// Just under a whole number of days: the number counts, not the 15 digits of its text.
+/// Just under a whole number of days: in a text the number itself counts, not its 15 digits. A JSON number
+/// comes from settings.pm `_decimal` with 15 digits, so there both helpers take the whole one.
 #[test]
 fn days_just_under_a_whole_number() {
     let w = World::new("prune-under");
@@ -344,18 +365,22 @@ fn days_just_under_a_whole_number() {
             }
         }
     };
-    for v in [
-        "0.9999999999999999",
-        "\"0.9999999999999999\"",
-        "20.999999999999997",
+    const UNDER: &str = "14 days (the default; disposable_keep_days is under 1 day)";
+    for (v, says, five) in [
+        ("0.9999999999999999", "1 days (disposable_keep_days)", false),
+        ("\"0.9999999999999999\"", UNDER, true),
+        ("20.999999999999997", "21 days (disposable_keep_days)", true),
+        (
+            "\"20.999999999999997\"",
+            "20 days (disposable_keep_days)",
+            true,
+        ),
     ] {
         let n = same(&w, &tree(v), &[], true);
         let left = &n.last().unwrap().1;
-        assert!(
-            has(left, "s5/f") && !has(left, "s30/f"),
-            "{v}: {:?}",
-            n[0].0
-        );
+        let out = &n[0].0.1;
+        assert!(out.contains(&format!("older than {says}")), "{v}: {out}");
+        assert!(has(left, "s5/f") == five && !has(left, "s30/f"), "{v}");
     }
 }
 
@@ -386,7 +411,8 @@ fn a_draft_nested_deep_keeps_its_copies() {
             );
             w.age(&st, 60);
         };
-        let n = same(&w, &tree, &[], true);
+        let deep = "Deep recursion on subroutine \"skills::util::_jval\" at ";
+        let n = same_but(&w, &tree, &[], true, Some(deep));
         let left = &n.last().unwrap().1;
         assert!(has(left, "named x"), "{:?}", n[0].0);
     }

@@ -497,7 +497,8 @@ one, but for heal-check's:
   characters as Latin-1 where it can.
 - relaunch_allow with one pattern twice, stopped by the time limit: one row, of the first place.
 - `prune`: of a draft's evidence row nested deeper than 512 levels, which Perl reads, every string counts as a
-  copy that stays, and a draft with such settings counts as young.
+  copy that stays, and a draft with such settings counts as young. Perl also warns on stderr there
+  (`Deep recursion on subroutine "skills::util::_jval"`).
 - `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
   gets its times before its mode.
 
