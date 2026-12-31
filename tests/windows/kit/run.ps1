@@ -29,11 +29,13 @@
 # Written for Windows PowerShell 5.1 (ASCII only: 5.1 reads a file without a BOM in the ANSI
 # code page). It ran on Windows in three PC runs; what changed since
 # the last of them
-# (the -Extra switch) has not run on Windows.
+# (the -Extra switch) has not run on Windows. -PcRound and -BudgetS (the port's round) have not either.
 
 param(
     [switch]$Quick,
     [switch]$Extra,
+    [switch]$PcRound,
+    [string]$BudgetS = '',
     [string]$GitRoot = '',
     [string]$Only = '',
     [string]$Skip = '',
@@ -268,6 +270,9 @@ if ($RealGit -and ($RealGit -match '\s' -or $RealGit -match '[^\x21-\x7E]')) {
 # main run does
 $StepsJson = Join-Path $Repo 'tests\windows\kit\steps.json'
 if ($Extra) { $StepsJson = Join-Path $Repo 'tests\windows\kit\x-steps.json' }
+# -PcRound: the port's round, started from the Mac (pc-round.ps1): p-steps.json, and no Explorer
+# window at the end, since nobody sits at the PC
+if ($PcRound) { $StepsJson = Join-Path $Repo 'tests\windows\kit\p-steps.json' }
 
 $Logs = Join-Path $Kit 'logs'
 New-Item -ItemType Directory -Path $Logs -Force | Out-Null
@@ -390,7 +395,8 @@ if (-not $PyExe) {
 
 $RunArgs = @((Join-Path $Repo 'tests\windows\kit\runkit.py'), '--kit', $Kit, '--ps-facts', $FactsFile)
 if ($Arch -eq 'amd64' -or $Arch -eq 'arm64') { $RunArgs += @('--arch', $Arch) }
-if ($Extra) { $RunArgs += @('--steps', $StepsJson) }
+if ($Extra -or $PcRound) { $RunArgs += @('--steps', $StepsJson) }
+if ($BudgetS) { $RunArgs += @('--budget-s', $BudgetS) }
 if ($Quick) { $RunArgs += '--quick' }
 if ($AcceptTimes) { $RunArgs += '--accept-times' }
 if ($Only) { $RunArgs += @('--only', $Only) }
@@ -406,5 +412,5 @@ try {
     if ($MadeJunction -and (Test-Path $Junction)) { cmd /c rmdir "$Junction" | Out-Null }
 }
 $OutDir = Join-Path $Kit 'logs-out'
-if (Test-Path $OutDir) { Start-Process -FilePath explorer.exe -ArgumentList $OutDir }
+if ((Test-Path $OutDir) -and -not $PcRound) { Start-Process -FilePath explorer.exe -ArgumentList $OutDir }
 exit $code

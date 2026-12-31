@@ -1,0 +1,75 @@
+{
+  "about": "The port's round on the Windows PC, started from the Mac with one approval (tests/windows/kit/pc-round.ps1, made by tools/windows-kit --round): run.ps1 -PcRound runs these in this order, the most telling first, with a time budget (-BudgetS), so a round cut short still answered the first ones. The format of steps.json; no step starts Claude Code and none reads the golden records (the kit is public while the round lasts and holds none).",
+  "steps": [
+    {
+      "id": "p-commands",
+      "title": "The native helper's commands as the plugin calls them, the gates for reconcile and the hook, and platform.json's round RW",
+      "variants": ["git-bash", "no-git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-pc-check", "--helper", "{kit}/kit/bin/store-windows-{arch}.exe", "--bash", "{bash}"],
+      "timeout_s": 1800,
+      "mac": "skip",
+      "serves": "begin, publish, every hook event, status, settings, cache --bar, save-copy and reconcile answer on Windows; the pid the Perl helper writes into session records and what the native reconcile makes of it (the gate for routing reconcile and the hook); the native twins of WIN-ID-02, -06 and -12; settings set stays refused (W-PATH-4); W-FS-1, W-FS-4, W-HOOK-2, W-HOOK-3, W-PATH-3, W-ENC and W-TIME of round RW"
+    },
+    {
+      "id": "p-native-test",
+      "title": "The vectors and the native helper's own checks (locks, paths, file ids, processes)",
+      "variants": ["git-bash", "no-git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-test-check", "--helper", "{kit}/kit/bin/store-windows-{arch}.exe", "--variant", "{variant}", "--perl", "{perl}"],
+      "timeout_s": 1800,
+      "mac": "skip",
+      "serves": "steps.json's native-test on this build: every ported vector file, W-LOCK-1 to -4 through __test, W-PROC, W-PATH-6, H-5"
+    },
+    {
+      "id": "p-native-console",
+      "title": "Console events through the native helper",
+      "variants": ["no-git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-console-check", "--helper", "{kit}/kit/bin/store-windows-{arch}.exe"],
+      "timeout_s": 900,
+      "mac": "skip",
+      "serves": "W-PROC-4's console half on this build (steps.json's native-console)"
+    },
+    {
+      "id": "p-scenarios",
+      "title": "Portable scenarios against the native helper",
+      "variants": ["git-bash", "no-git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--scenarios", "--helper", "cmd={kit}/kit/bin/store-windows-{arch}.exe", "--helper-kind", "native", "--round", "R3"],
+      "timeout_s": 3600,
+      "mac": "skip",
+      "serves": "locks, appends and kills with real commands: the first Windows run of the scenarios whose commands slices A to D port (steps.json's scenarios-native is at R0b)"
+    },
+    {
+      "id": "p-scenarios-perl",
+      "title": "The same scenarios against today's Perl helper, to compare",
+      "variants": ["git-bash"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--scenarios", "--helper", "cmd={bash} $PLUGIN/scripts/{name}-store", "--helper-kind", "perl"],
+      "timeout_s": 3600,
+      "mac": "pass",
+      "serves": "a scenario that fails here too is Windows or the scenario, not the port"
+    },
+    {
+      "id": "p-suite-windows",
+      "title": "The case suite in mixed mode: the cases about Windows pids, paths and files",
+      "variants": ["git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-pc-suite", "--native", "{kit}/kit/bin/store-windows-{arch}.exe", "--perl", "{perl}", "--repo-tmp", "{fixtures_tmp}", "--groups", "windows"],
+      "timeout_s": 3600,
+      "mac": "skip",
+      "serves": "the ported commands native, the rest in Git Bash's Perl; a failing case runs again in Perl alone"
+    },
+    {
+      "id": "p-suite",
+      "title": "The case suite in mixed mode: the nine commands' cases, the rest, then the rulings cases spread evenly until the time is over",
+      "variants": ["git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-pc-suite", "--native", "{kit}/kit/bin/store-windows-{arch}.exe", "--perl", "{perl}", "--repo-tmp", "{fixtures_tmp}", "--groups", "commands,rest,rulings"],
+      "timeout_s": 21600,
+      "long": true,
+      "mac": "skip",
+      "serves": "as p-suite-windows; it stops by itself two minutes before the round's budget ends"
+    }
+  ]
+}

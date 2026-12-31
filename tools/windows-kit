@@ -65,6 +65,20 @@ Usage:
       checkout of its own (a copy inside another repo's work tree: git there answers for the
       outer repo; --dry-run too), and an --out that is inside this repo
       (other than under tmp/), not a folder, or not new, empty or marked by an earlier build.
+  tools/windows-kit --build --no-records --no-types --out DIR [--rev REV] --bin FILE... --zip
+      The same kit without the golden records: for the port's round (--round), whose zip is public
+      while the round lasts. No step of steps.json that replays records can run in it.
+  tools/windows-kit --round --kit-zip ZIP --url URL --out FILE [--budget-s N]
+      Write FILE, the one PowerShell script that `pcjob win run FILE --as-owner` sends to the PC:
+      tests/windows/kit/pc-round.ps1 with the zip's address, size, sha256, file count and the
+      round's time budget (default 12600 s; at most 13500, so the script ends within the four hours
+      a run may take). Refused: a zip that holds golden records or Claude Code's type declarations
+      (the address is public), one with no native helper in it, an address that is not https or
+      names no full commit (a branch's file could change after the approval), and a script over
+      45,000 bytes (larger ones never reached the PC). Prints the script's sha256.
+  tools/windows-kit --unwrap FILE [--out DIR]
+      Take the logs zip out of a round's output (pcjob win result ID --raw FILE), check its size and
+      sha256, and import it as --import does. Prints the script's own lines first.
   tools/windows-kit --dry-run --records DIR [--out DIR] [--keep] [--quick] [--only IDS] [--skip IDS]
                       [--no-types]
       The kit on this Mac: --build --zip into DIR/build, unpack the zip into DIR with tar -xf
@@ -613,7 +627,7 @@ Rules of --check:
             shared C:\Users\Public is allowed), also in the dash spelling of a folder name
             (-Users-<name>, C--Users-<name>, -home-<name>; a placeholder in <> is allowed).
 """
-import ast, bisect, hashlib, importlib.util, io, json, os, platform, re, shlex, shutil, subprocess, sys, tarfile, tempfile, threading, time, unicodedata, zipfile
+import ast, base64, binascii, bisect, hashlib, importlib.util, io, json, os, platform, re, shlex, shutil, subprocess, sys, tarfile, tempfile, threading, time, unicodedata, zipfile
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -626,6 +640,11 @@ KIT_SRC = "tests/windows/kit"
 RUNBOOK = "tests/windows/WINDOWS-PC-RUNBOOK.md"
 WORKFLOW = ".github/workflows/windows.yml"
 TOP_FILES = ("run.cmd", "run.ps1", "README.txt")
+PSTEPS = "p-steps.json"    # the port's round (run.ps1 -PcRound), in KIT_SRC beside steps.json
+ROUND_PS = "pc-round.ps1"  # the script the Mac sends for it (--round fills it)
+ROUND_KEYS = ("URL", "ZIP_BYTES", "ZIP_SHA256", "ZIP_FILES", "KIT_ID", "COMMIT", "BUDGET_S", "OUT_MAX")
+ROUND_MAX = 45000          # bytes of the script: an envelope past about 64 KiB got no answer from the PC
+ROUND_OUT_MAX = 32 * 1024 * 1024    # pcjob win run --output-max 32M
 XSTEPS = "x-steps.json"    # the extra run's checks, in KIT_SRC beside steps.json
 KIT_DIR = "winkit"
 SNAPSHOT = "r"    # the kit folder's snapshot of the repo (runkit SNAPSHOT): winkit/r on the PC, C:\\winkit\\r
@@ -4763,7 +4782,22 @@ def check(root, out):
         if is_probe_step(s):
             problems.append("STEPS {} step {}: may start Claude Code; the probes run only as the main kit's opt-in "
                             "step".format(XSTEPS, s["id"]))
-    for s in steps + xsteps:
+    psteps = []
+    if rk is not None:
+        # p-steps.json: the port's round, the same shape; ids start with p-, none may start Claude Code
+        # and none reads the records its kit does not hold
+        psteps, pp = rk.load_steps(os.path.join(src, PSTEPS))
+        problems += ["{} ({})".format(x, PSTEPS) for x in pp]
+    for s in psteps:
+        if not isinstance(s, dict) or not isinstance(s.get("id"), str):
+            continue
+        if not s["id"].startswith("p-"):
+            problems.append("STEPS {} step {}: a step of the port's round has an id that starts with p-".format(PSTEPS, s["id"]))
+        if is_probe_step(s) or "{records}" in (s.get("argv") or []):
+            problems.append("STEPS {} step {}: may start Claude Code or reads the golden records; the round does "
+                            "neither".format(PSTEPS, s["id"]))
+    problems += round_script_problems(root)
+    for s in steps + xsteps + psteps:
         if not isinstance(s, dict) or not isinstance(s.get("id"), str):
             continue
         words = list(s.get("argv") or []) + [n[5:] for n in s.get("needs", []) if isinstance(n, str) and n.startswith("file:")]
@@ -4786,7 +4820,7 @@ def check(root, out):
                     if re.match(r"^--[a-z][a-z0-9-]*$", w) and not re.search(r"(?<![\w-])" + re.escape(w) + r"(?![\w-])", usage):
                         problems.append("FLAG step {}: {} is not in the usage text of {}".format(s["id"], w, tool))
     # PYUTF8: an embeddable Python ignores PYTHONUTF8 (its ._pth file), -X utf8 still works
-    for s in steps + xsteps:
+    for s in steps + xsteps + psteps:
         argv = s.get("argv") if isinstance(s, dict) else None
         if isinstance(argv, list) and argv and argv[0] == "{py}" and argv[1:3] != ["-X", "utf8"]:
             problems.append("PYUTF8 step {}: a {{py}} step's argv starts {{py}} -X utf8".format(s.get("id")))
@@ -4891,6 +4925,12 @@ def check(root, out):
             for i, k in sorted(seen.items()):
                 if k > 1:
                     problems.append("RUNBOOK step {}: {} rows".format(i, k))
+        sec = re.search(r"(?ms)^## The port's round$(.*?)(?=^## |\Z)", rb)
+        if not sec:
+            problems.append("RUNBOOK no '## The port's round' section ({}'s steps)".format(PSTEPS))
+        for s in psteps if sec else []:
+            if "`{}`".format(s.get("id")) not in sec.group(1):
+                problems.append("RUNBOOK step {}: not named in 'The port's round'".format(s.get("id")))
         # x-steps.json's steps: one row each in '## What the extra run runs', with their variants
         # and their command in a code span, as a main step's row
         head, rows = table_rows(rb, "What the extra run runs")
@@ -5178,7 +5218,8 @@ def need_types(root, no_types):
 
 
 def build(root, records, out, rev="HEAD", bins=(), embeds=(), make_zip=False, say=print, no_types=False):
-    for sub in ("records", "blobs"):
+    """records None: a kit without the golden records (--no-records)."""
+    for sub in ("records", "blobs") if records else ():
         if not os.path.isdir(os.path.join(records, sub)):
             die("--records {}: no {}/ (tools/golden-record --out makes records/ and blobs/)".format(records, sub))
     name = brand_name(root)
@@ -5209,13 +5250,15 @@ def build(root, records, out, rev="HEAD", bins=(), embeds=(), make_zip=False, sa
     kit = os.path.join(outer, SNAPSHOT)
     os.makedirs(kit)
     n = archive(root, commit, kit)
-    copy_plain(os.path.join(records, "records"), os.path.join(kit, "tmp", "golden", "records"))
-    repo_len, _ = record_lens(records)
-    copy_plain(os.path.join(records, "blobs"), os.path.join(kit, "tmp", "golden", "blobs"))
+    repo_len = None
+    if records:
+        copy_plain(os.path.join(records, "records"), os.path.join(kit, "tmp", "golden", "records"))
+        repo_len, _ = record_lens(records)
+        copy_plain(os.path.join(records, "blobs"), os.path.join(kit, "tmp", "golden", "blobs"))
     # the recording's pinned trees (tools/golden-record writes it; its files' bytes are in blobs/):
     # without it the replay on the PC takes the old-recording path (tests/golden/FORMAT.md)
-    pin = os.path.join(records, callrec.RECORDING)
-    if os.path.isfile(pin):
+    pin = os.path.join(records or "", callrec.RECORDING)
+    if records and os.path.isfile(pin):
         shutil.copyfile(pin, os.path.join(kit, "tmp", "golden", callrec.RECORDING))
     os.makedirs(os.path.join(kit, "kit"), exist_ok=True)
     types = types_file(root)
@@ -5293,7 +5336,7 @@ def build(root, records, out, rev="HEAD", bins=(), embeds=(), make_zip=False, sa
         dirs.sort()
         gitfiles += [os.path.relpath(os.path.join(d, f), outer).replace(os.sep, "/") for f in sorted(files)]
     rec_n = sum(len([f for f in fs if f.endswith(".json")]) for _, _, fs in os.walk(os.path.join(kit, "tmp", "golden", "records")))
-    blob_n = len(os.listdir(os.path.join(kit, "tmp", "golden", "blobs")))
+    blob_n = len(os.listdir(os.path.join(kit, "tmp", "golden", "blobs"))) if records else 0
     total = sum(os.path.getsize(os.path.join(outer, *r.split("/"))) for r in rels)
     longest = max(rels, key=len)
     with open(os.path.join(kit, *KIT_SRC.split("/"), "steps.json"), "rb") as fh:
@@ -5340,6 +5383,103 @@ def build(root, records, out, rev="HEAD", bins=(), embeds=(), make_zip=False, sa
         say("ZIP: {} ({:.1f} MiB; {} files, {} folders, each folder's entry before its files)".format(
             zp, os.path.getsize(zp) / 1048576.0, meta["zip_files"], sum(1 for e in entries if e == "" or e.endswith("/"))))
     return outer, meta, zp
+
+
+# ------------------------------------------------------------------------- --round, --unwrap
+
+def round_script_problems(root):
+    """--check's rule for pc-round.ps1: ASCII, plain characters, exactly the values --round fills."""
+    label = KIT_SRC + "/" + ROUND_PS
+    try:
+        with open(os.path.join(root, *KIT_SRC.split("/"), ROUND_PS), "rb") as f:
+            data = f.read()
+    except OSError:
+        return ["MISSING " + label]
+    out = ascii_problems(label, data)
+    text = data.decode("utf-8", "replace")
+    keys = re.findall(r"@([A-Z][A-Z0-9_]*)@", text)
+    if sorted(keys) != sorted(ROUND_KEYS):
+        out.append("ROUND {}: its values are {}, want each of {} once".format(label, ", ".join(sorted(keys)), ", ".join(sorted(ROUND_KEYS))))
+    for m in re.finditer(r"(?i)\brd\b[^\n]*", "\n".join(ln for _, ln in code_lines(text))):
+        if m.group(0) != 'rd /s /q \\\\?\\$Top 2>nul" | Out-Null':
+            out.append("ROUND {}: rd of something else than $Top: {}".format(label, m.group(0)[:80]))
+    return out
+
+
+def round_script(root, zp, url, out, budget=12600, say=print):
+    """Write the script of the port's round for the kit zip zp at url."""
+    if not re.match(r"^https://[A-Za-z0-9./_-]*/[0-9a-f]{40}/[A-Za-z0-9._-]+$", url):
+        die("--url {}: want https://<host>/.../<full commit>/<file>, a file that cannot change after the approval".format(url))
+    if not 600 <= budget <= 13500:
+        die("--budget-s {}: want 600 to 13500".format(budget))
+    if os.path.lexists(out):
+        die("--out {} exists".format(out))
+    try:
+        with zipfile.ZipFile(zp) as z:
+            names = z.namelist()
+            meta = json.loads(z.read(KIT_DIR + "/" + SNAPSHOT + "/KIT.json").decode("utf-8"))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+        die("--kit-zip {}: {}".format(zp, e))
+    top = KIT_DIR + "/" + SNAPSHOT + "/"
+    bad = [n for n in names if n.startswith((top + ".types/", top + "tmp/golden/")) and not n.endswith("/")]
+    if bad or meta.get("types") or (meta.get("records") or {}).get("records"):
+        die("--kit-zip {}: holds golden records or Claude Code's type declarations, and its address is public: build it "
+            "with --no-records --no-types".format(zp))
+    if not any(re.match(r"^" + re.escape(top) + r"kit/bin/store-windows-(amd64|arm64)\.exe$", n) for n in names):
+        die("--kit-zip {}: no native helper in kit/bin (--build --bin store-windows-amd64.exe)".format(zp))
+    if top + KIT_SRC + "/" + PSTEPS not in names:
+        die("--kit-zip {}: its commit has no {}".format(zp, PSTEPS))
+    with open(os.path.join(root, *KIT_SRC.split("/"), ROUND_PS), encoding="ascii") as f:
+        text = f.read()
+    vals = {"URL": url, "ZIP_BYTES": os.path.getsize(zp), "ZIP_SHA256": sha256(zp), "ZIP_FILES": meta["zip_files"],
+            "KIT_ID": meta["kit_id"], "COMMIT": meta["commit"], "BUDGET_S": budget, "OUT_MAX": ROUND_OUT_MAX}
+    for k in ROUND_KEYS:
+        text = text.replace("@{}@".format(k), str(vals[k]))
+    data = crlf(text.encode("ascii"))
+    if len(data) > ROUND_MAX:
+        die("the script is {} bytes, over {}: the PC would not answer".format(len(data), ROUND_MAX))
+    with open(out, "wb") as f:
+        f.write(data)
+    say("ROUND: {} ({} bytes, sha256 {}; kit {} at commit {}; budget {} s)".format(
+        out, len(data), hashlib.sha256(data).hexdigest(), meta["kit_id"], meta["commit"][:12], budget))
+    return vals
+
+
+def unwrap(root, path, out=None, say=print):
+    """(code, ...) as import_zip: the logs zip of a round's output, checked, then imported."""
+    with open(path, "rb") as f:
+        lines = f.read().decode("utf-8", "replace").replace("\r", "").split("\n")
+    head, body, inside, ended = None, [], False, False
+    for ln in lines:
+        m = re.match(r"^PC-ROUND ZIP (\S+\.zip) (\d+) ([0-9a-f]{64})$", ln)
+        if m and head is None:
+            head, inside = m, True
+        elif ln == "PC-ROUND ZIP-END":
+            inside, ended = False, True
+        elif inside:
+            body.append(ln)
+        elif ln.strip():
+            say(ln)
+    if head is None or not ended:
+        say("UNWRAP: FAIL ({})".format("no logs zip in the output" if head is None else "the output is cut short"))
+        return 1, None, None
+    try:
+        data = base64.b64decode("".join(body), validate=True)
+    except (ValueError, binascii.Error) as e:
+        say("UNWRAP: FAIL (not base64: {})".format(e))
+        return 1, None, None
+    if len(data) != int(head.group(2)) or hashlib.sha256(data).hexdigest() != head.group(3):
+        say("UNWRAP: FAIL (the zip's size or sha256 is not the one the PC printed)")
+        return 1, None, None
+    d = tempfile.mkdtemp(prefix="wk-unwrap-")
+    try:
+        zp = os.path.join(d, "logs.zip")
+        with open(zp, "wb") as f:
+            f.write(data)
+        say("UNWRAP: OK ({}, {} bytes)".format(head.group(1), len(data)))
+        return import_zip(root, zp, out, say=say)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def sha256(p):
@@ -6143,11 +6283,12 @@ def dry_run(root, records, out=None, keep=False, quick=False, only=None, skip=()
 
 def main(argv, root=REPO, out=None):
     out = out or sys.stdout
-    if not argv or argv[0] not in ("--check", "--build", "--dry-run", "--import", "--times"):
+    if not argv or argv[0] not in ("--check", "--build", "--dry-run", "--import", "--times", "--round", "--unwrap"):
         out.write(__doc__)
         return 2
     mode = argv[0]
-    opts = {"--records": None, "--out": None, "--rev": "HEAD", "--only": None, "--skip": None}
+    opts = {"--records": None, "--out": None, "--rev": "HEAD", "--only": None, "--skip": None, "--kit-zip": None, "--url": None,
+            "--budget-s": "12600"}
     multi = {"--bin": [], "--python-embed": []}
     flags = set()
     i = 1
@@ -6160,7 +6301,7 @@ def main(argv, root=REPO, out=None):
         elif x in multi and i + 1 < len(argv):
             multi[x].append(argv[i + 1])
             i += 2
-        elif x in ("--zip", "--keep", "--quick", "--no-types"):
+        elif x in ("--zip", "--keep", "--quick", "--no-types", "--no-records"):
             flags.add(x)
             i += 1
         elif not x.startswith("--"):
@@ -6197,10 +6338,22 @@ def main(argv, root=REPO, out=None):
             out.write("windows-kit: --import ZIP [--out DIR]\n")
             return 2
         return import_zip(root, pos[0], opts["--out"] and os.path.abspath(opts["--out"]), say=say)[0]
-    if not opts["--records"]:
+    if mode == "--unwrap":
+        if len(pos) != 1:
+            out.write("windows-kit: --unwrap FILE [--out DIR]\n")
+            return 2
+        return unwrap(root, pos[0], opts["--out"] and os.path.abspath(opts["--out"]), say=say)[0]
+    if mode == "--round":
+        if not opts["--kit-zip"] or not opts["--url"] or not opts["--out"] or not opts["--budget-s"].isdigit():
+            out.write("windows-kit: --round --kit-zip ZIP --url URL --out FILE [--budget-s N]\n")
+            return 2
+        round_script(root, opts["--kit-zip"], opts["--url"], opts["--out"], int(opts["--budget-s"]), say=say)
+        return 0
+    bare = mode == "--build" and "--no-records" in flags and not opts["--records"]
+    if not opts["--records"] and not bare:
         out.write("windows-kit: {} needs --records DIR\n".format(mode))
         return 2
-    records = os.path.abspath(opts["--records"])
+    records = None if bare else os.path.abspath(opts["--records"])
     if mode == "--build":
         if not opts["--out"]:
             out.write("windows-kit: --build needs --out DIR\n")

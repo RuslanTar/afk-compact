@@ -4405,6 +4405,150 @@ class ExtraSteps(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
+class PcRound(unittest.TestCase):
+    """The port's round: the script --round makes, --unwrap, the time budget and the two tools' parts."""
+
+    SHA = "a" * 40
+    URL = "https://example.invalid/o/r/" + "a" * 40 + "/kit.zip"
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="wk-round-")
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def zip(self, drop=(), **meta):
+        m = dict({"zip_files": 4, "kit_id": "0123456789abcdef", "commit": "b" * 40, "types": False, "records": {"records": 0}}, **meta)
+        p = os.path.join(self.d, "k{}.zip".format(len(os.listdir(self.d))))
+        members = {"KIT.json": json.dumps(m), "kit/bin/store-windows-amd64.exe": "MZ", "tests/windows/kit/p-steps.json": "{}"}
+        with zipfile.ZipFile(p, "w") as z:
+            for n, t in members.items():
+                if n not in drop:
+                    z.writestr("winkit/r/" + n, t)
+        return p
+
+    def made(self, *a, **k):
+        out = os.path.join(self.d, "round.ps1")
+        said = []
+        WK.round_script(REPO, *a, out, say=said.append, **k)
+        with open(out, "rb") as f:
+            return f.read(), said
+
+    def refused(self, why, *a, **k):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(err), self.assertRaises(SystemExit) as e:
+            self.made(*a, **k)
+        self.assertIn(why, err.getvalue() + str(e.exception))
+
+    def test_script_holds_the_zip(self):
+        z = self.zip()
+        data, said = self.made(z, self.URL)
+        text = data.decode("ascii")
+        self.assertNotRegex(text, r"@[A-Z_0-9]+@")
+        self.assertIn("$ZipSha = '{}'".format(WK.sha256(z)), text)
+        self.assertIn("$ZipBytes = {}\r\n".format(os.path.getsize(z)), text)
+        self.assertIn("$Url = '{}'".format(self.URL), text)
+        self.assertLess(len(data), WK.ROUND_MAX)
+        self.assertIn("sha256 ", said[0])
+
+    def test_refusals(self):
+        self.refused("cannot change", self.zip(), "https://example.invalid/o/r/main/kit.zip")
+        self.refused("cannot change", self.zip(), self.URL.replace("https", "http"))
+        self.refused("its address is public", self.zip(types=True), self.URL)
+        self.refused("its address is public", self.zip(records={"records": 3}), self.URL)
+        self.refused("no native helper", self.zip(drop=("kit/bin/store-windows-amd64.exe",)), self.URL)
+        self.refused("want 600 to 13500", self.zip(), self.URL, budget=14000)
+
+    def test_check_reads_the_script(self):
+        self.assertEqual(WK.round_script_problems(REPO), [])
+        root = os.path.join(self.d, "root")
+        kit = os.path.join(root, "tests", "windows", "kit")
+        os.makedirs(kit)
+        with open(os.path.join(REPO, "tests", "windows", "kit", "pc-round.ps1"), encoding="ascii") as f:
+            text = f.read()
+        for old, new, want in (("@ZIP_SHA256@", "x", "its values are"), ("rd /s /q \\\\?\\$Top 2>nul", "rd /s /q C:\\x 2>nul", "rd of something else"),
+                               ("# What it does", "# What \u00e9 does", "ASCII")):
+            self.assertIn(old, text)
+            with open(os.path.join(kit, "pc-round.ps1"), "w", encoding="utf-8") as f:
+                f.write(text.replace(old, new))
+            self.assertRegex("\n".join(WK.round_script_problems(root)), want)
+
+    def output(self, data, sha=None, cut=False):
+        import hashlib
+        b = base64.b64encode(data).decode()
+        lines = ["PC-ROUND BEGIN 1 kit x", "PC-ROUND ZIP a-logs.zip {} {}".format(len(data), sha or hashlib.sha256(data).hexdigest())]
+        lines += [b[i:i + 100] for i in range(0, len(b), 100)]
+        lines += [] if cut else ["PC-ROUND ZIP-END", "PC-ROUND END exit 0; folder removed; 3 min"]
+        p = os.path.join(self.d, "out{}.txt".format(len(os.listdir(self.d))))
+        with open(p, "w", newline="") as f:
+            f.write("\r\n".join(lines) + "\r\n")
+        return p
+
+    def test_unwrap(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("logs/20270101T000000Z/run.json", json.dumps({"kit_format": 1, "run_id": "20270101T000000Z", "steps": [
+                {"step": "p-commands", "variant": "git-bash", "status": "PASS", "exit": 0, "seconds": 1}]}))
+        data, said = buf.getvalue(), []
+        code, run_, out = WK.unwrap(REPO, self.output(data), os.path.join(self.d, "in"), say=said.append)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(run_["steps"][0]["step"], "p-commands")
+        self.assertIn("PC-ROUND END exit 0; folder removed; 3 min", said)
+        for p, why in ((self.output(data, sha="0" * 64), "size or sha256"), (self.output(data, cut=True), "cut short")):
+            said = []
+            self.assertEqual(WK.unwrap(REPO, p, os.path.join(self.d, "in2"), say=said.append)[0], 1)
+            self.assertIn(why, "\n".join(said))
+
+    def test_steps(self):
+        steps, problems = RK.load_steps(os.path.join(REPO, "tests", "windows", "kit", "p-steps.json"))
+        self.assertEqual(problems, [])
+        self.assertEqual(steps[0]["id"], "p-commands")    # the gate for reconcile and the hook comes first
+        self.assertFalse([s["id"] for s in steps if "{records}" in s["argv"] or "optin:probes" in s.get("needs", [])])
+
+    def tool(self, name):
+        ld = importlib.machinery.SourceFileLoader(name.replace("-", "_"), os.path.join(REPO, "tools", name))
+        m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ld.name, ld))
+        ld.exec_module(m)
+        return m
+
+    def test_suite_parts(self):
+        s = self.tool("native-pc-suite")
+        self.assertEqual(sorted(s.spread(list(range(11)))), list(range(11)))
+        self.assertEqual(s.spread(list(range(8)))[:4], [0, 4, 2, 6])
+        self.assertEqual(s.msys("C:/winkit/w/rt"), "/c/winkit/w/rt")
+        got = s.results("ok 1 - A\nok 2 - B # SKIP needs x\nnot ok 3 - C\n#   why\nnot ok 4 - D # TODO not run: x\n1..4\n")
+        self.assertEqual([(a, b) for a, b, _ in got], [("A", "pass"), ("B", "skip"), ("C", "fail"), ("D", "not-run")])
+        self.assertEqual(got[2][2], ["not ok 3 - C", "#   why"])
+
+    def test_suite_with_a_stand_in_runner(self):
+        """Mixed fails two cases, Perl alone one of them: one NATIVE, one BOTH, exit 1."""
+        sh = os.path.join(self.d, "perl")
+        with open(sh, "w") as f:
+            f.write("#!{}\n{}".format(sys.executable, textwrap.dedent("""\
+                import json, os, re, sys
+                mixed, n = "mixed" in sys.argv, 0
+                plugin = sys.argv[sys.argv.index("--plugin") + 1]
+                with open(os.path.join(plugin, "scripts", "afk-compact-store")) as f:
+                    routed = "\\nstore_windows_routed=1\\n" in f.read()
+                for d in sys.argv:
+                    p = os.path.join(d, "case.json")
+                    if not os.path.isfile(p):
+                        continue
+                    n += 1
+                    with open(p) as f:
+                        i = json.load(f)["id"]
+                    bad = i.startswith("GB-01") and mixed or i.startswith("GB-02") or not routed
+                    print("{} {} - {}".format("not ok" if bad else "ok", n, i))
+                """)))
+        os.chmod(sh, 0o755)
+        r = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "native-pc-suite"), "--native", sh, "--perl", sh,
+                            "--repo-tmp", self.d, "--groups", "windows"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertRegex(r.stdout, r"(?m)^NATIVE GB-01")
+        self.assertRegex(r.stdout, r"(?m)^BOTH GB-02")
+        self.assertRegex(r.stdout, r"(?m)^NATIVE-SUITE: FAIL \(\d+ pass, 1 fail with the native helper alone, 1 fail in Perl too")
+
+
 class DryRunParts(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(prefix="winkit-dry-parts-")

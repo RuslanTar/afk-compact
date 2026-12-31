@@ -1,0 +1,238 @@
+#!/usr/bin/python3
+r"""tools/native-pc-suite: the helper's case suite in mixed mode (tests/helper/run.pl --mode mixed)
+on the Windows PC, most telling cases first, within a time budget (tests/windows/kit/p-steps.json).
+
+Usage: tools/native-pc-suite --native EXE --perl PERL --repo-tmp DIR --groups LIST
+                             [--budget-s N] [--batch N] [--list]
+  --native    the native helper binary the ported calls run
+  --perl      the perl that runs run.pl (Git for Windows' usr/bin/perl.exe)
+  --repo-tmp  run.pl's --repo-tmp folder, in the C:/... form (the kit's w/rt)
+  --groups    comma-separated, run in the order given:
+                windows   the cases about Windows pids, paths, files and Git Bash
+                commands  the other cases that call begin, publish, hook, status, settings, cache,
+                          save-copy or reconcile, without the RP- and RL- ones
+                rest      what is left but the RP- and RL- ones
+                rulings   the RP- and RL- cases, spread evenly over the whole list, so a run cut
+                          short still saw every part of it
+              The case runner's own tests (AT-RN-, BH-, FX-runner-) are in none.
+  --budget-s  stop starting batches after N seconds (default: WINKIT_LEFT_S, which the kit's
+              runner gives each step, less two minutes; else none)
+  --batch     cases per run.pl call (default 40)
+  --list      print each group's number of cases and end
+
+run.pl stages plugin/ as it stands, whose launcher never routes to a native helper on Windows
+(src/native/routing.json windows_routed false): this tool gives run.pl --plugin a copy whose
+launcher has windows_routed set, and nothing else changed. NF-01-windows-not-routed, which
+checks the shipped flag, is left out for that reason.
+
+A case that fails in mixed mode runs again at once with every call in Perl (--mode perl): it
+fails there too -> `BOTH`, Windows or the case, not the port; it passes there -> `NATIVE`, the
+port's. Each prints its failure lines. Two batches in a row in which every case that ran failed
+NATIVE end the run: then the way the suite is run is at fault, not the cases. Last line:
+`NATIVE-SUITE: PASS|FAIL (...)`; exit 1 when a case failed NATIVE.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+CASES = os.path.join(REPO, "tests", "helper", "cases")
+GROUPS = ("windows", "commands", "rest", "rulings")
+WIN = re.compile(r"^(WIN-|GB-|BG-PID|CR-F5|CR-F34|RF-9|RF-10|RH-08|RH-09|SR-1\.1|HOOK-LAZY|SEC-PATH|AT-GR-03|AT-P5-05"
+                 r"|AT-STATE-ROOT|AT-SW-|AT-RM-0[67]|AT-ST-1[01]|HT-WA-08|HT-PR-|CACHE-1[45]|DP-29|PF-)")
+OWN_TESTS = re.compile(r"^(AT-RN-|BH-|FX-runner-|NF-01-windows-not-routed)")
+NINE = {"begin", "publish", "hook", "status", "settings", "cache", "save-copy", "reconcile"}
+TAP = re.compile(r"^(not ok|ok) \d+ - (.*?)(?: # (SKIP|TODO)\b(.*))?$")
+RERUNS = 200    # at most this many cases run again in Perl
+
+
+def calls(x, out):
+    """The first word of every argv list in a decoded case."""
+    if isinstance(x, dict):
+        a = x.get("argv")
+        if isinstance(a, list) and a and isinstance(a[0], str):
+            out.add(a[0])
+        for v in x.values():
+            calls(v, out)
+    elif isinstance(x, list):
+        for v in x:
+            calls(v, out)
+    return out
+
+
+def spread(xs):
+    """xs in an order whose every beginning is spread over the whole list (bit-reversed index)."""
+    bits = max(1, (len(xs) - 1).bit_length()) if xs else 1
+    order = sorted(range(1 << bits), key=lambda i: int(format(i, "0{}b".format(bits))[::-1], 2))
+    return [xs[i] for i in order if i < len(xs)]
+
+
+def groups(root=CASES):
+    """{group: [(case folder from the repo, id)]}"""
+    out = {g: [] for g in GROUPS}
+    for d, dirs, files in os.walk(root):
+        dirs.sort()
+        if "case.json" not in files:
+            continue
+        name = os.path.basename(d)
+        rel = os.path.relpath(d, REPO).replace(os.sep, "/")
+        # a case folder below a named one (<name>/<variant>) goes by the outer name
+        top = os.path.relpath(d, root).replace(os.sep, "/").split("/")
+        name = top[1] if len(top) > 1 else name
+        if OWN_TESTS.match(name):
+            continue
+        with open(os.path.join(d, "case.json"), encoding="utf-8") as f:
+            try:
+                c = json.load(f)
+            except ValueError:
+                c = {}
+        g = "rulings" if name.startswith(("RP-", "RL-")) else "windows" if WIN.match(name) \
+            else "commands" if calls(c, set()) & NINE else "rest"
+        out[g].append((rel, str(c.get("id", name))))
+    out["rulings"] = spread(out["rulings"])
+    return out
+
+
+def msys(p):
+    """p as an MSYS program takes it: C:/x -> /c/x; any other path as it is."""
+    p = p.replace("\\", "/") if os.name == "nt" else p
+    m = re.match(r"\A([A-Za-z]):/(.*)\Z", p)
+    return "/{}/{}".format(m.group(1).lower(), m.group(2)) if m else p
+
+
+def routed_plugin(dst, name):
+    """A copy of plugin/ whose launcher may route to the native helper on Windows."""
+    shutil.copytree(os.path.join(REPO, "plugin"), dst)
+    p = os.path.join(dst, "scripts", name + "-store")
+    with open(p, "rb") as f:
+        data = f.read()
+    new, n = re.subn(rb"(?m)^store_windows_routed=[01]$", b"store_windows_routed=1", data)
+    if n != 1:
+        raise SystemExit("native-pc-suite: {} has {} store_windows_routed lines, want 1".format(p, n))
+    with open(p, "wb") as f:
+        f.write(new)
+    return dst
+
+
+def results(text):
+    """[(id, verdict, its lines)]: verdict pass, fail, skip or not-run, from run.pl's output."""
+    out = []
+    for ln in text.splitlines():
+        m = TAP.match(ln)
+        if m:
+            v = {"SKIP": "skip", "TODO": "not-run"}.get(m.group(3)) or ("pass" if m.group(1) == "ok" else "fail")
+            out.append((m.group(2), v, [ln]))
+        elif out and ln.startswith("#  "):
+            out[-1][2].append(ln)
+    return out
+
+
+def main(argv):
+    a = {"--native": None, "--perl": None, "--repo-tmp": None, "--groups": None, "--budget-s": None, "--batch": "40"}
+    listed = False
+    i = 0
+    while i < len(argv):
+        x = argv[i]
+        if x in ("-h", "--help"):
+            sys.stdout.write(__doc__)
+            return 0
+        if x == "--list":
+            listed = True
+            i += 1
+        elif x in a and i + 1 < len(argv):
+            a[x] = argv[i + 1]
+            i += 2
+        else:
+            sys.stderr.write("native-pc-suite: unknown or incomplete argument {!r}\n".format(x))
+            return 2
+    for s in (sys.stdout, sys.stderr):
+        s.reconfigure(encoding="utf-8", errors="replace")
+    gs = groups()
+    if listed:
+        for g in GROUPS:
+            print("{:<9} {}".format(g, len(gs[g])))
+        return 0
+    names = [g for g in (a["--groups"] or "").split(",") if g]
+    if not names or set(names) - set(GROUPS) or not a["--native"] or not a["--perl"] or not a["--repo-tmp"]:
+        sys.stderr.write("native-pc-suite: needs --native, --perl, --repo-tmp and --groups ({})\n".format(", ".join(GROUPS)))
+        return 2
+    left = os.environ.get("WINKIT_LEFT_S", "")
+    budget = float(a["--budget-s"]) if a["--budget-s"] else max(0.0, float(left) - 120) if left.isdigit() else None
+    size = int(a["--batch"])
+    with open(os.path.join(REPO, "brand.json"), encoding="utf-8") as f:
+        name = json.load(f)["name"]
+    tmp = tempfile.mkdtemp(prefix="nps-")
+    t0 = time.monotonic()
+    n = {"pass": 0, "NATIVE": 0, "BOTH": 0, "skip": 0, "not-run": 0}
+    native, both, lost, reruns, whole = [], [], [], 0, 0
+    total = sum(len(gs[g]) for g in names)
+    seen = 0
+    stop = None
+
+    def run(mode, dirs):
+        cmd = [a["--perl"], "tests/helper/run.pl", "--repo-tmp", msys(a["--repo-tmp"]), "--plugin", msys(plugin), "--mode", mode]
+        if mode == "mixed":
+            cmd += ["--native-bin", msys(a["--native"])]
+        r = subprocess.run(cmd + dirs, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        return r.returncode, r.stdout.decode("utf-8", "replace")
+    try:
+        plugin = routed_plugin(os.path.join(tmp, "plugin"), name)
+        for g in names:
+            xs = gs[g]
+            for k in range(0, len(xs), size):
+                gone = time.monotonic() - t0
+                if budget is not None and gone >= budget:
+                    stop = "the time budget ({:.0f} s) is over".format(budget)
+                    break
+                part = xs[k:k + size]
+                rc, text = run("mixed", [d for d, _ in part])
+                res = results(text)
+                seen += len(part)
+                if len(res) < len(part):
+                    lost.append("{} {}-{}: {} of {} cases answered, exit {}".format(g, k + 1, k + len(part), len(res), len(part), rc))
+                    print("LOST {}\n{}".format(lost[-1], "\n".join("  " + x for x in text.splitlines()[-15:])), flush=True)
+                failed = [r for r in res if r[1] == "fail"]
+                for r in res:
+                    if r[1] != "fail":
+                        n[r[1]] += 1
+                perl = {}
+                if failed and reruns < RERUNS:
+                    ids = {r[0] for r in failed}
+                    again = [d for d, i_ in part if i_ in ids][:RERUNS - reruns]
+                    reruns += len(again)
+                    perl = {i_: v for i_, v, _ in results(run("perl", again)[1])} if again else {}
+                for i_, _, lines in failed:
+                    kind = "BOTH" if perl.get(i_) == "fail" else "NATIVE"
+                    n[kind] += 1
+                    (both if kind == "BOTH" else native).append(i_)
+                    print("{} {}{}".format(kind, i_, "" if i_ in perl else " (not run again in Perl)"))
+                    print("\n".join("  " + x[:400] for x in lines[1:41]), flush=True)
+                ran = [r for r in res if r[1] in ("pass", "fail")]
+                whole = whole + 1 if ran and sum(1 for r in failed if r[0] in native) == len(ran) else 0
+                print("# {} {}-{} of {}: {} pass, {} fail; {:.0f} s in all".format(
+                    g, k + 1, k + len(part), len(xs), sum(1 for r in res if r[1] == "pass"), len(failed), time.monotonic() - t0), flush=True)
+                if whole >= 2:
+                    stop = "every case of two batches in a row failed with the native helper alone: look at how the suite is run first"
+                    break
+            if stop:
+                break
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if stop:
+        print("STOPPED: " + stop)
+    print("NATIVE-SUITE: {} ({} pass, {} fail with the native helper alone, {} fail in Perl too, {} skipped, {} not run here; "
+          "{} of {} cases reached{}; {:.0f} s){}".format(
+              "FAIL" if native or lost or whole >= 2 else "PASS", n["pass"], n["NATIVE"], n["BOTH"], n["skip"], n["not-run"], seen, total,
+              "; {} batch(es) cut short".format(len(lost)) if lost else "", time.monotonic() - t0,
+              ": " + ", ".join(native[:60]) if native else ""))
+    return 1 if native or lost or whole >= 2 else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
