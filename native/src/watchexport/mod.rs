@@ -26,6 +26,22 @@
 //! R4 confirms this port rule or switches to the release's method; scenario
 //! report-name-concurrent stays unrunnable natively until the report lands (R4).
 
+pub mod audit;
+pub mod build;
+pub mod bundle;
+pub mod cli;
+pub mod config;
+pub mod content;
+pub mod identity;
+pub mod inflate;
+pub mod keep_warm;
+pub mod probes;
+pub mod report;
+pub mod report_stats;
+pub mod schema;
+pub mod transform;
+pub mod verify;
+
 /// This module's `__test` builtins (testcmd.rs); none yet.
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
     &[]

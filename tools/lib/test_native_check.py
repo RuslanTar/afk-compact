@@ -118,17 +118,20 @@ class NativeGate(unittest.TestCase):
             want = re.findall(r'"([^"]+)"', re.search(r"(?ms)^" + key + r" = \[(.*?)\]", toml).group(1))
             self.assertEqual(re.search(r'(?m)^' + key.upper() + r'="([^"]*)"$', inst).group(1).split(), want)
 
-    def test_slice_a_is_one_list(self):
-        """native/src/corelib/cmd/mod.rs SLICE_A and tests/helper/run.pl @NATIVE_SLICE hold the
-        subcommands of tools/lib/scenarios.py SLICES' slice A"""
+    def test_the_ported_commands_are_one_list(self):
+        """native/src/corelib/cmd/mod.rs PORTED (a unit test there holds it to the commands with a
+        RUN) and tests/helper/run.pl @NATIVE_SLICE are one list, sorted; it holds slice A of
+        tools/lib/scenarios.py SLICES and names no command the slices lack"""
         import scenarios
         with open(os.path.join(REPO, "native", "src", "corelib", "cmd", "mod.rs"), encoding="utf-8") as f:
-            m = re.search(r"pub const SLICE_A: &\[&str\] = &\[(.*?)\];", f.read(), re.S)
-        want = sorted(next(subs for _, sl, subs in scenarios.SLICES if sl == "A"))
-        self.assertEqual(re.findall(r'"([a-z-]+)"', m.group(1)), want)
+            m = re.search(r"pub const PORTED: &\[&str\] = &\[(.*?)\];", f.read(), re.S)
+        have = re.findall(r'"([a-z-]+)"', m.group(1))
+        self.assertEqual(have, sorted(set(have)))
+        self.assertLessEqual(set(next(subs for _, sl, subs in scenarios.SLICES if sl == "A")), set(have))
+        self.assertLessEqual(set(have), scenarios.SUBCOMMANDS)
         with open(os.path.join(REPO, "tests", "helper", "run.pl"), encoding="utf-8") as f:
             m = re.search(r"(?m)^our @NATIVE_SLICE = qw\(([^)]*)\);$", f.read())
-        self.assertEqual(m.group(1).split(), want)
+        self.assertEqual(m.group(1).split(), have)
 
     def test_ported_files_are_testcmd_ported(self):
         p = ported()

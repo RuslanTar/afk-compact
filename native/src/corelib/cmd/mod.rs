@@ -1,23 +1,53 @@
-//! The commands of slices A and B, one file each. `RUN` is what main.rs's SUBCOMMANDS row holds: None until
+//! The commands, one file each. `RUN` is what main.rs's SUBCOMMANDS row holds: None until
 //! the command's logic is ported, then `Some(run)` with argv after the subcommand name in and the
 //! exit code out. A part of a command is never routed: `RUN` is set once all of it is in.
 
+pub mod auto;
+pub mod begin;
+pub mod cache;
 pub mod checkpoint;
 pub mod claim;
 pub mod dispatch;
+pub mod evidence;
+pub mod handoff;
 pub mod handoff_state;
 pub mod handoff_turn;
+pub mod heal_check;
+pub mod hook;
 pub mod ident;
+pub mod inventory;
+pub mod lane;
+pub mod locate;
 pub mod log;
 pub mod measure;
+pub mod migrate;
 pub mod notice;
+pub mod pin;
 pub mod prev_copy;
+pub mod project;
+pub mod prune;
+pub mod publish;
+pub mod queue;
 pub mod queue_add;
+pub mod receipt;
 pub mod reconcile;
+pub mod report;
+pub mod restart;
+pub mod restore_evidence;
+pub mod risk;
 pub mod save_copy;
+pub mod settings;
 pub mod smoke;
+pub mod stamp;
+pub mod stash;
+pub mod status;
 pub mod sweep;
+pub mod trial_measure;
+pub mod trial_save;
 pub mod usage;
+pub mod verify;
+pub mod wait;
+pub mod watch;
 
 use super::rc::RunCtx;
 use crate::args::{self, Parsed, Stop};
@@ -49,19 +79,29 @@ fn no_watch(rc: &RunCtx) -> i32 {
     3
 }
 
-/// The subcommands of slice A, sorted. tools/lib/test_native_check.py holds this list to
-/// tools/lib/scenarios.py SLICES and to tests/helper/run.pl's @NATIVE_SLICE.
-pub const SLICE_A: &[&str] = &[
+/// The subcommands with a native `RUN`, sorted: the calls that run.pl's mixed mode sends to this
+/// helper. tools/lib/test_native_check.py holds this list to tests/helper/run.pl's @NATIVE_SLICE.
+pub const PORTED: &[&str] = &[
+    "checkpoint",
     "claim",
     "dispatch",
+    "handoff",
     "handoff-state",
     "handoff-turn",
     "ident",
     "log",
+    "measure",
+    "migrate",
     "notice",
     "prev-copy",
+    "prune",
+    "queue",
     "queue-add",
+    "reconcile",
+    "restart",
+    "save-copy",
     "smoke",
+    "sweep",
     "usage",
 ];
 
@@ -70,15 +110,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn slice_a_is_sorted_and_dispatched() {
-        for w in SLICE_A.windows(2) {
-            assert!(w[0] < w[1], "{} before {}", w[0], w[1]);
-        }
-        for name in SLICE_A {
-            assert!(
-                crate::SUBCOMMANDS.iter().any(|s| s.name == *name),
-                "{name} is no subcommand"
-            );
-        }
+    fn ported_is_every_command_with_a_run() {
+        let mut run: Vec<&str> = crate::SUBCOMMANDS
+            .iter()
+            .filter(|s| s.run.is_some())
+            .map(|s| s.name)
+            .collect();
+        run.sort_unstable();
+        assert_eq!(PORTED, run);
     }
 }

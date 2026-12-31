@@ -20,11 +20,34 @@ use crate::testkit::{Builtin, Ctx, Tv};
 
 pub mod alerts;
 pub mod cache;
+pub mod cache_save;
+pub mod compactions;
 pub mod ctx;
+pub mod deliver;
+pub mod evaluate;
+pub mod event_rules;
+pub mod files;
+pub mod heading;
 pub mod hook;
+pub mod hooks;
+pub mod hturn;
 pub mod io;
+pub mod ledger_shape;
+pub mod prune;
+pub mod rows;
 pub mod rules;
+pub mod session_rules;
+pub mod shape;
+pub mod spec;
+pub mod spec_lists;
+pub mod status;
+pub mod stop;
+pub mod supersede;
 pub mod sweep;
+pub mod task_dirs;
+pub mod testcall;
+pub mod thresholds;
+pub mod transcript_scan;
 
 /// This module's `__test` builtins (testcmd.rs).
 pub fn test_builtins() -> &'static [Builtin] {
@@ -44,6 +67,14 @@ pub fn test_builtins() -> &'static [Builtin] {
         Builtin {
             name: "reconcile_call",
             run: t_reconcile_call,
+        },
+        Builtin {
+            name: "watch_call",
+            run: testcall::run,
+        },
+        Builtin {
+            name: "watch_step",
+            run: testcall::step,
         },
     ]
 }

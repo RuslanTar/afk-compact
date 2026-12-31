@@ -66,6 +66,8 @@ pub struct Ctx {
     pub brand: Vec<u8>,
     /// The Claude Code process; another session's as its record has it, in the cross-session finish.
     pub pid: Val,
+    /// That process's start time, for the mod's liveness file (hooks.rs).
+    pub pid_lstart: Val,
     pub plugin_version: Val,
     pub cc_version: Val,
     pub now: f64,
@@ -299,6 +301,7 @@ impl Ctx {
             }
             pid => io::plain(pid),
         };
+        let pid_lstart = rc.claude().lstart.clone().map_or(Val::Null, io::plain);
         Ctx {
             sid: sid.or_else(|| io::text_at(&payload, "session_id")),
             payload,
@@ -308,6 +311,7 @@ impl Ctx {
             plugin_root,
             brand,
             pid,
+            pid_lstart,
             plugin_version: manifest.get("version").cloned().unwrap_or(Val::Null),
             cc_version,
             now: io::now(),
@@ -447,15 +451,65 @@ impl Ctx {
     }
 }
 
+impl Ctx {
+    /// The context Perl's ctx.pm init made (`$ctx`), for the test calls that compare one function
+    /// (testcall.rs): its settings and its derived keys as they are.
+    pub fn of_perl(v: &Val) -> Ctx {
+        let none = Val::Null;
+        let set = v.get("settings").unwrap_or(&none);
+        let text = |v: &Val, k: &str| io::text_at(v, k).unwrap_or_default();
+        let number = |k: &str| set.get(k).map_or(0.0, io::number);
+        let own = |k: &str| v.get(k).cloned().unwrap_or(Val::Null);
+        Ctx {
+            sid: io::text_at(v, "sid"),
+            payload: Some(own("payload"))
+                .filter(util::is_hash)
+                .unwrap_or(Val::Map(Vec::new())),
+            settings: Settings {
+                handoff_root: text(set, "handoff_root"),
+                log_dir: text(set, "log_dir"),
+                off: text(set, "watcher") == b"off",
+                watcher_unknown: util::truthy(set.get("watcher_unknown")),
+                stall_min: number("stall_min"),
+                cache_ttl_s: number("cache_ttl_s"),
+                compact_target_tokens: number("compact_target_tokens"),
+                compact_soft_max_tokens: number("compact_soft_max_tokens"),
+                native_window_tokens: number("native_window_tokens"),
+                max_auto_continues_per_hour: number("max_auto_continues_per_hour"),
+                evidence_quota_mb: number("evidence_quota_mb"),
+                handoff_turn_max_tokens: number("handoff_turn_max_tokens"),
+                watch_quota_mb: number("watch_quota_mb"),
+                triggers: text(set, "triggers") == b"true",
+                deny_class_patterns: text(set, "deny_class_patterns"),
+                handoff_turn: text(set, "handoff_turn"),
+                protected_branches: text(set, "protected_branches"),
+            },
+            root: text(v, "root"),
+            watch: text(v, "watch"),
+            plugin_root: text(v, "plugin_root"),
+            brand: text(v, "brand"),
+            pid: own("pid"),
+            pid_lstart: own("pid_lstart"),
+            plugin_version: own("plugin_version"),
+            cc_version: own("cc_version"),
+            now: v.get("now").map_or(0.0, io::number),
+            waits: Waits::default(),
+            deadline: None,
+            refusal: None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use crate::testkit::{Tv, repo_dir};
 
     /// roots_guard.jsonl's `refused` lines: the refusal, and which paths were checked, in order.
     #[cfg(unix)]
     #[test]
     fn refused_lines() {
-        use crate::testkit::{Tv, repo_dir};
         let file = repo_dir().join("tests/vectors/roots_guard.jsonl");
         let raw = std::fs::read(file).unwrap();
         let mut n = 0;
