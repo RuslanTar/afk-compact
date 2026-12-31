@@ -56,7 +56,7 @@ pub struct Sub {
 pub const SUBCOMMANDS: &[Sub] = &[
     Sub {
         name: "auto",
-        run: None,
+        run: corelib::cmd::auto::RUN,
     },
     Sub {
         name: "begin",
@@ -64,7 +64,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "cache",
-        run: None,
+        run: corelib::cmd::cache::RUN,
     },
     Sub {
         name: "checkpoint",
@@ -84,7 +84,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "handoff",
-        run: None,
+        run: corelib::cmd::handoff::RUN,
     },
     Sub {
         name: "handoff-state",
@@ -132,7 +132,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "migrate",
-        run: None,
+        run: corelib::cmd::migrate::RUN,
     },
     Sub {
         name: "notice",
@@ -152,7 +152,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "prune",
-        run: None,
+        run: corelib::cmd::prune::RUN,
     },
     Sub {
         name: "publish",
@@ -160,7 +160,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "queue",
-        run: None,
+        run: corelib::cmd::queue::RUN,
     },
     Sub {
         name: "queue-add",
@@ -176,11 +176,11 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "report",
-        run: None,
+        run: corelib::cmd::report::RUN,
     },
     Sub {
         name: "restart",
-        run: None,
+        run: corelib::cmd::restart::RUN,
     },
     Sub {
         name: "restore-evidence",
@@ -188,7 +188,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "risk",
-        run: None,
+        run: corelib::cmd::risk::RUN,
     },
     Sub {
         name: "rulings",
@@ -200,7 +200,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "settings",
-        run: None,
+        run: corelib::cmd::settings::RUN,
     },
     Sub {
         name: "smoke",
@@ -224,11 +224,11 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "trial-measure",
-        run: None,
+        run: corelib::cmd::trial_measure::RUN,
     },
     Sub {
         name: "trial-save",
-        run: None,
+        run: corelib::cmd::trial_save::RUN,
     },
     Sub {
         name: "usage",
@@ -244,7 +244,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "watch",
-        run: None,
+        run: corelib::cmd::watch::RUN,
     },
 ];
 

@@ -15,10 +15,14 @@
 pub mod alerts;
 pub mod cache;
 pub mod ctx;
+pub mod heading;
 pub mod hook;
 pub mod io;
+pub mod prune;
 pub mod rules;
+pub mod spec_lists;
 pub mod sweep;
+pub mod thresholds;
 
 /// This module's `__test` builtins (testcmd.rs); none yet.
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {

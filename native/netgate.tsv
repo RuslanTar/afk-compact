@@ -472,3 +472,145 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## tests/gsd.rs
 
 ## tests/watch_end.rs
+
+## src/corelib/autorec.rs
+
+## src/corelib/cache_report.rs
+
+## src/corelib/cache_bar.rs
+
+## src/corelib/settings_view.rs
+
+## src/corelib/settings_edit.rs
+
+## src/corelib/settings_write.rs
+
+## src/corelib/statusline.rs
+
+## src/corelib/restart_gate.rs
+
+## src/corelib/restart_note.rs
+
+## src/corelib/restart_launcher.rs
+
+## src/corelib/handoff_read.rs
+
+## src/corelib/migrate.rs
+
+## src/corelib/queue_check.rs
+
+## src/corelib/trial_config.rs
+
+## src/corelib/trial_facts.rs
+
+## src/corelib/trial_save.rs
+
+## src/corelib/rulings_count.rs
+
+## src/corelib/cmd/auto.rs
+
+## src/corelib/cmd/cache.rs
+
+## src/corelib/cmd/settings.rs
+
+## src/corelib/cmd/restart.rs
+
+## src/corelib/cmd/migrate.rs
+
+## src/corelib/cmd/queue.rs
+
+## src/corelib/cmd/handoff.rs
+
+## src/corelib/cmd/prune.rs
+
+## src/corelib/cmd/risk.rs
+
+## src/corelib/cmd/report.rs
+
+## src/corelib/cmd/watch.rs
+
+## src/corelib/cmd/trial_measure.rs
+
+## src/corelib/cmd/trial_save.rs
+
+## src/skills/cli.rs
+
+## src/skills/sctx.rs
+
+## src/skills/core.rs
+
+## src/skills/sutil.rs
+
+## src/skills/store.rs
+
+## src/skills/risk.rs
+
+## src/skills/risk_paths.rs
+
+## src/skills/prune.rs
+
+## src/skills/prune_guard.rs
+
+## src/watch/thresholds.rs
+
+## src/watch/spec_lists.rs
+
+## src/watch/heading.rs
+
+## src/watch/prune.rs
+
+## src/watchexport/build.rs
+
+## src/watchexport/schema.rs
+
+## src/watchexport/transform.rs
+
+## src/watchexport/identity.rs
+
+## src/watchexport/content.rs
+
+## src/watchexport/config.rs
+
+## src/watchexport/probes.rs
+
+## src/watchexport/bundle.rs
+
+## src/watchexport/inflate.rs
+
+## src/watchexport/verify.rs
+
+## src/watchexport/cli.rs
+
+## src/watchexport/keep_warm.rs
+
+## src/watchexport/report.rs
+
+## src/watchexport/report_stats.rs
+
+## src/watchexport/audit.rs
+
+## tests/cmd_auto.rs
+
+## tests/cmd_cache.rs
+
+## tests/cmd_settings.rs
+
+## tests/cmd_restart.rs
+
+## tests/cmd_migrate.rs
+
+## tests/cmd_queue_check.rs
+
+## tests/cmd_handoff.rs
+
+## tests/skills_base.rs
+
+## tests/cmd_prune.rs
+
+## tests/cmd_risk.rs
+
+## tests/cmd_report.rs
+
+## tests/cmd_watch.rs
+
+## tests/cmd_trial.rs

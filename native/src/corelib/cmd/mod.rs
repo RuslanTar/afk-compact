@@ -1,23 +1,36 @@
-//! The commands of slices A and B, one file each. `RUN` is what main.rs's SUBCOMMANDS row holds: None until
+//! The commands, one file each. `RUN` is what main.rs's SUBCOMMANDS row holds: None until
 //! the command's logic is ported, then `Some(run)` with argv after the subcommand name in and the
 //! exit code out. A part of a command is never routed: `RUN` is set once all of it is in.
 
+pub mod auto;
+pub mod cache;
 pub mod checkpoint;
 pub mod claim;
 pub mod dispatch;
+pub mod handoff;
 pub mod handoff_state;
 pub mod handoff_turn;
 pub mod ident;
 pub mod log;
 pub mod measure;
+pub mod migrate;
 pub mod notice;
 pub mod prev_copy;
+pub mod prune;
+pub mod queue;
 pub mod queue_add;
 pub mod reconcile;
+pub mod report;
+pub mod restart;
+pub mod risk;
 pub mod save_copy;
+pub mod settings;
 pub mod smoke;
 pub mod sweep;
+pub mod trial_measure;
+pub mod trial_save;
 pub mod usage;
+pub mod watch;
 
 use super::rc::RunCtx;
 use crate::args::{self, Parsed, Stop};

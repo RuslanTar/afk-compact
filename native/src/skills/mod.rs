@@ -4,10 +4,19 @@
 //! exception, and no file reached from watchexport/ may be it (tests/contract/gates.md).
 
 pub mod approvals;
+pub mod cli;
+pub mod core;
 pub mod denied;
 pub mod gitfacts;
+pub mod prune;
+pub mod prune_guard;
 pub mod quotes;
+pub mod risk;
+pub mod risk_paths;
+pub mod sctx;
 pub mod spec;
+pub mod store;
+pub mod sutil;
 
 /// This module's `__test` builtins (testcmd.rs); none yet.
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
