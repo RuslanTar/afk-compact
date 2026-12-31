@@ -523,7 +523,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn refused_lines() {
-        use crate::testkit::{Tv, repo_dir};
         let file = repo_dir().join("tests/vectors/roots_guard.jsonl");
         let raw = std::fs::read(file).unwrap();
         let mut n = 0;
