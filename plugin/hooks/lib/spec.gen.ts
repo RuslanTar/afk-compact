@@ -528,11 +528,11 @@ export const SPEC = {
       "fix": "none needed for rows that no longer bind; name the others in the report"
     },
     "ledger-withheld": {
-      "why": "these words hold a private path or a secret, so publish did not put them back",
-      "fix": "none needed: your own line stands"
+      "why": "the old text holds a secret or a private path, so the handoff has only a note that says where it is",
+      "fix": "name each id and that place in the report: the user's words are not in this handoff; in the next one write the line out again without the value"
     },
     "ledger-unnumbered": {
-      "why": "publish puts back no line without an id, and no note over several ids that each have a line",
+      "why": "publish puts back no line without an id, and no note over several ids once the draft wrote each of them anew",
       "fix": "none needed when they no longer matter; next time write the point as a U- or D- line"
     },
     "ledger-restored": {
