@@ -1571,6 +1571,7 @@ SH_ALLOWED = (
     ((SH_STASH_LOOP, 'eval "store_set=\\${$store_v+set}"', 'if [ "$store_set" = set ]; then'),
      ('eval "STORE_RECORD_KEEP_$store_v=\\$$store_v; export STORE_RECORD_KEEP_$store_v; unset $store_v"',)),
     ((), ("while read -r store_t store_k store_a1 store_a2 store_a3 store_rest; do",)),
+    ((), ('{ read -r store_k1 store_k2 store_rest store_k4 && read -r store_k5; } <"$store_rf" || return 0',)),
     ((), ('"$perl" "$root/helper/main.pl" "$@"',)),
     ((), ("\"$perl\" -e 'END { $? = 0 } my $main = shift @ARGV; $main::STORE_LAUNCHER = shift @ARGV; "
           "$main::STORE_LAUNCHER_PARENT = shift @ARGV; do $main;' \\",
@@ -1583,7 +1584,7 @@ SH_ALLOWED = (
     # the arithmetic that reads a name, each right after the lines that give the name a number
     (("store_hops=0", 'while [ -h "$self" ] && [ "$store_hops" -lt 64 ]; do'), ("store_hops=$((store_hops + 1))",)),
     (("e=$t n=0",), ('while [ -n "$e" ] && [ ! -d "$e" ] && [ "$n" -lt 64 ]; do n=$((n + 1)); e=${e%/*}; done',)),
-    (("n=0", "while :; do", 'if [ -e "$d/.git" ] || [ -e "$d/.planning" ]; then safe=0; break; fi',
+    (("n=0", "while :; do", 'if [ -e "$d/.git" ] || [ -e "$d/.planning" ]; then return 1; fi',
       '[ -n "$d" ] || break'), ("n=$((n + 1))",)),
 )
 # What sh_constructs refuses as a command name, and why (each can assign or redefine without `name=`)
@@ -1610,7 +1611,7 @@ SH_COMMANDS = {
     ":": "free", "break": "free", "continue": "free", "exit": "free", "return": "free", "shift": "free",
     "echo": "free", "exec": "free", "kill": "free", "sleep": "free", "umask": "free", "cat": "free", "mkdir": "free",
     "cd": "free", "pwd": "free", "readlink": "free", "ls": "free", "tr": "free", "head": "free", "sed": "free",
-    "date": "free", "uname": "free",
+    "date": "free", "uname": "free", "wc": "free", "touch": "free", "mv": "free", "rm": "free",
 }
 # set's words before `--` (the launcher's options; +x: its first command turns off an xtrace bash
 # took from SHELLOPTS, whose PS4 can assign)

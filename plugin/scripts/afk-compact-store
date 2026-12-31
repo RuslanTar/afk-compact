@@ -10,6 +10,11 @@
 # cannot start or ends on a signal, the Perl branch takes the fallback path: a hook prints
 # nothing and exits 0 after one content-free row (none under a root the helper would refuse);
 # `cache --bar` prints nothing and exits 0; any other command refuses.
+# A native file that is there but cannot run (blocked and killed by macOS, no loader, damaged) is
+# found by a probe that does no work, a start with no arguments, never by a call's own exit code: a
+# call that started natively is not run again (only a hook's 126 or 127, a start that failed, is).
+# The answer is kept per file in ${XDG_STATE_HOME:-~/.local/state}/afk-compact/native/ (store_known);
+# while it says bad, every call runs in Perl with the reason exec-failed.
 #
 # Switches (environment):
 #   STORE_HELPER=perl     Perl for every call (debugging and rollback)
@@ -194,6 +199,33 @@ store_perl() {
   fi
 }
 
+# store_safe <folder>: the root rule without the helper, status 0 when the launcher may write there:
+# only an absolute folder that no folder from it up to / marks as a git work tree or a .planning
+# folder (no git call, so a git-ignored root is refused too), at most 64 levels. The walk runs on
+# the path as given and again from the deepest folder that exists read through its symlinks
+# (cd -P), so a root reached through a link into a work tree is refused too.
+store_safe() {
+  case $1 in /*) ;; *) return 1 ;; esac
+  t=$1
+  while :; do case $t in */) t=${t%/} ;; *) break ;; esac; done
+  e=$t n=0
+  while [ -n "$e" ] && [ ! -d "$e" ] && [ "$n" -lt 64 ]; do n=$((n + 1)); e=${e%/*}; done
+  r=$t
+  if [ -d "${e:-/}" ] && p=$(cd -P "${e:-/}" 2>/dev/null && pwd -P); then r=${p%/}${t#"$e"}; fi
+  case /$t/$r/ in */[.][Pp][Ll][Aa][Nn][Nn][Ii][Nn][Gg]/*) return 1 ;; esac
+  for d in "$t" "$r"; do
+    n=0
+    while :; do
+      if [ -e "$d/.git" ] || [ -e "$d/.planning" ]; then return 1; fi
+      [ -n "$d" ] || break
+      n=$((n + 1))
+      [ "$n" -le 64 ] || return 1
+      case $d in */*) d=${d%/*} ;; *) d= ;; esac
+    done
+  done
+  return 0
+}
+
 # store_missing <arg>...: no perl, no readable helper/main.pl, a hook's perl
 # that could not start or ended on a signal, or (from main.pl, as
 # --fallback-hook) a perl older than 5.28 (exits).
@@ -226,40 +258,10 @@ store_missing() {
     # a watch folder that is not an absolute path (a relative log_dir) is root-invalid (the helper
     # refuses it): no row, since it would land under the hook's working folder
     case $watch in /*) ;; *) exit 0 ;; esac
-    # The root rule without the helper: a row only in an absolute folder that no folder from it up
-    # to / marks as a git work tree or a .planning folder (no git call, so a git-ignored root gets
-    # no row either), at most 64 levels; else nothing is written and the hook still exits 0. The
-    # walk runs on the path as given and again from the deepest folder that exists read through
-    # its symlinks (cd -P), so a root reached through a link into a work tree is refused too.
-    safe=0
-    case $watch in
-      /*)
-        t=$watch
-        while :; do case $t in */) t=${t%/} ;; *) break ;; esac; done
-        e=$t n=0
-        while [ -n "$e" ] && [ ! -d "$e" ] && [ "$n" -lt 64 ]; do n=$((n + 1)); e=${e%/*}; done
-        r=$t
-        if [ -d "${e:-/}" ] && p=$(cd -P "${e:-/}" 2>/dev/null && pwd -P); then r=${p%/}${t#"$e"}; fi
-        case /$t/$r/ in
-          */[.][Pp][Ll][Aa][Nn][Nn][Ii][Nn][Gg]/*) ;;
-          *)
-            safe=1
-            for d in "$t" "$r"; do
-              n=0
-              while :; do
-                if [ -e "$d/.git" ] || [ -e "$d/.planning" ]; then safe=0; break; fi
-                [ -n "$d" ] || break
-                n=$((n + 1))
-                if [ "$n" -gt 64 ]; then safe=0; break; fi
-                case $d in */*) d=${d%/*} ;; *) d= ;; esac
-              done
-            done ;;
-        esac ;;
-    esac
     event=$(printf '%s' "${2-}" | LC_ALL=C tr -cd 'A-Za-z' 2>/dev/null)
     ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null | sed 's/\([0-9][0-9]\)$/:\1/')
     umask 077
-    [ "$safe" = 1 ] && mkdir -p "$watch" 2>/dev/null &&
+    store_safe "$watch" && mkdir -p "$watch" 2>/dev/null &&
       printf '{"v":1,"ts":"%s","ev":"helper_runtime_missing","sid":"%s","actor":"unknown","writer":"helper","pid":%s,"plugin_version":"%s","cc_version":null,"turn_seq":null,"event":"%s"}\n' \
         "$ts" "$sid" "$$" "$ver" "$event" >>"$watch/$sid.classic.jsonl" 2>/dev/null
     exit 0
@@ -375,13 +377,125 @@ store_manifest() {
   return 0
 }
 
+# store_known: what the last probe said about store_bin, in store_was (ok, bad, or empty: not
+# known) and store_size. The record is <state folder>/native/<the plugin root's own name>, two lines:
+#   store-native/1 <ok|bad> <the probe's exit code, or timeout> <the file's size>
+#   <the file's path>
+# It counts only when it is this user's own regular file, names this path and carries the file's own
+# modification time (touch -r gave it): all shell builtins, so reading it starts no process. Any
+# other record, a damaged one among them, is "not known". The state folder is the fixed one (no
+# plugin option moves it), since a skill's command does not get the options.
+store_known() {
+  store_was= store_size= store_rf=
+  case ${XDG_STATE_HOME-} in
+    /*) store_rd=${XDG_STATE_HOME%/} ;;
+    *) case ${HOME-} in /*) store_rd=${HOME%/}/.local/state ;; *) return 0 ;; esac ;;
+  esac
+  store_rd=$store_rd/afk-compact/native
+  store_rf=${root##*/}
+  case $store_rf in ''|.*|*[!0-9A-Za-z._+-]*) store_rf=plugin ;; esac
+  store_rf=$store_rd/$store_rf
+  store_own || return 0
+  { read -r store_k1 store_k2 store_rest store_k4 && read -r store_k5; } <"$store_rf" || return 0
+  [ "$store_k1" = store-native/1 ] && [ "$store_k5" = "$store_bin" ] || return 0
+  if [ "$store_bin" -nt "$store_rf" ] || [ "$store_bin" -ot "$store_rf" ]; then return 0; fi
+  case $store_k4 in ''|*[!0-9]*) return 0 ;; esac
+  case $store_k2 in ok|bad) store_was=$store_k2 store_size=$store_k4 ;; esac
+  return 0
+}
+
+# store_own: the record is a readable regular file (no link) of this user's.
+store_own() {
+  [ -n "$store_rf" ] && [ -f "$store_rf" ] && [ ! -h "$store_rf" ] && [ -r "$store_rf" ] &&
+    [ -O "$store_rf" ] 2>/dev/null
+}
+
+# store_count: the native file's size in bytes, in store_n (some wc pad it with blanks).
+store_count() {
+  store_n=$(wc -c <"$store_bin" 2>/dev/null)
+  store_n=${store_n##* }
+}
+
+# store_probe: start the native file once with no arguments and no stdin; hooks only (stderr is
+# dropped). The helper then prints its usage line and exits 64 before it reads or writes anything
+# (native/src/main.rs), and nothing but a helper that ran ends so: a killed file gives 137, a missing
+# loader 126 or 127, an empty or damaged one that the shell reads as a script 0, 2 or 127. One that
+# has not ended after 2 s is killed. Any end but 64 is bad. Sets store_was and keeps the answer:
+# a new file, renamed into place, 0600, only where store_safe allows it.
+store_probe() {
+  exec 2>/dev/null
+  (
+    # not a test's own call: it leaves the test seams' files alone
+    unset STORE_TEST_MODE
+    if [ "$store_kind" = exe ]; then exec "$store_bin"; fi
+    exec "$store_interp" "$store_bin"
+  ) </dev/null >/dev/null 3<&- &
+  store_pp=$!
+  (
+    trap 'kill "$store_s"; exit 0' TERM
+    sleep 2 & store_s=$!
+    wait "$store_s" || exit 0
+    trap ':' TERM
+    kill -KILL "$store_pp" && exit 9
+  ) </dev/null >/dev/null 3<&- &
+  store_pt=$!
+  trap 'kill -KILL "$store_pp"; kill -TERM "$store_pt"; exit 0' TERM INT HUP
+  wait "$store_pp"
+  store_code=$?
+  kill -TERM "$store_pt"
+  wait "$store_pt"
+  [ "$?" -ne 9 ] || store_code=timeout
+  trap - TERM INT HUP
+  if [ "$store_code" = 64 ]; then store_was=ok; else store_was=bad; fi
+  if [ -z "$store_rf" ] || [ -d "$store_rf" ] || ! store_safe "$store_rd"; then return 0; fi
+  store_count
+  (
+    umask 077
+    set -C
+    mkdir -p "$store_rd" && [ -O "$store_rd" ] || exit 0
+    printf 'store-native/1 %s %s %s\n%s\n' "$store_was" "$store_code" "$store_n" "$store_bin" >"$store_rf.$$" || exit 0
+    touch -r "$store_bin" "$store_rf.$$" && mv -f "$store_rf.$$" "$store_rf" || rm -f "$store_rf.$$"
+  ) </dev/null >/dev/null 3<&-
+  return 0
+}
+
+# store_ask: whether the probe and its record count: not for a forced call, nor on a machine with no
+# Perl to fall back to.
+store_ask() {
+  [ "$store_forced" != 1 ] && [ -r "$root/helper/main.pl" ] &&
+    { command -v perl >/dev/null 2>&1 || [ -x /usr/bin/perl ]; }
+}
+
+# store_fits <arg>...: status 1 (store_why=exec-failed) when the native file is known not to run
+# here. `hook SessionStart` probes a file with no answer yet; without --page also one whose answer is
+# bad (so one bad moment lasts until the next session start, resume, clear or compaction at most) or
+# whose size changed. Every other call only reads the record; with none it goes native.
+store_fits() {
+  store_ask || return 0
+  store_known
+  if [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then
+    if [ "${3-}" != --page ]; then
+      store_count
+      if [ "$store_was" != ok ] || [ "$store_n" != "$store_size" ]; then store_was=; fi
+    fi
+    [ -n "$store_was" ] || store_probe
+  fi
+  [ "$store_was" = bad ] || return 0
+  store_why=exec-failed
+  return 1
+}
+
 # store_supervise hook <event> [arg]...: run the native hook as a child and
 # exit 0 with empty stderr, whatever it does (a hook's exit 2 blocks,
 # vetoes or re-prompts). TERM, INT and HUP to this shell go to the child as
 # TERM; a watchdog sends TERM at the event's hooks.json timeout minus 0.3 s
 # and KILL 0.2 s later, and keeps doing so if this shell itself is killed.
 # Exit 126 or 127 (the start failed, stdin unread) reruns the hook in Perl
-# with STORE_NATIVE_FALLBACK=exec-failed.
+# with STORE_NATIVE_FALLBACK=exec-failed. The native helper ends every hook with 0, so any other end
+# that no signal to this shell explains (macOS blocked the file since its probe) has the file probed
+# again, for the calls after this one: this hook may have begun its work and is not run again. Its
+# record is emptied first (not known), so a probe that Claude Code's timeout cuts short leaves no ok;
+# after a hook the watchdog ended (its status 9) no time is left, and the next session start probes.
 store_supervise() {
   exec 2>/dev/null 3<&0
   case ${2-} in
@@ -414,10 +528,12 @@ store_supervise() {
       sleep "${store_wd%.*}" & store_s=$!
       wait "$store_s" || exit 0
     fi
+    trap 'kill "$store_s" 2>/dev/null; exit 9' TERM
     kill -TERM "$store_child" 2>/dev/null || exit 0
     sleep 0.2 & store_s=$!
     wait "$store_s"
     kill -KILL "$store_child" 2>/dev/null
+    exit 9
   ) <&- 3<&- >/dev/null &
   store_timer=$!
   wait "$store_child"
@@ -428,7 +544,13 @@ store_supervise() {
   fi
   kill -TERM "$store_timer" 2>/dev/null
   wait "$store_timer"
+  store_late=$?
   trap - TERM INT HUP
+  if [ "$store_st" -ne 0 ] && [ -z "$store_sig" ] && store_ask; then
+    store_known
+    if store_own; then : >"$store_rf"; fi
+    [ "$store_late" -eq 9 ] || store_probe
+  fi
   case $store_st in
     126|127)
       STORE_NATIVE_FALLBACK=exec-failed
@@ -445,6 +567,7 @@ store_supervise() {
 store_native() {
   store_target || return 1
   store_manifest || return 1
+  store_fits "$@" || return 1
   STORE_PLUGIN_ROOT=$root STORE_ORIG_PERL5LIB=${PERL5LIB-} STORE_ORIG_PERLLIB=${PERLLIB-} # as store_perl
   export STORE_PLUGIN_ROOT STORE_ORIG_PERL5LIB STORE_ORIG_PERLLIB
   # the native helper reads the test-stage marker itself (native/src/seams.rs), but a dev build
@@ -512,7 +635,7 @@ else
       fi
     done
     set +f
-    # hook SessionStart checks the platform and the helper file whenever
+    # hook SessionStart checks the platform and the helper file (its probe too) whenever
     # anything routes natively, so a fallback that the routed calls take is
     # counted once per session (Perl writes the row).
     if [ "$store_sel" = perl ] && [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then store_check=1; fi
@@ -533,7 +656,7 @@ if [ "$store_sel" = native ]; then
   STORE_NATIVE_FALLBACK=$store_why
   export STORE_NATIVE_FALLBACK
 elif [ -n "$store_check" ]; then
-  if ! { store_target && store_manifest; }; then
+  if ! { store_target && store_manifest && store_fits "$@"; }; then
     STORE_NATIVE_FALLBACK=$store_why
     export STORE_NATIVE_FALLBACK
   fi
