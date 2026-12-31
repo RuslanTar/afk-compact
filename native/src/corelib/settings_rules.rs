@@ -535,7 +535,13 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
         Some(s) => {
             for c in s.list("prod_classes") {
                 let at = |k: &str| c.get(k).and_then(util::scalar);
-                if let (Some(id), Some(re)) = (at("id"), at("re")) {
+                // an id of another kind is one all the same: Perl's text of it, without the address
+                let id = match c.get("id") {
+                    Some(Val::Arr(_)) => Some(PStr::ascii("ARRAY(0x0)")),
+                    Some(Val::Map(_) | Val::Obj(_)) => Some(PStr::ascii("HASH(0x0)")),
+                    _ => at("id"),
+                };
+                if let (Some(id), Some(re)) = (id, at("re")) {
                     ship(id, Rx::of_spec(&re));
                 }
             }

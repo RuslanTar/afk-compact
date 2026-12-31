@@ -1283,6 +1283,51 @@ fn consent_and_plugin_loads_match_perl() {
     }
 }
 
+/// known_marketplaces.json that is not UTF-8 as a whole names the folder that Perl reads there: raw bytes
+/// beside an escape are characters of their own.
+#[test]
+fn a_marketplace_file_that_is_not_utf8_reads_as_perls() {
+    let t = Tmp::new("mkt-bytes");
+    let b = brand();
+    let at = |rel: &str| join(&t.0, rel.as_bytes());
+    let marked = plugin(&t.0.join("marked"), true);
+    // the name as it is written, and as Perl reads it
+    let written = "mk/caf\u{e9}\u{2603}";
+    let read = "mk/caf\u{c3}\u{a9}\u{2603}";
+    for d in [written, read] {
+        std::fs::create_dir_all(t.0.join(d)).unwrap();
+    }
+    let place = at("mk/caf\u{e9}\\u2603");
+    for (cfg, more) in [("whole", &b""[..]), ("broken", b"\xff")] {
+        let known = [
+            &b"{\"x"[..],
+            more,
+            b"\":1,\"mkt\":{\"installLocation\":\"",
+            &place,
+            b"\"}}",
+        ];
+        put(
+            &at(&format!("{cfg}/plugins/known_marketplaces.json")),
+            &known.concat(),
+        );
+        put(
+            &at(&format!("{cfg}/plugins/installed_plugins.json")),
+            format!("{{\"plugins\":{{\"{b}@mkt\":[{{}}]}}}}").as_bytes(),
+        );
+        let home = t.0.join("home").into_os_string();
+        let dir = t.0.join(cfg).into_os_string();
+        let env = [
+            ("HOME", home.as_os_str()),
+            ("CLAUDE_CONFIG_DIR", dir.as_os_str()),
+        ];
+        let calls = [written, read].map(|d| call("load_source", &[&marked, &at(d)]));
+        let out = same_env(&calls, &env, &t.0, &none);
+        let hex: String = "marketplace".bytes().map(|b| format!("{b:02x}")).collect();
+        let found: Vec<bool> = out.iter().map(|o| o.contains(&hex)).collect();
+        assert_eq!(found, [cfg == "whole", cfg == "broken"], "{cfg}: {out:?}");
+    }
+}
+
 /// xorshift: the same choices on every run.
 struct Rng(u64);
 
