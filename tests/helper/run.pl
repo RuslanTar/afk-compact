@@ -537,8 +537,8 @@ our %SESSIONS;
 our $TMP_REF_BYTES = 82;
 my ($FILTER, $KEEP, $VERBOSE, $PLUGIN_SRC, $REPO_TMP_BASE, $REPO_TMP_GIVEN, $FIXTURES_DIR, @ARGS);
 my ($HELPER, $NATIVE_SUBS, $MODE, $NATIVE_BIN);
-# slice A, --mode's default slice (tools/lib/test_native_check.py holds it to scenarios.py SLICES)
-our @NATIVE_SLICE = qw(claim dispatch handoff-state handoff-turn ident log notice prev-copy queue-add reconcile save-copy smoke usage);
+# the ported commands, --mode's default (tools/lib/test_native_check.py holds it to cmd/mod.rs PORTED)
+our @NATIVE_SLICE = qw(auto cache checkpoint claim dispatch handoff handoff-state handoff-turn hook ident log measure migrate notice prev-copy prune queue queue-add reconcile restart save-copy settings smoke status sweep usage);
 # --mode mixed and native: the calls that ran natively and in Perl, and what the case in flight's
 # calls did against the mode (native_note)
 our ($RAN_NATIVE, $RAN_PERL, @NOT_NATIVE) = (0, 0);
@@ -3458,9 +3458,7 @@ sub not_the_slices {
 # child loads or a case traces (STORE_TEST_PERL_INC_OUT) counts for nothing. An error of the case in
 # flight: a slice call not run natively, and any native call that does not say who answered (a build
 # older than this, a file that could not be written). A step's "hands_over" ($by_design) turns the
-# first round: its slice call must have been handed over. A `hook` call may say `to perl: <word>`
-# (native/src/corelib/hook/mod.rs), by design too: `rulings_pages`, the setting is on and the event
-# reads or writes the pages; `event`, one that is not ported yet. -> 1 when the call ran natively
+# first round: its slice call must have been handed over. -> 1 when the call ran natively
 sub native_note {
     my ($f, $answer, $argv, $by_design) = @_;
     $by_design = undef unless in_slice(@$argv);
@@ -3475,9 +3473,7 @@ sub native_note {
             push @NOT_NATIVE, "--mode $MODE: `$argv->[0]` ran natively, but the step says it is handed to Perl: $by_design" if defined $by_design;
             return 1;
         }
-        my ($word) = $argv->[0] eq 'hook' ? $said =~ /\Anative\nto perl: (rulings_pages|event)\n\z/ : ();
-        $by_design //= $word;
-        if ($said ne "native\nto perl\n" && !defined $word) { $odd = 'the helper did not say who answered (STORE_TEST_ANSWER_OUT): an older build, or its file could not be written' }
+        if ($said ne "native\nto perl\n") { $odd = 'the helper did not say who answered (STORE_TEST_ANSWER_OUT): an older build, or its file could not be written' }
         elsif ($second =~ /\Ahelper=perl /) {
             $RAN_PERL++;
             return 0 if defined $by_design;
@@ -6470,8 +6466,7 @@ sub hook_load_parity {
     my ($args, $cdir, $V) = @_;
     my @e;
     my ($core) = hook_tables();
-    # Perl's library lists: Perl's helper whatever the run's mode
-    my $case = { tz => $args->{tz} // 'UTC', env => { STORE_HELPER => 'perl' } };
+    my $case = { tz => $args->{tz} // 'UTC' };
     my (%out, %inc, %late, %rows);
     my %named = map { $_ => 1 } @{ $args->{lazy_loads} || [] };
     for my $m (qw(lazy full)) {
