@@ -114,6 +114,7 @@ pub const PORTED: &[&str] = &[
     "watch_end",
     "rollup",
     "skills",
+    "status",
 ];
 
 const USAGE: &str = "usage: __test ping | __test <builtin> --root DIR";

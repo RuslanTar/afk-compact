@@ -3,8 +3,7 @@
 //! restarts that failed with nobody left in their session, read from the sessions' carry notes.
 //!
 //! The rest of restart.pm: `restart_launcher` (the launch folder), `restart_gate` (the gate),
-//! `restart_note` (arm, set, claim, respawn-cancel). failed_bg's third argument, the notes reported
-//! already, is `status`'s and is not here.
+//! `restart_note` (arm, set, claim, respawn-cancel).
 
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};

@@ -119,5 +119,9 @@ pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
             name: "w_root_check",
             run: testroots::w_root_check,
         },
+        crate::testkit::Builtin {
+            name: "status",
+            run: cmd::status::t_status,
+        },
     ]
 }
