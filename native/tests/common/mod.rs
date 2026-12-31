@@ -5,6 +5,7 @@
 
 /// Calls and files of a scenario through both helpers (cmd_auto.rs, cmd_cache.rs, cmd_settings.rs).
 pub mod steps;
+pub mod world;
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};

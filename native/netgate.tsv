@@ -406,12 +406,18 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/corelib/watchcall.rs
 
 ## src/corelib/gsd/mod.rs
+macro	src/corelib/gsd/mod.rs	rx	a pattern compiled once
+macro	src/corelib/gsd/mod.rs	has	a literal looked for in bytes
+macro	src/corelib/gsd/mod.rs	cat	joins Perl strings
 
 ## src/corelib/gsd/scan.rs
 
 ## src/corelib/gsd/background.rs
 
 ## src/corelib/gsd/state.rs
+macro	src/corelib/gsd/state.rs	prose	one pattern per STATE.md field
+
+## src/corelib/gsd/testgsd.rs
 
 ## src/corelib/cmd/checkpoint.rs
 
@@ -426,6 +432,10 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/skills/denied.rs
 
 ## src/skills/gitfacts.rs
+
+## src/skills/patterns.rs
+
+## src/skills/perl.rs
 
 ## src/skills/quotes.rs
 
@@ -442,6 +452,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/skills/approvals/prod.rs
 
 ## src/skills/approvals/summary.rs
+
+## src/skills/approvals/testcall.rs
 
 ## src/skills/approvals/words.rs
 
@@ -460,6 +472,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/watch/sweep.rs
 
 ## tests/approvals.rs
+
+## tests/common/world.rs
 
 ## tests/cmd_checkpoint.rs
 
@@ -482,6 +496,7 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/corelib/cache_bar.rs
 
 ## src/corelib/settings_view.rs
+macro	src/corelib/settings_view.rs	line	texts joined as Perl's `.` joins them (util::cat)
 
 ## src/corelib/settings_edit.rs
 
