@@ -630,7 +630,9 @@ sub run_case {
         } elsif ($s->{call} eq 'cli' || $s->{call} eq 'exec') {
             # cli: the staged launcher with argv; exec: argv as given
             my @argv = map { sub_vars($_, \%v) } @{ $s->{argv} };
-            my %env = (%{ $s->{env} || {} });
+            # Perl for every cli step, whatever the launcher's routing table says: the staged copy holds no
+            # native build, and the fallback writes a row of its own (a step's env may name another)
+            my %env = (($s->{call} eq 'cli' ? (STORE_HELPER => 'perl') : ()), %{ $s->{env} || {} });
             local @ENV{ keys %env } = map { sub_vars($_, \%v) } values %env;
             my $stdin = defined $s->{stdin} ? $s->{stdin} : '';
             $stdin = sub_vars($stdin, \%v) if $s->{stdin_vars};
