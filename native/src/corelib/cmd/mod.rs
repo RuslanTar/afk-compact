@@ -79,19 +79,27 @@ fn no_watch(rc: &RunCtx) -> i32 {
     3
 }
 
-/// The subcommands of slice A, sorted. tools/lib/test_native_check.py holds this list to
-/// tools/lib/scenarios.py SLICES and to tests/helper/run.pl's @NATIVE_SLICE.
-pub const SLICE_A: &[&str] = &[
+/// The subcommands with a native `RUN`, sorted: the calls that run.pl's mixed mode sends to this
+/// helper. tools/lib/test_native_check.py holds this list to tests/helper/run.pl's @NATIVE_SLICE.
+pub const PORTED: &[&str] = &[
+    "checkpoint",
     "claim",
     "dispatch",
+    "handoff",
     "handoff-state",
     "handoff-turn",
     "ident",
     "log",
+    "measure",
+    "migrate",
     "notice",
     "prev-copy",
+    "prune",
+    "queue",
     "queue-add",
+    "restart",
     "smoke",
+    "sweep",
     "usage",
 ];
 
@@ -100,15 +108,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn slice_a_is_sorted_and_dispatched() {
-        for w in SLICE_A.windows(2) {
-            assert!(w[0] < w[1], "{} before {}", w[0], w[1]);
-        }
-        for name in SLICE_A {
-            assert!(
-                crate::SUBCOMMANDS.iter().any(|s| s.name == *name),
-                "{name} is no subcommand"
-            );
-        }
+    fn ported_is_every_command_with_a_run() {
+        let mut run: Vec<&str> = crate::SUBCOMMANDS
+            .iter()
+            .filter(|s| s.run.is_some())
+            .map(|s| s.name)
+            .collect();
+        run.sort_unstable();
+        assert_eq!(PORTED, run);
     }
 }
