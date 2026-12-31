@@ -143,10 +143,8 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
                and no other, a section of @SECTIONS and a tier (common or advanced)
   no-network   AT-WB-11 (static): report.pl and every helper module it loads name no
                IO::Socket, LWP, HTTP::Tiny or Net::
-  export-schema AT-WB-01 (static): in the crate folder (native/), watchexport/schema_table.rs is what
-               tools/build makes of the plugin beside it, and every `ev` the Rust code writes has a
-               row there; in the plugin folder, every `ev` the helper and mod code write has a
-               watch/export_schema.pm entry (the list half is a watch case)
+  export-schema AT-WB-01 (static): every `ev` the helper, the mod and native/ write has an entry in
+               watch/export_schema.pm (the list half is a watch case), of which native/ holds the generated table
   report-skill AT-WB-15: description "Only when the user asks", only `<store> report` calls, no
                `$ARGUMENTS`, no bare launcher, no log reads, REVEAL/COPY lines not run; AT-RS-01:
                the dry run, the one dialog (a separate yes for summaries and for handoffs)
