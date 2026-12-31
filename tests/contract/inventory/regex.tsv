@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 3607
+#   S1 lines with =~, !~ or qr: 3610
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 3607
+# Rows: 3610
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/auto.pl:14	-	3	qr ; qr ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	qr/message|esc|clear|exit/ ; qr/continue|resume|digest|handoff/ ; qr/2-nonok|thrash|cap/		my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 plugin/helper/cmd/auto.pl:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/continue|handoff|person|other/		my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -70,63 +70,63 @@ plugin/helper/cmd/hook.pl:140	run	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $p = 
 plugin/helper/cmd/hook.pl:200	run	1	match	-	-	-	-	-	-	-	linear	-	/\A\{/		$out = $note if defined $note && !ref $note && $note =~ /\A\{/ && !$script && !(defined $out && length $out);
 plugin/helper/cmd/hook.pl:229	on_PreCompact	1	match	-	$	-	-	-	-	-	linear	-	/^(manual|auto)$/		my $trigger = (defined $p->{trigger} && $p->{trigger} =~ /^(manual|auto)$/) ? $p->{trigger} : 'unknown';
 plugin/helper/cmd/hook.pl:280	_who	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)agent-([^/]+)\.jsonl\z}		return $p->{transcript_path} =~ m{(?:\A|/)agent-([^/]+)\.jsonl\z} ? $1 : '';
-plugin/helper/cmd/hook.pl:333	_plus_text	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return '' if defined $ci && !ref $ci && $ci =~ /\S/;
-plugin/helper/cmd/hook.pl:366	_native_fallback	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]{1,64}\z/		my $bytes = _classic_record($sid, $nonce, $trigger, (defined $who && $who =~ /\A[A-Za-z0-9._-]{1,64}\z/ ? $who : 'unknown'), $text,
-plugin/helper/cmd/hook.pl:443	on_SessionStart	1	match	-	$	-	-	-	-	-	linear	-	/^(startup|resume|clear|compact|fork)$/		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
-plugin/helper/cmd/hook.pl:445	on_SessionStart	1	match	-	-	-	-	-	-	-	linear	-	m{^/}		my $sp = (defined $p->{scratchpad_dir} && !ref $p->{scratchpad_dir} && $p->{scratchpad_dir} =~ m{^/}) ? $p->{scratchpad_dir} : undef;
-plugin/helper/cmd/hook.pl:470	on_SessionStart	1	match	-	$	-	-	-	-	-	linear	-	/^(startup|resume|clear)$/		if (defined $d && $src =~ /^(startup|resume|clear)$/) {
-plugin/helper/cmd/hook.pl:478	on_SessionStart	1	match	-	$	-	-	-	-	-	linear	-	/^(startup|resume)$/		if ($src =~ /^(startup|resume)$/) {
-plugin/helper/cmd/hook.pl:483	on_SessionStart	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+//g		$last =~ s/\s+//g if defined $last;
-plugin/helper/cmd/hook.pl:496	on_SessionStart	1	match	-	$	-	-	-	-	-	linear	-	/^(startup|resume|clear)$/		eval { orphans::pass(budget_ms => $orphans::PASS_MS, after => \&_finished_watch) } if $src =~ /^(startup|resume|clear)$/;
-plugin/helper/cmd/hook.pl:511	own_data_name	1	subst	g	-	-	-	-	-	-	linear	-	s/[^A-Za-z0-9_-]/-/g		(my $id = "$b\@$m") =~ s/[^A-Za-z0-9_-]/-/g;
-plugin/helper/cmd/hook.pl:524	own_data_dir	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless defined $pd && $pd =~ m{\A/};
-plugin/helper/cmd/hook.pl:525	own_data_dir	1	subst	-	-	-	-	-	-	-	fancy:lookbehind	-	s{(?<=.)/+\z}}		(my $p = $pd) =~ s{(?<=.)/+\z}{};
-plugin/helper/cmd/hook.pl:530	own_data_dir	1	subst	-	-	-	-	-	-	-	linear	-	s{/[^/]+\z}}		$p =~ s{/[^/]+\z}{};
-plugin/helper/cmd/hook.pl:625	_page_flag	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9]\z/		for my $i (0 .. $#f - 1) { return 0 + $f[ $i + 1 ] if $f[$i] eq '--page' && $f[ $i + 1 ] =~ /\A[1-9]\z/ }
-plugin/helper/cmd/hook.pl:670	_rulings_mark	1	match	-	-	\s	-	-	-	-	linear	-	/\A([0-9]{1,9})\s*\z/		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
-plugin/helper/cmd/hook.pl:708	_mark_ms	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		return $t =~ /\A[0-9]{1,5}\z/ ? 0 + $t : $RULINGS_MARK_MS;
-plugin/helper/cmd/hook.pl:722	_sub_payload	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return defined $a && !ref $a && $a =~ /\S/ ? 1 : 0;
-plugin/helper/cmd/hook.pl:734	_subagent_how	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	m{(?:\A|/)subagents/[^/]+\z} ; m{(?:\A|/)agent-[^/]*\.jsonl\z}		return 'path' if $tp =~ m{(?:\A|/)subagents/[^/]+\z} || $tp =~ m{(?:\A|/)agent-[^/]*\.jsonl\z};
-plugin/helper/cmd/hook.pl:736	_subagent_how	1	match	-	-	-	-	-	-	-	linear	-	/\A([^\n]*)/		my ($first) = $head =~ /\A([^\n]*)/;
-plugin/helper/cmd/hook.pl:737	_subagent_how	1	match	-	-	\s	-	\b	-	-	linear	-	/"isSidechain"\s*:\s*true\b/		return defined $first && $first =~ /"isSidechain"\s*:\s*true\b/ ? 'sidechain' : undef;
-plugin/helper/cmd/hook.pl:852	_prompt_seen	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next unless $line =~ /\S/;
-plugin/helper/cmd/hook.pl:870	_scheck_ms	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		return $t =~ /\A[0-9]{1,5}\z/ ? 0 + $t : $RULINGS_START_CHECK_MS;
-plugin/helper/cmd/hook.pl:882	session_page	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:startup|resume|clear|compact|fork)\z/		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
-plugin/helper/cmd/hook.pl:893	session_page	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:clear|handoff-resume)\z/		return '' unless (ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') =~ /\A(?:clear|handoff-resume)\z/
-plugin/helper/cmd/hook.pl:991	prompt_page	1	match	m	/m	-	-	-	-	-	linear	-	/^done$/m		my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
-plugin/helper/cmd/hook.pl:1047	_notice_again	1	match	mg	/m	-	-	-	-	-	linear	-	/\(([a-z0-9]+-[0-9a-f]{8})\)$/mg		rc::emit('notice_again', [shown => scalar(() = $m =~ /\(([a-z0-9]+-[0-9a-f]{8})\)$/mg)]) if length $m;
-plugin/helper/cmd/hook.pl:1094	_prompt_page_text	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		$s->{offset} = $s->{scanned} = $pend->{offset} if defined $pend->{offset} && $pend->{offset} =~ /\A[0-9]+\z/;
-plugin/helper/cmd/hook.pl:1112	_prompt_page_text	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		select(undef, undef, undef, $cd / 1000) if $cd =~ /\A[0-9]{1,5}\z/;
-plugin/helper/cmd/hook.pl:1328	_index_ms	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		return rulingspages::check_ms($RULINGS_INDEX_MS) if $whole =~ /\A[0-9]{1,5}\z/;
-plugin/helper/cmd/hook.pl:1330	_index_ms	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		$base = $base =~ /\A[0-9]{1,5}\z/ ? 0 + $base : $RULINGS_INDEX_MS;
-plugin/helper/cmd/hook.pl:1345	_summary_text	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return util::text($p->{compact_summary}) if defined $p->{compact_summary} && !ref $p->{compact_summary} && $p->{compact_summary} =~ /\S/;
-plugin/helper/cmd/hook.pl:1359	on_SessionEnd	1	match	-	$	-	-	-	-	-	linear	-	/^(clear|resume|logout|prompt_input_exit|other)$/		my $reason = (defined $p->{reason} && $p->{reason} =~ /^(clear|resume|logout|prompt_input_exit|other)$/) ? $p->{reason} : 'other';
-plugin/helper/cmd/hook.pl:1444	_warm_gsd	1	match	-	-	-	-	\d	-	-	linear	\Q$_	/"\Q$_\E":(\d+)/		my %c = map { ($_ => ($raw =~ /"\Q$_\E":(\d+)/)[0]) } qw(dev ino offset);
-plugin/helper/cmd/hook.pl:1445	_warm_gsd	1	match	-	-	\s	-	\d	-	-	linear	-	/"v":(\d+)\}\s*\z/		($c{v}) = $raw =~ /"v":(\d+)\}\s*\z/;
-plugin/helper/cmd/hook.pl:1485	on_StopFailure	1	match	-	$	-	-	-	-	-	linear	-	/^[a-z_]{1,40}$/		my $cls = (defined $e && !ref $e && $e =~ /^[a-z_]{1,40}$/) ? $e : 'other';
-plugin/helper/cmd/hook.pl:1497	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/classifier.{0,40}(unavailable|error|failed|timed? ?out)|(unavailable|error).{0,20}classifier/i		['classifier-unavailable' => qr/classifier.{0,40}(unavailable|error|failed|timed? ?out)|(unavailable|error).{0,20}classifier/i],
-plugin/helper/cmd/hook.pl:1498	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/classifier|auto[- ]mode|policy/i		['classifier-policy'      => qr/classifier|auto[- ]mode|policy/i],
-plugin/helper/cmd/hook.pl:1499	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\buser\b.{0,20}(denied|rejected|declined)|(rejected|declined) by (the )?user/i		['user'                   => qr/\buser\b.{0,20}(denied|rejected|declined)|(rejected|declined) by (the )?user/i],
-plugin/helper/cmd/hook.pl:1500	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\brule\b|deny list|denylist|permissions?\.deny|settings/i		['rule'                   => qr/\brule\b|deny list|denylist|permissions?\.deny|settings/i],
-plugin/helper/cmd/hook.pl:1503	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
-plugin/helper/cmd/hook.pl:1504	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/secret|credential|token|password|\.env\b|api[_ -]?key/i		['secret'      => qr/secret|credential|token|password|\.env\b|api[_ -]?key/i],
-plugin/helper/cmd/hook.pl:1505	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/rout(e|ing)|delegat|model/i		['routing'     => qr/rout(e|ing)|delegat|model/i],
-plugin/helper/cmd/hook.pl:1506	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/write|edit|protected|read-only|readonly/i		['write-guard' => qr/write|edit|protected|read-only|readonly/i],
-plugin/helper/cmd/hook.pl:1507	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/outside|scope|directory|working dir|path/i		['scope'       => qr/outside|scope|directory|working dir|path/i],
-plugin/helper/cmd/hook.pl:1517	_guard_rules	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next unless $pair =~ /\S/;    # positions count the entries, as settings::list does
-plugin/helper/cmd/hook.pl:1523	_guard_rules	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*(sleep-poll|routing|secret|write-guard|scope|other)\s*=/		next unless $pair =~ /\A\s*(sleep-poll|routing|secret|write-guard|scope|other)\s*=/;
-plugin/helper/cmd/hook.pl:1527	_guard_rules	1	qr	i	-	-	-	-	/i	-	dynamic	$src	qr/$src/i		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
-plugin/helper/cmd/hook.pl:1543	_guard_class	1	dyn =~	-	?	?	?	?	?	-	dynamic	$r->[1]	$r->[1]		for my $r (@r) { return $r->[0] if $hay =~ $r->[1] }
-plugin/helper/cmd/hook.pl:1554	_turn_kind	1	match	-	-	\S	-	-	-	-	linear	-	/(\S+)/		my $last = defined $ls ? util::parse_iso(($ls =~ /(\S+)/)[0] // '') : undef;
-plugin/helper/cmd/hook.pl:1559	_turn_kind	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		next unless ($r->{ev} // '') =~ $re;
-plugin/helper/cmd/hook.pl:1569	_turn_kind	1	qr	-	$	-	-	-	-	-	linear	-	qr/^heal$/		my $heal = $newest->($classic, qr/^heal$/);
-plugin/helper/cmd/hook.pl:1576	_turn_kind	1	qr	-	$	-	-	-	-	-	linear	-	qr/^resume_receipt$/		my $res = $newest->($classic, qr/^resume_receipt$/);
-plugin/helper/cmd/hook.pl:1579	_turn_kind	1	qr	-	$	-	-	-	-	-	linear	-	qr/^nudge$/		my $nudge = $newest->($mod, qr/^nudge$/);
-plugin/helper/cmd/hook.pl:1593	_pending_post	1	match	-	-	-	-	\d	-	-	linear	-	/\A(?:[0-9a-f]{6}|h[0-9a-f]{5}(?:-\d+)?)\.post\.json\z/		next unless $f =~ /\A(?:[0-9a-f]{6}|h[0-9a-f]{5}(?:-\d+)?)\.post\.json\z/;
-plugin/helper/cmd/hook.pl:1604	_pending_post	1	match	-	-	-	-	-	-	-	linear	-	/^failed/		next unless ($r->{ev} // '') eq 'copy' && ($r->{result} // '') !~ /^failed/;
-plugin/helper/cmd/hook.pl:1610	_pending_post	1	match	-	-	\s	-	-	-	-	linear	-	m{"isSidechain"\s*:\s*true}		next unless index($line, q{compact_boundary}) >= 0 && $line !~ m{"isSidechain"\s*:\s*true};
-plugin/helper/cmd/hook.pl:1663	on_PermissionDenied	1	match	-	$	-	-	-	-	-	linear	-	/^[A-Za-z0-9_.:-]{1,80}$/		my $tool = (defined $p->{tool_name} && !ref $p->{tool_name} && $p->{tool_name} =~ /^[A-Za-z0-9_.:-]{1,80}$/) ? $p->{tool_name} : 'other';
-plugin/helper/cmd/hook.pl:1666	on_PermissionDenied	1	dyn =~	-	?	?	?	?	?	-	dynamic	$r->[1])	$r->[1])		for my $r (@REASON) { if ($reason =~ $r->[1]) { $rc = $r->[0]; last } }
+plugin/helper/cmd/hook.pl:334	_plus_text	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return '' if defined $ci && !ref $ci && $ci =~ /\S/;
+plugin/helper/cmd/hook.pl:367	_native_fallback	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]{1,64}\z/		my $bytes = _classic_record($sid, $nonce, $trigger, (defined $who && $who =~ /\A[A-Za-z0-9._-]{1,64}\z/ ? $who : 'unknown'), $text,
+plugin/helper/cmd/hook.pl:444	on_SessionStart	1	match	-	$	-	-	-	-	-	linear	-	/^(startup|resume|clear|compact|fork)$/		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
+plugin/helper/cmd/hook.pl:446	on_SessionStart	1	match	-	-	-	-	-	-	-	linear	-	m{^/}		my $sp = (defined $p->{scratchpad_dir} && !ref $p->{scratchpad_dir} && $p->{scratchpad_dir} =~ m{^/}) ? $p->{scratchpad_dir} : undef;
+plugin/helper/cmd/hook.pl:471	on_SessionStart	1	match	-	$	-	-	-	-	-	linear	-	/^(startup|resume|clear)$/		if (defined $d && $src =~ /^(startup|resume|clear)$/) {
+plugin/helper/cmd/hook.pl:479	on_SessionStart	1	match	-	$	-	-	-	-	-	linear	-	/^(startup|resume)$/		if ($src =~ /^(startup|resume)$/) {
+plugin/helper/cmd/hook.pl:484	on_SessionStart	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+//g		$last =~ s/\s+//g if defined $last;
+plugin/helper/cmd/hook.pl:497	on_SessionStart	1	match	-	$	-	-	-	-	-	linear	-	/^(startup|resume|clear)$/		eval { orphans::pass(budget_ms => $orphans::PASS_MS, after => \&_finished_watch) } if $src =~ /^(startup|resume|clear)$/;
+plugin/helper/cmd/hook.pl:512	own_data_name	1	subst	g	-	-	-	-	-	-	linear	-	s/[^A-Za-z0-9_-]/-/g		(my $id = "$b\@$m") =~ s/[^A-Za-z0-9_-]/-/g;
+plugin/helper/cmd/hook.pl:525	own_data_dir	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless defined $pd && $pd =~ m{\A/};
+plugin/helper/cmd/hook.pl:526	own_data_dir	1	subst	-	-	-	-	-	-	-	fancy:lookbehind	-	s{(?<=.)/+\z}}		(my $p = $pd) =~ s{(?<=.)/+\z}{};
+plugin/helper/cmd/hook.pl:531	own_data_dir	1	subst	-	-	-	-	-	-	-	linear	-	s{/[^/]+\z}}		$p =~ s{/[^/]+\z}{};
+plugin/helper/cmd/hook.pl:626	_page_flag	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9]\z/		for my $i (0 .. $#f - 1) { return 0 + $f[ $i + 1 ] if $f[$i] eq '--page' && $f[ $i + 1 ] =~ /\A[1-9]\z/ }
+plugin/helper/cmd/hook.pl:671	_rulings_mark	1	match	-	-	\s	-	-	-	-	linear	-	/\A([0-9]{1,9})\s*\z/		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
+plugin/helper/cmd/hook.pl:709	_mark_ms	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		return $t =~ /\A[0-9]{1,5}\z/ ? 0 + $t : $RULINGS_MARK_MS;
+plugin/helper/cmd/hook.pl:723	_sub_payload	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return defined $a && !ref $a && $a =~ /\S/ ? 1 : 0;
+plugin/helper/cmd/hook.pl:735	_subagent_how	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	m{(?:\A|/)subagents/[^/]+\z} ; m{(?:\A|/)agent-[^/]*\.jsonl\z}		return 'path' if $tp =~ m{(?:\A|/)subagents/[^/]+\z} || $tp =~ m{(?:\A|/)agent-[^/]*\.jsonl\z};
+plugin/helper/cmd/hook.pl:737	_subagent_how	1	match	-	-	-	-	-	-	-	linear	-	/\A([^\n]*)/		my ($first) = $head =~ /\A([^\n]*)/;
+plugin/helper/cmd/hook.pl:738	_subagent_how	1	match	-	-	\s	-	\b	-	-	linear	-	/"isSidechain"\s*:\s*true\b/		return defined $first && $first =~ /"isSidechain"\s*:\s*true\b/ ? 'sidechain' : undef;
+plugin/helper/cmd/hook.pl:853	_prompt_seen	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next unless $line =~ /\S/;
+plugin/helper/cmd/hook.pl:871	_scheck_ms	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		return $t =~ /\A[0-9]{1,5}\z/ ? 0 + $t : $RULINGS_START_CHECK_MS;
+plugin/helper/cmd/hook.pl:883	session_page	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:startup|resume|clear|compact|fork)\z/		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
+plugin/helper/cmd/hook.pl:894	session_page	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:clear|handoff-resume)\z/		return '' unless (ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') =~ /\A(?:clear|handoff-resume)\z/
+plugin/helper/cmd/hook.pl:992	prompt_page	1	match	m	/m	-	-	-	-	-	linear	-	/^done$/m		my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
+plugin/helper/cmd/hook.pl:1048	_notice_again	1	match	mg	/m	-	-	-	-	-	linear	-	/\(([a-z0-9]+-[0-9a-f]{8})\)$/mg		rc::emit('notice_again', [shown => scalar(() = $m =~ /\(([a-z0-9]+-[0-9a-f]{8})\)$/mg)]) if length $m;
+plugin/helper/cmd/hook.pl:1095	_prompt_page_text	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		$s->{offset} = $s->{scanned} = $pend->{offset} if defined $pend->{offset} && $pend->{offset} =~ /\A[0-9]+\z/;
+plugin/helper/cmd/hook.pl:1113	_prompt_page_text	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		select(undef, undef, undef, $cd / 1000) if $cd =~ /\A[0-9]{1,5}\z/;
+plugin/helper/cmd/hook.pl:1329	_index_ms	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		return rulingspages::check_ms($RULINGS_INDEX_MS) if $whole =~ /\A[0-9]{1,5}\z/;
+plugin/helper/cmd/hook.pl:1331	_index_ms	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,5}\z/		$base = $base =~ /\A[0-9]{1,5}\z/ ? 0 + $base : $RULINGS_INDEX_MS;
+plugin/helper/cmd/hook.pl:1346	_summary_text	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return util::text($p->{compact_summary}) if defined $p->{compact_summary} && !ref $p->{compact_summary} && $p->{compact_summary} =~ /\S/;
+plugin/helper/cmd/hook.pl:1360	on_SessionEnd	1	match	-	$	-	-	-	-	-	linear	-	/^(clear|resume|logout|prompt_input_exit|other)$/		my $reason = (defined $p->{reason} && $p->{reason} =~ /^(clear|resume|logout|prompt_input_exit|other)$/) ? $p->{reason} : 'other';
+plugin/helper/cmd/hook.pl:1445	_warm_gsd	1	match	-	-	-	-	\d	-	-	linear	\Q$_	/"\Q$_\E":(\d+)/		my %c = map { ($_ => ($raw =~ /"\Q$_\E":(\d+)/)[0]) } qw(dev ino offset);
+plugin/helper/cmd/hook.pl:1446	_warm_gsd	1	match	-	-	\s	-	\d	-	-	linear	-	/"v":(\d+)\}\s*\z/		($c{v}) = $raw =~ /"v":(\d+)\}\s*\z/;
+plugin/helper/cmd/hook.pl:1486	on_StopFailure	1	match	-	$	-	-	-	-	-	linear	-	/^[a-z_]{1,40}$/		my $cls = (defined $e && !ref $e && $e =~ /^[a-z_]{1,40}$/) ? $e : 'other';
+plugin/helper/cmd/hook.pl:1498	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/classifier.{0,40}(unavailable|error|failed|timed? ?out)|(unavailable|error).{0,20}classifier/i		['classifier-unavailable' => qr/classifier.{0,40}(unavailable|error|failed|timed? ?out)|(unavailable|error).{0,20}classifier/i],
+plugin/helper/cmd/hook.pl:1499	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/classifier|auto[- ]mode|policy/i		['classifier-policy'      => qr/classifier|auto[- ]mode|policy/i],
+plugin/helper/cmd/hook.pl:1500	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\buser\b.{0,20}(denied|rejected|declined)|(rejected|declined) by (the )?user/i		['user'                   => qr/\buser\b.{0,20}(denied|rejected|declined)|(rejected|declined) by (the )?user/i],
+plugin/helper/cmd/hook.pl:1501	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\brule\b|deny list|denylist|permissions?\.deny|settings/i		['rule'                   => qr/\brule\b|deny list|denylist|permissions?\.deny|settings/i],
+plugin/helper/cmd/hook.pl:1504	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
+plugin/helper/cmd/hook.pl:1505	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/secret|credential|token|password|\.env\b|api[_ -]?key/i		['secret'      => qr/secret|credential|token|password|\.env\b|api[_ -]?key/i],
+plugin/helper/cmd/hook.pl:1506	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/rout(e|ing)|delegat|model/i		['routing'     => qr/rout(e|ing)|delegat|model/i],
+plugin/helper/cmd/hook.pl:1507	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/write|edit|protected|read-only|readonly/i		['write-guard' => qr/write|edit|protected|read-only|readonly/i],
+plugin/helper/cmd/hook.pl:1508	-	1	qr	i	-	-	-	-	/i	-	linear	-	qr/outside|scope|directory|working dir|path/i		['scope'       => qr/outside|scope|directory|working dir|path/i],
+plugin/helper/cmd/hook.pl:1518	_guard_rules	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		next unless $pair =~ /\S/;    # positions count the entries, as settings::list does
+plugin/helper/cmd/hook.pl:1524	_guard_rules	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*(sleep-poll|routing|secret|write-guard|scope|other)\s*=/		next unless $pair =~ /\A\s*(sleep-poll|routing|secret|write-guard|scope|other)\s*=/;
+plugin/helper/cmd/hook.pl:1528	_guard_rules	1	qr	i	-	-	-	-	/i	-	dynamic	$src	qr/$src/i		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
+plugin/helper/cmd/hook.pl:1544	_guard_class	1	dyn =~	-	?	?	?	?	?	-	dynamic	$r->[1]	$r->[1]		for my $r (@r) { return $r->[0] if $hay =~ $r->[1] }
+plugin/helper/cmd/hook.pl:1555	_turn_kind	1	match	-	-	\S	-	-	-	-	linear	-	/(\S+)/		my $last = defined $ls ? util::parse_iso(($ls =~ /(\S+)/)[0] // '') : undef;
+plugin/helper/cmd/hook.pl:1560	_turn_kind	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		next unless ($r->{ev} // '') =~ $re;
+plugin/helper/cmd/hook.pl:1570	_turn_kind	1	qr	-	$	-	-	-	-	-	linear	-	qr/^heal$/		my $heal = $newest->($classic, qr/^heal$/);
+plugin/helper/cmd/hook.pl:1577	_turn_kind	1	qr	-	$	-	-	-	-	-	linear	-	qr/^resume_receipt$/		my $res = $newest->($classic, qr/^resume_receipt$/);
+plugin/helper/cmd/hook.pl:1580	_turn_kind	1	qr	-	$	-	-	-	-	-	linear	-	qr/^nudge$/		my $nudge = $newest->($mod, qr/^nudge$/);
+plugin/helper/cmd/hook.pl:1594	_pending_post	1	match	-	-	-	-	\d	-	-	linear	-	/\A(?:[0-9a-f]{6}|h[0-9a-f]{5}(?:-\d+)?)\.post\.json\z/		next unless $f =~ /\A(?:[0-9a-f]{6}|h[0-9a-f]{5}(?:-\d+)?)\.post\.json\z/;
+plugin/helper/cmd/hook.pl:1605	_pending_post	1	match	-	-	-	-	-	-	-	linear	-	/^failed/		next unless ($r->{ev} // '') eq 'copy' && ($r->{result} // '') !~ /^failed/;
+plugin/helper/cmd/hook.pl:1611	_pending_post	1	match	-	-	\s	-	-	-	-	linear	-	m{"isSidechain"\s*:\s*true}		next unless index($line, q{compact_boundary}) >= 0 && $line !~ m{"isSidechain"\s*:\s*true};
+plugin/helper/cmd/hook.pl:1664	on_PermissionDenied	1	match	-	$	-	-	-	-	-	linear	-	/^[A-Za-z0-9_.:-]{1,80}$/		my $tool = (defined $p->{tool_name} && !ref $p->{tool_name} && $p->{tool_name} =~ /^[A-Za-z0-9_.:-]{1,80}$/) ? $p->{tool_name} : 'other';
+plugin/helper/cmd/hook.pl:1667	on_PermissionDenied	1	dyn =~	-	?	?	?	?	?	-	dynamic	$r->[1])	$r->[1])		for my $r (@REASON) { if ($reason =~ $r->[1]) { $rc = $r->[0]; last } }
 plugin/helper/cmd/log.pl:27	_check	1	subst	-	-	-	-	-	-	-	linear	-	s/\r?\n+\z//		$line =~ s/\r?\n+\z//;
 plugin/helper/cmd/log.pl:51	_restamp	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{3})?([+-]\d\d:\d\d|Z)\z/		&& $ts =~ /\A(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{3})?([+-]\d\d:\d\d|Z)\z/;
 plugin/helper/cmd/log.pl:58	_restamp	1	subst	-	-	\s	-	-	-	-	linear	\Q$ts	s/("ts"\s*:\s*")\Q$ts\E"/$1$new"/		$bytes =~ s/("ts"\s*:\s*")\Q$ts\E"/$1$new"/;
@@ -691,7 +691,7 @@ plugin/helper/lib/identity.pm:26	_is_claude	1	match	-	$	-	-	-	-	-	linear	-	m{/cl
 plugin/helper/lib/identity.pm:38	_proc_stat	1	match	s	-	\S	-	\d	-	-	linear	-	/^\d+ \((.*)\) (\S) (\d+)(?: \S+){17} (\d+)/s		return unless $raw =~ /^\d+ \((.*)\) (\S) (\d+)(?: \S+){17} (\d+)/s;
 plugin/helper/lib/identity.pm:46	_btime	1	match	m	-	-	-	\d	-	-	linear	-	/^btime (\d+)/m		($BTIME) = $raw =~ /^btime (\d+)/m;
 plugin/helper/lib/identity.pm:53	_proc	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return $ENV{STORE_TEST_PROC_ROOT} if util::test_mode() && defined $ENV{STORE_TEST_PROC_ROOT} && $ENV{STORE_TEST_PROC_ROOT} =~ m{\A/};
-plugin/helper/lib/identity.pm:75	liveness	1	match	-	-	-	-	\d	-	-	linear	-	/\A\d+\z/		return 'gone' unless defined $pid && !ref $pid && $pid =~ /\A\d+\z/ && $pid > 0;
+plugin/helper/lib/identity.pm:75	liveness	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 'gone' unless defined $pid && !ref $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
 plugin/helper/lib/identity.pm:82	win_probe	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		return ('gone') unless defined $pid && !ref $pid && $pid =~ /\A[1-9][0-9]{0,9}\z/;
 plugin/helper/lib/identity.pm:105	win_alt_start	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		return undef unless cyg() && defined $pid && !ref $pid && $pid =~ /\A[1-9][0-9]{0,9}\z/;
 plugin/helper/lib/identity.pm:133	_winpid_to_pid	1	match	-	-	\s	-	\d	-	-	linear	-	/\A\s*(\d+)\s+(\d+)\s*\z/		if ($l =~ /\A\s*(\d+)\s+(\d+)\s*\z/ && $1 == $w) { $m = 0 + $2; last }
@@ -706,33 +706,36 @@ plugin/helper/lib/identity.pm:211	_read_start	1	subst	g	-	\s	-	-	-	-	linear	-	s/
 plugin/helper/lib/identity.pm:220	start_time	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return undef unless defined $pid && $pid =~ /^\d+$/;
 plugin/helper/lib/identity.pm:232	start_time_own	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return undef unless defined $pid && $pid =~ /^\d+$/ && -e (_proc() . "/$pid");
 plugin/helper/lib/identity.pm:266	start_epochs	1	match	-	-	\s	-	\d	-	-	linear	-	/\A\s*(\d+)\s+(\d+|\?)\s*\z/		$t{$1} = ($2 eq '?' ? undef : 0 + $2) if $l =~ /\A\s*(\d+)\s+(\d+|\?)\s*\z/;
-plugin/helper/lib/identity.pm:282	start_epochs	1	subst	g	-	-	-	-	-	-	linear	-	s/  / /g		$s =~ s/  / /g;
-plugin/helper/lib/identity.pm:300	start_epochs	1	subst	g	-	-	-	-	-	-	linear	-	s/  / /g		$s =~ s/  / /g;
-plugin/helper/lib/identity.pm:328	_ps_starts	1	match	-	-	\s,\S	-	\d	-	-	linear	-	/\A\s*(\d+)\s+(\S.*?)\s*\z/		next unless $l =~ /\A\s*(\d+)\s+(\S.*?)\s*\z/;
-plugin/helper/lib/identity.pm:330	_ps_starts	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+/ /g		$s =~ s/\s+/ /g;
-plugin/helper/lib/identity.pm:345	key_live	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d+)-(\d+)\z/		return 0 unless defined $key && $key =~ /\A(\d+)-(\d+)\z/ && $1 > 1;
-plugin/helper/lib/identity.pm:359	lstart_epoch	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return 0 + $l if $l =~ /^\d+$/;
-plugin/helper/lib/identity.pm:361	lstart_epoch	1	match	-	$	-	-	\w,\d	-	-	linear	-	/^\w{3} (\w{3}) +(\d+) (\d\d):(\d\d):(\d\d) (\d{4})$/		return undef unless $l =~ /^\w{3} (\w{3}) +(\d+) (\d\d):(\d\d):(\d\d) (\d{4})$/;
-plugin/helper/lib/identity.pm:372	_fake_proc	1	match	-	$	\s	-	\d	-	-	linear	-	/^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/		return ($2, $3) if $l =~ /^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/ && $1 == $pid;
-plugin/helper/lib/identity.pm:387	_parent_and_comm	1	match	s	$	\s	-	\d	-	-	linear	-	/^\s*(\d+)\s+(.*?)\s*$/s		return unless $r->{exit} == 0 && $r->{out} =~ /^\s*(\d+)\s+(.*?)\s*$/s;
-plugin/helper/lib/identity.pm:396	_exe	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return undef unless defined $pid && $pid =~ /^\d+$/;
-plugin/helper/lib/identity.pm:401	_exe	2	split ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\n/ ; m{^n/}		for my $l (split /\n/, $r->{out} // '') { return substr($l, 1) if $l =~ m{^n/} }
-plugin/helper/lib/identity.pm:410	_never_claude	1	subst	s	-	\s	-	-	-	-	linear	-	s/\s.*//s		(my $b = $comm) =~ s/\s.*//s;
-plugin/helper/lib/identity.pm:412	_never_claude	1	subst	-	-	-	-	-	-	-	linear	-	s/^-//		$b =~ s/^-//;
-plugin/helper/lib/identity.pm:452	_walk	1	match	-	$	-	-	-	-	-	linear	-	/^[1-9][0-9]*$/		my $env = (defined $ENV{CLAUDE_PID} && $ENV{CLAUDE_PID} =~ /^[1-9][0-9]*$/) ? 0 + $ENV{CLAUDE_PID} : 0;
-plugin/helper/lib/identity.pm:495	claude_pid	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/) {
-plugin/helper/lib/identity.pm:502	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		my $first = util::test_mode() && ($ENV{STORE_TEST_PPID} // '') =~ /\A[0-9]+\z/ ? 0 + $ENV{STORE_TEST_PPID} : getppid();
-plugin/helper/lib/identity.pm:508	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A([1-9][0-9]*):([1-9][0-9]*)\z/		$first = 0 + $2 if defined $lp && !ref $lp && $lp =~ /\A([1-9][0-9]*):([1-9][0-9]*)\z/ && $1 == $first;
-plugin/helper/lib/identity.pm:514	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		my $ls = ref $rec eq 'HASH' && defined $rec->{pid} && !ref $rec->{pid} && $rec->{pid} =~ /\A[1-9][0-9]*\z/ && $rec->{pid} == $pid
-plugin/helper/lib/identity.pm:515	claude_pid	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		&& defined $rec->{pid_lstart} && !ref $rec->{pid_lstart} && $rec->{pid_lstart} =~ /\S/ ? $rec->{pid_lstart} : undef;
-plugin/helper/lib/identity.pm:526	_claude_start	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		if (cyg() && defined $ENV{CLAUDE_PID} && $ENV{CLAUDE_PID} =~ /\A[1-9][0-9]*\z/ && $ENV{CLAUDE_PID} == $pid) {
-plugin/helper/lib/identity.pm:551	alive	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return 0 unless defined $pid && $pid =~ /^\d+$/ && $pid > 0;
-plugin/helper/lib/identity.pm:556	alive	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
-plugin/helper/lib/identity.pm:575	alive_own	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return 0 unless defined $pid && $pid =~ /^\d+$/ && $pid > 0;
-plugin/helper/lib/identity.pm:578	alive_own	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
-plugin/helper/lib/identity.pm:591	alive_verified	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return 0 unless defined $pid && $pid =~ /^\d+$/ && $pid > 0;
-plugin/helper/lib/identity.pm:594	alive_verified	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
-plugin/helper/lib/identity.pm:607	launcher_above	2	match ; match	- ; -	$ ; $	- ; -	- ; -	\d ; \d	- ; -	- ; -	linear ; linear	- ; -	/^\d+$/ ; /^\d+$/		return 'not-ancestor' unless defined $pid && $pid =~ /^\d+$/ && defined $launcher && $launcher =~ /^\d+$/;
+plugin/helper/lib/identity.pm:325	_ps_starts	1	match	-	-	\s,\S	-	\d	-	-	linear	-	/\A\s*(\d+)\s+(\S.*?)\s*\z/		next unless $l =~ /\A\s*(\d+)\s+(\S.*?)\s*\z/;
+plugin/helper/lib/identity.pm:327	_ps_starts	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+/ /g		$s =~ s/\s+/ /g;
+plugin/helper/lib/identity.pm:344	key_live	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d+)-(\d+)\z/		return 0 unless defined $key && $key =~ /\A(\d+)-(\d+)\z/ && $1 > 1;
+plugin/helper/lib/identity.pm:369	lstart_epoch	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return 0 + $l if $l =~ /^\d+$/;
+plugin/helper/lib/identity.pm:371	lstart_epoch	1	match	-	$	-	-	\w,\d	-	-	linear	-	/^\w{3} (\w{3}) +(\d+) (\d\d):(\d\d):(\d\d) (\d{4})$/		return undef unless $l =~ /^\w{3} (\w{3}) +(\d+) (\d\d):(\d\d):(\d\d) (\d{4})$/;
+plugin/helper/lib/identity.pm:382	_fake_proc	1	match	-	$	\s	-	\d	-	-	linear	-	/^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/		return ($2, $3) if $l =~ /^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/ && $1 == $pid;
+plugin/helper/lib/identity.pm:397	_parent_and_comm	1	match	s	$	\s	-	\d	-	-	linear	-	/^\s*(\d+)\s+(.*?)\s*$/s		return unless $r->{exit} == 0 && $r->{out} =~ /^\s*(\d+)\s+(.*?)\s*$/s;
+plugin/helper/lib/identity.pm:406	_exe	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return undef unless defined $pid && $pid =~ /^\d+$/;
+plugin/helper/lib/identity.pm:411	_exe	2	split ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\n/ ; m{^n/}		for my $l (split /\n/, $r->{out} // '') { return substr($l, 1) if $l =~ m{^n/} }
+plugin/helper/lib/identity.pm:420	_never_claude	1	subst	s	-	\s	-	-	-	-	linear	-	s/\s.*//s		(my $b = $comm) =~ s/\s.*//s;
+plugin/helper/lib/identity.pm:422	_never_claude	1	subst	-	-	-	-	-	-	-	linear	-	s/^-//		$b =~ s/^-//;
+plugin/helper/lib/identity.pm:462	_walk	1	match	-	$	-	-	-	-	-	linear	-	/^[1-9][0-9]*$/		my $env = (defined $ENV{CLAUDE_PID} && $ENV{CLAUDE_PID} =~ /^[1-9][0-9]*$/) ? 0 + $ENV{CLAUDE_PID} : 0;
+plugin/helper/lib/identity.pm:505	claude_pid	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/) {
+plugin/helper/lib/identity.pm:512	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		my $first = util::test_mode() && ($ENV{STORE_TEST_PPID} // '') =~ /\A[0-9]+\z/ ? 0 + $ENV{STORE_TEST_PPID} : getppid();
+plugin/helper/lib/identity.pm:518	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A([1-9][0-9]*):([1-9][0-9]*)\z/		$first = 0 + $2 if defined $lp && !ref $lp && $lp =~ /\A([1-9][0-9]*):([1-9][0-9]*)\z/ && $1 == $first;
+plugin/helper/lib/identity.pm:524	claude_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		my $ls = ref $rec eq 'HASH' && defined $rec->{pid} && !ref $rec->{pid} && $rec->{pid} =~ /\A[1-9][0-9]*\z/ && $rec->{pid} == $pid
+plugin/helper/lib/identity.pm:525	claude_pid	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		&& defined $rec->{pid_lstart} && !ref $rec->{pid_lstart} && $rec->{pid_lstart} =~ /\S/ ? $rec->{pid_lstart} : undef;
+plugin/helper/lib/identity.pm:536	_claude_start	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		if (cyg() && defined $ENV{CLAUDE_PID} && $ENV{CLAUDE_PID} =~ /\A[1-9][0-9]*\z/ && $ENV{CLAUDE_PID} == $pid) {
+plugin/helper/lib/identity.pm:561	alive	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
+plugin/helper/lib/identity.pm:566	alive	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
+plugin/helper/lib/identity.pm:585	alive_own	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
+plugin/helper/lib/identity.pm:588	alive_own	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
+plugin/helper/lib/identity.pm:601	alive_verified	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
+plugin/helper/lib/identity.pm:604	alive_verified	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+):(.*)$/		if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
+plugin/helper/lib/identity.pm:617	launcher_above	2	match ; match	- ; -	$ ; $	- ; -	- ; -	\d ; \d	- ; -	- ; -	linear ; linear	- ; -	/^\d+$/ ; /^\d+$/		return 'not-ancestor' unless defined $pid && $pid =~ /^\d+$/ && defined $launcher && $launcher =~ /^\d+$/;
+plugin/helper/lib/identity.pm:652	same_start	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /		my $en = qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /;
+plugin/helper/lib/identity.pm:653	same_start	2	dyn =~ ; dyn =~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$en ; $en	$en ; $en		return $x eq $y ? 1 : 0 if $x =~ $en && $y =~ $en;
+plugin/helper/lib/identity.pm:654	same_start	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/		my $form = qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
+plugin/helper/lib/identity.pm:655	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($x) = $x =~ $form or return 0;
+plugin/helper/lib/identity.pm:656	same_start	1	dyn =~	-	?	?	?	?	?	-	dynamic	$form	$form		($y) = $y =~ $form or return 0;
 plugin/helper/lib/idrange.pm:44	re	1	qr	-	-	-	-	-	-	-	dynamic	$s	qr/$s/		qr/$s/;
 plugin/helper/lib/idrange.pm:55	ids	1	match	-	-	\s	-	-	-	-	dynamic	$kinds,$ell,$en,$cli	/\A\s*([$kinds])-0*([0-9]+)\s*(?:\.\.|$ell|$en|\s(?:to|through)\s$cli)\s*(?:([$kinds])-)?0*([0-9]+)\s*\z/		my ($k, $lo, $k2, $hi) = $text =~ /\A\s*([$kinds])-0*([0-9]+)\s*(?:\.\.|$ell|$en|\s(?:to|through)\s$cli)\s*(?:([$kinds])-)?0*([0-9]+)\s*\z/
 plugin/helper/lib/idrange.pm:73	expand	1	match	g	-	-	-	-	-	-	dynamic	$r	/$r/g		while ($s =~ /$r/g) {
@@ -849,34 +852,34 @@ plugin/helper/lib/ledger.pm:453	_insert	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my
 plugin/helper/lib/ledger.pm:456	_insert	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?|\s+\z//g		(my $v = $lines->[ $body[0] ]) =~ s/\A\s*(?:[-*]\s+)?|\s+\z//g;
 plugin/helper/lib/ledger.pm:457	_insert	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		if (grep { $v =~ $_ } @{ $o->{none_res} || [] }) {
 plugin/helper/lib/ledger.pm:467	_insert	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my @b = grep { $lines->[$_] =~ /\S/ } $start + 1 .. $end - 1;
-plugin/helper/lib/lock.pm:57	_text	1	subst	s	-	-	-	-	-	-	fancy:possessive	-	s/((?:[^\\]++|\\u[0-9A-Fa-f]{4}|\\[^u])*+).*\z/$1/s		$s =~ s/((?:[^\\]++|\\u[0-9A-Fa-f]{4}|\\[^u])*+).*\z/$1/s;
-plugin/helper/lib/lock.pm:69	_cut_native	1	qr	s	-	-	-	-	-	-	fancy:possessive	-	qr/"((?:[^"\\]++|\\.)*+)("|\\?\z)/s		my $str = qr/"((?:[^"\\]++|\\.)*+)("|\\?\z)/s;
-plugin/helper/lib/lock.pm:70	_cut_native	1	match	-	-	-	-	-	-	-	linear	-	/\A\{/		my $ours = $raw =~ /\A\{/ ? 1 : 0;
-plugin/helper/lib/lock.pm:71	_cut_native	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s*\{/gc		$raw =~ /\G\s*\{/gc or return 0;
-plugin/helper/lib/lock.pm:73	_cut_native	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s+/gc		$ours = 0 if $raw =~ /\G\s+/gc;
-plugin/helper/lib/lock.pm:74	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G\z/gc		return !$ours if $raw =~ /\G\z/gc;
-plugin/helper/lib/lock.pm:75	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	dynamic+fancy:\G	$str	/\G$str/gc		$raw =~ /\G$str/gc or return 0;    # no object: nobody's record
-plugin/helper/lib/lock.pm:81	_cut_native	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s+/gc		$ours = 0 if $raw =~ /\G\s+/gc;
-plugin/helper/lib/lock.pm:82	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G\z/gc		return $impl || !$ours if $raw =~ /\G\z/gc;
-plugin/helper/lib/lock.pm:83	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G:/gc		$raw =~ /\G:/gc or return 0;
+plugin/helper/lib/lock.pm:60	_text	1	subst	s	-	-	-	-	-	-	fancy:possessive	-	s/((?:[^\\]++|\\u[0-9A-Fa-f]{4}|\\[^u])*+).*\z/$1/s		$s =~ s/((?:[^\\]++|\\u[0-9A-Fa-f]{4}|\\[^u])*+).*\z/$1/s;
+plugin/helper/lib/lock.pm:72	_cut_native	1	qr	s	-	-	-	-	-	-	fancy:possessive	-	qr/"((?:[^"\\]++|\\.)*+)("|\\?\z)/s		my $str = qr/"((?:[^"\\]++|\\.)*+)("|\\?\z)/s;
+plugin/helper/lib/lock.pm:73	_cut_native	1	match	-	-	-	-	-	-	-	linear	-	/\A\{/		my $ours = $raw =~ /\A\{/ ? 1 : 0;
+plugin/helper/lib/lock.pm:74	_cut_native	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s*\{/gc		$raw =~ /\G\s*\{/gc or return 0;
+plugin/helper/lib/lock.pm:76	_cut_native	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s+/gc		$ours = 0 if $raw =~ /\G\s+/gc;
+plugin/helper/lib/lock.pm:77	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G\z/gc		return !$ours if $raw =~ /\G\z/gc;
+plugin/helper/lib/lock.pm:78	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	dynamic+fancy:\G	$str	/\G$str/gc		$raw =~ /\G$str/gc or return 0;    # no object: nobody's record
 plugin/helper/lib/lock.pm:84	_cut_native	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s+/gc		$ours = 0 if $raw =~ /\G\s+/gc;
 plugin/helper/lib/lock.pm:85	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G\z/gc		return $impl || !$ours if $raw =~ /\G\z/gc;
-plugin/helper/lib/lock.pm:86	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	dynamic+fancy:\G	$str	/\G$str/gc		if ($raw =~ /\G$str/gc) {
-plugin/helper/lib/lock.pm:88	_cut_native	1	match	-	-	-	-	-	-	-	linear	-	/\Anative-win/		return $v =~ /\Anative-win/ || (!$all && index('native-win', $v) == 0) if $impl;
-plugin/helper/lib/lock.pm:93	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G[\[{]/gc		elsif ($raw =~ /\G[\[{]/gc) { return 1 }    # ours holds no list or object
-plugin/helper/lib/lock.pm:95	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G([-+.0-9A-Za-z]+)/gc		$raw =~ /\G([-+.0-9A-Za-z]+)/gc or return 0;
-plugin/helper/lib/lock.pm:96	_cut_native	1	match	-	-	-	-	-	-	-	linear	-	/[^0-9]/		$ours = 0 if $key eq 'pid' && $1 =~ /[^0-9]/;    # null, false: ours is always a number
-plugin/helper/lib/lock.pm:98	_cut_native	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s+/gc		$ours = 0 if $raw =~ /\G\s+/gc;
-plugin/helper/lib/lock.pm:99	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G\z/gc		return !$ours if $raw =~ /\G\z/gc;
-plugin/helper/lib/lock.pm:100	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G,/gc		$raw =~ /\G,/gc or return 0;
-plugin/helper/lib/lock.pm:108	_fields	1	qr	s	-	-	-	-	-	-	fancy:possessive	-	qr/"((?:[^"\\]++|\\.)*+)"/s		my $str = qr/"((?:[^"\\]++|\\.)*+)"/s;
-plugin/helper/lib/lock.pm:109	_fields	1	qr	s	-	-	-	-	-	-	fancy:possessive,recursion	-	qr/([\[{](?:[^\[\]{}"]++|"(?:[^"\\]++|\\.)*+"|(?-1))*+[\]}])/s		my $box = qr/([\[{](?:[^\[\]{}"]++|"(?:[^"\\]++|\\.)*+"|(?-1))*+[\]}])/s;
-plugin/helper/lib/lock.pm:111	_fields	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s*\{/gc		$raw =~ /\G\s*\{/gc or return \%f;
-plugin/helper/lib/lock.pm:112	_fields	1	match	gc	-	\s	\G,/gc	-	-	-	dynamic+fancy:\G	$str,$box	/\G\s*$str\s*:\s*(?:$str\s*(?:,|\z)|([-+.0-9A-Za-z]+)\s*,|$box\s*,)/gc		while ($raw =~ /\G\s*$str\s*:\s*(?:$str\s*(?:,|\z)|([-+.0-9A-Za-z]+)\s*,|$box\s*,)/gc) {
-plugin/helper/lib/lock.pm:127	_parse	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return undef unless $raw =~ /\S/;
-plugin/helper/lib/lock.pm:133	_parse	1	match	-	-	-	-	-	-	-	linear	-	/\Anative-win/		return { rec => $j, native => ($j->{impl} // '') =~ /\Anative-win/ ? 1 : 0 };
-plugin/helper/lib/lock.pm:150	_judge	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return ('stale', defined $pid && $pid =~ /\A[0-9]+\z/ && (kill(0, $pid) || $!{EPERM}) ? 'start-time' : 'dead');
-plugin/helper/lib/lock.pm:181	blocker	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,10}\z/		$pid = undef unless defined $pid && $pid =~ /\A[0-9]{1,10}\z/;
+plugin/helper/lib/lock.pm:86	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G:/gc		$raw =~ /\G:/gc or return 0;
+plugin/helper/lib/lock.pm:87	_cut_native	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s+/gc		$ours = 0 if $raw =~ /\G\s+/gc;
+plugin/helper/lib/lock.pm:88	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G\z/gc		return $impl || !$ours if $raw =~ /\G\z/gc;
+plugin/helper/lib/lock.pm:89	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	dynamic+fancy:\G	$str	/\G$str/gc		if ($raw =~ /\G$str/gc) {
+plugin/helper/lib/lock.pm:91	_cut_native	1	match	-	-	-	-	-	-	-	linear	-	/\Anative-win/		return $v =~ /\Anative-win/ || (!$all && index('native-win', $v) == 0) if $impl;
+plugin/helper/lib/lock.pm:96	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G[\[{]/gc		elsif ($raw =~ /\G[\[{]/gc) { return 1 }    # ours holds no list or object
+plugin/helper/lib/lock.pm:98	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G([-+.0-9A-Za-z]+)/gc		$raw =~ /\G([-+.0-9A-Za-z]+)/gc or return 0;
+plugin/helper/lib/lock.pm:99	_cut_native	1	match	-	-	-	-	-	-	-	linear	-	/[^0-9]/		$ours = 0 if $key eq 'pid' && $1 =~ /[^0-9]/;    # null, false: ours is always a number
+plugin/helper/lib/lock.pm:101	_cut_native	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s+/gc		$ours = 0 if $raw =~ /\G\s+/gc;
+plugin/helper/lib/lock.pm:102	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G\z/gc		return !$ours if $raw =~ /\G\z/gc;
+plugin/helper/lib/lock.pm:103	_cut_native	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G,/gc		$raw =~ /\G,/gc or return 0;
+plugin/helper/lib/lock.pm:111	_fields	1	qr	s	-	-	-	-	-	-	fancy:possessive	-	qr/"((?:[^"\\]++|\\.)*+)"/s		my $str = qr/"((?:[^"\\]++|\\.)*+)"/s;
+plugin/helper/lib/lock.pm:112	_fields	1	qr	s	-	-	-	-	-	-	fancy:possessive,recursion	-	qr/([\[{](?:[^\[\]{}"]++|"(?:[^"\\]++|\\.)*+"|(?-1))*+[\]}])/s		my $box = qr/([\[{](?:[^\[\]{}"]++|"(?:[^"\\]++|\\.)*+"|(?-1))*+[\]}])/s;
+plugin/helper/lib/lock.pm:114	_fields	1	match	gc	-	\s	\G,/gc	-	-	-	fancy:\G	-	/\G\s*\{/gc		$raw =~ /\G\s*\{/gc or return \%f;
+plugin/helper/lib/lock.pm:115	_fields	1	match	gc	-	\s	\G,/gc	-	-	-	dynamic+fancy:\G	$str,$box	/\G\s*$str\s*:\s*(?:$str\s*(?:,|\z)|([-+.0-9A-Za-z]+)\s*,|$box\s*,)/gc		while ($raw =~ /\G\s*$str\s*:\s*(?:$str\s*(?:,|\z)|([-+.0-9A-Za-z]+)\s*,|$box\s*,)/gc) {
+plugin/helper/lib/lock.pm:130	_parse	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return undef unless $raw =~ /\S/;
+plugin/helper/lib/lock.pm:136	_parse	1	match	-	-	-	-	-	-	-	linear	-	/\Anative-win/		return { rec => $j, native => ($j->{impl} // '') =~ /\Anative-win/ ? 1 : 0 };
+plugin/helper/lib/lock.pm:153	_judge	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return ('stale', defined $pid && $pid =~ /\A[0-9]+\z/ && (kill(0, $pid) || $!{EPERM}) ? 'start-time' : 'dead');
+plugin/helper/lib/lock.pm:184	blocker	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]{1,10}\z/		$pid = undef unless defined $pid && $pid =~ /\A[0-9]{1,10}\z/;
 plugin/helper/lib/log.pm:38	append	1	subst	-	-	-	-	-	-	-	linear	-	s/\n+\z//		$line =~ s/\n+\z//;
 plugin/helper/lib/measure.pm:33	shown	1	match	g	-	-	-	-	-	-	fancy:lookbehind,lookahead	-	/(?<![0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})(?::[0-9]{2}(?:\.[0-9]+)?)? ?(Z|[+-][0-9]{2}:?[0-9]{2})(?![0-9])/g		while ($text =~ /(?<![0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})(?::[0-9]{2}(?:\.[0-9]+)?)? ?(Z|[+-][0-9]{2}:?[0-9]{2})(?![0-9])/g) {
 plugin/helper/lib/measure.pm:36	shown	1	tr	d	-	-	-	-	-	-	tr	-	: -> 		$z =~ tr/://d;
@@ -1678,7 +1681,7 @@ plugin/helper/lib/secrets.pm:282	_never	1	match	i	-	-	-	-	/i	-	linear	-	/\.jsonl
 plugin/helper/lib/secrets.pm:283	_never	1	match	-	-	-	-	-	-	-	linear	-	m{/\.claude/projects/}		return 1 if $p =~ m{/\.claude/projects/};
 plugin/helper/lib/secrets.pm:286	_never	1	match	i	$	-	-	-	/i	-	linear	-	/^(environ|env\.(txt|dump|out))$/i		return 1 if util::basename($p) =~ /^(environ|env\.(txt|dump|out))$/i;
 plugin/helper/lib/secrets.pm:300	is_log_or_json	1	match	i	$	-	-	-	/i	-	linear	-	/\.(log|json|jsonl|ndjson|out|output)$/i		return util::basename($path) =~ /\.(log|json|jsonl|ndjson|out|output)$/i ? 1 : 0;
-plugin/helper/lib/sessions.pm:68	_gone	1	match	-	$	-	-	\d	-	-	linear	-	/^\d+$/		return 0 unless defined $pid && !ref $pid && $pid =~ /^\d+$/ && $pid > 0;
+plugin/helper/lib/sessions.pm:68	_gone	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $pid && !ref $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
 plugin/helper/lib/sessions.pm:97	close_gone	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+-\d+)\.ended-([^.]+)\.json$/		my %ended = map { $_->[1] =~ /^(\d+-\d+)\.ended-([^.]+)\.json$/ ? ("$1/$2" => 1) : () } @pf;
 plugin/helper/lib/sessions.pm:104	close_gone	1	match	-	$	-	-	\d	-	-	linear	\Q$sid8	/^((\d+)-\d+)\.live-\Q$sid8\E\.json$/		next unless $f =~ /^((\d+)-\d+)\.live-\Q$sid8\E\.json$/;
 plugin/helper/lib/sessions.pm:186	fork_unknown	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,2}\z/		return 1 if ref $cj eq 'HASH' && defined $cj->{open} && !ref $cj->{open} && $cj->{open} =~ /\A[1-9][0-9]{0,2}\z/;
@@ -2517,8 +2520,8 @@ plugin/helper/lib/skills/ctx.pm:94	placeholder_sid	2	match ; match	- ; -	- ; -	-
 plugin/helper/lib/skills/ctx.pm:95	placeholder_sid	1	match	-	-	-	-	-	-	-	linear	-	/\ACLAUDE_[A-Z0-9_]+\z/		|| $v =~ /\ACLAUDE_[A-Z0-9_]+\z/) ? 1 : 0;
 plugin/helper/lib/skills/ctx.pm:120	records	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d+)-(\d+)\.(live|ended)-([0-9a-z]+)\.json\z/		next unless $f =~ /\A(\d+)-(\d+)\.(live|ended)-([0-9a-z]+)\.json\z/;
 plugin/helper/lib/skills/ctx.pm:132	_norm_ls	2	subst ; subst	g ; g	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	s/\s+/ /g ; s/\A | \z//g		sub _norm_ls { my ($v) = @_; return '' unless defined $v; $v =~ s/\s+/ /g; $v =~ s/\A | \z//g; return $v }
-plugin/helper/lib/skills/ctx.pm:158	liveness	1	match	-	-	-	-	\d	-	-	linear	-	/\A\d+\z/		return 'gone' unless defined $pid && $pid =~ /\A\d+\z/;
-plugin/helper/lib/skills/ctx.pm:174	pid_state	1	match	-	-	-	-	\d	-	-	linear	-	/\A\d+\z/		return 'gone' unless defined $pid && $pid =~ /\A\d+\z/ && $pid > 0;
+plugin/helper/lib/skills/ctx.pm:158	liveness	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 'gone' unless defined $pid && $pid =~ /\A[0-9]+\z/;
+plugin/helper/lib/skills/ctx.pm:174	pid_state	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 'gone' unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
 plugin/helper/lib/skills/evidence_cmd.pm:39	run	1	match	-	-	-	-	-	-	-	linear	-	/\A(copied|redacted)\z/		$used += ($_->{bytes} // 0) for grep { ($_->{status} // '') =~ /\A(copied|redacted)\z/ } @{ skills::stage::evidence_rows($dir) };
 plugin/helper/lib/skills/evidence_cmd.pm:66	run	1	match	-	-	-	-	-	-	-	linear	-	/\A(copied|redacted)\z/		$used += $r->{bytes} // 0 if $r->{status} =~ /\A(copied|redacted)\z/;
 plugin/helper/lib/skills/evidence_cmd.pm:113	run	1	match	-	-	-	-	\d	-	-	linear	-	/\A\d+\z/		if (defined $quota && $quota =~ /\A\d+\z/ && $quota > 0) {
@@ -2555,11 +2558,11 @@ plugin/helper/lib/skills/inventory.pm:62	run	3	match ; match ; match	- ; - ; -	-
 plugin/helper/lib/skills/inventory.pm:64	run	1	match	-	-	\s	-	\d	-	-	linear	-	/\A\|\s*(B-\d+)\s*(?:\x{b7}\s*([^|]*?))?\s*\|([^|]*)\|/		if ($l =~ /\A\|\s*(B-\d+)\s*(?:\x{b7}\s*([^|]*?))?\s*\|([^|]*)\|/) {
 plugin/helper/lib/skills/inventory.pm:66	run	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*([a-z]+)/		my ($kind) = $kindcell =~ /\A\s*([a-z]+)/;
 plugin/helper/lib/skills/inventory.pm:69	run	1	match	-	-	-	-	\b	-	-	linear	-	/\b(auto|ask|never)\b/		my ($class) = $restart =~ /\b(auto|ask|never)\b/;
-plugin/helper/lib/skills/inventory.pm:72	run	1	match	-	-	\s	-	\d	-	-	linear	-	/\ALeftover:\s*(\d+)\s*\x{b7}\s*(\d*)/		if ($l =~ /\ALeftover:\s*(\d+)\s*\x{b7}\s*(\d*)/) {
+plugin/helper/lib/skills/inventory.pm:72	run	1	match	-	-	\s	-	-	-	-	linear	-	/\ALeftover:\s*([0-9]+)\s*\x{b7}\s*([0-9]*)/		if ($l =~ /\ALeftover:\s*([0-9]+)\s*\x{b7}\s*([0-9]*)/) {
 plugin/helper/lib/skills/inventory.pm:77	run	1	match	g	-	\s	-	-	-	-	linear	-	m{(/[^\s`'"|<>()]+)}g		while ($l =~ m{(/[^\s`'"|<>()]+)}g) {
 plugin/helper/lib/skills/inventory.pm:79	run	1	subst	-	-	-	-	-	-	-	linear	-	s/[.,:;]+\z//		$p =~ s/[.,:;]+\z//;
 plugin/helper/lib/skills/inventory.pm:80	run	1	match	-	-	-	-	-	-	-	linear	-	m{\A/(?:clear|exit)\z}		next if $seen{$p}++ || $p =~ m{\A/(?:clear|exit)\z};
-plugin/helper/lib/skills/inventory.pm:104	run	1	match	-	-	-	-	\d	-	-	linear	-	/\A\d+\z/		if (defined $d->{fm}{claude_pid} && $d->{fm}{claude_pid} =~ /\A\d+\z/) {
+plugin/helper/lib/skills/inventory.pm:104	run	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		if (defined $d->{fm}{claude_pid} && $d->{fm}{claude_pid} =~ /\A[0-9]+\z/) {
 plugin/helper/lib/skills/inventory.pm:138	run	1	subst	-	-	-	-	-	-	-	linear	-	s/\.count\z//		(my $item = $f) =~ s/\.count\z//;
 plugin/helper/lib/skills/inventory.pm:162	_listening	1	match	-	-	-	-	\d	-	-	linear	-	/\A\d+\z/		return 'unknown' unless $port =~ /\A\d+\z/ && $port > 0 && $port < 65536;
 plugin/helper/lib/skills/jobs.pm:117	verify	1	match	i	-	-	-	-	/i	-	linear	-	/running|pending/i		elsif (($slot_task->{status} // '') =~ /running|pending/i) { $sig{V3} = ['pass', 'listed running'] }
@@ -3367,12 +3370,12 @@ plugin/helper/lib/watch/hooks.pm:144	copy_text	1	match	m	/m	-	-	-	-	-	linear	-	/
 plugin/helper/lib/watch/hooks.pm:156	previous_summary	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:saved|exists|late)\z/		next unless ($r->{result} // '') =~ /\A(?:saved|exists|late)\z/;
 plugin/helper/lib/watch/hooks.pm:165	previous_summary	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.(?:/|\z)}		if (defined $rel && !ref $rel && $rel !~ m{(?:\A|/)\.\.(?:/|\z)}) {
 plugin/helper/lib/watch/hooks.pm:166	previous_summary	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $path = $rel =~ m{\A/} ? $rel : $ctx->{root} . '/' . $rel;
-plugin/helper/lib/watch/hooks.pm:227	mod_alive_this_turn	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:prompt|continue)\z/		my ($start) = map { $_->{ts} } grep { ($_->{kind} // '') =~ /\A(?:prompt|continue)\z/ && defined $_->{ts} } reverse @$rows;
-plugin/helper/lib/watch/hooks.pm:297	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|manual)\z/		elsif (defined $scope && $scope =~ /\A(?:main|manual)\z/) { $is_main = 1 }
-plugin/helper/lib/watch/hooks.pm:307	post_compact	1	match	-	-	-	-	\b	-	-	linear	-	/\bchecked |\[verified /		my $printed = $body =~ /\bchecked |\[verified / ? printed_stamps($ctx) : [];
-plugin/helper/lib/watch/hooks.pm:331	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|sub|manual)\z/		scope_found             => (defined $scope && $scope =~ /\A(?:main|sub|manual)\z/ ? $scope : undef),
-plugin/helper/lib/watch/hooks.pm:361	_main_headings	1	match	m	-	-	-	-	-	-	linear	\Q$h	/^\Q$h\E/m		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
-plugin/helper/lib/watch/hooks.pm:369	_looks_main	1	match	m	-	-	-	-	-	-	linear	\Q$_	/^\Q$_\E/m		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
+plugin/helper/lib/watch/hooks.pm:228	mod_alive_this_turn	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:prompt|continue)\z/		my ($start) = map { $_->{ts} } grep { ($_->{kind} // '') =~ /\A(?:prompt|continue)\z/ && defined $_->{ts} } reverse @$rows;
+plugin/helper/lib/watch/hooks.pm:298	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|manual)\z/		elsif (defined $scope && $scope =~ /\A(?:main|manual)\z/) { $is_main = 1 }
+plugin/helper/lib/watch/hooks.pm:308	post_compact	1	match	-	-	-	-	\b	-	-	linear	-	/\bchecked |\[verified /		my $printed = $body =~ /\bchecked |\[verified / ? printed_stamps($ctx) : [];
+plugin/helper/lib/watch/hooks.pm:332	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|sub|manual)\z/		scope_found             => (defined $scope && $scope =~ /\A(?:main|sub|manual)\z/ ? $scope : undef),
+plugin/helper/lib/watch/hooks.pm:362	_main_headings	1	match	m	-	-	-	-	-	-	linear	\Q$h	/^\Q$h\E/m		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
+plugin/helper/lib/watch/hooks.pm:370	_looks_main	1	match	m	-	-	-	-	-	-	linear	\Q$_	/^\Q$_\E/m		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
 plugin/helper/lib/watch/hturn.pm:35	records	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9a-f]{8})\.json\z/		next unless $f =~ /\A([0-9a-f]{8})\.json\z/;
 plugin/helper/lib/watch/io.pm:53	parse_iso	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?\z/		return undef unless $s =~ /\A(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?\z/;
 plugin/helper/lib/watch/io.pm:58	parse_iso	1	match	-	-	-	-	\d	-	-	linear	-	/([+-])(\d\d):?(\d\d)/		my ($sign, $hh, $mm) = $z =~ /([+-])(\d\d):?(\d\d)/;

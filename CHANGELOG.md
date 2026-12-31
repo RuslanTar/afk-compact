@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- On a computer whose name has letters outside ASCII, a lock left by a crashed helper is now taken over; it stayed held until you deleted the file.
+- On Linux, two sessions that run under different languages no longer take each other's running process as ended.
+- A lock whose folder is cleaned up at the same moment is now made again instead of failing.
+- On a file system without file locks (`flock`), two helpers that take a lock at the same moment now almost never both get it.
+
 ## [0.1.27] - 2026-12-31
 
 afk-compact 0.1.27 keeps your approval of an ordinary push or merge valid after a compaction, so a session no longer asks for it twice; risky steps still ask again. The reports after a handoff and a resume are shorter, and long sessions with many background tasks no longer wait seconds at the end of a turn. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.

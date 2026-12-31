@@ -110,9 +110,9 @@ pub fn owner(rc: &mut RunCtx) -> Option<Owner> {
         };
         let started = match (j.get("pid_lstart"), &c.lstart) {
             (None | Some(Val::Null), _) | (_, None) => false,
-            (_, Some(l)) => {
-                util::scalar(l).is_some_and(|l| says(&j, "pid_lstart", l.key_form().as_ref()))
-            }
+            (Some(r), Some(l)) => util::scalar(r)
+                .zip(util::scalar(l))
+                .is_some_and(|(r, l)| ident::same_start_text(&start_text(&l), &start_text(&r))),
         };
         if !started || !says(&j, "session_id", &sid) {
             continue;
@@ -124,6 +124,11 @@ pub fn owner(rc: &mut RunCtx) -> Option<Owner> {
         });
     }
     None
+}
+
+/// A start time as text, the same for the same characters.
+fn start_text(p: &PStr) -> String {
+    String::from_utf8_lossy(&p.key_form()).into_owned()
 }
 
 /// A field that is a plain text starting with `/`.

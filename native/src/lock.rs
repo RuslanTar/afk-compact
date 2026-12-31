@@ -304,7 +304,8 @@ fn owner_record_for(owner: &Owner, os: OsKind) -> Val {
         ("actor", Val::Str(PStr::bytes(&owner.actor))),
         ("pid", Val::Num(Num::Iv(i64::from(pid)))),
         ("pid_lstart", lstart),
-        ("host", Val::Str(PStr::bytes(ident::host().as_bytes()))),
+        // characters, as in a decoded record: a name outside ASCII then equals itself
+        ("host", Val::Str(PStr::chars(&ident::host()))),
         ("ts", jsonc::s(&timefmt::iso(timefmt::now(), false))),
     ];
     if os == OsKind::Windows {
@@ -687,7 +688,7 @@ fn judge_pid(r: &Val, me_pid: u32, me_host: &PStr) -> Verdict {
     // our own record: the pid alone does not say so (another host has the same numbers)
     if host.is_some() && pid.as_deref() == Some(me_pid.to_string().as_bytes()) {
         let start = lstart.as_deref().zip(ident::start_time(me_pid));
-        if start.is_none_or(|(rec, now)| rec == now) {
+        if start.is_none_or(|(rec, now)| ident::same_start_text(&now, rec)) {
             return Verdict::Go;
         }
     }
@@ -1057,14 +1058,81 @@ impl Wait {
     }
 }
 
+/// How often `open_made` tries (lock.pm `$OPEN_TRIES`).
+const OPEN_TRIES: u32 = 10;
+
+/// The open of lock.pm `_take`: the lock file open, it and its folder made when they are missing. A prune may
+/// remove the folder again right before the open, which then answers ENOENT (on macOS EINVAL too):
+/// both are done again, OPEN_TRIES times at most, as the same answer may be there to stay.
+fn open_made(path: &[u8], step: &mut impl FnMut(Step)) -> Result<File, LockErr> {
+    let mut n = 1;
+    loop {
+        let (err, again) = match fs::mkdir_p(&fs::dirname(path)) {
+            Err(e) => (e, true),
+            Ok(()) => {
+                step(Step::Open);
+                match open_rw(path) {
+                    Ok(fh) => return Ok(fh),
+                    Err(e) => {
+                        let gone = e.kind() == std::io::ErrorKind::NotFound
+                            || e.kind() == std::io::ErrorKind::InvalidInput;
+                        (Died::at("lock open", path, &e), gone)
+                    }
+                }
+            }
+        };
+        if n >= OPEN_TRIES || !again {
+            return Err(LockErr::Open(err));
+        }
+        n += 1;
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Set: this thread's `take` finds no OS lock, as on a file system without flock.
+    static NO_OS_LOCK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// lock.pm `_flock`: an error that is not a busy lock counts as "no OS lock here" only after it came
+/// LOCK_TRIES times in a row, so that a passing one does not leave a caller with records only beside
+/// others that hold the lock.
+fn try_os_lock(fh: &File) -> Os {
+    const LOCK_TRIES: u32 = 3;
+    #[cfg(test)]
+    if NO_OS_LOCK.get() {
+        return Os::Unsupported;
+    }
+    for _ in 1..LOCK_TRIES {
+        match os_lock(fh, false) {
+            Os::Unsupported => std::thread::sleep(Duration::from_millis(10)),
+            got => return got,
+        }
+    }
+    os_lock(fh, false)
+}
+
+/// How long a caller without the OS lock waits before it reads its record again (lock.pm
+/// `$SETTLE_MS`).
+const SETTLE: Duration = Duration::from_millis(30);
+
+/// lock.pm `_settled`: the file still holds our record SETTLE after it was written. Without the OS
+/// lock two callers can both read a free lock and both write; the later record stands, and the one
+/// it replaced waits for it. Both still go on when the later one stops for longer than that between
+/// its last read and its write.
+fn settled(f: &mut File, line: &[u8], step: &mut impl FnMut(Step)) -> bool {
+    std::thread::sleep(SETTLE);
+    step(Step::Settled);
+    read_raw(f).is_some_and(|now| now == line)
+}
+
 /// lock.pm `_take`: the lock file open and the OS lock had (`have_os` false: none here, records
 /// only). Each try makes the folder and opens the name again: a prune may have removed them, and the
 /// file under the name may be a new one.
 fn take(path: &[u8], wait: &Wait, step: &mut impl FnMut(Step)) -> Result<Taken, LockErr> {
     loop {
-        fs::mkdir_p(&fs::dirname(path)).map_err(LockErr::Open)?;
-        let fh = open_rw(path).map_err(|e| LockErr::Open(Died::at("lock open", path, &e)))?;
-        match os_lock(&fh, false) {
+        let fh = open_made(path, step)?;
+        match try_os_lock(&fh) {
             Os::Locked => return Ok(Taken { fh, have_os: true }),
             Os::Unsupported => return Ok(Taken { fh, have_os: false }),
             Os::Busy => drop(fh),
@@ -1079,6 +1147,8 @@ fn take(path: &[u8], wait: &Wait, step: &mut impl FnMut(Step)) -> Result<Taken, 
 /// Where `with_steps` is in a call: its tests change the lock file there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
+    /// The lock's folder is there; the file is opened next.
+    Open,
     /// Another holds the OS lock of the file that was opened; it is closed, the wait comes next.
     Busy,
     /// The lock file is open and the OS lock had.
@@ -1089,6 +1159,8 @@ enum Step {
     Write,
     /// Our record is written; the name is looked at again next.
     Written,
+    /// Without the OS lock: SETTLE has passed; our record is read again next.
+    Settled,
 }
 
 /// lock::with(path, owner, fn, wait_ms => 5000): runs `f` holding the lock and the owner
@@ -1160,14 +1232,16 @@ fn with_steps<T>(
                 return Err(LockErr::Write(Died::at("lock write", path, &e)));
             }
             step(Step::Written);
+            let ours = lock.have_os || settled(&mut lock.fh, &line, &mut step);
             named = sys::named(&lock.fh, path);
-            if named == Some(true) {
+            if named == Some(true) && ours {
                 if let Verdict::Stale(why) = verdict {
                     on_stale(why);
                 }
                 break;
             }
-            // the name was taken away meanwhile: the next caller locks another file
+            // the name was taken away meanwhile (the next caller locks another file), or another's
+            // record is there
             clear(&mut lock.fh, &line);
         }
         // a live holder without the OS lock, or one that cannot be checked: never broken
@@ -2033,7 +2107,7 @@ mod tests {
     #[test]
     fn verdicts() {
         let me = std::process::id();
-        let host = PStr::bytes(ident::host().as_bytes());
+        let host = PStr::chars(&ident::host());
         let h = ident::host();
         assert_eq!(judge_u(&Rec::Empty, me, &host), Verdict::Go);
         assert_eq!(judge_u(&Rec::Unreadable, me, &host), Verdict::Wait);
@@ -2117,7 +2191,7 @@ mod tests {
     #[test]
     fn w_lock_4_record_rules() {
         let me = std::process::id();
-        let host = PStr::bytes(ident::host().as_bytes());
+        let host = PStr::chars(&ident::host());
         let h = ident::host();
         let ended = ended_pid();
         let ts = timefmt::iso(timefmt::now(), false);
@@ -2275,6 +2349,149 @@ mod tests {
             assert_eq!(same_file(err(n), id("1:2")), None, "{n}");
             assert_eq!(same_file(id("1:2"), err(n)), None, "{n}");
         }
+    }
+
+    /// A name with letters outside ASCII is the same name in our own record: a crashed holder's lock
+    /// is taken over. `me_host` is what `with` takes from the record it writes.
+    #[test]
+    fn a_host_name_outside_ascii_is_this_host() {
+        let me = std::process::id();
+        let ended = ended_pid();
+        for name in ["München", "ホスト", "naïve-ÿ"] {
+            let here = PStr::chars(name);
+            let own = |pid: u32| {
+                let line = jsonc::encode_bytes(&jsonc::map(vec![
+                    ("pid", Val::Num(Num::Iv(i64::from(pid)))),
+                    ("host", Val::Str(here.clone())),
+                ]));
+                parse(Some(&line))
+            };
+            assert_eq!(
+                judge_u(&own(ended), me, &here),
+                Verdict::Stale("dead"),
+                "{name}"
+            );
+            assert_eq!(judge_u(&own(me), me, &here), Verdict::Go, "{name}");
+            assert_eq!(
+                judge_u(&own(ended), me, &PStr::chars("Munchen")),
+                Verdict::Wait,
+                "{name}"
+            );
+        }
+        let Some(Val::Str(h)) = owner_record(&Owner {
+            sid: b"s".to_vec(),
+            actor: b"a".to_vec(),
+        })
+        .get("host")
+        .cloned() else {
+            panic!("no host");
+        };
+        assert_eq!(h, PStr::chars(&ident::host()));
+    }
+
+    /// The lock's folder goes away between its mkdir and the open: both are done again, a few times.
+    #[test]
+    fn a_folder_that_goes_away_before_the_open_is_made_again() {
+        let owner = Owner {
+            sid: b"s".to_vec(),
+            actor: b"a".to_vec(),
+        };
+        for (gone, want) in [(1, true), (9, true), (10, false)] {
+            let d = scratch(&format!("open-again-{gone}"));
+            let dir = d.join("locks");
+            let mut opens = 0;
+            let r = with_steps(
+                &bytes(&dir.join("x.lock")),
+                &owner,
+                0,
+                OsKind::HOST,
+                |s| {
+                    if s == Step::Open {
+                        opens += 1;
+                        if opens <= gone {
+                            std::fs::remove_dir(&dir).unwrap();
+                        }
+                    }
+                },
+                |_| {},
+                || (),
+            );
+            assert_eq!(r.is_ok(), want, "{gone}: {r:?}");
+            assert!(want || matches!(r, Err(LockErr::Open(_))), "{r:?}");
+            assert_eq!(opens, (gone + 1).min(10), "{gone}");
+        }
+    }
+
+    /// Without the OS lock: another caller's record that replaces ours right after it was written
+    /// stands, and ours is not run beside it.
+    #[test]
+    fn without_an_os_lock_a_replaced_record_waits() {
+        struct Off;
+        impl Drop for Off {
+            fn drop(&mut self) {
+                NO_OS_LOCK.set(false);
+            }
+        }
+        let _off = Off;
+        NO_OS_LOCK.set(true);
+        let owner = Owner {
+            sid: b"s".to_vec(),
+            actor: b"a".to_vec(),
+        };
+        let mut other = std::process::Command::new(if cfg!(windows) { "ping" } else { "sleep" })
+            .args(if cfg!(windows) {
+                &["-n", "60", "127.0.0.1"][..]
+            } else {
+                &["60"][..]
+            })
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let theirs = format!(
+            "{{\"host\":{},\"pid\":{},\"impl\":\"{}\"}}\n",
+            String::from_utf8(jsonc::encode_bytes(&Val::Str(PStr::chars(&ident::host())))).unwrap(),
+            other.id(),
+            if cfg!(windows) { NATIVE_WIN } else { "test" }
+        );
+        let p = scratch("no-os-lock").join("x.lock");
+        // when the other's record comes: never, right after our write, at the end of the wait
+        let call = |at: Option<Step>| {
+            let mut times = Vec::new();
+            let mut ran = false;
+            let r = with_steps(
+                &bytes(&p),
+                &owner,
+                100,
+                OsKind::HOST,
+                |s| {
+                    if matches!(s, Step::Written | Step::Settled) {
+                        times.push(Instant::now());
+                    }
+                    if at == Some(s) {
+                        std::fs::write(&p, &theirs).unwrap();
+                    }
+                },
+                |_| {},
+                || ran = true,
+            );
+            assert_eq!(times.len(), 2);
+            assert!(times[1] - times[0] >= SETTLE);
+            (r, ran)
+        };
+        let alone = call(None);
+        let replaced = call(Some(Step::Written));
+        let left = std::fs::read_to_string(&p).unwrap();
+        std::fs::write(&p, "").unwrap();
+        let later = call(Some(Step::Settled));
+        other.kill().unwrap();
+        other.wait().unwrap();
+        assert!(matches!(alone, (Ok(()), true)), "{alone:?}");
+        assert!(
+            matches!(replaced, (Err(LockErr::Timeout), false)),
+            "{replaced:?}"
+        );
+        assert_eq!(left, theirs);
+        assert!(matches!(later, (Err(LockErr::Timeout), false)), "{later:?}");
     }
 
     /// A long text of many keys is read in the time its length asks for (each key looked for among

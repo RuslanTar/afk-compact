@@ -289,7 +289,8 @@ sub _open_mod {
     my $c = rc::claude();
     my $same = sub { my ($x, $y) = @_; return !defined $x || !defined $y || $x eq $y };
     my @r = grep { dispatch::is_mod($_) && $_->{_epoch} >= util::now() - $NATIVE_RECORD_S
-                   && $same->($_->{pid}, $c->{pid}) && $same->($_->{pid_lstart}, $c->{lstart}) } dispatch::all($w, rc::sid());
+                   && $same->($_->{pid}, $c->{pid})
+                   && (!defined $_->{pid_lstart} || !defined $c->{lstart} || identity::same_start($c->{lstart}, $_->{pid_lstart})) } dispatch::all($w, rc::sid());
     return () unless @r;
     require rollup;
     # (a file of its own is named by its time in ms: one from before the oldest record ends none of them)
@@ -340,7 +341,7 @@ sub _mod_last {
     my $c = rc::claude();
     my $w = rc::watch() // return undef;
     return undef unless ref $c eq 'HASH' && defined $c->{pid};
-    my ($last) = grep { dispatch::is_mod($_) && ($_->{pid} // -1) == $c->{pid} && ($_->{pid_lstart} // '') eq ($c->{lstart} // '')
+    my ($last) = grep { dispatch::is_mod($_) && ($_->{pid} // -1) == $c->{pid} && identity::same_start($c->{lstart} // '', $_->{pid_lstart} // '')
                         && !($main && defined $_->{agent_id}) } reverse dispatch::all($w, rc::sid());
     return $last;
 }
