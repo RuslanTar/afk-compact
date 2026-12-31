@@ -11,14 +11,16 @@
 //! `gsd-scan.json` as it stands and both helpers read the file the other one wrote. An undef value is
 //! a null there, a key that is not set is absent.
 //!
-//! Differences from Perl, accepted: a cache that holds a string or a number where gsd.pm keeps an
-//! object ends Perl's scan (`unread`); here such a value reads as an empty one. The ids that a resumed
+//! Differences from Perl, accepted: a cached state of another shape than the one written here (a damaged
+//! file) is never read: the session is `unread`, as it is where Perl's scan dies on it. Where Perl reads
+//! on past such a value, this says less, never more.
+//! The ids that a resumed
 //! session or a too long row closes at once get their order numbers in the order they are kept, where
 //! Perl's hash order gives them at random.
 
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
-use crate::plat::{fs, is_absolute};
+use crate::plat::{OsKind, fs, is_absolute};
 use crate::rx::{Flags, Groups, Hay, Rx};
 use std::collections::BTreeMap;
 
@@ -243,11 +245,43 @@ impl Hash for Val {
             Val::Num(Num::Iv(n)) => Some(*n as f64),
             Val::Num(Num::Uv(n)) => Some(*n as f64),
             Val::Num(Num::Nv(n)) => Some(*n),
-            v => {
-                let t = v.text();
-                Some(String::from_utf8_lossy(&t.b).trim().parse().unwrap_or(0.0))
-            }
+            v => Some(util::number_of(Some(v))),
         }
+    }
+}
+
+/// Perl's die text of a value used as a reference to something it is not.
+fn no_ref(v: &Val, what: &str) -> String {
+    let article = if what == "ARRAY" { "an" } else { "a" };
+    match v {
+        Val::Str(_) | Val::NumStr(_) | Val::Num(_) | Val::Null => {
+            let t = v.text();
+            let more = if util::length(&t) > 32 { "..." } else { "" };
+            let t = util::head(&t, 32);
+            let t = String::from_utf8_lossy(&t.b);
+            format!(
+                "Can't use string (\"{t}\"{more}) as {article} {what} ref while \"strict refs\" in use"
+            )
+        }
+        _ => format!("Not {article} {what} reference"),
+    }
+}
+
+/// `@{ $v || [] }`: a value of another kind ends the call, as under `use strict`.
+pub(crate) fn list_of(v: &Val) -> Result<&[Val], String> {
+    match v {
+        Val::Arr(l) => Ok(l),
+        v if !v.on() => Ok(&[]),
+        v => Err(no_ref(v, "ARRAY")),
+    }
+}
+
+/// `$v->{..}` of a list's entry: undef becomes an empty hash, a value of another kind ends the call.
+pub(crate) fn object(v: &Val) -> Result<&Val, String> {
+    if v.is_hash() || !v.defined() {
+        Ok(v)
+    } else {
+        Err(no_ref(v, "HASH"))
     }
 }
 
@@ -1013,7 +1047,7 @@ fn gsd_root(dir: Option<&PStr>) -> Option<PStr> {
         b: util::posix_form(&dir.b),
         utf8: dir.utf8,
     };
-    if !is_absolute(&dir.b, crate::plat::OsKind::HOST) {
+    if !is_absolute(&dir.b, OsKind::HOST) {
         return None;
     }
     let mut home = PStr::bytes(&fs::home());
@@ -1039,6 +1073,28 @@ fn gsd_root(dir: Option<&PStr>) -> Option<PStr> {
         }
     }
     None
+}
+
+/// The GSD root and the path under its .planning/ of an edited file, both in this platform's form;
+/// None for a file elsewhere. Perl under MSYS has a drive's root as `/c`, here it is `C:`.
+fn planning_file(p: PStr, cwd: Option<PStr>, os: OsKind) -> Option<(PStr, PStr)> {
+    let native = |p: PStr| PStr {
+        b: util::root_form_for(&p.b, os).unwrap_or(p.b),
+        utf8: p.utf8,
+    };
+    let mut p = native(p);
+    if !has!(&p.b, ".planning/") {
+        return None;
+    }
+    if let Some(base) = cwd.filter(|_| !is_absolute(&p.b, os)) {
+        p = cat!(native(base), "/", p);
+    }
+    let split = match os {
+        OsKind::Unix => rx!(r"\A(/.*?)/\.planning/(.+)\z"),
+        OsKind::Windows => rx!(r"\A((?:/|[A-Za-z]:).*?)/\.planning/(.+)\z"),
+    };
+    let m = caps(split, &p)?;
+    Some((m.text(1), m.text(2)))
 }
 
 /// The workstream folder of `name` under the GSD root at or above dir (a trailing dot of prose
@@ -1100,4 +1156,42 @@ pub fn driver_names(setting: &Val) -> Names {
     all.chain(user.iter().map(norm))
         .map(|n| (n.key_form().into_owned(), n))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_planning_file_under_windows_rules() {
+        let f = |p: &str, cwd: &str, os| {
+            let r = planning_file(PStr::ascii(p), Some(PStr::ascii(cwd)), os);
+            let s = |p: PStr| String::from_utf8(p.b).unwrap();
+            r.map(|(root, rel)| (s(root), s(rel)))
+        };
+        let is = |root: &str, rel: &str| Some((root.to_string(), rel.to_string()));
+        let w = |p: &str| f(p, r"C:\work", OsKind::Windows);
+        let handoff = is("C:/work", "HANDOFF.json");
+        assert_eq!(w(r"C:\work\.planning\HANDOFF.json"), handoff);
+        assert_eq!(w("c:/work/.planning/HANDOFF.json"), handoff);
+        assert_eq!(w(".planning/HANDOFF.json"), handoff);
+        assert_eq!(w(r"C:\.planning\STATE.md"), is("C:", "STATE.md"));
+        let deep = w(r"D:\a b\.planning\workstreams\x\STATE.md");
+        assert_eq!(deep, is("D:/a b", "workstreams/x/STATE.md"));
+        // as in Perl, a relative path with backslashes is not read in drive form
+        assert_eq!(w(r".planning\HANDOFF.json"), None);
+        assert_eq!(w(r"C:\work\HANDOFF.json"), None);
+        let u = |p: &str| f(p, "/w", OsKind::Unix);
+        assert_eq!(u("/w/.planning/STATE.md"), is("/w", "STATE.md"));
+        assert_eq!(u(".planning/STATE.md"), is("/w", "STATE.md"));
+        assert_eq!(u(r"C:\work\.planning\HANDOFF.json"), None);
+    }
+
+    #[test]
+    fn a_value_of_the_wrong_kind_dies_as_in_perl() {
+        let long = jsonc::s(&"y".repeat(40));
+        let e = list_of(&long).unwrap_err();
+        assert!(e.contains(&format!("(\"{}\"...)", "y".repeat(32))), "{e}");
+        assert_eq!(object(&int(5)).unwrap_err().find("as a HASH ref"), Some(23));
+    }
 }

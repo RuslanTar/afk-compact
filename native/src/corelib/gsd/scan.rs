@@ -878,8 +878,9 @@ impl Scan {
             return;
         }
         let ts = when(j);
-        let cwd = j.at("cwd").plain().filter(|c| !c.b.is_empty());
-        let cwd = cwd.map_or_else(|| cwd0.clone(), Val::Str);
+        // the value itself: a number stays one in the state
+        let cwd = Some(j.at("cwd")).filter(|c| c.plain().is_some_and(|c| !c.b.is_empty()));
+        let cwd = cwd.unwrap_or(cwd0).clone();
         let message = j.at("message");
         let c = if message.is_hash() {
             message.at("content")
@@ -905,7 +906,12 @@ impl Scan {
         }
         let t = content_text(c);
         let o = Some(j.at("origin")).filter(|o| o.is_hash());
-        let mine = self.st.del("ntfhit").on();
+        let mine = self.st.at("ntfhit").on();
+        // a row shown in the transcript only keeps the mark in the state
+        let shown_only = j.at("isCompactSummary").on() || j.at("isVisibleInTranscriptOnly").on();
+        if j.at("isMeta").on() || !shown_only {
+            self.st.del("ntfhit");
+        }
         let came = |k: &str| o.is_some_and(|o| o.at("kind").is(k));
         if j.at("isMeta").on() {
             // a background agent's hand-back or message, another session's message or notice
@@ -919,7 +925,7 @@ impl Scan {
             }
             return;
         }
-        if j.at("isCompactSummary").on() || j.at("isVisibleInTranscriptOnly").on() {
+        if shown_only {
             return;
         }
         let command = rx!(
@@ -1119,21 +1125,9 @@ impl Scan {
         let Some(p) = p.unwrap_or(input.at("notebook_path")).plain() else {
             return;
         };
-        let native = |p: PStr| PStr {
-            b: util::posix_form(&p.b),
-            utf8: p.utf8,
-        };
-        let mut p = native(p);
-        if !has!(&p.b, ".planning/") {
-            return;
-        }
-        if let Some(base) = cwd.plain().filter(|_| !util::is_abs(&p.b)) {
-            p = cat!(native(base), "/", p);
-        }
-        let Some(m) = caps(rx!(r"\A(/.*?)/\.planning/(.+)\z"), &p) else {
+        let Some((root, rel)) = planning_file(p, cwd.plain(), OsKind::HOST) else {
             return;
         };
-        let (root, rel) = (m.text(1), m.text(2));
         let file = rx!(format!(
             r"\A(?:workstreams/({WS})/)?(?:STATE\.md|ROADMAP\.md|REQUIREMENTS\.md|PROJECT\.md|HANDOFF\.json|\.continue-here[^/]*|phases/.+)\z"
         ));
@@ -1457,8 +1451,8 @@ impl Scan {
         let Some(j) = jsonc::decode(b).ok().filter(Hash::on) else {
             return;
         };
-        if !cwd0.defined() {
-            *cwd0 = string(j.at("cwd").plain());
+        if !cwd0.defined() && j.at("cwd").plain().is_some() {
+            *cwd0 = j.at("cwd").clone();
         }
         self.row(&j, cwd0);
     }
@@ -1548,9 +1542,22 @@ pub enum Status {
     Unread,
 }
 
-/// A file's device and inode as Perl's stat gives them (Windows: `fs::dev_ino`'s parts).
-fn identity(path: &[u8]) -> (Val, Val) {
-    let id = fs::dev_ino(path).unwrap_or_default();
+/// An open file's device and inode as Perl's stat gives them (Windows: `fs::open_id`'s parts): of the
+/// file that is read, whatever its path names by now.
+fn identity(f: &std::fs::File) -> (Val, Val) {
+    #[cfg(unix)]
+    let id = {
+        use std::os::unix::fs::MetadataExt;
+        let m = f.metadata();
+        #[cfg(target_os = "macos")]
+        let dev = |m: &std::fs::Metadata| i64::from(m.dev() as i32);
+        #[cfg(not(target_os = "macos"))]
+        let dev = |m: &std::fs::Metadata| m.dev();
+        m.map(|m| format!("{}:{}", dev(&m), m.ino()))
+            .unwrap_or_default()
+    };
+    #[cfg(windows)]
+    let id = fs::open_id(f).unwrap_or_default();
     let part = |p: &str| match (p.parse::<i64>(), p.parse::<u64>()) {
         (Ok(n), _) => int(n),
         (_, Ok(n)) => Val::Num(Num::Uv(n)),
@@ -1558,6 +1565,52 @@ fn identity(path: &[u8]) -> (Val, Val) {
     };
     let (dev, ino) = id.split_once(':').unwrap_or(("", ""));
     (part(dev), part(ino))
+}
+
+/// Whether a cached state has the shape this module writes: hashes where hashes are kept, plain values
+/// in them. Another one (a damaged file) is not read at all.
+fn sound(st: &Val) -> bool {
+    let plain = |v: &Val| !v.defined() || v.plain().is_some();
+    let flat = |v: &Val| v.is_hash() && v.entries().iter().all(|(_, v)| plain(v));
+    let none_or = |v: &Val, ok: &dyn Fn(&Val) -> bool| !v.defined() || ok(v);
+    let list = |v: &Val, ok: &dyn Fn(&Val) -> bool| match v {
+        Val::Arr(l) => l.iter().all(ok),
+        v => !v.defined(),
+    };
+    let table = |v: &Val, ok: &dyn Fn(&Val) -> bool| {
+        !v.defined() || v.is_hash() && v.entries().iter().all(|(_, v)| ok(v))
+    };
+    let driver = |d: &Val| {
+        let nested = |k: &PStr| ["e", "pause", "step"].iter().any(|n| util::is(k, n));
+        let own = |(k, v): &(PStr, Val)| nested(k) || plain(v);
+        let paused = d.at("mode").is("paused");
+        let known = ["active", "paused", "ended"]
+            .iter()
+            .any(|m| d.at("mode").is(m));
+        d.is_hash()
+            && known
+            && flat(d.at("e"))
+            && d.at("e").at("name").defined()
+            && (flat(d.at("pause")) || !paused && !d.at("pause").defined())
+            && none_or(d.at("step"), &flat)
+            && d.entries().iter().all(own)
+    };
+    none_or(st.at("drv"), &driver)
+        && none_or(st.at("gsd"), &flat)
+        && none_or(st.at("last"), &flat)
+        && list(st.at("ws"), &flat)
+        && list(st.at("roots"), &|v| v.plain().is_some())
+        && ["bg", "bgid", "bgend"]
+            .iter()
+            .all(|k| table(st.at(k), &flat))
+        && ["bgnm", "bgsm", "loops", "sched"]
+            .iter()
+            .all(|k| table(st.at(k), &plain))
+        && [
+            "seq", "wseq", "bgn", "schedn", "look", "wroot", "lastend", "ntfhit",
+        ]
+        .iter()
+        .all(|k| plain(st.at(k)))
 }
 
 /// gsd::scan: reads the transcript from the cached offset (the same file, not shorter, the same bytes
@@ -1573,11 +1626,13 @@ pub fn scan(
     let keys: Vec<PStr> = names.values().cloned().collect();
     let dn = join(";", &keys);
     let mut s = Scan::new(map(Vec::new()), names, brand);
-    let size = std::fs::metadata(fs::path(path)).map(|m| m.len());
-    let (Ok(size), Ok(mut f)) = (size, std::fs::File::open(fs::path(path))) else {
+    let Ok(mut f) = std::fs::File::open(fs::path(path)) else {
         return (s, Status::Unread);
     };
-    let (dev, ino) = identity(path);
+    let Ok(size) = f.metadata().map(|m| m.len()) else {
+        return (s, Status::Unread);
+    };
+    let (dev, ino) = identity(&f);
     let mut off = 0;
     let mut cwd = Val::Null;
     let text = Val::Str(PStr::bytes(path));
@@ -1597,6 +1652,10 @@ pub fn scan(
         && util::eq(&c.at("dn").text(), &dn)
     {
         s.st = c.at("state").clone();
+        // Perl's scan dies on such a state: nothing is said of the session, and the cache stays
+        if !sound(&s.st) {
+            return (s, Status::Unread);
+        }
         off = o as u64;
         cwd = c.at("cwd").clone();
     }
@@ -1643,4 +1702,27 @@ pub fn scan(
         let _ = util::write_atomic(c, &b, 0o600);
     }
     (s, status)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// A file put in the transcript's place while it is read is not taken for the one that was read.
+    #[test]
+    fn the_identity_is_the_open_files() {
+        let d = crate::testkit::fresh_dir("gsd-id").unwrap();
+        let (a, b) = (d.join("a"), d.join("b"));
+        std::fs::write(&a, b"one").unwrap();
+        std::fs::write(&b, b"two").unwrap();
+        let at = |p: &std::path::Path| fs::dev_ino(&fs::os_text(p.as_os_str())).unwrap();
+        let was = at(&a);
+        let f = std::fs::File::open(&a).unwrap();
+        std::fs::rename(&b, &a).unwrap();
+        let (dev, ino) = identity(&f);
+        let id = |v: &Val| String::from_utf8(v.text().b).unwrap();
+        assert_eq!(format!("{}:{}", id(&dev), id(&ino)), was);
+        assert_ne!(was, at(&a));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

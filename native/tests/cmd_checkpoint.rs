@@ -311,3 +311,32 @@ fn a_difference_is_found() {
 fn fresh_name() -> std::path::PathBuf {
     "f".into()
 }
+
+/// An inventory of the wrong shape ends the call before the queue program, the sweep or a write.
+#[test]
+fn odd_inventories_end_as_in_perl() {
+    let w = furnished("ckpt-o");
+    let mut l = Vec::new();
+    for key in ["tasks", "crons"] {
+        for v in world::ODD_LISTS {
+            let mut s = all("odd", &["--measured"]).queue("q-open");
+            s.name = Box::leak(format!("{key}: {v}").into_boxed_str());
+            let slot = format!(r#"{{"seq":9,"ts":"2026-10-26T14:00:00Z","{key}":{v}}}"#);
+            let at = "w/watch/0b5e7a10-1111-4222-8333-444455556666/bg/slot-3.json";
+            s.files.push((at, slot.into_bytes()));
+            l.push(s);
+        }
+    }
+    let out = w.same(&l);
+    let ran = |o: &String| o.contains("queue-state.json") || o.contains("/swept/");
+    assert!(
+        out[0].contains("exit Some(70)") && !ran(&out[0]),
+        "{}",
+        out[0]
+    );
+    assert!(
+        out[13].contains("exit Some(0)") && ran(&out[13]),
+        "{}",
+        out[13]
+    );
+}

@@ -3,7 +3,7 @@
 //! lines, and why the cap cuts them from the end, is told at measure.pm's top.
 
 use super::git::{self, Measure, Status};
-use super::gsd::{self, Ask, Hash, Session, caps, cat, every, hit, join, lit, rx};
+use super::gsd::{self, Ask, Hash, Session, caps, cat, every, hit, join, list_of, lit, object, rx};
 use super::queue::{self, Lane};
 use super::rc::{RunCtx, number};
 use super::{copies, plugver, sidecar, util};
@@ -102,18 +102,18 @@ fn task_line(t: &Val) -> PStr {
     cat!("  ", t.at("id"), " · ", t.at("type"), " · ", t.at("status"))
 }
 
-fn inflight_lines(slot: Option<&Val>) -> Vec<PStr> {
+fn inflight_lines(slot: Option<&Val>) -> Result<Vec<PStr>, String> {
     let Some(slot) = slot else {
-        return vec![PStr::ascii("In flight: not listed (no sidecar yet)")];
+        return Ok(vec![PStr::ascii("In flight: not listed (no sidecar yet)")]);
     };
-    let (tasks, crons) = (slot.at("tasks").items(), slot.at("crons").items());
+    let (tasks, crons) = (list_of(slot.at("tasks"))?, list_of(slot.at("crons"))?);
     let head = format!("In flight (sidecar {}):", slot_time(slot));
     if tasks.is_empty() && crons.is_empty() {
-        return vec![PStr::ascii(&format!("{head} nothing listed"))];
+        return Ok(vec![PStr::ascii(&format!("{head} nothing listed"))]);
     }
     let mut out = vec![PStr::ascii(&head)];
     for t in tasks {
-        let mut l = task_line(t);
+        let mut l = task_line(object(t)?);
         let path = t.at("output_path");
         if path.defined() {
             let there = fs::path(&path.text().b).exists();
@@ -123,7 +123,7 @@ fn inflight_lines(slot: Option<&Val>) -> Vec<PStr> {
         out.push(l);
     }
     out.extend(crons.iter().map(|c| cat!("  ", c, " · cron · scheduled")));
-    out
+    Ok(out)
 }
 
 /// One file of this compaction's evidence.
@@ -298,13 +298,13 @@ fn sweep_rows(sid_dir: &[u8], nonce: &[u8]) -> Option<Vec<Evidence>> {
 
 /// measure::_evidence_rows: of this compaction's checkpoint, else of its sweep; with no nonce, of this
 /// session's newest checkpoint.
-fn evidence_rows(sid_dir: &[u8], nonce: Option<&[u8]>) -> Vec<Evidence> {
+fn evidence_rows(sid_dir: &[u8], nonce: Option<&[u8]>) -> Result<Vec<Evidence>, String> {
     let dir = util::join(&[sid_dir, b"/checkpoint/"]);
     let files = match nonce {
         Some(n) => {
             let file = util::join(&[&dir, n, b".json"]);
             if !fs::path(&file).is_file() {
-                return sweep_rows(sid_dir, n).unwrap_or_default();
+                return Ok(sweep_rows(sid_dir, n).unwrap_or_default());
             }
             vec![file]
         }
@@ -322,10 +322,13 @@ fn evidence_rows(sid_dir: &[u8], nonce: Option<&[u8]>) -> Vec<Evidence> {
             l.into_iter().rev().map(|(_, p)| p).collect()
         }
     };
-    let row = |r: &Val| Evidence {
-        origin: r.at("origin").text(),
-        copy: Some(r.at("copy")).filter(|c| c.defined()).map(Val::text),
-        status: r.at("status").text(),
+    let row = |r: &Val| {
+        let r = object(r)?;
+        Ok(Evidence {
+            origin: r.at("origin").text(),
+            copy: Some(r.at("copy")).filter(|c| c.defined()).map(Val::text),
+            status: r.at("status").text(),
+        })
     };
     for f in files {
         let raw = fs::read_file(&f, None).and_then(|raw| jsonc::decode(&raw).ok());
@@ -336,10 +339,10 @@ fn evidence_rows(sid_dir: &[u8], nonce: Option<&[u8]>) -> Vec<Evidence> {
             } else {
                 j.at("evidence_map")
             };
-            return l.items().iter().map(row).collect();
+            return list_of(l)?.iter().map(row).collect();
         }
     }
-    Vec::new()
+    Ok(Vec::new())
 }
 
 /// What measure::compact is given: results its caller has already, and how to print.
@@ -396,7 +399,12 @@ fn row(rc: &mut RunCtx, text: &PStr, t0: i64, form: Option<&'static str>) {
 }
 
 /// measure::compact: the block.
-pub fn compact(rc: &mut RunCtx, cwd: Option<&[u8]>, nonce: Option<&[u8]>, given: Given) -> PStr {
+pub fn compact(
+    rc: &mut RunCtx,
+    cwd: Option<&[u8]>,
+    nonce: Option<&[u8]>,
+    given: Given,
+) -> Result<PStr, String> {
     let (t0, budget) = Budget::new(given.budget_ms);
     util::trace("measure");
     let sid = rc.sid().unwrap_or(b"").to_vec();
@@ -419,11 +427,12 @@ pub fn compact(rc: &mut RunCtx, cwd: Option<&[u8]>, nonce: Option<&[u8]>, given:
     l.extend(git_lines(&g));
     l.extend(given.approvals);
     let slot = sid_dir.as_deref().and_then(sidecar::newest);
-    l.extend(inflight_lines(slot.as_ref()));
-    let rows = given.evidence.unwrap_or_else(|| {
-        let dir = sid_dir.as_deref();
-        dir.map_or(Vec::new(), |d| evidence_rows(d, nonce))
-    });
+    l.extend(inflight_lines(slot.as_ref())?);
+    let rows = match (given.evidence, sid_dir.as_deref()) {
+        (Some(rows), _) => rows,
+        (None, Some(d)) => evidence_rows(d, nonce)?,
+        (None, None) => Vec::new(),
+    };
     l.extend(evidence_lines(&rows));
     let mut lane = given.lane;
     let cmd = rc.settings.text("queue_cmd");
@@ -442,7 +451,7 @@ pub fn compact(rc: &mut RunCtx, cwd: Option<&[u8]>, nonce: Option<&[u8]>, given:
     if !given.quiet {
         row(rc, &text, t0, None);
     }
-    text
+    Ok(text)
 }
 
 /// measure::cut_cmd: the command a cut note names; None with the rulings setting off.
@@ -457,10 +466,17 @@ fn cut_cmd(rc: &RunCtx, sid: &[u8]) -> Option<PStr> {
     })
 }
 
-/// `/\A(?:running|pending)\z/i`.
-fn runs(t: &&Val) -> bool {
-    let s = t.at("status").text().b.to_ascii_lowercase();
-    s == b"running" || s == b"pending"
+/// A slot's tasks, and those whose status says they run (`/\A(?:running|pending)\z/i`).
+fn running(slot: &Val) -> Result<(usize, Vec<&Val>), String> {
+    let all = list_of(slot.at("tasks"))?;
+    let mut l = Vec::new();
+    for t in all {
+        let s = object(t)?.at("status").text().b.to_ascii_lowercase();
+        if s == b"running" || s == b"pending" {
+            l.push(t);
+        }
+    }
+    Ok((all.len(), l))
 }
 
 const NOT_MEASURED: &str = "Not measured (out of time): ";
@@ -473,7 +489,7 @@ pub fn facts(
     nonce: Option<&[u8]>,
     transcript: Option<&[u8]>,
     budget_ms: Option<i64>,
-) -> PStr {
+) -> Result<PStr, String> {
     let (t0, budget) = Budget::new(budget_ms);
     let sid = rc.sid().unwrap_or(b"").to_vec();
     let mut l: Vec<PStr> = Vec::new();
@@ -488,7 +504,7 @@ pub fn facts(
     }
     let slot = rc.sid_dir().as_deref().and_then(sidecar::newest);
     if let Some(slot) = slot {
-        let running: Vec<&Val> = slot.at("tasks").items().iter().filter(runs).collect();
+        let (_, running) = running(&slot)?;
         if !running.is_empty() {
             let at = slot_time(&slot);
             l.push(cat!("Running when the last turn ended (", at, "):"));
@@ -512,7 +528,7 @@ pub fn facts(
     l.extend(earlier(rc, &sid, nonce));
     let text = join("\n", &l);
     row(rc, &text, t0, Some("facts"));
-    text
+    Ok(text)
 }
 
 /// Where the summaries before this one are.
@@ -549,7 +565,7 @@ fn earlier(rc: &RunCtx, sid: &[u8], nonce: Option<&[u8]>) -> Vec<PStr> {
 }
 
 /// measure::brief: one line of at most 600 bytes for the `[idle-return]` context line.
-pub fn brief(rc: &mut RunCtx, cwd: Option<&[u8]>) -> PStr {
+pub fn brief(rc: &mut RunCtx, cwd: Option<&[u8]>) -> Result<PStr, String> {
     let t0 = timefmt::clock_ms();
     let g = git::measure(&git::Host, cwd, Some(2000));
     let state = match g.status {
@@ -561,15 +577,18 @@ pub fn brief(rc: &mut RunCtx, cwd: Option<&[u8]>) -> PStr {
         _ => git_lines(&g).remove(0),
     };
     let slot = rc.sid_dir().as_deref().and_then(sidecar::newest);
-    let flight = slot.map_or("in flight: not listed".to_string(), |s| {
-        let all = s.at("tasks").items();
-        let run = all.iter().filter(runs).count();
-        format!("in flight: {run} running, {} ended", all.len() - run)
-    });
+    let flight = match &slot {
+        None => "in flight: not listed".to_string(),
+        Some(s) => {
+            let (all, run) = running(s)?;
+            let run = run.len();
+            format!("in flight: {run} running, {} ended", all - run)
+        }
+    };
     let mut line = cat!(state, " · ", flight);
     if line.b.len() > BRIEF_MAX {
         line = cat!("git: branch name too long · ", flight);
     }
     row(rc, &line, t0, Some("brief"));
-    line
+    Ok(line)
 }
