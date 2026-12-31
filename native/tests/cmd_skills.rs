@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::pair::{Case, SID, Seen, Stage, case, same_but};
+use common::pair::{self, Case, SID, Seen, Stage, case, same_but};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -1219,4 +1219,142 @@ fn a_damaged_plugin() {
         case("", &["locate", "--sid", OTHER]).file(format!("{b}/o.md"), &o),
     ];
     check(&spec, &cases);
+}
+
+#[test]
+fn measure_of_a_handoff() {
+    let s = Stage::new("d3-measure");
+    let call = |w: &str, a: &[&str]| case(w, &["measure"]).args(a);
+    let cases = [
+        call(
+            "0 Measured facts (2026-10-21 13:05 +0200)\nhandoff: not found x.md",
+            &["x.md"],
+        ),
+        call("0 Measured facts", &["n\u{e9}/x"]),
+        call("0 Measured facts", &["@D/cwd"]),
+        call("0 Measured facts", &["", "--sid", SID]),
+        call("64 ", &[]),
+        call("64 ", &["a", "b"]),
+        call("64 ", &["a", "--copy", "x"]),
+        call("64 ", &["a", "--all"]),
+        call("0 Measured facts", &["h.md", "--sid", SID])
+            .file("cwd/h.md", "x")
+            .handed(),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn facts_of_a_handoff() {
+    let s = Stage::new("d3-facts");
+    let main = pair::repo().join("native/tests/handoff_facts_ref.pl");
+    std::fs::copy(main, s.plugin.join("helper/main.pl")).unwrap();
+    let (from, first, second) = repo(&s);
+    let b = format!("{ROOT}/shop/PAY-12");
+    let ask = |cwd: &str, own: &str| {
+        let line = format!(
+            "{{\"in\":{{\"handoff\":\"@D/{b}/h.md\",\"sid\":\"{SID}\",\"cwd\":\"@D/{cwd}\",\"own\":\"{own}\"}}}}\n"
+        );
+        case("0 {", &["__test", "handoff_facts", "--root", "@P"]).stdin(line)
+    };
+    let at = "2026-10-21T10:00:00+03:00";
+    let write = |more: &str, body: &str| doc(OTHER, at, more, body);
+    let h = format!("{b}/h.md");
+    let git = |own: &str, text: String| ask("shop", own).tree(&from, "shop").file(&h, text);
+    let commit = |c: &str| write(&format!("git_commit: {c}\n"), "");
+    // a third commit on another line of the repository
+    let side = s.dir.join("made/side");
+    std::fs::create_dir_all(&side).unwrap();
+    let st = Command::new("cp")
+        .arg("-Rp")
+        .arg(from.join(".git"))
+        .arg(&side)
+        .status();
+    assert!(st.unwrap().success());
+    crate::git(&side, &["checkout", "-q", "-f", "-b", "side", &first]);
+    std::fs::write(side.join("z.txt"), "z\n").unwrap();
+    crate::git(&side, &["add", "z.txt"]);
+    crate::git(&side, &["commit", "-q", "-m", "third"]);
+    let third = head(&side);
+    let state = "---\nstatus: executing\nstopped_at: Phase 2\nlast_activity: 2026-10-21\n---\n";
+    let planned = |own: &str, p: &str| {
+        let c = git(own, write(&format!("gsd: {p}\n"), ""));
+        c.file("shop/.planning/STATE.md", state)
+            .file("else/.planning/STATE.md", state)
+    };
+    let quoted = |cmd: &str| {
+        write(
+            "",
+            &format!("- run `ls` and `{cmd}`\n### x\n`git push`\n## Decisions\n`git push`\n"),
+        )
+    };
+    let (hard, _) = secrets();
+    let driver = |sid: &str| doc(sid, at, "", "  > - `Active driver: /gsd-autonomous`");
+    let hop = |sid: &str, commit: &str, prev: &str| {
+        doc(
+            sid,
+            at,
+            &format!("git_commit: {commit}\nprevious_handoff: @D/{b}/{prev}\n"),
+            "",
+        )
+    };
+    let pid = std::process::id().to_string();
+    let ps = Command::new("ps")
+        .args(["-o", "lstart=", "-p", &pid])
+        .env("LC_ALL", "C")
+        .env("TZ", "Europe/Berlin")
+        .output();
+    let started = String::from_utf8(ps.unwrap().stdout).unwrap();
+    let (live, live_text) = record(&pid, OTHER, "live", ",\"worktree\":\"@D/shop\"");
+    let live_text = live_text.replace("Tue Oct 20 14:05:12 2026", started.trim());
+    let cases = [
+        ask("cwd", "0").file(&h, write("", "")),
+        ask("cwd", "0").file(&h, write("worktree: @D/cwd\ngsd: rel/STATE.md\n", "")),
+        git("0", write("", "")),
+        git("0", commit(&first)).holds("(ours 0)"),
+        git(
+            "0",
+            commit(&first).replace("# A", &format!("{} # A", &second[..7])),
+        )
+        .holds("(ours 1)"),
+        git("0", commit(&second)).holds("same as git_commit"),
+        git("0", commit(&second[..9])).holds("same as git_commit"),
+        git("0", commit("abcdef1234")).holds("not found here"),
+        git("0", commit("--help")),
+        ask("shop", "0")
+            .tree(&side, "shop")
+            .file(&h, commit(&second))
+            .holds("diverged from git_commit"),
+        ask("shop", "0")
+            .tree(&side, "shop")
+            .file(&h, commit(&first))
+            .holds("ahead of git_commit"),
+        git("0", hop(OTHER, &first, "p.md")).file(format!("{b}/p.md"), hop(OTHER, &first, "h.md")),
+        git("0", hop(OTHER, &second, "p.md"))
+            .file(format!("{b}/p.md"), hop(PREV, &first, "none.md"))
+            .holds("(foreign 9999aaaa)"),
+        ask("shop", "0")
+            .tree(&side, "shop")
+            .file(&h, hop(OTHER, &third, "p.md").replace(&third, &first))
+            .file(format!("{b}/p.md"), hop(OTHER, &third, "q.md")),
+        planned("0", ".planning/STATE.md").holds("Phase 2"),
+        planned("0", "@D/else/.planning/STATE.md").holds("outside this worktree"),
+        planned("1", "@D/else/.planning/STATE.md").holds("another checkout"),
+        planned("1", "@D/else/.planning/none.md").holds("not a GSD STATE.md path"),
+        planned("1", "../else/.planning/STATE.md").holds("not a GSD STATE.md path"),
+        planned("1", ".planning/workstreams/a-b/STATE.md").holds("missing"),
+        planned("0", "in/.planning/STATE.md")
+            .file("shop/in/.git", "x")
+            .file("shop/in/.planning/STATE.md", state)
+            .holds("outside"),
+        git("0", quoted("git push --force")).holds("needs-ask"),
+        git("0", quoted(hard.trim_start_matches("a\n").trim())).holds("needs-ask secret line"),
+        git("0", driver(OTHER)).holds("transcript not found"),
+        git("0", driver("q")).holds("no session id"),
+        git("0", write("", ""))
+            .file(&live, &live_text)
+            .holds("handoff session live in another process"),
+        git("0", format!("{}\u{e9}", write("worktree: /n\u{e9}\n", ""))),
+    ];
+    check(&s, &cases);
 }

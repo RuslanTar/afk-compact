@@ -118,6 +118,7 @@ pub struct Case {
     /// The native helper hands the call to Perl. Any other case sets STORE_HELPER=perl on the native
     /// side, which refuses a hand-over: Perl never answers for it unseen.
     handed: bool,
+    stdin: Option<Vec<u8>>,
     /// Every file the case made was last changed at [`AGED`].
     aged: bool,
 }
@@ -247,6 +248,11 @@ impl Case {
 
     pub fn warns(mut self) -> Case {
         self.warns = true;
+        self
+    }
+
+    pub fn stdin(mut self, text: impl AsRef<[u8]>) -> Case {
+        self.stdin = Some(text.as_ref().to_vec());
         self
     }
 
@@ -429,7 +435,15 @@ fn command(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Command {
         .env("STORE_TEST_CLAUDE_PID", "4242:Tue Oct 20 14:05:12 2026")
         .env("STORE_PLUGIN_ROOT", &stage.plugin)
         .current_dir(dir.join("cwd"))
-        .stdin(Stdio::null());
+        .stdin(match &c.stdin {
+            None => Stdio::null(),
+            Some(text) => {
+                // a file, so no writer is needed; it is read from its start by each side
+                let p = dir.join("acct/.stdin");
+                std::fs::write(&p, filled(stage, text, dir)).unwrap();
+                std::fs::File::open(&p).unwrap().into()
+            }
+        });
     if side == Side::Native && !c.handed {
         k.env("STORE_HELPER", "perl");
     }
