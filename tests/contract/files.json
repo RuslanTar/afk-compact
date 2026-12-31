@@ -421,11 +421,11 @@
       "process": "helper",
       "src": "plugin/helper/lib/rc.pm:161",
       "anchor": "\"$R{watch}/$sid.classic.jsonl\"",
-      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:275). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
+      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:279). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
       "also": [
-        {"src": "src/launcher.tmpl:272", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
+        {"src": "src/launcher.tmpl:273", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
         {
-          "src": "src/launcher.tmpl:275",
+          "src": "src/launcher.tmpl:279",
           "anchor": "\"pid\":%s,\"plugin_version\":\"%s\",\"cc_version\":null,\"turn_seq\":null,\"event\":\"%s\"}"
         }
       ],
@@ -6654,7 +6654,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/launcher.tmpl:465",
+      "src": "src/launcher.tmpl:469",
       "anchor": "mkdir -p \"$store_rd\""
     },
     {
@@ -6669,7 +6669,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/launcher.tmpl:467",
+      "src": "src/launcher.tmpl:471",
       "anchor": "mv -f \"$store_rf.$$\" \"$store_rf\"",
       "note": "<name> is the plugin root's own folder name (a version, for an installed copy), or `plugin` for one with other characters than A-Z a-z 0-9 . _ + -. Written after a probe of the native file, read by every routed call (tests/launcher/SPEC.md SEL-7); no command removes it"
     },
@@ -6685,7 +6685,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/launcher.tmpl:466",
+      "src": "src/launcher.tmpl:470",
       "anchor": "printf 'store-native/1 %s %s %s"
     },
     {

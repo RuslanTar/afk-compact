@@ -605,6 +605,31 @@ stdin={\"session_id\":\"s1\"}"
     if [ "$RC" = 0 ] && [ -z "$ERR" ] && [ "$OUT" = "$wo" ]; then ok "$id"
     else nok "$id" "rc $RC out [$OUT] err [$ERR], want [$wo]"; fi
   done
+  # TERM to the launcher between the wait that reaped the native hook and the next command: the hook
+  # ran, so it is not run again in Perl (bash 3.2's second wait gives 127). The copy sends the signal
+  # to itself right there.
+  if want crash-hook-term-after-wait; then
+    T=$WORK/taw
+    mkplugin "$T"
+    awk '{ print } !done && $0 == "  store_st=$?" { print "  kill -TERM $$"; done = 1 }' "$LAUNCHER" >"$T/scripts/$NAME-store"
+    stub "$T" stub.sh 'echo "stub $*"'
+    manifest "$T" '* exe stub.sh'
+    # shellcheck disable=SC2046
+    runl "$T" '{}' STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_NATIVE_SUBS=hook $(sut) "$T/scripts/$NAME-store" hook Stop
+    if ! grep -q '^  kill -TERM \$\$$' "$T/scripts/$NAME-store"; then nok crash-hook-term-after-wait "no place for the signal in the launcher"
+    elif [ "$RC" = 0 ] && [ "$OUT" = 'stub hook Stop' ] && [ ! -s "$WORK/err" ]; then ok crash-hook-term-after-wait
+    else nok crash-hook-term-after-wait "rc $RC out [$OUT] err [$ERR], want the native hook's output alone"; fi
+  fi
+  # A Perl hook whose perl is killed leaves stderr empty too (bash reports a killed child).
+  if want crash-hook-perl-killed; then
+    mkdir -p "$WORK/killbin"
+    printf '#!/bin/sh\nkill -KILL $$\n' >"$WORK/killbin/perl"
+    chmod 755 "$WORK/killbin/perl"
+    # shellcheck disable=SC2046
+    runl "$C" '{"session_id":"11111111-2222-4333-8444-555555555555"}' PATH="$WORK/killbin:$BASEPATH" $(sut) "$C/scripts/$NAME-store" hook Stop
+    if [ "$RC" = 0 ] && [ -z "$OUT" ] && [ ! -s "$WORK/err" ]; then ok crash-hook-perl-killed
+    else nok crash-hook-perl-killed "rc $RC out [$OUT] err [$ERR]"; fi
+  fi
   # No perl at all after a failed start: the helper-missing row, exit 0 (only where there is no
   # /usr/bin/perl to find).
   if want crash-hook-exec-no-perl; then
@@ -1634,6 +1659,32 @@ stdin={}"
   fi
 }
 
+# missing-row-*: the row goes to a new file or this user's own regular one, never through a link
+missing_rows() {
+  MR=$WORK/mr
+  mkplugin "$MR"
+  mv "$MR/helper/main.pl" "$MR/helper/main.pl.gone"
+  mkdir "$WORK/row-logs"
+  RF=$WORK/row-logs/11111111-2222-4333-8444-555555555555.classic.jsonl
+  row() {
+    # shellcheck disable=SC2046
+    runl "$MR" '{"session_id":"11111111-2222-4333-8444-555555555555"}' CLAUDE_PLUGIN_OPTION_LOG_DIR="$WORK/row-logs" $(sut) "$MR/scripts/$NAME-store" hook Stop
+  }
+  if want missing-row-link; then
+    echo keep >"$WORK/row-target"
+    ln -s "$WORK/row-target" "$RF"
+    row
+    r1="$RC$OUT$(cat "$WORK/err")$(cat "$WORK/row-target")"
+    mv "$RF" "$WORK/row-link"
+    row
+    row
+    n=$(grep -c helper_runtime_missing "$RF")
+    if [ ! -h "$WORK/row-link" ]; then skip missing-row-link "ln -s makes no link here"
+    elif [ "$r1" = 0keep ] && [ "$n" = 2 ]; then ok missing-row-link
+    else nok missing-row-link "with a link in the row's place: rc, output and its target [$r1], want [0keep]; then $n rows in a new file, want 2"; fi
+  fi
+}
+
 # section <prefix>: run a section when --only is unset, matches its prefix, or starts with it
 section() {
   [ -z "$ONLY" ] || printf '%s\n' "$1" | grep -E -q "$ONLY" || case $ONLY in "$1"*|"^$1"*) true ;; *) false ;; esac
@@ -1647,7 +1698,7 @@ section switch && switches
 section record && records
 section stage && stages
 section link && links
-section missing && missings
+section missing && { missings; missing_rows; }
 section parent && parents
 echo "# passed $PASS, failed $FAILS, skipped $SKIPS"
 [ "$FAILS" = 0 ]

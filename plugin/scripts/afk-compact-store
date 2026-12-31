@@ -192,7 +192,8 @@ store_perl() {
     # fallback too, so its row is written; its sid reads unknown when perl had read stdin. Only
     # a perl that ran main.pl to its END ends 0. Its walk to Claude Code starts at this shell's
     # parent ($main::STORE_LAUNCHER_PARENT, "<this pid>:<parent>"), as when perl took this
-    # shell's place.
+    # shell's place. This shell's own stderr goes too: bash reports a child killed by a signal there.
+    exec 2>/dev/null
     "$perl" -e 'END { $? = 0 } my $main = shift @ARGV; $main::STORE_LAUNCHER = shift @ARGV; $main::STORE_LAUNCHER_PARENT = shift @ARGV; do $main;' \
       "$root/helper/main.pl" "$root/scripts/${self##*/}" "$$:$store_from" "$@" 2>/dev/null
     [ "$?" -eq 0 ] && exit 0
@@ -260,8 +261,11 @@ store_missing() {
     case $watch in /*) ;; *) exit 0 ;; esac
     event=$(printf '%s' "${2-}" | LC_ALL=C tr -cd 'A-Za-z' 2>/dev/null)
     ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null | sed 's/\([0-9][0-9]\)$/:\1/')
+    # a new file, or this user's own regular one: a link there is not followed
+    f=$watch/$sid.classic.jsonl
     umask 077
     store_safe "$watch" && mkdir -p "$watch" 2>/dev/null &&
+      [ ! -h "$f" ] && { [ ! -e "$f" ] || { [ -f "$f" ] && [ -O "$f" ]; }; } 2>/dev/null &&
       printf '{"v":1,"ts":"%s","ev":"helper_runtime_missing","sid":"%s","actor":"unknown","writer":"helper","pid":%s,"plugin_version":"%s","cc_version":null,"turn_seq":null,"event":"%s"}\n' \
         "$ts" "$sid" "$$" "$ver" "$event" >>"$watch/$sid.classic.jsonl" 2>/dev/null
     exit 0
@@ -538,9 +542,11 @@ store_supervise() {
   store_timer=$!
   wait "$store_child"
   store_st=$?
+  # After a signal the wait may have ended before the child: wait again, but read no status (bash
+  # 3.2 gives 127 for a child the first wait reaped), so no 126 or 127 then reruns the hook.
   if [ -n "$store_sig" ]; then
     wait "$store_child"
-    store_st=$?
+    store_st=0
   fi
   kill -TERM "$store_timer" 2>/dev/null
   wait "$store_timer"
