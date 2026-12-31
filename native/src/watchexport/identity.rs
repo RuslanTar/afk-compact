@@ -421,9 +421,9 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_account_by_its_line() {
-        let line = b"rsmith:*:1204:100:Elizabeth Smith,,:/home/rsmith:/bin/sh\n";
+        let line = b"rsmith:*:1204:100:Elizabeth Smith,,:/srv/u/rsmith:/bin/sh\n";
         let own = of_line(line, b"1204").unwrap();
-        let want: [&[u8]; 3] = [b"rsmith", b"/home/rsmith", b"Elizabeth Smith,,"];
+        let want: [&[u8]; 3] = [b"rsmith", b"/srv/u/rsmith", b"Elizabeth Smith,,"];
         assert_eq!(own, want.map(<[u8]>::to_vec));
         for (l, uid) in [
             (&line[..], &b"120"[..]),

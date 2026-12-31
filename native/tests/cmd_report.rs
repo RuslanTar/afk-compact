@@ -1205,7 +1205,7 @@ fn verify_finds_what_is_wrong() {
     let extra = zip(
         &[
             ("manifest.json", m("").as_bytes()),
-            ("notes.txt", b"private text /Users/someone"),
+            ("notes.txt", b"private text /private/someone"),
         ],
         plain,
     );
