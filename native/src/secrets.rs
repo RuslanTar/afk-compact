@@ -356,6 +356,18 @@ pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
     rules_by(spec, Rx::of_spec)
 }
 
+/// spec::deny_names and deny_except alone, which hold in a spec whose secret rules cannot be read:
+/// for [`denied_base`], never for a scan.
+pub fn names_from_spec(spec: &Val) -> Result<Rules, String> {
+    let raw = spec.get("secret_rules").unwrap_or(&Val::Null);
+    let (deny, deny_except) = deny_names(spec, raw, Rx::of_spec)?;
+    Ok(Rules {
+        rules: Vec::new(),
+        deny,
+        deny_except,
+    })
+}
+
 fn rules_by(spec: &Val, make: Make) -> Result<Rules, String> {
     if !matches!(spec, Val::Map(_) | Val::Obj(_)) {
         return Err("spec: not an object".into());
@@ -1145,6 +1157,28 @@ mod tests {
 
     fn rules(list: Vec<Val>) -> Rules {
         rules_by(&map(vec![("secret_rules", Val::Arr(list))]), any).unwrap()
+    }
+
+    /// Past the deadline no text is called clean, and none is redacted by half; a match-heavy text is
+    /// stopped inside a rule.
+    #[test]
+    fn a_deadline_that_has_passed_is_no_answer() {
+        let spec = r#"{"secret_rules":[{"id":"a","class":"HARD","re":"[a]"}]}"#;
+        let rules = rules_from_spec(&jsonc::decode(spec.as_bytes()).unwrap()).unwrap();
+        let (none, text) = (UserSpans::default(), PStr::ascii(&"a".repeat(300)));
+        assert_eq!(scan_by(&rules, &text, &none, Some(0)), Err(Over));
+        assert_eq!(redact_by(&rules, &text, None, &none, Some(0)), Err(Over));
+        let rule = &rules.rules[0];
+        assert_eq!(matches(rule, &text, &Hay::new(&text), Some(0)), Err(Over));
+        let few = PStr::ascii(&"a".repeat(255));
+        let n = matches(rule, &few, &Hay::new(&few), Some(0)).map(|m| m.len());
+        assert_eq!(n, Ok(255));
+        let later = Some(crate::timefmt::clock_ms() + 3_600_000);
+        assert_eq!(
+            scan_by(&rules, &text, &none, later).unwrap()[0].0.count,
+            300
+        );
+        assert_eq!(String::from(Over), OVER_BUDGET);
     }
 
     #[test]

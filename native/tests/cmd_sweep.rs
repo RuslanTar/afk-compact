@@ -1,7 +1,8 @@
 //! Part B's shared functions and `sweep` against their Perl twins. The functions: the same calls go to
 //! `store __test corelib` (src/corelib/testbase.rs) and to plugin/helper/lib (the REF script below)
 //! under one environment, over the same files, and every answer must be the same, a string's kind
-//! (bytes or characters) included.
+//! (bytes or characters) included. `sweep`: whole calls through each helper's main on a test stage (a
+//! plugin copy with the marker), then the exit code, stdout, stderr and every file left with its mode.
 #![cfg(unix)]
 
 mod common;
@@ -336,9 +337,9 @@ const PERSON_TEXTS: &[&str] = &[
     "\\u00ad<system-reminder>",
     "\\u0085<b>",
     "\\u00a0<b>",
-    "\\ud834\\udd73<b>",
-    "\\udb40\\udc41<i>",
-    "\\ud82f\\udca0<i>",
+    "\u{1d173}<b>",
+    "\u{e0041}<i>",
+    "\u{1bca0}<i>",
     "\\u061c\\u06dd\\u070f\\u0890\\u08e2\\u180e<system-reminder>",
     "\u{e9}t\u{e9} <b>",
     "\u{a0}<b>",
@@ -1153,7 +1154,7 @@ fn cited_temp_paths_match_perl() {
         "see /tmp/a/b.txt, and \"/private/tmp/x\" (/var/folders/zz/T/y).",
         "/tmp/ /tmp",
         "x/tmp/a:/tmp/b",
-        "/home/u/tasks/b1.output/home/u/tasks/b2.output",
+        "/scratch/u/tasks/b1.output/scratch/u/tasks/b2.output",
         "/a/tasks/x.output.output)",
         "/a/tasks/.output /b/tasks/a.outputs/tasks/",
         "/a/tasks/x.output,/tmp/z",
@@ -1467,4 +1468,540 @@ fn small_readers_match_perl() {
         "{:?}",
         n.last()
     );
+}
+
+// ------------------------------------------------------------------ the command
+
+const SID: &str = "0b5e7a10-1111-4222-8333-444455556666";
+const NONCE: &str = "abcdef12";
+
+/// Files, links and calls; `@` in a file's text, a link's target, a word or a variable is the world's
+/// folder.
+#[derive(Clone, Default)]
+struct Case {
+    name: &'static str,
+    files: Vec<(String, Vec<u8>)>,
+    links: Vec<(&'static str, &'static str)>,
+    env: Vec<(&'static str, &'static str)>,
+    steps: Vec<Vec<String>>,
+}
+
+/// Exit code, stdout, stderr, then every file: its path, mode and bytes.
+type Ran = (i32, Vec<u8>, Vec<u8>, Vec<(PathBuf, u32, Vec<u8>)>);
+
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let (p, q) = (e.path(), to.join(e.file_name()));
+        if p.is_dir() {
+            copy_tree(&p, &q);
+        } else {
+            std::fs::copy(&p, &q).unwrap();
+        }
+    }
+}
+
+fn walk(d: &Path, out: &mut Vec<(PathBuf, u32, Vec<u8>)>) {
+    use std::os::unix::fs::MetadataExt;
+    let mut l: Vec<PathBuf> = std::fs::read_dir(d)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    l.sort();
+    for p in l {
+        let m = std::fs::symlink_metadata(&p).unwrap();
+        let data = if m.is_file() {
+            unclocked(&std::fs::read(&p).unwrap())
+        } else {
+            Vec::new()
+        };
+        out.push((p.clone(), m.mode() & 0o7777, data));
+        if m.is_dir() {
+            walk(&p, out);
+        }
+    }
+}
+
+/// The row's `"ms":<digits>`, which the clock decides, as `"ms":0`.
+fn unclocked(b: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut rest = b;
+    while let Some(i) = rest.windows(5).position(|w| w == b"\"ms\":") {
+        out.extend_from_slice(&rest[..i + 5]);
+        out.push(b'0');
+        rest = &rest[i + 5..];
+        rest = &rest[rest.iter().take_while(|c| c.is_ascii_digit()).count()..];
+    }
+    [out, rest.to_vec()].concat()
+}
+
+/// A world: `stage` is the plugin; `home`, `w` (the handoff root), `ev` (the disposable root) and `src`
+/// are made anew before each side.
+struct World(Tmp);
+
+impl World {
+    fn new(tag: &str) -> World {
+        let w = World(Tmp::new(tag));
+        copy_tree(&repo().join("plugin"), &w.0.0.join("stage"));
+        for mark in [".store-test-stage", ".test-consent-home"] {
+            put(&w.0.0.join("stage").join(mark), "");
+        }
+        w
+    }
+
+    fn dir(&self) -> &str {
+        self.0.0.to_str().unwrap()
+    }
+
+    fn brand(&self) -> String {
+        let m = std::fs::read_to_string(self.0.0.join("stage/.claude-plugin/plugin.json")).unwrap();
+        let rest = &m[m.find("\"name\"").unwrap() + 6..];
+        rest.split('"').nth(1).unwrap().to_string()
+    }
+
+    /// The settings file with these options.
+    fn settings(&self, options: &str) -> (String, Vec<u8>) {
+        let text = format!(
+            "{{\"pluginConfigs\":{{\"{}@m\":{{\"options\":{options}}}}}}}",
+            self.brand()
+        );
+        ("home/.claude/settings.json".into(), text.into_bytes())
+    }
+
+    fn run(&self, native: bool, c: &Case) -> Vec<Ran> {
+        let d = &self.0.0;
+        let here = |t: &str| t.replace('@', self.dir());
+        for x in ["home", "w", "ev", "src"] {
+            let _ = std::fs::remove_dir_all(d.join(x));
+        }
+        std::fs::create_dir_all(d.join("home")).unwrap();
+        for (p, data) in &c.files {
+            put(&d.join(p), replace_at(data, self.dir().as_bytes()));
+            let f = std::fs::File::options()
+                .write(true)
+                .open(d.join(p))
+                .unwrap();
+            f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_792_000_000))
+                .unwrap();
+        }
+        for (p, to) in &c.links {
+            std::fs::create_dir_all(d.join(p).parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(here(to), d.join(p)).unwrap();
+        }
+        let one = |words: &Vec<String>| {
+            let mut cmd = if native {
+                Command::new(env!("CARGO_BIN_EXE_store"))
+            } else {
+                let mut p = Command::new("perl");
+                p.arg(d.join("stage/helper/main.pl"));
+                p
+            };
+            cmd.args(words.iter().map(|w| here(w)))
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("HOME", d.join("home"))
+                .env("TZ", "Europe/Berlin")
+                .env("STORE_PLUGIN_ROOT", d.join("stage"))
+                .env("STORE_TEST_MODE", "1")
+                .envs(fixed())
+                // no case but the deadline's own depends on how busy the host is
+                .env("STORE_TEST_SWEEP_BUDGET_MS", "3600000")
+                // with STORE_HELPER=perl a hand-over to Perl is refused, so it shows as a difference
+                .envs(native.then_some(("STORE_HELPER", "perl")))
+                .envs(c.env.iter().map(|(k, v)| (k, here(v))))
+                .current_dir(d)
+                .stdin(Stdio::null());
+            let o = cmd.output().unwrap();
+            let mut files = Vec::new();
+            for x in ["home", "w", "ev", "src"] {
+                walk(&d.join(x), &mut files);
+            }
+            (o.status.code().unwrap_or(-1), o.stdout, o.stderr, files)
+        };
+        c.steps.iter().map(one).collect()
+    }
+
+    /// Every case must be the same on both sides; the Perl side's answers.
+    fn same(&self, cases: &[Case]) -> Vec<Vec<Ran>> {
+        let mut bad = Vec::new();
+        let mut out = Vec::new();
+        for c in cases {
+            let (p, n) = (self.run(false, c), self.run(true, c));
+            let first = (0..p.len()).find(|&i| p[i] != n[i]);
+            bad.extend(first.map(|i| format!("{} step {i}: {}", c.name, unlike(&n[i], &p[i]))));
+            out.push(p);
+        }
+        assert!(
+            bad.is_empty(),
+            "{} of {} cases differ\n{}",
+            bad.len(),
+            cases.len(),
+            bad.join("\n")
+        );
+        out
+    }
+}
+
+fn replace_at(data: &[u8], dir: &[u8]) -> Vec<u8> {
+    let parts: Vec<&[u8]> = data.split(|&c| c == b'@').collect();
+    parts.join(dir)
+}
+
+fn unlike(n: &Ran, p: &Ran) -> String {
+    let show = |r: &Ran| format!("{} {}\n    {}", r.0, r.1.escape_ascii(), r.2.escape_ascii());
+    if (n.0, &n.1, &n.2) != (p.0, &p.1, &p.2) {
+        return format!("\n  native {}\n  perl   {}", show(n), show(p));
+    }
+    let only = |a: &Ran, b: &Ran| -> Vec<String> {
+        let new = a.3.iter().filter(|f| !b.3.contains(f));
+        new.take(3)
+            .map(|(p, m, d)| {
+                let d = d.escape_ascii().to_string();
+                format!(
+                    "{} {m:o} {}",
+                    p.display(),
+                    d.chars().take(1500).collect::<String>()
+                )
+            })
+            .collect()
+    };
+    format!("\n  native {:#?}\n  perl   {:#?}", only(n, p), only(p, n))
+}
+
+/// `sweep` for this nonce, and more words.
+fn sweep(nonce: &str, more: &[&str]) -> Vec<String> {
+    let mut a = vec![
+        "sweep",
+        "--sid",
+        SID,
+        "--nonce",
+        nonce,
+        "--root",
+        "@/w",
+        "--disposable-root",
+        "@/ev",
+    ];
+    a.extend(more);
+    a.into_iter().map(String::from).collect()
+}
+
+fn watch(name: &str) -> String {
+    format!("w/.watch/{SID}/{name}")
+}
+
+/// The mod's list of temp paths, one row each.
+fn cited(paths: &[&str]) -> (String, Vec<u8>) {
+    let rows: String = paths
+        .iter()
+        .map(|p| format!("{{\"paths\":[\"{p}\"]}}\n"))
+        .collect();
+    (watch("paths.jsonl"), rows.into_bytes())
+}
+
+/// A key's form that holds no secret in this file.
+fn hard() -> String {
+    format!("AKIA{}", "ABCDEFGHIJKLMNOP")
+}
+
+fn warn() -> String {
+    format!("pass{}=hunter2hunter2", "word")
+}
+
+fn src(name: &str, data: impl AsRef<[u8]>) -> (String, Vec<u8>) {
+    (format!("src/{name}"), data.as_ref().to_vec())
+}
+
+fn everything() -> Case {
+    let many = |n: usize| {
+        (0..n)
+            .map(|i| format!("line {i} \u{e9}\n"))
+            .collect::<String>()
+            .into_bytes()
+    };
+    let mut long = many(200);
+    long.extend_from_slice(format!("raw \u{e9} {}\n\n", hard()).as_bytes());
+    let mut latin = b"\xe9 latin\n".to_vec();
+    latin.extend(many(90));
+    latin.extend_from_slice(b"\xff end");
+    let mut big = many(1000);
+    big.extend_from_slice(format!("{}\n", warn()).as_bytes());
+    big.resize(10 * 1024 * 1024 + 1, b'x');
+    big.extend_from_slice(format!("\n\ntail {}\n", hard()).as_bytes());
+    let transcript = r#"{"type":"user","sessionId":"s","message":{}}"#;
+    let mut late = b"\n \t\r\n".to_vec();
+    late.extend_from_slice(transcript.as_bytes());
+    let files = vec![
+        src("plain.txt", "plain\n"),
+        src("again.txt", "plain\n"),
+        src("sub/plain.txt", "other\n"),
+        src("empty", ""),
+        src("run.log", format!("a {}\nb {}\n", hard(), warn())),
+        src("run.json", format!("{{\"k\":\"{}\"}}", hard())),
+        src("hard.txt", format!("x {} y {}", hard(), warn())),
+        src("warn.txt", format!("\u{e9} {}", warn())),
+        src("warn.bin", [warn().as_bytes(), b"\0\xff"].concat()),
+        src(".env.local", "A=1"),
+        src(".env.example", "A=2"),
+        src("environ", "A=3"),
+        src("env.dump", "A=4"),
+        src("odd name\u{e9}!.txt", "odd"),
+        src("...", "dots"),
+        src("big.txt", big),
+        src("big.bin", vec![0; 10 * 1024 * 1024 + 1]),
+        src("dir/x", ""),
+        src("tasks/shell1.output", long),
+        src("tasks/shell2.output", latin),
+        src("tasks/mon.output", "short\n"),
+        src("tasks/agent.output", "an agent's words"),
+        src("tasks/row.output", transcript),
+        src("tasks/late.output", late),
+        src("tasks/notrow.output", "{\"type\":\"x\"}\n"),
+        src("tasks/open.output", "{\"type\":\"user\",\"sessionId\""),
+        src("tasks/real.jsonl", "{}"),
+        cited(&["@/src/plain.txt", "@/src/again.txt", "@/src/sub/plain.txt", "@/src/empty", "@/src/run.log", "@/src/run.json", "@/src/hard.txt",
+                "@/src/warn.txt", "@/src/warn.bin", "@/src/.env.local", "@/src/.env.example", "@/src/environ", "@/src/env.dump", "@/src/odd name\u{e9}!.txt",
+                "@/src/...", "@/src/big.txt", "@/src/big.bin", "@/src/dir", "@/src/none.txt", "@/src/none\u{e9}/x", "@/src/link.txt", "@/src/secret-link",
+                "@/src/out-link", "/etc/hosts", "/tmp/../etc/hosts", "@/src/../src/plain.txt", "@/src/plain.txt", "relative.txt", "@/src/tasks/shell1.output",
+                "@/src/tasks/shell2.output", "@/src/tasks/mon.output", "@/src/tasks/agent.output", "@/src/tasks/row.output", "@/src/tasks/late.output",
+                "@/src/tasks/notrow.output", "@/src/tasks/open.output", "@/src/tasks/linked.output"]),
+        (watch("bg/slot-1.json"), br#"{"seq":1,"tasks":[{"id":"agent","type":"shell"}]}"#.to_vec()),
+        (watch("bg/slot-2.json"), br#"{"seq":2,"tasks":[{"id":"agent","type":"local_agent"},{"id":"mon","type":"monitor"},{"id":"shell1","type":"shell","output_path":"@/src/tasks/shell1.output"},
+            7,{"output_path":null},{"output_path":"@/src/tasks/gone.output"},{"output_path":"/etc/none"},{"output_path":5}]}"#.to_vec()),
+        (format!("w/{SID}/x"), Vec::new()),
+    ];
+    Case {
+        name: "everything",
+        files,
+        links: vec![
+            ("src/link.txt", "@/src/sub/plain.txt"),
+            ("src/secret-link", "@/src/.env.local"),
+            ("src/out-link", "/etc/hosts"),
+            ("src/tasks/linked.output", "@/src/tasks/real.jsonl"),
+        ],
+        steps: vec![
+            sweep(NONCE, &[]),
+            sweep(NONCE, &[]),
+            sweep("99abcdef", &[]),
+            sweep("12345678", &["--cwd", "@/src"]),
+        ],
+        ..Case::default()
+    }
+}
+
+#[test]
+fn sweep_matches_perl() {
+    let w = World::new("whole");
+    let plain = || src("plain.txt", "plain\n");
+    let one = |name, files: Vec<(String, Vec<u8>)>, steps| Case {
+        name,
+        files,
+        steps,
+        ..Case::default()
+    };
+    let usual = || vec![plain(), cited(&["@/src/plain.txt"])];
+    let with_env = |name, env: &[(&'static str, &'static str)]| Case {
+        env: env.to_vec(),
+        ..one(name, usual(), vec![sweep(NONCE, &[])])
+    };
+    let words = |l: &[&str]| -> Vec<String> { l.iter().map(|x| x.to_string()).collect() };
+    let mut copies = usual();
+    copies.push((
+        format!(
+            "w/{}/general/compact/2026-10-21_10-00-00_0b5e7a10_c1-abcdef.md",
+            w.0.0.file_name().unwrap().to_str().unwrap()
+        ),
+        vec![b'x'; 2 << 20],
+    ));
+    copies.push(cited(&["@/src/plain.txt", "@/src/t.log"]));
+    copies.push(src("t.log", warn()));
+    let transcript = format!(
+        "{{\"text\":\"see @/src/plain.txt, @/src/a.log\\n(@/src/gone) @/src/tasks/b.output)\"}}\n{{\"text\":\"@/src/{}\"}}\n",
+        "none"
+    );
+    let mut odd_rows = usual();
+    odd_rows.push((watch("paths.jsonl"), [&b"{\n[]\nnull\n{\"paths\":{},\"path\":\"@/src/plain.txt\"}\n{\"paths\":[null,3,{},[\"x\"],true,\"\"],\"path\":[]}\n{\"path\":\"@/src/\xe9\"}\n"[..], "{\"path\":\"@/src/\u{e9}\"}".as_bytes()].concat()));
+    let mut rules = usual();
+    rules.extend([
+        src("a.txt", "has zebra here"),
+        src("b.txt", "has lion here"),
+        src("skip.me", "x"),
+        src(".env.example", "x"),
+        src("b.log", "zebra lion"),
+        cited(&[
+            "@/src/a.txt",
+            "@/src/b.txt",
+            "@/src/skip.me",
+            "@/src/.env.example",
+            "@/src/b.log",
+        ]),
+        w.settings(
+            "{\"secret_extra_rules\":\"HARD:zebra;WARN:lion;NAME:*.me;NAME:.env.*;HARD:(\"}",
+        ),
+    ]);
+    let mut claimed = usual();
+    claimed.push((watch("swept/abcdef"), b"x".to_vec()));
+    let mut index_dir = usual();
+    index_dir.push(("w/.watch/evidence-index.tsv/x".into(), Vec::new()));
+    let mut manifest_dir = usual();
+    manifest_dir.push((
+        "ev/2026-10-21/2026-10-21_13-05-12_0b5e7a10-abcdef-evidence/MANIFEST.tsv/x".into(),
+        Vec::new(),
+    ));
+    let mut dest_file = usual();
+    dest_file.push(("ev/2026-10-21".into(), b"a file".to_vec()));
+    let mut stale_index = usual();
+    let sum = "0".repeat(64);
+    stale_index.push((
+        "w/.watch/evidence-index.tsv".into(),
+        format!("{sum}\t@/src/x\n\nnot a row\n").into_bytes(),
+    ));
+    let mut total = vec![cited(&["@/src/a", "@/src/b", "@/src/c"])];
+    total.extend(["a", "b", "c"].map(|n| src(n, vec![n.as_bytes()[0]; 6 << 20])));
+    let cases = vec![
+        everything(),
+        one("a copy's stem and the quota", copies.clone(), vec![sweep(NONCE, &["--quota-mb", "1"]), sweep("00000000", &["--quota-mb", "0"]), sweep("00000001", &["--quota-mb", "2"])]),
+        one("the transcript", vec![plain(), src("a.log", warn()), src("tasks/b.output", "x"), ("src/t.jsonl".into(), transcript.into_bytes())],
+            vec![sweep(NONCE, &["--transcript", "@/src/t.jsonl"]), sweep("00000000", &["--transcript", "@/none"]), sweep("00000001", &[])]),
+        one("odd rows", odd_rows, vec![sweep(NONCE, &[])]),
+        one("the user's rules", rules, vec![sweep(NONCE, &[])]),
+        one("claimed before", claimed, vec![sweep(NONCE, &[])]),
+        one("the index is a folder", index_dir, vec![sweep(NONCE, &[])]),
+        one("the manifest is a folder", manifest_dir, vec![sweep(NONCE, &[])]),
+        one("the day is a file", dest_file, vec![sweep(NONCE, &[])]),
+        one("an index of other files", stale_index, vec![sweep(NONCE, &[])]),
+        Case { env: vec![("CLAUDE_PLUGIN_OPTION_EVIDENCE_TOTAL_MAX_MB", "12")], ..one("the total", total, vec![sweep(NONCE, &[])]) },
+        with_env("off", &[("CLAUDE_PLUGIN_OPTION_AUTO_EVIDENCE", "false")]),
+        with_env("a temp folder not in ASCII", &[("TMPDIR", "@/src")]),
+        with_env("a config folder over the source", &[("CLAUDE_CONFIG_DIR", "@/src")]),
+        one("nothing cited", vec![cited(&[])], vec![sweep(NONCE, &[])]),
+        one("refusals", usual(), vec![
+            words(&["sweep", "--sid", SID, "--nonce", NONCE, "--root", "@/w", "--disposable-root", "ev"]),
+            words(&["sweep", "--sid", SID, "--nonce", NONCE, "--root", "@/w", "--disposable-root", "@/src/.planning/x"]),
+            words(&["sweep", "--sid", SID, "--nonce", NONCE, "--root", "w", "--log-dir", "x", "--disposable-root", "@/ev"]),
+            words(&["sweep"]),
+            words(&["sweep", "--sid", "a b", "--nonce", NONCE, "--root", "@/w"]),
+            words(&["sweep", "--sid", "unknown", "--nonce", NONCE, "--root", "@/w"]),
+            words(&["sweep", "--sid", SID, "--root", "@/w"]),
+            words(&["sweep", "--sid", SID, "--nonce", "ABCDEF12", "--root", "@/w"]),
+            words(&["sweep", "--sid", SID, "--nonce", "abcdef1", "--root", "@/w"]),
+            words(&["sweep", "--sid", SID, "--nonce", NONCE, "--root", "@/w", "--unknown", "1"]),
+            words(&["sweep", "--sid", SID, "--nonce", NONCE, "--root", "@/w", "--cwd"]),
+        ]),
+        one("roots not in ASCII", vec![plain(), src("n\u{e9}.log", warn()), src("tasks/x\u{e9}.output", "x"),
+              (format!("w/\u{e9}/.watch/{SID}/paths.jsonl"), "{\"paths\":[\"@/src/plain.txt\",\"@/src/n\u{e9}.log\",\"@/src/n\\u00e9.log\",\"@/src/tasks/x\u{e9}.output\"]}".as_bytes().to_vec())],
+            vec![words(&["sweep", "--sid", SID, "--nonce", NONCE, "--root", "@/w/\u{e9}", "--disposable-root", "@/ev/\u{e9}"])]),
+    ];
+    let ran = w.same(&cases);
+    let out = |c: usize, i: usize| String::from_utf8_lossy(&ran[c][i].1).into_owned();
+    let has = |c: usize, i: usize, t: &str| assert!(out(c, i).contains(t), "{t}: {}", out(c, i));
+    for s in [
+        "copied\t",
+        "dup\t",
+        "ref-only\t",
+        "redacted\t",
+        "withheld\t",
+        "missing\t",
+    ] {
+        has(0, 0, s);
+    }
+    assert!(!out(0, 0).contains("/etc/hosts"), "{}", out(0, 0));
+    has(0, 1, "TOTAL copied=0 dup=0");
+    has(0, 2, "dup\t");
+    has(1, 0, "WARN quota ");
+    has(2, 0, "redacted=2");
+    has(15, 0, "REFUSED: ");
+    let kept: Vec<&PathBuf> = ran
+        .iter()
+        .flatten()
+        .flat_map(|r| &r.3)
+        .filter(|(p, _, _)| p.components().any(|c| c.as_os_str() == "ev"))
+        .filter(|(_, _, d)| d.windows(20).any(|x| x == hard().as_bytes()))
+        .map(|(p, _, _)| p)
+        .collect();
+    assert!(kept.is_empty(), "a secret was copied: {kept:?}");
+}
+
+/// The time is up before the first file: every one is only named, in both. The list takes longer to read
+/// than the budget (a busy host only adds to it).
+#[test]
+fn sweep_stops_at_its_deadline() {
+    let w = World::new("late");
+    let rows: Vec<String> = (0..30_000)
+        .map(|i| format!("{{\"paths\":[\"/none/{i}\",\"@/src/plain.txt\"]}}\n"))
+        .collect();
+    let case = Case {
+        name: "late",
+        files: vec![
+            src("plain.txt", "plain\n"),
+            (watch("paths.jsonl"), rows.concat().into_bytes()),
+            (
+                watch("bg/slot-1.json"),
+                br#"{"tasks":[{"output_path":"@/none.output"}]}"#.to_vec(),
+            ),
+        ],
+        env: vec![("STORE_TEST_SWEEP_BUDGET_MS", "1")],
+        steps: vec![sweep(NONCE, &[])],
+        ..Case::default()
+    };
+    // and inside a file: its many hits take longer than the budget, so the file is only named too
+    let dense = b"tok q7Zp4Xk2Lm9Rb3Vt8Nc1Hy6Jw5Gd0Fs+Ea/Ui2Ko7Pl3Mn\n".repeat(200_000);
+    let inside = Case {
+        name: "inside a file",
+        files: vec![
+            src("dense.bin", dense),
+            src("plain.txt", "plain\n"),
+            cited(&["@/src/dense.bin", "@/src/plain.txt"]),
+        ],
+        env: vec![("STORE_TEST_SWEEP_BUDGET_MS", "300")],
+        steps: vec![sweep(NONCE, &[])],
+        ..Case::default()
+    };
+    for r in w.same(&[case, inside]) {
+        let out = String::from_utf8_lossy(&r[0].1).into_owned();
+        assert!(out.contains("referenced_budget=2"), "{out}");
+    }
+}
+
+/// With no spec, or one without secret rules, no file can be called clean: none is copied.
+#[test]
+fn sweep_without_secret_rules_copies_nothing() {
+    let w = World::new("nospec");
+    let files = vec![
+        src("plain.txt", "plain\n"),
+        src("tasks/a.output", "x"),
+        src(".env", "x"),
+        src("big.bin", vec![0; 10 * 1024 * 1024 + 1]),
+        cited(&[
+            "@/src/plain.txt",
+            "@/src/tasks/a.output",
+            "@/src/.env",
+            "@/src/big.bin",
+        ]),
+    ];
+    let spec = w.0.0.join("stage/assets/handoff-spec.json");
+    for left in [
+        None,
+        Some("[]"),
+        Some("{\"deny_names\":[\"^[.]env\"]}"),
+        Some("{\"deny_names\":{\"globs\":[\".env*\"]}}"),
+    ] {
+        std::fs::remove_file(&spec).unwrap_or_default();
+        if let Some(left) = left {
+            put(&spec, left);
+        }
+        let case = Case {
+            name: "no secret rules",
+            files: files.clone(),
+            steps: vec![sweep(NONCE, &[])],
+            ..Case::default()
+        };
+        let ran = w.same(&[case]);
+        let out = String::from_utf8_lossy(&ran[0][0].1).into_owned();
+        assert!(
+            out.starts_with("missing\t") && out.contains("copied=0"),
+            "{out}"
+        );
+    }
 }

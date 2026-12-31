@@ -112,6 +112,8 @@ pub const PORTED: &[&str] = &[
     "corelib",
     "approvals",
     "w_root_check",
+    "detect_tsv",
+    "copy_text",
 ];
 
 const USAGE: &str = "usage: __test ping | __test <builtin> --root DIR";
