@@ -138,6 +138,14 @@ sub run {
             unless $o->{'ledger-full'};
         $row->{ledger_full} = \1;
     }
+    # 0.1.28: the saved copy begin recorded; one that is gone or changed only means that nothing more
+    # than the base is put back.
+    my $ledger_copy;
+    if (defined $ledger_base && ref $s->{ledger_copy} eq 'HASH' && defined $s->{ledger_copy}{path} && -f $s->{ledger_copy}{path}
+        && (skills::util::sha256_file($s->{ledger_copy}{path}) // '') eq ($s->{ledger_copy}{sha256} // '')) {
+        my $cd = skills::store::read_doc($s->{ledger_copy}{path});
+        $ledger_copy = $cd->{body} if $cd;
+    }
     my $times = skills::stage::printed_times($dir, $s);
     my $floor = [ skills::approvals::quote_floor($ctx, $s->{session_id}) ];
     my $lint = sub {
@@ -150,7 +158,7 @@ sub run {
             brand => $ctx->{brand}, acuity_floor => ($row->{acuity_floor} eq '-' ? undef : $row->{acuity_floor}),
             queue_mode => $s->{queue_mode}, approval_chain => \@achain, transcript => $transcript, session_id => $s->{session_id},
             quote_floor => $floor, carried_as => $carried_as,
-            approval_context_only => (defined $ht ? 1 : 0), ledger_base => $ledger_base,
+            approval_context_only => (defined $ht ? 1 : 0), ledger_base => $ledger_base, ledger_copy => $ledger_copy,
             export_fn => ($repo ? sub { skills::export::body($_[0], $m, $xplan) } : undef),
         }) };
         if (!$r) { my $e = $@; _refuse($ctx, $row, $e =~ s/\s+\z//r) if $e =~ /\Aspec-missing /; die $e }
@@ -231,6 +239,7 @@ sub run {
     # 0.1.5: counts only, on a refused row too.
     my $lg = $res->{ledger} || {};
     my %ln = (carried => scalar(@{ $lg->{ids} || [] }), changed => scalar(@{ $lg->{changed} || [] }), reused => scalar(@{ $lg->{reused} || [] }));
+    $ln{copied} = scalar(@{ $lg->{copied} }) if @{ $lg->{copied} || [] };
     $row->{ledger} = \%ln if grep { $_ } values %ln;
     # counts and outward class ids only, never a quote, action or target.
     my $ap = $res->{approvals} || {};

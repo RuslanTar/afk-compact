@@ -1,0 +1,165 @@
+{
+ "id": "LG-26 (0.1.28: the summary copy is gone, or holds a secret)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "a recorded copy that is gone at publish adds nothing and refuses nothing; a secret in a line that would be added blocks, named by its id",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feature/LAB-7-retry",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo",
+     "var": "HEAD0"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- X-1: rejected exponential backoff — because the gateway times out at 10 s\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/compact/2026-10-21_12-00-00_11111111_c1-a1b1c1.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 1a1a1a1a\ndate: 2026-10-21T12:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# LAB-7 — retry fix\n## User constraints\n- U-90: \"an older copy is not read\" — scope test; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=1a1a1a1a⟫\n"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/compact/2026-10-21_13-00-00_11111111_c2-a2b2c2.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 2b2b2b2b\ndate: 2026-10-21T13:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=2b2b2b2b s=main⟫\n# LAB-7 — retry fix\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-2: \"log each retry\" — scope retry log; user, 11111111\n- U-3: ask \"add a retry metric\" — status partly 1 of 2, left the chart\n- U-4: ask \"rename the module\" — status done (commit 1a2b3c4)\n- U-5: \"81: partly is fine\" — done.\n- U-6: \"keep the 45 s window\" — scope the same words under another id; user, 11111111\n- U-7: approval \"push feat/x\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-8: \"never touch the billing tables\" — scope database; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- D-9: log to stderr — because CI reads it (agent)\n⟪/$BRAND n=2b2b2b2b⟫\n"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/compact/2026-10-21_13-30-00_11111111_c3-a3b3c3.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 3c3c3c3c\ndate: 2026-10-21T13:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: truncated\n---\n⟪$BRAND v1 n=3c3c3c3c s=main⟫\n# LAB-7 — retry fix\n## User constraints\n- U-91: \"a cut summary is not read\" — scope test; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=3c3c3c3c⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "begin",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry1"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "setup": [
+    {
+     "rename": "$ROOT/repo/LAB-7/compact/2026-10-21_13-00-00_11111111_c2-a2b2c2.md",
+     "to": "$TMP/away.md"
+    }
+   ]
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "copy gone: the base alone",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry1",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^ADVISORY ledger-carried U-1, D-1, X-1$",
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "ledger-copied",
+     "^LINT "
+    ]
+   }
+  },
+  {
+   "setup": [
+    {
+     "write": "$ROOT/repo/LAB-7/compact/2026-10-21_14-05-40_11111111_c4-a4b4c4.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 4d4d4d4d\ndate: 2026-10-21T14:05:40+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=4d4d4d4d s=main⟫\n# LAB-7 — retry fix\n## User constraints\n- U-9: \"call it with AKIAABCDEFGHIJKLMNOP\" — scope mirror; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=4d4d4d4d⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "a newer copy with a secret",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry2"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "blocked",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry2",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "^LINT secret-hard carried U-9 rules=aws-key-id$"
+    ],
+    "stdout_lacks": [
+     "^Wrote handoff to: "
+    ]
+   }
+  }
+ ]
+}

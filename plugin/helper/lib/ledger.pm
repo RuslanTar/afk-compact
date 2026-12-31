@@ -10,6 +10,9 @@ package ledger;
 #                              retired => [ids], dropped => [ids]}
 #     retired: ids of base entries that only a Superseded line of the draft names now; dropped: ids
 #     of the base's own usable approvals (not used, not context only) the draft names nowhere
+#   from_copy(copy, base, draft, %o) -> {carry => [[line, section, [id]]...], clash => [ids]}: the U-
+#     entries of a later summary copy that neither the base nor the draft holds, by id or by words,
+#     and that are not finished; clash: ids the draft gives to an item with other words
 #   counts(text, %o) -> {U => n, D => n, X => n, lines => n}: the ledger entries, and all ledger
 #     lines, of the text's User constraints and Decisions sections (approvals not counted)
 #     base: the own chain's previous file (a handoff, or the session's newest earlier ok copy);
@@ -413,6 +416,43 @@ sub check {
         push @{ $res->{changed} }, [ $id, $dr->{n} ];
     }
     @{ $res->{reused} } = sort { $a->[1] <=> $b->[1] } @{ $res->{reused} };
+    return $res;
+}
+
+# A finished ask or status row (`ask "..." - status done`, `"..." - done.`): the words after the quote
+# start with the state.
+sub _finished {
+    my ($t) = @_;
+    (my $r = $t) =~ s/\A(?:ask\s+)?["\x{201c}][^"\x{201d}]*["\x{201d}](?:\s*\([^)]*\))?//;
+    return $r =~ /\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded|finished|ended)\b/i ? 1 : 0;
+}
+
+sub from_copy {
+    my ($copy, $base, $draft, %o) = @_;
+    my $res = { carry => [], clash => [] };
+    my %sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions approvals)};
+    my (%id, %first, %quote, %norm);
+    for my $r (@{ _scan($base, \%o) }, @{ _scan($draft, \%o) }) {
+        next unless $sec{ $r->{sec} } && defined $r->{li}{kind};
+        $id{$_} = 1 for @{ $r->{li}{ids} }, @{ $r->{li}{retired} || [] }, @{ $r->{li}{to} || [] };
+        next unless $r->{li}{kind} eq 'entry';
+        my $t = _text($r->{text}, \%o);
+        $norm{ lc $t } = 1;
+        my $q = _quote($t);
+        $quote{$q} = 1 if defined $q;
+        $first{ $r->{li}{first} } = $t if $r->{li}{defines};
+    }
+    my %seen;
+    for my $r (@{ _scan($copy, \%o) }) {
+        next unless $r->{sec} eq ($o{user} // '') && ($r->{li}{kind} // '') eq 'entry' && $r->{li}{defines};
+        my $i = $r->{li}{first};
+        next if $i !~ /\AU-/ || $seen{$i}++ || _approval($r->{text}) || ($o{tag_re} && $r->{text} =~ $o{tag_re});
+        my $t = _text($r->{text}, \%o);
+        my $q = _quote($t);
+        next if !defined $q || _finished($t) || $norm{ lc $t } || $quote{$q};
+        if ($id{$i}) { push @{ $res->{clash} }, $i if defined $first{$i} && _different_item($t, $first{$i}); next }
+        push @{ $res->{carry} }, [ $r->{text}, $o{user}, [$i] ];
+    }
     return $res;
 }
 

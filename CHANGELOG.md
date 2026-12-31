@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Fixed
 
+- A request or rule of yours that only a compaction summary had recorded no longer gets lost at the next handoff when Claude forgets to write it down: the plugin adds it, unless it is already done.
 - A handoff is no longer saved without its earlier rules and decisions when the previous handoff file was deleted or edited while the new one was being written. The plugin now stops, says so and tells Claude how to go on.
 - An approval no longer asks again only because the summary notes that you were asked or have answered ("given in chat", "asked before the compaction"). A note that your yes is still missing ("not answered yet", "to be asked", "ask the user first") now does ask.
 - An approval whose summary line says that another ruling of yours forbids, holds, ended or replaced it ("U-4 forbids it for now", "ended by U-7") now asks again; it could stay valid with a note. A plain reference such as "see also U-3" does not ask, and "only as in U-4" is shown.

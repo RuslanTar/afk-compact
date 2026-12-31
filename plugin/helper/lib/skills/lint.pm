@@ -289,6 +289,16 @@ sub lint {
     # each usable approval of the base the draft leaves out (never put back by code)
     push @adv, [ 'ledger-retired', join(', ', @{ $ledger->{retired} }) ] if @{ $ledger->{retired} };
     push @adv, [ 'approval-dropped', $_ ] for @{ $ledger->{dropped} };
+    # 0.1.28: what the user said between the base and now can stand only in a compaction's saved copy
+    # (ledger_copy: the session's newest good one after the base): its unfinished U- lines that neither
+    # the base nor the draft holds go into the file too.
+    if (defined $in->{ledger_copy}) {
+        my $c = skills::core::ledger_from_copy($in->{ledger_copy}, $in->{ledger_base}, $body);
+        $ledger->{copied} = [ map { @{ $_->[2] } } @{ $c->{carry} } ];
+        push @{ $ledger->{carry} }, @{ $c->{carry} };
+        push @adv, [ 'ledger-copied', _ids_or_counts($ledger->{copied}) ] if @{ $ledger->{copied} };
+        push @adv, [ 'ledger-copied', "$_ has other words in the last summary, not added" ] for @{ $c->{clash} };
+    }
     # The carried lines reach the written file and its export, so they pass the private-path and
     # secret checks too (a file published before repo mode was on may hold a private path); a hit
     # names the line `carried <id>` by the first id it carries, as ledger-carried names it (a foreign

@@ -156,13 +156,14 @@ sub run {
     my $kind = !$base ? undef : $is_own->($base) ? 'own' : $is_pred->($base) ? 'chain' : 'foreign';
     my $own_prev = ($kind // '') eq 'foreign' ? $own_chain[0] : undef;
     my $prev = $own_chain[0];    # the own chain's latest file: the commit base
+    my $copy = $prev ? _newer_copy($ctx, $bucket, $sid, $prev) : undef;
     my %carry = (
         previous_kind        => $kind,
         previous_sid8        => ($base ? skills::ctx::sid8($base->{fm}{session_id}) : undef),
         previous_stamp       => ($base ? _doc_stamp($base) : undef),
         own_previous_handoff => ($own_prev ? $own_prev->{path} : undef),
         carry_notice         => undef,
-        next_ids             => next_ids(grep { defined } $base, $own_prev),
+        next_ids             => next_ids(grep { defined } $base, $own_prev, $copy),
     );
     if (($kind // '') eq 'foreign') {
         $carry{carry_notice} = sprintf("not your chain: the newest handoff here is %s's (%s)", $carry{previous_sid8} || 'unknown', $carry{previous_stamp} // 'undated')
@@ -293,7 +294,8 @@ sub run {
         previous_session_id => $lin->{previous_session_id}, lineage_reason => $lin->{lineage_reason} // 'none',
         previous_handoff => $out{previous_handoff}, previous_kind => $carry{previous_kind},
         previous_sid8 => $carry{previous_sid8}, previous_stamp => $carry{previous_stamp},
-        own_previous_handoff => $carry{own_previous_handoff}, ledger_base => $ledger_base, queue_lane => $queue_lane, queue_mode => $queue->{mode},
+        own_previous_handoff => $carry{own_previous_handoff}, ledger_base => $ledger_base,
+        ledger_copy => ($copy ? { path => $copy->{path}, sha256 => skills::util::sha256_file($copy->{path}) } : undef), queue_lane => $queue_lane, queue_mode => $queue->{mode},
         handoff_ht => ($ht ? $ht->{ht} : undef), slug => $topic,
         mode => $m->{mode}, mode_reason => $m->{reason},
         gsd_state => ($gs && defined $gs->{state} && -f $gs->{state} ? $gs->{state} : undef),
@@ -358,6 +360,26 @@ sub _stage_meta {
 sub _doc_stamp {
     my ($d) = @_;
     return defined $d->{epoch} ? skills::util::stamp($d->{epoch}) : $d->{fm}{date};
+}
+
+# _newer_copy(ctx, bucket, sid, handoff) -> the session's newest main summary copy with an ok verdict
+# in this bucket when it is newer than the handoff, else undef. File names carry the time, so only the
+# newest files are read.
+sub _newer_copy {
+    my ($ctx, $bucket, $sid, $h) = @_;
+    my $sid8 = skills::ctx::sid8($sid);
+    my %ok = map { $_ => 1 } @{ skills::spec::get('ok_verdicts') || [] };
+    my @f;
+    for my $b (@{ skills::store::twin_buckets($ctx, $bucket) }) {
+        push @f, map { [ $_, "$b/compact/$_" ] } grep { index($_, "_${sid8}_c") == 19 && substr($_, -3) eq '.md' } skills::util::list_dir("$b/compact");
+    }
+    for my $f (sort { $b->[0] cmp $a->[0] } @f) {
+        my $d = skills::store::read_doc($f->[1]) or next;
+        next unless ($d->{fm}{session_id} // '') eq $sid && ($d->{fm}{actor} // '') eq 'main';
+        return undef if ($d->{epoch} // 0) <= ($h->{epoch} // 0);
+        return $d if $ok{ $d->{fm}{verdict} // '' };
+    }
+    return undef;
 }
 
 # next_ids(docs) -> {U, D, X}: the highest id of each prefix over the documents plus 1,

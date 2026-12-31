@@ -606,6 +606,7 @@ sub ledger_opts {
 
 # A handoff keeps the user's words beside a Superseded line (keep_user, 0.1.28); a summary copy does not.
 sub ledger_check { my ($base, $draft) = @_; return ledger::check($base, $draft, ledger_opts(), keep_user => 1) }
+sub ledger_from_copy { my ($copy, $base, $draft) = @_; return ledger::from_copy($copy, $base, $draft, ledger_opts()) }
 sub ledger_counts { my ($text) = @_; return ledger::counts($text, ledger_opts()) }
 sub ledger_carry { my ($draft, $res) = @_; return ledger::carry($draft, $res, ledger_opts()) }
 

@@ -37,11 +37,11 @@
 # realpath that STAT_WRAPPERS does not name (`STAT WRAPPER UNLISTED`).
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 stat, lstat, file tests, path resolution: 729
+#   S1 stat, lstat, file tests, path resolution: 730
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:lstat|stat|abs_path|fast_abs_path|realpath|fast_realpath|real_path|readlink|symlink|getcwd)\b|\bcwd\s*\(|(?:^|[\s(!,;{=&|?:])-[rwxoRWXOezsfdlpSbcugktTBAMC](?:\s*(?:\$|_\b|\(|\x22|\x27)|\s+(?:[A-Za-z_][\w:]*\s*\(|STD(?:IN|OUT|ERR)\b)|\s*\})' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
 #   S2 calls of the file-local path resolvers (project_cmd.pm _cwd, export.pm out_dir, the _real of plugver.pm, settings_write.pm and trial.pm): 18
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^\w$:>])(?:_cwd|out_dir|_real|project_dir)\s*\(' plugin/helper/lib/skills/project_cmd.pm plugin/helper/lib/watch/export.pm plugin/helper/lib/plugver.pm plugin/helper/lib/settings_write.pm plugin/helper/lib/trial.pm plugin/helper/lib/statusline.pm | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '\b(?:lstat|stat|abs_path|fast_abs_path|realpath|fast_realpath|real_path|readlink|symlink|getcwd)\b|\bcwd\s*\(|(?:^|[\s(!,;{=&|?:])-[rwxoRWXOezsfdlpSbcugktTBAMC](?:\s*(?:\$|_\b|\(|\x22|\x27)|\s+(?:[A-Za-z_][\w:]*\s*\(|STD(?:IN|OUT|ERR)\b)|\s*\})' | wc -l
-# Rows: 747
+# Rows: 748
 site	scan	sub	in	kind	follows	operand	windows	decision	code
 plugin/helper/cmd/checkpoint.pl:19	S1	run	code	getcwd	resolves	-	W-FS-4		cwd => $opt->{cwd} // do { require Cwd; Cwd::getcwd() }, transcript => $opt->{transcript});
 plugin/helper/cmd/hook.pl:489	S1	on_SessionStart	code	-e	yes	expr	-		mod_loaded => jsonc::bool(defined $d && -e "$d/mod-alive.json"),
@@ -414,11 +414,11 @@ plugin/helper/lib/skills/approvals.pm:3600	S1	handoff_lines	code	getcwd	resolves
 plugin/helper/lib/skills/approvals.pm:3790	S1	_denied_unread	code	-f	yes	expr	-		return scalar grep { !defined $_->[0] || !-f $_->[0] } @{ $txs || [] };
 plugin/helper/lib/skills/begin.pm:76	S1	run	code	abs_path,cwd	resolves,resolves	-,-	W-FS-4		my $cwd = skills::util::abs_path($o->{cwd} // skills::util::cwd());
 plugin/helper/lib/skills/begin.pm:123	S1	run	code	-e	yes	expr	-		last unless -e $stage;
-plugin/helper/lib/skills/begin.pm:299	S1	run	code	-f	yes	expr	-		gsd_state => ($gs && defined $gs->{state} && -f $gs->{state} ? $gs->{state} : undef),
-plugin/helper/lib/skills/begin.pm:352	S1	_stage_meta	code	-d	yes	expr	-		return undef unless defined $stage && -d $stage;
-plugin/helper/lib/skills/begin.pm:465	S1	_inflight	code	-e	yes	expr	-		$r{exists} = -e $t->{output} ? \1 : \0;
-plugin/helper/lib/skills/begin.pm:510	S1	_tmp_candidates	code	-s	yes	expr	-		my $size = -s $f;
-plugin/helper/lib/skills/begin.pm:536	S1	_tmp_candidates	code	stat	yes	-	-		my @st = stat $p;
+plugin/helper/lib/skills/begin.pm:301	S1	run	code	-f	yes	expr	-		gsd_state => ($gs && defined $gs->{state} && -f $gs->{state} ? $gs->{state} : undef),
+plugin/helper/lib/skills/begin.pm:354	S1	_stage_meta	code	-d	yes	expr	-		return undef unless defined $stage && -d $stage;
+plugin/helper/lib/skills/begin.pm:487	S1	_inflight	code	-e	yes	expr	-		$r{exists} = -e $t->{output} ? \1 : \0;
+plugin/helper/lib/skills/begin.pm:532	S1	_tmp_candidates	code	-s	yes	expr	-		my $size = -s $f;
+plugin/helper/lib/skills/begin.pm:558	S1	_tmp_candidates	code	stat	yes	-	-		my @st = stat $p;
 plugin/helper/lib/skills/core.pm:311	S1	evidence_copy	code	-f	yes	expr	-		$r->{sha256} //= sha::hex256_file($src) if $r->{status} eq 'withheld' && -f $src;
 plugin/helper/lib/skills/core.pm:324	S1	gsd	code	-d	yes	expr	-		my $r = eval { gsd::session(%a, cache_dir => (defined $d && -d $d ? $d : undef)) };
 plugin/helper/lib/skills/core.pm:333	S1	gsd_state	code	-f	yes	expr	-		return skills::util::text("$p missing") unless -f $p;
@@ -535,15 +535,16 @@ plugin/helper/lib/skills/publish.pm:99	S1	run	code	-f	yes	expr	-		next unless $f
 plugin/helper/lib/skills/publish.pm:104	S1	run	code	-f	yes	expr	-		$extra{$f} = skills::util::read_text("$dir/$f") if -f "$dir/$f";
 plugin/helper/lib/skills/publish.pm:107	S1	run	code	-f	yes	expr	-		if ($s->{previous_handoff} && -f $s->{previous_handoff}) {
 plugin/helper/lib/skills/publish.pm:111	S1	run	code	-f	yes	expr	-		if (($s->{previous_kind} // '') eq 'foreign' && $s->{own_previous_handoff} && -f $s->{own_previous_handoff}) {
-plugin/helper/lib/skills/publish.pm:314	S1	run	code	-d	yes	expr	-		skills::util::mkdir_p($bucket) unless -d $bucket;
-plugin/helper/lib/skills/publish.pm:355	S1	run	code	stat	yes	-	-		mtime => skills::util::iso_local((stat $dest)[9]), copied_at => skills::util::iso_local($now),
-plugin/helper/lib/skills/publish.pm:418	S1	run	code	-e	yes	expr	-		unlink $tmp if -e $tmp;
-plugin/helper/lib/skills/publish.pm:569	S1	_place	code	-e,-l	yes,no	expr,expr	W-FS-4		if ($eexist || -e $path || -l $path) {
-plugin/helper/lib/skills/publish.pm:579	S1	_place	code	stat	n/a (fstat)	fh	-		my @mine = (stat $fh)[0, 1];
-plugin/helper/lib/skills/publish.pm:600	S1	_place	code	lstat	no	-	W-FS-4		my @now = lstat $path;
-plugin/helper/lib/skills/publish.pm:601	S1	_place	code	-f	no	_ (from lstat)	-		unlink $path if @now && -f _ && $now[0] == $mine[0] && $now[1] == $mine[1];
-plugin/helper/lib/skills/publish.pm:612	S1	_claimed_free	code	-e,-l	yes,no	expr,expr	W-FS-4		return 0 if -e $p || -l $p;
-plugin/helper/lib/skills/publish.pm:641	S1	_ledger_base_bad	code	-f	yes	expr	-		return "$b->{path} is gone since begin" unless -f $b->{path};
+plugin/helper/lib/skills/publish.pm:144	S1	run	code	-f	yes	expr	-		if (defined $ledger_base && ref $s->{ledger_copy} eq 'HASH' && defined $s->{ledger_copy}{path} && -f $s->{ledger_copy}{path}
+plugin/helper/lib/skills/publish.pm:323	S1	run	code	-d	yes	expr	-		skills::util::mkdir_p($bucket) unless -d $bucket;
+plugin/helper/lib/skills/publish.pm:364	S1	run	code	stat	yes	-	-		mtime => skills::util::iso_local((stat $dest)[9]), copied_at => skills::util::iso_local($now),
+plugin/helper/lib/skills/publish.pm:427	S1	run	code	-e	yes	expr	-		unlink $tmp if -e $tmp;
+plugin/helper/lib/skills/publish.pm:578	S1	_place	code	-e,-l	yes,no	expr,expr	W-FS-4		if ($eexist || -e $path || -l $path) {
+plugin/helper/lib/skills/publish.pm:588	S1	_place	code	stat	n/a (fstat)	fh	-		my @mine = (stat $fh)[0, 1];
+plugin/helper/lib/skills/publish.pm:609	S1	_place	code	lstat	no	-	W-FS-4		my @now = lstat $path;
+plugin/helper/lib/skills/publish.pm:610	S1	_place	code	-f	no	_ (from lstat)	-		unlink $path if @now && -f _ && $now[0] == $mine[0] && $now[1] == $mine[1];
+plugin/helper/lib/skills/publish.pm:621	S1	_claimed_free	code	-e,-l	yes,no	expr,expr	W-FS-4		return 0 if -e $p || -l $p;
+plugin/helper/lib/skills/publish.pm:650	S1	_ledger_base_bad	code	-f	yes	expr	-		return "$b->{path} is gone since begin" unless -f $b->{path};
 plugin/helper/lib/skills/restore.pm:18	S1	_handoff_arg	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($argv->[0]);
 plugin/helper/lib/skills/restore.pm:19	S1	_handoff_arg	code	-f	yes	expr	-		die skills::cli::refuse('not-found') unless defined $p && -f $p;
 plugin/helper/lib/skills/restore.pm:40	S1	verify	code	-s	yes	expr	-		my $sz = -s $r->{origin};

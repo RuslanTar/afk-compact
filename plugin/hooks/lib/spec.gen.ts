@@ -523,6 +523,10 @@ export const SPEC = {
       "why": "a ledger line leaves the chain only through a Superseded line",
       "fix": "none needed: publish copies them unchanged into the written file"
     },
+    "ledger-copied": {
+      "why": "these lines of yours stand only in a compaction's saved copy, newer than the previous handoff",
+      "fix": "none needed: publish adds them; for an id with other words, give your item the next free id and add the other line"
+    },
     "ledger-retired": {
       "why": "these ids leave the ledger through the draft's Superseded line",
       "fix": "none needed when the whole item is replaced; else put the part that still holds into its new line"
@@ -600,6 +604,7 @@ export const SPEC = {
       "approval-unchecked",
       "ledger-changed",
       "ledger-carried",
+      "ledger-copied",
       "ledger-retired",
       "approval-dropped"
     ],
