@@ -190,7 +190,7 @@ static EVENTS: [Event; 9] = [
         false,
         Some(end::session_end),
     ),
-    event("Stop", "hook.Stop", false, None),
+    event("Stop", "hook.Stop", false, Some(stop::on_stop)),
     event(
         "SubagentStop",
         "hook.SubagentStop",
@@ -269,6 +269,10 @@ fn open(ev: &Event, kind: Kind, t0: i64) -> Result<RunCtx, &'static str> {
         !matches!(kind, Kind::Event(_)) || matches!(ev.name, "PreCompact" | "PostCompact" | "Stop");
     if pages && reads_pages {
         return Err("rulings_pages");
+    }
+    // the watcher's rules at Stop are not native yet
+    if ev.name == "Stop" && !small::watcher_off(&rc) {
+        return Err("event");
     }
     // the watcher matches more of the spec's patterns than core does
     let watched = ev.watch.is_some() && !small::watcher_off(&rc);

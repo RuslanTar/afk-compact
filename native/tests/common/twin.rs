@@ -172,6 +172,9 @@ fn left(base: &Path, d: &Path, out: &mut Left, ids: &mut Vec<(String, String)>) 
         let m = std::fs::symlink_metadata(&p).unwrap();
         let mode = m.permissions().mode() & 0o7777;
         let rel = p.strip_prefix(base).unwrap().to_path_buf();
+        // gsd-scan.json's
+        let ino = format!("\"ino\":\"<{}>\",", rel.display());
+        ids.push((format!("\"ino\":{},", m.ino()), ino));
         ids.push((
             format!("\"{}:{}\"", m.dev(), m.ino()),
             format!("\"<{}>\"", rel.display()),

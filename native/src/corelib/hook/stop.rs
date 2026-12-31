@@ -2,10 +2,11 @@
 //! `rulings_pages` off, where the pages' and the rulings' health parts do nothing. One budget for the whole
 //! process, counted from the helper's start on the real clock: the turn's records first, then reconcile, the
 //! cross-session finish, the GSD scan cache, and the watcher with what is left. The watcher's Stop rules are
-//! not here: [`stop`] ends where they start, and [`timing_row`] is written after them.
+//! not here: until they are, hook/mod.rs keeps a Stop with Perl unless `watcher` is off.
 
 use super::{
-    Call, PASS_MIN_LEFT_MS, RECONCILE_MS, Reconciled, pass_now, reconcile_now, seam_digits, small,
+    Call, Done, PASS_MIN_LEFT_MS, RECONCILE_MS, Reconciled, pass_now, reconcile_now, seam_digits,
+    small,
 };
 use crate::corelib::gsd::scan::{CACHE_V, Status, scan};
 use crate::corelib::gsd::{driver_names, state};
@@ -13,7 +14,7 @@ use crate::corelib::orphans::PASS_MS;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::{job_stop, jobrec, resumeblock, sidecar_write, turn_mode, util};
 use crate::jsonc::{self, Num, Val};
-use crate::plat::fs;
+use crate::plat::fs::{self, Died};
 use crate::timefmt::{self, clock_ms};
 
 const BUDGET_MS: i64 = 3500;
@@ -29,11 +30,11 @@ const GSD_MIN_MS: i64 = 50;
 
 /// What this Stop's phases took and what the budget cut (%STOP).
 #[derive(Default)]
-pub struct Took {
+struct Took {
     reconcile: Option<(i64, i64)>,
     gsd: Option<(&'static str, i64)>,
     cut: Vec<&'static str>,
-    pub did: Reconciled,
+    did: Reconciled,
 }
 
 /// hook.pl _stop_budget; STORE_TEST_STOP_BUDGET_MS widens it.
@@ -49,7 +50,7 @@ fn left(start: i64, cap: i64, keep: i64) -> i64 {
 }
 
 /// The watcher's window in ms.
-pub fn window(c: &Call) -> i64 {
+fn window(c: &Call) -> i64 {
     left(c.start, WATCH_HARD_MS, 0).max(200)
 }
 
@@ -113,8 +114,19 @@ fn warm_gsd(rc: &RunCtx, d: &[u8], p: &Val, budget: i64) -> Option<&'static str>
     })
 }
 
+/// Stop's part of hook.pl `run`: core's work, the watcher's, the `stop_timing` row.
+pub fn on_stop(c: &mut Call) -> Result<Done, Died> {
+    let took = stop(c);
+    let window = window(c);
+    util::trace(&format!("stop-watch-window {window}"));
+    let t0 = clock_ms();
+    // the watcher's rules (watch.pm on_stop) go here, with `took.did.waits` and `window`
+    timing_row(c, &took, (t0, window));
+    Ok(Done::default())
+}
+
 /// hook.pl on_Stop.
-pub fn stop(c: &mut Call) -> Took {
+fn stop(c: &mut Call) -> Took {
     let mut took = Took::default();
     let (rc, p, start) = (&mut c.rc, &c.payload, c.start);
     let Some(d) = rc.sid_dir() else { return took };
@@ -153,7 +165,7 @@ pub fn stop(c: &mut Call) -> Took {
 
 /// hook.pl _stop_row: one `stop_timing` row a Stop, the last thing written. `watch`: when the watcher
 /// started, and its window in ms.
-pub fn timing_row(c: &mut Call, took: &Took, watch: (i64, i64)) {
+fn timing_row(c: &mut Call, took: &Took, watch: (i64, i64)) {
     if small::watcher_off(&c.rc) {
         return;
     }

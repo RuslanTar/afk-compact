@@ -530,7 +530,7 @@ fn ends() {
     }
     // a summary whose scope waits for its boundary row, which has landed by now, or has not
     let mut landed = end("");
-    landed.more.push(("x/p/s.jsonl".into(), boundary(-0.0)));
+    landed.more.push(("x/p/s.jsonl".into(), boundary(-1.0)));
     let classic = |n: &str| rec(c(n), N1, 5.0, CLASSIC_REC);
     all.push(
         classic("deferred, a boundary")
@@ -607,4 +607,130 @@ fn ends() {
         (saved("another's, an end"), saved("another's, a start")),
         (1, 1)
     );
+}
+
+/// Stop with the watcher off, all that is native of it.
+#[test]
+fn stops() {
+    let w = world("stopev");
+    let t = w.at("x/p/s.jsonl");
+    let stop = |more: &str| {
+        let mut s = by_perl(
+            "Stop",
+            &format!(
+                ",\"cwd\":\"{}\",\"transcript_path\":\"{t}\"{more}",
+                w.at("x")
+            ),
+        );
+        s.perl = false;
+        // room for every phase on a busy host
+        let s = env(s, "STORE_TEST_STOP_BUDGET_MS", "60000");
+        env(s, "CLAUDE_PLUGIN_OPTION_WATCHER", "off")
+    };
+    let c = |n: &str| scanned(Case::new(n).file("x/p/s.jsonl", "{\"type\":\"user\"}\n"));
+    let mut all = Vec::new();
+    for more in [
+        "",
+        ",\"permission_mode\":\"plan\",\"effort\":{\"level\":\"high\"}",
+        ",\"permission_mode\":\"x\",\"effort\":\"high\",\"agent_id\":\"a1\"",
+        ",\"background_tasks\":[{\"id\":\"b1\",\"type\":\"shell\",\"status\":\"running\"}],\"session_crons\":[{\"id\":\"c1\"}]",
+        ",\"transcript_path\":null",
+        ",\"transcript_path\":\"/no/file\"",
+        ",\"stop_hook_active\":true",
+    ] {
+        all.push(c(more).step(stop(more)).step(stop(more)));
+    }
+    let gsd = "{\"type\":\"user\",\"timestamp\":\"2026-10-21T11:00:00.000Z\",\"message\":{\"content\":\"<command-name>/gsd-autonomous</command-name>\"}}\n";
+    let long = gsd.to_string() + &"{\"type\":\"x\",\"p\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}\n".repeat(16000);
+    let mut more = stop("");
+    more.more
+        .push(("x/p/s.jsonl".into(), b"{\"type\":\"y\"}\n".to_vec()));
+    let mut much = stop("");
+    much.more
+        .push(("x/p/s.jsonl".into(), long.clone().into_bytes()));
+    all.push(
+        c("a loop")
+            .file("x/p/s.jsonl", gsd)
+            .step(stop(""))
+            .step(more)
+            .step(much),
+    );
+    all.push(
+        c("an odd cache")
+            .file(&at("/gsd-scan.json"), "{\"offset\":5,\"v\":18}")
+            .step(stop("")),
+    );
+    // a relaunch no job took, a block armed for the first turn
+    let sha = "ab".repeat(32);
+    let pend = |id: &str| {
+        format!(
+            "{{\"ev\":\"relaunch_pending\",\"sha256\":\"{sha}\",\"task_id\":\"{id}\",\"origin_sid\":\"o\",\"epoch\":1}}\n"
+        )
+    };
+    let job = format!("{{\"ev\":\"job\",\"relaunch_of\":\"b2\",\"command_sha256\":\"{sha}\"}}\n");
+    all.push(
+        c("relaunches")
+            .file(
+                &at("/jobs-pending.jsonl"),
+                pend("b1") + &pend("b2") + &pend("b1"),
+            )
+            .file(&at("/jobs.jsonl"), job)
+            .step(stop(""))
+            .step(stop("")),
+    );
+    all.push(
+        c("armed")
+            .file(
+                &at("/resume-armed.json"),
+                format!("{{\"v\":1,\"nonce\":\"{N1}\",\"sid\":\"{SID}\"}}\n"),
+            )
+            .step(stop("")),
+    );
+    // a deferred summary and its boundary row
+    let classic = |n: &str| rec(c(n), N1, 5.0, CLASSIC_REC);
+    let mut landed = stop("");
+    landed.more.push(("x/p/s.jsonl".into(), boundary(-1.0)));
+    all.push(
+        classic("deferred, a boundary")
+            .step(compacted(&w, N1, SID))
+            .step(landed.clone())
+            .step(stop("")),
+    );
+    all.push(
+        classic("deferred, no boundary")
+            .step(compacted(&w, N1, SID))
+            .step(stop("")),
+    );
+    let slow = |mut s: Step, ms: &str| {
+        s.env.retain(|(k, _)| *k != "STORE_TEST_STOP_BUDGET_MS");
+        env(s, "STORE_TEST_HOOK_START_AGO_MS", ms)
+    };
+    all.push(
+        classic("a slow start")
+            .step(compacted(&w, N1, SID))
+            .step(slow(landed, "3400")),
+    );
+    all.push(c("relative").step(env(
+        stop(""),
+        "CLAUDE_PLUGIN_OPTION_LOG_DIR",
+        "relative/dir",
+    )));
+    let ran = w.same(&all);
+    let of = |n: &str| &ran[all.iter().position(|c| c.name == n).unwrap()];
+    let last = |n: &str| of(n).last().unwrap();
+    assert_eq!(
+        text(&last("relaunches").1, CLASSIC)
+            .matches("relaunch_unmatched")
+            .count(),
+        1
+    );
+    assert!(text(&last("a loop").1, "/gsd-scan.json").contains("\"offset\""));
+    let copy = |n: &str| {
+        last(n)
+            .1
+            .iter()
+            .filter(|f| f.0.to_str().unwrap().contains("/compact/") && f.2.is_some())
+            .count()
+    };
+    assert_eq!((copy("deferred, a boundary"), copy("a slow start")), (1, 0));
 }
