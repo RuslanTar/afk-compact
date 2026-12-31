@@ -16,7 +16,7 @@ use std::collections::HashSet;
 /// $FRESH_S: how long an entry with no reset time counts after it was last read or seen.
 const FRESH_S: f64 = 600.0;
 /// $SAME_RESET_S: resets this close are of one window.
-const SAME_RESET_S: f64 = 60.0;
+pub(super) const SAME_RESET_S: f64 = 60.0;
 /// %AHEAD_S and $AHEAD_SLACK_S: how far ahead a plan window's reset may be.
 const AHEAD_S: &[(&str, f64)] = &[("five_hour", 5.0 * 3600.0), ("seven_day", 7.0 * 86400.0)];
 const AHEAD_SLACK_S: f64 = 600.0;
@@ -28,12 +28,12 @@ const SAME_S: f64 = 60.0;
 /// One entry. `kind` and `sid8` keep the value they came as (a number stays one).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
-    kind: Val,
-    pct: Num,
+    pub(super) kind: Val,
+    pub(super) pct: Num,
     resets_at: Option<Num>,
     at: Num,
-    statusline: bool,
-    sid8: Val,
+    pub(super) statusline: bool,
+    pub(super) sid8: Val,
     seen: Option<Num>,
 }
 
@@ -68,7 +68,7 @@ fn text(v: &Val) -> Vec<u8> {
 }
 
 impl Entry {
-    fn at(&self) -> f64 {
+    pub(super) fn at(&self) -> f64 {
         float(self.at)
     }
 
@@ -76,7 +76,7 @@ impl Entry {
         float(self.pct)
     }
 
-    fn resets(&self) -> Option<f64> {
+    pub(super) fn resets(&self) -> Option<f64> {
         self.resets_at.map(float)
     }
 
@@ -94,7 +94,7 @@ impl Entry {
     }
 
     /// The session and the kind.
-    fn window(&self) -> (Vec<u8>, Vec<u8>) {
+    pub(super) fn window(&self) -> (Vec<u8>, Vec<u8>) {
         (text(&self.sid8), text(&self.kind))
     }
 
@@ -240,7 +240,7 @@ pub fn kept(all: Vec<Entry>, now: f64) -> Vec<Entry> {
 
 /// usagerec::_latest: the latest of one window's entries: the dated one read last (at the same time
 /// the larger share), unless one of unknown time (a clock that stepped back) has a larger share.
-fn latest<'a>(now: f64, es: &[&'a Entry]) -> Option<&'a Entry> {
+pub(super) fn latest<'a>(now: f64, es: &[&'a Entry]) -> Option<&'a Entry> {
     let time = |e: &Entry| (e.at() - now <= SAME_RESET_S).then(|| e.at().min(now));
     let (mut dated, mut undated): (Option<&Entry>, Option<&Entry>) = (None, None);
     for &e in es {
@@ -381,7 +381,7 @@ pub fn note(ctx: &Ctx, new: Vec<Entry>, now: f64) -> Vec<Entry> {
 
 /// usagerec::dated: the entries as readings: a `statusline` one dated no later than its session's
 /// `plugin` entry of the same kind, and left out with none.
-fn dated(all: &[Entry]) -> Vec<Entry> {
+pub(super) fn dated(all: &[Entry]) -> Vec<Entry> {
     all.iter()
         .filter_map(|e| {
             if !e.statusline {

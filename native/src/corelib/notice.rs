@@ -1,5 +1,5 @@
-//! Part of plugin/helper/lib/notice.pm: the watcher's first-run notice. `text` is the text of its
-//! `spec` (the id and version, and `shown`, are for status).
+//! Part of plugin/helper/lib/notice.pm: the watcher's first-run notice. `spec` is its
+//! id and text (not the version, which nobody reads), `text` the text alone.
 
 use super::rc::RunCtx;
 use super::util;
@@ -58,16 +58,26 @@ fn unfilled(t: &[u8]) -> bool {
     at || t.windows(2).any(|w| w == b"{{" || w == b"}}")
 }
 
-/// notice::spec's text: the spec's `notice` object with the plugin's name filled, else (no such
-/// object, no string, over 200 characters, a placeholder left) the fixed one.
-pub fn text(rc: &RunCtx) -> PStr {
+/// notice::spec: the id and the text of the spec's `notice` object with the plugin's name filled, else (no
+/// such object, no string, over 200 characters, a placeholder left) the fixed ones.
+pub fn spec(rc: &RunCtx) -> (PStr, PStr) {
     let brand = &rc.ctx.brand;
     let n = rc.spec.as_ref().ok().and_then(|s| s.get("notice").ok());
-    n.filter(|n| util::plain_at(n, "id").is_some_and(|id| valid_id(&id.b)))
-        .and_then(|n| util::plain_at(n, "text"))
-        .map(|t| fill(&t, brand))
-        .filter(|t| util::length(t) <= MAX_CHARS && !unfilled(&t.b))
-        .unwrap_or_else(|| fallback(brand))
+    n.and_then(|n| util::plain_at(n, "id").zip(util::plain_at(n, "text")))
+        .filter(|(id, _)| valid_id(&id.b))
+        .map(|(id, t)| (id, fill(&t, brand)))
+        .filter(|(_, t)| util::length(t) <= MAX_CHARS && !unfilled(&t.b))
+        .unwrap_or_else(|| (PStr::ascii("watcher-1"), fallback(brand)))
+}
+
+/// `spec`'s text.
+pub fn text(rc: &RunCtx) -> PStr {
+    spec(rc).1
+}
+
+/// notice::shown: the notice's marker is there.
+pub fn shown(watch: &[u8], id: &[u8]) -> bool {
+    fs::path(&util::join(&[watch, b"/notice/", id, b".shown"])).exists()
 }
 
 /// notice::claim: `show` when this call made `<watch>/notice/<id>.shown`, `seen` when it was there,
