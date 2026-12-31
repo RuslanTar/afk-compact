@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a handoff always has a way to be saved: a line of the base with a secret that the draft leaves out blocks, named by its id; the line written clean is saved as it is, and a superseded one stays out, each named once without its text; the next handoff has nothing left to name",
+ "note": "a handoff always has a way to be saved: a line of the base with a secret that the draft leaves out refuses once, named by its id and its place; the line written clean is saved as it is, and a superseded one stays out, each named once without its text; the next handoff has nothing left to name",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -63,7 +63,7 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-9: \"x y z\" — scope a; user\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "left out: blocked, named",
+   "name": "left out: refused, named",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -77,8 +77,9 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT secret-hard carried U-1 rules=aws-key-id$",
-     "^LINT secret-hard carried U-2 rules=aws-key-id$"
+     "^LOST U-1: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 13 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^LOST U-2: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 14 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^REFUSED: ledger-lost U-1, U-2; draft kept at "
     ],
     "stdout_lacks": [
      "AKIA",
@@ -105,12 +106,14 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-withheld U-1, U-2$",
+     "^ADVISORY ledger-changed line [0-9]+ U-1$",
+     "^ADVISORY ledger-retired U-2$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
      "AKIA",
-     "^LINT "
+     "^LINT ",
+     "^LOST"
     ],
     "files": [
      {
@@ -133,9 +136,8 @@
        "result": "wrote",
        "ledger": {
         "carried": 1,
-        "changed": 0,
-        "reused": 0,
-        "withheld": 2
+        "changed": 1,
+        "reused": 0
        }
       }
      }

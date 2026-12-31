@@ -606,13 +606,20 @@ sub ledger_opts {
             fold_re => skills::spec::fold_line_re(), tag_re => skills::spec::regex_at('carry.tag_re'), none_res => \@none);
 }
 
-sub ledger_check { my ($base, $draft) = @_; return ledger::check($base, $draft, ledger_opts()) }
+# an item written out under several ids is compared under each of them; the lines are the draft's
+sub ledger_check {
+    my ($base, $draft) = @_;
+    my ($b, $d, $from) = ledgermerge::one_id($base, $draft, ledger_opts());
+    my $r = ledger::check($b, $d, ledger_opts());
+    $_->[1] = $from->[ $_->[1] - 1 ] + 1 for @{ $r->{reused} }, @{ $r->{changed} };
+    return $r;
+}
 
 # 0.1.28 (the draft of a handoff holds only the ledger's changes): lib/ledgermerge.pm with the same
 # literals. bad: sub (text) -> true when the lint would refuse a line put back.
-sub ledger_merge { my ($base, $draft, $bad) = @_; return ledgermerge::merge($base, $draft, ledger_opts(), bad => $bad) }
-sub ledger_verify { my ($base, $final, $res) = @_; return ledgermerge::verify($base, $final, $res, ledger_opts()) }
-sub ledger_restore { my ($final, $lost) = @_; return ledgermerge::restore($final, $lost, ledger_opts()) }
+sub ledger_merge { my ($base, $draft, %o) = @_; return ledgermerge::merge($base, $draft, ledger_opts(), %o) }
+sub ledger_verify { my ($base, $final, $res, %o) = @_; return ledgermerge::verify($base, $final, $res, ledger_opts(), %o) }
+sub ledger_restore { my ($final, $lost, %o) = @_; return ledgermerge::restore($final, $lost, ledger_opts(), %o) }
 # ids ended by the marks of a text; only its headings, fences and lines with a mark are read
 sub ledger_ended {
     my $t = join "\n", grep { /\bsuperseded\b/i || /\A(?:#|\s*(?:```|~~~))/ } split /\n/, $_[0] // '';

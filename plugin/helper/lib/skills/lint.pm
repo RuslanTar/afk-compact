@@ -30,8 +30,8 @@ package skills::lint;
 #        only when each is).
 #      0.1.5 (stable ledger): ledger_base (the own chain's previous file: the carry base when
 #        it is own or chain, own_previous with a foreign base; undef without one) for
-#        the ledger-* rules (lib/ledger.pm, lib/ledgermerge.pm; 0.1.28: ledger_base_at, the lines
-#        before its body; ledger_newer; ledger_expected; ledger_copy and its path); export_fn (repo
+#        the ledger-* rules (lib/ledger.pm, lib/ledgermerge.pm; 0.1.28: ledger_from, its
+#        file's name and the lines before its body; ledger_newer; ledger_expected; ledger_copy and its path); export_fn (repo
 #        mode: text -> its export) for the private-path check of the carried lines.
 # The result also carries `acuity`: the rating found in Resume here, or undef; `ledger`: the
 # ledgermerge::merge result (text: the draft with the unchanged lines put back); and
@@ -296,41 +296,32 @@ sub lint {
     }
     # 0.1.28: the draft holds only changes (lib/ledgermerge.pm). What publish puts back reaches the
     # written file and its export, so it passes the private-path and secret checks too (a file
-    # published before repo mode was on may hold a private path): a line the draft has no form of
-    # blocks, named `carried <id>`, until the draft writes it clean; words or lines the draft has a
-    # form of stay out instead (ledger-withheld), so every handoff has a way to be saved.
+    # published before repo mode was on may hold a private path): what they refuse gets a note in its
+    # place, and publish refuses once for it (ledger-lost), then names it (ledger-withheld).
     my $classes = $in->{repo_mode} ? skills::spec::private_path_classes() : [];
     my %memo;
     my $bad = sub {
         my ($t) = @_;
-        return $memo{$t} if exists $memo{$t};
-        my @hit;
-        if ($in->{repo_mode}) {
-            my $x = $in->{export_fn} ? $in->{export_fn}->($t) : $t;
-            my @ids = map { $_->{id} } grep { $x =~ $_->{re} } @$classes;
-            push @hit, [ 'private-path', join(',', @ids) ] if @ids;
-        }
-        my %hard = map { $_->{rule} => 1 } grep { $_->{class} eq 'HARD' } @{ skills::core::secrets_scan($t, lines => 1) };
-        push @hit, [ 'secret-hard', 'rules=' . join(',', sort keys %hard) ] if %hard;
-        return $memo{$t} = @hit ? \@hit : undef;
+        return $memo{$t} //= do {
+            my $x = $in->{repo_mode} && $in->{export_fn} ? $in->{export_fn}->($t) : $t;
+            grep({ $x =~ $_->{re} } @$classes) || grep({ $_->{class} eq 'HARD' } @{ skills::core::secrets_scan($t, lines => 1) }) ? 1 : 0;
+        };
     };
-    my $ledger = skills::core::ledger_merge($in->{ledger_base}, $body, $bad);
+    my $ledger = skills::core::ledger_merge($in->{ledger_base}, $body, bad => $bad, from => $in->{ledger_from});
     $ledger->{reused} = $ck->{reused};
     my %re = map { $_->[0] => 1 } @{ $ck->{reused} };
     @{ $ledger->{changed} } = grep { !$re{ $_->[0] } } @{ $ledger->{changed} };
     $ledger->{check} = $bad;
     push @adv, [ 'ledger-changed', "line $_->[1] $_->[0]" ] for @{ $ledger->{changed} };
     # an item without an id is named by its line in that file
-    my $at = $in->{ledger_base_at} // 0;
+    my $at = ($in->{ledger_from} || {})->{at} // 0;
     my $where = sub { map { /\Aline ([0-9]+)\z/ ? 'previous handoff line ' . ($1 + $at) : $_ } @{ $_[0] } };
     push @adv, [ 'ledger-carried', _ids_or_counts([ $where->($ledger->{carried}) ]) ] if @{ $ledger->{carried} };
     # what the written file does not hold as the base did is named: the superseded ids, ids whose text
-    # stands under another id, approvals left out (never put back by code), what could not be put back,
-    # and lines without an id
+    # stands under another id, approvals left out (never put back by code), and lines without an id
     push @adv, [ 'ledger-words', _ids_or_counts($ledger->{words}) ] if @{ $ledger->{words} };
     push @adv, [ 'ledger-retired', join(', ', @{ $ledger->{retired} }, map { "$_->[0] (now $_->[1])" } @{ $ledger->{renumbered} }) ]
         if @{ $ledger->{retired} } || @{ $ledger->{renumbered} };
-    push @adv, [ 'ledger-withheld', join(', ', $where->($ledger->{withheld})) ] if @{ $ledger->{withheld} };
     push @adv, [ 'approval-dropped', $_ ] for @{ $ledger->{dropped} };
     push @adv, [ 'approval-dropped', join(', ', @{ $ledger->{dropped_used} }) . ' (used, superseded or context only)' ] if @{ $ledger->{dropped_used} };
     if (my @n = map { $_ + $at } @{ $ledger->{unnumbered} }) {
@@ -352,10 +343,6 @@ sub lint {
         my @c = @{ $ledger->{in_copy} };
         push @adv, [ 'ledger-in-copy', join(', ', @c[ 0 .. ($#c < 19 ? $#c : 19) ]) . (@c > 20 ? ' +' . (@c - 20) : '') . ' in ' . ($in->{ledger_copy_path} // 'the saved copy') ] if @c;
     }
-    my $carried_bad = sub {
-        my ($rule) = @_;
-        for my $a (@{ $ledger->{add} }) { push @block, [ $rule, "carried $a->{id} $_->[1]" ] for grep { $_->[0] eq $rule } @{ $a->{bad} || [] } }
-    };
 
     # ---- private-path (repo mode only): a machine-private path left in the
     # text the export would write after its rewrite (own home already ~/). A durable copy
@@ -366,7 +353,6 @@ sub lint {
             my @ids = map { $_->{id} } grep { $x[$i] =~ $_->{re} } @$classes;
             push @block, [ 'private-path', 'line ' . ($i + 1) . ' ' . join(',', @ids) ] if @ids;
         }
-        $carried_bad->('private-path');
     }
 
     # ---- id ranges (the spec's id_range_re). 0.1.2 handoff-lint: a range blocks
@@ -467,7 +453,6 @@ sub lint {
         push @block, [ 'secret-hard', "$t->[0] rules=" . join(',', sort keys %hard) ] if %hard;
     }
     # (a line put back warned when it was first published)
-    $carried_bad->('secret-hard');
 
     # ---- advisories
     # the written file's size: the draft with the ledger lines publish puts back

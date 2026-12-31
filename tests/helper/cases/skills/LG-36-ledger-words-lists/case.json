@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a rule under two ids (`U-2, U-3: \"…\"`) stands under each id the draft gives a status; words added to a row of another session keep its [from] tag; words go to the ledger line, not to an equal line elsewhere (U-6); the asks of a merged line come back with the status it gives them before their old one; that line leaves with the next handoff",
+ "note": "a rule under two ids (`U-2, U-3: \"…\"`) stands under each id the draft gives a status; words added to a row of another session keep its [from] tag; words go to the ledger line, not to an equal line elsewhere (U-6); the asks of a merged line come back with the status it gives them before their old one; that line stays while one of its asks has no new line, and leaves when both have",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -124,7 +124,7 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-7: ask \"add a metric\" — status open again\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "the merged line leaves: both asks have their own",
+   "name": "one ask written anew: the merged line stays",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -132,6 +132,64 @@
     "$STAGE",
     "--slug",
     "retry2",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "ledger-unnumbered",
+     "^LINT "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/$STEM.md",
+      "has": [
+       "(?m)^- U-7: ask \"add a metric\" — status open again$",
+       "(?m)^- U-8: ask \"add a log\" — status done; was: open$",
+       "(?m)^- U-7: done · U-8: done$"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "begin retry3",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry3"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-7: ask \"add a metric\" — status done (commit 1a2b3c4)\n- U-8: ask \"add a log\" — status done (commit 5d6e7f8)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "both written anew: it leaves",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry3",
     "--status",
     "in-progress"
    ],
@@ -147,10 +205,6 @@
     "files": [
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
-      "has": [
-       "(?m)^- U-7: ask \"add a metric\" — status open again$",
-       "(?m)^- U-8: ask \"add a log\" — status done; was: open$"
-      ],
       "lacks": [
        "U-7: done"
       ]

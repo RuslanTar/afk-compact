@@ -151,6 +151,7 @@ sub run {
         $row->{ledger_full} = \1;
     }
     $ledger_base = $lb->{text};
+    my $from = { file => File::Basename::basename($lb->{file} // $own_path // 'the previous handoff'), at => $lb->{at} };
     # The saved copy begin recorded; one that is gone or changed only means that nothing is named.
     my $ledger_copy;
     if (ref $s->{ledger_copy} eq 'HASH' && defined $s->{ledger_copy}{path} && -f $s->{ledger_copy}{path}
@@ -170,7 +171,7 @@ sub run {
             brand => $ctx->{brand}, acuity_floor => ($row->{acuity_floor} eq '-' ? undef : $row->{acuity_floor}),
             queue_mode => $s->{queue_mode}, approval_chain => \@achain, approval_spent => $spent, transcript => $transcript, session_id => $s->{session_id},
             quote_floor => $floor, carried_as => $carried_as,
-            approval_context_only => (defined $ht ? 1 : 0), ledger_base => $ledger_base, ledger_base_at => $lb->{at},
+            approval_context_only => (defined $ht ? 1 : 0), ledger_base => $ledger_base, ledger_from => $from,
             ledger_newer => $lb->{newer}, ledger_expected => $lb->{expected}, ledger_copy => $ledger_copy,
             ledger_copy_path => (defined $ledger_copy ? $s->{ledger_copy}{path} : undef),
             export_fn => ($repo ? sub { skills::export::body($_[0], $m, $xplan) } : undef),
@@ -317,6 +318,17 @@ sub run {
         skills::cli::say("  why: $t->{why} · fix: $fixed_fix");
     }
     for (@a) { skills::cli::say("ADVISORY $_->[0] $_->[1]"); $why->($_->[0]) }
+    # an old line that may not be written (its text holds a secret or a private path): named with every
+    # refusal, so the round that fixes the rest writes it clean too
+    # (a line without an id is named by its number in that file)
+    my $named = sub {
+        my ($x) = @_;
+        return $x->{name} =~ /\Aline / ? 'line ' . ($x->{n} + ($from->{at} // 0)) : $x->{name};
+    };
+    my $unwritten = sub {
+        skills::cli::say('LOST ' . $named->($_) . ": its text holds a secret or a private path, so publish may not write it; write it out again without that (" . ledgermerge::place($_->{n}, from => $from) . ')') for @_;
+    };
+    $unwritten->(@{ $lg->{withheld} || [] }) if @b || @left;
     if (@b) {
         $row->{result} = 'REFUSED:lint';
         $row->{blocking} = scalar @b;
@@ -332,7 +344,8 @@ sub run {
     # 0.1.28: then a second reader checks the result against the base: every line of it stands in the
     # text, or a line printed above names it.
     if (defined $ledger_base) {
-        my $mg = skills::core::ledger_merge($ledger_base, $body, $lg->{check});
+        my %w = (bad => $lg->{check}, from => $from);
+        my $mg = skills::core::ledger_merge($ledger_base, $body, %w);
         my $final = $mg->{text};
         # test only: one line goes missing, as a fault of the merge would leave it
         if (skills::util::test_mode() && ($ENV{STORE_TEST_PUBLISH_FAIL} // '') =~ /\Alose-(line|mark|words)\z/) {
@@ -341,29 +354,32 @@ sub run {
         }
         # 0.1.29: it refuses once, with each line to write again; from then on publish puts them back
         # itself, so no handoff is kept from being saved. An approval is only named: code never puts one
-        # back, and neither does it a line the lint would refuse.
-        my $lost = skills::core::ledger_verify($ledger_base, $final, $mg);
-        if (@$lost) {
-            my @l = @{ $mg->{lost} };
-            my $lost_f = "$dir/$skills::stage::LOST_TOLD";
-            my @ok = grep { !$_->{appr} && !$lg->{check}->($_->{text}) } @l;
-            my %ok = map { $_ => 1 } @ok;
-            if (!-e $lost_f) {
-                for my $x (@l) {
-                    my $t = $ok{$x} ? $x->{text} : $x->{appr} ? 'an approval; write it with its present state' : 'its text may not be written; write it clean';
-                    skills::cli::say("LOST $x->{name}: $_") for split /\n/, $t;
-                }
-                skills::util::append_line($lost_f, "$_\n") for @$lost;
-                _refuse($ctx, $row, 'ledger-lost ' . join(', ', @$lost) . "; draft kept at $dir/body.md");
-            }
-            $final = skills::core::ledger_restore($final, \@ok) if @ok;
-            for my $x ([ 'ledger-restored', @ok ], [ 'approval-dropped', grep { $_->{appr} } @l ], [ 'ledger-withheld', grep { !$_->{appr} && !$ok{$_} } @l ]) {
-                my ($rule, @i) = @$x;
-                next unless @i;
-                skills::cli::say("ADVISORY $rule " . join(', ', map { $_->{name} } @i));
-                $why->($rule);
-                $row->{lint_rules} = [ sort keys %{ { map { $_ => 1 } @{ $row->{lint_rules} }, $rule } } ];
-            }
+        # back. A line that may not be written refuses once too; then a note stands in its place, and the
+        # receipt names it as LOST.
+        skills::core::ledger_verify($ledger_base, $final, $mg, %w);
+        my @l = @{ $mg->{lost} };
+        my @appr = grep { $_->{appr} } @l;
+        my @back = grep { !$_->{appr} && !$lg->{check}->($_->{text}) } @l;
+        my %h;
+        my @held = grep { !$h{"$_->{n} $_->{name}"}++ } @{ $mg->{withheld} }, grep { !$_->{appr} && $lg->{check}->($_->{text}) } @l;
+        my $lost_f = "$dir/$skills::stage::LOST_TOLD";
+        if ((@l || @held) && !-e $lost_f) {
+            for my $x (@back) { skills::cli::say('LOST ' . $named->($x) . ": $_") for split /\n/, $x->{text} }
+            skills::cli::say("LOST $_->{name}: an approval; write it with its present state") for @appr;
+            $unwritten->(@held);
+            my %s;
+            my @n = grep { !$s{$_}++ } map { $named->($_) } @back, @appr, @held;
+            skills::util::append_line($lost_f, "$_\n") for @n;
+            _refuse($ctx, $row, 'ledger-lost ' . join(', ', @n) . "; draft kept at $dir/body.md");
+        }
+        $final = skills::core::ledger_restore($final, [ grep { !$_->{appr} } @l ], %w) if @l;
+        for my $x ([ 'ledger-restored', @back ], [ 'approval-dropped', @appr ], [ 'ledger-withheld', @held ]) {
+            my ($rule, @i) = @$x;
+            next unless @i;
+            if ($rule eq 'ledger-withheld') { skills::cli::say('LOST ' . $named->($_) . ": only a note stands for it; the old text is " . ledgermerge::place($_->{n}, %w)) for @i }
+            else { skills::cli::say("ADVISORY $rule " . join(', ', map { $named->($_) } @i)) }
+            $why->($rule);
+            $row->{lint_rules} = [ sort keys %{ { map { $_ => 1 } @{ $row->{lint_rules} }, $rule } } ];
         }
         if ($final ne $body) {
             $body = $final;
@@ -714,7 +730,7 @@ sub _newer_own {
     return $n && $n->{path} ne ($rec->{path} // $own // '') && ($n->{epoch} // 0) > $since ? $n : undef;
 }
 
-# _ledger_base(stage dir, settings, text, _newer_own) -> {text, at (the lines before it in its file), newer,
+# _ledger_base(stage dir, settings, text, _newer_own) -> {text, at (the lines before it in its file), file, newer,
 # expected, why}: the file the unchanged ledger lines come from.
 #   1. a handoff this session saved after begin (another stage): it holds the older lines and newer
 #      ones; `newer` names it;
@@ -730,12 +746,12 @@ sub _ledger_base {
         my $i = index($d->{text}, $d->{body});
         return { text => $d->{body}, at => ($i > 0 ? (substr($d->{text}, 0, $i) =~ tr/\n//) : 0) };
     };
-    return { %{ $doc->($n) }, newer => skills::store::stem_of($n->{path}) . (skills::store::cut_off($n) ? ' (cut off: it has no end line, so look for its missing lines in the one before it)' : '') } if $n;
+    return { %{ $doc->($n) }, file => $n->{path}, newer => skills::store::stem_of($n->{path}) . (skills::store::cut_off($n) ? ' (cut off: it has no end line, so look for its missing lines in the one before it)' : '') } if $n;
     return { text => undef } unless defined $rec->{path};
     for my $p ("$dir/$skills::stage::LEDGER_BASE", $rec->{path}) {
         next unless -f $p && (eval { skills::util::sha256_file($p) } // '') eq ($rec->{sha256} // '');
         my $d = skills::store::read_doc($p) or next;
-        return $doc->($d);
+        return { %{ $doc->($d) }, file => $rec->{path} };
     }
     return { text => undef, expected => $rec->{ids}, why => "$rec->{path} " . (-f $rec->{path} ? 'changed' : 'is gone') . ' since begin, and the copy in the stage too' };
 }

@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a file from before repo mode holds the user's words with a private path: left out they block, written clean or superseded they are saved, and a pointer line without an id, which no draft line could stand for, stays out; each is named without its text",
+ "note": "a file from before repo mode holds the user's words with a private path: left out they refuse once, written clean or superseded they are saved; a pointer line without an id, which the draft leaves out again, gets a note in its place; each is named without its text",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -76,7 +76,7 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-9: \"x y z\" — scope a; user\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "left out: blocked",
+   "name": "left out: refused",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -90,8 +90,10 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT private-path carried U-1 other-home$",
-     "^LINT private-path carried U-2 other-home$"
+     "^LOST U-1: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 13 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^LOST U-2: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 14 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^LOST line 17: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 17 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^REFUSED: ledger-lost U-1, U-2, line 17; draft kept at "
     ],
     "stdout_lacks": [
      "bob",
@@ -118,7 +120,9 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-withheld U-1, U-2, previous handoff line 17$",
+     "^ADVISORY ledger-changed line [0-9]+ U-1$",
+     "^ADVISORY ledger-retired U-2$",
+     "^LOST line 17: only a note stands for it; the old text is line 17 of 2026-10-21_09-00-00_11111111_retry\\.md$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -129,7 +133,8 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
-       "(?m)^- U-1: \"never write to <the shared folder>\" — scope export; user$"
+       "(?m)^- U-1: \"never write to <the shared folder>\" — scope export; user$",
+       "(?m)^- withheld: a secret or a private path is in it; the old text is line 17 of 2026-10-21_09-00-00_11111111_retry\\.md$"
       ],
       "lacks": [
        "bob"

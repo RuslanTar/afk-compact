@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a decision with a token in it and the word unchanged: left out, the lint names it; any line of the draft about that id, a remark, the item written out or a Superseded line, lets the handoff through without the old text, which is named. A line of several ids that the check refuses stays out by itself, since no single line could stand for it",
+ "note": "a decision with a token in it and the word unchanged: left out, publish refuses once and names it; a remark about it is then saved with a note that says where the old text is, and a Superseded line lets it go without one. A line of several ids that the check refuses gets one note over the same ids",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -63,7 +63,7 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Decisions and do-not-re-raise\n- D-9: log to stderr — because CI reads it (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "left out: blocked",
+   "name": "left out: refused once",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -77,11 +77,14 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT secret-hard carried D-5 rules="
+     "^LOST D-5: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 16 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^LOST D-6: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 17 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^LOST D-7: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 17 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^REFUSED: ledger-lost D-5, D-6, D-7; "
     ],
     "stdout_lacks": [
      "ghp_",
-     "carried D-6",
+     "^LINT ",
      "^Wrote handoff to: "
     ]
    }
@@ -91,7 +94,7 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Decisions and do-not-re-raise\n- D-5: the token in the export tools stays the same (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "a clean line",
+   "name": "a remark without the token",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -105,7 +108,9 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-withheld D-5, D-6, D-7$",
+     "^LOST D-5: only a note stands for it; the old text is line 16 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+     "^LOST D-6: only a note stands for it; the old text is line 17 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+     "^LOST D-7: only a note stands for it; the old text is line 17 of 2026-10-21_09-00-00_11111111_retry\\.md$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -116,7 +121,8 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
-       "(?m)^- D-5: the token in the export tools stays the same \\(user\\)$"
+       "(?m)^- D-5: the token in the export tools stays the same \\(user\\) — earlier text: withheld: a secret or a private path is in it; the old text is line 16 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+       "(?m)^- D-6, D-7: withheld: a secret or a private path is in it; the old text is line 17 of 2026-10-21_09-00-00_11111111_retry\\.md$"
       ],
       "lacks": [
        "ghp_"
@@ -159,6 +165,31 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Decisions and do-not-re-raise\n- D-9: the export tools keep their token — because it still works (user)\n- Superseded: D-5 by D-9 (2026-10-21 14:05 +0300)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
+   "name": "superseded: only the others are asked for",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry2",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "^ADVISORY ledger-retired D-5$",
+     "^REFUSED: ledger-lost D-6, D-7; "
+    ],
+    "stdout_lacks": [
+     "ghp_",
+     "LOST D-5",
+     "^Wrote handoff to: "
+    ]
+   }
+  },
+  {
    "name": "superseded",
    "cwd": "$TMP/repo",
    "argv": [
@@ -174,11 +205,13 @@
     "exit": 0,
     "stdout_has": [
      "^ADVISORY ledger-retired D-5$",
-     "^ADVISORY ledger-withheld D-6, D-7$",
+     "^LOST D-6: only a note stands for it; the old text is line 17 of 2026-10-21_14-05-30_11111111_again\\.md$",
+     "^LOST D-7: only a note stands for it; the old text is line 17 of 2026-10-21_14-05-30_11111111_again\\.md$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
      "ghp_",
+     "LOST D-5",
      "^LINT "
     ],
     "files": [
@@ -188,7 +221,8 @@
        "(?m)^- Superseded: D-5 by D-9 \\(2026-10-21 14:05 \\+0300\\)$"
       ],
       "lacks": [
-       "ghp_"
+       "ghp_",
+       "D-5: "
       ]
      }
     ]

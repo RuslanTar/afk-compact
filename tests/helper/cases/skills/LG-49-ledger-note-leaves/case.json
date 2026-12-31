@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a note that names several asks or decisions (`U-7, U-8: wait …`, `D-1, D-2: unchanged`, `U-7: … · U-8: …`) is not put back once each of them has a line of its own, or the mark that ended it, and is named by its line number; one with an id that has no line (D-6) stays; so does a rule in the user's words under two ids, until the draft writes one of them: then each has its own line with the words",
+ "note": "a note that names several asks (`U-7, U-8: wait …`, `U-7: … · U-8: …`) is not put back once the draft writes a new line for each of them, and is named by its line number; one with an id that the draft does not write (D-1, D-6) stays until it does, or ends it; so does a rule in the user's words under two ids, until the draft writes one of them: then each has its own line with the words",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -63,7 +63,7 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-7: ask \"write the report\" — status done (commit 1a2b3c4)\n- U-8: ask \"send it to Anna\" — status done (mail sent)\n## Decisions and do-not-re-raise\n- D-4: new schema — because the reader is gone (user)\n- Superseded: D-2 by D-4 (2026-10-21 14:05 +0300)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "three notes leave, one stays",
+   "name": "two notes leave, two stay",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -77,7 +77,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-unnumbered previous handoff lines 16-17, 22$",
+     "^ADVISORY ledger-unnumbered previous handoff lines 16-17$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -87,13 +87,13 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
+       "(?m)^- D-1, D-2: unchanged$",
        "(?m)^- D-1, D-6: settled with the vendor$",
        "(?m)^- U-2, U-3: \"never push on Friday\" — scope repo; user$"
       ],
       "lacks": [
        "do not start",
-       "waits",
-       "unchanged"
+       "waits"
       ]
      }
     ]
@@ -122,10 +122,10 @@
   },
   {
    "write": "$STAGE/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-2: holds for tags too\n## Decisions and do-not-re-raise\n- D-6: vendor signed — because the price is fixed (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-2: holds for tags too\n## Decisions and do-not-re-raise\n- D-1: retry budget 4 — because the gateway caps at 4 now (user)\n- D-6: vendor signed — because the price is fixed (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "the last note leaves, the rule stands under each id",
+   "name": "one more leaves, the rule stands under each id",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -150,6 +150,7 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
+       "(?m)^- D-1, D-2: unchanged$",
        "(?m)^- U-2: holds for tags too — words kept: \"never push on Friday\" — scope repo; user$",
        "(?m)^- U-3: \"never push on Friday\" — scope repo; user$"
       ],
