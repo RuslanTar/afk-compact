@@ -78,6 +78,10 @@ pub fn test_builtins() -> &'static [Builtin] {
             name: "reconcile_run",
             run: t_reconcile_run,
         },
+        Builtin {
+            name: "reconcile_call",
+            run: t_reconcile_call,
+        },
     ]
 }
 
@@ -182,7 +186,7 @@ fn t_watch_end(_: &Ctx, line: &Tv) -> Result<Tv, String> {
 }
 
 /// `reconcile_run` (native/tests/cmd_reconcile.rs): reconcile::run with a budget: `{"sid", "root",
-/// "transcript", "cwd", "budget_ms", "final": 0|1}` -> its counts and `waits`, as a JSON text.
+/// "transcript", "cwd", "budget_ms", "sweep_min_ms", "final": 0|1}` -> its counts and `waits`, as a JSON text.
 fn t_reconcile_run(_: &Ctx, line: &Tv) -> Result<Tv, String> {
     let mut rc = start(line)?;
     let text = |k: &str| {
@@ -197,7 +201,8 @@ fn t_reconcile_run(_: &Ctx, line: &Tv) -> Result<Tv, String> {
         last: int("final") == Some(1),
         cutoff: reconcile::cutoff(&rc),
     };
-    let n = reconcile::run(&mut rc, &ask);
+    let sweep_min = int("sweep_min_ms").ok_or("sweep_min_ms")?;
+    let n = reconcile::run_sweeping(&mut rc, &ask, sweep_min);
     let mut kv: Vec<(&str, Val)> = [
         ("late", n.late),
         ("unresolved", n.unresolved),
@@ -220,4 +225,14 @@ fn t_reconcile_run(_: &Ctx, line: &Tv) -> Result<Tv, String> {
         kv.push(("waits", Val::Map(waits.collect())));
     }
     Ok(Tv::text(&jsonc::encode_bytes(&jsonc::map(kv))))
+}
+
+/// `reconcile_call` (native/tests/cmd_reconcile.rs): the whole command with a minute for each budget: its
+/// words as a list -> its exit code; what it prints comes
+/// after all answers.
+fn t_reconcile_call(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+    let words = line.as_arr().ok_or("no list")?;
+    let words: Option<Vec<Vec<u8>>> = words.iter().map(|w| Some(w.as_str()?.into())).collect();
+    let code = crate::corelib::cmd::reconcile::with_time(&words.ok_or("no text")?);
+    Ok(Tv::Num(code.to_string()))
 }
