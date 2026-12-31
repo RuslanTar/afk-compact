@@ -408,7 +408,7 @@ pub struct Seen {
     pub left: Vec<String>,
 }
 
-fn run(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Seen {
+pub fn run(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Seen {
     lay(stage, dir, c);
     let o = command(stage, dir, c, side).output().unwrap();
     Seen {

@@ -492,6 +492,9 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/corelib/restart_gate.rs
 
 ## src/corelib/restart_note.rs
+libc	src/corelib/restart_note.rs	kill	respawn-cancel: TERM to a detached respawn whose pid and start time are the recorded ones
+libc	src/corelib/restart_note.rs	pid_t	the same call
+libc	src/corelib/restart_note.rs	SIGTERM	the same call
 
 ## src/corelib/restart_launcher.rs
 
