@@ -11,6 +11,7 @@ pub mod plugin;
 pub mod restart;
 pub mod rights;
 pub mod roots;
+pub mod session;
 pub mod usage;
 pub mod values;
 pub mod window;

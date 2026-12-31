@@ -5,7 +5,9 @@
 use crate::args::{self, Parsed, Stop};
 use crate::corelib::rc::{Init, RunCtx};
 use crate::corelib::settings_read::flags_from;
-use crate::corelib::status::{health, idle, plugin, restart, rights, roots, usage, values, window};
+use crate::corelib::status::{
+    health, idle, plugin, restart, rights, roots, session, usage, values, window,
+};
 use crate::corelib::{disposable_legacy, rollup};
 use crate::jsonc::PStr;
 use crate::skills::core_queue;
@@ -61,6 +63,12 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
     } else {
         out.push(window::settings_only_line(&rc));
     }
+    if sid.is_some() {
+        out.push(session::escalation_line(&mods, &classic));
+        out.push(session::halt_line(&rc, &mods, None));
+        out.push(session::policy_line(&mods));
+        out.push(session::last_hook_line(&classic));
+    }
     out.extend(plugin::smoke_lines(&rc));
     out.extend(rights::allow_lines(&rc, cwd));
     let old = disposable_legacy::disposable_legacy(&rc).path.is_some();
@@ -83,7 +91,8 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
     out.extend(values::queue_lines(&rc));
     out.extend(roots::kept_lines(&rc));
     out.push(health::rulings_setting_line(&rc));
-    out.extend(health::health_line(&classic, None));
+    let unfiled = session::unfiled(&rc, || None, |_, _| true);
+    out.extend(health::health_line(&classic, unfiled));
     let lines = watch::status::lines(&rc, &mut wctx, &|rule| rule.to_vec());
     out.extend(lines.into_iter().map(bytes));
     Ok(out)

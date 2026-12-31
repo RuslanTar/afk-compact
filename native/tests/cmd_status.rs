@@ -26,7 +26,9 @@ const PARTS: &str = r#"sub parts {
     *plugver::line = sub { undef };
     *jobrec::unmatched = sub { return [] };
     *cachestate::last_main = sub { undef };
-    *_unfiled_now = sub { undef };
+    *sessions::count_fresh = sub { 1 };
+    require "gsd.pm";
+    *gsd::transcript_path = sub { undef };
     require "watch.pm"; require watch::alerts;
     *watch::alerts::text_for = sub { $_[1] };
     if (!defined rc::watch()) { args::out(plugin_lines(), root_lines()); return 0 }
@@ -36,7 +38,7 @@ const PARTS: &str = r#"sub parts {
     if (defined $sid) {
         push @out, thresholds($mod);
         $headless = is_headless($mod);
-        push @out, headless_lines($headless);
+        push @out, headless_lines($headless), blocks($sid, $mod, $classic);
     } else {
         push @out, sprintf('thresholds: settings only (target %s · soft max %s · min_window %s)',
                            target_set(), rc::val('compact_soft_max_tokens'), min_window());
@@ -66,6 +68,28 @@ fn world(tag: &str) -> World {
     let block = &perl[from..to];
     let sub = format!(
         "sub thresholds {{\n    my ($mod) = @_;\n    my @out;\n{block}    return @out;\n}}\n"
+    );
+    // and so are the blocks about the session
+    let cut = |from: &str, to: &str| {
+        let at = perl.find(from).unwrap();
+        &perl[at..at + perl[at..].find(to).unwrap()]
+    };
+    let blocks = [
+        cut("    # escalations\n", "    # halt and continues"),
+        cut(
+            "    my $now = util::now();\n    my ($rec)",
+            "    push @out, smoke_lines()",
+        ),
+        cut("    my $pol = _last(", "    push @out, store_lines("),
+        cut(
+            "    my $last_row = ",
+            "    push @out, rulings_setting_line()",
+        ),
+    ]
+    .concat();
+    let sub = format!(
+        "{sub}sub blocks {{\n    my ($sid, $mod, $classic) = @_;\n    my $d = rc::sid_dir();\n    \
+         my @all = (@$mod, @$classic);\n    my @out;\n{blocks}    return @out;\n}}\n"
     );
     assert!(perl.contains(LAST));
     let perl = perl.replace(LAST, &(sub + PARTS));
@@ -937,4 +961,69 @@ fn relaunch_repository_mode_and_queue() {
     has(7, "handoff_root must stay outside");
     has(8, "queue check");
     has(9, "degraded (not-executable)");
+}
+
+#[test]
+fn the_sessions_state() {
+    let w = world("st-ses");
+    let halt = at(&format!("{SID}/halt.json"));
+    let unfiled = at(&format!("{SID}/rulings/unfiled.json"));
+    let sent = |ts: &str, result: &str| {
+        format!("{{\"ts\":\"{ts}\",\"ev\":\"continue\",\"result\":\"{result}\"}}\n")
+    };
+    let file = |more: &str| format!("{{\"v\":1,\"sid\":\"{SID}\"{more}}}");
+    let one = |name: &str| base(&w, name, "\"max_auto_continues_per_hour\":\"3.9\"", "");
+    let all = [
+        one("escalations")
+            .file(
+                &stream(),
+                row("halt", "")
+                    + &row("halt", "")
+                    + &row("copy", ",\"result\":\"mismatch\"")
+                    + &row("copy_mismatch", "")
+                    + &row(
+                        "policy",
+                        ",\"mods_managed_only\":true,\"hooks_managed_only\":0",
+                    ),
+            )
+            .file(
+                &classic(),
+                row("copy", ",\"result\":\"mismatch\",\"writer\":\"helper\"")
+                    + &row("copy", ",\"result\":\"mismatch\",\"writer\":\"mod\"")
+                    + &row("copy", ",\"result\":\"mismatch\",\"trailer\":true")
+                    + &row("verdict_mismatch", ",\"trailer\":true")
+                    + &row("copy_failed", ""),
+            ),
+        one("verdicts").file(
+            &classic(),
+            row("verdict_mismatch", "") + "{\"ev\":\"x\",\"ts\":\"2027\"}\n",
+        ),
+        one("halted").file(&halt, "{\"active\":true,\"reason\":\"caf\\u00e9\"}"),
+        one("halted, no reason").file(&halt, "{\"halted\":1}"),
+        one("not halted").file(&halt, "{\"active\":false,\"reason\":\"x\"}"),
+        one("a damaged halt").file(&halt, "[1"),
+        one("continues").file(
+            &stream(),
+            sent("2026-10-21T13:30:00+03:00", "submitted")
+                + &sent("2026-10-21T13:05:12+03:00", "submitted")
+                + &sent("2026-10-21T14:01:00+03:00", "refused")
+                + &sent("x", "submitted"),
+        ),
+        one("unfiled")
+            .file(&unfiled, file(",\"read\":true,\"count\":4"))
+            .file(&classic(), row("health_compaction", "")),
+        one("unfiled, unread")
+            .file(&unfiled, file(",\"read\":false,\"count\":4"))
+            .file(&classic(), row("health_compaction", "")),
+        one("unfiled, stale").file(&unfiled, file(",\"stale\":true")),
+        one("unfiled, another's").file(&unfiled, "{\"v\":1,\"sid\":\"x\",\"stale\":true}"),
+    ]
+    .map(|c| c.step(call(&w, &[])));
+    let ran = same(&w, &all);
+    let has = |n: usize, t: &str| assert!(out(&ran[n]).contains(t), "{t}\n{}", out(&ran[n]));
+    has(0, "escalations: copy_failed 1, copy_mismatch 2, halt 2\n");
+    has(2, "halt: on (café) · continues this hour: 0 of 3\n");
+    has(6, "continues this hour: 1 of 3\n");
+    has(7, "unfiled 4");
+    has(9, "unfiled not checked");
 }
