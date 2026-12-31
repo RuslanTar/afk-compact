@@ -1177,3 +1177,348 @@ fn lstart(pid: u32) -> String {
         .unwrap();
     String::from_utf8(o.stdout).unwrap()
 }
+
+/// A wrapper's call: the store root, its name and arguments, then settings flags.
+fn wrap(root: &str, w: &str, own: &[&str], flags: &[&str]) -> Call {
+    let mut a = vec![root, w];
+    a.extend(own);
+    a.push("--");
+    a.extend(flags);
+    call("wrap", &a)
+}
+
+fn touch(t: &Tmp, rel: &str) {
+    let f = std::fs::File::options();
+    let f = f.clone().write(true).open(t.0.join(rel)).unwrap();
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_792_000_000);
+    f.set_modified(at).unwrap();
+}
+
+/// A text that the shipped rules call a secret, put together here.
+fn secret() -> String {
+    ["ghp", "_", "0123456789abcdefghijABCDEFGHIJ456789"].concat()
+}
+
+#[test]
+fn gates() {
+    let t = Tmp::new("gates");
+    let tree = || {
+        t.clear();
+        t.dir("home");
+        t.dir("root");
+        t.put("in/a.txt", "one\n");
+        t.put("in/b.txt", "one\n");
+        t.put("in/caf\u{e9}.txt", "caf\u{e9}\n");
+        t.put("in/raw.bin", b"\xff\x00\xfe\n");
+        t.put("in/key.txt", format!("token {}\n", secret()));
+        // a hit of a warning rule alone
+        let odd = [
+            "zK8", "qPx2", "LmW9", "vRt4", "BnY7", "cJd5", "HsG3", "fUe6", "aT9k", "Wq3z",
+        ]
+        .concat();
+        t.put("in/warn.txt", format!("value {odd}\n"));
+        t.put("in/.env", "A=1\n");
+        t.put("in/id_rsa", "x\n");
+        t.put("in/big.txt", "b".repeat(300));
+        t.put("in/half.txt", "h".repeat(150));
+        t.put("in/tasks/b1.output", "out\n");
+        t.put("in/empty", "");
+        t.link("in/link.txt", ".env");
+        for f in [
+            "a.txt",
+            "b.txt",
+            "caf\u{e9}.txt",
+            "raw.bin",
+            "key.txt",
+            ".env",
+            "id_rsa",
+        ] {
+            touch(&t, &format!("in/{f}"));
+        }
+        for f in [
+            "big.txt",
+            "half.txt",
+            "tasks/b1.output",
+            "empty",
+            "warn.txt",
+        ] {
+            touch(&t, &format!("in/{f}"));
+        }
+    };
+    let root = t.at("root");
+    let names = [
+        "a.txt",
+        "b.txt",
+        "caf\u{e9}.txt",
+        "raw.bin",
+        "key.txt",
+        "warn.txt",
+        ".env",
+        "id_rsa",
+        "big.txt",
+        "half.txt",
+        "tasks/b1.output",
+        "empty",
+        "link.txt",
+        "none",
+    ];
+    let paths: Vec<String> = names.iter().map(|n| t.at(&format!("in/{n}"))).collect();
+    let mut calls = Vec::new();
+    for p in &paths {
+        calls.push(wrap(&root, "gate", &[p], &[]));
+        calls.push(wrap(&root, "denied", &[p], &[]));
+    }
+    calls.push(wrap(&root, "denied", &["/x/projects/a/5e55.jsonl"], &[]));
+    let text = format!("caf\u{e9} {} end\n", secret());
+    calls.push(wrap(&root, "redact", &[&text], &[]));
+    calls.push(wrap(&root, "redact", &["plain"], &[]));
+    let keep = t.at("keep");
+    let mut own = vec![&keep[..]];
+    own.extend(paths.iter().map(|p| &p[..]));
+    own.push(&paths[0]);
+    calls.push(wrap(&root, "evidence", &own, &[]));
+    let n = same(&calls, &[], &t.0, &tree);
+    assert!(with(&n, "redact") >= 3);
+    assert!(with(&n, "withhold") >= 3);
+    let last = plain(n.last().unwrap());
+    for word in [
+        "copied", "dup", "ref-only", "redacted", "withheld", "missing",
+    ] {
+        assert!(last.contains(word), "{word}");
+    }
+    assert!(!last.contains(&secret()[..8]));
+}
+
+#[test]
+fn places() {
+    let t = Tmp::new("places");
+    let pin = format!("root/.sessions/{SID}.json");
+    let tree = || {
+        t.clear();
+        t.dir("home");
+        t.repo("r");
+        t.put("r/.gitignore", "out/\n*.log\n");
+        t.git("r", &["checkout", "-q", "-b", "feat/ABC-123-x"]);
+        t.dir("plain");
+        t.put(&pin, "{\"bucket\":\"r/pinned\"}");
+        t.put(
+            "STATE.md",
+            "---\nstatus: executing\ncurrent_phase: 3\n---\nLast activity: today\n",
+        );
+        let long = "w \u{e9} ".repeat(60);
+        t.put(
+            "long/STATE.md",
+            format!("Status: {long}\nPhase: {long}\nStopped at: {long}\nLast activity: {long}\n"),
+        );
+        t.put("empty/STATE.md", "x\n");
+    };
+    let root = t.at("root");
+    let (r, plain_dir) = (t.at("r"), t.at("plain"));
+    let mut calls = Vec::new();
+    for p in ["out/x", "a.log", "README.md", "", "../y"] {
+        calls.push(call("check_ignore", &[&r[..], p]));
+    }
+    calls.push(call("check_ignore", &[&plain_dir[..], "x"]));
+    calls.push(("check_ignore", vec![None, Some(b"x".to_vec())]));
+    for p in [
+        "STATE.md",
+        "long/STATE.md",
+        "empty/STATE.md",
+        "none",
+        "plain",
+    ] {
+        calls.push(call("gsd_line", &[t.at(p)]));
+    }
+    // a path that leaves too little room for the stopped-at text
+    let deep = format!("{}/long/STATE.md", t.at(&"./".repeat(150)));
+    calls.push(call("gsd_line", &[deep]));
+    let other = "5e55b002-0c0f-4f1e-9a00-00000000b002";
+    calls.push(wrap(&root, "bucket", &[SID, &r, "topic"], &[]));
+    calls.push(wrap(&root, "bucket", &[other, &r, "topic"], &[]));
+    calls.push(wrap(&root, "bucket", &[other, &plain_dir, "A Topic!"], &[]));
+    calls.push(wrap(&root, "bucket", &[other, &plain_dir], &[]));
+    for s in ["feat/ABC-123-x", "main", "", "caf\u{e9}-ABC-9", "x/12-y"] {
+        calls.push(wrap(&root, "ticket", &[s], &[]));
+        calls.push(wrap(&root, "ticket", &[s], &["ticket_pattern", "[0-9]+"]));
+    }
+    calls.push(wrap(&root, "ended", &[other], &[]));
+    let n = same(&calls, &[], &t.0, &tree);
+    assert_eq!(with(&n, "pinned"), 1);
+    assert_eq!(with(&n, "ABC-123"), 2, "{n:?}");
+    assert!(with(&n, "\u{2026}") >= 2);
+}
+
+#[test]
+fn queue_and_gsd() {
+    let t = Tmp::new("queue");
+    let q = |name: &str, body: &str| {
+        t.put(name, format!("#!/bin/sh\n{body}\n"));
+        let p = t.0.join(name);
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    let tag = "\"schema\":\"queue-stub/v1\"";
+    let slug: String = t
+        .at("r")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let tree = || {
+        t.clear();
+        t.dir("root");
+        t.repo("r");
+        q(
+            "ok",
+            &format!(
+                "echo '{{{tag},\"lane\":\"lane:r/x\",\"items\":[{{\"id\":\"q1\"}}],\"commands\":[\"a\"]}}'"
+            ),
+        );
+        q("none", &format!("echo '{{{tag},\"lane\":null}}'"));
+        q("untagged", "echo '{}'");
+        q("words", "echo hello caf\u{e9}");
+        q("fails", "echo no; exit 4");
+        t.put("nox", "x");
+        t.put("r/.planning/STATE.md", "---\nstatus: executing\n---\n");
+        let row = "{\"type\":\"user\",\"timestamp\":\"2026-10-21T12:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"<command-name>/gsd-execute-phase</command-name>\\n<command-args>3</command-args>\"}}\n";
+        t.put(&format!("home/.claude/projects/{slug}/{SID}.jsonl"), row);
+    };
+    let root = t.at("root");
+    let mut calls = vec![wrap(&root, "queue", &[SID], &[])];
+    for name in ["ok", "none", "untagged", "words", "fails", "nox", "missing"] {
+        let cmd = t.at(name);
+        calls.push(wrap(&root, "queue", &[SID, &cmd], &[]));
+        calls.push(wrap(&root, "call", &[&cmd, "adopt", "--lane"], &[]));
+    }
+    let r = t.at("r");
+    calls.push(wrap(&root, "gsd", &[SID, &r, &r], &[]));
+    calls.push(wrap(
+        &root,
+        "gsd",
+        &["5e55b002-0c0f-4f1e-9a00-00000000b002", &r, &r],
+        &[],
+    ));
+    let n = same(&calls, &[], &t.0, &tree);
+    assert_eq!(with(&n, "1 open in"), 1, "{n:?}");
+    assert_eq!(with(&n, "gsd-"), 1);
+}
+
+/// Documents of every kind that `integrity` tells apart, under the plugin's name and its former one.
+fn store_docs(own: &str, old: &str) -> Vec<String> {
+    let (a, z) = ("0a1b2c3d", "ffff0000");
+    let text = |name: &str, scope: &str, open: &str, close: &str| {
+        let end = if close.is_empty() {
+            String::new()
+        } else {
+            format!("\u{27ea}/{name} n={close}\u{27eb}\n")
+        };
+        format!(
+            "\u{27ea}{name} v1 n={open}{scope}\u{27eb}\n## User constraints\nnone\n\n## Now\nx\n{end}"
+        )
+    };
+    let hand = "kind: handoff\n";
+    let mut l = Vec::new();
+    for name in [own, old, "other-name"] {
+        for fm in [
+            hand.to_string(),
+            format!("{hand}nonce: {a}\n"),
+            format!("{hand}nonce: {z}\n"),
+            format!("{hand}writer: mod\n"),
+            format!("{hand}bad line\n"),
+            String::new(),
+        ] {
+            for (scope, close) in [
+                (" s=main", a),
+                (" s=main", z),
+                (" s=main", ""),
+                (" s=sub", a),
+                ("", a),
+            ] {
+                l.push(format!("---\n{fm}---\n{}", text(name, scope, a, close)));
+            }
+        }
+    }
+    let copy = |more: &str| format!("---\nwriter: postcompact\n{more}---\n");
+    let bare = text(own, "", a, a);
+    for more in [
+        "kind: compact-summary\nactor: main\n",
+        "kind: compact-summary\nactor: x\n",
+        "kind: subagent-summary\n",
+        "kind: compact-summary\nverdict: ok-trailer\n",
+        "kind: compact-summary\nverdict: okay\n",
+        "kind: compact-summary\nsummary_text: not saved\ntranscript_path: /t/\u{e9}.jsonl\n",
+        "kind: compact-summary\nsummary_text: not saved\n",
+        "kind: subagent-summary\nsummary_text: not saved\n",
+    ] {
+        l.push(copy(more) + &bare);
+        l.push(copy(more) + "no marker\n");
+    }
+    l.push(String::new());
+    l.push("plain\n".into());
+    // a marker inside a summary tag, its closing line after it
+    let inside = text(old, " s=main", a, "");
+    let end = format!("\u{27ea}/{old} n={a}\u{27eb}\n");
+    l.push(format!(
+        "---\n{hand}---\n<summary>\n{inside}</summary>\n{end}"
+    ));
+    // longer than what is read
+    let long = "y\n".repeat(2_200_000);
+    let whole = text(own, " s=main", a, a);
+    l.push(format!("---\n{hand}---\n{whole}{long}{whole}"));
+    l
+}
+
+#[test]
+fn documents() {
+    let t = Tmp::new("docs");
+    let own = std::fs::read_to_string(repo().join("plugin/.claude-plugin/plugin.json")).unwrap();
+    let own = own
+        .split("\"name\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .nth(1)
+        .unwrap()
+        .to_string();
+    let table =
+        std::fs::read_to_string(repo().join("native/src/corelib/settings_table.rs")).unwrap();
+    let old = table.split("FORMER_NAMES: &[&str] = &[\"").nth(1).unwrap();
+    let old = old.split('"').next().unwrap().to_string();
+    let docs = store_docs(&own, &old);
+    let tree = || {
+        t.clear();
+        t.dir("home");
+        t.dir("root");
+        for (i, d) in docs.iter().enumerate() {
+            t.put(&format!("d{i}.md"), d);
+        }
+    };
+    let root = t.at("root");
+    let mut calls: Vec<Call> = (0..docs.len())
+        .map(|i| wrap(&root, "integrity", &[&t.at(&format!("d{i}.md"))], &[]))
+        .collect();
+    calls.push(wrap(&root, "integrity", &[&t.at("none")], &[]));
+    let base = "## User constraints\n- U1 (2026-10-20) keep caf\u{e9}\n- U2 (2026-10-20) also\n\n## Decisions\n- D1 one\n- D2 two\n\n## Now\nx\n";
+    for draft in [
+        base,
+        "## User constraints\n- U1 (2026-10-20) keep caf\u{e9}\n\n## Decisions\n- D3 three\n",
+        "## User constraints\nnone\n\n## Now\nx\n",
+        "",
+    ] {
+        calls.push(wrap(&root, "ledger", &[base, draft], &[]));
+    }
+    let n = same(&calls, &[], &t.0, &tree);
+    for word in [
+        "ok",
+        "possibly truncated",
+        "legacy",
+        "unshaped",
+        "pointer",
+        "s=sub",
+    ] {
+        assert!(
+            with(&n, word) > 0,
+            "{word}: {:?}",
+            n.iter().map(|l| plain(l)).collect::<Vec<_>>()
+        );
+    }
+    assert!(with(&n, &old) > 0, "no former name was read");
+}

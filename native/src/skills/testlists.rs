@@ -120,11 +120,13 @@ pub fn call(x: &Args) -> Result<Option<Result<Tv, Died>>, String> {
                 }),
             ]),
         },
-        "check_ignore" => match gitfacts::check_ignore(x.opt(0).map(util::text).as_ref(), &at(1)?) {
-            None => Tv::Null,
-            Some(on) => n(u8::from(on)),
-        },
-        "gsd_state" => o(core_calls::gsd_state(&at(0)?).as_ref()),
+        "check_ignore" => {
+            match gitfacts::check_ignore(x.opt(0).map(util::text).as_ref(), &at(1)?) {
+                None => Tv::Null,
+                Some(on) => n(u8::from(on)),
+            }
+        }
+        "gsd_line" => o(core_calls::gsd_state(&at(0)?).as_ref()),
         "wrap" => return Ok(Some(wrapped(x))),
         "exports" | "stage" | "store" | "pin" | "peers" => {
             return Ok(Some(with_ctx(x)));
@@ -263,28 +265,36 @@ fn hits(l: &[super::core::Hit]) -> Tv {
 /// The wrappers of core.pm that need a context: the store root, the wrapper, its arguments, `--`,
 /// settings flags.
 fn wrapped(x: &Args) -> Result<Tv, Died> {
-    let n_args = x.len();
+    let n_args = x.list.len();
     let all: Vec<Option<PStr>> = (0..n_args).map(|i| x.opt(i).map(util::text)).collect();
-    let cut = all.iter().position(|p| p.as_ref().is_some_and(|p| p.b == b"--"));
+    let cut = all
+        .iter()
+        .position(|p| p.as_ref().is_some_and(|p| p.b == b"--"));
     let (own, flags) = all.split_at(cut.unwrap_or(n_args));
     let arg = |i: usize| own.get(i + 2).cloned().flatten();
     let at = |i: usize| arg(i).unwrap_or_else(|| PStr::ascii(""));
     let mut f = vec![("handoff_root", own[0].as_ref())];
     for p in flags.get(1..).unwrap_or_default().chunks(2) {
         let known = ["ticket_pattern", "log_dir", "queue_cmd", "driver_skills"];
-        let k = p[0].as_ref().and_then(|k| known.iter().find(|n| util::is(k, n)));
+        let k = p[0]
+            .as_ref()
+            .and_then(|k| known.iter().find(|n| util::is(k, n)));
         f.push((*k.expect("a flag of the list"), p[1].as_ref()));
     }
     let mut c = Sctx::new("inventory", &f).map_err(died)?;
     let sid = at(0);
-    let name = own[1].as_ref().map(|p| String::from_utf8_lossy(&p.b).into_owned());
+    let name = own[1]
+        .as_ref()
+        .map(|p| String::from_utf8_lossy(&p.b).into_owned());
     Ok(match name.as_deref().unwrap_or("") {
         "gate" => {
             let g = core_calls::classify_file_hits(&mut c.rc, &at(0)).map_err(died)?;
             let raw = g.raw.map(|r| PStr::bytes(&r));
             Tv::Arr(vec![a(g.verdict), hits(&g.hits), o(raw.as_ref())])
         }
-        "denied" => n(u8::from(core_calls::denied_path(&mut c.rc, &at(0)).map_err(died)?)),
+        "denied" => n(u8::from(
+            core_calls::denied_path(&mut c.rc, &at(0)).map_err(died)?,
+        )),
         "redact" => {
             let (s, l) = core_calls::secrets_redact(&mut c.rc, &at(0)).map_err(died)?;
             Tv::Arr(vec![t(&s), hits(&l)])
@@ -321,7 +331,12 @@ fn wrapped(x: &Args) -> Result<Tv, Died> {
         "bucket" => {
             let b = core_calls::bucket_resolve(&mut c.rc, &sid, &at(1), arg(2).as_ref());
             let b = b.map_err(died)?;
-            Tv::Arr(vec![t(&b.path), t(&b.rel), a(b.source.label()), t(&util::text(&b.repo))])
+            Tv::Arr(vec![
+                t(&b.path),
+                t(&b.rel),
+                a(b.source.label()),
+                t(&util::text(&b.repo)),
+            ])
         }
         "ticket" => {
             let id = core_calls::ticket(&mut c.rc, arg(0).as_ref()).map_err(died)?;
@@ -345,8 +360,7 @@ fn wrapped(x: &Args) -> Result<Tv, Died> {
         }
         "queue" => {
             c.set_sid(&sid);
-            let cmd = c.setting_text("queue_cmd");
-            let l = core_calls::queue_lane(&mut c.rc, &sid, cmd.as_ref(), 5000);
+            let l = core_calls::queue_lane(&mut c.rc, &sid, arg(1).as_ref(), 5000);
             let mode = core_calls::queue_mode(&l).text();
             let named = l.named();
             let st = match &l {

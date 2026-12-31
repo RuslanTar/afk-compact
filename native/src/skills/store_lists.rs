@@ -1,6 +1,7 @@
 //! store_lists: what the handoff tree holds (plugin/helper/lib/skills/store.pm): its buckets, the documents
 //! of one, a repository's exports, the drafts; and a manifest's line.
 
+use super::core_calls;
 use super::perl::S;
 use super::sctx::Sctx;
 use super::stamps::files_ending;
