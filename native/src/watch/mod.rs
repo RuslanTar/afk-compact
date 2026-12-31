@@ -13,9 +13,9 @@
 //! check is ctx init's watch dir (the folder core passed, else the log_dir setting, else
 //! `<root>/.watch`), and a path with no util::clean_path form is skipped.
 
-use crate::corelib::rc::{Init, RunCtx};
-use crate::corelib::{resume_waits, rollup, scope, transcript_rows, watchcall};
-use crate::jsonc::{self, Val};
+use crate::corelib::rc::{self, Init, RunCtx};
+use crate::corelib::{reconcile, resume_waits, rollup, scope, transcript_rows, watchcall};
+use crate::jsonc::{self, PStr, Val};
 use crate::testkit::{Builtin, Ctx, Tv};
 
 pub mod alerts;
@@ -67,6 +67,14 @@ pub fn test_builtins() -> &'static [Builtin] {
         Builtin {
             name: "watch_step",
             run: testcall::step,
+        },
+        Builtin {
+            name: "reconcile_run",
+            run: t_reconcile_run,
+        },
+        Builtin {
+            name: "reconcile_call",
+            run: t_reconcile_call,
         },
     ]
 }
@@ -169,4 +177,56 @@ fn t_watch_end(_: &Ctx, line: &Tv) -> Result<Tv, String> {
     let left = line.get("left_ms").and_then(Tv::as_i64).ok_or("left_ms")?;
     watchcall::finished(&mut rc, waits, transcript, left);
     Ok(Tv::Null)
+}
+
+/// `reconcile_run` (native/tests/cmd_reconcile.rs): reconcile::run with a budget: `{"sid", "root",
+/// "transcript", "cwd", "budget_ms", "sweep_min_ms", "final": 0|1}` -> its counts and `waits`, as a JSON text.
+fn t_reconcile_run(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+    let mut rc = start(line)?;
+    let text = |k: &str| {
+        let t = line.get(k).and_then(Tv::as_str);
+        t.map_or(Val::Null, |t| io::bstr(t.as_bytes()))
+    };
+    let int = |k: &str| line.get(k).and_then(Tv::as_i64);
+    let ask = reconcile::Ask {
+        transcript: text("transcript"),
+        cwd: text("cwd"),
+        budget_ms: int("budget_ms").ok_or("budget_ms")?,
+        last: int("final") == Some(1),
+        cutoff: reconcile::cutoff(&rc),
+    };
+    let sweep_min = int("sweep_min_ms").ok_or("sweep_min_ms")?;
+    let n = reconcile::run_sweeping(&mut rc, &ask, sweep_min);
+    let mut kv: Vec<(&str, Val)> = [
+        ("late", n.late),
+        ("unresolved", n.unresolved),
+        ("precompute_not_reused", n.precompute_not_reused),
+        ("order_anomaly", n.order_anomaly),
+        ("undelivered", n.undelivered),
+        ("saved", n.saved),
+        ("kept", n.kept),
+        ("dropped", n.dropped),
+        ("attributed", n.attributed),
+        ("waited", n.waited),
+    ]
+    .map(|(k, n)| (k, rc::number(n)))
+    .into();
+    if n.busy {
+        kv.push(("busy", rc::number(1)));
+    }
+    if !n.waits.is_empty() {
+        let waits = n.waits.iter().map(|(k, f)| (PStr::bytes(k), io::bstr(f)));
+        kv.push(("waits", Val::Map(waits.collect())));
+    }
+    Ok(Tv::text(&jsonc::encode_bytes(&jsonc::map(kv))))
+}
+
+/// `reconcile_call` (native/tests/cmd_reconcile.rs): the whole command with a minute for each budget: its
+/// words as a list -> its exit code; what it prints comes
+/// after all answers.
+fn t_reconcile_call(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+    let words = line.as_arr().ok_or("no list")?;
+    let words: Option<Vec<Vec<u8>>> = words.iter().map(|w| Some(w.as_str()?.into())).collect();
+    let code = crate::corelib::cmd::reconcile::with_time(&words.ok_or("no text")?);
+    Ok(Tv::Num(code.to_string()))
 }

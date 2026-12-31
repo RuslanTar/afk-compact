@@ -371,13 +371,12 @@ impl World {
                 Some(d) => {
                     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
                     std::fs::write(&p, d).unwrap();
-                    // an evidence row holds the file's time
-                    if p.starts_with(self.dir.join("x")) {
-                        let at =
-                            std::time::UNIX_EPOCH + std::time::Duration::from_secs(NOW_S as u64);
-                        let f = std::fs::File::options().write(true).open(&p).unwrap();
-                        f.set_modified(at).unwrap();
-                    }
+                    // one time for all: an evidence list or row names it
+                    let own = p.starts_with(self.dir.join("x"));
+                    let at = if own { NOW_S as u64 } else { 1_792_000_000 };
+                    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(at);
+                    let f = std::fs::File::options().write(true).open(&p).unwrap();
+                    f.set_modified(at).unwrap();
                 }
             }
         }

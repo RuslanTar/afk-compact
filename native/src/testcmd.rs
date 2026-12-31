@@ -118,6 +118,8 @@ pub const PORTED: &[&str] = &[
     "skills",
     "watch_call",
     "watch_step",
+    "reconcile_run",
+    "reconcile_call",
     "detect_tsv",
     "copy_text",
 ];
