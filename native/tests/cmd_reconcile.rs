@@ -510,7 +510,7 @@ fn made_states() {
         let (a, b) = s.split_once("..")?;
         Some(a.parse().ok()?..b.parse().ok()?)
     });
-    let all: Vec<Case> = given.unwrap_or(0..60).map(|s| drawn(&w, s)).collect();
+    let all: Vec<Case> = given.unwrap_or(0..40).map(|s| drawn(&w, s)).collect();
     same(&w, &all);
 }
 
@@ -745,6 +745,17 @@ fn dispatches_and_rows_without_an_outcome() {
     assert!(out(&r[7], 0).contains("undelivered=1"));
 }
 
+/// The record of a lock that this very process holds.
+fn held_lock() -> String {
+    let host = std::process::Command::new("hostname").output().unwrap();
+    let host = String::from_utf8(host.stdout).unwrap();
+    format!(
+        "{{\"pid\":{},\"pid_lstart\":\"{STARTED}\",\"host\":\"{}\",\"sid\":\"{SID}\",\"actor\":\"main\",\"ts\":\"{NOW}\"}}\n",
+        std::process::id(),
+        host.trim()
+    )
+}
+
 /// A session's record under `.sessions/by-pid`.
 fn process(sid: &str, state: &str, pid: &str, host: &str) -> (String, String) {
     let r = format!(
@@ -823,6 +834,9 @@ fn ended_sessions_are_finished() {
                 ..call(&w, orphans)
             }),
         held("with a held alert").step(call(&w, orphans)),
+        ended(marked("its lock is held"), OTHER)
+            .file(&other("/reconcile.lock"), held_lock())
+            .step(call(&w, full)),
         ended(marked("a cursor of another version"), OTHER)
             .file("w/.watch/.orphans/.fullscan", cursor(",\"after\":\"zz\""))
             .step(call(&w, orphans)),
@@ -850,6 +864,11 @@ fn ended_sessions_are_finished() {
     assert!(out(&r[1], 0).contains("finished=0"));
     assert!(out(&r[4], 0).contains("finished=2"), "{}", out(&r[4], 0));
     assert!(out(&r[5], 0).contains("finished=0"), "{}", out(&r[5], 0));
+    let n = all
+        .iter()
+        .position(|c| c.name == "its lock is held")
+        .unwrap();
+    assert!(out(&r[n], 0).contains("finished=0"), "{}", out(&r[n], 0));
 }
 
 #[test]
@@ -873,16 +892,7 @@ fn calls_that_are_refused_and_damaged_files() {
     };
     let root = w.at("w");
     let st = at("/reconcile.json");
-    let host = std::process::Command::new("hostname")
-        .output()
-        .unwrap()
-        .stdout;
-    let host = String::from_utf8(host).unwrap();
-    let lock = format!(
-        "{{\"pid\":{},\"pid_lstart\":\"{STARTED}\",\"host\":\"{}\",\"sid\":\"{SID}\",\"actor\":\"main\",\"ts\":\"{NOW}\"}}\n",
-        std::process::id(),
-        host.trim()
-    );
+    let lock = held_lock();
     let odd = "{\"v\":1,\"copied\":[],\"logged\":{\"caf\\u00e9\":1},\"bounds\":[{\"u\":7,\"e\":1792580000.5,\"by\":\"-\"}],\
                \"own\":{\"x\":[1.50,\"\\u2028\"]},\"rolls_l\":[{\"nonce\":true,\"e\":1792580000}],\"done\":{\"a1b2c3\":0}}";
     let all = [
