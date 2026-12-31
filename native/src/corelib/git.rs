@@ -1,5 +1,4 @@
-//! git: read-only git facts with time limits (plugin/helper/lib/git.pm). `git::measure` is not
-//! here: no slice A command calls it.
+//! git: read-only git facts with time limits (plugin/helper/lib/git.pm).
 //!
 //! Every function takes the git to ask as a [`Git`]: [`Host`] is the machine's, a check's own one
 //! answers with canned output (the vectors roots_guard and w_root_check). On a Mac where `git` is
@@ -10,6 +9,7 @@ use super::util;
 use crate::jsonc::PStr;
 use crate::plat::fs;
 use crate::proc::run::{self, Outcome};
+use crate::timefmt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -272,4 +272,190 @@ pub fn where_is(git: &dyn Git, cwd: Option<&[u8]>, timeout_ms: u64) -> Where {
         .filter(|b| b.exit == 0)
         .map(|b| util::trim_end(&util::text(&b.out)));
     res
+}
+
+/// measure's status.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Status {
+    Ok,
+    Timeout,
+    Unavailable,
+    #[default]
+    NotGit,
+}
+
+impl Status {
+    pub fn label(self) -> &'static str {
+        match self {
+            Status::Ok => "ok",
+            Status::Timeout => "timeout",
+            Status::Unavailable => "unavailable",
+            Status::NotGit => "not-git",
+        }
+    }
+}
+
+/// measure's answer. All but `status` and `ms` are set for [`Status::Ok`] alone.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Measure {
+    pub status: Status,
+    /// None on a detached HEAD.
+    pub branch: Option<PStr>,
+    /// 12 digits; None with no commit.
+    pub head: Option<Vec<u8>>,
+    /// The first 20 lines of `git status --porcelain`.
+    pub porcelain: Vec<PStr>,
+    /// How many lines there are.
+    pub count: usize,
+    pub ahead: u64,
+    pub behind: u64,
+    /// `set`, `none` or `gone`; ahead and behind are known for `set` alone.
+    pub upstream: &'static str,
+    /// `merge` or `rebase` while one is under way.
+    pub op: Option<&'static str>,
+    pub toplevel: Option<Vec<u8>>,
+    pub ms: i64,
+}
+
+/// `git status --branch`'s first line after `## `.
+struct Head {
+    branch: Option<PStr>,
+    ahead: u64,
+    behind: u64,
+    upstream: &'static str,
+}
+
+fn head_line(rest: &PStr) -> Head {
+    let own = |b: &[u8]| PStr {
+        b: b.to_vec(),
+        utf8: rest.utf8,
+    };
+    // s/ \[([^\]]*)\]$//
+    let (mut b, mut track) = (&rest.b[..], &b""[..]);
+    if let Some(body) = b.strip_suffix(b"]") {
+        let from = body.iter().rposition(|&c| c == b']').map_or(0, |i| i + 1);
+        if let Some(at) = body[from..].windows(2).position(|w| w == b" [") {
+            (b, track) = (&b[..from + at], &body[from + at + 2..]);
+        }
+    }
+    b = b.strip_prefix(b"No commits yet on ").unwrap_or(b);
+    let dots = b.windows(3).position(|w| w == b"...");
+    let (name, up) = dots.map_or((b, &b""[..]), |i| (&b[..i], &b[i + 3..]));
+    let number = |word: &[u8]| {
+        let at = track.windows(word.len()).position(|w| w == word);
+        let (n, _) = util::digits(&track[at? + word.len()..]);
+        std::str::from_utf8(n).ok()?.parse().ok()
+    };
+    Head {
+        branch: (!b.is_empty() && !name.starts_with(b"HEAD")).then(|| own(name)),
+        ahead: number(b"ahead ").unwrap_or(0),
+        behind: number(b"behind ").unwrap_or(0),
+        upstream: match (up, track) {
+            (b"", _) => "none",
+            (_, b"gone") => "gone",
+            _ => "set",
+        },
+    }
+}
+
+/// git::measure: the work tree's state, by three calls within `budget_ms` (each gets at least 50 ms;
+/// None: 2000).
+pub fn measure(git: &dyn Git, cwd: Option<&[u8]>, budget_ms: Option<i64>) -> Measure {
+    let t0 = timefmt::clock_ms();
+    let deadline = t0 + budget_ms.unwrap_or(2000);
+    let left = || (deadline - timefmt::clock_ms()).max(50).unsigned_abs();
+    let ends = |status: Status| Measure {
+        status,
+        ms: timefmt::clock_ms() - t0,
+        ..Measure::default()
+    };
+    let at_once = |status: Status| Measure {
+        ms: 0,
+        ..ends(status)
+    };
+    if !git.available() {
+        return at_once(Status::Unavailable);
+    }
+    let Some(cwd) = cwd.filter(|c| fs::path(c).is_dir()) else {
+        return at_once(Status::NotGit);
+    };
+    let call = |args: &[&str]| {
+        git.call(&Call {
+            cwd: cwd.to_vec(),
+            args: words(args),
+            stdin: None,
+            timeout_ms: left(),
+        })
+    };
+    let Some(r) = call(&[
+        "status",
+        "--porcelain=v1",
+        "--branch",
+        "--untracked-files=normal",
+    ]) else {
+        return at_once(Status::Unavailable);
+    };
+    if r.timed_out || timefmt::clock_ms() >= deadline {
+        return ends(Status::Timeout);
+    }
+    if r.exit != 0 {
+        return ends(Status::NotGit);
+    }
+    let text = util::text(&r.out);
+    let own = |b: &[u8]| PStr {
+        b: b.to_vec(),
+        utf8: text.utf8,
+    };
+    let mut lines = util::split(&text.b, b'\n');
+    let mut first = None;
+    if let Some(l) = lines.first().and_then(|l| l.strip_prefix(b"## ")) {
+        first = Some(head_line(&own(l)));
+        lines.remove(0);
+    }
+    let first = first.unwrap_or(Head {
+        branch: None,
+        ahead: 0,
+        behind: 0,
+        upstream: "none",
+    });
+    let h = call(&["rev-parse", "--short=12", "HEAD"]);
+    if h.as_ref().is_some_and(|h| h.timed_out) {
+        return ends(Status::Timeout);
+    }
+    let word = |b: &[u8]| -> Option<Vec<u8>> {
+        let n = b.iter().take_while(|c| !matches!(c, b'\t'..=b'\r' | b' '));
+        let n = n.count();
+        (n > 0).then(|| b[..n].to_vec())
+    };
+    let head = h.filter(|h| h.exit == 0).and_then(|h| word(&h.out));
+    // one call for the git folder and the work tree's top, so no caller asks for them again
+    let dirs = call(&["rev-parse", "--absolute-git-dir", "--show-toplevel"]);
+    let (mut op, mut toplevel) = (None, None);
+    if let Some(d) = dirs.filter(|d| d.exit == 0) {
+        let l = util::split(&d.out, b'\n');
+        let form = |i: usize| l.get(i).map(|p| util::posix_form(p));
+        if let Some(d) = form(0).filter(|d| util::has_nonspace(&PStr::bytes(d))) {
+            let under = |n: &str| fs::path(&util::join(&[&d, n.as_bytes()]));
+            if under("/MERGE_HEAD").exists() {
+                op = Some("merge");
+            }
+            if under("/rebase-merge").is_dir() || under("/rebase-apply").is_dir() {
+                op = Some("rebase");
+            }
+        }
+        toplevel = form(1).filter(|t| util::is_abs(t));
+    }
+    Measure {
+        status: Status::Ok,
+        branch: first.branch,
+        head,
+        count: lines.len(),
+        porcelain: lines.iter().take(20).map(|l| own(l)).collect(),
+        ahead: first.ahead,
+        behind: first.behind,
+        upstream: first.upstream,
+        op,
+        toplevel,
+        ms: timefmt::clock_ms() - t0,
+    }
 }
