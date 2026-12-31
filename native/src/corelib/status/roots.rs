@@ -1,9 +1,10 @@
-//! `status`: the refused roots, the old default folders and the kept stashes.
+//! `status`: the refused roots, the old default folders, the handoff-root mode and the kept stashes.
 
 use super::{Piece, glue, joined, plural};
 use crate::corelib::disposable_legacy::disposable_legacy;
 use crate::corelib::paths::{self, Moved};
 use crate::corelib::rc::RunCtx;
+use crate::corelib::repomode::{self, DEFAULT_ROOT};
 use crate::corelib::util;
 use crate::jsonc::PStr;
 use crate::plat::fs;
@@ -213,6 +214,50 @@ pub fn legacy_lines(rc: &RunCtx) -> Vec<PStr> {
         );
     }
     out
+}
+
+/// cmd/status.pl `mode_lines`: the handoff-root mode of the folder's worktree, how to accept a repository
+/// that asks for repo mode, and what is off about its export root.
+pub fn mode_lines(rc: &mut RunCtx, cwd: Option<&[u8]>) -> Vec<PStr> {
+    let m = repomode::mode(rc, cwd);
+    let mut l = vec![format!("handoff mode: {} ({})", m.label(), m.reason).piece()];
+    let declared = m.decl.as_ref().and_then(|d| d.root.as_deref());
+    let root = m.root_rel.as_deref().or(declared);
+    let root = util::text(root.unwrap_or(DEFAULT_ROOT.as_bytes()));
+    if m.declared && !m.accepted {
+        let top = m.main_checkout.as_deref().or(m.toplevel.as_deref());
+        l.push(glue(&[
+            &"  this repository asks for repo mode; to accept it, add ",
+            &util::text(top.unwrap_or(b"")),
+            &" to repo_roots in /config (or in your settings file by hand)",
+        ]));
+    }
+    if m.ignored {
+        l.push(glue(&[
+            &"  exports in ",
+            &root,
+            &" are git-ignored; they will not be committed",
+        ]));
+    }
+    if m.gitignore_drift {
+        l.push(glue(&[
+            &"  ",
+            &root,
+            &"/.gitignore lacks the generated lines; the plugin never edits it",
+        ]));
+    }
+    if m.declared && m.root_rel.is_some() {
+        let n = format!("  exports in this worktree: {} under ", m.exports);
+        l.push(glue(&[&n, &root]));
+    }
+    if m.declared && m.store_inside {
+        l.push(
+            "handoff_root must stay outside the repository; repo mode only exports into it".piece(),
+        );
+    }
+    let stale = m.stale.iter().map(crate::rx::text);
+    l.extend(stale.map(|s| glue(&[&"  repo_roots: stale entry ", &s, &" (not a folder)"])));
+    l
 }
 
 /// cmd/status.pl `kept_lines`: the stashes kept after a real copy mismatch, in every session folder.

@@ -1,12 +1,13 @@
-//! `status`: the allow rule, the commands the user runs, production reads, protected branches and the
+//! `status`: the allow rule, the commands the user runs, automatic relaunch, production reads, protected branches and the
 //! user's patterns that were stopped.
 
-use super::{Piece, ev, glue, text_or};
+use super::{Piece, at, ev, glue, is_at, text_of, text_or};
 use crate::corelib::ctx::LAUNCHER_DIR;
 use crate::corelib::git;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::settings::{Source, key};
-use crate::corelib::{settings_read, util};
+use crate::corelib::settings_rules::{Auto, relaunch};
+use crate::corelib::{jobrec, settings_read, util};
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
 use std::collections::BTreeSet;
@@ -142,6 +143,73 @@ pub fn user_run_lines(rc: &RunCtx, sid: Option<&[u8]>, old_folder: bool, queue: 
     }
     let mut l = vec!["user-run commands (type them yourself, with the leading !):".piece()];
     l.extend(words.iter().map(|w| glue(&[&"  ! ", &store, &" ", w])));
+    l
+}
+
+/// cmd/status.pl `relaunch_lines`. `dir`: the session's folder; `unmatched`: jobrec::unmatched's rows, the
+/// relaunches no recorded job matched. A job's output path comes from the Bash result text
+/// (jobrec::$OUTPUT_PATH_SOURCE `result-text`, the one source this helper has).
+pub fn relaunch_lines(rc: &RunCtx, dir: Option<&[u8]>, unmatched: &[Val]) -> Vec<PStr> {
+    let r = relaunch(&rc.ctx, &rc.settings);
+    let auto = r.auto.label();
+    let state = match r.auto {
+        Auto::On => "active (read-only jobs and allowlisted jobs)",
+        Auto::Shadow => "shadow (reports would-relaunch, runs nothing)",
+        Auto::Off => "off",
+    };
+    let mut l = vec![format!(
+        "automatic relaunch: {state} · relaunch_auto {auto}"
+    )];
+    let mut jobs = dir.map_or_else(Vec::new, |d| jobrec::read_rows(&jobrec::jobs_path(d)));
+    jobs.retain(|r| ev(r) == b"job");
+    let mut line = "  output path: from the Bash result text, checked against the task-file layout"
+        .to_string();
+    if !jobs.is_empty() {
+        let with = jobs.iter().filter(|j| at(j, "output_path").is_some());
+        let (n, with) = (jobs.len(), with.count());
+        line += &format!(" · this session {n} jobs, {with} with an output path");
+    }
+    let differs = |j: &&Val| is_at(j, "output_path_check", "differs");
+    match jobs.iter().filter(differs).count() {
+        0 => {}
+        n => line += &format!(", {n} differ from the layout"),
+    }
+    l.push(line);
+    if !r.allow.is_empty() {
+        let used = if r.auto == Auto::On {
+            "active".to_string()
+        } else {
+            format!("not used while relaunch_auto is {auto}")
+        };
+        l.push(format!(
+            "  relaunch_allow: {} patterns, {used}",
+            r.allow.len()
+        ));
+    }
+    for (key, _) in &r.invalid {
+        let what = if *key == "relaunch_auto" {
+            "off used"
+        } else {
+            "pattern dropped"
+        };
+        l.push(format!("  config: {key} invalid, {what}"));
+    }
+    let mut l: Vec<PStr> = l.iter().map(Piece::piece).collect();
+    if let Some(from) = &r.clamped {
+        l.push(glue(&[
+            &"  config: relaunch_quiet_s ",
+            &text_of(from),
+            &" clamped to ",
+            &r.quiet_s,
+        ]));
+    }
+    l.extend(unmatched.iter().map(|p| {
+        glue(&[
+            &"  relaunch unmatched: ",
+            &text_or(p, "task_id", "-"),
+            &" (no recorded job ran the bumped command)",
+        ])
+    }));
     l
 }
 

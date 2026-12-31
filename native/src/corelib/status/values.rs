@@ -1,4 +1,4 @@
-//! `status`: the settings in short, and options saved under a former name.
+//! `status`: the settings in short, the queue, and options saved under a former name.
 
 use super::{Piece, glue};
 use crate::corelib::rc::RunCtx;
@@ -7,6 +7,7 @@ use crate::corelib::settings_rules::{TicketRe, ticket_re};
 use crate::corelib::{settings_source, util};
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
+use crate::skills::core_queue::{self, Mode};
 
 /// cmd/status.pl `settings_keys_line`.
 pub fn settings_keys_line(rc: &RunCtx) -> PStr {
@@ -37,6 +38,27 @@ pub fn settings_keys_line(rc: &RunCtx) -> PStr {
         &" · watch_quota_mb ",
         &quota,
     ])
+}
+
+/// The queue adapter's mode (no queue call: the setting, the file and this session's last list outcome).
+pub fn queue_lines(rc: &RunCtx) -> Vec<PStr> {
+    let m = core_queue::mode(rc, None, None);
+    let mut line = glue(&[&"queue: ", &m.text()]);
+    if m == Mode::On && rc.sid_dir().is_none() {
+        line = glue(&[
+            &line,
+            &" (this session's queue state unknown: no session id)",
+        ]);
+    }
+    let mut l = vec![line];
+    if m != Mode::Off && rc.ctx.store_cmd().is_some() {
+        l.push(
+            "  queue check (user-run, above) runs your program's list once and checks the reply against \
+             assets/queue-contract.md"
+                .piece(),
+        );
+    }
+    l
 }
 
 /// settings::former_name_keys: the pluginConfigs keys of the settings file that start `<former name>@`,

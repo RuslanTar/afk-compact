@@ -43,6 +43,7 @@ pub mod stamps;
 pub mod store;
 pub mod store_lists;
 pub mod sutil;
+pub mod testrest;
 pub mod testskills;
 pub mod wait;
 pub mod wait_scan;

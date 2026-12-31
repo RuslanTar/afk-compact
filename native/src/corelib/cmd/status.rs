@@ -8,6 +8,7 @@ use crate::corelib::settings_read::flags_from;
 use crate::corelib::status::{health, idle, plugin, restart, rights, roots, usage, values, window};
 use crate::corelib::{disposable_legacy, rollup};
 use crate::jsonc::PStr;
+use crate::skills::core_queue;
 use crate::testkit::{Ctx, Tv};
 use crate::watch;
 
@@ -64,9 +65,12 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
     out.extend(rights::allow_lines(&rc, cwd));
     let old = disposable_legacy::disposable_legacy(&rc).path.is_some();
     let old = old || rc.legacy().is_some();
-    out.extend(rights::user_run_lines(&rc, sid, old, false));
+    let queue = core_queue::mode(&rc, None, None) != core_queue::Mode::Off;
+    out.extend(rights::user_run_lines(&rc, sid, old, queue));
     out.extend(roots::root_lines(&rc));
     out.extend(roots::legacy_lines(&rc));
+    out.extend(roots::mode_lines(&mut rc, cwd));
+    out.extend(rights::relaunch_lines(&rc, rc.sid_dir().as_deref(), &[]));
     out.extend(restart::restart_lines(&mut rc, sid, &mods));
     out.extend(rights::prod_lines(&rc));
     out.extend(rights::protected_lines(&rc));
@@ -76,6 +80,7 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
     out.push(idle::keep_warm_line(&rc, headless, own, || None));
     out.push(usage::usage_line(&rc, sid));
     out.push(values::settings_keys_line(&rc));
+    out.extend(values::queue_lines(&rc));
     out.extend(roots::kept_lines(&rc));
     out.push(health::rulings_setting_line(&rc));
     out.extend(health::health_line(&classic, None));

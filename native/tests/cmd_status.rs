@@ -24,7 +24,7 @@ const PARTS: &str = r#"sub parts {
     }
     no warnings qw(redefine once);
     *plugver::line = sub { undef };
-    *queue::mode = sub { return { mode => 'off' } };
+    *jobrec::unmatched = sub { return [] };
     *cachestate::last_main = sub { undef };
     *_unfiled_now = sub { undef };
     require "watch.pm"; require watch::alerts;
@@ -42,8 +42,13 @@ const PARTS: &str = r#"sub parts {
                            target_set(), rc::val('compact_soft_max_tokens'), min_window());
     }
     push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);
-    push @out, root_lines(), legacy_lines(), restart_lines($sid, $mod), prod_lines(), protected_lines(), regex_lines($classic);
+    push @out, root_lines(), legacy_lines(), mode_lines($opt->{cwd}), relaunch_lines(rc::sid_dir()), restart_lines($sid, $mod), prod_lines(), protected_lines(), regex_lines($classic);
     push @out, idle_lines($headless, $mod), keep_warm_lines($headless, $sid, defined $sid ? $mod : undef), usage_lines($sid), settings_keys_line();
+    my $q = queue::mode_text();
+    $q .= " (this session's queue state unknown: no session id)" if $q eq 'on' && !defined $sid;
+    push @out, 'queue: ' . $q;
+    push @out, '  queue check (user-run, above) runs your program\'s list once and checks the reply against assets/queue-contract.md'
+        if $q ne 'off' && defined ctx::store_cmd();
     push @out, kept_lines(), rulings_setting_line(), health_lines($classic, $sid), watch_lines($sid);
     args::out(@out);
     return 0;
@@ -859,4 +864,77 @@ fn an_installed_version() {
             base(&w, prints, "\"restart_on_update\":\"on\"", "").step(env(call(&w, &[]), &vars));
         same(&w, &[c]);
     }
+}
+
+#[test]
+fn relaunch_repository_mode_and_queue() {
+    let w = world("st-mode");
+    let repo = |c: Case, decl: &str| {
+        c.file("x/.git/HEAD", "ref: refs/heads/main\n")
+            .file("x/.git/config", "[core]\n\trepositoryformatversion = 0\n")
+            .dir("x/.git/objects")
+            .dir("x/.git/refs")
+            .file("x/.claude/handoffs.json", decl)
+    };
+    let decl = "{\"version\":1,\"mode\":\"repo\"}";
+    let roots = format!("\"repo_roots\":\"{};/none/é\"", w.at("x"));
+    let tool = "/bin/cat";
+    let job = |more: &str| format!("{{\"v\":1,\"ev\":\"job\",\"task_id\":\"t\"{more}}}\n");
+    let jobs = job(",\"output_path\":\"/a\",\"output_path_check\":\"agrees\"")
+        + &job(",\"output_path_check\":\"differs\"")
+        + "{\"ev\":\"job_done\"}\nno json\n";
+    let state = at(&format!("{SID}/queue-state.json"));
+    let both = |c: Case| c.step(call(&w, &[])).step(store(&w, &[]));
+    let queue = format!("\"queue_cmd\":\"{tool}\"");
+    let all = [
+        both(
+            base(
+                &w,
+                "relaunch on",
+                "\"relaunch_auto\":\" On \",\"relaunch_allow\":\"^ls;x;^a\",\"relaunch_quiet_s\":5",
+                "",
+            )
+            .file(&at(&format!("{SID}/jobs.jsonl")), jobs),
+        ),
+        both(base(
+            &w,
+            "relaunch shadow",
+            "\"relaunch_auto\":\"shadow\",\"relaunch_allow\":\"^ls\",\"relaunch_quiet_s\":99999",
+            "",
+        )),
+        both(base(&w, "relaunch odd", "\"relaunch_auto\":\"maybe\"", "")),
+        both(repo(base(&w, "declared", "", ""), decl)),
+        both(repo(base(&w, "accepted", &roots, ""), decl).file("x/.claude/handoffs/r/a.md", "x")),
+        both(
+            repo(base(&w, "ignored", &roots, ""), decl)
+                .file("x/.gitignore", ".claude/handoffs/\n")
+                .file("x/.claude/handoffs/.gitignore", "x\n"),
+        ),
+        both(repo(
+            base(&w, "a bad declaration", &roots, ""),
+            "{\"mode\":5,\"other\":1}",
+        )),
+        both(repo(Case::new("the store inside"), decl).file(
+            FILE,
+            settings(&format!("\"handoff_root\":\"{}\"", w.at("x/store")), ""),
+        )),
+        both(base(&w, "queue", &queue, "")),
+        both(base(
+            &w,
+            "no queue program",
+            "\"queue_cmd\":\"/none/q\"",
+            "",
+        )),
+        both(base(&w, "a damaged queue state", &queue, "").file(&state, "{\"why\":\"x\"}")),
+    ];
+    let ran = same(&w, &all);
+    let has = |n: usize, t: &str| assert!(out(&ran[n]).contains(t), "{t}\n{}", out(&ran[n]));
+    has(0, "2 jobs, 1 with an output path, 1 differ from the layout");
+    has(0, "relaunch_quiet_s 5 clamped to 30");
+    has(3, "this repository asks for repo mode");
+    has(4, "handoff mode: repo (accepted)");
+    has(4, "stale entry /none/é");
+    has(7, "handoff_root must stay outside");
+    has(8, "queue check");
+    has(9, "degraded (not-executable)");
 }

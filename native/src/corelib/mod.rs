@@ -97,6 +97,7 @@ pub mod testroots;
 pub mod transcript_person;
 pub mod transcript_rows;
 pub mod transcript_tail;
+pub mod transcript_version;
 pub mod trial_config;
 pub mod trial_facts;
 pub mod trial_save;

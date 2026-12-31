@@ -15,7 +15,7 @@ const PEERS_SHOWN: usize = 6;
 /// A window: its first reset (None: no reset time) and its readings.
 type Window<'a> = (Option<f64>, Vec<&'a Entry>);
 
-fn windows<'a>(mut l: Vec<&'a Entry>) -> Vec<Vec<&'a Entry>> {
+fn windows(mut l: Vec<&Entry>) -> Vec<Vec<&Entry>> {
     l.sort_by(|a, b| {
         let reset = |e: &Entry| e.resets().unwrap_or(0.0);
         text_of(&a.kind)
