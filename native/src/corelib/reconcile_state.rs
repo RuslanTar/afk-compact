@@ -8,7 +8,7 @@
 use super::transcript_rows::{self as rows, IdlePrefixes};
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
-use crate::plat::fs;
+use crate::plat::{self, OsKind, fs};
 use crate::watch::io::{self, set};
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
@@ -133,6 +133,13 @@ pub fn names_agent(base: &[u8]) -> bool {
         .any(|w| w[0] == b'_' && w[1..9].iter().all(word) && &w[9..] == b"-a")
 }
 
+/// Windows: two spellings of one path (W-PATH-1, W-PATH-3), so a file the other spelling was read by goes
+/// on where that ended. Never on unix, where a path is its bytes.
+pub fn same_windows_path(a: &[u8], b: &[u8]) -> bool {
+    let os = OsKind::HOST;
+    os == OsKind::Windows && plat::same_path(a, b, os) == Some(true)
+}
+
 impl State {
     /// reconcile::_load.
     pub fn load(sid_dir: &[u8]) -> State {
@@ -186,8 +193,13 @@ impl State {
 
     /// How far a subagent's transcript was read.
     pub fn sub_at(&mut self, path: &[u8]) -> &mut Val {
-        let k = PStr::bytes(path).key_form().into_owned();
-        self.paths.insert(k.clone(), path.to_vec());
+        let mut k = PStr::bytes(path).key_form().into_owned();
+        match self.subs.keys().find(|k| same_windows_path(k, path)) {
+            Some(own) => k = own.clone(),
+            None => {
+                self.paths.insert(k.clone(), path.to_vec());
+            }
+        }
         let at = self.subs.entry(k).or_insert(Val::Null);
         if !util::is_hash(at) {
             *at = Val::Map(Vec::new());

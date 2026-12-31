@@ -422,7 +422,8 @@ impl Run<'_> {
         self.st
             .ingest_rolls(&util::join(&[&self.sd, b"/compactions.jsonl"]), max);
         if let Some(tp) = util::plain(&self.ask.transcript).filter(|t| !t.b.is_empty()) {
-            let same = str_of(self.st.main.0.get("path")).is_some_and(|p| util::eq(&p, &tp));
+            let same = str_of(self.st.main.0.get("path"))
+                .is_some_and(|p| util::eq(&p, &tp) || state::same_windows_path(&p.b, &tp.b));
             if !same {
                 self.st.main.0 = jsonc::map(vec![("path", self.ask.transcript.clone())]);
             }
