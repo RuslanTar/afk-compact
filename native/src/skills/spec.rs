@@ -5,11 +5,12 @@
 //! takes ([`spec::left_to_perl`]) is noted as a failure ([`super::perl::failed`]), never as
 //! "no pattern": the call should have gone to Perl before (rc.rs, the spec's keys by command).
 
-use super::perl::{Re, S, failed, s};
+use super::perl::{Re, S, failed, s, take_failure};
 use crate::corelib::spec::{self, Spec};
 use crate::corelib::util;
 use crate::jsonc::Val;
 use crate::rx::RxErr;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 /// skills::spec::get: a key's value, dotted for a nested object; None for a JSON null too.
@@ -111,6 +112,17 @@ pub fn sections_main(spec: Option<&Spec>) -> Vec<S> {
         .collect()
 }
 
+/// The classes whose pattern the text matches; `outward` when one of them could not be run, or an earlier
+/// one of this check was left out: no command is harmless on the word of a pattern that did not answer.
+pub fn outward_of(classes: &[(S, Rc<Re>)], text: &S) -> BTreeSet<S> {
+    let hit = classes.iter().filter(|(_, re)| text.m(re, ""));
+    let mut hit: BTreeSet<S> = hit.map(|(k, _)| k.clone()).collect();
+    if take_failure().is_some() {
+        hit.insert(s("outward"));
+    }
+    hit
+}
+
 /// skills::spec::outward_classes: (class, pattern), in the spec's order.
 pub fn outward_classes(spec: Option<&Spec>) -> Vec<(S, Rc<Re>)> {
     let mut out = Vec::new();
@@ -146,4 +158,29 @@ pub fn outward_classes(spec: Option<&Spec>) -> Vec<(S, Rc<Re>)> {
         _ => {}
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pattern_that_cannot_run_counts_as_outward() {
+        let re = |p: &str| Rc::new(Re::new(s(p), "i"));
+        let of = |l: &[(S, Rc<Re>)], t: &str| {
+            let hit = outward_of(l, &s(t));
+            hit.iter()
+                .map(|k| String::from_utf8_lossy(&k.0.b).into_owned())
+                .collect::<Vec<_>>()
+        };
+        take_failure();
+        let l = vec![(s("push"), re(r"\bpush\b"))];
+        assert_eq!(of(&l, "git status"), Vec::<String>::new());
+        assert_eq!(of(&l, "git push"), ["push"]);
+        // rx.rs refuses \G
+        let l = vec![(s("odd"), re(r"\Gx")), (s("push"), re(r"\bpush\b"))];
+        assert_eq!(of(&l, "git status"), ["outward"]);
+        assert_eq!(of(&l, "git push"), ["outward", "push"]);
+        assert_eq!(take_failure(), None, "it was asked for");
+    }
 }

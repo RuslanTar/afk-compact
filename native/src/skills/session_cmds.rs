@@ -116,8 +116,8 @@ fn adopt_refusal(code: i32, first: &S) -> End {
 
 /// `pin --sid S --resumed-from PATH [--lane ID]`: this session writes in the bucket of the handoff it
 /// resumed. Resuming an ended session's newest handoff also makes this session its successor: that claims
-/// the other session and prints its checked approvals, which is Perl's until those readers are here
-/// (skills/approvals), so such a call goes to Perl before anything is written.
+/// the other session and prints its checked approvals (`link_resume`). On Windows a call that would link goes
+/// to Perl before anything is written.
 pub fn pin(argv: &[OsString]) -> i32 {
     cli::main("pin", |out| {
         let o = cli::opts("pin", None, argv)?;
