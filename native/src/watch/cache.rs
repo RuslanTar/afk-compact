@@ -288,6 +288,8 @@ impl Cache {
     fn read_dir(&mut self, name: &str, dir: &[u8], kinds: &[&str], deadline: Option<Instant>) {
         let dispatch = name == "dispatch";
         let mut n = 0u64;
+        // there also for a folder that is not
+        self.slot("dir", name);
         for f in util::list_dir(dir) {
             let named = if dispatch {
                 nonce_file(&f).is_some()

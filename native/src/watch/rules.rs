@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::time::Instant;
 
 /// rules.pm's $JOIN_S.
-const JOIN_S: f64 = 120.0;
+pub const JOIN_S: f64 = 120.0;
 /// The reason an A-01 whose copy landed is closed for.
 pub const RESOLVED: &str = "resolved: copy saved";
 
@@ -197,7 +197,7 @@ pub fn join_rollup(rows: &[Val]) -> (ByNonce, ByNonce, usize) {
 }
 
 /// `!defined $v->{k}`.
-fn unset(v: &Val, k: &str) -> bool {
+pub fn unset(v: &Val, k: &str) -> bool {
     matches!(v.get(k), None | Some(Val::Null))
 }
 
@@ -285,7 +285,7 @@ fn bg_slots(ctx: &Ctx) -> Vec<Slot> {
 }
 
 /// `/\A(?:saved|exists|late)\z/`.
-fn landed(copy: &[u8]) -> bool {
+pub fn landed(copy: &[u8]) -> bool {
     matches!(copy, b"saved" | b"exists" | b"late")
 }
 

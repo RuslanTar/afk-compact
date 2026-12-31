@@ -48,6 +48,8 @@ pub mod task_dirs;
 pub mod testcall;
 pub mod thresholds;
 pub mod transcript_scan;
+pub mod values;
+pub mod window;
 
 /// This module's `__test` builtins (testcmd.rs).
 pub fn test_builtins() -> &'static [Builtin] {
@@ -59,6 +61,10 @@ pub fn test_builtins() -> &'static [Builtin] {
         Builtin {
             name: "rollup",
             run: t_rollup,
+        },
+        Builtin {
+            name: "w_fs_2",
+            run: cache_save::t_w_fs_2,
         },
         Builtin {
             name: "watch_call",

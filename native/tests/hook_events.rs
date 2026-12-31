@@ -62,6 +62,7 @@ fn ported(event: &str) -> bool {
             | "PostCompact"
             | "SessionStart"
             | "SessionEnd"
+            | "Stop"
             | "SubagentStop"
             | "StopFailure"
             | "PermissionDenied"
@@ -102,7 +103,7 @@ fn payloads_that_are_none() {
     let rows = ran
         .iter()
         .filter(|r| text(&r[0].1, CLASSIC).contains("\"payload\""));
-    assert_eq!(rows.count(), 104);
+    assert_eq!(rows.count(), 117);
 }
 
 /// A call that is Perl's is the Perl call: the payload, which is read after that, reaches it.
@@ -118,7 +119,7 @@ fn calls_handed_to_perl() {
     );
     let page = hook(&["SessionStart", "--page", "1"], "\"source\":\"resume\"");
     let steps = [
-        ("stop", hook(&["Stop"], "\"cwd\":\"/\"")),
+        ("stop", on(hook(&["Stop"], "\"cwd\":\"/\""))),
         ("prompt", on(hook(&["UserPromptSubmit"], ""))),
         ("page", on(page)),
         ("patterns", deny),
@@ -138,6 +139,31 @@ fn calls_handed_to_perl() {
         assert_eq!(answer, (0, Vec::new(), Vec::new()), "{name}");
         assert_eq!(left.len(), 0, "{name}: {left:?}");
     }
+}
+
+/// A pattern of the spec that only Perl takes and only the watcher matches: the events it has a part in go
+/// to Perl before anything is written, Stop too, but for a watcher that is off.
+#[test]
+fn a_spec_only_perl_can_match() {
+    let w = World::new("hookspec");
+    let f = w.stage().join("assets/handoff-spec.json");
+    let spec = std::fs::read_to_string(&f).unwrap();
+    let key = "\"outward_classes\": [";
+    assert_eq!(spec.matches(key).count(), 1);
+    let odd = format!("{key}{{\"id\":\"odd\",\"re\":\"(a)(?(1)b|c)\"}},");
+    std::fs::write(&f, spec.replace(key, &odd)).unwrap();
+    for ev in ["Stop", "PreCompact", "PostCompact"] {
+        let s = hook(&[ev], "\"cwd\":\"/\"");
+        // Perl cannot be started here
+        let (answer, left) = w.run(Who::Native, &Case::new(ev).step(s.clone())).remove(0);
+        assert_eq!(answer, (0, Vec::new(), Vec::new()), "{ev}");
+        assert_eq!(left.len(), 0, "{ev}: {left:?}");
+    }
+    let s = hook(&["Stop"], "\"cwd\":\"/\"");
+    let handed = Case::new("handed").step(env(s.clone(), "STORE_HELPER", ""));
+    let off = Case::new("off").step(env(s, "CLAUDE_PLUGIN_OPTION_WATCHER", "off"));
+    let ran = w.same(&[handed, off]);
+    assert!(text(&ran[0][0].1, CLASSIC).contains("\"ev\":\"stop_timing\""));
 }
 
 #[test]

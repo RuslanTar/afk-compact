@@ -43,6 +43,8 @@ pub struct Step {
     pub last: Vec<OsString>,
     /// Folders set to mode 0700 before the call.
     pub private: Vec<String>,
+    /// This process holds the lock (flock) of this file, made when missing, while the call runs.
+    pub held: Option<String>,
 }
 
 /// Files made first, then calls.
@@ -179,6 +181,9 @@ fn left(base: &Path, d: &Path, out: &mut Left, ids: &mut Vec<(String, String)>) 
         // gsd-scan.json's
         let ino = format!("\"ino\":\"<{}>\",", rel.display());
         ids.push((format!("\"ino\":{},", m.ino()), ino));
+        // the watcher's offset files'
+        let inode = format!("\"inode\":\"<{}>\",", rel.display());
+        ids.push((format!("\"inode\":{},", m.ino()), inode));
         ids.push((
             format!("\"{}:{}\"", m.dev(), m.ino()),
             format!("\"<{}>\"", rel.display()),
@@ -239,7 +244,7 @@ fn no_ms(data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// reconcile.json with its place in the classic stream counted in the text `no_ms` leaves.
+/// reconcile.json, or the watcher's cache state, with its place in the classic stream counted in the text `no_ms` leaves.
 fn off_without_ms(state: &[u8], raw: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(state);
     let cut = text.split_once("\"classic\":{").and_then(|(a, rest)| {
@@ -248,6 +253,16 @@ fn off_without_ms(state: &[u8], raw: &[u8]) -> Vec<u8> {
         let off: usize = rest[..n].parse().ok()?;
         let off = no_ms(raw.get(..off)?).len();
         Some(format!("{a}\"classic\":{{{b}\"off\":{off}{}", &rest[n..]))
+    });
+    cut.map_or_else(|| state.to_vec(), String::into_bytes)
+}
+
+/// An offsets file with the size in its `watch_mb` as 0.
+fn without_size(state: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(state);
+    let cut = text.split_once("\"watch_mb\":{\"mb\":").map(|(a, rest)| {
+        let end = rest.find([',', '}']).unwrap_or(0);
+        format!("{a}\"watch_mb\":{{\"mb\":0{}", &rest[end..])
     });
     cut.map_or_else(|| state.to_vec(), String::into_bytes)
 }
@@ -286,6 +301,14 @@ impl World {
             let mode = std::fs::Permissions::from_mode(0o700);
             std::fs::set_permissions(self.dir.join(p), mode).unwrap();
         }
+        let _held = s.held.as_ref().map(|p| {
+            let p = self.dir.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            let mut o = std::fs::OpenOptions::new();
+            let f = o.create(true).append(true).open(p).unwrap();
+            f.lock().unwrap();
+            f
+        });
         let who = if s.perl { Who::Perl } else { who };
         let mut c = match who {
             Who::Native => Command::new(env!("CARGO_BIN_EXE_store")),
@@ -340,16 +363,24 @@ impl World {
             if let Some(d) = data.as_mut().filter(|_| is(p, ".jsonl")) {
                 *d = no_ms(d);
             }
-            let stream = p.parent().map(|d| d.with_extension("classic.jsonl"));
+            let cache = is(p, "/watch-cache/state.json");
+            let offsets = is(p, ".jsonl.off");
+            let of = p.ancestors().nth(if cache || offsets { 2 } else { 1 });
+            let stream = of.map(|d| d.with_extension("classic.jsonl"));
             let stream = raw.iter().find(|(r, _)| Some(r) == stream.as_ref());
             if let (Some(d), Some((_, raw)), true) =
-                (data.as_mut(), stream, is(p, "/reconcile.json"))
+                (data.as_mut(), stream, cache || is(p, "/reconcile.json"))
             {
                 *d = off_without_ms(d, raw);
             }
+            // the size of the session's files counts the digits of a Stop's own times
+            let timed = stream.is_some_and(|(_, raw)| raw.windows(11).any(|w| w == b"stop_timing"));
+            if let Some(d) = data.as_mut().filter(|_| offsets && timed) {
+                *d = without_size(d);
+            }
             if let Some(d) = data
                 .as_mut()
-                .filter(|d| d.windows(6).any(|w| w == b"\"ino\":"))
+                .filter(|d| d.windows(4).any(|w| w == b"\"ino"))
             {
                 for (id, name) in &ids {
                     *d = replace(d, id.as_bytes(), name.as_bytes());
