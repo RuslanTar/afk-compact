@@ -5,6 +5,7 @@
 
 /// Whole calls through both helpers, for the files of the commands and the hooks.
 pub mod twin;
+pub mod world;
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
