@@ -1,7 +1,6 @@
 //! `measure --sid S --compact [--cwd DIR] [--nonce N] [--copy FILE] [--transcript FILE] [--budget-ms MS]
 //! [--all]`, `--compact --brief` and `--compact --facts` (plugin/helper/cmd/measure.pl). `measure
-//! <handoff>`, and every call without `--compact`, is Perl's: it is handed over before anything is read
-//! or written.
+//! <handoff>`, and every call without `--compact`: skills/measure_handoff.rs.
 
 use crate::args::{self, Stop};
 use crate::corelib::measure::{self, Given};
@@ -22,7 +21,7 @@ fn compact(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     let t0 = timefmt::clock_ms();
     let opt = super::parse("measure", None, argv)?;
     if !opt.truthy("compact") {
-        return Err(Stop::Perl);
+        return crate::skills::measure_handoff::command(&opt);
     }
     let usage = |text: &str| Err(Stop::die(text));
     let mut rc = args::init_sid("measure", &opt, None)?;

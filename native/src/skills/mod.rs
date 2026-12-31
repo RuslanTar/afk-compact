@@ -45,19 +45,21 @@ pub mod stamps;
 pub mod store;
 pub mod store_lists;
 pub mod sutil;
+pub mod testlists;
+pub mod testrest;
 pub mod testskills;
 pub mod wait;
 pub mod wait_scan;
 pub mod workfacts;
 
-/// This module's `__test` builtins (testcmd.rs): the approvals' (approvals/testcall.rs) and `skills`
-/// (testskills.rs).
+/// This module's `__test` builtins (testcmd.rs): `skills` (testskills.rs), and the approvals'.
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
     &[
-        approvals::testcall::BUILTIN,
         crate::testkit::Builtin {
             name: "skills",
             run: testskills::call,
         },
+        approvals::testcall::BUILTIN,
+        measure_handoff::BUILTIN,
     ]
 }

@@ -7,8 +7,7 @@
 //! - **Secrets**: the command is scanned before the row is built; one with a HARD hit is never in
 //!   it, only its sha256 and the rules' ids.
 //!
-//! Not here, as `log` does not reach them: `add_pending`, `unmatched`, `on_stop`, `record_of` (hooks
-//! and heal-check). $OUTPUT_PATH_SOURCE is its shipped value, `result-text`, alone; `none` and
+//! Not here: `unmatched` and `on_stop` (hooks). $OUTPUT_PATH_SOURCE is its shipped value, `result-text`, alone; `none` and
 //! `layout` are switches of the Perl source that nothing sets.
 
 use super::cachestate;
@@ -17,11 +16,11 @@ use super::rc::{Emit, RunCtx};
 use super::sessions;
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
-use crate::plat::fs;
+use crate::plat::fs::{self, Died};
 use crate::proc::ident;
 use crate::rx::{Flags, Hay, Rx};
 use crate::{secrets, sha, timefmt};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 /// $RESULT_TEXT_MAX: how much of a Bash result is searched, in characters.
@@ -289,8 +288,126 @@ fn is_true(v: Option<&Val>) -> Val {
     Val::Bool(on)
 }
 
+/// jobrec::add_pending: heal-check --bump's row in `jobs-pending.jsonl`; `epoch` None: 1.
+pub fn add_pending(
+    rc: &mut RunCtx,
+    sid_dir: &[u8],
+    sha256: &[u8],
+    origin_sid: Val,
+    task_id: Val,
+    epoch: Option<&Val>,
+) -> Result<(), Died> {
+    if sha256.len() != 64
+        || !sha256
+            .iter()
+            .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return Err("jobrec: pending needs sha256".to_string().into());
+    }
+    let epoch = match epoch.filter(|e| **e != Val::Null) {
+        Some(Val::Num(n)) => *n,
+        Some(v) => jsonc::nv_add_zero(util::number_of(Some(v))),
+        None => Num::Iv(1),
+    };
+    let env = rc.envelope(&Emit {
+        actor: Some(PStr::ascii("main")),
+        writer: Some(PStr::ascii("helper")),
+        ..Emit::default()
+    });
+    let f = vec![
+        ("sha256", Val::Str(PStr::bytes(sha256))),
+        ("origin_sid", origin_sid),
+        ("task_id", task_id),
+        ("epoch", Val::Num(epoch)),
+    ];
+    let row = log::row(&rc.ctx, "relaunch_pending", jsonc::obj(f), env);
+    log::append(&pending_path(sid_dir), &row)
+}
+
+/// jobrec::record_of: the newest job row of a task.
+pub fn record_of(sid_dir: Option<&[u8]>, task: Option<&PStr>) -> Option<Val> {
+    let task = task?;
+    records_of(sid_dir, std::slice::from_ref(task)).remove(task.key_form().as_ref())
+}
+
+/// jobrec::records_of: the newest job row of each task, by the id's characters (`PStr::key_form`),
+/// from one read of jobs.jsonl. The lines are taken newest first until each id has its row, and only
+/// a line that may name a wanted id is decoded.
+pub fn records_of(sid_dir: Option<&[u8]>, tasks: &[PStr]) -> HashMap<Vec<u8>, Val> {
+    let mut found = HashMap::new();
+    let mut want: HashSet<Vec<u8>> = tasks.iter().map(|t| t.key_form().into_owned()).collect();
+    let Some(dir) = sid_dir.filter(|_| !want.is_empty()) else {
+        return found;
+    };
+    // an id with any other character can be written with another escape: then every line is decoded
+    let plain = |c: &u8| c.is_ascii_alphanumeric() || b"._:/-".contains(c);
+    let all = want.iter().any(|t| t.is_empty() || !t.iter().all(plain));
+    let raw = fs::read_file(&jobs_path(dir), None).unwrap_or_default();
+    for l in util::split(&raw, b'\n').into_iter().rev() {
+        if want.is_empty() {
+            break;
+        }
+        if !(all || escaped(l) || names_wanted(l, &want)) {
+            continue;
+        }
+        let Some(r) = jsonc::decode(l).ok().filter(|r| says(r, "ev", b"job")) else {
+            continue;
+        };
+        if let Some(id) = word(&r, "task_id")
+            && want.remove(&id)
+        {
+            found.insert(id, r);
+        }
+    }
+    found
+}
+
+/// A line with an escape that could spell a key or an id another way: `\u0020` to `\u007f`, `\/`.
+fn escaped(l: &[u8]) -> bool {
+    l.windows(2).any(|w| w == br"\/")
+        || (l.windows(6)).any(|w| w.starts_with(br"\u00") && matches!(w[4], b'2'..=b'7'))
+        || (l.len() >= 5 && {
+            let w = &l[l.len() - 5..];
+            w.starts_with(br"\u00") && matches!(w[4], b'2'..=b'7')
+        })
+}
+
+/// jobrec::_names_wanted: a "task_id" of the line has a wanted value, or anything but a plain string
+/// behind it.
+fn names_wanted(l: &[u8], want: &HashSet<Vec<u8>>) -> bool {
+    const KEY: &[u8] = b"\"task_id\"";
+    let blank = |b: &[u8]| {
+        b.iter()
+            .take_while(|c| util::space(u64::from(**c), false))
+            .count()
+    };
+    let mut i = 0;
+    while let Some(k) = l[i..].windows(KEY.len()).position(|w| w == KEY) {
+        let mut j = i + k + KEY.len();
+        j += blank(&l[j..]);
+        if l.get(j) != Some(&b':') {
+            return true;
+        }
+        j += 1;
+        j += blank(&l[j..]);
+        if l.get(j) != Some(&b'"') {
+            return true;
+        }
+        j += 1;
+        let n = l[j..]
+            .iter()
+            .take_while(|c| !matches!(c, b'"' | b'\\'))
+            .count();
+        if l.get(j + n) != Some(&b'"') || want.contains(&l[j..j + n]) {
+            return true;
+        }
+        i = j + n + 1;
+    }
+    false
+}
+
 /// jobrec::read_rows: the objects of a file of JSON lines.
-fn read_rows(f: &[u8]) -> Vec<Val> {
+pub fn read_rows(f: &[u8]) -> Vec<Val> {
     let raw = fs::read_file(f, None).unwrap_or_default();
     util::split(&raw, b'\n')
         .into_iter()
