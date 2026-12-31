@@ -3,7 +3,7 @@
 //! daily `prune_records`. Every record is made exclusively, in the effective root alone.
 
 use super::rc::RunCtx;
-use super::sessions::{by_pid, key, lineage, pid_files, read_object};
+use super::sessions::{by_pid, key, lineage, pid_files, placed, read_object};
 use super::start_times::{Starts, key_live, start_epochs};
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
@@ -93,9 +93,10 @@ pub fn write_ended(rc: &mut RunCtx, sid: &[u8], reason: &str) -> Result<bool, Di
 }
 
 /// sessions::_gone: the process surely ended: no such pid, or another start time than the recorded
-/// one. A start time that cannot be read is no proof.
-fn gone(pid: Option<&Val>, lstart: Option<&Val>) -> bool {
-    let Some(pid) = pid.and_then(util::plain).map(|p| p.b) else {
+/// one. A start time that cannot be read is no proof, nor is the same one in another time zone, nor is anything said of a pid that is not
+/// `placed` (sessions.rs): it may be another process's number here.
+fn gone(pid: Option<&Val>, lstart: Option<&Val>, placed: bool) -> bool {
+    let Some(pid) = pid.filter(|_| placed).and_then(util::plain).map(|p| p.b) else {
         return false;
     };
     if pid.is_empty() || !pid.iter().all(u8::is_ascii_digit) || pid.iter().all(|c| *c == b'0') {
@@ -108,7 +109,7 @@ fn gone(pid: Option<&Val>, lstart: Option<&Val>) -> bool {
     let Some(lstart) = lstart else { return false };
     let pid = std::str::from_utf8(&pid).ok().and_then(|p| p.parse().ok());
     let now = pid.and_then(ident::start_time);
-    now.is_some_and(|n| !ident::same_start_text(&n, &String::from_utf8_lossy(&lstart.b)))
+    now.is_some_and(|n| !ident::may_be_same_start(&n, &String::from_utf8_lossy(&lstart.b)))
 }
 
 /// `(<digits>-<digits>).<kind>-<rest>.json`, with a final newline when `newline`: the key and the rest.
@@ -162,7 +163,7 @@ pub fn close_gone(rc: &mut RunCtx, sid: &[u8]) -> Result<usize, Died> {
         let id = j.get("session_id").and_then(util::scalar);
         if !id.is_some_and(|i| util::eq(&i, &PStr::bytes(sid)))
             || !util::plain_at(&j, "host").is_some_and(|h| util::eq(&h, &host))
-            || !gone(j.get("pid"), j.get("pid_lstart"))
+            || !gone(j.get("pid"), j.get("pid_lstart"), placed(&j))
         {
             continue;
         }
@@ -250,6 +251,8 @@ struct Old {
     t: Option<f64>,
     host: Option<PStr>,
     fine: bool,
+    /// Its pid can be asked for here (sessions.rs).
+    placed: bool,
 }
 
 /// `/T\d\d:\d\d:\d\d\.\d/`.
@@ -307,6 +310,7 @@ pub fn prune_records(rc: &RunCtx, now: f64, max: usize, stashed: &dyn Fn(&[u8]) 
                 t: time_of(&j),
                 host: util::plain_at(&j, "host"),
                 fine: util::plain_at(&j, "ts").is_some_and(|t| is_fine(&t)),
+                placed: placed(&j),
             };
             match sess.iter_mut().find(|(s, _)| util::eq(s, &sid)) {
                 Some((_, l)) => l.push(old),
@@ -350,7 +354,7 @@ pub fn prune_records(rc: &RunCtx, now: f64, max: usize, stashed: &dyn Fn(&[u8]) 
     });
     let mut n = 0;
     for r in out {
-        if key_live(&r.key, &starts) {
+        if !r.placed || key_live(&r.key, &starts) {
             continue;
         }
         let mut go = vec![r.name];
@@ -369,4 +373,24 @@ pub fn prune_records(rc: &RunCtx, now: f64, max: usize, stashed: &dyn Fn(&[u8]) 
         n += go.iter().filter(gone).count();
     }
     n
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A pid that this system cannot be asked about (an MSYS pid on Windows) is never one that ended,
+    /// whatever the process of that number says.
+    #[test]
+    fn only_a_placed_process_is_gone() {
+        const THEN: &str = "Sat Jan 6 00:00:00 2001";
+        let me = i64::from(std::process::id());
+        let start = jsonc::s(THEN);
+        for pid in [me, 999_999_999] {
+            let pid = Val::Num(Num::Iv(pid));
+            assert!(gone(Some(&pid), Some(&start), true));
+            assert!(!gone(Some(&pid), Some(&start), false));
+        }
+        assert!(!gone(Some(&Val::Num(Num::Iv(me))), None, true));
+    }
 }

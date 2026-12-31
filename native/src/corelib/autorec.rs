@@ -346,7 +346,7 @@ pub fn run(dir: &[u8], sid: &[u8], verb: &str, o: &Val) -> Result<Val, Died> {
     locked(&util::join(&[&own, b"/auto.lock"]), sid, || {
         let (mut rec, lost) = load(&file, n(o, "now"));
         let before = jsonc::encode_bytes(&rec);
-        let mut reply = step(&mut rec, verb, o, &host);
+        let mut reply = step(&mut rec, verb, o, &host)?;
         if lost || jsonc::encode_bytes(&rec) != before {
             if lost {
                 let bad = util::join(&[&file, b".bad"]);
@@ -386,10 +386,14 @@ fn sweep(dir: &[u8]) {
 }
 
 /// autorec::step.
-fn step(rec: &mut Val, verb: &str, o: &Val, h: &dyn Host) -> Val {
+fn step(rec: &mut Val, verb: &str, o: &Val, h: &dyn Host) -> Result<Val, Died> {
     let reason = |r: &Val| text(g(g(r, "halt"), "reason"));
     let was = reason(rec);
-    let mut reply = apply(rec, verb, o, h);
+    let mut bad = None;
+    let mut reply = apply(rec, verb, o, h, &mut bad);
+    if let Some(why) = bad {
+        return Err(why);
+    }
     let is = reason(rec);
     if !is.b.is_empty() && !util::eq(&is, &was) {
         let why = g(g(rec, "halt"), "reason").clone();
@@ -398,14 +402,15 @@ fn step(rec: &mut Val, verb: &str, o: &Val, h: &dyn Host) -> Val {
     if !was.b.is_empty() && is.b.is_empty() {
         set(&mut reply, "lifted", Val::Str(was));
     }
-    reply
+    Ok(reply)
 }
 
 // ------------------------------------------------------------------ the rules
 
 /// autorec::apply: the record changed in place, and the answer. `o`: load, pid, start, born (who
-/// asks), now, max (continues an hour), rnd (8 hex) and the verb's own.
-pub fn apply(r: &mut Val, verb: &str, o: &Val, h: &dyn Host) -> Val {
+/// asks), now, max (continues an hour), rnd (8 hex) and the verb's own. `bad`: why the call ends here
+/// with nothing written.
+fn apply(r: &mut Val, verb: &str, o: &Val, h: &dyn Host, bad: &mut Option<Died>) -> Val {
     let now = n(o, "now");
     let max = n(o, "max");
     let of = |k: &'static str| (k, g(o, k).clone());
@@ -443,7 +448,7 @@ pub fn apply(r: &mut Val, verb: &str, o: &Val, h: &dyn Host) -> Val {
     // who is gone has nothing open any more
     list_mut(r, "procs").retain(|x| same(x, &me) || h.alive(x));
     if verb == "open" {
-        return opened(r, o, &me, mine, h);
+        return opened(r, o, &me, mine, h, bad);
     }
     let more = if mine { recover(r, o, h) } else { More::new() };
     if mine && n(r, "lost") == now {
@@ -1047,10 +1052,20 @@ fn runs(r: &mut Val) -> &mut Val {
 
 /// autorec::opened: a load begins. One that said so before had its plugin reloaded. Any other process
 /// is where the person opened the session: it acts from now on, unless a turn runs in the one that acts.
-fn opened(r: &mut Val, o: &Val, me: &Val, mine: bool, h: &dyn Host) -> Val {
+fn opened(r: &mut Val, o: &Val, me: &Val, mine: bool, h: &dyn Host, bad: &mut Option<Died>) -> Val {
     let now = n(o, "now");
     let import = g(o, "import");
     if util::truthy(Some(import)) && list(r, "sends").is_empty() && !on(r, "halt") && mine {
+        // Perl dies on such a one, and takes nothing for an empty list
+        let odd = |v: &Val, ok: bool| util::truthy(Some(v)) && !ok;
+        let (stamps, halt) = (g(import, "stamps"), g(import, "halt"));
+        if !util::is_hash(import)
+            || odd(stamps, matches!(stamps, Val::Arr(_)))
+            || odd(halt, util::is_hash(halt))
+        {
+            *bad = Some(Died::from("auto: the import is damaged".to_string()));
+            return Val::Null;
+        }
         for s in list(import, "stamps") {
             let id = util::cat(&[&PStr::ascii("old-"), &text(s)]);
             let send = jsonc::map(vec![

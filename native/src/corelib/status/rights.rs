@@ -89,7 +89,7 @@ fn allow_files(cwd: Option<&[u8]>) -> Vec<Vec<u8>> {
 /// `_rule_folders`: the plugin folders a settings file's permissions.allow entries name before the
 /// launcher's path.
 fn rule_folders(rc: &RunCtx, file: &[u8]) -> Vec<Vec<u8>> {
-    let j = fs::read_file(file, Some(RULES_MAX)).and_then(|raw| jsonc::decode(&raw).ok());
+    let j = fs::read_file(file, Some(RULES_MAX)).and_then(|raw| jsonc::decode_as_perl(&raw).ok());
     let allow = j.as_ref().and_then(|j| j.get("permissions")?.get("allow"));
     let Some(Val::Arr(l)) = allow else {
         return Vec::new();

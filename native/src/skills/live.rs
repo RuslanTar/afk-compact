@@ -6,7 +6,7 @@
 
 use super::sctx::{self, Record, Sctx};
 use super::sutil::str_at;
-use crate::corelib::util;
+use crate::corelib::{sessions, util};
 use crate::jsonc::{self, PStr, Val};
 use crate::lock::{self, LockErr, Owner};
 use crate::plat::fs;
@@ -37,6 +37,24 @@ pub fn runs(pid: &[u8]) -> bool {
     digits && (pid.iter().all(|c| *c == b'0') || lock::alive(pid, None))
 }
 
+/// skills::ctx::liveness's answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Liveness {
+    Runs,
+    Gone,
+    /// Not running by its number, which may be another kind of pid (`placed`, corelib::sessions).
+    Unknown,
+}
+
+/// skills::ctx::liveness of a pid that is `placed` or not.
+pub fn liveness(pid: &[u8], placed: bool) -> Liveness {
+    match runs(pid) {
+        true => Liveness::Runs,
+        false if placed => Liveness::Gone,
+        false => Liveness::Unknown,
+    }
+}
+
 /// skills::ctx::pid_state's answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PidState {
@@ -44,7 +62,7 @@ pub enum PidState {
     Match,
     /// No such pid, or its start time differs: the recorded process ended.
     Gone,
-    /// It runs, but a start time is missing.
+    /// It runs, but a start time is missing; or its number says nothing here.
     Unverified,
 }
 
@@ -76,11 +94,19 @@ pub fn same_start(a: &PStr, b: &PStr) -> bool {
     ident::same_start_text(&norm(a), &norm(b))
 }
 
-/// skills::ctx::pid_state: a recorded pid and start time against what runs now.
-pub fn pid_state(pid: &[u8], recorded: Option<&PStr>) -> PidState {
-    let zero = pid.iter().all(|c| *c == b'0');
-    if zero || !runs(pid) {
+/// skills::ctx::pid_state: a recorded pid and start time against what runs now. A pid that is not
+/// `placed` (corelib::sessions: an MSYS pid, perhaps, on Windows) can match, but is never gone.
+pub fn pid_state(pid: &[u8], recorded: Option<&PStr>, placed: bool) -> PidState {
+    if pid.iter().all(|c| *c == b'0') || !pid.iter().all(u8::is_ascii_digit) {
         return PidState::Gone;
+    }
+    let gone = if placed {
+        PidState::Gone
+    } else {
+        PidState::Unverified
+    };
+    if !runs(pid) {
+        return gone;
     }
     let Some(rec) = recorded.filter(|r| !r.b.is_empty()) else {
         return PidState::Unverified;
@@ -88,7 +114,9 @@ pub fn pid_state(pid: &[u8], recorded: Option<&PStr>) -> PidState {
     match lstart(pid) {
         None => PidState::Unverified,
         Some(now) if same_start(&PStr::bytes(now.as_bytes()), rec) => PidState::Match,
-        Some(_) => PidState::Gone,
+        // the recorded one, perhaps, in another time zone
+        Some(now) if ident::may_be_same_start(&now, &norm(rec)) => PidState::Unverified,
+        Some(_) => gone,
     }
 }
 
@@ -111,11 +139,11 @@ pub fn record_live(rec: &Record, all: &[Record]) -> bool {
     }
     // Windows: a process that cannot be placed counts as live (corelib::sessions)
     #[cfg(windows)]
-    return crate::corelib::sessions::process_live(&rec.data);
+    return sessions::process_live(&rec.data);
     #[cfg(unix)]
     {
         let started = str_at(&rec.data, "pid_lstart");
-        pid_state(&rec.pid, started.as_ref()) == PidState::Match
+        pid_state(&rec.pid, started.as_ref(), sessions::placed(&rec.data)) == PidState::Match
     }
 }
 
@@ -178,4 +206,37 @@ pub fn with_lock<T>(
         LockErr::Timeout => PStr::ascii("lock-timeout"),
         LockErr::Open(e) | LockErr::Write(e) => PStr::bytes(&e.0),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A pid that is not placed (an MSYS pid on Windows) can be the recorded process, never one that ended.
+    #[test]
+    fn an_unplaced_pid_is_never_gone() {
+        let me = std::process::id().to_string();
+        let me = me.as_bytes();
+        let now = PStr::bytes(lstart(me).unwrap().as_bytes());
+        let old = PStr::ascii("Sat Jan 6 00:00:00 2001");
+        for (pid, start, placed, unplaced) in [
+            (me, Some(&now), PidState::Match, PidState::Match),
+            (me, Some(&old), PidState::Gone, PidState::Unverified),
+            (me, None, PidState::Unverified, PidState::Unverified),
+            (
+                b"999999999",
+                Some(&old),
+                PidState::Gone,
+                PidState::Unverified,
+            ),
+            (b"0", Some(&old), PidState::Gone, PidState::Gone),
+            (b"x", Some(&old), PidState::Gone, PidState::Gone),
+        ] {
+            assert_eq!(pid_state(pid, start, true), placed);
+            assert_eq!(pid_state(pid, start, false), unplaced);
+        }
+        assert_eq!(liveness(me, false), Liveness::Runs);
+        assert_eq!(liveness(b"999999999", true), Liveness::Gone);
+        assert_eq!(liveness(b"999999999", false), Liveness::Unknown);
+    }
 }

@@ -53,7 +53,7 @@ pub fn sidecar_newest(sid_dir: &PStr) -> Option<(Val, PStr)> {
         else {
             continue;
         };
-        let seq = util::number_of(d.get("seq"));
+        let seq = crate::corelib::sidecar::seq(&d);
         if best.as_ref().is_none_or(|b| seq > b.2) {
             best = Some((d, p, seq));
         }

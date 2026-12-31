@@ -103,7 +103,7 @@ impl Sctx {
             };
             clean.push((k, Val::Str(v)));
         }
-        let rc = RunCtx::start(Init {
+        let mut rc = RunCtx::start(Init {
             sub,
             sid: Some(b"unknown".to_vec()),
             writer: None,
@@ -111,6 +111,7 @@ impl Sctx {
             flags: clean,
             no_roots: false,
         })?;
+        rc.prod.fall_back();
         // skills::core::paths reads the values without their sources: a default is told by its value
         let mut plain = rc.settings.clone();
         for r in &mut plain.rows {

@@ -115,7 +115,7 @@ fn members(t: &[u8], open: usize) -> Result<(Vec<Member>, usize), Refusal> {
     loop {
         let kstart = p;
         let kend = skip(t, p)?;
-        let key = match jsonc::decode(&t[ws(t, kstart)..kend]) {
+        let key = match jsonc::decode_as_perl(&t[ws(t, kstart)..kend]) {
             Ok(Val::Str(k)) => k,
             _ => return Err(scan("key", kstart)),
         };

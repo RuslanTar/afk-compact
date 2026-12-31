@@ -69,7 +69,7 @@ fn user_native() -> (&'static str, bool) {
     let file = util::join(&[&settings_source::config_dir(), b"/settings.json"]);
     let (mut native, mut vetoed) = ("on", false);
     if fs::path(&file).exists() {
-        let j = fs::read_file(&file, None).and_then(|raw| jsonc::decode(&raw).ok());
+        let j = fs::read_file(&file, None).and_then(|raw| jsonc::decode_as_perl(&raw).ok());
         match j.filter(util::is_hash) {
             None => native = "unknown",
             Some(j) => {

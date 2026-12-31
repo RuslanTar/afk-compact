@@ -320,11 +320,12 @@ fn job(
     let dir = job_dir.filter(|d| util::is_abs(d) && fs::path(d).is_dir());
     let dir = no_slash(dir.ok_or_else(unknown)?);
     let short = fs::basename(dir);
+    if !restart::is_short(&short) {
+        return Err(unknown());
+    }
     let state = json_file(&in_dir(dir, "state.json"), 4 * 1024 * 1024);
     let state = state.filter(|s| util::plain_at(s, "sessionId").is_some_and(|v| v.b == sid));
-    let state = state
-        .filter(|_| restart::is_short(&short))
-        .ok_or_else(unknown)?;
+    let state = state.ok_or_else(unknown)?;
     // flags that are no list of words count as one unknown flag
     let flags = flag_words(state.get("respawnFlags"));
     let Some(flags) = flags.filter(|f| !drops(f)) else {
@@ -459,16 +460,20 @@ fn hold(to: &[u8]) -> Result<(), String> {
 /// restart::background: what the newest Stop listed: `background-work` with the tasks' types, or
 /// `crons`.
 fn background(dir: &[u8]) -> Option<(&'static str, Vec<PStr>)> {
-    let slot = sidecar::newest(dir)?;
-    let list = |key: &str| match slot.get(key) {
-        Some(Val::Arr(a)) => a.as_slice(),
-        _ => &[],
+    // where nothing says which slot is the newest, what any of them lists is under way
+    let slots = sidecar::newest_of(dir);
+    let list = |key: &str| -> Vec<&Val> {
+        let own = slots.iter().filter_map(|s| match s.get(key) {
+            Some(Val::Arr(a)) => Some(a),
+            _ => None,
+        });
+        own.flatten().collect()
     };
     let kind = |t: &Val| {
         let kind = t.get("type").and_then(util::scalar);
         kind.unwrap_or_else(|| PStr::ascii("other"))
     };
-    let mut types: Vec<PStr> = list("tasks").iter().map(kind).collect();
+    let mut types: Vec<PStr> = list("tasks").into_iter().map(kind).collect();
     if !types.is_empty() {
         types.sort_by(|a, b| a.key_form().cmp(&b.key_form()));
         types.dedup_by(|a, b| util::eq(a, b));

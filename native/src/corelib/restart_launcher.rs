@@ -49,13 +49,28 @@ pub fn os_name() -> Vec<u8> {
     seam.map_or_else(|| own.into(), |v| fs::os_text(&v))
 }
 
-/// restart::vcmp: two x.y.z versions, by their three numbers.
+/// restart::vcmp: two x.y.z versions, by their three numbers, each a whole number of any length.
 pub fn vcmp(a: &[u8], b: &[u8]) -> std::cmp::Ordering {
     let part = |v: &[u8], i: usize| {
         let p = util::split(v, b'.').get(i).map(|p| p.to_vec());
-        p.map_or(0.0, |p| crate::lock::perl_numify(&p))
+        p.filter(|p| !p.is_empty()).unwrap_or_else(|| b"0".to_vec())
     };
-    let one = |i: usize| part(a, i).partial_cmp(&part(b, i));
+    let whole = |p: &[u8]| {
+        let d = p
+            .iter()
+            .position(|c| *c != b'0')
+            .map_or(&b""[..], |i| &p[i..]);
+        p.iter()
+            .all(u8::is_ascii_digit)
+            .then(|| (d.len(), d.to_vec()))
+    };
+    let one = |i: usize| {
+        let (a, b) = (part(a, i), part(b, i));
+        match (whole(&a), whole(&b)) {
+            (Some(a), Some(b)) => Some(a.cmp(&b)),
+            _ => crate::lock::perl_numify(&a).partial_cmp(&crate::lock::perl_numify(&b)),
+        }
+    };
     let differs = |o: &std::cmp::Ordering| o.is_ne();
     (0..3)
         .filter_map(one)

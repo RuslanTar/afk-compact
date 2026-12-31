@@ -786,7 +786,7 @@ pub fn plan(ctx: &Ctx, reqs: &[Request]) -> Result<Plan, Stop> {
         }
     }
     let raw = fs::read_file(&p.file, None);
-    let doc = raw.as_ref().and_then(|r| jsonc::decode(r).ok());
+    let doc = raw.as_ref().and_then(|r| jsonc::decode_as_perl(r).ok());
     let doc = doc.filter(util::is_hash);
     let found = plugin_key(ctx, doc.as_ref());
     p.ckey = found.as_ref().ok().cloned();
@@ -1072,7 +1072,7 @@ pub fn apply(ctx: &Ctx, p: &Plan) -> Result<Applied, Stop> {
             });
         }
     };
-    let got = jsonc::decode(&new).ok().filter(util::is_hash);
+    let got = jsonc::decode_as_perl(&new).ok().filter(util::is_hash);
     if !got.is_some_and(|g| same_json(&g, &expected(&p.doc, ckey, &p.changes))) {
         return Ok(refused("verify"));
     }

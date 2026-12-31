@@ -302,6 +302,125 @@ fn saved_values_of_every_form() {
         .flatten()
         .filter(|r| r.0.1.windows(10).any(|w| w == b"  backup: "));
     assert!(done.count() > 30);
+    let over = w.to_perl.as_ref().unwrap().load(Ordering::Relaxed);
+    // those whose saved or given pattern is Perl's to judge, not the odd forms
+    assert!((1..=12).contains(&over), "{over} calls handed to Perl");
+}
+
+/// Numbers outside a key's limits in every form a number is read in, saved and given: what each was
+/// clamped from.
+#[test]
+fn a_clamped_number_says_what_it_was() {
+    let w = World::new("set-clamped");
+    let forms = [
+        "1e20",
+        "\"1e20\"",
+        "123456789012345678901234567890",
+        "1e15",
+        "1000000000000000",
+        "1000000000000000.5",
+        "18446744073709551615",
+        "\" 1000000000000000 \"",
+        "\"0xFFFFFFFFFF\"",
+        "\"0b11111111111111111111111\"",
+        "\"+99999999\"",
+        "\"99999999.\"",
+        "\".5\"",
+        "-1e20",
+        "-0.5",
+        "\"1e999\"",
+        "\"1e-6\"",
+    ];
+    let names = [
+        "relaunch_quiet_s",
+        "evidence_total_max_mb",
+        "handoff_turn_max_tokens",
+        "handoff_reuse_window_min",
+        "watch_quota_mb",
+    ];
+    let mut all: Vec<Scenario> = Vec::new();
+    for v in forms {
+        let o: Vec<String> = names.iter().map(|k| format!("\"{k}\": {v}")).collect();
+        let given: Vec<(String, &str)> = names
+            .iter()
+            .map(|k| {
+                let name = format!("CLAUDE_PLUGIN_OPTION_{}", k.to_uppercase());
+                (name, v.trim_matches('"'))
+            })
+            .collect();
+        let env: Vec<(&str, &str)> = given.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+        let steps = vec![
+            saved(&w, &o.join(", ")),
+            call(&["settings", "show"]),
+            call(&["settings", "show", "--json"]),
+            saved(&w, ""),
+            call_env(&["settings", "show"], b"", &env),
+        ];
+        all.push((v.to_string(), steps));
+    }
+    let ran = w.same(&all);
+    let text = String::from_utf8_lossy(&ran[0][0].0.1);
+    let want = "evidence_total_max_mb 500, clamped from 1e+20 (your settings.json; default 50)";
+    assert!(text.contains(want), "{text}");
+}
+
+/// In a file that is not UTF-8 as a whole a value reads as Perl reads it: raw bytes beside an escape are
+/// characters of their own. A program, a consent word and a protective entry are the same to both.
+#[test]
+fn a_file_that_is_not_utf8_reads_as_perl_reads_it() {
+    let w = World::new("set-bytes");
+    let of = |own: &[u8], more: &[u8]| {
+        let t = options(&w, "@OWN@");
+        let (a, b) = t.split_once("@OWN@").unwrap();
+        let t = [a.as_bytes(), own, b.as_bytes()].concat();
+        let x = b"\"model\": \"x";
+        let at = t.windows(x.len()).position(|s| s == x).unwrap() + x.len();
+        let t = [&t[..at], more, &t[at..]].concat();
+        Step::File(SETTINGS.into(), t, 0o600)
+    };
+    let mut all: Vec<Scenario> = Vec::new();
+    for (name, own, words) in [
+        (
+            "a program",
+            &b"\"queue_cmd\": \"$D/caf\xc3\xa9\\u2603/q\""[..],
+            &["set", "stall_min=7", "--apply"][..],
+        ),
+        (
+            "a consent word",
+            b"\"restart_on_update\": \"on\xc2\xa0\\u2003\", \"relaunch_auto\": \"on\xc2\xa0\\u2003\"",
+            &["set", "summary_form=native", "--apply"],
+        ),
+        (
+            "a protective entry",
+            b"\"prune_protected_roots\": \"/tmp/x\xc2\xa0\\u2003\"",
+            &["set", "prune_protected_roots=/tmp/x;/tmp/y", "--apply"],
+        ),
+        (
+            "a member's name",
+            b"\"k\xc3\xa9\\u2603\": 1, \"k\xe9\": 2, \"log_dir\": \"/l\xc3\xb6\\u00e9\"",
+            &["reset", "log_dir", "--apply"],
+        ),
+    ] {
+        for more in [&b"\xff"[..], b""] {
+            let steps = vec![
+                of(own, more),
+                call(&["settings", "show"]),
+                call(&["settings", "show", "--json"]),
+                call(&["queue", "check"]),
+                call(&[&["settings"][..], words].concat()),
+                call(&["settings", "show"]),
+            ];
+            all.push((format!("{name} beside {more:?}"), steps));
+        }
+    }
+    let ran = w.same(&all);
+    let out = |i: usize, k: usize| String::from_utf8_lossy(&ran[i][k].0.1).into_owned();
+    assert!(
+        out(4, 3).contains("prune_protected_roots: looser, refused"),
+        "{}",
+        out(4, 3)
+    );
+    assert!(out(5, 3).contains("changed "), "{}", out(5, 3));
 }
 
 /// Settings files of every layout; NAME is the plugin's name.
