@@ -5,7 +5,10 @@
 use super::rc::{Init, NeedsPerl, RunCtx};
 use super::testcall::{Args, ascii, bytes, flag, list, num, obj, opt, string};
 use super::transcript_person::person_input;
-use super::{dispatch, frontmatter, git, sessions, settings, sidecar, util};
+use super::transcript_tail::{last_prompt_epoch, subagent_files, temp_paths};
+use super::{copies, dispatch, files_gate, frontmatter, git, session_path, sessions};
+use super::{settings, settings_read, sidecar, util};
+use crate::args::{AVal, Parsed};
 use crate::jsonc::{self, PStr, Val};
 use crate::lock::{LockErr, Owner};
 use crate::plat::fs::{self, Died};
@@ -29,6 +32,10 @@ fn flat(v: &Val) -> Tv {
         }
         v => util::scalar(v).map_or(Tv::Null, |p| string(&p)),
     }
+}
+
+fn number(a: &Args, i: usize) -> Result<u64, String> {
+    a.str(i)?.parse().map_err(|e| format!("{e}"))
 }
 
 fn some(v: Option<Val>) -> Tv {
@@ -64,9 +71,73 @@ pub(super) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, String> {
             let streams: Vec<Option<&[u8]>> = (1..a.list.len()).map(|i| a.opt(i)).collect();
             sessions::first_row(a.opt(0), &streams).map_or(Tv::Null, time)
         }
+        "read_tail" => opt(util::read_tail(a.at(0)?, number(a, 1)?).as_deref()),
+        "copy_file" => {
+            let excl = a.str(2)? == "1";
+            let n = match util::copy_file(a.at(0)?, a.at(1)?, excl, 0o640) {
+                Ok(n) => n.map_or_else(|| num(-1), num),
+                Err(e) => return Ok(Some(Err(e))),
+            };
+            Tv::Arr(vec![n, opt(fs::read_file(a.at(1)?, None).as_deref())])
+        }
+        "last_prompt" => last_prompt_epoch(a.opt(0)).map_or(Tv::Null, time),
+        "subagents" => list(&subagent_files(a.opt(0), a.opt(1)), |f| {
+            Tv::Arr(vec![bytes(&f.path), bytes(&f.agent_id)])
+        }),
+        "temp_paths" => list(&temp_paths(a.opt(0), a.opt(1)), |p| bytes(p)),
+        "abs_path" => {
+            session_path::abs_path(&util::text(a.at(0)?)).map_or(Tv::Null, |p| string(&p))
+        }
+        // the session, the roots with a newline between, the folders
+        "transcript_path" => {
+            let roots = a.opt(1).map(|r| util::split(r, b'\n'));
+            let cwds: Vec<PStr> = a.list[2..]
+                .iter()
+                .flatten()
+                .map(|c| PStr::bytes(c))
+                .collect();
+            let cwds: Vec<&PStr> = cwds.iter().collect();
+            let p = session_path::transcript_path(roots.as_deref(), a.at(0)?, &cwds);
+            p.map_or(Tv::Null, |p| string(&p))
+        }
+        "records" => list(&session_path::records(&[a.at(0)?], a.opt(1)), |r| {
+            let state = if r.live { "live" } else { "ended" };
+            Tv::Arr(vec![
+                bytes(&r.pid),
+                bytes(&r.epoch),
+                ascii(state),
+                bytes(&r.sid8),
+                bytes(&r.path),
+                flat(&r.data),
+            ])
+        }),
+        "find_copy" => {
+            copies::find(&PStr::bytes(a.at(0)?), a.at(1)?).map_or(Tv::Null, |p| string(&p))
+        }
+        "name_gate" => {
+            let p = util::text(a.at(0)?);
+            let l = files_gate::is_log_or_json(&p);
+            Tv::Arr(vec![flag(files_gate::never_copy(&p)), flag(l)])
+        }
+        // a key and its value
+        "num_clamped" => {
+            let ctx = a.plugin()?;
+            let v = AVal::Str(a.at(2)?.to_vec());
+            let r = settings::resolve(
+                &ctx,
+                &settings::flags_from(&Parsed {
+                    opt: vec![(a.str(1)?.replace('_', "-"), v)],
+                    rest: Vec::new(),
+                }),
+            );
+            let n = settings_read::num_clamped(&ctx, &r, a.str(1)?);
+            n.map_or(Tv::Null, |(n, c)| {
+                Tv::Arr(vec![ascii(&jsonc::fmt_num(n)), flag(c)])
+            })
+        }
         "record_live" => flag(sessions::record_live(&json(a, 0)?)),
         "lineage" | "records_for" | "own_start" | "ended" | "session_key" | "as_session"
-        | "with_lock" => run(a)?,
+        | "with_lock" | "scan_lines" => run(a)?,
         _ => return super::gsd::testgsd::call(a),
     })))
 }
@@ -163,6 +234,13 @@ fn run(a: &Args) -> Result<Tv, String> {
                 rows(&rc, "/before-sid.classic.jsonl"),
                 rows(&rc, "/other-sid.classic.jsonl"),
             ])
+        }
+        "scan_lines" => {
+            let hits = rc.scan_lines(&util::text(&sid))?;
+            list(&hits, |(h, l)| {
+                let l = l.as_ref().map_or(Tv::Null, |l| list(l, |n| num(n)));
+                Tv::Arr(vec![ascii(&h.rule), num(h.count), l])
+            })
         }
         // the lock's path and what it holds first (or none)
         "with_lock" => {

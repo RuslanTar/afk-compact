@@ -504,12 +504,22 @@ pub fn facts(
     text
 }
 
+/// A copy's frontmatter. (Read again until `SavedCopy` carries it.)
+fn front(c: &copies::SavedCopy) -> Val {
+    let raw = fs::read_file(&c.path.b, Some(8192));
+    let front = raw.and_then(|mut r| {
+        r.extend_from_slice(b"\n---\n");
+        super::frontmatter::read(&r)
+    });
+    front.unwrap_or(Val::Null)
+}
+
 /// Where the summaries before this one are.
 fn earlier(rc: &RunCtx, sid: &[u8], nonce: Option<&[u8]>) -> Vec<PStr> {
     let mut l = Vec::new();
-    let all = copies::session_copies(rc, sid, b"main", None);
+    let all = copies::session_copies(rc, sid, "main", None);
     let other = |c: &copies::SavedCopy| {
-        nonce.is_none_or(|n| c.nonce.as_ref().is_none_or(|own| own.b != n))
+        nonce.is_none_or(|n| front(c).at("nonce").text().b != n)
     };
     let (pointers, texts): (Vec<_>, Vec<_>) = all.into_iter().filter(other).partition(|c| c.pointer);
     // a pointer holds no summary: its line names the transcript the summaries are in
@@ -519,7 +529,8 @@ fn earlier(rc: &RunCtx, sid: &[u8], nonce: Option<&[u8]>) -> Vec<PStr> {
             "Earlier summaries of this conversation: {n} {} only in Claude Code's transcript",
             if n == 1 { "is" } else { "are" }
         );
-        let at = p.transcript_path.as_ref().filter(|t| !t.b.is_empty());
+        let at = front(p).at("transcript_path").plain();
+        let at = at.filter(|t| !t.b.is_empty());
         let at = at.map_or_else(|| lit(""), |t| cat!(" ", util::abbrev(&t.b)));
         l.push(cat!(head, at, " (rows marked isCompactSummary)."));
     }

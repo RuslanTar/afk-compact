@@ -90,7 +90,7 @@ fn same_path(a: &Val, b: &PStr) -> bool {
         return false;
     };
     let real = |p: &PStr| {
-        let at = p.b.starts_with(b"/").then(|| util::abs_path(&p.b))?;
+        let at: Option<Vec<u8>> = p.b.starts_with(b"/").then(|| util::abs_path(&p.b))?;
         Some(at.map_or_else(|| p.clone(), |r| PStr::bytes(&r)))
     };
     util::eq(&a, b) || matches!((real(&a), real(b)), (Some(x), Some(y)) if util::eq(&x, &y))

@@ -187,7 +187,7 @@ pub fn run(rc: &mut RunCtx, a: &Ask) -> Result<Vec<u8>, Stop> {
         let ask = sweep::Ask {
             id6: &a.nonce[..6],
             nonce: Some(a.nonce),
-            stem: &stem,
+            stem,
             transcript: a.transcript,
             budget_ms: Some(left(8000)),
             bucket: Some(&place.path),
