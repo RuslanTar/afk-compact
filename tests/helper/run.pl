@@ -6470,7 +6470,8 @@ sub hook_load_parity {
     my ($args, $cdir, $V) = @_;
     my @e;
     my ($core) = hook_tables();
-    my $case = { tz => $args->{tz} // 'UTC' };
+    # Perl's library lists: Perl's helper whatever the run's mode
+    my $case = { tz => $args->{tz} // 'UTC', env => { STORE_HELPER => 'perl' } };
     my (%out, %inc, %late, %rows);
     my %named = map { $_ => 1 } @{ $args->{lazy_loads} || [] };
     for my $m (qw(lazy full)) {
