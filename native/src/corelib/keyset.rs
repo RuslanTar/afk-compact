@@ -54,8 +54,14 @@ pub fn check(rc: &mut RunCtx, event: &str, payload: &Val) {
     let row = vec![
         ("event", jsonc::s(event)),
         ("keyset_sha8", jsonc::s(&sha8)),
-        ("baseline_sha8", set.get("sha8").cloned().unwrap_or(Val::Null)),
-        ("added", Val::Arr(added.into_iter().take(10).map(clip).collect())),
+        (
+            "baseline_sha8",
+            set.get("sha8").cloned().unwrap_or(Val::Null),
+        ),
+        (
+            "added",
+            Val::Arr(added.into_iter().take(10).map(clip).collect()),
+        ),
         (
             "missing",
             Val::Arr(missing.into_iter().map(|k| Val::Str(k.clone())).collect()),

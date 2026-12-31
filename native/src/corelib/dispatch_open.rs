@@ -87,7 +87,11 @@ pub fn open_record<'a>(
         let r = own.or_else(|| l.first()).copied()?;
         (is_native(Some(&r.rec)) == native).then_some(r)
     };
-    let main: Vec<&Dated> = found.iter().filter(|r| !has_agent(&r.rec)).copied().collect();
+    let main: Vec<&Dated> = found
+        .iter()
+        .filter(|r| !has_agent(&r.rec))
+        .copied()
+        .collect();
     Open {
         rec: pick(&found),
         sure: open.len() <= 1,

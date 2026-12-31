@@ -111,6 +111,7 @@ pub const PORTED: &[&str] = &[
     "w_proc_2",
     "corelib",
     "w_root_check",
+    "assemble_goldens",
     "watch_end",
     "rollup",
 ];

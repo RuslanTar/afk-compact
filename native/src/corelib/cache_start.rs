@@ -130,7 +130,8 @@ fn shim_target(t: &[u8]) -> Option<Vec<u8>> {
     }
     let path = rest.strip_prefix(b"exec '")?.strip_suffix(END)?;
     let path = path.strip_suffix(b"'")?;
-    (path.starts_with(b"/") && !path.iter().any(|c| matches!(c, b'\'' | b'\n'))).then(|| path.to_vec())
+    (path.starts_with(b"/") && !path.iter().any(|c| matches!(c, b'\'' | b'\n')))
+        .then(|| path.to_vec())
 }
 
 /// `/\A([0-9]+)\.([0-9]+)\.([0-9]+)/`, as digits without zeros in front.
@@ -214,5 +215,9 @@ pub fn keep_shim(ctx: &Ctx) -> &'static str {
             }
         }
     }
-    if put(shim, &want.b, 0o755) { "written" } else { "failed" }
+    if put(shim, &want.b, 0o755) {
+        "written"
+    } else {
+        "failed"
+    }
 }

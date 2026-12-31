@@ -268,12 +268,7 @@ fn time_of(j: &Val) -> Option<f64> {
 /// sessions::prune_records: a session's later live- records of ended processes over a week old, and
 /// their ended- twins, oldest first, `max` files at most. `stashed` says whether a session's folder
 /// holds a stash (orphans::stash_files): it keeps every record.
-pub fn prune_records(
-    rc: &RunCtx,
-    now: f64,
-    max: usize,
-    stashed: &dyn Fn(&[u8]) -> bool,
-) -> usize {
+pub fn prune_records(rc: &RunCtx, now: f64, max: usize, stashed: &dyn Fn(&[u8]) -> bool) -> usize {
     let dir = by_pid(rc.root().unwrap_or(b""));
     let at = |n: &[u8]| util::join(&[&dir, b"/", n]);
     let names = util::list_dir(&dir);

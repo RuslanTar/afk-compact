@@ -60,7 +60,8 @@
 //!
 //! A second one: STORE_TEST_ANSWER_OUT, a new file in which this process says who answers the call,
 //! for a runner that must not take Perl's answer for this helper's: `native` at the start, then
-//! `to perl` before a hand-over (corelib::handover), which is refused when that cannot be written.
+//! `to perl` before a hand-over (corelib::handover), which is refused when that cannot be written; `to
+//! perl: <word>` when the call is Perl's by design (corelib/hook/mod.rs: `rulings_pages`, `event`).
 //! `take_answer_out` takes the variable out of the environment: the file is about this call alone,
 //! and no child of it, whichever helper that is, can write there.
 
@@ -158,15 +159,16 @@ pub fn take_answer_out() {
 }
 
 /// Says that Perl answers this call. The name of the note the launcher then leaves when it starts
-/// Perl; None when nobody asked. An error: it could not be said.
-pub fn answer_to_perl() -> std::io::Result<Option<OsString>> {
+/// Perl; None when nobody asked. An error: it could not be said. `why`: a word, or none.
+pub fn answer_to_perl(why: &str) -> std::io::Result<Option<OsString>> {
     let Some((path, file)) = ANSWER.get() else {
         return Ok(None);
     };
     let mut file = file
         .as_ref()
         .ok_or_else(|| std::io::Error::other("no answer file"))?;
-    file.write_all(b"to perl\n")?;
+    let word = if why.is_empty() { "" } else { ": " };
+    file.write_all(format!("to perl{word}{why}\n").as_bytes())?;
     let mut note = path.clone();
     note.push(".launcher");
     Ok(Some(note))

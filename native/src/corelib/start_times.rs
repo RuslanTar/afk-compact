@@ -69,7 +69,8 @@ pub fn key_live(key: &[u8], starts: &Starts) -> bool {
     let (pid, rest) = util::digits(key);
     let (start, end) = util::digits(rest.strip_prefix(b"-").unwrap_or(b""));
     let number = |d: &[u8]| std::str::from_utf8(d).ok()?.parse::<i64>().ok();
-    if pid.is_empty() || start.is_empty() || !end.is_empty() || number(pid).is_some_and(|p| p <= 1) {
+    if pid.is_empty() || start.is_empty() || !end.is_empty() || number(pid).is_some_and(|p| p <= 1)
+    {
         return false;
     }
     let e = number(start).unwrap_or(i64::MAX);

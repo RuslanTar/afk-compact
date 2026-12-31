@@ -35,6 +35,11 @@ const ROOT: &str = "STORE_PLUGIN_ROOT";
 
 /// Runs this call in Perl; on unix it returns only when that cannot start. The exit code.
 pub fn to_perl() -> i32 {
+    to_perl_for("")
+}
+
+/// `to_perl` with a word for the runner's file (seams.rs) that says why the call is Perl's by design.
+pub fn to_perl_for(why: &str) -> i32 {
     crate::exit::flush_out();
     let again = util::env(SWITCH).is_some_and(|v| v == PERL.as_bytes());
     let started = Ctx::of_process().filter(|_| !again).and_then(|ctx| {
@@ -42,7 +47,7 @@ pub fn to_perl() -> i32 {
         let file = fs::path(&file);
         // a shell that cannot read its script ends with 127
         std::fs::File::open(&file).ok()?;
-        let note = crate::seams::answer_to_perl().ok()?;
+        let note = crate::seams::answer_to_perl(why).ok()?;
         let argv: Vec<OsString> = std::env::args_os().skip(1).collect();
         start(&file, &argv, note)
     });

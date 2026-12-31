@@ -136,9 +136,14 @@ pub fn settle_armed(dir: &[u8], sid: &[u8]) -> Result<(), Died> {
         false => "undelivered".to_string(),
         true => {
             let raw = fs::read_file(&claim, None).unwrap_or_default();
-            let word = raw.iter().take_while(|c| c.is_ascii_lowercase() || **c == b'.');
+            let word = raw
+                .iter()
+                .take_while(|c| c.is_ascii_lowercase() || **c == b'.');
             let who: String = word.map(|c| char::from(*c)).collect();
-            format!("delivered:{}", if who.is_empty() { "unknown" } else { &who })
+            format!(
+                "delivered:{}",
+                if who.is_empty() { "unknown" } else { &who }
+            )
         }
     };
     let mut line = jsonc::encode_bytes(&jsonc::obj(vec![
