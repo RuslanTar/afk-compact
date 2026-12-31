@@ -56,6 +56,52 @@ pub fn git(cwd: &[u8], args: &[&str]) -> Option<S> {
     (r.exit == 0).then(|| S::text(&r.out))
 }
 
+/// How a git call went. `cut`: its output reached the cap, so its end may be missing.
+#[derive(Clone, Debug)]
+pub struct Ran {
+    /// git's exit code; -1 when it did not start or ran out of time, 128 + N when signal N ended it.
+    pub exit: i32,
+    pub out: S,
+    pub timed_out: bool,
+    pub cut: bool,
+}
+
+impl Ran {
+    /// It ended in time and its output is all there.
+    pub fn whole(&self) -> bool {
+        !self.timed_out && !self.cut
+    }
+
+    /// [`line`] of a call that ended with 0.
+    pub fn line(&self) -> Option<S> {
+        line((self.exit == 0).then(|| self.out.clone()))
+    }
+}
+
+/// skills::gitfacts::git with all it answers; `last`: one more word, as bytes.
+pub fn ran(cwd: &[u8], args: &[&str], last: Option<&[u8]>) -> Ran {
+    if usable().is_none() {
+        return Ran {
+            exit: -1,
+            out: S::default(),
+            timed_out: false,
+            cut: false,
+        };
+    }
+    util::trace("git");
+    let mut argv = vec!["git".into(), "-C".into(), util::os_word(cwd)];
+    argv.extend(args.iter().map(std::ffi::OsString::from));
+    argv.extend(last.map(util::os_word));
+    let o = opts();
+    let r = run::run(&argv, &o);
+    Ran {
+        exit: r.exit,
+        out: S::text(&r.out),
+        timed_out: r.timed_out,
+        cut: r.out.len() >= o.max_out,
+    }
+}
+
 /// skills::gitfacts::line: an answer without the white space at its end; None for an empty one.
 pub fn line(r: Option<S>) -> Option<S> {
     let v = r?.with(r"\s+\z", "", "");

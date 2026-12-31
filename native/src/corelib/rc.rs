@@ -55,6 +55,7 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
+        "risk" => RISK,
         _ => &[],
     }
 }
@@ -89,6 +90,16 @@ const MEASURE: &[&str] = &[
     "standing_words_re",
     "readonly_cmd_re",
     "protected_branch_re",
+    "outward_classes",
+];
+
+/// What skills/risk.rs `classify` reads; `prod_classes` is asked for every command.
+const RISK: &[&str] = &[
+    "secret_rules",
+    "readonly_cmd_re",
+    "test_build_re",
+    "protected_branch_re",
+    "risk_classes",
     "outward_classes",
 ];
 
