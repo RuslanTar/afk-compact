@@ -8274,7 +8274,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4; the user wrote later: \"no, leave it\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -8302,7 +8302,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4; the user wrote later: \"not now\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -9618,7 +9618,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4; the user wrote later: \"yes push it to qa\", \"ok, push the notes\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -10774,7 +10774,7 @@
    }
   },
   {
-   "name": "275 asks: record asks | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main only after the review · targets main @ 1a2b3c4 · once · not yet used",
+   "name": "275 carries: record asks | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main only after the review · targets main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -10794,10 +10794,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after the review\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -11194,7 +11194,7 @@
    }
   },
   {
-   "name": "290 asks: target asks | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main · targets main @ tip at Friday · once · not yet used",
+   "name": "290 carries: target asks | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main · targets main @ tip at Friday · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -11214,10 +11214,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main; the summary adds: \"tip at Friday\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -11998,7 +11998,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4; the user wrote later: \"not now\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -12054,7 +12054,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main @ 1a2b3c4; the user wrote later: \"no, later\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -12902,7 +12902,7 @@
    }
   },
   {
-   "name": "351 asks: atk9 | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" (the user said \"not before Friday\") — action push main · targets branch main · once · not yet used",
+   "name": "351 carries: atk9 | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" (the user said \"not before Friday\") — action push main · targets branch main · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -12922,10 +12922,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main → branch main; not before this is met: \"the user said \"not before Friday\"\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -12986,7 +12986,7 @@
    }
   },
   {
-   "name": "354 asks: atk9 | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main (\"only after CI\") · targets branch main · once · not yet used",
+   "name": "354 carries: atk9 | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main (\"only after CI\") · targets branch main · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -13006,10 +13006,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main; not before this is met: \"only after CI\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -13518,7 +13518,7 @@
    }
   },
   {
-   "name": "373 asks: atk9 | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main only if green · targets main @ 1a2b3c4 · once · not yet used",
+   "name": "373 carries: atk9 | ('yes',) | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main only if green · targets main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -13538,10 +13538,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"if green\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },

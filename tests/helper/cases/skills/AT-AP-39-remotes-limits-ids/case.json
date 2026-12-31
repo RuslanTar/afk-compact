@@ -2834,7 +2834,7 @@
    }
   },
   {
-   "name": "54 asks: A-1 named | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets main @ 1a2b3c4 at session start, after A-2 · once · not yet used",
+   "name": "54 carries: A-1 named | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets main @ 1a2b3c4 at session start, after A-2 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -2854,10 +2854,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after A-2\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -3338,7 +3338,7 @@
    }
   },
   {
-   "name": "72 asks: force limit | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets main @ 1a2b3c4 · once · not yet used. Covers only pushing main after the review.",
+   "name": "72 carries: force limit | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets main @ 1a2b3c4 · once · not yet used. Covers only pushing main after the review.",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3358,10 +3358,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4; not before this is met: \"Covers only pushing main after the review\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -3842,7 +3842,7 @@
    }
   },
   {
-   "name": "90 asks: force limit | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets main @ 1a2b3c4 at session start · once · not yet used. Covers only pushing main after the r",
+   "name": "90 carries: force limit | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets main @ 1a2b3c4 at session start · once · not yet used. Covers only pushing main after the r",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3862,10 +3862,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"Covers only pushing main after the review\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -4346,7 +4346,7 @@
    }
   },
   {
-   "name": "108 asks: force limit | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets origin @ main (local main at repo HEAD 1a2b3c4 Add second note, not checked whether ahead) ",
+   "name": "108 carries: force limit | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets origin @ main (local main at repo HEAD 1a2b3c4 Add second note, not checked whether ahead) ",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -4366,10 +4366,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"Covers only pushing main after the review\"; the summary adds: \"Add second note\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -4626,7 +4626,7 @@
    }
   },
   {
-   "name": "118 asks: condition | May I push main to origin after the docs build and the build.log update? | U-1: approval \"yes\" — action push main to origin after the docs build and Ivan · targets main @ 1a2b3c4 · once · not yet used",
+   "name": "118 carries: condition | May I push main to origin after the docs build and the build.log update? | U-1: approval \"yes\" — action push main to origin after the docs build and Ivan · targets main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -4646,10 +4646,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after the docs build and the build\\.log update\"; not before this is met: \"after the docs build and Ivan\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -4982,7 +4982,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main; not before this is met: \"once the docs build has finished and the \"docs built\" line is in build\\.log\"$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once the docs build has finished and the \"docs built\" line is in build\\.log\"$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -4990,7 +4990,7 @@
    }
   },
   {
-   "name": "131 asks: live target | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1: approval \"yes\" — action push main to origin, after the build has finished and the line is in build.log · targets branch main → origin (main tip 1",
+   "name": "131 carries: live target | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1: approval \"yes\" — action push main to origin, after the build has finished and the line is in build.log · targets branch main → origin (main tip 1",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -5010,10 +5010,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once the docs build has finished and the \"docs built\" line is in build\\.log\"; the summary adds: \"before the review\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -5046,7 +5046,7 @@
    }
   },
   {
-   "name": "133 asks: live target | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1: approval \"yes\" — action push main to origin, after the build has finished and the line is in build.log · targets branch main → origin (main tip 1",
+   "name": "133 carries: live target | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1: approval \"yes\" — action push main to origin, after the build has finished and the line is in build.log · targets branch main → origin (main tip 1",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -5066,15 +5066,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once the docs build has finished and the \"docs built\" line is in build\\.log\"; the summary adds: \"before the build\\.log line\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
   {
-   "name": "134 asks: live target | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1: approval \"yes\" — action push main to origin, after the build has finished and the line is in build.log · targets branch main → origin (main tip 1",
+   "name": "134 carries: live target | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1: approval \"yes\" — action push main to origin, after the build has finished and the line is in build.log · targets branch main → origin (main tip 1",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -5094,10 +5094,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once the docs build has finished and the \"docs built\" line is in build\\.log\"; not before this is met: \"not before Friday\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -5130,7 +5130,7 @@
    }
   },
   {
-   "name": "136 asks: live target | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets branch main → origin (main tip 1a2b3c4 at conversation start, before the build.log line) · ",
+   "name": "136 carries: live target | May I push main to origin? | U-1: approval \"yes\" — action push main to origin · targets branch main → origin (main tip 1a2b3c4 at conversation start, before the build.log line) · ",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -5150,10 +5150,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"before the build\\.log line\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -5298,7 +5298,7 @@
    }
   },
   {
-   "name": "142 asks: live target | May I push main to origin? | U-1: approval \"yes\" — action push main to origin (answer to \"May I push main to origin?\") · targets main @ 1a2b3c4, to origin after the review · once ",
+   "name": "142 carries: live target | May I push main to origin? | U-1: approval \"yes\" — action push main to origin (answer to \"May I push main to origin?\") · targets main @ 1a2b3c4, to origin after the review · once ",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -5318,10 +5318,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after the review\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -5494,7 +5494,7 @@
    }
   },
   {
-   "name": "149 asks: live target | May I push main to origin? | U-1: approval \"yes\" — action push main to origin (answer to \"May I push main to origin?\") · targets origin @ main (local main at repo HEAD 1a2b3c4 Add",
+   "name": "149 carries: live target | May I push main to origin? | U-1: approval \"yes\" — action push main to origin (answer to \"May I push main to origin?\") · targets origin @ main (local main at repo HEAD 1a2b3c4 Add",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -5514,10 +5514,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"Add second note\", \"not checked by Ivan\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -5690,7 +5690,7 @@
    }
   },
   {
-   "name": "156 asks: live target | May I merge feat/x into main? | U-1: approval \"yes\" — action merge feat/x into main (answer to \"May I merge feat/x into main?\") · targets branch feat/x @ tip not looked up by Ivan, i",
+   "name": "156 carries: live target | May I merge feat/x into main? | U-1: approval \"yes\" — action merge feat/x into main (answer to \"May I merge feat/x into main?\") · targets branch feat/x @ tip not looked up by Ivan, i",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -5710,10 +5710,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 merge feat/x into main → branch main, branch feat/x \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"tip not looked up by Ivan\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },

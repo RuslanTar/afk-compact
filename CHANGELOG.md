@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Changed
 
-- An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too, in whatever words Claude's summary recorded it. It covers what you were asked or wrote, with its conditions; what the summary adds is shown as its note or asks.
+- An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too, in whatever words the summary recorded it. It covers what you were asked or wrote, with its conditions; a condition or note it adds is shown, a hold asks.
 - A short answer of yours, such as "yes" or "109: approved", now carries an ordinary action over a compaction when it answers a message that asks for that act, in whatever words. Deploys, production writes, force-pushes, deletes and history rewrites still ask again then.
 - For `main` and the other built-in protected names the plugin reads your whole message and the option you picked with its description. They must hold the request or a clear yes; a refusal, a time, a condition the record lacks or another topic asks again.
 - Approvals to merge a merge request into `main` can ask again where 0.1.26 carried them, by the same rule: "merge !41 when the pipeline is green" recorded without the condition, "run the tests and merge !41", a yes to another question, or a message with other instructions in it.

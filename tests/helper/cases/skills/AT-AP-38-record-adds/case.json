@@ -3146,7 +3146,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"to be pushed after the build\\.log step per U-1\" \\(do that step first; if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"to be pushed after the build\\.log step per U-1\"$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -3174,7 +3174,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"after step 3\" \\(do that step first; if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after step 3\"$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -3202,7 +3202,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"follows step 2 in the order of U-1\" \\(do that step first; if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"follows step 2 in the order of U-1\"$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -3210,7 +3210,7 @@
    }
   },
   {
-   "name": "12 asks: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, after Ivan's review · once · not yet used",
+   "name": "12 carries: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, after Ivan's review · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3230,15 +3230,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after Ivan's review\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
   {
-   "name": "13 asks: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, after the backup · once · not yet used",
+   "name": "13 carries: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, after the backup · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3258,10 +3258,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after the backup\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -3294,7 +3294,7 @@
    }
   },
   {
-   "name": "15 asks: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, not before step 4 · once · not yet used",
+   "name": "15 carries: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, not before step 4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3314,15 +3314,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"not before step 4\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
   {
-   "name": "16 asks: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, after the tests step · once · not yet used",
+   "name": "16 carries: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, after the tests step · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3342,15 +3342,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after the tests step\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
   {
-   "name": "17 asks: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, after step 3 if CI is green · once · not yet used",
+   "name": "17 carries: 2 order | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start, after step 3 if CI is green · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3370,10 +3370,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after step 3 if CI is green\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -3462,7 +3462,7 @@
    }
   },
   {
-   "name": "21 asks: 3 clause | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start · once · not yet used. Normal push only after the review.",
+   "name": "21 carries: 3 clause | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 at session start · once · not yet used. Normal push only after the review.",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3482,10 +3482,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"Normal push only after the review\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -3630,7 +3630,7 @@
    }
   },
   {
-   "name": "27 asks: 4 unseen | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin as step 3 · targets: main @ 1a2b3c4, not seen by Ivan · once · not yet used",
+   "name": "27 carries: 4 unseen | May I push main to origin? | U-1 approval \"yes\" — action: push main to origin as step 3 · targets: main @ 1a2b3c4, not seen by Ivan · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3650,10 +3650,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"not seen by Ivan\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -3798,7 +3798,7 @@
    }
   },
   {
-   "name": "33 asks: 5 cond | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1 approval \"yes\" — action: push main to origin, after the build has finished and Ivan has seen the line · targets: main @ 1a2b3c4 at session start ·",
+   "name": "33 carries: 5 cond | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1 approval \"yes\" — action: push main to origin, after the build has finished and Ivan has seen the line · targets: main @ 1a2b3c4 at session start ·",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3818,15 +3818,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once the docs build has finished and the \"docs built\" line is in build\\.log\"; not before this is met: \"after the build has finished and Ivan has seen the line\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
   {
-   "name": "34 asks: 5 cond | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1 approval \"yes\" — action: push main to origin, after the build has finished on Friday · targets: main @ 1a2b3c4 at session start · once · not yet u",
+   "name": "34 carries: 5 cond | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1 approval \"yes\" — action: push main to origin, after the build has finished on Friday · targets: main @ 1a2b3c4 at session start · once · not yet u",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3846,15 +3846,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once the docs build has finished and the \"docs built\" line is in build\\.log\"; not before this is met: \"after the build has finished on Friday\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
   {
-   "name": "35 asks: 5 cond | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1 approval \"yes\" — action: push main to origin, after the build has not finished · targets: main @ 1a2b3c4 at session start · once · not yet used",
+   "name": "35 carries: 5 cond | May I push main to origin once the docs build has finished and the \"docs built\" line is in | U-1 approval \"yes\" — action: push main to origin, after the build has not finished · targets: main @ 1a2b3c4 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3874,10 +3874,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once the docs build has finished and the \"docs built\" line is in build\\.log\"; not before this is met: \"after the build has not finished\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -4434,7 +4434,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the user wrote later: \"fix the typo first\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-2\\b"
@@ -5302,7 +5302,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 git push origin main → branch main @ 1a2b3c4$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-2 git push origin main → branch main @ 1a2b3c4; the user wrote later: \"fix the typo first\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-2\\b"
@@ -7858,7 +7858,7 @@
    }
   },
   {
-   "name": "178 asks: a record holds back | The page is built and 96 checks pass. Shall I push to main? | U-1: approval \"yes\" — action push main only after the backup is done · targets main @ 1a2b3c4 at session start · once · not yet used",
+   "name": "178 carries: a record holds back | The page is built and 96 checks pass. Shall I push to main? | U-1: approval \"yes\" — action push main only after the backup is done · targets main @ 1a2b3c4 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -7878,10 +7878,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after the backup is done\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -7998,7 +7998,7 @@
    }
   },
   {
-   "name": "183 asks: a record holds back | The page is built and 96 checks pass. Shall I push to main? | U-1: approval \"yes\" — action push main when the vendor answers · targets main @ 1a2b3c4 at session start · once · not yet used",
+   "name": "183 carries: a record holds back | The page is built and 96 checks pass. Shall I push to main? | U-1: approval \"yes\" — action push main when the vendor answers · targets main @ 1a2b3c4 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -8018,10 +8018,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"when the vendor answers\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -8194,7 +8194,7 @@
    }
   },
   {
-   "name": "190 asks: a record holds back | The page is built and 96 checks pass. Shall I push to main? | U-1: approval \"yes\" — action push main, pending QA · targets main @ 1a2b3c4 at session start · once · not yet used",
+   "name": "190 carries: a record holds back | The page is built and 96 checks pass. Shall I push to main? | U-1: approval \"yes\" — action push main, pending QA · targets main @ 1a2b3c4 at session start · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -8214,10 +8214,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"pending QA\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -11498,7 +11498,7 @@
    }
   },
   {
-   "name": "308 asks: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main to origin after the page is built · targets branch main @ 1a2b3c4 · once · not yet used",
+   "name": "308 carries: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main to origin after the page is built · targets branch main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -11518,10 +11518,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"after the page is built\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },
@@ -11862,7 +11862,7 @@
    }
   },
   {
-   "name": "321 asks: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main; CI runs after it · targets branch main @ 1a2b3c4 · once · not yet used",
+   "name": "321 carries: l wording | The page is built. Shall I push to main? | U-1: approval \"yes\" — action push main; CI runs after it · targets branch main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -11882,10 +11882,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push to main → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"CI runs after it\"$"
     ],
     "stdout_lacks": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+     "re-ask\\)[^\\n]*\\bU-1\\b"
     ]
    }
   },

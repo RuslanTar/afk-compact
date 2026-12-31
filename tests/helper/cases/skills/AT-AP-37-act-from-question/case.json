@@ -1015,7 +1015,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked words only; act read from the user's words or the question they answered[^)]*\\): U-3 push main to origin → branch main \\(the summary saw main @ 6fef5a6\\); the summary adds: \"to be pushed after the build\\.log step per U-1\" \\(do that step first; if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked words only; act read from the user's words or the question they answered[^)]*\\): U-3 push main to origin → branch main \\(the summary saw main @ 6fef5a6\\); not before this is met: \"to be pushed after the build\\.log step per U-1\"$"
     ],
     "stdout_lacks": [
      "re-ask\\)"
