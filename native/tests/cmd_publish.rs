@@ -1020,6 +1020,155 @@ fn the_export() {
     check(&s, &cases);
 }
 
+/// approvals::handoff_lines, which `measure <handoff>` prints: `store __test handoff_lines` and the Perl function
+/// itself, in the place of the stage's main.pl.
+#[test]
+fn what_a_handoff_lends() {
+    let s = Stage::new("d2-lends");
+    let main = pair::repo().join("native/tests/handoff_lines_ref.pl");
+    std::fs::copy(main, s.plugin.join("helper/main.pl")).unwrap();
+    let ask = |w: &str| {
+        let line = format!("{{\"in\":{{\"handoff\":\"@D/{BASE}\",\"sid\":\"{SID}\"}}}}\n");
+        let c = case(
+            &format!("0 {{\"id\":null,\"out\":\"{w}"),
+            &["__test", "handoff_lines", "--root", "@P"],
+        );
+        heard(c.stdin(line), &TALK)
+    };
+    let ok = "Approvals (checked): U-";
+    let none = "Approvals (checked): none";
+    let deploy = "- U-6: approval \"deploy it to production whenever you want\" — action deploy to production · targets prod · standing · not yet used\n";
+    let read = "- U-7: approval \"read the pods in prod whenever you want\" — action kubectl get pods -n prod · targets pods @ prod · standing · not yet used\n";
+    let used = PUSH.replace("not yet used", "used 2026-10-21 13:30 +0300");
+    let main = "- U-8: approval \"push it to main now please\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n";
+    let claimed = |c: Case, of: &str, by: &str, at: &str| {
+        c.file(
+            format!("{ROOT}/.sessions/successors/{of}.json"),
+            format!("{{\"session_id\":\"{by}\",\"ts\":\"{at}\"}}"),
+        )
+    };
+    let refusal = format!(
+        "{{\"type\":\"assistant\",\"uuid\":\"t1\",\"timestamp\":\"@AT\",\"sessionId\":\"{SID}\",\"message\":{{\"role\":\"assistant\",\"content\":[{{\"type\":\"tool_use\",\"id\":\"tu1\",\"name\":\"Bash\",\"input\":{{\"command\":\"git push origin feat/z\"}}}}]}}}}\n\
+         {{\"type\":\"user\",\"uuid\":\"t2\",\"timestamp\":\"@AT\",\"sessionId\":\"{SID}\",\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"tool_result\",\"tool_use_id\":\"tu1\",\"is_error\":true,\"content\":\"Permission to use Bash with command git push origin feat/z has been denied.\"}}]}}}}"
+    );
+    let record = format!("{ROOT}/.sessions/approvals/{SID}.0b0b0b0b.json");
+    let all = [PUSH, STANDS, deploy, read, main];
+    let words = |c: Case, l: &str| {
+        let hash = sha256(l.trim_end());
+        c.file(
+            &record,
+            format!("{{\"v\":1,\"session_id\":\"{SID}\",\"nonce\":\"0b0b0b0b\",\"lines\":{{\"{}\":\"{hash}\"}},\"words\":[\"{}\"]}}", &l[2..5], &l[2..5]),
+        )
+    };
+    let cases = [
+        lends(ask(ok), SID, "", &all),
+        lends(ask(none), SID, "", &[&used]),
+        lends(ask(ok), SID, "", &[&used, STANDS]),
+        words(lends(ask(none), SID, "", &[PUSH]), PUSH),
+        words(lends(ask(none), SID, "", &[main]), main),
+        // a line twice, and as context only beside
+        lends(ask(none), SID, "", &[PUSH, PUSH]),
+        lends(ask("Approvals (checked)"), SID, "", &[STANDS, STANDS_CX]),
+        lends(ask("Approvals (checked)"), SID, "", &[PUSH, STANDS_CX]),
+        // the plugin's own handoff
+        lends(ask(ok), SID, "requested_by: plugin\n", &[PUSH, STANDS]),
+        // no record, one that does not fit, an edited line
+        lends(ask(none), SID, "", &all).no_file(&record),
+        lends(ask(none), SID, "", &[PUSH]).file(&record, "{\"v\":2}"),
+        recorded(
+            lends(ask(ok), SID, "", &[PUSH, STANDS]),
+            SID,
+            &[&used, STANDS],
+        ),
+        recorded(lends(ask(ok), SID, "", &[PUSH, STANDS]), SID, &[STANDS]),
+        // another session's, by link and by claim
+        lends(
+            ask("Approvals (checked): none (foreign: context only)"),
+            PREV,
+            "",
+            &[PUSH],
+        ),
+        lends(
+            ask("Approvals (checked): none (export: context only)"),
+            SID,
+            "export: repo\n",
+            &[PUSH],
+        ),
+        lends(
+            ask("Approvals (checked): none (imported: context only)"),
+            SID,
+            "imported_from: x\n",
+            &[PUSH],
+        ),
+        link(lends(ask(ok), PREV, "", &[PUSH]), "clear"),
+        link(
+            lends(
+                ask("Approvals (checked): none (fork: context only)"),
+                PREV,
+                "",
+                &[PUSH],
+            ),
+            "fork",
+        ),
+        link(
+            lends(
+                ask("Approvals (checked): none (unknown link"),
+                PREV,
+                "",
+                &[PUSH],
+            ),
+            "Odd word",
+        ),
+        claimed(
+            lends(ask("Approvals (checked): none (claimed"), SID, "", &[PUSH]),
+            SID,
+            OTHER,
+            "2026-10-21T10:00:00+03:00",
+        ),
+        claimed(
+            lends(ask("Approvals (checked): none (claimed"), SID, "", &[PUSH]),
+            SID,
+            OTHER,
+            "never",
+        ),
+        claimed(
+            link(lends(ask(ok), PREV, "", &[PUSH]), "clear"),
+            PREV,
+            SID,
+            "2026-10-21T10:00:00+03:00",
+        ),
+        claimed(
+            link(
+                lends(ask("Approvals (checked): none (written"), PREV, "", &[PUSH]),
+                "clear",
+            ),
+            PREV,
+            SID,
+            "2026-10-21T08:00:00+03:00",
+        ),
+        // refused since, and a transcript that is gone
+        heard(
+            lends(ask(ok), SID, "", &[PUSH, STANDS]),
+            &[("raw", &refusal)],
+        ),
+        lends(ask(ok), SID, "", &[PUSH]).no_file(&format!("acct/.claude/projects/-x/{SID}.jsonl")),
+        // no approvals, a user's own protected branch
+        ask(none).file(
+            BASE,
+            handoff(
+                "afk-compact",
+                SID,
+                "2026-10-21T09:00:00+03:00",
+                "",
+                &draft(&[]),
+            ),
+        ),
+        ask(none).file(BASE, "no handoff at all\n"),
+        lends(ask(none), SID, "", &[PUSH]).option("protected_branches", "\"feat/z\""),
+    ];
+    check(&s, &cases);
+}
+
 // ------------------------------------------------------------------ the case files' drafts
 
 /// The next JSON string at the start of a text that begins behind its opening quote.

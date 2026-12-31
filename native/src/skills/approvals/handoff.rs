@@ -8,13 +8,14 @@ use super::records::{
 };
 use super::summary::{ASK_FIRST, count, report};
 use super::{Ap, Entry, Row};
-use crate::corelib::session_path;
+use crate::corelib::{session_path, util};
 use crate::jsonc::PStr;
 use crate::skills::denied;
 use crate::skills::perl::{S, fmt, join, s, take_failure};
 use crate::skills::sctx::Sctx;
-use crate::skills::store::Doc;
+use crate::skills::store::{Doc, read_doc};
 use crate::skills::sutil;
+use crate::testkit::{Builtin, Ctx, Tv};
 use std::collections::{BTreeMap, HashMap};
 
 /// approvals::handoff_lines: the lines, and the fields of the `approvals_carry` row; none of both when the
@@ -99,7 +100,7 @@ fn lines_of(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) 
             .chain([&here])
             .collect();
         for x in d.parsed.get("session_id").into_iter().chain(&line) {
-            let seen = read.iter().any(|(_, y)| crate::corelib::util::eq(x, y));
+            let seen = read.iter().any(|(_, y)| util::eq(x, y));
             if !x.b.is_empty() && !seen {
                 let p = session_path::transcript_path(Some(&roots), &x.b, &cwds);
                 read.push((p, x.clone()));
@@ -148,4 +149,26 @@ fn lines_of(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) 
         }
     }
     (out, Some(row))
+}
+
+/// `__test handoff_lines`: in `{"handoff": P, "sid": S}`, out the lines between two newlines; the row is
+/// logged (tests/cmd_publish.rs).
+pub const BUILTIN: Builtin = Builtin {
+    name: "handoff_lines",
+    run: answer,
+};
+
+fn answer(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+    let word = |k: &str| {
+        let v = line.get(k).and_then(Tv::as_str);
+        v.map(|v| util::text(v.as_bytes())).ok_or(format!("no {k}"))
+    };
+    let mut c = Sctx::new("measure", &[]).map_err(|e| format!("{e:?}"))?;
+    let id = c.resolve_sid(Some(&word("sid")?));
+    let d = read_doc(&word("handoff")?).ok_or("no handoff")?;
+    let (l, row) = handoff_lines(&mut c, &d, Some(&id.sid));
+    if let Some(row) = row {
+        c.log("approvals_carry", row.into_iter().collect());
+    }
+    Ok(Tv::text(&join("\n", &l).0.b))
 }
