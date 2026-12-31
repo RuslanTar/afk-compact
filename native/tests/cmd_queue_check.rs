@@ -340,3 +340,41 @@ fn a_changed_schema_is_read_as_perl_reads_it() {
     };
     same_but(&stage, &[c("\"12\""), c("\"x\"")], mask);
 }
+
+/// The schema is read when the reply is there: the program of this case writes it. One that cannot be
+/// opened without waiting never holds up what is said of the program.
+#[test]
+fn the_schema_is_read_after_the_reply() {
+    use common::steps::{Step, Who, World, call, file};
+    let w = World::new("qk-late");
+    let schema = w.stage().join("assets/queue-stub.v1.schema.json");
+    let good = std::fs::read(&schema).unwrap();
+    let at = schema.to_str().unwrap();
+    let d = common::fresh_dir("qk-late-own");
+    for (before, after, want) in [
+        (&good[..], &b"{"[..], "FAIL list-keys"),
+        (b"{", &good, "ok list-keys"),
+    ] {
+        let reply = format!("{{\"schema\":\"queue-stub/v1\",\"session\":\"{SID}\",{REST}}}\n");
+        let steps = [
+            Step::File("new".into(), after.to_vec(), 0o600),
+            file("reply", reply),
+            Step::File(
+                "q".into(),
+                format!("#!/bin/sh\ncat '$D/new' > '{at}'\ncat '$D/reply'\n").into(),
+                0o755,
+            ),
+            call(&["queue", "check", "$D/q"]),
+        ];
+        for who in [Who::Perl, Who::Native] {
+            std::fs::write(&schema, before).unwrap();
+            let ran = w.run(who, &d, &steps);
+            let out = String::from_utf8_lossy(&ran[0].0.1).into_owned();
+            assert!(out.contains(want), "{who:?}: {out}");
+        }
+    }
+    std::fs::remove_file(&schema).unwrap();
+    let made = std::process::Command::new("mkfifo").arg(&schema).status();
+    assert!(made.unwrap().success());
+    w.same(&[("a pipe".into(), vec![call(&["queue", "check", "$D/none"])])]);
+}

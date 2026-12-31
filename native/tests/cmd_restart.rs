@@ -424,6 +424,16 @@ fn the_mode_and_the_rest_of_the_gate_are_perls() {
             .file(own("bg/slot-2.json"), "{\"seq\":4}")
             .wants(PASS),
         slot("{").wants(PASS),
+        // a `seq` that is no number is above every number
+        slot("{\"seq\":4,\"tasks\":[]}")
+            .file(own("bg/slot-2.json"), "{\"seq\":[],\"crons\":[\"a\"]}")
+            .wants(&no("crons")),
+        shadow("{\"seq\":{},\"crons\":[\"a\"]}")
+            .file(own("bg/slot-2.json"), "{\"seq\":4,\"tasks\":[]}")
+            .wants(&no("crons")),
+        slot("{\"seq\":4,\"tasks\":[]}")
+            .file(own("bg/slot-2.json"), "{\"seq\":true,\"crons\":[1]}")
+            .wants(PASS),
     ]);
     // the transcript
     let t = format!("t/{SID}.jsonl");
@@ -450,6 +460,13 @@ fn the_mode_and_the_rest_of_the_gate_are_perls() {
         max("\"2.1.337\"").wants(PASS),
         max("\"2.2.0\"").wants(PASS),
         max("\"2.1.99\"").wants(&no("on-hold")),
+        // numbers past what a float holds
+        max("\"2.1.9007199254740992\"")
+            .with("--to", "2.1.9007199254740993")
+            .wants(&no("on-hold")),
+        max("\"2.1.9007199254740993\"")
+            .with("--to", "2.1.9007199254740992")
+            .wants(PASS),
         max("null").wants(PASS),
         max("\"\"").wants(&no("version-unknown")),
         max("\"soon\"").wants(&no("version-unknown")),
@@ -916,6 +933,36 @@ fn claim_takes_the_note_perl_takes() {
             .warns()
     };
     all.extend([odd("\"soon\""), odd("\"\""), odd("\"12x\"")]);
+    // times past what a float holds, one from the future; a time that is no number
+    let at = |now: &str, v: &str| {
+        note(bg(), c_note("bg", "sent", 0, &[("at", v)])).args(&["--now-ms", now])
+    };
+    for (now, v, want) in [
+        ("9007199254740992", "9007199254740993", why("no-proof")),
+        ("9007199254740992", "\"9007199254740993\"", why("no-proof")),
+        (
+            "9007199254740993",
+            "9007199254740992",
+            "0 {\"claimed\":true".into(),
+        ),
+        ("5", "[]", why("no-proof")),
+        ("5", "{}", why("no-proof")),
+        ("5", "true", "0 {\"claimed\":true".into()),
+    ] {
+        all.push(at(now, v).wants(&want));
+    }
+    // a token beyond ASCII never names a folder
+    let e = "rt/L-\u{e9}";
+    all.push(
+        note(
+            fg(),
+            c_note("fg", "go", NOW_MS - 5, &[("launch_token", "\"\u{e9}\"")]),
+        )
+        .with("--launch", format!("@D/{e}"))
+        .file(format!("{e}/restart.used"), l_note(&[("state", "go")]))
+        .mode(e, 0o700)
+        .wants(&why("no-proof")),
+    );
     same(&stage, &all);
 }
 

@@ -642,3 +642,49 @@ fn usage_errors_and_the_folder_from_the_settings() {
         assert!(codes.contains(&code), "no call exits {code}: {codes:?}");
     }
 }
+
+/// An `import` of a shape Perl dies on ends the call with nothing written; where it is not read, or is
+/// empty, the load opens.
+#[test]
+fn an_import_that_is_damaged() {
+    let w = World::new("auto-import");
+    let open = |import: &str| {
+        let more = format!("\"at\":1792580000000,\"import\":{import}}}");
+        auto(
+            "open",
+            &format!("{{{},{more}", base(0, 0, 1_792_580_000_000)),
+        )
+    };
+    let d = fresh_dir("auto-import-own");
+    for (import, dies) in [
+        ("{\"stamps\":\"bad\"}", true),
+        ("{\"stamps\":{}}", true),
+        ("{\"stamps\":true}", true),
+        ("{\"halt\":\"cap\"}", true),
+        ("{\"halt\":[]}", true),
+        ("[]", true),
+        ("\"x\"", true),
+        ("7", true),
+        ("{\"stamps\":[]}", false),
+        ("{\"stamps\":0,\"halt\":\"\"}", false),
+        ("{\"stamps\":false}", false),
+        ("{}", false),
+        ("\"\"", false),
+        ("false", false),
+        ("null", false),
+    ] {
+        let steps = [open("null"), open(import)];
+        // a record that is there, and none
+        for steps in [&steps[..], &steps[1..]] {
+            let [p, n] = [Who::Perl, Who::Native].map(|who| w.run(who, &d, steps));
+            for (i, (p, n)) in p.iter().zip(&n).enumerate() {
+                let what = format!("{import}, call {i} of {}", steps.len());
+                assert_eq!((p.0.0, &p.0.1), (n.0.0, &n.0.1), "{what}");
+                assert_eq!(p.1, n.1, "{what}");
+                if i == steps.len() - 1 && steps.len() == 1 {
+                    assert_eq!(p.0.0, if dies { 70 } else { 0 }, "{what}");
+                }
+            }
+        }
+    }
+}
