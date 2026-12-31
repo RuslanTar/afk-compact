@@ -16,7 +16,8 @@ Usage: tools/native-trial [--sessions N] [--cases N] [--only CMD,..] [--match RE
   --store        the handoff root to read (default ~/.local/state/<name>/handoffs)
   --claude-dir   the Claude Code folder to read transcripts and the plugin's options from (~/.claude)
   --tsv FILE     also write the findings there, one line each (as content-free as what is printed)
-  --minutes N    start no new scene after N minutes; the report then says how many were left
+  --minutes N    start no new chain after N minutes (one can take minutes); the report says what was left out.
+                 The sessions come before the cases
   --perl-only    Perl against itself: what the tool cannot hold still shows up as `once`
   --keep         leave the private work folder (its path is printed). It holds private text: delete it
   Exit 0: no difference and no crash. 1: some. 2: the trial could not run, or was stopped (a signal: the
@@ -441,7 +442,7 @@ class Place:
     def side(self, scene, chain, who):
         """Runs a chain from the scene's state; who(i) says whether call i is native. Results by call."""
         self.reset()
-        self.wrote = 0
+        self.wrote, t0 = 0, time.time_ns()
         names, vars_, out = Names(scene.known), dict(scene.vars), []
         before = walk(self.s, names.inodes)
         for i, step in enumerate(chain.steps):
@@ -459,7 +460,6 @@ class Place:
             if not os.path.isdir(cwd):
                 cwd = self.s
             native = who(i)
-            t0 = time.time_ns()
             r = self.call(scene, step, argv, stdin, native, cwd)
             self.t.count(step, r, native)
             now = walk(self.s, names.inodes)
@@ -677,7 +677,21 @@ class Sessions:
         have = [s for s in self.all if s in self.transcripts and os.stat(self.transcripts[s]).st_size <= MAX_FILE]
         lack = [s for s in self.all if s not in self.transcripts]
         k = min(len(have), max(n - n // 4, n - len(lack)))
-        self.pick = self.spread(have, k, rnd) + self.spread(lack, n - k, rnd)
+        # half or more with a handoff there: without one the commands that read it only refuse
+        full = self.spread([s for s in have if self.handoff(s)], (n + 1) // 2, rnd)
+        rest = [s for s in have if s not in full]
+        self.pick = full + self.spread(rest, max(0, k - len(full)), rnd)
+        self.pick += self.spread(lack, n - len(self.pick), rnd)
+
+    def handoff(self, sid):
+        """The session's last handoff is still in the store."""
+        try:
+            with open(os.path.join(self.store, ".sessions", sid + ".json"), "rb") as f:
+                rec = json.load(f)
+            p = rec["last_handoff"]["path"]
+            return p.startswith(rec["bucket_path"] + "/") and os.path.isfile(p)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return False
 
     @staticmethod
     def spread(l, n, rnd):
@@ -1199,7 +1213,7 @@ class Trial:
         self.lock, self.running = threading.RLock(), set()
         self.calls = collections.defaultdict(collections.Counter)
         self.found, self.chains, self.scenes, self.stop = [], collections.Counter(), collections.Counter(), False
-        self.left = 0
+        self.left, self.cut, self.end = 0, 0, None
         self.unported, self.handed = collections.Counter(), collections.Counter()
 
     def safe_why(self, w):
@@ -1215,6 +1229,9 @@ class Trial:
                 if r.who == "handed":
                     self.handed["{} ({})".format(call_key(step["argv"]), r.why or "no reason given")] += 1
             c["warned"] += bool(r.warned)
+
+    def late(self):
+        return bool(self.end) and time.monotonic() > self.end
 
     def wanted(self, chain):
         if self.match and not self.match.search(chain.name):
@@ -1291,6 +1308,10 @@ class Trial:
         for ch in sc.chains:
             if self.stop:
                 return
+            if self.late():
+                with self.lock:
+                    self.cut += 1
+                break
             # a chain runs up to its first command that is not ported yet
             k = next((i for i, s in enumerate(ch.steps) if s["argv"][0] not in self.ported), len(ch.steps))
             if k < len(ch.steps):
@@ -1316,21 +1337,21 @@ class Trial:
 
     def run(self, work):
         jobs = []
-        if self.a.cases:
-            m = Cases(self, self.a.cases, self.a.seed)
-            print("cases: {} picked, {} of the suite's use more than this tool has".format(len(m.pick), m.skipped), flush=True)
-            jobs += [(m, x) for x in m.pick]
         if self.a.sessions:
             m = [Sessions(self, self.a.sessions, self.a.seed) for _ in range(self.a.jobs)]
             print("sessions: {} picked of {}".format(len(m[0].pick), len(m[0].all)), flush=True)
             jobs += [(m, x) for x in m[0].pick]
+        if self.a.cases:
+            m = Cases(self, self.a.cases, self.a.seed)
+            print("cases: {} picked, {} of the suite's use more than this tool has".format(len(m.pick), m.skipped), flush=True)
+            jobs += [(m, x) for x in m.pick]
         places = [Place(work, k, self) for k in range(self.a.jobs)]
 
-        end = time.monotonic() + self.a.minutes * 60 if self.a.minutes else None
+        self.end = time.monotonic() + self.a.minutes * 60 if self.a.minutes else None
 
         def worker(k):
             for i in range(k, len(jobs), self.a.jobs):
-                if end and time.monotonic() > end:
+                if self.late():
                     with self.lock:
                         self.left += 1
                     continue
@@ -1380,6 +1401,8 @@ class Trial:
                 f.writelines("\t".join(x) + "\n" for x in self.found)
         if self.left:
             print("scenes left out by --minutes: {}".format(self.left))
+        if self.cut:
+            print("scenes cut short by --minutes: {}".format(self.cut))
         bad = self.chains["difference"] + self.chains["late"] + self.chains["once"]
         print("TRIAL: {} ({} scenes, {} chains: {})".format(
             "DIFFERENT" if bad else "EQUAL", sum(self.scenes.values()), self.chains["run"],
