@@ -10,13 +10,13 @@
 # Columns: as in regex.tsv.
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 split, grep/map blocks and s/// statements with a regex literal: 406
+#   S1 split, grep/map blocks and s/// statements with a regex literal: 404
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | wc -l
 #   S2 match positions: pos(), $-[..], $+[..], $#+: 80
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | wc -l
 #   S3 patterns held in strings: re => '...', $NAME_RE = '...': 5
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bre\s*=>\s*[\x27\x22]|\$\w*_RE\s*=\s*[\x27\x22]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | rg --no-config -v -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' | wc -l
-# Rows: 491
+# Rows: 489
 site	scan	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/dispatch.pl:28	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/,/		my @tags = grep { $_ ne '' } split /,/, ($opt->{tags} // '');
 plugin/helper/cmd/hook.pl:299	S1	_open_mod	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)-[0-9a-f]+\.json\z/		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
@@ -117,31 +117,29 @@ plugin/helper/lib/ledger.pm:198	S2	_superseded	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-
 plugin/helper/lib/ledger.pm:233	S1	_words	1	split	-	-	-	-	\w	-	-	linear	-	/[^\w.\/-]+/		for my $x (split /[^\w.\/-]+/, lc($s // '')) {
 plugin/helper/lib/ledger.pm:318	S1	_scan	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text // '', -1) {
 plugin/helper/lib/ledger.pm:404	S1	carry	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $draft, -1;
-plugin/helper/lib/ledgermerge.pm:106	S2	_marks	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$at = $+[0];
-plugin/helper/lib/ledgermerge.pm:109	S2	_marks	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($u) = $at;
-plugin/helper/lib/ledgermerge.pm:130	S1	_sections	1	split	-	-	-	-	-	-	-	linear	-	/\n/		} split /\n/, $text // '', -1 ];
-plugin/helper/lib/ledgermerge.pm:173	S1	_items	1	subst	-	-	-	-	-	-	-	linear	-	s/ \z//		s/ \z// for @{$it}{qw(flat rest)};
-plugin/helper/lib/ledgermerge.pm:210	S1	_clauses	1	split	-	-	\s	-	-	-	-	fancy:lookahead	-	/\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/		sub _clauses { return split /\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/, $_[0] }
-plugin/helper/lib/ledgermerge.pm:217	S1	_each	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my ($l, @more) = split /\n/, $it->{text};
-plugin/helper/lib/ledgermerge.pm:235	S1	_item	1	match	-	-	-	-	-	-	-	dynamic	$RANGE	/$RANGE/		my @ids = grep { !/$RANGE/ } @$k;
-plugin/helper/lib/ledgermerge.pm:247	S1	_parts	1	split	-	-	-	-	-	-	-	dynamic	$KEPT	/$KEPT/		return split /$KEPT/, $t;
-plugin/helper/lib/ledgermerge.pm:277	S2	_missing	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($q, $at) = ($1, $-[0]);
-plugin/helper/lib/ledgermerge.pm:314	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $draft, -1;
-plugin/helper/lib/ledgermerge.pm:319	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @x = $it ? map { split /\n/, $_->[1] } @e : ($l[$i]);
-plugin/helper/lib/ledgermerge.pm:327	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @bl = split /\n/, $base;
-plugin/helper/lib/ledgermerge.pm:328	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @dl = split /\n/, $draft;
-plugin/helper/lib/ledgermerge.pm:424	S1	merge	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $leaves = @ids && @ids == @{ $b->{toks} } && !$full && !grep { /\AU-/ || !$ended{$_} } @ids;
-plugin/helper/lib/ledgermerge.pm:461	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		grep { $_->{one} } @$di, map { _item((split /\n/, $_->{text})[0], \%o) // () } @{ $r{add} };
-plugin/helper/lib/ledgermerge.pm:468	S1	merge	1	subst	r	-	\s	-	-	-	/r	linear	-	s/\s+\z//r		my %have = map { s/\s+\z//r => 1 } @dl;
-plugin/helper/lib/ledgermerge.pm:492	S1	_write	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $draft, -1;
-plugin/helper/lib/ledgermerge.pm:524	S1	_write	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my $entry = _item((split /\n/, $x->{text})[0], $o);
-plugin/helper/lib/ledgermerge.pm:557	S1	verify	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my %named = (%free, map { $_ => 1 } @{ $r->{words} || [] }, (grep { !/\AU-/ } @{ $r->{retired} || [] }), map { $_->[0] } @{ $r->{changed} || [] }, @{ $r->{renumbered} || [] });
-plugin/helper/lib/ledgermerge.pm:565	S1	verify	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $_[0]) {
-plugin/helper/lib/ledgermerge.pm:627	S1	verify	3	match ; subst ; split	- ; gr ; -	- ; - ; -	- ; \s ; \s	- ; - ; -	\w ; - ; -	- ; - ; -	- ; /r ; -	linear ; linear ; fancy:lookahead	- ; - ; -	/\w/ ; s/\A\s+|\s+\z//gr ; /;|\||\x{b7}|\s(?:\x{2014}|\x{2013}|--?)(?=\s)/		my @say = grep { /\w/ } map { s/\A\s+|\s+\z//gr } split /;|\||\x{b7}|\s(?:\x{2014}|\x{2013}|--?)(?=\s)/, $body;
-plugin/helper/lib/ledgermerge.pm:631	S1	verify	1	split	-	-	-	-	-	-	-	linear	-	/"/		my @q = split /"/, $body, -1;
-plugin/helper/lib/ledgermerge.pm:654	S1	ended	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $text // '';
-plugin/helper/lib/ledgermerge.pm:685	S1	in_copy	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		$say->($_, 'superseded there') for grep { /\AU-/ && !$m{$_} && ($b{$_} || $d{$_}) } map { @{ $_->{old} } } @{ $c->{marks} };
-plugin/helper/lib/ledgermerge.pm:689	S1	in_copy	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		for my $i (grep { /\AU-/ && !$m{$_} && !$s{$_} } @{ $c->{ids} }) {
+plugin/helper/lib/ledgermerge.pm:113	S2	_marks	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$at = $+[0];
+plugin/helper/lib/ledgermerge.pm:116	S2	_marks	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($u) = $at;
+plugin/helper/lib/ledgermerge.pm:137	S1	_sections	1	split	-	-	-	-	-	-	-	linear	-	/\n/		} split /\n/, $text // '', -1 ];
+plugin/helper/lib/ledgermerge.pm:180	S1	_items	1	subst	-	-	-	-	-	-	-	linear	-	s/ \z//		s/ \z// for @{$it}{qw(flat rest)};
+plugin/helper/lib/ledgermerge.pm:217	S1	_clauses	1	split	-	-	\s	-	-	-	-	fancy:lookahead	-	/\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/		sub _clauses { return split /\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/, $_[0] }
+plugin/helper/lib/ledgermerge.pm:224	S1	_each	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my ($l, @more) = split /\n/, $it->{text};
+plugin/helper/lib/ledgermerge.pm:236	S1	_split	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $text, -1;
+plugin/helper/lib/ledgermerge.pm:240	S1	_split	1	split	-	-	-	-	-	-	-	linear	-	/\n/		@x = map { length $_ ? split(/\n/, $_) : $_ } @x;
+plugin/helper/lib/ledgermerge.pm:275	S1	_item	1	match	-	-	-	-	-	-	-	dynamic	$RANGE	/$RANGE/		my @ids = grep { !/$RANGE/ } @$k;
+plugin/helper/lib/ledgermerge.pm:287	S1	_parts	1	split	-	-	-	-	-	-	-	dynamic	$KEPT	/$KEPT/		return split /$KEPT/, $t;
+plugin/helper/lib/ledgermerge.pm:321	S2	_missing	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($q, $at) = ($1, $-[0]);
+plugin/helper/lib/ledgermerge.pm:356	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @bl = split /\n/, $base;
+plugin/helper/lib/ledgermerge.pm:357	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @dl = split /\n/, $draft;
+plugin/helper/lib/ledgermerge.pm:468	S1	merge	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $leaves = @ids && @ids == @{ $b->{toks} } && !$full && !grep { /\AU-/ || !$ended{$_} } @ids;
+plugin/helper/lib/ledgermerge.pm:518	S1	merge	1	subst	r	-	\s	-	-	-	/r	linear	-	s/\s+\z//r		my %have = map { s/\s+\z//r => 1 } @dl;
+plugin/helper/lib/ledgermerge.pm:543	S1	_write	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $draft, -1;
+plugin/helper/lib/ledgermerge.pm:575	S1	_write	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my $entry = _item((split /\n/, $x->{text})[0], $o);
+plugin/helper/lib/ledgermerge.pm:617	S1	verify	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $_[0]) {
+plugin/helper/lib/ledgermerge.pm:679	S1	verify	3	match ; subst ; split	- ; gr ; -	- ; - ; -	- ; \s ; \s	- ; - ; -	\w ; - ; -	- ; - ; -	- ; /r ; -	linear ; linear ; fancy:lookahead	- ; - ; -	/\w/ ; s/\A\s+|\s+\z//gr ; /;|\||\x{b7}|\s(?:\x{2014}|\x{2013}|--?)(?=\s)/		my @say = grep { /\w/ } map { s/\A\s+|\s+\z//gr } split /;|\||\x{b7}|\s(?:\x{2014}|\x{2013}|--?)(?=\s)/, $body;
+plugin/helper/lib/ledgermerge.pm:683	S1	verify	1	split	-	-	-	-	-	-	-	linear	-	/"/		my @q = split /"/, $body, -1;
+plugin/helper/lib/ledgermerge.pm:714	S1	ended	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $text // '';
+plugin/helper/lib/ledgermerge.pm:745	S1	in_copy	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		$say->($_, 'superseded there') for grep { /\AU-/ && !$m{$_} && ($b{$_} || $d{$_}) } map { @{ $_->{old} } } @{ $c->{marks} };
+plugin/helper/lib/ledgermerge.pm:749	S1	in_copy	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		for my $i (grep { /\AU-/ && !$m{$_} && !$s{$_} } @{ $c->{ids} }) {
 plugin/helper/lib/lock.pm:192	S1	blocker	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]{1,255}\z/		($host, $here) = map { /\A[A-Za-z0-9._-]{1,255}\z/ ? $_ : 'a name with other characters' } $host, $here;
 plugin/helper/lib/measure.pm:177	S1	_sweep_rows	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $m) {
 plugin/helper/lib/measure.pm:178	S1	_sweep_rows	1	split	-	-	-	-	-	-	-	linear	-	/\t/		my ($copy, $origin, undef, undef, undef, undef, undef, $scan) = split /\t/, $l;
@@ -312,22 +310,22 @@ plugin/helper/lib/skills/approvals.pm:2805	S2	_plain	0	pos	-	-	-	$-[..]	-	-	-	-	
 plugin/helper/lib/skills/approvals.pm:2966	S1	_risky	1	split	-	-	-	-	-	-	-	linear	-	/[,;:()]| (?:and|but|so|then|und|і|та|и) | [\x{2013}\x{2014}-] /		for my $c (split /[,;:()]| (?:and|but|so|then|und|і|та|и) | [\x{2013}\x{2014}-] /, $x) {
 plugin/helper/lib/skills/approvals.pm:2991	S1	_unquoted	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, transcript::_chars($text);
 plugin/helper/lib/skills/approvals.pm:3194	S1	_around	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, transcript::_chars($msg);
-plugin/helper/lib/skills/approvals.pm:3347	S1	restore_standing	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '', -1;
-plugin/helper/lib/skills/approvals.pm:3385	S1	checked_ids	2	match ; split	- ; -	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\AU-[0-9]+\z/ ; /\s*,\s*/		return { map { $_ => 1 } grep { /\AU-[0-9]+\z/ } split /\s*,\s*/, $v };
-plugin/helper/lib/skills/approvals.pm:3445	S1	_section_entries	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '';
-plugin/helper/lib/skills/approvals.pm:3511	S1	origins_of	1	match	-	-	-	-	-	-	-	linear	-	/\AU-[0-9]+\z/		return { map { $_ => _origin_word($r->{origins}{$_}) } grep { /\AU-[0-9]+\z/ } keys %{ $r->{origins} } };
-plugin/helper/lib/skills/approvals.pm:3701	S1	handoff_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $d->{body} // '';
-plugin/helper/lib/skills/approvals.pm:3775	S1	summary_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text // '') {
-plugin/helper/lib/skills/approvals.pm:3795	S2	summary_lines	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		$pre = substr($l, $end, $-[0] - $end) if !$end;
-plugin/helper/lib/skills/approvals.pm:3797	S2	summary_lines	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$end = $+[0];
-plugin/helper/lib/skills/approvals.pm:3968	S1	protected_line	1	subst	gr	-	-	-	-	-	/r	linear	-	s/[^\x21-\x7e]+/?/gr		for my $b (map { s/[^\x21-\x7e]+/?/gr } @b) { last if length($t) + length($b) > 200; $t .= ($n++ ? ', ' : '') . $b }
+plugin/helper/lib/skills/approvals.pm:3379	S1	restore_standing	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '', -1;
+plugin/helper/lib/skills/approvals.pm:3418	S1	checked_ids	2	match ; split	- ; -	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\AU-[0-9]+\z/ ; /\s*,\s*/		return { map { $_ => 1 } grep { /\AU-[0-9]+\z/ } split /\s*,\s*/, $v };
+plugin/helper/lib/skills/approvals.pm:3478	S1	_section_entries	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '';
+plugin/helper/lib/skills/approvals.pm:3544	S1	origins_of	1	match	-	-	-	-	-	-	-	linear	-	/\AU-[0-9]+\z/		return { map { $_ => _origin_word($r->{origins}{$_}) } grep { /\AU-[0-9]+\z/ } keys %{ $r->{origins} } };
+plugin/helper/lib/skills/approvals.pm:3734	S1	handoff_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $d->{body} // '';
+plugin/helper/lib/skills/approvals.pm:3808	S1	summary_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text // '') {
+plugin/helper/lib/skills/approvals.pm:3828	S2	summary_lines	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		$pre = substr($l, $end, $-[0] - $end) if !$end;
+plugin/helper/lib/skills/approvals.pm:3830	S2	summary_lines	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$end = $+[0];
+plugin/helper/lib/skills/approvals.pm:4001	S1	protected_line	1	subst	gr	-	-	-	-	-	/r	linear	-	s/[^\x21-\x7e]+/?/gr		for my $b (map { s/[^\x21-\x7e]+/?/gr } @b) { last if length($t) + length($b) > 200; $t .= ($n++ ? ', ' : '') . $b }
 plugin/helper/lib/skills/begin.pm:334	S1	run	1	match	-	-	-	-	-	-	-	linear	-	/\A_/		settings => { map { $_ => $ctx->{settings}{$_} } grep { !/\A_/ } keys %{ $ctx->{settings} } },
 plugin/helper/lib/skills/begin.pm:593	S1	_tmp_candidates	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (reverse split /\n/, $t) {
 plugin/helper/lib/skills/cli.pm:27	S1	opts	1	subst	r	-	\s	-	-	-	/r	linear	-	s/\s+\z//r		die usage(join(' ', map { s/\s+\z//r } @err) || 'bad option') unless $ok;
 plugin/helper/lib/skills/core.pm:225	S1	former_names	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z0-9][a-z0-9-]{0,63}\z/		return grep { defined && !ref && /\A[a-z0-9][a-z0-9-]{0,63}\z/ && $_ ne $brand } @settings::FORMER_NAMES;
 plugin/helper/lib/skills/core.pm:538	S1	settings_notes	1	match	-	-	-	-	-	-	-	linear	-	/\A([a-z_]+):/		return map { skills::util::text($_) } grep { /\A([a-z_]+):/ && $want{$1} } @n;
 plugin/helper/lib/skills/core.pm:547	S3	-	1	string	-	$	-	-	-	-	-	linear	-	'(^|[^A-Za-z0-9])([Pp][Rr][Oo][Dd]|[Pp][Rr][Oo][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Dd])([^A-Za-z0-9]|$)'		our @PROD_FALLBACK = ({ id => 'prod-token', re => '(^|[^A-Za-z0-9])([Pp][Rr][Oo][Dd]|[Pp][Rr][Oo][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Dd])([^A-Za-z0-9]|$)' });
-plugin/helper/lib/skills/core.pm:618	S1	ledger_ended	3	match ; match ; split	i ; - ; -	- ; - ; -	- ; \s ; -	- ; - ; -	\b ; - ; -	/i ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\bsuperseded\b/i ; /\A(?:#|\s*(?:```|~~~))/ ; /\n/		my $t = join "\n", grep { /\bsuperseded\b/i || /\A(?:#|\s*(?:```|~~~))/ } split /\n/, $_[0] // '';
+plugin/helper/lib/skills/core.pm:625	S1	ledger_ended	3	match ; match ; split	i ; - ; -	- ; - ; -	- ; \s ; -	- ; - ; -	\b ; - ; -	/i ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\bsuperseded\b/i ; /\A(?:#|\s*(?:```|~~~))/ ; /\n/		my $t = join "\n", grep { /\bsuperseded\b/i || /\A(?:#|\s*(?:```|~~~))/ } split /\n/, $_[0] // '';
 plugin/helper/lib/skills/evidence_cmd.pm:140	S1	_name_status	1	split	-	-	-	-	-	-	-	linear	-	/\0/		my @f = split /\0/, $r->{out}, -1;
 plugin/helper/lib/skills/evidence_cmd.pm:158	S1	_numstat_paths	1	split	-	-	-	-	-	-	-	linear	-	/\0/		my @f = split /\0/, $r->{out}, -1;
 plugin/helper/lib/skills/evidence_cmd.pm:163	S1	_numstat_paths	1	split	-	-	-	-	-	-	-	linear	-	/\t/		my ($ad, $de, $path) = split /\t/, $rec, 3;
@@ -355,24 +353,24 @@ plugin/helper/lib/skills/lint.pm:222	S2	lint	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-
 plugin/helper/lib/skills/lint.pm:238	S2	lint	0	pos	-	-	-	pos()	-	-	-	-	-	-		my $at = substr($l, pos($l));
 plugin/helper/lib/skills/lint.pm:253	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my %foreign = map { my $n = _ledger_norm($_, $tag_re); defined $n ? ($n => 1) : () } split /\n/, $in->{previous};
 plugin/helper/lib/skills/lint.pm:254	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my %own = map { my $n = _ledger_norm($_, $tag_re); defined $n ? ($n => 1) : () } split /\n/, ($in->{own_previous} // '');
-plugin/helper/lib/skills/lint.pm:325	S1	lint	1	match	-	-	-	-	-	-	-	linear	-	/\Aline ([0-9]+)\z/		my $where = sub { map { /\Aline ([0-9]+)\z/ ? 'previous handoff line ' . ($1 + $at) : $_ } @{ $_[0] } };
-plugin/helper/lib/skills/lint.pm:364	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @x = split /\n/, ($in->{export_text} // $body), -1;
-plugin/helper/lib/skills/lint.pm:400	S2	lint	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$lead_end = $+[0];
-plugin/helper/lib/skills/lint.pm:405	S2	lint	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($r, $lead) = ($1, $-[1] < $lead_end);
-plugin/helper/lib/skills/lint.pm:423	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $t) {
-plugin/helper/lib/skills/lint.pm:447	S1	lint	1	match	-	-	-	-	-	-	-	linear	-	/\AOpen questions/		my ($oq) = grep { /\AOpen questions/ } map { $_->{name} } @$mains;
-plugin/helper/lib/skills/lint.pm:536	S1	lint	1	match	-	-	-	-	-	-	-	linear	-	/\AWork done/		my ($wd_name) = grep { /\AWork done/ } map { $_->{name} } @$mains;
-plugin/helper/lib/skills/lint.pm:556	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my %pl = map { _norm($_) => 1 } grep { _counts($_) } split /\n/, $in->{previous};
-plugin/helper/lib/skills/lint.pm:600	S1	fix	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '', -1;
-plugin/helper/lib/skills/lint.pm:689	S1	_list_ranges	1	split	-	-	-	-	\w	-	-	fancy:lookbehind,lookahead	-	/("[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|`[^`]*`|(?<![\w'])'[^']*'(?![\w'])|\x{2018}[^\x{2019}]*\x{2019}(?!\w))/		my @seg = split /("[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|`[^`]*`|(?<![\w'])'[^']*'(?![\w'])|\x{2018}[^\x{2019}]*\x{2019}(?!\w))/, $l, -1;
-plugin/helper/lib/skills/lint.pm:694	S2	_list_ranges	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		my ($r, $x0, $x1) = ($1, $-[0], $+[0]);
-plugin/helper/lib/skills/lint.pm:741	S1	_foreign_carried	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my %base = map { my $n = _ledger_norm($_, $tag_re); defined $n ? ($n => 1) : () } split /\n/, $in->{previous};
-plugin/helper/lib/skills/lint.pm:802	S2	_step1_same	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($at, $note) = ($-[0], $1);
-plugin/helper/lib/skills/lint.pm:813	S2	_step1_same	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		my ($x, $y) = ($-[0], $+[0]);
-plugin/helper/lib/skills/lint.pm:859	S2	_placeholder	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		my ($x, $y) = ($-[0], $+[0]);
-plugin/helper/lib/skills/lint.pm:867	S2	_placeholder	0	pos	-	-	-	pos()	-	-	-	-	-	-		my $at = pos($l);
-plugin/helper/lib/skills/lint.pm:883	S1	_defined_ids	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $t // '') {
-plugin/helper/lib/skills/lint.pm:980	S1	_items	2	match ; split	- ; -	- ; -	\S ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\S/ ; /;/		$n += $bt || scalar(grep { /\S/ } split /;/, $t);
+plugin/helper/lib/skills/lint.pm:318	S1	lint	1	match	-	-	-	-	-	-	-	linear	-	/\Aline ([0-9]+)\z/		my $where = sub { map { /\Aline ([0-9]+)\z/ ? 'previous handoff line ' . ($1 + $at) : $_ } @{ $_[0] } };
+plugin/helper/lib/skills/lint.pm:351	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @x = split /\n/, ($in->{export_text} // $body), -1;
+plugin/helper/lib/skills/lint.pm:386	S2	lint	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$lead_end = $+[0];
+plugin/helper/lib/skills/lint.pm:391	S2	lint	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($r, $lead) = ($1, $-[1] < $lead_end);
+plugin/helper/lib/skills/lint.pm:409	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $t) {
+plugin/helper/lib/skills/lint.pm:433	S1	lint	1	match	-	-	-	-	-	-	-	linear	-	/\AOpen questions/		my ($oq) = grep { /\AOpen questions/ } map { $_->{name} } @$mains;
+plugin/helper/lib/skills/lint.pm:521	S1	lint	1	match	-	-	-	-	-	-	-	linear	-	/\AWork done/		my ($wd_name) = grep { /\AWork done/ } map { $_->{name} } @$mains;
+plugin/helper/lib/skills/lint.pm:541	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my %pl = map { _norm($_) => 1 } grep { _counts($_) } split /\n/, $in->{previous};
+plugin/helper/lib/skills/lint.pm:585	S1	fix	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '', -1;
+plugin/helper/lib/skills/lint.pm:674	S1	_list_ranges	1	split	-	-	-	-	\w	-	-	fancy:lookbehind,lookahead	-	/("[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|`[^`]*`|(?<![\w'])'[^']*'(?![\w'])|\x{2018}[^\x{2019}]*\x{2019}(?!\w))/		my @seg = split /("[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|`[^`]*`|(?<![\w'])'[^']*'(?![\w'])|\x{2018}[^\x{2019}]*\x{2019}(?!\w))/, $l, -1;
+plugin/helper/lib/skills/lint.pm:679	S2	_list_ranges	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		my ($r, $x0, $x1) = ($1, $-[0], $+[0]);
+plugin/helper/lib/skills/lint.pm:726	S1	_foreign_carried	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my %base = map { my $n = _ledger_norm($_, $tag_re); defined $n ? ($n => 1) : () } split /\n/, $in->{previous};
+plugin/helper/lib/skills/lint.pm:787	S2	_step1_same	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($at, $note) = ($-[0], $1);
+plugin/helper/lib/skills/lint.pm:798	S2	_step1_same	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		my ($x, $y) = ($-[0], $+[0]);
+plugin/helper/lib/skills/lint.pm:844	S2	_placeholder	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		my ($x, $y) = ($-[0], $+[0]);
+plugin/helper/lib/skills/lint.pm:852	S2	_placeholder	0	pos	-	-	-	pos()	-	-	-	-	-	-		my $at = pos($l);
+plugin/helper/lib/skills/lint.pm:868	S1	_defined_ids	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $t // '') {
+plugin/helper/lib/skills/lint.pm:965	S1	_items	2	match ; split	- ; -	- ; -	\S ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\S/ ; /;/		$n += $bt || scalar(grep { /\S/ } split /;/, $t);
 plugin/helper/lib/skills/locate.pm:244	S1	run	1	match	-	-	-	-	-	-	-	linear	-	/\A\.continue-here/		push @sf, map { "$dd/$_" } grep { /\A\.continue-here/ } skills::util::list_dir($dd);
 plugin/helper/lib/skills/measure_handoff.pm:223	S1	needs_ask	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:Live state|In flight)/		my @want = grep { /\A(?:Live state|In flight)/ } map { $_->{name} } @{ (eval { skills::spec::sections_main() } || []) };
 plugin/helper/lib/skills/measure_handoff.pm:225	S1	needs_ask	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $d->{text};
@@ -385,11 +383,11 @@ plugin/helper/lib/skills/prune.pm:337	S1	_mark	1	split	-	-	-	-	-	-	-	linear	-	/\
 plugin/helper/lib/skills/prune.pm:414	S1	_text_parts	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		return [ grep { $_ ne '' } split m{/+}, $r ];
 plugin/helper/lib/skills/prune.pm:449	S1	_info	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @parts = grep { $_ ne '' && $_ ne '.' } split m{/+}, $rf;
 plugin/helper/lib/skills/prune.pm:455	S1	_info	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @rp = grep { $_ ne '' } split m{/+}, $real;
-plugin/helper/lib/skills/publish.pm:277	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my %was_told = map { $_ => 1 } split /\n/, skills::util::read_text($told_f) // '';
-plugin/helper/lib/skills/publish.pm:354	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		skills::cli::say("LOST $x->{name}: $_") for split /\n/, $t;
-plugin/helper/lib/skills/publish.pm:473	S1	run	2	match ; split	- ; -	- ; -	\S ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\S/ ; /\n/		my @tail = grep { /\S/ } split /\n/, skills::util::text($back // '');
-plugin/helper/lib/skills/publish.pm:574	S1	_draft_lines	1	split	-	-	-	-	-	-	-	linear	-	/,/		for my $x (split /,/, $2) {
-plugin/helper/lib/skills/publish.pm:712	S1	_newer_own	1	match	-	-	-	-	-	-	-	linear	-	/\.md\z/		grep { /\.md\z/ && ((stat $_)[9] // 0) >= $since }   # older files are not read
+plugin/helper/lib/skills/publish.pm:278	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my %was_told = map { $_ => 1 } split /\n/, skills::util::read_text($told_f) // '';
+plugin/helper/lib/skills/publish.pm:367	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $x (@back) { skills::cli::say('LOST ' . $named->($x) . ": $_") for split /\n/, $x->{text} }
+plugin/helper/lib/skills/publish.pm:489	S1	run	2	match ; split	- ; -	- ; -	\S ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\S/ ; /\n/		my @tail = grep { /\S/ } split /\n/, skills::util::text($back // '');
+plugin/helper/lib/skills/publish.pm:590	S1	_draft_lines	1	split	-	-	-	-	-	-	-	linear	-	/,/		for my $x (split /,/, $2) {
+plugin/helper/lib/skills/publish.pm:728	S1	_newer_own	1	match	-	-	-	-	-	-	-	linear	-	/\.md\z/		grep { /\.md\z/ && ((stat $_)[9] // 0) >= $since }   # older files are not read
 plugin/helper/lib/skills/risk.pm:327	S1	_forms	1	split	-	-	-	-	-	-	-	linear	-	/(\|\||&&|[|;&\n])/		my @p = split /(\|\||&&|[|;&\n])/, $dq;
 plugin/helper/lib/skills/risk.pm:394	S1	_steps_out	1	split	-	-	-	-	-	-	-	linear	-	m{/}		for my $x (split m{/}, $p) {
 plugin/helper/lib/skills/risk.pm:508	S1	_build_dirty	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out}) {
