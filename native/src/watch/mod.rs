@@ -12,6 +12,14 @@
 //! check is ctx init's watch dir (the folder core passed, else the log_dir setting, else
 //! `<root>/.watch`), and a path with no util::clean_path form is skipped.
 
+pub mod alerts;
+pub mod cache;
+pub mod ctx;
+pub mod hook;
+pub mod io;
+pub mod rules;
+pub mod sweep;
+
 /// This module's `__test` builtins (testcmd.rs); none yet.
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
     &[]

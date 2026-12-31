@@ -352,3 +352,123 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/watch/mod.rs
 
 ## src/watchexport/mod.rs
+
+## src/corelib/evidence.rs
+
+## src/corelib/sweep.rs
+
+## src/corelib/sidecar.rs
+
+## src/corelib/files_gate.rs
+
+## src/corelib/transcript_tail.rs
+
+## src/corelib/transcript_person.rs
+
+## src/corelib/session_path.rs
+
+## src/corelib/detect.rs
+
+## src/corelib/ledger.rs
+
+## src/corelib/idrange.rs
+
+## src/corelib/postcompact.rs
+
+## src/corelib/copy_status.rs
+
+## src/corelib/copies_save.rs
+
+## src/corelib/plugver.rs
+
+## src/corelib/measure.rs
+
+## src/corelib/checkpoint.rs
+
+## src/corelib/git_words.rs
+
+## src/corelib/reconcile.rs
+
+## src/corelib/reconcile_state.rs
+
+## src/corelib/orphans.rs
+
+## src/corelib/rollup.rs
+
+## src/corelib/scope.rs
+
+## src/corelib/transcript_rows.rs
+
+## src/corelib/resume_waits.rs
+
+## src/corelib/watchcall.rs
+
+## src/corelib/gsd/mod.rs
+
+## src/corelib/gsd/scan.rs
+
+## src/corelib/gsd/background.rs
+
+## src/corelib/gsd/state.rs
+
+## src/corelib/cmd/checkpoint.rs
+
+## src/corelib/cmd/measure.rs
+
+## src/corelib/cmd/reconcile.rs
+
+## src/corelib/cmd/save_copy.rs
+
+## src/corelib/cmd/sweep.rs
+
+## src/skills/denied.rs
+
+## src/skills/gitfacts.rs
+
+## src/skills/quotes.rs
+
+## src/skills/spec.rs
+
+## src/skills/approvals/mod.rs
+
+## src/skills/approvals/acts.rs
+
+## src/skills/approvals/answers.rs
+
+## src/skills/approvals/denied.rs
+
+## src/skills/approvals/prod.rs
+
+## src/skills/approvals/summary.rs
+
+## src/skills/approvals/words.rs
+
+## src/watch/alerts.rs
+
+## src/watch/cache.rs
+
+## src/watch/ctx.rs
+
+## src/watch/hook.rs
+
+## src/watch/io.rs
+
+## src/watch/rules.rs
+
+## src/watch/sweep.rs
+
+## tests/approvals.rs
+
+## tests/cmd_checkpoint.rs
+
+## tests/cmd_measure.rs
+
+## tests/cmd_reconcile.rs
+
+## tests/cmd_save_copy.rs
+
+## tests/cmd_sweep.rs
+
+## tests/gsd.rs
+
+## tests/watch_end.rs

@@ -68,7 +68,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "checkpoint",
-        run: None,
+        run: corelib::cmd::checkpoint::RUN,
     },
     Sub {
         name: "claim",
@@ -128,7 +128,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "measure",
-        run: None,
+        run: corelib::cmd::measure::RUN,
     },
     Sub {
         name: "migrate",
@@ -172,7 +172,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "reconcile",
-        run: None,
+        run: corelib::cmd::reconcile::RUN,
     },
     Sub {
         name: "report",
@@ -196,7 +196,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "save-copy",
-        run: None,
+        run: corelib::cmd::save_copy::RUN,
     },
     Sub {
         name: "settings",
@@ -220,7 +220,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "sweep",
-        run: None,
+        run: corelib::cmd::sweep::RUN,
     },
     Sub {
         name: "trial-measure",
