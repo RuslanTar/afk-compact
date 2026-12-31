@@ -8,7 +8,7 @@
 use super::Ap;
 use super::acts::{Act, Acts, Ordinary, plain_words, tag_among};
 use crate::skills::gitfacts;
-use crate::skills::perl::{Cap, Re, S, fmt, join, quote, re, s};
+use crate::skills::perl::{Cap, Re, S, by_git, fmt, join, quote, re, s};
 use crate::skills::quotes::{Fence, Given, chars, fences, fold, items, stem};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -1011,7 +1011,7 @@ impl Ap<'_> {
         if !left.is_empty() {
             let b: Vec<&S> = n.branch.iter().filter(|b| !o.to.contains(b)).collect();
             let args = ["rev-parse", "--abbrev-ref", "HEAD"];
-            let here = gitfacts::line(gitfacts::git_sure(&self.cwd, &args));
+            let here = gitfacts::line(by_git(|| gitfacts::git_sure(&self.cwd.b, &args)));
             let same = if b.is_empty() {
                 left.len() == 1 && *left[0] == here.unwrap_or_default()
             } else {

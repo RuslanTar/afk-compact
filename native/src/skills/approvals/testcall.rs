@@ -130,7 +130,7 @@ fn run(op: &str, input: &Tv, bytes: &[Vec<u8>], at: &dyn Fn(usize) -> S) -> Resu
         Some(ap) => ap,
         None => {
             let rc: &'static mut RunCtx = Box::leak(Box::new(start()?));
-            let ap: &'static Ap = Box::leak(Box::new(Ap::new(rc, given("cwd"))));
+            let ap: &'static Ap = Box::leak(Box::new(Ap::new(rc, PStr::bytes(given("cwd")))));
             RUNS.with_borrow_mut(|r| r.insert(key, ap));
             ap
         }

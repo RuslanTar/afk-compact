@@ -8,7 +8,7 @@ use super::{Ap, Entry};
 use crate::corelib::git_words::{plain_push, risky};
 use crate::corelib::util;
 use crate::jsonc::PStr;
-use crate::skills::perl::{S, any, cat, fmt, holds, join, quote, re, s};
+use crate::skills::perl::{S, any, by_git, cat, fmt, holds, join, quote, re, s};
 use crate::skills::quotes::{chars, stem};
 use crate::skills::{gitfacts, perl};
 use std::collections::{BTreeMap, BTreeSet};
@@ -193,11 +193,11 @@ impl Ap<'_> {
 
     /// approvals::_default_branches.
     fn defaults(&self) -> &BTreeSet<S> {
-        self.defaults.get_or_init(|| {
+        self.defaults.get(|| {
             let one = |r: &str| {
                 let name = format!("refs/remotes/{r}/HEAD");
                 let args = ["symbolic-ref", "--short", "-q", &name];
-                let x = gitfacts::line(gitfacts::git_sure(&self.cwd, &args))?;
+                let x = gitfacts::line(by_git(|| gitfacts::git_sure(&self.cwd.b, &args)))?;
                 let b = x.cap(&re(r"\A{}/(.+)\z", "", &[&s(r)]), "")?.s(1);
                 Some(b)
             };
@@ -207,7 +207,7 @@ impl Ap<'_> {
 
     /// approvals::_ref_names.
     pub fn ref_names(&self) -> &BTreeSet<S> {
-        self.refs.get_or_init(|| {
+        self.refs.get(|| {
             let args = [
                 "for-each-ref",
                 "--format=%(refname)",
@@ -221,15 +221,15 @@ impl Ap<'_> {
                 let b = l.cap(r"\Arefs/remotes/[^/]+/(.+)\z", "")?.s(1);
                 (b != "HEAD").then_some(b)
             };
-            let out = gitfacts::git_sure(&self.cwd, &args).unwrap_or_default();
+            let out = by_git(|| gitfacts::git_sure(&self.cwd.b, &args)).unwrap_or_default();
             out.lines().into_iter().filter_map(one).collect()
         })
     }
 
     /// approvals::_repo.
     pub fn repo(&self) -> &Repo {
-        self.repo.get_or_init(|| {
-            let name = gitfacts::repo(&self.cwd);
+        self.repo.get(|| {
+            let name = by_git(|| gitfacts::repo(&self.cwd.b));
             let last = name.cap(r"-([^-]+)\z", "").map(|c| c.s(1));
             let w: Vec<S> = std::iter::once(name.clone())
                 .chain(last)
@@ -247,7 +247,7 @@ impl Ap<'_> {
                 host: BTreeMap::new(),
             };
             let args = ["config", "--get-regexp", r"^remote\..*\.url$"];
-            let out = gitfacts::git_sure(&self.cwd, &args).unwrap_or_default();
+            let out = by_git(|| gitfacts::git_sure(&self.cwd.b, &args)).unwrap_or_default();
             for l in out.lines() {
                 if let Some(c) = l.cap(r"\Aremote\.(\S+)\.url ", "") {
                     r.remote.insert(c.s(1).lc());
@@ -298,9 +298,9 @@ impl Ap<'_> {
         {
             return false;
         }
-        // Perl's `"$cwd/$w"`: the folder's bytes beside a word cut from a text beyond ASCII are encoded once
-        // more, so in a folder with such a name that word is no file
-        let path = [&PStr::bytes(&self.cwd), &PStr::ascii("/"), &w.0];
+        // Perl's `"$cwd/$w"`: a folder held as bytes (Ap's `cwd`) beside a word cut from a text beyond ASCII
+        // is encoded once more, so in a folder with such a name that word is no file
+        let path = [&self.cwd, &PStr::ascii("/"), &w.0];
         if crate::plat::fs::path(&util::cat(&path).b).exists() {
             return false;
         }

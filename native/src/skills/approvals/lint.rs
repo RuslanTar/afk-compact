@@ -11,7 +11,7 @@ use super::summary::{Asks, own_span};
 use super::{Ap, Entry};
 use crate::corelib::rc::RunCtx;
 use crate::jsonc::PStr;
-use crate::skills::perl::{S, fmt};
+use crate::skills::perl::{S, fmt, losing, take_lost};
 use crate::skills::quotes::{Ask, Found, quotes_found};
 use crate::skills::{denied, spec};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -29,7 +29,7 @@ pub struct Given<'a> {
     pub floor: Option<Option<f64>>,
     /// A plugin's handoff turn: only the context-only form.
     pub context_only: bool,
-    pub cwd: &'a [u8],
+    pub cwd: &'a PStr,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -58,6 +58,8 @@ struct Own {
     /// The quote check's answer, for a line that was asked for.
     asked: Option<Option<bool>>,
     why: Option<&'static str>,
+    /// Its check wanted an answer git did not give: it counts as unchecked, whatever was found.
+    lost: bool,
 }
 
 impl Own {
@@ -82,14 +84,23 @@ impl Own {
     }
 }
 
-/// The calls this session was refused, as they are matched with an approval.
-pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> Vec<Key> {
-    let calls = transcript.map(|t| denied::denied_calls(&t.b, &sid.b).l);
-    let calls = calls.unwrap_or_default();
-    calls.iter().map(|c| ap.deny_key(c)).collect()
+/// The calls this session was refused, as they are matched with an approval, and whether all of them could
+/// be read.
+pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> (Vec<Key>, bool) {
+    let Some(t) = transcript else {
+        return (Vec::new(), true);
+    };
+    let calls = denied::denied_calls(&t.b, &sid.b);
+    (
+        calls.l.iter().map(|c| ap.deny_key(c)).collect(),
+        calls.whole,
+    )
 }
 
 /// approvals::lint.
+///
+/// Not as in Perl: a line whose check wanted an answer git did not give (its time limit, a signal) counts as
+/// unchecked.
 pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     let mut r = Checked::default();
     let forms = Forms::of(rc);
@@ -110,18 +121,21 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
         "approval-shape"
     };
     let (mut own, mut dup) = shapes(&forms, lines, a, only, denials, shape, &mut r);
-    let ap = Ap::new(rc, a.cwd);
+    let ap = Ap::new(rc, a.cwd.clone());
     if denials && own.iter().any(|o| !o.x.context) {
-        let keys = refused(&ap, a.transcript, a.sid);
-        if !keys.is_empty() {
-            own.retain(|o| {
-                let hit = !o.x.context && ap.denied(&o.x.e, &keys);
-                if hit {
-                    r.blocking.push(("approval-denied", o.at.clone()));
-                }
-                !hit
-            });
-        }
+        // as in Perl, the refusals that could be read count, and the check goes on
+        let (keys, _) = refused(&ap, a.transcript, a.sid);
+        own.retain_mut(|o| {
+            if o.x.context {
+                return true;
+            }
+            let (hit, gone) = losing(|| ap.denied(&o.x.e, &keys));
+            o.lost = gone;
+            if hit {
+                r.blocking.push(("approval-denied", o.at.clone()));
+            }
+            !hit
+        });
     }
     quotes(
         &ap,
@@ -163,6 +177,8 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
         }
         classes.extend(ap.classes(&o.x.e).outward);
     }
+    // each line that rests on a lost answer is unchecked by now; the classes just read ask git for the gate only
+    take_lost();
     r.classes = classes.into_iter().collect();
     r
 }
@@ -235,6 +251,7 @@ fn shapes(
             origin: None,
             asked: None,
             why: None,
+            lost: false,
         };
         if known { &mut dup } else { &mut own }.push(o);
     }
@@ -251,6 +268,10 @@ fn quotes(
 ) {
     let mut ask: Vec<&mut Own> = Vec::new();
     for o in all {
+        if o.lost {
+            o.asked = Some(None);
+            continue;
+        }
         if o.x.context {
             o.ok = carried_context(forms, &o.x, a.chain);
         } else if let Some(d) = carried(forms, &o.x, a.chain) {
@@ -261,6 +282,11 @@ fn quotes(
         if !o.ok {
             ask.push(o);
         }
+    }
+    // without a transcript, or a time from which its rows count, Perl asks nothing, git neither
+    if a.transcript.is_none() || a.floor.is_none() {
+        ask.into_iter().for_each(|o| o.asked = Some(None));
+        return;
     }
     if ask.is_empty() {
         return;
@@ -275,13 +301,21 @@ fn quotes(
         _ => None,
     };
     for (k, o) in ask.into_iter().enumerate() {
+        let alone = found
+            .as_ref()
+            .filter(|f| f.res[k] != Some(true) && f.words[k].is_some());
+        let (carry, gone) = losing(|| alone.is_some() && !o.x.context && ap.words_carry(&o.x.e));
+        if gone || asks.is_lost(k) {
+            o.lost = true;
+            o.asked = Some(None);
+            continue;
+        }
         let mut v = found.as_ref().and_then(|f| f.res[k]);
         let mut origin = found.as_ref().and_then(|f| f.origins[k]);
         // the words alone are enough for an action that is no gate
         if v != Some(true)
-            && !o.x.context
+            && carry
             && let Some(w) = found.as_ref().and_then(|f| f.words[k])
-            && ap.words_carry(&o.x.e)
         {
             (v, origin) = (Some(true), Some(w));
             o.words = true;

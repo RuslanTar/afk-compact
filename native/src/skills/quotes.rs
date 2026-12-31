@@ -1176,7 +1176,8 @@ pub fn quotes_found(
     let coarse = span.until.is_some();
     let since = span.since;
     let until = span.until.unwrap_or(since);
-    if coarse && until <= since {
+    // Perl takes digits alone for a time, so none before 1970
+    if since < 0.0 || coarse && until <= since {
         return None;
     }
     let mut file = std::fs::File::open(&p).ok()?;

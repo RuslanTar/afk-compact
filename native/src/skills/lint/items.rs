@@ -92,7 +92,8 @@ fn points(t: &S) -> bool {
 /// agent's prompt and no counter of an agent's label.
 pub fn placeholder(l: &S) -> bool {
     let mut l = l.clone();
-    if l.m(r"\A\s*spawns:", "i") {
+    // this one key counts in small letters only
+    if l.m(r"\A\s*spawns:", "") {
         l.gsub(
             r#"((?:[(\[,]|\A\s*spawns:|\bagent:|\blabel\b[:=]?)[ \t]*["'`]?)([A-Za-z0-9_][A-Za-z0-9_-]*-)<n>(?![\w/.<-])"#,
             "",

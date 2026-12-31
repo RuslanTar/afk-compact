@@ -12,7 +12,7 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 
 const STORE: &str = env!("CARGO_BIN_EXE_store");
 pub const SID: &str = "5e55a001-0c0f-4f1e-9a00-00000000a001";
@@ -121,6 +121,8 @@ pub struct Case {
     stdin: Option<Vec<u8>>,
     /// Every file the case made was last changed at [`AGED`].
     aged: bool,
+    /// The folder the call runs in, below the case's; none: `cwd`.
+    within: Option<&'static str>,
 }
 
 /// 2020-09-13 14:26:40 +0200.
@@ -262,6 +264,11 @@ impl Case {
         self
     }
 
+    pub fn within(mut self, dir: &'static str) -> Case {
+        self.within = Some(dir);
+        self
+    }
+
     pub fn handed(mut self) -> Case {
         self.handed = true;
         self
@@ -311,7 +318,7 @@ fn lay(stage: &Stage, dir: &Path, c: &Case) {
         std::fs::remove_dir_all(dir).unwrap();
     }
     folder(&dir.join("acct"));
-    folder(&dir.join("cwd"));
+    folder(&dir.join(c.within.unwrap_or("cwd")));
     if !c.options.is_empty() {
         let kv: Vec<String> = c
             .options
@@ -434,7 +441,7 @@ fn command(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Command {
         .env("STORE_TEST_NOW", NOW)
         .env("STORE_TEST_CLAUDE_PID", "4242:Tue Oct 20 14:05:12 2026")
         .env("STORE_PLUGIN_ROOT", &stage.plugin)
-        .current_dir(dir.join("cwd"))
+        .current_dir(dir.join(c.within.unwrap_or("cwd")))
         .stdin(match &c.stdin {
             None => Stdio::null(),
             Some(text) => {
@@ -482,6 +489,22 @@ pub fn run(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Seen {
         err: o.stderr,
         left: left(dir),
     }
+}
+
+/// Both sides at once over one folder: their answers, `first` started first, and what they left.
+pub fn at_once(stage: &Stage, dir: &Path, c: &Case, first: Side) -> ([Output; 2], Vec<String>) {
+    lay(stage, dir, c);
+    let other = match first {
+        Side::Native => Side::Perl,
+        Side::Perl => Side::Native,
+    };
+    let both = [first, other].map(|side| {
+        let mut k = command(stage, dir, c, side);
+        k.stdout(Stdio::piped()).stderr(Stdio::piped());
+        k.spawn().unwrap()
+    });
+    let both = both.map(|k| k.wait_with_output().unwrap());
+    (both, left(dir))
 }
 
 /// Perl's `<text> at <a file of the helper> line 123.`, whole.

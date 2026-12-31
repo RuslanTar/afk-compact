@@ -3,6 +3,7 @@
 //! (`code_sections`).
 
 use super::records::{Forms, is_approval_line, is_heading, section_lines};
+use crate::jsonc::{self, Num};
 use crate::skills::perl::{Cap, S, fmt, join, quote, re, s};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -191,6 +192,79 @@ fn move_why(forms: &Forms, rule: &str, l: &S, reason: Option<&'static str>) -> &
 
 // ------------------------------------------------------------------ the move
 
+/// The highest question number, as Perl's `$qn` holds it: `$qn = $1 if $1 > $qn` keeps the digits as
+/// written, a later number compared with them makes them a number, and `++` counts each in its own way.
+enum LastQ {
+    Digits(String),
+    Num(Num),
+}
+
+fn number(d: &str) -> Num {
+    match d.parse::<u64>() {
+        Ok(n) => i64::try_from(n).map_or(Num::Uv(n), Num::Iv),
+        Err(_) => Num::Nv(d.parse().unwrap_or(f64::MAX)),
+    }
+}
+
+fn above(a: Num, b: Num) -> bool {
+    let whole = |n: Num| match n {
+        Num::Iv(i) => u64::try_from(i).ok(),
+        Num::Uv(u) => Some(u),
+        Num::Nv(_) => None,
+    };
+    let float = |n: Num| match n {
+        Num::Iv(i) => i as f64,
+        Num::Uv(u) => u as f64,
+        Num::Nv(f) => f,
+    };
+    match (whole(a), whole(b)) {
+        (Some(a), Some(b)) => a > b,
+        _ => float(a) > float(b),
+    }
+}
+
+impl LastQ {
+    fn of(l: impl Iterator<Item = S>) -> LastQ {
+        let mut last = LastQ::Num(Num::Iv(0));
+        for d in l {
+            let d = String::from_utf8_lossy(&d.0.b).into_owned();
+            let held = match &last {
+                LastQ::Digits(h) => number(h),
+                LastQ::Num(n) => *n,
+            };
+            last = if above(number(&d), held) {
+                LastQ::Digits(d)
+            } else {
+                LastQ::Num(held)
+            };
+        }
+        last
+    }
+
+    /// `++$qn`, as text.
+    fn next(&mut self) -> String {
+        match self {
+            LastQ::Digits(d) => {
+                let kept = d.trim_end_matches('9');
+                let nines = "0".repeat(d.len() - kept.len());
+                *d = match kept.as_bytes().last() {
+                    Some(c) => format!("{}{}{nines}", &kept[..kept.len() - 1], char::from(c + 1)),
+                    None => format!("1{nines}"),
+                };
+                d.clone()
+            }
+            LastQ::Num(n) => {
+                *n = match *n {
+                    Num::Iv(i) => i.checked_add(1).map_or(Num::Uv(1 << 63), Num::Iv),
+                    Num::Uv(u) => u.checked_add(1).map_or(Num::Nv(u as f64), Num::Uv),
+                    Num::Nv(f) => Num::Nv(f + 1.0),
+                };
+                jsonc::fmt_num(*n)
+            }
+        }
+    }
+}
+
 /// A line that moved. `line`, `refs` and the two lists are line numbers of the text that was given.
 #[derive(Clone, Debug, Default)]
 pub struct Moved {
@@ -285,22 +359,17 @@ pub fn move_lines(
             ..Moves::default()
         };
     };
-    let last_q = lines
-        .iter()
-        .chain(other.iter().copied().flatten())
-        .flat_map(|t| t.firsts(r"\bQ-([0-9]+)\b", ""))
-        .map(|n| n.num())
-        .max()
-        .unwrap_or(0);
+    let texts = lines.iter().chain(other.iter().copied().flatten());
+    let mut last_q = LastQ::of(texts.flat_map(|t| t.firsts(r"\bQ-([0-9]+)\b", "")));
     let mut moved: Vec<Moved> = Vec::new();
     let mut add: Vec<(S, usize, bool)> = Vec::new();
-    for (k, (&i, &rule)) in mv.iter().enumerate() {
+    for (&i, &rule) in &mv {
         let l = &lines[i];
         let reason = reasons.get(&line_no(i + 1)).copied();
         let why = move_why(forms, rule, l, reason);
         let id = l.cap(r"\b(U-[0-9]+):\s*approval\b", "").map(|c| c.s(1));
         let id = id.unwrap_or_default();
-        let q = s(&format!("Q-{}", last_q + 1 + k as i64));
+        let q = s(&format!("Q-{}", last_q.next()));
         let item = fmt(
             "- {}: re-ask before acting: {} (was {}; not carried: {}) · owner user · raised by agent · unasked",
             &[&q, &asked_again(forms, l), &id, &s(why)],
