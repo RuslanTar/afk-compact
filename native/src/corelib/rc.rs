@@ -51,7 +51,7 @@ pub struct NeedsPerl(pub Vec<String>);
 fn spec_patterns(sub: &str) -> &'static [&'static str] {
     match sub {
         "handoff-state" => &["sentinel_re"],
-        "log" | "queue-add" | "sweep" | "checkpoint" => &["secret_rules"],
+        "log" | "queue-add" | "sweep" | "checkpoint" | "report" => &["secret_rules"],
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,

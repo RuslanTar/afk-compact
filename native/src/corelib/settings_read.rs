@@ -401,6 +401,28 @@ pub fn resolve(ctx: &Ctx, flags: &Flags) -> Resolved {
     r
 }
 
+/// watch::export::_default_values: every key at its default, as the report compares the settings in
+/// force with them.
+pub fn defaults(ctx: &Ctx) -> Resolved {
+    let one = |key: &'static Key| {
+        let default = super::settings_view::manifest_default(ctx, key);
+        Row {
+            key,
+            value: coerce(key, &default).unwrap_or_else(|| default.clone()),
+            source: Source::Default,
+            default,
+        }
+    };
+    Resolved {
+        rows: KEYS.iter().map(one).collect(),
+        notes: Vec::new(),
+        ambiguous: false,
+        config_key: None,
+        legacy: Vec::new(),
+        unsupported: Vec::new(),
+    }
+}
+
 /// The manifest's default for a key, else its fallback, a number or text as @KEYS writes it.
 fn default_of(ctx: &Ctx, k: &Key) -> Val {
     if let Some(d) = ctx.default_of(k.name) {
