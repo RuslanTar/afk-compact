@@ -657,14 +657,14 @@ fn word_like(g: &[u8]) -> bool {
 }
 
 /// secrets.pm `_path_shaped`: the hit `s..e` of a `skip_paths` rule is a path, not a value.
-fn path_shaped(r: &Rule, text: &PStr, s: usize, e: usize) -> bool {
+fn path_shaped(r: &Rule, text: &PStr, s: usize, e: usize, by: By) -> Result<bool, Over> {
     let m = &text.b[s..e];
     if !m.contains(&b'/') {
-        return false;
+        return Ok(false);
     }
     let segs: Vec<&[u8]> = m.split(|c| *c == b'/').filter(|g| !g.is_empty()).collect();
     if segs.len() < 3 {
-        return false;
+        return Ok(false);
     }
     let parts: Vec<PStr> = segs
         .iter()
@@ -674,32 +674,64 @@ fn path_shaped(r: &Rule, text: &PStr, s: usize, e: usize) -> bool {
         })
         .collect();
     for p in &parts {
-        if !matches_with(r, p, &Hay::new(p), false).is_empty() {
-            return false;
+        if !matches_with(r, p, &Hay::new(p), false, by)?.is_empty() {
+            return Ok(false);
         }
     }
     if path_anchored(text, s) {
-        return true;
+        return Ok(true);
     }
     let after = piece(text, e, fwd_chars(text, e, 10));
     match file_ext_rx().is_match(&Hay::new(&after)) {
-        Ok(true) => return true,
+        Ok(true) => return Ok(true),
         Ok(false) => {}
         Err(x) => panic!("extension: {}", x.message()),
     }
-    parts
+    Ok(parts
         .iter()
-        .all(|p| word_like(&p.b) && entropy(p, 0, p.b.len()) < WORD_MAX_H)
+        .all(|p| word_like(&p.b) && entropy(p, 0, p.b.len()) < WORD_MAX_H))
+}
+
+/// secrets.pm's $OVER_BUDGET: a scan stopped at its deadline. Its text is not clean.
+pub const OVER_BUDGET: &str = "secrets: over the sweep budget";
+
+/// The deadline has passed: the text was not read to its end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Over;
+
+impl From<Over> for String {
+    fn from(_: Over) -> String {
+        OVER_BUDGET.into()
+    }
+}
+
+/// secrets.pm's $DEADLINE: an epoch ms (`timefmt::clock_ms`), or none. Looked at before each shipped
+/// rule and at every 256th match of one.
+pub type By = Option<i64>;
+
+/// secrets.pm `_check_deadline`.
+pub fn check_deadline(by: By) -> Result<(), Over> {
+    match by {
+        Some(by) if crate::timefmt::clock_ms() >= by => Err(Over),
+        _ => Ok(()),
+    }
 }
 
 /// secrets.pm `_matches`: the rule's hits in `text`, as byte spans.
-fn matches(r: &Rule, text: &PStr, hay: &Hay) -> Vec<(usize, usize)> {
-    matches_with(r, text, hay, r.skip_paths)
+fn matches(r: &Rule, text: &PStr, hay: &Hay, by: By) -> Result<Vec<(usize, usize)>, Over> {
+    matches_with(r, text, hay, r.skip_paths, by)
 }
 
 /// `_matches` with the rule's `skip_paths` given (`_path_shaped` matches each part with it off).
-fn matches_with(r: &Rule, text: &PStr, hay: &Hay, skip_paths: bool) -> Vec<(usize, usize)> {
+fn matches_with(
+    r: &Rule,
+    text: &PStr,
+    hay: &Hay,
+    skip_paths: bool,
+    by: By,
+) -> Result<Vec<(usize, usize)>, Over> {
     let mut spans = Vec::new();
+    let mut n = 0u32;
     let len = text.b.len();
     let last = r.rx.groups();
     let mut pos = 0;
@@ -715,6 +747,10 @@ fn matches_with(r: &Rule, text: &PStr, hay: &Hay, skip_paths: bool) -> Vec<(usiz
             Err(e) => panic!("secret rule {}: {}", lossy(&name_of(&r.id)), e.message()),
         };
         let Some((ms, me)) = g[0] else { break };
+        n += 1;
+        if n.is_multiple_of(256) {
+            check_deadline(by)?;
+        }
         if ms == me {
             if me >= len {
                 break;
@@ -746,12 +782,12 @@ fn matches_with(r: &Rule, text: &PStr, hay: &Hay, skip_paths: bool) -> Vec<(usiz
         {
             continue;
         }
-        if skip_paths && path_shaped(r, text, s, e) {
+        if skip_paths && path_shaped(r, text, s, e, by)? {
             continue;
         }
         spans.push((s, e));
     }
-    spans
+    Ok(spans)
 }
 
 /// secrets.pm's $TIMEOUT_RULE: the hit of a user's rule that gave no answer.
@@ -801,21 +837,53 @@ pub fn scan(rules: &Rules, text: &PStr) -> Vec<Hit> {
 /// secrets::scan: the shipped rules' hits, the user's, then the stopped ones' (HARD: the text is
 /// not clean).
 pub fn scan_with(rules: &Rules, text: &PStr, user: &UserSpans) -> Vec<Hit> {
+    let found = scan_by(rules, text, user, None).expect("no deadline");
+    found.into_iter().map(|(h, _)| h).collect()
+}
+
+/// A hit's spans, as bytes of the text's buffer (the user's: those that touch as one).
+pub type Spans = Vec<(usize, usize)>;
+
+/// `scan_with` under a deadline: each hit with its spans (a stopped rule's has none).
+pub fn scan_by(
+    rules: &Rules,
+    text: &PStr,
+    user: &UserSpans,
+    by: By,
+) -> Result<Vec<(Hit, Spans)>, Over> {
+    let mut out = Vec::new();
     if text.b.is_empty() {
-        return Vec::new();
+        return Ok(out);
     }
     let hay = Hay::new(text);
-    let own = user.rules.iter().filter_map(user_hit);
-    rules
-        .rules
-        .iter()
-        .filter_map(|r| {
-            let n = matches(r, text, &hay).len();
-            (n > 0).then(|| r.hit(n))
-        })
-        .chain(own)
-        .chain(user.stopped.map(stopped_hit))
-        .collect()
+    for r in &rules.rules {
+        check_deadline(by)?;
+        let s = matches(r, text, &hay, by)?;
+        if !s.is_empty() {
+            out.push((r.hit(s.len()), s));
+        }
+    }
+    let own = user.rules.iter();
+    out.extend(own.filter_map(|u| Some((user_hit(u)?, u.spans.clone()))));
+    out.extend(user.stopped.map(|c| (stopped_hit(c), Vec::new())));
+    Ok(out)
+}
+
+/// secrets.pm `_line_numbers` over `_newlines`: the 1-based numbers of the lines the spans start on,
+/// ascending, each once.
+pub fn line_numbers(text: &PStr, spans: &[(usize, usize)]) -> Vec<usize> {
+    let ends: Vec<usize> = (0..text.b.len()).filter(|&i| text.b[i] == b'\n').collect();
+    let line = |&(s, _): &(usize, usize)| ends.partition_point(|&e| e < s) + 1;
+    let mut l: Vec<usize> = spans.iter().map(line).collect();
+    l.sort_unstable();
+    l.dedup();
+    l
+}
+
+/// secrets::rule_ids: the hits' rules, with a comma between.
+pub fn rule_ids(hits: &[Hit]) -> PStr {
+    let ids: Vec<PStr> = hits.iter().map(|h| name_of(&h.id)).collect();
+    util::join_with(",", &ids)
 }
 
 /// secrets::redact with the shipped rules alone.
@@ -834,6 +902,17 @@ pub fn redact_with(
     classes: Option<&[&str]>,
     user: &UserSpans,
 ) -> (PStr, Vec<Hit>) {
+    redact_by(rules, text, classes, user, None).expect("no deadline")
+}
+
+/// `redact_with` under a deadline.
+pub fn redact_by(
+    rules: &Rules,
+    text: &PStr,
+    classes: Option<&[&str]>,
+    user: &UserSpans,
+    by: By,
+) -> Result<(PStr, Vec<Hit>), Over> {
     let only = classes.filter(|c| !c.is_empty());
     let hay = Hay::new(text);
     let mut hits = Vec::new();
@@ -848,7 +927,8 @@ pub fn redact_with(
         {
             continue;
         }
-        let s = matches(r, text, &hay);
+        check_deadline(by)?;
+        let s = matches(r, text, &hay, by)?;
         if s.is_empty() {
             continue;
         }
@@ -882,7 +962,7 @@ pub fn redact_with(
         merged.push(sp);
     }
     if merged.is_empty() {
-        return (text.clone(), hits);
+        return Ok((text.clone(), hits));
     }
     // joined as Perl joins them: a label that is a character string turns bytes into characters
     let mut parts = Vec::with_capacity(merged.len() * 4 + 1);
@@ -896,7 +976,7 @@ pub fn redact_with(
     }
     parts.push(piece(text, at, text.b.len()));
     let parts: Vec<&PStr> = parts.iter().collect();
-    (util::cat(&parts), hits)
+    Ok((util::cat(&parts), hits))
 }
 
 // ---- __test secret_corpus, bd2_pins
@@ -1416,7 +1496,7 @@ print secrets::_denied_base($_) ? 1 : 0, "\n" for split /\n/, $names;"#;
         let r = rules(vec![rule("pem", "HARD", PEM_SRC)]);
         for (t, want) in &cases {
             let s = PStr::bytes(t.as_bytes());
-            let got = matches(&r.rules[0], &s, &Hay::new(&s));
+            let got = matches(&r.rules[0], &s, &Hay::new(&s), None).unwrap();
             assert_eq!(got.first().copied(), *want, "{} bytes", t.len());
             assert_eq!(got.len(), 1);
             assert!(has_hard(&scan(&r, &s)));
@@ -1438,7 +1518,8 @@ for my $t (@t) { my @m; while ($t =~ /$re/g) { push @m, "$-[0],$+[0]" } print jo
         let out = String::from_utf8(out).unwrap();
         for ((t, _), line) in cases.iter().zip(out.lines()) {
             let s = PStr::bytes(t.as_bytes());
-            let got: Vec<String> = matches(&r.rules[0], &s, &Hay::new(&s))
+            let got: Vec<String> = matches(&r.rules[0], &s, &Hay::new(&s), None)
+                .unwrap()
                 .iter()
                 .map(|(a, b)| format!("{a},{b}"))
                 .collect();

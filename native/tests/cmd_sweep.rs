@@ -23,7 +23,8 @@ use strict; use warnings;
 use JSON::PP (); use MIME::Base64 ();
 require B;
 require $_ for qw(util.pm jsonc.pm sha.pm ctx.pm spec.pm git.pm roots.pm settings.pm paths.pm log.pm identity.pm lock.pm
-                  userre.pm secrets.pm rc.pm bucket.pm args.pm transcript.pm dispatch.pm nonce.pm frontmatter.pm sidecar.pm sessions.pm);
+                  userre.pm secrets.pm rc.pm bucket.pm args.pm transcript.pm dispatch.pm nonce.pm frontmatter.pm sidecar.pm sessions.pm
+                  copies.pm skills/util.pm skills/ctx.pm skills/jobs.pm skills/approvals.pm);
 umask 077;
 $testgate::IN_PROCESS = 1;
 $SIG{__WARN__} = sub { };
@@ -76,6 +77,35 @@ my %F = (
     git_measure => sub { my $m = git::measure(@_); delete $m->{ms}; $m->{count} = 0 + $m->{count} if exists $m->{count}; return $m },
     sidecar => sub { flat(sidecar::newest($_[0])) },
     first_row => sub { flat(sessions::first_row(@_)) },
+    read_tail => sub { util::read_tail(@_) },
+    copy_file => sub { my $n = util::copy_file($_[0], $_[1], excl => $_[2], mode => 0640); [$n, util::read_file($_[1])] },
+    last_prompt => sub { flat(transcript::last_prompt_epoch($_[0])) },
+    subagents => sub { [map { [$_->{path}, $_->{agent_id}] } @{ transcript::subagent_files(@_) }] },
+    temp_paths => sub { transcript::temp_paths(@_) },
+    abs_path => sub { skills::util::abs_path(util::text($_[0])) },
+    transcript_path => sub {
+        my ($sid, $roots, @cwds) = @_;
+        my @r = split /\n/, $roots // '';
+        skills::approvals::transcript_path(defined $roots ? { root => $r[0], legacy => $r[1] } : undef, $sid, @cwds);
+    },
+    records => sub {
+        my $l = skills::ctx::records({ root => $_[0] }, $_[1]);
+        my $f = [map { [enc($_->{pid}), enc($_->{epoch}), enc($_->{state}), enc($_->{sid8}), enc(util::fsb($_->{path})), flat_of($_->{data})] } @$l];
+        return bless \$f, 'RAW';
+    },
+    find_copy => sub { copies::find(@_) },
+    name_gate => sub { my $p = util::text($_[0]); [secrets::never_copy($p), secrets::is_log_or_json($p)] },
+    num_clamped => sub {
+        my ($root, $k, $v) = @_;
+        ctx::init("$root/helper");
+        (my $f = $k) =~ tr/_/-/;
+        my ($n, $c) = settings::num_clamped($k, settings::resolve(settings::flags_from({ $f => $v })));
+        return defined $n ? flat([$n]) && bless(\[enc("$n"), "n:$c"], 'RAW') : undef;
+    },
+    scan_lines => sub {
+        my ($t) = run_ctx(\@_);
+        [map { ["$_->{rule}", 0 + $_->{count}, $_->{lines} ? [map { 0 + $_ } @{ $_->{lines} }] : undef] } @{ secrets::scan(util::text($t), lines => 1) }];
+    },
     record_live => sub { sessions::record_live(jsonc::decode($_[0])) },
     lineage => sub { my ($s) = run_ctx(\@_); flat(sessions::lineage($s)) },
     records_for => sub {
@@ -1020,4 +1050,421 @@ fn with_lock_matches_perl() {
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
     assert!(!n[0].contains(&stale) && n[1].contains(&stale), "{}", n[1]);
+}
+
+#[test]
+fn file_ends_and_copies_match_perl() {
+    let d = Tmp::new("tail");
+    let at = |n: &str| d.0.join(n).to_str().unwrap().to_string();
+    let mut calls = Vec::new();
+    for n in ["0", "1", "3", "4", "5", "9", "10", "100"] {
+        for f in ["lines", "one", "empty", "none", "."] {
+            calls.push(call("read_tail", &[at(f), n.into()]));
+        }
+    }
+    for (from, to, excl) in [
+        ("lines", "new/a/copy", "1"),
+        ("lines", "new/a/copy", "1"),
+        ("empty", "new/a/copy", "0"),
+        ("one", "new/a/copy", "0"),
+        ("none", "new/b/copy", "1"),
+        (".", "new/dir", "1"),
+        ("lines", "lines/x/y", "1"),
+        ("lines", "new", "0"),
+    ] {
+        calls.push(call("copy_file", &[at(from), at(to), excl.into()]));
+    }
+    same(&calls, &[], &d.0, &|| {
+        let _ = std::fs::remove_dir_all(d.0.join("new"));
+        put(&d.0.join("lines"), "ab\ncd\n\nef");
+        put(&d.0.join("one"), "abcdef");
+        put(&d.0.join("empty"), "");
+    });
+}
+
+#[test]
+fn transcript_ends_match_perl() {
+    let d = Tmp::new("transcript");
+    let ts = |n: u32| format!("\"timestamp\":\"2026-10-21T14:05:{n:02}Z\"");
+    let mut rows = vec![user_row(&format!(",{}", ts(10)), "\"hi\"")];
+    for (i, k) in ["isMeta", "isCompactSummary", "isSidechain", "x"]
+        .iter()
+        .enumerate()
+    {
+        for v in ODD {
+            rows.push(user_row(
+                &format!(",\"{k}\":{v},{}", ts(20 + i as u32)),
+                "\"hi\"",
+            ));
+        }
+    }
+    rows.push(user_row(
+        &format!(",{}", ts(40)),
+        "[{\"type\":\"tool_result\"}]",
+    ));
+    rows.push(user_row(
+        &format!(",{}", ts(41)),
+        "[{\"type\":\"text\"}, 3]",
+    ));
+    rows.push(user_row(",\"timestamp\":7", "\"hi\""));
+    rows.push(b"{\"type\":\"user\"".to_vec());
+    rows.push(b"[\"user\"]".to_vec());
+    let mut calls: Vec<Call> = vec![("last_prompt", vec![None]), call("last_prompt", &["/none"])];
+    for (i, _) in rows.iter().enumerate() {
+        calls.push(call("last_prompt", &[format!("p{i}")]));
+    }
+    for (path, sid) in [
+        ("s.jsonl", "id"),
+        ("t.jsonl", "id"),
+        ("u.jsonl", "none"),
+        ("s", "id"),
+        ("", "id"),
+        ("e.jsonl", "id"),
+    ] {
+        calls.push(call("subagents", &[d.0.join(path).to_str().unwrap(), sid]));
+        calls.push(("subagents", vec![Some(path.into()), None]));
+    }
+    calls.push(("subagents", vec![None, None]));
+    let n = same(&calls, &[], &d.0, &|| {
+        for i in 0..rows.len() {
+            put(&d.0.join(format!("p{i}")), rows[..=i].join(&b"\n"[..]));
+        }
+        for f in [
+            "s/subagents/agent-a1.jsonl",
+            "s/subagents/agent-B_-2.jsonl",
+            "s/subagents/agent-.jsonl",
+            "s/subagents/agent-x.json",
+            "s/subagents/agent-x y.jsonl",
+            "s/subagents/agent-n.jsonl\n",
+            "id/subagents/agent-id.jsonl",
+            "e/subagents/x",
+        ] {
+            put(&d.0.join(f), "");
+        }
+    });
+    assert!(some(&n) > rows.len(), "{}", some(&n));
+}
+
+#[test]
+fn cited_temp_paths_match_perl() {
+    let d = Tmp::new("cited");
+    let long = "a".repeat(5000);
+    let mut texts: Vec<Vec<u8>> = [
+        "see /tmp/a/b.txt, and \"/private/tmp/x\" (/var/folders/zz/T/y).",
+        "/tmp/ /tmp",
+        "x/tmp/a:/tmp/b",
+        "/home/u/tasks/b1.output/home/u/tasks/b2.output",
+        "/a/tasks/x.output.output)",
+        "/a/tasks/.output /b/tasks/a.outputs/tasks/",
+        "/a/tasks/x.output,/tmp/z",
+        "/a/tasks/x.output/tmp/z /a/tasks/x.outputq/tasks/y.output",
+        "q/tasks/a/tasks/b.output//tmp/c",
+        "/private/private/tmp/a",
+        "/private/var/folders/a/tmp/b",
+        "t'/tmp/a'b|/tmp/c;/tmp/d&/tmp/e`/tmp/f`<\\/tmp/g>",
+        "/tmp/a),.:",
+        "/tmp/),.",
+        "/tmp/a /tmp/a",
+        "/scratch dir/x/y /scratch dir//z.",
+        "/scratch dir/",
+        "/scratch dir//scratch dir/x",
+        "\\n/tmp/a\\n",
+        "/tmp/a\u{a0}b /tmp/\u{e9}",
+        "C:/tasks/x.output",
+        "/tasks/x.output",
+        "/tasks//tasks/x.output/tasks/",
+        "./tasks/a-b_c.d.output.x",
+    ]
+    .iter()
+    .map(|t| t.as_bytes().to_vec())
+    .collect();
+    texts.push(b"/tmp/\xa0\x85x /tmp/\x0b/tmp/\x1c".to_vec());
+    texts.push(format!("{long}/tasks/{long}.output{long} {long}/tmp/{long}").into_bytes());
+    texts.push(texts.join(&b" "[..]));
+    texts.push(texts.concat());
+    for dir in ["AT-E-02", "AT-E-08", "AT-ST-13-agent-output", "RRP-07"] {
+        let case = repo().join("tests/helper/cases").join(dir);
+        for f in std::fs::read_dir(&case)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|f| f.path().is_file())
+        {
+            texts.push(std::fs::read(f.path()).unwrap());
+        }
+    }
+    let mut calls = vec![
+        ("temp_paths", vec![None, None]),
+        call("temp_paths", &["none", "/x"]),
+    ];
+    for i in 0..texts.len() {
+        for t in [
+            "/scratch dir",
+            "/scratch dir///",
+            "/",
+            "//",
+            "",
+            "scratch",
+            "/tmp",
+        ] {
+            calls.push(call("temp_paths", &[format!("t{i}"), t.into()]));
+        }
+        calls.push(("temp_paths", vec![Some(format!("t{i}").into()), None]));
+    }
+    same(&calls, &[], &d.0, &|| {
+        for (i, t) in texts.iter().enumerate() {
+            put(&d.0.join(format!("t{i}")), t);
+        }
+    });
+}
+
+#[test]
+fn a_sessions_transcript_is_found_as_perl_finds_it() {
+    let d = Tmp::new("path");
+    let at = |n: &str| d.0.join(n).to_str().unwrap().to_string();
+    let slug = |p: &str, per: usize| -> String {
+        p.chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c.to_string()
+                } else {
+                    "-".repeat(if c.is_ascii() { 1 } else { per })
+                }
+            })
+            .collect()
+    };
+    let (work, uni) = (at("work"), at("w\u{e9}"));
+    let mut calls = Vec::new();
+    let sids = [
+        "session-1",
+        "session-2",
+        "session-3",
+        "session-4",
+        "session-5",
+        "session-6",
+        "short",
+        "session/1",
+        "",
+    ];
+    let roots = format!("{}\n{}", at("r"), at("old"));
+    for s in sids {
+        for cwd in [
+            &work,
+            &at("link"),
+            &uni,
+            &at("none"),
+            &"work".to_string(),
+            &String::new(),
+        ] {
+            calls.push(call("transcript_path", &[s, roots.as_str(), cwd.as_str()]));
+        }
+        calls.push(call("transcript_path", &[s, roots.as_str()]));
+        calls.push(call(
+            "transcript_path",
+            &[s, roots.as_str(), "/none", work.as_str()],
+        ));
+        calls.push((
+            "transcript_path",
+            vec![Some(s.into()), None, Some("/none".into())],
+        ));
+    }
+    let paths = [
+        "",
+        "~",
+        "~/x",
+        "~x",
+        "/",
+        "/.",
+        "work",
+        "work/",
+        "none",
+        "none/",
+        "none/x",
+        "link",
+        "link/",
+        "link/..",
+        "link/../none",
+        "./work/../work",
+        "dead",
+        "dead/",
+        "loop",
+        "work/f",
+        "work/f/",
+        "work/f/x",
+        "w\u{e9}",
+        "w\u{e9}/none\u{e9}",
+        "//",
+        "up",
+        "up/f",
+    ];
+    for p in paths {
+        calls.push(call("abs_path", &[p]));
+        calls.push(call("abs_path", &[at(p)]));
+    }
+    for (r, s) in [
+        ("r", None),
+        ("r", Some("session0")),
+        ("old", None),
+        ("none", None),
+    ] {
+        calls.push(("records", vec![Some(at(r).into()), s.map(|s| s.into())]));
+    }
+    let env = [("CLAUDE_CONFIG_DIR", OsString::from(at("cfg\u{e9}")))];
+    let tree = || {
+        for t in ["r", "old", "work", "cfg\u{e9}", "home"] {
+            let _ = std::fs::remove_dir_all(d.0.join(t));
+        }
+        for l in ["link", "dead", "loop", "up"] {
+            let _ = std::fs::remove_file(d.0.join(l));
+        }
+        put(&d.0.join("work/f"), "");
+        put(&d.0.join("w\u{e9}/f"), "");
+        for (l, to) in [
+            ("link", "work"),
+            ("dead", "gone"),
+            ("loop", "loop"),
+            ("up", "link/../work"),
+        ] {
+            std::os::unix::fs::symlink(to, d.0.join(l)).unwrap();
+        }
+        for cfg in ["cfg\u{e9}", "home/.claude"] {
+            let p = d.0.join(cfg).join("projects");
+            put(&p.join(slug(&work, 1)).join("session-1.jsonl"), "");
+            put(&p.join(slug(&uni, 1)).join("session-2.jsonl"), "");
+            put(&p.join(slug(&uni, 2)).join("session-3.jsonl"), "");
+            put(&p.join("-by-record").join("session-4.jsonl"), "");
+            put(&p.join("-by-record").join("session-5.jsonl"), "");
+            std::fs::create_dir_all(p.join(slug(&work, 1)).join("session-6.jsonl")).unwrap();
+        }
+        let rec = |s: &str, cwd: &str| format!("{{\"session_id\":\"{s}\",\"cwd\":{cwd}}}");
+        put(
+            &d.0.join("r/.sessions/by-pid/1-2.live-session0.json"),
+            rec("session-4", "\"/zz\""),
+        );
+        put(
+            &d.0.join("r/.sessions/by-pid/1-3.ended-session0.json"),
+            rec("session-4", "\"/by/record\""),
+        );
+        put(
+            &d.0.join("r/.sessions/by-pid/1-4.live-Session0.json"),
+            rec("session-4", "null"),
+        );
+        put(&d.0.join("r/.sessions/by-pid/1-5.live-session0.json"), "[]");
+        put(
+            &d.0.join("old/.sessions/by-pid/1-2.live-session0.json"),
+            rec("session-5", "\"/by/record\""),
+        );
+        put(
+            &d.0.join("old/.sessions/by-pid/1-6.live-session0.json"),
+            rec("session-5", "\"/by/record\""),
+        );
+    };
+    let n = same(&calls, &env, &d.0, &tree);
+    assert!(
+        some(&n[..sids.len() * 9]) > 20,
+        "{}",
+        some(&n[..sids.len() * 9])
+    );
+    same(&calls, &[], &d.0, &tree);
+}
+
+#[test]
+fn small_readers_match_perl() {
+    let d = Tmp::new("small");
+    let plugin = repo().join("plugin").to_str().unwrap().to_string();
+    let b = d.0.join("b");
+    let mut calls = Vec::new();
+    for id in ["abcdef", "bcdef", "0a.b", "000000", ""] {
+        calls.push(call("find_copy", &[b.to_str().unwrap(), id]));
+    }
+    calls.push(call("find_copy", &["/none", "abcdef"]));
+    for (k, vs) in [
+        (
+            "evidence_total_max_mb",
+            &[
+                "", "5", "10", "10.5", "500", "501", "x", "0x20", " 7 ", "-1", "1e2",
+            ][..],
+        ),
+        ("evidence_quota_mb", &["", "0", "-3", "1.5"]),
+        (
+            "handoff_turn_max_tokens",
+            &["", "0.5", "-0.5", "100000.9", "1e9", "abc"],
+        ),
+        (
+            "max_auto_continues_per_hour",
+            &["0.5", "3.9", "-0.5", "1000"],
+        ),
+        ("idle_handoff_min_tokens", &["1.5", "200000.5"]),
+        ("handoff_reuse_window_min", &["0.5", "61"]),
+    ] {
+        for v in vs {
+            calls.push(call("num_clamped", &[plugin.as_str(), k, v]));
+        }
+    }
+    let cfg = d.0.join("cfg");
+    let cfg = cfg.to_str().unwrap();
+    for p in [
+        "/x/a.jsonl",
+        "/x/.claude/projects/p/a.jsonl",
+        "/x/.claude/projects/a.JSONL",
+        "/x/.claude/projects/a.json",
+        "/x/.claude/project/a.jsonl",
+        "cfg/projects/a.jsonl",
+        "CFG/projects/a.jsonl",
+        "CFG/project/a.jsonl",
+        "CFG/projects/\u{e9}.jsonl",
+        "/x/environ",
+        "/x/ENV.txt",
+        "/x/env.dump/",
+        "/x/env.log",
+        "/x/environ\n",
+        "/x/a.log",
+        "/x/a.OUTPUT",
+        "/x/a.log\n",
+        "/x/a.logs",
+        "/x/log",
+        "/x/\u{e9}.j\u{17f}on",
+        "/x/.claude/projects/\u{e9}.j\u{17f}onl",
+        "hidden.txt",
+        "",
+    ] {
+        calls.push(call("name_gate", &[p.replace("CFG", cfg)]));
+    }
+    let key = |v: &str| format!("pass{}={v}", "word");
+    let texts = [
+        "a\nb".to_string(),
+        format!(
+            "{}\nx\n{}\n{} {}\n",
+            key("hunter2hunter2"),
+            key("abcdefgh1234"),
+            key("zzzzzz9999"),
+            key("yyyyyy8888")
+        ),
+        format!("\u{e9}\n\n{}", key("\u{e9}abcdefgh1234")),
+    ];
+    for t in &texts {
+        calls.push(ctx_call(&d, "scan_lines", &[Some(t.as_bytes())]));
+    }
+    let env = [("CLAUDE_CONFIG_DIR", OsString::from(format!("{cfg}/")))];
+    let n = same(&calls, &env, &d.0, &|| {
+        for f in [
+            "compact/x_c1-ABCDEF.md",
+            "compact/xabcdef.md",
+            "compact/subagents/x-abcdef.md",
+            "compact/subagents/y-abcdef.md",
+            "compact/unattributed/z_bcdef.md",
+            "compact/unattributed/z_0aXb.md",
+        ] {
+            put(&b.join(f), "");
+        }
+        put(&d.0.join("cfg/projects/p/s.jsonl"), "");
+        let _ = std::fs::remove_file(d.0.join("hidden.txt"));
+        std::os::unix::fs::symlink("cfg/projects/p/s.jsonl", d.0.join("hidden.txt")).unwrap();
+    });
+    assert!(some(&n[..6]) == 2, "{:?}", &n[..6]);
+    assert!(
+        n.iter().any(|a| a.contains("[\"n:1\",\"n:3\",\"n:4\"]")),
+        "{:?}",
+        n.last()
+    );
 }
