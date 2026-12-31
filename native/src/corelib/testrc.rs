@@ -35,7 +35,7 @@ pub(super) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, String> {
         "rc" | "preamble" | "emit" | "once" | "bucket" | "pin_of" | "scan" | "redact" | "batch" => {
             Ok(run(a)?)
         }
-        _ => return Ok(None),
+        _ => return super::testbase::call(a),
     }))
 }
 
