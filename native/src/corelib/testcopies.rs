@@ -7,9 +7,12 @@
 use super::ctx::Ctx as Plugin;
 use super::detect::{self, Facts, Grammar};
 use super::ledger::{self, Opts};
+use super::rc::{Init, RunCtx};
+use super::settings::flags_from;
 use super::spec::Spec;
 use super::testcall::{ascii, flag, list, num, obj, string};
-use super::{copy_status, idrange, util};
+use super::{copies_save, copy_status, idrange, util};
+use crate::args::{AVal, Parsed};
 use crate::jsonc::{PStr, Val};
 use crate::testkit::{Ctx, Tv};
 use std::sync::OnceLock;
@@ -51,6 +54,38 @@ fn scan_tv(g: &Grammar, mut s: detect::Scan, c: &Facts) -> Result<Tv, String> {
     ]))
 }
 
+/// copies::attribute of a run on this handoff root and watch folder (arguments: both, the session's id,
+/// the old copy, the agent, the proof). The files are the test's to compare.
+fn attribute(plugin: Plugin, a: &[PStr]) -> Result<Tv, String> {
+    let [root, log, sid, path, agent, proof] = a else {
+        return Err("attribute: 6 arguments".into());
+    };
+    let flag = |k: &str, v: &PStr| (k.to_string(), AVal::Str(v.b.clone()));
+    let flags = Parsed {
+        opt: vec![flag("root", root), flag("log-dir", log)],
+        rest: Vec::new(),
+    };
+    let init = Init {
+        sub: "save-copy",
+        sid: Some(sid.b.clone()),
+        flags: flags_from(&flags),
+        ..Init::default()
+    };
+    let mut rc = RunCtx::init(plugin, init).map_err(|e| format!("{e:?}"))?;
+    let proof = String::from_utf8_lossy(&proof.b).into_owned();
+    let agent = Some(agent).filter(|a| !a.b.is_empty());
+    Ok(
+        match copies_save::attribute(&mut rc, &path.b, agent, &proof) {
+            Ok(r) => obj(vec![
+                ("path", ascii(&String::from_utf8_lossy(&r.path.b))),
+                ("rel", ascii(&String::from_utf8_lossy(&r.rel.b))),
+                ("seq", num(r.seq)),
+            ]),
+            Err(why) => obj(vec![("why", ascii(why))]),
+        },
+    )
+}
+
 /// `__test copy_text` (module text).
 pub fn copy_text(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
     let name = input.get("fn").and_then(Tv::as_str).ok_or("in.fn")?;
@@ -84,6 +119,7 @@ pub fn copy_text(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
                 ("status", ascii(copy_status::copy_status(arg(0)?))),
             ])
         }
+        "attribute" => attribute(Plugin::load(&root), &a)?,
         "ids" => names(&idrange::ids(arg(0)?, 64)),
         "line" => {
             let li = ledger::line_ids(arg(0)?, o);

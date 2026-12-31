@@ -24,7 +24,7 @@ impl Pat {
         Pat { rx, bytes }
     }
 
-    pub fn new(src: &str, flags: &str) -> Pat {
+    fn new(src: &str, flags: &str) -> Pat {
         let p = if src.is_ascii() {
             PStr::ascii(src)
         } else {
@@ -33,7 +33,7 @@ impl Pat {
         Pat::compile(&p, flags, false)
     }
 
-    pub fn aa(src: &str, flags: &str) -> Pat {
+    fn aa(src: &str, flags: &str) -> Pat {
         Pat::compile(&PStr::bytes(src.as_bytes()), flags, true)
     }
 
@@ -120,11 +120,21 @@ pub fn word(s: &PStr, g: &Groups, i: usize) -> Option<String> {
     group(s, g, i).map(|p| String::from_utf8_lossy(&p.b).into_owned())
 }
 
-/// Patterns by name: `NAME = new|aa(flags, source);`.
+/// A pattern with Perl's modifiers.
+pub fn re(flags: &str, src: impl AsRef<str>) -> Pat {
+    Pat::new(src.as_ref(), flags)
+}
+
+/// One that Perl has with `/aa`.
+pub fn aa(flags: &str, src: impl AsRef<str>) -> Pat {
+    Pat::aa(src.as_ref(), flags)
+}
+
+/// Patterns by name: `NAME = re(flags, source);` or `aa(..)`.
 macro_rules! pat {
-    ($($name:ident = $how:ident($flags:literal, $src:expr);)*) => {
+    ($($name:ident = $make:expr;)*) => {
         $(static $name: std::sync::LazyLock<$crate::corelib::idrange::Pat> =
-            std::sync::LazyLock::new(|| $crate::corelib::idrange::Pat::$how(&$src, $flags));)*
+            std::sync::LazyLock::new(|| $make);)*
     };
 }
 pub(super) use pat;
@@ -136,7 +146,7 @@ pub const RANGE: &str = concat!(
 );
 
 pat! {
-    IDS = new("", concat!(
+    IDS = re("", concat!(
         r"\A\s*([UDX])-0*([0-9]+)\s*(?:\.\.|…|–|\s(?:to|through)\s)",
         r"\s*(?:([UDX])-)?0*([0-9]+)\s*\z"
     ));

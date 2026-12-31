@@ -5,7 +5,7 @@
 //! Perl's `\G` loops are here as matches that must start where the last one ended ([`next_at`]).
 
 use super::detect::{joined, lines_of, starts_with};
-use super::idrange::{self, Pat, all, captures, group, part, pat, replaced, word};
+use super::idrange::{self, Pat, all, captures, group, part, pat, re, replaced, word};
 use super::spec::{self, Spec};
 use super::util;
 use crate::jsonc::{self, PStr, Val};
@@ -95,54 +95,54 @@ const IDC: &str = r"(?:\*\*|__)?[\(\[]?[UDX]-[0-9]+[\)\]]?(?:\*\*|__)?";
 const STAMP: &str = r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[ T][0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?(?:\s*(?:Z|[+-][0-9]{2}:?[0-9]{2}))?";
 
 pat! {
-    ID = new("", r"\b([UDX])-0*([0-9]+)\b");
-    LIST_ID = new("", format!(r"{LIST_SEP}*([UDX])-0*([0-9]+)\b"));
-    LIST_ANY = new("", format!(r"{LIST_SEP}*(?:{}|[UDX]-[0-9]+\b)", idrange::RANGE));
-    LEAD = new("", format!(r"\A(?:{LIST_SEP}*(?:{}|[UDX]-[0-9]+\b))+\s*(?:[:.)]|—|–|-)?\s*", idrange::RANGE));
-    RANGE = new("", idrange::RANGE);
-    RANGE_FIRST = new("", format!(r"\A(?:{})", idrange::RANGE));
-    DASH = new("", r"\s(?:—|–|-{1,2})\s");
-    POINTER = new("i", r"\b(?:unchanged|full text in|see (?:the )?handoff)\b");
+    ID = re("", r"\b([UDX])-0*([0-9]+)\b");
+    LIST_ID = re("", format!(r"{LIST_SEP}*([UDX])-0*([0-9]+)\b"));
+    LIST_ANY = re("", format!(r"{LIST_SEP}*(?:{}|[UDX]-[0-9]+\b)", idrange::RANGE));
+    LEAD = re("", format!(r"\A(?:{LIST_SEP}*(?:{}|[UDX]-[0-9]+\b))+\s*(?:[:.)]|—|–|-)?\s*", idrange::RANGE));
+    RANGE = re("", idrange::RANGE);
+    RANGE_FIRST = re("", format!(r"\A(?:{})", idrange::RANGE));
+    DASH = re("", r"\s(?:—|–|-{1,2})\s");
+    POINTER = re("i", r"\b(?:unchanged|full text in|see (?:the )?handoff)\b");
     // norm_line
-    QUOTE_MARKS = new("", format!(
+    QUOTE_MARKS = re("", format!(
         r"\A\s*(?:>\s?)+(?=\s*(?:\[from [0-9a-f]{{8}}\b|\||(?:[-*]|{BULLET})\s|{IDC}))"));
-    FROM = new("", r"\A\s*\[from ([0-9a-f]{8})\b[^\]\n]*\]\s*");
-    STRUCK_ID = new("", r"\A(\s*(?:[-*]\s+)?)~~([UDX]-[0-9]+)~~\s*:?\s*");
-    STRUCK_LINE = new("", r"\A(\s*(?:[-*]\s+)?)~~([UDX]-[0-9]+)\s*:?\s*(.*?)\s*~~\s*\z");
-    TABLE_ROW = new("s", r"\A\s*\|(.*)\z");
-    ID_CELL = new("", r"\A(?:\*\*|__)?([UDX]-[0-9]+)(?:\*\*|__)?\z");
-    NUMBER_CELL = new("", r"\A[0-9]{1,4}[.)]?\z");
-    OTHER_BULLET = new("", format!(r"\A(\s*)(?:{BULLET})\s+(?={IDC})"));
-    TASK_BOX = new("", format!(r"\A(\s*(?:[-*]\s+)?)\[[ xX]\]\s+(?={IDC})"));
-    BRACKETED = new("", r"\A(\s*(?:[-*]\s+)?)[\(\[]([UDX]-[0-9]+)[\)\]]\s*:?\s*");
-    BOLD = new("", r"\A(\s*(?:[-*]\s+)?)(\*\*|__)([UDX]-[0-9]+\b[^*_\n]*?)\2");
+    FROM = re("", r"\A\s*\[from ([0-9a-f]{8})\b[^\]\n]*\]\s*");
+    STRUCK_ID = re("", r"\A(\s*(?:[-*]\s+)?)~~([UDX]-[0-9]+)~~\s*:?\s*");
+    STRUCK_LINE = re("", r"\A(\s*(?:[-*]\s+)?)~~([UDX]-[0-9]+)\s*:?\s*(.*?)\s*~~\s*\z");
+    TABLE_ROW = re("s", r"\A\s*\|(.*)\z");
+    ID_CELL = re("", r"\A(?:\*\*|__)?([UDX]-[0-9]+)(?:\*\*|__)?\z");
+    NUMBER_CELL = re("", r"\A[0-9]{1,4}[.)]?\z");
+    OTHER_BULLET = re("", format!(r"\A(\s*)(?:{BULLET})\s+(?={IDC})"));
+    TASK_BOX = re("", format!(r"\A(\s*(?:[-*]\s+)?)\[[ xX]\]\s+(?={IDC})"));
+    BRACKETED = re("", r"\A(\s*(?:[-*]\s+)?)[\(\[]([UDX]-[0-9]+)[\)\]]\s*:?\s*");
+    BOLD = re("", r"\A(\s*(?:[-*]\s+)?)(\*\*|__)([UDX]-[0-9]+\b[^*_\n]*?)\2");
     // _line_ids
-    TAG_SID = new("", r"\A\[from ([0-9a-f]{8})\b");
-    ITEM_MARK = new("", r"\A\s*(?:[-*]\s+)?");
-    ENTRY = new("", r"\A[UDX]-[0-9]+\b");
-    KEYED = new("", r"\A[UDX]-[0-9]+\s*:");
-    MARKED = new("", r"\bSuperseded:\s*[UDX]-[0-9]+\b");
-    SETTLED = new("", r"\bsettled;\s*full text in\s");
-    LEDGER_FILE = new("", r"\bledger\.md\b");
-    SUPERSEDED = new("", r"\bSuperseded:\s*(.*?)\s+by\s");
+    TAG_SID = re("", r"\A\[from ([0-9a-f]{8})\b");
+    ITEM_MARK = re("", r"\A\s*(?:[-*]\s+)?");
+    ENTRY = re("", r"\A[UDX]-[0-9]+\b");
+    KEYED = re("", r"\A[UDX]-[0-9]+\s*:");
+    MARKED = re("", r"\bSuperseded:\s*[UDX]-[0-9]+\b");
+    SETTLED = re("", r"\bsettled;\s*full text in\s");
+    LEDGER_FILE = re("", r"\bledger\.md\b");
+    SUPERSEDED = re("", r"\bSuperseded:\s*(.*?)\s+by\s");
     // _text and what reads it
-    ENTRY_HEAD = new("", r"\A\s*(?:[-*]\s+)?[UDX]-[0-9]+\b\s*(?::|\.|\)|—|-)?\s*");
-    VERIFIED = new("", format!(r"\s*\[verified\s+{STAMP}[^\]\n]*\]"));
-    CHECKED_IN = new("", format!(r"\s*\(\s*(?:checked|verified)\s+{STAMP}\s*\)"));
-    CHECKED = new("", format!(r"\s*\b(?:checked|verified)\s+{STAMP}"));
-    SPACES = new("", r"\s+");
-    NOT_WORD = new("", r"[^\w./-]+");
-    QUOTED = new("", "\"([^\"]+)\"");
-    CURLY = new("", "“([^”]+)”");
-    IS_APPROVAL = new("i", r"\Aapproval\b");
-    IS_ASK = new("i", r"\Aask\b");
-    IS_OPTION = new("i", r"\A(?:rejected|refuted)\b");
-    IS_DECISION = new("i", r"\bbecause\b");
-    APPROVAL_LINE = new("", r"\A\s*(?:[-*]\s+)?U-[0-9]+:\s*approval\b");
-    ASK_TEXT = new("", r"\Aask\b");
-    HEADING = new("", r"\A(#{1,4})[ \t]+(.*?)\s*\z");
-    HEADING_NUMBER = new("", r"\A\s*[0-9]{1,2}[.)]\s*");
-    HEADING_MARK = new("", r"\A#+\s*");
+    ENTRY_HEAD = re("", r"\A\s*(?:[-*]\s+)?[UDX]-[0-9]+\b\s*(?::|\.|\)|—|-)?\s*");
+    VERIFIED = re("", format!(r"\s*\[verified\s+{STAMP}[^\]\n]*\]"));
+    CHECKED_IN = re("", format!(r"\s*\(\s*(?:checked|verified)\s+{STAMP}\s*\)"));
+    CHECKED = re("", format!(r"\s*\b(?:checked|verified)\s+{STAMP}"));
+    SPACES = re("", r"\s+");
+    NOT_WORD = re("", r"[^\w./-]+");
+    QUOTED = re("", "\"([^\"]+)\"");
+    CURLY = re("", "“([^”]+)”");
+    IS_APPROVAL = re("i", r"\Aapproval\b");
+    IS_ASK = re("i", r"\Aask\b");
+    IS_OPTION = re("i", r"\A(?:rejected|refuted)\b");
+    IS_DECISION = re("i", r"\bbecause\b");
+    APPROVAL_LINE = re("", r"\A\s*(?:[-*]\s+)?U-[0-9]+:\s*approval\b");
+    ASK_TEXT = re("", r"\Aask\b");
+    HEADING = re("", r"\A(#{1,4})[ \t]+(.*?)\s*\z");
+    HEADING_NUMBER = re("", r"\A\s*[0-9]{1,2}[.)]\s*");
+    HEADING_MARK = re("", r"\A#+\s*");
 }
 
 /// Words that name no item.

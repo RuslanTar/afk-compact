@@ -27,7 +27,7 @@ fn hook(event: &str, fields: &str) -> Step {
     Step {
         args: vec!["hook".into(), event.into()],
         stdin: format!("{{\"session_id\":\"{SID}\"{more}{fields}}}").into(),
-        env: Vec::new(),
+        ..Step::default()
     }
 }
 

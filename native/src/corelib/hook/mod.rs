@@ -23,7 +23,7 @@ pub mod stop;
 
 use super::ctx::Ctx;
 use super::rc::{Init, RunCtx};
-use super::{handover, keyset, util, watchcall};
+use super::{handover, keyset, orphans, reconcile, util, watchcall};
 use crate::args;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs::Died;
@@ -79,16 +79,44 @@ pub struct Reconciled {
     pub waited: usize,
 }
 
-/// What Stop and SessionEnd ask of reconcile.rs and orphans.rs.
-pub struct Finish<'a> {
-    /// reconcile::run with this budget in ms; `last`: the session ended.
-    pub reconcile: &'a dyn Fn(&mut RunCtx, &Val, i64, bool) -> Reconciled,
-    /// orphans::pass with this budget, and the watcher's end pass after each session.
-    pub pass: &'a dyn Fn(&mut RunCtx, i64),
+/// The session's reconcile; `last`: the session ended.
+fn reconcile_now(rc: &mut RunCtx, p: &Val, budget_ms: i64, last: bool) -> Reconciled {
+    let at = |k: &str| p.get(k).cloned().unwrap_or(Val::Null);
+    let ask = reconcile::Ask {
+        transcript: at("transcript_path"),
+        cwd: at("cwd"),
+        budget_ms,
+        last,
+        cutoff: reconcile::cutoff(rc),
+    };
+    let n = reconcile::run(rc, &ask);
+    Reconciled {
+        waits: Waits {
+            files: n.waits,
+            busy: n.busy,
+        },
+        waited: n.waited,
+    }
 }
 
-/// $orphans::PASS_MS and $STOP_MIN_LEFT_MS.
-const PASS_MS: i64 = 1000;
+/// The cross-session finish, and the watcher's end pass for each session it finished.
+fn pass_now(rc: &mut RunCtx, budget_ms: i64) {
+    let ask = orphans::Pass {
+        budget_ms,
+        max_sids: orphans::MAX_SIDS,
+        full: false,
+    };
+    let _ = orphans::pass(rc, ask, &mut |rc, n, meta, left| {
+        let waits = Waits {
+            files: n.waits.clone(),
+            busy: n.busy,
+        };
+        let transcript = meta.get("transcript").cloned().unwrap_or(Val::Null);
+        watchcall::finished(rc, waits, transcript, left);
+    });
+}
+
+/// orphans.pm's $STOP_MIN_LEFT_MS.
 const PASS_MIN_LEFT_MS: i64 = 500;
 /// The most one reconcile of a hook takes ($RECONCILE_MS).
 const RECONCILE_MS: i64 = 2000;
@@ -150,8 +178,18 @@ static EVENTS: [Event; 9] = [
         true,
         Some(postcompact::postcompact),
     ),
-    event("SessionStart", "hook.SessionStart", true, None),
-    event("SessionEnd", "hook.SessionEnd", false, None),
+    event(
+        "SessionStart",
+        "hook.SessionStart",
+        true,
+        Some(start::session_start),
+    ),
+    event(
+        "SessionEnd",
+        "hook.SessionEnd",
+        false,
+        Some(end::session_end),
+    ),
     event("Stop", "hook.Stop", false, None),
     event(
         "SubagentStop",

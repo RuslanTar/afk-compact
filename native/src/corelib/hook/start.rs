@@ -2,21 +2,15 @@
 //! block after a compaction is start_compact.rs's.
 
 use super::start_compact::session_compact;
-use super::{Call, Done};
-use crate::corelib::load_records::{Stashed, note_load};
+use super::{Call, Done, pass_now};
+use crate::corelib::load_records::note_load;
+use crate::corelib::orphans::{PASS_MS, stash_files};
 use crate::corelib::rc::{RunCtx, exec_version};
 use crate::corelib::settings_source::load_source;
 use crate::corelib::{cache_start, git, live_records, resumeblock, sidecar_write, sweep, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs::{self, Died};
 use crate::timefmt;
-
-/// What SessionStart asks of orphans.rs: whether a session's folder holds a stash, and the cross-session
-/// finish pass.
-pub struct Orphans<'a> {
-    pub stashed: Stashed<'a>,
-    pub pass: &'a dyn Fn(&mut RunCtx),
-}
 
 const SOURCES: [&str; 5] = ["startup", "resume", "clear", "compact", "fork"];
 
@@ -89,7 +83,7 @@ fn version_hint(rc: &mut RunCtx) {
     let _ = util::write_atomic(&file, &util::join(&[&now.b, b"\n"]), 0o600);
 }
 
-pub fn session_start(c: &mut Call, orphans: &Orphans) -> Result<Done, Died> {
+pub fn session_start(c: &mut Call) -> Result<Done, Died> {
     let sid = c.rc.sid().unwrap_or(b"").to_vec();
     let src = source(&c.payload);
     let is = |l: &[&str]| l.contains(&src.strip_suffix('\n').unwrap_or(&src));
@@ -99,7 +93,9 @@ pub fn session_start(c: &mut Call, orphans: &Orphans) -> Result<Done, Died> {
         let _ = sidecar_write::note_scratchpad(d, p, &src);
     }
     let cwd = util::plain_at(&c.payload, "cwd").map(|c| c.b);
-    let _ = note_load(&mut c.rc, &src, cwd.as_deref(), orphans.stashed);
+    let _ = note_load(&mut c.rc, &src, cwd.as_deref(), &|d| {
+        !stash_files(d).is_empty()
+    });
     let agent = c.payload.get("agent_id").is_some_and(|a| *a != Val::Null);
     if !agent {
         cache_start::on_start(&c.rc.ctx, &sid, c.payload.get("transcript_path"));
@@ -174,17 +170,7 @@ pub fn session_start(c: &mut Call, orphans: &Orphans) -> Result<Done, Died> {
     ];
     rc.emit("session", row);
     if is(&["startup", "resume", "clear"]) {
-        (orphans.pass)(rc);
+        pass_now(rc, PASS_MS);
     }
     Ok(Done::default())
-}
-
-/// The event without orphans.rs, whose functions are not here yet: no session has a stash, and no
-/// cross-session pass runs. For a comparison run only (hook/mod.rs keeps the event with Perl).
-pub fn without_orphans(c: &mut Call) -> Result<Done, Died> {
-    let orphans = Orphans {
-        stashed: &|_| false,
-        pass: &|_| {},
-    };
-    session_start(c, &orphans)
 }

@@ -1,6 +1,5 @@
 //! SessionStart against its Perl twin (plugin/helper/cmd/hook.pl on_SessionStart, session_compact): whole
-//! calls through both helpers over the same files (common/twin.rs). Ignored while the event is Perl's: it
-//! waits for orphans.rs (hook/start.rs `without_orphans`).
+//! calls through both helpers over the same files (common/twin.rs).
 #![cfg(unix)]
 
 mod common;
@@ -22,7 +21,7 @@ fn start(source: &str, more: &str) -> Step {
     let mut s = Step {
         args: vec!["hook".into(), "SessionStart".into()],
         stdin: format!("{{\"session_id\":\"{SID}\",\"source\":{source}{more}}}").into(),
-        env: Vec::new(),
+        ..Step::default()
     };
     s.env
         .push(("STORE_TEST_MACHINE_ID", "TESTMACHINE01".into()));
@@ -65,7 +64,6 @@ fn own_key() -> String {
 }
 
 #[test]
-#[ignore = "SessionStart is Perl's until orphans.rs is in"]
 fn starts() {
     let w = world("startev");
     let c = Case::new;
@@ -190,7 +188,6 @@ fn starts() {
 
 /// The folder of load records: kept, pruned, moved aside and drained.
 #[test]
-#[ignore = "SessionStart is Perl's until orphans.rs is in"]
 fn load_records() {
     let w = world("startload");
     let now = NOW_S as i64;
@@ -278,7 +275,6 @@ fn rec(c: Case, nonce: &str, s_ago: f64, more: &str) -> Case {
 const CLASSIC_REC: &str = "\"agent_id\":null,\"channel\":\"classic\",\"trigger\":\"auto\",\"resume_pref\":\"sessionstart\",\"midturn\":false,\"tags\":[]";
 
 #[test]
-#[ignore = "SessionStart is Perl's until orphans.rs is in"]
 fn after_a_compaction() {
     let w = world("startcomp");
     let c = Case::new;
@@ -457,4 +453,158 @@ fn after_a_compaction() {
     let of = |n: &str| all.iter().position(|c| c.name == n).unwrap();
     assert!(said(&ran[of("native")]).contains("more"));
     assert!(ran[of("classic")][1].0.1.is_empty());
+}
+
+/// A step Perl makes on both sides, for the next one.
+fn by_perl(event: &str, fields: &str) -> Step {
+    let mut s = start("\"x\"", "");
+    s.args = vec!["hook".into(), event.into()];
+    s.stdin = format!("{{\"session_id\":\"{SID}\"{fields}}}").into();
+    s.perl = true;
+    s
+}
+
+fn compacted(w: &World, nonce: &str, sid: &str) -> Step {
+    let text = format!(
+        "\u{27ea}afk-compact v1 n={nonce} s=main\u{27eb}\\n# X\\n## Resume here\\nStatus: in-progress\\n## User constraints\\nnone\\n\
+         ## Next steps\\n1. Go \u{b7} todo\\n\u{27ea}/afk-compact n={nonce}\u{27eb}\\n"
+    );
+    let mut s = by_perl("PostCompact", "");
+    s.stdin = format!(
+        "{{\"session_id\":\"{sid}\",\"trigger\":\"auto\",\"cwd\":\"{}\",\"transcript_path\":\"{}\",\"compact_summary\":\"{text}\"}}",
+        w.at("x"),
+        w.at("x/p/s.jsonl")
+    )
+    .into();
+    s
+}
+
+fn boundary(s_ago: f64) -> Vec<u8> {
+    format!(
+        "{{\"type\":\"system\",\"subtype\":\"compact_boundary\",\"uuid\":\"u1\",\"isSidechain\":false,\"timestamp\":\"{}\",\
+         \"compactMetadata\":{{\"trigger\":\"auto\",\"preTokens\":1000,\"postTokens\":90}}}}\n",
+        ago(s_ago)
+    )
+    .into()
+}
+
+#[test]
+fn ends() {
+    let w = world("endev");
+    let end = |more: &str| {
+        let t = w.at("x/p/s.jsonl");
+        let mut s = by_perl(
+            "SessionEnd",
+            &format!(
+                ",\"cwd\":\"{}\",\"transcript_path\":\"{t}\"{more}",
+                w.at("x")
+            ),
+        );
+        s.perl = false;
+        s
+    };
+    let c = |n: &str| Case::new(n).file("x/p/s.jsonl", "{\"type\":\"user\"}\n");
+    let mut all = Vec::new();
+    for r in [
+        "\"clear\"",
+        "\"resume\"",
+        "\"logout\"",
+        "\"prompt_input_exit\"",
+        "\"other\"",
+        "\"x\"",
+        "null",
+        "7",
+        "\"clear\\n\"",
+    ] {
+        let first = start("\"startup\"", "");
+        let own = end(&format!(",\"reason\":{r}"));
+        all.push(c(r).step(own.clone()).step(own.clone()));
+        all.push(
+            c(&format!("{r} after a start"))
+                .step(Step {
+                    perl: true,
+                    ..first
+                })
+                .step(own),
+        );
+    }
+    // a summary whose scope waits for its boundary row, which has landed by now, or has not
+    let mut landed = end("");
+    landed.more.push(("x/p/s.jsonl".into(), boundary(-0.0)));
+    let classic = |n: &str| rec(c(n), N1, 5.0, CLASSIC_REC);
+    all.push(
+        classic("deferred, a boundary")
+            .step(compacted(&w, N1, SID))
+            .step(landed.clone()),
+    );
+    all.push(
+        classic("deferred, no boundary")
+            .step(compacted(&w, N1, SID))
+            .step(end("")),
+    );
+    let off = env(landed.clone(), "CLAUDE_PLUGIN_OPTION_WATCHER", "off");
+    all.push(
+        classic("deferred, watcher off")
+            .step(compacted(&w, N1, SID))
+            .step(off),
+    );
+    // a start so slow that nothing is left for the reconcile
+    let slow = env(landed, "STORE_TEST_HOOK_START_AGO_MS", "4100");
+    all.push(
+        classic("a slow start")
+            .step(compacted(&w, N1, SID))
+            .step(slow),
+    );
+    let s = env(
+        end(""),
+        "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT",
+        &w.at("x/.planning/r"),
+    );
+    all.push(c("in planning").dir("x/.planning").step(s));
+    all.push(c("relative").step(env(end(""), "CLAUDE_PLUGIN_OPTION_LOG_DIR", "relative/dir")));
+    // another session that ended with a stash: this end and a new start finish it
+    const B: &str = "22222222-1111-4222-8333-444455556666";
+    let other = |n: &str| {
+        let body = format!(
+            "{{\"v\":1,\"nonce\":\"{N1}\",\"session_id\":\"{B}\",\"cc_version\":\"2.1.300\",\"pid\":7,\"ts\":\"{}\",{CLASSIC_REC}}}\n",
+            ago(5.0)
+        );
+        let f = "home/.local/state/afk-compact/handoffs/.sessions/by-pid/999999-1792400000";
+        let live = format!(
+            "{{\"session_id\":\"{B}\",\"reason\":\"logout\",\"ts\":\"{}\"}}",
+            ago(1.0)
+        );
+        c(n).file(&format!("{WAITS}/{B}/dispatch/{N1}.json"), body)
+            .file(&format!("{f}.live-22222222.json"), &live)
+            .file(&format!("{f}.ended-22222222.json"), &live)
+            .step(compacted(&w, N1, B))
+    };
+    all.push(other("another's, an end").step(end("")));
+    all.push(other("another's, a start").step(start("\"startup\"", "")));
+    let all: Vec<Case> = all
+        .into_iter()
+        .map(|c| {
+            if c.name.starts_with("another") {
+                c
+            } else {
+                scanned(c)
+            }
+        })
+        .collect();
+    let ran = w.same(&all);
+    let of = |n: &str| &ran[all.iter().position(|c| c.name == n).unwrap()];
+    let saved = |n: &str| {
+        let l = &of(n).last().unwrap().1;
+        l.iter()
+            .filter(|f| f.0.to_str().unwrap().contains("/compact/") && f.2.is_some())
+            .count()
+    };
+    assert_eq!(
+        (saved("deferred, a boundary"), saved("a slow start")),
+        (1, 0)
+    );
+    assert_eq!(
+        (saved("another's, an end"), saved("another's, a start")),
+        (1, 1)
+    );
 }

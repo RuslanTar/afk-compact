@@ -35,6 +35,10 @@ pub struct Step {
     pub args: Vec<String>,
     pub stdin: Vec<u8>,
     pub env: Vec<(&'static str, OsString)>,
+    /// Put at the end of these files (made when missing) before the call.
+    pub more: Vec<(String, Vec<u8>)>,
+    /// Perl makes this call on both sides: it lays the files for the next one.
+    pub perl: bool,
 }
 
 /// Files made first, then calls.
@@ -196,17 +200,49 @@ fn replace(data: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The time a row (`sweep`, `measure`) says its work took, on the machine's own clock, as 0.
-fn no_time(data: &mut Vec<u8>) {
-    const KEY: &[u8] = b",\"ms\":";
+/// The keys of the rows that hold a time on the machine's own clock (`sweep`, `measure`, `stop_timing`).
+const TIMES: [&[u8]; 7] = [
+    b"\"ms\":",
+    b"\"start_ms\":",
+    b"\"reconcile_ms\":",
+    b"\"reconcile_budget_ms\":",
+    b"\"gsd_ms\":",
+    b"\"watch_ms\":",
+    b"\"watch_window_ms\":",
+];
+
+/// `data` with each of those times as 0.
+fn no_ms(data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(data.len());
     let mut i = 0;
-    while let Some(k) = data[i..].windows(KEY.len()).position(|w| w == KEY) {
-        i += k + KEY.len();
-        let n = data[i..].iter().take_while(|c| c.is_ascii_digit()).count();
-        if n > 0 {
-            data.splice(i..i + n, *b"0");
+    while i < data.len() {
+        if let Some(key) = TIMES.iter().find(|k| data[i..].starts_with(k)) {
+            let rest = &data[i + key.len()..];
+            let n = rest.iter().take_while(|c| c.is_ascii_digit()).count();
+            if n > 0 {
+                out.extend(*key);
+                out.push(b'0');
+                i += key.len() + n;
+                continue;
+            }
         }
+        out.push(data[i]);
+        i += 1;
     }
+    out
+}
+
+/// reconcile.json with its place in the classic stream counted in the text `no_ms` leaves.
+fn off_without_ms(state: &[u8], raw: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(state);
+    let cut = text.split_once("\"classic\":{").and_then(|(a, rest)| {
+        let (b, rest) = rest.split_once("\"off\":")?;
+        let n = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let off: usize = rest[..n].parse().ok()?;
+        let off = no_ms(raw.get(..off)?).len();
+        Some(format!("{a}\"classic\":{{{b}\"off\":{off}{}", &rest[n..]))
+    });
+    cut.map_or_else(|| state.to_vec(), String::into_bytes)
 }
 
 impl World {
@@ -232,6 +268,14 @@ impl World {
     }
 
     fn call(&self, who: Who, s: &Step) -> Answer {
+        for (p, data) in &s.more {
+            let p = self.dir.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            let mut o = std::fs::OpenOptions::new();
+            let mut f = o.create(true).append(true).open(p).unwrap();
+            f.write_all(data).unwrap();
+        }
+        let who = if s.perl { Who::Perl } else { who };
         let mut c = match who {
             Who::Native => Command::new(env!("CARGO_BIN_EXE_store")),
             Who::Perl => {
@@ -273,9 +317,23 @@ impl World {
         for d in ["home", "w", "x"] {
             left(&self.dir, &self.dir.join(d), &mut files, &mut ids);
         }
-        for (_, _, data) in &mut files {
-            if let Some(d) = data {
-                no_time(d);
+        // the classic streams as they are, by path
+        let is = |p: &Path, end: &str| p.to_str().is_some_and(|p| p.ends_with(end));
+        let raw: Vec<(PathBuf, Vec<u8>)> = files
+            .iter()
+            .filter(|(p, _, _)| is(p, ".classic.jsonl"))
+            .filter_map(|(p, _, d)| Some((p.clone(), d.clone()?)))
+            .collect();
+        for (p, _, data) in &mut files {
+            if let Some(d) = data.as_mut().filter(|_| is(p, ".jsonl")) {
+                *d = no_ms(d);
+            }
+            let stream = p.parent().map(|d| d.with_extension("classic.jsonl"));
+            let stream = raw.iter().find(|(r, _)| Some(r) == stream.as_ref());
+            if let (Some(d), Some((_, raw)), true) =
+                (data.as_mut(), stream, is(p, "/reconcile.json"))
+            {
+                *d = off_without_ms(d, raw);
             }
             if let Some(d) = data
                 .as_mut()

@@ -6,7 +6,7 @@
 //! Perl. Perl's `/aa` patterns are `aa` ones, so a class with a character outside ASCII is written
 //! as branches.
 
-use super::idrange::{Pat, group, part, pat, word};
+use super::idrange::{Pat, aa, group, part, pat, re, word};
 use super::ledger::unquoted;
 use super::util;
 use crate::jsonc::PStr;
@@ -62,7 +62,7 @@ const APPROVAL: &str = concat!(
 
 pat! {
     // `·`, `•`, a dash, a colon or a bracket, then `todo` or `done` that ends its words
-    MARK = new("mi", r"(·|•|—|–|:|\(|\s--?)\s*(todo|done)(?=\s*$|\s*[;,.()]|\s+\d+\.\s)");
+    MARK = re("mi", r"(·|•|—|–|:|\(|\s--?)\s*(todo|done)(?=\s*$|\s*[;,.()]|\s+\d+\.\s)");
     WAITS = aa("", waits_src());
     GATED = aa("i", r"\b(?:gated|ask user)\b");
     HELD = aa("i", concat!(
@@ -93,23 +93,23 @@ pat! {
     USED = aa("i", r"^used");
     STEPS = aa("i", r"\b(?:steps?|items?) (\d{1,4}(?!\d)(?: ?(?:,|and|or|&|/|-|–|to) ?\d{1,4}(?!\d))*)");
     STEP_RANGE = aa("i", r"(\d+)(?: ?(?:-|–|to) ?(\d+))?");
-    ITEM_NUMBER = new("", r"^([0-9]{1,4})\.");
-    STEM_WORD = new("", r"[a-z0-9][a-z0-9_./-]*[a-z0-9]");
+    ITEM_NUMBER = re("", r"^([0-9]{1,4})\.");
+    STEM_WORD = re("", r"[a-z0-9][a-z0-9_./-]*[a-z0-9]");
     ASKS_USER = aa("i", r"^(?:gated:? )?ask (?:the )?user:? ");
     WHEN = aa("i", r"\b(?:after|once|when|before|until)\b.*\z");
     WAIT_WORDS = aa("i", r"\b(?:wait|block|ask|need|approv|user|owner|answer|decision|choice|pending|gate)");
-    ITEM = new("", r"\A([0-9]{1,4})\.\s");
-    NEXT_ITEM = new("", r"\s(\d+)\.\s");
+    ITEM = re("", r"\A([0-9]{1,4})\.\s");
+    NEXT_ITEM = re("", r"\s(\d+)\.\s");
     WAITS_END = aa("", format!(r"{}{JS_SPACE}*[;,.)]?{JS_SPACE}*\z", waits_src()));
-    STATUS = new("m", r"^\s*Status:\s*([a-z][a-z-]*)");
-    STEP_1 = new("m", r"^\s*Step 1:[ \t]*(.*)$");
-    STEP_NONE = new("i", r"\A`?none\b");
-    STEP_PROPOSED = new("", r"\|\s*proposed\s*\z");
-    GATE = new("m", r"^\s*Gate:[ \t]*([^·\n]*)");
-    BLOCKED_NOTE = new("m", r"^\s*Status:\s*hard-blocked\b([^·\n]*)");
-    FOR_QUOTE = new("", "\\s+—\\s+for\\s+\".*\\z");
-    UNSTABLE = new("m", r"(?:^|· )Acuity: unstable\b|checkpoint: MID-STEP\b");
-    SEE_HANDOFF = new("i", r"\bsee handoff\b");
+    STATUS = re("m", r"^\s*Status:\s*([a-z][a-z-]*)");
+    STEP_1 = re("m", r"^\s*Step 1:[ \t]*(.*)$");
+    STEP_NONE = re("i", r"\A`?none\b");
+    STEP_PROPOSED = re("", r"\|\s*proposed\s*\z");
+    GATE = re("m", r"^\s*Gate:[ \t]*([^·\n]*)");
+    BLOCKED_NOTE = re("m", r"^\s*Status:\s*hard-blocked\b([^·\n]*)");
+    FOR_QUOTE = re("", "\\s+—\\s+for\\s+\".*\\z");
+    UNSTABLE = re("m", r"(?:^|· )Acuity: unstable\b|checkpoint: MID-STEP\b");
+    SEE_HANDOFF = re("i", r"\bsee handoff\b");
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

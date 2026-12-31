@@ -5,10 +5,11 @@
 //! not here: [`stop`] ends where they start, and [`timing_row`] is written after them.
 
 use super::{
-    Call, Finish, PASS_MIN_LEFT_MS, PASS_MS, RECONCILE_MS, Reconciled, seam_digits, small,
+    Call, PASS_MIN_LEFT_MS, RECONCILE_MS, Reconciled, pass_now, reconcile_now, seam_digits, small,
 };
 use crate::corelib::gsd::scan::{CACHE_V, Status, scan};
 use crate::corelib::gsd::{driver_names, state};
+use crate::corelib::orphans::PASS_MS;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::{job_stop, jobrec, resumeblock, sidecar_write, turn_mode, util};
 use crate::jsonc::{self, Num, Val};
@@ -113,7 +114,7 @@ fn warm_gsd(rc: &RunCtx, d: &[u8], p: &Val, budget: i64) -> Option<&'static str>
 }
 
 /// hook.pl on_Stop.
-pub fn stop(c: &mut Call, finish: &Finish) -> Took {
+pub fn stop(c: &mut Call) -> Took {
     let mut took = Took::default();
     let (rc, p, start) = (&mut c.rc, &c.payload, c.start);
     let Some(d) = rc.sid_dir() else { return took };
@@ -129,7 +130,7 @@ pub fn stop(c: &mut Call, finish: &Finish) -> Took {
         util::trace(&format!("stop-reconcile-budget {given}"));
     }
     let t0 = clock_ms();
-    took.did = (finish.reconcile)(rc, p, given, false);
+    took.did = reconcile_now(rc, p, given, false);
     let ms = clock_ms() - t0;
     took.reconcile = Some((ms, given));
     if (given < RECONCILE_MS && ms >= given) || took.did.waited > 0 {
@@ -137,7 +138,7 @@ pub fn stop(c: &mut Call, finish: &Finish) -> Took {
     }
     let rest = given - (clock_ms() - t0);
     if rest >= PASS_MIN_LEFT_MS {
-        (finish.pass)(rc, rest.min(PASS_MS));
+        pass_now(rc, rest.min(PASS_MS));
     }
     job_stop::on_stop(rc, &d);
     let (given, t0) = (left(start, GSD_MS, WATCH_MIN_MS), clock_ms());

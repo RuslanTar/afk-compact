@@ -19,7 +19,7 @@ fn raw(words: &[&str], stdin: impl Into<Vec<u8>>) -> Step {
     Step {
         args,
         stdin: stdin.into(),
-        env: Vec::new(),
+        ..Step::default()
     }
 }
 
@@ -60,6 +60,8 @@ fn ported(event: &str) -> bool {
         event,
         "PreCompact"
             | "PostCompact"
+            | "SessionStart"
+            | "SessionEnd"
             | "SubagentStop"
             | "StopFailure"
             | "PermissionDenied"
@@ -100,7 +102,7 @@ fn payloads_that_are_none() {
     let rows = ran
         .iter()
         .filter(|r| text(&r[0].1, CLASSIC).contains("\"payload\""));
-    assert_eq!(rows.count(), 78);
+    assert_eq!(rows.count(), 104);
 }
 
 /// A call that is Perl's is the Perl call: the payload, which is read after that, reaches it.
@@ -108,7 +110,6 @@ fn payloads_that_are_none() {
 fn calls_handed_to_perl() {
     let w = World::new("hookhand");
     let on = |s: Step| env(s, "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES", "true");
-    let start = hook(&["SessionStart"], "\"source\":\"startup\",\"cwd\":\"/\"");
     let deny = denied("\"tool_name\":\"X\",\"reason\":\"a CAF b\"");
     let deny = env(
         deny,
@@ -117,8 +118,7 @@ fn calls_handed_to_perl() {
     );
     let page = hook(&["SessionStart", "--page", "1"], "\"source\":\"resume\"");
     let steps = [
-        ("start", start),
-        ("end", hook(&["SessionEnd"], "\"reason\":\"logout\"")),
+        ("stop", hook(&["Stop"], "\"cwd\":\"/\"")),
         ("prompt", on(hook(&["UserPromptSubmit"], ""))),
         ("page", on(page)),
         ("patterns", deny),
@@ -129,8 +129,8 @@ fn calls_handed_to_perl() {
     };
     let all: Vec<Case> = steps.iter().map(|(_, s)| case(s)).collect();
     let ran = w.same(&all);
-    assert!(text(&ran[0][0].1, CLASSIC).contains("\"phase\":\"start\""));
-    assert!(text(&ran[4][0].1, CLASSIC).contains("\"guard_class\":\"routing\""));
+    assert!(text(&ran[0][0].1, CLASSIC).contains("\"ev\":\"stop_timing\""));
+    assert!(text(&ran[3][0].1, CLASSIC).contains("\"guard_class\":\"routing\""));
     // where Perl cannot be started (the harness refuses it): nothing at all, exit 0
     for (name, s) in &steps {
         let c = Case::new(name).step(s.clone());

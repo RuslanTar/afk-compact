@@ -2,7 +2,8 @@
 //! session's final reconcile, the cross-session finish and the watcher's end pass, all inside the 5 s
 //! timeout, counted from the helper's start.
 
-use super::{Call, Done, Finish, PASS_MS, RECONCILE_MS};
+use super::{Call, Done, RECONCILE_MS, pass_now, reconcile_now};
+use crate::corelib::orphans::PASS_MS;
 use crate::corelib::watchcall::END_WATCH_MS;
 use crate::corelib::{cache_start, live_records, util};
 use crate::jsonc::{self, Num, PStr, Val};
@@ -23,7 +24,7 @@ fn reason(p: &Val) -> String {
     said.filter(known).unwrap_or_else(|| "other".into())
 }
 
-pub fn session_end(c: &mut Call, finish: &Finish) -> Result<Done, Died> {
+pub fn session_end(c: &mut Call) -> Result<Done, Died> {
     let rc = &mut c.rc;
     let sid = rc.sid().unwrap_or(b"").to_vec();
     let reason = reason(&c.payload);
@@ -45,8 +46,8 @@ pub fn session_end(c: &mut Call, finish: &Finish) -> Result<Done, Died> {
     rc.emit("session", row);
     let spent = clock_ms() - c.start;
     let left = END_BY_MS - END_WATCH_MS - PASS_MS - spent;
-    let did = (finish.reconcile)(rc, &c.payload, left.clamp(0, RECONCILE_MS), true);
-    (finish.pass)(rc, PASS_MS);
+    let did = reconcile_now(rc, &c.payload, left.clamp(0, RECONCILE_MS), true);
+    pass_now(rc, PASS_MS);
     if !util::is(&rc.settings.text("watcher"), "off") {
         let left = (END_BY_MS - (clock_ms() - c.start)).clamp(100, END_WATCH_MS);
         let left = Duration::from_millis(left as u64);

@@ -5,8 +5,7 @@
 
 mod common;
 
-use common::twin;
-use common::twin::{Case, NOW_S, Ran, SID, Step, Who, World, all_same, text};
+use common::twin::{self, Case, NOW_S, Ran, SID, Step, Who, World, all_same, text};
 
 /// Stands in the stage for a command: one JSON line in, the call, no line out.
 const DRIVER: &str = r#"use strict; use warnings;
