@@ -57,6 +57,7 @@ my %P = (
     now => sub { num(skills::util::now()) },
     sha256_hex => sub { enc(skills::util::sha256_hex($T->($_[0]))) },
     json_decode => sub { my @v = eval { (skills::util::json_decode($_[0])) }; $@ eq '' ? json($v[0]) : undef },
+    json_text => sub { my $v = eval { skills::util::json_decode($_[0]) }; ref $v eq 'HASH' ? enc($v->{a}) : undef },
     read_text => sub { enc(skills::util::read_text($T->($_[0]), $_[1])) },
     list_dir => sub { [map { enc($_) } skills::util::list_dir($T->($_[0]))] },
     mkdir_p => sub { my @a = @_; wrote(sub { skills::util::mkdir_p($T->($a[0])) }) },
@@ -541,10 +542,36 @@ fn texts_and_times() {
         "{a}",
         "[1",
         "1 2",
-        "\"\\ud83d\\ude00\"",
+        "\"\u{5c}ud83d\u{5c}ude00\"",
         "[-0.5,1e3,\"1\"]",
     ];
     calls.extend(json.iter().map(|j| call("json_decode", &[j])));
+    // a string's kind, bytes or characters, decides what it is beside another one. Not here: an escape
+    // below U+0100 in a file that is no UTF-8, a character in Perl and a byte in this helper
+    for v in [
+        "x",
+        "\\u00e9",
+        "\u{e9}",
+        "\\u00e9\u{e9}",
+        "\\u0041",
+        "\\u20ac",
+        "\u{20ac}\\u00e9",
+        "\u{5c}ud83d\u{5c}ude00",
+        "\\u007f",
+        "\\u0080",
+    ] {
+        calls.push(call("json_text", &[format!("{{\"a\":\"{v}\"}}")]));
+        calls.push(call(
+            "json_text",
+            &[format!("{{\"a\":\"{v}\",\"b\":\"\u{4e2d}\"}}")],
+        ));
+    }
+    let raw = [
+        &b"{\"a\":\"\xe9\"}"[..],
+        b"{\"a\":\"\xe9 \\u20ac\"}",
+        b"{\"a\":\"x\",\"b\":\"\xff\"}",
+    ];
+    calls.extend(raw.iter().map(|r| call("json_text", &[r])));
     for s in [
         "",
         "0b5e7a10",
