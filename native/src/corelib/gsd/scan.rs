@@ -16,7 +16,7 @@ const ROW_MAX: usize = 4 * 1024 * 1024;
 const WS_KEEP: usize = 8;
 const ROOTS_KEEP: usize = 8;
 const LOOPS_KEEP: usize = 32;
-const CACHE_V: i64 = 18;
+pub(in crate::corelib) const CACHE_V: i64 = 18;
 const CACHE_MAX: usize = 256 * 1024;
 
 /// The state of one scan (Perl's `$st`), and what the patterns of this plugin's own notes need.

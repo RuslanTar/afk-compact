@@ -28,6 +28,7 @@ use crate::args;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs::Died;
 use crate::timefmt::clock_ms;
+use crate::watch::ctx::Waits;
 use crate::watch::hook::Compaction;
 use crate::watch::{self, spec};
 use std::ffi::OsString;
@@ -69,6 +70,28 @@ pub struct Call {
     pub start: i64,
     pub t0: i64,
 }
+
+/// What a session's reconcile left (reconcile.rs `Counts`): the stashes that wait for a later one, whether
+/// it could not take its lock, and how many proven saves wait for want of time.
+#[derive(Default)]
+pub struct Reconciled {
+    pub waits: Waits,
+    pub waited: usize,
+}
+
+/// What Stop and SessionEnd ask of reconcile.rs and orphans.rs.
+pub struct Finish<'a> {
+    /// reconcile::run with this budget in ms; `last`: the session ended.
+    pub reconcile: &'a dyn Fn(&mut RunCtx, &Val, i64, bool) -> Reconciled,
+    /// orphans::pass with this budget, and the watcher's end pass after each session.
+    pub pass: &'a dyn Fn(&mut RunCtx, i64),
+}
+
+/// $orphans::PASS_MS and $STOP_MIN_LEFT_MS.
+const PASS_MS: i64 = 1000;
+const PASS_MIN_LEFT_MS: i64 = 500;
+/// The most one reconcile of a hook takes ($RECONCILE_MS).
+const RECONCILE_MS: i64 = 2000;
 
 /// What an event's handler answers: the text to print, and what the watcher's hook is given beside the
 /// payload (watch/hook.rs), null when the event failed.
