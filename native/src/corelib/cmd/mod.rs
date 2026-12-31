@@ -82,12 +82,15 @@ fn no_watch(rc: &RunCtx) -> i32 {
 /// The subcommands with a native `RUN`, sorted: the calls that run.pl's mixed mode sends to this
 /// helper. tools/lib/test_native_check.py holds this list to tests/helper/run.pl's @NATIVE_SLICE.
 pub const PORTED: &[&str] = &[
+    "auto",
+    "cache",
     "checkpoint",
     "claim",
     "dispatch",
     "handoff",
     "handoff-state",
     "handoff-turn",
+    "hook",
     "ident",
     "log",
     "measure",
@@ -97,7 +100,10 @@ pub const PORTED: &[&str] = &[
     "prune",
     "queue",
     "queue-add",
+    "reconcile",
     "restart",
+    "save-copy",
+    "settings",
     "smoke",
     "sweep",
     "usage",

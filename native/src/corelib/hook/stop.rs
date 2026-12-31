@@ -1,8 +1,7 @@
 //! hook/stop: Stop (plugin/helper/cmd/hook.pl on_Stop, _warm_gsd, _stop_budget, _stop_left, _stop_row), with
 //! `rulings_pages` off, where the pages' and the rulings' health parts do nothing. One budget for the whole
 //! process, counted from the helper's start on the real clock: the turn's records first, then reconcile, the
-//! cross-session finish, the GSD scan cache, and the watcher with what is left. The watcher's Stop rules are
-//! not here: until they are, hook/mod.rs keeps a Stop with Perl unless `watcher` is off.
+//! cross-session finish, the GSD scan cache, and the watcher (watch/stop.rs) with what is left.
 
 use super::{
     Call, Done, PASS_MIN_LEFT_MS, RECONCILE_MS, Reconciled, pass_now, reconcile_now, seam_digits,
@@ -13,9 +12,12 @@ use crate::corelib::gsd::{driver_names, state};
 use crate::corelib::orphans::PASS_MS;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::{job_stop, jobrec, resumeblock, sidecar_write, turn_mode, util};
-use crate::jsonc::{self, Num, Val};
+use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs::{self, Died};
 use crate::timefmt::{self, clock_ms};
+use crate::watch;
+use crate::watch::ctx::Waits;
+use crate::watch::deliver::Reader;
 
 const BUDGET_MS: i64 = 3500;
 /// For the rows and the exit.
@@ -116,13 +118,37 @@ fn warm_gsd(rc: &RunCtx, d: &[u8], p: &Val, budget: i64) -> Option<&'static str>
 
 /// Stop's part of hook.pl `run`: core's work, the watcher's, the `stop_timing` row.
 pub fn on_stop(c: &mut Call) -> Result<Done, Died> {
-    let took = stop(c);
+    let mut took = stop(c);
     let window = window(c);
     util::trace(&format!("stop-watch-window {window}"));
     let t0 = clock_ms();
-    // the watcher's rules (watch.pm on_stop) go here, with `took.did.waits` and `window`
+    let out = watched(c, std::mem::take(&mut took.did.waits), window);
     timing_row(c, &took, (t0, window));
-    Ok(Done::default())
+    Ok(Done {
+        out,
+        ..Done::default()
+    })
+}
+
+/// The watcher's rules, and the line of a delivery to print: none when a script reads the reply.
+fn watched(c: &mut Call, waits: Waits, window: i64) -> Option<PStr> {
+    if util::is(&c.rc.settings.text("watcher"), "off") {
+        return None;
+    }
+    let script = resumeblock::script_reader(&c.rc);
+    let given = watch::stop::Given {
+        waits,
+        // away: only the pages' health part says so
+        reader: Reader {
+            script,
+            ..Reader::default()
+        },
+        left: Some(window as f64 / 1000.0),
+    };
+    // nothing after it reads the payload
+    let payload = std::mem::replace(&mut c.payload, Val::Null);
+    let line = watch::stop::on_stop(&mut c.rc, payload, given)?;
+    (!script && line.starts_with(b"{")).then(|| PStr::bytes(&line))
 }
 
 /// hook.pl on_Stop.

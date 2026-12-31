@@ -635,24 +635,32 @@ fn ends() {
     );
 }
 
-/// Stop with the watcher off, all that is native of it.
 #[test]
-fn stops() {
-    let w = world("stopev");
-    let t = w.at("x/p/s.jsonl");
-    let stop = |more: &str| {
-        let mut s = by_perl(
-            "Stop",
-            &format!(
-                ",\"cwd\":\"{}\",\"transcript_path\":\"{t}\"{more}",
-                w.at("x")
-            ),
-        );
-        s.perl = false;
-        // room for every phase on a busy host
-        let s = env(s, "STORE_TEST_STOP_BUDGET_MS", "60000");
-        env(s, "CLAUDE_PLUGIN_OPTION_WATCHER", "off")
-    };
+fn stops_with_the_watcher_off() {
+    stops("stopoff", "off");
+}
+
+/// The default setting: the watcher's sweep and rules, and the `stop_timing` row at the end.
+#[test]
+fn stops_with_the_watcher_on() {
+    stops("stopon", "shadow");
+}
+
+/// A Stop with room for every phase on a busy host.
+fn stop(w: &World, more: &str) -> Step {
+    let (x, t) = (w.at("x"), w.at("x/p/s.jsonl"));
+    let mut s = by_perl(
+        "Stop",
+        &format!(",\"cwd\":\"{x}\",\"transcript_path\":\"{t}\"{more}"),
+    );
+    s.perl = false;
+    let s = env(s, "STORE_TEST_STOP_BUDGET_MS", "60000");
+    env(s, "STORE_TEST_WATCH_MIN_MS", "60000")
+}
+
+fn stops(tag: &str, watcher: &str) {
+    let w = world(tag);
+    let stop = |more: &str| env(stop(&w, more), "CLAUDE_PLUGIN_OPTION_WATCHER", watcher);
     let c = |n: &str| scanned(Case::new(n).file("x/p/s.jsonl", "{\"type\":\"user\"}\n"));
     let mut all = Vec::new();
     for more in [
@@ -759,4 +767,140 @@ fn stops() {
             .count()
     };
     assert_eq!((copy("deferred, a boundary"), copy("a slow start")), (1, 0));
+    // one row a Stop, the last thing written, with what the budget cut
+    let rows = |n: &str| text(&last(n).1, CLASSIC);
+    let on = usize::from(watcher != "off");
+    assert_eq!(rows("a loop").matches("stop_timing").count(), 3 * on);
+    let cut = |n: &str, what: &str| {
+        let l = rows(n);
+        let l = l.lines().last().unwrap_or("");
+        l.contains("stop_timing") && l.contains(&format!("\"cut\":[{what}]"))
+    };
+    assert_eq!(cut("a slow start", "\"reconcile\",\"gsd\""), on == 1);
+    assert_eq!(cut("deferred, a boundary", ""), on == 1);
+}
+
+/// What the watcher does with a Stop's own facts, and what of it the hook prints.
+#[test]
+fn stops_and_the_watcher() {
+    let w = world("stopwatch");
+    let stop = |more: &str| stop(&w, more);
+    let row = |ev: &str, more: &str| {
+        let ts = ago(60.0);
+        format!("{{\"v\":1,\"ts\":\"{ts}\",\"ev\":\"{ev}\",\"sid\":\"{SID}\"{more}}}\n")
+    };
+    let c = |n: &str| scanned(Case::new(n).file("x/p/s.jsonl", boundary(50.0)));
+    // the two notices that are shown: a ruling only as an id, a retired value
+    let told = row("session_start", "")
+        + &row("ruling_id_only", ",\"id\":\"U-1\"")
+        + &row(
+            "retired_value_stated",
+            ",\"id\":\"U-2\",\"carrier\":\"tool\"",
+        );
+    let told = |n: &str| c(n).file(&at(CLASSIC), &told);
+    let watcher = |v: &str| env(stop(""), "CLAUDE_PLUGIN_OPTION_WATCHER", v);
+    let host = std::process::Command::new("hostname").output().unwrap();
+    let host = String::from_utf8(host.stdout).unwrap();
+    let lock = format!(
+        "{{\"pid\":{},\"pid_lstart\":\"{STARTED}\",\"host\":\"{}\",\"sid\":\"{SID}\",\"actor\":\"main\",\"ts\":\"{}\"}}\n",
+        std::process::id(),
+        host.trim(),
+        common::twin::NOW
+    );
+    let mut swept = stop("");
+    swept.held = Some(at("/offsets/s.jsonl.off"));
+    let classic = |n: &str| rec(told(n), N1, 5.0, CLASSIC_REC);
+    let mut landed = stop("");
+    landed.more.push(("x/p/s.jsonl".into(), boundary(-1.0)));
+    let all = [
+        told("delivered, then nothing new")
+            .step(stop(""))
+            .step(stop("")),
+        c("nothing to deliver").step(stop("")).step(stop("")),
+        told("a script reads").step(env(stop(""), "CLAUDE_CODE_ENTRYPOINT", "sdk-cli")),
+        told("a person reads").step(env(stop(""), "CLAUDE_CODE_ENTRYPOINT", "cli")),
+        told("headless")
+            .file(&at(".jsonl"), "{\"ev\":\"headless\"}\n")
+            .step(stop("")),
+        told("a subagent's").step(stop(",\"agent_id\":\"a1\"")),
+        told("stop_hook_active").step(stop(",\"stop_hook_active\":true")),
+        told("reconcile's lock is held")
+            .file(&at("/reconcile.lock"), lock)
+            .step(stop(""))
+            .step(stop("")),
+        told("the sweep's lock is held").step(swept).step(stop("")),
+        told("off").step(watcher("off")),
+        told("false").step(watcher("false")),
+        told("OFF with blanks").step(watcher(" OFF ")),
+        told("no known value").step(watcher("shadow2")),
+        // the summary waits for its boundary row, and so does its alert
+        classic("a stash waits")
+            .step(compacted(&w, N1, SID))
+            .step(stop(""))
+            .step(landed)
+            .step(stop("")),
+        told("a relative log folder").step(env(
+            stop(""),
+            "CLAUDE_PLUGIN_OPTION_LOG_DIR",
+            "relative/dir",
+        )),
+        told("logs under planning").step(env(
+            stop(""),
+            "CLAUDE_PLUGIN_OPTION_LOG_DIR",
+            &w.at("x/.planning/logs"),
+        )),
+        told("handoffs under planning").step(env(
+            stop(""),
+            "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT",
+            &w.at("x/.planning/r"),
+        )),
+        told("logs in a git work tree").dir("x/r/.git").step(env(
+            stop(""),
+            "CLAUDE_PLUGIN_OPTION_LOG_DIR",
+            &w.at("x/r/logs"),
+        )),
+        told("damaged state")
+            .file(&at("/watch-cache/state.json"), "{\"v\":2,")
+            .file(&at("/offsets/s.jsonl.off"), "{\"v\"")
+            .step(stop("")),
+        told("the markers' folder is a file")
+            .file(&at("/delivered"), "x")
+            .step(stop("")),
+        told("odd fields").step(stop(
+            ",\"agent_id\":null,\"stop_hook_active\":\"x\",\"background_tasks\":7",
+        )),
+        told("no transcript").step(stop(",\"transcript_path\":null")),
+    ];
+    let ran = w.same(&all);
+    let of = |n: &str| &ran[all.iter().position(|c| c.name == n).unwrap()];
+    let said = |n: &str, i: usize| String::from_utf8_lossy(&of(n)[i].0.1).into_owned();
+    let first = said("delivered, then nothing new", 0);
+    assert!(first.starts_with("{\"systemMessage\":\""), "{first}");
+    assert_eq!(first.matches(" watcher: ").count(), 2, "{first}");
+    for n in [
+        "a person reads",
+        "stop_hook_active",
+        "reconcile's lock is held",
+        "no known value",
+        "no transcript",
+    ] {
+        assert_eq!(said(n, 0), first, "{n}");
+    }
+    for n in [
+        "nothing to deliver",
+        "a script reads",
+        "headless",
+        "a subagent's",
+        "the sweep's lock is held",
+        "off",
+        "false",
+        "OFF with blanks",
+        "a relative log folder",
+        "logs under planning",
+        "logs in a git work tree",
+    ] {
+        assert_eq!(said(n, 0), "", "{n}");
+    }
+    assert_eq!(said("delivered, then nothing new", 1), "");
+    assert_eq!(said("the sweep's lock is held", 1), first);
 }

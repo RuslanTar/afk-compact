@@ -39,6 +39,8 @@ pub struct Step {
     pub more: Vec<(String, Vec<u8>)>,
     /// Perl makes this call on both sides: it lays the files for the next one.
     pub perl: bool,
+    /// This process holds the lock (flock) of this file, made when missing, while the call runs.
+    pub held: Option<String>,
 }
 
 /// Files made first, then calls.
@@ -175,6 +177,9 @@ fn left(base: &Path, d: &Path, out: &mut Left, ids: &mut Vec<(String, String)>) 
         // gsd-scan.json's
         let ino = format!("\"ino\":\"<{}>\",", rel.display());
         ids.push((format!("\"ino\":{},", m.ino()), ino));
+        // the watcher's offset files'
+        let inode = format!("\"inode\":\"<{}>\",", rel.display());
+        ids.push((format!("\"inode\":{},", m.ino()), inode));
         ids.push((
             format!("\"{}:{}\"", m.dev(), m.ino()),
             format!("\"<{}>\"", rel.display()),
@@ -235,7 +240,7 @@ fn no_ms(data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// reconcile.json with its place in the classic stream counted in the text `no_ms` leaves.
+/// reconcile.json, or the watcher's cache state, with its place in the classic stream counted in the text `no_ms` leaves.
 fn off_without_ms(state: &[u8], raw: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(state);
     let cut = text.split_once("\"classic\":{").and_then(|(a, rest)| {
@@ -278,6 +283,14 @@ impl World {
             let mut f = o.create(true).append(true).open(p).unwrap();
             f.write_all(data).unwrap();
         }
+        let _held = s.held.as_ref().map(|p| {
+            let p = self.dir.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            let mut o = std::fs::OpenOptions::new();
+            let f = o.create(true).append(true).open(p).unwrap();
+            f.lock().unwrap();
+            f
+        });
         let who = if s.perl { Who::Perl } else { who };
         let mut c = match who {
             Who::Native => Command::new(env!("CARGO_BIN_EXE_store")),
@@ -331,16 +344,18 @@ impl World {
             if let Some(d) = data.as_mut().filter(|_| is(p, ".jsonl")) {
                 *d = no_ms(d);
             }
-            let stream = p.parent().map(|d| d.with_extension("classic.jsonl"));
+            let cache = is(p, "/watch-cache/state.json");
+            let of = p.ancestors().nth(if cache { 2 } else { 1 });
+            let stream = of.map(|d| d.with_extension("classic.jsonl"));
             let stream = raw.iter().find(|(r, _)| Some(r) == stream.as_ref());
             if let (Some(d), Some((_, raw)), true) =
-                (data.as_mut(), stream, is(p, "/reconcile.json"))
+                (data.as_mut(), stream, cache || is(p, "/reconcile.json"))
             {
                 *d = off_without_ms(d, raw);
             }
             if let Some(d) = data
                 .as_mut()
-                .filter(|d| d.windows(6).any(|w| w == b"\"ino\":"))
+                .filter(|d| d.windows(4).any(|w| w == b"\"ino"))
             {
                 for (id, name) in &ids {
                     *d = replace(d, id.as_bytes(), name.as_bytes());

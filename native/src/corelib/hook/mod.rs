@@ -3,10 +3,10 @@
 //! `watch_error {stage, error_class}` row.
 //!
 //! **Who answers.** Before stdin is read and anything is written, a call is handed to Perl
-//! (handover.rs) when its event is not ported yet ([`Event::run`] is None), when the setting
-//! `rulings_pages` is on and the event reads or writes the pages, or when a pattern only Perl takes is in
-//! the settings or the spec. The settings and the root checks need no session id, so they come before the
-//! payload here; Perl reads it first. A hand-over that cannot start Perl is silent, exit 0.
+//! (handover.rs) when the setting `rulings_pages` is on and the event reads or writes the pages, or when a
+//! pattern only Perl takes is in the settings or the spec. The settings and the root checks need no session
+//! id, so they come before the payload here; Perl reads it first. A hand-over that cannot start Perl is
+//! silent, exit 0.
 //!
 //! The time budgets count from the first line of `main` ([`mark_start`]), as Perl's do from main.pl's.
 //! The end of a hook that runs too long is exit.rs's watchdog.
@@ -145,7 +145,7 @@ struct Event {
     sub: &'static str,
     /// The payload's keys are held against the baseline.
     keyset: bool,
-    /// None: not ported yet.
+    /// None: the event is a page's command alone.
     run: Option<Handler>,
     /// The watcher's part of it (watch/hook.rs), after core's.
     watch: Option<Compaction>,
@@ -234,13 +234,11 @@ pub fn run(argv: &[OsString]) -> i32 {
         read_stdin();
         return 0;
     };
-    let kind = match ev.name {
-        "SessionStart" if is_page(&argv[1..]) => Some(Kind::StartPage),
-        "UserPromptSubmit" => Some(Kind::Prompt),
-        _ => ev.run.map(Kind::Event),
-    };
-    let Some(kind) = kind else {
-        return handover::to_perl_for("event");
+    let page = ev.name == "SessionStart" && is_page(&argv[1..]);
+    let kind = match ev.run {
+        _ if page => Kind::StartPage,
+        Some(handler) => Kind::Event(handler),
+        None => Kind::Prompt,
     };
     match open(ev, kind, t0) {
         Err(why) => return handover::to_perl_for(why),
@@ -270,12 +268,8 @@ fn open(ev: &Event, kind: Kind, t0: i64) -> Result<RunCtx, &'static str> {
     if pages && reads_pages {
         return Err("rulings_pages");
     }
-    // the watcher's rules at Stop are not native yet
-    if ev.name == "Stop" && !small::watcher_off(&rc) {
-        return Err("event");
-    }
     // the watcher matches more of the spec's patterns than core does
-    let watched = ev.watch.is_some() && !small::watcher_off(&rc);
+    let watched = (ev.watch.is_some() || ev.name == "Stop") && !small::watcher_off(&rc);
     if watched
         && rc
             .spec
