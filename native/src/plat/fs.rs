@@ -415,12 +415,17 @@ impl From<Died> for String {
 /// (Perl's `$!`), without Rust's ` (os error N)`; it is what the look for a folder after the
 /// failed mkdir met (no such file, when the parent takes no new entry), else mkdir's own.
 pub fn mkdir_p(dir: &[u8]) -> Result<(), Died> {
+    mkdir_p_then(dir, |_| {})
+}
+
+/// mkdir_p, with `made` called on each folder it makes, before the next one.
+pub fn mkdir_p_then(dir: &[u8], made: fn(&std::path::Path)) -> Result<(), Died> {
     if path(dir).is_dir() {
         return Ok(());
     }
     let parent = dirname(dir);
     if !path(&parent).is_dir() && parent != dir {
-        mkdir_p(&parent)?;
+        mkdir_p_then(&parent, made)?;
     }
     #[cfg(unix)]
     let b = {
@@ -432,7 +437,10 @@ pub fn mkdir_p(dir: &[u8]) -> Result<(), Died> {
     #[cfg(not(unix))]
     let b = std::fs::DirBuilder::new();
     match b.create(path(dir)) {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            made(&path(dir));
+            Ok(())
+        }
         Err(e) => {
             // Perl's `-d` after the failed mkdir sets `$!` anew when there is nothing to look at
             let e = match std::fs::metadata(path(dir)) {

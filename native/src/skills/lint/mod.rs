@@ -63,7 +63,7 @@ pub struct In<'a> {
     pub context_only: bool,
     pub ledger_base: Option<&'a S>,
     pub known: &'a Known,
-    pub cwd: &'a [u8],
+    pub cwd: &'a PStr,
 }
 
 /// The lint's answer.

@@ -440,6 +440,38 @@ rc::cc_version (rc::note_dispatch, hooks too).
   `a_start_time_one_helper_cannot_read_leaves_the_holder_live`). What acts on a process asks
   `alive_verified`, which takes neither as proof.
 
+- **`/i` folds one character to one** (`rx.rs`, Known gaps): a word spelled with a ligature that Perl folds
+  to two letters (U+FB05, U+FB06 for `st`) is not found. `risk` asks for such a command all the same, but
+  names it a production read where Perl finds the write verb.
+- **A process whose recorded start is the same clock reading in another time zone** (whole quarters of an
+  hour, 26 hours at most apart; `proc::ident::may_be_same_start`) may still be the recorded one: its
+  session is not finished, closed or migrated, and heal-check calls its owner unverified. Perl compares
+  the text, and takes it for ended when the machine's time zone changed since. A signal still needs the
+  recorded text itself (`alive_verified`).
+- **On Windows a record without `"impl":"native-win"`** may hold an MSYS pid (Git Bash's Perl wrote it):
+  what Windows says of that number never makes its process ended (`sessions::placed`, for the finish of
+  stashes, `close_gone`, the daily prune of records, heal-check's owner and `inventory`). Not run on
+  Windows yet.
+
+**The settings and housekeeping commands** (`settings`, `restart`, `auto`, `queue check`, `migrate`,
+`handoff`). Accepted differences:
+
+- `settings set` and `reset`: a string of more than 65,534 characters in settings.json ends Perl's call with
+  `scan: string at N`, exit 70 (its regex engine's recursion limit). Here the file is read and written like
+  any other, with the same read-back, backup and compare.
+- `settings set` with a pattern only Perl can judge is handed over after the root checks: git runs for both.
+- `auto`: a `pid`, `start` or `token` that is a list or an object is no text here, where Perl keeps its address.
+  An `import` of a shape Perl dies on ends the call as there (exit 70, nothing written), in other words.
+- `restart claim`: a time that is a list or an object proves nothing here; Perl counts with its address. Of
+  several slots whose `seq` is one, the restart gate refuses for what any of them lists.
+- `restart respawn-cancel` and `migrate` read a start time without `ps`, so they have one where Perl, with no
+  `ps`, has none: the TERM goes only to a process whose start, just read, is the recorded text.
+- `handoff read`: the name of a file that is not there is printed as it was given; Perl prints its
+  characters as Latin-1 where it can.
+- relaunch_allow with one pattern twice, stopped by the time limit: one row, of the first place.
+- `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
+  gets its times before its mode.
+
 **`smoke`** (`corelib::cmd::smoke`, compared with cmd/smoke.pl by `tests/cmd_smoke.rs`):
 
 - A shipped baseline (assets/canary-baseline.json) that Perl warns about or dies on (no
@@ -664,6 +696,12 @@ Rulings the R0b modules carry (each module's header has the detail):
   json_roundtrip `edge:escape_keeps_utf8`, `edge:escape_keeps_utf8_e9`, compared with their
   `out`; tests/jsonc.rs holds their character mode to jsonc.pm). A string whose raw bytes are
   ASCII or not UTF-8 keeps jsonc.pm's reading.
+  **Claude Code's settings files are read as Perl reads them, without PF-13** (`jsonc::decode_as_perl`):
+  the plugin's saved options (every reader of them and the writer, its read-back too) and the files
+  read for the status line in use, for permission rules and for native idle compaction. A value there chooses a program,
+  grants consent or protects, so in a file that is not UTF-8 as a whole both helpers must read one
+  value (tests/cmd_settings.rs, `a_file_that_is_not_utf8_reads_as_perl_reads_it`). PF-12 holds there
+  as everywhere.
   **What this means for the secret rules** (`log`, `queue-add`): in a document that is not UTF-8 as a
   whole, a letter beyond ASCII right before a token reads as a letter here and as Latin-1 bytes in
   Perl, so a shipped rule that starts with `\b` can hit in Perl and not here, or the other way round

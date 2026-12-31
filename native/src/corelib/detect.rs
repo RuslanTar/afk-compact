@@ -89,6 +89,22 @@ impl Grammar {
         }
     }
 
+    /// No grammar: whatever asks for a pattern gets this error.
+    pub fn without(e: &str) -> Grammar {
+        Grammar {
+            marker: Err(e.into()),
+            scopeless: None,
+            sentinel: Err(e.into()),
+            body_end: None,
+            acuity: None,
+            trailers: Err(e.into()),
+            engine: Err(e.into()),
+            main: Vec::new(),
+            sub: Vec::new(),
+            required: [Vec::new(), Vec::new()],
+        }
+    }
+
     /// The grammar of a run's plugin.
     pub fn of(rc: &super::rc::RunCtx) -> Result<Grammar, String> {
         let spec = rc.spec.as_ref().map_err(Clone::clone)?;
@@ -566,6 +582,31 @@ fn tag_line<'t>(b: &[u8], tags: &[&'t str]) -> Option<(usize, &'t str)> {
     })
 }
 
+/// How many bytes `^\s*` takes; no more of the text is looked at.
+fn leading_space(b: &[u8], utf8: bool) -> usize {
+    let mut n = 0;
+    while let Some(&c) = b.get(n) {
+        let len = match c {
+            0..0x80 => 1,
+            _ if !utf8 => 1,
+            _ => 1 + b[n + 1..].iter().take_while(|c| **c & 0xC0 == 0x80).count(),
+        };
+        let one = PStr {
+            b: b[n..n + len].to_vec(),
+            utf8,
+        };
+        if !one
+            .code_points()
+            .first()
+            .is_some_and(|c| util::space(*c, utf8))
+        {
+            break;
+        }
+        n += len;
+    }
+    n
+}
+
 /// The text without what comes before the summary's own `<summary>` tag, which can quote every
 /// message.
 fn from_summary_tag(t: &PStr) -> Vec<u8> {
@@ -584,10 +625,9 @@ fn from_summary_tag(t: &PStr) -> Vec<u8> {
     let mut from = 0;
     while let Some(i) = find(&rest[from..], END) {
         from += i + END.len();
-        let after = same_kind(t, &rest[from..]);
-        let summary = unindented(&after);
-        if summary.starts_with(b"<summary>") {
-            return summary.to_vec();
+        let at = from + leading_space(&rest[from..], t.utf8);
+        if rest[at..].starts_with(b"<summary>") {
+            return rest[at..].to_vec();
         }
     }
     if let Some((i, _)) = tag_line(rest, &["<summary>"]) {

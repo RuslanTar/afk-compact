@@ -11,7 +11,7 @@ use super::{Ap, Entry, Row};
 use crate::corelib::{session_path, util};
 use crate::jsonc::PStr;
 use crate::skills::denied;
-use crate::skills::perl::{S, fmt, join, s, take_failure};
+use crate::skills::perl::{S, fmt, join, losing, s, take_failure, take_lost};
 use crate::skills::sctx::Sctx;
 use crate::skills::store::{Doc, read_doc};
 use crate::skills::sutil;
@@ -22,7 +22,8 @@ use std::collections::{BTreeMap, HashMap};
 /// spec knows no approvals.
 ///
 /// Not as in Perl: when a pattern cannot be run, no line is listed as checked; the answer is that the
-/// approvals could not be checked.
+/// approvals could not be checked. An approval whose check wanted an answer git did not give (its time limit,
+/// a signal) is listed as unchecked.
 pub fn handoff_lines(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) {
     take_failure();
     let out = lines_of(c, d, sid);
@@ -109,20 +110,34 @@ fn lines_of(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) 
     }
     let there = |p: &Option<PStr>| p.as_ref().is_some_and(sutil::is_file);
     let unread = read.iter().filter(|(p, _)| !there(p)).count();
-    let ap = Ap::new(&mut c.rc, &sutil::cwd().b);
-    let mut refused = Vec::new();
+    let ap = Ap::new(&mut c.rc, sutil::cwd());
+    let mut keys: Vec<Key> = Vec::new();
     if !cand.is_empty() && forms.denied_enabled {
-        let keys: Vec<Key> = read
+        // as in Perl, the refusals that could be read count, and the check goes on
+        keys = read
             .iter()
             .filter_map(|(p, x)| Some(denied::denied_calls(&p.as_ref()?.b, &x.b).l))
             .flatten()
             .map(|call| ap.deny_key(&call))
             .collect();
-        if !keys.is_empty() {
-            (refused, cand) = cand.into_iter().partition(|x| ap.denied(x, &keys));
+    }
+    let (mut ok, mut unsure, mut refused) = (Vec::new(), Vec::new(), Vec::new());
+    for mut x in cand {
+        let (hit, lost_there) = losing(|| ap.denied(&x, &keys));
+        // the gate, which `report` asks for once more: without git's answer one could be missed
+        let (_, lost_gate) = losing(|| ap.classes(&x));
+        if hit {
+            refused.push(x);
+        } else if lost_there || lost_gate {
+            x.asks = Some("git gave no answer".into());
+            unsure.push(x);
+        } else {
+            ok.push(x);
         }
     }
-    let (mut out, mut row) = report(&ap, "handoff", &cand, &[], &refused);
+    let (mut out, mut row) = report(&ap, "handoff", &ok, &unsure, &refused);
+    // every approval that rests on a lost answer is among the unchecked ones
+    take_lost();
     if unread > 0 {
         row.insert("denied_unread", count(unread));
     }

@@ -97,9 +97,14 @@ fn save_copy(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         Some(f) => f == b"native",
         None => dispatch::is_native(rec.as_ref()),
     };
-    let g = Grammar::of(&rc)?;
     let text = PStr::bytes(&raw);
-    let mut s = match copies_save::stub_scan(&raw) {
+    let stub = copies_save::stub_scan(&raw);
+    // a stub holds what was read of its text: it needs no pattern of the spec
+    let g = match Grammar::of(&rc) {
+        Err(e) if stub.is_some() => Grammar::without(&e),
+        g => g?,
+    };
+    let mut s = match stub {
         Some(s) => s,
         None if native => detect::scan_native(&g, &text)?,
         None => detect::scan(&g, &text, true)?,
@@ -119,7 +124,11 @@ fn save_copy(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         nonce,
         agent,
         tokens,
-        cwd: opt.value("cwd").map(<[u8]>::to_vec).or_else(here),
+        cwd: opt
+            .value("cwd")
+            .map(<[u8]>::to_vec)
+            .or_else(here)
+            .map(|c| PStr::bytes(&c)),
         transcript: transcript.map(PStr::bytes),
         channel: match &rec {
             Some(_) => of_rec("channel").unwrap_or(Val::Null),

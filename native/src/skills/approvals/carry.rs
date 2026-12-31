@@ -7,7 +7,7 @@ use super::denied::Key;
 use super::records::{Forms, Line, checked_ids, found, record_of, section_lines, verify_checked};
 use crate::corelib::util;
 use crate::jsonc::PStr;
-use crate::skills::perl::{S, join};
+use crate::skills::perl::{S, join, losing};
 use crate::skills::sctx::{self, Sctx};
 use crate::skills::store::{Doc, read_doc};
 use crate::skills::store_lists;
@@ -204,13 +204,22 @@ pub struct Restored {
 /// approvals::restore_standing: in a plugin's handoff turn each context-only line that the own chain holds
 /// as a checked `standing` approval gets that line back, byte for byte. `keys`: the calls this session was
 /// refused; an approval that one covers stays context only.
+///
+/// Not as in Perl: with None (the refused calls could not all be read) no approval comes back, and none does
+/// whose look for a refusal wanted an answer git did not give.
 pub fn restore_standing(
     ap: &Ap,
     forms: &Forms,
     body: &S,
     chain: &[Chain],
-    keys: &[Key],
+    keys: Option<&[Key]>,
 ) -> Restored {
+    let Some(keys) = keys else {
+        return Restored {
+            body: body.clone(),
+            ..Restored::default()
+        };
+    };
     let mut lines = body.split_all("\\n", "");
     let section = section_lines(&lines);
     let mut r = Restored::default();
@@ -231,7 +240,8 @@ pub fn restore_standing(
             let Some(p) = forms.line(l).filter(|p| p.e.standing && p.same(&x)) else {
                 continue;
             };
-            if !keys.is_empty() && ap.denied(&p.e, keys) {
+            let (hit, gone) = losing(|| ap.denied(&p.e, keys));
+            if hit || gone {
                 break;
             }
             lines[i] = l.clone();

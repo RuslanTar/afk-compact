@@ -15,7 +15,7 @@ use super::patterns::DEFS;
 use crate::corelib::util;
 use crate::jsonc::{PStr, push_utf8};
 use crate::rx::{Flags, Groups, Hay, Rx, RxErr};
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -493,6 +493,7 @@ fn made(src: &S, f: &'static str) -> Rc<Re> {
 
 thread_local! {
     static FAILURE: RefCell<Option<String>> = const { RefCell::new(None) };
+    static LOST: Cell<Option<&'static str>> = const { Cell::new(None) };
     static USED: RefCell<Vec<(S, &'static str)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -510,7 +511,39 @@ pub fn failed(why: &str) {
 
 /// Why an answer since the last call cannot be relied on; None: all of them can.
 pub fn take_failure() -> Option<String> {
-    FAILURE.take()
+    let lost = take_lost();
+    FAILURE.take().or(lost.map(String::from))
+}
+
+/// Notes that git did not say what it was asked. Whoever can tell which answers rest on it asks with
+/// [`losing`] and then [`take_lost`]; for anyone else it is a failure ([`take_failure`]).
+pub fn lost(why: &'static str) {
+    LOST.set(LOST.get().or(Some(why)));
+}
+
+/// The first answer of git's that was lost since the last call.
+pub fn take_lost() -> Option<&'static str> {
+    LOST.take()
+}
+
+/// Runs `f`, and whether an answer of git's was lost in it. The note stays.
+pub fn losing<T>(f: impl FnOnce() -> T) -> (T, bool) {
+    let before = LOST.take();
+    let r = f();
+    let now = LOST.get();
+    LOST.set(before.or(now));
+    (r, now.is_some())
+}
+
+/// Runs a question to git: a failure noted in it is an answer that was lost ([`lost`]).
+pub fn by_git<T>(f: impl FnOnce() -> T) -> T {
+    let before = FAILURE.take();
+    let r = f();
+    if FAILURE.take().is_some() {
+        lost("a git call that did not end by itself");
+    }
+    FAILURE.set(before);
+    r
 }
 
 /// A compiled pattern. On ASCII text and on characters it runs by Unicode's rules, which say the same

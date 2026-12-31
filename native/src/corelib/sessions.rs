@@ -235,18 +235,29 @@ pub fn first_row(sid_dir: Option<&[u8]>, streams: &[Option<&[u8]>]) -> Option<f6
     alive
 }
 
-/// On Windows, whether the process of a record may still run. Only one that this helper can place, and
-/// that surely ended, does not: a record says so of its pid with `impl` (`native-win`, lock.rs), since the
-/// Perl helper's may hold an MSYS pid, which is another process's number, or none, to Windows. A record
-/// with no such word, or no pid, and a question that failed count as live.
+/// Whether a record says that its pid is this helper's kind on Windows, with `impl` (`native-win`,
+/// lock.rs): the Perl helper's may hold an MSYS pid, which is another process's number, or none, to
+/// Windows.
+fn own_kind(rec: &Val) -> bool {
+    util::plain_at(rec, "impl").is_some_and(|i| i.b.starts_with(b"native-win"))
+}
+
+/// Whether what this system says of a record's pid can prove that the recorded process ended: on
+/// Windows only for a record of this helper's kind.
+pub fn placed(rec: &Val) -> bool {
+    !cfg!(windows) || own_kind(rec)
+}
+
+/// On Windows, whether the process of a record may still run. Only one that this helper can place
+/// ([`own_kind`]), and that surely ended, does not. A record with no pid, and a question that failed,
+/// count as live.
 #[cfg(any(windows, test))]
 fn live_on_windows(
     rec: &Val,
     probe: impl Fn(u32) -> Probe,
     start: impl Fn(u32) -> Option<String>,
 ) -> bool {
-    let own = util::plain_at(rec, "impl").is_some_and(|i| i.b.starts_with(b"native-win"));
-    let pid = util::plain_at(rec, "pid").filter(|_| own);
+    let pid = util::plain_at(rec, "pid").filter(|_| own_kind(rec));
     let pid = pid.and_then(|p| std::str::from_utf8(&p.b).ok()?.parse().ok());
     let Some(pid) = pid.filter(|p| *p > 0) else {
         return true;
@@ -258,12 +269,13 @@ fn live_on_windows(
             let then = util::plain_at(rec, "pid_lstart").filter(|l| !l.b.is_empty());
             let then = then.map(|l| String::from_utf8_lossy(&l.b).into_owned());
             let both = then.zip(start(pid));
-            both.is_none_or(|(then, now)| ident::same_start_text(&now, &then))
+            both.is_none_or(|(then, now)| ident::may_be_same_start(&now, &then))
         }
     }
 }
 
-/// identity::alive for a per-process record: whether its process may still run.
+/// identity::alive for a per-process record: whether its process may still run. One whose start is the
+/// recorded one in another time zone does (ident.rs `may_be_same_start`; Perl takes it for ended).
 pub fn process_live(rec: &Val) -> bool {
     #[cfg(windows)]
     return live_on_windows(rec, ident::probe, ident::read_start_time);
@@ -277,6 +289,14 @@ pub fn process_live(rec: &Val) -> bool {
         };
         let start = text("pid_lstart").map(|l| String::from_utf8_lossy(&l.b).into_owned());
         crate::lock::alive(&pid.b, start.as_deref())
+            || crate::lock::alive(&pid.b, None) && {
+                let n = std::str::from_utf8(&pid.b)
+                    .ok()
+                    .and_then(|p| p.parse().ok());
+                let now = n.and_then(ident::start_time);
+                now.zip(start)
+                    .is_none_or(|(now, then)| ident::may_be_same_start(&now, &then))
+            }
     }
 }
 

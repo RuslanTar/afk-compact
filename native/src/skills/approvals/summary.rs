@@ -13,7 +13,7 @@ use crate::corelib::rc::RunCtx;
 use crate::corelib::{frontmatter, session_path, sessions, settings_rules, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
-use crate::skills::perl::{Re, S, any, fmt, join, re, s, take_failure};
+use crate::skills::perl::{Re, S, any, fmt, join, losing, re, s, take_failure};
 use crate::skills::quotes::{Ask, Given, Judge, Span, quotes_found};
 use crate::skills::{denied, spec};
 use std::cell::RefCell;
@@ -218,6 +218,8 @@ pub(super) struct Asks<'a, 'b> {
     l: Vec<Asked>,
     last: RefCell<Vec<Option<Given>>>,
     hits: RefCell<Vec<VecDeque<Hit>>>,
+    /// The asks whose check wanted an answer git did not give.
+    lost: RefCell<BTreeSet<usize>>,
 }
 
 impl<'a, 'b> Asks<'a, 'b> {
@@ -227,13 +229,32 @@ impl<'a, 'b> Asks<'a, 'b> {
             l: Vec::new(),
             last: RefCell::default(),
             hits: RefCell::default(),
+            lost: RefCell::default(),
         }
+    }
+
+    /// Whether what was found for ask `i` rests on an answer git did not give.
+    pub(super) fn is_lost(&self, i: usize) -> bool {
+        self.lost.borrow().contains(&i)
+    }
+
+    /// A judgement of ask `i`; none once git failed it, so that a git which hangs is not waited for at
+    /// every answer of the user's.
+    fn judged<T: Default>(&self, i: usize, f: impl FnOnce() -> T) -> T {
+        if self.is_lost(i) {
+            return T::default();
+        }
+        let (r, gone) = losing(f);
+        if gone {
+            self.lost.borrow_mut().insert(i);
+        }
+        r
     }
 
     /// approvals::_ask; `derive`: in a summary every answer that holds the words is kept. A record that says
     /// more than an ordinary push or merge is marked `heard`.
     pub(super) fn add(&mut self, e: &mut Entry, derive: bool) -> Ask {
-        let c = self.ap.classes(e);
+        let c = self.judged(self.l.len(), || self.ap.classes(e));
         let verbs = self.ap.verbs_of(e);
         let more = e.unread || c.gate.is_some();
         let mode = if derive && c.prod.is_none() && c.mine.is_empty() && more {
@@ -271,7 +292,7 @@ impl<'a, 'b> Asks<'a, 'b> {
 impl Judge for Asks<'_, '_> {
     fn fits(&self, i: usize, text: &S) -> bool {
         let a = &self.l[i];
-        !matches!(a.mode, Mode::Heard) && self.ap.fits(&a.e, &a.verbs, text)
+        !matches!(a.mode, Mode::Heard) && self.judged(i, || self.ap.fits(&a.e, &a.verbs, text))
     }
 
     fn says(&self, i: usize, quote: &S) -> &'static str {
@@ -279,22 +300,28 @@ impl Judge for Asks<'_, '_> {
         if matches!(a.mode, Mode::Heard) {
             ""
         } else {
-            self.ap.says(&a.e, &a.verbs, quote)
+            self.judged(i, || self.ap.says(&a.e, &a.verbs, quote))
         }
     }
 
     fn listed(&self, i: usize, words: &S, text: &S) -> bool {
         let e = &self.l[i].e;
-        self.ap.listed(&e.action, &e.targets_text, words, text)
+        self.judged(i, || {
+            self.ap.listed(&e.action, &e.targets_text, words, text)
+        })
     }
 
     fn grants(&self, i: usize, g: Given) -> bool {
         let a = &self.l[i];
-        let now = || match &a.mode {
-            Mode::Heard => self.ap.heard_act(&a.e, &g).is_some(),
-            Mode::Keep(o) => self.granted(&a.e, o, &g) || self.ap.conditional(&a.e, &g).is_some(),
-            Mode::Grants(o) => self.granted(&a.e, o, &g),
-            Mode::Plain => false,
+        let now = || {
+            self.judged(i, || match &a.mode {
+                Mode::Heard => self.ap.heard_act(&a.e, &g).is_some(),
+                Mode::Keep(o) => {
+                    self.granted(&a.e, o, &g) || self.ap.conditional(&a.e, &g).is_some()
+                }
+                Mode::Grants(o) => self.granted(&a.e, o, &g),
+                Mode::Plain => false,
+            })
         };
         if matches!(a.mode, Mode::Grants(_) | Mode::Plain) {
             return now();
@@ -562,7 +589,7 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
     }
     let span = quote_floor(rc, sid).and_then(|after| own_span(rc, sid, after));
     let denials = denied_enabled(rc);
-    let ap = Ap::new(rc, cwd);
+    let ap = Ap::new(rc, PStr::bytes(cwd));
     let Read { mut e, mut unread, loose, spent, .. } = Read::new(text, ap.tag.as_ref(), ap.standing.as_ref());
     if e.is_empty() {
         let mut row = Row::from([("source", jsonc::s("summary")), ("checked", count(0)), ("gate", count(0)), ("classes", Val::Arr(Vec::new()))]);

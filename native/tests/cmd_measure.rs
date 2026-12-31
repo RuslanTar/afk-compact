@@ -245,6 +245,39 @@ fn a_copys_approvals_match_perl() {
 }
 
 /// Sidecars and checkpoints of the wrong shape: the call ends where Perl's does.
+/// An approval that names production is gated by the built-in class where the spec has none.
+#[test]
+fn a_copys_approvals_without_production_classes() {
+    let w = furnished("meas-np");
+    common::no_prod_classes(&w.dir.join("stage"));
+    let said = "push feature/prod to origin now please";
+    let row = r#"{"cwd":"$W/keep/repo","isSidechain":false,"message":{"role":"user","content":"TEXT"},"origin":{"kind":"human"},"promptSource":"typed","timestamp":"2026-10-26T10:03:00.000Z","type":"user","uuid":"a4"}"#;
+    let mut s = all("production", &["--copy", "$W/x/copy.md"]);
+    s.files.retain(|(p, _)| *p != "x/t.jsonl");
+    let t = format!(
+        "{}{}\n",
+        common::world::TRANSCRIPT,
+        row.replace("TEXT", said)
+    );
+    s.files.push(("x/t.jsonl", t.into_bytes()));
+    let copy = format!(
+        "---\nsession_id: {SID}\nactor: main\nnonce: aaaaaaaa\n---\n## Goal\nx\n\n## Approvals\n\
+         - U-1: approval \"push feature/prod to origin\" \u{2014} action git push origin feature/prod \u{b7} targets branch feature/prod @ 1a2b3c4 \u{b7} once \u{b7} not yet used\n\n\
+         ## Next steps\n1. y\n"
+    );
+    s.files.push(("x/copy.md", copy.into_bytes()));
+    // from when on the session's own rows count
+    s.files.push((
+        "w/root/.sessions/by-pid/4194000-1072915200.live-0b5e7a10.json",
+        format!(
+            "{{\"pid\":4194000,\"pid_lstart\":\"Thu Jan 1 00:00:00 2004\",\"session_id\":\"{SID}\",\"source\":\"startup\",\"ts\":\"2026-10-26T12:50:00.000+03:00\"}}"
+        )
+        .into_bytes(),
+    ));
+    let out = w.same(&[s]);
+    assert!(out[0].contains("Approvals (gate, re-ask)"), "{}", out[0]);
+}
+
 #[test]
 fn odd_saved_state_ends_as_in_perl() {
     const DIR: &str = "w/watch/0b5e7a10-1111-4222-8333-444455556666";

@@ -97,7 +97,7 @@ pub fn call(x: &Args) -> Result<Option<Result<Tv, Died>>, String> {
         "worktrees" => texts(&workfacts::worktrees(&at(0)?)),
         "pid_state" => {
             let rec = x.opt(1).map(util::text);
-            a(live::pid_state(x.at(0)?, rec.as_ref()).label())
+            a(live::pid_state(x.at(0)?, rec.as_ref(), true).label())
         }
         "heading" => lists::heading_line(&at(0)?, &at(1)?).map_or(Tv::Null, n),
         "manifest" => {
@@ -451,6 +451,8 @@ impl super::wait_scan::Clock for Play {
                 std::fs::write("aside", text).unwrap();
                 std::fs::rename("aside", path).unwrap();
             }
+            // the old file stays: a new one of that name cannot get its inode number
+            "away" => std::fs::rename(path, "away").unwrap(),
             "del" => std::fs::remove_file(path).unwrap(),
             "dir" => std::fs::create_dir(path).unwrap(),
             _ => {}

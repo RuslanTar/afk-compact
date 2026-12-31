@@ -9,14 +9,14 @@ use super::cli::{self, Cli, End};
 use super::core_calls;
 use super::heal;
 use super::jobs;
-use super::live;
+use super::live::{self, Liveness, PidState};
 use super::perl::S;
 use super::sctx::{self, Sctx};
 use super::stamps::iso_local;
 use super::store::{self, Doc};
 use super::store_lists as lists;
 use super::sutil::{self, glue, join, str_at};
-use crate::corelib::util;
+use crate::corelib::{sessions, util};
 use crate::jsonc::{PStr, Val};
 use crate::plat::fs;
 use std::ffi::OsString;
@@ -68,10 +68,13 @@ fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
     }
     let pid = d.parsed.get("claude_pid");
     if let Some(pid) = pid.filter(|p| !p.b.is_empty() && p.b.iter().all(u8::is_ascii_digit)) {
-        let state = if live::runs(&pid.b) {
-            " (running; match by record above)"
-        } else {
-            " (not running)"
+        // a handoff does not say which kind of pid it holds
+        let state = match live::liveness(&pid.b, sessions::placed(&Val::Null)) {
+            Liveness::Runs => " (running; match by record above)",
+            Liveness::Unknown => {
+                " (unverified: a Windows pid with no start time here; match by record above)"
+            }
+            Liveness::Gone => " (not running)",
         };
         out.say(&glue(&[&"claude_pid: ", pid, &state]));
     }
@@ -190,12 +193,20 @@ fn processes(out: &mut Cli, c: &Sctx, hs: &PStr) {
         .iter()
         .filter(|r| r.live && util::eq(&live::sid_of(r), hs));
     for r in own {
+        let placed = sessions::placed(&r.data);
         let state = if live::record_live(r, &all) {
-            "yes"
-        } else if live::runs(&r.pid) {
-            "start-differs"
+            let started = str_at(&r.data, "pid_lstart");
+            // only on Windows does one that cannot be placed count as live
+            match live::pid_state(&r.pid, started.as_ref(), placed) {
+                PidState::Unverified => "unverified",
+                _ => "yes",
+            }
         } else {
-            "no"
+            match live::liveness(&r.pid, placed) {
+                Liveness::Runs => "start-differs",
+                Liveness::Unknown => "unverified",
+                Liveness::Gone => "no",
+            }
         };
         let end = format!(" session {} live={state}", sctx::sid8(hs));
         out.say(&glue(&[&"pid: ", &PStr::bytes(&r.pid), &end]));
@@ -277,6 +288,45 @@ fn listening(port: &PStr) -> &'static str {
     let at = SocketAddr::from((Ipv4Addr::LOCALHOST, n));
     match TcpStream::connect_timeout(&at, Duration::from_secs(1)) {
         Ok(_) => "yes",
-        Err(_) => "no",
+        Err(e) => unanswered(&e),
+    }
+}
+
+/// `no` for what the connect itself says; any other error (no socket to be had, first of all) tells nothing of
+/// the port. Perl says `no` too when a system rule forbids the connect, which looks here as one that forbids
+/// the socket.
+fn unanswered(e: &std::io::Error) -> &'static str {
+    use std::io::ErrorKind as K;
+    match e.kind() {
+        K::ConnectionRefused
+        | K::ConnectionReset
+        | K::ConnectionAborted
+        | K::TimedOut
+        | K::WouldBlock
+        | K::AddrNotAvailable
+        | K::HostUnreachable
+        | K::NetworkUnreachable
+        | K::NetworkDown => "no",
+        _ => "unknown",
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_socket_says_nothing_of_a_port() {
+        // EPERM, EACCES, EMFILE and ENFILE have these numbers on Linux and macOS
+        for n in [1, 13, 24, 23] {
+            let e = std::io::Error::from_raw_os_error(n);
+            assert_eq!(unanswered(&e), "unknown", "{e}");
+        }
+        // a port that was free a moment ago
+        let l = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let at = PStr::ascii(&l.local_addr().unwrap().port().to_string());
+        assert_eq!(listening(&at), "yes");
+        drop(l);
+        assert_eq!(listening(&at), "no");
     }
 }

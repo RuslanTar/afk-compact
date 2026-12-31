@@ -121,6 +121,7 @@ my %F = (
             if ($op eq 'add') { $put->('>>', $p) }
             elsif ($op eq 'over') { $put->('>', $p) }
             elsif ($op eq 'new') { $put->('>', 'aside'); rename 'aside', $p or die }
+            elsif ($op eq 'away') { rename($p, 'away') or die }
             elsif ($op eq 'del') { unlink $p or die }
             elsif ($op eq 'dir') { mkdir $p or die }
         };

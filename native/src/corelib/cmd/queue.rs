@@ -91,10 +91,9 @@ fn queue_check(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     if opt.rest.len() > 1 {
         return Err(Stop::die(USAGE));
     }
-    let schema = Ctx::of_process()
-        .and_then(|c| fs::read_file(&c.asset_path("queue-stub.v1.schema.json"), None))
-        .and_then(|raw| jsonc::decode(&raw).ok());
-    if schema.as_ref().is_some_and(left_to_perl) {
+    // whose call it is; what the reply is held to is read when there is one
+    let before = Ctx::of_process().and_then(|c| schema(&c));
+    if before.as_ref().is_some_and(left_to_perl) {
         return Err(Stop::Perl);
     }
     let rc = RunCtx::start(Init {
@@ -116,9 +115,18 @@ fn queue_check(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         None => rc.settings.text("queue_cmd"),
     };
     if let Some(prog) = program(&mut r, &cmd, given.is_none()) {
-        list(&mut r, prog, schema.as_ref());
+        list(&mut r, prog, &rc.ctx);
     }
     Ok(r.end())
+}
+
+/// The shipped schema of a reply. Anything but a file is none, and is not opened: it could block.
+fn schema(ctx: &Ctx) -> Option<Val> {
+    let file = ctx.asset_path("queue-stub.v1.schema.json");
+    let raw = fs::path(&file)
+        .is_file()
+        .then(|| fs::read_file(&file, None));
+    jsonc::decode(&raw??).ok()
 }
 
 /// The program as given: File::Spec's rel2abs of a relative path.
@@ -204,7 +212,7 @@ fn quoted(t: &PStr) -> PStr {
 }
 
 /// The checks of `list`, as the plugin runs it.
-fn list(r: &mut Report, prog: OsString, schema: Option<&Val>) {
+fn list(r: &mut Report, prog: OsString, ctx: &Ctx) {
     let argv = [
         prog,
         "list".into(),
@@ -247,7 +255,9 @@ fn list(r: &mut Report, prog: OsString, schema: Option<&Val>) {
         r.ok("list-time", &format!("{ms} ms, limit {FAST_MS} ms"));
     }
     if let Some(j) = reply(r, &o.out) {
-        keys(r, &j, schema);
+        // one that came meanwhile and only Perl can apply counts as one that cannot be read
+        let schema = schema(ctx).filter(|s| !left_to_perl(s));
+        keys(r, &j, schema.as_ref());
     }
 }
 

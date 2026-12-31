@@ -434,14 +434,35 @@ pub fn claim(rc: &RunCtx, a: &Claim) -> Result<Vec<(&'static str, Val)>, Stop> {
     ])
 }
 
+/// `$now - ($at // 0)`, whole numbers exactly; None for a time that is a list or an object (Perl
+/// counts with its address).
+fn age(now: i64, at: Option<&Val>) -> Option<f64> {
+    let whole = match at {
+        None | Some(Val::Null) => Some(0),
+        Some(Val::Bool(b)) => Some(i128::from(*b)),
+        Some(Val::Arr(_) | Val::Obj(_) | Val::Map(_)) => return None,
+        Some(Val::Num(Num::Iv(n))) => Some(i128::from(*n)),
+        Some(Val::Num(Num::Uv(n))) => Some(i128::from(*n)),
+        Some(Val::Num(Num::Nv(_))) => None,
+        Some(v) => util::plain(v).and_then(|t| {
+            let t = std::str::from_utf8(&t.b).ok()?;
+            t.parse::<i64>().ok().map(i128::from)
+        }),
+    };
+    Some(match whole {
+        Some(at) => (i128::from(now) - at) as f64,
+        None => now as f64 - util::number_of(at),
+    })
+}
+
 fn take(a: &Claim, sid: &[u8], c: &Val, dir: &[u8]) -> Result<(bool, Option<&'static str>), Stop> {
-    let age = a.now as f64 - util::number_of(c.get("at"));
+    let age = age(a.now, c.get("at"));
     let (fg, bg) = (is_at(c, "route", b"fg"), is_at(c, "route", b"bg"));
     let leaving = is_at(c, "state", b"exiting") || is_at(c, "state", b"go");
     let open = (bg && is_at(c, "state", b"sent")) || (fg && leaving);
     let proof = open && if fg { used(a, sid, c) } else { a.bg };
     let max = restart::CLAIM_MAX_MS as f64;
-    if proof && (0.0..max).contains(&age) {
+    if proof && age.is_some_and(|x| (0.0..max).contains(&x)) {
         let id = a.load_id.filter(|l| restart::is_load_id(l));
         let id = id.map_or("load".into(), String::from_utf8_lossy);
         let to = in_dir(dir, &format!("restart.claimed-{id}.json"));
@@ -451,7 +472,7 @@ fn take(a: &Claim, sid: &[u8], c: &Val, dir: &[u8]) -> Result<(bool, Option<&'st
             Err(_) => (false, Some("taken")),
         });
     }
-    if open && age >= max {
+    if open && age.is_some_and(|x| x >= max) {
         let mut c = c.clone();
         move_to(&mut c, jsonc::s("failed"), a.now);
         restart::write_c(dir, &c)?;
@@ -467,7 +488,9 @@ fn used(a: &Claim, sid: &[u8], c: &Val) -> bool {
         return false;
     };
     let token = util::plain_at(c, "launch_token").unwrap_or_else(|| PStr::ascii(""));
-    if private_dir(dir).is_some() || fs::basename(dir) != util::join(&[b"L-", &token.b]) {
+    // a folder's name is bytes, a token beyond ASCII characters: never the same text
+    let name = util::cat(&[&PStr::ascii("L-"), &token]);
+    if private_dir(dir).is_some() || !util::eq(&PStr::bytes(&fs::basename(dir)), &name) {
         return false;
     }
     let used = parse_used(&in_dir(dir, "restart.used"));

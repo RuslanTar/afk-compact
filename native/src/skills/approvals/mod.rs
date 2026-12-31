@@ -10,7 +10,9 @@
 //! **Fail closed.** A pattern that cannot be run ([`crate::skills::perl::failed`]) makes the whole check
 //! answer "could not be checked", as an error of Perl's does; nothing of it is printed as approved.
 //! So does what cannot be told: a git call that did not end by itself, a dialog with two results in one
-//! row. A transcript that cannot be read to its end for refused calls makes every approval ask that no
+//! row. publish and `measure <handoff>` go on after such a git call: each approval whose check asked for the
+//! lost answer counts as unchecked or stays context only, and no other one ([`super::perl::losing`]).
+//! A transcript that cannot be read to its end for refused calls makes every approval ask that no
 //! refusal found covers.
 
 pub mod acts;
@@ -26,7 +28,7 @@ pub mod summary;
 pub mod testcall;
 pub mod words;
 
-use super::perl::{Re, S};
+use super::perl::{Re, S, losing, lost};
 use super::quotes::Given;
 use super::spec;
 use crate::corelib::rc::RunCtx;
@@ -85,7 +87,9 @@ pub struct Spent {
 /// git and read before.
 pub struct Ap<'a> {
     rc: RefCell<&'a mut RunCtx>,
-    cwd: Vec<u8>,
+    /// Bytes for a summary's approvals (cmd/measure.pl's getcwd), characters for a handoff's
+    /// (`skills::util::cwd`): what a word beside it names differs in a folder whose name is not ASCII.
+    cwd: PStr,
     outward: Vec<(S, Rc<Re>)>,
     gates: BTreeSet<S>,
     /// `protected_branch_re`, `readonly_cmd_re`, `standing_words_re`, `carry.tag_re`.
@@ -93,20 +97,40 @@ pub struct Ap<'a> {
     readonly: Option<Rc<Re>>,
     standing: Option<Rc<Re>>,
     tag: Option<Rc<Re>>,
-    repo: OnceCell<acts::Repo>,
-    refs: OnceCell<BTreeSet<S>>,
-    defaults: OnceCell<BTreeSet<S>>,
+    repo: Told<acts::Repo>,
+    refs: Told<BTreeSet<S>>,
+    defaults: Told<BTreeSet<S>>,
     heard: RefCell<HashMap<Vec<u8>, Option<Rc<answers::Heard>>>>,
     granted: RefCell<HashMap<Vec<u8>, bool>>,
     lines: RefCell<HashMap<Vec<u8>, Rc<answers::Fields>>>,
 }
 
+/// What git told, asked for once. A lost answer is noted at every reading of it, so that each approval
+/// that rests on it is known.
+struct Told<T>(OnceCell<(T, bool)>);
+
+impl<T> Default for Told<T> {
+    fn default() -> Told<T> {
+        Told(OnceCell::new())
+    }
+}
+
+impl<T> Told<T> {
+    fn get(&self, ask: impl FnOnce() -> T) -> &T {
+        let (told, gone) = self.0.get_or_init(|| losing(ask));
+        if *gone {
+            lost("an answer of git's");
+        }
+        told
+    }
+}
+
 impl<'a> Ap<'a> {
-    pub fn new(rc: &'a mut RunCtx, cwd: &[u8]) -> Ap<'a> {
+    pub fn new(rc: &'a mut RunCtx, cwd: PStr) -> Ap<'a> {
         let doc = rc.spec.as_ref().ok();
         let re = |key: &str| spec::regex_at(doc, key);
         Ap {
-            cwd: cwd.to_vec(),
+            cwd,
             outward: spec::outward_classes(doc),
             gates: spec::strings(doc, "explicit_gate_classes")
                 .into_iter()
@@ -115,9 +139,9 @@ impl<'a> Ap<'a> {
             readonly: re("readonly_cmd_re"),
             standing: re("standing_words_re"),
             tag: re("carry.tag_re"),
-            repo: OnceCell::new(),
-            refs: OnceCell::new(),
-            defaults: OnceCell::new(),
+            repo: Told::default(),
+            refs: Told::default(),
+            defaults: Told::default(),
             heard: RefCell::default(),
             granted: RefCell::default(),
             lines: RefCell::default(),
@@ -127,7 +151,7 @@ impl<'a> Ap<'a> {
 
     /// `settings::prod_class($text, skills::core::prod())` names a class.
     fn prod_class(&self, text: &S) -> bool {
-        settings_rules::prod_class(&mut self.rc.borrow_mut(), &text.0).is_some()
+        settings_rules::core_prod_class(&mut self.rc.borrow_mut(), &text.0).is_some()
     }
 
     /// `skills::core::protected_user($name, ...)` names an entry of the user's `protected_branches`.

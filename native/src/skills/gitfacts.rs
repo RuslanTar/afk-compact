@@ -46,7 +46,7 @@ pub fn usable() -> Option<&'static PathBuf> {
     looked().0.as_ref()
 }
 
-/// skills::util::which: an empty part of PATH is no folder.
+/// skills::util::which: an empty part of PATH is no folder, and a folder is no program.
 pub(super) fn which(name: &str) -> Option<PathBuf> {
     if cfg!(windows) {
         return run::which(name);
@@ -55,7 +55,7 @@ pub(super) fn which(name: &str) -> Option<PathBuf> {
     let mut dirs = path.split(|&c| c == b':').filter(|d| !d.is_empty());
     dirs.find_map(|d| {
         let p = fs::path(&util::join(&[d, b"/", name.as_bytes()]));
-        run::executable(&p).then_some(p)
+        (run::executable(&p) && !p.is_dir()).then_some(p)
     })
 }
 

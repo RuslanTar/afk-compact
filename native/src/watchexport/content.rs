@@ -223,8 +223,11 @@ fn front(path: &[u8]) -> Option<Front> {
         n > 0 && close.is_some_and(|c| line_end(c) > 0)
     })?;
     let mut out = Front::new();
-    for l in rest[..end].split(|c| *c == b'\n') {
-        let l = l.strip_suffix(b"\r").unwrap_or(l);
+    let mut lines = rest[..end].split(|c| *c == b'\n').peekable();
+    while let Some(l) = lines.next() {
+        // the last line's end is the block's, already off: a `\r` it still has is its own
+        let ended = lines.peek().is_some();
+        let l = l.strip_suffix(b"\r").filter(|_| ended).unwrap_or(l);
         let n = l
             .iter()
             .take_while(|c| c.is_ascii_alphanumeric() || **c == b'_')

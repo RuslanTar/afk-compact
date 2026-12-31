@@ -268,6 +268,9 @@ impl Transform {
                     return None;
                 };
                 let mut out: BTreeMap<Vec<u8>, Num> = BTreeMap::new();
+                // by the keys' order: a sum of fractions depends on it
+                let mut kv: Vec<&(PStr, Val)> = kv.iter().collect();
+                kv.sort_by(|a, b| a.0.b.cmp(&b.0.b));
                 for (k, n) in kv {
                     let own = self.value(keys, &Val::Str(k.clone()), path);
                     let key = own.as_ref().and_then(text);

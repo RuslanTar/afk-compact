@@ -88,8 +88,8 @@ pub fn stale(ctx: &Ctx, now: f64) -> Vec<Stale> {
         if !m.is_file() || sid.is_none() && !is_temp(&e) {
             return None;
         }
-        let p = PStr::bytes(&path);
-        let mtime = crate::skills::sutil::mtime(&crate::skills::sutil::lstat(&p)?);
+        // both from one look
+        let mtime = crate::skills::sutil::mtime(&m);
         let state = sid.and_then(|s| read_state(ctx, &path, s));
         let ended = state.and_then(|s| num(s.get("ended_at")));
         let bytes = m.len();

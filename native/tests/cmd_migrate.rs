@@ -289,6 +289,24 @@ fn a_running_sessions_files_are_left_out() {
     ] {
         all.push(with(name, r)(apply()));
     }
+    // no `ps` says when it started: it may run, whatever the record says
+    let now = |zone: &str| {
+        let o = std::process::Command::new("/bin/ps")
+            .args(["-o", "lstart=", "-p", &std::process::id().to_string()])
+            .env("LC_ALL", "C")
+            .env("TZ", zone)
+            .output()
+            .unwrap();
+        String::from_utf8(o.stdout).unwrap().trim().to_string()
+    };
+    if cfg!(target_os = "macos") {
+        for zone in ["Asia/Kolkata", "America/Los_Angeles"] {
+            let r = rec(&own, "@PID", &format!("{:?}", now(zone)));
+            let c = with(live, r)(apply()).file("bin/ps", "#!/bin/sh\nexit 1\n");
+            let c = c.mode("bin/ps", 0o755).env("PATH", "@D/bin:/usr/bin:/bin");
+            all.push(c.holds("left out: live session 5e55a001"));
+        }
+    }
     // it has ended
     let ended = |name: &'static str| {
         let c = with(live, rec(&own, "@PID", "null"))(apply());

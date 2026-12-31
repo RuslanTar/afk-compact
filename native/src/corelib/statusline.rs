@@ -266,7 +266,7 @@ fn read(ctx: &Ctx, scope: &'static str, path: &[u8]) -> Scope {
         .then(|| fs::read_file(path, Some(MAX_BYTES + 1)));
     let raw = raw.flatten().filter(|r| r.len() <= MAX_BYTES);
     let doc = raw
-        .and_then(|r| jsonc::decode(&r).ok())
+        .and_then(|r| jsonc::decode_as_perl(&r).ok())
         .filter(util::is_hash);
     let value = doc.as_ref().and_then(|d| d.get("statusLine"));
     let value = value.filter(|v| **v != Val::Null);

@@ -1592,7 +1592,12 @@ fn waits() {
         (
             "line=1",
             play(
-                &["add log yyyyyyyyyyyy", "del log", "", "add log __exit 6\\n"],
+                &[
+                    "add log yyyyyyyyyyyy",
+                    "away log",
+                    "",
+                    "add log __exit 6\\n",
+                ],
                 &["--for", "exit:log"],
             ),
         ),

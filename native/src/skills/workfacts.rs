@@ -83,6 +83,10 @@ pub fn facts(cwd: &PStr) -> (Where, Option<Work>) {
     let Some(top) = w.worktree.clone() else {
         return (w, None);
     };
+    // in Perl's order: a commit made meanwhile is seen by the later ones alone
+    let branch = ask(&top, &["rev-parse", "--abbrev-ref", "HEAD"]);
+    let head = ask(&top, &["rev-parse", "--short", "HEAD"]);
+    let head_full = ask(&top, &["rev-parse", "HEAD"]);
     let st = gitfacts::git(&top.b, &["status", "--porcelain"]);
     let lines = st.as_ref().map_or(Vec::new(), S::lines);
     let lines: Vec<PStr> = lines
@@ -109,9 +113,9 @@ pub fn facts(cwd: &PStr) -> (Where, Option<Work>) {
         ("revert", there("REVERT_HEAD")),
     ];
     let work = Work {
-        branch: ask(&top, &["rev-parse", "--abbrev-ref", "HEAD"]),
-        head: ask(&top, &["rev-parse", "--short", "HEAD"]),
-        head_full: ask(&top, &["rev-parse", "HEAD"]),
+        branch,
+        head,
+        head_full,
         measured: st.is_some(),
         dirty_count: lines.len(),
         porcelain: lines.into_iter().take(20).collect(),
@@ -145,8 +149,6 @@ pub fn work_hash(top: &PStr) -> Option<String> {
         let small = m.as_ref().filter(|m| m.is_file() && m.len() <= MAX);
         let h = match (small, &m) {
             (Some(_), _) => super::stamps::sha256_file(&p).unwrap_or_else(|| "unreadable".into()),
-            // Perl's -s of an empty one is an empty text
-            (None, Some(m)) if m.len() == 0 => "size:".to_string(),
             (None, m) => format!("size:{}", m.as_ref().map_or(0, |m| m.len())),
         };
         acc.push(&f);

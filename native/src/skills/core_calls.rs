@@ -53,7 +53,7 @@ pub fn sidecar_newest(sid_dir: &PStr) -> Option<(Val, PStr)> {
         else {
             continue;
         };
-        let seq = util::number_of(d.get("seq"));
+        let seq = crate::corelib::sidecar::seq(&d);
         if best.as_ref().is_none_or(|b| seq > b.2) {
             best = Some((d, p, seq));
         }
@@ -197,13 +197,13 @@ pub fn evidence_copy(
     let r = evidence::copy(rc, src, dir, used, caps, index.map(|i| &i.b[..]))?;
     // a file withheld by its name is not hashed there; the sum is no content
     let by_name = r.sha256.is_none() && r.status == Status::Withheld && sutil::is_file(src);
-    let own = by_name.then(|| super::stamps::sha256_file(src)).flatten();
+    let own = by_name.then(|| crate::sha::hex256_file(&fs::path(&src.b)));
     Ok(Evidence {
         status: r.status,
         origin: sutil::text(src),
         copy: r.copy.as_ref().map(sutil::text),
         bytes: r.bytes.unwrap_or(0),
-        sha256: r.sha256.or(own).unwrap_or_default(),
+        sha256: r.sha256.or(own.flatten()).unwrap_or_default(),
         mtime: r.mtime,
         scan: r.scan.unwrap_or(match r.status {
             Status::Copied => "full",

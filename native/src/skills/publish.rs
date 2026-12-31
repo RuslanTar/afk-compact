@@ -373,7 +373,7 @@ impl Publish {
                 context_only: self.ht.is_some(),
                 ledger_base: m.ledger_base.as_ref(),
                 known,
-                cwd: &sutil::cwd().b,
+                cwd: &sutil::cwd(),
             },
         );
         match r {
@@ -454,16 +454,20 @@ impl Publish {
             if x.keep.is_empty() {
                 let forms = Forms::of(&self.c.rc);
                 let cwd = sutil::cwd();
-                let ap = Ap::new(&mut self.c.rc, &cwd.b);
+                let ap = Ap::new(&mut self.c.rc, cwd);
                 super::perl::take_failure();
-                let keys: Vec<Key> = if forms.denied_enabled {
+                let (keys, whole): (Vec<Key>, bool) = if forms.denied_enabled {
                     refused(&ap, m.transcript.as_ref(), &self.sid)
                 } else {
-                    Vec::new()
+                    (Vec::new(), true)
                 };
-                let r = restore_standing(&ap, &forms, &x.body, &m.chain, &keys);
+                // a refusal may stand in what was not read
+                let keys = whole.then_some(&keys[..]);
+                let r = restore_standing(&ap, &forms, &x.body, &m.chain, keys);
                 let all = r.lines.iter().flat_map(|l| ap.classes(&l.e).outward);
                 let all: BTreeSet<S> = all.collect();
+                // what a lost answer of git's leaves open was not put back; the classes ask git for the gate only
+                super::perl::take_lost();
                 if let Some(e) = super::perl::take_failure() {
                     // in doubt an approval is not put back
                     return Err(End::die(&format!("an approval pattern did not run: {e}")));

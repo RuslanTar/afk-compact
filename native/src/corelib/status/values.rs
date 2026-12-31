@@ -108,7 +108,7 @@ fn former_name_keys(rc: &RunCtx, names: &[&str]) -> Vec<(PStr, usize)> {
         .map(|n| format!("{n}@"))
         .collect();
     let file = util::join(&[&settings_source::config_dir(), b"/settings.json"]);
-    let s = fs::read_file(&file, None).and_then(|raw| jsonc::decode(&raw).ok());
+    let s = fs::read_file(&file, None).and_then(|raw| jsonc::decode_as_perl(&raw).ok());
     let Some(Val::Map(all)) = s.as_ref().and_then(|s| s.get("pluginConfigs")) else {
         return Vec::new();
     };

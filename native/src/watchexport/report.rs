@@ -15,14 +15,13 @@ use super::report_stats::{
 use super::transform::Transform;
 use super::{content, keep_warm::keep_warm};
 use crate::args::Stop;
-use crate::corelib::settings_rules::repo_roots;
 use crate::corelib::util;
 use crate::exit;
 use crate::jsonc::Val;
+use crate::lock;
 use crate::plat::fs;
 use crate::watch::spec::Spec;
 use crate::watch::{files, io};
-use crate::{lock, seams};
 use std::collections::{BTreeMap, BTreeSet};
 
 type Line = Vec<u8>;
@@ -704,7 +703,7 @@ fn write(
         if !fs::path(&fs::dirname(path)).is_dir() {
             return no_folder();
         }
-        return match lock::write_excl(path, &md, 0o600) {
+        return match lock::publish(path, &md) {
             Ok(true) => written(path),
             Ok(false) => {
                 refuse("output file exists");
@@ -730,7 +729,7 @@ fn write(
             i => format!("{base}-{i}.md"),
         };
         let p = util::join(&[&dir, b"/", name.as_bytes()]);
-        match lock::write_excl(&p, &md, 0o600) {
+        match lock::publish(&p, &md) {
             Ok(true) => return written(&p),
             Ok(false) => {}
             Err(_) => break,
@@ -749,13 +748,14 @@ fn no_folder() -> i32 {
     73
 }
 
-/// Whether the exported page holds one of the user's names.
+/// Whether the exported page holds one of the user's names. The names of `repo_roots` are not among them:
+/// Perl fills that list for `report`'s bundle alone.
 fn names_in(run: &Run, md: &[u8]) -> bool {
     let system = identity::system();
-    let names = identity::names(&From {
+    let (names, _) = identity::names(&From {
         root: &run.ctx.root,
-        repo_roots: &repo_roots(run.rc.settings.value("repo_roots")).roots,
-        no_git: seams::get("STORE_TEST_NO_GIT").is_some_and(|v| v == "1"),
+        repo_roots: &[],
+        no_git: true,
         system: &system,
     });
     let words = identity::vocabulary(&run.brand, &run.spec, &system);

@@ -7,7 +7,7 @@ use super::core;
 use super::core_calls;
 use super::heal::Recipe;
 use super::live::{self, PidState};
-use super::perl::S;
+use super::perl::{self, S};
 use super::risk;
 use super::sctx::{self, Record, Sctx};
 use super::spec;
@@ -15,6 +15,7 @@ use super::stamps::stamp;
 use super::sutil::{self, glue, iso_to_epoch, str_at};
 use crate::corelib::jobrec;
 use crate::corelib::session_path;
+use crate::corelib::sessions;
 use crate::corelib::settings_rules::{self, Relaunch};
 use crate::corelib::util;
 use crate::jsonc::{PStr, Val};
@@ -320,7 +321,7 @@ pub fn verify(c: &mut Sctx, mut a: Ask) -> Result<Verified, End> {
 
     let effects = match &rr {
         Some(rr) => rr.effects,
-        None => effects(c, rec.as_ref(), a.recipe, a.relaunch)?,
+        None => sure(|| effects(c, rec.as_ref(), a.recipe, a.relaunch))?,
     };
     let prod_class = match &cmd {
         Some(cmd) if effects.starts_with("prod-") => settings_rules::prod_class(&mut c.rc, cmd),
@@ -457,6 +458,21 @@ fn without_suffix(c: &Sctx, cmd: &PStr) -> PStr {
     match cut.filter(|b| !b.is_empty()) {
         Some(b) => PStr { b, utf8: cmd.utf8 },
         None => cmd.clone(),
+    }
+}
+
+/// What `read` answers. Where a pattern could not run in it, its answer is no answer (a command that is
+/// outward would read as not outward) and the call is Perl's: nothing is written yet.
+fn sure<T>(read: impl FnOnce() -> Result<T, End>) -> Result<T, End> {
+    let before = perl::take_failure();
+    let r = read();
+    let now = perl::take_failure();
+    if let Some(why) = before {
+        perl::failed(&why);
+    }
+    match now {
+        Some(_) => Err(End::Perl),
+        None => r,
     }
 }
 
@@ -728,15 +744,18 @@ fn owner_state(c: &Sctx, origin: &PStr, rec: Option<&Val>, cur: &Current) -> Own
         .and_then(|r| r.get("owner"))
         .filter(|o| util::is_hash(o));
     let pid = o.and_then(|o| o.get("pid")).and_then(util::scalar);
-    let (pid, lstart) = match pid {
-        Some(pid) => (pid, o.and_then(|o| str_at(o, "lstart"))),
+    let (pid, lstart, placed) = match pid {
+        Some(pid) => {
+            let placed = o.is_some_and(sessions::placed);
+            (pid, o.and_then(|o| str_at(o, "lstart")), placed)
+        }
         None => {
             // no record of the job: the origin's newest process record, the first of equal ones
             let newest = live.iter().rev().max_by_key(|r| ts(r).unwrap_or(0));
             let Some(l) = newest else {
                 return of(Owned::Unknown, None);
             };
-            (PStr::bytes(&l.pid), started(l))
+            (PStr::bytes(&l.pid), started(l), sessions::placed(&l.data))
         }
     };
     let same = |r: &Record| r.pid == pid.b;
@@ -751,7 +770,7 @@ fn owner_state(c: &Sctx, origin: &PStr, rec: Option<&Val>, cur: &Current) -> Own
             let why = |w: &str| str_at(&end.data, "reason").is_some_and(|r| util::is(&r, w));
             // a `gone` record is stamped when the session started again, not when its process ended
             let t = ts(end).filter(|_| !why("gone"));
-            let after = why("clear").then(|| cleared(&pid, lstart.as_ref(), cur, t));
+            let after = why("clear").then(|| cleared(&pid, lstart.as_ref(), placed, cur, t));
             return after.flatten().unwrap_or_else(|| of(Owned::Ended, t));
         }
         let since = ts(own).unwrap_or(0);
@@ -760,11 +779,11 @@ fn owner_state(c: &Sctx, origin: &PStr, rec: Option<&Val>, cur: &Current) -> Own
             .filter(|r| r.live && same(r) && r.epoch == own.epoch && !of_session(r, origin));
         if let Some(t) = later.filter_map(ts).filter(|t| *t > since).min() {
             // /clear: the same process under a later session, whose shells survive
-            let after = cleared(&pid, lstart.as_ref(), cur, Some(t));
+            let after = cleared(&pid, lstart.as_ref(), placed, cur, Some(t));
             return after.unwrap_or_else(|| of(Owned::Ended, Some(t)));
         }
     }
-    match live::pid_state(&pid.b, lstart.as_ref()) {
+    match live::pid_state(&pid.b, lstart.as_ref(), placed) {
         PidState::Gone => return of(Owned::Ended, None),
         PidState::Unverified => return of(Owned::Unverified, None),
         PidState::Match => {}
@@ -783,8 +802,14 @@ fn is_this(pid: &PStr, lstart: Option<&PStr>, cur: &Current) -> bool {
 }
 
 /// `_cleared`: the origin's process after a /clear; None when it is gone.
-fn cleared(pid: &PStr, lstart: Option<&PStr>, cur: &Current, end: Option<i64>) -> Option<Owner> {
-    let state = match live::pid_state(&pid.b, lstart) {
+fn cleared(
+    pid: &PStr,
+    lstart: Option<&PStr>,
+    placed: bool,
+    cur: &Current,
+    end: Option<i64>,
+) -> Option<Owner> {
+    let state = match live::pid_state(&pid.b, lstart, placed) {
         PidState::Gone => return None,
         PidState::Unverified => Owned::Unverified,
         PidState::Match if is_this(pid, lstart, cur) => Owned::Cleared,
@@ -912,4 +937,25 @@ pub fn add_pending(
     let epoch = rec.and_then(|r| r.get("epoch"));
     jobrec::add_pending(&mut c.rc, &dir.b, sha.as_bytes(), v(origin), v(task), epoch)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A pattern that could not run leaves the job to Perl, and an older failure to who asks for it.
+    #[test]
+    fn effects_read_with_a_failed_pattern_are_perls() {
+        perl::take_failure();
+        assert!(matches!(sure(|| Ok("none")), Ok("none")));
+        let read = || {
+            perl::failed("a limit");
+            Ok("none")
+        };
+        assert!(matches!(sure(read), Err(End::Perl)));
+        assert_eq!(perl::take_failure(), None);
+        perl::failed("before");
+        assert!(matches!(sure(|| Ok("none")), Ok("none")));
+        assert_eq!(perl::take_failure().as_deref(), Some("before"));
+    }
 }

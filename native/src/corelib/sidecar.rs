@@ -12,11 +12,21 @@ fn is_slot(name: &[u8]) -> bool {
     rest.is_some_and(|(n, end)| !n.is_empty() && end == b".json")
 }
 
-/// sidecar::newest: the slot object of the highest `seq` under `<sid dir>/bg`; of two with one
-/// number the first by name.
-pub fn newest(sid_dir: &[u8]) -> Option<Val> {
+/// A slot's place among the others: its `seq`. One that is a list or an object is above every number,
+/// as the address that Perl compares then.
+pub fn seq(slot: &Val) -> f64 {
+    match slot.get("seq") {
+        Some(Val::Arr(_) | Val::Obj(_) | Val::Map(_)) => f64::INFINITY,
+        Some(Val::Bool(b)) => f64::from(u8::from(*b)),
+        v => util::number_of(v),
+    }
+}
+
+/// The slots under `<sid dir>/bg` that may be the newest: that of the highest `seq` (of two with one
+/// number the first by name), or every one whose `seq` is a list or an object, since nothing orders those.
+pub fn newest_of(sid_dir: &[u8]) -> Vec<Val> {
     let dir = util::join(&[sid_dir, b"/bg"]);
-    let mut best: Option<(f64, Val)> = None;
+    let mut best: Vec<Val> = Vec::new();
     for name in util::list_dir(&dir) {
         let path = util::join(&[&dir, b"/", &name]);
         let raw = is_slot(&name).then(|| fs::read_file(&path, None)).flatten();
@@ -24,10 +34,17 @@ pub fn newest(sid_dir: &[u8]) -> Option<Val> {
         let Some(slot) = doc.filter(util::is_hash) else {
             continue;
         };
-        let seq = util::number_of(slot.get("seq"));
-        if best.as_ref().is_none_or(|(b, _)| seq > *b) {
-            best = Some((seq, slot));
+        match best.first().map(seq) {
+            Some(b) if seq(&slot) > b => best = vec![slot],
+            Some(b) if b.is_infinite() && seq(&slot) == b => best.push(slot),
+            Some(_) => {}
+            None => best.push(slot),
         }
     }
-    best.map(|(_, slot)| slot)
+    best
+}
+
+/// sidecar::newest: the first of them.
+pub fn newest(sid_dir: &[u8]) -> Option<Val> {
+    newest_of(sid_dir).into_iter().next()
 }

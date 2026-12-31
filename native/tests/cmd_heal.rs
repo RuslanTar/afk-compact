@@ -252,6 +252,10 @@ fn a_recorded_job() {
         with("0 ok", "A=1 B=2 'ls' x", ""),
         with("0 ok", "/bin/ls x", ""),
         with("3 command not found", "./ls x", ""),
+        // a folder on PATH is no program
+        with("3 command not found", "tool x", "")
+            .dir("bin/tool")
+            .env("PATH", "@D/bin:/usr/bin:/bin"),
         with("3 command not found", "caf\u{e9}=1; ls \u{2026}", ""),
         // the effects: whatever is not proven harmless asks
         with("3 effects unknown\nREFUSED: lost-low\n", "make test", write),
@@ -545,6 +549,51 @@ fn recipes() {
         .collect();
     c.extend(single.iter().map(|x| job("0 effects local\n", x)));
     c.push(job("0 effects local\n", "ls -la x; echo \"__exit $?\""));
+    same(&st, &c);
+}
+
+/// With no production class in the spec the built-in one judges, and no production read runs by itself.
+#[test]
+fn a_spec_without_production_classes() {
+    let st = Stage::new("heal-noprod");
+    common::no_prod_classes(&st.plugin);
+    let h = Host::new();
+    let jobs = format!("{ROOT}/.watch/{SID}/jobs.jsonl");
+    let done = "expected outputs: /none/a, /none/b;\n";
+    let job = |want: &str, cmd: &str, more: &str| {
+        let c = h.world(heal(want), Some("prompt_input_exit"));
+        let c = h.lost(c, "b1", cmd, more, "some\n");
+        handoff(c, &recipe("auto", cmd, done), true)
+            .option("relaunch_allow", "\"^[.]/sync\"")
+            .option("unattended_prod_reads", "\"allow\"")
+            .file("cwd/sync.sh", "#!/bin/sh\n")
+            .mode("cwd/sync.sh", 0o755)
+    };
+    let write = ",\"is_read_only\":false";
+    let c = [
+        job("0 effects local\n", "./sync.sh test", write),
+        job(
+            "3 effects prod-write\nREFUSED: effects-prod-write\n",
+            "./sync.sh prod",
+            write,
+        ),
+        job("0 effects none\n", "cat x.log", ""),
+        job(
+            "3 effects prod-read\nREFUSED: effects-prod-read\n",
+            "cat prod.log",
+            "",
+        ),
+        // the recipe alone
+        job("3 effects prod-read\n", "kubectl get pods -n prod", "").no_file(&jobs),
+        case("0 ", &["locate", "--sid", SID])
+            .option("unattended_prod_reads", "\"allow\"")
+            .holds("production: forbid \u{b7} patterns: prod-token + 0 yours"),
+        // the user's own class is a class
+        case("0 ", &["locate", "--sid", SID])
+            .option("unattended_prod_reads", "\"allow\"")
+            .option("prod_patterns", "\"^live\"")
+            .holds("production: allow \u{b7} patterns: 1 yours"),
+    ];
     same(&st, &c);
 }
 

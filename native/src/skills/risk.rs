@@ -16,7 +16,7 @@ use super::sctx::{Record, Sctx, time_of};
 use super::sutil::{self, abs_or, glue, str_at};
 use super::{approvals, core, spec};
 use crate::corelib::rc::RunCtx;
-use crate::corelib::settings_rules::{self, PROD_FALLBACK};
+use crate::corelib::settings_rules;
 use crate::corelib::util;
 use crate::jsonc::{self, PStr, Val};
 use std::collections::{BTreeSet, HashSet};
@@ -428,10 +428,6 @@ fn read(rc: &mut RunCtx, cmd: &S, a: &Ask) -> Result<Risk, End> {
 
 /// `settings::prod_class(\@forms, skills::core::prod())`: the first class that one of the forms matches.
 fn prod_id(rc: &mut RunCtx, forms: &[S]) -> Option<S> {
-    if rc.prod.classes.is_empty() {
-        let (id, re) = PROD_FALLBACK;
-        return forms.iter().any(|f| f.m(re, "")).then(|| s(id));
-    }
     let ids = forms
         .iter()
         .filter_map(|f| settings_rules::prod_class(rc, &f.0));

@@ -161,9 +161,17 @@ struct Found {
     cands: Vec<Listed>,
 }
 
-/// A path as the argument: the file itself, whatever store it is in.
-fn by_path(c: &Sctx, kin: &Kin, p: &PStr) -> Option<Found> {
-    let doc = store::read_doc(p)?;
+/// A path as the argument: the file itself, whatever store it is in. One that cannot be read is still the pick,
+/// with nothing in it and no name, as Perl makes it: never another file in its place.
+fn by_path(c: &Sctx, kin: &Kin, p: &PStr) -> Found {
+    let doc = store::read_doc(p).unwrap_or_else(|| Doc {
+        path: empty(),
+        parsed: store::parse(&empty()),
+        text: empty(),
+        size: 0,
+        cut: false,
+        epoch: None,
+    });
     let bucket = store::bucket_of(p);
     let copy = ["mod", "postcompact", "postcompact-fallback"];
     let is_copy =
@@ -179,7 +187,7 @@ fn by_path(c: &Sctx, kin: &Kin, p: &PStr) -> Option<Found> {
             && n.epoch.unwrap_or(0) > at
             && (prev.is_some_and(|q| util::eq(&q, p)) || util::eq(&sid_of(n), &sid))
     });
-    Some(Found {
+    Found {
         tier: Some(if own { 2 } else { 1 }),
         warn: newer.collect(),
         pick: Some(Listed {
@@ -191,7 +199,7 @@ fn by_path(c: &Sctx, kin: &Kin, p: &PStr) -> Option<Found> {
             export_path: None,
         }),
         cands: Vec::new(),
-    })
+    }
 }
 
 /// A ticket as the argument: the newest file of the one bucket (or of the one export topic) it names. A
@@ -338,8 +346,8 @@ fn find(c: &mut Sctx, a: &Asked, l: &mut Pool, arg: Option<S>) -> Result<Found, 
     let slash = |a: &S| a.0.b.contains(&b'/');
     if let Some(arg) = arg.as_ref().filter(|a| slash(a) || a.0.b.ends_with(b".md")) {
         let p = sutil::abs_path(&arg.0).filter(sutil::is_file);
-        if let Some(f) = p.and_then(|p| by_path(c, &a.kin, &p)) {
-            return Ok(f);
+        if let Some(p) = p {
+            return Ok(by_path(c, &a.kin, &p));
         }
         l.notes.push(glue(&[&"arg: not found ", &arg.0]));
     }

@@ -127,8 +127,9 @@
 //! **write_excl** (util::write_excl; claim-race): mkdir_p(dirname), Ok(false) at once when the
 //! path names anything (Perl's create meets EEXIST before it writes, so a full disk or a quota
 //! cannot turn a claim that is held into an error), then the whole file before the path names
-//! it. On unix the call makes a file of its own name beside the path, `<path>.tmp-<pid>-<4
-//! hex>` (as util::write_atomic names its temp), exclusively, with `mode` (the umask applies),
+//! it. On unix the call makes a file of its own name beside the path, `.<name>.tmp-<pid>-<4
+//! hex>` (a leading dot: every reader of a folder that matches a name from its start, copies.pm's
+//! `_seq` too, passes over it), exclusively, with `mode` (the umask applies),
 //! and opens it a second time read-only (`pin`: the same device and inode, held open so the
 //! inode is not reused), writes the data, sets `mode` through the open handle (fchmod), closes
 //! it, checks that its own name still names the pinned file, links it to the path (link(2)
@@ -168,6 +169,12 @@
 //! The window Perl's way has stays there (PORT-DEBT.md, Native helper residuals): a write or
 //! close that fails leaves the file, a claim held by nobody, as Perl's.
 //! Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`, `close <path>: <reason>`.
+//!
+//! **publish** (watch/export.pm `_write_new`): a report's file, which its reader opens by name, so
+//! nothing partial may stand there. As write_excl, but where the call's own name cannot be linked, and
+//! on Windows, Perl's way: the name taken by an exclusive create, the data written to a file beside it,
+//! renamed over it. A failure takes both away and is an error; so is a name too long for the file
+//! beside it. The folder is not made.
 //!
 //! **os_lock, os_unlock**: the OS lock alone, blocking or not, for the R1 lock users without
 //! an owner record (sidecar.pm's blocking slot.lock, watch/io.pm's non-blocking open_locked,
@@ -1314,20 +1321,34 @@ pub(crate) fn write_all(f: &mut File, data: &[u8]) -> Result<(), Died> {
 /// has it (W-LOCK-2; module text).
 pub fn append(path: &[u8], data: &[u8]) -> Result<(), Died> {
     fs::mkdir_p(&fs::dirname(path))?;
+    let (f, w) = append_open(path, data).map_err(|e| Died::at("open", path, &e))?;
+    w?;
+    sys::close(f).map_err(|e| Died::at("close", path, &e))
+}
+
+/// skills::util::append_line: `append` in a folder that must be there, each failure with the path, and
+/// none for the close.
+pub fn append_line(path: &[u8], data: &[u8]) -> Result<(), Died> {
+    let (_, w) = append_open(path, data).map_err(|e| Died::at("append", path, &e))?;
+    w.map_err(|e| match e.0.strip_prefix(b"write") {
+        Some(why) => Died([b"write ", path, why].concat()),
+        None => e,
+    })
+}
+
+/// The open file and how the write went, its lock let go.
+fn append_open(path: &[u8], data: &[u8]) -> std::io::Result<(File, Result<(), Died>)> {
     let mut o = OpenOptions::new();
     sys::append_opts(&mut o);
     o.create(true);
     sys::opts(&mut o, 0o600);
-    let mut f = o
-        .open(fs::path(path))
-        .map_err(|e| Died::at("open", path, &e))?;
+    let mut f = o.open(fs::path(path))?;
     let locked = os_lock(&f, true) == Os::Locked;
     let w = write_all(&mut f, data);
     if locked {
         os_unlock(&f);
     }
-    w?;
-    sys::close(f).map_err(|e| Died::at("close", path, &e))
+    Ok((f, w))
 }
 
 /// close(2) with its error (Windows: none is reported).
@@ -1385,54 +1406,8 @@ fn write_excl_via(
         return Ok(false);
     }
     let mut between = Some(between);
-    let close_err = |e: std::io::Error| Died::at("close", path, &e);
-    let staged = link.and_then(|l| sys::stage(path, mode).map(|s| (l, s)));
-    if let Some((link, (own, mut f, pin))) = staged {
-        // the whole file under this call's own name first: data, mode, closed
-        let made = write_all(&mut f, data);
-        if made.is_ok() {
-            if let Some(b) = between.take() {
-                b();
-            }
-            // as Perl's chmod, its result not read: the file keeps the mode it was made with
-            let _ = set(&f, mode);
-        }
-        let made = made.and_then(|()| sys::close(f).map_err(close_err));
-        if let Err(e) = made {
-            // the path never named it: no contender read it as a claim
-            sys::remove_own(&pin, &own);
-            // another's claim made meanwhile is all that Perl's create would have met
-            return if held() { Ok(false) } else { Err(e) };
-        }
-        // `pin`, a second open of the file made with it, holds the file's identity (and keeps its
-        // inode from being reused): the own name must still name it when it is linked, and the
-        // path must name it after, or the claim is not this call's file
-        if !sys::names(&pin, &own) {
-            return Err(format!(
-                "create {}: {} is no longer the file this call made",
-                lossy(path),
-                own.display()
-            )
-            .into());
-        }
-        let linked = link(&own, &dst);
-        // a link that reports an error but took (NFS's lost reply) still made the claim
-        let took = sys::names(&pin, &dst);
-        sys::remove_own(&pin, &own);
-        match linked {
-            _ if took => return Ok(true),
-            Ok(()) => {
-                return Err(format!(
-                    "create {}: the file linked to the path is not the one this call made ({} was replaced)",
-                    lossy(path),
-                    own.display()
-                )
-                .into());
-            }
-            Err(e) if e.kind() == ErrorKind::AlreadyExists => return Ok(false),
-            // no hard link here: the file is made at the path, below
-            _ => {}
-        }
+    if let Some(done) = linked(path, data, mode, &mut between, &set, link) {
+        return done;
     }
     // made at the path: Windows, and a folder where this call's own name cannot be made or linked
     let mut o = OpenOptions::new();
@@ -1451,8 +1426,135 @@ fn write_excl_via(
     // this call's. A mode that cannot be set is Perl's chmod, its result ignored: the file keeps the
     // mode it was created with (`mode` with the umask applied, never wider than `mode`).
     let _ = set(&f, mode);
-    sys::close(f).map_err(close_err)?;
+    sys::close(f).map_err(|e| Died::at("close", path, &e))?;
     Ok(true)
+}
+
+/// The whole file under this call's own name, linked to the path (module text, write_excl); None: that
+/// name cannot be made or linked here, and the path is as it was.
+fn linked(
+    path: &[u8],
+    data: &[u8],
+    mode: u32,
+    between: &mut Option<impl FnOnce()>,
+    set: &impl Fn(&File, u32) -> std::io::Result<()>,
+    link: Option<impl FnOnce(&std::path::Path, &std::path::Path) -> std::io::Result<()>>,
+) -> Option<Result<bool, Died>> {
+    let dst = fs::path(path);
+    let held = || std::fs::symlink_metadata(&dst).is_ok();
+    let close_err = |e: std::io::Error| Died::at("close", path, &e);
+    let staged = link.and_then(|l| sys::stage(path, mode).map(|s| (l, s)));
+    if let Some((link, (own, mut f, pin))) = staged {
+        // the whole file under this call's own name first: data, mode, closed
+        let made = write_all(&mut f, data);
+        if made.is_ok() {
+            if let Some(b) = between.take() {
+                b();
+            }
+            // as Perl's chmod, its result not read: the file keeps the mode it was made with
+            let _ = set(&f, mode);
+        }
+        let made = made.and_then(|()| sys::close(f).map_err(close_err));
+        if let Err(e) = made {
+            // the path never named it: no contender read it as a claim
+            sys::remove_own(&pin, &own);
+            // another's claim made meanwhile is all that Perl's create would have met
+            return Some(if held() { Ok(false) } else { Err(e) });
+        }
+        // `pin`, a second open of the file made with it, holds the file's identity (and keeps its
+        // inode from being reused): the own name must still name it when it is linked, and the
+        // path must name it after, or the claim is not this call's file
+        if !sys::names(&pin, &own) {
+            return Some(Err(format!(
+                "create {}: {} is no longer the file this call made",
+                lossy(path),
+                own.display()
+            )
+            .into()));
+        }
+        let linked = link(&own, &dst);
+        // a link that reports an error but took (NFS's lost reply) still made the claim
+        let took = sys::names(&pin, &dst);
+        sys::remove_own(&pin, &own);
+        match linked {
+            _ if took => return Some(Ok(true)),
+            Ok(()) => {
+                return Some(Err(format!(
+                    "create {}: the file linked to the path is not the one this call made ({} was replaced)",
+                    lossy(path),
+                    own.display()
+                )
+                .into()));
+            }
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => return Some(Ok(false)),
+            // no hard link here
+            _ => {}
+        }
+    }
+    None
+}
+
+/// watch/export.pm `_write_new` (module text): the whole file at the path, 0600, or nothing there;
+/// Ok(false) when the path names anything already.
+pub fn publish(path: &[u8], data: &[u8]) -> Result<bool, Died> {
+    let link = |a: &std::path::Path, b: &std::path::Path| std::fs::hard_link(a, b);
+    publish_via(path, data, Some(link), write_all)
+}
+
+/// publish with `link` (None: Perl's way at once) and `write`, which writes the data (tests make each
+/// fail).
+fn publish_via(
+    path: &[u8],
+    data: &[u8],
+    link: Option<impl FnOnce(&std::path::Path, &std::path::Path) -> std::io::Result<()>>,
+    write: impl FnOnce(&mut File, &[u8]) -> Result<(), Died>,
+) -> Result<bool, Died> {
+    const MODE: u32 = 0o600;
+    let dst = fs::path(path);
+    if std::fs::symlink_metadata(&dst).is_ok() {
+        return Ok(false);
+    }
+    let none: &mut Option<fn()> = &mut None;
+    if let Some(done) = linked(path, data, MODE, none, &sys::set_mode, link) {
+        return done;
+    }
+    let make = |p: &std::path::Path| {
+        let mut o = OpenOptions::new();
+        o.write(true).create_new(true);
+        sys::opts(&mut o, MODE);
+        o.open(p)
+    };
+    match make(&dst) {
+        Ok(f) => drop(f),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => return Ok(false),
+        Err(e) => return Err(Died::at("create", path, &e)),
+    }
+    let own = own_name(path);
+    let beside = fs::path(&own);
+    let done = match make(&beside) {
+        Err(e) => Err(Died::at("create", &own, &e)),
+        Ok(mut f) => write(&mut f, data)
+            .and_then(|()| {
+                let _ = sys::set_mode(&f, MODE);
+                sys::close(f).map_err(|e| Died::at("close", &own, &e))
+            })
+            .and_then(|()| std::fs::rename(&beside, &dst).map_err(|e| Died::at("rename", path, &e)))
+            .inspect_err(|_| {
+                let _ = std::fs::remove_file(&beside);
+            }),
+    };
+    if done.is_err() {
+        // this call's own claim, an empty file
+        let _ = std::fs::remove_file(&dst);
+    }
+    done.map(|()| true)
+}
+
+/// The call's own name beside `path`: `.<name>.tmp-<pid>-<4 hex>`.
+fn own_name(path: &[u8]) -> Vec<u8> {
+    let at = path.iter().rposition(|c| *c == b'/').map_or(0, |i| i + 1);
+    let end = format!(".tmp-{}-{}", std::process::id(), crate::sha::rand_hex(4));
+    [&path[..at], b".", &path[at..], end.as_bytes()].concat()
 }
 
 /// `sys::named`'s answer on Windows, from the id of the file the name leads to and the open file's.
@@ -1558,8 +1660,8 @@ mod sys {
         f.set_permissions(std::fs::Permissions::from_mode(mode))
     }
 
-    /// write_excl's own name beside `path` for the whole file, `<path>.tmp-<pid>-<4 hex>` (as
-    /// util::write_atomic names its temp), created exclusively, write-only, with `mode` (the umask
+    /// write_excl's own name beside `path` for the whole file (`own_name`), created exclusively,
+    /// write-only, with `mode` (the umask
     /// applies; write_excl then sets it through the handle), and a second, read-only open of it (not following a link nor
     /// waiting at a FIFO) that holds its identity (the same device and inode as the first); a name
     /// taken is tried again, up to 8 names. None when none can be made (a name too long for the
@@ -1569,11 +1671,7 @@ mod sys {
     pub fn stage(path: &[u8], mode: u32) -> Option<(std::path::PathBuf, File, File)> {
         use std::os::unix::fs::MetadataExt;
         for _ in 0..8 {
-            let mut p = path.to_vec();
-            p.extend_from_slice(
-                format!(".tmp-{}-{}", std::process::id(), crate::sha::rand_hex(4)).as_bytes(),
-            );
-            let own = crate::plat::fs::path(&p);
+            let own = crate::plat::fs::path(&super::own_name(path));
             let mut o = OpenOptions::new();
             o.write(true).create_new(true);
             opts(&mut o, mode);
@@ -2929,6 +3027,45 @@ mod tests {
         std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
     }
 
+    /// publish: the whole file or none, however it is made; a write that fails and a name too long for
+    /// the file beside it leave nothing; what is there stays.
+    #[cfg(unix)]
+    #[test]
+    fn publish_leaves_a_whole_file_or_none() {
+        let full = |f: &mut File, d: &[u8]| {
+            f.write_all(&d[..1]).unwrap();
+            Err(Died::from("write: full".to_string()))
+        };
+        for way in 0..3 {
+            let d = scratch(&format!("publish-{way}"));
+            std::fs::create_dir_all(&d).unwrap();
+            let p = d.join("page.md");
+            let to = bytes(&p);
+            let put = |to: &[u8]| match way {
+                0 => publish(to, b"whole"),
+                1 => publish_via(to, b"whole", Some(no_link), write_all),
+                _ => publish_via(to, b"whole", DIRECT, write_all),
+            };
+            if way > 0 {
+                assert!(publish_via(&to, b"whole", DIRECT, full).is_err());
+                assert_eq!(names_in(&d), Vec::<String>::new());
+            }
+            assert_eq!(put(&to), Ok(true));
+            assert_eq!(std::fs::read(&p).unwrap(), b"whole");
+            assert_eq!(mode_of(&p), 0o600);
+            assert_eq!(put(&to), Ok(false));
+            let long = bytes(&d.join("x".repeat(255)));
+            assert!(put(&long).is_err());
+            assert_eq!(names_in(&d), vec!["page.md".to_string()]);
+            std::os::unix::fs::symlink(d.join("none"), d.join("l")).unwrap();
+            assert_eq!(put(&bytes(&d.join("l"))), Ok(false));
+            assert!(!d.join("none").exists());
+            assert!(put(&bytes(&d.join("no/page.md"))).is_err());
+            assert!(!d.join("no").exists());
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+
     /// The second review's window: a contender that runs while the creator stands between its data
     /// and its mode finds no file at the path, makes the claim and holds it; the creator, whose mode
     /// is refused, takes nothing away, answers that the claim is held and leaves no file of its own.
@@ -3092,7 +3229,7 @@ mod tests {
         let r = write_excl_then(&bytes(&c), b"a\n", 0o600, || {
             if let [one] = names_in(&d.join("c")).as_slice() {
                 let p = d.join("c").join(one);
-                if one.starts_with("claim.tmp-") && chflags("uchg", &p) {
+                if one.starts_with(".claim.tmp-") && chflags("uchg", &p) {
                     own = Some(p);
                 }
             }
@@ -3192,13 +3329,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// The call's own name, made beside the path ("claim.tmp-..."), and the folder it is in.
+    /// The call's own name, made beside the path (".claim.tmp-..."), and the folder it is in.
     #[cfg(unix)]
     fn own_name(dir: &std::path::Path) -> std::path::PathBuf {
         let names = names_in(dir);
         let own: Vec<&String> = names
             .iter()
-            .filter(|n| n.starts_with("claim.tmp-"))
+            .filter(|n| n.starts_with(".claim.tmp-"))
             .collect();
         assert_eq!(own.len(), 1, "{names:?}");
         dir.join(own[0])

@@ -50,6 +50,21 @@ impl Pat {
         self.with(s, |h| captures(&self.rx, h, pos))
     }
 
+    /// `while ($s =~ /\G$re/gc)`: the matches that follow on each other from the start.
+    pub fn run(&self, s: &PStr) -> Vec<Groups> {
+        self.with(s, |h| {
+            let (mut out, mut pos) = (Vec::new(), 0);
+            while let Some(g) = captures(&self.rx, h, pos) {
+                match g[0] {
+                    Some((from, to)) if from == pos && to > pos => pos = to,
+                    _ => break,
+                }
+                out.push(g);
+            }
+            out
+        })
+    }
+
     pub fn find(&self, s: &PStr) -> Option<Groups> {
         self.at(s, 0)
     }

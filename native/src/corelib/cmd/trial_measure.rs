@@ -3,11 +3,13 @@
 //! texts its two forks need. Nothing of the trial is written.
 
 use crate::args::{self, Stop};
+use crate::corelib::gsd::Hash;
 use crate::corelib::measure::here;
 use crate::corelib::trial_config::{self as trial, Trial};
 use crate::corelib::trial_facts::{facts, place};
 use crate::corelib::util;
 use crate::jsonc::{self, PStr, Val};
+use crate::timefmt;
 use std::ffi::OsString;
 
 pub const RUN: Option<crate::Run> = Some(run);
@@ -64,16 +66,20 @@ fn run(argv: &[OsString]) -> i32 {
         if trial::skipped_repo(&cfg, &pl.repo, &pl.name) {
             return skip("repo-skipped", "skip_repos");
         }
-        let facts = facts(&mut rc, &sid, &cwd, &cfg, &pl);
+        let mut facts = facts(&mut rc, &sid, &cwd, &cfg, &pl);
         let queue = util::plain(rc.settings.value("queue_cmd"));
+        let old = trial::old_skill(&rc.ctx, &cfg, queue.as_ref());
+        let native = trial::native(&rc.ctx, &cfg, ver, &sid);
+        let measured = timefmt::iso(timefmt::now(), false);
+        Hash::set(&mut facts, "measured_at", jsonc::s(&measured));
         say(vec![
             ("state", jsonc::s("on")),
             ("skip", Val::Null),
             ("m3", Val::Bool(cfg.m3)),
             ("native_tail", Val::Bool(cfg.native_tail)),
             ("facts", facts),
-            ("old", trial::old_skill(&rc.ctx, &cfg, queue.as_ref())),
-            ("native", trial::native(&rc.ctx, &cfg, ver, &sid)),
+            ("old", old),
+            ("native", native),
         ])
     })
 }

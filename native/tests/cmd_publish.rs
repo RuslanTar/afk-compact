@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::pair::{self, Case, SID, Seen, Stage, case, same_but};
+use common::pair::{self, Case, SID, Seen, Side, Stage, at_once, case, run, same_but};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -243,6 +243,11 @@ fn a_good_draft_and_what_ends_a_call() {
     let good = || call(WROTE, draft(&[]));
     let from = repo(&s);
     let published = format!("{STAGE}/published");
+    let held = |by: &str| {
+        good()
+            .wants("0 ADVISORY pin-locked ")
+            .file(format!("{ROOT}/.sessions/{SID}.json.lock"), by)
+    };
     let cases = [
         good(),
         good().with("--status", "blocked"),
@@ -296,6 +301,14 @@ fn a_good_draft_and_what_ends_a_call() {
             "{\"x\":1,\"lane\":\"lane:a\",\"bucket\":\"old\"}",
         ),
         good().file(format!("{ROOT}/.sessions/{SID}.json"), "no json"),
+        good().file(
+            format!("{ROOT}/.sessions/{SID}.json"),
+            "{\"x\":\"a\tb\",\"lane\":\"lane:hot\",\"resumed_from\":\"/x/h.md\"}",
+        ),
+        // a live process of this machine holds the pin's lock, and one of another machine
+        held("{\"pid\":@PID,\"sid\":\"s\",\"ts\":\"2026-10-21T14:05:00+03:00\"}\n"),
+        held("{\"pid\":7,\"host\":\"elsewhere.invalid\",\"sid\":\"s\"}\n")
+            .holds("this handoff is saved, do not publish it again"),
         set(
             good(),
             ",\"queue_lane\":\"lane:pay/12\",\"previous_session_id\":\"x\",\"lineage_reason\":\"clear\",\"gsd_state\":\"/x/STATE.md\"",
@@ -395,6 +408,8 @@ fn each_finding() {
         recipe(l(base.clone()), "b1.md", "item: B-1 x\nscript: bin/x.sh\ncommand: TODO <the file>\nspawns: an agent\n"),
         recipe(l(base.clone()), "b1.md", "expected outputs: out/<name>.md EXIT=<n>/x run-<that n>\nprompt=\"<the brief above>\"\n"),
         recipe(call(LINT, base.clone()), "b1.md", "item: B-2 a\nprompt=\"write <x y> now\"\nspawns: agent fix-7c-<n>, model opus, effort high\n"),
+        // a counter is one behind the key in small letters alone
+        recipe(call(LINT, base.clone()).holds("recipe-placeholder"), "b1.md", "item: B-2 a\nSpawns: agent (fix-7c-<n>), model opus, effort high\n"),
         recipe(call(WROTE, base.clone()), "b1.md", "item: B-2 a\nscript: evidence/s.sh").file(format!("{BUCKET}/evidence/s.sh"), "x").file(
             format!("{STAGE}/evidence.jsonl"),
             "{\"status\":\"copied\",\"where\":\"keep\",\"src\":\"/q/s.sh\",\"origin\":\"/q/s.sh\",\"copy\":\"@D/acct/.local/state/afk-compact/handoffs/shop/pay-12/evidence/s.sh\",\"sha256\":\"ab\",\"bytes\":3,\"ts\":\"t\",\"mtime\":\"m\",\"scan\":\"excerpt\"}\n\
@@ -665,6 +680,12 @@ fn approvals() {
         )
     };
     let both = format!("{PUSH}{STANDS}");
+    let numbered = |open: &str| {
+        heard(
+            call("0 ADVISORY approval-quote", refs(made_up, open)),
+            &TALK,
+        )
+    };
     let cases = [
         c(WROTE, PUSH),
         c(WROTE, &both),
@@ -680,6 +701,14 @@ fn approvals() {
         call("0 ADVISORY approval-unchecked", a(PUSH)),
         c("0 ADVISORY approval-unchecked", PUSH)
             .no_file(&format!("acct/.claude/projects/-x/{SID}.jsonl")),
+        // a start before 1970 shows no row to be the session's own
+        c("0 ADVISORY approval-unchecked", PUSH).file(
+            format!("{ROOT}/.sessions/by-pid/4194000-1072915200.live-5e55a001.json"),
+            format!(
+                "{{\"pid\":4194000,\"pid_lstart\":\"Thu Jan  1 00:00:00 2004\",\"session_id\":\"{SID}\",\
+                 \"cwd\":\"/x\",\"worktree\":\"/x\",\"source\":\"startup\",\"ts\":\"0001-01-01T00:00:00.000Z\"}}"
+            ),
+        ),
         // the shape
         c(LINT, "- U-4: approval push it\n"),
         c(LINT, "words of no kind\n"),
@@ -722,6 +751,13 @@ fn approvals() {
             ),
             &TALK,
         ),
+        // the next number keeps the zeros of the last one, unless another one follows
+        numbered("- Q-009: x · unasked\n").holds("Q-010"),
+        numbered("- Q-3: x · unasked\n- Q-0099: x · unasked\n").holds("Q-0100"),
+        numbered("- Q-009: x · unasked\n- Q-3: x · unasked\n").holds("Q-10"),
+        numbered("- Q-99999999999999999999: x · unasked\n").holds("Q-100000000000000000000"),
+        numbered("- Q-18446744073709551614: x · unasked\n- Q-1: x · unasked\n")
+            .holds("Q-18446744073709551615"),
         heard(
             call(LINT, format!("{}\n- D-9..D-1 y\n", refs(made_up, "none\n"))),
             &TALK,
@@ -1211,6 +1247,19 @@ fn a_handoff_measured_and_resumed() {
     let cases = [
         lends(measure(), SID, "", &[PUSH, STANDS]).holds("Approvals (checked): U-"),
         lends(measure(), PREV, "", &[PUSH]).holds("(foreign: context only)"),
+        // another session claims this one while git is asked
+        lends(measure(), SID, "", &[PUSH, STANDS])
+            .env("PATH", "@D/bin:/usr/bin:/bin")
+            .file(
+                "bin/git",
+                format!(
+                    "#!/bin/sh\nmkdir -p '@D/{ROOT}/.sessions/successors'\n\
+                     echo '{{\"session_id\":\"{PREV}\",\"ts\":\"2026-10-21T13:00:00+03:00\"}}' \
+                     >'@D/{ROOT}/.sessions/successors/{SID}.json'\nexec /usr/bin/git \"$@\"\n"
+                ),
+            )
+            .mode("bin/git", 0o755)
+            .holds("context only)"),
         lends(measure().arg("--root").arg("@D/else"), SID, "", &[PUSH]),
         lends(measure().without("--sid"), SID, "", &[PUSH]),
         lends(measure(), SID, "", &[PUSH]).option("protected_branches", "\"feat/z\""),
@@ -1347,6 +1396,315 @@ fn project_copy() {
             .link(&format!("{BUCKET}/a.md"), "@D/none"),
     ];
     check(&s, &cases);
+}
+
+// ------------------------------------------------------------------ git, and what it does not say
+
+/// A git that notes what it was asked and does not answer some of it. `GIT_ON`: a word of the arguments.
+const STUB: &str = "#!/bin/sh
+echo \"$*\" >> \"$GIT_LOG\"
+case \"$*\" in *\"$GIT_ON\"*) case \"$GIT_HOW\" in
+  slow) exec sleep 30 ;;
+  kill) kill -9 $$ ;;
+esac ;; esac
+exec /usr/bin/git \"$@\"
+";
+
+fn stub(c: Case, on: &str, how: &str) -> Case {
+    c.file("bin/git", STUB)
+        .mode("bin/git", 0o755)
+        .env("PATH", "@D/bin:/usr/bin:/bin")
+        .env("GIT_LOG", "@D/git.log")
+        .env("GIT_ON", on)
+        .env("GIT_HOW", how)
+}
+
+/// The same questions in the same order: git.log is among the files compared.
+#[test]
+fn what_git_is_asked() {
+    // the one question more is the ticket's, asked before the first file is written (README)
+    fn early(seen: &mut Seen) {
+        mask(seen);
+        let log = seen.left.iter_mut().find(|l| l.starts_with("\"git.log\""));
+        let log = log.expect("git was asked");
+        let (head, rest) = log.split_once(" \"").unwrap();
+        let (one, more) = rest.split_once("\\n").unwrap();
+        if one.ends_with("/shop rev-parse --abbrev-ref HEAD") {
+            *log = format!("{head} \"{more}");
+        }
+    }
+    let s = Stage::new("d2-asked");
+    let from = repo(&s);
+    std::os::unix::fs::symlink("/dev/null", from.join("nothing")).unwrap();
+    let within = |c: Case| {
+        let at = ",\"cwd\":\"@D/shop\",\"worktree\":\"@D/shop\"";
+        stub(set(c, at).tree(&from, "shop"), "none", "")
+    };
+    let a = |l: &str| draft(&[("Approvals", l)]);
+    let no_talk = |c: Case| c.no_file(&format!("acct/.claude/projects/-x/{SID}.jsonl"));
+    let cases = [
+        within(call(WROTE, draft(&[]))),
+        within(heard(call(WROTE, a(PUSH)), &TALK)),
+        // nothing to look for the words in: git is not asked for the approval
+        within(call("0 ADVISORY approval-unchecked", a(PUSH))),
+        no_talk(within(heard(
+            call("0 ADVISORY approval-unchecked", a(PUSH)),
+            &TALK,
+        ))),
+    ];
+    same_but(&s, &cases, early);
+}
+
+/// The one handoff a call left.
+fn published(seen: &Seen) -> &str {
+    let l: Vec<&String> = seen
+        .left
+        .iter()
+        .filter(|l| l.starts_with(&format!("\"{BUCKET}/{STEM}")))
+        .collect();
+    assert_eq!(l.len(), 1, "{seen:?}");
+    l[0]
+}
+
+/// The ids a call's handoff names as checked.
+fn checked(seen: &Seen) -> String {
+    let t = published(seen);
+    let l = t.split("approvals_checked: ").nth(1);
+    l.map_or(String::new(), |l| l.split("\\n").next().unwrap().into())
+}
+
+/// A git call that did not end by itself takes its answer from the approvals that asked for it, and from
+/// nothing else. Perl reads such an answer as `nothing there` and may list the approval.
+#[test]
+fn a_git_that_does_not_answer() {
+    let s = Stage::new("d2-lost");
+    let dir = s.dir.join("n");
+    let topic = "- U-6: approval \"push topic to origin now please\" — action git push origin topic · targets branch topic · once · not yet used\n";
+    let main = "- U-8: approval \"push main to origin now please\" — action git push origin main · targets branch main · once · not yet used\n";
+    let all = format!("{PUSH}{STANDS}{topic}{main}");
+    let mut talk = TALK.to_vec();
+    talk.push(("user", "push topic to origin now please"));
+    talk.push(("user", "push main to origin now please"));
+    // U-5 is carried from the own chain, which asks git nothing
+    let c = || {
+        let c = heard(call(WROTE, draft(&[("Approvals", &all)])), &talk);
+        lends(c, SID, "", &[STANDS])
+    };
+    let well = run(&s, &dir, &stub(c(), "none", ""), Side::Native);
+    assert_eq!(
+        (well.code, &checked(&well)[..]),
+        (Some(0), "U-4, U-5, U-6, U-8")
+    );
+    for (on, how, left) in [
+        ("symbolic-ref", "slow", "U-5"),
+        ("symbolic-ref", "kill", "U-5"),
+        ("for-each-ref", "kill", "U-4, U-5"),
+        ("--show-toplevel", "kill", "U-4, U-5, U-6"),
+        ("--get-regexp", "kill", "U-4, U-5, U-6"),
+    ] {
+        let c = stub(c(), on, how);
+        let n = run(&s, &dir, &c, Side::Native);
+        let out = String::from_utf8_lossy(&n.out).into_owned();
+        assert_eq!(
+            (n.code, &n.err[..]),
+            (Some(0), &b""[..]),
+            "{on} {how}: {n:?}"
+        );
+        assert!(out.contains("Wrote handoff to: "), "{on} {how}: {out}");
+        assert_eq!(checked(&n), left, "{on} {how}: {out}");
+        let lost = 4 - left.split(", ").count();
+        let told = out.matches("ADVISORY approval-unchecked").count();
+        assert_eq!(told, lost, "{on} {how}: {out}");
+        assert!(published(&n).contains("- U-8: approval"), "the line stays");
+        assert_eq!(run(&s, &dir, &c, Side::Perl).code, Some(0), "{on} {how}");
+    }
+    // a refusal is looked for with git's help: the standing approval it could cover is not put back
+    let refusal = "{\"type\":\"assistant\",\"uuid\":\"t1\",\"timestamp\":\"@AT\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tu1\",\"name\":\"mcp__a__b\",\"input\":{}}]}}";
+    let turn = |rows: &[(&str, &str)]| {
+        let c = heard(call(WROTE, draft(&[("Approvals", STANDS_CX)])), rows);
+        let c = lends(c, SID, "", &[STANDS]);
+        set(
+            c,
+            &format!(
+                ",\"handoff_ht\":\"{HT}\",\"previous_kind\":\"own\",\"previous_handoff\":\"@D/{BASE}\""
+            ),
+        )
+    };
+    let quiet = [("user", "hello there"), ("raw", refusal)];
+    let n = run(&s, &dir, &turn(&quiet), Side::Native);
+    assert_eq!((n.code, &checked(&n)[..]), (Some(0), "U-5"), "{n:?}");
+    // a subagent's transcript that cannot be read may hold a refusal
+    let shut = format!("acct/.claude/projects/-x/{SID}/subagents/agent-a.jsonl");
+    let n = run(&s, &dir, &turn(&quiet).dir(&shut), Side::Native);
+    assert_eq!((n.code, &checked(&n)[..]), (Some(0), ""), "{n:?}");
+    assert!(published(&n).contains("context only"), "{n:?}");
+    // the lint of a handoff the user asked for goes on with what was read, as Perl's
+    let l = heard(call(WROTE, draft(&[("Approvals", PUSH)])), &TALK).dir(&shut);
+    check(&s, &[l]);
+}
+
+/// Not as in Perl: the refusals of the subagents count when the main transcript cannot be read. Perl looks no
+/// further then, and an approval carried from the own chain is listed as checked although it was refused.
+#[test]
+fn a_main_transcript_that_cannot_be_read() {
+    let s = Stage::new("d2-shut");
+    let dir = s.dir.join("n");
+    let refusal = "{\"type\":\"assistant\",\"uuid\":\"t1\",\"timestamp\":\"2026-10-21T13:30:00+03:00\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tu1\",\"name\":\"Bash\",\"input\":{\"command\":\"git push origin feat/z\"}}]}}\n\
+         {\"type\":\"user\",\"uuid\":\"t2\",\"timestamp\":\"2026-10-21T13:30:01+03:00\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tu1\",\"is_error\":true,\"content\":\"Permission to use Bash with command git push origin feat/z has been denied.\"}]}}\n";
+    let c = heard(call(WROTE, draft(&[("Approvals", PUSH)])), &TALK);
+    let c = lends(c, SID, "", &[PUSH]).file(
+        format!("acct/.claude/projects/-x/{SID}/subagents/agent-a.jsonl"),
+        refusal,
+    );
+    let refused = |n: &Seen| {
+        assert_eq!(n.code, Some(3), "{n:?}");
+        let out = String::from_utf8_lossy(&n.out).into_owned();
+        assert!(out.starts_with("LINT approval-denied line "), "{out}");
+    };
+    // while it can be read both refuse
+    check(&s, &[c.clone().wants("3 LINT approval-denied line ")]);
+    let shut = c.mode(&format!("acct/.claude/projects/-x/{SID}.jsonl"), 0);
+    refused(&run(&s, &dir, &shut, Side::Native));
+    let perl = run(&s, &dir, &shut, Side::Perl);
+    assert_eq!((perl.code, &checked(&perl)[..]), (Some(0), "U-4"));
+}
+
+/// `measure <handoff>` lists an approval that rests on a lost answer as unchecked, and the others as before.
+#[test]
+fn a_git_that_does_not_answer_for_a_handoff() {
+    let s = Stage::new("d2-lost-lends");
+    let dir = s.dir.join("n");
+    let send = "- U-9: approval \"send the weekly report\" — action send the weekly report · targets report · once · not yet used\n";
+    let path = format!("@D/{BASE}");
+    let measure = heard(
+        case("0 Measured facts", &["measure", &path, "--sid", SID]),
+        &TALK,
+    );
+    let c = || lends(measure.clone(), SID, "", &[PUSH, send]);
+    let said = |c: &Case| {
+        let n = run(&s, &dir, c, Side::Native);
+        assert_eq!(n.code, Some(0), "{n:?}");
+        String::from_utf8_lossy(&n.out).into_owned()
+    };
+    let well = said(&stub(c(), "none", ""));
+    assert!(well.contains("Approvals (checked): U-4 "), "{well}");
+    for (on, how) in [("symbolic-ref", "slow"), ("symbolic-ref", "kill")] {
+        let out = said(&stub(c(), on, how));
+        assert!(
+            out.contains("Approvals (checked): U-9 "),
+            "{on} {how}: {out}"
+        );
+        assert!(
+            out.contains("Approvals (unchecked, re-ask): U-4 (git gave no answer)"),
+            "{on} {how}: {out}"
+        );
+    }
+}
+
+/// A folder whose name is not ASCII: Perl holds it as characters here (as bytes in `measure --copy`,
+/// tests/approvals.rs), so a file in it is a file and no branch, and the push of it asks.
+#[test]
+fn a_folder_whose_name_is_not_ascii() {
+    let s = Stage::new("d2-folder");
+    let ask = "- U-3: approval \"push it\" — action push docs/guide · targets docs/guide @ new · once · not yet used\n";
+    let talk = [
+        ("user", "hello there"),
+        ("assistant", "Shall I push it?"),
+        ("user", "push it"),
+    ];
+    let at = |c: Case, file: bool| {
+        let c = c.within("caf\u{e9}");
+        if file {
+            c.file("caf\u{e9}/docs/guide", "x")
+        } else {
+            c
+        }
+    };
+    let new = |w: &str| heard(call(w, draft(&[("Approvals", ask)])), &talk);
+    let path = format!("@D/{BASE}");
+    let measure = || {
+        let c = case("0 Measured facts", &["measure", &path, "--sid", SID]);
+        lends(heard(c, &talk), SID, "", &[ask])
+    };
+    let cases = [
+        at(new("0 ADVISORY approval-quote"), true),
+        at(new("0 Wrote handoff to: "), false),
+        at(measure().holds("Approvals (gate, re-ask): U-3"), true),
+        at(measure().holds("Approvals (checked): U-3"), false),
+    ];
+    check(&s, &cases);
+}
+
+/// `settings.json` of a stage whose own `settings` are no object: Perl's die text names a line of its source.
+#[test]
+fn a_stage_whose_settings_are_no_object() {
+    let s = Stage::new("d2-stage");
+    let with = |w: &str, v: &str| set(call(w, draft(&[])), &format!(",\"settings\":{v}"));
+    let dies = "70 publish: Not a HASH reference";
+    let text = "70 publish: Can't use string (\"";
+    let cases = [
+        with(dies, "[]"),
+        with(dies, "[1]"),
+        with(text, "\"x\""),
+        with(text, "true"),
+        with(text, "7"),
+        with(WROTE, "null"),
+        with(WROTE, "0"),
+        with(WROTE, "\"\""),
+        with(WROTE, "{}"),
+    ];
+    same_but(&s, &cases, |seen| {
+        mask(seen);
+        let t = String::from_utf8_lossy(&seen.err).into_owned();
+        if let Some((head, tail)) = t.split_once(" at /")
+            && tail.contains("/helper/")
+        {
+            seen.err = format!("{head}\n").into_bytes();
+        }
+    });
+}
+
+/// One stage published twice at once, by Perl and by this helper.
+#[test]
+fn two_publishes_of_one_stage() {
+    let s = Stage::new("d2-twice");
+    let turn = || set(call("", draft(&[])), &format!(",\"handoff_ht\":\"{HT}\""));
+    let mut met = 0;
+    for i in 0..12 {
+        let first = [Side::Native, Side::Perl][i % 2];
+        let c = if i < 8 { turn() } else { call("", draft(&[])) };
+        let (both, left) = at_once(&s, &s.dir.join("t"), &c, first);
+        let codes = [both[0].status.code(), both[1].status.code()];
+        let wrote = codes.iter().filter(|c| **c == Some(0)).count();
+        let made: Vec<&String> = left
+            .iter()
+            .filter(|l| l.starts_with(&format!("\"{BUCKET}/{STEM}")))
+            .collect();
+        let why = format!("round {i}: {both:?}\n{made:#?}");
+        // a handoff turn has one handoff; without one each writer that got through has a file of its own
+        assert_eq!(made.len(), wrote, "{why}");
+        assert!(wrote == 1 || wrote == 2 && i >= 8, "{why}");
+        for l in &made {
+            assert!(
+                l.contains(&format!("n={NONCE}\u{27eb}\\n\"")),
+                "whole: {why}"
+            );
+        }
+        let hidden = left.iter().any(|l| l.contains(".md.publish-"));
+        assert!(!hidden, "a temp file is left: {why}");
+        for o in &both {
+            let t = [&o.stdout[..], &o.stderr[..]].concat();
+            let t = String::from_utf8_lossy(&t).into_owned();
+            let known = [
+                "Wrote handoff to: ",
+                "REFUSED: handoff-exists ",
+                "REFUSED: already-published",
+            ];
+            assert!(known.iter().any(|k| t.contains(k)), "{why}");
+            met += usize::from(t.contains("handoff-exists"));
+        }
+    }
+    println!("{met} met at the claim");
 }
 
 // ------------------------------------------------------------------ the case files' drafts
