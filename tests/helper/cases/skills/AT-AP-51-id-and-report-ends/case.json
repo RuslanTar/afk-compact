@@ -2958,7 +2958,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once CI is green\"; the summary adds: \"see also U-3\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once CI is green; see also U-3\"$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -2986,7 +2986,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; not before this is met: \"Once CI is green\"; the summary adds: \"see also U-3\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; not before this is met: \"Once CI is green; see also U-3\"$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -3014,7 +3014,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once CI is green\"; the summary adds: \"see also U-3\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); not before this is met: \"once CI is green; see also U-3\"$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
