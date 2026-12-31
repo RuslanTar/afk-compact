@@ -206,6 +206,15 @@ impl S {
         l.into_iter().map(|g| Cap { s: self, g }).collect()
     }
 
+    /// `while ($s =~ /\Gp/gc)` with a `pos` of the caller's.
+    pub fn walk(&self, p: impl Pat, f: &'static str) -> Walk<'_> {
+        Walk {
+            s: self,
+            re: p.re(f),
+            hay: Hay::new(&self.0),
+        }
+    }
+
     /// Group 1 of each match, for `$s =~ /(p)/g` in list context.
     pub fn firsts(&self, p: impl Pat, f: &'static str) -> Vec<S> {
         self.all(p, f).iter().map(|c| c.s(1)).collect()
@@ -402,6 +411,23 @@ impl Cap<'_> {
 
     pub fn end(&self) -> usize {
         self.span(0).1
+    }
+}
+
+/// A string that is read match by match. It is looked over once, however many matches there are.
+pub struct Walk<'a> {
+    s: &'a S,
+    re: Rc<Re>,
+    hay: Hay<'a>,
+}
+
+impl<'a> Walk<'a> {
+    /// The match that begins at the place; the text before it is there for a look behind.
+    pub fn at(&self, from: usize) -> Option<Cap<'a>> {
+        let r = self.re.on(self.s)?.captures_at(&self.hay, from);
+        let g = r.map_err(|e| failed(e.message())).ok().flatten()?;
+        let c = Cap { s: self.s, g };
+        (c.start() == from).then_some(c)
     }
 }
 
