@@ -63,6 +63,10 @@ pub fn test_builtins() -> &'static [Builtin] {
             run: t_rollup,
         },
         Builtin {
+            name: "w_fs_2",
+            run: cache_save::t_w_fs_2,
+        },
+        Builtin {
             name: "watch_call",
             run: testcall::run,
         },

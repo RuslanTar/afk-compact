@@ -183,7 +183,9 @@ fn whole_stop(rc: &mut RunCtx, v: &Val) -> Tv {
     own.reader.away = util::truthy(given.get("away"));
     own.reader.script = util::truthy(given.get("script"));
     let payload = v.get("payload").cloned().unwrap_or(Val::Null);
-    stop::on_stop(rc, payload, own).map_or(Tv::Null, |l| Tv::text(&l))
+    stop::on_stop(rc, payload, own).map_or(Tv::Null, |l| {
+        Tv::Obj(vec![("$b64".into(), Tv::Str(testkit::b64_encode(&l)))])
+    })
 }
 
 /// What the small readers of a spec give.

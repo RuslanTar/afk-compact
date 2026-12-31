@@ -118,6 +118,7 @@ pub const PORTED: &[&str] = &[
     "watch_step",
     "detect_tsv",
     "copy_text",
+    "w_fs_2",
 ];
 
 const USAGE: &str = "usage: __test ping | __test <builtin> --root DIR";
