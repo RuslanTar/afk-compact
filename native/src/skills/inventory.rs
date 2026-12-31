@@ -266,25 +266,6 @@ fn file(p: &PStr) -> PStr {
     }
 }
 
-/// Whether this process may make a socket: without one nothing is known of a port, and connect_timeout's error
-/// does not say that it was that. Not asked on Windows.
-fn sockets() -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::fd::{FromRawFd, OwnedFd};
-        // SAFETY: no pointer is passed; a descriptor that comes back is ours alone.
-        unsafe {
-            let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
-            s >= 0 && {
-                drop(OwnedFd::from_raw_fd(s));
-                true
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    true
-}
-
 /// `_listening`: whether something answers on a port of this machine, within a second.
 fn listening(port: &PStr) -> &'static str {
     let n = std::str::from_utf8(&port.b)
@@ -293,12 +274,48 @@ fn listening(port: &PStr) -> &'static str {
     let Some(n) = n.filter(|n: &u16| *n > 0) else {
         return "unknown";
     };
-    if !sockets() {
-        return "unknown";
-    }
     let at = SocketAddr::from((Ipv4Addr::LOCALHOST, n));
     match TcpStream::connect_timeout(&at, Duration::from_secs(1)) {
         Ok(_) => "yes",
-        Err(_) => "no",
+        Err(e) => unanswered(&e),
+    }
+}
+
+/// `no` for what the connect itself says; any other error (no socket to be had, first of all) tells nothing of
+/// the port. Perl says `no` too when a system rule forbids the connect, which looks here as one that forbids
+/// the socket.
+fn unanswered(e: &std::io::Error) -> &'static str {
+    use std::io::ErrorKind as K;
+    match e.kind() {
+        K::ConnectionRefused
+        | K::ConnectionReset
+        | K::ConnectionAborted
+        | K::TimedOut
+        | K::WouldBlock
+        | K::AddrNotAvailable
+        | K::HostUnreachable
+        | K::NetworkUnreachable
+        | K::NetworkDown => "no",
+        _ => "unknown",
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_socket_says_nothing_of_a_port() {
+        // EPERM, EACCES, EMFILE and ENFILE have these numbers on Linux and macOS
+        for n in [1, 13, 24, 23] {
+            let e = std::io::Error::from_raw_os_error(n);
+            assert_eq!(unanswered(&e), "unknown", "{e}");
+        }
+        // a port that was free a moment ago
+        let l = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let at = PStr::ascii(&l.local_addr().unwrap().port().to_string());
+        assert_eq!(listening(&at), "yes");
+        drop(l);
+        assert_eq!(listening(&at), "no");
     }
 }

@@ -361,8 +361,11 @@ fn an_ended_child_of_the_helper() {
 #[test]
 fn a_start_in_the_hour_set_back() {
     let st = Stage::new("wait-dst");
-    // SAFETY: sysconf takes a constant and returns a number.
-    let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+    let hz = std::process::Command::new("getconf")
+        .arg("CLK_TCK")
+        .output();
+    let hz = String::from_utf8(hz.unwrap().stdout).unwrap();
+    let hz: i64 = hz.trim().parse().unwrap();
     let (boot, first, second) = (1_762_000_000i64, 1_762_061_400i64, 1_762_065_000i64);
     let call = |want: &str, start: i64, asked: i64| {
         let ticks = (start - boot) * hz;

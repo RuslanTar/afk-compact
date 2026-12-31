@@ -341,9 +341,8 @@ mod tests {
             crate::sha::rand_hex(6)
         );
         let p = std::env::temp_dir().join(name);
-        let c = std::ffi::CString::new(p.to_str().unwrap()).unwrap();
-        // SAFETY: a NUL-terminated path.
-        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        let made = std::process::Command::new("mkfifo").arg(&p).status();
+        assert!(made.unwrap().success());
         let path = PStr::bytes(p.to_str().unwrap().as_bytes());
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {

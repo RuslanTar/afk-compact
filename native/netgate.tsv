@@ -802,6 +802,7 @@ libc	src/watchexport/cli.rs	W_OK	whether the folder for the zip can be written (
 ## src/skills/wait_scan.rs
 libc	src/skills/wait_scan.rs	waitpid	wait: a job whose parent became this helper is reaped, so its end is seen (wait.pm _running)
 libc	src/skills/wait_scan.rs	WNOHANG	the same call
+libc	src/skills/wait_scan.rs	O_NONBLOCK	wait: a FIFO in the place of the file is refused, never waited for (wait.pm _scan)
 
 ## src/skills/jobs.rs
 
