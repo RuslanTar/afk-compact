@@ -44,7 +44,8 @@ for both windows-amd64 and windows-arm64 (tests/launcher/SPEC.md MAN-1, TGT-1).
 The native helper's settings table (helper port): native/src/corelib/settings_table.rs, the keys,
 types, defaults, export classes, read rules and sections of plugin/helper/lib/settings.pm, read by running
 tools/lib/settings-table.pl, so building and --check need a perl. An --out copy leaves it out: it
-holds the plugin, not the crate.
+holds the plugin, not the crate. The same way native/src/watchexport/schema_table.rs, the allow list of
+`report`, comes from plugin/helper/lib/watch/export_schema.pm (tools/lib/export-schema.pl).
 
 Build-time rules: strip
 `[ \\t]*<!--.*?-->` (multi-line) and fill `{{plugin}}`. The docs, the landing page and the
@@ -112,6 +113,9 @@ SHIPPED_NEVER = ("STORE_RECORD_DIR", "STORE_RECORD_INNER", "record-calls", "perl
 SETTINGS_LIB = "plugin/helper/lib"
 SETTINGS_DUMP = "tools/lib/settings-table.pl"
 SETTINGS_RS = "native/src/corelib/settings_table.rs"
+# The allow list of `report`, made from the Perl helper's watch/export_schema.pm (export_schema()).
+SCHEMA_DUMP = "tools/lib/export-schema.pl"
+SCHEMA_RS = "native/src/watchexport/schema_table.rs"
 # Where a key's value may come from, by its rule, the first source that has one first; for a
 # `tighten` key every source counts and the strictest value wins. The order is code in
 # settings.pm's resolve(), not a table: tools/lib/test_settings_table.py holds this one to it.
@@ -500,25 +504,36 @@ def ts_header(src):
 
 def settings_table(lib=None):
     """settings.pm's tables as tools/lib/settings-table.pl prints them ({keys, sections, flag_alias,
-    values}), read from the folder lib (default this tree's). The perl gets no HOME and none of the
-    caller's PERL* or CLAUDE_* names; it loads the module and calls none of its functions."""
+    values}), read from the folder lib (default this tree's)."""
+    return perl_table(SETTINGS_DUMP, SETTINGS_RS, lib)
+
+
+def export_schema(lib=None):
+    """watch/export_schema.pm's tables as tools/lib/export-schema.pl prints them ({version, envelope,
+    schema, builtin_tools, section_keep, content}), read from the folder lib (default this tree's)."""
+    return perl_table(SCHEMA_DUMP, SCHEMA_RS, lib)
+
+
+def perl_table(dump, rs, lib):
+    """The JSON the script dump prints of the helper's modules in the folder lib (default this
+    tree's), for the file rs. The perl gets no HOME and none of the caller's PERL* or CLAUDE_* names."""
     git = hostrun.git_dir() if hostrun.windows() else None
     perl = os.path.join(git, "usr", "bin", "perl.exe") if git else shutil.which("perl") or "/usr/bin/perl"
-    argv = [perl, os.path.join(REPO, SETTINGS_DUMP), lib or os.path.join(REPO, SETTINGS_LIB)]
+    argv = [perl, os.path.join(REPO, dump), lib or os.path.join(REPO, SETTINGS_LIB)]
     env = hostrun.child_env({"PATH": os.environ.get("PATH", ""), "LC_ALL": "C", "PERL_BADLANG": "0"})
     try:
         r = subprocess.run(argv, capture_output=True, env=env)
     except OSError as e:
-        die("{} needs a perl: {}".format(SETTINGS_RS, e))
+        die("{} needs a perl: {}".format(rs, e))
     if r.returncode != 0:
-        die("{}: {}".format(SETTINGS_DUMP, r.stderr.decode("utf-8", "replace").strip() or "exit {}".format(r.returncode)))
+        die("{}: {}".format(dump, r.stderr.decode("utf-8", "replace").strip() or "exit {}".format(r.returncode)))
     return json.loads(r.stdout.decode("utf-8"))
 
 
 def rs_str(s):
     """A Rust string literal of s, which must be printable ASCII (every value of the table is)."""
     if not isinstance(s, str) or not re.match(r"\A[ -~]*\Z", s):
-        die("{}: {!r} is not printable ASCII text".format(SETTINGS_RS, s))
+        die("{!r} is not printable ASCII text, which a generated Rust table holds only".format(s))
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
@@ -567,6 +582,54 @@ def settings_rs(doc):
             out.append("pub const {}: usize = {};\n".format(name.upper(), v))
         else:
             out.append("pub const {}: &str = {};\n".format(name.upper(), rs_str(v)))
+    return "".join(out)
+
+
+# export-schema.pl's one-word classes -> the variants of native/src/watchexport/schema.rs `Class`.
+SCHEMA_CLASSES = {"num": "Num", "int": "Int", "bool": "Bool", "hash": "Hash", "actor": "Actor", "slot": "Slot",
+                  "word": "Word", "tool": "Tool", "heading": "Heading", "drop": "Drop", "nonce": "Nonce", "id6": "Id6",
+                  "hex8": "Hex8", "hex12": "Hex12", "stamp": "Stamp", "ts": "Ts", "version": "Version", "model": "Model",
+                  "rule": "Rule", "window": "Window", "wsrc": "Wsrc"}
+
+
+def schema_class(c):
+    """One class of export_schema()'s answer as a Rust expression."""
+    if isinstance(c, str):
+        return "Class::" + SCHEMA_CLASSES[c]
+    kind, args = c[0], c[1:]
+    if kind == "enum":
+        return "Class::Enum({})".format(rs_strs(args[0]))
+    if kind == "pre":
+        return "Class::Pre({}, {})".format(rs_strs(args[0]), rs_strs(args[1]))
+    if kind in ("list", "counts"):
+        return "Class::{}(&{})".format(kind.capitalize(), schema_class(args[0]))
+    if kind == "or":
+        return "Class::Or(&{}, {})".format(schema_class(args[0]), rs_strs(args[1]))
+    if kind == "obj":
+        return "Class::Obj(&[{}])".format(", ".join("({}, {})".format(rs_str(f), schema_class(x)) for f, x in args[0]))
+    die("{}: no class {!r}".format(SCHEMA_RS, kind))
+
+
+def schema_rs(doc):
+    """SCHEMA_RS's text from export_schema()'s answer (its types: native/src/watchexport/schema.rs)."""
+    def rows(fields, pad):
+        return "".join("{}({}, {}),\n".format(pad, rs_str(f), schema_class(c)) for f, c in fields)
+    out = [ts_header("plugin/helper/lib/watch/export_schema.pm").replace("// ", "//! ", 1),
+           "\nuse super::schema::{Class, Fields};\n",
+           "\n/// export_schema.pm's $VERSION.\npub const VERSION: i64 = {};\n".format(int(doc["version"])),
+           "\n/// %ENVELOPE: the fields of every row, by name.\n#[rustfmt::skip]\npub static ENVELOPE: Fields = &[\n",
+           rows(doc["envelope"], "    "), "];\n",
+           "\n/// %SCHEMA: each `ev` and its fields, both by name.\n#[rustfmt::skip]\n"
+           "pub static SCHEMA: &[(&str, Fields)] = &[\n"]
+    for ev, fields in doc["schema"]:
+        out.append("    ({}, &[\n{}    ]),\n".format(rs_str(ev), rows(fields, "        ")) if fields
+                   else "    ({}, &[]),\n".format(rs_str(ev)))
+    out.append("];\n")
+    for name, what in (("builtin_tools", "@BUILTIN_TOOLS"), ("section_keep", "@SECTION_KEEP")):
+        out.append("\n/// {}.\n#[rustfmt::skip]\npub const {}: &[&str] = {};\n".format(what, name.upper(), rs_strs(doc[name])))
+    out.append("\n/// @CONTENT_KINDS and each kind's flag in the manifest.\n#[rustfmt::skip]\n"
+               "pub const CONTENT: &[(&str, &str)] = &[{}];\n".format(
+                   ", ".join("({}, {})".format(*map(rs_str, row)) for row in doc["content"])))
     return "".join(out)
 
 
@@ -701,6 +764,7 @@ def plan(brand, test_build=False):
         render_claude_launcher(read("src/claude-launcher.tmpl"), brand), EXEC)
 
     out[SETTINGS_RS] = (settings_rs(settings_table()), PLAIN)
+    out[SCHEMA_RS] = (schema_rs(export_schema()), PLAIN)
 
     if os.path.exists(os.path.join(REPO, "LICENSE")):
         out["plugin/LICENSE"] = (read("LICENSE"), PLAIN)
@@ -1124,7 +1188,7 @@ def main(argv):
             shutil.copy2(src, dst)
         if variant is not None:
             gen = apply_variant(gen, variant)
-        gen = {rel: v for rel, v in gen.items() if rel != SETTINGS_RS}    # the copy holds no crate
+        gen = {rel: v for rel, v in gen.items() if rel not in (SETTINGS_RS, SCHEMA_RS)}    # the copy holds no crate
         for rel, (text, mode) in gen.items():
             write_file(root, rel, text, mode)
         print("built {} files for {} into {}{}".format(len(gen), brand["name"], root,
