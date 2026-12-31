@@ -274,6 +274,16 @@ fn normal_calls() {
             .file("w/.watch/notice/watcher-1.shown", "")
             .step(call(&w, &[]).env("CLAUDE_PLUGIN_OPTION_WATCHER", "off")),
     ];
+    for (name, home) in [("no home", ""), ("a home with a slash", "home//")] {
+        let home = if home.is_empty() {
+            String::new()
+        } else {
+            w.at(home)
+        };
+        let c = case(name).file("w/r1/b1/compact/a.md", "a summary\n");
+        all.push(c.step(call(&w, &["--with-summaries"]).env("HOME", &home)));
+    }
+    all.push(one("a relative folder", &["--out", "home/../home"]));
     // a home whose Downloads is no folder of its own
     let mut home = call(&w, &[]);
     home = home.env("HOME", &w.at("x"));
@@ -1056,6 +1066,7 @@ fn the_keys_are_made_once() {
     let r = w.run(
         Who::Native,
         &base
+            .clone()
             .step(call(&w, &["--dry-run"]))
             .step(call(&w, &["--out", "{d}/home"]))
             .step(call(&w, &["--out", "{d}/w"])),
@@ -1070,6 +1081,15 @@ fn the_keys_are_made_once() {
     assert_eq!((salt.1, salt.2.as_ref().unwrap().len()), (0o600, 32));
     assert_eq!((id.1, id.2.as_ref().unwrap().len()), (0o600, 17));
     assert_eq!(get(2, "w/.watch/export-salt").unwrap().2, salt.2);
+    // and what is made has Perl's modes
+    let modes = |who| -> Vec<(std::path::PathBuf, u32)> {
+        let r = w.run(who, &base.clone().step(call(&w, &[])));
+        assert_eq!(r[0].0.0, 0);
+        let l = r[0].1.iter().map(|(p, m, _)| (p.clone(), *m));
+        l.filter(|(p, _)| p.extension().is_none_or(|e| e != "zip"))
+            .collect()
+    };
+    assert_eq!(modes(Who::Native), modes(Who::Perl));
     let zips = r[2]
         .1
         .iter()

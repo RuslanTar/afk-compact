@@ -223,6 +223,78 @@ pub fn inflate(data: &[u8], max: usize) -> Result<Vec<u8>, Bad> {
 mod tests {
     use super::*;
 
+    /// Streams of every block type, whole and with a bit changed or the end cut, read as Perl's
+    /// bundle.pm reads them.
+    #[cfg(unix)]
+    #[test]
+    fn streams_as_perl_reads_them() {
+        const STREAMS: &str = r#"
+            use strict; use warnings;
+            my ($lib) = @ARGV;
+            unshift @INC, $lib;
+            require testgate; require watch::bundle; require IO::Compress::RawDeflate;
+            IO::Compress::RawDeflate->import(qw(:strategy));
+            my $seed = 7;
+            my $draw = sub { $seed = ($seed * 1103515245 + 12345) & 0x7fffffff; return ($seed >> 8) % $_[0] };
+            my @text = ('', 'a', 'a' x 5000, join('', map { chr $draw->(256) } 1 .. 3000),
+                join('', map { "{\"ev\":\"row\",\"n\":" . $draw->(99) . "}\n" } 1 .. 900));
+            for my $t (@text) {
+                for my $o ([0, 0], [1, 0], [9, 0], [9, 2], [9, 3], [9, 4]) {
+                    my $z = '';
+                    IO::Compress::RawDeflate::rawdeflate(\$t => \$z, -Level => $o->[0], -Strategy => $o->[1]) or die;
+                    for my $k (0 .. 40) {
+                        my $b = $z;
+                        if ($k > 30) { $b = substr $b, 0, $draw->(1 + length $b) }
+                        elsif ($k) { vec($b, $draw->(8 * ($k > 15 || length $b < 40 ? length $b : 40)), 1) ^= 1 }
+                        $b .= 'tail' if $k % 7 == 6;
+                        my $max = length($t) + ($k % 5 == 4 ? -1 : 0);
+                        next if $max < 0;
+                        my $r = watch::bundle::_inflate($b, $max);
+                        print join(' ', $max, unpack('H*', $b) . '.', defined $r ? unpack('H*', $r) . '.' : 'none'), "\n";
+                    }
+                }
+            }
+        "#;
+        let lib = crate::testkit::repo_dir().join("plugin/helper/lib");
+        let mut c = std::process::Command::new("perl");
+        let o = c.arg("-e").arg(STREAMS).arg(lib).output().unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        let bytes = |h: &str| -> Option<Vec<u8>> {
+            let h = h.strip_suffix('.')?.as_bytes();
+            let n = |c: u8| (c as char).to_digit(16).unwrap() as u8;
+            Some(h.chunks(2).map(|c| n(c[0]) << 4 | n(c[1])).collect())
+        };
+        let (mut good, mut bad, mut wrong) = (0, 0, Vec::new());
+        for l in String::from_utf8(o.stdout).unwrap().lines() {
+            let f: Vec<&str> = l.split(' ').collect();
+            let want = bytes(f[2]);
+            let got = inflate(&bytes(f[1]).unwrap(), f[0].parse().unwrap()).ok();
+            if want.is_some() {
+                good += 1;
+            } else {
+                bad += 1;
+            }
+            if got != want {
+                let len = |x: &Option<Vec<u8>>| x.as_ref().map(Vec::len);
+                wrong.push(format!(
+                    "{} {} {:?} {:?}",
+                    f[0],
+                    &f[1][..f[1].len().min(60)],
+                    len(&got),
+                    len(&want)
+                ));
+            }
+        }
+        assert!(good > 200 && bad > 200, "{good} good, {bad} bad");
+        assert!(
+            wrong.is_empty(),
+            "{} of {}\n{}",
+            wrong.len(),
+            good + bad,
+            wrong.join("\n")
+        );
+    }
+
     #[test]
     fn small_streams() {
         assert_eq!(inflate(&[3, 0], 0), Ok(vec![]));

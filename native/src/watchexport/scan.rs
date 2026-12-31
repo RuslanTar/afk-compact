@@ -121,6 +121,29 @@ fn values(v: &Val, depth: usize, out: &mut Vec<u8>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::corelib::settings_rules::secret_extra;
+
+    /// A user's pattern with no time left is a hit, never a clean file; the manifest has time of its own;
+    /// with no rules nothing is clean.
+    #[test]
+    fn in_doubt_a_hit() {
+        let doc = br#"{"secret_rules":[{"id":"own","re":"abc","class":"HARD"}]}"#;
+        let mut s = Scanner {
+            rules: Some(secrets::rules_from_spec(&crate::jsonc::decode(doc).unwrap()).unwrap()),
+            extra: Arc::new(secret_extra(&crate::jsonc::s("HARD:xy+z"))),
+            user: UserRe::default(),
+        };
+        let ids = |l: Vec<Vec<u8>>| String::from_utf8(l.join(&b","[..])).unwrap();
+        assert_eq!(ids(s.hits(b"1 abc xyyz")), "own,user-hard-1");
+        assert_eq!(ids(s.hits(b"clean")), "");
+        s.user.limits(1.0, 0.0, None);
+        assert_eq!(ids(s.hits(b"clean too")), "regex-timeout");
+        assert_eq!(ids(s.manifest_hits(b"a clean manifest")), "");
+        assert_eq!(ids(s.manifest_hits(b"xyz")), "user-hard-1");
+        assert_eq!(ids(s.hits(b"clean again")), "regex-timeout");
+        s.rules = None;
+        assert_eq!(ids(s.hits(b"")), "scan-error");
+    }
 
     #[test]
     fn a_json_file_is_read_as_its_values() {

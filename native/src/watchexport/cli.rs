@@ -54,10 +54,9 @@ fn refuse(why: &str) {
 /// report.pl: a die is `report: internal error`, with the text of one that is the report's own.
 fn died(e: &str) -> i32 {
     let e = e.split('\n').next().unwrap_or("");
-    let own = e.rfind("report: ").map(|i| &e[i + 8..]).filter(|t| {
+    let own = e.strip_prefix("report: ").filter(|t| {
         (1..=60).contains(&t.len()) && t.bytes().all(|c| c.is_ascii_lowercase() || c == b' ')
     });
-    let own = own.filter(|_| e.starts_with("report: "));
     let own = own.map_or(String::new(), |t| format!(" ({t})"));
     exit::err_line(&format!("report: internal error{own}"));
     70
@@ -115,16 +114,17 @@ fn parse(argv: &[Vec<u8>]) -> Option<Opts> {
 
 // ------------------------------------------------------------------ the run's context
 
-struct Run {
-    rc: RunCtx,
-    ctx: Ctx,
-    spec: Val,
-    brand: String,
+pub struct Run {
+    pub rc: RunCtx,
+    pub ctx: Ctx,
+    /// The spec in the watcher's form; an empty object when there is none.
+    pub spec: Val,
+    pub brand: String,
 }
 
 /// watch::ctx::init as report.pl calls it: with no run context, so the folders are the settings' own
 /// (a refused one is refused, never replaced), and the rows it writes stand for no session.
-fn start() -> Result<Run, Stop> {
+pub fn start() -> Result<Run, Stop> {
     let mut rc = RunCtx::start(Init {
         sub: "report",
         ..Init::default()
@@ -213,7 +213,7 @@ fn random(n: usize) -> Result<Vec<u8>, String> {
 
 /// keys_for: the salt of the keyed hashes and the install id, made on the first real run. A dry run makes
 /// neither: the salt is then one of its own.
-fn keys_for(watch: &[u8], dry: bool) -> Result<(Vec<u8>, Option<String>), String> {
+pub fn keys_for(watch: &[u8], dry: bool) -> Result<(Vec<u8>, Option<String>), String> {
     let salt_file = util::join(&[watch, b"/export-salt"]);
     let read = |p: &[u8]| fs::read_file(p, Some(64)).filter(|_| content::plain_file(p));
     let whole = |s: &Vec<u8>| s.len() == 32;
