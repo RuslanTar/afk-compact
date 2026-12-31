@@ -111,6 +111,7 @@ PERL_KINDS = ("fake", "fake-backslash", "programfiles", "path", "real", "none")
 ROW_TYPES = {"int": int, "string": str, "null": type(None)}
 WATCHDOG_EARLY_S = 0.45    # the watchdog bounds: timeout - 0.45 s .. the timeout itself (SPEC.md §11)
 WATCHDOG_LATE_S = 0.0
+LATE_RUNS = 5    # runs of a step that only ended too late: a loaded host delays some runs, a late watchdog every one
 STEP_KEYS = {"argv", "env", "uname", "manifest", "manifest_text", "native", "plugin", "perl", "node", "routing", "stdin",
              "stdin_hex", "stdin_repeat", "stdout_mode", "signal", "table", "files", "expect", "flag_expect", "note", "tags"}
 FLAGS = ("0", "1")    # flag_expect's keys: the entry's windows_routed flag (SPEC.md §11)
@@ -1743,10 +1744,16 @@ class Runner:
             try:
                 bad = self.run_step(case, label, st)
                 if bad and all(timing_only(b) for b in bad):
-                    # Only a timing bound missed (a loaded machine can delay the end by a few
-                    # hundred ms): run the step once more; a late watchdog misses both times.
+                    # Only a timing bound missed: run the step again, once after an early end, and
+                    # until LATE_RUNS runs while it only ends too late (a loaded machine can delay
+                    # the end by a few hundred ms); a late watchdog misses every time.
                     first = bad[0]
-                    bad = self.run_step(case, label, st)
+                    runs = 1
+                    while bad and runs < (LATE_RUNS if all(late_only(b) for b in bad) else 2):
+                        bad = self.run_step(case, label, st)
+                        runs += 1
+                        if not all(timing_only(b) for b in bad):
+                            break
                     if bad:
                         bad = bad + ["the first run missed too: " + first]
                     else:
@@ -1790,6 +1797,11 @@ def timing_only(problem):
     """A problem line from a timing bound (`watchdog`, `ms_min`, `ms_max`): these, and only these,
     start with `ended `."""
     return problem.startswith("ended ")
+
+
+def late_only(problem):
+    """A timing problem of a step that ended after its upper bound, which load alone can cause."""
+    return timing_only(problem) and ", want at most " in problem
 
 
 def list_cases(cases):

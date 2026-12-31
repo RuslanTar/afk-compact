@@ -10,21 +10,21 @@
 # Columns: as in regex.tsv.
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 split, grep/map blocks and s/// statements with a regex literal: 378
+#   S1 split, grep/map blocks and s/// statements with a regex literal: 379
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | wc -l
 #   S2 match positions: pos(), $-[..], $+[..], $#+: 77
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | wc -l
 #   S3 patterns held in strings: re => '...', $NAME_RE = '...': 5
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bre\s*=>\s*[\x27\x22]|\$\w*_RE\s*=\s*[\x27\x22]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | rg --no-config -v -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' | wc -l
-# Rows: 460
+# Rows: 461
 site	scan	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/dispatch.pl:28	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/,/		my @tags = grep { $_ ne '' } split /,/, ($opt->{tags} // '');
-plugin/helper/cmd/hook.pl:298	S1	_open_mod	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)-[0-9a-f]+\.json\z/		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
-plugin/helper/cmd/hook.pl:526	S1	own_data_dir	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @seg = split m{/+}, $p;
-plugin/helper/cmd/hook.pl:1516	S1	_guard_rules	1	split	-	-	-	-	-	-	-	linear	-	/;/		for my $pair (split /;/, $s) {
-plugin/helper/cmd/hook.pl:1524	S2	_guard_rules	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
-plugin/helper/cmd/hook.pl:1609	S1	_pending_post	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
-plugin/helper/cmd/hook.pl:1634	S1	_calls_since	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
+plugin/helper/cmd/hook.pl:299	S1	_open_mod	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)-[0-9a-f]+\.json\z/		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
+plugin/helper/cmd/hook.pl:527	S1	own_data_dir	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @seg = split m{/+}, $p;
+plugin/helper/cmd/hook.pl:1517	S1	_guard_rules	1	split	-	-	-	-	-	-	-	linear	-	/;/		for my $pair (split /;/, $s) {
+plugin/helper/cmd/hook.pl:1525	S2	_guard_rules	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
+plugin/helper/cmd/hook.pl:1610	S1	_pending_post	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
+plugin/helper/cmd/hook.pl:1635	S1	_calls_since	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
 plugin/helper/cmd/log.pl:78	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $raw) {
 plugin/helper/cmd/log.pl:100	S1	run	1	match	-	-	\s	-	\w	-	-	linear	-	/"ev"\s*:\s*"(?:keep_warm_\w+|compacted)"/		eval { cachestate::note_rows($sid, [ map { scalar eval { jsonc::decode($_) } } grep { /"ev"\s*:\s*"(?:keep_warm_\w+|compacted)"/ } @rows ]) }
 plugin/helper/cmd/log.pl:133	S1	_jobs	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $raw) {
@@ -93,8 +93,9 @@ plugin/helper/lib/identity.pm:132	S1	_winpid_to_pid	1	split	-	-	-	-	-	-	-	linear
 plugin/helper/lib/identity.pm:142	S1	_winpid_to_pid	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]*\z/		for my $p (grep { /\A[1-9][0-9]*\z/ } util::list_dir(_proc())) {
 plugin/helper/lib/identity.pm:262	S1	start_epochs	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		my @want = grep { defined && !ref && /\A[1-9][0-9]{0,9}\z/ } @{ $pids || [] };
 plugin/helper/lib/identity.pm:265	S1	start_epochs	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, util::read_file($ENV{STORE_TEST_PROC_STARTS}) // '') {
-plugin/helper/lib/identity.pm:327	S1	_ps_starts	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out} // '') {
-plugin/helper/lib/identity.pm:371	S1	_fake_proc	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $raw) {
+plugin/helper/lib/identity.pm:324	S1	_ps_starts	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out} // '') {
+plugin/helper/lib/identity.pm:381	S1	_fake_proc	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $raw) {
+plugin/helper/lib/identity.pm:651	S1	same_start	2	subst ; subst	g ; g	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	s/ +/ /g ; s/\A | \z//g		for ($x, $y) { s/ +/ /g; s/\A | \z//g }
 plugin/helper/lib/idrange.pm:74	S2	expand	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		push @chunks, [0, substr($s, $pos, $-[0] - $pos)], [1, substr($s, $-[0], $+[0] - $-[0])];
 plugin/helper/lib/idrange.pm:75	S2	expand	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$pos = $+[0];
 plugin/helper/lib/idrange.pm:88	S1	expand	1	split	-	-	\s	-	-	-	-	linear	-	/[\s,]+/		for my $tok (grep { length } split /[\s,]+/, $c->[1]) {
@@ -116,7 +117,7 @@ plugin/helper/lib/ledger.pm:198	S2	_superseded	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-
 plugin/helper/lib/ledger.pm:233	S1	_words	1	split	-	-	-	-	\w	-	-	linear	-	/[^\w.\/-]+/		for my $x (split /[^\w.\/-]+/, lc($s // '')) {
 plugin/helper/lib/ledger.pm:318	S1	_scan	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text // '', -1) {
 plugin/helper/lib/ledger.pm:404	S1	carry	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $draft, -1;
-plugin/helper/lib/lock.pm:189	S1	blocker	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]{1,255}\z/		($host, $here) = map { /\A[A-Za-z0-9._-]{1,255}\z/ ? $_ : 'a name with other characters' } $host, $here;
+plugin/helper/lib/lock.pm:192	S1	blocker	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]{1,255}\z/		($host, $here) = map { /\A[A-Za-z0-9._-]{1,255}\z/ ? $_ : 'a name with other characters' } $host, $here;
 plugin/helper/lib/measure.pm:177	S1	_sweep_rows	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $m) {
 plugin/helper/lib/measure.pm:178	S1	_sweep_rows	1	split	-	-	-	-	-	-	-	linear	-	/\t/		my ($copy, $origin, undef, undef, undef, undef, undef, $scan) = split /\t/, $l;
 plugin/helper/lib/measure.pm:192	S1	_evidence_rows	1	match	-	$	-	-	-	-	-	linear	-	/\.json$/		grep { /\.json$/ } util::list_dir("$sid_dir/checkpoint");
@@ -319,7 +320,7 @@ plugin/helper/lib/skills/jobs.pm:257	S1	chained	1	split	-	-	-	-	-	-	-	linear	-	/
 plugin/helper/lib/skills/jobs.pm:290	S1	expected_outputs	3	match ; subst ; split	- ; r ; -	- ; - ; -	- ; - ; \s	- ; - ; -	- ; - ; -	- ; - ; -	- ; /r ; -	linear ; linear ; linear	- ; - ; -	m{\A/} ; s/[,;]+\z//r ; /[\s,]+/		return [ grep { m{\A/} } map { s/[,;]+\z//r } split /[\s,]+/, $v ];
 plugin/helper/lib/skills/jobs.pm:308	S1	exit_marker	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $tail // '') {
 plugin/helper/lib/skills/jobs.pm:322	S1	runnable	1	split	-	-	\s	-	-	-	-	linear	-	/\s+/		my @w = grep { $_ ne '' } split /\s+/, $cmd;
-plugin/helper/lib/skills/jobs.pm:425	S1	_same_ls	2	subst ; subst	g ; g	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	s/\s+/ /g ; s/\A | \z//g		sub _same_ls { my ($x, $y) = @_; return 0 unless defined $x && defined $y; s/\s+/ /g, s/\A | \z//g for $x, $y; return $x eq $y }
+plugin/helper/lib/skills/jobs.pm:425	S1	_same_ls	2	subst ; subst	g ; g	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	s/\s+/ /g ; s/\A | \z//g		sub _same_ls { my ($x, $y) = @_; return 0 unless defined $x && defined $y; s/\s+/ /g, s/\A | \z//g for $x, $y; return identity::same_start($x, $y) }
 plugin/helper/lib/skills/lint.pm:63	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body, -1;
 plugin/helper/lib/skills/lint.pm:66	S1	lint	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my %prev_lines = map { $_ => 1 } split /\n/, join("\n", grep { defined } $in->{previous}, $in->{own_previous});
 plugin/helper/lib/skills/lint.pm:195	S1	lint	1	match	-	-	-	-	-	-	-	linear	-	/\ALive state/		my ($ls_name) = grep { /\ALive state/ } map { $_->{name} } @$mains;
@@ -437,10 +438,10 @@ plugin/helper/lib/watch/export.pm:647	S1	_fb_entropy	1	split	-	-	-	-	-	-	-	linea
 plugin/helper/lib/watch/export.pm:1462	S1	_section_id_problems	1	match	-	-	-	-	-	-	-	linear	-	m{\Arows/}		for my $n (sort grep { m{\Arows/} } keys %$data) {
 plugin/helper/lib/watch/export.pm:1464	S1	_section_id_problems	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $data->{$n}) {
 plugin/helper/lib/watch/hooks.pm:43	S1	foreign_header	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $text) {
-plugin/helper/lib/watch/hooks.pm:256	S1	printed_stamps	2	split ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\n/ ; /\t/		my $note = sub { for my $l (split /\n/, $_[0] // '') { my (undef, $shown) = split /\t/, $l, 2; $t{$shown} = 1 if defined $shown } };
-plugin/helper/lib/watch/hooks.pm:261	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $repo (grep { !/\A\./ } watch::io::list_dir($root)) {
-plugin/helper/lib/watch/hooks.pm:262	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
-plugin/helper/lib/watch/hooks.pm:324	S1	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,40}\z/		$hits = [ grep { defined && !ref && /\A[A-Za-z0-9_.:-]{1,40}\z/ } @{ $hits || [] } ];
+plugin/helper/lib/watch/hooks.pm:257	S1	printed_stamps	2	split ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\n/ ; /\t/		my $note = sub { for my $l (split /\n/, $_[0] // '') { my (undef, $shown) = split /\t/, $l, 2; $t{$shown} = 1 if defined $shown } };
+plugin/helper/lib/watch/hooks.pm:262	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $repo (grep { !/\A\./ } watch::io::list_dir($root)) {
+plugin/helper/lib/watch/hooks.pm:263	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
+plugin/helper/lib/watch/hooks.pm:325	S1	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,40}\z/		$hits = [ grep { defined && !ref && /\A[A-Za-z0-9_.:-]{1,40}\z/ } @{ $hits || [] } ];
 plugin/helper/lib/watch/json.pm:15	S2	decode	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($s) = 0;
 plugin/helper/lib/watch/json.pm:19	S2	decode	0	pos	-	-	-	pos()	-	-	-	-	-	-		die "json: trailing data at " . pos($s) . "\n" if pos($s) != length($s);
 plugin/helper/lib/watch/json.pm:39	S2	_value	0	pos	-	-	-	pos()	-	-	-	-	-	-		die "json: ',' or '}' expected at " . pos($$r) . "\n";

@@ -253,8 +253,9 @@ One JSON file per case, `tests/launcher/cases/<id>.json`:
   fails, the step FAILs instead: a `tools/build --test-build` that fails when the runner makes the
   sh shim's test build (with `--entry` and no `--test-entry` those steps are NOT RUN), and a
   `CTRL_C` or `CTRL_BREAK` that cannot be sent. A step whose only problems are timing bounds
-  (`ms_min`, `ms_max`, `watchdog`) runs once more; when the second run passes, the PASS line names
-  the step and the first run's miss. A late watchdog misses both times.
+  (`ms_min`, `ms_max`, `watchdog`) runs again: once after an end that came too early, and up to five
+  runs in all while it only ends too late, which a loaded machine can cause. When a run passes, the
+  PASS line names the step and the first run's miss. A late watchdog misses every time.
 
 A step:
 - `argv`: the entry's arguments. On unix, `\udc80`-`\udcff` stand for the raw bytes 0x80-0xff

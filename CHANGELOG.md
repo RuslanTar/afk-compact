@@ -18,6 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - With sessions spread over several accounts, for example by a proxy, a limit of another account no longer stops keep-warm, plugin idle compaction or the idle handoff turn. One session at 99% of its five-hour limit could let sessions of another account go cold.
 - When your account is at its five-hour or seven-day limit and another account in use does not report that limit and has room, these now run too, since the next request may go there. They still stop when no account in use has room for that limit, and at your own spend limit.
 - When the saved copies of two or more compactions arrived late, only the first of their alerts was closed at the end of a turn, and the plugin's other checks of that turn were lost. All of them are now closed at once, also when the session ends.
+- On a computer whose name has letters outside ASCII, a lock left by a crashed helper is now taken over; it stayed held until you deleted the file.
+- On Linux, two sessions that run under different languages no longer take each other's running process as ended.
+- A lock whose folder is cleaned up at the same moment is now made again instead of failing.
+- On a file system without file locks (`flock`), two helpers that take a lock at the same moment now almost never both get it.
 
 ## [0.1.27] - 2026-12-31
 

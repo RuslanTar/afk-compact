@@ -80,9 +80,14 @@
  },
  "known_red": {
   "windows": {
-   "why": "MSYS Perl's kill(0) cannot see the native stand-in's Windows pid, so Perl reads the live holder's native-win record as dead and takes the lock over (S6; the stand-in writes impl native-win on Windows): the lock_stale row's reason is dead, not start-time. Under R1's W-LOCK-4 (b) Perl rule Perl never breaks a native-win record, so it waits and refuses lock-timeout instead: give this mark that failure then. The native helper on Windows runs it as W-PROC-3's check (GetProcessTimes)",
+   "why": "the stand-in writes a native-win record on Windows, and Perl never breaks one, because it cannot check a Windows pid (W-LOCK-4 (b)): the save waits its 5 s and refuses with lock-timeout, and the record stays. The native helper on Windows runs this as W-PROC-3's check (GetProcessTimes)",
    "fails": [
-    "^rows \\$WATCH/[0-9a-f-]+\\.classic\\.jsonl ev=lock_stale \\{\\\"lock\\\": \\\"seq\\.lock\\\", \\\"reason\\\": \\\"start-time\\\"\\}: 0 found, want 1$"
+    "^caller save: exit 3, want 0; stdout b'.*REFUSED: lock-timeout",
+    "^caller save: stdout b'.*REFUSED: lock-timeout.*' does not match '\\^Saved copy: ",
+    "^caller save: ended after \\d+ ms, want at most 4000$",
+    "^rows \\$WATCH/[0-9a-f-]+\\.classic\\.jsonl ev=lock_stale \\{\\\"lock\\\": \\\"seq\\.lock\\\", \\\"reason\\\": \\\"start-time\\\"\\}: 0 found, want 1$",
+    "^rows \\$WATCH/[0-9a-f-]+\\.classic\\.jsonl ev=copy \\{\\\"result\\\": \\\"saved\\\"\\}: 0 found, want 1$",
+    "^lock_released \\$WATCH/[0-9a-f-]+/seq\\.lock: still holds a record: b'.*\\\"impl\\\":\\\"native-win\\\""
    ]
   }
  }

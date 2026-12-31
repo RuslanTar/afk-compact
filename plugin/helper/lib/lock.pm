@@ -32,6 +32,9 @@ package lock;
 #     the record is cleared only if the lock still holds exactly that.
 # Still open, as no call here can compare and write in one step: a native record that appears
 # between that last read and the write after it (taking or clearing) is overwritten.
+# On a file system without flock two callers can both read a free lock and both write. Each then
+# waits $SETTLE_MS and reads again: the later record stands, and the one it replaced waits for it.
+# Both still go on when the later one stops for longer than that between its last read and its write.
 # owner = {sid, actor}; pid and start time are this helper process's, host from uname.
 use strict;
 use warnings;
@@ -144,7 +147,7 @@ sub _judge {
     # our own record: the pid alone does not say so (another host has the same numbers)
     if (defined $rh && defined $pid && $pid eq $$) {
         my $start = identity::start_time_own($$);
-        return 'free' if !defined $ps || !defined $start || $ps eq $start;
+        return 'free' if !defined $ps || !defined $start || identity::same_start($start, $ps);
     }
     return 'held' if identity::alive_own($pid, $ps);    # a holder's own $$ (MSYS rules)
     return ('stale', defined $pid && $pid =~ /\A[0-9]+\z/ && (kill(0, $pid) || $!{EPERM}) ? 'start-time' : 'dead');
@@ -235,17 +238,51 @@ sub _pause {
     return 1;
 }
 
+# _settled(fh, bytes) -> 1 when the file still holds exactly these bytes, our record, $SETTLE_MS
+# after they were written (no flock: the header)
+our $SETTLE_MS = 30;
+sub _settled {
+    my ($fh, $line) = @_;
+    util::poll($SETTLE_MS, $SETTLE_MS, sub { 0 });    # (a signal ends a sleep, and the clock may be set)
+    my $now = _raw($fh);
+    return defined $now && $now eq $line ? 1 : 0;
+}
+
+# _flock(fh) -> 1 when it is ours, 0 while another has it, undef when this file system has none: any
+# other error, $FLOCK_TRIES times in a row, so that a passing one does not leave a caller with
+# records only beside others that hold the lock
+our $FLOCK_TRIES = 3;
+sub _flock {
+    my ($fh) = @_;
+    for my $n (1 .. $FLOCK_TRIES) {
+        return 1 if flock($fh, LOCK_EX | LOCK_NB);
+        return 0 if $!{EWOULDBLOCK} || $!{EAGAIN};
+        util::sleep_ms(10) if $n < $FLOCK_TRIES;
+    }
+    return undef;
+}
+
 # _take(path, t0, wait) -> (fh, 1 when flock holds it): dies "lock-timeout" while another has it.
-# Each try opens the name again: the file under it may be a new one.
+# Each try opens the name again: the file under it may be a new one. A prune may have removed the
+# folder too, also right before the open, which then answers ENOENT (on macOS EINVAL too): both are
+# done again, $OPEN_TRIES times at most, as the same answer may be there to stay (a link to nothing).
+our $OPEN_TRIES = 10;
 sub _take {
     my ($path, $t0, $wait) = @_;
+    my $n = 0;
     while (1) {
-        util::mkdir_p(util::dirname($path));    # a prune may have removed the folder too
-        sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
-        return ($fh, 1) if flock($fh, LOCK_EX | LOCK_NB);
-        return ($fh, 0) if !$!{EWOULDBLOCK} && !$!{EAGAIN};    # no flock here: records only
-        close $fh;
-        _pause($t0, $wait, 10) or die "lock-timeout\n";
+        if (!eval { util::mkdir_p(util::dirname($path)); 1 }) { die $@ if ++$n >= $OPEN_TRIES; next }
+        if (!sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)) {
+            die "lock open $path: $!\n" if ++$n >= $OPEN_TRIES || !($!{ENOENT} || $!{EINVAL});
+        }
+        else {
+            my $got = _flock($fh);
+            return ($fh, 1) if $got;
+            return ($fh, 0) if !defined $got;    # no flock here: records only
+            close $fh;
+            $n = 0;
+            _pause($t0, $wait, 10) or die "lock-timeout\n";
+        }
     }
 }
 
@@ -276,12 +313,13 @@ sub with {
                 $release->();
                 die "lock write $path: $e\n";
             }
+            my $ours = $have_flock || _settled($fh, $line);
             $named = _named($fh, $path);
-            if ($named) {
+            if ($named && $ours) {
                 rc::emit('lock_stale', [lock => util::basename($path), reason => $why]) if $state eq 'stale' && ($o{log} // 1);
                 last;
             }
-            _clear($fh, $line);    # the name was taken away meanwhile: the next caller locks another file
+            _clear($fh, $line);    # the name was taken away meanwhile (the next caller locks another file), or another's record is there
         }
         # A live holder without flock (no-flock file system) or a native one: never break it.
         if (!_pause($t0, $wait, 20)) { $release->(); die "lock-timeout\n" }

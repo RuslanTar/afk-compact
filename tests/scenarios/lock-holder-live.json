@@ -89,20 +89,5 @@
     }
    }
   ]
- },
- "known_red": {
-  "windows": {
-   "why": "MSYS Perl's kill(0) cannot see the native stand-in's Windows pid, so Perl reads the live holder's native-win record as dead and takes the lock over (S6; the stand-in writes impl native-win on Windows), and MSYS flock does not see the stand-in's LockFileEx hold (P-W7), so the save takes over at once instead of waiting 5 s. Under R1's W-LOCK-4 (b) Perl rule (Perl never breaks a native-win record) it waits and refuses lock-timeout: then this passes and the mark goes",
-   "fails": [
-    "^caller save: exit 0, want 3; stdout b'.*Saved copy: ",
-    "^caller save: stdout b'.*' does not match '\\^REFUSED: lock-timeout\\$'$",
-    "^caller save: ended after \\d+ ms, want at least 4900 \\(it did not wait\\)$",
-    "^caller peek: read b'', want the record of holder \\(pid \\d+\\) while it holds the lock$",
-    "^files \\$ROOT/work/general/compact/\\*\\.md: 1 found, want 0$",
-    "^files \\$WATCH/[0-9a-f-]+/seq\\.lock: does not contain '\\\"actor\\\":\\\"main\\\"'$",
-    "^rows \\$WATCH/[0-9a-f-]+\\.classic\\.jsonl ev=lock_stale : 1 found, want 0$",
-    "^rows \\$WATCH/[0-9a-f-]+\\.classic\\.jsonl ev=copy \\{\\\"result\\\": \\\"failed:lock-timeout\\\"\\}: 0 found, want 1$"
-   ]
-  }
  }
 }

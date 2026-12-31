@@ -26,7 +26,7 @@
 //! - Locale: LANG, LC_ALL and LC_TIME set to German and French. Where Perl's text has C names
 //!   (macOS; Linux without those locales installed) both must agree; where Perl's names are
 //!   localized (a glibc Linux with the locale installed), the native must write C names, the
-//!   documented difference (src/proc/ident.rs, LINUX_LOCALE_NAMES).
+//!   documented difference (src/proc/ident.rs, Day and month names).
 //! - With the `tzdb-host` feature (`cargo test --features tzdb-host`; tools/check native runs
 //!   it), the binary reads every TZ value through timefmt's Windows zone code (jiff's bundled
 //!   database, W-TIME) on unix, and the same Perl comparisons check that code. Its documented
@@ -322,7 +322,7 @@ while (my $line = <STDIN>) {
     elsif ($fn eq 'now')        { $v = util::now() }
     elsif ($fn eq 'lstart_epoch') { $v = identity::lstart_epoch($a[0]) }
     elsif ($fn eq 'start_time') { $v = identity::start_time($a[0]) }
-    elsif ($fn eq 'host')       { $v = identity::host() }
+    elsif ($fn eq 'host')       { $v = identity::host(); utf8::encode($v) }
     elsif ($fn eq 'alive')      { $v = identity::alive($a[0], $a[1] eq "\x01undef" ? undef : $a[1]) ? 1 : 0 }
     elsif ($fn eq 'claude_pid') { my $c = identity::claude_pid(); $v = join("\t", $c->{pid}, $c->{lstart} // "\x01undef", $c->{found}) }
     elsif ($fn eq 'parent_and_comm') { my ($p, $c) = identity::_parent_and_comm($a[0]); $v = defined $p ? "$p\t$c" : undef }
@@ -1212,7 +1212,7 @@ fn localized_names_are_perls_or_c() {
         }
         // Perl's names are localized (a glibc Linux with that locale installed): the static
         // musl binary writes C names, the documented difference (src/proc/ident.rs,
-        // LINUX_LOCALE_NAMES; MUSL_LOCPATH catalogs would change that)
+        // Day and month names)
         localized += 1;
         if !cfg!(target_os = "linux") {
             panic!("{env:?}: Perl's names are localized off Linux: {:?}", p[0]);

@@ -9,6 +9,7 @@
 #     goes on with the new file.
 #   always-gone: it is removed each time: the call gives up at the end of its wait.
 #   no-stat: the name cannot be looked up (its folder became a file): not the lock, so give up.
+#     Not on Windows, which renames no folder that holds an open file.
 #   A native Windows perl has no file identities: there only a missing name counts (lock::_named).
 #   other-host: a record of another host with this process's own pid is not ours: kept.
 #   other-start: this host and pid with another start time: a former process, taken over as stale.
@@ -18,6 +19,7 @@
 # begin's state of a lock (lock::state) agrees: held for the other host's record and for a live pid.
 use File::Temp ();
 my %got;
+my $win = $^O =~ /\A(?:msys|cygwin|MSWin32)\z/;
 my $dir = File::Temp->newdir;
 my $slurp = sub { open(my $r, '<:raw', $_[0]) or return "unreadable: $!"; local $/; return <$r> // '' };
 my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]; close $w };
@@ -74,7 +76,7 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
                   local *lock::_take = sub { my @r = $take->(@_); unlink $_[0]; return @r };
                   $try->('always-gone', '', $gone);
               }
-              $try->('no-stat', '', sub { my $d = util::dirname($_[0]); rename($d, "$d.was") or die "rename: $!"; $put->($d, 'a file') });
+              $try->('no-stat', '', sub { my $d = util::dirname($_[0]); rename($d, "$d.was") or die "rename: $!"; $put->($d, 'a file') }) unless $win;
               my $rec = sub { my ($host, $s) = @_; qq({"actor":"main","host":"$host","pid":$$,"pid_lstart":"$s","sid":"o","ts":"t"}\n) };
               my $old = 'Thu Jan  1 03:00:00 1970';
               $try->('other-host', $rec->("$h-b", $st));
@@ -88,8 +90,16 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
               my $state = sub { $put->($p, $_[0]); return defined &lock::state ? lock::state($p) : 'none' };
               $got{state} = join ',', $state->($rec->("$h-b", $st)), $state->($rec->($h, $old)), $state->(''), $state->('{not json');
               {
+                  # a live process of our own: under Git Bash a perl that a Windows program started
+                  # has getppid() 1, which is no process
+                  my $pid = fork // die "fork: $!";
+                  if (!$pid) { sleep 60; require POSIX; POSIX::_exit(0) }
+                  # (MSYS and Cygwin read the start time with _read_start, the others with start_time)
                   local *identity::start_time = sub { undef };
-                  $got{unknown} = $state->(qq({"host":"$h","pid":) . getppid() . qq(,"pid_lstart":"x"}\n));
+                  local *identity::_read_start = sub { () };
+                  $got{unknown} = eval { $state->(qq({"host":"$h","pid":$pid,"pid_lstart":"x"}\n)) } // "died: $@";
+                  kill 'KILL', $pid;
+                  waitpid $pid, 0;
               }
               $put->("$p.2", '');
               open(my $fh, '<', $p) or die "open: $!";
@@ -115,7 +125,7 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
         my @want = ($far, $far, $near, $near, $no_pid, $far);
         $E->is($got{advice}[$_], $want[$_], "advice $_") for 0 .. $#want;
         $E->is($g->('always-gone'), "lock-timeout\n,0,0,", 'removed after each open: gives up');
-        $E->is($g->('no-stat'), "lock-timeout\n,0,0,", 'a name that cannot be looked up: gives up');
+        $E->is($g->('no-stat'), "lock-timeout\n,0,0,", 'a name that cannot be looked up: gives up') unless $win;
         $E->is($g->('other-host') . $got{'other-host'}{kept}, "lock-timeout\n,0,0,1", "another host's record with our pid: kept");
         $E->is($g->('other-start'), ',1,1,start-time', 'our host and pid, another start time: stale');
         $E->is($g->('ours'), ',1,1,', 'our host, pid and start time: ours');

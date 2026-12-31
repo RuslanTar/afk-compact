@@ -264,7 +264,7 @@ sub run_op {
         return '{"kind":"' . $kind . '"' . $f . '}';
     }
     if ($op eq 'start_time') { my $s = identity::start_time($in->{pid}); return '{"v":' . (defined $s ? jstr($s) : 'null') . '}' }
-    if ($op eq 'host') { return '{"v":' . jstr(identity::host()) . '}' }
+    if ($op eq 'host') { return '{"v":' . do { my $h = identity::host(); utf8::encode($h); jstr($h) } . '}' }
     die "in.op: unknown op $op\n";
 }
 $| = 1;
@@ -547,7 +547,7 @@ fn start_by(by: &[&str], side: Side, ins: &[String], env: &[(&str, &str)]) -> Ca
     let mut c = Command::new(&argv[0]);
     c.args(&argv[1..]);
     // LC_ALL=C: on Linux Perl's lstart takes the inherited locale's day and month names where
-    // the native one writes C names (src/proc/ident.rs LINUX_LOCALE_NAMES; tests/timefmt.rs
+    // the native one writes C names (src/proc/ident.rs, Day and month names; tests/timefmt.rs
     // checks that difference), so a localized host would fail the start time checks here.
     c.env("STORE_TEST_MODE", "1")
         .env("TZ", "UTC")
