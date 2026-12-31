@@ -559,7 +559,7 @@ fn refusals_leave_the_file_as_it_was() {
     let other = options(&w, own);
     for env in [
         &[("CLAUDE_CONFIG_DIR", "$D/cfg")][..],
-        &[("CLAUDE_CONFIG_DIR", "$D/home/.claude")],
+        &[("CLAUDE_CONFIG_DIR", concat!("$D/", "home/.claude"))],
         &[("CLAUDE_CONFIG_DIR", "~/.claude/")],
         &[
             ("CLAUDE_PLUGIN_ROOT", "$D/loaded"),
