@@ -60,7 +60,13 @@ pub fn write_live(
     let c = rc.claude().clone();
     let path = record_path(rc, &key(&c), ".live-", sid);
     let fine = crate::seams::get("STORE_TEST_NO_HIRES").is_none_or(|v| v != "1");
-    let rec = jsonc::obj(vec![
+    let mut rec = Vec::new();
+    // on Windows a record says that its pid is a Windows one: the Perl helper's may be an MSYS pid, and
+    // sessions.rs takes no session for ended by a record that does not say it
+    if cfg!(windows) {
+        rec.push(("impl", jsonc::s(crate::lock::NATIVE_WIN)));
+    }
+    rec.extend([
         ("pid", Val::Num(Num::Iv(c.pid))),
         ("pid_lstart", c.lstart.unwrap_or(Val::Null)),
         ("host", Val::Str(host())),
@@ -71,7 +77,7 @@ pub fn write_live(
         ("source", jsonc::s(source)),
         ("ts", jsonc::s(&timefmt::iso(timefmt::now(), fine))),
     ]);
-    write(&path, &rec)
+    write(&path, &jsonc::obj(rec))
 }
 
 /// sessions::write_ended.

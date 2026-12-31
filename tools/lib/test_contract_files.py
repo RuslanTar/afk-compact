@@ -1571,6 +1571,17 @@ class Planted(unittest.TestCase):
         code, out = run(["--check"], self.d)
         self.assertNotIn("KEYS watch.sid.dispatch", out)
 
+    def test_keys_of_the_native_helper(self):
+        """A key with `native` is the native helper's alone: its line there is checked, and it is optional."""
+        doc = self.doc()
+        live = {x["id"]: x for x in doc["entries"]}["root.sessions.live"]["keys"]["list"]
+        own = next(k for k in live if k["key"] == "impl")
+        self.assertIn("native", own)
+        own["native"]["anchor"] = "no such line"
+        live.append({"key": "x", "types": ["string"], "native": {"src": "native/src/lock.rs:1", "anchor": "//!"}})
+        self.put(doc)
+        self.fails(r"(?m)root\.sessions\.live.* keys impl native", r"(?m)^KEYS root\.sessions\.live: key x: `native` is ")
+
     def test_keys_building_form_and_open(self):
         """Without extract a listed key must be built in an anchor (not a nested key or a
         variable); `open` names the line that reads the old object back; a mod co-writer needs

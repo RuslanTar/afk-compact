@@ -3866,6 +3866,12 @@
       "write_src": {"src": "plugin/helper/lib/sessions.pm:48", "anchor": "util::write_excl($f, jsonc::encode_bytes($rec) . \"\\n\", 0600);"},
       "keys": {
         "list": [
+          {
+            "key": "impl",
+            "types": ["string"],
+            "optional": true,
+            "native": {"src": "native/src/corelib/live_records.rs:67", "anchor": "rec.push((\"impl\", jsonc::s(crate::lock::NATIVE_WIN)));"}
+          },
           {"key": "pid", "types": ["int"]},
           {"key": "pid_lstart", "types": ["string", "null"]},
           {"key": "host", "types": ["string"]},
@@ -3879,7 +3885,7 @@
         "src": "plugin/helper/lib/sessions.pm:46",
         "anchor": "my $rec = jsonc::obj(",
         "extract": true,
-        "note": "in this order (jsonc::obj); cwd the payload's, worktree git::where's toplevel (null outside a work tree), ts util::iso (whole seconds)"
+        "note": "in this order (jsonc::obj); impl (`native-win`) only from the native helper on Windows: the pid is a Windows one, by which alone it takes a session for ended there; cwd the payload's, worktree git::where's toplevel (null outside a work tree), ts util::iso (whole seconds)"
       },
       "removers": ["hook SessionStart"],
       "removers_src": {"hook SessionStart": {"src": "plugin/helper/lib/sessions.pm:529", "anchor": "$n += unlink map { \"$d/$_\" } @go;"}}
