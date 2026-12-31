@@ -520,7 +520,7 @@
       "ruling": "small flaw 5; today's Perl helper fixes it in 0.1.1",
       "native": "begin's `ownership.pin_lock` reads the pin lock record's start time from `pid_lstart`, the key the skills lock writes (files.json): a live holder whose start time matches is `held`, a record whose process ended or runs with another start time is `stale`, no record or no pid is `free`. Since 0.1.24's lock fixes it answers as lock::with would judge the lock (lock::state): a native Windows helper's record, another host's and a lock file that cannot be read are `held` too, and a record that does not decode is `free`.",
       "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) begin._pin_lock reads `pid_lstart`, as `native` says. Before it, it read `$d->{lstart}`, which the record never holds, so a live holder was always `stale`. It asks lock::state now, which reads the same key.",
-      "src": "plugin/helper/lib/skills/begin.pm:466",
+      "src": "plugin/helper/lib/skills/begin.pm:471",
       "anchor": "return lock::state(skills::ctx::pin_path($ctx, $sid) . '.lock');",
       "subcommands": ["begin"],
       "scenarios": ["pf-begin-pin-lock-held"]
@@ -4025,8 +4025,8 @@
             "ledger_in_copy": "string"
           },
           "optional_keys": ["handoff_turn", "resumed", "plugin_notice", "ledger_in_copy"],
-          "note": "one line, trimmed toward 3,072 B: _fit drops list items and the config sources while the line is over it, and returns the line whatever its size once no trim applies, so it can stay over 3,072 B (begin.pm _fit); handoff_turn only when an open ht is bound, resumed only when that stage existed; a dotted key is a nested one and `k[]` an element of the array k; ownership.repin is {result: ok, from: <bucket relative to the root>} or {result: refused, held_by: <sid8>} (begin.pm:98, :100), only with --topic-explicit and a topic bucket other than the resolved one; own_latest.unchanged is true when the pin's last_handoff names that file and HEAD and the work hash match (outside git: the path matches and the pin records no head); store_root is the handoff root, and the printed store paths (bucket.path and the others) are relative to it (begin.pm:341-346); gsd is this session's {line, reentry, driver, workstream, state}, each only when known",
-          "src": "plugin/helper/lib/skills/begin.pm:359",
+          "note": "one line, trimmed toward 3,072 B: _fit drops list items and the config sources while the line is over it, and returns the line whatever its size once no trim applies, so it can stay over 3,072 B (begin.pm _fit); handoff_turn only when an open ht is bound, resumed only when that stage existed; a dotted key is a nested one and `k[]` an element of the array k; ownership.repin is {result: ok, from: <bucket relative to the root>} or {result: refused, held_by: <sid8>} (begin.pm:98, :100), only with --topic-explicit and a topic bucket other than the resolved one; own_latest.unchanged is true when the pin's last_handoff names that file and HEAD and the work hash match (outside git: the path matches and the pin records no head); store_root is the handoff root, and the printed store paths (bucket.path and the others) are relative to it (begin.pm:346-351); gsd is this session's {line, reentry, driver, workstream, state}, each only when known",
+          "src": "plugin/helper/lib/skills/begin.pm:364",
           "anchor": "skills::cli::say(_fit(\\%out, \\%found, _rel($ctx, \"$stage/$FULL_NAME\"), \\%unread));",
           "enums": {
             "ownership.repin.result": {"values": ["ok", "refused"], "values_src": ["plugin/helper/lib/skills/begin.pm:98", "plugin/helper/lib/skills/begin.pm:100"]},
@@ -4050,7 +4050,7 @@
           },
           "conditional": {
             "ownership.live_peers[]": "a live peer needs another live claude process recorded for the worktree",
-            "ownership.foreign_commits.measured": "printed (false) only when git log of <commit>..HEAD fails (begin.pm:488)",
+            "ownership.foreign_commits.measured": "printed (false) only when git log of <commit>..HEAD fails (begin.pm:493)",
             "in_progress[]": "only while a merge, rebase, cherry-pick or revert is in progress (gitfacts.pm:73-76: merge, rebase, cherry-pick, revert)",
             "ownership.foreign_commits.hashes[]": "a commit after the chain's git_commit that no chain handoff names; a vector cannot name a commit hash ahead of the run (rev_ok takes hex or HEAD only)"
           },
@@ -4088,10 +4088,10 @@
           "cites": [
             {"at": "plugin/helper/lib/skills/begin.pm:100", "has": ["$repin = { result => 'ok', from =>"]},
             {
-              "at": "plugin/helper/lib/skills/begin.pm:341-346",
+              "at": "plugin/helper/lib/skills/begin.pm:346-351",
               "has": ["# The printed store paths, relative to store_root (the stage", "$out{store_root} = $ctx->{root};"]
             },
-            {"at": "plugin/helper/lib/skills/begin.pm:488", "has": ["return { measured => \\0 } unless $cs;"]},
+            {"at": "plugin/helper/lib/skills/begin.pm:493", "has": ["return { measured => \\0 } unless $cs;"]},
             {"at": "plugin/helper/lib/skills/begin.pm:98", "has": ["$repin = { result => 'refused', held_by => $holder };"]},
             {
               "at": "plugin/helper/lib/skills/gitfacts.pm:73-76",
@@ -4109,7 +4109,7 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/begin.pm:360"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/begin.pm:365"},
         "3": {
           "meaning": "refused: the result so far, then `REFUSED: <reason>` and any lines after it",
           "src": "plugin/helper/lib/skills/cli.pm:43"
@@ -4554,17 +4554,17 @@
           "form": "lines",
           "pattern": ["^(LINT|ADVISORY) \\S+( .*)?$", "^  why: .+ · fix: .+$"],
           "note": "every lint line as built; after the first line of each id `  why: <why> · fix: <fix>`",
-          "src": "plugin/helper/lib/skills/publish.pm:285",
+          "src": "plugin/helper/lib/skills/publish.pm:294",
           "anchor": "skills::cli::say(\"LINT $_->[0] $_->[1]\")",
           "sites": [
-            "plugin/helper/lib/skills/publish.pm:283",
-            "plugin/helper/lib/skills/publish.pm:309",
-            "plugin/helper/lib/skills/publish.pm:488",
-            "plugin/helper/lib/skills/publish.pm:295",
-            "plugin/helper/lib/skills/publish.pm:298",
+            "plugin/helper/lib/skills/publish.pm:292",
+            "plugin/helper/lib/skills/publish.pm:318",
+            "plugin/helper/lib/skills/publish.pm:497",
             "plugin/helper/lib/skills/publish.pm:304",
             "plugin/helper/lib/skills/publish.pm:307",
-            "plugin/helper/lib/skills/publish.pm:466"
+            "plugin/helper/lib/skills/publish.pm:313",
+            "plugin/helper/lib/skills/publish.pm:316",
+            "plugin/helper/lib/skills/publish.pm:475"
           ],
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
@@ -4573,28 +4573,28 @@
           "form": "line",
           "pattern": "^Wrote handoff to: .+$",
           "note": "the receipt",
-          "src": "plugin/helper/lib/skills/publish.pm:502",
+          "src": "plugin/helper/lib/skills/publish.pm:511",
           "anchor": "skills::cli::say(\"Wrote handoff to: $path\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Exported to repository: .+ \\(untracked; review and commit it yourself\\)$",
-          "src": "plugin/helper/lib/skills/publish.pm:511",
+          "src": "plugin/helper/lib/skills/publish.pm:520",
           "anchor": "skills::cli::say(\"Exported to repository: $x->{rel} (untracked; review and commit it yourself)\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Export refused: .+$",
-          "src": "plugin/helper/lib/skills/publish.pm:515",
+          "src": "plugin/helper/lib/skills/publish.pm:524",
           "anchor": "skills::cli::say(\"Export refused: $why\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Not exported: repository asks for repo mode; accept it by adding .+ to repo_roots in /config$",
-          "src": "plugin/helper/lib/skills/publish.pm:520",
+          "src": "plugin/helper/lib/skills/publish.pm:529",
           "anchor": "skills::cli::say(\"Not exported: repository asks for repo mode;"
         },
         {
@@ -4608,15 +4608,15 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/publish.pm:522"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/publish.pm:531"},
         "3": {
           "meaning": "refused: the result so far, then `REFUSED: <reason>` and any lines after it",
           "src": "plugin/helper/lib/skills/cli.pm:43",
           "writes_before": {
-            "src": "plugin/helper/lib/skills/publish.pm:704",
+            "src": "plugin/helper/lib/skills/publish.pm:722",
             "anchor": "$ctx->log('handoff_publish', $row);",
-            "what": "a refusal after _attempt has appended a line to the bucket's attempts.log, and _refuse logs a handoff_publish row with result REFUSED:<class> before it dies; the lint refusal (publish.pm:314) logs a handoff_publish row with result REFUSED:lint the same way",
-            "cites": [{"at": "plugin/helper/lib/skills/publish.pm:314", "has": ["die skills::cli::refuse(sprintf('lint (%d blocking); draft kept"]}]
+            "what": "a refusal after _attempt has appended a line to the bucket's attempts.log, and _refuse logs a handoff_publish row with result REFUSED:<class> before it dies; the lint refusal (publish.pm:323) logs a handoff_publish row with result REFUSED:lint the same way",
+            "cites": [{"at": "plugin/helper/lib/skills/publish.pm:323", "has": ["die skills::cli::refuse(sprintf('lint (%d blocking); draft kept"]}]
           }
         },
         "64": {

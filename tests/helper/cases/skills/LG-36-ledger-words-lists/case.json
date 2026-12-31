@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a rule under two ids (`U-2, U-3: \"…\"`) keeps its words when the draft gives each id a status of its own; words added to a row of another session keep its [from] tag; words go to the ledger line, not to an equal line elsewhere (U-6); a finished ask only a merged clause names comes back without its old status",
+ "note": "a rule under two ids (`U-2, U-3: \"…\"`) comes back whole beside the status the draft gives each id; words added to a row of another session keep its [from] tag; words go to the ledger line, not to an equal line elsewhere (U-6); the asks of a merged line come back with the status it gives them before their old one",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -77,8 +77,8 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-words U-2, U-3, U-5, U-6, U-7$",
-     "^ADVISORY ledger-carried U-1, U-8, D-1$",
+     "^ADVISORY ledger-words U-5, U-6$",
+     "^ADVISORY ledger-carried U-1, U-2, U-3, U-7, U-8, D-1$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -88,11 +88,11 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
-       "(?m)^- U-2: done — words kept: \"never push on Friday\" — scope repo; user$",
+       "(?m)^- U-2, U-3: \"never push on Friday\" — scope repo; user$",
        "(?m)^- U-5: still holds — words kept: \"never touch billing\" — scope db; user \\[from abcd1234 · U-3 · 2026-10-20 10:00 \\+0300\\]$",
        "(?m)^- U-6: done — words kept: \"always squash\" — scope merges; user$",
        "(?m)^- U-6: done\n## User constraints$",
-       "(?m)^- U-8: ask \"add a log\"$"
+       "(?m)^- U-7: ask \"add a metric\" — status done; was: open\n- U-8: ask \"add a log\" — status done; was: open$"
       ]
      }
     ]

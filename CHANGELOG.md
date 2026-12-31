@@ -10,12 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - Claude now writes much less for each handoff in a long session: only the constraints, requests and decisions that are new or changed. The plugin puts the unchanged ones back word for word, so the saved handoff is as complete, and as long, as before.
 - When a newer rule of yours replaces an older one, the handoff now keeps your older words beside the note that it was replaced. Before, they could disappear when only a part of the rule had changed.
-- When Claude shortens a line about a rule or request of yours to a note such as "done", the plugin adds your own words back to that line.
+- When Claude shortens a line about a rule or request of yours, or a decision, to a note such as "done", the plugin adds your own words or the decision's text back to that line. A note about several lines at once, such as "D-1, D-2: unchanged", replaces none of them.
 - After a handoff is saved, the plugin names the decisions and rules that were replaced or reworded, any approval that was left out, and the lines it could not take over, so nothing leaves the list without a word.
 - When a rule or request of yours stands only in the summary of a compaction, and not in the handoff, the plugin now tells Claude before it writes, so that Claude can add it, and names it if it was left out.
 
 ### Fixed
 
+- A permission you gave once and that was used, or that was denied, no longer becomes usable again when a later handoff still lists it as not used. The plugin asks you again.
+- A handoff no longer loses a further sentence of yours in a request when the request's status changes.
+- When the previous handoff file was cut off, Claude is now told so, and where the missing lines stand.
 - A handoff under a new topic name no longer starts without your earlier rules and decisions: it goes on from the session's last handoff in the other folder. Tell Claude that it is separate work to start without them.
 - A request that you replaced with a newer one no longer comes back as open.
 - When Claude leaves out an approval that could still be used, the plugin says so before the handoff is saved, so that Claude can add it. Before, it was named only after the save, when nothing could be changed.

@@ -1222,7 +1222,7 @@ sub _default_branches {
 
 # lint(\@lines, prev_lines => {line => 1}, tag_re => qr, note => text,
 #      chain => [{text, checked => {U-n => 1}}], transcript => path | undef,
-#      quote_floor => [quote_floor(ctx, sid)], context_only => 1 | undef)
+#      quote_floor => [quote_floor(ctx, sid)], spent => spent(…), context_only => 1 | undef)
 #   -> {blocking => [[rule, where]…], advisory => [...], checked => [U-n…], lines => n,
 #       unchecked => n, context => n, classes => [outward ids of checked approvals],
 #       origins => {U-n => origin class word} for the checked ids,
@@ -1309,8 +1309,14 @@ sub lint {
             @own = @keep;
         }
     }
+    # 0.1.29: an approval the own chain holds as used or denied stays so: a line that says `not yet
+    # used` of it again fails like a quote that is not the user's (publish moves it to a re-ask).
+    for my $e (grep { !$_->{context} && !$_->{used} } @own) {
+        my ($d) = grep { $_->{quote} eq _spent_key($e->{quote}) && ($_->{id} eq $e->{id} || ($_->{action} eq $e->{action} && $_->{targets_text} eq $e->{targets_text})) } @{ $a{spent} || [] };
+        @{$e}{qw(failed quote_res why)} = (1, 0, $d->{why}) if $d;
+    }
     my @ask;
-    for my $e (@own, @dup) {
+    for my $e (grep { !$_->{failed} } @own, @dup) {
         if ($e->{context}) { if (_carried_context($e, $a{chain})) { $e->{ok} = 1; next } }
         elsif (my $d = _carried($e, $a{chain})) { $e->{ok} = 1; $e->{words} = $d->{words}{ $e->{id} }; $e->{origin} = _origin_word($d->{origins}{ $e->{id} }); next }
         push @ask, $e;
@@ -1453,6 +1459,8 @@ our %MOVE_WHY = (
     dup => 'another line of Approvals already has this id, and each id may hold one line',
     copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
     claim => 'these words come before another session took this one over by resuming its handoff, and only messages after that count',
+    used => 'an earlier handoff of this session line records this approval as used, and it was given once',
+    denied => 'an earlier handoff of this session line records that this action was denied',
     pasted => 'the message holding these words also holds an approval line or a re-ask item, so it was pasted and none of its words count',
 );
 
@@ -1467,7 +1475,7 @@ sub move_why {
         my $e = parse_context_line($l);
         return $e && !$e->{question} && !$e->{denied} ? $MOVE_WHY{dup} : $MOVE_WHY{plugin};
     }
-    return $MOVE_WHY{$why} if defined $why && $why =~ /\A(?:copy|claim|pasted)\z/;
+    return $MOVE_WHY{$why} if defined $why && $why =~ /\A(?:copy|claim|pasted|used|denied)\z/;
     my ($q) = ($l // '') =~ /\bU-[0-9]+:\s*approval\s+"(.+?)"/;
     my @w = grep { length } split /\s+/, $q // '';
     my $sw = do { no warnings 'once'; $transcript::SHORT_WORDS } // 4;
@@ -3252,6 +3260,29 @@ sub _carried {
     }
     return undef;
 }
+
+# spent(paths…) -> [{id, quote, action, targets_text, why => used | denied}…]: the approvals given
+# once that a handoff of the own chain holds as used, and those it holds as denied. Each path is read
+# with the own files before it (10 at most), since the next handoff may leave a used line out, and a
+# stage begun earlier may not know the file that has it. These files only take a permission away, so
+# neither their integrity nor their hashes matter.
+sub spent {
+    my (@out, %seen);
+    for my $p (@_) {
+        for (1 .. 10) {
+            last if !defined $p || ref $p || $seen{$p}++ || !-f $p;
+            my $d = skills::store::read_doc($p) or last;
+            for my $e ($d->{body} =~ /\b(?:used|denied)\b/ ? @{ _section_entries($d->{body}, 1) } : ()) {
+                my $why = $e->{context} ? ($e->{denied} ? 'denied' : undef) : $e->{used} && !$e->{standing} ? 'used' : undef;
+                push @out, { %$e, quote => _spent_key($e->{quote}), why => $why } if $why;
+            }
+            my $fm = $d->{fm};
+            $p = ($fm->{previous_kind} // '') eq 'foreign' ? $fm->{own_previous_handoff} : $fm->{previous_handoff};
+        }
+    }
+    return \@out;
+}
+sub _spent_key { return lc($_[0] // '') =~ s/\s+/ /gr =~ s/\A | \z//gr }
 
 # A context-only line carried from an own-chain file: an own line of that file's `## Approvals`
 # (untagged: another session's words carried there are never this chain's), in either form, with

@@ -272,7 +272,7 @@ sub lint {
     # session's human-typed rows), approval-unchecked (transcript unreadable). On with a spec
     # that has the section and the three ids.
     my $approvals = skills::approvals::lint(\@lines, prev_lines => \%prev_lines, tag_re => $tag_re, note => $note,
-                                            chain => $in->{approval_chain}, transcript => $in->{transcript},
+                                            chain => $in->{approval_chain}, spent => $in->{approval_spent}, transcript => $in->{transcript},
                                             sid => $in->{session_id}, quote_floor => $in->{quote_floor},
                                             context_only => $in->{approval_context_only});
     push @block, @{ $approvals->{blocking} };
@@ -283,7 +283,15 @@ sub lint {
     # changed is advisory; the ledger lines the draft dropped without a Superseded line are named,
     # and publish copies them back when it writes the file.
     my $ck = skills::core::ledger_check($in->{ledger_base}, $body);
-    push @block, [ 'ledger-id-reuse', "line $_->[1] $_->[0]" ] for @{ $ck->{reused} };
+    # 0.1.29: the free id to take instead: begin's next_ids can be out of date (a handoff saved since).
+    if (@{ $ck->{reused} }) {
+        require skills::begin;
+        my $free = skills::begin::next_ids(map { { body => $_ } } grep { defined } $in->{ledger_base}, $body, $in->{previous}, $in->{own_previous}, $in->{ledger_copy}, ($in->{extra} || {})->{'ledger.md'});
+        for my $u (@{ $ck->{reused} }) {
+            my $k = substr $u->[0], 0, 1;
+            push @block, [ 'ledger-id-reuse', "line $u->[1] $u->[0] (free: $k-" . $free->{$k}++ . ')' ];
+        }
+    }
     # 0.1.28: the draft holds only changes (lib/ledgermerge.pm). What publish puts back reaches the
     # written file and its export, so it passes the private-path and secret checks too (a file
     # published before repo mode was on may hold a private path): a line the draft has no form of
@@ -324,8 +332,9 @@ sub lint {
     push @adv, [ 'approval-dropped', $_ ] for @{ $ledger->{dropped} };
     push @adv, [ 'approval-dropped', join(', ', @{ $ledger->{dropped_used} }) . ' (used, superseded or context only)' ] if @{ $ledger->{dropped_used} };
     if (my @n = map { $_ + $at } @{ $ledger->{unnumbered} }) {
-        my $more = @n > 12 ? ' +' . (@n - 12) : '';
-        push @adv, [ 'ledger-unnumbered', 'previous handoff line' . (@n > 1 ? 's ' : ' ') . join(', ', @n[ 0 .. ($#n < 11 ? $#n : 11) ]) . $more ];
+        my @r;   # every number, runs as `20-24`: what is not put back is named
+        for my $n (@n) { if (@r && $r[-1][1] == $n - 1) { $r[-1][1] = $n } else { push @r, [ $n, $n ] } }
+        push @adv, [ 'ledger-unnumbered', 'previous handoff line' . (@n > 1 ? 's ' : ' ') . join(', ', map { $_->[0] == $_->[1] ? $_->[0] : "$_->[0]-$_->[1]" } @r) ];
     }
     push @adv, [ 'ledger-newer', $in->{ledger_newer} ] if defined $in->{ledger_newer};
     # --ledger-full without a base: the ids begin counted that the draft does not hold

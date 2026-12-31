@@ -76,7 +76,7 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT ledger-id-reuse line 13 D-1$",
+     "^LINT ledger-id-reuse line 13 D-1 \\(free: D-[0-9]+\\)$",
      "^REFUSED: lint \\(1 blocking\\)"
     ],
     "stdout_lacks": [
@@ -103,7 +103,7 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT ledger-id-reuse line 12 D-1$",
+     "^LINT ledger-id-reuse line 12 D-1 \\(free: D-[0-9]+\\)$",
      "^REFUSED: lint \\(1 blocking\\)"
     ],
     "stdout_lacks": [
@@ -130,7 +130,7 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT ledger-id-reuse line 12 D-3$",
+     "^LINT ledger-id-reuse line 12 D-3 \\(free: D-[0-9]+\\)$",
      "^REFUSED: lint \\(1 blocking\\)"
     ],
     "stdout_lacks": [

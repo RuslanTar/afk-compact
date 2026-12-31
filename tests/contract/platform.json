@@ -677,10 +677,10 @@
    "pending": {
     "scenario:w-fs-3-link-fallback": "RW: a route-only scenario, written with RW's runner support; the base text's test is each link() site's fallback on NTFS and on a FAT-formatted virtual disk on the route"
    },
-   "today": "link() as a no-clobber create. When link() fails other than with EEXIST (tests/contract/inventory/links.tsv): copies.pm:278 has no fallback (the try loop ends, no mismatch copy is kept, the raw stash stays: settle_mismatch returns undef, drop_stash 0); skills/export.pm:114 has none (the export dies unless the target exists by then); skills/publish.pm:607 falls back to an exclusive create (O_CREAT|O_EXCL) of the same bytes",
+   "today": "link() as a no-clobber create. When link() fails other than with EEXIST (tests/contract/inventory/links.tsv): copies.pm:278 has no fallback (the try loop ends, no mismatch copy is kept, the raw stash stays: settle_mismatch returns undef, drop_stash 0); skills/export.pm:114 has none (the export dies unless the target exists by then); skills/publish.pm:616 falls back to an exclusive create (O_CREAT|O_EXCL) of the same bytes",
    "src": [
     {"at": "plugin/helper/lib/copies.pm:278-279", "has": ["link($tmp", "last unless $!{EEXIST}"]},
-    {"at": "plugin/helper/lib/skills/publish.pm:600,607", "has": ["link($tmp", "O_WRONLY | O_CREAT | O_EXCL"]},
+    {"at": "plugin/helper/lib/skills/publish.pm:609,616", "has": ["link($tmp", "O_WRONLY | O_CREAT | O_EXCL"]},
     {"at": "plugin/helper/lib/skills/export.pm:114,118", "has": ["link($tmp", "die \"export link"]},
     {"at": "plugin/helper/lib/copies.pm:278", "has": ["link($tmp, $cand)"]}
    ],

@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "an open ask that a Superseded line of the draft ends (U-8 by U-9) comes back with its words and its mark but without its open status, also over the next handoff; so does one whose mark an older file already had (U-7); a done ask keeps its status (U-6), and an open ask nobody ended stays open (U-5)",
+ "note": "an open ask that a Superseded line of the draft ends (U-8 by U-9) comes back with its words and its mark and the status superseded by U-9 before its old one, also over the next handoff; so does one whose mark an older file already had (U-7); a done ask keeps its status (U-6), and an open ask nobody ended stays open (U-5)",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -86,8 +86,8 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
-       "(?m)^- U-8: ask \"write the notes\"$",
-       "(?m)^- U-7: ask \"rename the job\"$",
+       "(?m)^- U-8: ask \"write the notes\" — status superseded by U-9; was: open$",
+       "(?m)^- U-7: ask \"rename the job\" — status superseded by U-1; was: partly: api done$",
        "(?m)^- U-6: ask \"add a log\" — status done \\(commit 1a2b3c4\\)$",
        "(?m)^- U-5: ask \"add a metric\" — status open$",
        "(?m)^- Superseded: U-8 by U-9 \\(2026-10-21 08:00 \\+0300\\)$",
@@ -146,7 +146,7 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
-       "(?m)^- U-8: ask \"write the notes\"$",
+       "(?m)^- U-8: ask \"write the notes\" — status superseded by U-9; was: open$",
        "(?m)^- Superseded: U-8 by U-9 \\(2026-10-21 08:00 \\+0300\\)$",
        "(?m)^- U-5: ask \"add a metric\" — status open$"
       ]

@@ -438,7 +438,7 @@
     },
     "ledger-id-reuse": {
       "why": "an id names one item across the chain; a reused id makes the next session read one item as another",
-      "fix": "give the new item the next free id (begin's next_ids) and keep the earlier line, or write Superseded: <old id> by <new id> (<stamp>)"
+      "fix": "give the new item the free id named here and keep the earlier line, or write Superseded: <old id> by <new id> (<stamp>)"
     },
     "approval-shape": {
       "why": "the next session can act on an approval only when it can check its scope",
@@ -514,11 +514,11 @@
     },
     "ledger-changed": {
       "why": "ledger lines carry unchanged, so the chain keeps one wording per id",
-      "fix": "none needed when the line states the item's new state; else keep the earlier text, or supersede it"
+      "fix": "none needed when your line says all that still holds; else name the lost part in the report"
     },
     "ledger-carried": {
       "why": "a ledger line leaves the chain only through a Superseded line",
-      "fix": "none needed: publish copies them unchanged into the written file"
+      "fix": "none needed: publish copies them into the written file"
     },
     "ledger-in-copy": {
       "why": "the user said this before the last compaction, and only its saved copy has it",
@@ -541,8 +541,8 @@
       "fix": "name them in the report, with the previous handoff's path"
     },
     "ledger-words": {
-      "why": "your line for this id left out the user's quoted words, and those stay in the chain",
-      "fix": "none needed: publish adds them to your line after words kept:"
+      "why": "your line for this id lacks the user's words or the decision's text, and those stay in the chain",
+      "fix": "none needed: publish adds them to your line after words kept: or earlier text:"
     },
     "ledger-retired": {
       "why": "the text of these ids leaves the ledger through the draft's own line",

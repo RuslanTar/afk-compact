@@ -182,6 +182,11 @@ sub run {
         $carry{carry_notice} = join '; ', grep { defined } $carry{carry_notice},
             'no handoff of yours in this folder yet: the ledger goes on from ' . _rel($ctx, $moved->{path});
     }
+    if ($prev && skills::store::cut_off($prev)) {
+        my ($whole) = grep { $_->{path} ne $prev->{path} && !skills::store::cut_off($_) } @own_chain;
+        $carry{carry_notice} = join '; ', grep { defined } $carry{carry_notice}, 'your handoff ' . skills::store::stem_of($prev->{path})
+            . ' is cut off (it has no end line), so ledger lines are missing or cut: ' . ($whole ? 'take them from ' . _rel($ctx, $whole->{path}) : 'no older whole one is here');
+    }
     my $own_latest;
     if ($own[0]) {
         my $d = $own[0];

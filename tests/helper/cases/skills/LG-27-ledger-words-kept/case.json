@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a draft line with the id of a U- entry that does not quote its words gets them added once, after `words kept:`: a constraint with its scope, a short answer with its question (`yesterday` does not quote \"yes\"), an ask's request without its old status; a line that still quotes the words, and an ask with a new status, replace the old line; ids only a merged line names are carried whole; the next handoff adds nothing again, also when it shortens the line again",
+ "note": "a draft line with the id of a U- entry that does not quote its words gets them added once, after `words kept:`: a constraint with its scope, a short answer with its question (`yesterday` does not quote \"yes\"), an ask's request without its old status; a line that still quotes the words, and an ask with a new status, replace the old line; rows whose ids stand in a line of several ids are carried whole, an open ask with the status from that line; the next handoff adds nothing again, also when it shortens the line again",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -98,7 +98,7 @@
        "^- U-6: ask \"rename the module\" — status done \\(commit 1a2b3c4\\)$",
        "^- U-5: \"use two workers\" — scope export",
        "^- U-7: \"ship on Friday\" — scope release",
-       "^- U-8: ask \"drop the old flag\"$"
+       "^- U-8: ask \"drop the old flag\" — status done; was: open$"
       ],
       "lacks": [
        "status open"
