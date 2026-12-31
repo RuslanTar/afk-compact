@@ -1358,3 +1358,40 @@ fn facts_of_a_handoff() {
     ];
     check(&s, &cases);
 }
+
+/// The exports of a sibling work tree: read under its own declaration and root check alone.
+#[test]
+fn locate_beside_a_work_tree() {
+    let s = Stage::new("d3-sibling");
+    let (from, first, _) = repo(&s);
+    let decl = |root: &str| format!("{{\"version\":1,\"mode\":\"repo\",\"root\":\"{root}\"}}");
+    let export = |n: &str| {
+        let at = "2026-10-20T09:00:00+03:00";
+        doc(OTHER, at, "export: repo\n", "").replace("00aa00aa", n)
+    };
+    // a linked work tree as `git worktree add` leaves it, at the case's own paths
+    let call = |w: &str, root: &str| {
+        let meta = "shop/.git/worktrees/w2";
+        case(w, &["locate", "--sid", SID, "--cwd", "@D/shop"])
+            .tree(&from, "shop")
+            .option("repo_roots", "\"@D/shop\"")
+            .file("shop/.claude/handoffs.json", decl("docs/h"))
+            .file("shop/docs/h/PAY-12/x.md", export("00ee00ee"))
+            .file(format!("{meta}/gitdir"), "@D/w2/.git\n")
+            .file(format!("{meta}/commondir"), "../..\n")
+            .file(format!("{meta}/HEAD"), format!("{first}\n"))
+            .file("w2/.git", format!("gitdir: @D/{meta}\n"))
+            .file("w2/.claude/handoffs.json", decl(root))
+            .file(format!("w2/{root}/Z-1/y.md"), export("00ef00ef"))
+    };
+    let cases = [
+        call("0 tier: 6", "docs/h").holds("repo:w2"),
+        call("0 tier: 5", "docs/h")
+            .args(&["--arg", "z-1"])
+            .holds("source: repo:w2"),
+        call("0 tier: 6", "docs/../h"),
+        call("0 tier: 6", "docs/h").link("w2/docs/h/l", "@D/cwd"),
+        call("0 tier: 6", "docs/h").file("w2/.claude/handoffs.json", "x"),
+    ];
+    check(&s, &cases);
+}
