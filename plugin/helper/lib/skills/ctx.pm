@@ -155,7 +155,7 @@ sub _cyg { return defined &identity::cyg && identity::cyg() ? 1 : 0 }
 # as running, as inventory always read it.
 sub liveness {
     my ($pid) = @_;
-    return 'gone' unless defined $pid && $pid =~ /\A\d+\z/;
+    return 'gone' unless defined $pid && $pid =~ /\A[0-9]+\z/;
     return identity::liveness($pid) if _cyg() && defined &identity::liveness;
     return (kill(0, $pid) || $!{EPERM}) ? 'run' : 'gone';
 }
@@ -171,16 +171,16 @@ sub pid_matches { return pid_state(@_) eq 'match' ? 1 : 0 }
 # recorded start (identity::win_alt_start).
 sub pid_state {
     my ($pid, $recorded) = @_;
-    return 'gone' unless defined $pid && $pid =~ /\A\d+\z/ && $pid > 0;
+    return 'gone' unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
     my $lv = liveness($pid);
     return 'gone' if $lv eq 'gone';
     return 'unverified' if $lv eq 'unknown';
     return 'unverified' unless defined $recorded && $recorded ne '';
     my $now = skills::core::lstart($pid);
     return 'unverified' unless defined $now;
-    return 'match' if _norm_ls($now) eq _norm_ls($recorded);
+    return 'match' if identity::same_start(_norm_ls($now), _norm_ls($recorded));
     my $alt = _cyg() && defined &identity::win_alt_start ? identity::win_alt_start($pid) : undef;
-    return defined $alt && _norm_ls($alt) eq _norm_ls($recorded) ? 'match' : 'gone';
+    return defined $alt && identity::same_start(_norm_ls($alt), _norm_ls($recorded)) ? 'match' : 'gone';
 }
 
 # The live record of the Claude Code process this helper runs under: a live-
@@ -194,7 +194,7 @@ sub own_record {
     my %ended = map { ("$_->{pid}-$_->{epoch}-$_->{sid8}" => 1) } grep { $_->{state} eq 'ended' } @$all;
     my @mine = grep {
         $_->{state} eq 'live' && $_->{pid} eq $cp->{pid}
-            && _norm_ls($_->{data}{pid_lstart}) eq _norm_ls($cp->{lstart})
+            && identity::same_start(_norm_ls($cp->{lstart}), _norm_ls($_->{data}{pid_lstart}))
             && !$ended{"$_->{pid}-$_->{epoch}-$_->{sid8}"}
     } @$all;
     @mine = sort { (skills::util::iso_to_epoch($b->{data}{ts}) // 0) <=> (skills::util::iso_to_epoch($a->{data}{ts}) // 0) } @mine;

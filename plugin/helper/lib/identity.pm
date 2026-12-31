@@ -72,7 +72,7 @@ sub cyg { my $os = util::os(); return $os eq 'msys' || $os eq 'cygwin' ? 1 : 0 }
 # liveness(pid) -> 'run' | 'unknown' | 'gone': kill 0 (EPERM counts as running) anywhere else.
 sub liveness {
     my ($pid) = @_;
-    return 'gone' unless defined $pid && !ref $pid && $pid =~ /\A\d+\z/ && $pid > 0;
+    return 'gone' unless defined $pid && !ref $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
     if (cyg()) { my ($st) = win_probe($pid); return $st }
     return (kill(0, $pid) || $!{EPERM}) ? 'run' : 'gone';
 }
@@ -278,15 +278,14 @@ sub start_epochs {
             my (undef, undef, $ticks) = _proc_stat($p);
             if (defined $ticks) {
                 my $hz = eval { POSIX::sysconf(POSIX::_SC_CLK_TCK()) } || 100;
-                my $s = POSIX::strftime('%a %b %e %H:%M:%S %Y', localtime(_btime() + int($ticks / $hz)));
-                $s =~ s/  / /g;
-                $out{$p} = lstart_epoch($s);
+                $out{$p} = _key_epoch(_btime() + int($ticks / $hz));
                 # MSYS and Cygwin: the same number read as a Windows pid may map to another MSYS
                 # process (win_alt_start) with another start: which one a record names cannot be
                 # told here, so its start is unknown (a record with either start is kept)
                 if ($cyg && defined $out{$p}) {
-                    my $alt = lstart_epoch(win_alt_start($p));
-                    $out{$p} = undef if defined $alt && abs($alt - $out{$p}) > 2;
+                    my $s = win_alt_start($p);
+                    my $alt = lstart_epoch($s);    # (undef for a start in another language)
+                    $out{$p} = undef if defined $s && (!defined $alt || abs($alt - $out{$p}) > 2);
                 }
                 next;
             }
@@ -296,9 +295,7 @@ sub start_epochs {
             my (undef, undef, $ticks) = $st eq 'run' ? _proc_stat($m) : ();
             if (defined $ticks) {
                 my $hz = eval { POSIX::sysconf(POSIX::_SC_CLK_TCK()) } || 100;
-                my $s = POSIX::strftime('%a %b %e %H:%M:%S %Y', localtime(_btime() + int($ticks / $hz)));
-                $s =~ s/  / /g;
-                $out{$p} = lstart_epoch($s);
+                $out{$p} = _key_epoch(_btime() + int($ticks / $hz));
             } else {
                 $out{$p} = $st eq 'gone' ? 0 : undef;
             }
@@ -338,8 +335,10 @@ sub _ps_starts {
 # key_live(key, starts) -> 1 when a record key `<pid>-<start epoch>` may name a process that still
 # runs, by start_epochs' answer: its pid runs with that start (2 s apart at most: a Linux boot time
 # read twice may differ by a second), or with a start that cannot be read, or the key holds no
-# start (0: unreadable when the record was written). 0 when the pid does not run or runs with
-# another start (the pid was reused).
+# start (0: unreadable when the record was written). A start time written in another language gives
+# the key 0, or, when its names look like English ones (Italian `gio ott 1`), the time of a month
+# before January: that one is this process's too. 0 when the pid does not run or runs with another
+# start (the pid was reused).
 sub key_live {
     my ($key, $starts) = @_;
     return 0 unless defined $key && $key =~ /\A(\d+)-(\d+)\z/ && $1 > 1;
@@ -349,7 +348,18 @@ sub key_live {
     return 1 unless defined $now;
     return 0 if $now == 0;
     return 1 if $e == 0;
-    return abs($now - $e) <= 2 ? 1 : 0;
+    return 1 if abs($now - $e) <= 2;
+    my ($s, $m, $h, $d, undef, $y) = localtime($now);
+    my $other = POSIX::mktime($s, $m, $h, $d, -1, $y, 0, 0, -1);
+    return defined $other && abs($other - $e) <= 2 ? 1 : 0;
+}
+
+# _key_epoch(epoch) -> the epoch a record's key holds for a process that started then: lstart_epoch
+# of its start time with English names, whatever this helper's language
+sub _key_epoch {
+    my ($s, $m, $h, $d, $mon, $y) = localtime($_[0]);
+    return lstart_epoch(sprintf 'Mon %s %d %02d:%02d:%02d %d',
+        (qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec))[$mon], $d, $h, $m, $s, $y + 1900);
 }
 
 # Seconds since epoch for an lstart string (digits pass through).
@@ -359,7 +369,7 @@ sub lstart_epoch {
     return 0 + $l if $l =~ /^\d+$/;
     my %mon = (Jan => 1, Feb => 2, Mar => 3, Apr => 4, May => 5, Jun => 6, Jul => 7, Aug => 8, Sep => 9, Oct => 10, Nov => 11, Dec => 12);
     return undef unless $l =~ /^\w{3} (\w{3}) +(\d+) (\d\d):(\d\d):(\d\d) (\d{4})$/;
-    return POSIX::mktime($5, $4, $3, $2, $mon{$1} - 1, $6 - 1900, 0, 0, -1);
+    return POSIX::mktime($5, $4, $3, $2, ($mon{$1} // 0) - 1, $6 - 1900, 0, 0, -1);
 }
 
 # Test mode: STORE_TEST_PROC=<file> holds a fake process table, one `pid ppid command` line per
@@ -548,20 +558,20 @@ sub _claude_start {
 # Windows pid, maps to an MSYS process with the recorded start (win_alt_start).
 sub alive {
     my ($pid, $lstart) = @_;
-    return 0 unless defined $pid && $pid =~ /^\d+$/ && $pid > 0;
+    return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
     my $lv = liveness($pid);
     return 0 if $lv eq 'gone';
     return 1 if $lv eq 'unknown';
     return 1 unless defined $lstart && $lstart ne '';
     if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
-        return $2 eq $lstart ? 1 : 0;
+        return same_start($2, $lstart);
     }
     my $now = start_time($pid);
     return 1 unless defined $now;
-    return 1 if $now eq $lstart;
+    return 1 if same_start($now, $lstart);
     return 0 unless cyg();
     my $alt = win_alt_start($pid);
-    return defined $alt && $alt eq $lstart ? 1 : 0;
+    return defined $alt && same_start($alt, $lstart) ? 1 : 0;
 }
 
 # alive_own(pid, lstart) -> alive for a record of a helper process's own pid ($$: a lock holder,
@@ -572,15 +582,15 @@ sub alive {
 sub alive_own {
     my ($pid, $lstart) = @_;
     return alive($pid, $lstart) unless cyg();
-    return 0 unless defined $pid && $pid =~ /^\d+$/ && $pid > 0;
+    return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
     return 0 unless kill(0, $pid) || $!{EPERM};
     return 1 unless defined $lstart && $lstart ne '';
     if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
-        return $2 eq $lstart ? 1 : 0;
+        return same_start($2, $lstart);
     }
     my (undef, $now) = -e (_proc() . "/$pid") ? _read_start($pid) : ();
     return 1 unless defined $now;
-    return $now eq $lstart ? 1 : 0;
+    return same_start($now, $lstart);
 }
 
 # alive_verified(pid, lstart) -> 1 only when the pid runs and its start time, read now, equals
@@ -588,7 +598,7 @@ sub alive_own {
 # (an alive-unknown Windows pid gives 0).
 sub alive_verified {
     my ($pid, $lstart) = @_;
-    return 0 unless defined $pid && $pid =~ /^\d+$/ && $pid > 0;
+    return 0 unless defined $pid && $pid =~ /\A[0-9]+\z/ && $pid > 0;
     return 0 unless liveness($pid) eq 'run';
     return 0 unless defined $lstart && $lstart ne '';
     if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\d+):(.*)$/ && $1 == $pid) {
@@ -617,6 +627,34 @@ sub launcher_above {
     return 'not-ancestor';
 }
 
-sub host { my @u = POSIX::uname(); return $u[1] // 'unknown' }
+# As characters, the form a decoded record has: a name with letters outside ASCII is then equal to
+# itself in a record. Bytes that are not UTF-8 stay as they are (jsonc takes them as Latin-1).
+sub host {
+    my @u = POSIX::uname();
+    my $h = $u[1] // 'unknown';
+    my $c = $h;
+    # (Perl's decoder also takes surrogates and code points past Unicode, which are no UTF-8)
+    return utf8::decode($c) && !grep({ $_ > 0x10FFFF || ($_ >= 0xD800 && $_ <= 0xDFFF) } unpack('W*', $c)) ? $c : $h;
+}
+
+# same_start(a, b) -> 1 when two start times are the same time. The day and month names of a start
+# time from /proc follow the writer's LC_TIME (Linux: POSIX::strftime), so two helpers under
+# different locales, or this one and the native helper, which always writes English names, spell one
+# time in two ways: unless both have English names, the day of the month, the time and the year
+# decide. A name may be of several words (Vietnamese `Thg 1`) or end
+# in a space (Estonian `jaan `; Latvian `C` with a no-break one): runs of spaces count as one. That leaves out the month, so a caller that acts on the process asks alive_verified, which
+# wants the same text. A later version may write English names only once the versions that compare
+# start times as plain text are gone: those read such a record of a running process as ended.
+sub same_start {
+    my ($x, $y) = @_;
+    return 1 if $x eq $y;
+    for ($x, $y) { s/ +/ /g; s/\A | \z//g }
+    my $en = qr/\A(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /;
+    return $x eq $y ? 1 : 0 if $x =~ $en && $y =~ $en;
+    my $form = qr/\A[^ ]+(?: [^ ]+)+ ([0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\z/;
+    ($x) = $x =~ $form or return 0;
+    ($y) = $y =~ $form or return 0;
+    return $x eq $y ? 1 : 0;
+}
 
 1;

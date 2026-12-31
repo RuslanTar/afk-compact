@@ -422,7 +422,7 @@ sub _cleared {
     return { state => ($this ? 'cleared' : 'elsewhere'), end => $t };
 }
 
-sub _same_ls { my ($x, $y) = @_; return 0 unless defined $x && defined $y; s/\s+/ /g, s/\A | \z//g for $x, $y; return $x eq $y }
+sub _same_ls { my ($x, $y) = @_; return 0 unless defined $x && defined $y; s/\s+/ /g, s/\A | \z//g for $x, $y; return identity::same_start($x, $y) }
 
 # The task in the origin session's newest sidecar slot: the task hash, '' when the slot
 # does not list it, undef without a slot. $strict 0: undef also when not listed.

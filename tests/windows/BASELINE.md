@@ -323,8 +323,8 @@ is a Windows result. The rows below give each group's status after the first fix
 | S2 hook payload JSON | FX-08 | done: values in JSON text are JSON-escaped, and a round fails on a watch_error payload row (scencases) |
 | S3 MSYS argv parsing | FX-09 | not done: the replay's argv file is not wired into the scenarios runner |
 | S4 kill_when pid namespace | FX-13 | done: `lock_holder` takes the record with a pid and no impl and kills the tree (scencases) |
-| S5 flock blind to LockFileEx | FX-14 | done for its marks: lock-holder-live is KNOWN RED under Perl on Windows (scencases); lock-held-no-record stays an expected failure (P-W7); W-LOCK-4 (b) is R1's Perl rule |
-| S6 kill(0) cannot see a Windows pid | FX-14 | done: lock-stale-start-time carries a `known_red.windows` mark (scencases) |
+| S5 flock blind to LockFileEx | FX-14 | done: Perl waits on a native-win record (W-LOCK-4 (b)), so lock-holder-live passes on Windows (2026-12-31) and has no mark; lock-held-no-record stays an expected failure (P-W7) |
+| S6 kill(0) cannot see a Windows pid | FX-14 | done: lock-stale-start-time carries a `known_red.windows` mark: Perl never breaks a native-win record, so the save refuses with lock-timeout |
 | S7 known red for another reason | FX-21 | done: a mark holds only for the failures it names, and every line is printed (scencases); pf-unset-values FAILs until FX-09 reaches the scenarios runner |
 | C1 Git's wrapper shadows the fake perl | FX-05 | done: the runner runs Git's `usr/bin` shell with MSYSTEM set, and broken-126 meets MSYS's 126 (scencases) |
 | C2 MSYS argv parsing | FX-09 | not done: not wired into the cases runner |

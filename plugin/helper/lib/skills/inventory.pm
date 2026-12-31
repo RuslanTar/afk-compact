@@ -69,7 +69,7 @@ sub run {
             my ($class) = $restart =~ /\b(auto|ask|never)\b/;
             skills::cli::say(join ' · ', "row: $bn", ($rid eq '' ? '?' : $rid), ($kind // '?'), 'class ' . ($class // 'ask'));
         }
-        if ($l =~ /\ALeftover:\s*(\d+)\s*\x{b7}\s*(\d*)/) {
+        if ($l =~ /\ALeftover:\s*([0-9]+)\s*\x{b7}\s*([0-9]*)/) {
             my ($pid, $port) = ($1, $2);
             skills::cli::say("leftover pid: $pid alive=" . (kill(0, $pid) || $!{EPERM} ? 'yes' : 'no') . ' (start time not recorded)');
             skills::cli::say("port: $port listening=" . _listening($port)) if $port ne '';
@@ -101,7 +101,7 @@ sub run {
             skills::cli::say("pid: $r->{pid} session " . skills::ctx::sid8($hs) . " live=$state");
         }
     }
-    if (defined $d->{fm}{claude_pid} && $d->{fm}{claude_pid} =~ /\A\d+\z/) {
+    if (defined $d->{fm}{claude_pid} && $d->{fm}{claude_pid} =~ /\A[0-9]+\z/) {
         my $lv = skills::ctx::liveness($d->{fm}{claude_pid});
         skills::cli::say("claude_pid: $d->{fm}{claude_pid} ("
             . ($lv eq 'run' ? 'running; match by record above'

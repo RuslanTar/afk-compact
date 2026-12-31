@@ -70,4 +70,16 @@ sub note_ignored {
     print STDERR (defined $name ? "$name: " : '') . 'test switches ignored (not a test stage): ' . join(', ', ignored()) . "\n";
 }
 
+# opt_env(key) -> the environment's value of a plugin option (userConfig key), or undef. Its name is
+# CLAUDE_PLUGIN_OPTION_<KEY>; in test mode an option that has no such variable is also read from
+# STORE_TEST_OPTION_<KEY>, so a test run can hand options over on a machine whose rules refuse every
+# CLAUDE* name (tests/helper/run.pl --neutral-env). The real name, set to anything, wins. Outside
+# test mode the other name is ignored like every STORE_TEST_* variable.
+sub opt_env {
+    my $k = uc $_[0];
+    my $v = $ENV{"CLAUDE_PLUGIN_OPTION_$k"};
+    return $v if defined $v;
+    return on() ? $ENV{"STORE_TEST_OPTION_$k"} : undef;
+}
+
 1;

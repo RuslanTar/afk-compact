@@ -542,6 +542,9 @@ sub run_case {
     my $n = 0;
     for my $s (@{ $case->{steps} || [] }) {
         $n++;
+        # `unless => sub { my ($v) = @_; ... }`: the step is left out when this is true (a repeat of
+        # a call that has a real-clock budget, for a host so busy that the call before it ran out)
+        next if $s->{unless} && $s->{unless}->(\%v);
         # a step whose skip needs this machine lacks is not run; the steps after it run as they are
         if (my @m = missing_needs($s->{needs})) {
             my $what = defined $s->{what} ? ": $s->{what}" : $s->{event} ? " $s->{event}" : $s->{call} eq 'cli' ? " $s->{argv}[0]" : '';

@@ -1093,7 +1093,9 @@ class Planted(unittest.TestCase):
         a remover renamed in both places, a mode_src moved to another write, a dropped pin and a
         changed mode each fail"""
         WF81 = {"src": "plugin/helper/lib/watch/prune.pm:101", "anchor": "rmdir $d;"}
-        LOCK = {"src": "plugin/helper/lib/lock.pm:244", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"}
+        opens = "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"
+        lock_at = [i for i, l in enumerate(read(REPO, "plugin/helper/lib/lock.pm").splitlines(), 1) if opens in l][0]
+        LOCK = {"src": "plugin/helper/lib/lock.pm:%d" % lock_at, "anchor": opens}
 
         def rename_remover(e):
             e["removers"] = ["sweep"]
@@ -1104,7 +1106,7 @@ class Planted(unittest.TestCase):
             ("disp.evidence.dir", lambda e: e["removers_src"].update(prune=WF81), r"removers_src prune at .*watch/prune\.pm:101 is not in the code prune runs"),
             ("watch.classic", lambda e: e["removers_src"].update(watch=WF81), r"removers_src watch at .*:101 removes no file"),
             ("watch.classic", lambda e: e.pop("removers_src"), r"removers \['watch'\] need removers_src"),
-            ("disp.stash", lambda e: e.update(mode_src=LOCK), r"mode_src plugin/helper/lib/lock\.pm:244 is none of the entry's pinned lines"),
+            ("disp.stash", lambda e: e.update(mode_src=LOCK), r"mode_src plugin/helper/lib/lock\.pm:%d is none of the entry's pinned lines" % lock_at),
             ("disp.stash", lambda e: e.pop("mode_src"), r"mode 0600 needs mode_src"),
             ("disp.stash", lambda e: e.update(mode="0644"), r"mode 0644, but mode_src .* gives no 0644"),
             ("disp.evidence.dir", lambda e: e.update(mode="0755"), r"mode 0755, but mode_src .* gives no 0755"),

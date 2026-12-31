@@ -1058,25 +1058,28 @@ class Recorder(unittest.TestCase):
 
     # review of 430540c..242ad0c: a session folder whose mark is missing for good (a first call
     # killed before writing it) is refused at once, not after the half-second wait for a parallel
-    # first call's mark
+    # first call's mark. A call that waits sleeps for half a second, so on any host it takes longer
+    # than that: one unmarked call that is faster, or near the fastest marked one, shows that there
+    # is no wait. A loaded host may slow some of the calls, so up to ten are tried.
     def test_old_folder_without_mark_refused_at_once(self):
         h = self.mk()
         h.hook("SessionStart", source="startup")
 
-        def median_stop(n=3):
-            out = []
-            for _ in range(n):
-                t0 = time.monotonic()
-                h.hook("Stop", stop_hook_active=False)
-                out.append(time.monotonic() - t0)
-            return statistics.median(out)
-        marked = median_stop()
+        def stop():
+            t0 = time.monotonic()
+            h.hook("Stop", stop_hook_active=False)
+            return time.monotonic() - t0
+        marked = min(stop() for _ in range(3))
         os.remove(os.path.join(h.session_dir(), ".store-recording"))
         n = len(h.raws())
         time.sleep(2.3)
-        unmarked = median_stop()
+        limit = max(0.5, marked + 0.35)
+        unmarked = []
+        while len(unmarked) < 10 and (not unmarked or unmarked[-1] >= limit):
+            unmarked.append(stop())
         self.assertEqual(len(h.raws()), n)
-        self.assertLess(unmarked - marked, 0.35, "marked {:.3f} s, unmarked {:.3f} s".format(marked, unmarked))
+        self.assertLess(min(unmarked), limit, "fastest marked {:.3f} s, unmarked {}".format(
+            marked, " ".join("{:.3f}".format(x) for x in unmarked)))
 
     # review of 430540c..242ad0c and of 3867ef7: the branch for a plugin that reads the user's
     # secret_extra_rules (secrets::rules; main's helper lib, staged from a git archive): a user
