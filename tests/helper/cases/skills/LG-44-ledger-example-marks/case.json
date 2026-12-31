@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a Superseded form in backticks, in a code fence, in quoted words or behind a not ends nothing, in the draft and in the previous file; one at the end of a decision does. Decisions and a constraint that start with approved or approval are put back, a line with the quoted words, action and targets of an approval is not. A lone none gives way to the lines put back",
+ "note": "a Superseded form in backticks, in a code fence, in quoted words or behind a not ends nothing, in the draft and in the previous file, also behind a semicolon there; one at the end of a decision does. Decisions and a constraint that start with approved or approval are put back, a line with the quoted words, action and targets of an approval is not. A lone none gives way to the lines put back",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -33,7 +33,7 @@
     },
     {
      "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
-     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-8: approved wording: \"Ship it fast\" for the banner, never change it\n- U-6: standing approval \"push whenever you like\" — action git push · targets main · standing\n- U-9: \"write Superseded: D-1 by D-2 when it is done\" — scope notes; user\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- D-2: keep the old schema — because the reader needs it (user)\n- D-3: ship on Monday — because of the freeze (user)\n- D-4: old name — because of habit (agent)\n- D-7: approved design B for the cache — because it is simpler (user)\n- D-8: approval prompts stay manual — because audit wants it (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-8: approved wording: \"Ship it fast\" for the banner, never change it\n- U-6: standing approval \"push whenever you like\" — action git push · targets main · standing\n- U-9: \"say when it is done; Superseded: D-1 by D-2; then go on\" — scope notes; user\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- D-2: keep the old schema — because the reader needs it (user)\n- D-3: ship on Monday — because of the freeze (user)\n- D-4: old name — because of habit (agent)\n- D-7: approved design B for the cache — because it is simpler (user)\n- D-8: approval prompts stay manual — because audit wants it (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
     }
    ]
   },
@@ -60,7 +60,7 @@
   },
   {
    "write": "$STAGE/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Decisions and do-not-re-raise\n- D-9: write it as `Superseded: D-1 by D-9` — because the reader needs the form (agent)\n- D-10: not superseded: D-2 by D-9 is only an example — because someone may read it so (agent)\n- D-11: new name — because the owner asked (user); Superseded: D-4 by D-11 (2026-10-21 14:05 +0300)\n```\n- Superseded: D-3 by D-9\n```\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Decisions and do-not-re-raise\n- D-9: write it as `- D-9: x; Superseded: D-1 by D-9; y` — because the reader needs the form (agent)\n- D-10: not superseded: D-2 by D-9, only an example — because someone may read it so (agent)\n- D-11: new name — because the owner asked (user); Superseded: D-4 by D-11 (2026-10-21 14:05 +0300)\n```\n- Superseded: D-3 by D-9\n```\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
    "name": "refused once for the approval",
@@ -117,7 +117,8 @@
       ],
       "lacks": [
        "old name",
-       "push whenever"
+       "push whenever",
+       "(?m)^- Superseded: D-1 "
       ]
      }
     ]
@@ -172,7 +173,7 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
-       "(?m)^## Decisions and do-not-re-raise\n- D-9: write it as `Superseded: D-1 by D-9` — because the reader needs the form \\(agent\\)$",
+       "(?m)^## Decisions and do-not-re-raise\n- D-9: write it as `- D-9: x; Superseded: D-1 by D-9; y` — because the reader needs the form \\(agent\\)$",
        "(?m)^- D-1: retry budget 3 — because the gateway caps at 3 \\(user\\)\n- D-2: keep the old schema — because the reader needs it \\(user\\)\n- D-3: ship on Monday — because of the freeze \\(user\\)$"
       ],
       "lacks": [
