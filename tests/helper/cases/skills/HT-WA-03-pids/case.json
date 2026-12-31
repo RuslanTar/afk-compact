@@ -154,7 +154,7 @@
   {
    "name": "MSYS: the start time read from /proc matches @<start>: pending",
    "env": {
-    "STORE_TEST_OS": "msys",
+    "STORE_HELPER": "perl", "STORE_TEST_OS": "msys",
     "STORE_TEST_PROC_ROOT": "$TMP/proc"
    },
    "argv": [
@@ -172,7 +172,7 @@
   {
    "name": "MSYS: the start time read from /proc differs from @<start>: reused",
    "env": {
-    "STORE_TEST_OS": "msys",
+    "STORE_HELPER": "perl", "STORE_TEST_OS": "msys",
     "STORE_TEST_PROC_ROOT": "$TMP/proc"
    },
    "argv": [
@@ -190,7 +190,7 @@
   {
    "name": "MSYS without a readable /proc/<pid>/stat: the start is unknown, a running pid is never read as reused",
    "env": {
-    "STORE_TEST_OS": "msys",
+    "STORE_HELPER": "perl", "STORE_TEST_OS": "msys",
     "STORE_TEST_PROC_ROOT": "$TMP/noproc"
    },
    "argv": [

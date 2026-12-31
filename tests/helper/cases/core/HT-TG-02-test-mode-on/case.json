@@ -56,7 +56,7 @@
    },
    "env": {
     "STORE_HELPER": "perl",
-    "STORE_TEST_OS": "msys",
+    "STORE_HELPER": "perl", "STORE_TEST_OS": "msys",
     "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },
    "expect": {
@@ -78,7 +78,7 @@
    },
    "env": {
     "STORE_HELPER": "perl",
-    "STORE_TEST_OS": "msys",
+    "STORE_HELPER": "perl", "STORE_TEST_OS": "msys",
     "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },
    "expect": {

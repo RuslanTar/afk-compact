@@ -655,6 +655,7 @@
    "needs": [
     "darwin"
    ],
+   "hands_over": "a root or a protected entry with a non-ASCII name: prune leaves the whole call to Perl (native/src/skills/prune_guard.rs)",
    "argv": [
     "prune"
    ],
@@ -680,6 +681,7 @@
    "needs": [
     "darwin"
    ],
+   "hands_over": "a root or a protected entry with a non-ASCII name: prune leaves the whole call to Perl (native/src/skills/prune_guard.rs)",
    "argv": [
     "prune",
     "--apply",
@@ -718,6 +720,7 @@
   },
   {
    "name": "an NFD entry protects the NFC root (any platform: the missing spelling compares as NFC text)",
+   "hands_over": "a root or a protected entry with a non-ASCII name: prune leaves the whole call to Perl (native/src/skills/prune_guard.rs)",
    "argv": [
     "prune"
    ],
