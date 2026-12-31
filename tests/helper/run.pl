@@ -3593,6 +3593,24 @@ sub not_the_slices {
     return %other ? 'calls ' . join(', ', sort keys %other) : undef;
 }
 
+# launcher_ends(argv, the call's environment) -> true for the two rulings commands the launcher ends
+# itself, with no helper and so no note: the pages are off by Claude Code's plugin option
+# (src/launcher.tmpl, the off switch; its words are tests/fixtures/settings/rulings-pages-values.json's),
+# or at their default: no option, and the user's settings file is missing or does not name the setting.
+sub launcher_ends {
+    my ($argv, $env) = @_;
+    my ($sub, $event, $flag) = map { $_ // '' } @{$argv}[0 .. 2];
+    return 0 unless $sub eq 'hook' && ($event eq 'UserPromptSubmit' || "$event $flag" eq 'SessionStart --page');
+    my $v = $env->{CLAUDE_PLUGIN_OPTION_RULINGS_PAGES} // '';
+    return $v =~ /\A(?:0|false|no|off)\z/i ? 1 : 0 if $v ne '';
+    my ($cfg, $home) = map { $_ // '' } @$env{qw(CLAUDE_CONFIG_DIR HOME)};
+    $cfg = "$home/.claude" if $cfg eq '' && $home ne '';
+    return 0 if $cfg !~ m{\A/};
+    my $f = "$cfg/settings.json";
+    return -e $f || -l $f ? 0 : 1 unless -f $f;
+    return (util::read_file($f) // 'rulings_pages') =~ /rulings_pages|\\u/ ? 0 : 1;
+}
+
 # native_note(file, argv): --mode mixed and native: which helper the launcher picked for a call,
 # from its note (STORE_RECORD_NOTE, a new file in the case folder). The note is the first launcher's:
 # a native helper that hands the call to Perl (native/README.md, a call that belongs to Perl) starts
@@ -3608,12 +3626,16 @@ sub not_the_slices {
 # (native/src/corelib/hook/mod.rs), by design too: `rulings_pages`, the setting is on and the event
 # reads or writes the pages; `deny_class_patterns`, a PermissionDenied with the user's own patterns. -> 1 when the call ran natively
 sub native_note {
-    my ($f, $answer, $argv, $by_design) = @_;
+    my ($f, $answer, $argv, $by_design, $off) = @_;
     $by_design = undef unless in_slice(@$argv);
     my @files = ($f, $answer, "$answer.launcher");
     my ($note, $said, $second) = map { -f $_ && !-l $_ ? util::read_file($_, 4096) // '' : '' } @files;
     unlink @files;
     s/\s+\z// for $note, $second;
+    if ($off) {
+        push @NOT_NATIVE, "--mode $MODE: `@$argv` reached a helper ($note), but the launcher ends it with the rulings pages off" if "$note$said$second" ne '';
+        return 0;
+    }
     my $odd;
     if ($note =~ /\Ahelper=native /) {
         if ($said eq "native\n") {
@@ -3747,7 +3769,8 @@ sub invoke {
         # blobs), wherever its launcher lies (a case's stage_overlay copy too); no other run may
         push @procs, { pid => spawn($pp->[0], \%e, $pp->[1], $pp->[2], $pp->[3], $cwd, sandbox => $sbx, record => defined $rec_tag),
                        outf => $pp->[2], errf => $pp->[3], t0 => $t0, sandboxed => $sbx, rec_tag => $rec_tag, rec_fault => $rec_fault,
-                       outside => $runs_helper, note => $note, answer => $answer, call => [@{ $pp->[0] }[1 .. $#{ $pp->[0] }]] };
+                       outside => $runs_helper, note => $note, answer => $answer, call => [@{ $pp->[0] }[1 .. $#{ $pp->[0] }]],
+                       off => launcher_ends([@{ $pp->[0] }[1 .. $#{ $pp->[0] }]], \%e) };
     }
     if (defined $st->{kill_after_ms}) {
         util::sleep_ms($st->{kill_after_ms});
@@ -3772,7 +3795,7 @@ sub invoke {
     # every process of this run's sandbox, one that left its session too, ends with the step
     reap_marked() if grep { $_->{sandboxed} } @procs;
     take_record_note($_->{rec_tag}, $_->{rec_fault}) for grep { defined $_->{rec_tag} } @procs;
-    $_->{native} = native_note($_->{note}, $_->{answer}, $_->{call}, $st->{hands_over}) for grep { defined $_->{note} } @procs;
+    $_->{native} = native_note($_->{note}, $_->{answer}, $_->{call}, $st->{hands_over}, $_->{off}) for grep { defined $_->{note} } @procs;
     return \@procs;
 }
 
