@@ -1211,6 +1211,19 @@ fn a_handoff_measured_and_resumed() {
     let cases = [
         lends(measure(), SID, "", &[PUSH, STANDS]).holds("Approvals (checked): U-"),
         lends(measure(), PREV, "", &[PUSH]).holds("(foreign: context only)"),
+        // another session claims this one while git is asked
+        lends(measure(), SID, "", &[PUSH, STANDS])
+            .env("PATH", "@D/bin:/usr/bin:/bin")
+            .file(
+                "bin/git",
+                format!(
+                    "#!/bin/sh\nmkdir -p '@D/{ROOT}/.sessions/successors'\n\
+                     echo '{{\"session_id\":\"{PREV}\",\"ts\":\"2026-10-21T13:00:00+03:00\"}}' \
+                     >'@D/{ROOT}/.sessions/successors/{SID}.json'\nexec /usr/bin/git \"$@\"\n"
+                ),
+            )
+            .mode("bin/git", 0o755)
+            .holds("context only)"),
         lends(measure().arg("--root").arg("@D/else"), SID, "", &[PUSH]),
         lends(measure().without("--sid"), SID, "", &[PUSH]),
         lends(measure(), SID, "", &[PUSH]).option("protected_branches", "\"feat/z\""),
