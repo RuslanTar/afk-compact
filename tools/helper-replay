@@ -219,6 +219,7 @@ import isolate  # noqa: E402  (the home rule each replayed call is held to)
 import normalize  # noqa: E402
 import replay_os  # noqa: E402
 import scenarios  # noqa: E402  (the port's slices: --round)
+import win_owner  # noqa: E402
 
 WINDOWS = os.name == "nt"
 TIMEOUT_S = 60
@@ -2455,4 +2456,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    win_owner.own_new_files()
     sys.exit(main(sys.argv[1:]))
