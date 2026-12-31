@@ -5,7 +5,9 @@
 //! - `english`, `sentences`, `stem`, `plain`: a text;
 //! - `risky`, `words`: git's command reader over a text (`words` with a second argument: a real command);
 //! - `names`, `classes` (action, targets), `asking` (text, how);
-//! - `deny` (tool, text): the token text, the runner text and the keys of a refused call;
+//! - `fits`, `says`, `same_target` (action, targets, text): a record held against a text;
+//! - `deny` (tool, text): the token text and the runner text of a refused command, and the keys of the call;
+//! - `denied` (tool, text, action, targets): whether the refused call covers the record;
 //! - `lines` (copy, transcript or ''): what `measure --copy` prints, and whether a row was written;
 //! - `patterns`: every pattern made since the last such line, with its letters;
 //! - `texts`: the texts the next lines match; `spans` (letters, pattern): each of them that matches, by its
@@ -16,6 +18,7 @@ use super::{Ap, Entry, checked_lines};
 use crate::corelib::git_words;
 use crate::corelib::rc::{Init, RunCtx};
 use crate::jsonc::PStr;
+use crate::skills::denied::Call;
 use crate::skills::perl::{Re, S, take_failure, take_used};
 use crate::skills::quotes::stem;
 use crate::testkit::{Builtin, Ctx, Tv};
@@ -43,6 +46,16 @@ fn opt(x: Option<&S>) -> Tv {
 
 fn obj(l: Vec<(&str, Tv)>) -> Tv {
     Tv::Obj(l.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn record(action: S, targets: S) -> Entry {
+    let l = targets.split(r",\s+", "").into_iter();
+    Entry {
+        action,
+        targets: l.filter(|x| x.m(r"\S", "")).collect(),
+        targets_text: targets,
+        ..Entry::default()
+    }
 }
 
 fn call(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
@@ -127,26 +140,29 @@ fn run(op: &str, input: &Tv, bytes: &[Vec<u8>], at: &dyn Fn(usize) -> S) -> Resu
             let n = ap.names(&at(0));
             obj(vec![
                 ("branch", list(&n.branch)),
-                ("mr", Tv::Arr(n.mr.iter().map(Tv::num).collect())),
+                ("mr", list(&n.mr)),
                 ("remote", list(&n.remote)),
                 ("repo", list(&n.repo)),
             ])
         }
+        "fits" | "says" | "same_target" => {
+            let (e, t) = (record(at(0), at(1)), at(2));
+            let verbs = ap.verbs_of(&e);
+            match op {
+                "fits" => Tv::Bool(ap.fits(&e, &verbs, &t)),
+                "says" => Tv::Str(ap.says(&e, &verbs, &t).into()),
+                _ => Tv::Bool(ap.same_target(&e, &t)),
+            }
+        }
         "classes" => {
-            let l = at(1).split(r",\s+", "");
-            let e = Entry {
-                action: at(0),
-                targets: l.into_iter().filter(|x| x.m(r"\S", "")).collect(),
-                targets_text: at(1),
-                ..Entry::default()
-            };
+            let e = record(at(0), at(1));
             let c = ap.classes(&e);
             let ord = c.ord.as_ref().map_or(Tv::Null, |o| {
                 let acts = o.acts.iter().map(|a| Tv::Str((*a).into())).collect();
                 obj(vec![
                     ("acts", Tv::Arr(acts)),
                     ("bare", list(&o.bare)),
-                    ("ids", Tv::Arr(o.ids.iter().map(Tv::num).collect())),
+                    ("ids", list(&o.ids)),
                     ("remote", tv(&o.remote)),
                     ("src", list(&o.src)),
                     ("tag", list(&o.tag)),
@@ -173,7 +189,18 @@ fn run(op: &str, input: &Tv, bytes: &[Vec<u8>], at: &dyn Fn(usize) -> S) -> Resu
         }
         "deny" => {
             let (a, b) = ap.deny_bash(&at(1));
-            Tv::Arr(vec![tv(&a), tv(&b)])
+            let k = ap.deny_key(&Call::new(at(0), at(1)));
+            let keys = vec![
+                ("cls", list(&k.cls)),
+                ("run", list(&k.run)),
+                ("tok", list(&k.tok)),
+                ("word", list(&k.word)),
+            ];
+            Tv::Arr(vec![tv(&a), tv(&b), obj(keys)])
+        }
+        "denied" => {
+            let k = ap.deny_key(&Call::new(at(0), at(1)));
+            Tv::Bool(ap.denied(&record(at(2), at(3)), &[k]))
         }
         _ => return Err(format!("no op {op}")),
     })

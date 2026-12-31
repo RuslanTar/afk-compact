@@ -24,7 +24,7 @@ const REF: &str = r#"
 use strict; use warnings;
 use JSON::PP (); use MIME::Base64 ();
 require $_ for qw(util.pm jsonc.pm sha.pm ctx.pm spec.pm git.pm roots.pm settings.pm paths.pm log.pm identity.pm lock.pm
-                  userre.pm secrets.pm rc.pm args.pm skills/util.pm skills/cli.pm skills/ctx.pm skills/core.pm skills/store.pm cachestate.pm skills/prune.pm);
+                  userre.pm secrets.pm rc.pm args.pm skills/util.pm skills/cli.pm skills/ctx.pm skills/core.pm skills/store.pm cachestate.pm skills/prune.pm skills/risk.pm);
 umask 077;
 $testgate::IN_PROCESS = 1;
 $SIG{__WARN__} = sub { };
@@ -73,6 +73,12 @@ my %P = (
     bucket_of => sub { enc(skills::store::bucket_of($T->($_[0]))) },
     stem_of => sub { enc(skills::store::stem_of($T->($_[0]))) },
     manifest_path => sub { enc(skills::store::manifest_path($T->($_[0]))) },
+    words => sub { [map { enc($_) } skills::risk::_words($T->($_[0]))] },
+    forms => sub { [map { enc($_) } skills::risk::_forms($T->($_[0]))] },
+    path_parts => sub { [map { enc($_) } skills::risk::_path_parts($T->($_[0]))] },
+    steps_out => sub { flag(skills::risk::_steps_out(map { $T->($_) } @_[0 .. 2])) },
+    write_outside => sub { flag(skills::risk::_write_outside(map { $T->($_) } @_[0 .. 2])) },
+    read_outside => sub { flag(skills::risk::_read_outside(map { $T->($_) } @_[0 .. 2])) },
     read_manifest => sub {
         my $r = skills::store::read_manifest($T->($_[0])) or return undef;
         [map { my $x = $_; [map { enc($x->{$_}) } skills::store::manifest_cols()] } @$r];
@@ -105,6 +111,17 @@ my %C = (
         skills::prune::_cite(\%a, $c, { kind => 'copy', text => $T->($t), bucket => $T->($b) });
         [map { my $k = $_; utf8::upgrade($k); utf8::encode($k); 'b:' . unpack('H*', $k) } sort keys %{ $a{cited} }];
     },
+    start_heads => sub {
+        my ($c, $s) = @_;
+        my $h = skills::risk::start_heads($c, $T->($s));
+        [map { @$_ } sort { "$a->[0]" cmp "$b->[0]" } map { [enc($_), enc($h->{$_})] } keys %$h];
+    },
+    classify => sub {
+        my ($c, $s, $source, $cwd, $cmd) = @_;
+        my $r = skills::risk::classify($T->($cmd), source => $source, cwd => $T->($cwd), watch => $c->{watch},
+                                       start_heads => skills::risk::start_heads($c, $T->($s)));
+        [(map { my $k = $_; [map { enc($_) } @{ $r->{$k} }] } qw(classes ids)), enc($r->{why}), [map { enc($_) } @{ $r->{notes} }]];
+    },
     scan => sub { my ($c, $t) = @_; [map { (enc($_->{rule}), enc($_->{class})) } @{ skills::core::secrets_scan($T->($t)) }] },
 );
 ctx::init("$ENV{STORE_PLUGIN_ROOT}/helper");
@@ -117,6 +134,7 @@ while (my $l = <STDIN>) {
         else {
             do $INC{$_} for qw(roots.pm secrets.pm);
             $identity::CACHED = undef;
+            userre::clear();    # the time for a user's patterns is a process's
             my ($r, $w, $d, @own) = @a;
             [$C{$fn}->(skills::ctx::new({ handoff_root => $T->($r), log_dir => $T->($w), disposable_root => $T->($d) }), @own)];
         }
@@ -285,6 +303,20 @@ fn side(mut c: Command, calls: &[Call], env: &Env, t: &Tmp, tree: &dyn Fn()) -> 
 
 /// Runs the calls on both sides and compares each answer and the files left; Perl's answers.
 fn same(t: &Tmp, calls: &[Call], env: &Env, tree: &dyn Fn()) -> Vec<String> {
+    let (p, bad) = compare(t, calls, env, tree);
+    let l: Vec<&str> = bad.iter().take(12).map(|(_, b)| b.as_str()).collect();
+    let (k, n) = (bad.len(), calls.len());
+    assert!(k == 0, "{k} of {n} answers differ\n{}", l.join("\n"));
+    p
+}
+
+/// Perl's answers, and the place and the text of each that differs. The files left are the same.
+fn compare(
+    t: &Tmp,
+    calls: &[Call],
+    env: &Env,
+    tree: &dyn Fn(),
+) -> (Vec<String>, Vec<(usize, String)>) {
     let mut c = Command::new("perl");
     c.arg("-I").arg(repo().join("plugin/helper/lib"));
     c.args(["-e", REF]);
@@ -298,23 +330,15 @@ fn same(t: &Tmp, calls: &[Call], env: &Env, tree: &dyn Fn()) -> Vec<String> {
         Some(a) => String::from_utf8_lossy(a).chars().take(200).collect(),
         None => "undef".to_string(),
     };
-    let bad: Vec<String> = (0..calls.len())
+    let bad = (0..calls.len())
         .filter(|&i| n[i] != p[i])
         .map(|i| {
             let args: Vec<String> = calls[i].1.iter().map(show).collect();
-            format!(
-                "{} {args:?}\n  native {}\n  perl   {}",
-                calls[i].0, n[i], p[i]
-            )
+            let f = calls[i].0;
+            let text = format!("{f} {args:?}\n  native {}\n  perl   {}", n[i], p[i]);
+            (i, text)
         })
         .collect();
-    let first = bad[..bad.len().min(12)].join("\n");
-    assert!(
-        bad.is_empty(),
-        "{} of {} answers differ\n{first}",
-        bad.len(),
-        calls.len()
-    );
     type L = Vec<(PathBuf, u32, String)>;
     let only = |a: &L, b: &L| -> L { a.iter().filter(|x| !b.contains(x)).cloned().collect() };
     let (n, l) = (only(&nf, &pf), only(&pf, &nf));
@@ -322,7 +346,7 @@ fn same(t: &Tmp, calls: &[Call], env: &Env, tree: &dyn Fn()) -> Vec<String> {
         nf == pf,
         "files left by the native side alone {n:#?}\nby Perl alone {l:#?}"
     );
-    p
+    (p, bad)
 }
 
 /// How many answers are not null.
@@ -570,6 +594,13 @@ fn texts_and_times() {
         &b"{\"a\":\"\xe9\"}"[..],
         b"{\"a\":\"\xe9 \\u20ac\"}",
         b"{\"a\":\"x\",\"b\":\"\xff\"}",
+        // control characters as they are
+        b"{\"a\":\"x\ty\nz\x01\x1f\x00\"}",
+        b"{\"a\":\"x\\\\\ty\\\"\n\"}",
+        b"{\"a\":\"x\\\ty\"}",
+        b"{\"a\tb\":1,\"a\":\"\xc3\xa9\r\"}\n",
+        b"{\"a\":\"x\"\x01}",
+        b"{\"a\":\"x\ty",
     ];
     calls.extend(raw.iter().map(|r| call("json_text", &[r])));
     for s in [
@@ -1047,4 +1078,672 @@ fn citations() {
     };
     let got = same(&t, &calls, &[], &tree);
     assert!(got.iter().filter(|a| !a.contains("\"v\":[]")).count() > 250);
+}
+
+// ------------------------------------------------------------------ risk
+
+/// Commands as they are, for each quoting, separator, wrapper, redirect and push form.
+const COMMANDS: &[&str] = &[
+    "git status",
+    "  git status  ",
+    "git status &&",
+    "git status;;git log",
+    "git status\ngit log\n",
+    "cat src/app.rb | head -n 3",
+    "cat src/app.rb|sh",
+    "cat 'src/app.rb'",
+    "cat \"src/app.rb\"",
+    "cat \"src/../../outside/notes.txt\"",
+    "cat sr\"c/ap\"p.rb",
+    "cat src/app\\ b.rb",
+    "cat ma\\in",
+    "cat out-link/notes.txt",
+    "cat out-link",
+    "cat broken-link",
+    "cat src/../../outside/notes.txt",
+    "cat src/../README.md",
+    "cat ../repo/README.md",
+    "cat missing/../../../x",
+    "grep -fout-link/notes.txt README.md",
+    "grep -nfout-link/notes.txt README.md",
+    "git blame --contents=out-link/notes.txt README.md",
+    "git diff --stat=1 -- src",
+    "git log -- 'a b'",
+    "git -C sub status",
+    "git -C out-link status",
+    "ls -L out-link",
+    "rg foo -- -x",
+    "echo $(cat x)",
+    "echo `cat x`",
+    "cat <(ls)",
+    "cat < src/app.rb",
+    "eval ls",
+    ". ./x.sh",
+    "source x.sh",
+    "bash -c 'ls'",
+    "bash -lc ls",
+    "env FOO=1 make test",
+    "env git push origin main",
+    "FOO=1 git push origin feat/x",
+    "sudo git push origin feat/x",
+    "sudo cp a b",
+    "sudo",
+    "sudo cp a /etc/x",
+    "sudo -u x cp a ~/b",
+    "nohup make test &",
+    "time git status",
+    "command git push",
+    "xargs git push origin main",
+    "echo main | xargs git push origin",
+    "ls | xargs rm -rf",
+    "find . -name x -exec rm -rf {} \\;",
+    "find . -delete",
+    "timeout 5 git push origin main",
+    "nice -n 5 rake spec",
+    "echo x > out.txt",
+    "echo x > \"out dir/a b.txt\"",
+    "echo x >out-link/new.txt",
+    "echo x >> ~/x",
+    "echo x > $HOME/x",
+    "echo x > ${HOME}/x",
+    "echo x > ../x",
+    "echo x > ..",
+    "echo x > ...",
+    "echo x 2>/dev/null",
+    "echo x 2>&1",
+    "echo x &> all.log",
+    "echo x &>/tmp/all.log",
+    "echo x >\"",
+    "cp src/app.rb src/b.rb",
+    "cp src/app.rb out-link/b.rb",
+    "cp src/app.rb out-link",
+    "cp -t out-link src/app.rb",
+    "cp --target-directory=out-link src/app.rb",
+    "cp --target-directory=../x src/app.rb",
+    "/bin/cp a /tmp/b",
+    "\"cp\" a /tmp/b",
+    "dd if=a of=/dev/sda",
+    "dd if=a of=b",
+    "tee \"\" x",
+    "ln -s /etc x",
+    "mkdir -p a/b/c",
+    "mkdir -p missing/../../x",
+    "touch x",
+    "rsync -a a/ host:b/",
+    "truncate -s 0 ../a",
+    "make test",
+    "make test -j4",
+    "make lint",
+    "make check V=1",
+    "make eq",
+    "make build",
+    "make spec",
+    "make test TEST=x",
+    "make deploy",
+    "Make test",
+    "make \"test\"",
+    "npm test",
+    "npm run test",
+    "npm run lint",
+    "npm run build",
+    "npm run typecheck",
+    "pnpm test",
+    "yarn test",
+    "yarn run check",
+    "yarn",
+    "rake spec",
+    "rake test",
+    "bundle exec rake test",
+    "bundle exec rspec",
+    "gradle build",
+    "./gradlew build",
+    "cargo test",
+    "cargo test ../x",
+    "cargo build --release",
+    "go test ./...",
+    "pytest -k \"a b\" tests",
+    "python3 -m pytest tests/test_retry.py",
+    "make test && git status",
+    "make test; ./x.sh",
+    "./scripts/long-job.sh --fast",
+    "./scripts/long-job.sh --fast; git status",
+    "./scripts/long-job.sh --slow",
+    "cp src/app.rb ~/app.rb",
+    "git status; one | two",
+    "echo caf\u{e9}",
+    "echo num",
+    "42",
+    "git push",
+    "git push origin",
+    "git push origin main",
+    "git push origin Main",
+    "git push origin feat/x",
+    "git push -u origin feat/x",
+    "git push origin feat/x:main",
+    "git push origin +feat/x",
+    "git push origin +main:feat/x",
+    "git push origin :main",
+    "git push origin :",
+    "git push origin a:",
+    "git push origin feat/x main",
+    "git push origin refs/heads/main",
+    "git push origin refs/tags/v1",
+    "git push origin HEAD",
+    "git push origin @",
+    "git push origin HEAD:refs/heads/staging",
+    "git push origin HEAD:refs/for/main",
+    "git push --all",
+    "git push --mirror origin",
+    "git push --branches origin",
+    "git push --all=1 origin x",
+    "git push --force origin feat/x",
+    "git push --force-with-lease origin feat/x",
+    "git push -f",
+    "git push up feat/x",
+    "git push up integration",
+    "git push origin integration",
+    "git push git@host:x/y.git integration",
+    "git push origin release",
+    "git push origin release-1",
+    "git push origin releaseit",
+    "git push origin hotfix/1",
+    "git push origin prod-eu",
+    "git push origin mine/x",
+    "git push origin MINE/x",
+    "git push origin mine/x/y",
+    "git push origin deep/a/b",
+    "git push origin \"ma\"in",
+    "git push origin ma\\in",
+    "git push origin 'main'",
+    "git pu\"sh\" origin main",
+    "\"git\" push origin main",
+    "Git push origin main",
+    "GIT PUSH origin main",
+    "git Push origin main",
+    "git -C sub push origin main",
+    "git -C sub push origin feat/x",
+    "git -c a=b push origin feat/x",
+    "git -c push.default=current push",
+    "git commit -m push",
+    "git log --grep push",
+    "git stash push main",
+    "git push origin feat/x && git push origin main",
+    "git push origin feat/x\ngit push",
+    "git push origin ma\u{ef}n",
+    "git push origin\u{a0}main",
+    "git push origin\u{2003}main",
+    "git push -- origin main",
+    "git push origin tag v1",
+    "git push\torigin\tmain",
+    "git reset --hard",
+    "git commit --amend",
+    "git clean -fd",
+    "git fetch",
+    "git clone x",
+    "kubectl get pods",
+    "kubectl get pods -n prod",
+    "kubectl get secrets -n prod",
+    "kubectl logs api-0 --context=prod-eu",
+    "kubectl get pods -n prod; ./fix.sh",
+    "'kubectl get pods -n prod'",
+    "\"kubectl\" get pods -n prod",
+    "kubectl delete pod x -n prod",
+    "kubectl create secret generic x",
+    "ku\"bectl\" apply -f x.yaml",
+    "helm list -n production",
+    "helm upgrade x y",
+    "cat config/prod.yml",
+    "cat config/prod.yml | sh",
+    "cat config/live.yml",
+    "rails runner x -e production",
+    "psql $PROD_URL -c 'drop table users'",
+    "psql prod -c \"select 1\"",
+    "terraform apply",
+    "tofu state rm x",
+    "gh pr create",
+    "gh secret set X",
+    "gh release create v1",
+    "gh api x -X POST",
+    "glab mr merge 5",
+    "npm publish",
+    "NPM PUBLISH",
+    "npm install",
+    "curl https://x.example",
+    "curl -X POST https://x.example",
+    "wget --post-data=x https://x.example",
+    "ssh host ls",
+    "scp a host:b",
+    "aws ssm put-parameter --name x",
+    "heroku config:set A=1",
+    "docker push x",
+    "./deploy",
+    "cat ~/.ssh/id_rsa",
+    "cat .env",
+    "cat .env.example",
+    "cat .netrc",
+    "cat x.pem",
+    "security find-generic-password -s x",
+    "base64 -d x",
+    "python3 -c 'print(1)'",
+    "perl -ne print x",
+    "node x.js",
+    "mcp__slack__send_message",
+    "sort -o x y",
+    "tree -o x",
+    "uniq a b",
+    "history",
+    "\\",
+    "\"",
+    "'",
+    "a\\",
+    "& & ;",
+    "\u{feff}git status",
+    "git\u{a0}status",
+    "git status\r\ngit log\r",
+];
+
+/// The commands in the helper cases and the scenarios: every `command`, and each string that begins with a
+/// program's name. A line each, in hex.
+const CASE_COMMANDS: &str = r#"
+use strict; use warnings; use JSON::PP; use File::Find;
+my %t; my $j = JSON::PP->new->utf8->relaxed;
+my $p = qr/\A\s*(?:git|make|npm|yarn|pnpm|cargo|go|pytest|rake|bundle|kubectl|helm|terraform|gh|glab|curl|rm|cp|mv|cat|rg|grep|ls|psql|ssh|sudo|env|bash|sh|python3?|node|docker|aws|\.\/)\b/;
+sub w {
+    my ($v, $k) = @_;
+    if (ref $v eq 'HASH') { w($v->{$_}, $_) for keys %$v }
+    elsif (ref $v eq 'ARRAY') { w($_, $k) for @$v }
+    elsif (defined $v && !ref $v && $v =~ /\S/) { $t{$v} = 1 if $k eq 'command' || (length $v < 400 && $v =~ $p) }
+}
+find({ no_chdir => 1, wanted => sub {
+    return unless /\.json\z/;
+    open my $f, '<', $_ or die; local $/;
+    my $d = eval { $j->decode(<$f>) };
+    w($d, '') if $d;
+} }, @ARGV);
+for (sort keys %t) { my $x = $_; utf8::encode($x); print unpack('H*', $x), "\n" }
+"#;
+
+fn unhex(l: &str) -> Vec<u8> {
+    let two = |i: usize| u8::from_str_radix(&l[i..i + 2], 16).unwrap();
+    (0..l.len() / 2).map(|i| two(2 * i)).collect()
+}
+
+fn case_commands() -> Vec<Vec<u8>> {
+    let mut c = Command::new("perl");
+    c.args(["-e", CASE_COMMANDS]);
+    c.args(["tests/helper/cases", "tests/scenarios"].map(|d| repo().join(d)));
+    let o = c.output().unwrap();
+    assert!(o.status.success(), "{o:?}");
+    let l: Vec<_> = std::str::from_utf8(&o.stdout)
+        .unwrap()
+        .lines()
+        .map(unhex)
+        .collect();
+    assert!(l.len() > 400, "{}", l.len());
+    l
+}
+
+/// The commands of tests/fixtures/risk/corpus.tsv.
+fn corpus() -> Vec<Vec<u8>> {
+    let t = std::fs::read_to_string(repo().join("tests/fixtures/risk/corpus.tsv")).unwrap();
+    let rows = t.lines().filter(|l| !l.starts_with('#') && !l.is_empty());
+    let l: Vec<_> = rows
+        .map(|l| l.split('\t').nth(1).unwrap().as_bytes().to_vec())
+        .collect();
+    assert!(l.len() > 180);
+    l
+}
+
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % n as u64) as usize
+    }
+
+    /// Up to `n` of the pieces in a row; now and then a byte that is no UTF-8.
+    fn text(&mut self, pieces: &[&str], n: usize) -> Vec<u8> {
+        let k = 1 + self.roll(n);
+        let mut t: Vec<u8> = (0..k)
+            .flat_map(|_| pieces[self.roll(pieces.len())].bytes())
+            .collect();
+        if self.roll(12) == 0 {
+            t.insert(self.roll(t.len() + 1), [0xe9, 0xa0, 0x85][self.roll(3)]);
+        }
+        t
+    }
+}
+
+const PIECES: &[&str] = &[
+    " ",
+    " ",
+    " ",
+    " ",
+    "\t",
+    "\n",
+    ";",
+    "&&",
+    "||",
+    "|",
+    "&",
+    "\"",
+    "\"",
+    "'",
+    "'",
+    "\\",
+    "\\",
+    "$",
+    "`",
+    "$(",
+    ")",
+    ">",
+    ">>",
+    "2>",
+    "<",
+    "=",
+    "-",
+    "--",
+    "/",
+    "/",
+    "..",
+    "../",
+    "~",
+    "~/",
+    "$HOME",
+    ":",
+    "+",
+    "git",
+    "git ",
+    "git push ",
+    "push",
+    " push origin ",
+    "origin",
+    "main",
+    "feat/x",
+    "HEAD",
+    "@",
+    "GIT",
+    "cat ",
+    "cp ",
+    "mv ",
+    "tee ",
+    "sudo ",
+    "env ",
+    "xargs ",
+    "dd of=",
+    "touch ",
+    "make test",
+    "npm test",
+    "prod",
+    "kubectl get pods",
+    " -n prod",
+    "delete",
+    "sh",
+    "src/app.rb",
+    "out-link",
+    "out-link/",
+    "sub/",
+    "README.md",
+    "-f",
+    "-C ",
+    "--x=",
+    "a",
+    "b",
+    "Z",
+    "1",
+    "\u{e9}",
+    "\u{a0}",
+    "\u{2003}",
+    "\u{85}",
+    "\u{130}",
+    "\u{4e2d}",
+    "\r",
+];
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let mut c = Command::new("git");
+    c.arg("-C").arg(dir).args(args);
+    c.env_clear().env("PATH", "/usr/bin:/bin").env("HOME", dir);
+    c.envs(["GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"].map(|k| (k, "t")));
+    c.envs(["GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"].map(|k| (k, "t@example.com")));
+    let o = c.output().unwrap();
+    assert!(o.status.success(), "{args:?}: {o:?}");
+    String::from_utf8(o.stdout).unwrap().trim_end().to_string()
+}
+
+fn commit(dir: &Path, msg: &str) -> String {
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-q", "--allow-empty", "-m", msg]);
+    git(dir, &["rev-parse", "HEAD"])
+}
+
+/// A repository with every kind of test and build file; its first commit.
+fn repository(dir: &Path, branch: &str) -> String {
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    git(dir, &["init", "-q"]);
+    git(
+        dir,
+        &["symbolic-ref", "HEAD", &format!("refs/heads/{branch}")],
+    );
+    let files = [
+        ("README.md", "seed\n"),
+        (
+            "Makefile",
+            "test: x\n\t./t\ncheck ::\n\t./t\neq:=1\nbuild x::=2\nspec  a b :\n\t./t\n",
+        ),
+        (
+            "package.json",
+            "{\"scripts\":{\"test\":\"jest\",\"lint\":0,\"build\":null,\"check\":[]}}",
+        ),
+        ("Rakefile", "task :spec\n"),
+        ("build.gradle", "x\n"),
+        ("gradlew", "x\n"),
+        ("Cargo.toml", "x\n"),
+        ("src/app.rb", "x\n"),
+        ("sub/a", "x\n"),
+        ("config/prod.yml", "x\n"),
+        (".gitignore", "ignored/\n"),
+    ];
+    for (f, x) in files {
+        put(dir.join(f), x);
+    }
+    symlink("../outside", dir.join("out-link")).unwrap();
+    symlink("nowhere", dir.join("broken-link")).unwrap();
+    commit(dir, "seed")
+}
+
+fn asks(answers: &[String]) -> usize {
+    answers
+        .iter()
+        .filter(|a| !a.contains("\"v\":[[],[],"))
+        .count()
+}
+
+#[test]
+fn risk_reads_words_and_paths() {
+    let t = Tmp::new("risk-words");
+    let g = Tmp::new("risk-words-g");
+    for d in ["repo/src", "repo/sub/x", "outside"] {
+        std::fs::create_dir_all(g.0.join(d)).unwrap();
+    }
+    put(g.0.join("repo/README.md"), "x");
+    symlink("../outside", g.0.join("repo/out-link")).unwrap();
+    symlink("nowhere", g.0.join("repo/broken-link")).unwrap();
+    let (top, sub) = (g.at("repo"), g.at("repo/sub"));
+    let (linked, away) = (g.at("repo/out-link"), g.at("outside"));
+    let mut texts: Vec<Vec<u8>> = COMMANDS.iter().map(|x| x.as_bytes().to_vec()).collect();
+    texts.extend(corpus());
+    texts.extend(case_commands());
+    let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
+    texts.extend((0..3000).map(|_| dice.text(PIECES, 14)));
+    let words = [
+        "-f/etc/x",
+        "-nf/etc/x",
+        "-n-f/x",
+        "-/x",
+        "--/x",
+        "-f=x",
+        "-f=",
+        "--a=/x",
+        "--a=",
+        "--a-b=c=d",
+        "-ab",
+        "-a\u{e9}/x",
+        "a/../b",
+        "../..",
+        "/..",
+        "/../x",
+        "..",
+        "../",
+        "a/..",
+        "../repo",
+        "../repo/src",
+        "../repox",
+        "../../..",
+        "../../../../../../../../../../x",
+        ".../x",
+        "..x/y",
+        "./../sub",
+        "sub//../..",
+    ];
+    texts.extend(words.iter().map(|w| w.as_bytes().to_vec()));
+    let mut calls = Vec::new();
+    for (i, x) in texts.iter().enumerate() {
+        let one = |f, more: &[&String]| {
+            let mut a = vec![Some(x.clone())];
+            a.extend(more.iter().map(|m| Some(m.as_bytes().to_vec())));
+            (f, a)
+        };
+        calls.push(one("words", &[]));
+        calls.push(one("forms", &[]));
+        calls.push(one("path_parts", &[]));
+        let cwd = [&top, &sub, &top, &linked, &top, &away][i % 6];
+        calls.push(one("steps_out", &[cwd, &top]));
+        calls.push(one("write_outside", &[cwd, &top]));
+        calls.push(one("read_outside", &[cwd, &top]));
+        if i % 9 == 0 {
+            calls.push(one("write_outside", &[cwd]));
+            calls.push(one("read_outside", &[cwd]));
+        }
+    }
+    let got = same(&t, &calls, &[], &|| {});
+    for f in ["steps_out", "write_outside", "read_outside"] {
+        let of = |v: &str| {
+            let l = got.iter().zip(&calls);
+            l.filter(|(a, c)| c.0 == f && a.contains(v)).count()
+        };
+        assert!(
+            of("n:1") > 40 && of("n:0") > 40,
+            "{f}: {} {}",
+            of("n:1"),
+            of("n:0")
+        );
+    }
+}
+
+#[test]
+fn risk_classes() {
+    let t = Tmp::new("risk-classes");
+    let g = Tmp::new("risk-classes-g");
+    put(g.0.join("outside/notes.txt"), "x");
+    let head = repository(&g.0.join("repo"), "main");
+    repository(&g.0.join("feat"), "feat/up");
+    let feat = g.0.join("feat");
+    git(&feat, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(
+        &feat,
+        &["update-ref", "refs/remotes/up/integration", "HEAD"],
+    );
+    let to = "refs/remotes/up/integration";
+    git(&feat, &["symbolic-ref", "refs/remotes/up/HEAD", to]);
+    for (k, v) in [
+        ("remote.origin.url", "nowhere"),
+        ("remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"),
+        ("branch.feat/up.remote", "origin"),
+        ("branch.feat/up.merge", "refs/heads/main"),
+    ] {
+        git(&feat, &["config", k, v]);
+    }
+    let detached = g.0.join("detached");
+    repository(&detached, "feat/d");
+    git(&detached, &["checkout", "-q", "--detach"]);
+    let plain = g.0.join("plain");
+    repository(&plain, "feat/p");
+    let rows = [
+        "{\"ev\":\"job\",\"command\":\"./scripts/long-job.sh --fast\"}",
+        "{\"command\":\"cp src/app.rb ~/app.rb\"}",
+        "{\"command\":\"git status; one | two\"}",
+        "{\"command\":\"echo caf\u{e9}\"}",
+        "{\"command\":42}",
+        "{\"command\":[\"echo num\"]}",
+        "no json",
+    ];
+    let record = |repo: &str| {
+        format!(
+            "{{\"session_id\":\"{SID}\",\"worktree\":\"{}\",\"head\":\"{}\",\"ts\":\"{NOW}\"}}",
+            g.at(repo),
+            git(&g.0.join(repo), &["rev-parse", "HEAD"])
+        )
+    };
+    let records: Vec<String> = ["repo", "feat", "detached"].map(record).into();
+    let settings = "{\"pluginConfigs\":{\"afk-compact@m\":{\"options\":{\
+        \"prod_patterns\":\"live;eu-[0-9]\",\"protected_branches\":\"mine/*;deep/**\"}}}}";
+    let tree = || {
+        put(
+            t.0.join(format!("w/.watch/{OLD}/jobs.jsonl")),
+            rows.join("\n"),
+        );
+        for (i, r) in records.iter().enumerate() {
+            let f = format!("w/.sessions/by-pid/{}-1792580000.live-0b5e7a10.json", i + 1);
+            put(t.0.join(f), r);
+        }
+        put(t.0.join("home/.claude/settings.json"), settings);
+    };
+    let ask = |cwd: &str, source: &str, cmd: &[u8]| {
+        let mut c = in_ctx(&t, "classify", &[SID, source, &g.at(cwd)]);
+        c.1.push(Some(cmd.to_vec()));
+        c
+    };
+    let mut calls = Vec::new();
+    let places = [
+        ("repo", "own"),
+        ("detached", "own"),
+        ("outside", "foreign"),
+        ("plain", "foreign"),
+    ];
+    for (i, c) in COMMANDS.iter().enumerate() {
+        calls.push(ask("feat", "foreign", c.as_bytes()));
+        if c.contains("push") || c.contains("test") {
+            calls.push(ask("repo", "foreign", c.as_bytes()));
+            for k in [0, 1] {
+                let (cwd, source) = places[(i + k) % 4];
+                calls.push(ask(cwd, source, c.as_bytes()));
+            }
+        } else if i % 3 == 0 {
+            calls.push(ask("repo/sub", "own", c.as_bytes()));
+        }
+    }
+    for c in corpus().iter().chain(&case_commands()) {
+        calls.push(ask("repo", "foreign", c));
+    }
+    let mut dice = Dice(0x2545_f491_4f6c_dd1d);
+    for i in 0..100 {
+        let c = dice.text(PIECES, 9);
+        calls.push(ask(["repo", "feat"][i % 2], "foreign", &c));
+    }
+    calls.push(in_ctx(&t, "start_heads", &[SID]));
+    let (got, bad) = compare(&t, &calls, &[], &tree);
+    // git has 2 seconds in both helpers: what differs on a busy host is asked once more
+    if !bad.is_empty() {
+        println!("asked again: {bad:#?}");
+        assert!(bad.len() < 20, "{} answers differ", bad.len());
+        let again: Vec<Call> = bad.iter().map(|(i, _)| calls[*i].clone()).collect();
+        same(&t, &again, &[], &tree);
+    }
+    let n = asks(&got);
+    assert!(n > 400 && got.len() - n > 100, "{n} of {} ask", got.len());
+    assert!(got.last().unwrap().contains(&hex(&head)));
 }

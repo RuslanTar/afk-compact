@@ -74,8 +74,8 @@
 //!   CLAUDE_PID of a walk that cannot climb, through win_probe), as no native build is one, and
 //!   main.pl's STORE_LAUNCHER_PARENT, which only a hook's launcher sets.
 //! - **The start time from classic-alive.json.** `claude_pid` takes the session's folder
-//!   (rc::sid_dir) as an argument, None for no session and for hook SessionStart, which writes
-//!   that file (Perl's `$OWN_START`). The record's value is passed on as it is, a number, bytes or
+//!   (rc::sid_dir) as an argument, None for no session; hook SessionStart, which writes that file,
+//!   never reads it (`own_start`, Perl's `$OWN_START`). The record's value is passed on as it is, a number, bytes or
 //!   characters: `ident` and `dispatch` print it, and its kind shows in the whole line (a character
 //!   string among bytes makes Perl write them all as characters).
 //! - **alive.** kill 0 (EPERM counts as running), then the start time, as identity.pm: a start
@@ -259,6 +259,23 @@ pub fn lstart_epoch(lstart: &str) -> Option<i64> {
         .map(|k| k as i64 + 1)
         .unwrap_or(0);
     timefmt::mktime(se, mi, h, mday, m - 1, y - 1900)
+}
+
+/// What Windows says of a pid.
+#[cfg(any(windows, test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Probe {
+    Runs,
+    /// No process has it, or the one that had it ended.
+    Gone,
+    /// The question failed for any other reason: it may run.
+    Unknown,
+}
+
+/// What Windows says of a pid now.
+#[cfg(windows)]
+pub fn probe(pid: u32) -> Probe {
+    os::probe(pid)
 }
 
 /// STORE_TEST_CLAUDE_PID's `^(\d+):(.*)$` (test mode only).
@@ -521,12 +538,20 @@ fn by_exe(
 
 /// identity::claude_pid: the nearest Claude Code process among the parents (12 steps at most),
 /// else the parent (found false). `sid_dir` is rc::sid_dir, the session's folder, whose
-/// classic-alive.json gives the start time when it names the same pid; None without a session,
-/// and for hook SessionStart, which must read the time itself (the module text). Cached for the
-/// process, whatever a later call passes.
+/// classic-alive.json gives the start time when it names the same pid; None without a session.
+/// After `own_start` that file is not read. Cached for the process, whatever a later call passes.
 pub fn claude_pid(sid_dir: Option<&[u8]>) -> Claude {
     static CACHED: OnceLock<Claude> = OnceLock::new();
+    let sid_dir = sid_dir.filter(|_| OWN_START.get().is_none());
     CACHED.get_or_init(|| walk(sid_dir)).clone()
+}
+
+static OWN_START: OnceLock<()> = OnceLock::new();
+
+/// This process is hook SessionStart, the writer of classic-alive.json: a new Claude Code may have the pid of
+/// the session's earlier one, whose start time that record holds, so `claude_pid` reads the time itself.
+pub fn own_start() {
+    let _ = OWN_START.set(());
 }
 
 /// The pid_lstart of `<sid_dir>/classic-alive.json` when that record names this pid.
@@ -983,8 +1008,8 @@ fn host_text(name: Vec<u8>) -> String {
 mod os {
     use crate::timefmt;
     use windows_sys::Win32::Foundation::{
-        CloseHandle, ERROR_ACCESS_DENIED, FILETIME, GetLastError, INVALID_HANDLE_VALUE,
-        STILL_ACTIVE,
+        CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, FILETIME, GetLastError,
+        INVALID_HANDLE_VALUE, STILL_ACTIVE,
     };
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
@@ -1113,18 +1138,33 @@ mod os {
         Some((older_parent(pid, ppid), image_path(pid).unwrap_or(exe)))
     }
 
-    pub fn pid_runs(pid: u32) -> bool {
+    /// A question that fails is no answer: only ERROR_INVALID_PARAMETER (no process has the pid) and an
+    /// exit code say that it ended.
+    pub fn probe(pid: u32) -> super::Probe {
+        use super::Probe::{Gone, Runs, Unknown};
         // SAFETY: a handle opened here is closed here.
         unsafe {
             let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
             if h.is_null() {
-                return GetLastError() == ERROR_ACCESS_DENIED;
+                return match GetLastError() {
+                    ERROR_INVALID_PARAMETER => Gone,
+                    ERROR_ACCESS_DENIED => Runs,
+                    _ => Unknown,
+                };
             }
             let mut code = 0u32;
             let ok = GetExitCodeProcess(h, &mut code);
             CloseHandle(h);
-            ok != 0 && code == STILL_ACTIVE as u32
+            match ok {
+                0 => Unknown,
+                _ if code == STILL_ACTIVE as u32 => Runs,
+                _ => Gone,
+            }
         }
+    }
+
+    pub fn pid_runs(pid: u32) -> bool {
+        probe(pid) != super::Probe::Gone
     }
 
     pub fn host() -> Option<String> {

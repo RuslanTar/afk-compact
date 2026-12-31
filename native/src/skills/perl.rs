@@ -181,12 +181,13 @@ impl S {
         self.index(x).is_some()
     }
 
-    /// The number a string of digits stands for (`0 + $1`).
+    /// The number a string of digits stands for (`0 + $1`); one too great for it is the greatest.
     pub fn num(&self) -> i64 {
-        std::str::from_utf8(&self.0.b)
-            .ok()
-            .and_then(|x| x.parse().ok())
-            .unwrap_or(0)
+        let x = std::str::from_utf8(&self.0.b).unwrap_or("");
+        x.parse().unwrap_or_else(|_| {
+            let digits = !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit());
+            if digits { i64::MAX } else { 0 }
+        })
     }
 
     /// Whether the text matches; `$s =~ /p/f`.

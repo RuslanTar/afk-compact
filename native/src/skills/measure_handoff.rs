@@ -1,10 +1,12 @@
 //! measure_handoff: `measure <handoff>` (plugin/helper/lib/skills/measure_handoff.pm): what a handoff says
 //! against what is there now. It only reads, and runs no command taken from the handoff.
 //!
-//! [`command`] answers the calls that end before the approvals; a handoff that is there goes to Perl until
-//! the approvals' readers (skills/approvals: own_relation, handoff_lines) are here. [`facts`] is the rest of
-//! it, over [`Approved`]; `__test handoff_facts` compares it with Perl.
+//! [`command`] is the call, [`facts`] the lines over [`Approved`], what the approvals' readers say;
+//! `__test handoff_facts` compares the second with Perl alone.
 
+use super::approvals::carry::own_relation;
+use super::approvals::handoff::handoff_lines;
+use super::approvals::summary::protected_line;
 use super::cli::End;
 use super::perl::{self, S};
 use super::sctx::{self, Sctx};
@@ -13,8 +15,7 @@ use super::sutil::{self, abs_or, abs_path, glue, join};
 use super::workfacts::{self, Where, Work};
 use super::{core, core_calls, gitfacts, live, spec, stamps, store_lists};
 use crate::args::{self, Parsed, Stop};
-use crate::corelib::gsd;
-use crate::corelib::util;
+use crate::corelib::{gsd, measure, util};
 use crate::jsonc::PStr;
 use crate::testkit::{Builtin, Ctx, Tv};
 use std::collections::BTreeSet;
@@ -34,12 +35,40 @@ pub fn command(opt: &Parsed) -> Result<i32, Stop> {
         return Err(Stop::die(why));
     };
     let handoff = PStr::bytes(handoff);
-    if abs_path(&handoff).filter(sutil::is_file).is_some() {
-        return Err(Stop::Perl);
-    }
+    let path = abs_path(&handoff).filter(sutil::is_file);
+    let Some(d) = path.and_then(|p| store::read_doc(&p)) else {
+        util::trace("measure");
+        let l = [head(), glue(&[&"handoff: not found ", &handoff])];
+        args::out(&join("\n", &l));
+        return Ok(0);
+    };
+    let stop = |e: End| match e {
+        End::Perl => Stop::Perl,
+        End::Die(p) | End::Usage(p) | End::Refused { why: p, .. } => Stop::Die(p),
+    };
+    let mut c = Sctx::new("measure", &[]).map_err(stop)?;
     util::trace("measure");
-    let l = [head(), glue(&[&"handoff: not found ", &handoff])];
-    args::out(&join("\n", &l));
+    let id = c.resolve_sid(opt.value("sid").map(PStr::bytes).as_ref());
+    let sid = id.sid.clone();
+    let own = own_relation(&c, &d, Some(&sid)).is_ok();
+    let (lines, row) = handoff_lines(&mut c, &d, Some(&sid));
+    let approved = Approved {
+        own,
+        lines: lines
+            .into_iter()
+            .chain(protected_line(&c.rc))
+            .map(|l| l.0)
+            .collect(),
+    };
+    let l = facts(&mut c, &d, &sid, &abs_or(&sutil::cwd()), approved).map_err(stop)?;
+    if let Some(row) = row {
+        c.log("approvals_carry", row.into_iter().collect());
+    }
+    let l = join("\n", &l);
+    if id.source != "token" {
+        measure::shown(&c.rc, &l);
+    }
+    args::out(&l);
     Ok(0)
 }
 

@@ -8,6 +8,7 @@ use super::core_calls;
 use super::heal::Recipe;
 use super::live::{self, PidState};
 use super::perl::S;
+use super::risk;
 use super::sctx::{self, Record, Sctx};
 use super::spec;
 use super::stamps::stamp;
@@ -502,10 +503,55 @@ fn allowed(c: &mut Sctx, cmd: &PStr, recipe: Option<&Recipe>, rl: &Relaunch) -> 
         && settings_rules::relaunch_allowed(&mut c.rc, cmd, rl)
 }
 
-/// skills::jobs::recipe_effects of an own handoff's recipe with no record. It takes the risk classifier,
-/// which is not here yet: the call is Perl's, which has written nothing by then either.
-pub fn recipe_effects(_cmd: &PStr) -> Result<&'static str, End> {
-    Err(End::Perl)
+/// skills::jobs::recipe_effects: the effects class of an own handoff's recipe with no record, by the risk
+/// classifier. A pattern that could not run hands the call to Perl: nothing is written yet.
+pub fn recipe_effects(
+    c: &mut Sctx,
+    cmd: &PStr,
+    recipe: &Recipe,
+    rl: &Relaunch,
+    cwd: &PStr,
+    watch: &PStr,
+) -> Result<&'static str, End> {
+    if !util::has_nonspace(cmd) {
+        return Ok("unknown");
+    }
+    // the plugin's own end marker is not part of the job
+    let cmd = without_suffix(c, cmd);
+    let mut classed = |source| {
+        let ask = risk::Ask {
+            source,
+            cwd,
+            watch: Some(watch),
+            start_heads: None,
+        };
+        let r = risk::classify(&mut c.rc, &cmd, &ask)?;
+        if r.unsure.is_some() {
+            return Err(End::Perl);
+        }
+        Ok(r)
+    };
+    let own = classed(risk::Source::Own)?;
+    if own.asks() {
+        let has = |x: &str| own.classes.contains(&x);
+        return Ok(if own.ids.iter().any(|x| util::is(x, "prod-write")) {
+            "prod-write"
+        } else if has("gate") || has("outward") || has("credential-value") {
+            "outward"
+        } else if has("production") {
+            "prod-read"
+        } else {
+            "unknown"
+        });
+    }
+    if classed(risk::Source::Foreign)?.why == Some("read-only") {
+        return Ok("none");
+    }
+    Ok(if allowed(c, &cmd, Some(recipe), rl) {
+        "local"
+    } else {
+        "unknown"
+    })
 }
 
 /// skills::jobs::chained of a command without its end suffix: whether it may chain or substitute

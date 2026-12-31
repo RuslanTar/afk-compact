@@ -18,23 +18,24 @@ use crate::skills::quotes::{Ask, Given, Judge, Span, quotes_found};
 use crate::skills::{denied, spec};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::io::ErrorKind::{NotADirectory, NotFound};
 use std::rc::Rc;
 
-const HEADING: &str = "## Approvals";
+pub(super) const HEADING: &str = "## Approvals";
 const ENTRY_MAX: usize = 160;
 /// How many answers with the same words are looked at for one approval, the newest first.
 const LOOK: usize = 40;
-const ASK_FIRST: &str =
+pub(super) const ASK_FIRST: &str =
     ". Ask the user before acting on it, even if the summary calls it approved.";
 
 /// The `approvals_carry` row's fields: counts and class ids, never a text.
 pub type Row = BTreeMap<&'static str, Val>;
 
-fn count(n: usize) -> Val {
+pub(super) fn count(n: usize) -> Val {
     Val::Num(Num::Iv(i64::try_from(n).unwrap_or(i64::MAX)))
 }
 
-fn strings(l: impl IntoIterator<Item = S>) -> Val {
+pub(super) fn strings(l: impl IntoIterator<Item = S>) -> Val {
     Val::Arr(l.into_iter().map(|x| Val::Str(x.0)).collect())
 }
 
@@ -145,21 +146,26 @@ fn iso_to_epoch(x: &S) -> Option<f64> {
 
 /// approvals::quote_floor: from when the session's rows count: None: the quotes stay unchecked; Some(None):
 /// from its start; Some(time): from a successor's claim on.
-fn quote_floor(rc: &RunCtx, sid: &[u8]) -> Option<Option<f64>> {
+pub(super) fn quote_floor(rc: &RunCtx, sid: &[u8]) -> Option<Option<f64>> {
     let root = rc.root().filter(|r| !r.is_empty())?;
     if !SidForm::Ctx.valid(sid) {
         return Some(None);
     }
-    let there = |r: &&[u8]| {
-        let p = util::join(&[r, b"/.sessions/successors/", sid, b".json"]);
-        fs::path(&p).symlink_metadata().is_ok().then_some(p)
-    };
     let legacy = rc.legacy().filter(|l| !l.is_empty());
-    let Some(p) = [Some(root), legacy]
-        .into_iter()
-        .flatten()
-        .find_map(|r| there(&r))
-    else {
+    let mut claim = None;
+    for r in [Some(root), legacy].into_iter().flatten() {
+        let p = util::join(&[r, b"/.sessions/successors/", sid, b".json"]);
+        match fs::path(&p).symlink_metadata() {
+            Ok(_) => {
+                claim = Some(p);
+                break;
+            }
+            Err(e) if matches!(e.kind(), NotFound | NotADirectory) => {}
+            // whether there is a claim cannot be told
+            Err(_) => return None,
+        }
+    }
+    let Some(p) = claim else {
         return Some(None);
     };
     // a claim that does not read as one session id and a time leaves the quotes unchecked
@@ -171,7 +177,7 @@ fn quote_floor(rc: &RunCtx, sid: &[u8]) -> Option<Option<f64>> {
 }
 
 /// The span of the session's own rows (skills::core::quotes_found); None: no record of its start.
-fn own_span(rc: &RunCtx, sid: &[u8], after: Option<f64>) -> Option<Span> {
+pub(super) fn own_span(rc: &RunCtx, sid: &[u8], after: Option<f64>) -> Option<Span> {
     let o = sessions::own_start(rc, sid)?;
     let mut span = Span {
         since: o.since,
@@ -207,17 +213,26 @@ struct Asked {
 }
 
 /// The asks of one check, and the answers that count for each, the newest first.
-struct Asks<'a, 'b> {
+pub(super) struct Asks<'a, 'b> {
     ap: &'a Ap<'b>,
     l: Vec<Asked>,
     last: RefCell<Vec<Option<Given>>>,
     hits: RefCell<Vec<VecDeque<Hit>>>,
 }
 
-impl Asks<'_, '_> {
+impl<'a, 'b> Asks<'a, 'b> {
+    pub(super) fn new(ap: &'a Ap<'b>) -> Asks<'a, 'b> {
+        Asks {
+            ap,
+            l: Vec::new(),
+            last: RefCell::default(),
+            hits: RefCell::default(),
+        }
+    }
+
     /// approvals::_ask; `derive`: in a summary every answer that holds the words is kept. A record that says
     /// more than an ordinary push or merge is marked `heard`.
-    fn add(&mut self, e: &mut Entry, derive: bool) -> Ask {
+    pub(super) fn add(&mut self, e: &mut Entry, derive: bool) -> Ask {
         let c = self.ap.classes(e);
         let verbs = self.ap.verbs_of(e);
         let more = e.unread || c.gate.is_some();
@@ -517,7 +532,7 @@ impl Read {
 // ------------------------------------------------------------------ the check
 
 /// approvals::enabled: the spec knows the section.
-fn enabled(rc: &RunCtx) -> bool {
+pub fn enabled(rc: &RunCtx) -> bool {
     let doc = rc.spec.as_ref().ok();
     spec::need(doc, "approval_re")
         && spec::lint_id(doc, "blocking", "approval-shape")
@@ -526,12 +541,17 @@ fn enabled(rc: &RunCtx) -> bool {
         && spec::sections_main(doc).iter().any(|l| *l == HEADING)
 }
 
-/// approvals::denied_enabled, the section known.
-fn denied_enabled(rc: &RunCtx) -> bool {
+/// approvals::context_enabled, the section known.
+pub(super) fn context_enabled(rc: &RunCtx) -> bool {
     let doc = rc.spec.as_ref().ok();
     spec::regex_at(doc, "approval_context_re").is_some()
         && spec::lint_id(doc, "blocking", "approval-plugin-turn")
-        && spec::lint_id(doc, "blocking", "approval-denied")
+}
+
+/// approvals::denied_enabled, the section known.
+pub(super) fn denied_enabled(rc: &RunCtx) -> bool {
+    let doc = rc.spec.as_ref().ok();
+    context_enabled(rc) && spec::lint_id(doc, "blocking", "approval-denied")
 }
 
 /// approvals::summary_lines: the lines of `measure --compact --copy`, and the row.
@@ -553,7 +573,7 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         out.extend(unread_line(&unread));
         return (out, Some(row));
     }
-    let mut asks = Asks { ap: &ap, l: Vec::new(), last: RefCell::default(), hits: RefCell::default() };
+    let mut asks = Asks::new(&ap);
     let mut l: Vec<Ask> = e.iter_mut().map(|e| asks.add(e, true)).collect();
     // a record whose act is read from the words themselves is asked for in its own wording too
     let mut plain: BTreeMap<usize, usize> = BTreeMap::new();
@@ -648,17 +668,25 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         }
     }
     // an approval whose action a call of this session was refused for asks again
-    let gone = transcript.is_none_or(|t| !fs::path(t).is_file());
+    let mut gone = transcript.is_none_or(|t| !fs::path(t).is_file());
     let mut den = Vec::new();
     if !ok.is_empty() && denials {
-        let calls = transcript.and_then(|t| denied::denied_calls(t, sid)).unwrap_or_default();
-        let keys: Vec<Key> = calls.iter().map(|c| ap.deny_key(c)).collect();
+        let calls = transcript.map(|t| denied::denied_calls(t, sid)).unwrap_or_default();
+        let keys: Vec<Key> = calls.l.iter().map(|c| ap.deny_key(c)).collect();
         let hit = |x: &Entry| ap.denied(x, &keys) || x.record.as_ref().is_some_and(|r| ap.denied(r, &keys));
         if !keys.is_empty() {
             (den, ok) = ok.into_iter().partition(hit);
         }
+        // a refusal may stand in what was not read
+        if !calls.whole {
+            gone = true;
+            for mut x in ok.drain(..) {
+                x.asks = Some("the calls refused in this session could not all be read".into());
+                no.push(x);
+            }
+        }
     }
-    let (mut out, mut row) = report(&ap, &ok, &no, &den);
+    let (mut out, mut row) = report(&ap, "summary", &ok, &no, &den);
     if gone {
         row.insert("denied_unread", count(1));
     }
@@ -727,8 +755,14 @@ fn noted(e: &Entry) -> S {
     out
 }
 
-/// approvals::_report. `ok`: the approvals that stand; `no`, `den`: those not found and those refused.
-fn report(ap: &Ap, ok: &[Entry], no: &[Entry], den: &[Entry]) -> (Vec<S>, Row) {
+/// approvals::_report. `source`: `summary` or `handoff`; `ok`: the approvals that stand; `no`, `den`: those not found and those refused.
+pub(super) fn report(
+    ap: &Ap,
+    source: &'static str,
+    ok: &[Entry],
+    no: &[Entry],
+    den: &[Entry],
+) -> (Vec<S>, Row) {
     let (mut carry, mut gate) = (Vec::new(), Vec::new());
     let (mut cls, mut to) = (BTreeSet::new(), BTreeSet::new());
     for e in ok {
@@ -782,10 +816,10 @@ fn report(ap: &Ap, ok: &[Entry], no: &[Entry], den: &[Entry]) -> (Vec<S>, Row) {
         }],
     )];
     if !words.is_empty() {
-        out.push(fmt("Approvals (checked words only; the target is the summary's: compare its present state before acting): {}", &[&all(&words)]));
+        out.push(fmt("Approvals (checked words only; the target is the {}'s: compare its present state before acting): {}", &[&s(source), &all(&words)]));
     }
     if !heard.is_empty() {
-        out.push(fmt("Approvals (checked words only; act read from the user's words or the question they answered, not from the summary, whose limits still hold: compare the target's present state before acting): {}", &[&all(&heard)]));
+        out.push(fmt("Approvals (checked words only; act read from the user's words or the question they answered, not from the {}, whose limits still hold: compare the target's present state before acting): {}", &[&s(source), &all(&heard)]));
     }
     let ask = s(ASK_FIRST);
     if !gate.is_empty() {
@@ -810,7 +844,7 @@ fn report(ap: &Ap, ok: &[Entry], no: &[Entry], den: &[Entry]) -> (Vec<S>, Row) {
         ));
     }
     let mut row = Row::from([
-        ("source", jsonc::s("summary")),
+        ("source", jsonc::s(source)),
         ("checked", count(carry.len())),
         ("gate", count(gate.len())),
         ("unchecked", count(no.len())),

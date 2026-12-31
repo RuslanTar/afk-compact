@@ -144,7 +144,7 @@ jobs:
   native:
     name: native helper (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -179,7 +179,7 @@ jobs:
           # test_native_netgate resolves crates offline that no build of ours downloads
           (cd native && ../tools/rust-env cargo fetch --locked)
           cd tools/lib
-          python3 -B -m unittest -v test_runner_modes test_suite_modes test_settings_table test_native_check.NativeGate test_native_netgate
+          python3 -B -m unittest -v test_runner_modes test_suite_modes test_settings_table test_export_schema_table test_native_check.NativeGate test_native_netgate
 
   # The port's contract checks, which tools/check integration runs too: what a change of the Perl
   # helper, its cases or tests/contract leaves stale (vectors, inventories, cited lines, the ledger).

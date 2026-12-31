@@ -58,14 +58,17 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         "handoff-state" => &["sentinel_re"],
         "log" | "queue-add" | "sweep" | "checkpoint" | "evidence" | "stash" | "report"
         | "trial-save" => &["secret_rules"],
-        "locate" | "pin" => LOCATE,
+        "locate" => LOCATE,
+        "pin" => MEASURE,
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
         // the hook events (hook/mod.rs)
         "hook.PreCompact" => PRECOMPACT,
         "hook.PostCompact" | "hook.Stop" | "hook.SessionEnd" | "hook.SessionStart" => RECONCILE,
+        "risk" => RISK,
         "heal-check" | "inventory" => HEAL,
+        "publish" => PUBLISH,
         _ => &[],
     }
 }
@@ -103,7 +106,15 @@ const RECONCILE: &[&str] = &[
 ];
 const PRECOMPACT: &[&str] = &["instr_marker_re", "secret_rules"];
 /// The approvals of `measure --compact --copy` (skills/approvals.pm).
+///
+/// `measure <handoff>` reads a document's integrity and its commands too.
 const MEASURE: &[&str] = &[
+    "secret_rules",
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "acuity_re",
+    "copy_trailers",
     "approval_re",
     "approval_context_re",
     "carry.tag_re",
@@ -113,8 +124,50 @@ const MEASURE: &[&str] = &[
     "outward_classes",
 ];
 
-/// What a lost job is judged by (skills/jobs.pm).
-const HEAL: &[&str] = &["secret_rules", "outward_classes", "wait.exit_markers"];
+/// What a draft is linted with (skills/lint.pm, approvals.pm) and a handoff written with.
+const PUBLISH: &[&str] = &[
+    "secret_rules",
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "fold_line_re",
+    "copy_trailers",
+    "none_forms_compaction",
+    "acuity_re",
+    "time_re",
+    "id_range_re",
+    "claim_tags.verified_re",
+    "carry.tag_re",
+    "private_path_classes",
+    "clutter_classes",
+    "approval_re",
+    "approval_context_re",
+    "standing_words_re",
+    "readonly_cmd_re",
+    "protected_branch_re",
+    "outward_classes",
+];
+
+/// What skills/risk.rs `classify` reads; `prod_classes` is asked for every command.
+const RISK: &[&str] = &[
+    "secret_rules",
+    "readonly_cmd_re",
+    "test_build_re",
+    "protected_branch_re",
+    "risk_classes",
+    "outward_classes",
+];
+
+/// What a lost job is judged by (skills/jobs.pm), with `RISK` for a recipe that has no job record.
+const HEAL: &[&str] = &[
+    "secret_rules",
+    "readonly_cmd_re",
+    "test_build_re",
+    "protected_branch_re",
+    "risk_classes",
+    "outward_classes",
+    "wait.exit_markers",
+];
 
 /// Whether canary-baseline.json's `copy_trailers`, which is read beside the spec's, holds a pattern
 /// that is Perl's.

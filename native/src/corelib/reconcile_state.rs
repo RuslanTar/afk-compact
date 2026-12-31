@@ -88,11 +88,30 @@ pub fn has(v: &Val, key: &str) -> bool {
 
 /// `$v->{key}` as Perl prints it; None for undef.
 pub fn text(v: &Val, key: &str) -> Option<PStr> {
-    match v.get(key)? {
-        // an address in Perl: equal to nothing
-        Val::Arr(_) | Val::Obj(_) | Val::Map(_) => Some(PStr::ascii("REF(0x0)")),
+    text_of(v.get(key)?)
+}
+
+/// `"$v"`; None for undef. A list or a hash is its address in Perl: there, and equal to nothing.
+pub fn text_of(v: &Val) -> Option<PStr> {
+    match v {
+        Val::Arr(_) => Some(PStr::ascii("ARRAY(0x0)")),
+        Val::Obj(_) | Val::Map(_) => Some(PStr::ascii("HASH(0x0)")),
         v => util::scalar(v),
     }
+}
+
+/// `$a eq $b`: no address equals another.
+pub fn same(a: &PStr, b: &PStr) -> bool {
+    util::eq(a, b) && !matches!(a.b.as_slice(), b"ARRAY(0x0)" | b"HASH(0x0)")
+}
+
+/// Perl's die for a row that is no hash (`$_->{x}` under strict): the run ends there, its stashes and its
+/// state as they were. An undef row becomes an empty hash, which `State::load` does.
+pub fn rows(l: &[Val]) -> Result<(), String> {
+    if l.iter().all(util::is_hash) {
+        return Ok(());
+    }
+    Err("a row of reconcile.json is no hash".into())
 }
 
 /// `text` as a key of a [`Hash`].
@@ -106,7 +125,11 @@ pub fn is(v: &Val, name: &str, word: &str) -> bool {
 }
 
 pub fn number(v: &Val, key: &str) -> f64 {
-    util::number_of(v.get(key))
+    match v.get(key) {
+        // an address
+        Some(Val::Arr(_) | Val::Obj(_) | Val::Map(_)) => 1e14,
+        v => util::number_of(v),
+    }
 }
 
 fn nkey(nonce: &[u8]) -> Vec<u8> {
@@ -165,7 +188,11 @@ impl State {
             };
             let list = |to: &mut Vec<Val>, v: Val| {
                 if let Val::Arr(a) = v {
-                    *to = a;
+                    let row = |v| match v {
+                        Val::Null => Val::Map(Vec::new()),
+                        v => v,
+                    };
+                    *to = a.into_iter().map(row).collect();
                 }
             };
             match k.b.as_slice() {
@@ -181,7 +208,11 @@ impl State {
                 b"fill" => hash(&mut st.fill, v),
                 b"cbn" => hash(&mut st.cbn, v),
                 b"subc" => hash(&mut st.subc, v),
-                b"pre" => list(&mut st.pre, v),
+                b"pre" => {
+                    if let Val::Arr(a) = v {
+                        st.pre = a;
+                    }
+                }
                 b"rolls_l" => list(&mut st.rolls_l, v),
                 b"bounds" => list(&mut st.bounds, v),
                 b"sbounds" => list(&mut st.sbounds, v),
@@ -192,7 +223,8 @@ impl State {
     }
 
     /// How far a subagent's transcript was read.
-    pub fn sub_at(&mut self, path: &[u8]) -> &mut Val {
+    /// Err: something else is there, which ends Perl's run.
+    pub fn sub_at(&mut self, path: &[u8]) -> Result<&mut Val, String> {
         let mut k = PStr::bytes(path).key_form().into_owned();
         match self.subs.keys().find(|k| same_windows_path(k, path)) {
             Some(own) => k = own.clone(),
@@ -202,9 +234,12 @@ impl State {
         }
         let at = self.subs.entry(k).or_insert(Val::Null);
         if !util::is_hash(at) {
+            if util::truthy(Some(at)) {
+                return Err("a place in reconcile.json is no hash".into());
+            }
             *at = Val::Map(Vec::new());
         }
-        at
+        Ok(at)
     }
 
     /// reconcile::_save. A file that cannot be written is left as it was.
@@ -269,16 +304,25 @@ impl New {
 
 /// reconcile::_new_lines: past `at.off`; a new inode or a shorter file starts again at 0.
 fn new_lines(path: &[u8], at: &mut Val, max: u64) -> New {
+    new_lines_with(path, at, max, || {})
+}
+
+/// `new_lines`; `between` runs after the look at the file and before it is opened (the unit test).
+fn new_lines_with(path: &[u8], at: &mut Val, max: u64, between: impl FnOnce()) -> New {
     let none = |to_end| New {
         data: Vec::new(),
         to_end,
     };
     let meta = std::fs::metadata(fs::path(path)).ok();
     let meta = meta.filter(|m| m.is_file() && !path.is_empty());
-    let (Some(meta), Some(ino)) = (meta, fs::dev_ino(path)) else {
-        return none(true);
+    let Some(meta) = meta else {
+        return none(true); // no such file: nothing to read
     };
-    let size = meta.len();
+    // from here on the file was there: whatever fails now, it was not read to its end
+    let Some((size, ino)) = fs::size_and_id(path, &meta) else {
+        return none(false);
+    };
+    between();
     if !is(at, "ino", &ino) || number(at, "off") > size as f64 {
         set(at, "ino", jsonc::s(&ino));
         set(at, "off", Val::Num(Num::Iv(0)));
@@ -485,4 +529,28 @@ pub fn ingest_bounds(
         list.push(jsonc::map(row));
     }
     new.to_end
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A file that goes between the look at it and its opening was not read to its end; one that never was
+    /// has nothing to read.
+    #[test]
+    fn a_file_that_goes_is_not_read_to_its_end() {
+        let dir = crate::testkit::fresh_dir("rec-gone").unwrap();
+        let file = dir.join("t.jsonl");
+        let path = fs::os_text(file.as_os_str());
+        let mut at = Val::Map(Vec::new());
+        assert!(new_lines(&path, &mut at, 100).to_end, "never there");
+        std::fs::write(&file, b"{}\n").unwrap();
+        let gone = new_lines_with(&path, &mut at, 100, || std::fs::remove_file(&file).unwrap());
+        assert!(!gone.to_end && gone.data.is_empty(), "gone");
+        std::fs::write(&file, b"{}\n").unwrap();
+        let mut at = Val::Map(Vec::new());
+        let new = new_lines(&path, &mut at, 100);
+        assert!(new.to_end && new.data == b"{}\n", "there");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

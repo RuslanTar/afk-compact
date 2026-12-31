@@ -119,6 +119,10 @@ fn mask(b: &[u8]) -> Vec<u8> {
             }
             i += digits;
         }
+        // where Perl kept a list or an object it prints as text: HASH(0x7c77318120)
+        if out.ends_with(b"HASH(0x") || out.ends_with(b"ARRAY(0x") {
+            i += b[i..].iter().take_while(|c| c.is_ascii_hexdigit()).count();
+        }
     }
     out
 }
@@ -251,6 +255,11 @@ impl World {
         let err = String::from_utf8_lossy(&o.stderr).into_owned();
         let told = |l: &&str| native || !l.starts_with("Use of uninitialized value");
         let err: String = err.split_inclusive('\n').filter(told).collect();
+        // nor is the place in its own files that Perl puts after an error's text
+        let err = match err.find(&format!(" at {}/helper/", self.dir.join("stage").display())) {
+            Some(at) if !native => format!("{}\n", &err[..at]),
+            _ => err,
+        };
         let answer = format!(
             "exit {:?}\nstdout {}\nstderr {}",
             o.status.code(),
@@ -371,6 +380,28 @@ pub fn full() -> Vec<(&'static str, Vec<u8>)> {
         ("w/watch/0b5e7a10-1111-4222-8333-444455556666/bg/slot-7.json", b"{broken".to_vec()),
     ]
 }
+
+/// Values of the wrong kind where a list of objects belongs, and those Perl takes for an empty one.
+pub const ODD_LISTS: [&str; 18] = [
+    "{}",
+    r#"{"a":1}"#,
+    r#""x""#,
+    "5",
+    "true",
+    "[5]",
+    r#"["x"]"#,
+    r#"[""]"#,
+    "[[1]]",
+    "[true]",
+    "[null]",
+    "[{}]",
+    r#"[{"id":"a","status":"running"},7]"#,
+    "null",
+    "false",
+    "0",
+    r#""""#,
+    r#""0""#,
+];
 
 /// The world's repositories and queue programs.
 pub fn furnished(tag: &str) -> World {

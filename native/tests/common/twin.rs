@@ -45,6 +45,8 @@ pub struct Step {
     pub private: Vec<String>,
     /// This process holds the lock (flock) of this file, made when missing, while the call runs.
     pub held: Option<String>,
+    /// A shell line that starts the helper as `"$@"`.
+    pub shell: Option<&'static str>,
 }
 
 /// Files made first, then calls.
@@ -318,6 +320,12 @@ impl World {
                 c
             }
         };
+        if let Some(line) = s.shell {
+            let mut by = Command::new("/bin/sh");
+            by.args(["-c", line, "sh"]).arg(c.get_program());
+            by.args(c.get_args());
+            c = by;
+        }
         let mut child = c
             .args(&s.args)
             .args(&s.last)

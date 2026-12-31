@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::world::{SID, Scenario, full, furnished, words};
+use common::world::{self, SID, Scenario, full, furnished, words};
 
 fn call(more: &[&str]) -> Vec<Vec<u8>> {
     let mut a = vec!["measure", "--sid", SID, "--compact"];
@@ -242,4 +242,44 @@ fn a_copys_approvals_match_perl() {
         "{}",
         out[6]
     );
+}
+
+/// Sidecars and checkpoints of the wrong shape: the call ends where Perl's does.
+#[test]
+fn odd_saved_state_ends_as_in_perl() {
+    const DIR: &str = "w/watch/0b5e7a10-1111-4222-8333-444455556666";
+    let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+    let w = furnished("meas-o");
+    let forms: [&[&str]; 3] = [&[], &["--brief"], &["--facts"]];
+    let mut l = Vec::new();
+    for v in world::ODD_LISTS {
+        for key in ["tasks", "crons"] {
+            // a list or object as a cron's id prints as Perl's memory address, whose length the log's
+            // `bytes` counts: cmd_checkpoint has these
+            if key == "crons" && ["[[", "[{"].iter().any(|t| v.starts_with(t)) {
+                continue;
+            }
+            let mut s = all(leak(format!("{key}: {v}")), &[]).queue("q-open");
+            let slot = format!(r#"{{"seq":9,"ts":"2026-10-26T14:00:00Z","{key}":{v}}}"#);
+            s.files
+                .push((leak(format!("{DIR}/bg/slot-3.json")), slot.into_bytes()));
+            for f in &forms[1..] {
+                let mut m = HERE.to_vec();
+                m.extend(*f);
+                s.calls.push(call(&m));
+            }
+            l.push(s);
+        }
+        for key in ["evidence_map", "evidence_rows"] {
+            let mut s = all(leak(format!("{key}: {v}")), &[]).queue("q-open");
+            let doc = format!(r#"{{"{key}":{v}}}"#);
+            s.files.push((
+                leak(format!("{DIR}/checkpoint/1a2b3c4d.json")),
+                doc.into_bytes(),
+            ));
+            l.push(s);
+        }
+    }
+    let out = w.same(&l);
+    assert!(out[0].contains("exit Some(70)"), "{}", out[0]);
 }

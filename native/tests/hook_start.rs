@@ -186,6 +186,42 @@ fn starts() {
     assert_eq!(load(&ran[0]), 1);
 }
 
+/// The start time of Claude Code's process, read through the real walk: a start reads it itself, for the
+/// session's record may be an earlier process's with the same pid; every other event takes the record's.
+#[test]
+fn the_start_time_of_the_process() {
+    let w = world("startpid");
+    let real = |s: Step| {
+        let s = env(s, "STORE_TEST_CLAUDE_PID", "");
+        env(s, "CLAUDE_PID", &std::process::id().to_string())
+    };
+    let old = format!(
+        "{{\"pid\":{},\"pid_lstart\":\"Mon Jan 5 10:00:00 2026\",\"source\":\"startup\",\"ts\":\"2026-01-05T10:00:00+03:00\"}}\n",
+        std::process::id()
+    );
+    let alive = at("/classic-alive.json");
+    let c = |n: &str| scanned(Case::new(n)).file(&alive, &old);
+    let mut stop = by_perl("Stop", "");
+    stop.perl = false;
+    let stop = env(stop, "STORE_TEST_STOP_BUDGET_MS", "60000");
+    let all = [
+        c("resume").step(real(start("\"resume\"", ""))),
+        c("a page").step(real(Step {
+            args: ["hook", "SessionStart", "--page", "1"]
+                .map(String::from)
+                .into(),
+            ..start("\"clear\"", "")
+        })),
+        c("a Stop").step(real(env(stop, "STORE_TEST_WATCH_MIN_MS", "60000"))),
+    ];
+    let ran = w.same(&all);
+    let record = text(&ran[0][0].1, "/classic-alive.json");
+    assert!(
+        record.contains("\"pid_lstart\"") && !record.contains("Jan 5"),
+        "{record}"
+    );
+}
+
 /// The folder of load records: kept, pruned, moved aside and drained.
 #[test]
 fn load_records() {

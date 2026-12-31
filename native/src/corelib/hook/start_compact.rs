@@ -120,7 +120,7 @@ pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
         ..Given::default()
     };
     let cwd = cwd.as_ref().map(|c| c.b.as_slice());
-    let remeasure = measure::compact(&mut c.rc, cwd, Some(nonce.as_bytes()), given);
+    let remeasure = measure::compact(&mut c.rc, cwd, Some(nonce.as_bytes()), given)?;
     let ask = Ask {
         nonce: &nonce,
         midturn,
@@ -191,7 +191,7 @@ fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<Option<Optio
     let cwd = util::plain_at(&c.payload, "cwd");
     let cwd = cwd.as_ref().map(|c| c.b.as_slice());
     let ms = left(c);
-    let measured = measure::facts(&mut c.rc, cwd, Some(&nonce), transcript, ms);
+    let measured = measure::facts(&mut c.rc, cwd, Some(&nonce), transcript, ms)?;
     let block = resume_build::facts(&c.rc, &measured, mid);
     if block.b.is_empty() {
         // the mod's after-step may still have something to say

@@ -1,5 +1,7 @@
 //! session_cmds: `lane adopt`, `pin` and `receipt` (plugin/helper/lib/skills/session_cmds.pm).
 
+use super::approvals::carry::{claim_found, claim_path};
+use super::approvals::handoff::handoff_lines;
 use super::cli::{self, End, Opts};
 use super::perl::S;
 use super::sctx::{self, Identity, Sctx};
@@ -148,8 +150,9 @@ pub fn pin(argv: &[OsString]) -> i32 {
         if !util::eq(&from, &root) {
             bucket = glue(&[&root, &"/", &rel]);
         }
-        let link = link_of(&c, &id, &p);
-        if link == Link::Ready {
+        // no run on Windows has shown yet that a predecessor whose process cannot be read counts as running:
+        // a call that would lend its approvals goes to Perl there, while nothing is written
+        if cfg!(windows) && matches!(link_of(&c, &id, &p), Link::Ready(_)) {
             return Err(End::Perl);
         }
         let w = workfacts::where_is(&sutil::cwd());
@@ -176,8 +179,17 @@ pub fn pin(argv: &[OsString]) -> i32 {
             return Err(End::refuse_with("pin-locked", b));
         }
         out.say(&glue(&[&"pinned ", &rel]));
-        if let Link::None(why) = link {
-            out.say_str(&format!("relation: other (not linked: {why})"));
+        match link_resume(&c, &id, &p) {
+            Link::Own => {}
+            Link::None(why) => out.say_str(&format!("relation: other (not linked: {why})")),
+            Link::Ready(_) => {
+                // the approvals that carry now stand in the place of what measure said before
+                out.say_str("relation: successor (handoff-resume)");
+                if let Some(d) = store::read_doc(&p) {
+                    let (lines, _) = handoff_lines(&mut c, &d, Some(&id.sid));
+                    lines.iter().for_each(|l| out.say(&l.0));
+                }
+            }
         }
         Ok(0)
     })
@@ -190,8 +202,51 @@ enum Link {
     Own,
     /// No link, and why.
     None(String),
-    /// Everything holds but the claim on the session, which is not made here.
-    Ready,
+    /// Everything holds for a link to this session but the claim on it, which [`link_resume`] makes.
+    Ready(PStr),
+}
+
+/// `link_resume`: the handoff's session is claimed for this one by exclusive create, then the lineage link is
+/// written; [`Link::Ready`]: it is linked. Fail closed: another session's claim, in either root, makes none.
+fn link_resume(c: &Sctx, id: &Identity, p: &PStr) -> Link {
+    let none = |why: &str| Link::None(why.to_string());
+    let ps = match link_of(c, id, p) {
+        Link::Ready(ps) => ps,
+        l => return l,
+    };
+    let reason = ("lineage_reason", jsonc::s("handoff-resume"));
+    let line = |l: Vec<(&str, Val)>| glue(&[&stamps::json_encode(&jsonc::map(l)), &"\n"]);
+    let own = claim_path(c, &ps);
+    // a claim in the old root holds as one in the store root does; a new one goes to the store root
+    let prior = claim_found(c, &ps);
+    let made = if prior.as_ref().is_some_and(|p| !util::eq(p, &own)) {
+        false
+    } else {
+        let text = line(vec![
+            ("session_id", Val::Str(id.sid.clone())),
+            reason.clone(),
+            ("ts", jsonc::s(&stamps::iso_local(None))),
+        ]);
+        let made = sutil::mkdir_p(&sutil::dirname(&own))
+            .and_then(|()| sutil::write_excl(&own, &text, 0o600));
+        match made {
+            Ok(made) => made,
+            Err(_) => return none("claim failed"),
+        }
+    };
+    if !made {
+        let by = sutil::read_object(&prior.unwrap_or(own));
+        let by = by.and_then(|c| sutil::str_at(&c, "session_id"));
+        if by.is_none_or(|by| !util::eq(&by, &id.sid)) {
+            return none("claimed by another session");
+        }
+    }
+    let lineage = glue(&[&c.root, &"/.sessions/", &id.sid, &".lineage.json"]);
+    let text = line(vec![("previous_session_id", Val::Str(ps.clone())), reason]);
+    match sutil::write_excl(&lineage, &text, 0o600) {
+        Ok(true) => Link::Ready(ps),
+        _ => none("this session has a lineage link"),
+    }
 }
 
 /// skills::session_cmds::link_resume up to the claim: every rule there that only reads.
@@ -265,7 +320,7 @@ fn link_of(c: &Sctx, id: &Identity, p: &PStr) -> Link {
     if !newest_of(c, &ps, &d) {
         return none("not the newest");
     }
-    Link::Ready
+    Link::Ready(ps)
 }
 
 /// skills::session_cmds::_newest_of: no other handoff of this session in the store is as new; one with no
