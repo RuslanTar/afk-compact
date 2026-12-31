@@ -5,6 +5,7 @@
 
 pub mod pair;
 pub mod stage;
+pub mod world;
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};

@@ -409,12 +409,18 @@ macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a 
 ## src/corelib/watchcall.rs
 
 ## src/corelib/gsd/mod.rs
+macro	src/corelib/gsd/mod.rs	rx	a pattern compiled once
+macro	src/corelib/gsd/mod.rs	has	a literal looked for in bytes
+macro	src/corelib/gsd/mod.rs	cat	joins Perl strings
 
 ## src/corelib/gsd/scan.rs
 
 ## src/corelib/gsd/background.rs
 
 ## src/corelib/gsd/state.rs
+macro	src/corelib/gsd/state.rs	prose	one pattern per STATE.md field
+
+## src/corelib/gsd/testgsd.rs
 
 ## src/corelib/cmd/checkpoint.rs
 
@@ -469,6 +475,8 @@ macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a 
 ## src/watch/sweep.rs
 
 ## tests/approvals.rs
+
+## tests/common/world.rs
 
 ## tests/cmd_checkpoint.rs
 
