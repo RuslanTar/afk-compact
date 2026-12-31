@@ -94,16 +94,16 @@ fn buckets(rc: &RunCtx, extra: Option<&PStr>, end: &[u8]) -> Vec<PStr> {
 fn files_of(
     sid: &[u8],
     dirs: Vec<PStr>,
-    named: impl Fn(&[u8]) -> bool,
+    named: impl Fn(&PStr, &[u8]) -> bool,
     own: impl Fn(&Val) -> bool,
 ) -> Vec<SavedCopy> {
     let mut out = Vec::new();
     for dir in &dirs {
         for name in util::list_dir(&dir.b) {
-            if !named(&name) {
+            let path = util::cat(&[dir, &PStr::bytes(&name)]);
+            if !named(&path, &name) {
                 continue;
             }
-            let path = util::cat(&[dir, &PStr::bytes(&name)]);
             let Some(mut raw) = fs::read_file(&path.b, Some(8192)) else {
                 continue;
             };
@@ -162,7 +162,7 @@ pub fn session_copies(
     files_of(
         sid,
         dirs.iter().map(|b| util::cat(&[b, &folder])).collect(),
-        |name| is_copy_name(name, sid8(sid)),
+        |_, name| is_copy_name(name, sid8(sid)),
         |front| !main || says(front, "actor", "main"),
     )
 }
@@ -171,11 +171,12 @@ pub fn session_copies(
 /// same buckets: neither an imported copy nor a repository export.
 pub fn session_handoffs(rc: &RunCtx, sid: &[u8], extra: Option<&PStr>) -> Vec<SavedCopy> {
     let dirs = buckets(rc, extra, b"");
-    let named = |name: &[u8]| {
+    let named = |path: &PStr, name: &[u8]| {
         let name = name.strip_suffix(b"\n").unwrap_or(name);
         let rest = after_stamp(name).and_then(|r| r.strip_prefix(sid8(sid)));
         let slug = rest.and_then(|r| r.strip_prefix(b"_")?.strip_suffix(b".md"));
-        slug.is_some_and(|s| !s.is_empty())
+        // (a FIFO of that name is not opened)
+        slug.is_some_and(|s| !s.is_empty()) && fs::path(&path.b).is_file()
     };
     let own = |front: &Val| {
         let from = front.get("imported_from").and_then(util::scalar);

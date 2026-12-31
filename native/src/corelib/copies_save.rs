@@ -715,14 +715,9 @@ fn under_root(rc: &RunCtx, path: &PStr) -> PStr {
 }
 
 /// copies::_seq: one more than the copies this actor has in the folder.
-/// The name a new file has before it gets its own (lock::write_excl) stays beside it when the call is
-/// killed between the two; Perl makes none, and it is no copy.
 fn seq(dir: &[u8], sid8: &[u8], tag: &[u8]) -> usize {
-    let staged = |f: &[u8]| f.windows(8).any(|w| w == b".md.tmp-");
     let own = |f: &Vec<u8>| {
-        let rest = after_stamp(f)
-            .filter(|_| !staged(f))
-            .and_then(|r| r.strip_prefix(sid8)?.strip_prefix(tag));
+        let rest = after_stamp(f).and_then(|r| r.strip_prefix(sid8)?.strip_prefix(tag));
         let rest = rest.and_then(|r| r.strip_prefix(b"_c")).map(util::digits);
         rest.is_some_and(|(n, rest)| !n.is_empty() && rest.starts_with(b"-"))
     };

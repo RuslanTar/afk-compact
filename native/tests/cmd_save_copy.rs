@@ -568,7 +568,12 @@ fn left(d: &Path, base: &Path, out: &mut Left) {
         }
         let mode = std::fs::symlink_metadata(&p).unwrap().mode() & 0o7777;
         let folder = p.is_dir() && !p.is_symlink();
-        let data = (!folder).then(|| std::fs::read(&p).unwrap_or_default());
+        // a FIFO is not opened
+        let odd = p.exists() && !p.is_file();
+        let data = (!folder).then(|| match odd {
+            true => b"(no file)".to_vec(),
+            false => std::fs::read(&p).unwrap_or_default(),
+        });
         out.push((name, mode, data));
         if folder {
             left(&p, base, out);
@@ -1373,6 +1378,80 @@ fn files_that_are_there_already_read_as_in_perl() {
         ];
         w.same("a lock", &files, std::slice::from_ref(&ok));
     }
+}
+
+/// What a killed call left beside the copies: the name lock::write_excl gives a new file is no copy to
+/// either helper, so both number the next copy alike, whichever saved before. A name that starts as a
+/// copy's counts, whatever its end, as in Perl.
+#[test]
+fn a_file_left_by_a_killed_save_is_counted_as_perl_counts_it() {
+    let w = World::new("left");
+    let sha8 = &SID[..8];
+    let dir = "r/p/general/compact";
+    let name = |n: u32, end: &str| format!("2026-10-21_10-00-00_{sha8}_c{n}-{end}");
+    let t = |n: &str| file(n, plain(n));
+    let steps = [N1, N2].map(|n| save(n, &format!("@/{n}"), "mod", "main", &[]));
+    for (what, left, first) in [
+        (
+            "staged",
+            format!(".{}", name(2, "bbbbbb.md.tmp-4242-0f3a")),
+            2,
+        ),
+        ("another end", name(2, "bbbbbb.md.tmp-4242-0f3a"), 3),
+        ("a folder's file", name(2, "x"), 3),
+    ] {
+        let files = vec![
+            record(N1, ""),
+            record(N2, ""),
+            t(N1),
+            t(N2),
+            file(&format!("{dir}/{}", name(1, "aaaaaa.md")), "x"),
+            file(&format!("{dir}/{left}"), "x"),
+        ];
+        let a = w.same(what, &files, &steps);
+        for (i, a) in a.iter().enumerate() {
+            let c = format!("_{sha8}_c{}-", first + i);
+            let own = a.3.iter().filter(|f| f.0.contains(&c) && f.1 == 0o400);
+            assert_eq!(own.count(), 1, "{what}: {c}");
+        }
+    }
+}
+
+/// A FIFO with a handoff's name in a bucket is passed over, never opened.
+#[test]
+fn a_handoff_that_is_no_file_is_not_opened() {
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    let w = World::new("fifo");
+    let fifo = format!("r/p/general/2026-10-21_10-00-00_{}_topic.md", &SID[..8]);
+    let make = |w: &Path| {
+        let p = w.join(&fifo);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        assert!(Command::new("mkfifo").arg(&p).status().unwrap().success());
+    };
+    let files = vec![record(N1, ""), file("a", plain(N1))];
+    let (done, met) = (AtomicBool::new(false), AtomicBool::new(false));
+    std::thread::scope(|s| {
+        // opens only while a reader waits, and lets it go on
+        s.spawn(|| {
+            while !done.load(SeqCst) {
+                let mut o = std::fs::OpenOptions::new();
+                o.write(true).custom_flags(libc::O_NONBLOCK);
+                if o.open(w.dir.join("w").join(&fifo)).is_ok() {
+                    met.store(true, SeqCst);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        });
+        w.same_with(
+            "a FIFO",
+            &files,
+            &[save(N1, "@/a", "mod", "main", &[])],
+            &make,
+        );
+        done.store(true, SeqCst);
+    });
+    assert!(!met.load(SeqCst), "a call opened the FIFO");
 }
 
 #[test]
