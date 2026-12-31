@@ -492,7 +492,7 @@ pub fn post_compact(
     ctx: &Ctx,
     spec: &Spec,
     given: &Val,
-    mut rc: Option<&mut RunCtx>,
+    rc: Option<&mut RunCtx>,
 ) -> Result<Fields, Die> {
     spec::gave_up();
     let p = &ctx.payload;
@@ -570,7 +570,7 @@ pub fn post_compact(
             l.map(|p| p.b).collect()
         }
         Some(_) => Vec::new(),
-        None => secrets_here(rc.as_deref_mut(), &text),
+        None => secrets_here(rc, &text),
     };
     let id = |h: &Vec<u8>| {
         let part = |c: &u8| c.is_ascii_alphanumeric() || b"_.:-".contains(c);

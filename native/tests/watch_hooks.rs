@@ -629,7 +629,12 @@ fn both(w: &World, c: &Case) -> (Ran, Ran) {
         assert_eq!(line, "{\"id\":1,\"out\":null}\n", "{}", c.name);
         out.clear();
     }
-    for (_, data) in p.iter_mut().chain(&mut n).flat_map(|(_, l)| l.iter_mut()).filter_map(inode) {
+    for (_, data) in p
+        .iter_mut()
+        .chain(&mut n)
+        .flat_map(|(_, l)| l.iter_mut())
+        .filter_map(inode)
+    {
         *data = without_inode(data);
     }
     (p, n)

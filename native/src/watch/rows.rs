@@ -166,13 +166,16 @@ pub struct Facts {
 
 // ------------------------------------------------------------------ protected branches
 
+/// Whether a branch, lower-cased, is one of the user's.
+type Names<'a> = Box<dyn FnMut(&[u8]) -> bool + 'a>;
+
 /// Which branches a push may not go to unasked: the spec's `protected_branch_re`, and the user's
 /// `protected_branches` beside it.
 pub struct Guard<'a> {
     re: Option<Re>,
     /// Whether the user has any entry.
     any: bool,
-    user: Box<dyn FnMut(&[u8]) -> bool + 'a>,
+    user: Names<'a>,
 }
 
 impl<'a> Guard<'a> {

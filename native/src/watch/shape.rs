@@ -479,7 +479,7 @@ pub fn elements(parts: &[Part], spec: &Spec) -> Option<Val> {
     let max = max.map(|m| crate::lock::perl_numify(&m.b));
     let flight = nonblank("in_flight");
     let hits = |re: &Re| flight.iter().filter(|l| re.is(l)).count();
-    let rows = row.as_ref().map(&hits);
+    let rows = row.as_ref().map(hits);
     e.push(("inflight_rows", rows.map_or(Val::Null, count)));
     let over = rows.zip(max).map(|(n, max)| Val::Bool(n as f64 > max));
     e.push(("inflight_over_8", over.unwrap_or(Val::Null)));

@@ -112,20 +112,14 @@ macro_rules! re {
 }
 pub(super) use re;
 
-/// A pattern of the spec, as this helper takes it.
-enum Taken {
-    /// Shipped, or a changed one that means the same here.
-    Re(Re),
-    /// Perl refuses it too, or it is no text.
-    None,
-    Perl,
-}
+/// A pattern that only Perl can match.
+struct ForPerl;
 
-/// watch::spec::compile of a value: `m` is Perl's modifier.
-fn take(v: Option<&Val>, m: bool) -> Taken {
+/// watch::spec::compile of a value: `m` is Perl's modifier. None: Perl refuses it too, or it is no text.
+fn take(v: Option<&Val>, m: bool) -> Result<Option<Re>, ForPerl> {
     let src = match v.and_then(util::plain) {
         Some(p) if !p.b.is_empty() => p.b,
-        _ => return Taken::None,
+        _ => return Ok(None),
     };
     // the shipped list holds a pattern as the core reads it: ASCII as bytes, any other as characters
     let core = PStr {
@@ -136,17 +130,16 @@ fn take(v: Option<&Val>, m: bool) -> Taken {
         // a changed one: its anchors would mean another thing under /m
         Ok(rx) if rx.kind.0 == "plain" => {
             if m && core.b.contains(&b'^') {
-                Taken::Perl
+                Err(ForPerl)
             } else {
-                Taken::Re(Re(rx))
+                Ok(Some(Re(rx)))
             }
         }
-        Ok(_) => match Re::new(&core.b, if m { "m" } else { "" }) {
-            Ok(re) => Taken::Re(re),
-            Err(_) => Taken::Perl,
-        },
-        Err(RxErr::Compile(_)) => Taken::None,
-        Err(_) => Taken::Perl,
+        Ok(_) => Re::new(&core.b, if m { "m" } else { "" })
+            .map(Some)
+            .map_err(|_| ForPerl),
+        Err(RxErr::Compile(_)) => Ok(None),
+        Err(_) => Err(ForPerl),
     }
 }
 
@@ -175,7 +168,7 @@ const CLASSES: [&str; 2] = ["clutter_classes", "outward_classes"];
 /// The keys of a spec (in either codec's form) whose patterns only Perl can match: a hook call that
 /// reaches the watcher with one of them is Perl's, and must go there before anything is written.
 pub fn left_to_perl(spec: &Val) -> Vec<&'static str> {
-    let perl = |v: Option<&Val>, m| matches!(take(v, m), Taken::Perl);
+    let perl = |v: Option<&Val>, m| take(v, m).is_err();
     let mut out: Vec<&'static str> = PATTERNS
         .into_iter()
         .filter(|k| perl(first(spec.get(k)), false))
@@ -269,10 +262,7 @@ impl Spec {
             let src = v.and_then(util::plain).filter(|p| !p.b.is_empty())?;
             return Re::new(&src.b, if m { "m" } else { "" }).ok();
         }
-        match take(v, m) {
-            Taken::Re(re) => Some(re),
-            _ => None,
-        }
+        take(v, m).ok().flatten()
     }
 
     /// watch::spec::compile of a key's value without modifiers; one that only Perl takes has sent the
