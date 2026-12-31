@@ -576,10 +576,13 @@ fn hits(rx: &Rx, t: &PStr) -> bool {
     rx.is_match(&Hay::new(t)).unwrap_or(true)
 }
 
+/// A pattern of the user's, with its place in the setting.
+pub(super) type Own = (Arc<Rx>, usize);
+
 /// The first of the user's patterns (each with its place in the setting) that matches, one that is stopped
 /// counting as a match (userre::first with `match`).
-fn first_user(rc: &mut RunCtx, key: &str, l: &[(Arc<Rx>, usize)], t: &PStr) -> Option<usize> {
-    let entry = |(rx, at): &(Arc<Rx>, usize)| Entry {
+fn first_user(rc: &mut RunCtx, key: &str, l: &[Own], t: &PStr) -> Option<usize> {
+    let entry = |(rx, at): &Own| Entry {
         re: Pattern::Re(Arc::clone(rx)),
         at: *at,
     };
@@ -589,14 +592,20 @@ fn first_user(rc: &mut RunCtx, key: &str, l: &[(Arc<Rx>, usize)], t: &PStr) -> O
 
 /// settings::prod_class of one text: the id of the first production class it matches.
 pub fn prod_class(rc: &mut RunCtx, t: &PStr) -> Option<PStr> {
-    let c = &rc.prod.classes;
-    let ship = c.iter().position(|c| c.user.is_none() && hits(&c.rx, t));
-    // the user's classes listed before the first shipped one that matches
-    let before = c.iter().enumerate().take(ship.unwrap_or(c.len()));
-    let user = before.filter_map(|(i, c)| Some((i, (Arc::clone(&c.rx), c.user?))));
-    let (places, l): (Vec<usize>, Vec<(Arc<Rx>, usize)>) = user.unzip();
+    let (ship, places, l) = prod_places(&rc.prod, t);
     let hit = first_user(rc, "prod_patterns", &l, t).map(|k| places[k]);
     hit.or(ship).map(|i| rc.prod.classes[i].id.clone())
+}
+
+/// The place of the first shipped class a text matches, and the user's classes listed before it: their
+/// places, and their patterns with the places in the setting.
+pub(super) fn prod_places(p: &Prod, t: &PStr) -> (Option<usize>, Vec<usize>, Vec<Own>) {
+    let c = &p.classes;
+    let ship = c.iter().position(|c| c.user.is_none() && hits(&c.rx, t));
+    let before = c.iter().enumerate().take(ship.unwrap_or(c.len()));
+    let user = before.filter_map(|(i, c)| Some((i, (Arc::clone(&c.rx), c.user?))));
+    let (places, l) = user.unzip();
+    (ship, places, l)
 }
 
 /// settings::protected_user: the place of the first entry of protected_branches that names the branch.
@@ -611,7 +620,7 @@ pub fn protected_user(rc: &mut RunCtx, name: &PStr) -> Option<usize> {
     let before = g[..own.unwrap_or(g.len())].iter().enumerate();
     let slow = before.filter(|(_, g)| !g.linear);
     let slow = slow.map(|(i, g)| (i, (Arc::clone(&g.rx), g.at)));
-    let (places, l): (Vec<usize>, Vec<(Arc<Rx>, usize)>) = slow.unzip();
+    let (places, l): (Vec<usize>, Vec<Own>) = slow.unzip();
     let hit = first_user(rc, "protected_branches", &l, &n).map(|k| places[k]);
     hit.or(own).map(|i| rc.protected.globs[i].at)
 }
