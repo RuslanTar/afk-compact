@@ -30,6 +30,7 @@
     "docs/usage-limits.md",
     "docs/usage.md",
     "native/src/corelib/settings_table.rs",
+    "native/src/watchexport/schema_table.rs",
     "plugin/.claude-plugin/plugin.json",
     "plugin/LICENSE",
     "plugin/NOTICE",

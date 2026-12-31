@@ -110,6 +110,7 @@ pub const PORTED: &[&str] = &[
     "queue-add",
     "receipt",
     "reconcile",
+    "report",
     "restart",
     "restore-evidence",
     "save-copy",
@@ -119,9 +120,12 @@ pub const PORTED: &[&str] = &[
     "stash",
     "status",
     "sweep",
+    "trial-measure",
+    "trial-save",
     "usage",
     "verify",
     "wait",
+    "watch",
 ];
 
 #[cfg(test)]

@@ -429,6 +429,11 @@ impl World {
         ran
     }
 
+    /// One call over the files as they are: its answer and the files after it.
+    pub fn step(&self, who: Who, s: &Step) -> (Answer, Left) {
+        (self.call(who, s), self.files())
+    }
+
     /// Every case must be the same on both sides; what Perl does in each.
     pub fn same(&self, all: &[Case]) -> Vec<Ran> {
         let one = |c: &Case| (self.run(Who::Perl, c), self.run(Who::Native, c));

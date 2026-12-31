@@ -93,7 +93,7 @@ def twin_files():
 class NativeGate(unittest.TestCase):
     def test_line_gates(self):
         """gates.md "R0b: the gates to re-create" items 2-4 and 6, over native/"""
-        self.assertEqual(CHK.NATIVE_LINE_GATES, ("names", "user-path", "attribution", "launcher"))
+        self.assertEqual(CHK.NATIVE_LINE_GATES, ("names", "user-path", "attribution", "launcher", "export-schema"))
 
     def test_clippy_targets_are_the_six(self):
         """the host (None) and the five other targets of tools/native-build"""

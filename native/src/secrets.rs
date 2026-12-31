@@ -58,6 +58,13 @@ pub struct Rules {
     deny_except: Vec<Rx>,
 }
 
+impl Rules {
+    /// No rule to scan with: a clean scan then says nothing.
+    pub fn is_empty(&self) -> bool {
+        self.rules.is_empty()
+    }
+}
+
 struct Rule {
     /// As the spec has it.
     id: Val,
