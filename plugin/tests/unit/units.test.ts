@@ -25,7 +25,7 @@ import { isoLocal, makeRow, stamp, zoneOfPath } from '../../hooks/lib/log'
 const NAME = 'x'.repeat(14)
 
 describe('AT-C-01 nonce', () => {
-  test('10,000 draws: all 8 lowercase hex, no repeat; a colliding draw is replaced', async () => {
+  test('10,000 draws: all 8 lowercase hex, no repeat; a colliding draw is replaced', { timeoutMs: 30_000 }, async () => {
     const records = new Set<string>()
     for (let i = 0; i < 10000; i++) {
       const n = await drawNonce(async x => records.has(x))

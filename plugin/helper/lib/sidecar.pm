@@ -23,11 +23,14 @@ sub _clean { my ($v, $re) = @_; return (defined $v && !ref $v && $v =~ ($re // q
 sub tasks_of {
     my ($payload, $sid_dir) = @_;
     my (%seen, @tasks, @crons);
-    for my $t (@{ ref $payload->{background_tasks} eq 'ARRAY' ? $payload->{background_tasks} : [] }) {
-        next unless ref $t eq 'HASH';
-        my $id = _clean($t->{id}, $ID_RE) // next;
+    my @bg = grep { ref $_ eq 'HASH' && defined _clean($_->{id}, $ID_RE) }
+        @{ ref $payload->{background_tasks} eq 'ARRAY' ? $payload->{background_tasks} : [] };
+    # One read of jobs.jsonl for all tasks: one per task took seconds in a long session.
+    my $jobs = jobrec::records_of($sid_dir, [ map { $_->{id} } @bg ]);
+    for my $t (@bg) {
+        my $id = $t->{id};
         next if $seen{"t:$id"}++;
-        my $job = defined $sid_dir ? jobrec::record_of($sid_dir, $id) : undef;
+        my $job = $jobs->{$id};
         my $out = $job ? _clean($job->{output_path}, qr{^/[^\n]{1,1024}$}) : undef;
         my $cmd = (defined $t->{command} && !ref $t->{command} && $t->{command} ne '') ? $t->{command} : undef;
         push @tasks, jsonc::obj(id => $id, type => _clean($t->{type}) // 'other', status => _clean($t->{status}) // 'other',

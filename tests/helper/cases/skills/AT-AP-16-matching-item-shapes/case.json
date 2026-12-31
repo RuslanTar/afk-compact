@@ -56,7 +56,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-14 git push origin feat/o → branch feat/o @ 1a2b3c4; U-15 git push origin feat/o → branch feat/o @ 1a2b3c4; U-16 git push origin feat/p → branch feat/p @ 1a2b3c4; U-17 git push origin feat/q → branch feat/q @ 1a2b3c4; U-32 publish the draft comments → MR !2640 @ head 1f1f1f1$",
-     "^Approvals \\(unchecked\\): U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12, U-13, U-18, U-19, U-20, U-21, U-22, U-23, U-24, U-25, U-26, U-27, U-28, U-29, U-30, U-31$"
+     "^Approvals \\(unchecked, re-ask\\): U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12, U-13, U-18, U-19, U-20, U-21, U-22, U-23, U-24, U-25, U-26, U-27, U-28, U-29, U-30, U-31\\. Ask the user before acting on it"
     ]
    }
   }

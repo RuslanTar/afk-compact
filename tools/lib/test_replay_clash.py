@@ -75,6 +75,38 @@ class Base(unittest.TestCase):
         return rp
 
 
+class TempDirs(Base):
+    """A signal between a temp folder's making and its note in _TEMP left the folder behind (recorder_test's
+    signal test, one run in three under load): the note comes first."""
+
+    def test_noted_before_it_is_made(self):
+        seen, real = [], os.mkdir
+
+        def mkdir(path, *a):
+            seen.append(path in self.hr._TEMP)
+            return real(path, *a)
+        with mock.patch.object(os, "mkdir", mkdir):
+            d = self.hr.temp_dir("replay-stage-", self.work)
+        self.assertEqual(seen, [True])
+        self.assertRegex(d, re.escape(os.path.join(os.path.realpath(self.work), "replay-stage-")) + "[0-9a-f]{8}$")
+        self.hr.remove_tree(d)
+        self.assertFalse(os.path.exists(d) or d in self.hr._TEMP)
+
+    def test_a_taken_name_is_not_noted(self):
+        os.mkdir(os.path.join(self.work, "replay-61616161"))
+        names = iter([b"aaaa", b"bbbb"])
+        with mock.patch.object(self.hr.os, "urandom", lambda n: next(names)):
+            d = self.hr.temp_dir("replay-", self.work)
+        self.assertEqual(os.path.basename(d), "replay-62626262")
+        self.assertEqual({os.path.basename(x) for x in self.hr._TEMP if x.startswith(os.path.realpath(self.work))}, {"replay-62626262"})
+        self.hr.remove_tree(d)
+
+    def test_every_temp_folder_is_made_there(self):
+        with open(os.path.join(HERE, "..", "helper-replay"), encoding="utf-8") as f:
+            code = [ln for ln in f if "mkdtemp(" in ln]
+        self.assertEqual(code, [])
+
+
 class RunnerClash(Base):
     def test_the_gate_failure_is_a_runner_pid_clash(self):
         # the comparison itself: the restored pre-state row keeps pid 51760 on both sides; on

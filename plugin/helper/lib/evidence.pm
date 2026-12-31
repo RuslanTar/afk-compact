@@ -154,7 +154,7 @@ sub copy {
 
 # agent_output(path of a tasks/<id>.output) -> the agent-output detector that fires (a, b, c) or undef:
 # (a) its real path is a transcript or session JSONL (the never-copy gate, PRIV-02); (b) this
-# session's sidecar or job record lists task <id> with a type other than shell or monitor;
+# session's sidecar lists task <id> with a type other than shell or monitor;
 # (c) its first non-empty line parses as a transcript row (a JSON object with type and
 # sessionId or parentUuid). Read in memory only.
 our %SHELL_TYPES = map { $_ => 1 } qw(shell monitor);
@@ -170,7 +170,6 @@ sub agent_output {
         my $slot = eval { sidecar::newest($sd) };
         my ($t) = grep { ref $_ eq 'HASH' && ($_->{id} // '') eq $id } @{ ref $slot eq 'HASH' && ref $slot->{tasks} eq 'ARRAY' ? $slot->{tasks} : [] };
         my $type = $t ? $t->{type} : undef;
-        if (!defined $type) { my $j = eval { jobrec::record_of($sd, $id) }; $type = $j->{type} if ref $j eq 'HASH' }
         return 'b' if defined $type && !$SHELL_TYPES{$type};
     }
     my ($l, $cut) = _first_line($src, $FIRST_LINE_MAX);

@@ -173,7 +173,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-2 git push origin feat/x → branch feat/x @ 1a2b3c4; U-14 replace the LAB-62 Jira description with JIRA-DESCRIPTION-v2.md → LAB-62 description @ the 2026-10-23 v1 version$",
-     "^Approvals \\(context only, re-ask\\): U-12 \\(written as context\\)$"
+     "^Approvals \\(context only, re-ask\\): U-12 \\(written as context\\)\\. Ask the user before acting on it"
     ]
    }
   },
@@ -388,7 +388,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY approval-quote line 10: U-5 goes to Open questions as Q-1, a re-ask; a quote under 4 words counts only as the user's whole message, or one line of a numbered reply, answering your message that names its target$",
+     "^ADVISORY approval-quote line 10: U-5 goes to Open questions as Q-1, a re-ask; a quote under 4 words counts only as the user's whole message, or one line of a numbered reply, answering your message that names its target; the name may be missing for an ordinary action, never for a gate, a force, a delete or a rewrite$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [

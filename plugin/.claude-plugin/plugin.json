@@ -1,6 +1,6 @@
 {
   "name": "afk-compact",
-  "version": "0.1.26",
+  "version": "0.1.27",
   "description": "Compaction that writes a handoff, for long unattended Claude Code sessions: it keeps a read-only copy of every summary, checks it, resumes the work, and on large context windows compacts at a clean turn end.",
   "author": { "name": "Ruslan Taranenko" },
   "homepage": "https://github.com/RuslanTar/afk-compact",
@@ -295,8 +295,8 @@
     },
     "protected_branches": {
       "type": "string",
-      "title": "Extra protected branches [default: empty = the built-in list only]",
-      "description": "Branch names or wildcard patterns, separated by ';', that count as protected on top of the built-in list (the remote's default branch, main, master, develop, staging, release and hotfix branches and similar): a push to one, or a merge into one, always asks you again, whatever you approved before. Empty (the default) means the built-in list only; add your own deployment branches, for example qa-env;uat/*, and note that entries can only add, never unprotect a built-in branch (only your settings file counts for this option, flags and environment variables are ignored).",
+      "title": "Branches that always ask again [default: empty = none by name alone]",
+      "description": "Branch names or wildcard patterns, separated by ';': a push to one, or a merge into one, always asks you again after a compaction or a resume, whatever you approved before. Empty (the default) means that no branch asks again only because of its name: your approval of an ordinary push or merge stays valid, for main too, while anything else on a branch of the built-in list asks again. Add main or your deployment branches to be asked each time, for example main;qa-env;uat/*. The built-in list (the remote's default branch, main, master, develop, staging, release and hotfix branches and similar) also counts for a command that comes without your approval, and entries only add to it (only your settings file counts for this option, flags and environment variables are ignored).",
       "default": ""
     },
     "prune_protected_roots": {

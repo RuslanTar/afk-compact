@@ -15,4 +15,4 @@
 - **Held:** the refusal names `holder=` and `kind=`. Compare the holder with the handoff's `session_id`: the same means the old window may be open and would lose its questions; else name the holder. Ask; never retry on your own. On a yes, run it once without `--if-free`.
 - `no-lane`: the id names no saved line; report it and adopt nothing. Other refusals: quote them; the questions stay saved.
 - Never answer, close or re-ask queued questions. List extra lanes, never adopt them.
-- R8 report: add `Queue: <lane and open count | held by … | none>` after Evidence; queued questions show only as that count.
+- R8 report: add `Queue: <lane and open count | held by …>` after Evidence, if any; queued questions show only as that count.

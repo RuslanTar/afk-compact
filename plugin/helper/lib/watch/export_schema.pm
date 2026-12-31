@@ -438,7 +438,7 @@ our %SCHEMA = (
     # 0.1.16: unread, approval lines of a summary that did not parse; denied, checked approvals
     # whose action a call of the session was refused for; denied_unread, sessions on the line
     # whose transcript could not be read (a count only)
-    approvals_carry => { source => [enum => qw(handoff summary)], checked => 'int', gate => 'int', unchecked => 'int', unverified => 'int', context => 'int', unread => 'int', denied => 'int', denied_unread => 'int', classes => [list => 'word'],
+    approvals_carry => { source => [enum => qw(handoff summary)], checked => 'int', gate => 'int', unchecked => 'int', unverified => 'int', context => 'int', unread => 'int', denied => 'int', denied_unread => 'int', push_to => 'drop', words => 'int', classes => [list => 'word'],
                          origins => [counts => [enum => qw(human composer bridge sdk none dialog unknown)]] },
     mod_outcome => { nonce => 'nonce', nudged => 'bool', continued => 'bool', halt => 'word', resume => 'word' },
     order_anomaly => { id6 => 'id6', nonce => 'nonce', uuid => 'hash', kind => 'word' },

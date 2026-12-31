@@ -693,7 +693,7 @@
           "verbs": ["SessionStart"],
           "required": false,
           "note": "`hook SessionStart --page N`: page N of the rulings pages, as one hookSpecificOutput line, and nothing else runs (no preamble, no keyset check, no on_SessionStart); the line takes N only as one digit 1-9 followed by nothing (`\\A[1-9]\\z`), and any other value, a --page given to another event, or a --page with no value leaves the event's own run (hook takes no other flag and never refuses: rule hook-quiet)",
-          "src": "plugin/helper/cmd/hook.pl:625"
+          "src": "plugin/helper/cmd/hook.pl:626"
         }
       ],
       "stdin": {
@@ -720,7 +720,7 @@
           "verbs": ["SessionStart"],
           "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
           "note": "one line, only for source compact when this hook claimed the resume block; else nothing",
-          "src": "plugin/helper/cmd/hook.pl:582",
+          "src": "plugin/helper/cmd/hook.pl:583",
           "anchor": "hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart'",
           "vectors": [
             {
@@ -728,10 +728,10 @@
               "stdin": "{\"session_id\":\"abc12345\",\"hook_event_name\":\"SessionStart\",\"source\":\"compact\",\"cwd\":\"<cwd>\"}",
               "exit": 0,
               "json_has": {"hookSpecificOutput.hookEventName": "SessionStart"},
-              "note": "no dispatch in the last 600 s: the hook draws a nonce, claims the resume block and prints it (hook.pl:563, :575)",
+              "note": "no dispatch in the last 600 s: the hook draws a nonce, claims the resume block and prints it (hook.pl:564, :576)",
               "cites": [
-                {"at": "plugin/helper/cmd/hook.pl:563", "has": ["$nonce = nonce::draw($sid);"]},
-                {"at": "plugin/helper/cmd/hook.pl:575", "has": ["my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart',"]}
+                {"at": "plugin/helper/cmd/hook.pl:564", "has": ["$nonce = nonce::draw($sid);"]},
+                {"at": "plugin/helper/cmd/hook.pl:576", "has": ["my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart',"]}
               ]
             }
           ]
@@ -742,7 +742,7 @@
           "verbs": ["SessionStart"],
           "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
           "note": "`hook SessionStart --page N`: page N of the rulings pages as one line, printed as UTF-8; nothing when the rulings pages are off, there is no page N, the payload is a subagent's, or a startup or /clear has neither a proven lineage nor a transcript that already holds rows. A render that missed its deadline or died prints the fixed line of the next reply",
-          "src": "plugin/helper/cmd/hook.pl:963",
+          "src": "plugin/helper/cmd/hook.pl:964",
           "anchor": "return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart', additionalContext => $text))) . \"\\n\";",
           "sites": ["plugin/helper/cmd/hook.pl:164"]
         },
@@ -752,7 +752,7 @@
           "verbs": ["SessionStart"],
           "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
           "note": "`hook SessionStart --page N` whose render missed the rulings deadline (2 s from the hook's start; 0.1.23, before it nothing was printed): one fixed line in the page's place, with no ruling's text (rulingspages::late_line: the page was not built in time, the counts read before the deadline, per source, what could not be read said to be unknown, and the `rulings pages --page N` command that prints it). The page is owed to the next prompt: page 1 as a pending render, page 2 or 3 as a rulings/late-<n>.json mark",
-          "src": "plugin/helper/cmd/hook.pl:936",
+          "src": "plugin/helper/cmd/hook.pl:937",
           "anchor": "return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart',",
           "sites": ["plugin/helper/cmd/hook.pl:164"],
           "vectors": [
@@ -787,7 +787,7 @@
             "hookSpecificOutput.additionalContext": "string"
           },
           "note": "`hook UserPromptSubmit`: what is owed to this prompt, as one line printed as UTF-8: systemMessage, the watcher notices a Stop delivered while the user was away, shown once more; hookSpecificOutput, a rulings page and the summary check owed to the prompt. A page is owed when it lies past the start pages, its start page missed the deadline, a Stop did not find it on the transcript's live branch, a fresh render is due (the summary changed the rows after the start page, or that page had the caveat header), or a finished compaction's start page 1 never ran with the setting on (its start-owed mark). A render that misses the deadline here or dies (0.1.23) leaves the page owed and puts rulingspages::late_line's fixed line in its place, once per owed page (again unless a read of at most 200 ms, LINE_CHECK_MS, proves that line's own row still on the live branch; a start page's line stands as it is). Nothing when nothing is owed (five file tests), the rulings pages are off, or the payload is a subagent's",
-          "src": "plugin/helper/cmd/hook.pl:1015",
+          "src": "plugin/helper/cmd/hook.pl:1016",
           "anchor": "return jsonc::encode(jsonc::obj((length $again ? (systemMessage => $again) : ()),",
           "sites": ["plugin/helper/cmd/hook.pl:164"],
           "vectors": [
@@ -838,7 +838,7 @@
             "UserPromptSubmit"
           ],
           "note": "every other event and path prints nothing (`hook Stop` with no A-30 or A-31 notice to show, `hook UserPromptSubmit` when nothing is owed to the prompt, `hook SessionStart --page N` with no page N); an internal error writes one watch_error row and prints nothing, except one inside a rulings page's render, which prints that page's fixed late line",
-          "src": "plugin/helper/cmd/hook.pl:497",
+          "src": "plugin/helper/cmd/hook.pl:498",
           "anchor": "return ('', {});"
         }
       ],
@@ -4023,11 +4023,11 @@
             "ownership.repin.result": {"values": ["ok", "refused"], "values_src": ["plugin/helper/lib/skills/begin.pm:96", "plugin/helper/lib/skills/begin.pm:98"]},
             "ownership.pin_lock": {
               "values": ["free", "held", "stale"],
-              "values_src": ["plugin/helper/lib/lock.pm:139", "plugin/helper/lib/lock.pm:140", "plugin/helper/lib/lock.pm:141"]
+              "values_src": ["plugin/helper/lib/lock.pm:142", "plugin/helper/lib/lock.pm:143", "plugin/helper/lib/lock.pm:144"]
             },
             "queue.mode": {
               "values": ["off", "on", "degraded"],
-              "values_src": ["plugin/helper/lib/skills/core.pm:383", "plugin/helper/lib/skills/core.pm:384", "plugin/helper/lib/skills/core.pm:385"]
+              "values_src": ["plugin/helper/lib/skills/core.pm:387", "plugin/helper/lib/skills/core.pm:388", "plugin/helper/lib/skills/core.pm:389"]
             },
             "in_progress[]": {
               "values": ["merge", "rebase", "cherry-pick", "revert"],

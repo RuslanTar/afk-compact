@@ -14,44 +14,44 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 path joins with /: 908
+#   S1 path joins with /: 918
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '[\x22\x27][^\x22\x27]*%-?\d*[sd]/[^\x22\x27]*[\x22\x27]|[\x22\x27][^\x22\x27]*/%-?\d*[sd][^\x22\x27]*[\x22\x27]|\x22[^\x22]*[$@][^\x22]*/[^\x22]*\x22|\x22[^\x22]*/[^\x22]*[$@][^\x22]*\x22|\.\s*[\x22\x27]/|[\x22\x27]/[\x22\x27]\s*\.|\bjoin\s*\(?\s*[\x22\x27]/[\x22\x27]|\bqq\s*\{[^{}]*[$@][^{}]*/[^{}]*\}|\bqq\s*\{[^{}]*/[^{}]*[$@][^{}]*\}|\bqq\s*\([^()]*[$@][^()]*/[^()]*\)|\bqq\s*\([^()]*/[^()]*[$@][^()]*\)|\bqq\s*\[[^\[\]]*[$@][^\[\]]*/[^\[\]]*\]|\bqq\s*\[[^\[\]]*/[^\[\]]*[$@][^\[\]]*\]|\bqq\s*<[^<>]*[$@][^<>]*/[^<>]*>|\bqq\s*<[^<>]*/[^<>]*[$@][^<>]*>|\bqq\s*\|[^|]*[$@][^|]*/[^|]*\||\bqq\s*\|[^|]*/[^|]*[$@][^|]*\||\bqq\s*![^!]*[$@][^!]*/[^!]*!|\bqq\s*![^!]*/[^!]*[$@][^!]*!|\bsprintf\s*\(\s*[\x22\x27][^\x22\x27]*%s/|\bcat(?:file|dir)\b|File::Spec|\bchr\s*\(\s*(?:47|0x2[fF]|057)\s*\)|\bsprintf\s*\([^;]*,\s*[\x22\x27]/[\x22\x27]' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 908
+# Rows: 918
 site	sub	in	form	user_data	decision	code
-plugin/helper/cmd/hook.pl:296	_open_mod	string,code	interp,concat	-		my $dir = "$w/" . rc::sid() . '/events';
-plugin/helper/cmd/hook.pl:298	_open_mod	string	interp	-		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
-plugin/helper/cmd/hook.pl:420	_owed_done	string	interp	-		open(my $fh, '+<', "$d/rulings/start-owed") or return;
-plugin/helper/cmd/hook.pl:471	on_SessionStart	string	interp	-		util::write_atomic("$d/classic-alive.json",
-plugin/helper/cmd/hook.pl:482	on_SessionStart	string	interp	-		my $last = util::read_file("$pd/last-version");
-plugin/helper/cmd/hook.pl:485	on_SessionStart	string	interp	-		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
-plugin/helper/cmd/hook.pl:489	on_SessionStart	string	interp	-		mod_loaded => jsonc::bool(defined $d && -e "$d/mod-alive.json"),
-plugin/helper/cmd/hook.pl:531	own_data_dir	string	interp	-		return "$p/$own";
-plugin/helper/cmd/hook.pl:547	session_compact	string	interp	-		my @cand = reverse grep { !-e "$d/ss-seen/$_->{nonce}" } @recent;
-plugin/helper/cmd/hook.pl:552	session_compact	string	interp	-		next unless util::write_excl("$d/ss-seen/$c->{nonce}", '', 0600);
-plugin/helper/cmd/hook.pl:592	_native_start	string	interp	-		my %seen = map { ($_->{nonce} => 1) } grep { -e "$d/ss-seen/$_->{nonce}" || (defined $_->{agent_id} && $_->{_epoch} < util::now() - 600) } @$all;
-plugin/helper/cmd/hook.pl:598	_native_start	string	interp	-		return {} if $rec && !util::write_excl("$d/ss-seen/$nonce", '', 0600);
-plugin/helper/cmd/hook.pl:656	_rulings_mark	string	interp	-		util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
-plugin/helper/cmd/hook.pl:660	_rulings_mark	string	interp	-		util::write_atomic("$d/rulings/start-owed", "$at\n", 0600);
-plugin/helper/cmd/hook.pl:665	_rulings_mark	string	interp	-		util::write_atomic("$d/rulings/unfiled.json", jsonc::encode_bytes(jsonc::obj(v => 1, sid => rc::sid(), stale => jsonc::true(), read => jsonc::false(),
-plugin/helper/cmd/hook.pl:669	_rulings_mark	string	interp	-		my $w = util::read_file("$d/rulings/window", 64) // '';
-plugin/helper/cmd/hook.pl:670	_rulings_mark	string	interp	-		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
-plugin/helper/cmd/hook.pl:923	session_page	string	interp	-		my $owed = $n == 1 && defined $sd ? "$sd/rulings/start-owed" : undef;
-plugin/helper/cmd/hook.pl:986	prompt_page	string	interp	-		my $has_s = -e "$d/rulings/pages.json";
-plugin/helper/cmd/hook.pl:987	prompt_page	string	interp	-		my $has_p = -e "$d/rulings/pending.json";
-plugin/helper/cmd/hook.pl:988	prompt_page	string	interp	-		my $has_c = -e "$d/rulings/check-owed";
-plugin/helper/cmd/hook.pl:989	prompt_page	string	interp	-		my $has_a = -e "$d/rulings/notice-again";
-plugin/helper/cmd/hook.pl:991	prompt_page	string	interp	-		my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
-plugin/helper/cmd/hook.pl:1001	prompt_page	string	interp	-		$has_p = -e "$d/rulings/pending.json";
-plugin/helper/cmd/hook.pl:1002	prompt_page	string	interp	-		unlink "$d/rulings/start-owed" if $has_p;
-plugin/helper/cmd/hook.pl:1024	_prompt_check	code	concat	-		my $flag = rc::sid_dir() . '/rulings/check-owed';
-plugin/helper/cmd/hook.pl:1387	on_Stop	string	interp	-		eval { util::write_atomic("$d/last-stop", util::iso_ms(util::now()) . "\n", 0600) };
-plugin/helper/cmd/hook.pl:1411	on_Stop	string	interp	-		if (!_sub_payload($p) && -e "$d/rulings/pages.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
-plugin/helper/cmd/hook.pl:1415	on_Stop	string	interp	-		if (!_sub_payload($p) && -e "$d/rulings/health.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
-plugin/helper/cmd/hook.pl:1441	_warm_gsd	string	interp	-		my $cache = "$d/$gsd::CACHE";
-plugin/helper/cmd/hook.pl:1553	_turn_kind	string	interp	-		my $ls = util::read_file("$d/last-stop");
-plugin/helper/cmd/hook.pl:1570	_turn_kind	string	interp	-		my $rolls = rollup::stream_rows("$d/compactions.jsonl", tail => 256 * 1024);
-plugin/helper/cmd/hook.pl:1592	_pending_post	string	interp	-		for my $f (util::list_dir("$d/pending")) {
-plugin/helper/cmd/hook.pl:1594	_pending_post	string	interp	-		my $raw = util::read_file("$d/pending/$f") // next;
+plugin/helper/cmd/hook.pl:297	_open_mod	string,code	interp,concat	-		my $dir = "$w/" . rc::sid() . '/events';
+plugin/helper/cmd/hook.pl:299	_open_mod	string	interp	-		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
+plugin/helper/cmd/hook.pl:421	_owed_done	string	interp	-		open(my $fh, '+<', "$d/rulings/start-owed") or return;
+plugin/helper/cmd/hook.pl:472	on_SessionStart	string	interp	-		util::write_atomic("$d/classic-alive.json",
+plugin/helper/cmd/hook.pl:483	on_SessionStart	string	interp	-		my $last = util::read_file("$pd/last-version");
+plugin/helper/cmd/hook.pl:486	on_SessionStart	string	interp	-		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
+plugin/helper/cmd/hook.pl:490	on_SessionStart	string	interp	-		mod_loaded => jsonc::bool(defined $d && -e "$d/mod-alive.json"),
+plugin/helper/cmd/hook.pl:532	own_data_dir	string	interp	-		return "$p/$own";
+plugin/helper/cmd/hook.pl:548	session_compact	string	interp	-		my @cand = reverse grep { !-e "$d/ss-seen/$_->{nonce}" } @recent;
+plugin/helper/cmd/hook.pl:553	session_compact	string	interp	-		next unless util::write_excl("$d/ss-seen/$c->{nonce}", '', 0600);
+plugin/helper/cmd/hook.pl:593	_native_start	string	interp	-		my %seen = map { ($_->{nonce} => 1) } grep { -e "$d/ss-seen/$_->{nonce}" || (defined $_->{agent_id} && $_->{_epoch} < util::now() - 600) } @$all;
+plugin/helper/cmd/hook.pl:599	_native_start	string	interp	-		return {} if $rec && !util::write_excl("$d/ss-seen/$nonce", '', 0600);
+plugin/helper/cmd/hook.pl:657	_rulings_mark	string	interp	-		util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
+plugin/helper/cmd/hook.pl:661	_rulings_mark	string	interp	-		util::write_atomic("$d/rulings/start-owed", "$at\n", 0600);
+plugin/helper/cmd/hook.pl:666	_rulings_mark	string	interp	-		util::write_atomic("$d/rulings/unfiled.json", jsonc::encode_bytes(jsonc::obj(v => 1, sid => rc::sid(), stale => jsonc::true(), read => jsonc::false(),
+plugin/helper/cmd/hook.pl:670	_rulings_mark	string	interp	-		my $w = util::read_file("$d/rulings/window", 64) // '';
+plugin/helper/cmd/hook.pl:671	_rulings_mark	string	interp	-		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
+plugin/helper/cmd/hook.pl:924	session_page	string	interp	-		my $owed = $n == 1 && defined $sd ? "$sd/rulings/start-owed" : undef;
+plugin/helper/cmd/hook.pl:987	prompt_page	string	interp	-		my $has_s = -e "$d/rulings/pages.json";
+plugin/helper/cmd/hook.pl:988	prompt_page	string	interp	-		my $has_p = -e "$d/rulings/pending.json";
+plugin/helper/cmd/hook.pl:989	prompt_page	string	interp	-		my $has_c = -e "$d/rulings/check-owed";
+plugin/helper/cmd/hook.pl:990	prompt_page	string	interp	-		my $has_a = -e "$d/rulings/notice-again";
+plugin/helper/cmd/hook.pl:992	prompt_page	string	interp	-		my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
+plugin/helper/cmd/hook.pl:1002	prompt_page	string	interp	-		$has_p = -e "$d/rulings/pending.json";
+plugin/helper/cmd/hook.pl:1003	prompt_page	string	interp	-		unlink "$d/rulings/start-owed" if $has_p;
+plugin/helper/cmd/hook.pl:1025	_prompt_check	code	concat	-		my $flag = rc::sid_dir() . '/rulings/check-owed';
+plugin/helper/cmd/hook.pl:1388	on_Stop	string	interp	-		eval { util::write_atomic("$d/last-stop", util::iso_ms(util::now()) . "\n", 0600) };
+plugin/helper/cmd/hook.pl:1412	on_Stop	string	interp	-		if (!_sub_payload($p) && -e "$d/rulings/pages.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+plugin/helper/cmd/hook.pl:1416	on_Stop	string	interp	-		if (!_sub_payload($p) && -e "$d/rulings/health.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+plugin/helper/cmd/hook.pl:1442	_warm_gsd	string	interp	-		my $cache = "$d/$gsd::CACHE";
+plugin/helper/cmd/hook.pl:1554	_turn_kind	string	interp	-		my $ls = util::read_file("$d/last-stop");
+plugin/helper/cmd/hook.pl:1571	_turn_kind	string	interp	-		my $rolls = rollup::stream_rows("$d/compactions.jsonl", tail => 256 * 1024);
+plugin/helper/cmd/hook.pl:1593	_pending_post	string	interp	-		for my $f (util::list_dir("$d/pending")) {
+plugin/helper/cmd/hook.pl:1595	_pending_post	string	interp	-		my $raw = util::read_file("$d/pending/$f") // next;
 plugin/helper/cmd/log.pl:58	_restamp	regex	interp	-		$bytes =~ s/("ts"\s*:\s*")\Q$ts\E"/$1$new"/;
 plugin/helper/cmd/migrate.pl:56	_live_sessions	string	interp	-		@{ sessions::live_in("$old/.sessions/by-pid") } };
 plugin/helper/cmd/migrate.pl:69	_walk	string	interp	-		my $dir = $rel eq '' ? $old : "$old/$rel";
@@ -177,9 +177,12 @@ plugin/helper/lib/evidence.pm:112	copy	string	interp	-		my $txt = "origin: $src\
 plugin/helper/lib/evidence.pm:120	copy	string	interp	-		$txt .= "--- head/tail (redacted) ---\n$ex";
 plugin/helper/lib/evidence.pm:144	copy	string	interp	-		util::append($index, join("\t", $sha // '-', $dst, $src, $row{bytes}, util::iso(util::now())) . "\n") if defined $index && defined $sha;
 plugin/helper/lib/evidence.pm:150	copy	string	interp	-		util::append($index, join("\t", $sha // '-', $dst, $src, $row{bytes}, util::iso(util::now())) . "\n") if defined $index && defined $sha;
-plugin/helper/lib/evidence.pm:217	du	string	interp	-		my $p = "$d/$e";
+plugin/helper/lib/evidence.pm:216	du	string	interp	-		my $p = "$d/$e";
 plugin/helper/lib/git.pm:149	measure	string	interp	-		$op = 'merge' if -e "$d/MERGE_HEAD";
 plugin/helper/lib/git.pm:150	measure	string	interp	-		$op = 'rebase' if -d "$d/rebase-merge" || -d "$d/rebase-apply";
+plugin/helper/lib/git.pm:178	words	regex	interp	-		elsif ($s =~ /\G"((?:[^"\\]|\\.)*)"/gcs) { $cur .= $1 =~ s/\\(["\\\$`])/$1/gr }
+plugin/helper/lib/git.pm:237	plain_pushes	code	concat	-		push @to, map { ($p->{remote} // 'origin') . "/$_" } @{ $p->{to} };
+plugin/helper/lib/git.pm:254	risky	regex	interp	-		my @c = map { s/\A[`"'(\$]+//r =~ s/[`"',.;)]+\z//r } @$w;
 plugin/helper/lib/gsd.pm:228	transcript_path	code	concat	-		my $cfg = (defined $ENV{CLAUDE_CONFIG_DIR} && $ENV{CLAUDE_CONFIG_DIR} ne '') ? $ENV{CLAUDE_CONFIG_DIR} : util::home() . '/.claude';
 plugin/helper/lib/gsd.pm:234	transcript_path	string	interp	$slug		my $p = "$cfg/projects/$slug/$sid.jsonl";
 plugin/helper/lib/gsd.pm:238	transcript_path	string	interp	-		my @hit = grep { -f "$cfg/projects/$_/$sid.jsonl" } util::list_dir("$cfg/projects");
@@ -213,13 +216,13 @@ plugin/helper/lib/identity.pm:197	_read_start	code	concat	-		if (($os eq 'linux'
 plugin/helper/lib/identity.pm:232	start_time_own	code	concat	-		return undef unless defined $pid && $pid =~ /^\d+$/ && -e (_proc() . "/$pid");
 plugin/helper/lib/identity.pm:273	start_epochs	code	concat	-		my $proc = ($os eq 'linux' || $cyg) && -r (_proc() . '/self/stat');
 plugin/helper/lib/identity.pm:277	start_epochs	code	concat	-		if ($proc && -r (_proc() . "/$p/stat")) {
-plugin/helper/lib/identity.pm:293	start_epochs	code	concat	-		} elsif ($cyg && !-e (_proc() . "/$p")) {
-plugin/helper/lib/identity.pm:306	start_epochs	code	concat	-		} elsif ($proc && !-e (_proc() . "/$p")) {
-plugin/helper/lib/identity.pm:380	_parent_and_comm	code	concat	-		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
-plugin/helper/lib/identity.pm:382	_parent_and_comm	string	interp	-		my $exe = readlink("/proc/$pid/exe");
-plugin/helper/lib/identity.pm:397	_exe	string	interp	-		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
-plugin/helper/lib/identity.pm:512	claude_pid	string	interp	-		my $raw = defined $d ? util::read_file("$d/classic-alive.json", 4096) : undef;
-plugin/helper/lib/identity.pm:581	alive_own	code	concat	-		my (undef, $now) = -e (_proc() . "/$pid") ? _read_start($pid) : ();
+plugin/helper/lib/identity.pm:292	start_epochs	code	concat	-		} elsif ($cyg && !-e (_proc() . "/$p")) {
+plugin/helper/lib/identity.pm:303	start_epochs	code	concat	-		} elsif ($proc && !-e (_proc() . "/$p")) {
+plugin/helper/lib/identity.pm:390	_parent_and_comm	code	concat	-		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {
+plugin/helper/lib/identity.pm:392	_parent_and_comm	string	interp	-		my $exe = readlink("/proc/$pid/exe");
+plugin/helper/lib/identity.pm:407	_exe	string	interp	-		return scalar readlink("/proc/$pid/exe") if $^O eq 'linux';
+plugin/helper/lib/identity.pm:522	claude_pid	string	interp	-		my $raw = defined $d ? util::read_file("$d/classic-alive.json", 4096) : undef;
+plugin/helper/lib/identity.pm:591	alive_own	code	concat	-		my (undef, $now) = -e (_proc() . "/$pid") ? _read_start($pid) : ();
 plugin/helper/lib/jobrec.pm:51	jobs_path	string	interp	-		sub jobs_path    { my ($sid_dir) = @_; return "$sid_dir/jobs.jsonl" }
 plugin/helper/lib/jobrec.pm:52	pending_path	string	interp	-		sub pending_path { my ($sid_dir) = @_; return "$sid_dir/jobs-pending.jsonl" }
 plugin/helper/lib/jobrec.pm:62	owner	string	interp	-		my %ended = map { /^(\d+-\d+)\.ended-([^.]+)\.json$/ ? ("$1/$2" => 1) : () } util::list_dir($dir);
@@ -501,24 +504,31 @@ plugin/helper/lib/settings_write.pm:473	consent_lines	string	interp	-		my @l = (
 plugin/helper/lib/settings_write.pm:478	consent_lines	string	interp	-		push @l, "  $key: or type: ! printf '%s' " . _sq($json) . ' | claude plugin configure ' . _sq($pk // "$brand\@<marketplace>") . ' --values-stdin';
 plugin/helper/lib/settings_write.pm:497	plan	code	concat	-		my $file = settings::config_dir() . '/settings.json';
 plugin/helper/lib/settings_write.pm:615	backup_path	code	concat	-		return settings::config_dir() . '/settings.json.' . ctx::brand() . "-$stamp" . ($n > 1 ? "-$n" : '') . '.bak';
-plugin/helper/lib/sidecar.pm:54	write	string	interp	-		my $dir = "$sid_dir/bg";
-plugin/helper/lib/sidecar.pm:57	write	string	interp	-		sysopen($fh, "$dir/slot.lock", O_RDWR | O_CREAT, 0600) or die "slot lock: $!\n";
-plugin/helper/lib/sidecar.pm:69	write	string	interp	-		util::write_atomic("$dir/slot-$k.json", jsonc::encode_bytes($slot) . "\n", 0600);
-plugin/helper/lib/sidecar.pm:88	note_scratchpad	string	interp	-		util::write_atomic("$sid_dir/scratchpad.json",
-plugin/helper/lib/sidecar.pm:96	scratchpad	string	interp	-		my $raw = defined $sid_dir ? util::read_file("$sid_dir/scratchpad.json") : undef;
-plugin/helper/lib/sidecar.pm:105	newest	string	interp	-		for my $f (util::list_dir("$sid_dir/bg")) {
-plugin/helper/lib/sidecar.pm:107	newest	string	interp	-		my $raw = util::read_file("$sid_dir/bg/$f") // next;
-plugin/helper/lib/skills/approvals.pm:773	_branch_word	string	interp	-		return 0 if defined $cwd && -e "$cwd/$w";
-plugin/helper/lib/skills/approvals.pm:919	_default_branches	string	interp	-		my $x = eval { skills::gitfacts::line(skills::gitfacts::git($cwd, 'symbolic-ref', '--short', '-q', "refs/remotes/$r/HEAD")) };
-plugin/helper/lib/skills/approvals.pm:1477	hash_path	string	interp	-		return "$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json";
-plugin/helper/lib/skills/approvals.pm:1496	_found	string	interp	-		my $p = "$r/.sessions/$rel";
-plugin/helper/lib/skills/approvals.pm:1499	_found	string	interp	-		return "$ctx->{root}/.sessions/$rel";
-plugin/helper/lib/skills/approvals.pm:1606	transcript_path	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
-plugin/helper/lib/skills/approvals.pm:1611	transcript_path	string	interp	$slug		my $p = "$cfg/projects/$slug/$sid.jsonl";
-plugin/helper/lib/skills/approvals.pm:1671	claim_path	string	interp	-		sub claim_path { my ($ctx, $s) = @_; return "$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json" }
-plugin/helper/lib/skills/approvals.pm:1678	claim_found	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
-plugin/helper/lib/skills/approvals.pm:1688	successor_claim	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
-plugin/helper/lib/skills/approvals.pm:1743	_in_store	string	interp	-		return 1 if index($p, "$r/") == 0;
+plugin/helper/lib/sidecar.pm:57	write	string	interp	-		my $dir = "$sid_dir/bg";
+plugin/helper/lib/sidecar.pm:60	write	string	interp	-		sysopen($fh, "$dir/slot.lock", O_RDWR | O_CREAT, 0600) or die "slot lock: $!\n";
+plugin/helper/lib/sidecar.pm:72	write	string	interp	-		util::write_atomic("$dir/slot-$k.json", jsonc::encode_bytes($slot) . "\n", 0600);
+plugin/helper/lib/sidecar.pm:91	note_scratchpad	string	interp	-		util::write_atomic("$sid_dir/scratchpad.json",
+plugin/helper/lib/sidecar.pm:99	scratchpad	string	interp	-		my $raw = defined $sid_dir ? util::read_file("$sid_dir/scratchpad.json") : undef;
+plugin/helper/lib/sidecar.pm:108	newest	string	interp	-		for my $f (util::list_dir("$sid_dir/bg")) {
+plugin/helper/lib/sidecar.pm:110	newest	string	interp	-		my $raw = util::read_file("$sid_dir/bg/$f") // next;
+plugin/helper/lib/skills/approvals.pm:731	classes	string	interp	-		$to = [ map { "$o->{remote}/$_" } grep { $is->($_) } @{ $o->{to} } ] if $o && $o->{push};
+plugin/helper/lib/skills/approvals.pm:1069	_branch_word	string	interp	-		return 0 if defined $cwd && -e "$cwd/$w";
+plugin/helper/lib/skills/approvals.pm:1215	_default_branches	string	interp	-		my $x = eval { skills::gitfacts::line(skills::gitfacts::git($cwd, 'symbolic-ref', '--short', '-q', "refs/remotes/$r/HEAD")) };
+plugin/helper/lib/skills/approvals.pm:2485	_split_notes	regex	interp	-		sub _split_notes { my ($l) = @_; return (notes => [ map { $_->[0] =~ s/\A"([^"]*)"\z/$1/r } grep { !$_->[1] } @$l ], adds => [ map { $_->[0] =~ s/\A"([^"]*)"\z/$1/r } grep { $_->[1] } @$l ]) }
+plugin/helper/lib/skills/approvals.pm:2562	_line_of	string	interp	-		my $names = join '|', map { quotemeta } sort { length $b <=> length $a } keys %b, (map { ("$_/$to", $_) } keys %rem), map { ("MR !$_", "PR !$_", "!$_", "#$_") } keys %i;
+plugin/helper/lib/skills/approvals.pm:2567	_line_of	string	interp	-		my $first = join '|', map { quotemeta } $do eq 'push' ? ($to, map { "$_/$to" } keys %rem) : (@{ $r->{src} }, map { ("MR !$_", "PR !$_", "!$_") } keys %i);
+plugin/helper/lib/skills/approvals.pm:2607	_line_of	string	interp	-		my $tgt = $f->{targets} =~ s{(\([^()]*$SHAS (?:$SINCE)), before ([^(),;]+)\)}{ (_part("after $2", $conds) // 1) == 0 ? "$1)" : "$1, before $2)" }ger;
+plugin/helper/lib/skills/approvals.pm:2648	_fields	regex	interp	-		$t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?(?:$intro)?"([^\n]*?\?)"(?=[ )\x{b7}\x{2014},.;:]|\z)\)?/ my ($all, $q) = ($&, $1); $q !~ m{"} || index($said, ' ' . _same_words($q)) >= 0 ? (push(@asked, $q), ' ')[1] : $all /ge;
+plugin/helper/lib/skills/approvals.pm:2789	_outside	string	interp	-		my $same = _only($o->{acts}{merge} ? 'merge' : 'push', join '|', map { quotemeta } sort { length $b <=> length $a } @b, $o->{remote}, (map { "$o->{remote}/$_" } @b), map { ("MR !$_", "PR !$_", "!$_", "#$_") } @{ $o->{ids} });
+plugin/helper/lib/skills/approvals.pm:3225	hash_path	string	interp	-		return "$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json";
+plugin/helper/lib/skills/approvals.pm:3244	_found	string	interp	-		my $p = "$r/.sessions/$rel";
+plugin/helper/lib/skills/approvals.pm:3247	_found	string	interp	-		return "$ctx->{root}/.sessions/$rel";
+plugin/helper/lib/skills/approvals.pm:3364	transcript_path	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
+plugin/helper/lib/skills/approvals.pm:3369	transcript_path	string	interp	$slug		my $p = "$cfg/projects/$slug/$sid.jsonl";
+plugin/helper/lib/skills/approvals.pm:3429	claim_path	string	interp	-		sub claim_path { my ($ctx, $s) = @_; return "$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json" }
+plugin/helper/lib/skills/approvals.pm:3436	claim_found	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
+plugin/helper/lib/skills/approvals.pm:3446	successor_claim	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
+plugin/helper/lib/skills/approvals.pm:3501	_in_store	string	interp	-		return 1 if index($p, "$r/") == 0;
 plugin/helper/lib/skills/begin.pm:92	run	string	interp	$topic		my $want = "$ctx->{root}/$g->{repo}/$topic";
 plugin/helper/lib/skills/begin.pm:122	run	string	interp	$bucket		$stage = "$bucket/.staging/$id->{sid8}-$nonce";
 plugin/helper/lib/skills/begin.pm:127	run	string	interp	$bucket		skills::util::mkdir_p("$bucket/.staging");
@@ -534,10 +544,10 @@ plugin/helper/lib/skills/begin.pm:391	_bucket_holder	string	interp	$bucket,$pin-
 plugin/helper/lib/skills/begin.pm:451	_inflight	string	interp	-		my ($d, $path) = skills::core::sidecar_newest("$ctx->{watch}/$sid");
 plugin/helper/lib/skills/begin.pm:499	_tmp_candidates	string	interp	-		my $f = "$ctx->{watch}/$sid/paths.jsonl";
 plugin/helper/lib/skills/core.pm:129	log_event	string	interp	-		my $file = "$ctx->{watch}/$sid.classic.jsonl";
-plugin/helper/lib/skills/core.pm:489	sidecar_newest	string	interp	-		return () unless defined $sid_dir && -d "$sid_dir/bg";
-plugin/helper/lib/skills/core.pm:491	sidecar_newest	string	interp	-		for my $f (skills::util::list_dir("$sid_dir/bg")) {
-plugin/helper/lib/skills/core.pm:493	sidecar_newest	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$sid_dir/bg/$f", 262144)) };
-plugin/helper/lib/skills/core.pm:495	sidecar_newest	string	interp	-		($best, $path) = ($d, "$sid_dir/bg/$f") if !$best || ($d->{seq} // 0) > ($best->{seq} // 0);
+plugin/helper/lib/skills/core.pm:493	sidecar_newest	string	interp	-		return () unless defined $sid_dir && -d "$sid_dir/bg";
+plugin/helper/lib/skills/core.pm:495	sidecar_newest	string	interp	-		for my $f (skills::util::list_dir("$sid_dir/bg")) {
+plugin/helper/lib/skills/core.pm:497	sidecar_newest	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$sid_dir/bg/$f", 262144)) };
+plugin/helper/lib/skills/core.pm:499	sidecar_newest	string	interp	-		($best, $path) = ($d, "$sid_dir/bg/$f") if !$best || ($d->{seq} // 0) > ($best->{seq} // 0);
 plugin/helper/lib/skills/ctx.pm:17	plugin_root	string	interp	-		$ROOT = Cwd::abs_path("$here/../../..");
 plugin/helper/lib/skills/ctx.pm:24	manifest	code	concat	-		my $t = skills::util::read_file(plugin_root() . '/.claude-plugin/plugin.json');
 plugin/helper/lib/skills/ctx.pm:100	records_dir	string	interp	-		sub records_dir { my ($ctx) = @_; return "$ctx->{root}/.sessions/by-pid" }
@@ -736,13 +746,13 @@ plugin/helper/lib/sweep.pm:105	run	code	concat	-		my $index = rc::watch() . '/ev
 plugin/helper/lib/sweep.pm:136	run	string	interp	$a{bucket}		my $sum = evidence::du("$a{bucket}/evidence") + evidence::du("$a{bucket}/compact");
 plugin/helper/lib/sweep.pm:140	run	code	concat	$a{bucket}		my $rel = index($a{bucket}, rc::root() . '/') == 0 ? substr($a{bucket}, length(rc::root()) + 1) : util::abbrev($a{bucket});
 plugin/helper/lib/testgate.pm:43	marked	string	interp	-		my @l = defined $r ? lstat("$r/$MARK") : ();
-plugin/helper/lib/transcript.pm:1229	_denied_agent_files	string	interp	-		my $d = "$dir/$base/subagents";
-plugin/helper/lib/transcript.pm:1231	_denied_agent_files	string	interp	-		push @out, map { "$d/$_" } grep { /\Aagent-[A-Za-z0-9_-]+\.jsonl\z/ } util::list_dir($d);
-plugin/helper/lib/transcript.pm:1232	_denied_agent_files	string	interp	-		my $w = "$d/workflows";
-plugin/helper/lib/transcript.pm:1233	_denied_agent_files	string	interp	-		for my $run (grep { /\A[A-Za-z0-9_.-]+\z/ && !/\A\.\.?\z/ && -d "$w/$_" } util::list_dir($w)) {
-plugin/helper/lib/transcript.pm:1234	_denied_agent_files	string	interp	-		push @out, map { "$w/$run/$_" } grep { /\Aagent-[A-Za-z0-9_-]+\.jsonl\z/ } util::list_dir("$w/$run");
-plugin/helper/lib/transcript.pm:1322	subagent_files	string	interp	-		my $d = "$dir/$base/subagents";
-plugin/helper/lib/transcript.pm:1326	subagent_files	string	interp	-		push @out, { path => "$d/$f", agent_id => $1 };
+plugin/helper/lib/transcript.pm:1398	_denied_agent_files	string	interp	-		my $d = "$dir/$base/subagents";
+plugin/helper/lib/transcript.pm:1400	_denied_agent_files	string	interp	-		push @out, map { "$d/$_" } grep { /\Aagent-[A-Za-z0-9_-]+\.jsonl\z/ } util::list_dir($d);
+plugin/helper/lib/transcript.pm:1401	_denied_agent_files	string	interp	-		my $w = "$d/workflows";
+plugin/helper/lib/transcript.pm:1402	_denied_agent_files	string	interp	-		for my $run (grep { /\A[A-Za-z0-9_.-]+\z/ && !/\A\.\.?\z/ && -d "$w/$_" } util::list_dir($w)) {
+plugin/helper/lib/transcript.pm:1403	_denied_agent_files	string	interp	-		push @out, map { "$w/$run/$_" } grep { /\Aagent-[A-Za-z0-9_-]+\.jsonl\z/ } util::list_dir("$w/$run");
+plugin/helper/lib/transcript.pm:1491	subagent_files	string	interp	-		my $d = "$dir/$base/subagents";
+plugin/helper/lib/transcript.pm:1495	subagent_files	string	interp	-		push @out, { path => "$d/$f", agent_id => $1 };
 plugin/helper/lib/trial.pm:35	dir	code	concat	-		sub dir { return util::home() . '/.cache/' . ctx::brand() . '-trial' }
 plugin/helper/lib/trial.pm:36	config_path	code	concat	-		sub config_path { return dir() . '/trial.json' }
 plugin/helper/lib/trial.pm:45	inside	string	interp	-		return index($p, "$r/") == 0 ? 1 : 0;
@@ -841,13 +851,13 @@ plugin/helper/lib/watch/export.pm:1321	cli	string	interp	-		print 'NOT INCLUDED:
 plugin/helper/lib/watch/hooks.pm:25	dispatch_record	code	concat	-		my $d = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . "/dispatch/$nonce.json");
 plugin/helper/lib/watch/hooks.pm:166	previous_summary	code	concat	-		my $path = $rel =~ m{\A/} ? $rel : $ctx->{root} . '/' . $rel;
 plugin/helper/lib/watch/hooks.pm:210	mod_alive_this_turn	code	concat	-		my $alive = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . '/mod-alive.json');
-plugin/helper/lib/watch/hooks.pm:258	printed_stamps	string	interp	-		$note->(watch::io::slurp("$own/stamps.log", 1 << 20)) if defined $own;
-plugin/helper/lib/watch/hooks.pm:262	printed_stamps	string	interp	-		for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
-plugin/helper/lib/watch/hooks.pm:263	printed_stamps	string	interp	-		my $dir = "$root/$repo/$b/.staging";
-plugin/helper/lib/watch/hooks.pm:265	printed_stamps	string	interp	-		my $s = watch::io::read_json_file("$dir/$e/settings.json");
-plugin/helper/lib/watch/hooks.pm:268	printed_stamps	string	interp	-		$note->(watch::io::slurp("$dir/$e/stamps.log", 1 << 20));
-plugin/helper/lib/watch/hooks.pm:304	post_compact	code	concat	-		my $cp = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . "/checkpoint/$nonce.json");
-plugin/helper/lib/watch/hooks.pm:317	post_compact	code	concat	-		$fp_new = $fp ? watch::io::excl_create($ctx->{watch} . "/fingerprints/$fp.seen", '') : 0;
+plugin/helper/lib/watch/hooks.pm:259	printed_stamps	string	interp	-		$note->(watch::io::slurp("$own/stamps.log", 1 << 20)) if defined $own;
+plugin/helper/lib/watch/hooks.pm:263	printed_stamps	string	interp	-		for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
+plugin/helper/lib/watch/hooks.pm:264	printed_stamps	string	interp	-		my $dir = "$root/$repo/$b/.staging";
+plugin/helper/lib/watch/hooks.pm:266	printed_stamps	string	interp	-		my $s = watch::io::read_json_file("$dir/$e/settings.json");
+plugin/helper/lib/watch/hooks.pm:269	printed_stamps	string	interp	-		$note->(watch::io::slurp("$dir/$e/stamps.log", 1 << 20));
+plugin/helper/lib/watch/hooks.pm:305	post_compact	code	concat	-		my $cp = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . "/checkpoint/$nonce.json");
+plugin/helper/lib/watch/hooks.pm:318	post_compact	code	concat	-		$fp_new = $fp ? watch::io::excl_create($ctx->{watch} . "/fingerprints/$fp.seen", '') : 0;
 plugin/helper/lib/watch/hturn.pm:25	dir_of	code	concat	-		sub dir_of { return watch::ctx::sid_dir($_[0]) . '/handoff-turn' }
 plugin/helper/lib/watch/hturn.pm:37	records	string	interp	-		my $j = watch::io::read_json_file("$dir/$f");
 plugin/helper/lib/watch/hturn.pm:42	records	string	interp	-		published => (-e "$dir/$ht.published" ? 1 : 0) };
@@ -862,7 +872,7 @@ plugin/helper/lib/watch/report.pm:39	load	string	interp	-		$S{$1} = watch::io::r
 plugin/helper/lib/watch/report.pm:397	bars	string	interp	-		$add->('Thrash, cap breaches, unexplained failures', '0', "A-07 " . ($s->{alerts}{'A-07'} // 0) . ", A-19 "
 plugin/helper/lib/watch/report.pm:641	report_cli	string	interp	-		my $dir = "$ctx->{watch}/reports";
 plugin/helper/lib/watch/report.pm:647	report_cli	string	interp	-		my $p = $i == 1 ? "$dir/$base.md" : "$dir/$base-$i.md";
-plugin/helper/lib/watch/rows.pm:226	classify	string	interp	-		my $q = quotemeta("/$brand:resume");
+plugin/helper/lib/watch/rows.pm:233	classify	string	interp	-		my $q = quotemeta("/$brand:resume");
 plugin/helper/lib/watch/rules.pm:202	_bg_slots	code	concat	-		my $dir = watch::ctx::sid_dir($ctx) . '/bg';
 plugin/helper/lib/watch/rules.pm:206	_bg_slots	string	interp	-		my $d = watch::io::read_json_file("$dir/$f") or next;
 plugin/helper/lib/watch/rules.pm:207	_bg_slots	string	interp	-		my @st = stat "$dir/$f";
@@ -878,18 +888,18 @@ plugin/helper/lib/watch/rules.pm:972	_stash_waits	string	interp	-		for my $f ((d
 plugin/helper/lib/watch/rules.pm:973	_stash_waits	string	interp	-		return $f if -f "$d/$f";
 plugin/helper/lib/watch/rules.pm:989	_waits_on	code	concat	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0 if $ctx->{reconcile_busy};
 plugin/helper/lib/watch/rules.pm:992	_waits_on	code	concat	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0;
-plugin/helper/lib/watch/rules.pm:1579	task_output	string	interp	-		my $p = "$d/$id.output";
-plugin/helper/lib/watch/rules.pm:1584	task_output	string	interp	-		my $p = "$d/$id.output";
-plugin/helper/lib/watch/rules.pm:1588	task_output	string	interp	-		$to = "$d/$to" unless $to =~ m{\A/};
-plugin/helper/lib/watch/rules.pm:1595	task_output	string	interp	-		my $j = "$pd/$ctx->{sid}/subagents/workflows/$run/journal.jsonl";
-plugin/helper/lib/watch/rules.pm:1615	progress_mtime	string	interp	-		my $m = (stat "$d/$f")[9];
-plugin/helper/lib/watch/rules.pm:1630	project_dirs	code	concat	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR} : ($ENV{HOME} // '') . '/.claude';
-plugin/helper/lib/watch/rules.pm:1631	project_dirs	string	interp	-		return grep { -d "$_/$sid" } map { "$cd/projects/$_" } watch::io::list_dir("$cd/projects");
-plugin/helper/lib/watch/rules.pm:1644	task_dirs	string	interp	-		my $root = "$base/claude-$<";
-plugin/helper/lib/watch/rules.pm:1646	task_dirs	string	interp	-		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
-plugin/helper/lib/watch/rules.pm:1647	task_dirs	string	interp	-		push @d, "$root/$1/$sid/tasks";
-plugin/helper/lib/watch/rules.pm:1649	task_dirs	string	interp	-		for my $e (watch::io::list_dir($root)) { push @d, "$root/$e/$sid/tasks" if -d "$root/$e/$sid/tasks" }
-plugin/helper/lib/watch/rules.pm:1700	_dir_mb	string	interp	-		my $p = "$d/$e";
+plugin/helper/lib/watch/rules.pm:1585	task_output	string	interp	-		my $p = "$d/$id.output";
+plugin/helper/lib/watch/rules.pm:1590	task_output	string	interp	-		my $p = "$d/$id.output";
+plugin/helper/lib/watch/rules.pm:1594	task_output	string	interp	-		$to = "$d/$to" unless $to =~ m{\A/};
+plugin/helper/lib/watch/rules.pm:1601	task_output	string	interp	-		my $j = "$pd/$ctx->{sid}/subagents/workflows/$run/journal.jsonl";
+plugin/helper/lib/watch/rules.pm:1621	progress_mtime	string	interp	-		my $m = (stat "$d/$f")[9];
+plugin/helper/lib/watch/rules.pm:1636	project_dirs	code	concat	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR} : ($ENV{HOME} // '') . '/.claude';
+plugin/helper/lib/watch/rules.pm:1637	project_dirs	string	interp	-		return grep { -d "$_/$sid" } map { "$cd/projects/$_" } watch::io::list_dir("$cd/projects");
+plugin/helper/lib/watch/rules.pm:1650	task_dirs	string	interp	-		my $root = "$base/claude-$<";
+plugin/helper/lib/watch/rules.pm:1652	task_dirs	string	interp	-		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
+plugin/helper/lib/watch/rules.pm:1653	task_dirs	string	interp	-		push @d, "$root/$1/$sid/tasks";
+plugin/helper/lib/watch/rules.pm:1655	task_dirs	string	interp	-		for my $e (watch::io::list_dir($root)) { push @d, "$root/$e/$sid/tasks" if -d "$root/$e/$sid/tasks" }
+plugin/helper/lib/watch/rules.pm:1706	_dir_mb	string	interp	-		my $p = "$d/$e";
 plugin/helper/lib/watch/status.pm:77	verdict	code	concat	-		@rolls = _with_copies($ctx->{watch}, $ctx->{sid}, _rollup_rows(watch::ctx::sid_dir($ctx) . '/compactions.jsonl'));
 plugin/helper/lib/watch/status.pm:85	verdict	string	interp	-		my $mt = (stat "$w/$f")[9];
 plugin/helper/lib/watch/status.pm:87	verdict	string	interp	-		my ($al, $closed) = watch::alerts::read_log("$w/$f");

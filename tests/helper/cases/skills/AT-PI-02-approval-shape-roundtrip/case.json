@@ -62,7 +62,7 @@
      {
       "path": "$PLUGIN/assets/handoff-instructions.txt",
       "has": [
-       "^## Approvals: U-n approval \"<user's exact words>\" — action <what> · targets <id @ state: MR !n @ head, branch @ tip> · once\\|standing · not yet used\\|used <stamp>, one per line\\."
+       "^## Approvals: U-n approval \"<user's exact words>\" — action <what> · targets <id @ state: MR !n @ head, branch @ tip> · once\\|standing · not yet used\\|used <stamp>\\."
       ]
      }
     ]

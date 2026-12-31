@@ -50,7 +50,7 @@ The plugin runs on your machine, reads session transcripts and writes files, so 
 - **Content or secrets leaving a boundary they should not.** A secret, conversation text, a summary, a command or a path that appears in a `/afk-compact:report` zip, a log row, a published handoff, a repository export or a copy of evidence when the documented rules say it should be withheld, hashed or redacted.
 - **A bypass of the secret scans** that run before a handoff is published, an evidence file is copied, or a report is built.
 - **Writes outside the intended folders**, such as through a crafted path, a symlink, a long or non-ASCII name, a relative setting or a folder inside a git work tree that should have been refused.
-- **Acting without asking.** A background job started again that the documented rules say must ask first, an approval carried across a compaction where the plugin says it asks again, or an action on a protected branch.
+- **Acting without asking.** A background job started again that the documented rules say must ask first, an approval carried across a compaction where the plugin says it asks again, or a push to a branch listed in `protected_branches`.
 - **Command injection or code execution** through a hook input, a transcript row, a setting, a job record, a launcher argument or a file name.
 - **A stored file with looser permissions than documented.** The plugin writes its files private (`umask 077`).
 - **A network call.** The plugin makes none and sends no telemetry; any call it does make is a bug with security impact.

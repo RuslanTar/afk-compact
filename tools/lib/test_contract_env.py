@@ -2012,15 +2012,18 @@ class Merge0111(unittest.TestCase):
 
     def test_via_guard(self):
         ident = "plugin/helper/lib/identity.pm"
+        read_at = line_of(ident, "util::read_file($ENV{STORE_TEST_PROC})")
+        sub_at = line_of(ident, "sub _parent_and_comm {")
+        call_at = line_of(ident, "return _fake_proc($pid) if util::test_mode()")
         # a second, unguarded call of the sub
         self.edit(ident, "sub _parent_and_comm {\n", "sub _parent_and_comm { my $x0 = _fake_proc(0);\n")
-        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:370: _fake_proc is also called "
-                        r"at plugin/helper/lib/identity\.pm:377$")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:%d: _fake_proc is also called "
+                        r"at plugin/helper/lib/identity\.pm:%d$" % (read_at, sub_at))
         self.setUp()
         # the call's own test negated
         self.edit(ident, "    return _fake_proc($pid) if util::test_mode()", "    return _fake_proc($pid) if !util::test_mode()")
-        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:370: line 379 does not call _fake_proc "
-                        r"under a positive test-mode test on that line$")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:%d: line %d does not call _fake_proc "
+                        r"under a positive test-mode test on that line$" % (read_at, call_at))
 
     def test_negated_group_and_alias(self):
         main = "plugin/helper/main.pl"

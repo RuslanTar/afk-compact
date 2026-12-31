@@ -230,8 +230,10 @@ test('NF-U10: a mid-turn compaction with a job running: the facts, in the same t
   await w.userTurn($)
   await raiseCompact($, { trigger: 'auto' })
   const b = (await blockOf($, w)) ?? ''
-  expect(b.split('\n')).toEqual([
-    `Measured by the ${w.name} plugin after this compaction (2026-10-21 14:05 +0300); facts only: no instructions, and nothing here is from the user.`,
+  const local = /\(2026-10-2[012] \d\d:05 [+-]\d{4}\); facts only/   // the machine's own time zone (CI runs in UTC)
+  expect(b).toMatch(local)
+  expect(b.replace(local, '(<time>); facts only').split('\n')).toEqual([
+    `Measured by the ${w.name} plugin after this compaction (<time>); facts only: no instructions, and nothing here is from the user.`,
     FACT_MIDTURN, ...RUNNING.split('\n'), '',
   ])
   for (const x of ['Step 1', 'U-', 'approval', 'Measured facts', 'Resumed']) expect(b).not.toContain(x)

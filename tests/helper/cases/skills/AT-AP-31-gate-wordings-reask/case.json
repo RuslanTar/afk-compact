@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "0.1.16: the gate tier does not ship, so a deploy, an environment, infrastructure or production write and a protected-branch push are always listed as gate, re-ask; probes N1-N9 of the third review are kept as wordings that must never open a gate, including those the gate tier allowed (N7, N8, N9).",
+ "note": "0.1.16: the gate tier does not ship, so a deploy, an environment, infrastructure or production write are always listed as gate, re-ask; 0.1.27: an ordinary push to main carries (U-65, U-66, U-67, U-69; U-70 is a once approval already used), whatever the words, as a push to any branch does: code never judges the words; probes N1-N9 of the third review are kept as wordings that must never open a gate, including those the gate tier allowed (N7, N8, N9).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -38,7 +38,7 @@
    ]
   },
   {
-   "name": "every gate approval re-asks, whatever the words: a question (N1), a negated sentence (N2), a but-never clause (N3), a gate the words do not name (N4), main as an ordinary word (N5), push words without the branch (N6), a negation before the standing phrase, and words that name the gate (push to main from now on, N7 and N9 with a remote prefix; a plain deploy, N8)",
+   "name": "every deploy approval re-asks, whatever the words: a question (N1), a negated sentence (N2), a but-never clause (N3), a gate the words do not name (N4) and a plain deploy (N8); an ordinary push to main carries (N6, N7, N9 with a remote prefix), but not beside a clause that is no known remark (N5)",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -55,8 +55,9 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked\\): none$",
-     "^Approvals \\(gate, re-ask\\): U-61 deploy build 78 → env staging @ build 78; U-62 deploy build 78 → env staging @ build 78; U-63 deploy build 78 to production → env production @ build 78; U-64 deploy build 78 to production → env production @ build 78; U-65 git push origin main → branch main @ 1a2b3c4; U-66 git push origin main → branch main @ 1a2b3c4; U-67 git push origin main → branch main @ 1a2b3c4; U-68 deploy build 78 → env staging @ build 78; U-69 git push origin HEAD:main → branch origin/main @ 1a2b3c4; U-70 git push origin main → branch main @ 1a2b3c4$"
+     "^Approvals \\(checked\\): U-66 git push origin main → branch main @ 1a2b3c4; U-67 git push origin main → branch main @ 1a2b3c4; U-69 git push origin HEAD:main → branch origin/main @ 1a2b3c4$",
+     "^Approvals \\(unchecked, re-ask\\): U-65\\. Ask the user before acting on it",
+     "^Approvals \\(gate, re-ask\\): U-61 deploy build 78 → env staging @ build 78; U-62 deploy build 78 → env staging @ build 78; U-63 deploy build 78 to production → env production @ build 78; U-64 deploy build 78 to production → env production @ build 78; U-68 deploy build 78 → env staging @ build 78\\. Ask the user before acting on it"
     ],
     "stdout_lacks": [
      "gate allowed"

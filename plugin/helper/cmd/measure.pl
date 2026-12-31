@@ -46,7 +46,7 @@ sub run {
             args::out($text) if $text ne '';
             return 0;
         }
-        $o{approvals} = _approvals($sid, $cwd, util::expand_tilde($opt->{copy}), $o{transcript}) if defined $opt->{copy};
+        $o{approvals} = [ sub { (skills::approvals::protected_line(), @{ $_[0] }) }->(_approvals($sid, $cwd, util::expand_tilde($opt->{copy}), $o{transcript})) ] if defined $opt->{copy};
         $o{budget_ms} = $opt->{'budget-ms'} - (util::clock_ms() - $t0) if defined $opt->{'budget-ms'};
         # 0.1.20: --all prints every measured line, which a cut note in the resume block names
         $o{all} = 1 if $opt->{all};
@@ -72,13 +72,13 @@ sub run {
 # The summary's approvals, checked in memory; one content-free approvals_carry row.
 sub _approvals {
     my ($sid, $cwd, $copy, $transcript) = @_;
+    require "skills/approvals.pm";
     my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
     return ['Approvals: not checked (copy pending)'] unless defined $raw;
     return ['Approvals: not checked (no summary text saved)'] if copies::is_pointer((frontmatter::read($raw))[0]);
-    require "skills/approvals.pm";
     my $tp = (defined $transcript && $transcript ne '') ? $transcript : skills::approvals::transcript_path(undef, $sid, $cwd);
     my ($lines, $row) = eval { skills::approvals::summary_lines(util::text($raw), $tp, $cwd, $sid) };
-    return ['Approvals: not checked (spec)'] unless $lines;
+    return ['Approvals: could not be checked (the check failed). Ask the user before acting on any approval the summary records.'] unless $lines;
     rc::emit('approvals_carry', [map { ($_ => $row->{$_}) } sort keys %$row]) if $row;
     return $lines;
 }

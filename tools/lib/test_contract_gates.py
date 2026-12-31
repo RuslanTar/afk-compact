@@ -23,6 +23,8 @@ def load_tool():
 
 
 CG = load_tool()
+# the markers check of the per-line walk in tools/gates' main(), which two probes below edit
+MARKERS_LOOP = '                for m in BYTE_MARKERS.finditer(line) if binary else [m for m in [MARKERS.search(line)] if m]:'
 
 
 def run(argv, root):
@@ -63,10 +65,11 @@ class Branch(unittest.TestCase):
         self.assertEqual([g["name"] for g in info["gates"] if g["every_file"]], EVERY_FILE_GATES)
         self.assertFalse(by["launcher"]["names_helper_path"])
         # the per-line gates and launcher's text rules carry no pattern of their own but stale-name's
-        # (since 0.1.11 it reads ATTRIBUTION and the @FORMER_NAMES line); store-flags and readme-pins,
-        # which also walk the files, carry theirs
+        # (since 0.1.11 it reads ATTRIBUTION and the @FORMER_NAMES line; the BYTE_ ones are its scan of
+        # the binaries under scripts/); store-flags and readme-pins, which also walk the files, carry theirs
         self.assertEqual([g for g in PER_LINE_GATES + ["launcher"] if by[g]["patterns"]], ["stale-name"])
-        self.assertEqual([p[0] for p in by["stale-name"]["patterns"]][:2], ["ATTRIBUTION", "FORMER_NAME_DECL"])
+        self.assertEqual([p[0] for p in by["stale-name"]["patterns"]][:5],
+                         ["ATTRIBUTION", "BYTE_TEXT", "BYTE_WIDE", "BYTE_ATTRIBUTION", "FORMER_NAME_DECL"])
         self.assertEqual(by["npm"]["functions"], ["npm_paths"])
         self.assertEqual(by["skill-desc"]["functions"], ["skill_desc_hits"])
         self.assertFalse(by["npm"]["perl_source"])
@@ -177,9 +180,9 @@ class Planted(unittest.TestCase):
         # a gate main() runs inside the files_of() walk reads every file, plugin/helper/ included
         self.edit("tools/gates", "store-flags, readme-pins, test-stage, planning, changelog)", "store-flags, readme-pins, test-stage, planning, changelog, planted-line)")
         self.edit("tools/gates", "  perl-utf8    AT-P5-06:", "  planted-line AT-ZZ-98: planted\n  perl-utf8    AT-P5-06:")
-        self.edit("tools/gates", '                if MARKERS.search(line):',
+        self.edit("tools/gates", MARKERS_LOOP,
                   '                if "planted" in line:\n                    hit("planted-line", where, "x")\n'
-                  '                if MARKERS.search(line):')
+                  + MARKERS_LOOP)
         g = [g for g in CG.read_gates(self.root)["gates"] if g["name"] == "planted-line"][0]
         self.assertEqual((g["perl_source"], g["every_file"]), (True, True))
         code, out = run(["--write"], self.root)
@@ -250,8 +253,7 @@ class Planted(unittest.TestCase):
 
     def test_per_line_gate_narrowed_to_a_helper_file(self):
         # the review's probe: the markers check in main() restricted to one helper file
-        self.edit("tools/gates", '                if MARKERS.search(line):',
-                  '                if MARKERS.search(line) and rel.endswith("helper/lib/secrets.pm"):')
+        self.edit("tools/gates", MARKERS_LOOP, MARKERS_LOOP.replace("if m]:", 'if m and rel.endswith("helper/lib/secrets.pm")]:'))
         self.fails(r"^READS markers: tools/gates reads helper/lib/secrets\.pm, the Reads cell does not name it$")
 
     def test_per_line_gate_said_not_to_read_perl(self):

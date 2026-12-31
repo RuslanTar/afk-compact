@@ -113,11 +113,11 @@
      "^ADVISORY approval-quote line 12: U-4 goes to Open questions as Q-3, a re-ask; these words are only in messages copied from another session \\(a fork or a background copy\\), not typed in this session$",
      "^ADVISORY approval-quote line 13: U-5 goes to Open questions as Q-4, a re-ask; these words are only in messages copied from another session \\(a fork or a background copy\\), not typed in this session$",
      "^ADVISORY approval-quote line 14: U-6 goes to Open questions as Q-5, a re-ask; these words are only in messages copied from another session \\(a fork or a background copy\\), not typed in this session$",
-     "^ADVISORY approval-quote line 15: U-7 goes to Open questions as Q-6, a re-ask; a quote under 4 words counts only as the user's whole message, or one line of a numbered reply, answering your message that names its target$",
+     "^ADVISORY approval-quote line 15: U-7 goes to Open questions as Q-6, a re-ask; a quote under 4 words counts only as the user's whole message, or one line of a numbered reply, answering your message that names its target; the name may be missing for an ordinary action, never for a gate, a force, a delete or a rewrite$",
      "^ADVISORY approval-quote line 16: U-8 goes to Open questions as Q-7, a re-ask; these words are only in messages copied from another session \\(a fork or a background copy\\), not typed in this session$",
-     "^ADVISORY approval-quote line 17: U-9 goes to Open questions as Q-8, a re-ask; these words are not in a message the user typed in this session or in their answer to a question dialog$",
+     "^ADVISORY approval-quote line 17: U-9 goes to Open questions as Q-8, a re-ask; these words are not in a message the user typed in this session or in their answer to a question dialog, or do not ask for this push or merge to a protected branch$",
      "^ADVISORY approval-quote line 18: U-10 goes to Open questions as Q-9, a re-ask; these words are only in messages copied from another session \\(a fork or a background copy\\), not typed in this session$",
-     "^ADVISORY approval-quote line 23: U-15 goes to Open questions as Q-10, a re-ask; a quote under 4 words counts only as the user's whole message, or one line of a numbered reply, answering your message that names its target$",
+     "^ADVISORY approval-quote line 23: U-15 goes to Open questions as Q-10, a re-ask; a quote under 4 words counts only as the user's whole message, or one line of a numbered reply, answering your message that names its target; the name may be missing for an ordinary action, never for a gate, a force, a delete or a rewrite$",
      "^ADVISORY approval-quote line 24: U-16 goes to Open questions as Q-11, a re-ask; these words are only in messages copied from another session \\(a fork or a background copy\\), not typed in this session$",
      "^REFUSED: lint \\(1 blocking\\)"
     ],
@@ -213,7 +213,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-11 git push origin feat/x → branch feat/x @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -236,7 +236,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(unchecked\\): U-2, U-11$"
+     "^Approvals \\(unchecked, re-ask\\): U-2, U-11\\. Ask the user before acting on it"
     ]
    }
   },
@@ -259,7 +259,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-11 git push origin feat/x → branch feat/x @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-6$"
+     "^Approvals \\(unchecked, re-ask\\): U-6\\. Ask the user before acting on it"
     ]
    }
   },

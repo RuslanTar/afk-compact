@@ -166,7 +166,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 rerun tests/flaky → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -189,7 +189,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 rerun tests/flaky → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -212,7 +212,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 rerun tests/flaky → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -235,7 +235,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 rerun tests/flaky → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -258,7 +258,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 rerun tests/flaky → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -281,7 +281,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 rerun tests/flaky → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -304,7 +304,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 rerun tests/flaky → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -370,7 +370,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 rerun tests/flaky → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },
@@ -434,7 +434,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-3 rerun tests/flaky → suite tests/flaky @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2$"
+     "^Approvals \\(unchecked, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   }

@@ -80,10 +80,10 @@
    "pending": {
     "scenario:w-lock-1-failure-split": "RW: on the route, a LockFileEx failure other than a byte another process holds switches to records-only mode, and a held byte is polled to wait_ms, then lock-timeout; which error codes mean held is R0b's code"
    },
-   "today": "flock(LOCK_EX|LOCK_NB) polled every 10 ms up to wait_ms (5 s); the owner record {sid, actor, pid, pid_lstart, host, ts} lives inside the lock file. A flock error other than EWOULDBLOCK or EAGAIN (a file system without flock) switches to records-only mode, where the record loop alone keeps callers apart (lock.pm:246)",
+   "today": "flock(LOCK_EX|LOCK_NB) polled every 10 ms up to wait_ms (5 s); the owner record {sid, actor, pid, pid_lstart, host, ts} lives inside the lock file. A flock error other than EWOULDBLOCK or EAGAIN, three times in a row (a file system without flock), switches to records-only mode, where the record loop alone keeps callers apart (lock.pm:281)",
    "src": [
-    {"at": "plugin/helper/lib/lock.pm:254-297", "has": ["sub with"]},
-    {"at": "plugin/helper/lib/lock.pm:246", "has": ["records only", "!$!{EWOULDBLOCK} && !$!{EAGAIN}", "return ($fh, 0)"]}
+    {"at": "plugin/helper/lib/lock.pm:291-335", "has": ["sub with"]},
+    {"at": "plugin/helper/lib/lock.pm:281", "has": ["records only", "!defined $got", "return ($fh, 0)"]}
    ],
    "windows": [
     {
@@ -92,18 +92,18 @@
      "from": "panel go.md:69"
     }
    ],
-   "rule": "lock one byte at a fixed offset far past any record (for example 2^62), with fail-immediately and the same polling; open with read, write and delete sharing, so other processes can still read the record and rename or delete files. A failed lock call means held only when another process holds the byte: keep polling up to wait_ms, then lock-timeout; any other failure switches to records-only mode, where the record loop alone keeps callers apart, as lock.pm:246 does today; on Windows a fail-immediately lock call that another holder's lock refuses returns ERROR_LOCK_VIOLATION (33), which means held (the P-W7 row of PROBES.md: a second handle on a held byte at 2^62 was refused with inner HRESULT 0x80070021 (ERROR_LOCK_VIOLATION; the outer one 0x80131501); two handles of one process through .NET's FileStream.Lock, so LockFileEx's own code there is inferred); which other codes mean held stays R0b's",
+   "rule": "lock one byte at a fixed offset far past any record (for example 2^62), with fail-immediately and the same polling; open with read, write and delete sharing, so other processes can still read the record and rename or delete files. A failed lock call means held only when another process holds the byte: keep polling up to wait_ms, then lock-timeout; any other failure switches to records-only mode, where the record loop alone keeps callers apart, as lock.pm:281 does today; on Windows a fail-immediately lock call that another holder's lock refuses returns ERROR_LOCK_VIOLATION (33), which means held (the P-W7 row of PROBES.md: a second handle on a held byte at 2^62 was refused with inner HRESULT 0x80070021 (ERROR_LOCK_VIOLATION; the outer one 0x80131501); two handles of one process through .NET's FileStream.Lock, so LockFileEx's own code there is inferred); which other codes mean held stays R0b's",
    "plan_test": "a second process reads the record while the first holds the lock; contention between 2 and 8 callers",
    "round": "R0b; the failure split checked in RW",
    "also": [
     "R0b: not verified here: whether Rust std's File::lock on Windows locks the whole file from offset 0, which would hide the record from readers; check it before using it, else LockFileEx through windows-sys on the one byte of this rule",
     "tests/contract/files.json summary.read_unlocked lists the files read without their lock: those readers must still read while a holder has the lock, which is why the rule locks one byte far past the record and not the whole file",
-    "decided from lock.pm:246: held = another process holds the byte; any other failure of the lock call = records only, and records-only mode stays on Windows. The base text names no Windows error codes, and this file asserts none: which codes the native helper reads as held is R0b's code, and the split is checked on the route in RW (scenario:w-lock-1-failure-split, pending RW)"
+    "decided from lock.pm:281: held = another process holds the byte; any other failure of the lock call = records only, and records-only mode stays on Windows. The base text names no Windows error codes, and this file asserts none: which codes the native helper reads as held is R0b's code, and the split is checked on the route in RW (scenario:w-lock-1-failure-split, pending RW)"
    ],
    "origin": {
-    "today": "this file's, not the base text's: the records-only sentence is read from lock.pm:246; the rest is the base text's line",
-    "rule": "this file's, not the base text's: the failure split is decided here, read from lock.pm:246; the ERROR_LOCK_VIOLATION clause is the P-W7 answer; the rest is the base text's rule",
-    "also": "this file's, not the base text's: entries 1, 2 and 3 of 3 (the Rust std note is a review note, not checked; the files.json link is that file's list; the failure split is decided here, from lock.pm:246)",
+    "today": "this file's, not the base text's: the records-only sentence is read from lock.pm:281; the rest is the base text's line",
+    "rule": "this file's, not the base text's: the failure split is decided here, read from lock.pm:281; the ERROR_LOCK_VIOLATION clause is the P-W7 answer; the rest is the base text's rule",
+    "also": "this file's, not the base text's: entries 1, 2 and 3 of 3 (the Rust std note is a review note, not checked; the files.json link is that file's list; the failure split is decided here, from lock.pm:281)",
     "round": "this file's, not the base text's: the base text's round is R0b; the RW check of the failure split is decided here"
    },
    "test_notes": {
@@ -137,12 +137,12 @@
    "status": "proposed",
    "waits_for": [],
    "tests": ["scenario:lock-holder-killed", "scenario:lock-helper-killed", "scenario:lock-record-live", "scenario:lock-stale-start-time"],
-   "today": "flock is released by the kernel when a holder dies; a record left by a holder whose pid is dead, or whose start time differs, is stale and taken over with one lock_stale row; a live holder's record is never broken; another host's record is never stale (lock.pm:143)",
+   "today": "flock is released by the kernel when a holder dies; a record left by a holder whose pid is dead, or whose start time differs, is stale and taken over with one lock_stale row; a live holder's record is never broken; another host's record is never stale (lock.pm:146)",
    "src": [
     {"at": "plugin/helper/lib/lock.pm:4-7", "has": ["released by the kernel"]},
-    {"at": "plugin/helper/lib/lock.pm:149-150", "has": ["identity::alive_own($pid, $ps)", "'start-time' : 'dead'"]},
-    {"at": "plugin/helper/lib/lock.pm:281", "has": ["lock_stale"]},
-    {"at": "plugin/helper/lib/lock.pm:143", "has": ["another host's pid: cannot check"]}
+    {"at": "plugin/helper/lib/lock.pm:152-153", "has": ["identity::alive_own($pid, $ps)", "'start-time' : 'dead'"]},
+    {"at": "plugin/helper/lib/lock.pm:319", "has": ["lock_stale"]},
+    {"at": "plugin/helper/lib/lock.pm:146", "has": ["another host's pid: cannot check"]}
    ],
    "windows": [
     {
@@ -174,14 +174,14 @@
     "case:targets-table",
     "case:targets-windows-rows"
    ],
-   "today": "the Perl helper's flock, $$ and ps -o lstart start time; a record whose host differs counts as cannot-check and is never broken (lock.pm:143), the behaviour rule (c) extends to a record without impl; a record whose impl starts with native-win is never broken either (lock.pm:140), the Perl half of rule (b)",
+   "today": "the Perl helper's flock, $$ and ps -o lstart start time; a record whose host differs counts as cannot-check and is never broken (lock.pm:146), the behaviour rule (c) extends to a record without impl; a record whose impl starts with native-win is never broken either (lock.pm:143), the Perl half of rule (b)",
    "src": [
-    {"at": "plugin/helper/lib/lock.pm:254-297", "has": ["sub with"]},
-    {"at": "plugin/helper/lib/lock.pm:143", "has": ["another host's pid: cannot check"]},
-    {"at": "plugin/helper/lib/lock.pm:140", "has": ["$p->{native}"]},
-    {"at": "plugin/helper/lib/identity.pm:218-363", "has": ["sub start_time"]},
+    {"at": "plugin/helper/lib/lock.pm:291-335", "has": ["sub with"]},
+    {"at": "plugin/helper/lib/lock.pm:146", "has": ["another host's pid: cannot check"]},
+    {"at": "plugin/helper/lib/lock.pm:143", "has": ["$p->{native}"]},
+    {"at": "plugin/helper/lib/identity.pm:218-373", "has": ["sub start_time"]},
     {"at": "plugin/helper/lib/identity.pm:216", "has": ["lstart="]},
-    {"at": "plugin/helper/lib/lock.pm:259", "has": ["pid => $$"]},
+    {"at": "plugin/helper/lib/lock.pm:296", "has": ["pid => $$"]},
     {"at": "plugin/helper/lib/reconcile.pm:83", "has": ["my $ino = \"$s[0]:$s[1]\";"]},
     {"at": "plugin/helper/lib/repomode.pm:89", "has": ["\"$s[0]:$s[1]\""]},
     {"at": "plugin/helper/lib/skills/wait.pm:265", "has": ["\"$st[0]:$st[1]\""]},
@@ -198,7 +198,7 @@
     },
     {"fact": "MSYS $$ is an MSYS pid, not the Windows pid", "tag": "M", "from": "probe run 20261101T120035Z: git-bash/pw7/pids.txt:1-6 (P-W7)"},
     {
-     "fact": "MSYS ps has no -o (ps -o lstart exits 1, unknown option -- o), so the Perl helper writes no start time there",
+     "fact": "MSYS ps has no -o (ps -o lstart exits 1, unknown option -- o), so the Perl helper writes no start time there (before 0.1.4, which takes it from /proc/<pid>/stat)",
      "tag": "M",
      "from": "probe run 20261101T120035Z: git-bash/pw7/pids.txt:7-10 (P-W7)"
     },
@@ -208,7 +208,7 @@
      "from": "plugins_loading.md:201-203"
     }
    ],
-   "rule": "(a) Windows routing is all-or-nothing, never per slice. (b) Each native Windows record carries \"impl\":\"native-win\"; a Perl change, shipped with R1 through the ledger and so at least one release before RW flips routing, makes Perl never break a record that carries it. (c) The native helper treats a record without impl on Windows as cannot-check, as it treats another host's record today: it waits, then gives lock-timeout; a record whose own ts is older than 15 minutes is stale, reason foreign-age. The age rule reads the record's ts, not a file time (AT-ST-06 holds), and needs the security and correctness review in RW. (a), (b) and (c) hold together, or an install runs one helper kind only: MSYS Perl's flock and a native lock do not exclude each other in either order (the P-W7 row of PROBES.md), so no clause alone keeps a mixed install apart, and a hold that has no record yet is covered by none of them (lock-held-no-record stays an expected failure under MSYS Perl). A record that a Perl helper wrote under MSYS holds an MSYS pid (lock.pm:259) and no start time (P-W7), so the native helper never reads that pid as a Windows pid: (c) treats the record as cannot-check",
+   "rule": "(a) Windows routing is all-or-nothing, never per slice. (b) Each native Windows record carries \"impl\":\"native-win\"; a Perl change, shipped with R1 through the ledger and so at least one release before RW flips routing, makes Perl never break a record that carries it. (c) The native helper treats a record without impl on Windows as cannot-check, as it treats another host's record today: it waits, then gives lock-timeout; a record whose own ts is older than 15 minutes is stale, reason foreign-age. The age rule reads the record's ts, not a file time (AT-ST-06 holds), and needs the security and correctness review in RW. (a), (b) and (c) hold together, or an install runs one helper kind only: MSYS Perl's flock and a native lock do not exclude each other in either order (the P-W7 row of PROBES.md), so no clause alone keeps a mixed install apart, and a hold that has no record yet is covered by none of them (lock-held-no-record stays an expected failure under MSYS Perl). A record that a Perl helper wrote under MSYS holds an MSYS pid (lock.pm:296) and, before 0.1.4, no start time (P-W7), so the native helper never reads that pid as a Windows pid: (c) treats the record as cannot-check",
    "plan_test": "rule (c) against a Perl record, native helper alone: in R0b through the native lock test surface with a fixture record, and from R2 (slice B ports save-copy) end to end with scenario w-lock-4-native-meets-perl-record (tools/helper-replay --scenarios --helper cmd=<the .exe> --helper-kind native); the rest in RW: the two killed-holder scenarios need a live MSYS Perl beside the native helper, the reverse needs the R1 Perl rule, and foreign-age waits on RW's review of the age rule",
    "round": "R0a writes the rule and the scenarios; R0b builds the native record rules ((b)'s impl marker, (c)'s wait) and checks them through the lock test surface; R1 ships the Perl half; RW ships the native half (Windows routing on), after its review of the foreign-age rule",
    "also": [
@@ -233,17 +233,17 @@
    "status": "proposed",
    "waits_for": [],
    "tests": ["vector:w_proc_1.jsonl"],
-   "today": "macOS: ps -o lstart= in the C locale. Linux: /proc/<pid>/stat field 22 (starttime) plus btime from /proc/stat, as the header comment (identity.pm:6) and the base text say: the identity.pm:38 pattern skips 17 fields after the ppid and :201 uses that capture (main's bfaccb3, which the port carries; before it the pattern skipped 18 and read field 23, vsize, so the start time was btime + vsize/HZ and moved with the process's memory). By ruling, which replaced the earlier \"fix after E-1\" pick, the native helper reads field 22 too. The Linux branch also formats with POSIX::strftime in the inherited locale, not C (identity.pm:202; files.json lists it); the native helper does not copy that (see also). In the C locale both give the shape Tue Oct 21 14:05:12 2026, local time, 1 s resolution; lstart_epoch parses it back (identity.pm:356-363)",
+   "today": "macOS: ps -o lstart= in the C locale. Linux: /proc/<pid>/stat field 22 (starttime) plus btime from /proc/stat, as the header comment (identity.pm:6) and the base text say: the identity.pm:38 pattern skips 17 fields after the ppid and :201 uses that capture (main's bfaccb3, which the port carries; before it the pattern skipped 18 and read field 23, vsize, so the start time was btime + vsize/HZ and moved with the process's memory). By ruling, which replaced the earlier \"fix after E-1\" pick, the native helper reads field 22 too. The Linux branch also formats with POSIX::strftime in the inherited locale, not C (identity.pm:202; files.json lists it); the native helper does not copy that (see also). In the C locale both give the shape Tue Oct 21 14:05:12 2026, local time, 1 s resolution; lstart_epoch parses it back (identity.pm:366-373)",
    "src": [
     {"at": "plugin/helper/lib/identity.pm:6", "has": ["field 22"]},
     {"at": "plugin/helper/lib/identity.pm:38", "has": ["{17} (\\d+)"]},
     {"at": "plugin/helper/lib/identity.pm:201", "has": ["$ticks"]},
     {"at": "plugin/helper/lib/identity.pm:202", "has": ["POSIX::strftime"]},
-    {"at": "plugin/helper/lib/identity.pm:218-363", "has": ["sub start_time", "sub lstart_epoch"]},
-    {"at": "plugin/helper/lib/lock.pm:149", "has": ["identity::alive"]},
-    {"at": "plugin/helper/lib/identity.pm:356-363", "has": ["sub lstart_epoch", "POSIX::mktime("]},
-    {"at": "plugin/helper/lib/identity.pm:539", "has": ["btime + vsize/HZ"]},
-    {"at": "plugin/helper/lib/identity.pm:559-561", "has": ["my $now = start_time($pid);", "return 1 if $now eq $lstart;"]}
+    {"at": "plugin/helper/lib/identity.pm:218-373", "has": ["sub start_time", "sub lstart_epoch"]},
+    {"at": "plugin/helper/lib/lock.pm:152", "has": ["identity::alive"]},
+    {"at": "plugin/helper/lib/identity.pm:366-373", "has": ["sub lstart_epoch", "POSIX::mktime("]},
+    {"at": "plugin/helper/lib/identity.pm:549", "has": ["btime + vsize/HZ"]},
+    {"at": "plugin/helper/lib/identity.pm:569-571", "has": ["my $now = start_time($pid);", "return 1 if same_start($now, $lstart);"]}
    ],
    "windows": [{"fact": "GetProcessTimes gives the creation time in 100 ns UTC units", "tag": "D"}],
    "rule": "format it in the same shape (%a %b %e %H:%M:%S %Y, C locale, local time, collapsed spaces), so every consumer and the mod, which treats pid_lstart as an opaque string, keep one format; collisions need the same pid reused within the same second, as on unix",
@@ -251,8 +251,8 @@
    "round": "R0a vectors; R0b implementation",
    "also": [
     "the round trip through lstart_epoch is part of each w_proc_1 line (out.roundtrip)",
-    "the port formats in the C locale (this rule), not in the inherited locale: files.json lists the Linux locale form as a deviation the port must not copy. So on Linux under a non-C LC_TIME a mixed Perl and native run writes two start-time forms, and each side reads the other's live holder as stale, reason start-time (lock.pm:149 through identity::alive_own, which off MSYS and Cygwin is identity::alive, which compares the texts, identity.pm:559-561): unix per-slice routing on Linux needs the Perl fix (a C locale) first, or a C locale in its tests; a call still to be made",
-    "a Linux record written by a Perl helper from before bfaccb3 holds btime + vsize/HZ in place of the start time: Perl since the fix and the native helper both read field 22, so both judge such a record as another process's (ended, S-17; identity.pm:539), as the old code itself did once that process's size changed. The native helper must read field 22, never copy field 23: a reader of field 23 next to Perl reading field 22 would read every live lock holder of the other as stale (lock.pm:149 through identity::alive_own, which off MSYS and Cygwin is identity::alive, which compares the start-time texts, identity.pm:559-561) and take its lock"
+    "the port formats in the C locale (this rule), not in the inherited locale: files.json lists the Linux locale form as a deviation the port must not copy. So on Linux under a non-C LC_TIME a mixed Perl and native run writes two start-time forms. A helper from before identity::same_start reads the other's live holder as stale, reason start-time; since that sub both forms are one time (lock.pm:152 through identity::alive_own, which off MSYS and Cygwin is identity::alive, identity.pm:569-571). Records' names still differ (files.json, strftime-locale): English names from Perl too are to follow in a later release",
+    "a Linux record written by a Perl helper from before bfaccb3 holds btime + vsize/HZ in place of the start time: Perl since the fix and the native helper both read field 22, so both judge such a record as another process's (ended, S-17; identity.pm:549), as the old code itself did once that process's size changed. The native helper must read field 22, never copy field 23: a reader of field 23 next to Perl reading field 22 would read every live lock holder of the other as stale (lock.pm:152 through identity::alive_own, which off MSYS and Cygwin is identity::alive, which compares the start times, identity.pm:569-571) and take its lock"
    ],
    "origin": {
     "today": "this file's, not the base text's: the base text's line says field 22, which identity.pm reads since bfaccb3 (taken from main); the native helper reads field 22 too by ruling",
@@ -266,7 +266,7 @@
    "waits_for": ["P-W6"],
    "tests": ["probe:P-W6", "vector:w_proc_2.jsonl"],
    "today": "walk up to 12 parents with ps -o ppid=,comm= or /proc, matching claude, claude.exe or .../claude/versions/<v>; the pattern matches / separators only",
-   "src": [{"at": "plugin/helper/lib/identity.pm:20-28", "has": ["sub _is_claude"]}, {"at": "plugin/helper/lib/identity.pm:493-531", "has": ["sub claude_pid"]}],
+   "src": [{"at": "plugin/helper/lib/identity.pm:20-28", "has": ["sub _is_claude"]}, {"at": "plugin/helper/lib/identity.pm:503-541", "has": ["sub claude_pid"]}],
    "windows": [
     {
      "fact": "the parent walk uses a Toolhelp32 snapshot; a parent pid can be stale, because Windows reuses pids, so each parent must have been created before its child",
@@ -292,11 +292,11 @@
     "scenario:lock-record-live": "runs_on unix, Linux included since identity.pm reads /proc field 22 (bfaccb3, W-PROC-1): today's record rule, not OpenProcess; it does not run on Windows",
     "scenario:lock-stale-start-time": "the start-time comparison; it would run on Windows, not run there yet"
    },
-   "today": "alive when kill(0) succeeds or gives EPERM, and the process's start time equals the recorded one; a record without a start time counts as alive, and since 0.1.11 (RF-3) so does a start time that cannot be read now (identity.pm:559-560: alive-unknown, so a live holder's lock is kept until lock-timeout), as the rule's access-denied-counts-as-alive; before 0.1.11 it counted as not alive",
+   "today": "alive when kill(0) succeeds or gives EPERM, and the process's start time equals the recorded one; a record without a start time counts as alive, and since 0.1.11 (RF-3) so does a start time that cannot be read now (identity.pm:569-570: alive-unknown, so a live holder's lock is kept until lock-timeout), as the rule's access-denied-counts-as-alive; before 0.1.11 it counted as not alive",
    "src": [
-    {"at": "plugin/helper/lib/identity.pm:549-618", "has": ["sub alive"]},
-    {"at": "plugin/helper/lib/identity.pm:582-582", "has": ["return 1 unless defined $now"]},
-    {"at": "plugin/helper/lib/identity.pm:559-560", "has": ["my $now = start_time($pid);", "return 1 unless defined $now;"]}
+    {"at": "plugin/helper/lib/identity.pm:559-628", "has": ["sub alive"]},
+    {"at": "plugin/helper/lib/identity.pm:592-592", "has": ["return 1 unless defined $now"]},
+    {"at": "plugin/helper/lib/identity.pm:569-570", "has": ["my $now = start_time($pid);", "return 1 unless defined $now;"]}
    ],
    "windows": [],
    "rule": "OpenProcess with limited query rights, plus the exit code still active, plus the start-time comparison; access denied counts as alive (as EPERM does today)",
@@ -307,7 +307,7 @@
     "also": "this file's, not the base text's: entry 1 of 1, the MSYS record note (P-W7)"
    },
    "also": [
-    "a lock record a Perl helper wrote under MSYS holds an MSYS pid and no start time (P-W7): the native helper does not test that pid with OpenProcess; W-LOCK-4 (c) reads such a record as cannot-check. The Perl side (alive() resting on kill 0 alone when start_time is undef, so a reused pid passes) is the release's to fix, not a port rule"
+    "a lock record a Perl helper wrote under MSYS holds an MSYS pid and, before 0.1.4, no start time (P-W7): the native helper does not test that pid with OpenProcess; W-LOCK-4 (c) reads such a record as cannot-check. The Perl side (alive() resting on kill 0 alone when start_time is undef, so a reused pid passes) is the release's to fix, not a port rule"
    ]
   },
   {
@@ -387,8 +387,8 @@
    "status": "proposed",
    "waits_for": [],
    "tests": ["scenario:w-proc-5-host", "scenario:w-proc-5-host-written"],
-   "today": "POSIX::uname() node name",
-   "src": [{"at": "plugin/helper/lib/identity.pm:620", "has": ["sub host"]}],
+   "today": "POSIX::uname() node name, read as UTF-8 characters (bytes that are not UTF-8 as they are)",
+   "src": [{"at": "plugin/helper/lib/identity.pm:632", "has": ["sub host"]}],
    "windows": [],
    "rule": "the computer name as hostname.exe prints it",
    "plan_test": "compare with hostname.exe",
@@ -756,7 +756,7 @@
     {"at": "tests/fixtures/.gitattributes:3", "has": ["* -text"]},
     {"at": ".gitattributes:4,6", "has": ["* text=auto eol=lf", "*.exe binary"]},
     {"at": "tools/check:1841-1847", "has": ["def autocrlf_clone", "core.autocrlf=true"]},
-    {"at": "tools/gates:685-687", "has": ["[\"*.exe\", \"binary\"]"]}
+    {"at": "tools/gates:686-688", "has": ["[\"*.exe\", \"binary\"]"]}
    ],
    "windows": [
     {

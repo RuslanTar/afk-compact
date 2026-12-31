@@ -914,7 +914,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-20 git push origin feat/o20 → branch feat/o20 @ 1a2b3c4; U-21 git push origin feat/o21 → branch feat/o21 @ 1a2b3c4; U-22 git push origin feat/o22 → branch feat/o22 @ 1a2b3c4; U-23 git push origin feat/o23 → branch feat/o23 @ 1a2b3c4; U-24 git push origin feat/o24 → branch feat/o24 @ 1a2b3c4; U-25 git push origin feat/o25 → branch feat/o25 @ 1a2b3c4; U-30 git push origin feat/h30 → branch feat/h30 @ 1a2b3c4; U-31 git push origin feat/h31 → branch feat/h31 @ 1a2b3c4; U-32 git push origin feat/h32 → branch feat/h32 @ 1a2b3c4; U-33 git push origin feat/h33 → branch feat/h33 @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12, U-13, U-14, U-15, U-16, U-17, U-18, U-19, U-26, U-27, U-28, U-29, U-34, U-35$"
+     "^Approvals \\(unchecked, re-ask\\): U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12, U-13, U-14, U-15, U-16, U-17, U-18, U-19, U-26, U-27, U-28, U-29, U-34, U-35\\. Ask the user before acting on it"
     ],
     "rows": [
      {

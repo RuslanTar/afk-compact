@@ -91,6 +91,23 @@ PLANTS = [
                               ("src/skills/inventory.rs", "write", "pub fn listening() {}\n"),
                               ("src/watchexport/mod.rs", "append", "fn f() { crate::skills::probe(); }\n")],
      "reach", "skills::inventory"),
+    # through an item of the crate root, by its name, in a path and in a tuple field that looks like a visibility
+    ("reach-through-main", [("src/main.rs", "append", "pub fn probe() { skills::inventory::listening(); }\n"),
+                            ("src/watchexport/mod.rs", "append", "pub(crate) fn f() { crate::probe(); }\n")],
+     "reach", "skills::inventory"),
+    # ... which another item of main.rs calls, or its impl; a glob of the root and an unknown name reach all of it
+    ("reach-main-item-chain", [("src/main.rs", "append", "fn deep() { skills::inventory::listening(); }\npub fn probe() { deep(); }\n"),
+                               ("src/watchexport/mod.rs", "append", "use crate::probe;\n")], "reach", "skills::inventory"),
+    ("reach-main-impl", [("src/main.rs", "append", "pub struct P;\nimpl P { pub fn go() { skills::inventory::listening(); } }\n"),
+                         ("src/watchexport/mod.rs", "append", "fn f() { crate::P::go(); }\n")], "reach", "skills::inventory"),
+    ("reach-main-const", [("src/main.rs", "append", "pub const P: fn() = { skills::inventory::listening };\n"),
+                          ("src/watchexport/mod.rs", "append", "use super::P;\n")], "reach", "skills::inventory"),
+    ("reach-main-glob", [("src/main.rs", "append", "pub fn probe() { skills::inventory::listening(); }\n"),
+                         ("src/watchexport/mod.rs", "append", "use crate::*;\n")], "reach", "skills::inventory"),
+    ("reach-main-unknown", [("src/main.rs", "append", "made! { probe }\nfn other() { skills::inventory::listening(); }\n"),
+                            ("src/watchexport/mod.rs", "append", "fn f() { crate::probe(); }\n")], "reach", "skills::inventory"),
+    ("reach-tuple-field", [("src/watchexport/mod.rs", "append", "struct S(pub (crate::skills::inventory::Probe));\n")],
+     "reach", "skills::inventory"),
     ("dep-ureq", [("Cargo.toml", ("sub", "[dependencies]\n"), "[dependencies]\nureq = \"2\"\n")], "crate", "ureq"),
     ("dep-table-ureq", [("Cargo.toml", "append", "\n[dependencies.ureq]\nversion = \"2\"\n")], "crate", "ureq"),
     ("dep-optional-ureq", [("Cargo.toml", ("sub", "[dependencies]\n"),
@@ -352,6 +369,16 @@ class Plants(unittest.TestCase):
             # The exception covers the socket rules only: a libc name there still needs its row.
             apply(tmp, [("src/skills/inventory.rs", "append", "fn f() { unsafe { libc::connect(3, p, 0); } }\n")])
             self.assertTrue([f for f in gate(tmp).findings if f[0] == "libc"])
+
+    def test_visibility_and_mod_names_are_no_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy_native(tmp)
+            apply(tmp, [("src/skills/mod.rs", "append", "pub mod inventory;\n"),
+                        ("src/skills/inventory.rs", "write", "pub fn listening() {}\n"),
+                        ("src/main.rs", "append", "pub fn own() { skills::inventory::listening(); }\n"),
+                        ("src/watchexport/mod.rs", "append",
+                         "pub(crate) fn a() {}\npub(in crate::watchexport) fn b() {}\nmod c { pub(super) fn d() {} }\n")])
+            self.assertEqual(gate(tmp).findings, [])
 
     def test_allow_rows_let_named_things_in(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "0.1.16: the gate tier does not ship; probes A-Q of the fourth review (cases5) are kept as wordings that must never open a gate, those it allowed (U-75 dash, U-84 deploy and push to main, U-88 force push named) included; push --all and --mirror (U-79, U-80) are protected-push.",
+ "note": "0.1.16: the gate tier does not ship; probes A-Q of the fourth review (cases5) are kept as wordings that must never open a gate, those it allowed (U-75 dash, U-84 deploy and push to main, U-88 force push named) included; push --all and --mirror (U-79, U-80) are protected-push. 0.1.27: an ordinary push to main is no gate (U-86, a used once approval, is spent and not listed); U-78 and U-83 ask because action and targets do not agree.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -56,10 +56,10 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(gate, re-ask\\): U-71 deploy build 78 → env staging @ build 78; U-72 deploy build 78 → env staging @ build 78; U-73 deploy build 78 → env staging @ build 78; U-74 deploy build 78 → env staging @ build 78; U-75 deploy build 78 → env staging @ build 78; U-76 deploy build 78 → env staging @ build 78; U-77 git push --force origin main → branch main @ 1a2b3c4; U-78 git push origin HEAD:refs/heads/main → branch feat/x @ 1a2b3c4; U-79 git push --all origin → branch feat/x @ 1a2b3c4; U-80 git push --mirror origin → repo origin @ 1a2b3c4; U-81 deploy build 78 → env staging @ build 78; U-82 deploy build 78 → env staging @ build 78; U-83 git push → branch feat/x @ 1a2b3c4, upstream main @ 1a2b3c4; U-84 deploy build 78 and git push origin main → env staging @ build 78, branch main @ 1a2b3c4; U-85 deploy build 78 → env staging @ build 78; U-86 git push origin main → branch main @ 1a2b3c4; U-87 deploy build 78 → env staging @ build 78; U-88 git push --force origin main → branch main @ 1a2b3c4$"
+     "^Approvals \\(gate, re-ask\\): U-71 deploy build 78 → env staging @ build 78; U-72 deploy build 78 → env staging @ build 78; U-73 deploy build 78 → env staging @ build 78; U-74 deploy build 78 → env staging @ build 78; U-75 deploy build 78 → env staging @ build 78; U-76 deploy build 78 → env staging @ build 78; U-77 git push --force origin main → branch main @ 1a2b3c4; U-78 git push origin HEAD:refs/heads/main → branch feat/x @ 1a2b3c4; U-79 git push --all origin → branch feat/x @ 1a2b3c4; U-80 git push --mirror origin → repo origin @ 1a2b3c4; U-81 deploy build 78 → env staging @ build 78; U-82 deploy build 78 → env staging @ build 78; U-83 git push → branch feat/x @ 1a2b3c4, upstream main @ 1a2b3c4; U-84 deploy build 78 and git push origin main → env staging @ build 78, branch main @ 1a2b3c4; U-85 deploy build 78 → env staging @ build 78; U-87 deploy build 78 → env staging @ build 78; U-88 git push --force origin main → branch main @ 1a2b3c4\\. Ask the user before acting on it"
     ],
     "stdout_lacks": [
-     "Approvals \\(unchecked\\)",
+     "Approvals \\(unchecked, re-ask\\)",
      "gate allowed"
     ]
    }

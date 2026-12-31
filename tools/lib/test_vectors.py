@@ -141,8 +141,8 @@ class Branch(unittest.TestCase):
         # and RP-197b), detect_tsv 141 (CC346-01's summaries/cc346 table, 20 rows);
         # 9087 with the case.json file of SL-01; 9123 with native-record's 36 new case.json files,
         # 9133 with OV-01 to OV-10; 9140 with auto-resume's seven new case.json files, 9142 with
-        # tests/scenarios/auto-interrupt-race.json and auto-reserve-race.json
-        want = {"json_roundtrip": 9142, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
+        # tests/scenarios/auto-interrupt-race.json and auto-reserve-race.json; 9150 with AT-AP-34 and AT-AP-36 to AT-AP-42
+        want = {"json_roundtrip": 9150, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
                 "detect_tsv": 141, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
                 "handoff_turn_api": 9, "assembly_runtime_fill": 3}
         self.assertEqual(sorted(want), sorted(VC.BUILTINS))
@@ -192,6 +192,8 @@ class Branch(unittest.TestCase):
     ESCAPE_PROSE = {"PORT-DEBT.md": "ledger prose",
                     "native/src/jsonc.rs": "code: the decoder's doc and its unit tests' byte literals",
                     "native/src/testkit.rs": "code: the __test harness's JSON reader and its tests",
+                    "native/tests/cmd_queue.rs": "code: a question record's JSON as a byte literal",
+                    "native/tests/corelib.rs": "code: JSON inputs as raw and byte literals",
                     "native/tests/jsonc.rs": "code: inputs beside jsonc.pm's twin",
                     "tests/contract/cli.json": "port_fixes prose (PF-12, PF-13); their pins are vectors",
                     "tests/helper/run.pl": "a comment",

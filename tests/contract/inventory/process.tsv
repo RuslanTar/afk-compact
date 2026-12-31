@@ -17,17 +17,17 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 signals and process calls: 230
+#   S1 signals and process calls: 245
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:-\||\|-)[\x27\x22]|\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:\s*\|[^\x27\x22]*|[^\x27\x22]*\|\s*)[\x27\x22]\s*\)|\$SIG\{|%SIG\b|\buse\s+sigtrap\b|\bPOSIX::(?:_exit|setsid|WNOHANG)\b|(?:^|[^$@%&:>\w])(?:kill|fork|exec|setpgrp|setsid|getpgrp|alarm|waitpid|wait|system|pipe|open3|open2|WNOHANG|getppid|setpgid|sigaction|sigprocmask|ualarm|qx|readpipe)\b|\b(?:POSIX|CORE|CORE::GLOBAL|Time::HiRes)::(?:kill|fork|exec|system|alarm|ualarm|waitpid|wait|getppid|setpgid|sigaction|sigprocmask|pause)\b|(?:^|[^$@%&:>\w])syscall\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 230
+# Rows: 245
 site	sub	in	kind	windows	decision	code
-plugin/helper/cmd/hook.pl:433	-	string	-	-		our %NATIVE_FALLBACK = map { $_ => 1 } qw(platform darwin-old windows-not-routed no-binary not-executable no-runtime quarantine exec-failed);
-plugin/helper/cmd/hook.pl:443	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
-plugin/helper/cmd/hook.pl:466	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
-plugin/helper/cmd/hook.pl:808	_start_check	code,string	-	-		$fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
-plugin/helper/cmd/hook.pl:882	session_page	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
-plugin/helper/cmd/hook.pl:1503	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
-plugin/helper/cmd/hook.pl:1527	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
+plugin/helper/cmd/hook.pl:434	-	string	-	-		our %NATIVE_FALLBACK = map { $_ => 1 } qw(platform darwin-old windows-not-routed no-binary not-executable no-runtime quarantine exec-failed);
+plugin/helper/cmd/hook.pl:444	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
+plugin/helper/cmd/hook.pl:467	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
+plugin/helper/cmd/hook.pl:809	_start_check	code,string	-	-		$fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
+plugin/helper/cmd/hook.pl:883	session_page	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
+plugin/helper/cmd/hook.pl:1504	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
+plugin/helper/cmd/hook.pl:1528	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
 plugin/helper/cmd/queue.pl:19	-	comment	-	-		our $WAIT_MS = 5000;    # the plugin's longest list wait (a checkpoint, begin)
 plugin/helper/cmd/queue.pl:177	run	string	-	-		'answer list within 1.5 s, the plugin\'s shortest wait (3 s after a compaction, 5 s at a checkpoint)');
 plugin/helper/cmd/report.pl:20	-	code	$SIG{__WARN__}	perl hook		$SIG{__WARN__} = sub { };
@@ -49,6 +49,9 @@ plugin/helper/lib/copies.pm:539	-	string	-	-		my %STOP = map { $_ => 1 } qw(the 
 plugin/helper/lib/detect.pm:60	_head_part	regex	-	-		return $x =~ /^This session is being continued/ || $x =~ /^\s*<(?:tools-used-before-summary|analysis|system-reminder)>/
 plugin/helper/lib/detect.pm:118	normalize	regex	-	-		if ($x =~ /^\s*<system-reminder>/) {
 plugin/helper/lib/detect.pm:120	normalize	regex	-	-		$j++ while $j < @l && $l[$j] !~ m{</system-reminder>};
+plugin/helper/lib/git.pm:192	-	regex	-	-		our $REMOTE = qr/(?:origin|upstream|fork|github|gitlab)/;
+plugin/helper/lib/git.pm:250	-	regex	-	-		my $BEFORE = qr/\A(?:sudo|nohup|time|command|exec|env|xargs|-exec|rtk|\w+=.*|[0-9]+[smh]?|and|then|run:?|via|using|by|with|-|—|.*,)\z/is;
+plugin/helper/lib/git.pm:320	_risky	regex	-	-		if ($x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/) { shift @a; next }
 plugin/helper/lib/gsd.pm:199	-	string	-	-		plugins doctor add-dir export rewind fork btw usage);
 plugin/helper/lib/gsd.pm:201	-	string	-	-		our %TURN_BUILTIN = map { $_ => 1 } qw(loop goal review init resume rewind fork);
 plugin/helper/lib/gsd.pm:211	-	regex	-	-		my $CMD_AT = qr{(?:\A|[;&|\n(`]|\$\()[ \t]*(?:(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*|env|command|exec|time)[ \t]+)*};
@@ -56,11 +59,11 @@ plugin/helper/lib/gsd.pm:1532	_long_opener	regex	-	-		return 0 if $l =~ /"type":
 plugin/helper/lib/identity.pm:77	liveness	code	kill 0	W-PROC-3		return (kill(0, $pid) || $!{EPERM}) ? 'run' : 'gone';
 plugin/helper/lib/identity.pm:83	win_probe	code	kill 0	W-PROC-3		if (-e (_proc() . "/$pid")) { return (kill(0, $pid) || $!{EPERM}) ? ('run', 0 + $pid) : ('gone') }
 plugin/helper/lib/identity.pm:85	win_probe	code	kill 0	W-PROC-3		if (defined $m) { return (kill(0, $m) || $!{EPERM}) ? ('run', $m) : ('gone') }
-plugin/helper/lib/identity.pm:310	start_epochs	code	kill 0	W-PROC-3		if (!(kill(0, $p) || $!{EPERM})) { $out{$p} = 0; next }
-plugin/helper/lib/identity.pm:502	claude_pid	code	getppid	W-PROC-2		my $first = util::test_mode() && ($ENV{STORE_TEST_PPID} // '') =~ /\A[0-9]+\z/ ? 0 + $ENV{STORE_TEST_PPID} : getppid();
-plugin/helper/lib/identity.pm:576	alive_own	code	kill 0	W-PROC-3		return 0 unless kill(0, $pid) || $!{EPERM};
+plugin/helper/lib/identity.pm:307	start_epochs	code	kill 0	W-PROC-3		if (!(kill(0, $p) || $!{EPERM})) { $out{$p} = 0; next }
+plugin/helper/lib/identity.pm:512	claude_pid	code	getppid	W-PROC-2		my $first = util::test_mode() && ($ENV{STORE_TEST_PPID} // '') =~ /\A[0-9]+\z/ ? 0 + $ENV{STORE_TEST_PPID} : getppid();
+plugin/helper/lib/identity.pm:586	alive_own	code	kill 0	W-PROC-3		return 0 unless kill(0, $pid) || $!{EPERM};
 plugin/helper/lib/jobrec.pm:80	caller_ok	code	getppid	W-PROC-2		my $pp = getppid();
-plugin/helper/lib/lock.pm:150	_judge	code	kill 0	W-PROC-3		return ('stale', defined $pid && $pid =~ /\A[0-9]+\z/ && (kill(0, $pid) || $!{EPERM}) ? 'start-time' : 'dead');
+plugin/helper/lib/lock.pm:153	_judge	code	kill 0	W-PROC-3		return ('stale', defined $pid && $pid =~ /\A[0-9]+\z/ && (kill(0, $pid) || $!{EPERM}) ? 'start-time' : 'dead');
 plugin/helper/lib/rc.pm:123	_cc	string	-	-		elsif (defined(my $e = exec_version())) { ($v, $src) = ($e, 'exec') }
 plugin/helper/lib/restart.pm:79	-	string	-	-		--managed-settings --client-data-url --system-prompt --system-prompt-file --append-system-prompt
 plugin/helper/lib/restart.pm:80	-	string	-	-		--append-system-prompt-file --system-prompt-snapshot --append-subagent-system-prompt
@@ -109,9 +112,20 @@ plugin/helper/lib/rulingspages.pm:2296	cli	string,regex	-	-		die "usage: --sourc
 plugin/helper/lib/sessions.pm:146	write_lineage	string	-	-		return undef unless $source eq 'fork';
 plugin/helper/lib/sessions.pm:191	fork_unknown	string	-	-		return ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork' ? 1 : 0;
 plugin/helper/lib/settings.pm:1042	pattern_ok	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$p/ };
-plugin/helper/lib/skills/approvals.pm:181	-	regex	-	-		our $PROD_WRITE_WORDS = qr/\b(?:fix|change|edit|set|add|remove|enable|disable|rotate|trigger|kill|stop|start|roll[ -]?back|promote|purge|flush|clear|backfill|import|load|sync|send|run|execute|migrat\w*|release|upgrade|downgrade|install|uni…
-plugin/helper/lib/skills/approvals.pm:743	_push_named	regex	-	-		if ($x =~ /\A-/) { $take = 1 if $x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/; next }
-plugin/helper/lib/skills/approvals.pm:1150	-	string	-	-		copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
+plugin/helper/lib/skills/approvals.pm:190	-	regex	-	-		our $PROD_WRITE_WORDS = qr/\b(?:fix|change|edit|set|add|remove|enable|disable|rotate|trigger|kill|stop|start|roll[ -]?back|promote|purge|flush|clear|backfill|import|load|sync|send|run|execute|migrat\w*|release|upgrade|downgrade|install|uni…
+plugin/helper/lib/skills/approvals.pm:748	classes	regex	-	-		|| $act =~ /\b(?:forc(?:e|ed|ing|ibly)|remov(?:e|es|ing)|prun(?:e|ing)|overwrit(?:e|es|ing)|clean|discard|eras(?:e|ing)|kill|purg(?:e|ing)|destroy|reset|revert|get(?:ting)? rid)\b/i);
+plugin/helper/lib/skills/approvals.pm:758	-	regex	-	-		my $WIDER = qr/\b(?:forc\w+|delet\w+|remov\w+|prun\w+|overwrit\w+|discard\w*|eras\w+|wip(?:e|es|ing)|purg\w+|destroy\w*|reset\w*|revert\w*|rewrit\w+|rebas\w+|squash\w*|amend\w*|drop\w*|kill\w*|clean(?:s|ing)? up|deploy\w*|roll(?:s|ing|ed)?…
+plugin/helper/lib/skills/approvals.pm:760	-	regex	-	-		my $RM = qr/(?i:origin|upstream|fork|github|gitlab)/;
+plugin/helper/lib/skills/approvals.pm:1039	_push_named	regex	-	-		if ($x =~ /\A-/) { $take = 1 if $x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/; next }
+plugin/helper/lib/skills/approvals.pm:1454	-	string	-	-		copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
+plugin/helper/lib/skills/approvals.pm:1748	_names	regex	-	-		if ($w =~ /\A(?:origin|upstream|fork)\z/i) { $n{remote}{ lc $w } = 1; next }
+plugin/helper/lib/skills/approvals.pm:1841	-	regex	-	-		$HOLD = qr/$B(?:no|not|nope|nah|never|cannot|\w+n't|dont|without|nobody|none|nothing|neither|wait|stop|cancel|hold|holding|skip|later|pause|abort|postpone|delay|avoid|undo|revert|refrain|forget|block|leave|except|only|myself|ourselves|firs…
+plugin/helper/lib/skills/approvals.pm:2271	-	regex	-	-		my $TERMS = qr/$B(?:first|only|until|till|before|unless|later|wait(?:ing)?|hold|tomorrow|tonight|afterwards|after|once|when(?:ever)?|if|as soon as|(?:mon|tues|wednes|thurs|fri|satur|sun)day|next week|at (?:noon|[0-9])|спочатку|спершу|снача…
+plugin/helper/lib/skills/approvals.pm:2529	-	regex	-	-		my $STOPS = qr/$B(?:(?<!not )until|till|unless|void\w*|withdr\w+|revok\w+|expir\w*|lapsed|invalid|not valid(?! (?:before|until))|no longer|cancel\w*|supersed\w*|hold(?:s|ing)?|held|froz\w+|paus\w*|stop\w*|postpon\w*|delay\w*|block\w*|wait(…
+plugin/helper/lib/skills/approvals.pm:2532	-	regex	-	-		my $HELD = qr/$B(?:paus\w+|stopp\w+|postpon\w+|delay\w*|block\w*|held|pending|wait\w*|cancel\w*|object\w*|needs?|requires?|again|afterwards|chang\w+ (?:his|her|their|its|the|my|our) minds?|t[ao]k(?:es?|en|ing)|took (?:it )?back|back out|us…
+plugin/helper/lib/skills/approvals.pm:2621	_line_of	regex	-	-		return undef if $t =~ /\A(?:as|from) (?:an? |the (?:other|fork))/i;
+plugin/helper/lib/skills/approvals.pm:2936	-	regex	-	-		my $HALT = qr/\A(?:(?:please|ok|okay|no|oh|hey|hm+|uh|well|actually|sorry|just|wait|stop|hold on|стоп|зачекай|подожди)[,.! ]+)*(?:wait|stop|hold(?: on| off| it)?|not yet|cancel(?: it| that)?|abort|pause|стоп|зачекай\w*|почекай\w*|чекай\w*|…
+plugin/helper/lib/skills/approvals.pm:2986	_stands	regex	-	-		my $left = grep { ($branch->($_) || $_ =~ $verb) && $ours->($_) && $_ =~ $LEAVE || $_ =~ /$B(?:(?:hold|wait|stop|cancel)$E(?: (?:with|off|on))* (?:it|this|that)(?: (?:back|off|up))?|still want (?:it|this|that)|keep (?:it|this|that) (?:loca…
 plugin/helper/lib/skills/cli.pm:24	opts	code	$SIG{__WARN__}	perl hook		local $SIG{__WARN__} = sub { push @err, $_[0] };
 plugin/helper/lib/skills/ctx.pm:160	liveness	code	kill 0	W-PROC-3		return (kill(0, $pid) || $!{EPERM}) ? 'run' : 'gone';
 plugin/helper/lib/skills/inventory.pm:74	run	code	kill 0	W-PROC-3		skills::cli::say("leftover pid: $pid alive=" . (kill(0, $pid) || $!{EPERM} ? 'yes' : 'no') . ' (start time not recorded)');
@@ -162,8 +176,8 @@ plugin/helper/lib/statusline.pm:98	name	string	-	-		if (($n eq 'exec' || $n eq '
 plugin/helper/lib/statusline.pm:160	samples	string	-	-		['keep-warm ping missed', { state => 'cold', why => 'fork-miss', ttl => '1h', source => 'claude-code', now => 0 }],
 plugin/helper/lib/transcript.pm:44	idle_notice	string	-	-		return undef unless index($line, '"system"') >= 0;
 plugin/helper/lib/transcript.pm:49	idle_notice	string	-	-		return undef unless ref $j eq 'HASH' && ($j->{type} // '') eq 'system' && defined $j->{content} && !ref $j->{content};
-plugin/helper/lib/transcript.pm:287	-	regex	-	-		my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
-plugin/helper/lib/transcript.pm:341	-	regex	-	-		my $ITEM_NO = qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i;
+plugin/helper/lib/transcript.pm:312	-	regex	-	-		my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
+plugin/helper/lib/transcript.pm:366	-	regex	-	-		my $ITEM_NO = qr/(?<![A-Za-z'\x{2019}])(?:no|not|nope|nah|never|don['\x{2019}]?t|wait|later|stop|cancel|hold|skip|tomorrow|pause|abort|postpone)(?![A-Za-z'\x{2019}])|n['\x{2019}]t(?![A-Za-z])/i;
 plugin/helper/lib/trial.pm:29	-	string	-	-		our %ARM_STATUS = map { $_ => 1 } qw(ok reuse cancelled aborted api-error empty nothing-to-fork denied rejected no-scan
 plugin/helper/lib/userre.pm:110	_watch	code	-	-		return { el => sub { _now() - $t0 }, floor => sub { }, wait => sub { my $n = select(my $ro = $_[0], undef, undef, $_[1]); return ($n, $ro) } };
 plugin/helper/lib/userre.pm:116	_watch	code	-	-		wait => sub {
@@ -238,12 +252,13 @@ plugin/helper/lib/watch/export_schema.pm:270	-	string	-	-		near-limit cutoff off
 plugin/helper/lib/watch/export_schema.pm:369	-	string	-	-		rulings_pages => { source => [enum => qw(startup resume clear compact fork)], gen => 'hex8', pages => 'int', ss => 'int', chars => 'int',
 plugin/helper/lib/watch/export_schema.pm:372	-	string	-	-		pages_delivered => { gen => 'hex8', source => [enum => qw(startup resume clear compact fork)], pages => 'int', ss => 'int', found => 'int',
 plugin/helper/lib/watch/export_schema.pm:427	-	string	-	-		helper_native_fallback => { reason => [enum => qw(platform darwin-old windows-not-routed no-binary not-executable no-runtime quarantine exec-failed)] },
-plugin/helper/lib/watch/hooks.pm:282	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
-plugin/helper/lib/watch/hooks.pm:321	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
+plugin/helper/lib/watch/hooks.pm:283	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
+plugin/helper/lib/watch/hooks.pm:322	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
 plugin/helper/lib/watch/report.pm:244	-	string	-	-		my %KW_PING = (warm => 'hit', 'fork-miss' => 'missed', late => 'late');
 plugin/helper/lib/watch/report.pm:332	keep_warm	string	-	-		hit => $g->{res}{warm} // 0, late => $g->{res}{late} // 0, missed => $g->{res}{'fork-miss'} // 0,
 plugin/helper/lib/watch/rows.pm:44	person	code	$SIG{__DIE__}	perl hook		$PERSON //= eval { local $SIG{__DIE__}; require transcript; defined &transcript::person_input ? \&transcript::person_input : 0 } || 0;
-plugin/helper/lib/watch/rows.pm:134	classify	string	-	-		if ($type eq 'system' && ($r->{subtype} // '') eq 'compact_boundary') {
+plugin/helper/lib/watch/rows.pm:141	classify	string	-	-		if ($type eq 'system' && ($r->{subtype} // '') eq 'compact_boundary') {
+plugin/helper/lib/watch/rows.pm:261	classify	code	$SIG{__DIE__}	perl hook		if ($c{protected} && eval { local $SIG{__DIE__}; require "git.pm"; require "sha.pm"; 1 }) {
 plugin/helper/lib/watch/status.pm:119	_with_copies	code	$SIG{__DIE__}	perl hook		my $ok = eval { local $SIG{__DIE__}; require rollup; 1 };
 plugin/helper/lib/watch/sweep.pm:202	idle_notice	string	-	-		return undef unless ref $r eq 'HASH' && ($r->{type} // '') eq 'system' && defined $r->{content} && !ref $r->{content};
 plugin/helper/lib/watch/sweep.pm:204	idle_notice	code	$SIG{__DIE__}	perl hook		my $p = eval { local $SIG{__DIE__}; require transcript; transcript::idle_prefixes() };

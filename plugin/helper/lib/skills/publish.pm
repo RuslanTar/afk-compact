@@ -206,9 +206,9 @@ sub run {
     # 0.1.16: a plugin handoff turn puts back, byte for byte, each standing approval the own
     # chain's previous file holds as checked and hashed (skills::approvals::restore_standing); the
     # model's Write held only the context-only shape. Only these lines are listed as checked.
-    my ($rids, $rorg, $rents) = ([], {}, []);
+    my ($rids, $rorg, $rents, $rwords) = ([], {}, [], {});
     if (defined $ht && !@$keep) {
-        (my $rbody, $rids, $rorg, $rents) = skills::approvals::restore_standing($body, \@achain, $transcript, $s->{session_id});
+        (my $rbody, $rids, $rorg, $rents, $rwords) = skills::approvals::restore_standing($body, \@achain, $transcript, $s->{session_id});
         $body = $rbody if @$rids;
     }
     $row->{bytes} = skills::util::blen($body);
@@ -229,7 +229,7 @@ sub run {
     if (defined $ht) {
         my %cl;
         for my $e (@$rents) { $cl{$_} = 1 for @{ skills::approvals::classes($e)->{outward} } }
-        $ap = { %$ap, checked => $rids, origins => $rorg, classes => [ sort keys %cl ],
+        $ap = { %$ap, checked => $rids, origins => $rorg, words => $rwords, classes => [ sort keys %cl ],
                 context => ($ap->{context} // 0) - scalar(@$rids) };
     }
     if ($ap->{lines}) {
@@ -410,7 +410,7 @@ sub run {
     # plugin-owned record; without it every line of this handoff is context only (re-ask).
     if (@{ $ap->{checked} || [] }) {
         my $pd = skills::store::read_doc($path);
-        my ($n, $hwhy) = $pd ? skills::approvals::record_hashes($ctx, $pd, $ap->{checked}, $ap->{origins}) : (0, q(read-back));
+        my ($n, $hwhy) = $pd ? skills::approvals::record_hashes($ctx, $pd, $ap->{checked}, $ap->{origins}, $ap->{words}) : (0, q(read-back));
         $row->{approvals}{hashed} = $n if $row->{approvals};
         if ($hwhy) {
             skills::cli::say("ADVISORY approval-hash-unrecorded $hwhy (the approvals of this handoff are context only)");
