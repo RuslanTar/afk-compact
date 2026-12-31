@@ -449,13 +449,9 @@ impl Run<'_> {
             let g = self.grammar(rc);
             let mut failed = None;
             let agent = PStr::bytes(&f.agent_id);
-            let path = PStr::bytes(&f.path).key_form().into_owned();
-            let entry = self.st.subs.entry(path).or_insert(Val::Null);
-            if !util::is_hash(entry) {
-                *entry = Val::Map(Vec::new());
-            }
+            let mut entry = std::mem::replace(self.st.sub_at(&f.path), Val::Null);
             let to_end = state::ingest_bounds(
-                entry,
+                &mut entry,
                 &f.path,
                 max,
                 &mut self.st.sbounds,
@@ -479,6 +475,7 @@ impl Run<'_> {
                     }
                 },
             );
+            *self.st.sub_at(&f.path) = entry;
             if let Some(e) = failed {
                 return Err(e.into());
             }

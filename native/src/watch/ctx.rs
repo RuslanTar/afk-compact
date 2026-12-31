@@ -450,12 +450,12 @@ impl Ctx {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::{Tv, repo_dir};
 
     /// roots_guard.jsonl's `refused` lines: the refusal, and which paths were checked, in order.
     #[cfg(unix)]
     #[test]
     fn refused_lines() {
+        use crate::testkit::{Tv, repo_dir};
         let file = repo_dir().join("tests/vectors/roots_guard.jsonl");
         let raw = std::fs::read(file).unwrap();
         let mut n = 0;

@@ -285,7 +285,11 @@ impl World {
                 None => std::fs::create_dir_all(p).unwrap(),
                 Some(d) => {
                     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-                    std::fs::write(p, d).unwrap();
+                    std::fs::write(&p, d).unwrap();
+                    // one time for all: an evidence list names it
+                    let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_792_000_000);
+                    let f = std::fs::File::options().write(true).open(&p).unwrap();
+                    f.set_modified(t).unwrap();
                 }
             }
         }
