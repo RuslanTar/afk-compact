@@ -106,8 +106,17 @@ pub fn record_live(rec: &Record, all: &[Record]) -> bool {
             && o.epoch == rec.epoch
             && (util::eq(&sid_of(o), &sid) || o.sid8 == rec.sid8)
     });
-    let started = str_at(&rec.data, "pid_lstart");
-    !ended && pid_state(&rec.pid, started.as_ref()) == PidState::Match
+    if ended {
+        return false;
+    }
+    // Windows: a process that cannot be placed counts as live (corelib::sessions)
+    #[cfg(windows)]
+    return crate::corelib::sessions::process_live(&rec.data);
+    #[cfg(unix)]
+    {
+        let started = str_at(&rec.data, "pid_lstart");
+        pid_state(&rec.pid, started.as_ref()) == PidState::Match
+    }
 }
 
 /// A live session beside this one.

@@ -194,10 +194,7 @@ pub fn live_in(by_pid: &[u8]) -> Vec<PStr> {
         }
         let raw = fs::read_file(&util::join(&[by_pid, b"/", name]), None)?;
         let rec = jsonc::decode(&raw).ok().filter(util::is_hash)?;
-        let pid = rec.get("pid").and_then(util::scalar)?;
-        let start = rec.get("pid_lstart").and_then(util::scalar);
-        let start = start.map(|s| String::from_utf8_lossy(&s.b).into_owned());
-        lock::alive(&pid.b, start.as_deref()).then(|| util::plain_at(&rec, "session_id"))?
+        super::sessions::process_live(&rec).then(|| util::plain_at(&rec, "session_id"))?
     };
     names.iter().filter_map(live).collect()
 }
