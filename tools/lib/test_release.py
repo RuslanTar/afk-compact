@@ -81,6 +81,35 @@ class EndToEnd(Case):
         R.platform.system = lambda: "Darwin"
         return calls
 
+    def record(self, out):
+        with open(os.path.join(out, "RELEASE.json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_macos_and_linux_are_a_release(self):
+        """The set without Windows: PASS with no PARTIAL, four rows, and no file for Windows."""
+        good = lambda p: ("text of " + p).encode()
+        self.builds(good, good)
+        out = os.path.join(self.d, "out")
+        code, text = self.main("--out", out, "--set", "macos-linux")
+        self.assertEqual(code, 0, text)
+        self.assertRegex(text, r"(?m)^RELEASE: PASS \(set macos-linux, 4 of 6 targets\) -> ")
+        four = ["darwin-arm64", "darwin-amd64", "linux-arm64", "linux-amd64"]
+        self.assertEqual(set(os.listdir(os.path.join(out, "native"))),
+                         {"store-" + p for p in four} | {"MANIFEST", "SHA256SUMS", "THIRD_PARTY_NOTICES"})
+        with open(os.path.join(out, "native", "MANIFEST"), encoding="utf-8") as f:
+            self.assertNotIn("windows", f.read())
+        got = self.record(out)
+        self.assertEqual((got["set"], got["targets"], got["result"]), ("macos-linux", four, "PASS"))
+
+    def test_no_release_without_windows_once_windows_is_routed(self):
+        calls = self.builds()
+        self.put("windows_routed", lambda commit: True)
+        out = os.path.join(self.d, "out")
+        code, text = self.main("--out", out, "--set", "macos-linux")
+        self.assertEqual(code, 2, text)
+        self.assertIn("--set macos-linux leaves targets out, and the commit's src/native/routing.json routes Windows", text)
+        self.assertEqual((calls, os.path.exists(out)), ([], False))
+
     def test_a_release(self):
         good = lambda p: ("text of " + p).encode()
         calls = self.builds(good, good)
@@ -93,7 +122,9 @@ class EndToEnd(Case):
         native = os.path.join(out, "native")
         files = {R.file_name(p) for p in ALL}
         self.assertEqual(set(os.listdir(native)), files | {"MANIFEST", "SHA256SUMS", "THIRD_PARTY_NOTICES"})
-        self.assertEqual(set(os.listdir(out)), {"native", "logs", "BUILD.tsv", "REBUILD.tsv"})
+        self.assertEqual(set(os.listdir(out)), {"native", "logs", "BUILD.tsv", "REBUILD.tsv", "RELEASE.json"})
+        self.assertEqual(self.record(out), {"commit": R.head_commit(), "set": "all", "targets": ALL, "result": "PASS",
+                                            "sums_sha256": R.sha256(os.path.join(native, "SHA256SUMS"))})
         for f in files:
             self.assertEqual(stat.S_IMODE(os.stat(os.path.join(native, f)).st_mode), 0o755)
         with open(os.path.join(native, "MANIFEST"), encoding="utf-8") as f:
@@ -209,6 +240,8 @@ class EndToEnd(Case):
                      r"^RELEASE: FAIL PARTIAL \(3 of 6 targets\) -> "):
             self.assertRegex(text, "(?m)" + line)
         self.assertEqual(text.count("\nFAIL rebuild"), 1, text)
+        got = self.record(os.path.join(self.d, "out"))
+        self.assertEqual((got["set"], got["result"]), (None, "FAIL"))
 
     def test_a_failed_build_fails(self):
         def build(*a):
@@ -229,6 +262,8 @@ class Arguments(Case):
                            (["--out", os.path.join(REPO, "plugin", "scripts", "native")], "lies in the checkout"),
                            (["--out", out, "--work", full], "not an empty folder"),
                            (["--out", out, "--publish"], "unknown or unfinished argument --publish"),
+                           (["--out", out, "--set", "unix"], "unknown set unix (known: all, macos-linux)"),
+                           (["--out", out, "--set", "all", "--target", "linux-amd64"], "give one of them"),
                            (["--out", out, "--names", out], "no such file")):
             with self.subTest(argv=argv):
                 self.addCleanup(setattr, R.platform, "system", R.platform.system)
