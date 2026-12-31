@@ -1,0 +1,830 @@
+#!/usr/bin/python3
+r"""tools/native-pc-check: the native helper's commands as the plugin calls them, and the Windows
+facts the port still waits for, on the Windows PC (tests/windows/kit/p-steps.json, the port's
+round; tests/windows/WINDOWS-PC-RUNBOOK.md). It needs Python 3.9+ alone; with --bash (Git for
+Windows' bash.exe) it also runs today's Perl helper beside the native one. The unix run (any
+host) checks the tool itself and the lines that are not Windows's own.
+
+Usage: tools/native-pc-check --helper EXE [--bash BASH] [--only RE] [--work DIR] [--list] [--keep]
+  --helper  the native helper binary (store, store-windows-<arch>.exe)
+  --bash    a bash (or sh) that runs plugin/scripts/<name>-store: the Perl helper, for the twin-*
+            and session-* lines, which are NOT RUN without it; empty: none
+  --only    run only the lines whose id matches RE (re.search)
+  --work    make the work folder in DIR (default: the temp folder). publish refuses paths in a
+            temp folder of macOS or Linux, so a unix run needs a DIR elsewhere for its publish lines
+  --list    print the lines' ids and what they check
+  --keep    keep the work folder (printed)
+
+Every line gets a home of its own (tools/lib/isolate.py: a fake HOME and USERPROFILE, a stub
+claude first on PATH), starts the helper without STORE_TEST_MODE, so as the plugin does, and
+starts no Claude Code. Verdicts: PASS, FAIL, NOT RUN (this host lacks what the line needs), and
+FACT lines that hold a measured value. Last line: `NATIVE-PC: PASS|FAIL (...)`.
+
+A command the build does not port answers `<sub>: not yet ported`, exit 70 (the hook: nothing,
+and no row); its line is a FAIL.
+
+The gate lines, for `reconcile` and the hook on Windows:
+- session-pid-perl: which pid the Perl helper writes into its session record
+  (.sessions/by-pid/*.json): a stand-in for Claude Code (a Python process that starts the hook
+  itself, so it is the helper's parent as Claude Code is), once started from Windows and once
+  from Git Bash (it then has an MSYS pid too), each with CLAUDE_PID naming its Windows pid and
+  without it. FACT lines name the pid as `windows`, `msys` or `other`.
+- session-live-*: a session whose record names a live process has a saved summary that waits;
+  another session's `reconcile --orphans --full` must leave it. The records are the ones Perl
+  wrote (above), one the native helper wrote, one rewritten to an MSYS pid that runs, one to a
+  Windows pid with no start time, one to a process that refuses the query. The Perl helper gets
+  a copy of the same state, so the line says what it does there.
+- session-gone: the control: the process ended, so the native helper finishes the session.
+"""
+import atexit
+import base64
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import isolate  # noqa: E402
+
+WINDOWS = os.name == "nt"
+
+
+def _native_test():
+    """tools/native-test-check as a module: its path forms, denied_pid and verdict classes."""
+    ld = importlib.machinery.SourceFileLoader("native_test_check", os.path.join(REPO, "tools", "native-test-check"))
+    spec = importlib.util.spec_from_loader("native_test_check", ld)
+    m = importlib.util.module_from_spec(spec)
+    ld.exec_module(m)
+    return m
+
+
+NT = _native_test()
+fwd, osp, want, Fail, NotRun = NT.fwd, NT.osp, NT.want, NT.Fail, NT.NotRun
+CALL_LIMIT = 60
+A = "5e55a001-1111-4222-8333-444444444444"    # the session under test
+B = "6e55a001-1111-4222-8333-444444444444"    # another session, which runs reconcile --orphans
+EVENTS = {    # every hook event of src/hooks.json: its budget in seconds and what its payload adds
+    "SessionStart": (5, {"source": "startup"}),
+    "UserPromptSubmit": (5, {"prompt": "hello caf\u00e9 \u4e2d"}),
+    "PreCompact": (5, {"trigger": "manual", "custom_instructions": ""}),
+    "PostCompact": (15, {"trigger": "manual", "compact_summary": "<summary>\n# LAB-1 body\n</summary>"}),
+    "Stop": (8, {"stop_hook_active": False}),
+    "SubagentStop": (3, {"agent_id": "a1b2c3d4", "stop_hook_active": False}),
+    "StopFailure": (2, {"error": "overloaded"}),
+    "PermissionDenied": (2, {"tool_name": "Bash", "reason": "no"}),
+    "SessionEnd": (5, {"reason": "other"}),
+}
+BODY = """# LAB-7 \u2014 retry fix drafted, suite pending
+## Resume here
+Status: active \u00b7 State: retry window fix drafted for LAB-7 (checkpoint: clean)
+Step 1: `bin/test retry` \u2014 for "fix the retry window"
+Gate: none \u00b7 Don't: change the window size
+Live: nothing running (checked @AT@)
+## User constraints
+- U-1: "keep the 45 s window" \u2014 scope retry window; user, 11111111
+## Decisions and do-not-re-raise
+- D-1: keep 45 s \u2014 because upstream retries at 40 s (user)
+## In flight
+Nothing in flight \u2014 checked @AT@ via task list
+## Live state
+| claim | as of | re-check | tag |
+|---|---|---|---|
+| retry window is 45 s | @AT@ | `bin/test retry` | measured |
+## Open questions
+none
+## Location
+this handoff: @self@
+## Work done and findings
+- retry fix: implemented \u2014 `app/retry.rb#retry_window`
+## Next steps
+1. `bin/test retry` \u2014 done when the suite passes
+"""
+
+
+class Home:
+    """One line's own home, project folder and calls."""
+
+    def __init__(self, ctx, name):
+        self.ctx, self.base, self.via = ctx, os.path.join(ctx.tmp, name), None
+        os.makedirs(self.base)
+        self.env = isolate.env(os.path.join(self.base, "iso"))
+        for k in ("STORE_TEST_MODE", "CLAUDE_PID", "WT_SESSION", "TZ"):
+            self.env.pop(k, None)
+        self.env["STORE_PLUGIN_ROOT"] = self.env["CLAUDE_PLUGIN_ROOT"] = fwd(os.path.join(REPO, "plugin"))
+        self.home = self.env["HOME"]
+        self.cwd = os.path.join(self.base, "proj")
+        os.makedirs(self.cwd)
+        self.root = os.path.join(self.home, ".local", "state", self.ctx.name, "handoffs")
+        self.watch = os.path.join(self.root, ".watch")
+
+    def call(self, argv, stdin=b"", side="native", limit=CALL_LIMIT, **env):
+        """(exit, stdout text, stderr text, milliseconds)"""
+        e = dict(self.env)
+        for k, v in env.items():
+            if v is None:
+                e.pop(k, None)
+            else:
+                e[k] = v
+        if side == "perl":
+            e["STORE_HELPER"] = "perl"
+            cmd = [self.ctx.bash, fwd(os.path.join(REPO, "plugin", "scripts", self.ctx.name + "-store"))]
+        else:
+            cmd = [self.ctx.exe]
+        if not isinstance(stdin, bytes):
+            stdin = json.dumps(stdin, ensure_ascii=False).encode("utf-8")
+        t = time.monotonic()
+        if self.via:
+            rc, out, err = self.via.ask(cmd + argv, stdin, e, self.cwd, limit)
+            return rc, out.decode("utf-8", "replace"), err.decode("utf-8", "replace"), int((time.monotonic() - t) * 1000)
+        try:
+            r = subprocess.run(cmd + argv, input=stdin, env=e, cwd=self.cwd, capture_output=True, timeout=limit)
+        except subprocess.TimeoutExpired:
+            raise Fail("{} {} ran past {} s".format(side, " ".join(argv[:2]), limit))
+        ms = int((time.monotonic() - t) * 1000)
+        return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace"), ms
+
+    def hook(self, event, sid=A, side="native", more=None, **env):
+        p = {"session_id": sid, "transcript_path": fwd(os.path.join(self.base, "tr", sid + ".jsonl")),
+             "cwd": self.cwd, "hook_event_name": event}
+        p.update(EVENTS[event][1])
+        p.update(more or {})
+        return self.call(["hook", event], p, side=side, **env)
+
+    def rows(self, sid=A):
+        p = os.path.join(self.watch, sid + ".classic.jsonl")
+        if not os.path.isfile(osp(p)):
+            return []
+        with open(osp(p), encoding="utf-8") as f:
+            return [json.loads(x) for x in f if x.strip()]
+
+    def records(self):
+        """[(path, record)] of the session records (.sessions/by-pid) that name a live session."""
+        d = os.path.join(self.root, ".sessions", "by-pid")
+        out = []
+        for f in sorted(os.listdir(osp(d))) if os.path.isdir(osp(d)) else []:
+            if ".live-" in f:
+                with open(osp(os.path.join(d, f)), encoding="utf-8") as fh:
+                    out.append((os.path.join(d, f), json.load(fh)))
+        return out
+
+    def waits(self, sid=A):
+        """How many saved summaries of sid still wait to be settled."""
+        d = os.path.join(self.watch, sid, "pending")
+        return len([f for f in os.listdir(osp(d)) if f.endswith(".post.md")]) if os.path.isdir(osp(d)) else 0
+
+
+KIT = os.path.join(REPO, "tests", "windows", "kit")    # stand-in.py, stand-in.sh, msys-pid.sh
+
+
+class StandIn:
+    """A process that stands for Claude Code: it starts the helper itself, on ask(). pid is its pid
+    as Windows knows it; msys its MSYS pid when Git Bash started it. It ends with this tool."""
+
+    def __init__(self, ctx, from_bash=False):
+        base = os.path.join(ctx.tmp, "stand-in-{}".format(len(ctx.kids)))
+        argv = [sys.executable, "-B", fwd(os.path.join(KIT, "stand-in.py"))]
+        if from_bash:
+            argv = [ctx.bash, fwd(os.path.join(KIT, "stand-in.sh")), fwd(base + ".msys"), fwd(argv[0])] + argv[1:]
+        self.p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        ctx.kids.append(self)
+        self.pid, self.msys = self.answer()["pid"], None
+        if from_bash:
+            with open(base + ".msys") as f:
+                self.msys = int(f.read())
+
+    def answer(self):
+        line = self.p.stdout.readline()
+        if not line:
+            raise Fail("the stand-in process ended")
+        return json.loads(line)
+
+    def ask(self, argv, stdin, env, cwd, limit):
+        q = {"argv": argv, "stdin": base64.b64encode(stdin).decode(), "env": env, "cwd": cwd, "limit": limit}
+        self.p.stdin.write((json.dumps(q) + "\n").encode("ascii"))
+        self.p.stdin.flush()
+        a = self.answer()
+        if "why" in a:
+            raise Fail("through the stand-in: " + a["why"])
+        return a["rc"], base64.b64decode(a["out"]), base64.b64decode(a["err"])
+
+    def end(self):
+        """The process gone: its input closed, so it ends by itself."""
+        if self.p.poll() is None:
+            self.p.stdin.close()
+            try:
+                self.p.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                self.p.kill()
+                self.p.wait()
+
+
+class Ctx:
+    def __init__(self, exe, bash, tmp, name):
+        self.exe, self.bash, self.tmp, self.name, self.kids = exe, bash, tmp, name, []
+
+    def fact(self, text):
+        print("FACT " + text, flush=True)
+
+    def need_bash(self):
+        if not self.bash:
+            raise NotRun("needs Git Bash (--bash): the Perl helper runs beside the native one")
+
+    def close(self):
+        for k in self.kids:
+            k.end()
+
+
+def answered(got, code, pattern, what):
+    """The reply is the contract's: this exit, stdout that matches pattern whole."""
+    rc, out, err, ms = got
+    want(not re.search(r"\A[a-z-]+: not yet ported\s*\Z", err), "{}: the build does not port it".format(what))
+    want(rc == code, "{}: exit {}, want {}; stdout {!r}; stderr {!r}".format(what, rc, code, out[:300], err[:300]))
+    want(re.search(pattern, out), "{}: stdout {!r} is not {!r}".format(what, out[:400], pattern))
+    return out
+
+
+# ------------------------------------------------------------------ the commands
+
+def l_hooks(ctx):
+    """Every hook event: exit 0, no stderr, within the event's budget, and rows where it writes."""
+    h = Home(ctx, "hooks")
+    slow, said, times = [], [], []
+    for ev in EVENTS:
+        rc, out, err, ms = h.hook(ev)
+        want(rc == 0 and not err, "hook {}: exit {}, stderr {!r}".format(ev, rc, err[:300]))
+        times.append("{} {} ms".format(ev, ms))
+        if ms > EVENTS[ev][0] * 1000:
+            slow.append(ev)
+        if ev == "PreCompact":
+            want(re.search("\u27ea" + re.escape(ctx.name) + r" v1 n=[0-9a-f]{8} s=", out),
+                 "PreCompact printed no marker: {!r}".format(out[:300]))
+        elif ev != "SessionStart" and out:
+            said.append(ev)
+    rows = [r.get("ev") for r in h.rows()]
+    ctx.fact("hook times, the first is the .exe's first start here: " + ", ".join(times))
+    want(rows, "no hook wrote a row to the session's log: the build's hook is not ported or found no root")
+    want(h.records(), "SessionStart wrote no session record")
+    want(not slow, "past the event's budget: {}".format(", ".join(slow)))
+    want(not said, "printed where nothing is expected: {}".format(", ".join(said)))
+    pages = [h.call(["hook", "SessionStart", "--page", str(n)], b"{}") for n in (1, 2, 3)]
+    want(all(p[0] == 0 and not p[2] for p in pages), "a rulings page call failed: {!r}".format(pages))
+    return "9 events and 3 pages; {} rows ({})".format(len(rows), ", ".join(sorted(set(rows))))
+
+
+def l_hook_bytes(ctx):
+    """W-HOOK-2: a payload with bytes past ASCII and a Ctrl-Z reaches the helper whole."""
+    h = Home(ctx, "bytes")
+    text = "# LAB-2 caf\u00e9 \u4e2d \U0001f600 \x1a a\nb " + "word one two " * 15000
+    text = text.strip()
+    rc, out, err, ms = h.hook("PostCompact", more={"compact_summary": "<summary>\n" + text + "\n</summary>"})
+    want(rc == 0 and not err, "exit {}, stderr {!r}".format(rc, err[:300]))
+    held = [json.loads(x) for x in texts(h.watch) if x.startswith("{")]    # the pointer: no text, its hash
+    want(held, "PostCompact saved nothing")
+    text += "\n"    # the summary as the helper keeps it
+    want(held[0].get("sha256") == hashlib.sha256(text.encode("utf-8")).hexdigest() and held[0].get("chars") == len(text),
+         "the helper read other bytes: {} characters, want {}".format(held[0].get("chars"), len(text)))
+    return "{} characters read as sent in {} ms (by sha256)".format(len(text), ms)
+
+
+def l_settings(ctx):
+    h = Home(ctx, "settings")
+    out = answered(h.call(["settings", "show"]), 0, r"\Asettings file: ~/\.claude/settings\.json \(none\)", "settings show")
+    want("\nhandoff_root ~/.local/state/{}/handoffs (default)".format(ctx.name) in out, "handoff_root's line: {!r}".format(out[:300]))
+    j = answered(h.call(["settings", "show", "--json"]), 0, r"\A\s*[\[{]", "settings show --json")
+    json.loads(j)
+    return "show and show --json"
+
+
+def l_settings_set(ctx):
+    """settings set is refused on Windows until W-PATH-4's account home is settled; no byte changes."""
+    if not WINDOWS:
+        raise NotRun("Windows only: elsewhere the account's home is known")
+    h = Home(ctx, "settings-set")
+    p = os.path.join(h.home, ".claude", "settings.json")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    data = b'{\r\n  "model": "opus"\r\n}\r\n'
+    with open(p, "wb") as f:
+        f.write(data)
+    rc, out, err, _ = h.call(["settings", "set", "warn_ui=false", "--apply"])
+    with open(p, "rb") as f:
+        after = f.read()
+    want(after == data, "the settings file changed")
+    left = [f for f in os.listdir(os.path.dirname(p)) if f != "settings.json"]
+    want(not left, "files left beside it: {}".format(left))
+    want(rc == 3 and "REFUSED" in out, "exit {}, stdout {!r}, stderr {!r}: want a refusal".format(rc, out[:300], err[:300]))
+    return "refused: {!r}".format(out.strip().splitlines()[0][:160])
+
+
+def l_status(ctx):
+    h = Home(ctx, "status")
+    h.hook("SessionStart")
+    out = answered(h.call(["status", "--sid", A]), 0, r"\Aok: no compactions this session", "status")
+    want("\nplugin: " in out and "\ncompactions: 0 in this session" in out, "lines missing: {!r}".format(out[:500]))
+    answered(h.call(["status", "--sid", ""]), 0, r"\nsession: unknown \(no session id\)", "status with no id")
+    return "with and without a session id"
+
+
+def l_begin_publish(ctx):
+    h = Home(ctx, "begin")
+    b = json.loads(answered(h.call(["begin", "--sid", A, "--topic", "retry"]), 0, r"\A\{", "begin"))
+    for k in ("stage", "nonce", "stem", "checked_at", "bucket", "config"):
+        want(b.get(k), "begin's reply has no {}".format(k))
+    want(os.path.isdir(osp(b["stage"])), "the stage {!r} is no folder".format(b["stage"]))
+    if WINDOWS:
+        want(re.match(r"\A[A-Z]:/", b["stage"]) and "\\" not in b["stage"], "the stage is not in W-PATH-1's form: {!r}".format(b["stage"]))
+    answered(h.call(["publish", "--stage", fwd(os.path.join(h.base, "none")), "--slug", "retry", "--status", "in-progress"]),
+             3, r"\AREFUSED: no-stage", "publish of no stage")
+    with open(osp(os.path.join(b["stage"], "body.md")), "w", encoding="utf-8", newline="\n") as f:
+        f.write(BODY.replace("@AT@", b["checked_at"]))
+    pub = h.call(["publish", "--stage", b["stage"], "--slug", "retry", "--status", "in-progress"])
+    out = answered(pub, 0, r"(?m)^Wrote handoff to: ", "publish")
+    m = re.search(r"(?m)^Wrote handoff to: (.+?)\s*$", out)
+    p = m.group(1).replace("~", fwd(h.home), 1) if m.group(1).startswith("~") else m.group(1)
+    want(os.path.isfile(osp(p)), "no handoff at {!r}".format(p))
+    with open(osp(p), "rb") as f:
+        data = f.read()
+    want(b"\r" not in data and "\u27ea{} v1 n={}".format(ctx.name, b["nonce"]).encode("utf-8") in data,
+         "the handoff has a CR or not its marker")
+    answered(h.call(["publish", "--stage", b["stage"], "--slug", "retry", "--status", "in-progress"]), 3,
+             r"\AREFUSED: already-published", "publish again")
+    return "a stage, a handoff of {} bytes, the refusals".format(len(data))
+
+
+def l_save_copy(ctx):
+    h = Home(ctx, "copy")
+    h.hook("SessionStart")
+    pre = h.hook("PreCompact")
+    m = re.search(r"v1 n=([0-9a-f]{8}) s=", pre[1])
+    want(m, "PreCompact gave no nonce: {!r}".format(pre[1][:200]))
+    src = os.path.join(h.base, "text.md")
+    with open(src, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\u27ea{0} v1 n={1} s=main\u27eb\n# LAB-3 \u2014 caf\u00e9\nState: x\n\u27ea/{0} n={1}\u27eb\n".format(ctx.name, m.group(1)))
+    argv = ["save-copy", "--sid", A, "--nonce", m.group(1), "--from", fwd(src), "--writer", "mod", "--scope", "main"]
+    out = answered(h.call(argv), 0, r"\A\S", "save-copy")
+    want("LAB-3 \u2014 caf\u00e9" in "".join(texts(h.root)), "no saved copy holds the text; the reply was {!r}".format(out[:300]))
+    answered(h.call(["save-copy", "--sid", A, "--nonce", m.group(1), "--from", fwd(src) + ".none", "--writer", "mod", "--scope", "main"]),
+             64, r"\A\Z", "save-copy from no file")
+    return "saved: {!r}".format(out.splitlines()[0][:100])
+
+
+def texts(root):
+    for d, _, fs in os.walk(osp(root)):
+        for f in fs:
+            if f.endswith(".md"):
+                with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
+                    yield fh.read()
+
+
+def l_reconcile(ctx):
+    h = Home(ctx, "reconcile")
+    h.hook("SessionStart")
+    zero = r"\Areconciled late=\d+ unresolved=\d+ precompute_not_reused=\d+ order_anomaly=\d+ undelivered=\d+"
+    answered(h.call(["reconcile", "--sid", A]), 0, zero + r"\r?\n\Z", "reconcile")
+    answered(h.call(["reconcile", "--sid", A, "--orphans"]), 0, zero + r"; orphans finished=\d+ kept=\d+ left=\d+\r?\n\Z", "reconcile --orphans")
+    rc, out, err, _ = h.call(["reconcile", "--sid", ""])
+    want(rc == 64 and not out and "--sid is required" in err, "no --sid: exit {}, {!r}".format(rc, err[:200]))
+    return "the plain run, --orphans, the usage error"
+
+
+def l_cache_bar(ctx):
+    """cache --bar; W-ENC: on Windows ASCII without WT_SESSION, blocks with it."""
+    h = Home(ctx, "bar")
+    p = {"session_id": A, "prompt_cache": {"expires_at": int(time.time()) + 1800, "ttl": "1h"}}
+    argv = ["cache", "--stdin", "--bar", "--color", "never"]
+    utf8 = {"LC_ALL": "en_US.UTF-8"}
+    ascii_ = answered(h.call(argv + ["--ascii"], p, **utf8), 0, r"\A#+-+ \d+m\r?\n\Z", "--ascii")
+    want("\r" not in ascii_, "a CR in the meter")
+    answered(h.call(argv, p, WT_SESSION="6f3c2a1e", **utf8), 0, "\\A\u2588+\u2591+ \\S+\\n\\Z", "with WT_SESSION")
+    answered(h.call(argv, p, **utf8), 0, r"\A#+-+ " if WINDOWS else "\\A\u2588+", "without WT_SESSION")
+    answered(h.call(["cache", "--bar", "--sid", "none"]), 0, r"\A\Z", "an unknown session")
+    return "ASCII and block meters: {!r}".format(ascii_.strip())
+
+
+def l_start_time(ctx):
+    """W-HOOK-3: 20 warm starts of the cheapest call and 5 SessionStart hooks."""
+    h = Home(ctx, "start")
+    cheap = sorted(h.call(["cache", "--bar", "--sid", "none"])[3] for _ in range(20))
+    hook = sorted(h.hook("SessionStart")[3] for _ in range(5))
+    ctx.fact("start: cache --bar median {} ms, worst {} ms (20); hook SessionStart median {} ms, worst {} ms (5)".format(
+        cheap[10], cheap[-1], hook[2], hook[-1]))
+    want(hook[-1] < 5000, "a SessionStart hook took {} ms, its budget is 5 s".format(hook[-1]))
+    return "within the budgets"
+
+
+# ------------------------------------------------------------------ the Perl helper beside it
+
+def forms(p):
+    """p's spellings in a reply: C:/x, C:\\x, C:\\\\x (JSON) and Git Bash's /c/x, longest first."""
+    f = p.replace("\\", "/")
+    out = {f, f.replace("/", "\\"), f.replace("/", "\\\\")}
+    m = re.match(r"\A([A-Za-z]):/(.*)\Z", f)
+    if m:
+        out |= {"/{}/{}".format(m.group(1).lower(), m.group(2)), "{}:/{}".format(m.group(1).lower(), m.group(2))}
+    return sorted(out, key=len, reverse=True)
+
+
+def plain(text, h):
+    """text with what two runs never share taken out: folders, times, nonces, durations."""
+    for p, name in ((h.base, "$BASE"), (os.path.realpath(h.base), "$BASE"), (REPO, "$REPO")):
+        for f in forms(p):
+            text = text.replace(f, name)
+    text = text.replace("\r\n", "\n")
+    text = re.sub(r"\d{4}-\d\d-\d\d[T_ ]\d\d[:-]\d\d([:-]\d\d(\.\d+)?)?( ?[+-]\d\d:?\d\d|Z)?", "<time>", text)
+    text = re.sub(r"\b\d{4}-\d\d-\d\d\b", "<day>", text)
+    text = re.sub(r"\b[0-9a-f]{8}\b", "<hex8>", text)
+    text = re.sub(r"\blogs \d+ [KM]?B\b", "logs <size>", text)
+    return text
+
+
+def l_twin(ctx):
+    """The same calls through both helpers, each in a home of its own: exit, stdout, stderr and rows."""
+    ctx.need_bash()
+    hs = {s: Home(ctx, "tw-" + s[0]) for s in ("native", "perl")}
+    diffs, n = [], 0
+
+    def both(label, f):
+        got = {s: f(hs[s], s) for s in hs}
+        a, b = ((g[0], plain(g[1], hs[s]), plain(g[2], hs[s])) for s, g in got.items())
+        if a != b:
+            diffs.append(label)
+            al, bl = (x[1] + x[2] for x in (a, b))
+            first = next(((x, y) for x, y in zip(al.splitlines() + [""], bl.splitlines() + [""]) if x != y), (al[-200:], bl[-200:]))
+            print("DIFF {}: exit {} / {}\n  native {!r}\n  perl   {!r}".format(label, a[0], b[0], first[0][:600], first[1][:600]), flush=True)
+    calls = [("settings show", ["settings", "show"]), ("settings show --json", ["settings", "show", "--json"]),
+             ("status", ["status", "--sid", A]), ("status, no id", ["status", "--sid", ""]),
+             ("begin", ["begin", "--sid", A, "--topic", "retry"]),
+             ("begin, bad flag", ["begin", "--nope"]), ("publish, no stage", ["publish", "--stage", "x"]),
+             ("save-copy, no nonce", ["save-copy", "--sid", A, "--nonce", "xx", "--from", "x", "--writer", "mod", "--scope", "main"]),
+             ("reconcile", ["reconcile", "--sid", A]), ("reconcile --orphans", ["reconcile", "--sid", B, "--orphans", "--full"]),
+             ("reconcile, no id", ["reconcile", "--sid", ""]), ("cache", ["cache", "--sid", A]),
+             ("cache --bar, none", ["cache", "--bar", "--sid", "none"])]
+    for ev in list(EVENTS)[:-1]:
+        both("hook " + ev, lambda h, s, ev=ev: h.hook(ev, side=s))
+        n += 1
+    for label, argv in calls:
+        both(label, lambda h, s, argv=argv: h.call(argv, side=s))
+        n += 1
+    both("hook SessionEnd", lambda h, s: h.hook("SessionEnd", side=s))
+    evs = {s: [r.get("ev") for r in h.rows()] for s, h in hs.items()}
+    if evs["native"] != evs["perl"]:
+        diffs.append("the log's rows")
+        print("DIFF rows: native {}\n           perl   {}".format(evs["native"], evs["perl"]), flush=True)
+    want(not diffs, "{} of {} calls differ: {}".format(len(diffs), n + 1, ", ".join(diffs)))
+    return "{} calls and {} rows alike".format(n + 1, len(evs["native"]))
+
+
+# ------------------------------------------------------------------ who still runs
+
+def msys_pid(ctx, win):
+    """The MSYS pid of a Windows pid, from /proc/*/winpid; None when it has none."""
+    if not WINDOWS or not ctx.bash:
+        return None
+    r = subprocess.run([ctx.bash, fwd(os.path.join(KIT, "msys-pid.sh")), str(win)], capture_output=True, text=True, timeout=60)
+    got = r.stdout.split()
+    return int(got[0]) if got else None
+
+
+def saved(ctx, name, side, claude, named=True):
+    """A home where session A of the stand-in claude started (its record) and one summary waits."""
+    h = Home(ctx, name)
+    h.via = claude
+    env = {"CLAUDE_PID": str(claude.pid)} if named else {}
+    rc, _, err, _ = h.hook("SessionStart", side=side, **env)
+    want(rc == 0, "{} SessionStart: exit {} {!r}".format(side, rc, err[:200]))
+    h.hook("PostCompact", side=side, **env)
+    want(h.waits() == 1, "{}: PostCompact left {} waiting summaries, want 1".format(side, h.waits()))
+    h.via = None
+    return h
+
+
+def orphans(h, side):
+    """What `reconcile --orphans --full` of another session did with A's summary."""
+    out = answered(h.call(["reconcile", "--sid", B, "--orphans", "--full"], side=side, CLAUDE_PID=None), 0,
+                   r"; orphans finished=\d+", side + " reconcile --orphans")
+    return "kept" if h.waits() else "finished", re.search(r"orphans finished=.*", out).group(0).strip()
+
+
+def judged(ctx, h, what, expect="kept"):
+    """The Perl helper on a copy of h's state (a FACT), then the native one on h itself."""
+    line = []
+    if ctx.bash:
+        twin = Home(ctx, os.path.basename(h.base) + "-p")
+        shutil.rmtree(osp(twin.root), ignore_errors=True)
+        shutil.copytree(osp(h.root), osp(twin.root))
+        line.append("perl " + orphans(twin, "perl")[0])
+    got, said = orphans(h, "native")
+    line.append("native " + got)
+    ctx.fact("{}: {}".format(what, ", ".join(line)))
+    if got != expect:
+        return "{}: the native helper {} it ({}), want {}".format(what, got, said, expect)
+    return None
+
+
+def set_record(h, **change):
+    """h's one session record rewritten (and renamed, as its name holds the pid and start)."""
+    recs = h.records()
+    want(len(recs) == 1, "{} session records, want 1".format(len(recs)))
+    p, r = recs[0]
+    r.update(change)
+    m = re.match(r"\A\d+-(\d+)(\.live-.+)\Z", os.path.basename(p))
+    q = os.path.join(os.path.dirname(p), "{}-{}{}".format(r["pid"], m.group(1) if r["pid_lstart"] else 0, m.group(2)))
+    os.remove(osp(p))
+    with open(osp(q), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(r, f)
+
+
+def l_pid_perl(ctx):
+    ctx.need_bash()
+    bad = []
+    for start in ("windows", "git-bash"):
+        c = StandIn(ctx, from_bash=start == "git-bash")
+        msys = c.msys or msys_pid(ctx, c.pid)
+        for named in (True, False):
+            label = "{}, {}".format(start, "CLAUDE_PID" if named else "no CLAUDE_PID")
+            h = saved(ctx, "pid-{}{}".format(start[0], int(named)), "perl", c, named)
+            recs = h.records()
+            if not recs:
+                ctx.fact("session-pid ({}): the Perl helper wrote no session record".format(label))
+                continue
+            r = recs[0][1]
+            kind = "windows" if r["pid"] == c.pid else "msys" if msys and r["pid"] == msys else "other"
+            ctx.fact("session-pid ({}): the Perl helper wrote pid {} = {}, pid_lstart {!r} (the process: Windows pid {}, MSYS pid {})".format(
+                label, r["pid"], kind, r["pid_lstart"], c.pid, msys))
+            want(kind != "other" or not named, "CLAUDE_PID named {} and the record names {}".format(c.pid, r["pid"]))
+            # `other` with no CLAUDE_PID: a shell that has ended by now, so its session reads as gone
+            if kind != "other":
+                bad.append(judged(ctx, h, "a live session, record by Perl ({})".format(label)))
+        c.end()
+    bad = [b for b in bad if b]
+    want(not bad, "; ".join(bad))
+    return "the records Perl wrote for a live process keep its session"
+
+
+def l_live_native(ctx):
+    c = StandIn(ctx)
+    h = saved(ctx, "live-n", "native", c)
+    recs = h.records()
+    want(recs and recs[0][1]["pid"] == c.pid, "the native record names {}, the process is {}".format(
+        recs and recs[0][1]["pid"], c.pid))
+    bad = judged(ctx, h, "a live session, record by native")
+    want(not bad, bad)
+    c.end()
+    return "kept"
+
+
+def l_live_msys(ctx):
+    """The worst case: a record that names an MSYS pid, which no Windows call can place."""
+    if not WINDOWS:
+        raise NotRun("Windows only: elsewhere a process has one pid")
+    ctx.need_bash()
+    c = StandIn(ctx, from_bash=True)
+    want(c.msys != c.pid, "the stand-in has no MSYS pid of its own (Windows {}, MSYS {})".format(c.pid, c.msys))
+    bad = []
+    for i, start in enumerate(("Wed Oct 21 09:00:00 2026", None)):
+        h = saved(ctx, "live-m{}".format(i), "perl", c)
+        set_record(h, pid=c.msys, pid_lstart=start)
+        bad.append(judged(ctx, h, "a live session, record with its MSYS pid {} and {}".format(
+            c.msys, "a start time" if start else "no start time")))
+    c.end()
+    bad = [b for b in bad if b]
+    want(not bad, "; ".join(bad))
+    return "kept"
+
+
+def l_live_unjudged(ctx):
+    """WIN-ID-02, -06 and -12 for the native helper: no start time, and a refused query."""
+    c = StandIn(ctx)
+    side = "perl" if ctx.bash else "native"
+    h = saved(ctx, "live-u", side, c)
+    set_record(h, pid=c.pid, pid_lstart=None)
+    bad = [judged(ctx, h, "a live process with no start time in the record")]
+    if WINDOWS:
+        pid, name = NT.denied_pid()
+        if pid is None:
+            ctx.fact("no process here refuses the query: that half is not run")
+        else:
+            h = saved(ctx, "live-d", side, c)
+            set_record(h, pid=pid, pid_lstart="Wed Oct 21 09:00:00 2026")
+            bad.append(judged(ctx, h, "a process that refuses the query ({})".format(name)))
+    c.end()
+    bad = [b for b in bad if b]
+    want(not bad, "; ".join(bad))
+    return "kept"
+
+
+def l_gone(ctx):
+    c = StandIn(ctx)
+    h = saved(ctx, "gone", "native", c)
+    c.end()
+    bad = judged(ctx, h, "the control: the process ended", "finished")
+    want(not bad, bad)
+    return "finished"
+
+
+def l_migrate_live(ctx):
+    """migrate --apply leaves out the files of a session that may still write (WIN-ID-06)."""
+    c = StandIn(ctx)
+    h = saved(ctx, "migrate", "native", c)
+    old = os.path.join(h.home, ".claude", "handoffs")
+    os.makedirs(os.path.dirname(old), exist_ok=True)
+    os.rename(osp(h.root), osp(old))
+    pin = os.path.join(old, ".sessions", A + ".json")
+    with open(osp(pin), "w", encoding="utf-8") as f:
+        json.dump({"session_id": A, "bucket": "proj/x", "bucket_source": "pin"}, f)
+    rc, out, err, _ = h.call(["migrate", "--apply"])
+    want("not yet ported" not in err, "the build does not port migrate")
+    want(rc == 0, "exit {}: {!r} {!r}".format(rc, out[-300:], err[-300:]))
+    want(os.path.isfile(osp(pin)), "the old root's file is gone")
+    new = os.path.join(h.root, ".sessions")
+    want(os.path.isdir(osp(new)), "nothing was copied, so the line shows nothing")
+    want(not os.path.exists(osp(os.path.join(new, A + ".json"))), "the live session's pin was copied")
+    c.end()
+    return "the live session's pin stays in the old root"
+
+
+# ------------------------------------------------------------------ platform.json, round RW
+
+def l_acl(ctx):
+    """W-FS-1: who may read a fresh handoff root (icacls), in the home and outside it."""
+    if not WINDOWS:
+        raise NotRun("Windows only (access control lists)")
+    h = Home(ctx, "acl")
+    h.hook("SessionStart")
+    out = subprocess.run(["icacls", h.watch], capture_output=True, text=True, errors="replace", timeout=60).stdout
+    sids = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                           "(Get-Acl -LiteralPath $env:PC_ACL).Access | ForEach-Object { try { $_.IdentityReference.Translate("
+                           "[Security.Principal.SecurityIdentifier]).Value + ' ' + $_.FileSystemRights + ' ' + $_.IsInherited } catch { 'unknown' } }"],
+                          capture_output=True, text=True, errors="replace", timeout=120, env=dict(h.env, PC_ACL=h.watch)).stdout
+    wide = {"S-1-1-0": "Everyone", "S-1-5-32-545": "Users", "S-1-5-11": "Authenticated Users"}
+    seen = [wide[s.split()[0]] + " " + " ".join(s.split()[1:]) for s in sids.splitlines() if s.split() and s.split()[0] in wide]
+    ctx.fact("W-FS-1: a fresh .watch under the kit's folder (outside a profile) gives {} ({} entries)".format(
+        "; ".join(seen) or "nothing to Everyone, Users or Authenticated Users", len(sids.splitlines())))
+    want(out and sids, "icacls or Get-Acl gave nothing")
+    return "read; the rule is the security review's (platform.json W-FS-1)"
+
+
+def l_junction(ctx):
+    """W-FS-4: the name gate reads through a junction (a symlink elsewhere) to the real folder: a
+    transcript under CLAUDE_CONFIG_DIR/projects that is named through one is withheld."""
+    h = Home(ctx, "junction")
+    t = os.path.join(h.base, "tmpdir")
+    real = os.path.join(t, "cfg", "projects", "-p")
+    os.makedirs(real)
+    canary = "PC-CANARY-transcript"
+    for d, f, text in ((real, "0000.jsonl", canary), (t, "control.txt", "a plain text")):
+        with open(os.path.join(d, f), "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+    link = os.path.join(t, "plain")
+    if WINDOWS:
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", link, real], capture_output=True, text=True, errors="replace")
+        want(r.returncode == 0, "mklink /J: {!r}".format(r.stderr[:200]))
+    else:
+        os.symlink(real, link)
+    env = {"CLAUDE_CONFIG_DIR": fwd(os.path.join(t, "cfg")), "TMPDIR": fwd(t), "TEMP": t, "TMP": t}
+    os.makedirs(os.path.join(h.watch, A))
+    with open(os.path.join(h.watch, A, "paths.jsonl"), "w", encoding="utf-8", newline="\n") as f:
+        for q in (os.path.join(link, "0000.jsonl"), os.path.join(t, "control.txt")):
+            f.write(json.dumps({"v": 1, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "ev": "path", "sid": A, "actor": "main",
+                                "writer": "mod", "path": fwd(q), "tool": "Bash"}) + "\n")
+    try:
+        got = h.call(["sweep", "--sid", A, "--nonce", "1a2b3c4d", "--cwd", fwd(h.cwd)], **env)
+    finally:
+        os.rmdir(link) if WINDOWS else os.unlink(link)    # the link alone
+    out = answered(got, 0, r"(?m)^TOTAL ", "sweep")
+    leaked = [f for d, _, fs in os.walk(osp(h.home)) for f in fs if canary.encode() in read(os.path.join(d, f))]
+    want(not leaked, "the transcript's text reached {}".format(leaked))
+    want(re.search(r"(?m)^withheld\t\S+/plain/0000\.jsonl\t", out), "not withheld: {!r}".format(plain(out, h)[:400]))
+    want(re.search(r"(?m)^copied\t\S+/control\.txt\t", out), "the control was not copied: {!r}".format(plain(out, h)[:400]))
+    return "withheld through the link, the control copied"
+
+
+def read(p):
+    with open(p, "rb") as f:
+        return f.read()
+
+
+def l_protect(ctx):
+    """W-PATH-3: prune --protect takes another spelling of the same folder."""
+    h = Home(ctx, "Protect")
+    d = os.path.join(h.base, "Data")
+    os.makedirs(os.path.join(d, "x"))
+    forms_ = [fwd(d)]
+    if WINDOWS:
+        forms_ += [d, fwd(d).upper(), fwd(d).lower(), fwd(d)[0].lower() + fwd(d)[1:]]
+    for f in forms_:
+        answered(h.call(["prune", "--root", fwd(os.path.join(d, "x")), "--protect", f]), 3, r"REFUSED: protected-root", "prune --protect " + f)
+    return "{} spelling(s) refuse".format(len(forms_))
+
+
+def l_zone(ctx):
+    """W-TIME: a stamp in this PC's own zone, and in the three zones plus the days clocks change."""
+    if not hasattr(time, "tzset") and not WINDOWS:
+        raise NotRun("no zone data")
+    h = Home(ctx, "zone")
+    b = json.loads(answered(h.call(["begin", "--sid", A]), 0, r"\A\{", "begin"))
+    off = time.strftime("%z")
+    want(b["checked_at"].endswith(off), "begin says {!r}, this PC's offset is {}".format(b["checked_at"], off))
+    return "begin's time ends in {}; the zone rules are native-test's vectors".format(off)
+
+
+LINES = [
+    ("hooks", "every hook event answers", l_hooks),
+    ("begin-publish", "begin and publish", l_begin_publish),
+    ("status", "status", l_status),
+    ("settings", "settings show", l_settings),
+    ("save-copy", "save-copy", l_save_copy),
+    ("reconcile", "reconcile", l_reconcile),
+    ("cache-bar", "cache --bar; W-ENC", l_cache_bar),
+    ("session-pid-perl", "GATE: the pid in the Perl helper's session records", l_pid_perl),
+    ("session-live-msys", "GATE: a record with an MSYS pid", l_live_msys),
+    ("session-live-native", "GATE: a live session's own native record", l_live_native),
+    ("session-live-unjudged", "GATE: a process that cannot be judged; WIN-ID-02, -12", l_live_unjudged),
+    ("session-gone", "GATE, control: an ended process", l_gone),
+    ("migrate-live", "GATE: migrate leaves a live session's files; WIN-ID-06", l_migrate_live),
+    ("settings-set", "settings set stays refused; W-PATH-4", l_settings_set),
+    ("hook-bytes", "W-HOOK-2 stdin bytes", l_hook_bytes),
+    ("start-time", "W-HOOK-3 start-up", l_start_time),
+    ("twin", "the same calls through the Perl helper", l_twin),
+    ("acl", "W-FS-1 private files", l_acl),
+    ("junction", "W-FS-4 links and junctions", l_junction),
+    ("protect", "W-PATH-3 a protected folder's other spellings", l_protect),
+    ("zone", "W-TIME this PC's zone", l_zone),
+]
+
+
+def main(argv):
+    a = {"--helper": None, "--bash": "", "--only": None, "--work": None}
+    keep = False
+    i = 0
+    while i < len(argv):
+        x = argv[i]
+        if x in ("-h", "--help"):
+            sys.stdout.write(__doc__)
+            return 0
+        if x == "--list":
+            for lid, what, _ in LINES:
+                print("{:<22} {}".format(lid, what))
+            return 0
+        if x == "--keep":
+            keep = True
+            i += 1
+            continue
+        if x in a and i + 1 < len(argv):
+            a[x] = argv[i + 1]
+            i += 2
+            continue
+        sys.stderr.write("native-pc-check: unknown or incomplete argument {!r}\n".format(x))
+        return 2
+    if not a["--helper"] or not os.path.isfile(a["--helper"]):
+        sys.stderr.write("native-pc-check: --helper EXE is needed (see --help)\n")
+        return 2
+    only = re.compile(a["--only"]) if a["--only"] else None
+    with open(os.path.join(REPO, "brand.json"), encoding="utf-8") as f:
+        name = json.load(f)["name"]
+    for s in (sys.stdout, sys.stderr):
+        s.reconfigure(encoding="utf-8", errors="replace")
+    tmp = os.path.realpath(tempfile.mkdtemp(prefix="npc-", dir=a["--work"]))
+    ctx = Ctx(fwd(os.path.abspath(a["--helper"])), a["--bash"], tmp, name)
+    atexit.register(ctx.close)
+    n = {"PASS": 0, "FAIL": 0, "NOT RUN": 0}
+    failed = []
+    for lid, what, fn in LINES:
+        if only and not only.search(lid):
+            continue
+        t = time.monotonic()
+        try:
+            verdict, msg = "PASS", fn(ctx) or "done"
+        except NotRun as e:
+            verdict, msg = "NOT RUN", str(e)
+        except Fail as e:
+            verdict, msg = "FAIL", str(e)
+        except Exception as e:  # noqa: BLE001 a line's own fault never ends the run
+            verdict, msg = "FAIL", "{}: {}".format(type(e).__name__, e)
+        n[verdict] += 1
+        if verdict == "FAIL":
+            failed.append(lid)
+        print("{} {} ({}; {:.1f} s): {}".format(verdict, lid, what, time.monotonic() - t, msg), flush=True)
+    ctx.close()
+    if keep:
+        print("NOTE kept " + tmp)
+    else:
+        shutil.rmtree(osp(tmp), ignore_errors=True)
+    if not sum(n.values()):
+        sys.stderr.write("native-pc-check: --only matched no line\n")
+        return 2
+    print("NATIVE-PC: {} ({} pass, {} fail, {} not run){}".format(
+        "FAIL" if failed else "PASS", n["PASS"], n["FAIL"], n["NOT RUN"], ": " + ", ".join(failed) if failed else ""))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
