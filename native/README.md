@@ -689,7 +689,7 @@ Rulings the R0b modules carry (each module's header has the detail):
   ASCII or not UTF-8 keeps jsonc.pm's reading.
   **Claude Code's settings files are read as Perl reads them, without PF-13** (`jsonc::decode_as_perl`):
   the plugin's saved options (every reader of them and the writer, its read-back too) and the files
-  `status` reads for permission rules and native idle compaction. A value there chooses a program,
+  read for the status line in use, for permission rules and for native idle compaction. A value there chooses a program,
   grants consent or protects, so in a file that is not UTF-8 as a whole both helpers must read one
   value (tests/cmd_settings.rs, `a_file_that_is_not_utf8_reads_as_perl_reads_it`). PF-12 holds there
   as everywhere.
