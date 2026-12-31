@@ -65,10 +65,10 @@ plugin/helper/lib/skills/prune.pm:256	_units_handoff	string	$bucket,$stem	interp
 plugin/helper/lib/skills/prune.pm:257	_units_handoff	string	$bucket,$stem	interp		push @u, { kind => 'evidence', path => "$bucket/evidence/$stem", stem => $stem, key => "$repo/$b",
 plugin/helper/lib/skills/prune.pm:276	_units_disposable	string	$stem	interp		push @u, { kind => 'disposable', path => "$root/$day/$name", day => $day, stem => $stem,
 plugin/helper/lib/skills/publish.pm:119	run	string	$s->{bucket},$s->{stem}	interp		my $xplan = $repo ? skills::export::plan($m, "$s->{bucket}/$s->{stem}.md") : undef;
-plugin/helper/lib/skills/publish.pm:346	run	string	$bucket,$s->{stem}	interp		my $edir = "$bucket/evidence/$s->{stem}";
-plugin/helper/lib/skills/publish.pm:364	run	string	$bucket	interp		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
-plugin/helper/lib/skills/publish.pm:434	run	string	$bucket,$s->{stem}	interp		my $tmp = "$bucket/.$s->{stem}.md.publish-$$-" . int(rand(1e6));
-plugin/helper/lib/skills/publish.pm:687	_ledger_base	string	$s->{bucket}	interp		map { my $d = $_; map { "$d/$_" } skills::util::list_dir($d) } @{ skills::store::twin_buckets($ctx, $s->{bucket}) };
+plugin/helper/lib/skills/publish.pm:347	run	string	$bucket,$s->{stem}	interp		my $edir = "$bucket/evidence/$s->{stem}";
+plugin/helper/lib/skills/publish.pm:365	run	string	$bucket	interp		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
+plugin/helper/lib/skills/publish.pm:435	run	string	$bucket,$s->{stem}	interp		my $tmp = "$bucket/.$s->{stem}.md.publish-$$-" . int(rand(1e6));
+plugin/helper/lib/skills/publish.pm:688	_ledger_base	string	$s->{bucket}	interp		map { my $d = $_; map { "$d/$_" } skills::util::list_dir($d) } @{ skills::store::twin_buckets($ctx, $s->{bucket}) };
 plugin/helper/lib/skills/session_cmds.pm:93	pin	string	$bucket	interp		$bucket = "$root/$rel" if $from ne $root;
 plugin/helper/lib/skills/stage.pm:53	open_stage	string	$s->{bucket},$bucket	interp		$s->{bucket} = $now . substr($bucket, length $was) if index($bucket, "$was/") == 0 && $now ne $was;
 plugin/helper/lib/skills/store.pm:165	twin_buckets	string	$bucket	interp		return [ $bucket, grep { -d $_ && (skills::util::abs_path($_) // $_) ne $b } map { "$_/$rel" } @roots ];

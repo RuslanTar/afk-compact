@@ -1308,22 +1308,22 @@ plugin/helper/lib/skills/publish.pm:75	S3	run	code	reader	-	-	read_text:(none)	-
 plugin/helper/lib/skills/publish.pm:100	S3	run	code	reader	-	-	read_text:(none)	-	-		$recipes{$f} = skills::util::read_text("$dir/restart/$f") // '';
 plugin/helper/lib/skills/publish.pm:104	S3	run	code	reader	-	-	read_text:(none)	-	-		$extra{$f} = skills::util::read_text("$dir/$f") if -f "$dir/$f";
 plugin/helper/lib/skills/publish.pm:236	S1	run	code	measure	blen	-	-	-	-		$row->{bytes} = skills::util::blen($body);
-plugin/helper/lib/skills/publish.pm:266	S3	run	code	reader	-	-	read_text:(none)	-	-		my %was_told = map { $_ => 1 } split /\n/, skills::util::read_text($told_f) // '';
-plugin/helper/lib/skills/publish.pm:335	S1	run	code	measure	blen	-	-	-	-		$row->{bytes} = skills::util::blen($body);
-plugin/helper/lib/skills/publish.pm:376	S1	run	code	measure	index	-	-	-	-		if (@stage_files || grep { $_->{copy_path} && index($_->{copy_path}, "$edir/") == 0 } @manifest) {
-plugin/helper/lib/skills/publish.pm:385	S1	run	code	measure	blen	-	-	-	-		push @manifest, { copy_path => $dest, origin => $origin, bytes => skills::util::blen($content), sha256 => $sha,
-plugin/helper/lib/skills/publish.pm:437	S3	run	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($tmp);
-plugin/helper/lib/skills/publish.pm:617	S1	_place	code	measure	length	-	-	-	-		while ($off < length $bytes) {
-plugin/helper/lib/skills/publish.pm:618	S1	_place	code	measure	syswrite,length	-	-	-	-		my $n = syswrite($fh, $bytes, length($bytes) - $off, $off);
-plugin/helper/lib/skills/publish.pm:625	S3	_place	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($path);
-plugin/helper/lib/skills/publish.pm:656	S3	_attempt	code	reader	-	-	read_file:(none)	-	-		my $t = skills::util::read_file($f) // '';
-plugin/helper/lib/skills/publish.pm:664	S1	_template_rev	code	measure	substr	-	-	-	-		return defined $h ? substr($h, 0, 8) : undef;
-plugin/helper/lib/skills/publish.pm:680	S1	_ledger_base	code	measure	index	-	-	-	-		my $i = index($d->{text}, $d->{body});
-plugin/helper/lib/skills/publish.pm:681	S1	_ledger_base	code	measure	substr	-	-	-	-		return { text => $d->{body}, at => ($i > 0 ? (substr($d->{text}, 0, $i) =~ tr/\n//) : 0) };
-plugin/helper/lib/skills/publish.pm:709	S2	_band	code	size	-	-	6 * 1024	1024	-		return 'lt6k' if $n < 6 * 1024;
-plugin/helper/lib/skills/publish.pm:710	S2	_band	code	size	-	-	15 * 1024	1024	-		return '6-15k' if $n <= 15 * 1024;
-plugin/helper/lib/skills/publish.pm:711	S2	_band	code	size	-	-	20 * 1024	1024	-		return '15-20k' if $n <= 20 * 1024;
-plugin/helper/lib/skills/publish.pm:727	S3	_cc_version	code	reader	-	-	read_file:65536	65536	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
+plugin/helper/lib/skills/publish.pm:267	S3	run	code	reader	-	-	read_text:(none)	-	-		my %was_told = map { $_ => 1 } split /\n/, skills::util::read_text($told_f) // '';
+plugin/helper/lib/skills/publish.pm:336	S1	run	code	measure	blen	-	-	-	-		$row->{bytes} = skills::util::blen($body);
+plugin/helper/lib/skills/publish.pm:377	S1	run	code	measure	index	-	-	-	-		if (@stage_files || grep { $_->{copy_path} && index($_->{copy_path}, "$edir/") == 0 } @manifest) {
+plugin/helper/lib/skills/publish.pm:386	S1	run	code	measure	blen	-	-	-	-		push @manifest, { copy_path => $dest, origin => $origin, bytes => skills::util::blen($content), sha256 => $sha,
+plugin/helper/lib/skills/publish.pm:438	S3	run	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($tmp);
+plugin/helper/lib/skills/publish.pm:618	S1	_place	code	measure	length	-	-	-	-		while ($off < length $bytes) {
+plugin/helper/lib/skills/publish.pm:619	S1	_place	code	measure	syswrite,length	-	-	-	-		my $n = syswrite($fh, $bytes, length($bytes) - $off, $off);
+plugin/helper/lib/skills/publish.pm:626	S3	_place	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($path);
+plugin/helper/lib/skills/publish.pm:657	S3	_attempt	code	reader	-	-	read_file:(none)	-	-		my $t = skills::util::read_file($f) // '';
+plugin/helper/lib/skills/publish.pm:665	S1	_template_rev	code	measure	substr	-	-	-	-		return defined $h ? substr($h, 0, 8) : undef;
+plugin/helper/lib/skills/publish.pm:681	S1	_ledger_base	code	measure	index	-	-	-	-		my $i = index($d->{text}, $d->{body});
+plugin/helper/lib/skills/publish.pm:682	S1	_ledger_base	code	measure	substr	-	-	-	-		return { text => $d->{body}, at => ($i > 0 ? (substr($d->{text}, 0, $i) =~ tr/\n//) : 0) };
+plugin/helper/lib/skills/publish.pm:710	S2	_band	code	size	-	-	6 * 1024	1024	-		return 'lt6k' if $n < 6 * 1024;
+plugin/helper/lib/skills/publish.pm:711	S2	_band	code	size	-	-	15 * 1024	1024	-		return '6-15k' if $n <= 15 * 1024;
+plugin/helper/lib/skills/publish.pm:712	S2	_band	code	size	-	-	20 * 1024	1024	-		return '15-20k' if $n <= 20 * 1024;
+plugin/helper/lib/skills/publish.pm:728	S3	_cc_version	code	reader	-	-	read_file:65536	65536	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
 plugin/helper/lib/skills/risk.pm:64	S1	-	code	named	-	CMD_MAX	-	8192	-		our $CMD_MAX = 8192;
 plugin/helper/lib/skills/risk.pm:65	S1	-	code	named,size	-	JOBS_MAX_BYTES	16 * 1024 * 1024	1024	-		our $JOBS_MAX_BYTES = 16 * 1024 * 1024;
 plugin/helper/lib/skills/risk.pm:94	S1	run	code	named,reader	-	CMD_MAX	read_file:$CMD_MAX + 1	-	-		my $raw = skills::util::read_file(skills::util::bytes($file), $CMD_MAX + 1);

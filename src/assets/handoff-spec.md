@@ -238,7 +238,7 @@ Kebab-case ids, printed as `LINT <id> <where>` (blocking: nothing is published) 
 | `ledger-missing` | advisory | with `--ledger-full` and no base: ids `begin` recorded that the draft does not hold |
 | `ledger-words` | advisory | `U-` ids whose line in the draft does not quote the user's words of that file's line: publish adds them (§7) |
 | `ledger-retired` | advisory | ids of that file's entries that only a `Superseded:` or fold line of the draft names now, or whose text the draft has under another id (`D-3 (now D-9)`) (§7) |
-| `approval-dropped` | advisory | an approval of that file that the draft has no line for: it is not put back, so the next session asks again. A usable one is named before anything is written: publish refuses once (`REFUSED: ledger-approvals <ids>`), and the next call saves without it; used, superseded and context-only ones are listed on one line |
+| `approval-dropped` | advisory | an approval of that file that the draft has no line for: it is not put back, so the next session asks again. A usable one is named before anything is written: publish refuses once (`REFUSED: ledger-approvals <ids>`), and the next call saves without it (not in a plugin handoff turn, whose approvals are context only); used, superseded and context-only ones are listed on one line |
 | `secret-warn` | advisory | a WARN secret hit (rule ids and line numbers printed, never values) |
 | `acuity` | advisory | Resume here has no `Acuity:` (`missing`), or a rating below the measured floor (`below <floor>`) |
 | `store-path` | advisory | a body line contains `/scripts/{{plugin}}-store` |

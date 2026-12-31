@@ -925,6 +925,28 @@
    "content": "# LAB-9 — handoff resume\n## Resume here\nStatus: active · State: retry fix committed on feat/x (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 51515151\n## Approvals\n- U-3: approval \"restart the retry worker on feat/x after the claim\" — action bin/restart retry · targets branch feat/x @ $HEADSHA · once · not yet used\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feat/x, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feat/x · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
+   "name": "an approval of the base left out: refused once",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE_P3",
+    "--slug",
+    "hr",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "^REFUSED: ledger-approvals U-2: "
+    ],
+    "stdout_lacks": [
+     "^Wrote handoff to: "
+    ]
+   }
+  },
+  {
    "name": "P (resumed): publish a handoff after the claim, with a new approval typed after the resume",
    "now": "2026-10-21T14:30:00+03:00",
    "cwd": "$TMP/repo",

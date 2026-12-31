@@ -261,10 +261,11 @@ sub run {
         $row->{approval_classes} = $ap->{classes} || [];
     }
     # 0.1.28: a usable approval the draft neither holds nor ends is named before anything is written:
-    # publish refuses once for it, and the next call saves without it.
+    # publish refuses once for it, and the next call saves without it. Not in a plugin handoff turn: an
+    # approval written there is context only, so the next session asks with or without the line.
     my $told_f = "$dir/$skills::stage::APPR_TOLD";
     my %was_told = map { $_ => 1 } split /\n/, skills::util::read_text($told_f) // '';
-    my @left = grep { !$was_told{$_} } map { $_->[1] } grep { $_->[0] eq 'approval-dropped' && $_->[1] =~ /\AU-[0-9]+\z/ } @a;
+    my @left = defined $ht ? () : grep { !$was_told{$_} } map { $_->[1] } grep { $_->[0] eq 'approval-dropped' && $_->[1] =~ /\AU-[0-9]+\z/ } @a;
     skills::util::append_line($told_f, "$_\n") for @left;
     my $saved = !@b && !@left;   # the lines below are printed for a file that is then written
     # Under the first line of each id in this run, its `  why: … · fix: …` line from

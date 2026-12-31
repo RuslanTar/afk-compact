@@ -537,17 +537,17 @@ plugin/helper/lib/skills/publish.pm:104	S1	run	code	-f	yes	expr	-		$extra{$f} = 
 plugin/helper/lib/skills/publish.pm:107	S1	run	code	-f	yes	expr	-		if ($s->{previous_handoff} && -f $s->{previous_handoff}) {
 plugin/helper/lib/skills/publish.pm:111	S1	run	code	-f	yes	expr	-		if (($s->{previous_kind} // '') eq 'foreign' && $s->{own_previous_handoff} && -f $s->{own_previous_handoff}) {
 plugin/helper/lib/skills/publish.pm:146	S1	run	code	-f	yes	expr	-		if (ref $s->{ledger_copy} eq 'HASH' && defined $s->{ledger_copy}{path} && -f $s->{ledger_copy}{path}
-plugin/helper/lib/skills/publish.pm:345	S1	run	code	-d	yes	expr	-		skills::util::mkdir_p($bucket) unless -d $bucket;
-plugin/helper/lib/skills/publish.pm:386	S1	run	code	stat	yes	-	-		mtime => skills::util::iso_local((stat $dest)[9]), copied_at => skills::util::iso_local($now),
-plugin/helper/lib/skills/publish.pm:449	S1	run	code	-e	yes	expr	-		unlink $tmp if -e $tmp;
-plugin/helper/lib/skills/publish.pm:601	S1	_place	code	-e,-l	yes,no	expr,expr	W-FS-4		if ($eexist || -e $path || -l $path) {
-plugin/helper/lib/skills/publish.pm:611	S1	_place	code	stat	n/a (fstat)	fh	-		my @mine = (stat $fh)[0, 1];
-plugin/helper/lib/skills/publish.pm:632	S1	_place	code	lstat	no	-	W-FS-4		my @now = lstat $path;
-plugin/helper/lib/skills/publish.pm:633	S1	_place	code	-f	no	_ (from lstat)	-		unlink $path if @now && -f _ && $now[0] == $mine[0] && $now[1] == $mine[1];
-plugin/helper/lib/skills/publish.pm:644	S1	_claimed_free	code	-e,-l	yes,no	expr,expr	W-FS-4		return 0 if -e $p || -l $p;
-plugin/helper/lib/skills/publish.pm:686	S1	_ledger_base	code	stat	yes	-	-		grep { /\.md\z/ && ((stat $_)[9] // 0) >= ($rec->{epoch} // 0) }   # older files are not read
-plugin/helper/lib/skills/publish.pm:692	S1	_ledger_base	code	-f	yes	expr	-		next unless -f $p && (eval { skills::util::sha256_file($p) } // '') eq ($rec->{sha256} // '');
-plugin/helper/lib/skills/publish.pm:696	S1	_ledger_base	code	-f	yes	expr	-		return { text => undef, expected => $rec->{ids}, why => "$rec->{path} " . (-f $rec->{path} ? 'changed' : 'is gone') . ' since begin, and the copy in the stage too' };
+plugin/helper/lib/skills/publish.pm:346	S1	run	code	-d	yes	expr	-		skills::util::mkdir_p($bucket) unless -d $bucket;
+plugin/helper/lib/skills/publish.pm:387	S1	run	code	stat	yes	-	-		mtime => skills::util::iso_local((stat $dest)[9]), copied_at => skills::util::iso_local($now),
+plugin/helper/lib/skills/publish.pm:450	S1	run	code	-e	yes	expr	-		unlink $tmp if -e $tmp;
+plugin/helper/lib/skills/publish.pm:602	S1	_place	code	-e,-l	yes,no	expr,expr	W-FS-4		if ($eexist || -e $path || -l $path) {
+plugin/helper/lib/skills/publish.pm:612	S1	_place	code	stat	n/a (fstat)	fh	-		my @mine = (stat $fh)[0, 1];
+plugin/helper/lib/skills/publish.pm:633	S1	_place	code	lstat	no	-	W-FS-4		my @now = lstat $path;
+plugin/helper/lib/skills/publish.pm:634	S1	_place	code	-f	no	_ (from lstat)	-		unlink $path if @now && -f _ && $now[0] == $mine[0] && $now[1] == $mine[1];
+plugin/helper/lib/skills/publish.pm:645	S1	_claimed_free	code	-e,-l	yes,no	expr,expr	W-FS-4		return 0 if -e $p || -l $p;
+plugin/helper/lib/skills/publish.pm:687	S1	_ledger_base	code	stat	yes	-	-		grep { /\.md\z/ && ((stat $_)[9] // 0) >= ($rec->{epoch} // 0) }   # older files are not read
+plugin/helper/lib/skills/publish.pm:693	S1	_ledger_base	code	-f	yes	expr	-		next unless -f $p && (eval { skills::util::sha256_file($p) } // '') eq ($rec->{sha256} // '');
+plugin/helper/lib/skills/publish.pm:697	S1	_ledger_base	code	-f	yes	expr	-		return { text => undef, expected => $rec->{ids}, why => "$rec->{path} " . (-f $rec->{path} ? 'changed' : 'is gone') . ' since begin, and the copy in the stage too' };
 plugin/helper/lib/skills/restore.pm:18	S1	_handoff_arg	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($argv->[0]);
 plugin/helper/lib/skills/restore.pm:19	S1	_handoff_arg	code	-f	yes	expr	-		die skills::cli::refuse('not-found') unless defined $p && -f $p;
 plugin/helper/lib/skills/restore.pm:40	S1	verify	code	-s	yes	expr	-		my $sz = -s $r->{origin};
