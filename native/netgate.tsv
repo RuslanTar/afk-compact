@@ -882,6 +882,8 @@ libc	src/skills/wait_scan.rs	WNOHANG	the same call
 
 ## tests/hook_events.rs
 
+## tests/hook_start.rs
+
 ## tests/cmd_status.rs
 
 ## tests/hook_pages.rs
@@ -895,4 +897,5 @@ libc	src/skills/wait_scan.rs	WNOHANG	the same call
 ## tests/cmd_publish.rs
 
 ## tests/cmd_skills.rs
+
 ## tests/common/twin.rs (watch_end.rs and cmd_reconcile.rs)

@@ -112,18 +112,20 @@ pub const PORTED: &[&str] = &[
     "corelib",
     "approvals",
     "w_root_check",
-    "skills",
+    "assemble_goldens",
     "detect_tsv",
     "repo_check",
     "handoff_turn_api",
     "watch_end",
     "rollup",
-    "reconcile_run",
-    "reconcile_call",
+    "skills",
     "watch_call",
     "watch_step",
+    "reconcile_run",
+    "reconcile_call",
     "handoff_facts",
     "copy_text",
+    "w_fs_2",
 ];
 
 const USAGE: &str = "usage: __test ping | __test <builtin> --root DIR";

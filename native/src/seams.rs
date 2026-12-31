@@ -53,6 +53,8 @@
 //!                  on Windows runs the console handler on a new thread, as the system does,
 //!                  and on unix sends the signal the event stands for (INT or TERM)
 //!   panic          panic (exit 70 in command mode, 0 in hook mode)
+//!   later=WHAT     hook mode, once the payload is read and before the event's work: panic (`panic`);
+//!                  `hang` and `again`: panic too, and the row it writes hangs or panics
 //!   abort          std::process::abort (SIGABRT, no clean-ups: a fatal error's stand-in)
 //!   exit=N         exit N through the exit routine
 //!   perl           hand the call over to Perl now (corelib::handover)
@@ -60,7 +62,8 @@
 //!
 //! A second one: STORE_TEST_ANSWER_OUT, a new file in which this process says who answers the call,
 //! for a runner that must not take Perl's answer for this helper's: `native` at the start, then
-//! `to perl` before a hand-over (corelib::handover), which is refused when that cannot be written.
+//! `to perl` before a hand-over (corelib::handover), which is refused when that cannot be written; `to
+//! perl: <word>` when the call is Perl's by design (corelib/hook/mod.rs: `rulings_pages`, `event`).
 //! `take_answer_out` takes the variable out of the environment: the file is about this call alone,
 //! and no child of it, whichever helper that is, can write there.
 
@@ -158,15 +161,16 @@ pub fn take_answer_out() {
 }
 
 /// Says that Perl answers this call. The name of the note the launcher then leaves when it starts
-/// Perl; None when nobody asked. An error: it could not be said.
-pub fn answer_to_perl() -> std::io::Result<Option<OsString>> {
+/// Perl; None when nobody asked. An error: it could not be said. `why`: a word, or none.
+pub fn answer_to_perl(why: &str) -> std::io::Result<Option<OsString>> {
     let Some((path, file)) = ANSWER.get() else {
         return Ok(None);
     };
     let mut file = file
         .as_ref()
         .ok_or_else(|| std::io::Error::other("no answer file"))?;
-    file.write_all(b"to perl\n")?;
+    let word = if why.is_empty() { "" } else { ": " };
+    file.write_all(format!("to perl{word}{why}\n").as_bytes())?;
     let mut note = path.clone();
     note.push(".launcher");
     Ok(Some(note))
@@ -211,6 +215,21 @@ pub fn run_native_do(_argv: &[OsString]) {
         };
         run_action(name, arg);
     }
+}
+
+static LATER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// The action `later=WHAT` left for a hook (see the module text).
+pub fn run_later() {
+    let Some(what) = LATER.get() else { return };
+    match what.as_str() {
+        "hang" => crate::exit::on_hook_panic(Box::new(|| {
+            std::thread::sleep(std::time::Duration::from_secs(100));
+        })),
+        "again" => crate::exit::on_hook_panic(Box::new(|| panic!("planted panic in its row"))),
+        _ => {}
+    }
+    panic!("planted panic (STORE_TEST_NATIVE_DO later={what})");
 }
 
 fn run_action(name: &str, arg: &str) {
@@ -269,6 +288,9 @@ fn run_action(name: &str, arg: &str) {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
         "panic" => panic!("planted panic (STORE_TEST_NATIVE_DO)"),
+        "later" => {
+            let _ = LATER.set(arg.to_string());
+        }
         #[allow(clippy::disallowed_methods)] // the seam's planted fatal error
         "abort" => std::process::abort(),
         "exit" => crate::exit::exit(arg.parse().unwrap_or(70)),

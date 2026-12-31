@@ -275,6 +275,8 @@ pub fn plugin_root() -> Option<std::path::PathBuf> {
 }
 
 fn main() {
+    // a hook's time budgets count from here
+    corelib::hook::mark_start();
     plat::set_umask_077();
     seams::take_answer_out();
     let argv: Vec<OsString> = std::env::args_os().skip(1).collect();

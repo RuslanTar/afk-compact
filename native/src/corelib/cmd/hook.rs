@@ -1,4 +1,3 @@
-//! `hook` (plugin/helper/cmd/hook.pl), parts C and D of the port.
+//! `hook` (plugin/helper/cmd/hook.pl): corelib/hook. An event that is not ported yet is handed to Perl.
 
-/// None until the command is ported (cmd/mod.rs).
-pub const RUN: Option<crate::Run> = None;
+pub const RUN: Option<crate::Run> = Some(crate::corelib::hook::run);

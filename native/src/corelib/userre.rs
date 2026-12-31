@@ -230,6 +230,12 @@ pub fn sub_limits(sub: &str) -> Option<(f64, f64, Option<f64>)> {
         "measure" => (0.5, 0.6, None),
         "sweep" | "save-copy" => (1.0, 2.0, Some(5.0)),
         "checkpoint" => (1.0, 2.0, Some(6.0)),
+        // cmd/hook.pl %REGEX_S
+        "hook.PreCompact" | "hook.SessionStart" | "hook.SessionEnd" => (0.5, 1.0, None),
+        "hook.PostCompact" => (1.0, 2.0, Some(6.0)),
+        "hook.Stop" => (1.0, 1.5, Some(3.0)),
+        "hook.SubagentStop" => (0.3, 0.6, None),
+        "hook.StopFailure" | "hook.PermissionDenied" | "hook.UserPromptSubmit" => (0.25, 0.4, None),
         _ => return None,
     })
 }

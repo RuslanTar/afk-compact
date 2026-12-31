@@ -48,6 +48,8 @@ pub mod task_dirs;
 pub mod testcall;
 pub mod thresholds;
 pub mod transcript_scan;
+pub mod values;
+pub mod window;
 
 /// This module's `__test` builtins (testcmd.rs).
 pub fn test_builtins() -> &'static [Builtin] {
@@ -61,12 +63,8 @@ pub fn test_builtins() -> &'static [Builtin] {
             run: t_rollup,
         },
         Builtin {
-            name: "reconcile_run",
-            run: t_reconcile_run,
-        },
-        Builtin {
-            name: "reconcile_call",
-            run: t_reconcile_call,
+            name: "w_fs_2",
+            run: cache_save::t_w_fs_2,
         },
         Builtin {
             name: "watch_call",
@@ -75,6 +73,14 @@ pub fn test_builtins() -> &'static [Builtin] {
         Builtin {
             name: "watch_step",
             run: testcall::step,
+        },
+        Builtin {
+            name: "reconcile_run",
+            run: t_reconcile_run,
+        },
+        Builtin {
+            name: "reconcile_call",
+            run: t_reconcile_call,
         },
     ]
 }

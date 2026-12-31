@@ -119,6 +119,10 @@ pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
             run: testcall::call,
         },
         crate::testkit::Builtin {
+            name: "assemble_goldens",
+            run: assemble::goldens,
+        },
+        crate::testkit::Builtin {
             name: "w_root_check",
             run: testroots::w_root_check,
         },

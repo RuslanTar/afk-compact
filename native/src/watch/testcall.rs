@@ -11,8 +11,9 @@ use super::io::{self, Die, set};
 use super::rows::Guard;
 use super::shape::{self, Input, Known, Times};
 use super::spec::Spec;
+use super::thresholds::Constants;
 use super::transcript_scan::{self, FileRes, Swept};
-use super::{heading, hooks, hturn, spec_lists};
+use super::{deliver, heading, hooks, hturn, spec_lists, stop};
 use crate::corelib::rc::{Init, RunCtx};
 use crate::corelib::transcript_rows::IdlePrefixes;
 use crate::corelib::{push_words, util};
@@ -69,6 +70,7 @@ fn call(v: &Val) -> Result<Result<Val, Die>, String> {
             row(&ctx, "postcompact", r)
         }
         "sweep" => Ok(sweep(&Ctx::of_perl(given), &spec, v)),
+        "stop" => Ok(stop(&mut Ctx::of_perl(given), &spec, v)),
         "hturn" => {
             let ctx = Ctx::of_perl(given);
             let turns = hturn::Turns::load(&ctx);
@@ -135,7 +137,7 @@ fn call(v: &Val) -> Result<Result<Val, Die>, String> {
 }
 
 /// `watch_step`: one hook event, or a sweep that is kept, in a whole run context: `{"sid", "root", "event":
-/// "PreCompact" | "PostCompact" | "sweep", "payload", "given"}` -> null. What it does is in the files.
+/// "PreCompact" | "PostCompact" | "Stop" | "sweep", "payload", "given"}` -> null. What it does is in the files.
 pub fn step(ctx: &testkit::Ctx, line: &Tv) -> Result<Tv, String> {
     let v = jsonc::decode(&ctx.bytes(line)?).map_err(|e| e.0)?;
     let text = |k: &str| util::plain_at(&v, k).map(|p| p.b);
@@ -150,6 +152,7 @@ pub fn step(ctx: &testkit::Ctx, line: &Tv) -> Result<Tv, String> {
     let event = match text("event").as_deref() {
         Some(b"PreCompact") => Compaction::Pre,
         Some(b"PostCompact") => Compaction::Post,
+        Some(b"Stop") => return Ok(whole_stop(&mut rc, &v)),
         _ => {
             let ctx = Ctx::new(&mut rc, own("payload"));
             let spec = Spec::load(&ctx);
@@ -162,6 +165,27 @@ pub fn step(ctx: &testkit::Ctx, line: &Tv) -> Result<Tv, String> {
     };
     hook::compaction(&mut rc, event, own("payload"), own("given"));
     Ok(Tv::Null)
+}
+
+/// watch::on_stop in a whole run context: `given` is `{"waits": {key: file}, "busy", "away", "script", "left"}`.
+fn whole_stop(rc: &mut RunCtx, v: &Val) -> Tv {
+    let none = Val::Null;
+    let given = v.get("given").unwrap_or(&none);
+    let mut own = stop::Given {
+        left: given.get("left").map(io::number),
+        ..stop::Given::default()
+    };
+    if let Some(Val::Map(kv)) = given.get("waits") {
+        let l = kv.iter().map(|(k, f)| (k.b.clone(), io::text_of(f)));
+        own.waits.files = l.collect();
+    }
+    own.waits.busy = util::truthy(given.get("busy"));
+    own.reader.away = util::truthy(given.get("away"));
+    own.reader.script = util::truthy(given.get("script"));
+    let payload = v.get("payload").cloned().unwrap_or(Val::Null);
+    stop::on_stop(rc, payload, own).map_or(Tv::Null, |l| {
+        Tv::Obj(vec![("$b64".into(), Tv::Str(testkit::b64_encode(&l)))])
+    })
 }
 
 /// What the small readers of a spec give.
@@ -215,6 +239,40 @@ fn sweep(ctx: &Ctx, spec: &Spec, v: &Val) -> Val {
             ("state", run.state.clone()),
         ]),
     }
+}
+
+/// watch.pm `on_stop` from the sweep on, kept: `{"ctx", "left"?, "system_message"?}` -> the line, or null.
+fn stop(ctx: &mut Ctx, spec: &Spec, v: &Val) -> Val {
+    let given = v.get("ctx").unwrap_or(&Val::Null);
+    let start = Instant::now();
+    if let Some(Val::Map(kv)) = given.get("copy_waits") {
+        let own = kv.iter().map(|(k, f)| (k.b.clone(), io::text_of(f)));
+        ctx.waits.files = own.collect();
+    }
+    ctx.waits.busy = util::truthy(given.get("reconcile_busy"));
+    let mode = if util::truthy(v.get("system_message")) {
+        deliver::Mode::SystemMessage
+    } else {
+        deliver::Mode::StatusOnly
+    };
+    let extra = crate::corelib::settings_rules::Extra::default();
+    let own = stop::Own {
+        clamp: Constants::of_clamp(spec.get("clamp")),
+        secrets: spec.secret_classes(&extra),
+        reader: deliver::Reader {
+            away: util::truthy(given.get("away")),
+            script: util::truthy(given.get("script")),
+            mode,
+        },
+    };
+    let clock = stop::Clock::new(start, v.get("left").map(io::number));
+    let _ = ctx.note_watcher_value();
+    let guard = Guard::of_value(spec, &ctx.settings.protected_branches);
+    let idle = IdlePrefixes::load(&crate::corelib::ctx::Ctx::load(&ctx.plugin_root));
+    let budget = v.get("bytes").map_or(0.0, io::number) as u64;
+    let swept = transcript_scan::run_with(ctx, guard, idle, spec, clock.soft, budget);
+    let out = stop::after_sweep(ctx, spec, &own, swept, clock);
+    out.map_or(Val::Null, |l| io::bstr(&l))
 }
 
 fn file_view(f: &FileRes) -> Val {

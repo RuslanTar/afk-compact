@@ -108,6 +108,7 @@ pat! {
     GATE = re("m", r"^\s*Gate:[ \t]*([^·\n]*)");
     BLOCKED_NOTE = re("m", r"^\s*Status:\s*hard-blocked\b([^·\n]*)");
     FOR_QUOTE = re("", "\\s+—\\s+for\\s+\".*\\z");
+    UNSTABLE = re("m", r"(?:^|· )Acuity: unstable\b|checkpoint: MID-STEP\b");
     SEE_HANDOFF = re("i", r"\bsee handoff\b");
 }
 
@@ -451,26 +452,31 @@ fn items(next: &[PStr]) -> Vec<PStr> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Step1 {
+pub(super) enum Step1 {
     None,
     Proposed,
     Set,
     Missing,
 }
 
-/// The lane facts of a summary that copy_status goes by (`_read_lane`; its `starts` and `asks`,
-/// what an automatic continue goes by, come with `lane_left`, the hook's).
-struct Lane {
-    status: Option<String>,
-    todo: usize,
-    unmarked: usize,
+/// The lane facts of a summary that copy_status and copies_lane.rs go by (`_read_lane`).
+pub(super) struct Lane {
+    pub(super) status: Option<String>,
+    pub(super) todo: usize,
+    pub(super) done: usize,
+    pub(super) unmarked: usize,
     /// Steps to do that can run.
     free: usize,
-    elsewhere: bool,
-    listed: bool,
-    step1: Step1,
+    pub(super) elsewhere: bool,
+    pub(super) listed: bool,
+    pub(super) step1: Step1,
     /// `Gate: none`, and nothing else holds Step 1.
     gate_none: bool,
+    /// What an automatic continue goes by: a step to do that no form holds, and one that a form holds on
+    /// the user.
+    pub(super) starts: bool,
+    pub(super) asks: bool,
+    pub(super) unstable: bool,
 }
 
 fn read_lane(t: &PStr) -> Lane {
@@ -569,6 +575,11 @@ fn read_lane(t: &PStr) -> Lane {
         _ if Some(i) == at1 && mark1 == Some(Waits::Held(Hold::User)) => Some(Hold::User),
         _ => hold_of(&list[i], &rows),
     };
+    let step1_free = step1 == Step1::Set
+        && !g.b.is_empty()
+        && !gated1
+        && own1.is_none()
+        && at1.is_none_or(|a| forms[a].is_none());
     let to_do: Vec<usize> = (0..list.len()).filter(|&i| todo(i)).collect();
     Lane {
         status,
@@ -579,17 +590,26 @@ fn read_lane(t: &PStr) -> Lane {
         listed,
         step1,
         gate_none: !g.b.is_empty() && held1.is_none(),
+        done: marks.iter().filter(|m| **m == Some(Mark::Done)).count(),
+        starts: step1_free || to_do.iter().any(|&i| forms[i].is_none()),
+        asks: forms.contains(&Some(Hold::User)),
+        unstable: UNSTABLE.is(&at),
     }
+}
+
+/// The lane facts of a summary's text, read as characters.
+pub(super) fn lane_of(body: &PStr) -> Lane {
+    let t = util::text(&body.b);
+    read_lane(&if t.utf8 || t.b.is_ascii() {
+        chars(&t.b)
+    } else {
+        t.upgraded()
+    })
 }
 
 /// copies::copy_status: `completed`, `blocked` or `in-progress`.
 pub fn copy_status(body: &PStr) -> &'static str {
-    let t = util::text(&body.b);
-    let f = read_lane(&if t.utf8 || t.b.is_ascii() {
-        chars(&t.b)
-    } else {
-        t.upgraded()
-    });
+    let f = lane_of(body);
     let done = matches!(f.step1, Step1::None | Step1::Proposed);
     match f.status.as_deref() {
         Some("finished" | "done")

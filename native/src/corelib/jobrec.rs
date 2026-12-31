@@ -420,12 +420,12 @@ pub fn read_rows(f: &[u8]) -> Vec<Val> {
 /// damaged row moves the border between them, as in Perl.
 pub type Claim = Vec<u8>;
 
-fn claim(task: &[u8], sha: &[u8]) -> Claim {
+pub(super) fn claim(task: &[u8], sha: &[u8]) -> Claim {
     util::join(&[task, b"\t", sha])
 }
 
 /// `$row->{key} // ''`; None for a list or an object, which equals nothing.
-fn word(row: &Val, key: &str) -> Option<Vec<u8>> {
+pub(super) fn word(row: &Val, key: &str) -> Option<Vec<u8>> {
     match row.get(key) {
         None | Some(Val::Null) => Some(Vec::new()),
         Some(v) => util::scalar(v).map(|p| p.key_form().into_owned()),
