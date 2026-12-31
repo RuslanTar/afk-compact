@@ -113,6 +113,7 @@ pub const PORTED: &[&str] = &[
     "w_root_check",
     "watch_end",
     "rollup",
+    "reconcile_run",
     "detect_tsv",
     "copy_text",
 ];

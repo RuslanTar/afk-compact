@@ -1159,6 +1159,110 @@ fn settings_roots_and_seams() {
     assert!(perl(&r[6], 0, ".classic.jsonl").contains("copy_attribution_failed"));
 }
 
+/// Stands in the stage for `ident`: reconcile::run with a budget, its counts out. For a budget of 400 ms,
+/// too little for a sweep, Perl gets a minute and a sweep that wants more than that.
+const DRIVER: &str = r#"use strict; use warnings;
+package cmd_drive;
+my $in = do { local $/; <STDIN> };
+my $j = jsonc::decode($in)->{in};
+rc::init(sid => $j->{sid}, flags => { handoff_root => $j->{root} });
+if ($j->{budget_ms} == 400) { $reconcile::SWEEP_MIN_MS = 1e9; $j->{budget_ms} = 60000 }
+my $n = reconcile::run(transcript => $j->{transcript}, cwd => $j->{cwd}, budget_ms => $j->{budget_ms}, final => $j->{final},
+                       cutoff => reconcile::cutoff());
+delete $n->{lock_error};
+print jsonc::encode_bytes(jsonc::obj(id => undef, out => jsonc::encode_bytes($n))), "\n";
+exit 0;
+"#;
+
+/// A run that has no time, or too little for a sweep, names the stashes it leaves.
+#[test]
+fn what_a_run_out_of_time_leaves() {
+    let w = world("rec-budget");
+    std::fs::write(w.stage().join("helper/cmd/ident.pl"), DRIVER).unwrap();
+    let one = summary(N1, "main", "one");
+    let run = |ms: u32, last: u8| {
+        Step {
+        stdin: format!(
+            "{{\"id\":null,\"in\":{{\"sid\":\"{SID}\",\"root\":\"{}\",\"transcript\":\"{}\",\"cwd\":\"{}\",\
+             \"budget_ms\":{ms},\"final\":{last}}}}}\n",
+            w.at("w"),
+            w.at("x/t.jsonl"),
+            w.at("x")
+        )
+        .into_bytes(),
+        ..Step::default()
+    }
+    };
+    let main = [("nonce", "\"a1b2c3d4\""), ("scope", "\"main\"")];
+    let named = [
+        DEFERRED,
+        main[0],
+        ("dispatch", "\"0f0f0f0f\""),
+        ("deferred", "\"caf\u{e9}\""),
+    ];
+    let rec = |c: Case| put(c, record(N1, 700.0, "mod-hook", ""));
+    let late = |c: Case| c.step(run(400, 0)).step(run(400, 1));
+    let none = |c: Case| c.step(run(0, 0)).step(run(0, 1));
+    let odd = |c: Case| {
+        c.file(&at("/pending/h12345-2.post.md"), "x")
+            .file(&at("/pending/0a0a0a0a.mod.md"), &one)
+            .file(&at("/pending/a1b2c3d4.mod.md"), &one)
+            .file(&at("/pending/x.md"), "x")
+    };
+    let proven = |name: &str| {
+        stash(rec(base(name)), &w, "a1b2c3", 50.0, &one, &named)
+            .file("x/t.jsonl", bound(49.0, "u-1", ""))
+    };
+    let lay = |name: &str| stash(rec(base(name)), &w, "a1b2c3", 50.0, &one, &main);
+    let all = [
+        none(odd(lay("no time"))),
+        none(odd(proven("no time, a deferred one"))),
+        late(lay("no time to sweep")),
+        late(proven("no time to sweep a deferred one")),
+        late(odd(lay("no time to sweep, more stashes"))),
+        late(stash(
+            base("one of no scope is saved"),
+            &w,
+            "h12345",
+            50.0,
+            "x",
+            &[],
+        )),
+        odd(proven("time enough")).step(run(1999, 0)),
+    ];
+    let words = |c: &Case, a: &[&str]| {
+        let mut c = c.clone();
+        for s in &mut c.steps {
+            s.args = a.iter().map(|a| a.to_string()).collect();
+        }
+        c
+    };
+    let r = twin::all_same(&all, |c| {
+        let p = w.run(Who::Perl, &words(c, &["ident"]));
+        let c = words(c, &["__test", "reconcile_run", "--root", "/"]);
+        let quick = |n: &Ran, t: std::time::Instant| {
+            t.elapsed().as_millis() < 300 || twin::first_difference(n, &p).is_none()
+        };
+        let mut n = Vec::new();
+        for _ in 0..6 {
+            let t = std::time::Instant::now();
+            n = w.run(Who::Native, &c);
+            if quick(&n, t) {
+                break;
+            }
+        }
+        (p, n)
+    });
+    let line = out(&r[0], 0);
+    assert!(
+        line.contains("i:h12345-2") && line.contains("n:a1b2c3d4"),
+        "{line}"
+    );
+    assert!(out(&r[2], 0).contains("waited\\\":1"), "{}", out(&r[2], 0));
+    assert!(out(&r[3], 0).contains("n:0f0f0f0f"), "{}", out(&r[3], 0));
+    assert!(out(&r[6], 0).contains("saved\\\":"), "{}", out(&r[6], 0));
+}
+
 /// AT-ST-06's source half (tests/contract/gates.md, `no-age-rule`): no code line of the modules that
 /// settle a stash or a copy reads a file's time.
 fn file_time(code: &str) -> Option<&str> {
