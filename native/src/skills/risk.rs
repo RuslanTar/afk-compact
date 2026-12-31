@@ -584,18 +584,23 @@ fn start_changed(top: &PStr, heads: Option<&StartHeads>) -> Start {
 
 /// skills::risk::start_heads: for each work tree the commit of the oldest record that names it, among this
 /// session's live records and those of its predecessors through `clear` and `handoff-resume`. Empty
-/// without a session.
+/// without a session, and when a file on the way is one that only Perl's reader takes ([`perls_json`]).
 pub fn start_heads(c: &Sctx, sid: Option<&PStr>) -> StartHeads {
     let mut out = StartHeads::default();
     let Some(sid) = sid.filter(|s| !s.b.is_empty()) else {
         return out;
     };
-    let of = |sid: &PStr, live: bool| {
+    let mut whole = true;
+    let mut of = |sid: &PStr, live: bool| {
+        let link = |r: &PStr| glue(&[r, &"/.sessions/", sid, &".lineage.json"]);
+        let mut links = c.read_roots().into_iter().map(link);
+        whole &= !links.find(sutil::exists).is_some_and(|f| perls_json(&f));
         let named = |r: &Record| {
             let own = str_at(&r.data, "session_id").is_some_and(|x| util::eq(&x, sid));
             own && (r.live || !live) && str_at(&r.data, "worktree").is_some()
         };
         let mut l = c.records(Some(&util::head(sid, 8).b));
+        whole &= !l.iter().any(|r| perls_json(&r.path));
         l.retain(named);
         l
     };
@@ -603,6 +608,9 @@ pub fn start_heads(c: &Sctx, sid: Option<&PStr>) -> StartHeads {
     let on = |r: &PStr| util::is(r, "clear") || util::is(r, "handoff-resume");
     for p in c.chain(sid, 3).iter().take_while(|p| on(&p.reason)) {
         l.extend(of(&p.sid, false));
+    }
+    if !whole {
+        return out;
     }
     l.sort_by_key(|r| time_of(&r.data));
     for r in l {
@@ -619,6 +627,15 @@ pub fn start_heads(c: &Sctx, sid: Option<&PStr>) -> StartHeads {
         out.0.push((tree, head));
     }
     out
+}
+
+/// A file this helper's JSON reader refuses and the skills' Perl one may take: one with a control character
+/// written raw. An older start commit may stand in it.
+fn perls_json(path: &PStr) -> bool {
+    sutil::read_file(path, Some(65536)).is_some_and(|raw| {
+        let line = raw.strip_suffix(b"\n").unwrap_or(&raw);
+        line.iter().any(|c| *c < 0x20) && sutil::json_decode(&raw).is_none()
+    })
 }
 
 /// skills::risk::_recorded_commands: the commands of every session's jobs.jsonl.

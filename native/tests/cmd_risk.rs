@@ -63,6 +63,15 @@ fn record(w: &World, repo: &str, head: &str) {
     w.put(&format!("{}/.sessions/by-pid/{f}", root(w)), data);
 }
 
+/// The two sessions before this one.
+fn linked_to(w: &World, reason: &str) {
+    let r = root(w);
+    let link =
+        |p: &str| format!("{{\"previous_session_id\":\"{p}\",\"lineage_reason\":\"{reason}\"}}");
+    w.put(&format!("{r}/.sessions/{SID}.lineage.json"), link(OLD));
+    w.put(&format!("{r}/.sessions/{OLD}.lineage.json"), link(OLDER));
+}
+
 /// The random id of a session without a record.
 fn plain(mut t: String) -> String {
     let at: Vec<usize> = t.match_indices("anon-").map(|(i, _)| i + 5).collect();
@@ -212,12 +221,8 @@ fn builds_and_starts() {
         let start = start.clone();
         move |w: &World| {
             record(w, "g/repo", "\"0000000\"");
+            linked_to(w, reason);
             let r = root(w);
-            let link = |p: &str| {
-                format!("{{\"previous_session_id\":\"{p}\",\"lineage_reason\":\"{reason}\"}}")
-            };
-            w.put(&format!("{r}/.sessions/{SID}.lineage.json"), link(OLD));
-            w.put(&format!("{r}/.sessions/{OLD}.lineage.json"), link(OLDER));
             let old = format!(
                 "{{\"session_id\":\"{OLDER}\",\"worktree\":\"{}\",\"head\":\"{start}\",\
                  \"ts\":\"2026-10-01T00:00:00Z\"}}",
@@ -232,6 +237,21 @@ fn builds_and_starts() {
         assert_eq!(first(&a), none, "{reason}");
     }
     asks(&linked("fork"), "is not known", "make test");
+    // a predecessor's record: torn it counts for nothing; one that Perl's reader alone takes is not known
+    let odd = |data: &'static str| {
+        let (start, f) = (start.clone(), "7-1790000000.ended-2d5e7a10.json");
+        move |w: &World| {
+            linked_to(w, "clear");
+            record(w, "g/repo", &format!("\"{start}\""));
+            w.put(&format!("{}/.sessions/by-pid/{f}", root(w)), data);
+        }
+    };
+    let torn = ask(&w, &odd("{\"session_id\":"), "g/repo", "make test");
+    assert_eq!(first(&torn), none);
+    let raw = odd("{\"session_id\":\"2d5e7a10-1111-4222-8333-444455556666\",\"cwd\":\"a\tb\"}");
+    let args = ["--cmd-file", "ROOT/c/cmd", "--cwd", "ROOT/g/repo"];
+    let a = run(&w, Who::Native, &raw, &args).0;
+    assert!(a.1.contains("is not known"), "{a:?}");
     // recorded commands
     let jobs = |w: &World| {
         at_start(w);
