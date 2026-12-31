@@ -47,8 +47,13 @@ pub mod testrest;
 pub mod wait;
 pub mod wait_scan;
 pub mod workfacts;
+||||||| merged common ancestors
+pub mod testskills;
 
-/// This module's `__test` builtins (testcmd.rs); none yet.
+/// This module's `__test` builtins (testcmd.rs): `skills` (testskills.rs).
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[]
+    &[crate::testkit::Builtin {
+        name: "skills",
+        run: testskills::call,
+    }]
 }
