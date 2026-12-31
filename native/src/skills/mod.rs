@@ -8,6 +8,8 @@ pub mod cli;
 pub mod core;
 pub mod denied;
 pub mod gitfacts;
+pub mod patterns;
+pub mod perl;
 pub mod prune;
 pub mod prune_guard;
 pub mod quotes;
@@ -19,10 +21,14 @@ pub mod store;
 pub mod sutil;
 pub mod testskills;
 
-/// This module's `__test` builtins (testcmd.rs): `skills` (testskills.rs).
+/// This module's `__test` builtins (testcmd.rs): the approvals' (approvals/testcall.rs) and `skills`
+/// (testskills.rs).
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[crate::testkit::Builtin {
-        name: "skills",
-        run: testskills::call,
-    }]
+    &[
+        approvals::testcall::BUILTIN,
+        crate::testkit::Builtin {
+            name: "skills",
+            run: testskills::call,
+        },
+    ]
 }
