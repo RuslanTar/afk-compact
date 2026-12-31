@@ -604,7 +604,7 @@ sub resolve {
         my ($key, $type, $fallback) = @$k[0 .. 2];
         my $default = ref $uc->{$key} eq 'HASH' && exists $uc->{$key}{default} ? $uc->{$key}{default} : (defined &paths::named ? paths::named($fallback) : $fallback);
         my ($v, $s);
-        my $env = $ENV{ 'CLAUDE_PLUGIN_OPTION_' . uc $key };
+        my $env = testgate::opt_env($key);
         my $file_only = $FILE_ONLY{$key};
         my $no_flag = $NO_FLAG{$key};
         push @notes, "$key: settings file only" if ($file_only || $no_flag) && (!_unset($flags->{$key}) || !_unset($env));
@@ -646,7 +646,7 @@ sub resolve {
     my %legacy;
     for my $key (grep { exists $SWITCH{$_} } map { $_->[0] } @KEYS) {
         my @from = ((!$ambiguous && ref $opts eq 'HASH') ? $opts->{$key} : undef,
-                    ($FILE_ONLY{$key} || $NO_FLAG{$key}) ? () : ($flags->{$key}, $ENV{ 'CLAUDE_PLUGIN_OPTION_' . uc $key }));
+                    ($FILE_ONLY{$key} || $NO_FLAG{$key}) ? () : ($flags->{$key}, testgate::opt_env($key)));
         for my $v (@from) {
             my ($w, $old) = switch_read($key, $v);
             next unless defined $w && $old;
@@ -668,7 +668,7 @@ sub resolve {
         my %rank = map { $order[$_] => $_ } 0 .. $#order;
         my $sw = exists $SWITCH{$key};
         my $say = sub { return $sw ? switch_form($key, $_[0]) : $_[0] };
-        my $env = $ENV{ 'CLAUDE_PLUGIN_OPTION_' . uc $key };
+        my $env = testgate::opt_env($key);
         my $uck = ref $uc->{$key} eq 'HASH' && exists $uc->{$key}{default} ? $uc->{$key}{default} : undef;
         my ($best, $bsrc);
         for my $cand (['settings', (!$ambiguous && ref $opts eq 'HASH') ? $opts->{$key} : undef], ['flag', $flags->{$key}],

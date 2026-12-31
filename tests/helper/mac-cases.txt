@@ -1,0 +1,198 @@
+# The helper cases that stay on a Mac: tests/helper/run.pl --part mac runs these, --part pc all the others.
+#
+# One case folder per line, as its path under tests/helper, then `# <why>`. A case belongs here when
+#   - a child it starts, or a program the helper starts, has `claude` or `anthropic` in an
+#     argument, or an environment name that starts with CLAUDE (the plugin options aside: --part pc
+#     renames them), ANTHROPIC_ or TC_; or
+#   - it reads a file a copy for another machine leaves out: a *.jsonl file, a file in a folder named
+#     transcripts, or a path that holds `claude`; or
+#   - it needs macOS or a program only the Mac has, and would be skipped elsewhere; or
+#   - it tests this runner by starting runs of it; or
+#   - it is about what the real option names do (the launcher reads those alone).
+# --part pc fails a case that starts such a child or a run of the runner itself, and says that it belongs
+# here. It does not see what the helper starts: only a log of every process does (strace on Linux).
+cases/core/AT-BD-01-bd3-sequence                     # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-DH-21-trial-owner                      # sets CLAUDE_CONFIG_DIR
+cases/core/AT-DH-22-trial-texts-facts                # sets CLAUDE_CODE_CURRIED_TRINKET
+cases/core/AT-GR-01-gsd-five-sessions                # claude in an argument
+cases/core/AT-IA-05-status-idle-settings             # sets CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS
+cases/core/AT-IC-02-idle-source/mod-self-idle        # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-IC-02-idle-source/none-mod-idle        # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-IC-02-idle-source/none-mod-not-idle    # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-IC-02-idle-source/notice-mod-idle      # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-IC-02-idle-source/notice-mod-not-idle  # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-IC-02-idle-source/notice-no-dispatch   # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-IC-02-idle-source/return-mod-idle      # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-IC-C37-status-idle-compact             # sets CLAUDE_CONFIG_DIR
+cases/core/AT-M3-10                                  # sets CLAUDE_CODE_EXECPATH, CLAUDE_PLUGIN_DATA
+cases/core/AT-M3-14                                  # claude in an argument; sets CLAUDE_CODE_TMPDIR; needs types
+cases/core/AT-M3-14b-bundled-types                   # claude in an argument; sets CLAUDE_CODE_TMPDIR; needs types
+cases/core/AT-M3-14c-c8-rare                         # claude in an argument; sets CLAUDE_CODE_TMPDIR; needs types; reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-MG-04-dispatch-model                   # claude in an argument
+cases/core/AT-ON-01-settings-show                    # sets CLAUDE_CONFIG_DIR, CLAUDE_PLUGIN_ROOT
+cases/core/AT-P-10                                   # sets CLAUDE_PLUGIN_ROOT
+cases/core/AT-P-13                                   # claude in an argument
+cases/core/AT-P-13-main                              # claude in an argument of a program the helper starts
+cases/core/AT-P-14                                   # needs darwin
+cases/core/AT-P5-10-12-keyset-version-scratchpad     # sets CLAUDE_CODE_EXECPATH
+cases/core/AT-PB-01-protected-settings               # sets CLAUDE_CONFIG_DIR
+cases/core/AT-PR-04-prod-settings                    # sets CLAUDE_CONFIG_DIR
+cases/core/AT-PR-05-checkpoint-consent               # sets CLAUDE_CONFIG_DIR
+cases/core/AT-QA-05-queue-cmd-file-only              # sets CLAUDE_CONFIG_DIR
+cases/core/AT-RM-04-mode-reasons                     # claude in an argument
+cases/core/AT-RM-05-consent-keys                     # sets CLAUDE_CONFIG_DIR
+cases/core/AT-RM-15-16-store-and-git                 # claude in an argument of a program the helper starts
+cases/core/AT-RN-06-home-guard                       # sets CLAUDE_CONFIG_DIR, CLAUDE_PLUGIN_DATA; reads a .jsonl or transcripts/ file of tests/; tests this runner itself
+cases/core/AT-RN-08-docker-endpoint                  # reads a .jsonl or transcripts/ file of tests/; tests this runner itself
+cases/core/AT-RN-09-runner-exec                      # tests this runner itself
+cases/core/AT-RN-10-ephemeral-exempt                 # tests this runner itself
+cases/core/AT-RN-11-assume-missing                   # tests this runner itself
+cases/core/AT-RN-12-pid-tokens                       # tests this runner itself
+cases/core/AT-RN-13-clock-mix                        # tests this runner itself
+cases/core/AT-RN-14-mixed-clocks                     # tests this runner itself
+cases/core/AT-RN-15-shards                           # tests this runner itself
+cases/core/AT-RN-runner-hygiene                      # tests this runner itself
+cases/core/AT-ST-08-fill-p5                          # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-ST-09-a-fill-sha                       # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-ST-09-b-fill-ambiguous                 # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-ST-09-c-fill-time                      # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-ST-09-c-fill-verify-fail               # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-ST-09-d-fill-scope                     # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-ST-13-evidence-keep                    # claude in an argument
+cases/core/AT-STATE-ROOT-05-disposable-migrate       # claude in an argument
+cases/core/AT-SW-02-refusals                         # sets CLAUDE_CONFIG_DIR, CLAUDE_PLUGIN_ROOT
+cases/core/AT-SW-05-temp-home                        # sets CLAUDE_CONFIG_DIR; tests this runner itself
+cases/core/AT-VD-03-status-values-labels             # sets CLAUDE_CONFIG_DIR
+cases/core/AT-WD-10-S-21-pd                          # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-WD-10-S-21-pd-512k                     # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-WD-10-S-21-pd-noboundary               # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-WD-10-S-21-pd-stale                    # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-WD-10-S-21-pd-sub                      # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-WD-11-boundary-conflict                # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-WD-11-boundary-join                    # reads a .jsonl or transcripts/ file of tests/
+cases/core/AT-WF-01-watch-ctx                        # sets CLAUDE_CODE_EXECPATH
+cases/core/AT-WF-02-cc-version-order                 # sets CLAUDE_CODE_EXECPATH
+cases/core/BG-PID-02-session-start-own-lstart        # sets CLAUDE_PID
+cases/core/BH-6-runner-cleanup                       # tests this runner itself
+cases/core/CACHE-05-shim                             # claude in an argument
+cases/core/CACHE-06-shim-dev-load                    # sets CLAUDE_PLUGIN_ROOT
+cases/core/CACHE-08-shim-marketplace-moved           # sets CLAUDE_CODE_EXECPATH, CLAUDE_CODE_PLUGIN_CACHE_DIR, CLAUDE_CONFIG_DIR and more
+cases/core/CACHE-09-shim-directory-marketplace       # sets CLAUDE_CODE_EXECPATH, CLAUDE_PLUGIN_DATA, CLAUDE_PLUGIN_ROOT
+cases/core/CACHE-12-shim-guard                       # claude in an argument
+cases/core/CACHE-13-shim-quoted-path                 # claude in an argument
+cases/core/CACHE-17-shim-downgrade                   # claude in an argument
+cases/core/CR-F34-consent-home                       # sets CLAUDE_CONFIG_DIR
+cases/core/CR-F5-repo-roots-case                     # needs nocase-fs
+cases/core/CW-1-status-no-sid                        # claude in an argument
+cases/core/D75-01-status-idle-bands                  # sets CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS
+cases/core/Dev-1-jobs-stream                         # claude in an argument
+cases/core/E-5-orphan-pid                            # sets CLAUDE_PID
+cases/core/FX-runner-zones                           # tests this runner itself
+cases/core/GB-02-repo-mode-drive-git                 # claude in an argument of a program the helper starts
+cases/core/H-1-roots-guard                           # reads a .jsonl or transcripts/ file of tests/
+cases/core/NF-04-runtime-missing-export              # claude in an argument of a program the helper starts
+cases/core/PD-TRUST-01-plugin-data                   # sets CLAUDE_CODE_EXECPATH, CLAUDE_PLUGIN_DATA, CLAUDE_PLUGIN_ROOT
+cases/core/PRIV-02-symlinks                          # sets CLAUDE_CONFIG_DIR
+cases/core/R-4-linux-no-ps                           # needs docker-image
+cases/core/R-4-linux-start-time                      # needs docker-image
+cases/core/R-4-linux-start-time-floor                # needs docker-image
+cases/core/RH-03-notices-status                      # sets CLAUDE_CODE_ENTRYPOINT
+cases/core/RP-11-rulings-pages-off-cost              # the launcher's own reading of the real option name
+cases/core/RP-129ci-delivery-review-sets-1-3-through-the-hooks  # reads a .jsonl or transcripts/ file of tests/
+cases/core/RP-129dg-delivery-review-sets-1-3-through-the-hooks  # reads a .jsonl or transcripts/ file of tests/
+cases/core/RP-129dh-delivery-review-sets-1-3-through-the-hooks  # reads a .jsonl or transcripts/ file of tests/
+cases/core/RP-129dl-delivery-review-sets-1-3-through-the-hooks  # reads a .jsonl or transcripts/ file of tests/
+cases/core/RP-129dm-delivery-review-sets-1-3-through-the-hooks  # reads a .jsonl or transcripts/ file of tests/
+cases/core/RP-129dn-delivery-review-sets-1-3-through-the-hooks  # reads a .jsonl or transcripts/ file of tests/
+cases/core/RP-129eu-delivery-review-sets-1-3-through-the-hooks  # reads a .jsonl or transcripts/ file of tests/
+cases/core/RP-129ev-delivery-review-sets-1-3-through-the-hooks  # reads a .jsonl or transcripts/ file of tests/
+cases/core/RP-129ew-delivery-review-sets-1-3-through-the-hooks  # reads a .jsonl or transcripts/ file of tests/
+cases/core/RP-155a-verdict-21-rule-2-show-reads-the-found-transcript  # claude in an argument
+cases/core/RP-155b-verdict-21-rule-2-show-reads-the-found-transcript  # claude in an argument
+cases/core/RP-18-rulings-pages-one-table             # the launcher's own reading of the real option name
+cases/core/RS-14-41-42-restart-bg                    # sets CLAUDE_BG_BACKEND, CLAUDE_BG_X, CLAUDE_CODE_RESUME_PROMPT and more
+cases/core/RS-20-restart-setting                     # sets CLAUDE_CONFIG_DIR
+cases/core/RS-21-29-restart-gate-fg                  # sets CLAUDE_CODE_EXECPATH, CLAUDE_CODE_SESSION_KIND
+cases/core/SR-1.1-non-ascii-manifest                 # sets CLAUDE_PLUGIN_ROOT
+cases/core/STATUSLINE-01-show                        # sets CLAUDE_CONFIG_DIR, CLAUDE_PROJECT_DIR
+cases/core/U-06-regex-bound-floor                    # needs docker-image-any
+cases/core/V013-VS-01-load-record                    # claude in an argument
+cases/core/V013-VS-02-skew-newer                     # claude in an argument
+cases/core/V013-VS-03-skew-rollback                  # claude in an argument
+cases/core/V013-VS-04-skew-stale-unreadable          # claude in an argument
+cases/core/V013-VS-06-scope-project                  # sets CLAUDE_PROJECT_DIR
+cases/core/V013-VS-08-prune                          # claude in an argument
+cases/core/V013-VS-09-measure-cap                    # claude in an argument
+cases/core/V013-VS-10-drain-waits-for-prune          # claude in an argument
+cases/core/V013-VS-11-prune-caps                     # claude in an argument
+cases/core/V014-VS-12-machine-id                     # needs docker-image-any
+cases/core/V014-VS-13-start-epochs                   # claude in an argument
+cases/core/V014-VS-15-replaced-copy                  # claude in an argument
+cases/core/WIN-ID-01-records                         # sets CLAUDE_PID
+cases/core/WIN-ID-02-finish-alive-unknown            # sets CLAUDE_PID
+cases/core/WIN-ID-03-close-gone                      # sets CLAUDE_PID
+cases/core/WIN-ID-04-prunes                          # sets CLAUDE_PID
+cases/core/WIN-ID-05-resume-arm                      # sets CLAUDE_PID
+cases/core/WIN-ID-06-migrate-alive-unknown           # sets CLAUDE_PID
+cases/core/WIN-ID-11-number-collision                # claude in an argument
+cases/core/WIN-ID-12-no-age-rule                     # sets CLAUDE_PID
+cases/skills/AT-AP-03-dialog-quotes                  # claude in an argument
+cases/skills/AT-AP-04-05-measure-approvals           # claude in an argument
+cases/skills/AT-AP-13-own-rows                       # claude in an argument
+cases/skills/AT-AP-14-prod-read-carry                # claude in an argument
+cases/skills/AT-AP-15-coarse-start                   # claude in an argument
+cases/skills/AT-AP-16-matching-item-shapes           # claude in an argument
+cases/skills/AT-AP-17-push-readings                  # claude in an argument
+cases/skills/AT-AP-18-origin-counts                  # claude in an argument
+cases/skills/AT-AP-28-carry-standing                 # claude in an argument
+cases/skills/AT-AP-29-review-negatives               # claude in an argument
+cases/skills/AT-AP-30-standing-phrases               # claude in an argument
+cases/skills/AT-AP-31-gate-wordings-reask            # claude in an argument
+cases/skills/AT-AP-32-gate-wordings-reask-2          # claude in an argument
+cases/skills/AT-AP-33-push-all-mirror                # claude in an argument
+cases/skills/AT-AP-34-ordinary-push-carries          # claude in an argument
+cases/skills/AT-AP-36-words-found                    # claude in an argument
+cases/skills/AT-AP-37-act-from-question              # claude in an argument
+cases/skills/AT-AP-38-record-adds                    # claude in an argument
+cases/skills/AT-AP-39-remotes-limits-ids             # claude in an argument
+cases/skills/AT-AP-40-printed-or-asked               # claude in an argument
+cases/skills/AT-AP-41-later-words                    # claude in an argument
+cases/skills/AT-AP-42-added-conditions               # claude in an argument
+cases/skills/AT-AP-43-text-behind-commit             # claude in an argument
+cases/skills/AT-AP-44-told-and-answers               # claude in an argument
+cases/skills/AT-AP-45-order-of-steps                 # claude in an argument
+cases/skills/AT-AP-46-fallback-and-limit             # claude in an argument
+cases/skills/AT-AP-47-ruling-ends-approval           # claude in an argument
+cases/skills/AT-AP-48-plain-references               # claude in an argument
+cases/skills/AT-AP-49-no-pointer                     # claude in an argument
+cases/skills/AT-AP-50-id-behind-report               # claude in an argument
+cases/skills/AT-AP-51-id-and-report-ends             # claude in an argument
+cases/skills/AT-AP-52-condition-whole                # claude in an argument
+cases/skills/AT-CF-02-03-06-long-short-tmpdir        # tests this runner itself
+cases/skills/AT-HR-01-handoff-resume-link            # claude in an argument
+cases/skills/AT-PB-02-03-protected-carry             # claude in an argument
+cases/skills/AT-PI-01-person-input                   # claude in an argument
+cases/skills/AT-PI-02-approval-shape-roundtrip       # claude in an argument
+cases/skills/AT-PI-04-person-input-row-shapes        # claude in an argument
+cases/skills/AT-PI-05-approval-shape-reader          # claude in an argument
+cases/skills/AT-PK-04-store-path                     # claude in an argument of a program the helper starts
+cases/skills/AT-PR-01-04-prod-effects                # sets CLAUDE_CONFIG_DIR
+cases/skills/AT-QA-07-08-skills                      # claude in an argument of a program the helper starts
+cases/skills/AT-RM-01-02-08-10-publish-export        # claude in an argument of a program the helper starts
+cases/skills/AT-RM-03-project-init                   # claude in an argument of a program the helper starts
+cases/skills/AT-RM-06-11-12-locate                   # claude in an argument
+cases/skills/AT-RM-07-repo-lifecycle                 # claude in an argument of a program the helper starts
+cases/skills/AT-RM-13-project-copy-private           # claude in an argument of a program the helper starts
+cases/skills/AT-RM-14-project-copy-repo              # claude in an argument
+cases/skills/AT-STATE-ROOT-01-legacy-root            # claude in an argument
+cases/skills/AT-STATE-ROOT-02-legacy-root-in-git     # claude in an argument
+cases/skills/CW-1-begin-locate-no-sid                # claude in an argument
+cases/skills/HT-B-01                                 # claude in an argument
+cases/skills/HT-PI-01                                # claude in an argument
+cases/skills/HT-PR-04-prune-protected                # needs darwin
+cases/skills/LG-08-ledger-carried-lints              # claude in an argument of a program the helper starts
+cases/skills/SEC-PATH-01-entropy-paths               # claude in an argument of a program the helper starts
+cases/skills/WIN-ID-07-heal-same-session             # sets CLAUDE_PID
+cases/skills/WIN-ID-08-link-resume                   # sets CLAUDE_PID
+cases/skills/WIN-ID-09-live-peers                    # sets CLAUDE_PID
+cases/skills/WIN-ID-13-inventory                     # sets CLAUDE_PID

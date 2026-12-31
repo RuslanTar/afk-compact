@@ -6,7 +6,8 @@
 #
 # Usage: tests/helper/run.pl [--filter RE] [--keep] [-v] [--fixtures DIR] [--helper H] [--native-subs LIST]
 #                            [--mode perl|mixed|native] [--native-bin FILE]
-#                            [--shard K/N] [--record DIR] [--assume-missing LIST]
+#                            [--shard K/N] [--part pc|mac] [--neutral-env] [--list] [--record DIR]
+#                            [--assume-missing LIST]
 #                            <case dir|case.json|cases root>...
 #   --shard K/N  run every Nth case file of the sorted list, starting with the Kth (1 <= K <= N),
 #                so N runs with K = 1..N together run every case once (CI splits the suite so).
@@ -15,6 +16,24 @@
 #                misses would shift its share. A shard that runs no step of any case (no case, or
 #                all skipped or not run) fails, except with --filter.
 #   A folder of cases that cannot be read ends the run with exit 2, before any case.
+#   --part pc|mac  one of two halves of the suite: mac runs the cases tests/helper/mac-cases.txt lists
+#                (they need macOS, a file or a program another machine lacks, or a child with a name
+#                below), as every run without --part does; pc runs all the others, with --neutral-env,
+#                for a machine that stops all work when a process on it has an argument holding
+#                `claude` or `anthropic`, or an environment name that starts with CLAUDE, ANTHROPIC_ or
+#                TC_. Under pc no such child starts (part_guard): its case fails and says that it
+#                belongs in that list, and so does a case that starts a run of this runner, whose
+#                children this run does not see. What the helper itself starts is not seen here either.
+#                --shard splits the half. A listed case that is not in the tree ends the run with exit
+#                2, but under pc in a tree without .git (a copy may leave those cases' files out).
+#                Without --part every case runs as before, in one run.
+#   --neutral-env  every child gets the plugin options as STORE_TEST_OPTION_<KEY>, not as
+#                CLAUDE_PLUGIN_OPTION_<KEY> (helper/lib/testgate.pm opt_env). The guards read the real
+#                names first. Perl for every call only: the launcher and the native helper do not read
+#                these names, so it takes no --helper but perl, no native option and no --record. The
+#                one option the launcher acts on before Perl starts, rulings_pages, its staged copy
+#                reads under both names (neutral_launcher).
+#   --list       print the case files this run would run, one per line, and end.
 #   --helper H   which helper the staged launcher runs:
 #                  perl    STORE_HELPER=perl: Perl for every call, whatever the routing table says
 #                  native  STORE_HELPER=native: the native helper for every call, never Perl
@@ -524,6 +543,9 @@ our $CASE_CLAUDE = 0;
 my ($RUN_TMP, $REPO_TMP, $SHORT_TMP, $CLEANED, @FAILED_DIRS, %KIDS);
 # the sandboxed children still to reap (spawn, reap): pid => 1
 our %SESSIONS;
+# what an argument, and the name of an environment variable, of a child may not hold under --part pc
+our $PART_WORD_RE = qr/claude|anthropic/i;
+our $PART_NAME_RE = qr/\A(?:CLAUDE|ANTHROPIC_|TC_)/;
 # R6: a stdout byte cap (stdout_max_bytes) of a case outside the repo's
 # tmp/ counts each of its $TMP paths as this many bytes: the length of a case folder under macOS's
 # default temp folder (/private/var/folders/<2>/<30>/T/store-h-<pid>-<6 hex>/c<N>, 77 to 82
@@ -559,6 +581,9 @@ our ($RECORD, @CALLS);
 # a runner self-test whose calls test the runner, not the helper's contract
 our $CALLS_NOT_RECORDED;
 my ($SHARD_K, $SHARD_N);
+# --part, --neutral-env and --list; what part_guard refused in the case in flight
+my ($PART, $NEUTRAL_ENV, $LIST);
+our @PART_REFUSED;
 # --assume-missing tokens; owner-write-bit mode compares made (noacl_modes), for the summary line
 my %ASSUME_MISSING;
 my %NEEDS_DIE;
@@ -590,6 +615,13 @@ while (@ARGV) {
         if (!defined $SHARD_N || $SHARD_K > $SHARD_N) { print STDERR "run.pl: --shard wants K/N with 1 <= K <= N, not '$s'\n"; exit 2 }
         next;
     }
+    if ($a eq '--part') {
+        $PART = shift @ARGV // '';
+        if ($PART !~ /\A(?:pc|mac)\z/) { print STDERR "run.pl: --part is pc or mac, not '$PART'\n"; exit 2 }
+        next;
+    }
+    if ($a eq '--neutral-env') { $NEUTRAL_ENV = 1; next }
+    if ($a eq '--list') { $LIST = 1; next }
     if ($a eq '--keep') { $KEEP = 1; next }
     if ($a eq '-v') { $VERBOSE = 1; next }
     if ($a eq '--no-sandbox-note') { $SANDBOX_NOTED = 1; next }
@@ -680,6 +712,14 @@ if (defined $RECORD) {
     # a helper run may write here (its recorder's raw captures): a writable root, pinned
     Isolate::pin_root($RECORD);
 }
+$NEUTRAL_ENV = 1 if ($PART // '') eq 'pc';
+if ($NEUTRAL_ENV) {
+    my $bad = defined $HELPER && $HELPER ne 'perl' ? "--helper $HELPER" : defined $NATIVE_SUBS ? '--native-subs'
+        : defined $NATIVE_BIN ? '--native-bin' : defined $RECORD ? '--record' : undef;
+    if (defined $bad) { print STDERR "run.pl: $bad does not go with neutral option names (--neutral-env, --part pc): Perl alone reads them\n"; exit 2 }
+}
+# under --part pc a TC_* name this run was started with goes, as homeguard::drop_env took the others
+if (($PART // '') eq 'pc') { delete @ENV{ grep { /\ATC_/ } keys %ENV } }
 @ARGS = ("$HERE/../launcher/stub-cases") if !@ARGS && ($HELPER // '') eq 'stub';
 @ARGS = ("$HERE/cases") unless @ARGS;
 $REPO_TMP_BASE //= "$REPO/tmp";
@@ -871,7 +911,8 @@ sub sandboxed {
     return $argv if $SANDBOX eq 'none';
     return Isolate::sandbox_argv($argv, [@{ sandbox_roots() }, ($o{record} && defined $RECORD ? ($RECORD) : ())],
                                  readonly => [@CASE_RO, map { "$RUN_TMP/$_" } qw(stage stub-bin home tmp)],
-                                 marks => ["$RUN_TMP/stub-bin/claude-called"], mark => $SANDBOX_MARK);
+                                 # the mark's path is an argument of the sandbox program: not under --part pc
+                                 marks => [($PART // '') eq 'pc' ? () : "$RUN_TMP/stub-bin/claude-called"], mark => $SANDBOX_MARK);
 }
 sub sandbox_roots { return defined $CASE_TMP ? [$CASE_TMP] : work_roots() }
 
@@ -1214,6 +1255,17 @@ sub copy_tree {
     chmod((stat $src)[2] & 07777, $dst);
 }
 
+# neutral_launcher(file): (--neutral-env) the staged launcher ends the rulings hooks itself while
+# rulings_pages is off or not given, so this copy must see the option a case gives: it reads the real
+# name, else the neutral one, as testgate::opt_env does. Dies when the launcher no longer reads it so.
+sub neutral_launcher {
+    my ($f, $k) = (@_, 'RULINGS_PAGES');
+    my $text = util::read_file($f) // die "run.pl: cannot read $f: $!\n";
+    my $n = $text =~ s/\$\{(CLAUDE_PLUGIN_OPTION_\Q$k\E-)\}/\${$1\${STORE_TEST_OPTION_$k-}}/g;
+    die "run.pl: --neutral-env: the launcher does not read rulings_pages in the one place this runner knows\n" unless $n == 1;
+    util::write_atomic($f, $text, (stat $f)[2] & 07777);
+}
+
 sub stage_plugin {
     my ($dst) = @_;
     copy_tree($PLUGIN_SRC // "$REPO/plugin", $dst);
@@ -1223,6 +1275,7 @@ sub stage_plugin {
     die "run.pl: --record needs a test build (tools/build --test-build --out DIR, then --plugin DIR/plugin): "
         . "this launcher has no call recorder\n"
         if defined $RECORD && (util::read_file($launcher) // '') !~ /^STORE_RECORDER$/m;
+    neutral_launcher($launcher) if $NEUTRAL_ENV;
     if (($HELPER // '') eq 'stub') {
         # --helper stub: tests/launcher/stub-helper as the native helper of every platform
         util::mkdir_p("$dst/$LAUNCHER_DIR/native");
@@ -1304,6 +1357,29 @@ sub find_cases {
     return @out;
 }
 
+# mac_cases() -> {case file => 1}: the cases of tests/helper/mac-cases.txt, one folder per line, as its
+# path under tests/helper, then `# <why>`; a line that starts with # is a note. A line that is no
+# such path, a case named twice or a case not in the tree ends the run (exit 2): a stale line would
+# take no case out of --part pc and run none in --part mac, unsaid. In a tree without .git, --part pc
+# says how many are missing instead (its copy may leave out the files those cases need).
+sub mac_cases {
+    my $f = "$HERE/mac-cases.txt";
+    my $fail = sub { print STDERR "run.pl: mac-cases.txt: $_[0]\n"; exit 2 };
+    my $text = util::read_file($f) // $fail->("cannot be read: $!");
+    my (%on, $gone);
+    for my $l (split /\n/, $text) {
+        next if $l =~ /\A\s*(?:#|\z)/;
+        my ($p) = $l =~ m{\A(cases/[A-Za-z0-9._+/-]+)\s+# \S} or $fail->("not `cases/<folder>  # <why>`: $l");
+        $fail->("names $p twice") if exists $on{"$HERE/$p/case.json"};
+        $on{"$HERE/$p/case.json"} = 1;
+        next if -f "$HERE/$p/case.json";
+        $fail->("no case $p") if $PART eq 'mac' || -e "$REPO/.git";
+        $gone++;
+    }
+    print "# part pc: $gone cases of mac-cases.txt are not in this copy\n" if $gone;
+    return \%on;
+}
+
 sub discovery_failed {
     my ($p) = @_;
     print STDERR "run.pl: cannot read $p while looking for cases: $!\n";
@@ -1334,14 +1410,14 @@ sub tracked_cases {
 my @ROOTS = map { Cwd::abs_path($_) // $_ } @ARGS;
 # a path that names no case is refused (exit 2): a misspelt one would run nothing and read as passed
 my @CASES = map { my @c = find_cases($_); @c ? @c : do { print STDERR "run.pl: $_ names no case (no case.json there or below)\n"; exit 2 } } @ROOTS;
-if ($SHARD_N) {
+if ($SHARD_N || $PART) {
     my %seen;
     @CASES = grep { !$seen{$_}++ } map { Cwd::abs_path($_) // $_ } @CASES;
     for my $root (@ROOTS) {
         my $want = tracked_cases($root);
         if (!$want) {
             if (-e "$REPO/.git" && index("$root/", "$REPO/") == 0) {
-                print STDERR "run.pl: --shard cannot list the case files git tracks under $root\n";
+                print STDERR 'run.pl: ' . ($SHARD_N ? '--shard' : '--part') . " cannot list the case files git tracks under $root\n";
                 exit 2;
             }
             print "# not checked against git, no work tree: $root\n";
@@ -1349,11 +1425,43 @@ if ($SHARD_N) {
         }
         my @lost = grep { !$seen{ Cwd::abs_path($_) // $_ } } @$want;
         next unless @lost;
-        print STDERR "run.pl: --shard did not find " . scalar(@lost) . " case file(s) git tracks, the first: $lost[0]\n";
+        print STDERR 'run.pl: ' . ($SHARD_N ? '--shard' : '--part') . ' did not find ' . scalar(@lost) . " case file(s) git tracks, the first: $lost[0]\n";
         exit 2;
     }
+}
+if ($PART) {
+    my $listed = mac_cases();
+    my $all = @CASES;
+    @CASES = grep { ($listed->{$_} ? 1 : 0) == ($PART eq 'mac' ? 1 : 0) } @CASES;
+    print "# part $PART: " . scalar(@CASES) . " of $all case files\n";
+}
+if ($SHARD_N) {
     @CASES = @CASES[grep { $_ % $SHARD_N == $SHARD_K - 1 } 0 .. $#CASES];
     print "# shard $SHARD_K/$SHARD_N: " . scalar(@CASES) . " case files\n";
+}
+if ($LIST) { print map { "$_\n" } @CASES; exit 0 }
+if ($NEUTRAL_ENV && defined(my $why = not_perl_alone())) {
+    print STDERR "run.pl: neutral option names (--neutral-env, --part pc) need Perl for every call: $why\n";
+    exit 2;
+}
+if (($PART // '') eq 'pc') {
+    # a folder this run names in its children's arguments must not hold a name part_guard refuses
+    if (my @bad = grep { defined && /$PART_WORD_RE/ } $REPO, $RUN_TMP, $REPO_TMP_BASE, $FIXTURES_DIR, $PLUGIN_SRC, $^X) {
+        print STDERR "run.pl: --part pc cannot run here: the path $bad[0] holds a name it refuses in an argument (another checkout or TMPDIR will do)\n";
+        exit 2;
+    }
+    # what the helper's library starts in this process (a lib step) and this runner's own tools
+    # (urun, trusted): util::run, held to the same rule
+    my $run = \&util::run;
+    no warnings 'redefine';
+    *util::run = sub {
+        my ($argv, %o) = @_;
+        my %e = (%ENV, %{ $o{env} || {} });
+        my $n = part_env(\%e);
+        part_guard($argv, $n);
+        $o{env} = { %{ $o{env} || {} }, (map { ($_ => undef) } grep { !exists $n->{$_} } keys %e), (map { ($_ => $n->{$_}) } grep { !exists $e{$_} } keys %$n) };
+        return $run->($argv, %o);
+    };
 }
 my ($N, $FAILED, $SKIPPED, $NOTRUN, $STEPS_NOT_RUN, $STEPS_RUN, $KNOWN) = (0, 0, 0, 0, 0, 0, 0);
 my (@FAIL_IDS, @NOTRUN_IDS, %NOTRUN_WHAT, @STEP_NOT_RUN, @KNOWN_IDS);
@@ -1450,11 +1558,14 @@ for my $cf (@CASES) {
     @NOT_NATIVE = ();
     @STEP_NOT_RUN = ();
     @CASE_NOTES = ();
+    @PART_REFUSED = ();
     $CASE_IN_FLIGHT = "$N - $id";
     $NOTES_HELD = 1;
     my @errs = eval { run_case($case, File::Basename::dirname($cf)) };
     push @errs, "runner error: $@" if $@;
     push @errs, @NOT_NATIVE;
+    # a refusal a step's own eval kept to itself fails the case all the same
+    for my $why (@PART_REFUSED) { push @errs, $why unless grep { index("$_", $why) >= 0 } @errs }
     $NOTES_HELD = 0;
     # a name HOME-GUARD's drop_env takes (STORE_*, CLAUDE*, XDG_*, GIT_*, ...) that the case set in
     # the runner's own environment, which held none as the case started (above the loop), fails it
@@ -1523,8 +1634,8 @@ print "# failed: @FAIL_IDS\n" if @FAIL_IDS;
 print "# not run (" . join(', ', map { "needs $_: $NOTRUN_WHAT{$_}" } sort keys %NOTRUN_WHAT) . "): @NOTRUN_IDS\n" if @NOTRUN_IDS;
 print "# zones with no tz database file here, run in their exact POSIX form: "
     . join(', ', map { "$_ as $ZONE_MAPPED{$_}" } sort keys %ZONE_MAPPED) . "\n" if %ZONE_MAPPED;
-my $EMPTY_SHARD = $SHARD_N && !defined $FILTER && !$STEPS_RUN;
-print "# shard $SHARD_K/$SHARD_N ran no step of any case: failed\n" if $EMPTY_SHARD;
+my $EMPTY_SHARD = ($SHARD_N || $PART) && !defined $FILTER && !$STEPS_RUN;
+print '# ' . ($SHARD_N ? "shard $SHARD_K/$SHARD_N" : "part $PART") . " ran no step of any case: failed\n" if $EMPTY_SHARD;
 my $NO_NATIVE = defined $MODE && $MODE ne 'perl' && !$RAN_NATIVE;
 print "# mode $MODE: $RAN_NATIVE helper calls ran natively, $RAN_PERL in Perl\n" if defined $MODE && $MODE ne 'perl';
 print "# mode $MODE ran no call natively: failed\n" if $NO_NATIVE;
@@ -3334,7 +3445,11 @@ sub spawn {
     # this runner's own output files: in the work dirs by text and real path (a case folder that
     # an earlier step swapped for a link is refused here, never written through)
     write_guard("a child's output file", $_, nofollow => 1) for $outf, $errf, "$outf.in";
+    # neutral option names only from here on: the guards above read the write roots under their real names
+    $env = part_env($env) if $NEUTRAL_ENV;
+    part_guard($argv, $env) if ($PART // '') eq 'pc';
     $argv = sandboxed($argv, record => $o{record}) if $o{sandbox};
+    part_guard($argv, $env) if ($PART // '') eq 'pc' && $o{sandbox};
     my $old = POSIX::SigSet->new;
     POSIX::sigprocmask(POSIX::SIG_BLOCK(), POSIX::SigSet->new(POSIX::SIGINT(), POSIX::SIGTERM(), POSIX::SIGHUP()), $old);
     my $pid = fork();
@@ -3366,6 +3481,37 @@ sub spawn {
     ($PID_HIGH, $PID_LAST) = ($pid > $PID_HIGH ? $pid : $PID_HIGH, $pid);
     POSIX::sigprocmask(POSIX::SIG_SETMASK(), $old);
     return $pid;
+}
+
+# part_env(env) -> a copy of env with each CLAUDE_PLUGIN_OPTION_<KEY> as STORE_TEST_OPTION_<KEY>
+# (--neutral-env). A real name wins over a neutral one (testgate::opt_env), so it replaces it here.
+sub part_env {
+    my ($env) = @_;
+    my %e = %$env;
+    for my $k (grep { /\ACLAUDE_PLUGIN_OPTION_/ } keys %e) {
+        (my $n = $k) =~ s/\ACLAUDE_PLUGIN_OPTION_/STORE_TEST_OPTION_/;
+        my $v = delete $e{$k};
+        $e{$n} = $v if defined $v;
+    }
+    return \%e;
+}
+
+# part_guard(argv, env): (--part pc) dies before a child starts that the other machine must never
+# have: an argument that holds $PART_WORD_RE, an environment name $PART_NAME_RE takes, or a run of
+# this runner (its own children would pass unseen). Every start this runner makes comes through here
+# (spawn, and util::run as --part pc wraps it); what a helper call or a script starts itself does not.
+sub part_guard {
+    my ($argv, $env) = @_;
+    my ($word) = grep { defined && /$PART_WORD_RE/ } @$argv;
+    my ($name) = sort grep { defined $env->{$_} && /$PART_NAME_RE/ } keys %$env;
+    my $why;
+    $why = "an argument holds `$1`" if defined $word && $word =~ /($PART_WORD_RE)/;
+    $why //= "its environment has $name" if defined $name;
+    $why //= 'it is a run of this runner' if grep { defined && $_ eq "$HERE/run.pl" } @$argv;
+    return 1 unless defined $why;
+    my $what = 'belongs in mac-cases.txt: --part pc may not start ' . util::basename($argv->[0]) . ": $why";
+    push @PART_REFUSED, $what;
+    die "$what\n";
 }
 
 # reap(pid): once a sandboxed child (spawn sandbox => 1) has ended, every process it left in its
