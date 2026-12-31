@@ -441,6 +441,7 @@ sub run {
     }
     die "no free handoff name\n" unless $path;
     skills::util::write_excl("$dir/published", "$path\n", 0600);
+    unlink "$dir/$skills::stage::LEDGER_BASE";   # the saved handoff holds its lines
 
     # ---- the checked approval lines' hashes, read from the placed file, in the store's
     # plugin-owned record; without it every line of this handoff is context only (re-ask).

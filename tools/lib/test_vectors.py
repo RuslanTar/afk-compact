@@ -143,8 +143,9 @@ class Branch(unittest.TestCase):
         # 9133 with OV-01 to OV-10; 9140 with auto-resume's seven new case.json files, 9142 with
         # tests/scenarios/auto-interrupt-race.json and auto-reserve-race.json; 9150 with AT-AP-34 and AT-AP-36 to AT-AP-42;
         # 9158 since AT-AP-42 is split by topic into AT-AP-42 to AT-AP-50; 9166 with LG-17 to LG-24;
-        # 9168 with LG-25 and LG-26, 9170 with LG-27 and LG-28, 9171 with AT-AP-51
-        want = {"json_roundtrip": 9171, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
+        # 9168 with LG-25 and LG-26, 9170 with LG-27 and LG-28, 9171 with AT-AP-51, 9179 with LG-29 to LG-36,
+        # 9180 with AT-AP-52
+        want = {"json_roundtrip": 9180, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
                 "detect_tsv": 141, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
                 "handoff_turn_api": 9, "assembly_runtime_fill": 3}
         self.assertEqual(sorted(want), sorted(VC.BUILTINS))

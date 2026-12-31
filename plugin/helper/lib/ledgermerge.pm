@@ -65,7 +65,7 @@ sub _lead {
     my $rest = substr $t, $end;
     my $loose = @k > 1 && $rest !~ /\A\s*(?:\z|[:.;|("\x{201c}\x{2014}\x{2013}\x{b7}-]|(?:done|answered|superseded|settled|unchanged|carried)\b)/ ? 1 : 0;
     $rest =~ s/\A\s*(?:[:.)|]|\x{2014}|\x{2013}|-)?\s*//;
-    for (@k) { s/-0+(?=[0-9])/-/ unless /$RANGE/ }
+    for my $x (@k) { $x =~ s/-0+(?=[0-9])/-/ unless $x =~ /$RANGE/ }
     return (\@k, $rest, $loose);
 }
 
@@ -235,6 +235,9 @@ sub merge {
     push @marks, map { @{ _marks($dl[$_]) } } @$do;
     my %ended = map { $_ => 1 } map { @{ $_->{first} } } @marks;
     my %was = map { $_ => 1 } map { @{ $_->{old} } } map { @{ $_->{marks} } } @$bi;
+    # a mark line of the base comes back itself (or the draft has it), so no entry hands over the same
+    my @drawn = @marks;
+    push @marks, map { @{ $_->{marks} } } grep { $_->{kind} eq 'mark' } @$bi;
     my (%edit, %once);
     my $say = sub { my ($k, @i) = @_; push @{ $r{$k} }, grep { !$once{"$k $_"}++ } @i };
     # $form: the draft has its own form of the item, or none could stand for it
@@ -247,9 +250,9 @@ sub merge {
         $say->('carried', @$ids ? @$ids : $name);
     };
     my $hand_over = sub {
-        my ($b) = @_;
+        my ($b, $own) = @_;
         for my $m (@{ $b->{marks} }) {
-            next if _holds_mark(\@marks, $m);
+            next if !$own && _holds_mark(\@marks, $m);
             push @marks, $m;
             my $sec = $b->{sec} eq ($o{user} // '') ? $o{user} : $o{decisions};
             my $t = $m->{text};
@@ -279,8 +282,8 @@ sub merge {
         }
         if ($b->{kind} eq 'mark') {
             my ($m) = @{ $b->{marks} };
-            next if $dkey{ $b->{key} } || ($m && _holds_mark(\@marks, $m));
-            if ($m && $bad->($b->{text})) { $hand_over->($b); next }
+            next if $dkey{ $b->{key} } || ($m && _holds_mark(\@drawn, $m));
+            if ($m && $bad->($b->{text})) { $hand_over->($b, 1); next }
             $add->($b->{text}, $b->{sec}, [ $m ? @{ $m->{old} } : _ids_in($b->{text}) ], !$m);
             next;
         }
@@ -451,7 +454,7 @@ sub verify {
         if ($l =~ $row) { $cur = $1 } elsif (!$in && $l =~ /\A[-*+|]/) { undef $cur }
         next if $l =~ /\A\s*\x{27ea}/ || $l =~ /\A\s*(?:[-*]\s+)?none stated\W*\z/i;
         my ($h, $to) = $l =~ /(?:\A\W*superseded:?|\bsuperseded:)([^"\x{201c}]*?)\bby\b\s*([UDX]-[0-9]+)?/i;
-        for my $i (defined $h ? _ids_in($h) : ()) { push @lost, "mark of $i" if !$fmark{$i} }
+        for my $i (defined $h ? _ids_in($h) : ()) { push @lost, "mark of $i" if !$fmark{ defined $to ? "$i $to" : $i } }
         next if $have{$l};
         if (defined $h && $l !~ $row) { push @lost, "line $n" if grep { !$fmark{ defined $to ? "$_ $to" : $_ } } _ids_in($h); next }
         my $k = $cur // '';

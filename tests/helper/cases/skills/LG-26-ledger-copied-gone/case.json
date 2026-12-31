@@ -127,7 +127,8 @@
    "expect": {
     "exit": 0,
     "json": {
-     "next_ids.U": 21
+     "next_ids.U": 21,
+     "ledger_in_copy": "repo/LAB-7/compact/2026-10-21_13-00-00_11111111_c2-a2b2c2.md: U-20"
     }
    },
    "capture": {

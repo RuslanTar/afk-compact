@@ -2526,6 +2526,8 @@ my $LASTLY = qr/at the (?:very )?end|after (?:this|that) step|in one go|to (?:pu
 # A condition or an order that the summary adds (any clause with one of these words): printed as a condition, since it can
 # only narrow the approval. It asks when it ends or holds the approval ($STOPS), or says that a yes is still needed ($NEEDS).
 my $IFS = qr/$B(?!given$E)(?:(?:only|but|and) )*(?:not (?:before|until|earlier than|sooner than)|no (?:earlier|sooner) than|conditional on|following|$CONN)(?=\s+\S)/i;
+# A connector alone, cut off from its condition ("once: CI is green", "not before (CI is green)").
+my $JOIN = qr/(?:(?:only|but|and) )*(?:not (?:before|until|earlier|sooner)(?: than)?|no (?:earlier|sooner) than|conditional on|following|(?!(?:given|pending)$E)$CONN)(?: only)?/i;
 my $STOPS = qr/$B(?:forbid\w*|forbad\w*|prohibit\w*|banned|disallow\w*|overrul\w*|overrid\w*|(?<!not )until|till|unless|void\w*|withdr\w+|revok\w+|expir\w*|lapsed|invalid|not valid(?! (?:before|until))|no longer|cancel\w*|supersed\w*|hold(?:s|ing)?|held|froz\w+|paus\w*|stop\w*|postpon\w*|delay\w*|block\w*|wait(?:s|ed|ing)?|skip\w*|later|tomorrow|tonight|not (?:today|now|for|on|to be (?:pushed|merged|used))|must|should|t[ao]k(?:es?|en|ing) (?:it )?back|took (?:it )?back|(?<!be )used|spent|object\w*|(?:said|says) no|(?:no|without) (?:approval|permission)|never again|chang\w+ (?:his|her|their|its|the|my|our) minds?|(?:do(?:es)? not|never|don['\x{2019}]?t) (?:yet )?(?:push|merge|use|do)\w*)$E|~~/i;
 my $NEEDS = qr/$B(?:approv\w*|confirm\w*|agree\w*|consent\w*|permission|permit\w*|allow\w*|ok|okay\w*|go-ahead|green light|sign(?:s|ed)?[- ]?off|(?:says?|said|gives?|gave) (?:so|yes|go|it|a|the|ok|his|her|their)|(?:a|an|another|new|second|fresh) (?:yes|question|answer)|(?:re-?)?ask(?:s|ed|ing)?|(?:user|you|owner) (?:(?:still|really|also|has|have) )?(?:wants?|likes?|decides?|has decided|replies|replied|answers?|answered|is (?:fine|happy|ok))|still wanted|with (?:the |my )?(?:user|owner|you)|погод\w*|підтвер\w*|дозвол\w*|соглас\w*|подтверд\w*|разреш\w*|genehmig\w*|zustimm\w*|bestätig\w*)$E/i;
 # "must be asked", "not answered yet": the yes is still owed.
@@ -2548,7 +2550,7 @@ my $SAYS = qr/(?:asked|requested|given|answered|confirmed|$GIVEN|(?=$NEEDS)\w+ed
 my $SAID = qr/(?!(?:\w+ )*(?:yes|approval) (?:\w+ )*(?:asked|requested)$E)(?:(?:the|this|that|yes|question|approval|it|i|we|user|you) )*(?:(?:was|were|is|had|has|been) )*$SAYS(?: and $SAYS)?$BY*/i;
 # "only as in U-4": a limit, printed, when nothing goes on behind it.
 my $LIMIT = qr/only (?:as (?:in|per|under|set by|stated in|listed in)|per|under|in|by) (?:the )?[UA]-[0-9]+/i;
-my $REPORT = qr/(?:\A|(?<=[;,(.\x{2014}]))(\s*)($SAID(?:(?:,? and|,)(?: $SAID|$BY+))*|not (?:in|by|through) (?:an? |the )?(?:question )?(?:dialog|chat|text)|$LIMIT)(?=\s*(?:\)|\.\s|\.?\s*\z))/i;
+my $REPORT = qr/(?:\A|(?<=[;,(.\x{2014}\x{e009}]))(\s*)($SAID(?:(?:,? and|,)(?: $SAID|$BY+))*|not (?:in|by|through) (?:an? |the )?(?:question )?(?:dialog|chat|text)|$LIMIT)(?=\s*(?:\)|\.\s|\.?\s*\z))/i;
 # A pointer to another entry says nothing of the approval. It is one only as a whole clause: what goes on behind a comma, a dash or a
 # colon ("see also U-3, which ended this") speaks of the approval, so the id stays and asks.
 my $POINTER = qr/$IDTAG(?=$STOP)|(?:\A|(?<=[;,(.]))\s*(?:cf\.?|see also|same as|rule|(and)) [UA]-[0-9]+(?=$STOP)/i;
@@ -2600,7 +2602,7 @@ sub _line_of {
         return undef if $rest =~ /\A ?(?:to|of|from|into|onto|on|in|over|at|via|through|for|by|under|against|instead)\b/i;
         # So is another word right behind the branch ("push main notes"), but for one that tells of the act.
         return undef if $rest =~ /\A ([^\W_][\w-]*)/ && $1 !~ /\A(?:as|per|incl|including|containing|with|without|using|after|once|when|if|as|provided|assuming|following|now|please|right|immediately|directly|then|and|plus|only|no|not)\z/i;
-        return undef if $rest =~ /\A [^,;:.(\x{2014}]* (?:to|onto|into) /i && $rest !~ /\A $IFS/;
+        return undef if $rest =~ /\A [^,;:.(\x{2014}\x{e009}]* (?:to|onto|into) /i && $rest !~ /\A $IFS/;
     }
     if ($rest =~ /\A(?:,| and| &| \+| plus|, and)\s*([\w.\/-]+)(.*)\z/is) {
         my ($w, $after) = ($1, $2);
@@ -2610,22 +2612,25 @@ sub _line_of {
     my @notes;
     my @ids = @{ $f->{ids} };
     my $same = _only($do, $names);
+    my $len = 0;
+    my $one = sub {
+        my ($c, $at, $st) = @_;
+        return 0 if $c =~ $same || $c =~ /\A(?:(?:to|on) )?(?:(?:the )?remote )?(?:$names)\z/i;
+        my $k = _part($c, $conds, $st ? $names : undef) // return undef;
+        # A note that names the branch again, or a repository, tells of another place.
+        return undef if $k == 1 && !$st && $c =~ /(?<![\w\/-])(?:$names)(?![\w\/-])|\brepo(?:sitory|s)?\b|\@/i;
+        return undef if $k == 1 && $at && $c =~ ($st ? qr/\A(?:to|into|onto)\b/i : qr/\A(?:to|of|from|into|onto|on|in|over|at|via|through|for|by|and)\b/i) && $c !~ /\A$LASTLY\z/;
+        return $k;
+    };
     my $take = sub {
-        my ($t, $at, $st) = @_;
-        for my $c (_parts($t)) {
-            next if $c =~ $same || $c =~ /\A(?:(?:to|on) )?(?:(?:the )?remote )?(?:$names)\z/i;
-            my $k = _part($c, $conds, $st ? $names : undef) // return 0;
-            # A note that names the branch again, or a repository, tells of another place.
-            return 0 if $k == 1 && !$st && $c =~ /(?<![\w\/-])(?:$names)(?![\w\/-])|\brepo(?:sitory|s)?\b|\@/i;
-            return 0 if $k == 1 && $at && $c =~ ($st ? qr/\A(?:to|into|onto)\b/i : qr/\A(?:to|of|from|into|onto|on|in|over|at|via|through|for|by|and)\b/i) && $c !~ /\A$LASTLY\z/;
-            push @notes, [ _shown($c), $k - 1 ] if $k;
-            push @ids, $c if !$k && $c =~ /\b[UA]-[0-9]/;
-        }
+        my @p = _parts($_[0], 0, \my @sep);
+        my @k = map { my $k = $one->($_) // return 0; { k => $k, n => $k ? [ $_ ] : [] } } @p;
+        push @notes, @{ _whole(\@p, \@sep, \@k, $conds, undef, \@ids, \$len) // return 0 };
         return 1;
     };
     # Text of another script is put in English to be read, so its note is the action as it stands.
     if ($x ne $own && $rest =~ /\w/) { return undef if $own =~ /$HOLD|$HELD|$WIDER|$B$CONN/i || !$take->($rest); @notes = ([ $own, 0 ]) }
-    else { $take->(_plain($rest, $conds, $names, \@ids, 1)) or return undef }
+    else { $take->(_plain($rest, $conds, $names, 1)) or return undef }
     my $from = join '|', map { quotemeta } keys %rem;
     # The targets: known things at a state, joined by small words; a part that names or holds another asks.
     # "main tip 75e24df at conversation start, before the build.log line": when the commit was read, told by the
@@ -2635,8 +2640,12 @@ sub _line_of {
     # a state (_part), known, printed or asked about.
     my $bare = qr/(?:(?:the|local|remote|branch|repo) )*(?:$names)(?![\w\/-]|\.\w)(?: branch)?/i;
     my $st = 0;
-    for my $t (_parts(_plain($tgt, $conds, $names, \@ids), 1)) {
+    my @p = _parts(_plain($tgt, $conds, $names), 1, \my @sep);
+    my @k;
+    for (@p) {
+        my $t = $_;
         my $was = $st;
+        push @k, { k => 0, n => [] };
         $st ||= $t =~ /\@|$SHAS|\b(?:tip|head|commit)\b/i;
         # "main @ 6e3a688, to origin/main", "feat/x, into main".
         $t =~ s{\A(?:to|into)(?= $thing(?:\z| ))}{} && $t =~ s/\A //;
@@ -2653,13 +2662,16 @@ sub _line_of {
         elsif ($t =~ s/\A(?:$thing )?(?:is |was )?at (?:the )?(?:repo(?:sitory)? )?(?:HEAD|tip)(?: $SHAS)?(?= |\z)//) { next if $t !~ /\w/ }
         elsif ($t =~ s/\A$thing(?= )//) { return undef if $t =~ /\A (?:to|of|from|into|onto|on|in|over|at|via|through|for|by|and)\b/i }
         elsif (!$was && ($t =~ /\@|\x{2192}|->|\A[\w.\/:-]+\z/ || $t =~ /\b(?:$names)\b/)) { return undef }
-        $take->($t, 1, $st) or return undef;
+        for my $c (_parts($t)) {
+            my $k = $one->($c, 1, $st) // return undef;
+            $k[-1]{k} = $k if $k > $k[-1]{k};
+            push @{ $k[-1]{n} }, $c if $k;
+        }
     }
-    $take->(_plain($_, $conds, $names, \@ids)) or return undef for @{ $f->{more} };
-    my $sum = 0;
+    push @notes, @{ _whole(\@p, \@sep, \@k, $conds, $names, \@ids, \$len) // return undef };
+    $take->(_plain($_, $conds, $names)) or return undef for @{ $f->{more} };
+    return undef if $len > 200;
     push @notes, map { [ $_, 0 ] } @ids if @notes;
-    $sum += length $_->[0] for @notes;
-    return undef if $sum > 200;
     my ($seen) = "$f->{action} · $f->{targets}" =~ /(?<![\w\/.-])\Q$to\E(?: branch)?(?: (?:to|into|\x{2192}|->) (?:$names))?(?: \@ ?| \(| at (?:the )?(?:repo(?:sitory)? )?(?=HEAD |tip ))(?:(?:the|its|local|current|branch|commit|tip|head|is|was|\Q$to\E) )*([0-9a-f]{7,40})\b/i;
     return { mr => [ sort { $a <=> $b } keys %{ $n->{mr} || {} } ], notes => \@notes, seen => $seen };
 }
@@ -2704,6 +2716,8 @@ sub _fields {
         s/(?<!~)[\s\x{2014},:;.]+\z//;
         s/\A[\s\x{2014},:;.]+//;
     }
+    # "once - CI is green", "once CI is green - docs commit": one text.
+    s/((?<![\w-])(?:$JOIN|$IFS[^;()\x{2014}]*)) \x{2014} (?=\w)/$1 \x{e009} / for $act, $tgt;
     if ($act =~ s/ \x{2014} (.*)\z//) { push @more, $1 }
     if ($tgt =~ s/ \x{2014} (.*)\z//) { push @more, $1 }
     return { asked => \@asked, action => $act, targets => $tgt, more => [ grep { /\w|~~/ } @more ], ids => \@ids };
@@ -2749,22 +2763,30 @@ sub _act_at {
 # _parts(text [, targets]) -> its parts, split at commas, semicolons, dashes, full stops and around parentheses. A
 # parenthesis of a target's state stays with it.
 sub _parts {
-    my ($t, $tgt) = @_;
+    my ($t, $tgt, $sep) = @_;
     my @p;
     my $hide = sub { push @p, $_[0]; "\x{1}" . $#p . "\x{2}" };
     $t =~ s/($ELSE)(?=\s*(?:[,;.)]|\z))/$hide->($1)/ge;
     $t =~ s/($PAREN)/$hide->($1)/ge if $tgt;
-    my @o = split /\s*[;()]\s*|,\s+|\s+\x{2014}\s+|\.\s+|:\s+/, $t;
-    s/\x{1}([0-9]+)\x{2}/$p[$1]/g for @o;
-    return grep { /\w|~~/ } map { s/\A[\s.,:\x{2014}]+|[\s.,:]+\z//gr } @o;
+    my ($gap, @o, @s) = ('');
+    my @x = split /(\s*[;()\x{e008}]\s*|,\s+|\s+[\x{2014}\x{e009}]\s+|\.\s+|:\s+)/, $t;
+    while (my ($c, $by) = splice @x, 0, 2) {
+        $c =~ s/\x{1}([0-9]+)\x{2}/$p[$1]/g;
+        my ($l, $w, $r) = $c =~ /\A([\s.,:\x{2014}]*)(.*?)([\s.,:]*)\z/s;
+        if ($w =~ /\w|~~/) { push @o, $w; push @s, $gap . $l; $gap = $r }
+        else { $gap .= $c }
+        $gap .= $by // '';
+    }
+    @$sep = (@s, $gap) if $sep;
+    return @o;
 }
 
-# _plain(text of a whole field, conditions, names of the act, [], 1 for the text right behind the act) -> the text with its reports
-# and pointers set apart, for _part. A pointer that says nothing goes to the list: it is printed when other words are. An id in
+# _plain(text of a whole field, conditions, names of the act, 1 for the text right behind the act) -> the text with its reports
+# and pointers set apart, for _part. A pointer that says nothing is printed when other words are. An id in
 # brackets is one behind the act, its target or a step; behind a condition it is a part of that and printed with it; behind any
 # other word ("once (U-2)", "replaced (U-7)") or none it asks.
 sub _plain {
-    my ($t, $conds, $names, $ids, $act) = @_;
+    my ($t, $conds, $names, $act) = @_;
     $t =~ s{$REPORT}{ my ($sp, $x) = ($1, $2); $x =~ tr/,().:/\x{e001}-\x{e005}/; "$sp\x{e000}$x" }ge;
     $t =~ s{$POINTER}{
         my ($m, $and, $pre) = ($&, $1, substr($t, 0, $-[0]));
@@ -2773,8 +2795,7 @@ sub _plain {
         if ($m !~ /\A\(/ ? !($and && $pre =~ m{$IFS|\b[UA]-[0-9]})
             : $c !~ /\w/ ? $act && $pre !~ /\S/
             : $c =~ /\A(?:(?:to|on|the|remote|branch) )*(?:$names)\z/i || !$k && $c =~ /$SHAS|\A$AS_STEP\z/ && $c !~ /$B(?:at|is|was|on|of|as|the|its)\z/i) {
-            push @$ids, $m =~ s/\A\s+//r;
-            ';';
+            $m =~ s/\A(\s*)(.*)\z/"$1\x{e008}\x{e006}" . ($2 =~ tr!,().:!\x{e001}-\x{e005}!r) . "\x{e008}"/er;
         }
         elsif ($k == 2) { $m =~ tr/()/\x{e002}\x{e003}/r }
         else { $m }
@@ -2783,13 +2804,58 @@ sub _plain {
 }
 
 # _shown(part of a text of _plain) -> its words as they stand in the record.
-sub _shown { return $_[0] =~ tr/\x{e001}-\x{e005}/,().:/r =~ tr/\x{e000}//dr }
+sub _shown { return $_[0] =~ tr/\x{e001}-\x{e005}\x{e009}/,().:\x{2014}/r =~ tr/\x{e000}\x{e006}\x{e008}//dr }
+
+# _whole([parts], [what stands between them], [{k => _part's answer, n => [its notes]}...], conditions, names of the act behind a
+# commit, [pointers], \length) -> [[text, 1 for a condition]...], undef when it asks. A condition is one text, from its connector
+# ("once: CI is green", "once (CI is green)") to the end of the sentence, the bracket or the field, and what holds the approval is
+# looked for in all of it.
+sub _whole {
+    my ($p, $sep, $res, $conds, $st, $ids, $len) = @_;
+    my @out;
+    for (my $i = 0; $i < @$p; $i++) {
+        $$len += length _shown($_) for @{ $res->[$i]{n} };
+    }
+    for (my $i = 0; $i < @$p; $i++) {
+        my ($c, $k) = ($p->[$i], $res->[$i]);
+        # "once (this session)": how often, not when.
+        my $cut = $c =~ /\A$JOIN\z/ && $i < $#$p && $res->[ $i + 1 ]{k} && $p->[ $i + 1 ] !~ /\A\x{e000}/ && $sep->[ $i + 1 ] !~ /\.\s|\)/
+            && !($c =~ /once\z/i && $p->[ $i + 1 ] =~ /\A(?:(?:in|for) )?this [\w-]+\z/i);
+        my ($j, $open, $t) = ($i, 0, $k->{k} == 2 && @{ $k->{n} } == 1 ? $k->{n}[0] : $c);
+        if ($cut || $k->{k} == 2) {
+            PART: while ($j < $#$p) {
+                my ($s, $o) = ($sep->[ $j + 1 ], $open);
+                last if $s =~ /\.\s/;
+                for ($s =~ /[()]/g) { $o += $_ eq '(' ? 1 : -1; last PART if $o < 0 }
+                $open = $o;
+                $t .= $s . $p->[ ++$j ];
+            }
+            $t .= $1 if $open && $sep->[ $j + 1 ] =~ /\A((?:[^)]*\)){$open})/;
+        }
+        if ($cut) {
+            my $q = _part("$c $p->[ $i + 1 ]", $conds, $st) // return undef;
+            # The question's own condition is printed as the question has it.
+            if (!$q && $j == $i + 1) { $i = $j; next }
+        }
+        if ($j == $i) {
+            push @out, map { [ _shown($_), $k->{k} - 1 ] } @{ $k->{n} };
+            if (!$k->{k} && $c =~ /\b[UA]-[0-9]/) { push @$ids, _shown($c); $$len += length $c }
+            next;
+        }
+        my $all = join ' ', map { $p->[$_] } grep { $res->[$_]{k} && $p->[$_] !~ /\A\x{e000}/ } $i .. $j;
+        return undef if $all =~ s/$ELSE//gr =~ /$STOPS|$NEEDS/;
+        push @out, [ _shown($t), 1 ];
+        $i = $j;
+    }
+    return \@out;
+}
 
 # _part(text, [conditions], names of the act when the text stands behind a commit) -> 0 when it is known and harmless or
 # the question's own condition, 1 for a note, 2 for a condition or an order that the summary adds, undef when it asks.
 sub _part {
     my ($t, $conds, $st) = @_;
     return 1 if $t =~ /\A\x{e000}/;
+    return 0 if $t =~ /\A\x{e006}/;
     $t =~ s/\s*\x{e002}[^\x{e003}]*\x{e003}+\z//;
     return 1 if $t =~ /\A(?:(?:not |un)verified|$BARRED|$LASTLY)\z/i;
     return 0 if $t =~ /\A(?:$ITEM|$AS_STEP|$NARROW|once(?: only)?|only once|now|please|not (?:before|earlier|sooner))\z/i;
@@ -2864,16 +2930,14 @@ sub _outside {
     my @notes;
     my @ids = @{ $f->{ids} };
     my $names = join '|', map { quotemeta } sort { length $b <=> length $a } @b, $o->{remote};
-    for my $c (map { _parts(_plain($_, $conds, $names, \@ids)) } @m) {
-        next if $c =~ $same;
-        my $k = _part($c, $conds) // return undef;
-        push @notes, [ _shown($c), $k - 1 ] if $k;
-        push @ids, $c if !$k && $c =~ /\b[UA]-[0-9]/;
+    my $len = 0;
+    for my $m (@m) {
+        my @p = _parts(_plain($m, $conds, $names), 0, \my @sep);
+        my @k = map { my $k = $_ =~ $same ? 0 : _part($_, $conds) // return undef; { k => $k, n => $k ? [ $_ ] : [] } } @p;
+        push @notes, @{ _whole(\@p, \@sep, \@k, $conds, undef, \@ids, \$len) // return undef };
     }
     push @notes, map { [ $_, 0 ] } @ids if @notes;
-    my $sum = 0;
-    $sum += length $_->[0] for @notes;
-    return $sum > 200 ? undef : \@notes;
+    return $len > 200 ? undef : \@notes;
 }
 
 # A deploy, production or a way around a rule, told in a question or an answer.

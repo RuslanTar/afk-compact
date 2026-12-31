@@ -33,7 +33,7 @@ plugin/helper/lib/plugver.pm:155	machine	code	$^O	platform branch		} elsif ($^O 
 plugin/helper/lib/restart.pm:35	os_name	code	$^O	platform branch		sub os_name { return util::test_mode() && ($ENV{STORE_TEST_OS} // '') ne '' ? $ENV{STORE_TEST_OS} : $^O }
 plugin/helper/lib/restart.pm:187	private_dir	code	$< (uid)	W-FS-7		return 'owner' unless $st[4] == $<;
 plugin/helper/lib/settings.pm:325	account_home	code	getpwuid,$< (uid)	W-FS-7		sub account_home { my $h = (getpwuid($<))[7]; return defined $h && $h ne '' ? $h : undef }
-plugin/helper/lib/skills/core.pm:148	host	code	uname	W-PROC-5		sub host { my @u = POSIX::uname(); return $u[1] // 'unknown' }
+plugin/helper/lib/skills/core.pm:150	host	code	uname	W-PROC-5		sub host { my @u = POSIX::uname(); return $u[1] // 'unknown' }
 plugin/helper/lib/skills/gitfacts.pm:16	usable	code	$^O	platform branch		if ($^O eq 'darwin' && $git eq '/usr/bin/git') {
 plugin/helper/lib/skills/prune.pm:398	_fold_os	code	$^O	platform branch		sub _fold_os { return ($^O eq 'darwin' || $^O eq 'msys' || $^O eq 'cygwin' || $^O eq 'MSWin32') ? 1 : 0 }
 plugin/helper/lib/skills/prune.pm:423	_forms_of	code	$^O	platform branch		return ($p) unless $^O eq 'darwin';

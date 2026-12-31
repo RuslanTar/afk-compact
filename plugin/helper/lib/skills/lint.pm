@@ -744,7 +744,7 @@ sub _ids_or_counts {
     return join(', ', @$ids) if @$ids <= 12;
     my %n;
     # the letter of `D-1`, also behind another chain's `<sid8>:`
-    $n{ /\b([UDX])-[0-9]+\z/ ? $1 : 'other' }++ for @$ids;
+    for my $i (@$ids) { $n{ $i =~ /\b([UDX])-[0-9]+\z/ ? $1 : 'other' }++ }
     return scalar(@$ids) . ' ids (' . join(', ', map { "$_ $n{$_}" } grep { $n{$_} } qw(U D X other)) . ')';
 }
 

@@ -27,7 +27,8 @@ use skills::stage;
 # The begin keys, plus reuse_window_min and store_root. Exactly these are
 # printed. handoff_turn and resumed only when a plugin handoff turn is open;
 # trimmed only when the reply leaves list entries out; plugin_notice only when sessions
-# started since this one run another plugin version (0.1.3, lib/plugver.pm).
+# started since this one run another plugin version (0.1.3, lib/plugver.pm); ledger_in_copy only
+# when a newer summary copy of the own chain has U- rows its previous file lacks (0.1.28).
 our @KEYS = qw(checked_at session repo worktree branch head porcelain ahead behind in_progress
                store_root bucket stem stage nonce previous_handoff previous_kind previous_sid8 previous_stamp
                own_previous_handoff carry_notice next_ids own_latest newer_foreign ownership gsd
@@ -284,6 +285,10 @@ sub run {
     # and its ledger ids (skills::publish::_ledger_base reads them).
     my $lb = ($kind // '') eq 'foreign' ? $own_prev : $base;
     my $ledger_base = { path => undef };
+    if ($copy) {
+        my @c = @{ skills::core::ledger_in_copy($copy->{body}, ($lb ? $lb->{body} : undef), '') };
+        $out{ledger_in_copy} = _rel($ctx, $copy->{path}) . ': ' . join(', ', @c[ 0 .. ($#c < 19 ? $#c : 19) ]) . (@c > 20 ? ' +' . (@c - 20) : '') if @c;
+    }
     if ($lb) {
         my $raw = skills::util::read_file($lb->{path});
         if (defined $raw) {

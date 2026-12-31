@@ -14,9 +14,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 path joins with /: 920
+#   S1 path joins with /: 924
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '[\x22\x27][^\x22\x27]*%-?\d*[sd]/[^\x22\x27]*[\x22\x27]|[\x22\x27][^\x22\x27]*/%-?\d*[sd][^\x22\x27]*[\x22\x27]|\x22[^\x22]*[$@][^\x22]*/[^\x22]*\x22|\x22[^\x22]*/[^\x22]*[$@][^\x22]*\x22|\.\s*[\x22\x27]/|[\x22\x27]/[\x22\x27]\s*\.|\bjoin\s*\(?\s*[\x22\x27]/[\x22\x27]|\bqq\s*\{[^{}]*[$@][^{}]*/[^{}]*\}|\bqq\s*\{[^{}]*/[^{}]*[$@][^{}]*\}|\bqq\s*\([^()]*[$@][^()]*/[^()]*\)|\bqq\s*\([^()]*/[^()]*[$@][^()]*\)|\bqq\s*\[[^\[\]]*[$@][^\[\]]*/[^\[\]]*\]|\bqq\s*\[[^\[\]]*/[^\[\]]*[$@][^\[\]]*\]|\bqq\s*<[^<>]*[$@][^<>]*/[^<>]*>|\bqq\s*<[^<>]*/[^<>]*[$@][^<>]*>|\bqq\s*\|[^|]*[$@][^|]*/[^|]*\||\bqq\s*\|[^|]*/[^|]*[$@][^|]*\||\bqq\s*![^!]*[$@][^!]*/[^!]*!|\bqq\s*![^!]*/[^!]*[$@][^!]*!|\bsprintf\s*\(\s*[\x22\x27][^\x22\x27]*%s/|\bcat(?:file|dir)\b|File::Spec|\bchr\s*\(\s*(?:47|0x2[fF]|057)\s*\)|\bsprintf\s*\([^;]*,\s*[\x22\x27]/[\x22\x27]' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 920
+# Rows: 924
 site	sub	in	form	user_data	decision	code
 plugin/helper/cmd/hook.pl:296	_open_mod	string,code	interp,concat	-		my $dir = "$w/" . rc::sid() . '/events';
 plugin/helper/cmd/hook.pl:298	_open_mod	string	interp	-		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
@@ -515,40 +515,41 @@ plugin/helper/lib/skills/approvals.pm:731	classes	string	interp	-		$to = [ map {
 plugin/helper/lib/skills/approvals.pm:1069	_branch_word	string	interp	-		return 0 if defined $cwd && -e "$cwd/$w";
 plugin/helper/lib/skills/approvals.pm:1215	_default_branches	string	interp	-		my $x = eval { skills::gitfacts::line(skills::gitfacts::git($cwd, 'symbolic-ref', '--short', '-q', "refs/remotes/$r/HEAD")) };
 plugin/helper/lib/skills/approvals.pm:2485	_split_notes	regex	interp	-		sub _split_notes { my ($l) = @_; return (notes => [ map { $_->[0] =~ s/\A"([^"]*)"\z/$1/r } grep { !$_->[1] } @$l ], adds => [ map { $_->[0] =~ s/\A"([^"]*)"\z/$1/r } grep { $_->[1] } @$l ]) }
-plugin/helper/lib/skills/approvals.pm:2586	_line_of	string	interp	-		my $names = join '|', map { quotemeta } sort { length $b <=> length $a } keys %b, (map { ("$_/$to", $_) } keys %rem), map { ("MR !$_", "PR !$_", "!$_", "#$_") } keys %i;
-plugin/helper/lib/skills/approvals.pm:2591	_line_of	string	interp	-		my $first = join '|', map { quotemeta } $do eq 'push' ? ($to, map { "$_/$to" } keys %rem) : (@{ $r->{src} }, map { ("MR !$_", "PR !$_", "!$_") } keys %i);
-plugin/helper/lib/skills/approvals.pm:2633	_line_of	string	interp	-		my $tgt = $f->{targets} =~ s{(\([^()]*$SHAS (?:$SINCE)), before ([^(),;]+)\)}{ (_part("after $2", $conds) // 1) == 0 ? "$1)" : "$1, before $2)" }ger;
-plugin/helper/lib/skills/approvals.pm:2677	_fields	regex	interp	-		$t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?(?:$intro)?"([^\n]*?\?)"(?=[ )\x{b7}\x{2014},.;:]|\z)\)?/ my ($all, $q) = ($&, $1); $q !~ m{"} || index($said, ' ' . _same_words($q)) >= 0 ? (push(@asked, $q), ' ')[1] : $all /ge;
-plugin/helper/lib/skills/approvals.pm:2853	_outside	string	interp	-		my $same = _only($o->{acts}{merge} ? 'merge' : 'push', join '|', map { quotemeta } sort { length $b <=> length $a } @b, $o->{remote}, (map { "$o->{remote}/$_" } @b), map { ("MR !$_", "PR !$_", "!$_", "#$_") } @{ $o->{ids} });
-plugin/helper/lib/skills/approvals.pm:3293	hash_path	string	interp	-		return "$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json";
-plugin/helper/lib/skills/approvals.pm:3312	_found	string	interp	-		my $p = "$r/.sessions/$rel";
-plugin/helper/lib/skills/approvals.pm:3315	_found	string	interp	-		return "$ctx->{root}/.sessions/$rel";
-plugin/helper/lib/skills/approvals.pm:3432	transcript_path	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
-plugin/helper/lib/skills/approvals.pm:3437	transcript_path	string	interp	$slug		my $p = "$cfg/projects/$slug/$sid.jsonl";
-plugin/helper/lib/skills/approvals.pm:3497	claim_path	string	interp	-		sub claim_path { my ($ctx, $s) = @_; return "$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json" }
-plugin/helper/lib/skills/approvals.pm:3504	claim_found	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
-plugin/helper/lib/skills/approvals.pm:3514	successor_claim	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
-plugin/helper/lib/skills/approvals.pm:3569	_in_store	string	interp	-		return 1 if index($p, "$r/") == 0;
-plugin/helper/lib/skills/begin.pm:92	run	string	interp	$topic		my $want = "$ctx->{root}/$g->{repo}/$topic";
-plugin/helper/lib/skills/begin.pm:122	run	string	interp	$bucket		$stage = "$bucket/.staging/$id->{sid8}-$nonce";
-plugin/helper/lib/skills/begin.pm:127	run	string	interp	$bucket		skills::util::mkdir_p("$bucket/.staging");
-plugin/helper/lib/skills/begin.pm:241	run	string,code	interp,concat	$bucket,$stem		? "$m->{root_rel}/" . File::Basename::basename($bucket) . "/$stem.md" : undef;
-plugin/helper/lib/skills/begin.pm:310	run	string	interp	-		skills::util::write_excl("$stage/settings.json", skills::util::json_encode(\%stage_settings) . "\n", 0600)
-plugin/helper/lib/skills/begin.pm:316	run	string	interp	-		skills::util::append_line("$stage/stamps.log", skills::util::iso_local($now) . "\t$out{checked_at}\n");
-plugin/helper/lib/skills/begin.pm:329	run	string	interp	-		skills::util::write_replace("$stage/$FULL_NAME", _json_lines({ %out, newer_foreign => \@foreign_all, (%unread ? (unread => \%unread) : ()) }) . "\n", 0600);
-plugin/helper/lib/skills/begin.pm:337	run	string	interp	-		skills::cli::say(_fit(\%out, \%found, _rel($ctx, "$stage/$FULL_NAME"), \%unread));
-plugin/helper/lib/skills/begin.pm:355	_stage_meta	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$stage/settings.json", 262144)) };
-plugin/helper/lib/skills/begin.pm:374	_newer_copy	string	interp	-		push @f, map { [ $_, "$b/compact/$_" ] } grep { index($_, "_${sid8}_c") == 19 && substr($_, -3) eq '.md' } skills::util::list_dir("$b/compact");
-plugin/helper/lib/skills/begin.pm:412	_bucket_holder	string	interp	-		for my $f (map { skills::util::list_dir("$_/.sessions") } skills::ctx::read_roots($ctx)) {
-plugin/helper/lib/skills/begin.pm:418	_bucket_holder	string	interp	$pin->{bucket_path},$pin->{bucket}		my $bp = skills::ctx::follow($ctx, $pin->{bucket_path} // ($pin->{bucket} ? "$ctx->{root}/$pin->{bucket}" : ''));
-plugin/helper/lib/skills/begin.pm:420	_bucket_holder	string	interp	$bucket,$pin->{bucket}		return skills::ctx::sid8($other) if $bp eq $bucket || (defined $pin->{bucket} && !ref $pin->{bucket} && "$ctx->{root}/$pin->{bucket}" eq $bucket);
-plugin/helper/lib/skills/begin.pm:480	_inflight	string	interp	-		my ($d, $path) = skills::core::sidecar_newest("$ctx->{watch}/$sid");
-plugin/helper/lib/skills/begin.pm:528	_tmp_candidates	string	interp	-		my $f = "$ctx->{watch}/$sid/paths.jsonl";
-plugin/helper/lib/skills/core.pm:129	log_event	string	interp	-		my $file = "$ctx->{watch}/$sid.classic.jsonl";
-plugin/helper/lib/skills/core.pm:493	sidecar_newest	string	interp	-		return () unless defined $sid_dir && -d "$sid_dir/bg";
-plugin/helper/lib/skills/core.pm:495	sidecar_newest	string	interp	-		for my $f (skills::util::list_dir("$sid_dir/bg")) {
-plugin/helper/lib/skills/core.pm:497	sidecar_newest	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$sid_dir/bg/$f", 262144)) };
-plugin/helper/lib/skills/core.pm:499	sidecar_newest	string	interp	-		($best, $path) = ($d, "$sid_dir/bg/$f") if !$best || ($d->{seq} // 0) > ($best->{seq} // 0);
+plugin/helper/lib/skills/approvals.pm:2588	_line_of	string	interp	-		my $names = join '|', map { quotemeta } sort { length $b <=> length $a } keys %b, (map { ("$_/$to", $_) } keys %rem), map { ("MR !$_", "PR !$_", "!$_", "#$_") } keys %i;
+plugin/helper/lib/skills/approvals.pm:2593	_line_of	string	interp	-		my $first = join '|', map { quotemeta } $do eq 'push' ? ($to, map { "$_/$to" } keys %rem) : (@{ $r->{src} }, map { ("MR !$_", "PR !$_", "!$_") } keys %i);
+plugin/helper/lib/skills/approvals.pm:2638	_line_of	string	interp	-		my $tgt = $f->{targets} =~ s{(\([^()]*$SHAS (?:$SINCE)), before ([^(),;]+)\)}{ (_part("after $2", $conds) // 1) == 0 ? "$1)" : "$1, before $2)" }ger;
+plugin/helper/lib/skills/approvals.pm:2689	_fields	regex	interp	-		$t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?(?:$intro)?"([^\n]*?\?)"(?=[ )\x{b7}\x{2014},.;:]|\z)\)?/ my ($all, $q) = ($&, $1); $q !~ m{"} || index($said, ' ' . _same_words($q)) >= 0 ? (push(@asked, $q), ' ')[1] : $all /ge;
+plugin/helper/lib/skills/approvals.pm:2919	_outside	string	interp	-		my $same = _only($o->{acts}{merge} ? 'merge' : 'push', join '|', map { quotemeta } sort { length $b <=> length $a } @b, $o->{remote}, (map { "$o->{remote}/$_" } @b), map { ("MR !$_", "PR !$_", "!$_", "#$_") } @{ $o->{ids} });
+plugin/helper/lib/skills/approvals.pm:3357	hash_path	string	interp	-		return "$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json";
+plugin/helper/lib/skills/approvals.pm:3376	_found	string	interp	-		my $p = "$r/.sessions/$rel";
+plugin/helper/lib/skills/approvals.pm:3379	_found	string	interp	-		return "$ctx->{root}/.sessions/$rel";
+plugin/helper/lib/skills/approvals.pm:3496	transcript_path	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
+plugin/helper/lib/skills/approvals.pm:3501	transcript_path	string	interp	$slug		my $p = "$cfg/projects/$slug/$sid.jsonl";
+plugin/helper/lib/skills/approvals.pm:3561	claim_path	string	interp	-		sub claim_path { my ($ctx, $s) = @_; return "$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json" }
+plugin/helper/lib/skills/approvals.pm:3568	claim_found	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
+plugin/helper/lib/skills/approvals.pm:3578	successor_claim	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
+plugin/helper/lib/skills/approvals.pm:3633	_in_store	string	interp	-		return 1 if index($p, "$r/") == 0;
+plugin/helper/lib/skills/begin.pm:94	run	string	interp	$topic		my $want = "$ctx->{root}/$g->{repo}/$topic";
+plugin/helper/lib/skills/begin.pm:124	run	string	interp	$bucket		$stage = "$bucket/.staging/$id->{sid8}-$nonce";
+plugin/helper/lib/skills/begin.pm:129	run	string	interp	$bucket		skills::util::mkdir_p("$bucket/.staging");
+plugin/helper/lib/skills/begin.pm:243	run	string,code	interp,concat	$bucket,$stem		? "$m->{root_rel}/" . File::Basename::basename($bucket) . "/$stem.md" : undef;
+plugin/helper/lib/skills/begin.pm:296	run	string	interp	-		skills::util::write_replace("$stage/$skills::stage::LEDGER_BASE", $raw, 0600) unless $resumed;
+plugin/helper/lib/skills/begin.pm:321	run	string	interp	-		skills::util::write_excl("$stage/settings.json", skills::util::json_encode(\%stage_settings) . "\n", 0600)
+plugin/helper/lib/skills/begin.pm:327	run	string	interp	-		skills::util::append_line("$stage/stamps.log", skills::util::iso_local($now) . "\t$out{checked_at}\n");
+plugin/helper/lib/skills/begin.pm:340	run	string	interp	-		skills::util::write_replace("$stage/$FULL_NAME", _json_lines({ %out, newer_foreign => \@foreign_all, (%unread ? (unread => \%unread) : ()) }) . "\n", 0600);
+plugin/helper/lib/skills/begin.pm:348	run	string	interp	-		skills::cli::say(_fit(\%out, \%found, _rel($ctx, "$stage/$FULL_NAME"), \%unread));
+plugin/helper/lib/skills/begin.pm:366	_stage_meta	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$stage/settings.json", 262144)) };
+plugin/helper/lib/skills/begin.pm:386	_newer_copy	string	interp	-		push @f, map { [ $_, "$b/compact/$_" ] } grep { length > 30 && $tag{ substr($_, 19, 11) } && substr($_, -3) eq '.md' } skills::util::list_dir("$b/compact");
+plugin/helper/lib/skills/begin.pm:424	_bucket_holder	string	interp	-		for my $f (map { skills::util::list_dir("$_/.sessions") } skills::ctx::read_roots($ctx)) {
+plugin/helper/lib/skills/begin.pm:430	_bucket_holder	string	interp	$pin->{bucket_path},$pin->{bucket}		my $bp = skills::ctx::follow($ctx, $pin->{bucket_path} // ($pin->{bucket} ? "$ctx->{root}/$pin->{bucket}" : ''));
+plugin/helper/lib/skills/begin.pm:432	_bucket_holder	string	interp	$bucket,$pin->{bucket}		return skills::ctx::sid8($other) if $bp eq $bucket || (defined $pin->{bucket} && !ref $pin->{bucket} && "$ctx->{root}/$pin->{bucket}" eq $bucket);
+plugin/helper/lib/skills/begin.pm:492	_inflight	string	interp	-		my ($d, $path) = skills::core::sidecar_newest("$ctx->{watch}/$sid");
+plugin/helper/lib/skills/begin.pm:540	_tmp_candidates	string	interp	-		my $f = "$ctx->{watch}/$sid/paths.jsonl";
+plugin/helper/lib/skills/core.pm:131	log_event	string	interp	-		my $file = "$ctx->{watch}/$sid.classic.jsonl";
+plugin/helper/lib/skills/core.pm:495	sidecar_newest	string	interp	-		return () unless defined $sid_dir && -d "$sid_dir/bg";
+plugin/helper/lib/skills/core.pm:497	sidecar_newest	string	interp	-		for my $f (skills::util::list_dir("$sid_dir/bg")) {
+plugin/helper/lib/skills/core.pm:499	sidecar_newest	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$sid_dir/bg/$f", 262144)) };
+plugin/helper/lib/skills/core.pm:501	sidecar_newest	string	interp	-		($best, $path) = ($d, "$sid_dir/bg/$f") if !$best || ($d->{seq} // 0) > ($best->{seq} // 0);
 plugin/helper/lib/skills/ctx.pm:17	plugin_root	string	interp	-		$ROOT = Cwd::abs_path("$here/../../..");
 plugin/helper/lib/skills/ctx.pm:24	manifest	code	concat	-		my $t = skills::util::read_file(plugin_root() . '/.claude-plugin/plugin.json');
 plugin/helper/lib/skills/ctx.pm:100	records_dir	string	interp	-		sub records_dir { my ($ctx) = @_; return "$ctx->{root}/.sessions/by-pid" }
@@ -602,15 +603,15 @@ plugin/helper/lib/skills/jobs.pm:202	signal_line	string	interp	-		sub signal_lin
 plugin/helper/lib/skills/jobs.pm:327	runnable	string	interp	-		return -x ($first =~ m{\A/} ? $first : "$cwd/$first") ? 1 : 0 if $first =~ m{/};
 plugin/helper/lib/skills/jobs.pm:445	transcript_of	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
 plugin/helper/lib/skills/jobs.pm:454	transcript_of	string	interp	$slug		my $p = "$cfg/projects/$slug/$origin.jsonl";
-plugin/helper/lib/skills/lint.pm:144	lint	string	interp	-		|| ($b ne '' && (index($l, "\x{27ea}$b v1 ") >= 0 || index($l, "\x{27ea}/$b n=") >= 0));
-plugin/helper/lib/skills/lint.pm:381	lint	string	interp	-		push @block, [ 'recipe-placeholder', "restart/$name:$n" ]
-plugin/helper/lib/skills/lint.pm:386	lint	string	interp	$in->{bucket}		my $abs = $sp =~ m{\A/} ? $sp : "$in->{bucket}/$sp";
-plugin/helper/lib/skills/lint.pm:387	lint	string	interp	-		push @block, [ 'recipe-script', "restart/$name:$n" ] unless $durable{$abs};
-plugin/helper/lib/skills/lint.pm:391	lint	string	interp	-		push @block, [ 'recipe-spawn', "restart/$name:$n" ] if $v =~ /agent/i && !($v =~ /\bmodel\s+\S/ && $v =~ /\beffort\s+\S/);
-plugin/helper/lib/skills/lint.pm:414	lint	string	interp	-		my @texts = ([ 'body.md', $body ], (map { [ "restart/$_", $in->{recipes}{$_} ] } sort keys %{ $in->{recipes} || {} }),
-plugin/helper/lib/skills/lint.pm:509	lint	string	interp	-		push @adv, [ 'recipe-mismatch', "restart/$name" ] if !defined $cmd || $cmd ne skills::core::recipe_command($job->{command});
-plugin/helper/lib/skills/lint.pm:875	_test_exempt	string	interp	-		return ($f[1] eq $f[0] || index($f[1], "$f[0]/") == 0) ? 1 : 0;
-plugin/helper/lib/skills/lint.pm:882	_covered	string	interp	-		return 1 if index($c, "$p/") == 0 || index($p, "$c/") == 0;
+plugin/helper/lib/skills/lint.pm:145	lint	string	interp	-		|| ($b ne '' && (index($l, "\x{27ea}$b v1 ") >= 0 || index($l, "\x{27ea}/$b n=") >= 0));
+plugin/helper/lib/skills/lint.pm:414	lint	string	interp	-		push @block, [ 'recipe-placeholder', "restart/$name:$n" ]
+plugin/helper/lib/skills/lint.pm:419	lint	string	interp	$in->{bucket}		my $abs = $sp =~ m{\A/} ? $sp : "$in->{bucket}/$sp";
+plugin/helper/lib/skills/lint.pm:420	lint	string	interp	-		push @block, [ 'recipe-script', "restart/$name:$n" ] unless $durable{$abs};
+plugin/helper/lib/skills/lint.pm:424	lint	string	interp	-		push @block, [ 'recipe-spawn', "restart/$name:$n" ] if $v =~ /agent/i && !($v =~ /\bmodel\s+\S/ && $v =~ /\beffort\s+\S/);
+plugin/helper/lib/skills/lint.pm:447	lint	string	interp	-		my @texts = ([ 'body.md', $body ], (map { [ "restart/$_", $in->{recipes}{$_} ] } sort keys %{ $in->{recipes} || {} }),
+plugin/helper/lib/skills/lint.pm:542	lint	string	interp	-		push @adv, [ 'recipe-mismatch', "restart/$name" ] if !defined $cmd || $cmd ne skills::core::recipe_command($job->{command});
+plugin/helper/lib/skills/lint.pm:908	_test_exempt	string	interp	-		return ($f[1] eq $f[0] || index($f[1], "$f[0]/") == 0) ? 1 : 0;
+plugin/helper/lib/skills/lint.pm:915	_covered	string	interp	-		return 1 if index($c, "$p/") == 0 || index($p, "$c/") == 0;
 plugin/helper/lib/skills/locate.pm:242	run	string	interp	-		push @sf, "$top/.planning/HANDOFF.json" if -f "$top/.planning/HANDOFF.json";
 plugin/helper/lib/skills/locate.pm:243	run	string	interp	-		for my $dd ($top, "$top/.planning") {
 plugin/helper/lib/skills/locate.pm:244	run	string	interp	-		push @sf, map { "$dd/$_" } grep { /\A\.continue-here/ } skills::util::list_dir($dd);
@@ -669,22 +670,25 @@ plugin/helper/lib/skills/publish.pm:99	run	string	interp	-		next unless $f =~ /\
 plugin/helper/lib/skills/publish.pm:100	run	string	interp	-		$recipes{$f} = skills::util::read_text("$dir/restart/$f") // '';
 plugin/helper/lib/skills/publish.pm:104	run	string	interp	-		$extra{$f} = skills::util::read_text("$dir/$f") if -f "$dir/$f";
 plugin/helper/lib/skills/publish.pm:119	run	string	interp	$s->{bucket},$s->{stem}		my $xplan = $repo ? skills::export::plan($m, "$s->{bucket}/$s->{stem}.md") : undef;
-plugin/helper/lib/skills/publish.pm:299	run	code	sprintf	-		die skills::cli::refuse(sprintf('lint (%d blocking); draft kept at %s/body.md', scalar @b, $dir));
-plugin/helper/lib/skills/publish.pm:317	run	string	interp	-		_refuse($ctx, $row, 'ledger-lost ' . join(', ', @$lost) . "; draft kept at $dir/body.md") if @$lost;
-plugin/helper/lib/skills/publish.pm:325	run	string	interp	$bucket,$s->{stem}		my $edir = "$bucket/evidence/$s->{stem}";
-plugin/helper/lib/skills/publish.pm:343	run	string	interp	$bucket		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
-plugin/helper/lib/skills/publish.pm:350	run	string	interp	-		push @stage_files, [ "restart/$f", $t, "restart recipe $item", "$dir/restart/$f" ];
-plugin/helper/lib/skills/publish.pm:353	run	string	interp	-		push @stage_files, [ $f, $extra{$f}, ($f eq 'ledger.md' ? 'ledger' : 'in-flight overflow'), "$dir/$f" ];
-plugin/helper/lib/skills/publish.pm:355	run	string	interp	-		if (@stage_files || grep { $_->{copy_path} && index($_->{copy_path}, "$edir/") == 0 } @manifest) {
-plugin/helper/lib/skills/publish.pm:360	run	string	interp	-		my $dest = "$edir/$rel";
-plugin/helper/lib/skills/publish.pm:371	run	string	interp	-		skills::util::write_excl("$edir/MANIFEST.tsv", $m, 0600) or die "exists: $edir/MANIFEST.tsv\n";
-plugin/helper/lib/skills/publish.pm:401	run	string	interp	-		my $sentinel = "\x{27ea}/$brand n=$s->{nonce}\x{27eb}";
-plugin/helper/lib/skills/publish.pm:413	run	string	interp	$bucket,$s->{stem}		my $tmp = "$bucket/.$s->{stem}.md.publish-$$-" . int(rand(1e6));
-plugin/helper/lib/skills/publish.pm:434	run	string	interp	-		skills::util::write_excl("$dir/published", "$path\n", 0600);
-plugin/helper/lib/skills/publish.pm:497	run	string	interp	-		skills::cli::say("Not exported: repository asks for repo mode; accept it by adding $mc to repo_roots in /config");
-plugin/helper/lib/skills/publish.pm:632	_attempt	string	interp	-		my $f = "$dir/attempts.log";
-plugin/helper/lib/skills/publish.pm:641	_template_rev	code	concat	-		my $h = skills::util::sha256_file(skills::ctx::plugin_root() . '/skills/handoff/references/handoff-template.md');
-plugin/helper/lib/skills/publish.pm:686	_cc_version	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
+plugin/helper/lib/skills/publish.pm:303	run	code	sprintf	-		die skills::cli::refuse(sprintf('lint (%d blocking); draft kept at %s/body.md', scalar @b, $dir));
+plugin/helper/lib/skills/publish.pm:320	run	string	interp	-		_refuse($ctx, $row, 'ledger-lost ' . join(', ', @$lost) . "; draft kept at $dir/body.md") if @$lost;
+plugin/helper/lib/skills/publish.pm:334	run	string	interp	$bucket,$s->{stem}		my $edir = "$bucket/evidence/$s->{stem}";
+plugin/helper/lib/skills/publish.pm:352	run	string	interp	$bucket		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
+plugin/helper/lib/skills/publish.pm:359	run	string	interp	-		push @stage_files, [ "restart/$f", $t, "restart recipe $item", "$dir/restart/$f" ];
+plugin/helper/lib/skills/publish.pm:362	run	string	interp	-		push @stage_files, [ $f, $extra{$f}, ($f eq 'ledger.md' ? 'ledger' : 'in-flight overflow'), "$dir/$f" ];
+plugin/helper/lib/skills/publish.pm:364	run	string	interp	-		if (@stage_files || grep { $_->{copy_path} && index($_->{copy_path}, "$edir/") == 0 } @manifest) {
+plugin/helper/lib/skills/publish.pm:369	run	string	interp	-		my $dest = "$edir/$rel";
+plugin/helper/lib/skills/publish.pm:380	run	string	interp	-		skills::util::write_excl("$edir/MANIFEST.tsv", $m, 0600) or die "exists: $edir/MANIFEST.tsv\n";
+plugin/helper/lib/skills/publish.pm:410	run	string	interp	-		my $sentinel = "\x{27ea}/$brand n=$s->{nonce}\x{27eb}";
+plugin/helper/lib/skills/publish.pm:422	run	string	interp	$bucket,$s->{stem}		my $tmp = "$bucket/.$s->{stem}.md.publish-$$-" . int(rand(1e6));
+plugin/helper/lib/skills/publish.pm:443	run	string	interp	-		skills::util::write_excl("$dir/published", "$path\n", 0600);
+plugin/helper/lib/skills/publish.pm:444	run	string	interp	-		unlink "$dir/$skills::stage::LEDGER_BASE";   # the saved handoff holds its lines
+plugin/helper/lib/skills/publish.pm:507	run	string	interp	-		skills::cli::say("Not exported: repository asks for repo mode; accept it by adding $mc to repo_roots in /config");
+plugin/helper/lib/skills/publish.pm:642	_attempt	string	interp	-		my $f = "$dir/attempts.log";
+plugin/helper/lib/skills/publish.pm:651	_template_rev	code	concat	-		my $h = skills::util::sha256_file(skills::ctx::plugin_root() . '/skills/handoff/references/handoff-template.md');
+plugin/helper/lib/skills/publish.pm:675	_ledger_base	string	interp	$s->{bucket}		map { my $d = $_; map { "$d/$_" } skills::util::list_dir($d) } @{ skills::store::twin_buckets($ctx, $s->{bucket}) };
+plugin/helper/lib/skills/publish.pm:679	_ledger_base	string	interp	-		for my $p ("$dir/$skills::stage::LEDGER_BASE", $rec->{path}) {
+plugin/helper/lib/skills/publish.pm:715	_cc_version	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
 plugin/helper/lib/skills/restore.pm:99	stash	string,code	interp,concat	-		my $dir = "$ctx->{disposable}/" . skills::util::ymd($now) . '/stash';
 plugin/helper/lib/skills/risk.pm:341	_outside	string	interp	-		my $abs = $p =~ m{\A/} ? $p : "$cwd/$p";
 plugin/helper/lib/skills/risk.pm:345	_outside	string	interp	-		return index("$real/", "$top/") == 0 ? 0 : 1;
@@ -706,10 +710,10 @@ plugin/helper/lib/skills/session_cmds.pm:217	_newest_of	string	interp	-		next un
 plugin/helper/lib/skills/session_cmds.pm:218	_newest_of	string	interp	-		my $path = "$b/$f";
 plugin/helper/lib/skills/session_cmds.pm:280	receipt	string	interp	-		my ($root) = grep { index($p, "$_/") == 0 } map { skills::util::abs_path($_) // $_ } skills::ctx::read_roots($ctx);
 plugin/helper/lib/skills/spec.pm:14	load	code	concat	-		my $path = skills::ctx::plugin_root() . '/assets/handoff-spec.json';
-plugin/helper/lib/skills/stage.pm:19	open_stage	string	interp	-		my $t = skills::util::read_file("$dir/settings.json", 262144);
-plugin/helper/lib/skills/stage.pm:48	open_stage	string	interp	$s->{bucket},$bucket		$s->{bucket} = $now . substr($bucket, length $was) if index($bucket, "$was/") == 0 && $now ne $was;
-plugin/helper/lib/skills/stage.pm:60	printed_times	string	interp	-		my $log = skills::util::read_text("$dir/stamps.log") // '';
-plugin/helper/lib/skills/stage.pm:72	evidence_rows	string	interp	-		my $t = skills::util::read_file("$dir/evidence.jsonl") // '';
+plugin/helper/lib/skills/stage.pm:22	open_stage	string	interp	-		my $t = skills::util::read_file("$dir/settings.json", 262144);
+plugin/helper/lib/skills/stage.pm:51	open_stage	string	interp	$s->{bucket},$bucket		$s->{bucket} = $now . substr($bucket, length $was) if index($bucket, "$was/") == 0 && $now ne $was;
+plugin/helper/lib/skills/stage.pm:63	printed_times	string	interp	-		my $log = skills::util::read_text("$dir/stamps.log") // '';
+plugin/helper/lib/skills/stage.pm:75	evidence_rows	string	interp	-		my $t = skills::util::read_file("$dir/evidence.jsonl") // '';
 plugin/helper/lib/skills/stamp.pm:19	run	string	interp	-		skills::util::append_line("$dir/stamps.log", skills::util::iso_local($now) . "\t$shown\n");
 plugin/helper/lib/skills/store.pm:130	buckets	string	interp	-		my $base = "$root/$repo";
 plugin/helper/lib/skills/store.pm:131	buckets	string	interp	-		return [ map { "$base/$_" } grep { !/\A\./ && -d "$base/$_" } skills::util::list_dir($base) ];

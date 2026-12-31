@@ -525,15 +525,15 @@ export const SPEC = {
     },
     "ledger-in-copy": {
       "why": "the user said this before the last compaction, and only its saved copy has it",
-      "fix": "read those rows in the copy; add what still binds (an approval only with its present state), with the user's words, and leave the rest"
+      "fix": "none needed for rows that no longer bind; name the others in the report"
     },
     "ledger-withheld": {
       "why": "these words hold a private path or a secret, so publish did not put them back",
-      "fix": "none needed: your own line stands; if the draft has none, state the point without the value"
+      "fix": "none needed: your own line stands"
     },
     "ledger-unnumbered": {
       "why": "publish puts back only lines with an id, and pointer lines",
-      "fix": "none needed when they no longer matter; else write the point as a U- or D- line"
+      "fix": "none needed when they no longer matter; next time write the point as a U- or D- line"
     },
     "ledger-newer": {
       "why": "this session saved another handoff after begin, so its lines are the newest",
@@ -541,7 +541,7 @@ export const SPEC = {
     },
     "ledger-missing": {
       "why": "the previous handoff had these ids and the draft, written as the whole ledger, does not",
-      "fix": "add the ones you still know; else say in Open questions that they are missing"
+      "fix": "name them in the report, with the previous handoff's path"
     },
     "ledger-words": {
       "why": "your line for this id left out the user's quoted words, and those stay in the chain",
@@ -549,11 +549,11 @@ export const SPEC = {
     },
     "ledger-retired": {
       "why": "the text of these ids leaves the ledger through the draft's own line",
-      "fix": "none needed when the whole item is replaced; else put the part that still holds into its new line"
+      "fix": "none needed when the whole item is replaced; else name the part that still holds in the report"
     },
     "approval-dropped": {
       "why": "publish never puts an approval back, so the next session asks for it again",
-      "fix": "none needed when that is right; else write it into ## Approvals with its present state"
+      "fix": "none needed when that is right; else say in the report that the next session asks"
     },
     "recipe-mismatch": {
       "why": "a recorded job is relaunched only byte for byte",

@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "the session's newest good summary copy is newer than the base: publish names each of its U- rows and marks that neither file covers, in any form, with the copy's path: an extended rule (U-1), a new one (U-20) and the mark of the permission it ends (U-4), approvals, an ask done in part, rows without quotation marks or led by a list; not a finished ask or words under another id. Nothing of a summary is written by code; next_ids counts the copy's ids. Once the draft has the mark and the rule they are named no more; the next handoff is newer than the copy",
+ "note": "the session's newest good summary copy is newer than the base: begin names each of its U- rows and marks that the base does not cover, in any form, with the copy's path, and publish those the draft did not take: an extended rule (U-1), a new one (U-20) and the mark of the permission it ends (U-4), approvals, an ask done in part, rows without quotation marks or led by a list; not a finished ask or words under another id. Nothing of a summary is written by code; next_ids counts the copy's ids. The draft takes the new rule and the mark, so publish names them no more, and the permission stands beside its mark; the next handoff is newer than the copy",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -55,7 +55,8 @@
     "exit": 0,
     "json": {
      "previous_kind": "own",
-     "next_ids.U": 47
+     "next_ids.U": 47,
+     "ledger_in_copy": "repo/LAB-7/compact/2026-10-21_13-00-00_11111111_c2-a2b2c2.md: U-1 (other words), U-20, U-4 (superseded there), U-33 (approval), U-34 (approval), U-40, U-41, U-42, U-43, U-44, U-46"
     }
    },
    "capture": {
@@ -65,7 +66,7 @@
   },
   {
    "write": "$STAGE/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-47: \"log each retry\" — scope log; user\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-47: \"log each retry\" — scope log; user\n- U-20: \"ask me before every push from now on\" — scope this repo; user\n- Superseded: U-4 by U-20 (2026-10-21 08:00 +0300)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
    "name": "named, not written",
@@ -82,7 +83,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-in-copy U-1 \\(other words\\), U-20, U-4 \\(superseded there\\), U-33 \\(approval\\), U-34 \\(approval\\), U-40, U-41, U-42, U-43, U-44 in .*_c2-a2b2c2\\.md$",
+     "^ADVISORY ledger-in-copy U-1 \\(other words\\), U-33 \\(approval\\), U-34 \\(approval\\), U-40, U-41, U-42, U-43, U-44 in .*_c2-a2b2c2\\.md$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -93,13 +94,13 @@
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
        "(?m)^- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111$",
-       "(?m)^- U-4: \"push to main whenever the suite is green\" — scope this repo; user$"
+       "(?m)^- U-4: \"push to main whenever the suite is green\" — scope this repo; user$",
+       "(?m)^- Superseded: U-4 by U-20 \\(2026-10-21 08:00 \\+0300\\)$"
       ],
       "lacks": [
        "deploy to production",
        "force-push it",
        "90 s",
-       "(?m)^- U-20",
        "(?m)^- U-4[0-6]"
       ]
      }
@@ -114,7 +115,7 @@
         "carried": 3,
         "changed": 0,
         "reused": 0,
-        "in_copy": 10
+        "in_copy": 8
        }
       }
      }
