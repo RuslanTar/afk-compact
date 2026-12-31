@@ -65,7 +65,7 @@ pub(super) fn list<T>(l: &[T], one: impl Fn(&T) -> Tv) -> Tv {
     Tv::Arr(l.iter().map(one).collect())
 }
 
-fn val(v: &Val) -> Tv {
+pub(super) fn val(v: &Val) -> Tv {
     match v {
         Val::Null => Tv::Null,
         Val::Bool(b) => Tv::Obj(vec![("bool".into(), Tv::num(u8::from(*b)))]),

@@ -173,6 +173,44 @@ pub fn plain_at(v: &Val, key: &str) -> Option<PStr> {
     v.get(key).and_then(plain)
 }
 
+/// Perl's truth of a value: undef, "", "0" and the number 0 are false, a list or an object is true.
+pub fn truthy(v: Option<&Val>) -> bool {
+    match v {
+        None | Some(Val::Null) => false,
+        Some(Val::Bool(b)) => *b,
+        Some(Val::Arr(_) | Val::Obj(_) | Val::Map(_)) => true,
+        Some(v) => scalar(v).is_some_and(|p| !(p.b.is_empty() || p.b == b"0")),
+    }
+}
+
+/// util::parse_iso of a value: epoch seconds, or None for no time.
+pub fn epoch_of(v: Option<&Val>) -> Option<f64> {
+    super::cachestate::epoch(&v.and_then(scalar)?)
+}
+
+/// Perl's number of a value: a text's leading number, 0 without one and for undef.
+pub fn number_of(v: Option<&Val>) -> f64 {
+    v.and_then(crate::secrets::numeric).unwrap_or(0.0)
+}
+
+/// `$name =~ /^<prefix>\d+\.json$/` and the like: the digits at the start of `b` and what follows.
+pub fn digits(b: &[u8]) -> (&[u8], &[u8]) {
+    b.split_at(b.iter().take_while(|c| c.is_ascii_digit()).count())
+}
+
+/// Perl's `join($sep, @parts)`.
+pub fn join_with(sep: &str, parts: &[PStr]) -> PStr {
+    let sep = PStr::ascii(sep);
+    let mut all: Vec<&PStr> = Vec::with_capacity(parts.len() * 2);
+    for (i, p) in parts.iter().enumerate() {
+        if i > 0 {
+            all.push(&sep);
+        }
+        all.push(p);
+    }
+    cat(&all)
+}
+
 /// Perl's `split /<sep>/, $bytes`: no empty fields at the end (none at all for an empty text).
 pub fn split(b: &[u8], sep: u8) -> Vec<&[u8]> {
     let mut out: Vec<&[u8]> = b.split(|&c| c == sep).collect();
