@@ -243,8 +243,34 @@ fn load_records() {
             .file(&format!("{LOADS}-drop/.lock"), "1\n")
             .step(go()),
     );
+    // the process records of two sessions that ended long ago, one with a stash
+    let host = std::process::Command::new("hostname").output().unwrap();
+    let host = String::from_utf8(host.stdout).unwrap();
+    let mut live = Case::new("process records");
+    for (sid8, s) in [("33333333", "33333333-1111"), ("44444444", "44444444-1111")] {
+        for i in 0..5 {
+            let ms = if i % 2 == 0 { ".123" } else { "" };
+            let ts = format!("2026-10-{:02}T14:00:00{ms}+03:00", 3 + i);
+            let h = host.trim();
+            let body = format!("{{\"session_id\":\"{s}\",\"host\":\"{h}\",\"ts\":\"{ts}\"}}");
+            let f = format!("{PIDS}/99999{i}-179000000{i}");
+            live = live.file(&format!("{f}.live-{sid8}.json"), &body);
+            live = live.file(&format!("{f}.ended-{sid8}.json"), &body);
+        }
+    }
+    let stash = format!("{WAITS}/44444444-1111/pending/abcdef.post.md");
+    all.push(live.file(&stash, "x").step(go()));
     let all: Vec<Case> = all.into_iter().map(scanned).collect();
     let ran = w.same(&all);
+    let records = |sid8: &str| {
+        let l = &ran.last().unwrap()[0].1;
+        let end = format!("{sid8}.json");
+        l.iter()
+            .filter(|f| f.0.to_str().unwrap().ends_with(&end))
+            .count()
+    };
+    assert_eq!(records("44444444"), 10);
+    assert!(records("33333333") < 10, "{}", records("33333333"));
     let left = |i: usize| {
         let l = ran[i][0]
             .1
