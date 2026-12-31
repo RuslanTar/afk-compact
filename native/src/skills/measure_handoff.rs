@@ -403,6 +403,8 @@ fn driver_now(c: &Sctx, hs: Option<&PStr>, cwd: &PStr, w: &Where) -> PStr {
 fn needs_ask(c: &mut Sctx, d: &Doc) -> Result<Vec<PStr>, End> {
     let doc = c.rc.spec.as_ref().ok();
     let classes = spec::outward_classes(doc);
+    // a class whose pattern was left out may be any command's
+    let cut = perl::take_failure().is_some();
     let names = spec::sections_main(doc).into_iter();
     let names = names.map(|h| h.with(r"\A#+ ", "", ""));
     let want: Vec<S> = names
@@ -420,8 +422,10 @@ fn needs_ask(c: &mut Sctx, d: &Doc) -> Result<Vec<PStr>, End> {
             continue;
         }
         for cmd in l.firsts(r"`([^`]+)`", "") {
-            let hit = classes.iter().filter(|(_, re)| cmd.m(re, ""));
-            let mut hit: BTreeSet<S> = hit.map(|(k, _)| k.clone()).collect();
+            let mut hit = spec::outward_of(&classes, &cmd);
+            if cut {
+                hit.insert(S::from("outward"));
+            }
             if !core::secrets_scan(&mut c.rc, &cmd.0)?.is_empty() {
                 hit.insert(S::from("secret"));
             }

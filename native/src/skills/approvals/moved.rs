@@ -3,6 +3,7 @@
 //! (`code_sections`).
 
 use super::records::{Forms, is_approval_line, is_heading, section_lines};
+use crate::jsonc::{self, Num, PStr};
 use crate::skills::perl::{Cap, S, fmt, join, quote, re, s};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -34,6 +35,25 @@ fn advance(w: usize, x: &[u8]) -> usize {
     x.iter().fold(w, step)
 }
 
+/// `(?=\S)` at a place of the line. That one character is all it reads: a copy of the rest of the line at
+/// each marker makes a line of n markers take n squared steps.
+fn solid(l: &S, at: usize) -> bool {
+    let b = &l.0.b[at..];
+    match b.first() {
+        None => false,
+        Some(c) if c.is_ascii() => !matches!(c, 0x09..=0x0d | b' '),
+        Some(_) => {
+            let more = b[1..].iter().take_while(|c| **c & 0xc0 == 0x80).count();
+            let n = if l.0.utf8 { 1 + more } else { 1 };
+            let c = PStr {
+                b: b[..n].to_vec(),
+                utf8: l.0.utf8,
+            };
+            S(c).m(r"\A\S", "")
+        }
+    }
+}
+
 /// Whether one of the line's leading list markers is followed by more than 4 columns.
 fn wide_marker(l: &S) -> bool {
     let b = &l.0.b[..];
@@ -53,7 +73,7 @@ fn wide_marker(l: &S) -> bool {
             _ => return false,
         };
         let text = end + blanks(end);
-        if text == end || !l.rest(text).m(r"\A\S", "") {
+        if text == end || !solid(l, text) {
             return false;
         }
         let from = advance(col, &b[p..end]);
@@ -191,6 +211,79 @@ fn move_why(forms: &Forms, rule: &str, l: &S, reason: Option<&'static str>) -> &
 
 // ------------------------------------------------------------------ the move
 
+/// The highest question number, as Perl's `$qn` holds it: `$qn = $1 if $1 > $qn` keeps the digits as
+/// written, a later number compared with them makes them a number, and `++` counts each in its own way.
+enum LastQ {
+    Digits(String),
+    Num(Num),
+}
+
+fn number(d: &str) -> Num {
+    match d.parse::<u64>() {
+        Ok(n) => i64::try_from(n).map_or(Num::Uv(n), Num::Iv),
+        Err(_) => Num::Nv(d.parse().unwrap_or(f64::MAX)),
+    }
+}
+
+fn above(a: Num, b: Num) -> bool {
+    let whole = |n: Num| match n {
+        Num::Iv(i) => u64::try_from(i).ok(),
+        Num::Uv(u) => Some(u),
+        Num::Nv(_) => None,
+    };
+    let float = |n: Num| match n {
+        Num::Iv(i) => i as f64,
+        Num::Uv(u) => u as f64,
+        Num::Nv(f) => f,
+    };
+    match (whole(a), whole(b)) {
+        (Some(a), Some(b)) => a > b,
+        _ => float(a) > float(b),
+    }
+}
+
+impl LastQ {
+    fn of(l: impl Iterator<Item = S>) -> LastQ {
+        let mut last = LastQ::Num(Num::Iv(0));
+        for d in l {
+            let d = String::from_utf8_lossy(&d.0.b).into_owned();
+            let held = match &last {
+                LastQ::Digits(h) => number(h),
+                LastQ::Num(n) => *n,
+            };
+            last = if above(number(&d), held) {
+                LastQ::Digits(d)
+            } else {
+                LastQ::Num(held)
+            };
+        }
+        last
+    }
+
+    /// `++$qn`, as text.
+    fn next(&mut self) -> String {
+        match self {
+            LastQ::Digits(d) => {
+                let kept = d.trim_end_matches('9');
+                let nines = "0".repeat(d.len() - kept.len());
+                *d = match kept.as_bytes().last() {
+                    Some(c) => format!("{}{}{nines}", &kept[..kept.len() - 1], char::from(c + 1)),
+                    None => format!("1{nines}"),
+                };
+                d.clone()
+            }
+            LastQ::Num(n) => {
+                *n = match *n {
+                    Num::Iv(i) => i.checked_add(1).map_or(Num::Uv(1 << 63), Num::Iv),
+                    Num::Uv(u) => u.checked_add(1).map_or(Num::Nv(u as f64), Num::Uv),
+                    Num::Nv(f) => Num::Nv(f + 1.0),
+                };
+                jsonc::fmt_num(*n)
+            }
+        }
+    }
+}
+
 /// A line that moved. `line`, `refs` and the two lists are line numbers of the text that was given.
 #[derive(Clone, Debug, Default)]
 pub struct Moved {
@@ -285,22 +378,17 @@ pub fn move_lines(
             ..Moves::default()
         };
     };
-    let last_q = lines
-        .iter()
-        .chain(other.iter().copied().flatten())
-        .flat_map(|t| t.firsts(r"\bQ-([0-9]+)\b", ""))
-        .map(|n| n.num())
-        .max()
-        .unwrap_or(0);
+    let texts = lines.iter().chain(other.iter().copied().flatten());
+    let mut last_q = LastQ::of(texts.flat_map(|t| t.firsts(r"\bQ-([0-9]+)\b", "")));
     let mut moved: Vec<Moved> = Vec::new();
     let mut add: Vec<(S, usize, bool)> = Vec::new();
-    for (k, (&i, &rule)) in mv.iter().enumerate() {
+    for (&i, &rule) in &mv {
         let l = &lines[i];
         let reason = reasons.get(&line_no(i + 1)).copied();
         let why = move_why(forms, rule, l, reason);
         let id = l.cap(r"\b(U-[0-9]+):\s*approval\b", "").map(|c| c.s(1));
         let id = id.unwrap_or_default();
-        let q = s(&format!("Q-{}", last_q + 1 + k as i64));
+        let q = s(&format!("Q-{}", last_q.next()));
         let item = fmt(
             "- {}: re-ask before acting: {} (was {}; not carried: {}) · owner user · raised by agent · unasked",
             &[&q, &asked_again(forms, l), &id, &s(why)],
@@ -459,4 +547,45 @@ fn references(
         (m.see, m.see_both) = (see, see_both);
     }
     was
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_stands_behind_a_marker() {
+        let chars = |t: &str| S(PStr::bytes(t.as_bytes()).upgraded());
+        let text = |t: &str| S(crate::corelib::util::text(t.as_bytes()));
+        for (t, is) in [
+            ("a", true),
+            ("-", true),
+            ("", false),
+            (" ", false),
+            ("\t", false),
+            ("\u{b}", false),
+            ("\r", false),
+            ("\u{1f}", true),
+            ("\u{e9}t\u{e9}", true),
+            ("\u{85}", false),
+            ("\u{a0}", false),
+            ("\u{2003}x", false),
+            ("\u{1f600}", true),
+        ] {
+            let l = text(&format!("- {t}"));
+            assert_eq!(solid(&l, 2), is, "{t:?}");
+            // as the pattern itself says of the rest
+            assert_eq!(l.rest(2).m(r"\A\S", ""), is, "{t:?}");
+        }
+        // bytes: neither 85 nor A0 is a blank there
+        for c in [0x85, 0xa0, 0xe9] {
+            let l = S(PStr::bytes(&[b'-', b' ', c]));
+            assert_eq!(solid(&l, 2), l.rest(2).m(r"\A\S", ""), "{c:x}");
+        }
+        assert!(wide_marker(&chars(&format!(
+            "{}-      x",
+            "- ".repeat(300)
+        ))));
+        assert!(!wide_marker(&chars(&format!("{}x", "- ".repeat(300)))));
+    }
 }

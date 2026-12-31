@@ -9,7 +9,7 @@ use super::words::{
     unmarked, unquoted,
 };
 use super::{Ap, Entry, Hit, Spent};
-use crate::skills::perl::{Cap, Re, S, any, fmt, join, quote, re, s};
+use crate::skills::perl::{Cap, Re, S, any, fmt, join, losing, quote, re, s};
 use crate::skills::quotes::{Given, LogRow, chars, stem};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -425,8 +425,10 @@ impl Ap<'_> {
         }
         let kept = self.heard.borrow().get(&key).cloned();
         let h = kept.unwrap_or_else(|| {
-            let h = self.heard(g).map(Rc::new);
-            self.heard.borrow_mut().insert(key.clone(), h.clone());
+            let (h, gone) = losing(|| self.heard(g).map(Rc::new));
+            if !gone {
+                self.heard.borrow_mut().insert(key.clone(), h.clone());
+            }
             h
         })?;
         let r = &h.r;
@@ -498,8 +500,10 @@ impl Ap<'_> {
         let kept = self.granted.borrow().get(&key).copied();
         let ok = kept.unwrap_or_else(|| {
             let record = fmt("{} {}", &[&x.action, &x.targets_text]);
-            let ok = self.grants(&record, &conds, &o, g).is_some();
-            self.granted.borrow_mut().insert(key, ok);
+            let (ok, gone) = losing(|| self.grants(&record, &conds, &o, g).is_some());
+            if !gone {
+                self.granted.borrow_mut().insert(key, ok);
+            }
             ok
         });
         if !ok {

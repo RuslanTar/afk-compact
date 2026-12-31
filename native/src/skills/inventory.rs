@@ -9,7 +9,7 @@ use super::cli::{self, Cli, End};
 use super::core_calls;
 use super::heal;
 use super::jobs;
-use super::live;
+use super::live::{self, PidState};
 use super::perl::S;
 use super::sctx::{self, Sctx};
 use super::stamps::iso_local;
@@ -190,8 +190,15 @@ fn processes(out: &mut Cli, c: &Sctx, hs: &PStr) {
         .iter()
         .filter(|r| r.live && util::eq(&live::sid_of(r), hs));
     for r in own {
+        let started = str_at(&r.data, "pid_lstart");
+        let matches = || live::pid_state(&r.pid, started.as_ref()) == PidState::Match;
         let state = if live::record_live(r, &all) {
-            "yes"
+            // on Windows a process that cannot be placed counts as live
+            if cfg!(windows) && !matches() {
+                "unverified"
+            } else {
+                "yes"
+            }
         } else if live::runs(&r.pid) {
             "start-differs"
         } else {
