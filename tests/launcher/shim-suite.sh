@@ -686,9 +686,9 @@ sleep 30 & wait $!' 'print=waiting,sleep=30'
   if want crash-native-cmd-not-ported; then
     helper '' ''
     # shellcheck disable=SC2046
-    runl "$C" '' STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_NATIVE_SUBS=status $(sut) "$C/scripts/$NAME-store" status --sid s
-    if [ "$RC" = 70 ] && [ -z "$OUT" ] && [ "$ERR" = 'status: not yet ported' ]; then ok crash-native-cmd-not-ported
-    else nok crash-native-cmd-not-ported "rc $RC out [$OUT] err [$ERR], want 70 and \`status: not yet ported\`"; fi
+    runl "$C" '' STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_NATIVE_SUBS=rulings $(sut) "$C/scripts/$NAME-store" rulings --sid s
+    if [ "$RC" = 70 ] && [ -z "$OUT" ] && [ "$ERR" = 'rulings: not yet ported' ]; then ok crash-native-cmd-not-ported
+    else nok crash-native-cmd-not-ported "rc $RC out [$OUT] err [$ERR], want 70 and \`rulings: not yet ported\`"; fi
   fi
   if want crash-native-ping; then
     helper '' ''
