@@ -208,13 +208,17 @@ fn skipped(why: &'static str) -> Swept {
     }
 }
 
+/// `/\A[1-9][0-9]{0,6}\z/`: the ms STORE_TEST_SWEEP_BUDGET_MS names; any other text names none.
+fn seam_ms(v: &str) -> Option<i64> {
+    let ok = (1..=7).contains(&v.len()) && !v.starts_with('0');
+    let ok = ok && v.bytes().all(|c| c.is_ascii_digit());
+    ok.then(|| v.parse().ok()).flatten()
+}
+
 /// STORE_TEST_SWEEP_BUDGET_MS in place of the budget (test mode).
 fn budget(given: Option<i64>) -> i64 {
     let seam = crate::seams::get("STORE_TEST_SWEEP_BUDGET_MS");
-    let seam = seam.and_then(|v| v.into_string().ok()).filter(|v| {
-        (1..=7).contains(&v.len()) && !v.starts_with('0') && v.bytes().all(|c| c.is_ascii_digit())
-    });
-    let seam = seam.and_then(|v| v.parse().ok());
+    let seam = seam.and_then(|v| seam_ms(v.to_str()?));
     seam.or(given).unwrap_or(BUDGET_MS)
 }
 
@@ -391,4 +395,19 @@ fn below(p: &PStr, root: &[u8]) -> Option<PStr> {
         },
         false => PStr::bytes(&p.b[root.b.len()..]),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_budget_seam_reads_as_in_perl() {
+        for (v, ms) in [("1", 1), ("300", 300), ("9999999", 9_999_999)] {
+            assert_eq!(seam_ms(v), Some(ms));
+        }
+        for v in ["", "0", "01", "10000000", "-1", "1.5", "5\n", " 5", "x"] {
+            assert_eq!(seam_ms(v), None, "{v:?}");
+        }
+    }
 }

@@ -10,7 +10,7 @@ use crate::plat::fs;
 use crate::timefmt;
 use std::ffi::OsString;
 
-pub const RUN: Option<crate::Run> = None;
+pub const RUN: Option<crate::Run> = Some(run);
 
 fn run(argv: &[OsString]) -> i32 {
     args::main(|| sweep(&args::bytes_of(argv)))
