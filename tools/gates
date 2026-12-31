@@ -34,7 +34,8 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
                the BT-02 drill regenerates those modules under the new name instead. The
                pre-rename name on the `our @FORMER_NAMES = (…);` line of a folder target's
                helper/lib/settings.pm is not a hit (/status warns about options saved under
-               it); anywhere else it is
+               it), nor on the FORMER_NAMES line tools/build makes from it in
+               src/corelib/settings_table.rs, nor once in a binary; anywhere else it is
   A binary file under a folder target's scripts/ (the native helper, scripts/native/) is read for
   the five gates above and for launcher's text rules as its runs of printable text, at least 6
   characters long, UTF-8 or UTF-16LE (helper port); a hit names the byte where the run starts. A
@@ -210,10 +211,15 @@ BYTE_MARKERS_KNOWN = {"{{plugin}}": 1}
 OTHER_NAMES = ["compactseam", "wheelover", "hold-thread", "compact-handoff", "compactinue"]
 # /status warns about options saved under the name
 # before the rename, so the helper declares that name once. Only the pre-rename name, only on the
-# declaration line of helper/lib/settings.pm inside a folder target, is not a stale-name hit.
+# declaration line of helper/lib/settings.pm inside a folder target, or on the line tools/build
+# makes from it in the native helper's settings table, is not a stale-name hit.
 FORMER_NAME_FILE = "/helper/lib/settings.pm"
 FORMER_NAME_DECL = re.compile(r"^our @FORMER_NAMES = \('[a-z0-9-]+'(?:, '[a-z0-9-]+')*\);$")
+FORMER_NAME_RS_FILE = "/src/corelib/settings_table.rs"
+FORMER_NAME_RS_DECL = re.compile(r'^pub const FORMER_NAMES: &\[&str\] = &\["[a-z0-9-]+"(?:, "[a-z0-9-]+")*\];$')
 FORMER_NAMES_ALLOWED = {"compactinue"}
+# former name -> how often one binary may hold it: the native settings table's constant, once
+BYTE_FORMER_KNOWN = {"compactinue": 1}
 # Private notes: the private work notes live in a git-ignored
 # `.planning/` folder and are never tracked; a path with that component in the index fails, and
 # so does one added by a commit reachable from HEAD (when the git log gates run).
@@ -3082,8 +3088,10 @@ def main(argv):
                 continue
             count += 1
             known = dict(BYTE_MARKERS_KNOWN)
+            former_known = dict(BYTE_FORMER_KNOWN)
             rel = os.path.relpath(path)
-            former_decl = os.path.isdir(target) and os.path.abspath(path) == os.path.abspath(target) + FORMER_NAME_FILE
+            former_decl = next((rx for f, rx in ((FORMER_NAME_FILE, FORMER_NAME_DECL), (FORMER_NAME_RS_FILE, FORMER_NAME_RS_DECL))
+                                if os.path.isdir(target) and os.path.abspath(path) == os.path.abspath(target) + f), None)
             for no, line in lines:
                 where = "{}:{}".format(rel, no)
                 for n, rx in name_bytes if binary else name_res:
@@ -3105,7 +3113,11 @@ def main(argv):
                         if m.group(1) != brand:
                             hit("stale-name", where, m.group(0))
                 for n, rx in other_res:
-                    if rx.search(line) and not (former_decl and n in FORMER_NAMES_ALLOWED and FORMER_NAME_DECL.match(line)):
+                    found = len(rx.findall(line))
+                    if binary and found and former_known.get(n, 0) > 0:
+                        former_known[n] -= 1
+                        found -= 1
+                    if found and not (former_decl and n in FORMER_NAMES_ALLOWED and former_decl.match(line)):
                         hit("stale-name", where, n)
             base = os.path.basename(path)
             if not binary and base in ("plugin.json", "marketplace.json") and os.path.basename(os.path.dirname(path)) == ".claude-plugin":
