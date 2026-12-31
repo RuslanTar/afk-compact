@@ -8,7 +8,7 @@
 use super::transcript_rows::{self as rows, IdlePrefixes};
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
-use crate::plat::fs;
+use crate::plat::{self, OsKind, fs};
 use crate::watch::io::{self, set};
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
@@ -39,6 +39,9 @@ pub struct State {
     pub main: Val2,
     /// `{ino, off}` by a subagent transcript's path.
     pub subs: Hash,
+    /// The paths this run looked up in `subs`, by their key. Perl looks up a path's bytes and reads back
+    /// their text, which is another key when it is not ASCII: such a file is read from its start again.
+    paths: BTreeMap<Vec<u8>, Vec<u8>>,
     /// The copy's path under the root by id6 and by `n:<nonce>`; empty for another text's copy.
     pub copied: Hash,
     /// The rows this session has, `<ev>:<nonce, uuid or id6>`.
@@ -130,6 +133,13 @@ pub fn names_agent(base: &[u8]) -> bool {
         .any(|w| w[0] == b'_' && w[1..9].iter().all(word) && &w[9..] == b"-a")
 }
 
+/// Windows: two spellings of one path (W-PATH-1, W-PATH-3), so a file the other spelling was read by goes
+/// on where that ended. Never on unix, where a path is its bytes.
+pub fn same_windows_path(a: &[u8], b: &[u8]) -> bool {
+    let os = OsKind::HOST;
+    os == OsKind::Windows && plat::same_path(a, b, os) == Some(true)
+}
+
 impl State {
     /// reconcile::_load.
     pub fn load(sid_dir: &[u8]) -> State {
@@ -181,6 +191,22 @@ impl State {
         st
     }
 
+    /// How far a subagent's transcript was read.
+    pub fn sub_at(&mut self, path: &[u8]) -> &mut Val {
+        let mut k = PStr::bytes(path).key_form().into_owned();
+        match self.subs.keys().find(|k| same_windows_path(k, path)) {
+            Some(own) => k = own.clone(),
+            None => {
+                self.paths.insert(k.clone(), path.to_vec());
+            }
+        }
+        let at = self.subs.entry(k).or_insert(Val::Null);
+        if !util::is_hash(at) {
+            *at = Val::Map(Vec::new());
+        }
+        at
+    }
+
     /// reconcile::_save. A file that cannot be written is left as it was.
     pub fn save(self, sid_dir: &[u8]) {
         let hash = |h: Hash| {
@@ -190,13 +216,25 @@ impl State {
             };
             Val::Map(h.into_iter().map(|(b, v)| (k(b), v)).collect())
         };
+        let paths = self.paths;
+        let subs = self.subs.into_iter().map(|(b, v)| {
+            let k = match paths.get(&b) {
+                Some(path) => PStr::bytes(path),
+                None => PStr {
+                    utf8: !b.is_ascii(),
+                    b,
+                },
+            };
+            (k, v)
+        });
+        let subs = Val::Map(subs.collect());
         let mut kv = self.rest;
         for (name, v) in [
             ("v", one()),
             ("classic", self.classic.0),
             ("rolls", self.rolls.0),
             ("main", self.main.0),
-            ("subs", hash(self.subs)),
+            ("subs", subs),
             ("copied", hash(self.copied)),
             ("logged", hash(self.logged)),
             ("done", hash(self.done)),
