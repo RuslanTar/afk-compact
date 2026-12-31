@@ -35,10 +35,11 @@
 //! which hold only where the group stood): the prefilter matches a superset, so the exact
 //! engine runs anchored at each prefilter start, in order, and the first that matches is
 //! Perl's leftmost match. An attempt that goes back more than [`QUICK`] times ends, and the search
-//! goes on from there in memo.rs, which gives the same matches and remembers the places that failed, as Perl
+//! goes on from there (or from the start after [`STARTS`] others that failed) in memo.rs, which gives the same matches and remembers the places that failed, as Perl
 //! does for repeated groups: some patterns take twice the time for each more word otherwise. What memo.rs
-//! does not take runs again with [`HARD`] as its limit, so no pattern runs without end; past it a
-//! match answers [`RxErr::Limit`]. The
+//! does not take runs again with [`HARD`] as its limit, for [`HARD_TRIES`] starts of one search at most, and
+//! memo.rs counts its steps ([`memo::STEPS`]): past either the search answers [`RxErr::Limit`]
+//! within about two seconds, which no caller may take for "no match" where that lets something pass. The
 //! `wait` user regex with [`USER_BACKTRACK_LIMIT`] per attempt, and a deadline
 //! if the caller sets one ([`Rx::until`], checked before each attempt and each match of
 //! [`Rx::all`]): past either a match answers [`RxErr::Limit`], which the caller maps to exit 70
@@ -81,7 +82,9 @@
 //! - `/i` under Unicode rules folds to several letters as Perl does for the characters of
 //!   [`MULTI`] in a run of literals ([`P::fold_run`]), not for the other characters with such a
 //!   fold (`ŉ`, `ǰ`, Greek with iota, Armenian: no pattern holds what they fold to), nor in a class
-//!   that names one, nor for letters that a group or an escape parts, nor in a backreference; and under ASCII rules on the
+//!   that names one, nor for letters that a group, an escape or a class of one letter parts, nor in a backreference
+//!   (no `/i` pattern of the approvals has such letters: tests/approvals.rs compares each with Perl on its own
+//!   words so spelled); and under ASCII rules on the
 //!   backtracking engine a class still folds the Latin-1 letters C0-FE;
 //! - `\p{..}` uses the regex crate's Unicode tables (16.0) and property names, so it differs
 //!   from Perl on characters assigned after Unicode 13 (matched as private-use stand-ins);
@@ -97,8 +100,8 @@
 //!   one stack entry per pass, with a fixed stack of 1,000,000 entries: past it the match
 //!   answers [`RxErr::Limit`] (`Max stack size exceeded`), where Perl matches;
 //! - a pattern that memo.rs does not take (a backreference, a repeated group that can be empty, a capture
-//!   in a lookaround or an atomic group; or more than 2^31 places to remember) stops at [`HARD`] with
-//!   [`RxErr::Limit`]; Perl has no limit;
+//!   in a lookaround or an atomic group; or more than 2^31 places to remember) stops at [`HARD`], any other at
+//!   [`memo::STEPS`], with [`RxErr::Limit`]; Perl has no limit;
 //! - every code point past U+10FFFF is one stand-in, every real character of Plane 16's
 //!   private use area (U+100000 to U+10FFFD) another, U+10FFFE and U+10FFFF a third: a literal
 //!   or class that names one of a group takes the whole group (`\x{110000}` matches U+110001),
@@ -155,10 +158,18 @@ pub const USER_BACKTRACK_LIMIT: usize = 10_000_000;
 
 /// How often one attempt of the backtracking engine may go back before memo.rs takes the search over: a
 /// matter of time only.
-const QUICK: usize = 100_000;
+const QUICK: usize = 10_000;
 
-/// The same for a pattern memo.rs does not take: past it the match cannot be told.
-const HARD: usize = 100_000_000;
+/// How many starts of a search may fail, each within [`QUICK`], before memo.rs takes it over: what failed for
+/// one start is not tried for the next there.
+const STARTS: usize = 4096;
+
+/// The same for a pattern memo.rs does not take: past it the match cannot be told. 10,000,000 take about
+/// 0.3 s in a release build.
+const HARD: usize = 10_000_000;
+
+/// How many starts of one search may go past [`QUICK`] for such a pattern.
+const HARD_TRIES: usize = 4;
 
 /// Perl's modifiers this layer takes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -276,9 +287,11 @@ struct Slow {
 }
 
 impl Slow {
-    /// The leftmost match at `pos` or later (only at one of `pre`'s starts).
+    /// The leftmost match at `pos` or later (only at one of `pre`'s starts). `quick`: the pattern with
+    /// [`QUICK`] as its limit.
     fn captures_at(
         &self,
+        quick: &fancy_regex::Regex,
         text: &str,
         mut pos: usize,
         pre: Option<&regex::bytes::Regex>,
@@ -287,6 +300,7 @@ impl Slow {
         let memo = || memo::Memo::new(&self.exact, self.groups);
         let memo = self.memo.get_or_init(memo).as_ref();
         let mut search = memo.and_then(|m| memo::Search::new(m, text, deadline));
+        let mut tries = 0;
         while pos <= text.len() {
             past(deadline)?;
             if let Some(pre) = pre {
@@ -296,16 +310,18 @@ impl Slow {
                 pos = m.start();
             }
             let hit = match &mut search {
-                Some(s) => s
-                    .at(pos)
-                    .map_err(|()| RxErr::Limit("the deadline passed".into()))?,
+                Some(s) => s.at(pos).map_err(|why| RxErr::Limit(why.into()))?,
                 None => {
-                    let hard = self
-                        .hard
-                        .get_or_init(|| fancy(&self.exact, HARD).map_err(|e| e.to_string()));
-                    let re = hard.as_ref().map_err(|e| RxErr::Limit(e.clone()))?;
-                    attempt(re, text, pos, true, self.groups)
-                        .map_err(|e| RxErr::Limit(format!("regex: {e}")))?
+                    let mut hit = attempt(quick, text, pos, true, self.groups);
+                    if past_limit(&hit) && tries < HARD_TRIES {
+                        tries += 1;
+                        let hard = self
+                            .hard
+                            .get_or_init(|| fancy(&self.exact, HARD).map_err(|e| e.to_string()));
+                        let re = hard.as_ref().map_err(|e| RxErr::Limit(e.clone()))?;
+                        hit = attempt(re, text, pos, true, self.groups);
+                    }
+                    hit.map_err(|e| RxErr::Limit(format!("regex: {e}")))?
                 }
             };
             if hit.is_some() {
@@ -315,6 +331,12 @@ impl Slow {
         }
         Ok(None)
     }
+}
+
+/// Whether an attempt went back more often than its limit allows.
+fn past_limit<T>(r: &Result<T, fancy_regex::Error>) -> bool {
+    use fancy_regex::{Error, RuntimeError::BacktrackLimitExceeded};
+    matches!(r, Err(Error::RuntimeError(BacktrackLimitExceeded)))
 }
 
 /// One attempt of the backtracking engine: at `pos` alone, or at it and later.
@@ -524,6 +546,18 @@ impl Rx {
         self
     }
 
+    /// Whether memo.rs takes the pattern; None: it runs on the linear engine.
+    #[cfg(test)]
+    pub fn remembered(&self) -> Option<bool> {
+        match &self.uni {
+            Ok(Engine::Fancy { slow: Some(s), .. }) => {
+                let memo = || memo::Memo::new(&s.exact, s.groups);
+                Some(s.memo.get_or_init(memo).is_some())
+            }
+            _ => None,
+        }
+    }
+
     /// The number of capture groups (`$#+`).
     pub fn groups(&self) -> usize {
         self.groups
@@ -642,20 +676,25 @@ impl Engine {
             Engine::Fancy { re, pre, slow } => (re, pre, slow),
         };
         let run = |p: usize, anchored: bool| -> Result<Option<Groups>, RxErr> {
-            use fancy_regex::{Error, RuntimeError::BacktrackLimitExceeded};
             past(deadline)?;
-            match (attempt(re, text, p, anchored, groups), slow) {
-                (Err(Error::RuntimeError(BacktrackLimitExceeded)), Some(slow)) => {
-                    slow.captures_at(text, p, pre.as_ref(), deadline)
+            let r = attempt(re, text, p, anchored, groups);
+            match slow {
+                Some(slow) if past_limit(&r) => {
+                    slow.captures_at(re, text, p, pre.as_ref(), deadline)
                 }
-                (r, _) => r.map_err(|e| RxErr::Limit(format!("regex: {e}"))),
+                _ => r.map_err(|e| RxErr::Limit(format!("regex: {e}"))),
             }
         };
         let Some(pre) = pre else {
             return run(pos, false);
         };
         let mut p = pos;
+        let mut starts = 0;
         while p <= buf.len() {
+            starts += 1;
+            if let (Some(slow), true) = (slow, starts > STARTS) {
+                return slow.captures_at(re, text, p, Some(pre), deadline);
+            }
             let Some(m) = pre.find_at(buf, p) else {
                 return Ok(None);
             };
@@ -1412,33 +1451,32 @@ impl P<'_> {
         Ok((e, p))
     }
 
-    /// For each branch of the group at the cursor the end of the literals it starts with, or 0: Perl makes one
-    /// table of the words of neighbouring branches that start with some, and there a word that ends inside
-    /// a character's fold is found too (`off` in `o\u{fb03}ce`).
+    /// For each branch of the group at the cursor the end of the word it starts with, or 0: Perl makes one
+    /// table of the words of neighbouring branches, and there a word that ends inside a character's fold is
+    /// found too (`off` in `o\u{fb03}ce`). A word is the run of letters with a case at the start. One ASCII
+    /// letter alone is none (Perl makes a set of it, but for `s` and `k`, which other characters fold to);
+    /// an empty branch stands in the table too. (Under `/x` a branch that starts with a blank is read as none.)
     #[inline(never)] // as repeated
     fn words(&self) -> Vec<usize> {
+        const EMPTY: usize = usize::MAX;
         let at = |i: usize| self.c.get(i).and_then(|&x| char::from_u32(x as u32));
+        let cased = |c: char| {
+            c.is_ascii_alphabetic() || !c.is_ascii() && (c.is_lowercase() || c.is_uppercase())
+        };
         let starts = |i: &mut usize| {
-            // the literals from here
             let from = *i;
-            let mut k = from;
-            loop {
-                let n = match at(k) {
-                    None
-                    | Some('|' | ')' | '(' | '[' | '.' | '^' | '$' | '*' | '+' | '?' | '{') => {
-                        break;
-                    }
-                    Some('\\') if at(k + 1).is_some_and(|c| !c.is_ascii_alphanumeric()) => 2,
-                    Some('\\') => break,
-                    Some(_) => 1,
-                };
-                if matches!(at(k + n), Some('*' | '+' | '?' | '{')) {
-                    break;
-                }
-                k += n;
+            if matches!(at(from), None | Some('|' | ')')) {
+                return EMPTY;
             }
-            *i = k;
-            if k > from { k } else { 0 }
+            while at(*i).is_some_and(cased) && !matches!(at(*i + 1), Some('*' | '+' | '?' | '{')) {
+                *i += 1;
+            }
+            let alone = |c: char| c.is_ascii() && !matches!(c, 's' | 'S' | 'k' | 'K');
+            match *i - from {
+                0 => 0,
+                1 if at(from).is_some_and(alone) => 0,
+                _ => *i,
+            }
         };
         let (mut i, mut depth, mut class) = (self.i, 0, false);
         let mut out = vec![starts(&mut i)];
@@ -4482,25 +4520,18 @@ while (my $l = <STDIN>) {
                 // by memo.rs from the start
                 let Ok(Engine::Fancy {
                     slow: Some(slow),
+                    re,
                     pre,
-                    ..
                 }) = &rx.uni
                 else {
                     panic!("{p}");
                 };
                 let t = std::str::from_utf8(&s.b).unwrap();
-                let first = slow.captures_at(t, 0, pre.as_ref(), None).unwrap();
+                let first = slow.captures_at(re, t, 0, pre.as_ref(), None).unwrap();
                 assert_eq!(own.first(), first.as_ref(), "{p} {n}");
                 assert!(slow.memo.get().unwrap().is_some(), "{p}");
             }
         }
-        // none that memo.rs takes: the limit ends it, as no answer
-        let p = PStr::ascii(r"(?:(x)|a|a)*\1b");
-        let rx = Rx::new(&p, Flags::default()).unwrap();
-        let s = PStr::ascii(&"a".repeat(60));
-        let at = Instant::now();
-        let rx = rx.until(at + Duration::from_secs(2));
-        let _ = rx.all(&Hay::new(&s));
         let (mut taken, mut not) = (0, 0);
         for c in CASES {
             let src = if c.2 {
@@ -4528,12 +4559,117 @@ while (my $l = <STDIN>) {
                 continue;
             }
             taken += 1;
-            let mine = slow.captures_at(t, 0, pre.as_ref(), None).unwrap();
+            let mine = slow.captures_at(re, t, 0, pre.as_ref(), None).unwrap();
             let own = attempt(re, t, 0, false, slow.groups).unwrap();
             assert_eq!(mine, own, "{:?} on {t:?}", c.0);
         }
         println!("{taken} patterns by memo.rs, {not} not taken");
         assert!(taken > 20);
+    }
+
+    /// Made patterns on made texts: memo.rs gives fancy-regex's match and groups. The kinds are those whose
+    /// outcome could hang on more than a choice and its position: groups, lazy, counted and nested repeats,
+    /// lookarounds, atomic groups. (Beside the port the same generator was held against Perl.)
+    #[test]
+    fn the_memory_changes_no_match() {
+        struct Made(u64, usize);
+        impl Made {
+            fn one<'a>(&mut self, l: &[&'a str]) -> &'a str {
+                l[self.below(l.len())]
+            }
+            fn below(&mut self, n: usize) -> usize {
+                self.0 ^= self.0 << 13;
+                self.0 ^= self.0 >> 7;
+                self.0 ^= self.0 << 17;
+                (self.0 >> 20) as usize % n
+            }
+            fn atom(&mut self, depth: usize, inside: bool) -> String {
+                let k = self.below(if depth == 0 { 45 } else { 100 });
+                let part = |m: &mut Made, open: &str, inside| {
+                    format!("{open}{})", m.branches(depth - 1, inside))
+                };
+                match k {
+                    0..45 => self
+                        .one(&["a", "b", "c", "a", "b", "[ab]", "[^a]", ".", "(?:ab)"])
+                        .into(),
+                    45..60 => part(self, "(?:", inside),
+                    60..75 if !inside => {
+                        self.1 += 1;
+                        part(self, "(", false)
+                    }
+                    60..80 => part(self, "(?=", true),
+                    80..85 => part(self, "(?!", true),
+                    85..91 => self
+                        .one(&["(?<=a)", "(?<=ab)", "(?<=a|b)", "(?<!b)", "(?<!ab)"])
+                        .into(),
+                    91..96 => part(self, "(?>", true),
+                    _ => self.one(&[r"\b", r"\A", r"\z", r"\B"]).into(),
+                }
+            }
+            fn branches(&mut self, depth: usize, inside: bool) -> String {
+                let mut out = String::new();
+                for i in 0..=self.below(3) {
+                    out += if i > 0 { "|" } else { "" };
+                    for _ in 0..=self.below(3) {
+                        let a = self.atom(depth, inside);
+                        let bare =
+                            a.starts_with('\\') || a.starts_with("(?=") || a.starts_with("(?!");
+                        let bare = bare || a.starts_with("(?<");
+                        let q = [
+                            "", "", "", "*", "+", "?", "*?", "+?", "{2}", "{1,2}", "{2,}",
+                        ];
+                        out += &a;
+                        out += if bare { "" } else { self.one(&q) };
+                    }
+                }
+                out
+            }
+        }
+        let mut made = Made(0x2027_0101, 0);
+        let (mut taken, mut hits) = (0, 0);
+        for _ in 0..4_000 {
+            made.1 = 0;
+            let p = made.branches(3, false);
+            let groups = made.1;
+            let Some(m) = memo::Memo::new(&p, groups) else {
+                continue;
+            };
+            let re = fancy(&p, usize::MAX).unwrap();
+            taken += 1;
+            for _ in 0..4 {
+                let t: String = (0..made.below(9))
+                    .map(|_| made.one(&["a", "b", "c"]))
+                    .collect();
+                let mut s = memo::Search::new(&m, &t, None).unwrap();
+                let mine = (0..=t.len()).find_map(|i| s.at(i).unwrap());
+                let own = attempt(&re, &t, 0, false, groups).unwrap();
+                hits += usize::from(own.is_some());
+                assert_eq!(mine, own, "{p} on {t}");
+            }
+        }
+        assert!(taken > 1_000 && hits > 1_000, "{taken} {hits}");
+    }
+
+    /// Past the limits a search gives no answer, and soon: a pattern memo.rs does not take, and one that reads
+    /// the rest of the text at every place.
+    #[test]
+    fn a_search_without_end_is_no_answer() {
+        for (p, t, memo) in [
+            (r"^(?:(a)|a)+\1?$", format!("{}\nb", "a".repeat(40)), false),
+            (
+                r"(?<!x)(?:(?!.*yy).)+z(?=q)",
+                format!("{}zq yy", "ab ".repeat(6_000)),
+                true,
+            ),
+        ] {
+            let rx = Rx::new(&PStr::ascii(p), Flags::default()).unwrap();
+            assert_eq!(rx.remembered(), Some(memo), "{p}");
+            let at = Instant::now();
+            let r = rx.is_match(&Hay::new(&PStr::ascii(&t)));
+            assert!(matches!(r, Err(RxErr::Limit(_))), "{p}: {r:?}");
+            // under 2 s in a release build (the port's notes); a test build takes far longer
+            println!("{p}: {:?}", at.elapsed());
+        }
     }
 
     /// `/i` with the characters that fold to several letters, against Perl: literals, runs that folds
@@ -4576,6 +4712,19 @@ while (my $l = <STDIN>) {
             "(?=fi)\\w+",
             "(?!fi)\\w+",
             "\\w+ed",
+            "(?<!st)op",
+            "(?<=st)op",
+            "(?<!s)top",
+            "(?<=o)ffi",
+            "(?<!fi)x",
+            "(?<=fi)x",
+            "st(?!op)",
+            "ss?t",
+            "(?:st|x)op",
+            "(?:off|offi)ce",
+            "(?:o|of)f",
+            "(?:pas|past)",
+            "(?:te|tes)t",
             "(?-i:fi)x",
             "fi{2}",
             "(?:fi){2}",
@@ -4610,6 +4759,43 @@ while (my $l = <STDIN>) {
             "a|",
             "k",
             "\u{17f}t",
+            "of|ab",
+            "of|abc",
+            "(?:a|of|s)",
+            "(?:of|a|s)",
+            "(?:zz|of|a)",
+            "(?:of|b|a)",
+            "(?:off|xyz)\\w",
+            "(?:of|a )",
+            "(?:of|ab )",
+            "(?:of f|ab)",
+            "(?:of|x\\.)",
+            "(?:of|xy\\.)",
+            "(?:of|n't)",
+            "(?:of|12)",
+            "(?:of|)",
+            "(?:of|k)",
+            "(?:of|o)",
+            "(?:of|ab?)",
+            "(?:of|ab+)",
+            "(?:of|a+)",
+            "(?:of|ok(?:ay)?)",
+            "(?:of|\\w+ed)",
+            "(?:of|yes|x\\w)",
+            "(?:of?|yes)",
+            "(?:yes|of+)",
+            "(?:yes|of{1})",
+            "(?:of\\w|yes)",
+            "(?:of(?=.)|yes)",
+            "(?:of(?:x|.)|yes)",
+            "(?:of|ab(?!b))",
+            "(?:pos|a)",
+            "(?:pos|tes)",
+            "(?:of|\u{434}\u{456}\u{43c})",
+            "(?:of|\u{432})",
+            "(?:of|\u{4e00})",
+            "(?:of|\u{4e00}\u{4e01})",
+            "(?:tes|x|pos)e?",
         ];
         let words = [
             "confirmed",
@@ -4660,6 +4846,9 @@ while (my $l = <STDIN>) {
             "\u{212a}",
             "\u{149} fi",
             "f\u{131}",
+            "o\u{fb00} f",
+            "xo\u{fb00}.",
+            "te\u{df}",
         ];
         let script = r#"no warnings; use utf8; binmode STDIN, ':utf8';
 my @l = map { chomp; $_ } <STDIN>; my $n = shift @l; my @p = splice @l, 0, $n;

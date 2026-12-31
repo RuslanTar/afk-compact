@@ -11,42 +11,68 @@ use std::process::Command;
 
 // ------------------------------------------------------------------ beside the watcher's cases
 
-/// Stops that Perl answers otherwise for a reason the copy cannot have: the case and the end of each file that
-/// differs, all of them, or `the answer`.
-const APART: [(&str, &[&str]); 8] = [
-    // the case puts a function of its own in the place of the clock, a writer or a limit of Perl's
-    ("AT-AN-05-supersede", &[".alerts.jsonl"]),
-    ("HS-04-watch-size-cache", &[".alerts.jsonl"]),
-    ("HS-04-watch-size-cache", &[".alerts.jsonl"]),
-    ("X-deadline", &[".supersede.lock"]),
-    ("X-deadline-deliver", &["the answer"]),
-    ("X-deadline-load", &[".supersede.lock"]),
-    ("X-wrap", &[".supersede.lock"]),
-    // its last Stop: the case gave a rule another version, so Perl reads all six logs again, closes the rows
-    // of two and marks each anew
+/// Stops that Perl answers otherwise because the case has put something in the place of Perl's own, which the
+/// native side, another program, cannot have: the case; the end of each file that differs, all of them, or
+/// `the answer`; and what is replaced at that Stop (stop_twin.pm `planted`). A Stop with nothing replaced must be
+/// the same.
+type Apart = (&'static str, &'static str, &'static str);
+const APART: [Apart; 8] = [
+    // another process writes a row while the log is read
+    (
+        "AT-AN-05-supersede",
+        ".alerts.jsonl",
+        "[watch::supersede::session]",
+    ),
+    // the walk of the watcher's folder runs long and gives up, so no A-24 is raised
+    (
+        "HS-04-watch-size-cache",
+        ".alerts.jsonl .jsonl.off /superseded",
+        "[watch::io::mono,watch::rules::_dir_mb]",
+    ),
+    // the walk counts 30 files instead of 20,000
+    (
+        "HS-04-watch-size-cache",
+        ".alerts.jsonl .jsonl.off /superseded",
+        "[$WATCH_MB_CAP]",
+    ),
+    // the clock jumps past the hard stop
+    (
+        "X-deadline",
+        ".supersede.lock .classic.jsonl .jsonl.off /superseded",
+        "[watch::ctx::log_row,watch::io::mono]",
+    ),
+    (
+        "X-deadline-deliver",
+        "the answer",
+        "[watch::io::mono,watch::sweep::finish]",
+    ),
+    (
+        "X-deadline-load",
+        ".supersede.lock .alerts.jsonl .classic.jsonl .jsonl.off /superseded /watch-cache/rows.jsonl \
+         /watch-cache/state.json",
+        "[watch::cache::_read_stream,watch::io::mono]",
+    ),
+    // the rules die
+    (
+        "X-wrap",
+        ".supersede.lock .alerts.jsonl .classic.jsonl .jsonl.off /superseded",
+        "[watch::hooks::post_compact,watch::hooks::pre_compact,watch::rules::evaluate,watch::status::lines]",
+    ),
+    // a rule has another version for the last Stop, so Perl reads all six logs again, closes the rows of two and
+    // marks each anew
     (
         "AT-AN-45-supersede-mark-kept",
-        &[
-            "0c0f0.alerts.jsonl",
-            "0c0f0/superseded",
-            "0c0f1.alerts.jsonl",
-            "0c0f1/superseded",
-            "0c0f2/superseded",
-            "0c0f3/superseded",
-            "0c0f4/superseded",
-            "0c0f5/superseded",
-            "[%CHANGED]",
-        ],
+        "0c0f0.alerts.jsonl 0c0f0/superseded 0c0f1.alerts.jsonl 0c0f1/superseded 0c0f2/superseded \
+         0c0f3/superseded 0c0f4/superseded 0c0f5/superseded",
+        "[%CHANGED]",
     ),
 ];
 
-/// Whether these are the words of a `DIFF` line, each by its end.
-fn same_words(said: &str, want: &[&str]) -> bool {
-    if want == ["the answer"] {
-        return said == "the answer";
-    }
+/// Whether a `DIFF` line says this and nothing else.
+fn is_apart(case: &str, said: &str, (c, files, planted): &Apart) -> bool {
     let said: Vec<&str> = said.split(' ').collect();
-    said.len() == want.len() && said.iter().zip(want).all(|(s, w)| s.ends_with(w))
+    let want: Vec<&str> = files.split(' ').chain([*planted]).collect();
+    *c == case && said.len() == want.len() && said.iter().zip(want).all(|(s, w)| s.ends_with(w))
 }
 
 /// Runs the cases whose place among them is `part` of four; how many Stops were the same.
@@ -84,18 +110,18 @@ fn beside_the_cases(part: usize) -> usize {
     let out = String::from_utf8_lossy(&o.stdout).into_owned();
     assert!(out.contains("# watch cases:"), "{out}");
     let lines: Vec<&str> = said.split_inclusive('\n').collect();
-    let mut apart = APART.to_vec();
+    let (mut apart, mut bad) = (APART.to_vec(), Vec::new());
     for (i, l) in lines.iter().enumerate() {
         let Some(d) = l.strip_prefix("DIFF stop ") else {
             continue;
         };
         let (case, what) = d.trim_end().split_once(": ").unwrap();
-        let known = apart
-            .iter()
-            .position(|(c, w)| *c == case && same_words(what, w));
-        let shown = lines[i..lines.len().min(i + 8)].concat();
-        apart.remove(known.unwrap_or_else(|| panic!("{shown}")));
+        match apart.iter().position(|a| is_apart(case, what, a)) {
+            Some(i) => drop(apart.remove(i)),
+            None => bad.push(lines[i..lines.len().min(i + 8)].concat()),
+        }
     }
+    assert!(bad.is_empty(), "{}", bad.concat());
     lines.iter().filter(|l| **l == "same stop\n").count()
 }
 
@@ -318,6 +344,29 @@ fn stops_in_a_run_context() {
              \"rule\":\"A-11\",\"severity\":\"warn\",\"plugin_version\":\"0.1.2\",\"evidence\":{{}}}}\n"
         )
     };
+    // an item with a known output path stays open: only `true` and `1` say so; an id that is a number stays one
+    let known = [
+        "\"false\"",
+        "false",
+        "0",
+        "\"0\"",
+        "\"yes\"",
+        "[]",
+        "null",
+        "\"true\"",
+        "true",
+        "1",
+        "\"1\"",
+        "1.0",
+    ];
+    let mut odd = String::new();
+    for (i, v) in known.iter().enumerate() {
+        let evidence = format!("\"evidence\":{{\"output_known\":{v}}}");
+        odd += &old(&format!("a11-0000001{i:x}")).replace("\"evidence\":{}", &evidence);
+    }
+    for id in ["17", "-3", "2.5", "\"18\""] {
+        odd += &old("ID").replace("\"ID\"", id);
+    }
     // an ordinary push to a branch that the user protects, under an approval of pushes that names none
     let to = |branch: &str| ["git push origin ", branch].concat();
     let pushed = |min: &str, branch: &str| {
@@ -463,6 +512,10 @@ fn stops_in_a_run_context() {
         )),
         whole("a subagent's id that is false").step(stop(&w, ",\"agent_id\":false", &given(""))),
         whole("a session id that is true").step(stop(&w, ",\"session_id\":true", &given(""))),
+        whole("an older version's alerts with other values")
+            .file("w/.watch/abcdef00-1111.alerts.jsonl", odd)
+            .step(plain())
+            .step(plain()),
     ];
     let p = all_same(&all, |c| both(&w, c));
     // the cases do what their names say
@@ -510,6 +563,15 @@ fn stops_in_a_run_context() {
     }
     assert!(said(28, 0) != nothing && names(28).contains("a30-00000001"));
     assert!(!names(29).contains("/offsets/"), "{}", names(29));
+    let odd = of(32, "abcdef00-1111.alerts.jsonl");
+    let closed: Vec<&str> = odd.lines().filter(|l| l.contains("alert_closed")).collect();
+    let id = |id: &str| {
+        closed
+            .iter()
+            .any(|l| l.contains(&format!("\"alert_id\":{id},")))
+    };
+    assert!(id("\"a11-00000010\"") && !id("\"a11-00000017\""), "{odd}");
+    assert!(id("17") && id("\"18\""), "{odd}");
 }
 
 #[test]

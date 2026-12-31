@@ -798,6 +798,92 @@ pub fn chr(cp: u64) -> S {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+
+    /// The raw strings of a source file, its tests left out: every pattern stands in one.
+    fn raw(file: &str) -> Vec<String> {
+        let code = file.split("#[cfg(test)]").next().unwrap_or("");
+        let lit = regex::Regex::new(r###"(?s)\br(?:"([^"]*)"|#"(.*?)"#|##"(.*?)"##)"###).unwrap();
+        let one = |c: regex::Captures| {
+            let m = (1..=3).find_map(|i| c.get(i)).unwrap();
+            // a part put in later: a word
+            m.as_str().replace("{}", "[a-z]+")
+        };
+        lit.captures_iter(code).map(one).collect()
+    }
+
+    /// What reads its opening quote again at the end: the limit of rx.rs ends these.
+    const AGAIN: [&str; 2] = [
+        r#"\A([`"'])(.*)\1\z"#,
+        r#"(?<![^ (])([`'"])([A-Za-z0-9_!#][A-Za-z0-9_.\/!#-]*)\1(?![^ ,.)])"#,
+    ];
+
+    /// No pattern of the approvals or the lint can run on and on: each is linear or one that rx/memo.rs takes
+    /// (but for [`AGAIN`]),
+    /// and each ends on long lists of its own words that do not end as it wants.
+    #[test]
+    fn no_pattern_of_the_approvals_or_the_lint_runs_on() {
+        let files = [
+            include_str!("approvals/acts.rs"),
+            include_str!("approvals/answers.rs"),
+            include_str!("approvals/carry.rs"),
+            include_str!("approvals/denied.rs"),
+            include_str!("approvals/handoff.rs"),
+            include_str!("approvals/lint.rs"),
+            include_str!("approvals/mod.rs"),
+            include_str!("approvals/moved.rs"),
+            include_str!("approvals/prod.rs"),
+            include_str!("approvals/records.rs"),
+            include_str!("approvals/summary.rs"),
+            include_str!("approvals/words.rs"),
+            include_str!("lint/mod.rs"),
+            include_str!("lint/fix.rs"),
+            include_str!("lint/ids.rs"),
+            include_str!("lint/items.rs"),
+        ];
+        let mut l: BTreeSet<String> = files.iter().flat_map(|f| raw(f)).collect();
+        assert!(l.len() > 300, "{}", l.len());
+        l.extend(DEFS.iter().map(|(name, _, _)| format!("${name}")));
+        let word = regex::Regex::new(r"[A-Za-z]{2,}").unwrap();
+        let (mut hard, mut bad, mut times) = (0, Vec::new(), Vec::new());
+        for p in &l {
+            for f in ["", "i"] {
+                let r = Re::new(expand(p), f);
+                let a = s("a");
+                // what is no pattern, and what the linear engine runs
+                let known = r.on(&a).and_then(Rx::remembered);
+                take_failure();
+                let Some(known) = known else { continue };
+                hard += 1;
+                if !known && !AGAIN.contains(&&**p) {
+                    bad.push(format!("not remembered: {p}"));
+                }
+                let src = String::from_utf8_lossy(&r.src.0.b).into_owned();
+                let words: BTreeSet<&str> = word.find_iter(&src).map(|m| m.as_str()).collect();
+                let words: Vec<&str> = words.into_iter().collect();
+                let at = std::time::Instant::now();
+                let step = words.len().div_ceil(8).max(1);
+                for (i, w) in words.iter().enumerate().step_by(step) {
+                    let next = words[(i * 7 + 3) % words.len()];
+                    for sep in [", ", " ", " and "] {
+                        let part = [w, sep, next, sep].concat();
+                        let t = part.repeat(1_600 / part.len());
+                        for t in [format!("{t}\u{1}"), format!("; ({t}x: 1"), format!("`{t}'")] {
+                            r.all(&s(&t));
+                            if let Some(why) = take_failure() {
+                                bad.push(format!("{why}: {p} on {t}"));
+                            }
+                        }
+                    }
+                }
+                times.push((at.elapsed().as_millis(), p));
+            }
+        }
+        times.sort();
+        println!("{hard} patterns, {:?}", &times[times.len() - 12..]);
+        assert!(hard > 150, "{hard}");
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
 
     #[test]
     fn every_named_pattern_compiles() {

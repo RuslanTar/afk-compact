@@ -327,7 +327,11 @@ my $other = world('other', "Проєкт/acme-web");
     my @push = ('push main', 'branch main');
     my $guide = record('yes', @push, 'once · not yet used · docs/guide');
     # name, rows, record, whether Perl lets it stand
+    my $owed = sub { record('yes', @push, "once · not yet used · to be $_[0]") };
     my @named = (
+        [ 'a word with a ligature: a yes that is still owed', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->("con\x{fb01}rmed"), 0 ],
+        [ 'the same in letters', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->('confirmed'), 0 ],
+        [ 'a ligature in a word that says nothing', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', @push, "once · not yet used · see the \x{fb01}le list"), 1 ],
         [ 'one question of a number', [ [ a => '1. Should I push main?' ], [ u => '1. yes' ] ], record('1. yes', @push), 1 ],
         [ 'two questions of a number, the last risky', [ [ a => "1. Should I push main?\n1. This deploys to production. Should I push main?" ], [ u => '1. yes' ] ], record('1. yes', @push), 0 ],
         [ 'two questions of a number, the last with a condition', [ [ a => $two ], [ u => '1. yes' ] ], record('1. yes', 'push main to origin', 'branch main'), 1 ],
@@ -522,6 +526,21 @@ my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. 
         for my $i (1 .. $#l) { $pairs += @$texts; differs($p->[$i - 1], substr($p[$i] // '', 0, 600), substr($r[$i] // '', 0, 600)) if !same($p[$i], $r[$i]) }
     }
     print "$pairs patterns on texts\n";
+    # each pattern under /i on its own words, and all others', with every fold to several letters written as one
+    # character
+    my @i = grep { /\A[a-z]*i[a-z]*\0/ } sort keys %pat;
+    my %own;
+    for my $w (map { /([A-Za-z]{2,})/g } @i) {
+        my $lig = sub { my ($st, $ss, $x) = @_; my %to = (ffi => "\x{fb03}", ffl => "\x{fb04}", ff => "\x{fb00}", fi => "\x{fb01}", fl => "\x{fb02}", st => $st, ss => $ss); $x =~ s/(ffi|ffl|ff|fi|fl|st|ss)/$to{lc $1}/gie; $x };
+        for my $x ($lig->("\x{fb06}", "\x{df}", $w), $lig->("\x{fb05}", "\x{1e9e}", $w)) { $own{$x} = $own{"$x x"} = $own{"a $x, b"} = $own{"to be $x"} = 1 if $x ne $w }
+    }
+    my @own = sort keys %own;
+    @i = grep { $pat{$_} > 3 } @i if !$ALL;
+    my @l = (request('texts', '', $SID, @own), map { request('spans', '', $SID, split /\0/, $_, 2) } @i);
+    my @p = ask($last->[0], $W, '', @l);
+    my @r = ask($last->[0], $W, 'approvals', @l);
+    for my $k (1 .. $#l) { differs("own words: $i[$k - 1]", substr($p[$k] // '', 0, 600), substr($r[$k] // '', 0, 600)) if !same($p[$k], $r[$k]) }
+    print scalar(@i), " patterns with ligatures\n", scalar(@own), " words with ligatures\n";
 }
 print "$ROWS rows the same\n" if !$bad;
 print "$bad differ\n";
@@ -569,6 +588,7 @@ fn the_approvals_are_perls() {
     assert!(count("readings") > 5_000);
     assert!(count("rows the same") >= 2_000);
     assert!(count("patterns on texts") > 100_000);
+    assert!(count("patterns with ligatures") > 60 && count("words with ligatures") > 200);
 }
 
 /// The table of named patterns is what stands in the Perl files.

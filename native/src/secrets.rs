@@ -37,7 +37,8 @@
 //! hands the call to Perl before it gets there ([`left_to_perl`]). A match error panics in
 //! [`scan`], [`redact`] and [`denied_base`], which the exit routine turns into exit 70 (exit 0
 //! with nothing done in hook mode). A spec rule or deny regex that compiled can give only
-//! [`crate::rx::RxErr::Limit`]: they run with no backtrack limit, so that is fancy-regex's
+//! [`crate::rx::RxErr::Limit`]: the limit of rx.rs on what one search may do (a text that a pattern reads
+//! again and again; Perl has none), or fancy-regex's
 //! stack, met by a repeated group that holds a lookaround or a backreference over a long text
 //! (rx.rs "Known gaps"); no shipped rule but `pem` (matched by hand) has one. Perl's limit of
 //! 65,535 passes of such a group is not kept for the other rules (rx.rs "Known gaps").

@@ -1,13 +1,24 @@
 //! rx/memo: a pattern of the backtracking engine run with a memory of the places that failed, for the text
 //! on which fancy-regex goes back too often ([`super::QUICK`]). It tries the same ways in the same order, but a
-//! choice that failed at a position is not tried there again, whatever led to it: without backreferences what
-//! follows depends on nothing else. So the time grows with the pattern times the text, where fancy-regex can
+//! choice that failed at a position is not tried there again, whatever led to it. That holds because what
+//! follows a choice depends on the choice and the position alone:
+//! - no backreference is taken, so no group's text is read; a group's bounds are only written, and each is put
+//!   back when its way failed;
+//! - a counted repeat is written out, each pass with choices of its own, so no counter stands beside the place;
+//! - a repeated group that can be empty is not taken: it alone could come to a choice again at the same position
+//!   while its second way is still to be tried, and Perl ends such a loop by a rule of its own;
+//! - a lookaround's body and an atomic group's are searches of their own with a memory of their own (a
+//!   lookbehind's end, and where the body was entered, count there), and their answer hangs on the position
+//!   alone. A capture in one is not taken: it would come from a search that is not made again.
+//!
+//! So the time grows with the pattern times the text, where fancy-regex can
 //! double with every word (Perl keeps such a memory too, for repeated groups).
 //!
 //! It reads the tree fancy-regex's own parser gives, so both engines run the same pattern. A pattern with a
 //! construct whose result does depend on the way (a backreference), one that could answer otherwise here (a
 //! repeated group that can be empty, a capture inside a lookaround), or anything the translation does not write
-//! is not taken: [`Memo::new`] gives None.
+//! is not taken: [`Memo::new`] gives None. A lookaround that reads far at every place can still take the text's
+//! length squared, so the steps of a search are counted ([`STEPS`]).
 
 use super::Groups;
 use fancy_regex::{Assertion, Expr, LookAround};
@@ -18,6 +29,12 @@ use std::time::Instant;
 const MAX_OPS: usize = 1 << 20;
 /// The most choices times positions that are remembered (one bit each).
 const MAX_SEEN: usize = 1 << 31;
+/// The most steps of one search, over all its starts, and as many more for each byte of the text as
+/// [`STEPS_A_BYTE`] says: at 10 to 17 ns for each, less than two seconds for a text of some 100 KB.
+pub const STEPS: usize = 100_000_000;
+const STEPS_A_BYTE: usize = 64;
+/// What an answer that is kept counts, in steps, so that [`STEPS`] bounds the memory too.
+const KEPT: usize = 16;
 const NONE: usize = usize::MAX;
 
 /// One character.
@@ -305,6 +322,9 @@ pub struct Search<'a> {
     known: HashMap<(usize, usize), Option<usize>>,
     deadline: Option<Instant>,
     steps: usize,
+    most: usize,
+    /// The step at which the clock is read next.
+    look_up: usize,
 }
 
 /// A place to go back to, or a group's bound to put back.
@@ -324,11 +344,13 @@ impl<'a> Search<'a> {
             known: HashMap::new(),
             deadline,
             steps: 0,
+            most: STEPS + STEPS_A_BYTE * text.len(),
+            look_up: 4096,
         })
     }
 
-    /// The match that starts at `pos`; Err when the deadline passed.
-    pub fn at(&mut self, pos: usize) -> Result<Option<Groups>, ()> {
+    /// The match that starts at `pos`; Err, and why, when the search had to end.
+    pub fn at(&mut self, pos: usize) -> Result<Option<Groups>, &'static str> {
         let mut slots = vec![NONE; 2 * self.m.groups + 2];
         let Some(end) = self.run(0, pos, None, &mut slots, None)? else {
             return Ok(None);
@@ -358,7 +380,12 @@ impl<'a> Search<'a> {
     }
 
     /// Whether a lookaround's body matches here.
-    fn look(&mut self, pc: usize, i: usize, width: Option<(usize, usize)>) -> Result<bool, ()> {
+    fn look(
+        &mut self,
+        pc: usize,
+        i: usize,
+        width: Option<(usize, usize)>,
+    ) -> Result<bool, &'static str> {
         if let Some(r) = self.known.get(&(pc, i)) {
             return Ok(r.is_some());
         }
@@ -378,8 +405,13 @@ impl<'a> Search<'a> {
                 }
             }
         }
-        self.known.insert((pc, i), hit);
+        self.keep(pc, i, hit);
         Ok(hit.is_some())
+    }
+
+    fn keep(&mut self, pc: usize, i: usize, end: Option<usize>) {
+        self.steps += KEPT;
+        self.known.insert((pc, i), end);
     }
 
     /// The end of the match from a step at a place, `end` the only one it may have. `own`: the memory of
@@ -391,7 +423,7 @@ impl<'a> Search<'a> {
         end: Option<usize>,
         slots: &mut [usize],
         mut own: Option<&mut HashSet<(usize, usize)>>,
-    ) -> Result<Option<usize>, ()> {
+    ) -> Result<Option<usize>, &'static str> {
         let m = self.m;
         let mut back = vec![Back::To(pc, i)];
         while let Some(b) = back.pop() {
@@ -404,10 +436,15 @@ impl<'a> Search<'a> {
             };
             loop {
                 self.steps += 1;
-                if self.steps.is_multiple_of(4096)
-                    && self.deadline.is_some_and(|d| Instant::now() >= d)
-                {
-                    return Err(());
+                if self.steps > self.most {
+                    return Err("the match takes too many steps");
+                }
+                // about every 4096 steps: a body's answer adds more than one
+                if self.steps >= self.look_up {
+                    self.look_up = self.steps + 4096;
+                    if self.deadline.is_some_and(|d| Instant::now() >= d) {
+                        return Err("the deadline passed");
+                    }
                 }
                 match &m.ops[pc] {
                     Op::One(n) => match self.behind(i).filter(|c| m.ones[*n].takes(*c)) {
@@ -458,7 +495,7 @@ impl<'a> Search<'a> {
                                 let mut none = Vec::new();
                                 let own = Some(&mut HashSet::new());
                                 let r = self.run(pc + 1, i, None, &mut none, own)?;
-                                self.known.insert((pc, i), r);
+                                self.keep(pc, i, r);
                                 r
                             }
                         };
