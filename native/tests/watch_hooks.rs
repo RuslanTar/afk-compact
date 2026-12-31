@@ -5,13 +5,11 @@
 #![cfg(unix)]
 
 mod common;
-#[path = "common/twin.rs"]
-mod twin;
 
+use common::twin::{Case, Ran, SID, Step, Who, World, all_same, repo, text};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use twin::{Case, Ran, SID, Step, Who, World, all_same, repo, text};
 
 // ------------------------------------------------------------------ JSON for the lines
 

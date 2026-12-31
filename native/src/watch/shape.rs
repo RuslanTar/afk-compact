@@ -8,7 +8,7 @@ use super::files;
 use super::heading;
 use super::io::space;
 use super::ledger_shape;
-use super::spec::{Re, Spec, re};
+use super::spec::{Lit, Re, Spec, lit};
 use crate::corelib::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::rx::Hay;
@@ -46,27 +46,51 @@ const NEAR: &str = "[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}(?![0-9])";
 const EM: &str = r"\xe2\x80\x94";
 const EN: &str = r"\xe2\x80\x93";
 
-re! {
-    NEAR_RE = "", NEAR;
-    CLOCK = "i", r"(?<![0-9:.])[0-9]{1,2}(?::[0-9]{2}| ?[ap]\.?m\b)";
-    CHECKED = "", r"\bchecked ";
-    VERIFIED = "", r"\[verified ";
-    MARK = "", r"\[(?:verified|checked) ";
-    ISO_HEAD = "", concat!(r"\b([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}:[0-9]{2})",
-        r"(?::[0-9]{2}(?:\.[0-9]+)?)?([+-])([0-9]{2}):?([0-9]{2})\b");
-    CLOCK_WORD = "", r"\b([0-9]{2}:[0-9]{2})\b";
-    LONG = "", concat!(r"\A([0-9]{4})-([0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})(?![0-9])",
-        r"(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?(Z|[+-][0-9]{2}:?[0-9]{2}(?![0-9])))?");
-    SHORT = "", concat!(r"\A(?:([0-9]{2}-[0-9]{2}) )?([0-9]{2}:[0-9]{2})(?![0-9])",
-        r"(?: ?(Z|[+-][0-9]{2}:?[0-9]{2}(?![0-9])))?");
-    DAY = "", r"\A([0-9]{4})-([0-9]{2}-[0-9]{2})\z";
-    STAMP = "", r"\A([0-9]{4})-([0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) ([+-][0-9]{4})\z";
-    STEP_FOR = "", format!(r"\s+{EM}\s+for\s.*$");
-    PROPOSED = "", r"\s+\|\s*proposed\s*$";
-    DECISION = "", r"^\s*(?:[-*]\s+)?D-[0-9]+\b";
-    BECAUSE = "", r"\bbecause\b";
-    RECHECK = "", r"\bre-check\b";
-}
+static NEAR_RE: Lit = Lit::new(|| lit("", NEAR));
+static CLOCK: Lit = Lit::new(|| lit("i", r"(?<![0-9:.])[0-9]{1,2}(?::[0-9]{2}| ?[ap]\.?m\b)"));
+static CHECKED: Lit = Lit::new(|| lit("", r"\bchecked "));
+static VERIFIED: Lit = Lit::new(|| lit("", r"\[verified "));
+static MARK: Lit = Lit::new(|| lit("", r"\[(?:verified|checked) "));
+static ISO_HEAD: Lit = Lit::new(|| {
+    lit(
+        "",
+        concat!(
+            r"\b([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}:[0-9]{2})",
+            r"(?::[0-9]{2}(?:\.[0-9]+)?)?([+-])([0-9]{2}):?([0-9]{2})\b"
+        ),
+    )
+});
+static CLOCK_WORD: Lit = Lit::new(|| lit("", r"\b([0-9]{2}:[0-9]{2})\b"));
+static LONG: Lit = Lit::new(|| {
+    lit(
+        "",
+        concat!(
+            r"\A([0-9]{4})-([0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})(?![0-9])",
+            r"(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?(Z|[+-][0-9]{2}:?[0-9]{2}(?![0-9])))?"
+        ),
+    )
+});
+static SHORT: Lit = Lit::new(|| {
+    lit(
+        "",
+        concat!(
+            r"\A(?:([0-9]{2}-[0-9]{2}) )?([0-9]{2}:[0-9]{2})(?![0-9])",
+            r"(?: ?(Z|[+-][0-9]{2}:?[0-9]{2}(?![0-9])))?"
+        ),
+    )
+});
+static DAY: Lit = Lit::new(|| lit("", r"\A([0-9]{4})-([0-9]{2}-[0-9]{2})\z"));
+static STAMP: Lit = Lit::new(|| {
+    lit(
+        "",
+        r"\A([0-9]{4})-([0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) ([+-][0-9]{4})\z",
+    )
+});
+static STEP_FOR: Lit = Lit::new(|| lit("", &format!(r"\s+{EM}\s+for\s.*$")));
+static PROPOSED: Lit = Lit::new(|| lit("", r"\s+\|\s*proposed\s*$"));
+static DECISION: Lit = Lit::new(|| lit("", r"^\s*(?:[-*]\s+)?D-[0-9]+\b"));
+static BECAUSE: Lit = Lit::new(|| lit("", r"\bbecause\b"));
+static RECHECK: Lit = Lit::new(|| lit("", r"\bre-check\b"));
 
 /// shape.pm `chars`: characters of UTF-8, bytes of anything else.
 pub fn chars(b: &[u8]) -> usize {
