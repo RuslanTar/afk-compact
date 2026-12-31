@@ -27,9 +27,10 @@ checks the shipped flag, is left out for that reason.
 
 A case that fails in mixed mode runs again at once with every call in Perl (--mode perl): it
 fails there too -> `BOTH`, Windows or the case, not the port; it passes there -> `NATIVE`, the
-port's. Each prints its failure lines. Two batches in a row in which every case that ran failed
-NATIVE end the run: then the way the suite is run is at fault, not the cases. Last line:
-`NATIVE-SUITE: PASS|FAIL (...)`; exit 1 when a case failed NATIVE.
+port's. Each prints its failure lines. Two batches in a row in which every case that ran failed,
+in whichever mode, end the run: then the way the suite is run is at fault, not the cases. Last line:
+`NATIVE-SUITE: PASS|FAIL (...)`; exit 1 when a case failed NATIVE, a batch was cut short, or no case
+passed at all.
 """
 import json
 import os
@@ -214,11 +215,11 @@ def main(argv):
                     print("{} {}{}".format(kind, i_, "" if i_ in perl else " (not run again in Perl)"))
                     print("\n".join("  " + x[:400] for x in lines[1:41]), flush=True)
                 ran = [r for r in res if r[1] in ("pass", "fail")]
-                whole = whole + 1 if ran and sum(1 for r in failed if r[0] in native) == len(ran) else 0
+                whole = whole + 1 if ran and len(failed) == len(ran) else 0
                 print("# {} {}-{} of {}: {} pass, {} fail; {:.0f} s in all".format(
                     g, k + 1, k + len(part), len(xs), sum(1 for r in res if r[1] == "pass"), len(failed), time.monotonic() - t0), flush=True)
                 if whole >= 2:
-                    stop = "every case of two batches in a row failed with the native helper alone: look at how the suite is run first"
+                    stop = "every case of two batches in a row failed: look at how the suite is run first"
                     break
             if stop:
                 break
@@ -226,12 +227,13 @@ def main(argv):
         shutil.rmtree(tmp, ignore_errors=True)
     if stop:
         print("STOPPED: " + stop)
+    bad = bool(native or lost or whole >= 2 or not n["pass"])
     print("NATIVE-SUITE: {} ({} pass, {} fail with the native helper alone, {} fail in Perl too, {} skipped, {} not run here; "
           "{} of {} cases reached{}; {:.0f} s){}".format(
-              "FAIL" if native or lost or whole >= 2 else "PASS", n["pass"], n["NATIVE"], n["BOTH"], n["skip"], n["not-run"], seen, total,
+              "FAIL" if bad else "PASS", n["pass"], n["NATIVE"], n["BOTH"], n["skip"], n["not-run"], seen, total,
               "; {} batch(es) cut short".format(len(lost)) if lost else "", time.monotonic() - t0,
               ": " + ", ".join(native[:60]) if native else ""))
-    return 1 if native or lost or whole >= 2 else 0
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

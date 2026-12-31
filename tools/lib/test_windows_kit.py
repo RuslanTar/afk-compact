@@ -4537,7 +4537,7 @@ class PcRound(unittest.TestCase):
                     n += 1
                     with open(p) as f:
                         i = json.load(f)["id"]
-                    bad = i.startswith("GB-01") and mixed or i.startswith("GB-02") or not routed
+                    bad = os.path.exists(sys.argv[0] + ".all") or i.startswith("GB-01") and mixed or i.startswith("GB-02") or not routed
                     print("{} {} - {}".format("not ok" if bad else "ok", n, i))
                 """)))
         os.chmod(sh, 0o755)
@@ -4547,6 +4547,13 @@ class PcRound(unittest.TestCase):
         self.assertRegex(r.stdout, r"(?m)^NATIVE GB-01")
         self.assertRegex(r.stdout, r"(?m)^BOTH GB-02")
         self.assertRegex(r.stdout, r"(?m)^NATIVE-SUITE: FAIL \(\d+ pass, 1 fail with the native helper alone, 1 fail in Perl too")
+        # every case fails in both modes (the runner itself refuses, say): no PASS, and it stops early
+        with open(sh + ".all", "w"):
+            pass
+        r = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "native-pc-suite"), "--native", sh, "--perl", sh,
+                            "--repo-tmp", self.d, "--groups", "windows", "--batch", "5"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertRegex(r.stdout, r"(?m)^NATIVE-SUITE: FAIL \(0 pass, .*; 10 of \d+ cases reached")
 
 
 class DryRunParts(unittest.TestCase):
