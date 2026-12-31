@@ -848,6 +848,9 @@ pub struct Found {
     pub res: Vec<Option<bool>>,
     pub origins: Vec<Option<&'static str>>,
     pub words: Vec<Option<&'static str>>,
+    /// For a quote that is not found: `copy`, `claim` or `pasted` when its words are only in a row that does
+    /// not count for that reason.
+    pub why: Vec<Option<&'static str>>,
     pub log: Vec<LogRow>,
 }
 
@@ -859,7 +862,8 @@ struct Scan<'a> {
     origins: Vec<Option<&'static str>>,
     words: Vec<Option<&'static str>>,
     veto: Vec<bool>,
-    near: Vec<bool>,
+    /// Why a quote found nowhere else does not count: `copy`, `claim` or `pasted`.
+    near: Vec<Option<&'static str>>,
     log: Vec<LogRow>,
     at: usize,
 }
@@ -900,21 +904,23 @@ impl Scan<'_> {
         self.j.grants(i, Given { at: self.at, ..g })
     }
 
-    /// transcript::_why_near. Only whether there is a reason is read here.
-    fn why_near(&mut self, t: &S, ctx: &S, pasted: bool) {
+    /// transcript::_why_near; `cat`: the reason.
+    fn why_near(&mut self, cat: &'static str, t: &S, ctx: &S) {
+        let pasted = cat == "pasted";
         let ft = fold(t);
         for i in 0..self.q.len() {
             let q = &self.q[i];
-            if self.found[i] || self.near[i] || q.quote.is_empty() {
+            if self.found[i] || self.near[i].is_some() || q.quote.is_empty() {
                 continue;
             }
-            self.near[i] = if !q.short {
+            let holds = if !q.short {
                 q.stands(&ft)
             } else if pasted {
                 ft.has(&fmt("\"{}\"", &[&q.quote]))
             } else {
                 q.names(ctx) && whole_or_item(t, q)
             };
+            self.near[i] = holds.then_some(cat);
         }
     }
 
@@ -1184,7 +1190,7 @@ pub fn quotes_found(
         origins: vec![None; n],
         words: vec![None; n],
         veto: vec![false; n],
-        near: vec![false; n],
+        near: vec![None; n],
         log: Vec::new(),
         at: 0,
         q,
@@ -1268,13 +1274,13 @@ pub fn quotes_found(
             if !own_user_row(&j, sid, until) {
                 let not = ["isMeta", "isCompactSummary", "isSidechain"];
                 if !xasked.is_empty()
-                    && why_of(&j, sid, start, since).is_some()
+                    && let Some(cat) = why_of(&j, sid, start, since)
                     && is(j.get("type"), "user")
                     && !not.iter().any(|k| on(&j, k))
                     && person_origin(&j, None).is_some()
                 {
                     for a in xasked.answers(&j, &mut pasted) {
-                        c.why_near(&a.text, &a.ctx, false);
+                        c.why_near(cat, &a.text, &a.ctx);
                     }
                 }
                 continue;
@@ -1287,10 +1293,10 @@ pub fn quotes_found(
                 let copy = xasked.why_of_answered(&j) == Some("copy");
                 let l = xasked.answers(&j, &mut pasted);
                 for a in l.iter().filter(|_| copy) {
-                    c.why_near(&a.text, &a.ctx, false);
+                    c.why_near("copy", &a.text, &a.ctx);
                 }
                 for a in pasted.drain(..) {
-                    c.why_near(&a.text, &empty, true);
+                    c.why_near("pasted", &a.text, &empty);
                 }
             }
             if asked.is_empty() {
@@ -1298,7 +1304,7 @@ pub fn quotes_found(
             }
             let l = asked.answers(&j, &mut pasted);
             for a in &pasted {
-                c.why_near(&a.text, &empty, true);
+                c.why_near("pasted", &a.text, &empty);
             }
             for a in &l {
                 c.dialog(&j, a);
@@ -1306,10 +1312,10 @@ pub fn quotes_found(
             continue;
         }
         if !own_prompt_row(&j, sid, until) && !(early && own_user_row(&j, sid, since)) {
-            if why_of(&j, sid, start, since).is_some()
+            if let Some(cat) = why_of(&j, sid, start, since)
                 && let Some(p) = person_input(&j)
             {
-                c.why_near(&S(p.text), &any_asst, false);
+                c.why_near(cat, &S(p.text), &any_asst);
                 any_asst = S::default();
             }
             continue;
@@ -1320,7 +1326,7 @@ pub fn quotes_found(
         any_asst = S::default();
         let t = S(p.text);
         if t.m("$T_PASTED", "") {
-            c.why_near(&t, &empty, true);
+            c.why_near("pasted", &t, &empty);
             asst = S::default();
             continue;
         }
@@ -1344,10 +1350,13 @@ pub fn quotes_found(
         false if partial => None,
         false => Some(false),
     };
-    let alone = |i: usize| !c.found[i] && !c.veto[i] && !c.near[i];
+    let alone = |i: usize| !c.found[i] && !c.veto[i] && c.near[i].is_none();
     Some(Found {
         res: c.found.iter().map(res).collect(),
         words: (0..n).map(|i| c.words[i].filter(|_| alone(i))).collect(),
+        why: (0..n)
+            .map(|i| c.near[i].filter(|_| !c.found[i] && !partial))
+            .collect(),
         origins: c.origins,
         log: c.log,
     })

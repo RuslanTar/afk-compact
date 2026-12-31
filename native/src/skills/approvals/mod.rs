@@ -36,7 +36,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
-pub use summary::checked_lines;
+pub use summary::{Row, checked_lines};
 
 /// An approval a summary records, or the act read from the user's words for one. The fields behind
 /// `standing` are the check's own; approvals.pm's comments on `_heard_act` and `_settle` say what each holds.
