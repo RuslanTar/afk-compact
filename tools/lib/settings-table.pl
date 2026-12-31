@@ -19,11 +19,10 @@ require 'settings.pm';
 # in the answer: the key tables, and the words and caps under "values"
 my %READ = map { $_ => 1 } qw(@KEYS %ENUM %SWITCH %FILE_ONLY %SAFE %NO_FLAG %TIGHTEN %ONOFF %WHOLE %HIDDEN %SECTION @SECTIONS %FLAG_ALIAS
     @IDLE_OFF_WORDS @IDLE_AUTO_WORDS $IDLE_INVALID $TEST_CONSENT_MARK $TICKET_DEFAULT $EXTRA_MAX
-    $REPO_ROOTS_MAX $ALLOW_MAX $ALLOW_LEN $PROD_MAX $PROD_LEN @PROD_FALLBACK $PROTECTED_MAX $PROTECTED_LEN);
+    $REPO_ROOTS_MAX $ALLOW_MAX $ALLOW_LEN $PROD_MAX $PROD_LEN @PROD_FALLBACK $PROTECTED_MAX $PROTECTED_LEN @FORMER_NAMES);
 my %SKIP = (
     '%TYPE' => 'made from @KEYS', '%EXPORT' => 'made from @KEYS',
     '$TICKET_ID' => 'a compiled pattern', '$WILDCARD_RE' => 'a compiled pattern',
-    '@FORMER_NAMES' => '/status alone reads it',
     (map { $_ => 'the settings commands alone read it' } qw(%RESET_KEEP %RESET_EFFECT %SOURCE_LABEL %KIND)),
 );
 open(my $fh, '<', "$lib/settings.pm") or die "settings.pm: $!\n";
@@ -68,6 +67,7 @@ my $v = jsonc::obj(
     extra_max => $settings::EXTRA_MAX, repo_roots_max => $settings::REPO_ROOTS_MAX,
     allow_max => $settings::ALLOW_MAX, allow_len => $settings::ALLOW_LEN,
     prod_max => $settings::PROD_MAX, prod_len => $settings::PROD_LEN,
+    former_names => \@settings::FORMER_NAMES,
     protected_max => $settings::PROTECTED_MAX, protected_len => $settings::PROTECTED_LEN,
     prod_fallback => [map { [$_->{id}, $_->{re}] } @settings::PROD_FALLBACK]);
 binmode STDOUT;
