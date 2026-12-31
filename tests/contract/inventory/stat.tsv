@@ -399,19 +399,19 @@ plugin/helper/lib/skills/approvals.pm:1210	S1	_default_branches	code	cwd	resolve
 plugin/helper/lib/skills/approvals.pm:1794	S1	_same_target	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
 plugin/helper/lib/skills/approvals.pm:2339	S1	_grants	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
 plugin/helper/lib/skills/approvals.pm:2447	S1	_heard_act	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
-plugin/helper/lib/skills/approvals.pm:2825	S1	_outside	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
-plugin/helper/lib/skills/approvals.pm:2920	S1	_settle	code	cwd	resolves	-	W-FS-4		my $o = $h->{record} ? _ordinary($h, $cwd // skills::util::cwd(), sub { 0 }) : $c->{ord};
-plugin/helper/lib/skills/approvals.pm:3243	S1	chain_doc	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
-plugin/helper/lib/skills/approvals.pm:3285	S1	_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return $p if -e $p || -l $p;
-plugin/helper/lib/skills/approvals.pm:3347	S1	_record_of	code	-f,-l	yes,no	expr,expr	W-FS-4		return undef unless -f $p && !-l $p;
-plugin/helper/lib/skills/approvals.pm:3406	S1	transcript_path	code	abs_path	resolves	-	W-FS-4		for my $c (grep { defined && $_ ne '' } map { ($_, skills::util::abs_path($_)) } grep { defined } @cwds) {
-plugin/helper/lib/skills/approvals.pm:3410	S1	transcript_path	code	-f	yes	expr	-		return $p if -f $p;
-plugin/helper/lib/skills/approvals.pm:3477	S1	claim_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return (-e $p || -l $p) ? $p : undef;
-plugin/helper/lib/skills/approvals.pm:3487	S1	successor_claim	code	-e,-l	yes,no	expr,expr	W-FS-4		return undef unless -e $p || -l $p;
-plugin/helper/lib/skills/approvals.pm:3535	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($path);
-plugin/helper/lib/skills/approvals.pm:3538	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $r = skills::util::abs_path($root);
-plugin/helper/lib/skills/approvals.pm:3595	S1	handoff_lines	code	getcwd	resolves	-	W-FS-4		push @tx, [ transcript_path($ctx, $s, $d->{fm}{worktree}, eval { require Cwd; Cwd::getcwd() }), $s ];
-plugin/helper/lib/skills/approvals.pm:3785	S1	_denied_unread	code	-f	yes	expr	-		return scalar grep { !defined $_->[0] || !-f $_->[0] } @{ $txs || [] };
+plugin/helper/lib/skills/approvals.pm:2830	S1	_outside	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
+plugin/helper/lib/skills/approvals.pm:2925	S1	_settle	code	cwd	resolves	-	W-FS-4		my $o = $h->{record} ? _ordinary($h, $cwd // skills::util::cwd(), sub { 0 }) : $c->{ord};
+plugin/helper/lib/skills/approvals.pm:3248	S1	chain_doc	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
+plugin/helper/lib/skills/approvals.pm:3290	S1	_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return $p if -e $p || -l $p;
+plugin/helper/lib/skills/approvals.pm:3352	S1	_record_of	code	-f,-l	yes,no	expr,expr	W-FS-4		return undef unless -f $p && !-l $p;
+plugin/helper/lib/skills/approvals.pm:3411	S1	transcript_path	code	abs_path	resolves	-	W-FS-4		for my $c (grep { defined && $_ ne '' } map { ($_, skills::util::abs_path($_)) } grep { defined } @cwds) {
+plugin/helper/lib/skills/approvals.pm:3415	S1	transcript_path	code	-f	yes	expr	-		return $p if -f $p;
+plugin/helper/lib/skills/approvals.pm:3482	S1	claim_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return (-e $p || -l $p) ? $p : undef;
+plugin/helper/lib/skills/approvals.pm:3492	S1	successor_claim	code	-e,-l	yes,no	expr,expr	W-FS-4		return undef unless -e $p || -l $p;
+plugin/helper/lib/skills/approvals.pm:3540	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($path);
+plugin/helper/lib/skills/approvals.pm:3543	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $r = skills::util::abs_path($root);
+plugin/helper/lib/skills/approvals.pm:3600	S1	handoff_lines	code	getcwd	resolves	-	W-FS-4		push @tx, [ transcript_path($ctx, $s, $d->{fm}{worktree}, eval { require Cwd; Cwd::getcwd() }), $s ];
+plugin/helper/lib/skills/approvals.pm:3790	S1	_denied_unread	code	-f	yes	expr	-		return scalar grep { !defined $_->[0] || !-f $_->[0] } @{ $txs || [] };
 plugin/helper/lib/skills/begin.pm:76	S1	run	code	abs_path,cwd	resolves,resolves	-,-	W-FS-4		my $cwd = skills::util::abs_path($o->{cwd} // skills::util::cwd());
 plugin/helper/lib/skills/begin.pm:123	S1	run	code	-e	yes	expr	-		last unless -e $stage;
 plugin/helper/lib/skills/begin.pm:292	S1	run	code	-f	yes	expr	-		gsd_state => ($gs && defined $gs->{state} && -f $gs->{state} ? $gs->{state} : undef),

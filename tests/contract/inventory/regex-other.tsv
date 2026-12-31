@@ -275,27 +275,27 @@ plugin/helper/lib/skills/approvals.pm:2025	S2	_request	0	pos	-	-	-	$-[..]	-	-	-	
 plugin/helper/lib/skills/approvals.pm:2310	S1	_described	1	split	-	-	-	-	-	-	-	linear	-	/, | and |; /		for my $c (split /, | and |; /, $x) {
 plugin/helper/lib/skills/approvals.pm:2429	S1	_heard	1	match	-	-	-	-	-	-	-	dynamic	$OPEN,$STATUS,$CHECKED,$COUNTED,$CALM	/\A(?:$OPEN )*(?:$STATUS|$CHECKED|$COUNTED|$CALM)\z/		return if @{ $a->{req} } != 1 || grep { !/\A(?:$OPEN )*(?:$STATUS|$CHECKED|$COUNTED|$CALM)\z/ } @{ $a->{beside} || [] };
 plugin/helper/lib/skills/approvals.pm:2498	S1	_as_written	1	match	-	-	-	-	-	-	-	linear	-	/[?\x{ff1f}]/		my ($q) = grep { /[?\x{ff1f}]/ } reverse map { $_->[1] } _sentences($t);
-plugin/helper/lib/skills/approvals.pm:2672	S1	_fields	1	split	-	-	-	-	-	-	-	linear	-	/ ?\x{b7} ?/		my @f = split / ?\x{b7} ?/, $t;
-plugin/helper/lib/skills/approvals.pm:2684	S1	_fields	1	subst	-	-	-	-	\b	-	-	linear	-	s/(?:\A|[ ,\x{2014}]+)(?:once[ ,\x{2014}]+)?not yet used\b/ \x{2014} /		s/(?:\A|[ ,\x{2014}]+)(?:once[ ,\x{2014}]+)?not yet used\b/ \x{2014} /;
-plugin/helper/lib/skills/approvals.pm:2685	S1	_fields	1	subst	-	-	-	-	-	-	-	linear	-	s/(?:\A|[ ,\x{2014}]+)used(?: [0-9]{4}-[0-9]{2}-[0-9]{2}.*)?\z//		s/(?:\A|[ ,\x{2014}]+)used(?: [0-9]{4}-[0-9]{2}-[0-9]{2}.*)?\z// if $e->{used};
-plugin/helper/lib/skills/approvals.pm:2687	S1	_fields	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A[\s\x{2014},:;.]+//		s/\A[\s\x{2014},:;.]+//;
-plugin/helper/lib/skills/approvals.pm:2691	S1	_fields	1	match	-	-	-	-	\w	-	-	linear	-	/\w|~~/		return { asked => \@asked, action => $act, targets => $tgt, more => [ grep { /\w|~~/ } @more ] };
-plugin/helper/lib/skills/approvals.pm:2739	S1	_parts	1	split	-	-	\s	-	-	-	-	linear	-	/\s*[;()]\s*|,\s+|\s+\x{2014}\s+|\.\s+|:\s+/		my @o = split /\s*[;()]\s*|,\s+|\s+\x{2014}\s+|\.\s+|:\s+/, $t;
-plugin/helper/lib/skills/approvals.pm:2740	S1	_parts	1	subst	g	-	-	-	-	-	-	linear	-	s/\x{1}([0-9]+)\x{2}/$p[$1]/g		s/\x{1}([0-9]+)\x{2}/$p[$1]/g for @o;
-plugin/helper/lib/skills/approvals.pm:2741	S1	_parts	2	match ; subst	- ; gr	- ; -	- ; \s	- ; -	\w ; -	- ; -	- ; /r	linear ; linear	- ; -	/\w|~~/ ; s/\A[\s.,:\x{2014}]+|[\s.,:]+\z//gr		return grep { /\w|~~/ } map { s/\A[\s.,:\x{2014}]+|[\s.,:]+\z//gr } @o;
-plugin/helper/lib/skills/approvals.pm:2749	S2	_plain	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($m, $and, $pre) = ($&, $1, substr($t, 0, $-[0]));
-plugin/helper/lib/skills/approvals.pm:2861	S1	_risky	1	split	-	-	-	-	-	-	-	linear	-	/[,;:()]| (?:and|but|so|then|und|і|та|и) | [\x{2013}\x{2014}-] /		for my $c (split /[,;:()]| (?:and|but|so|then|und|і|та|и) | [\x{2013}\x{2014}-] /, $x) {
-plugin/helper/lib/skills/approvals.pm:2886	S1	_unquoted	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, transcript::_chars($text);
-plugin/helper/lib/skills/approvals.pm:3089	S1	_around	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, transcript::_chars($msg);
-plugin/helper/lib/skills/approvals.pm:3197	S1	restore_standing	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '', -1;
-plugin/helper/lib/skills/approvals.pm:3234	S1	checked_ids	2	match ; split	- ; -	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\AU-[0-9]+\z/ ; /\s*,\s*/		return { map { $_ => 1 } grep { /\AU-[0-9]+\z/ } split /\s*,\s*/, $v };
-plugin/helper/lib/skills/approvals.pm:3294	S1	_section_entries	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '';
-plugin/helper/lib/skills/approvals.pm:3360	S1	origins_of	1	match	-	-	-	-	-	-	-	linear	-	/\AU-[0-9]+\z/		return { map { $_ => _origin_word($r->{origins}{$_}) } grep { /\AU-[0-9]+\z/ } keys %{ $r->{origins} } };
-plugin/helper/lib/skills/approvals.pm:3550	S1	handoff_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $d->{body} // '';
-plugin/helper/lib/skills/approvals.pm:3624	S1	summary_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text // '') {
-plugin/helper/lib/skills/approvals.pm:3644	S2	summary_lines	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		$pre = substr($l, $end, $-[0] - $end) if !$end;
-plugin/helper/lib/skills/approvals.pm:3646	S2	summary_lines	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$end = $+[0];
-plugin/helper/lib/skills/approvals.pm:3817	S1	protected_line	1	subst	gr	-	-	-	-	-	/r	linear	-	s/[^\x21-\x7e]+/?/gr		for my $b (map { s/[^\x21-\x7e]+/?/gr } @b) { last if length($t) + length($b) > 200; $t .= ($n++ ? ', ' : '') . $b }
+plugin/helper/lib/skills/approvals.pm:2675	S1	_fields	1	split	-	-	-	-	-	-	-	linear	-	/ ?\x{b7} ?/		my @f = split / ?\x{b7} ?/, $t;
+plugin/helper/lib/skills/approvals.pm:2687	S1	_fields	1	subst	-	-	-	-	\b	-	-	linear	-	s/(?:\A|[ ,\x{2014}]+)(?:once[ ,\x{2014}]+)?not yet used\b/ \x{2014} /		s/(?:\A|[ ,\x{2014}]+)(?:once[ ,\x{2014}]+)?not yet used\b/ \x{2014} /;
+plugin/helper/lib/skills/approvals.pm:2688	S1	_fields	1	subst	-	-	-	-	-	-	-	linear	-	s/(?:\A|[ ,\x{2014}]+)used(?: [0-9]{4}-[0-9]{2}-[0-9]{2}.*)?\z//		s/(?:\A|[ ,\x{2014}]+)used(?: [0-9]{4}-[0-9]{2}-[0-9]{2}.*)?\z// if $e->{used};
+plugin/helper/lib/skills/approvals.pm:2690	S1	_fields	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A[\s\x{2014},:;.]+//		s/\A[\s\x{2014},:;.]+//;
+plugin/helper/lib/skills/approvals.pm:2694	S1	_fields	1	match	-	-	-	-	\w	-	-	linear	-	/\w|~~/		return { asked => \@asked, action => $act, targets => $tgt, more => [ grep { /\w|~~/ } @more ] };
+plugin/helper/lib/skills/approvals.pm:2742	S1	_parts	1	split	-	-	\s	-	-	-	-	linear	-	/\s*[;()]\s*|,\s+|\s+\x{2014}\s+|\.\s+|:\s+/		my @o = split /\s*[;()]\s*|,\s+|\s+\x{2014}\s+|\.\s+|:\s+/, $t;
+plugin/helper/lib/skills/approvals.pm:2743	S1	_parts	1	subst	g	-	-	-	-	-	-	linear	-	s/\x{1}([0-9]+)\x{2}/$p[$1]/g		s/\x{1}([0-9]+)\x{2}/$p[$1]/g for @o;
+plugin/helper/lib/skills/approvals.pm:2744	S1	_parts	2	match ; subst	- ; gr	- ; -	- ; \s	- ; -	\w ; -	- ; -	- ; /r	linear ; linear	- ; -	/\w|~~/ ; s/\A[\s.,:\x{2014}]+|[\s.,:]+\z//gr		return grep { /\w|~~/ } map { s/\A[\s.,:\x{2014}]+|[\s.,:]+\z//gr } @o;
+plugin/helper/lib/skills/approvals.pm:2753	S2	_plain	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($m, $and, $pre) = ($&, $1, substr($t, 0, $-[0]));
+plugin/helper/lib/skills/approvals.pm:2866	S1	_risky	1	split	-	-	-	-	-	-	-	linear	-	/[,;:()]| (?:and|but|so|then|und|і|та|и) | [\x{2013}\x{2014}-] /		for my $c (split /[,;:()]| (?:and|but|so|then|und|і|та|и) | [\x{2013}\x{2014}-] /, $x) {
+plugin/helper/lib/skills/approvals.pm:2891	S1	_unquoted	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, transcript::_chars($text);
+plugin/helper/lib/skills/approvals.pm:3094	S1	_around	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, transcript::_chars($msg);
+plugin/helper/lib/skills/approvals.pm:3202	S1	restore_standing	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '', -1;
+plugin/helper/lib/skills/approvals.pm:3239	S1	checked_ids	2	match ; split	- ; -	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\AU-[0-9]+\z/ ; /\s*,\s*/		return { map { $_ => 1 } grep { /\AU-[0-9]+\z/ } split /\s*,\s*/, $v };
+plugin/helper/lib/skills/approvals.pm:3299	S1	_section_entries	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $body // '';
+plugin/helper/lib/skills/approvals.pm:3365	S1	origins_of	1	match	-	-	-	-	-	-	-	linear	-	/\AU-[0-9]+\z/		return { map { $_ => _origin_word($r->{origins}{$_}) } grep { /\AU-[0-9]+\z/ } keys %{ $r->{origins} } };
+plugin/helper/lib/skills/approvals.pm:3555	S1	handoff_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $d->{body} // '';
+plugin/helper/lib/skills/approvals.pm:3629	S1	summary_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text // '') {
+plugin/helper/lib/skills/approvals.pm:3649	S2	summary_lines	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		$pre = substr($l, $end, $-[0] - $end) if !$end;
+plugin/helper/lib/skills/approvals.pm:3651	S2	summary_lines	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$end = $+[0];
+plugin/helper/lib/skills/approvals.pm:3822	S1	protected_line	1	subst	gr	-	-	-	-	-	/r	linear	-	s/[^\x21-\x7e]+/?/gr		for my $b (map { s/[^\x21-\x7e]+/?/gr } @b) { last if length($t) + length($b) > 200; $t .= ($n++ ? ', ' : '') . $b }
 plugin/helper/lib/skills/begin.pm:298	S1	run	1	match	-	-	-	-	-	-	-	linear	-	/\A_/		settings => { map { $_ => $ctx->{settings}{$_} } grep { !/\A_/ } keys %{ $ctx->{settings} } },
 plugin/helper/lib/skills/begin.pm:523	S1	_tmp_candidates	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (reverse split /\n/, $t) {
 plugin/helper/lib/skills/cli.pm:27	S1	opts	1	subst	r	-	\s	-	-	-	/r	linear	-	s/\s+\z//r		die usage(join(' ', map { s/\s+\z//r } @err) || 'bad option') unless $ok;

@@ -2534,9 +2534,12 @@ my $TOLD = qr/\A(?:(?:the|this|that|yes|question|approval|it|i|we|user|you) )*(?
 my $OWED = qr/$B(?:(?:re-?)?ask|needs? (?:re-?)?asking|(?:must|to|should|shall|will|can|may) be (?:re-?)?(?:asked|requested|given|answered|confirmed)|(?:not|never|nobody|no one) (?:(?:yet|been|has|was) )*(?:asked|requested|given|answered|confirmed)|no (?:answer|reply)|(?:asked|answered|given|said|says) no)$E/i;
 # An id in the text: known are only references to the order, the question or the rule it stands for ("per U-1", "step 3 of U-1",
 # "after U-2 is done"). In any other text the item says something of the approval ("U-4 forbids it", "ended by U-7"): it asks.
-my $REFERS = qr/$B(?:(?:(?:as|only) )?(?:per|under|of|in|from|(?<!except )for|to|see|with|following|after|once|when)|(?:set|given|planned|ordered|listed|covered) by) (?:(?:the|its) )?[UA]-[0-9]+(?:['\x{2019}]s)?(?=\s*\z|[\s,]+(?:question|order|list|plan|rule|sequence|steps?|line|(?:is|was|has) (?:done|finished|met|through|over|complete)|after|once|when|as|at|in|from|for|before|and|but|so)$E)/i;
+my $GIVEN = qr/(?:set|given|planned|ordered|listed|covered)/i;
+my $REFERS = qr/$B(?:(?:(?:as|only) )?(?:per|under|of|in|from|(?<!except )for|to|see|with|following|after|once|when)|$GIVEN by) (?:(?:the|its) )?[UA]-[0-9]+(?:['\x{2019}]s)?(?=\s*\z|[\s,]+(?:question|order|list|plan|rule|sequence|steps?|line|(?:is|was|has) (?:done|finished|met|through|over|complete)|after|once|when|as|at|in|from|for|before|and|but|so)$E)/i;
 # "once CI is green, else ask": what to do when the condition fails is a part of it.
 my $ELSE = qr/(?:[,;.]\s+|\s+\x{2014}\s+|\s+\(|\s+)(?:(?:or )?else|otherwise|if not|if (?:it|that) is not|if (?:it|that)['\x{2019}]s not),? (?:please )?(?:re-?)?ask(?: (?:me|you|the user|the owner|first|again))*\)?/i;
+# "set by the user", "the user approved at 14:05": a verb, and by whom, where or when.
+my $REPORT = qr/\A(?:(?:the|this|that|yes|question|approval|it|i|we|user|you) )*(?:(?:was|were|is|had|has|been) )*(\w+)(?= *\z| (?:by|in|at|on|yes)$E)/i;
 # A pointer to another entry says nothing of the approval. It is one only as a whole clause: what goes on behind a comma, a dash or a
 # colon ("see also U-3, which ended this") speaks of the approval, so the id stays and asks.
 my $POINTER = qr/\(\s*(?:\(\s*)?[UA]-[0-9]+\s*(?:\)\s*)?\)|(?:\A|(?<=[;,(.]))\s*(?:cf\.?|see also|same as|rule|(and)) [UA]-[0-9]+(?=\s*(?:[;)]|\.\s|\.?\s*\z))/i;
@@ -2742,13 +2745,15 @@ sub _parts {
 }
 
 # _plain(text of a whole field, conditions, names of the act) -> the text without its pointers. An id in brackets is a pointer only
-# behind the act, its target or a condition: behind another word ("replaced (U-7)") it tells of that word.
+# behind the act, its target, a condition or a report of the question or the yes ("set by the user (U-4)", "confirmed (U-4)"):
+# behind another word ("replaced (U-7)") it tells of that word.
 sub _plain {
     my ($t, $conds, $names) = @_;
     $t =~ s{$POINTER}{
         my ($m, $and, $pre) = ($&, $1, substr($t, 0, $-[0]));
         my $c = $pre =~ s/.*(?:[;,()]|\.\s|:\s)//sr =~ s/\A\s+|\s+\z//gr;
-        my $own = $m !~ /\A\(/ || $c !~ /\w/ || $c =~ /\A(?:(?:to|on|the|remote|branch) )*(?:$names)\z/i || (_part($c, $conds, $names) // 1) != 1;
+        my $k = _part($c, $conds, $names);
+        my $own = $m !~ /\A\(/ || $c !~ /\w/ || $c =~ /\A(?:(?:to|on|the|remote|branch) )*(?:$names)\z/i || ($k // 1) != 1 || defined $k && $c =~ $REPORT && ("$1" =~ $TOLD || $1 =~ /\A$GIVEN\z/ || $1 =~ /\A(?=$NEEDS)\w+ed\z/i);
         # "after U-2, and U-5": the condition goes on.
         !$own || $and && $pre =~ m{$IFS|\b[UA]-[0-9]} ? $m : ';';
     }ge;
