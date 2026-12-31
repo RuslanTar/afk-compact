@@ -452,6 +452,27 @@ rc::cc_version (rc::note_dispatch, hooks too).
   stashes, `close_gone`, the daily prune of records, heal-check's owner and `inventory`). Not run on
   Windows yet.
 
+**The approvals, `publish` and heal-check.** Accepted differences; where one side asks more often, it is this
+one, but for heal-check's:
+
+- An approval whose check wanted an answer git did not give (over its 2 seconds, killed) is unchecked in
+  `publish`, stays context only in a plugin's turn, and is listed as `unchecked, re-ask` by
+  `measure <handoff>`; the others are not touched. Perl reads such an answer as "nothing there". Words that
+  stand in no message fail all the same, a gate that is seen without git stays a gate, and a used approval is
+  not offered again.
+- `publish` puts no standing approval back while the calls the session was refused could not all be read.
+- The refused calls of a session's agents count when its main transcript cannot be read. Perl looks no
+  further there, and may list an approval as checked that was refused.
+- A stage whose `settings` are no object ends `publish`, `evidence` and `stamp` with Perl's text, but without
+  its ` at <file> line N.`.
+- `publish` asks git for the branch once before the first file is written, so that a ticket pattern only Perl
+  takes hands the call over in time.
+- A recipe file named `.md`, or with a newline in its name: Perl warns of an undefined item and leaves it
+  empty in MANIFEST.tsv; here the item is the name without its ending, and there is no warning.
+- heal-check: a recorded command with half of a surrogate pair holds U+FFFD in the job's record on both
+  sides. This helper reads it from the transcript as U+FFFD too, so V1 passes; Perl keeps the half there, V1
+  fails, and the job is not started again.
+
 **The settings and housekeeping commands** (`settings`, `restart`, `auto`, `queue check`, `migrate`,
 `handoff`). Accepted differences:
 
