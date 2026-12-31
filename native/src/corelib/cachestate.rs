@@ -74,7 +74,7 @@ pub(super) fn number(v: Option<&Val>) -> Option<Num> {
 }
 
 /// `0 + $v` when `"$v"` is `-?[0-9]+(\.[0-9]+)?`, with `exp` also with an exponent.
-pub(super) fn decimal(v: &Val, exp: bool) -> Option<Num> {
+pub(crate) fn decimal(v: &Val, exp: bool) -> Option<Num> {
     let text = util::plain(v)?;
     let t = std::str::from_utf8(&text.b).ok()?;
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
@@ -98,7 +98,7 @@ pub(super) fn decimal(v: &Val, exp: bool) -> Option<Num> {
     })
 }
 
-pub(super) fn float(n: Num) -> f64 {
+pub(crate) fn float(n: Num) -> f64 {
     match n {
         Num::Iv(i) => i as f64,
         Num::Uv(u) => u as f64,

@@ -42,6 +42,8 @@ pub enum Step {
     More(String, Vec<u8>),
     Dir(String, u32),
     Link(String, String),
+    /// A second name (a hard link) of a file.
+    Hard(String, String),
     /// A file's times set this many seconds back.
     Old(String, u64),
 }
@@ -77,6 +79,9 @@ pub type Scenario = (String, Vec<Step>);
 
 pub struct World {
     dir: PathBuf,
+    /// A call the native helper hands to Perl is made again with the hand-over allowed, and counted;
+    /// else it is a difference (it is refused, exit 3).
+    pub to_perl: Option<AtomicUsize>,
 }
 
 impl Drop for World {
@@ -133,6 +138,7 @@ impl World {
         let dir = super::fresh_dir(&format!("twin-{tag}"));
         let w = World {
             dir: std::fs::canonicalize(&dir).unwrap(),
+            to_perl: None,
         };
         copy(&repo().join("plugin"), &w.stage());
         for mark in [".store-test-stage", ".test-consent-home"] {
@@ -163,6 +169,17 @@ impl World {
     }
 
     fn answer(&self, who: Who, d: &Path, step: &Step) -> Option<Answer> {
+        let a = self.answer_with(who, d, step, false)?;
+        match &self.to_perl {
+            Some(n) if who == Who::Native && a.1.starts_with(b"REFUSED: ") => {
+                n.fetch_add(1, Ordering::Relaxed);
+                self.answer_with(who, d, step, true)
+            }
+            _ => Some(a),
+        }
+    }
+
+    fn answer_with(&self, who: Who, d: &Path, step: &Step, over: bool) -> Option<Answer> {
         let own = d.to_str().unwrap();
         let word = |b: &[u8]| match std::str::from_utf8(b) {
             Ok(s) => OsString::from(s.replace("$D", own)),
@@ -201,6 +218,10 @@ impl World {
                 std::os::unix::fs::symlink(to.replace("$D", own), p).unwrap();
                 return None;
             }
+            Step::Hard(p, to) => {
+                std::fs::hard_link(d.join(to), d.join(p)).unwrap();
+                return None;
+            }
             Step::Old(p, s) => {
                 let t = std::time::SystemTime::now() - std::time::Duration::from_secs(*s);
                 let f = std::fs::File::open(d.join(p)).unwrap();
@@ -231,7 +252,7 @@ impl World {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         // with it a hand-over to Perl is refused, so it shows as a difference
-        if who == Who::Native {
+        if who == Who::Native && !over {
             c.env("STORE_HELPER", "perl");
         }
         // a locale this host has not: no lines about it
@@ -252,8 +273,8 @@ impl World {
             child.wait_with_output().unwrap()
         });
         let err = match who {
-            Who::Perl => self.own_lines(&o.stderr),
-            Who::Native => o.stderr,
+            Who::Native if !over => o.stderr,
+            _ => self.own_lines(&o.stderr),
         };
         Some((o.status.code().unwrap_or(-1), o.stdout, err))
     }

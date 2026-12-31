@@ -395,7 +395,7 @@ pub fn secret_extra(v: &Val) -> Extra {
 }
 
 /// `s/\\x3b/;/gi`: the way a glob writes a literal `;`.
-fn semicolons(b: &[u8]) -> Vec<u8> {
+pub(super) fn semicolons(b: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
@@ -565,7 +565,7 @@ pub fn protected(v: &Val) -> Protected {
 }
 
 /// settings::_branch_glob_ok.
-fn branch_glob_ok(g: &PStr) -> bool {
+pub(super) fn branch_glob_ok(g: &PStr) -> bool {
     let b = &g.b[..];
     let has = |lit: &[u8]| b.windows(lit.len()).any(|w| w == lit);
     let bad = |c: &u8| {

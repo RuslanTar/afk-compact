@@ -4,15 +4,14 @@
 
 mod common;
 
-#[path = "common/twin.rs"]
-mod twin;
-
 use common::fresh_dir;
+use common::steps::{
+    self, NOW_S, Rng, SID, Scenario, Step, World, call, call_env, call_in, differs, file,
+};
 use std::collections::BTreeSet;
 use std::io::Write;
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, Stdio};
-use twin::{NOW_S, Rng, SID, Scenario, Step, World, call, call_env, call_in, differs, file};
 
 fn state_path(w: &World) -> String {
     format!("home/.local/state/{}/cache/{SID}.v1.json", w.brand())
@@ -437,10 +436,10 @@ fn the_shared_usage_record() {
     };
     let mut all: Vec<Scenario> = Vec::new();
     for (i, x) in inputs.iter().enumerate() {
-        all.push((format!("one {i}"), vec![one(x, twin::NOW)]));
+        all.push((format!("one {i}"), vec![one(x, steps::NOW)]));
         for y in &inputs[..4] {
             let steps = vec![
-                one(x, twin::NOW),
+                one(x, steps::NOW),
                 one(y, "2026-10-21T14:05:40+03:00"),
                 one(y, "2026-10-21T14:07:12+03:00"),
                 one(x, "2026-10-21T17:07:12+03:00"),
@@ -458,11 +457,11 @@ fn the_shared_usage_record() {
         "a work tree".into(),
         vec![
             Step::Dir("home/.git".into(), 0o700),
-            one(&inputs[0], twin::NOW),
+            one(&inputs[0], steps::NOW),
         ],
     ));
     let ran = w.same(&all);
-    let record = twin::left_file(&ran[0].last().unwrap().1, "/usage.v1.json");
+    let record = steps::left_file(&ran[0].last().unwrap().1, "/usage.v1.json");
     assert!(String::from_utf8_lossy(record).contains("statusline"));
 }
 
@@ -522,7 +521,7 @@ fn a_reader_that_is_gone() {
             .env("HOME", &d)
             .env("STORE_PLUGIN_ROOT", w.stage())
             .env("STORE_TEST_MODE", "1")
-            .env("STORE_TEST_NOW", twin::NOW)
+            .env("STORE_TEST_NOW", steps::NOW)
             .stdin(Stdio::piped())
             .stdout(writer)
             .stderr(Stdio::piped());

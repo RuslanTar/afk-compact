@@ -398,7 +398,7 @@ pub fn options_source(ctx: &Ctx) -> Options {
 }
 
 /// The part of a pluginConfigs key before its first `@` is the plugin's name.
-fn of_plugin(key: &PStr, brand: &PStr) -> bool {
+pub(super) fn of_plugin(key: &PStr, brand: &PStr) -> bool {
     let end = key.b.iter().position(|&c| c == b'@').unwrap_or(key.b.len());
     let name = PStr {
         b: key.b[..end].to_vec(),

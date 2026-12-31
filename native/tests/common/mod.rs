@@ -3,6 +3,9 @@
 #![cfg(unix)]
 #![allow(dead_code)] // each test file uses its part
 
+/// Calls and files of a scenario through both helpers (cmd_auto.rs, cmd_cache.rs, cmd_settings.rs).
+pub mod steps;
+
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};

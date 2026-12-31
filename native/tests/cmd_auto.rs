@@ -4,11 +4,10 @@
 
 mod common;
 
-#[path = "common/twin.rs"]
-mod twin;
-
 use common::fresh_dir;
-use twin::{NOW_S, Rng, SID, Scenario, Step, Who, World, call, call_env, differs, file, left_file};
+use common::steps::{
+    self, NOW_S, Rng, SID, Scenario, Step, Who, World, call, call_env, differs, file, left_file,
+};
 
 const FILE: &str = "w/0b5e7a10-1111-4222-8333-444455556666/auto.json";
 
@@ -53,7 +52,7 @@ fn strings(line: &str) -> Vec<String> {
 
 /// The lines of a list of the recorded replies.
 fn recorded(name: &str) -> Vec<String> {
-    let f = twin::repo().join("plugin/tests/unit/_gen/helper-replies.gen.ts");
+    let f = steps::repo().join("plugin/tests/unit/_gen/helper-replies.gen.ts");
     let all = std::fs::read_to_string(f).unwrap();
     let from = all.find(&format!("export const {name}:")).unwrap();
     let lines = all[from..].lines().skip(1);
