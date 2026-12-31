@@ -562,6 +562,8 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 
 ## src/skills/store.rs
 
+## src/skills/testskills.rs
+
 ## src/skills/risk.rs
 
 ## src/skills/risk_paths.rs
@@ -623,6 +625,8 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 ## tests/cmd_handoff.rs
 
 ## tests/skills_base.rs
+
+## tests/common/stage.rs
 
 ## tests/cmd_prune.rs
 

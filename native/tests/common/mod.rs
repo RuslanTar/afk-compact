@@ -4,6 +4,7 @@
 #![allow(dead_code)] // each test file uses its part
 
 pub mod pair;
+pub mod stage;
 pub mod world;
 
 use std::path::{Path, PathBuf};
