@@ -443,13 +443,20 @@ rc::cc_version (rc::note_dispatch, hooks too).
   to two letters (U+FB05, U+FB06 for `st`) is not found. `risk` asks for such a command all the same, but
   names it a production read where Perl finds the write verb.
 - **A process whose recorded start is the same clock reading in another time zone** (whole quarters of an
-  hour, 26 hours at most apart; `proc::ident::may_be_same_start`) may still be the recorded one: its
+  hour apart, and 26 hours at most where both texts read as dates; `proc::ident::may_be_same_start`) may
+  still be the recorded one. Where a text has names in another language that do not read as a date
+  (`di. okt.`), the clock alone decides, without that limit; three-letter names (`tis okt`) read as a wrong
+  month, so such a process counts as ended after a change of zone, as in Perl. For one that may be the same: its
   session is not finished, closed or migrated, and heal-check calls its owner unverified. Perl compares
   the text, and takes it for ended when the machine's time zone changed since. A signal still needs the
   recorded text itself (`alive_verified`).
 - **On Windows a record without `"impl":"native-win"`** may hold an MSYS pid (Git Bash's Perl wrote it):
   what Windows says of that number never makes its process ended (`sessions::placed`, for the finish of
-  stashes, `close_gone`, the daily prune of records, heal-check's owner and `inventory`). Not run on
+  stashes, `close_gone`, the daily prunes of records and of load records, heal-check's owner and
+  `inventory`). This helper's own records say it: a session's live record, a load record, a job's owner.
+  Two places hold no such word, so nothing there shows a process gone on Windows: the entries of `auto`
+  (whose pid the mod passes on; a session whose process died in the middle of a turn waits for the person)
+  and the launcher's `sid` file. A pid on `wait`'s command line is taken for a Windows one. Not run on
   Windows yet.
 
 **The settings and housekeeping commands** (`settings`, `restart`, `auto`, `queue check`, `migrate`,
@@ -468,6 +475,8 @@ rc::cc_version (rc::note_dispatch, hooks too).
 - `handoff read`: the name of a file that is not there is printed as it was given; Perl prints its
   characters as Latin-1 where it can.
 - relaunch_allow with one pattern twice, stopped by the time limit: one row, of the first place.
+- `prune`: of a draft's evidence row nested deeper than 512 levels, which Perl reads, every string counts as a
+  copy that stays, and a draft with such settings counts as young.
 - `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
   gets its times before its mode.
 
@@ -688,7 +697,8 @@ Rulings the R0b modules carry (each module's header has the detail):
   `out`; tests/jsonc.rs holds their character mode to jsonc.pm). A string whose raw bytes are
   ASCII or not UTF-8 keeps jsonc.pm's reading.
   **Claude Code's settings files are read as Perl reads them, without PF-13** (`jsonc::decode_as_perl`):
-  the plugin's saved options (every reader of them and the writer, its read-back too) and the files
+  the plugin's saved options (every reader of them and the writer, its read-back too), the list of known
+  marketplaces, which says whose options those are, and the files
   read for the status line in use, for permission rules and for native idle compaction. A value there chooses a program,
   grants consent or protects, so in a file that is not UTF-8 as a whole both helpers must read one
   value (tests/cmd_settings.rs, `a_file_that_is_not_utf8_reads_as_perl_reads_it`). PF-12 holds there

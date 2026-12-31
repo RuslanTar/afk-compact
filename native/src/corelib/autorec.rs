@@ -281,6 +281,13 @@ struct Machine<'a> {
     seen: RefCell<Seen>,
 }
 
+/// Whether the process of an entry may run. On Windows an entry does not say which kind of pid it holds (the
+/// mod passes on what a helper told it, and the Perl helper may tell an MSYS pid), so it is not `placed`
+/// (corelib::sessions) and never counts as ended.
+fn may_run((pid, start): &(Vec<u8>, Vec<u8>), placed: bool) -> bool {
+    !placed || lock::alive(pid, Some(&String::from_utf8_lossy(start)))
+}
+
 impl Host for Machine<'_> {
     fn alive(&self, who: &Val) -> bool {
         let (pid, start) = (text(g(who, "pid")).b, text(g(who, "start")).b);
@@ -291,8 +298,7 @@ impl Host for Machine<'_> {
         if let Some(known) = self.seen.borrow().get(&key) {
             return *known;
         }
-        let start = String::from_utf8_lossy(&key.1);
-        let alive = lock::alive(&key.0, Some(&start));
+        let alive = may_run(&key, super::sessions::placed(who));
         self.seen.borrow_mut().insert(key, alive);
         alive
     }
@@ -1509,5 +1515,15 @@ mod tests {
         assert_eq!(found_in(t, b"a-1"), 1_792_580_712_345.0);
         assert_eq!(found_in(t, b"a-2"), 1.0);
         assert_eq!(found_in(t, b"a-3"), 0.0);
+    }
+
+    /// A process that is not placed (Windows) never counts as ended.
+    #[test]
+    fn an_unplaced_process_may_run() {
+        let gone = (b"999999999".to_vec(), Vec::new());
+        assert!(!may_run(&gone, true) && may_run(&gone, false));
+        let me = std::process::id().to_string().into_bytes();
+        let other = (me, b"Sat Jan 6 00:00:00 2001".to_vec());
+        assert!(!may_run(&other, true) && may_run(&other, false));
     }
 }

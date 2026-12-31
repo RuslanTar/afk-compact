@@ -6243,7 +6243,7 @@
         "anchor": "return util::write_excl(dir() . '/' . int($now) . \"_${key}_${v}_$sc->{tag}.json\", jsonc::encode_bytes($rec) . \"\\n\", 0600) ? 1 : 0;"
       },
       "write": "excl",
-      "form": "JSON object {v, plugin_version, plugin_root, scope, host, machine, session_id, source, ts}: one process start of a plugin copy, named <epoch>_<pid>-<start>_<version>_<scope tag> (plugver.pm note; the daily prune drops old ones)",
+      "form": "JSON object {v, plugin_version, plugin_root, scope, host, machine, session_id, source, ts}: one process start of a plugin copy, named <epoch>_<pid>-<start>_<version>_<scope tag> (plugver.pm note; the daily prune drops old ones); impl (`native-win`, after v) only from the native helper on Windows: the pid in the name is a Windows one, by which alone it takes the process for ended there",
       "order": "listed",
       "writers": ["hook SessionStart"],
       "removers": ["hook SessionStart"],
@@ -6266,6 +6266,12 @@
       "keys": {
         "list": [
           {"key": "v", "types": ["int"]},
+          {
+            "key": "impl",
+            "types": ["string"],
+            "optional": true,
+            "native": {"src": "native/src/corelib/load_records.rs:327", "anchor": "rec.push((\"impl\", jsonc::s(crate::lock::NATIVE_WIN)));"}
+          },
           {"key": "plugin_version", "types": ["string"]},
           {"key": "plugin_root", "types": ["string"]},
           {"key": "scope", "types": ["string"]},
