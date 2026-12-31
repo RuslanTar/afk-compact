@@ -1571,7 +1571,7 @@ SH_ALLOWED = (
     ((SH_STASH_LOOP, 'eval "store_set=\\${$store_v+set}"', 'if [ "$store_set" = set ]; then'),
      ('eval "STORE_RECORD_KEEP_$store_v=\\$$store_v; export STORE_RECORD_KEEP_$store_v; unset $store_v"',)),
     ((), ("while read -r store_t store_k store_a1 store_a2 store_a3 store_rest; do",)),
-    ((), ('{ read -r store_k1 store_k2 store_rest store_k4 && read -r store_k5; } <"$store_rf" || return 0',)),
+    ((), ('{ { read -r store_l1 && read -r store_l2 && ! read -r store_l3; } <"$store_rf"; } 2>/dev/null || return 0',)),
     ((), ('"$perl" "$root/helper/main.pl" "$@"',)),
     ((), ("\"$perl\" -e 'END { $? = 0 } my $main = shift @ARGV; $main::STORE_LAUNCHER = shift @ARGV; "
           "$main::STORE_LAUNCHER_PARENT = shift @ARGV; do $main;' \\",
@@ -1611,11 +1611,11 @@ SH_COMMANDS = {
     ":": "free", "break": "free", "continue": "free", "exit": "free", "return": "free", "shift": "free",
     "echo": "free", "exec": "free", "kill": "free", "sleep": "free", "umask": "free", "cat": "free", "mkdir": "free",
     "cd": "free", "pwd": "free", "readlink": "free", "ls": "free", "tr": "free", "head": "free", "sed": "free",
-    "date": "free", "uname": "free", "wc": "free", "touch": "free", "mv": "free", "rm": "free",
+    "date": "free", "uname": "free", "wc": "free",
 }
 # set's words before `--` (the launcher's options; +x: its first command turns off an xtrace bash
 # took from SHELLOPTS, whose PS4 can assign)
-SH_SET_WORDS = ("-f", "+f", "-C", "+C", "+x")
+SH_SET_WORDS = ("-f", "+f", "-C", "+C", "+x", "+e", "+u")
 # test(1)'s operators a word the shell builds may stand beside (sh_constructs, the test rule): bash's
 # test takes a word in an operator's place for that operator, and `-v` evaluates the array subscript
 # of the name after it (`test -v 'a[x=1]'` assigns). Not -a, -o, `!` and the parentheses: a word after

@@ -421,11 +421,11 @@
       "process": "helper",
       "src": "plugin/helper/lib/rc.pm:161",
       "anchor": "\"$R{watch}/$sid.classic.jsonl\"",
-      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:279). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
+      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:284). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
       "also": [
-        {"src": "src/launcher.tmpl:273", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
+        {"src": "src/launcher.tmpl:278", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
         {
-          "src": "src/launcher.tmpl:279",
+          "src": "src/launcher.tmpl:284",
           "anchor": "\"pid\":%s,\"plugin_version\":\"%s\",\"cc_version\":null,\"turn_seq\":null,\"event\":\"%s\"}"
         }
       ],
@@ -6649,13 +6649,13 @@
       "kind": "dir",
       "mode": null,
       "write": "foreign",
-      "form": "the launcher's folder for what it knows about native helper files (0700: its umask is 077)",
+      "form": "the launcher's folder for what it knows about native helper files (0700)",
       "writers": [],
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/launcher.tmpl:469",
-      "anchor": "mkdir -p \"$store_rd\""
+      "src": "src/native-probe.pl:128",
+      "anchor": "mkdir $d, 0700;"
     },
     {
       "id": "state.native.file",
@@ -6664,19 +6664,19 @@
       "kind": "file",
       "mode": null,
       "write": "foreign",
-      "form": "two lines, `store-native/1 <ok|bad> <exit code|timeout> <size>` and the native file's path; its modification time is that file's (0600)",
+      "form": "two lines, `store-native/1 ok 64 <size>` or `store-native/1 bad <exit code|timeout> <size>`, and the native file's path; its modification time is that file's (0600)",
       "writers": [],
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/launcher.tmpl:471",
-      "anchor": "mv -f \"$store_rf.$$\" \"$store_rf\"",
-      "note": "<name> is the plugin root's own folder name (a version, for an installed copy), or `plugin` for one with other characters than A-Z a-z 0-9 . _ + -. Written after a probe of the native file, read by every routed call (tests/launcher/SPEC.md SEL-7); no command removes it"
+      "src": "src/native-probe.pl:97",
+      "anchor": "rename $tmp, $rec;",
+      "note": "<name> is the plugin root's path, each run of characters other than A-Z a-z 0-9 . _ + - a _, one _ more, its last 200. Written by scripts/native-probe.pl for the launcher, after a probe of the native file or a hook that ended badly; read by every routed call (tests/launcher/SPEC.md SEL-7); no command removes it"
     },
     {
       "id": "state.native.tmp",
       "root": "state_base",
-      "path": "native/<name>.<pid>",
+      "path": "native/<name>.<pid>.<4 hex>",
       "kind": "file",
       "mode": null,
       "write": "foreign",
@@ -6685,8 +6685,8 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/launcher.tmpl:470",
-      "anchor": "printf 'store-native/1 %s %s %s"
+      "src": "src/native-probe.pl:91",
+      "anchor": "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600"
     },
     {
       "id": "trial.moments.dir",

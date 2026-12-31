@@ -754,6 +754,7 @@ def plan(brand, test_build=False):
         out["plugin/skills/" + rel_path(rel, "src/skills")] = (render(read(rel), name), PLAIN)
 
     out["plugin/{}/{}-store".format(LAUNCHER_DIR, name)] = (launcher_text(brand, test_build), EXEC)
+    out["plugin/{}/native-probe.pl".format(LAUNCHER_DIR)] = (read("src/native-probe.pl"), PLAIN)
     manifest = native_manifest()
     check_windows_rows(manifest, routing()[1])
     if manifest is not None:
@@ -887,6 +888,17 @@ def hook_watchdog(brand):
     return "\n".join(lines)
 
 
+def probed_watchdog(brand):
+    """The watchdog of a SessionStart hook that came after a probe of the native file: the probe's
+    limit ($LIMIT_S in src/native-probe.pl) less than the event's own, so both end under its timeout."""
+    m = re.search(r"^our \$LIMIT_S = ([0-9]+);", read("src/native-probe.pl"), re.M)
+    t = re.search(r"^ *SessionStart\) store_wd=([0-9.]+) ;;$", hook_watchdog(brand), re.M)
+    left = round(float(t.group(1)) - int(m.group(1)), 1) if m and t else 0
+    if left < 1:
+        die("src/native-probe.pl: $LIMIT_S leaves hook SessionStart less than 1 s of its timeout")
+    return "{:g}".format(left)
+
+
 def test_blocks(text, keep, src):
     """The text with its test-build blocks (TEST_BEGIN ... TEST_END lines) kept without their
     marker lines (a test build), or left out with them (every other build)."""
@@ -913,7 +925,8 @@ def launcher_text(brand, test_build=False):
     subs, wr = routing()
     text = test_blocks(render(read("src/launcher.tmpl"), name), test_build, "src/launcher.tmpl")
     fills = [("{{native_subs}}", subs), ("{{windows_routed}}", str(wr)),
-             ("{{native_manifest}}", NATIVE_MANIFEST), ("{{hook_watchdog}}", hook_watchdog(brand))]
+             ("{{native_manifest}}", NATIVE_MANIFEST), ("{{hook_watchdog}}", hook_watchdog(brand)),
+             ("{{probed_watchdog}}", probed_watchdog(brand))]
     if test_build:
         rec = render(read(RECORDER_SRC), name).rstrip("\n")
         if any(line.strip() in (RECORDER_END, TEST_BEGIN, TEST_END) for line in rec.split("\n")):
