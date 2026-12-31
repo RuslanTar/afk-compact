@@ -28,6 +28,8 @@ use crate::args;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs::Died;
 use crate::timefmt::clock_ms;
+use crate::watch::hook::Compaction;
+use crate::watch::{self, spec};
 use std::ffi::OsString;
 use std::io::Read;
 use std::sync::OnceLock;
@@ -94,6 +96,8 @@ struct Event {
     keyset: bool,
     /// None: not ported yet.
     run: Option<Handler>,
+    /// The watcher's part of it (watch/hook.rs), after core's.
+    watch: Option<Compaction>,
 }
 
 const fn event(name: &'static str, sub: &'static str, keyset: bool, run: Option<Handler>) -> Event {
@@ -102,6 +106,11 @@ const fn event(name: &'static str, sub: &'static str, keyset: bool, run: Option<
         sub,
         keyset,
         run,
+        watch: match name.as_bytes() {
+            b"PreCompact" => Some(Compaction::Pre),
+            b"PostCompact" => Some(Compaction::Post),
+            _ => None,
+        },
     }
 }
 
@@ -195,9 +204,15 @@ fn open(ev: &Event, kind: Kind, t0: i64) -> Result<RunCtx, &'static str> {
     if pages && reads_pages {
         return Err("rulings_pages");
     }
-    // the watcher's own rows of these events are not native yet
-    if matches!(ev.name, "PreCompact" | "PostCompact") && !small::watcher_off(&rc) {
-        return Err("event");
+    // the watcher matches more of the spec's patterns than core does
+    let watched = ev.watch.is_some() && !small::watcher_off(&rc);
+    if watched
+        && rc
+            .spec
+            .as_ref()
+            .is_ok_and(|s| !spec::left_to_perl(s.doc()).is_empty())
+    {
+        return Err("");
     }
     if ev.name == "PermissionDenied" && small::has_deny_patterns(&rc) {
         return Err("");
@@ -276,6 +291,12 @@ fn answer(ev: &'static Event, kind: Kind, mut rc: RunCtx, start: i64, t0: i64) {
         error_row(&mut c.rc, &stage, watchcall::error_class(&e.0));
         Done::default()
     });
+    if let Some(w) = ev
+        .watch
+        .filter(|_| !util::is(&c.rc.settings.text("watcher"), "off"))
+    {
+        watch::hook::compaction(&mut c.rc, w, c.payload, done.given);
+    }
     if let Some(out) = done.out {
         crate::exit::out(&out.b);
     }

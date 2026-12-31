@@ -498,6 +498,7 @@ macro	src/corelib/gsd/state.rs	prose	one pattern per STATE.md field
 ## src/corelib/cache_bar.rs
 
 ## src/corelib/settings_view.rs
+macro	src/corelib/settings_view.rs	line	texts joined as Perl's `.` joins them (util::cat)
 
 ## src/corelib/settings_edit.rs
 
@@ -608,6 +609,8 @@ macro	src/corelib/gsd/state.rs	prose	one pattern per STATE.md field
 ## src/watchexport/report_stats.rs
 
 ## src/watchexport/audit.rs
+
+## tests/common/steps.rs (cmd_auto.rs, cmd_cache.rs, cmd_settings.rs)
 
 ## tests/cmd_auto.rs
 

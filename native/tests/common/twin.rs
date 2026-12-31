@@ -73,6 +73,67 @@ impl Case {
 
 pub struct World {
     pub dir: PathBuf,
+    /// The nonces a call draws are written `drawn-01`, `drawn-02`, ... in the order of the classic stream's
+    /// rows, and a record's hash of the text that was printed as `the text` when it is that.
+    pub drawn: bool,
+}
+
+fn sha8(b: &[u8]) -> String {
+    let mut c = Command::new("/usr/bin/shasum")
+        .args(["-a", "256"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    c.stdin.take().unwrap().write_all(b).unwrap();
+    let o = c.wait_with_output().unwrap();
+    String::from_utf8(o.stdout).unwrap()[..8].to_string()
+}
+
+/// `run` with its drawn nonces named; `given`: every byte the case gave.
+fn name_drawn(run: &mut Ran, given: &[u8]) {
+    const KEY: &[u8] = b"\"nonce\":\"";
+    let mut names: Vec<(Vec<u8>, String)> = Vec::new();
+    let mut texts: Vec<String> = Vec::new();
+    for (answer, left) in run {
+        for (_, _, data) in left
+            .iter()
+            .filter(|f| f.0.to_str().unwrap().ends_with(".classic.jsonl"))
+        {
+            let data = data.as_deref().unwrap_or(b"");
+            for i in 0..data.len() {
+                let Some(n) = data[i..].strip_prefix(KEY).and_then(|r| r.get(..8)) else {
+                    continue;
+                };
+                let hex = n.iter().all(|c| c.is_ascii_hexdigit());
+                if hex && !names.iter().any(|(k, _)| k == n) && !given.windows(8).any(|w| w == n) {
+                    names.push((n.to_vec(), format!("drawn-{:02}", names.len() + 1)));
+                }
+            }
+        }
+        if !answer.1.is_empty() {
+            texts.push(format!("\"instructions_sha8\":\"{}\"", sha8(&answer.1)));
+        }
+        for own in &texts {
+            for f in left.iter_mut().filter_map(|f| f.2.as_mut()) {
+                *f = replace(f, own.as_bytes(), b"\"instructions_sha8\":\"the text\"");
+            }
+        }
+        for (n, name) in &names {
+            answer.1 = replace(&answer.1, n, name.as_bytes());
+            for (p, _, data) in left.iter_mut() {
+                *p = p
+                    .to_str()
+                    .unwrap()
+                    .replace(std::str::from_utf8(n).unwrap(), name)
+                    .into();
+                if let Some(d) = data {
+                    *d = replace(d, n, name.as_bytes());
+                }
+            }
+        }
+        left.sort_by(|a, b| a.0.cmp(&b.0));
+    }
 }
 
 impl Drop for World {
@@ -140,6 +201,7 @@ impl World {
         let dir = crate::common::fresh_dir(tag);
         let w = World {
             dir: std::fs::canonicalize(&dir).unwrap(),
+            drawn: false,
         };
         copy(&repo().join("plugin"), &w.stage());
         for mark in [".store-test-stage", ".test-consent-home"] {
@@ -232,7 +294,16 @@ impl World {
     pub fn run(&self, who: Who, c: &Case) -> Ran {
         self.start(c);
         let one = |s: &Step| (self.call(who, s), self.files());
-        c.steps.iter().map(one).collect()
+        let mut ran: Ran = c.steps.iter().map(one).collect();
+        if self.drawn {
+            let mut given: Vec<u8> = Vec::new();
+            for (p, data) in &c.files {
+                given.extend(p.bytes().chain(data.iter().flatten().copied()));
+            }
+            c.steps.iter().for_each(|s| given.extend(&s.stdin));
+            name_drawn(&mut ran, &given);
+        }
+        ran
     }
 
     /// Every case must be the same on both sides; what Perl does in each.

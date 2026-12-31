@@ -78,6 +78,11 @@ impl Spec {
     }
 
     /// spec::has.
+    /// The whole document.
+    pub fn doc(&self) -> &Val {
+        &self.doc
+    }
+
     pub fn has(&self, key: &str) -> bool {
         self.doc.get(key).is_some()
     }
