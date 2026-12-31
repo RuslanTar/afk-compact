@@ -123,12 +123,21 @@ fn withheld(rule: &str) -> Class {
 
 impl RunCtx {
     /// secrets::denied_name: the name of the path, or of its real target, is on the spec's deny list or
-    /// the user's. An error (a spec that cannot be read) is no permission.
+    /// the user's. A spec that cannot be read names none, as in Perl: then the scan has no rules and
+    /// lets nothing through. An error is no permission.
     pub fn denied_name(&mut self, path: &PStr) -> Result<bool, String> {
-        let rules = self.shipped()?;
+        let rules = match (self.shipped(), &self.spec) {
+            (Ok(rules), _) => Some(rules),
+            (Err(_), Ok(spec)) => Some(std::sync::Arc::new(spec.deny_names()?)),
+            (Err(_), Err(_)) => None,
+        };
         // a user's name withholds whatever the shipped exceptions say
         let own = |b: &PStr| self.extra.names.iter().any(|(_, rx)| hit(rx, b));
-        let denied = |p: &PStr| own(&base(p)) || secrets::denied_base(&rules, &base(p));
+        let shipped = |b: &PStr| {
+            let rules = rules.as_ref();
+            rules.is_some_and(|r| secrets::denied_base(r, b))
+        };
+        let denied = |p: &PStr| own(&base(p)) || shipped(&base(p));
         Ok(forms(path).iter().any(denied))
     }
 
