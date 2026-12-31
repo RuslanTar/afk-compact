@@ -95,7 +95,7 @@ fn carry_path(dir: &[u8]) -> Vec<u8> {
 }
 
 /// restart::_json_file: a JSON object in a file of at most `max` bytes that is not a link.
-fn json_file(path: &[u8], max: usize) -> Option<Val> {
+pub(super) fn json_file(path: &[u8], max: usize) -> Option<Val> {
     if fs::path(path).is_symlink() {
         return None;
     }

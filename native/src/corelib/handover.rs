@@ -10,6 +10,7 @@
 //! No loop: STORE_HELPER=perl never routes to this helper (src/launcher.tmpl), and a call that has
 //! it already is refused here. Without a perl the launcher answers `REFUSED: helper-runtime`, exit
 //! 3; so does this helper when it cannot start the launcher. Never an answer about the text.
+//! A `hook` that cannot start it prints nothing and exits 0.
 //!
 //! unix: exec of `/bin/sh <launcher> ...` (as main.pl runs the launcher), so signals, the process id
 //! and the streams stay the caller's business; a signal caught here is back at its default.
@@ -46,6 +47,11 @@ pub fn to_perl() -> i32 {
         start(&file, &argv, note)
     });
     started.unwrap_or_else(|| {
+        if crate::exit::hook_mode() {
+            // a hook never fails its session: nothing printed, the payload read, exit 0
+            let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+            return 0;
+        }
         crate::args::say("REFUSED: helper-runtime");
         3
     })

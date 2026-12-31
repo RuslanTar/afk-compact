@@ -5,7 +5,7 @@
 //! A write reads the file, changes it and renames a temp file over it; of two at once the last wins
 //! and the next row heals it. Nothing is written inside a git work tree or a .planning folder.
 //!
-//! Not here: `on_start`, `on_end` and the launcher shim (hooks), `stale` (prune), and the reader with
+//! Not here: `on_start`, `on_end` and the launcher shim (cache_start.rs), `stale` (prune), and the reader with
 //! its renderer (`cache`).
 
 use super::ctx::Ctx;
@@ -18,7 +18,7 @@ use std::io::Write;
 use std::sync::OnceLock;
 
 /// $MAX_BYTES: a larger state file is not read.
-const MAX_BYTES: usize = 65536;
+pub(super) const MAX_BYTES: usize = 65536;
 
 /// %ROWS: the mod rows that change the state.
 const ROWS: &[&str] = &[
@@ -49,7 +49,7 @@ pub fn sid_ok(sid: &[u8]) -> bool {
     args::valid_sid(sid) && !args::reserved_sid(sid)
 }
 
-fn file(ctx: &Ctx, sid: &[u8]) -> Option<Vec<u8>> {
+pub(super) fn file(ctx: &Ctx, sid: &[u8]) -> Option<Vec<u8>> {
     if !sid_ok(sid) {
         return None;
     }
@@ -125,7 +125,7 @@ pub(super) fn ms(v: f64) -> Num {
     jsonc::nv_add_zero(format!("{v:.3}").parse().unwrap_or(f64::NAN))
 }
 
-fn time(v: f64) -> Val {
+pub(super) fn time(v: f64) -> Val {
     Val::Num(ms(v))
 }
 
@@ -194,11 +194,11 @@ pub fn put(path: &[u8], bytes: &[u8], mode: u32) -> bool {
 
 // ------------------------------------------------------------------ a Perl hash
 
-fn get<'a>(h: &'a Val, key: &str) -> Option<&'a Val> {
+pub(super) fn get<'a>(h: &'a Val, key: &str) -> Option<&'a Val> {
     h.get(key).filter(|v| **v != Val::Null)
 }
 
-fn set(h: &mut Val, key: &str, v: Val) {
+pub(super) fn set(h: &mut Val, key: &str, v: Val) {
     if let Val::Map(kv) = h {
         match kv.iter_mut().find(|(k, _)| util::is(k, key)) {
             Some(slot) => slot.1 = v,
@@ -207,7 +207,7 @@ fn set(h: &mut Val, key: &str, v: Val) {
     }
 }
 
-fn delete(h: &mut Val, key: &str) {
+pub(super) fn delete(h: &mut Val, key: &str) {
     if let Val::Map(kv) = h {
         kv.retain(|(k, _)| !util::is(k, key));
     }
@@ -230,7 +230,7 @@ fn stamp(h: &mut Val, key: &str) -> Option<f64> {
 
 // ------------------------------------------------------------------ the state
 
-fn schema(ctx: &Ctx) -> PStr {
+pub(super) fn schema(ctx: &Ctx) -> PStr {
     util::cat(&[&ctx.brand, &PStr::ascii("-cache-state/v1")])
 }
 
@@ -247,7 +247,7 @@ pub(super) fn read_object(path: &[u8], max: usize) -> Option<Val> {
 }
 
 /// cachestate::read_state: None for a file that is missing, torn, or another schema's or session's.
-fn read_state(ctx: &Ctx, path: &[u8], sid: &[u8]) -> Option<Val> {
+pub(super) fn read_state(ctx: &Ctx, path: &[u8], sid: &[u8]) -> Option<Val> {
     let j = read_object(path, MAX_BYTES)?;
     (says(&j, "schema", &schema(ctx)) && says(&j, "sid", &PStr::bytes(sid))).then_some(j)
 }
