@@ -37,6 +37,8 @@ pub struct Fields {
     action: S,
     targets: S,
     more: Vec<S>,
+    /// The ids behind its state, "not yet used (U-4)".
+    ids: Vec<S>,
 }
 
 /// What a record adds to the act (_line_of): notes, each true for a condition or an order.
@@ -128,6 +130,8 @@ fn fields(e: &Entry, ctx: &S) -> Fields {
     let take = |q: S| { asked.borrow_mut().push(q); s(" ") };
     const INTRO: &str = r"(?^i:(?:\b(?:in|the|my|your|U-[0-9]+['\x{2019}]s|as|an?|to|this|text|question|answer(?:ing|ed|s)?|repl(?:y|ied|ying)|response|asked|quoting|for)\b[ :]*)+)";
     let intro = s(INTRO);
+    // the user's yes in a report is no question and no text answered
+    t.gsub(r#"\b(answered )["\x{201c}](yes)["\x{201d}]"#, "i", "$1$2");
     t.gsub(&re(r#" ?(?:\(|\x{2014} ?|, ?)? ?(?:{})?"([^\n]*?\?)"(?=[ )\x{b7}\x{2014},.;:]|\z)\)?"#, "", &[&intro]), "", |c: &Cap| {
         let q = c.s(1);
         if !q.0.b.contains(&b'"') || known(&q) { take(q) } else { c.s(0) }
@@ -171,8 +175,12 @@ fn fields(e: &Entry, ctx: &S) -> Fields {
         }
     }
     // the state may close any part
+    let ids = RefCell::new(Vec::new());
     for x in [&mut act, &mut tgt].into_iter().chain(&mut more) {
-        x.sub(r"(?:\A|[ ,\x{2014}]+)(?:once[ ,\x{2014}]+)?not yet used\b", "", " \u{2014} ");
+        x.sub(r"(?:\A|[ ,\x{2014}]+)(?:once[ ,\x{2014}]+)?not yet used\b(?: ($IDTAG)(?=$STOP))?", "", |c: &Cap| {
+            ids.borrow_mut().extend(c.o(1));
+            s(" \u{2014} ")
+        });
         if e.used {
             x.sub(r"(?:\A|[ ,\x{2014}]+)used(?: [0-9]{4}-[0-9]{2}-[0-9]{2}.*)?\z", "", "");
         }
@@ -180,39 +188,243 @@ fn fields(e: &Entry, ctx: &S) -> Fields {
         x.sub(r"\A[\s\x{2014},:;.]+", "", "");
     }
     for x in [&mut act, &mut tgt] {
+        // "once - CI is green", "once CI is green - docs commit": one text
+        x.sub(r"((?<![\w-])(?:$JOIN|$IFS[^;()\x{2014}]*)) \x{2014} (?=\w)", "", "$1 \u{e009} ");
         if let Some((b, at)) = x.cap(r" \x{2014} (.*)\z", "").map(|c| (c.s(1), c.start())) {
             *x = x.upto(at);
             more.push(b);
         }
     }
     more.retain(|x| x.m(r"\w|~~", ""));
-    Fields { asked: asked.into_inner(), action: act, targets: tgt, more }
+    Fields { asked: asked.into_inner(), action: act, targets: tgt, more, ids: ids.into_inner() }
 }
 
-/// approvals::_parts; `targets`: a parenthesis of a target's state stays with it.
-fn parts(t: &S, targets: bool) -> Vec<S> {
+/// approvals::_parts, and what stands between them: before the first part, before the next one and so on, and
+/// behind the last. `targets`: a parenthesis of a target's state stays with it.
+fn parts(t: &S, targets: bool) -> (Vec<S>, Vec<S>) {
     let mut t = t.clone();
     let hidden = RefCell::new(Vec::new());
+    let hide = |c: &Cap| {
+        let mut h = hidden.borrow_mut();
+        h.push(c.s(1));
+        s(&format!("\u{1}{}\u{2}", h.len() - 1))
+    };
+    t.gsub(r"($ELSE)(?=\s*(?:[,;.)]|\z))", "", hide);
     if targets {
-        t.gsub("($PAREN)", "", |c: &Cap| {
-            let mut h = hidden.borrow_mut();
-            h.push(c.s(1));
-            s(&format!("\u{1}{}\u{2}", h.len() - 1))
-        });
+        t.gsub("($PAREN)", "", hide);
     }
-    let hidden = hidden.into_inner();
+    let hidden = hidden.borrow();
     let back = |c: &Cap| {
         let n = usize::try_from(c.s(1).num()).unwrap_or(usize::MAX);
         hidden.get(n).cloned().unwrap_or_default()
     };
-    let l = t.split(r"\s*[;()]\s*|,\s+|\s+\x{2014}\s+|\.\s+|:\s+", "");
-    l.into_iter()
-        .map(|x| {
-            let x = x.with_all(r"\x{1}([0-9]+)\x{2}", "", back);
-            x.with_all(r"\A[\s.,:\x{2014}]+|[\s.,:]+\z", "", "")
+    let (mut l, mut sep, mut gap) = (Vec::new(), Vec::new(), S::default());
+    let x = t.split(
+        r"(\s*[;()\x{e008}]\s*|,\s+|\s+[\x{2014}\x{e009}]\s+|\.\s+|:\s+)",
+        "",
+    );
+    for x in x.chunks(2) {
+        let c = x[0].with_all(r"\x{1}([0-9]+)\x{2}", "", back);
+        let w = c.cap(r"\A([\s.,:\x{2014}]*)(.*?)([\s.,:]*)\z", "s");
+        match w.filter(|w| w.s(2).m(r"\w|~~", "")) {
+            Some(w) => {
+                l.push(w.s(2));
+                gap.push(&w.s(1));
+                sep.push(std::mem::replace(&mut gap, w.s(3)));
+            }
+            None => gap.push(&c),
+        }
+        if let Some(by) = x.get(1) {
+            gap.push(by);
+        }
+    }
+    sep.push(gap);
+    (l, sep)
+}
+
+/// The signs that split a text, as signs of _plain's own, which do not.
+fn covered(x: &S) -> S {
+    x.with_all("[,().:]", "", |c: &Cap| {
+        s(match c.s(0).0.b[0] {
+            b',' => "\u{e001}",
+            b'(' => "\u{e002}",
+            b')' => "\u{e003}",
+            b'.' => "\u{e004}",
+            _ => "\u{e005}",
         })
-        .filter(|x| x.m(r"\w|~~", ""))
-        .collect()
+    })
+}
+
+/// approvals::_shown.
+fn shown(x: &S) -> S {
+    x.with_all(r"[\x{e000}-\x{e006}\x{e008}\x{e009}]", "", |c: &Cap| {
+        s(match c.s(0).0.b[..] {
+            [_, _, 0x81] => ",",
+            [_, _, 0x82] => "(",
+            [_, _, 0x83] => ")",
+            [_, _, 0x84] => ".",
+            [_, _, 0x85] => ":",
+            [_, _, 0x89] => "\u{2014}",
+            _ => "",
+        })
+    })
+}
+
+/// approvals::_plain: the text of a whole field with its reports and pointers set apart, for [`part`]. `names`:
+/// the names of the act; `act`: the text right behind it.
+#[rustfmt::skip]
+fn plain(t: &S, conds: &[S], names: &S, act: bool) -> S {
+    let mut t = t.with_all("$REPORT", "", |c: &Cap| fmt("{}\u{e000}{}", &[&c.s(1), &covered(&c.s(2))]));
+    let name = rei(r"\A(?:(?:to|on|the|remote|branch) )*(?:{})\z", &[names]);
+    t.gsub("$POINTER", "", |c: &Cap| {
+        let (m, pre) = (c.s(0), c.s.upto(c.start()));
+        let tag = m.m(r"\A\(", "");
+        let x = pre.with(r".*(?:[;,()]|\.\s|:\s)", "s", "").with_all(r"\A\s+|\s+\z", "", "");
+        let word = x.m(r"\w", "");
+        let k = if tag && word { part(&x, conds, Some(names)) } else { None };
+        let apart = if !tag {
+            c.o(1).is_none() || !pre.m(r"$IFS|\b[UA]-[0-9]", "")
+        } else if !word {
+            act && !pre.m(r"\S", "")
+        } else {
+            x.m(&name, "")
+                || k == Some(0) && x.m(r"$SHAS|\A$AS_STEP\z", "") && !x.m(r"$B(?:at|is|was|on|of|as|the|its)\z", "i")
+        };
+        if apart {
+            m.with(r"\A(\s*)(.*)\z", "", |c: &Cap| fmt("{}\u{e008}\u{e006}{}\u{e008}", &[&c.s(1), &covered(&c.s(2))]))
+        } else if k == Some(2) {
+            m.with_all("[()]", "", |c: &Cap| covered(&c.s(0)))
+        } else {
+            m
+        }
+    });
+    t
+}
+
+/// What [`part`] says of a part, and its notes.
+#[derive(Default)]
+struct Told {
+    k: u8,
+    notes: Vec<S>,
+}
+
+/// Each part with its answer, itself a note when that is more than 0; None when one asks.
+fn tell(p: &[S], one: impl Fn(&S) -> Option<u8>) -> Option<Vec<Told>> {
+    let one = |c: &S| {
+        let k = one(c)?;
+        let notes = if k > 0 { vec![c.clone()] } else { Vec::new() };
+        Some(Told { k, notes })
+    };
+    p.iter().map(one).collect()
+}
+
+/// The notes of a record's line as they are gathered: each true for a condition; the ids that only point to
+/// another entry; the length in characters.
+#[derive(Default)]
+struct Notes {
+    l: Vec<(S, bool)>,
+    ids: Vec<S>,
+    len: usize,
+}
+
+impl Notes {
+    /// approvals::_whole: the notes of one text of [`parts`]; None when it asks. A condition is one text, from
+    /// its connector to the end of the sentence, the bracket or the field, and what holds the approval is
+    /// looked for in all of it.
+    fn whole(
+        &mut self,
+        (p, sep): &(Vec<S>, Vec<S>),
+        told: &[Told],
+        conds: &[S],
+        st: Option<&S>,
+    ) -> Option<()> {
+        const REPORT: &str = r"\A\x{e000}";
+        self.len += told
+            .iter()
+            .flat_map(|r| &r.notes)
+            .map(|x| shown(x).len())
+            .sum::<usize>();
+        let mut next = 0;
+        while next < p.len() {
+            let i = next;
+            let (c, r) = (&p[i], &told[i]);
+            // "once (this session)": how often, not when
+            let cut = c.m(r"\A$JOIN\z", "")
+                && i + 1 < p.len()
+                && told[i + 1].k > 0
+                && !p[i + 1].m(REPORT, "")
+                && !sep[i + 1].m(r"\.\s|\)", "")
+                && !(c.m(r"once\z", "i") && p[i + 1].m(r"\A(?:(?:in|for) )?this [\w-]+\z", "i"));
+            let mut t = match &r.notes[..] {
+                [one] if r.k == 2 => one.clone(),
+                _ => c.clone(),
+            };
+            let mut j = i;
+            if cut || r.k == 2 {
+                let mut open = 0;
+                while j + 1 < p.len() {
+                    let gap = &sep[j + 1];
+                    let Some(now) = brackets(open, gap).filter(|_| !gap.m(r"\.\s", "")) else {
+                        break;
+                    };
+                    open = now;
+                    j += 1;
+                    t.push(gap);
+                    t.push(&p[j]);
+                }
+                // the brackets that end behind it
+                let ends = sep[j + 1]
+                    .0
+                    .b
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, b)| **b == b')');
+                if let Some(at) = open.checked_sub(1).and_then(|n| ends.map(|x| x.0).nth(n)) {
+                    t.push(&sep[j + 1].upto(at + 1));
+                }
+            }
+            next = j + 1;
+            // the question's own condition is printed as the question has it
+            if cut && part(&fmt("{} {}", &[c, &p[i + 1]]), conds, st)? == 0 && j == i + 1 {
+                continue;
+            }
+            if j == i {
+                self.l.extend(r.notes.iter().map(|x| (shown(x), r.k == 2)));
+                if r.k == 0 && c.m(r"\b[UA]-[0-9]", "") {
+                    self.ids.push(shown(c));
+                    self.len += c.len();
+                }
+                continue;
+            }
+            let l = (i..=j).filter(|n| told[*n].k > 0 && !p[*n].m(REPORT, ""));
+            let all = join(" ", l.map(|n| &p[n])).with_all("$ELSE", "", "");
+            if some(&all, &["$STOPS", "$NEEDS"]) {
+                return None;
+            }
+            self.l.push((shown(&t), true));
+        }
+        Some(())
+    }
+
+    /// All notes, with the pointers when there are other words; None when they are too long to print.
+    fn done(mut self) -> Option<Vec<(S, bool)>> {
+        if self.len > 200 {
+            return None;
+        }
+        if !self.l.is_empty() {
+            self.l.extend(self.ids.into_iter().map(|x| (x, false)));
+        }
+        Some(self.l)
+    }
+}
+
+/// How many brackets are open behind the text; None when one closes that was not opened.
+fn brackets(open: usize, x: &S) -> Option<usize> {
+    x.0.b.iter().try_fold(open, |n, b| match b {
+        b'(' => Some(n + 1),
+        b')' => n.checked_sub(1),
+        _ => Some(n),
+    })
 }
 
 /// approvals::_part: 0 when the text is known and harmless or the question's own condition, 1 for a note, 2
@@ -220,11 +432,29 @@ fn parts(t: &S, targets: bool) -> Vec<S> {
 /// the text stands behind a commit.
 #[rustfmt::skip]
 fn part(t: &S, conds: &[S], st: Option<&S>) -> Option<u8> {
+    if t.m(r"\A\x{e000}", "") {
+        return Some(1);
+    }
+    if t.m(r"\A\x{e006}", "") {
+        return Some(0);
+    }
+    let t = &t.with(r"\s*\x{e002}[^\x{e003}]*\x{e003}+\z", "", "");
     if t.m(r"\A(?:(?:not |un)verified|$BARRED|$LASTLY)\z", "i") {
         return Some(1);
     }
     if t.m(r"\A(?:$ITEM|$AS_STEP|$NARROW|once(?: only)?|only once|now|please|not (?:before|earlier|sooner))\z", "i") {
         return Some(0);
+    }
+    // "once CI is green, else ask"
+    if let Some(c) = t.cap(r"\A(.+?)$ELSE\z", "").map(|c| c.s(1)) {
+        let k = part(&c, conds, st)?;
+        return (k == 2 || k == 0 && c.m("$IFS", "")).then_some(2);
+    }
+    // another ruling's number says something of the approval, unless the text only points to it
+    if t.with_all("$REFERS", "", "").m(r"\b[UA]-[0-9]", "")
+        || t.m(r"\A(?:(?:(?:the|this) )?(?:approval|yes|it) (?:has |is |was )?)?ended$E", "i")
+    {
+        return None;
     }
     // another repository
     if t.m(r"\b(?!(?:the|this|local|current|same|whole|in|at|of|main)\b)[\w-]+ repo(?:sitory|s)?\b", "i") {
@@ -248,6 +478,10 @@ fn part(t: &S, conds: &[S], st: Option<&S>) -> Option<u8> {
         if !h.is_empty() && conds.iter().any(|c| h.is_subset(&words(c))) {
             return Some(0);
         }
+    }
+    // the yes is still owed
+    if t.m("$OWED", "") {
+        return None;
     }
     // "as step 3 of the plan when CI is green": the rest speaks for itself
     if let Some(end) = t.cap(r"\A$AS_STEP(?= )", "i").map(|c| c.end()) {
@@ -295,9 +529,7 @@ fn part(t: &S, conds: &[S], st: Option<&S>) -> Option<u8> {
         return Some(1);
     }
     if some(t, &["$WIDER", "$HOLD", "$HELD", "$B$CONN"])
-        || t.m(r"$B(?:push|merg|ship|publish|tag)\w*$E|$B(?:all|every|any) (?:the |other )?(?:branch|remote|repo)\w*$E|$B(?:void\w*|lapsed|froz\w+)$E", "i")
-        // "U-1 and" before the id: one line for two
-        || t.m(r"\A(?:[UA]-[0-9]+[, ]*(?:and|or|to)?[, ]*)+\z", "")
+        || t.m(r"$B(?:push|merg|ship|publish|tag)\w*$E|$B(?:all|every|any) (?:the |other )?(?:branch|remote|repo)\w*$E|$B(?:void\w*|lapsed|froz\w+|forbid\w*|forbad\w*|prohibit\w*|banned|disallow\w*|overrul\w*|overrid\w*)$E", "i")
     {
         return None;
     }
@@ -330,11 +562,6 @@ fn by_length(mut l: Vec<S>) -> S {
 
 fn mr_forms(i: &S) -> [S; 4] {
     ["MR !{}", "PR !{}", "!{}", "#{}"].map(|p| fmt(p, &[i]))
-}
-
-/// The length in characters of all the notes.
-fn size(l: &[(S, bool)]) -> usize {
-    l.iter().map(|x| x.0.len()).sum()
 }
 
 /// approvals::_used_at.
@@ -606,7 +833,7 @@ impl Ap<'_> {
                 S::default()
             }
         };
-        while rest.sub(r"\A(?:$AT_STATE|$PAREN| only| (?:with|as|by) $GENTLE| to the remote| (?:of|in|from) (?:this|the) (?:(?:main|current|same) )?(?:repo(?:sitory)?|worktree|checkout|clone))(?= |[,;:.]|\z)", "i", "") {}
+        while rest.sub(r"\A(?:$AT_STATE|$PAREN| only(?! (?:as|per|under)$E| ?\()| (?:with|as|by) $GENTLE| to the remote| (?:of|in|from) (?:this|the) (?:(?:main|current|same) )?(?:repo(?:sitory)?|worktree|checkout|clone))(?= |[,;:.]|\z)", "i", "") {}
         // what is tied to the act by a small word is another object, place or way
         let named = rest.cap(r"\A in the ([\w-]+) repo", "i").map(|c| fmt(" {} ", &[&c.s(1).lc()]));
         if named.is_none_or(|w| w.m(&re(r"\A{} \z", "", &[&repo.word]), "")) {
@@ -620,7 +847,7 @@ impl Ap<'_> {
             if rest.cap(r"\A ([^\W_][\w-]*)", "").is_some_and(|c| !c.s(1).m(r"\A(?:as|per|incl|including|containing|with|without|using|after|once|when|if|as|provided|assuming|following|now|please|right|immediately|directly|then|and|plus|only|no|not)\z", "i")) {
                 return None;
             }
-            if rest.m(r"\A [^,;:.(\x{2014}]* (?:to|onto|into) ", "i") && !rest.m(r"\A $IFS", "") {
+            if rest.m(r"\A [^,;:.(\x{2014}\x{e009}]* (?:to|onto|into) ", "i") && !rest.m(r"\A $IFS", "") {
                 return None;
             }
         }
@@ -632,36 +859,34 @@ impl Ap<'_> {
                 return None;
             }
         }
-        let mut notes: Vec<(S, bool)> = Vec::new();
+        let mut notes = Notes { ids: f.ids.clone(), ..Notes::default() };
         let same = only(push, &names);
         let itself = rei(r"\A(?:(?:to|on) )?(?:(?:the )?remote )?(?:{})\z", &[&names]);
         // a note that names the branch again, or a repository, tells of another place
         let place = rei(r"(?<![\w\/-])(?:{})(?![\w\/-])|\brepo(?:sitory|s)?\b|\@", &[&names]);
-        let take = |notes: &mut Vec<(S, bool)>, t: &S, at: bool, st: bool| -> Option<()> {
-            for c in parts(t, false) {
-                if c.m(&same, "") || c.m(&itself, "") {
-                    continue;
-                }
-                let k = part(&c, conds, st.then_some(&names))?;
-                let tied = if st { r"\A(?:to|into|onto)\b" } else { r"\A(?:to|of|from|into|onto|on|in|over|at|via|through|for|by|and)\b" };
-                if k == 1 && (!st && c.m(&place, "") || at && c.m(tied, "i") && !c.m(r"\A$LASTLY\z", "")) {
-                    return None;
-                }
-                if k > 0 {
-                    notes.push((c, k == 2));
-                }
+        let one = |c: &S, at: bool, st: bool| -> Option<u8> {
+            if c.m(&same, "") || c.m(&itself, "") {
+                return Some(0);
             }
-            Some(())
+            let k = part(c, conds, st.then_some(&names))?;
+            let tied = if st { r"\A(?:to|into|onto)\b" } else { r"\A(?:to|of|from|into|onto|on|in|over|at|via|through|for|by|and)\b" };
+            let away = k == 1 && (!st && c.m(&place, "") || at && c.m(tied, "i") && !c.m(r"\A$LASTLY\z", ""));
+            (!away).then_some(k)
+        };
+        let take = |notes: &mut Notes, t: &S| -> Option<()> {
+            let p = parts(t, false);
+            let told = tell(&p.0, |c| one(c, false, false))?;
+            notes.whole(&p, &told, conds, None)
         };
         if x != *own && rest.m(r"\w", "") {
             // text of another script is put in English to be read, so its note is the action as it stands
             if some(own, &["$HOLD", "$HELD", "$WIDER", "$B$CONN"]) {
                 return None;
             }
-            take(&mut notes, &rest, false, false)?;
-            notes = vec![(own.clone(), false)];
+            take(&mut notes, &rest)?;
+            notes.l = vec![(own.clone(), false)];
         } else {
-            take(&mut notes, &rest, false, false)?;
+            take(&mut notes, &plain(&rest, conds, &names, true))?;
         }
         let from = any(&rem);
         // when the commit was read, told by the question's own condition, which is printed
@@ -684,8 +909,11 @@ impl Ap<'_> {
         let first = re(r"\A{}(?= )", "", &[&thing]);
         let any_name = re(r"\b(?:{})\b", "", &[&names]);
         let mut st = false;
-        for mut t in parts(&tgt, true) {
-            let was = st;
+        let p = parts(&plain(&tgt, conds, &names, false), true);
+        let mut told: Vec<Told> = Vec::new();
+        for t in &p.0 {
+            let (mut t, was) = (t.clone(), st);
+            told.push(Told::default());
             st = st || t.m(r"\@|$SHAS|\b(?:tip|head|commit)\b", "i");
             // "main @ 6e3a688, to origin/main"
             if t.sub(&into, "", "") {
@@ -717,14 +945,20 @@ impl Ap<'_> {
             } else if !was && (t.m(r"\@|\x{2192}|->|\A[\w.\/:-]+\z", "") || t.m(&any_name, "")) {
                 return None;
             }
-            take(&mut notes, &t, true, st)?;
+            let last = told.last_mut()?;
+            for c in parts(&t, false).0 {
+                let k = one(&c, true, st)?;
+                last.k = last.k.max(k);
+                if k > 0 {
+                    last.notes.push(c);
+                }
+            }
         }
+        notes.whole(&p, &told, conds, Some(&names))?;
         for t in &f.more {
-            take(&mut notes, t, false, false)?;
+            take(&mut notes, &plain(t, conds, &names, false))?;
         }
-        if size(&notes) > 200 {
-            return None;
-        }
+        let notes = notes.done()?;
         let seen = rei(r"(?<![\w\/.-]){}(?: branch)?(?: (?:to|into|\x{2192}|->) (?:{}))?(?: \@ ?| \(| at (?:the )?(?:repo(?:sitory)? )?(?=HEAD |tip ))(?:(?:the|its|local|current|branch|commit|tip|head|is|was|{}) )*([0-9a-f]{7,40})\b", &[&qto, &names, &qto]);
         let line = fmt("{} · {}", &[&f.action, &f.targets]);
         Some(Line { mr: n.mr, notes, seen: line.cap(&seen, "").map(|c| c.s(1)) })
@@ -768,6 +1002,7 @@ impl Ap<'_> {
         l.extend(b.iter().map(|x| fmt("{}/{}", &[&o.remote, x])));
         l.extend(o.ids.iter().flat_map(mr_forms));
         let same = only(!o.acts.contains("merge"), &by_length(l));
+        let names = by_length(b.iter().chain([&o.remote]).cloned().collect());
         let f = fields(e, ctx);
         if !asked_so(&f.asked, raw, ctx) {
             return None;
@@ -786,17 +1021,22 @@ impl Ap<'_> {
         if rem.iter().any(|r| *r != o.remote) {
             return None;
         }
-        let mut notes = Vec::new();
-        for c in m.iter().flat_map(|x| parts(x, false)) {
+        let mut notes = Notes {
+            ids: f.ids.clone(),
+            ..Notes::default()
+        };
+        let one = |c: &S| {
             if c.m(&same, "") {
-                continue;
+                Some(0)
+            } else {
+                part(c, conds, None)
             }
-            let k = part(&c, conds, None)?;
-            if k > 0 {
-                notes.push((c, k == 2));
-            }
+        };
+        for x in m {
+            let p = parts(&plain(x, conds, &names, false), false);
+            notes.whole(&p, &tell(&p.0, one)?, conds, None)?;
         }
-        (size(&notes) <= 200).then_some(notes)
+        notes.done()
     }
 
     /// approvals::_risky: None when the push or merge itself deploys, touches production or goes around a
