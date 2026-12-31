@@ -489,7 +489,7 @@ export const SPEC = {
     },
     "section-cap": {
       "why": "one section crowds out the others",
-      "fix": "list it in the report; alone it starts no Edit round; in a round another line starts, cut that section toward its template §2 cap if §2 allows"
+      "fix": "list it in the report; alone it starts no round; in a round another line starts, cut that section toward its template §2 cap if §2 allows"
     },
     "code-block": {
       "why": "code is recoverable from the repository",
@@ -553,7 +553,7 @@ export const SPEC = {
     },
     "approval-dropped": {
       "why": "publish never puts an approval back, so the next session asks for it again",
-      "fix": "none needed when that is right; else say in the report that the next session asks"
+      "fix": "none needed when used or ended; else write it with its present state, or, once saved, say in the report that the next session asks"
     },
     "recipe-mismatch": {
       "why": "a recorded job is relaunched only byte for byte",

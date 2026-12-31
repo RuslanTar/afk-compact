@@ -16,6 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Fixed
 
+- A handoff under a new topic name no longer starts without your earlier rules and decisions: it goes on from the session's last handoff in the other folder. Tell Claude that it is separate work to start without them.
+- A request that you replaced with a newer one no longer comes back as open.
+- When Claude leaves out an approval that could still be used, the plugin says so before the handoff is saved, so that Claude can add it. Before, it was named only after the save, when nothing could be changed.
 - A handoff keeps its earlier rules and decisions also when the previous handoff file was deleted or edited, or another handoff of the same session was saved, while the new one was being written.
 - A rule or decision no longer drops out of the handoff because a new line mentions its number, and one that runs over several lines is kept whole.
 - A note that a newer rule replaced an older one, such as a permission to push, now stays in the handoff as long as the older rule does.
