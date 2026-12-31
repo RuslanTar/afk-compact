@@ -1,8 +1,5 @@
 //! wait_scan: what `wait` looks at (plugin/helper/lib/skills/wait.pm): pids, files, and the new lines of a
 //! growing file.
-//!
-//! One thing of Perl's is left out: its `waitpid` before each look at a pid, which reaps a child of the
-//! helper's own process. The native helper starts none.
 
 use super::cli::End;
 use super::live;
@@ -51,9 +48,24 @@ fn start_of(pid: &PStr) -> Option<f64> {
     live::start_epoch(n).map(|e| e as f64)
 }
 
+/// `_running`: a child of this process that has ended is reaped first, else it reads as running: a shell
+/// that started a job and then became this helper has made it the job's parent.
+fn running(pid: &PStr) -> bool {
+    #[cfg(unix)]
+    if let Some(n) = std::str::from_utf8(&pid.b)
+        .ok()
+        .and_then(|p| p.parse().ok())
+    {
+        // SAFETY: no pointer is read (a null status); a pid that is no child of ours is an error, and
+        // `wait` starts no process that std would wait for.
+        unsafe { libc::waitpid(n, std::ptr::null_mut(), libc::WNOHANG) };
+    }
+    live::runs(&pid.b)
+}
+
 /// `_pid_state`. Without a start time the one at the first check counts; start times are whole seconds.
 pub fn pid_state(p: &mut Pid, notes: &mut Vec<&'static str>, first: bool) -> State {
-    let runs = |p: &Pid| live::runs(&p.pid.b);
+    let runs = |p: &Pid| running(&p.pid);
     if !runs(p) {
         return State::Gone;
     }
