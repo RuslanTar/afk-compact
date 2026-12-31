@@ -3,15 +3,17 @@
 //!
 //! A line's `in` is `{"$b64": ..}` of a JSON object in the watcher's own form: `fn`, and for a function that
 //! has one `ctx`, Perl's context after ctx.pm's init. `out` is `{"$b64": ..}` of the answer as the watcher
-//! writes JSON; `{"die": class}` where the function dies.
+//! writes JSON; `{"die": class}` where the function dies. [`step`] is `__test watch_step`.
 
 use super::ctx::{By, Ctx};
+use super::hook::{self, Compaction};
 use super::io::{self, Die, set};
 use super::rows::Guard;
 use super::shape::{self, Input, Known, Times};
 use super::spec::Spec;
 use super::transcript_scan::{self, FileRes, Swept};
 use super::{heading, hooks, hturn, spec_lists};
+use crate::corelib::rc::{Init, RunCtx};
 use crate::corelib::transcript_rows::IdlePrefixes;
 use crate::corelib::{push_words, util};
 use crate::jsonc::{self, PStr, Val};
@@ -130,6 +132,36 @@ fn call(v: &Val) -> Result<Result<Val, Die>, String> {
         "spec" => Ok(spec_view(&spec, v.get("spec").unwrap_or(&none))),
         other => return Err(format!("no function {other}")),
     })
+}
+
+/// `watch_step`: one hook event, or a sweep that is kept, in a whole run context: `{"sid", "root", "event":
+/// "PreCompact" | "PostCompact" | "sweep", "payload", "given"}` -> null. What it does is in the files.
+pub fn step(ctx: &testkit::Ctx, line: &Tv) -> Result<Tv, String> {
+    let v = jsonc::decode(&ctx.bytes(line)?).map_err(|e| e.0)?;
+    let text = |k: &str| util::plain_at(&v, k).map(|p| p.b);
+    let own = |k: &str| v.get(k).cloned().unwrap_or(Val::Null);
+    let init = Init {
+        sub: "hook",
+        sid: text("sid"),
+        flags: vec![("handoff_root", own("root"))],
+        ..Init::default()
+    };
+    let mut rc = RunCtx::start(init).map_err(|_| "a call for Perl")?;
+    let event = match text("event").as_deref() {
+        Some(b"PreCompact") => Compaction::Pre,
+        Some(b"PostCompact") => Compaction::Post,
+        _ => {
+            let ctx = Ctx::new(&mut rc, own("payload"));
+            let spec = Spec::load(&ctx);
+            let soft = Instant::now() + Duration::from_secs(600);
+            if let Swept::Run(run) = transcript_scan::run(&ctx, &mut rc, &spec, soft) {
+                run.finish();
+            }
+            return Ok(Tv::Null);
+        }
+    };
+    hook::compaction(&mut rc, event, own("payload"), own("given"));
+    Ok(Tv::Null)
 }
 
 /// What the small readers of a spec give.

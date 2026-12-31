@@ -66,6 +66,8 @@ pub struct Ctx {
     pub brand: Vec<u8>,
     /// The Claude Code process; another session's as its record has it, in the cross-session finish.
     pub pid: Val,
+    /// That process's start time, for the mod's liveness file (hooks.rs).
+    pub pid_lstart: Val,
     pub plugin_version: Val,
     pub cc_version: Val,
     pub now: f64,
@@ -299,6 +301,7 @@ impl Ctx {
             }
             pid => io::plain(pid),
         };
+        let pid_lstart = rc.claude().lstart.clone().map_or(Val::Null, io::plain);
         Ctx {
             sid: sid.or_else(|| io::text_at(&payload, "session_id")),
             payload,
@@ -308,6 +311,7 @@ impl Ctx {
             plugin_root,
             brand,
             pid,
+            pid_lstart,
             plugin_version: manifest.get("version").cloned().unwrap_or(Val::Null),
             cc_version,
             now: io::now(),
@@ -484,7 +488,7 @@ impl Ctx {
             watch: text(v, "watch"),
             plugin_root: text(v, "plugin_root"),
             brand: text(v, "brand"),
-            pid: v.get("pid").map_or(0.0, io::number) as i64,
+            pid: own("pid"),
             pid_lstart: own("pid_lstart"),
             plugin_version: own("plugin_version"),
             cc_version: own("cc_version"),

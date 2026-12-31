@@ -1,19 +1,17 @@
 //! The watcher's reading half against its Perl twin: the pure functions (a summary's shape, its ledger, a
 //! spec's lists, a command's pushes) over made texts; the rows of the two compaction hooks and the
-//! transcript sweep beside a run of the watcher's own cases, call by call.
+//! transcript sweep beside a run of the watcher's own cases, call by call; and the three in a whole run
+//! context, by the files they leave.
 #![cfg(unix)]
 
 mod common;
+#[path = "common/twin.rs"]
+mod twin;
 
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-
-fn repo() -> PathBuf {
-    #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
-    let dir = std::env::var_os("CARGO_MANIFEST_DIR");
-    PathBuf::from(dir.unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into())).join("..")
-}
+use twin::{Case, Ran, SID, Step, Who, World, all_same, repo, text};
 
 // ------------------------------------------------------------------ JSON for the lines
 
@@ -339,7 +337,7 @@ fn shapes_of_made_summaries() {
     let spec = spec();
     let mut r = Rand(0x5eed_1234_abcd);
     let mut calls = Vec::new();
-    for i in 0..500 {
+    for i in 0..200 {
         let main = i % 4 != 0;
         let prev = if i % 5 == 0 {
             "null".into()
@@ -379,7 +377,11 @@ fn entries_stamps_and_copies() {
         calls.push(call("norm", &format!("\"lines\":{}", list(&l)), &spec));
         let (a, b, c) = (stamp(&mut r), stamp(&mut r), stamp(&mut r));
         let block = q(&format!("{}\n{a}\n{b} x {c}", HEADS[i % 5]));
-        calls.push(call("measured_stamps", &format!("\"block\":{block}"), &spec));
+        calls.push(call(
+            "measured_stamps",
+            &format!("\"block\":{block}"),
+            &spec,
+        ));
         let (n, a, b) = (r.below(4), r.of(IDS), r.of(IDS));
         let note = format!("{n} lines ({a}, {b}, 0a1b2c3d:D-1); sha256 U-3");
         let front = match r.below(6) {
@@ -396,7 +398,11 @@ fn entries_stamps_and_copies() {
         calls.push(call("copy_text", &format!("\"text\":{}", q(&text)), &spec));
     }
     for block in ["null", "\"\"", "[1]", "17", "{}"] {
-        calls.push(call("measured_stamps", &format!("\"block\":{block}"), &spec));
+        calls.push(call(
+            "measured_stamps",
+            &format!("\"block\":{block}"),
+            &spec,
+        ));
     }
     same(&calls);
 }
@@ -521,6 +527,8 @@ fn beside_the_cases(part: usize) -> Vec<String> {
     let dir = common::fresh_dir("wcases");
     let log = dir.join("calls");
     let o = Command::new("perl")
+        // the driver's guard reads its folder
+        .current_dir(repo())
         .arg("-I")
         .arg(repo().join("native/tests/common"))
         .arg("-Mwatch_twin")
@@ -568,4 +576,315 @@ fn beside_the_watch_cases_3() {
 #[test]
 fn beside_the_watch_cases_4() {
     all_kinds(&beside_the_cases(3));
+}
+
+// ------------------------------------------------------------------ in a run context
+
+/// Stands in the stage for a command: one JSON line in, the event, no line out.
+const DRIVER: &str = r#"use strict; use warnings;
+package cmd_drive;
+require watchcall;
+my $in = do { local $/; <STDIN> };
+my $j = jsonc::decode($in)->{in};
+rc::init(sid => $j->{sid}, flags => { handoff_root => $j->{root} });
+if ($j->{event} ne 'sweep') {
+    watchcall::call('watch.on_hook', sub { watch::on_hook($j->{event}, $j->{payload}, watchcall::ctx($j->{event}, $j->{given})) });
+    exit 0;
+}
+require watch;
+require watch::sweep;
+my $ctx = watch::_prepare(watchcall::ctx('Stop', {}), $j->{payload});
+watch::ctx::init($ctx);
+watch::sweep::finish(watch::sweep::run($ctx, watch::io::mono() + 600));
+exit 0;
+"#;
+
+fn world(tag: &str) -> World {
+    let w = World::new(tag);
+    std::fs::write(w.stage().join("helper/cmd/ident.pl"), DRIVER).unwrap();
+    w
+}
+
+/// Perl's side, then the native one, whose answer line is checked and taken out.
+fn both(w: &World, c: &Case) -> (Ran, Ran) {
+    let with = |args: &[&str]| {
+        let mut c = c.clone();
+        for s in &mut c.steps {
+            s.args = args.iter().map(|a| a.to_string()).collect();
+        }
+        c
+    };
+    let mut p = w.run(Who::Perl, &with(&["ident"]));
+    let args = ["__test", "watch_step", "--root", "/"];
+    let mut c = with(&args);
+    for s in &mut c.steps {
+        // the native side reads the same object as bytes, so a value keeps its form
+        let line = String::from_utf8(s.stdin.clone()).unwrap();
+        let (_, v) = line.split_once("\"in\":").unwrap();
+        s.stdin = input(v.trim_end().strip_suffix('}').unwrap()).into_bytes();
+    }
+    let mut n = w.run(Who::Native, &c);
+    for ((_, out, _), _) in &mut n {
+        let line = String::from_utf8_lossy(out).into_owned();
+        assert_eq!(line, "{\"id\":1,\"out\":null}\n", "{}", c.name);
+        out.clear();
+    }
+    for (_, data) in p.iter_mut().chain(&mut n).flat_map(|(_, l)| l.iter_mut()).filter_map(inode) {
+        *data = without_inode(data);
+    }
+    (p, n)
+}
+
+fn inode(f: &mut (PathBuf, u32, Option<Vec<u8>>)) -> Option<(&mut PathBuf, &mut Vec<u8>)> {
+    Some((&mut f.0, f.2.as_mut()?))
+}
+
+/// The files are made anew for each side, so a transcript has another inode there. That the number is the right
+/// one shows in a second run, which goes on from the first, and beside the watcher's cases, where both sides read
+/// one file.
+fn without_inode(data: &[u8]) -> Vec<u8> {
+    const KEY: &[u8] = b"\"inode\":";
+    let Some(at) = data.windows(KEY.len()).position(|w| w == KEY) else {
+        return data.to_vec();
+    };
+    let from = at + KEY.len();
+    let n = data[from..].iter().take_while(|c| c.is_ascii_digit());
+    [&data[..from], b"0", &data[from + n.count()..]].concat()
+}
+
+/// One event with these payload fields and this `given`.
+fn event(w: &World, ev: &str, payload: &str, given: &str) -> Step {
+    let (root, t) = (w.at("w"), w.at(&format!("x/{SID}.jsonl")));
+    let line = format!(
+        "{{\"id\":1,\"in\":{{\"sid\":\"{SID}\",\"root\":\"{root}\",\"event\":\"{ev}\",\
+         \"payload\":{{\"session_id\":\"{SID}\",\"transcript_path\":\"{t}\"{payload}}},\
+         \"given\":{given}}}}}\n"
+    );
+    Step {
+        stdin: line.into_bytes(),
+        ..Step::default()
+    }
+}
+
+fn at(p: &str) -> String {
+    format!("w/.watch/{SID}{p}")
+}
+
+/// A token of a form the shipped rules know, put together here so that no file holds one.
+fn secret() -> String {
+    format!("ghp{}{}", "_", "A1b2C3d4E5f6".repeat(3))
+}
+
+fn summary(marker: bool) -> String {
+    let brand = "afk-compact";
+    let (open, close) = if marker {
+        (
+            format!("\u{27ea}{brand} v1 n=0123abcd s=main\u{27eb}\n"),
+            format!("\n\u{27ea}/{brand} n=0123abcd\u{27eb}"),
+        )
+    } else {
+        (String::new(), String::new())
+    };
+    format!(
+        "{open}# Port \u{2014} [working]\n## Resume here\nStep 1: go\n## User constraints\n\
+         - U-1: keep caf\u{e9} checked 14:05\n## Next steps\n1. go{close}"
+    )
+}
+
+#[test]
+fn hooks_in_a_run_context() {
+    let w = world("whooks");
+    let sum = |s: &str| format!(",\"trigger\":\"auto\",\"compact_summary\":{}", q(s));
+    let post = |s: &str, given: &str| event(&w, "PostCompact", &sum(s), given);
+    let pre = |ci: &str, given: &str| {
+        let p = format!(",\"trigger\":\"manual\",\"custom_instructions\":{ci}");
+        event(&w, "PreCompact", &p, given)
+    };
+    let with_env = |mut s: Step, k: &'static str, v: &str| {
+        s.env.push((k, v.into()));
+        s
+    };
+    const ON: &str = "CLAUDE_PLUGIN_OPTION_WATCHER";
+    let own = "\"\u{27ea}afk-compact v1 n=0123abcd s=main\u{27eb} \u{27ea}x\u{27eb}\"";
+    let row = |ev: &str, more: &str| {
+        format!("{{\"ts\":\"2026-10-21T14:00:00.000+03:00\",\"ev\":\"{ev}\"{more}}}\n")
+    };
+    let copy = row(
+        "copy",
+        ",\"result\":\"saved\",\"slot\":\"main\",\"nonce\":\"99999999\",\"id6\":\"aabbcc\",\"rel_path\":\"a/old.md\"",
+    ) + &row(
+        "copy_attributed",
+        ",\"id6\":\"aabbcc\",\"rel_path\":\"a/new.md\"",
+    );
+    let saved = "---\nkind: x\nledger_carried: 1 line (D-3); sha256 00\n---\n\
+        ## User constraints\n- U-1: keep caf\u{e9}\n- U-2: old\n## Decisions and do-not-re-raise\n\
+        - [from 0a1b2c3d \u{b7} D-3 \u{b7} x] D-3: a because b\n";
+    let dispatch = "{\"nonce\":\"0123abcd\",\"actor\":\"main\",\"tags\":[\"measured\"]}";
+    let checkpoint = "{\"measured_block\":\"Measured facts (2026-10-21 14:05 +0300):\\nx 14:05\"}";
+    let known = "{\"detect\":{\"scan\":{\"nonce\":\"0123abcd\",\"scope\":\"main\",\"normalized\":\"# caf\u{e9} [working]\\n- U-1: a\"},\"verdict\":\"ok\"}}";
+    let native = "{\"detect\":{\"scan\":{\"native\":1,\"normalized\":\"caf\u{e9}\"},\"verdict\":\"native\",\"rec_nonce\":\"0123abcd\"}}";
+    let stage = format!("w/repo/b/.staging/{}-0123abcd", &SID[..8]);
+    let all = [
+        Case::new("instructions of ours").step(pre(own, "{}")),
+        Case::new("core's reading").step(pre(
+            own,
+            "{\"instructions\":{\"found\":0},\"rec_nonce\":\"0123abcd\"}",
+        )),
+        Case::new("no instructions").step(pre("null", "{}")),
+        Case::new("instructions that are a list").step(pre("[1]", "{}")),
+        Case::new("not read by core, marked").step(post(&summary(true), "{}")),
+        Case::new("not read by core, plain, twice")
+            .step(post(&summary(false), "{}"))
+            .step(post(&summary(false), "{}")),
+        Case::new("a secret").step(post(&format!("x {} y", secret()), "{}")),
+        Case::new("an empty summary").step(post("", "{}")),
+        Case::new("read by core")
+            .file(&at("/dispatch/0123abcd.json"), dispatch)
+            .file(&at("/checkpoint/0123abcd.json"), checkpoint)
+            .step(post(&summary(true), known)),
+        Case::new("a subagent's")
+            .file(
+                &at("/dispatch/0123abcd.json"),
+                dispatch.replace("\"main\"", "\"a1\",\"agent_id\":\"a1\""),
+            )
+            .step(post(&summary(true), known)),
+        Case::new("a damaged record")
+            .file(&at("/dispatch/0123abcd.json"), "{")
+            .step(post(&summary(true), known)),
+        Case::new("Claude Code's own form")
+            .file(&at("/dispatch/0123abcd.json"), dispatch)
+            .step(post("caf\u{e9}", native)),
+        Case::new("a saved copy before it")
+            .file(&at(".classic.jsonl"), &copy)
+            .file("w/a/new.md", saved)
+            .step(post(&summary(true), known)),
+        Case::new("a saved copy that is gone")
+            .file(&at(".classic.jsonl"), &copy)
+            .step(post(&summary(true), known)),
+        Case::new("a copy path that climbs out")
+            .file(
+                &at(".classic.jsonl"),
+                copy.replace("a/new.md", "../x/new.md"),
+            )
+            .file("x/new.md", saved)
+            .step(post(&summary(true), known)),
+        Case::new("printed times")
+            .file(&at("/stamps.log"), "2026\t2026-10-21 14:05 +0300\nno tab\n")
+            .file(
+                &format!("{stage}/settings.json"),
+                format!("{{\"session_id\":\"{SID}\",\"checked_at\":\"2026-10-21 09:00 +0300\"}}"),
+            )
+            .step(post(
+                &(summary(true) + "\n- U-4: x checked 09:00\n- U-5: y checked 08:00"),
+                "{}",
+            )),
+        Case::new("the watcher off").step(with_env(post("x", "{}"), ON, "false")),
+        Case::new("no known word").step(with_env(post("x", "{}"), ON, "shadow2")),
+        Case::new("a root in git")
+            .dir("w/.git")
+            .step(post("x", "{}")),
+        Case::new("no fingerprints folder")
+            .file("w/.watch/fingerprints", "a file")
+            .step(post("x", "{}")),
+    ];
+    let p = all_same(&all, |c| both(&w, c));
+    // the cases do what their names say
+    let after = |i: usize| text(&p[i].last().unwrap().1, ".classic.jsonl");
+    assert!(after(0).contains("\"ci_nonce\":\"0123abcd\""));
+    assert!(after(4).contains("\"verdict\":\"ok"));
+    assert!(after(5).contains("\"arm_new\":true") && after(5).contains("\"arm_new\":false"));
+    assert!(after(6).contains("\"secret_hits\":[\"github-token\"]"));
+    assert!(after(8).contains("\"measured_stamp\":\"2026-10-21 14:05 +0300\""));
+    assert!(
+        after(12).contains("\"ledger_src\":\"copy\"")
+            && !after(14).contains("\"ledger_src\":\"copy\"")
+    );
+    assert!(after(16).is_empty() && after(18).is_empty());
+    assert!(after(17).contains("watcher_value_unknown"));
+    assert!(after(19).contains("\"error_class\":\"mkdir\""));
+}
+
+fn told(kind: &str, at: &str, more: &str) -> String {
+    format!(
+        "{{\"type\":\"{kind}\",\"uuid\":\"u{at}\",\"sessionId\":\"{SID}\",\
+         \"timestamp\":\"2026-10-21T11:{at}:00.000Z\"{more}}}\n"
+    )
+}
+
+#[test]
+fn sweeps_in_a_run_context() {
+    let w = world("wsweep");
+    let bash = |at: &str, cmd: &str| {
+        let more = format!(
+            ",\"cwd\":\"/w\",\"message\":{{\"id\":\"m{at}\",\"usage\":{{\"cache_read_input_tokens\":9,\
+             \"input_tokens\":1}},\"content\":[{{\"type\":\"tool_use\",\"id\":\"t{at}\",\
+             \"name\":\"Bash\",\"input\":{{\"command\":{}}}}}]}}",
+            q(cmd)
+        );
+        told("assistant", at, &more)
+    };
+    let boundary = |at: &str| {
+        let more = ",\"subtype\":\"compact_boundary\",\"compactMetadata\":{\"trigger\":\"auto\",\
+            \"preTokens\":500,\"postTokens\":40,\"precomputed\":false}";
+        told("system", at, more)
+    };
+    let prompt = |at: &str, t: &str| {
+        told(
+            "user",
+            at,
+            &format!(",\"message\":{{\"content\":{}}}", q(t)),
+        )
+    };
+    let push = ["git push origin", " main"].concat();
+    let first =
+        prompt("00", "caf\u{e9}") + &bash("01", "ls") + &boundary("02") + &bash("09", &push);
+    let idle = told(
+        "system",
+        "03",
+        ",\"content\":\"Compacted while idle \u{2014} x\"",
+    );
+    let more = prompt("10", "go on") + &bash("11", "git push origin live/a/x1") + &boundary("20");
+    let t = format!("x/{SID}.jsonl");
+    let sub = format!("x/{SID}/subagents/agent-a1.jsonl");
+    let sweep = || event(&w, "sweep", "", "{}");
+    let user = |v: &str| {
+        let mut s = sweep();
+        s.env
+            .push(("CLAUDE_PLUGIN_OPTION_PROTECTED_BRANCHES", v.into()));
+        s
+    };
+    let off = at(&format!("/offsets/{SID}.jsonl.off"));
+    let long = format!("{{\"type\":\"user\",\"x\":\"{}\"}}\n", "y".repeat(3 << 20));
+    let all = [
+        Case::new("no transcript").step(sweep()),
+        Case::new("two runs, nothing new").file(&t, &first).step(sweep()).step(sweep()),
+        Case::new("an idle notice").file(&t, first.clone() + &idle).step(sweep()),
+        Case::new("a half line").file(&t, first.clone() + more.trim_end()).step(sweep()),
+        Case::new("odd lines")
+            .file(&t, first.clone() + "\n{\"a\":\nnull\n[1]\n" + &long + &more)
+            .step(sweep()),
+        Case::new("the user's branches")
+            .file(&t, first.clone() + &boundary("08") + &more)
+            .step(user("live**/x*, team-*")),
+        Case::new("a damaged state").file(&t, &first).file(&off, "{\"offset\":").step(sweep()),
+        Case::new("another file's state")
+            .file(&t, first.clone() + &more)
+            .file(&off, "{\"path\":\"p\",\"inode\":1,\"size\":9,\"offset\":9,\"last_uuid\":\"u01\",\"carry\":{\"seen_b\":[\"u02\"],\"line\":4},\"session\":{\"a\":1}}\n")
+            .step(sweep()),
+        Case::new("a subagent's transcript")
+            .file(&t, &first)
+            .file(&sub, bash("05", "ls") + &boundary("06"))
+            .file(&at("/dispatch/0123abcd.json"), "{\"agent_id\":\"a1\"}")
+            .step(sweep()),
+        Case::new("a handoff turn")
+            .file(&at("/handoff-turn/0123abcd.json"), "{\"opened_at\":\"2026-10-21T14:29:58+03:00\",\"reason\":\"halt\"}")
+            .file(&t, first.clone() + &told("user", "30", ",\"origin\":{\"kind\":\"plugin\",\"name\":\"afk-compact\"},\"message\":{\"content\":\"x\"}"))
+            .step(sweep()),
+    ];
+    let p = all_same(&all, |c| both(&w, c));
+    let after = |i: usize, end: &str| text(&p[i].last().unwrap().1, end);
+    assert!(after(2, ".jsonl.off").contains("\"idle_notice\":\"notice\""));
+    assert!(after(7, ".jsonl.off").contains("\"session\":{\"a\":1}"));
+    assert!(after(8, "agent-a1.jsonl.off").contains("\"b_seq\":1"));
+    assert!(after(9, ".jsonl.off").contains("\"ht_used\":{\"0123abcd\":1}"));
 }

@@ -64,6 +64,10 @@ pub fn test_builtins() -> &'static [Builtin] {
             name: "watch_call",
             run: testcall::run,
         },
+        Builtin {
+            name: "watch_step",
+            run: testcall::step,
+        },
     ]
 }
 

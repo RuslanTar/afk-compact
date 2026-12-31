@@ -331,8 +331,8 @@ fn mod_alive_this_turn(ctx: &Ctx, given: &Val) -> bool {
     }
     let alive = io::read_json_file(&ctx.in_dir(b"mod-alive.json")).filter(util::is_hash);
     let Some(alive) = alive else { return false };
-    if let Some(pid) = known(&alive, "pid") {
-        if io::number(pid) != ctx.pid as f64 {
+    if let (Some(pid), true) = (known(&alive, "pid"), ctx.pid != Val::Null) {
+        if io::number(pid) != io::number(&ctx.pid) {
             return false;
         }
         let text = |v: &Val| String::from_utf8_lossy(&io::text_of(v)).into_owned();
