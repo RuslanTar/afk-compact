@@ -421,7 +421,7 @@ pub(super) fn semicolons(b: &[u8]) -> Vec<u8> {
 
 /// settings.pm @PROD_FALLBACK: used only when the spec has no `prod_classes`, so a missing key
 /// never makes the plugin ask less.
-const PROD_FALLBACK: (&str, &str) = (
+pub const PROD_FALLBACK: (&str, &str) = (
     "prod-token",
     "(^|[^A-Za-z0-9])([Pp][Rr][Oo][Dd]|[Pp][Rr][Oo][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Dd])([^A-Za-z0-9]|$)",
 );

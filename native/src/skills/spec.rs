@@ -2,14 +2,14 @@
 //! characters, a key may be dotted, and a missing or damaged key answers None instead of a die text.
 //!
 //! The document is the run context's (corelib/spec.rs), not read a second time. A pattern that only Perl
-//! takes ([`crate::rx::Rx::left_to_perl`]) is noted as a failure ([`super::perl::failed`]), never as
+//! takes ([`spec::left_to_perl`]) is noted as a failure ([`super::perl::failed`]), never as
 //! "no pattern": the call should have gone to Perl before (rc.rs, the spec's keys by command).
 
 use super::perl::{Re, S, failed, s};
-use crate::corelib::spec::Spec;
+use crate::corelib::spec::{self, Spec};
 use crate::corelib::util;
 use crate::jsonc::Val;
-use crate::rx::{Rx, RxErr};
+use crate::rx::RxErr;
 use std::rc::Rc;
 
 /// skills::spec::get: a key's value, dotted for a nested object; None for a JSON null too.
@@ -34,7 +34,7 @@ pub fn need(spec: Option<&Spec>, key: &str) -> bool {
 
 /// A pattern's text compiled as the skills hold it, in characters; None when Perl refuses it.
 pub(super) fn compiled(src: &S, f: &'static str) -> Option<Rc<Re>> {
-    match Rx::of_spec(&src.0) {
+    match spec::rx(&src.0) {
         Ok(_) => Some(Rc::new(Re::new(S(src.0.upgraded()), f))),
         Err(RxErr::Compile(_)) => None,
         Err(e) => {
@@ -42,6 +42,11 @@ pub(super) fn compiled(src: &S, f: &'static str) -> Option<Rc<Re>> {
             None
         }
     }
+}
+
+/// `eval { qr/$v/ }` of a spec value; None for a list or an object.
+pub fn pattern(v: &Val) -> Option<Rc<Re>> {
+    compiled(&S(util::plain(v)?), "")
 }
 
 /// skills::spec::regex_at.

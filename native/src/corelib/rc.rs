@@ -62,6 +62,7 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         // the hook events (hook/mod.rs)
         "hook.PreCompact" => PRECOMPACT,
         "hook.PostCompact" | "hook.Stop" | "hook.SessionEnd" | "hook.SessionStart" => RECONCILE,
+        "risk" => RISK,
         "heal-check" | "inventory" => HEAL,
         "publish" => PUBLISH,
         _ => &[],
@@ -145,6 +146,26 @@ const PUBLISH: &[&str] = &[
 
 /// What a lost job is judged by (skills/jobs.pm).
 const HEAL: &[&str] = &["secret_rules", "outward_classes", "wait.exit_markers"];
+/// What skills/risk.rs `classify` reads; `prod_classes` is asked for every command.
+const RISK: &[&str] = &[
+    "secret_rules",
+    "readonly_cmd_re",
+    "test_build_re",
+    "protected_branch_re",
+    "risk_classes",
+    "outward_classes",
+];
+
+/// What a lost job is judged by (skills/jobs.pm), with `RISK` for a recipe that has no job record.
+const HEAL: &[&str] = &[
+    "secret_rules",
+    "readonly_cmd_re",
+    "test_build_re",
+    "protected_branch_re",
+    "risk_classes",
+    "outward_classes",
+    "wait.exit_markers",
+];
 
 /// Whether canary-baseline.json's `copy_trailers`, which is read beside the spec's, holds a pattern
 /// that is Perl's.

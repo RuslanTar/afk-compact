@@ -114,6 +114,7 @@ pub const PORTED: &[&str] = &[
     "report",
     "restart",
     "restore-evidence",
+    "risk",
     "save-copy",
     "settings",
     "smoke",

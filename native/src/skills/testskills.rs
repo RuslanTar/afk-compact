@@ -7,6 +7,9 @@
 //! internal bytes (one of ASCII alone counts as bytes), `"n:<text>"` a number, or a list of them.
 
 use super::cli::End;
+use super::perl::{S, take_failure};
+use super::risk::{self, Ask, Source};
+use super::risk_paths::{self, Place};
 use super::sctx::{self, Identity, Record, Sctx};
 use super::store::{self, Parsed};
 use super::{core, sutil};
@@ -104,6 +107,30 @@ fn identity(i: &Identity) -> Tv {
         i.pid.map_or(Tv::Null, num),
         opt(i.lstart.as_ref().and_then(util::scalar)),
     ])
+}
+
+/// `risk`'s functions of a segment, the folder it runs in and the top of its work tree.
+fn paths_of_risk(name: &str, a: &Args) -> Result<Option<Tv>, String> {
+    let seg = S(a.at(0)?);
+    let all = |l: Vec<S>| list(l.iter().map(|x| string(&x.0)));
+    let (cwd, top) = (a.opt(1).unwrap_or(PStr::ascii("")), a.opt(2));
+    let at = Place {
+        cwd: &cwd,
+        top: top.as_ref(),
+    };
+    let v = match name {
+        "words" => all(risk_paths::words(&seg)),
+        "forms" => all(risk::forms(&seg)),
+        "path_parts" => all(risk_paths::path_parts(&seg)),
+        "steps_out" => flag(risk_paths::steps_out(&seg, &cwd, &a.at(2)?)),
+        "write_outside" => flag(risk_paths::write_outside(&seg, at)),
+        "read_outside" => flag(risk_paths::read_outside(&seg, at)),
+        _ => return Ok(None),
+    };
+    match take_failure() {
+        Some(why) => Err(why),
+        None => Ok(Some(v)),
+    }
 }
 
 /// The functions that need no context.
@@ -210,6 +237,37 @@ fn context(name: &str, a: &Args) -> Result<Result<Tv, End>, String> {
             let l = super::prune::cited_by(&c, &a.at(3)?, &a.at(4)?);
             list(l.iter().map(|k| string(&PStr::bytes(k))))
         }
+        "start_heads" => {
+            let l = risk::start_heads(&c, a.opt(3).as_ref());
+            let one =
+                |(t, h): &(PStr, Option<String>)| [string(t), h.as_deref().map_or(Tv::Null, ascii)];
+            let mut l: Vec<_> = l.0.iter().map(one).collect();
+            l.sort_by_key(|x| format!("{x:?}"));
+            list(l.into_iter().flatten())
+        }
+        // a session, own or foreign, the folder, the command
+        "classify" => {
+            let heads = risk::start_heads(&c, a.opt(3).as_ref());
+            let ask = Ask {
+                source: match a.raw(4)? {
+                    b"own" => Source::Own,
+                    _ => Source::Foreign,
+                },
+                cwd: &a.at(5)?,
+                watch: c.watch.as_ref(),
+                start_heads: Some(&heads),
+            };
+            match risk::classify(&mut c.rc, &a.at(6)?, &ask) {
+                Ok(r) if r.unsure.is_some() => ascii("unsure"),
+                Ok(r) => list([
+                    list(r.classes.iter().map(|x| ascii(x))),
+                    list(r.ids.iter().map(string)),
+                    r.why.map_or(Tv::Null, ascii),
+                    list(r.notes.iter().map(string)),
+                ]),
+                Err(e) => return Ok(Err(e)),
+            }
+        }
         "scan" => match core::secrets_scan(&mut c.rc, &a.at(3)?) {
             Ok(l) => list(l.iter().flat_map(|h| [string(&h.rule), ascii(&h.class)])),
             Err(e) => return Ok(Err(e)),
@@ -226,7 +284,12 @@ pub fn call(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
         v => ctx.bytes(v).map(Some),
     };
     let a = Args(args.iter().map(one).collect::<Result<_, _>>()?);
-    let r = match pure(name, &a)? {
+    let v = match pure(name, &a)? {
+        Some(v) => Some(v),
+        None if a.opt(0).is_some() => paths_of_risk(name, &a)?,
+        None => None,
+    };
+    let r = match v {
         Some(v) => Ok(v),
         None => context(name, &a)?,
     };

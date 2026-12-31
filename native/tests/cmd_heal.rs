@@ -457,10 +457,9 @@ fn recipes() {
             write,
             true,
         ),
-        // without a record the recipe's command is judged by the risk classifier: Perl's yet
+        // without a record the recipe's command is judged by the risk classifier
         of("3 ask-source: handoff", "b1", &auto("cwd: /\n"), "", true)
-            .no_file(&format!("{ROOT}/.watch/{SID}/jobs.jsonl"))
-            .handed(),
+            .no_file(&format!("{ROOT}/.watch/{SID}/jobs.jsonl")),
         of(
             "3 effects unknown\nREFUSED: lost-low\n",
             "b1",
@@ -471,6 +470,49 @@ fn recipes() {
         .no_file(&format!("{ROOT}/.watch/{SID}/jobs.jsonl")),
     ];
     same(&st, &c);
+    // each class of the classifier, for a recipe without a record
+    let end = "; echo \"__exit $?\"";
+    let twice = format!("ls -la x{end}{end}");
+    let suffixed = format!("ls -la x{end}");
+    let c: Vec<Case> = [
+        ("git push origin main", "outward"),
+        ("git push origin feat/x", "outward"),
+        ("make deploy", "outward"),
+        ("kubectl get pods -n prod", "prod-read"),
+        ("kubectl delete pod x -n prod", "prod-write"),
+        ("./run --env prod", "prod-write"),
+        ("git status", "unknown"),
+        ("make test", "unknown"),
+        ("./x.sh", "unknown"),
+        ("ls -la x", "local"),
+        ("ls -la x; rm y", "unknown"),
+        (&suffixed, "local"),
+        (&twice, "local"),
+        ("ls -la x > /tmp/y", "local"),
+    ]
+    .iter()
+    .map(|(cmd, class)| {
+        let c = of("3 ", "b1", &recipe("auto", cmd, done), "", true);
+        let c = c.no_file(&format!("{ROOT}/.watch/{SID}/jobs.jsonl"));
+        allow(c.holds(&format!("effects {class}")))
+    })
+    .collect();
+    same(&st, &c);
+    // read-only for a foreign command too: in a work tree
+    let c = of(
+        "3 ",
+        "b1",
+        &recipe("auto", "git log -3", "cwd: @D/tree\n"),
+        "",
+        true,
+    );
+    let c = c
+        .no_file(&format!("{ROOT}/.watch/{SID}/jobs.jsonl"))
+        .file("tree/.git/HEAD", "ref: refs/heads/x\n")
+        .file("tree/.git/objects/x", "")
+        .file("tree/.git/refs/x", "")
+        .holds("effects none");
+    same(&st, &[c]);
     // a chained command is no single one, however the allowlist reads
     let chained = [
         "ls -la && rm x",
