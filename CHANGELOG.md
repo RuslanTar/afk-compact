@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - The first turn after a plugin update no longer ends late: the plugin read the alerts of every earlier session again, a second or two with a few hundred sessions. It now does so only when an update changes how alerts are judged, and once after an update from 0.1.25 or older.
 - With the experimental `rulings_pages` setting left at its default (off), sending a prompt and starting a session no longer start the plugin's helper only to find it off. That saves about 40 ms per prompt.
 - The cache meter in the status line now shows `compacted` after every compaction the plugin recorded. It stayed at `cold miss` when the last keep-warm request before the compaction had missed the cache, though the context was nearly empty by then.
+- With sessions spread over several accounts, for example by a proxy, a limit of another account no longer stops keep-warm, plugin idle compaction or the idle handoff turn. One session at 99% of its five-hour limit could let sessions of another account go cold.
+- When your account is at its five-hour or seven-day limit and another account in use does not report that limit and has room, these now run too, since the next request may go there. They still stop when no account in use has room for that limit, and at your own spend limit.
 
 ## [0.1.27] - 2026-12-31
 
