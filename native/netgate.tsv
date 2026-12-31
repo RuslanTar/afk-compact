@@ -409,12 +409,18 @@ macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a 
 ## src/corelib/watchcall.rs
 
 ## src/corelib/gsd/mod.rs
+macro	src/corelib/gsd/mod.rs	rx	a pattern compiled once
+macro	src/corelib/gsd/mod.rs	has	a literal looked for in bytes
+macro	src/corelib/gsd/mod.rs	cat	joins Perl strings
 
 ## src/corelib/gsd/scan.rs
 
 ## src/corelib/gsd/background.rs
 
 ## src/corelib/gsd/state.rs
+macro	src/corelib/gsd/state.rs	prose	one pattern per STATE.md field
+
+## src/corelib/gsd/testgsd.rs
 
 ## src/corelib/cmd/checkpoint.rs
 
@@ -429,6 +435,10 @@ macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a 
 ## src/skills/denied.rs
 
 ## src/skills/gitfacts.rs
+
+## src/skills/patterns.rs
+
+## src/skills/perl.rs
 
 ## src/skills/quotes.rs
 
@@ -445,6 +455,8 @@ macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a 
 ## src/skills/approvals/prod.rs
 
 ## src/skills/approvals/summary.rs
+
+## src/skills/approvals/testcall.rs
 
 ## src/skills/approvals/words.rs
 
@@ -464,6 +476,8 @@ macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a 
 
 ## tests/approvals.rs
 
+## tests/common/world.rs
+
 ## tests/cmd_checkpoint.rs
 
 ## tests/cmd_measure.rs
@@ -477,3 +491,401 @@ macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a 
 ## tests/gsd.rs
 
 ## tests/watch_end.rs
+
+## src/corelib/autorec.rs
+
+## src/corelib/cache_report.rs
+
+## src/corelib/cache_bar.rs
+
+## src/corelib/settings_view.rs
+
+## src/corelib/settings_edit.rs
+
+## src/corelib/settings_write.rs
+
+## src/corelib/statusline.rs
+
+## src/corelib/restart_gate.rs
+
+## src/corelib/restart_note.rs
+libc	src/corelib/restart_note.rs	kill	respawn-cancel: TERM to a detached respawn whose pid and start time are the recorded ones
+libc	src/corelib/restart_note.rs	pid_t	the same call
+libc	src/corelib/restart_note.rs	SIGTERM	the same call
+
+## src/corelib/restart_launcher.rs
+
+## src/corelib/handoff_read.rs
+
+## src/corelib/migrate.rs
+
+## src/corelib/queue_check.rs
+
+## src/corelib/trial_config.rs
+
+## src/corelib/trial_facts.rs
+
+## src/corelib/trial_save.rs
+
+## src/corelib/rulings_count.rs
+
+## src/corelib/cmd/auto.rs
+
+## src/corelib/cmd/cache.rs
+
+## src/corelib/cmd/settings.rs
+
+## src/corelib/cmd/restart.rs
+
+## src/corelib/cmd/migrate.rs
+
+## src/corelib/cmd/queue.rs
+
+## src/corelib/cmd/handoff.rs
+
+## src/corelib/cmd/prune.rs
+
+## src/corelib/cmd/risk.rs
+
+## src/corelib/cmd/report.rs
+
+## src/corelib/cmd/watch.rs
+
+## src/corelib/cmd/trial_measure.rs
+
+## src/corelib/cmd/trial_save.rs
+
+## src/skills/cli.rs
+
+## src/skills/sctx.rs
+
+## src/skills/core.rs
+
+## src/skills/sutil.rs
+
+## src/skills/store.rs
+
+## src/skills/testskills.rs
+
+## src/skills/risk.rs
+
+## src/skills/risk_paths.rs
+
+## src/skills/prune.rs
+
+## src/skills/prune_guard.rs
+
+## src/watch/thresholds.rs
+
+## src/watch/spec_lists.rs
+
+## src/watch/heading.rs
+
+## src/watch/prune.rs
+
+## src/watchexport/build.rs
+
+## src/watchexport/schema.rs
+
+## src/watchexport/transform.rs
+
+## src/watchexport/identity.rs
+
+## src/watchexport/content.rs
+
+## src/watchexport/config.rs
+
+## src/watchexport/probes.rs
+
+## src/watchexport/bundle.rs
+
+## src/watchexport/inflate.rs
+
+## src/watchexport/verify.rs
+
+## src/watchexport/cli.rs
+
+## src/watchexport/keep_warm.rs
+
+## src/watchexport/report.rs
+
+## src/watchexport/report_stats.rs
+
+## src/watchexport/audit.rs
+
+## tests/cmd_auto.rs
+
+## tests/cmd_cache.rs
+
+## tests/cmd_settings.rs
+
+## tests/cmd_restart.rs
+
+## tests/cmd_migrate.rs
+
+## tests/cmd_queue_check.rs
+
+## tests/cmd_handoff.rs
+
+## tests/skills_base.rs
+
+## tests/common/stage.rs
+
+## tests/cmd_prune.rs
+
+## tests/cmd_risk.rs
+
+## tests/cmd_report.rs
+
+## tests/cmd_watch.rs
+
+## tests/cmd_trial.rs
+
+## src/watch/compactions.rs
+
+## src/watch/evaluate.rs
+
+## src/watch/event_rules.rs
+
+## src/watch/session_rules.rs
+
+## src/watch/task_dirs.rs
+
+## src/watch/deliver.rs
+
+## src/watch/cache_save.rs
+
+## src/watch/supersede.rs
+
+## src/watch/stop.rs
+
+## src/watch/rows.rs
+
+## src/watch/spec.rs
+
+## src/watch/shape.rs
+
+## src/watch/ledger_shape.rs
+
+## src/watch/transcript_scan.rs
+
+## src/watch/hooks.rs
+
+## src/watch/hturn.rs
+
+## src/watch/files.rs
+
+## src/watch/testcall.rs
+
+## src/corelib/push_words.rs
+
+## src/corelib/assemble.rs
+
+## src/corelib/keyset.rs
+
+## src/corelib/postcompact_run.rs
+
+## src/corelib/compact_boundary.rs
+
+## src/corelib/dispatch_open.rs
+
+## src/corelib/summary_form.rs
+
+## src/corelib/resume_build.rs
+
+## src/corelib/rollup_rows.rs
+
+## src/corelib/copies_lane.rs
+
+## src/corelib/hook/actor.rs
+
+## src/corelib/hook/precompact.rs
+
+## src/corelib/hook/postcompact.rs
+
+## src/corelib/hook/start_compact.rs
+
+## src/corelib/hook/mod.rs
+
+## src/corelib/hook/start.rs
+
+## src/corelib/hook/end.rs
+
+## src/corelib/hook/stop.rs
+
+## src/corelib/hook/small.rs
+
+## src/corelib/hook/pages_off.rs
+
+## src/corelib/cmd/hook.rs
+
+## src/corelib/load_records.rs
+
+## src/corelib/live_records.rs
+
+## src/corelib/start_times.rs
+
+## src/corelib/sidecar_write.rs
+
+## src/corelib/turn_mode.rs
+
+## src/corelib/job_stop.rs
+
+## src/corelib/cache_start.rs
+
+## src/corelib/status/mod.rs
+
+## src/corelib/status/roots.rs
+
+## src/corelib/status/plugin.rs
+
+## src/corelib/status/restart.rs
+
+## src/corelib/status/window.rs
+
+## src/corelib/status/rights.rs
+
+## src/corelib/status/idle.rs
+
+## src/corelib/status/usage.rs
+
+## src/corelib/status/values.rs
+
+## src/corelib/status/health.rs
+
+## src/corelib/cmd/status.rs
+
+## src/watch/status.rs
+
+## src/skills/core_calls.rs
+
+## src/skills/core_queue.rs
+
+## src/skills/live.rs
+
+## src/skills/pins.rs
+
+## src/skills/stamps.rs
+
+## src/skills/store_lists.rs
+
+## src/skills/stage.rs
+
+## src/skills/workfacts.rs
+
+## src/skills/spec_read.rs
+
+## src/skills/wait.rs
+
+## src/skills/wait_scan.rs
+
+## src/skills/jobs.rs
+
+## src/skills/heal.rs
+
+## src/skills/inventory.rs
+
+## src/corelib/repomode.rs
+
+## src/corelib/alias_scan.rs
+
+## src/corelib/lock_view.rs
+
+## src/skills/publish.rs
+
+## src/skills/publish_place.rs
+
+## src/skills/export.rs
+
+## src/skills/spec_texts.rs
+
+## src/skills/lint/mod.rs
+
+## src/skills/lint/fix.rs
+
+## src/skills/lint/ids.rs
+
+## src/skills/lint/items.rs
+
+## src/skills/approvals/lint.rs
+
+## src/skills/approvals/moved.rs
+
+## src/skills/approvals/records.rs
+
+## src/skills/approvals/carry.rs
+
+## src/skills/approvals/handoff.rs
+
+## src/skills/begin.rs
+
+## src/skills/begin_fit.rs
+
+## src/skills/locate.rs
+
+## src/skills/evidence_cmd.rs
+
+## src/skills/clone_patches.rs
+
+## src/skills/stamp.rs
+
+## src/skills/restore.rs
+
+## src/skills/session_cmds.rs
+
+## src/skills/measure_handoff.rs
+
+## src/skills/project_cmd.rs
+
+## src/corelib/cmd/begin.rs
+
+## src/corelib/cmd/stamp.rs
+
+## src/corelib/cmd/evidence.rs
+
+## src/corelib/cmd/publish.rs
+
+## src/corelib/cmd/locate.rs
+
+## src/corelib/cmd/inventory.rs
+
+## src/corelib/cmd/heal_check.rs
+
+## src/corelib/cmd/verify.rs
+
+## src/corelib/cmd/restore_evidence.rs
+
+## src/corelib/cmd/stash.rs
+
+## src/corelib/cmd/lane.rs
+
+## src/corelib/cmd/pin.rs
+
+## src/corelib/cmd/receipt.rs
+
+## src/corelib/cmd/wait.rs
+
+## src/corelib/cmd/project.rs
+
+## tests/watch_stop.rs
+
+## tests/watch_hooks.rs
+
+## tests/hook_compact.rs
+
+## tests/hook_events.rs
+
+## tests/cmd_status.rs
+
+## tests/hook_pages.rs
+
+## tests/skills_rest.rs
+
+## tests/cmd_wait.rs
+
+## tests/cmd_heal.rs
+
+## tests/cmd_publish.rs
+
+## tests/cmd_skills.rs
+## tests/common/twin.rs (watch_end.rs and cmd_reconcile.rs)

@@ -110,7 +110,13 @@ pub const PORTED: &[&str] = &[
     "w_proc_4",
     "w_proc_2",
     "corelib",
+    "approvals",
     "w_root_check",
+    "skills",
+    "watch_end",
+    "rollup",
+    "watch_call",
+    "watch_step",
     "detect_tsv",
     "copy_text",
 ];

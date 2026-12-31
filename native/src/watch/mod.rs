@@ -1,4 +1,5 @@
-//! watch: slice C's watch core, from R3 on. Empty in R0b.
+//! watch: the watcher. Here so far: what a session's end reaches (part B's `reconcile`, and the
+//! SessionEnd hook); the sweep, the rules of a Stop, the delivery and the reports are slice C's.
 //!
 //! **Refusal rule for the port (H-1).** The rule is
 //! tests/contract/cli.json PF-14 rules 1-5 (perl_has c341efa1, release-0.1.1c's merge of
@@ -12,15 +13,160 @@
 //! check is ctx init's watch dir (the folder core passed, else the log_dir setting, else
 //! `<root>/.watch`), and a path with no util::clean_path form is skipped.
 
+use crate::corelib::rc::{Init, RunCtx};
+use crate::corelib::{resume_waits, rollup, scope, transcript_rows, watchcall};
+use crate::jsonc::{self, Val};
+use crate::testkit::{Builtin, Ctx, Tv};
+
 pub mod alerts;
 pub mod cache;
+pub mod cache_save;
+pub mod compactions;
 pub mod ctx;
+pub mod deliver;
+pub mod evaluate;
+pub mod event_rules;
+pub mod files;
+pub mod heading;
 pub mod hook;
+pub mod hooks;
+pub mod hturn;
 pub mod io;
+pub mod ledger_shape;
+pub mod prune;
+pub mod rows;
 pub mod rules;
+pub mod session_rules;
+pub mod shape;
+pub mod spec;
+pub mod spec_lists;
+pub mod status;
+pub mod stop;
+pub mod supersede;
 pub mod sweep;
+pub mod task_dirs;
+pub mod testcall;
+pub mod thresholds;
+pub mod transcript_scan;
 
-/// This module's `__test` builtins (testcmd.rs); none yet.
-pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[]
+/// This module's `__test` builtins (testcmd.rs).
+pub fn test_builtins() -> &'static [Builtin] {
+    &[
+        Builtin {
+            name: "watch_end",
+            run: t_watch_end,
+        },
+        Builtin {
+            name: "rollup",
+            run: t_rollup,
+        },
+        Builtin {
+            name: "watch_call",
+            run: testcall::run,
+        },
+        Builtin {
+            name: "watch_step",
+            run: testcall::step,
+        },
+    ]
+}
+
+fn start(line: &Tv) -> Result<RunCtx, String> {
+    let text = |k: &str| line.get(k).and_then(Tv::as_str);
+    let init = Init {
+        sub: "reconcile",
+        sid: text("sid").map(|s| s.as_bytes().to_vec()),
+        flags: vec![("handoff_root", jsonc::s(text("root").ok_or("root")?))],
+        ..Init::default()
+    };
+    RunCtx::start(init).map_err(|_| "a call for Perl".to_string())
+}
+
+/// `rollup` (native/tests/watch_end.rs): rollup.rs, scope.rs, resume_waits.rs and transcript_rows.rs, one
+/// call a line: `{"sid", "root", "fn", "args": [text or null, ..]}` -> what it gives, as a JSON text.
+fn t_rollup(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+    let mut rc = start(line)?;
+    let dir = rc.sid_dir().ok_or("no folder")?;
+    let args = line.get("args").and_then(Tv::as_arr).unwrap_or(&[]);
+    let arg = |i: usize| args.get(i).and_then(Tv::as_str).map(str::as_bytes);
+    let json = |i: usize| arg(i).and_then(|a| jsonc::decode(a).ok());
+    let native = match arg(1) {
+        Some(b"notice") => Some("notice"),
+        Some(b"return") => Some("return"),
+        _ => None,
+    };
+    let flag = |b: bool| Val::Num(jsonc::Num::Iv(i64::from(b)));
+    let v = match line.get("fn").and_then(Tv::as_str).ok_or("fn")? {
+        "write" => flag(rollup::write(
+            &mut rc,
+            arg(1).map_or(Val::Null, io::bstr),
+            rollup::FIELDS
+                .iter()
+                .filter_map(|k| Some((*k, json(0)?.get(k)?.clone())))
+                .collect(),
+        )),
+        "resume_state" => {
+            let scope = std::str::from_utf8(arg(1).unwrap_or(b"")).unwrap_or("");
+            rollup::resume_state(&dir, arg(0), scope, arg(2).unwrap_or(b""))
+        }
+        "idle_facts" => {
+            let i = rollup::idle_facts(json(0).as_ref(), native);
+            let source = jsonc::s(i.source);
+            Val::Arr(vec![Val::Bool(i.idle), source, i.gap_s, flag(i.mismatch)])
+        }
+        "acuity_floor" => jsonc::s(&rollup::acuity_floor(&dir, arg(0))),
+        "stream_rows" => Val::Arr(rollup::stream_rows(
+            rc.stream_path(b"mod").as_deref(),
+            &["compacted", "x.y"],
+        )),
+        "count" => {
+            let owner = crate::lock::Owner {
+                sid: dir.clone(),
+                actor: b"main".to_vec(),
+            };
+            let was = scope::stored_count(&dir);
+            scope::set_count(&mut rc, &dir, 7, &owner);
+            let both = [was, scope::stored_count(&dir)];
+            Val::Arr(both.map(|n| Val::Num(jsonc::nv_add_zero(n))).into())
+        }
+        "waits" => flag(resume_waits::waits(&dir, arg(0).unwrap_or(b""))),
+        "boundary" => transcript_rows::boundary(arg(0).unwrap_or(b"")).map_or(Val::Null, |b| {
+            jsonc::map(vec![
+                ("uuid", b.uuid),
+                ("epoch", Val::Num(jsonc::nv_add_zero(b.epoch))),
+                ("trigger", b.trigger),
+                ("pre", b.pre),
+                ("post", b.post),
+                ("duration_ms", b.duration_ms),
+                ("precomputed", flag(b.precomputed)),
+                ("version", b.version),
+            ])
+        }),
+        "idle_notice" => {
+            let l = arg(0).unwrap_or(b"");
+            let p = transcript_rows::IdlePrefixes::load(&rc.ctx);
+            jsonc::opt_str(p.notice(l).filter(|_| transcript_rows::may_be_system(l)))
+        }
+        f => return Err(format!("no function {f}")),
+    };
+    Ok(Tv::text(&jsonc::encode_bytes(&v)))
+}
+
+/// `watch_end` (native/tests/watch_end.rs): watchcall::finished for a session: `{"sid", "root",
+/// "transcript"?, "waits": {key: file}, "busy": 0|1, "left_ms"}` -> null. What it does is in the files.
+fn t_watch_end(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+    let text = |k: &str| line.get(k).and_then(Tv::as_str);
+    let mut rc = start(line)?;
+    let mut waits = ctx::Waits::default();
+    if let Some(w) = line.get("waits") {
+        for k in w.keys() {
+            let f = w.get(k).and_then(Tv::as_str).ok_or("waits")?;
+            waits.files.insert(k.into(), f.into());
+        }
+    }
+    waits.busy = line.get("busy").and_then(Tv::as_i64) == Some(1);
+    let transcript = text("transcript").map_or(Val::Null, |t| io::bstr(t.as_bytes()));
+    let left = line.get("left_ms").and_then(Tv::as_i64).ok_or("left_ms")?;
+    watchcall::finished(&mut rc, waits, transcript, left);
+    Ok(Tv::Null)
 }
