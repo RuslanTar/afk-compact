@@ -360,7 +360,7 @@ pub fn options_source(ctx: &Ctx) -> Options {
         options: None,
         file,
     };
-    let doc = fs::read_file(&o.file, None).and_then(|raw| jsonc::decode(&raw).ok());
+    let doc = fs::read_file(&o.file, None).and_then(|raw| jsonc::decode_as_perl(&raw).ok());
     let Some(doc) = doc.filter(util::is_hash) else {
         return o;
     };

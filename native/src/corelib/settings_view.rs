@@ -95,6 +95,14 @@ fn plain_number(v: &Val) -> Option<Num> {
     cachestate::decimal(v, false)
 }
 
+/// `0 + $v` of a number key's value in force: the number itself, never read back from its text (`1e+20`).
+fn perl_number(v: &Val) -> Num {
+    match v {
+        Val::Num(n) => jsonc_zero(*n),
+        v => Num::Nv(util::number_of(Some(v))),
+    }
+}
+
 /// settings::manifest_default: the manifest's, else the table's.
 pub fn manifest_default(ctx: &Ctx, k: &Key) -> Val {
     if let Some(d) = ctx.default_of(k.name) {
@@ -221,9 +229,7 @@ pub fn effective_rows(ctx: &Ctx, r: &Resolved, o: &Options) -> Result<Vec<Shown>
             && let Some((used, clamped)) = num_clamped(ctx, r, k.name)
         {
             value = Some(fmt_num(used).p());
-            from = plain_number(&row.value)
-                .filter(|_| clamped)
-                .map(|n| whole(k.name, n));
+            from = clamped.then(|| whole(k.name, perl_number(&row.value)));
         }
         let value = match value {
             Some(v) => v,
@@ -413,7 +419,7 @@ pub fn config_key_info(ctx: &Ctx) -> (State, Option<PStr>) {
         }
         return (State::Absent, inline);
     };
-    let doc = jsonc::decode(&raw).ok().filter(util::is_hash);
+    let doc = jsonc::decode_as_perl(&raw).ok().filter(util::is_hash);
     let configs = match doc.as_ref().map(|d| d.get("pluginConfigs")) {
         Some(None | Some(Val::Null)) => &[][..],
         Some(Some(Val::Map(kv))) => kv,

@@ -567,7 +567,14 @@ pub fn decode(raw: &[u8]) -> Result<Val, DecodeError> {
 pub fn decode_with(raw: &[u8], rules: Rules) -> Result<Val, DecodeError> {
     // `utf8::decode` takes lax UTF-8; the flag turns on only with a non-ASCII character.
     let char_text = raw.iter().any(|&x| x >= 0x80) && is_lax_utf8(raw);
-    decode_text(raw, char_text, rules)
+    decode_text(raw, char_text, rules, true)
+}
+
+/// jsonc::decode as jsonc.pm has it, without the PF-13 reading: for Claude Code's settings files, whose
+/// values choose programs, grant consent and protect, so both helpers must read one value there.
+pub fn decode_as_perl(raw: &[u8]) -> Result<Val, DecodeError> {
+    let char_text = raw.iter().any(|&x| x >= 0x80) && is_lax_utf8(raw);
+    decode_text(raw, char_text, RULES, false)
 }
 
 /// jsonc::decode of a Perl string (bytes or characters), with the helper's ruling settings.
@@ -582,19 +589,26 @@ pub fn decode_str_with(text: &PStr, rules: Rules) -> Result<Val, DecodeError> {
         return decode_with(&text.b, rules);
     }
     if is_lax_utf8(&text.b) {
-        return decode_text(&text.b, true, rules);
+        return decode_text(&text.b, true, rules, true);
     }
     // not a buffer Perl can hold; read what it says
-    decode_text(String::from_utf8_lossy(&text.b).as_bytes(), true, rules)
+    decode_text(
+        String::from_utf8_lossy(&text.b).as_bytes(),
+        true,
+        rules,
+        true,
+    )
 }
 
-/// The decoder over `t`: Perl's internal UTF-8 of a character text, or a byte text.
-fn decode_text(t: &[u8], char_text: bool, rules: Rules) -> Result<Val, DecodeError> {
+/// The decoder over `t`: Perl's internal UTF-8 of a character text, or a byte text, with `pf13` or
+/// without.
+fn decode_text(t: &[u8], char_text: bool, rules: Rules, pf13: bool) -> Result<Val, DecodeError> {
     let mut d = Dec {
         t,
         p: 0,
         char_text,
         rules,
+        pf13,
     };
     let v = d.value(0)?;
     d.ws();
@@ -611,6 +625,8 @@ struct Dec<'a> {
     p: usize,
     char_text: bool,
     rules: Rules,
+    /// The PF-13 reading (module text).
+    pf13: bool,
 }
 
 /// utf8::upgrade of a string buffer being built: its bytes, read as Latin-1, as UTF-8.
@@ -846,7 +862,7 @@ impl Dec<'_> {
             }
             if ch == b'"' {
                 self.p += 1;
-                if high_esc && !self.char_text {
+                if self.pf13 && high_esc && !self.char_text {
                     // PF-13: raw UTF-8 beside the escape reads as UTF-8
                     let (raw_high, raw_utf8) = self.raw_runs(&segs);
                     if raw_high && raw_utf8 {
