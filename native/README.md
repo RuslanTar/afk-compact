@@ -21,6 +21,7 @@ PATH for one command. On a shared machine, prefix `nice -n 15` and set `CARGO_BU
 | lint, format | `../tools/rust-env cargo clippy --locked --all-targets -- -D warnings`, `../tools/rust-env cargo fmt --check` |
 | a Windows or musl target, checked | the same clippy line with `--target x86_64-pc-windows-gnu` (or `aarch64-pc-windows-gnullvm`, `aarch64-unknown-linux-musl`) |
 | six release binaries | `../tools/native-build` (sha256 and size in `target/dist/BUILD.tsv`; gate 10 MB each, 60 MB together; the host's own target's binary then gets the test-stage gate check, `tools/lib/stagegate.py`) |
+| the two helpers side by side, over copies of real sessions and of the cases' states (macOS; its usage text has the rules) | `../tools/native-trial --sessions N --cases N` |
 | the distribution files (`scripts/native/`: the six binaries, `MANIFEST`, `SHA256SUMS`, `THIRD_PARTY_NOTICES`), from the commit HEAD, built twice and compared, then checked (size, sums, the launcher over `MANIFEST`, every gate of `tools/gates` with its byte scan of the binaries); nothing is published or put into `plugin/` | `../tools/release --out <empty folder outside the checkout> --names <the competitor-name list>`; needs a Mac for all six, or for `--set macos-linux`, a release without Windows while `windows_routed` is false (`--target` for a trial of some); tests: `tools/lib/test_release.py` |
 | the whole plugin with its native files, checked and started: a folder this machine can install from, or a release's one zip with the `src/native/release.json` that names it; nothing is installed or published | `../tools/bundle local --commit REV --native FILE --sha256 HEX --built-from REV --out DIR`, `../tools/bundle zip --release DIR --out DIR2` (DIR: tools/release's); tests: `tools/lib/test_bundle.py`, `tools/lib/test_marketplace_entry.py` |
 | the shipped side of the test-stage gate (a dev build stands in for the marker) | `../tools/native-build --host --out <dir>`, or `python3 ../tools/lib/stagegate.py <release binary>` (tests: `tools/lib/test_stagegate.py`) |
@@ -590,6 +591,14 @@ Accepted differences:
   of its own before March of year 0: it writes January and February of that year two or three days late
   (1 January as the 3rd, 29 February as 1 March) and most days before it as no date at all
   (`0000--1-02`). Here they are the C library's days.
+
+## `report`: the zip is stored
+
+Accepted difference: `watchexport/bundle.rs` (lib/watch/bundle.pm) writes every entry stored, a form Perl writes
+too where it has no deflate module. So the zip is larger (7.0 KB for Perl's 2.7 KB in the case
+PF-6-since-real-dates), the size in the first line of `report` is another one, and `--max-mb`, which counts the
+zip's bytes, leaves out the oldest rows earlier. Comparisons give Perl STORE_TEST_ZIP_STORE=1, with which it stores
+too.
 
 ## Decisions taken in the skeleton (R0b step 1)
 

@@ -1597,6 +1597,10 @@ class Replayer:
             env["STORE_HELPER"] = helper
         elif self.is_stock:
             env["STORE_HELPER"] = "perl"    # a cmd= reference runs the launcher: Perl for every call
+        elif env.get("STORE_HELPER") == "perl":
+            # the recording's run picked Perl (run.pl --mode perl); a native program under cmd= reads the
+            # value as a call handed over already, and refuses one that belongs to Perl
+            del env["STORE_HELPER"]
         if self.args.fake_hints:
             env["STORE_REPLAY_RECORD"] = path
             env["STORE_REPLAY_BLOBS"] = blobs.root

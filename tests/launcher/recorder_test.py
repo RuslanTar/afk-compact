@@ -137,7 +137,9 @@ class Home:
 
     def env(self):
         e = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": self.home, "TMPDIR": self.tmpdir, "LANG": "C",
-             "STORE_TEST_MODE": "1", "STORE_TEST_CLAUDE_PID": CLAUDE_PID, "STORE_TEST_NOW": NOW}
+             "STORE_TEST_MODE": "1", "STORE_TEST_CLAUDE_PID": CLAUDE_PID, "STORE_TEST_NOW": NOW,
+             # whatever the launcher's table routes: with no native build its fallback leaves a row
+             "STORE_HELPER": "perl"}
         e.update(self.extra)
         return e
 
