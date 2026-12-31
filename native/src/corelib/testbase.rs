@@ -138,7 +138,7 @@ pub(super) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, String> {
         "record_live" => flag(sessions::record_live(&json(a, 0)?)),
         "lineage" | "records_for" | "own_start" | "ended" | "session_key" | "as_session"
         | "with_lock" | "scan_lines" => run(a)?,
-        _ => return Ok(None),
+        _ => return super::gsd::testgsd::call(a),
     })))
 }
 
