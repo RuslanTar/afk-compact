@@ -675,7 +675,9 @@ fn stops(tag: &str, watcher: &str) {
         all.push(c(more).step(stop(more)).step(stop(more)));
     }
     let gsd = "{\"type\":\"user\",\"timestamp\":\"2026-10-21T11:00:00.000Z\",\"message\":{\"content\":\"<command-name>/gsd-autonomous</command-name>\"}}\n";
-    let long = gsd.to_string() + &"{\"type\":\"x\",\"p\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}\n".repeat(16000);
+    // over 1 MiB, in fewer rows than the scan reads between two looks at the clock
+    let far = format!("{{\"type\":\"x\",\"p\":\"{}\"}}\n", "y".repeat(6000));
+    let long = gsd.to_string() + &far.repeat(200);
     let mut more = stop("");
     more.more
         .push(("x/p/s.jsonl".into(), b"{\"type\":\"y\"}\n".to_vec()));

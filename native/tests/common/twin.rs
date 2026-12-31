@@ -253,6 +253,16 @@ fn off_without_ms(state: &[u8], raw: &[u8]) -> Vec<u8> {
     cut.map_or_else(|| state.to_vec(), String::into_bytes)
 }
 
+/// An offsets file with the size in its `watch_mb` as 0.
+fn without_size(state: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(state);
+    let cut = text.split_once("\"watch_mb\":{\"mb\":").map(|(a, rest)| {
+        let end = rest.find([',', '}']).unwrap_or(0);
+        format!("{a}\"watch_mb\":{{\"mb\":0{}", &rest[end..])
+    });
+    cut.map_or_else(|| state.to_vec(), String::into_bytes)
+}
+
 impl World {
     pub fn new(tag: &str) -> World {
         let dir = crate::common::fresh_dir(tag);
@@ -345,13 +355,19 @@ impl World {
                 *d = no_ms(d);
             }
             let cache = is(p, "/watch-cache/state.json");
-            let of = p.ancestors().nth(if cache { 2 } else { 1 });
+            let offsets = is(p, ".jsonl.off");
+            let of = p.ancestors().nth(if cache || offsets { 2 } else { 1 });
             let stream = of.map(|d| d.with_extension("classic.jsonl"));
             let stream = raw.iter().find(|(r, _)| Some(r) == stream.as_ref());
             if let (Some(d), Some((_, raw)), true) =
                 (data.as_mut(), stream, cache || is(p, "/reconcile.json"))
             {
                 *d = off_without_ms(d, raw);
+            }
+            // the size of the session's files counts the digits of a Stop's own times
+            let timed = stream.is_some_and(|(_, raw)| raw.windows(11).any(|w| w == b"stop_timing"));
+            if let Some(d) = data.as_mut().filter(|_| offsets && timed) {
+                *d = without_size(d);
             }
             if let Some(d) = data
                 .as_mut()
