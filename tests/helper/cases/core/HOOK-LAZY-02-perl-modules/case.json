@@ -348,6 +348,7 @@
    "cwd": "$TMP/work",
    "env": {
     "STORE_TEST_STOP_BUDGET_MS": "60000",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true",
     "STORE_TEST_PERL_INC_OUT": "$TMP/perl-inc/A-UserPromptSubmit.txt"
    },
    "argv": [
@@ -761,6 +762,7 @@
    "cwd": "$TMP/repo",
    "env": {
     "STORE_TEST_STOP_BUDGET_MS": "60000",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true",
     "STORE_TEST_PERL_INC_OUT": "$TMP/perl-inc/B-UserPromptSubmit.txt"
    },
    "argv": [

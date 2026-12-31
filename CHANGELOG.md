@@ -6,8 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.28] - 2027-01-01
+
+afk-compact 0.1.28 judges the notes a summary adds to your approvals more exactly: a plain remark no longer makes an approval ask again, and one that says your yes is still missing does. With several accounts in use, a usage limit of one no longer stops keep-warm and the idle turns in sessions of another, and the first turn after a plugin update no longer ends late. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
+
 ### Fixed
 
+- An approval no longer asks again only because the summary notes that you were asked or have answered ("given in chat", "asked before the compaction"). A note that your yes is still missing ("not answered yet", "to be asked", "ask the user first") now does ask.
+- An approval whose summary line says that another ruling of yours forbids, holds, ended or replaced it ("U-4 forbids it for now", "ended by U-7") now asks again; it could stay valid with a note. A plain reference such as "see also U-3" does not ask, and "only as in U-4" is shown.
+- A condition with a fallback, such as "once CI is green, else ask", is now shown whole beside the approval. It was cut in two, and the "else ask" read like a separate order to ask you. The approval stays valid and you are asked only when the condition is not met.
+- A condition that the summary writes with a colon, a comma, a dash or brackets ("once: CI is green", "not before (CI is green)") is now shown whole. Only "CI is green" was shown, which read like a fact. When its rest says that a yes is still needed, the approval asks again.
+- The first turn after a plugin update no longer ends late: the plugin read the alerts of every earlier session again, a second or two with a few hundred sessions. It now does so only when an update changes how alerts are judged, and once after an update from 0.1.25 or older.
+- With the experimental `rulings_pages` setting left at its default (off), sending a prompt and starting a session no longer start the plugin's helper only to find it off. That saves about 40 ms per prompt.
+- The cache meter in the status line now shows `compacted` after every compaction the plugin recorded. It stayed at `cold miss` when the last keep-warm request before the compaction had missed the cache, though the context was nearly empty by then.
+- With sessions spread over several accounts, for example by a proxy, a limit of another account no longer stops keep-warm, plugin idle compaction or the idle handoff turn. One session at 99% of its five-hour limit could let sessions of another account go cold.
+- When your account is at its five-hour or seven-day limit and another account in use does not report that limit and has room, these now run too, since the next request may go there. They still stop when no account in use has room for that limit, and at your own spend limit.
+- When the saved copies of two or more compactions arrived late, only the first of their alerts was closed at the end of a turn, and the plugin's other checks of that turn were lost. All of them are now closed at once, also when the session ends.
 - On a computer whose name has letters outside ASCII, a lock left by a crashed helper is now taken over; it stayed held until you deleted the file.
 - On Linux, two sessions that run under different languages no longer take each other's running process as ended.
 - A lock whose folder is cleaned up at the same moment is now made again instead of failing.
@@ -825,7 +839,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.27...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.28...HEAD
+[0.1.28]: https://github.com/RuslanTar/afk-compact/compare/v0.1.27...v0.1.28
 [0.1.27]: https://github.com/RuslanTar/afk-compact/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/RuslanTar/afk-compact/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/RuslanTar/afk-compact/compare/v0.1.24...v0.1.25
