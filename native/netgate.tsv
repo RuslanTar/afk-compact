@@ -353,6 +353,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/watchexport/mod.rs
 
+## src/corelib/testbase.rs
+
 ## src/corelib/evidence.rs
 
 ## src/corelib/sweep.rs
@@ -372,12 +374,15 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/corelib/ledger.rs
 
 ## src/corelib/idrange.rs
+macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a static compiled on first use
 
 ## src/corelib/postcompact.rs
 
 ## src/corelib/copy_status.rs
 
 ## src/corelib/copies_save.rs
+
+## src/corelib/testcopies.rs
 
 ## src/corelib/plugver.rs
 
@@ -425,6 +430,10 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/skills/gitfacts.rs
 
+## src/skills/patterns.rs
+
+## src/skills/perl.rs
+
 ## src/skills/quotes.rs
 
 ## src/skills/spec.rs
@@ -440,6 +449,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/skills/approvals/prod.rs
 
 ## src/skills/approvals/summary.rs
+
+## src/skills/approvals/testcall.rs
 
 ## src/skills/approvals/words.rs
 
@@ -648,6 +659,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/watch/hturn.rs
 
 ## src/watch/files.rs
+
+## src/watch/testcall.rs
 
 ## src/corelib/push_words.rs
 
@@ -860,3 +873,4 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## tests/cmd_publish.rs
 
 ## tests/cmd_skills.rs
+## tests/common/twin.rs (watch_end.rs and cmd_reconcile.rs)

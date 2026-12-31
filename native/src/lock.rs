@@ -259,7 +259,11 @@ pub enum Os {
 /// The OS lock on an open file: flock(LOCK_EX), with LOCK_NB unless `wait` (unix);
 /// LockFileEx on one byte at 2^62 (Windows, W-LOCK-1). Unsupported is any error but busy:
 /// open_locked's port counts it as busy, as Perl's does (module text).
+/// STORE_TEST_NO_FLOCK=1 (test mode): this file system has none.
 pub fn os_lock(f: &File, wait: bool) -> Os {
+    if crate::seams::get("STORE_TEST_NO_FLOCK").is_some_and(|v| v == "1") {
+        return Os::Unsupported;
+    }
     sys::lock(f, wait)
 }
 
@@ -704,7 +708,7 @@ fn judge_pid(r: &Val, me_pid: u32, me_host: &PStr) -> Verdict {
 
 /// identity::alive_own($pid, $ps) for a pid of ASCII digits alone (identity::liveness: `\A\d+\z`,
 /// so any other text is `gone`; module text).
-fn alive(pid: &[u8], lstart: Option<&str>) -> bool {
+pub(crate) fn alive(pid: &[u8], lstart: Option<&str>) -> bool {
     match std::str::from_utf8(pid)
         .ok()
         .and_then(|s| s.parse::<i64>().ok())
@@ -1180,6 +1184,26 @@ pub fn with<T>(
     with_rules(path, owner, wait_ms, OsKind::HOST, on_stale, f)
 }
 
+/// `with` that lends `ctx` to both closures, one after the other: a caller's run context writes the
+/// `lock_stale` row and then does the work (corelib::rc `RunCtx::with_lock`).
+pub fn with_ctx<C, T>(
+    ctx: &mut C,
+    path: &[u8],
+    owner: &Owner,
+    wait_ms: u64,
+    mut on_stale: impl FnMut(&mut C, &str),
+    f: impl FnOnce(&mut C) -> T,
+) -> Result<T, LockErr> {
+    let ctx = std::cell::RefCell::new(ctx);
+    with(
+        path,
+        owner,
+        wait_ms,
+        |why| on_stale(&mut ctx.borrow_mut(), why),
+        || f(&mut ctx.borrow_mut()),
+    )
+}
+
 /// `with` under `os`'s record rules (owner_record_for, judge); the OS lock is this host's.
 /// `__test lock_with`'s `os` picks them, so the Windows rule runs on unix too.
 fn with_rules<T>(
@@ -1269,7 +1293,7 @@ fn drop_first_part(f: &mut File, line: &[u8]) {
 }
 
 /// util::_write_all: syswrite until the whole buffer is written.
-fn write_all(f: &mut File, data: &[u8]) -> Result<(), Died> {
+pub(crate) fn write_all(f: &mut File, data: &[u8]) -> Result<(), Died> {
     let mut off = 0;
     while off < data.len() {
         match f.write(&data[off..]) {
