@@ -353,6 +353,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/watchexport/mod.rs
 
+## src/corelib/testbase.rs
+
 ## src/corelib/evidence.rs
 
 ## src/corelib/sweep.rs

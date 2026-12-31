@@ -6,8 +6,7 @@
 //! ([`NeedsPerl`]) can still be handed over whole (handover.rs). Every command goes through
 //! [`RunCtx::start`] (or args::init_sid, which adds the session-id checks and the preamble).
 //!
-//! Not here, as no slice A command reaches them: `finished_by` and `as_session` (the cross-session
-//! finish), `mode`, `note_dispatch` and `note_transcript` (hooks; so cc_version has neither the
+//! Not here, as no command of slices A and B reaches them: `mode`, `note_dispatch` and `note_transcript` (hooks; so cc_version has neither the
 //! `mod` nor the `transcript` source), the old disposable root, `set_sid`.
 
 use super::ctx::Ctx;
@@ -22,6 +21,7 @@ use super::userre::{Session, Stopped, UserRe};
 use super::util;
 use crate::args::Stop;
 use crate::jsonc::{self, Num, PStr, Val};
+use crate::lock::{self, LockErr, Owner};
 use crate::plat::fs;
 use crate::proc::ident::{self, Claude};
 use std::sync::Arc;
@@ -51,9 +51,54 @@ pub struct NeedsPerl(pub Vec<String>);
 fn spec_patterns(sub: &str) -> &'static [&'static str] {
     match sub {
         "handoff-state" => &["sentinel_re"],
-        "log" | "queue-add" => &["secret_rules"],
+        "log" | "queue-add" | "sweep" | "checkpoint" => &["secret_rules"],
+        "save-copy" => SAVE_COPY,
+        "reconcile" => RECONCILE,
+        "measure" => MEASURE,
         _ => &[],
     }
+}
+
+/// What a saved copy is read with (detect.pm, copies.pm ledger_opts).
+const SAVE_COPY: &[&str] = &[
+    "secret_rules",
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "fold_line_re",
+    "copy_trailers",
+    "none_forms_compaction",
+    "carry.tag_re",
+];
+const RECONCILE: &[&str] = &[
+    "secret_rules",
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "fold_line_re",
+    "copy_trailers",
+    "none_forms_compaction",
+    "carry.tag_re",
+    "acuity_re",
+];
+/// The approvals of `measure --compact --copy` (skills/approvals.pm).
+const MEASURE: &[&str] = &[
+    "approval_re",
+    "approval_context_re",
+    "carry.tag_re",
+    "standing_words_re",
+    "readonly_cmd_re",
+    "protected_branch_re",
+    "outward_classes",
+];
+
+/// Whether canary-baseline.json's `copy_trailers`, which is read beside the spec's, holds a pattern
+/// that is Perl's.
+fn baseline_trailers_unsupported(ctx: &Ctx) -> bool {
+    let raw = fs::read_file(&ctx.asset_path("canary-baseline.json"), None);
+    let doc = raw.and_then(|r| jsonc::decode(&r).ok());
+    let list = doc.as_ref().and_then(|d| d.get("copy_trailers"));
+    list.is_some_and(|l| matches!(l, Val::Arr(_)) && super::spec::left_to_perl(l))
 }
 
 /// The run context (module text).
@@ -80,6 +125,15 @@ pub struct RunCtx {
     cc: Option<Option<(PStr, &'static str)>>,
     user: UserRe,
     pub(super) rules: Option<Arc<crate::secrets::Rules>>,
+    /// Set while this run works in another session's context ([`RunCtx::as_session`]).
+    other: Option<Other>,
+}
+
+/// The cross-session finish: whose rows are written.
+struct Other {
+    finished_by: Option<PStr>,
+    /// The session's Claude Code process id as its record has it.
+    pid: Val,
 }
 
 /// rc::emit's options.
@@ -165,6 +219,11 @@ impl RunCtx {
         if let Ok(s) = &spec {
             let keys = spec_patterns(a.sub).iter().filter(|k| s.unsupported(k));
             unsupported.extend(keys.map(|k| format!("spec:{k}")));
+            if spec_patterns(a.sub).contains(&"copy_trailers")
+                && baseline_trailers_unsupported(&ctx)
+            {
+                unsupported.push("baseline:copy_trailers".into());
+            }
             // a mark of a rule with no text for an id can decide whether a draft fits
             let rules = s.get("secret_rules");
             if a.sub == "queue-add" && rules.is_ok_and(crate::secrets::has_nameless_rule) {
@@ -215,6 +274,7 @@ impl RunCtx {
             cc: None,
             user: UserRe::for_sub(a.sub),
             rules: None,
+            other: None,
         })
     }
 
@@ -270,6 +330,57 @@ impl RunCtx {
         [self.root(), self.legacy()].into_iter().flatten().collect()
     }
 
+    /// rc::finished_by: the finisher's sid8 while this run works for another session: every row
+    /// written then carries it.
+    pub fn finished_by(&self) -> Option<&PStr> {
+        self.other.as_ref()?.finished_by.as_ref()
+    }
+
+    /// rc::as_session: `f` in session `sid`'s context (its folder and streams), the Claude Code process
+    /// taken from its record's `pid` and `pid_lstart` (None: neither); this run's own context is back
+    /// afterwards, whatever `f` answers. [`RunCtx::claude`] gives pid 0 there when the record's is no number.
+    pub fn as_session<T>(
+        &mut self,
+        sid: &[u8],
+        finished_by: Option<&PStr>,
+        process: Option<(Val, Val)>,
+        f: impl FnOnce(&mut RunCtx) -> T,
+    ) -> T {
+        let (pid, lstart) = process.unwrap_or((Val::Null, Val::Null));
+        let claude = Claude {
+            pid: util::number_of(Some(&pid)) as i64,
+            lstart: Some(lstart).filter(|l| *l != Val::Null),
+            found: false,
+        };
+        let other = Other {
+            finished_by: finished_by.cloned(),
+            pid,
+        };
+        let sid = self.sid.replace(sid.to_vec());
+        let claude = self.claude.replace(claude);
+        let cc = std::mem::take(&mut self.cc);
+        let other = self.other.replace(other);
+        let r = f(self);
+        (self.sid, self.claude, self.cc, self.other) = (sid, claude, cc, other);
+        r
+    }
+
+    /// lock::with for this run: its `lock_stale` row, then `f`, both with this context.
+    pub fn with_lock<T>(
+        &mut self,
+        path: &[u8],
+        owner: &Owner,
+        wait_ms: u64,
+        f: impl FnOnce(&mut RunCtx) -> T,
+    ) -> Result<T, LockErr> {
+        let name = Val::Str(PStr::bytes(&fs::basename(path)));
+        let stale = |rc: &mut RunCtx, why: &str| {
+            let row = vec![("lock", name.clone()), ("reason", jsonc::s(why))];
+            rc.emit("lock_stale", row);
+        };
+        lock::with_ctx(self, path, owner, wait_ms, stale, f)
+    }
+
     /// rc::claude.
     pub fn claude(&mut self) -> &Claude {
         if self.claude.is_none() {
@@ -318,7 +429,10 @@ impl RunCtx {
 
     /// rc::envelope.
     pub fn envelope(&mut self, o: &Emit) -> Envelope {
-        let pid = self.claude().pid;
+        let pid = match &self.other {
+            Some(o) => o.pid.clone(),
+            None => Val::Num(Num::Iv(self.claude().pid)),
+        };
         let cc_version = match &o.cc_version {
             Some(v) => v.clone(),
             None => self.cc_version().map_or(Val::Null, |(v, _)| Val::Str(v)),
@@ -329,7 +443,7 @@ impl RunCtx {
             sid: self.sid().map_or(Val::Null, |s| Val::Str(PStr::bytes(s))),
             actor: or(&o.actor, &self.actor),
             writer: or(&o.writer, &self.writer),
-            pid: Val::Num(Num::Iv(pid)),
+            pid,
             cc_version,
             turn_seq: Val::Null,
         }
@@ -346,6 +460,10 @@ impl RunCtx {
         let Some(path) = self.stream_path(o.stream) else {
             return false;
         };
+        let mut fields = fields;
+        if let Some(by) = self.finished_by() {
+            fields.push(("finished_by", Val::Str(by.clone())));
+        }
         let c = self.envelope(o);
         let row = log::row(&self.ctx, ev, jsonc::obj(fields), c);
         log::append(&path, &row).is_ok()
@@ -489,5 +607,58 @@ impl Session for RunCtx {
             ];
             self.emit("regex_timeout", f);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The shipped spec is this helper's for every command; a changed pattern of each kind that is on
+    /// no list is Perl's.
+    #[test]
+    fn a_spec_only_perl_can_read_is_found() {
+        let root = crate::testkit::repo_dir().join("plugin");
+        let mut ctx = Ctx::load(&fs::os_text(root.as_os_str()));
+        let spec = Spec::load(&ctx).unwrap();
+        assert!(!baseline_trailers_unsupported(&ctx));
+        for sub in [
+            "handoff-state",
+            "log",
+            "sweep",
+            "checkpoint",
+            "save-copy",
+            "reconcile",
+            "measure",
+        ] {
+            assert!(!spec_patterns(sub).is_empty(), "{sub}");
+            for key in spec_patterns(sub) {
+                assert!(!spec.unsupported(key), "{sub}: {key}");
+                let top = key.split('.').next().unwrap_or(key);
+                assert!(spec.has(top), "{sub}: {key}");
+            }
+        }
+        let d = crate::testkit::fresh_dir("rc-spec").unwrap();
+        std::fs::create_dir(d.join("assets")).unwrap();
+        ctx.root = fs::os_text(d.as_os_str());
+        let odd = r#"{"marker_re":"(?i)x","copy_trailers":["^ok$","^x.*$"],"carry":{"tag_re":"\\d"},
+            "none_forms_compaction":{"a":["^x$"],"b":["x$|y"]},"outward_classes":[{"id":"\\d","re":"a"},{"re":"\\d"}],
+            "fold_line_re":"^a (b)$","acuity_re":"("}"#;
+        std::fs::write(d.join("assets/handoff-spec.json"), odd).unwrap();
+        std::fs::write(
+            d.join("assets/canary-baseline.json"),
+            r#"{"copy_trailers":["\\d"]}"#,
+        )
+        .unwrap();
+        let spec = Spec::load(&ctx).unwrap();
+        let mut left: Vec<&str> = [SAVE_COPY, RECONCILE, MEASURE].concat();
+        left.retain(|k| spec.unsupported(k));
+        left.sort_unstable();
+        left.dedup();
+        let want = ["carry.tag_re", "copy_trailers", "fold_line_re", "marker_re"];
+        let more = ["none_forms_compaction", "outward_classes"];
+        assert_eq!(left, [&want[..], &more[..]].concat());
+        assert!(baseline_trailers_unsupported(&ctx));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }
