@@ -2958,3 +2958,73 @@ test('KW-N55-12 (0.1.13): native on, 203K, an agent running, keep_warm_hours 2 (
   expect(ic(w).map(r => [r.at, r.gap_s, r.agents])).toEqual([['check', 9315, 1]])
   expect(selfCompacts(w)).toBe(1)
 })
+
+// ---- Another account's limit (a proxy that spreads requests over accounts): a session's readings of
+// one refresh are one account's, and a kind the own one does not report never stops it (limits.ts).
+
+/** Another session's readings of one refresh, `ago` seconds before now; a reset in seconds from now. */
+const other = (w: World, sid8: string, ago: number, ...ws: [string, number, number][]) => {
+  const now = Math.floor(w.clock.now() / 1000)
+  return ws.map(([kind, pct, resets]) => ({ kind, pct, resets_at: now + resets, at: now - ago, src: 'plugin', sid8 }))
+}
+const DAY_S = 86400
+/** Own windows that reset `s` seconds from now. */
+const own = (w: World, ...ws: [string, number, number][]) => ws.map(([kind, percentUsed, s]) => ({ kind, percentUsed, resetsAt: new Date(w.clock.now() + s * 1000).toISOString() })) as never as World['rateLimits']
+
+test('AT-KW-63: the live scenario: the own account reports seven_day 7 alone, another account\'s session five_hour 99: keep-warm starts and goes on (rule split on its rows), no near-limit stop', { options: ON }, async ($, on) => {
+  const w = world(on)
+  const f = forks(on, w)
+  w.rateLimits = own(w, ['seven_day', 7, 6 * DAY_S])
+  w.usageEntries = [...other(w, '5e55a002', 7200, ['five_hour', 99, 4 * 3600], ['seven_day', 89, 4 * DAY_S]), ...other(w, '5e55a003', 60, ['seven_day', 12, 6 * DAY_S])]
+  await w.start($)
+  const t0 = await humanTurn($, w)
+  f.t0 = t0
+  await until(w, t0, 101)
+  expect(f.at).toEqual([50, 100])
+  expect(w.rowsOf('keep_warm_start').length).toBe(1)
+  expect(stops(w)).toEqual([])
+  expect(w.rowsOf('keep_warm_ping').map(r => [r.result, r.rule, r.windows])).toEqual([['warm', 'split', ['seven_day:12', 'five_hour:99']], ['warm', 'split', ['seven_day:12', 'five_hour:99']]])
+})
+
+for (const c of [
+  { name: 'another account that does not report five_hour has room: no wait for the reset, the ping goes', week: 6 * DAY_S, at: [50, 100], waits: 0 },
+  { name: 'the other session is on the same account (the same seven_day reset): the ping waits for the reset', week: 3 * DAY_S, at: [50], waits: 1 },
+]) {
+  test(`AT-KW-64: an agent open, the own five_hour at 99 resetting at 105 min; ${c.name}`, { options: ON }, async ($, on) => {
+    const w = world(on)
+    w.usageEntries = other(w, '5e55a002', 60, ['seven_day', 14, c.week])
+    const f = await bandGap($, on, w, own(w, ['five_hour', 99, 105 * 60], ['seven_day', 20, 3 * DAY_S]), 80)
+    expect(f.at).toEqual(c.at)
+    expect(w.rowsOf('keep_warm_wait').length).toBe(c.waits)
+    expect(nearStops(w)).toEqual([])
+  })
+}
+
+test('AT-KW-65: the own five_hour at 99 resetting in 5 h and every other account that reports it at the limit: stop near-limit (rule cap), as before', { options: ON }, async ($, on) => {
+  const w = world(on)
+  w.rateLimits = own(w, ['five_hour', 20, 5 * 3600], ['seven_day', 20, 3 * DAY_S])
+  w.usageEntries = other(w, '5e55a002', 60, ['five_hour', 98, 5 * 3600 - 600], ['seven_day', 14, 6 * DAY_S])
+  const f = await bandGap($, on, w, own(w, ['five_hour', 99, 5 * 3600], ['seven_day', 20, 3 * DAY_S]), 80)
+  expect(f.at).toEqual([50])
+  expect(nearStops(w)).toEqual([['near-limit', true, 'cap']])
+})
+
+for (const c of [
+  { name: 'another account', week: 4 * DAY_S, at: [50, 100], stops: [] },
+  { name: 'the own account (the same seven_day reset)', week: 6 * DAY_S, at: [50], stops: [['near-limit', true, 'cap']] },
+]) {
+  test(`AT-KW-66: the own five_hour resets at 60 min; from 80 min a session of ${c.name} reads the new five_hour at 99: ${c.stops.length > 0 ? 'stop near-limit (rule cap)' : 'the next ping goes'}`, { options: ON }, async ($, on) => {
+    const w = world(on)
+    const f = forks(on, w)
+    w.rateLimits = own(w, ['five_hour', 60, 3600], ['seven_day', 14, 6 * DAY_S])
+    const now = Math.floor(w.clock.now() / 1000)
+    await w.start($)
+    const t0 = await humanTurn($, w)
+    f.t0 = t0
+    await until(w, t0, 80)
+    w.usageEntries = other(w, '5e55a002', 60, ['five_hour', 99, 4 * 3600], ['seven_day', 20, 0]).map(e => (e.kind === 'seven_day' ? { ...e, resets_at: now + c.week } : e))
+    await until(w, t0, 101)
+    expect(f.at).toEqual(c.at)
+    expect(nearStops(w)).toEqual(c.stops)
+  })
+}

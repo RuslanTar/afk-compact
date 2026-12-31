@@ -756,19 +756,19 @@ plugin/helper/lib/watch/rules.pm:916	S1	_block_waits	code	-l	no	expr	W-FS-4		nex
 plugin/helper/lib/watch/rules.pm:973	S1	_stash_waits	code	-f	yes	expr	-		return $f if -f "$d/$f";
 plugin/helper/lib/watch/rules.pm:989	S1	_waits_on	code	-f	yes	expr	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0 if $ctx->{reconcile_busy};
 plugin/helper/lib/watch/rules.pm:992	S1	_waits_on	code	-f	yes	expr	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0;
-plugin/helper/lib/watch/rules.pm:1586	S1	task_output	code	-f,-l	yes,no	expr,expr	W-FS-4		return $p if -f $p && !-l $p;
-plugin/helper/lib/watch/rules.pm:1591	S1	task_output	code	-l	no	expr	W-FS-4		next unless -l $p;
-plugin/helper/lib/watch/rules.pm:1592	S1	task_output	code	readlink	reads	-	W-FS-4		my $to = readlink $p;
-plugin/helper/lib/watch/rules.pm:1595	S1	task_output	code	-f	yes	expr	-		return $to if -f $to;
-plugin/helper/lib/watch/rules.pm:1602	S1	task_output	code	-f,-l	yes,no	expr,expr	W-FS-4		return $j if -f $j && !-l $j;
-plugin/helper/lib/watch/rules.pm:1614	S1	progress_mtime	code	stat	yes	-	-		my @st = stat $p;
-plugin/helper/lib/watch/rules.pm:1621	S1	progress_mtime	code	stat	yes	-	-		my $m = (stat "$d/$f")[9];
-plugin/helper/lib/watch/rules.pm:1637	S1	project_dirs	code	-d	yes	expr	-		return grep { -d "$_/$sid" } map { "$cd/projects/$_" } watch::io::list_dir("$cd/projects");
-plugin/helper/lib/watch/rules.pm:1652	S1	task_dirs	code	-d	yes	expr	-		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
-plugin/helper/lib/watch/rules.pm:1655	S1	task_dirs	code	-d	yes	expr	-		for my $e (watch::io::list_dir($root)) { push @d, "$root/$e/$sid/tasks" if -d "$root/$e/$sid/tasks" }
-plugin/helper/lib/watch/rules.pm:1707	S1	_dir_mb	code	lstat	no	-	W-FS-4		my @st = lstat $p or next;
-plugin/helper/lib/watch/rules.pm:1708	S1	_dir_mb	code	-l	no	_ (from lstat)	W-FS-4		if (-l _) { next }
-plugin/helper/lib/watch/rules.pm:1709	S1	_dir_mb	code	-d	no	_ (from lstat)	-		elsif (-d _) { push @q, $p }
+plugin/helper/lib/watch/rules.pm:1588	S1	task_output	code	-f,-l	yes,no	expr,expr	W-FS-4		return $p if -f $p && !-l $p;
+plugin/helper/lib/watch/rules.pm:1593	S1	task_output	code	-l	no	expr	W-FS-4		next unless -l $p;
+plugin/helper/lib/watch/rules.pm:1594	S1	task_output	code	readlink	reads	-	W-FS-4		my $to = readlink $p;
+plugin/helper/lib/watch/rules.pm:1597	S1	task_output	code	-f	yes	expr	-		return $to if -f $to;
+plugin/helper/lib/watch/rules.pm:1604	S1	task_output	code	-f,-l	yes,no	expr,expr	W-FS-4		return $j if -f $j && !-l $j;
+plugin/helper/lib/watch/rules.pm:1616	S1	progress_mtime	code	stat	yes	-	-		my @st = stat $p;
+plugin/helper/lib/watch/rules.pm:1623	S1	progress_mtime	code	stat	yes	-	-		my $m = (stat "$d/$f")[9];
+plugin/helper/lib/watch/rules.pm:1639	S1	project_dirs	code	-d	yes	expr	-		return grep { -d "$_/$sid" } map { "$cd/projects/$_" } watch::io::list_dir("$cd/projects");
+plugin/helper/lib/watch/rules.pm:1654	S1	task_dirs	code	-d	yes	expr	-		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
+plugin/helper/lib/watch/rules.pm:1657	S1	task_dirs	code	-d	yes	expr	-		for my $e (watch::io::list_dir($root)) { push @d, "$root/$e/$sid/tasks" if -d "$root/$e/$sid/tasks" }
+plugin/helper/lib/watch/rules.pm:1709	S1	_dir_mb	code	lstat	no	-	W-FS-4		my @st = lstat $p or next;
+plugin/helper/lib/watch/rules.pm:1710	S1	_dir_mb	code	-l	no	_ (from lstat)	W-FS-4		if (-l _) { next }
+plugin/helper/lib/watch/rules.pm:1711	S1	_dir_mb	code	-d	no	_ (from lstat)	-		elsif (-d _) { push @q, $p }
 plugin/helper/lib/watch/status.pm:85	S1	verdict	code	stat	yes	-	-		my $mt = (stat "$w/$f")[9];
 plugin/helper/lib/watch/status.pm:89	S1	verdict	code	-d	yes	expr	-		} elsif ($f =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/ && -d "$w/$f") {
 plugin/helper/lib/watch/status.pm:91	S1	verdict	code	stat	yes	-	-		my $mt = (stat "$w/$f/compactions.jsonl")[9];
