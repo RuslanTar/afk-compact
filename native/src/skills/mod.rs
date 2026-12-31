@@ -60,5 +60,6 @@ pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
             run: testskills::call,
         },
         approvals::testcall::BUILTIN,
+        measure_handoff::BUILTIN,
     ]
 }
