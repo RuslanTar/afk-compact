@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 3721
+#   S1 lines with =~, !~ or qr: 3724
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 3721
+# Rows: 3724
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/auto.pl:14	-	3	qr ; qr ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	qr/message|esc|clear|exit/ ; qr/continue|resume|digest|handoff/ ; qr/2-nonok|thrash|cap/		my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 plugin/helper/cmd/auto.pl:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/continue|handoff|person|other/		my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -889,34 +889,35 @@ plugin/helper/lib/ledgermerge.pm:267	merge	2	match ; subst	- ; s	- ; -	- ; \s	- 
 plugin/helper/lib/ledgermerge.pm:278	merge	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; \s ; \s	- ; - ; -	\b ; - ; \b	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\bcontext only\b/ ; /\x{b7}\s*used\s+[0-9]{4}-/ ; /\x{b7}\s*standing\b/		my $use = $b->{tag} || $b->{flat} =~ /\bcontext only\b/ || ($b->{flat} =~ /\x{b7}\s*used\s+[0-9]{4}-/ && $b->{flat} !~ /\x{b7}\s*standing\b/);
 plugin/helper/lib/ledgermerge.pm:298	merge	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $to = ($b->{toks}[0] // '') =~ /\AU-/ ? $o{user} : $o{decisions};
 plugin/helper/lib/ledgermerge.pm:305	merge	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $user = $ids[0] =~ /\AU-/;
-plugin/helper/lib/ledgermerge.pm:327	merge	1	subst	sr	-	-	-	-	-	/r	fancy:lookahead	\Q$b->{rest}	s/\A.*?(?=\Q$b->{rest}\E)//sr		my $l1 = "- $ids[0]: " . ($b->{flat} =~ s/\A.*?(?=\Q$b->{rest}\E)//sr);
-plugin/helper/lib/ledgermerge.pm:338	merge	2	match ; match	- ; -	- ; -	- ; -	- ; -	\b ; \b	- ; -	- ; -	linear ; linear	- ; -	/\Aask\b/ ; /\Aask\b/		if ($b->{n} == $b->{end} && $b->{rest} =~ /\Aask\b/ && $d->{rest} =~ /\Aask\b/ && defined $qb && defined $qd && $qb eq $qd) { $say->('state', @ids) }
-plugin/helper/lib/ledgermerge.pm:343	merge	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		(my $v = $bl[$i]) =~ s/\s+\z//;
-plugin/helper/lib/ledgermerge.pm:344	merge	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*\x{27ea}/		next if $have{$v} || $v =~ /\A\s*\x{27ea}/;
-plugin/helper/lib/ledgermerge.pm:346	merge	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?//		(my $n = $v) =~ s/\A\s*(?:[-*]\s+)?//;
-plugin/helper/lib/ledgermerge.pm:347	merge	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		push @{ $r{unnumbered} }, $i + 1 unless grep { $n =~ $_ } @{ $o{none_res} || [] };
-plugin/helper/lib/ledgermerge.pm:365	_write	1	tr	-	-	-	-	-	-	-	tr	-	" -> 		my $at = ($l[$n] =~ tr/"//) % 2 ? $it{$n}{end} : $n;
-plugin/helper/lib/ledgermerge.pm:366	_write	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$l[$at] =~ s/\s+\z//;
-plugin/helper/lib/ledgermerge.pm:384	_write	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my @body = grep { !$rows->[$_]{head} && $l[$_] =~ /\S/ } @in;
-plugin/helper/lib/ledgermerge.pm:387	_write	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?|\s+\z//g		(my $v = $l[ $body[0] ]) =~ s/\A\s*(?:[-*]\s+)?|\s+\z//g;
-plugin/helper/lib/ledgermerge.pm:388	_write	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		$drop{ $body[0] } = 1 if grep { $v =~ $_ } @{ $o->{none_res} || [] };
-plugin/helper/lib/ledgermerge.pm:398	_write	1	match	-	-	-	-	-	-	-	dynamic	$k	/\A$k/		my ($last) = reverse grep { $_->{kind} eq 'entry' && ($_->{toks}[0] // '') =~ /\A$k/ } @di;
-plugin/helper/lib/ledgermerge.pm:424	verify	2	subst ; subst	gr ; gr	- ; -	- ; -	- ; -	- ; -	- ; -	/r ; /r	linear ; linear	- ; -	s/[^a-z]+/ /gr ; s/\A | \z//gr		my $name = sub { lc($_[0] // '') =~ s/[^a-z]+/ /gr =~ s/\A | \z//gr };
-plugin/helper/lib/ledgermerge.pm:430	verify	1	match	-	-	\s	-	-	-	-	linear	-	/\A(#{1,4})\s/		if ($l =~ /\A(#{1,4})\s/) {
-plugin/helper/lib/ledgermerge.pm:436	verify	3	subst ; match ; match	gr ; - ; -	- ; - ; -	\s ; \s ; \S	- ; - ; -	- ; - ; -	- ; - ; -	/r ; - ; -	linear ; linear ; linear	- ; - ; -	s/\A\s+|\s+\z//gr ; /\A\s/ ; /\S/		push @x, [ $n, $l =~ s/\A\s+|\s+\z//gr, $l =~ /\A\s/ ] if $on && $l =~ /\S/;
-plugin/helper/lib/ledgermerge.pm:442	verify	1	subst	gr	-	\s	-	-	-	/r	linear	-	s/\s+/ /gr		my $all = lc join(' ', map { $_->[1] } @f) =~ s/\s+/ /gr;
-plugin/helper/lib/ledgermerge.pm:443	verify	1	qr	-	-	-	-	\w,\b	-	-	linear	-	qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}]*([UDX]-[0-9]+)\b/		my $row = qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}]*([UDX]-[0-9]+)\b/;
-plugin/helper/lib/ledgermerge.pm:446	verify	1	match	gi	-	-	-	\b	/i	-	linear	-	/\bsuperseded\b([^"\x{201c}]*?)\bby\b([^"\x{201c}(;]*)/gi		while ($l =~ /\bsuperseded\b([^"\x{201c}]*?)\bby\b([^"\x{201c}(;]*)/gi) {
-plugin/helper/lib/ledgermerge.pm:448	verify	2	match ; dyn =~	- ; -	- ; ?	- ; ?	- ; ?	- ; ?	- ; ?	- ; -	linear ; dynamic	- ; $row	/[UDX]-[0-9]/ ; $row		for my $i (_ids_in($h), ($h !~ /[UDX]-[0-9]/ && $l =~ $row ? $1 : ())) { $fmark{$i} = 1; $fmark{"$i $_"} = 1 for _ids_in($to) }
-plugin/helper/lib/ledgermerge.pm:454	verify	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$row) ; -	$row) ; /\A[-*+|]/		if ($l =~ $row) { $cur = $1 } elsif (!$in && $l =~ /\A[-*+|]/) { undef $cur }
-plugin/helper/lib/ledgermerge.pm:455	verify	2	match ; match	- ; i	- ; -	\s ; \s	- ; -	- ; \W	- ; /i	- ; -	linear ; linear	- ; -	/\A\s*\x{27ea}/ ; /\A\s*(?:[-*]\s+)?none stated\W*\z/i		next if $l =~ /\A\s*\x{27ea}/ || $l =~ /\A\s*(?:[-*]\s+)?none stated\W*\z/i;
-plugin/helper/lib/ledgermerge.pm:456	verify	1	match	i	-	\s	-	\W,\b	/i	-	linear	-	/(?:\A\W*superseded:?|\bsuperseded:)([^"\x{201c}]*?)\bby\b\s*([UDX]-[0-9]+)?/i		my ($h, $to) = $l =~ /(?:\A\W*superseded:?|\bsuperseded:)([^"\x{201c}]*?)\bby\b\s*([UDX]-[0-9]+)?/i;
-plugin/helper/lib/ledgermerge.pm:459	verify	1	dyn !~	-	?	?	?	?	?	-	dynamic	$row)	$row)		if (defined $h && $l !~ $row) { push @lost, "line $n" if grep { !$fmark{ defined $to ? "$_ $to" : $_ } } _ids_in($h); next }
-plugin/helper/lib/ledgermerge.pm:462	verify	3	dyn =~ ; match ; match	- ; - ; i	? ; - ; -	? ; - ; -	? ; - ; -	? ; - ; \b	? ; - ; /i	- ; - ; -	dynamic ; linear ; linear	$row ; - ; -	$row ; /\AU-/ ; /\A[^"\x{201c}]*\bapprov/i		next unless $l =~ $row && $k =~ /\AU-/ && !$free{$k} && $l !~ /\A[^"\x{201c}]*\bapprov/i;
-plugin/helper/lib/ledgermerge.pm:463	verify	1	match	-	-	-	-	-	-	-	linear	-	/"([^"]+)"/		my ($q) = $l =~ /"([^"]+)"/;
-plugin/helper/lib/ledgermerge.pm:465	verify	1	subst	gr	-	\s	-	-	-	/r	linear	-	s/\s+/ /gr		push @lost, $k if index($all, lc($q) =~ s/\s+/ /gr) < 0;
-plugin/helper/lib/ledgermerge.pm:498	in_copy	1	subst	-	-	\s	-	-	-	-	dynamic	$QUOTED	s/\A(?:ask\s+)?$QUOTED(?:\s*\([^)]*\))?//		(my $rest = $c->{rest}) =~ s/\A(?:ask\s+)?$QUOTED(?:\s*\([^)]*\))?//;
-plugin/helper/lib/ledgermerge.pm:499	in_copy	2	match ; match	i ; i	- ; -	\s ; -	- ; -	\b ; \b	/i ; /i	- ; -	linear ; linear	- ; -	/\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded)\b[^;]*\z/i ; /\b(?:open|partly|left|binds?)\b/i		my $done = $rest =~ /\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded)\b[^;]*\z/i && $rest !~ /\b(?:open|partly|left|binds?)\b/i;
+plugin/helper/lib/ledgermerge.pm:316	merge	1	match	i	-	\s	-	\b	/i	-	linear	-	/\bstatus\s+(?:done|answered|superseded)\b/i		my $over = $b->{text} !~ /\bstatus\s+(?:done|answered|superseded)\b/i && !grep { !$ended{$_} && !$was{$_} } @ids;
+plugin/helper/lib/ledgermerge.pm:329	merge	1	subst	sr	-	-	-	-	-	/r	fancy:lookahead	\Q$b->{rest}	s/\A.*?(?=\Q$b->{rest}\E)//sr		my $l1 = "- $ids[0]: " . ($b->{flat} =~ s/\A.*?(?=\Q$b->{rest}\E)//sr);
+plugin/helper/lib/ledgermerge.pm:340	merge	2	match ; match	- ; -	- ; -	- ; -	- ; -	\b ; \b	- ; -	- ; -	linear ; linear	- ; -	/\Aask\b/ ; /\Aask\b/		if ($b->{n} == $b->{end} && $b->{rest} =~ /\Aask\b/ && $d->{rest} =~ /\Aask\b/ && defined $qb && defined $qd && $qb eq $qd) { $say->('state', @ids) }
+plugin/helper/lib/ledgermerge.pm:345	merge	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		(my $v = $bl[$i]) =~ s/\s+\z//;
+plugin/helper/lib/ledgermerge.pm:346	merge	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*\x{27ea}/		next if $have{$v} || $v =~ /\A\s*\x{27ea}/;
+plugin/helper/lib/ledgermerge.pm:348	merge	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?//		(my $n = $v) =~ s/\A\s*(?:[-*]\s+)?//;
+plugin/helper/lib/ledgermerge.pm:349	merge	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		push @{ $r{unnumbered} }, $i + 1 unless grep { $n =~ $_ } @{ $o{none_res} || [] };
+plugin/helper/lib/ledgermerge.pm:367	_write	1	tr	-	-	-	-	-	-	-	tr	-	" -> 		my $at = ($l[$n] =~ tr/"//) % 2 ? $it{$n}{end} : $n;
+plugin/helper/lib/ledgermerge.pm:368	_write	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$l[$at] =~ s/\s+\z//;
+plugin/helper/lib/ledgermerge.pm:386	_write	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my @body = grep { !$rows->[$_]{head} && $l[$_] =~ /\S/ } @in;
+plugin/helper/lib/ledgermerge.pm:389	_write	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?|\s+\z//g		(my $v = $l[ $body[0] ]) =~ s/\A\s*(?:[-*]\s+)?|\s+\z//g;
+plugin/helper/lib/ledgermerge.pm:390	_write	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		$drop{ $body[0] } = 1 if grep { $v =~ $_ } @{ $o->{none_res} || [] };
+plugin/helper/lib/ledgermerge.pm:400	_write	1	match	-	-	-	-	-	-	-	dynamic	$k	/\A$k/		my ($last) = reverse grep { $_->{kind} eq 'entry' && ($_->{toks}[0] // '') =~ /\A$k/ } @di;
+plugin/helper/lib/ledgermerge.pm:426	verify	2	subst ; subst	gr ; gr	- ; -	- ; -	- ; -	- ; -	- ; -	/r ; /r	linear ; linear	- ; -	s/[^a-z]+/ /gr ; s/\A | \z//gr		my $name = sub { lc($_[0] // '') =~ s/[^a-z]+/ /gr =~ s/\A | \z//gr };
+plugin/helper/lib/ledgermerge.pm:432	verify	1	match	-	-	\s	-	-	-	-	linear	-	/\A(#{1,4})\s/		if ($l =~ /\A(#{1,4})\s/) {
+plugin/helper/lib/ledgermerge.pm:438	verify	3	subst ; match ; match	gr ; - ; -	- ; - ; -	\s ; \s ; \S	- ; - ; -	- ; - ; -	- ; - ; -	/r ; - ; -	linear ; linear ; linear	- ; - ; -	s/\A\s+|\s+\z//gr ; /\A\s/ ; /\S/		push @x, [ $n, $l =~ s/\A\s+|\s+\z//gr, $l =~ /\A\s/ ] if $on && $l =~ /\S/;
+plugin/helper/lib/ledgermerge.pm:444	verify	1	subst	gr	-	\s	-	-	-	/r	linear	-	s/\s+/ /gr		my $all = lc join(' ', map { $_->[1] } @f) =~ s/\s+/ /gr;
+plugin/helper/lib/ledgermerge.pm:445	verify	1	qr	-	-	-	-	\w,\b	-	-	linear	-	qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}]*([UDX]-[0-9]+)\b/		my $row = qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}]*([UDX]-[0-9]+)\b/;
+plugin/helper/lib/ledgermerge.pm:448	verify	1	match	gi	-	-	-	\b	/i	-	linear	-	/\bsuperseded\b([^"\x{201c}]*?)\bby\b([^"\x{201c}(;]*)/gi		while ($l =~ /\bsuperseded\b([^"\x{201c}]*?)\bby\b([^"\x{201c}(;]*)/gi) {
+plugin/helper/lib/ledgermerge.pm:450	verify	2	match ; dyn =~	- ; -	- ; ?	- ; ?	- ; ?	- ; ?	- ; ?	- ; -	linear ; dynamic	- ; $row	/[UDX]-[0-9]/ ; $row		for my $i (_ids_in($h), ($h !~ /[UDX]-[0-9]/ && $l =~ $row ? $1 : ())) { $fmark{$i} = 1; $fmark{"$i $_"} = 1 for _ids_in($to) }
+plugin/helper/lib/ledgermerge.pm:456	verify	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$row) ; -	$row) ; /\A[-*+|]/		if ($l =~ $row) { $cur = $1 } elsif (!$in && $l =~ /\A[-*+|]/) { undef $cur }
+plugin/helper/lib/ledgermerge.pm:457	verify	2	match ; match	- ; i	- ; -	\s ; \s	- ; -	- ; \W	- ; /i	- ; -	linear ; linear	- ; -	/\A\s*\x{27ea}/ ; /\A\s*(?:[-*]\s+)?none stated\W*\z/i		next if $l =~ /\A\s*\x{27ea}/ || $l =~ /\A\s*(?:[-*]\s+)?none stated\W*\z/i;
+plugin/helper/lib/ledgermerge.pm:458	verify	1	match	i	-	\s	-	\W,\b	/i	-	linear	-	/(?:\A\W*superseded:?|\bsuperseded:)([^"\x{201c}]*?)\bby\b\s*([UDX]-[0-9]+)?/i		my ($h, $to) = $l =~ /(?:\A\W*superseded:?|\bsuperseded:)([^"\x{201c}]*?)\bby\b\s*([UDX]-[0-9]+)?/i;
+plugin/helper/lib/ledgermerge.pm:461	verify	1	dyn !~	-	?	?	?	?	?	-	dynamic	$row)	$row)		if (defined $h && $l !~ $row) { push @lost, "line $n" if grep { !$fmark{ defined $to ? "$_ $to" : $_ } } _ids_in($h); next }
+plugin/helper/lib/ledgermerge.pm:464	verify	3	dyn =~ ; match ; match	- ; - ; i	? ; - ; -	? ; - ; -	? ; - ; -	? ; - ; \b	? ; - ; /i	- ; - ; -	dynamic ; linear ; linear	$row ; - ; -	$row ; /\AU-/ ; /\A[^"\x{201c}]*\bapprov/i		next unless $l =~ $row && $k =~ /\AU-/ && !$free{$k} && $l !~ /\A[^"\x{201c}]*\bapprov/i;
+plugin/helper/lib/ledgermerge.pm:465	verify	1	match	-	-	-	-	-	-	-	linear	-	/"([^"]+)"/		my ($q) = $l =~ /"([^"]+)"/;
+plugin/helper/lib/ledgermerge.pm:467	verify	1	subst	gr	-	\s	-	-	-	/r	linear	-	s/\s+/ /gr		push @lost, $k if index($all, lc($q) =~ s/\s+/ /gr) < 0;
+plugin/helper/lib/ledgermerge.pm:500	in_copy	1	subst	-	-	\s	-	-	-	-	dynamic	$QUOTED	s/\A(?:ask\s+)?$QUOTED(?:\s*\([^)]*\))?//		(my $rest = $c->{rest}) =~ s/\A(?:ask\s+)?$QUOTED(?:\s*\([^)]*\))?//;
+plugin/helper/lib/ledgermerge.pm:501	in_copy	2	match ; match	i ; i	- ; -	\s ; -	- ; -	\b ; \b	/i ; /i	- ; -	linear ; linear	- ; -	/\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded)\b[^;]*\z/i ; /\b(?:open|partly|left|binds?)\b/i		my $done = $rest =~ /\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded)\b[^;]*\z/i && $rest !~ /\b(?:open|partly|left|binds?)\b/i;
 plugin/helper/lib/lock.pm:57	_text	1	subst	s	-	-	-	-	-	-	fancy:possessive	-	s/((?:[^\\]++|\\u[0-9A-Fa-f]{4}|\\[^u])*+).*\z/$1/s		$s =~ s/((?:[^\\]++|\\u[0-9A-Fa-f]{4}|\\[^u])*+).*\z/$1/s;
 plugin/helper/lib/lock.pm:69	_cut_native	1	qr	s	-	-	-	-	-	-	fancy:possessive	-	qr/"((?:[^"\\]++|\\.)*+)("|\\?\z)/s		my $str = qr/"((?:[^"\\]++|\\.)*+)("|\\?\z)/s;
 plugin/helper/lib/lock.pm:70	_cut_native	1	match	-	-	-	-	-	-	-	linear	-	/\A\{/		my $ours = $raw =~ /\A\{/ ? 1 : 0;
@@ -2588,21 +2589,21 @@ plugin/helper/lib/skills/begin.pm:46	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A(?:lane|
 plugin/helper/lib/skills/begin.pm:60	slug	1	subst	g	-	-	-	-	-	-	linear	-	s/[^a-z0-9]+/-/g		$s =~ s/[^a-z0-9]+/-/g;
 plugin/helper/lib/skills/begin.pm:61	slug	1	subst	g	-	-	-	-	-	-	linear	-	s/\A-+|-+\z//g		$s =~ s/\A-+|-+\z//g;
 plugin/helper/lib/skills/begin.pm:63	slug	1	subst	-	-	-	-	-	-	-	linear	-	s/-+\z//		$s =~ s/-+\z//;
-plugin/helper/lib/skills/begin.pm:404	next_ids	1	match	g	-	-	-	-	-	-	fancy:lookbehind,lookahead	-	/(?<![A-Za-z0-9])([UDX])-([0-9]{1,6})(?![0-9])/g		while ($t =~ /(?<![A-Za-z0-9])([UDX])-([0-9]{1,6})(?![0-9])/g) { $max{$1} = $2 if $2 > $max{$1} }
-plugin/helper/lib/skills/begin.pm:415	_rel	1	subst	r	-	-	-	-	-	/r	linear	\Q$r	s/\A\Q$r\E\///r		return $p =~ s/\A\Q$r\E\///r;
-plugin/helper/lib/skills/begin.pm:425	_bucket_holder	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A(.+)\.json\z/ ; /\.lineage\.json\z/		next unless $f =~ /\A(.+)\.json\z/ && $f !~ /\.lineage\.json\z/;
-plugin/helper/lib/skills/begin.pm:451	_inflight_line	1	match	-	-	-	-	-	-	-	linear	-	/\AIn flight/		if ($h->{name} =~ /\AIn flight/) { $lit = $h->{literal}; last }
-plugin/helper/lib/skills/begin.pm:482	_queue	1	dyn =~	-	?	?	?	?	?	-	dynamic	$LANE_RE	$LANE_RE		my $lane = defined $l->{lane} && $l->{lane} =~ $LANE_RE ? $l->{lane} : undef;
-plugin/helper/lib/skills/begin.pm:524	sidecar_tasks	1	match	-	-	-	-	-	-	-	linear	-	/cron/		kind   => $t->{kind} // $t->{type} // ($key =~ /cron/ ? 'cron' : 'shell'),
-plugin/helper/lib/skills/begin.pm:543	_tmp_candidates	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		if skills::util::test_mode() && ($ENV{STORE_TEST_PATHS_MAX} // '') =~ /\A[1-9][0-9]{0,9}\z/;
-plugin/helper/lib/skills/begin.pm:554	_tmp_candidates	1	tr	-	-	-	-	-	-	-	tr	-	\n -> 		$unread += ($buf =~ tr/\n//);
-plugin/helper/lib/skills/begin.pm:581	cut_prefix	1	match	s	-	-	-	-	-	-	linear	-	m{\A[A-Za-z_][A-Za-z0-9_-]*[=:](/.*)\z}s		return $p =~ m{\A[A-Za-z_][A-Za-z0-9_-]*[=:](/.*)\z}s ? $1 : $p;
-plugin/helper/lib/skills/begin.pm:596	junk_path	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return 1 unless defined $p && $p =~ m{\A/};
-plugin/helper/lib/skills/begin.pm:597	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/\$(?:[A-Za-z_{(\$]|\z)/		return 1 if $p =~ /\$(?:[A-Za-z_{(\$]|\z)/;
-plugin/helper/lib/skills/begin.pm:598	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/[*\[\]{}\\]/		return 1 if $p =~ /[*\[\]{}\\]/;
-plugin/helper/lib/skills/begin.pm:599	junk_path	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.\.(?:/|\z)}		return 1 if $p =~ m{(?:\A|/)\.\.\.(?:/|\z)};
-plugin/helper/lib/skills/begin.pm:600	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/-\z/		return 1 if $p =~ /-\z/;
-plugin/helper/lib/skills/begin.pm:601	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdifxXcu]/		return 1 if $p =~ /%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdifxXcu]/;
+plugin/helper/lib/skills/begin.pm:428	next_ids	1	match	g	-	-	-	-	-	-	fancy:lookbehind,lookahead	-	/(?<![A-Za-z0-9])([UDX])-([0-9]{1,6})(?![0-9])/g		while ($t =~ /(?<![A-Za-z0-9])([UDX])-([0-9]{1,6})(?![0-9])/g) { $max{$1} = $2 if $2 > $max{$1} }
+plugin/helper/lib/skills/begin.pm:439	_rel	1	subst	r	-	-	-	-	-	/r	linear	\Q$r	s/\A\Q$r\E\///r		return $p =~ s/\A\Q$r\E\///r;
+plugin/helper/lib/skills/begin.pm:449	_bucket_holder	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A(.+)\.json\z/ ; /\.lineage\.json\z/		next unless $f =~ /\A(.+)\.json\z/ && $f !~ /\.lineage\.json\z/;
+plugin/helper/lib/skills/begin.pm:475	_inflight_line	1	match	-	-	-	-	-	-	-	linear	-	/\AIn flight/		if ($h->{name} =~ /\AIn flight/) { $lit = $h->{literal}; last }
+plugin/helper/lib/skills/begin.pm:506	_queue	1	dyn =~	-	?	?	?	?	?	-	dynamic	$LANE_RE	$LANE_RE		my $lane = defined $l->{lane} && $l->{lane} =~ $LANE_RE ? $l->{lane} : undef;
+plugin/helper/lib/skills/begin.pm:548	sidecar_tasks	1	match	-	-	-	-	-	-	-	linear	-	/cron/		kind   => $t->{kind} // $t->{type} // ($key =~ /cron/ ? 'cron' : 'shell'),
+plugin/helper/lib/skills/begin.pm:567	_tmp_candidates	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		if skills::util::test_mode() && ($ENV{STORE_TEST_PATHS_MAX} // '') =~ /\A[1-9][0-9]{0,9}\z/;
+plugin/helper/lib/skills/begin.pm:578	_tmp_candidates	1	tr	-	-	-	-	-	-	-	tr	-	\n -> 		$unread += ($buf =~ tr/\n//);
+plugin/helper/lib/skills/begin.pm:605	cut_prefix	1	match	s	-	-	-	-	-	-	linear	-	m{\A[A-Za-z_][A-Za-z0-9_-]*[=:](/.*)\z}s		return $p =~ m{\A[A-Za-z_][A-Za-z0-9_-]*[=:](/.*)\z}s ? $1 : $p;
+plugin/helper/lib/skills/begin.pm:620	junk_path	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return 1 unless defined $p && $p =~ m{\A/};
+plugin/helper/lib/skills/begin.pm:621	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/\$(?:[A-Za-z_{(\$]|\z)/		return 1 if $p =~ /\$(?:[A-Za-z_{(\$]|\z)/;
+plugin/helper/lib/skills/begin.pm:622	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/[*\[\]{}\\]/		return 1 if $p =~ /[*\[\]{}\\]/;
+plugin/helper/lib/skills/begin.pm:623	junk_path	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.\.(?:/|\z)}		return 1 if $p =~ m{(?:\A|/)\.\.\.(?:/|\z)};
+plugin/helper/lib/skills/begin.pm:624	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/-\z/		return 1 if $p =~ /-\z/;
+plugin/helper/lib/skills/begin.pm:625	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdifxXcu]/		return 1 if $p =~ /%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdifxXcu]/;
 plugin/helper/lib/skills/cli.pm:50	main	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$e =~ s/\s+\z//;
 plugin/helper/lib/skills/cli.pm:51	main	1	subst	g	-	-	-	-	-	-	linear	-	s/\n/ /g		$e =~ s/\n/ /g;
 plugin/helper/lib/skills/core.pm:122	roots_check	1	subst	-	-	\s	-	-	-	-	linear	-	s/\AREFUSED:\s*//		$r =~ s/\AREFUSED:\s*//;
@@ -2877,32 +2878,34 @@ plugin/helper/lib/skills/publish.pm:76	run	1	match	-	-	\S	-	-	-	-	linear	-	/\S/	
 plugin/helper/lib/skills/publish.pm:79	run	1	subst	r	-	\s	-	-	-	/r	linear	-	s/\s+\z//r		_refuse($ctx, $row, ($@ =~ s/\s+\z//r)) unless $need;
 plugin/helper/lib/skills/publish.pm:99	run	1	match	-	-	-	-	-	-	-	linear	-	/\.md\z/		next unless $f =~ /\.md\z/ && -f "$dir/restart/$f";
 plugin/helper/lib/skills/publish.pm:168	run	2	subst ; match	r ; -	- ; -	\s ; -	- ; -	- ; -	- ; -	/r ; -	linear ; linear	- ; -	s/\s+\z//r ; /\Aspec-missing /		if (!$r) { my $e = $@; _refuse($ctx, $row, $e =~ s/\s+\z//r) if $e =~ /\Aspec-missing /; die $e }
-plugin/helper/lib/skills/publish.pm:317	run	1	subst	m	-	-	-	-	-	-	linear	\Q$t	s/^\Q$t\E\n//m		$final =~ s/^\Q$t\E\n//m;
-plugin/helper/lib/skills/publish.pm:350	run	2	match ; match	m ; i	- ; -	\s,\S ; -	- ; -	- ; -	- ; /i	- ; -	linear ; linear	- ; -	/^\s*script:\s*(\S+)/m ; /\Anone\z/i		if ($t =~ /^\s*script:\s*(\S+)/m && $1 !~ /\Anone\z/i) {
-plugin/helper/lib/skills/publish.pm:352	run	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
-plugin/helper/lib/skills/publish.pm:356	run	1	match	-	-	-	-	-	-	-	linear	-	/\n\z/		$t .= "\n" unless $t =~ /\n\z/;
-plugin/helper/lib/skills/publish.pm:358	run	1	match	-	-	-	-	-	-	-	linear	-	/\A(.+)\.md\z/		my ($item) = $f =~ /\A(.+)\.md\z/;
-plugin/helper/lib/skills/publish.pm:397	run	1	dyn =~	-	?	?	?	?	?	-	dynamic	$LANE_RE	$LANE_RE		queue_lane => (defined $s->{queue_lane} && $s->{queue_lane} =~ $LANE_RE ? $s->{queue_lane} : undef),
-plugin/helper/lib/skills/publish.pm:412	run	2	dyn !~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$mre) ; $sre)	$mre) ; $sre)		die "marker does not match the spec grammar\n" if ($mre && $marker !~ $mre) || ($sre && $sentinel !~ $sre);
-plugin/helper/lib/skills/publish.pm:413	run	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		(my $btxt = $body) =~ s/\s+\z//;
-plugin/helper/lib/skills/publish.pm:420	run	1	subst	g	-	-	-	-	-	-	linear	-	s/\@self\@/$path/g		(my $bb = $btxt) =~ s/\@self\@/$path/g;
-plugin/helper/lib/skills/publish.pm:467	run	1	match	-	-	-	-	-	-	-	linear	-	/\Alane:/		$n{lane} = $fm{queue_lane} if defined $fm{queue_lane} && $fm{queue_lane} =~ /\Alane:/;
-plugin/helper/lib/skills/publish.pm:501	run	1	match	-	-	-	-	-	-	-	linear	-	/\Asecret/		$why .= ' ' . join(',', @{ $x->{rules} }) if $why =~ /\Asecret/ && @{ $x->{rules} };
-plugin/helper/lib/skills/publish.pm:523	_draft_lines	1	subst	e	-	-	-	\b	-	e	linear	-	s{\A(line )([0-9]+)\b} $1 . ($map->{$2} // $2) }e		$w =~ s{\A(line )([0-9]+)\b}{ $1 . ($map->{$2} // $2) }e;
-plugin/helper/lib/skills/publish.pm:524	_draft_lines	1	subst	e	-	\S	-	\b	-	e	linear	-	s{(\blines=)(\S+)}↵                my $p = $1;↵                my (%seen, @n, @o);↵                for my $x (split /,/, $2) {↵                    if ($x =~ /\A[0-9]+\z/) { my $d = $map->{$x} // $x; …		$w =~ s{(\blines=)(\S+)}{
-plugin/helper/lib/skills/publish.pm:528	_draft_lines	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		if ($x =~ /\A[0-9]+\z/) { my $d = $map->{$x} // $x; push @n, $d unless $seen{$d}++ }
-plugin/helper/lib/skills/publish.pm:556	_job_lines	1	match	m	-	\s	-	\d	-	-	linear	-	/^\s*item:\s*B-\d+.*?runtime id\s+([A-Za-z0-9._:-]+)/m		my ($rid) = $t =~ /^\s*item:\s*B-\d+.*?runtime id\s+([A-Za-z0-9._:-]+)/m;
-plugin/helper/lib/skills/publish.pm:557	_job_lines	1	match	m	-	\s	-	-	-	-	linear	-	/^\s*job:/m		return $t unless defined $rid && $t !~ /^\s*job:/m;
-plugin/helper/lib/skills/publish.pm:560	_job_lines	1	subst	m	-	\s	-	-	-	-	linear	-	s/^(\s*item:[^\n]*\n)/$1job: $rid · not recorded\n/m		$t =~ s/^(\s*item:[^\n]*\n)/$1job: $rid · not recorded\n/m;
-plugin/helper/lib/skills/publish.pm:565	_job_lines	2	match ; subst	m ; m	- ; -	\s ; \s	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/^\s*command:/m ; s/^(\s*)command:[^\n]*/$1command: $cmd/m		if ($t =~ /^\s*command:/m) { $t =~ s/^(\s*)command:[^\n]*/$1command: $cmd/m }
-plugin/helper/lib/skills/publish.pm:566	_job_lines	1	subst	m	-	\s	-	-	-	-	linear	-	s/^(\s*item:[^\n]*\n)/$1command: $cmd\n/m		else { $t =~ s/^(\s*item:[^\n]*\n)/$1command: $cmd\n/m }
-plugin/helper/lib/skills/publish.pm:567	_job_lines	1	subst	m	-	\s	-	-	-	-	linear	-	s/^(\s*item:[^\n]*\n)/$1job: $rid · recorded\n/m		$t =~ s/^(\s*item:[^\n]*\n)/$1job: $rid · recorded\n/m;
-plugin/helper/lib/skills/publish.pm:635	_claimed_free	1	match	-	-	-	-	-	-	-	linear	\Q$s->{stem}	/\A\Q$s->{stem}\E(?:-[0-9]+)?\.md\z/		return File::Basename::basename($p) =~ /\A\Q$s->{stem}\E(?:-[0-9]+)?\.md\z/ ? 1 : 0;
-plugin/helper/lib/skills/publish.pm:645	_attempt	1	match	g	-	-	-	-	-	-	linear	-	/\n/g		my $n = () = $t =~ /\n/g;
-plugin/helper/lib/skills/publish.pm:669	_ledger_base	1	tr	-	-	-	-	-	-	-	tr	-	\n -> 		return { text => $d->{body}, at => ($i > 0 ? (substr($d->{text}, 0, $i) =~ tr/\n//) : 0) };
-plugin/helper/lib/skills/publish.pm:689	_refuse	1	subst	sr	-	\s	-	-	-	/r	linear	-	s/\s.*//sr		my $class = $why =~ s/\s.*//sr;
-plugin/helper/lib/skills/publish.pm:709	_scan	1	match	-	-	-	-	-	-	-	linear	-	/\A(full|excerpt)\z/		return $r->{scan} && $r->{scan} =~ /\A(full|excerpt)\z/ ? $r->{scan} : 'full';
-plugin/helper/lib/skills/publish.pm:718	_cc_version	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z.+-]{1,32}\z/		return (defined $v && !ref $v && $v =~ /\A[0-9A-Za-z.+-]{1,32}\z/) ? $v : undef;
+plugin/helper/lib/skills/publish.pm:267	run	1	match	-	-	-	-	-	-	-	linear	-	/\AU-[0-9]+\z/		my @left = grep { !$was_told{$_} } map { $_->[1] } grep { $_->[0] eq 'approval-dropped' && $_->[1] =~ /\AU-[0-9]+\z/ } @a;
+plugin/helper/lib/skills/publish.pm:281	run	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; - ; \s	- ; - ; -	\b ; - ; \b	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\breport\b/ ; /\Anone needed/ ; /;\s*else\b/		$f = "none for this handoff, it is saved; in the next one: $f" if $saved && $f !~ /\breport\b/ && !($f =~ /\Anone needed/ && $f !~ /;\s*else\b/);
+plugin/helper/lib/skills/publish.pm:329	run	1	subst	m	-	-	-	-	-	-	linear	\Q$t	s/^\Q$t\E\n//m		$final =~ s/^\Q$t\E\n//m;
+plugin/helper/lib/skills/publish.pm:362	run	2	match ; match	m ; i	- ; -	\s,\S ; -	- ; -	- ; -	- ; /i	- ; -	linear ; linear	- ; -	/^\s*script:\s*(\S+)/m ; /\Anone\z/i		if ($t =~ /^\s*script:\s*(\S+)/m && $1 !~ /\Anone\z/i) {
+plugin/helper/lib/skills/publish.pm:364	run	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
+plugin/helper/lib/skills/publish.pm:368	run	1	match	-	-	-	-	-	-	-	linear	-	/\n\z/		$t .= "\n" unless $t =~ /\n\z/;
+plugin/helper/lib/skills/publish.pm:370	run	1	match	-	-	-	-	-	-	-	linear	-	/\A(.+)\.md\z/		my ($item) = $f =~ /\A(.+)\.md\z/;
+plugin/helper/lib/skills/publish.pm:409	run	1	dyn =~	-	?	?	?	?	?	-	dynamic	$LANE_RE	$LANE_RE		queue_lane => (defined $s->{queue_lane} && $s->{queue_lane} =~ $LANE_RE ? $s->{queue_lane} : undef),
+plugin/helper/lib/skills/publish.pm:424	run	2	dyn !~ ; dyn !~	- ; -	? ; ?	? ; ?	? ; ?	? ; ?	? ; ?	- ; -	dynamic ; dynamic	$mre) ; $sre)	$mre) ; $sre)		die "marker does not match the spec grammar\n" if ($mre && $marker !~ $mre) || ($sre && $sentinel !~ $sre);
+plugin/helper/lib/skills/publish.pm:425	run	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		(my $btxt = $body) =~ s/\s+\z//;
+plugin/helper/lib/skills/publish.pm:432	run	1	subst	g	-	-	-	-	-	-	linear	-	s/\@self\@/$path/g		(my $bb = $btxt) =~ s/\@self\@/$path/g;
+plugin/helper/lib/skills/publish.pm:479	run	1	match	-	-	-	-	-	-	-	linear	-	/\Alane:/		$n{lane} = $fm{queue_lane} if defined $fm{queue_lane} && $fm{queue_lane} =~ /\Alane:/;
+plugin/helper/lib/skills/publish.pm:513	run	1	match	-	-	-	-	-	-	-	linear	-	/\Asecret/		$why .= ' ' . join(',', @{ $x->{rules} }) if $why =~ /\Asecret/ && @{ $x->{rules} };
+plugin/helper/lib/skills/publish.pm:535	_draft_lines	1	subst	e	-	-	-	\b	-	e	linear	-	s{\A(line )([0-9]+)\b} $1 . ($map->{$2} // $2) }e		$w =~ s{\A(line )([0-9]+)\b}{ $1 . ($map->{$2} // $2) }e;
+plugin/helper/lib/skills/publish.pm:536	_draft_lines	1	subst	e	-	\S	-	\b	-	e	linear	-	s{(\blines=)(\S+)}↵                my $p = $1;↵                my (%seen, @n, @o);↵                for my $x (split /,/, $2) {↵                    if ($x =~ /\A[0-9]+\z/) { my $d = $map->{$x} // $x; …		$w =~ s{(\blines=)(\S+)}{
+plugin/helper/lib/skills/publish.pm:540	_draft_lines	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		if ($x =~ /\A[0-9]+\z/) { my $d = $map->{$x} // $x; push @n, $d unless $seen{$d}++ }
+plugin/helper/lib/skills/publish.pm:568	_job_lines	1	match	m	-	\s	-	\d	-	-	linear	-	/^\s*item:\s*B-\d+.*?runtime id\s+([A-Za-z0-9._:-]+)/m		my ($rid) = $t =~ /^\s*item:\s*B-\d+.*?runtime id\s+([A-Za-z0-9._:-]+)/m;
+plugin/helper/lib/skills/publish.pm:569	_job_lines	1	match	m	-	\s	-	-	-	-	linear	-	/^\s*job:/m		return $t unless defined $rid && $t !~ /^\s*job:/m;
+plugin/helper/lib/skills/publish.pm:572	_job_lines	1	subst	m	-	\s	-	-	-	-	linear	-	s/^(\s*item:[^\n]*\n)/$1job: $rid · not recorded\n/m		$t =~ s/^(\s*item:[^\n]*\n)/$1job: $rid · not recorded\n/m;
+plugin/helper/lib/skills/publish.pm:577	_job_lines	2	match ; subst	m ; m	- ; -	\s ; \s	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/^\s*command:/m ; s/^(\s*)command:[^\n]*/$1command: $cmd/m		if ($t =~ /^\s*command:/m) { $t =~ s/^(\s*)command:[^\n]*/$1command: $cmd/m }
+plugin/helper/lib/skills/publish.pm:578	_job_lines	1	subst	m	-	\s	-	-	-	-	linear	-	s/^(\s*item:[^\n]*\n)/$1command: $cmd\n/m		else { $t =~ s/^(\s*item:[^\n]*\n)/$1command: $cmd\n/m }
+plugin/helper/lib/skills/publish.pm:579	_job_lines	1	subst	m	-	\s	-	-	-	-	linear	-	s/^(\s*item:[^\n]*\n)/$1job: $rid · recorded\n/m		$t =~ s/^(\s*item:[^\n]*\n)/$1job: $rid · recorded\n/m;
+plugin/helper/lib/skills/publish.pm:647	_claimed_free	1	match	-	-	-	-	-	-	-	linear	\Q$s->{stem}	/\A\Q$s->{stem}\E(?:-[0-9]+)?\.md\z/		return File::Basename::basename($p) =~ /\A\Q$s->{stem}\E(?:-[0-9]+)?\.md\z/ ? 1 : 0;
+plugin/helper/lib/skills/publish.pm:657	_attempt	1	match	g	-	-	-	-	-	-	linear	-	/\n/g		my $n = () = $t =~ /\n/g;
+plugin/helper/lib/skills/publish.pm:681	_ledger_base	1	tr	-	-	-	-	-	-	-	tr	-	\n -> 		return { text => $d->{body}, at => ($i > 0 ? (substr($d->{text}, 0, $i) =~ tr/\n//) : 0) };
+plugin/helper/lib/skills/publish.pm:701	_refuse	1	subst	sr	-	\s	-	-	-	/r	linear	-	s/\s.*//sr		my $class = $why =~ s/\s.*//sr;
+plugin/helper/lib/skills/publish.pm:721	_scan	1	match	-	-	-	-	-	-	-	linear	-	/\A(full|excerpt)\z/		return $r->{scan} && $r->{scan} =~ /\A(full|excerpt)\z/ ? $r->{scan} : 'full';
+plugin/helper/lib/skills/publish.pm:730	_cc_version	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z.+-]{1,32}\z/		return (defined $v && !ref $v && $v =~ /\A[0-9A-Za-z.+-]{1,32}\z/) ? $v : undef;
 plugin/helper/lib/skills/restore.pm:70	restore	1	match	-	-	-	-	-	-	-	linear	-	/\A(.*?)((?:\.[^.]+)?)\z/		my ($stem, $ext) = $name =~ /\A(.*?)((?:\.[^.]+)?)\z/;
 plugin/helper/lib/skills/restore.pm:102	stash	1	match	-	-	-	-	-	-	-	linear	-	/\A(.*?)((?:\.[^.]+)?)\z/		my ($stem, $ext) = $name =~ /\A(.*?)((?:\.[^.]+)?)\z/;
 plugin/helper/lib/skills/risk.pm:77	-	1	qr	-	-	-	-	-	-	-	linear	-	qr{(?:\A|/)(?:GNUmakefile|[Mm]akefile(?:\.[^/]*)?|[^/]*\.mk|package\.json|\.npmrc|\.yarnrc(?:\.yml)?|\.pnpmfile\.c?js|[^/]*\.config\.[cm]?[jt]s|\.babelrc(?:\.[^/]*)?|[Rr]akefile(?:\.rb)?|[^/]*\.rake|…		our $BUILD_DEF_RE = qr{(?:\A|/)(?:GNUmakefile|[Mm]akefile(?:\.[^/]*)?|[^/]*\.mk|package\.json|\.npmrc|\.yarnrc(?:\.yml)?|\.pnpmfile\.c?js|[^/]*\.config\.[cm]?[jt]s|\.babelrc(?:\.[^/]*)?|[Rr]akefile(?:\.rb)?|[^/]*\.rake|Gemfile|gems\.rb|\.b…
@@ -3001,8 +3004,8 @@ plugin/helper/lib/skills/spec.pm:181	clutter_class	1	qr	-	-	-	-	-	-	-	dynamic	$e
 plugin/helper/lib/skills/spec.pm:183	clutter_class	1	match	-	-	-	-	\d	-	-	linear	-	/\A\d+\z/		for my $k (qw(max_lines min_run)) { $c{$k} = $e->{$k} if defined $e->{$k} && $e->{$k} =~ /\A\d+\z/ }
 plugin/helper/lib/skills/spec.pm:195	outward_classes	1	qr	i	-	-	-	-	/i	-	dynamic	$p	qr/$p/i		my $re = eval { qr/$p/i } or next;
 plugin/helper/lib/skills/spec.pm:239	section_caps	1	match	-	-	-	-	\d	-	-	linear	-	/\A\d+\z/		for my $k (keys %$v) { my $h = _heading($k) or next; $out{ $h->{name} } = $v->{$k} if !ref $v->{$k} && $v->{$k} =~ /\A\d+\z/ }
-plugin/helper/lib/skills/stage.pm:20	open_stage	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$dir =~ s{/+\z}{};
-plugin/helper/lib/skills/stage.pm:21	open_stage	1	match	-	-	-	-	-	-	-	linear	-	m{/\.staging/[0-9a-z]+-[0-9a-f]{8}\z}		die skills::cli::refuse('no-stage') unless -d $dir && $dir =~ m{/\.staging/[0-9a-z]+-[0-9a-f]{8}\z};
+plugin/helper/lib/skills/stage.pm:22	open_stage	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$dir =~ s{/+\z}{};
+plugin/helper/lib/skills/stage.pm:23	open_stage	1	match	-	-	-	-	-	-	-	linear	-	m{/\.staging/[0-9a-z]+-[0-9a-f]{8}\z}		die skills::cli::refuse('no-stage') unless -d $dir && $dir =~ m{/\.staging/[0-9a-z]+-[0-9a-f]{8}\z};
 plugin/helper/lib/skills/store.pm:19	parse	1	match	-	-	\s	-	-	-	-	linear	-	/\A---\s*\z/		if (@l && $l[0] =~ /\A---\s*\z/) {
 plugin/helper/lib/skills/store.pm:22	parse	1	match	-	-	\s	-	-	-	-	linear	-	/\A---\s*\z/		if ($l[$i] =~ /\A---\s*\z/) {
 plugin/helper/lib/skills/store.pm:28	parse	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*(#|\z)/		next if $l[$i] =~ /\A\s*(#|\z)/;

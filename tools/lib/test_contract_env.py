@@ -532,15 +532,15 @@ class Planted(unittest.TestCase):
 
     def test_guard_on_an_alias_definition(self):
         self.edit_doc(lambda doc: doc["vars"]["STORE_TEST_PUBLISH_NOLINK"].__setitem__("guards", [
-            {"site": "plugin/helper/lib/skills/publish.pm:586", "src": "plugin/helper/lib/skills/publish.pm:585",
+            {"site": "plugin/helper/lib/skills/publish.pm:598", "src": "plugin/helper/lib/skills/publish.pm:597",
              "anchor": "test_mode()"}]))
-        self.fails_with(r"^GUARD BAD STORE_TEST_PUBLISH_NOLINK guard for plugin/helper/lib/skills/publish\.pm:586: line 585 "
+        self.fails_with(r"^GUARD BAD STORE_TEST_PUBLISH_NOLINK guard for plugin/helper/lib/skills/publish\.pm:598: line 597 "
                         r"defines a test-mode alias; use the alias on the read's line instead$")
 
     def test_alias_dropped_from_the_read_line(self):
         self.edit("plugin/helper/lib/skills/publish.pm", "if $tm && ($ENV{STORE_TEST_PUBLISH_FAIL}",
                   "if ($ENV{STORE_TEST_PUBLISH_FAIL}")
-        self.fails_with(r"^UNGUARDED STORE_TEST_PUBLISH_FAIL: the test-only read at plugin/helper/lib/skills/publish\.pm:602 ")
+        self.fails_with(r"^UNGUARDED STORE_TEST_PUBLISH_FAIL: the test-only read at plugin/helper/lib/skills/publish\.pm:614 ")
 
     def test_perl_read_moved_out_of_its_if_block(self):
         # same line numbers: skills/util.pm:276 now closes its block, so the read on 277 is outside

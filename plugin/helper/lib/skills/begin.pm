@@ -66,7 +66,7 @@ sub slug {
 
 sub run {
     my ($argv) = @_;
-    my $o = skills::cli::opts($argv, 'sid=s', 'topic=s', 'topic-explicit', 'root=s', 'disposable-root=s',
+    my $o = skills::cli::opts($argv, 'sid=s', 'topic=s', 'topic-explicit', 'new-line', 'root=s', 'disposable-root=s',
         'keep-days=s', 'quota-mb=s', 'queue-cmd=s', 'cwd=s');
     die skills::cli::usage('unexpected argument ' . $argv->[0]) if @$argv;
     my %flags = map { $FLAG_KEY{$_} => $o->{$_} } grep { exists $o->{$_} } keys %FLAG_KEY;
@@ -154,11 +154,18 @@ sub run {
     my @own = grep { $is_own->($_) } @cands;
     my @pred = grep { $is_pred->($_) } @cands;
     my @own_chain = grep { $is_own->($_) || $is_pred->($_) } @cands;
+    # 0.1.28: a folder without a handoff of the own chain (a new topic): the chain's last handoff
+    # elsewhere goes on here, so no ruling stays behind; --new-line starts without it.
+    my $moved = @own_chain || $o->{'new-line'} ? undef : _elsewhere($ctx, [ $sid, map { $_->{sid} } @$chain ], $b->{path}, $bucket);
+    if ($moved) {
+        @cands = sort _newest_first @cands, $moved;
+        @own_chain = ($moved);
+    }
     my $base = $cands[0];
     my $kind = !$base ? undef : $is_own->($base) ? 'own' : $is_pred->($base) ? 'chain' : 'foreign';
     my $own_prev = ($kind // '') eq 'foreign' ? $own_chain[0] : undef;
     my $prev = $own_chain[0];    # the own chain's latest file: the commit base
-    my $copy = _newer_copy($ctx, $bucket, [ $sid, keys %chain_sids ], $prev);
+    my $copy = _newer_copy($ctx, ($moved ? skills::store::bucket_of($moved->{path}) : $bucket), [ $sid, keys %chain_sids ], $prev);
     my %carry = (
         previous_kind        => $kind,
         previous_sid8        => ($base ? skills::ctx::sid8($base->{fm}{session_id}) : undef),
@@ -170,6 +177,10 @@ sub run {
     if (($kind // '') eq 'foreign') {
         $carry{carry_notice} = sprintf("not your chain: the newest handoff here is %s's (%s)", $carry{previous_sid8} || 'unknown', $carry{previous_stamp} // 'undated')
             . ($own_prev ? sprintf('; yours is %s (%s)', skills::store::stem_of($own_prev->{path}), _doc_stamp($own_prev) // 'undated') : '');
+    }
+    if ($moved) {
+        $carry{carry_notice} = join '; ', grep { defined } $carry{carry_notice},
+            'no handoff of yours in this folder yet: the ledger goes on from ' . _rel($ctx, $moved->{path});
     }
     my $own_latest;
     if ($own[0]) {
@@ -188,7 +199,7 @@ sub run {
     # newer_foreign: other sessions' files newer than the own chain's latest, minus the
     # base, which is read in full (up to 2 more when the base is foreign). The reply shows
     # the newest of them; begin-full.json holds them all. Paths relative to the root.
-    my $since = $own[0] ? $own[0]{epoch} : ($prev ? $prev->{epoch} : undef);
+    my $since = $own[0] ? $own[0]{epoch} : ($prev && !$moved ? $prev->{epoch} : undef);
     my @foreign = grep {
         my $s = $_->{fm}{session_id} // '';
         $s ne $sid && !$chain_sids{$s} && (!defined $since || ($_->{epoch} // 0) > $since)
@@ -371,6 +382,19 @@ sub _stage_meta {
 sub _doc_stamp {
     my ($d) = @_;
     return defined $d->{epoch} ? skills::util::stamp($d->{epoch}) : $d->{fm}{date};
+}
+
+# _elsewhere(ctx, [sids], the bucket before a re-pin, the bucket) -> the newest handoff of the own chain
+# outside the bucket: in the folder the session was in, or the last one a pin of the chain names.
+sub _elsewhere {
+    my ($ctx, $sids, $was, $bucket) = @_;
+    my %sid = map { $_ => 1 } @$sids;
+    my @d = map { my $pin = skills::ctx::pin_read($ctx, $_) || {};
+                  my $p = ref $pin->{last_handoff} eq 'HASH' ? $pin->{last_handoff}{path} : undef;
+                  defined $p && !ref $p && -f $p && skills::store::in_store($ctx, $p) ? skills::store::read_doc($p) : () } @$sids;
+    push @d, map { @{ skills::store::docs_in($_) } } @{ skills::store::twin_buckets($ctx, $was) } if defined $was && $was ne $bucket;
+    my ($n) = sort _newest_first grep { $_ && skills::store::is_handoff($_) && !skills::store::imported($_) && $sid{ $_->{fm}{session_id} // '' } } @d;
+    return $n;
 }
 
 # _newer_copy(ctx, bucket, [sids], handoff) -> the own chain's newest main summary copy with an ok

@@ -63,6 +63,28 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-9: \"ship the log change\" — scope log; U-2 still applies; U-7 is separate\n- U-10: \"to staging\" — scope staging · U-3 unchanged\n```\n- U-1: an example of a row\n```\n## Decisions and do-not-re-raise\n- D-9: use a lock file — because two jobs race; D-5 stays in force\n- D-6, D-8: log to a file in JSON — because CI reads files now (agent)\n- D-9 and D-5 are about the server\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
+   "name": "an approval left out refuses once",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry1",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "^REFUSED: ledger-approvals U-7: "
+    ],
+    "stdout_lacks": [
+     "^Wrote handoff to: "
+    ]
+   }
+  },
+  {
    "name": "all of them come back or are named",
    "cwd": "$TMP/repo",
    "argv": [

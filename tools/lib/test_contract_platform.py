@@ -1107,7 +1107,7 @@ class Planted(unittest.TestCase):
                 f.write(t.replace(old, new, 1))
         self.fails(r"^SRC W-PROC-4 plugin/helper/lib/skills/wait\.pm:67-68: \[.*POSIX::_exit\(128 \+ 2\).*\] not in the lines",
                    r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:645,664-667: \['POSIX::_exit\(128 \+ 15\)'\] not in the lines",
-                   r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:587,594: ",
+                   r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:599,606: ",
                    r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,28-30,37,44,51,58,65,72: lines 7 hold none of ",
                    r"^SRC W-HOOK-1 src/launcher\.tmpl:197-208: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
 

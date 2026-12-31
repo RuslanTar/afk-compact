@@ -312,7 +312,9 @@ sub merge {
                 $hand_over->($b);
                 next;
             }
-            my $t = @ids == 1 && $said{ $ids[0] } ? $cut->($b) : $b->{text};
+            # a replaced ask comes back beside its mark, never as open
+            my $over = $b->{text} !~ /\bstatus\s+(?:done|answered|superseded)\b/i && !grep { !$ended{$_} && !$was{$_} } @ids;
+            my $t = $over || (@ids == 1 && $said{ $ids[0] }) ? $cut->($b) : $b->{text};
             $add->($t, $to, [@ids], (grep { !$ended{$_} && !$hold{$_} } @ids) ? 0 : 1);
             next;
         }

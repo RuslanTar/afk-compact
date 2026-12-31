@@ -260,6 +260,13 @@ sub run {
         $row->{approvals}{context} = $ap->{context} if $ap->{context};
         $row->{approval_classes} = $ap->{classes} || [];
     }
+    # 0.1.28: a usable approval the draft neither holds nor ends is named before anything is written:
+    # publish refuses once for it, and the next call saves without it.
+    my $told_f = "$dir/$skills::stage::APPR_TOLD";
+    my %was_told = map { $_ => 1 } split /\n/, skills::util::read_text($told_f) // '';
+    my @left = grep { !$was_told{$_} } map { $_->[1] } grep { $_->[0] eq 'approval-dropped' && $_->[1] =~ /\AU-[0-9]+\z/ } @a;
+    skills::util::append_line($told_f, "$_\n") for @left;
+    my $saved = !@b && !@left;   # the lines below are printed for a file that is then written
     # Under the first line of each id in this run, its `  why: … · fix: …` line from
     # the spec's lint_texts (an id without one is a build failure, AT-TX-03; a spec without
     # lint_texts at all, an older one, prints the first lines only).
@@ -269,7 +276,10 @@ sub run {
         my ($id) = @_;
         return if !%$texts || $told{$id}++;
         my $t = $texts->{$id} or die "lint id $id has no lint_texts entry in the spec\n";
-        skills::cli::say("  why: $t->{why} · fix: $t->{fix}");
+        # a saved stage is never published again, so its fix is one for the report or the next handoff
+        my $f = $t->{fix};
+        $f = "none for this handoff, it is saved; in the next one: $f" if $saved && $f !~ /\breport\b/ && !($f =~ /\Anone needed/ && $f !~ /;\s*else\b/);
+        skills::cli::say("  why: $t->{why} · fix: $f");
     };
     for (@b) { skills::cli::say("LINT $_->[0] $_->[1]"); $why->($_->[0]) }
     # A moved line needs no Edit: its why/fix line says so (the rule's own fix asks for a rewrite,
@@ -302,6 +312,8 @@ sub run {
         $ctx->log('handoff_publish', $row);
         die skills::cli::refuse(sprintf('lint (%d blocking); draft kept at %s/body.md', scalar @b, $dir));
     }
+    _refuse($ctx, $row, 'ledger-approvals ' . join(', ', @left) . ': not in the draft; write each into ## Approvals of body.md with its present state'
+        . ' (not yet used, used <stamp>, or context only when denied), or end it with a Superseded line, then publish again; a second publish saves without them') if @left;
     # Only a written file holds moved lines (a refused draft is kept as written).
     $row->{approvals_moved} = scalar @$moved if @$moved;
     # The ledger lines the draft left out go back into the written text (never into body.md), after

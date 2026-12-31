@@ -70,7 +70,7 @@ it; none: no helper code compiles it):
 | Patterns | core | skills | watch |
 |---|---|---|---|
 | `secret_rules.*` (18) | `spec.pm:61` (`secrets.pm:107`, also for skills through `skills::core::secrets_scan`; `trial.pm:532`) | - | `watch/export.pm:612` (no core rule set loaded) |
-| `marker_re` | `spec.pm:39` (`detect.pm:189`) | `skills/spec.pm:151` (`skills/publish.pm:411`, `skills/lint.pm:139`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `marker_re` | `spec.pm:39` (`detect.pm:189`) | `skills/spec.pm:151` (`skills/publish.pm:423`, `skills/lint.pm:139`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `marker_scopeless_re` (0.1.19) | `spec.pm:39` (`detect.pm:192`, also for skills through `skills::core::detect_summary`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `sentinel_re` | `spec.pm:39` (`detect.pm:146,190`, `handoff_turn.pm:163`, `copies.pm:863`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `instr_marker_re` | `spec.pm:39` (`detect.pm:422`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42,62`) |
@@ -339,7 +339,7 @@ skills/lint.pm:512 my @logcl = grep { defined } map {
 skills/lint.pm:515 my $hr = skills::spec::clutter_class('hash-run');
 skills/lint.pm:594 my $idr = $at{'id-range'} ? skills::spec::id_range_re() : undef;
 skills/measure_handoff.pm:222 my $classes = eval { skills::spec::outward_classes() } || [];
-skills/publish.pm:411 my ($mre, $sre) = (skills::spec::marker_re(),
+skills/publish.pm:423 my ($mre, $sre) = (skills::spec::marker_re(),
 skills/risk.pm:143 for my $c (@{ skills::spec::get('outward_classes') || [] }) {
 skills/risk.pm:145 my $re = eval { qr/$c->{re}/ } or next;
 skills/risk.pm:164 for my $c (@{ skills::spec::get('risk_classes') || [] }) {
