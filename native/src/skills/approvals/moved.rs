@@ -3,7 +3,7 @@
 //! (`code_sections`).
 
 use super::records::{Forms, is_approval_line, is_heading, section_lines};
-use crate::jsonc::{self, Num};
+use crate::jsonc::{self, Num, PStr};
 use crate::skills::perl::{Cap, S, fmt, join, quote, re, s};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -35,6 +35,25 @@ fn advance(w: usize, x: &[u8]) -> usize {
     x.iter().fold(w, step)
 }
 
+/// `(?=\S)` at a place of the line. That one character is all it reads: a copy of the rest of the line at
+/// each marker makes a line of n markers take n squared steps.
+fn solid(l: &S, at: usize) -> bool {
+    let b = &l.0.b[at..];
+    match b.first() {
+        None => false,
+        Some(c) if c.is_ascii() => !matches!(c, 0x09..=0x0d | b' '),
+        Some(_) => {
+            let more = b[1..].iter().take_while(|c| **c & 0xc0 == 0x80).count();
+            let n = if l.0.utf8 { 1 + more } else { 1 };
+            let c = PStr {
+                b: b[..n].to_vec(),
+                utf8: l.0.utf8,
+            };
+            S(c).m(r"\A\S", "")
+        }
+    }
+}
+
 /// Whether one of the line's leading list markers is followed by more than 4 columns.
 fn wide_marker(l: &S) -> bool {
     let b = &l.0.b[..];
@@ -54,7 +73,7 @@ fn wide_marker(l: &S) -> bool {
             _ => return false,
         };
         let text = end + blanks(end);
-        if text == end || !l.rest(text).m(r"\A\S", "") {
+        if text == end || !solid(l, text) {
             return false;
         }
         let from = advance(col, &b[p..end]);
@@ -528,4 +547,45 @@ fn references(
         (m.see, m.see_both) = (see, see_both);
     }
     was
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_stands_behind_a_marker() {
+        let chars = |t: &str| S(PStr::bytes(t.as_bytes()).upgraded());
+        let text = |t: &str| S(crate::corelib::util::text(t.as_bytes()));
+        for (t, is) in [
+            ("a", true),
+            ("-", true),
+            ("", false),
+            (" ", false),
+            ("\t", false),
+            ("\u{b}", false),
+            ("\r", false),
+            ("\u{1f}", true),
+            ("\u{e9}t\u{e9}", true),
+            ("\u{85}", false),
+            ("\u{a0}", false),
+            ("\u{2003}x", false),
+            ("\u{1f600}", true),
+        ] {
+            let l = text(&format!("- {t}"));
+            assert_eq!(solid(&l, 2), is, "{t:?}");
+            // as the pattern itself says of the rest
+            assert_eq!(l.rest(2).m(r"\A\S", ""), is, "{t:?}");
+        }
+        // bytes: neither 85 nor A0 is a blank there
+        for c in [0x85, 0xa0, 0xe9] {
+            let l = S(PStr::bytes(&[b'-', b' ', c]));
+            assert_eq!(solid(&l, 2), l.rest(2).m(r"\A\S", ""), "{c:x}");
+        }
+        assert!(wide_marker(&chars(&format!(
+            "{}-      x",
+            "- ".repeat(300)
+        ))));
+        assert!(!wide_marker(&chars(&format!("{}x", "- ".repeat(300)))));
+    }
 }
