@@ -8,13 +8,12 @@ use crate::corelib::measure::{self, Given};
 use crate::corelib::{gsd, nonce, util};
 use crate::jsonc::PStr;
 use crate::plat::fs;
+use crate::skills::approvals::checked_lines;
 use crate::timefmt;
 use std::ffi::OsString;
 
-/// None until skills::approvals gives the lines of `--copy`.
-pub const RUN: Option<crate::Run> = None;
+pub const RUN: Option<crate::Run> = Some(run);
 
-#[allow(dead_code)] // `RUN`'s, once it is set
 fn run(argv: &[OsString]) -> i32 {
     args::main(|| compact(&args::bytes_of(argv)))
 }
@@ -63,7 +62,7 @@ fn compact(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         }
         return Ok(0);
     }
-    let approvals = copy.map(|c| approvals(&mut rc, &fs::expand_tilde(c), transcript, cwd));
+    let approvals = copy.map(|c| checked_lines(&mut rc, &fs::expand_tilde(c), transcript, cwd));
     let given = Given {
         approvals: approvals.unwrap_or_default(),
         transcript,
@@ -82,14 +81,4 @@ fn compact(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     );
     args::out(&facts);
     Ok(0)
-}
-
-/// The summary's approvals, checked.
-fn approvals(
-    _rc: &mut crate::corelib::rc::RunCtx,
-    _copy: &[u8],
-    _transcript: Option<&[u8]>,
-    _cwd: Option<&[u8]>,
-) -> Vec<PStr> {
-    todo!("skills::approvals::checked_lines")
 }

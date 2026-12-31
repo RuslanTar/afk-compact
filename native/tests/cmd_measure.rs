@@ -1,6 +1,6 @@
 //! `measure --compact` against cmd/measure.pl, whole calls (tests/common/world.rs): the block, its cap and
-//! `--all`, the one-line and facts forms, the usage errors. `--copy` waits for skills::approvals, so the
-//! command's RUN is None and these tests are ignored: set it to `Some(run)` to run them (`--ignored`).
+//! `--all`, the one-line and facts forms, the usage errors, and the
+//! approvals of a saved copy as they stand in the block (what is approved: tests/approvals.rs).
 #![cfg(unix)]
 
 mod common;
@@ -88,7 +88,6 @@ fn copies() -> Vec<(&'static str, Vec<u8>)> {
 }
 
 #[test]
-#[ignore = "measure's RUN is None until --copy is in"]
 fn the_block_matches_perl() {
     let w = furnished("meas");
     let mut l = vec![
@@ -141,7 +140,6 @@ fn the_block_matches_perl() {
 }
 
 #[test]
-#[ignore = "measure's RUN is None until --copy is in"]
 fn the_line_and_the_facts_match_perl() {
     let w = furnished("meas-f");
     let mut l = vec![
@@ -175,5 +173,70 @@ fn the_line_and_the_facts_match_perl() {
         out[7].contains("(read-only, 2 files from before"),
         "{}",
         out[7]
+    );
+}
+
+/// A summary's approvals, checked against what the user typed.
+#[test]
+fn a_copys_approvals_match_perl() {
+    let w = furnished("meas-c");
+    let typed = |t: &str| {
+        let row = r#"{"cwd":"$W/keep/repo","isSidechain":false,"message":{"role":"user","content":"TEXT"},"origin":{"kind":"human"},"promptSource":"typed","timestamp":"2026-10-26T10:03:00.000Z","type":"user","uuid":"a4"}"#;
+        format!("{}{}\n", common::world::TRANSCRIPT, row.replace("TEXT", t))
+    };
+    let copy = |approvals: &str| {
+        let text = format!(
+            "---\nsession_id: {SID}\nactor: main\nnonce: aaaaaaaa\n---\n## Goal\nx\n\n## Approvals\n{approvals}\n\n## Next steps\n1. y\n"
+        );
+        text.into_bytes()
+    };
+    let yes = "yes, push feature/x to origin and merge it to main";
+    let mut l = Vec::new();
+    for (name, said, line) in [
+        (
+            "held by a quote",
+            yes,
+            "- push feature/x to origin: \"yes, push feature/x to origin and merge it to main\" (2026-10-26 13:03 +0300)",
+        ),
+        (
+            "a quote nobody typed",
+            "hello",
+            "- push feature/x to origin: \"yes, push feature/x to origin\"",
+        ),
+        (
+            "production",
+            "deploy v2 to production",
+            "- deploy v2 to production: \"deploy v2 to production\"",
+        ),
+        ("none", yes, "none"),
+        (
+            "not ASCII",
+            "oui, d\u{e9}ploie",
+            "- d\u{e9}ploiement: \"oui, d\u{e9}ploie\"",
+        ),
+    ] {
+        let mut s = all(name, &["--copy", "$W/x/copy.md"]);
+        s.files.retain(|(p, _)| *p != "x/t.jsonl");
+        s.files.push(("x/t.jsonl", typed(said).into_bytes()));
+        s.files.push(("x/copy.md", copy(line)));
+        l.push(s);
+    }
+    l.push(all("no copy yet", &["--copy", "$W/x/none.md"]));
+    let mut s = all("a pointer", &["--copy", "~/p.md"]);
+    s.files
+        .push(("home/p.md", b"---\nsummary_text: not saved\n---\n".to_vec()));
+    l.push(s);
+    let mut s = l[0]
+        .clone()
+        .options(r#""protected_branches":"main;release/*""#);
+    s.name = "protected branches";
+    l.push(s);
+    let out = w.same(&l);
+    assert!(out[0].contains("Approvals (checked"), "{}", out[0]);
+    assert!(out[5].contains("not checked (copy pending)"), "{}", out[5]);
+    assert!(
+        out[6].contains("not checked (no summary text saved)"),
+        "{}",
+        out[6]
     );
 }

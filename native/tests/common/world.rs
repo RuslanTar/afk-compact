@@ -274,13 +274,25 @@ impl World {
         let mut bad = Vec::new();
         let mut out = Vec::new();
         for s in all {
-            let p = self.run(false, s);
-            let n = self.run(true, s);
-            for (i, (n, p)) in n.iter().zip(&p).enumerate() {
-                if let Some(d) = differs(n, p) {
-                    bad.push(format!("{} call {i}: {d}", s.name));
-                    break;
+            // on a busy machine git or the scan can run into the command's own time limit on one side
+            // alone: such a pair says nothing, and is run again
+            let late = |r: &Ran| {
+                r.iter()
+                    .any(|(a, _)| a.contains("(timeout)") || a.contains("out of time"))
+            };
+            let mut tries = 0;
+            let (p, found) = loop {
+                let p = self.run(false, s);
+                let n = self.run(true, s);
+                let mut pairs = n.iter().zip(&p).enumerate();
+                let found = pairs.find_map(|(i, (n, p))| Some((i, differs(n, p)?)));
+                tries += 1;
+                if found.is_none() || tries == 8 || late(&p) == late(&n) {
+                    break (p, found);
                 }
+            };
+            if let Some((i, d)) = found {
+                bad.push(format!("{} call {i}: {d}", s.name));
             }
             let text = p.iter().map(|(a, files)| {
                 let files = files
@@ -377,7 +389,8 @@ pub fn furnished(tag: &str) -> World {
             (".planning/workstreams/workstream-a/STATE.md", state),
         ],
     );
-    w.put("keep/repo/a.txt", b"y\n");
+    // (another size: git looks at size and time first, and every file here has one time)
+    w.put("keep/repo/a.txt", b"changed\n");
     for i in 0..23 {
         w.put(&format!("keep/repo/new-{i:02}\u{e9}.txt"), b"n\n");
     }
