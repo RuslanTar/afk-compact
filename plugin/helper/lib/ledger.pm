@@ -6,14 +6,21 @@ package ledger;
 # line_ids (watch::shape::uncarried). Text is characters.
 #
 #   check(base, draft, %o) -> {carry => [[line, section literal, [the ids it carries]]…], ids => [id…],
-#                              changed => [[id, n]…], reused => [[id, n]…], renumbered => n}
+#                              changed => [[id, n]…], reused => [[id, n]…], renumbered => n,
+#                              retired => [ids], dropped => [ids]}
+#     retired: ids of base entries that only a Superseded line of the draft names now; dropped: ids
+#     of the base's own usable approvals (not used, not context only) the draft names nowhere
+#   counts(text, %o) -> {U => n, D => n, X => n, lines => n}: the ledger entries, and all ledger
+#     lines, of the text's User constraints and Decisions sections (approvals not counted)
 #     base: the own chain's previous file (a handoff, or the session's newest earlier ok copy);
 #     draft: the new body. n is the draft's 1-based line number.
 #   carry(draft, check result, %o) -> the draft with the carried lines in their sections
 #   o: sections (the spec's sections_main literals, in order), user (the User constraints
 #      literal), decisions (the Decisions literal), approvals (the Approvals literal),
 #      fold_re (the spec's fold_line_re), tag_re (carry.tag_re), none_res ([regex…]: the none-form
-#      of User constraints), end_re (a line before which a missing section goes, e.g. the sentinel)
+#      of User constraints), end_re (a line before which a missing section goes, e.g. the sentinel),
+#      keep_user (publish, 0.1.28: only an entry of the draft holds a U- entry of the base, so the
+#      user's words stay in the file beside a `Superseded: U-1 by U-9` line)
 #   line_ids(line, \%o) -> {ids, kind, retired, to, first, defines} (below)
 #
 # A base line is carried when it is a ledger line of the base's User constraints or Decisions
@@ -287,6 +294,15 @@ sub _different_item {
 }
 
 sub _approval { return $_[0] =~ /\A\s*(?:[-*]\s+)?U-[0-9]+:\s*approval\b/ ? 1 : 0 }
+# An approval of the own chain the next session could still act on: not used, not context only,
+# not another session's.
+sub _usable_approval {
+    my ($l, $o) = @_;
+    return 0 unless _approval($l) || $l =~ /\A\s*(?:[-*]\s+)?U-[0-9]+\s+approval\b/;
+    return 0 if $o->{tag_re} && $l =~ $o->{tag_re};
+    return 0 if $l =~ /\bcontext only\b/;
+    return $l =~ /\x{b7}\s*used\s+[0-9]{4}-/ && $l !~ /\x{b7}\s*standing\b/ ? 0 : 1;
+}
 sub _ask { return _text($_[0], {}) =~ /\Aask\b/ ? 1 : 0 }
 
 # heading_sec(line, [section literals], [ledger section literals]) -> the literal of the section a
@@ -329,17 +345,18 @@ sub _scan {
 
 sub check {
     my ($base, $draft, %o) = @_;
-    my $res = { carry => [], ids => [], changed => [], reused => [], renumbered => 0 };
+    my $res = { carry => [], ids => [], changed => [], reused => [], renumbered => 0, retired => [], dropped => [] };
     my $d = _scan($draft, \%o);
     my %ledger_sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
     my %cmp_sec = (%ledger_sec, map { $_ => 1 } grep { defined && length } $o{approvals});
-    my (%present, %dnorm, %dfirst);
+    my (%present, %entry, %dnorm, %dfirst);
     for my $r (@$d) {
         # Only the ledger sections hold or define items; a line elsewhere that starts with an id
         # (`- D-3 implemented — commit abc1234` in Work done) cites it.
         next unless $cmp_sec{ $r->{sec} };
         $present{$_} = 1 for @{ $r->{li}{ids} }, @{ $r->{li}{retired} || [] };
         next unless ($r->{li}{kind} // '') eq 'entry';
+        $entry{$_} = 1 for @{ $r->{li}{ids} };
         $dnorm{ _norm($r->{text}, \%o) } = 1;
         next unless $r->{li}{defines};
         my $id = $r->{li}{first};
@@ -353,6 +370,8 @@ sub check {
     return $res unless defined $base && $base =~ /\S/;
     my $bs = _scan($base, \%o);
     my (%bfirst, %btaken, %carried);
+    # ids the base itself had superseded or folded already
+    my %bold = map { $_ => 1 } map { @{ $_->{li}{retired} || [] } } grep { $cmp_sec{ $_->{sec} } } @$bs;
     for my $r (@$bs) {
         my $k = $r->{li}{kind} // next;
         if ($k eq 'entry' && $r->{li}{defines} && $cmp_sec{ $r->{sec} } && !$bfirst{ $r->{li}{first} }) {
@@ -363,9 +382,15 @@ sub check {
         if ($cmp_sec{ $r->{sec} }) { $btaken{$_} //= $r for @{ $r->{li}{retired} || [] }, @{ $r->{li}{to} || [] } }
         # A Superseded line carries as a fold line does (template rule 8): the ids it retires stay
         # taken over the whole chain, not for one hop.
+        if ($k eq 'entry' && $cmp_sec{ $r->{sec} } && _usable_approval($r->{text}, \%o)) {
+            push @{ $res->{dropped} }, grep { !$present{$_} } $r->{li}{first};
+        }
         next unless $ledger_sec{ $r->{sec} };
         next if $k eq 'entry' && _approval($r->{text});
-        my @miss = grep { !$present{$_} } @{ $r->{li}{ids} };
+        my $held = $o{keep_user} && $k eq 'entry' && $r->{li}{first} =~ /\AU-/ ? \%entry : \%present;
+        my @miss = grep { !$held->{$_} } @{ $r->{li}{ids} };
+        push @{ $res->{retired} }, $r->{li}{first}
+            if $k eq 'entry' && $r->{li}{defines} && $present{ $r->{li}{first} } && !$entry{ $r->{li}{first} } && !$bold{ $r->{li}{first} };
         next unless @miss;
         if ($k eq 'entry' && $dnorm{ _norm($r->{text}, \%o) }) { $res->{renumbered}++; next }
         # an entry goes to the section of its kind, a Superseded, fold or pointer line to the one it was in
@@ -389,6 +414,19 @@ sub check {
     }
     @{ $res->{reused} } = sort { $a->[1] <=> $b->[1] } @{ $res->{reused} };
     return $res;
+}
+
+sub counts {
+    my ($text, %o) = @_;
+    my %n = (U => 0, D => 0, X => 0, lines => 0);
+    my %sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
+    for my $r (@{ _scan($text, \%o) }) {
+        next unless $sec{ $r->{sec} } && defined $r->{li}{kind};
+        next if $r->{li}{kind} eq 'entry' && _approval($r->{text});
+        $n{lines}++;
+        $n{ substr($r->{li}{first}, 0, 1) }++ if $r->{li}{kind} eq 'entry' && $r->{li}{defines};
+    }
+    return \%n;
 }
 
 # U before D before X, then by number; the ids of another chain's pointer line (`<sid8>:D-1`) last.

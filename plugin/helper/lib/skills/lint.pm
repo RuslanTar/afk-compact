@@ -284,7 +284,11 @@ sub lint {
     my $ledger = skills::core::ledger_check($in->{ledger_base}, $body);
     push @block, [ 'ledger-id-reuse', "line $_->[1] $_->[0]" ] for @{ $ledger->{reused} };
     push @adv, [ 'ledger-changed', "line $_->[1] $_->[0]" ] for @{ $ledger->{changed} };
-    push @adv, [ 'ledger-carried', join(', ', @{ $ledger->{ids} }) ] if @{ $ledger->{ids} };
+    push @adv, [ 'ledger-carried', _ids_or_counts($ledger->{ids}) ] if @{ $ledger->{ids} };
+    # 0.1.28: the draft holds only changes, so what left the ledger is named: the superseded ids, and
+    # each usable approval of the base the draft leaves out (never put back by code)
+    push @adv, [ 'ledger-retired', join(', ', @{ $ledger->{retired} }) ] if @{ $ledger->{retired} };
+    push @adv, [ 'approval-dropped', $_ ] for @{ $ledger->{dropped} };
     # The carried lines reach the written file and its export, so they pass the private-path and
     # secret checks too (a file published before repo mode was on may hold a private path); a hit
     # names the line `carried <id>` by the first id it carries, as ledger-carried names it (a foreign
@@ -411,7 +415,8 @@ sub lint {
     }
 
     # ---- advisories
-    my $size = skills::util::blen($body);
+    # the written file's size: the draft with the ledger lines publish puts back
+    my $size = skills::util::blen(skills::core::ledger_carry($body, $ledger));
     push @adv, [ 'size', "$size B" ] if $size > 20480;
     # In Evidence only the model's own lines count (0.1.2 handoff-lint): the lines the helper
     # pasted (_helper_pasted) are its text, not a choice to cut.
@@ -687,6 +692,16 @@ sub _foreign_carried {
         $c{$i} = 1 unless grep { !$on->($_) } @d;
     }
     return \%c;
+}
+
+# The ids of an ADVISORY line: named up to 12, else counted by kind.
+sub _ids_or_counts {
+    my ($ids) = @_;
+    return join(', ', @$ids) if @$ids <= 12;
+    my %n;
+    # the letter of `D-1`, also behind another chain's `<sid8>:`
+    $n{ substr($_, rindex($_, ':') + 1, 1) }++ for @$ids;
+    return scalar(@$ids) . ' ids (' . join(', ', map { "$_ $n{$_}" } grep { $n{$_} } qw(U D X)) . ')';
 }
 
 # The draft texts carried_as gives a line (one, or the list when two draft lines became it), or ().

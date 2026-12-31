@@ -120,8 +120,8 @@ plugin/helper/lib/sidecar.pm:92	note_scratchpad	code	-	0600		jsonc::encode_bytes
 plugin/helper/lib/skills/approvals.pm:3337	record_hashes	code	-	0600		skills::util::write_excl($p, $json, 0600);
 plugin/helper/lib/skills/begin.pm:128	run	code	mkdir	0700		mkdir($stage, 0700) or die "stage $stage: $!\n";
 plugin/helper/lib/skills/begin.pm:129	run	code	chmod	0700		chmod 0700, $stage;
-plugin/helper/lib/skills/begin.pm:301	run	code	-	0600		skills::util::write_excl("$stage/settings.json", skills::util::json_encode(\%stage_settings) . "\n", 0600)
-plugin/helper/lib/skills/begin.pm:320	run	code	-	0600		skills::util::write_replace("$stage/$FULL_NAME", _json_lines({ %out, newer_foreign => \@foreign_all, (%unread ? (unread => \%unread) : ()) }) . "\n", 0600);
+plugin/helper/lib/skills/begin.pm:308	run	code	-	0600		skills::util::write_excl("$stage/settings.json", skills::util::json_encode(\%stage_settings) . "\n", 0600)
+plugin/helper/lib/skills/begin.pm:327	run	code	-	0600		skills::util::write_replace("$stage/$FULL_NAME", _json_lines({ %out, newer_foreign => \@foreign_all, (%unread ? (unread => \%unread) : ()) }) . "\n", 0600);
 plugin/helper/lib/skills/cli.pm:35	main	code	umask	-		umask 077;
 plugin/helper/lib/skills/ctx.pm:308	pin_update	code	-	0600		skills::util::write_replace($path, skills::util::json_encode($new) . "\n", 0600);
 plugin/helper/lib/skills/evidence_cmd.pm:320	_gate_patch	code	-	0600		skills::util::write_excl($p, $out, 0600) or die "evidence: $p exists\n";
@@ -131,14 +131,14 @@ plugin/helper/lib/skills/heal.pm:285	_count	code	-	0600		skills::util::write_rep
 plugin/helper/lib/skills/project_cmd.pm:132	init	code	-	0600		my $made = (-e $abs || -l $abs) ? 0 : skills::util::write_excl($abs, $text, 0600);
 plugin/helper/lib/skills/project_cmd.pm:207	copy	code	-	0600		my $made = skills::util::write_excl($dest, $text, 0600);
 plugin/helper/lib/skills/prune.pm:353	_mark	code	-	0600		my $mode = ((lstat $m)[2] // 0600) & 07777;
-plugin/helper/lib/skills/publish.pm:304	run	string	-	-		mtime => $r->{mtime}, copied_at => $r->{ts}, mode => ($r->{copy} ? '0600' : ''),
-plugin/helper/lib/skills/publish.pm:335	run	code	-	0600		skills::util::write_excl($dest, $content, 0600) or die "exists: $dest\n";
-plugin/helper/lib/skills/publish.pm:339	run	string	-	-		mode => '0600', scan => 'full', regen_cmd => '', meaning => $meaning };
-plugin/helper/lib/skills/publish.pm:344	run	code	-	0600		skills::util::write_excl("$edir/MANIFEST.tsv", $m, 0600) or die "exists: $edir/MANIFEST.tsv\n";
-plugin/helper/lib/skills/publish.pm:388	run	code	-	0600		skills::util::write_excl($tmp, $content, 0600) or die "publish tmp exists: $tmp\n";
-plugin/helper/lib/skills/publish.pm:407	run	code	-	0600		skills::util::write_excl("$dir/published", "$path\n", 0600);
-plugin/helper/lib/skills/publish.pm:557	_place	code	sysopen	0600		if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, 0600)) {
-plugin/helper/lib/skills/publish.pm:575	_place	code	chmod	0600		chmod 0600, $path;
+plugin/helper/lib/skills/publish.pm:321	run	string	-	-		mtime => $r->{mtime}, copied_at => $r->{ts}, mode => ($r->{copy} ? '0600' : ''),
+plugin/helper/lib/skills/publish.pm:352	run	code	-	0600		skills::util::write_excl($dest, $content, 0600) or die "exists: $dest\n";
+plugin/helper/lib/skills/publish.pm:356	run	string	-	-		mode => '0600', scan => 'full', regen_cmd => '', meaning => $meaning };
+plugin/helper/lib/skills/publish.pm:361	run	code	-	0600		skills::util::write_excl("$edir/MANIFEST.tsv", $m, 0600) or die "exists: $edir/MANIFEST.tsv\n";
+plugin/helper/lib/skills/publish.pm:405	run	code	-	0600		skills::util::write_excl($tmp, $content, 0600) or die "publish tmp exists: $tmp\n";
+plugin/helper/lib/skills/publish.pm:424	run	code	-	0600		skills::util::write_excl("$dir/published", "$path\n", 0600);
+plugin/helper/lib/skills/publish.pm:574	_place	code	sysopen	0600		if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, 0600)) {
+plugin/helper/lib/skills/publish.pm:592	_place	code	chmod	0600		chmod 0600, $path;
 plugin/helper/lib/skills/restore.pm:72	restore	code	-	0600		my $res = skills::util::copy_file($src, $dest, 0600);
 plugin/helper/lib/skills/restore.pm:106	stash	code	-	0600		skills::util::write_excl($dest, $red, 0600) or die "stash: exists\n";
 plugin/helper/lib/skills/restore.pm:113	stash	code	-	0600		skills::util::write_excl($dest, $raw, 0600) or die "stash: exists\n";

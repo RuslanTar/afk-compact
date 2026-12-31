@@ -1,0 +1,142 @@
+{
+ "id": "LG-20 (0.1.28, changes only: a stage of an older version, an empty base)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "a stage whose settings.json has no ledger_base (begun by 0.1.27) publishes as before when its base is gone; a base with no ledger line gets no record, so nothing can refuse",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feature/LAB-7-retry",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo",
+     "var": "HEAD0"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- X-1: rejected exponential backoff — because the gateway times out at 10 s\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "begin",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem",
+    "NONCE": "json:nonce"
+   }
+  },
+  {
+   "name": "the record is there",
+   "argv": [
+    "handoff-state",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "files": [
+     {
+      "path": "$STAGE/settings.json",
+      "has": [
+       "\"ledger_base\":\\{[^}]*\"lines\":3"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "setup": [
+    {
+     "write": "$STAGE/settings.json",
+     "json": {
+      "v": 1,
+      "session_id": "$SID",
+      "sid8": "$SID8",
+      "actor": "main",
+      "nonce": "$NONCE",
+      "stem": "$STEM",
+      "date": "2026-10-21T14:05:12+03:00",
+      "checked_at": "2026-10-21 14:05 +0300",
+      "bucket": "$ROOT/repo/LAB-7",
+      "bucket_rel": "repo/LAB-7",
+      "bucket_source": "ticket",
+      "repo": "repo",
+      "worktree": "$TMP/repo",
+      "branch": "feature/LAB-7-retry",
+      "head": "$HEAD0",
+      "cwd": "$TMP/repo",
+      "lineage_reason": "none",
+      "previous_handoff": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
+      "previous_kind": "own",
+      "acuity_floor": "stable",
+      "settings": {}
+     }
+    },
+    {
+     "rename": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
+     "to": "$TMP/away.md"
+    }
+   ]
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "older stage: publishes",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "ledger-carried",
+     "^LINT "
+    ]
+   }
+  }
+ ]
+}

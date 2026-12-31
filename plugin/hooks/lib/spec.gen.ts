@@ -521,7 +521,15 @@ export const SPEC = {
     },
     "ledger-carried": {
       "why": "a ledger line leaves the chain only through a Superseded line",
-      "fix": "none needed: publish copies them unchanged into the written file; list them in the report"
+      "fix": "none needed: publish copies them unchanged into the written file"
+    },
+    "ledger-retired": {
+      "why": "these ids leave the ledger through the draft's Superseded line",
+      "fix": "none needed when the whole item is replaced; else put the part that still holds into its new line"
+    },
+    "approval-dropped": {
+      "why": "publish never puts an approval back, so the next session asks for it again",
+      "fix": "none needed when that is right; else write the previous handoff's line into ## Approvals"
     },
     "recipe-mismatch": {
       "why": "a recorded job is relaunched only byte for byte",
@@ -591,7 +599,9 @@ export const SPEC = {
       "approval-standing-words",
       "approval-unchecked",
       "ledger-changed",
-      "ledger-carried"
+      "ledger-carried",
+      "ledger-retired",
+      "approval-dropped"
     ],
     "repo_mode_only": [
       "private-path"

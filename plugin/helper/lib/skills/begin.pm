@@ -277,6 +277,13 @@ sub run {
         $out{resumed} = \1 if $resumed;
     }
 
+    # 0.1.28: the draft leaves unchanged ledger lines out and publish puts them back from the own
+    # chain's previous file, so the stage records which file that is and its bytes; publish refuses
+    # when it is gone or changed (skills::publish::_ledger_base).
+    my $lb = ($kind // '') eq 'foreign' ? $own_prev : $base;
+    my $lb_n = $lb ? skills::core::ledger_counts($lb->{body}) : undef;
+    my $ledger_base = $lb_n && $lb_n->{lines}
+        ? { path => $lb->{path}, sha256 => skills::util::sha256_file($lb->{path}), %$lb_n } : undef;
     my %stage_settings = (
         v => 1, session_id => $sid, sid8 => $id->{sid8}, actor => 'main', nonce => $nonce, stem => $stem,
         date => skills::util::iso_local($now), checked_at => $out{checked_at},
@@ -286,7 +293,7 @@ sub run {
         previous_session_id => $lin->{previous_session_id}, lineage_reason => $lin->{lineage_reason} // 'none',
         previous_handoff => $out{previous_handoff}, previous_kind => $carry{previous_kind},
         previous_sid8 => $carry{previous_sid8}, previous_stamp => $carry{previous_stamp},
-        own_previous_handoff => $carry{own_previous_handoff}, queue_lane => $queue_lane, queue_mode => $queue->{mode},
+        own_previous_handoff => $carry{own_previous_handoff}, ledger_base => $ledger_base, queue_lane => $queue_lane, queue_mode => $queue->{mode},
         handoff_ht => ($ht ? $ht->{ht} : undef), slug => $topic,
         mode => $m->{mode}, mode_reason => $m->{reason},
         gsd_state => ($gs && defined $gs->{state} && -f $gs->{state} ? $gs->{state} : undef),

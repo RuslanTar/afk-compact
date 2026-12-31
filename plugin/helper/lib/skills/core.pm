@@ -604,7 +604,9 @@ sub ledger_opts {
             fold_re => skills::spec::fold_line_re(), tag_re => skills::spec::regex_at('carry.tag_re'), none_res => \@none);
 }
 
-sub ledger_check { my ($base, $draft) = @_; return ledger::check($base, $draft, ledger_opts()) }
+# A handoff keeps the user's words beside a Superseded line (keep_user, 0.1.28); a summary copy does not.
+sub ledger_check { my ($base, $draft) = @_; return ledger::check($base, $draft, ledger_opts(), keep_user => 1) }
+sub ledger_counts { my ($text) = @_; return ledger::counts($text, ledger_opts()) }
 sub ledger_carry { my ($draft, $res) = @_; return ledger::carry($draft, $res, ledger_opts()) }
 
 1;

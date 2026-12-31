@@ -55,7 +55,7 @@ my $LANE_RE = qr/\A(?:lane|auto):[A-Za-z0-9._\/-]+\z/;
 
 sub run {
     my ($argv) = @_;
-    my $o = skills::cli::opts($argv, 'stage=s', 'slug=s', 'status=s');
+    my $o = skills::cli::opts($argv, 'stage=s', 'slug=s', 'status=s', 'ledger-full');
     die skills::cli::usage('unexpected argument ' . $argv->[0]) if @$argv;
     die skills::cli::usage('--status in-progress|blocked|completed') unless defined $o->{status} && $STATUS{ $o->{status} };
     die skills::cli::usage('--slug must be kebab-case') unless defined $o->{slug} && $o->{slug} =~ /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/;
@@ -131,6 +131,13 @@ sub run {
     # own or chain, own_previous_handoff when the base is foreign (foreign lines are renumbered and
     # capped by the template, so they are never copied by code).
     my $ledger_base = ($pk eq 'own' || $pk eq 'chain') ? $prev_text : $pk eq 'foreign' ? $own_text : undef;
+    # 0.1.28: the draft holds only the ledger's changes, so publishing without its base would drop
+    # every unchanged line without a word.
+    if (my $why = _ledger_base_bad($s)) {
+        _refuse($ctx, $row, "ledger-base $why; write every ledger line you still have into body.md, then publish with --ledger-full")
+            unless $o->{'ledger-full'};
+        $row->{ledger_full} = \1;
+    }
     my $times = skills::stage::printed_times($dir, $s);
     my $floor = [ skills::approvals::quote_floor($ctx, $s->{session_id}) ];
     my $lint = sub {
@@ -199,6 +206,9 @@ sub run {
             $m->{$_} = [ map { $fmap->{$_} // $_ } @{ $m->{$_} } ] for grep { ref $m->{$_} eq 'ARRAY' } qw(refs see see_both);
         }
     }
+    # an approval moved to Open questions is not a dropped one
+    my %gone = map { $_->{id} => 1 } @$moved;
+    $res = { %$res, advisory => [ grep { !($_->[0] eq 'approval-dropped' && $gone{ $_->[1] }) } @{ $res->{advisory} } ] };
     $res = { %$res, advisory => _draft_lines($res->{advisory}, $map) };
     $keep = _draft_lines($keep, $map);
     my @fixed = @{ $fx->{fixes} };
@@ -284,11 +294,18 @@ sub run {
     # 0.1.5: the ledger lines the draft dropped go back into the written text (never into
     # body.md), after every lint pass, so the line numbers printed above are the draft's.
     if (@{ $lg->{carry} || [] }) {
+        # test only: one line goes missing, as a fault of the carry would leave it
+        pop @{ $lg->{carry} } if skills::util::test_mode() && ($ENV{STORE_TEST_PUBLISH_FAIL} // '') eq 'lose-line';
         $body = skills::core::ledger_carry($body, $lg);
         $row->{bytes} = skills::util::blen($body);
         $row->{size_band} = _band($row->{bytes});
     }
     $row->{lint_fixed} = scalar @fixed if @fixed;
+    # 0.1.28: the final text holds every ledger line of the base, or a Superseded or fold line for it.
+    if (defined $ledger_base) {
+        my $lost = skills::core::ledger_check($ledger_base, $body)->{ids};
+        _refuse($ctx, $row, 'ledger-lost ' . join(', ', @$lost) . "; draft kept at $dir/body.md") if @$lost;
+    }
 
     # ---- file the stage into evidence/<stem>/
     my $now = skills::util::now();
@@ -613,6 +630,19 @@ sub _attempt {
 sub _template_rev {
     my $h = skills::util::sha256_file(skills::ctx::plugin_root() . '/skills/handoff/references/handoff-template.md');
     return defined $h ? substr($h, 0, 8) : undef;
+}
+
+# Why the file the unchanged ledger lines come from cannot be used, or undef: begin recorded its
+# path and sha256 (a stage begun by a version before 0.1.28 has no record and publishes as it did).
+sub _ledger_base_bad {
+    my ($s) = @_;
+    my $b = $s->{ledger_base};
+    return undef unless ref $b eq 'HASH' && defined $b->{path};
+    return "$b->{path} is gone since begin" unless -f $b->{path};
+    my $sha = eval { skills::util::sha256_file($b->{path}) };
+    return "$b->{path} cannot be read" unless defined $sha;
+    return "$b->{path} changed since begin" unless $sha eq ($b->{sha256} // '');
+    return undef;
 }
 
 sub _refuse {
