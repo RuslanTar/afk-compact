@@ -34,7 +34,7 @@ fn usable() -> Option<&'static PathBuf> {
 }
 
 /// skills::util::which: an empty part of PATH is no folder.
-fn which(name: &str) -> Option<PathBuf> {
+pub(super) fn which(name: &str) -> Option<PathBuf> {
     if cfg!(windows) {
         return run::which(name);
     }
