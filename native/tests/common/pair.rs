@@ -92,6 +92,8 @@ enum Made {
     Link(String, String),
     Mode(String, u32),
     Fifo(String),
+    /// A folder of the test's own (a git repository), copied whole.
+    Tree(PathBuf, String),
     /// The times of a file: read, written.
     Time(Vec<u8>, i64, i64),
 }
@@ -198,6 +200,11 @@ impl Case {
 
     pub fn link(mut self, path: &str, to: &str) -> Case {
         self.made.push(Made::Link(path.into(), to.into()));
+        self
+    }
+
+    pub fn tree(mut self, from: &Path, path: &str) -> Case {
+        self.made.push(Made::Tree(from.into(), path.into()));
         self
     }
 
@@ -320,6 +327,11 @@ fn make(stage: &Stage, dir: &Path, m: &Made) {
         Made::Link(p, to) => {
             let to = filled(stage, to.as_bytes(), dir);
             std::os::unix::fs::symlink(OsStr::from_bytes(&to), placed(p.as_bytes())).unwrap();
+        }
+        Made::Tree(from, p) => {
+            let mut cp = Command::new("cp");
+            let st = cp.arg("-Rp").arg(from).arg(placed(p.as_bytes())).status();
+            assert!(st.unwrap().success());
         }
         Made::Fifo(p) => {
             let st = Command::new("mkfifo").arg(placed(p.as_bytes())).status();

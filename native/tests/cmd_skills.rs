@@ -1,0 +1,774 @@
+//! `begin`, `stamp`, `evidence`, `verify`, `restore-evidence`, `stash`, `locate`, `lane`, `receipt` and
+//! `project` against the Perl helper, whole calls (tests/common/pair.rs).
+#![cfg(unix)]
+
+mod common;
+
+use common::pair::{Case, SID, Seen, Stage, case, same_but};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const SID8: &str = "5e55a001";
+/// The session before this one, and a stranger's.
+const PREV: &str = "9999aaaa-0c0f-4f1e-9a00-00000000b002";
+const OTHER: &str = "7777bbbb-0c0f-4f1e-9a00-00000000c003";
+const ROOT: &str = "acct/.local/state/afk-compact/handoffs";
+const DISP: &str = "acct/.local/state/afk-compact/disposable";
+
+fn replace(b: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i..].starts_with(from) {
+            out.extend_from_slice(to);
+            i += from.len();
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// The nonces drawn in a call: `<sid8>-<8 hex digits>`.
+fn drawn(seen: &Seen) -> Vec<Vec<u8>> {
+    let mut all = seen.out.clone();
+    all.extend(seen.left.join("\n").into_bytes());
+    let head = format!("{SID8}-");
+    let mut l: Vec<Vec<u8>> = Vec::new();
+    for i in 0..all.len() {
+        let Some(n) = all[i..].strip_prefix(head.as_bytes()).and_then(|r| r.get(..8)) else {
+            continue;
+        };
+        let hex = n.iter().all(u8::is_ascii_hexdigit);
+        // the test's own ids and stages stay as they are
+        if hex && !n.starts_with(b"00") && !l.iter().any(|x| x == n) {
+            l.push(n.to_vec());
+        }
+    }
+    l
+}
+
+/// Takes out the drawn nonces, the helper's process number in the log's rows, and git's own files (a copied
+/// index is written anew by `git status`).
+fn mask(seen: &mut Seen) {
+    let nonces = drawn(seen);
+    let clean = |b: &[u8]| nonces.iter().fold(b.to_vec(), |b, n| replace(&b, n, b"NNNNNNNN"));
+    seen.out = clean(&seen.out);
+    seen.err = clean(&seen.err);
+    let mut left = std::mem::take(&mut seen.left);
+    left.retain(|l| !l.contains("/.git/"));
+    seen.left = left
+        .iter()
+        .map(|l| {
+            let mut l = String::from_utf8(clean(l.as_bytes())).unwrap();
+            let head = "\\\"pid\\\":";
+            if !l.contains(".jsonl\"") {
+                return l;
+            }
+            let at: Vec<usize> = l.match_indices(head).map(|(i, h)| i + h.len()).collect();
+            for i in at.into_iter().rev() {
+                let n = l[i..].bytes().take_while(u8::is_ascii_digit).count();
+                l.replace_range(i..i + n, "N");
+            }
+            l
+        })
+        .collect();
+    seen.left.sort();
+}
+
+fn check(stage: &Stage, cases: &[Case]) {
+    same_but(stage, cases, mask);
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let st = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])
+        .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+        .args(args)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_DATE", "2026-10-20T10:00:00+0000")
+        .env("GIT_COMMITTER_DATE", "2026-10-20T10:00:00+0000")
+        .output()
+        .unwrap();
+    assert!(st.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&st.stderr));
+}
+
+fn head(dir: &Path) -> String {
+    let o = Command::new("git").arg("-C").arg(dir).args(["rev-parse", "HEAD"]).output();
+    String::from_utf8(o.unwrap().stdout).unwrap().trim().to_string()
+}
+
+/// A repository on branch `feat/PAY-12-x` with two commits, a changed file and two new ones; the commits.
+fn repo(stage: &Stage) -> (PathBuf, String, String) {
+    let d = stage.dir.join("made/shop");
+    std::fs::create_dir_all(&d).unwrap();
+    git(&d, &["init", "-q", "-b", "feat/PAY-12-x"]);
+    std::fs::write(d.join("a.txt"), "one\n").unwrap();
+    std::fs::write(d.join(".gitignore"), "*.log\n").unwrap();
+    git(&d, &["add", "."]);
+    git(&d, &["commit", "-q", "-m", "first"]);
+    let first = head(&d);
+    std::fs::write(d.join("a.txt"), "two\n").unwrap();
+    git(&d, &["commit", "-q", "-am", "second"]);
+    let second = head(&d);
+    std::fs::write(d.join("a.txt"), "three\n").unwrap();
+    std::fs::write(d.join("new.txt"), "new\n").unwrap();
+    std::fs::write(d.join("n\u{e9} w.txt"), "").unwrap();
+    (d, first, second)
+}
+
+/// A handoff's text.
+fn doc(sid: &str, date: &str, more: &str, body: &str) -> String {
+    let nonce = "00aa00aa";
+    format!(
+        "---\nkind: handoff\nsession_id: {sid}\ndate: {date}\nnonce: {nonce}\n{more}---\n\
+         # A title\n\n## In flight\n- U-3, D-12 and X-001; not AU-9 nor U-1234567\n{body}\n"
+    )
+}
+
+fn begin() -> Case {
+    case("0 {\"ahead\":", &["begin", "--sid", SID])
+}
+
+fn record(pid: &str, sid: &str, state: &str, more: &str) -> (String, String) {
+    let sid8 = &sid[..8];
+    (
+        format!("{ROOT}/.sessions/by-pid/{pid}-1.{state}-{sid8}.json"),
+        format!(
+            "{{\"session_id\":\"{sid}\",\"pid\":{pid},\"pid_lstart\":\"Tue Oct 20 14:05:12 2026\",\
+             \"ts\":\"2026-10-21T10:00:00+03:00\"{more}}}"
+        ),
+    )
+}
+
+#[test]
+fn begin_outside_git() {
+    let s = Stage::new("d3-begin");
+    let b = "acct/.local/state/afk-compact/handoffs/cwd/general";
+    let mine = doc(SID, "2026-10-21T10:00:00+03:00", "", "U-7");
+    let prev = doc(PREV, "2026-10-21T09:00:00+03:00", "", "D-40");
+    let other = |t: &str| doc(OTHER, t, "", "X-5");
+    let late = "2026-10-21T12:00:00+03:00";
+    let lineage = format!("{{\"previous_session_id\":\"{PREV}\",\"lineage_reason\":\"clear\"}}");
+    let lineage_file = format!("{ROOT}/.sessions/{SID}.lineage.json");
+    let (rec, rec_text) = record("4242", SID, "live", "");
+    let usage = |w: &str, a: &[&str]| case(w, a);
+    let many = |n: usize| {
+        (0..n).fold(begin(), |c, i| {
+            let t = format!("2026-10-21T12:{i:02}:00+03:00");
+            c.file(format!("{b}/o{i}.md"), other(&t))
+        })
+    };
+    let last = |more: &str| format!("{{\"last_handoff\":{{\"path\":\"@D/{b}/m.md\"{more}}}}}");
+    let pin = format!("{ROOT}/.sessions/{SID}.json");
+    let cases = [
+        begin(),
+        begin().args(&["--topic", "Fix the Émile_thing!"]),
+        begin().args(&["--topic", "--"]).wants("0 {"),
+        begin().args(&["--topic", &"long word ".repeat(12)]),
+        begin().args(&["--topic", "pay", "--topic-explicit"]),
+        begin().args(&["--topic", "general", "--topic-explicit"]),
+        begin().args(&["--topic-explicit"]),
+        begin().args(&["--cwd", "@D/cwd/none"]),
+        begin().args(&["--cwd", "@D/acct"]).file("acct/x", ""),
+        begin().args(&["--root", "@D/acct/store"]),
+        begin().args(&["--root", "~/store", "--disposable-root", "~/disp"]),
+        begin().args(&["--root", "", "--keep-days", "${user_config.x}", "--quota-mb", "7"]),
+        begin().args(&["--keep-days", "3", "--queue-cmd", "@D/none"]),
+        begin().args(&["--root", "/"]).wants("3 REFUSED: "),
+        begin().args(&["--disposable-root", "/"]).wants("3 REFUSED: "),
+        begin().args(&["--root", "@D/acct"]).wants("3 REFUSED: "),
+        case("0 {", &["begin"]),
+        case("0 {", &["begin", "--sid", "short"]),
+        case("0 {", &["begin", "--sid", "anon-12345678"]),
+        case("0 {", &["begin"]).file(&rec, &rec_text),
+        begin().file(&rec, &rec_text),
+        case("0 {", &["begin", "--sid", OTHER]).file(&rec, &rec_text),
+        usage("64 begin: usage: unexpected argument x", &["begin", "x"]),
+        usage("64 begin: usage: ", &["begin", "--nope"]),
+        usage("64 begin: usage: ", &["begin", "--sid"]),
+        usage("64 begin: usage: ", &["begin", "--topic", "a\n"]),
+        // the carry base
+        begin().file(format!("{b}/m.md"), &mine),
+        begin().file(format!("{b}/m.md"), &mine).file(format!("{b}/o.md"), other(late)),
+        begin().file(format!("{b}/m.md"), &mine).file(&pin, last("")),
+        begin().file(format!("{b}/m.md"), &mine).file(&pin, last(",\"head\":\"x\"")),
+        begin().file(format!("{b}/m.md"), &mine).file(&pin, "[1]"),
+        begin().file(&lineage_file, &lineage).file(format!("{b}/p.md"), &prev),
+        begin()
+            .file(&lineage_file, &lineage)
+            .file(format!("{b}/p.md"), &prev)
+            .file(format!("{b}/o.md"), other(late)),
+        begin().file(format!("{b}/o.md"), other(late)),
+        begin().file(format!("{b}/o.md"), other("yesterday")),
+        begin().file(format!("{b}/o.md"), other(late).replace("kind: handoff", "kind: note")),
+        begin().file(
+            format!("{b}/o.md"),
+            other(late).replace("nonce", "imported_from: repo:x\nnonce"),
+        ),
+        begin().file(format!("{b}/o.md"), other(late).replace("session_id", "sid")),
+        begin().file(format!("{b}/a.md"), other(late)).file(format!("{b}/b.md"), other(late)),
+        many(5),
+        many(40).file(format!("{b}/m.md"), &mine),
+        begin().file(format!("{b}/\u{e9}.md"), other(late)),
+        // a pin names the bucket
+        begin().file(&pin, "{\"bucket\":\"cwd/pinned\"}"),
+        begin().file(&pin, "{\"bucket\":\"../out\"}"),
+        // the old default root is read
+        begin().file("acct/.claude/handoffs/cwd/general/o.md", other(late)),
+        // log_dir elsewhere
+        begin().option("log_dir", "\"@D/acct/logs\""),
+        begin().option("log_dir", "\"/\""),
+        begin().option("disposable_keep_days", "5").option("evidence_quota_mb", "\"9\""),
+        begin().option("handoff_reuse_window_min", "33"),
+        begin().option("handoff_reuse_window_min", "\"99999\""),
+        begin().option("ticket_pattern", "\"x(\""),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn begin_in_git() {
+    let s = Stage::new("d3-git");
+    let (from, first, second) = repo(&s);
+    let b = format!("{ROOT}/shop/PAY-12");
+    let git = || begin().tree(&from, "shop").args(&["--cwd", "@D/shop"]);
+    let at = |c: &str| {
+        let more = format!("git_commit: {c}\n");
+        doc(SID, "2026-10-21T10:00:00+03:00", &more, "")
+    };
+    let peer = |pid: &str, wt: &str| {
+        let (f, t) = record(pid, OTHER, "live", &format!(",\"worktree\":\"@D/{wt}\""));
+        // the test's own process has another start time
+        (f, t)
+    };
+    let (pf, pt) = peer("4243", "shop");
+    let decl = "{\"version\":1,\"mode\":\"repo\",\"root\":\"docs/handoffs\"}";
+    let slot = |n: usize| {
+        let one = |i: usize| format!("{{\"id\":\"t{i}\",\"output\":\"@D/shop/{i}.log\"}}");
+        let l: Vec<String> = (0..n).map(one).collect();
+        format!(
+            "{{\"seq\":3,\"ts\":\"2026-10-21T10:00:00Z\",\"tasks\":[{}],\"crons\":[{{\"task_id\":\"c\",\
+             \"status\":\"on\"}},5]}}",
+            l.join(",")
+        )
+    };
+    let bg = |f: &str| format!("{ROOT}/.watch/{SID}/bg/{f}");
+    let long: String = (0..60).fold(String::new(), |t, i| {
+        t + &format!("{{\"path\":\"/tmp/afk-none/some/longer/name-{i}.txt\"}}\n")
+    });
+    let paths = format!("{ROOT}/.watch/{SID}/paths.jsonl");
+    let odd = "{\"p\":\"F=@D/cwd\"}\n{\"path\":\"exit:/tmp/none.x\"}\n{\"path\":\"$S/x\"}\nno\n\
+               {\"path\":\"/tmp/$S\"}\n{\"path\":\"/a/.../b\"}\n{\"path\":\"/tmp/x-\"}\n\
+               {\"path\":\"/tmp/c-%03d\"}\n{\"path\":\"/tmp/*\"}\n{\"path\":[1]}\n[2]\n\
+               {\"path\":\"@D/shop/a.txt\"}\n{\"path\":\"@D/shop/a.txt\"}\n{\"path\":\"/tmp/n\\u00e9\"}\n\n";
+    let long_doc = |i: usize| {
+        let t = format!("2026-10-21T12:{i:02}:00+03:00");
+        doc(OTHER, &t, "", "")
+    };
+    let full = (0..6).fold(git().file(&paths, &long), |c, i| {
+        c.file(format!("{b}/{}-{i}.md", "n".repeat(120)), long_doc(i))
+    });
+    let cases = [
+        git(),
+        git().args(&["--topic", "Other", "--topic-explicit"]),
+        git().file(format!("{b}/m.md"), at(&first)),
+        git().file(format!("{b}/m.md"), at(&second)),
+        git().file(format!("{b}/m.md"), at(&first).replace("# A", &format!("{} # A", &second[..7]))),
+        git().file(format!("{b}/m.md"), at("HEAD~1")),
+        git().file(format!("{b}/m.md"), at("--output=x")),
+        git().file(&pf, &pt),
+        git().file("shop/.git/MERGE_HEAD", ""),
+        git().dir("shop/.git/rebase-merge").file("shop/.git/REVERT_HEAD", ""),
+        git().file("shop/.claude/handoffs.json", decl),
+        git()
+            .file("shop/.claude/handoffs.json", decl)
+            .option("repo_roots", "\"@D/shop\""),
+        git().file(bg("slot-1.json"), slot(2)),
+        git().file(bg("slot-1.json"), slot(12)).file(bg("slot-2.json"), "{\"seq\":2}"),
+        git().file(&paths, odd),
+        git().file(&paths, &long),
+        git().file(&paths, &long).env("STORE_TEST_PATHS_MAX", "500"),
+        git().file(&paths, &long).env("STORE_TEST_PATHS_MAX", "0500"),
+        full.clone(),
+        full.clone().file(bg("slot-1.json"), slot(12)),
+        full.args(&["--root", "@D/acct/store"]),
+        git().option("ticket_pattern", "\"feat\""),
+        git().args(&["--cwd", "@D/shop/.git"]).wants("0 {"),
+    ];
+    check(&s, &cases);
+}
+
+const QUEUE: &str = "#!/bin/sh\necho \"$@\" >> @D/calls\n";
+
+fn queue(c: Case, body: &str) -> Case {
+    c.option("queue_cmd", "\"@D/q\"")
+        .file("q", format!("{QUEUE}{body}\n"))
+        .mode("q", 0o755)
+}
+
+#[test]
+fn begin_with_a_queue_a_turn_and_gsd() {
+    let s = Stage::new("d3-turn");
+    let list = |more: &str| {
+        format!("cat <<'E'\n{{\"schema\":\"queue-stub/v1\",\"commands\":[\"adopt\",\"adopt:must-exist\"]{more}}}\nE")
+    };
+    let ht = "00bb00bb";
+    let turn = |more: &str| {
+        format!("{{\"v\":1,\"ht\":\"{ht}\",\"opened_at\":\"2026-10-21T14:00:00+03:00\",\"max_calls\":12{more}}}")
+    };
+    let at = format!("{ROOT}/.watch/{SID}/handoff-turn/{ht}");
+    let old = format!("{ROOT}/cwd/old");
+    let stage = format!("{old}/.staging/{SID8}-00cc00cc");
+    let set = format!(
+        "{{\"nonce\":\"00cc00cc\",\"stem\":\"st\",\"bucket\":\"@D/{old}\",\"bucket_source\":\"pin\"}}"
+    );
+    let bound = begin()
+        .file(format!("{at}.json"), turn(""))
+        .file(format!("{at}.stage"), format!("@D/{stage}\n"));
+    let state = "---\nstatus: executing\nstopped_at: Phase 2\nlast_activity: 2026-10-21\n---\n";
+    let row = |cmd: &str| {
+        format!(
+            "{{\"type\":\"user\",\"sessionId\":\"{SID}\",\"uuid\":\"u1\",\"timestamp\":\"2026-10-21T10:00:00Z\",\
+             \"message\":{{\"role\":\"user\",\"content\":\"<command-name>{cmd}</command-name>\\n\
+             <command-args>2</command-args>\"}}}}\n"
+        )
+    };
+    let transcript = |c: Case, cmd: &str| {
+        // the folder's name is the cwd's, each letter that is no letter or digit a dash
+        c.file("acct/.claude/projects/x/none.jsonl", row(cmd))
+    };
+    let cases = [
+        queue(begin(), &list(",\"lane\":\"lane:a/b\",\"open\":2,\"items\":[{\"id\":\"q1\"},{\"id\":\"q2\"}]")),
+        queue(begin(), &list(",\"lane\":\"auto:x\",\"open\":0")),
+        queue(begin(), &list(",\"lane\":\"b\u{e9}d\",\"open\":1")),
+        queue(begin(), &list("")),
+        queue(begin(), "echo no"),
+        queue(begin(), "echo '{\"schema\":\"x\"}'"),
+        queue(begin(), "exit 3"),
+        begin().option("queue_cmd", "\"@D/q\"").file("q", "x"),
+        begin().file(format!("{at}.json"), turn("")),
+        bound.clone(),
+        bound.clone().file(format!("{stage}/settings.json"), &set),
+        bound.clone().file(format!("{stage}/settings.json"), "{\"nonce\":\"x\"}"),
+        bound.clone().file(format!("{at}.closed"), "x\n"),
+        begin().file(format!("{at}.json"), turn("").replace("T14:", "T12:")),
+        transcript(begin(), "/gsd-execute-phase").file("cwd/.planning/STATE.md", state),
+    ];
+    check(&s, &cases);
+}
+
+/// A stage of this session as `begin` makes it, its nonce fixed.
+fn staged(c: Case) -> Case {
+    let (b, st) = (format!("{ROOT}/cwd/general"), stage_dir());
+    c.file(
+        format!("{st}/settings.json"),
+        format!(
+            "{{\"session_id\":\"{SID}\",\"sid8\":\"{SID8}\",\"nonce\":\"00dd00dd\",\"stem\":\"2026_x\",\
+             \"bucket\":\"@D/{b}\",\"checked_at\":\"2026-10-21 13:00 +0200\",\"settings\":{{}}}}"
+        ),
+    )
+}
+
+fn stage_dir() -> String {
+    format!("{ROOT}/cwd/general/.staging/{SID8}-00dd00dd")
+}
+
+#[test]
+fn stamp() {
+    let s = Stage::new("d3-stamp");
+    let st = stage_dir();
+    let call = |w: &str| staged(case(w, &["stamp", "--stage", &format!("@D/{st}")]));
+    let cases = [
+        call("0 2026-10-21 "),
+        call("0 2026-10-21 ").file(format!("{st}/stamps.log"), "x"),
+        call("70 stamp: append ").dir(&format!("{st}/stamps.log")),
+        call("3 REFUSED: no-stage").file(format!("{st}/settings.json"), "{}"),
+        call("3 REFUSED: no-stage").with("--stage", "@D/none"),
+        call("64 stamp: usage: unexpected argument x").arg("x"),
+        case("64 stamp: usage: --stage is required", &["stamp"]),
+    ];
+    check(&s, &cases);
+}
+
+/// A text with a hard hit of the secret rules, and one with a soft hit.
+fn secrets() -> (String, String) {
+    let key = format!("{}{}", "AKIA", "ABCDEFGHIJKLMNOP");
+    let word = format!("{}{}", "Zk9Qw3Lm", "8Xv2Tb7R");
+    (format!("a\n{key}\n"), format!("password={word}\n"))
+}
+
+#[test]
+fn evidence_of_files() {
+    let s = Stage::new("d3-ev");
+    let st = stage_dir();
+    let (hard, soft) = secrets();
+    let call = |a: &[&str]| {
+        staged(case("0 ", &["evidence", "--stage", &format!("@D/{st}")]))
+            .args(a)
+            .file("cwd/a.txt", "one\n")
+            .file("cwd/b.txt", "two\n")
+    };
+    let keep = |f: &str| call(&["--keep", &format!("@D/cwd/{f}")]);
+    let many = (0..104).fold(call(&["--keep", "d"]), |c, i| c.file(format!("cwd/d/f{i:03}"), format!("{i}")));
+    let row = "{\"status\":\"copied\",\"bytes\":1048570,\"where\":\"keep\",\"copy\":\"x\"}\n";
+    let big = "x".repeat(10 * 1024 * 1024 + 1);
+    let cases = [
+        keep("a.txt"),
+        call(&["--keep", "a.txt", "b.txt", "--dispose", "a.txt"]),
+        call(&["--keep", "a.txt", "--keep", "a.txt"]),
+        call(&["--dispose", "none", "a.txt"]),
+        call(&["--dispose", "a.txt"]).option("disposable_keep_days", "0"),
+        call(&["--keep", "d"]).file("cwd/d/1", "1").file("cwd/d/e/2", "2").file("cwd/d/.git/x", "x").link("cwd/d/l", "1"),
+        call(&["--keep", "d"]).dir("cwd/d").wants("0 "),
+        many,
+        keep("n\u{e9} w.x.log").file("cwd/n\u{e9} w.x.log", "\u{e9}"),
+        keep("new\nline").file("cwd/new\nline", "x"),
+        keep("bytes").file("cwd/bytes", b"\xff\x00\xfe".as_slice()),
+        keep("hard").file("cwd/hard", &hard),
+        keep("soft").file("cwd/soft", &soft),
+        keep(".netrc").file("cwd/.netrc", "x"),
+        keep(".env").file("cwd/.env", "A=1"),
+        keep("a.txt").link("cwd/l", "a.txt").arg("l"),
+        keep("big").file("cwd/big", &big),
+        keep("a.txt").file(format!("{st}/evidence.jsonl"), row).option("evidence_total_max_mb", "1"),
+        keep("a.txt").file(format!("{st}/evidence.jsonl"), row).option("evidence_total_max_mb", "1").file("cwd/b.txt", "x".repeat(9)).arg("b.txt"),
+        keep("a.txt").file(format!("{ROOT}/cwd/general/compact/x"), "x".repeat(1_700_000)).option("evidence_quota_mb", "1"),
+        keep("a.txt").option("secret_extra_rules", "\"NAME:a.*\""),
+        keep("a.txt").option("secret_extra_rules", "\"WARN:one\""),
+        keep("a.txt").option("disposable_root", "\"/\"").wants("3 REFUSED: "),
+        staged(case("64 evidence: usage: nothing to do", &["evidence"])),
+        case("64 evidence: usage: --stage is required", &["evidence", "--keep", "a"]),
+        call(&["--keep"]).wants("64 evidence: usage: "),
+        call(&["--keep", "a.txt"]).with("--stage", "@D/none").wants("3 REFUSED: no-stage"),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn evidence_of_a_clone() {
+    let s = Stage::new("d3-clone");
+    let (from, ..) = repo(&s);
+    let (hard, soft) = secrets();
+    let made = |name: &str, steps: &dyn Fn(&Path)| {
+        let to = s.dir.join(format!("made/{name}"));
+        let st = Command::new("cp").arg("-Rp").arg(&from).arg(&to).status();
+        assert!(st.unwrap().success());
+        steps(&to);
+        to
+    };
+    let put = |d: &Path, f: &str, t: &str| std::fs::write(d.join(f), t).unwrap();
+    let commit = |d: &Path, m: &str| {
+        git(d, &["add", "-A", "-f"]);
+        git(d, &["commit", "-q", "-m", m]);
+    };
+    let denied = made("denied", &|d| {
+        put(d, ".netrc", "x\n");
+        put(d, "\u{e9}.txt", "x\n");
+        commit(d, "third");
+        put(d, ".netrc", "y\n");
+        put(d, "a.txt", "four\n");
+    });
+    let only = made("only", &|d| {
+        commit(d, "third");
+        put(d, ".netrc", "x\n");
+        commit(d, "fourth");
+    });
+    let moved = made("moved", &|d| {
+        put(d, ".netrc", &"some lines\n".repeat(9));
+        commit(d, "third");
+        git(d, &["mv", ".netrc", "plain.txt"]);
+        put(d, "a.txt", "five\n");
+        commit(d, "fourth");
+    });
+    let leak = made("leak", &|d| {
+        put(d, "h.txt", &hard);
+        commit(d, "third");
+        put(d, "s.txt", &soft);
+        commit(d, "fourth");
+    });
+    let st = stage_dir();
+    let call = |d: &Path| {
+        let c = staged(case("0 ", &["evidence", "--stage", &format!("@D/{st}")]));
+        c.args(&["--clone", "@D/clone"]).tree(d, "clone")
+    };
+    let cases = [
+        call(&from),
+        call(&denied),
+        call(&only),
+        call(&moved),
+        call(&leak),
+        call(&from).option("secret_extra_rules", "\"NAME:*.txt\""),
+        call(&from).with("--clone", "@D/cwd"),
+        call(&from).with("--clone", "@D/none"),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn verify_and_restore() {
+    let s = Stage::new("d3-verify");
+    let b = format!("{ROOT}/cwd/general");
+    let sha = "2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806";
+    let head = "copy_path\torigin\tbytes\tsha256\tmtime\tcopied_at\tmode\tscan\tregen_cmd\tmeaning\n";
+    let rows = format!(
+        "{head}@D/{b}/evidence/h/one.txt\t/o/one\t4\t{sha}\t-\t-\t-\tfull\t-\t-\n\
+         @D/{b}/evidence/h/two.x.log\t/o/two\t4\tffff\t-\t-\t-\tfull\t-\t-\n\
+         @D/none\t/o/three\t4\t-\t-\t-\t-\tfull\t-\t-\n-\t/o/four\t-\t-\t-\t-\t-\twithheld\t-\t-\n\
+         -\t/o/five\t-\t-\t-\t-\t-\tpruned\t-\t-\n@D/x\t/o/six\t-\t-\t-\t-\t-\tpruned\t-\t-\n\
+         -\t@D/cwd/r\t2\t-\t-\t-\t-\tref-only\t-\t-\n-\t@D/cwd/r\t3\t-\t-\t-\t-\tref-only\t-\t-\n\
+         -\t@D/cwd/r\t-\t-\t-\t-\t-\tref-only\t-\t-\n-\t@D/cwd/e\t0\t-\t-\t-\t-\tref-only\t-\t-\n\
+         @D/{b}/evidence/h/one.txt\t/o/one\t4\t{sha}\t-\t-\t-\tredacted\t-\t-\n\
+         @D/acct/.claude/trash-staging/d/old.txt\t/o/old\t4\t{sha}\t-\t-\t-\tfull\t-\t-\n"
+    );
+    let with = |c: Case| {
+        c.file(format!("{b}/h.md"), "x")
+            .file(format!("{b}/evidence/h/MANIFEST.tsv"), &rows)
+            .file(format!("{b}/evidence/h/one.txt"), "one\n")
+            .file(format!("{b}/evidence/h/two.x.log"), "two\n")
+            .file(format!("{DISP}/d/old.txt"), "one\n")
+            .file("cwd/r", "rr")
+            .file("cwd/e", "")
+    };
+    let h = format!("@D/{b}/h.md");
+    let verify = |w: &str| with(case(w, &["verify", &h]));
+    let restore = |w: &str| with(case(w, &["restore-evidence", &h, "--to", "@D/to"]));
+    let cases = [
+        verify("0 ok @D/"),
+        case("0 no manifest", &["verify", "x.md"]).file("cwd/x.md", "x"),
+        case("3 REFUSED: not-found", &["verify", "x.md"]),
+        case("64 verify: usage: verify <handoff>", &["verify"]),
+        case("64 verify: usage: ", &["verify", "a", "b"]),
+        case("64 verify: usage: ", &["verify", "--x"]),
+        restore("0 @D/to/one.txt"),
+        restore("0 @D/to/one-2.txt").file("to/one.txt", "x"),
+        restore("0 @D/cwd/new/one.txt").with("--to", "new"),
+        restore("70 restore-evidence: ").file("to", "x"),
+        restore("64 restore-evidence: usage: --to DIR").without("--to"),
+        restore("64 restore-evidence: usage: --to DIR").with("--to", ""),
+        case("3 REFUSED: no-manifest", &["restore-evidence", "x.md", "--to", "y"]).file("cwd/x.md", ""),
+        case("64 restore-evidence: usage: restore-evidence <h", &["restore-evidence"]),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn stash() {
+    let s = Stage::new("d3-stash");
+    let (hard, soft) = secrets();
+    let day = format!("{DISP}/2026-10-21/stash");
+    let call = |w: &str, f: &str, t: &str| case(w, &["stash", f]).file(format!("cwd/{f}"), t);
+    let ok = format!("0 @D/{day}/2026-10-21_");
+    let cases = [
+        call(&ok, "a.txt", "one\n"),
+        call(&ok, "a", ""),
+        call(&ok, "n\u{e9}.tar.gz", "\u{e9}"),
+        call(&ok, ".hidden", "x"),
+        call(&ok, "b", "").file("cwd/b", b"\xff\x00".as_slice()),
+        call("0 ADVISORY secret-", "soft", &soft),
+        call("", "hard", &hard),
+        call("3 REFUSED: withheld", ".netrc", "x"),
+        call("0 ADVISORY secret-warn rules=user-warn-1", "u", "tests").option("secret_extra_rules", "\"WARN:tests\""),
+        call("3 REFUSED: ", "a", "x").option("disposable_root", "\"/\""),
+        case("3 REFUSED: not-found", &["stash", "none"]),
+        case("3 REFUSED: not-found", &["stash", "@D/cwd"]),
+        case("64 stash: usage: stash <path>", &["stash"]),
+        case("64 stash: usage: stash <path>", &["stash", "a", "b"]),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn lane() {
+    let s = Stage::new("d3-lane");
+    let call = |w: &str| case(w, &["lane", "adopt", "--lane", "lane:a/b"]);
+    let caps = "cat <<'E'\nlane:a/b bound\nE";
+    let cases = [
+        call("0 queue: off"),
+        queue(call("0 lane: lane:a/b"), caps),
+        queue(call("0 lane: lane:a/b"), caps).arg("--if-free"),
+        queue(call("0 lane: lane:c\nmismatch: asked for lane:a/b"), "printf '\\n \\n\\033now lane:c\\n'"),
+        queue(call("0 lane: auto:x"), "printf '{\\n\"lane\":\"auto:x\"}'"),
+        queue(call("3 REFUSED: queue answer names no lane"), "echo hi"),
+        queue(call("3 REFUSED: queue answer names no lane"), "true"),
+        queue(call("3 REFUSED: held holder=ab.c kind=process"), "echo 'held holder=ab.c kind=process'; exit 3"),
+        queue(call("3 REFUSED: held"), "echo 'held holder=a/b kind=other'; exit 3"),
+        queue(call("3 REFUSED: no-lane"), "exit 4"),
+        queue(call("3 REFUSED: error"), "exit 6"),
+        queue(call("3 REFUSED: unsupported"), "exit 2"),
+        queue(call("3 REFUSED: queue exit 9"), "exit 9"),
+        queue(call("3 REFUSED: lane-id (only"), "").with("--lane", "auto:x"),
+        queue(call("3 REFUSED: lane-id (only"), "").with("--lane", "lane:\u{e9}"),
+        queue(call("64 lane: usage: --lane ID"), "").without("--lane"),
+        call("3 REFUSED: queue degraded (not-executable)").option("queue_cmd", "\"@D/none\""),
+        case("64 lane: usage: lane adopt", &["lane"]),
+        case("64 lane: usage: lane adopt", &["lane", "drop"]),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn receipt() {
+    let s = Stage::new("d3-receipt");
+    let ok = || {
+        let a = ["receipt", "--relation", "other", "--tier", "T2", "--calls", "3", "--questions", "0"];
+        case("0 ", &a)
+    };
+    let bad = |w: &str| ok().wants(&format!("64 receipt: usage: {w}"));
+    let (rec, text) = record("4242", SID, "live", "");
+    let cases = [
+        ok(),
+        ok().file(&rec, &text),
+        ok().args(&["--handoff", &format!("@D/{ROOT}/a/b/c.md")]).file(format!("{ROOT}/a/b/c.md"), ""),
+        ok().args(&["--handoff", "@D/acct/.claude/handoffs/a/c.md"]).file("acct/.claude/handoffs/a/c.md", ""),
+        ok().args(&["--handoff", "@D/x.md"]),
+        ok().args(&["--handoff", "none", "--adopt", "Held, x", "--drift", " a:b ,none,-,C_d,,"]),
+        ok().args(&["--bg", "dead=2,Live=1,none,dead=3", "--cmds-asked", "007", "--cmds-run", "0"]),
+        ok().args(&["--approvals", "carried=2,asked=1"]),
+        ok().args(&["--approvals", "none"]),
+        ok().args(&["--approvals", ""]),
+        ok().args(&["--approvals", ","]),
+        bad("--approvals carried=n").args(&["--approvals", "used=1,used=1"]),
+        bad("--approvals carried=n").args(&["--approvals", "used=12345"]),
+        bad("--bg status=count,\u{2026}").args(&["--bg", "a b=1"]),
+        bad("bad token 'x y'").args(&["--drift", "x y"]),
+        bad("bad token '\u{e9}'").args(&["--adopt", "\u{e9}"]),
+        bad("--relation same-session|").with("--relation", "x"),
+        bad("--tier T1|T2|T3").with("--tier", "T4"),
+        bad("--calls N").with("--calls", "x"),
+        bad("--questions N").with("--questions", "12345"),
+        bad("--cmds-run N").args(&["--cmds-run", "-1"]),
+        bad("unexpected argument x").arg("x"),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn locate() {
+    let s = Stage::new("d3-locate");
+    let (from, ..) = repo(&s);
+    let b = format!("{ROOT}/cwd/pay-12");
+    let call = |w: &str| case(w, &["locate", "--sid", SID]);
+    let t = |d: u32, h: u32| format!("2026-10-{d:02}T{h:02}:00:00+03:00");
+    let own = doc(SID, &t(21, 10), "", "");
+    let other = doc(OTHER, &t(21, 12), "", "");
+    let copy = |sid: &str, kind: &str, at: &str, more: &str| {
+        format!("---\nkind: {kind}\nsession_id: {sid}\ndate: {at}\nwriter: mod\nactor: main\n{more}---\nsome text\n")
+    };
+    let lineage = format!("{{\"previous_session_id\":\"{PREV}\",\"lineage_reason\":\"clear\"}}");
+    let lineage_file = format!("{ROOT}/.sessions/{SID}.lineage.json");
+    let brand = s.brand.clone();
+    let shaped = |sid: &str, at: &str| {
+        format!(
+            "---\nkind: handoff\nsession_id: {sid}\ndate: {at}\nnonce: 00aa00aa\n---\n\
+             ⟪{brand} v1 n=00aa00aa s=main⟫\n# T\ntext\n⟪/{brand} n=00aa00aa⟫\n"
+        )
+    };
+    let decl = "{\"version\":1,\"mode\":\"repo\",\"root\":\"docs/h\"}";
+    let export = |sid: &str, n: &str| {
+        doc(sid, &t(20, 9), "export: repo\nticket: PAY-12\n", "").replace("00aa00aa", n)
+    };
+    let shop = |w: &str| {
+        call(w)
+            .args(&["--cwd", "@D/shop"])
+            .tree(&from, "shop")
+            .file("shop/.claude/handoffs.json", decl)
+            .file("shop/docs/h/PAY-12/x.md", export(OTHER, "00ee00ee"))
+    };
+    let accepted = |w: &str| shop(w).option("repo_roots", "\"@D/shop\"");
+    let long = format!("{own}## B\n{}\n## C\n{}\n", "word ".repeat(7000), "word ".repeat(7000));
+    let stage = |n: &str, more: &str| {
+        (format!("{b}/.staging/{SID8}-{n}/body.md"), format!("{b}/.staging/{SID8}-{n}/settings.json"), format!("{{\"session_id\":\"{SID}\"{more}}}"))
+    };
+    let (b1, s1, t1) = stage("00000001", ",\"date\":\"2026-10-21T09:00:00+03:00\"");
+    let (b2, s2, t2) = stage("00000002", "");
+    let cases = [
+        call("0 tier: none\npick: none"),
+        call("0 tier: 3").file(format!("{b}/m.md"), &own),
+        call("0 tier: 3").file(format!("{b}/m.md"), &own).file(format!("{b}/o.md"), &other),
+        call("0 tier: 3").file(format!("{b}/m.md"), shaped(SID, &t(21, 9))),
+        call("0 tier: 3").file(format!("{b}/m.md"), &long),
+        call("0 tier: 3").file(format!("{b}/m.md"), doc(SID, "never", "", "")),
+        call("0 tier: 3").file(format!("{b}/m.md"), doc(SID, &t(15, 9), "", "")),
+        call("0 tier: 3").file(format!("{b}/m.md"), doc(SID, &t(1, 9), "", "")),
+        call("0 tier: 3").file(format!("{b}/m.md"), doc(SID, &t(30, 9), "", "")),
+        call("0 tier: 4").file(&lineage_file, &lineage).file(format!("{b}/p.md"), doc(PREV, &t(20, 1), "", "")),
+        call("0 tier: 3")
+            .file(format!("{b}/compact/m.md"), copy(SID, "compact-summary", &t(21, 11), "verdict: ok\n"))
+            .file(format!("{b}/compact/subagents/s.md"), copy(SID, "subagent-summary", &t(21, 12), "")),
+        call("0 tier: 3")
+            .file(format!("{b}/compact/m.md"), copy(SID, "compact-summary", &t(21, 11), "summary_text: not saved\ntranscript_path: /t.jsonl\n"))
+            .file(format!("{b}/m.md"), &own),
+        call("0 tier: 6").file(format!("{b}/o.md"), &other),
+        call("0 tier: 5").file(format!("{b}/o.md"), &other).args(&["--arg", " PAY-12 "]),
+        call("0 tier: 6").file(format!("{b}/o.md"), &other).args(&["--arg", "pay"]),
+        call("0 tier: 6").file(format!("{b}/o.md"), &other).args(&["--arg", " "]),
+        call("0 tier: 1").file(format!("{b}/o.md"), &other).args(&["--arg", &format!("@D/{b}/o.md")]),
+        call("0 tier: 1").file("cwd/o.md", &own).args(&["--arg", "o.md"]),
+        call("0 tier: 1")
+            .file(format!("{b}/o.md"), &other)
+            .file(format!("{b}/p.md"), doc(OTHER, &t(21, 13), "", ""))
+            .args(&["--arg", &format!("@D/{b}/o.md")]),
+        call("0 tier: 2")
+            .file(format!("{b}/compact/m.md"), copy(SID, "compact-summary", &t(21, 11), ""))
+            .args(&["--arg", &format!("@D/{b}/compact/m.md")]),
+        call("0 tier: 1")
+            .file(format!("{b}/compact/subagents/m.md"), copy(OTHER, "subagent-summary", &t(21, 11), ""))
+            .args(&["--arg", &format!("@D/{b}/compact/subagents/m.md")]),
+        call("0 tier: none").args(&["--arg", "@D/none.md"]),
+        call("0 tier: 3").file("acct/.claude/handoffs/cwd/x/m.md", &own),
+        call("0 tier: 3").file(format!("{ROOT}/.sessions/{SID}.json"), format!("{{\"bucket_path\":\"@D/{ROOT}/else/x\"}}")).file(format!("{ROOT}/else/x/m.md"), &own),
+        call("0 tier: none").file(&b1, "x").file(&s1, &t1).file(&b2, "x").file(&s2, &t2).time(b2.as_str(), 1_600_000_000, 1_600_000_000),
+        call("0 tier: none").option("resume_proceed", "\"confirm\"").option("prod_patterns", "\"live\"").option("queue_cmd", "\"@D/none\""),
+        shop("0 tier: none"),
+        accepted("0 tier: 6"),
+        accepted("0 tier: 5").args(&["--arg", "pay-12"]),
+        accepted("0 tier: 6").file("shop/.continue-here.md", "").file("shop/.planning/HANDOFF.json", "").file("shop/.planning/.continue-here-2", ""),
+        accepted("0 tier: 6").file(format!("{ROOT}/shop/PAY-12/x.md"), export(OTHER, "00ee00ee").replace("export: repo\n", "")),
+        accepted("0 tier: 1").args(&["--arg", "@D/shop/docs/h/PAY-12/y.md"]).file("shop/docs/h/PAY-12/y.md", export(SID, "00ef00ef")),
+        call("0 ").tree(&from, "shop").args(&["--cwd", "@D/shop"]).file(format!("{ROOT}/shop/PAY-12/o.md"), &other).file(format!("{ROOT}/shop/z/o.md"), doc(PREV, &t(21, 13), "", "")).option("ticket_pattern", "\"feat\""),
+        case("0 tier: none", &["locate"]),
+        case("0 tier: none", &["locate", "--sid", "", "--cwd", "", "--arg", ""]),
+        case("64 locate: usage: unexpected argument x", &["locate", "x"]),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn project() {
+    let s = Stage::new("d3-project");
+    let (from, ..) = repo(&s);
+    let decl = |t: &str| format!("{{\"version\":1,\"mode\":\"repo\"{t}}}");
+    let call = |w: &str, verb: &str| case(w, &["project", verb, "--cwd", "@D/shop"]).tree(&from, "shop");
+    let status = |w: &str| call(w, "status");
+    let init = |w: &str| call(w, "init");
+    let file = "shop/.claude/handoffs.json";
+    let mode = "0 handoff mode: ";
+    let cases = [
+        status(mode),
+        status("0 {").arg("--json"),
+        status("0 {").arg("--json").file(file, decl("")).option("repo_roots", "\"@D/shop\""),
+        status("0 {").arg("--json").file(file, decl(",\"root\":\"../x\"")),
+        status(mode).file(file, decl("")),
+        status(mode).file(file, "[]"),
+        status(mode).file(file, decl("")).option("repo_roots", "\"@D/shop\"").file("shop/.claude/handoffs/.gitignore", "x\n").file("shop/.claude/handoffs/t/a.md", "x"),
+        status(mode).file(file, decl(",\"root\":\"x.log\"")).option("repo_roots", "\"@D/shop\""),
+        status(mode).with("--cwd", "@D/cwd"),
+        status("64 project: usage: --cwd @D/none is not").with("--cwd", "@D/none"),
+        status("64 project: usage: unexpected argument x").arg("x"),
+        init("0 created .claude/handoffs.json"),
+        init("0 exists .claude/handoffs.json").file(file, decl(",\"root\":\"docs/h\"")).file("shop/docs/h/README.md", "x"),
+        init("0 exists .claude/handoffs.json").file(file, decl("")).option("repo_roots", "\"@D/shop\"").link("shop/.claude/handoffs/README.md", "none"),
+        init("3 REFUSED: repo-decl-invalid").file(file, "x"),
+        init("3 REFUSED: not-in-git").with("--cwd", "@D/cwd"),
+        init("3 REFUSED: ").link("shop/.claude/handoffs", "@D/cwd"),
+        case("64 project: usage: project status|init|copy", &["project"]),
+        case("64 project: usage: project status|init|copy", &["project", "x"]),
+        case("64 project: usage: --from private|repo", &["project", "copy"]).handed(),
+    ];
+    check(&s, &cases);
+}

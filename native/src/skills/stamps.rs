@@ -164,7 +164,7 @@ pub fn copy_file(src: &PStr, dst: &PStr, mode: u32) -> Result<Copied, Died> {
 }
 
 /// skills::util::unique_path: `<dir>/<base><ext>`, with -2 to -99 while the name is taken.
-pub fn unique_path(dir: &PStr, base: &PStr, ext: &str) -> Result<PStr, Died> {
+pub fn unique_path(dir: &PStr, base: &PStr, ext: impl sutil::Part) -> Result<PStr, Died> {
     for n in 1..=99 {
         let more = if n == 1 {
             String::new()

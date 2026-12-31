@@ -21,7 +21,7 @@ fn opts() -> run::Opts {
 }
 
 /// The git to run, looked for once per process.
-fn usable() -> Option<&'static PathBuf> {
+pub fn usable() -> Option<&'static PathBuf> {
     static BIN: OnceLock<Option<PathBuf>> = OnceLock::new();
     BIN.get_or_init(|| {
         let bin = which("git")?;
