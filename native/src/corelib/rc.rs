@@ -57,8 +57,8 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
         // the hook events (hook/mod.rs)
-        "hook.PreCompact" | "hook.PostCompact" | "hook.Stop" | "hook.SessionEnd"
-        | "hook.SessionStart" => RECONCILE,
+        "hook.PreCompact" => PRECOMPACT,
+        "hook.PostCompact" | "hook.Stop" | "hook.SessionEnd" | "hook.SessionStart" => RECONCILE,
         _ => &[],
     }
 }
@@ -85,6 +85,7 @@ const RECONCILE: &[&str] = &[
     "carry.tag_re",
     "acuity_re",
 ];
+const PRECOMPACT: &[&str] = &["instr_marker_re", "secret_rules"];
 /// The approvals of `measure --compact --copy` (skills/approvals.pm).
 const MEASURE: &[&str] = &[
     "approval_re",

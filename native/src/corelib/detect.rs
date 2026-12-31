@@ -3,7 +3,7 @@
 //! [`Grammar`], which a command makes once.
 //!
 //! A text is read as characters when its bytes are UTF-8 (`util::text`), else as bytes, and its lines
-//! keep that kind. Not here: `alias_scan` and `instructions` (the hooks').
+//! keep that kind. Not here: `alias_scan`.
 
 use super::ctx::Ctx;
 use super::idrange::{captures, part, pat, word};
@@ -837,6 +837,66 @@ pub fn summary(g: &Grammar, text: &PStr, c: &Facts) -> Result<Scan, String> {
 // ------------------------------------------------------------------ the vectors
 
 use crate::testkit::{self, Tv};
+
+/// What [`instructions`] found: Perl's `{found, has_record, nonce, scope}`.
+#[derive(Debug, Default)]
+pub struct Instructions {
+    marker: Option<(String, String)>,
+    has_record: bool,
+}
+
+impl Instructions {
+    pub fn found(&self) -> bool {
+        self.marker.is_some()
+    }
+
+    pub fn nonce(&self) -> Option<&str> {
+        self.marker.as_ref().map(|m| m.0.as_str())
+    }
+
+    pub fn has_record(&self) -> bool {
+        self.has_record
+    }
+
+    pub fn value(&self) -> Val {
+        let on = |b: bool| number(usize::from(b));
+        let mut m = vec![
+            ("found", on(self.found())),
+            ("has_record", on(self.has_record)),
+        ];
+        if let Some((n, s)) = &self.marker {
+            m.extend([("nonce", jsonc::s(n)), ("scope", jsonc::s(s))]);
+        }
+        jsonc::map(m)
+    }
+}
+
+/// detect::instructions: the last marker of a compaction's instructions, and whether the session has its
+/// dispatch record.
+pub fn instructions(rc: &super::rc::RunCtx, text: Option<&PStr>) -> Result<Instructions, String> {
+    let spec = rc.spec.as_ref().map_err(Clone::clone)?;
+    let re = spec.re("instr_marker_re")?;
+    let Some(text) = text.filter(|t| !t.b.is_empty()) else {
+        return Ok(Instructions::default());
+    };
+    let text = if text.utf8 {
+        text.clone()
+    } else {
+        util::text(&text.b)
+    };
+    let all = super::idrange::all(&re, &Hay::new(&text));
+    let Some(g) = all.last() else {
+        return Ok(Instructions::default());
+    };
+    let at = |i: usize| word(&text, g, i).unwrap_or_default();
+    let (nonce, scope) = (at(1), at(2));
+    let file = rc.watch().zip(rc.sid());
+    let file = file.map(|(w, s)| super::dispatch::path(w, s, nonce.as_bytes()));
+    Ok(Instructions {
+        has_record: file.is_some_and(|f| fs::path(&f).exists()),
+        marker: Some((nonce, scope)),
+    })
+}
 
 /// `__test detect_tsv` (tests/vectors/README.md): `summary` over a text, with the vectors' own
 /// trailers.

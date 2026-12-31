@@ -68,18 +68,20 @@ pub struct Call {
     pub t0: i64,
 }
 
-/// What an event's handler leaves for the watcher's hook.
-#[derive(Default)]
-pub enum Extra {
-    #[default]
-    None,
-}
-
-/// What an event's handler answers: the text to print, and the watcher's part.
-#[derive(Default)]
+/// What an event's handler answers: the text to print, and what the watcher's hook is given beside the
+/// payload (watch/hook.rs), null when the event failed.
 pub struct Done {
     pub out: Option<PStr>,
-    pub extra: Extra,
+    pub given: Val,
+}
+
+impl Default for Done {
+    fn default() -> Self {
+        Done {
+            out: None,
+            given: Val::Null,
+        }
+    }
 }
 
 type Handler = fn(&mut Call) -> Result<Done, Died>;
@@ -104,7 +106,12 @@ const fn event(name: &'static str, sub: &'static str, keyset: bool, run: Option<
 }
 
 static EVENTS: [Event; 9] = [
-    event("PreCompact", "hook.PreCompact", true, None),
+    event(
+        "PreCompact",
+        "hook.PreCompact",
+        true,
+        Some(precompact::precompact),
+    ),
     event("PostCompact", "hook.PostCompact", true, None),
     event("SessionStart", "hook.SessionStart", true, None),
     event("SessionEnd", "hook.SessionEnd", false, None),
@@ -187,6 +194,10 @@ fn open(ev: &Event, kind: Kind, t0: i64) -> Result<RunCtx, &'static str> {
         !matches!(kind, Kind::Event(_)) || matches!(ev.name, "PreCompact" | "PostCompact" | "Stop");
     if pages && reads_pages {
         return Err("rulings_pages");
+    }
+    // the watcher's own rows of these events are not native yet
+    if matches!(ev.name, "PreCompact" | "PostCompact") && !small::watcher_off(&rc) {
+        return Err("event");
     }
     if ev.name == "PermissionDenied" && small::has_deny_patterns(&rc) {
         return Err("");
