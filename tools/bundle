@@ -1,0 +1,416 @@
+#!/usr/bin/python3
+"""tools/bundle: the whole plugin with its native files, as a folder to install from or as one zip.
+
+Usage: tools/bundle local --commit REV --native FILE --sha256 HEX --out DIR [--built-from REV]
+                          [--allow-unrouted] [--names FILE]
+       tools/bundle zip --release DIR --out DIR [--names FILE]
+
+It makes and checks files, nothing else: it installs, publishes, tags and commits nothing, and writes
+only --out (and a temp folder, removed at the end). --out must be missing or empty and lie outside the
+checkout. It is made beside its place under another name and gets its own only when every check holds,
+so a folder of that name is a checked one.
+
+Both take the plugin from a commit, never from the working tree: plugin/ as committed, which must be
+what that commit's own tools/build renders, the launcher's routing table (src/native/routing.json)
+included. The native files go into scripts/native/ with the executable bit.
+
+local: a marketplace folder for this machine, DIR/.claude-plugin/marketplace.json (its source is
+  ./plugin) and DIR/plugin/, with one native file, the build for this host.
+  --native, --sha256  the file and the sum it must have
+  --built-from        the commit the file was built from: its native source must equal REV's (without
+                      it a WARN line: the file and the plugin may not belong together)
+  --allow-unrouted    a commit whose routing table does not name `ident` and `hook` is refused, since an
+                      install of it would run Perl; with this it is made all the same, the native file
+                      is checked on a test stage, and the last line says UNROUTED
+
+zip: the release's file, from a folder tools/release made. Its RELEASE.json must say PASS for a named
+  set (never a trial) and names the commit; its files must still have the sums written there. This file
+  and tools/release must be that commit's own.
+  DIR/<name>-<version>.zip  plugin/ and the native files, the plugin's root at the top of the zip; every
+                            date 1980-01-01, the modes 755 and 644 only, the names in order
+  DIR/release.json          what src/native/release.json holds once the zip is published at that address
+  The zip is made twice, each time from the commit, and both must have the same bytes (another version of
+  zlib may give others: the last lines name it). Then it is unpacked, and the checks run over that copy.
+
+Checks: the files, modes and sums; every gate of the commit's tools/gates over the plugin with the native
+files in it; and, for the file this host runs, the launcher as an install would call it, in a home of its
+own: `ident` and a SessionStart hook start the native file, with no fallback row, and STORE_HELPER=perl
+starts Perl. For a zip also the launcher picking each target's file (stand-ins, tools/release).
+Exit 0 when every check holds, 1 when one fails, 2 when it cannot start.
+"""
+import importlib.machinery, importlib.util, json, os, re, shutil, stat, subprocess, sys, tempfile, zipfile, zlib
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+SELF = os.path.realpath(__file__)
+_loader = importlib.machinery.SourceFileLoader("release_for_bundle", os.path.join(REPO, "tools", "release"))
+R = importlib.util.module_from_spec(importlib.util.spec_from_loader(_loader.name, _loader))
+_loader.exec_module(R)
+Stop = R.Stop
+NATIVE = os.path.join("scripts", "native")
+# what tools/build reads of a commit: not the tests and the crate, which are most of its bytes
+BUILD_FROM = [".", ":(exclude)tests", ":(exclude)native"]
+# what decides a native file's bytes and behaviour
+NATIVE_SOURCE = ["native", "tools/native-build", "tools/rust-env", ":(exclude)native/*.md"]
+EPOCH = (1980, 1, 1, 0, 0, 0)
+SID = "0b5e7a10-1111-4222-8333-444455556666"
+URL = "https://github.com/{{{{repo}}}}/releases/download/v{0}/{{{{plugin}}}}-{0}.zip"
+
+
+def die(msg):
+    sys.stderr.write("bundle: {}\n".format(msg))
+    sys.exit(2)
+
+
+def step(what, problems):
+    for x in problems[:20]:
+        print("FAIL {}: {}".format(what, x))
+    if not problems:
+        print("OK   {}".format(what), flush=True)
+    return 1 if problems else 0
+
+
+# ---------------------------------------------------------------- trees
+
+def tree(root):
+    """{path: (mode, sha256)} of every file under root; a link or another kind of file stops the run."""
+    out = {}
+    for d, dirs, files in os.walk(root):
+        for f in files + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
+            p = os.path.join(d, f)
+            st = os.lstat(p)
+            if not stat.S_ISREG(st.st_mode):
+                raise Stop("{}: not a plain file".format(p))
+            out[os.path.relpath(p, root).replace(os.sep, "/")] = (stat.S_IMODE(st.st_mode), R.sha256(p))
+    return out
+
+
+def differences(want, have):
+    """What the tree `have` holds otherwise than `want`."""
+    out = []
+    for f in sorted(set(want) | set(have)):
+        if f not in have or f not in want:
+            out.append("{}: {}".format(f, "missing" if f not in have else "not expected"))
+        elif want[f] != have[f]:
+            out.append("{}: {}".format(f, "other bytes" if want[f][1] != have[f][1] else
+                                       "mode {:o}, want {:o}".format(have[f][0], want[f][0])))
+    return out
+
+
+def plugin_of(commit, work):
+    """(the commit's plugin/ in a new folder under work, the marketplace file of a local build)."""
+    src = R.source_copy(os.path.join(work, "source"), BUILD_FROM, commit)
+    built = os.path.join(work, "built")
+    R.run_out([sys.executable, "-B", os.path.join(src, "tools", "build"), "--out", built], "the commit's tools/build")
+    plugin = os.path.join(src, "plugin")
+    bad = differences(tree(os.path.join(built, "plugin")), tree(plugin))
+    if bad:
+        raise Stop("the commit's plugin/ is not what its tools/build renders: {}".format("; ".join(bad[:5])))
+    if os.path.lexists(os.path.join(plugin, NATIVE)):
+        raise Stop("the commit's plugin/ has a scripts/native/ already")
+    return plugin, os.path.join(built, ".claude-plugin", "marketplace.json")
+
+
+def brand_of(commit):
+    return json.loads(R.committed(commit, "brand.json").decode("utf-8"))
+
+
+def commit_id(rev):
+    try:
+        return R.run_out(["git", "-C", REPO, "rev-parse", "--verify", "--quiet", "--end-of-options", rev + "^{commit}"], "").decode().strip()
+    except Stop:
+        die("{}: no such commit in {}".format(rev, REPO))
+
+
+# ---------------------------------------------------------------- checks
+
+def routes(plugin, brand):
+    """The subcommands the plugin's launcher runs natively."""
+    with open(os.path.join(plugin, "scripts", brand + "-store"), encoding="utf-8") as f:
+        m = re.search(r"(?m)^store_native='([^']*)'$", f.read())
+    if not m:
+        raise Stop("the launcher has no routing table line")
+    return m.group(1).split()
+
+
+def gate_problems(plugin, commit, names, work):
+    """The commit's tools/gates over the tree `plugin`, native files and all."""
+    check = R.source_copy(os.path.join(work, "gates"), [p for p in R.CHECK_PATHS if p != "plugin"], commit)
+    shutil.copytree(plugin, os.path.join(check, "plugin"))
+    return ["see the GATE lines"] if R.plugin_gates(check, names, work) else []
+
+
+def start_problems(plugin, brand, plan, routed, work):
+    """The launcher of the tree `plugin` started as an install would, with a home of its own. A copy whose
+    native file counts its starts says which helper ran; the tree itself is then started too. An
+    unrouted launcher gets its table from the test stage's switch."""
+    stage, home, count = (os.path.join(work, x) for x in ("stage", "home", "starts"))
+    shutil.copytree(plugin, stage)
+    os.makedirs(home)
+    name = R.file_name(plan)
+    exe = os.path.join(stage, NATIVE, name)
+    os.rename(exe, exe + ".real")
+    R.write(exe, '#!/bin/sh\necho start >>"{}"\nexec "{}.real" "$@"\n'.format(count, exe))
+    os.chmod(exe, 0o755)
+    env = {"PATH": "/usr/bin:/bin", "HOME": home, "TMPDIR": home}
+    here = dict(env)
+    if not routed:
+        R.write(os.path.join(stage, R.MARK), "")
+        here.update(STORE_TEST_MODE="1", STORE_NATIVE_SUBS="ident hook")
+    payload = json.dumps({"session_id": SID, "cwd": home, "hook_event_name": "SessionStart", "source": "startup"})
+    out, keys = [], {}
+
+    def call(root, extra, *args):
+        """(exit code, stdout, starts of the counting file) of one launcher call."""
+        R.write(count, "")
+        r = subprocess.run(["/bin/sh", os.path.join(root, "scripts", brand + "-store")] + list(args), cwd=home, env=extra,
+                           input=payload, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+        with open(count, encoding="utf-8") as f:
+            return r.returncode, r.stdout, len(f.read().splitlines())
+
+    def ident(what, root, extra, starts):
+        code, text, n = call(root, extra, "ident", "--sid", SID)
+        try:
+            keys[what] = sorted(json.loads(text))
+        except ValueError:
+            keys[what] = None
+        if code != 0 or n != starts or not keys[what]:
+            out.append("{}: ident gave exit {}, {} native starts (want {}), {!r}".format(what, code, n, starts, text[-300:]))
+    ident("native", stage, here, 1)
+    ident("STORE_HELPER=perl", stage, dict(here, STORE_HELPER="perl"), 0)
+    ident("the tree itself", plugin, env, 0)
+    if not out and len({tuple(k) for k in keys.values()}) != 1:
+        out.append("ident's fields differ between the helpers: {}".format(keys))
+    code, text, n = call(stage, here, "hook", "SessionStart")
+    if code != 0 or n < 1:
+        out.append("hook SessionStart gave exit {}, {} native starts, {!r}".format(code, n, text[-300:]))
+    for d, _, files in os.walk(home):
+        for f in files:
+            with open(os.path.join(d, f), "rb") as fh:
+                if b'"helper_native_fallback"' in fh.read():
+                    out.append("a fallback to Perl was logged in {}".format(os.path.relpath(os.path.join(d, f), home)))
+    return out
+
+
+# ---------------------------------------------------------------- local
+
+def local(opt, out, work):
+    commit, brand_doc = opt["commit"], brand_of(opt["commit"])
+    brand, plan = brand_doc["name"], R.NB.host_plan()
+    if not plan:
+        die("no native target for this host")
+    print("bundle: local, commit {}, version {}, {}".format(commit, brand_doc["version"], plan), flush=True)
+    got = R.sha256(opt["--native"])
+    if got != opt["--sha256"].lower():
+        raise Stop("{} has sha256 {}, not the one given".format(opt["--native"], got))
+    if opt["--built-from"]:
+        names = R.run_out(["git", "-C", REPO, "diff", "--name-only", opt["built"], commit, "--"] + NATIVE_SOURCE, "git diff").decode().split()
+        if names:
+            raise Stop("the native source of {} is not that of {}: {}".format(opt["built"][:9], commit[:9], ", ".join(names[:5])))
+        print("OK   the native source is the same in {} and {}".format(opt["built"][:9], commit[:9]))
+    else:
+        print("WARN no --built-from: nothing says that this native file belongs to this commit")
+    source, market = plugin_of(commit, os.path.join(work, "commit"))
+    routed = {"ident", "hook"} <= set(routes(source, brand))
+    if not routed and not opt["--allow-unrouted"]:
+        raise Stop("the launcher of {} does not run `ident` and `hook` natively: an install would run Perl "
+                   "(--allow-unrouted makes the folder all the same)".format(commit[:9]))
+    want = tree(source)
+    os.makedirs(os.path.join(out, ".claude-plugin"))
+    shutil.copyfile(market, os.path.join(out, ".claude-plugin", "marketplace.json"))
+    plugin = os.path.join(out, "plugin")
+    shutil.copytree(source, plugin)
+    native = os.path.join(plugin, NATIVE)
+    os.makedirs(native)
+    # copyfile: the bytes alone, no quarantine mark or other attribute of the file given
+    shutil.copyfile(opt["--native"], os.path.join(native, R.file_name(plan)))
+    os.chmod(os.path.join(native, R.file_name(plan)), 0o755)
+    R.write(os.path.join(native, "MANIFEST"), R.manifest_text([plan]))
+    R.write_sums(native)
+    for f in ("MANIFEST", "SHA256SUMS"):
+        os.chmod(os.path.join(native, f), 0o644)
+    bad = 0
+    with open(os.path.join(out, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:
+        entry = json.load(f)["plugins"][0]
+    bad += step("the marketplace entry is this folder's plugin", [] if entry["source"] == "./plugin" and
+                entry["version"] == brand_doc["version"] else ["{} {}".format(entry["source"], entry["version"])])
+    bad += step("gates over the plugin with the native file", gate_problems(plugin, commit, opt["--names"], work))
+    bad += step("the launcher starts the native file, and Perl with STORE_HELPER=perl",
+                start_problems(plugin, brand, plan, routed, work))
+    # last, over what the starts left
+    have = tree(plugin)
+    inside = {f: v for f, v in have.items() if f.startswith("scripts/native/")}
+    modes = {R.file_name(plan): 0o755, "MANIFEST": 0o644, "SHA256SUMS": 0o644}
+    bad += step("files, modes and sums", differences(want, {f: v for f, v in have.items() if f not in inside})
+                + ([] if {f.rsplit("/", 1)[1]: v[0] for f, v in inside.items()} == modes else ["scripts/native/ holds {}".format(inside)])
+                + R.sums_problems(native)
+                + ([] if inside["scripts/native/" + R.file_name(plan)][1] == got else ["the native file is not the one given"]))
+    return bad, "" if routed else " UNROUTED (an install of it runs Perl)"
+
+
+# ---------------------------------------------------------------- zip
+
+def released(folder):
+    """RELEASE.json of a folder tools/release made, checked against the files beside it."""
+    try:
+        with open(os.path.join(folder, "RELEASE.json"), encoding="utf-8") as f:
+            doc = json.load(f)
+        if doc["result"] != "PASS" or doc["set"] not in R.SETS:
+            die("{}: not a release: result {}, set {}".format(folder, doc["result"], doc["set"]))
+        if R.sha256(os.path.join(folder, "native", "SHA256SUMS")) != doc["sums_sha256"]:
+            die("{}: native/SHA256SUMS is not the one tools/release wrote".format(folder))
+        commit, targets = doc["commit"], doc["targets"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        die("{}: no folder of tools/release: {!r}".format(folder, e))
+    return commit, targets
+
+
+def pack(root, path):
+    """The files under root as a zip: the names in order, one date, the mode a Unix one."""
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name, (mode, _) in sorted(tree(root).items()):
+            info = zipfile.ZipInfo(name, EPOCH)
+            info.create_system = 3
+            info.external_attr = (stat.S_IFREG | (0o755 if mode & stat.S_IXUSR else 0o644)) << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with open(os.path.join(root, *name.split("/")), "rb") as f:
+                z.writestr(info, f.read(), compresslevel=9)
+
+
+def unpack(path, root):
+    """The zip's files under the new folder root, with the modes it holds."""
+    with zipfile.ZipFile(path) as z:
+        for info in z.infolist():
+            parts = info.filename.split("/")
+            if info.is_dir() or "" in parts or ".." in parts or "\\" in info.filename:
+                raise Stop("the zip holds an entry {!r}".format(info.filename))
+            dst = os.path.join(root, *parts)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, "xb") as f:
+                f.write(z.read(info))
+            os.chmod(dst, stat.S_IMODE(info.external_attr >> 16))
+
+
+def make_zip(opt, out, work):
+    folder, commit, targets = opt["--release"], opt["commit"], opt["targets"]
+    native, brand_doc = os.path.join(folder, "native"), brand_of(commit)
+    brand, version = brand_doc["name"], brand_doc["version"]
+    print("bundle: zip, commit {}, version {}, targets {}".format(commit, version, ", ".join(targets)), flush=True)
+    names = {R.file_name(p) for p in targets}
+    problems = R.sums_problems(native)
+    if set(os.listdir(native)) != names | {"MANIFEST", "SHA256SUMS", "THIRD_PARTY_NOTICES"}:
+        problems.append("native/ holds {}".format(", ".join(sorted(os.listdir(native)))))
+    if problems:
+        raise Stop("the release's files: {}".format("; ".join(problems)))
+    zips, sources = [], []
+    for n in ("one", "second"):
+        plugin, _ = plugin_of(commit, os.path.join(work, n))
+        sources.append(plugin)
+        shutil.copytree(native, os.path.join(plugin, NATIVE))
+        for f in os.listdir(native):
+            os.chmod(os.path.join(plugin, NATIVE, f), 0o755 if f in names else 0o644)
+        zips.append(os.path.join(work, n + ".zip"))
+        pack(plugin, zips[-1])
+    sums = [R.sha256(z) for z in zips]
+    bad = step("a second build gives the same bytes", [] if sums[0] == sums[1] else ["{} then {}".format(*sums)])
+    os.makedirs(out)
+    final = os.path.join(out, "{}-{}.zip".format(brand, version))
+    shutil.copyfile(zips[0], final)
+    back = os.path.join(work, "unpacked")
+    unpack(final, back)
+    bad += step("unpacked: files, modes and sums", differences(tree(sources[0]), tree(back)) + R.sums_problems(os.path.join(back, NATIVE)))
+    bad += step("gates over the unpacked plugin", gate_problems(back, commit, opt["--names"], work))
+    shutil.rmtree(os.path.join(sources[1], NATIVE))
+    bad += step("the launcher picks each target's file",
+                R.launcher_problems(sources[1], brand, os.path.join(back, NATIVE), targets, work))
+    routed = {"ident", "hook"} <= set(routes(back, brand))
+    if not routed:
+        print("WARN the commit's launcher does not route `ident` and `hook`: users of this zip would run Perl")
+    plan = R.NB.host_plan()
+    if plan in targets:
+        bad += step("the launcher starts {}, and Perl with STORE_HELPER=perl".format(R.file_name(plan)),
+                    start_problems(back, brand, plan, routed, work))
+    else:
+        print("WARN no file for this host in the zip: none was started")
+    R.write(os.path.join(out, "release.json"),
+            json.dumps({"version": version, "url": URL.format(version), "sha256": sums[0]}, indent=2) + "\n")
+    print("  {}  {} bytes  {} (zlib {})".format(sums[0], os.path.getsize(final), os.path.basename(final), zlib.ZLIB_RUNTIME_VERSION))
+    return bad, ""
+
+
+# ---------------------------------------------------------------- main
+
+def own_files(commit):
+    """Stops when this file or tools/release is not the commit's (what they check and write would not be
+    that commit's release)."""
+    for name, path in (("tools/bundle", SELF), ("tools/release", R.SELF)):
+        with open(path, "rb") as f:
+            if f.read() != R.committed(commit, name):
+                raise Stop("{} is not the one of the commit {}: run it from a checkout of that commit".format(name, commit))
+
+
+KNOWN = {"local": ("--commit", "--native", "--sha256", "--out", "--built-from", "--names"), "zip": ("--release", "--out", "--names")}
+NEEDED = {"local": ("--commit", "--native", "--sha256", "--out"), "zip": ("--release", "--out")}
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if argv else 2
+    kind, args = argv[0], argv[1:]
+    if kind not in KNOWN:
+        die("unknown command {} (local or zip; see --help)".format(kind))
+    opt = dict.fromkeys(KNOWN[kind])
+    opt["--allow-unrouted"] = kind == "local" and "--allow-unrouted" in args
+    if opt["--allow-unrouted"]:
+        args.remove("--allow-unrouted")
+    while args:
+        if args[0] not in KNOWN[kind] or len(args) < 2:
+            die("unknown or unfinished argument {} (see --help)".format(args[0]))
+        opt[args[0]] = args[1]
+        args = args[2:]
+    for a in NEEDED[kind]:
+        if not opt[a]:
+            die("{} is needed (see --help)".format(a))
+    for a in ("--native", "--names"):
+        if opt.get(a) and not os.path.isfile(opt[a]):
+            die("{} {}: no such file".format(a, opt[a]))
+    out = R.fresh(opt["--out"], "--out")
+    if not R.own_tree():
+        die("{} is not a git checkout of its own: there is no commit to take the plugin from".format(REPO))
+    if kind == "zip":
+        opt["commit"], opt["targets"] = released(opt["--release"])
+        commit_id(opt["commit"])
+    else:
+        opt["commit"] = commit_id(opt["--commit"])
+        opt["built"] = commit_id(opt["--built-from"]) if opt["--built-from"] else None
+    try:
+        if kind == "zip":
+            own_files(opt["commit"])
+        R.NB = R.native_build_of(opt["commit"])
+    except Stop as e:
+        die(str(e))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    part = tempfile.mkdtemp(prefix=".{}.".format(os.path.basename(out)), dir=os.path.dirname(out))
+    work = os.path.realpath(tempfile.mkdtemp(prefix="store-bundle-"))
+    extra = ""
+    try:
+        made = os.path.join(part, "made")
+        try:
+            bad, extra = (local if kind == "local" else make_zip)(opt, made, work)
+        except Stop as e:
+            print("FAIL {}".format(e))
+            bad = 1
+        if not bad:
+            if os.path.isdir(out):
+                os.rmdir(out)
+            os.rename(made, out)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(part, ignore_errors=True)
+    print("BUNDLE: {}{} -> {}".format("FAIL" if bad else "PASS", extra, "nothing written" if bad else out))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
