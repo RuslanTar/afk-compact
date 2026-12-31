@@ -162,7 +162,7 @@ impl Default for Emit<'_> {
 }
 
 /// rc::_ver_ok, exec_version's pattern: `^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.+-]*)?\z`.
-fn version_ok(v: &[u8]) -> bool {
+pub(super) fn version_ok(v: &[u8]) -> bool {
     let mut b = v;
     for part in 0..3 {
         if part > 0 {
@@ -229,6 +229,11 @@ impl RunCtx {
             if a.sub == "queue-add" && rules.is_ok_and(crate::secrets::has_nameless_rule) {
                 unsupported.push("spec:secret_rules".into());
             }
+        }
+        // the commands that match relaunch_allow (jobs.pm) or count its entries (status)
+        if matches!(a.sub, "heal-check" | "inventory" | "status") {
+            let r = super::settings_rules::relaunch(&ctx, &settings);
+            unsupported.extend(places("relaunch_allow", &r.unsupported));
         }
         if !unsupported.is_empty() {
             return Err(NeedsPerl(unsupported));

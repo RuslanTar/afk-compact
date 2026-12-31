@@ -31,41 +31,41 @@ fn hex(tag: &str, b: &[u8]) -> Tv {
 }
 
 /// A Perl string, with its flag.
-pub(super) fn string(p: &PStr) -> Tv {
+pub(crate) fn string(p: &PStr) -> Tv {
     hex(if p.utf8 { "c" } else { "b" }, &p.b)
 }
 
-pub(super) fn bytes(b: &[u8]) -> Tv {
+pub(crate) fn bytes(b: &[u8]) -> Tv {
     hex("b", b)
 }
 
-pub(super) fn ascii(s: &str) -> Tv {
+pub(crate) fn ascii(s: &str) -> Tv {
     bytes(s.as_bytes())
 }
 
-pub(super) fn opt(b: Option<&[u8]>) -> Tv {
+pub(crate) fn opt(b: Option<&[u8]>) -> Tv {
     b.map_or(Tv::Null, bytes)
 }
 
 /// A number, a Perl truth value (1 or 0) too.
-pub(super) fn num(n: impl std::fmt::Display) -> Tv {
+pub(crate) fn num(n: impl std::fmt::Display) -> Tv {
     Tv::Str(format!("n:{n}"))
 }
 
-pub(super) fn flag(b: bool) -> Tv {
+pub(crate) fn flag(b: bool) -> Tv {
     num(u8::from(b))
 }
 
-pub(super) fn obj(mut kv: Vec<(&str, Tv)>) -> Tv {
+pub(crate) fn obj(mut kv: Vec<(&str, Tv)>) -> Tv {
     kv.sort_by(|a, b| a.0.cmp(b.0));
     Tv::Obj(kv.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
-pub(super) fn list<T>(l: &[T], one: impl Fn(&T) -> Tv) -> Tv {
+pub(crate) fn list<T>(l: &[T], one: impl Fn(&T) -> Tv) -> Tv {
     Tv::Arr(l.iter().map(one).collect())
 }
 
-pub(super) fn val(v: &Val) -> Tv {
+pub(crate) fn val(v: &Val) -> Tv {
     match v {
         Val::Null => Tv::Null,
         Val::Bool(b) => Tv::Obj(vec![("bool".into(), Tv::num(u8::from(*b)))]),
@@ -152,22 +152,22 @@ fn hit(rx: &Rx, s: &PStr) -> Tv {
     rx.is_match(&Hay::new(s)).map_or(ascii("limit"), flag)
 }
 
-pub(super) struct Args<'a> {
-    pub(super) name: &'a str,
-    pub(super) list: Vec<Option<Vec<u8>>>,
+pub(crate) struct Args<'a> {
+    pub(crate) name: &'a str,
+    pub(crate) list: Vec<Option<Vec<u8>>>,
 }
 
 impl Args<'_> {
-    pub(super) fn opt(&self, i: usize) -> Option<&[u8]> {
+    pub(crate) fn opt(&self, i: usize) -> Option<&[u8]> {
         self.list.get(i).and_then(|a| a.as_deref())
     }
 
-    pub(super) fn at(&self, i: usize) -> Result<&[u8], String> {
+    pub(crate) fn at(&self, i: usize) -> Result<&[u8], String> {
         self.opt(i)
             .ok_or_else(|| format!("{}: argument {i} missing", self.name))
     }
 
-    pub(super) fn str(&self, i: usize) -> Result<&str, String> {
+    pub(crate) fn str(&self, i: usize) -> Result<&str, String> {
         std::str::from_utf8(self.at(i)?).map_err(|e| format!("{}: {e}", self.name))
     }
 
@@ -182,7 +182,7 @@ impl Args<'_> {
         self.opt(i).map_or(Val::Null, |b| Val::Str(util::text(b)))
     }
 
-    pub(super) fn plugin(&self) -> Result<Plugin, String> {
+    pub(crate) fn plugin(&self) -> Result<Plugin, String> {
         Ok(Plugin::load(self.at(0)?))
     }
 
@@ -193,7 +193,7 @@ impl Args<'_> {
     }
 
     /// The flags from argument `from` on, as args::parse gives them.
-    pub(super) fn flags(&self, from: usize) -> Result<Parsed, String> {
+    pub(crate) fn flags(&self, from: usize) -> Result<Parsed, String> {
         let mut opt = Vec::new();
         for i in (from..self.list.len()).step_by(2) {
             let v = AVal::Str(self.at(i + 1)?.to_vec());
@@ -235,7 +235,10 @@ pub fn call(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
         | "protected" => Ok(rules_call(&a)?),
         _ => match super::testrc::call(&a)? {
             Some(answer) => answer,
-            None => util_call(&a)?,
+            None => match crate::skills::testrest::call(&a)? {
+                Some(answer) => answer,
+                None => util_call(&a)?,
+            },
         },
     };
     Ok(Tv::Obj(vec![match answer {

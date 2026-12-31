@@ -7,8 +7,7 @@
 //! - `<ht>.superseded`: the nonce of a native compaction that ran during the turn;
 //! - `<ht>.closed`: why the mod closed it.
 //!
-//! What begin and publish call (open_for_begin, bind_stage, mark_published, closed_of) comes with
-//! them. A path read from these files is bytes: it is printed as it is.
+//! A path read from these files is bytes: it is printed as it is.
 
 use super::bucket;
 use super::ctx::Ctx;
@@ -84,6 +83,88 @@ pub fn has_record(sid_dir: &[u8], ht: &[u8]) -> bool {
         .is_some_and(|j| util::is_hash(&j))
 }
 
+/// handoff_turn::record: the turn's record with `superseded_by` beside its own keys.
+pub fn record(sid_dir: &[u8], ht: &[u8]) -> Option<Val> {
+    if !valid_ht(ht) {
+        return None;
+    }
+    let raw = fs::read_file(&file(sid_dir, ht, "json"), None)?;
+    let Ok(Val::Map(mut kv)) = jsonc::decode(&raw) else {
+        return None;
+    };
+    let by = read_line(&file(sid_dir, ht, "superseded"));
+    kv.retain(|(k, _)| !util::is(k, "superseded_by"));
+    let by = by.map_or(Val::Null, |b| Val::Str(PStr::bytes(&b)));
+    kv.push((PStr::ascii("superseded_by"), by));
+    Some(Val::Map(kv))
+}
+
+/// $OPEN_MAX_AGE_S: an older turn is not begin's to bind.
+const OPEN_MAX_AGE_S: f64 = 3600.0;
+
+/// handoff_turn::open_for_begin: the newest turn with a record that is neither published nor closed
+/// and was opened at most an hour ago; begin binds it.
+pub fn open_for_begin(sid_dir: &[u8]) -> Option<Val> {
+    let now = timefmt::now();
+    let mut best: Option<(Val, f64)> = None;
+    for f in util::list_dir(&util::join(&[sid_dir, b"/handoff-turn"])) {
+        let Some(ht) = f.strip_suffix(b".json").filter(|h| valid_ht(h)) else {
+            continue;
+        };
+        let there = |ext: &str| fs::path(&file(sid_dir, ht, ext)).exists();
+        if there("published") || there("closed") {
+            continue;
+        }
+        let Some(r) = record(sid_dir, ht) else {
+            continue;
+        };
+        let Some(t) = util::epoch_of(r.get("opened_at")) else {
+            continue;
+        };
+        if now - t > OPEN_MAX_AGE_S || t > now + 60.0 {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(_, b)| t > *b) {
+            best = Some((r, t));
+        }
+    }
+    best.map(|(r, _)| r)
+}
+
+fn checked(ht: &[u8]) -> Result<(), Died> {
+    if valid_ht(ht) {
+        return Ok(());
+    }
+    Err("handoff_turn: bad ht".to_string().into())
+}
+
+/// handoff_turn::bind_stage: the turn's stage, and whether it had one before (`resumed`: that one is
+/// the answer, one handoff per turn).
+pub fn bind_stage(sid_dir: &[u8], ht: &[u8], stage: &[u8]) -> Result<(Vec<u8>, bool), Died> {
+    checked(ht)?;
+    let f = file(sid_dir, ht, "stage");
+    if put(&f, stage)? {
+        return Ok((stage.to_vec(), false));
+    }
+    Ok((read_line(&f).unwrap_or_else(|| stage.to_vec()), true))
+}
+
+/// handoff_turn::mark_published: true and the path when this call claimed the turn, else false and
+/// the path it was published as.
+pub fn mark_published(sid_dir: &[u8], ht: &[u8], path: &[u8]) -> Result<(bool, Vec<u8>), Died> {
+    checked(ht)?;
+    let f = file(sid_dir, ht, "published");
+    if put(&f, path)? {
+        return Ok((true, path.to_vec()));
+    }
+    Ok((false, read_line(&f).unwrap_or_else(|| path.to_vec())))
+}
+
+/// handoff_turn::published_of.
+pub fn published_of(sid_dir: &[u8], ht: &[u8]) -> Option<Vec<u8>> {
+    valid_ht(ht).then(|| read_line(&file(sid_dir, ht, "published")))?
+}
+
 /// handoff_turn::close_ht, `why` one of CLOSE_WHY: false when it is closed already.
 pub fn close_ht(sid_dir: &[u8], ht: &[u8], why: &[u8]) -> Result<bool, Died> {
     put(&file(sid_dir, ht, "closed"), why)
@@ -95,8 +176,8 @@ pub fn supersede(sid_dir: &[u8], ht: &[u8], nonce: &[u8]) -> Result<bool, Died> 
 }
 
 /// handoff_turn::stage_of.
-fn stage_of(sid_dir: &[u8], ht: &[u8]) -> Option<Vec<u8>> {
-    read_line(&file(sid_dir, ht, "stage"))
+pub fn stage_of(sid_dir: &[u8], ht: &[u8]) -> Option<Vec<u8>> {
+    valid_ht(ht).then(|| read_line(&file(sid_dir, ht, "stage")))?
 }
 
 /// A stage's settings.json when it is a JSON object.

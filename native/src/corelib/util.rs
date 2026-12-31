@@ -96,7 +96,7 @@ pub fn lc(s: &PStr) -> PStr {
 }
 
 /// Perl's `\s` for one character of a character string (White_Space) or a byte string (ASCII).
-pub(super) fn space(cp: u64, chars: bool) -> bool {
+pub(crate) fn space(cp: u64, chars: bool) -> bool {
     if chars {
         u32::try_from(cp)
             .ok()
@@ -317,6 +317,21 @@ pub fn list_dir(dir: &[u8]) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = rd.flatten().map(|e| fs::os_text(&e.file_name())).collect();
     out.sort();
     out
+}
+
+/// util::list_dir_max: at most `max` names of a folder, in the order the system gives them; reading
+/// stops there, so a huge folder costs no more than the bound.
+pub fn list_dir_max(dir: &[u8], max: usize) -> Vec<Vec<u8>> {
+    if max == 0 {
+        return Vec::new();
+    }
+    let Ok(rd) = std::fs::read_dir(fs::path(dir)) else {
+        return Vec::new();
+    };
+    rd.map_while(Result::ok)
+        .take(max)
+        .map(|e| fs::os_text(&e.file_name()))
+        .collect()
 }
 
 /// util::write_atomic: the whole file by a temp name beside it (`<path>.tmp-<pid>-<4 hex>`) and a
