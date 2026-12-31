@@ -572,7 +572,7 @@ impl Re {
         r.map_err(|e| failed(e.message())).ok().flatten()
     }
 
-    fn all(&self, t: &S) -> Vec<Groups> {
+    pub fn all(&self, t: &S) -> Vec<Groups> {
         let Some(rx) = self.on(t) else {
             return Vec::new();
         };

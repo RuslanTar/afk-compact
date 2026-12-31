@@ -1,4 +1,3 @@
 //! `begin` (plugin/helper/cmd/begin.pl), parts C and D of the port.
 
-/// None until the command is ported (cmd/mod.rs).
-pub const RUN: Option<crate::Run> = None;
+pub const RUN: Option<crate::Run> = Some(crate::skills::begin::run);

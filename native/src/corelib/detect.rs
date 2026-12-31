@@ -21,6 +21,8 @@ pub struct Grammar {
     /// None: the spec has no `marker_scopeless_re`.
     scopeless: Option<Result<Rx, String>>,
     sentinel: Result<Rx, String>,
+    /// The closing line `normalize` looks for, where it is another one than `sentinel`.
+    body_end: Option<Result<Rx, String>>,
     /// None: the default, [`ACUITY`].
     acuity: Option<Result<Rx, String>>,
     /// `_trailers`: both files' lists, without the patterns that do not compile.
@@ -77,6 +79,7 @@ impl Grammar {
             marker: spec.re("marker_re"),
             scopeless: re("marker_scopeless_re"),
             sentinel: spec.re("sentinel_re"),
+            body_end: None,
             acuity: re("acuity_re"),
             trailers: trailers.filter_map(|p| trailer(&p).transpose()).collect(),
             engine: engine.collect(),
@@ -102,6 +105,15 @@ impl Grammar {
         Ok(())
     }
 
+    /// The same grammar with another marker and closing line, whole ones alone (alias_scan.rs). What
+    /// reads a text's end (`normalize`) keeps the spec's closing line in Perl; see there.
+    pub(super) fn with_alias(mut self, marker: Rx, sentinel: Rx) -> Grammar {
+        self.body_end = Some(std::mem::replace(&mut self.sentinel, Ok(sentinel)));
+        self.marker = Ok(marker);
+        self.scopeless = None;
+        self
+    }
+
     pub fn sentinel_re(&self) -> Result<&Rx, String> {
         self.sentinel.as_ref().map_err(Clone::clone)
     }
@@ -113,6 +125,17 @@ impl Grammar {
     /// The nonce of a line in the closing line's grammar.
     fn closing_nonce(&self, line: &PStr) -> Result<Option<String>, String> {
         Ok(first_group(self.sentinel_re()?, &util::trim_end(line), 1))
+    }
+
+    /// Whether `normalize` takes a line after the summary's end as its closing line.
+    fn ends_body(&self, line: &PStr) -> Result<bool, String> {
+        match &self.body_end {
+            None => Ok(self.closing_nonce(line)?.is_some()),
+            Some(re) => {
+                let re = re.as_ref().map_err(Clone::clone)?;
+                Ok(first_group(re, &util::trim_end(line), 1).is_some())
+            }
+        }
     }
 
     fn is_heading(&self, line: &PStr) -> bool {
@@ -373,7 +396,7 @@ pub fn normalize(g: &Grammar, text: &PStr) -> Result<Body, String> {
             b.push(before);
         }
         if let Some(first) = after.first() {
-            if g.closing_nonce(first)?.is_some() {
+            if g.ends_body(first)? {
                 cut_blank_end(&mut b);
                 let at = b.len();
                 moved = Some(at);

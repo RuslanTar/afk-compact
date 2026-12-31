@@ -991,6 +991,52 @@ finding about the scenario or the runner, not about the helper.
 | `x-xgen` | git-bash | `tools/check xgen --no-c8`: X-gen without the C8 counts (tools/build, fixtures-gen and helper-replies-gen `--check`, canary-baseline `--no-c8` against the type declarations the kit carries, its render written to a temp folder outside the snapshot, so the snapshot's tmp/ stays as D-15 wants, assemble `--check`); Python, git (tools/build and fixtures-gen), and Git for Windows' sh and cygpath (fixtures-gen's PATH stubs, git-noexclude and the recipe's hostname, and helper-replies-gen's sh launcher with the Perl helper), no node | whether X-gen's generated files check on the PC. The PC has no Claude Code 2.1.325 (the baseline's `c8.binary_version`), so the release's line there is `CHECK xgen: PASS (X-gen; C8 counts were not compared: --no-c8, Claude Code 2.1.325 not installed; Windows: exec bits and st-05's pid states not compared, st-09's mode 0400 read only as read-only, a recipe that needs a symlink NOT RUN where the account may not make one)` (the Mac's `--no-c8` line, plus what Windows does not compare); the C8 comparison stays the Mac's. The Mac passes it in about 20 s, with the pinned Claude Code (`CHECK xgen: PASS (X-gen)`, C8 compared) and without it (the `--no-c8` line; both measured on this tree). **No PC result is forecast**: X-gen has not passed on Windows yet. Checked off the PC (`tools/lib/test_xgen_windows.py`): every tool start under a faked Windows, helper-replies-gen's env and its cygpath call against a fake cygpath that mounts `/tmp` as Git does, and `tools/build --check`, `tools/assemble --check` and `canary-baseline --no-c8` passing end to end under an emulation of Windows' path spelling; checked nowhere: fixtures-gen's recipes and helper-replies-gen's replies under Git for Windows' sh, Perl and git, the likeliest place for a FAIL there. Started by its path, `tools/build` stopped X-gen before any check: a Python traceback right after the `$ ...tools/build --check` line, ending in `OSError: [WinError 193] %1 is not a valid Win32 application` (CreateProcess runs no `#!` script). Now each X-gen tool starts through `tools/lib/hostrun.py`'s `tool_argv` (this Python on a python tool, Git's sh on an sh one); tools/build compares no exec bits on Windows (it keeps none) and keys its files with `/` there too; fixtures-gen reads the host name with `socket.gethostname`, runs no `ps` (the st-05 recipe's pid states are not compared on Windows, which has no pid 1, and it prints a line saying so), starts the recipe's `hostname` stub and git-noexclude through Git's sh as an MSYS shell finds them on PATH, gives git and those stubs the Windows variables in their env, and reports a recipe that needs a symlink NOT RUN where the account may not make one; helper-replies-gen starts the sh launcher under Git's sh, its path with `/` separators (the launcher finds its plugin folder from it), with the folder holding git.exe (`mingw64/bin`) and `usr/bin` as PATH and the Windows variables, `USERPROFILE`, `TEMP` and `TMP` in its env (as helper-replay gives a helper there), and hands the helper each path's MSYS spelling as cygpath gives it in that same env (Git mounts `/tmp` on the env's `TMP`). Git's sh is the Git that `CLAUDE_CODE_GIT_BASH_PATH` names (read first, as Claude Code reads it), else the first folder of a Git install on PATH (its `cmd`, `bin`, `usr/bin` or `mingw64/bin`, where that Git's `bin` holds bash.exe and sh.exe, its `usr/bin` cygpath.exe and its `cmd` or `mingw64/bin` git.exe, so Cygwin's `bin` never counts), else `%ProgramFiles%\Git`; X-gen runs its `bin/sh.exe` launcher, as Claude Code (`bin/bash.exe`) and the kit's `{sh}` steps do, which sets `MSYSTEM` and puts `mingw64/bin` and `usr/bin` first on the tool's PATH [I: Git for Windows' git-wrapper]. A FAIL names the tool and check that differ: report its `$ ...` line, its problem lines and the traceback's last line |
 | `x-msys-owner` | git-bash | `<perl> tests/windows/kit/msys-owner.pl`: prints Perl's uid and euid, the owner uid Perl reads for `C:/Windows/System32/kernel32.dll` and for the script itself (a kit file, as the unpack made it), and a verdict; always exits 0 (a fact, not a test) | the owner check owed since the 0.1.17 merge ("What the kit carries to the PC", the test-stage marker): `verdict: equal` means MSYS Perl compares no owners there, so an elevated unpack would keep the Perl steps' test switches and turn the native helper's off; `verdict: differ` means Perl reads a system file's own owner. It is the hand check `perl -e 'print +(lstat "C:/Windows/System32/kernel32.dll")[4], " $<\n"'` as a step, so the answer comes back in the zip. The Mac prints `verdict: none` (no kernel32.dll) |
 
+## The port's round
+
+The round that runs the native helper's commands on the Windows PC is started from the Mac: nobody
+sits at the PC, and the tester approves one signature. One PowerShell script goes over the signed
+route (`pcjob win run FILE --as-owner`), and its printed output is the only way back.
+
+The route carries a script and text, not files: a script of at most 176 KiB by its contract, but
+one over about 45 KB got no answer (an envelope past about 64 KiB), and up to 64 MiB of output. The
+kit with the native build is some megabytes, so the script fetches it itself: one zip from this
+repo's public address, named by its full commit, checked against the size and sha256 the signed
+script holds. The results come back in the output, as text.
+
+| Step | Command | Done when |
+|---|---|---|
+| P-1 | `tools/native-build --target windows-amd64 --out <dist>` at the commit under test | `BUILD.tsv` lists `store-windows-amd64.exe` |
+| P-2 | `tools/windows-kit --build --no-records --no-types --zip --bin <dist>/store-windows-amd64.exe --out <dir>` | `KIT: BUILT` and `ZIP:` |
+| P-3 | put the zip on a branch of its own with nothing else in it, and push that branch | the address answers with the same sha256 |
+| P-4 | `tools/windows-kit --round --kit-zip <zip> --url <address> --out <script>` | `ROUND:` with the script's sha256 |
+| P-5 | the signed run of the script; then its output with `pcjob win result <id> --raw <file>` | the run ended |
+| P-6 | `tools/windows-kit --unwrap <file>` | `UNWRAP: OK` and `IMPORT: OK`; then remove the branch of P-3 |
+
+The zip of P-2 is public while the branch lives, so it holds neither the golden records nor Claude
+Code's type declarations, and `--round` refuses one that does. No step of the round reads them.
+
+The script (`pc-round.ps1`) works in `C:\afk-port-round` alone, which it makes, marks and removes;
+a folder of that name without its marker stops it. In it the kit runs as from `run.cmd`: every
+step has the kit's stand-in home, and the logs are masked by the same rules before they are
+printed. It ends inside its own time budget, because a run the PC ends prints nothing more: a run
+stopped from the Mac, or by the PC, leaves the folder there, and the next round removes it.
+
+The steps, in `p-steps.json`, in this order, so that a round cut short answered the first ones:
+
+| Step | What it answers |
+|---|---|
+| `p-commands` | `tools/native-pc-check`: begin, publish, every hook event, status, settings, `cache --bar`, save-copy and reconcile, called as the plugin calls them. Its session-* lines are the gate for routing `reconcile` and the hook: which pid (Windows or MSYS) the Perl helper writes into a session record, and that the native helper never finishes a session whose process lives or cannot be judged. Also platform.json's round RW as far as it needs no Claude Code and no second disk: W-FS-1 (read only), W-FS-4, W-HOOK-2, W-HOOK-3, W-PATH-3, W-ENC, W-TIME; and `settings set` stays refused (W-PATH-4) |
+| `p-native-test` | the vectors and the `__test` checks, as `native-test` |
+| `p-native-console` | as `native-console` |
+| `p-scenarios` | the portable scenarios with the native helper, at round R3 |
+| `p-scenarios-perl` | the same with the Perl helper, to compare |
+| `p-suite-windows` | the case suite in mixed mode (`tools/native-pc-suite`), the cases about Windows; a case that fails runs again in Perl alone, so `NATIVE` is the port's and `BOTH` is not |
+| `p-suite` | the suite's other cases, then the rulings cases spread evenly, until the budget is over |
+
+Not in it: W-FS-3 on a FAT disk (making one needs an administrator), W-HOOK-1, W-HOOK-4, W-HOOK-5,
+W-MOD-1 to -3, W-PATH-5 and W-DIST (they need a real Claude Code session or the Windows entry), and the
+replay of the golden records.
+
 ## Before a Windows run
 
 A Windows run costs the tester 2-6 hours (the baseline run took about 1.5 h, with its perl-suite run beside it, which a later run must not repeat), so the kit for it is built only when what it runs can give answers about the helper, not about the tools. Until the repo is public, one batched Windows run per port change that touches Windows code (Windows CI after that). Before a run:

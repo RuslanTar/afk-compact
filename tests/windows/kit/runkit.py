@@ -2031,11 +2031,11 @@ def system_events(logs, t_start, t_end=None):
 def main(argv):
     a = {"kit": None, "git_root": None, "real_git_root": None, "ps_facts": None, "quick": False, "only": None,
          "skip": set(), "probes": False, "model": None, "effort": None, "max_turns": "3", "steps": None, "tmp": None,
-         "arch": None, "accept_times": False, "mask_profile": None}
+         "arch": None, "accept_times": False, "mask_profile": None, "budget_s": None}
     i = 0
     flags = {"--kit": "kit", "--git-root": "git_root", "--real-git-root": "real_git_root", "--ps-facts": "ps_facts",
              "--model": "model", "--effort": "effort", "--max-turns": "max_turns", "--steps": "steps", "--tmp": "tmp",
-             "--arch": "arch", "--mask-profile": "mask_profile"}
+             "--arch": "arch", "--mask-profile": "mask_profile", "--budget-s": "budget_s"}
     while i < len(argv):
         x = argv[i]
         if x in flags and i + 1 < len(argv):
@@ -2069,6 +2069,9 @@ def main(argv):
         return 2
     if not re.match(r"^[1-9][0-9]?$", a["max_turns"] or ""):
         print("runkit: --max-turns is 1-99")
+        return 2
+    if a["budget_s"] is not None and not re.match(r"^[1-9][0-9]{0,5}$", a["budget_s"]):
+        print("runkit: --budget-s is whole seconds, 1 or more")
         return 2
     if a["arch"] is not None:
         a["arch"] = a["arch"].lower()
@@ -2201,6 +2204,14 @@ def main(argv):
                         if not os.path.isfile(os.path.join(repo, *rel.split("/"))):
                             reason = "not in the kit: " + rel
                             break
+            limit = s["timeout_s"]
+            if not reason and a["budget_s"]:
+                # the run's own time budget (the port's round, which must end and bring its logs back
+                # before the PC ends it): no step starts in its last minute, none runs past it
+                left = int(int(a["budget_s"]) - (time.time() - t_start))
+                if left < 60:
+                    reason = "the run's time budget ({} s) is over".format(a["budget_s"])
+                limit = min(limit, left)
             if reason:
                 rows.append((sid, v, "NOT RUN", None, 0.0, reason))
                 say("[{}] NOT RUN: {}".format(label, reason))
@@ -2210,7 +2221,9 @@ def main(argv):
             env = dict(host.envs[v]) if opt_in(s) else isolated_env(host.envs[v], kit)
             for k, x in s.get("env", {}).items():
                 env[k] = fill(x, t)
-            say("[{}] {} (limit {} min)".format(label, s["title"], s["timeout_s"] // 60))
+            if a["budget_s"]:
+                env["WINKIT_LEFT_S"] = str(limit)    # a step that can stop early reads it (tools/native-pc-suite)
+            say("[{}] {} (limit {} min)".format(label, s["title"], limit // 60))
             lp = os.path.join(logs, "{:02d}-{}-{}.log".format(n, sid, v))
             with open(lp, "wb") as log:
                 head = "# step {}\n# argv: {}\n# cwd: {}\n# started: {}\n".format(
@@ -2226,7 +2239,7 @@ def main(argv):
                         say("    WARN " + m["warn"])
                 log.write(head.encode("utf-8"))
                 log.flush()
-                status, code, secs = run_cmd(cmd, env, repo, s["timeout_s"], log, say)
+                status, code, secs = run_cmd(cmd, env, repo, limit, log, say)
                 log.write("\n# {} exit {} after {:.1f} s\n".format(status, code, secs).encode("utf-8"))
             note = ran_nothing(lp) if status == "PASS" else None
             rows.append((sid, v, status, code, secs, note or ""))

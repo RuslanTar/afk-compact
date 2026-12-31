@@ -289,7 +289,7 @@ mod tests {
         for l in lines("settings_prod.jsonl") {
             let doc = decode(l.as_bytes()).unwrap();
             let input = doc.get("in").unwrap();
-            // prod_class matches: the first later slice that calls it
+            // prod_class: the next test
             if util::plain_at(input, "fn").is_none_or(|f| !util::is(&f, "prod")) {
                 continue;
             }
@@ -321,5 +321,53 @@ mod tests {
         }
         // one line has 32 patterns that end in `$`
         assert_eq!((n, left), (4, 32));
+    }
+
+    #[test]
+    fn settings_prod_prod_class_lines() {
+        use super::super::settings_rules::prod_places;
+        use super::super::userre::{Entry, Pattern, UserRe};
+        let ctx =
+            super::super::ctx::Ctx::load(repo_dir().join("plugin").to_str().unwrap().as_bytes());
+        let spec = super::super::spec::Spec::load(&ctx).unwrap();
+        let (mut n, mut left) = (0, 0);
+        for l in lines("settings_prod.jsonl") {
+            let doc = decode(l.as_bytes()).unwrap();
+            let input = doc.get("in").unwrap();
+            if util::plain_at(input, "fn").is_none_or(|f| !util::is(&f, "prod_class")) {
+                continue;
+            }
+            n += 1;
+            let values = input.get("values").unwrap();
+            let at = |k: &str| values.get(k).cloned().unwrap_or(Val::Null);
+            let p = prod(
+                &at("unattended_prod_reads"),
+                &at("prod_patterns"),
+                Some(&spec),
+            );
+            // a call with such a pattern is Perl's from its start
+            if !p.unsupported.is_empty() {
+                left += 1;
+                continue;
+            }
+            let text = util::plain_at(input, "text").unwrap();
+            let (ship, places, own) = prod_places(&p, &text);
+            let own: Vec<Entry> = own
+                .into_iter()
+                .map(|(rx, at)| Entry {
+                    re: Pattern::Re(rx),
+                    at,
+                })
+                .collect();
+            let hit = UserRe::default().first(&mut (), "prod_patterns", &own, &text);
+            let got = hit
+                .map(|k| places[k])
+                .or(ship)
+                .map(|i| p.classes[i].id.clone());
+            let want = doc.get("out").and_then(|o| util::plain_at(o, "class"));
+            assert_eq!(got.map(|g| g.b), want.map(|w| w.b), "{l}");
+        }
+        assert_eq!(n, 14);
+        assert!(left < 14, "{left} lines left to Perl");
     }
 }

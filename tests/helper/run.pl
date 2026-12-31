@@ -538,7 +538,7 @@ our $TMP_REF_BYTES = 82;
 my ($FILTER, $KEEP, $VERBOSE, $PLUGIN_SRC, $REPO_TMP_BASE, $REPO_TMP_GIVEN, $FIXTURES_DIR, @ARGS);
 my ($HELPER, $NATIVE_SUBS, $MODE, $NATIVE_BIN);
 # the ported commands, --mode's default (tools/lib/test_native_check.py holds it to cmd/mod.rs PORTED)
-our @NATIVE_SLICE = qw(auto cache checkpoint claim dispatch handoff handoff-state handoff-turn hook ident log measure migrate notice prev-copy prune queue queue-add reconcile restart save-copy settings smoke sweep usage);
+our @NATIVE_SLICE = qw(auto begin cache checkpoint claim dispatch evidence handoff handoff-state handoff-turn heal-check hook ident inventory lane locate log measure migrate notice pin prev-copy project prune queue queue-add receipt reconcile report restart restore-evidence save-copy settings smoke stamp stash status sweep trial-measure trial-save usage verify wait watch);
 # --mode mixed and native: the calls that ran natively and in Perl, and what the case in flight's
 # calls did against the mode (native_note)
 our ($RAN_NATIVE, $RAN_PERL, @NOT_NATIVE) = (0, 0);
@@ -6470,8 +6470,7 @@ sub hook_load_parity {
     my ($args, $cdir, $V) = @_;
     my @e;
     my ($core) = hook_tables();
-    # Perl's library lists: Perl's helper whatever the run's mode
-    my $case = { tz => $args->{tz} // 'UTC', env => { STORE_HELPER => 'perl' } };
+    my $case = { tz => $args->{tz} // 'UTC' };
     my (%out, %inc, %late, %rows);
     my %named = map { $_ => 1 } @{ $args->{lazy_loads} || [] };
     for my $m (qw(lazy full)) {

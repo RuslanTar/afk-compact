@@ -100,23 +100,19 @@ fn left(d: &Path, out: &mut Vec<(PathBuf, u32, Vec<u8>)>) {
 
 /// The numbers after these keys: how long a step took, and what a file made anew is known by.
 fn mask(b: &[u8]) -> Vec<u8> {
-    const KEYS: [&str; 9] = [
-        "\"ms\":",
-        "\"total\":",
-        "\"git\":",
-        "\"inventory\":",
-        "\"gsd\":",
-        "\"lane\":",
-        "\"evidence\":",
-        "\"ino\":",
-        "\"elapsed_ms\":",
-    ];
+    const KEYS: [&str; 3] = ["\"ms\":", "\"ino\":", "\"elapsed_ms\":"];
+    // a checkpoint's steps: times in this object only (its row has an `inventory` count too)
+    const STEPS: &[u8] = b"\"checkpoint_ms\":{";
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
         out.push(b[i]);
         i += 1;
-        if b[i - 1] == b':' && KEYS.iter().any(|k| out.ends_with(k.as_bytes())) {
+        let steps = || {
+            let open = out.windows(STEPS.len()).rposition(|w| w == STEPS);
+            open.is_some_and(|at| !out[at..].contains(&b'}'))
+        };
+        if b[i - 1] == b':' && (KEYS.iter().any(|k| out.ends_with(k.as_bytes())) || steps()) {
             let digits = b[i..].iter().take_while(|c| c.is_ascii_digit()).count();
             if digits > 0 {
                 out.push(b'N');

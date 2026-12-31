@@ -132,6 +132,9 @@ fn hook_watchdog_ends_a_slow_hook() {
     assert!(o.took < Duration::from_millis(4000), "{:?}", o.took);
 }
 
+/// A command with no `RUN` yet, of the port's last package.
+const UNPORTED: &str = "rulings";
+
 #[test]
 fn command_mode_codes() {
     let o = run(&["status"], Some("panic"));
@@ -144,9 +147,9 @@ fn command_mode_codes() {
     );
     assert_eq!(o.stderr.lines().count(), 1);
 
-    let o = run(&["status"], None);
+    let o = run(&[UNPORTED], None);
     assert_eq!(o.status.code(), Some(70));
-    assert_eq!(o.stderr, "status: not yet ported\n");
+    assert_eq!(o.stderr, format!("{UNPORTED}: not yet ported\n"));
 
     for args in [&[][..], &["nosuch"][..]] {
         let o = run(args, None);
@@ -159,9 +162,9 @@ fn command_mode_codes() {
 
 #[test]
 fn the_seam_and_test_surface_are_off_outside_test_mode() {
-    let o = run_cmd(cmd(&["status"], false, Some("exit=3")), b"");
+    let o = run_cmd(cmd(&[UNPORTED], false, Some("exit=3")), b"");
     assert_eq!(o.status.code(), Some(70));
-    assert_eq!(o.stderr, "status: not yet ported\n");
+    assert_eq!(o.stderr, format!("{UNPORTED}: not yet ported\n"));
     let o = run_cmd(cmd(&["__test", "ping"], false, None), b"");
     assert_eq!(o.status.code(), Some(64));
     let o = run(&["__test", "ping"], None);

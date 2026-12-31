@@ -434,6 +434,7 @@ class OnNtPaths(unittest.TestCase):
         B = NtPaths().load("tools_build_ntemu", "tools/build")
         # the settings table's perl is a real child of this host: it can open no emulated path
         B.settings_table = BUILD.settings_table
+        B.export_schema = BUILD.export_schema
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = B.main(["--check"])

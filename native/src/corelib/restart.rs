@@ -3,8 +3,7 @@
 //! restarts that failed with nobody left in their session, read from the sessions' carry notes.
 //!
 //! The rest of restart.pm: `restart_launcher` (the launch folder), `restart_gate` (the gate),
-//! `restart_note` (arm, set, claim, respawn-cancel). failed_bg's third argument, the notes reported
-//! already, is `status`'s and is not here.
+//! `restart_note` (arm, set, claim, respawn-cancel).
 
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
@@ -53,9 +52,9 @@ pub struct Failed {
 }
 
 /// What failed_bg finds: the report, and what marks it.
-struct Found {
-    report: Failed,
-    at: i64,
+pub struct Found {
+    pub report: Failed,
+    pub at: i64,
     dir: Vec<u8>,
     note: Val,
 }
@@ -240,8 +239,9 @@ fn code_of(res: Option<&Val>) -> Val {
 }
 
 /// restart::failed_bg: the background carry notes still `sent` past CLAIM_MAX_MS, or with a respawn
-/// result of theirs that is not 0 and older than AFTERKILL_MS; the newest first.
-fn failed_bg(watch: Option<&[u8]>, now: i64) -> Vec<Found> {
+/// result of theirs that is not 0 and older than AFTERKILL_MS; the newest first. `reported` (`status`):
+/// those reported already too, within REPORT_MS.
+pub fn failed_bg(watch: Option<&[u8]>, now: i64, reported: bool) -> Vec<Found> {
     let Some(w) = watch.filter(|w| fs::path(w).is_dir()) else {
         return Vec::new();
     };
@@ -252,7 +252,8 @@ fn failed_bg(watch: Option<&[u8]>, now: i64) -> Vec<Found> {
         }
         let note = read_c(&dir)?;
         let own = text_at(&note, "sid").is_some_and(|s| s.b == sid);
-        if !own || !is_at(&note, "route", b"bg") || !is_at(&note, "state", b"sent") {
+        let told = reported && is_at(&note, "state", b"reported");
+        if !own || !is_at(&note, "route", b"bg") || !(told || is_at(&note, "state", b"sent")) {
             return None;
         }
         let at = ms_at(&note, "at").unwrap_or(0);
@@ -264,7 +265,12 @@ fn failed_bg(watch: Option<&[u8]>, now: i64) -> Vec<Found> {
         let res_at = res.as_ref().and_then(|r| ms_at(r, "at"));
         let bad =
             res.as_ref().is_some_and(failed_rc) && res_at.is_some_and(|t| now - t >= AFTERKILL_MS);
-        if !bad && now - at < CLAIM_MAX_MS {
+        let counts = if told {
+            now - at < super::restart_launcher::REPORT_MS
+        } else {
+            bad || now - at >= CLAIM_MAX_MS
+        };
+        if !counts {
             return None;
         }
         let kept =
@@ -294,5 +300,8 @@ pub fn report_failed(watch: Option<&[u8]>, now: i64) -> Vec<Failed> {
         move_to(&mut f.note, jsonc::s("reported"), now);
         write_c(&f.dir, &f.note).is_ok().then_some(f.report)
     };
-    failed_bg(watch, now).into_iter().filter_map(mark).collect()
+    failed_bg(watch, now, false)
+        .into_iter()
+        .filter_map(mark)
+        .collect()
 }

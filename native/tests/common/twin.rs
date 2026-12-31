@@ -39,6 +39,10 @@ pub struct Step {
     pub more: Vec<(String, Vec<u8>)>,
     /// Perl makes this call on both sides: it lays the files for the next one.
     pub perl: bool,
+    /// Put after `args`: words that are no text.
+    pub last: Vec<OsString>,
+    /// Folders set to mode 0700 before the call.
+    pub private: Vec<String>,
     /// This process holds the lock (flock) of this file, made when missing, while the call runs.
     pub held: Option<String>,
 }
@@ -293,6 +297,10 @@ impl World {
             let mut f = o.create(true).append(true).open(p).unwrap();
             f.write_all(data).unwrap();
         }
+        for p in &s.private {
+            let mode = std::fs::Permissions::from_mode(0o700);
+            std::fs::set_permissions(self.dir.join(p), mode).unwrap();
+        }
         let _held = s.held.as_ref().map(|p| {
             let p = self.dir.join(p);
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
@@ -312,6 +320,7 @@ impl World {
         };
         let mut child = c
             .args(&s.args)
+            .args(&s.last)
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", self.dir.join("home"))
@@ -393,7 +402,7 @@ impl World {
                 Some(d) => {
                     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
                     std::fs::write(&p, d).unwrap();
-                    // an evidence row holds the file's time
+                    // one time for all: an evidence list or row names it
                     let own = p.starts_with(self.dir.join("x"));
                     let at = if own { NOW_S as u64 } else { 1_792_000_000 };
                     let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(at);
@@ -418,6 +427,11 @@ impl World {
             name_drawn(&mut ran, &given);
         }
         ran
+    }
+
+    /// One call over the files as they are: its answer and the files after it.
+    pub fn step(&self, who: Who, s: &Step) -> (Answer, Left) {
+        (self.call(who, s), self.files())
     }
 
     /// Every case must be the same on both sides; what Perl does in each.

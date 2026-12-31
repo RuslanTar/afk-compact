@@ -9,7 +9,7 @@
 use super::io::{self, Die};
 use crate::corelib::rc::{Emit, RunCtx};
 use crate::corelib::settings;
-use crate::corelib::settings_read::switch_read;
+use crate::corelib::settings_read::{Resolved, switch_read};
 use crate::corelib::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
@@ -142,11 +142,11 @@ fn state_root(v: &[u8], brand: &[u8]) -> Vec<u8> {
 
 impl Settings {
     /// ctx.pm `_settings` over the resolved ones.
-    fn of(rc: &RunCtx, brand: &[u8]) -> Settings {
+    fn of(resolved: &Resolved, brand: &[u8]) -> Settings {
         let env = |k: &str| util::env(&settings::key(k).expect("a settings key").env_name());
         // a list or an object stays what it is: no text of any key
         let text = |k: &str, default: &[u8]| -> Vec<u8> {
-            match rc.settings.value(k) {
+            match resolved.value(k) {
                 Val::Arr(_) | Val::Obj(_) | Val::Map(_) => b"REF(0x0)".to_vec(),
                 Val::Bool(b) => vec![b'0' + u8::from(*b)],
                 v => expand(util::plain(v).map(|p| p.b))
@@ -174,7 +174,7 @@ impl Settings {
         let on = util::trim(&util::lc(&PStr::bytes(&text("triggers", b"true")))).b;
         // `watcher`: no value and a placeholder are the default; any other text that is no word is
         // told and counts as `shadow`
-        let raw = match rc.settings.value("watcher") {
+        let raw = match resolved.value("watcher") {
             Val::Null | Val::Bool(_) | Val::Arr(_) | Val::Obj(_) | Val::Map(_) => {
                 env("watcher").map(|v| PStr::bytes(&v))
             }
@@ -200,7 +200,7 @@ impl Settings {
             deny_class_patterns: text("deny_class_patterns", b""),
             handoff_turn: word("handoff_turn", io::bstr(&text("handoff_turn", b"halt")))
                 .unwrap_or_else(|| b"halt".to_vec()),
-            protected_branches: util::plain(rc.settings.value("protected_branches"))
+            protected_branches: util::plain(resolved.value("protected_branches"))
                 .map_or_else(Vec::new, |p| p.b),
         }
     }
@@ -282,7 +282,7 @@ impl Ctx {
         let brand = rc.ctx.brand.b.clone();
         let manifest = util::join(&[&plugin_root, b"/.claude-plugin/plugin.json"]);
         let manifest = io::read_json_file(&manifest).unwrap_or(Val::Null);
-        let settings = Settings::of(rc, &brand);
+        let settings = Settings::of(&rc.settings, &brand);
         let root = state_root(&settings.handoff_root, &brand);
         let watch = expand(rc.watch().map(<[u8]>::to_vec))
             .or_else(|| expand(Some(settings.log_dir.clone())))
@@ -319,6 +319,21 @@ impl Ctx {
             deadline: None,
             refusal: None,
         }
+    }
+
+    /// The context of a call that passes none (watch.pm's `status_lines` and `verdict_line`): the settings
+    /// are read again without the command's flags (settings::resolve({})), and the folders follow them alone,
+    /// so a `--root` of `status` does not reach the watcher's lines.
+    pub fn bare(rc: &mut RunCtx, sid: Option<&[u8]>) -> Ctx {
+        let resolved = settings::resolve(&rc.ctx, &Vec::new());
+        let mut c = Ctx::new(rc, Val::Null);
+        c.settings = Settings::of(&resolved, &c.brand);
+        c.root = state_root(&c.settings.handoff_root, &c.brand);
+        let watch = expand(Some(c.settings.log_dir.clone()))
+            .unwrap_or_else(|| util::join(&[&c.root, b"/.watch"]));
+        c.watch = no_end_slash(&watch).to_vec();
+        c.sid = sid.map(<[u8]>::to_vec);
+        c
     }
 
     /// ctx.pm `watcher_on`.
@@ -503,12 +518,13 @@ impl Ctx {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use crate::testkit::{Tv, repo_dir};
 
     /// roots_guard.jsonl's `refused` lines: the refusal, and which paths were checked, in order.
     #[cfg(unix)]
     #[test]
     fn refused_lines() {
-        use crate::testkit::{Tv, repo_dir};
         let file = repo_dir().join("tests/vectors/roots_guard.jsonl");
         let raw = std::fs::read(file).unwrap();
         let mut n = 0;

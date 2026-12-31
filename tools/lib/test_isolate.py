@@ -615,6 +615,29 @@ class Problems(unittest.TestCase):
         finally:
             shutil.rmtree(out)
 
+    def test_a_second_name_that_goes_between_the_stat_and_the_count(self):
+        """A helper call beside this one unlinks its own second name after the stat: the file is looked
+        at again and passes. A name outside that stays is refused, whatever the number of looks."""
+        d = tempfile.mkdtemp(prefix="iso-race-", dir=self.base)
+        out = tempfile.mkdtemp(prefix="iso-race-out-")
+        try:
+            p, own = os.path.join(d, "copy.md"), os.path.join(d, "copy.md.tmp-1-abcd")
+            with open(p, "w") as f:
+                f.write(KEEP)
+            os.link(p, own)
+            st = os.lstat(p)
+            multi = [(p, (st.st_dev, st.st_ino), st.st_nlink)]
+            self.assertEqual(ISO.hardlink_problems(multi, [d]), [])
+            os.unlink(own)
+            self.assertEqual(ISO.hardlink_problems(multi, [d]), [])
+            os.link(p, os.path.join(out, "x"))
+            got = ISO.hardlink_problems(multi, [d])
+            self.assertEqual(len(got), 1)
+            self.assertIn("(2 names, 1 in them)", got[0])
+        finally:
+            shutil.rmtree(d)
+            shutil.rmtree(out)
+
     @unittest.skipUnless(os.name == "nt", "a Windows directory junction")
     def test_a_real_junction_is_a_link(self):
         """The same with a real junction (_winapi.CreateJunction): tree_problems reports the

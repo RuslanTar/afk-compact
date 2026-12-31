@@ -143,8 +143,8 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
                and no other, a section of @SECTIONS and a tier (common or advanced)
   no-network   AT-WB-11 (static): report.pl and every helper module it loads name no
                IO::Socket, LWP, HTTP::Tiny or Net::
-  export-schema AT-WB-01 (static): every `ev` the helper and mod code write has a
-               watch/export_schema.pm entry (the list half is a watch case)
+  export-schema AT-WB-01 (static): every `ev` the helper, the mod and native/ write has an entry in
+               watch/export_schema.pm (the list half is a watch case), of which native/ holds the generated table
   report-skill AT-WB-15: description "Only when the user asks", only `<store> report` calls, no
                `$ARGUMENTS`, no bare launcher, no log reads, REVEAL/COPY lines not run; AT-RS-01:
                the dry run, the one dialog (a separate yes for summaries and for handoffs)
@@ -1918,10 +1918,61 @@ EV_WRITERS = [re.compile(r"rc::emit\(\s*'([a-z][a-z0-9_]+)'"),
               re.compile(r"\blog\(\s*[a-z]+,\s*[a-zA-Z.()]+,\s*'([a-z][a-z0-9_]+)'")]
 
 
+SCHEMA_RS_REL = "src/watchexport/schema_table.rs"
+EV_WRITER_RS = re.compile(r'\b(?:emit|emit_with|log_row|log)\(\s*(?:&?(?:mut )?[a-z_.]+,\s*)?"([a-z][a-z0-9_]+)"')
+RS_TESTS = re.compile(r"^#\[cfg\((?:test|all\(test, unix\))\)\]\n(?:#\[[^\n]*\]\n)*mod \w+ \{.*?^\}", re.S | re.M)
+
+
+def tools_build():
+    """tools/build as a module."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build")
+    loader = importlib.machinery.SourceFileLoader("tools_build", path)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("tools_build", loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def export_schema_rs_hits(target):
+    """AT-WB-01 in the crate folder: the generated table holds export_schema.pm's rows, class for class
+    (the plugin beside the crate; without one the table stands alone), and every `ev` that the Rust code
+    names where it writes a row is in it. A test's own rows (tests/, `mod tests`, test*.rs) are left out."""
+    path = os.path.join(target, *SCHEMA_RS_REL.split("/"))
+    if not os.path.isfile(path):
+        return [_missing(path, "AT-WB-01 schema")]
+    out, text = [], _read(path)
+    lib = os.path.join(os.path.dirname(os.path.abspath(target)), "plugin", "helper", "lib")
+    if os.path.isdir(lib):
+        b = tools_build()
+        want = b.schema_rs(b.export_schema(lib)).split("\n")
+        have = text.split("\n")
+        for no in range(max(len(want), len(have))):
+            h, w = (x[no] if no < len(x) else None for x in (have, want))
+            if h != w:
+                out.append((path, no + 1, "AT-WB-01 table", "AT-WB-01 table: not export_schema.pm's row (run tools/build); "
+                            "it gives {}".format("no such line" if w is None else w.strip()[:100]), h or ""))
+                break
+    known = set(re.findall(r'^    \("([a-z][a-z0-9_]*)", &\[', text, re.M))
+    if not known:
+        return out + [(path, None, "AT-WB-01 schema", "AT-WB-01 schema: no SCHEMA rows", "")]
+    found = {}
+    for d, dirs, files in os.walk(os.path.join(target, "src")):
+        dirs[:] = sorted(x for x in dirs if x != "tests")
+        for f in sorted(files):
+            if f.endswith(".rs") and not f.startswith("test") and f != "tests.rs":
+                p = os.path.join(d, f)
+                for ev in EV_WRITER_RS.findall(RS_TESTS.sub("", _read(p))):
+                    found.setdefault(ev, p)
+    for ev in sorted(set(found) - known):
+        out.append((found[ev], None, "AT-WB-01 ev", "AT-WB-01 ev: {} has no export-schema entry".format(ev), ""))
+    return out
+
+
 def export_schema_hits(target, brand):
     """AT-WB-01 (static half; the WATCHER §6.3 list half is the watch case AT-WB-01-schema):
     every `ev` the shipped helper and mod code write (rc::emit, log_row, ctx::log/log_event, the
     mod's log()) has an entry in watch/export_schema.pm %SCHEMA."""
+    if os.path.isfile(os.path.join(target, "Cargo.toml")):
+        return export_schema_rs_hits(target)
     if not _is_plugin(target):
         return []
     spath = os.path.join(target, *SCHEMA_REL.split("/"))
