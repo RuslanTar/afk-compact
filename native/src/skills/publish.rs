@@ -10,7 +10,7 @@ use super::approvals::carry::{Chain, chain_doc, quote_floor, restore_standing};
 use super::approvals::lint::refused;
 use super::approvals::moved::{Item, Moved, move_lines};
 use super::approvals::records::{Forms, record_hashes};
-use super::approvals::{Ap, denied::Key};
+use super::approvals::{Ap, Asked, denied::Key};
 use super::cli::{self, Cli, End, lit};
 use super::export::{self, Front, Plan, Source};
 use super::lint::{self, Found, In, Known, fix::Fix, script_path};
@@ -92,6 +92,8 @@ struct Publish {
     ht: Option<PStr>,
     sid_dir: Option<PStr>,
     now: i64,
+    /// What the checks of the approvals asked git: once in a call, as in Perl.
+    git: Rc<Asked>,
 }
 
 /// What the stage holds beside the draft, and what the lint is held against.
@@ -175,6 +177,7 @@ impl Publish {
             row,
             ht: None,
             now: 0,
+            git: Rc::default(),
         })
     }
 
@@ -374,6 +377,7 @@ impl Publish {
                 ledger_base: m.ledger_base.as_ref(),
                 known,
                 cwd: &sutil::cwd(),
+                git: &self.git,
             },
         );
         match r {
@@ -454,7 +458,7 @@ impl Publish {
             if x.keep.is_empty() {
                 let forms = Forms::of(&self.c.rc);
                 let cwd = sutil::cwd();
-                let ap = Ap::new(&mut self.c.rc, cwd);
+                let ap = Ap::sharing(&mut self.c.rc, cwd, self.git.clone());
                 super::perl::take_failure();
                 let (keys, whole): (Vec<Key>, bool) = if forms.denied_enabled {
                     refused(&ap, m.transcript.as_ref(), &self.sid)

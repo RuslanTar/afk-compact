@@ -193,7 +193,7 @@ impl Ap<'_> {
 
     /// approvals::_default_branches.
     fn defaults(&self) -> &BTreeSet<S> {
-        self.defaults.get(|| {
+        self.git.defaults.get(|| {
             let one = |r: &str| {
                 let name = format!("refs/remotes/{r}/HEAD");
                 let args = ["symbolic-ref", "--short", "-q", &name];
@@ -207,7 +207,7 @@ impl Ap<'_> {
 
     /// approvals::_ref_names.
     pub fn ref_names(&self) -> &BTreeSet<S> {
-        self.refs.get(|| {
+        self.git.refs.get(|| {
             let args = [
                 "for-each-ref",
                 "--format=%(refname)",
@@ -228,7 +228,7 @@ impl Ap<'_> {
 
     /// approvals::_repo.
     pub fn repo(&self) -> &Repo {
-        self.repo.get(|| {
+        self.git.repo.get(|| {
             let name = by_git(|| gitfacts::repo(&self.cwd.b));
             let last = name.cap(r"-([^-]+)\z", "").map(|c| c.s(1));
             let w: Vec<S> = std::iter::once(name.clone())

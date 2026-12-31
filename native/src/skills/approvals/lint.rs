@@ -8,13 +8,15 @@ use super::denied::Key;
 use super::moved::{Item, line_no};
 use super::records::{Forms, Line, is_approval_line, section_lines};
 use super::summary::{Asks, own_span};
-use super::{Ap, Entry};
+use super::{Ap, Asked, Entry};
 use crate::corelib::rc::RunCtx;
 use crate::jsonc::PStr;
 use crate::skills::perl::{S, fmt, losing, take_lost};
-use crate::skills::quotes::{Ask, Found, quotes_found};
+use crate::skills::quotes::{Ask, Found, Given as Answer, Judge, Span, quotes_found};
 use crate::skills::{denied, spec};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
 /// What the checks are held against.
 pub struct Given<'a> {
@@ -30,6 +32,8 @@ pub struct Given<'a> {
     /// A plugin's handoff turn: only the context-only form.
     pub context_only: bool,
     pub cwd: &'a PStr,
+    /// What the call asked git before.
+    pub git: &'a Rc<Asked>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -58,7 +62,7 @@ struct Own {
     /// The quote check's answer, for a line that was asked for.
     asked: Option<Option<bool>>,
     why: Option<&'static str>,
-    /// Its check wanted an answer git did not give: it counts as unchecked, whatever was found.
+    /// Its check wanted an answer git did not give: what was found for it does not count.
     lost: bool,
 }
 
@@ -100,7 +104,7 @@ pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> (Vec<Key>, boo
 /// approvals::lint.
 ///
 /// Not as in Perl: a line whose check wanted an answer git did not give (its time limit, a signal) counts as
-/// unchecked.
+/// unchecked, unless its words stand nowhere: then its quote fails as ever.
 pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     let mut r = Checked::default();
     let forms = Forms::of(rc);
@@ -121,7 +125,7 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
         "approval-shape"
     };
     let (mut own, mut dup) = shapes(&forms, lines, a, only, denials, shape, &mut r);
-    let ap = Ap::new(rc, a.cwd.clone());
+    let ap = Ap::sharing(rc, a.cwd.clone(), a.git.clone());
     if denials && own.iter().any(|o| !o.x.context) {
         // as in Perl, the refusals that could be read count, and the check goes on
         let (keys, _) = refused(&ap, a.transcript, a.sid);
@@ -258,20 +262,54 @@ fn shapes(
     (own, dup)
 }
 
+/// A judge that takes every answer, and notes for which asks there was one.
+#[derive(Default)]
+struct Anyone(RefCell<BTreeSet<usize>>);
+
+impl Judge for Anyone {
+    fn fits(&self, _: usize, _: &S) -> bool {
+        true
+    }
+    fn says(&self, _: usize, _: &S) -> &'static str {
+        "act"
+    }
+    fn listed(&self, _: usize, _: &S, _: &S) -> bool {
+        false
+    }
+    fn grants(&self, _: usize, _: Answer) -> bool {
+        true
+    }
+    fn hit(&self, i: usize, _: usize) {
+        self.0.borrow_mut().insert(i);
+    }
+}
+
+/// Those of the asks `of` whose words are in no message or answer that could count, whatever git would say of
+/// their action: each is looked for in both ways an answer is judged, by a judge that takes all.
+fn nowhere(path: &PStr, l: &[Ask], of: &[usize], sid: &PStr, span: Span) -> BTreeSet<usize> {
+    let ways = |k: &usize| {
+        [true, false].map(|grants| Ask {
+            both: grants,
+            grants,
+            all: false,
+            ..l[*k].clone()
+        })
+    };
+    let wide: Vec<Ask> = of.iter().flat_map(ways).collect();
+    let any = Anyone::default();
+    if of.is_empty() || quotes_found(&path.b, &wide, &S(sid.clone()), span, &any).is_none() {
+        return BTreeSet::new();
+    }
+    let hits = any.0.borrow();
+    let none = |n: usize| !hits.contains(&(2 * n)) && !hits.contains(&(2 * n + 1));
+    let of = of.iter().enumerate().filter(|(n, _)| none(*n));
+    of.map(|(_, k)| *k).collect()
+}
+
 /// Looks for the words of each line the own chain does not hold as checked.
-fn quotes(
-    ap: &Ap,
-    forms: &Forms,
-    all: Vec<&mut Own>,
-    a: &Given,
-    span: Option<crate::skills::quotes::Span>,
-) {
+fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Span>) {
     let mut ask: Vec<&mut Own> = Vec::new();
     for o in all {
-        if o.lost {
-            o.asked = Some(None);
-            continue;
-        }
         if o.x.context {
             o.ok = carried_context(forms, &o.x, a.chain);
         } else if let Some(d) = carried(forms, &o.x, a.chain) {
@@ -279,7 +317,10 @@ fn quotes(
             o.words = d.words.contains(&o.x.e.id);
             o.origin = Some(d.origin(&o.x.e.id));
         }
-        if !o.ok {
+        if o.ok && o.lost {
+            // whether it was refused since cannot be told
+            (o.ok, o.asked) = (false, Some(None));
+        } else if !o.ok {
             ask.push(o);
         }
     }
@@ -300,14 +341,24 @@ fn quotes(
         (Some(t), Some(span)) => quotes_found(&t.b, &l, &S(a.sid.clone()), span, &asks),
         _ => None,
     };
+    let unsure: Vec<usize> = (0..ask.len())
+        .filter(|&k| ask[k].lost || asks.is_lost(k))
+        .collect();
+    let nowhere = match (a.transcript, span) {
+        (Some(t), Some(span)) => nowhere(t, &l, &unsure, a.sid, span),
+        _ => BTreeSet::new(),
+    };
     for (k, o) in ask.into_iter().enumerate() {
         let alone = found
             .as_ref()
             .filter(|f| f.res[k] != Some(true) && f.words[k].is_some());
         let (carry, gone) = losing(|| alone.is_some() && !o.x.context && ap.words_carry(&o.x.e));
-        if gone || asks.is_lost(k) {
+        if gone || o.lost || asks.is_lost(k) {
             o.lost = true;
-            o.asked = Some(None);
+            let f = found.as_ref().filter(|_| nowhere.contains(&k));
+            let f = f.filter(|f| f.res[k] == Some(false));
+            o.asked = Some(f.map(|_| false));
+            o.why = f.and_then(|f| f.why[k]);
             continue;
         }
         let mut v = found.as_ref().and_then(|f| f.res[k]);
