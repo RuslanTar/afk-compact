@@ -437,6 +437,15 @@ fn summaries_and_handoffs() {
                 front(&format!("x: {}\n", "y".repeat(16384))),
             )
             .file("w/other/b/h.md", front("").replace("text", "see myrepo"))
+            // a second `\r` before the block's end is the last line's own
+            .file(
+                "w/other/b/cr.md",
+                "---\nkind: handoff\nwriter: handoff\nimported_from:\r\r\n---\nCarriage\n",
+            )
+            .file(
+                "w/other/b/cr2.md",
+                "---\nkind: handoff\nwriter: handoff\nimported_from:\r\n---\nReturn\n",
+            )
     };
     let mut all: Vec<Case> = [
         &["--dry-run"][..],
@@ -454,6 +463,7 @@ fn summaries_and_handoffs() {
     let ran = same(&w, &all);
     let z = zip_of(&ran[3], 0);
     assert!(z.contains("a plain summary") && z.contains("topic: a"));
+    assert!(z.contains("Return\n") && !z.contains("Carriage\n"));
     assert!(
         !z.contains("MyBucket") && !z.contains("AKIAIOSFODNN7EXAMPLQ") && !z.contains("see myrepo")
     );
@@ -584,6 +594,221 @@ fn names_of_repositories() {
         held,
         [true, true, true, false, true, true, true, true, false]
     );
+}
+
+/// `--out` through a link and `..`: the link is followed first, and that folder is the one checked.
+#[test]
+fn an_out_folder_through_a_link() {
+    let w = World::new("report-out-link");
+    let one = |who: Who, to: &str| {
+        w.run(
+            who,
+            &case("lay")
+                .dir("x/a/b")
+                .dir("x/links")
+                .step(call(&w, &["x"])),
+        );
+        symlink(w.dir.join("x/a/b"), w.dir.join("x/links/l")).unwrap();
+        read_zips(vec![w.step(who, &call(&w, &["--out", to]))])
+    };
+    for (to, at) in [
+        ("{d}/x/links/l/..", "x/a"),
+        ("{d}/x/links/l/../../links/l", "x/a/b"),
+        ("{d}/x/links/l/", "x/a/b"),
+        ("x/links/../links/l/..", "x/a"),
+    ] {
+        let (p, n) = (one(Who::Perl, to), one(Who::Native, to));
+        assert_eq!(twin::first_difference(&n, &p), None, "{to}");
+        let all = n[0].1.iter().map(|f| &f.0);
+        let zips: Vec<_> = all
+            .filter(|p| p.extension().is_some_and(|e| e == "zip"))
+            .collect();
+        assert_eq!(zips.len(), 1, "{to}");
+        assert!(zips[0].parent().unwrap().ends_with(at), "{to}: {zips:?}");
+    }
+}
+
+/// What a stand-in for git does at its first `remote -v`: the names are read once before the user's texts
+/// are found, and again after, and the user's rules with the texts.
+#[test]
+fn a_name_or_a_rule_that_appears_meanwhile_counts() {
+    let w = World::new("report-meanwhile");
+    let path = format!("{}:/usr/bin:/bin", w.at("x/bin"));
+    let rules = |rule: &str| {
+        let own = format!(
+            "\"repo_roots\":\"{}\",\"secret_extra_rules\":\"{rule}\"",
+            w.at("x/repo")
+        );
+        format!(
+            "{{\"pluginConfigs\":{{\"{}@m\":{{\"options\":{{{own}}}}}}}}}",
+            brand()
+        )
+    };
+    let lay = |name: &str, does: &str| {
+        let git = format!(
+            "#!/bin/sh\ncd '{}' || exit 1\n[ -e x/again ] && {{ {}; exit 0; }}\n: > x/again\n{does}\n",
+            w.dir.display(),
+            "printf 'o\\tgit@h.example:latename/r.git (fetch)\\n'"
+        );
+        let mut s = call(&w, &["--with-summaries"]).env("PATH", &path);
+        s.env.retain(|(k, _)| *k != "STORE_TEST_NO_GIT");
+        case(name)
+            .file("x/bin/git", git)
+            .file("x/later.json", rules("HARD:private[w]ord"))
+            .dir("x/repo")
+            .file("w/r1/b1/compact/a.md", "of latename\n")
+            .file("w/r1/b1/compact/b.md", "a privateword\n")
+            .file("w/r1/b1/compact/c.md", "plain text\n")
+            .file("home/.claude/settings.json", rules(""))
+            .step(s)
+    };
+    let all = [
+        lay("a remote", "exit 1"),
+        lay(
+            "a bucket",
+            "mkdir -p w/r1/newbucket/compact; echo of newbucket > w/r1/newbucket/compact/n.md",
+        ),
+        lay("a rule", "cat x/later.json > home/.claude/settings.json"),
+    ];
+    let one = |who: Who, c: &Case| {
+        // laid first, so that the stand-in can be made to run
+        let first = Case {
+            steps: vec![call(&w, &["x"])],
+            ..c.clone()
+        };
+        w.run(who, &first);
+        let git = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(w.dir.join("x/bin/git"), git).unwrap();
+        // the bucket's own files get the time of the run
+        let mut r = read_zips(vec![w.step(who, &c.steps[0])]);
+        assert!(w.dir.join("x/again").exists(), "{}: no git ran", c.name);
+        for f in &mut r[0].1 {
+            f.2 =
+                f.2.take()
+                    .filter(|_| f.0.extension().is_none_or(|e| e != "zip"));
+        }
+        r
+    };
+    let ran = twin::all_same(&all, |c| (one(Who::Perl, c), one(Who::Native, c)));
+    let held = |i: usize| out(&ran[i], 0).matches("WITHHELD summaries/").count();
+    assert_eq!([held(0), held(1), held(2)], [1, 2, 2]);
+}
+
+/// Commands that write nothing under the roots check none: no git runs, whatever the roots are; and a
+/// FIFO at a file of the logs that they do not need is not opened.
+#[test]
+fn what_only_reads_starts_no_git_and_opens_no_fifo() {
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    let w = World::new("report-quiet");
+    let path = format!("{}:/usr/bin:/bin", w.at("x/bin"));
+    let words = |a: &[&str]| {
+        let mut s = call(&w, &[]).env("PATH", &path);
+        s.args = a.iter().map(|a| a.to_string()).collect();
+        s
+    };
+    let m = format!(
+        "{{\"schema\":\"{0}-report/1\",\"plugin\":\"{0}\"}}",
+        brand()
+    );
+    let bundle = zip(&[("manifest.json", m.as_bytes())], 0o100600);
+    for (args, fifos) in [
+        (
+            &["report", "verify", "--zip", "x/a.zip"][..],
+            &["version.json"][..],
+        ),
+        (&["watch", "audit", "--input", "x/in"], &["version.json"]),
+        (&["watch", "report", "--input", "x/in"], &["version.json"]),
+        (&["watch", "prune", "--days", "30"], &["version.json"]),
+        (&["report", "--dry-run"], &["export-salt", "install-id"]),
+    ] {
+        let one = |who: Who| {
+            let mut c = case("quiet")
+                .file("x/a.zip", &bundle)
+                .file("x/in/a-1.jsonl", "{\"ev\":\"thrash\",\"compactions\":4}\n")
+                .file("x/repo/.git/HEAD", "ref: refs/heads/main\n")
+                .dir("x/repo/keep")
+                .file(
+                    "x/bin/git",
+                    format!(
+                        "#!/bin/sh\necho \"$*\" >> '{}'\nexit 1\n",
+                        w.at("x/git.log")
+                    ),
+                )
+                .file(
+                    "home/.claude/settings.json",
+                    options("disposable_root", &w.at("x/repo/keep")),
+                )
+                .step(call(&w, &["x"]));
+            for f in fifos {
+                c.files.retain(|(p, _)| !p.ends_with(f));
+            }
+            w.run(who, &c);
+            let git = std::fs::Permissions::from_mode(0o755);
+            std::fs::set_permissions(w.dir.join("x/bin/git"), git).unwrap();
+            let at = |f: &str| w.dir.join("w/.watch").join(f);
+            for f in fifos {
+                let made = Command::new("mkfifo").arg(at(f)).status().unwrap();
+                assert!(made.success());
+            }
+            let (done, met) = (AtomicBool::new(false), AtomicBool::new(false));
+            let answer = std::thread::scope(|s| {
+                // opens only while a reader waits, and lets it go on
+                s.spawn(|| {
+                    while !done.load(SeqCst) {
+                        for f in fifos {
+                            let mut o = std::fs::OpenOptions::new();
+                            o.write(true).custom_flags(libc::O_NONBLOCK);
+                            if o.open(at(f)).is_ok() {
+                                met.store(true, SeqCst);
+                            }
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                });
+                // (the files are read once the FIFOs are gone)
+                let _end = common::SetAtEnd(&done);
+                w.answer(who, &words(args))
+            });
+            for f in fifos {
+                std::fs::remove_file(at(f)).unwrap();
+            }
+            assert!(!met.load(SeqCst), "{args:?} {who:?}: a FIFO was opened");
+            assert!(
+                !w.dir.join("x/git.log").exists(),
+                "{args:?} {who:?}: git ran"
+            );
+            read_zips(vec![(answer, w.files())])
+        };
+        let (p, n) = (one(Who::Perl), one(Who::Native));
+        assert_eq!(twin::first_difference(&n, &p), None, "{args:?}");
+        assert_eq!(n[0].0.0, 0, "{args:?}");
+    }
+}
+
+/// Forms that Perl reads in its own way: white space after the install id, a root of `0`, sums of
+/// fractions by the keys' order, a folder with a log's name.
+#[test]
+fn small_forms() {
+    let w = World::new("report-forms");
+    let sums = "{\"ts\":\"2026-10-21T10:00:00Z\",\"ev\":\"compaction\",\"checkpoint_ms\":\
+                {\"C\":989.825616194323,\"B\":0.43855595383,\"A\":40.452345920192}}\n";
+    let all = [
+        case("an id").file("w/.watch/install-id", b"0011223300112233\x0b\x0c\r\n"),
+        case("an id and more").file("w/.watch/install-id", "0011223300112233 x\n"),
+        case("sums").file("w/.watch/a-1.jsonl", sums),
+        case("folders")
+            .file(&format!("w/.watch/{SID}/jobs.jsonl/chunk"), "123")
+            .file(&format!("w/.watch/{SID}/compactions.jsonl/chunk"), "1234")
+            .file("w/.watch/a-1/jobs.jsonl", "12"),
+    ]
+    .map(|c| c.step(call(&w, &[])));
+    let ran = same(&w, &all);
+    assert!(zip_of(&ran[2], 0).contains("1030.71651806834"));
+    let zero = case("a root of 0")
+        .file("home/.local/state/x", "")
+        .step(call(&w, &["--dry-run"]).env("CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT", "0"));
+    same(&w, &[zero]);
 }
 
 /// The settings as config.json has them.
@@ -975,6 +1200,20 @@ fn verify_finds_what_is_wrong() {
             );
         }
     }
+    // the end record's two counts, of this disk and in all: the second is the one read
+    let extra = zip(
+        &[
+            ("manifest.json", m("").as_bytes()),
+            ("notes.txt", b"private text /private/someone"),
+        ],
+        plain,
+    );
+    for (disk, total) in [(1, 2), (2, 1), (0, 2), (2, 0), (2, 3), (3, 2)] {
+        let mut z = extra.clone();
+        let at = z.len() - 14;
+        z[at..at + 4].copy_from_slice(&[disk, 0, total, 0]);
+        all.push((format!("{disk} on the disk, {total} in all"), z));
+    }
     let all: Vec<Case> = all
         .iter()
         .map(|(n, z)| {
@@ -994,6 +1233,8 @@ fn verify_finds_what_is_wrong() {
     );
     assert!(find(",\"spec_version\":2: main:3").contains("not a fixed section id"));
     assert!(find("a secret in a summary").contains("secret "));
+    assert!(find("1 on the disk, 2 in all").contains("VERIFY FAIL name: notes.txt\n"));
+    assert!(!find("2 on the disk, 1 in all").contains("notes.txt"));
 }
 
 /// What `World` lays with no link: links are never followed or written through.

@@ -352,7 +352,6 @@ pub fn facts(rc: &mut RunCtx, sid: &[u8], cwd: &[u8], cfg: &Config, pl: &Place) 
     ];
     let opt = |t: Option<PStr>| t.map_or(Val::Null, Val::Str);
     let int = |n: i64| Val::Num(Num::Iv(n));
-    let measured = timefmt::iso(timefmt::now(), false);
     jsonc::map(vec![
         ("text", Val::Str(join("\n\n", &text))),
         ("repo", Val::Str(pl.repo.clone())),
@@ -362,7 +361,6 @@ pub fn facts(rc: &mut RunCtx, sid: &[u8], cwd: &[u8], cfg: &Config, pl: &Place) 
         ("head", opt(head)),
         ("dirty", dirty.map_or(Val::Null, int)),
         ("old_chain_flagged", int(flagged)),
-        ("measured_at", jsonc::s(&measured)),
     ])
 }
 

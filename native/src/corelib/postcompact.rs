@@ -1,7 +1,7 @@
 //! postcompact: what the classic PostCompact hook shares with the commands
 //! (plugin/helper/lib/postcompact.pm `seat_state`, `_trigger`). The hook's own steps come with the hooks.
 
-use super::rc::{Emit, RunCtx};
+use super::rc::RunCtx;
 use super::transcript_tail::last_prompt_epoch;
 use super::util;
 use crate::jsonc::{self, PStr, Val};
@@ -37,7 +37,7 @@ pub fn seat_state(
     let Some(alive) = alive.filter(util::is_hash) else {
         return off;
     };
-    let own = match rc.envelope(&Emit::default()).pid {
+    let own = match rc.process_id() {
         Val::Null => -1.0,
         pid => util::number_of(Some(&pid)),
     };

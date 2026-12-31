@@ -1008,6 +1008,30 @@ fn a_name_in_an_exported_page_refuses_it() {
     same(&stage, &[c(no, "zebra_farm"), c(PAGE, "other_farm")]);
 }
 
+/// The names of `repo_roots` count for `report`'s bundle alone: Perl's exported page is written with
+/// them in it, and no git is asked for their remotes.
+#[test]
+fn repo_roots_are_no_names_of_an_exported_page() {
+    let stage = Stage::new("watch-roots");
+    let git = "[core]\n\trepositoryformatversion = 0\n[remote \"origin\"]\n\turl = \
+               git@forge.example:zebra_farm/audit.git\n";
+    let c = |root: &str| {
+        let row = "{\"ev\":\"handoff_publish\",\"lint_rules\":[\"zebra_farm\"]}\n";
+        let mut c = salted(watch(PAGE, &["report", "--export"]));
+        c = c.env("STORE_TEST_NO_GIT", "0");
+        c.file(format!("{W}/{SID}.jsonl"), row)
+            .file(format!("{root}/.git/HEAD"), "ref: refs/heads/main\n")
+            .file(format!("{root}/.git/config"), git)
+            .dir(&format!("{root}/.git/objects"))
+            .dir(&format!("{root}/.git/refs"))
+            .option("repo_roots", &format!("\"@D/{root}\""))
+    };
+    same(
+        &stage,
+        &["zebra_farm", "claude", "audit", "elsewhere"].map(c),
+    );
+}
+
 /// Two reports at once take two names.
 #[test]
 fn reports_at_once_never_share_a_name() {

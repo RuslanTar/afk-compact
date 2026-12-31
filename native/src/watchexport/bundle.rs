@@ -99,7 +99,8 @@ pub fn unzip(z: &[u8]) -> (Vec<Read>, Option<&'static str>) {
     let Some(end) = end.filter(|e| z.len() - e >= 22) else {
         return (Vec::new(), Some("no-end-record"));
     };
-    let (n, size, from) = (u16_at(end + 8), long(end + 12), long(end + 16));
+    // the entries in all, not those "on this disk" (end + 8)
+    let (n, size, from) = (u16_at(end + 10), long(end + 12), long(end + 16));
     if from + size > z.len() {
         return (Vec::new(), Some("bad-directory"));
     }

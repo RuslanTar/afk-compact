@@ -10,7 +10,7 @@ use super::ledger::{self, Opts};
 use super::rc::{Init, RunCtx};
 use super::settings::flags_from;
 use super::spec::Spec;
-use super::testcall::{ascii, flag, list, num, obj, string};
+use super::testcall::{ascii, bytes, flag, list, num, obj, string};
 use super::{copies_save, copy_status, idrange, util};
 use crate::args::{AVal, Parsed};
 use crate::jsonc::{PStr, Val};
@@ -77,8 +77,8 @@ fn attribute(plugin: Plugin, a: &[PStr]) -> Result<Tv, String> {
     Ok(
         match copies_save::attribute(&mut rc, &path.b, agent, &proof) {
             Ok(r) => obj(vec![
-                ("path", ascii(&String::from_utf8_lossy(&r.path.b))),
-                ("rel", ascii(&String::from_utf8_lossy(&r.rel.b))),
+                ("path", bytes(&r.path.b)),
+                ("rel", bytes(&r.rel.b)),
                 ("seq", num(r.seq)),
             ]),
             Err(why) => obj(vec![("why", ascii(why))]),

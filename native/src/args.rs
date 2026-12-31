@@ -494,6 +494,7 @@ pub fn init_sid(
         writer,
         actor: None,
         flags: flags_from(opt),
+        no_roots: false,
     })?;
     rc.preamble();
     Ok(rc)

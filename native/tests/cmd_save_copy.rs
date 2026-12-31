@@ -446,6 +446,44 @@ fn the_detector_reads_as_perl() {
     same(&calls);
 }
 
+/// Many closing tags before the summary's own: each is looked at once.
+#[test]
+fn a_scratch_text_with_many_ends_is_read_as_perl() {
+    let ends =
+        |n: usize, gap: &str| format!("<analysis>\n{}", format!("</analysis>{gap}").repeat(n));
+    let mut calls: Vec<Call> = Vec::new();
+    for gap in [
+        "",
+        "\n",
+        "\n\n x",
+        "\u{a0}\n",
+        "\u{2003}\u{2028} ",
+        "\u{85}\t\u{b}",
+        "\r\n",
+    ] {
+        for n in [1, 3] {
+            for end in [
+                "<summary>\nbody\n</summary>\n",
+                "x\n<summary>\nbody\n",
+                "body",
+            ] {
+                let t = ends(n, gap) + end;
+                calls.push(("scan", vec![t.clone().into_bytes(), b"main".to_vec()]));
+                calls.push((
+                    "scan",
+                    vec![[t.as_bytes(), b"\xff"].concat(), b"main".to_vec()],
+                ));
+            }
+        }
+    }
+    let long = ends(40_000, "\n") + "<summary>body";
+    calls.push(("scan", vec![long.into_bytes(), b"main".to_vec()]));
+    let ids: Vec<String> = (1..6000).map(|i| format!("U-{}", i % 4000)).collect();
+    let line = format!("- {}: x", ids.join(", "));
+    calls.push(("line", vec![line.into_bytes()]));
+    same(&calls);
+}
+
 #[test]
 fn the_ledger_reads_a_line_as_perl() {
     let mut lines: BTreeSet<Vec<u8>> = ODD.iter().map(|l| l.as_bytes().to_vec()).collect();
@@ -568,7 +606,12 @@ fn left(d: &Path, base: &Path, out: &mut Left) {
         }
         let mode = std::fs::symlink_metadata(&p).unwrap().mode() & 0o7777;
         let folder = p.is_dir() && !p.is_symlink();
-        let data = (!folder).then(|| std::fs::read(&p).unwrap_or_default());
+        // a FIFO is not opened
+        let odd = p.exists() && !p.is_file();
+        let data = (!folder).then(|| match odd {
+            true => b"(no file)".to_vec(),
+            false => std::fs::read(&p).unwrap_or_default(),
+        });
         out.push((name, mode, data));
         if folder {
             left(&p, base, out);
@@ -1064,6 +1107,75 @@ fn a_dropped_ledger_line_comes_back_as_in_perl() {
         w.same("handoff", &files, &steps);
         files.pop();
     }
+    // fields that are a list or an object, in a handoff and in the copy before: each is a value that is
+    // no word, never a missing one
+    let own = |a: &Answer| -> String {
+        let copy = a.3.iter().find(|f| f.0.ends_with("-5e6f7a.md")).unwrap();
+        String::from_utf8_lossy(copy.2.as_deref().unwrap()).into_owned()
+    };
+    for (more, back) in [
+        ("imported_from: [\"repo:other.md\"]\n", false),
+        ("imported_from: {}\n", false),
+        ("imported_from: \"\"\n", true),
+        ("imported_from: true\n", false),
+        ("export: [\"repo\"]\n", true),
+        ("export: \"repo\"\n", false),
+        ("nonce: [1]\nverdict: [2]\n", true),
+    ] {
+        let name = format!("r/p/general/2026-10-21_10-00-00_{}_x.md", &SID[..8]);
+        files.push((
+            name,
+            handoff("2026-10-22T14:05:12+03:00", more).into_bytes(),
+        ));
+        let a = w.same(more, &files, &steps[1..2]);
+        assert_eq!(own(&a[0]).contains("from the handoff"), back, "{more}");
+        files.pop();
+    }
+    let copy = |n: u32, date: &str, more: &str, line: &str| {
+        let name = format!(
+            "r/p/general/compact/2026-10-21_10-00-0{n}_{}_c{n}-{n}{n}{n}{n}{n}{n}.md",
+            &SID[..8]
+        );
+        let body = format!(
+            "# T\n## User constraints\n- {line} \u{2014} scope y\n## Decisions and do-not-re-raise\n"
+        );
+        let front =
+            format!("kind: compact-summary\nsession_id: {SID}\nactor: main\ndate: {date}\n{more}");
+        file(&name, format!("---\n{front}---\n{body}"))
+    };
+    for (more, old) in [
+        ("verdict: [\"truncated\"]\n", true),
+        ("verdict: {}\n", true),
+        ("verdict: truncated\n", true),
+        ("", false),
+        ("verdict: ok\nnonce: [\"5e6f7a8b\"]\n", false),
+        ("verdict: ok\nredacted: [\"1 (x); sha256 y\"]\n", false),
+        ("verdict: ok\nledger_carried: [\"x\"]\n", false),
+        (
+            "verdict: ok\nsummary_text: not saved\nsummary_sha256: {}\n",
+            false,
+        ),
+        ("verdict: ok\nactor: [\"main\"]\n", true),
+        ("verdict: ok\nsession_id: [1]\n", true),
+        ("verdict: ok\ndate: [1]\n", true),
+    ] {
+        let n = files.len();
+        files.push(copy(
+            1,
+            "2026-10-21T10:00:01+03:00",
+            "verdict: ok\n",
+            "U-7: \"the older line\"",
+        ));
+        files.push(copy(
+            2,
+            "2026-10-21T10:00:02+03:00",
+            more,
+            "U-8: \"the newer line\"",
+        ));
+        let a = w.same(more, &files, &steps[1..2]);
+        assert_eq!(own(&a[0]).contains("the older line"), old, "{more}");
+        files.truncate(n);
+    }
     // the legacy root, an unshaped copy between, a pinned bucket and a lineage
     files.push(file(
         &format!("r/.sessions/{SID}.json"),
@@ -1178,6 +1290,16 @@ fn a_raw_summary_in_pending_is_settled_as_in_perl() {
             post("bad", ""),
             "[".into(),
         ],
+        // a nonce that is a list is one, and no other's
+        vec![post(
+            "2026-10-21T14:00:00+03:00",
+            &format!("{deferred},\"nonce\":[]"),
+        )],
+        vec![
+            post("2026-10-21T14:00:00+03:00", &deferred),
+            post("2026-10-21T14:01:00+03:00", ",\"nonce\":{}"),
+        ],
+        vec![post("2026-10-21T14:00:00+03:00", ",\"deferred\":[1]")],
     ] {
         let mut files = base.clone();
         files.extend([file("x", "one\n"), file("y", "two\n")]);
@@ -1309,6 +1431,46 @@ fn a_call_that_cannot_save_says_so_as_perl() {
     let a = w.same_with("a closed root", &files, std::slice::from_ref(&ok), &closed);
     assert!(a[0].1.ends_with("REFUSED: write-error\n"), "{}", a[0].1);
     let _ = std::fs::set_permissions(w.dir.join("w/r/p"), std::fs::Permissions::from_mode(0o700));
+    // the reason is read from the error's text, which has the path in it
+    let taken = |w: &Path| put(&w.join("lock-timeout/p/general/compact"), "a file");
+    let steps = [own("@/lock-timeout", "@/l")];
+    let a = w.same_with("a path with the word", &files, &steps, &taken);
+    assert!(a[0].1.ends_with("REFUSED: lock-timeout\n"), "{}", a[0].1);
+}
+
+/// With no spec a stub is still a pointer's facts, as nothing of a text is read; any other text is the
+/// spec's error.
+#[test]
+fn a_stub_needs_no_spec() {
+    let w = World::new("nospec");
+    std::fs::remove_file(w.dir.join("stage/assets/handoff-spec.json")).unwrap();
+    let stub = |more: &str| {
+        let sha = "ab".repeat(32);
+        format!("{{\"v\":1,\"summary\":\"not saved\",\"sha256\":\"{sha}\",\"chars\":812{more}}}\n")
+    };
+    let files = vec![
+        file("native", stub(",\"native\":true")),
+        file("judged", stub(",\"verdict\":\"unshaped\"")),
+        file("prose", stub("")),
+        file("a", plain(N1)),
+    ];
+    let steps: Vec<Step> = ["native", "native", "judged", "prose", "a"]
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            let n = ["1a2b3c4d", "1a2b3c4d", "2a2b3c4d", "3a2b3c4d", "4a2b3c4d"][i];
+            save(
+                n,
+                &format!("@/{f}"),
+                "mod",
+                "main",
+                &["--transcript", "@/t.jsonl"],
+            )
+        })
+        .collect();
+    let a = w.same("no spec", &files, &steps);
+    assert!(saved(&a[0], "-1a2b3c").contains("summary_text: not saved"));
+    assert_eq!(a[4].0, 70);
 }
 
 #[test]
@@ -1336,6 +1498,19 @@ fn files_that_are_there_already_read_as_in_perl() {
         ) + "p\n",
         front("nonce: 1a2b3c4d\nverdict: [\"x\"]\nredacted: \"1 (x); sha256 zz\"\n") + "\n",
         front("nonce: \"1a2b3c4d\ndate\n"),
+        // a list or an object is a value: defined, and equal to nothing
+        front("nonce: 1a2b3c4d\nverdict: unshaped\nsummary_text: not saved\nsummary_sha256: []\n")
+            + "p\n",
+        front("nonce: 1a2b3c4d\nverdict: unshaped\nsummary_text: not saved\n") + "p\n",
+        front("nonce: []\nverdict: ok\n") + &t,
+        front("nonce: [\"1a2b3c4d\"]\n") + "words\n",
+        front("nonce: 1a2b3c4d\nwriter: [\"postcompact\"]\nverdict: truncated\n") + "other\n",
+        front("nonce: 1a2b3c4d\nwriter: postcompact\nverdict: {\"a\":1}\n") + "other\n",
+        front("nonce: 1a2b3c4d\nsummary_text: [\"not saved\"]\nsummary_sha256: 00\n") + "p\n",
+        front(
+            "nonce: 1a2b3c4d\nsummary_text: not saved\nsummary_sha256: 00\ntranscript_path: [\"/t\"]\n",
+        ) + "p\n",
+        front("nonce: 1a2b3c4d\n").replace(SID, "[\"x\"]") + &t,
     ];
     for b in &bodies {
         let mut files = vec![record(N1, ""), file("a", t.clone()), file("x", "words\n")];
@@ -1373,6 +1548,80 @@ fn files_that_are_there_already_read_as_in_perl() {
         ];
         w.same("a lock", &files, std::slice::from_ref(&ok));
     }
+}
+
+/// What a killed call left beside the copies: the name lock::write_excl gives a new file is no copy to
+/// either helper, so both number the next copy alike, whichever saved before. A name that starts as a
+/// copy's counts, whatever its end, as in Perl.
+#[test]
+fn a_file_left_by_a_killed_save_is_counted_as_perl_counts_it() {
+    let w = World::new("left");
+    let sha8 = &SID[..8];
+    let dir = "r/p/general/compact";
+    let name = |n: u32, end: &str| format!("2026-10-21_10-00-00_{sha8}_c{n}-{end}");
+    let t = |n: &str| file(n, plain(n));
+    let steps = [N1, N2].map(|n| save(n, &format!("@/{n}"), "mod", "main", &[]));
+    for (what, left, first) in [
+        (
+            "staged",
+            format!(".{}", name(2, "bbbbbb.md.tmp-4242-0f3a")),
+            2,
+        ),
+        ("another end", name(2, "bbbbbb.md.tmp-4242-0f3a"), 3),
+        ("a folder's file", name(2, "x"), 3),
+    ] {
+        let files = vec![
+            record(N1, ""),
+            record(N2, ""),
+            t(N1),
+            t(N2),
+            file(&format!("{dir}/{}", name(1, "aaaaaa.md")), "x"),
+            file(&format!("{dir}/{left}"), "x"),
+        ];
+        let a = w.same(what, &files, &steps);
+        for (i, a) in a.iter().enumerate() {
+            let c = format!("_{sha8}_c{}-", first + i);
+            let own = a.3.iter().filter(|f| f.0.contains(&c) && f.1 == 0o400);
+            assert_eq!(own.count(), 1, "{what}: {c}");
+        }
+    }
+}
+
+/// A FIFO with a handoff's name in a bucket is passed over, never opened.
+#[test]
+fn a_handoff_that_is_no_file_is_not_opened() {
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    let w = World::new("fifo");
+    let fifo = format!("r/p/general/2026-10-21_10-00-00_{}_topic.md", &SID[..8]);
+    let make = |w: &Path| {
+        let p = w.join(&fifo);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        assert!(Command::new("mkfifo").arg(&p).status().unwrap().success());
+    };
+    let files = vec![record(N1, ""), file("a", plain(N1))];
+    let (done, met) = (AtomicBool::new(false), AtomicBool::new(false));
+    std::thread::scope(|s| {
+        let _end = common::SetAtEnd(&done);
+        // opens only while a reader waits, and lets it go on
+        s.spawn(|| {
+            while !done.load(SeqCst) {
+                let mut o = std::fs::OpenOptions::new();
+                o.write(true).custom_flags(libc::O_NONBLOCK);
+                if o.open(w.dir.join("w").join(&fifo)).is_ok() {
+                    met.store(true, SeqCst);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        });
+        w.same_with(
+            "a FIFO",
+            &files,
+            &[save(N1, "@/a", "mod", "main", &[])],
+            &make,
+        );
+    });
+    assert!(!met.load(SeqCst), "a call opened the FIFO");
 }
 
 #[test]
@@ -1452,6 +1701,11 @@ fn a_copy_gets_its_agents_name_as_in_perl() {
             "taken",
         ),
         file(&name("abcdef"), front("actor: sub-unknown\n")),
+        file(
+            &name("abc123"),
+            front("actor: sub-unknown\n").replace(SID, "[\"x\"]"),
+        ),
+        file(&name("abc456"), front("actor: [\"sub-unknown\"]\n")),
     ];
     let make = || {
         let _ = std::fs::remove_dir_all(w.dir.join("w"));
@@ -1482,6 +1736,8 @@ fn a_copy_gets_its_agents_name_as_in_perl() {
             "ab",
         ),
         call(&name("abcdef"), "ab"),
+        call(&name("abc123"), "ab"),
+        call(&name("abc456"), "ab"),
     ];
     let pid = format!("{}:{STARTED}", std::process::id());
     let home = at("home");
