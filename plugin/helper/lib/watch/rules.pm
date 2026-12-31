@@ -1008,7 +1008,9 @@ sub _a01_held {
 
 sub _a01_resolved {
     my ($ctx, $S, $ex) = @_;
-    for my $r (grep { ($_->{rule} // '') eq 'A-01' } @{ $ex->{open} || [] }) {
+    # A list of its own: close_alert replaces `open`, which frees the items a loop over it still walks.
+    my @open = grep { ($_->{rule} // '') eq 'A-01' } @{ $ex->{open} || [] };
+    for my $r (@open) {
         next if exists $ex->{closed}{ $r->{alert_id} };
         my $nonce = ref $r->{key} eq 'HASH' ? $r->{key}{nonce} : undef;
         next unless defined $nonce && !ref $nonce && $nonce =~ /\A[0-9a-f]{8}\z/;

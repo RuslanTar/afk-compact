@@ -888,18 +888,18 @@ plugin/helper/lib/watch/rules.pm:972	_stash_waits	string	interp	-		for my $f ((d
 plugin/helper/lib/watch/rules.pm:973	_stash_waits	string	interp	-		return $f if -f "$d/$f";
 plugin/helper/lib/watch/rules.pm:989	_waits_on	code	concat	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0 if $ctx->{reconcile_busy};
 plugin/helper/lib/watch/rules.pm:992	_waits_on	code	concat	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0;
-plugin/helper/lib/watch/rules.pm:1585	task_output	string	interp	-		my $p = "$d/$id.output";
-plugin/helper/lib/watch/rules.pm:1590	task_output	string	interp	-		my $p = "$d/$id.output";
-plugin/helper/lib/watch/rules.pm:1594	task_output	string	interp	-		$to = "$d/$to" unless $to =~ m{\A/};
-plugin/helper/lib/watch/rules.pm:1601	task_output	string	interp	-		my $j = "$pd/$ctx->{sid}/subagents/workflows/$run/journal.jsonl";
-plugin/helper/lib/watch/rules.pm:1621	progress_mtime	string	interp	-		my $m = (stat "$d/$f")[9];
-plugin/helper/lib/watch/rules.pm:1636	project_dirs	code	concat	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR} : ($ENV{HOME} // '') . '/.claude';
-plugin/helper/lib/watch/rules.pm:1637	project_dirs	string	interp	-		return grep { -d "$_/$sid" } map { "$cd/projects/$_" } watch::io::list_dir("$cd/projects");
-plugin/helper/lib/watch/rules.pm:1650	task_dirs	string	interp	-		my $root = "$base/claude-$<";
-plugin/helper/lib/watch/rules.pm:1652	task_dirs	string	interp	-		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
-plugin/helper/lib/watch/rules.pm:1653	task_dirs	string	interp	-		push @d, "$root/$1/$sid/tasks";
-plugin/helper/lib/watch/rules.pm:1655	task_dirs	string	interp	-		for my $e (watch::io::list_dir($root)) { push @d, "$root/$e/$sid/tasks" if -d "$root/$e/$sid/tasks" }
-plugin/helper/lib/watch/rules.pm:1706	_dir_mb	string	interp	-		my $p = "$d/$e";
+plugin/helper/lib/watch/rules.pm:1587	task_output	string	interp	-		my $p = "$d/$id.output";
+plugin/helper/lib/watch/rules.pm:1592	task_output	string	interp	-		my $p = "$d/$id.output";
+plugin/helper/lib/watch/rules.pm:1596	task_output	string	interp	-		$to = "$d/$to" unless $to =~ m{\A/};
+plugin/helper/lib/watch/rules.pm:1603	task_output	string	interp	-		my $j = "$pd/$ctx->{sid}/subagents/workflows/$run/journal.jsonl";
+plugin/helper/lib/watch/rules.pm:1623	progress_mtime	string	interp	-		my $m = (stat "$d/$f")[9];
+plugin/helper/lib/watch/rules.pm:1638	project_dirs	code	concat	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR} : ($ENV{HOME} // '') . '/.claude';
+plugin/helper/lib/watch/rules.pm:1639	project_dirs	string	interp	-		return grep { -d "$_/$sid" } map { "$cd/projects/$_" } watch::io::list_dir("$cd/projects");
+plugin/helper/lib/watch/rules.pm:1652	task_dirs	string	interp	-		my $root = "$base/claude-$<";
+plugin/helper/lib/watch/rules.pm:1654	task_dirs	string	interp	-		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
+plugin/helper/lib/watch/rules.pm:1655	task_dirs	string	interp	-		push @d, "$root/$1/$sid/tasks";
+plugin/helper/lib/watch/rules.pm:1657	task_dirs	string	interp	-		for my $e (watch::io::list_dir($root)) { push @d, "$root/$e/$sid/tasks" if -d "$root/$e/$sid/tasks" }
+plugin/helper/lib/watch/rules.pm:1708	_dir_mb	string	interp	-		my $p = "$d/$e";
 plugin/helper/lib/watch/status.pm:77	verdict	code	concat	-		@rolls = _with_copies($ctx->{watch}, $ctx->{sid}, _rollup_rows(watch::ctx::sid_dir($ctx) . '/compactions.jsonl'));
 plugin/helper/lib/watch/status.pm:85	verdict	string	interp	-		my $mt = (stat "$w/$f")[9];
 plugin/helper/lib/watch/status.pm:87	verdict	string	interp	-		my ($al, $closed) = watch::alerts::read_log("$w/$f");

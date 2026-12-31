@@ -1796,23 +1796,23 @@ plugin/helper/lib/watch/rules.pm:850	S1	evaluate	code	named	-	BMETA_MAX	-	-	-		i
 plugin/helper/lib/watch/rules.pm:853	S1	evaluate	code	named	-	BMETA_MAX	-	-	-		delete @{$bm}{ @k[0 .. $#k - $BMETA_MAX] };
 plugin/helper/lib/watch/rules.pm:855	S1	evaluate	code	named	-	A23_HELD_MAX	-	-	-		@$held = @$held[-$A23_HELD_MAX .. -1] if @$held > $A23_HELD_MAX;
 plugin/helper/lib/watch/rules.pm:857	S1	evaluate	code	named	-	A23_HELD_MAX	-	-	-		@$a01_held = @$a01_held[-$A23_HELD_MAX .. -1] if @$a01_held > $A23_HELD_MAX;
-plugin/helper/lib/watch/rules.pm:1161	S1	_event_rules	code	named	-	max_cont,max_auto_continues_per_hour	-	-	-		my $max_cont = $ctx->{settings}{max_auto_continues_per_hour};
-plugin/helper/lib/watch/rules.pm:1208	S1	_event_rules	code	named	-	max_cont	-	-	-		if ($max_cont == 0 && !rows_of($S, 'continue')) {
-plugin/helper/lib/watch/rules.pm:1210	S1	_event_rules	code	named	-	cap =>	-	-	-		evidence => { cap => 0, line => $e->{line} });
-plugin/helper/lib/watch/rules.pm:1235	S1	_event_rules	code	named	-	max_cont	-	-	-		if (defined $n && !ref $n && $n =~ /\A[0-9]+\z/ && $n > $max_cont) {
-plugin/helper/lib/watch/rules.pm:1237	S1	_event_rules	code	named	-	cap =>,max_cont	-	-	-		evidence => { continues_last_hour => 0 + $n, cap => $max_cont });
-plugin/helper/lib/watch/rules.pm:1491	S4	_session_rules	code	compare	-	-	$quota > 10000	10000	-		$quota = 10000 if $quota > 10000;
-plugin/helper/lib/watch/rules.pm:1496	S1	_session_rules	code	named	-	WATCH_MB_CAP	-	-	-		evidence => { watch_dir => \1, ($w->{over} ? (mb_at_least => int $w->{mb}, entries_over => $WATCH_MB_CAP)
-plugin/helper/lib/watch/rules.pm:1534	S1	_session_rules	code	named	-	TASK_OUT_MAX	-	-	-		delete @{$tout}{ @gone[0 .. $#gone - $TASK_OUT_MAX] } if @gone > $TASK_OUT_MAX;
-plugin/helper/lib/watch/rules.pm:1548	S1	_session_rules	code	measure	length	-	-	-	-		unless (defined $out && !ref $out && length $out) {
-plugin/helper/lib/watch/rules.pm:1577	S1	-	code	named	-	TASK_OUT_MAX	-	200	-		$TASK_OUT_MAX = 200;
-plugin/helper/lib/watch/rules.pm:1593	S1	task_output	code	measure	length	-	-	-	-		next unless defined $to && length $to;
-plugin/helper/lib/watch/rules.pm:1636	S1	project_dirs	code	measure	length	-	-	-	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR} : ($ENV{HOME} // '') . '/.claude';
-plugin/helper/lib/watch/rules.pm:1648	S1	task_dirs	code	measure	length	-	-	-	-		$base = '/tmp' unless defined $base && length $base;
-plugin/helper/lib/watch/rules.pm:1670	S1	-	code	named	-	WATCH_MB_CAP	-	20000	-		$WATCH_MB_CAP = 20000;
-plugin/helper/lib/watch/rules.pm:1686	S1	_watch_mb	code	named	-	WATCH_MB_CAP	-	-	-		my $w = _dir_mb($ctx->{watch}, $WATCH_MB_CAP, $dl);
-plugin/helper/lib/watch/rules.pm:1704	S2	_dir_mb	code	size	-	-	1 << 20	-	-		return { mb => $bytes / (1 << 20), over => 1 } if ++$n > $cap;
-plugin/helper/lib/watch/rules.pm:1714	S2	_dir_mb	code	size	-	-	1 << 20	-	-		return { mb => $bytes / (1 << 20), over => 0 };
+plugin/helper/lib/watch/rules.pm:1163	S1	_event_rules	code	named	-	max_cont,max_auto_continues_per_hour	-	-	-		my $max_cont = $ctx->{settings}{max_auto_continues_per_hour};
+plugin/helper/lib/watch/rules.pm:1210	S1	_event_rules	code	named	-	max_cont	-	-	-		if ($max_cont == 0 && !rows_of($S, 'continue')) {
+plugin/helper/lib/watch/rules.pm:1212	S1	_event_rules	code	named	-	cap =>	-	-	-		evidence => { cap => 0, line => $e->{line} });
+plugin/helper/lib/watch/rules.pm:1237	S1	_event_rules	code	named	-	max_cont	-	-	-		if (defined $n && !ref $n && $n =~ /\A[0-9]+\z/ && $n > $max_cont) {
+plugin/helper/lib/watch/rules.pm:1239	S1	_event_rules	code	named	-	cap =>,max_cont	-	-	-		evidence => { continues_last_hour => 0 + $n, cap => $max_cont });
+plugin/helper/lib/watch/rules.pm:1493	S4	_session_rules	code	compare	-	-	$quota > 10000	10000	-		$quota = 10000 if $quota > 10000;
+plugin/helper/lib/watch/rules.pm:1498	S1	_session_rules	code	named	-	WATCH_MB_CAP	-	-	-		evidence => { watch_dir => \1, ($w->{over} ? (mb_at_least => int $w->{mb}, entries_over => $WATCH_MB_CAP)
+plugin/helper/lib/watch/rules.pm:1536	S1	_session_rules	code	named	-	TASK_OUT_MAX	-	-	-		delete @{$tout}{ @gone[0 .. $#gone - $TASK_OUT_MAX] } if @gone > $TASK_OUT_MAX;
+plugin/helper/lib/watch/rules.pm:1550	S1	_session_rules	code	measure	length	-	-	-	-		unless (defined $out && !ref $out && length $out) {
+plugin/helper/lib/watch/rules.pm:1579	S1	-	code	named	-	TASK_OUT_MAX	-	200	-		$TASK_OUT_MAX = 200;
+plugin/helper/lib/watch/rules.pm:1595	S1	task_output	code	measure	length	-	-	-	-		next unless defined $to && length $to;
+plugin/helper/lib/watch/rules.pm:1638	S1	project_dirs	code	measure	length	-	-	-	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR} : ($ENV{HOME} // '') . '/.claude';
+plugin/helper/lib/watch/rules.pm:1650	S1	task_dirs	code	measure	length	-	-	-	-		$base = '/tmp' unless defined $base && length $base;
+plugin/helper/lib/watch/rules.pm:1672	S1	-	code	named	-	WATCH_MB_CAP	-	20000	-		$WATCH_MB_CAP = 20000;
+plugin/helper/lib/watch/rules.pm:1688	S1	_watch_mb	code	named	-	WATCH_MB_CAP	-	-	-		my $w = _dir_mb($ctx->{watch}, $WATCH_MB_CAP, $dl);
+plugin/helper/lib/watch/rules.pm:1706	S2	_dir_mb	code	size	-	-	1 << 20	-	-		return { mb => $bytes / (1 << 20), over => 1 } if ++$n > $cap;
+plugin/helper/lib/watch/rules.pm:1716	S2	_dir_mb	code	size	-	-	1 << 20	-	-		return { mb => $bytes / (1 << 20), over => 0 };
 plugin/helper/lib/watch/shape.pm:24	S1	chars	code	measure	length	-	-	-	-		return length $c;
 plugin/helper/lib/watch/shape.pm:32	S1	_slug	code	measure	length	-	-	-	-		my @w = grep { length } split /_/, $s;
 plugin/helper/lib/watch/shape.pm:48	S1	split_sections	code	measure	length,index	-	-	-	-		if (length $h && index($line, $h) == 0) { $hit = $i; last }

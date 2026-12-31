@@ -3528,39 +3528,39 @@ plugin/helper/lib/watch/rules.pm:814	evaluate	1	match	-	-	-	-	-	-	-	linear	-	/\A
 plugin/helper/lib/watch/rules.pm:956	_a01	1	match	-	-	-	-	-	-	-	linear	-	/\Afailed/		evidence => { copy => ($copy =~ /\Afailed/ ? 'failed' : $copy), line => $a->{line} });
 plugin/helper/lib/watch/rules.pm:969	_stash_waits	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9a-f]{6})[0-9a-f]{2}\z/		my $n6 = (defined $nonce && !ref $nonce && $nonce =~ /\A([0-9a-f]{6})[0-9a-f]{2}\z/) ? $1 : undef;
 plugin/helper/lib/watch/rules.pm:988	_waits_on	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z._-]+\z/		return 0 unless defined $f && !ref $f && $f =~ /\A[0-9A-Za-z._-]+\z/;
-plugin/helper/lib/watch/rules.pm:1014	_a01_resolved	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{8}\z/		next unless defined $nonce && !ref $nonce && $nonce =~ /\A[0-9a-f]{8}\z/;
-plugin/helper/lib/watch/rules.pm:1015	_a01_resolved	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:saved|exists|late)\z/		next unless copy_of($S, $nonce, undef) =~ /\A(?:saved|exists|late)\z/;
-plugin/helper/lib/watch/rules.pm:1107	idle_compaction	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:notice|return)\z/		return 1 if ref $c->{B} eq 'HASH' && defined $c->{B}{idle_notice} && !ref $c->{B}{idle_notice} && $c->{B}{idle_notice} =~ /\A(?:notice|return)\z/;
-plugin/helper/lib/watch/rules.pm:1115	idle_compaction	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		next unless ($D->{channel} // '') =~ /\Amod-/ && !defined $D->{agent_id} && ($D->{trigger} // '') ne 'precompute';
-plugin/helper/lib/watch/rules.pm:1182	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:compact|thrash|prompt-too-long)\z/		} elsif ($k eq 'api_error' && $e->{class} =~ /\A(?:compact|thrash|prompt-too-long)\z/) {
-plugin/helper/lib/watch/rules.pm:1191	_event_rules	1	match	i	-	-	-	-	/i	-	linear	-	/workflow/i		next unless $type =~ /workflow/i;
-plugin/helper/lib/watch/rules.pm:1192	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Aok/		my $healed = grep { ($_->{item} // '') eq $e->{stop_id} && ($_->{result} // '') =~ /\Aok/ } rows_of($S, 'heal');
-plugin/helper/lib/watch/rules.pm:1235	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		if (defined $n && !ref $n && $n =~ /\A[0-9]+\z/ && $n > $max_cont) {
-plugin/helper/lib/watch/rules.pm:1276	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:text|tool)\z/		my $c = defined $r->{carrier} && !ref $r->{carrier} && $r->{carrier} =~ /\A(?:text|tool)\z/ ? $r->{carrier} : 'other';
-plugin/helper/lib/watch/rules.pm:1289	a27_quiet	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:notice|return)\z/		return 1 if defined $e->{b_idle_notice} && !ref $e->{b_idle_notice} && $e->{b_idle_notice} =~ /\A(?:notice|return)\z/;
-plugin/helper/lib/watch/rules.pm:1310	continue_after	1	match	-	-	-	-	-	-	-	linear	-	/\Aop /		for my $k (keys %$took) { delete $took->{$k} if ($took->{$k}{t} // 0) < $t - ($k =~ /\Aop / ? 86400 : 3600) }
-plugin/helper/lib/watch/rules.pm:1329	_num	1	match	-	-	-	-	-	-	-	linear	-	/\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/		sub _num { my ($v) = @_; return (defined $v && !ref $v && $v =~ /\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/) ? 0 + $v : undef }
-plugin/helper/lib/watch/rules.pm:1349	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:no-command|input-ended)\z/		$compacted{ $r->{nonce} } = 1 if defined $r->{nonce} && !ref $r->{nonce} && ($r->{error_class} // '') =~ /\A(?:no-command|input-ended)\z/;
-plugin/helper/lib/watch/rules.pm:1354	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Ac-(.+)\z/		$compacted{$1} = 1 if ($r->{result} // '') eq 'submitted' && defined $r->{op} && !ref $r->{op} && $r->{op} =~ /\Ac-(.+)\z/;
-plugin/helper/lib/watch/rules.pm:1370	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		next unless ($d->{channel} // '') =~ /\Amod-/ && !$excluded->($d);
-plugin/helper/lib/watch/rules.pm:1397	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		my $n = $q->{ci_nonce} // ($rec && ($rec->{channel} // '') =~ /\Amod-/ ? $q->{rec_nonce} : undef);
-plugin/helper/lib/watch/rules.pm:1435	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Ahalt:/		next unless ($r->{result} // '') =~ /\Ahalt:/;
-plugin/helper/lib/watch/rules.pm:1439	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Awrote/		my $wrote = grep { ($_->{result} // '') =~ /\Awrote/ && defined _t($_) && _t($_) >= $from }
-plugin/helper/lib/watch/rules.pm:1442	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Awrote/		$wrote ||= ($ht && grep { ($_->{result} // q()) =~ /\Awrote/ && ($_->{ht} // q()) eq $ht->{ht} } rows_of($S, q(handoff_publish))) ? 1 : 0;
-plugin/helper/lib/watch/rules.pm:1455	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:idle|precompact)\z/		&& ($_->{why} // '') ne 'again' && ($_->{reason} // '') !~ /\A(?:idle|precompact)\z/ }
-plugin/helper/lib/watch/rules.pm:1465	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		next unless defined $r->{calls} && !ref $r->{calls} && $r->{calls} =~ /\A[0-9]+\z/ && $r->{calls} > 20;
-plugin/helper/lib/watch/rules.pm:1507	_session_rules	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d{4}-\d\d-\d\d)/		next unless defined $r->{ts} && $r->{ts} =~ /\A(\d{4}-\d\d-\d\d)/;
-plugin/helper/lib/watch/rules.pm:1544	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:running|pending)\z/		next unless defined $t->{id} && ($t->{status} // 'running') =~ /\A(?:running|pending)\z/;
-plugin/helper/lib/watch/rules.pm:1581	task_output	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		return undef unless defined $id && !ref $id && $id =~ /\A[0-9A-Za-z_-]{1,64}\z/;
-plugin/helper/lib/watch/rules.pm:1594	task_output	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		$to = "$d/$to" unless $to =~ m{\A/};
-plugin/helper/lib/watch/rules.pm:1599	task_output	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		return undef unless defined $run && !ref $run && $run =~ /\A[0-9A-Za-z_-]{1,64}\z/;
-plugin/helper/lib/watch/rules.pm:1617	progress_mtime	1	match	-	-	-	-	-	-	-	linear	-	m{\A(.+/subagents/workflows/[0-9A-Za-z_-]{1,64})/journal\.jsonl\z}		if ($p =~ m{\A(.+/subagents/workflows/[0-9A-Za-z_-]{1,64})/journal\.jsonl\z}) {
-plugin/helper/lib/watch/rules.pm:1620	progress_mtime	1	match	-	-	-	-	-	-	-	linear	-	/\Aagent-[0-9A-Za-z_-]{1,64}\.jsonl\z/		next unless $f =~ /\Aagent-[0-9A-Za-z_-]{1,64}\.jsonl\z/;
-plugin/helper/lib/watch/rules.pm:1633	project_dirs	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		return () unless $sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/;
-plugin/helper/lib/watch/rules.pm:1635	project_dirs	1	match	-	-	-	-	-	-	-	linear	\Q$sid	m{\A(.+)/\Q$sid\E\.jsonl\z}		return ($1) if defined $tp && !ref $tp && $tp =~ m{\A(.+)/\Q$sid\E\.jsonl\z};
-plugin/helper/lib/watch/rules.pm:1645	task_dirs	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		if ($sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/) {
-plugin/helper/lib/watch/rules.pm:1649	task_dirs	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$base =~ s{/+\z}{};
-plugin/helper/lib/watch/rules.pm:1652	task_dirs	1	match	-	-	-	-	-	-	-	linear	\Q$sid	m{([^/]+)/\Q$sid\E\.jsonl\z}		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
+plugin/helper/lib/watch/rules.pm:1016	_a01_resolved	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{8}\z/		next unless defined $nonce && !ref $nonce && $nonce =~ /\A[0-9a-f]{8}\z/;
+plugin/helper/lib/watch/rules.pm:1017	_a01_resolved	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:saved|exists|late)\z/		next unless copy_of($S, $nonce, undef) =~ /\A(?:saved|exists|late)\z/;
+plugin/helper/lib/watch/rules.pm:1109	idle_compaction	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:notice|return)\z/		return 1 if ref $c->{B} eq 'HASH' && defined $c->{B}{idle_notice} && !ref $c->{B}{idle_notice} && $c->{B}{idle_notice} =~ /\A(?:notice|return)\z/;
+plugin/helper/lib/watch/rules.pm:1117	idle_compaction	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		next unless ($D->{channel} // '') =~ /\Amod-/ && !defined $D->{agent_id} && ($D->{trigger} // '') ne 'precompute';
+plugin/helper/lib/watch/rules.pm:1184	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:compact|thrash|prompt-too-long)\z/		} elsif ($k eq 'api_error' && $e->{class} =~ /\A(?:compact|thrash|prompt-too-long)\z/) {
+plugin/helper/lib/watch/rules.pm:1193	_event_rules	1	match	i	-	-	-	-	/i	-	linear	-	/workflow/i		next unless $type =~ /workflow/i;
+plugin/helper/lib/watch/rules.pm:1194	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Aok/		my $healed = grep { ($_->{item} // '') eq $e->{stop_id} && ($_->{result} // '') =~ /\Aok/ } rows_of($S, 'heal');
+plugin/helper/lib/watch/rules.pm:1237	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		if (defined $n && !ref $n && $n =~ /\A[0-9]+\z/ && $n > $max_cont) {
+plugin/helper/lib/watch/rules.pm:1278	_event_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:text|tool)\z/		my $c = defined $r->{carrier} && !ref $r->{carrier} && $r->{carrier} =~ /\A(?:text|tool)\z/ ? $r->{carrier} : 'other';
+plugin/helper/lib/watch/rules.pm:1291	a27_quiet	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:notice|return)\z/		return 1 if defined $e->{b_idle_notice} && !ref $e->{b_idle_notice} && $e->{b_idle_notice} =~ /\A(?:notice|return)\z/;
+plugin/helper/lib/watch/rules.pm:1312	continue_after	1	match	-	-	-	-	-	-	-	linear	-	/\Aop /		for my $k (keys %$took) { delete $took->{$k} if ($took->{$k}{t} // 0) < $t - ($k =~ /\Aop / ? 86400 : 3600) }
+plugin/helper/lib/watch/rules.pm:1331	_num	1	match	-	-	-	-	-	-	-	linear	-	/\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/		sub _num { my ($v) = @_; return (defined $v && !ref $v && $v =~ /\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/) ? 0 + $v : undef }
+plugin/helper/lib/watch/rules.pm:1351	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:no-command|input-ended)\z/		$compacted{ $r->{nonce} } = 1 if defined $r->{nonce} && !ref $r->{nonce} && ($r->{error_class} // '') =~ /\A(?:no-command|input-ended)\z/;
+plugin/helper/lib/watch/rules.pm:1356	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Ac-(.+)\z/		$compacted{$1} = 1 if ($r->{result} // '') eq 'submitted' && defined $r->{op} && !ref $r->{op} && $r->{op} =~ /\Ac-(.+)\z/;
+plugin/helper/lib/watch/rules.pm:1372	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		next unless ($d->{channel} // '') =~ /\Amod-/ && !$excluded->($d);
+plugin/helper/lib/watch/rules.pm:1399	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Amod-/		my $n = $q->{ci_nonce} // ($rec && ($rec->{channel} // '') =~ /\Amod-/ ? $q->{rec_nonce} : undef);
+plugin/helper/lib/watch/rules.pm:1437	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Ahalt:/		next unless ($r->{result} // '') =~ /\Ahalt:/;
+plugin/helper/lib/watch/rules.pm:1441	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Awrote/		my $wrote = grep { ($_->{result} // '') =~ /\Awrote/ && defined _t($_) && _t($_) >= $from }
+plugin/helper/lib/watch/rules.pm:1444	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\Awrote/		$wrote ||= ($ht && grep { ($_->{result} // q()) =~ /\Awrote/ && ($_->{ht} // q()) eq $ht->{ht} } rows_of($S, q(handoff_publish))) ? 1 : 0;
+plugin/helper/lib/watch/rules.pm:1457	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:idle|precompact)\z/		&& ($_->{why} // '') ne 'again' && ($_->{reason} // '') !~ /\A(?:idle|precompact)\z/ }
+plugin/helper/lib/watch/rules.pm:1467	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		next unless defined $r->{calls} && !ref $r->{calls} && $r->{calls} =~ /\A[0-9]+\z/ && $r->{calls} > 20;
+plugin/helper/lib/watch/rules.pm:1509	_session_rules	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d{4}-\d\d-\d\d)/		next unless defined $r->{ts} && $r->{ts} =~ /\A(\d{4}-\d\d-\d\d)/;
+plugin/helper/lib/watch/rules.pm:1546	_session_rules	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:running|pending)\z/		next unless defined $t->{id} && ($t->{status} // 'running') =~ /\A(?:running|pending)\z/;
+plugin/helper/lib/watch/rules.pm:1583	task_output	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		return undef unless defined $id && !ref $id && $id =~ /\A[0-9A-Za-z_-]{1,64}\z/;
+plugin/helper/lib/watch/rules.pm:1596	task_output	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		$to = "$d/$to" unless $to =~ m{\A/};
+plugin/helper/lib/watch/rules.pm:1601	task_output	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z_-]{1,64}\z/		return undef unless defined $run && !ref $run && $run =~ /\A[0-9A-Za-z_-]{1,64}\z/;
+plugin/helper/lib/watch/rules.pm:1619	progress_mtime	1	match	-	-	-	-	-	-	-	linear	-	m{\A(.+/subagents/workflows/[0-9A-Za-z_-]{1,64})/journal\.jsonl\z}		if ($p =~ m{\A(.+/subagents/workflows/[0-9A-Za-z_-]{1,64})/journal\.jsonl\z}) {
+plugin/helper/lib/watch/rules.pm:1622	progress_mtime	1	match	-	-	-	-	-	-	-	linear	-	/\Aagent-[0-9A-Za-z_-]{1,64}\.jsonl\z/		next unless $f =~ /\Aagent-[0-9A-Za-z_-]{1,64}\.jsonl\z/;
+plugin/helper/lib/watch/rules.pm:1635	project_dirs	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		return () unless $sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/;
+plugin/helper/lib/watch/rules.pm:1637	project_dirs	1	match	-	-	-	-	-	-	-	linear	\Q$sid	m{\A(.+)/\Q$sid\E\.jsonl\z}		return ($1) if defined $tp && !ref $tp && $tp =~ m{\A(.+)/\Q$sid\E\.jsonl\z};
+plugin/helper/lib/watch/rules.pm:1647	task_dirs	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		if ($sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/) {
+plugin/helper/lib/watch/rules.pm:1651	task_dirs	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$base =~ s{/+\z}{};
+plugin/helper/lib/watch/rules.pm:1654	task_dirs	1	match	-	-	-	-	-	-	-	linear	\Q$sid	m{([^/]+)/\Q$sid\E\.jsonl\z}		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
 plugin/helper/lib/watch/shape.pm:29	_slug	1	subst	-	-	\s	-	-	-	-	linear	-	s/^#+\s*//		(my $s = lc $h) =~ s/^#+\s*//;
 plugin/helper/lib/watch/shape.pm:30	_slug	1	subst	g	-	-	-	-	-	-	linear	-	s/[^a-z0-9]+/_/g		$s =~ s/[^a-z0-9]+/_/g;
 plugin/helper/lib/watch/shape.pm:31	_slug	1	subst	g	$	-	-	-	-	-	linear	-	s/^_+|_+$//g		$s =~ s/^_+|_+$//g;
