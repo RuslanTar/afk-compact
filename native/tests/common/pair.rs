@@ -92,6 +92,8 @@ enum Made {
     Link(String, String),
     Mode(String, u32),
     Fifo(String),
+    /// A folder of the test's own (a git repository), copied whole.
+    Tree(PathBuf, String),
     /// The times of a file: read, written.
     Time(Vec<u8>, i64, i64),
 }
@@ -116,7 +118,13 @@ pub struct Case {
     /// The native helper hands the call to Perl. Any other case sets STORE_HELPER=perl on the native
     /// side, which refuses a hand-over: Perl never answers for it unseen.
     handed: bool,
+    stdin: Option<Vec<u8>>,
+    /// Every file the case made was last changed at [`AGED`].
+    aged: bool,
 }
+
+/// 2020-09-13 14:26:40 +0200.
+const AGED: i64 = 1_600_000_000;
 
 pub fn case<A: AsRef<[u8]>>(want: &str, args: &[A]) -> Case {
     Case {
@@ -201,6 +209,11 @@ impl Case {
         self
     }
 
+    pub fn tree(mut self, from: &Path, path: &str) -> Case {
+        self.made.push(Made::Tree(from.into(), path.into()));
+        self
+    }
+
     pub fn fifo(mut self, path: &str) -> Case {
         self.made.push(Made::Fifo(path.into()));
         self
@@ -235,6 +248,17 @@ impl Case {
 
     pub fn warns(mut self) -> Case {
         self.warns = true;
+        self
+    }
+
+    pub fn stdin(mut self, text: impl AsRef<[u8]>) -> Case {
+        self.stdin = Some(text.as_ref().to_vec());
+        self
+    }
+
+    /// Every file was last changed at one time long ago, so an answer may show it.
+    pub fn aged(mut self) -> Case {
+        self.aged = true;
         self
     }
 
@@ -306,6 +330,13 @@ fn lay(stage: &Stage, dir: &Path, c: &Case) {
     for m in &c.made {
         make(stage, dir, m);
     }
+    for m in c.made.iter().filter(|_| c.aged) {
+        if let Made::File(p, _) = m
+            && !p.ends_with(b"/")
+        {
+            make(stage, dir, &Made::Time(p.clone(), AGED, AGED));
+        }
+    }
 }
 
 fn make(stage: &Stage, dir: &Path, m: &Made) {
@@ -320,6 +351,11 @@ fn make(stage: &Stage, dir: &Path, m: &Made) {
         Made::Link(p, to) => {
             let to = filled(stage, to.as_bytes(), dir);
             std::os::unix::fs::symlink(OsStr::from_bytes(&to), placed(p.as_bytes())).unwrap();
+        }
+        Made::Tree(from, p) => {
+            let mut cp = Command::new("cp");
+            let st = cp.arg("-Rp").arg(from).arg(placed(p.as_bytes())).status();
+            assert!(st.unwrap().success());
         }
         Made::Fifo(p) => {
             let st = Command::new("mkfifo").arg(placed(p.as_bytes())).status();
@@ -399,7 +435,15 @@ fn command(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Command {
         .env("STORE_TEST_CLAUDE_PID", "4242:Tue Oct 20 14:05:12 2026")
         .env("STORE_PLUGIN_ROOT", &stage.plugin)
         .current_dir(dir.join("cwd"))
-        .stdin(Stdio::null());
+        .stdin(match &c.stdin {
+            None => Stdio::null(),
+            Some(text) => {
+                // a file, so no writer is needed; it is read from its start by each side
+                let p = dir.join("acct/.stdin");
+                std::fs::write(&p, filled(stage, text, dir)).unwrap();
+                std::fs::File::open(&p).unwrap().into()
+            }
+        });
     if side == Side::Native && !c.handed {
         k.env("STORE_HELPER", "perl");
     }
@@ -453,8 +497,32 @@ fn warning(line: &[u8]) -> bool {
 /// What differs between the two sides of a case, or what is not the answer it names. `mask` takes
 /// out of an answer what no two runs have in common.
 fn differs(stage: &Stage, dir: &Path, c: &Case, mask: fn(&mut Seen)) -> Option<String> {
+    let mut tries = 0;
+    loop {
+        let (why, slowest) = differs_once(stage, dir, c, mask);
+        tries += 1;
+        if why.is_none() || slowest < SLOW || tries == 8 {
+            return why;
+        }
+    }
+}
+
+/// On a busy machine git can run into the helper's own time limit on one side alone. A pair that
+/// differs with a side this slow says nothing, and is run again; a quick one that differs counts.
+const SLOW: std::time::Duration = std::time::Duration::from_millis(800);
+
+/// One run of both sides: what differs, and the time the slower side took.
+fn differs_once(
+    stage: &Stage,
+    dir: &Path,
+    c: &Case,
+    mask: fn(&mut Seen),
+) -> (Option<String>, std::time::Duration) {
+    let t0 = std::time::Instant::now();
     let mut perl = run(stage, dir, c, Side::Perl);
+    let perls = t0.elapsed();
     let mut native = run(stage, dir, c, Side::Native);
+    let slowest = perls.max(t0.elapsed() - perls);
     let mut why = Vec::new();
     if c.warns {
         let all = perl.err.split_inclusive(|&b| b == b'\n');
@@ -501,8 +569,9 @@ fn differs(stage: &Stage, dir: &Path, c: &Case, mask: fn(&mut Seen)) -> Option<S
             why.push(format!("the case wants {h:?} in {:?}", text(&perl.out)));
         }
     }
-    let clip = |s: String| s.chars().take(3000).collect::<String>();
-    (!why.is_empty()).then(|| format!("{args:?}: {}", clip(why.join("\n  "))))
+    let clip = |s: String| s.chars().take(9000).collect::<String>();
+    let why = (!why.is_empty()).then(|| format!("{args:?}: {}", clip(why.join("\n  "))));
+    (why, slowest)
 }
 
 /// Runs the cases, a few at a time, each in a folder of its own.

@@ -120,6 +120,7 @@ pub const PORTED: &[&str] = &[
     "watch_step",
     "reconcile_run",
     "reconcile_call",
+    "handoff_facts",
     "detect_tsv",
     "copy_text",
 ];

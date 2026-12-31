@@ -52,16 +52,27 @@ pub struct NeedsPerl(pub Vec<String>);
 fn spec_patterns(sub: &str) -> &'static [&'static str] {
     match sub {
         "handoff-state" => &["sentinel_re"],
-        "log" | "queue-add" | "sweep" | "checkpoint" => &["secret_rules"],
+        "log" | "queue-add" | "sweep" | "checkpoint" | "evidence" | "stash" => &["secret_rules"],
+        "locate" | "pin" => LOCATE,
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
         // the hook events (hook/mod.rs)
         "hook.PreCompact" => PRECOMPACT,
         "hook.PostCompact" | "hook.Stop" | "hook.SessionEnd" | "hook.SessionStart" => RECONCILE,
+        "heal-check" | "inventory" => HEAL,
         _ => &[],
     }
 }
+
+/// What a document's integrity is read with (detect.pm summary).
+const LOCATE: &[&str] = &[
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "acuity_re",
+    "copy_trailers",
+];
 
 /// What a saved copy is read with (detect.pm, copies.pm ledger_opts).
 const SAVE_COPY: &[&str] = &[
@@ -96,6 +107,9 @@ const MEASURE: &[&str] = &[
     "protected_branch_re",
     "outward_classes",
 ];
+
+/// What a lost job is judged by (skills/jobs.pm).
+const HEAL: &[&str] = &["secret_rules", "outward_classes", "wait.exit_markers"];
 
 /// Whether canary-baseline.json's `copy_trailers`, which is read beside the spec's, holds a pattern
 /// that is Perl's.

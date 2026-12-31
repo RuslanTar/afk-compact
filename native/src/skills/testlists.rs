@@ -5,7 +5,9 @@ use super::sctx::Sctx;
 use super::store::{self, MANIFEST_COLS};
 use super::store_lists::{self as lists, Listed};
 use super::sutil::{glue, json_decode, str_at};
-use super::{core_calls, live, pins, stage, stamps, workfacts};
+use super::{core_calls, gitfacts, live, pins, stage, stamps, workfacts};
+use crate::corelib::evidence::Caps;
+use crate::corelib::queue::Lane;
 use crate::corelib::testcall::{Args, list, string};
 use crate::corelib::util;
 use crate::jsonc::{self, PStr, Val};
@@ -118,6 +120,15 @@ pub fn call(x: &Args) -> Result<Option<Result<Tv, Died>>, String> {
                 }),
             ]),
         },
+        "check_ignore" => {
+            match gitfacts::check_ignore(x.opt(0).map(util::text).as_ref(), &at(1)?) {
+                None => Tv::Null,
+                Some(on) => n(u8::from(on)),
+            }
+        }
+        "gsd_line" => o(core_calls::gsd_state(&at(0)?).as_ref()),
+        "wait" => return Ok(Some(played(x))),
+        "wrap" => return Ok(Some(wrapped(x))),
         "exports" | "stage" | "store" | "pin" | "peers" => {
             return Ok(Some(with_ctx(x)));
         }
@@ -246,4 +257,225 @@ fn with_ctx(x: &Args) -> Result<Tv, Died> {
             ])
         }
     })
+}
+
+fn hits(l: &[super::core::Hit]) -> Tv {
+    list(l, |h| Tv::Arr(vec![t(&h.rule), a(&h.class)]))
+}
+
+/// The wrappers of core.pm that need a context: the store root, the wrapper, its arguments, `--`,
+/// settings flags.
+fn wrapped(x: &Args) -> Result<Tv, Died> {
+    let n_args = x.list.len();
+    let all: Vec<Option<PStr>> = (0..n_args).map(|i| x.opt(i).map(util::text)).collect();
+    let cut = all
+        .iter()
+        .position(|p| p.as_ref().is_some_and(|p| p.b == b"--"));
+    let (own, flags) = all.split_at(cut.unwrap_or(n_args));
+    let arg = |i: usize| own.get(i + 2).cloned().flatten();
+    let at = |i: usize| arg(i).unwrap_or_else(|| PStr::ascii(""));
+    let mut f = vec![("handoff_root", own[0].as_ref())];
+    for p in flags.get(1..).unwrap_or_default().chunks(2) {
+        let known = ["ticket_pattern", "log_dir", "queue_cmd", "driver_skills"];
+        let k = p[0]
+            .as_ref()
+            .and_then(|k| known.iter().find(|n| util::is(k, n)));
+        f.push((*k.expect("a flag of the list"), p[1].as_ref()));
+    }
+    let mut c = Sctx::new("inventory", &f).map_err(died)?;
+    let sid = at(0);
+    let name = own[1]
+        .as_ref()
+        .map(|p| String::from_utf8_lossy(&p.b).into_owned());
+    Ok(match name.as_deref().unwrap_or("") {
+        "gate" => {
+            let g = core_calls::classify_file_hits(&mut c.rc, &at(0)).map_err(died)?;
+            let raw = g.raw.map(|r| PStr::bytes(&r));
+            Tv::Arr(vec![a(g.verdict), hits(&g.hits), o(raw.as_ref())])
+        }
+        "denied" => n(u8::from(
+            core_calls::denied_path(&mut c.rc, &at(0)).map_err(died)?,
+        )),
+        "redact" => {
+            let (s, l) = core_calls::secrets_redact(&mut c.rc, &at(0)).map_err(died)?;
+            Tv::Arr(vec![t(&s), hits(&l)])
+        }
+        "evidence" => {
+            let mut used = 5;
+            let caps = Caps {
+                file_max: 200,
+                total_max: Some(260.0),
+                ..Caps::default()
+            };
+            let mut l = Vec::new();
+            for i in 1.. {
+                let Some(src) = arg(i) else { break };
+                let index = glue(&[&at(0), &".tsv"]);
+                let r = &mut c.rc;
+                let e = core_calls::evidence_copy(r, &src, &at(0), &mut used, caps, Some(&index));
+                let e = e.map_err(died)?;
+                l.push(Tv::Arr(vec![
+                    a(e.status.label()),
+                    t(&e.origin),
+                    o(e.copy.as_ref()),
+                    n(e.bytes),
+                    a(&e.sha256),
+                    e.mtime.as_ref().map_or(Tv::Null, |m| a(m)),
+                    a(e.scan),
+                    texts(&e.rules),
+                    n(used),
+                ]));
+            }
+            Tv::Arr(l)
+        }
+        "ended" => n(u8::from(core_calls::session_ended(&c.rc, &sid))),
+        "bucket" => {
+            let b = core_calls::bucket_resolve(&mut c.rc, &sid, &at(1), arg(2).as_ref());
+            let b = b.map_err(died)?;
+            Tv::Arr(vec![
+                t(&b.path),
+                t(&b.rel),
+                a(b.source.label()),
+                t(&util::text(&b.repo)),
+            ])
+        }
+        "ticket" => {
+            let id = core_calls::ticket(&mut c.rc, arg(0).as_ref()).map_err(died)?;
+            o(id.as_ref())
+        }
+        "gsd" => {
+            c.set_sid(&sid);
+            match core_calls::gsd(&c.rc, &sid, arg(1).as_ref(), arg(2).as_ref()) {
+                None => Tv::Null,
+                Some(s) => Tv::Arr(vec![
+                    a(s.status),
+                    texts(&s.lines),
+                    o(s.line.as_ref()),
+                    o(s.driver.as_ref()),
+                    s.mode.map_or(Tv::Null, a),
+                    o(s.state.as_ref()),
+                    o(s.workstream.as_ref()),
+                    o(s.reenter.as_ref()),
+                ]),
+            }
+        }
+        "queue" => {
+            c.set_sid(&sid);
+            let l = core_calls::queue_lane(&mut c.rc, &sid, arg(1).as_ref(), 5000);
+            let mode = core_calls::queue_mode(&l).text();
+            let named = l.named();
+            let st = match &l {
+                Lane::Off => "off",
+                Lane::Timeout => "timeout",
+                Lane::Unknown { .. } => "unknown",
+                Lane::Ok(_) => "ok",
+            };
+            Tv::Arr(vec![
+                a(st),
+                t(&mode),
+                o(named.map(|n| &n.lane)),
+                named.map_or(Tv::Null, |n| texts(&n.ids)),
+                o(named.and_then(|n| n.queued_line.as_ref())),
+            ])
+        }
+        "call" => {
+            let cmd: Vec<_> = (0..).map_while(arg).map(|p| util::os_word(&p.b)).collect();
+            let r = core_calls::queue_call(&cmd, 5000);
+            Tv::Arr(vec![n(r.rc), t(&r.out), n(u8::from(r.timed_out))])
+        }
+        "ledger" => {
+            let (base, draft) = (at(0), at(1));
+            let d = core_calls::ledger_check(&c.rc, &base, &draft);
+            t(&core_calls::ledger_carry(&c.rc, &draft, &d))
+        }
+        "integrity" => {
+            let mut l = Vec::new();
+            for on in [false, true] {
+                let Some(d) = store::read_doc(&at(0)) else {
+                    return Ok(Tv::Null);
+                };
+                let r = lists::integrity(&c, &d, on);
+                let word = |s: &Option<String>| s.as_ref().map_or(Tv::Null, |s| a(s));
+                l.push(Tv::Arr(vec![
+                    a(r.integrity),
+                    n(u8::from(r.marker)),
+                    n(u8::from(r.sentinel)),
+                    word(&r.scope),
+                    word(&r.nonce),
+                    word(&r.verdict),
+                    r.former.map_or(Tv::Null, a),
+                    n(u8::from(r.cut)),
+                    o(r.transcript.as_ref()),
+                ]));
+            }
+            Tv::Arr(l)
+        }
+        w => return Err(Died(format!("no wrapper {w}").into_bytes())),
+    })
+}
+
+/// A clock that stands still between sleeps; each sleep does the next thing to a file.
+struct Play {
+    at: f64,
+    events: std::vec::IntoIter<String>,
+}
+
+impl super::wait_scan::Clock for Play {
+    fn now(&mut self) -> f64 {
+        self.at
+    }
+
+    fn sleep(&mut self, s: f64) {
+        use std::io::Write;
+        self.at += s;
+        let Some(e) = self.events.next() else { return };
+        let mut w = e.splitn(3, ' ');
+        let mut word = || w.next().unwrap_or("").to_string();
+        let (op, path, text) = (word(), word(), word().replace("\\n", "\n"));
+        match op.as_str() {
+            "add" => {
+                let f = std::fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(path);
+                f.unwrap().write_all(text.as_bytes()).unwrap();
+            }
+            "over" => {
+                let f = std::fs::OpenOptions::new()
+                    .write(true)
+                    .truncate(true)
+                    .open(path);
+                f.unwrap().write_all(text.as_bytes()).unwrap();
+            }
+            "new" => {
+                std::fs::write("aside", text).unwrap();
+                std::fs::rename("aside", path).unwrap();
+            }
+            "del" => std::fs::remove_file(path).unwrap(),
+            "dir" => std::fs::create_dir(path).unwrap(),
+            _ => {}
+        }
+    }
+}
+
+/// `wait` over a play: the plugin's root, the events (a line each), then the words of the call. The exit
+/// code or the end, what was said, and the clock.
+fn played(x: &Args) -> Result<Tv, Died> {
+    let ctx = crate::corelib::ctx::Ctx::load(x.opt(0).unwrap_or(b""));
+    let events = String::from_utf8_lossy(x.opt(1).unwrap_or(b"")).into_owned();
+    let events: Vec<String> = events.split('\n').map(String::from).collect();
+    let mut clock = Play {
+        at: 100.0,
+        events: events.into_iter(),
+    };
+    let words = (2..x.list.len()).filter_map(|i| x.opt(i));
+    let words: Vec<_> = words.map(util::os_word).collect();
+    let mut out = super::cli::Cli::default();
+    let r = super::wait::body(&mut out, &ctx, &words, &mut clock);
+    let code = match r {
+        Ok(code) => n(code),
+        Err(e) => t(&PStr::bytes(&died(e).0)),
+    };
+    let said = PStr::bytes(&out.text(&[]));
+    Ok(Tv::Arr(vec![code, t(&said), n(clock.at * 100.0)]))
 }

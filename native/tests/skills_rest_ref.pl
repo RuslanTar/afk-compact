@@ -4,9 +4,9 @@ use JSON::PP (); use MIME::Base64 ();
 require B;
 require $_ for qw(util.pm jsonc.pm sha.pm ctx.pm spec.pm git.pm roots.pm settings.pm paths.pm log.pm identity.pm lock.pm
                   userre.pm secrets.pm rc.pm bucket.pm args.pm transcript.pm dispatch.pm nonce.pm frontmatter.pm sidecar.pm
-                  sessions.pm repomode.pm queue.pm handoff_turn.pm jobrec.pm);
+                  sessions.pm repomode.pm evidence.pm detect.pm ledger.pm gsd.pm queue.pm handoff_turn.pm jobrec.pm);
 require $_ for qw(skills/util.pm skills/cli.pm skills/spec.pm skills/core.pm skills/ctx.pm skills/store.pm skills/gitfacts.pm
-                  skills/stage.pm skills/begin.pm);
+                  skills/stage.pm skills/begin.pm skills/wait.pm);
 ctx::init("$ENV{STORE_PLUGIN_ROOT}/helper");
 umask 077;
 $testgate::IN_PROCESS = 1;
@@ -68,7 +68,81 @@ sub ends {
     die((ref $e eq 'skills::cli::Usage' ? 'usage' : 'refused') . " $e->{why}\n");
 }
 sub sk { my ($root) = @_; return skills::ctx::new({ handoff_root => util::text($root) }) }
+my %W = (
+    gate => sub { my ($v, $h, $r) = skills::core::classify_file_hits($_[0]); [$v, hits_of($h), $v eq 'withhold' ? undef : $r] },
+    denied => sub { skills::core::denied_path($_[0]) },
+    redact => sub { my ($t, $h) = skills::core::secrets_redact($_[0]); [$t, hits_of($h)] },
+    evidence => sub {
+        my ($d, @src) = @_;
+        my $used = 5;
+        [map {
+            my $e = skills::core::evidence_copy($_, $d, { file_max => 200, total_max => 260, used => \$used }, "$d.tsv");
+            [@$e{qw(status origin copy bytes sha256 mtime scan)}, $e->{rules} // [], $used];
+        } @src];
+    },
+    ended => sub { skills::core::session_ended($_[0]) },
+    bucket => sub { my $b = skills::core::bucket_resolve(@_[0, 1, 2]); [@$b{qw(path rel source repo)}] },
+    ticket => sub { skills::gitfacts::ticket($_[0]) },
+    gsd => sub {
+        my $g = skills::core::gsd(sid => $_[0], cwd => $_[1], worktree => $_[2]) or return undef;
+        [$g->{status}, $g->{lines}, @$g{qw(line driver mode state workstream)}, $g->{reenter} && "@{ $g->{reenter} }"];
+    },
+    queue => sub {
+        my $l = skills::core::queue_lane($_[0], $_[1], 5000);
+        [$l->{status}, skills::core::queue_mode_text(skills::core::queue_mode($l)), @$l{qw(lane ids queued_line)}];
+    },
+    call => sub { my $r = skills::core::queue_call([map { skills::util::bytes($_) } @_], 5000); [$r->{rc}, $r->{out}, $r->{timed_out} ? 1 : 0] },
+    ledger => sub { my ($b, $d) = @_; skills::core::ledger_carry($d, skills::core::ledger_check($b, $d)) },
+    integrity => sub {
+        my ($p) = @_;
+        my @l;
+        for my $on (0, 1) {
+            my $d = skills::store::read_doc($p) or return undef;
+            my $r = skills::store::integrity($d, alias => $on);
+            push @l, [@$r{qw(integrity marker sentinel scope nonce verdict former cut transcript)}];
+        }
+        \@l;
+    },
+);
+sub hits_of { return [map { [@$_{qw(rule class)}] } @{ $_[0] }] }
 my %F = (
+    wait => sub {
+        my ($root, $events, @argv) = @_;
+        my @e = split /\n/, $events, -1;
+        my $at = 100;
+        no warnings 'redefine';
+        local *skills::wait::_clock = sub { $at };
+        local *skills::wait::_sleep = sub {
+            $at += $_[0];
+            my ($op, $p, $text) = split / /, shift(@e) // '', 3;
+            $op //= '';
+            $text = ($text // '') =~ s/\\n/\n/gr;
+            my $put = sub { my ($mode, $to) = @_; open(my $fh, $mode, $to) or die "$to: $!"; print $fh $text; close $fh };
+            if ($op eq 'add') { $put->('>>', $p) }
+            elsif ($op eq 'over') { $put->('>', $p) }
+            elsif ($op eq 'new') { $put->('>', 'aside'); rename 'aside', $p or die }
+            elsif ($op eq 'del') { unlink $p or die }
+            elsif ($op eq 'dir') { mkdir $p or die }
+        };
+        local $skills::cli::OUT = '';
+        my $rc = eval { skills::wait::run([map { skills::util::text($_) } @argv]) };
+        my $e = $@;
+        $rc //= ref $e ? (ref $e eq 'skills::cli::Usage' ? 'usage ' : 'refused ') . $e->{why} : $e;
+        raw([$rc, $skills::cli::OUT, $at * 100]);
+    },
+    check_ignore => sub { raw(skills::gitfacts::check_ignore(map { util::text($_) } @_)) },
+    gsd_line => sub { raw(skills::core::gsd_state(util::text($_[0]))) },
+    wrap => sub {
+        my ($root, $w, @own) = map { util::text($_) } @_;
+        my ($i) = grep { ($own[$_] // '') eq '--' } 0 .. $#own;
+        my %f = defined $i ? splice(@own, $i + 1) : ();
+        pop @own if defined $i;
+        ends(sub {
+            my $c = skills::ctx::new({ handoff_root => $root, %f });
+            if ($w eq 'gsd' || $w eq 'queue') { $c->{sid} = $own[0]; skills::core::bind_sid($own[0]) }
+            $W{$w}->(@own);
+        });
+    },
     json_encode => sub { raw(skills::util::json_encode(skills::util::json_decode($_[0]))) },
     times => sub { my ($e) = @_; raw([skills::util::iso_local($e), skills::util::stamp($e), skills::util::ymd($e), skills::util::stem_time($e)]) },
     copy => sub { raw(skills::util::copy_file((map { util::text($_) } @_), 0640)) },

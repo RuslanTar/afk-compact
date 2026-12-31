@@ -43,9 +43,12 @@ pub fn glue(parts: &[&dyn Part]) -> PStr {
     util::cat(&l.iter().collect::<Vec<_>>())
 }
 
-/// Perl's `join`.
+/// Perl's `join`, the separator a literal under `use utf8`.
 pub fn join(sep: &str, l: &[PStr]) -> PStr {
-    util::join_with(sep, l)
+    let sep = super::cli::lit(sep);
+    let mut all: Vec<&PStr> = l.iter().flat_map(|p| [&sep, p]).collect();
+    all.drain(..all.len().min(1));
+    util::cat(&all)
 }
 
 /// skills::util::text of a string: bytes that are UTF-8 become characters.
