@@ -88,7 +88,9 @@ pub const PORTED: &[&str] = &[
     "handoff",
     "handoff-state",
     "handoff-turn",
+    "heal-check",
     "ident",
+    "inventory",
     "log",
     "measure",
     "migrate",
@@ -98,9 +100,11 @@ pub const PORTED: &[&str] = &[
     "queue",
     "queue-add",
     "restart",
+    "save-copy",
     "smoke",
     "sweep",
     "usage",
+    "wait",
 ];
 
 #[cfg(test)]
