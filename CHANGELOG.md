@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- An approval no longer asks again only because the summary notes that you were asked or have answered ("given in chat", "asked before the compaction"). A note that your yes is still missing ("not answered yet", "to be asked", "ask the user first") now does ask.
+- An approval whose summary line says that another ruling of yours forbids, holds, ended or replaced it ("U-4 forbids it for now", "ended by U-7") now asks again; it could stay valid with a note. A plain reference such as "see also U-3" does not ask, and "only as in U-4" is shown.
+- A condition with a fallback, such as "once CI is green, else ask", is now shown whole beside the approval. It was cut in two, and the "else ask" read like a separate order to ask you. The approval stays valid and you are asked only when the condition is not met.
+
 ## [0.1.27] - 2026-12-31
 
 afk-compact 0.1.27 keeps your approval of an ordinary push or merge valid after a compaction, so a session no longer asks for it twice; risky steps still ask again. The reports after a handoff and a resume are shorter, and long sessions with many background tasks no longer wait seconds at the end of a turn. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
