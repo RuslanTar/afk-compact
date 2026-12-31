@@ -110,6 +110,10 @@ fn begin(o: &Opts) -> Result<PStr, End> {
     }
     let now = sutil::now();
     let cwd = o.text("cwd").cloned().unwrap_or_else(sutil::cwd);
+    if cwd.b.is_empty() {
+        // Perl dies later, in File::Basename and with a line of its own code
+        return Err(End::die("fileparse(): need a valid pathname"));
+    }
     let cwd = sutil::abs_or(&cwd);
     let id = c.resolve_sid(o.text("sid"));
     let lineage = c.lineage_of(&id.sid).unwrap_or(Val::Map(Vec::new()));
@@ -195,6 +199,7 @@ fn stage_of(
     let (n, stage) = new.ok_or_else(|| End::die("stage: no free nonce"))?;
     sutil::mkdir_p(&staging)?;
     let made = fs::path(&stage.b);
+    #[cfg_attr(windows, allow(unused_mut))]
     let mut dir = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut dir, 0o700);

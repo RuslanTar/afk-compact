@@ -166,6 +166,16 @@ fn doc(sid: &str, date: &str, more: &str, body: &str) -> String {
     )
 }
 
+/// A handoff with its marker and its closing line.
+fn marked(brand: &str, sid: &str, date: &str, more: &str) -> String {
+    let (open, close, nonce) = ('\u{27ea}', '\u{27eb}', "n=00aa00aa");
+    let version = "v1";
+    format!(
+        "---\nkind: handoff\nsession_id: {sid}\ndate: {date}\nnonce: 00aa00aa\n{more}---\n\
+         {open}{brand} {version} {nonce} s=main{close}\n# T\ntext\n{open}/{brand} {nonce}{close}\n"
+    )
+}
+
 fn begin() -> Case {
     case("0 {\"ahead\":", &["begin", "--sid", SID])
 }
@@ -858,13 +868,7 @@ fn locate() {
     };
     let lineage = format!("{{\"previous_session_id\":\"{PREV}\",\"lineage_reason\":\"clear\"}}");
     let lineage_file = format!("{ROOT}/.sessions/{SID}.lineage.json");
-    let brand = s.brand.clone();
-    let shaped = |sid: &str, at: &str| {
-        format!(
-            "---\nkind: handoff\nsession_id: {sid}\ndate: {at}\nnonce: 00aa00aa\n---\n\
-             ⟪{brand} v1 n=00aa00aa s=main⟫\n# T\ntext\n⟪/{brand} n=00aa00aa⟫\n"
-        )
-    };
+    let shaped = |sid: &str, at: &str| marked(&s.brand, sid, at, "");
     let decl = "{\"version\":1,\"mode\":\"repo\",\"root\":\"docs/h\"}";
     let export = |sid: &str, n: &str| {
         doc(sid, &t(20, 9), "export: repo\nticket: PAY-12\n", "").replace("00aa00aa", n)
@@ -1072,13 +1076,7 @@ fn pin() {
     let b = format!("{ROOT}/cwd/pay-12");
     let h = format!("@D/{b}/h.md");
     let call = |w: &str| case(w, &["pin", "--sid", SID, "--resumed-from", &h]);
-    let brand = s.brand.clone();
-    let shaped = |sid: &str, at: &str, more: &str| {
-        format!(
-            "---\nkind: handoff\nsession_id: {sid}\ndate: {at}\nnonce: 00aa00aa\n{more}---\n\
-             \u{27ea}{brand} v1 n=00aa00aa s=main\u{27eb}\n# T\ntext\n\u{27ea}/{brand} n=00aa00aa\u{27eb}\n"
-        )
-    };
+    let shaped = |sid: &str, at: &str, more: &str| marked(&s.brand, sid, at, more);
     let day = |d: u32| format!("2026-10-{d:02}T10:00:00+03:00");
     let ok = "0 pinned cwd/pay-12\nrelation: other (not linked: ";
     let other = |why: &str| {
@@ -1134,4 +1132,91 @@ fn pin() {
         own("3 REFUSED: pin-locked").file(format!("{pin}.lock"), "{\"v\":1,\"sid\":\"x\",\"actor\":\"main\",\"pid\":@PID,\"host\":\"elsewhere\",\"ts\":\"2026-10-21T14:05:00+03:00\"}"),
     ];
     check(&s, &cases);
+}
+
+/// A Mac's file system takes no name that is no UTF-8.
+const NOT_UTF8: &str = if cfg!(target_os = "macos") {
+    "70 begin: mkdir @D/"
+} else {
+    "0 {\"ahead\":"
+};
+
+#[test]
+fn begin_with_odd_files() {
+    let s = Stage::new("d3-odd");
+    let watch = format!("{ROOT}/.watch/{SID}");
+    let b = format!("{ROOT}/cwd/general");
+    let slot = "{\"seq\":1,\"ts\":5,\"tasks\":[{\"id\":\"7\",\"kind\":\"2.5\",\"status\":\"\",\"output\":\"~/x\"},\
+                {\"id\":null,\"runtime_id\":\"r\",\"output_file\":\"@D/cwd/caf\u{e9}\",\"status\":null}]}";
+    let pin = format!("{ROOT}/.sessions/{SID}.json");
+    let lock = |more: &str| {
+        format!(
+            "{{\"v\":1,\"sid\":\"x\",\"actor\":\"main\",\"pid\":@PID,\"ts\":\"2026-10-21T14:05:00+03:00\"{more}}}"
+        )
+    };
+    let lineage = format!("{ROOT}/.sessions/{SID}.lineage.json");
+    let late = "2026-10-21T12:00:00+03:00";
+    let paths = format!("{watch}/paths.jsonl");
+    let odd: &[u8] = b"---\nkind: handoff\nsession_id: 'q'\ndate: 2026-10-21T12:00\n---\n\xff U-8\n## In flight\n";
+    let cases = [
+        begin().dir("cwd/n\u{e9} w").args(&["--cwd", "n\u{e9} w"]),
+        begin()
+            .arg("--cwd")
+            .arg(b"@D/\xff".as_slice())
+            .wants(NOT_UTF8),
+        begin().arg("--topic").arg(b"\xff\xc3\xa9x".as_slice()),
+        begin().arg("--root").arg("@D/acct/st\u{f6}re"),
+        begin().file(format!("{watch}/bg/slot-01.json"), slot),
+        begin().file(format!("{watch}/bg/slot-1.json"), "[]"),
+        begin().file(&paths, "{\"path\":\"/tmp/none.a\"}\r\n{\"path\":5}\n{\"path\":\"\"}\n{\"path\":\"/tmp/a\\tb\"}"),
+        begin().file(&paths, b"{\"path\":\"/tmp/\xff\"}\n{\"path\":\"/tmp/\xc3\xa9\"}\n".as_slice()),
+        begin().dir(&paths),
+        begin().file(format!("{pin}.lock"), lock("")),
+        begin().file(format!("{pin}.lock"), lock(",\"host\":\"elsewhere\"")),
+        begin().file(format!("{pin}.lock"), "x"),
+        begin().file(&lineage, "{\"previous_session_id\":5,\"lineage_reason\":[1]}"),
+        begin().file(&lineage, "{\"lineage_reason\":\"clear\"}"),
+        begin().file(format!("{b}/o.md"), odd),
+        begin().file(format!("{b}/a\nb.md"), doc(OTHER, late, "", "")),
+        begin().file(format!("{b}/o.md"), doc(OTHER, late, "", "").replace("## In", " ## In")),
+        begin().file(format!("{b}/o.md"), "no frontmatter U-5\n"),
+        begin().dir(&format!("{b}/o.md")),
+        begin().env("XDG_STATE_HOME", "@D/xdg"),
+        begin().env("XDG_STATE_HOME", "rel"),
+        begin().file("acct/.claude/settings.json", "{"),
+        begin().no_env("HOME").args(&["--root", "@D/r", "--disposable-root", "@D/d"]).wants(""),
+        begin().dir(&b).mode(&b, 0o555).wants("70 begin: mkdir @D/"),
+        begin().env("STORE_TEST_CLAUDE_PID", "0:"),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn a_damaged_plugin() {
+    let old = Stage::new("d3-orphan");
+    std::fs::write(old.plugin.join(".orphaned_at"), "1792500000").unwrap();
+    check(&old, &[begin().holds("replaced by an install at")]);
+    let spec = Stage::new("d3-spec");
+    std::fs::write(spec.plugin.join("assets/handoff-spec.json"), "{").unwrap();
+    let b = format!("{ROOT}/cwd/general");
+    let (hard, _) = secrets();
+    let o = doc(OTHER, "2026-10-21T12:00:00+03:00", "", "");
+    let cases = [
+        begin().file(format!("{b}/o.md"), &o).wants(""),
+        case("", &["stash", "a"]).file("cwd/a", &hard),
+        staged(case(
+            "",
+            &[
+                "evidence",
+                "--stage",
+                &format!("@D/{}", stage_dir()),
+                "--keep",
+                "a",
+            ],
+        ))
+        .file("cwd/a", &hard),
+        case("", &["locate", "--sid", SID]).file(format!("{b}/o.md"), &o),
+        case("", &["locate", "--sid", OTHER]).file(format!("{b}/o.md"), &o),
+    ];
+    check(&spec, &cases);
 }
