@@ -11,14 +11,18 @@
 //! The patterns compile here and are not run with a time bound here: a user's pattern is matched
 //! through userre (lib/userre.pm's port), which `ticket` takes as a function.
 //!
-//! Not here: `settings::prod_class` and `protected_user`, which match (no slice A command calls
-//! them).
+//! `prod_class` and `protected_user` match with the run context's classes and globs, the user's patterns
+//! with that time bound.
 
+use super::ctx::Ctx;
+use super::rc::RunCtx;
 use super::settings::key;
-use super::settings_read::switch_read;
+use super::settings_read::{Resolved, switch_read};
 use super::spec::Spec;
+use super::userre::{Entry, Pattern};
 use super::util;
-use crate::jsonc::{PStr, Val};
+use crate::jsonc::{Num, PStr, Val};
+use crate::plat::fs;
 use crate::rx::{Flags, Groups, Hay, Reads, Rx, RxErr};
 use std::sync::Arc;
 
@@ -516,13 +520,158 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
     p
 }
 
+// ------------------------------------------------------------------ repo_roots, relaunch
+
+/// settings.pm's $REPO_ROOTS_MAX.
+const REPO_ROOTS_MAX: usize = 64;
+
+/// settings::repo_roots's answer.
+#[derive(Clone, Debug, Default)]
+pub struct RepoRoots {
+    /// Real paths, each once.
+    pub roots: Vec<Vec<u8>>,
+    /// The entries that name no folder.
+    pub stale: Vec<PStr>,
+    /// The entries that are no absolute path, those past the 64th first.
+    pub invalid: Vec<PStr>,
+}
+
+/// settings::repo_roots of the repo_roots value.
+pub fn repo_roots(v: &Val) -> RepoRoots {
+    let mut e = list(v);
+    let mut r = RepoRoots::default();
+    if e.len() > REPO_ROOTS_MAX {
+        r.invalid = e.split_off(REPO_ROOTS_MAX);
+    }
+    for x in e {
+        let Some(p) = util::root_form(&x.b) else {
+            r.invalid.push(x);
+            continue;
+        };
+        if !fs::path(&p).is_dir() {
+            r.stale.push(x);
+            continue;
+        }
+        let real = fs::real_path(&p).unwrap_or(p);
+        if !r.roots.contains(&real) {
+            r.roots.push(real);
+        }
+    }
+    r
+}
+
+/// relaunch_auto's three values; any other is Off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Auto {
+    On,
+    Shadow,
+    Off,
+}
+
+impl Auto {
+    pub fn label(self) -> &'static str {
+        match self {
+            Auto::On => "on",
+            Auto::Shadow => "shadow",
+            Auto::Off => "off",
+        }
+    }
+}
+
+/// settings::relaunch's answer (`allow_active` is always 1).
+pub struct Relaunch {
+    pub auto: Auto,
+    /// The patterns of relaunch_allow that count, with their places from 1.
+    pub allow: Vec<Entry>,
+    /// The places of the entries this helper cannot apply: the call is Perl's.
+    pub unsupported: Vec<usize>,
+    /// Seconds.
+    pub quiet_s: Num,
+    /// (key, value) as configured.
+    pub invalid: Vec<(&'static str, Val)>,
+    /// relaunch_quiet_s as configured, when another value is used.
+    pub clamped: Option<Val>,
+}
+
+/// settings::relaunch.
+pub fn relaunch(ctx: &Ctx, s: &Resolved) -> Relaunch {
+    let given = s.value("relaunch_auto");
+    let word = match given {
+        Val::Null => PStr::ascii("on"),
+        v => util::scalar(v).unwrap_or_else(|| PStr::ascii("")),
+    };
+    let word = util::trim(&util::lc(&word));
+    let mut invalid = Vec::new();
+    let auto = match word.b.as_slice() {
+        b"on" => Auto::On,
+        b"shadow" => Auto::Shadow,
+        b"off" => Auto::Off,
+        _ => {
+            invalid.push(("relaunch_auto", given.clone()));
+            Auto::Off
+        }
+    };
+    let (mut allow, mut unsupported) = (Vec::new(), Vec::new());
+    for (i, p) in list(s.value("relaunch_allow")).into_iter().enumerate() {
+        let at = i + 1;
+        let pat = if i < ENTRIES_MAX && p.b.starts_with(b"^") {
+            pattern_ok(&p, PATTERN_MAX, Reads::Span)
+        } else {
+            Pat::Invalid
+        };
+        match pat {
+            Pat::Ok(rx) => allow.push(Entry {
+                re: Pattern::Re(rx),
+                at,
+            }),
+            Pat::Invalid => invalid.push(("relaunch_allow", Val::Str(p))),
+            Pat::Unsupported => unsupported.push(at),
+        }
+    }
+    let limit = |k: &str, d: i64| {
+        let v = ctx.user_config("relaunch_quiet_s").and_then(|u| u.get(k));
+        v.and_then(crate::secrets::numeric).unwrap_or(d as f64)
+    };
+    let (lo, hi) = (limit("min", 30), limit("max", 3600));
+    let q = s.value("relaunch_quiet_s");
+    let (quiet, clamped) = match q {
+        Val::Null => (Num::Iv(120), None),
+        v => match util::number_of(Some(v)) {
+            n if n < lo => (crate::jsonc::nv_add_zero(lo), Some(v.clone())),
+            n if n > hi => (crate::jsonc::nv_add_zero(hi), Some(v.clone())),
+            n => (crate::jsonc::nv_add_zero(n), None),
+        },
+    };
+    Relaunch {
+        auto,
+        allow,
+        unsupported,
+        quiet_s: quiet,
+        invalid,
+        clamped,
+    }
+}
+
+/// settings::relaunch_allowed: a pattern of relaunch_allow matches the command, each under userre's
+/// time bound; one that is stopped does not match.
+pub fn relaunch_allowed(rc: &mut super::rc::RunCtx, cmd: &PStr, r: &Relaunch) -> bool {
+    use super::userre::Capture;
+    rc.with_re(|user, ses| {
+        let hit = |e| user.capture(ses, "relaunch_allow", e, cmd);
+        r.allow
+            .iter()
+            .map(hit)
+            .any(|c| matches!(c, Capture::Match { .. }))
+    })
+}
+
 // ------------------------------------------------------------------ protected branches
 
 /// One entry of protected_branches, id `user-branch-<at>`, matched against the lower-cased
 /// branch name.
 pub struct BranchGlob {
     pub at: usize,
-    pub rx: Rx,
+    pub rx: Arc<Rx>,
     /// It cannot backtrack; else it is matched with a time bound.
     pub linear: bool,
 }
@@ -557,11 +706,61 @@ pub fn protected(v: &Val) -> Protected {
             glob_plain(&g)
         };
         match rx {
-            Ok(rx) => p.globs.push(BranchGlob { at, rx, linear }),
+            Ok(rx) => p.globs.push(BranchGlob {
+                at,
+                rx: Arc::new(rx),
+                linear,
+            }),
             Err(_) => p.unsupported.push(at),
         }
     }
     p
+}
+
+/// `$t =~ $re` of a shipped pattern or a glob; a match that cannot be made counts as one: these only ask
+/// more.
+fn hits(rx: &Rx, t: &PStr) -> bool {
+    rx.is_match(&Hay::new(t)).unwrap_or(true)
+}
+
+/// The first of the user's patterns (each with its place in the setting) that matches, one that is stopped
+/// counting as a match (userre::first with `match`).
+fn first_user(rc: &mut RunCtx, key: &str, l: &[(Arc<Rx>, usize)], t: &PStr) -> Option<usize> {
+    let entry = |(rx, at): &(Arc<Rx>, usize)| Entry {
+        re: Pattern::Re(Arc::clone(rx)),
+        at: *at,
+    };
+    let l: Vec<Entry> = l.iter().map(entry).collect();
+    rc.with_re(|user, ses| user.first(ses, key, &l, t))
+}
+
+/// settings::prod_class of one text: the id of the first production class it matches.
+pub fn prod_class(rc: &mut RunCtx, t: &PStr) -> Option<PStr> {
+    let c = &rc.prod.classes;
+    let ship = c.iter().position(|c| c.user.is_none() && hits(&c.rx, t));
+    // the user's classes listed before the first shipped one that matches
+    let before = c.iter().enumerate().take(ship.unwrap_or(c.len()));
+    let user = before.filter_map(|(i, c)| Some((i, (Arc::clone(&c.rx), c.user?))));
+    let (places, l): (Vec<usize>, Vec<(Arc<Rx>, usize)>) = user.unzip();
+    let hit = first_user(rc, "prod_patterns", &l, t).map(|k| places[k]);
+    hit.or(ship).map(|i| rc.prod.classes[i].id.clone())
+}
+
+/// settings::protected_user: the place of the first entry of protected_branches that names the branch.
+pub fn protected_user(rc: &mut RunCtx, name: &PStr) -> Option<usize> {
+    if name.b.is_empty() {
+        return None;
+    }
+    let n = util::lc(name);
+    let g = &rc.protected.globs;
+    let own = g.iter().position(|g| g.linear && hits(&g.rx, &n));
+    // an entry kept as the plain translation, listed before that one, runs with the time bound
+    let before = g[..own.unwrap_or(g.len())].iter().enumerate();
+    let slow = before.filter(|(_, g)| !g.linear);
+    let slow = slow.map(|(i, g)| (i, (Arc::clone(&g.rx), g.at)));
+    let (places, l): (Vec<usize>, Vec<(Arc<Rx>, usize)>) = slow.unzip();
+    let hit = first_user(rc, "protected_branches", &l, &n).map(|k| places[k]);
+    hit.or(own).map(|i| rc.protected.globs[i].at)
 }
 
 /// settings::_branch_glob_ok.
