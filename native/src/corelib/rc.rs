@@ -131,6 +131,8 @@ pub struct RunCtx {
     pub(super) rules: Option<Arc<crate::secrets::Rules>>,
     /// Set while this run works in another session's context ([`RunCtx::as_session`]).
     other: Option<Other>,
+    /// secrets.pm's $DEADLINE, which the sweep sets while it runs.
+    pub scan_deadline: crate::secrets::By,
     noted: Noted,
 }
 
@@ -294,6 +296,7 @@ impl RunCtx {
             rules: None,
             other: None,
             noted: Noted::default(),
+            scan_deadline: None,
         })
     }
 
