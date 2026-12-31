@@ -31,22 +31,61 @@ fn world(tag: &str) -> World {
     w
 }
 
-/// Every case the same on both sides; what Perl does in each. The native helper keeps its budgets, so a
-/// run that differs and took long enough to reach one is made again; a true difference stays.
+/// The case with each call of `reconcile` made through `__test reconcile_call`, which has time enough.
+fn with_time(c: &Case) -> Case {
+    let mut c = c.clone();
+    for s in c.steps.iter_mut().filter(|s| !s.perl) {
+        let words: Vec<String> = s.args[1..].iter().map(|a| json(a)).collect();
+        s.stdin = format!("{{\"id\":null,\"in\":[{}]}}\n", words.join(",")).into_bytes();
+        s.args = ["__test", "reconcile_call", "--root", "/"]
+            .map(String::from)
+            .into();
+    }
+    c
+}
+
+/// What `with_time`'s calls answered, as the command itself answers it.
+fn as_called(c: &Case, mut n: Ran) -> Ran {
+    for ((code, out, _), _) in n
+        .iter_mut()
+        .zip(&c.steps)
+        .filter(|(_, s)| !s.perl)
+        .map(|(n, _)| n)
+    {
+        let text = String::from_utf8(std::mem::take(out)).unwrap();
+        // what the command prints waits for the exit, so the answer is the first line
+        let (answer, said) = text.split_once('\n').unwrap();
+        let answer = answer.strip_prefix("{\"id\":null,\"out\":").unwrap();
+        *code = answer.trim_end_matches('}').parse().unwrap();
+        *out = said.as_bytes().to_vec();
+    }
+    n
+}
+
+/// Every case the same on both sides; what Perl does in each. The command keeps its budgets, which a busy
+/// host can miss: when a call differs and took long enough for that, the same call with a minute decides.
 fn same(w: &World, all: &[Case]) -> Vec<Ran> {
     twin::all_same(all, |c| {
         let p = w.run(Who::Perl, c);
-        for _ in 0..5 {
-            let t = std::time::Instant::now();
-            let n = w.run(Who::Native, c);
-            let quick = t.elapsed().as_millis() < 300;
-            if quick || twin::first_difference(&n, &p).is_none() {
-                return (p, n);
-            }
+        let t = std::time::Instant::now();
+        let mut n = w.run(Who::Native, c);
+        if t.elapsed().as_millis() >= 300 && twin::first_difference(&n, &p).is_some() {
+            n = as_called(c, w.run(Who::Native, &with_time(c)));
         }
-        let n = w.run(Who::Native, c);
         (p, n)
     })
+}
+
+/// The entry with time enough answers as the command does.
+#[test]
+fn a_call_with_time_is_the_same_call() {
+    let w = world("rec-time");
+    let c = put(base("with time"), record(N1, 700.0, "mod-hook", ""))
+        .step(call(&w, &["--orphans"]))
+        .step(call(&w, &["--full"]));
+    let p = w.run(Who::Perl, &c);
+    let n = as_called(&c, w.run(Who::Native, &with_time(&c)));
+    assert_eq!(twin::first_difference(&n, &p), None);
 }
 
 fn brand() -> String {
@@ -1169,14 +1208,14 @@ fn settings_roots_and_seams() {
     assert!(perl(&r[6], 0, ".classic.jsonl").contains("copy_attribution_failed"));
 }
 
-/// Stands in the stage for `ident`: reconcile::run with a budget, its counts out. For a budget of 400 ms,
-/// too little for a sweep, Perl gets a minute and a sweep that wants more than that.
+/// Stands in the stage for `ident`: reconcile::run with a budget and a least time for a sweep, its counts
+/// out. The budgets are none or a minute, so no host is too slow.
 const DRIVER: &str = r#"use strict; use warnings;
 package cmd_drive;
 my $in = do { local $/; <STDIN> };
 my $j = jsonc::decode($in)->{in};
 rc::init(sid => $j->{sid}, flags => { handoff_root => $j->{root} });
-if ($j->{budget_ms} == 400) { $reconcile::SWEEP_MIN_MS = 1e9; $j->{budget_ms} = 60000 }
+$reconcile::SWEEP_MIN_MS = $j->{sweep_min_ms};
 my $n = reconcile::run(transcript => $j->{transcript}, cwd => $j->{cwd}, budget_ms => $j->{budget_ms}, final => $j->{final},
                        cutoff => reconcile::cutoff());
 delete $n->{lock_error};
@@ -1190,11 +1229,11 @@ fn what_a_run_out_of_time_leaves() {
     let w = world("rec-budget");
     std::fs::write(w.stage().join("helper/cmd/ident.pl"), DRIVER).unwrap();
     let one = summary(N1, "main", "one");
-    let run = |ms: u32, last: u8| {
+    let run = |ms: u32, sweep_min: u32, last: u8| {
         Step {
         stdin: format!(
             "{{\"id\":null,\"in\":{{\"sid\":\"{SID}\",\"root\":\"{}\",\"transcript\":\"{}\",\"cwd\":\"{}\",\
-             \"budget_ms\":{ms},\"final\":{last}}}}}\n",
+             \"budget_ms\":{ms},\"sweep_min_ms\":{sweep_min},\"final\":{last}}}}}\n",
             w.at("w"),
             w.at("x/t.jsonl"),
             w.at("x")
@@ -1211,8 +1250,11 @@ fn what_a_run_out_of_time_leaves() {
         ("deferred", "\"caf\u{e9}\""),
     ];
     let rec = |c: Case| put(c, record(N1, 700.0, "mod-hook", ""));
-    let late = |c: Case| c.step(run(400, 0)).step(run(400, 1));
-    let none = |c: Case| c.step(run(0, 0)).step(run(0, 1));
+    let late = |c: Case| {
+        c.step(run(60_000, 900_000, 0))
+            .step(run(60_000, 900_000, 1))
+    };
+    let none = |c: Case| c.step(run(0, 500, 0)).step(run(0, 500, 1));
     let odd = |c: Case| {
         c.file(&at("/pending/h12345-2.post.md"), "x")
             .file(&at("/pending/0a0a0a0a.mod.md"), &one)
@@ -1238,7 +1280,7 @@ fn what_a_run_out_of_time_leaves() {
             "x",
             &[],
         )),
-        odd(proven("time enough")).step(run(1999, 0)),
+        odd(proven("time enough")).step(run(60_000, 500, 0)),
     ];
     let words = |c: &Case, a: &[&str]| {
         let mut c = c.clone();
@@ -1250,17 +1292,7 @@ fn what_a_run_out_of_time_leaves() {
     let r = twin::all_same(&all, |c| {
         let p = w.run(Who::Perl, &words(c, &["ident"]));
         let c = words(c, &["__test", "reconcile_run", "--root", "/"]);
-        let quick = |n: &Ran, t: std::time::Instant| {
-            t.elapsed().as_millis() < 300 || twin::first_difference(n, &p).is_none()
-        };
-        let mut n = Vec::new();
-        for _ in 0..6 {
-            let t = std::time::Instant::now();
-            n = w.run(Who::Native, &c);
-            if quick(&n, t) {
-                break;
-            }
-        }
+        let n = w.run(Who::Native, &c);
         (p, n)
     });
     let line = out(&r[0], 0);

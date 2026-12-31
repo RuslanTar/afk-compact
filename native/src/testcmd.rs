@@ -114,6 +114,7 @@ pub const PORTED: &[&str] = &[
     "watch_end",
     "rollup",
     "reconcile_run",
+    "reconcile_call",
     "detect_tsv",
     "copy_text",
 ];
