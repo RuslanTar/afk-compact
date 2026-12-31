@@ -41,6 +41,12 @@ scripts/native/MANIFEST is rendered from src/native/MANIFEST when that file exis
 refused with a CR or with no final LF, and, while `windows_routed` is set, without a usable line
 for both windows-amd64 and windows-arm64 (tests/launcher/SPEC.md MAN-1, TGT-1).
 
+The marketplace entry: src/marketplace.json, whose source is ./plugin, the plugin as committed. When
+src/native/release.json names a published zip of the plugin (`version`, `url`, `sha256`; the url may
+hold {{repo}} and {{plugin}}), the repo's .claude-plugin/marketplace.json points at that zip instead,
+with the zip's version. All three empty, or no such file: ./plugin. Every --out copy is a local build
+and keeps ./plugin: an install from that folder must take that folder's plugin.
+
 The native helper's settings table (helper port): native/src/corelib/settings_table.rs, the keys,
 types, defaults, export classes, read rules and sections of plugin/helper/lib/settings.pm, read by running
 tools/lib/settings-table.pl, so building and --check need a perl. An --out copy leaves it out: it
@@ -100,6 +106,9 @@ MANIFEST_SRC = "src/native/MANIFEST"
 # The launcher's routing table: {"native": ["sub" | "sub+--flag"],
 # "windows_routed": bool}. Missing = nothing routes natively.
 ROUTING_SRC = "src/native/routing.json"
+# The published zip the repo's marketplace entry points at (marketplace_text).
+RELEASE_SRC = "src/native/release.json"
+LOCAL_SOURCE = '"source": "./plugin"'
 ROUTE_RE = re.compile(r"^[a-z][a-z-]*(\+--[a-z][a-z0-9-]*)?$")
 # The call recorder (helper port), appended to a test build's launcher behind its last `exit`
 # (perl -x). Test-build-only lines in the template sit between these two marker lines; a shipped
@@ -679,12 +688,50 @@ def check_context_note(spec):
         die("spec-literals: approval_context_re does not hold carry.foreign_approval_note ({!r})".format(note))
 
 
-def plan(brand, test_build=False):
-    """Return ({repo-relative path: (text, mode)} for every GEN file of tools/build, [docs problems])."""
+def release_entry():
+    """RELEASE_SRC as {version, url, sha256}, or None when it names no release (missing, or all three
+    empty). Anything between dies: a half-filled entry would ship an install that fails."""
+    if not os.path.exists(os.path.join(REPO, RELEASE_SRC)):
+        return None
+    try:
+        doc = json.loads(read(RELEASE_SRC))
+    except ValueError as e:
+        die("{} is not valid JSON: {}".format(RELEASE_SRC, e))
+    if not isinstance(doc, dict) or set(doc) != {"version", "url", "sha256"} or not all(isinstance(v, str) for v in doc.values()):
+        die("{}: keys are version, url and sha256, each a string".format(RELEASE_SRC))
+    if not any(doc.values()):
+        return None
+    if not VERSION_RE.match(doc["version"]):
+        die("{}: version {!r} is not a version".format(RELEASE_SRC, doc["version"]))
+    if not re.match(r"^https://[^\s\"\\?#]+\.zip$", doc["url"]) or doc["version"] not in doc["url"]:
+        die("{}: url {!r} is not an https:// address of a .zip that names version {}".format(
+            RELEASE_SRC, doc["url"], doc["version"]))
+    if not re.match(r"^[0-9a-f]{64}$", doc["sha256"]):
+        die("{}: sha256 {!r} is not 64 lower-case hex digits".format(RELEASE_SRC, doc["sha256"]))
+    return doc
+
+
+def marketplace_text(brand, release):
+    """The marketplace file: src/marketplace.json as it is (release None), or with the release's zip as
+    the source and its version, which may be older than brand.json's until the new zip is published."""
+    text = read("src/marketplace.json")
+    if release is not None:
+        if text.count(LOCAL_SOURCE) != 1:
+            die("src/marketplace.json: want one {} to put the release's zip in its place".format(LOCAL_SOURCE))
+        zipped = {"source": "archive", "url": release["url"], "sha256": release["sha256"]}
+        text = text.replace(LOCAL_SOURCE, '"source": ' + json.dumps(zipped))
+        brand = dict(brand, version=release["version"])
+    return render_manifest(text, brand)
+
+
+def plan(brand, test_build=False, local=False):
+    """Return ({repo-relative path: (text, mode)} for every GEN file of tools/build, [docs problems]).
+    local: an --out copy, whose marketplace entry is ./plugin whatever RELEASE_SRC names."""
+    release = release_entry()    # read for a local copy too: a bad file fails every build
     name = brand["name"]
     out = {}
     out["plugin/.claude-plugin/plugin.json"] = (render_manifest(read("src/plugin.json"), brand), PLAIN)
-    out[".claude-plugin/marketplace.json"] = (render_manifest(read("src/marketplace.json"), brand), PLAIN)
+    out[".claude-plugin/marketplace.json"] = (marketplace_text(brand, None if local else release), PLAIN)
     out["plugin/hooks/hooks.json"] = (render_manifest(render(read("src/hooks.json"), name), brand), PLAIN)
 
     # Assets: rendered files for the helper, and the same text for the mod.
@@ -1122,7 +1169,7 @@ def main(argv):
     if headings:
         return print_headings(brand)
 
-    gen, doc_problems = plan(brand, test_build)
+    gen, doc_problems = plan(brand, test_build, local=out_dir is not None)
     old = load_state()
 
     if doc_problems and not check:
