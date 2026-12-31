@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-31
+
+afk-compact 0.1.27 keeps your approval of an ordinary push or merge valid after a compaction, so a session no longer asks for it twice; risky steps still ask again. The reports after a handoff and a resume are shorter, and long sessions with many background tasks no longer wait seconds at the end of a turn. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
+
 ### Changed
 
 - An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too, in whatever words the summary recorded it. It covers what you were asked or wrote, with its conditions; a condition or note it adds is shown, a hold asks.
@@ -814,7 +818,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.26...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.27...HEAD
+[0.1.27]: https://github.com/RuslanTar/afk-compact/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/RuslanTar/afk-compact/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/RuslanTar/afk-compact/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/RuslanTar/afk-compact/compare/v0.1.23...v0.1.24
