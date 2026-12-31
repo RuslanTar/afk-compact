@@ -24,7 +24,7 @@ SAYS = 'a=$STORE_TEST_ANSWER_OUT\nunset STORE_TEST_ANSWER_OUT\necho native >"$a"
 # and one that leaves the call to Perl
 HANDS_OVER = (SAYS + 'echo "to perl" >>"$a"\nSTORE_RECORD_NOTE=$a.launcher\nSTORE_HELPER=perl\n'
               'export STORE_HELPER STORE_RECORD_NOTE\nexec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n')
-PERL_STATUS = {"argv": ["status"] + SID, "expect": {"exit": 0, "stdout_lacks": ["^stub "]}}
+PERL_RULINGS = {"argv": ["rulings", "index"] + SID, "expect": {"exit": 0, "stdout_lacks": ["^stub "]}}
 
 
 @unittest.skipIf(os.name == "nt", "run.pl is not the Windows test path")
@@ -49,14 +49,14 @@ class Modes(unittest.TestCase):
         return r.returncode, r.stdout
 
     def test_perl(self):
-        self.case("a", PERL_IDENT, PERL_STATUS)
+        self.case("a", PERL_IDENT, PERL_RULINGS)
         code, out = self.run_pl("--mode", "perl")
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"(?m)^# mode perl$")
         self.assertTrue(out.endswith("\n# mode perl: the run ended, exit 0\n"), out)
 
     def test_mixed(self):
-        self.case("a", STUB_IDENT, PERL_STATUS)
+        self.case("a", STUB_IDENT, PERL_RULINGS)
         code, out = self.run_pl("--mode", "mixed", "--native-bin", STUB)
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"(?m)^# mode mixed: 1 helper calls ran natively, 1 in Perl$")
@@ -70,15 +70,15 @@ class Modes(unittest.TestCase):
 
     def test_native_runs_the_slices_cases_alone(self):
         self.case("a-slice", STUB_IDENT, {"exec": ["/bin/sh", "-c", '"$STORE" claim --sid x']})
-        self.case("b-other", STUB_IDENT, PERL_STATUS)
-        self.case("c-setup", dict(STUB_IDENT, setup=[{"run": ["begin"]}]))
-        self.case("d-shell", STUB_IDENT, {"exec": ["/bin/sh", "-c", "x=1; $STORE locate"]})
-        self.case("e-hidden", STUB_IDENT, {"exec": ["/bin/sh", "-c", "s=$STORE; $s locate"]})
+        self.case("b-other", STUB_IDENT, PERL_RULINGS)
+        self.case("c-setup", dict(STUB_IDENT, setup=[{"run": ["ledger"]}]))
+        self.case("d-shell", STUB_IDENT, {"exec": ["/bin/sh", "-c", "x=1; $STORE ledger"]})
+        self.case("e-hidden", STUB_IDENT, {"exec": ["/bin/sh", "-c", "s=$STORE; $s ledger"]})
         self.case("f-none", {"exec": ["/bin/sh", "-c", "true"]})
         code, out = self.run_pl("--mode", "native", "--native-bin", STUB)
         self.assertEqual(code, 0, out)
-        for line in ("ok 1 - a-slice", "ok 2 - b-other # SKIP --mode native: calls status",
-                     "ok 3 - c-setup # SKIP --mode native: calls begin", "ok 4 - d-shell # SKIP --mode native: calls locate",
+        for line in ("ok 1 - a-slice", "ok 2 - b-other # SKIP --mode native: calls rulings",
+                     "ok 3 - c-setup # SKIP --mode native: calls ledger", "ok 4 - d-shell # SKIP --mode native: calls ledger",
                      "ok 5 - e-hidden # SKIP --mode native: an exec step runs the launcher in a way not read here",
                      "ok 6 - f-none # SKIP --mode native: no helper call",
                      "# mode native: 1 helper calls ran natively, 0 in Perl"):
@@ -119,7 +119,7 @@ class Modes(unittest.TestCase):
         for helper in ("native", "perl"):
             entry = {"exit": 0, "files": [{"path": "$TMP/none", "helper": helper, "why": "its own"}]}
             for step, code, line in (
-                    (calls(STUB_IDENT, PERL_STATUS), 1, r"both helpers ran calls of this parallel step, so the check for the " + helper
+                    (calls(STUB_IDENT, PERL_RULINGS), 1, r"both helpers ran calls of this parallel step, so the check for the " + helper
                      + r" helper alone cannot be tied to one call: \S+/none; "),
                     (calls(STUB_IDENT, STUB_IDENT), *((1, "/none: missing$") if helper == "native" else (0, "not checked, the native helper ran")))):
                 with self.subTest(helper=helper, code=code):
@@ -204,7 +204,7 @@ class Modes(unittest.TestCase):
                     self.assertRegex(out, r"(?m)^ok 1 - a$")
         # outside the slice, beside a native call
         shutil.rmtree(self.cases)
-        self.case("a", dict(PERL_STATUS, hands_over="a reason"), STUB_IDENT)
+        self.case("a", dict(PERL_RULINGS, hands_over="a reason"), STUB_IDENT)
         code, out = self.run_pl(*mixed(STUB))
         self.assertEqual(code, 0, out)
 
@@ -233,7 +233,7 @@ class Modes(unittest.TestCase):
             our ($MODE, @NATIVE_SLICE) = ("mixed", "ident"); our ($RAN_NATIVE, $RAN_PERL, @NOT_NATIVE) = (0, 0);
             for my $c (["helper=native target=x"], ["helper=native target=x", "native\n"], ["helper=perl reason="]) {
                 for my $k (0 .. $#$c) { open(my $f, ">", $d . ("/n", "/n.answer")[$k]) or die; print $f $c->[$k]; close $f }
-                @NOT_NATIVE = (); native_note("$d/n", "$d/n.answer", ["status"]);
+                @NOT_NATIVE = (); native_note("$d/n", "$d/n.answer", ["rulings"]);
                 print scalar(@NOT_NATIVE), " $RAN_NATIVE $RAN_PERL\n";
             }'''
         r = subprocess.run(["perl", "-I", os.path.join(REPO, "plugin", "helper", "lib"), "-e", probe, RUN, self.d],
@@ -274,7 +274,7 @@ class Modes(unittest.TestCase):
                 self.assertRegex(out, r"(?m)^# passed 3, failed 0, ")
 
     def test_no_native_call_fails(self):
-        self.case("a", PERL_STATUS)
+        self.case("a", PERL_RULINGS)
         code, out = self.run_pl("--mode", "mixed", "--native-bin", STUB)
         self.assertEqual(code, 1, out)
         self.assertRegex(out, r"(?m)^ok 1 - a$")
@@ -296,8 +296,8 @@ class Modes(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("STORE_NATIVE_BIN"), "no STORE_NATIVE_BIN (a build of native/)")
     def test_a_real_build(self):
-        """The real helper through the launcher: it answers ident, Perl answers status."""
-        self.case("a", PERL_IDENT, PERL_STATUS)
+        """The real helper through the launcher: it answers ident, Perl answers rulings."""
+        self.case("a", PERL_IDENT, PERL_RULINGS)
         code, out = self.run_pl("--mode", "mixed", "--native-bin", os.environ["STORE_NATIVE_BIN"])
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"(?m)^# mode mixed: 1 helper calls ran natively, 1 in Perl$")
