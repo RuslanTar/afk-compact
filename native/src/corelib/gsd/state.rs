@@ -395,7 +395,9 @@ fn gsd_line(out: &mut Session, st: &Val, g: &Val, d: Option<&Val>, place: &Place
     out.state = file.filter(|f| fs::path(&f.b).is_file());
     // GSD work in another checkout than this session's: its commands need --cwd
     let flag = cwd_flag(root.as_ref(), place.here_root.as_ref());
-    let pointer = shared(root.as_ref()).filter(|_| ws.is_none());
+    // read for flat work alone, as in Perl: the file may be one that blocks its reader
+    let pointer = root.as_ref().filter(|_| ws.is_none());
+    let pointer = shared(pointer);
     let caution = cautions(pointer, flag.is_none());
     let caution = caution.iter().map(|c| cat!(" (", c, ")"));
     Work {

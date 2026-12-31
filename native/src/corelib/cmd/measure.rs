@@ -44,7 +44,7 @@ fn compact(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         if copy.is_some() {
             return usage("usage: --brief takes no --copy");
         }
-        args::out(&measure::brief(&mut rc, cwd));
+        args::out(&measure::brief(&mut rc, cwd)?);
         return Ok(0);
     }
     let transcript = opt.value("transcript").filter(|t| !t.is_empty());
@@ -54,7 +54,7 @@ fn compact(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         if copy.is_some() {
             return usage("usage: --facts takes no --copy");
         }
-        let text = measure::facts(&mut rc, cwd, id, transcript, left());
+        let text = measure::facts(&mut rc, cwd, id, transcript, left())?;
         measure::shown(&rc, &text);
         if !text.b.is_empty() {
             args::out(&text);
@@ -71,7 +71,7 @@ fn compact(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         named: true,
         ..Given::default()
     };
-    let facts = measure::compact(&mut rc, cwd, id, given);
+    let facts = measure::compact(&mut rc, cwd, id, given)?;
     // with the time of this very print: the mod's resume block heads these facts with it
     let now = timefmt::stamp(timefmt::now());
     measure::shown(

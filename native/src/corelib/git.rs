@@ -83,8 +83,11 @@ fn usable(bin: &Path) -> bool {
         return true;
     }
     // the second: outside PATH too
-    let xs = ["xcode-select", "/usr/bin/xcode-select"];
-    let Some(xs) = xs.into_iter().find_map(run::which) else {
+    let xs = run::which("xcode-select").or_else(|| {
+        let own = PathBuf::from("/usr/bin/xcode-select");
+        run::executable(&own).then_some(own)
+    });
+    let Some(xs) = xs else {
         return false;
     };
     let o = run::Opts {

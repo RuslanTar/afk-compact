@@ -80,6 +80,20 @@ sub session {
     put($p, join('', map { "$_\n" } @$rows));
     call('gsd_session', $plugin, $p, $here, "$tmp/cache", $user, @cuts);
 }
+if ($what eq 'damaged') {
+    my @live = grep { join('', @$_) =~ /<command-name>\/?gsd-(?:autonomous|execute-phase|manager)/ } @sessions;
+    my @paths = ('drv', (map { "drv.$_" } qw(e mode lv mt id ws pause pause.done step root why own after flat nudged nmid)), (map { "drv.e.$_" } qw(name args hidden ts ws root via more keep last seq)),
+                 'gsd', 'gsd.root', 'gsd.name', 'ws', 'ws.0', 'ws.0.name', 'ws.0.root', 'ws.0.seq', 'ws.0.look', 'roots', 'roots.0', 'bg', 'bg.*', 'bg.*.d', 'bg.*.k', 'bg.*.ts',
+                 'bg.*.u', 'bgend', 'bgid', 'bgn', 'bgsm', 'loops', 'last', 'look', 'seq', 'wseq', 'wroot', 'sched', 'lastend');
+    my @odd = ('{}', '[]', '"x"', '5', 'true', 'false', '[1]', '[{}]', '{"a":1}', '""', '"12abc"', 'null', '"active"', '"paused"');
+    for (1 .. 1500) {
+        my $r = $live[rnd(scalar @live)];
+        my $p = "$tmp/t/" . ++$k . '.jsonl';
+        put($p, join('', map { "$_\n" } @$r));
+        call('gsd_damaged', $plugin, $p, "$tmp/repo", "$tmp/cache", '', 1 + rnd(scalar @$r), $paths[rnd(scalar @paths)], $odd[rnd(scalar @odd)]);
+    }
+    exit;
+}
 if ($what eq 'cases') {
     for my $s (@sessions) { session($s, "$tmp/repo", '', sort { $a <=> $b } rnd(1 + @$s), rnd(1 + @$s)) }
     exit;
@@ -96,9 +110,32 @@ for (1 .. 600) {
         my @more = grep { defined } @$o[$from .. $from + $len];
         if (rnd(4)) { splice(@r, $at, 0, @more) } elsif (@r > 2) { splice(@r, $at, 1 + rnd(3)) if $at < @r }
     }
-    @r = grep { length($_) < 200000 } @r;
+    @r = grep { length($_) < 200000 } map { $_ // '' } @r;
+    # a message of background work in a row shown in the transcript only: its mark stays in the state
+    my @mark;
+    for my $i (reverse 0 .. $#r) {
+        next unless $r[$i] =~ /<(?:agent|teammate)-message |<task-notification>/ && $r[$i] =~ /"type":"user"/ && rnd(2);
+        (my $x = $r[$i]) =~ s/\A\{/{"isVisibleInTranscriptOnly":true,/;
+        splice(@r, $i, 0, $x);
+        push @mark, $i + 1;
+    }
+    # a value of another kind in some rows
+    for (1 .. rnd(4)) {
+        next unless @r;
+        my $i = rnd(scalar @r);
+        my $j = eval { $js->decode($r[$i]) } // next;
+        my ($at, $k) = ($j, undef);
+        while (ref $at eq 'HASH' && %$at || ref $at eq 'ARRAY' && @$at) {
+            if (ref $at eq 'HASH') { my @k = sort keys %$at; $k = \$at->{ $k[rnd(scalar @k)] } } else { $k = \$at->[rnd(scalar @$at)] }
+            $at = $$k;
+            last unless rnd(5);
+        }
+        my @odd = ([], {}, [1], { a => 1 }, JSON::PP::true(), JSON::PP::false(), undef, 0, 5, '', '0', 'x', 1.5);
+        $$k = $odd[rnd(scalar @odd)] if $k;
+        $r[$i] = $js->encode($j);
+    }
     my @here = ("$tmp/repo", "$tmp/repo", "$tmp/other", "$tmp/none");
-    session(\@r, $here[rnd(4)], rnd(5) ? '' : 'my-loop; gsd-plan-phase;/GSD:quick', sort { $a <=> $b } rnd(1 + @r), rnd(1 + @r));
+    session(\@r, $here[rnd(4)], rnd(5) ? '' : 'my-loop; gsd-plan-phase;/GSD:quick', sort { $a <=> $b } rnd(1 + @r), rnd(1 + @r), @mark);
 }
 "##;
 
@@ -133,6 +170,34 @@ my %F = (
     },
     gsd_state => sub { t(gsd::_state_text($_[0])) },
     gsd_path => sub { my ($sid, $given, @d) = @_; b(gsd::transcript_path($sid, $given, @d)) },
+    # a scan up to a row, its cache with one value changed, then the rest
+    ioreg => sub { my ($own) = @_; b(-x $own ? $own : util::which('ioreg')) },
+    gsd_damaged => sub {
+        my ($root, $path, $here, $dir, $user, $cut, $where, $odd) = @_;
+        ctx::init("$root/helper");
+        my ($cache, $copy) = ("$dir/gsd-scan.json", "$dir/grow.jsonl");
+        unlink $cache, $copy;
+        my @l = split /^/, util::read_file($path);
+        no warnings 'redefine';
+        local *rc::val = sub { return undef };
+        my $add = sub { open(my $h, '>>:raw', $copy) or die; print $h @_; close $h };
+        my $ask = sub { eval { gsd::session(sid => 'x', transcript => $copy, cwd => $here, cache_dir => $dir, budget_ms => 600000) } // { status => 'unread', lines => [] } };
+        $add->(@l[0 .. $cut - 1]);
+        $ask->();
+        my $c = jsonc::decode(util::read_file($cache));
+        my @w = split /\./, $where;
+        my $at = \$c->{state};
+        for my $w (@w) {
+            if (ref $$at eq 'HASH') { $w = (sort keys %$$at)[0] // 'none' if $w eq '*'; $at = \$$at->{$w} }
+            elsif (ref $$at eq 'ARRAY' && $w eq '0' && @$$at) { $at = \$$at->[0] }
+            else { $at = undef; last }
+        }
+        $$at = jsonc::decode($odd) if $at;
+        util::write_atomic($cache, jsonc::encode_bytes($c) . "\n", 0600);
+        $add->(@l[$cut .. $#l]);
+        my $s = $ask->();
+        return [t($s->{status}), map { t($_) } @{ $s->{lines} }];
+    },
     gsd_session => sub {
         my ($root, $path, $here, $dir, $user, @cuts) = @_;
         ctx::init("$root/helper");
@@ -162,6 +227,22 @@ while (my $l = <STDIN>) {
 }
 "##;
 
+fn b64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in data.chunks(3) {
+        let n = c.iter().fold(0u32, |n, &b| n << 8 | u32::from(b)) << (8 * (3 - c.len()));
+        for k in 0..4 {
+            out.push(if k <= c.len() {
+                T[(n >> (18 - 6 * k)) as usize & 63] as char
+            } else {
+                '='
+            });
+        }
+    }
+    out
+}
+
 struct Tmp(PathBuf);
 
 impl Drop for Tmp {
@@ -170,9 +251,13 @@ impl Drop for Tmp {
     }
 }
 
-fn run(mut c: Command, home: &Path, lines: &str) -> String {
+fn run(c: Command, home: &Path, lines: &str) -> String {
+    run_with(c, home, "/usr/bin:/bin", lines)
+}
+
+fn run_with(mut c: Command, home: &Path, path: &str, lines: &str) -> String {
     c.env_clear()
-        .env("PATH", "/usr/bin:/bin")
+        .env("PATH", path)
         .env("HOME", home)
         .env("TZ", "Etc/GMT-3")
         .env("STORE_TEST_MODE", "1")
@@ -215,7 +300,8 @@ fn shown(s: &str) -> String {
     out
 }
 
-fn same(what: &str, least: usize) {
+/// The calls, and what Perl and the native helper answer.
+fn both(what: &str, least: usize) -> (Vec<String>, Vec<String>, Vec<String>) {
     let t = Tmp(std::fs::canonicalize(common::fresh_dir("gsd")).unwrap());
     let home = t.0.join("home");
     std::fs::create_dir_all(&home).unwrap();
@@ -229,12 +315,17 @@ fn same(what: &str, least: usize) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_store"));
     c.args(["__test", "corelib", "--root"]).arg(repo());
     let n = run(c, &home, &calls);
-    let (p, n): (Vec<&str>, Vec<&str>) = (p.lines().collect(), n.lines().collect());
-    let calls: Vec<&str> = calls.lines().collect();
+    let lines = |s: &str| -> Vec<String> { s.lines().map(String::from).collect() };
+    let (calls, p, n) = (lines(&calls), lines(&p), lines(&n));
     assert_eq!((p.len(), n.len()), (calls.len(), calls.len()));
     assert!(calls.len() >= least, "only {} calls", calls.len());
     let failed = p.iter().find(|l| l.contains("\"err\""));
     assert!(failed.is_none(), "the Perl side failed: {failed:?}");
+    (calls, p, n)
+}
+
+fn same(what: &str, least: usize) {
+    let (calls, p, n) = both(what, least);
     // a file made anew may get another number
     let mask = |l: &str| {
         let l = shown(l);
@@ -248,7 +339,7 @@ fn same(what: &str, least: usize) {
     };
     let mut bad = Vec::new();
     for i in 0..calls.len() {
-        let (a, b) = (mask(n[i]), mask(p[i]));
+        let (a, b) = (mask(&n[i]), mask(&p[i]));
         if a != b {
             let at = a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
             let cut = |s: &str| {
@@ -272,6 +363,26 @@ fn same(what: &str, least: usize) {
     );
 }
 
+/// A cache someone damaged: Perl ends such a scan or reads on. Here the answer is Perl's or `unread`,
+/// so a driver is never said to be active where Perl does not say so with the same line.
+#[test]
+fn a_damaged_cache_makes_no_driver_active() {
+    let (calls, p, n) = both("damaged", 1500);
+    let active = |l: &str| shown(l).contains("Active driver:");
+    let (mut unread, mut kept) = (0, 0);
+    for i in 0..calls.len() {
+        if n[i] == p[i] {
+            kept += usize::from(active(&n[i]));
+            continue;
+        }
+        let (n, p) = (shown(&n[i]), shown(&p[i]));
+        let call = &calls[i][calls[i].len() - 200..];
+        assert!(n.contains(r#""v":["unread"]"#), "{call}\n{n}\n{p}");
+        unread += 1;
+    }
+    assert!(kept > 50, "only {kept} active drivers, {unread} unread");
+}
+
 #[test]
 fn texts_match_perl() {
     same("texts", 6000);
@@ -285,4 +396,102 @@ fn case_transcripts_match_perl() {
 #[test]
 fn mixed_transcripts_match_perl() {
     same("mixes", 600);
+}
+
+/// macOS's ioreg is run from its own place or by its name on PATH, never as its whole path under a
+/// folder of PATH.
+#[test]
+fn a_program_with_its_own_place_is_found_as_in_perl() {
+    use std::os::unix::fs::PermissionsExt;
+    let t = Tmp(std::fs::canonicalize(common::fresh_dir("gsd-which")).unwrap());
+    let put = |p: &str| {
+        let p = t.0.join(p);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    };
+    let nested = put("d/no/such/ioreg");
+    let named = put("e/ioreg");
+    let hex = |s: &str| s.bytes().map(|b| format!("{b:02x}")).collect::<String>();
+    let ask = |own: &str, path: &str| {
+        let l = r#"{"id":"1","in":{"fn":"ioreg","args":[{"$b64":"OWN"}]}}"#;
+        let l = l.replace("OWN", &b64(own.as_bytes())) + "\n";
+        let mut p = Command::new("/usr/bin/perl");
+        p.arg("-I").arg(repo().join("plugin/helper/lib"));
+        p.args(["-e", REF]);
+        let mut n = Command::new(env!("CARGO_BIN_EXE_store"));
+        n.args(["__test", "corelib", "--root"]).arg(repo());
+        let (p, n) = (run_with(p, &t.0, path, &l), run_with(n, &t.0, path, &l));
+        assert_eq!(n, p);
+        p
+    };
+    let dir = |d: &str| t.0.join(d).to_str().unwrap().to_string();
+    assert!(ask("/no/such/ioreg", &dir("d")).contains("null"));
+    let both = format!("{}:{}", dir("d"), dir("e"));
+    let named = named.to_str().unwrap();
+    assert!(ask("/no/such/ioreg", &both).contains(&hex(named)));
+    let own = nested.to_str().unwrap();
+    assert!(ask(own, &both).contains(&hex(own)));
+}
+
+/// The shared pointer is not opened for work with a workstream of its own: one that blocks its reader
+/// (a pipe) holds neither side up.
+#[test]
+fn the_shared_pointer_is_read_for_flat_work_alone() {
+    let t = Tmp(std::fs::canonicalize(common::fresh_dir("gsd-pointer")).unwrap());
+    let root = t.0.join("repo");
+    std::fs::create_dir_all(root.join(".planning/workstreams/workstream-a")).unwrap();
+    std::fs::create_dir_all(t.0.join("cache")).unwrap();
+    let pointer = root.join(".planning/active-workstream");
+    let path = |p: &Path| p.to_str().unwrap().to_string();
+    let call = |ws: &str| {
+        let row = r#"{"type":"user","cwd":"ROOT","timestamp":"2026-10-26T10:00:00.000Z","message":{"role":"user","content":"<command-name>/gsd-plan-phase</command-name>\n<command-args>3WS</command-args>"}}"#;
+        let row = row.replace("ROOT", &path(&root)).replace("WS", ws) + "\n";
+        std::fs::write(t.0.join("t.jsonl"), row).unwrap();
+        let args = [
+            path(&repo().join("plugin")),
+            path(&t.0.join("t.jsonl")),
+            path(&root),
+            path(&t.0.join("cache")),
+            String::new(),
+        ];
+        let args = args.map(|a| format!(r#"{{"$b64":"{}"}}"#, b64(a.as_bytes())));
+        let args = args.join(",");
+        format!(r#"{{"id":"1","in":{{"fn":"gsd_session","args":[{args}]}}}}"#) + "\n"
+    };
+    let ask = |line: &str| -> [String; 2] {
+        let mut p = Command::new("perl");
+        p.arg("-I").arg(repo().join("plugin/helper/lib"));
+        p.args(["-e", REF]);
+        let mut n = Command::new(env!("CARGO_BIN_EXE_store"));
+        n.args(["__test", "corelib", "--root"]).arg(repo());
+        [p, n].map(|c| {
+            let (home, line) = (t.0.clone(), line.to_string());
+            let (tx, rx) = std::sync::mpsc::channel();
+            let w = std::thread::spawn(move || tx.send(run(c, &home, &line)));
+            let wait = std::time::Duration::from_secs(60);
+            let got = rx.recv_timeout(wait);
+            if got.is_err() {
+                // a writer that comes and goes lets the reader end
+                drop(std::fs::OpenOptions::new().write(true).open(&pointer));
+            }
+            let _ = w.join();
+            shown(&got.expect("the answer waits for the pointer's reader"))
+        })
+    };
+    std::fs::write(&pointer, "workstream-a\n").unwrap();
+    for out in ask(&call("")) {
+        assert!(
+            out.contains("active-workstream names workstream-a"),
+            "{out}"
+        );
+    }
+    std::fs::remove_file(&pointer).unwrap();
+    let made = Command::new("mkfifo").arg(&pointer).status().unwrap();
+    assert!(made.success());
+    for out in ask(&call(" --ws workstream-a")) {
+        assert!(out.contains("--ws workstream-a"), "{out}");
+        assert!(!out.contains("active-workstream names"), "{out}");
+    }
 }
