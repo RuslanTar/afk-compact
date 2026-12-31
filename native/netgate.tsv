@@ -381,6 +381,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/corelib/copies_save.rs
 
+## src/corelib/testcopies.rs
+
 ## src/corelib/plugver.rs
 
 ## src/corelib/measure.rs
