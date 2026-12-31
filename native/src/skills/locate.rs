@@ -536,7 +536,7 @@ fn say_state(w: &Where, buckets: &[PStr], out: &mut Cli) {
         l.iter().for_each(|f| out.say(&glue(&[&"state-file: ", f])));
     }
     let l = buckets.iter();
-    let mut drafts: Vec<_> = l.flat_map(|b| store_lists::drafts_in(b)).collect();
+    let mut drafts: Vec<_> = l.flat_map(store_lists::drafts_in).collect();
     drafts.sort_by_key(|d| std::cmp::Reverse(d.epoch));
     for d in drafts.iter().take(3) {
         let sid = d.sid.clone().unwrap_or_else(empty);

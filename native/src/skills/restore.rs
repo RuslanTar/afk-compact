@@ -157,7 +157,7 @@ pub fn stash(argv: &[OsString]) -> i32 {
         let (stem, ext) = split_ext(&sutil::basename(&src));
         let stem = glue(&[&stamps::stem_time(now), &"_", &stem]);
         let dest = stamps::unique_path(&dir, &stem, ext)?;
-        let mut write = |text: &PStr| match sutil::write_excl(&dest, text, 0o600)? {
+        let write = |text: &PStr| match sutil::write_excl(&dest, text, 0o600)? {
             true => Ok(()),
             false => Err(End::die("stash: exists")),
         };

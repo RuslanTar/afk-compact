@@ -51,9 +51,7 @@ impl Patch {
 /// skills::evidence_cmd::_git_bytes: up to one byte over the file cap is kept, so a patch over the cap is
 /// seen as such; None when git did not end with 0.
 fn git_bytes(top: &PStr, args: &[&[u8]], stdin: Option<Vec<u8>>) -> Option<Vec<u8>> {
-    if gitfacts::usable().is_none() {
-        return None;
-    }
+    gitfacts::usable()?;
     util::trace("git");
     let mut argv: Vec<OsString> = vec!["git".into(), "-C".into(), util::os_word(&top.b)];
     argv.extend(args.iter().map(|a| util::os_word(a)));

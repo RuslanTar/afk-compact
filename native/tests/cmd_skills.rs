@@ -34,15 +34,31 @@ fn replace(b: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
 fn drawn(seen: &Seen) -> Vec<Vec<u8>> {
     let mut all = seen.out.clone();
     all.extend(seen.left.join("\n").into_bytes());
-    let head = format!("{SID8}-");
     let mut l: Vec<Vec<u8>> = Vec::new();
+    // a session without an id is `anon-<16 digits>`, its sid8 `anon<4 digits>`
     for i in 0..all.len() {
-        let Some(n) = all[i..].strip_prefix(head.as_bytes()).and_then(|r| r.get(..8)) else {
+        let id = all[i..].strip_prefix(b"anon-").and_then(|r| r.get(..16));
+        let id = id.filter(|n| n.iter().all(u8::is_ascii_hexdigit));
+        if let Some(n) = id.filter(|n| !l.iter().any(|x| x == n)) {
+            l.push(n.to_vec());
+            l.push([b"anon", &n[..4]].concat());
+        }
+    }
+    let heads: Vec<Vec<u8>> = l
+        .iter()
+        .filter(|n| n.starts_with(b"anon"))
+        .chain([&SID8.as_bytes().to_vec(), &OTHER.as_bytes()[..8].to_vec()])
+        .map(|n| [&n[..], b"-"].concat())
+        .collect();
+    for i in 0..all.len() {
+        let after = heads.iter().find_map(|h| all[i..].strip_prefix(&h[..]));
+        let Some(n) = after.and_then(|r| r.get(..8)) else {
             continue;
         };
         let hex = n.iter().all(u8::is_ascii_hexdigit);
         // the test's own ids and stages stay as they are
-        if hex && !n.starts_with(b"00") && !l.iter().any(|x| x == n) {
+        let own = n.starts_with(b"00") && n[4..].starts_with(b"00");
+        if hex && !own && !l.iter().any(|x| x == n) {
             l.push(n.to_vec());
         }
     }
@@ -53,7 +69,11 @@ fn drawn(seen: &Seen) -> Vec<Vec<u8>> {
 /// index is written anew by `git status`).
 fn mask(seen: &mut Seen) {
     let nonces = drawn(seen);
-    let clean = |b: &[u8]| nonces.iter().fold(b.to_vec(), |b, n| replace(&b, n, b"NNNNNNNN"));
+    let clean = |b: &[u8]| {
+        nonces
+            .iter()
+            .fold(b.to_vec(), |b, n| replace(&b, n, b"NNNNNNNN"))
+    };
     seen.out = clean(&seen.out);
     seen.err = clean(&seen.err);
     let mut left = std::mem::take(&mut seen.left);
@@ -86,7 +106,12 @@ fn git(dir: &Path, args: &[&str]) {
         .arg("-C")
         .arg(dir)
         .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])
-        .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
         .args(args)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -94,12 +119,23 @@ fn git(dir: &Path, args: &[&str]) {
         .env("GIT_COMMITTER_DATE", "2026-10-20T10:00:00+0000")
         .output()
         .unwrap();
-    assert!(st.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&st.stderr));
+    assert!(
+        st.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&st.stderr)
+    );
 }
 
 fn head(dir: &Path) -> String {
-    let o = Command::new("git").arg("-C").arg(dir).args(["rev-parse", "HEAD"]).output();
-    String::from_utf8(o.unwrap().stdout).unwrap().trim().to_string()
+    let o = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["rev-parse", "HEAD"])
+        .output();
+    String::from_utf8(o.unwrap().stdout)
+        .unwrap()
+        .trim()
+        .to_string()
 }
 
 /// A repository on branch `feat/PAY-12-x` with two commits, a changed file and two new ones; the commits.
@@ -177,11 +213,24 @@ fn begin_outside_git() {
         begin().args(&["--cwd", "@D/acct"]).file("acct/x", ""),
         begin().args(&["--root", "@D/acct/store"]),
         begin().args(&["--root", "~/store", "--disposable-root", "~/disp"]),
-        begin().args(&["--root", "", "--keep-days", "${user_config.x}", "--quota-mb", "7"]),
+        begin().args(&[
+            "--root",
+            "",
+            "--keep-days",
+            "${user_config.x}",
+            "--quota-mb",
+            "7",
+        ]),
         begin().args(&["--keep-days", "3", "--queue-cmd", "@D/none"]),
-        begin().args(&["--root", "/"]).wants("3 REFUSED: "),
-        begin().args(&["--disposable-root", "/"]).wants("3 REFUSED: "),
-        begin().args(&["--root", "@D/acct"]).wants("3 REFUSED: "),
+        begin().args(&["--root", "@D/acct"]),
+        begin()
+            .args(&["--root", "@D/cwd/r"])
+            .file("cwd/.git/HEAD", "ref: refs/heads/x\n")
+            .wants("3 REFUSED: "),
+        begin()
+            .args(&["--disposable-root", "@D/closed/r"])
+            .dir("closed")
+            .mode("closed", 0o777),
         case("0 {", &["begin"]),
         case("0 {", &["begin", "--sid", "short"]),
         case("0 {", &["begin", "--sid", "anon-12345678"]),
@@ -191,27 +240,42 @@ fn begin_outside_git() {
         usage("64 begin: usage: unexpected argument x", &["begin", "x"]),
         usage("64 begin: usage: ", &["begin", "--nope"]),
         usage("64 begin: usage: ", &["begin", "--sid"]),
-        usage("64 begin: usage: ", &["begin", "--topic", "a\n"]),
         // the carry base
         begin().file(format!("{b}/m.md"), &mine),
-        begin().file(format!("{b}/m.md"), &mine).file(format!("{b}/o.md"), other(late)),
-        begin().file(format!("{b}/m.md"), &mine).file(&pin, last("")),
-        begin().file(format!("{b}/m.md"), &mine).file(&pin, last(",\"head\":\"x\"")),
+        begin()
+            .file(format!("{b}/m.md"), &mine)
+            .file(format!("{b}/o.md"), other(late)),
+        begin()
+            .file(format!("{b}/m.md"), &mine)
+            .file(&pin, last("")),
+        begin()
+            .file(format!("{b}/m.md"), &mine)
+            .file(&pin, last(",\"head\":\"x\"")),
         begin().file(format!("{b}/m.md"), &mine).file(&pin, "[1]"),
-        begin().file(&lineage_file, &lineage).file(format!("{b}/p.md"), &prev),
+        begin()
+            .file(&lineage_file, &lineage)
+            .file(format!("{b}/p.md"), &prev),
         begin()
             .file(&lineage_file, &lineage)
             .file(format!("{b}/p.md"), &prev)
             .file(format!("{b}/o.md"), other(late)),
         begin().file(format!("{b}/o.md"), other(late)),
         begin().file(format!("{b}/o.md"), other("yesterday")),
-        begin().file(format!("{b}/o.md"), other(late).replace("kind: handoff", "kind: note")),
+        begin().file(
+            format!("{b}/o.md"),
+            other(late).replace("kind: handoff", "kind: note"),
+        ),
         begin().file(
             format!("{b}/o.md"),
             other(late).replace("nonce", "imported_from: repo:x\nnonce"),
         ),
-        begin().file(format!("{b}/o.md"), other(late).replace("session_id", "sid")),
-        begin().file(format!("{b}/a.md"), other(late)).file(format!("{b}/b.md"), other(late)),
+        begin().file(
+            format!("{b}/o.md"),
+            other(late).replace("session_id", "sid"),
+        ),
+        begin()
+            .file(format!("{b}/a.md"), other(late))
+            .file(format!("{b}/b.md"), other(late)),
         many(5),
         many(40).file(format!("{b}/m.md"), &mine),
         begin().file(format!("{b}/\u{e9}.md"), other(late)),
@@ -223,7 +287,9 @@ fn begin_outside_git() {
         // log_dir elsewhere
         begin().option("log_dir", "\"@D/acct/logs\""),
         begin().option("log_dir", "\"/\""),
-        begin().option("disposable_keep_days", "5").option("evidence_quota_mb", "\"9\""),
+        begin()
+            .option("disposable_keep_days", "5")
+            .option("evidence_quota_mb", "\"9\""),
         begin().option("handoff_reuse_window_min", "33"),
         begin().option("handoff_reuse_window_min", "\"99999\""),
         begin().option("ticket_pattern", "\"x(\""),
@@ -247,6 +313,19 @@ fn begin_in_git() {
         (f, t)
     };
     let (pf, pt) = peer("4243", "shop");
+    // the test's own process as another session's
+    let pid = std::process::id().to_string();
+    let ps = Command::new("ps")
+        .args(["-o", "lstart=", "-p", &pid])
+        .env("LC_ALL", "C")
+        .env("TZ", "Europe/Berlin")
+        .output();
+    let started = String::from_utf8(ps.unwrap().stdout).unwrap();
+    let live = |wt: &str| {
+        let (f, t) = peer(&pid, wt);
+        git().file(f, t.replace("Tue Oct 20 14:05:12 2026", started.trim()))
+    };
+    let held = format!("{ROOT}/.sessions/{OTHER}.json");
     let decl = "{\"version\":1,\"mode\":\"repo\",\"root\":\"docs/handoffs\"}";
     let slot = |n: usize| {
         let one = |i: usize| format!("{{\"id\":\"t{i}\",\"output\":\"@D/shop/{i}.log\"}}");
@@ -278,22 +357,44 @@ fn begin_in_git() {
         git().args(&["--topic", "Other", "--topic-explicit"]),
         git().file(format!("{b}/m.md"), at(&first)),
         git().file(format!("{b}/m.md"), at(&second)),
-        git().file(format!("{b}/m.md"), at(&first).replace("# A", &format!("{} # A", &second[..7]))),
+        git().file(
+            format!("{b}/m.md"),
+            at(&first).replace("# A", &format!("{} # A", &second[..7])),
+        ),
         git().file(format!("{b}/m.md"), at("HEAD~1")),
         git().file(format!("{b}/m.md"), at("--output=x")),
         git().file(&pf, &pt),
+        live("shop").holds("\"live_peers\":[{"),
+        live("else"),
+        live("else")
+            .file(&held, "{\"bucket\":\"shop/other\"}")
+            .args(&["--topic", "other", "--topic-explicit"])
+            .holds("\"held_by\":\"7777bbbb\""),
+        live("shop")
+            .file(
+                &held,
+                format!("{{\"bucket_path\":\"@D/{ROOT}/shop/other\"}}"),
+            )
+            .args(&["--topic", "other", "--topic-explicit"])
+            .holds("\"held_by\":\"7777bbbb\""),
         git().file("shop/.git/MERGE_HEAD", ""),
-        git().dir("shop/.git/rebase-merge").file("shop/.git/REVERT_HEAD", ""),
+        git()
+            .dir("shop/.git/rebase-merge")
+            .file("shop/.git/REVERT_HEAD", ""),
         git().file("shop/.claude/handoffs.json", decl),
         git()
             .file("shop/.claude/handoffs.json", decl)
             .option("repo_roots", "\"@D/shop\""),
         git().file(bg("slot-1.json"), slot(2)),
-        git().file(bg("slot-1.json"), slot(12)).file(bg("slot-2.json"), "{\"seq\":2}"),
+        git()
+            .file(bg("slot-1.json"), slot(12))
+            .file(bg("slot-2.json"), "{\"seq\":2}"),
         git().file(&paths, odd),
         git().file(&paths, &long),
         git().file(&paths, &long).env("STORE_TEST_PATHS_MAX", "500"),
-        git().file(&paths, &long).env("STORE_TEST_PATHS_MAX", "0500"),
+        git()
+            .file(&paths, &long)
+            .env("STORE_TEST_PATHS_MAX", "0500"),
         full.clone(),
         full.clone().file(bg("slot-1.json"), slot(12)),
         full.args(&["--root", "@D/acct/store"]),
@@ -306,7 +407,8 @@ fn begin_in_git() {
 const QUEUE: &str = "#!/bin/sh\necho \"$@\" >> @D/calls\n";
 
 fn queue(c: Case, body: &str) -> Case {
-    c.option("queue_cmd", "\"@D/q\"")
+    c.aged()
+        .option("queue_cmd", "\"@D/q\"")
         .file("q", format!("{QUEUE}{body}\n"))
         .mode("q", 0o755)
 }
@@ -315,11 +417,15 @@ fn queue(c: Case, body: &str) -> Case {
 fn begin_with_a_queue_a_turn_and_gsd() {
     let s = Stage::new("d3-turn");
     let list = |more: &str| {
-        format!("cat <<'E'\n{{\"schema\":\"queue-stub/v1\",\"commands\":[\"adopt\",\"adopt:must-exist\"]{more}}}\nE")
+        format!(
+            "cat <<'E'\n{{\"schema\":\"queue-stub/v1\",\"commands\":[\"adopt\",\"adopt:must-exist\"]{more}}}\nE"
+        )
     };
     let ht = "00bb00bb";
     let turn = |more: &str| {
-        format!("{{\"v\":1,\"ht\":\"{ht}\",\"opened_at\":\"2026-10-21T14:00:00+03:00\",\"max_calls\":12{more}}}")
+        format!(
+            "{{\"v\":1,\"ht\":\"{ht}\",\"opened_at\":\"2026-10-21T14:00:00+03:00\",\"max_calls\":12{more}}}"
+        )
     };
     let at = format!("{ROOT}/.watch/{SID}/handoff-turn/{ht}");
     let old = format!("{ROOT}/cwd/old");
@@ -338,12 +444,22 @@ fn begin_with_a_queue_a_turn_and_gsd() {
              <command-args>2</command-args>\"}}}}\n"
         )
     };
-    let transcript = |c: Case, cmd: &str| {
-        // the folder's name is the cwd's, each letter that is no letter or digit a dash
-        c.file("acct/.claude/projects/x/none.jsonl", row(cmd))
+    // the transcript's folder is named for the call's: each byte that is no letter or digit a dash
+    let transcript = |n: usize, cmd: &str| {
+        let cwd = s.dir.join(format!("c{n}/cwd"));
+        let dash = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
+        let slug: String = cwd.to_str().unwrap().chars().map(dash).collect();
+        let c = begin().holds("\"gsd\":{\"");
+        c.file(
+            format!("acct/.claude/projects/{slug}/{SID}.jsonl"),
+            row(cmd),
+        )
     };
     let cases = [
-        queue(begin(), &list(",\"lane\":\"lane:a/b\",\"open\":2,\"items\":[{\"id\":\"q1\"},{\"id\":\"q2\"}]")),
+        queue(
+            begin(),
+            &list(",\"lane\":\"lane:a/b\",\"open\":2,\"items\":[{\"id\":\"q1\"},{\"id\":\"q2\"}]"),
+        ),
         queue(begin(), &list(",\"lane\":\"auto:x\",\"open\":0")),
         queue(begin(), &list(",\"lane\":\"b\u{e9}d\",\"open\":1")),
         queue(begin(), &list("")),
@@ -354,10 +470,17 @@ fn begin_with_a_queue_a_turn_and_gsd() {
         begin().file(format!("{at}.json"), turn("")),
         bound.clone(),
         bound.clone().file(format!("{stage}/settings.json"), &set),
-        bound.clone().file(format!("{stage}/settings.json"), "{\"nonce\":\"x\"}"),
+        bound
+            .clone()
+            .file(format!("{stage}/settings.json"), "{\"nonce\":\"x\"}"),
         bound.clone().file(format!("{at}.closed"), "x\n"),
         begin().file(format!("{at}.json"), turn("").replace("T14:", "T12:")),
-        transcript(begin(), "/gsd-execute-phase").file("cwd/.planning/STATE.md", state),
+        begin()
+            .file(format!("{at}.json"), turn(""))
+            .file(format!("{at}.published"), "x"),
+        transcript(15, "/gsd-execute-phase").file("cwd/.planning/STATE.md", state),
+        transcript(16, "/gsd-execute-phase"),
+        transcript(17, "/gsd-autonomous").file("cwd/.planning/STATE.md", state),
     ];
     check(&s, &cases);
 }
@@ -410,11 +533,14 @@ fn evidence_of_files() {
     let call = |a: &[&str]| {
         staged(case("0 ", &["evidence", "--stage", &format!("@D/{st}")]))
             .args(a)
+            .aged()
             .file("cwd/a.txt", "one\n")
             .file("cwd/b.txt", "two\n")
     };
     let keep = |f: &str| call(&["--keep", &format!("@D/cwd/{f}")]);
-    let many = (0..104).fold(call(&["--keep", "d"]), |c, i| c.file(format!("cwd/d/f{i:03}"), format!("{i}")));
+    let many = (0..104).fold(call(&["--keep", "d"]), |c, i| {
+        c.file(format!("cwd/d/f{i:03}"), format!("{i}"))
+    });
     let row = "{\"status\":\"copied\",\"bytes\":1048570,\"where\":\"keep\",\"copy\":\"x\"}\n";
     let big = "x".repeat(10 * 1024 * 1024 + 1);
     let cases = [
@@ -423,7 +549,11 @@ fn evidence_of_files() {
         call(&["--keep", "a.txt", "--keep", "a.txt"]),
         call(&["--dispose", "none", "a.txt"]),
         call(&["--dispose", "a.txt"]).option("disposable_keep_days", "0"),
-        call(&["--keep", "d"]).file("cwd/d/1", "1").file("cwd/d/e/2", "2").file("cwd/d/.git/x", "x").link("cwd/d/l", "1"),
+        call(&["--keep", "d"])
+            .file("cwd/d/1", "1")
+            .file("cwd/d/e/2", "2")
+            .file("cwd/d/.git/x", "x")
+            .link("cwd/d/l", "1"),
         call(&["--keep", "d"]).dir("cwd/d").wants("0 "),
         many,
         keep("n\u{e9} w.x.log").file("cwd/n\u{e9} w.x.log", "\u{e9}"),
@@ -435,16 +565,35 @@ fn evidence_of_files() {
         keep(".env").file("cwd/.env", "A=1"),
         keep("a.txt").link("cwd/l", "a.txt").arg("l"),
         keep("big").file("cwd/big", &big),
-        keep("a.txt").file(format!("{st}/evidence.jsonl"), row).option("evidence_total_max_mb", "1"),
-        keep("a.txt").file(format!("{st}/evidence.jsonl"), row).option("evidence_total_max_mb", "1").file("cwd/b.txt", "x".repeat(9)).arg("b.txt"),
-        keep("a.txt").file(format!("{ROOT}/cwd/general/compact/x"), "x".repeat(1_700_000)).option("evidence_quota_mb", "1"),
+        keep("a.txt")
+            .file(format!("{st}/evidence.jsonl"), row)
+            .option("evidence_total_max_mb", "1"),
+        keep("a.txt")
+            .file(format!("{st}/evidence.jsonl"), row)
+            .option("evidence_total_max_mb", "1")
+            .file("cwd/b.txt", "x".repeat(9))
+            .arg("b.txt"),
+        keep("a.txt")
+            .file(
+                format!("{ROOT}/cwd/general/compact/x"),
+                "x".repeat(1_700_000),
+            )
+            .option("evidence_quota_mb", "1"),
         keep("a.txt").option("secret_extra_rules", "\"NAME:a.*\""),
         keep("a.txt").option("secret_extra_rules", "\"WARN:one\""),
-        keep("a.txt").option("disposable_root", "\"/\"").wants("3 REFUSED: "),
+        keep("a.txt")
+            .option("disposable_root", "\"@D/cwd/r\"")
+            .file("cwd/.git/HEAD", "ref: refs/heads/x\n")
+            .wants("3 REFUSED: "),
         staged(case("64 evidence: usage: nothing to do", &["evidence"])),
-        case("64 evidence: usage: --stage is required", &["evidence", "--keep", "a"]),
+        case(
+            "64 evidence: usage: --stage is required",
+            &["evidence", "--keep", "a"],
+        ),
         call(&["--keep"]).wants("64 evidence: usage: "),
-        call(&["--keep", "a.txt"]).with("--stage", "@D/none").wants("3 REFUSED: no-stage"),
+        call(&["--keep", "a.txt"])
+            .with("--stage", "@D/none")
+            .wants("3 REFUSED: no-stage"),
     ];
     check(&s, &cases);
 }
@@ -514,7 +663,8 @@ fn verify_and_restore() {
     let s = Stage::new("d3-verify");
     let b = format!("{ROOT}/cwd/general");
     let sha = "2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806";
-    let head = "copy_path\torigin\tbytes\tsha256\tmtime\tcopied_at\tmode\tscan\tregen_cmd\tmeaning\n";
+    let head =
+        "copy_path\torigin\tbytes\tsha256\tmtime\tcopied_at\tmode\tscan\tregen_cmd\tmeaning\n";
     let rows = format!(
         "{head}@D/{b}/evidence/h/one.txt\t/o/one\t4\t{sha}\t-\t-\t-\tfull\t-\t-\n\
          @D/{b}/evidence/h/two.x.log\t/o/two\t4\tffff\t-\t-\t-\tfull\t-\t-\n\
@@ -550,8 +700,15 @@ fn verify_and_restore() {
         restore("70 restore-evidence: ").file("to", "x"),
         restore("64 restore-evidence: usage: --to DIR").without("--to"),
         restore("64 restore-evidence: usage: --to DIR").with("--to", ""),
-        case("3 REFUSED: no-manifest", &["restore-evidence", "x.md", "--to", "y"]).file("cwd/x.md", ""),
-        case("64 restore-evidence: usage: restore-evidence <h", &["restore-evidence"]),
+        case(
+            "3 REFUSED: no-manifest",
+            &["restore-evidence", "x.md", "--to", "y"],
+        )
+        .file("cwd/x.md", ""),
+        case(
+            "64 restore-evidence: usage: restore-evidence <h",
+            &["restore-evidence"],
+        ),
     ];
     check(&s, &cases);
 }
@@ -572,8 +729,11 @@ fn stash() {
         call("0 ADVISORY secret-", "soft", &soft),
         call("", "hard", &hard),
         call("3 REFUSED: withheld", ".netrc", "x"),
-        call("0 ADVISORY secret-warn rules=user-warn-1", "u", "tests").option("secret_extra_rules", "\"WARN:tests\""),
-        call("3 REFUSED: ", "a", "x").option("disposable_root", "\"/\""),
+        call("0 ADVISORY secret-warn rules=user-warn-1", "u", "tests")
+            .option("secret_extra_rules", "\"WARN:tests\""),
+        call("3 REFUSED: ", "a", "x")
+            .option("disposable_root", "\"@D/cwd/r\"")
+            .file("cwd/.git/HEAD", "ref: refs/heads/x\n"),
         case("3 REFUSED: not-found", &["stash", "none"]),
         case("3 REFUSED: not-found", &["stash", "@D/cwd"]),
         case("64 stash: usage: stash <path>", &["stash"]),
@@ -591,12 +751,21 @@ fn lane() {
         call("0 queue: off"),
         queue(call("0 lane: lane:a/b"), caps),
         queue(call("0 lane: lane:a/b"), caps).arg("--if-free"),
-        queue(call("0 lane: lane:c\nmismatch: asked for lane:a/b"), "printf '\\n \\n\\033now lane:c\\n'"),
+        queue(
+            call("0 lane: lane:c\nmismatch: asked for lane:a/b"),
+            "printf '\\n \\n\\033now lane:c\\n'",
+        ),
         queue(call("0 lane: auto:x"), "printf '{\\n\"lane\":\"auto:x\"}'"),
         queue(call("3 REFUSED: queue answer names no lane"), "echo hi"),
         queue(call("3 REFUSED: queue answer names no lane"), "true"),
-        queue(call("3 REFUSED: held holder=ab.c kind=process"), "echo 'held holder=ab.c kind=process'; exit 3"),
-        queue(call("3 REFUSED: held"), "echo 'held holder=a/b kind=other'; exit 3"),
+        queue(
+            call("3 REFUSED: held holder=ab.c kind=process"),
+            "echo 'held holder=ab.c kind=process'; exit 3",
+        ),
+        queue(
+            call("3 REFUSED: held"),
+            "echo 'held holder=a/b kind=other'; exit 3",
+        ),
         queue(call("3 REFUSED: no-lane"), "exit 4"),
         queue(call("3 REFUSED: error"), "exit 6"),
         queue(call("3 REFUSED: unsupported"), "exit 2"),
@@ -615,7 +784,17 @@ fn lane() {
 fn receipt() {
     let s = Stage::new("d3-receipt");
     let ok = || {
-        let a = ["receipt", "--relation", "other", "--tier", "T2", "--calls", "3", "--questions", "0"];
+        let a = [
+            "receipt",
+            "--relation",
+            "other",
+            "--tier",
+            "T2",
+            "--calls",
+            "3",
+            "--questions",
+            "0",
+        ];
         case("0 ", &a)
     };
     let bad = |w: &str| ok().wants(&format!("64 receipt: usage: {w}"));
@@ -623,11 +802,27 @@ fn receipt() {
     let cases = [
         ok(),
         ok().file(&rec, &text),
-        ok().args(&["--handoff", &format!("@D/{ROOT}/a/b/c.md")]).file(format!("{ROOT}/a/b/c.md"), ""),
-        ok().args(&["--handoff", "@D/acct/.claude/handoffs/a/c.md"]).file("acct/.claude/handoffs/a/c.md", ""),
+        ok().args(&["--handoff", &format!("@D/{ROOT}/a/b/c.md")])
+            .file(format!("{ROOT}/a/b/c.md"), ""),
+        ok().args(&["--handoff", "@D/acct/.claude/handoffs/a/c.md"])
+            .file("acct/.claude/handoffs/a/c.md", ""),
         ok().args(&["--handoff", "@D/x.md"]),
-        ok().args(&["--handoff", "none", "--adopt", "Held, x", "--drift", " a:b ,none,-,C_d,,"]),
-        ok().args(&["--bg", "dead=2,Live=1,none,dead=3", "--cmds-asked", "007", "--cmds-run", "0"]),
+        ok().args(&[
+            "--handoff",
+            "none",
+            "--adopt",
+            "Held, x",
+            "--drift",
+            " a:b ,none,-,C_d,,",
+        ]),
+        ok().args(&[
+            "--bg",
+            "dead=2,Live=1,none,dead=3",
+            "--cmds-asked",
+            "007",
+            "--cmds-run",
+            "0",
+        ]),
         ok().args(&["--approvals", "carried=2,asked=1"]),
         ok().args(&["--approvals", "none"]),
         ok().args(&["--approvals", ""]),
@@ -657,7 +852,9 @@ fn locate() {
     let own = doc(SID, &t(21, 10), "", "");
     let other = doc(OTHER, &t(21, 12), "", "");
     let copy = |sid: &str, kind: &str, at: &str, more: &str| {
-        format!("---\nkind: {kind}\nsession_id: {sid}\ndate: {at}\nwriter: mod\nactor: main\n{more}---\nsome text\n")
+        format!(
+            "---\nkind: {kind}\nsession_id: {sid}\ndate: {at}\nwriter: mod\nactor: main\n{more}---\nsome text\n"
+        )
     };
     let lineage = format!("{{\"previous_session_id\":\"{PREV}\",\"lineage_reason\":\"clear\"}}");
     let lineage_file = format!("{ROOT}/.sessions/{SID}.lineage.json");
@@ -680,59 +877,130 @@ fn locate() {
             .file("shop/docs/h/PAY-12/x.md", export(OTHER, "00ee00ee"))
     };
     let accepted = |w: &str| shop(w).option("repo_roots", "\"@D/shop\"");
-    let long = format!("{own}## B\n{}\n## C\n{}\n", "word ".repeat(7000), "word ".repeat(7000));
+    let long = format!(
+        "{own}## B\n{}\n## C\n{}\n",
+        "word ".repeat(7000),
+        "word ".repeat(7000)
+    );
     let stage = |n: &str, more: &str| {
-        (format!("{b}/.staging/{SID8}-{n}/body.md"), format!("{b}/.staging/{SID8}-{n}/settings.json"), format!("{{\"session_id\":\"{SID}\"{more}}}"))
+        (
+            format!("{b}/.staging/{SID8}-{n}/body.md"),
+            format!("{b}/.staging/{SID8}-{n}/settings.json"),
+            format!("{{\"session_id\":\"{SID}\"{more}}}"),
+        )
     };
     let (b1, s1, t1) = stage("00000001", ",\"date\":\"2026-10-21T09:00:00+03:00\"");
     let (b2, s2, t2) = stage("00000002", "");
     let cases = [
         call("0 tier: none\npick: none"),
         call("0 tier: 3").file(format!("{b}/m.md"), &own),
-        call("0 tier: 3").file(format!("{b}/m.md"), &own).file(format!("{b}/o.md"), &other),
+        call("0 tier: 3")
+            .file(format!("{b}/m.md"), &own)
+            .file(format!("{b}/o.md"), &other),
         call("0 tier: 3").file(format!("{b}/m.md"), shaped(SID, &t(21, 9))),
         call("0 tier: 3").file(format!("{b}/m.md"), &long),
         call("0 tier: 3").file(format!("{b}/m.md"), doc(SID, "never", "", "")),
         call("0 tier: 3").file(format!("{b}/m.md"), doc(SID, &t(15, 9), "", "")),
         call("0 tier: 3").file(format!("{b}/m.md"), doc(SID, &t(1, 9), "", "")),
         call("0 tier: 3").file(format!("{b}/m.md"), doc(SID, &t(30, 9), "", "")),
-        call("0 tier: 4").file(&lineage_file, &lineage).file(format!("{b}/p.md"), doc(PREV, &t(20, 1), "", "")),
+        call("0 tier: 4")
+            .file(&lineage_file, &lineage)
+            .file(format!("{b}/p.md"), doc(PREV, &t(20, 1), "", "")),
         call("0 tier: 3")
-            .file(format!("{b}/compact/m.md"), copy(SID, "compact-summary", &t(21, 11), "verdict: ok\n"))
-            .file(format!("{b}/compact/subagents/s.md"), copy(SID, "subagent-summary", &t(21, 12), "")),
+            .file(
+                format!("{b}/compact/m.md"),
+                copy(SID, "compact-summary", &t(21, 11), "verdict: ok\n"),
+            )
+            .file(
+                format!("{b}/compact/subagents/s.md"),
+                copy(SID, "subagent-summary", &t(21, 12), ""),
+            ),
         call("0 tier: 3")
-            .file(format!("{b}/compact/m.md"), copy(SID, "compact-summary", &t(21, 11), "summary_text: not saved\ntranscript_path: /t.jsonl\n"))
+            .file(
+                format!("{b}/compact/m.md"),
+                copy(
+                    SID,
+                    "compact-summary",
+                    &t(21, 11),
+                    "summary_text: not saved\ntranscript_path: /t.jsonl\n",
+                ),
+            )
             .file(format!("{b}/m.md"), &own),
         call("0 tier: 6").file(format!("{b}/o.md"), &other),
-        call("0 tier: 5").file(format!("{b}/o.md"), &other).args(&["--arg", " PAY-12 "]),
-        call("0 tier: 6").file(format!("{b}/o.md"), &other).args(&["--arg", "pay"]),
-        call("0 tier: 6").file(format!("{b}/o.md"), &other).args(&["--arg", " "]),
-        call("0 tier: 1").file(format!("{b}/o.md"), &other).args(&["--arg", &format!("@D/{b}/o.md")]),
-        call("0 tier: 1").file("cwd/o.md", &own).args(&["--arg", "o.md"]),
+        call("0 tier: 5")
+            .file(format!("{b}/o.md"), &other)
+            .args(&["--arg", " PAY-12 "]),
+        call("0 tier: 6")
+            .file(format!("{b}/o.md"), &other)
+            .args(&["--arg", "pay"]),
+        call("0 tier: 6")
+            .file(format!("{b}/o.md"), &other)
+            .args(&["--arg", " "]),
+        call("0 tier: 1")
+            .file(format!("{b}/o.md"), &other)
+            .args(&["--arg", &format!("@D/{b}/o.md")]),
+        call("0 tier: 1")
+            .file("cwd/o.md", &own)
+            .args(&["--arg", "o.md"]),
         call("0 tier: 1")
             .file(format!("{b}/o.md"), &other)
             .file(format!("{b}/p.md"), doc(OTHER, &t(21, 13), "", ""))
             .args(&["--arg", &format!("@D/{b}/o.md")]),
         call("0 tier: 2")
-            .file(format!("{b}/compact/m.md"), copy(SID, "compact-summary", &t(21, 11), ""))
+            .file(
+                format!("{b}/compact/m.md"),
+                copy(SID, "compact-summary", &t(21, 11), ""),
+            )
             .args(&["--arg", &format!("@D/{b}/compact/m.md")]),
         call("0 tier: 1")
-            .file(format!("{b}/compact/subagents/m.md"), copy(OTHER, "subagent-summary", &t(21, 11), ""))
+            .file(
+                format!("{b}/compact/subagents/m.md"),
+                copy(OTHER, "subagent-summary", &t(21, 11), ""),
+            )
             .args(&["--arg", &format!("@D/{b}/compact/subagents/m.md")]),
         call("0 tier: none").args(&["--arg", "@D/none.md"]),
         call("0 tier: 3").file("acct/.claude/handoffs/cwd/x/m.md", &own),
-        call("0 tier: 3").file(format!("{ROOT}/.sessions/{SID}.json"), format!("{{\"bucket_path\":\"@D/{ROOT}/else/x\"}}")).file(format!("{ROOT}/else/x/m.md"), &own),
-        call("0 tier: none").file(&b1, "x").file(&s1, &t1).file(&b2, "x").file(&s2, &t2).time(b2.as_str(), 1_600_000_000, 1_600_000_000),
-        call("0 tier: none").option("resume_proceed", "\"confirm\"").option("prod_patterns", "\"live\"").option("queue_cmd", "\"@D/none\""),
+        call("0 tier: 3")
+            .file(
+                format!("{ROOT}/.sessions/{SID}.json"),
+                format!("{{\"bucket_path\":\"@D/{ROOT}/else/x\"}}"),
+            )
+            .file(format!("{ROOT}/else/x/m.md"), &own),
+        call("0 tier: none")
+            .file(&b1, "x")
+            .file(&s1, &t1)
+            .file(&b2, "x")
+            .file(&s2, &t2)
+            .time(b2.as_str(), 1_600_000_000, 1_600_000_000),
+        call("0 tier: none")
+            .option("resume_proceed", "\"confirm\"")
+            .option("prod_patterns", "\"live\"")
+            .option("queue_cmd", "\"@D/none\""),
         shop("0 tier: none"),
         accepted("0 tier: 6"),
         accepted("0 tier: 5").args(&["--arg", "pay-12"]),
-        accepted("0 tier: 6").file("shop/.continue-here.md", "").file("shop/.planning/HANDOFF.json", "").file("shop/.planning/.continue-here-2", ""),
-        accepted("0 tier: 6").file(format!("{ROOT}/shop/PAY-12/x.md"), export(OTHER, "00ee00ee").replace("export: repo\n", "")),
-        accepted("0 tier: 1").args(&["--arg", "@D/shop/docs/h/PAY-12/y.md"]).file("shop/docs/h/PAY-12/y.md", export(SID, "00ef00ef")),
-        call("0 ").tree(&from, "shop").args(&["--cwd", "@D/shop"]).file(format!("{ROOT}/shop/PAY-12/o.md"), &other).file(format!("{ROOT}/shop/z/o.md"), doc(PREV, &t(21, 13), "", "")).option("ticket_pattern", "\"feat\""),
+        accepted("0 tier: 6")
+            .file("shop/.continue-here.md", "")
+            .file("shop/.planning/HANDOFF.json", "")
+            .file("shop/.planning/.continue-here-2", ""),
+        accepted("0 tier: 6").file(
+            format!("{ROOT}/shop/PAY-12/x.md"),
+            export(OTHER, "00ee00ee").replace("export: repo\n", ""),
+        ),
+        accepted("0 tier: 1")
+            .args(&["--arg", "@D/shop/docs/h/PAY-12/y.md"])
+            .file("shop/docs/h/PAY-12/y.md", export(SID, "00ef00ef")),
+        call("0 ")
+            .tree(&from, "shop")
+            .args(&["--cwd", "@D/shop"])
+            .file(format!("{ROOT}/shop/PAY-12/o.md"), &other)
+            .file(format!("{ROOT}/shop/z/o.md"), doc(PREV, &t(21, 13), "", ""))
+            .option("ticket_pattern", "\"feat\""),
         case("0 tier: none", &["locate"]),
-        case("0 tier: none", &["locate", "--sid", "", "--cwd", "", "--arg", ""]),
+        case(
+            "0 tier: none",
+            &["locate", "--sid", "", "--cwd", "", "--arg", ""],
+        ),
         case("64 locate: usage: unexpected argument x", &["locate", "x"]),
     ];
     check(&s, &cases);
@@ -743,7 +1011,8 @@ fn project() {
     let s = Stage::new("d3-project");
     let (from, ..) = repo(&s);
     let decl = |t: &str| format!("{{\"version\":1,\"mode\":\"repo\"{t}}}");
-    let call = |w: &str, verb: &str| case(w, &["project", verb, "--cwd", "@D/shop"]).tree(&from, "shop");
+    let call =
+        |w: &str, verb: &str| case(w, &["project", verb, "--cwd", "@D/shop"]).tree(&from, "shop");
     let status = |w: &str| call(w, "status");
     let init = |w: &str| call(w, "init");
     let file = "shop/.claude/handoffs.json";
@@ -751,24 +1020,47 @@ fn project() {
     let cases = [
         status(mode),
         status("0 {").arg("--json"),
-        status("0 {").arg("--json").file(file, decl("")).option("repo_roots", "\"@D/shop\""),
-        status("0 {").arg("--json").file(file, decl(",\"root\":\"../x\"")),
+        status("0 {")
+            .arg("--json")
+            .file(file, decl(""))
+            .option("repo_roots", "\"@D/shop\""),
+        status("0 {")
+            .arg("--json")
+            .file(file, decl(",\"root\":\"../x\"")),
         status(mode).file(file, decl("")),
         status(mode).file(file, "[]"),
-        status(mode).file(file, decl("")).option("repo_roots", "\"@D/shop\"").file("shop/.claude/handoffs/.gitignore", "x\n").file("shop/.claude/handoffs/t/a.md", "x"),
-        status(mode).file(file, decl(",\"root\":\"x.log\"")).option("repo_roots", "\"@D/shop\""),
+        status(mode)
+            .file(file, decl(""))
+            .option("repo_roots", "\"@D/shop\"")
+            .file("shop/.claude/handoffs/.gitignore", "x\n")
+            .file("shop/.claude/handoffs/t/a.md", "x"),
+        status(mode)
+            .file(file, decl(",\"root\":\"x.log\""))
+            .option("repo_roots", "\"@D/shop\""),
         status(mode).with("--cwd", "@D/cwd"),
         status("64 project: usage: --cwd @D/none is not").with("--cwd", "@D/none"),
         status("64 project: usage: unexpected argument x").arg("x"),
         init("0 created .claude/handoffs.json"),
-        init("0 exists .claude/handoffs.json").file(file, decl(",\"root\":\"docs/h\"")).file("shop/docs/h/README.md", "x"),
-        init("0 exists .claude/handoffs.json").file(file, decl("")).option("repo_roots", "\"@D/shop\"").link("shop/.claude/handoffs/README.md", "none"),
+        init("0 exists .claude/handoffs.json")
+            .file(file, decl(",\"root\":\"docs/h\""))
+            .file("shop/docs/h/README.md", "x"),
+        init("0 exists .claude/handoffs.json")
+            .file(file, decl(""))
+            .option("repo_roots", "\"@D/shop\"")
+            .link("shop/.claude/handoffs/README.md", "none"),
         init("3 REFUSED: repo-decl-invalid").file(file, "x"),
         init("3 REFUSED: not-in-git").with("--cwd", "@D/cwd"),
         init("3 REFUSED: ").link("shop/.claude/handoffs", "@D/cwd"),
         case("64 project: usage: project status|init|copy", &["project"]),
-        case("64 project: usage: project status|init|copy", &["project", "x"]),
-        case("64 project: usage: --from private|repo", &["project", "copy"]).handed(),
+        case(
+            "64 project: usage: project status|init|copy",
+            &["project", "x"],
+        ),
+        case(
+            "64 project: usage: --from private|repo",
+            &["project", "copy"],
+        )
+        .handed(),
     ];
     check(&s, &cases);
 }

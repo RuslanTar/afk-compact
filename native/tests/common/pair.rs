@@ -118,7 +118,12 @@ pub struct Case {
     /// The native helper hands the call to Perl. Any other case sets STORE_HELPER=perl on the native
     /// side, which refuses a hand-over: Perl never answers for it unseen.
     handed: bool,
+    /// Every file the case made was last changed at [`AGED`].
+    aged: bool,
 }
+
+/// 2020-09-13 14:26:40 +0200.
+const AGED: i64 = 1_600_000_000;
 
 pub fn case<A: AsRef<[u8]>>(want: &str, args: &[A]) -> Case {
     Case {
@@ -245,6 +250,12 @@ impl Case {
         self
     }
 
+    /// Every file was last changed at one time long ago, so an answer may show it.
+    pub fn aged(mut self) -> Case {
+        self.aged = true;
+        self
+    }
+
     pub fn handed(mut self) -> Case {
         self.handed = true;
         self
@@ -312,6 +323,13 @@ fn lay(stage: &Stage, dir: &Path, c: &Case) {
     }
     for m in &c.made {
         make(stage, dir, m);
+    }
+    for m in c.made.iter().filter(|_| c.aged) {
+        if let Made::File(p, _) = m
+            && !p.ends_with(b"/")
+        {
+            make(stage, dir, &Made::Time(p.clone(), AGED, AGED));
+        }
     }
 }
 
