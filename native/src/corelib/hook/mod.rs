@@ -121,7 +121,12 @@ static EVENTS: [Event; 9] = [
         true,
         Some(precompact::precompact),
     ),
-    event("PostCompact", "hook.PostCompact", true, None),
+    event(
+        "PostCompact",
+        "hook.PostCompact",
+        true,
+        Some(postcompact::postcompact),
+    ),
     event("SessionStart", "hook.SessionStart", true, None),
     event("SessionEnd", "hook.SessionEnd", false, None),
     event("Stop", "hook.Stop", false, None),

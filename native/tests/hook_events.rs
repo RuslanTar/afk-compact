@@ -58,7 +58,12 @@ const EVENTS: [&str; 9] = [
 fn ported(event: &str) -> bool {
     matches!(
         event,
-        "PreCompact" | "SubagentStop" | "StopFailure" | "PermissionDenied" | "UserPromptSubmit"
+        "PreCompact"
+            | "PostCompact"
+            | "SubagentStop"
+            | "StopFailure"
+            | "PermissionDenied"
+            | "UserPromptSubmit"
     )
 }
 
@@ -95,7 +100,7 @@ fn payloads_that_are_none() {
     let rows = ran
         .iter()
         .filter(|r| text(&r[0].1, CLASSIC).contains("\"payload\""));
-    assert_eq!(rows.count(), 65);
+    assert_eq!(rows.count(), 78);
 }
 
 /// A call that is Perl's is the Perl call: the payload, which is read after that, reaches it.

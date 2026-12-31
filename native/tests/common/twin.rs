@@ -196,6 +196,19 @@ fn replace(data: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     out
 }
 
+/// The time a `sweep` row says it took, on the machine's own clock, as 0.
+fn no_time(data: &mut Vec<u8>) {
+    const KEY: &[u8] = b",\"ms\":";
+    let mut i = 0;
+    while let Some(k) = data[i..].windows(KEY.len()).position(|w| w == KEY) {
+        i += k + KEY.len();
+        let n = data[i..].iter().take_while(|c| c.is_ascii_digit()).count();
+        if n > 0 && data[i + n..].starts_with(b",\"rules\":") {
+            data.splice(i..i + n, *b"0");
+        }
+    }
+}
+
 impl World {
     pub fn new(tag: &str) -> World {
         let dir = crate::common::fresh_dir(tag);
@@ -261,6 +274,9 @@ impl World {
             left(&self.dir, &self.dir.join(d), &mut files, &mut ids);
         }
         for (_, _, data) in &mut files {
+            if let Some(d) = data {
+                no_time(d);
+            }
             if let Some(d) = data
                 .as_mut()
                 .filter(|d| d.windows(6).any(|w| w == b"\"ino\":"))
@@ -284,7 +300,14 @@ impl World {
                 None => std::fs::create_dir_all(p).unwrap(),
                 Some(d) => {
                     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-                    std::fs::write(p, d).unwrap();
+                    std::fs::write(&p, d).unwrap();
+                    // an evidence row holds the file's time
+                    if p.starts_with(self.dir.join("x")) {
+                        let at =
+                            std::time::UNIX_EPOCH + std::time::Duration::from_secs(NOW_S as u64);
+                        let f = std::fs::File::options().write(true).open(&p).unwrap();
+                        f.set_modified(at).unwrap();
+                    }
                 }
             }
         }
