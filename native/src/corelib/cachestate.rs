@@ -44,6 +44,60 @@ pub fn base(ctx: &Ctx) -> Option<Vec<u8>> {
     fs::clean_path(&dir.b, None)
 }
 
+/// cachestate::dir: the folder of the state files.
+pub fn dir(ctx: &Ctx) -> Option<Vec<u8>> {
+    Some(util::join(&[&base(ctx)?, b"/cache"]))
+}
+
+/// How long the state of a session that ended is kept.
+pub const PRUNE_DAYS: i64 = 7;
+
+/// A state file that `prune` may delete.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stale {
+    pub path: Vec<u8>,
+    pub bytes: u64,
+    /// Whole seconds.
+    pub mtime: i64,
+}
+
+/// `\A\..+\.v1\.json\.[0-9]+\.[0-9a-f]{4}\z`: a temp file of `put`.
+fn is_temp(name: &[u8]) -> bool {
+    let hex = |c: &u8| matches!(c, b'0'..=b'9' | b'a'..=b'f');
+    let parts: Vec<&[u8]> = name.rsplitn(5, |&c| c == b'.').collect();
+    let [end, pid, json, v1, head] = parts[..] else {
+        return false;
+    };
+    let own = json == b"json" && v1 == b"v1" && head.len() > 1 && head[0] == b'.';
+    let pid = !pid.is_empty() && pid.iter().all(u8::is_ascii_digit);
+    own && pid && end.len() == 4 && end.iter().all(hex) && !head.contains(&b'\n')
+}
+
+/// cachestate::stale: the state files of sessions that ended more than [`PRUNE_DAYS`] days ago, or with no
+/// end were not written for as long, and temp files as old.
+pub fn stale(ctx: &Ctx, now: f64) -> Vec<Stale> {
+    let Some(d) = dir(ctx) else { return Vec::new() };
+    if !std::fs::symlink_metadata(fs::path(&d)).is_ok_and(|m| m.is_dir()) {
+        return Vec::new();
+    }
+    let cut = now - PRUNE_DAYS as f64 * 86400.0;
+    let one = |e: Vec<u8>| {
+        let path = util::join(&[&d, b"/", &e]);
+        let m = std::fs::symlink_metadata(fs::path(&path)).ok()?;
+        let sid = e.strip_suffix(b".v1.json").filter(|s| sid_ok(s));
+        if !m.is_file() || sid.is_none() && !is_temp(&e) {
+            return None;
+        }
+        let p = PStr::bytes(&path);
+        let mtime = crate::skills::sutil::mtime(&crate::skills::sutil::lstat(&p)?);
+        let state = sid.and_then(|s| read_state(ctx, &path, s));
+        let ended = state.and_then(|s| num(s.get("ended_at")));
+        let bytes = m.len();
+        (ended.unwrap_or(mtime as f64) < cut).then_some(Stale { path, bytes, mtime })
+    };
+    util::list_dir(&d).into_iter().filter_map(one).collect()
+}
+
 /// cachestate::sid_ok: a session id that is no placeholder.
 pub fn sid_ok(sid: &[u8]) -> bool {
     args::valid_sid(sid) && !args::reserved_sid(sid)

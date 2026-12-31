@@ -22,6 +22,7 @@ pub mod ctx;
 pub mod detect;
 pub mod dispatch;
 pub mod dispatch_open;
+pub mod disposable_legacy;
 pub mod evidence;
 pub mod files_gate;
 pub mod frontmatter;

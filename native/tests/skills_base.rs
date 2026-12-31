@@ -24,7 +24,7 @@ const REF: &str = r#"
 use strict; use warnings;
 use JSON::PP (); use MIME::Base64 ();
 require $_ for qw(util.pm jsonc.pm sha.pm ctx.pm spec.pm git.pm roots.pm settings.pm paths.pm log.pm identity.pm lock.pm
-                  userre.pm secrets.pm rc.pm args.pm skills/util.pm skills/cli.pm skills/ctx.pm skills/core.pm skills/store.pm);
+                  userre.pm secrets.pm rc.pm args.pm skills/util.pm skills/cli.pm skills/ctx.pm skills/core.pm skills/store.pm cachestate.pm skills/prune.pm);
 umask 077;
 $testgate::IN_PROCESS = 1;
 $SIG{__WARN__} = sub { };
@@ -57,6 +57,7 @@ my %P = (
     now => sub { num(skills::util::now()) },
     sha256_hex => sub { enc(skills::util::sha256_hex($T->($_[0]))) },
     json_decode => sub { my @v = eval { (skills::util::json_decode($_[0])) }; $@ eq '' ? json($v[0]) : undef },
+    json_text => sub { my $v = eval { skills::util::json_decode($_[0]) }; ref $v eq 'HASH' ? enc($v->{a}) : undef },
     read_text => sub { enc(skills::util::read_text($T->($_[0]), $_[1])) },
     list_dir => sub { [map { enc($_) } skills::util::list_dir($T->($_[0]))] },
     mkdir_p => sub { my @a = @_; wrote(sub { skills::util::mkdir_p($T->($a[0])) }) },
@@ -98,6 +99,12 @@ my %C = (
     },
     chain => sub { my ($c, $s) = @_; [map { (enc($_->{sid}), enc($_->{reason})) } @{ skills::ctx::chain($c, $T->($s)) }] },
     log => sub { my ($c, $s, $x) = @_; skills::ctx::set_sid($c, $T->($s)); flag($c->log('test', { list => ['x', $T->($x)], a => '1' })) },
+    cited => sub {
+        my ($c, $t, $b) = @_;
+        my %a = (cited => {});
+        skills::prune::_cite(\%a, $c, { kind => 'copy', text => $T->($t), bucket => $T->($b) });
+        [map { my $k = $_; utf8::upgrade($k); utf8::encode($k); 'b:' . unpack('H*', $k) } sort keys %{ $a{cited} }];
+    },
     scan => sub { my ($c, $t) = @_; [map { (enc($_->{rule}), enc($_->{class})) } @{ skills::core::secrets_scan($T->($t)) }] },
 );
 ctx::init("$ENV{STORE_PLUGIN_ROOT}/helper");
@@ -535,10 +542,36 @@ fn texts_and_times() {
         "{a}",
         "[1",
         "1 2",
-        "\"\\ud83d\\ude00\"",
+        "\"\u{5c}ud83d\u{5c}ude00\"",
         "[-0.5,1e3,\"1\"]",
     ];
     calls.extend(json.iter().map(|j| call("json_decode", &[j])));
+    // a string's kind, bytes or characters, decides what it is beside another one. Not here: an escape
+    // below U+0100 in a file that is no UTF-8, a character in Perl and a byte in this helper
+    for v in [
+        "x",
+        "\\u00e9",
+        "\u{e9}",
+        "\\u00e9\u{e9}",
+        "\\u0041",
+        "\\u20ac",
+        "\u{20ac}\\u00e9",
+        "\u{5c}ud83d\u{5c}ude00",
+        "\\u007f",
+        "\\u0080",
+    ] {
+        calls.push(call("json_text", &[format!("{{\"a\":\"{v}\"}}")]));
+        calls.push(call(
+            "json_text",
+            &[format!("{{\"a\":\"{v}\",\"b\":\"\u{4e2d}\"}}")],
+        ));
+    }
+    let raw = [
+        &b"{\"a\":\"\xe9\"}"[..],
+        b"{\"a\":\"\xe9 \\u20ac\"}",
+        b"{\"a\":\"x\",\"b\":\"\xff\"}",
+    ];
+    calls.extend(raw.iter().map(|r| call("json_text", &[r])));
     for s in [
         "",
         "0b5e7a10",
@@ -930,4 +963,88 @@ fn contexts() {
         &[("XDG_STATE_HOME", t.0.join("in/state").into())],
         &tree,
     );
+}
+
+/// The paths a text cites, over random texts of the pieces that matter to the patterns.
+#[test]
+fn citations() {
+    let t = Tmp::new("cited");
+    let pieces = [
+        "/",
+        "~/",
+        "$HOME/",
+        "${HOME}/",
+        "evidence/",
+        "./evidence/",
+        "./",
+        "a",
+        "b.txt",
+        "log",
+        " ",
+        " ",
+        "\n",
+        "\t",
+        "`",
+        "`",
+        "\"",
+        "\"",
+        "'",
+        "'",
+        ":12",
+        ":12-14",
+        ":12\u{2013}14",
+        "#L3",
+        "#L3-L9",
+        "#L3-9",
+        ".",
+        ":",
+        "!",
+        "?",
+        ",",
+        "(",
+        ")",
+        "-",
+        "_",
+        "\u{e9}",
+        "\u{a0}",
+        "\u{2026}",
+        "\u{301}",
+        "\u{200d}",
+        "//",
+        "../",
+        "<",
+        "*",
+        "evidence",
+        "~",
+        "$HOME",
+        "\u{4e2d}",
+    ];
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut next = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
+    let mut calls = Vec::new();
+    for i in 0..500 {
+        let n = 1 + next(80);
+        let mut text: Vec<u8> = (0..n)
+            .flat_map(|_| pieces[next(pieces.len())].bytes())
+            .collect();
+        if i % 7 == 0 {
+            // no UTF-8: read byte by byte
+            text.insert(next(text.len() + 1), 0xe9);
+        }
+        let mut c = in_ctx(&t, "cited", &[]);
+        c.1.extend([Some(text), Some(t.at("in/b").into_bytes())]);
+        calls.push(c);
+    }
+    let tree = || {
+        put(t.0.join("in/b/evidence/a/log"), "x");
+        put(t.0.join("home/a/log"), "x");
+        symlink("a", t.0.join("home/log")).unwrap();
+    };
+    let got = same(&t, &calls, &[], &tree);
+    assert!(got.iter().filter(|a| !a.contains("\"v\":[]")).count() > 250);
 }

@@ -2000,6 +2000,8 @@ def probes(name):
     def native_lines(d):
         append(d, "native/src/jsonc.rs", "// {}someone/x\n// {}: x\n// run {}-store status\n"
                "// the compact-handoff tool\n".format(home_root, trailer, name))
+        # the former name is allowed on the generated FORMER_NAMES line alone
+        append(d, "native/src/corelib/settings_table.rs", "// options left under compactinue\n")
 
     def native_gates_run(d):
         """gates.md R0b items 2-6 over native/, as X-gates and X-name run them."""
@@ -2199,7 +2201,8 @@ def probes(name):
          [r"^GATE user-path native/src/jsonc\.rs:\d+: " + re.escape(home_root) + "$",
           r"^GATE attribution native/src/jsonc\.rs:\d+: " + re.escape(trailer) + "$",
           r"^GATE launcher native/src/jsonc\.rs:\d+: AT-PK-01 bare-call: '" + re.escape(name) + r"-store s'",
-          r"^GATE stale-name native/src/jsonc\.rs:\d+: compact-handoff$"], native_build_output),
+          r"^GATE stale-name native/src/jsonc\.rs:\d+: compact-handoff$",
+          r"^GATE stale-name native/src/corelib/settings_table\.rs:\d+: compactinue$"], native_build_output),
         ("launcher", "AT-PK-01", gates_only("launcher"), launcher_move,
          [r"^GATE launcher plugin/bin: AT-PK-01 bin-folder",
           r"^GATE launcher " + re.escape(launcher_rel(name)) + r": AT-PK-01 launcher: mode 644, want 755$",
