@@ -618,6 +618,8 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 
 ## tests/skills_base.rs
 
+## tests/common/stage.rs
+
 ## tests/cmd_prune.rs
 
 ## tests/cmd_risk.rs

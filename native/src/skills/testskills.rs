@@ -202,6 +202,10 @@ fn context(name: &str, a: &Args) -> Result<Result<Tv, End>, String> {
             let l = Val::Arr(vec![jsonc::s("x"), Val::Str(a.at(4)?)]);
             flag(c.log("test", vec![("list", l), ("a", jsonc::s("1"))]))
         }
+        "cited" => {
+            let l = super::prune::cited_by(&c, &a.at(3)?, &a.at(4)?);
+            list(l.iter().map(|k| string(&PStr::bytes(k))))
+        }
         "scan" => match core::secrets_scan(&mut c.rc, &a.at(3)?) {
             Ok(l) => list(l.iter().flat_map(|h| [string(&h.rule), ascii(&h.class)])),
             Err(e) => return Ok(Err(e)),

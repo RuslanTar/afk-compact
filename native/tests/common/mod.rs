@@ -3,6 +3,8 @@
 #![cfg(unix)]
 #![allow(dead_code)] // each test file uses its part
 
+pub mod stage;
+
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
