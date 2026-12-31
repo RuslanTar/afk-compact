@@ -295,6 +295,33 @@ fn what_it_shows_is_the_same() {
     }
 }
 
+/// A keep-warm ping that missed, and a compaction before, at and after it: only one after it makes the
+/// state compacted.
+#[test]
+fn a_miss_from_before_a_compaction() {
+    let w = World::new("cache-miss");
+    let mut all: Vec<Scenario> = Vec::new();
+    for at in [1, 0, -1] {
+        let f = format!(
+            "\"compacted_at\":{},\"keep_warm\":{{\"miss_ping\":[{},null]}}",
+            NOW_S - 100 - at,
+            NOW_S - 100
+        );
+        let steps = vec![
+            file(&state_path(&w), state(&w, &f)),
+            call(&["cache", "--sid", SID, "--json"]),
+            call(&["cache", "--sid", SID]),
+        ];
+        all.push((format!("{at} s before the ping"), steps));
+    }
+    let why: Vec<bool> = w
+        .same(&all)
+        .iter()
+        .map(|r| String::from_utf8_lossy(&r[0].0.1).contains("\"why\":\"compacted\""))
+        .collect();
+    assert_eq!(why, [false, false, true]);
+}
+
 #[test]
 fn a_difference_is_found() {
     let w = World::new("cache-self");

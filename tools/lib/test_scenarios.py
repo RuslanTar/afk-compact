@@ -277,16 +277,8 @@ class Shape(Base):
             for sc in ({"needs": ["console-signals"], "callers": []}, {"callers": [{"argv": ["a"], "signal": "INT"}]}):
                 self.assertRegex(scenarios.not_run_reason(sc, "cmd=x.exe"), r"needs a signal the helper can catch")
             self.assertIsNone(scenarios.not_run_reason({"callers": [{"argv": ["a"], "signal": "TERM"}]}, "cmd=x.exe"))
-            # a scenario that needs a helper that sees the stand-in's hold is NOT
-            # RUN under Git Bash's MSYS Perl, and runs under a native one
-            hold = {"needs": ["stand-in-hold"], "callers": []}
-            self.assertRegex(scenarios.not_run_reason(hold, "cmd=bash.exe x", kind="perl"),
-                             r"^needs a helper that sees the stand-in's hold: .*P-W7.*S6")
-            self.assertIsNone(scenarios.not_run_reason(hold, "cmd=x.exe", kind="native"))
         finally:
             scenarios.WINDOWS = old
-        # elsewhere Perl sees the stand-in's flock and its pid
-        self.assertIsNone(scenarios.not_run_reason({"needs": ["stand-in-hold"], "callers": []}, "perl"))
 
     def test_w_lock_4_r0b_row(self):
         """The decided rule (platform.json W-LOCK-4):
@@ -1828,20 +1820,20 @@ class Runs(Base):
 
     def test_repo_known_red_marks(self):
         """Every known_red mark of the repo's scenarios has its expected failure lines (fails), so a
-        mark never takes a failure it does not name; the two native-stand-in pid scenarios are
-        known red under MSYS Perl on Windows only (S5 and S6), never on unix."""
+        mark never takes a failure it does not name; lock-stale-start-time is known red under MSYS
+        Perl on Windows only (it never breaks a native-win record), never on unix."""
         marks = {}
         for p, sc in scenarios.load(sorted(glob.glob(os.path.join(REPO, "tests", "scenarios", "*.json")))):
             for o, m in (sc.get("known_red") or {}).items():
                 self.assertTrue(m["fails"], (sc["id"], o))
                 marks.setdefault(sc["id"], set()).add(o)
         self.assertEqual(marks["lock-stale-start-time"], {"windows"})
-        self.assertEqual(marks["lock-holder-live"], {"windows"})
+        # Perl waits on a native-win record, so these two run unmarked on Windows
+        self.assertNotIn("lock-holder-live", marks)
         # the P-W7 probe record: a FAIL for good under MSYS Perl, marked on Windows only
         self.assertEqual(marks["lock-held-no-record"], {"windows"})
         # Perl-on-Windows marks for the roots-guard log_dir pair (R1) and the
-        # W-FS-2 pair, each with the failure lines the PC printed; lock-holder-killed gets
-        # no mark (pass or fail was a race there) but needs a helper that sees the hold
+        # W-FS-2 pair, each with the failure lines the PC printed
         pc = {"pf-watch-roots-guard-logdir": [
                   "round 1: files $TMP/wl/11111111-2222-4333-8444-555555555555.classic.jsonl: 0 found, want 1"],
               "pf-watch-roots-guard-no-fallback": [
@@ -1855,6 +1847,18 @@ class Runs(Base):
                   "caller status: stdout {!r} does not match '^Watcher: writes nothing \\\\(log_dir: "
                   "root-in-git\\\\)$'".format(b"Watcher: it's shadow\n")],
               "w-fs-2-foreign-reader": ["round 1: caller stop: ended after 187 ms, want at least 450 (it did not wait)"],
+              "lock-stale-start-time": [
+                  "round 1: caller save: exit 3, want 0; stdout b'VERDICT stale marker_line=1 sentinel_from_end=1\\nREFUSED: "
+                  "lock-timeout\\nSummary text: not saved; transcript -\\n'",
+                  "caller save: stdout b'VERDICT stale marker_line=1 sentinel_from_end=1\\nREFUSED: lock-timeout\\nSummary "
+                  "text: not saved; transcript -\\n' does not match '^Saved copy: ~/\\\\.local/state/[^/]+/handoffs/work/"
+                  "general/compact/\\\\S+_c1-c10000\\\\.md$'",
+                  "caller save: ended after 5342 ms, want at most 4000",
+                  "rows $WATCH/11111111-2222-4333-8444-555555555555.classic.jsonl ev=lock_stale {\"lock\": \"seq.lock\", "
+                  "\"reason\": \"start-time\"}: 0 found, want 1",
+                  "rows $WATCH/11111111-2222-4333-8444-555555555555.classic.jsonl ev=copy {\"result\": \"saved\"}: 0 found, want 1",
+                  "lock_released $WATCH/11111111-2222-4333-8444-555555555555/seq.lock: still holds a record: b'{\"actor\":"
+                  "\"main\",\"host\":\"PC\",\"impl\":\"native-win\",\"pid\":2924}\\n'"],
               # the same lines on every Windows run
               "lock-held-no-record": [
                   "round 1: caller save: exit 0, want 3; stdout b'VERDICT stale marker_line=1 sentinel_from_end=1\\nSaved "
@@ -1875,22 +1879,8 @@ class Runs(Base):
             self.assertEqual(scenarios.unexpected_failures(by_id[sid]["known_red"]["windows"], lines), [], sid)
             self.assertNotIn("PF-14", json.dumps(by_id[sid]["known_red"]), "PF-14 is in Perl (perl_has): no mark names it")
         self.assertNotIn("lock-holder-killed", marks)
-        self.assertEqual(by_id["lock-holder-killed"]["needs"], ["stand-in-hold"])
+        self.assertNotIn("needs", by_id["lock-holder-killed"])
         self.assertTrue(pc["pf-watch-roots-guard-no-fallback"][-1].startswith('caller status: stdout b"'))
-
-    def test_stand_in_hold_need_goes_with_lock_holder_live_mark(self):
-        """lock-holder-killed's stand-in-hold need and lock-holder-live's windows mark have one
-        cause (MSYS Perl sees neither the stand-in's LockFileEx hold, P-W7, nor its Windows pid,
-        S6) and one end (R1's W-LOCK-4 (b) rule): when that lands, lock-holder-live's mark FAILs
-        with "drop the mark", while a need has no such check, so lock-holder-killed would stay
-        NOT RUN with no signal. This ties them: drop both or neither."""
-        by_id = {sc["id"]: sc for _, sc in scenarios.load(sorted(glob.glob(os.path.join(REPO, "tests", "scenarios", "*.json"))))}
-        live = "windows" in (by_id["lock-holder-live"].get("known_red") or {})
-        killed = "stand-in-hold" in (by_id["lock-holder-killed"].get("needs") or [])
-        self.assertEqual(live, killed, "lock-holder-live's windows mark (S6/P-W7) and lock-holder-killed's stand-in-hold "
-                                       "need go together: once W-LOCK-4 (b) lets MSYS Perl see the hold, drop both")
-        self.assertEqual([sid for sid, sc in by_id.items() if "stand-in-hold" in (sc.get("needs") or [])],
-                         ["lock-holder-killed"], "a new stand-in-hold need gets its own tie here")
 
     def test_stage_overlay(self):
         """A stage_overlay file replaces its plugin file in the staged copy only."""

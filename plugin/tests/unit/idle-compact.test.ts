@@ -2455,3 +2455,45 @@ test('D88-14 (idle_handoff_near_limit skip): the adopted 49-min turn record (arm
   await w.advance(10 * MIN)
   expect([w.submits.length, skips(w)]).toEqual([0, [['near-limit', 'turn']]])
 })
+
+// ---- Another account's limit (a proxy that spreads requests over accounts): a kind the own
+// session's account does not report never stops it; an account that does not report a plan kind has room.
+const far = (w: World, days: number) => Math.floor(w.clock.now() / 1000) + days * 86400
+for (const c of [
+  { name: 'the live scenario: own seven_day 7 alone, another account\'s session five_hour 99', own: [['seven_day', 7, 6]], peer: [['five_hour', 99, 0.1], ['seven_day', 89, 4]], runs: true },
+  { name: 'own five_hour 99, another account that does not report it at seven_day 14', own: [['five_hour', 99, 0.1], ['seven_day', 20, 3]], peer: [['seven_day', 14, 6]], runs: true },
+  { name: 'own five_hour 99, a session of the same account that does not report it', own: [['five_hour', 99, 0.1], ['seven_day', 20, 3]], peer: [['seven_day', 14, 3]], runs: false },
+  { name: 'own five_hour past its reset, another account\'s session five_hour 99', own: [['five_hour', 60, -0.01], ['seven_day', 7, 6]], peer: [['five_hour', 99, 0.1], ['seven_day', 30, 4]], runs: true },
+  { name: 'own five_hour past its reset, a session of the same account five_hour 99', own: [['five_hour', 60, -0.01], ['seven_day', 7, 6]], peer: [['five_hour', 99, 0.1], ['seven_day', 7, 6]], runs: false },
+  { name: 'own seven_day 7 alone, a session of the same account five_hour 99', own: [['seven_day', 7, 6]], peer: [['five_hour', 99, 0.1], ['seven_day', 7, 6]], runs: false },
+  { name: 'own five_hour 99, the other account at 98 of it', own: [['five_hour', 99, 0.1], ['seven_day', 20, 3]], peer: [['five_hour', 98, 0.15], ['seven_day', 14, 6]], runs: false },
+] as { name: string; own: [string, number, number][]; peer: [string, number, number][]; runs: boolean }[]) {
+  const setup = (w: World) => {
+    const ends = new Map([...c.own, ...c.peer].map(x => [x[2], Math.round(far(w, x[2]))]))
+    return {
+      own: c.own.map(([kind, percentUsed, d]) => ({ kind, percentUsed, resetsAt: new Date((ends.get(d) ?? 0) * 1000).toISOString() })) as never as World['rateLimits'],
+      peer: (x: World) => c.peer.map(([kind, pct, d]) => entry(x, kind, pct, 'plugin', '5e55a002', 60, ends.get(d))),
+    }
+  }
+  test(`AT-IC-C48: ${c.name}: plugin idle compaction ${c.runs ? 'runs (rule split)' : 'skips: [near-limit, compact]'}`, { options: ON }, async ($, on) => {
+    const w = world(on)
+    const s = setup(w)
+    await timerWith($, w, s.own, s.peer)
+    expect(skips(w)).toEqual(c.runs ? [] : [['near-limit', 'compact']])
+    expect(ic(w).map(r => r.rule)).toEqual(c.runs ? ['split'] : [])
+    expect(selfCompacts(w)).toBe(c.runs ? 1 : 0)
+  })
+  test(`AT-IC-C48 (turn, idle_handoff_near_limit skip): ${c.name}: the idle handoff turn ${c.runs ? 'runs' : 'skips: [near-limit, turn]'}`, { options: { ...ON, idle_compact: 'false', idle_handoff_near_limit: 'skip' } }, async ($, on) => {
+    const w = world(on)
+    const s = setup(w)
+    await w.start($)
+    await humanTurn($, w)
+    await w.advance(40 * MIN)
+    w.rateLimits = s.own
+    await w.measure($)
+    w.usageEntries = s.peer(w)
+    await w.advance(10 * MIN)
+    expect(skips(w)).toEqual(c.runs ? [] : [['near-limit', 'turn']])
+    expect(w.submits.length).toBe(c.runs ? 1 : 0)
+  })
+}

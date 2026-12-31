@@ -625,7 +625,8 @@ push @{ $alog->{jsonl} },
               $got{forget} = $analyze->('forget', $got{install}, $in);
               $got{forget_bad} = $analyze->('forget', 'nope', $in);
               $got{tmp4} = T::tree($v->{TMP});
-              $got{noiso} = $run->('python3', $TOOL, 'run', $in, '--out', "$v->{TMP}/beta/x", '--store', $l);
+              # -B: without -I the macOS python3 keeps its bytecode under $HOME/Library/Caches
+              $got{noiso} = $run->('python3', '-B', $TOOL, 'run', $in, '--out', "$v->{TMP}/beta/x", '--store', $l);
               $got{nostore} = $analyze->('run', $in, '--out', "$v->{TMP}/beta/y", '--store', "$v->{TMP}/none");
               $got{tmp5} = T::tree($v->{TMP});
               $got{src} = watch::io::slurp($TOOL);

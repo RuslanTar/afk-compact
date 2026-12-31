@@ -207,7 +207,8 @@
    "env": {
     "STORE_TEST_MODE": "1",
     "STORE_NATIVE_SUBS": "hook",
-    "STUB_DO": "stderr exit:2"
+    "STUB_DO": "stderr exit:2",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
    },
    "stdin": "{\"session_id\":\"$SID\"}",
    "expect": {
@@ -232,7 +233,8 @@
    "env": {
     "STORE_TEST_MODE": "1",
     "STORE_NATIVE_SUBS": "hook",
-    "STUB_DO": "stderr exit:2"
+    "STUB_DO": "stderr exit:2",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
    },
    "stdin": "{\"session_id\":\"$SID\"}",
    "expect": {

@@ -21,9 +21,8 @@ const APART: [(&str, &str); 8] = [
     ("X-deadline-deliver", "the answer"),
     ("X-deadline-load", ".supersede.lock"),
     ("X-wrap", ".supersede.lock"),
-    // Perl's `_a01_resolved` walks a list that `close_alert` replaces: after the first close it dies ("Use of
-    // freed value in iteration") when another open A-01 follows, and the run is lost; the next Stop does it again
-    ("AT-AN-22-copy-failed-late", ".classic.jsonl"),
+    // the case gives a rule another version (%CHANGED) for its last Stop
+    ("AT-AN-45-supersede-mark-kept", ".alerts.jsonl"),
 ];
 
 /// Runs the cases whose place among them is `part` of four; how many Stops were the same.
