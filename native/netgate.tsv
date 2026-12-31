@@ -433,6 +433,10 @@ macro	src/corelib/gsd/state.rs	prose	one pattern per STATE.md field
 
 ## src/skills/gitfacts.rs
 
+## src/skills/patterns.rs
+
+## src/skills/perl.rs
+
 ## src/skills/quotes.rs
 
 ## src/skills/spec.rs
@@ -448,6 +452,8 @@ macro	src/corelib/gsd/state.rs	prose	one pattern per STATE.md field
 ## src/skills/approvals/prod.rs
 
 ## src/skills/approvals/summary.rs
+
+## src/skills/approvals/testcall.rs
 
 ## src/skills/approvals/words.rs
 

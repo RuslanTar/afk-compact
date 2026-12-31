@@ -110,6 +110,7 @@ pub const PORTED: &[&str] = &[
     "w_proc_4",
     "w_proc_2",
     "corelib",
+    "approvals",
     "w_root_check",
 ];
 
