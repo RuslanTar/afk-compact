@@ -51,7 +51,8 @@ pub struct NeedsPerl(pub Vec<String>);
 fn spec_patterns(sub: &str) -> &'static [&'static str] {
     match sub {
         "handoff-state" => &["sentinel_re"],
-        "log" | "queue-add" | "sweep" | "checkpoint" => &["secret_rules"],
+        "log" | "queue-add" | "sweep" | "checkpoint" | "evidence" | "stash" => &["secret_rules"],
+        "locate" | "pin" => LOCATE,
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
@@ -59,6 +60,15 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         _ => &[],
     }
 }
+
+/// What a document's integrity is read with (detect.pm summary).
+const LOCATE: &[&str] = &[
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "acuity_re",
+    "copy_trailers",
+];
 
 /// What a saved copy is read with (detect.pm, copies.pm ledger_opts).
 const SAVE_COPY: &[&str] = &[

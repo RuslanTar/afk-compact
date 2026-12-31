@@ -118,8 +118,11 @@ pub const PORTED: &[&str] = &[
     "handoff_turn_api",
     "watch_end",
     "rollup",
+    "reconcile_run",
+    "reconcile_call",
     "watch_call",
     "watch_step",
+    "handoff_facts",
     "copy_text",
 ];
 
