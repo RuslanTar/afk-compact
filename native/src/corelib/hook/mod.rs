@@ -4,10 +4,13 @@
 //!
 //! **Who answers.** Before stdin is read and anything is written, a call is handed to Perl
 //! (handover.rs) when the setting `rulings_pages` is on and the event reads or writes the pages, or when a
-//! pattern only Perl takes is in the settings or the spec. The settings and the root checks need no session
-//! id, so they come before the payload here; Perl reads it first. A hand-over that cannot start Perl is
-//! silent, exit 0. What makes a call Perl's is in the settings and the spec: it is looked for before the
-//! root checks, so a call handed over has spent no time on git.
+//! pattern only Perl takes is in the settings or the spec. No root is checked for that, so a call handed over
+//! has spent no time on git. A hand-over that cannot start Perl is silent, exit 0.
+//!
+//! **What the call goes by.** Once stdin has ended the settings are read again and the roots are checked, as
+//! Perl does it then: a setting taken back while the payload was open runs nothing, and a folder is written
+//! only when it is fit by then. Settings that would now make the call Perl's come too late: it ends here and
+//! does less (rc.rs `Read::less`). The spec is the one the call was routed by, for the watcher too.
 //!
 //! The time budgets count from the first line of `main` ([`mark_start`]), as Perl's do from main.pl's.
 //! The end of a hook that runs too long is exit.rs's watchdog.
@@ -35,6 +38,7 @@ use crate::timefmt::clock_ms;
 use crate::watch::ctx::Waits;
 use crate::watch::hook::Compaction;
 use crate::watch::{self, spec};
+use std::cell::Cell;
 use std::ffi::OsString;
 use std::io::Read;
 use std::sync::OnceLock;
@@ -247,35 +251,54 @@ pub fn run(argv: &[OsString]) -> i32 {
         Some(handler) => Kind::Event(handler),
         None => Kind::Prompt,
     };
-    match open(ev, kind, t0) {
+    let Some(ctx) = Ctx::of_process() else {
+        return handover::to_perl_for("");
+    };
+    let call = Routed { ev, kind, ctx };
+    match call.route() {
         Err(why) => return handover::to_perl_for(why),
-        Ok(rc) => answer(ev, kind, rc, start, t0),
+        Ok(spec) => answer(call, spec, start, t0),
     }
     0
 }
 
-/// The run context; Err: the call is Perl's, with handover.rs's word.
-fn open(ev: &Event, kind: Kind, t0: i64) -> Result<RunCtx, &'static str> {
-    // root checks (git check-ignore) share one short budget: PreCompact must print well inside its 5 s
-    let budget = if ev.name == "PreCompact" { 500 } else { 1500 };
-    let init = Init {
-        sub: ev.sub,
-        writer: Some("classic"),
-        ..Init::default()
-    };
-    let ctx = Ctx::of_process().ok_or("")?;
-    let mut why = "";
-    let mine = |s: &Resolved, spec: Option<&Spec>| {
-        let word = perls(ev, kind, s, spec);
-        why = word.unwrap_or("");
-        word
-    };
-    let rc = RunCtx::init_unless(ctx, init, Some(t0 + budget), mine);
-    rc.map_err(|_| why)
+/// One event's call.
+struct Routed {
+    ev: &'static Event,
+    kind: Kind,
+    ctx: Ctx,
 }
 
-/// What makes this event Perl's beside the patterns of `RunCtx::init`, for handover.rs. It is asked before
-/// the root checks: the time they take is none of Perl's budgets, which count from main.pl's start.
+impl Routed {
+    fn init(&self, sid: Option<&[u8]>) -> Init {
+        Init {
+            sub: self.ev.sub,
+            writer: Some("classic"),
+            sid: sid.map(<[u8]>::to_vec),
+            ..Init::default()
+        }
+    }
+
+    /// The spec the call goes on with; Err: the call is Perl's, with handover.rs's word.
+    fn route(&self) -> Result<Result<Spec, String>, &'static str> {
+        let why = Cell::new("");
+        let mine = |s: &Resolved, spec: Option<&Spec>| {
+            let word = perls(self.ev, self.kind, s, spec);
+            why.set(word.unwrap_or(""));
+            word
+        };
+        RunCtx::route(&self.ctx, &self.init(None), &mine).map_err(|_| why.get())
+    }
+
+    /// The run context once stdin has ended.
+    fn open(self, spec: Result<Spec, String>, sid: &[u8], deadline: Option<i64>) -> RunCtx {
+        let init = self.init(Some(sid));
+        let mine = |s: &Resolved, spec: Option<&Spec>| perls(self.ev, self.kind, s, spec);
+        RunCtx::init_routed(self.ctx, init, deadline, spec, &mine)
+    }
+}
+
+/// What makes this event Perl's beside the patterns of `RunCtx::init`, for handover.rs.
 fn perls(ev: &Event, kind: Kind, s: &Resolved, spec: Option<&Spec>) -> Option<&'static str> {
     // on, or not read
     let pages = match s.value("rulings_pages") {
@@ -333,14 +356,16 @@ fn panic_row(ev: &'static Event, sid: &[u8], transcript: Option<Val>) -> Box<dyn
     })
 }
 
-fn answer(ev: &'static Event, kind: Kind, mut rc: RunCtx, start: i64, t0: i64) {
+fn answer(call: Routed, spec: Result<Spec, String>, start: i64, t0: i64) {
+    let (ev, kind) = (call.ev, call.kind);
     let stage = format!("hook.{}", ev.name);
     let Some((payload, sid)) = payload(&read_stdin()) else {
-        rc.set_sid(b"unknown");
-        error_row(&mut rc, &stage, "payload");
+        error_row(&mut call.open(spec, b"unknown", None), &stage, "payload");
         return;
     };
-    rc.set_sid(&sid);
+    // root checks (git check-ignore) share one short budget: PreCompact must print well inside its 5 s
+    let budget = if ev.name == "PreCompact" { 500 } else { 1500 };
+    let mut rc = call.open(spec, &sid, Some(t0 + budget));
     rc.note_transcript(payload.get("transcript_path"));
     crate::exit::on_hook_panic(panic_row(ev, &sid, payload.get("transcript_path").cloned()));
     crate::seams::run_later();

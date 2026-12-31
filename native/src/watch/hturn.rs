@@ -75,3 +75,35 @@ impl Turns {
         l.find(|r| r.opened >= rt - SKEW_S && r.opened <= rt + OPEN_AFTER_ROW_S)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jsonc::{self, Val};
+
+    /// A record that lands between the sweep and the rules is not in this call, for either.
+    #[test]
+    fn one_reading_a_call() {
+        let d = std::env::temp_dir().join(format!("store-hturn-{}", std::process::id()));
+        let sid = "0b5e7a10-1111-4222-8333-444455556666";
+        let turns = d.join(sid).join("handoff-turn");
+        std::fs::create_dir_all(&turns).unwrap();
+        let put = |ht: &str| {
+            let text = "{\"opened_at\":\"2026-10-21T14:00:00.000+03:00\"}";
+            std::fs::write(turns.join(format!("{ht}.json")), text).unwrap();
+        };
+        put("0123abcd");
+        let given = jsonc::map(vec![
+            ("sid", jsonc::s(sid)),
+            ("watch", jsonc::s(d.to_str().unwrap())),
+            ("now", Val::Null),
+        ]);
+        let ctx = Ctx::of_perl(&given);
+        let first = ctx.handoffs().clone();
+        put("0123abce");
+        assert_eq!((first.0.len(), ctx.handoffs().0.len()), (1, 1));
+        assert_eq!(Turns::load(&ctx).0.len(), 2);
+        assert_eq!(ctx.of_session(sid.as_bytes()).handoffs().0.len(), 2);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

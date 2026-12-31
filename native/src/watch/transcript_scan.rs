@@ -11,7 +11,6 @@
 //! the Stop is lost at every later call too.
 
 use super::ctx::Ctx;
-use super::hturn::Turns as Handoffs;
 use super::io::{self, set};
 use super::rows::{Call, Facts, Guard, Kind, Reader};
 use super::spec::Spec;
@@ -331,7 +330,7 @@ fn new_carry() -> Val {
 /// What a scan reads with, the same for each file of a run.
 struct Scan<'a> {
     reader: Reader<'a>,
-    handoffs: Handoffs,
+    ctx: &'a Ctx,
     idle: IdlePrefixes,
     soft: Instant,
 }
@@ -447,14 +446,14 @@ impl Scan<'_> {
             }
             // the first native idle notice after a main boundary marks that boundary
             if w.is_main && on(&carry, "ni_b") && facts.kind != Kind::Boundary {
-                self.idle_notice(&r, line, &mut res, &mut carry);
+                self.idle_notice(&r, &mut res, &mut carry);
             }
             set(&mut carry, "line", int(line_no));
-            let handoffs = &self.handoffs;
+            let ctx = self.ctx;
             let mut one = Step {
                 res: &mut res,
                 c: &mut carry,
-                handoffs,
+                ctx,
                 is_main: w.is_main,
                 stem: &stem,
                 line: line_no,
@@ -484,11 +483,12 @@ impl Scan<'_> {
     }
 
     /// sweep.pm `idle_notice` and what follows from it.
-    fn idle_notice(&self, r: &Val, line: &[u8], res: &mut FileRes, c: &mut Val) {
+    fn idle_notice(&self, r: &Val, res: &mut FileRes, c: &mut Val) {
         if io::word_at(r, "type") != b"system" {
             return;
         }
-        let Some(k) = self.idle.notice(line) else {
+        let text = util::plain_at(r, "content");
+        let Some(k) = text.and_then(|t| self.idle.of_text(&t)) else {
             return;
         };
         let uuid = io::word_at(c, "ni_b");
@@ -510,7 +510,7 @@ impl Scan<'_> {
 struct Step<'a> {
     res: &'a mut FileRes,
     c: &'a mut Val,
-    handoffs: &'a Handoffs,
+    ctx: &'a Ctx,
     is_main: bool,
     stem: &'a [u8],
     line: i64,
@@ -758,7 +758,8 @@ impl Step<'_> {
             }
             let used = self.c.get("ht_used").unwrap_or(&Val::Null);
             ht = self
-                .handoffs
+                .ctx
+                .handoffs()
                 .submit_for(f.ts, |h| on(used, h))
                 .map(|r| r.ht.clone());
             if let Some(ht) = &ht {
@@ -1020,10 +1021,18 @@ pub enum Swept {
 impl Run {
     /// sweep.pm `finish`: every file's offsets, the subagents' first.
     pub fn finish(mut self) {
-        for (f, state) in &mut self.subs {
-            save_state(f, state);
+        for (mut f, state) in self.subs.drain(..) {
+            save_state(&mut f, &state);
         }
         save_state(&mut self.file, &self.state);
+    }
+}
+
+/// The subagents' locks are let go before the main file's, kept or not: a Stop that gets the main one must
+/// not find a subagent's still held.
+impl Drop for Run {
+    fn drop(&mut self) {
+        self.subs.clear();
     }
 }
 
@@ -1031,7 +1040,7 @@ impl Run {
 /// subagents' while bytes and time are left.
 pub fn run(ctx: &Ctx, rc: &mut RunCtx, spec: &Spec, soft: Instant) -> Swept {
     let idle = IdlePrefixes::load(&rc.ctx);
-    let guard = Guard::of_run(spec, rc);
+    let guard = Guard::of_run(spec, rc, &ctx.settings.protected_branches);
     run_with(ctx, guard, idle, spec, soft, RUN_BYTES)
 }
 
@@ -1054,7 +1063,7 @@ pub fn run_with(
     let mut state = load_state(&mut file);
     let mut scan = Scan {
         reader: Reader::new(&ctx.brand, spec.classes("outward_classes"), guard),
-        handoffs: Handoffs::load(ctx),
+        ctx,
         idle,
         soft,
     };
@@ -1096,4 +1105,52 @@ pub fn run_with(
         file,
         subs,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plat::fs;
+
+    /// Whoever gets the main file's lock finds no subagent's held, whether the run is kept or dropped. A
+    /// child that another test forks holds every open file until its exec, so a round now and then says
+    /// nothing; with the main lock let go first most rounds fail on a quiet machine.
+    #[test]
+    fn the_main_lock_is_the_last_to_go() {
+        let d = std::env::temp_dir().join(format!("store-run-locks-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let at = |n: &str| fs::os_text(d.join(n).as_os_str());
+        let open = |n: &str| {
+            let mut tries = std::iter::repeat_with(|| {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                io::open_locked(&at(n))
+            });
+            tries.by_ref().take(2000).flatten().next().unwrap()
+        };
+        let mut held = 0;
+        for round in 0..20 {
+            let run = Run {
+                files: Vec::new(),
+                state: Val::Map(Vec::new()),
+                file: open("main"),
+                subs: (0..60)
+                    .map(|i| (open(&format!("sub{i}")), Val::Null))
+                    .collect(),
+            };
+            let main = std::fs::File::open(d.join("main")).unwrap();
+            let last = std::fs::File::open(d.join("sub59")).unwrap();
+            let next = std::thread::spawn(move || {
+                main.lock().unwrap();
+                last.try_lock().is_ok()
+            });
+            if round % 5 == 0 {
+                run.finish();
+            } else {
+                drop(run);
+            }
+            held += u32::from(!next.join().unwrap());
+        }
+        assert!(held < 5, "{held} of 20");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

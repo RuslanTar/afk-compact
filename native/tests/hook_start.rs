@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::twin::{Case, NOW_S, SID, STARTED, Step, World, text};
+use common::twin::{Case, NOW_S, SID, STARTED, Step, Who, World, text};
 
 const WAITS: &str = "home/.local/state/afk-compact/handoffs/.watch";
 const PIDS: &str = "home/.local/state/afk-compact/handoffs/.sessions/by-pid";
@@ -694,6 +694,93 @@ fn stop(w: &World, more: &str) -> Step {
     env(s, "STORE_TEST_WATCH_MIN_MS", "60000")
 }
 
+/// Runs the helper with a pipe in the place of the GSD scan cache, and takes it away if it is still there.
+const PIPE: &str =
+    "d=$HOME/.local/state/afk-compact/handoffs/.watch/0b5e7a10-1111-4222-8333-444455556666
+mkfifo \"$d/gsd-scan.json\" && \"$@\"
+s=$?
+[ ! -p \"$d/gsd-scan.json\" ] || rm \"$d/gsd-scan.json\"
+exit $s";
+
+/// This key's options in the settings file.
+fn options(kv: &str) -> String {
+    format!("{{\"pluginConfigs\":{{\"afk-compact@m\":{{\"options\":{{{kv}}}}}}}}}")
+}
+
+const SETTINGS: &str = "home/.claude/settings.json";
+
+/// The step with a payload longer than a pipe holds, and `data` put at `path` while the helper reads it.
+fn meanwhile(mut s: Step, path: &str, data: &str) -> Step {
+    let end = s.stdin.pop();
+    assert_eq!(end, Some(b'}'));
+    s.stdin.extend(b",\"pad\":\"");
+    s.stdin.extend(vec![b'y'; 300_000]);
+    s.stdin.extend(b"\"}");
+    s.meanwhile.push((path.into(), data.into()));
+    s
+}
+
+/// The settings and the roots as they are when stdin has ended: a queue command taken back by then is not
+/// run, a folder that git no longer ignores is not written.
+#[test]
+fn what_changes_while_the_payload_is_open() {
+    let w = world("startlate");
+    let tool = w.dir.join("queue");
+    std::fs::write(&tool, "#!/bin/sh\necho \"$1\" >>\"$HOME/ran\"\n").unwrap();
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(&tool, mode).unwrap();
+    let queue = format!("\"queue_cmd\":\"{}\"", tool.display());
+    let with = |n: &str| scanned(Case::new(n).file(SETTINGS, options(&queue)));
+    let go = start("\"compact\"", ",\"cwd\":\"/\",\"trigger\":\"auto\"");
+    let repo = |c: Case| {
+        c.file("w/.gitignore", "h/\n")
+            .file("w/.git/HEAD", "ref: refs/heads/main\n")
+            .file("w/.git/config", "[core]\n\trepositoryformatversion = 0\n")
+            .dir("w/.git/objects")
+            .dir("w/.git/refs")
+    };
+    let root = env(
+        start("\"startup\"", ",\"cwd\":\"/\""),
+        "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT",
+        &w.at("w/h"),
+    );
+    let all = [
+        with("a queue").step(meanwhile(go.clone(), SETTINGS, &options(&queue))),
+        with("a queue taken back").step(meanwhile(go.clone(), SETTINGS, &options(""))),
+        repo(Case::new("a root no longer ignored")).step(meanwhile(root, "w/.gitignore", "\n")),
+    ];
+    let ran = w.same(&all);
+    let called = |r: &common::twin::Ran| text(&r[0].1, "home/ran");
+    assert_eq!(
+        (called(&ran[0]).as_str(), called(&ran[1]).as_str()),
+        ("list\n", "")
+    );
+    let wrote = |r: &common::twin::Ran, d: &str| {
+        let mut l = r[0].1.iter().map(|f| f.0.to_str().unwrap());
+        l.any(|p| p.starts_with(d))
+    };
+    assert!(!wrote(&ran[2], "w/h"));
+
+    // settings that would have made the call Perl's come too late for that: it ends here, runs nothing
+    // and uses no such pattern
+    for late in [
+        "\"rulings_pages\":true",
+        "\"prod_patterns\":\"(a)(?(1)b|c)\"",
+        "\"ticket_pattern\":\"(a)(?(1)b|c)\"",
+    ] {
+        let now = options(&format!("{queue},{late}"));
+        let starts = !late.contains("rulings_pages");
+        let s = if starts { go.clone() } else { stop(&w, "") };
+        let c = with(late).file("x/p/s.jsonl", "{\"type\":\"user\"}\n");
+        let c = c.step(meanwhile(s, SETTINGS, &now));
+        let (answer, left) = w.run(Who::Native, &c).remove(0);
+        assert_eq!((answer.0, answer.2.len()), (0, 0), "{late}");
+        assert_eq!(answer.1.is_empty(), !starts, "{late}");
+        assert_eq!(text(&left, "home/ran"), "", "{late}");
+        assert!(!text(&left, CLASSIC).is_empty(), "{late}");
+    }
+}
+
 fn stops(tag: &str, watcher: &str) {
     let w = world(tag);
     let stop = |more: &str| env(stop(&w, more), "CLAUDE_PLUGIN_OPTION_WATCHER", watcher);
@@ -732,6 +819,10 @@ fn stops(tag: &str, watcher: &str) {
             .file(&at("/gsd-scan.json"), "{\"offset\":5,\"v\":18}")
             .step(stop("")),
     );
+    // a pipe where the cache is: reading it would wait for a writer
+    let mut pipe = stop("");
+    pipe.shell = Some(PIPE);
+    all.push(c("a pipe").dir(&at("")).step(pipe));
     // a relaunch no job took, a block armed for the first turn
     let sha = "ab".repeat(32);
     let pend = |id: &str| {
@@ -816,6 +907,38 @@ fn stops(tag: &str, watcher: &str) {
     };
     assert_eq!(cut("a slow start", "\"reconcile\",\"gsd\""), on == 1);
     assert_eq!(cut("deferred, a boundary", ""), on == 1);
+}
+
+/// The watcher goes by the spec the call was routed by: another one put there meanwhile, with a pattern only
+/// Perl can match or with no class at all, takes no rule away.
+#[test]
+fn a_spec_replaced_under_a_stop() {
+    let w = world("stopspec");
+    let file = "stage/assets/handoff-spec.json";
+    let own = std::fs::read_to_string(w.dir.join(file)).unwrap();
+    let push = ["git push --force origin", " main"].concat();
+    let call = format!(
+        "{{\"type\":\"assistant\",\"uuid\":\"u2\",\"sessionId\":\"{SID}\",\"timestamp\":\"{}\",\"cwd\":\"/w\",\
+         \"message\":{{\"id\":\"m\",\"content\":[{{\"type\":\"tool_use\",\"id\":\"t\",\"name\":\"Bash\",\
+         \"input\":{{\"command\":\"{push}\"}}}}]}}}}\n",
+        ago(40.0)
+    );
+    let talk = String::from_utf8(boundary(50.0)).unwrap() + &call;
+    let key = "\"outward_classes\": [";
+    assert_eq!(own.matches(key).count(), 1);
+    let odd = own.replace(
+        key,
+        &format!("{key}{{\"id\":\"odd\",\"re\":\"(a)(?(1)b|c)\"}},"),
+    );
+    let none = own.replace(key, "\"outward_classes\": [], \"was\": [");
+    for (name, spec) in [("the same", &own), ("odd", &odd), ("none", &none)] {
+        let c = scanned(Case::new(name).file("x/p/s.jsonl", &talk));
+        let c = c.step(meanwhile(stop(&w, ""), file, spec));
+        let left = w.run(Who::Native, &c).remove(0).1;
+        std::fs::write(w.dir.join(file), &own).unwrap();
+        let alerts = text(&left, ".alerts.jsonl");
+        assert!(alerts.contains("\"A-12\""), "{name}: {alerts}");
+    }
 }
 
 /// What the watcher does with a Stop's own facts, and what of it the hook prints.

@@ -16,5 +16,5 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 
 /// watch::io::write_atomic: the file replaced whole (0600), or false with the old one untouched.
 pub fn write_atomic(path: &[u8], content: &[u8]) -> bool {
-    util::write_atomic(path, content, 0o600).is_ok()
+    util::write_atomic_tidy(path, content, 0o600).is_ok()
 }

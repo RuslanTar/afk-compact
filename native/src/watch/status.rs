@@ -465,8 +465,7 @@ fn last_row_ts(ctx: &Ctx) -> Option<Vec<u8>> {
             best = Some((t, p));
         }
     }
-    let raw = fs::read_file(&best?.1, None)?;
-    let tail = &raw[raw.len().saturating_sub(TAIL)..];
+    let (tail, _) = util::last_bytes(&best?.1, TAIL as u64)?;
     let mut rows = tail.split(|c| *c == b'\n').rev();
     let row = rows.find(|l| find(l, b"\"ts\"").is_some())?;
     // the first `"ts":"(..)"` whose value is a time's characters, 10 to 40 of them

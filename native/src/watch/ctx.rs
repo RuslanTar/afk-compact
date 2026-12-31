@@ -6,6 +6,7 @@
 //! of the caller's) has no twin. The settings are read as ctx.pm reads them, which is not as the rest
 //! of the helper does: an empty value falls through to CLAUDE_PLUGIN_OPTION_<KEY>, then to the default.
 
+use super::hturn::Turns;
 use super::io::{self, Die};
 use crate::corelib::rc::{Emit, RunCtx};
 use crate::corelib::settings;
@@ -14,6 +15,7 @@ use crate::corelib::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 use std::time::Instant;
 
 const HANDOFF_ROOT: &[u8] = b"~/.local/state/<plugin>/handoffs";
@@ -77,6 +79,8 @@ pub struct Ctx {
     pub deadline: Option<Instant>,
     /// refused()'s kept answer.
     refusal: Option<Option<String>>,
+    /// The session's handoff turns, once read ([`Ctx::handoffs`]).
+    turns: OnceLock<Turns>,
 }
 
 /// ctx.pm `_expand`: None for no value, an empty one and an unresolved placeholder; `~` is HOME.
@@ -276,6 +280,22 @@ pub fn by(actor: &str) -> By<'_> {
 }
 
 impl Ctx {
+    /// hturn.pm `records`: read when a row first asks for them, and the same for all that ask in this call
+    /// (`_hturns`), so the sweep and the rules cannot see two states of the folder.
+    pub fn handoffs(&self) -> &Turns {
+        self.turns.get_or_init(|| Turns::load(self))
+    }
+
+    /// Another session's context: nothing read for this one stays.
+    pub fn of_session(&self, sid: &[u8]) -> Ctx {
+        Ctx {
+            sid: Some(sid.to_vec()),
+            payload: Val::Map(Vec::new()),
+            turns: OnceLock::new(),
+            ..self.clone()
+        }
+    }
+
     /// The context core passes for a hook event, derived keys filled in (module text).
     pub fn new(rc: &mut RunCtx, payload: Val) -> Ctx {
         let plugin_root = rc.ctx.root.clone();
@@ -287,7 +307,7 @@ impl Ctx {
         let watch = expand(rc.watch().map(<[u8]>::to_vec))
             .or_else(|| expand(Some(settings.log_dir.clone())))
             .unwrap_or_else(|| util::join(&[&root, b"/.watch"]));
-        let payload = match io::plain(payload) {
+        let payload = match io::payload(payload) {
             p @ Val::Map(_) => p,
             _ => Val::Map(Vec::new()),
         };
@@ -318,6 +338,7 @@ impl Ctx {
             waits: Waits::default(),
             deadline: None,
             refusal: None,
+            turns: OnceLock::new(),
         }
     }
 
@@ -511,6 +532,7 @@ impl Ctx {
             waits: Waits::default(),
             deadline: None,
             refusal: None,
+            turns: OnceLock::new(),
         }
     }
 }

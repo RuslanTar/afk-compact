@@ -167,9 +167,7 @@ fn session(ctx: &Ctx, spec: &Spec, sid: &[u8], log: &[u8]) -> Result<(usize, u64
     if rows.is_empty() {
         return Ok((0, 0));
     }
-    let mut own = ctx.clone();
-    own.sid = Some(sid.to_vec());
-    own.payload = Val::Map(Vec::new());
+    let own = ctx.of_session(sid);
     let past = Past::new(&own, spec);
     let (mut n, mut bytes, mut seen) = (0, 0, HashSet::new());
     for (r, (rule, since)) in rows {

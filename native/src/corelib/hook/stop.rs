@@ -94,7 +94,10 @@ fn warm_gsd(rc: &RunCtx, d: &[u8], p: &Val, budget: i64) -> Option<&'static str>
         .filter(|m| m.is_file())?
         .len();
     let cache = util::join(&[d, b"/", state::CACHE.as_bytes()]);
-    let raw = fs::read_file(&cache, Some(256 * 1024)).unwrap_or_default();
+    // a pipe or a device in its place would hold the hook
+    let raw = Some(&cache).filter(|c| fs::path(c).is_file());
+    let raw = raw.and_then(|c| fs::read_file(c, Some(256 * 1024)));
+    let raw = raw.unwrap_or_default();
     let same = field(&raw, "offset").is_some_and(|at| {
         let id = fs::dev_ino(&path).unwrap_or_default();
         let (dev, ino) = id.split_once(':').unwrap_or(("", ""));

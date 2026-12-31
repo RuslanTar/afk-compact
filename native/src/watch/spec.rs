@@ -11,6 +11,7 @@
 use super::ctx::Ctx;
 use super::io;
 use super::spec_lists;
+use crate::corelib::rc::RunCtx;
 use crate::corelib::settings_rules::{Extra, ExtraClass};
 use crate::corelib::util;
 use crate::jsonc::{PStr, Val};
@@ -18,7 +19,8 @@ use crate::rx::{Flags, Groups, Hay, Rx, RxErr};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Whether a match ended without an answer (an engine's limit), which Perl has not.
+/// Whether a match ended without an answer (an engine's limit), which Perl has not, or a pattern was asked
+/// for that only Perl can match.
 static GAVE_UP: AtomicBool = AtomicBool::new(false);
 
 /// Whether a pattern gave up since the last call: what was read with it must not be written.
@@ -235,6 +237,16 @@ impl Spec {
         Spec::of(io::read_json_file(&path).unwrap_or(Val::Null))
     }
 
+    /// The spec this call was routed by ([`left_to_perl`] has read it), never the file as it is by now: an
+    /// update under a running hook may have put another there. Where core has none, the file as Perl reads
+    /// it.
+    pub fn of_run(rc: &RunCtx, ctx: &Ctx) -> Spec {
+        match &rc.spec {
+            Ok(s) => Spec::of(s.doc().clone()),
+            Err(_) => Spec::load(ctx),
+        }
+    }
+
     /// Of a decoded value; one that is no object is an empty spec.
     pub fn of(doc: Val) -> Spec {
         let doc = match io::plain(doc) {
@@ -258,7 +270,11 @@ impl Spec {
             let src = v.and_then(util::plain).filter(|p| !p.b.is_empty())?;
             return Re::new(&src.b, if m { "m" } else { "" }).ok();
         }
-        take(v, m).ok().flatten()
+        take(v, m).unwrap_or_else(|ForPerl| {
+            // never a rule less: what is read without it must not be kept
+            GAVE_UP.store(true, Ordering::Relaxed);
+            None
+        })
     }
 
     /// watch::spec::compile of a key's value without modifiers; one that only Perl takes has sent the

@@ -193,27 +193,17 @@ impl<'a> Guard<'a> {
         }
     }
 
-    /// The run's own: an entry that is stopped at its time limit counts as protected
-    /// (settings::protected_user).
-    pub fn of_run(spec: &Spec, rc: &'a mut RunCtx) -> Guard<'a> {
-        Guard {
-            re: spec.pattern("protected_branch_re"),
-            any: !rc.protected.globs.is_empty(),
-            user: Box::new(|name| settings_rules::protected_user(rc, &PStr::bytes(name)).is_some()),
-        }
-    }
-
-    /// The setting's entries matched here, without a run.
-    pub fn of_value(spec: &Spec, value: &[u8]) -> Guard<'static> {
+    /// The setting's value compiled anew: the watcher reads it as bytes, as it reads the branch names
+    /// (sweep.pm `run`), where the run context holds characters. An entry that is stopped at its time limit
+    /// counts as protected (settings::protected_user), and so does every branch when one cannot be applied.
+    pub fn of_run(spec: &Spec, rc: &'a mut RunCtx, value: &[u8]) -> Guard<'a> {
         let own: Protected = settings_rules::protected(&io::bstr(value));
+        let all = !own.unsupported.is_empty();
         Guard {
             re: spec.pattern("protected_branch_re"),
-            any: !own.globs.is_empty(),
+            any: all || !own.globs.is_empty(),
             user: Box::new(move |name| {
-                let name = PStr::bytes(name);
-                let h = Hay::new(&name);
-                // no answer counts as protected
-                own.globs.iter().any(|g| g.rx.is_match(&h).unwrap_or(true))
+                all || settings_rules::protected_by(rc, &own, &PStr::bytes(name)).is_some()
             }),
         }
     }

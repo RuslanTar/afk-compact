@@ -22,13 +22,28 @@ use crate::testkit::{self, Tv};
 use std::time::{Duration, Instant};
 
 pub fn run(ctx: &testkit::Ctx, line: &Tv) -> Result<Tv, String> {
-    let v = io::decode(&ctx.bytes(line)?).ok_or("no JSON")?;
+    let raw = jsonc::decode(&ctx.bytes(line)?).map_err(|e| e.0)?;
+    // the payload as the hook has it, with its true and false
+    let payload = raw.get("ctx").and_then(|c| c.get("payload")).cloned();
+    let mut v = io::plain(raw);
+    if let (Some(p), Some(c)) = (payload, io::get_mut(&mut v, "ctx")) {
+        set(c, "payload", io::payload(p));
+    }
     let out = match call(&v)? {
         Ok(v) => v,
         Err(Die(class)) => jsonc::map(vec![("die", jsonc::s(class))]),
     };
     let text = testkit::b64_encode(&io::encode(&out));
     Ok(Tv::Obj(vec![("$b64".into(), Tv::Str(text))]))
+}
+
+/// The run the watcher's functions get beside their context.
+fn run_ctx() -> Result<RunCtx, String> {
+    let init = Init {
+        sub: "hook",
+        ..Init::default()
+    };
+    RunCtx::start(init).map_err(|_| "a call for Perl".into())
 }
 
 fn call(v: &Val) -> Result<Result<Val, Die>, String> {
@@ -69,8 +84,8 @@ fn call(v: &Val) -> Result<Result<Val, Die>, String> {
             let r = hooks::post_compact(&ctx, &spec, given, None);
             row(&ctx, "postcompact", r)
         }
-        "sweep" => Ok(sweep(&Ctx::of_perl(given), &spec, v)),
-        "stop" => Ok(stop(&mut Ctx::of_perl(given), &spec, v)),
+        "sweep" => Ok(sweep(&mut run_ctx()?, &Ctx::of_perl(given), &spec, v)),
+        "stop" => Ok(stop(&mut run_ctx()?, &mut Ctx::of_perl(given), &spec, v)),
         "hturn" => {
             let ctx = Ctx::of_perl(given);
             let turns = hturn::Turns::load(&ctx);
@@ -123,7 +138,8 @@ fn call(v: &Val) -> Result<Result<Val, Die>, String> {
         ])),
         "foreign" => Ok(Val::Bool(hooks::foreign_header(&text("text"), &spec))),
         "push" => {
-            let mut g = Guard::of_value(&spec, &text("user"));
+            let mut rc = run_ctx()?;
+            let mut g = Guard::of_run(&spec, &mut rc, &text("user"));
             let cwd = io::text_at(v, "cwd");
             let to = push_words::plain_pushes(&text("cmd"), cwd.as_deref());
             Ok(jsonc::map(vec![
@@ -225,8 +241,8 @@ fn spec_view(spec: &Spec, raw: &Val) -> Val {
 }
 
 /// A run's files and the main state, and none of its offsets kept.
-fn sweep(ctx: &Ctx, spec: &Spec, v: &Val) -> Val {
-    let guard = Guard::of_value(spec, &ctx.settings.protected_branches);
+fn sweep(rc: &mut RunCtx, ctx: &Ctx, spec: &Spec, v: &Val) -> Val {
+    let guard = Guard::of_run(spec, rc, &ctx.settings.protected_branches);
     let plugin = crate::corelib::ctx::Ctx::load(&ctx.plugin_root);
     let idle = IdlePrefixes::load(&plugin);
     let soft = Instant::now() + Duration::from_secs(600);
@@ -242,7 +258,7 @@ fn sweep(ctx: &Ctx, spec: &Spec, v: &Val) -> Val {
 }
 
 /// watch.pm `on_stop` from the sweep on, kept: `{"ctx", "left"?, "system_message"?}` -> the line, or null.
-fn stop(ctx: &mut Ctx, spec: &Spec, v: &Val) -> Val {
+fn stop(rc: &mut RunCtx, ctx: &mut Ctx, spec: &Spec, v: &Val) -> Val {
     let given = v.get("ctx").unwrap_or(&Val::Null);
     let start = Instant::now();
     if let Some(Val::Map(kv)) = given.get("copy_waits") {
@@ -267,7 +283,7 @@ fn stop(ctx: &mut Ctx, spec: &Spec, v: &Val) -> Val {
     };
     let clock = stop::Clock::new(start, v.get("left").map(io::number));
     let _ = ctx.note_watcher_value();
-    let guard = Guard::of_value(spec, &ctx.settings.protected_branches);
+    let guard = Guard::of_run(spec, rc, &ctx.settings.protected_branches);
     let idle = IdlePrefixes::load(&crate::corelib::ctx::Ctx::load(&ctx.plugin_root));
     let budget = v.get("bytes").map_or(0.0, io::number) as u64;
     let swept = transcript_scan::run_with(ctx, guard, idle, spec, clock.soft, budget);
