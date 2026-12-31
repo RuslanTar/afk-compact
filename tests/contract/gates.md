@@ -269,6 +269,7 @@ names any pattern that changed, so a change in tools/gates (finding 2's fix, say
 - `stale-name` `BYTE_WIDE`: `rb"(?:[\t\x20-\x7e]\x00){6,}"`
 - `stale-name` `BYTE_ATTRIBUTION`: `r"Co-Authored-By|Generated with|noreply@anthropic\.com|claude\.ai/code"`
 - `stale-name` `FORMER_NAME_DECL`: `r"^our @FORMER_NAMES = \('[a-z0-9-]+'(?:, '[a-z0-9-]+')*\);$"`
+- `stale-name` `FORMER_NAME_RS_DECL`: `r'^pub const FORMER_NAMES: &\[&str\] = &\["[a-z0-9-]+"(?:, "[a-z0-9-]+")*\];$'`
 - `stale-name` `NAME_SHAPES[0]`: `r"⟪/?([^\s⟫/]+) (?:v1|n=)"`
 - `stale-name` `NAME_SHAPES[1]`: `B + r"/([A-Za-z0-9_{}@<>-]+):(?:handoff|resume|status|settings)\b"`
 - `stale-name` `NAME_SHAPES[2]`: `B + r"([A-Za-z0-9_{}@<>]+(?:-[A-Za-z0-9_{}@<>]+)*)-store" + E`
@@ -294,6 +295,7 @@ names any pattern that changed, so a change in tools/gates (finding 2's fix, say
 - `store-flags` `BYTE_ATTRIBUTION`: `r"Co-Authored-By|Generated with|noreply@anthropic\.com|claude\.ai/code"`
 - `store-flags` `BYTE_MARKERS`: `r"<!--|\{\{[A-Za-z_]+\}\}"`
 - `store-flags` `FORMER_NAME_DECL`: `r"^our @FORMER_NAMES = \('[a-z0-9-]+'(?:, '[a-z0-9-]+')*\);$"`
+- `store-flags` `FORMER_NAME_RS_DECL`: `r'^pub const FORMER_NAMES: &\[&str\] = &\["[a-z0-9-]+"(?:, "[a-z0-9-]+")*\];$'`
 - `store-flags` `NAME_SHAPES[0]`: `r"⟪/?([^\s⟫/]+) (?:v1|n=)"`
 - `store-flags` `NAME_SHAPES[1]`: `B + r"/([A-Za-z0-9_{}@<>-]+):(?:handoff|resume|status|settings)\b"`
 - `store-flags` `NAME_SHAPES[2]`: `B + r"([A-Za-z0-9_{}@<>]+(?:-[A-Za-z0-9_{}@<>]+)*)-store" + E`
