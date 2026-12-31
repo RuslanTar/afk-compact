@@ -26,12 +26,10 @@ fn masked(s: &str, key: &str) -> String {
     out
 }
 
-/// A log row holds the helper's own process, a session without an id a new random one, and an id that is
-/// a list Perl's address of it.
+/// A log row holds the helper's own process, and a session without an id a new random one.
 fn mask(s: &mut Seen) {
     for l in &mut s.left {
         *l = masked(&masked(l, "\\\"pid\\\":"), "anon-");
-        *l = masked(l, "ARRAY(0x");
     }
     s.left.sort();
 }
@@ -620,10 +618,7 @@ fn a_production_class_with_an_odd_id() {
             job("3 REFUSED: effects-prod-read\n", "cat prod.log"),
             job("0 effects none\n", "cat x.log"),
         ];
-        same_but(&st, &c, |s| {
-            mask(s);
-            s.left.iter_mut().for_each(|l| *l = masked(l, "HASH(0x"));
-        });
+        same(&st, &c);
     }
 }
 
