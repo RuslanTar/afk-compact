@@ -60,6 +60,9 @@ features = [
 
 # The crates below optimised in the dev and test builds too: a call of the approvals reader compiles a
 # few hundred patterns, which an unoptimised regex crate takes over ten seconds for.
+[profile.dev]
+opt-level = "s"
+
 [profile.dev.package."*"]
 opt-level = 2
 

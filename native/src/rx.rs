@@ -646,7 +646,30 @@ impl Engine {
             past(deadline)?;
             match (attempt(re, text, p, anchored, groups), slow) {
                 (Err(Error::RuntimeError(BacktrackLimitExceeded)), Some(slow)) => {
-                    slow.captures_at(text, p, pre.as_ref(), deadline)
+                    let mut own = None;
+                    let mut tier = 10_000;
+                    while tier <= 10_000_000 {
+                        let at = Instant::now();
+                        let re = tiered(&slow.exact, tier);
+                        let made = at.elapsed();
+                        let at = Instant::now();
+                        match attempt(&re, text, p, anchored, groups) {
+                            Err(Error::RuntimeError(BacktrackLimitExceeded)) => {
+                                note(&format!("OVER\t{tier}\t{}ms\tlen {}\t{}", at.elapsed().as_millis() / 200 * 200, text.len().next_power_of_two(), cut(&slow.exact)));
+                                tier *= 10;
+                            }
+                            r => { let _ = made; own = Some(r); break; }
+                        }
+                    }
+                    note(&format!("PAST1000\tends under {tier}\tlen {}\t{}", text.len().next_power_of_two(), cut(&slow.exact)));
+                    let at = Instant::now();
+                    let mine = slow.captures_at(text, p, pre.as_ref(), deadline);
+                    let ms = at.elapsed().as_millis();
+                    if ms > 100 { note(&format!("SLOWMEMO\t{}ms\tlen {}\t{}", ms / 100 * 100, text.len(), cut(&slow.exact))); }
+                    match own { Some(r) if !anchored || matches!(r, Ok(Some(_))) => {
+                        let r = r.map_err(|e| RxErr::Limit(format!("regex: {e}")));
+                        if mine != r { note(&format!("DIFFER\t{}\t{text:?}", slow.exact)); }
+                        r } _ => mine }
                 }
                 (r, _) => r.map_err(|e| RxErr::Limit(format!("regex: {e}"))),
             }
@@ -673,6 +696,26 @@ impl Engine {
         }
         Ok(None)
     }
+}
+
+fn cut(p: &str) -> String {
+    let id = &crate::sha::hex256(p.as_bytes())[..8];
+    format!("{id} {}", p.chars().take(160).collect::<String>().replace('\n', " "))
+}
+fn note(l: &str) {
+    use std::io::Write;
+    static SEEN: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    let s = SEEN.get_or_init(Default::default);
+    if !s.lock().unwrap().insert(l.to_string()) { return; }
+    let _ = std::fs::create_dir_all("/tmp/rxm");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(format!("/tmp/rxm/{}", std::process::id())) {
+        let _ = f.write_all(format!("{l}\n").as_bytes());
+    }
+}
+fn tiered(p: &str, n: usize) -> Arc<fancy_regex::Regex> {
+    static C: OnceLock<Mutex<HashMap<(String, usize), Arc<fancy_regex::Regex>>>> = OnceLock::new();
+    let mut c = C.get_or_init(Default::default).lock().unwrap();
+    c.entry((p.to_string(), n)).or_insert_with(|| Arc::new(fancy(p, n).unwrap())).clone()
 }
 
 /// The linear engine; `uni`: with Unicode on.
@@ -717,7 +760,10 @@ fn build(t: &Tr, uni: bool, limit: usize) -> Result<Engine, RxErr> {
         let re = lin(&t.exact, uni).map_err(|e| cerr(e.to_string()))?;
         return Ok(Engine::Lin(re));
     }
-    let re = fancy(&t.exact, if limit == usize::MAX { QUICK } else { limit });
+    if limit == usize::MAX && !memo::Memo::takes(&t.exact, t.groups) {
+        note(&format!("NOTAKEN\t{}", cut(&t.exact)));
+    }
+    let re = fancy(&t.exact, if limit == usize::MAX { 1000 } else { limit });
     let re = re.map_err(|e| cerr(e.to_string()))?;
     let pre = t.pre.as_deref().and_then(|p| lin(p, uni).ok());
     let slow = (limit == usize::MAX).then(|| {

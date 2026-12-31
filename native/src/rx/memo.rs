@@ -81,6 +81,7 @@ pub struct Memo {
     splits: usize,
     groups: usize,
     word: One,
+    dry: bool,
 }
 
 /// The least and the most characters the expression takes ([`NONE`]: no end).
@@ -123,17 +124,24 @@ impl Memo {
             splits: 0,
             groups: 0,
             word: One::of(r"\w")?,
+            dry: false,
         };
         m.add(&tree.expr, false)?;
         m.ops.push(Op::Done);
         (m.groups == groups).then_some(m)
     }
 
+    pub fn takes(re: &str, groups: usize) -> bool {
+        let Ok(tree) = Expr::parse_tree(re) else { return false };
+        let mut m = Memo { ops: Vec::new(), ones: Vec::new(), kept: HashMap::new(), splits: 0, groups: 0, word: One::Any, dry: true };
+        m.add(&tree.expr, false).is_some() && m.groups == groups
+    }
+
     fn one(&mut self, key: String, one: impl FnOnce(&str) -> Option<One>) -> Option<()> {
         let n = match self.kept.get(&key) {
             Some(n) => *n,
             None => {
-                self.ones.push(one(&key)?);
+                self.ones.push(if self.dry { One::Any } else { one(&key)? });
                 self.kept.insert(key, self.ones.len() - 1);
                 self.ones.len() - 1
             }
