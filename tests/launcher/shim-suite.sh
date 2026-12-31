@@ -1494,15 +1494,15 @@ echo "stub $*"'
     fstub "$FODD"
     fcall 0 "$(fperl hook SessionStart)" hook SessionStart
     fcall 0 "$(fperl publish)" publish
-    cp "$REC" "$WORK/rec" 2>/dev/null || echo none >"$WORK/rec"
+    cp "$REC" "$WORK/good-rec" 2>/dev/null || echo none >"$WORK/good-rec"
     for dmg in empty cut words path size other; do
       case $dmg in
         empty) : ;;
-        cut) head -n 1 "$WORK/rec" ;;
+        cut) head -n 1 "$WORK/good-rec" ;;
         words) printf '\377\001 $(exit 9) `x` *\n\n\n' ;;
-        path) head -n 1 "$WORK/rec"; echo /elsewhere/stub.sh ;;
-        size) echo 'store-native/1 bad 1 x'; tail -n 1 "$WORK/rec" ;;
-        other) sed 's,native/1,native/2,' "$WORK/rec" ;;
+        path) head -n 1 "$WORK/good-rec"; echo /elsewhere/stub.sh ;;
+        size) echo 'store-native/1 bad 1 x'; tail -n 1 "$WORK/good-rec" ;;
+        other) sed 's,native/1,native/2,' "$WORK/good-rec" ;;
       esac >"$WORK/dmg"
       cat "$WORK/dmg" >"$REC"
       touch -r "$BF" "$REC"
@@ -1510,12 +1510,12 @@ echo "stub $*"'
       fcall 0 "stub hook Stop $dmg" hook Stop "$dmg"
     done
     # a link to a good record is not the record; and with no Perl helper to use the record says nothing
-    touch -r "$BF" "$WORK/rec"
+    touch -r "$BF" "$WORK/good-rec"
     mv "$REC" "$WORK/dmg"
-    ln -s "$WORK/rec" "$REC"
+    ln -s "$WORK/good-rec" "$REC"
     [ ! -h "$REC" ] || fcall 0 'stub publish link' publish link
     mv "$REC" "$WORK/dmg"
-    cp -p "$WORK/rec" "$REC"
+    cp -p "$WORK/good-rec" "$REC"
     fcall 0 "$(fperl publish again)" publish again
     mv "$B/helper/main.pl" "$B/helper/main.gone"
     fcall 0 'stub publish no-perl' publish no-perl
