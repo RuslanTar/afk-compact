@@ -18,6 +18,7 @@ use crate::skills::quotes::{Ask, Given, Judge, Span, quotes_found};
 use crate::skills::{denied, spec};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::io::ErrorKind::{NotADirectory, NotFound};
 use std::rc::Rc;
 
 const HEADING: &str = "## Approvals";
@@ -150,16 +151,21 @@ fn quote_floor(rc: &RunCtx, sid: &[u8]) -> Option<Option<f64>> {
     if !SidForm::Ctx.valid(sid) {
         return Some(None);
     }
-    let there = |r: &&[u8]| {
-        let p = util::join(&[r, b"/.sessions/successors/", sid, b".json"]);
-        fs::path(&p).symlink_metadata().is_ok().then_some(p)
-    };
     let legacy = rc.legacy().filter(|l| !l.is_empty());
-    let Some(p) = [Some(root), legacy]
-        .into_iter()
-        .flatten()
-        .find_map(|r| there(&r))
-    else {
+    let mut claim = None;
+    for r in [Some(root), legacy].into_iter().flatten() {
+        let p = util::join(&[r, b"/.sessions/successors/", sid, b".json"]);
+        match fs::path(&p).symlink_metadata() {
+            Ok(_) => {
+                claim = Some(p);
+                break;
+            }
+            Err(e) if matches!(e.kind(), NotFound | NotADirectory) => {}
+            // whether there is a claim cannot be told
+            Err(_) => return None,
+        }
+    }
+    let Some(p) = claim else {
         return Some(None);
     };
     // a claim that does not read as one session id and a time leaves the quotes unchecked
@@ -648,14 +654,22 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         }
     }
     // an approval whose action a call of this session was refused for asks again
-    let gone = transcript.is_none_or(|t| !fs::path(t).is_file());
+    let mut gone = transcript.is_none_or(|t| !fs::path(t).is_file());
     let mut den = Vec::new();
     if !ok.is_empty() && denials {
-        let calls = transcript.and_then(|t| denied::denied_calls(t, sid)).unwrap_or_default();
-        let keys: Vec<Key> = calls.iter().map(|c| ap.deny_key(c)).collect();
+        let calls = transcript.map(|t| denied::denied_calls(t, sid)).unwrap_or_default();
+        let keys: Vec<Key> = calls.l.iter().map(|c| ap.deny_key(c)).collect();
         let hit = |x: &Entry| ap.denied(x, &keys) || x.record.as_ref().is_some_and(|r| ap.denied(r, &keys));
         if !keys.is_empty() {
             (den, ok) = ok.into_iter().partition(hit);
+        }
+        // a refusal may stand in what was not read
+        if !calls.whole {
+            gone = true;
+            for mut x in ok.drain(..) {
+                x.asks = Some("the calls refused in this session could not all be read".into());
+                no.push(x);
+            }
         }
     }
     let (mut out, mut row) = report(&ap, &ok, &no, &den);

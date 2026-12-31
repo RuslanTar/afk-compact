@@ -3,7 +3,7 @@
 //! `xcode-select -p` succeeds. The rule for that is this module's own, not corelib/git.rs's: here a
 //! link to /usr/bin/git counts as another git, as in Perl.
 
-use super::perl::S;
+use super::perl::{S, failed};
 use crate::corelib::util;
 use crate::jsonc::PStr;
 use crate::plat::fs;
@@ -21,16 +21,29 @@ fn opts() -> run::Opts {
     }
 }
 
-/// The git to run, looked for once per process.
-pub fn usable() -> Option<&'static PathBuf> {
-    static BIN: OnceLock<Option<PathBuf>> = OnceLock::new();
+/// The program ended by itself with an exit code of its own: no signal, no time limit, no failed start.
+fn ended(exit: i32) -> bool {
+    matches!(exit, 0..=125 | 128)
+}
+
+/// The git to run, looked for once per process, and whether that could be told.
+fn looked() -> &'static (Option<PathBuf>, bool) {
+    static BIN: OnceLock<(Option<PathBuf>, bool)> = OnceLock::new();
     BIN.get_or_init(|| {
-        let bin = which("git")?;
-        let stub = cfg!(target_os = "macos") && bin == std::path::Path::new("/usr/bin/git");
-        let ok = !stub || run::run(&["xcode-select".into(), "-p".into()], &opts()).exit == 0;
-        ok.then_some(bin)
+        let bin = which("git");
+        let stub = cfg!(target_os = "macos")
+            && bin.as_deref() == Some(std::path::Path::new("/usr/bin/git"));
+        if !stub {
+            return (bin, true);
+        }
+        let exit = run::run(&["xcode-select".into(), "-p".into()], &opts()).exit;
+        (bin.filter(|_| exit == 0), ended(exit))
     })
-    .as_ref()
+}
+
+/// The git to run.
+pub fn usable() -> Option<&'static PathBuf> {
+    looked().0.as_ref()
 }
 
 /// skills::util::which: an empty part of PATH is no folder.
@@ -66,6 +79,24 @@ pub fn git(cwd: &[u8], args: &[&str]) -> Option<S> {
     (exit == 0).then(|| S::text(&out))
 }
 
+/// [`git`] for a reader that must not take a lost answer for "nothing there": a call that did not end by
+/// itself is noted ([`failed`]). (Perl reads what a git killed by a signal had printed, and nothing at the
+/// time limit.)
+pub fn git_sure(cwd: &[u8], args: &[&str]) -> Option<S> {
+    if usable().is_none() {
+        if !looked().1 {
+            failed("whether git can run");
+        }
+        return None;
+    }
+    let args: Vec<_> = args.iter().map(std::ffi::OsString::from).collect();
+    let (exit, out) = run_git(cwd, &args);
+    if !ended(exit) {
+        failed("a git call that did not end by itself");
+    }
+    (exit == 0).then(|| S::text(&out))
+}
+
 /// skills::gitfacts::check_ignore: whether git ignores the path; None when it does not say.
 pub fn check_ignore(top: Option<&PStr>, path: &PStr) -> Option<bool> {
     let args = ["check-ignore", "-q", "--"].map(std::ffi::OsString::from);
@@ -84,8 +115,9 @@ pub fn line(r: Option<S>) -> Option<S> {
 }
 
 /// `skills::gitfacts::where($cwd)->{repo}`: the name of the repository's folder, else of `cwd`.
+/// Asked by [`git_sure`].
 pub fn repo(cwd: &[u8]) -> S {
-    let ask = |args: &[&str]| line(git(cwd, args)).map(|l| util::posix_form(&l.0.b));
+    let ask = |args: &[&str]| line(git_sure(cwd, args)).map(|l| util::posix_form(&l.0.b));
     let Some(top) = ask(&["rev-parse", "--show-toplevel"]) else {
         return S::text(&basename(&abs(cwd)));
     };

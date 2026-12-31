@@ -90,8 +90,10 @@ fn counted(x: &S) -> bool {
 
 /// approvals::_english, kept for the texts of a run.
 pub fn english(x: &S) -> S {
-    thread_local!(static KEPT: RefCell<HashMap<S, S>> = RefCell::default());
-    if let Some(e) = KEPT.with_borrow(|k| k.get(x).cloned()) {
+    // whether a text is one of characters shows in what is cut from it (Ap::branch_word)
+    thread_local!(static KEPT: RefCell<HashMap<(bool, S), S>> = RefCell::default());
+    let key = (x.0.utf8, x.clone());
+    if let Some(e) = KEPT.with_borrow(|k| k.get(&key).cloned()) {
         return e;
     }
     let e = to_english(x);
@@ -99,7 +101,7 @@ pub fn english(x: &S) -> S {
         if k.len() > 4096 {
             k.clear();
         }
-        k.insert(x.clone(), e.clone());
+        k.insert(key, e.clone());
     });
     e
 }
@@ -365,7 +367,7 @@ fn worded(c: &S, record: &S) -> bool {
 #[derive(Clone, Debug, Default)]
 pub struct View {
     acts: Acts,
-    ids: BTreeSet<i64>,
+    ids: BTreeSet<S>,
     tag: BTreeSet<S>,
     verbs: BTreeSet<S>,
 }
@@ -471,7 +473,8 @@ fn remark(t: &S, sep: &S, st: Before, asked: bool, o: &View) -> u8 {
         }
         // not of another merge request or version than the record's
         let ids = t.firsts("$MR([0-9]+)", "");
-        if !o.ids.is_empty() && ids.iter().any(|i| !o.ids.contains(&i.num())) {
+        let own = |i: &S| o.ids.iter().any(|x| x.num() == i.num());
+        if !o.ids.is_empty() && !ids.iter().all(own) {
             return 0;
         }
         let tags = t.firsts(r"(?<![\w.])($TAG)$E", "");
@@ -1007,9 +1010,9 @@ impl Ap<'_> {
         let left: Vec<&S> = left.collect();
         if !left.is_empty() {
             let b: Vec<&S> = n.branch.iter().filter(|b| !o.to.contains(b)).collect();
+            let args = ["rev-parse", "--abbrev-ref", "HEAD"];
+            let here = gitfacts::line(gitfacts::git_sure(&self.cwd, &args));
             let same = if b.is_empty() {
-                let args = ["rev-parse", "--abbrev-ref", "HEAD"];
-                let here = gitfacts::line(gitfacts::git(&self.cwd, &args));
                 left.len() == 1 && *left[0] == here.unwrap_or_default()
             } else {
                 b == left
