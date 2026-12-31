@@ -862,3 +862,5 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## tests/cmd_publish.rs
 
 ## tests/cmd_skills.rs
+
+## tests/common/twin.rs (watch_end.rs and cmd_reconcile.rs)
