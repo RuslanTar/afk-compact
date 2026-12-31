@@ -1715,18 +1715,22 @@ def probes(name):
 
     def scenario_noflock(d):
         """scenarios: a stage_overlay whose lock::with skips flock (its record loop alone is left)
-        fails the 8-caller contention scenario (duplicate seqs or lock_stale rows: a race, so 20
-        rounds; one round caught it in 18 of 20 tries on macOS) and, every time, the holder
-        that has locked but not yet written its record (lock-held-no-record)."""
+        fails the 8-caller contention scenario (duplicate seqs or lock_stale rows) and the holder
+        that has locked but not yet written its record (lock-held-no-record). The record is read
+        again right before it is written, so two callers without flock meet only between the two:
+        the plant makes each wait there 50 ms, which a caller that has flock passes unharmed."""
         lock = "plugin/helper/lib/lock.pm"
         with open(os.path.join(d, *lock.split("/")), encoding="utf-8", newline="") as f:
             src = f.read()
-        old = "return ($fh, 1) if flock($fh, LOCK_EX | LOCK_NB);"
-        if old not in src:
-            raise Fail("X-tools: probe text {!r} not in {}".format(old, lock))
+        old = "return 1 if flock($fh, LOCK_EX | LOCK_NB);"
+        gap = "            if (!_write_record($fh, $line)) {"
+        for text in (old, gap):
+            if text not in src:
+                raise Fail("X-tools: probe text {!r} not in {}".format(text, lock))
         os.makedirs(os.path.join(d, "tests", "scenarios", "_planted"), exist_ok=True)
         write_text(os.path.join(d, "tests", "scenarios", "_planted", "lock-noflock.pm"),
-                   src.replace(old, "return ($fh, 1);    # planted: no flock"))
+                   src.replace(old, "return 1;    # planted: no flock")
+                   .replace(gap, "            util::sleep_ms(50);    # planted: a slow caller\n" + gap))
         for sc in ("lock-contention-8", "lock-held-no-record"):
             edit(d, "tests/scenarios/{}.json".format(sc), '"id": "{}",'.format(sc),
                  '"id": "{}",\n "stage_overlay": {{"helper/lib/lock.pm": "_planted/lock-noflock.pm"}},'.format(sc))
