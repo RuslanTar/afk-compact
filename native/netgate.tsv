@@ -615,6 +615,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## tests/skills_base.rs
 
+## tests/common/stage.rs
+
 ## tests/cmd_prune.rs
 
 ## tests/cmd_risk.rs

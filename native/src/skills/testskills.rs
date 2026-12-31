@@ -123,6 +123,10 @@ fn pure(name: &str, a: &Args) -> Result<Option<Tv>, String> {
         "now" => num(sutil::now()),
         "sha256_hex" => ascii(&sutil::sha256_hex(&a.at(0)?)),
         "json_decode" => sutil::json_decode(a.raw(0)?).map_or(Tv::Null, |v| json(&v)),
+        "json_text" => {
+            let v = sutil::json_decode(a.raw(0)?);
+            opt(v.and_then(|v| sutil::str_at(&v, "a")))
+        }
         "read_text" => {
             let max = a.0.get(1).map(|_| a.num(1)).transpose()?;
             opt(sutil::read_text(&a.at(0)?, max))
@@ -201,6 +205,10 @@ fn context(name: &str, a: &Args) -> Result<Result<Tv, End>, String> {
             c.set_sid(&a.at(3)?);
             let l = Val::Arr(vec![jsonc::s("x"), Val::Str(a.at(4)?)]);
             flag(c.log("test", vec![("list", l), ("a", jsonc::s("1"))]))
+        }
+        "cited" => {
+            let l = super::prune::cited_by(&c, &a.at(3)?, &a.at(4)?);
+            list(l.iter().map(|k| string(&PStr::bytes(k))))
         }
         "scan" => match core::secrets_scan(&mut c.rc, &a.at(3)?) {
             Ok(l) => list(l.iter().flat_map(|h| [string(&h.rule), ascii(&h.class)])),
