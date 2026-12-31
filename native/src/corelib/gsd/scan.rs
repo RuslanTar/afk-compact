@@ -56,7 +56,7 @@ pub(super) fn content_text(c: &Val) -> PStr {
     match c {
         Val::Arr(l) => {
             let l: Vec<PStr> = l.iter().filter(is_text).map(|i| i.at("text").text()).collect();
-            util::join_with("\n", &l)
+            join("\n", &l)
         }
         c => c.plain().unwrap_or_else(|| PStr::ascii("")),
     }
@@ -75,7 +75,7 @@ fn has_result(c: &Val) -> bool {
 }
 
 /// gsd::_agents_stopped: Claude Code's notice that the person stopped background agents.
-fn agents_stopped(t: &PStr) -> bool {
+pub(super) fn agents_stopped(t: &PStr) -> bool {
     let re = rx!(
         r#"\A\s*(?:[0-9]+ background agents were|Background agent "[^\n]*?" was) stopped by the user\b"#
     );
@@ -1209,10 +1209,9 @@ impl Scan {
             if !a.at("type").is("hook_additional_context") || !hook {
                 return false;
             }
-            let part = |v| match v {
-                v @ Val::Map(_) => v.at("text"),
-                v => v,
-            };
+            fn part(v: &Val) -> &Val {
+                if v.is_hash() { v.at("text") } else { v }
+            }
             match a.at("content") {
                 Val::Arr(c) => l.extend(c.iter().map(part)),
                 c => l.push(part(c)),
@@ -1557,7 +1556,7 @@ pub fn scan(
 ) -> (Scan, Status) {
     let deadline = timefmt::clock_ms() + budget_ms;
     let keys: Vec<PStr> = names.values().cloned().collect();
-    let dn = util::join_with(";", &keys);
+    let dn = join(";", &keys);
     let mut s = Scan::new(map(Vec::new()), names, brand);
     let size = std::fs::metadata(fs::path(path)).map(|m| m.len());
     let (Ok(size), Ok(mut f)) = (size, std::fs::File::open(fs::path(path))) else {

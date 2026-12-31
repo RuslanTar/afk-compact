@@ -25,8 +25,9 @@ use std::collections::BTreeMap;
 pub mod background;
 pub mod scan;
 pub mod state;
+pub(crate) mod testgsd;
 
-pub use scan::{SCAN_MS, scan};
+pub use scan::SCAN_MS;
 pub use state::{Ask, Session, session};
 
 // ------------------------------------------------------------------ Perl's operators
@@ -107,6 +108,13 @@ impl<T: Part + ?Sized> Part for &T {
     fn part(&self) -> PStr {
         (**self).part()
     }
+}
+
+/// Perl's `join`, its separator a literal under `use utf8`.
+pub(crate) fn join(sep: &str, parts: &[PStr]) -> PStr {
+    let sep = lit(sep);
+    let all: Vec<&PStr> = parts.iter().flat_map(|p| [&sep, p]).skip(1).collect();
+    util::cat(&all)
 }
 
 static NULL: Val = Val::Null;

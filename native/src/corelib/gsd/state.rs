@@ -100,7 +100,7 @@ pub fn state_text(path: &PStr, stop: usize) -> PStr {
     if l.is_empty() {
         return PStr::ascii("no position recorded");
     }
-    util::join_with(" · ", &l)
+    join(" · ", &l)
 }
 
 /// gsd::_ws_any: the first workstream folder of `name` under one of the roots.
@@ -273,7 +273,7 @@ pub fn session(rc: &RunCtx, a: &Ask) -> Session {
         Status::Timeout => Session::timeout(),
         Status::Ok => {
             let here = a.worktree.or(a.cwd).map(PStr::bytes);
-            answer(st, here)
+            answer_of(st, here)
         }
     }
 }
@@ -293,7 +293,8 @@ struct Work {
     caution: PStr,
 }
 
-fn answer(mut scan: Scan, here: Option<PStr>) -> Session {
+/// What a scan's state says of a session that works in `here`.
+pub(super) fn answer_of(mut scan: Scan, here: Option<PStr>) -> Session {
     let st = scan.st.clone();
     let mut roots: Vec<Option<PStr>> = st.at("roots").items().iter().map(Hash::plain).collect();
     roots.reverse();
@@ -486,7 +487,7 @@ fn driver_line(
     let caution = if caution.is_empty() || has_ws(&re) || !takes_flags {
         PStr::ascii("")
     } else {
-        cat!("; ", util::join_with(") (", &caution))
+        cat!("; ", join(") (", &caution))
     };
     let was = cat!(command(&e, true), " (", invoked_at(&e));
     let line = match mode {

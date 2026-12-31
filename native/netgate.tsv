@@ -413,6 +413,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/corelib/gsd/state.rs
 
+## src/corelib/gsd/testgsd.rs
+
 ## src/corelib/cmd/checkpoint.rs
 
 ## src/corelib/cmd/measure.rs
