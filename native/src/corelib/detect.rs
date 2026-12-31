@@ -8,11 +8,11 @@
 use super::ctx::Ctx;
 use super::idrange::{captures, part, pat, word};
 use super::rc::number;
-use super::spec::Spec;
+use super::spec::{self, Spec};
 use super::util;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
-use crate::rx::{Hay, Reads, Rx, RxErr};
+use crate::rx::{Hay, Rx, RxErr};
 
 /// What the detector takes from the spec and assets/canary-baseline.json. A key that is missing or
 /// damaged is an error where it is first needed, with Perl's die text.
@@ -39,7 +39,7 @@ fn texts(l: &[Val]) -> Vec<PStr> {
 
 /// A trailer's pattern; None when Perl does not take it.
 fn trailer(p: &PStr) -> Result<Option<Rx>, String> {
-    match Rx::user(p, Reads::Span) {
+    match spec::rx(p) {
         Ok(rx) => Ok(Some(rx)),
         Err(RxErr::Compile(_)) => Ok(None),
         Err(e) => Err(format!("spec: copy_trailers: {}", e.message())),

@@ -6,7 +6,7 @@
 
 use super::detect::{joined, lines_of, starts_with};
 use super::idrange::{self, Pat, all, captures, group, part, pat, replaced, word};
-use super::spec::Spec;
+use super::spec::{self, Spec};
 use super::util;
 use crate::jsonc::{self, PStr, Val};
 use crate::rx::{Hay, Rx};
@@ -33,6 +33,8 @@ pub struct Opts {
 
 impl Opts {
     /// copies::ledger_opts, with the spec's closing line as `end_re`.
+    /// A pattern that does not compile is left out, as in Perl; one that only Perl takes has sent the
+    /// call there before (rc.rs `spec_patterns`).
     pub fn of_spec(spec: &Spec) -> Opts {
         let key = |k: &str| spec.get(k).ok();
         let ids = key("section_ids").map(jsonc_pairs).unwrap_or_default();
@@ -45,7 +47,7 @@ impl Opts {
         let user = literal("main:user-constraints");
         let compiled = |v: Option<&Val>| {
             let src = v.and_then(util::plain)?;
-            Rx::of_spec(&src).ok().map(Arc::new)
+            spec::rx(&src).ok().map(Arc::new)
         };
         let forms = key("none_forms_compaction")
             .map(jsonc_pairs)

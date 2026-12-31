@@ -3,7 +3,7 @@
 
 use super::rc::RunCtx;
 use super::{frontmatter, util};
-use crate::jsonc::PStr;
+use crate::jsonc::{PStr, Val};
 use crate::plat::fs;
 use crate::rx::{Flags, Hay, Rx};
 use crate::timefmt;
@@ -16,10 +16,17 @@ pub struct SavedCopy {
     pub epoch: f64,
     /// copies::is_pointer: a saved file that holds no summary text.
     pub pointer: bool,
+    /// Its frontmatter as frontmatter::read gives it (`nonce`, `transcript_path`, `verdict`, ...).
+    pub front: Val,
 }
 
 /// `$NO_TEXT`: a pointer's `summary_text`.
-const NO_TEXT: &str = "not saved";
+pub const NO_TEXT: &str = "not saved";
+
+/// copies::is_pointer: a saved file that holds no summary text.
+pub fn is_pointer(front: &Val) -> bool {
+    util::plain_at(front, "summary_text").is_some_and(|t| util::is(&t, NO_TEXT))
+}
 
 /// How many bytes at the start of `b` are `ok`.
 fn run(b: &[u8], ok: fn(&u8) -> bool) -> usize {
@@ -149,11 +156,11 @@ pub fn session_copies(
                 continue;
             }
             let epoch = at("date").and_then(|d| epoch_of(&d)).unwrap_or(0.0);
-            let text = front.get("summary_text").and_then(util::plain);
             out.push(SavedCopy {
                 path,
                 epoch,
-                pointer: text.is_some_and(|t| util::is(&t, NO_TEXT)),
+                pointer: is_pointer(&front),
+                front,
             });
         }
     }
