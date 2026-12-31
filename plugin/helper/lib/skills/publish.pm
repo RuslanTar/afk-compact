@@ -279,7 +279,7 @@ sub run {
         my $t = $texts->{$id} or die "lint id $id has no lint_texts entry in the spec\n";
         # a saved stage is never published again, so its fix is one for the report or the next handoff
         my $f = $t->{fix};
-        $f = "none for this handoff, it is saved; in the next one: $f" if $saved && $f !~ /\breport\b/ && !($f =~ /\Anone needed/ && $f !~ /;\s*else\b/);
+        $f = "none for this handoff, it is saved; in the next one: $f" if $saved && $f !~ /\breport\b/ && !($f =~ /\A(?:none needed|nothing to do)\b/ && $f !~ /;\s*else\b/);
         skills::cli::say("  why: $t->{why} · fix: $f");
     };
     for (@b) { skills::cli::say("LINT $_->[0] $_->[1]"); $why->($_->[0]) }
