@@ -24,6 +24,8 @@ pub mod locate;
 pub mod measure_handoff;
 pub mod pins;
 pub mod project_cmd;
+pub mod patterns;
+pub mod perl;
 pub mod prune;
 pub mod prune_guard;
 pub mod publish;
@@ -47,7 +49,7 @@ pub mod wait;
 pub mod wait_scan;
 pub mod workfacts;
 
-/// This module's `__test` builtins (testcmd.rs); none yet.
+/// This module's `__test` builtins (testcmd.rs).
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[]
+    &[approvals::testcall::BUILTIN]
 }
