@@ -501,6 +501,7 @@ macro	src/corelib/gsd/state.rs	prose	one pattern per STATE.md field
 ## src/corelib/cache_bar.rs
 
 ## src/corelib/settings_view.rs
+macro	src/corelib/settings_view.rs	line	texts joined as Perl's `.` joins them (util::cat)
 
 ## src/corelib/settings_edit.rs
 
@@ -615,6 +616,8 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 
 ## src/watchexport/audit.rs
 
+## tests/common/steps.rs (cmd_auto.rs, cmd_cache.rs, cmd_settings.rs)
+
 ## tests/cmd_auto.rs
 
 ## tests/cmd_cache.rs
@@ -676,6 +679,8 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 ## src/watch/hturn.rs
 
 ## src/watch/files.rs
+
+## src/watch/testcall.rs
 
 ## src/corelib/push_words.rs
 
@@ -888,3 +893,4 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 ## tests/cmd_publish.rs
 
 ## tests/cmd_skills.rs
+## tests/common/twin.rs (watch_end.rs and cmd_reconcile.rs)

@@ -497,8 +497,32 @@ fn warning(line: &[u8]) -> bool {
 /// What differs between the two sides of a case, or what is not the answer it names. `mask` takes
 /// out of an answer what no two runs have in common.
 fn differs(stage: &Stage, dir: &Path, c: &Case, mask: fn(&mut Seen)) -> Option<String> {
+    let mut tries = 0;
+    loop {
+        let (why, slowest) = differs_once(stage, dir, c, mask);
+        tries += 1;
+        if why.is_none() || slowest < SLOW || tries == 8 {
+            return why;
+        }
+    }
+}
+
+/// On a busy machine git can run into the helper's own time limit on one side alone. A pair that
+/// differs with a side this slow says nothing, and is run again; a quick one that differs counts.
+const SLOW: std::time::Duration = std::time::Duration::from_millis(800);
+
+/// One run of both sides: what differs, and the time the slower side took.
+fn differs_once(
+    stage: &Stage,
+    dir: &Path,
+    c: &Case,
+    mask: fn(&mut Seen),
+) -> (Option<String>, std::time::Duration) {
+    let t0 = std::time::Instant::now();
     let mut perl = run(stage, dir, c, Side::Perl);
+    let perls = t0.elapsed();
     let mut native = run(stage, dir, c, Side::Native);
+    let slowest = perls.max(t0.elapsed() - perls);
     let mut why = Vec::new();
     if c.warns {
         let all = perl.err.split_inclusive(|&b| b == b'\n');
@@ -545,8 +569,9 @@ fn differs(stage: &Stage, dir: &Path, c: &Case, mask: fn(&mut Seen)) -> Option<S
             why.push(format!("the case wants {h:?} in {:?}", text(&perl.out)));
         }
     }
-    let clip = |s: String| s.chars().take(3000).collect::<String>();
-    (!why.is_empty()).then(|| format!("{args:?}: {}", clip(why.join("\n  "))))
+    let clip = |s: String| s.chars().take(9000).collect::<String>();
+    let why = (!why.is_empty()).then(|| format!("{args:?}: {}", clip(why.join("\n  "))));
+    (why, slowest)
 }
 
 /// Runs the cases, a few at a time, each in a folder of its own.

@@ -2,8 +2,6 @@
 //! `<state>/usage.v1.json`, the latest reading each session on this machine saw, per window kind and
 //! source. Two writers at once: the last one wins, and the lost entry comes back at that
 //! session's next write.
-//!
-//! Not here: `from_statusline` (`cache --note-usage`).
 
 use super::cachestate::{self, decimal, float, ms, read_object, says, whole};
 use super::ctx::Ctx;
@@ -174,6 +172,34 @@ pub fn own(windows: &[Val], at: Option<&Val>, sid8: &Val, now: f64) -> Vec<Entry
     };
     let windows = windows.iter().filter(|w| util::is_hash(w));
     windows.filter_map(one).collect()
+}
+
+/// usagerec::from_statusline: the rate_limits of a status line's JSON, of its session, shown `now`
+/// (`note` keeps an unchanged one's first time).
+pub fn from_statusline(input: &Val, now: f64) -> Vec<Entry> {
+    let sid = input.get("session_id").and_then(util::plain);
+    let Some(sid8) = sid8(sid.as_ref().map(|s| s.b.as_slice())) else {
+        return Vec::new();
+    };
+    let Some(Val::Map(limits)) = input.get("rate_limits") else {
+        return Vec::new();
+    };
+    let mut limits: Vec<&(PStr, Val)> = limits.iter().filter(|(_, w)| util::is_hash(w)).collect();
+    limits.sort_by(|a, b| a.0.key_form().cmp(&b.0.key_form()));
+    let src = jsonc::s("statusline");
+    let one = |(kind, w): &(PStr, Val)| {
+        let kind = Val::Str(kind.clone());
+        let field = |k: &str| match k {
+            "kind" => Some(&kind),
+            "pct" => w.get("used_percentage"),
+            "resets_at" => w.get("resets_at"),
+            "src" => Some(&src),
+            "sid8" => Some(&sid8),
+            _ => None,
+        };
+        clean(field, Some(now).filter(|n| *n > 0.0), now)
+    };
+    limits.into_iter().filter_map(one).collect()
 }
 
 /// `entry` of the fields `get` gives, but for `at`.

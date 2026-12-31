@@ -52,7 +52,8 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
     match sub {
         "handoff-state" => &["sentinel_re"],
         "log" | "queue-add" | "sweep" | "checkpoint" | "evidence" | "stash" => &["secret_rules"],
-        "locate" | "pin" => LOCATE,
+        "locate" => LOCATE,
+        "pin" => MEASURE,
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
@@ -94,7 +95,15 @@ const RECONCILE: &[&str] = &[
     "acuity_re",
 ];
 /// The approvals of `measure --compact --copy` (skills/approvals.pm).
+///
+/// `measure <handoff>` reads a document's integrity and its commands too.
 const MEASURE: &[&str] = &[
+    "secret_rules",
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "acuity_re",
+    "copy_trailers",
     "approval_re",
     "approval_context_re",
     "carry.tag_re",

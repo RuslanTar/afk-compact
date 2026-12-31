@@ -259,13 +259,22 @@ pub enum Os {
 /// The OS lock on an open file: flock(LOCK_EX), with LOCK_NB unless `wait` (unix);
 /// LockFileEx on one byte at 2^62 (Windows, W-LOCK-1). Unsupported is any error but busy:
 /// open_locked's port counts it as busy, as Perl's does (module text).
+/// STORE_TEST_NO_FLOCK=1 (test mode): this file system has none.
 pub fn os_lock(f: &File, wait: bool) -> Os {
+    if crate::seams::get("STORE_TEST_NO_FLOCK").is_some_and(|v| v == "1") {
+        return Os::Unsupported;
+    }
     sys::lock(f, wait)
 }
 
 /// Lets go of os_lock's lock.
 pub fn os_unlock(f: &File) {
     sys::unlock(f)
+}
+
+/// lock.pm `_named`, for a lock of the OS alone (corelib::autorec): `sys::named`.
+pub(crate) fn named(f: &File, path: &[u8]) -> Option<bool> {
+    sys::named(f, path)
 }
 
 /// W-LOCK-1's byte: 2^62 as LockFileEx's (Offset, OffsetHigh).
@@ -280,7 +289,7 @@ fn lossy(p: &[u8]) -> String {
 }
 
 /// lock.pm's sysopen(O_RDWR | O_CREAT, 0600).
-fn open_rw(path: &[u8]) -> std::io::Result<File> {
+pub(crate) fn open_rw(path: &[u8]) -> std::io::Result<File> {
     let mut o = OpenOptions::new();
     o.read(true).write(true).create(true).truncate(false);
     sys::opts(&mut o, 0o600);

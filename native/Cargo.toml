@@ -58,6 +58,11 @@ features = [
     "Win32_Security_Cryptography",
 ]
 
+# The crates below optimised in the dev and test builds too: a call of the approvals reader compiles a
+# few hundred patterns, which an unoptimised regex crate takes over ten seconds for.
+[profile.dev.package."*"]
+opt-level = 2
+
 # Shipped builds: fat LTO, one codegen unit, stripped. panic = "abort": the panic hook in
 # exit.rs runs the registered clean-ups and exits 70 (0 in hook mode) before the abort.
 [profile.release]

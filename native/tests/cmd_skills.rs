@@ -1063,8 +1063,7 @@ fn project() {
         case(
             "64 project: usage: --from private|repo",
             &["project", "copy"],
-        )
-        .handed(),
+        ),
     ];
     check(&s, &cases);
 }
@@ -1098,6 +1097,9 @@ fn pin() {
     let link =
         |sid: &str| format!("{{\"previous_session_id\":\"{sid}\",\"lineage_reason\":\"clear\"}}");
     let long = shaped(OTHER, &day(21), &format!("x: {}\n", "y".repeat(5000)));
+    let claim = format!("{ROOT}/.sessions/successors/{OTHER}.json");
+    let claimed =
+        |by: &str| format!("{{\"session_id\":\"{by}\",\"ts\":\"2026-10-21T10:00:00+03:00\"}}");
     let cases = [
         own("0 pinned cwd/pay-12"),
         own("0 pinned cwd/pay-12").args(&["--lane", "lane:a/b"]).file(&pin, "{\"last_handoff\":{\"path\":\"x\"},\"lane\":\"lane:c\"}"),
@@ -1126,9 +1128,14 @@ fn pin() {
         all(other("not the newest")).file(format!("{ROOT}/else/x/n.md"), long),
         all(other("not the newest")).file(format!("{ROOT}/else/x/n.md"), shaped(OTHER, "none", "")),
         all(other("not the newest")).file(format!("{b}/h.md"), shaped(OTHER, "none", "")),
-        // the link itself is Perl's
-        all(other("")).wants("0 pinned cwd/pay-12\nrelation: successor (handoff-resume)").handed(),
-        all(other("")).file(format!("{ROOT}/else/x/n.md"), shaped(OTHER, &day(19), "")).wants("0 pinned cwd/pay-12\nrelation: successor").handed(),
+        // the claim on the session, by another one, by this one, and one that does not read
+        all(other("claimed by another session")).file(&claim, claimed(PREV)),
+        all(other("")).file(&claim, claimed(SID)).wants("0 pinned cwd/pay-12\nrelation: successor"),
+        all(other("claimed by another session")).file(&claim, "x"),
+        all(other("claimed by another session")).link(&claim, "@D/none"),
+        all(other("claim failed")).file(format!("{ROOT}/.sessions/successors"), "x"),
+        all(other("")).wants("0 pinned cwd/pay-12\nrelation: successor (handoff-resume)"),
+        all(other("")).file(format!("{ROOT}/else/x/n.md"), shaped(OTHER, &day(19), "")).wants("0 pinned cwd/pay-12\nrelation: successor"),
         own("3 REFUSED: pin-locked").file(format!("{pin}.lock"), "{\"v\":1,\"sid\":\"x\",\"actor\":\"main\",\"pid\":@PID,\"host\":\"elsewhere\",\"ts\":\"2026-10-21T14:05:00+03:00\"}"),
     ];
     check(&s, &cases);
@@ -1237,9 +1244,7 @@ fn measure_of_a_handoff() {
         call("64 ", &["a", "b"]),
         call("64 ", &["a", "--copy", "x"]),
         call("64 ", &["a", "--all"]),
-        call("0 Measured facts", &["h.md", "--sid", SID])
-            .file("cwd/h.md", "x")
-            .handed(),
+        call("0 Measured facts", &["h.md", "--sid", SID]).file("cwd/h.md", "x"),
     ];
     check(&s, &cases);
 }

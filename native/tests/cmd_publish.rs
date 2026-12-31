@@ -40,6 +40,10 @@ fn no_real_times(l: &str) -> String {
 fn mask(seen: &mut Seen) {
     seen.left.retain(|l| !l.contains("/.git/"));
     for l in &mut seen.left {
+        // the id drawn for a session that names none
+        while let Some(i) = l.find("anon-") {
+            l.replace_range(i..i + 21, "DRAWN");
+        }
         if l.contains("MANIFEST.tsv\"") {
             *l = no_real_times(l);
         }
@@ -973,6 +977,8 @@ fn the_export() {
     let at = |t: &str| with("Evidence", &format!("- {t}\n"));
     let out = format!("shop/docs/h/pay-12/{STEM}.md");
     let (_, soft) = secrets();
+    // another user's home, put together here: this file names none
+    let other = format!("/{}/someone/x", "home");
     let holds = |c: Case, t: &str| c.holds(t);
     let cases = [
         holds(shop(WROTE, draft(&[])), "Not exported: repository asks"),
@@ -1009,13 +1015,13 @@ fn the_export() {
         ),
         on(
             "3 LINT private-path",
-            at("see ~/.claude/projects/x and /home/someone/x"),
+            at(&format!("see ~/.claude/projects/x and {other}")),
         ),
         on(
             "3 LINT private-path",
-            at("see /home/someone/x at @D/acct/.claude/projects/y"),
+            at(&format!("see {other} at @D/acct/.claude/projects/y")),
         ),
-        shop(WROTE, at("see /home/someone/x")),
+        shop(WROTE, at(&format!("see {other}"))),
     ];
     check(&s, &cases);
 }
@@ -1165,6 +1171,180 @@ fn what_a_handoff_lends() {
         ),
         ask(none).file(BASE, "no handoff at all\n"),
         lends(ask(none), SID, "", &[PUSH]).option("protected_branches", "\"feat/z\""),
+    ];
+    check(&s, &cases);
+}
+
+/// `measure <handoff>` and `pin --resumed-from`, whole, over a handoff that lends approvals.
+#[test]
+fn a_handoff_measured_and_resumed() {
+    let s = Stage::new("d2-resumed");
+    let from = repo(&s);
+    let quiet = [("user", "hello there"), ("assistant", "hi")];
+    let path = format!("@D/{BASE}");
+    let measure = || {
+        heard(
+            case("0 Measured facts", &["measure", &path, "--sid", SID]),
+            &quiet,
+        )
+    };
+    let pin = |w: &str| {
+        heard(
+            case(w, &["pin", "--sid", SID, "--resumed-from", &path]),
+            &quiet,
+        )
+    };
+    let ended = |c: Case| {
+        c.file(
+            format!("{ROOT}/.sessions/by-pid/4193000-1072915100.ended-9999aaaa.json"),
+            format!("{{\"pid\":4193000,\"session_id\":\"{PREV}\",\"ts\":\"2026-10-21T11:00:00+03:00\",\"reason\":\"exit\"}}"),
+        )
+    };
+    let linked =
+        "0 pinned shop/pay-12\nrelation: successor (handoff-resume)\nApprovals (checked): U-";
+    let claimed = |c: Case, by: &str| {
+        c.file(
+            format!("{ROOT}/.sessions/successors/{PREV}.json"),
+            format!("{{\"session_id\":\"{by}\",\"ts\":\"2026-10-21T10:00:00+03:00\"}}"),
+        )
+    };
+    let cases = [
+        lends(measure(), SID, "", &[PUSH, STANDS]).holds("Approvals (checked): U-"),
+        lends(measure(), PREV, "", &[PUSH]).holds("(foreign: context only)"),
+        lends(measure().arg("--root").arg("@D/else"), SID, "", &[PUSH]),
+        lends(measure().without("--sid"), SID, "", &[PUSH]),
+        lends(measure(), SID, "", &[PUSH]).option("protected_branches", "\"feat/z\""),
+        lends(
+            measure().tree(&from, "cwd/shop"),
+            SID,
+            "gsd: @D/cwd/x/.planning/STATE.md\nworktree: @D/cwd/shop\n",
+            &[PUSH],
+        )
+        .file("cwd/x/.planning/STATE.md", "---\nstatus: executing\n---\n"),
+        measure().file(BASE, "no handoff\n"),
+        ended(lends(pin(linked), PREV, "", &[PUSH, STANDS])),
+        claimed(ended(lends(pin(linked), PREV, "", &[PUSH])), SID),
+        claimed(
+            ended(lends(
+                pin("0 pinned shop/pay-12\nrelation: other (not linked: claimed"),
+                PREV,
+                "",
+                &[PUSH],
+            )),
+            OTHER,
+        ),
+        lends(
+            pin("0 pinned shop/pay-12\nrelation: other (not linked: "),
+            PREV,
+            "",
+            &[PUSH],
+        ),
+        lends(pin("0 pinned shop/pay-12\n"), SID, "", &[PUSH]),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn project_copy() {
+    let s = Stage::new("d2-copy");
+    let from = repo(&s);
+    let (hard, soft) = secrets();
+    let decl = "{\"version\":1,\"mode\":\"repo\",\"root\":\"docs/h\"}";
+    let shop = |w: &str, a: &[&str]| {
+        case(w, &["project", "copy", "--cwd", "@D/shop"])
+            .args(a)
+            .tree(&from, "shop")
+            .file("shop/.claude/handoffs.json", decl)
+    };
+    let on = |a: &[&str]| shop("0 ", a).option("repo_roots", "\"@D/shop\"");
+    let b = &s.brand;
+    let at = "2026-10-21T09:00:00+03:00";
+    let own = |more: &str, body: &str| handoff(b, SID, at, more, &format!("# t\n{body}\n"));
+    let of = |t: String, nonce: &str| t.replace("0b0b0b0b", nonce);
+    let stored = |c: Case| {
+        c.file(
+            format!("{BUCKET}/a.md"),
+            own(
+                "ticket: PAY-12\n",
+                &format!("at @D/{BUCKET}/a.md in @D/shop/a.txt"),
+            ),
+        )
+        .file(
+            format!("{BUCKET}/b.md"),
+            of(
+                own("imported_from: repo:x\nexport: repo\n", "x"),
+                "0c0c0c0c",
+            ),
+        )
+        .file(
+            format!("{BUCKET}/c.md"),
+            of(own("imported_from: x\n", "x"), "0d0d0d0d"),
+        )
+        .file(
+            format!("{BUCKET}/d.md"),
+            "---\nkind: handoff\nnonce: 00000001\n---\nno marker\n",
+        )
+        .file(format!("{BUCKET}/e.md"), of(own("", &soft), "0e0e0e0e"))
+        .file(format!("{BUCKET}/f.md"), of(own("", &hard), "0f0f0f0f"))
+        .file(
+            format!("{ROOT}/shop/other/g.md"),
+            of(
+                own("ticket: PAY-13\nprevious_handoff: x\n", "g"),
+                "01010101",
+            ),
+        )
+    };
+    let exports = |c: Case| {
+        let x =
+            |n: &str, more: &str, body: &str| of(own(&format!("export: repo\n{more}"), body), n);
+        c.file("shop/docs/h/pay-12/a.md", x("0b0b0b0b", "", "a"))
+            .file(
+                "shop/docs/h/pay-12/p.md",
+                x("11111111", "ticket: T-1\n", "p"),
+            )
+            .file("shop/docs/h/pay-12/q.md", x("12121212", "", &hard))
+            .file("shop/docs/h/pay-12/r.md", x("13131313", "", &soft))
+            .file(
+                "shop/docs/h/pay-12/s.md",
+                x("14141414", "imported_from: y\n", "s"),
+            )
+            .file("shop/docs/h/t-9/u.md", x("15151515", "", "u"))
+            .file("shop/docs/h/README.md", "x")
+    };
+    let private = ["--from", "private", "--all"];
+    let repo_all = ["--from", "repo", "--all"];
+    let cases = [
+        shop("64 project: usage: --from private|repo", &["--from", "x"]),
+        shop(
+            "64 project: usage: --ticket T or --all, not both",
+            &["--from", "repo"],
+        ),
+        shop(
+            "64 project: usage: --ticket T or --all, not both",
+            &["--from", "repo", "--all", "--ticket", "a"],
+        ),
+        shop(
+            "64 project: usage: --ticket T",
+            &["--from", "repo", "--ticket", "a b"],
+        ),
+        shop("64 project: usage: unexpected argument x", &["x"]),
+        shop("3 REFUSED: not-repo-mode not-accepted", &private),
+        stored(on(&private)),
+        stored(on(&private)).arg("--apply"),
+        stored(on(&["--from", "private", "--ticket", "PAY-13", "--apply"])),
+        stored(on(&["--from", "private", "--ticket", "pay-12", "--apply"])),
+        stored(on(&private))
+            .arg("--apply")
+            .file("shop/docs/h/pay-12/a.md", "x"),
+        stored(on(&private)).file("shop/docs/h/pay-12/a.md", "x"),
+        on(&private),
+        exports(stored(on(&repo_all))),
+        exports(stored(on(&repo_all))).arg("--apply"),
+        exports(on(&["--from", "repo", "--ticket", "T-1", "--apply"])),
+        exports(on(&repo_all))
+            .arg("--apply")
+            .file(format!("{BUCKET}/p.md"), "x")
+            .link(&format!("{BUCKET}/a.md"), "@D/none"),
     ];
     check(&s, &cases);
 }
