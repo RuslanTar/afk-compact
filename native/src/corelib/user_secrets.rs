@@ -13,7 +13,7 @@ use super::settings_rules::{Extra, ExtraClass, ExtraRule};
 use super::userre::{Call, Entry, Pattern, Session, UserRe, Values};
 use crate::jsonc::PStr;
 use crate::rx::{Hay, Rx, RxErr};
-use crate::secrets::{self, Hit, UserHits, UserSpans};
+use crate::secrets::{self, Hit, Spans, UserHits, UserSpans};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -100,9 +100,12 @@ pub fn user_spans(
     out
 }
 
+/// A hit and the numbers of the lines its matches start on.
+pub type HitLines = (Hit, Option<Vec<usize>>);
+
 impl RunCtx {
     /// The shipped rules, compiled once.
-    fn shipped(&mut self) -> Result<Arc<secrets::Rules>, String> {
+    pub(super) fn shipped(&mut self) -> Result<Arc<secrets::Rules>, String> {
         if let Some(r) = &self.rules {
             return Ok(Arc::clone(r));
         }
@@ -111,21 +114,41 @@ impl RunCtx {
         Ok(r)
     }
 
-    fn user_spans(&mut self, classes: Option<&[&str]>, text: &PStr) -> UserSpans {
+    /// The deadline is looked at once before the user's patterns run: they have a time bound of their
+    /// own, and one that is stopped there is not over this one.
+    fn user_spans(&mut self, classes: Option<&[&str]>, text: &PStr) -> Result<UserSpans, String> {
         let x = Arc::clone(&self.extra);
+        let want =
+            |r: &ExtraRule| classes.is_none_or(|l| l.is_empty() || l.contains(&r.class.name()));
+        if x.rules.iter().any(want) {
+            secrets::check_deadline(self.scan_deadline)?;
+        }
         let text = Arc::new(text.clone());
-        self.with_re(|user, ses| user_spans(user, ses, &x, classes, &text))
+        Ok(self.with_re(|user, ses| user_spans(user, ses, &x, classes, &text)))
     }
 
-    /// secrets::scan: the shipped rules, then the user's. An error (a spec that cannot be read) is
-    /// no clean text: end the command with it.
+    /// secrets::scan: the shipped rules, then the user's. An error (a spec that cannot be read, or
+    /// [`secrets::OVER_BUDGET`] past `scan_deadline`) is no clean text: end the command with it.
     pub fn scan(&mut self, text: &PStr) -> Result<Vec<Hit>, String> {
+        let found = self.scan_spans(text)?;
+        Ok(found.into_iter().map(|(h, _)| h).collect())
+    }
+
+    /// secrets::scan with `lines`: each hit and the numbers of the lines its matches start on; None for
+    /// a stopped rule's.
+    pub fn scan_lines(&mut self, text: &PStr) -> Result<Vec<HitLines>, String> {
+        let lines = |s: Spans| (!s.is_empty()).then(|| secrets::line_numbers(text, &s));
+        let found = self.scan_spans(text)?;
+        Ok(found.into_iter().map(|(h, s)| (h, lines(s))).collect())
+    }
+
+    fn scan_spans(&mut self, text: &PStr) -> Result<Vec<(Hit, Spans)>, String> {
         if text.b.is_empty() {
             return Ok(Vec::new());
         }
         let rules = self.shipped()?;
-        let user = self.user_spans(None, text);
-        Ok(secrets::scan_with(&rules, text, &user))
+        let user = self.user_spans(None, text)?;
+        Ok(secrets::scan_by(&rules, text, &user, self.scan_deadline)?)
     }
 
     /// secrets::redact: the text with each hit of these classes (None: all) replaced, and the hits.
@@ -135,7 +158,8 @@ impl RunCtx {
         classes: Option<&[&str]>,
     ) -> Result<(PStr, Vec<Hit>), String> {
         let rules = self.shipped()?;
-        let user = self.user_spans(classes, text);
-        Ok(secrets::redact_with(&rules, text, classes, &user))
+        let user = self.user_spans(classes, text)?;
+        let by = self.scan_deadline;
+        Ok(secrets::redact_by(&rules, text, classes, &user, by)?)
     }
 }
