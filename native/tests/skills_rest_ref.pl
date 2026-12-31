@@ -6,7 +6,7 @@ require $_ for qw(util.pm jsonc.pm sha.pm ctx.pm spec.pm git.pm roots.pm setting
                   userre.pm secrets.pm rc.pm bucket.pm args.pm transcript.pm dispatch.pm nonce.pm frontmatter.pm sidecar.pm
                   sessions.pm repomode.pm evidence.pm detect.pm ledger.pm gsd.pm queue.pm handoff_turn.pm jobrec.pm);
 require $_ for qw(skills/util.pm skills/cli.pm skills/spec.pm skills/core.pm skills/ctx.pm skills/store.pm skills/gitfacts.pm
-                  skills/stage.pm skills/begin.pm);
+                  skills/stage.pm skills/begin.pm skills/wait.pm);
 ctx::init("$ENV{STORE_PLUGIN_ROOT}/helper");
 umask 077;
 $testgate::IN_PROCESS = 1;
@@ -106,6 +106,30 @@ my %W = (
 );
 sub hits_of { return [map { [@$_{qw(rule class)}] } @{ $_[0] }] }
 my %F = (
+    wait => sub {
+        my ($root, $events, @argv) = @_;
+        my @e = split /\n/, $events, -1;
+        my $at = 100;
+        no warnings 'redefine';
+        local *skills::wait::_clock = sub { $at };
+        local *skills::wait::_sleep = sub {
+            $at += $_[0];
+            my ($op, $p, $text) = split / /, shift(@e) // '', 3;
+            $op //= '';
+            $text = ($text // '') =~ s/\\n/\n/gr;
+            my $put = sub { my ($mode, $to) = @_; open(my $fh, $mode, $to) or die "$to: $!"; print $fh $text; close $fh };
+            if ($op eq 'add') { $put->('>>', $p) }
+            elsif ($op eq 'over') { $put->('>', $p) }
+            elsif ($op eq 'new') { $put->('>', 'aside'); rename 'aside', $p or die }
+            elsif ($op eq 'del') { unlink $p or die }
+            elsif ($op eq 'dir') { mkdir $p or die }
+        };
+        local $skills::cli::OUT = '';
+        my $rc = eval { skills::wait::run([map { skills::util::text($_) } @argv]) };
+        my $e = $@;
+        $rc //= ref $e ? (ref $e eq 'skills::cli::Usage' ? 'usage ' : 'refused ') . $e->{why} : $e;
+        raw([$rc, $skills::cli::OUT, $at * 100]);
+    },
     check_ignore => sub { raw(skills::gitfacts::check_ignore(map { util::text($_) } @_)) },
     gsd_line => sub { raw(skills::core::gsd_state(util::text($_[0]))) },
     wrap => sub {

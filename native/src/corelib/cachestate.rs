@@ -140,7 +140,7 @@ pub(super) fn decimal(v: &Val, exp: bool) -> Option<Num> {
     })
 }
 
-pub(super) fn float(n: Num) -> f64 {
+pub(crate) fn float(n: Num) -> f64 {
     match n {
         Num::Iv(i) => i as f64,
         Num::Uv(u) => u as f64,

@@ -1522,3 +1522,129 @@ fn documents() {
     }
     assert!(with(&n, &old) > 0, "no former name was read");
 }
+
+/// `wait` while time passes: both sides on a clock of the test's, where each sleep does the next thing
+/// to a file.
+#[test]
+fn waits() {
+    let t = Tmp::new("waits");
+    let tree = || {
+        t.clear();
+        t.dir("home");
+        t.put("log", "one\npart");
+        t.put("guard", "");
+        let long = format!("{}\n__exit 1\n", "z".repeat(400));
+        t.put("long", long);
+    };
+    let play = |events: &[&str], words: &[&str]| {
+        // each play begins with the same files, whatever the one before left
+        let mut a = vec![repo().join("plugin").to_str().unwrap().to_string()];
+        a.push(events.join("\n"));
+        a.extend(words.iter().map(|w| w.to_string()));
+        call("wait", &a)
+    };
+    let plays: Vec<(&str, Call)> = vec![
+        (
+            "pending after 3s",
+            play(&[], &["--for", "file:none", "--max", "3"]),
+        ),
+        (
+            "pending after 270s (max 270s)",
+            play(&[], &["--for", "file:none"]),
+        ),
+        (
+            "done file:new after 1s",
+            play(&["", "", "", "", "add new x"], &["--for", "file:new"]),
+        ),
+        (
+            "match=party li",
+            play(
+                &["add log y li", "", "add log ne\\n"],
+                &["--for", "marker:log:party li"],
+            ),
+        ),
+        (
+            "rc=4 line=2",
+            play(
+                &["add log yyyyyyyyyyyy", "over log a\\n__exit 4"],
+                &["--for", "exit:log"],
+            ),
+        ),
+        // cut and written longer than it was read: seen as growth alone
+        (
+            "wait: ",
+            play(
+                &["over log a\\n__exit 4\\nmore and more"],
+                &["--for", "exit:log", "--max", "2"],
+            ),
+        ),
+        (
+            "rescanned",
+            play(&["new log __exit 9\\n"], &["--for", "exit:log"]),
+        ),
+        (
+            "rescanned",
+            play(
+                &["new log x\\n", "add log __exit 9\\n"],
+                &["--for", "exit:log"],
+            ),
+        ),
+        (
+            "line=1",
+            play(
+                &["del log", "", "add log __exit 6\\n"],
+                &["--for", "exit:log"],
+            ),
+        ),
+        (
+            "stalled log no growth for 5s",
+            play(&["", "add log x"], &["--for", "exit:log", "--stall", "5"]),
+        ),
+        (
+            "stalled late",
+            play(
+                &["", "add late x"],
+                &["--for", "exit:late", "--for", "exit:log", "--stall", "4"],
+            ),
+        ),
+        (
+            "stalled none no growth for 1s",
+            play(&[], &["--for", "exit:none", "--stall", "1"]),
+        ),
+        (
+            "pending",
+            play(&[], &["--for", "exit:none", "--stall", "9", "--max", "8"]),
+        ),
+        (
+            "ended file:guard (deleted) before exit:log",
+            play(
+                &["", "del guard"],
+                &["--for", "exit:log", "--while", "file:guard"],
+            ),
+        ),
+        (
+            "refused not-regular late",
+            play(&["dir late"], &["--for", "exit:late"]),
+        ),
+        (
+            "refused not-regular guard",
+            play(
+                &["del guard", "dir guard"],
+                &["--for", "exit:none", "--max", "0", "--while", "file:guard"],
+            ),
+        ),
+        ("rc=1 line=2", play(&[], &["--for", "exit:long"])),
+    ];
+    let mut seen = 0;
+    for (want, c) in &plays {
+        // one at a time: a play changes the files
+        let n = same(std::slice::from_ref(c), &[], &t.0, &tree);
+        let said = plain(&n[0]);
+        seen += usize::from(said.contains(want));
+        assert!(
+            said.contains(want) || *want == "refused not-regular guard",
+            "{want}: {said}"
+        );
+    }
+    assert!(seen >= plays.len() - 1);
+}

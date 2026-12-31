@@ -127,6 +127,7 @@ pub fn call(x: &Args) -> Result<Option<Result<Tv, Died>>, String> {
             }
         }
         "gsd_line" => o(core_calls::gsd_state(&at(0)?).as_ref()),
+        "wait" => return Ok(Some(played(x))),
         "wrap" => return Ok(Some(wrapped(x))),
         "exports" | "stage" | "store" | "pin" | "peers" => {
             return Ok(Some(with_ctx(x)));
@@ -411,4 +412,70 @@ fn wrapped(x: &Args) -> Result<Tv, Died> {
         }
         w => return Err(Died(format!("no wrapper {w}").into_bytes())),
     })
+}
+
+/// A clock that stands still between sleeps; each sleep does the next thing to a file.
+struct Play {
+    at: f64,
+    events: std::vec::IntoIter<String>,
+}
+
+impl super::wait_scan::Clock for Play {
+    fn now(&mut self) -> f64 {
+        self.at
+    }
+
+    fn sleep(&mut self, s: f64) {
+        use std::io::Write;
+        self.at += s;
+        let Some(e) = self.events.next() else { return };
+        let mut w = e.splitn(3, ' ');
+        let mut word = || w.next().unwrap_or("").to_string();
+        let (op, path, text) = (word(), word(), word().replace("\\n", "\n"));
+        match op.as_str() {
+            "add" => {
+                let f = std::fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(path);
+                f.unwrap().write_all(text.as_bytes()).unwrap();
+            }
+            "over" => {
+                let f = std::fs::OpenOptions::new()
+                    .write(true)
+                    .truncate(true)
+                    .open(path);
+                f.unwrap().write_all(text.as_bytes()).unwrap();
+            }
+            "new" => {
+                std::fs::write("aside", text).unwrap();
+                std::fs::rename("aside", path).unwrap();
+            }
+            "del" => std::fs::remove_file(path).unwrap(),
+            "dir" => std::fs::create_dir(path).unwrap(),
+            _ => {}
+        }
+    }
+}
+
+/// `wait` over a play: the plugin's root, the events (a line each), then the words of the call. The exit
+/// code or the end, what was said, and the clock.
+fn played(x: &Args) -> Result<Tv, Died> {
+    let ctx = crate::corelib::ctx::Ctx::load(x.opt(0).unwrap_or(b""));
+    let events = String::from_utf8_lossy(x.opt(1).unwrap_or(b"")).into_owned();
+    let events: Vec<String> = events.split('\n').map(String::from).collect();
+    let mut clock = Play {
+        at: 100.0,
+        events: events.into_iter(),
+    };
+    let words = (2..x.list.len()).filter_map(|i| x.opt(i));
+    let words: Vec<_> = words.map(util::os_word).collect();
+    let mut out = super::cli::Cli::default();
+    let r = super::wait::body(&mut out, &ctx, &words, &mut clock);
+    let code = match r {
+        Ok(code) => n(code),
+        Err(e) => t(&PStr::bytes(&died(e).0)),
+    };
+    let said = PStr::bytes(&out.text(&[]));
+    Ok(Tv::Arr(vec![code, t(&said), n(clock.at * 100.0)]))
 }

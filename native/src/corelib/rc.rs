@@ -56,6 +56,7 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
+        "heal-check" | "inventory" => HEAL,
         _ => &[],
     }
 }
@@ -101,6 +102,9 @@ const MEASURE: &[&str] = &[
     "protected_branch_re",
     "outward_classes",
 ];
+
+/// What a lost job is judged by (skills/jobs.pm).
+const HEAL: &[&str] = &["secret_rules", "outward_classes", "wait.exit_markers"];
 
 /// Whether canary-baseline.json's `copy_trailers`, which is read beside the spec's, holds a pattern
 /// that is Perl's.
