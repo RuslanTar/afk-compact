@@ -1064,3 +1064,74 @@ fn project() {
     ];
     check(&s, &cases);
 }
+
+#[test]
+fn pin() {
+    let s = Stage::new("d3-pin");
+    let (from, ..) = repo(&s);
+    let b = format!("{ROOT}/cwd/pay-12");
+    let h = format!("@D/{b}/h.md");
+    let call = |w: &str| case(w, &["pin", "--sid", SID, "--resumed-from", &h]);
+    let brand = s.brand.clone();
+    let shaped = |sid: &str, at: &str, more: &str| {
+        format!(
+            "---\nkind: handoff\nsession_id: {sid}\ndate: {at}\nnonce: 00aa00aa\n{more}---\n\
+             \u{27ea}{brand} v1 n=00aa00aa s=main\u{27eb}\n# T\ntext\n\u{27ea}/{brand} n=00aa00aa\u{27eb}\n"
+        )
+    };
+    let day = |d: u32| format!("2026-10-{d:02}T10:00:00+03:00");
+    let ok = "0 pinned cwd/pay-12\nrelation: other (not linked: ";
+    let other = |why: &str| {
+        call(&format!("{ok}{why})")).file(format!("{b}/h.md"), shaped(OTHER, &day(20), ""))
+    };
+    let start = |c: Case, source: &str| {
+        let (f, t) = record("4242", SID, "live", &format!(",\"source\":\"{source}\""));
+        c.file(f, t)
+    };
+    let ended = |c: Case, more: &str| {
+        let (f, t) = record("4243", OTHER, "live", "");
+        let (g, u) = record("4243", OTHER, "ended", more);
+        c.file(f, t).file(g, u)
+    };
+    let all = |c: Case| ended(start(c, "startup"), "");
+    let own = |w: &str| call(w).file(format!("{b}/h.md"), shaped(SID, &day(20), ""));
+    let pin = format!("{ROOT}/.sessions/{SID}.json");
+    let lineage = format!("{ROOT}/.sessions/{SID}.lineage.json");
+    let link =
+        |sid: &str| format!("{{\"previous_session_id\":\"{sid}\",\"lineage_reason\":\"clear\"}}");
+    let long = shaped(OTHER, &day(21), &format!("x: {}\n", "y".repeat(5000)));
+    let cases = [
+        own("0 pinned cwd/pay-12"),
+        own("0 pinned cwd/pay-12").args(&["--lane", "lane:a/b"]).file(&pin, "{\"last_handoff\":{\"path\":\"x\"},\"lane\":\"lane:c\"}"),
+        own("0 pinned cwd/pay-12").args(&["--lane", ""]).file(&pin, "no json"),
+        own("3 REFUSED: lane-id").args(&["--lane", "auto:x"]),
+        own("0 pinned cwd/pay-12").file(&lineage, link(PREV)),
+        own("0 pinned cwd/pay-12").file(format!("{b}/compact/c.md"), "x").with("--resumed-from", format!("@D/{b}/compact/c.md")).wants("0 pinned cwd/pay-12\nrelation: other (not linked: no session id)"),
+        call("0 pinned cwd/old").with("--resumed-from", "@D/acct/.claude/handoffs/cwd/old/h.md").file("acct/.claude/handoffs/cwd/old/h.md", shaped(SID, &day(20), "")),
+        call("3 REFUSED: not-found"),
+        call("3 REFUSED: not-under-root").with("--resumed-from", "@D/cwd/h.md").file("cwd/h.md", "x"),
+        case("3 REFUSED: no-session", &["pin", "--resumed-from", "x"]),
+        case("64 pin: usage: --resumed-from PATH", &["pin", "--sid", SID]),
+        case("64 pin: usage: unexpected argument x", &["pin", "x"]),
+        other("no start record"),
+        other("no start record").file(format!("{b}/h.md"), shaped(OTHER, &day(20), "")).tree(&from, "cwd/r").wants(ok),
+        other("not a handoff").file(format!("{b}/h.md"), doc(OTHER, &day(20), "", "").replace("kind: handoff", "kind: x")),
+        other("a repository export").file(format!("{b}/h.md"), shaped(OTHER, &day(20), "export: repo\n")),
+        other("an imported copy").file(format!("{b}/h.md"), shaped(OTHER, &day(20), "imported_from: x\n")),
+        other("integrity legacy").file(format!("{b}/h.md"), doc(OTHER, &day(20), "", "")),
+        other("this session has a lineage link").file(&lineage, link(PREV)),
+        start(other("started as clear"), "clear"),
+        start(other("started as unknown"), "A b"),
+        start(other("predecessor not ended"), "resume"),
+        ended(start(other("predecessor cleared"), "startup"), ",\"reason\":\"clear\""),
+        all(other("not the newest")).file(format!("{ROOT}/else/x/n.md"), shaped(OTHER, &day(21), "")),
+        all(other("not the newest")).file(format!("{ROOT}/else/x/n.md"), long),
+        all(other("not the newest")).file(format!("{ROOT}/else/x/n.md"), shaped(OTHER, "none", "")),
+        all(other("not the newest")).file(format!("{b}/h.md"), shaped(OTHER, "none", "")),
+        // the link itself is Perl's
+        all(other("")).wants("0 pinned cwd/pay-12\nrelation: successor (handoff-resume)").handed(),
+        all(other("")).file(format!("{ROOT}/else/x/n.md"), shaped(OTHER, &day(19), "")).wants("0 pinned cwd/pay-12\nrelation: successor").handed(),
+        own("3 REFUSED: pin-locked").file(format!("{pin}.lock"), "{\"v\":1,\"sid\":\"x\",\"actor\":\"main\",\"pid\":@PID,\"host\":\"elsewhere\",\"ts\":\"2026-10-21T14:05:00+03:00\"}"),
+    ];
+    check(&s, &cases);
+}

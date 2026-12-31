@@ -52,7 +52,7 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
     match sub {
         "handoff-state" => &["sentinel_re"],
         "log" | "queue-add" | "sweep" | "checkpoint" | "evidence" | "stash" => &["secret_rules"],
-        "locate" => LOCATE,
+        "locate" | "pin" => LOCATE,
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
