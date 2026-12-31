@@ -662,7 +662,7 @@ fn usage_errors() {
 #[test]
 fn the_status_line() {
     let w = World::new("set-line");
-    let store = format!("{}-store", w.brand());
+    let store = w.brand() + "-store";
     let commands: Vec<String> = [
         "\"~/bin/line.sh --token s3cret\"",
         "\"npx -y ccstatusline@latest\"",
