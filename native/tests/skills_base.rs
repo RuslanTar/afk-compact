@@ -594,6 +594,13 @@ fn texts_and_times() {
         &b"{\"a\":\"\xe9\"}"[..],
         b"{\"a\":\"\xe9 \\u20ac\"}",
         b"{\"a\":\"x\",\"b\":\"\xff\"}",
+        // control characters as they are
+        b"{\"a\":\"x\ty\nz\x01\x1f\x00\"}",
+        b"{\"a\":\"x\\\\\ty\\\"\n\"}",
+        b"{\"a\":\"x\\\ty\"}",
+        b"{\"a\tb\":1,\"a\":\"\xc3\xa9\r\"}\n",
+        b"{\"a\":\"x\"\x01}",
+        b"{\"a\":\"x\ty",
     ];
     calls.extend(raw.iter().map(|r| call("json_text", &[r])));
     for s in [

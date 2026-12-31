@@ -237,21 +237,22 @@ fn builds_and_starts() {
         assert_eq!(first(&a), none, "{reason}");
     }
     asks(&linked("fork"), "is not known", "make test");
-    // a predecessor's record: torn it counts for nothing; one that Perl's reader alone takes is not known
-    let odd = |data: &'static str| {
-        let (start, f) = (start.clone(), "7-1790000000.ended-2d5e7a10.json");
+    // a predecessor's record: a torn one counts for nothing, one with a raw tab is read
+    let odd = |tail: &'static str| {
+        let start = start.clone();
         move |w: &World| {
             linked_to(w, "clear");
             record(w, "g/repo", &format!("\"{start}\""));
+            let data = format!(
+                "{{\"session_id\":\"{OLD}\",\"head\":\"1234567\",\"worktree\":\"{}\"{tail}",
+                w.at("g/repo")
+            );
+            let f = "7-1790000000.ended-1c5e7a10.json";
             w.put(&format!("{}/.sessions/by-pid/{f}", root(w)), data);
         }
     };
-    let torn = ask(&w, &odd("{\"session_id\":"), "g/repo", "make test");
-    assert_eq!(first(&torn), none);
-    let raw = odd("{\"session_id\":\"2d5e7a10-1111-4222-8333-444455556666\",\"cwd\":\"a\tb\"}");
-    let args = ["--cmd-file", "ROOT/c/cmd", "--cwd", "ROOT/g/repo"];
-    let a = run(&w, Who::Native, &raw, &args).0;
-    assert!(a.1.contains("is not known"), "{a:?}");
+    assert_eq!(first(&ask(&w, &odd(""), "g/repo", "make test")), none);
+    asks(&odd(",\"cwd\":\"a\tb\"}"), "is not known", "make test");
     // recorded commands
     let jobs = |w: &World| {
         at_start(w);

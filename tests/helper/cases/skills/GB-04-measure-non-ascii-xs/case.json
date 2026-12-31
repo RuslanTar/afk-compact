@@ -2,11 +2,11 @@
  "id": "GB-04 measure <handoff> and locate in a non-ASCII checkout under Git Bash's perl",
  "layer": "H",
  "owner": "skills",
- "note": "Sitting 4, P4 (RF-7 c7 and AT-GR-03-gsd-bytes-pure-cwd on the PC): measure <handoff> with a gsd line in a checkout whose path is not ASCII ended perl with 'Out of memory!' before any output. skills gitfacts decodes git's drive-form toplevel (C:/.../rëpo) to characters, and util::root_form gave that flagged string to Cygwin::win_to_posix_path. The sub now gets bytes and ASCII only (util::_drive_posix). FakeXS.pm, loaded by the perl first on PATH, stands in for the real sub with no STORE_TEST_CYGDRIVE seam (C: reads as $TMP/cyg/c) and ends perl as the PC did: on a flagged string (FAKE_XS_ABORT=flagged) or on any non-ASCII input (nonascii, the other outcome of the PC probe). A git first on PATH prints $TMP/cyg/c/... as C:/..., also when Git for Windows prints that path in drive form itself (C:/<tmp>/cyg/c/...; sitting 5, x5: the stand-in made C:C:/...); a first step checks that plant, so a plant failure shows as one.",
+ "note": "Perl only (STORE_HELPER): its seams stand in for the Perl of Git Bash, which the native helper has no part of. Sitting 4, P4 (RF-7 c7 and AT-GR-03-gsd-bytes-pure-cwd on the PC): measure <handoff> with a gsd line in a checkout whose path is not ASCII ended perl with 'Out of memory!' before any output. skills gitfacts decodes git's drive-form toplevel (C:/.../rëpo) to characters, and util::root_form gave that flagged string to Cygwin::win_to_posix_path. The sub now gets bytes and ASCII only (util::_drive_posix). FakeXS.pm, loaded by the perl first on PATH, stands in for the real sub with no STORE_TEST_CYGDRIVE seam (C: reads as $TMP/cyg/c) and ends perl as the PC did: on a flagged string (FAKE_XS_ABORT=flagged) or on any non-ASCII input (nonascii, the other outcome of the PC probe). A git first on PATH prints $TMP/cyg/c/... as C:/..., also when Git for Windows prints that path in drive form itself (C:/<tmp>/cyg/c/...; sitting 5, x5: the stand-in made C:C:/...); a first step checks that plant, so a plant failure shows as one.",
  "path_prepend": ["$TMP/drive-git", "$TMP/xs-bin"],
  "now": "2026-10-26T14:05:12+03:00",
  "tz": "Etc/GMT-3",
- "env": {"STORE_TEST_OS": "msys", "FAKE_CYGDRIVE": "$TMP/cyg"},
+ "env": {"STORE_HELPER": "perl", "STORE_TEST_OS": "msys", "FAKE_CYGDRIVE": "$TMP/cyg"},
  "steps": [
   {"setup": [
     {"stub": "git", "dir": "$TMP/drive-git", "script": "out=$(PATH=${PATH#*:} git \"$@\"); rc=$?\n[ -n \"$out\" ] && printf '%s\\n' \"$out\" | sed 's#\\([A-Za-z]:\\)\\{0,1\\}/[^ ]*/cyg/c/#C:/#g'\nexit $rc"},

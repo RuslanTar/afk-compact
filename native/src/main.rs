@@ -60,7 +60,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "begin",
-        run: None,
+        run: corelib::cmd::begin::RUN,
     },
     Sub {
         name: "cache",
@@ -80,7 +80,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "evidence",
-        run: None,
+        run: corelib::cmd::evidence::RUN,
     },
     Sub {
         name: "handoff",
@@ -96,11 +96,11 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "heal-check",
-        run: None,
+        run: corelib::cmd::heal_check::RUN,
     },
     Sub {
         name: "hook",
-        run: None,
+        run: corelib::cmd::hook::RUN,
     },
     Sub {
         name: "ident",
@@ -108,11 +108,11 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "inventory",
-        run: None,
+        run: corelib::cmd::inventory::RUN,
     },
     Sub {
         name: "lane",
-        run: None,
+        run: corelib::cmd::lane::RUN,
     },
     Sub {
         name: "ledger",
@@ -120,7 +120,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "locate",
-        run: None,
+        run: corelib::cmd::locate::RUN,
     },
     Sub {
         name: "log",
@@ -140,7 +140,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "pin",
-        run: None,
+        run: corelib::cmd::pin::RUN,
     },
     Sub {
         name: "prev-copy",
@@ -148,7 +148,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "project",
-        run: None,
+        run: corelib::cmd::project::RUN,
     },
     Sub {
         name: "prune",
@@ -156,7 +156,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "publish",
-        run: None,
+        run: corelib::cmd::publish::RUN,
     },
     Sub {
         name: "queue",
@@ -168,7 +168,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "receipt",
-        run: None,
+        run: corelib::cmd::receipt::RUN,
     },
     Sub {
         name: "reconcile",
@@ -184,7 +184,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "restore-evidence",
-        run: None,
+        run: corelib::cmd::restore_evidence::RUN,
     },
     Sub {
         name: "risk",
@@ -208,15 +208,15 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "stamp",
-        run: None,
+        run: corelib::cmd::stamp::RUN,
     },
     Sub {
         name: "stash",
-        run: None,
+        run: corelib::cmd::stash::RUN,
     },
     Sub {
         name: "status",
-        run: None,
+        run: corelib::cmd::status::RUN,
     },
     Sub {
         name: "sweep",
@@ -236,11 +236,11 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "verify",
-        run: None,
+        run: corelib::cmd::verify::RUN,
     },
     Sub {
         name: "wait",
-        run: None,
+        run: corelib::cmd::wait::RUN,
     },
     Sub {
         name: "watch",

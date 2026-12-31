@@ -43,9 +43,12 @@ pub fn glue(parts: &[&dyn Part]) -> PStr {
     util::cat(&l.iter().collect::<Vec<_>>())
 }
 
-/// Perl's `join`.
+/// Perl's `join`, the separator a literal under `use utf8`.
 pub fn join(sep: &str, l: &[PStr]) -> PStr {
-    util::join_with(sep, l)
+    let sep = super::cli::lit(sep);
+    let mut all: Vec<&PStr> = l.iter().flat_map(|p| [&sep, p]).collect();
+    all.drain(..all.len().min(1));
+    util::cat(&all)
 }
 
 /// skills::util::text of a string: bytes that are UTF-8 become characters.
@@ -86,8 +89,25 @@ pub fn rand_hex(n: usize) -> String {
     crate::sha::rand_hex_bytes(n)
 }
 
-/// skills::util::json_decode: as jsonc::decode, with 1 and 0 for true and false. A control character
-/// written raw in a string is refused, as jsonc does; the skills' own Perl reader takes it.
+/// A JSON text with each control character that stands raw in a string written as an escape: the skills'
+/// reader takes them, jsonc does not. One behind a backslash stays, as both refuse it.
+fn escaped(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len() + 16);
+    let (mut inside, mut quoted) = (false, false);
+    for &c in raw {
+        if inside && !quoted && c < 0x20 {
+            out.extend(format!("\\u{c:04x}").bytes());
+            continue;
+        }
+        inside ^= c == b'"' && !quoted;
+        quoted = inside && c == b'\\' && !quoted;
+        out.push(c);
+    }
+    out
+}
+
+/// skills::util::json_decode: as jsonc::decode, with 1 and 0 for true and false, and a control character
+/// written raw in a string stands for itself.
 pub fn json_decode(raw: &[u8]) -> Option<Val> {
     // an escaped character past 7F is a character in the skills' reader, where jsonc's own string of
     // characters below 100 is bytes; a file that is no UTF-8 keeps its strings as read
@@ -112,7 +132,8 @@ pub fn json_decode(raw: &[u8]) -> Option<Val> {
             v => v,
         }
     }
-    jsonc::decode(raw).ok().map(|v| plain(v, &text))
+    let v = jsonc::decode(raw).or_else(|_| jsonc::decode(&escaped(raw)));
+    v.ok().map(|v| plain(v, &text))
 }
 
 /// A JSON file's object, read to 65,536 bytes, as the skills read their records.

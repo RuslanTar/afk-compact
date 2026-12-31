@@ -193,6 +193,7 @@
   },
   {
    "name": "overrun",
+   "hands_over": "the pattern ^(a+)+\\1$ is not on the native list (native/src/rx/listed.rs): Perl reads it",
    "argv": [
     "wait",
     "--for",

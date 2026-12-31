@@ -5,8 +5,8 @@
 //! A write reads the file, changes it and renames a temp file over it; of two at once the last wins
 //! and the next row heals it. Nothing is written inside a git work tree or a .planning folder.
 //!
-//! Not here: `on_start`, `on_end` and the launcher shim (hooks), `stale` (prune), and the reader with
-//! its renderer (`cache`).
+//! The reader is cache_report.rs, its renderer cache_bar.rs (`cache`). Not here: `on_start`, `on_end`
+//! and the launcher shim's writer (hooks).
 
 use super::ctx::Ctx;
 use super::util;
@@ -103,20 +103,27 @@ pub fn sid_ok(sid: &[u8]) -> bool {
     args::valid_sid(sid) && !args::reserved_sid(sid)
 }
 
+/// cachestate::shim_path: the launcher shim with a stable path.
+pub fn shim_path(ctx: &Ctx) -> Option<PStr> {
+    let base = PStr::bytes(&base(ctx)?);
+    let name = [&PStr::ascii("/bin/"), &ctx.brand, &PStr::ascii("-store")];
+    Some(util::cat(&[&base, &util::cat(&name)]))
+}
+
 fn file(ctx: &Ctx, sid: &[u8]) -> Option<Vec<u8>> {
     if !sid_ok(sid) {
         return None;
     }
-    Some(util::join(&[&base(ctx)?, b"/cache/", sid, b".v1.json"]))
+    Some(util::join(&[&dir(ctx)?, b"/", sid, b".v1.json"]))
 }
 
 /// cachestate::_num: the value of a plain number or of a text like one (no exponent).
-fn number(v: Option<&Val>) -> Option<Num> {
+pub(super) fn number(v: Option<&Val>) -> Option<Num> {
     decimal(v?, false)
 }
 
 /// `0 + $v` when `"$v"` is `-?[0-9]+(\.[0-9]+)?`, with `exp` also with an exponent.
-pub(super) fn decimal(v: &Val, exp: bool) -> Option<Num> {
+pub(crate) fn decimal(v: &Val, exp: bool) -> Option<Num> {
     let text = util::plain(v)?;
     let t = std::str::from_utf8(&text.b).ok()?;
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
@@ -140,7 +147,7 @@ pub(super) fn decimal(v: &Val, exp: bool) -> Option<Num> {
     })
 }
 
-pub(super) fn float(n: Num) -> f64 {
+pub(crate) fn float(n: Num) -> f64 {
     match n {
         Num::Iv(i) => i as f64,
         Num::Uv(u) => u as f64,
@@ -252,7 +259,7 @@ fn get<'a>(h: &'a Val, key: &str) -> Option<&'a Val> {
     h.get(key).filter(|v| **v != Val::Null)
 }
 
-fn set(h: &mut Val, key: &str, v: Val) {
+pub(super) fn set(h: &mut Val, key: &str, v: Val) {
     if let Val::Map(kv) = h {
         match kv.iter_mut().find(|(k, _)| util::is(k, key)) {
             Some(slot) => slot.1 = v,
@@ -304,6 +311,11 @@ pub(super) fn read_object(path: &[u8], max: usize) -> Option<Val> {
 fn read_state(ctx: &Ctx, path: &[u8], sid: &[u8]) -> Option<Val> {
     let j = read_object(path, MAX_BYTES)?;
     (says(&j, "schema", &schema(ctx)) && says(&j, "sid", &PStr::bytes(sid))).then_some(j)
+}
+
+/// The session's state; None as for `read_state`, or when it has no place.
+pub(super) fn state_of(ctx: &Ctx, sid: &[u8]) -> Option<Val> {
+    read_state(ctx, &file(ctx, sid)?, sid)
 }
 
 /// cachestate::note_rows: the main rows of keep-warm and compaction of one `log` call. A row older
@@ -591,6 +603,24 @@ mod tests {
             (f64::INFINITY, "Inf"),
         ] {
             assert_eq!(w(f), want);
+        }
+    }
+
+    #[test]
+    fn temp_files_by_their_name() {
+        for name in [".a.v1.json.1.00ff", "..v1.json.v1.json.12.abcd"] {
+            assert!(is_temp(name.as_bytes()), "{name}");
+        }
+        for name in [
+            "a.v1.json.1.00ff",
+            "..v1.json.1.00ff",
+            ".a.v1.json.1.00fg",
+            ".a.v1.json.1.00f",
+            ".a.v1.json..00ff",
+            ".a.v1.json.1x.00ff",
+            ".a.v2.json.1.00ff",
+        ] {
+            assert!(!is_temp(name.as_bytes()), "{name}");
         }
     }
 

@@ -718,6 +718,7 @@ pub const ALLOW_MAX: usize = 32;
 pub const ALLOW_LEN: usize = 200;
 pub const PROD_MAX: usize = 32;
 pub const PROD_LEN: usize = 200;
+pub const FORMER_NAMES: &[&str] = &["compactinue"];
 pub const PROTECTED_MAX: usize = 32;
 pub const PROTECTED_LEN: usize = 200;
 /// (id, pattern) pairs.

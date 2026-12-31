@@ -98,7 +98,7 @@ impl Cli {
 
     /// `bytes($OUT . ...)`: one string in Perl, so a byte string among character strings is read as
     /// Latin-1.
-    fn text(&self, more: &[PStr]) -> Vec<u8> {
+    pub(super) fn text(&self, more: &[PStr]) -> Vec<u8> {
         let all = || self.out.iter().chain(more);
         let chars = all().any(|p| p.utf8);
         let mut b = Vec::new();

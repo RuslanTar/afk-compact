@@ -51,14 +51,25 @@ pub struct NeedsPerl(pub Vec<String>);
 fn spec_patterns(sub: &str) -> &'static [&'static str] {
     match sub {
         "handoff-state" => &["sentinel_re"],
-        "log" | "queue-add" | "sweep" | "checkpoint" => &["secret_rules"],
+        "log" | "queue-add" | "sweep" | "checkpoint" | "evidence" | "stash" => &["secret_rules"],
+        "locate" | "pin" => LOCATE,
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
         "risk" => RISK,
+        "heal-check" | "inventory" => HEAL,
         _ => &[],
     }
 }
+
+/// What a document's integrity is read with (detect.pm summary).
+const LOCATE: &[&str] = &[
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "acuity_re",
+    "copy_trailers",
+];
 
 /// What a saved copy is read with (detect.pm, copies.pm ledger_opts).
 const SAVE_COPY: &[&str] = &[
@@ -101,6 +112,17 @@ const RISK: &[&str] = &[
     "protected_branch_re",
     "risk_classes",
     "outward_classes",
+];
+
+/// What a lost job is judged by (skills/jobs.pm), with `RISK` for a recipe that has no job record.
+const HEAL: &[&str] = &[
+    "secret_rules",
+    "readonly_cmd_re",
+    "test_build_re",
+    "protected_branch_re",
+    "risk_classes",
+    "outward_classes",
+    "wait.exit_markers",
 ];
 
 /// Whether canary-baseline.json's `copy_trailers`, which is read beside the spec's, holds a pattern
@@ -175,7 +197,7 @@ impl Default for Emit<'_> {
 }
 
 /// rc::_ver_ok, exec_version's pattern: `^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.+-]*)?\z`.
-fn version_ok(v: &[u8]) -> bool {
+pub(super) fn version_ok(v: &[u8]) -> bool {
     let mut b = v;
     for part in 0..3 {
         if part > 0 {
@@ -242,6 +264,11 @@ impl RunCtx {
             if a.sub == "queue-add" && rules.is_ok_and(crate::secrets::has_nameless_rule) {
                 unsupported.push("spec:secret_rules".into());
             }
+        }
+        // the commands that match relaunch_allow (jobs.pm) or count its entries (status)
+        if matches!(a.sub, "heal-check" | "inventory" | "status") {
+            let r = super::settings_rules::relaunch(&ctx, &settings);
+            unsupported.extend(places("relaunch_allow", &r.unsupported));
         }
         if !unsupported.is_empty() {
             return Err(NeedsPerl(unsupported));

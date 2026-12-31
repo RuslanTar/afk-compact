@@ -131,7 +131,7 @@ pub fn slug(s: &PStr) -> String {
 }
 
 /// settings::ticket of a branch, the user's own pattern under userre's time bound.
-fn branch_ticket(rc: &mut RunCtx, branch: &PStr) -> Result<Option<PStr>, Unsupported> {
+pub(crate) fn branch_ticket(rc: &mut RunCtx, branch: &PStr) -> Result<Option<PStr>, Unsupported> {
     let re = ticket_re(rc.settings.value("ticket_pattern"));
     if matches!(re, TicketRe::Unsupported) {
         return Err(Unsupported);

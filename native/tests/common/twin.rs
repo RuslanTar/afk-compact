@@ -1,0 +1,377 @@
+//! Whole calls through both helpers over the same files, for watch_end.rs and cmd_reconcile.rs: a test
+//! stage (a plugin copy with the marker), a home and a handoff root `w`, made anew for each side at the
+//! same paths; then the exit code, stdout, stderr and every file left, with its mode, must be the same.
+//! A file's device and inode, which reconcile.json holds, are written as its path before the compare.
+#![allow(dead_code)] // each test file uses its part
+
+use std::ffi::OsString;
+use std::io::Write;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+pub const NOW: &str = "2026-10-21T14:05:12.345+03:00";
+/// NOW in epoch seconds.
+pub const NOW_S: f64 = 1_792_580_712.345;
+pub const SID: &str = "0b5e7a10-1111-4222-8333-444455556666";
+pub const STARTED: &str = "Tue Oct 20 14:05:12 2026";
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Who {
+    Perl,
+    Native,
+}
+
+/// Exit code, stdout, stderr.
+pub type Answer = (i32, Vec<u8>, Vec<u8>);
+/// Path under the temp folder, mode, bytes (none for a folder).
+pub type Left = Vec<(PathBuf, u32, Option<Vec<u8>>)>;
+/// Each call's answer, and the files after it.
+pub type Ran = Vec<(Answer, Left)>;
+
+/// One call.
+#[derive(Clone, Default)]
+pub struct Step {
+    pub args: Vec<String>,
+    pub stdin: Vec<u8>,
+    pub env: Vec<(&'static str, OsString)>,
+    /// Put at the end of these files (made when missing) before the call.
+    pub more: Vec<(String, Vec<u8>)>,
+    /// Perl makes this call on both sides: it lays the files for the next one.
+    pub perl: bool,
+}
+
+/// Files made first, then calls.
+#[derive(Clone, Default)]
+pub struct Case {
+    pub name: String,
+    /// Paths under the temp folder; `None` makes a folder.
+    pub files: Vec<(String, Option<Vec<u8>>)>,
+    pub steps: Vec<Step>,
+}
+
+impl Case {
+    pub fn new(name: &str) -> Case {
+        Case {
+            name: name.into(),
+            ..Case::default()
+        }
+    }
+
+    pub fn file(mut self, path: &str, data: impl AsRef<[u8]>) -> Case {
+        self.files.retain(|(p, _)| p != path);
+        self.files.push((path.into(), Some(data.as_ref().to_vec())));
+        self
+    }
+
+    pub fn dir(mut self, path: &str) -> Case {
+        self.files.push((path.into(), None));
+        self
+    }
+
+    pub fn step(mut self, s: Step) -> Case {
+        self.steps.push(s);
+        self
+    }
+}
+
+pub struct World {
+    pub dir: PathBuf,
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+pub fn repo() -> PathBuf {
+    #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
+    let dir = std::env::var_os("CARGO_MANIFEST_DIR");
+    PathBuf::from(dir.unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into())).join("..")
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let (p, q) = (e.path(), to.join(e.file_name()));
+        if p.is_dir() {
+            copy(&p, &q);
+        } else {
+            std::fs::copy(&p, &q).unwrap();
+        }
+    }
+}
+
+fn left(base: &Path, d: &Path, out: &mut Left, ids: &mut Vec<(String, String)>) {
+    let Ok(l) = std::fs::read_dir(d) else { return };
+    let mut l: Vec<PathBuf> = l.flatten().map(|e| e.path()).collect();
+    l.sort();
+    for p in l {
+        let m = std::fs::symlink_metadata(&p).unwrap();
+        let mode = m.permissions().mode() & 0o7777;
+        let rel = p.strip_prefix(base).unwrap().to_path_buf();
+        ids.push((
+            format!("\"{}:{}\"", m.dev(), m.ino()),
+            format!("\"<{}>\"", rel.display()),
+        ));
+        if m.is_dir() {
+            out.push((rel, mode, None));
+            left(base, &p, out, ids);
+        } else {
+            let data = std::fs::read(&p).unwrap_or_default();
+            out.push((rel, mode, Some(data)));
+        }
+    }
+}
+
+fn replace(data: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
+    let (mut out, mut i) = (Vec::with_capacity(data.len()), 0);
+    while i < data.len() {
+        if data[i..].starts_with(from) {
+            out.extend(to);
+            i += from.len();
+        } else {
+            out.push(data[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// `data` with each sweep row's time spent (`"ms":<n>,"rules"`) as 0.
+fn no_ms(data: &[u8]) -> Vec<u8> {
+    const KEY: &[u8] = b"\"ms\":";
+    let mut out = Vec::with_capacity(data.len());
+    let mut i = 0;
+    while i < data.len() {
+        if let Some(rest) = data[i..].strip_prefix(KEY) {
+            let n = rest.iter().take_while(|c| c.is_ascii_digit()).count();
+            if rest[n..].starts_with(b",\"rules\"") {
+                out.extend(KEY);
+                out.push(b'0');
+                i += KEY.len() + n;
+                continue;
+            }
+        }
+        out.push(data[i]);
+        i += 1;
+    }
+    out
+}
+
+/// reconcile.json with its place in the classic stream counted in the text `no_ms` leaves.
+fn off_without_ms(state: &[u8], raw: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(state);
+    let cut = text.split_once("\"classic\":{").and_then(|(a, rest)| {
+        let (b, rest) = rest.split_once("\"off\":")?;
+        let n = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let off: usize = rest[..n].parse().ok()?;
+        let off = no_ms(raw.get(..off)?).len();
+        Some(format!("{a}\"classic\":{{{b}\"off\":{off}{}", &rest[n..]))
+    });
+    cut.map_or_else(|| state.to_vec(), String::into_bytes)
+}
+
+impl World {
+    pub fn new(tag: &str) -> World {
+        let dir = crate::common::fresh_dir(tag);
+        let w = World {
+            dir: std::fs::canonicalize(&dir).unwrap(),
+        };
+        copy(&repo().join("plugin"), &w.stage());
+        for mark in [".store-test-stage", ".test-consent-home"] {
+            std::fs::write(w.stage().join(mark), b"").unwrap();
+        }
+        w
+    }
+
+    pub fn stage(&self) -> PathBuf {
+        self.dir.join("stage")
+    }
+
+    pub fn at(&self, p: &str) -> String {
+        self.dir.join(p).to_str().unwrap().to_string()
+    }
+
+    fn call(&self, who: Who, s: &Step) -> Answer {
+        for (p, data) in &s.more {
+            let p = self.dir.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            let mut o = std::fs::OpenOptions::new();
+            let mut f = o.create(true).append(true).open(p).unwrap();
+            f.write_all(data).unwrap();
+        }
+        let who = if s.perl { Who::Perl } else { who };
+        let mut c = match who {
+            Who::Native => Command::new(env!("CARGO_BIN_EXE_store")),
+            Who::Perl => {
+                let mut c = Command::new("perl");
+                c.arg(self.stage().join("helper/main.pl"));
+                c
+            }
+        };
+        let mut child = c
+            .args(&s.args)
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("HOME", self.dir.join("home"))
+            .env("TZ", "Europe/Berlin")
+            .env("STORE_PLUGIN_ROOT", self.stage())
+            .env("STORE_TEST_MODE", "1")
+            .env("STORE_TEST_NOW", NOW)
+            .env(
+                "STORE_TEST_CLAUDE_PID",
+                format!("{}:{STARTED}", std::process::id()),
+            )
+            // with STORE_HELPER=perl a hand-over to Perl is refused, so it shows as a difference
+            .envs((who == Who::Native).then_some(("STORE_HELPER", "perl")))
+            .envs(s.env.iter().map(|(k, v)| (k, v)))
+            .current_dir(&self.dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        // a child that ends without reading it closes the pipe
+        let _ = child.stdin.take().unwrap().write_all(&s.stdin);
+        let o = child.wait_with_output().unwrap();
+        (o.status.code().unwrap_or(-1), o.stdout, o.stderr)
+    }
+
+    pub fn files(&self) -> Left {
+        let (mut files, mut ids) = (Vec::new(), Vec::new());
+        for d in ["home", "w", "x"] {
+            left(&self.dir, &self.dir.join(d), &mut files, &mut ids);
+        }
+        // the classic streams as they are, by path
+        let is = |p: &Path, end: &str| p.to_str().is_some_and(|p| p.ends_with(end));
+        let raw: Vec<(PathBuf, Vec<u8>)> = files
+            .iter()
+            .filter(|(p, _, _)| is(p, ".classic.jsonl"))
+            .filter_map(|(p, _, d)| Some((p.clone(), d.clone()?)))
+            .collect();
+        for (p, _, data) in &mut files {
+            if let Some(d) = data.as_mut().filter(|_| is(p, ".jsonl")) {
+                *d = no_ms(d);
+            }
+            let stream = p.parent().map(|d| d.with_extension("classic.jsonl"));
+            let stream = raw.iter().find(|(r, _)| Some(r) == stream.as_ref());
+            if let (Some(d), Some((_, raw)), true) =
+                (data.as_mut(), stream, is(p, "/reconcile.json"))
+            {
+                *d = off_without_ms(d, raw);
+            }
+            if let Some(d) = data
+                .as_mut()
+                .filter(|d| d.windows(6).any(|w| w == b"\"ino\":"))
+            {
+                for (id, name) in &ids {
+                    *d = replace(d, id.as_bytes(), name.as_bytes());
+                }
+            }
+        }
+        files
+    }
+
+    fn start(&self, c: &Case) {
+        for d in ["home", "w", "x"] {
+            let _ = std::fs::remove_dir_all(self.dir.join(d));
+        }
+        std::fs::create_dir_all(self.dir.join("home")).unwrap();
+        for (p, data) in &c.files {
+            let p = self.dir.join(p);
+            match data {
+                None => std::fs::create_dir_all(p).unwrap(),
+                Some(d) => {
+                    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                    std::fs::write(&p, d).unwrap();
+                    // one time for all: an evidence list names it
+                    let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_792_000_000);
+                    let f = std::fs::File::options().write(true).open(&p).unwrap();
+                    f.set_modified(t).unwrap();
+                }
+            }
+        }
+    }
+
+    /// The case on one side: each call's answer and the files after it.
+    pub fn run(&self, who: Who, c: &Case) -> Ran {
+        self.start(c);
+        let one = |s: &Step| (self.call(who, s), self.files());
+        c.steps.iter().map(one).collect()
+    }
+
+    /// Every case must be the same on both sides; what Perl does in each.
+    pub fn same(&self, all: &[Case]) -> Vec<Ran> {
+        let one = |c: &Case| (self.run(Who::Perl, c), self.run(Who::Native, c));
+        all_same(all, one)
+    }
+}
+
+/// Runs `one` for each case (Perl's side first) and fails with the cases that differ.
+pub fn all_same(all: &[Case], one: impl Fn(&Case) -> (Ran, Ran)) -> Vec<Ran> {
+    let (mut bad, mut out) = (Vec::new(), Vec::new());
+    for c in all {
+        let (p, n) = one(c);
+        bad.extend(first_difference(&n, &p).map(|d| format!("{}: {d}", c.name)));
+        out.push(p);
+    }
+    assert!(
+        bad.is_empty(),
+        "{} of {} cases differ\n{}",
+        bad.len(),
+        all.len(),
+        bad[..bad.len().min(8)].join("\n")
+    );
+    out
+}
+
+/// The first call that is not the same: its answer, else the files after it.
+pub fn first_difference(n: &Ran, p: &Ran) -> Option<String> {
+    let mut steps = n.iter().zip(p).enumerate();
+    steps.find_map(|(i, (n, p))| Some(format!("step {i}: {}", differs(n, p)?)))
+}
+
+/// Both texts around their first difference.
+fn around(n: &[u8], p: &[u8]) -> String {
+    let at = n.iter().zip(p).take_while(|(a, b)| a == b).count();
+    let cut = |s: &[u8]| {
+        let (from, to) = (at.saturating_sub(200), (at + 300).min(s.len()));
+        String::from_utf8_lossy(&s[from..to]).into_owned()
+    };
+    format!("\n    native ..{:?}\n    perl   ..{:?}", cut(n), cut(p))
+}
+
+fn differs(n: &(Answer, Left), p: &(Answer, Left)) -> Option<String> {
+    if n.0 != p.0 {
+        let show = |a: &Answer| format!("{} {} {}", a.0, a.1.escape_ascii(), a.2.escape_ascii());
+        let (a, b) = (show(&n.0), show(&p.0));
+        return Some(format!("\n    native {a}\n    perl   {b}"));
+    }
+    let only = |a: &Left, b: &Left| -> Vec<String> {
+        a.iter()
+            .filter(|(p, m, _)| !b.iter().any(|(q, n, _)| p == q && m == n))
+            .map(|(p, m, _)| format!("{} {m:o}", p.display()))
+            .collect()
+    };
+    let (a, b) = (only(&n.1, &p.1), only(&p.1, &n.1));
+    if !a.is_empty() || !b.is_empty() {
+        return Some(format!(
+            "files\n    native only {a:?}\n    perl only   {b:?}"
+        ));
+    }
+    let bad = n.1.iter().zip(&p.1).find(|(a, b)| a.2 != b.2)?;
+    let get = |f: &(PathBuf, u32, Option<Vec<u8>>)| f.2.clone().unwrap_or_default();
+    let text = around(&get(bad.0), &get(bad.1));
+    Some(format!("{}{text}", bad.0.0.display()))
+}
+
+/// The text of the file whose path ends so, among those left; empty when there is none.
+pub fn text(l: &Left, end: &str) -> String {
+    let f = l
+        .iter()
+        .find(|(p, _, _)| p.to_str().unwrap().ends_with(end));
+    let data = f.and_then(|(_, _, b)| b.as_deref()).unwrap_or(b"");
+    String::from_utf8_lossy(data).into_owned()
+}
