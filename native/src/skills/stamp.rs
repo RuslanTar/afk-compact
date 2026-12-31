@@ -11,21 +11,7 @@ use std::ffi::OsString;
 
 /// skills::util::append_line: text with its newline to the end of a file, whose folder must be there.
 pub fn append_line(path: &PStr, line: &PStr) -> Result<(), Died> {
-    if !sutil::is_dir(&sutil::dirname(path)) || sutil::is_dir(path) {
-        // lock::append would make the folder
-        let mut o = std::fs::OpenOptions::new();
-        o.append(true);
-        if let Err(e) = o.open(crate::plat::fs::path(&path.b)) {
-            return Err(Died::at("append", &path.b, &e));
-        }
-    }
-    crate::lock::append(&path.b, &line.b).map_err(|e| {
-        let open = [&b"open "[..], &path.b].concat();
-        match e.0.strip_prefix(&open[..]) {
-            Some(why) => Died([&b"append "[..], &path.b, why].concat()),
-            None => e,
-        }
-    })
+    crate::lock::append_line(&path.b, &line.b)
 }
 
 /// The row of one printed time.
@@ -52,4 +38,28 @@ pub fn run(argv: &[OsString]) -> i32 {
 /// `die skills::cli::usage('unexpected argument ' . $argv->[0])`.
 pub fn unexpected(a: &PStr) -> End {
     End::Usage(glue(&[&"unexpected argument ", a]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A stage moved away is not made again.
+    #[test]
+    fn a_line_makes_no_folder() {
+        let name = format!(
+            "store-gone-{}-{}",
+            std::process::id(),
+            crate::sha::rand_hex(6)
+        );
+        let dir = std::env::temp_dir().join(name);
+        let file = dir.join("stamps.log");
+        let path = PStr::bytes(file.to_str().unwrap().as_bytes());
+        let e = crate::lock::append_line(&path.b, b"x\n").unwrap_err();
+        assert!(
+            e.0.starts_with(&[b"append ", &path.b[..], b": "].concat()),
+            "{e}"
+        );
+        assert!(append_line(&path, &PStr::ascii("x\n")).is_err() && !dir.exists());
+    }
 }

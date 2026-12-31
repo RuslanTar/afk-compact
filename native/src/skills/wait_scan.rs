@@ -104,6 +104,15 @@ pub fn there(path: &PStr) -> Result<bool, End> {
     }
 }
 
+/// The file opened to be read, never waiting: a FIFO may have taken its place since [`there`].
+fn open(path: &PStr) -> std::io::Result<File> {
+    let mut o = File::options();
+    o.read(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut o, libc::O_NONBLOCK);
+    o.open(fs::path(&path.b))
+}
+
 /// What a line must hold.
 pub enum Want {
     /// The caller's pattern.
@@ -225,7 +234,7 @@ impl Growing {
         clock: &mut dyn Clock,
     ) -> Result<Option<Hit>, End> {
         let bad = |p: &PStr| refuse("unreadable", p);
-        let mut f = File::open(fs::path(&self.path.b)).map_err(|_| bad(&self.path))?;
+        let mut f = open(&self.path).map_err(|_| bad(&self.path))?;
         let size = match f.metadata() {
             Ok(m) if m.is_file() => m.len(),
             _ => return Err(refuse("not-regular", &self.path)),
@@ -309,4 +318,42 @@ fn id_of(f: &File) -> String {
 #[cfg(windows)]
 fn id_of(f: &File) -> String {
     fs::open_id(f).unwrap_or_default()
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    struct Still;
+    impl Clock for Still {
+        fn now(&mut self) -> f64 {
+            0.0
+        }
+        fn sleep(&mut self, _: f64) {}
+    }
+
+    /// A FIFO with no writer that took the file's place after the look at its name: refused at once.
+    #[test]
+    fn a_fifo_is_not_waited_for() {
+        let name = format!(
+            "store-fifo-{}-{}",
+            std::process::id(),
+            crate::sha::rand_hex(6)
+        );
+        let p = std::env::temp_dir().join(name);
+        let made = std::process::Command::new("mkfifo").arg(&p).status();
+        assert!(made.unwrap().success());
+        let path = PStr::bytes(p.to_str().unwrap().as_bytes());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut g = Growing::new(path, Want::Exit(Vec::new()));
+            let r = g.scan(1, &mut Vec::new(), &mut Vec::new(), &mut Still);
+            let _ = tx.send(
+                matches!(r, Err(End::Refused { why, .. }) if why.b.starts_with(b"not-regular ")),
+            );
+        });
+        let said = rx.recv_timeout(std::time::Duration::from_secs(60));
+        std::fs::remove_file(&p).unwrap();
+        assert_eq!(said, Ok(true), "the open waits, or gives another answer");
+    }
 }

@@ -1,7 +1,7 @@
 //! measure_handoff: `measure <handoff>` (plugin/helper/lib/skills/measure_handoff.pm): what a handoff says
 //! against what is there now. It only reads, and runs no command taken from the handoff.
 //!
-//! [`command`] is the call, [`facts`] the lines over [`Approved`], what the approvals' readers say;
+//! [`command`] is the call, [`facts`] the lines, what the approvals' readers say among them;
 //! `__test handoff_facts` compares the second with Perl alone.
 
 use super::approvals::carry::own_relation;
@@ -50,20 +50,8 @@ pub fn command(opt: &Parsed) -> Result<i32, Stop> {
     util::trace("measure");
     let id = c.resolve_sid(opt.value("sid").map(PStr::bytes).as_ref());
     let sid = id.sid.clone();
-    let own = own_relation(&c, &d, Some(&sid)).is_ok();
-    let (lines, row) = handoff_lines(&mut c, &d, Some(&sid));
-    let approved = Approved {
-        own,
-        lines: lines
-            .into_iter()
-            .chain(protected_line(&c.rc))
-            .map(|l| l.0)
-            .collect(),
-    };
-    let l = facts(&mut c, &d, &sid, &abs_or(&sutil::cwd()), approved).map_err(stop)?;
-    if let Some(row) = row {
-        c.log("approvals_carry", row.into_iter().collect());
-    }
+    let cwd = abs_or(&sutil::cwd());
+    let l = facts(&mut c, &d, &sid, &cwd, Approvals::Read).map_err(stop)?;
     let l = join("\n", &l);
     if id.source != "token" {
         measure::shown(&c.rc, &l);
@@ -77,13 +65,14 @@ fn head() -> PStr {
     PStr::ascii(&format!("Measured facts ({now})"))
 }
 
-/// What the approvals' readers say of a handoff.
-#[derive(Clone, Debug, Default)]
-pub struct Approved {
-    /// own_relation: it is this session's own.
-    pub own: bool,
-    /// handoff_lines and protected_line.
-    pub lines: Vec<PStr>,
+/// Where [`facts`] takes what the approvals' readers say of a handoff.
+#[derive(Clone, Copy, Debug)]
+pub enum Approvals {
+    /// From them, each at its own place among the lines: git's measurements take time, and another session
+    /// may claim the handoff's session meanwhile.
+    Read,
+    /// Not asked, for the tests: only whether the handoff is this session's own.
+    Own(bool),
 }
 
 /// The lines about a handoff, the approvals' among them, for the session `sid` of the context.
@@ -92,7 +81,7 @@ pub fn facts(
     d: &Doc,
     sid: &PStr,
     cwd: &PStr,
-    approved: Approved,
+    approvals: Approvals,
 ) -> Result<Vec<PStr>, End> {
     let mut out = vec![head(), glue(&[&"cwd: ", cwd])];
     let (w, work) = workfacts::facts(cwd);
@@ -135,7 +124,10 @@ pub fn facts(
         };
         out.push(glue(&[&"handoff worktree: ", wt, &there]));
     }
-    out.extend(gsd_line(d, &w, approved.own));
+    out.extend(gsd_line(d, &w, || match approvals {
+        Approvals::Read => own_relation(c, d, Some(sid)).is_ok(),
+        Approvals::Own(own) => own,
+    }));
     let driver =
         r"^[ \t]*(?:>[ \t]*)*(?:[-*+][ \t]+)?`?(?:Active driver|Paused driver|Was driving): ";
     if S(d.parsed.body.clone()).m(driver, "m") {
@@ -161,7 +153,15 @@ pub fn facts(
             }
         }
     }
-    out.extend(approved.lines);
+    if let Approvals::Read = approvals {
+        let (lines, row) = handoff_lines(c, d, Some(sid));
+        let lines = lines.into_iter().chain(protected_line(&c.rc));
+        out.extend(lines.map(|l| l.0));
+        // before the last scan, which can fail
+        if let Some(row) = row {
+            c.log("approvals_carry", row.into_iter().collect());
+        }
+    }
     out.extend(needs_ask(c, d)?);
     Ok(out)
 }
@@ -318,7 +318,7 @@ fn chain_docs(c: &Sctx, d: &Doc) -> Vec<(Doc, bool)> {
 
 /// The GSD state file the handoff names, read now. One that is not this session's own handoff is read only
 /// inside this work tree; one of another checkout is marked to be reported.
-fn gsd_line(d: &Doc, w: &Where, own: bool) -> Option<PStr> {
+fn gsd_line(d: &Doc, w: &Where, own: impl FnOnce() -> bool) -> Option<PStr> {
     let p = d.parsed.get("gsd").filter(|p| !p.b.is_empty())?;
     let mut p = PStr {
         b: util::posix_form(&p.b),
@@ -331,7 +331,7 @@ fn gsd_line(d: &Doc, w: &Where, own: bool) -> Option<PStr> {
     }
     let none = PStr::ascii("");
     let here = w.worktree.as_ref().unwrap_or(&none);
-    if let Some(why) = path_bad(&p, (!own).then_some(here)) {
+    if let Some(why) = path_bad(&p, (!own()).then_some(here)) {
         let l = format!("GSD (handoff): not read ({why})");
         return Some(PStr::ascii(&l));
     }
@@ -448,10 +448,7 @@ fn answer(_: &Ctx, line: &Tv) -> Result<Tv, String> {
     let mut c = Sctx::new("measure", &[]).map_err(said)?;
     let id = c.resolve_sid(Some(&word("sid")?));
     let d = abs_path(&word("handoff")?).and_then(|p| store::read_doc(&p));
-    let approved = Approved {
-        own: word("own")?.b == b"1",
-        lines: Vec::new(),
-    };
+    let approved = Approvals::Own(word("own")?.b == b"1");
     let cwd = abs_or(&word("cwd")?);
     let l = facts(&mut c, &d.ok_or("no handoff")?, &id.sid, &cwd, approved);
     Ok(Tv::text(&join("\n", &l.map_err(said)?).b))

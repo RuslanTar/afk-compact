@@ -289,9 +289,10 @@ pub fn list_dir(dir: &PStr) -> Vec<PStr> {
     l
 }
 
-/// skills::util::mkdir_p: the folder and its missing parents, each with mode 0700.
+/// skills::util::mkdir_p: the folder and its missing parents, each set to mode 0700 (util::mkdir_p leaves what the
+/// umask and a set-group-ID folder make of it).
 pub fn mkdir_p(dir: &PStr) -> Result<(), Died> {
-    fs::mkdir_p(&dir.b)
+    fs::mkdir_p_then(&dir.b, |p| util::set_mode(p, 0o700))
 }
 
 /// skills::util::write_excl: false when the file is there already.
