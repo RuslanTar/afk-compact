@@ -49,16 +49,28 @@ pub fn place(tmp: &PStr, path: &PStr, content: &PStr, claimed: bool) -> Result<b
         Err(e) if e.kind() == ErrorKind::AlreadyExists => return taken(),
         Err(e) => return Err(Died::at("create", &path.b, &e)),
     };
-    let mine = fs::dev_ino(&path.b);
+    // of the open file, not of what the path names by now
+    let mine = f.metadata().ok().and_then(|m| id_of(path, &m));
     let r = fill(f, path, content);
     if r.is_err() {
-        // the partial file of this call, and nothing else
-        let own = !sutil::is_link(path) && sutil::is_file(path);
-        if own && mine.is_some() && fs::dev_ino(&path.b) == mine {
-            let _ = std::fs::remove_file(&to);
-        }
+        remove_own(path, mine);
     }
     r.map(|()| true)
+}
+
+/// Which file it is. On Windows the path is asked, whose metadata do not name the file.
+fn id_of(path: &PStr, m: &std::fs::Metadata) -> Option<String> {
+    fs::size_and_id(&path.b, m).map(|(_, id)| id)
+}
+
+/// Removes the partial file of this call, and nothing else.
+fn remove_own(path: &PStr, mine: Option<String>) {
+    let p = fs::path(&path.b);
+    let now = std::fs::symlink_metadata(&p).ok().filter(|m| m.is_file());
+    let now = now.and_then(|m| id_of(path, &m));
+    if mine.is_some() && now == mine {
+        let _ = std::fs::remove_file(&p);
+    }
 }
 
 fn fill(mut f: std::fs::File, path: &PStr, content: &PStr) -> Result<(), Died> {
@@ -154,4 +166,34 @@ pub fn job_lines(t: &S, jobs: &HashMap<S, Val>) -> S {
         below(t, line)
     };
     below(&t, fmt("job: {} · recorded", &[&id]))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_that_took_the_place_stays() {
+        let d = crate::testkit::fresh_dir("place-own").unwrap();
+        let f = d.join("h.md");
+        let path = PStr::bytes(&fs::os_text(f.as_os_str()));
+        let made = std::fs::File::create(&f).unwrap();
+        let mine = made.metadata().ok().and_then(|m| id_of(&path, &m));
+        std::fs::write(d.join("other"), "another writer's").unwrap();
+        std::fs::rename(d.join("other"), &f).unwrap();
+        remove_own(&path, mine.clone());
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "another writer's");
+        // a link to this call's own file is not that file
+        std::fs::remove_file(&f).unwrap();
+        std::fs::write(d.join("own"), "x").unwrap();
+        let own = std::fs::metadata(d.join("own")).unwrap();
+        std::os::unix::fs::symlink(d.join("own"), &f).unwrap();
+        remove_own(&path, id_of(&path, &own));
+        assert!(f.symlink_metadata().is_ok());
+        std::fs::remove_file(&f).unwrap();
+        std::fs::rename(d.join("own"), &f).unwrap();
+        remove_own(&path, id_of(&path, &own));
+        assert!(!f.exists(), "its own partial file goes");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

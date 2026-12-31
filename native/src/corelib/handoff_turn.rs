@@ -154,11 +154,14 @@ pub fn bind_stage(sid_dir: &[u8], ht: &[u8], stage: &[u8]) -> Result<(Vec<u8>, b
 }
 
 /// handoff_turn::mark_published: true and the path when this call claimed the turn, else false and
-/// the path it was published as.
+/// the path it was published as. The claim is made at its own place at once, as in Perl: one whose writing
+/// failed stays, empty, and a second try is refused.
 pub fn mark_published(sid_dir: &[u8], ht: &[u8], path: &[u8]) -> Result<(bool, Vec<u8>), Died> {
     checked(ht)?;
     let f = file(sid_dir, ht, "published");
-    if put(&f, path)? {
+    fs::mkdir_p(&fs::dirname(&f))?;
+    let line = PStr::bytes(&util::join(&[path, b"\n"]));
+    if crate::skills::sutil::write_excl(&PStr::bytes(&f), &line, 0o600)? {
         return Ok((true, path.to_vec()));
     }
     Ok((false, read_line(&f).unwrap_or_else(|| path.to_vec())))

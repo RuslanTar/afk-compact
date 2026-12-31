@@ -45,7 +45,11 @@ pub fn open_stage(sub: &'static str, dir: Option<&PStr>) -> Result<Stage, End> {
         return Err(none());
     }
     let mut flags: Vec<(&'static str, PStr)> = Vec::new();
-    if let Some(Val::Map(kv) | Val::Obj(kv)) = s.get("settings") {
+    let given = s.get("settings").filter(|v| util::truthy(Some(v)));
+    if let Some(v) = given {
+        crate::corelib::gsd::object(v).map_err(|e| End::Die(util::text(e.as_bytes())))?;
+    }
+    if let Some(Val::Map(kv) | Val::Obj(kv)) = given {
         for (k, v) in kv {
             let key = std::str::from_utf8(&k.b).ok().and_then(settings::key);
             if let (Some(key), Some(v)) = (key, util::plain(v)) {
