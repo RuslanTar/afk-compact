@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 3650
+#   S1 lines with =~, !~ or qr: 3651
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 3650
+# Rows: 3651
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/auto.pl:14	-	3	qr ; qr ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	qr/message|esc|clear|exit/ ; qr/continue|resume|digest|handoff/ ; qr/2-nonok|thrash|cap/		my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 plugin/helper/cmd/auto.pl:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/continue|handoff|person|other/		my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -3652,29 +3652,30 @@ plugin/helper/lib/watch/status.pm:232	superseded_lines	1	match	-	-	-	-	-	-	-	lin
 plugin/helper/lib/watch/status.pm:247	last_row_ts	1	match	-	-	-	-	-	-	-	linear	-	/\.classic\.jsonl\z/		next unless $f =~ /\.classic\.jsonl\z/;
 plugin/helper/lib/watch/status.pm:257	last_row_ts	1	match	-	-	-	-	-	-	-	linear	-	/"ts"/		while (my $l = <$fh>) { $last = $l if $l =~ /"ts"/ }
 plugin/helper/lib/watch/status.pm:259	last_row_ts	1	match	-	-	-	-	-	-	-	linear	-	/"ts":"([0-9T:.+\-]{10,40})"/		return undef unless defined $last && $last =~ /"ts":"([0-9T:.+\-]{10,40})"/;
-plugin/helper/lib/watch/supersede.pm:42	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		my $SID_RE = qr/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/;
-plugin/helper/lib/watch/supersede.pm:43	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[0-9]+\.[0-9]+\.[0-9]+/		my $V_RE = qr/\A[0-9]+\.[0-9]+\.[0-9]+/;
-plugin/helper/lib/watch/supersede.pm:54	older	1	dyn =~	-	?	?	?	?	?	-	dynamic	$V_RE	$V_RE		my $run_ok = defined $running && !ref $running && $running =~ $V_RE;
-plugin/helper/lib/watch/supersede.pm:56	older	1	dyn =~	-	?	?	?	?	?	-	dynamic	$V_RE	$V_RE		return 1 unless defined $v && !ref $v && $v =~ $V_RE;
-plugin/helper/lib/watch/supersede.pm:62	_vcmp	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)\.([0-9]+)\.([0-9]+)/		my @x = $_[0] =~ /\A([0-9]+)\.([0-9]+)\.([0-9]+)/;
-plugin/helper/lib/watch/supersede.pm:63	_vcmp	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)\.([0-9]+)\.([0-9]+)/		my @y = $_[1] =~ /\A([0-9]+)\.([0-9]+)\.([0-9]+)/;
-plugin/helper/lib/watch/supersede.pm:75	_mark	1	match	-	-	\s,\S	-	-	-	-	linear	-	/\A([0-9]+)(?:\s+(\S+))?/		my ($n, $v) = $was =~ /\A([0-9]+)(?:\s+(\S+))?/ or next;
-plugin/helper/lib/watch/supersede.pm:95	run	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z.+-]{1,32}\z/		$run = 'unknown' unless defined $run && !ref $run && $run =~ /\A[0-9A-Za-z.+-]{1,32}\z/;
-plugin/helper/lib/watch/supersede.pm:96	run	1	dyn =~	-	?	?	?	?	?	-	dynamic	$V_RE	$V_RE		my $known = $run =~ $V_RE ? 1 : 0;
-plugin/helper/lib/watch/supersede.pm:98	run	1	match	-	-	-	-	-	-	-	linear	-	/\A(.+)\.alerts\.jsonl\z/		next unless $f =~ /\A(.+)\.alerts\.jsonl\z/;
-plugin/helper/lib/watch/supersede.pm:100	run	1	dyn =~	-	?	?	?	?	?	-	dynamic	$SID_RE	$SID_RE		next unless $sid =~ $SID_RE;
-plugin/helper/lib/watch/supersede.pm:109	run	1	dyn =~	-	?	?	?	?	?	-	dynamic	$V_RE)	$V_RE)		my $mvs = (defined $mv && $mv =~ $V_RE) ? $mv : '0.1.3';
-plugin/helper/lib/watch/supersede.pm:164	superseded	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{8}\z/		return 0 unless defined $nonce && !ref $nonce && $nonce =~ /\A[0-9a-f]{8}\z/;
-plugin/helper/lib/watch/supersede.pm:194	_a09	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{8}\z/		return 0 unless defined $nonce && !ref $nonce && $nonce =~ /\A[0-9a-f]{8}\z/;
-plugin/helper/lib/watch/supersede.pm:199	_a09	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:saved|exists|late)\z/		my @ok = grep { ($_->{ev} // '') eq 'copy' && ($_->{result} // '') =~ /\A(?:saved|exists|late)\z/
-plugin/helper/lib/watch/supersede.pm:210	_a09	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.(?:/|\z)}		return 0 unless defined $rel && !ref $rel && $rel !~ m{(?:\A|/)\.\.(?:/|\z)} && defined $sc->{root};
-plugin/helper/lib/watch/supersede.pm:211	_a09	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $body = watch::io::slurp($rel =~ m{\A/} ? $rel : "$sc->{root}/$rel", 1 << 20);
-plugin/helper/lib/watch/supersede.pm:230	_a27	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $line && !ref $line && $line =~ /\A[0-9]+\z/;
-plugin/helper/lib/watch/supersede.pm:287	_bounds	1	qr	-	-	\s	-	-	-	-	linear	-	qr/"ev"\s*:\s*"sweep"/		my $rows = watch::io::read_jsonl(watch::ctx::classic_log($sc), undef, qr/"ev"\s*:\s*"sweep"/);
-plugin/helper/lib/watch/supersede.pm:293	_bounds	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		push @main, $b if ($row->{actor} // '') eq 'main' && defined $b->{line} && !ref $b->{line} && $b->{line} =~ /\A[0-9]+\z/;
-plugin/helper/lib/watch/supersede.pm:330	_a11_unchecked	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9A-Za-z_-]{1,64})\.output\z/		next unless $f =~ /\A([0-9A-Za-z_-]{1,64})\.output\z/;
-plugin/helper/lib/watch/supersede.pm:334	_a11_unchecked	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\Ab[0-9a-z]{8}\z/ ; /\Aa[0-9a-f]{16}\z/ ; /\Aw[0-9a-z]{8}\z/		my $type = $id =~ /\Ab[0-9a-z]{8}\z/ ? 'shell' : $id =~ /\Aa[0-9a-f]{16}\z/ ? 'subagent' : $id =~ /\Aw[0-9a-z]{8}\z/ ? 'workflow' : 'other';
-plugin/helper/lib/watch/supersede.pm:356	_state	1	match	-	-	-	-	-	-	-	linear	-	/\.off\z/		next unless $f =~ /\.off\z/ && !-l "$d/$f";
+plugin/helper/lib/watch/supersede.pm:48	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		my $SID_RE = qr/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/;
+plugin/helper/lib/watch/supersede.pm:49	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[0-9]+\.[0-9]+\.[0-9]+/		my $V_RE = qr/\A[0-9]+\.[0-9]+\.[0-9]+/;
+plugin/helper/lib/watch/supersede.pm:60	older	1	dyn =~	-	?	?	?	?	?	-	dynamic	$V_RE	$V_RE		my $run_ok = defined $running && !ref $running && $running =~ $V_RE;
+plugin/helper/lib/watch/supersede.pm:62	older	1	dyn =~	-	?	?	?	?	?	-	dynamic	$V_RE	$V_RE		return 1 unless defined $v && !ref $v && $v =~ $V_RE;
+plugin/helper/lib/watch/supersede.pm:68	_vcmp	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)\.([0-9]+)\.([0-9]+)/		my @x = $_[0] =~ /\A([0-9]+)\.([0-9]+)\.([0-9]+)/;
+plugin/helper/lib/watch/supersede.pm:69	_vcmp	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)\.([0-9]+)\.([0-9]+)/		my @y = $_[1] =~ /\A([0-9]+)\.([0-9]+)\.([0-9]+)/;
+plugin/helper/lib/watch/supersede.pm:80	_kept	1	dyn =~	-	?	?	?	?	?	-	dynamic	$V_RE	$V_RE		return 0 unless defined $mv && $mv =~ $V_RE && _vcmp($mv, $RECHECK) >= 0;
+plugin/helper/lib/watch/supersede.pm:94	_mark	1	match	-	-	\s,\S	-	-	-	-	linear	-	/\A([0-9]+)(?:\s+(\S+))?/		my ($n, $v) = $was =~ /\A([0-9]+)(?:\s+(\S+))?/ or next;
+plugin/helper/lib/watch/supersede.pm:114	run	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z.+-]{1,32}\z/		$run = 'unknown' unless defined $run && !ref $run && $run =~ /\A[0-9A-Za-z.+-]{1,32}\z/;
+plugin/helper/lib/watch/supersede.pm:115	run	1	dyn =~	-	?	?	?	?	?	-	dynamic	$V_RE	$V_RE		my $known = $run =~ $V_RE ? 1 : 0;
+plugin/helper/lib/watch/supersede.pm:117	run	1	match	-	-	-	-	-	-	-	linear	-	/\A(.+)\.alerts\.jsonl\z/		next unless $f =~ /\A(.+)\.alerts\.jsonl\z/;
+plugin/helper/lib/watch/supersede.pm:119	run	1	dyn =~	-	?	?	?	?	?	-	dynamic	$SID_RE	$SID_RE		next unless $sid =~ $SID_RE;
+plugin/helper/lib/watch/supersede.pm:128	run	1	dyn =~	-	?	?	?	?	?	-	dynamic	$V_RE)	$V_RE)		my $mvs = (defined $mv && $mv =~ $V_RE) ? $mv : '0.1.3';
+plugin/helper/lib/watch/supersede.pm:183	superseded	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{8}\z/		return 0 unless defined $nonce && !ref $nonce && $nonce =~ /\A[0-9a-f]{8}\z/;
+plugin/helper/lib/watch/supersede.pm:213	_a09	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{8}\z/		return 0 unless defined $nonce && !ref $nonce && $nonce =~ /\A[0-9a-f]{8}\z/;
+plugin/helper/lib/watch/supersede.pm:218	_a09	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:saved|exists|late)\z/		my @ok = grep { ($_->{ev} // '') eq 'copy' && ($_->{result} // '') =~ /\A(?:saved|exists|late)\z/
+plugin/helper/lib/watch/supersede.pm:229	_a09	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.(?:/|\z)}		return 0 unless defined $rel && !ref $rel && $rel !~ m{(?:\A|/)\.\.(?:/|\z)} && defined $sc->{root};
+plugin/helper/lib/watch/supersede.pm:230	_a09	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $body = watch::io::slurp($rel =~ m{\A/} ? $rel : "$sc->{root}/$rel", 1 << 20);
+plugin/helper/lib/watch/supersede.pm:249	_a27	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		return 0 unless defined $line && !ref $line && $line =~ /\A[0-9]+\z/;
+plugin/helper/lib/watch/supersede.pm:306	_bounds	1	qr	-	-	\s	-	-	-	-	linear	-	qr/"ev"\s*:\s*"sweep"/		my $rows = watch::io::read_jsonl(watch::ctx::classic_log($sc), undef, qr/"ev"\s*:\s*"sweep"/);
+plugin/helper/lib/watch/supersede.pm:312	_bounds	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		push @main, $b if ($row->{actor} // '') eq 'main' && defined $b->{line} && !ref $b->{line} && $b->{line} =~ /\A[0-9]+\z/;
+plugin/helper/lib/watch/supersede.pm:349	_a11_unchecked	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9A-Za-z_-]{1,64})\.output\z/		next unless $f =~ /\A([0-9A-Za-z_-]{1,64})\.output\z/;
+plugin/helper/lib/watch/supersede.pm:353	_a11_unchecked	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\Ab[0-9a-z]{8}\z/ ; /\Aa[0-9a-f]{16}\z/ ; /\Aw[0-9a-z]{8}\z/		my $type = $id =~ /\Ab[0-9a-z]{8}\z/ ? 'shell' : $id =~ /\Aa[0-9a-f]{16}\z/ ? 'subagent' : $id =~ /\Aw[0-9a-z]{8}\z/ ? 'workflow' : 'other';
+plugin/helper/lib/watch/supersede.pm:375	_state	1	match	-	-	-	-	-	-	-	linear	-	/\.off\z/		next unless $f =~ /\.off\z/ && !-l "$d/$f";
 plugin/helper/lib/watch/sweep.pm:30	_basename	1	subst	-	-	-	-	-	-	-	linear	-	s{.*/}}		sub _basename { (my $b = $_[0]) =~ s{.*/}{}; return $b }
 plugin/helper/lib/watch/sweep.pm:52	subagent_files	1	subst	-	-	-	-	-	-	-	linear	-	s/\.jsonl\z//		(my $dir = $main) =~ s/\.jsonl\z//;
 plugin/helper/lib/watch/sweep.pm:63	want_subagents	1	match	-	-	-	-	-	-	-	linear	-	/\.json\z/		next unless $f =~ /\.json\z/;

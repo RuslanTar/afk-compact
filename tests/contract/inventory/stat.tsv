@@ -773,14 +773,14 @@ plugin/helper/lib/watch/status.pm:200	S1	week_counts	code	stat	yes	-	-		my $mt =
 plugin/helper/lib/watch/status.pm:224	S1	superseded_lines	code	stat	yes	-	-		my $mt = (stat $p)[9];
 plugin/helper/lib/watch/status.pm:248	S1	last_row_ts	code	stat	yes	-	-		my $mt = (stat "$ctx->{watch}/$f")[9];
 plugin/helper/lib/watch/status.pm:254	S1	last_row_ts	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
-plugin/helper/lib/watch/supersede.pm:73	S1	_mark	code	-l,-f	no,yes	expr,expr	W-FS-4		next if -l $p || !-f $p;
-plugin/helper/lib/watch/supersede.pm:90	S1	run	code	-d,-l	yes,no	expr,expr	W-FS-4		return 0 unless defined $w && !ref $w && -d $w && !-l $w;
-plugin/helper/lib/watch/supersede.pm:102	S1	run	code	-l	no	expr	W-FS-4		next if -l $p;
-plugin/helper/lib/watch/supersede.pm:103	S1	run	code	stat	yes	-	-		my @st = stat $p or next;
-plugin/helper/lib/watch/supersede.pm:105	S1	run	code	-l	no	expr	W-FS-4		next if -l $mark;
-plugin/helper/lib/watch/supersede.pm:256	S1	_ht_submit_at	code	-l	no	expr	W-FS-4		return 0 if -l $p;
-plugin/helper/lib/watch/supersede.pm:344	S1	_a11_unchecked	code	-e	yes	expr	-		my $out = (defined $kept && !ref $kept && -e $kept) ? $kept : (watch::rules::task_output($sc, $t, $runs) // return 1);
-plugin/helper/lib/watch/supersede.pm:356	S1	_state	code	-l	no	expr	W-FS-4		next unless $f =~ /\.off\z/ && !-l "$d/$f";
+plugin/helper/lib/watch/supersede.pm:92	S1	_mark	code	-l,-f	no,yes	expr,expr	W-FS-4		next if -l $p || !-f $p;
+plugin/helper/lib/watch/supersede.pm:109	S1	run	code	-d,-l	yes,no	expr,expr	W-FS-4		return 0 unless defined $w && !ref $w && -d $w && !-l $w;
+plugin/helper/lib/watch/supersede.pm:121	S1	run	code	-l	no	expr	W-FS-4		next if -l $p;
+plugin/helper/lib/watch/supersede.pm:122	S1	run	code	stat	yes	-	-		my @st = stat $p or next;
+plugin/helper/lib/watch/supersede.pm:124	S1	run	code	-l	no	expr	W-FS-4		next if -l $mark;
+plugin/helper/lib/watch/supersede.pm:275	S1	_ht_submit_at	code	-l	no	expr	W-FS-4		return 0 if -l $p;
+plugin/helper/lib/watch/supersede.pm:363	S1	_a11_unchecked	code	-e	yes	expr	-		my $out = (defined $kept && !ref $kept && -e $kept) ? $kept : (watch::rules::task_output($sc, $t, $runs) // return 1);
+plugin/helper/lib/watch/supersede.pm:375	S1	_state	code	-l	no	expr	W-FS-4		next unless $f =~ /\.off\z/ && !-l "$d/$f";
 plugin/helper/lib/watch/sweep.pm:54	S1	subagent_files	code	-d	yes	expr	-		return () unless -d $dir;
 plugin/helper/lib/watch/sweep.pm:80	S1	scan_file	code	stat	yes	-	-		my @st = stat $path;
 plugin/helper/lib/watch/sweep.pm:81	S1	scan_file	code	-r	yes	_ (from stat)	-		unless (@st && -r _) { $res{unreadable} = 1; return \%res }

@@ -5,9 +5,11 @@ package watch::supersede;
 #
 # Store-wide, at a main Stop in the time left after delivery (watch.pm on_stop): every
 # session's alerts log is checked once, and again whenever it changed since (a process of an
-# older version still running writes more). `<watch>/<sid>/superseded` keeps the log size checked
+# older version still running writes more) or a newer version could close more of it (_kept: a
+# rule or the re-check itself changed since; not at every update, 0.1.28).
+# `<watch>/<sid>/superseded` keeps the log size checked
 # last and the highest version that checked it (0.1.3's `superseded-0.1.3` reads the same way);
-# a version below the mark's never overwrites it. A row is checked only under the rules changed
+# a version below the mark's never overwrites it, and a log left unread keeps its mark. A row is checked only under the rules changed
 # after the version that wrote it, up to the running one (%CHANGED; a version that wrote the
 # rows itself closes none of them: older below). A row is closed by appending `alert_closed
 # {alert_id, rule, reason: "superseded: rule changed in <the rule's version>"}` to the same log;
@@ -37,6 +39,10 @@ use watch::shape;
 # The version each re-checked rule last changed in.
 our %CHANGED = ('A-01' => '0.1.3', 'A-05' => '0.1.3', 'A-11' => '0.1.3', 'A-15' => '0.1.3',
                 'A-09' => '0.1.4', 'A-27' => '0.1.4');
+# The version the re-check itself last changed in: superseded() below or what it reads a row by
+# (0.1.26: a saved copy that is a pointer). Change both this and %CHANGED only with such a change: every
+# alerts log marked by an older version is then read once more.
+our $RECHECK = '0.1.26';
 our $MARK = 'superseded';
 our $MARK_013 = 'superseded-0.1.3';
 my $SID_RE = qr/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/;
@@ -63,6 +69,19 @@ sub _vcmp {
     my @y = $_[1] =~ /\A([0-9]+)\.([0-9]+)\.([0-9]+)/;
     for my $i (0 .. 2) { return $x[$i] <=> $y[$i] if $x[$i] != $y[$i] }
     return 0;
+}
+
+# _kept(mark's version, running version or undef when unknown) -> 1 when a check of an unchanged log
+# by the running version would find what the mark's version found: the same re-check, and no rule
+# changed after the mark's version and up to the running one (older() above; an unknown running
+# version has every change). A mark that names no version is never kept.
+sub _kept {
+    my ($mv, $run) = @_;
+    return 0 unless defined $mv && $mv =~ $V_RE && _vcmp($mv, $RECHECK) >= 0;
+    for my $rv (values %CHANGED) {
+        return 0 if _vcmp($rv, $mv) > 0 && (!defined $run || _vcmp($rv, $run) <= 0);
+    }
+    return 1;
 }
 
 # _mark(sid dir) -> (size, version) the log was checked at last, or ().
@@ -103,12 +122,12 @@ sub run {
         my @st = stat $p or next;
         my $mark = "$w/$sid/$MARK";
         next if -l $mark;
-        # unchanged since a check by this version or a later one: the mark holds the log's size and
-        # the highest version that checked it
+        # unchanged since a check by this version, a later one, or an older one that found the same
+        # (_kept): the mark holds the log's size and the highest version that checked it
         my ($msize, $mv) = _mark("$w/$sid");
         my $mvs = (defined $mv && $mv =~ $V_RE) ? $mv : '0.1.3';
         my $higher = ($known && defined $mv && _vcmp($mvs, $run) > 0) ? 1 : 0;
-        next if defined $msize && $msize == $st[7] && ($known ? _vcmp($mvs, $run) >= 0 : (defined $mv && $mv eq $run));
+        next if defined $msize && $msize == $st[7] && (_kept($mv, $known ? $run : undef) || ($known ? _vcmp($mvs, $run) >= 0 : (defined $mv && $mv eq $run)));
         watch::rules::tick($ctx);
         my ($closed, $bytes) = session($ctx, $sid, $p);
         $n += $closed;
