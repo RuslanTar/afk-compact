@@ -3,10 +3,8 @@
 
 use super::rc::RunCtx;
 use super::{frontmatter, util};
-use crate::jsonc::PStr;
+use crate::jsonc::{PStr, Val};
 use crate::plat::fs;
-use crate::rx::{Flags, Hay, Rx};
-use crate::timefmt;
 
 /// A saved copy: its file, and its frontmatter's `date` in epoch seconds (0 when it has none that
 /// reads as a time).
@@ -16,10 +14,17 @@ pub struct SavedCopy {
     pub epoch: f64,
     /// copies::is_pointer: a saved file that holds no summary text.
     pub pointer: bool,
+    /// Its frontmatter as frontmatter::read gives it (`nonce`, `transcript_path`, `verdict`, ...).
+    pub front: Val,
 }
 
 /// `$NO_TEXT`: a pointer's `summary_text`.
-const NO_TEXT: &str = "not saved";
+pub const NO_TEXT: &str = "not saved";
+
+/// copies::is_pointer: a saved file that holds no summary text.
+pub fn is_pointer(front: &Val) -> bool {
+    util::plain_at(front, "summary_text").is_some_and(|t| util::is(&t, NO_TEXT))
+}
 
 /// How many bytes at the start of `b` are `ok`.
 fn run(b: &[u8], ok: fn(&u8) -> bool) -> usize {
@@ -32,14 +37,19 @@ fn is_copy_name(name: &[u8], sid8: &[u8]) -> bool {
     copy_name(name.strip_suffix(b"\n").unwrap_or(name), sid8).is_some()
 }
 
-fn copy_name(name: &[u8], sid8: &[u8]) -> Option<()> {
+/// What follows `<stamp>_` in a file name.
+pub(super) fn after_stamp(name: &[u8]) -> Option<&[u8]> {
     const STAMP: &[u8] = b"0000-00-00_00-00-00_";
     let (stamp, rest) = name.split_at_checked(STAMP.len())?;
     let same = stamp.iter().zip(STAMP).all(|(c, s)| match s {
         b'0' => c.is_ascii_digit(),
         _ => c == s,
     });
-    let mut rest = rest.strip_prefix(sid8).filter(|_| same)?;
+    same.then_some(rest)
+}
+
+fn copy_name(name: &[u8], sid8: &[u8]) -> Option<()> {
+    let mut rest = after_stamp(name)?.strip_prefix(sid8)?;
     if let Some(agent) = rest.strip_prefix(b"-a") {
         let n = run(agent, u8::is_ascii_alphanumeric);
         rest = agent.get(n..).filter(|_| n > 0)?;
@@ -51,47 +61,87 @@ fn copy_name(name: &[u8], sid8: &[u8]) -> Option<()> {
     (digits > 0 && slug > 0 && &rest[slug..] == b".md").then_some(())
 }
 
-/// util::parse_iso of a copy's date. In a text of characters its `\d` takes every Unicode digit, and
-/// the number Perl makes of such digits ends at the first one outside ASCII (none: 0).
-fn epoch_of(date: &PStr) -> Option<f64> {
-    if !date.utf8 || date.b.is_ascii() {
-        return timefmt::parse_iso(std::str::from_utf8(&date.b).ok()?);
-    }
-    const ISO: &str =
-        r"^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(?:\.(\d+))?(?:(Z)|([+-])(\d\d):?(\d\d))?$";
-    let re = Rx::new(&PStr::ascii(ISO), Flags::default()).ok()?;
-    let groups = re.captures_at(&Hay::new(date), 0).ok()??;
-    let text = |i: usize| groups.get(i).copied().flatten().map(|(s, e)| &date.b[s..e]);
-    let digits = |i: usize| {
-        let t = text(i).unwrap_or_default();
-        String::from_utf8_lossy(&t[..run(t, u8::is_ascii_digit)]).into_owned()
-    };
-    let mut iso = format!(
-        "{:0>4}-{:0>2}-{:0>2}T{:0>2}:{:0>2}:{:0>2}",
-        digits(1),
-        digits(2),
-        digits(3),
-        digits(4),
-        digits(5),
-        digits(6)
-    );
-    if !digits(7).is_empty() {
-        iso += &format!(".{}", digits(7));
-    }
-    if text(8).is_some() {
-        iso.push('Z');
-    } else if let Some(sign) = text(9) {
-        let sign = String::from_utf8_lossy(sign);
-        iso += &format!("{sign}{:0>2}:{:0>2}", digits(10), digits(11));
-    }
-    timefmt::parse_iso(&iso)
-}
-
 /// The names in a folder that do not start with a dot.
 fn shown(dir: &[u8]) -> Vec<Vec<u8>> {
     let mut names = util::list_dir(dir);
     names.retain(|n| !n.starts_with(b"."));
     names
+}
+
+/// The buckets of every read root, and `extra`, that hold `end` as a folder.
+fn buckets(rc: &RunCtx, extra: Option<&PStr>, end: &[u8]) -> Vec<PStr> {
+    let holds = |b: &PStr| fs::path(&util::join(&[&b.b, end])).is_dir();
+    let mut out: Vec<PStr> = Vec::new();
+    for root in rc.read_roots() {
+        for repo in shown(root) {
+            let repo = util::join(&[root, b"/", &repo]);
+            for topic in shown(&repo) {
+                out.push(PStr::bytes(&util::join(&[&repo, b"/", &topic])));
+            }
+        }
+    }
+    out.retain(holds);
+    if let Some(b) = extra.filter(|b| holds(b)) {
+        // Perl's hash of buckets has each name once, in the form it was last given
+        out.retain(|x| !util::eq(x, b));
+        out.push(b.clone());
+    }
+    out
+}
+
+/// The session's files in these folders whose name is `named` and whose frontmatter is `own`, oldest
+/// first.
+fn files_of(
+    sid: &[u8],
+    dirs: Vec<PStr>,
+    named: impl Fn(&[u8]) -> bool,
+    own: impl Fn(&Val) -> bool,
+) -> Vec<SavedCopy> {
+    let mut out = Vec::new();
+    for dir in &dirs {
+        for name in util::list_dir(&dir.b) {
+            if !named(&name) {
+                continue;
+            }
+            let path = util::cat(&[dir, &PStr::bytes(&name)]);
+            let Some(mut raw) = fs::read_file(&path.b, Some(8192)) else {
+                continue;
+            };
+            // a block that the limit cut off is read as if it ended there
+            if !raw.windows(5).any(|w| w == b"\n---\n") {
+                raw.extend_from_slice(b"\n---\n");
+            }
+            let Some(front) = frontmatter::read(&raw) else {
+                continue;
+            };
+            let id = front.get("session_id").and_then(util::scalar);
+            if id.is_none_or(|v| v.b != sid) || !own(&front) {
+                continue;
+            }
+            out.push(SavedCopy {
+                path,
+                epoch: util::epoch_of(front.get("date")).unwrap_or(0.0),
+                pointer: is_pointer(&front),
+                front,
+            });
+        }
+    }
+    out.sort_by(|a, b| {
+        a.epoch
+            .total_cmp(&b.epoch)
+            .then_with(|| a.path.key_form().cmp(&b.path.key_form()))
+    });
+    out
+}
+
+/// Whether a key of the frontmatter reads as `want`.
+fn says(front: &Val, key: &str, want: &str) -> bool {
+    let v = front.get(key).and_then(util::scalar);
+    v.is_some_and(|v| util::is(&v, want))
+}
+
+fn sid8(sid: &[u8]) -> &[u8] {
+    &sid[..sid.len().min(8)]
 }
 
 /// copies::session_copies: the copies of the session, oldest first, in every bucket of every read
@@ -103,66 +153,43 @@ pub fn session_copies(
     extra: Option<&PStr>,
 ) -> Vec<SavedCopy> {
     let main = actor == "main";
-    let holds = |b: &PStr| fs::path(&util::join(&[&b.b, b"/compact"])).is_dir();
-    let mut buckets: Vec<PStr> = Vec::new();
-    for root in rc.read_roots() {
-        for repo in shown(root) {
-            let repo = util::join(&[root, b"/", &repo]);
-            for topic in shown(&repo) {
-                buckets.push(PStr::bytes(&util::join(&[&repo, b"/", &topic])));
-            }
-        }
-    }
-    buckets.retain(holds);
-    if let Some(b) = extra.filter(|b| holds(b)) {
-        // Perl's hash of buckets has each name once, in the form it was last given
-        buckets.retain(|x| !util::eq(x, b));
-        buckets.push(b.clone());
-    }
-    let sid8 = &sid[..sid.len().min(8)];
     let folder = PStr::ascii(if main {
         "/compact/"
     } else {
         "/compact/subagents/"
     });
-    let mut out = Vec::new();
-    for b in &buckets {
-        let dir = util::cat(&[b, &folder]);
-        for name in util::list_dir(&dir.b) {
-            if !is_copy_name(&name, sid8) {
-                continue;
-            }
-            let path = util::cat(&[&dir, &PStr::bytes(&name)]);
-            let Some(mut raw) = fs::read_file(&path.b, Some(8192)) else {
-                continue;
-            };
-            // a block that the limit cut off is read as if it ended there
-            if !raw.windows(5).any(|w| w == b"\n---\n") {
-                raw.extend_from_slice(b"\n---\n");
-            }
-            let Some(front) = frontmatter::read(&raw) else {
-                continue;
-            };
-            let at = |k: &str| front.get(k).and_then(util::scalar);
-            let is = |k: &str, want: &[u8]| at(k).is_some_and(|v| v.b == want);
-            if !is("session_id", sid) || (main && !is("actor", b"main")) {
-                continue;
-            }
-            let epoch = at("date").and_then(|d| epoch_of(&d)).unwrap_or(0.0);
-            let text = front.get("summary_text").and_then(util::plain);
-            out.push(SavedCopy {
-                path,
-                epoch,
-                pointer: text.is_some_and(|t| util::is(&t, NO_TEXT)),
-            });
-        }
-    }
-    out.sort_by(|a, b| {
-        a.epoch
-            .total_cmp(&b.epoch)
-            .then_with(|| a.path.key_form().cmp(&b.path.key_form()))
-    });
-    out
+    let dirs = buckets(rc, extra, b"/compact");
+    files_of(
+        sid,
+        dirs.iter().map(|b| util::cat(&[b, &folder])).collect(),
+        |name| is_copy_name(name, sid8(sid)),
+        |front| !main || says(front, "actor", "main"),
+    )
+}
+
+/// copies::session_handoffs: the session's own published handoffs, oldest first, at the top of the
+/// same buckets: neither an imported copy nor a repository export.
+pub fn session_handoffs(rc: &RunCtx, sid: &[u8], extra: Option<&PStr>) -> Vec<SavedCopy> {
+    let dirs = buckets(rc, extra, b"");
+    let named = |name: &[u8]| {
+        let name = name.strip_suffix(b"\n").unwrap_or(name);
+        let rest = after_stamp(name).and_then(|r| r.strip_prefix(sid8(sid)));
+        let slug = rest.and_then(|r| r.strip_prefix(b"_")?.strip_suffix(b".md"));
+        slug.is_some_and(|s| !s.is_empty())
+    };
+    let own = |front: &Val| {
+        let from = front.get("imported_from").and_then(util::scalar);
+        says(front, "kind", "handoff")
+            && from.is_none_or(|f| f.b.is_empty())
+            && !says(front, "export", "repo")
+    };
+    let slash = PStr::ascii("/");
+    files_of(
+        sid,
+        dirs.iter().map(|b| util::cat(&[b, &slash])).collect(),
+        named,
+        own,
+    )
 }
 
 /// `@SLOTS`: the folders of a bucket that hold copies.
