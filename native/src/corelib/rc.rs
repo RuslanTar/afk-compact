@@ -520,12 +520,17 @@ impl RunCtx {
         Some(util::join(&[watch, b"/", sid, end]))
     }
 
-    /// rc::envelope.
-    pub fn envelope(&mut self, o: &Emit) -> Envelope {
-        let pid = match &self.other {
+    /// A row's `pid`: this run's Claude Code process, or what another session's record has.
+    pub fn process_id(&mut self) -> Val {
+        match &self.other {
             Some(o) => o.pid.clone(),
             None => Val::Num(Num::Iv(self.claude().pid)),
-        };
+        }
+    }
+
+    /// rc::envelope.
+    pub fn envelope(&mut self, o: &Emit) -> Envelope {
+        let pid = self.process_id();
         let cc_version = match &o.cc_version {
             Some(v) => v.clone(),
             None => self.cc_version().map_or(Val::Null, |(v, _)| Val::Str(v)),

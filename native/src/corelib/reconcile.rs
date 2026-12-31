@@ -695,7 +695,7 @@ impl Run<'_> {
             let path = Self::under_root(rc, &rel);
             let (sha, fm) = copies::copy_sha(&path.b);
             let other =
-                own.is_some_and(|own| str_of(fm.get("nonce")).is_some_and(|n| !util::eq(&n, own)));
+                own.is_some_and(|own| util::defined_at(&fm, "nonce").is_some_and(|n| !util::eq(&n, own)));
             if sha.is_some_and(|sha| util::is(&sha, &s.sha256)) && !other {
                 let save = Held {
                     rel: Some(rel),
@@ -928,7 +928,7 @@ impl Run<'_> {
             content_name: it.stale,
             agent: how.agent.clone(),
             tokens,
-            cwd: util::scalar(at(&it.m, "cwd").unwrap_or(&self.ask.cwd)).map(|c| c.b),
+            cwd: util::scalar(at(&it.m, "cwd").unwrap_or(&self.ask.cwd)),
             transcript: tp,
             trigger: trigger.clone(),
             dispatch: rec.clone().filter(|_| mn.is_some()),
@@ -1289,7 +1289,7 @@ impl Run<'_> {
             content_name: stale,
             agent: agent.clone(),
             tokens: two(m.get("tokens")),
-            cwd: util::scalar(&or_ask("cwd", &self.ask.cwd)).map(|c| c.b),
+            cwd: util::scalar(&or_ask("cwd", &self.ask.cwd)),
             transcript: util::scalar(&transcript),
             trigger: trigger.clone(),
             dispatch: drec.clone(),

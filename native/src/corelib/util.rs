@@ -168,6 +168,15 @@ pub fn plain(v: &Val) -> Option<PStr> {
     }
 }
 
+/// `"$v->{key}"` when it is defined: a list or an object is its address in Perl, a text that is no word
+/// and no pattern's; it is never "missing".
+pub fn defined_at(v: &Val, key: &str) -> Option<PStr> {
+    match v.get(key)? {
+        Val::Null => None,
+        v => Some(scalar(v).unwrap_or_else(|| PStr::ascii("REF(0x0)"))),
+    }
+}
+
 /// `$v->{key}` when it is defined and not a reference.
 pub fn plain_at(v: &Val, key: &str) -> Option<PStr> {
     v.get(key).and_then(plain)

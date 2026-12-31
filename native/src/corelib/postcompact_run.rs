@@ -265,7 +265,7 @@ pub fn run(rc: &mut RunCtx, p: &Val) -> Result<Option<Ran>, Died> {
     let text = util::plain_at(p, "compact_summary").unwrap_or_else(|| PStr::ascii(""));
     let transcript = util::plain_at(p, "transcript_path");
     let tp = transcript.as_ref().map(|t| t.b.as_slice());
-    let cwd = util::plain_at(p, "cwd").map(|c| c.b);
+    let cwd = util::plain_at(p, "cwd");
     let now = timefmt::now();
     let g = Grammar::of(rc)?;
     let mut s = detect::scan(&g, &text, true)?;
@@ -316,7 +316,14 @@ pub fn run(rc: &mut RunCtx, p: &Val) -> Result<Option<Ran>, Died> {
 
     // a stale marker counts as none for the name, the dispatch and the proof
     let stale = match mn {
-        Some(_) => stale_marker(rc, &g, &s, rec.is_some(), &seen, cwd.as_deref())?,
+        Some(_) => stale_marker(
+            rc,
+            &g,
+            &s,
+            rec.is_some(),
+            &seen,
+            cwd.as_ref().map(|c| c.b.as_slice()),
+        )?,
         None => false,
     };
     let emn = match &nrec {

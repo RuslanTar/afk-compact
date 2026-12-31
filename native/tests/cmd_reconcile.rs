@@ -77,6 +77,40 @@ fn same(w: &World, all: &[Case]) -> Vec<Ran> {
 }
 
 /// The entry with time enough answers as the command does.
+/// A pointer's transcript is looked for by the hook's folder in characters: a dash for each, not for
+/// each byte.
+#[test]
+fn a_transcript_by_a_folder_outside_ascii() {
+    let w = world("reconcile-slug");
+    let of = |slug: &str| format!("home/.claude/projects/{slug}/{SID}.jsonl");
+    let lay = |name: &str, slug: &str| {
+        let more = [("cwd", "\"/work/\u{6771}/repo\""), ("transcript", "null")];
+        stash(base(name), &w, "1a2b3c", 1200.0, "words\n", &more)
+            .file(&of(slug), "")
+            .step(call(&w, &["no-transcript"]))
+    };
+    let ran = same(
+        &w,
+        &[
+            lay("characters", "-work---repo"),
+            lay("bytes", "-work-----repo"),
+        ],
+    );
+    let copy = |r: &Ran| {
+        let l = r[0]
+            .1
+            .iter()
+            .filter(|f| f.0.to_str().unwrap().contains("/compact/"));
+        let l: Vec<_> = l
+            .filter_map(|f| f.2.as_deref())
+            .map(String::from_utf8_lossy)
+            .collect();
+        assert_eq!(l.len(), 1, "{:?}", r[0].0);
+        l[0].contains("\ntranscript_path: ")
+    };
+    assert!(copy(&ran[0]) && !copy(&ran[1]));
+}
+
 #[test]
 fn a_call_with_time_is_the_same_call() {
     let w = world("rec-time");

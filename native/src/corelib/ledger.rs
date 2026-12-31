@@ -442,17 +442,16 @@ pub fn line_ids(line: &PStr, o: &Opts) -> LineIds {
     }
     let s = RANGE.replace_all(&t, "");
     let mut ids: Vec<String> = Vec::new();
+    let mut seen = HashSet::new();
     for clause in clauses(&s) {
-        let mut pos = 0;
-        while let Some((g, end)) = next_at(&LIST_ID, &clause, pos) {
+        for g in LIST_ID.run(&clause) {
             let i = id(
                 &word(&clause, &g, 1).unwrap(),
                 &word(&clause, &g, 2).unwrap(),
             );
-            if !ids.contains(&i) {
+            if seen.insert(i.clone()) {
                 ids.push(i);
             }
-            pos = end;
         }
     }
     // the ids leading the line as written (a range there counts as more than one)

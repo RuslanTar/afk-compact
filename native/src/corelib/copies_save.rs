@@ -12,7 +12,7 @@ use super::detect::{self, Facts, Grammar, Scan};
 use super::git::{self, Where};
 use super::idrange::{pat, re};
 use super::ledger::{self, Opts};
-use super::rc::{Emit, RunCtx, number};
+use super::rc::{RunCtx, number};
 use super::{
     copy_status, dispatch, frontmatter, nonce, session_path, sessions, transcript_tail, util,
 };
@@ -45,8 +45,7 @@ fn opt<T>(v: Option<T>, f: impl FnOnce(T) -> Val) -> Val {
 
 /// `$fm->{key} // ''`
 fn said(front: &Val, key: &str) -> PStr {
-    let v = front.get(key).and_then(util::scalar);
-    v.unwrap_or_else(|| PStr::ascii(""))
+    util::defined_at(front, key).unwrap_or_else(|| PStr::ascii(""))
 }
 
 fn is_file(p: &[u8]) -> bool {
@@ -81,7 +80,7 @@ pub fn copy_sha(path: &[u8]) -> (Option<PStr>, Val) {
         return none;
     };
     if is_pointer(&front) {
-        return (front.get("summary_sha256").and_then(util::scalar), front);
+        return (util::defined_at(&front, "summary_sha256"), front);
     }
     // a redacted copy, and one with carried ledger lines, record the summary's own
     let noted = [
@@ -141,7 +140,7 @@ pub fn others(
     if have.is_none() || is_sha(&have, &s.sha256) || util::is(&said(&front, "verdict"), "native") {
         return Ok(false);
     }
-    let own = front.get("nonce").and_then(util::scalar);
+    let own = util::defined_at(&front, "nonce");
     let own = own.map(|n| String::from_utf8_lossy(&n.b).into_owned());
     let n = nonce.map(String::from).or(own);
     if is_pointer(&front) {
@@ -177,7 +176,7 @@ pub fn one_hook(rc: &RunCtx, nonce: Option<&str>, front: &Val) -> bool {
         let Some(at) = util::epoch_of(j.get("ts")) else {
             continue;
         };
-        let own = j.get("nonce").and_then(util::scalar);
+        let own = util::defined_at(&j, "nonce");
         let took = !util::truthy(j.get("unsure"))
             && own.is_none()
             && util::is(&said(&j, "deferred"), nonce);
@@ -495,7 +494,16 @@ fn keep(
         Some(s) => sha::hex256(&s.normalized.b),
         None => detect::scan(g, &PStr::bytes(raw), true)?.sha256,
     };
-    let sha = save.path.as_ref().and_then(|p| copy_sha(&p.b).0);
+    let sha = save
+        .path
+        .as_ref()
+        .map_or(Val::Null, |p| match copy_sha(&p.b) {
+            // as the file has it, whatever it is
+            (_, front) if is_pointer(&front) => {
+                front.get("summary_sha256").cloned().unwrap_or(Val::Null)
+            }
+            (sha, _) => opt(sha, Val::Str),
+        });
     let (kept, hits) = rc.redact(&util::text(raw), Some(&["HARD"]))?;
     let n: usize = hits.iter().map(|h| h.count).sum();
     let dir = fs::dirname(path);
@@ -542,7 +550,7 @@ fn keep(
         ("kept_sha256", jsonc::s(&sha::hex256(&kept.b))),
         ("redacted", Val::Str(redacted)),
         ("copy_rel", opt(save.rel.as_ref(), text)),
-        ("copy_sha256", opt(sha, Val::Str)),
+        ("copy_sha256", sha),
         ("ts", jsonc::s(&timefmt::iso(timefmt::now(), true))),
     ]));
     side.push(b'\n');
@@ -605,8 +613,7 @@ pub fn attribute(
     if !util::is(&said(&front, "actor"), "sub-unknown") {
         return Err("frontmatter");
     }
-    let sid = front.get("session_id").and_then(util::scalar);
-    let sid = sid.ok_or("frontmatter")?;
+    let sid = util::defined_at(&front, "session_id").ok_or("frontmatter")?;
     let tag = util::join(&[b"-a", &agent.b[..agent.b.len().min(8)]]);
     let sd = rc.sid_dir().ok_or("no-watch")?;
     let owner = Owner {
@@ -653,7 +660,7 @@ pub fn attribute(
         match lock::write_excl(&new, &data, 0o400) {
             Ok(true) => {}
             Ok(false) => return Err("exists"),
-            Err(_) => return Err("write-error"),
+            Err(e) => return Err(failed(&e.to_string())),
         }
         corrupt_for_a_test(&new);
         let back = fs::read_file(&new, None).unwrap_or_default();
@@ -672,8 +679,7 @@ pub fn attribute(
     let made = rc.with_lock(&file, &owner, 500, |_| make());
     let (new, seq) = match made {
         Ok(made) => made?,
-        Err(LockErr::Timeout) => return Err("lock-timeout"),
-        Err(_) => return Err("write-error"),
+        Err(e) => return Err(lock_failed(&e)),
     };
     let path = PStr::bytes(&new);
     Ok(Attributed {
@@ -748,7 +754,7 @@ fn ledger_base(
         if is_sha(&copy_sha(&c.path.b).0, sha) {
             return None;
         }
-        let verdict = c.front.get("verdict").and_then(util::scalar);
+        let verdict = util::defined_at(&c.front, "verdict");
         if verdict.is_none_or(|v| ok.iter().any(|o| util::eq(o, &v))) {
             copy = Some(c);
             break;
@@ -836,7 +842,8 @@ pub struct Save<'a> {
     pub agent: Option<PStr>,
     /// The tokens before and after.
     pub tokens: (Val, Val),
-    pub cwd: Option<Vec<u8>>,
+    /// Characters from a hook's payload, bytes from an argument: it names the transcript's folder.
+    pub cwd: Option<PStr>,
     /// The caller's git::where.
     pub at: Option<Where>,
     pub transcript: Option<PStr>,
@@ -927,6 +934,23 @@ enum Done {
     Failed(&'static str),
 }
 
+/// Why a write under the lock failed, as Perl reads it from the error's text (`/lock-timeout/`), which
+/// can have a path in it.
+fn failed(e: &str) -> &'static str {
+    if e.contains("lock-timeout") {
+        "lock-timeout"
+    } else {
+        "write-error"
+    }
+}
+
+fn lock_failed(e: &LockErr) -> &'static str {
+    match e {
+        LockErr::Timeout => "lock-timeout",
+        LockErr::Open(e) | LockErr::Write(e) => failed(&e.to_string()),
+    }
+}
+
 fn refused(rc: &mut RunCtx, a: &Save, mut r: Saved, why: &str) -> Saved {
     r.result = format!("failed:{why}");
     let row = vec![
@@ -945,14 +969,13 @@ fn refused(rc: &mut RunCtx, a: &Save, mut r: Saved, why: &str) -> Saved {
 
 /// copies::_transcript: the transcript of a compaction whose saver was not told it: what its
 /// PostCompact hook got, else Claude Code's file for this session and folder.
-fn transcript_of(rc: &RunCtx, sid: &[u8], id6: &str, cwd: Option<&[u8]>) -> Option<PStr> {
+fn transcript_of(rc: &RunCtx, sid: &[u8], id6: &str, cwd: Option<&PStr>) -> Option<PStr> {
     let noted = rc.sid_dir().and_then(|d| {
         let file = util::join(&[&d, b"/pending/", id6.as_bytes(), b".post.json"]);
         let j = jsonc::decode(&fs::read_file(&file, None)?).ok()?;
         util::plain_at(&j, "transcript").filter(|t| !t.b.is_empty())
     });
-    let here = cwd.map(PStr::bytes);
-    let here: Vec<&PStr> = here.iter().collect();
+    let here: Vec<&PStr> = cwd.into_iter().collect();
     noted.or_else(|| session_path::transcript_path(None, sid, &here))
 }
 
@@ -1006,7 +1029,7 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
         return Ok(refused(rc, a, ret, "no-watch"));
     };
 
-    let cwd = a.cwd.as_deref();
+    let cwd = a.cwd.as_ref().map(|c| c.b.as_slice());
     let at = match &a.at {
         Some(at) => at.clone(),
         None => git::where_is(&git::Host, cwd, git::TIMEOUT_MS),
@@ -1031,7 +1054,7 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
     let mut body = s.normalized.clone();
     let mut tp = a.transcript.clone();
     if ptr && tp.is_none() {
-        tp = transcript_of(rc, a.sid, &id6, cwd);
+        tp = transcript_of(rc, a.sid, &id6, a.cwd.as_ref());
     }
     let hits = rc.scan(&body)?;
     let mut redacted = None;
@@ -1051,6 +1074,7 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
     }
     ret.secret_hits = hits.iter().map(|h| secrets::name_of(&h.id)).collect();
 
+    let prev = prev_copy(rc, a.sid, &bk.path, false);
     let lineage = sessions::lineage(rc, a.sid);
     let line_of = |k: &str| lineage.as_ref().and_then(|l| l.get(k)).cloned();
     let of_rec = |k: &str| rec.as_ref().and_then(|r| r.get(k)).cloned();
@@ -1068,10 +1092,11 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
         tag,
         id6: &id6,
         body,
-        prev: prev_copy(rc, a.sid, &bk.path, false),
+        prev,
         previous_session: line_of("previous_session_id").unwrap_or(Val::Null),
         lineage_reason: line_of("lineage_reason").unwrap_or(Val::Null),
-        pid: rc.envelope(&Emit::default()).pid,
+        // (the version is asked for under the lock, and kept from then on)
+        pid: rc.process_id(),
         actor: &actor,
         transcript: tp,
         trigger: given(&a.trigger)
@@ -1092,8 +1117,8 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
     let done = rc.with_lock(&file, &owner, 5000, |rc| w.under_lock(rc));
     ret.ledger = w.ledger;
     let done = match done {
-        Err(LockErr::Timeout) => Done::Failed("lock-timeout"),
-        Err(_) | Ok(Err(_)) => Done::Failed("write-error"),
+        Err(e) => Done::Failed(lock_failed(&e)),
+        Ok(Err(e)) => Done::Failed(failed(&e)),
         Ok(Ok(done)) => done,
     };
     let slot = match a.scope {

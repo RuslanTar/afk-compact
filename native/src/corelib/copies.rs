@@ -179,7 +179,7 @@ pub fn session_handoffs(rc: &RunCtx, sid: &[u8], extra: Option<&PStr>) -> Vec<Sa
         slug.is_some_and(|s| !s.is_empty()) && fs::path(&path.b).is_file()
     };
     let own = |front: &Val| {
-        let from = front.get("imported_from").and_then(util::scalar);
+        let from = util::defined_at(front, "imported_from");
         says(front, "kind", "handoff")
             && from.is_none_or(|f| f.b.is_empty())
             && !says(front, "export", "repo")
