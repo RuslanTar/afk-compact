@@ -80,6 +80,13 @@ impl Resolved {
         self.text(name).b
     }
 
+    /// Another value of a key for this call.
+    pub fn put(&mut self, name: &str, value: Val) {
+        if let Some(r) = self.rows.iter_mut().find(|r| r.key.name == name) {
+            r.value = value;
+        }
+    }
+
     fn set(&mut self, name: &str, value: PStr, source: Option<Source>) {
         if let Some(r) = self.rows.iter_mut().find(|r| r.key.name == name) {
             r.value = Val::Str(value);

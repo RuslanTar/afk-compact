@@ -324,7 +324,7 @@ fn owner_record_for(owner: &Owner, os: OsKind) -> Val {
 }
 
 /// W-LOCK-4 (b): the `impl` value of a native Windows record.
-const NATIVE_WIN: &str = "native-win";
+pub const NATIVE_WIN: &str = "native-win";
 
 /// What the lock file holds (lock.pm `_parse`).
 #[derive(Debug)]

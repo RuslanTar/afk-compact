@@ -98,10 +98,21 @@ impl IdlePrefixes {
         }
         let j = row(line).filter(|j| is(j, "type", "system"))?;
         let text = util::plain_at(&j, "content")?;
-        hit.into_iter()
-            .find(|(_, p)| text.key_form().starts_with(&p.key_form()))
-            .map(|(k, _)| *k)
+        starts_with(hit, &text)
     }
+
+    /// sweep.pm `idle_notice`: the same of a system row's decoded text, however its JSON writes it.
+    pub fn of_text(&self, text: &PStr) -> Option<&'static str> {
+        starts_with(&self.0, text)
+    }
+}
+
+fn starts_with<'a>(
+    l: impl IntoIterator<Item = &'a (&'static str, PStr)>,
+    text: &PStr,
+) -> Option<&'static str> {
+    let own = |(_, p): &&(&'static str, PStr)| text.key_form().starts_with(&p.key_form());
+    l.into_iter().find(own).map(|(k, _)| *k)
 }
 
 /// Whether a line can be a system row at all.

@@ -56,6 +56,11 @@ fn window(c: &Call) -> i64 {
     left(c.start, WATCH_HARD_MS, 0).max(200)
 }
 
+/// That window as Perl prints it: kept in seconds, so `int` gives 1 ms less for some (1001: 1000).
+fn printed(window: i64) -> i64 {
+    (window as f64 / 1000.0 * 1000.0) as i64
+}
+
 /// The digits after `"<key>":` where they first stand in the cache's text.
 fn field(raw: &[u8], key: &str) -> Option<u64> {
     let key = format!("\"{key}\":");
@@ -89,7 +94,10 @@ fn warm_gsd(rc: &RunCtx, d: &[u8], p: &Val, budget: i64) -> Option<&'static str>
         .filter(|m| m.is_file())?
         .len();
     let cache = util::join(&[d, b"/", state::CACHE.as_bytes()]);
-    let raw = fs::read_file(&cache, Some(256 * 1024)).unwrap_or_default();
+    // a pipe or a device in its place would hold the hook
+    let raw = Some(&cache).filter(|c| fs::path(c).is_file());
+    let raw = raw.and_then(|c| fs::read_file(c, Some(256 * 1024)));
+    let raw = raw.unwrap_or_default();
     let same = field(&raw, "offset").is_some_and(|at| {
         let id = fs::dev_ino(&path).unwrap_or_default();
         let (dev, ino) = id.split_once(':').unwrap_or(("", ""));
@@ -120,7 +128,7 @@ fn warm_gsd(rc: &RunCtx, d: &[u8], p: &Val, budget: i64) -> Option<&'static str>
 pub fn on_stop(c: &mut Call) -> Result<Done, Died> {
     let mut took = stop(c);
     let window = window(c);
-    util::trace(&format!("stop-watch-window {window}"));
+    util::trace(&format!("stop-watch-window {}", printed(window)));
     let t0 = clock_ms();
     let out = watched(c, std::mem::take(&mut took.did.waits), window);
     timing_row(c, &took, (t0, window));
@@ -192,7 +200,7 @@ fn stop(c: &mut Call) -> Took {
 /// hook.pl _stop_row: one `stop_timing` row a Stop, the last thing written. `watch`: when the watcher
 /// started, and its window in ms.
 fn timing_row(c: &mut Call, took: &Took, watch: (i64, i64)) {
-    if small::watcher_off(&c.rc) {
+    if small::watcher_off(&c.rc.settings) {
         return;
     }
     let now = clock_ms();
@@ -206,11 +214,24 @@ fn timing_row(c: &mut Call, took: &Took, watch: (i64, i64)) {
         ("gsd", jsonc::s(took.gsd.map_or("none", |g| g.0))),
         ("gsd_ms", opt(took.gsd.map(|g| g.1))),
         ("watch_ms", int(now - watch.0)),
-        ("watch_window_ms", int(watch.1)),
+        ("watch_window_ms", int(printed(watch.1))),
         (
             "cut",
             Val::Arr(took.cut.iter().map(|w| jsonc::s(w)).collect()),
         ),
     ];
     c.rc.emit("stop_timing", row);
+}
+
+#[cfg(test)]
+mod tests {
+    /// Perl's `grep { int($_ / 1000 * 1000) != $_ } 200 .. 3000`, each 1 less.
+    #[test]
+    fn the_window_is_printed_as_perl_rounds_it() {
+        let less: Vec<i64> = (200..=3000).filter(|&w| super::printed(w) != w).collect();
+        let odd = (1001..=1023).step_by(2);
+        let want: Vec<i64> = odd.chain((2002..=2046).step_by(4)).collect();
+        assert_eq!(less, want);
+        assert!(less.iter().all(|&w| super::printed(w) == w - 1));
+    }
 }

@@ -23,7 +23,8 @@
 #     STORE_TEST_UNAME    replaces `uname -srm`
 #     STORE_RECORD_NOTE   a file that gets the helper this call picked
 # Given to the helper: STORE_NATIVE_FALLBACK=<reason> when a call routed to the
-# native helper runs in Perl; STORE_PLUGIN_ROOT (physical path) to a native one.
+# native helper runs in Perl; STORE_PLUGIN_ROOT (physical path) to a native one, and to a
+# native hook STORE_LAUNCHER_PARENT=<this pid>:<its parent>.
 
 # Tracing off first: an xtrace from SHELLOPTS expands PS4, which can assign, before each command.
 set +x
@@ -49,6 +50,20 @@ fi
 # all (1: yes; all or nothing per machine, never per subcommand).
 store_native=''
 store_windows_routed=0
+
+# Where a hook's walk to Claude Code starts: the parent of the shell that took the call. The helper
+# gets it beside that shell's pid ("<pid>:<parent>") and uses it only while that shell is its own
+# parent: Perl as an argument (store_perl), a native one as STORE_LAUNCHER_PARENT (store_supervise).
+# A native hook that hands its call to Perl runs this file again in its own place, with
+# STORE_HELPER=perl: the first launcher is then this shell's parent, and the variable names both, so
+# the walk starts where the first launcher's does. Any other value, one inherited from a caller
+# among them, is not read, and none stays in the environment.
+store_from=${PPID-}
+case ${STORE_HELPER-}:${STORE_LAUNCHER_PARENT-} in
+  "perl:${PPID:-none}:"*[!0-9]*) ;;
+  "perl:${PPID:-none}:"[1-9]*) store_from=${STORE_LAUNCHER_PARENT#*:} ;;
+esac
+unset STORE_LAUNCHER_PARENT
 
 # Resolve this file's real path (follow symlinks); the root is the parent of scripts/, read with
 # cd -P (a `..` after a linked folder, as a relative target `../x` read under a link gives, is that
@@ -174,7 +189,7 @@ store_perl() {
     # parent ($main::STORE_LAUNCHER_PARENT, "<this pid>:<parent>"), as when perl took this
     # shell's place.
     "$perl" -e 'END { $? = 0 } my $main = shift @ARGV; $main::STORE_LAUNCHER = shift @ARGV; $main::STORE_LAUNCHER_PARENT = shift @ARGV; do $main;' \
-      "$root/helper/main.pl" "$root/scripts/${self##*/}" "$$:${PPID-}" "$@" 2>/dev/null
+      "$root/helper/main.pl" "$root/scripts/${self##*/}" "$$:$store_from" "$@" 2>/dev/null
     [ "$?" -eq 0 ] && exit 0
   fi
 }
@@ -381,12 +396,15 @@ store_supervise() {
     UserPromptSubmit) store_wd=4.7 ;;
     *) store_wd=1.7 ;;
   esac
+  STORE_LAUNCHER_PARENT=$$:$store_from
+  export STORE_LAUNCHER_PARENT
   if [ "$store_kind" = exe ]; then
     "$store_bin" "$@" <&3 3<&- &
   else
     "$store_interp" "$store_bin" "$@" <&3 3<&- &
   fi
   store_child=$!
+  unset STORE_LAUNCHER_PARENT
   store_sig=
   trap 'store_sig=1; kill -TERM "$store_child" 2>/dev/null' TERM INT HUP
   (

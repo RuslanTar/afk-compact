@@ -24,8 +24,8 @@ pub fn sid_ok(sid: Option<&[u8]>) -> bool {
 /// `on_hook('SessionEnd', payload, ctx, left)`: after the session's last reconcile, its held A-01s and the
 /// open A-01s whose copy landed. `waits` is what that reconcile left; `left` the time it may take.
 pub fn session_end(rc: &mut RunCtx, payload: Val, waits: Waits, left: Duration) {
-    let start = Instant::now();
     let mut ctx = Ctx::new(rc, payload);
+    let start = Instant::now();
     ctx.waits = waits;
     if !sid_ok(ctx.sid.as_deref()) || !ctx.watcher_on() || ctx.refused(rc).is_some() {
         return;
@@ -61,7 +61,7 @@ pub fn compaction(rc: &mut RunCtx, event: Compaction, payload: Val, given: Val) 
         Compaction::Post => ("hook-PostCompact", "postcompact"),
     };
     let done = ctx.note_watcher_value().and_then(|_| {
-        let spec = Spec::load(&ctx);
+        let spec = Spec::of_run(rc, &ctx);
         let row = match event {
             Compaction::Pre => hooks::pre_compact(&ctx, &spec, &given),
             Compaction::Post => hooks::post_compact(&ctx, &spec, &given, Some(rc)),

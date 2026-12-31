@@ -460,6 +460,37 @@ impl Prod {
     }
 }
 
+/// A pattern every text has.
+fn any_text() -> Arc<Rx> {
+    Arc::new(Rx::new(&PStr::ascii(""), Flags::default()).expect("an empty pattern compiles"))
+}
+
+impl Prod {
+    /// Every text is of the class of an entry that cannot be applied.
+    pub fn hold_unsupported(&mut self) {
+        for at in &self.unsupported {
+            self.classes.push(ProdClass {
+                id: PStr::ascii(&format!("user-prod-{at}")),
+                rx: any_text(),
+                user: None,
+            });
+        }
+    }
+}
+
+impl Protected {
+    /// Every branch is protected by an entry that cannot be applied.
+    pub fn hold_unsupported(&mut self) {
+        for &at in &self.unsupported {
+            self.globs.push(BranchGlob {
+                at,
+                rx: any_text(),
+                linear: true,
+            });
+        }
+    }
+}
+
 /// settings::prod of the values of unattended_prod_reads and prod_patterns. `spec`: None when it
 /// does not load.
 pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
@@ -757,11 +788,19 @@ pub(super) fn prod_places(p: &Prod, t: &PStr) -> (Option<usize>, Vec<usize>, Vec
 
 /// settings::protected_user: the place of the first entry of protected_branches that names the branch.
 pub fn protected_user(rc: &mut RunCtx, name: &PStr) -> Option<usize> {
+    let own = std::mem::take(&mut rc.protected);
+    let hit = protected_by(rc, &own, name);
+    rc.protected = own;
+    hit
+}
+
+/// `protected_user` of another reading of the setting (the watcher's, on bytes).
+pub fn protected_by(rc: &mut RunCtx, own: &Protected, name: &PStr) -> Option<usize> {
     if name.b.is_empty() {
         return None;
     }
     let n = util::lc(name);
-    let g = &rc.protected.globs;
+    let g = &own.globs;
     let own = g.iter().position(|g| g.linear && hits(&g.rx, &n));
     // an entry kept as the plain translation, listed before that one, runs with the time bound
     let before = g[..own.unwrap_or(g.len())].iter().enumerate();
@@ -769,7 +808,7 @@ pub fn protected_user(rc: &mut RunCtx, name: &PStr) -> Option<usize> {
     let slow = slow.map(|(i, g)| (i, (Arc::clone(&g.rx), g.at)));
     let (places, l): (Vec<usize>, Vec<Own>) = slow.unzip();
     let hit = first_user(rc, "protected_branches", &l, &n).map(|k| places[k]);
-    hit.or(own).map(|i| rc.protected.globs[i].at)
+    hit.or(own).map(|i| g[i].at)
 }
 
 /// settings::_branch_glob_ok.

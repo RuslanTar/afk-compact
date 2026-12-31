@@ -77,9 +77,10 @@ impl Clock {
 
 /// `watch::on_stop`: the line to print, or None. `payload`: the hook's.
 pub fn on_stop(rc: &mut RunCtx, payload: Val, given: Given) -> Option<Vec<u8>> {
-    let start = Instant::now();
+    // the window starts when the context is there, as watch.pm's does: watchcall::ctx makes it before
+    // the call (Claude Code's version can take a while to find)
     let mut ctx = Ctx::new(rc, payload);
-    let clock = Clock::new(start, given.left);
+    let clock = Clock::new(Instant::now(), given.left);
     ctx.waits = given.waits;
     if !sid_ok(ctx.sid.as_deref()) || !ctx.watcher_on() || ctx.refused(rc).is_some() {
         return None;
@@ -91,13 +92,13 @@ pub fn on_stop(rc: &mut RunCtx, payload: Val, given: Given) -> Option<Vec<u8>> {
     if at(&ctx.payload, "agent_id").is_some() {
         return None;
     }
-    let spec = Spec::load(&ctx);
+    spec::gave_up();
+    let spec = Spec::of_run(rc, &ctx);
     let own = Own {
         clamp: Constants::of_clamp(spec.get("clamp")),
         secrets: spec.secret_classes(&rc.extra),
         reader: given.reader,
     };
-    spec::gave_up();
     let swept = transcript_scan::run(&ctx, rc, &spec, clock.soft);
     after_sweep(&mut ctx, &spec, &own, swept, clock)
 }

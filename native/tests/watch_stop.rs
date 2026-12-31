@@ -295,6 +295,58 @@ fn stops_in_a_run_context() {
              \"rule\":\"A-11\",\"severity\":\"warn\",\"plugin_version\":\"0.1.2\",\"evidence\":{{}}}}\n"
         )
     };
+    // an ordinary push to a branch that the user protects, under an approval of pushes that names none
+    let to = |branch: &str| ["git push origin ", branch].concat();
+    let pushed = |min: &str, branch: &str| {
+        let more = format!(
+            ",\"cwd\":\"/w\",\"message\":{{\"id\":\"m{min}\",\"content\":[{{\"type\":\"tool_use\",\
+             \"id\":\"t{min}\",\"name\":\"Bash\",\"input\":{{\"command\":\"{}\"}}}}]}}",
+            to(branch)
+        );
+        told("assistant", min, &more)
+    };
+    let carried = row(
+        "00",
+        "approvals_carry",
+        ",\"nonce\":\"0123abcd\",\"classes\":[\"push\"]",
+    );
+    let guarded = |name: &str, branch: &str, own: &str| {
+        Case::new(name)
+            .file(&t, prompt("00") + &boundary("01") + &pushed("02", branch))
+            .file(&log, seen.clone() + &post + &carried)
+            .file(&record, &dispatch)
+            .file(
+                "home/.claude/settings.json",
+                format!(
+                    "{{\"pluginConfigs\":{{\"afk-compact@m\":{{\"options\":{{\"protected_branches\":\"{own}\"}}}}}}}}"
+                ),
+            )
+            .step(plain())
+    };
+    // the reply that names the model starts the transcript's last MiB, after a row of its own
+    let edge = {
+        let head = prompt("00") + &boundary("01") + &prompt("02");
+        let fill = (1 << 20) - reply.len();
+        let pad = told("progress", "04", ",\"x\":\"@\"").replace('@', &"y".repeat(fill - 200));
+        let rest = fill - pad.len();
+        head + &reply + &pad + &" ".repeat(rest - 1) + "\n"
+    };
+    let model_window = "{\"modelSettings\":{\"m\":{\"autoCompactWindow\":190000}}}";
+    let idle = |text: &str| {
+        let notice = told("system", "02", &format!(",\"content\":\"{text}\""));
+        whole("an idle notice").file(&t, prompt("00") + &boundary("01") + &notice)
+    };
+    // nothing can be written, the mark's text neither; its file can be made
+    let full = |mut s: Step| {
+        s.shell = Some("trap '' XFSZ; ulimit -f 0; exec \"$@\"");
+        s
+    };
+    let critical = |id: &str| {
+        format!(
+            "{{\"ev\":\"alert\",\"ts\":\"2026-10-21T14:03:00.000+03:00\",\"alert_id\":\"{id}\",\
+             \"rule\":\"A-30\",\"severity\":\"critical\",\"plugin_version\":\"99.0.0\",\"evidence\":{{}}}}\n"
+        )
+    };
     let all = [
         Case::new("no transcript").step(plain()),
         Case::new("first Stop, then nothing new")
@@ -367,6 +419,27 @@ fn stops_in_a_run_context() {
             .file(&t, talk.clone() + "{\"a\":\n")
             .file(&log, seen.clone() + "{\"ev\":\"copy\",\n" + &post)
             .step(plain()),
+        guarded("a protected branch in ASCII", "rel-1", "rel-*"),
+        guarded("a protected branch", "d\u{e9}mo", "d\u{e9}mo"),
+        guarded("a protected branch by a glob", "caf\u{e9}-1", "caf\u{e9}-*"),
+        guarded("another branch", "cafe-1", "caf\u{e9}-*"),
+        whole("the model's row at the last MiB")
+            .file(&t, edge)
+            .file("home/.claude/settings.json", model_window)
+            .step(plain()),
+        idle("Compacted while idle").step(plain()),
+        idle("Compacted\\u0020while idle").step(plain()),
+        Case::new("a full disk")
+            .file(&log, seen.clone())
+            .file(&at(".alerts.jsonl"), critical("a30-00000001"))
+            .step(full(plain())),
+        whole("a transcript path that is false").step(stop(
+            &w,
+            ",\"transcript_path\":false",
+            &given(""),
+        )),
+        whole("a subagent's id that is false").step(stop(&w, ",\"agent_id\":false", &given(""))),
+        whole("a session id that is true").step(stop(&w, ",\"session_id\":true", &given(""))),
     ];
     let p = all_same(&all, |c| both(&w, c));
     // the cases do what their names say
@@ -403,6 +476,17 @@ fn stops_in_a_run_context() {
         2
     );
     assert!(of(20, ".classic.jsonl").contains("\"error_class\":\"bad-json\""));
+    for i in [21, 22, 23] {
+        assert!(alerts(i).contains("\"A-12\""), "{i}: {}", alerts(i));
+    }
+    assert!(!alerts(24).contains("\"A-12\""), "{}", alerts(24));
+    let edge = of(25, ".classic.jsonl");
+    assert!(edge.contains("\"band_position\":\"") && !edge.contains("\"band_position\":null"));
+    for i in [26, 27] {
+        assert!(of(i, ".classic.jsonl").contains("\"idle_notice\":\"notice\""));
+    }
+    assert!(said(28, 0) != nothing && names(28).contains("a30-00000001"));
+    assert!(!names(29).contains("/offsets/"), "{}", names(29));
 }
 
 #[test]

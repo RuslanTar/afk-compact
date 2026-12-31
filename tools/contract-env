@@ -1574,7 +1574,7 @@ SH_ALLOWED = (
     ((), ('"$perl" "$root/helper/main.pl" "$@"',)),
     ((), ("\"$perl\" -e 'END { $? = 0 } my $main = shift @ARGV; $main::STORE_LAUNCHER = shift @ARGV; "
           "$main::STORE_LAUNCHER_PARENT = shift @ARGV; do $main;' \\",
-          '"$root/helper/main.pl" "$root/scripts/${self##*/}" "$$:${PPID-}" "$@" 2>/dev/null')),
+          '"$root/helper/main.pl" "$root/scripts/${self##*/}" "$$:$store_from" "$@" 2>/dev/null')),
     ((), ('"$store_bin" "$@" <&3 3<&- &',)),
     ((), ('"$store_interp" "$store_bin" "$@" <&3 3<&- &',)),
     ((), ('if [ "$store_kind" = exe ]; then "$store_bin" "$@"; else "$store_interp" "$store_bin" "$@"; fi',)),

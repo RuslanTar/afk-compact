@@ -287,8 +287,80 @@ impl RunCtx {
 
     /// rc::init with roots.pm's $DEADLINE, in `timefmt::clock_ms` time: a hook's root checks share it.
     pub fn init_by(ctx: Ctx, a: Init, deadline: Option<i64>) -> Result<RunCtx, NeedsPerl> {
-        let settings = settings::resolve(&ctx, &a.flags);
-        let spec = Spec::load(&ctx);
+        let read = Read::now(&ctx, &a, Spec::load(&ctx));
+        if !read.unsupported.is_empty() {
+            return Err(NeedsPerl(read.unsupported));
+        }
+        Ok(RunCtx::of(ctx, a, deadline, read))
+    }
+
+    /// Whose call a hook is, before its stdin is read: the spec it goes on with here, or NeedsPerl. `perls`
+    /// names a reason of the caller's own. The settings and the spec alone say it: no root check spends
+    /// the call's time on git.
+    pub fn route(ctx: &Ctx, a: &Init, perls: Perls) -> Result<Result<Spec, String>, NeedsPerl> {
+        let read = Read::now(ctx, a, Spec::load(ctx));
+        if !read.unsupported.is_empty() {
+            return Err(NeedsPerl(read.unsupported));
+        }
+        match perls(&read.settings, read.spec.as_ref().ok()) {
+            Some(why) => Err(NeedsPerl(vec![why.into()])),
+            None => Ok(read.spec),
+        }
+    }
+
+    /// rc::init of a hook that has read its stdin: the settings and the root checks as they are by now, as
+    /// Perl's, and the spec it was routed by. Settings that would make the call Perl's can no longer: it
+    /// does less then ([`Read::less`]).
+    pub fn init_routed(
+        ctx: Ctx,
+        a: Init,
+        deadline: Option<i64>,
+        spec: Result<Spec, String>,
+        perls: Perls,
+    ) -> RunCtx {
+        let mut read = Read::now(&ctx, &a, spec);
+        if !read.unsupported.is_empty() || perls(&read.settings, read.spec.as_ref().ok()).is_some()
+        {
+            read.less();
+        }
+        RunCtx::of(ctx, a, deadline, read)
+    }
+}
+
+/// A hook's own reason to be Perl's, by the settings and the spec.
+pub type Perls<'a> = &'a dyn Fn(&Resolved, Option<&Spec>) -> Option<&'static str>;
+
+/// The settings and the spec as a call reads them, and what of them only Perl can apply.
+struct Read {
+    settings: Resolved,
+    spec: Result<Spec, String>,
+    prod: Prod,
+    protected: Protected,
+    unsupported: Vec<String>,
+}
+
+impl Read {
+    /// No use of what only Perl can apply, in a call that has read its stdin: the queue's command is not
+    /// run, the rulings' pages and the user's words for a denied call are off, a ticket is read by the
+    /// shipped pattern, and with a spec the watcher cannot match it is off. An entry of prod_patterns or
+    /// protected_branches that cannot be applied holds for everything: it only asks more. One of
+    /// secret_extra_rules withholds already (user_secrets.rs).
+    fn less(&mut self) {
+        let empty = || Val::Str(PStr::ascii(""));
+        for key in ["queue_cmd", "deny_class_patterns", "ticket_pattern"] {
+            self.settings.put(key, empty());
+        }
+        self.settings.put("rulings_pages", Val::Num(Num::Iv(0)));
+        let watch = |s: &Spec| crate::watch::spec::left_to_perl(s.doc()).is_empty();
+        if !self.spec.as_ref().is_ok_and(watch) {
+            self.settings.put("watcher", jsonc::s("off"));
+        }
+        self.prod.hold_unsupported();
+        self.protected.hold_unsupported();
+    }
+
+    fn now(ctx: &Ctx, a: &Init, spec: Result<Spec, String>) -> Read {
+        let settings = settings::resolve(ctx, &a.flags);
         let prod = prod(
             settings.value("unattended_prod_reads"),
             settings.value("prod_patterns"),
@@ -307,8 +379,7 @@ impl RunCtx {
         if let Ok(s) = &spec {
             let keys = spec_patterns(a.sub).iter().filter(|k| s.unsupported(k));
             unsupported.extend(keys.map(|k| format!("spec:{k}")));
-            if spec_patterns(a.sub).contains(&"copy_trailers")
-                && baseline_trailers_unsupported(&ctx)
+            if spec_patterns(a.sub).contains(&"copy_trailers") && baseline_trailers_unsupported(ctx)
             {
                 unsupported.push("baseline:copy_trailers".into());
             }
@@ -320,12 +391,28 @@ impl RunCtx {
         }
         // the commands that match relaunch_allow (jobs.pm) or count its entries (status)
         if matches!(a.sub, "heal-check" | "inventory" | "status") {
-            let r = super::settings_rules::relaunch(&ctx, &settings);
+            let r = super::settings_rules::relaunch(ctx, &settings);
             unsupported.extend(places("relaunch_allow", &r.unsupported));
         }
-        if !unsupported.is_empty() {
-            return Err(NeedsPerl(unsupported));
+        Read {
+            settings,
+            spec,
+            prod,
+            protected,
+            unsupported,
         }
+    }
+}
+
+impl RunCtx {
+    fn of(ctx: Ctx, a: Init, deadline: Option<i64>, read: Read) -> RunCtx {
+        let Read {
+            settings,
+            spec,
+            prod,
+            protected,
+            ..
+        } = read;
         let extra = Arc::new(secret_extra(settings.value("secret_extra_rules")));
         let paths = paths::for_settings(&ctx, &settings);
         let mut roots = Roots::host();
@@ -348,7 +435,7 @@ impl RunCtx {
                 legacy_refused = c.reason;
             }
         }
-        Ok(RunCtx {
+        RunCtx {
             ctx,
             settings,
             paths,
@@ -371,7 +458,7 @@ impl RunCtx {
             other: None,
             noted: Noted::default(),
             scan_deadline: None,
-        })
+        }
     }
 
     pub fn sid(&self) -> Option<&[u8]> {

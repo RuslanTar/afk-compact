@@ -48,6 +48,7 @@ same path: process, write, form, src, anchor), `cases` (a test fixture's file: t
 each with the case.json line that holds it, whose records may write it; other records may not),
 `also` (more source lines: {src, anchor}), `keys` (a JSON object file's keys, or each line's of
 a JSON lines file: `list` of {key, types, optional}, the building line as src and anchor,
+an optional key that the native helper alone writes with `native` {src, anchor}, its line there,
 `extract` when that anchor ends at the opening bracket of the Perl list of `key =>` pairs,
 `spread` the flattened items (`%h`) such a list may hold, `open` {src, anchor} when a
 read-modify-write keeps keys it does not know (the line that reads the old object back), `mod`
@@ -2188,6 +2189,14 @@ def check_keys(c, where, e):
         if x["key"] in names:
             c.bad("ENTRY {}: keys lists {} twice".format(where, x["key"]))
         names.append(x["key"])
+        if "native" in x:
+            # a key the native helper alone writes: its line there, and never a required key
+            n = x["native"] if isinstance(x["native"], dict) else {}
+            if not str(n.get("src", "")).startswith("native/src/") or x.get("optional") is not True:
+                c.bad("KEYS {}: key {}: `native` is {{src, anchor}} in native/src of an optional key".format(
+                    e.get("id"), x["key"]))
+            else:
+                c.src_line("{} keys {} native".format(where, x["key"]), n["src"], n.get("anchor"))
     if not str(e.get("form", "")).startswith(JSON_FORMS):
         c.bad("ENTRY {}: keys on an entry whose form is not a JSON object or JSON lines".format(where))
     line = c.src_line(where + " keys", k.get("src"), k.get("anchor"))
@@ -2242,7 +2251,7 @@ def check_keys(c, where, e):
             c.bad("KEYS {}: keys spread {} is not an item of the list at {}".format(e.get("id"), s, k["src"]))
     got = [g for g in got if g[1:] not in spread or not g.startswith("?")]
     req = [x["key"] for x in k["list"] if isinstance(x, dict) and not x.get("optional")]
-    opt = [x["key"] for x in k["list"] if isinstance(x, dict) and x.get("optional")]
+    opt = [x["key"] for x in k["list"] if isinstance(x, dict) and x.get("optional") and "native" not in x]
     if sorted(got) != sorted(req):
         c.bad("KEYS {}: {} builds {}, files.json lists {}".format(e.get("id"), k["src"], sorted(got), sorted(req)))
     # both ways: each listed optional key is built by a conditional item, and each key a

@@ -339,9 +339,9 @@ pub fn list_dir_max(dir: &[u8], max: usize) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// util::read_tail: the last `n` bytes of a file, without the line they start in; None when it cannot
-/// be opened. A read that fails (a folder) gives none.
-pub fn read_tail(path: &[u8], n: u64) -> Option<Vec<u8>> {
+/// The last `n` bytes of a file, the line they start in cut or whole, and where they start; None when it
+/// cannot be opened. A read that fails (a folder) gives none.
+pub fn last_bytes(path: &[u8], n: u64) -> Option<(Vec<u8>, u64)> {
     use std::io::{Read, Seek, SeekFrom};
     let mut f = std::fs::File::open(fs::path(path)).ok()?;
     let size = f.metadata().map_or(0, |m| m.len());
@@ -350,6 +350,13 @@ pub fn read_tail(path: &[u8], n: u64) -> Option<Vec<u8>> {
     if f.seek(SeekFrom::Start(start)).is_err() || f.read_to_end(&mut data).is_err() {
         data.clear();
     }
+    Some((data, start))
+}
+
+/// util::read_tail: the last `n` bytes of a file, without the line they start in; None when it cannot
+/// be opened. A read that fails (a folder) gives none.
+pub fn read_tail(path: &[u8], n: u64) -> Option<Vec<u8>> {
+    let (mut data, start) = last_bytes(path, n)?;
     if start > 0
         && let Some(end) = data.iter().position(|&c| c == b'\n')
     {
@@ -480,7 +487,12 @@ pub fn abs_path(p: &[u8]) -> Option<Vec<u8>> {
 /// file goes when the rename fails, and stays after a write or a close that failed, as in Perl; on a
 /// signal it goes too (exit.rs's clean-ups), where Perl leaves it.
 pub fn write_atomic(path: &[u8], data: &[u8], mode: u32) -> Result<(), Died> {
-    write_atomic_with(path, data, mode, crate::lock::close)
+    write_atomic_with(path, data, mode, false, crate::lock::close)
+}
+
+/// watch::io::write_atomic: the same, and the temp file goes whatever failed.
+pub fn write_atomic_tidy(path: &[u8], data: &[u8], mode: u32) -> Result<(), Died> {
+    write_atomic_with(path, data, mode, true, crate::lock::close)
 }
 
 /// `write_atomic` with `close` closing the temp file (a test makes it fail).
@@ -488,6 +500,7 @@ fn write_atomic_with(
     path: &[u8],
     data: &[u8],
     mode: u32,
+    tidy: bool,
     close: impl FnOnce(std::fs::File) -> std::io::Result<()>,
 ) -> Result<(), Died> {
     fs::mkdir_p(&fs::dirname(path))?;
@@ -518,6 +531,9 @@ fn write_atomic_with(
             })
         });
     let _ = crate::exit::unregister(token);
+    if tidy && done.is_err() {
+        let _ = std::fs::remove_file(&tp);
+    }
     done
 }
 
@@ -555,7 +571,7 @@ mod tests {
             drop(f);
             Err(std::io::Error::from(std::io::ErrorKind::StorageFull))
         };
-        let e = write_atomic_with(&path, b"cut", 0o600, full).unwrap_err();
+        let e = write_atomic_with(&path, b"cut", 0o600, false, full).unwrap_err();
         assert!(e.to_string().starts_with("close "), "{e:?}");
         assert_eq!(std::fs::read(&f).unwrap(), b"good\n");
         // and what was written stays beside it, as Perl leaves it

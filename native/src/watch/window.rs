@@ -157,7 +157,8 @@ fn canonical_model(id: &[u8]) -> Vec<u8> {
 /// rules.pm `_reply_model`: the model of the newest main reply in the transcript's last 1 MB.
 fn reply_model(ctx: &Ctx) -> Option<Vec<u8>> {
     let path = text(&ctx.payload, "transcript_path").filter(|p| fs::path(p).is_file())?;
-    let raw = util::read_tail(&path, MAX_READ as u64)?;
+    // the first line too: it can be whole, and a cut one is no JSON
+    let (raw, _) = util::last_bytes(&path, MAX_READ as u64)?;
     let mut lines = raw.split_inclusive(|c| *c == b'\n').rev();
     lines.find_map(|l| {
         if io::find(l, b"\"assistant\"").is_none() || io::find(l, b"\"model\"").is_none() {

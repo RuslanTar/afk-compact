@@ -4,7 +4,7 @@
 use super::alerts;
 use super::ctx::by;
 use super::evaluate::{Eval, parts};
-use super::hturn::{OPEN_AFTER_ROW_S, Turns};
+use super::hturn::OPEN_AFTER_ROW_S;
 use super::io::{self, Die};
 use super::rules::Row;
 use super::task_dirs::{self, Places, WATCH_MB_CAP, progress_mtime, utc_date, watch_mb};
@@ -208,15 +208,13 @@ impl Eval<'_> {
         let s = self.s;
         let on = !self.ctx.settings.handoff_turn.eq_ignore_ascii_case(b"off");
         let since = at(self.sess, "last_stop_ts").map(io::number);
-        let mut turns = None;
         for r in s.rows_of("continue") {
             let result = io::word_at(&r.v, "result");
             let (true, Some(rt)) = (result.starts_with(b"halt:"), r.t) else {
                 continue;
             };
             let from = since.filter(|s| *s < rt).unwrap_or(rt - 3600.0);
-            let turns = turns.get_or_insert_with(|| Turns::load(self.ctx));
-            let turn = turns.opened_after(Some(rt));
+            let turn = self.ctx.handoffs().opened_after(Some(rt));
             let of_turn = |p: &Row, k: &str| turn.is_some_and(|t| is(&p.v, k, &t.ht));
             let wrote = |p: &Row| {
                 io::word_at(&p.v, "result").starts_with(b"wrote")

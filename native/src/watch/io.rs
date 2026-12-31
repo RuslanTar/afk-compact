@@ -40,14 +40,24 @@ pub fn decode(raw: &[u8]) -> Option<Val> {
 
 /// watch::json::bytes, with true and false as watch::json reads them: 1 and 0.
 pub fn plain(v: Val) -> Val {
+    bytes(v, false)
+}
+
+/// watch::json::bytes of a payload, which core's codec has read: its true and false are references there,
+/// so they stay what they are, and no text or number is read from them.
+pub fn payload(v: Val) -> Val {
+    bytes(v, true)
+}
+
+fn bytes(v: Val, bools: bool) -> Val {
     match v {
-        Val::Bool(b) => Val::Num(Num::Iv(i64::from(b))),
+        Val::Bool(b) if !bools => Val::Num(Num::Iv(i64::from(b))),
         Val::Str(p) => Val::Str(PStr::bytes(&utf8(p))),
         Val::NumStr(p) => Val::NumStr(PStr::bytes(&utf8(p))),
-        Val::Arr(a) => Val::Arr(a.into_iter().map(plain).collect()),
+        Val::Arr(a) => Val::Arr(a.into_iter().map(|v| bytes(v, bools)).collect()),
         Val::Obj(kv) | Val::Map(kv) => Val::Map(
             kv.into_iter()
-                .map(|(k, v)| (PStr::bytes(&utf8(k)), plain(v)))
+                .map(|(k, v)| (PStr::bytes(&utf8(k)), bytes(v, bools)))
                 .collect(),
         ),
         v => v,
@@ -338,13 +348,20 @@ pub fn append_row(path: &[u8], row: &Val) -> Result<(), Die> {
     })
 }
 
-/// watch::io::excl_create: Ok(false) when the file was there or could not be made.
+/// watch::io::excl_create: Ok(false) when the file was there or could not be made. It is made at its own
+/// name and stays when its text cannot be written (a full disk): the mark is the file, and a caller that
+/// was told false would say nothing.
 pub fn excl_create(path: &[u8], content: &[u8]) -> Result<bool, Die> {
-    match lock::write_excl(path, content, 0o600) {
-        Ok(made) => Ok(made),
-        Err(e) if e.starts_with("mkdir") => Err(Die("mkdir")),
-        Err(_) => Ok(false),
-    }
+    fs::mkdir_p(&fs::dirname(path)).map_err(|_| Die("mkdir"))?;
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let Ok(mut f) = o.open(fs::path(path)) else {
+        return Ok(false);
+    };
+    let _ = f.write(content);
+    Ok(true)
 }
 
 /// watch::io::read_json_file: at most 1 MB; None for anything that does not decode.

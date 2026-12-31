@@ -30,6 +30,8 @@ require $_ for qw(util.pm jsonc.pm identity.pm);
     *util::run = sub { my ($argv, %o) = @_; $o{timeout_ms} = 60000; return $run->($argv, %o) };
 }
 our $SID;
+# a hook's main.pl has the launcher's text as an argument, the native helper in its environment
+$main::STORE_LAUNCHER_PARENT = $ENV{STORE_LAUNCHER_PARENT};
 sub rc::sid_dir { return $SID }
 sub text {
     my ($s) = @_;
@@ -276,6 +278,30 @@ fn claude_pid_matches_perl_on_a_process_table() {
         long.push_str(&claude);
         let got = go("a long chain", &long, &[("STORE_TEST_PPID", "5000002")]);
         assert!(names(&got, if n == 11 { me } else { b }, n == 11), "{got}");
+    }
+    // the launcher's shell is the parent: its own parent is the start, unless the text is another's
+    let sh = format!("{b} {p} sh\n{p} 1 node\n");
+    for (v, pid) in [
+        (format!("{b}:{p}"), p),
+        (format!("{b}:1"), 1),
+        (format!("{a}:{p}"), b),
+        (format!("{p}:{b}"), b),
+        (format!("{b}:"), b),
+        (format!("{b}:0"), b),
+        (format!("{b}:0{p}"), b),
+        (format!("0{b}:{p}"), b),
+        (format!("{b}:{p}\n"), b),
+        (format!("{b}:{p}:{p}"), b),
+        (format!(" {b}:{p}"), b),
+        (format!("{b}"), b),
+        (String::new(), b),
+    ] {
+        let e = [
+            ("STORE_TEST_PPID", "5000002"),
+            ("STORE_LAUNCHER_PARENT", v.as_str()),
+        ];
+        let got = go("the launcher's parent", &sh, &e);
+        assert!(names(&got, pid, false), "{v:?}: {got}");
     }
     // no table, lines that are none
     let none = ("STORE_TEST_PROC", "/nonexistent/table");

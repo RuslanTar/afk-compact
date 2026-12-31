@@ -5,6 +5,7 @@
 use super::{Call, Done, actor};
 use crate::corelib::rc::{Emit, RunCtx};
 use crate::corelib::rollup_rows::stream_tail;
+use crate::corelib::settings::Resolved;
 use crate::corelib::transcript_rows::boundary;
 use crate::corelib::util;
 use crate::corelib::{jobrec, sidecar_write};
@@ -21,8 +22,8 @@ const CAUSED_BY_CALLS: usize = 10;
 const TAIL: u64 = 256 * 1024;
 
 /// hook.pl _watcher_off: the setting trimmed and in lower case.
-pub fn watcher_off(rc: &RunCtx) -> bool {
-    util::is(&util::trim(&util::lc(&rc.settings.text("watcher"))), "off")
+pub fn watcher_off(s: &Resolved) -> bool {
+    util::is(&util::trim(&util::lc(&s.text("watcher"))), "off")
 }
 
 /// The payload's text when it holds only such characters, 1 to `max`; a final newline stays in it.
@@ -56,7 +57,7 @@ fn emit(c: &mut Call, ev: &str, fields: Vec<(&str, Val)>) {
 }
 
 pub fn stop_failure(c: &mut Call) -> Result<Done, Died> {
-    if !watcher_off(&c.rc) {
+    if !watcher_off(&c.rc.settings) {
         let class = token(&c.payload, "error", 40, |c| {
             c.is_ascii_lowercase() || *c == b'_'
         });
@@ -115,12 +116,12 @@ fn class_of(rules: &[(&'static str, &str)], text: &PStr) -> &'static str {
 
 /// The setting deny_class_patterns holds rules: their patterns are matched without regard to case, which
 /// is Perl's to do (hook/mod.rs hands the call over).
-pub fn has_deny_patterns(rc: &RunCtx) -> bool {
-    util::has_nonspace(&rc.settings.text("deny_class_patterns"))
+pub fn has_deny_patterns(s: &Resolved) -> bool {
+    util::has_nonspace(&s.text("deny_class_patterns"))
 }
 
 pub fn permission_denied(c: &mut Call) -> Result<Done, Died> {
-    if watcher_off(&c.rc) {
+    if watcher_off(&c.rc.settings) {
         return Ok(Done::default());
     }
     let tool = token(&c.payload, "tool_name", 80, |c| {
