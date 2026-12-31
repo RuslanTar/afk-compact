@@ -1166,8 +1166,8 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
         Done::Saved { path, seq, id6 } => {
             ret.result = match a.scope {
                 _ if a.late => "late",
-                "main" | "sub" => "saved",
-                _ => "unattributed",
+                "unknown" => "unattributed",
+                _ => "saved",
             }
             .into();
             let rel = under_root(rc, &path);
@@ -1285,7 +1285,7 @@ impl Writing<'_> {
             return Ok(done);
         }
         let sid8 = &a.sid[..a.sid.len().min(8)];
-        let known = matches!(a.scope, "main" | "sub");
+        let known = a.scope != "unknown";
         let seq = known.then(|| seq(&self.dir.b, sid8, &self.tag.b));
         let mut note = None;
         if a.scope == "main" && !a.late && !self.ptr {

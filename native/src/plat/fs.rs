@@ -163,19 +163,27 @@ pub fn os_text(s: &std::ffi::OsStr) -> Vec<u8> {
 ///   for st_ino, so keys differ there (no helper state is expected on such a volume; a
 ///   differing key costs one re-read).
 pub fn dev_ino(p: &[u8]) -> Option<String> {
+    size_and_id(p, &std::fs::metadata(path(p)).ok()?).map(|(_, id)| id)
+}
+
+/// A file's size and its `dev_ino`, both of one look: on unix the metadata given; on Windows, where these
+/// do not name the file, both of one open handle.
+pub fn size_and_id(p: &[u8], m: &std::fs::Metadata) -> Option<(u64, String)> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        let m = std::fs::metadata(path(p)).ok()?;
+        let _ = p;
         #[cfg(target_os = "macos")]
         let dev = i64::from(m.dev() as i32).to_string();
         #[cfg(not(target_os = "macos"))]
         let dev = m.dev().to_string();
-        Some(format!("{dev}:{}", m.ino()))
+        Some((m.len(), format!("{dev}:{}", m.ino())))
     }
     #[cfg(windows)]
     {
-        name_id(p).ok()
+        let _ = m;
+        let f = open_to_look(p).ok()?;
+        Some((f.metadata().ok()?.len(), open_id(&f).ok()?))
     }
 }
 
@@ -183,17 +191,22 @@ pub fn dev_ino(p: &[u8]) -> Option<String> {
 /// inode themselves).
 #[cfg(windows)]
 pub fn name_id(p: &[u8]) -> std::io::Result<String> {
+    open_id(&open_to_look(p)?)
+}
+
+/// A handle for a file's attributes alone.
+#[cfg(windows)]
+fn open_to_look(p: &[u8]) -> std::io::Result<std::fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
         FILE_SHARE_WRITE,
     };
-    let f = std::fs::OpenOptions::new()
+    std::fs::OpenOptions::new()
         .access_mode(FILE_READ_ATTRIBUTES)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        .open(path(p))?;
-    open_id(&f)
+        .open(path(p))
 }
 
 /// `name_id` of an open file.

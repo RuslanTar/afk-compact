@@ -67,9 +67,9 @@ pub fn unmark(rc: &RunCtx, sid: &[u8], sid_dir: &[u8]) -> bool {
 }
 
 /// orphans::_test_gap: STORE_TEST_FINISH_GOLIVE=`<sid>=<src>=<dst>` (test mode).
-fn test_gap(sid: &[u8]) {
+fn test_gap(sid: &[u8]) -> Result<(), Died> {
     let Some(g) = crate::seams::get("STORE_TEST_FINISH_GOLIVE") else {
-        return;
+        return Ok(());
     };
     let g = fs::os_text(&g);
     let mut parts = g.splitn(3, |c| *c == b'=');
@@ -78,8 +78,9 @@ fn test_gap(sid: &[u8]) {
         && fs::path(src).is_file()
         && !fs::path(dst).exists()
     {
-        let _ = util::copy_file(src, dst, false, 0o600);
+        util::copy_file(src, dst, false, 0o600)?;
     }
+    Ok(())
 }
 
 /// orphans::_marked: the other sessions' markers, the oldest first.
@@ -114,6 +115,8 @@ pub enum Finish {
     Locked,
     /// Nothing to do; the lock's record could not be written (a full disk) when there is an error.
     None(Option<Died>),
+    /// Perl dies here: the test seam could not do its copy.
+    Failed(Died),
 }
 
 /// orphans::finish: reconcile in final mode for another session that has ended, in its context.
@@ -128,7 +131,9 @@ pub fn finish(rc: &mut RunCtx, sid: &[u8], budget_ms: i64, after: &mut After) ->
     if !rc.root_ok("handoff_root") || !sessions::ended(rc, sid) {
         return Finish::Live;
     }
-    test_gap(sid);
+    if let Err(e) = test_gap(sid) {
+        return Finish::Failed(e);
+    }
     let me = rc.sid().unwrap_or(b"").to_vec();
     let me8 = PStr::bytes(&me[..me.len().min(8)]);
     let owner = Owner {
@@ -214,6 +219,8 @@ pub struct Total {
     pub kept: usize,
     pub left: usize,
     pub lock_error: Option<Died>,
+    /// Where Perl's pass dies: it ended there, and the caller fails with it.
+    pub failed: Option<Died>,
 }
 
 struct Passing<'a, 'b> {
@@ -225,7 +232,7 @@ struct Passing<'a, 'b> {
 
 impl Passing<'_, '_> {
     fn late(&self) -> bool {
-        timefmt::clock_ms() >= self.deadline
+        self.total.failed.is_some() || timefmt::clock_ms() >= self.deadline
     }
 
     /// One session: 1 when it was finished.
@@ -239,6 +246,10 @@ impl Passing<'_, '_> {
         }
         let (saved, kept, left) = match finish(rc, sid, left_ms, self.after) {
             Finish::Finished { saved, kept, left } => (saved, kept, left),
+            Finish::Failed(e) => {
+                self.total.failed = Some(e);
+                return 0;
+            }
             Finish::None(Some(e)) => {
                 self.total.lock_error.get_or_insert(e);
                 return 0;
@@ -312,7 +323,7 @@ fn fullscan(rc: &mut RunCtx, me: &[u8], p: &mut Passing, max: Option<usize>, fro
         return;
     };
     let c = cursor(rc);
-    let mut last = match c.get("after").and_then(util::scalar) {
+    let mut last = match c.get("after").and_then(super::reconcile_state::text_of) {
         Some(a) if !from_start && of_this_version(rc, &c) => a.b,
         _ => Vec::new(),
     };
@@ -331,6 +342,9 @@ fn fullscan(rc: &mut RunCtx, me: &[u8], p: &mut Passing, max: Option<usize>, fro
         }
         if !stash_files(&under(&w, &sid)).is_empty() {
             done += p.one(rc, &sid);
+        }
+        if p.total.failed.is_some() {
+            return;
         }
         write_cursor(rc, &sid, false);
         last = sid;

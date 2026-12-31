@@ -39,6 +39,8 @@ pub struct Step {
     pub more: Vec<(String, Vec<u8>)>,
     /// Perl makes this call on both sides: it lays the files for the next one.
     pub perl: bool,
+    /// A shell line that starts the helper as `"$@"`.
+    pub shell: Option<&'static str>,
 }
 
 /// Files made first, then calls.
@@ -211,6 +213,12 @@ impl World {
                 c
             }
         };
+        if let Some(line) = s.shell {
+            let mut by = Command::new("/bin/sh");
+            by.args(["-c", line, "sh"]).arg(c.get_program());
+            by.args(c.get_args());
+            c = by;
+        }
         let mut child = c
             .args(&s.args)
             .env_clear()

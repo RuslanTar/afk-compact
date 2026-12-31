@@ -6,6 +6,8 @@ use super::rc::RunCtx;
 use super::util;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
+#[cfg(any(windows, test))]
+use crate::proc::ident::Probe;
 use crate::proc::ident::{self, Claude};
 use std::io::BufRead;
 
@@ -233,6 +235,51 @@ pub fn first_row(sid_dir: Option<&[u8]>, streams: &[Option<&[u8]>]) -> Option<f6
     alive
 }
 
+/// On Windows, whether the process of a record may still run. Only one that this helper can place, and
+/// that surely ended, does not: a record says so of its pid with `impl` (`native-win`, lock.rs), since the
+/// Perl helper's may hold an MSYS pid, which is another process's number, or none, to Windows. A record
+/// with no such word, or no pid, and a question that failed count as live.
+#[cfg(any(windows, test))]
+fn live_on_windows(
+    rec: &Val,
+    probe: impl Fn(u32) -> Probe,
+    start: impl Fn(u32) -> Option<String>,
+) -> bool {
+    let own = util::plain_at(rec, "impl").is_some_and(|i| i.b.starts_with(b"native-win"));
+    let pid = util::plain_at(rec, "pid").filter(|_| own);
+    let pid = pid.and_then(|p| std::str::from_utf8(&p.b).ok()?.parse().ok());
+    let Some(pid) = pid.filter(|p| *p > 0) else {
+        return true;
+    };
+    match probe(pid) {
+        Probe::Gone => false,
+        Probe::Unknown => true,
+        Probe::Runs => {
+            let then = util::plain_at(rec, "pid_lstart").filter(|l| !l.b.is_empty());
+            let then = then.map(|l| String::from_utf8_lossy(&l.b).into_owned());
+            let both = then.zip(start(pid));
+            both.is_none_or(|(then, now)| ident::same_start_text(&now, &then))
+        }
+    }
+}
+
+/// identity::alive for a per-process record: whether its process may still run.
+pub fn process_live(rec: &Val) -> bool {
+    #[cfg(windows)]
+    return live_on_windows(rec, ident::probe, ident::read_start_time);
+    #[cfg(unix)]
+    {
+        let text = |k: &str| rec.get(k).and_then(util::scalar);
+        let Some(pid) =
+            text("pid").filter(|p| !p.b.is_empty() && p.b.iter().all(u8::is_ascii_digit))
+        else {
+            return false;
+        };
+        let start = text("pid_lstart").map(|l| String::from_utf8_lossy(&l.b).into_owned());
+        crate::lock::alive(&pid.b, start.as_deref())
+    }
+}
+
 /// sessions::record_live: a live- record with no ended- twin still counts as live: one of another host,
 /// or with none, always; one of this host while its process runs.
 pub fn record_live(rec: &Val) -> bool {
@@ -241,17 +288,55 @@ pub fn record_live(rec: &Val) -> bool {
     if host.is_none_or(|h| !util::eq(&h, &here)) {
         return true;
     }
-    let text = |k: &str| rec.get(k).and_then(util::scalar);
-    let Some(pid) = text("pid").filter(|p| !p.b.is_empty() && p.b.iter().all(u8::is_ascii_digit))
-    else {
-        return false;
-    };
-    let start = text("pid_lstart").map(|l| String::from_utf8_lossy(&l.b).into_owned());
-    crate::lock::alive(&pid.b, start.as_deref())
+    process_live(rec)
 }
 
 /// sessions::ended: another session may finish this one's stashes: it has a record, and none is live.
 pub fn ended(rc: &RunCtx, sid: &[u8]) -> bool {
     let r = records_for(rc, sid);
     r.n > 0 && !r.live.iter().any(|l| record_live(&l.rec))
+}
+
+#[cfg(test)]
+mod windows_tests {
+    use super::*;
+
+    /// Windows: only a process that this very helper could place, and that surely ended, is not live.
+    #[test]
+    fn a_process_that_cannot_be_placed_is_live() {
+        const T: &str = "Tue Oct 20 14:05:12 2026";
+        let live = |rec: &str, p: Probe, now: Option<&str>| {
+            let rec = jsonc::decode(rec.as_bytes()).unwrap();
+            live_on_windows(&rec, |_| p, |_| now.map(String::from))
+        };
+        let own = |more: &str| format!("{{\"impl\":\"native-win\"{more}}}");
+        let mine = own(&format!(",\"pid\":12044,\"pid_lstart\":\"{T}\""));
+        // the Perl helper's record: an MSYS pid perhaps, whatever a process of that number says
+        let msys = format!("{{\"pid\":772,\"pid_lstart\":\"{T}\"}}");
+        for p in [Probe::Gone, Probe::Runs, Probe::Unknown] {
+            assert!(live(&msys, p, Some("Tue Oct 20 15:00:00 2026")), "{p:?}");
+        }
+        // this helper's own
+        assert!(!live(&mine, Probe::Gone, None));
+        assert!(live(&mine, Probe::Unknown, None));
+        assert!(live(&mine, Probe::Runs, Some(T)));
+        assert!(
+            live(&mine, Probe::Runs, None),
+            "a start that cannot be read"
+        );
+        assert!(
+            !live(&mine, Probe::Runs, Some("Tue Oct 20 15:00:00 2026")),
+            "the pid is another's now"
+        );
+        // a record that names no pid, or no start
+        for rec in [
+            own(""),
+            own(",\"pid\":\"x\""),
+            own(",\"pid\":0"),
+            own(",\"pid\":[1]"),
+        ] {
+            assert!(live(&rec, Probe::Gone, None), "{rec}");
+        }
+        assert!(live(&own(",\"pid\":12044"), Probe::Runs, Some(T)));
+    }
 }
