@@ -140,6 +140,15 @@ pub fn read_start_time(pid: u32) -> Option<String> {
     os::start_time(pid)
 }
 
+/// identity::start_epoch: the seconds of a process's start, not cached. Linux: as /proc has it, never through the
+/// text in local time, which names two times in the hour a clock is set back.
+pub fn read_start_epoch(pid: u32) -> Option<i64> {
+    #[cfg(target_os = "linux")]
+    return os::start_epoch(pid);
+    #[cfg(not(target_os = "linux"))]
+    read_start_time(pid).and_then(|s| lstart_epoch(&s))
+}
+
 /// identity::_proc_stat's pattern `^\d+ \((.*)\) (\S) (\d+)(?: \S+){17} (\d+)` with /s
 /// (field 22): (comm, ppid, the start field). comm ends at the
 /// last `)` after which the rest matches (the greedy `.*`), so it may hold spaces,
@@ -734,9 +743,13 @@ mod os {
         if hz > 0 { hz as u64 } else { 100 }
     }
 
-    pub fn start_time(pid: u32) -> Option<String> {
+    pub fn start_epoch(pid: u32) -> Option<i64> {
         let (_, _, ticks) = super::proc_stat(&stat(pid)?)?;
-        let epoch = btime().checked_add(i64::try_from(ticks / hz()).ok()?)?;
+        btime().checked_add(i64::try_from(ticks / hz()).ok()?)
+    }
+
+    pub fn start_time(pid: u32) -> Option<String> {
+        let epoch = start_epoch(pid)?;
         let t = timefmt::localtime(epoch)?;
         let day = timefmt::DAYS[t.wday as usize % 7];
         let mon = timefmt::MONS[(t.mon as usize + 11) % 12];

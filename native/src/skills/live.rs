@@ -20,7 +20,7 @@ pub fn host() -> String {
 /// identity::start_epoch: when a pid's process started, read now, so a reused pid shows its new
 /// start.
 pub fn start_epoch(pid: u32) -> Option<i64> {
-    ident::read_start_time(pid).and_then(|s| ident::lstart_epoch(&s))
+    ident::read_start_epoch(pid)
 }
 
 /// skills::core::lstart: a pid's start time as the records hold it.

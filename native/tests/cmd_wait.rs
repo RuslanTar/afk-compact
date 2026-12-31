@@ -355,3 +355,31 @@ fn an_ended_child_of_the_helper() {
         assert!(out.starts_with("wait: done pid-exit:"), "{helper:?}: {o:?}");
     }
 }
+
+/// Two starts an hour apart that New York's clock calls the same: each is told from the other.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_start_in_the_hour_set_back() {
+    let st = Stage::new("wait-dst");
+    // SAFETY: sysconf takes a constant and returns a number.
+    let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+    let (boot, first, second) = (1_762_000_000i64, 1_762_061_400i64, 1_762_065_000i64);
+    let call = |want: &str, start: i64, asked: i64| {
+        let ticks = (start - boot) * hz;
+        look(want, &["--for", &format!("pid-exit:@PID@{asked}")])
+            .env("TZ", "America/New_York")
+            .env("STORE_TEST_PROC_ROOT", "@D/proc")
+            .file("proc/stat", format!("cpu 1\nbtime {boot}\n"))
+            .file(
+                format!("proc/{}/stat", std::process::id()),
+                format!("1 (x) S 1 1 1 0 -1 4194368 95 0 0 0 0 0 0 0 20 0 1 0 {ticks} 1 1\n"),
+            )
+    };
+    let c = [
+        call("10 ", first, first),
+        call("10 ", second, second),
+        call("0 wait: done pid-exit:@PID@", first, second).holds("note=reused"),
+        call("0 wait: done pid-exit:@PID@", second, first).holds("note=reused"),
+    ];
+    same(&st, &c);
+}

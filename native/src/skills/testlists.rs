@@ -451,6 +451,8 @@ impl super::wait_scan::Clock for Play {
                 std::fs::write("aside", text).unwrap();
                 std::fs::rename("aside", path).unwrap();
             }
+            // the old file stays: a new one of that name cannot get its inode number
+            "away" => std::fs::rename(path, "away").unwrap(),
             "del" => std::fs::remove_file(path).unwrap(),
             "dir" => std::fs::create_dir(path).unwrap(),
             _ => {}
