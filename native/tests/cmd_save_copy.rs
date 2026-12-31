@@ -1602,6 +1602,7 @@ fn a_handoff_that_is_no_file_is_not_opened() {
     let files = vec![record(N1, ""), file("a", plain(N1))];
     let (done, met) = (AtomicBool::new(false), AtomicBool::new(false));
     std::thread::scope(|s| {
+        let _end = common::SetAtEnd(&done);
         // opens only while a reader waits, and lets it go on
         s.spawn(|| {
             while !done.load(SeqCst) {
@@ -1619,7 +1620,6 @@ fn a_handoff_that_is_no_file_is_not_opened() {
             &[save(N1, "@/a", "mod", "main", &[])],
             &make,
         );
-        done.store(true, SeqCst);
     });
     assert!(!met.load(SeqCst), "a call opened the FIFO");
 }

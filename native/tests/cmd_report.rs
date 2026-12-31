@@ -767,9 +767,8 @@ fn what_only_reads_starts_no_git_and_opens_no_fifo() {
                     }
                 });
                 // (the files are read once the FIFOs are gone)
-                let a = w.answer(who, &words(args));
-                done.store(true, SeqCst);
-                a
+                let _end = common::SetAtEnd(&done);
+                w.answer(who, &words(args))
             });
             for f in fifos {
                 std::fs::remove_file(at(f)).unwrap();
