@@ -1944,9 +1944,23 @@ fn sweep_stops_at_its_deadline() {
         steps: vec![sweep(NONCE, &[])],
         ..Case::default()
     };
-    let ran = w.same(&[case]);
-    let out = String::from_utf8_lossy(&ran[0][0].1).into_owned();
-    assert!(out.contains("referenced_budget=2"), "{out}");
+    // and inside a file: its many hits take longer than the budget, so the file is only named too
+    let dense = b"tok q7Zp4Xk2Lm9Rb3Vt8Nc1Hy6Jw5Gd0Fs+Ea/Ui2Ko7Pl3Mn\n".repeat(200_000);
+    let inside = Case {
+        name: "inside a file",
+        files: vec![
+            src("dense.bin", dense),
+            src("plain.txt", "plain\n"),
+            cited(&["@/src/dense.bin", "@/src/plain.txt"]),
+        ],
+        env: vec![("STORE_TEST_SWEEP_BUDGET_MS", "300")],
+        steps: vec![sweep(NONCE, &[])],
+        ..Case::default()
+    };
+    for r in w.same(&[case, inside]) {
+        let out = String::from_utf8_lossy(&r[0].1).into_owned();
+        assert!(out.contains("referenced_budget=2"), "{out}");
+    }
 }
 
 /// With no spec, or one without secret rules, no file can be called clean: none is copied.
