@@ -1071,6 +1071,20 @@ fn citations() {
         c.1.extend([Some(text), Some(t.at("in/b").into_bytes())]);
         calls.push(c);
     }
+    // letters newer than Perl's tables stand before a path; older ones do not
+    for c in [
+        "\u{1c89}",
+        "\u{870}",
+        "\u{323af}",
+        "\u{e9}",
+        "\u{4e2d}",
+        "_",
+    ] {
+        let mut l = in_ctx(&t, "cited", &[]);
+        let text = format!("x {c}evidence/a/log y");
+        l.1.extend([Some(text.into_bytes()), Some(t.at("in/b").into_bytes())]);
+        calls.push(l);
+    }
     let tree = || {
         put(t.0.join("in/b/evidence/a/log"), "x");
         put(t.0.join("home/a/log"), "x");

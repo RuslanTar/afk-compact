@@ -2349,6 +2349,12 @@ pub(crate) const RUST_ONLY_WORD: &[(u32, u32)] = &[
 /// Code points Perl 5.34's `\w` takes and the engines' does not.
 pub(crate) const PERL_ONLY_WORD: &[(u32, u32)] = &[];
 
+/// Perl's `\w` for one character of a text in characters.
+pub(crate) fn is_word(c: char) -> bool {
+    let i = PERL_WORD.partition_point(|&(_, hi)| hi < c as u32);
+    PERL_WORD.get(i).is_some_and(|&(lo, _)| lo <= c as u32)
+}
+
 #[rustfmt::skip]
 pub(crate) const PERL_HSPACE: &[(u32, u32)] = &[
     (0x9, 0x9), (0x20, 0x20), (0xA0, 0xA0), (0x1680, 0x1680), (0x2000, 0x200A), (0x202F, 0x202F),

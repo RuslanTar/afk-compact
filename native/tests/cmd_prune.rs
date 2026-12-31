@@ -168,7 +168,7 @@ fn store(w: &World) {
     // drafts: a young one names a file, an old one names another, a published one a third
     let named = |f: &str| {
         format!(
-            "{{\"copy\":\"{}\"}}\n[1]\nno json\n",
+            "{{\"copy\":\"{}\",\"note\":\"a raw\ttab\"}}\n[1]\nno json\n",
             abs(&format!("{h}/evidence/2026-08-01_draft/{f}"))
         )
     };
@@ -341,6 +341,20 @@ fn the_settings_and_the_roots() {
     };
     for v in ["0", "30", "60.5", "0.5", "\"45\"", "\"x\"", "-3", "null"] {
         same(&w, &days(v), &[], true);
+    }
+    // a number that Perl writes with an exponent is no number to its check
+    same(&w, &days("100000000000000000000000"), &[], true);
+    // so many days that their seconds are no integer: everything is young
+    for v in [
+        "106751991167301",
+        "9007199254740993",
+        "9223372036854775807",
+        "18446744073709551615",
+        "9007199254740993.5",
+        "9223372036854775806.5",
+    ] {
+        let n = same(&w, &days(v), &[], true);
+        assert!(has(&n[1].1, "2026-08-01_old/log.txt"), "{v}: {:?}", n[1].0);
     }
     // the old default folders and --root folders are listed, never written
     let more = |w: &World| {

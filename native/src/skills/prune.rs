@@ -22,7 +22,7 @@ use crate::corelib::cachestate;
 use crate::corelib::disposable_legacy::disposable_legacy;
 use crate::corelib::settings_rules;
 use crate::corelib::util;
-use crate::jsonc::PStr;
+use crate::jsonc::{self, Num, PStr};
 use crate::plat::fs;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -402,10 +402,7 @@ fn without_line(p: &[u8], chars: bool) -> Option<&[u8]> {
 fn word_char(cp: u64, chars: bool) -> bool {
     match u32::try_from(cp).ok().and_then(char::from_u32) {
         Some(c) if c.is_ascii() => c.is_ascii_alphanumeric() || c == '_',
-        Some(c) if chars => {
-            thread_local!(static W: regex::Regex = regex::Regex::new(r"\w").expect("a pattern"));
-            W.with(|w| w.is_match(c.encode_utf8(&mut [0; 4])))
-        }
+        Some(c) if chars => crate::rx::is_word(c),
         _ => false,
     }
 }
@@ -849,25 +846,47 @@ fn decimal(t: &[u8], digits: usize) -> Option<f64> {
     std::str::from_utf8(t).ok().filter(|_| ok)?.parse().ok()
 }
 
+/// `$now - $days * 86400`. The setting has no upper bound: a product past an integer is a time long before
+/// any file's, as Perl's float is.
+fn cut_of(now: i64, days: Num) -> i64 {
+    let days = match days {
+        Num::Iv(d) => Some(d),
+        Num::Uv(_) => None,
+        Num::Nv(d) => (d < 9_223_372_036_854_775_808.0).then_some(d as i64),
+    };
+    let s = days.and_then(|d| d.checked_mul(86400));
+    s.and_then(|s| now.checked_sub(s)).unwrap_or(i64::MIN)
+}
+
 /// `--days`, else the setting, else the default; and which it was.
-fn age(c: &Sctx, o: &cli::Opts) -> Result<(i64, &'static str), End> {
+fn age(c: &Sctx, o: &cli::Opts) -> Result<(Num, &'static str), End> {
     if let Some(d) = o.text("days") {
         let ok = matches!(d.b.as_slice(), [b'1'..=b'9', r @ ..] if r.len() <= 4 && r.iter().all(u8::is_ascii_digit));
         let n = String::from_utf8_lossy(&d.b).parse().ok().filter(|_| ok);
         let n = n.ok_or_else(|| End::usage("--days takes a whole number of days, 1 or more"))?;
-        return Ok((n, "--days"));
+        return Ok((Num::Iv(n), "--days"));
     }
     let kept = c.setting_text("disposable_keep_days");
-    let kept = kept.and_then(|k| decimal(&k.b, usize::MAX)).unwrap_or(0.0);
+    let kept = kept.filter(|k| decimal(&k.b, usize::MAX).is_some());
+    let text = kept.map_or("0".into(), |k| String::from_utf8_lossy(&k.b).into_owned());
+    // an integer keeps every digit, as Perl's `int` does
+    let days = match jsonc::perl_num_from_literal(&text) {
+        Num::Nv(d) => Num::Nv(d.trunc()),
+        d => d,
+    };
+    let kept = decimal(text.as_bytes(), usize::MAX).unwrap_or(0.0);
     Ok(if kept >= 1.0 {
-        (kept as i64, "disposable_keep_days")
+        (days, "disposable_keep_days")
     } else if kept > 0.0 {
         (
-            DEFAULT_DAYS,
+            Num::Iv(DEFAULT_DAYS),
             "the default; disposable_keep_days is under 1 day",
         )
     } else {
-        (DEFAULT_DAYS, "the default; disposable_keep_days is 0")
+        (
+            Num::Iv(DEFAULT_DAYS),
+            "the default; disposable_keep_days is 0",
+        )
     })
 }
 
@@ -998,7 +1017,8 @@ fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
         return Err(End::refuse(why));
     }
     let now = sutil::now();
-    let cut = now - days * 86400;
+    let cut = cut_of(now, days);
+    let days = jsonc::fmt_num(days);
 
     let (mut roots, notes) = roots(&c, &o.list("root"));
     // no root may touch a protected path: asked before anything is listed
