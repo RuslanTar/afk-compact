@@ -4,6 +4,8 @@
 #![allow(dead_code)] // each test file uses its part
 
 pub mod stage;
+/// Whole calls through both helpers, for the files of the commands and the hooks.
+pub mod twin;
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};

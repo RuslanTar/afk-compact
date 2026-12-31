@@ -1,6 +1,6 @@
 //! sessions: the per-process records and the lineage (plugin/helper/lib/sessions.pm): where they are, and
-//! what reads them. Every reader looks in the effective root, then in the legacy one. What writes them
-//! (`write_live`, `write_ended`, `close_gone`, `write_lineage`, `prune_records`) comes with the hooks.
+//! what reads them. Every reader looks in the effective root, then in the legacy one. What writes them is
+//! in live_records.rs.
 
 use super::rc::RunCtx;
 use super::util;
@@ -28,7 +28,7 @@ pub fn key(c: &Claude) -> String {
     format!("{}-{}", c.pid, start.unwrap_or(0))
 }
 
-fn read_object(path: &[u8]) -> Option<Val> {
+pub(super) fn read_object(path: &[u8]) -> Option<Val> {
     let raw = fs::read_file(path, None)?;
     jsonc::decode(&raw).ok().filter(util::is_hash)
 }

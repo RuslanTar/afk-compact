@@ -112,6 +112,7 @@ pub const PORTED: &[&str] = &[
     "corelib",
     "approvals",
     "w_root_check",
+    "assemble_goldens",
     "watch_end",
     "rollup",
     "skills",

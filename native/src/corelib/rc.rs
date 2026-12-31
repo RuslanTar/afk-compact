@@ -6,8 +6,9 @@
 //! ([`NeedsPerl`]) can still be handed over whole (handover.rs). Every command goes through
 //! [`RunCtx::start`] (or args::init_sid, which adds the session-id checks and the preamble).
 //!
-//! Not here, as no command of slices A and B reaches them: `mode`, `note_dispatch` and `note_transcript` (hooks; so cc_version has neither the
-//! `mod` nor the `transcript` source), the old disposable root, `set_sid`.
+//! Not here, as no command of slices A and B reaches them: `mode`, the old disposable root.
+//! A hook reads its settings and roots before stdin, so it names its session later (`set_sid`), and its
+//! root checks share one deadline (`init_by`).
 
 use super::ctx::Ctx;
 use super::log::{self, Envelope};
@@ -55,6 +56,9 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
+        // the hook events (hook/mod.rs)
+        "hook.PreCompact" | "hook.PostCompact" | "hook.Stop" | "hook.SessionEnd"
+        | "hook.SessionStart" => RECONCILE,
         _ => &[],
     }
 }
@@ -129,6 +133,14 @@ pub struct RunCtx {
     other: Option<Other>,
     /// secrets.pm's $DEADLINE, which the sweep sets while it runs.
     pub scan_deadline: crate::secrets::By,
+    noted: Noted,
+}
+
+/// What a hook noted for cc_version: the dispatch record it matched and the payload's transcript path.
+#[derive(Default)]
+struct Noted {
+    dispatch: Option<Val>,
+    transcript: Option<PStr>,
 }
 
 /// The cross-session finish: whose rows are written.
@@ -201,6 +213,11 @@ impl RunCtx {
 
     /// rc::init.
     pub fn init(ctx: Ctx, a: Init) -> Result<RunCtx, NeedsPerl> {
+        RunCtx::init_by(ctx, a, None)
+    }
+
+    /// rc::init with roots.pm's $DEADLINE, in `timefmt::clock_ms` time: a hook's root checks share it.
+    pub fn init_by(ctx: Ctx, a: Init, deadline: Option<i64>) -> Result<RunCtx, NeedsPerl> {
         let settings = settings::resolve(&ctx, &a.flags);
         let spec = Spec::load(&ctx);
         let prod = prod(
@@ -242,7 +259,8 @@ impl RunCtx {
         }
         let extra = Arc::new(secret_extra(settings.value("secret_extra_rules")));
         let paths = paths::for_settings(&ctx, &settings);
-        let roots = Roots::host();
+        let mut roots = Roots::host();
+        roots.deadline = deadline;
         let checks = roots.check(&paths);
         // the watch folder in force: log_dir, else the default root's when log_dir is refused
         let mut watch = paths.watch.clone();
@@ -282,12 +300,34 @@ impl RunCtx {
             user: UserRe::for_sub(a.sub),
             rules: None,
             other: None,
+            noted: Noted::default(),
             scan_deadline: None,
         })
     }
 
     pub fn sid(&self) -> Option<&[u8]> {
         self.sid.as_deref()
+    }
+
+    /// rc::set_sid.
+    pub fn set_sid(&mut self, sid: &[u8]) {
+        self.sid = Some(sid.to_vec());
+    }
+
+    /// rc::note_dispatch: the dispatch record this call matched, the first source of cc_version when the
+    /// mod wrote it.
+    pub fn note_dispatch(&mut self, rec: Option<&Val>) {
+        self.noted.dispatch = rec.cloned();
+        self.cc = None;
+    }
+
+    /// rc::note_transcript: the payload's transcript path, a source of cc_version; an empty one, a list
+    /// and an object note nothing.
+    pub fn note_transcript(&mut self, path: Option<&Val>) {
+        if let Some(p) = path.and_then(util::plain).filter(|p| !p.b.is_empty()) {
+            self.noted.transcript = Some(p);
+            self.cc = None;
+        }
     }
 
     /// rc::root: the effective handoff root, which writers use.
@@ -367,9 +407,11 @@ impl RunCtx {
         let sid = self.sid.replace(sid.to_vec());
         let claude = self.claude.replace(claude);
         let cc = std::mem::take(&mut self.cc);
+        let noted = std::mem::take(&mut self.noted);
         let other = self.other.replace(other);
         let r = f(self);
         (self.sid, self.claude, self.cc, self.other) = (sid, claude, cc, other);
+        self.noted = noted;
         r
     }
 
@@ -397,8 +439,9 @@ impl RunCtx {
         self.claude.as_ref().expect("set above")
     }
 
-    /// rc::cc_version and cc_version_src: Claude Code's version and where it is from: `exec`
-    /// (CLAUDE_CODE_EXECPATH), else `mirror` (<watch>/version.json).
+    /// rc::cc_version and cc_version_src: Claude Code's version and where it is from: `mod` (the noted
+    /// dispatch record of the mod's), `exec` (CLAUDE_CODE_EXECPATH), `transcript` (the newest row of the
+    /// noted one), else `mirror` (<watch>/version.json).
     pub fn cc_version(&mut self) -> Option<(PStr, &'static str)> {
         if self.cc.is_none() {
             self.cc = Some(self.read_cc_version());
@@ -407,6 +450,13 @@ impl RunCtx {
     }
 
     fn read_cc_version(&self) -> Option<(PStr, &'static str)> {
+        if let Some(d) = &self.noted.dispatch {
+            let channel = d.get("channel").and_then(util::scalar);
+            let v = util::plain_at(d, "cc_version").filter(|v| version_ok(&v.b));
+            if let Some(v) = v.filter(|_| channel.is_some_and(|c| c.b.starts_with(b"mod-"))) {
+                return Some((v, "mod"));
+            }
+        }
         if let Some(v) = exec_version() {
             return Some((v, "exec"));
         }

@@ -5,10 +5,11 @@
 use crate::args::{self, Parsed, Stop};
 use crate::corelib::rc::{Init, RunCtx};
 use crate::corelib::settings_read::flags_from;
+use crate::corelib::status::join_copies;
 use crate::corelib::status::{
     health, idle, plugin, restart, rights, roots, session, usage, values, window,
 };
-use crate::corelib::{disposable_legacy, rollup};
+use crate::corelib::{disposable_legacy, job_stop, rollup, rollup_rows};
 use crate::jsonc::PStr;
 use crate::skills::core_queue;
 use crate::testkit::{Ctx, Tv};
@@ -64,6 +65,9 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
         out.push(window::settings_only_line(&rc));
     }
     if sid.is_some() {
+        let mut rolls = rollup_rows::rows(&rc.sid_dir().unwrap_or_default());
+        join_copies(&mut rolls, &classic);
+        out.extend(session::compaction_lines(&rc, &rolls));
         out.push(session::escalation_line(&mods, &classic));
         out.push(session::halt_line(&rc, &mods, None));
         out.push(session::policy_line(&mods));
@@ -78,7 +82,9 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
     out.extend(roots::root_lines(&rc));
     out.extend(roots::legacy_lines(&rc));
     out.extend(roots::mode_lines(&mut rc, cwd));
-    out.extend(rights::relaunch_lines(&rc, rc.sid_dir().as_deref(), &[]));
+    let dir = rc.sid_dir();
+    let pending = dir.as_deref().map_or_else(Vec::new, job_stop::unmatched);
+    out.extend(rights::relaunch_lines(&rc, dir.as_deref(), &pending));
     out.extend(restart::restart_lines(&mut rc, sid, &mods));
     out.extend(rights::prod_lines(&rc));
     out.extend(rights::protected_lines(&rc));

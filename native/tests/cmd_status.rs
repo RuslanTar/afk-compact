@@ -4,12 +4,10 @@
 #![cfg(unix)]
 
 mod common;
-#[path = "common/twin.rs"]
-mod twin;
 
+use common::twin::{Case, NOW_S, Ran, SID, Step, Who, World, all_same};
 use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
-use twin::{Case, NOW_S, Ran, SID, Step, Who, World, all_same};
 
 /// status.pl's last line, and what stands in its place: `run` with the lines that need another package's
 /// function left out.
@@ -24,7 +22,6 @@ const PARTS: &str = r#"sub parts {
     }
     no warnings qw(redefine once);
     *plugver::line = sub { undef };
-    *jobrec::unmatched = sub { return [] };
     *cachestate::last_main = sub { undef };
     *sessions::count_fresh = sub { 1 };
     require "gsd.pm";
@@ -75,6 +72,11 @@ fn world(tag: &str) -> World {
         &perl[at..at + perl[at..].find(to).unwrap()]
     };
     let blocks = [
+        cut(
+            "    my $rolls = rollup::join_copies(",
+            "    push @out, summary_form_lines($sid);",
+        ),
+        cut("    # a kept rollup size", "    # escalations\n"),
         cut("    # escalations\n", "    # halt and continues"),
         cut(
             "    my $now = util::now();\n    my ($rec)",
@@ -972,6 +974,9 @@ fn the_sessions_state() {
         format!("{{\"ts\":\"{ts}\",\"ev\":\"continue\",\"result\":\"{result}\"}}\n")
     };
     let file = |more: &str| format!("{{\"v\":1,\"sid\":\"{SID}\"{more}}}");
+    let rollup = at(&format!("{SID}/compactions.jsonl"));
+    let done = ",\"copy\":\"saved\",\"copy_path\":\"r/a.md\",\"verdict\":\"ok\",\"seat_state\":\"seat\",\"trigger\":\"manual\"";
+    let pending = "{\"task_id\":\"t1\",\"sha256\":\"s1\"}\n{\"task_id\":\"t2\",\"sha256\":\"s1\"}\n{\"sha256\":\"s1\"}\n";
     let one = |name: &str| base(&w, name, "\"max_auto_continues_per_hour\":\"3.9\"", "");
     let all = [
         one("escalations")
@@ -1017,6 +1022,15 @@ fn the_sessions_state() {
             .file(&classic(), row("health_compaction", "")),
         one("unfiled, stale").file(&unfiled, file(",\"stale\":true")),
         one("unfiled, another's").file(&unfiled, "{\"v\":1,\"sid\":\"x\",\"stale\":true}"),
+        one("compactions")
+            .file(&rollup, (0..5).map(|i| compaction(&format!("a0a0000{i}"), done)).collect::<String>()
+                + &compaction("b0b00001", ",\"pre_tokens\":5,\"verdict\":\"late\"")
+                + &compaction("b0b00002", ",\"copy_path\":\"répo/x.md\",\"verdict\":\"ok-other\",\"seat_state\":null")
+                + &row("compaction_boundary", ",\"nonce\":\"b0b00001\",\"pre_tokens\":6,\"trigger\":\"auto\""))
+            .file(&classic(), row("copy", ",\"nonce\":\"b0b00001\",\"result\":\"late\",\"rel_path\":\"r/b.md\",\"pointer\":true")),
+        one("relaunches")
+            .file(&at(&format!("{SID}/relaunch-pending.jsonl")), pending)
+            .file(&at(&format!("{SID}/jobs.jsonl")), "{\"ev\":\"job\",\"relaunch_of\":\"t1\",\"command_sha256\":\"s1\"}\n"),
     ]
     .map(|c| c.step(call(&w, &[])));
     let ran = same(&w, &all);
@@ -1026,4 +1040,9 @@ fn the_sessions_state() {
     has(6, "continues this hour: 1 of 3\n");
     has(7, "unfiled 4");
     has(9, "unfiled not checked");
+    has(
+        11,
+        "compactions: 7 in this session; last 5 (2 not ok) · join_conflict 1:\n",
+    );
+    has(11, "· late · pointer /");
 }
