@@ -239,7 +239,6 @@ pub fn run(rc: &mut RunCtx, a: &Ask) -> Result<Vec<u8>, Stop> {
     let named = lane.as_ref().and_then(Lane::named);
     let queued = named.and_then(|n| n.queued_line.clone());
     let measured = block.defined();
-    let count = inv.len();
     let mut o = map(vec![
         ("measured_block", block),
         (
@@ -260,6 +259,8 @@ pub fn run(rc: &mut RunCtx, a: &Ask) -> Result<Vec<u8>, Stop> {
         ),
     ]);
     let json = shrink(&mut o);
+    // the row counts what the cut left
+    let count = o.at("inventory").items().len();
     if let Some(d) = &sid_dir {
         let file = util::join(&[d, b"/checkpoint/", a.nonce, b".json"]);
         let _ = crate::lock::write_excl(&file, &[&json[..], b"\n"].concat(), 0o600);

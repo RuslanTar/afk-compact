@@ -2,11 +2,11 @@
  "id": "AT-GR-03 gsd path guard, drive-form git toplevel (MSYS)",
  "layer": "H",
  "owner": "skills",
- "note": "The GSD path guard of measure <handoff> under MSYS or Cygwin perl (Git Bash), where Git for Windows prints the toplevel in drive form (C:/...). The guard joined that toplevel to the cwd, so every STATE.md read as outside this worktree. The worktree, and a gsd path in drive form, are now read in their /c/ form (util::posix_form) before the compare. Sitting 4, P3: skills gitfacts reads git's toplevel in that form where it enters, so measure's worktree line and locate's state-file line print it as the cwd is printed, not in drive form. Seams: STORE_TEST_OS=msys, STORE_TEST_CYGDRIVE (C: reads as $TMP/cyg/c), and a git first on PATH that prints $TMP/cyg/c/... as C:/... A nested checkout's STATE.md is still not read. On macOS and Linux a drive path keeps its old reading.",
+ "note": "Perl only (STORE_HELPER): its seams stand in for the Perl of Git Bash, which the native helper has no part of. The GSD path guard of measure <handoff> under MSYS or Cygwin perl (Git Bash), where Git for Windows prints the toplevel in drive form (C:/...). The guard joined that toplevel to the cwd, so every STATE.md read as outside this worktree. The worktree, and a gsd path in drive form, are now read in their /c/ form (util::posix_form) before the compare. Sitting 4, P3: skills gitfacts reads git's toplevel in that form where it enters, so measure's worktree line and locate's state-file line print it as the cwd is printed, not in drive form. Seams: STORE_TEST_OS=msys, STORE_TEST_CYGDRIVE (C: reads as $TMP/cyg/c), and a git first on PATH that prints $TMP/cyg/c/... as C:/... A nested checkout's STATE.md is still not read. On macOS and Linux a drive path keeps its old reading.",
  "path_prepend": ["$TMP/drive-git"],
  "now": "2026-10-26T14:05:12+03:00",
  "tz": "Etc/GMT-3",
- "env": {"STORE_TEST_OS": "msys", "STORE_TEST_CYGDRIVE": "$TMP/cyg"},
+ "env": {"STORE_HELPER": "perl", "STORE_TEST_OS": "msys", "STORE_TEST_CYGDRIVE": "$TMP/cyg"},
  "steps": [
   {"setup": [
     {"stub": "git", "dir": "$TMP/drive-git", "script": "out=$(PATH=${PATH#*:} git \"$@\"); rc=$?\n[ -n \"$out\" ] && printf '%s\\n' \"$out\" | sed 's#^.*/cyg/c/#C:/#'\nexit $rc"},

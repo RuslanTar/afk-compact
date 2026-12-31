@@ -104,6 +104,11 @@ impl Counts {
 
 /// reconcile::run: one reconciler a session at a time; the lock is waited for 300 ms.
 pub fn run(rc: &mut RunCtx, ask: &Ask) -> Counts {
+    run_sweeping(rc, ask, SWEEP_MIN_MS)
+}
+
+/// `run` with another least time for a sweep (`__test reconcile_run`).
+pub fn run_sweeping(rc: &mut RunCtx, ask: &Ask, sweep_min_ms: i64) -> Counts {
     let mut n = Counts::default();
     let Some(sd) = rc.sid_dir() else { return n };
     let owner = Owner {
@@ -112,7 +117,7 @@ pub fn run(rc: &mut RunCtx, ask: &Ask) -> Counts {
     };
     let lock = util::join(&[&sd, b"/reconcile.lock"]);
     let got = rc.with_lock(&lock, &owner, 300, |rc| {
-        let _ = run_in(rc, ask, &mut n, &sd);
+        let _ = run_in(rc, ask, &mut n, &sd, sweep_min_ms);
     });
     match got {
         Err(LockErr::Timeout) => n.busy = true,
@@ -129,7 +134,7 @@ pub fn run(rc: &mut RunCtx, ask: &Ask) -> Counts {
 pub fn run_locked(rc: &mut RunCtx, ask: &Ask) -> Counts {
     let mut n = Counts::default();
     if let Some(sd) = rc.sid_dir() {
-        let _ = run_in(rc, ask, &mut n, &sd);
+        let _ = run_in(rc, ask, &mut n, &sd, SWEEP_MIN_MS);
     }
     n
 }
@@ -254,6 +259,7 @@ struct Run<'a> {
     sid: Vec<u8>,
     sd: Vec<u8>,
     deadline: i64,
+    sweep_min_ms: i64,
     now: f64,
     st: State,
     disp: Vec<Dated>,
@@ -278,13 +284,20 @@ fn read_max() -> u64 {
     seam.and_then(|v| v.parse().ok()).unwrap_or(state::READ_MAX)
 }
 
-fn run_in(rc: &mut RunCtx, ask: &Ask, n: &mut Counts, sd: &[u8]) -> Result<(), Stop> {
+fn run_in(
+    rc: &mut RunCtx,
+    ask: &Ask,
+    n: &mut Counts,
+    sd: &[u8],
+    sweep_min_ms: i64,
+) -> Result<(), Stop> {
     let deadline = timefmt::clock_ms() + ask.budget_ms;
     let mut run = Run {
         ask,
         sid: rc.sid().unwrap_or(b"").to_vec(),
         sd: sd.to_vec(),
         deadline,
+        sweep_min_ms,
         now: timefmt::now(),
         st: State::load(sd),
         disp: Vec::new(),
@@ -343,7 +356,7 @@ impl Run<'_> {
         keys: Vec<Vec<u8>>,
     ) -> bool {
         if scope != Scope::Main
-            || self.left() >= SWEEP_MIN_MS
+            || self.left() >= self.sweep_min_ms
             || !util::truthy(Some(rc.settings.value("auto_evidence")))
         {
             return false;

@@ -800,6 +800,8 @@ libc	src/watchexport/cli.rs	W_OK	whether the folder for the zip can be written (
 ## src/skills/wait.rs
 
 ## src/skills/wait_scan.rs
+libc	src/skills/wait_scan.rs	waitpid	wait: a job whose parent became this helper is reaped, so its end is seen (wait.pm _running)
+libc	src/skills/wait_scan.rs	WNOHANG	the same call
 
 ## src/skills/jobs.rs
 

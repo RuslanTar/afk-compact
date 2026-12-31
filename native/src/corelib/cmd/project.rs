@@ -1,4 +1,3 @@
 //! `project` (plugin/helper/cmd/project.pl), parts C and D of the port.
 
-/// None until the command is ported (cmd/mod.rs).
-pub const RUN: Option<crate::Run> = None;
+pub const RUN: Option<crate::Run> = Some(crate::skills::project_cmd::run);

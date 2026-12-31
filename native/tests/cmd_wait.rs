@@ -334,3 +334,24 @@ fn another_spec() {
     std::fs::remove_file(&file).unwrap();
     same(&st, &c.map(|c| c.wants("3 REFUSED: spec-missing\n")));
 }
+
+/// A job whose parent became the helper (a shell that ran `job & store wait ..`): its end is seen, though
+/// nobody else reaps it.
+#[test]
+fn an_ended_child_of_the_helper() {
+    const START: &str = "pipe(my $r, my $w); my $p = fork; exit 0 if !$p; close $w; <$r>; \
+                         exec @ARGV, 'wait', '--for', \"pid-exit:$p\", '--max', '60'";
+    let main = common::pair::repo().join("plugin/helper/main.pl");
+    let native = env!("CARGO_BIN_EXE_store").to_string();
+    let perl = main.to_str().unwrap().to_string();
+    for helper in [vec!["perl".to_string(), perl], vec![native]] {
+        let o = std::process::Command::new("perl")
+            .args(["-e", START])
+            .args(&helper)
+            .env("STORE_PLUGIN_ROOT", common::pair::repo().join("plugin"))
+            .output()
+            .unwrap();
+        let out = String::from_utf8_lossy(&o.stdout).into_owned();
+        assert!(out.starts_with("wait: done pid-exit:"), "{helper:?}: {o:?}");
+    }
+}

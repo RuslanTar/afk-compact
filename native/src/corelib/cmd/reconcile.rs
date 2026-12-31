@@ -13,14 +13,36 @@ use std::ffi::OsString;
 
 pub const RUN: Option<crate::Run> = Some(run);
 
-/// reconcile.pl's $FULL_MS: the budget of `--full`.
-const FULL_MS: i64 = 10_000;
-
-fn run(argv: &[OsString]) -> i32 {
-    args::main(|| reconcile(&args::bytes_of(argv)))
+/// The budgets of a call, in ms.
+struct Budgets {
+    own: i64,
+    pass: i64,
+    full: i64,
 }
 
-fn reconcile(argv: &[Vec<u8>]) -> Result<i32, Stop> {
+/// reconcile.pl's 2 s, orphans.pm's $PASS_MS, reconcile.pl's $FULL_MS.
+const BUDGETS: Budgets = Budgets {
+    own: 2000,
+    pass: orphans::PASS_MS,
+    full: 10_000,
+};
+
+fn run(argv: &[OsString]) -> i32 {
+    args::main(|| reconcile(&args::bytes_of(argv), &BUDGETS))
+}
+
+/// The call with a minute for each budget, for a comparison on a host too busy for the real ones
+/// (`__test reconcile_call`): its exit code.
+pub fn with_time(argv: &[Vec<u8>]) -> i32 {
+    let minute = Budgets {
+        own: 60_000,
+        pass: 60_000,
+        full: 60_000,
+    };
+    args::main(|| reconcile(argv, &minute))
+}
+
+fn reconcile(argv: &[Vec<u8>], budgets: &Budgets) -> Result<i32, Stop> {
     let opt = super::parse("reconcile", None, argv)?;
     let mut rc = args::init_sid("reconcile", &opt, None)?;
     if opt.truthy("full") && !opt.truthy("orphans") {
@@ -35,7 +57,7 @@ fn reconcile(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     let ask = Ask {
         transcript: opt.value("transcript").map_or(Val::Null, text),
         cwd: cwd.unwrap_or(Val::Null),
-        budget_ms: 2000,
+        budget_ms: budgets.own,
         last: opt.truthy("final"),
         cutoff: reconcile::cutoff(&rc),
     };
@@ -48,13 +70,13 @@ fn reconcile(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     if opt.truthy("orphans") {
         let how = if opt.truthy("full") {
             Pass {
-                budget_ms: FULL_MS,
+                budget_ms: budgets.full,
                 max_sids: 1_000_000,
                 full: true,
             }
         } else {
             Pass {
-                budget_ms: orphans::PASS_MS,
+                budget_ms: budgets.pass,
                 max_sids: orphans::MAX_SIDS,
                 full: false,
             }
