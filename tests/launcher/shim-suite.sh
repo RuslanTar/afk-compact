@@ -58,6 +58,9 @@
 #               (this system's ls with forced colours asked for, and GNU ls where one is found),
 #               and with a readlink that fails; a relative target with `..` under a linked folder
 #               gives the physical root, not a decoy where a lexical `cd` lands (link-dotdot*)
+#   parent-*    a hook's helper, native or Perl, is told its own parent (the launcher's shell) and that
+#               shell's parent; a Perl one a native hook handed its call to is told the same start,
+#               and a STORE_LAUNCHER_PARENT from outside counts for nothing
 #   missing-*   the helper-missing row of a hook whose payload holds a NUL byte in its id: unknown
 # Fake helpers: a fake `perl` (answers a version check, then prints what it was given, the
 # launcher's own path and pid pair left out) stands in for the Perl helper, sh stubs stand in for a native helper, and a fake
@@ -1169,6 +1172,55 @@ stdin={\"session_id\":\"s\"}" ] && [ "$RC" = 0 ] && [ -z "$ERR" ] && [ "$OUT" = 
   fi
 }
 
+# ---------------------------------------------------------------- where a hook's walk starts
+# What a hook's helper is told: "<the supervising shell's pid>:<its parent>", here this suite's shell.
+parents() {
+  W=$WORK/parent
+  mkplugin "$W"
+  manifest "$W" '* exe tell.sh'
+  # the helper as the launcher's child: what it was told, beside its own parent; with HAND set it hands
+  # the call over as native/src/corelib/handover.rs does
+  stub "$W" tell.sh 'printf "told=%s parent=%s\n" "${STORE_LAUNCHER_PARENT-}" "$PPID" >>"$TOLD"
+[ -z "${HAND-}" ] || STORE_HELPER=perl exec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"'
+  mkdir -p "$W/bin"
+  cat >"$W/bin/perl" <<'EOF'
+#!/bin/sh
+# fake perl: the pair a hook's main.pl gets as an argument, and whether the variable is left
+[ "$1" != -e ] || printf 'told=%s parent=%s left=%s\n' "$5" "$PPID" "${STORE_LAUNCHER_PARENT-none}" >>"$TOLD"
+cat >/dev/null
+exit 0
+EOF
+  chmod 755 "$W/bin/perl"
+  # tell <env>...: a hook under $SUT as this shell's own child (runl has a subshell between)
+  tell() {
+    rm -f "$W/told"
+    # shellcheck disable=SC2046
+    env -i PATH="$W/bin:$BASEPATH" HOME="$WORK/home" TOLD="$W/told" STORE_TEST_MODE=1 \
+      STORE_TEST_UNAME='Darwin 23.6.0 arm64' "$@" $(sut) "$W/scripts/$NAME-store" hook Stop </dev/null >/dev/null 2>&1
+    TOLD=$(cat "$W/told" 2>/dev/null)
+  }
+  # pair <line> [rest]: the line tells its own parent's pid and this shell's
+  pair() {
+    pr=${1#*parent=}
+    pr=${pr%% *}
+    [ -n "$pr" ] && [ "$1" = "told=$pr:$$ parent=$pr${2-}" ]
+  }
+  for given in none 4242:4343 "$$:4343"; do
+    set --
+    [ "$given" = none ] || set -- STORE_LAUNCHER_PARENT="$given"
+    [ "$given" = "$$:4343" ] || {
+      tell STORE_HELPER=perl "$@"
+      if pair "$TOLD" ' left=none'; then ok "parent-perl ($given)"; else nok "parent-perl ($given)" "[$TOLD], this shell $$"; fi
+    }
+    tell STORE_HELPER=native "$@"
+    if pair "$TOLD"; then ok "parent-native ($given)"; else nok "parent-native ($given)" "[$TOLD], this shell $$"; fi
+    tell STORE_HELPER=native HAND=1 "$@"
+    if pair "$(printf '%s\n' "$TOLD" | sed -n 1p)" && pair "$(printf '%s\n' "$TOLD" | sed -n 2p)" ' left=none'; then
+      ok "parent-handed-over ($given)"
+    else nok "parent-handed-over ($given)" "[$TOLD], this shell $$"; fi
+  done
+}
+
 # ---------------------------------------------------------------- the link read (ENT-2)
 # links: the shim reached through a link whose folder name holds a blank, whose relative target
 # goes through a folder named `k a -> b` to a second link with an absolute target. Each target
@@ -1322,5 +1374,6 @@ section record && records
 section stage && stages
 section link && links
 section missing && missings
+section parent && parents
 echo "# passed $PASS, failed $FAILS, skipped $SKIPS"
 [ "$FAILS" = 0 ]

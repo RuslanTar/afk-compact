@@ -6,7 +6,8 @@
 //! (handover.rs) when the setting `rulings_pages` is on and the event reads or writes the pages, or when a
 //! pattern only Perl takes is in the settings or the spec. The settings and the root checks need no session
 //! id, so they come before the payload here; Perl reads it first. A hand-over that cannot start Perl is
-//! silent, exit 0.
+//! silent, exit 0. What makes a call Perl's is in the settings and the spec: it is looked for before the
+//! root checks, so a call handed over has spent no time on git.
 //!
 //! The time budgets count from the first line of `main` ([`mark_start`]), as Perl's do from main.pl's.
 //! The end of a hook that runs too long is exit.rs's watchdog.
@@ -23,6 +24,8 @@ pub mod stop;
 
 use super::ctx::Ctx;
 use super::rc::{Init, RunCtx};
+use super::settings::Resolved;
+use super::spec::Spec;
 use super::{handover, keyset, orphans, reconcile, util, watchcall};
 use crate::args;
 use crate::jsonc::{self, PStr, Val};
@@ -257,31 +260,35 @@ fn open(ev: &Event, kind: Kind, t0: i64) -> Result<RunCtx, &'static str> {
         ..Init::default()
     };
     let ctx = Ctx::of_process().ok_or("")?;
-    let rc = RunCtx::init_by(ctx, init, Some(t0 + budget)).map_err(|_| "")?;
+    let mut why = "";
+    let mine = |s: &Resolved, spec: Option<&Spec>| {
+        let word = perls(ev, kind, s, spec);
+        why = word.unwrap_or("");
+        word
+    };
+    let rc = RunCtx::init_unless(ctx, init, Some(t0 + budget), mine);
+    rc.map_err(|_| why)
+}
+
+/// What makes this event Perl's beside the patterns of `RunCtx::init`, for handover.rs. It is asked before
+/// the root checks: the time they take is none of Perl's budgets, which count from main.pl's start.
+fn perls(ev: &Event, kind: Kind, s: &Resolved, spec: Option<&Spec>) -> Option<&'static str> {
     // on, or not read
-    let pages = match rc.settings.value("rulings_pages") {
+    let pages = match s.value("rulings_pages") {
         Val::Null => true,
         v => util::truthy(Some(v)),
     };
     let reads_pages =
         !matches!(kind, Kind::Event(_)) || matches!(ev.name, "PreCompact" | "PostCompact" | "Stop");
     if pages && reads_pages {
-        return Err("rulings_pages");
+        return Some("rulings_pages");
     }
     // the watcher matches more of the spec's patterns than core does
-    let watched = (ev.watch.is_some() || ev.name == "Stop") && !small::watcher_off(&rc);
-    if watched
-        && rc
-            .spec
-            .as_ref()
-            .is_ok_and(|s| !spec::left_to_perl(s.doc()).is_empty())
-    {
-        return Err("");
+    let watched = (ev.watch.is_some() || ev.name == "Stop") && !small::watcher_off(s);
+    if watched && spec.is_some_and(|s| !spec::left_to_perl(s.doc()).is_empty()) {
+        return Some("");
     }
-    if ev.name == "PermissionDenied" && small::has_deny_patterns(&rc) {
-        return Err("deny_class_patterns");
-    }
-    Ok(rc)
+    (ev.name == "PermissionDenied" && small::has_deny_patterns(s)).then_some("deny_class_patterns")
 }
 
 fn read_stdin() -> Vec<u8> {

@@ -71,8 +71,12 @@
 //!   Perl runs lsof (its first `txt` file) with a 1 s limit: no child process and no limit here,
 //!   and another user's process has none here either, as lsof cannot list it; Windows the image
 //!   path the walk has already read. Not here: identity.pm's last step under MSYS and Cygwin (the
-//!   CLAUDE_PID of a walk that cannot climb, through win_probe), as no native build is one, and
-//!   main.pl's STORE_LAUNCHER_PARENT, which only a hook's launcher sets.
+//!   CLAUDE_PID of a walk that cannot climb, through win_probe), as no native build is one.
+//! - **Where the walk starts.** The parent; for a hook, whose parent is the launcher's shell, that
+//!   shell's parent, as the launcher tells it in STORE_LAUNCHER_PARENT (main.pl gets the same text
+//!   as an argument): `<the shell's pid>:<its parent>`, read only while that shell is still this
+//!   process's parent, so a value from anywhere else counts for nothing. Not on Windows, where the
+//!   launcher's pids are Git Bash's own and name other processes here.
 //! - **The start time from classic-alive.json.** `claude_pid` takes the session's folder
 //!   (rc::sid_dir) as an argument, None for no session and for hook SessionStart, which writes
 //!   that file (Perl's `$OWN_START`). The record's value is passed on as it is, a number, bytes or
@@ -562,6 +566,18 @@ fn seam_ppid() -> Option<u32> {
         .then(|| v.parse().ok())?
 }
 
+/// The launcher's parent, when STORE_LAUNCHER_PARENT is of the shell `parent`.
+fn launcher_parent(parent: u32) -> Option<u32> {
+    if cfg!(windows) {
+        return None;
+    }
+    let v = fs::os_text(&crate::seams::env("STORE_LAUNCHER_PARENT")?);
+    let colon = v.iter().position(|&b| b == b':')?;
+    let shell = all_digits_pid(&v[..colon])?;
+    let from = all_digits_pid(&v[colon + 1..])?;
+    (shell == i64::from(parent)).then(|| u32::try_from(from).ok())?
+}
+
 fn walk(sid_dir: Option<&[u8]>) -> Claude {
     if let Some((pid, lstart)) = seam_claude() {
         if let Ok(p) = u32::try_from(pid) {
@@ -577,8 +593,9 @@ fn walk(sid_dir: Option<&[u8]>) -> Claude {
         };
     }
     let env = crate::seams::env("CLAUDE_PID").map(|v| crate::plat::fs::os_text(&v));
+    let parent = seam_ppid().unwrap_or_else(os::my_ppid);
     let (pid, found) = walk_from(
-        seam_ppid().unwrap_or_else(os::my_ppid),
+        launcher_parent(parent).unwrap_or(parent),
         env.as_deref(),
         UTIL_OS,
         parent_and_comm,

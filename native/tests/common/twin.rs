@@ -45,6 +45,9 @@ pub struct Step {
     pub private: Vec<String>,
     /// This process holds the lock (flock) of this file, made when missing, while the call runs.
     pub held: Option<String>,
+    /// The call goes through the stage's launcher, run by this shell, which starts the side's helper
+    /// (`World::launched` first).
+    pub shell: Option<&'static str>,
 }
 
 /// Files made first, then calls.
@@ -285,6 +288,30 @@ impl World {
         self.dir.join("stage")
     }
 
+    /// The stage's launcher under the plugin's name.
+    fn launcher(&self) -> PathBuf {
+        let l = std::fs::read_dir(self.stage().join("scripts")).unwrap();
+        let mut l = l.flatten().map(|e| e.path());
+        l.find(|p| p.to_str().unwrap().ends_with("-store")).unwrap()
+    }
+
+    /// The stage's launcher finds this build as its native helper, and its watchdog waits for a busy
+    /// machine.
+    pub fn launched(self) -> World {
+        let native = self.stage().join("scripts/native");
+        std::fs::create_dir_all(&native).unwrap();
+        let _ = std::fs::remove_file(native.join("store"));
+        std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_store"), native.join("store")).unwrap();
+        std::fs::write(native.join("MANIFEST"), "* exe store\n").unwrap();
+        let mut text = std::fs::read_to_string(self.launcher()).unwrap();
+        for s in ["1.7", "2.7", "4.7", "7.7", "14.7"] {
+            text = text.replace(&format!("store_wd={s} ;;"), "store_wd=99.7 ;;");
+        }
+        assert!(text.matches("store_wd=99.7").count() > 5);
+        std::fs::write(self.launcher(), text).unwrap();
+        self
+    }
+
     pub fn at(&self, p: &str) -> String {
         self.dir.join(p).to_str().unwrap().to_string()
     }
@@ -310,9 +337,14 @@ impl World {
             f
         });
         let who = if s.perl { Who::Perl } else { who };
-        let mut c = match who {
-            Who::Native => Command::new(env!("CARGO_BIN_EXE_store")),
-            Who::Perl => {
+        let mut c = match (who, s.shell) {
+            (_, Some(sh)) => {
+                let mut c = Command::new(sh);
+                c.arg(self.launcher());
+                c
+            }
+            (Who::Native, None) => Command::new(env!("CARGO_BIN_EXE_store")),
+            (Who::Perl, None) => {
                 let mut c = Command::new("perl");
                 c.arg(self.stage().join("helper/main.pl"));
                 c
@@ -334,6 +366,10 @@ impl World {
             )
             // with STORE_HELPER=perl a hand-over to Perl is refused, so it shows as a difference
             .envs((who == Who::Native).then_some(("STORE_HELPER", "perl")))
+            .envs(s.shell.map(|_| {
+                let one = if who == Who::Perl { "perl" } else { "native" };
+                ("STORE_HELPER", one)
+            }))
             .envs(s.env.iter().map(|(k, v)| (k, v)))
             .current_dir(&self.dir)
             .stdin(Stdio::piped())

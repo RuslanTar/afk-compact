@@ -750,7 +750,7 @@ class Planted(unittest.TestCase):
         to its src like the helper's (W-HOOK-1, W-PATH-7 and W-MOD-2 were stale), and a code name
         that resolves to no file fails"""
         for iid, field, old, new, want in (
-                ("W-HOOK-1", "today", "(src/launcher.tmpl:176-187,", "(src/launcher.tmpl:127-139,",
+                ("W-HOOK-1", "today", "(src/launcher.tmpl:191-202,", "(src/launcher.tmpl:127-139,",
                  r"^CITE W-HOOK-1 today: src/launcher\.tmpl:127-139 is no range of the item's src"),
                 ("W-HOOK-1", "today", "(:374, :381, :424)", "(:240-241, :381, :424)",
                  r"^CITE W-HOOK-1 today: :240-241 \(read as src/launcher\.tmpl:240-241, "),

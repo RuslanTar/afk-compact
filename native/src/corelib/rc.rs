@@ -234,6 +234,17 @@ impl RunCtx {
 
     /// rc::init with roots.pm's $DEADLINE, in `timefmt::clock_ms` time: a hook's root checks share it.
     pub fn init_by(ctx: Ctx, a: Init, deadline: Option<i64>) -> Result<RunCtx, NeedsPerl> {
+        RunCtx::init_unless(ctx, a, deadline, |_, _| None)
+    }
+
+    /// `init_by` for a caller with reasons of its own to leave the call to Perl: `perls` names one from
+    /// the settings and the spec, before the root checks spend the call's time on git.
+    pub fn init_unless(
+        ctx: Ctx,
+        a: Init,
+        deadline: Option<i64>,
+        perls: impl FnOnce(&Resolved, Option<&Spec>) -> Option<&'static str>,
+    ) -> Result<RunCtx, NeedsPerl> {
         let settings = settings::resolve(&ctx, &a.flags);
         let spec = Spec::load(&ctx);
         let prod = prod(
@@ -272,6 +283,9 @@ impl RunCtx {
         }
         if !unsupported.is_empty() {
             return Err(NeedsPerl(unsupported));
+        }
+        if let Some(why) = perls(&settings, spec.as_ref().ok()) {
+            return Err(NeedsPerl(vec![why.into()]));
         }
         let extra = Arc::new(secret_extra(settings.value("secret_extra_rules")));
         let paths = paths::for_settings(&ctx, &settings);

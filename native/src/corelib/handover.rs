@@ -5,7 +5,8 @@
 //! (rc.rs `NeedsPerl`), or `smoke` a baseline of that kind (cmd/smoke.rs). `RunCtx::init` finds that
 //! before stdin is read and before anything is written or printed, as smoke does, so the second run
 //! is the whole call: the same arguments byte for byte, the same environment (but for `ROOT`),
-//! folder and stdin, and its exit code is the call's.
+//! folder and stdin, and its exit code is the call's. A hook's STORE_LAUNCHER_PARENT stays for the
+//! launcher, which takes it out: Perl's walk to Claude Code then starts where the first launcher's does.
 //!
 //! No loop: STORE_HELPER=perl never routes to this helper (src/launcher.tmpl), and a call that has
 //! it already is refused here. Without a perl the launcher answers `REFUSED: helper-runtime`, exit

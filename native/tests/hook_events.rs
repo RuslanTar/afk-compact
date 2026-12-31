@@ -6,6 +6,7 @@
 mod common;
 
 use common::twin::{Case, SID, Step, Who, World, text};
+use std::path::Path;
 
 /// A hook call with these payload fields after the session id.
 fn hook(words: &[&str], fields: &str) -> Step {
@@ -138,6 +139,109 @@ fn calls_handed_to_perl() {
         let (answer, left) = w.run(Who::Native, &c).remove(0);
         assert_eq!(answer, (0, Vec::new(), Vec::new()), "{name}");
         assert_eq!(left.len(), 0, "{name}: {left:?}");
+    }
+}
+
+/// A hook through the launcher, its native helper beside its Perl one, where no parent is Claude Code
+/// (Claude Code run by node, an emulated Linux): the session's process is the launcher's parent, on every
+/// route, and never the launcher's shell, which ends with the hook. A STORE_LAUNCHER_PARENT from outside
+/// changes nothing.
+#[test]
+fn a_walk_that_finds_nothing_starts_at_the_launchers_parent() {
+    let mut w = World::new("hookwalk").launched();
+    w.drawn = true;
+    let me = std::process::id();
+    std::fs::write(w.dir.join("procs"), format!("{me} 1 node\n")).unwrap();
+    let who = w.at("answered");
+    let start = hook(&["SessionStart"], "\"source\":\"startup\",\"cwd\":\"/\"");
+    let compact = hook(&["PreCompact"], "\"trigger\":\"manual\",\"cwd\":\"/\"");
+    let stop = hook(&["Stop"], "\"cwd\":\"/\"");
+    let end = hook(&["SessionEnd"], "\"reason\":\"other\",\"cwd\":\"/\"");
+    let shells = ["/bin/sh", "/bin/dash", "/bin/bash"];
+    for sh in shells.into_iter().filter(|s| Path::new(s).exists()) {
+        for (pages, outside) in [("false", ""), ("true", ""), ("false", "4242:4343")] {
+            let name = format!("{sh}, rulings_pages {pages}, given {outside:?}");
+            let through = |s: &Step| {
+                let mut s = s.clone();
+                s.shell = Some(sh);
+                for (k, v) in [
+                    ("STORE_TEST_CLAUDE_PID", "none"),
+                    ("STORE_TEST_PROC", &w.at("procs")),
+                    ("CLAUDE_PLUGIN_OPTION_RULINGS_PAGES", pages),
+                ] {
+                    s = env(s, k, v);
+                }
+                if !outside.is_empty() {
+                    s = env(s, "STORE_LAUNCHER_PARENT", outside);
+                }
+                s
+            };
+            let mut c = Case::new(&name);
+            for s in [&start, &compact, &stop, &end] {
+                c = c.step(through(s));
+            }
+            let ran = w.same(&[c]).remove(0);
+            let left = &ran[3].1;
+            let alive = text(left, "/classic-alive.json");
+            assert!(alive.contains(&format!("\"pid\":{me},")), "{name}: {alive}");
+            let by_pid = |mark: &str| {
+                let start = format!("/by-pid/{me}");
+                let of = |p: &str| p.contains(&start) && p.contains(mark);
+                left.iter().any(|(p, _, _)| of(p.to_str().unwrap()))
+            };
+            assert!(by_pid(".live-") && by_pid(".ended-"), "{name}: {left:?}");
+            for l in text(left, CLASSIC).lines() {
+                assert!(l.contains(&format!("\"pid\":{me},")), "{name}: {l}");
+            }
+            // the native helper took the call, and handed over Stop alone of these with the pages on
+            let one = env(through(&stop), "STORE_TEST_ANSWER_OUT", &who);
+            w.run(Who::Native, &Case::new(&name).step(one));
+            let said = std::fs::read_to_string(&who).unwrap();
+            std::fs::remove_file(&who).unwrap();
+            let handed = if pages == "true" {
+                "to perl: rulings_pages\n"
+            } else {
+                ""
+            };
+            assert_eq!(said, format!("native\n{handed}"), "{name}");
+        }
+    }
+}
+
+/// A call that is Perl's by the settings or the spec asks git nothing before it is handed over: Perl's
+/// budgets would not know of that time.
+#[test]
+fn a_call_handed_over_has_asked_git_nothing() {
+    let w = World::new("hookgit");
+    let trace = w.at("trace");
+    let git = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .arg(w.at("repo"))
+        .status();
+    assert!(git.unwrap().success());
+    let asked = |who: Who, s: &Step| {
+        let s = env(s.clone(), "STORE_HELPER", "");
+        let s = env(s, "STORE_TEST_TRACE", &trace);
+        let s = env(s, "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT", &w.at("repo/h"));
+        w.run(who, &Case::new("git").step(s));
+        let steps = std::fs::read_to_string(&trace).unwrap_or_default();
+        let _ = std::fs::remove_file(&trace);
+        steps.lines().filter(|l| *l == "git").count()
+    };
+    let stop = hook(&["Stop"], "\"cwd\":\"/\"");
+    let deny = denied("\"tool_name\":\"X\",\"reason\":\"a CAF b\"");
+    for (k, v, s) in [
+        ("CLAUDE_PLUGIN_OPTION_RULINGS_PAGES", "true", stop),
+        (
+            "CLAUDE_PLUGIN_OPTION_DENY_CLASS_PATTERNS",
+            "routing=caf",
+            deny,
+        ),
+    ] {
+        let s = env(s, k, v);
+        let perl = asked(Who::Perl, &s);
+        assert!(perl > 0, "{k}");
+        assert_eq!(asked(Who::Native, &s), perl, "{k}");
     }
 }
 
