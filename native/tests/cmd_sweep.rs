@@ -23,7 +23,7 @@ use strict; use warnings;
 use JSON::PP (); use MIME::Base64 ();
 require B;
 require $_ for qw(util.pm jsonc.pm sha.pm ctx.pm spec.pm git.pm roots.pm settings.pm paths.pm log.pm identity.pm lock.pm
-                  userre.pm secrets.pm rc.pm bucket.pm args.pm transcript.pm);
+                  userre.pm secrets.pm rc.pm bucket.pm args.pm transcript.pm dispatch.pm nonce.pm frontmatter.pm sidecar.pm sessions.pm);
 umask 077;
 $testgate::IN_PROCESS = 1;
 $SIG{__WARN__} = sub { };
@@ -32,6 +32,7 @@ sub enc { my ($v) = @_; my $c = utf8::is_utf8($v) ? 'c' : 'b'; utf8::encode($v) 
 sub tv {
     return undef unless defined $_[0];
     my $r = ref $_[0];
+    return ${ $_[0] } if $r eq 'RAW';
     return { bool => ${ $_[0] } ? 1 : 0 } if $r eq 'jsonc::Bool';
     return [map { tv($_) } @{ $_[0] }] if $r eq 'ARRAY';
     if ($r eq 'HASH') { my $h = $_[0]; return { map { $_ => tv($h->{$_}) } keys %$h } }
@@ -42,7 +43,73 @@ sub tv {
 }
 # a list or an object as text: no address
 sub no_address { my ($t) = @_; $t =~ s/\(0x[0-9a-f]+\)/(0x0)/g; return $t }
+# a value whose numbers are texts too
+sub flat_of {
+    my ($v) = @_;
+    return undef unless defined $v;
+    my $r = ref $v;
+    return { bool => $$v ? 1 : 0 } if $r eq 'jsonc::Bool';
+    return [map { flat_of($_) } @$v] if $r eq 'ARRAY';
+    return { map { $_ => flat_of($v->{$_}) } keys %$v } if $r eq 'HASH';
+    return enc("$v");
+}
+sub flat { my $f = flat_of($_[0]); return bless \$f, 'RAW' }
+# rc::init of (root, sid, the call's own arguments, '--', flags); its own arguments
+sub run_ctx {
+    my ($root, $sid, @own) = @{ $_[0] };
+    my ($i) = grep { ($own[$_] // '') eq '--' } 0 .. $#own;
+    my %f = splice(@own, $i + 1);
+    pop @own;
+    ctx::init("$root/helper");
+    do $INC{$_} for qw(roots.pm spec.pm userre.pm secrets.pm);
+    rc::init(sid => $sid, flags => settings::flags_from(\%f));
+    return @own;
+}
+sub classic { return util::read_file(rc::watch() . "/$_[0].classic.jsonl") }
+sub keyed { return [map { my %r = %$_; my $k = delete $r{_key}; [enc($k), flat_of(\%r)] } @{ $_[0] }] }
 my %F = (
+    dispatch_read => sub { flat(dispatch::read(@_)) },
+    dispatch_all => sub { my @r = dispatch::all(@_); flat([map { my $e = delete $_->{_epoch}; [$e, $_] } @r]) },
+    dispatch_is => sub { my $r = jsonc::decode($_[0]); [dispatch::is_native($r), dispatch::is_mod($r)] },
+    fm_read => sub { my ($h, $b) = frontmatter::read($_[0]); return $h ? flat([$h, $b]) : undef },
+    fm_write => sub { frontmatter::write(jsonc::decode($_[0])) },
+    git_measure => sub { my $m = git::measure(@_); delete $m->{ms}; $m->{count} = 0 + $m->{count} if exists $m->{count}; return $m },
+    sidecar => sub { flat(sidecar::newest($_[0])) },
+    first_row => sub { flat(sessions::first_row(@_)) },
+    record_live => sub { sessions::record_live(jsonc::decode($_[0])) },
+    lineage => sub { my ($s) = run_ctx(\@_); flat(sessions::lineage($s)) },
+    records_for => sub {
+        my ($s) = run_ctx(\@_);
+        my $r = sessions::records_for($s);
+        my $f = { n => "n:$r->{n}", live => keyed($r->{live}), all => keyed($r->{all}), newest => flat_of($r->{newest}) };
+        return bless \$f, 'RAW';
+    },
+    own_start => sub {
+        my ($s) = run_ctx(\@_);
+        my $r = sessions::own_start($s) or return undef;
+        my $f = [enc("$r->{since}"), enc("$r->{until}"), "n:$r->{coarse}"];
+        return bless \$f, 'RAW';
+    },
+    ended => sub { my ($s) = run_ctx(\@_); sessions::ended($s) },
+    session_key => sub { run_ctx(\@_); sessions::_key(rc::claude()) },
+    as_session => sub {
+        my ($s, $by, $c) = run_ctx(\@_);
+        rc::emit('before', [x => '1']);
+        my $in = rc::as_session($s, { finished_by => $by, claude => defined $c ? jsonc::decode($c) : undef }, sub {
+            rc::emit('inside', [x => '1']);
+            my $k = rc::claude();
+            return [rc::sid_dir(), rc::finished_by(), sessions::_key({ pid => $k->{pid} // 0, lstart => $k->{lstart} })];
+        });
+        rc::emit('after', [x => '1']);
+        return [$in, rc::sid_dir(), classic('before-sid'), classic('other-sid')];
+    },
+    with_lock => sub {
+        my ($path, $old) = run_ctx(\@_);
+        if (defined $old) { open(my $fh, '>:raw', $path) or die; print $fh $old; close $fh }
+        my $r = eval { lock::with($path, { sid => 'before-sid', actor => 'test' }, sub { rc::emit('held', []); 7 }, wait_ms => 40) };
+        (my $e = $@) =~ s/\n\z//;
+        return [$r // $e, (util::read_file($path) // 'x') eq '' ? 1 : 0, classic('before-sid')];
+    },
     person_input => sub { my ($k, $t) = transcript::person_input(jsonc::decode($_[0])); return defined $k ? [$k, no_address($t)] : undef },
 );
 while (my $l = <STDIN>) {
@@ -359,4 +426,598 @@ fn person_input_matches_perl() {
     let n = same(&calls, &[], &d.0, &|| {});
     let yes = some(&n);
     assert!((300..n.len() - 300).contains(&yes), "{yes} of {}", n.len());
+}
+
+fn put(p: &Path, data: impl AsRef<[u8]>) {
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(p, data).unwrap();
+}
+
+/// The folder emptied, then these files in it.
+fn fill(dir: &Path, files: &[(&str, &[u8])]) {
+    let _ = std::fs::remove_dir_all(dir);
+    for (name, data) in files {
+        put(&dir.join(name), data);
+    }
+}
+
+#[test]
+fn dispatch_records_match_perl() {
+    let d = Tmp::new("dispatch");
+    let w = d.0.join("w");
+    let files: &[(&str, &[u8])] = &[
+        ("s/dispatch/0000000a.json", br#"{"nonce":"0000000a","ts":"2026-10-21T14:05:12+02:00","tags":["native"],"channel":"mod-hook"}"#),
+        ("s/dispatch/0000000b.json", br#"{"nonce":"0000000b","ts":"2026-10-21T14:05:11.5Z","tags":["x","native"],"channel":"classic"}"#),
+        ("s/dispatch/0000000c.json", br#"{"nonce":"\u00e9","ts":"2026-10-21T12:05:12Z","n":1.50}"#),
+        ("s/dispatch/0000000d.json", b"{\"nonce\":\"0000000d\",\"ts\":7,\"s\":\"\xe9\"}"),
+        ("s/dispatch/0000000e.json", b"[1]"),
+        ("s/dispatch/0000000f.json", b"{\"nonce\":"),
+        ("s/dispatch/00000010.json", br#"{"ts":"\u0662026-10-21T12:05:12Z"}"#),
+        ("s/dispatch/00000011.json\n", br#"{"ts":"2020-01-01T00:00:00Z"}"#),
+        ("s/dispatch/00000011.json", br#"{"ts":"2020-01-01T00:00:00Z","own":null}"#),
+        ("s/dispatch/00000012.jsonx", b"{}"),
+        ("s/dispatch/0000001G.json", b"{}"),
+    ];
+    let watch = w.to_str().unwrap();
+    let mut calls = vec![
+        call("dispatch_all", &[watch, "s"]),
+        call("dispatch_all", &[watch, "none"]),
+        (
+            "dispatch_read",
+            vec![None, Some(b"s".to_vec()), Some(b"0000000a".to_vec())],
+        ),
+        (
+            "dispatch_read",
+            vec![Some(watch.into()), Some(b"s".to_vec()), None],
+        ),
+    ];
+    for n in [
+        "0000000a",
+        "0000000d",
+        "0000000e",
+        "0000000f",
+        "0000000A",
+        "../x",
+        "",
+        "0000000a\n",
+        "00000011\n",
+        "0000000z",
+    ] {
+        calls.push(call("dispatch_read", &[watch, "s", n]));
+    }
+    for v in ODD.iter().map(|v| v.to_string()).chain(
+        [
+            "native",
+            "mod-hook",
+            "mod-self",
+            "mod-self\\n",
+            "mod-hooks",
+            "mod-",
+            "classic",
+        ]
+        .map(|w| format!("\"{w}\"")),
+    ) {
+        for r in [
+            format!("{{\"tags\":{v},\"channel\":{v}}}"),
+            format!("{{\"tags\":[{v}]}}"),
+        ] {
+            calls.push(call("dispatch_is", &[r]));
+        }
+    }
+    let n = same(&calls, &[], &d.0, &|| fill(&w, files));
+    assert_eq!(some(&n[2..14]), 2, "{:?}", &n[2..14]);
+}
+
+#[test]
+fn frontmatter_matches_perl() {
+    let d = Tmp::new("front");
+    let mut calls = Vec::new();
+    let heads: &[&[u8]] = &[
+        b"a: b\nc_1: d e",
+        b"",
+        b"a: ",
+        b"a:b",
+        b"a: b\n\n  \t\nb: \"q\\u00e9\"",
+        b"a: [1,{\"x\":true}]\nb: {\"y\":null}",
+        b"a: \"bad",
+        b"a: [1",
+        b"a-b: c",
+        b" a: b",
+        b"a: b\na: c\na: \"d\"",
+        "a: \u{e9}\n\u{e9}: b".as_bytes(),
+        "a: \u{e9}\n\u{3000}\nb: 1".as_bytes(),
+        b"a: \xe9\n\xa0\nb: 1",
+        b"a: \xe9\nb: x",
+        b"a: \"\xe9\"",
+        b"a: --- x\nb: 0",
+        b"a: 1\r\nb: 2\r",
+    ];
+    for h in heads {
+        for tail in [
+            &b"\n---\nbody\n---\nmore"[..],
+            b"\n---\n",
+            b"\n---",
+            b"\n---\n\xc3\xa9\n",
+            b"\n---\n\xff",
+        ] {
+            for start in [&b"---\n"[..], b"--- \n", b"\n---\n"] {
+                calls.push(call("fm_read", &[[start, h, tail].concat()]));
+            }
+        }
+    }
+    let values = [
+        "\"plain\"",
+        "\"\"",
+        "null",
+        "0",
+        "\"0\"",
+        "12",
+        "-5",
+        "1.5",
+        "true",
+        "false",
+        "[]",
+        "{}",
+        "[1,\"a\"]",
+        "{\"b\":1,\"a\":[null]}",
+        "\"/a/b c.md\"",
+        "\"~/x\"",
+        "\"_x\"",
+        "\".x\"",
+        "\"-x\"",
+        "\"a: b\"",
+        "\"a:b\"",
+        "\"a #b\"",
+        "\"a \"",
+        "\"a\\n\"",
+        "\" a\"",
+        "\"a\\tb\"",
+        "\"a'b\"",
+        "\"\\u00e9\"",
+        "\"x\\u2014y\"",
+        "\"a@b+c~d,(e)=f-g\"",
+        "\"a\\\"b\"",
+        "\"1e5\"",
+        "\"\u{e9}\"",
+        "\"a[1]\"",
+    ];
+    for v in values {
+        calls.push(call("fm_write", &[format!("[\"k\",{v},\"next\",\"n\"]")]));
+    }
+    calls.push(call("fm_write", &[b"[\"k\",\"\xe9 bytes\"]"]));
+    calls.push(call("fm_write", &["[]"]));
+    let n = same(&calls, &[], &d.0, &|| {});
+    let read = some(&n[..heads.len() * 15]);
+    assert!((30..heads.len() * 10).contains(&read), "{read}");
+}
+
+/// One git call that must succeed.
+fn git(dir: &Path, args: &[&str]) {
+    let o = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_SYSTEM", "/dev/null")
+        .output()
+        .unwrap();
+    assert!(
+        o.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+}
+
+#[test]
+fn git_measure_matches_perl() {
+    let d = Tmp::new("measure");
+    let commit = |r: &Path, name: &str| {
+        put(&r.join(name), name);
+        git(r, &["add", "."]);
+        git(
+            r,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.com",
+                "commit",
+                "-qm",
+                name,
+            ],
+        );
+    };
+    let up = d.0.join("up");
+    std::fs::create_dir_all(&up).unwrap();
+    git(&up, &["init", "-q", "-b", "main"]);
+    let empty = d.0.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    git(&empty, &["init", "-q", "-b", "start"]);
+    commit(&up, "one");
+    let clone = |name: &str| {
+        let r = d.0.join(name);
+        git(&d.0, &["clone", "-q", "up", name]);
+        r
+    };
+    let far = clone("far");
+    commit(&far, "two");
+    commit(&far, "three");
+    commit(&up, "four");
+    git(&far, &["fetch", "-q"]);
+    let gone = clone("gone");
+    git(&gone, &["checkout", "-q", "-b", "b\u{e9}", "origin/main"]);
+    git(&gone, &["branch", "-q", "-D", "main"]);
+    git(&gone, &["update-ref", "-d", "refs/remotes/origin/main"]);
+    let detached = clone("detached");
+    git(&detached, &["checkout", "-q", "--detach"]);
+    let many = clone("many \u{e9}");
+    for i in 0..23 {
+        put(&many.join(format!("f{i:02}")), "x");
+    }
+    put(&many.join("one"), "changed");
+    let merging = clone("merging");
+    put(&merging.join(".git/MERGE_HEAD"), "x");
+    let rebasing = clone("rebasing");
+    put(&rebasing.join(".git/rebase-apply/x"), "x");
+    put(&rebasing.join(".git/MERGE_HEAD"), "x");
+    std::fs::create_dir_all(many.join("sub/dir")).unwrap();
+    let mut calls: Vec<Call> = Vec::new();
+    for p in [
+        "up",
+        "empty",
+        "far",
+        "gone",
+        "detached",
+        "many \u{e9}",
+        "many \u{e9}/sub/dir",
+        "merging",
+        "rebasing",
+        ".",
+        "none",
+        "up/one",
+    ] {
+        calls.push(call(
+            "git_measure",
+            &[d.0.join(p).to_str().unwrap(), "60000"],
+        ));
+    }
+    calls.push(("git_measure", vec![None, None]));
+    // the time is up before the first call ends
+    calls.push(call("git_measure", &[up.to_str().unwrap(), "-1"]));
+    let n = same(&calls, &[], &d.0, &|| {});
+    let hex = |s: &str| s.bytes().map(|b| format!("{b:02x}")).collect::<String>();
+    assert!(
+        n[2].contains("\"ahead\":\"n:2\"") && n[2].contains("\"behind\":\"n:1\""),
+        "{}",
+        n[2]
+    );
+    assert!(n[3].contains(&hex("gone")), "{}", n[3]);
+    assert!(n[8].contains(&hex("rebase")), "{}", n[8]);
+    assert!(n[13].contains(&hex("timeout")), "{}", n[13]);
+}
+
+#[test]
+fn sidecar_newest_matches_perl() {
+    let d = Tmp::new("sidecar");
+    let sets: &[&[(&str, &[u8])]] = &[
+        &[],
+        &[
+            ("bg/slot-1.json", b"{\"seq\":2,\"tasks\":[]}"),
+            ("bg/slot-2.json", b"{\"seq\":10}"),
+            ("bg/slot-3.json", b"{\"seq\":\"9\"}"),
+        ],
+        &[
+            ("bg/slot-1.json", b"{\"a\":1}"),
+            ("bg/slot-2.json", b"{\"a\":2}"),
+            ("bg/slot-3.json", b"{\"seq\":-1}"),
+        ],
+        &[
+            ("bg/slot-1.json", b"[]"),
+            ("bg/slot-2.json", b"{"),
+            ("bg/slot-x.json", b"{\"seq\":5}"),
+            ("bg/slot-03.json", b"{\"seq\":null}"),
+        ],
+        &[
+            ("bg/slot-1.json", b"{\"seq\":true}"),
+            ("bg/slot-2.json", b"{\"seq\":\"2x\"}"),
+            ("bg/slot-3.json\n", b"{\"seq\":3e0}"),
+        ],
+    ];
+    let folder = |i: usize| d.0.join(format!("w{i}"));
+    let calls: Vec<Call> = (0..sets.len())
+        .map(|i| call("sidecar", &[folder(i).to_str().unwrap()]))
+        .collect();
+    let n = same(&calls, &[], &d.0, &|| {
+        for (i, s) in sets.iter().enumerate() {
+            fill(&folder(i), s);
+        }
+    });
+    assert_eq!(some(&n), 4);
+}
+
+/// The calls of functions that need a run context: the plugin, the session, own arguments, the roots.
+fn ctx_call(d: &Tmp, f: &'static str, own: &[Option<&[u8]>]) -> Call {
+    let mut a: Vec<Option<Vec<u8>>> = vec![
+        Some(repo().join("plugin").to_str().unwrap().into()),
+        Some(b"before-sid".to_vec()),
+    ];
+    a.extend(own.iter().map(|o| o.map(<[u8]>::to_vec)));
+    let at = |p: &str| Some(d.0.join(p).to_str().unwrap().as_bytes().to_vec());
+    let word = |w: &str| Some(w.as_bytes().to_vec());
+    a.extend([word("--"), word("root"), at("r"), word("log-dir"), at("w")]);
+    (f, a)
+}
+
+const FIXED: &str = "4242:Tue Oct 20 14:05:12 2026";
+
+fn fixed() -> Vec<(&'static str, OsString)> {
+    vec![
+        ("STORE_TEST_NOW", "2026-10-21T14:05:12.345+03:00".into()),
+        ("STORE_TEST_CLAUDE_PID", FIXED.into()),
+    ]
+}
+
+fn host() -> String {
+    let o = Command::new("uname").arg("-n").output().unwrap();
+    String::from_utf8(o.stdout).unwrap().trim_end().to_string()
+}
+
+#[test]
+fn session_records_match_perl() {
+    let d = Tmp::new("sessions");
+    let host = host();
+    let me = std::process::id();
+    let rec = |sid: &str, more: &str| format!("{{\"session_id\":\"{sid}\"{more}}}").into_bytes();
+    let own = format!(",\"host\":\"{host}\",\"pid\":{me}");
+    let gone = format!(",\"host\":\"{host}\",\"pid\":99999999");
+    let start = |l: &str| format!(",\"host\":\"{host}\",\"pid\":4242,\"pid_lstart\":\"{l}\"");
+    let ts = |t: &str| format!(",\"ts\":\"{t}\"");
+    // per session: the names after <sid8> decide; two sessions share eight characters
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut add = |name: &str, data: Vec<u8>| files.push((format!("by-pid/{name}"), data));
+    add(
+        "1-10.live-aaaaaaaa.json",
+        rec(
+            "aaaaaaaa-1",
+            &(own.clone() + &ts("2026-10-21T14:05:12.500Z")),
+        ),
+    );
+    add(
+        "2-10.live-aaaaaaaa.json",
+        rec("aaaaaaaa-1", &(gone.clone() + &ts("2026-10-21T14:05:12Z"))),
+    );
+    add("2-10.ended-aaaaaaaa.json", rec("aaaaaaaa-1", ""));
+    add(
+        "3-10.live-aaaaaaaa.json",
+        rec("aaaaaaaa-2", &(gone.clone() + &ts("2026-10-21T14:05:13Z"))),
+    );
+    add("4-10.live-aaaaaaaa.json", b"{\"session_id\"".to_vec());
+    add("5-10.live-aaaaaaaa.jsonl", rec("aaaaaaaa-1", ""));
+    add("6.live-aaaaaaaa.json", rec("aaaaaaaa-1", ""));
+    add(
+        "7-10.live-bbbbbbbb.json",
+        rec(
+            "bbbbbbbb-1",
+            &(gone.clone() + &ts("2026-10-21T14:05:12.250Z")),
+        ),
+    );
+    add(
+        "7-11.live-bbbbbbbb.json",
+        rec(
+            "bbbbbbbb-1",
+            &(gone.clone() + &ts("2026-10-21T14:05:12.250Z") + ",\"second\":1"),
+        ),
+    );
+    add(
+        "8-10.live-cccccccc.json",
+        rec("cccccccc-1", &(gone.clone() + &ts("2026-10-21T14:05:12Z"))),
+    );
+    add(
+        "8-11.live-cccccccc.json",
+        rec(
+            "cccccccc-1",
+            &(gone.clone() + &ts("2026-10-21T14:05:12.750Z")),
+        ),
+    );
+    add(
+        "9-10.live-dddddddd.json",
+        rec(
+            "dddddddd-1",
+            ",\"host\":\"elsewhere\",\"pid\":99999999,\"ts\":\"never\"",
+        ),
+    );
+    add("10-10.ended-eeeeeeee.json", rec("eeeeeeee-1", ""));
+    add(
+        "11-10.live-short.json",
+        rec("short", &(ts("2026-10-21 14:05:12.5"))),
+    );
+    add(
+        "12-10.live-ffffffff.json",
+        rec(
+            "ffffffff-1",
+            &(start("Tue Oct 20 14:05:12 2026") + &ts("2026-10-21T14:05:12")),
+        ),
+    );
+    add(
+        "13-10.live-gggggggg.json",
+        rec(
+            "gggggggg-1",
+            &(start("Mon Oct 19 14:05:12 2026") + ",\"ts\":1792580712"),
+        ),
+    );
+    let mut calls = Vec::new();
+    let sids = [
+        "aaaaaaaa-1",
+        "aaaaaaaa-2",
+        "bbbbbbbb-1",
+        "cccccccc-1",
+        "dddddddd-1",
+        "eeeeeeee-1",
+        "short",
+        "ffffffff-1",
+        "gggggggg-1",
+        "none",
+        "aaaaaaaa",
+        "",
+    ];
+    for s in sids {
+        for f in ["records_for", "own_start", "ended", "lineage"] {
+            calls.push(ctx_call(&d, f, &[Some(s.as_bytes())]));
+        }
+    }
+    calls.push(ctx_call(&d, "session_key", &[]));
+    let other = Some(&b"other-sid"[..]);
+    for by in [None, Some(&b"finisher"[..])] {
+        for c in [
+            None,
+            Some(&b"{\"pid\":77,\"lstart\":\"Tue Oct 20 14:05:12 2026\"}"[..]),
+            Some(b"{\"pid\":\"78\"}"),
+            Some(b"{\"pid\":null,\"lstart\":\"x\"}"),
+        ] {
+            calls.push(ctx_call(&d, "as_session", &[other, by, c]));
+        }
+    }
+    for h in [&host, "elsewhere", ""] {
+        for p in [
+            "1",
+            "99999999",
+            "0",
+            "\"1\"",
+            "\"x\"",
+            "null",
+            "4242",
+            "5000000000",
+            "-1",
+            &me.to_string(),
+        ] {
+            for l in [
+                "null",
+                "\"Tue Oct 20 14:05:12 2026\"",
+                "\"\"",
+                "\"Mon Oct 19 14:05:12 2026\"",
+            ] {
+                calls.push(call(
+                    "record_live",
+                    &[format!(
+                        "{{\"host\":\"{h}\",\"pid\":{p},\"pid_lstart\":{l}}}"
+                    )],
+                ));
+            }
+        }
+    }
+    calls.push(call("record_live", &["{\"pid\":99999999}"]));
+    let sessions = d.0.join("r/.sessions");
+    let n = same(&calls, &fixed(), &d.0, &|| {
+        let _ = std::fs::remove_dir_all(d.0.join("w"));
+        let _ = std::fs::remove_dir_all(&sessions);
+        for (name, data) in &files {
+            put(&sessions.join(name), data);
+        }
+        put(
+            &sessions.join("aaaaaaaa-1.lineage.json"),
+            "{\"previous_session_id\":\"p\",\"lineage_reason\":\"fork\"}",
+        );
+        put(&sessions.join("bbbbbbbb-1.lineage.json"), "[]");
+        put(&sessions.join("cccccccc-1.lineage.json"), "{");
+    });
+    let fin = "finisher"
+        .bytes()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    assert!(n.iter().any(|a| a.contains(&fin)));
+}
+
+#[test]
+fn first_row_matches_perl() {
+    let d = Tmp::new("first");
+    let row = |ev: &str, ts: &str| format!("{{\"ev\":\"{ev}\",\"ts\":\"{ts}\"}}\n");
+    let own = |n: usize| row("sweep", "2026-10-21T10:00:00Z").repeat(n);
+    let streams = [
+        (
+            "a",
+            row("x", "2026-10-21T14:00:00Z") + &row("x", "2026-10-21T13:00:00Z"),
+        ),
+        ("b", own(3) + &row("x", "2026-10-21T13:30:00Z")),
+        ("own", own(3) + &row("stop_timing", "2026-10-21T09:00:00Z")),
+        ("late", own(64) + &row("x", "2026-10-21T08:00:00Z")),
+        ("last", own(63) + &row("x", "2026-10-21T08:00:00Z")),
+        (
+            "bad",
+            "{\n\n[]\n{\"ts\":[]}\n{\"ts\":true}\n{\"ts\":\"x\"}\r\n".to_string()
+                + row("x", "2026-10-21T13:10:00Z").trim_end()
+                + "\r\r\n",
+        ),
+        (
+            "noev",
+            "{\"ev\":[],\"ts\":\"2026-10-21T13:20:00.5Z\"}".into(),
+        ),
+        ("empty", String::new()),
+        (
+            "alive1/classic-alive.json",
+            "{\"ts\":\"2026-10-21T07:00:00Z\"}".into(),
+        ),
+        (
+            "alive1/mod-alive.json",
+            "{\"ts\":\"2026-10-21T06:00:00Z\"}".into(),
+        ),
+        ("alive2/mod-alive.json", "{\"ts\":[]}".into()),
+    ];
+    for (n, t) in &streams {
+        put(&d.0.join(n), t);
+    }
+    std::os::unix::fs::symlink("a", d.0.join("link")).unwrap();
+    let names = [
+        "a", "b", "own", "late", "last", "bad", "noev", "empty", "link", "none", "alive1",
+    ];
+    let at = |n: &str| Some(d.0.join(n).to_str().unwrap().as_bytes().to_vec());
+    let mut calls: Vec<Call> = Vec::new();
+    for dir in [None, at("alive1"), at("alive2"), at("none")] {
+        for n in names {
+            calls.push(("first_row", vec![dir.clone(), at(n)]));
+            calls.push(("first_row", vec![dir.clone(), at(n), at("own")]));
+            calls.push(("first_row", vec![dir.clone(), None, at("a"), at(n)]));
+        }
+        calls.push(("first_row", vec![dir]));
+    }
+    let n = same(&calls, &[], &d.0, &|| {});
+    assert!(
+        some(&n) > 90 && some(&n) < n.len(),
+        "{} of {}",
+        some(&n),
+        n.len()
+    );
+}
+
+/// The lock's two closures get one run context: the `lock_stale` row stands before the body's.
+#[test]
+fn with_lock_matches_perl() {
+    let d = Tmp::new("lock");
+    let l = d.0.join("w/before-sid/x.lock");
+    let l = l.to_str().unwrap().as_bytes();
+    let live = format!(
+        "{{\"host\":\"{}\",\"pid\":{},\"pid_lstart\":null}}\n",
+        host(),
+        std::process::id()
+    );
+    let dead = format!(
+        "{{\"host\":\"{}\",\"pid\":99999999,\"pid_lstart\":null}}\n",
+        host()
+    );
+    let bad = d.0.join("w/file/x.lock");
+    let bad = bad.to_str().unwrap().as_bytes();
+    let calls = [
+        ctx_call(&d, "with_lock", &[Some(l), None]),
+        ctx_call(&d, "with_lock", &[Some(l), Some(dead.as_bytes())]),
+        ctx_call(&d, "with_lock", &[Some(l), Some(b"junk")]),
+        ctx_call(&d, "with_lock", &[Some(l), Some(live.as_bytes())]),
+        ctx_call(&d, "with_lock", &[Some(bad), None]),
+    ];
+    let n = same(&calls, &fixed(), &d.0, &|| {
+        fill(&d.0.join("w"), &[("before-sid/y", b""), ("file", b"")]);
+    });
+    let stale = "lock_stale"
+        .bytes()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    assert!(!n[0].contains(&stale) && n[1].contains(&stale), "{}", n[1]);
 }

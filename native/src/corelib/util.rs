@@ -183,6 +183,21 @@ pub fn truthy(v: Option<&Val>) -> bool {
     }
 }
 
+/// util::parse_iso of a value: epoch seconds, or None for no time.
+pub fn epoch_of(v: Option<&Val>) -> Option<f64> {
+    super::cachestate::epoch(&v.and_then(scalar)?)
+}
+
+/// Perl's number of a value: a text's leading number, 0 without one and for undef.
+pub fn number_of(v: Option<&Val>) -> f64 {
+    v.and_then(crate::secrets::numeric).unwrap_or(0.0)
+}
+
+/// `$name =~ /^<prefix>\d+\.json$/` and the like: the digits at the start of `b` and what follows.
+pub fn digits(b: &[u8]) -> (&[u8], &[u8]) {
+    b.split_at(b.iter().take_while(|c| c.is_ascii_digit()).count())
+}
+
 /// Perl's `join($sep, @parts)`.
 pub fn join_with(sep: &str, parts: &[PStr]) -> PStr {
     let sep = PStr::ascii(sep);
