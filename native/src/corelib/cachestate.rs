@@ -5,8 +5,8 @@
 //! A write reads the file, changes it and renames a temp file over it; of two at once the last wins
 //! and the next row heals it. Nothing is written inside a git work tree or a .planning folder.
 //!
-//! Not here: `on_start`, `on_end` and the launcher shim (hooks), `stale` (prune), and the reader with
-//! its renderer (`cache`).
+//! The reader is cache_report.rs, its renderer cache_bar.rs (`cache`). Not here: `on_start`, `on_end`
+//! and the launcher shim's writer (hooks).
 
 use super::ctx::Ctx;
 use super::util;
@@ -49,15 +49,27 @@ pub fn sid_ok(sid: &[u8]) -> bool {
     args::valid_sid(sid) && !args::reserved_sid(sid)
 }
 
+/// cachestate::dir: the state files' folder.
+pub fn dir(ctx: &Ctx) -> Option<Vec<u8>> {
+    Some(util::join(&[&base(ctx)?, b"/cache"]))
+}
+
+/// cachestate::shim_path: the launcher shim with a stable path.
+pub fn shim_path(ctx: &Ctx) -> Option<PStr> {
+    let base = PStr::bytes(&base(ctx)?);
+    let name = [&PStr::ascii("/bin/"), &ctx.brand, &PStr::ascii("-store")];
+    Some(util::cat(&[&base, &util::cat(&name)]))
+}
+
 fn file(ctx: &Ctx, sid: &[u8]) -> Option<Vec<u8>> {
     if !sid_ok(sid) {
         return None;
     }
-    Some(util::join(&[&base(ctx)?, b"/cache/", sid, b".v1.json"]))
+    Some(util::join(&[&dir(ctx)?, b"/", sid, b".v1.json"]))
 }
 
 /// cachestate::_num: the value of a plain number or of a text like one (no exponent).
-fn number(v: Option<&Val>) -> Option<Num> {
+pub(super) fn number(v: Option<&Val>) -> Option<Num> {
     decimal(v?, false)
 }
 
@@ -198,7 +210,7 @@ fn get<'a>(h: &'a Val, key: &str) -> Option<&'a Val> {
     h.get(key).filter(|v| **v != Val::Null)
 }
 
-fn set(h: &mut Val, key: &str, v: Val) {
+pub(super) fn set(h: &mut Val, key: &str, v: Val) {
     if let Val::Map(kv) = h {
         match kv.iter_mut().find(|(k, _)| util::is(k, key)) {
             Some(slot) => slot.1 = v,
@@ -250,6 +262,72 @@ pub(super) fn read_object(path: &[u8], max: usize) -> Option<Val> {
 fn read_state(ctx: &Ctx, path: &[u8], sid: &[u8]) -> Option<Val> {
     let j = read_object(path, MAX_BYTES)?;
     (says(&j, "schema", &schema(ctx)) && says(&j, "sid", &PStr::bytes(sid))).then_some(j)
+}
+
+/// The session's state; None as for `read_state`, or when it has no place.
+pub(super) fn state_of(ctx: &Ctx, sid: &[u8]) -> Option<Val> {
+    read_state(ctx, &file(ctx, sid)?, sid)
+}
+
+/// $PRUNE_DAYS.
+const PRUNE_DAYS: f64 = 7.0;
+
+/// A file `stale` names.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stale {
+    pub path: Vec<u8>,
+    pub bytes: u64,
+    pub mtime: i64,
+}
+
+/// cachestate::stale: the state files of sessions that ended more than PRUNE_DAYS ago, those with no
+/// end not written for as long, unreadable ones and temp files by the same age (`prune`).
+pub fn stale(ctx: &Ctx, now: f64) -> Vec<Stale> {
+    let Some(d) = dir(ctx) else { return Vec::new() };
+    let at = fs::path(&d);
+    if at.is_symlink() || !at.is_dir() {
+        return Vec::new();
+    }
+    let cut = now - PRUNE_DAYS * 86400.0;
+    let one = |e: Vec<u8>| {
+        let path = util::join(&[&d, b"/", &e]);
+        let st = std::fs::symlink_metadata(fs::path(&path)).ok()?;
+        if !st.is_file() {
+            return None;
+        }
+        let mtime = match st.modified().ok()?.duration_since(std::time::UNIX_EPOCH) {
+            Ok(d) => d.as_secs() as i64,
+            // a time before 1970, rounded down as stat has it
+            Err(e) => -(e.duration().as_secs_f64().ceil() as i64),
+        };
+        let when = match e.strip_suffix(b".v1.json").filter(|s| sid_ok(s)) {
+            Some(sid) => {
+                let end = read_state(ctx, &path, sid).and_then(|s| num(s.get("ended_at")));
+                end.unwrap_or(mtime as f64)
+            }
+            None if is_temp(&e) => mtime as f64,
+            None => return None,
+        };
+        let bytes = st.len();
+        (when < cut).then_some(Stale { path, bytes, mtime })
+    };
+    util::list_dir(&d).into_iter().filter_map(one).collect()
+}
+
+/// A temp file of `put`: `.<name>.v1.json.<pid>.<4 hex>`.
+fn is_temp(name: &[u8]) -> bool {
+    let mut parts = name.rsplitn(3, |c| *c == b'.');
+    let (Some(end), Some(pid), Some(lead)) = (parts.next(), parts.next(), parts.next()) else {
+        return false;
+    };
+    let hex = |c: &u8| c.is_ascii_digit() || (b'a'..=b'f').contains(c);
+    let lead = lead.strip_prefix(b".");
+    let own = lead.and_then(|l| l.strip_suffix(b".v1.json"));
+    end.len() == 4
+        && end.iter().all(hex)
+        && !pid.is_empty()
+        && pid.iter().all(u8::is_ascii_digit)
+        && own.is_some_and(|o| !o.is_empty() && !o.contains(&b'\n'))
 }
 
 /// cachestate::note_rows: the main rows of keep-warm and compaction of one `log` call. A row older
@@ -537,6 +615,24 @@ mod tests {
             (f64::INFINITY, "Inf"),
         ] {
             assert_eq!(w(f), want);
+        }
+    }
+
+    #[test]
+    fn temp_files_by_their_name() {
+        for name in [".a.v1.json.1.00ff", "..v1.json.v1.json.12.abcd"] {
+            assert!(is_temp(name.as_bytes()), "{name}");
+        }
+        for name in [
+            "a.v1.json.1.00ff",
+            "..v1.json.1.00ff",
+            ".a.v1.json.1.00fg",
+            ".a.v1.json.1.00f",
+            ".a.v1.json..00ff",
+            ".a.v1.json.1x.00ff",
+            ".a.v2.json.1.00ff",
+        ] {
+            assert!(!is_temp(name.as_bytes()), "{name}");
         }
     }
 

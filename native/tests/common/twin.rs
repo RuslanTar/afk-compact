@@ -30,8 +30,8 @@ pub enum Who {
     Native,
 }
 
-/// What happens in a scenario, one after the other. `$D` in a word, a file's text or a variable is the
-/// scenario's own folder.
+/// What happens in a scenario, one after the other. `$D` in a word, a file's text, a stdin or a variable
+/// is the scenario's own folder.
 #[derive(Clone, Debug)]
 pub enum Step {
     /// A call: its words, its stdin, variables of its own (`-unset-` takes one away).
@@ -168,17 +168,17 @@ impl World {
             Ok(s) => OsString::from(s.replace("$D", own)),
             Err(_) => OsStr::from_bytes(b).to_os_string(),
         };
+        let filled = |b: &[u8]| match std::str::from_utf8(b) {
+            Ok(s) => s.replace("$D", own).into_bytes(),
+            Err(_) => b.to_vec(),
+        };
         let (args, stdin, env) = match step {
             Step::Call(a, s, e) => (a, s, e),
             Step::File(p, data, mode) => {
                 let p = d.join(p);
                 std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-                let data = match std::str::from_utf8(data) {
-                    Ok(s) => s.replace("$D", own).into_bytes(),
-                    Err(_) => data.clone(),
-                };
                 let _ = std::fs::remove_file(&p);
-                std::fs::write(&p, data).unwrap();
+                std::fs::write(&p, filled(data)).unwrap();
                 std::fs::set_permissions(&p, std::fs::Permissions::from_mode(*mode)).unwrap();
                 return None;
             }
@@ -234,6 +234,10 @@ impl World {
         if who == Who::Native {
             c.env("STORE_HELPER", "perl");
         }
+        // a locale this host has not: no lines about it
+        if who == Who::Perl {
+            c.env("PERL_BADLANG", "0");
+        }
         for (k, v) in env {
             match v.as_str() {
                 "-unset-" => c.env_remove(k),
@@ -242,8 +246,9 @@ impl World {
         }
         let mut child = c.spawn().unwrap();
         let mut pipe = child.stdin.take().unwrap();
+        let stdin = filled(stdin);
         let o = std::thread::scope(|s| {
-            s.spawn(move || pipe.write_all(stdin));
+            s.spawn(move || pipe.write_all(&stdin));
             child.wait_with_output().unwrap()
         });
         let err = match who {
