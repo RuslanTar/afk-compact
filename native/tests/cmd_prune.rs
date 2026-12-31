@@ -330,6 +330,68 @@ fn usage_and_refusals() {
     assert!(has(&n[0].1, "2026-08-01_old/log.txt"));
 }
 
+/// Just under a whole number of days: the number counts, not the 15 digits of its text.
+#[test]
+fn days_just_under_a_whole_number() {
+    let w = World::new("prune-under");
+    let old = format!("home/.local/state/{}/handoffs/r/b/evidence", w.brand());
+    let tree = |v: &'static str| {
+        let old = old.clone();
+        move |w: &World| {
+            w.options(&[("disposable_keep_days", v)]);
+            for days in [5, 20, 30] {
+                w.put_old(&format!("{old}/s{days}/f"), "x", days);
+            }
+        }
+    };
+    for v in [
+        "0.9999999999999999",
+        "\"0.9999999999999999\"",
+        "20.999999999999997",
+    ] {
+        let n = same(&w, &tree(v), &[], true);
+        let left = &n.last().unwrap().1;
+        assert!(
+            has(left, "s5/f") && !has(left, "s30/f"),
+            "{v}: {:?}",
+            n[0].0
+        );
+    }
+}
+
+/// A young draft's row, or its settings, nested deeper than jsonc reads: the copy it names stays.
+#[test]
+fn a_draft_nested_deep_keeps_its_copies() {
+    let w = World::new("prune-deep");
+    let h = format!("home/.local/state/{}/handoffs/repo/topic", w.brand());
+    let deep = format!("{}{}", "[".repeat(600), "]".repeat(600));
+    let (row, plain) = (format!(",\"x\":{deep}"), String::new());
+    for (in_row, in_set) in [(&row, &plain), (&plain, &row)] {
+        let tree = |w: &World| {
+            let e = format!("{h}/evidence/2026-08-01_draft");
+            for f in ["named x", "free"] {
+                w.put_old(&format!("{e}/{f}"), "zzz", 60);
+            }
+            let st = format!("{h}/.staging/a");
+            let copy = w.at(&format!("{e}/named\\u0020x"));
+            w.put_old(
+                &format!("{st}/evidence.jsonl"),
+                format!("{{\"copy\":\"{copy}\"{in_row}}}\n"),
+                60,
+            );
+            w.put_old(
+                &format!("{st}/settings.json"),
+                format!("{{\"date\":\"2026-10-20T10:00:00+03:00\"{in_set}}}"),
+                60,
+            );
+            w.age(&st, 60);
+        };
+        let n = same(&w, &tree, &[], true);
+        let left = &n.last().unwrap().1;
+        assert!(has(left, "named x"), "{:?}", n[0].0);
+    }
+}
+
 #[test]
 fn the_settings_and_the_roots() {
     let w = World::new("prune-roots");
