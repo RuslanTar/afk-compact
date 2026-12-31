@@ -7,7 +7,7 @@
 //! of the helper does: an empty value falls through to CLAUDE_PLUGIN_OPTION_<KEY>, then to the default.
 
 use super::io::{self, Die};
-use crate::corelib::rc::RunCtx;
+use crate::corelib::rc::{Emit, RunCtx};
 use crate::corelib::settings;
 use crate::corelib::settings_read::switch_read;
 use crate::corelib::util;
@@ -64,8 +64,8 @@ pub struct Ctx {
     pub watch: Vec<u8>,
     pub plugin_root: Vec<u8>,
     pub brand: Vec<u8>,
-    pub pid: i64,
-    pub pid_lstart: Val,
+    /// The Claude Code process; another session's as its record has it, in the cross-session finish.
+    pub pid: Val,
     pub plugin_version: Val,
     pub cc_version: Val,
     pub now: f64,
@@ -291,7 +291,14 @@ impl Ctx {
         };
         let cc_version = rc.cc_version().map_or(Val::Null, |(v, _)| io::bstr(&v.b));
         let sid = rc.sid().map(<[u8]>::to_vec);
-        let claude = rc.claude();
+        // a session whose record has no pid gets this process's, as ctx.pm `_identity` looks twice
+        let pid = match rc.envelope(&Emit::default()).pid {
+            Val::Null => {
+                let c = crate::proc::ident::claude_pid(rc.sid_dir().as_deref());
+                Val::Num(Num::Iv(c.pid))
+            }
+            pid => io::plain(pid),
+        };
         Ctx {
             sid: sid.or_else(|| io::text_at(&payload, "session_id")),
             payload,
@@ -300,8 +307,7 @@ impl Ctx {
             settings,
             plugin_root,
             brand,
-            pid: claude.pid,
-            pid_lstart: claude.lstart.clone().map_or(Val::Null, io::plain),
+            pid,
             plugin_version: manifest.get("version").cloned().unwrap_or(Val::Null),
             cc_version,
             now: io::now(),
@@ -381,7 +387,7 @@ impl Ctx {
             ("sid", self.sid.as_deref().map_or(Val::Null, io::bstr)),
             ("actor", io::bstr(by.actor.unwrap_or(b"unknown"))),
             ("writer", io::bstr(by.writer.unwrap_or(b"classic"))),
-            ("pid", Val::Num(Num::Iv(self.pid))),
+            ("pid", self.pid.clone()),
             ("plugin_version", self.plugin_version.clone()),
             ("cc_version", self.cc_version.clone()),
             ("turn_seq", Val::Null),

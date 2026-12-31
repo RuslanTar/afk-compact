@@ -259,7 +259,11 @@ pub enum Os {
 /// The OS lock on an open file: flock(LOCK_EX), with LOCK_NB unless `wait` (unix);
 /// LockFileEx on one byte at 2^62 (Windows, W-LOCK-1). Unsupported is any error but busy:
 /// open_locked's port counts it as busy, as Perl's does (module text).
+/// STORE_TEST_NO_FLOCK=1 (test mode): this file system has none.
 pub fn os_lock(f: &File, wait: bool) -> Os {
+    if crate::seams::get("STORE_TEST_NO_FLOCK").is_some_and(|v| v == "1") {
+        return Os::Unsupported;
+    }
     sys::lock(f, wait)
 }
 
