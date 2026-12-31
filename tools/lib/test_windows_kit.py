@@ -56,7 +56,8 @@ def make_root(d):
             shutil.copytree(src, dst)
         else:
             shutil.copyfile(src, dst)
-    for rel in ("tools/native-test-check", "tools/native-console-check", "tools/check"):   # R0b's native steps, x-xgen
+    for rel in ("tools/native-test-check", "tools/native-console-check", "tools/check",    # the native steps, x-xgen
+                "tools/native-pc-check", "tools/native-pc-suite"):   # p-steps.json
         shutil.copyfile(os.path.join(REPO, rel), os.path.join(d, rel))
     os.makedirs(os.path.join(d, "tests", "helper", "cases"), exist_ok=True)
     for rel in ("core/HOOK-LAZY-02-perl-modules", "core/GB-02-repo-mode-drive-git", "core/GB-03-gsd-drive-worktree",
