@@ -885,6 +885,31 @@ mod tests {
         assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 
+    /// Reports of many verbs that end in other words: twice the time for each more verb without a memory.
+    #[test]
+    fn a_long_report_is_read() {
+        let r = Re::new(expand("$REPORT"), "");
+        let dates = |n: usize| {
+            let one = |i: usize| format!("confirmed {:02}:{:02}", 9 + i / 4, 15 * (i % 4));
+            (0..n).map(one).collect::<Vec<_>>().join(", ")
+        };
+        for (name, t) in [
+            ("16 dates", dates(16) + ", the docs are next"),
+            ("20 dates", dates(20) + ", the docs are next"),
+            ("50 dates", dates(50) + ", the docs are next"),
+            ("20 asked", "asked, ".repeat(20) + "X"),
+            ("20 given", "given and ".repeat(20) + "X"),
+            ("190 given", "given and ".repeat(190) + "X"),
+            ("14 asked", "asked, ".repeat(14) + "then push"),
+        ] {
+            let at = std::time::Instant::now();
+            assert_eq!(r.all(&s(&t)), Vec::<crate::rx::Groups>::new(), "{name}");
+            println!("{name}, {} characters: {:?}", t.len(), at.elapsed());
+            assert_eq!(take_failure(), None, "{name}");
+        }
+        assert_eq!(r.all(&s(&dates(20))).len(), 1);
+    }
+
     #[test]
     fn every_named_pattern_compiles() {
         let t = s("yes, push it to main");
