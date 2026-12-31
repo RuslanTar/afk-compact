@@ -537,8 +537,8 @@ our %SESSIONS;
 our $TMP_REF_BYTES = 82;
 my ($FILTER, $KEEP, $VERBOSE, $PLUGIN_SRC, $REPO_TMP_BASE, $REPO_TMP_GIVEN, $FIXTURES_DIR, @ARGS);
 my ($HELPER, $NATIVE_SUBS, $MODE, $NATIVE_BIN);
-# slice A, --mode's default slice (tools/lib/test_native_check.py holds it to scenarios.py SLICES)
-our @NATIVE_SLICE = qw(claim dispatch handoff-state handoff-turn ident log notice prev-copy queue-add smoke usage);
+# the ported commands, --mode's default (tools/lib/test_native_check.py holds it to cmd/mod.rs PORTED)
+our @NATIVE_SLICE = qw(checkpoint claim dispatch handoff handoff-state handoff-turn ident log measure migrate notice prev-copy prune queue queue-add restart smoke sweep usage);
 # --mode mixed and native: the calls that ran natively and in Perl, and what the case in flight's
 # calls did against the mode (native_note)
 our ($RAN_NATIVE, $RAN_PERL, @NOT_NATIVE) = (0, 0);
