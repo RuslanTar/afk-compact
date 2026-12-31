@@ -233,6 +233,11 @@ pub fn abbrev(p: &[u8]) -> PStr {
     abbrev_with(&text(p), &text(&fs::home()))
 }
 
+/// `abbrev` of a path that may be a character string.
+pub fn abbrev_text(p: &PStr) -> PStr {
+    abbrev_with(&crate::rx::text(p), &text(&fs::home()))
+}
+
 fn abbrev_with(p: &PStr, h: &PStr) -> PStr {
     if h.b.is_empty() || is(h, "/") {
         return p.clone();
@@ -317,6 +322,141 @@ pub fn list_dir(dir: &[u8]) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = rd.flatten().map(|e| fs::os_text(&e.file_name())).collect();
     out.sort();
     out
+}
+
+/// util::read_tail: the last `n` bytes of a file, without the line they start in; None when it cannot
+/// be opened. A read that fails (a folder) gives none.
+pub fn read_tail(path: &[u8], n: u64) -> Option<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(fs::path(path)).ok()?;
+    let size = f.metadata().map_or(0, |m| m.len());
+    let start = size.saturating_sub(n);
+    let mut data = Vec::new();
+    if f.seek(SeekFrom::Start(start)).is_err() || f.read_to_end(&mut data).is_err() {
+        data.clear();
+    }
+    if start > 0
+        && let Some(end) = data.iter().position(|&c| c == b'\n')
+    {
+        data.drain(..=end);
+    }
+    Some(data)
+}
+
+/// util::copy_file: the file's bytes to `dst`, whose mode is `mode`; how many. With `excl` None when
+/// `dst` is there already; else what was there is replaced. A copy that fails leaves the part it wrote.
+pub fn copy_file(src: &[u8], dst: &[u8], excl: bool, mode: u32) -> Result<Option<u64>, Died> {
+    use std::io::Read;
+    let mut from = std::fs::File::open(fs::path(src)).map_err(|e| Died::at("open", src, &e))?;
+    fs::mkdir_p(&fs::dirname(dst))?;
+    let to = fs::path(dst);
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true);
+    if excl {
+        o.create_new(true);
+    } else {
+        o.create(true).truncate(true);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(mode);
+    }
+    let mut out = match o.open(&to) {
+        Ok(f) => f,
+        Err(e) if excl && e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(None),
+        Err(e) => return Err(Died::at("create", dst, &e)),
+    };
+    let mut total = 0;
+    let mut buf = vec![0; 1 << 16];
+    loop {
+        match from.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                crate::lock::write_all(&mut out, &buf[..n])?;
+                total += n as u64;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(Died::at("read", src, &e)),
+        }
+    }
+    crate::lock::close(out).map_err(|e| Died::at("close", dst, &e))?;
+    set_mode(&to, mode);
+    Ok(Some(total))
+}
+
+/// Perl's Cwd::abs_path (Cwd.xs's bsd_realpath): each part looked up in turn and links followed. A last
+/// part that does not exist is no error, any other is None.
+#[cfg(unix)]
+pub fn abs_path(p: &[u8]) -> Option<Vec<u8>> {
+    const LINKS_MAX: usize = if cfg!(target_os = "macos") { 32 } else { 20 };
+    if p.is_empty() || p.contains(&0) {
+        return None;
+    }
+    let mut done: Vec<u8> = b"/".to_vec();
+    if p[0] != b'/' {
+        done = fs::os_text(std::env::current_dir().ok()?.as_os_str());
+    }
+    let up = |done: &mut Vec<u8>| {
+        let at = done.iter().rposition(|&c| c == b'/').unwrap_or(0);
+        done.truncate(at.max(1));
+    };
+    let mut left = p.to_vec();
+    let mut links = 0;
+    while !left.is_empty() {
+        let end = left.iter().position(|&c| c == b'/');
+        let rest = end.map_or(Vec::new(), |i| left[i + 1..].to_vec());
+        let part = left[..end.unwrap_or(left.len())].to_vec();
+        left = rest;
+        match part.as_slice() {
+            b"" | b"." => continue,
+            b".." => {
+                up(&mut done);
+                continue;
+            }
+            _ => {}
+        }
+        if done.last() != Some(&b'/') {
+            done.push(b'/');
+        }
+        done.extend_from_slice(&part);
+        let here = fs::path(&done);
+        match std::fs::symlink_metadata(&here) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && end.is_none() => {
+                return Some(done);
+            }
+            Err(_) => return None,
+            Ok(m) if m.is_symlink() => {
+                links += 1;
+                if links > LINKS_MAX {
+                    return None;
+                }
+                let mut to = fs::os_text(std::fs::read_link(&here).ok()?.as_os_str());
+                if to.first() == Some(&b'/') {
+                    done = b"/".to_vec();
+                } else {
+                    up(&mut done);
+                }
+                if end.is_some() {
+                    to.push(b'/');
+                    to.extend_from_slice(&left);
+                }
+                left = to;
+            }
+            Ok(_) => {}
+        }
+    }
+    Some(done)
+}
+
+/// The real path of a file that exists, in W-PATH-1's form.
+#[cfg(windows)]
+pub fn abs_path(p: &[u8]) -> Option<Vec<u8>> {
+    let real = std::fs::canonicalize(fs::path(p)).ok()?;
+    Some(plat::output_form(
+        &fs::os_text(real.as_os_str()),
+        OsKind::HOST,
+    ))
 }
 
 /// util::write_atomic: the whole file by a temp name beside it (`<path>.tmp-<pid>-<4 hex>`) and a
