@@ -542,7 +542,7 @@ fn texts_and_times() {
         "{a}",
         "[1",
         "1 2",
-        "\"\\ud83d\\ude00\"",
+        "\"\u{5c}ud83d\u{5c}ude00\"",
         "[-0.5,1e3,\"1\"]",
     ];
     calls.extend(json.iter().map(|j| call("json_decode", &[j])));
@@ -556,7 +556,7 @@ fn texts_and_times() {
         "\\u0041",
         "\\u20ac",
         "\u{20ac}\\u00e9",
-        "\\ud83d\\ude00",
+        "\u{5c}ud83d\u{5c}ude00",
         "\\u007f",
         "\\u0080",
     ] {
