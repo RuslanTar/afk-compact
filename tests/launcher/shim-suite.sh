@@ -110,6 +110,18 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
+# The cases below hold with an empty routing table (Perl for every call that nothing else routes), so
+# they run a copy of the launcher whose table is emptied; the cases that route fill it themselves.
+mkdir "$WORK/launcher"
+for f in "$LAUNCHER" ${TLAUNCHER:+"$TLAUNCHER"}; do
+  case $f in "$LAUNCHER") d=$WORK/launcher ;; *) d=$WORK/launcher/test ;; esac
+  mkdir -p "$d"
+  sed "s/^store_native='[^']*'\$/store_native=''/" "$f" >"$d/${f##*/}"
+  chmod 755 "$d/${f##*/}"
+done
+LAUNCHER=$WORK/launcher/${LAUNCHER##*/}
+[ -z "$TLAUNCHER" ] || TLAUNCHER=$WORK/launcher/test/${TLAUNCHER##*/}
+
 want() {   # want <id>: 0 when the test is selected
   [ -z "$ONLY" ] || printf '%s\n' "$1" | grep -E -q "$ONLY"
 }
@@ -246,7 +258,7 @@ root=$PREAL" ;;
   if want targets-seam-ignored; then
     R=$WORK/routed
     mkplugin "$R"
-    sed "s/^store_native=''\$/store_native='ident'/" "$LAUNCHER" >"$R/scripts/$NAME-store"
+    sed "s/^store_native='[^']*'\$/store_native='ident'/" "$LAUNCHER" >"$R/scripts/$NAME-store"
     stub "$R" ok.sh 'printf "stub %s\n" "$*"'
     manifest "$R" '* exe ok.sh'
     case $(uname -srm) in
@@ -1114,7 +1126,7 @@ stdin={\"session_id\":\"s\"}" ] && [ "$RC" = 0 ] && [ -z "$ERR" ] && [ "$OUT" = 
     *) for id in stage-routed-cmd stage-routed-hook stage-routed-bar; do want "$id" && skip "$id" "this machine is not a native target"; done
        return 0 ;;
   esac
-  sed "s/^store_native=''\$/store_native='ident hook cache+--bar __test'/" "$LAUNCHER" >"$G/scripts/$NAME-store"
+  sed "s/^store_native='[^']*'\$/store_native='ident hook cache+--bar __test'/" "$LAUNCHER" >"$G/scripts/$NAME-store"
   if ! grep -q "^store_native='ident hook cache+--bar __test'\$" "$G/scripts/$NAME-store"; then
     for id in stage-routed-cmd stage-routed-hook stage-routed-bar; do want "$id" && nok "$id" "no routing table line in the launcher"; done
     return 0

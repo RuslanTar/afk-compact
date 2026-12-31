@@ -103,6 +103,13 @@ class Copy(unittest.TestCase):
         with open(self.path(rel), "w", encoding="utf-8", newline="") as f:
             f.write(text.replace(old, new))
 
+    def route(self, subs):
+        """The launcher copy's generated routing table, whatever this repo's holds, as subs."""
+        with open(self.path(LAUNCHER), encoding="utf-8", newline="") as f:
+            old = re.findall(r"(?m)^store_native='[^']*'$", f.read())
+        self.assertEqual(len(old), 1)
+        self.edit(LAUNCHER, "\n" + old[0] + "\n", "\nstore_native='{}'\n".format(subs))
+
     def case(self, cid):
         with open(self.path(LC.CASES + "/" + cid + ".json"), encoding="utf-8") as f:
             return json.load(f)
@@ -723,7 +730,7 @@ class LauncherFaults(Copy):
         # a review's probe: a shim whose generated table routes calls (R1, R3), with a
         # stub helper in every manifest; the steps that expect Perl still see Perl, and no
         # step is NOT RUN because of the table
-        self.edit(LAUNCHER, "store_native=''", "store_native='ident smoke hook status'")
+        self.route("ident smoke hook status")
         only = "^(perl-env-cleanup|hook-stdin-bytes|helper-missing|hook-perl-exit-0|seams-need-test-mode|argv-non-ascii)$"
         code, out = run(self.root, only=only)
         self.assertEqual(code, 0, out)
@@ -945,7 +952,7 @@ class LauncherFaults(Copy):
         self.plant_fails("record-shipped-none", '    [ -n "$store_inner" ] || return 0\n', "",
                          r"^FAIL record-shipped-none step 3 \(no-such-sub --sid x\): 1 files match \$WORK/rec/raw/\.note-\*, want 0$")
         shutil.copy2(os.path.join(REPO, *LAUNCHER.split("/")), self.path(LAUNCHER))
-        self.edit(LAUNCHER, "store_native=''", "store_native='hook'")
+        self.route("hook")
         code, out = run(self.root, only="^seams-need-test-mode$")
         self.assertEqual(code, 0, out)    # a table that routes hook: a correct shim still passes
         self.edit(LAUNCHER, '[ "$store_test" = 1 ] && [ "${STORE_TEST_UNAME+set}" = set ]',
