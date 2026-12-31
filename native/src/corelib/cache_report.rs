@@ -8,8 +8,6 @@ use super::ctx::Ctx;
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
-use std::cmp::Ordering;
-use std::ops::{Add, Sub};
 
 /// $PING_S and $LATEST_S: keep-warm's next ping after the last warm request, and the latest one.
 const PING_S: f64 = 50.0 * 60.0;
@@ -61,95 +59,17 @@ impl Ttl {
     }
 }
 
-/// A time or an amount as Perl counts with it: two whole numbers as whole numbers (also past 2^53, where a
-/// float has not every one), anything else as floats.
-#[derive(Clone, Copy, Debug)]
-struct Amount(Num);
-
-impl Amount {
-    fn of(n: Num) -> Amount {
-        const END: f64 = 9_223_372_036_854_775_808.0;
-        Amount(match n {
-            Num::Nv(f) if f.fract() == 0.0 && (-END..END).contains(&f) => Num::Iv(f as i64),
-            Num::Uv(u) => i64::try_from(u).map_or(n, Num::Iv),
-            n => n,
-        })
-    }
-
-    fn by(
-        self,
-        o: Amount,
-        whole: fn(i64, i64) -> Option<i64>,
-        part: fn(f64, f64) -> f64,
-    ) -> Amount {
-        let own = match (self.0, o.0) {
-            (Num::Iv(a), Num::Iv(b)) => whole(a, b),
-            _ => None,
-        };
-        own.map_or_else(
-            || Amount::of(Num::Nv(part(float(self.0), float(o.0)))),
-            |n| Amount(Num::Iv(n)),
-        )
-    }
-
-    fn max(self, o: Amount) -> Amount {
-        if o > self { o } else { self }
-    }
-}
-
-impl From<f64> for Amount {
-    fn from(f: f64) -> Amount {
-        Amount::of(Num::Nv(f))
-    }
-}
-
-impl PartialEq for Amount {
-    fn eq(&self, o: &Amount) -> bool {
-        self.partial_cmp(o) == Some(Ordering::Equal)
-    }
-}
-impl PartialOrd for Amount {
-    fn partial_cmp(&self, o: &Amount) -> Option<Ordering> {
-        let whole = |n: Num| match n {
-            Num::Iv(i) => Some(i128::from(i)),
-            Num::Uv(u) => Some(i128::from(u)),
-            Num::Nv(_) => None,
-        };
-        match (whole(self.0), whole(o.0)) {
-            (Some(a), Some(b)) => a.partial_cmp(&b),
-            _ => float(self.0).partial_cmp(&float(o.0)),
-        }
-    }
-}
-impl<T: Into<Amount>> Add<T> for Amount {
-    type Output = Amount;
-    fn add(self, o: T) -> Amount {
-        self.by(o.into(), i64::checked_add, |a, b| a + b)
-    }
-}
-impl<T: Into<Amount>> Sub<T> for Amount {
-    type Output = Amount;
-    fn sub(self, o: T) -> Amount {
-        self.by(o.into(), i64::checked_sub, |a, b| a - b)
-    }
-}
-
 /// `$v->{k}` as a time or an amount (`_num`).
-fn num(v: &Val, k: &str) -> Option<Amount> {
-    number(v.get(k)).map(Amount::of)
-}
-
-/// The same for what is counted in floats.
-fn part(v: &Val, k: &str) -> Option<f64> {
+fn num(v: &Val, k: &str) -> Option<f64> {
     number(v.get(k)).map(float)
 }
 
 /// `int($v)`.
-fn int(v: impl Into<Amount>) -> Val {
-    Val::Num(whole(v.into().0))
+fn int(v: f64) -> Val {
+    Val::Num(whole(Num::Nv(v)))
 }
 
-fn int_or_null(v: Option<Amount>) -> Val {
+fn int_or_null(v: Option<f64>) -> Val {
     v.map_or(Val::Null, int)
 }
 
@@ -208,17 +128,16 @@ fn main_row(line: &[u8]) -> Option<Main> {
 }
 
 /// cachestate::_ping: a ping of the gap: its start and its end.
-fn ping(kw: &Val, key: &str) -> Option<(Amount, Option<Amount>)> {
+fn ping(kw: &Val, key: &str) -> Option<(f64, Option<f64>)> {
     let Some(Val::Arr(p)) = kw.get(key) else {
         return None;
     };
-    let at = |i: usize| number(p.get(i)).map(Amount::of);
+    let at = |i: usize| number(p.get(i)).map(float);
     Some((at(0)?, at(1)))
 }
 
 /// cachestate::report. `sid`: `--sid`; `input`: the status line's JSON.
 pub fn report(ctx: &Ctx, sid: Option<&[u8]>, input: Option<&Val>, now: f64) -> Val {
-    let now = Amount::from(now);
     let mut r = jsonc::map(vec![
         ("schema", Val::Str(schema(ctx))),
         ("sid", Val::Null),
@@ -281,22 +200,22 @@ pub fn report(ctx: &Ctx, sid: Option<&[u8]>, input: Option<&Val>, now: f64) -> V
         src = Some("claude-code");
         ttl = Ttl::of(p.get("ttl"));
         exp = Some(e);
-        main_at = main.map(|m| m.at.into());
+        main_at = main.map(|m| m.at);
         // the start of the last request prompt_cache has the response of: expires_at less the TTL
         pc_start = ttl.map(|t| e - t.seconds());
         // without the transcript, the last request started no later than that
         anchor = main_at.or(pc_start);
     } else if let (Some(m), Some(t)) = (main, main_ttl) {
         (src, ttl) = (Some("transcript"), Some(t));
-        main_at = Some(m.at.into());
-        exp = Some(Amount::from(m.at) + t.seconds());
+        main_at = Some(m.at);
+        exp = Some(m.at + t.seconds());
         anchor = main_at;
     }
     let mut last = main_at.map(|at| ("main", at));
     let mut why = None;
     // keep-warm's pings that started after the last main request: the gap's last warm one and its last
     // fork-miss; the later of the two decides
-    let after = |p: &(Amount, Option<Amount>)| match (main_at, anchor) {
+    let after = |p: &(f64, Option<f64>)| match (main_at, anchor) {
         (Some(m), _) => p.0 > m,
         (None, Some(a)) => p.1.unwrap_or(p.0) + TOUCH_SLACK_S >= a,
         (None, None) => true,
@@ -315,7 +234,7 @@ pub fn report(ctx: &Ctx, sid: Option<&[u8]>, input: Option<&Val>, now: f64) -> V
         if src.is_none() {
             (src, ttl, exp) = (Some("plugin"), Some(Ttl::Hour), Some(at + HOUR_S));
         } else if ttl == Some(Ttl::Hour) {
-            exp = Some(exp.map_or(at + HOUR_S, |e: Amount| e.max(at + HOUR_S)));
+            exp = Some(exp.map_or(at + HOUR_S, |e: f64| e.max(at + HOUR_S)));
         }
     }
     // the transcript's last main request started after the one prompt_cache has the response of, so
@@ -325,7 +244,7 @@ pub fn report(ctx: &Ctx, sid: Option<&[u8]>, input: Option<&Val>, now: f64) -> V
         _ => None,
     };
     let optimistic = unrecorded.filter(|m| {
-        let fresh = now - *m <= UNRECORDED_S.into() && *m <= now + TOUCH_SLACK_S;
+        let fresh = now - m <= UNRECORDED_S && *m <= now + TOUCH_SLACK_S;
         fresh && compacted.is_none_or(|c| *m > c)
     });
     if let Some(m) = optimistic {
@@ -361,7 +280,7 @@ pub fn report(ctx: &Ctx, sid: Option<&[u8]>, input: Option<&Val>, now: f64) -> V
     let (state, why) = match (why, src, exp) {
         (Some(w), ..) => ("cold", Some(w)),
         (None, Some(_), Some(e)) => {
-            let left = if e > now { e - now } else { 0.0.into() };
+            let left = if e > now { e - now } else { 0.0 };
             set(&mut r, "expires_at", int(e));
             set(&mut r, "seconds_left", int(left));
             if optimistic.is_some() {
@@ -400,29 +319,29 @@ pub fn label(r: &Val) -> PStr {
 /// What `_with_kw` adds the keep-warm part from.
 struct Around<'a> {
     kw: Option<&'a Val>,
-    ended_at: Option<Amount>,
-    now: Amount,
+    ended_at: Option<f64>,
+    now: f64,
     /// The last main request.
-    main_at: Option<Amount>,
+    main_at: Option<f64>,
     /// The status line gave its prompt_cache.
     live: bool,
     /// The last main request's bound from prompt_cache.
-    anchor: Option<Amount>,
+    anchor: Option<f64>,
 }
 
 impl Around<'_> {
     /// cachestate::_with_kw: keep_warm, ended_at and label.
     fn with_kw(&self, mut r: Val) -> Val {
         let now = self.now;
-        let resumed = |end: &Amount| self.main_at.is_some_and(|m| m > *end);
+        let resumed = |end: &f64| self.main_at.is_some_and(|m| m > *end);
         let end = self.ended_at.filter(|e| !self.live && !resumed(e));
         set(&mut r, "ended_at", int_or_null(end));
         let word = Val::Str(label(&r));
         set(&mut r, "label", word);
         let Some(kw) = self.kw else { return r };
         let raw = |k: &str| number(kw.get(k)).map_or(Val::Null, Val::Num);
-        let hours = part(kw, "hours");
-        let max = hours.map(|h| ((h * 60.0 - 1.0) / 50.0).trunc().max(0.0).into());
+        let hours = num(kw, "hours");
+        let max = hours.map(|h| ((h * 60.0 - 1.0) / 50.0).trunc().max(0.0));
         let started = num(kw, "started_at");
         let stop = hash(kw, "stop");
         let gap = num(kw, "gap_start");
@@ -430,7 +349,7 @@ impl Around<'_> {
         // a reset wait's next ping, when a row set one after the last warm request
         let next = num(kw, "next_at").filter(|n| warm.is_some_and(|w| *n > w));
         // the gap's own interval between pings, and the scale of the bounds below
-        let ping = part(kw, "ping_s").filter(|p| *p >= 1.0).unwrap_or(PING_S);
+        let ping = num(kw, "ping_s").filter(|p| *p >= 1.0).unwrap_or(PING_S);
         let scale = ping / PING_S;
         // warming runs from its start row to its stop row; a gap whose stop never came ends at the bound
         // of its last warm request, at the cutoff, at the session's end, or at a main request after it
@@ -440,16 +359,16 @@ impl Around<'_> {
             let cutoff = |h: f64| gap.unwrap_or(started) + h * 3600.0 * scale + 600.0;
             stop.is_none()
                 && end.is_none()
-                && now <= *w + LATEST_S * scale + 120.0
+                && now <= w + LATEST_S * scale + 120.0
                 && hours.is_none_or(|h| now < cutoff(h))
                 && !self.main_at.is_some_and(|m| m > last)
         });
         // a ping is out: its send row, no result row yet
         let sent = num(kw, "sent_at");
-        let pending = active.is_some() && sent.is_some_and(|s| now - s <= PENDING_S.into());
+        let pending = active.is_some() && sent.is_some_and(|s| now - s <= PENDING_S);
         // keep-warm refused the gap before warming: its reason, until a main request after that row
         let stopped = stop.and_then(|s| num(s, "at"));
-        let holds = |at: Amount| match self.main_at.or(self.anchor) {
+        let holds = |at: f64| match self.main_at.or(self.anchor) {
             Some(m) => m <= at,
             None => now < at + HOUR_S,
         };
@@ -469,7 +388,7 @@ impl Around<'_> {
         });
         let result = kw.get("result").filter(|v| util::plain(v).is_some());
         let due = active.map(|w| next.unwrap_or(w + ping));
-        let shown = jsonc::map(vec![
+        let part = jsonc::map(vec![
             ("active", Val::Bool(active.is_some())),
             ("n", count(kw, "n")),
             ("max", int_or_null(max)),
@@ -481,7 +400,7 @@ impl Around<'_> {
             ("pending", Val::Bool(pending)),
             ("off", if off { why() } else { Val::Null }),
         ]);
-        set(&mut r, "keep_warm", shown);
+        set(&mut r, "keep_warm", part);
         r
     }
 }

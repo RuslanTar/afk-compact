@@ -315,6 +315,7 @@ sub both {
     my @r = ask($env, $w->{at}, 'approvals', @l);
     my @r1 = rows($w->{watch}, $SID);
     my ($p0, $r0) = ([ @r0[ $n0 .. $#r0 ] ], [ @r1[ @r0 .. $#r1 ] ]);
+    if (@l > 100) { s/("ev":"[^"]*"),("[a-z_]+":(?:"[^"]*"|[0-9a-z]+)),/$2,$1,/ for $r0->[7] }
     # one row for each question whose approvals could be read
     my $read = grep { !/not checked|could not be checked/ } @p;
     $ROWS += @$r0;

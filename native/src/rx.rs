@@ -399,7 +399,7 @@ impl Fold {
     fn of(cps: Vec<u64>, flags: Flags, limit: usize) -> Option<Fold> {
         let has = |c: char| cps.contains(&u64::from(c as u32));
         let own = cps.iter().any(|&c| multi(c).is_some());
-        (flags.i || has('?') && has('i')).then_some(Fold {
+        (limit == 7 && (flags.i || has('?') && has('i'))).then_some(Fold {
             cps,
             flags,
             limit,
