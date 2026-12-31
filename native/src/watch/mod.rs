@@ -1,4 +1,5 @@
-//! watch: slice C's watch core, from R3 on. Empty in R0b.
+//! watch: the watcher. Here so far: what a session's end reaches (part B's `reconcile`, and the
+//! SessionEnd hook); the sweep, the rules of a Stop, the delivery and the reports are slice C's.
 //!
 //! **Refusal rule for the port (H-1).** The rule is
 //! tests/contract/cli.json PF-14 rules 1-5 (perl_has c341efa1, release-0.1.1c's merge of
@@ -12,6 +13,11 @@
 //! check is ctx init's watch dir (the folder core passed, else the log_dir setting, else
 //! `<root>/.watch`), and a path with no util::clean_path form is skipped.
 
+use crate::corelib::rc::{Init, RunCtx};
+use crate::corelib::watchcall;
+use crate::jsonc::{self, Val};
+use crate::testkit::{Builtin, Ctx, Tv};
+
 pub mod alerts;
 pub mod cache;
 pub mod ctx;
@@ -20,7 +26,35 @@ pub mod io;
 pub mod rules;
 pub mod sweep;
 
-/// This module's `__test` builtins (testcmd.rs); none yet.
-pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[]
+/// This module's `__test` builtins (testcmd.rs).
+pub fn test_builtins() -> &'static [Builtin] {
+    &[Builtin {
+        name: "watch_end",
+        run: t_watch_end,
+    }]
+}
+
+/// `watch_end` (native/tests/watch_end.rs): watchcall::finished for a session: `{"sid", "root",
+/// "transcript"?, "waits": {key: file}, "busy": 0|1, "left_ms"}` -> null. What it does is in the files.
+fn t_watch_end(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+    let text = |k: &str| line.get(k).and_then(Tv::as_str);
+    let init = Init {
+        sub: "reconcile",
+        sid: text("sid").map(|s| s.as_bytes().to_vec()),
+        flags: vec![("handoff_root", jsonc::s(text("root").ok_or("root")?))],
+        ..Init::default()
+    };
+    let mut rc = RunCtx::start(init).map_err(|_| "a call for Perl")?;
+    let mut waits = ctx::Waits::default();
+    if let Some(w) = line.get("waits") {
+        for k in w.keys() {
+            let f = w.get(k).and_then(Tv::as_str).ok_or("waits")?;
+            waits.files.insert(k.into(), f.into());
+        }
+    }
+    waits.busy = line.get("busy").and_then(Tv::as_i64) == Some(1);
+    let transcript = text("transcript").map_or(Val::Null, |t| io::bstr(t.as_bytes()));
+    let left = line.get("left_ms").and_then(Tv::as_i64).ok_or("left_ms")?;
+    watchcall::finished(&mut rc, waits, transcript, left);
+    Ok(Tv::Null)
 }
