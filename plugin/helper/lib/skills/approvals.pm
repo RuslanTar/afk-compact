@@ -3266,49 +3266,81 @@ sub _carried {
     return undef;
 }
 
-# spent([chain paths], [other paths]) -> {ids => {U-n => why}, words => {quote => why}, said => {U-n =>
-# {quote => 1}}}: the approvals that a handoff of the own chain holds as used (given once) or denied, or
-# that a Superseded mark in one ends (why: used, denied, ended), by id and by the user's words. An id
-# counts in its own chain only; the words count from the session's handoffs elsewhere too. Each path is
-# read with the own files before it (10 at most), since the next handoff may leave a used line out,
-# and a stage begun earlier may not know the file that has it. These files only take a permission away,
-# so neither their integrity nor their hashes matter.
+# spent([chain paths], [other paths]) -> {ids => {U-n => why}, gone => [[id, words, why, epoch]…], held =>
+# {U-n => {line => epoch}}}: the approvals that a handoff of the own chain holds as used (given once) or
+# denied, or that a Superseded mark in one ends (why: used, denied, ended), and since when; and the
+# usable lines, each with the first handoff that has it. An id counts in its own chain only; the words
+# count from the session's handoffs elsewhere too. Each path is read with the own files before it (10 at
+# most), since the next handoff may leave a used line out, and a stage begun earlier may not know the
+# file that has it. These files only take a permission away, so neither their integrity nor their hashes
+# matter.
 sub spent {
     my ($chain, $other) = @_;
-    my %r = (ids => {}, words => {}, said => {});
+    my %r = (ids => {}, gone => [], held => {});
     my %seen;
     for my $g ([ 1, $chain ], [ 0, $other ]) {
         my ($own, $paths) = @$g;
-        my (%said, %why);
+        my (%said, %ended, @gone);
         for my $p (@{ $paths || [] }) {
             for (1 .. 10) {
                 last if !defined $p || ref $p || $seen{$p}++ || !-f $p;
                 my $d = skills::store::read_doc($p) or last;
+                my $at = $d->{epoch} // 0;
                 for my $e (@{ _section_entries($d->{body}, 1) }) {
-                    $said{ $e->{id} }{ _words_key($e->{quote}) } = 1;
+                    my $k = _words_key($e->{quote});
+                    $said{ $e->{id} }{$k} = 1;
                     my $why = $e->{context} ? ($e->{denied} ? 'denied' : undef) : $e->{used} && !$e->{standing} ? 'used' : undef;
-                    ($why{ $e->{id} }, $r{words}{ _words_key($e->{quote}) }) = ($why, $why) if $why;
+                    if ($why) {
+                        my $t = $e->{used} && ($e->{state} // '') =~ /([0-9]{4}-.*)/ ? skills::util::iso_to_epoch($1) : undef;
+                        push @gone, [ $e->{id}, $k, $why, defined $t && $t < $at ? $t : $at ];
+                        next;
+                    }
+                    next if !$own || $e->{context} || !$at;   # (without a date it is no older line)
+                    my $h = \$r{held}{ $e->{id} }{ _own_key($e) };
+                    $$h = $at if !defined $$h || $at < $$h;
                 }
-                $why{$_} //= 'ended' for @{ skills::core::ledger_ended($d->{body}) };
+                for my $i (@{ skills::core::ledger_ended($d->{body}) }) { $ended{$i} = $at if !defined $ended{$i} || $at < $ended{$i} }
                 my $fm = $d->{fm};
                 $p = ($fm->{previous_kind} // '') eq 'foreign' ? $fm->{own_previous_handoff} : $fm->{previous_handoff};
             }
         }
-        for my $id (keys %why) { $r{words}{$_} //= $why{$id} for keys %{ $said{$id} || {} } }
-        @r{qw(ids said)} = (\%why, \%said) if $own;
+        push @gone, map { my $i = $_; map { [ $i, $_, 'ended', $ended{$i} ] } keys %{ $said{$i} || {} } } keys %ended;
+        push @{ $r{gone} }, @gone;
+        next unless $own;
+        $r{said} = \%said;
+        $r{ids}{$_} = 'ended' for keys %ended;
+        $r{ids}{ $_->[0] } = $_->[2] for grep { $_->[2] ne 'ended' } @gone;
     }
     return \%r;
 }
-sub _words_key { return lc($_[0] // '') =~ s/\s+/ /gr =~ s/\A | \z//gr }
+# The words of a quote, without case, spaces and punctuation (a non-word character below U+2100, so a
+# thumbs-up is a word); one without words as it is.
+sub _words_key {
+    my $t = lc($_[0] // '') =~ s/\s+/ /gr =~ s/\A | \z//gr;
+    my $w = $t =~ s/(?:[^\w\x{2100}-\x{10ffff}]|_)+/ /gr =~ s/\A | \z//gr;
+    return length $w ? $w : $t;
+}
+# An approval's words, action and targets: what makes it the same one under its id.
+sub _own_key { my ($e) = @_; return join "\n", $e->{quote}, $e->{action}, $e->{targets_text} }
 
-# Why an approval is spent, or undef: its id is (whatever its words), or its words are (under any id,
-# action or targets: the same words again cannot be told from the first ones). $ended: ids that the
-# draft itself ends.
+# Why an approval is spent, or undef. Its id is, whatever its words; or the words of a spent one are its
+# words, or a part of them, or hold them, whatever the id, action and targets: the same words again
+# cannot be told from the first ones. Only a line that an own handoff held as usable, under this id, with
+# these words, action and targets, before the other one was spent is an approval of its own.
+# $ended: ids that the draft itself ends.
 sub _spent_why {
     my ($e, $s, $ended) = @_;
     return undef unless ref $s eq 'HASH';
-    my $k = _words_key($e->{quote});
-    return $s->{ids}{ $e->{id} } // $s->{words}{$k} // (grep({ $_ eq $e->{id} || $s->{said}{$_}{$k} } @{ $ended || [] }) ? 'ended' : undef);
+    return $s->{ids}{ $e->{id} } if $s->{ids}{ $e->{id} };
+    return 'ended' if grep { $_ eq $e->{id} } @{ $ended || [] };
+    my $k = ' ' . _words_key($e->{quote}) . ' ';
+    my $held = $s->{held}{ $e->{id} }{ _own_key($e) };
+    my @now = map { my $i = $_; map { [ $i, $_, 'ended', 9e15 ] } keys %{ $s->{said}{$i} || {} } } @{ $ended || [] };
+    for my $g (@{ $s->{gone} }, @now) {
+        next if defined $held && $held < $g->[3];
+        return $g->[2] if index($k, " $g->[1] ") >= 0 || index(" $g->[1] ", $k) >= 0;
+    }
+    return undef;
 }
 
 # A context-only line carried from an own-chain file: an own line of that file's `## Approvals`
@@ -3348,11 +3380,12 @@ sub restore_standing {
     my $in = section_lines(\@lines);
     my $tag_re = skills::spec::regex_at('carry.tag_re');
     my (@ids, %org, @ents, %done, %words);
+    my $ended = skills::core::ledger_ended($body);
     for my $i (sort { $a <=> $b } keys %$in) {
         next if $tag_re && $lines[$i] =~ $tag_re;
         my $e = context_enabled() ? parse_context_line($lines[$i]) : undef;
         next unless $e && !$e->{question} && !$e->{denied} && !$done{ $e->{id} };
-        next if defined _spent_why($e, $spent);   # used, denied or ended in any own handoff
+        next if defined _spent_why($e, $spent, $ended);   # used, denied or ended in any own handoff, or ended here
         D: for my $d (@{ $chain || [] }) {
             next unless $d->{checked}{ $e->{id} };
             # Only the verified section line of that id (0.1.16 review: an appended twin was read).
