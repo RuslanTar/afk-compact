@@ -1,14 +1,17 @@
 #!/usr/bin/python3
 """tools/release: the native helper's distribution files, built and checked into one folder.
 
-Usage: tools/release --out DIR [--work DIR] [--names FILE] [--target NAME]...
+Usage: tools/release --out DIR [--work DIR] [--names FILE] [--set NAME | --target NAME...]
   --out     the folder to make: missing or empty, outside the checkout
   --work    where the source copies and cargo's target folders go (default: a temp folder, removed
             at the end); a folder given is kept, and must be missing or empty
   --names   the competitor-name list tools/gates takes; without it the names gate is not run, with a
             WARN line (a list that matches nothing stands in)
-  --target  only this plan target (repeatable): a trial, never a release; the last line says PARTIAL.
-            All six need a Mac: the darwin targets link with Apple's linker
+  --set     the targets of a release: `all` (the default: every target of the commit) or `macos-linux`
+            (all but the Windows ones), a release only while the commit's src/native/routing.json has
+            windows_routed false: the launcher then runs Perl on Windows. Both need a Mac: the darwin
+            targets link with Apple's linker
+  --target  only this plan target (repeatable): a trial, never a release; the last line says PARTIAL
 
 It builds and checks files, nothing else: it publishes, uploads, signs, tags and commits nothing, and
 writes only into --out and --work (and cargo's own registry cache, tools/rust-env). The plugin in the
@@ -36,7 +39,9 @@ with any difference nothing is built (exit 2).
                             toolchain's own notices, for the crates its libraries hold); the C
                             runtimes the linker adds (RUNTIMES)
        SHA256SUMS           of every other file there (`shasum -a 256 -c SHA256SUMS`)
-     and beside it DIR/BUILD.tsv, DIR/REBUILD.tsv and DIR/logs/.
+     and beside it DIR/BUILD.tsv, DIR/REBUILD.tsv, DIR/logs/ and, last of all, DIR/RELEASE.json: the
+     commit, the set (null for a trial), the targets, PASS or FAIL, and SHA256SUMS' own sha256, which
+     tools/bundle reads before it packs these files.
   4. The checks over DIR/native/ as written: the sums, the sizes, the generated launcher picking each
      target's file from MANIFEST (stand-in programs, so no foreign binary runs), and every gate of
      tools/gates over the commit's plugin/ with DIR/native/ as its scripts/native/ (the byte scan of
@@ -53,6 +58,9 @@ SELF = os.path.realpath(__file__)
 BUILD_PATHS = ["native", "tools"]
 CHECK_PATHS = ["plugin", "tools", "tests/fixtures/risk", "brand.json", ".gitattributes"]
 MARK = ".store-test-stage"
+ROUTING = "src/native/routing.json"
+# the named target sets, each a release: which of the commit's targets it holds
+SETS = {"all": lambda plan: True, "macos-linux": lambda plan: not plan.startswith("windows")}
 LICENCE_FILE = re.compile(r"^(?:licen[cs]e|copying|unlicense|notice|copyright)", re.I)
 # The C runtimes a target's linker adds: (name, licence, its text in zig's lib/). rust-std's own musl
 # and libunwind come as binaries with no licence file; zig ships the same projects' texts.
@@ -155,6 +163,11 @@ def native_build_of(commit):
     if odd:
         raise Stop("this tools/release does not know the commit's target {}".format(", ".join(odd)))
     return mod
+
+
+def windows_routed(commit):
+    """Whether the commit's launcher runs the native helper on Windows."""
+    return json.loads(committed(commit, ROUTING).decode("utf-8")).get("windows_routed", False) is not False
 
 
 def source_copy(dst, paths, commit):
@@ -461,8 +474,12 @@ def launcher_problems(plugin, brand, native, plans, work):
 
 def gates_code(check, native, names, work):
     """tools/gates over the commit's plugin/ with the files in place; its exit code."""
-    plugin = os.path.join(check, "plugin")
-    shutil.copytree(native, os.path.join(plugin, "scripts", "native"))
+    shutil.copytree(native, os.path.join(check, "plugin", "scripts", "native"))
+    return plugin_gates(check, names, work)
+
+
+def plugin_gates(check, names, work):
+    """tools/gates of the source copy `check` over the plugin/ in it; its exit code."""
     if names is None:
         names = os.path.join(work, "no-names.txt")
         write(names, "release-placeholder-name\n")
@@ -529,6 +546,14 @@ def release(out, work, names, plans, commit):
     return bad
 
 
+def record(out, commit, chosen, plans, bad):
+    """DIR/RELEASE.json (the docstring's step 3), written when every step has run."""
+    sums = os.path.join(out, "native", "SHA256SUMS")
+    write(os.path.join(out, "RELEASE.json"), json.dumps({
+        "commit": commit, "set": chosen, "targets": plans, "result": "FAIL" if bad else "PASS",
+        "sums_sha256": sha256(sums) if os.path.isfile(sums) else None}, indent=2) + "\n")
+
+
 def fresh(path, what):
     path = os.path.abspath(path)
     if os.path.lexists(path) and (os.path.islink(path) or not os.path.isdir(path) or os.listdir(path)):
@@ -540,7 +565,7 @@ def fresh(path, what):
 
 def main(argv):
     global NB
-    opt = {"--out": None, "--work": None, "--names": None}
+    opt = {"--out": None, "--work": None, "--names": None, "--set": None}
     want = []
     i = 0
     while i < len(argv):
@@ -559,6 +584,10 @@ def main(argv):
         die("--out DIR is needed (see --help)")
     if opt["--names"] and not os.path.isfile(opt["--names"]):
         die("--names {}: no such file".format(opt["--names"]))
+    if opt["--set"] and want:
+        die("--set names a release and --target a trial: give one of them")
+    if opt["--set"] and opt["--set"] not in SETS:
+        die("unknown set {} (known: {})".format(opt["--set"], ", ".join(SETS)))
     out = fresh(opt["--out"], "--out")
     work = fresh(opt["--work"], "--work") if opt["--work"] else None
     if not own_tree():
@@ -567,6 +596,7 @@ def main(argv):
         commit = head_commit()
         same_driver(commit)
         NB = native_build_of(commit)
+        routed = windows_routed(commit)
     except Stop as e:
         die(str(e))
     plans = [p for p, _, _ in NB.TARGETS]
@@ -574,8 +604,10 @@ def main(argv):
     if unknown:
         die("unknown target {} (known: {})".format(", ".join(unknown), ", ".join(plans)))
     partial = bool(want) and set(want) != set(plans)
-    if want:
-        plans = [p for p in plans if p in want]
+    chosen = None if partial else opt["--set"] or "all"
+    plans = [p for p in plans if (p in want if want else SETS[chosen](p))]
+    if chosen and routed and len(plans) < len(NB.TARGETS):
+        die("--set {} leaves targets out, and the commit's {} routes Windows to the native helper".format(chosen, ROUTING))
     if platform.system() != "Darwin" and any(p.startswith("darwin") for p in plans):
         die("the darwin targets need a Mac (Apple's linker); name the others with --target for a trial")
     os.makedirs(out, exist_ok=True)
@@ -589,8 +621,10 @@ def main(argv):
     finally:
         if not work:
             shutil.rmtree(tmp, ignore_errors=True)
-    print("RELEASE: {}{} ({} of {} targets) -> {}".format("FAIL" if bad else "PASS", " PARTIAL" if partial else "",
-                                                          len(plans), len(NB.TARGETS), out))
+    record(out, commit, chosen, plans, bad)
+    print("RELEASE: {}{} ({}{} of {} targets) -> {}".format(
+        "FAIL" if bad else "PASS", " PARTIAL" if partial else "",
+        "" if chosen in (None, "all") else "set {}, ".format(chosen), len(plans), len(NB.TARGETS), out))
     return 1 if bad else 0
 
 

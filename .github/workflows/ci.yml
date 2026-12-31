@@ -243,8 +243,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: ci-parent-${{ github.run_id }}/afk-compact
-      - name: The tests of tools/release and tools/gates
-        run: cd tools/lib && python3 -B -m unittest test_release test_gates
+      - name: The tests of tools/release, tools/bundle, the marketplace entry and tools/gates
+        run: cd tools/lib && python3 -B -m unittest test_release test_bundle test_marketplace_entry test_gates
       - name: Install the pinned toolchain (outside the checkout)
         run: sh tools/install-rust-toolchain
       - name: tools/release
