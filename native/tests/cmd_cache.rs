@@ -314,12 +314,24 @@ fn a_miss_from_before_a_compaction() {
         ];
         all.push((format!("{at} s before the ping"), steps));
     }
+    // whole numbers that one float stands for
+    for (ping, at) in [(9_007_199_254_740_992_i64, 1), (9_007_199_254_740_993, -1)] {
+        let f = format!(
+            "\"compacted_at\":{},\"keep_warm\":{{\"miss_ping\":[{ping},null]}}",
+            ping + at
+        );
+        let steps = vec![
+            file(&state_path(&w), state(&w, &f)),
+            call(&["cache", "--sid", SID, "--json"]),
+        ];
+        all.push((format!("{at} beside {ping}"), steps));
+    }
     let why: Vec<bool> = w
         .same(&all)
         .iter()
         .map(|r| String::from_utf8_lossy(&r[0].0.1).contains("\"why\":\"compacted\""))
         .collect();
-    assert_eq!(why, [false, false, true]);
+    assert_eq!(why, [false, false, true, true, false]);
 }
 
 #[test]
