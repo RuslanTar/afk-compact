@@ -423,6 +423,39 @@ my $other = world('other', "Проєкт/acme-web");
     }
     print "$n conversations made\n$stand stand\n";
 }
+{
+    # one question, and a record whose parts end in pieces of text: conditions, their connectors, reports, ids of other entries
+    srand 20270101;
+    my $one = sub { return $_[ int rand @_ ] };
+    my @if = ('once CI is green', 'once', 'once CI is green', 'when the tests pass', 'after U-2 is done', 'not before', 'only when CI is green', 'only once', 'only', 'if CI is green', 'following');
+    my @told = ('asked at 14:05', 'answered "yes" at 14:06', 'set by the user (U-4)', 'given by the user in chat', 'given', 'given by Ivan', 'planned', 'not by dialog', 'asked and answered', 'confirmed by you before the compaction', 'the yes was given (U-1)');
+    my @id = ('U-4', '(U-4)', '((U-4))', 'per U-2', 'see also U-3', 'and U-3', 'cf. A-2', 'rule U-3', 'only as in U-4', 'only per U-2', 'as step 3 of U-2', 'step 3 of the plan (U-2)', 'U-4 forbids it', 'ended by U-7', 'not yet used (U-4)', '(U-7) replaces it');
+    my @end = ('else ask', 'otherwise ask me', 'if not, ask again', 'if it is not, please ask the user', 'until Friday', 'unless the user objects', 'the yes must be asked', 'not answered yet', 'ended', 'the approval has ended', 'on hold', 'overruled', 'forbidden now', 'then report', 'the user still decides');
+    my @say = ('CI is green', '(CI is green)', 'this session', 'docs commit', 'docs only', 'no tag', 'nothing else', 'tip abc1234', 'at abc1234', '@ abc1234 (session start)', 'the docs are next', 'to origin', 'the build log', 'step 4');
+    my $piece = sub { return $one->(@{ $one->(\@if, \@if, \@told, \@id, \@id, \@end, \@say, \@say) }) };
+    my $tail = sub {
+        my ($n) = @_;
+        my $x = '';
+        for (1 .. $n) { my ($a, $b) = @{ $one->([ ' ', '' ], [ ' ', '' ], [ ', ', '' ], [ ', ', '' ], [ '; ', '' ], [ ' - ', '' ], [ " \x{2014} ", '' ], [ '. ', '' ], [ ': ', '' ], [ ' (', ')' ], [ ' (', ')' ], [ ', and ', '' ]) }; $x .= $a . $piece->() . $b }
+        return $x;
+    };
+    my @q = map {
+        my $ask = $one->('Should I push main?', 'Should I push main?', 'Push main to origin once CI is green?', 'Should I merge feat/x into main?');
+        my ($act, $tgt) = $ask =~ /merge/ ? ('merge feat/x into main', $one->('branch feat/x, branch main', 'feat/x into main')) : ($one->('push main', 'push main to origin'), $one->('branch main', 'main @ abc1234', 'main'));
+        my @n = @{ $one->([ 1, 0, 0 ], [ 2, 0, 0 ], [ 0, 1, 0 ], [ 0, 2, 0 ], [ 0, 0, 1 ], [ 0, 0, 2 ], [ 0, 0, 3 ], [ 1, 1, 0 ]) };
+        my $t = $tail->($n[2]) =~ s/\A[ ,;:.\x{2014}-]+//r;
+        talk($plain, [ [ a => $ask ], [ u => 'yes' ] ], record('yes', $act . $tail->($n[0]), $tgt . $tail->($n[1]), 'once · not yet used' . ($t eq '' ? '' : " \x{b7} $t")));
+    } 1 .. ($ALL ? 6000 : 400);
+    my ($p, $r, $rows) = both($plain, $plain->{env}, @q);
+    my ($stand, $bad0) = (0, $bad);
+    for my $k (0 .. $#q) {
+        $stand += stands($p->[$k]);
+        next if same($p->[$k], $r->[$k]);
+        differs(join("\n", "line $k", map { /\A- U-/ ? $_ : () } split /\n/, util::read_file($q[$k][2])), $p->[$k] // '', $r->[$k] // '');
+    }
+    differs('lines: rows', '', '') if !$rows && $bad == $bad0;
+    print scalar(@q), " lines made\n$stand lines stand\n";
+}
 
 my @t = sort keys %text;
 my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. int($#l / $n) };
@@ -501,6 +534,8 @@ fn the_approvals_are_perls() {
     assert!(count("conversations made") >= 500);
     // not only refusals are compared
     assert!(count("stand") >= 50);
+    assert!(count("lines made") >= 400);
+    assert!(count("lines stand") >= 100);
     assert!(count("readings") > 5_000);
     assert!(count("patterns on texts") > 100_000);
 }

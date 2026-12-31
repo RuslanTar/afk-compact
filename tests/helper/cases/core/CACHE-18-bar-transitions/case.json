@@ -1,6 +1,6 @@
 {
  "id": "CACHE-18-bar-transitions",
- "note": "0.1.15: the meter across a compaction and a prompt sent. `compacted` shows from the compaction until the next main request starts (one Claude Code recorded, or an optimistic one), a keep-warm ping that read the cache, or prompt_cache moved past it; it has no time limit, as the context after a compaction is a fresh start. A main request Claude Code has not recorded yet (the transcript's last main request more than 5 s after the start prompt_cache has, at most 10 minutes old, not in the future, after any compaction) reads optimistically warm from its start (`0m`, `optimistic` true): no cold or compacted flash at a prompt, and on a warm cache the age starts again. Past 10 minutes such a request stops counting and the reading returns to prompt_cache's, or to compacted. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps pin WT_SESSION and print the block meter there as on macOS and Linux, which never read it; the --ascii and locale steps pin it too, so their ASCII meter comes from --ascii or the locale alone, as on macOS and Linux; the steps that need msys-perl run there only and check the ASCII twin end to end.",
+ "note": "0.1.15: the meter across a compaction and a prompt sent. `compacted` shows from the compaction until the next main request starts (one Claude Code recorded, or an optimistic one), a keep-warm ping that read the cache, or prompt_cache moved past it; it has no time limit, as the context after a compaction is a fresh start. A main request Claude Code has not recorded yet (the transcript's last main request more than 5 s after the start prompt_cache has, at most 10 minutes old, not in the future, after any compaction) reads optimistically warm from its start (`0m`, `optimistic` true): no cold or compacted flash at a prompt, and on a warm cache the age starts again. Past 10 minutes such a request stops counting and the reading returns to prompt_cache's, or to compacted. 0.1.28: a keep-warm ping that missed the cache reads `cold miss` only when it started after the compaction; one from before it leaves the reading `compacted`. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps pin WT_SESSION and print the block meter there as on macOS and Linux, which never read it; the --ascii and locale steps pin it too, so their ASCII meter comes from --ascii or the locale alone, as on macOS and Linux; the steps that need msys-perl run there only and check the ASCII twin end to end.",
  "now": "2026-11-09T12:00:00Z",
  "tz": "UTC",
  "steps": [
@@ -2999,6 +2999,700 @@
     "stdout_absent": [
      "..."
     ]
+   }
+  },
+  {
+   "name": "0.1.28: a keep-warm ping missed the cache, then a compaction: `compacted`, not `cold miss`",
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/$SID.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "$SID",
+      "compacted_at": 1794214800,
+      "keep_warm": {
+       "gap_start": 1794214680,
+       "hours": 6,
+       "n": 0,
+       "last_at": 1794214750,
+       "result": "fork-miss",
+       "miss_ping": [
+        1794214740,
+        1794214750
+       ],
+       "stop": {
+        "why": "fork-miss",
+        "pings": 0,
+        "at": 1794214750
+       }
+      }
+     }
+    },
+    {
+     "write": "$TMP/proj/$SID.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "$SID",
+       "id": "req-1794214680",
+       "timestamp": "2026-11-09T08:58:00.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794218280,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "░░░░░░░░░░░░ compacted\n"
+   }
+  },
+  {
+   "name": "the same: --json label compacted, why compacted",
+   "argv": [
+    "cache",
+    "--stdin",
+    "--json"
+   ],
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/$SID.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "$SID",
+      "compacted_at": 1794214800,
+      "keep_warm": {
+       "gap_start": 1794214680,
+       "hours": 6,
+       "n": 0,
+       "last_at": 1794214750,
+       "result": "fork-miss",
+       "miss_ping": [
+        1794214740,
+        1794214750
+       ],
+       "stop": {
+        "why": "fork-miss",
+        "pings": 0,
+        "at": 1794214750
+       }
+      }
+     }
+    },
+    {
+     "write": "$TMP/proj/$SID.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "$SID",
+       "id": "req-1794214680",
+       "timestamp": "2026-11-09T08:58:00.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794218280,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "state": "cold",
+     "why": "compacted",
+     "label": "compacted"
+    }
+   }
+  },
+  {
+   "name": "the same: the plain line",
+   "argv": [
+    "cache",
+    "--stdin"
+   ],
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/$SID.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "$SID",
+      "compacted_at": 1794214800,
+      "keep_warm": {
+       "gap_start": 1794214680,
+       "hours": 6,
+       "n": 0,
+       "last_at": 1794214750,
+       "result": "fork-miss",
+       "miss_ping": [
+        1794214740,
+        1794214750
+       ],
+       "stop": {
+        "why": "fork-miss",
+        "pings": 0,
+        "at": 1794214750
+       }
+      }
+     }
+    },
+    {
+     "write": "$TMP/proj/$SID.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "$SID",
+       "id": "req-1794214680",
+       "timestamp": "2026-11-09T08:58:00.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794218280,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "cache compacted\n"
+   }
+  },
+  {
+   "name": "a ping that started before the compaction's row and ended after it: `compacted`",
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/$SID.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "$SID",
+      "compacted_at": 1794214800,
+      "keep_warm": {
+       "gap_start": 1794214680,
+       "hours": 6,
+       "n": 0,
+       "last_at": 1794214805,
+       "result": "fork-miss",
+       "miss_ping": [
+        1794214795,
+        1794214805
+       ],
+       "stop": {
+        "why": "fork-miss",
+        "pings": 0,
+        "at": 1794214805
+       }
+      }
+     }
+    },
+    {
+     "write": "$TMP/proj/$SID.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "$SID",
+       "id": "req-1794214680",
+       "timestamp": "2026-11-09T08:58:00.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794218280,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "░░░░░░░░░░░░ compacted\n"
+   }
+  },
+  {
+   "name": "a ping that missed the cache after the compaction: `cold miss`",
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/$SID.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "$SID",
+      "compacted_at": 1794214800,
+      "keep_warm": {
+       "gap_start": 1794214680,
+       "hours": 6,
+       "n": 0,
+       "last_at": 1794217810,
+       "result": "fork-miss",
+       "miss_ping": [
+        1794217800,
+        1794217810
+       ],
+       "stop": {
+        "why": "fork-miss",
+        "pings": 0,
+        "at": 1794217810
+       }
+      }
+     }
+    },
+    {
+     "write": "$TMP/proj/$SID.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "$SID",
+       "id": "req-1794214680",
+       "timestamp": "2026-11-09T08:58:00.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794218280,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "████████████ cold miss\n"
+   }
+  },
+  {
+   "name": "a warm ping, a later miss, then the compaction: `compacted`",
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/$SID.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "$SID",
+      "compacted_at": 1794214800,
+      "keep_warm": {
+       "gap_start": 1794214680,
+       "hours": 6,
+       "n": 0,
+       "last_at": 1794214750,
+       "result": "fork-miss",
+       "miss_ping": [
+        1794214740,
+        1794214750
+       ],
+       "stop": {
+        "why": "fork-miss",
+        "pings": 0,
+        "at": 1794214750
+       },
+       "warm_ping": [
+        1794214700,
+        1794214705
+       ]
+      }
+     }
+    },
+    {
+     "write": "$TMP/proj/$SID.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "$SID",
+       "id": "req-1794214680",
+       "timestamp": "2026-11-09T08:58:00.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794218280,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "░░░░░░░░░░░░ compacted\n"
+   }
+  },
+  {
+   "name": "a miss before the compaction, a warm ping after it: warm from that ping",
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/$SID.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "$SID",
+      "compacted_at": 1794214800,
+      "keep_warm": {
+       "gap_start": 1794214680,
+       "hours": 6,
+       "n": 1,
+       "last_at": 1794223900,
+       "result": "warm",
+       "miss_ping": [
+        1794214740,
+        1794214750
+       ],
+       "stop": {
+        "why": "cutoff",
+        "pings": 1,
+        "at": 1794223900
+       },
+       "warm_ping": [
+        1794223800,
+        1794223810
+       ]
+      }
+     }
+    },
+    {
+     "write": "$TMP/proj/$SID.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "$SID",
+       "id": "req-1794214680",
+       "timestamp": "2026-11-09T08:58:00.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794218280,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "██████░░░░░░ 30m\n"
+   }
+  },
+  {
+   "name": "a miss, then the compaction, with no prompt_cache and no transcript: the plain line still reads compacted",
+   "argv": [
+    "cache",
+    "--stdin"
+   ],
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/$SID.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "$SID",
+      "compacted_at": 1794214800,
+      "keep_warm": {
+       "gap_start": 1794214680,
+       "hours": 6,
+       "n": 0,
+       "last_at": 1794214750,
+       "result": "fork-miss",
+       "miss_ping": [
+        1794214740,
+        1794214750
+       ],
+       "stop": {
+        "why": "fork-miss",
+        "pings": 0,
+        "at": 1794214750
+       }
+      }
+     }
+    }
+   ],
+   "stdin_json": {
+    "session_id": "$SID"
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "cache compacted\n"
    }
   }
  ]

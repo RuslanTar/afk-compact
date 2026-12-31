@@ -34,6 +34,8 @@ const CHANGED: [(&str, &str); 6] = [
     ("A-09", "0.1.4"),
     ("A-27", "0.1.4"),
 ];
+/// supersede.pm's $RECHECK: the version the re-check itself last changed in.
+const RECHECK: &str = "0.1.26";
 const MARK: &str = "superseded";
 /// 0.1.3's own mark: checked by 0.1.3 unless it names its version.
 const MARK_013: &str = "superseded-0.1.3";
@@ -75,6 +77,14 @@ fn older(row: Option<&[u8]>, running: &[u8], rule: &str) -> bool {
     }
 }
 
+/// supersede.pm `_kept`: a check of an unchanged log by the running version (None: not known, so it has
+/// every change) would find what the mark's version found.
+fn kept(mark: Version, run: Option<Version>) -> bool {
+    let at = |v: &str| version(v.as_bytes()).unwrap_or_default();
+    let newer = |rule: Version| rule > mark && run.is_none_or(|r| rule <= r);
+    mark >= at(RECHECK) && !CHANGED.iter().any(|(_, v)| newer(at(v)))
+}
+
 fn is_link(p: &[u8]) -> bool {
     std::fs::symlink_metadata(fs::path(p)).is_ok_and(|m| m.file_type().is_symlink())
 }
@@ -97,7 +107,8 @@ fn mark(dir: &[u8]) -> Option<(f64, Option<Vec<u8>>)> {
     })
 }
 
-/// supersede.pm `run`: every session's alerts log that changed since its last check, one run at a time.
+/// supersede.pm `run`: every session's alerts log that changed since its last check, or that this version
+/// could close more of, one run at a time.
 pub fn run(ctx: &Ctx, spec: &Spec) -> Result<usize, Die> {
     let w = &ctx.watch;
     if !fs::path(w).is_dir() || is_link(w) {
@@ -131,11 +142,13 @@ pub fn run(ctx: &Ctx, spec: &Spec) -> Result<usize, Die> {
         }
         let was = mark(&dir);
         let by = was.as_ref().and_then(|(_, v)| v.as_deref());
-        let by_v = by.and_then(version).unwrap_or([0.0, 1.0, 3.0]);
-        let same = match known {
-            Some(run) => by_v >= run,
-            None => by == Some(run.as_slice()),
-        };
+        let named = by.and_then(version);
+        let by_v = named.unwrap_or([0.0, 1.0, 3.0]);
+        let same = named.is_some_and(|v| kept(v, known))
+            || match known {
+                Some(run) => by_v >= run,
+                None => by == Some(run.as_slice()),
+            };
         if same && was.as_ref().is_some_and(|(n, _)| *n == size as f64) {
             continue;
         }
@@ -551,5 +564,20 @@ mod tests {
         assert!(!o(Some("0.1.4"), "0.1.30", "0.1.4"));
         assert!(!o(Some("0.1.2"), "0.1.3", "0.1.4"));
         assert!(!o(Some("0.1.10"), "0.2.0", "0.1.4"));
+    }
+
+    #[test]
+    fn a_mark_is_kept_from_the_recheck_on() {
+        let v = |x: &str| version(x.as_bytes()).unwrap();
+        for run in [Some(v("0.1.28")), Some(v("0.2.0")), None] {
+            for (mark, want) in [
+                ("0.1.3", false),
+                ("0.1.25", false),
+                ("0.1.26", true),
+                ("0.1.27", true),
+            ] {
+                assert_eq!(kept(v(mark), run), want, "{mark} {run:?}");
+            }
+        }
     }
 }

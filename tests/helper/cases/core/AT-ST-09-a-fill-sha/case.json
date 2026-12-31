@@ -1,7 +1,7 @@
 {
    "id" : "AT-ST-09 a (fill by body sha, fill-joins)",
    "needs" : [
-      "fixture:transcripts/fill-joins/joins.json"
+      "fixture:fill-joins/joins.json"
    ],
    "note" : "Fill join (b) on the fill-joins fixture, case sha-join: an unmarked subagent summary (no dispatch) is deferred, P3 at the Stop proves sub, the copy is saved sub-unknown (a time match names no agent), and the fill joins it by body sha to agent A2 (the engine trailers cut from the summary row): -aa5c0ffee, attributed_by reconcile-b. Skipped until the fixtures are merged.",
    "sid" : "5e55a001-0c0f-4f1e-9a00-00000000a001",

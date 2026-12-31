@@ -1,7 +1,7 @@
 {
    "id" : "AT-ST-09 b (no fill when two agents are near, fill-joins)",
    "needs" : [
-      "fixture:transcripts/fill-joins/joins.json"
+      "fixture:fill-joins/joins.json"
    ],
    "note" : "Fill join (c) on the fill-joins fixture, case ambiguous: an unmarked subagent summary whose body is in neither agent summary row; two agents have unjoined boundary rows inside the copy's window [e - TOL_S, e + SUB_WINDOW_S] (A2's 1.0 s before, A3's 34 s after): no fill, one copy_attribution_ambiguous with both candidates, also after a second Stop. Skipped until the fixtures are merged.",
    "sid" : "5e55a001-0c0f-4f1e-9a00-00000000a001",
