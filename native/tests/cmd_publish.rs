@@ -1,0 +1,1093 @@
+//! `publish` against the Perl helper, whole calls (tests/common/pair.rs): the same stage, draft, store and
+//! transcript for both, and every line, code and file left must be the same.
+#![cfg(unix)]
+
+mod common;
+
+use common::pair::{self, Case, SID, Seen, Stage, case, same_but};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const PREV: &str = "9999aaaa-0c0f-4f1e-9a00-00000000b002";
+const OTHER: &str = "7777bbbb-0c0f-4f1e-9a00-00000000c003";
+const ROOT: &str = "acct/.local/state/afk-compact/handoffs";
+const BUCKET: &str = "acct/.local/state/afk-compact/handoffs/shop/pay-12";
+const STAGE: &str = "acct/.local/state/afk-compact/handoffs/shop/pay-12/.staging/5e55a001-0000aaaa";
+const NONCE: &str = "0000aaaa";
+const STEM: &str = "2026-10-21_14-05-12_5e55a001_retry";
+const HT: &str = "0000beef";
+
+/// A time stamp of the test's own run: the files' times are the machine's.
+fn no_real_times(l: &str) -> String {
+    let mut out = String::with_capacity(l.len());
+    let mut rest = l;
+    while let Some(i) = rest.find("\\t20") {
+        let at = i + 2;
+        let b = &rest.as_bytes()[at..];
+        let shaped = b.len() > 25 && b[4] == b'-' && b[7] == b'-' && b[10] == b'T' && b[13] == b':';
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        if shaped && !rest.starts_with("2026-10-") {
+            out.push_str("NOW");
+            rest = &rest[25..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Takes out what no two runs share: process numbers and the files' own times.
+fn mask(seen: &mut Seen) {
+    seen.left.retain(|l| !l.contains("/.git/"));
+    for l in &mut seen.left {
+        if l.contains("MANIFEST.tsv\"") {
+            *l = no_real_times(l);
+        }
+        if l.contains(".jsonl\"") {
+            let head = "\\\"pid\\\":";
+            let at: Vec<usize> = l.match_indices(head).map(|(i, h)| i + h.len()).collect();
+            for i in at.into_iter().rev() {
+                let n = l[i..].bytes().take_while(u8::is_ascii_digit).count();
+                l.replace_range(i..i + n, "N");
+            }
+        }
+    }
+}
+
+fn check(stage: &Stage, cases: &[Case]) {
+    same_but(stage, cases, mask);
+}
+
+// ------------------------------------------------------------------ the fixtures
+
+/// The stage's settings.json; `more`: more keys, each with a comma before it.
+fn settings(more: &str) -> String {
+    format!(
+        "{{\"session_id\":\"{SID}\",\"sid8\":\"5e55a001\",\"nonce\":\"{NONCE}\",\"bucket\":\"@D/{BUCKET}\",\
+         \"bucket_rel\":\"shop/pay-12\",\"bucket_source\":\"ticket\",\"stem\":\"{STEM}\",\"repo\":\"shop\",\
+         \"checked_at\":\"2026-10-21 14:05 +0300\",\"acuity_floor\":\"stable\"{more}}}"
+    )
+}
+
+/// A draft without a finding, in its sections.
+const SECTIONS: [(&str, &str); 11] = [
+    (
+        "Resume here",
+        "Status: active · Acuity: stable · State: retry fix drafted (checkpoint: clean)\n\
+         Step 1: `bin/test retry` — for \"fix the retry window\"\n\
+         Gate: none · Don't: change the window size\n",
+    ),
+    (
+        "User constraints",
+        "- U-1: \"keep the 45 s window\" — scope retry window; user\n",
+    ),
+    ("Approvals", ""),
+    (
+        "Decisions and do-not-re-raise",
+        "- D-1: keep 45 s — because upstream retries at 40 s (user)\n",
+    ),
+    (
+        "In flight",
+        "Nothing in flight — checked 2026-10-21 14:05 +0300 via task list\n",
+    ),
+    (
+        "Live state",
+        "| claim | as of | re-check | tag |\n|---|---|---|---|\n\
+         | HEAD clean | 2026-10-21 14:05 +0300 | `git status -sb` | measured |\n",
+    ),
+    ("Open questions", "none\n"),
+    ("Location", "repo shop · this handoff: @self@\n"),
+    (
+        "Work done and findings",
+        "- retry fix: implemented — `app/retry.rb#retry_window`\n",
+    ),
+    ("Evidence", ""),
+    (
+        "Next steps",
+        "1. `bin/test retry` — done when the suite passes\n",
+    ),
+];
+
+/// The draft with other text in some sections; an empty one is left out.
+fn draft(change: &[(&str, &str)]) -> String {
+    let mut out = String::from("# PAY-12 — retry fix drafted\n");
+    for (name, text) in SECTIONS {
+        let text = change.iter().find(|c| c.0 == name).map_or(text, |c| c.1);
+        if !text.is_empty() {
+            out.push_str(&format!("## {name}\n{text}"));
+        }
+    }
+    out
+}
+
+/// The draft with more lines at the end of a section.
+fn with(name: &'static str, more: &str) -> String {
+    let own = SECTIONS.iter().find(|s| s.0 == name).unwrap().1;
+    draft(&[(name, &format!("{own}{more}"))])
+}
+
+fn call(want: &str, body: impl AsRef<[u8]>) -> Case {
+    let a = [
+        "publish",
+        "--stage",
+        &format!("@D/{STAGE}"),
+        "--slug",
+        "retry",
+        "--status",
+        "in-progress",
+    ];
+    case(want, &a)
+        .file(format!("{STAGE}/settings.json"), settings(""))
+        .file(format!("{STAGE}/body.md"), body)
+}
+
+fn set(c: Case, more: &str) -> Case {
+    c.file(format!("{STAGE}/settings.json"), settings(more))
+}
+
+const WROTE: &str = "0 ";
+const LINT: &str = "3 LINT ";
+
+/// The session's transcript and the record of its process.
+fn heard(c: Case, rows: &[(&str, &str)]) -> Case {
+    let mut t = String::new();
+    for (i, (who, text)) in rows.iter().enumerate() {
+        let at = format!("2026-10-21T13:{:02}:00+03:00", i + 1);
+        let text = text.replace('"', "\\\"").replace('\n', "\\n");
+        if *who == "raw" {
+            t.push_str(&rows[i].1.replace("@AT", &at));
+        } else if *who == "user" {
+            t.push_str(&format!(
+                "{{\"type\":\"user\",\"uuid\":\"u{i}\",\"timestamp\":\"{at}\",\"origin\":{{\"kind\":\"human\"}},\
+                 \"message\":{{\"role\":\"user\",\"content\":\"{text}\"}}}}"
+            ));
+        } else {
+            t.push_str(&format!(
+                "{{\"type\":\"assistant\",\"uuid\":\"a{i}\",\"timestamp\":\"{at}\",\
+                 \"message\":{{\"role\":\"assistant\",\"content\":[{{\"type\":\"text\",\"text\":\"{text}\"}}]}}}}"
+            ));
+        }
+        t.push('\n');
+    }
+    c.file(format!("acct/.claude/projects/-x/{SID}.jsonl"), t)
+        .file(
+            format!("{ROOT}/.sessions/by-pid/4194000-1072915200.live-5e55a001.json"),
+            format!(
+                "{{\"pid\":4194000,\"pid_lstart\":\"Thu Jan  1 00:00:00 2004\",\"session_id\":\"{SID}\",\
+                 \"cwd\":\"/x\",\"worktree\":\"/x\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:50:00+03:00\"}}"
+            ),
+        )
+}
+
+const TALK: [(&str, &str); 6] = [
+    ("user", "let's finish the release prep"),
+    ("assistant", "May I push feat/z to origin?"),
+    ("user", "yes"),
+    ("assistant", "Shall I merge MR !12 now?"),
+    ("user", "push feat/z to origin now please"),
+    (
+        "user",
+        "from now on push feat/log to origin without asking me",
+    ),
+];
+
+const PUSH: &str = "- U-4: approval \"push feat/z to origin\" — action git push origin feat/z · targets branch feat/z @ 1a2b3c4 · once · not yet used\n";
+const STANDS: &str = "- U-5: approval \"push feat/log to origin without asking me\" — action git push origin feat/log · targets branch feat/log · standing · not yet used\n";
+const STANDS_CX: &str = "- U-5: approval \"push feat/log to origin without asking me\" — action git push origin feat/log · targets branch feat/log ; context only, not valid here; re-ask\n";
+
+fn git(dir: &Path, args: &[&str]) {
+    let o = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])
+        .args(args)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_DATE", "2026-10-20T10:00:00+0000")
+        .env("GIT_COMMITTER_DATE", "2026-10-20T10:00:00+0000")
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "git {args:?}: {o:?}");
+}
+
+/// A repository on `feat/PAY-12-x` with a changed file and a new one.
+fn repo(stage: &Stage) -> PathBuf {
+    let d = stage.dir.join("made/shop");
+    std::fs::create_dir_all(&d).unwrap();
+    git(&d, &["init", "-q", "-b", "feat/PAY-12-x"]);
+    std::fs::write(d.join("a.txt"), "one\n").unwrap();
+    git(&d, &["add", "."]);
+    git(&d, &["commit", "-q", "-m", "first"]);
+    std::fs::write(d.join("a.txt"), "two\n").unwrap();
+    std::fs::write(d.join("new.txt"), "new\n").unwrap();
+    d
+}
+
+/// A text with a hard hit of the secret rules, and one with a soft hit; built here, so that this file holds
+/// neither.
+fn secrets() -> (String, String) {
+    let hard = format!("{}_{}", "ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    let soft = format!("{}={}", "password", "Tr0ub4dor-and-3-more");
+    (hard, soft)
+}
+
+// ------------------------------------------------------------------ the calls
+
+#[test]
+fn a_good_draft_and_what_ends_a_call() {
+    let s = Stage::new("d2-calls");
+    let good = || call(WROTE, draft(&[]));
+    let from = repo(&s);
+    let published = format!("{STAGE}/published");
+    let cases = [
+        good(),
+        good().with("--status", "blocked"),
+        good().with("--status", "completed"),
+        good()
+            .wants("64 publish: usage: --status in-progress|blocked|completed")
+            .with("--status", "done"),
+        good()
+            .wants("64 publish: usage: --status")
+            .without("--status"),
+        good()
+            .wants("64 publish: usage: --slug must be kebab-case")
+            .with("--slug", "Bad_slug"),
+        good().wants("64 publish: usage: --slug").without("--slug"),
+        good()
+            .wants("64 publish: usage: --stage is required")
+            .without("--stage"),
+        good()
+            .wants("64 publish: usage: unexpected argument x")
+            .arg("x"),
+        good().wants("64 publish: usage: ").arg("--nope"),
+        good()
+            .wants("3 REFUSED: no-stage")
+            .with("--stage", "@D/none"),
+        good()
+            .wants("3 REFUSED: no-stage")
+            .no_file(&format!("{STAGE}/settings.json")),
+        good()
+            .wants("3 REFUSED: already-published")
+            .file(&published, "x\n"),
+        good()
+            .wants("3 REFUSED: no-draft")
+            .no_file(&format!("{STAGE}/body.md")),
+        call("3 REFUSED: no-draft", " \n\t\n"),
+        // the name is taken
+        good().file(format!("{BUCKET}/{STEM}.md"), "x"),
+        good()
+            .file(format!("{BUCKET}/{STEM}.md"), "x")
+            .file(format!("{BUCKET}/{STEM}-2.md"), "x"),
+        good()
+            .wants("70 publish: no free handoff name")
+            .link(&format!("{BUCKET}/{STEM}.md"), "@D/nowhere"),
+        good().env("STORE_TEST_PUBLISH_NOLINK", "1"),
+        good()
+            .wants("70 publish: write ")
+            .env("STORE_TEST_PUBLISH_NOLINK", "1")
+            .env("STORE_TEST_PUBLISH_FAIL", "after-create"),
+        // the pin that is there, and one that is held
+        good().file(
+            format!("{ROOT}/.sessions/{SID}.json"),
+            "{\"x\":1,\"lane\":\"lane:a\",\"bucket\":\"old\"}",
+        ),
+        good().file(format!("{ROOT}/.sessions/{SID}.json"), "no json"),
+        set(
+            good(),
+            ",\"queue_lane\":\"lane:pay/12\",\"previous_session_id\":\"x\",\"lineage_reason\":\"clear\",\"gsd_state\":\"/x/STATE.md\"",
+        ),
+        set(good(), ",\"queue_lane\":\"auto:b\""),
+        set(good(), ",\"queue_lane\":\"other\""),
+        // the evidence folder is there with a file of the same name
+        good()
+            .wants("70 publish: exists: ")
+            .file(format!("{BUCKET}/evidence/{STEM}/ledger.md"), "x")
+            .file(format!("{STAGE}/ledger.md"), "- D-9: more\n"),
+        set(
+            good().tree(&from, "shop"),
+            ",\"cwd\":\"@D/shop\",\"worktree\":\"@D/shop\",\"branch\":\"old\",\"head\":\"abc\"",
+        ),
+        set(
+            good(),
+            ",\"cwd\":\"@D/gone\",\"worktree\":\"@D/gone\",\"branch\":\"feat/PAY-77-x\",\"head\":\"abc\"",
+        ),
+        good().file(
+            "acct/.local/state/afk-compact/handoffs/.watch/version.json",
+            "{\"lastVersion\":\"2.1.300\"}",
+        ),
+        call("3 REFUSED: no-draft", "")
+            .option("rulings_pages", "true")
+            .handed(),
+        good().option("ticket_pattern", "\"PAY-[0-9]+\""),
+        call(
+            WROTE,
+            draft(&[]).replace("retry fix", "r\u{e9}sum\u{e9} \u{1f600}"),
+        ),
+        call(
+            LINT,
+            [draft(&[]).as_bytes(), b"- odd \xff\xe9 bytes\n"].concat(),
+        ),
+        call(WROTE, draft(&[]).trim_end()),
+        call(WROTE, format!("{}\n\n  \n", draft(&[]))),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn each_finding() {
+    let s = Stage::new("d2-lints");
+    let l = |b: String| call(LINT, b);
+    let a = |b: String| call("0 ADVISORY ", b);
+    let base = draft(&[]);
+    let long = |n: usize| "word ".repeat(n);
+    let recipe = |c: Case, name: &str, t: &str| c.file(format!("{STAGE}/restart/{name}"), t);
+    let ok = "item: B-1 worker · runtime id b1x\nscript: none\ncommand: sleep 5\nexpected outputs: EXIT=<n>\nspawns: none\n";
+    let cases = [
+        // headings
+        l(base.replace("# PAY-12 — retry fix drafted\n", "")),
+        l(base.replace("## In flight\n", "## In the air\n")),
+        l(base.replace("## Location\n", "### GSD\n## Location\n### Ownership\n### Environment\n### Other\n")),
+        l(base.replace("## User constraints", "## Decisions and do-not-re-raise\n- D-3: x\n## User constraints")),
+        l(base.replace("## Next steps", "## Next")),
+        l(with("Location", "### GSD\nx\n### GSD\n")),
+        l(with("Location", "### update of the day\n")),
+        l(with("Next steps", "## UPDATE 2\n")),
+        l(format!("---\n{base}")),
+        l(with("Next steps", &format!("\u{27ea}/{} n=00aa00aa\u{27eb}\n", s.brand))),
+        l(with("Next steps", &format!("x \u{27ea}{} v1 n=1\n", s.brand))),
+        // Resume here and Next steps
+        l(with("Resume here", "a\nb\nc\n")),
+        l(base.replace("1. `bin/test retry`", "1. `bin/test other`")),
+        l(base.replace("1. `bin/test retry`", "1) `bin/test retry`")),
+        call(WROTE, base.replace("1. `bin/test retry` — done when the suite passes", "In this order:\n- then the rest")),
+        call(WROTE, base.replace("1. `bin/test retry` — done when the suite passes\n", "")),
+        l(base.replace("Step 1: `bin/test retry` — for \"fix the retry window\"\n", "")),
+        // the none-forms
+        l(draft(&[("Open questions", "\n")])),
+        l(draft(&[("Live state", " \n")])),
+        // paths and times
+        l(with("Evidence", "- log at /tmp/run/x.log and /private/tmp/y.\n")),
+        l(with("Evidence", "- see /var/folders/zz/T/a.txt, tasks/b1.output\n")),
+        call(WROTE, with("Evidence", "- log at /tmp/run/x.log\nVolatile: /tmp/run/x.log — missing at 2026-10-21 14:05 +0300\n")),
+        l(with("Evidence", "- log at /tmp/run/x.log\n")).env("STORE_TEST_EPHEMERAL_EXEMPT", "/tmp/other"),
+        call(WROTE, with("Evidence", "- log at /tmp/run/x.log\n")).env("STORE_TEST_EPHEMERAL_EXEMPT", "/private/tmp/run"),
+        l(with("Evidence", "- log at /tmp/run/x.log /tmp/keep/a\n")).file(
+            format!("{STAGE}/evidence.jsonl"),
+            "{\"status\":\"copied\",\"where\":\"keep\",\"src\":\"/tmp/keep\",\"origin\":\"/tmp/keep\",\"copy\":\"/x/keep\",\"sha256\":\"ab\",\"bytes\":3,\"ts\":\"t\"}\n",
+        ),
+        l(with("Live state", "| tests | | x |\n| more |\n")),
+        l(with("In flight", "- x (checked 2026-10-21 13:00 +0300)\n- y [verified 2026-10-20 13:00 +0300: ls]\n")),
+        l(with("In flight", "- x (checked 13:00)\n- y [verified 10-20 9:30: ls] checked 2026-10-21 13:00\n")),
+        call(WROTE, with("In flight", "- x (checked 2026-10-21 13:00 +0300)\n")).file(format!("{STAGE}/stamps.log"), "t\t2026-10-21 13:00 +0300\n"),
+        // ids
+        call(WROTE, with("Decisions and do-not-re-raise", "- D-2: \"D-4..D-6\" stay\n- D-4: x\n")),
+        call(WROTE, with("Decisions and do-not-re-raise", "- D-2..D-4: settled\n- X-07..X-09: old\n")),
+        l(with("Decisions and do-not-re-raise", "- D-2..D-1: settled\n- D-3..U-5 more\n")),
+        l(with("Decisions and do-not-re-raise", "- D-2..D-90: settled\n")),
+        l(with("Decisions and do-not-re-raise", "- D-2, X-3 settled; full text in x.md\n- see ledger.md for `D-7..D-9`\n")),
+        call(WROTE, with("Work done and findings", "- register rows D-1255..D-1268 are read\n")),
+        // recipes
+        recipe(call(WROTE, base.clone()), "b1.md", ok),
+        recipe(l(base.clone()), "b1.md", "item: B-1 x\nscript: bin/x.sh\ncommand: TODO <the file>\nspawns: an agent\n"),
+        recipe(l(base.clone()), "b1.md", "expected outputs: out/<name>.md EXIT=<n>/x run-<that n>\nprompt=\"<the brief above>\"\n"),
+        recipe(call(LINT, base.clone()), "b1.md", "item: B-2 a\nprompt=\"write <x y> now\"\nspawns: agent fix-7c-<n>, model opus, effort high\n"),
+        recipe(call(WROTE, base.clone()), "b1.md", "item: B-2 a\nscript: evidence/s.sh").file(format!("{BUCKET}/evidence/s.sh"), "x").file(
+            format!("{STAGE}/evidence.jsonl"),
+            "{\"status\":\"copied\",\"where\":\"keep\",\"src\":\"/q/s.sh\",\"origin\":\"/q/s.sh\",\"copy\":\"@D/acct/.local/state/afk-compact/handoffs/shop/pay-12/evidence/s.sh\",\"sha256\":\"ab\",\"bytes\":3,\"ts\":\"t\",\"mtime\":\"m\",\"scan\":\"excerpt\"}\n\
+             {\"status\":\"missing\",\"where\":\"keep\",\"src\":\"/q/no\"}\n{\"status\":\"ref-only\",\"where\":\"dispose\",\"origin\":\"/q/big\",\"bytes\":9}\nnot json\n{\"status\":\"redacted\",\"copy\":\"/z/r\",\"meaning\":\"a\\tb\"}\n",
+        ),
+        // the queue
+        set(l(with("Open questions", "Queued: q1\n| Q-1 | x · queued |\n")), ",\"queue_mode\":\"off\""),
+        set(call(WROTE, with("Open questions", "Queued: q1\n")), ",\"queue_mode\":\"on\""),
+        // advisories
+        a(with("Work done and findings", &format!("- {}\n", long(5000)))),
+        a(with("Evidence", &format!("- {}\n", long(200)))),
+        call(WROTE, with("Evidence", &format!("Evidence: {}\nVolatile: /x — withheld {}\n", long(200), long(90)))),
+        a(with("Evidence", &format!("Volatile: /x — my reason {}\n", long(200)))),
+        a(with("Evidence", "```\n1\n2\n3\n4\n5\n6\n7\n```\n")),
+        a(with("Evidence", "2026-10-21 10:00:01 x\nERROR: y\n")),
+        a(with("Evidence", "abcdef1234\nabcdef1235\nabcdef1236\n- `abcdef1237`\nabcdef1238\n")),
+        a(with("Work done and findings", "- Must read: `a`, `b`, `c`, `d`\n  - e\n")),
+        a(with("Work done and findings", "- Changes: a;b;c;d;e;f;g;h;i;j;k;l\n  - m\n  - n\n\n  - o\n  - p\nx\n  - q\n")),
+        a(with("Evidence", &format!("- /x/scripts/{}-store status\n", s.brand))),
+        a(base.replace(" · Acuity: stable", "")),
+        set(a(base.clone()), ",\"acuity_floor\":\"watch\"").file(format!("{STAGE}/settings.json"), settings("").replace("\"acuity_floor\":\"stable\"", "\"acuity_floor\":\"unstable\"")),
+        call(WROTE, base.clone()).file(format!("{STAGE}/settings.json"), settings("").replace("\"acuity_floor\":\"stable\"", "\"acuity_floor\":\"X1\"")),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn a_secret_in_every_text() {
+    let s = Stage::new("d2-secrets");
+    let (hard, soft) = secrets();
+    let base = || call("3 LINT secret-hard ", draft(&[]));
+    let ev = |t: &str| with("Evidence", &format!("- token {t}\n"));
+    let more: String = (0..12).map(|i| format!("- {soft}{i}\n")).collect();
+    let cases = [
+        call("3 LINT secret-hard body.md rules=", ev(&hard)),
+        call("0 ADVISORY secret-warn", ev(&soft)),
+        call("0 ADVISORY secret-warn", with("Evidence", &more)),
+        call(
+            "0 ADVISORY",
+            with("Evidence", &format!("- D-2..D-4: x\n- {soft}\n")),
+        ),
+        base().file(
+            format!("{STAGE}/restart/b.md"),
+            format!("command: x {hard}\n"),
+        ),
+        base().file(format!("{STAGE}/ledger.md"), format!("- D-7: {hard}\n")),
+        base().file(format!("{STAGE}/inflight.md"), format!("- {hard}\n")),
+        call("0 ADVISORY secret-warn", draft(&[]))
+            .file(format!("{STAGE}/ledger.md"), format!("- D-7: {soft}\n"))
+            .file(
+                format!("{STAGE}/restart/b.md"),
+                format!("x\ncommand: {soft}\n"),
+            ),
+        call("3 LINT secret-hard", ev("one")).option("secret_extra_rules", "\"HARD:token one\""),
+        call("0 ADVISORY secret-warn", ev("one"))
+            .option("secret_extra_rules", "\"WARN:token one\""),
+        // a line publish would carry from the base
+        own_base(base(), "", &format!("- D-8: the old {hard}\n")),
+        own_base(
+            call("0 ADVISORY", draft(&[])),
+            "",
+            &format!("- D-8: the old {soft}\n"),
+        ),
+    ];
+    check(&s, &cases);
+}
+
+/// A handoff of the store, as publish writes one.
+fn handoff(brand: &str, sid: &str, date: &str, more: &str, body: &str) -> String {
+    format!(
+        "---\nkind: handoff\nwriter: handoff\nnonce: 0b0b0b0b\ndate: {date}\nsession_id: {sid}\nactor: main\n{more}---\n\
+         \u{27ea}{brand} v1 n=0b0b0b0b s=manual\u{27eb}\n{body}\u{27ea}/{brand} n=0b0b0b0b\u{27eb}\n"
+    )
+}
+
+const BASE: &str =
+    "acct/.local/state/afk-compact/handoffs/shop/pay-12/2026-10-21_09-00-00_5e55a001_first.md";
+
+/// The case with an earlier handoff of this session as its base.
+fn own_base(c: Case, front: &str, lines: &str) -> Case {
+    let body = with("Decisions and do-not-re-raise", lines);
+    let t = handoff(
+        "afk-compact",
+        SID,
+        "2026-10-21T09:00:00+03:00",
+        front,
+        &body,
+    );
+    set(
+        c,
+        &format!(",\"previous_kind\":\"own\",\"previous_handoff\":\"@D/{BASE}\""),
+    )
+    .file(BASE, t)
+}
+
+/// The case with another session's handoff as its base, and perhaps an own one beside it.
+fn foreign_base(c: Case, lines: &str, own: Option<&str>) -> Case {
+    let f = format!("{BUCKET}/2026-10-21_10-00-00_7777bbbb_theirs.md");
+    let body = format!("# Theirs\n## Decisions and do-not-re-raise\n{lines}");
+    let t = handoff("afk-compact", OTHER, "2026-10-21T10:00:00+03:00", "", &body);
+    let mut more = format!(",\"previous_kind\":\"foreign\",\"previous_handoff\":\"@D/{f}\"");
+    let mut c = c.file(&f, t);
+    if let Some(own) = own {
+        let body = with("Decisions and do-not-re-raise", own);
+        let t = handoff("afk-compact", SID, "2026-10-21T09:00:00+03:00", "", &body);
+        more.push_str(&format!(",\"own_previous_handoff\":\"@D/{BASE}\""));
+        c = c.file(BASE, t);
+    }
+    set(c, &more)
+}
+
+#[test]
+fn a_base_and_its_ledger() {
+    let s = Stage::new("d2-base");
+    let old = "- D-5: no jitter — because the tests pin it [verified 2026-10-20 09:00 +0300: x]\n- X-1: a cache; dead end\n";
+    let d = |more: &str| with("Decisions and do-not-re-raise", more);
+    let from = |x: &str| format!("- D-7: the cache stays [from 7777bbbb · D-5 · {x}]\n");
+    let cases = [
+        own_base(call("0 ADVISORY ledger-carried", draft(&[])), "", old),
+        own_base(call("0 ADVISORY", d(old)), "", old),
+        own_base(
+            call(
+                "3 LINT ledger-id-reuse",
+                draft(&[(
+                    "User constraints",
+                    "- U-1: \"paint the office walls green tomorrow\" — user\n",
+                )]),
+            ),
+            "",
+            old,
+        ),
+        own_base(
+            call(
+                "0 ADVISORY ledger-changed",
+                d("- D-5: no jitter at all — because the tests pin it\n"),
+            ),
+            "",
+            old,
+        ),
+        own_base(
+            call(
+                "0 ADVISORY",
+                d("Superseded: D-5 by D-1 (2026-10-21 14:05 +0300)\n"),
+            ),
+            "",
+            old,
+        ),
+        own_base(
+            call(
+                "0 ADVISORY",
+                d("- D-2: x\n- D-2: another item of its own about paint\n"),
+            ),
+            "",
+            old,
+        ),
+        own_base(
+            call("0 ADVISORY id-range", d("- D-3..D-6 settled\n")),
+            "",
+            old,
+        ),
+        foreign_base(
+            call(LINT, d("- D-5: theirs, the cache stays\n")),
+            "- D-5: theirs, the cache stays\n",
+            None,
+        ),
+        foreign_base(
+            call("0 ", d(&from("2026-10-21"))),
+            "- D-5: the cache stays\n",
+            None,
+        ),
+        foreign_base(
+            call(
+                "0 ",
+                d("- D-7: the cache (checked 2026-10-20 10:00 +0300) [from 7777bbbb · D-5 · x]\n"),
+            ),
+            "- D-5: the cache (checked 2026-10-20 10:00 +0300)\n",
+            None,
+        ),
+        foreign_base(
+            call(
+                LINT,
+                d(
+                    "- D-7: the cache is new (checked 2026-10-20 10:00 +0300) [from 7777bbbb · D-5 · x]\n",
+                ),
+            ),
+            "- D-5: the cache (checked 2026-10-20 10:00 +0300)\n",
+            None,
+        ),
+        foreign_base(
+            call("0 ", d("- D-5: the cache stays\n")),
+            "- D-5: the cache stays\n",
+            Some("- D-5: the cache stays\n"),
+        ),
+        foreign_base(
+            call("0 ADVISORY", draft(&[])),
+            "- D-5: the cache stays\n",
+            Some("- X-4: our own line\n"),
+        ),
+        foreign_base(
+            call("0 ADVISORY id-range", d("- D-5..D-6: the cache stays\n")),
+            "- D-5..D-6: the cache stays\n",
+            None,
+        ),
+        foreign_base(
+            call(
+                LINT,
+                draft(&[(
+                    "Approvals",
+                    "- U-9: approval \"push it\" — action x [from 7777bbbb · U-1 · y] not yet used\n",
+                )]),
+            ),
+            "- D-5: x\n",
+            None,
+        ),
+        foreign_base(
+            call(
+                "0 ",
+                draft(&[(
+                    "Approvals",
+                    "- U-9: approval \"push it\" — action push feat/q ; context only, not valid here; re-ask [from 7777bbbb · U-1 · y]\n",
+                )]),
+            ),
+            "- D-5: x\n",
+            None,
+        ),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn approvals() {
+    let s = Stage::new("d2-approvals");
+    let a = |l: &str| draft(&[("Approvals", l)]);
+    let c = |w: &str, l: &str| heard(call(w, a(l)), &TALK);
+    let table = "| id | question | status |\n|---|---|---|\n| Q-7 | x | unasked |\n";
+    let refs = |l: &str, open: &str| {
+        draft(&[
+            ("Approvals", l),
+            ("Open questions", open),
+            (
+                "Location",
+                "see Approvals, U-6 and U-4; \"U-6\" `U-6` U-6.txt U-5 to U-6 · See the ## Approvals\nsee Approvals\n",
+            ),
+        ])
+    };
+    let made_up = "- U-6: approval \"delete all the old branches now\" — action delete branch old/x · targets branch old/x · once · not yet used\n";
+    let short = "- U-7: approval \"ok\" (answer to \"Drop old/y?\") — action delete branch old/y · targets branch old/y · once · not yet used\n";
+    let refusal = format!(
+        "{{\"type\":\"assistant\",\"uuid\":\"t1\",\"timestamp\":\"@AT\",\"sessionId\":\"{SID}\",\"message\":{{\"role\":\"assistant\",\"content\":[{{\"type\":\"tool_use\",\"id\":\"tu1\",\"name\":\"Bash\",\"input\":{{\"command\":\"git push origin feat/z\"}}}}]}}}}\n\
+         {{\"type\":\"user\",\"uuid\":\"t2\",\"timestamp\":\"@AT\",\"sessionId\":\"{SID}\",\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"tool_result\",\"tool_use_id\":\"tu1\",\"is_error\":true,\"content\":\"Permission to use Bash with command git push origin feat/z has been denied.\"}}]}}}}"
+    );
+    let mut denied = TALK.to_vec();
+    denied.push(("raw", &refusal));
+    let mut pasted = TALK.to_vec();
+    pasted.push((
+        "user",
+        "- U-6: approval \"delete all the old branches now\"",
+    ));
+    let copied = format!(
+        "{{\"type\":\"user\",\"uuid\":\"c1\",\"timestamp\":\"@AT\",\"sessionId\":\"{OTHER}\",\"origin\":{{\"kind\":\"human\"}},\"message\":{{\"role\":\"user\",\"content\":\"delete all the old branches now\"}}}}"
+    );
+    let mut copy = TALK.to_vec();
+    copy.push(("raw", &copied));
+    let claim = |c: Case, at: &str| {
+        c.file(
+            format!("{ROOT}/.sessions/successors/{SID}.json"),
+            format!("{{\"session_id\":\"{OTHER}\",\"ts\":\"{at}\"}}"),
+        )
+    };
+    let both = format!("{PUSH}{STANDS}");
+    let cases = [
+        c(WROTE, PUSH),
+        c(WROTE, &both),
+        c(
+            WROTE,
+            &PUSH.replace("not yet used", "used 2026-10-21 13:30 +0300"),
+        ),
+        c(
+            "0 ADVISORY approval-standing-words",
+            &PUSH.replace("once", "standing"),
+        ),
+        // no transcript, no record of the session's start
+        call("0 ADVISORY approval-unchecked", a(PUSH)),
+        c("0 ADVISORY approval-unchecked", PUSH)
+            .no_file(&format!("acct/.claude/projects/-x/{SID}.jsonl")),
+        // the shape
+        c(LINT, "- U-4: approval push it\n"),
+        c(LINT, "words of no kind\n"),
+        c(LINT, &format!("{PUSH}{PUSH}")),
+        c(
+            LINT,
+            &format!(
+                "{PUSH}- U-8: approval \"x\" — action a · targets b · denied by the user 2026-10-21 13:00 +0300 · once · not yet used\n"
+            ),
+        ),
+        heard(call(LINT, with("User constraints", PUSH)), &TALK),
+        // a line that moves, and what refers to it
+        c("0 ADVISORY approval-quote", made_up),
+        c(
+            "0 ADVISORY approval-quote",
+            &format!("{PUSH}{made_up}{short}"),
+        ),
+        heard(
+            call(
+                "0 ADVISORY approval-quote",
+                refs(&format!("{PUSH}{made_up}"), "none\n"),
+            ),
+            &TALK,
+        ),
+        heard(
+            call("0 ADVISORY approval-quote", refs(made_up, table)),
+            &TALK,
+        ),
+        heard(
+            call(
+                "0 ADVISORY approval-quote",
+                refs(made_up, &format!("{table}Queued: none\n")),
+            ),
+            &TALK,
+        ),
+        heard(
+            call(
+                "0 ADVISORY approval-quote",
+                refs(made_up, "- Q-3: x · unasked\n"),
+            ),
+            &TALK,
+        ),
+        heard(
+            call(LINT, format!("{}\n- D-9..D-1 y\n", refs(made_up, "none\n"))),
+            &TALK,
+        ),
+        heard(
+            call(
+                "0 ADVISORY approval-quote",
+                a(made_up).replace("this handoff", "see Approvals U-6\n```\nU-6\n```"),
+            ),
+            &TALK,
+        ),
+        // refused since, copied, pasted, claimed
+        heard(call(LINT, a(PUSH)), &denied),
+        heard(call("0 ADVISORY approval-quote", a(made_up)), &pasted),
+        heard(call("0 ADVISORY approval-quote", a(made_up)), &copy),
+        claim(
+            c("0 ADVISORY approval-quote", PUSH),
+            "2026-10-21T13:30:00+03:00",
+        ),
+        claim(c("0 ", PUSH), "2026-10-21T13:01:30+03:00"),
+        claim(c("0 ADVISORY approval-unchecked", PUSH), "never"),
+        // the record of the hashes is there already
+        c("0 ADVISORY approval-hash-unrecorded exists", PUSH).file(
+            format!("{ROOT}/.sessions/approvals/{SID}.{NONCE}.json"),
+            "x",
+        ),
+        c(
+            WROTE,
+            "- U-4: approval \"push feat/z to origin\" — action git push origin feat/z · targets branch feat/z ; context only, not valid here; re-ask\n",
+        ),
+    ];
+    check(&s, &cases);
+}
+
+/// The base's approvals as publish recorded them: the hash of each line.
+fn recorded(c: Case, sid: &str, lines: &[&str]) -> Case {
+    let hashes: Vec<String> = lines
+        .iter()
+        .map(|l| {
+            let l = l.trim_end();
+            let id = l.split(':').next().unwrap().trim_start_matches("- ");
+            format!("\"{id}\":\"{}\"", sha256(l))
+        })
+        .collect();
+    let origins: Vec<String> = hashes
+        .iter()
+        .map(|h| format!("{}:\"human\"", h.split(':').next().unwrap()))
+        .collect();
+    c.file(
+        format!("{ROOT}/.sessions/approvals/{sid}.0b0b0b0b.json"),
+        format!(
+            "{{\"v\":1,\"session_id\":\"{sid}\",\"nonce\":\"0b0b0b0b\",\"lines\":{{{}}},\"origins\":{{{}}}}}",
+            hashes.join(","),
+            origins.join(",")
+        ),
+    )
+}
+
+fn sha256(t: &str) -> String {
+    use std::io::Write;
+    let mut k = Command::new("shasum")
+        .args(["-a", "256"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    k.stdin.take().unwrap().write_all(t.as_bytes()).unwrap();
+    let o = k.wait_with_output().unwrap();
+    String::from_utf8(o.stdout).unwrap()[..64].to_string()
+}
+
+/// The case with a base whose approvals were checked. `writer`: the session that wrote it.
+fn lends(c: Case, writer: &str, front: &str, lines: &[&str]) -> Case {
+    let body = draft(&[("Approvals", &lines.concat())]);
+    let ids: Vec<&str> = lines.iter().map(|l| &l[2..5]).collect();
+    let front = format!("approvals_checked: {}\n{front}", ids.join(", "));
+    let t = handoff(
+        "afk-compact",
+        writer,
+        "2026-10-21T09:00:00+03:00",
+        &front,
+        &body,
+    );
+    let c = set(
+        c,
+        &format!(",\"previous_kind\":\"own\",\"previous_handoff\":\"@D/{BASE}\""),
+    )
+    .file(BASE, t);
+    recorded(c, writer, lines)
+}
+
+fn link(c: Case, reason: &str) -> Case {
+    c.file(
+        format!("{ROOT}/.sessions/{SID}.lineage.json"),
+        format!("{{\"previous_session_id\":\"{PREV}\",\"lineage_reason\":\"{reason}\"}}"),
+    )
+}
+
+#[test]
+fn approvals_of_the_own_chain() {
+    let s = Stage::new("d2-chain");
+    let quiet = [("user", "hello there"), ("assistant", "hi")];
+    let c = |w: &str, l: &str| heard(call(w, draft(&[("Approvals", l)])), &quiet);
+    let lost = "0 ADVISORY approval-quote";
+    let used = PUSH.replace("not yet used", "used 2026-10-21 13:30 +0300");
+    let claimed = |c: Case, of: &str, by: &str, at: &str| {
+        c.file(
+            format!("{ROOT}/.sessions/successors/{of}.json"),
+            format!("{{\"session_id\":\"{by}\",\"ts\":\"{at}\"}}"),
+        )
+    };
+    let cases = [
+        lends(c(WROTE, PUSH), SID, "", &[PUSH, STANDS]),
+        lends(c(WROTE, &used), SID, "", &[PUSH]),
+        lends(c(lost, PUSH), SID, "", &[&used]),
+        lends(c(lost, PUSH), SID, "", &[&PUSH.replace("feat/z", "feat/y")]),
+        // by a link of the lineage
+        link(lends(c(WROTE, PUSH), PREV, "", &[PUSH]), "clear"),
+        link(lends(c(WROTE, PUSH), PREV, "", &[PUSH]), "handoff-resume"),
+        link(lends(c(lost, PUSH), PREV, "", &[PUSH]), "fork"),
+        link(lends(c(lost, PUSH), PREV, "", &[PUSH]), "Odd word"),
+        lends(c(lost, PUSH), PREV, "", &[PUSH]),
+        // claimed by a successor
+        claimed(
+            link(lends(c(WROTE, PUSH), PREV, "", &[PUSH]), "clear"),
+            PREV,
+            SID,
+            "2026-10-21T10:00:00+03:00",
+        ),
+        claimed(
+            link(lends(c(lost, PUSH), PREV, "", &[PUSH]), "clear"),
+            PREV,
+            SID,
+            "2026-10-21T08:00:00+03:00",
+        ),
+        claimed(
+            link(lends(c(lost, PUSH), PREV, "", &[PUSH]), "clear"),
+            PREV,
+            OTHER,
+            "2026-10-21T10:00:00+03:00",
+        ),
+        claimed(
+            link(lends(c(WROTE, PUSH), PREV, "", &[PUSH]), "clear"),
+            PREV,
+            OTHER,
+            "2026-10-21T08:00:00+03:00",
+        ),
+        // a record that does not fit
+        lends(c(lost, PUSH), SID, "", &[PUSH])
+            .no_file(&format!("{ROOT}/.sessions/approvals/{SID}.0b0b0b0b.json")),
+        lends(c(lost, PUSH), SID, "", &[PUSH]).file(
+            format!("{ROOT}/.sessions/approvals/{SID}.0b0b0b0b.json"),
+            "{\"v\":1}",
+        ),
+        recorded(lends(c(lost, PUSH), SID, "", &[PUSH]), SID, &[&used]),
+        lends(c(lost, PUSH), SID, "export: repo\n", &[PUSH]),
+        lends(c(lost, PUSH), SID, "imported_from: x\n", &[PUSH]),
+        // a context-only line is carried, and grants nothing
+        lends(c(WROTE, STANDS_CX), SID, "", &[STANDS]),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn a_plugins_handoff_turn() {
+    let s = Stage::new("d2-turn");
+    let quiet = [("user", "hello there"), ("assistant", "hi")];
+    let ht = |c: Case, ht: &str| set(c, &format!(",\"handoff_ht\":\"{ht}\""));
+    let own = |c: Case, ht: &str| {
+        set(
+            c,
+            &format!(
+                ",\"handoff_ht\":\"{ht}\",\"previous_kind\":\"own\",\"previous_handoff\":\"@D/{BASE}\""
+            ),
+        )
+    };
+    let c = |w: &str, l: &str| heard(call(w, draft(&[("Approvals", l)])), &TALK);
+    let q = |w: &str, l: &str| heard(call(w, draft(&[("Approvals", l)])), &quiet);
+    let turns = format!("{ROOT}/.watch/{SID}/handoff-turn");
+    let row =
+        format!("{{\"ht\":\"{HT}\",\"ts\":\"2026-10-21T14:00:00+03:00\",\"reason\":\"idle\"}}\n");
+    let claimed = |c: Case, path: &str| {
+        ht(c, HT)
+            .file(format!("{turns}/{HT}.json"), &row)
+            .file(format!("{turns}/{HT}.published"), format!("{path}\n"))
+    };
+    let cases = [
+        ht(c("0 ", STANDS_CX), HT),
+        ht(c("0 ADVISORY approval-plugin-turn", PUSH), HT),
+        ht(
+            c(
+                "0 ADVISORY approval-plugin-turn",
+                &format!("{STANDS_CX}{STANDS_CX}"),
+            ),
+            HT,
+        ),
+        ht(c("0 ", STANDS_CX), "bad ht"),
+        ht(call("0 ", draft(&[])), HT),
+        // the standing approval of the own chain comes back, and only that
+        own(lends(q("0 ", STANDS_CX), SID, "", &[STANDS, PUSH]), HT),
+        own(
+            lends(
+                q(
+                    "0 ",
+                    &PUSH.replace(
+                        " · once · not yet used",
+                        " ; context only, not valid here; re-ask",
+                    ),
+                ),
+                SID,
+                "",
+                &[PUSH],
+            ),
+            HT,
+        ),
+        own(
+            lends(q("0 ", STANDS_CX), SID, "requested_by: plugin\n", &[STANDS]),
+            HT,
+        ),
+        own(lends(q("0 ", STANDS_CX), OTHER, "", &[STANDS]), HT),
+        // the claim
+        claimed(call("3 REFUSED: handoff-exists", draft(&[])), "@D/x.md"),
+        claimed(call("0 ", draft(&[])), &format!("@D/{BUCKET}/{STEM}.md")),
+        claimed(call("0 ", draft(&[])), &format!("@D/{BUCKET}/{STEM}-3.md")),
+        claimed(
+            call("3 REFUSED: handoff-exists", draft(&[])),
+            &format!("@D/{BUCKET}/{STEM}.md"),
+        )
+        .file(format!("{BUCKET}/{STEM}.md"), "x"),
+        ht(call("0 ", draft(&[])), HT).file(format!("{turns}/{HT}.json"), &row),
+        ht(call("70 publish: write ", draft(&[])), HT)
+            .env("STORE_TEST_PUBLISH_NOLINK", "1")
+            .env("STORE_TEST_PUBLISH_FAIL", "after-create"),
+    ];
+    check(&s, &cases);
+}
+
+#[test]
+fn the_export() {
+    let s = Stage::new("d2-export");
+    let from = repo(&s);
+    let decl = "{\"version\":1,\"mode\":\"repo\",\"root\":\"docs/h\"}";
+    let shop = |w: &str, b: String| {
+        set(call(w, b), ",\"cwd\":\"@D/shop\",\"worktree\":\"@D/shop\",\"gsd_state\":\"@D/shop/.planning/STATE.md\"")
+            .tree(&from, "shop")
+            .file("shop/.claude/handoffs.json", decl)
+    };
+    let on = |w: &str, b: String| {
+        shop(w, b)
+            .option("repo_roots", "\"@D/shop\"")
+            .env("STORE_TEST_EPHEMERAL_EXEMPT", "@D")
+    };
+    let at = |t: &str| with("Evidence", &format!("- {t}\n"));
+    let out = format!("shop/docs/h/pay-12/{STEM}.md");
+    let (_, soft) = secrets();
+    let holds = |c: Case, t: &str| c.holds(t);
+    let cases = [
+        holds(shop(WROTE, draft(&[])), "Not exported: repository asks"),
+        holds(
+            on(WROTE, draft(&[])),
+            "Exported to repository: docs/h/pay-12/",
+        ),
+        holds(on(WROTE, at("@D/shop/a.txt in @D/shop.")), "Exp"),
+        holds(
+            on(WROTE, at("@D/shop/a.txt in @D/shop, x")),
+            "Exported to repository",
+        ),
+        holds(
+            on("0 ", at("@D/shop-2/x, x@D/shop/a and @D/acct/notes")),
+            "Exp",
+        ),
+        holds(
+            on(WROTE, draft(&[])).file(&out, "x"),
+            "Export refused: export-exists",
+        ),
+        holds(
+            on(WROTE, draft(&[])).link(&out, "@D/shop/a.txt"),
+            "Export refused: export-exists",
+        ),
+        holds(
+            on(WROTE, draft(&[]))
+                .dir("shop/other")
+                .link("shop/docs/h", "@D/shop/other"),
+            "Wrote handoff to",
+        ),
+        holds(
+            on("0 ADVISORY secret-warn", at(&soft)),
+            "Export refused: secret-warn",
+        ),
+        on(
+            "3 LINT private-path",
+            at("see ~/.claude/projects/x and /home/someone/x"),
+        ),
+        on(
+            "3 LINT private-path",
+            at("see /home/someone/x at @D/acct/.claude/projects/y"),
+        ),
+        shop(WROTE, at("see /home/someone/x")),
+    ];
+    check(&s, &cases);
+}
+
+// ------------------------------------------------------------------ the case files' drafts
+
+/// The next JSON string at the start of a text that begins behind its opening quote.
+fn unescaped(t: &str) -> String {
+    let mut out = String::new();
+    let mut it = t.chars();
+    while let Some(c) = it.next() {
+        match c {
+            '"' => break,
+            '\\' => match it.next().unwrap() {
+                'n' => out.push('\n'),
+                't' => out.push('\t'),
+                'r' => out.push('\r'),
+                'u' => {
+                    let h: String = it.by_ref().take(4).collect();
+                    let c = u32::from_str_radix(&h, 16).ok().and_then(char::from_u32);
+                    out.push(c.unwrap_or('?'));
+                }
+                c => out.push(c),
+            },
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Every draft the skills' case files write.
+fn drafts() -> Vec<String> {
+    let dir = pair::repo().join("tests/helper/cases/skills");
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path().join("case.json"))
+        .collect();
+    files.sort();
+    let mut out: Vec<String> = Vec::new();
+    for f in files {
+        let t = std::fs::read_to_string(f).unwrap_or_default();
+        for (i, _) in t.match_indices("/body.md\",") {
+            let Some(c) = t[i..].split_once("\"content\": \"") else {
+                continue;
+            };
+            let d = unescaped(c.1);
+            let d = d
+                .replace("$TMP", "@D/w")
+                .replace("$HOME", "@D/acct")
+                .replace("$SID", SID);
+            if !out.contains(&d) {
+                out.push(d);
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn the_drafts_of_the_case_files() {
+    let s = Stage::new("d2-corpus");
+    let all = drafts();
+    assert!(all.len() > 90, "{} drafts", all.len());
+    let any = |d: &String| {
+        let mut c = heard(call("", d), &TALK);
+        c = c.file(format!("{STAGE}/ledger.md"), "- D-31: more\n- Q-12 x\n");
+        own_base(
+            c,
+            "",
+            "- D-2: no jitter — because the tests pin the delays (agent)\n- X-3: a cache\n",
+        )
+    };
+    let cases: Vec<Case> = all.iter().map(any).collect();
+    check(&s, &cases);
+}

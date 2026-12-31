@@ -257,3 +257,13 @@ pub fn restore_standing(
     r.body = join("\n", &lines);
     r
 }
+
+/// approvals::quote_floor: from when this session's rows count for a quote check. None: the quotes stay
+/// unchecked (a claim that does not read); Some(None): from its start; Some(time): from a successor's claim.
+pub fn quote_floor(c: &Sctx, sid: &PStr) -> Option<Option<f64>> {
+    let Some(claim) = successor_claim(c, sid) else {
+        return Some(None);
+    };
+    let (by, at) = claim.by?;
+    Some((!util::eq(&by, sid)).then_some(at as f64))
+}

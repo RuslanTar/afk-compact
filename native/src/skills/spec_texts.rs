@@ -7,6 +7,7 @@ use super::spec::{compiled, get, heading, list, regex_at, sections_main, strings
 use crate::corelib::spec::Spec;
 use crate::corelib::util;
 use crate::jsonc::{PStr, Val};
+use crate::rx::{Flags, Rx, RxErr};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -101,6 +102,15 @@ impl Form {
     }
 }
 
+/// A none-form's pattern by the whole translation, a changed one too: only the overlap advisory reads it, so
+/// it needs no hand-over.
+fn whole(f: &S) -> Option<Rc<Re>> {
+    let src = f.0.upgraded();
+    let r = Rx::new(&src, Flags::default());
+    let refused = matches!(r, Err(RxErr::Compile(_)));
+    (!refused).then(|| Rc::new(Re::new(S(src), "")))
+}
+
 /// skills::spec::none_res.
 pub fn none_res(spec: Option<&Spec>) -> Vec<Form> {
     let mut l: Vec<S> = none_forms(spec).into_values().flatten().collect();
@@ -114,7 +124,7 @@ pub fn none_res(spec: Option<&Spec>) -> Vec<Form> {
     let l = l.into_iter().filter(|f| !f.is_empty());
     l.filter_map(|f| {
         if f.0.b[0] == b'^' {
-            compiled(&f, "").map(Form::Re)
+            whole(&f).map(Form::Re)
         } else {
             Some(Form::Line(f))
         }

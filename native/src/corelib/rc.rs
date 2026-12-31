@@ -57,6 +57,7 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
         "heal-check" | "inventory" => HEAL,
+        "publish" => PUBLISH,
         _ => &[],
     }
 }
@@ -97,6 +98,30 @@ const MEASURE: &[&str] = &[
     "approval_re",
     "approval_context_re",
     "carry.tag_re",
+    "standing_words_re",
+    "readonly_cmd_re",
+    "protected_branch_re",
+    "outward_classes",
+];
+
+/// What a draft is linted with (skills/lint.pm, approvals.pm) and a handoff written with.
+const PUBLISH: &[&str] = &[
+    "secret_rules",
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "fold_line_re",
+    "copy_trailers",
+    "none_forms_compaction",
+    "acuity_re",
+    "time_re",
+    "id_range_re",
+    "claim_tags.verified_re",
+    "carry.tag_re",
+    "private_path_classes",
+    "clutter_classes",
+    "approval_re",
+    "approval_context_re",
     "standing_words_re",
     "readonly_cmd_re",
     "protected_branch_re",
