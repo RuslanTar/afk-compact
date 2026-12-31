@@ -302,7 +302,7 @@ sub run {
     $row->{approvals_moved} = scalar @$moved if @$moved;
     # 0.1.5: the ledger lines the draft dropped go back into the written text (never into
     # body.md), after every lint pass, so the line numbers printed above are the draft's.
-    if (@{ $lg->{carry} || [] }) {
+    if (@{ $lg->{carry} || [] } || @{ $lg->{keep} || [] }) {
         # test only: one line goes missing, as a fault of the carry would leave it
         pop @{ $lg->{carry} } if skills::util::test_mode() && ($ENV{STORE_TEST_PUBLISH_FAIL} // '') eq 'lose-line';
         $body = skills::core::ledger_carry($body, $lg);
@@ -312,7 +312,8 @@ sub run {
     $row->{lint_fixed} = scalar @fixed if @fixed;
     # 0.1.28: the final text holds every ledger line of the base, or a Superseded or fold line for it.
     if (defined $ledger_base) {
-        my $lost = skills::core::ledger_check($ledger_base, $body)->{ids};
+        my $left = skills::core::ledger_check($ledger_base, $body);
+        my $lost = [ @{ $left->{ids} }, map { $_->[1] } @{ $left->{keep} } ];
         _refuse($ctx, $row, 'ledger-lost ' . join(', ', @$lost) . "; draft kept at $dir/body.md") if @$lost;
     }
 

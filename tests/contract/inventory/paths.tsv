@@ -603,14 +603,14 @@ plugin/helper/lib/skills/jobs.pm:327	runnable	string	interp	-		return -x ($first
 plugin/helper/lib/skills/jobs.pm:445	transcript_of	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
 plugin/helper/lib/skills/jobs.pm:454	transcript_of	string	interp	$slug		my $p = "$cfg/projects/$slug/$origin.jsonl";
 plugin/helper/lib/skills/lint.pm:144	lint	string	interp	-		|| ($b ne '' && (index($l, "\x{27ea}$b v1 ") >= 0 || index($l, "\x{27ea}/$b n=") >= 0));
-plugin/helper/lib/skills/lint.pm:380	lint	string	interp	-		push @block, [ 'recipe-placeholder', "restart/$name:$n" ]
-plugin/helper/lib/skills/lint.pm:385	lint	string	interp	$in->{bucket}		my $abs = $sp =~ m{\A/} ? $sp : "$in->{bucket}/$sp";
-plugin/helper/lib/skills/lint.pm:386	lint	string	interp	-		push @block, [ 'recipe-script', "restart/$name:$n" ] unless $durable{$abs};
-plugin/helper/lib/skills/lint.pm:390	lint	string	interp	-		push @block, [ 'recipe-spawn', "restart/$name:$n" ] if $v =~ /agent/i && !($v =~ /\bmodel\s+\S/ && $v =~ /\beffort\s+\S/);
-plugin/helper/lib/skills/lint.pm:413	lint	string	interp	-		my @texts = ([ 'body.md', $body ], (map { [ "restart/$_", $in->{recipes}{$_} ] } sort keys %{ $in->{recipes} || {} }),
-plugin/helper/lib/skills/lint.pm:508	lint	string	interp	-		push @adv, [ 'recipe-mismatch', "restart/$name" ] if !defined $cmd || $cmd ne skills::core::recipe_command($job->{command});
-plugin/helper/lib/skills/lint.pm:874	_test_exempt	string	interp	-		return ($f[1] eq $f[0] || index($f[1], "$f[0]/") == 0) ? 1 : 0;
-plugin/helper/lib/skills/lint.pm:881	_covered	string	interp	-		return 1 if index($c, "$p/") == 0 || index($p, "$c/") == 0;
+plugin/helper/lib/skills/lint.pm:381	lint	string	interp	-		push @block, [ 'recipe-placeholder', "restart/$name:$n" ]
+plugin/helper/lib/skills/lint.pm:386	lint	string	interp	$in->{bucket}		my $abs = $sp =~ m{\A/} ? $sp : "$in->{bucket}/$sp";
+plugin/helper/lib/skills/lint.pm:387	lint	string	interp	-		push @block, [ 'recipe-script', "restart/$name:$n" ] unless $durable{$abs};
+plugin/helper/lib/skills/lint.pm:391	lint	string	interp	-		push @block, [ 'recipe-spawn', "restart/$name:$n" ] if $v =~ /agent/i && !($v =~ /\bmodel\s+\S/ && $v =~ /\beffort\s+\S/);
+plugin/helper/lib/skills/lint.pm:414	lint	string	interp	-		my @texts = ([ 'body.md', $body ], (map { [ "restart/$_", $in->{recipes}{$_} ] } sort keys %{ $in->{recipes} || {} }),
+plugin/helper/lib/skills/lint.pm:509	lint	string	interp	-		push @adv, [ 'recipe-mismatch', "restart/$name" ] if !defined $cmd || $cmd ne skills::core::recipe_command($job->{command});
+plugin/helper/lib/skills/lint.pm:875	_test_exempt	string	interp	-		return ($f[1] eq $f[0] || index($f[1], "$f[0]/") == 0) ? 1 : 0;
+plugin/helper/lib/skills/lint.pm:882	_covered	string	interp	-		return 1 if index($c, "$p/") == 0 || index($p, "$c/") == 0;
 plugin/helper/lib/skills/locate.pm:242	run	string	interp	-		push @sf, "$top/.planning/HANDOFF.json" if -f "$top/.planning/HANDOFF.json";
 plugin/helper/lib/skills/locate.pm:243	run	string	interp	-		for my $dd ($top, "$top/.planning") {
 plugin/helper/lib/skills/locate.pm:244	run	string	interp	-		push @sf, map { "$dd/$_" } grep { /\A\.continue-here/ } skills::util::list_dir($dd);
@@ -670,21 +670,21 @@ plugin/helper/lib/skills/publish.pm:100	run	string	interp	-		$recipes{$f} = skil
 plugin/helper/lib/skills/publish.pm:104	run	string	interp	-		$extra{$f} = skills::util::read_text("$dir/$f") if -f "$dir/$f";
 plugin/helper/lib/skills/publish.pm:119	run	string	interp	$s->{bucket},$s->{stem}		my $xplan = $repo ? skills::export::plan($m, "$s->{bucket}/$s->{stem}.md") : undef;
 plugin/helper/lib/skills/publish.pm:299	run	code	sprintf	-		die skills::cli::refuse(sprintf('lint (%d blocking); draft kept at %s/body.md', scalar @b, $dir));
-plugin/helper/lib/skills/publish.pm:316	run	string	interp	-		_refuse($ctx, $row, 'ledger-lost ' . join(', ', @$lost) . "; draft kept at $dir/body.md") if @$lost;
-plugin/helper/lib/skills/publish.pm:324	run	string	interp	$bucket,$s->{stem}		my $edir = "$bucket/evidence/$s->{stem}";
-plugin/helper/lib/skills/publish.pm:342	run	string	interp	$bucket		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
-plugin/helper/lib/skills/publish.pm:349	run	string	interp	-		push @stage_files, [ "restart/$f", $t, "restart recipe $item", "$dir/restart/$f" ];
-plugin/helper/lib/skills/publish.pm:352	run	string	interp	-		push @stage_files, [ $f, $extra{$f}, ($f eq 'ledger.md' ? 'ledger' : 'in-flight overflow'), "$dir/$f" ];
-plugin/helper/lib/skills/publish.pm:354	run	string	interp	-		if (@stage_files || grep { $_->{copy_path} && index($_->{copy_path}, "$edir/") == 0 } @manifest) {
-plugin/helper/lib/skills/publish.pm:359	run	string	interp	-		my $dest = "$edir/$rel";
-plugin/helper/lib/skills/publish.pm:370	run	string	interp	-		skills::util::write_excl("$edir/MANIFEST.tsv", $m, 0600) or die "exists: $edir/MANIFEST.tsv\n";
-plugin/helper/lib/skills/publish.pm:400	run	string	interp	-		my $sentinel = "\x{27ea}/$brand n=$s->{nonce}\x{27eb}";
-plugin/helper/lib/skills/publish.pm:412	run	string	interp	$bucket,$s->{stem}		my $tmp = "$bucket/.$s->{stem}.md.publish-$$-" . int(rand(1e6));
-plugin/helper/lib/skills/publish.pm:433	run	string	interp	-		skills::util::write_excl("$dir/published", "$path\n", 0600);
-plugin/helper/lib/skills/publish.pm:496	run	string	interp	-		skills::cli::say("Not exported: repository asks for repo mode; accept it by adding $mc to repo_roots in /config");
-plugin/helper/lib/skills/publish.pm:631	_attempt	string	interp	-		my $f = "$dir/attempts.log";
-plugin/helper/lib/skills/publish.pm:640	_template_rev	code	concat	-		my $h = skills::util::sha256_file(skills::ctx::plugin_root() . '/skills/handoff/references/handoff-template.md');
-plugin/helper/lib/skills/publish.pm:685	_cc_version	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
+plugin/helper/lib/skills/publish.pm:317	run	string	interp	-		_refuse($ctx, $row, 'ledger-lost ' . join(', ', @$lost) . "; draft kept at $dir/body.md") if @$lost;
+plugin/helper/lib/skills/publish.pm:325	run	string	interp	$bucket,$s->{stem}		my $edir = "$bucket/evidence/$s->{stem}";
+plugin/helper/lib/skills/publish.pm:343	run	string	interp	$bucket		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
+plugin/helper/lib/skills/publish.pm:350	run	string	interp	-		push @stage_files, [ "restart/$f", $t, "restart recipe $item", "$dir/restart/$f" ];
+plugin/helper/lib/skills/publish.pm:353	run	string	interp	-		push @stage_files, [ $f, $extra{$f}, ($f eq 'ledger.md' ? 'ledger' : 'in-flight overflow'), "$dir/$f" ];
+plugin/helper/lib/skills/publish.pm:355	run	string	interp	-		if (@stage_files || grep { $_->{copy_path} && index($_->{copy_path}, "$edir/") == 0 } @manifest) {
+plugin/helper/lib/skills/publish.pm:360	run	string	interp	-		my $dest = "$edir/$rel";
+plugin/helper/lib/skills/publish.pm:371	run	string	interp	-		skills::util::write_excl("$edir/MANIFEST.tsv", $m, 0600) or die "exists: $edir/MANIFEST.tsv\n";
+plugin/helper/lib/skills/publish.pm:401	run	string	interp	-		my $sentinel = "\x{27ea}/$brand n=$s->{nonce}\x{27eb}";
+plugin/helper/lib/skills/publish.pm:413	run	string	interp	$bucket,$s->{stem}		my $tmp = "$bucket/.$s->{stem}.md.publish-$$-" . int(rand(1e6));
+plugin/helper/lib/skills/publish.pm:434	run	string	interp	-		skills::util::write_excl("$dir/published", "$path\n", 0600);
+plugin/helper/lib/skills/publish.pm:497	run	string	interp	-		skills::cli::say("Not exported: repository asks for repo mode; accept it by adding $mc to repo_roots in /config");
+plugin/helper/lib/skills/publish.pm:632	_attempt	string	interp	-		my $f = "$dir/attempts.log";
+plugin/helper/lib/skills/publish.pm:641	_template_rev	code	concat	-		my $h = skills::util::sha256_file(skills::ctx::plugin_root() . '/skills/handoff/references/handoff-template.md');
+plugin/helper/lib/skills/publish.pm:686	_cc_version	string	interp	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
 plugin/helper/lib/skills/restore.pm:99	stash	string,code	interp,concat	-		my $dir = "$ctx->{disposable}/" . skills::util::ymd($now) . '/stash';
 plugin/helper/lib/skills/risk.pm:341	_outside	string	interp	-		my $abs = $p =~ m{\A/} ? $p : "$cwd/$p";
 plugin/helper/lib/skills/risk.pm:345	_outside	string	interp	-		return index("$real/", "$top/") == 0 ? 0 : 1;

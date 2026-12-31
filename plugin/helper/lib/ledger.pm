@@ -7,9 +7,11 @@ package ledger;
 #
 #   check(base, draft, %o) -> {carry => [[line, section literal, [the ids it carries]]…], ids => [id…],
 #                              changed => [[id, n]…], reused => [[id, n]…], renumbered => n,
-#                              retired => [ids], dropped => [ids]}
+#                              retired => [ids], dropped => [ids], keep => [[draft line, id, words]...]}
 #     retired: ids of base entries that only a Superseded line of the draft names now; dropped: ids
 #     of the base's own usable approvals (not used, not context only) the draft names nowhere
+#     keep (keep_user): a draft line that rewrites a U- entry of the base without its quoted words, and
+#     the words carry() adds to it after `words kept:`
 #   from_copy(copy, base, draft, %o) -> {carry => [[line, section, [id]]...], clash => [ids]}: the U-
 #     entries of a later summary copy that neither the base nor the draft holds, by id or by words,
 #     and that are not finished; clash: ids the draft gives to an item with other words
@@ -281,6 +283,30 @@ sub _form {
          : $t =~ /\A(?:rejected|refuted)\b/i ? 'option' : $t =~ /\bbecause\b/i ? 'decision' : 'status';
 }
 
+# The user's words of an entry: [[quote folded, the text from that quote on]...], one for its first quoted
+# text and one for each `words kept:` part. An ask gives its request without the old status.
+sub _user_words {
+    my ($l, $o) = @_;
+    my $t = _text($l, $o);
+    my $ask = _ask($l);
+    my @w;
+    for my $p (split /\s+\x{2014}\s+words kept:\s+/, $t) {
+        my $q = _quote($p);
+        next unless defined $q && $q =~ /\S/;
+        (my $x = $p) =~ s/\A[^"\x{201c}]*//;
+        $x =~ s/\s+[\x{2014}\x{2013}-]+\s+status\b.*\z// if $ask;
+        $ask = 0;
+        push @w, [ $q, $x ];
+    }
+    return \@w;
+}
+
+# A line quotes the words when they stand whole between quotation marks.
+sub _quotes {
+    my ($l, $q, $o) = @_;
+    return _norm($l, $o) =~ /["\x{201c}]\Q$q\E["\x{201d}]/ ? 1 : 0;
+}
+
 # Two texts of one id name different items (the id was reused) only when both are whole entries
 # (never a status line) and their identities (the first quoted text, else the text before the
 # first dash) share under half of their words; of one form, the whole texts must share under half
@@ -348,11 +374,11 @@ sub _scan {
 
 sub check {
     my ($base, $draft, %o) = @_;
-    my $res = { carry => [], ids => [], changed => [], reused => [], renumbered => 0, retired => [], dropped => [] };
+    my $res = { carry => [], ids => [], changed => [], reused => [], renumbered => 0, retired => [], dropped => [], keep => [] };
     my $d = _scan($draft, \%o);
     my %ledger_sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
     my %cmp_sec = (%ledger_sec, map { $_ => 1 } grep { defined && length } $o{approvals});
-    my (%present, %entry, %dnorm, %dfirst);
+    my (%present, %entry, %holds, %dnorm, %dfirst);
     for my $r (@$d) {
         # Only the ledger sections hold or define items; a line elsewhere that starts with an id
         # (`- D-3 implemented — commit abc1234` in Work done) cites it.
@@ -360,6 +386,7 @@ sub check {
         $present{$_} = 1 for @{ $r->{li}{ids} }, @{ $r->{li}{retired} || [] };
         next unless ($r->{li}{kind} // '') eq 'entry';
         $entry{$_} = 1 for @{ $r->{li}{ids} };
+        push @{ $holds{$_} }, $r for @{ $r->{li}{ids} };
         $dnorm{ _norm($r->{text}, \%o) } = 1;
         next unless $r->{li}{defines};
         my $id = $r->{li}{first};
@@ -372,7 +399,7 @@ sub check {
     }
     return $res unless defined $base && $base =~ /\S/;
     my $bs = _scan($base, \%o);
-    my (%bfirst, %btaken, %carried);
+    my (%bfirst, %btaken, %carried, %kept);
     # ids the base itself had superseded or folded already
     my %bold = map { $_ => 1 } map { @{ $_->{li}{retired} || [] } } grep { $cmp_sec{ $_->{sec} } } @$bs;
     for my $r (@$bs) {
@@ -394,6 +421,25 @@ sub check {
         my @miss = grep { !$held->{$_} } @{ $r->{li}{ids} };
         push @{ $res->{retired} }, $r->{li}{first}
             if $k eq 'entry' && $r->{li}{defines} && $present{ $r->{li}{first} } && !$entry{ $r->{li}{first} } && !$bold{ $r->{li}{first} };
+        # The user's quoted words of a U- entry stay: a line of the draft with its id that does not quote
+        # them (`- U-12: done`) gets them added; when only a merged line names the id, the entry itself
+        # is carried.
+        if ($o{keep_user} && $k eq 'entry' && $r->{li}{defines} && $r->{li}{first} =~ /\AU-/ && !@miss) {
+            my $id = $r->{li}{first};
+            my @h = @{ $holds{$id} || [] };
+            my @lost = grep { my $q = $_->[0]; !grep { _quotes($_->{text}, $q, \%o) } @h } @{ _user_words($r->{text}, \%o) };
+            next unless @lost;
+            my ($own) = grep { $_->{li}{defines} && $_->{li}{first} eq $id && !_approval($_->{text}) } @h;
+            if ($own) {
+                push @{ $res->{keep} }, map { [ $own->{text}, $id, $_->[1] ] } @lost;
+                $kept{$id} = 1;
+                next;
+            }
+            # an ask comes back without its old status: the merged line has the new one
+            push @{ $res->{carry} }, [ _ask($r->{text}) ? $r->{text} =~ s/\s+[\x{2014}\x{2013}-]+\s+status\b.*\z//sr : $r->{text}, $o{user}, [$id] ];
+            $carried{$id} = 1;
+            next;
+        }
         next unless @miss;
         if ($k eq 'entry' && $dnorm{ _norm($r->{text}, \%o) }) { $res->{renumbered}++; next }
         # an entry goes to the section of its kind, a Superseded, fold or pointer line to the one it was in
@@ -413,7 +459,7 @@ sub check {
         next if _approval($br->{text}) || _approval($dr->{text});
         my ($qb, $qd) = (_quote($bt), _quote($dt));
         next if _ask($br->{text}) && _ask($dr->{text}) && defined $qb && defined $qd && $qb eq $qd;
-        push @{ $res->{changed} }, [ $id, $dr->{n} ];
+        push @{ $res->{changed} }, [ $id, $dr->{n} ] unless $kept{$id};
     }
     @{ $res->{reused} } = sort { $a->[1] <=> $b->[1] } @{ $res->{reused} };
     return $res;
@@ -478,8 +524,16 @@ sub _ord {
 
 sub carry {
     my ($draft, $res, %o) = @_;
-    return $draft unless $res && @{ $res->{carry} || [] };
+    return $draft unless $res && (@{ $res->{carry} || [] } || @{ $res->{keep} || [] });
     my @lines = split /\n/, $draft, -1;
+    # words first: they are added to lines of the draft, found by their text
+    my %add;
+    push @{ $add{ $_->[0] } }, $_->[2] for @{ $res->{keep} || [] };
+    for my $l (@lines) {
+        my $w = delete $add{$l} or next;
+        $l =~ s/\s+\z//;
+        $l .= " \x{2014} words kept: $_" for @$w;
+    }
     my $final_nl = @lines && $lines[-1] eq '' ? 1 : 0;
     pop @lines if $final_nl;
     for my $sec (grep { defined && length } $o{user}, $o{decisions}) {

@@ -524,6 +524,10 @@
       "why": "these lines of yours stand only in a compaction's saved copy, newer than the previous handoff",
       "fix": "none needed: publish adds them; for an id with other words, give your item the next free id and add the other line"
     },
+    "ledger-words": {
+      "why": "your line for this id left out the user's quoted words, and those stay in the chain",
+      "fix": "none needed: publish adds them to your line after words kept:"
+    },
     "ledger-retired": {
       "why": "these ids leave the ledger through the draft's Superseded line",
       "fix": "none needed when the whole item is replaced; else put the part that still holds into its new line"
@@ -602,6 +606,7 @@
       "ledger-changed",
       "ledger-carried",
       "ledger-copied",
+      "ledger-words",
       "ledger-retired",
       "approval-dropped"
     ],

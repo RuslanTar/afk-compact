@@ -287,6 +287,7 @@ sub lint {
     push @adv, [ 'ledger-carried', _ids_or_counts($ledger->{ids}) ] if @{ $ledger->{ids} };
     # 0.1.28: the draft holds only changes, so what left the ledger is named: the superseded ids, and
     # each usable approval of the base the draft leaves out (never put back by code)
+    push @adv, [ 'ledger-words', _ids_or_counts([ map { $_->[1] } @{ $ledger->{keep} } ]) ] if @{ $ledger->{keep} };
     push @adv, [ 'ledger-retired', join(', ', @{ $ledger->{retired} }) ] if @{ $ledger->{retired} };
     push @adv, [ 'approval-dropped', $_ ] for @{ $ledger->{dropped} };
     # 0.1.28: what the user said between the base and now can stand only in a compaction's saved copy
@@ -303,8 +304,8 @@ sub lint {
     # secret checks too (a file published before repo mode was on may hold a private path); a hit
     # names the line `carried <id>` by the first id it carries, as ledger-carried names it (a foreign
     # pointer line's `<sid8>:D-1`): writing the line, fixed, into the draft keeps it from carrying.
-    my @carried = map { $_->[0] } @{ $ledger->{carry} || [] };
-    my %cid = map { ($_->[0] => ($_->[2] || [])->[0]) } @{ $ledger->{carry} || [] };
+    my @carried = ((map { $_->[0] } @{ $ledger->{carry} || [] }), (map { $_->[2] } @{ $ledger->{keep} || [] }));
+    my %cid = ((map { ($_->[0] => ($_->[2] || [])->[0]) } @{ $ledger->{carry} || [] }), (map { ($_->[2] => $_->[1]) } @{ $ledger->{keep} || [] }));
     my $cname = sub { 'carried ' . ($cid{ $_[0] } // 'line') };
 
     # ---- private-path (repo mode only): a machine-private path left in the

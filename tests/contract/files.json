@@ -3403,7 +3403,7 @@
         {"who": "smoke reads it before its rewrite", "src": "plugin/helper/cmd/smoke.pl:301", "anchor": "my $vr = util::read_file($vf);"},
         {
           "who": "publish",
-          "src": "plugin/helper/lib/skills/publish.pm:685",
+          "src": "plugin/helper/lib/skills/publish.pm:686",
           "anchor": "skills::util::read_file(\"$ctx->{watch}/version.json\", 65536)"
         },
         {
@@ -3658,7 +3658,7 @@
         },
         {
           "who": "publish, when the pin's lock was not had, reads the record to say who holds it (lock::blocker)",
-          "src": "plugin/helper/lib/skills/publish.pm:462",
+          "src": "plugin/helper/lib/skills/publish.pm:463",
           "anchor": "my $b = lock::blocker(\"$pin.lock\");"
         },
         {
@@ -3754,17 +3754,17 @@
             "anchor": "@n{qw(bucket bucket_path bucket_source resumed_from)} = ($rel, $bucket, 'pin', $p);"
           },
           {
-            "src": "plugin/helper/lib/skills/publish.pm:457",
+            "src": "plugin/helper/lib/skills/publish.pm:458",
             "anchor": "$n{last_handoff} = { path => $path, date => $fm{date}, head => $g->{head_full}, work_hash => $wh };"
           },
           {"src": "plugin/helper/lib/skills/session_cmds.pm:99", "anchor": "$n{worktree} = $w->{worktree} if $w->{worktree};"},
           {"src": "plugin/helper/lib/skills/session_cmds.pm:100", "anchor": "$n{lane} = $lane if defined $lane;"},
-          {"src": "plugin/helper/lib/skills/publish.pm:455", "anchor": "$n{worktree} = $g->{worktree} // $s->{worktree};"},
-          {"src": "plugin/helper/lib/skills/publish.pm:456", "anchor": "$n{lane} = $fm{queue_lane} if defined $fm{queue_lane}"}
+          {"src": "plugin/helper/lib/skills/publish.pm:456", "anchor": "$n{worktree} = $g->{worktree} // $s->{worktree};"},
+          {"src": "plugin/helper/lib/skills/publish.pm:457", "anchor": "$n{lane} = $fm{queue_lane} if defined $fm{queue_lane}"}
         ],
         "open": {"src": "plugin/helper/lib/skills/ctx.pm:304", "anchor": "my $cur = pin_read($ctx, $sid) || {};"},
-        "note": "pin_update writes session_id and updated (local ISO time); pin writes bucket, bucket_path, bucket_source `pin`, resumed_from, worktree (a string, only in a git work tree) and lane when known; publish writes bucket, bucket_path, bucket_source, worktree (null outside a git work tree: gitfacts::where gives worktree undef and the stage's worktree is null too, publish.pm:383), lane (a lane: tag) and last_handoff {path, date, head, work_hash} (head and work_hash null outside git); a read-modify-write keeps every other key. The golden records hold no publish outside git (every pin's worktree there is a string)",
-        "cites": [{"at": "plugin/helper/lib/skills/publish.pm:383", "has": ["repository => $s->{repo}, bucket => $s->{bucket_rel}, worktree"]}]
+        "note": "pin_update writes session_id and updated (local ISO time); pin writes bucket, bucket_path, bucket_source `pin`, resumed_from, worktree (a string, only in a git work tree) and lane when known; publish writes bucket, bucket_path, bucket_source, worktree (null outside a git work tree: gitfacts::where gives worktree undef and the stage's worktree is null too, publish.pm:384), lane (a lane: tag) and last_handoff {path, date, head, work_hash} (head and work_hash null outside git); a read-modify-write keeps every other key. The golden records hold no publish outside git (every pin's worktree there is a string)",
+        "cites": [{"at": "plugin/helper/lib/skills/publish.pm:384", "has": ["repository => $s->{repo}, bucket => $s->{bucket_rel}, worktree"]}]
       },
       "process": "helper",
       "src": "plugin/helper/lib/skills/ctx.pm:280",
@@ -4212,12 +4212,12 @@
       "unlocked_readers": [
         {
           "who": "publish counts the lines right after its append, with no lock",
-          "src": "plugin/helper/lib/skills/publish.pm:633",
+          "src": "plugin/helper/lib/skills/publish.pm:634",
           "anchor": "my $t = skills::util::read_file($f) // '';"
         }
       ],
       "process": "helper",
-      "src": "plugin/helper/lib/skills/publish.pm:632",
+      "src": "plugin/helper/lib/skills/publish.pm:633",
       "anchor": "eval { skills::util::append_line($f, skills::util::iso_local() . \"\\n\") } or return undef;"
     },
     {
@@ -4226,14 +4226,14 @@
       "path": "published",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/skills/publish.pm:433", "anchor": "skills::util::write_excl(\"$dir/published\", \"$path\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/skills/publish.pm:434", "anchor": "skills::util::write_excl(\"$dir/published\", \"$path\\n\", 0600);"},
       "write": "excl",
       "form": "one line: the published handoff path",
       "writers": ["publish"],
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/publish.pm:433",
+      "src": "plugin/helper/lib/skills/publish.pm:434",
       "anchor": "skills::util::write_excl(\"$dir/published\""
     },
     {
@@ -4242,14 +4242,14 @@
       "path": "<part>/<part>/<stamp>_<sid8>_<name>.md",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/skills/publish.pm:583", "anchor": "if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, 0600)) {"},
+      "mode_src": {"src": "plugin/helper/lib/skills/publish.pm:584", "anchor": "if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, 0600)) {"},
       "write": "link",
       "form": "a handoff (frontmatter, marker, body, sentinel): written under a temp name, read back, then linked into place (an exclusive create)",
       "writers": ["migrate", "project", "publish"],
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/publish.pm:576",
+      "src": "plugin/helper/lib/skills/publish.pm:577",
       "anchor": "return 1 if !$nolink && link($tmp, $path);",
       "note": "project copy also brings a handoff in here, with an exclusive create (project_cmd.pm)"
     },
@@ -4260,7 +4260,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/lib/skills/publish.pm:414",
+        "src": "plugin/helper/lib/skills/publish.pm:415",
         "anchor": "skills::util::write_excl($tmp, $content, 0600) or die \"publish tmp exists: $tmp\\n\";"
       },
       "write": "excl",
@@ -4269,9 +4269,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/publish.pm:412",
+      "src": "plugin/helper/lib/skills/publish.pm:413",
       "anchor": "my $tmp = \"$bucket/.$s->{stem}.md.publish-$$-\"",
-      "write_src": {"src": "plugin/helper/lib/skills/publish.pm:414", "anchor": "skills::util::write_excl($tmp, $content, 0600)"}
+      "write_src": {"src": "plugin/helper/lib/skills/publish.pm:415", "anchor": "skills::util::write_excl($tmp, $content, 0600)"}
     },
     {
       "id": "root.evidence.dir",
@@ -4286,7 +4286,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/publish.pm:355",
+      "src": "plugin/helper/lib/skills/publish.pm:356",
       "anchor": "skills::util::mkdir_p($edir);"
     },
     {
@@ -4302,7 +4302,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/publish.pm:355",
+      "src": "plugin/helper/lib/skills/publish.pm:356",
       "anchor": "skills::util::mkdir_p($edir);",
       "removers": ["prune"],
       "removers_src": {
@@ -4316,7 +4316,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/lib/skills/publish.pm:370",
+        "src": "plugin/helper/lib/skills/publish.pm:371",
         "anchor": "skills::util::write_excl(\"$edir/MANIFEST.tsv\", $m, 0600) or die \"exists: $edir/MANIFEST.tsv\\n\";"
       },
       "write": "excl",
@@ -4325,7 +4325,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/publish.pm:370",
+      "src": "plugin/helper/lib/skills/publish.pm:371",
       "anchor": "skills::util::write_excl(\"$edir/MANIFEST.tsv\"",
       "writes_by": [
         {
@@ -4390,7 +4390,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/publish.pm:360",
+      "src": "plugin/helper/lib/skills/publish.pm:361",
       "anchor": "skills::util::mkdir_p(File::Basename::dirname($dest));",
       "removers": ["prune"],
       "removers_src": {
@@ -7338,13 +7338,13 @@
       "why": "prune --apply rmdirs the folders its deletions left empty, deepest first, then the unit and an empty day folder",
       "reach": [{"under": "root.evidence.handoff", "kind": "dir", "self": true}, {"under": "disp.day", "kind": "dir", "self": true}]
     },
-    "plugin/helper/lib/skills/publish.pm:422": {
+    "plugin/helper/lib/skills/publish.pm:423": {
       "anchor": "if (!$ok) { unlink $tmp; _refuse($ctx, $row, \"handoff-exists $have\") }",
       "why": "publish removes its own temp file when the handoff-turn claim is refused",
       "own": ["root.publish_tmp"]
     },
-    "plugin/helper/lib/skills/publish.pm:427": {"anchor": "unlink $tmp if -e $tmp;", "why": "publish removes its own temp file once placed or failed", "own": ["root.publish_tmp"]},
-    "plugin/helper/lib/skills/publish.pm:610": {
+    "plugin/helper/lib/skills/publish.pm:428": {"anchor": "unlink $tmp if -e $tmp;", "why": "publish removes its own temp file once placed or failed", "own": ["root.publish_tmp"]},
+    "plugin/helper/lib/skills/publish.pm:611": {
       "anchor": "unlink $path if @now && -f _ && $now[0] == $mine[0] && $now[1] == $mine[1];",
       "why": "a failed place removes the handoff file it created itself (same device and inode)",
       "own": ["root.handoff"]
@@ -8094,7 +8094,7 @@
           },
           {
             "who": "publish, when the pin's lock was not had, reads the record to say who holds it (lock::blocker)",
-            "src": "plugin/helper/lib/skills/publish.pm:462",
+            "src": "plugin/helper/lib/skills/publish.pm:463",
             "anchor": "my $b = lock::blocker(\"$pin.lock\");"
           },
           {
@@ -8184,7 +8184,7 @@
         "readers": [
           {
             "who": "publish counts the lines right after its append, with no lock",
-            "src": "plugin/helper/lib/skills/publish.pm:633",
+            "src": "plugin/helper/lib/skills/publish.pm:634",
             "anchor": "my $t = skills::util::read_file($f) // '';"
           }
         ]

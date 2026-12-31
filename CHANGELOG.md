@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - Claude now writes much less for each handoff in a long session: only the constraints, requests and decisions that are new or changed. The plugin puts the unchanged ones back word for word, so the saved handoff is as complete, and as long, as before.
 - When a newer rule of yours replaces an older one, the handoff now keeps your older words beside the note that it was replaced. Before, they could disappear when only a part of the rule had changed.
+- A short note such as "U-12: done" no longer replaces what you said: the plugin adds your own words to that line.
 - After a handoff is saved, the plugin names the decisions and rules that were replaced and any approval that was left out, so nothing leaves the list without a word.
 
 ### Fixed

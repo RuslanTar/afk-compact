@@ -536,15 +536,15 @@ plugin/helper/lib/skills/publish.pm:104	S1	run	code	-f	yes	expr	-		$extra{$f} = 
 plugin/helper/lib/skills/publish.pm:107	S1	run	code	-f	yes	expr	-		if ($s->{previous_handoff} && -f $s->{previous_handoff}) {
 plugin/helper/lib/skills/publish.pm:111	S1	run	code	-f	yes	expr	-		if (($s->{previous_kind} // '') eq 'foreign' && $s->{own_previous_handoff} && -f $s->{own_previous_handoff}) {
 plugin/helper/lib/skills/publish.pm:144	S1	run	code	-f	yes	expr	-		if (defined $ledger_base && ref $s->{ledger_copy} eq 'HASH' && defined $s->{ledger_copy}{path} && -f $s->{ledger_copy}{path}
-plugin/helper/lib/skills/publish.pm:323	S1	run	code	-d	yes	expr	-		skills::util::mkdir_p($bucket) unless -d $bucket;
-plugin/helper/lib/skills/publish.pm:364	S1	run	code	stat	yes	-	-		mtime => skills::util::iso_local((stat $dest)[9]), copied_at => skills::util::iso_local($now),
-plugin/helper/lib/skills/publish.pm:427	S1	run	code	-e	yes	expr	-		unlink $tmp if -e $tmp;
-plugin/helper/lib/skills/publish.pm:578	S1	_place	code	-e,-l	yes,no	expr,expr	W-FS-4		if ($eexist || -e $path || -l $path) {
-plugin/helper/lib/skills/publish.pm:588	S1	_place	code	stat	n/a (fstat)	fh	-		my @mine = (stat $fh)[0, 1];
-plugin/helper/lib/skills/publish.pm:609	S1	_place	code	lstat	no	-	W-FS-4		my @now = lstat $path;
-plugin/helper/lib/skills/publish.pm:610	S1	_place	code	-f	no	_ (from lstat)	-		unlink $path if @now && -f _ && $now[0] == $mine[0] && $now[1] == $mine[1];
-plugin/helper/lib/skills/publish.pm:621	S1	_claimed_free	code	-e,-l	yes,no	expr,expr	W-FS-4		return 0 if -e $p || -l $p;
-plugin/helper/lib/skills/publish.pm:650	S1	_ledger_base_bad	code	-f	yes	expr	-		return "$b->{path} is gone since begin" unless -f $b->{path};
+plugin/helper/lib/skills/publish.pm:324	S1	run	code	-d	yes	expr	-		skills::util::mkdir_p($bucket) unless -d $bucket;
+plugin/helper/lib/skills/publish.pm:365	S1	run	code	stat	yes	-	-		mtime => skills::util::iso_local((stat $dest)[9]), copied_at => skills::util::iso_local($now),
+plugin/helper/lib/skills/publish.pm:428	S1	run	code	-e	yes	expr	-		unlink $tmp if -e $tmp;
+plugin/helper/lib/skills/publish.pm:579	S1	_place	code	-e,-l	yes,no	expr,expr	W-FS-4		if ($eexist || -e $path || -l $path) {
+plugin/helper/lib/skills/publish.pm:589	S1	_place	code	stat	n/a (fstat)	fh	-		my @mine = (stat $fh)[0, 1];
+plugin/helper/lib/skills/publish.pm:610	S1	_place	code	lstat	no	-	W-FS-4		my @now = lstat $path;
+plugin/helper/lib/skills/publish.pm:611	S1	_place	code	-f	no	_ (from lstat)	-		unlink $path if @now && -f _ && $now[0] == $mine[0] && $now[1] == $mine[1];
+plugin/helper/lib/skills/publish.pm:622	S1	_claimed_free	code	-e,-l	yes,no	expr,expr	W-FS-4		return 0 if -e $p || -l $p;
+plugin/helper/lib/skills/publish.pm:651	S1	_ledger_base_bad	code	-f	yes	expr	-		return "$b->{path} is gone since begin" unless -f $b->{path};
 plugin/helper/lib/skills/restore.pm:18	S1	_handoff_arg	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($argv->[0]);
 plugin/helper/lib/skills/restore.pm:19	S1	_handoff_arg	code	-f	yes	expr	-		die skills::cli::refuse('not-found') unless defined $p && -f $p;
 plugin/helper/lib/skills/restore.pm:40	S1	verify	code	-s	yes	expr	-		my $sz = -s $r->{origin};

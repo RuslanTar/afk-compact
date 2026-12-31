@@ -445,25 +445,25 @@ plugin/helper/lib/jsonc.pm:138	S4	_string	code	compare	-	-	$cp >= 0xDC00, $cp <=
 plugin/helper/lib/jsonc.pm:178	S1	_is_number	code	measure	length	-	-	-	-		return 0 unless length((my $dummy = '') & $v);
 plugin/helper/lib/keyset.pm:16	S3	baseline	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(ctx::asset_path('canary-baseline.json'));
 plugin/helper/lib/keyset.pm:22	S1	sha8	code	measure	substr	-	-	-	-		sub sha8 { return substr(sha::hex256(join(',', sort @{ $_[0] })), 0, 8) }
-plugin/helper/lib/ledger.pm:82	S1	_range_list	code	named	-	max =>	-	-	-		sub _range_list { return idrange::ids($_[0], kinds => 'UDX', max => 64) }
-plugin/helper/lib/ledger.pm:138	S1	tag_of	code	measure	substr	-	-	-	-		my ($s, $k, $d) = substr($n, $-[0], $+[0] - $-[0]) =~ /\A\[from ([0-9a-f]{8})\b(?:\s*\x{b7}\s*([UDX])-0*([0-9]+)\b)?/;
-plugin/helper/lib/ledger.pm:151	S1	_line_ids	code	measure	substr	-	-	-	-		($sid) = substr($l, $-[0], $+[0] - $-[0]) =~ /\A\[from ([0-9a-f]{8})\b/;
-plugin/helper/lib/ledger.pm:210	S1	_superseded	code	measure	substr	-	-	-	-		while ($head =~ /$RANGE/g) { push @old, _range_list(substr($head, $-[0], $+[0] - $-[0])) }
-plugin/helper/lib/ledger.pm:213	S1	_superseded	code	measure	substr	-	-	-	-		(my $p = substr($l, 0, $mark)) =~ s/$RANGE//g;
-plugin/helper/lib/ledger.pm:215	S1	_superseded	code	measure	substr	-	-	-	-		(my $t = substr($l, $end)) =~ s/$RANGE//g;
-plugin/helper/lib/ledger.pm:247	S1	_words	code	measure	length	-	-	-	-		next unless length $y;
-plugin/helper/lib/ledger.pm:248	S1	_words	code	measure	length	-	-	-	-		next unless length($y) >= 3 || $y =~ /[0-9]/;
-plugin/helper/lib/ledger.pm:321	S1	heading_sec	code	measure	length	-	-	-	-		my ($lv, $t) = (length $1, lc $2);
-plugin/helper/lib/ledger.pm:326	S1	heading_sec	code	measure	length,index	-	-	-	-		my ($sec) = grep { my $s = lc($_) =~ s/\A#+\s*//r =~ s/\s+/ /gr; length $s && index($t, $s) == 0 } @{ $secs || [] };
-plugin/helper/lib/ledger.pm:353	S1	check	code	measure	length	-	-	-	-		my %ledger_sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
-plugin/helper/lib/ledger.pm:354	S1	check	code	measure	length	-	-	-	-		my %cmp_sec = (%ledger_sec, map { $_ => 1 } grep { defined && length } $o{approvals});
-plugin/helper/lib/ledger.pm:433	S1	from_copy	code	measure	length	-	-	-	-		my %sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions approvals)};
-plugin/helper/lib/ledger.pm:462	S1	counts	code	measure	length	-	-	-	-		my %sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
-plugin/helper/lib/ledger.pm:467	S1	counts	code	measure	substr	-	-	-	-		$n{ substr($r->{li}{first}, 0, 1) }++ if $r->{li}{kind} eq 'entry' && $r->{li}{defines};
-plugin/helper/lib/ledger.pm:476	S1	_ord	code	measure	length	-	-	-	-		return (length $p ? 1e7 : 0) + $KIND_ORD{$k} * 1e6 + $n;
-plugin/helper/lib/ledger.pm:485	S1	carry	code	measure	length	-	-	-	-		for my $sec (grep { defined && length } $o{user}, $o{decisions}) {
-plugin/helper/lib/ledger.pm:498	S1	_heading_at	code	measure	length	-	-	-	-		for my $i (0 .. $#$secs) { return $i if length $hs && $secs->[$i] eq $hs }
-plugin/helper/lib/ledger.pm:567	S1	_entry_kind	code	measure	substr	-	-	-	-		return substr($li->{first}, 0, 1);
+plugin/helper/lib/ledger.pm:84	S1	_range_list	code	named	-	max =>	-	-	-		sub _range_list { return idrange::ids($_[0], kinds => 'UDX', max => 64) }
+plugin/helper/lib/ledger.pm:140	S1	tag_of	code	measure	substr	-	-	-	-		my ($s, $k, $d) = substr($n, $-[0], $+[0] - $-[0]) =~ /\A\[from ([0-9a-f]{8})\b(?:\s*\x{b7}\s*([UDX])-0*([0-9]+)\b)?/;
+plugin/helper/lib/ledger.pm:153	S1	_line_ids	code	measure	substr	-	-	-	-		($sid) = substr($l, $-[0], $+[0] - $-[0]) =~ /\A\[from ([0-9a-f]{8})\b/;
+plugin/helper/lib/ledger.pm:212	S1	_superseded	code	measure	substr	-	-	-	-		while ($head =~ /$RANGE/g) { push @old, _range_list(substr($head, $-[0], $+[0] - $-[0])) }
+plugin/helper/lib/ledger.pm:215	S1	_superseded	code	measure	substr	-	-	-	-		(my $p = substr($l, 0, $mark)) =~ s/$RANGE//g;
+plugin/helper/lib/ledger.pm:217	S1	_superseded	code	measure	substr	-	-	-	-		(my $t = substr($l, $end)) =~ s/$RANGE//g;
+plugin/helper/lib/ledger.pm:249	S1	_words	code	measure	length	-	-	-	-		next unless length $y;
+plugin/helper/lib/ledger.pm:250	S1	_words	code	measure	length	-	-	-	-		next unless length($y) >= 3 || $y =~ /[0-9]/;
+plugin/helper/lib/ledger.pm:347	S1	heading_sec	code	measure	length	-	-	-	-		my ($lv, $t) = (length $1, lc $2);
+plugin/helper/lib/ledger.pm:352	S1	heading_sec	code	measure	length,index	-	-	-	-		my ($sec) = grep { my $s = lc($_) =~ s/\A#+\s*//r =~ s/\s+/ /gr; length $s && index($t, $s) == 0 } @{ $secs || [] };
+plugin/helper/lib/ledger.pm:379	S1	check	code	measure	length	-	-	-	-		my %ledger_sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
+plugin/helper/lib/ledger.pm:380	S1	check	code	measure	length	-	-	-	-		my %cmp_sec = (%ledger_sec, map { $_ => 1 } grep { defined && length } $o{approvals});
+plugin/helper/lib/ledger.pm:479	S1	from_copy	code	measure	length	-	-	-	-		my %sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions approvals)};
+plugin/helper/lib/ledger.pm:508	S1	counts	code	measure	length	-	-	-	-		my %sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
+plugin/helper/lib/ledger.pm:513	S1	counts	code	measure	substr	-	-	-	-		$n{ substr($r->{li}{first}, 0, 1) }++ if $r->{li}{kind} eq 'entry' && $r->{li}{defines};
+plugin/helper/lib/ledger.pm:522	S1	_ord	code	measure	length	-	-	-	-		return (length $p ? 1e7 : 0) + $KIND_ORD{$k} * 1e6 + $n;
+plugin/helper/lib/ledger.pm:539	S1	carry	code	measure	length	-	-	-	-		for my $sec (grep { defined && length } $o{user}, $o{decisions}) {
+plugin/helper/lib/ledger.pm:552	S1	_heading_at	code	measure	length	-	-	-	-		for my $i (0 .. $#$secs) { return $i if length $hs && $secs->[$i] eq $hs }
+plugin/helper/lib/ledger.pm:621	S1	_entry_kind	code	measure	substr	-	-	-	-		return substr($li->{first}, 0, 1);
 plugin/helper/lib/lock.pm:45	S1	_raw	code	measure	sysseek	-	-	-	-		return undef unless defined sysseek($fh, 0, SEEK_SET);
 plugin/helper/lib/lock.pm:48	S1	_raw	code	measure	sysread,length	-	-	65536	bytes		my $n = sysread($fh, $raw, 65536, length $raw);
 plugin/helper/lib/lock.pm:78	S1	_cut_native	code	measure	index	-	-	-	-		$ours = 0 unless $whole ? $key eq $want : $want ne '' && index($want, $key) == 0;
@@ -1235,32 +1235,32 @@ plugin/helper/lib/skills/lint.pm:144	S1	lint	code	measure	index	-	-	-	-		|| ($b 
 plugin/helper/lib/skills/lint.pm:221	S1	lint	code	measure	substr	-	-	-	-		my $tag = substr($l, $-[0], $+[0] - $-[0]);
 plugin/helper/lib/skills/lint.pm:237	S1	lint	code	measure	substr	-	-	-	-		my $at = substr($l, pos($l));
 plugin/helper/lib/skills/lint.pm:265	S1	lint	code	measure	index	-	-	-	-		if index($l, $note) < 0 || $l =~ /\bnot yet used\b|\bused\b/;
-plugin/helper/lib/skills/lint.pm:356	S1	lint	code	measure	substr	-	-	-	-		$shaped = substr($l, $lead_end) =~ /\A\s*(?:[:|\x{b7}]|\z)/ ? 1 : 0;
-plugin/helper/lib/skills/lint.pm:429	S1	lint	code	measure	blen	-	-	-	-		my $size = skills::util::blen(skills::core::ledger_carry($body, $ledger));
-plugin/helper/lib/skills/lint.pm:430	S4	lint	code	compare	-	-	$size > 20480	20480	-		push @adv, [ 'size', "$size B" ] if $size > 20480;
-plugin/helper/lib/skills/lint.pm:438	S5	lint	code	measure	_chars	-	-	-	-		$chars += _chars($_->[1]) + 1 for grep { !($skip && _helper_pasted($_->[1])) } @{ $s->{body} };
-plugin/helper/lib/skills/lint.pm:447	S1	lint	code	measure	index	-	-	-	-		push @adv, [ 'store-path', 'line ' . ($i + 1) ] if index($lines[$i], $sp) >= 0;
-plugin/helper/lib/skills/lint.pm:467	S1	lint	code	named	-	max_lines	-	-	-		if ($cb && defined $cb->{max_lines}) {
-plugin/helper/lib/skills/lint.pm:471	S1	lint	code	named	-	max_lines	-	-	-		if ($fence) { push @adv, [ 'code-block', "line $fl" ] if $fc > $cb->{max_lines}; $fence = 0 }
-plugin/helper/lib/skills/lint.pm:498	S1	lint	code	named	-	WARN_LINES_MAX	-	-	-		my @at = @warn_at > $WARN_LINES_MAX ? (@warn_at[0 .. $WARN_LINES_MAX - 1], '+' . (@warn_at - $WARN_LINES_MAX)) : @warn_at;
-plugin/helper/lib/skills/lint.pm:525	S1	-	code	named	-	FIX_RANGE_MAX	-	-	-		our $FIX_RANGE_MAX = 50;
-plugin/helper/lib/skills/lint.pm:581	S1	fix	code	measure	index	-	-	-	-		my ($h) = grep { $lines[$_] =~ /\A##\s/ && $lines[$_] !~ /\A###/ && index($lines[$_], $lit) == 0 } 0 .. $#lines;
-plugin/helper/lib/skills/lint.pm:651	S1	_list_ranges	code	measure	substr	-	-	-	-		$bad = 1 if !defined $x || substr($orig, 0, $x0) =~ m{[/=-]\z} || substr($orig, $x1) =~ m{\A(?:[/-]|\.\w)};
-plugin/helper/lib/skills/lint.pm:666	S1	_range_list	code	named	-	FIX_RANGE_MAX	-	-	-		return undef unless $ids && @$ids <= $FIX_RANGE_MAX;
-plugin/helper/lib/skills/lint.pm:668	S1	_range_list	code	measure	length	-	-	-	-		my $w = $x =~ /\A0/ ? length $x : 1;
-plugin/helper/lib/skills/lint.pm:713	S1	_ids_or_counts	code	measure	substr,rindex	-	-	-	-		$n{ substr($_, rindex($_, ':') + 1, 1) }++ for @$ids;
-plugin/helper/lib/skills/lint.pm:759	S1	_step1_same	code	measure	substr	-	-	-	-		substr($t, $at) = '';
-plugin/helper/lib/skills/lint.pm:769	S1	_step1_same	code	measure	substr	-	-	-	-		next unless $flat->(substr($raw, 0, $x)) eq $head;
-plugin/helper/lib/skills/lint.pm:770	S1	_step1_same	code	measure	substr	-	-	-	-		return $cmd->(substr($raw, $y)) ? 0 : 1;
-plugin/helper/lib/skills/lint.pm:815	S1	_placeholder	code	measure	substr	-	-	-	-		my $before = $x > 0 ? substr($l, $x - 1, 1) : '';
-plugin/helper/lib/skills/lint.pm:816	S1	_placeholder	code	measure	length,substr	-	-	-	-		my $after = $y < length($l) ? substr($l, $y, 1) : '';
-plugin/helper/lib/skills/lint.pm:817	S1	_placeholder	code	measure	substr	-	-	-	-		return 1 if ($before ne '=' && $before ne '-') || $after eq q{/} || $pointer->(substr($l, $x, $y - $x));
-plugin/helper/lib/skills/lint.pm:823	S1	_placeholder	code	measure	substr	-	-	-	-		my $tail = substr($l, $at);
-plugin/helper/lib/skills/lint.pm:825	S1	_placeholder	code	measure	substr	-	-	-	-		return substr($l, 0, $at) =~ $ph ? 1 : 0;
-plugin/helper/lib/skills/lint.pm:859	S4	_range_ids	code	compare	-	-	$x > 1000	1000	-		return undef if (defined $k2 && $k2 ne $k) || $y < $x || $y - $x > 1000;
-plugin/helper/lib/skills/lint.pm:874	S1	_test_exempt	code	measure	index	-	-	-	-		return ($f[1] eq $f[0] || index($f[1], "$f[0]/") == 0) ? 1 : 0;
-plugin/helper/lib/skills/lint.pm:881	S1	_covered	code	measure	index	-	-	-	-		return 1 if index($c, "$p/") == 0 || index($p, "$c/") == 0;
-plugin/helper/lib/skills/lint.pm:887	S1	_chars	code	measure	length	-	-	-	chars		sub _chars { my ($s) = @_; return length skills::util::text($s) }
+plugin/helper/lib/skills/lint.pm:357	S1	lint	code	measure	substr	-	-	-	-		$shaped = substr($l, $lead_end) =~ /\A\s*(?:[:|\x{b7}]|\z)/ ? 1 : 0;
+plugin/helper/lib/skills/lint.pm:430	S1	lint	code	measure	blen	-	-	-	-		my $size = skills::util::blen(skills::core::ledger_carry($body, $ledger));
+plugin/helper/lib/skills/lint.pm:431	S4	lint	code	compare	-	-	$size > 20480	20480	-		push @adv, [ 'size', "$size B" ] if $size > 20480;
+plugin/helper/lib/skills/lint.pm:439	S5	lint	code	measure	_chars	-	-	-	-		$chars += _chars($_->[1]) + 1 for grep { !($skip && _helper_pasted($_->[1])) } @{ $s->{body} };
+plugin/helper/lib/skills/lint.pm:448	S1	lint	code	measure	index	-	-	-	-		push @adv, [ 'store-path', 'line ' . ($i + 1) ] if index($lines[$i], $sp) >= 0;
+plugin/helper/lib/skills/lint.pm:468	S1	lint	code	named	-	max_lines	-	-	-		if ($cb && defined $cb->{max_lines}) {
+plugin/helper/lib/skills/lint.pm:472	S1	lint	code	named	-	max_lines	-	-	-		if ($fence) { push @adv, [ 'code-block', "line $fl" ] if $fc > $cb->{max_lines}; $fence = 0 }
+plugin/helper/lib/skills/lint.pm:499	S1	lint	code	named	-	WARN_LINES_MAX	-	-	-		my @at = @warn_at > $WARN_LINES_MAX ? (@warn_at[0 .. $WARN_LINES_MAX - 1], '+' . (@warn_at - $WARN_LINES_MAX)) : @warn_at;
+plugin/helper/lib/skills/lint.pm:526	S1	-	code	named	-	FIX_RANGE_MAX	-	-	-		our $FIX_RANGE_MAX = 50;
+plugin/helper/lib/skills/lint.pm:582	S1	fix	code	measure	index	-	-	-	-		my ($h) = grep { $lines[$_] =~ /\A##\s/ && $lines[$_] !~ /\A###/ && index($lines[$_], $lit) == 0 } 0 .. $#lines;
+plugin/helper/lib/skills/lint.pm:652	S1	_list_ranges	code	measure	substr	-	-	-	-		$bad = 1 if !defined $x || substr($orig, 0, $x0) =~ m{[/=-]\z} || substr($orig, $x1) =~ m{\A(?:[/-]|\.\w)};
+plugin/helper/lib/skills/lint.pm:667	S1	_range_list	code	named	-	FIX_RANGE_MAX	-	-	-		return undef unless $ids && @$ids <= $FIX_RANGE_MAX;
+plugin/helper/lib/skills/lint.pm:669	S1	_range_list	code	measure	length	-	-	-	-		my $w = $x =~ /\A0/ ? length $x : 1;
+plugin/helper/lib/skills/lint.pm:714	S1	_ids_or_counts	code	measure	substr,rindex	-	-	-	-		$n{ substr($_, rindex($_, ':') + 1, 1) }++ for @$ids;
+plugin/helper/lib/skills/lint.pm:760	S1	_step1_same	code	measure	substr	-	-	-	-		substr($t, $at) = '';
+plugin/helper/lib/skills/lint.pm:770	S1	_step1_same	code	measure	substr	-	-	-	-		next unless $flat->(substr($raw, 0, $x)) eq $head;
+plugin/helper/lib/skills/lint.pm:771	S1	_step1_same	code	measure	substr	-	-	-	-		return $cmd->(substr($raw, $y)) ? 0 : 1;
+plugin/helper/lib/skills/lint.pm:816	S1	_placeholder	code	measure	substr	-	-	-	-		my $before = $x > 0 ? substr($l, $x - 1, 1) : '';
+plugin/helper/lib/skills/lint.pm:817	S1	_placeholder	code	measure	length,substr	-	-	-	-		my $after = $y < length($l) ? substr($l, $y, 1) : '';
+plugin/helper/lib/skills/lint.pm:818	S1	_placeholder	code	measure	substr	-	-	-	-		return 1 if ($before ne '=' && $before ne '-') || $after eq q{/} || $pointer->(substr($l, $x, $y - $x));
+plugin/helper/lib/skills/lint.pm:824	S1	_placeholder	code	measure	substr	-	-	-	-		my $tail = substr($l, $at);
+plugin/helper/lib/skills/lint.pm:826	S1	_placeholder	code	measure	substr	-	-	-	-		return substr($l, 0, $at) =~ $ph ? 1 : 0;
+plugin/helper/lib/skills/lint.pm:860	S4	_range_ids	code	compare	-	-	$x > 1000	1000	-		return undef if (defined $k2 && $k2 ne $k) || $y < $x || $y - $x > 1000;
+plugin/helper/lib/skills/lint.pm:875	S1	_test_exempt	code	measure	index	-	-	-	-		return ($f[1] eq $f[0] || index($f[1], "$f[0]/") == 0) ? 1 : 0;
+plugin/helper/lib/skills/lint.pm:882	S1	_covered	code	measure	index	-	-	-	-		return 1 if index($c, "$p/") == 0 || index($p, "$c/") == 0;
+plugin/helper/lib/skills/lint.pm:888	S1	_chars	code	measure	length	-	-	-	chars		sub _chars { my ($s) = @_; return length skills::util::text($s) }
 plugin/helper/lib/skills/locate.pm:73	S1	run	string	-	-	-	-	-	bytes		push @notes, "repository has $m->{exports} handoff exports under $m->{root_rel}; not read (repo mode $m->{reason})";
 plugin/helper/lib/skills/locate.pm:112	S1	run	code	measure	index	-	-	-	-		@matching = grep { index(lc(File::Basename::basename($_)), $tok) >= 0 } @all unless @matching;
 plugin/helper/lib/skills/locate.pm:267	S4	_age	code	compare	-	-	$s < 86400	86400	-		my $tier = $s < 86400 ? 'T1' : ($s <= 7 * 86400 ? 'T2' : 'T3');
@@ -1297,18 +1297,18 @@ plugin/helper/lib/skills/publish.pm:100	S3	run	code	reader	-	-	read_text:(none)	
 plugin/helper/lib/skills/publish.pm:104	S3	run	code	reader	-	-	read_text:(none)	-	-		$extra{$f} = skills::util::read_text("$dir/$f") if -f "$dir/$f";
 plugin/helper/lib/skills/publish.pm:232	S1	run	code	measure	blen	-	-	-	-		$row->{bytes} = skills::util::blen($body);
 plugin/helper/lib/skills/publish.pm:309	S1	run	code	measure	blen	-	-	-	-		$row->{bytes} = skills::util::blen($body);
-plugin/helper/lib/skills/publish.pm:354	S1	run	code	measure	index	-	-	-	-		if (@stage_files || grep { $_->{copy_path} && index($_->{copy_path}, "$edir/") == 0 } @manifest) {
-plugin/helper/lib/skills/publish.pm:363	S1	run	code	measure	blen	-	-	-	-		push @manifest, { copy_path => $dest, origin => $origin, bytes => skills::util::blen($content), sha256 => $sha,
-plugin/helper/lib/skills/publish.pm:415	S3	run	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($tmp);
-plugin/helper/lib/skills/publish.pm:594	S1	_place	code	measure	length	-	-	-	-		while ($off < length $bytes) {
-plugin/helper/lib/skills/publish.pm:595	S1	_place	code	measure	syswrite,length	-	-	-	-		my $n = syswrite($fh, $bytes, length($bytes) - $off, $off);
-plugin/helper/lib/skills/publish.pm:602	S3	_place	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($path);
-plugin/helper/lib/skills/publish.pm:633	S3	_attempt	code	reader	-	-	read_file:(none)	-	-		my $t = skills::util::read_file($f) // '';
-plugin/helper/lib/skills/publish.pm:641	S1	_template_rev	code	measure	substr	-	-	-	-		return defined $h ? substr($h, 0, 8) : undef;
-plugin/helper/lib/skills/publish.pm:667	S2	_band	code	size	-	-	6 * 1024	1024	-		return 'lt6k' if $n < 6 * 1024;
-plugin/helper/lib/skills/publish.pm:668	S2	_band	code	size	-	-	15 * 1024	1024	-		return '6-15k' if $n <= 15 * 1024;
-plugin/helper/lib/skills/publish.pm:669	S2	_band	code	size	-	-	20 * 1024	1024	-		return '15-20k' if $n <= 20 * 1024;
-plugin/helper/lib/skills/publish.pm:685	S3	_cc_version	code	reader	-	-	read_file:65536	65536	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
+plugin/helper/lib/skills/publish.pm:355	S1	run	code	measure	index	-	-	-	-		if (@stage_files || grep { $_->{copy_path} && index($_->{copy_path}, "$edir/") == 0 } @manifest) {
+plugin/helper/lib/skills/publish.pm:364	S1	run	code	measure	blen	-	-	-	-		push @manifest, { copy_path => $dest, origin => $origin, bytes => skills::util::blen($content), sha256 => $sha,
+plugin/helper/lib/skills/publish.pm:416	S3	run	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($tmp);
+plugin/helper/lib/skills/publish.pm:595	S1	_place	code	measure	length	-	-	-	-		while ($off < length $bytes) {
+plugin/helper/lib/skills/publish.pm:596	S1	_place	code	measure	syswrite,length	-	-	-	-		my $n = syswrite($fh, $bytes, length($bytes) - $off, $off);
+plugin/helper/lib/skills/publish.pm:603	S3	_place	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($path);
+plugin/helper/lib/skills/publish.pm:634	S3	_attempt	code	reader	-	-	read_file:(none)	-	-		my $t = skills::util::read_file($f) // '';
+plugin/helper/lib/skills/publish.pm:642	S1	_template_rev	code	measure	substr	-	-	-	-		return defined $h ? substr($h, 0, 8) : undef;
+plugin/helper/lib/skills/publish.pm:668	S2	_band	code	size	-	-	6 * 1024	1024	-		return 'lt6k' if $n < 6 * 1024;
+plugin/helper/lib/skills/publish.pm:669	S2	_band	code	size	-	-	15 * 1024	1024	-		return '6-15k' if $n <= 15 * 1024;
+plugin/helper/lib/skills/publish.pm:670	S2	_band	code	size	-	-	20 * 1024	1024	-		return '15-20k' if $n <= 20 * 1024;
+plugin/helper/lib/skills/publish.pm:686	S3	_cc_version	code	reader	-	-	read_file:65536	65536	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
 plugin/helper/lib/skills/risk.pm:64	S1	-	code	named	-	CMD_MAX	-	8192	-		our $CMD_MAX = 8192;
 plugin/helper/lib/skills/risk.pm:65	S1	-	code	named,size	-	JOBS_MAX_BYTES	16 * 1024 * 1024	1024	-		our $JOBS_MAX_BYTES = 16 * 1024 * 1024;
 plugin/helper/lib/skills/risk.pm:94	S1	run	code	named,reader	-	CMD_MAX	read_file:$CMD_MAX + 1	-	-		my $raw = skills::util::read_file(skills::util::bytes($file), $CMD_MAX + 1);
