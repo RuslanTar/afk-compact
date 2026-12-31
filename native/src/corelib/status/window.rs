@@ -2,6 +2,7 @@
 
 use super::{Piece, at, digits, ev, glue, is_at, joined, last, num, number, text_of};
 use crate::corelib::rc::RunCtx;
+use crate::corelib::settings_read::whole;
 use crate::corelib::util;
 use crate::jsonc::{self, Num, PStr, Val};
 
@@ -27,10 +28,16 @@ fn float(n: Num) -> f64 {
 pub fn clamp(rc: &RunCtx) -> Clamp {
     let c = rc.spec.as_ref().ok().and_then(|s| s.get("clamp").ok());
     let get = |key: &str, fallback: Num| -> Num {
-        let given = c.filter(|c| util::is_hash(c)).and_then(|c| util::plain_at(c, key));
+        let given = c
+            .filter(|c| util::is_hash(c))
+            .and_then(|c| util::plain_at(c, key));
         given
             .filter(|p| decimal(&p.b) && num(p) > 0.0)
-            .and_then(|p| Some(jsonc::perl_num_from_literal(std::str::from_utf8(&p.b).ok()?)))
+            .and_then(|p| {
+                Some(jsonc::perl_num_from_literal(
+                    std::str::from_utf8(&p.b).ok()?,
+                ))
+            })
             .unwrap_or(fallback)
     };
     let f = |key: &str, fallback: i64| float(get(key, Num::Iv(fallback)));
@@ -83,14 +90,17 @@ pub fn target_set(rc: &RunCtx, c: &Clamp) -> Num {
 }
 
 /// cmd/status.pl `min_window`: `never` when compact_soft_max_tokens is below what the target needs.
-/// `handoff`: handoff_turn_max_tokens as the plugin reads it (settings::whole).
-pub fn min_window(rc: &RunCtx, c: &Clamp, handoff: f64) -> PStr {
+pub fn min_window(rc: &RunCtx, c: &Clamp) -> PStr {
     let need = c.soft_needed();
     if float(setting(rc, "compact_soft_max_tokens")) < need {
         return "never".piece();
     }
     let turn = util::trim(&util::lc(&rc.settings.text("handoff_turn")));
-    let mut h = handoff;
+    let key = "handoff_turn_max_tokens";
+    let mut h = match rc.settings.value(key) {
+        Val::Null => 64_000.0,
+        _ => float(whole(key, setting(rc, key))),
+    };
     if h < c.handoff_tokens_min {
         h = c.handoff_tokens_min;
     }
@@ -108,9 +118,9 @@ pub fn min_window(rc: &RunCtx, c: &Clamp, handoff: f64) -> PStr {
 }
 
 /// The `thresholds:` lines from the mod's rows (`run`'s first block), `triggers: off` with them.
-pub fn threshold_lines(rc: &RunCtx, rows: &[Val], handoff: f64) -> Vec<PStr> {
+pub fn threshold_lines(rc: &RunCtx, rows: &[Val]) -> Vec<PStr> {
     let c = clamp(rc);
-    let own = min_window(rc, &c, handoff);
+    let own = min_window(rc, &c);
     let mut out = Vec::new();
     let Some(eff) = last(rows, "config_effective") else {
         out.push(glue(&[
@@ -132,7 +142,10 @@ pub fn threshold_lines(rc: &RunCtx, rows: &[Val], handoff: f64) -> Vec<PStr> {
     let mut clamped: Vec<(&str, Val)> = Vec::new();
     for r in rows.iter().filter(|r| ev(r) == b"config_clamped") {
         let key = at(r, "key").map(text_of);
-        if let Some(k) = KEYS.iter().find(|k| key.as_ref().is_some_and(|p| util::is(p, k))) {
+        if let Some(k) = KEYS
+            .iter()
+            .find(|k| key.as_ref().is_some_and(|p| util::is(p, k)))
+        {
             clamped.retain(|(n, _)| n != k);
             clamped.push((k, r.get("configured").cloned().unwrap_or(Val::Null)));
         }
@@ -190,7 +203,12 @@ pub fn threshold_lines(rc: &RunCtx, rows: &[Val], handoff: f64) -> Vec<PStr> {
         out.push(small_window_line(rc, &c, eff.get("window"), &mw));
     }
     if !disabled {
-        let of = |k: &str| clamped.iter().find(|(n, _)| *n == k).map(|(_, v)| v.clone());
+        let of = |k: &str| {
+            clamped
+                .iter()
+                .find(|(n, _)| *n == k)
+                .map(|(_, v)| v.clone())
+        };
         let soft = of("soft_max").filter(|v| *v != Val::Null);
         let soft = soft.or_else(|| eff.get("soft_max").cloned());
         out.extend(planned_line(rc, &c, eff, of("target"), soft));
@@ -202,7 +220,7 @@ pub fn threshold_lines(rc: &RunCtx, rows: &[Val], handoff: f64) -> Vec<PStr> {
 }
 
 /// The thresholds line of a call without a session id.
-pub fn settings_only_line(rc: &RunCtx, handoff: f64) -> PStr {
+pub fn settings_only_line(rc: &RunCtx) -> PStr {
     let c = clamp(rc);
     glue(&[
         &"thresholds: settings only (target ",
@@ -210,7 +228,7 @@ pub fn settings_only_line(rc: &RunCtx, handoff: f64) -> PStr {
         &" · soft max ",
         &rc.settings.text("compact_soft_max_tokens"),
         &" · min_window ",
-        &min_window(rc, &c, handoff),
+        &min_window(rc, &c),
         &")",
     ])
 }

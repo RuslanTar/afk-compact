@@ -91,9 +91,7 @@ pub fn lines(rc: &RunCtx, ctx: &mut Ctx, text_for: &dyn Fn(&[u8]) -> Vec<u8>) ->
             .to_vec(),
     ];
     if ctx.settings.watcher_unknown {
-        out.push(
-            b"Watcher: the watcher setting is not true or false; it counts as true".to_vec(),
-        );
+        out.push(b"Watcher: the watcher setting is not true or false; it counts as true".to_vec());
     }
     if let Some(why) = ctx.refused(rc) {
         out.push(format!("Watcher: writes nothing ({why})").into());
@@ -155,8 +153,10 @@ fn session_lines(ctx: &Ctx, text_for: &dyn Fn(&[u8]) -> Vec<u8>) -> Vec<Vec<u8>>
         let n = join_rollup(&io::read_jsonl(&p, None).0).2;
         if n > 0 {
             out.push(
-                format!("Compaction size join conflicts this session: {n} (the rollup value is kept)")
-                    .into(),
+                format!(
+                    "Compaction size join conflicts this session: {n} (the rollup value is kept)"
+                )
+                .into(),
             );
         }
     }
@@ -283,10 +283,7 @@ fn rollup_rows(p: &[u8]) -> Vec<Val> {
     let mut out: Vec<(Option<Vec<u8>>, Val)> = Vec::new();
     for r in io::read_jsonl(p, None).0 {
         if or(&r, "ev", "compaction") != b"compaction"
-            || !matches!(
-                word_at(&r, "actor").as_slice(),
-                b"main" | b"unattributed"
-            )
+            || !matches!(word_at(&r, "actor").as_slice(), b"main" | b"unattributed")
         {
             continue;
         }
@@ -314,7 +311,8 @@ fn record_sid8(name: &[u8]) -> Option<&[u8]> {
     let ends = [&b".live-"[..], b".ended-"];
     let rest = ends.iter().find_map(|e| rest.strip_prefix(*e))?;
     let s = rest.strip_suffix(b".json")?;
-    let ok = (1..=8).contains(&s.len()) && s.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-');
+    let ok =
+        (1..=8).contains(&s.len()) && s.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-');
     ok.then_some(s)
 }
 
@@ -330,7 +328,10 @@ fn stash_line(ctx: &Ctx) -> Option<Vec<u8>> {
         }
         let names = util::list_dir(&in_watch(ctx, &[&sid[..], b"/pending"].concat()));
         // a kept `*.mismatch.md` is no open stash
-        if names.iter().any(|n| n.ends_with(b".post.md") || n.ends_with(b".mod.md")) {
+        if names
+            .iter()
+            .any(|n| n.ends_with(b".post.md") || n.ends_with(b".mod.md"))
+        {
             sids.push(sid[..8].to_vec());
         }
     }
@@ -365,7 +366,10 @@ fn week_line(ctx: &Ctx) -> Vec<u8> {
         if f.len() <= b".alerts.jsonl".len() || !f.ends_with(b".alerts.jsonl") || !recent(&p, cut) {
             continue;
         }
-        let rows: Vec<Val> = open_alerts(&p).into_iter().filter(|r| since(r, cut)).collect();
+        let rows: Vec<Val> = open_alerts(&p)
+            .into_iter()
+            .filter(|r| since(r, cut))
+            .collect();
         sessions += usize::from(!rows.is_empty());
         for r in &rows {
             *rules.entry(or(r, "rule", "?")).or_default() += 1;

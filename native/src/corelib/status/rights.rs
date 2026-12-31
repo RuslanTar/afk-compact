@@ -89,9 +89,7 @@ fn allow_files(cwd: Option<&[u8]>) -> Vec<Vec<u8>> {
 /// launcher's path.
 fn rule_folders(rc: &RunCtx, file: &[u8]) -> Vec<Vec<u8>> {
     let j = fs::read_file(file, Some(RULES_MAX)).and_then(|raw| jsonc::decode(&raw).ok());
-    let allow = j
-        .as_ref()
-        .and_then(|j| j.get("permissions")?.get("allow"));
+    let allow = j.as_ref().and_then(|j| j.get("permissions")?.get("allow"));
     let Some(Val::Arr(l)) = allow else {
         return Vec::new();
     };
@@ -120,12 +118,7 @@ fn rule_folders(rc: &RunCtx, file: &[u8]) -> Vec<Vec<u8>> {
 }
 
 /// cmd/status.pl `user_run_lines`. `old_folder`: an old default folder is read; `queue`: queue_cmd is set.
-pub fn user_run_lines(
-    rc: &RunCtx,
-    sid: Option<&[u8]>,
-    old_folder: bool,
-    queue: bool,
-) -> Vec<PStr> {
+pub fn user_run_lines(rc: &RunCtx, sid: Option<&[u8]>, old_folder: bool, queue: bool) -> Vec<PStr> {
     let Some(store) = rc.ctx.store_cmd() else {
         return Vec::new();
     };
@@ -240,7 +233,10 @@ pub fn regex_lines(rows: &[Val]) -> Vec<PStr> {
         let Some(key) = SAFE.iter().find(|(n, _)| util::is(&k, n)) else {
             continue;
         };
-        match all.iter_mut().find(|(n, at, _)| n.0 == key.0 && at.b == i.b) {
+        match all
+            .iter_mut()
+            .find(|(n, at, _)| n.0 == key.0 && at.b == i.b)
+        {
             Some(slot) if rank(&w) > rank(&slot.2) => slot.2 = w,
             Some(_) => {}
             None => all.push((*key, i, w)),
@@ -253,7 +249,11 @@ pub fn regex_lines(rows: &[Val]) -> Vec<PStr> {
         } else {
             ""
         };
-        glue(&[&format!("warning: {key} #"), i, &format!(" {why}; {safe}{simpler}")])
+        glue(&[
+            &format!("warning: {key} #"),
+            i,
+            &format!(" {why}; {safe}{simpler}"),
+        ])
     };
     all.iter().map(line).collect()
 }

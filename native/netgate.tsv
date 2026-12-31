@@ -545,6 +545,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/skills/store.rs
 
+## src/skills/testskills.rs
+
 ## src/skills/risk.rs
 
 ## src/skills/risk_paths.rs

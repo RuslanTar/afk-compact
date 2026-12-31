@@ -2,14 +2,14 @@
 
 use super::{Piece, glue};
 use crate::corelib::rc::RunCtx;
+use crate::corelib::settings_read::num_clamped;
 use crate::corelib::settings_rules::{TicketRe, ticket_re};
 use crate::corelib::{settings_source, util};
-use crate::jsonc::{self, Num, PStr, Val};
+use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
 
-/// cmd/status.pl `settings_keys_line`. `clamped`: handoff_reuse_window_min, evidence_total_max_mb and
-/// watch_quota_mb within their limits (settings::num_clamped).
-pub fn settings_keys_line(rc: &RunCtx, clamped: [Option<Num>; 3]) -> PStr {
+/// cmd/status.pl `settings_keys_line`.
+pub fn settings_keys_line(rc: &RunCtx) -> PStr {
     let s = &rc.settings;
     let proceed = !util::is(&s.text("resume_proceed"), "confirm");
     let ticket = match ticket_re(s.value("ticket_pattern")) {
@@ -17,7 +17,12 @@ pub fn settings_keys_line(rc: &RunCtx, clamped: [Option<Num>; 3]) -> PStr {
         TicketRe::Custom(_) => "custom",
         TicketRe::Invalid => "invalid (default used)",
     };
-    let [reuse, evidence, quota] = clamped.map(|n| n.map_or_else(|| "?".piece(), |n| n.piece()));
+    let [reuse, evidence, quota] = [
+        "handoff_reuse_window_min",
+        "evidence_total_max_mb",
+        "watch_quota_mb",
+    ]
+    .map(|k| num_clamped(&rc.ctx, s, k).map_or_else(|| "?".piece(), |(n, _)| n.piece()));
     glue(&[
         &format!(
             "settings: resume_proceed {proceed} ({}) · handoff_reuse_window_min ",

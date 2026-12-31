@@ -1,6 +1,7 @@
 //! `status`: the refused roots, the old default folders and the kept stashes.
 
-use super::{Piece, glue, joined};
+use super::{Piece, glue, joined, plural};
+use crate::corelib::disposable_legacy::disposable_legacy;
 use crate::corelib::paths::{self, Moved};
 use crate::corelib::rc::RunCtx;
 use crate::corelib::util;
@@ -31,7 +32,11 @@ fn under(path: &[u8], dir: &[u8]) -> bool {
 }
 
 fn set(keys: &[&str]) -> String {
-    let what = if keys.len() > 1 { "folders" } else { "a folder" };
+    let what = if keys.len() > 1 {
+        "folders"
+    } else {
+        "a folder"
+    };
     format!(
         "set {} in /config to {what} outside any git work tree",
         keys.join(" and ")
@@ -155,6 +160,61 @@ fn home_form(p: &[u8]) -> PStr {
     util::abbrev(p)
 }
 
+/// The folders in a folder whose names do not start with a dot.
+fn folders(dir: &[u8]) -> Vec<Vec<u8>> {
+    let shown = util::list_dir(dir)
+        .into_iter()
+        .filter(|n| !n.starts_with(b"."));
+    shown
+        .map(|n| util::join(&[dir, b"/", &n]))
+        .filter(|p| fs::path(p).is_dir())
+        .collect()
+}
+
+/// cmd/status.pl `legacy_lines`: the old default folders while the new defaults are in use: read only, or
+/// skipped by the root checks.
+pub fn legacy_lines(rc: &RunCtx) -> Vec<PStr> {
+    let mut out = Vec::new();
+    let mut read = false;
+    let mut say = |what: &str, dir: &[u8], rest: String| {
+        out.push(glue(&[
+            &format!("legacy {what} root "),
+            &util::abbrev(dir),
+            &rest,
+        ]));
+    };
+    if let Some(l) = rc.legacy() {
+        let n: usize = folders(l).iter().map(|repo| folders(repo).len()).sum();
+        read = true;
+        say(
+            "handoff",
+            l,
+            format!(": read-only, {n} bucket{}", plural(n)),
+        );
+    } else if let (Some(l), Some(why)) = (&rc.paths.legacy, rc.legacy_refused()) {
+        say("handoff", l, format!(": skipped ({why})"));
+    }
+    let old = disposable_legacy(rc);
+    if let Some(d) = &old.path {
+        let n = folders(d).len();
+        read = true;
+        say(
+            "disposable",
+            d,
+            format!(": read-only, {n} folder{}", plural(n)),
+        );
+    } else if let (Some(d), Some(why)) = (&rc.paths.disposable_legacy, old.refused) {
+        say("disposable", d, format!(": skipped ({why})"));
+    }
+    if read {
+        out.push(
+            "  migrate (user-run, above) lists what it would copy into the new folders; --apply copies; nothing is deleted"
+                .piece(),
+        );
+    }
+    out
+}
+
 /// cmd/status.pl `kept_lines`: the stashes kept after a real copy mismatch, in every session folder.
 pub fn kept_lines(rc: &RunCtx) -> Vec<PStr> {
     let Some(w) = rc.watch() else {
@@ -166,9 +226,8 @@ pub fn kept_lines(rc: &RunCtx) -> Vec<PStr> {
         if s.starts_with(b".") || !fs::path(&dir).is_dir() {
             continue;
         }
-        let mine = |n: &Vec<u8>| {
-            n.ends_with(b".post.mismatch.md") || n.ends_with(b".mod.mismatch.md")
-        };
+        let mine =
+            |n: &Vec<u8>| n.ends_with(b".post.mismatch.md") || n.ends_with(b".mod.mismatch.md");
         let names = util::list_dir(&dir).into_iter().filter(mine);
         kept.extend(names.map(|n| util::join(&[&dir, b"/", &n])));
     }

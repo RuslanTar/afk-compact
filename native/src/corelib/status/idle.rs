@@ -4,6 +4,7 @@
 use super::window::Headless;
 use super::{Piece, at, digits, ev, glue, is_at, last, num, text_of};
 use crate::corelib::rc::RunCtx;
+use crate::corelib::settings_read::num_clamped;
 use crate::corelib::{settings_source, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
@@ -125,15 +126,18 @@ fn idle_line(p: &Policy, headless: bool, compact_off: bool, hmin: &PStr) -> Stri
         format!(" · no {TURN} (idle_handoff_turn: false)")
     };
     let turn_or = || {
-        if pt == b"on" { alone() } else { no_turn.clone() }
+        if pt == b"on" {
+            alone()
+        } else {
+            no_turn.clone()
+        }
     };
     if p.native == b"vetoed" {
         let c = format!("{start}{NATIVE_OFF} · ");
         return match pc {
             b"on" => {
-                let c = format!(
-                    "{c}{m}+ → plugin idle compaction about 54 min after the last request"
-                );
+                let c =
+                    format!("{c}{m}+ → plugin idle compaction about 54 min after the last request");
                 if pt == b"on" {
                     c + &under(" at 49 min")
                 } else {
@@ -211,13 +215,8 @@ fn idle_line(p: &Policy, headless: bool, compact_off: bool, hmin: &PStr) -> Stri
     )
 }
 
-/// cmd/status.pl `idle_lines`. `hmin`: idle_handoff_min_tokens within its limits (settings::num_clamped).
-pub fn idle_lines(
-    rc: &RunCtx,
-    headless: Option<Headless>,
-    rows: &[Val],
-    hmin: Option<Num>,
-) -> Vec<PStr> {
+/// cmd/status.pl `idle_lines`.
+pub fn idle_lines(rc: &RunCtx, headless: Option<Headless>, rows: &[Val]) -> Vec<PStr> {
     let headless = headless.is_some();
     let opt = |k: &str| match rc.settings.value(k) {
         Val::Null => b"auto".to_vec(),
@@ -265,7 +264,7 @@ pub fn idle_lines(
             (p, cache_s().map(|n| PStr::ascii(&n.to_string())))
         }
     };
-    let hmin = hmin.unwrap_or(Num::Iv(200_000)).piece();
+    let hmin = clamped(rc, "idle_handoff_min_tokens", 200_000);
     let mut line = idle_line(&policy, headless, compact_opt == b"off", &hmin);
     if row.is_none() {
         line += " (from your user settings; the session decides at its next turn end)";
@@ -308,16 +307,22 @@ enum Warm {
     Stopped,
 }
 
-/// cmd/status.pl `keep_warm_lines`. `hours`: keep_warm_hours within its limits; `rows`: the session's mod
+/// A number key's value within its limits, as it prints.
+fn clamped(rc: &RunCtx, key: &str, none: i64) -> PStr {
+    let v = num_clamped(&rc.ctx, &rc.settings, key);
+    v.map_or(Num::Iv(none), |(n, _)| n).piece()
+}
+
+/// cmd/status.pl `keep_warm_lines`. `rows`: the session's mod
 /// rows, None without a session id; `last_main`: the time of the session's last main request, asked only
 /// where the line needs it.
 pub fn keep_warm_line(
-    hours: Option<Num>,
+    rc: &RunCtx,
     headless: Option<Headless>,
     rows: Option<&[Val]>,
     last_main: impl FnOnce() -> Option<f64>,
 ) -> PStr {
-    let h = hours.unwrap_or(Num::Iv(6)).piece();
+    let h = clamped(rc, "keep_warm_hours", 6);
     if num(&h) <= 0.0 {
         return "keep-warm: off (keep_warm_hours: 0)".piece();
     }

@@ -174,7 +174,7 @@ pub fn acuity_floor(sid_dir: &[u8], nonce: Option<&[u8]>) -> String {
     if busy { "watch" } else { "stable" }.into()
 }
 
-/// rollup::stream_rows of a whole file: the rows of these events alone are decoded.
+/// rollup::stream_rows of a whole file: the rows of these events alone are decoded, with none named every row.
 pub fn stream_rows(path: Option<&[u8]>, evs: &[&str]) -> Vec<Val> {
     let Some(f) = path.and_then(|p| std::fs::File::open(fs::path(p)).ok()) else {
         return Vec::new();
@@ -183,7 +183,7 @@ pub fn stream_rows(path: Option<&[u8]>, evs: &[&str]) -> Vec<Val> {
     let lines = std::io::BufReader::new(f).split(b'\n');
     lines
         .map_while(Result::ok)
-        .filter(|l| io::has_ev(l, wanted))
+        .filter(|l| evs.is_empty() || io::has_ev(l, wanted))
         .filter_map(|l| jsonc::decode(&l).ok())
         .filter(util::is_hash)
         .collect()

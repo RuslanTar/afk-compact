@@ -100,7 +100,8 @@ pub fn text_or(row: &Val, key: &str, default: &str) -> PStr {
 
 /// `($row->{key} // '') eq $word`.
 pub fn is_at(row: &Val, key: &str, word: &str) -> bool {
-    at(row, key).is_some_and(|v| util::is(&text_of(v), word)) || word.is_empty() && at(row, key).is_none()
+    at(row, key).is_some_and(|v| util::is(&text_of(v), word))
+        || word.is_empty() && at(row, key).is_none()
 }
 
 /// `$row->{ev} // ''`.
@@ -161,8 +162,8 @@ pub fn join_copies(rolls: &mut [Val], copies: &[Val]) {
                 put(r, "copy_path", of("rel_path"));
             }
         }
-        let same = at(r, "copy_path")
-            .is_none_or(|p| util::eq(&text_of(p), &text_or(c, "rel_path", "")));
+        let same =
+            at(r, "copy_path").is_none_or(|p| util::eq(&text_of(p), &text_or(c, "rel_path", "")));
         if util::truthy(c.get("pointer")) && same {
             put(r, "pointer", Val::Num(Num::Iv(1)));
         }
