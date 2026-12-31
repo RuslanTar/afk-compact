@@ -1210,7 +1210,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ c2aa271\\); not before this is met: \"so after the build\\.log line\"$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ c2aa271\\); not before this is met: \"so after the build\\.log line\"; the summary adds: \"asked as step 3 of U-1\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-3\\b"

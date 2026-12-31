@@ -682,7 +682,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"set by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"set by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -710,7 +710,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Set by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Set by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -738,7 +738,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"set by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"set by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -766,7 +766,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"approved by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"approved by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -794,7 +794,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Approved by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Approved by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -822,7 +822,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"approved by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"approved by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -850,7 +850,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -878,7 +878,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Given by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Given by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -906,7 +906,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -934,7 +934,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked at 14:05 \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -962,7 +962,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Asked at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Asked at 14:05 \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -990,7 +990,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked at 14:05 \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1018,7 +1018,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered in chat\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered in chat \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1046,7 +1046,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Answered in chat\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Answered in chat \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1074,7 +1074,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered in chat\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered in chat \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1102,7 +1102,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1130,7 +1130,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Confirmed\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Confirmed \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1158,7 +1158,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1186,7 +1186,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1214,7 +1214,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Confirmed by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Confirmed by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1242,7 +1242,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1270,7 +1270,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"the user approved\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"the user approved \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1298,7 +1298,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"The user approved\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"The user approved \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1326,7 +1326,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"the user approved\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"the user approved \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1354,7 +1354,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"requested by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"requested by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1382,7 +1382,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Requested by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Requested by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1410,7 +1410,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"requested by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"requested by the user \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1438,7 +1438,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered yes\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered yes \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1466,7 +1466,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Answered yes\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Answered yes \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1494,7 +1494,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered yes\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered yes \\(U-4\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1522,7 +1522,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"approved\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"approved \\(\\(U-4\\)\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1550,7 +1550,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Approved\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main @ 1a2b3c4; the summary adds: \"Approved \\(\\(U-4\\)\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"
@@ -1578,7 +1578,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"approved\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"approved \\(\\(U-4\\)\\)\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-1\\b"

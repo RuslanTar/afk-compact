@@ -1510,7 +1510,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked as step 3 of U-1\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-3\\b"
@@ -1538,7 +1538,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked as step 3 of U-1\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-3\\b"
@@ -1566,7 +1566,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked as step 3 of U-1\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-3\\b"
@@ -2098,7 +2098,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked in text\", \"not in a dialog\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked in text, not in a dialog\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-3\\b"
@@ -2126,7 +2126,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked in text\", \"not in a dialog\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked in text, not in a dialog\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-3\\b"
@@ -2154,7 +2154,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked in text\", \"not in a dialog\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked in text, not in a dialog\" \\(if this limits, holds or ends the approval, ask first\\)$"
     ],
     "stdout_lacks": [
      "re-ask\\)[^\\n]*\\bU-3\\b"
@@ -3198,7 +3198,7 @@
    }
   },
   {
-   "name": "296 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Yes was given to",
+   "name": "296 asks: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Yes was given to",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3218,15 +3218,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Yes was given to the last question\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-3\\b.*Ask the user before acting on it"
     ],
     "stdout_lacks": [
-     "re-ask\\)[^\\n]*\\bU-3\\b"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 "
     ]
    }
   },
   {
-   "name": "297 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (yes was given to the last question) · targets main @ 1a2b3c4 · once · not yet used",
+   "name": "297 asks: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (yes was given to the last question) · targets main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3246,10 +3246,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"yes was given to the last question\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-3\\b.*Ask the user before acting on it"
     ],
     "stdout_lacks": [
-     "re-ask\\)[^\\n]*\\bU-3\\b"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 "
     ]
    }
   },
@@ -3282,7 +3282,7 @@
    }
   },
   {
-   "name": "299 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. The user answere",
+   "name": "299 asks: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. The user answere",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3302,15 +3302,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"The user answered at once\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-3\\b.*Ask the user before acting on it"
     ],
     "stdout_lacks": [
-     "re-ask\\)[^\\n]*\\bU-3\\b"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 "
     ]
    }
   },
   {
-   "name": "300 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (the user answered at once) · targets main @ 1a2b3c4 · once · not yet used",
+   "name": "300 asks: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (the user answered at once) · targets main @ 1a2b3c4 · once · not yet used",
    "cwd": "$TMP/repo",
    "options": {
     "protected_branches": ""
@@ -3330,10 +3330,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"the user answered at once\" \\(if this limits, holds or ends the approval, ask first\\)$"
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-3\\b.*Ask the user before acting on it"
     ],
     "stdout_lacks": [
-     "re-ask\\)[^\\n]*\\bU-3\\b"
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 "
     ]
    }
   },
