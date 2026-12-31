@@ -222,11 +222,13 @@ pub fn report(ctx: &Ctx, sid: Option<&[u8]>, input: Option<&Val>, now: f64) -> V
     };
     let warm = kw.and_then(|k| ping(k, "warm_ping")).filter(after);
     let miss = kw.and_then(|k| ping(k, "miss_ping")).filter(after);
+    let compacted = st.as_ref().and_then(|s| num(s, "compacted_at"));
     if let Some((at, _)) = miss.filter(|m| warm.is_none_or(|w| m.0 > w.0)) {
         // the ping did not read the main prefix: the main cache was found cold
         last = Some(("keep_warm", at));
         src = src.or(Some("plugin"));
-        why = Some("fork-miss");
+        // a compaction after that ping leaves a nearly empty context: compacted (below), not cold
+        why = compacted.is_none_or(|c| c <= at).then_some("fork-miss");
     } else if let Some((at, _)) = warm {
         last = Some(("keep_warm", at));
         if src.is_none() {
@@ -235,7 +237,6 @@ pub fn report(ctx: &Ctx, sid: Option<&[u8]>, input: Option<&Val>, now: f64) -> V
             exp = Some(exp.map_or(at + HOUR_S, |e: f64| e.max(at + HOUR_S)));
         }
     }
-    let compacted = st.as_ref().and_then(|s| num(s, "compacted_at"));
     // the transcript's last main request started after the one prompt_cache has the response of, so
     // Claude Code has not recorded it yet: warm from its start, for UNRECORDED_S at most
     let unrecorded = match (why, last, pc_start, main_at) {
