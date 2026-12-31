@@ -60,7 +60,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-99 git push origin feat/x → branch feat/x @ 1a2b3c4$",
-     "^Approvals \\(gate, re-ask\\): U-91 git push --all origin → branch feat/x @ 1a2b3c4; U-92 git push --branches origin → branch feat/x @ 1a2b3c4; U-93 git push --mirror origin → repo origin @ 1a2b3c4; U-94 git push origin :main → branch main @ 1a2b3c4; U-95 git push origin --delete main → branch main @ 1a2b3c4; U-96 git push origin \\+main → branch main @ 1a2b3c4; U-97 git push origin \\+HEAD:main → branch main @ 1a2b3c4; U-98 git push --tags origin → tag v1\\.2\\.0 @ 1a2b3c4$"
+     "^Approvals \\(gate, re-ask\\): U-91 git push --all origin → branch feat/x @ 1a2b3c4; U-92 git push --branches origin → branch feat/x @ 1a2b3c4; U-93 git push --mirror origin → repo origin @ 1a2b3c4; U-94 git push origin :main → branch main @ 1a2b3c4; U-95 git push origin --delete main → branch main @ 1a2b3c4; U-96 git push origin \\+main → branch main @ 1a2b3c4; U-97 git push origin \\+HEAD:main → branch main @ 1a2b3c4; U-98 git push --tags origin → tag v1\\.2\\.0 @ 1a2b3c4\\. Ask the user before acting on it"
     ]
    }
   },

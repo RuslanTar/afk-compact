@@ -4027,7 +4027,7 @@
             },
             "queue.mode": {
               "values": ["off", "on", "degraded"],
-              "values_src": ["plugin/helper/lib/skills/core.pm:383", "plugin/helper/lib/skills/core.pm:384", "plugin/helper/lib/skills/core.pm:385"]
+              "values_src": ["plugin/helper/lib/skills/core.pm:387", "plugin/helper/lib/skills/core.pm:388", "plugin/helper/lib/skills/core.pm:389"]
             },
             "in_progress[]": {
               "values": ["merge", "rebase", "cherry-pick", "revert"],

@@ -13,6 +13,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - A lock whose folder is cleaned up at the same moment is now made again instead of failing.
 - On a file system without file locks (`flock`), two helpers that take a lock at the same moment now almost never both get it.
 
+## [0.1.27] - 2026-12-31
+
+afk-compact 0.1.27 keeps your approval of an ordinary push or merge valid after a compaction, so a session no longer asks for it twice; risky steps still ask again. The reports after a handoff and a resume are shorter, and long sessions with many background tasks no longer wait seconds at the end of a turn. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
+
+### Changed
+
+- An approval you gave for an ordinary push or merge now stays valid after a compaction or a resume, for `main` too, in whatever words the summary recorded it. It covers what you were asked or wrote, with its conditions; a condition or note it adds is shown, a hold asks.
+- A short answer of yours, such as "yes" or "109: approved", now carries an ordinary action over a compaction when it answers a message that asks for that act, in whatever words. Deploys, production writes, force-pushes, deletes and history rewrites still ask again then.
+- For `main` and the other built-in protected names the plugin reads your whole message and the option you picked with its description. They must hold the request or a clear yes; a refusal, a time, a condition the record lacks or another topic asks again.
+- Approvals to merge a merge request into `main` can ask again where 0.1.26 carried them, by the same rule: "merge !41 when the pipeline is green" recorded without the condition, "run the tests and merge !41", a yes to another question, or a message with other instructions in it.
+- For those names your newest word counts after a compaction: a yes is used once, and a "no" right after it, a "wait" or "hold the push until Friday" asks again. Other later words about the push are shown beside the approval. A push that itself deploys asks again.
+- An approval to push, tag and release stays valid when it names the branch and the tag, or the pattern `vX.Y.Z`.
+- A force-push, `git filter-repo` or `git filter-branch`, a branch or tag delete and a recursive delete now ask again on any branch after a compaction or a resume when they are recorded as a command, as deploys and production writes do.
+- To be asked before every push or merge to a branch, `main` included, list it in `protected_branches`. A merge request into a listed branch now asks again too, also when only your words or Claude's question name that branch.
+- After a compaction or a resume every approval that has to be asked again now says so in plain words, and the branches in `protected_branches` are named as ones to ask for even when you approved. An approval line that cannot be read is always listed.
+- The report after a handoff is short now: the resume line, the next step, what stops when Claude Code exits, and what is needed from you. The rest is in the handoff file.
+- The reports after a handoff and of `/afk-compact:resume` now ask Claude to leave out lines that have nothing to say.
+
+### Fixed
+
+- In long sessions with many background tasks the end of every turn, and of every subagent, could wait several seconds for the plugin. It now reads its list of background jobs once instead of once per task, which takes milliseconds.
+
 ## [0.1.26] - 2026-12-30
 
 afk-compact 0.1.26 lets a session go on by itself after a planned compaction or a pause; until now it stopped until you wrote something. An experimental setting, off by default, keeps Claude Code's own form for compaction summaries. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
@@ -803,7 +825,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.26...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.27...HEAD
+[0.1.27]: https://github.com/RuslanTar/afk-compact/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/RuslanTar/afk-compact/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/RuslanTar/afk-compact/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/RuslanTar/afk-compact/compare/v0.1.23...v0.1.24

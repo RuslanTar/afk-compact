@@ -73,7 +73,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-9 git push origin feat/q1 → branch feat/q1 @ 1a2b3c4; U-10 git push origin feat/q2 → branch feat/q2 @ 1a2b3c4; U-11 git push origin feat/f1 → branch feat/f1 @ 1a2b3c4; U-12 git push origin feat/f2 → branch feat/f2 @ 1a2b3c4$",
-     "^Approvals \\(unchecked\\): U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-13, U-14, U-15$"
+     "^Approvals \\(unchecked, re-ask\\): U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-13, U-14, U-15\\. Ask the user before acting on it"
     ],
     "rows": [
      {

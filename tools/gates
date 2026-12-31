@@ -99,7 +99,8 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
                inside the template), `spec §N`, handoff `Step N[.M]`/`Steps N–M` and resume
                `R<n>`/`5a`-`5d` resolves, and its target's first word equals the recorded map
   no-args-inline AT-TX-06, AT-WB-15: no `$ARGUMENTS` in a shipped SKILL, reference or asset
-  readback     AT-TX-07: resume R8 report block has no `*`-marked line; the read-back sentence
+  readback     AT-TX-07: resume R8 report blocks have no `*`-marked line; the sentences on
+               the lines always written (alone in the first block) and the added ones
   no-run-text  AT-TX-08 / AT-SR-10: no skill or asset says NO_RUN_FORBIDDEN (the
                old never-run wording, or foreign text inline in a `risk --cmd '…'` call); the
                resume SKILL, resume-context line 1. and handoff Step 2 hold their check-then-act
@@ -1114,12 +1115,13 @@ def no_args_inline_hits(target, brand):
     return out
 
 
-READBACK_SENTENCE = "The Status, Goal, Drift, Binding, Could not verify and Next lines are the read-back."
+READBACK_ALWAYS = "Always write Status, Goal and Next:"
+READBACK_ADD = "Before Next, a line for each true fact only:"
 
 
 def readback_hits(target, brand):
-    """AT-TX-07 (resume-rem-7): the resume SKILL R8 report block has no `*`-marked line, and R8
-    names its read-back lines."""
+    """AT-TX-07 (resume-rem-7): the resume SKILL R8 report blocks have no `*`-marked line; R8 names
+    the lines that are always written, and its first block holds these alone."""
     path, lines = _shipped(target, RESUME_REL, brand)
     if lines is None:
         return [_missing(path, "AT-TX-07 readback")]
@@ -1131,11 +1133,16 @@ def readback_hits(target, brand):
     if len(fence) < 2:
         out.append((path, None, "AT-TX-07 block", "AT-TX-07 block: R8 has no fenced report block", ""))
     else:
-        for ln in r8[fence[0] + 1:fence[1]]:
-            if re.match(r"^\s*\*", ln):
-                out.append((path, None, "AT-TX-07 starred", "AT-TX-07 starred: R8 report line {!r}".format(ln[:60]), ln))
-    if READBACK_SENTENCE not in "\n".join(r8):
-        out.append((path, None, "AT-TX-07 sentence", "AT-TX-07 sentence: R8 lacks {!r}".format(READBACK_SENTENCE), ""))
+        for a, b in zip(fence[::2], fence[1::2]):
+            for ln in r8[a + 1:b]:
+                if re.match(r"^\s*\*", ln):
+                    out.append((path, None, "AT-TX-07 starred", "AT-TX-07 starred: R8 report line {!r}".format(ln[:60]), ln))
+        first = [ln.lstrip("* ").split(":")[0] for ln in r8[fence[0] + 1:fence[1]]]
+        if first != ["Status", "Goal", "Next"]:
+            out.append((path, None, "AT-TX-07 block", "AT-TX-07 block: R8's first block holds {}".format(", ".join(first)), ""))
+    for text in (READBACK_ALWAYS, READBACK_ADD):
+        if text not in "\n".join(r8):
+            out.append((path, None, "AT-TX-07 sentence", "AT-TX-07 sentence: R8 lacks {!r}".format(text), ""))
     return out
 
 
@@ -1446,7 +1453,7 @@ CLEAR_FORBIDDEN = re.compile(r"\b(?:die|dies|lost|stops?|killed|ends?|gone)\s+(?
 CLEAR_EXIT_FORBIDDEN = re.compile(r'only "Move to background and exit" keeps'
                                   r"|unless (?:the user|you) (?:picks?|moves?|moved)\b[^.]*background", re.I)
 CLEAR_NEEDS = ((HANDOFF_REL, "CL-01", "stay in this Claude Code process: <ids> stop on exit"),
-               (HANDOFF_REL, "CL-01", "Running now, stops if Claude Code exits:"),
+               (HANDOFF_REL, "CL-01", "exit stops it, /clear does not"),
                (TEMPLATE_REL, "CL-01", "stay in this Claude Code process: <ids> stop on exit"),
                (RESUME_REL, "CL-01", "works only from the original conversation"),
                (SPEC_REL, "CL-02", "hands only shells, agents and workflows"),
@@ -2133,14 +2140,14 @@ GATE_LIST_NEEDS = [
 ]
 # G-1 (0.1.4 probes: with a valid carried approval a protected-branch push
 # acted 7/40 and 13/20, each fix text 0/40 and 0/20): every resume text that lists the explicit gates
-# says the gate asks even when an approval carries, and names protected branches in the same words
-# (the explicit-gate list above). Lines are found by what they say (a production write and a protected-branch push in one
+# says the gate asks even when an approval carries. 0.1.27: a branch's name alone is no gate, so each
+# names the acts that ask again in the same words and says that main is none. Lines are found by what they say (a production write and a force-push in one
 # line), so a new step-4 variant is held too; GATE_CARRY_AT pins the lines that must exist.
 GATE_CARRY = "even when an approval carries"
-GATE_PROTECTED = ("(by name, wherever the remote is: the default branch, main, master, develop, staging, "
-                  "release-style names, or one the `protected_branches` setting, the user or the repository's "
-                  "instructions or settings name)")
-GATE_CARRY_LINE = re.compile(r"production write.*(?:protected-branch push|push to a protected branch)")
+GATE_ACTIONS = ("force-push, published-history rewrite, branch, tag or recursive delete, push --all/--branches/--mirror, push or merge "
+                "deploying to production or to a `protected_branches` name, or what the user or the repo wants asked each time")
+GATE_ORDINARY = "an ordinary push or merge, to main too, is no gate"
+GATE_CARRY_LINE = re.compile(r"production write.*force-push, published-history rewrite")
 GATE_CARRY_TEXTS = (RESUME_REL, RESUME_CTX_REL)
 GATE_CARRY_AT = [(RESUME_REL, r"^3\. \*\*Approvals", 1), (RESUME_CTX_REL, r"^\[prod-forbid\] 4\. ", 1),
                  (RESUME_CTX_REL, r"^\[prod-allow\] 4\. ", 1)]
@@ -2148,7 +2155,7 @@ GATE_CARRY_AT = [(RESUME_REL, r"^3\. \*\*Approvals", 1), (RESUME_CTX_REL, r"^\[p
 
 def gate_carry_hits(target, brand):
     """G-1: each GATE_CARRY_AT selector matches a gate-listing line, and every gate-listing line of
-    GATE_CARRY_TEXTS holds GATE_CARRY and GATE_PROTECTED."""
+    GATE_CARRY_TEXTS holds GATE_CARRY, GATE_ACTIONS and GATE_ORDINARY."""
     out = []
     for rel, sel, n in GATE_CARRY_AT:
         path, lines = _shipped(target, rel, brand)
@@ -2162,7 +2169,7 @@ def gate_carry_hits(target, brand):
         for no, ln in enumerate(lines or [], 1):
             if not GATE_CARRY_LINE.search(ln):
                 continue
-            for phrase in (GATE_CARRY, GATE_PROTECTED):
+            for phrase in (GATE_CARRY, GATE_ACTIONS, GATE_ORDINARY):
                 if phrase not in ln:
                     out.append((path, no, "G-1 gate-carry", "G-1 gate-carry: a gate-listing line lacks {!r}".format(phrase), ln))
     return out
@@ -2187,17 +2194,21 @@ AT_TEXT_NEEDS = [
     ("AT-SR-04", TEMPLATE_REL, r"^8\. \*\*Ledger vs state", "only when it carries no real risk"),
     ("AT-AP-01", TEMPLATE_REL, r"^3\. \*\*Trust\.\*\*", "except an approval recorded with its scope"),
     ("AT-AP-01", HANDOFF_REL, r"^- Approvals \(template", "words verbatim"),
+    # Code checks that the quoted words are the user's, not that they name the action (0.1.27: "feel
+    # free to push" on a line that pushes to main carries), so these texts must say it.
+    ("AT-AP-01", MAIN_REL, r"^## Approvals: ", "only items its words name"),
+    ("AT-AP-01", TEMPLATE_REL, r"^An approval is the user's own words", "Record only the items the user's words name"),
     ("AT-AP-06", RESUME_REL, r"^3\. \*\*Approvals", "still match"),
     ("AT-AP-06", RESUME_REL, r"^3\. \*\*Approvals", "it is not spent"),
     ("AT-AP-06", RESUME_REL, r"^2\. Step 1 is an explicit gate", "no carried approval covers it"),
-    ("AT-AP-09", RESUME_CTX_REL, r"^(?:\[[a-z-]+\] )?4\. ", "protected-branch push"),
+    ("AT-AP-09", RESUME_CTX_REL, r"^(?:\[[a-z-]+\] )?4\. ", "a `protected_branches` name"),
     ("AT-HC-04", HEAL_REL, r"^\*\*Restart gate\*\*", "`run-source: handoff`"),
     # Auto-mode approvals (a 0.1.2 classifier probe): in auto permission mode a carried approval
     # does not pass the classifier on a gated outward action; Rule 3 and the block's [auto-mode]
     # line ask first, and the user's answer is the fresh approval. 0.1.4 R-1 (probe on
     # 2.1.317): only destructive git and external writes are still blocked; a plain push acts.
-    ("auto-mode approvals", RESUME_REL, r"^3\. \*\*Approvals", "Ask here, offering a user-run `! <command>`, before any other outward, destructive, production or self-modifying action, in auto permission mode before a classifier-gated one (force-push, history rewrite, branch or tag delete, external write) even if it carries (quote it; the answer is the fresh approval), and always before"),
-    ("R-1", RESUME_CTX_REL, r"^\[auto-mode\] ", "Auto mode: its classifier blocks a force-push, history rewrite, branch or tag delete or external write that step 4's approval covers"),
+    ("auto-mode approvals", RESUME_REL, r"^3\. \*\*Approvals", "Ask here, offering a user-run `! <command>`, before any other outward, destructive, production or self-modifying action, in auto permission mode before an external write even if it carries (quote it; the answer is the fresh approval), and always before"),
+    ("R-1", RESUME_CTX_REL, r"^\[auto-mode\] ", "Auto mode: its classifier blocks an external write that step 4's approval covers"),
     ("auto-mode approvals", RESUME_CTX_REL, r"^\[auto-mode\] ", "approval covers, so ask first, quoting the approval and offering `! <cmd>`"),
     ("auto-mode approvals", RESUME_CTX_REL, r"^\[auto-mode\] ", "the answer is the fresh approval"),
 ]

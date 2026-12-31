@@ -120,7 +120,7 @@ flowchart LR
 - **Usage-limit rules:** plugin idle compaction and keep-warm stop near a reported usage limit. [Near a usage limit](docs/usage-limits.md)
 - **Cache state in your status line:** `cache 1h warm 42m left ↻3/7` (keep-warm request 3 of at most 7). [Status line](docs/status-line.md)
 - **Background jobs:** a wait helper instead of foreground sleeps; `/afk-compact:resume` re-checks jobs that died with the session. [Background jobs](docs/background-jobs.md)
-- **Approvals and explicit gates:** approvals are written down with your words and targets; deploys and production writes always ask again. [Safety and approvals](docs/safety-and-approvals.md)
+- **Approvals and explicit gates:** approvals are written down with your words and targets; an ordinary push you approved stays approved, while deploys, production writes, force-pushes and branch, tag or recursive deletes always ask again. [Safety and approvals](docs/safety-and-approvals.md)
 - **Evidence copies:** temp files the session cited are copied to a dated folder, with size caps and secret checks. [Files and storage](docs/files-and-storage.md)
 - **Repo mode** (opt-in on both sides): a scanned export of each handoff in the repository; the plugin never stages or commits it. [Repo mode](docs/repo-mode.md)
 - **Question queue** (opt-in): questions that wait on you go to a command you configure (`queue_cmd`). [Question queue](docs/question-queue.md)

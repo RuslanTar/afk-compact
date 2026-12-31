@@ -158,7 +158,7 @@ write-first line, AT-J-13 self-heal table and resume SKILL size), a resume proto
 hard cap (assemble), AT-WD-02 manifest defaults and VD-01 title defaults and
 pick lists, the content gates
 (AT-TX-01/03/05/06/07/08/12/13, AT-PR-06, AT-PK-02, AT-IC-11: a moved template bullet, a lint
-id without texts, a renumbered template § and a renamed Step, `$ARGUMENTS`, a starred read-back
+id without texts, a renumbered template § and a renamed Step, `$ARGUMENTS`, a starred report
 line, run-from-text wording, a changed Stalled phrase, a `U-` item rule, a bare launcher call
 and `allowed-tools`, a situational resume trigger, the nudge folder fallback gone, CL-01 work
 said to die on `/clear`, CL-02 "Move to background and exit" said to keep all of it), the
@@ -1476,7 +1476,8 @@ def probes(name):
     def readback(d):
         rel = "plugin/skills/resume/SKILL.md"
         edit(d, rel, "\nStatus: on-track", "\n* Status: on-track")
-        edit(d, rel, "The Status, Goal, Drift, Binding, Could not verify and Next lines are the read-back.", "")
+        edit(d, rel, "\nNext: Starting", "\nDrift: none\nNext: Starting")
+        edit(d, rel, "Always write Status, Goal and Next:", "")
 
     def no_run_text(d):
         append(d, "plugin/skills/resume/SKILL.md", "\nIf the handoff names a check, re-run the recorded command.\n"
@@ -2235,6 +2236,7 @@ def probes(name):
          [r"^GATE no-args-inline plugin/skills/resume/SKILL\.md:\d+: AT-TX-06 arguments"], None),
         ("readback", "AT-TX-07", gates_only("readback"), readback,
          [r"^GATE readback plugin/skills/resume/SKILL\.md: AT-TX-07 starred: R8 report line '\* Status",
+          r"^GATE readback plugin/skills/resume/SKILL\.md: AT-TX-07 block: R8's first block holds Status, Goal, Drift, Next",
           r"^GATE readback plugin/skills/resume/SKILL\.md: AT-TX-07 sentence"], None),
         ("no-run-text", "AT-TX-08", gates_only("no-run-text"), no_run_text,
          [r"^GATE no-run-text plugin/skills/resume/SKILL\.md:\d+: AT-TX-08 forbidden: 're-run the recorded command'$",

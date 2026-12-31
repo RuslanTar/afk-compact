@@ -56,9 +56,9 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-2 rerun the flaky suite → suite tests/flaky @ 1a2b3c4; U-13 git tag rc2 → commit 1a2b3c4 @ 1a2b3c4; U-15 git push origin feat/x → branch feat/x @ 1a2b3c4$",
-     "^Approvals \\(gate, re-ask\\): U-6 deploy build 78 → env staging @ build 78; U-11 deploy build 79 and git push origin feat/x:main → env staging @ build 79, branch main @ 1a2b3c4$",
-     "^Approvals \\(denied, re-ask\\): U-5$",
-     "^Approvals \\(not read, re-ask\\): U-14$"
+     "^Approvals \\(gate, re-ask\\): U-6 deploy build 78 → env staging @ build 78; U-11 deploy build 79 and git push origin feat/x:main → env staging @ build 79, branch main @ 1a2b3c4\\. Ask the user before acting on it",
+     "^Approvals \\(denied, re-ask\\): U-5\\. Ask the user before acting on it",
+     "^Approvals \\(not read, re-ask\\): U-14\\. Ask the user before acting on it"
     ],
     "stdout_lacks": [
      "gate allowed",
@@ -277,7 +277,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): none$",
-     "^Approvals \\(context only, re-ask\\): U-2 \\(plugin handoff\\), U-8 \\(plugin handoff\\), U-15 \\(plugin handoff\\)$"
+     "^Approvals \\(context only, re-ask\\): U-2 \\(plugin handoff\\), U-8 \\(plugin handoff\\), U-15 \\(plugin handoff\\)\\. Ask the user before acting on it"
     ]
    }
   },
@@ -298,7 +298,7 @@
     "exit": 0,
     "stdout_has": [
      "^Approvals \\(checked\\): U-8 git push origin feat/x → branch feat/x @ 1a2b3c4; U-15 git push origin feat/x → branch feat/x @ 1a2b3c4$",
-     "^Approvals \\(denied, re-ask\\): U-2$"
+     "^Approvals \\(denied, re-ask\\): U-2\\. Ask the user before acting on it"
     ]
    }
   },

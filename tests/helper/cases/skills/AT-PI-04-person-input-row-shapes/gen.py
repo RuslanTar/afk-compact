@@ -158,7 +158,7 @@ steps = [
      "expect": {"exit": 0,
                 "stdout_has": [
                     "^Approvals \\(checked\\): " + "; ".join("U-%d git push origin %s → branch %s @ 1a2b3c4" % (e[0], e[1], e[1]) for e in checked) + "$",
-                    "^Approvals \\(unchecked\\): " + ", ".join("U-%d" % e[0] for e in unchecked) + "$"],
+                    "^Approvals \\(unchecked, re-ask\\): " + ", ".join("U-%d" % e[0] for e in unchecked) + "\\. Ask the user before acting on it"],
                 "rows": [{"file": "$WATCH/$SID.classic.jsonl", "ev": "approvals_carry",
                           "fields": {"source": "summary", "checked": len(checked), "unchecked": len(unchecked), "origins": origins}}],
                 "grep_absent": [{"dir": "$WATCH", "text": "to origin now"}]}}]

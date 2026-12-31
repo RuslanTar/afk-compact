@@ -267,11 +267,38 @@ sub on_stop {
 sub record_of {
     my ($sid_dir, $task) = @_;
     return undef unless defined $sid_dir && defined $task;
-    my $best;
-    for my $r (@{ read_rows(jobs_path($sid_dir)) }) {
-        $best = $r if ($r->{ev} // '') eq 'job' && ($r->{task_id} // '') eq $task;
+    return records_of($sid_dir, [$task])->{$task};
+}
+
+# records_of(sid_dir, [task_id...]) -> {task_id => its newest job row}, from one read of jobs.jsonl
+# (every Stop and SubagentStop asks for all running tasks at once). The lines are taken newest first
+# until each id has its row, and only a line that may name a wanted id is decoded; one that does not
+# decode leaves the id to the next older line. A line is passed over only when its text shows that it
+# names none: each "task_id" in it is a key with a plain string value that is not wanted, and it
+# holds no escape that could spell a key or an id another way (`\u0020` to `\u007f`, `\/`).
+sub records_of {
+    my ($sid_dir, $tasks) = @_;
+    my %want = map { $_ => 1 } grep { defined } @{ $tasks || [] };
+    return {} unless defined $sid_dir && %want;
+    # An id with any other character can be written with another escape: then every line is decoded.
+    my $all = grep { !/\A[A-Za-z0-9._:\/-]+\z/ } keys %want;
+    my %rec;
+    for my $l (reverse split /\n/, (util::read_file(jobs_path($sid_dir)) // '')) {
+        last unless %want;
+        next unless $all || $l =~ m{\\(?:u00[2-7]|/)} || _names_wanted($l, \%want);
+        my $r = eval { jsonc::decode($l) };
+        next unless ref $r eq 'HASH' && ($r->{ev} // '') eq 'job';
+        my $id = $r->{task_id} // '';
+        $rec{$id} = $r if delete $want{$id};
     }
-    return $best;
+    return \%rec;
+}
+
+# 1 when a "task_id" of the line has a wanted value, or anything but a plain string behind it.
+sub _names_wanted {
+    my ($l, $want) = @_;
+    while ($l =~ /"task_id"(?:\s*:\s*"([^"\\]*)")?/g) { return 1 if !defined $1 || $want->{$1} }
+    return 0;
 }
 
 1;
