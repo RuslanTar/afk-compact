@@ -1,4 +1,4 @@
-//! copies: finding a session's saved copies (plugin/helper/lib/copies.pm `session_copies`,
+//! copies: finding a session's saved copies (plugin/helper/lib/copies.pm `find`, `session_copies`,
 //! `prev_copy`). The rest of copies.pm comes with the hooks and the skills.
 
 use super::rc::RunCtx;
@@ -163,6 +163,23 @@ pub fn session_copies(
             .then_with(|| a.path.key_form().cmp(&b.path.key_form()))
     });
     out
+}
+
+/// `@SLOTS`: the folders of a bucket that hold copies.
+pub const SLOTS: [&str; 3] = ["compact", "compact/subagents", "compact/unattributed"];
+
+/// copies::find: the first copy in the bucket whose name ends in this id (`/[-_]<id6>\.md$/`).
+pub fn find(bucket: &PStr, id6: &[u8]) -> Option<PStr> {
+    let ours = |name: &Vec<u8>| {
+        let name = name.strip_suffix(b"\n").unwrap_or(name);
+        let stem = name.strip_suffix(b".md").and_then(|n| n.strip_suffix(id6));
+        matches!(stem, Some([.., b'-' | b'_']))
+    };
+    SLOTS.iter().find_map(|s| {
+        let dir = util::cat(&[bucket, &PStr::ascii(&format!("/{s}"))]);
+        let name = util::list_dir(&dir.b).into_iter().find(ours)?;
+        Some(util::cat(&[&dir, &PStr::ascii("/"), &PStr::bytes(&name)]))
+    })
 }
 
 /// copies::prev_copy: the session's newest main copy; with `text`, None when that one is a pointer.
