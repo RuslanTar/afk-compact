@@ -343,6 +343,7 @@
     "disposable_root": "C:\\tracked\\trash"
    },
    "env": {
+    "STORE_HELPER": "perl",
     "STORE_TEST_OS": "msys",
     "STORE_TEST_NO_CYGWIN": "1"
    },
@@ -378,6 +379,7 @@
     "disposable_root": "C:\\tracked\\trash"
    },
    "env": {
+    "STORE_HELPER": "perl",
     "STORE_TEST_OS": "msys",
     "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },
@@ -408,6 +410,7 @@
     "disposable_root": "C:/ok/trash"
    },
    "env": {
+    "STORE_HELPER": "perl",
     "STORE_TEST_OS": "msys",
     "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },

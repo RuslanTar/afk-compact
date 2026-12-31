@@ -647,15 +647,18 @@ sub _tree_walk {
 sub hardlink_problems {
     my ($files, $roots) = @_;
     return [] unless $files && @$files;
-    my $n = names_in($roots, { map { $_->[1] => 1 } @$files });
-    my @why;
-    for my $f (@$files) {
-        my ($p, $id, $links) = @$f;
-        if (!defined $n) { push @why, "$p is a hard link ($links names) and the work dirs are too big to count its names"; next }
-        my $in = $n->{$id} // 0;
-        push @why, "$p is a hard link with a name outside this run's work dirs ($links names, $in in them)" if $in < $links;
+    my @f = @$files;
+    my $n;
+    for my $again (1, 1, 0) {
+        $n = names_in($roots, { map { $_->[1] => 1 } @f });
+        return [map { "$_->[0] is a hard link ($_->[2] names) and the work dirs are too big to count its names" } @f] if !defined $n;
+        @f = grep { ($n->{ $_->[1] } // 0) < $_->[2] } @f;
+        last if !@f || !$again;
+        # as they are now: a helper call beside this one can take its own second name away between
+        # the stat and the count (native/src/lock.rs write_excl)
+        @f = map { my @s = lstat $_->[0]; @s ? (-f _ && $s[3] > 1 ? [$_->[0], "$s[0]:$s[1]", $s[3]] : ()) : $!{ENOENT} ? () : $_ } @f;
     }
-    return \@why;
+    return [map { "$_->[0] is a hard link with a name outside this run's work dirs ($_->[2] names, " . ($n->{ $_->[1] } // 0) . " in them)" } @f];
 }
 
 # names_in(roots, {"dev:ino" => 1}, max) -> {"dev:ino" => the number of its names in roots}:

@@ -55,6 +55,7 @@
     "prune_protected_roots": "C:\\x"
    },
    "env": {
+    "STORE_HELPER": "perl",
     "STORE_TEST_OS": "msys",
     "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },
@@ -76,6 +77,7 @@
     "disposable_root": "$TMP/cyg/c/x"
    },
    "env": {
+    "STORE_HELPER": "perl",
     "STORE_TEST_OS": "msys",
     "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },

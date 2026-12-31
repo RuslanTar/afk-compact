@@ -788,20 +788,38 @@ def hardlink_problems(files, allowed):
     allowed (names_in counts them), so a hard link at a path in allowed to a file outside (a real
     home's .claude/settings.json) is refused before a write or an append changes that file; a
     file this run made and linked inside its own folders (the helper's link() lock fallback, a
-    local git clone) passes."""
+    local git clone) passes. A file that falls short is looked at again, twice, before it is refused."""
     files = list(files)
     if not files:
         return []
-    counts = names_in(allowed, {f[1] for f in files})
-    out = []
-    for p, fid, links in files:
+    for again in (True, True, False):
+        counts = names_in(allowed, {f[1] for f in files})
         if counts is None:
-            out.append("{} is a hard link ({} names) and the folders this test made are too big to count its names".format(p, links))
+            return ["{} is a hard link ({} names) and the folders this test made are too big to count its names".format(p, links)
+                    for p, _, links in files]
+        files = [f for f in files if counts.get(f[1], 0) < f[2]]
+        if not files or not again:
+            break
+        files = _multi_now(files)
+    return ["{} is a hard link with a name outside the folders this test made ({} names, {} in them)".format(
+        p, links, counts.get(fid, 0)) for p, fid, links in files]
+
+
+def _multi_now(files):
+    """files as they are now, without those that are gone or have one name left: a helper call beside
+    this one can take its own second name away between the stat and the count (lock.rs write_excl)."""
+    out = []
+    for f in files:
+        p = f[0]
+        try:
+            st = os.lstat(p)
+        except FileNotFoundError:
             continue
-        inside = counts.get(fid, 0)
-        if inside < links:
-            out.append("{} is a hard link with a name outside the folders this test made ({} names, {} in them)".format(
-                p, links, inside))
+        except OSError:
+            out.append(f)
+            continue
+        if stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
+            out.append((p, (st.st_dev, st.st_ino), st.st_nlink))
     return out
 
 

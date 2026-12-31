@@ -1,10 +1,10 @@
 {
  "id": "GB-03 GSD re-entry with Git for Windows' drive-form toplevel",
- "note": "Sitting 4, P2. Under Git Bash git prints the worktree in drive form (C:/...); the GSD root finder refused any path not starting with /, so this checkout had no GSD root and the GSD re-entry, Was driving and Active driver commands got a stray ' --cwd <this checkout>'. The worktree, and a transcript cwd in drive form as Claude Code on Windows writes it (C:\\...), are now read in their /c/ form (util::posix_form) before the compare. GSD work in another checkout still gets its --cwd. Seams: STORE_TEST_OS=msys, STORE_TEST_CYGDRIVE (C: reads as $TMP/cyg/c), and a git first on PATH that prints $TMP/cyg/c/... as C:/..., also when Git for Windows prints that path in drive form itself (C:/<tmp>/cyg/c/...; sitting 5, x5: the stand-in made C:C:/...).",
+ "note": "Perl only (STORE_HELPER): its seams stand in for the Perl of Git Bash, which the native helper has no part of. Sitting 4, P2. Under Git Bash git prints the worktree in drive form (C:/...); the GSD root finder refused any path not starting with /, so this checkout had no GSD root and the GSD re-entry, Was driving and Active driver commands got a stray ' --cwd <this checkout>'. The worktree, and a transcript cwd in drive form as Claude Code on Windows writes it (C:\\...), are now read in their /c/ form (util::posix_form) before the compare. GSD work in another checkout still gets its --cwd. Seams: STORE_TEST_OS=msys, STORE_TEST_CYGDRIVE (C: reads as $TMP/cyg/c), and a git first on PATH that prints $TMP/cyg/c/... as C:/..., also when Git for Windows prints that path in drive form itself (C:/<tmp>/cyg/c/...; sitting 5, x5: the stand-in made C:C:/...).",
  "path_prepend": ["$TMP/drive-git"],
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
- "env": {"STORE_TEST_OS": "msys", "STORE_TEST_CYGDRIVE": "$TMP/cyg"},
+ "env": {"STORE_HELPER": "perl", "STORE_TEST_OS": "msys", "STORE_TEST_CYGDRIVE": "$TMP/cyg"},
  "steps": [
   {"setup": [
     {"stub": "git", "dir": "$TMP/drive-git", "script": "out=$(PATH=${PATH#*:} git \"$@\"); rc=$?\n[ -n \"$out\" ] && printf '%s\\n' \"$out\" | sed 's#\\([A-Za-z]:\\)\\{0,1\\}/[^ ]*/cyg/c/#C:/#g'\nexit $rc"},
