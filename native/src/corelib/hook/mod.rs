@@ -279,7 +279,7 @@ fn open(ev: &Event, kind: Kind, t0: i64) -> Result<RunCtx, &'static str> {
         return Err("");
     }
     if ev.name == "PermissionDenied" && small::has_deny_patterns(&rc) {
-        return Err("");
+        return Err("deny_class_patterns");
     }
     Ok(rc)
 }

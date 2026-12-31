@@ -3460,7 +3460,7 @@ sub not_the_slices {
 # older than this, a file that could not be written). A step's "hands_over" ($by_design) turns the
 # first round: its slice call must have been handed over. A `hook` call may say `to perl: <word>`
 # (native/src/corelib/hook/mod.rs), by design too: `rulings_pages`, the setting is on and the event
-# reads or writes the pages. -> 1 when the call ran natively
+# reads or writes the pages; `deny_class_patterns`, a PermissionDenied with the user's own patterns. -> 1 when the call ran natively
 sub native_note {
     my ($f, $answer, $argv, $by_design) = @_;
     $by_design = undef unless in_slice(@$argv);
@@ -3475,7 +3475,7 @@ sub native_note {
             push @NOT_NATIVE, "--mode $MODE: `$argv->[0]` ran natively, but the step says it is handed to Perl: $by_design" if defined $by_design;
             return 1;
         }
-        my ($word) = $argv->[0] eq 'hook' ? $said =~ /\Anative\nto perl: (rulings_pages)\n\z/ : ();
+        my ($word) = $argv->[0] eq 'hook' ? $said =~ /\Anative\nto perl: (rulings_pages|deny_class_patterns)\n\z/ : ();
         $by_design //= $word;
         if ($said ne "native\nto perl\n" && !defined $word) { $odd = 'the helper did not say who answered (STORE_TEST_ANSWER_OUT): an older build, or its file could not be written' }
         elsif ($second =~ /\Ahelper=perl /) {
