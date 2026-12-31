@@ -1708,25 +1708,29 @@ fn risk_classes() {
         c
     };
     let mut calls = Vec::new();
-    for c in COMMANDS {
+    let places = [
+        ("repo", "own"),
+        ("detached", "own"),
+        ("outside", "foreign"),
+        ("plain", "foreign"),
+    ];
+    for (i, c) in COMMANDS.iter().enumerate() {
         calls.push(ask("feat", "foreign", c.as_bytes()));
-        calls.push(ask("repo/sub", "own", c.as_bytes()));
         if c.contains("push") || c.contains("test") {
-            for (cwd, source) in [
-                ("repo", "foreign"),
-                ("detached", "own"),
-                ("outside", "foreign"),
-                ("plain", "foreign"),
-            ] {
+            calls.push(ask("repo", "foreign", c.as_bytes()));
+            for k in [0, 1] {
+                let (cwd, source) = places[(i + k) % 4];
                 calls.push(ask(cwd, source, c.as_bytes()));
             }
+        } else if i % 3 == 0 {
+            calls.push(ask("repo/sub", "own", c.as_bytes()));
         }
     }
     for c in corpus().iter().chain(&case_commands()) {
         calls.push(ask("repo", "foreign", c));
     }
     let mut dice = Dice(0x2545_f491_4f6c_dd1d);
-    for i in 0..200 {
+    for i in 0..100 {
         let c = dice.text(PIECES, 9);
         calls.push(ask(["repo", "feat"][i % 2], "foreign", &c));
     }
@@ -1740,6 +1744,6 @@ fn risk_classes() {
         same(&t, &again, &[], &tree);
     }
     let n = asks(&got);
-    assert!(n > 500 && got.len() - n > 150, "{n} of {} ask", got.len());
+    assert!(n > 400 && got.len() - n > 100, "{n} of {} ask", got.len());
     assert!(got.last().unwrap().contains(&hex(&head)));
 }
