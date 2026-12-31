@@ -122,6 +122,49 @@ pub fn unset(v: &Val) -> bool {
     }
 }
 
+/// settings::whole: a number key's value as the plugin reads it: these keys rounded down, any other as
+/// it is.
+pub fn whole(key: &str, v: Num) -> Num {
+    const WHOLE: [&str; 3] = [
+        "max_auto_continues_per_hour",
+        "handoff_turn_max_tokens",
+        "idle_handoff_min_tokens",
+    ];
+    match v {
+        Num::Nv(f) if WHOLE.contains(&key) => jsonc::nv_add_zero(f.floor()),
+        v => v,
+    }
+}
+
+/// settings::limits: the manifest's min and max of a key.
+pub fn limits(ctx: &Ctx, key: &str) -> (Option<Num>, Option<Num>) {
+    let row = ctx.user_config(key);
+    // `/^-?\d+(\.\d+)?$/`
+    let limit = |k: &str| super::cachestate::decimal(row?.get(k)?, false);
+    (limit("min"), limit("max"))
+}
+
+/// settings::num_clamped: a number key's value within the manifest's limits, and whether that changed
+/// it. Unset or no number: the key's default.
+pub fn num_clamped(ctx: &Ctx, r: &Resolved, name: &str) -> Option<(Num, bool)> {
+    let float = super::cachestate::float;
+    let own = ctx
+        .default_of(name)
+        .filter(|d| !matches!(d, Val::Null | Val::Bool(_)) && !is_ref(d));
+    let fallback = || match own {
+        Some(d) => decimal(d),
+        None => decimal(&jsonc::s(key(name)?.fallback)),
+    };
+    let v = whole(name, decimal(r.value(name)).or_else(fallback)?);
+    let (lo, hi) = limits(ctx, name);
+    let used = match (lo, hi) {
+        (Some(lo), _) if float(v) < float(lo) => lo,
+        (_, Some(hi)) if float(v) > float(hi) => hi,
+        _ => v,
+    };
+    Some((used, float(used) != float(v)))
+}
+
 fn is_ref(v: &Val) -> bool {
     matches!(v, Val::Arr(_) | Val::Obj(_) | Val::Map(_))
 }

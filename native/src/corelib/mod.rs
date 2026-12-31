@@ -89,6 +89,7 @@ pub mod status;
 pub mod statusline;
 pub mod summary_form;
 pub mod sweep;
+pub mod testbase;
 pub mod testcall;
 pub mod testrc;
 pub mod testroots;
