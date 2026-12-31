@@ -2515,7 +2515,7 @@ my $PAREN = qr/ ?\((?:$ITEM)(?:[,;] (?:$ITEM))*\)/;
 my $AT_STATE = qr/ at $SHAS(?: $SINCE)?| (?:tip|head) (?:is |was )?$SHAS(?: $SINCE)?|(?: (?:is|was))? ?\@ ?(?:$UNSEEN|(?:(?:the |its |local |current )*(?:tip |head )?$SHAS|(?:the |its |local |current )*(?:tip|head))(?: $SINCE)?)/i;
 # "as step 3 of the plan".
 my $PLAN = qr/(?:(?:the|this|its|my|our) )?(?:plan|list|order|work|page work|sequence|U-[0-9]+)/i;
-my $AS_STEP = qr/(?:(?:the |this )?(?:push|merge) (?:being|is|comes) )?(?:as (?:in )?)?(?:the |a )?(?:(?:last|first|final|next) )?step(?: [0-9]+)?(?: (?:of|in|from|per) $PLAN)?|(?:as )?(?:per|by|in) (?:the )?(?:order (?:of|in) )?$PLAN(?: (?:order|list|plan))?/i;
+my $AS_STEP = qr/(?:(?:the |this )?(?:push|merge) (?:being|is|comes) )?(?:(?:asked|given|meant|planned|listed) (?=as ))?(?:as (?:in )?)?(?:the |a )?(?:(?:last|first|final|next) )?step(?: [0-9]+)?(?: (?:of|in|from|per) $PLAN)?|(?:as )?(?:per|by|in) (?:the )?(?:order (?:of|in) )?$PLAN(?: (?:order|list|plan))?/i;
 # An order that points to a step by its number or the plan's id, without a word of $IFS: printed as a condition.
 my $ORDER = qr/(?:to be (?:pushed|merged),? )?(?:(?:it )?(?:comes|follows|goes|runs) )?(?:(?:after|once|when|following|behind) )?(?:the )?(?:[\w.-]+ ){0,3}step(?: [0-9]+)?(?: (?:is|has) (?:done|finished))?(?: (?:of|in|per|from|under)(?: the order of)? $PLAN)*/i;
 # Harmless too: a limit to the act itself, and this repository. Printed: another act that is ruled out ("no tag"),
@@ -2760,11 +2760,13 @@ sub _part {
         return undef if $t =~ /$STOPS|$B(?:re-?)?ask (?:again|first|before)$E/i || ($t =~ s/$B(?:without|no|not) (?:any |local |new |other |uncommitted |further )*(?:changes?|commits?|edits?)$E|$B(?:ignored by)$E//gir) =~ $WIDER;
         return 0 if $x !~ /\w/;
         # It ran already, another act goes with it, or the commit is that of another branch.
-        return undef if $t =~ /(?<!not )(?<!not yet )(?<!be )$B(?:pushed|merged|executed)$E|$B(?:then|and|also|plus)$E.*$B(?:push|merg|ship|publish|tag)\w*$E|\b[UA]-[0-9]/i;
+        return undef if $t =~ /(?<!not )(?<!not yet )(?<!be )$B(?:pushed|merged|executed)$E|$B(?:then|and|also|plus)$E.*$B(?:push|merg|ship|publish|tag)\w*$E/i;
         return undef if $t =~ /$B(?:local|remote|branch) (?!(?:tip|head|commits?|copy|state|branch|clone|checkout|ref|is|was|at|(?:$st))(?![\w\/-]))([\w.\/-]+) (?:tip |head |at |\@ ?)*$SHAS/i;
         return 1;
     }
-    return undef if $t =~ /$WIDER|$HOLD|$HELD|$B$CONN|$B(?:push|merg|ship|publish|tag)\w*$E|$B(?:all|every|any) (?:the |other )?(?:branch|remote|repo)\w*$E/i || $t =~ /\b[UA]-[0-9]/;
+    return undef if $t =~ /$WIDER|$HOLD|$HELD|$B$CONN|$B(?:push|merg|ship|publish|tag)\w*$E|$B(?:all|every|any) (?:the |other )?(?:branch|remote|repo)\w*$E|$B(?:void\w*|lapsed|froz\w+)$E/i;
+    # "U-1 and" before the id: one line for two.
+    return undef if $t =~ /\A(?:[UA]-[0-9]+[, ]*(?:and|or|to)?[, ]*)+\z/;
     return 1;
 }
 
