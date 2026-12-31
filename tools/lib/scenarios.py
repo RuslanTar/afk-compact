@@ -73,7 +73,7 @@ HEX = re.compile(r"\A(?:[0-9a-f]{2})+\Z")
 FILE_KEYS = {"path", "count", "min", "max", "lines", "json_lines", "mode", "contains", "lacks", "empty", "distinct"}
 ROW_KEYS = {"file", "ev", "count", "min", "max", "fields", "distinct"}
 OS_NAMES = {"unix", "darwin", "linux", "windows"}
-NEEDS = {"native", "msys-perl", "console-signals", "stand-in-hold", "account-word"}
+NEEDS = {"native", "msys-perl", "console-signals", "account-word"}
 SIGNALS = {"KILL", "TERM", "INT", "HUP"}
 KILL_WHEN = {"lock_holder", "lock_record", "file_nonempty"}
 SHARES = {"rw", "rwd"}    # Windows share modes of a stand-in reader: read+write, read+write+delete
@@ -449,13 +449,6 @@ def not_run_reason(sc, helper, all_os=False, kind=None, upto=None):
     if WINDOWS and ("console-signals" in needs or any(c.get("signal") in ("INT", "HUP") for c in sc["callers"])):
         return ("needs a signal the helper can catch (Ctrl-C for INT, Ctrl-Break or close for TERM and HUP, "
                 "W-PROC-4); the runner has only TerminateProcess on Windows so far (RW)")
-    if WINDOWS and "stand-in-hold" in needs and helper_kind(helper, kind) == "perl":
-        # the result was decided by how fast the save ran, not by the helper
-        return ("needs a helper that sees the stand-in's hold: Git Bash's MSYS Perl sees neither its LockFileEx "
-                "lock (P-W7) nor its Windows pid (S6), so the save takes the lock at once whatever the holder "
-                "does, and pass or fail is a race with the holder's kill timer; a native helper runs it here "
-                "(--helper-kind native), and so does an MSYS Perl once R1's W-LOCK-4 (b) rule makes it wait on "
-                "an impl native-win record (then drop the need)")
     # account-word is Runner.account_word's, after staging and before the run (the runner's own
     # words: account_words); Runner.account_check after each round adds only FAIL lines
     if WINDOWS and sc.get("path_prepend"):
