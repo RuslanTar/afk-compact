@@ -16,6 +16,7 @@ pub mod copy_status;
 pub mod ctx;
 pub mod detect;
 pub mod dispatch;
+pub mod disposable_legacy;
 pub mod evidence;
 pub mod files_gate;
 pub mod frontmatter;
