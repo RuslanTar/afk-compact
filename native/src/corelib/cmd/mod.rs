@@ -98,6 +98,7 @@ pub const PORTED: &[&str] = &[
     "queue",
     "queue-add",
     "restart",
+    "save-copy",
     "smoke",
     "sweep",
     "usage",
