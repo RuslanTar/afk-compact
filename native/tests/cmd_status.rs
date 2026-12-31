@@ -21,11 +21,8 @@ const PARTS: &str = r#"sub parts {
         $sid = args::init_sid($opt);
     }
     no warnings qw(redefine once);
-    *plugver::line = sub { undef };
     *cachestate::last_main = sub { undef };
     *sessions::count_fresh = sub { 1 };
-    require "gsd.pm";
-    *gsd::transcript_path = sub { undef };
     require "watch.pm"; require watch::alerts;
     *watch::alerts::text_for = sub { $_[1] };
     if (!defined rc::watch()) { args::out(plugin_lines(), root_lines()); return 0 }
@@ -74,10 +71,8 @@ fn world(tag: &str) -> World {
     let blocks = [
         cut(
             "    my $rolls = rollup::join_copies(",
-            "    push @out, summary_form_lines($sid);",
+            "    # halt and continues",
         ),
-        cut("    # a kept rollup size", "    # escalations\n"),
-        cut("    # escalations\n", "    # halt and continues"),
         cut(
             "    my $now = util::now();\n    my ($rec)",
             "    push @out, smoke_lines()",
@@ -977,6 +972,12 @@ fn the_sessions_state() {
     let rollup = at(&format!("{SID}/compactions.jsonl"));
     let done = ",\"copy\":\"saved\",\"copy_path\":\"r/a.md\",\"verdict\":\"ok\",\"seat_state\":\"seat\",\"trigger\":\"manual\"";
     let pending = "{\"task_id\":\"t1\",\"sha256\":\"s1\"}\n{\"task_id\":\"t2\",\"sha256\":\"s1\"}\n{\"sha256\":\"s1\"}\n";
+    let pointer = |actor: &str, nonce: &str, hour: &str, t: &str| {
+        format!(
+            "---\nsession_id: {SID}\nactor: {actor}\nnonce: {nonce}\ndate: 2026-10-21T{hour}:00:00+03:00\n\
+             summary_text: not saved\ntranscript_path: {t}\n---\n"
+        )
+    };
     let one = |name: &str| base(&w, name, "\"max_auto_continues_per_hour\":\"3.9\"", "");
     let all = [
         one("escalations")
@@ -1028,6 +1029,10 @@ fn the_sessions_state() {
                 + &compaction("b0b00002", ",\"copy_path\":\"répo/x.md\",\"verdict\":\"ok-other\",\"seat_state\":null")
                 + &row("compaction_boundary", ",\"nonce\":\"b0b00001\",\"pre_tokens\":6,\"trigger\":\"auto\""))
             .file(&classic(), row("copy", ",\"nonce\":\"b0b00001\",\"result\":\"late\",\"rel_path\":\"r/b.md\",\"pointer\":true")),
+        one("pointers")
+            .file(&format!("w/r/b/compact/2026-10-21_10-00-00_{}_c1-x.md", &SID[..8]), pointer("main", "a0a00000", "10", "/x/t1.jsonl"))
+            .file(&format!("w/r/b/compact/2026-10-21_11-00-00_{}_c1-x.md", &SID[..8]), pointer("main", "a0a00001", "11", "/x/té.jsonl"))
+            .file(&format!("w/r/b/compact/subagents/2026-10-21_12-00-00_{}_c1-x.md", &SID[..8]), pointer("sub", "a0a00002", "12", "/x/t3.jsonl")),
         one("relaunches")
             .file(&at(&format!("{SID}/relaunch-pending.jsonl")), pending)
             .file(&at(&format!("{SID}/jobs.jsonl")), "{\"ev\":\"job\",\"relaunch_of\":\"t1\",\"command_sha256\":\"s1\"}\n"),
@@ -1040,6 +1045,10 @@ fn the_sessions_state() {
     has(6, "continues this hour: 1 of 3\n");
     has(7, "unfiled 4");
     has(9, "unfiled not checked");
+    has(
+        12,
+        "pointers: 3 saved files hold no summary text; the full summaries are in Claude Code's transcript /x/té.jsonl and 2 more",
+    );
     has(
         11,
         "compactions: 7 in this session; last 5 (2 not ok) · join_conflict 1:\n",

@@ -9,8 +9,9 @@ use crate::corelib::status::join_copies;
 use crate::corelib::status::{
     health, idle, plugin, restart, rights, roots, session, usage, values, window,
 };
-use crate::corelib::{disposable_legacy, job_stop, rollup, rollup_rows};
+use crate::corelib::{disposable_legacy, gsd, job_stop, plugver, rollup, rollup_rows};
 use crate::jsonc::PStr;
+use crate::plat::fs;
 use crate::skills::core_queue;
 use crate::testkit::{Ctx, Tv};
 use crate::watch;
@@ -39,7 +40,8 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
     let (cwd, sid) = (opt.value("cwd"), rc.sid().map(<[u8]>::to_vec));
     let sid = sid.as_deref();
     if rc.watch().is_none() {
-        let mut out = plugin::plugin_lines(&rc, None);
+        let notice = plugver::line(&mut rc);
+        let mut out = plugin::plugin_lines(&rc, notice);
         out.extend(roots::root_lines(&rc));
         return Ok(out);
     }
@@ -50,7 +52,8 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
         .into_iter()
         .collect();
     out.extend(plugin::watcher_lines(&rc));
-    out.extend(plugin::plugin_lines(&rc, None));
+    let notice = plugver::line(&mut rc);
+    out.extend(plugin::plugin_lines(&rc, notice));
     let rows = |name: &[u8]| rollup::stream_rows(rc.stream_path(name).as_deref(), &[]);
     let (mods, classic) = match sid {
         Some(_) => (rows(b"mod"), rows(b"classic")),
@@ -65,6 +68,7 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
         out.push(window::settings_only_line(&rc));
     }
     if sid.is_some() {
+        out.extend(sid.and_then(|s| session::pointer_line(&rc, s)));
         let mut rolls = rollup_rows::rows(&rc.sid_dir().unwrap_or_default());
         join_copies(&mut rolls, &classic);
         out.extend(session::compaction_lines(&rc, &rolls));
@@ -97,7 +101,15 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
     out.extend(values::queue_lines(&rc));
     out.extend(roots::kept_lines(&rc));
     out.push(health::rulings_setting_line(&rc));
-    let unfiled = session::unfiled(&rc, || None, |_, _| true);
+    // (a missing --cwd: this process's folder)
+    let here = match cwd {
+        Some(c) => Some(c.to_vec()),
+        None => std::env::current_dir()
+            .ok()
+            .map(|d| fs::os_text(d.as_os_str())),
+    };
+    let find = || gsd::transcript_path(sid, None, &[here.as_deref()]);
+    let unfiled = session::unfiled(&rc, find, |_, _| true);
     out.extend(health::health_line(&classic, unfiled));
     let lines = watch::status::lines(&rc, &mut wctx, &|rule| rule.to_vec());
     out.extend(lines.into_iter().map(bytes));

@@ -3,12 +3,14 @@
 
 use super::health::Unfiled;
 use super::{Piece, at, digits, ev, glue, is_at, joined, last, text_of, text_or};
+use crate::corelib::copies::session_copies;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::settings_read::num_clamped;
 use crate::corelib::util;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
 use crate::timefmt;
+use std::collections::HashSet;
 
 /// @ESCALATIONS: the events counted, in the order shown.
 const ESCALATIONS: [&str; 27] = [
@@ -43,6 +45,39 @@ const ESCALATIONS: [&str; 27] = [
 
 /// The compactions listed.
 const LISTED: usize = 5;
+
+/// The `pointers:` line (cmd/status.pl `summary_form_lines`): how many of the session's saved files hold no
+/// summary text, and the transcript that has the newest one's.
+pub fn pointer_line(rc: &RunCtx, sid: &[u8]) -> Option<PStr> {
+    let mut l = session_copies(rc, sid, "sub", None);
+    l.extend(session_copies(rc, sid, "main", None));
+    l.retain(|c| c.pointer);
+    let paths: Vec<PStr> = l
+        .iter()
+        .map(|c| text_or(&c.front, "transcript_path", ""))
+        .collect();
+    let newest = paths.last()?;
+    let of: HashSet<_> = paths.iter().map(PStr::key_form).collect();
+    let file = if newest.b.is_empty() {
+        "".piece()
+    } else {
+        glue(&[&" ", &util::abbrev_text(newest)])
+    };
+    let more = match of.len() {
+        1 => String::new(),
+        n => format!(" and {} more", n - 1),
+    };
+    let (holds, is) = if l.len() == 1 {
+        ("file holds", "summary is")
+    } else {
+        ("files hold", "summaries are")
+    };
+    let head = format!(
+        "pointers: {} saved {holds} no summary text; the full {is} in Claude Code's transcript",
+        l.len()
+    );
+    Some(glue(&[&head, &file, &more]))
+}
 
 /// The `compactions:` block of the rollup rows, their copies joined (rollup::rows, `super::join_copies`).
 pub fn compaction_lines(rc: &RunCtx, rolls: &[Val]) -> Vec<PStr> {

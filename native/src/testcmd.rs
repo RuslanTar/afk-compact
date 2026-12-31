@@ -117,6 +117,8 @@ pub const PORTED: &[&str] = &[
     "rollup",
     "skills",
     "status",
+    "detect_tsv",
+    "copy_text",
 ];
 
 const USAGE: &str = "usage: __test ping | __test <builtin> --root DIR";
