@@ -598,8 +598,8 @@
     "vector:regex-spans/patterns.jsonl#private_path_classes.other-home",
     "vector:regex-spans/patterns.jsonl#private_path_classes.probe-tmp"
    ],
-   "today": "the handoff spec's private-path classes (spec.gen.ts:643-655: claude-projects and claude-jsonl under ~ or $HOME, other-home, probe-tmp) and its tmp-path clutter class (:926: /tmp/, /private/tmp/, /var/folders/, $TMPDIR, scratchpad/, tasks/*.output) are unix forms, except that other-home also matches a backslash Windows home (X:\\Users\\<name>\\, one or two backslashes, upper-case U only)",
-   "src": [{"at": "plugin/hooks/lib/spec.gen.ts:643-655,926", "has": ["/\\\\.claude/projects/", "[U]sers", "/tmp/claude-", "/var/folders/"]}],
+   "today": "the handoff spec's private-path classes (spec.gen.ts:648-660: claude-projects and claude-jsonl under ~ or $HOME, other-home, probe-tmp) and its tmp-path clutter class (:931: /tmp/, /private/tmp/, /var/folders/, $TMPDIR, scratchpad/, tasks/*.output) are unix forms, except that other-home also matches a backslash Windows home (X:\\Users\\<name>\\, one or two backslashes, upper-case U only)",
+   "src": [{"at": "plugin/hooks/lib/spec.gen.ts:648-660,931", "has": ["/\\\\.claude/projects/", "[U]sers", "/tmp/claude-", "/var/folders/"]}],
    "windows": [],
    "rule": "Windows equivalents change the spec, which is model-visible and under F-c; handled with W-TEXT",
    "plan_test": null,
@@ -677,10 +677,10 @@
    "pending": {
     "scenario:w-fs-3-link-fallback": "RW: a route-only scenario, written with RW's runner support; the base text's test is each link() site's fallback on NTFS and on a FAT-formatted virtual disk on the route"
    },
-   "today": "link() as a no-clobber create. When link() fails other than with EEXIST (tests/contract/inventory/links.tsv): copies.pm:278 has no fallback (the try loop ends, no mismatch copy is kept, the raw stash stays: settle_mismatch returns undef, drop_stash 0); skills/export.pm:114 has none (the export dies unless the target exists by then); skills/publish.pm:616 falls back to an exclusive create (O_CREAT|O_EXCL) of the same bytes",
+   "today": "link() as a no-clobber create. When link() fails other than with EEXIST (tests/contract/inventory/links.tsv): copies.pm:278 has no fallback (the try loop ends, no mismatch copy is kept, the raw stash stays: settle_mismatch returns undef, drop_stash 0); skills/export.pm:114 has none (the export dies unless the target exists by then); skills/publish.pm:641 falls back to an exclusive create (O_CREAT|O_EXCL) of the same bytes",
    "src": [
     {"at": "plugin/helper/lib/copies.pm:278-279", "has": ["link($tmp", "last unless $!{EEXIST}"]},
-    {"at": "plugin/helper/lib/skills/publish.pm:609,616", "has": ["link($tmp", "O_WRONLY | O_CREAT | O_EXCL"]},
+    {"at": "plugin/helper/lib/skills/publish.pm:634,641", "has": ["link($tmp", "O_WRONLY | O_CREAT | O_EXCL"]},
     {"at": "plugin/helper/lib/skills/export.pm:114,118", "has": ["link($tmp", "die \"export link"]},
     {"at": "plugin/helper/lib/copies.pm:278", "has": ["link($tmp, $cand)"]}
    ],

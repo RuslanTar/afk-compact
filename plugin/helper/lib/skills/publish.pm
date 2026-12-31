@@ -129,12 +129,13 @@ sub run {
     # or bg-copy's base; not an export, an imported copy or a file
     # outside the store).
     my @achain = grep { defined } skills::approvals::chain_doc($own_path, $ctx, $s->{session_id});
-    # An approval that a handoff of the own chain, in this folder or before the session's last one
-    # elsewhere, holds as used or denied is spent: no draft makes it `not yet used` again.
+    # An approval that a handoff of the own chain (this folder's, and the files before begin's) holds as
+    # used or denied or ends is spent: no draft makes it usable again. The user's words also count from
+    # the session's last handoff elsewhere.
     my $pin = skills::ctx::pin_read($ctx, $s->{session_id}) || {};
     my @line = map { skills::ctx::sid8($_) } $s->{session_id}, map { $_->{sid} } @{ skills::ctx::chain($ctx, $s->{session_id}) };
-    my $spent = skills::approvals::spent($own_path, (ref $pin->{last_handoff} eq 'HASH' ? $pin->{last_handoff}{path} : undef),
-        map { my $b = $_; map { my $f = $_; $f =~ /\.md\z/ && (grep { index($f, "_${_}_") > 0 } @line) ? "$b/$f" : () } skills::util::list_dir($b) } @{ skills::store::twin_buckets($ctx, $s->{bucket}) });
+    my $spent = skills::approvals::spent([ $own_path, map { my $b = $_; map { my $f = $_; $f =~ /\.md\z/ && (grep { index($f, "_${_}_") > 0 } @line) ? "$b/$f" : () } skills::util::list_dir($b) } @{ skills::store::twin_buckets($ctx, $s->{bucket}) } ],
+        [ ref $pin->{last_handoff} eq 'HASH' ? $pin->{last_handoff}{path} : undef ]);
     my $transcript = skills::approvals::transcript_path($ctx, $s->{session_id}, $s->{cwd}, $s->{worktree});
     # 0.1.5: the ledger's base is the own chain's previous file: the carry base when it is
     # own or chain, own_previous_handoff when the base is foreign (foreign lines are renumbered and
@@ -236,7 +237,7 @@ sub run {
     # model's Write held only the context-only shape. Only these lines are listed as checked.
     my ($rids, $rorg, $rents, $rwords) = ([], {}, [], {});
     if (defined $ht && !@$keep) {
-        (my $rbody, $rids, $rorg, $rents, $rwords) = skills::approvals::restore_standing($body, \@achain, $transcript, $s->{session_id});
+        (my $rbody, $rids, $rorg, $rents, $rwords) = skills::approvals::restore_standing($body, \@achain, $transcript, $s->{session_id}, $spent);
         $body = $rbody if @$rids;
     }
     # an approval moved to Open questions or put back here is not a dropped one
@@ -338,8 +339,32 @@ sub run {
             my $t = $1 eq 'words' ? qr/ \x{2014} words kept: .*/ : $1 eq 'mark' ? qr/^- Superseded: .*\n/m : @{ $mg->{add} } ? qr/^\Q$mg->{add}[-1]{text}\E\n/m : undef;
             $final =~ s/$t// if $t;
         }
+        # 0.1.29: it refuses once, with each line to write again; from then on publish puts them back
+        # itself, so no handoff is kept from being saved. An approval is only named: code never puts one
+        # back, and neither does it a line the lint would refuse.
         my $lost = skills::core::ledger_verify($ledger_base, $final, $mg);
-        _refuse($ctx, $row, 'ledger-lost ' . join(', ', @$lost) . "; draft kept at $dir/body.md") if @$lost;
+        if (@$lost) {
+            my @l = @{ $mg->{lost} };
+            my $lost_f = "$dir/$skills::stage::LOST_TOLD";
+            my @ok = grep { !$_->{appr} && !$lg->{check}->($_->{text}) } @l;
+            my %ok = map { $_ => 1 } @ok;
+            if (!-e $lost_f) {
+                for my $x (@l) {
+                    my $t = $ok{$x} ? $x->{text} : $x->{appr} ? 'an approval; write it with its present state' : 'its text may not be written; write it clean';
+                    skills::cli::say("LOST $x->{name}: $_") for split /\n/, $t;
+                }
+                skills::util::append_line($lost_f, "$_\n") for @$lost;
+                _refuse($ctx, $row, 'ledger-lost ' . join(', ', @$lost) . "; draft kept at $dir/body.md");
+            }
+            $final = skills::core::ledger_restore($final, \@ok) if @ok;
+            for my $x ([ 'ledger-restored', @ok ], [ 'approval-dropped', grep { $_->{appr} } @l ], [ 'ledger-withheld', grep { !$_->{appr} && !$ok{$_} } @l ]) {
+                my ($rule, @i) = @$x;
+                next unless @i;
+                skills::cli::say("ADVISORY $rule " . join(', ', map { $_->{name} } @i));
+                $why->($rule);
+                $row->{lint_rules} = [ sort keys %{ { map { $_ => 1 } @{ $row->{lint_rules} }, $rule } } ];
+            }
+        }
         if ($final ne $body) {
             $body = $final;
             $row->{bytes} = skills::util::blen($body);

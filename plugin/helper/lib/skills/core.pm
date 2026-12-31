@@ -49,7 +49,7 @@ package skills::core;
 #   settings::protected($resolved)     -> {globs => [{id, re}], user, invalid}
 #   settings::protected_user($name, $p) -> the id of the user's entry naming the branch | undef
 #   ledger::check($base, $draft, %o) / ledger::carry($draft, $res, %o) (0.1.5, stable ledger)
-#   ledgermerge::merge($base, $draft, %o) / verify / ids / in_copy (0.1.28, a draft of changes only)
+#   ledgermerge::merge($base, $draft, %o) / verify / restore / ids / ended / in_copy (0.1.28, a draft of changes only)
 use strict;
 use warnings;
 use utf8;
@@ -612,6 +612,12 @@ sub ledger_check { my ($base, $draft) = @_; return ledger::check($base, $draft, 
 # literals. bad: sub (text) -> true when the lint would refuse a line put back.
 sub ledger_merge { my ($base, $draft, $bad) = @_; return ledgermerge::merge($base, $draft, ledger_opts(), bad => $bad) }
 sub ledger_verify { my ($base, $final, $res) = @_; return ledgermerge::verify($base, $final, $res, ledger_opts()) }
+sub ledger_restore { my ($final, $lost) = @_; return ledgermerge::restore($final, $lost, ledger_opts()) }
+# ids ended by the marks of a text; only its headings, fences and lines with a mark are read
+sub ledger_ended {
+    my $t = join "\n", grep { /\bsuperseded\b/i || /\A(?:#|\s*(?:```|~~~))/ } split /\n/, $_[0] // '';
+    return $t =~ /\bsuperseded\b/i ? ledgermerge::ended($t, ledger_opts()) : [];
+}
 sub ledger_ids { my ($text) = @_; return ledgermerge::ids($text, ledger_opts()) }
 sub ledger_in_copy { my ($copy, $base, $draft) = @_; return ledgermerge::in_copy($copy, $base, $draft, ledger_opts()) }
 

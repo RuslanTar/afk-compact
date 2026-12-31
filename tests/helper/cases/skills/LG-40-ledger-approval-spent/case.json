@@ -85,7 +85,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY approval-quote line [0-9]+: U-4 goes to Open questions as Q-1, a re-ask; an earlier handoff of this session line records that this action was denied",
+     "^ADVISORY approval-quote line [0-9]+: U-4 goes to Open questions as Q-1, a re-ask; an earlier handoff of this session line records that the action of this approval, or of one in the same words, was denied",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -202,7 +202,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY approval-quote line [0-9]+: U-3 goes to Open questions as Q-[0-9]+, a re-ask; an earlier handoff of this session line records this approval as used, and it was given once",
+     "^ADVISORY approval-quote line [0-9]+: U-3 goes to Open questions as Q-[0-9]+, a re-ask; an earlier handoff of this session line records this approval, or one in the same words, as used, and it was given once",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -264,7 +264,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY approval-quote line [0-9]+: U-3 goes to Open questions as Q-[0-9]+, a re-ask; an earlier handoff of this session line records this approval as used, and it was given once",
+     "^ADVISORY approval-quote line [0-9]+: U-3 goes to Open questions as Q-[0-9]+, a re-ask; an earlier handoff of this session line records this approval, or one in the same words, as used, and it was given once",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -323,7 +323,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY approval-quote line [0-9]+: U-8 goes to Open questions as Q-[0-9]+, a re-ask; an earlier handoff of this session line records this approval as used, and it was given once",
+     "^ADVISORY approval-quote line [0-9]+: U-8 goes to Open questions as Q-[0-9]+, a re-ask; an earlier handoff of this session line records this approval, or one in the same words, as used, and it was given once",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [

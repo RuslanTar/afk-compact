@@ -266,7 +266,7 @@ class Planted(unittest.TestCase):
             for k in ("required_src", "required_anchor"):
                 f.pop(k)
         self.contract(drop)
-        self.fails(r"^REQUIRED publish --stage: the source requires it \(plugin/helper/lib/skills/stage\.pm:20\)")
+        self.fails(r"^REQUIRED publish --stage: the source requires it \(plugin/helper/lib/skills/stage\.pm:21\)")
 
     def test_getopt_required_added_in_source(self):
         self.edit("plugin/helper/lib/skills/session_cmds.pm",
@@ -1158,7 +1158,7 @@ class FollowedValuesAndReplies(unittest.TestCase):
 
     def test_stage_and_log_checks(self):
         self.edit("plugin/helper/lib/skills/stage.pm", "[0-9a-f]{8}\\z}", "[0-9a-f]{6}\\z}")
-        self.fails(r"^STALE SRC stamp --stage form: plugin/helper/lib/skills/stage\.pm:23 does not hold the pattern ")
+        self.fails(r"^STALE SRC stamp --stage form: plugin/helper/lib/skills/stage\.pm:24 does not hold the pattern ")
         self.fresh()
         self.edit("plugin/helper/cmd/log.pl", "$line =~ s/\\r?\\n+\\z//;", "$line =~ s/\\n+\\z//;")
         self.fails(r"^STALE SRC log --json form derived: plugin/helper/cmd/log\.pl:27 reads")

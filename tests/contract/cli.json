@@ -629,10 +629,10 @@
       "meaning": "`REFUSED: <reason>` printed; the refused request is not carried out, but what was written before the refusal stays: an args subcommand after args::init_sid has run rc::preamble (its once rows), `log --stream jobs` writes a jobs_caller_refused row, publish appends to attempts.log and logs a handoff_publish row, heal-check logs a heal row and `project init` a project_init row (each exit's writes_before; tools/contract-cli finds the getopt refusals that log a row first)",
       "src": "plugin/helper/lib/skills/cli.pm:3"
     },
-    "10": {"meaning": "`wait`: pending, the --max cap was reached; run the same command again", "src": "plugin/assets/handoff-spec.json:685"},
-    "11": {"meaning": "`wait`: stalled, no growth for --stall seconds", "src": "plugin/assets/handoff-spec.json:686"},
-    "12": {"meaning": "`wait`: ended, a --while guard stopped holding", "src": "plugin/assets/handoff-spec.json:687"},
-    "13": {"meaning": "`wait`: overdue, the --deadline passed", "src": "plugin/assets/handoff-spec.json:688"},
+    "10": {"meaning": "`wait`: pending, the --max cap was reached; run the same command again", "src": "plugin/assets/handoff-spec.json:690"},
+    "11": {"meaning": "`wait`: stalled, no growth for --stall seconds", "src": "plugin/assets/handoff-spec.json:691"},
+    "12": {"meaning": "`wait`: ended, a --while guard stopped holding", "src": "plugin/assets/handoff-spec.json:692"},
+    "13": {"meaning": "`wait`: overdue, the --deadline passed", "src": "plugin/assets/handoff-spec.json:693"},
     "64": {
       "meaning": "usage error (unknown subcommand, bad or unknown flag); the usage text on stderr: one line for the args and getopt subcommands, watch's three-line and report's two-line usage text. Nothing is done when the parser or the --sid check refuses; a usage die after args::init_sid comes after its once rows (rules, each exit's writes_before)",
       "src": "plugin/helper/lib/skills/cli.pm:3"
@@ -4140,54 +4140,54 @@
           "repeatable": false,
           "getopt_spec": "stage=s",
           "required": true,
-          "required_src": "plugin/helper/lib/skills/stage.pm:20",
+          "required_src": "plugin/helper/lib/skills/stage.pm:21",
           "required_anchor": "die skills::cli::usage('--stage is required') unless defined $dir && $dir ne '';",
           "form": [
             {
-              "src": "plugin/helper/lib/skills/stage.pm:23",
+              "src": "plugin/helper/lib/skills/stage.pm:24",
               "anchor": "m{/\\.staging/[0-9a-z]+-[0-9a-f]{8}\\z}",
               "pattern": "/\\.staging/[0-9a-z]+-[0-9a-f]{8}$",
               "start": "none",
-              "pattern_src": "plugin/helper/lib/skills/stage.pm:23",
+              "pattern_src": "plugin/helper/lib/skills/stage.pm:24",
               "end": "\\z",
               "derived": [
                 {
-                  "src": "plugin/helper/lib/skills/stage.pm:21",
+                  "src": "plugin/helper/lib/skills/stage.pm:22",
                   "anchor": "$dir = skills::util::abs_path($dir);",
                   "what": "made absolute: `~` expanded, a relative path joined to the current folder, then Cwd::abs_path (symlinks resolved) when that path exists"
                 },
-                {"src": "plugin/helper/lib/skills/stage.pm:22", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
+                {"src": "plugin/helper/lib/skills/stage.pm:23", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
               ],
               "invalid": "`REFUSED: no-stage`, exit 3",
               "invalid_exit": 3,
               "note": "the path must also be an existing directory (-d); the pattern is searched anywhere in the absolute path (no start anchor)"
             },
             {
-              "src": "plugin/helper/lib/skills/stage.pm:26",
+              "src": "plugin/helper/lib/skills/stage.pm:27",
               "anchor": "die skills::cli::refuse('no-stage') unless ref $s eq 'HASH' && $s->{session_id};",
               "test": "the stage's settings.json (read up to 262144 bytes) decodes as a JSON object with a true session_id",
               "derived": [
                 {
-                  "src": "plugin/helper/lib/skills/stage.pm:21",
+                  "src": "plugin/helper/lib/skills/stage.pm:22",
                   "anchor": "$dir = skills::util::abs_path($dir);",
                   "what": "made absolute: `~` expanded, a relative path joined to the current folder, then Cwd::abs_path (symlinks resolved) when that path exists"
                 },
-                {"src": "plugin/helper/lib/skills/stage.pm:22", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
+                {"src": "plugin/helper/lib/skills/stage.pm:23", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
               ],
               "invalid": "`REFUSED: no-stage`, exit 3",
               "invalid_exit": 3
             },
             {
-              "src": "plugin/helper/lib/skills/stage.pm:28",
+              "src": "plugin/helper/lib/skills/stage.pm:29",
               "anchor": "die skills::cli::refuse('no-stage')",
               "test": "settings.json's bucket, made absolute, is the folder two levels above the stage, and the stage folder's name is settings.json's sid8, `-`, nonce",
               "derived": [
                 {
-                  "src": "plugin/helper/lib/skills/stage.pm:21",
+                  "src": "plugin/helper/lib/skills/stage.pm:22",
                   "anchor": "$dir = skills::util::abs_path($dir);",
                   "what": "made absolute: `~` expanded, a relative path joined to the current folder, then Cwd::abs_path (symlinks resolved) when that path exists"
                 },
-                {"src": "plugin/helper/lib/skills/stage.pm:22", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
+                {"src": "plugin/helper/lib/skills/stage.pm:23", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
               ],
               "invalid": "`REFUSED: no-stage`, exit 3",
               "invalid_exit": 3
@@ -4210,7 +4210,7 @@
           "exit": 3,
           "form": "line",
           "pattern": "^REFUSED: no-stage$",
-          "src": "plugin/helper/lib/skills/stage.pm:23",
+          "src": "plugin/helper/lib/skills/stage.pm:24",
           "anchor": "die skills::cli::refuse('no-stage')"
         }
       ],
@@ -4245,54 +4245,54 @@
           "repeatable": false,
           "getopt_spec": "stage=s",
           "required": true,
-          "required_src": "plugin/helper/lib/skills/stage.pm:20",
+          "required_src": "plugin/helper/lib/skills/stage.pm:21",
           "required_anchor": "die skills::cli::usage('--stage is required') unless defined $dir && $dir ne '';",
           "form": [
             {
-              "src": "plugin/helper/lib/skills/stage.pm:23",
+              "src": "plugin/helper/lib/skills/stage.pm:24",
               "anchor": "m{/\\.staging/[0-9a-z]+-[0-9a-f]{8}\\z}",
               "pattern": "/\\.staging/[0-9a-z]+-[0-9a-f]{8}$",
               "start": "none",
-              "pattern_src": "plugin/helper/lib/skills/stage.pm:23",
+              "pattern_src": "plugin/helper/lib/skills/stage.pm:24",
               "end": "\\z",
               "derived": [
                 {
-                  "src": "plugin/helper/lib/skills/stage.pm:21",
+                  "src": "plugin/helper/lib/skills/stage.pm:22",
                   "anchor": "$dir = skills::util::abs_path($dir);",
                   "what": "made absolute: `~` expanded, a relative path joined to the current folder, then Cwd::abs_path (symlinks resolved) when that path exists"
                 },
-                {"src": "plugin/helper/lib/skills/stage.pm:22", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
+                {"src": "plugin/helper/lib/skills/stage.pm:23", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
               ],
               "invalid": "`REFUSED: no-stage`, exit 3",
               "invalid_exit": 3,
               "note": "the path must also be an existing directory (-d); the pattern is searched anywhere in the absolute path (no start anchor)"
             },
             {
-              "src": "plugin/helper/lib/skills/stage.pm:26",
+              "src": "plugin/helper/lib/skills/stage.pm:27",
               "anchor": "die skills::cli::refuse('no-stage') unless ref $s eq 'HASH' && $s->{session_id};",
               "test": "the stage's settings.json (read up to 262144 bytes) decodes as a JSON object with a true session_id",
               "derived": [
                 {
-                  "src": "plugin/helper/lib/skills/stage.pm:21",
+                  "src": "plugin/helper/lib/skills/stage.pm:22",
                   "anchor": "$dir = skills::util::abs_path($dir);",
                   "what": "made absolute: `~` expanded, a relative path joined to the current folder, then Cwd::abs_path (symlinks resolved) when that path exists"
                 },
-                {"src": "plugin/helper/lib/skills/stage.pm:22", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
+                {"src": "plugin/helper/lib/skills/stage.pm:23", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
               ],
               "invalid": "`REFUSED: no-stage`, exit 3",
               "invalid_exit": 3
             },
             {
-              "src": "plugin/helper/lib/skills/stage.pm:28",
+              "src": "plugin/helper/lib/skills/stage.pm:29",
               "anchor": "die skills::cli::refuse('no-stage')",
               "test": "settings.json's bucket, made absolute, is the folder two levels above the stage, and the stage folder's name is settings.json's sid8, `-`, nonce",
               "derived": [
                 {
-                  "src": "plugin/helper/lib/skills/stage.pm:21",
+                  "src": "plugin/helper/lib/skills/stage.pm:22",
                   "anchor": "$dir = skills::util::abs_path($dir);",
                   "what": "made absolute: `~` expanded, a relative path joined to the current folder, then Cwd::abs_path (symlinks resolved) when that path exists"
                 },
-                {"src": "plugin/helper/lib/skills/stage.pm:22", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
+                {"src": "plugin/helper/lib/skills/stage.pm:23", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
               ],
               "invalid": "`REFUSED: no-stage`, exit 3",
               "invalid_exit": 3
@@ -4401,7 +4401,7 @@
           "form": "line",
           "pattern": "^REFUSED: \\S.*$",
           "note": "no-stage, or an unsafe root",
-          "src": "plugin/helper/lib/skills/stage.pm:23",
+          "src": "plugin/helper/lib/skills/stage.pm:24",
           "anchor": "die skills::cli::refuse('no-stage')",
           "loose": "one pattern for every refusal of the code: the reasons are the texts of the skills::cli::refuse() calls and REFUSED prints at their lines; a port prints those texts, which this pattern only bounds"
         }
@@ -4446,54 +4446,54 @@
           "repeatable": false,
           "getopt_spec": "stage=s",
           "required": true,
-          "required_src": "plugin/helper/lib/skills/stage.pm:20",
+          "required_src": "plugin/helper/lib/skills/stage.pm:21",
           "required_anchor": "die skills::cli::usage('--stage is required') unless defined $dir && $dir ne '';",
           "form": [
             {
-              "src": "plugin/helper/lib/skills/stage.pm:23",
+              "src": "plugin/helper/lib/skills/stage.pm:24",
               "anchor": "m{/\\.staging/[0-9a-z]+-[0-9a-f]{8}\\z}",
               "pattern": "/\\.staging/[0-9a-z]+-[0-9a-f]{8}$",
               "start": "none",
-              "pattern_src": "plugin/helper/lib/skills/stage.pm:23",
+              "pattern_src": "plugin/helper/lib/skills/stage.pm:24",
               "end": "\\z",
               "derived": [
                 {
-                  "src": "plugin/helper/lib/skills/stage.pm:21",
+                  "src": "plugin/helper/lib/skills/stage.pm:22",
                   "anchor": "$dir = skills::util::abs_path($dir);",
                   "what": "made absolute: `~` expanded, a relative path joined to the current folder, then Cwd::abs_path (symlinks resolved) when that path exists"
                 },
-                {"src": "plugin/helper/lib/skills/stage.pm:22", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
+                {"src": "plugin/helper/lib/skills/stage.pm:23", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
               ],
               "invalid": "`REFUSED: no-stage`, exit 3",
               "invalid_exit": 3,
               "note": "the path must also be an existing directory (-d); the pattern is searched anywhere in the absolute path (no start anchor)"
             },
             {
-              "src": "plugin/helper/lib/skills/stage.pm:26",
+              "src": "plugin/helper/lib/skills/stage.pm:27",
               "anchor": "die skills::cli::refuse('no-stage') unless ref $s eq 'HASH' && $s->{session_id};",
               "test": "the stage's settings.json (read up to 262144 bytes) decodes as a JSON object with a true session_id",
               "derived": [
                 {
-                  "src": "plugin/helper/lib/skills/stage.pm:21",
+                  "src": "plugin/helper/lib/skills/stage.pm:22",
                   "anchor": "$dir = skills::util::abs_path($dir);",
                   "what": "made absolute: `~` expanded, a relative path joined to the current folder, then Cwd::abs_path (symlinks resolved) when that path exists"
                 },
-                {"src": "plugin/helper/lib/skills/stage.pm:22", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
+                {"src": "plugin/helper/lib/skills/stage.pm:23", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
               ],
               "invalid": "`REFUSED: no-stage`, exit 3",
               "invalid_exit": 3
             },
             {
-              "src": "plugin/helper/lib/skills/stage.pm:28",
+              "src": "plugin/helper/lib/skills/stage.pm:29",
               "anchor": "die skills::cli::refuse('no-stage')",
               "test": "settings.json's bucket, made absolute, is the folder two levels above the stage, and the stage folder's name is settings.json's sid8, `-`, nonce",
               "derived": [
                 {
-                  "src": "plugin/helper/lib/skills/stage.pm:21",
+                  "src": "plugin/helper/lib/skills/stage.pm:22",
                   "anchor": "$dir = skills::util::abs_path($dir);",
                   "what": "made absolute: `~` expanded, a relative path joined to the current folder, then Cwd::abs_path (symlinks resolved) when that path exists"
                 },
-                {"src": "plugin/helper/lib/skills/stage.pm:22", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
+                {"src": "plugin/helper/lib/skills/stage.pm:23", "anchor": "$dir =~ s{/+\\z}{};", "what": "trailing slashes removed"}
               ],
               "invalid": "`REFUSED: no-stage`, exit 3",
               "invalid_exit": 3
@@ -4552,19 +4552,21 @@
         {
           "exit": [0, 3],
           "form": "lines",
-          "pattern": ["^(LINT|ADVISORY) \\S+( .*)?$", "^  why: .+ · fix: .+$"],
+          "pattern": ["^(LINT|ADVISORY) \\S+( .*)?$", "^LOST .+: .+$", "^  why: .+ · fix: .+$"],
           "note": "every lint line as built; after the first line of each id `  why: <why> · fix: <fix>`",
-          "src": "plugin/helper/lib/skills/publish.pm:294",
+          "src": "plugin/helper/lib/skills/publish.pm:295",
           "anchor": "skills::cli::say(\"LINT $_->[0] $_->[1]\")",
           "sites": [
-            "plugin/helper/lib/skills/publish.pm:292",
-            "plugin/helper/lib/skills/publish.pm:318",
-            "plugin/helper/lib/skills/publish.pm:497",
-            "plugin/helper/lib/skills/publish.pm:304",
-            "plugin/helper/lib/skills/publish.pm:307",
-            "plugin/helper/lib/skills/publish.pm:313",
-            "plugin/helper/lib/skills/publish.pm:316",
-            "plugin/helper/lib/skills/publish.pm:475"
+            "plugin/helper/lib/skills/publish.pm:354",
+            "plugin/helper/lib/skills/publish.pm:363",
+            "plugin/helper/lib/skills/publish.pm:293",
+            "plugin/helper/lib/skills/publish.pm:319",
+            "plugin/helper/lib/skills/publish.pm:522",
+            "plugin/helper/lib/skills/publish.pm:305",
+            "plugin/helper/lib/skills/publish.pm:308",
+            "plugin/helper/lib/skills/publish.pm:314",
+            "plugin/helper/lib/skills/publish.pm:317",
+            "plugin/helper/lib/skills/publish.pm:500"
           ],
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
@@ -4573,28 +4575,28 @@
           "form": "line",
           "pattern": "^Wrote handoff to: .+$",
           "note": "the receipt",
-          "src": "plugin/helper/lib/skills/publish.pm:511",
+          "src": "plugin/helper/lib/skills/publish.pm:536",
           "anchor": "skills::cli::say(\"Wrote handoff to: $path\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Exported to repository: .+ \\(untracked; review and commit it yourself\\)$",
-          "src": "plugin/helper/lib/skills/publish.pm:520",
+          "src": "plugin/helper/lib/skills/publish.pm:545",
           "anchor": "skills::cli::say(\"Exported to repository: $x->{rel} (untracked; review and commit it yourself)\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Export refused: .+$",
-          "src": "plugin/helper/lib/skills/publish.pm:524",
+          "src": "plugin/helper/lib/skills/publish.pm:549",
           "anchor": "skills::cli::say(\"Export refused: $why\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Not exported: repository asks for repo mode; accept it by adding .+ to repo_roots in /config$",
-          "src": "plugin/helper/lib/skills/publish.pm:529",
+          "src": "plugin/helper/lib/skills/publish.pm:554",
           "anchor": "skills::cli::say(\"Not exported: repository asks for repo mode;"
         },
         {
@@ -4608,15 +4610,15 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/publish.pm:531"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/publish.pm:556"},
         "3": {
           "meaning": "refused: the result so far, then `REFUSED: <reason>` and any lines after it",
           "src": "plugin/helper/lib/skills/cli.pm:43",
           "writes_before": {
-            "src": "plugin/helper/lib/skills/publish.pm:722",
+            "src": "plugin/helper/lib/skills/publish.pm:747",
             "anchor": "$ctx->log('handoff_publish', $row);",
-            "what": "a refusal after _attempt has appended a line to the bucket's attempts.log, and _refuse logs a handoff_publish row with result REFUSED:<class> before it dies; the lint refusal (publish.pm:323) logs a handoff_publish row with result REFUSED:lint the same way",
-            "cites": [{"at": "plugin/helper/lib/skills/publish.pm:323", "has": ["die skills::cli::refuse(sprintf('lint (%d blocking); draft kept"]}]
+            "what": "a refusal after _attempt has appended a line to the bucket's attempts.log, and _refuse logs a handoff_publish row with result REFUSED:<class> before it dies; the lint refusal (publish.pm:324) logs a handoff_publish row with result REFUSED:lint the same way",
+            "cites": [{"at": "plugin/helper/lib/skills/publish.pm:324", "has": ["die skills::cli::refuse(sprintf('lint (%d blocking); draft kept"]}]
           }
         },
         "64": {
@@ -6334,24 +6336,24 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "done: a --for condition holds", "src": "plugin/assets/handoff-spec.json:683", "anchor": "\"done\": 0"},
+        "0": {"meaning": "done: a --for condition holds", "src": "plugin/assets/handoff-spec.json:688", "anchor": "\"done\": 0"},
         "3": {
           "meaning": "refused: a marker: or exit: path that is not a regular file or cannot be read (the --for forms), or the spec lacks the wait keys",
-          "src": "plugin/assets/handoff-spec.json:684",
+          "src": "plugin/assets/handoff-spec.json:689",
           "anchor": "\"refused\": 3"
         },
-        "10": {"meaning": "pending: --max reached", "src": "plugin/assets/handoff-spec.json:685", "anchor": "\"pending\": 10"},
-        "11": {"meaning": "stalled", "src": "plugin/assets/handoff-spec.json:686", "anchor": "\"stalled\": 11"},
-        "12": {"meaning": "ended: a --while guard broke", "src": "plugin/assets/handoff-spec.json:687", "anchor": "\"ended\": 12"},
-        "13": {"meaning": "overdue: --deadline passed", "src": "plugin/assets/handoff-spec.json:688", "anchor": "\"overdue\": 13"},
+        "10": {"meaning": "pending: --max reached", "src": "plugin/assets/handoff-spec.json:690", "anchor": "\"pending\": 10"},
+        "11": {"meaning": "stalled", "src": "plugin/assets/handoff-spec.json:691", "anchor": "\"stalled\": 11"},
+        "12": {"meaning": "ended: a --while guard broke", "src": "plugin/assets/handoff-spec.json:692", "anchor": "\"ended\": 12"},
+        "13": {"meaning": "overdue: --deadline passed", "src": "plugin/assets/handoff-spec.json:693", "anchor": "\"overdue\": 13"},
         "64": {
           "meaning": "usage: a bad --for or --while (the flags' forms: no cond_res or guard_res match, a bad pid, a marker regex too long, holding a forbidden text or not compiling), --max, --stall or --deadline out of form, --stall without a marker: or exit: --for, a stray argument",
-          "src": "plugin/assets/handoff-spec.json:689",
+          "src": "plugin/assets/handoff-spec.json:694",
           "anchor": "\"usage\": 64"
         },
         "70": {
           "meaning": "internal: the hard alarm at --max + 5 s (an overrun)",
-          "src": "plugin/assets/handoff-spec.json:690",
+          "src": "plugin/assets/handoff-spec.json:695",
           "anchor": "\"internal\": 70"
         },
         "130": {"meaning": "SIGINT", "src": "plugin/helper/lib/skills/wait.pm:67", "anchor": "128 + 2"},

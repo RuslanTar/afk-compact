@@ -10,13 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - Claude now writes much less for each handoff in a long session: only the constraints, requests and decisions that are new or changed. The plugin puts the unchanged ones back word for word, so the saved handoff is as complete, and as long, as before.
 - When a newer rule of yours replaces an older one, the handoff now keeps your older words beside the note that it was replaced. Before, they could disappear when only a part of the rule had changed.
-- When Claude shortens a line about a rule or request of yours, or a decision, to a note such as "done", the plugin adds your own words or the decision's text back to that line. A note about several lines at once, such as "D-1, D-2: unchanged", replaces none of them.
+- When Claude shortens a line about a rule, request or decision to a note such as "done", the plugin adds your own words or the decision's text back to that line.
+- A note about several lines at once, such as "D-1, D-2: unchanged", replaces none of them and leaves with the next handoff.
 - After a handoff is saved, the plugin names the decisions and rules that were replaced or reworded, any approval that was left out, and the lines it could not take over, so nothing leaves the list without a word.
 - When a rule or request of yours stands only in the summary of a compaction, and not in the handoff, the plugin now tells Claude before it writes, so that Claude can add it, and names it if it was left out.
 
 ### Fixed
 
-- A permission you gave once and that was used, or that was denied, no longer becomes usable again when a later handoff still lists it as not used. The plugin asks you again.
+- A permission that was used, denied or replaced by a newer rule of yours no longer becomes usable again when a later handoff lists it once more, in other words or under another number. The plugin asks you, also after a second yes in exactly the same words.
+- The last check before a handoff is saved can no longer keep it from being saved: it asks Claude once for a missing line, then puts the line back itself.
 - A handoff no longer loses a further sentence of yours in a request when the request's status changes.
 - When the previous handoff file was cut off, Claude is now told so, and where the missing lines stand.
 - A handoff under a new topic name no longer starts without your earlier rules and decisions: it goes on from the session's last handoff in the other folder. Tell Claude that it is separate work to start without them.

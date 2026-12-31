@@ -288,6 +288,8 @@ sub lint {
         require skills::begin;
         my $free = skills::begin::next_ids(map { { body => $_ } } grep { defined } $in->{ledger_base}, $body, $in->{previous}, $in->{own_previous}, $in->{ledger_copy}, ($in->{extra} || {})->{'ledger.md'});
         for my $u (@{ $ck->{reused} }) {
+            # a spent approval goes to Open questions, so it needs no id of its own
+            next if ($approvals->{why}{"line $u->[1]"} // '') =~ /\A(?:used|denied|ended)\z/;
             my $k = substr $u->[0], 0, 1;
             push @block, [ 'ledger-id-reuse', "line $u->[1] $u->[0] (free: $k-" . $free->{$k}++ . ')' ];
         }

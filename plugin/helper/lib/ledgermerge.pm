@@ -8,14 +8,16 @@ package ledgermerge;
 # that belongs to it: the indented lines under it and unmarked text right behind it.
 #
 # One question, one rule, by the form of the whole line, never by a word somewhere in it:
-#   - What replaces a base line? The same item written out: one id at the start and the template's
+#   - What replaces a base line? The same item written out: its id at the start and the template's
 #     form of its kind behind it (U-: quoted words, or ask and quoted words; D-, X-: a `— because`,
-#     or rejected or refuted, a text and a dash).
-#     A quoted text of the user that the new U- line lacks is added to it (`words kept:`).
+#     or rejected or refuted, a text and a dash). Written out under several ids it is that item under
+#     each of them, one line an id. A quoted text of the user that the new U- line lacks is added to
+#     it (`words kept:`).
 #   - Any other line with that one id is a remark on it: the old text goes behind the remark
-#     (`words kept:`, for D- and X- `earlier text:`). A line with several ids replaces nothing: each
-#     item comes back, and an ask still open takes a status of the template from it (`status done; was:
-#     open`).
+#     (`words kept:`, for D- and X- `earlier text:`).
+#   - Any other line with several ids is a note. It replaces nothing: each item comes back, and an ask
+#     still open takes a status of the template from it (`status done; was: open`). A note of the base
+#     comes back only while one of its ids has no line of its own; else it is named by its number.
 #   - What ends an item? A `Superseded: <id> by <id>` at the start of a line or a clause, outside
 #     quotes, code and fences. A D- or X- item it names leaves and is named (retired); a U- item stays
 #     beside it. The mark itself stays: only a mark that names the same ids stands for it, and an
@@ -32,8 +34,11 @@ package ledgermerge;
 #       renumbered [[old, new]…], changed [[id, draft line]…], state (only an ask's status or a check
 #       stamp changed; publish does not print it, so verify looks these rows up), unnumbered
 #       [base line…]}
-#   verify(base, final, merge result, %o) -> [what is missing: an id, `line <n>`, `mark of <id>`]
+#   verify(base, final, merge result, %o) -> [what is missing: an id, `line <n>`, `mark of <id>`]; the
+#       merge result gains lost => [{name, sec, text (the base's lines), appr}…]
+#   restore(final, [lost…], %o) -> the text with those lines in it, each in its section
 #   ids(text, %o) -> the ids that lead the entries of the text's ledger sections
+#   ended(text, %o) -> the ids that a Superseded mark of the text ends
 #   in_copy(copy, base, draft, %o) -> the U- ids of a later summary copy that neither file covers
 #   o: ledger_opts of skills::core, bad => sub (text) -> true when the lint would refuse the text
 use strict;
@@ -45,14 +50,16 @@ use ledger ();
 my $ID = qr/\b([UDX])-0*([0-9]+)\b/;
 my $RANGE = idrange::re(kinds => 'UDX');
 my $SEP = qr/(?:\s|,|\/|&|\+|\b(?:and|or|to|through)\b|\x{2013})/;
-my $QUOTED = qr/"[^"]*"|\x{201c}[^\x{201d}]*\x{201d}/;
+my $QUOTED = qr/"[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|\x{201e}[^\x{201c}\x{201d}]*[\x{201c}\x{201d}]|\x{ab}[^\x{bb}]*\x{bb}/;
+my $OPEN = qr/["\x{201c}\x{201e}\x{ab}]/;   # what a quoted text starts with
+my $CHAR = qr/[^"\x{201c}\x{201e}\x{ab}]/;
 my $DASH = qr/\s+(?:\x{2014}|\x{2013}|-{1,2})\s+/;
 my $STAMPED = qr/(?:\s*\([^()\n]*\))?/;
 my $KEPT = qr/\s+\x{2014}\s+(?:words kept|earlier text):\s+/;
 # The pointer lines the plugin's texts have asked for, whole lines (ids at the start make an item).
-my $POINTER = qr/\A(?:[^"\x{201c}]*\bsettled; full text in [^"\x{201c}]+|[0-9]+ more ledger lines in \S+)\z/;
+my $POINTER = qr/\A(?:$CHAR*\bsettled; full text in $CHAR+|[0-9]+ more ledger lines in \S+)\z/;
 # A row of a summary copy that only refers to the handoff.
-my $SAME = qr/\A(?:unchanged|carried)(?:\s*[;,.:]\s*(?:full text in|see)\s[^"\x{201c}]*)?\.?\z/i;
+my $SAME = qr/\A(?:unchanged|carried)(?:\s*[;,.:]\s*(?:full text in|see)\s$CHAR*)?\.?\z/i;
 my %RANK = (U => 1, D => 2, X => 3);
 
 sub _ids_in {
@@ -73,7 +80,7 @@ sub _lead {
     while ($t =~ /\G$SEP*($RANGE|[UDX]-[0-9]+\b)/gc) { push @k, $1; $end = pos $t }
     return ([], $t) unless @k;
     my $rest = substr $t, $end;
-    my $loose = @k > 1 && $rest !~ /\A\s*(?:\z|[:.;|("\x{201c}\x{2014}\x{2013}\x{b7}-])/ ? 1 : 0;
+    my $loose = @k > 1 && $rest !~ /\A\s*(?:\z|$OPEN|[:.;|(\x{2014}\x{2013}\x{b7}-])/ ? 1 : 0;
     $rest =~ s/\A\s*(?:[:.)|]|\x{2014}|\x{2013}|-)?\s*//;
     for my $x (@k) { $x =~ s/-0+(?=[0-9])/-/ unless $x =~ /$RANGE/ }
     return (\@k, $rest, $loose);
@@ -125,7 +132,7 @@ sub _sections {
 
 # _items(text, \%o, draft => 1) -> ([item…], [index of each other nonblank ledger-section line]).
 # item: {n, end (its first and last line index), sec, kind (entry, mark, pointer), toks, ids, loose,
-# one (it is led by one id), rest (behind the ids, on one line), text (its lines), flat (them on one
+# one (it is led by one id), named (every id it is about), rest (behind the ids, on one line), text (its lines), flat (them on one
 # line), key (equal items have one), norm (without the id), full (the item written out), appr, marks, tag}
 # In a draft the lines of a closed code fence are no items and no marks (an example holds nothing).
 sub _items {
@@ -168,8 +175,12 @@ sub _items {
         $it->{norm} = lc ledger::_text("- U-0: $it->{rest}", $o);
         $it->{key} = join '|', $it->{kind}, join(',', @{ $it->{toks} }), $it->{norm};
         $it->{full} = $it->{kind} eq 'entry' && _full($it->{toks}[0], $it->{rest});
+        $it->{named} = [ map { _ids_in($_) } @{ $it->{toks} } ];
         # `U-2: done \x{b7} U-3: done` is a line of several ids too
-        $it->{one} = 0 if !$it->{full} && $it->{rest} =~ /[;|\x{b7}]\s*[UDX]-[0-9]+\s*:/;
+        if (!$it->{full} && $it->{rest} =~ /[;|\x{b7}]\s*[UDX]-[0-9]+\s*:/) {
+            $it->{one} = 0;
+            push @{ $it->{named} }, map { _ids_in($_) } map { @{ (_lead($_))[0] } } _clauses($it->{rest});
+        }
         $it->{appr} = $it->{kind} eq 'entry' && ($it->{sec} eq ($o->{approvals} // '') || _approval($it)) ? 1 : 0;
         $it->{marks} = _marks($it->{flat}, $it->{kind} eq 'entry' ? $it->{ids} : undef);
         $it->{tag} = $o->{tag_re} && $it->{flat} =~ /($o->{tag_re})/ ? $1 : undef;
@@ -181,7 +192,7 @@ sub _items {
 sub _full {
     my ($id, $rest) = @_;
     $rest =~ s/\A\(struck\)\s*//;
-    return $rest =~ /\A(?:ask\b[^"\x{201c}]*)?$QUOTED/ ? 1 : 0 if $id =~ /\AU-/;
+    return $rest =~ /\A(?:ask\b$CHAR*)?$QUOTED/ ? 1 : 0 if $id =~ /\AU-/;
     $rest =~ s/$QUOTED/"/g;
     return $rest =~ /\S(?:$DASH)because\b/i || ($id =~ /\AX-/ && $rest =~ /\A(?:rejected|refuted)\s+\S.*?$DASH\S/i) ? 1 : 0;
 }
@@ -191,8 +202,22 @@ sub _full {
 sub _approval {
     my ($it) = @_;
     return 0 unless $it->{toks}[0] =~ /\AU-/;
-    return 1 if $it->{rest} =~ /\A(?:\(struck\)\s*)?[^\w"\x{201c}]*(?:approval\b|approved\b[^\w"\x{201c}]*["\x{201c}])/i;
+    return 1 if $it->{rest} =~ /\A(?:\(struck\)\s*)?(?:(?!\w)$CHAR)*(?:approval\b|approved\b(?:(?!\w)$CHAR)*$OPEN)/i;
     return $it->{rest} =~ s/$QUOTED/ /gr =~ /${DASH}action\s.*\x{b7}\s*targets\s/i ? 1 : 0;
+}
+
+# `done \x{b7} U-3: done` -> (done, U-3: done)
+sub _clauses { return split /\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/, $_[0] }
+
+# An item written out under several ids (`D-6, D-8: <choice> \x{2014} because \x{2026}`), as one line an id; ()
+# for any other line. An id range stays: the lint has the draft's written as its ids.
+sub _each {
+    my ($it) = @_;
+    return () if $it->{kind} ne 'entry' || $it->{one} || !$it->{full} || $it->{loose} || $it->{appr} || @{ $it->{toks} } != @{ $it->{ids} };
+    my ($l, @more) = split /\n/, $it->{text};
+    my ($in) = $l =~ /\A([ \t]*)/;
+    my (undef, $rest) = _lead(ledger::norm_line($l) =~ s/\A\s*(?:[-*+]\s+)?//r);
+    return map { [ $_, join "\n", "$in- $_: $rest", @more ] } @{ $it->{ids} };
 }
 
 sub _item {
@@ -213,7 +238,7 @@ sub _item {
 
 # ---- what a new line of an item must still hold of the old one
 
-sub _fold { return lc($_[0]) =~ tr/\x{201c}\x{201d}/""/r =~ s/\s+/ /gr }
+sub _fold { return lc($_[0]) =~ tr/\x{201c}\x{201d}\x{201e}\x{ab}\x{bb}/"""""/r =~ s/\s+/ /gr }
 
 # The parts of an entry's text: what it says itself, then each text kept from before.
 sub _parts {
@@ -223,7 +248,7 @@ sub _parts {
 }
 
 # A part without an ask's status.
-sub _core { my ($p) = @_; return $p =~ /\Aask\b/ ? $p =~ s/((?:[^"\x{201c}]|$QUOTED)*?)$DASH(?=status\b).*\z/$1/sr : $p }
+sub _core { my ($p) = @_; return $p =~ /\Aask\b/ ? $p =~ s/((?:$CHAR|$QUOTED)*?)$DASH(?=status\b).*\z/$1/sr : $p }
 
 # The clause of a text that holds a quoted text.
 sub _clause {
@@ -243,14 +268,14 @@ sub _missing {
     my @out;
     my $put = sub { push @out, $_[0]; $have .= "\n" . _fold($_[0]) };
     for my $n (0 .. $#p) {
-        my $c = _core($p[$n]) =~ s/\Aask\s+(?=["\x{201c}])//r;
+        my $c = _core($p[$n]) =~ s/\Aask\s+(?=$OPEN)//r;
         # an old remark goes when a newer one takes its place
         $put->($c) if !$full && ($n || @p == 1 || _full($b->{ids}[0], $p[$n])) && $c =~ /\S/ && index($have, _fold($c)) < 0;
         next unless $user;
         my $first = 1;
         while ($p[$n] =~ /($QUOTED)/g) {
             my ($q, $at) = ($1, $-[0]);
-            if ($q =~ /\w/ && index($have, _fold($q)) < 0) {
+            if ($q !~ /\A.\s*.\z/ && index($have, _fold($q)) < 0) {
                 my $i = $first ? index($c, $q) : -1;
                 $put->($i >= 0 ? substr($c, $i) : _clause($p[$n], $q));
             }
@@ -280,12 +305,29 @@ sub merge {
     $r{text} = $draft;
     return \%r unless defined $base && $base =~ /\S/;
     my ($bi, $bo) = _items($base, \%o);
+    my %bkey = map { $_->{key} => 1 } grep { !$_->{appr} } @$bi;
+    # an item the draft writes out under several ids is written as one line an id; $dn: the draft's line
+    # of each line of that text
     my ($di, $do) = _items($draft, \%o, draft => 1);
+    my $dn = [ 0 .. ($draft =~ tr/\n//) ];
+    if (my %split = map { my @e = $bkey{ $_->{key} } ? () : _each($_); @e ? ($_->{n} => [ $_, @e ]) : () } @$di) {
+        my @l = split /\n/, $draft, -1;
+        my @new;
+        $dn = [];
+        for (my $i = 0; $i < @l; $i++) {
+            my ($it, @e) = @{ $split{$i} || [] };
+            my @x = $it ? map { split /\n/, $_->[1] } @e : ($l[$i]);
+            push @new, @x;
+            push @$dn, ($i) x @x;
+            $i = $it->{end} if $it;
+        }
+        $draft = join "\n", @new;
+        ($di, $do) = _items($draft, \%o, draft => 1);
+    }
     my @bl = split /\n/, $base;
     my @dl = split /\n/, $draft;
     my $bad = $o{bad} || sub { 0 };
     my $bsec = _sections($base, \%o);
-    my %bkey = map { $_->{key} => 1 } grep { !$_->{appr} } @$bi;
     # new: the draft's lines of one id; remark: the ask status a line of several ids gives each
     my (%dkey, %dnorm, %new, %remark, %appr, @marks);
     for my $d (@$di) {
@@ -300,7 +342,7 @@ sub merge {
             next;
         }
         if ($d->{one}) { push @{ $new{ $d->{ids}[0] } }, $d; next }
-        my @c = split /\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/, $d->{rest};
+        my @c = _clauses($d->{rest});
         for my $c ([ $d->{toks}, $c[0] // '' ], map { [ (_lead($_))[0, 1] ] } @c[ 1 .. $#c ]) {
             next unless $c->[1] =~ /\A(?:status\s+)?((?:partly|done|superseded)\b.*)/;
             my $st = $1;
@@ -319,7 +361,7 @@ sub merge {
     push @marks, map { @{ $_->{marks} } } grep { $_->{kind} eq 'mark' } @$bi;
     my (%edit, %once);
     my $say = sub { my ($k, @i) = @_; push @{ $r{$k} }, grep { !$once{"$k $_"}++ } @i };
-    my $changed = sub { my ($i, $d) = @_; push @{ $r{changed} }, [ $i, $d->{n} + 1 ] unless $once{"c $i"}++ };
+    my $changed = sub { my ($i, $d) = @_; push @{ $r{changed} }, [ $i, $dn->[ $d->{n} ] + 1 ] unless $once{"c $i"}++ };
     # $form: the draft says something of the item, or no line of it could stand for the item
     my $add = sub {
         my ($t, $sec, $ids, $form, $name) = @_;
@@ -340,7 +382,15 @@ sub merge {
             $add->($t, $sec, $m->{old}, 1);
         }
     };
-    for my $b (@$bi) {
+    # an item of the base under several ids is one item an id once the draft says anything of one of them
+    my @base = map {
+        my $b = $_;
+        my @e = grep({ $new{$_} || $ended{$_} } @{ $b->{ids} }) && !$dkey{ $b->{key} } ? _each($b) : ();
+        @e ? map({ my ($id, $t) = @$_; +{ %$b, toks => [$id], ids => [$id], named => [$id], one => 1, text => $t,
+                                          flat => $t =~ s/\s+/ /gr, key => join('|', 'entry', $id, $b->{norm}) } } @e) : $b;
+    } @$bi;
+    my @notes;
+    for my $b (@base) {
         my @ids = @{ $b->{ids} };
         my $line = 'line ' . ($b->{n} + 1);
         if ($b->{appr}) {
@@ -374,6 +424,7 @@ sub merge {
         my $leaves = @ids && @ids == @{ $b->{toks} } && !$full && !grep { /\AU-/ || !$ended{$_} } @ids;
         $say->('retired', grep { $ended{$_} && !($user && $was{$_}) } @ids) if $leaves || ($user && !$full);
         if ($leaves) { $hand_over->($b); next }
+        if ($b->{kind} eq 'entry' && !$b->{one} && !$b->{full}) { push @notes, [ $b, $to ]; next }
         if (!$b->{one}) { $add->($b->{text}, $to, [@ids], 1, (@ids ? undef : $line)); next }
         my $id = $ids[0];
         if (!@new) {
@@ -385,7 +436,7 @@ sub merge {
             # an ask still open whose end stands on another line gets that status, so it is not open again
             my $st = $ended{$id} || $was{$id} ? (defined $by{$id} ? "superseded by $by{$id}" : undef) : $remark{$id};
             my $t = $b->{text};
-            $t =~ s/\A((?:[^"\x{201c}]|$QUOTED)*?$DASH)status\s+(?=(?:open|partly)\b)/$1status $st; was: / if $b->{rest} =~ /\Aask\b/ && defined $st;
+            $t =~ s/\A((?:$CHAR|$QUOTED)*?$DASH)status\s+(?=(?:open|partly)\b)/$1status $st; was: / if $b->{rest} =~ /\Aask\b/ && defined $st;
             $add->($t, $to, [$id], $ended{$id} || defined $remark{$id});
             next;
         }
@@ -403,6 +454,16 @@ sub merge {
             my ($cb, $cd) = map { _fold(_core((_parts($_, \%o))[0] // '')) } $b, $d;
             if ($b->{rest} =~ /\Aask\b/ && $cb eq $cd) { $say->('state', $id) } else { $changed->($id, $d) }
         }
+    }
+    # a note of the base speaks of its time: with a line of its own for each id (or the mark that ends it)
+    # it goes, named by its number
+    my %own = map { $_ => 1 } keys %ended, keys %was, map({ $_->[0] } @{ $r{renumbered} }), map { @{ $_->{ids} } }
+        grep { $_->{one} } @$di, map { _item((split /\n/, $_->{text})[0], \%o) // () } @{ $r{add} };
+    for my $n (@notes) {
+        my ($b, $to) = @$n;
+        if (grep { !$own{$_} } @{ $b->{named} }) { $add->($b->{text}, $to, [ @{ $b->{ids} } ], 1, 'line ' . ($b->{n} + 1)); next }
+        push @{ $r{unnumbered} }, $b->{n} + 1;
+        $hand_over->($b);
     }
     my %have = map { s/\s+\z//r => 1 } @dl;
     for my $i (@$bo) {
@@ -481,11 +542,15 @@ sub _write {
 }
 
 # verify: the written text against the base, with patterns of its own, so a fault in the reading above
-# cannot pass both. A row of the base is a line led by an id, with its lines. Each row of User
-# constraints and Decisions stands in the final text (its lines; or its text without an ask's status
-# and check stamps), or a list that publish prints has its id (its number, for a line without one);
-# every quoted text of a U- row stands there whatever the lists say, unless it was withheld; an id
-# that a mark of the base ends still has a mark; and an approval's id stands there or is named.
+# cannot pass both. A row of the base is a line led by ids, with its lines. In this order:
+#   - it stands in the final text line for line, or publish names its number;
+#   - each of its ids: the rows of that id in the final text hold its text, clause by clause, a status
+#     aside. No quotation mark is read for this, so a row that says all of it always passes;
+#   - else a list that publish prints has the id, or of an ask only what stands behind its status
+#     changed; and of a U- row every quoted text stands somewhere
+#     (the text between a first and a second mark, a third and a fourth, whatever it is: a mark is
+#     never skipped, so what lies between two quoted texts is not taken for one).
+# An id that a mark of the base ends still has a mark, and an approval's id stands there or is named.
 sub verify {
     my ($base, $final, $r, %o) = @_;
     my %free = map { $_ => 1 } map { @{ $r->{$_} || [] } } qw(withheld dropped dropped_used);
@@ -493,9 +558,8 @@ sub verify {
     my %noted = map { $_ => 1 } @{ $r->{unnumbered} || [] };
     my $name = sub { lc($_[0] // '') =~ s/[^a-z]+/ /gr =~ s/\A | \z//gr };
     my %want = map { $name->($o{$_}) => $_ } grep { defined $o{$_} } qw(user decisions approvals);
-    my $row = qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}]*([UDX]-[0-9]+)\b/;
-    my $flat = sub { lc($_[0]) =~ tr/\x{201c}\x{201d}/""/r =~ s/\s+/ /gr };
-    # rows: {n (of the first line), id, in (user, decisions, approvals), lines}
+    my $row = qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}\x{201e}\x{ab}]*(?=[UDX]-[0-9])/;
+    # rows: {n (of the first line), ids, in (user, decisions, approvals), lines, raw}
     my $pick = sub {
         my ($n, $on, $blank, @x) = (0, '', 0);
         for my $l (split /\n/, $_[0]) {
@@ -510,56 +574,86 @@ sub verify {
             if ($l !~ /\S/) { $blank = 1; next }
             next unless $on;
             my $t = $l =~ s/\A\s+|\s+\z//gr;
-            my $id = $t =~ $row ? $1 : undef;
-            if (!defined $id && $x[-1] && ($l =~ /\A\s/ || (!$blank && $t !~ /\A(?:[-*+|<\x{27ea}]|[0-9]+[.)]\s|```|~~~)/))) { push @{ $x[-1]{lines} }, $t }
-            else { push @x, { n => $n, id => $id, in => $on, lines => [$t] } }
+            my @id;
+            if ($t =~ /$row/g) { push @id, "$1-" . ($2 + 0) while $t =~ /\G(?:\s|[,\/&+]|(?:and|or)\b)*([UDX])-([0-9]+)\b[*_)\]]*/gc }
+            if (!@id && $x[-1] && ($l =~ /\A\s/ || (!$blank && $t !~ /\A(?:[-*+|<\x{27ea}]|[0-9]+[.)]\s|```|~~~)/))) { push @{ $x[-1]{lines} }, $t; push @{ $x[-1]{raw} }, $l }
+            else { push @x, { n => $n, ids => \@id, in => $on, lines => [$t], raw => [$l] } }
             $blank = 0;
         }
         return grep { defined } @x;
     };
-    my @f = $pick->($final);
-    my %have = map { $_ => 1 } map { @{ $_->{lines} } } @f;
     my $bare = sub {
-        my $t = $flat->($_[0]);
+        my $t = lc($_[0]) =~ tr/\x{201c}\x{201d}\x{201e}\x{ab}\x{bb}/"""""/r =~ s/\s+/ /gr;
         $t =~ s/\s*\[(?:verified|from) [^\]]*\]//g;
         $t =~ s/\s*\(?\b(?:checked|verified) [0-9]{4}-[0-9-]+(?:[ t][0-9:]+)?(?: ?(?:z|[+-][0-9:]+))?\)?//g;
         return $t;
     };
+    my @f = $pick->($final);
+    my %have = map { $_ => 1 } map { @{ $_->{lines} } } @f;
     my $all = $bare->(join ' ', map { @{ $_->{lines} } } @f);
-    my %ids = map { $_ => 1 } map { _ids_in($_) } map { @{ $_->{lines} } } @f;
+    my (%ids, %mine);
+    for my $x (@f) {
+        my $t = join ' ', @{ $x->{lines} };
+        $ids{$_} = 1 for _ids_in($t);
+        $mine{$_} .= ' ' . $bare->($t) for @{ $x->{ids} };
+    }
     # the marks of a row, line by line: [[ids before by], [ids after]…]; at the start of a line or a
     # clause, outside quoted words and code. $own: also `superseded by U-20` on the row of an id
     my $marks = sub {
         my ($x, $own) = @_;
         my @m;
         for my $l (@{ $x->{lines} }) {
-            (my $t = $l) =~ s/"[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|`[^`]*`/ /g;
+            (my $t = $l) =~ s/$QUOTED|`[^`]*`/ /g;
             push @m, [ [ _ids_in($1) ], [ _ids_in($2) ] ] while $t =~ /(?:\A\W*(?:[UDX]-[0-9]+\W+)?|[;.,(|\x{b7}\x{2014}\x{2013}]\W*)superseded\W+([UDX]-[0-9][^;]*?)\s+by\s+([UDX]-[0-9][^(;.]*)/gi;
-            push @m, [ [ $x->{id} ], [ _ids_in($1) ] ] if $own && defined $x->{id} && $t =~ /\bsuperseded\s+by\s+([UDX]-[0-9][^(;.]*)/i;
+            push @m, [ [ @{ $x->{ids} } ], [ _ids_in($1) ] ] if $own && $t =~ /\bsuperseded\s+by\s+([UDX]-[0-9][^(;.]*)/i;
         }
         return @m;
     };
     my %fmark;
     for my $m (map { $marks->($_, 1) } @f) { for my $i (@{ $m->[0] }) { $fmark{"$i $_"} = 1 for @{ $m->[1] } } }
-    my (@lost, %s);
+    my (%s, @lost);
     for my $x ($pick->($base)) {
-        my ($n, $id) = @{$x}{qw(n id)};
         my $t = join ' ', @{ $x->{lines} };
         next if $t =~ /\A\x{27ea}/ || $t =~ /\A(?:[-*]\s+)?none(?: stated)?\W*\z/i;
+        my $gone = sub { my ($what, $text) = @_; push @lost, { name => $what, sec => $o{ $x->{in} }, text => $text // join("\n", @{ $x->{raw} }), appr => ($x->{in} eq 'approvals' ? 1 : 0) } unless $s{$what}++ };
+        if ($x->{in} eq 'approvals') { for my $i (@{ $x->{ids} }) { $gone->($i) unless $ids{$i} || $named{$i} } next }
+        next unless grep { !$have{$_} } @{ $x->{lines} };
         my @m = $marks->($x);
-        for my $m (@m) { my ($to) = @{ $m->[1] }; push @lost, map { "mark of $_" } grep { !$fmark{"$_ $to"} } @{ $m->[0] } }
-        if ($x->{in} eq 'approvals') { push @lost, $id if defined $id && !$ids{$id} && !$named{$id}; next }
-        my $who = $id // "line $n";
-        next if @m && !defined $id;
-        if (grep { !$have{$_} } @{ $x->{lines} }) {
-            my $core = $bare->($t =~ s/$row\W*//r) =~ s/\A(ask\b(?:[^"]|"[^"]*")*?) \S+ status\b.*\z/$1/r =~ s/\A | \z//gr;
-            push @lost, $who if !$named{$who} && !$noted{$n} && !$free{"line $n"} && !(defined $id && index($all, $core) >= 0);
+        for my $m (@m) { my ($to) = @{ $m->[1] }; for my $i (grep { !$fmark{"$_ $to"} } @{ $m->[0] }) { $gone->("mark of $i", "- Superseded: $i by $to") } }
+        next if $noted{ $x->{n} } || $free{"line $x->{n}"};
+        if (!@{ $x->{ids} }) { $gone->("line $x->{n}") unless @m; next }
+        my $body = $bare->($t) =~ s/\A.*?[udx]-[0-9]+[^\w"]*(?:(?:and |or )?[udx]-[0-9]+[^\w"]*)*//r;
+        # its clauses; those of an ask before its status are the ask
+        my @say = grep { /\w/ } map { s/\A\s+|\s+\z//gr } split /;|\||\x{b7}|\s(?:\x{2014}|\x{2013}|--?)(?=\s)/, $body;
+        my ($st) = grep { $say[$_] =~ /\Astatus\b/ } 0 .. $#say;
+        my @ask = $body =~ /\Aask\b/ && defined $st ? @say[ 0 .. $st - 1 ] : ();
+        splice @say, $st, 1 if defined $st;
+        my @q = split /"/, $body, -1;
+        for my $i (@{ $x->{ids} }) {
+            my $mine = $mine{$i} // '';
+            next if length $mine && !grep { index($mine, $_) < 0 } @say;
+            if (!$named{$i} && !(@ask && !grep { index($mine, $_) < 0 } @ask)) { $gone->($i); next }
+            next if $i !~ /\AU-/ || $free{$i};
+            $gone->($i) if grep { $_ % 2 && $_ < $#q && $q[$_] =~ /\w/ && index($all, $q[$_]) < 0 } 0 .. $#q;
         }
-        next unless defined $id && $id =~ /\AU-/ && !$free{$id};
-        my $q = $bare->($t);
-        while ($q =~ /"([^"]*\w[^"]*)"/g) { push @lost, $id if index($all, $1) < 0 }
     }
-    return [ grep { !$s{$_}++ } @lost ];
+    $r->{lost} = \@lost;
+    return [ map { $_->{name} } @lost ];
+}
+
+# restore: the lines verify missed, as the base has them, behind the rows of their kind.
+sub restore {
+    my ($final, $lost, %o) = @_;
+    my ($it) = _items($final, \%o, draft => 1);
+    return _write($final, $it, {}, [ map { { text => $_->{text}, sec => $_->{sec}, ids => [ _ids_in($_->{name}) ] } } @$lost ], \%o);
+}
+
+sub ended {
+    my ($text, %o) = @_;
+    my ($it, $other) = _items($text // '', \%o, draft => 1);
+    my @l = split /\n/, $text // '';
+    my %s;
+    return [ grep { !$s{$_}++ } map { @{ $_->{first} } } map({ @{ $_->{marks} } } @$it), map { @{ _marks($l[$_]) } } @$other ];
 }
 
 # in_copy: what the session's newest summary copy says and neither file covers. Nothing is taken from

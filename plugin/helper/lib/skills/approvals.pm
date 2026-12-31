@@ -1309,11 +1309,15 @@ sub lint {
             @own = @keep;
         }
     }
-    # 0.1.29: an approval the own chain holds as used or denied stays so: a line that says `not yet
-    # used` of it again fails like a quote that is not the user's (publish moves it to a re-ask).
-    for my $e (grep { !$_->{context} && !$_->{used} } @own) {
-        my ($d) = grep { $_->{quote} eq _spent_key($e->{quote}) && ($_->{id} eq $e->{id} || ($_->{action} eq $e->{action} && $_->{targets_text} eq $e->{targets_text})) } @{ $a{spent} || [] };
-        @{$e}{qw(failed quote_res why)} = (1, 0, $d->{why}) if $d;
+    # 0.1.29: an approval the own chain holds as used or denied, or that a Superseded mark ends, stays
+    # so: a line that makes it usable again, or its words under a new id, fails like a quote that is
+    # not the user's (publish moves it to a re-ask).
+    if (my @usable = grep { !$_->{context} && !$_->{used} } @own) {
+        my $ended = skills::core::ledger_ended(join "\n", @$lines);
+        for my $e (@usable) {
+            my $why = _spent_why($e, $a{spent}, $ended);
+            @{$e}{qw(failed quote_res why)} = (1, 0, $why) if defined $why;
+        }
     }
     my @ask;
     for my $e (grep { !$_->{failed} } @own, @dup) {
@@ -1459,8 +1463,9 @@ our %MOVE_WHY = (
     dup => 'another line of Approvals already has this id, and each id may hold one line',
     copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
     claim => 'these words come before another session took this one over by resuming its handoff, and only messages after that count',
-    used => 'an earlier handoff of this session line records this approval as used, and it was given once',
-    denied => 'an earlier handoff of this session line records that this action was denied',
+    used => 'an earlier handoff of this session line records this approval, or one in the same words, as used, and it was given once',
+    denied => 'an earlier handoff of this session line records that the action of this approval, or of one in the same words, was denied',
+    ended => 'a Superseded line of this session line ended this approval, or one in the same words',
     pasted => 'the message holding these words also holds an approval line or a re-ask item, so it was pasted and none of its words count',
 );
 
@@ -1475,7 +1480,7 @@ sub move_why {
         my $e = parse_context_line($l);
         return $e && !$e->{question} && !$e->{denied} ? $MOVE_WHY{dup} : $MOVE_WHY{plugin};
     }
-    return $MOVE_WHY{$why} if defined $why && $why =~ /\A(?:copy|claim|pasted|used|denied)\z/;
+    return $MOVE_WHY{$why} if defined $why && $why =~ /\A(?:copy|claim|pasted|used|denied|ended)\z/;
     my ($q) = ($l // '') =~ /\bU-[0-9]+:\s*approval\s+"(.+?)"/;
     my @w = grep { length } split /\s+/, $q // '';
     my $sw = do { no warnings 'once'; $transcript::SHORT_WORDS } // 4;
@@ -3261,28 +3266,50 @@ sub _carried {
     return undef;
 }
 
-# spent(paths…) -> [{id, quote, action, targets_text, why => used | denied}…]: the approvals given
-# once that a handoff of the own chain holds as used, and those it holds as denied. Each path is read
-# with the own files before it (10 at most), since the next handoff may leave a used line out, and a
-# stage begun earlier may not know the file that has it. These files only take a permission away, so
-# neither their integrity nor their hashes matter.
+# spent([chain paths], [other paths]) -> {ids => {U-n => why}, words => {quote => why}, said => {U-n =>
+# {quote => 1}}}: the approvals that a handoff of the own chain holds as used (given once) or denied, or
+# that a Superseded mark in one ends (why: used, denied, ended), by id and by the user's words. An id
+# counts in its own chain only; the words count from the session's handoffs elsewhere too. Each path is
+# read with the own files before it (10 at most), since the next handoff may leave a used line out,
+# and a stage begun earlier may not know the file that has it. These files only take a permission away,
+# so neither their integrity nor their hashes matter.
 sub spent {
-    my (@out, %seen);
-    for my $p (@_) {
-        for (1 .. 10) {
-            last if !defined $p || ref $p || $seen{$p}++ || !-f $p;
-            my $d = skills::store::read_doc($p) or last;
-            for my $e ($d->{body} =~ /\b(?:used|denied)\b/ ? @{ _section_entries($d->{body}, 1) } : ()) {
-                my $why = $e->{context} ? ($e->{denied} ? 'denied' : undef) : $e->{used} && !$e->{standing} ? 'used' : undef;
-                push @out, { %$e, quote => _spent_key($e->{quote}), why => $why } if $why;
+    my ($chain, $other) = @_;
+    my %r = (ids => {}, words => {}, said => {});
+    my %seen;
+    for my $g ([ 1, $chain ], [ 0, $other ]) {
+        my ($own, $paths) = @$g;
+        my (%said, %why);
+        for my $p (@{ $paths || [] }) {
+            for (1 .. 10) {
+                last if !defined $p || ref $p || $seen{$p}++ || !-f $p;
+                my $d = skills::store::read_doc($p) or last;
+                for my $e (@{ _section_entries($d->{body}, 1) }) {
+                    $said{ $e->{id} }{ _words_key($e->{quote}) } = 1;
+                    my $why = $e->{context} ? ($e->{denied} ? 'denied' : undef) : $e->{used} && !$e->{standing} ? 'used' : undef;
+                    ($why{ $e->{id} }, $r{words}{ _words_key($e->{quote}) }) = ($why, $why) if $why;
+                }
+                $why{$_} //= 'ended' for @{ skills::core::ledger_ended($d->{body}) };
+                my $fm = $d->{fm};
+                $p = ($fm->{previous_kind} // '') eq 'foreign' ? $fm->{own_previous_handoff} : $fm->{previous_handoff};
             }
-            my $fm = $d->{fm};
-            $p = ($fm->{previous_kind} // '') eq 'foreign' ? $fm->{own_previous_handoff} : $fm->{previous_handoff};
         }
+        for my $id (keys %why) { $r{words}{$_} //= $why{$id} for keys %{ $said{$id} || {} } }
+        @r{qw(ids said)} = (\%why, \%said) if $own;
     }
-    return \@out;
+    return \%r;
 }
-sub _spent_key { return lc($_[0] // '') =~ s/\s+/ /gr =~ s/\A | \z//gr }
+sub _words_key { return lc($_[0] // '') =~ s/\s+/ /gr =~ s/\A | \z//gr }
+
+# Why an approval is spent, or undef: its id is (whatever its words), or its words are (under any id,
+# action or targets: the same words again cannot be told from the first ones). $ended: ids that the
+# draft itself ends.
+sub _spent_why {
+    my ($e, $s, $ended) = @_;
+    return undef unless ref $s eq 'HASH';
+    my $k = _words_key($e->{quote});
+    return $s->{ids}{ $e->{id} } // $s->{words}{$k} // (grep({ $_ eq $e->{id} || $s->{said}{$_}{$k} } @{ $ended || [] }) ? 'ended' : undef);
+}
 
 # A context-only line carried from an own-chain file: an own line of that file's `## Approvals`
 # (untagged: another session's words carried there are never this chain's), in either form, with
@@ -3299,7 +3326,7 @@ sub _carried_context {
     return 0;
 }
 
-# restore_standing(body, \@chain [, transcript, sid]) -> (body, [ids], {id => origin}, [entries], {id => 1 for words alone}): a plugin handoff
+# restore_standing(body, \@chain [, transcript, sid, spent(…)]) -> (body, [ids], {id => origin}, [entries], {id => 1 for words alone}): a plugin handoff
 # turn (0.1.16). The model writes every own approval in the context-only shape (the auto-mode
 # classifier blocked a usable approval in a Write the user did not ask for, 0.1.2); code then
 # puts back, byte for byte, each line the own chain's previous file holds as a checked,
@@ -3311,7 +3338,7 @@ sub _carried_context {
 # of this session was refused for (_denied, as approval-denied reads it in a handoff the user
 # asked for): it stays context only.
 sub restore_standing {
-    my ($body, $chain, $transcript, $sid) = @_;
+    my ($body, $chain, $transcript, $sid, $spent) = @_;
     my @deny;
     eval { require transcript; 1 } unless defined &transcript::denied_calls;
     if (denied_enabled() && defined $transcript && defined &transcript::denied_calls) {
@@ -3325,6 +3352,7 @@ sub restore_standing {
         next if $tag_re && $lines[$i] =~ $tag_re;
         my $e = context_enabled() ? parse_context_line($lines[$i]) : undef;
         next unless $e && !$e->{question} && !$e->{denied} && !$done{ $e->{id} };
+        next if defined _spent_why($e, $spent);   # used, denied or ended in any own handoff
         D: for my $d (@{ $chain || [] }) {
             next unless $d->{checked}{ $e->{id} };
             # Only the verified section line of that id (0.1.16 review: an appended twin was read).

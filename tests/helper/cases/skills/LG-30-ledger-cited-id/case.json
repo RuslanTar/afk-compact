@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "an id that a draft line only mentions, at the start of a clause, behind a middle dot, in an unterminated list or in a code fence, is not held: the constraint without quotation marks (U-2), the decision (D-5) and the ask (U-3) come back, and the approval left out (U-7) is named; a line led by a list (`D-6, D-8: …`) replaces neither decision",
+ "note": "an id that a draft line only mentions, at the start of a clause, behind a middle dot, in an unterminated list or in a code fence, is not held: the constraint without quotation marks (U-2), the decision (D-5) and the ask (U-3) come back, and the approval left out (U-7) is named; a decision written out under two ids (`D-6, D-8: …`) replaces both, one line an id, and both are named",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -99,7 +99,9 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-carried U-1, U-2, U-3, D-1, D-5, D-6, D-8$",
+     "^ADVISORY ledger-carried U-1, U-2, U-3, D-1, D-5$",
+     "^ADVISORY ledger-changed line [0-9]+ D-6$",
+     "^ADVISORY ledger-changed line [0-9]+ D-8$",
      "^ADVISORY approval-dropped U-7$",
      "^Wrote handoff to: "
     ],
@@ -114,10 +116,12 @@
        "(?m)^- U-2: never touch prod — scope db; user$",
        "(?m)^- U-3: ask \"add a metric\" — status open$",
        "(?m)^- D-5: keep Postgres 14 — because the vendor pins it \\(user\\)$",
-       "(?m)^- D-6: log to stderr — because CI reads it \\(agent\\)$"
+       "(?m)^- D-6: log to a file in JSON — because CI reads files now \\(agent\\)\\n- D-8: log to a file in JSON — because CI reads files now \\(agent\\)$"
       ],
       "lacks": [
-       "(?m)^- U-7: "
+       "(?m)^- U-7: ",
+       "log to stderr",
+       "D-6, D-8"
       ]
      }
     ]

@@ -532,8 +532,12 @@ export const SPEC = {
       "fix": "none needed: your own line stands"
     },
     "ledger-unnumbered": {
-      "why": "publish puts back only lines with an id, and pointer lines",
+      "why": "publish puts back no line without an id, and no note over several ids that each have a line",
       "fix": "none needed when they no longer matter; next time write the point as a U- or D- line"
+    },
+    "ledger-restored": {
+      "why": "these were still missing from the finished text, so publish put the old lines back",
+      "fix": "none needed: read them beside your own lines"
     },
     "ledger-newer": {
       "why": "this session saved another handoff after begin, so its lines are the newest",
@@ -629,6 +633,7 @@ export const SPEC = {
       "ledger-retired",
       "ledger-withheld",
       "ledger-unnumbered",
+      "ledger-restored",
       "ledger-newer",
       "ledger-missing",
       "approval-dropped"
