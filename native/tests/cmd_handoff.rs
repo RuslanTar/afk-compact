@@ -124,8 +124,9 @@ fn refusals_and_odd_paths_are_perls() {
         all.extend([named("1"), named("2")]);
         let gone = [b"@D/no ", name].concat();
         let gone = of("70 error: cannot read @D/no ", &["read"]).arg(gone);
-        // Perl warns of a wide character in the path
-        all.push(if name.is_ascii() { gone } else { gone.warns() });
+        // Perl warns of a wide character in the path; one that is no UTF-8 stays bytes, with no warning
+        let wide = std::str::from_utf8(name).is_ok_and(|n| !n.is_ascii());
+        all.push(if wide { gone.warns() } else { gone });
     }
     all.push(of("70 error: cannot read ", &["read"]).arg(b"@D/\xff\xe9.md"));
     same(&stage, &all);
