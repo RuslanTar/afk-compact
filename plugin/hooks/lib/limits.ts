@@ -36,13 +36,15 @@
 // proxy that routes requests across accounts, each with its own window, the next request may go
 // to one with room).
 // The readings of one refresh of one session are one account's (`accountsOf`), so behind such a
-// proxy a kind they lack is one that account does not report:
-// - a kind only other sessions report, which the own session's current readings lack, never stops
-//   the action, whatever kind (it is another account's limit);
+// proxy a kind they lack, or whose reading there has passed its reset, is one that account does not
+// report. Two sessions are on one account when they share another plan window (the same kind and reset):
+// - a kind only other sessions report, which the own session's current readings lack, does not stop
+//   the action, whatever kind (it is another account's limit), unless one of those sessions is on the
+//   own session's account;
 // - a plan window (`five_hour`, `seven_day`) does not stop it either while another account that does
 //   not report the kind has room (`roomElsewhere`): its readings count, each is under its own limit,
-//   and it is not the account of a window that stops (they share no plan window: the same kind and
-//   reset). A `spend_limit` and any other kind the own session reports keep stopping.
+//   and it is not the account of a window that stops. A `spend_limit` and any other kind the own
+//   account reports keep stopping.
 // Both read `split`, with the reading at the limit named;
 // with no counted reading of a kind, it never stops (`no-fresh` when an uncounted one would have).
 // A window whose reset is more than an hour from the other windows' of its kind (a proxy's other
@@ -259,19 +261,28 @@ function accountsOf(rs: readonly Reading[]): Map<string, Reading[]> {
   return by
 }
 
+/** The readings of every account (`accountsOf`) that reports one of the windows `ws`. */
+function readingsWith(ws: readonly Reading[], accounts: readonly Reading[][]): Reading[] {
+  return accounts.filter(a => a.some(r => ws.some(w => w === r || sameWindow(w, r)))).flat()
+}
+
+/** Whether `a`'s account is among those `full` was read on: they share a plan window. */
+function sameAccount(a: readonly Reading[], full: readonly Reading[]): boolean {
+  return a.some(r => PLAN_CAPS[r.kind] !== undefined && full.some(x => sameWindow(x, r)))
+}
+
 /**
- * Whether an account that does not report the plan kind `kind` has room, while every window `ws` of
- * the kind is at its limit: its readings (`accountsOf`) lack the kind, some count, and the latest
- * reading of each one's window is `ok`. The account of a window in `ws` is no such one: readings
- * that share a plan window with those that report it are the same account's (one refresh without the kind).
+ * Whether an account that does not report the plan kind `kind` has room, while every window of the
+ * kind is at its limit: its readings (`accountsOf`) lack the kind, some count, and the latest
+ * reading of each one's window is `ok`. The account of a window at its limit is no such one
+ * (`full`, `readingsWith`: one refresh without the kind).
  */
-function roomElsewhere(kind: string, ws: readonly Reading[], accounts: readonly Reading[][], counted: readonly Reading[], now: number, ruleOf: (r: Reading) => string): boolean {
+function roomElsewhere(kind: string, full: readonly Reading[], accounts: readonly Reading[][], counted: readonly Reading[], now: number, ruleOf: (r: Reading) => string): boolean {
   if (PLAN_CAPS[kind] === undefined) return false
-  const full = accounts.filter(a => a.some(r => ws.some(w => w === r || sameWindow(w, r)))).flat()
   return accounts.some(a => {
     if (a.some(r => r.kind === kind)) return false
     const live = a.filter(r => counts(r, now))
-    if (live.length === 0 || live.some(r => PLAN_CAPS[r.kind] !== undefined && full.some(x => sameWindow(x, r)))) return false
+    if (live.length === 0 || sameAccount(live, full)) return false
     return live.every(r => ruleOf(latestOf(counted.filter(x => x === r || sameWindow(x, r)), now) ?? r) === 'ok')
   })
 }
@@ -300,9 +311,11 @@ export function judge(all: readonly Reading[], c: LimitCtx, ruleOf: (r: Reading)
   const known = all.map(r => resetKnown(r, c.now))
   const rs = known.filter(r => r.resetsAt === undefined || r.resetsAt > c.now)
   const counted = rs.filter(r => counts(r, c.now))
-  // Read before a passed reset is dropped: an account whose window has reset does report the kind.
-  const accounts = accountsOf(known)
-  const ownReads = (accounts.get('self') ?? []).some(r => counts(r, c.now))
+  // The newest refresh is found before the readings past their reset are dropped, then they are: a
+  // window that has reset has room, as one the account does not report.
+  const byAccount = accountsOf(known)
+  const accounts = [...byAccount.values()].map(a => a.filter(r => rs.includes(r)))
+  const own = (byAccount.get('self') ?? []).filter(r => counted.includes(r))
   const kinds = [...new Set(rs.map(r => r.kind))]
   const reps: Reading[] = []
   const n: Record<string, number> = {}
@@ -332,8 +345,9 @@ export function judge(all: readonly Reading[], c: LimitCtx, ruleOf: (r: Reading)
       if (oks.length < ws.length) split = true
       continue
     }
-    const othersOnly = ownReads && known.every(r => r.kind !== kind || r.src === 'peer')
-    if (othersOnly || roomElsewhere(kind, ws, [...accounts.values()], counted, c.now, ruleOf)) {
+    const full = readingsWith(ws, accounts)
+    const othersOnly = own.length > 0 && of.every(r => r.src === 'peer') && !sameAccount(own, full)
+    if (othersOnly || roomElsewhere(kind, full, accounts, counted, c.now, ruleOf)) {
       reps.push(pick(ws) ?? ws[0] as Reading)
       split = true
       continue

@@ -2463,6 +2463,9 @@ for (const c of [
   { name: 'the live scenario: own seven_day 7 alone, another account\'s session five_hour 99', own: [['seven_day', 7, 6]], peer: [['five_hour', 99, 0.1], ['seven_day', 89, 4]], runs: true },
   { name: 'own five_hour 99, another account that does not report it at seven_day 14', own: [['five_hour', 99, 0.1], ['seven_day', 20, 3]], peer: [['seven_day', 14, 6]], runs: true },
   { name: 'own five_hour 99, a session of the same account that does not report it', own: [['five_hour', 99, 0.1], ['seven_day', 20, 3]], peer: [['seven_day', 14, 3]], runs: false },
+  { name: 'own five_hour past its reset, another account\'s session five_hour 99', own: [['five_hour', 60, -0.01], ['seven_day', 7, 6]], peer: [['five_hour', 99, 0.1], ['seven_day', 30, 4]], runs: true },
+  { name: 'own five_hour past its reset, a session of the same account five_hour 99', own: [['five_hour', 60, -0.01], ['seven_day', 7, 6]], peer: [['five_hour', 99, 0.1], ['seven_day', 7, 6]], runs: false },
+  { name: 'own seven_day 7 alone, a session of the same account five_hour 99', own: [['seven_day', 7, 6]], peer: [['five_hour', 99, 0.1], ['seven_day', 7, 6]], runs: false },
   { name: 'own five_hour 99, the other account at 98 of it', own: [['five_hour', 99, 0.1], ['seven_day', 20, 3]], peer: [['five_hour', 98, 0.15], ['seven_day', 14, 6]], runs: false },
 ] as { name: string; own: [string, number, number][]; peer: [string, number, number][]; runs: boolean }[]) {
   const setup = (w: World) => {

@@ -452,8 +452,6 @@ test('AT-LM-20: a kind only other sessions report never stops, whatever kind (a 
   expect(judge([own, r('other_kind', 95, 'plugin', 1), ...acct('aaaaaaa1', 1, ['seven_day', 5, RA])], NJ)).toMatchObject({ ok: false, rule: 'other-90' })
   // The own reading is old with no reset time: it tells nothing of the account, so all is as with none.
   expect(judge([r('seven_day', 14, 'plugin', 30), ...acct('aaaaaaa1', 1, ['spend_limit', 95])], NJ)).toMatchObject({ ok: false, rule: 'spend-90' })
-  // The own five_hour has reset: the own session reports the kind, so the other's window decides as before.
-  expect(judge([own, r('five_hour', 40, 'plugin', 1, NOW - 1), ...acct('aaaaaaa1', 1, ['five_hour', 99, F])], NJ)).toMatchObject({ ok: false, rule: 'cap' })
 })
 
 test('AT-LM-21: the own five_hour (or seven_day) is at the limit and another account that does not report the kind is seen below its own limits: it has room, so the action runs (split), in place of the band and of a wait too', () => {
@@ -495,4 +493,40 @@ test('AT-LM-22: readings that lack the kind are no evidence of room when they ar
 test('AT-LM-23: the own window alone at the limit, and every account that reports the kind at it, still stop', () => {
   expect(judge([r('five_hour', 99, 'plugin', 1, F), r('seven_day', 20, 'plugin', 1, RA)], NJ)).toMatchObject({ ok: false, rule: 'cap', reset: F })
   expect(judge([r('five_hour', 99, 'plugin', 1, F), r('seven_day', 20, 'plugin', 1, RA), ...acct('aaaaaaa1', 3, ['five_hour', 98, F + H], ['seven_day', 14, RB])], NJ)).toMatchObject({ ok: false, rule: 'cap', reset: F + H, usage: { usage_n: { five_hour: 2, seven_day: 2 } } })
+})
+
+test('AT-LM-24: a reading past its reset is as one the account does not report: the own five_hour has reset and another account is at 99 of it: it runs (split); so does the own one at 99 with another account\'s reset; the same account\'s, or a set with nothing else that counts, is no room', () => {
+  const past = NOW - 1
+  const own = [r('five_hour', 99, 'plugin', 50, past), r('seven_day', 14, 'plugin', 50, RB)]
+  expect(judge([...own, ...acct('aaaaaaa1', 3, ['five_hour', 99, F], ['seven_day', 30, RA])], NJ)).toMatchObject({ ok: true, band: false, rule: 'split', windows: ['seven_day:14', 'five_hour:99'] })
+  // Another session of the own account read the new five-hour window, at 99: it is the own limit.
+  expect(judge([...own, ...acct('aaaaaaa1', 3, ['five_hour', 99, F], ['seven_day', 30, RB])], NJ)).toMatchObject({ ok: false, rule: 'cap', reset: F })
+  const full = [r('five_hour', 99, 'plugin', 1, F), r('seven_day', 20, 'plugin', 1, RA)]
+  expect(judge([...full, ...acct('aaaaaaa1', 90, ['five_hour', 97, past], ['seven_day', 14, RB])], NJ)).toMatchObject({ ok: true, rule: 'split' })
+  expect(judge([...full, ...acct('aaaaaaa1', 90, ['five_hour', 97, past], ['seven_day', 14, RA])], NJ)).toMatchObject({ ok: false, rule: 'cap' })
+  expect(judge([...full, ...acct('aaaaaaa1', 90, ['five_hour', 97, past])], NJ)).toMatchObject({ ok: false, rule: 'cap' })
+  expect(judge([r('five_hour', 40, 'plugin', 50, past), ...acct('aaaaaaa1', 3, ['five_hour', 99, F])], NJ)).toMatchObject({ ok: false, rule: 'cap' })
+  // Any kind: the own spend limit has reset, another account's is at 95.
+  expect(judge([r('spend_limit', 95, 'plugin', 50, past), r('seven_day', 14, 'plugin', 50, RB), ...acct('aaaaaaa1', 3, ['spend_limit', 95, F], ['seven_day', 30, RA])], NJ)).toMatchObject({ ok: true, rule: 'split' })
+  // A newest refresh whose windows have all reset is still the newest: the older one beside it is no set of its own.
+  expect(judge([...full, ...acct('aaaaaaa1', 90, ['seven_day', 14, RB]), ...acct('aaaaaaa1', 60, ['five_hour', 97, past])], NJ)).toMatchObject({ ok: false, rule: 'cap' })
+})
+
+test('AT-LM-25: a kind only other sessions report is the own account\'s limit when the session that reports it shares the other plan window: it stops, whatever kind; another account with room still lets a plan kind run; with no other plan window to compare it runs', () => {
+  const own = r('seven_day', 14, 'plugin', 1, RB)
+  expect(judge([own, ...acct('aaaaaaa1', 3, ['five_hour', 99, F], ['seven_day', 14, RB + 30000])], NJ)).toMatchObject({ ok: false, rule: 'cap', reset: F })
+  expect(judge([own, ...acct('aaaaaaa1', 3, ['five_hour', 93, F], ['seven_day', 14, RB])], C)).toMatchObject({ ok: true, band: true, rule: 'band', reset: F })
+  expect(judge([own, ...acct('aaaaaaa1', 3, ['spend_limit', 95], ['seven_day', 14, RB])], NJ)).toMatchObject({ ok: false, rule: 'spend-90' })
+  expect(judge([r('five_hour', 14, 'plugin', 1, F), ...acct('aaaaaaa1', 3, ['five_hour', 14, F], ['seven_day', 99, RB])], NJ)).toMatchObject({ ok: false, rule: 'cap', reset: RB })
+  // One of two full windows is the own account's.
+  expect(judge([own, ...acct('aaaaaaa1', 3, ['five_hour', 99, F], ['seven_day', 14, RB]), ...acct('aaaaaaa2', 1, ['five_hour', 98, F + H], ['seven_day', 30, RA])], NJ)).toMatchObject({ ok: false, rule: 'cap' })
+  // Room on a third account, for a plan kind.
+  const third = acct('aaaaaaa3', 5, ['seven_day', 30, RA])
+  expect(judge([own, ...acct('aaaaaaa1', 3, ['five_hour', 99, F], ['seven_day', 14, RB]), ...third], NJ)).toMatchObject({ ok: true, rule: 'split' })
+  expect(judge([own, ...acct('aaaaaaa1', 3, ['spend_limit', 95], ['seven_day', 14, RB]), ...third], NJ)).toMatchObject({ ok: false, rule: 'spend-90' })
+  // Spend limits may all reset at one time (the month's end): that is no shared account.
+  expect(judge([own, r('spend_limit', 5, 'plugin', 1, RA), ...acct('aaaaaaa1', 3, ['five_hour', 99, F], ['spend_limit', 9, RA])], NJ)).toMatchObject({ ok: true, rule: 'split' })
+  // Nothing to compare: the peer reports no other plan window, or none with a reset time.
+  expect(judge([own, ...acct('aaaaaaa1', 3, ['five_hour', 99, F])], NJ)).toMatchObject({ ok: true, rule: 'split' })
+  expect(judge([own, ...acct('aaaaaaa1', 3, ['five_hour', 99, F], ['seven_day', 14])], NJ)).toMatchObject({ ok: true, rule: 'split' })
 })

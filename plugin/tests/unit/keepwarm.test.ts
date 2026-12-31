@@ -3008,3 +3008,23 @@ test('AT-KW-65: the own five_hour at 99 resetting in 5 h and every other account
   expect(f.at).toEqual([50])
   expect(nearStops(w)).toEqual([['near-limit', true, 'cap']])
 })
+
+for (const c of [
+  { name: 'another account', week: 4 * DAY_S, at: [50, 100], stops: [] },
+  { name: 'the own account (the same seven_day reset)', week: 6 * DAY_S, at: [50], stops: [['near-limit', true, 'cap']] },
+]) {
+  test(`AT-KW-66: the own five_hour resets at 60 min; from 80 min a session of ${c.name} reads the new five_hour at 99: ${c.stops.length > 0 ? 'stop near-limit (rule cap)' : 'the next ping goes'}`, { options: ON }, async ($, on) => {
+    const w = world(on)
+    const f = forks(on, w)
+    w.rateLimits = own(w, ['five_hour', 60, 3600], ['seven_day', 14, 6 * DAY_S])
+    const now = Math.floor(w.clock.now() / 1000)
+    await w.start($)
+    const t0 = await humanTurn($, w)
+    f.t0 = t0
+    await until(w, t0, 80)
+    w.usageEntries = other(w, '5e55a002', 60, ['five_hour', 99, 4 * 3600], ['seven_day', 20, 0]).map(e => (e.kind === 'seven_day' ? { ...e, resets_at: now + c.week } : e))
+    await until(w, t0, 101)
+    expect(f.at).toEqual(c.at)
+    expect(nearStops(w)).toEqual(c.stops)
+  })
+}
