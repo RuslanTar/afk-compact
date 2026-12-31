@@ -3,7 +3,7 @@
 //! whether the yes is unused and still the user's last word. approvals.pm's comments say why each rule is
 //! there.
 
-use super::acts::{Act, Ordinary, plain_words};
+use super::acts::{Act, Ordinary, id_key, plain_words};
 use super::words::{
     LONG, View, around, as_written, asking, asks, english, held, item_of, said, sentences, texts,
     unmarked, unquoted,
@@ -41,7 +41,7 @@ pub struct Fields {
 
 /// What a record adds to the act (_line_of): notes, each true for a condition or an order.
 struct Line {
-    mr: BTreeSet<i64>,
+    mr: BTreeSet<S>,
     notes: Vec<(S, bool)>,
     seen: Option<S>,
 }
@@ -50,7 +50,7 @@ struct Line {
 struct Deed {
     push: bool,
     to: Vec<S>,
-    ids: BTreeSet<i64>,
+    ids: BTreeSet<S>,
 }
 
 /// _stands' answer: the entry of a later answer that approves the act again, and the sentences the user
@@ -328,8 +328,8 @@ fn by_length(mut l: Vec<S>) -> S {
     any(&l)
 }
 
-fn mr_forms(i: i64) -> [S; 4] {
-    ["MR !", "PR !", "!", "#"].map(|p| s(&format!("{p}{i}")))
+fn mr_forms(i: &S) -> [S; 4] {
+    ["MR !{}", "PR !{}", "!{}", "#{}"].map(|p| fmt(p, &[i]))
 }
 
 /// The length in characters of all the notes.
@@ -447,7 +447,7 @@ impl Ap<'_> {
         let conds: Vec<S> = h.own.iter().chain(&h.theirs).cloned().collect();
         let l = self.line_of(e, push, r, &conds, h.raw.as_ref(), &h.asked)?;
         // of several merge requests the record's own
-        let own = |i: &&i64| l.mr.is_empty() || l.mr.contains(i);
+        let own = |i: &&i64| l.mr.is_empty() || l.mr.contains(&id_key(**i));
         let ids: Vec<i64> = r.ids.iter().filter(own).copied().collect();
         let action = if ids.is_empty() || push {
             text.clone()
@@ -544,7 +544,7 @@ impl Ap<'_> {
             rem.insert(s("origin"));
         }
         let b: BTreeSet<&S> = std::iter::once(to).chain(&r.src).collect();
-        let i: BTreeSet<i64> = r.ids.iter().copied().collect();
+        let i: BTreeSet<S> = r.ids.iter().map(|n| id_key(*n)).collect();
         let n = self.names(&all.with_all(":", "", " : "));
         if !n.branch.iter().all(|x| b.contains(x)) || !n.mr.is_subset(&i) {
             return None;
@@ -577,7 +577,7 @@ impl Ap<'_> {
         for r in &rem {
             names.extend([fmt("{}/{}", &[r, to]), r.clone()]);
         }
-        names.extend(i.iter().flat_map(|i| mr_forms(*i)));
+        names.extend(i.iter().flat_map(mr_forms));
         let names = by_length(names);
         let thing = rei(r"(?:(?:the|local|remote|branch|repo) )*(?:{})(?![\w\/-]|\.\w)(?: branch)?(?:$AT_STATE)?(?:$PAREN)*", &[&names]).qr();
         let act = if push { "push" } else { "merge" };
@@ -597,7 +597,7 @@ impl Ap<'_> {
                 let first: Vec<S> = if push {
                     std::iter::once(to.clone()).chain(rem.iter().map(|r| fmt("{}/{}", &[r, to]))).collect()
                 } else {
-                    let ids = i.iter().flat_map(|i| mr_forms(*i).into_iter().take(3));
+                    let ids = i.iter().flat_map(|i| mr_forms(i).into_iter().take(3));
                     r.src.iter().cloned().chain(ids).collect()
                 };
                 if !f.targets.m(&re(r"\A(?:(?:the|local|branch) )*(?:{})(?![\w\/-])", "", &[&any(&first)]), "") {
@@ -766,7 +766,7 @@ impl Ap<'_> {
         let mut l = b.clone();
         l.push(o.remote.clone());
         l.extend(b.iter().map(|x| fmt("{}/{}", &[&o.remote, x])));
-        l.extend(o.ids.iter().flat_map(|i| mr_forms(*i)));
+        l.extend(o.ids.iter().flat_map(mr_forms));
         let same = only(!o.acts.contains("merge"), &by_length(l));
         let f = fields(e, ctx);
         if !asked_so(&f.asked, raw, ctx) {

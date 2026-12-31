@@ -18,10 +18,10 @@ const STOP: &str = "mcp plugin claude server api app get set edit create update 
 /// What a refused call is known by (_deny_keys). `run`: words of what runs the command, which only match.
 #[derive(Debug, Default)]
 pub struct Key {
-    tok: BTreeSet<S>,
-    run: BTreeSet<S>,
-    word: BTreeSet<S>,
-    cls: BTreeSet<S>,
+    pub tok: BTreeSet<S>,
+    pub run: BTreeSet<S>,
+    pub word: BTreeSet<S>,
+    pub cls: BTreeSet<S>,
 }
 
 /// approvals::_deny_mask: quoted text holding a space becomes a numbered mark.

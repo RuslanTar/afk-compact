@@ -6,8 +6,8 @@
 //! What an ask decides for itself (Perl's closures `fits`, `says`, `listed`, `grants`, `hit`) is the trait
 //! [`Judge`]; its `i` is the ask's place.
 //!
-//! Not as in Perl: a result row that holds the same dialog's result twice ends Perl's whole check (it
-//! dies); here the row counts for nothing. Both ask the user again.
+//! A result row that holds a waiting dialog's result twice ends Perl's whole check (it dies); so it does
+//! here ([`failed`]).
 
 use super::perl::{Re, S, failed, fmt, holds, join, quote, re, s};
 use crate::corelib::transcript_person::{person_input, person_origin, text_parts};
@@ -587,6 +587,10 @@ impl Dialogs {
             .iter()
             .filter_map(|r| plain(r.get("tool_use_id")))
             .collect();
+        let twice = |(i, id): (usize, &S)| self.by_id.contains_key(id) && ids[..i].contains(id);
+        if ids.iter().enumerate().any(twice) {
+            failed("a dialog with two results in one row");
+        }
         let ds: Vec<Dialog> = ids.iter().filter_map(|id| self.by_id.remove(id)).collect();
         // the structured record belongs to the row, so it names one result only
         let ([r], [d]) = (&tr[..], &ds[..]) else {
@@ -999,10 +1003,11 @@ impl Scan<'_> {
                 return false;
             };
             let (n, body) = (c.s(1).num(), c.s(2));
-            let fits = |x: &S| self.approves(i, &body, x, "item", Some((msg, n)));
+            let fits = |x: &&S| self.approves(i, &body, x, "item", Some((msg, n)));
+            // every item of the number is asked: the judge keeps the last that fits
             whole(&body) == q.wbody
                 && !q.qnum.is_some_and(|k| k != n)
-                && items(asst, n).iter().any(fits)
+                && items(asst, n).iter().filter(fits).count() > 0
         })
     }
 

@@ -3,6 +3,8 @@
 //! tests/helper/cases/skills out as the case runner does, asks both sides and prints what differs:
 //!
 //! - every `measure --compact --copy` call of those cases: the lines and the approvals_carry row;
+//! - conversations made for this test: each point a review found, and a mix of questions, answers, records,
+//!   refused calls and later messages made from a fixed seed, in a folder with an ASCII name and in another;
 //! - every text of the cases through the readers one by one;
 //! - every pattern those calls made, over the same texts: Perl's spans against rx.rs's.
 #![cfg(unix)]
@@ -37,7 +39,7 @@ sub differs { my ($what, $p, $r) = @_; $bad++; print "$what\n  perl $p\n  rust $
 sub b { my ($s) = @_; return undef unless defined $s; $s = "$s"; utf8::encode($s) if utf8::is_utf8($s); utf8::decode($s); return $s }
 sub set { return [ map { b($_) } sort keys %{ $_[0] || {} } ] }
 sub t { return $_[0] ? JSON::PP::true() : JSON::PP::false() }
-sub nums { return [ map { 0 + $_ } sort { $a <=> $b } @_ ] }
+sub entry { my ($act, $tgt) = @_; return { action => $act, targets_text => $tgt, targets => [ grep { /\S/ } split /,\s+/, $tgt ] } }
 my @texts;
 sub spans {
     my ($re, $x) = @_;
@@ -60,18 +62,25 @@ my %OP = (
     sentences => sub { [ map { [ defined $_->[0] ? 0 + $_->[0] : undef, b($_->[1]) ] } skills::approvals::_sentences($_[1]) ] },
     risky => sub { git::risky($_[1]) },
     words => sub { b(join "\x02", map { join "\x01", @$_ } git::words($_[1], $_[2] ne '')) },
-    names => sub { my $n = skills::approvals::_names($_[1], $_[0]); return { mr => nums(keys %{ $n->{mr} || {} }), map { $_ => set($n->{$_}) } qw(branch remote repo) } },
+    names => sub { my $n = skills::approvals::_names($_[1], $_[0]); return { map { $_ => set($n->{$_}) } qw(branch mr remote repo) } },
     asking => sub { my @r = skills::approvals::_asking($_[1], $_[2] eq 'item' ? 'item' : ''); return @r ? [ b($r[0]), t($r[1]), b($r[2]) ] : undef },
-    deny => sub { [ map { b($_) } skills::approvals::_deny_bash($_[2]) ] },
+    deny => sub {
+        my $k = skills::approvals::_deny_keys({ tool => $_[1], text => $_[2] });
+        return [ (map { b($_) } skills::approvals::_deny_bash($_[2])), { cls => set($k->{cls}), map { my $n = $_; $n => [ map { b($_) } @{ $k->{$n} } ] } qw(run tok word) } ];
+    },
+    denied => sub { t(skills::approvals::_denied(entry(@_[3, 4]), [ skills::approvals::_deny_keys({ tool => $_[1], text => $_[2] }) ])) },
+    fits => sub { my $e = entry(@_[1, 2]); t(skills::approvals::_fits($e, skills::approvals::_verbs_of($e), $_[0], $_[3])) },
+    says => sub { my $e = entry(@_[1, 2]); b(skills::approvals::_says($e, skills::approvals::_verbs_of($e), $_[0], $_[3])) },
+    same_target => sub { t(skills::approvals::_same_target(entry(@_[1, 2]), $_[0], $_[3])) },
     classes => sub {
         my ($cwd, $act, $tgt) = @_;
-        my $e = { action => $act, targets_text => $tgt, targets => [ grep { /\S/ } split /,\s+/, $tgt ] };
+        my $e = entry($act, $tgt);
         my $c = skills::approvals::classes($e, $cwd);
         my $l = sub { [ map { b($_) } @{ $_[0] } ] };
         my $o = $c->{ord};
         return { gate => b($c->{gate}), loose => t($c->{loose}), mine => $l->($c->{mine}), outward => $l->($c->{outward}), plain => t($c->{plain}),
                  prod => $c->{prod}, to => $c->{to} ? $l->($c->{to}) : undef, verbs => $l->(skills::approvals::_verbs_of($e)),
-                 ord => $o ? { acts => set($o->{acts}), bare => $l->($o->{bare}), ids => nums(@{ $o->{ids} }), remote => b($o->{remote}),
+                 ord => $o ? { acts => set($o->{acts}), bare => $l->($o->{bare}), ids => $l->($o->{ids}), remote => b($o->{remote}),
                                src => $l->($o->{src}), tag => set($o->{tag}), to => $l->($o->{to}) } : undef };
     },
     lines => sub {
@@ -225,6 +234,196 @@ for my $f (sort glob("$ROOT/tests/helper/cases/skills/*/case.json")) {
 }
 print "$calls calls\n";
 
+# ---- conversations made here
+# a folder with a repository of its own and one session
+sub world {
+    my ($name, $folder) = @_;
+    my $tmp = "$W/$name";
+    my ($h, $at) = ("$tmp/home", "$tmp/$folder");
+    my $root = "$h/.local/state/" . ctx::brand() . '/handoffs';
+    my $e = { PATH => '/usr/bin:/bin:/usr/sbin:/sbin', HOME => $h, TMPDIR => "$tmp/tmpdir", TZ => 'UTC', STORE_TEST_MODE => '1', LC_ALL => 'C', STORE_TEST_NOW => '2026-10-21T14:05:12+03:00',
+              STORE_TEST_CLAUDE_PID => 'none', STORE_PLUGIN_ROOT => $P, GIT_CONFIG_NOSYSTEM => '1', map { ("GIT_${_}_NAME" => 'Test', "GIT_${_}_EMAIL" => 'test@example.invalid') } qw(AUTHOR COMMITTER) };
+    File::Path::make_path("$h/.claude", "$tmp/tmpdir");
+    # file names as bytes, as in a shell
+    utf8::encode($at);
+    File::Path::make_path("$at/docs");
+    for my $f ('README.md', 'docs/guide') { open(my $o, '>', "$at/$f") or die; print $o "x\n"; close $o }
+    git_in($e, $at, 'init', '-q', '-b', 'main');
+    git_in($e, $at, 'add', '-A');
+    git_in($e, $at, 'commit', '-q', '-m', 'seed');
+    git_in($e, $at, 'update-ref', "refs/heads/$_", 'HEAD') for qw(develop feat/x feature/docs hotfix release/1.2);
+    git_in($e, $at, 'config', 'remote.origin.url', 'git@github.com:Acme/acme-web.git');
+    git_in($e, $at, 'config', 'remote.upstream.url', 'git@gitlab.com:Other/acme-web.git');
+    git_in($e, $at, 'checkout', '-q', 'feat/x');
+    spew("$root/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+        $js->encode({ pid => 4194000, pid_lstart => 'Thu Jan  1 00:00:00 2004', session_id => $SID, cwd => '/x', worktree => '/x', source => 'startup', ts => '2026-10-21T12:50:00+03:00' }));
+    return { name => $name, tmp => $tmp, at => $at, env => $e, watch => "$root/.watch", n => 0 };
+}
+# a conversation and the summary's lines -> the call's arguments. A row: [a => the assistant's text], [u => the user's],
+# [d => question, answer, results in the row], [x => tool, input] for a refused call
+sub talk {
+    my ($w, $rows, @records) = @_;
+    my $id = ++$w->{n};
+    my ($min, $k, @l) = (0, 0);
+    my $row = sub { my ($type, $c, %o) = @_; $k++; push @l, { type => $type, uuid => "r$k", timestamp => sprintf('2026-10-21T10:%02d:00+00:00', $min++), message => { role => $type, content => $c }, %o } };
+    $row->('user', 'Hello, start the task.', origin => { kind => 'human' });
+    for my $r (@$rows) {
+        my ($t, $x, $y, $n) = @$r;
+        if ($t eq 'a') { $row->('assistant', [ { type => 'text', text => $x } ]) }
+        elsif ($t eq 'u') { $row->('user', $x, origin => { kind => 'human' }) }
+        elsif ($t eq 'd') {
+            my $q = [ { question => $x, header => 'H', multiSelect => JSON::PP::false(), options => [ map { { label => $_, description => '' } } $y, 'Other' ] } ];
+            $row->('assistant', [ { type => 'tool_use', id => "t$k", name => 'AskUserQuestion', input => { questions => $q } } ]);
+            my ($call, $by) = ('t' . ($k - 1), "r$k");
+            my $res = { type => 'tool_result', tool_use_id => $call, content => qq{Your questions have been answered: "$x"="$y". You can now continue.} };
+            $row->('user', [ ($res) x ($n // 1) ], sourceToolAssistantUUID => $by, toolUseResult => { questions => $q, answers => { $x => $y } });
+        }
+        else {
+            $row->('assistant', [ { type => 'tool_use', id => "t$k", name => $x, input => $x eq 'Bash' ? { command => $y } : { value => $y } } ]);
+            $row->('user', [ { type => 'tool_result', tool_use_id => 't' . ($k - 1), is_error => JSON::PP::true(), content => "Permission to use $x has been denied" } ]);
+        }
+    }
+    spew("$w->{tmp}/t/$id.jsonl", join '', map { b($js->encode($_)) . "\n" } @l);
+    spew("$w->{tmp}/c/$id.md", join "\n", '---', 'kind: compact-summary', 'writer: mod', "session_id: $SID", '---', '## Approvals', @records, '', '## Next step', '1. go on', '');
+    return [ b($w->{at}), $SID, "$w->{tmp}/c/$id.md", "$w->{tmp}/t/$id.jsonl" ];
+}
+sub record { my ($quote, $act, $tgt, $end) = @_; return qq{- U-1: approval "$quote" \x{2014} action $act} . ($tgt eq '' ? '' : " \x{b7} targets $tgt") . ' · ' . ($end // 'once · not yet used') }
+# whether an answer lets an approval stand
+sub stands { my $o = eval { $js->decode($_[0]) } or return 0; return scalar(grep { /\AApprovals \(checked[^:]*: (?!none\z)/ } @{ $o->{out} || [] }) ? 1 : 0 }
+# the same calls to both sides -> [Perl's answers], [this side's], and whether the rows are the same
+sub both {
+    my ($w, $env, @q) = @_;
+    my @l = map { request('lines', @$_) } @q;
+    my $n0 = () = rows($w->{watch}, $SID);
+    my @p = ask($env, $w->{at}, '', @l);
+    my @r0 = rows($w->{watch}, $SID);
+    my @r = ask($env, $w->{at}, 'approvals', @l);
+    my @r1 = rows($w->{watch}, $SID);
+    return (\@p, \@r, join("\n", @r0[ $n0 .. $#r0 ]) eq join("\n", @r1[ @r0 .. $#r1 ]));
+}
+my $plain = world('plain', 'acme-web');
+my $other = world('other', "Проєкт/acme-web");
+{
+    my ($two, $met) = ("Plan so far:\n1. Push main to origin?\n\nOpen questions:\n1. Push main to origin once CI is green?", "Plan so far:\n1. Push main to origin once CI is green?\n\nOpen questions:\n1. Push main to origin?");
+    my @push = ('push main', 'branch main');
+    my $guide = record('yes', @push, 'once · not yet used · docs/guide');
+    # name, rows, record, whether Perl lets it stand
+    my @named = (
+        [ 'one question of a number', [ [ a => '1. Should I push main?' ], [ u => '1. yes' ] ], record('1. yes', @push), 1 ],
+        [ 'two questions of a number, the last risky', [ [ a => "1. Should I push main?\n1. This deploys to production. Should I push main?" ], [ u => '1. yes' ] ], record('1. yes', @push), 0 ],
+        [ 'two questions of a number, the last with a condition', [ [ a => $two ], [ u => '1. yes' ] ], record('1. yes', 'push main to origin', 'branch main'), 1 ],
+        [ 'two questions of a number, the first with a condition', [ [ a => $met ], [ u => '1. yes' ] ], record('1. yes', 'push main to origin', 'branch main'), 1 ],
+        [ 'a remote beside another merge request', [ [ a => 'Should I push to origin for MR !42?' ], [ u => 'yes' ] ], record('yes', 'git push origin feat/x', 'branch feat/x'), 0 ],
+        [ 'a merge for a merge request the record leaves out', [ [ a => 'Merge main into feat/x for !41?' ], [ u => 'yes' ] ], record('yes', 'merge main into feat/x', 'branch feat/x'), 0 ],
+        [ 'the same in the words of the user', [ [ a => 'What next?' ], [ u => 'yes, merge main into feat/x for !41' ] ], record('yes, merge main into feat/x for !41', 'merge main into feat/x', 'branch feat/x'), 0 ],
+        [ 'a branch beside the merge request', [ [ a => 'Comment on MR 58 about develop?' ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58'), 0 ],
+        [ 'an answer once in its row', [ [ a => 'Push main?' ], [ u => 'yes, push main' ], [ d => 'Which page is next?', 'The docs' ] ], record('yes, push main', @push), 1 ],
+        [ 'an answer twice in its row', [ [ a => 'Push main?' ], [ u => 'yes, push main' ], [ d => 'Which page is next?', 'The docs', 2 ] ], record('yes, push main', @push), 0 ],
+        [ 'the repository in capitals in the record', [ [ a => 'Merge !41 into main?' ], [ u => 'yes' ] ], record('yes', 'merge !41 into WEB main', 'main'), 0 ],
+        [ 'the repository in capitals in the question', [ [ a => 'Merge !41 into Web main?' ], [ u => 'yes' ] ], record('yes', 'merge !41 into main', 'main'), 0 ],
+        [ 'the repository as it is', [ [ a => 'Merge !41 into web main?' ], [ u => 'yes' ] ], record('yes', 'merge !41 into main', 'main'), 1 ],
+        [ 'a number with zeros', [ [ a => 'Should I merge !7 into main?' ], [ u => 'yes' ] ], record('yes', 'merge !7 into main', 'branch main, MR !007'), 0 ],
+        [ 'a number without', [ [ a => 'Should I merge !7 into main?' ], [ u => 'yes' ] ], record('yes', 'merge !7 into main', 'branch main, MR !7'), 1 ],
+        [ 'a file beside the record', [ [ a => 'Push main?' ], [ u => 'yes' ] ], $guide, 1 ],
+    );
+    my $check = sub {
+        my ($w, $env, $c, $same) = @_;
+        my ($p, $r, $rows) = both($w, $env, talk($w, $c->[1], $c->[2]));
+        my $ok = $same ? same($p->[0], $r->[0]) && $rows : !stands($r->[0]);
+        differs("review: $c->[0]", $p->[0] // '', $r->[0] // '') if !$ok;
+        differs("review: $c->[0]: Perl's own answer", $p->[0] // '', "stands: $c->[3]") if stands($p->[0]) != $c->[3];
+    };
+    $check->($plain, $plain->{env}, $_, 1) for @named;
+    # in a folder with another name Perl takes the file for a branch
+    $check->($other, $other->{env}, [ 'a file beside the record, the folder not ASCII', [ [ a => 'Push main?' ], [ u => 'yes' ] ], $guide, 0 ], 1);
+    # a git that prints the default branch and is killed: Perl reads what it printed
+    my $git = sub { my ($name, $text) = @_; my $f = "$W/$name/git"; spew($f, "#!/bin/sh\n$text\nexec /usr/bin/git \"\$@\"\n"); chmod 0755, $f; return { %{ $plain->{env} }, PATH => "$W/$name:$plain->{env}{PATH}" } };
+    $check->($plain, $git->('killed', 'case "$*" in *symbolic-ref*origin/HEAD*) echo origin/feature/docs; kill -9 $$ ;; esac'),
+        [ 'a git killed by a signal', [ [ a => 'Push feature/docs?' ], [ u => 'push feature/docs' ], [ a => 'Working.' ], [ u => 'stop' ] ], record('push feature/docs', 'push feature/docs', 'branch feature/docs'), 0 ]);
+    # a subagent's transcript that cannot be read: a refusal may stand there, and the one that was found still counts
+    for my $c ([ 'yes', 1 ], [ 'a refused push', 0, [ x => 'Bash', 'git push origin main' ] ]) {
+        File::Path::make_path("$plain->{tmp}/t/" . ($plain->{n} + 1) . '/subagents/agent-a.jsonl');
+        $check->($plain, $plain->{env}, [ "a transcript that cannot be read, $c->[0]", [ [ a => 'Push main?' ], [ u => 'yes' ], $c->[2] // () ], record('yes', @push), $c->[1] ]);
+    }
+    # the same questions to git
+    my $env = $git->('told', "echo \"\$*\" >> '$W/told/log'");
+    my $q = talk($plain, [ [ a => 'On feat/x. Should I merge it into main?' ], [ u => 'yes' ] ], record('yes', 'merge feat/x into main', 'branch feat/x, branch main'));
+    my @n = map { unlink "$W/told/log"; ask($env, $plain->{at}, $_, request('lines', @$q)); scalar grep { /--abbrev-ref HEAD/ } split /\n/, util::read_file("$W/told/log") // '' } '', 'approvals';
+    differs('review: git asked for the current branch', $n[0], $n[1]) if !$n[0] || $n[0] != $n[1];
+    print @named + 5, " points of a review\n";
+}
+{
+    srand 20261231;
+    my $one = sub { return $_[ int rand @_ ] };
+    my $some = sub { return rand() < $_[0] };
+    my @branch = qw(main main main develop feat/x hotfix release/1.2);
+    my @id = (7, 41, 41, 58);
+    # one act: how a record tells it, its targets, and how a question does. `like`: an act whose names it shares, most of them
+    my $deed = sub {
+        my ($like) = @_;
+        my $keep = sub { my ($k, @l) = @_; return $like && $some->(0.85) ? $like->{$k} : $one->(@l) };
+        my %d = (kind => $keep->('kind', qw(push push merge merge source comment)), b => $keep->('b', @branch), i => $keep->('i', @id), s => $keep->('s', qw(feat/x hotfix develop main)));
+        my $web = sub { return $one->(('') x 6, 'web ', 'WEB ', 'Web ', 'acme-web ') };
+        my ($b, $i, $s, $z) = (@d{qw(b i s)}, $one->('', '', '', '00', '0'));
+        my %form = (
+            push => [ [ "push $b", "branch $b" ], [ "push $b to origin", "branch $b" ], [ 'push to ' . $web->() . $b, $web->() . $b ], [ "git push origin $b", "branch $b" ], [ "push $b", "$b \@ abc1234" ], [ "push to upstream/$b", "branch $b" ] ],
+            merge => [ [ "merge !$i into " . $web->() . $b, "branch $b, MR !$z$i" ], [ "merge !$i into $b", "MR !$z$i" ], [ "merge MR !$z$i into $b", $b ], [ "merge !$i into " . $web->() . $b, $web->() . $b ], [ "squash-merge !$i into $b", "$b, !$i" ] ],
+            source => [ [ "merge $s into $b", "branch $s, branch $b" ], [ "merge $s into " . $web->() . $b, "branch $b" ], [ "merge $s into $b", '' ] ],
+            comment => [ [ "comment on !$i", "MR !$z$i" ], [ "comment on !$i", '' ], [ "comment on MR $z$i about $b", "MR !$i" ] ],
+        );
+        @d{qw(act tgt)} = @{ $one->(@{ $form{ $d{kind} } }) };
+        $d{say} = $one->(@{ $form{ $d{kind} } })->[0];
+        my $also = $one->(@id);
+        $d{say} .= $one->(('') x 9, " for !$also", ' once CI is green', ' on GitHub', ' without a deploy', ' in Acme/acme-web', ' and tell the team');
+        return \%d;
+    };
+    my $ask = sub { my ($x) = @_; return sprintf $one->('Shall I %s?', 'Should I %s?', 'Should I %s?', 'The build is green. Should I %s?', 'This deploys to production. Should I %s?', 'Next I will %s. OK?', "If you agree, I'll %s.", 'Shall I %s or wait?', "I read docs/guide. May I %s?"), $x };
+    my $made = sub {
+        my ($w) = @_;
+        my $d = $deed->();
+        my @say = map { $deed->($d)->{say} } 1 .. 3;
+        my ($b, $i) = @$d{qw(b i)};
+        my (@rows, $quote);
+        if ($some->(0.1)) { $quote = $one->('Yes', 'Yes', 'Push it', 'No'); push @rows, [ d => $ask->($say[0]), $quote, $some->(0.2) ? 2 : 1 ] }
+        elsif ($some->(0.35)) {
+            my @n = @{ $one->([ 1, 1 ], [ 1, 2 ], [ 1, 2, 1 ], [ 2, 2 ]) };
+            push @rows, [ a => $one->('', "Open points:\n") . join $one->("\n", "\n\nOpen questions:\n"), map { "$n[$_]. " . $ask->($say[$_]) } 0 .. $#n ];
+            my $t = $one->('1. yes', '1. yes', '1. yes', '2. yes', "1. yes\n2. no", "1. yes\n2. yes", "2. ok\n1. go ahead");
+            push @rows, [ u => $t ];
+            $quote = $one->(split(/\n/, $t), 'yes');
+        }
+        else {
+            push @rows, [ a => $ask->($say[0]) ];
+            $quote = $one->('yes', 'yes', 'yes', 'ok', 'go ahead', 'так', "yes, $say[0]", $say[1], "yes, $say[1], thanks", 'yes, but not to develop', 'no');
+            push @rows, [ u => $quote ];
+        }
+        push @rows, [ x => $one->([ 'Bash', "git push origin $b" ], [ 'Bash', 'npm publish' ], [ 'mcp__github__merge_pull_request', "!$i" ], [ 'mcp__jira__create_issue', 'ABC-123' ])->@* ] if $some->(0.08);
+        for (1 .. $one->(0, 0, 0, 1, 1, 2)) {
+            my $also = $one->(@id);
+            push @rows, [ a => $one->('Working on it.', 'The docs are next.', $ask->($deed->($d)->{say}), 'Shall I go on?', 'Which page is next?') ];
+            push @rows, [ u => $one->('stop', 'thanks', "wait with $b", "do not push $b", "push $b", "hold !$i", "leave !$also alone", 'keep it local', 'what does docs/guide say?', 'yes', 'no', 'merge it only after the tests', 'my approval is off', 'дякую') ];
+        }
+        my @l = record($quote, @$d{qw(act tgt)}, $some->(0.12) ? 'once · not yet used · ' . $one->('docs/guide', 'after step 2', 'tip not checked', "!$i", 'no tag') : undef);
+        push @l, record('yes', @{ $deed->($d) }{qw(act tgt)}, 'once · used 2026-10-21 13:0' . int rand 9) =~ s/U-1/U-2/r if $some->(0.12);
+        return talk($w, \@rows, @l);
+    };
+    my ($n, $stand) = (0, 0);
+    for my $set ([ $plain, $ALL ? 4000 : 360 ], [ $other, $ALL ? 2000 : 140 ]) {
+        my ($w, $many) = @$set;
+        my @q = map { $made->($w) } 1 .. $many;
+        my ($p, $r, $rows) = both($w, $w->{env}, @q);
+        my $bad0 = $bad;
+        for my $k (0 .. $#q) {
+            $n++;
+            $stand += stands($p->[$k]);
+            next if same($p->[$k], $r->[$k]);
+            differs(join("\n", "made $w->{name} $k", map { /"text":|"content":"|"command"|"value"/ ? substr($_, 0, 700) : /\A- U-/ ? $_ : () } map { split /\n/, util::read_file($_) } @{ $q[$k] }[3, 2]), $p->[$k] // '', $r->[$k] // '');
+        }
+        differs("made $w->{name}: rows", '', '') if !$rows && $bad == $bad0;
+    }
+    print "$n conversations made\n$stand stand\n";
+}
+
 my @t = sort keys %text;
 my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. int($#l / $n) };
 {
@@ -233,7 +432,15 @@ my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. 
     my @l;
     for my $op (qw(english sentences plain risky names)) { push @l, request($op, $cwd, $SID, $_) for @t }
     for my $t (@t) { push @l, request('words', $cwd, $SID, $t, $_) for '', '1'; push @l, request('asking', $cwd, $SID, $t, $_) for '', 'item'; push @l, request('deny', $cwd, $SID, 'Bash', $t) }
-    push @l, request('classes', $cwd, $SID, split /\0/, $_, -1) for sort keys %act;
+    my @act = map { [ split /\0/, $_, -1 ] } sort keys %act;
+    push @l, request('classes', $cwd, $SID, @$_) for @act;
+    # a record against texts that name something
+    my @told = grep { /push|merg|main|feat|[!#][0-9]|MR/i } @t;
+    for my $k (0 .. $#act) { for my $n (0 .. ($ALL ? 20 : 2)) { push @l, request($_, $cwd, $SID, @{ $act[$k] }, $told[ ($k * 7 + $n * 101) % @told ]) for qw(fits says same_target) } }
+    # calls of other tools
+    my @tool = ('mcp__slack__send_message', 'mcp__jira__create_issue', 'mcp__claude_ai_GitLab__mergeRequest', 'Write', 'WebFetch');
+    for my $tool (@tool) { push @l, request('deny', $cwd, $SID, $tool, $_) for 'ABC-123', @t[ map { $_ * 40 } 0 .. int($#t / 40) ] }
+    for my $k (0 .. $#act) { push @l, request('denied', $cwd, $SID, @$_, @{ $act[$k] }) for [ 'Bash', 'git push origin feat/x' ], [ 'Bash', 'git push' ], [ $tool[ $k % @tool ], $told[ $k * 11 % @told ] ] }
     push @l, request('stem', $cwd, $SID, $_) for sort keys %{ { map { $_ => 1 } map { /(\w+)/g } @t } };
     my @p = ask($env, $cwd, '', @l);
     my @r = ask($env, $cwd, 'approvals', @l);
@@ -290,6 +497,10 @@ fn the_approvals_are_perls() {
         line.and_then(|n| n.trim().parse().ok()).unwrap_or(0)
     };
     assert!(count("calls") >= 1700);
+    assert!(count("points of a review") >= 21);
+    assert!(count("conversations made") >= 500);
+    // not only refusals are compared
+    assert!(count("stand") >= 50);
     assert!(count("readings") > 5_000);
     assert!(count("patterns on texts") > 100_000);
 }
