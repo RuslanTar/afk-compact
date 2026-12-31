@@ -1852,10 +1852,10 @@ plugin/helper/lib/watch/shape.pm:472	S1	elements	code	measure	length,index	-	-	-
 plugin/helper/lib/watch/spec.pm:52	S1	compile	code	measure	length	-	-	-	-		return undef unless defined $re && !ref $re && length $re;
 plugin/helper/lib/watch/status.pm:168	S1	stash_lines	code	measure	substr	-	-	-	-		push @unreached, substr($sid, 0, 8) if $open && $sid ne $own && !$rec{ substr($sid, 0, 8) };
 plugin/helper/lib/watch/status.pm:255	S1	last_row_ts	code	measure,compare	seek	-	$size > 8192	8192	-		seek($fh, $size > 8192 ? $size - 8192 : 0, 0);
-plugin/helper/lib/watch/supersede.pm:74	S3	_mark	code	reader	-	-	slurp:128	128	-		my $was = watch::io::slurp($p, 128) // '';
-plugin/helper/lib/watch/supersede.pm:143	S1	session	code	measure	length	-	-	-	-		$bytes += length(watch::json::encode($row)) + 1;
-plugin/helper/lib/watch/supersede.pm:211	S2	_a09	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		my $body = watch::io::slurp($rel =~ m{\A/} ? $rel : "$sc->{root}/$rel", 1 << 20);
-plugin/helper/lib/watch/supersede.pm:267	S1	_ht_submit_at	code	measure,size	length	-	2 << 20	-	-		return 0 unless defined $row && length($row) <= (2 << 20);
+plugin/helper/lib/watch/supersede.pm:93	S3	_mark	code	reader	-	-	slurp:128	128	-		my $was = watch::io::slurp($p, 128) // '';
+plugin/helper/lib/watch/supersede.pm:162	S1	session	code	measure	length	-	-	-	-		$bytes += length(watch::json::encode($row)) + 1;
+plugin/helper/lib/watch/supersede.pm:230	S2	_a09	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		my $body = watch::io::slurp($rel =~ m{\A/} ? $rel : "$sc->{root}/$rel", 1 << 20);
+plugin/helper/lib/watch/supersede.pm:286	S1	_ht_submit_at	code	measure,size	length	-	2 << 20	-	-		return 0 unless defined $row && length($row) <= (2 << 20);
 plugin/helper/lib/watch/sweep.pm:26	S2	-	code	size	-	-	5 << 20	-	-		our $RUN_BYTES = 5 << 20;
 plugin/helper/lib/watch/sweep.pm:27	S1	-	code	named,size	-	MAX_LINE	2 << 20	-	-		our $MAX_LINE = 2 << 20;
 plugin/helper/lib/watch/sweep.pm:28	S1	-	code	named	-	SEEN_CAP	-	500	-		my $SEEN_CAP = 500;

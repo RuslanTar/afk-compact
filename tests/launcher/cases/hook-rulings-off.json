@@ -3,7 +3,7 @@
  "spec": [
   "HOOK-9"
  ],
- "note": "the rulings-off switch: with CLAUDE_PLUGIN_OPTION_RULINGS_PAGES a false word (0, false, no, off, any case) hook UserPromptSubmit and hook SessionStart --page N read stdin to the end and exit 0 with no output, before any helper starts (no record note; steps 1-5, step 5 with a forced native helper); any other value or none, SessionStart without --page and another event run the helper as usual (steps 6-11)",
+ "note": "the rulings-off switch: with CLAUDE_PLUGIN_OPTION_RULINGS_PAGES a false word (0, false, no, off, any case) hook UserPromptSubmit and hook SessionStart --page N read stdin to the end and exit 0 with no output, before any helper starts (no record note; steps 1-5, step 5 with a forced native helper); so they do with the option unset or empty when the settings file (of CLAUDE_CONFIG_DIR, else of HOME/.claude) is missing or does not name rulings_pages (steps 7-11); a file that names it, also with a \\u escape in it, a CLAUDE_CONFIG_DIR that is not absolute, an unfilled placeholder and any other value run the helper as usual (steps 6, 12-19 and 22), as do SessionStart without --page and another event (steps 20-21)",
  "steps": [
   {
    "argv": [
@@ -149,6 +149,258 @@
    "env": {
     "STORE_TEST_MODE": "1",
     "STORE_NATIVE_SUBS": ""
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "files": {
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"keep_warm_hours\":3}}}}\n"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "files": {
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"keep_warm_hours\":3}}}}\n"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": ""
+   },
+   "files": {
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"keep_warm_hours\":3}}}}\n"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_CONFIG_DIR": "$WORK/cfg"
+   },
+   "files": {
+    "$WORK/cfg/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"keep_warm_hours\":3}}}}\n",
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"rulings_pages\":true}}}}\n"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "files": {
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"rulings_pages\":true}}}}\n"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook UserPromptSubmit fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "files": {
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"rulings_pages\":true}}}}\n"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart --page 2 fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": ""
+   },
+   "files": {
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"rulings_pages\":true}}}}\n"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook UserPromptSubmit fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "files": {
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"rulings\\u005fpages\":true}}}}\n"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook UserPromptSubmit fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_CONFIG_DIR": "$WORK/cfg"
+   },
+   "files": {
+    "$WORK/cfg/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"rulings_pages\":true}}}}\n",
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"keep_warm_hours\":3}}}}\n"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook UserPromptSubmit fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_CONFIG_DIR": "~/.claude"
+   },
+   "files": {
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"keep_warm_hours\":3}}}}\n"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook UserPromptSubmit fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "${user_config.rulings_pages}"
+   },
+   "files": {
+    "$HOME/.claude/settings.json": "{\"pluginConfigs\":{\"$NAME@$NAME\":{\"options\":{\"keep_warm_hours\":3}}}}\n"
    },
    "stdin": "{\"session_id\":\"$SID\"}",
    "expect": {

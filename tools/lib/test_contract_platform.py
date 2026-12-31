@@ -750,9 +750,9 @@ class Planted(unittest.TestCase):
         to its src like the helper's (W-HOOK-1, W-PATH-7 and W-MOD-2 were stale), and a code name
         that resolves to no file fails"""
         for iid, field, old, new, want in (
-                ("W-HOOK-1", "today", "(src/launcher.tmpl:176-187,", "(src/launcher.tmpl:127-139,",
+                ("W-HOOK-1", "today", "(src/launcher.tmpl:197-208,", "(src/launcher.tmpl:127-139,",
                  r"^CITE W-HOOK-1 today: src/launcher\.tmpl:127-139 is no range of the item's src"),
-                ("W-HOOK-1", "today", "(:374, :381, :424)", "(:240-241, :381, :424)",
+                ("W-HOOK-1", "today", "(:395, :402, :445)", "(:240-241, :402, :445)",
                  r"^CITE W-HOOK-1 today: :240-241 \(read as src/launcher\.tmpl:240-241, "),
                 ("W-PATH-7", "today", "(spec.gen.ts:603-615:", "(spec.gen.ts:495-507:",
                  r"^CITE W-PATH-7 today: spec\.gen\.ts:495-507 is no range of the item's src"),
@@ -1109,7 +1109,7 @@ class Planted(unittest.TestCase):
                    r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:645,664-667: \['POSIX::_exit\(128 \+ 15\)'\] not in the lines",
                    r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:586,593: ",
                    r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,28-30,37,44,51,58,65,72: lines 7 hold none of ",
-                   r"^SRC W-HOOK-1 src/launcher\.tmpl:176-187: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
+                   r"^SRC W-HOOK-1 src/launcher\.tmpl:197-208: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
 
     def test_plan_test_is_required(self):
         d = self.doc()
