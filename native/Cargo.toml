@@ -65,8 +65,12 @@ opt-level = 2
 
 # Shipped builds: fat LTO, one codegen unit, stripped. panic = "abort": the panic hook in
 # exit.rs runs the registered clean-ups and exits 70 (0 in hook mode) before the abort.
-[profile.release]
+# This crate is built for size (the 10 MB gate); the regex crates, where a call's time goes, for speed.
+[profile.release.package."*"]
 opt-level = 3
+
+[profile.release]
+opt-level = "s"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
