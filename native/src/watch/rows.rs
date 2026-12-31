@@ -6,7 +6,7 @@
 
 use super::ctx::Ctx;
 use super::io;
-use super::spec::{Class, Re, Spec, re};
+use super::spec::{Class, Lit, Re, Spec, lit};
 use crate::corelib::rc::RunCtx;
 use crate::corelib::settings_rules::{self, Protected};
 use crate::corelib::{push_words, transcript_person, util};
@@ -30,13 +30,18 @@ const MISS_KNOWN: [&str; 6] = [
     "unavailable",
 ];
 
-re! {
-    READONLY = "", concat!(r"\A\s*(?:git\s+(?:status|log|diff|show|rev-parse|branch)\b",
-        r"|ls\b|rg\b|head\b|tail\b|wc\b|date\b)");
-    OP = "", r"\A[^\n]*\[([a-z]-[0-9A-Za-z]{1,64})\][ \t]*(?:\n|\z)";
-    ALL_BRANCHES = "", r"\A--(?:all?|b[a-z]*|m[a-z]*)\z|\*";
-    CLOSING = "", r"[)}]+\z";
-}
+static READONLY: Lit = Lit::new(|| {
+    lit(
+        "",
+        concat!(
+            r"\A\s*(?:git\s+(?:status|log|diff|show|rev-parse|branch)\b",
+            r"|ls\b|rg\b|head\b|tail\b|wc\b|date\b)"
+        ),
+    )
+});
+static OP: Lit = Lit::new(|| lit("", r"\A[^\n]*\[([a-z]-[0-9A-Za-z]{1,64})\][ \t]*(?:\n|\z)"));
+static ALL_BRANCHES: Lit = Lit::new(|| lit("", r"\A--(?:all?|b[a-z]*|m[a-z]*)\z|\*"));
+static CLOSING: Lit = Lit::new(|| lit("", r"[)}]+\z"));
 
 /// What a row is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
