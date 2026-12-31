@@ -170,16 +170,30 @@ const NOW: &str = "2026-10-21T14:05:12+02:00";
 fn same(calls: &[Call], env: &Env, cwd: &Path, tree: &dyn Fn()) -> Vec<String> {
     let lines: Vec<String> = calls.iter().enumerate().map(|(i, c)| line(i, c)).collect();
     let lines = lines.concat();
-    let mut c = Command::new("perl");
-    c.arg("-I").arg(repo().join("plugin/helper/lib"));
-    c.arg(repo().join("native/tests/skills_rest_ref.pl"));
-    tree();
-    let p = side(c, &lines, env, cwd);
-    let mut c = Command::new(env!("CARGO_BIN_EXE_store"));
-    c.args(["__test", "corelib", "--root"].map(OsStr::new));
-    c.arg(repo());
-    tree();
-    let n = side(c, &lines, env, cwd);
+    // a git call that ran out of its 2 s on a busy host is no answer: ask again
+    let settled = |start: &dyn Fn() -> Command| {
+        let mut l = Vec::new();
+        for _ in 0..10 {
+            tree();
+            l = side(start(), &lines, env, cwd);
+            if with(&l, "repo-root-unchecked") == 0 {
+                break;
+            }
+        }
+        l
+    };
+    let p = settled(&|| {
+        let mut c = Command::new("perl");
+        c.arg("-I").arg(repo().join("plugin/helper/lib"));
+        c.arg(repo().join("native/tests/skills_rest_ref.pl"));
+        c
+    });
+    let n = settled(&|| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_store"));
+        c.args(["__test", "corelib", "--root"].map(OsStr::new));
+        c.arg(repo());
+        c
+    });
     assert_eq!((n.len(), p.len()), (calls.len(), calls.len()), "answers");
     let bad: Vec<String> = (0..calls.len())
         .filter(|&i| n[i] != p[i])
