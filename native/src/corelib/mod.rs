@@ -95,6 +95,7 @@ pub mod testcall;
 pub mod testcopies;
 pub mod testrc;
 pub mod testroots;
+pub mod testvectors;
 pub mod transcript_person;
 pub mod transcript_rows;
 pub mod transcript_tail;
@@ -120,6 +121,14 @@ pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
         crate::testkit::Builtin {
             name: "w_root_check",
             run: testroots::w_root_check,
+        },
+        crate::testkit::Builtin {
+            name: "repo_check",
+            run: testvectors::repo_check,
+        },
+        crate::testkit::Builtin {
+            name: "handoff_turn_api",
+            run: testvectors::handoff_turn_api,
         },
         crate::testkit::Builtin {
             name: "detect_tsv",

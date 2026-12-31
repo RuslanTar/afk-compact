@@ -295,6 +295,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/corelib/testcall.rs
 
+## src/corelib/testvectors.rs
+
 ## src/corelib/testroots.rs
 
 ## src/corelib/util.rs
