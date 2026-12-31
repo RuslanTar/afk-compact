@@ -902,7 +902,7 @@ fn insert(lines: &mut Vec<PStr>, sec: &PStr, add: Vec<PStr>, o: &Opts) {
     };
     let next = heads[start + 1..].iter().position(Option::is_some);
     let next = next.map(|i| start + 1 + i).or_else(|| end_line(start + 1));
-    let mut end = next.unwrap_or(lines.len());
+    let end = next.unwrap_or(lines.len());
     let body = |lines: &[PStr], end: usize| -> Vec<usize> {
         (start + 1..end)
             .filter(|&i| util::has_nonspace(&lines[i]))
@@ -922,37 +922,30 @@ fn insert(lines: &mut Vec<PStr>, sec: &PStr, add: Vec<PStr>, o: &Opts) {
     // Each entry goes after the section's last entry of its kind, else before the first entry of a
     // later kind (U, D, X) or a Superseded line, else after the section's last line; a fold or
     // pointer line goes last.
+    let place = |l: &PStr| util::has_nonspace(l).then(|| rank(&line_ids(l, o)));
+    let mut places: Vec<Option<u8>> = lines[start + 1..end].iter().map(place).collect();
     for l in add {
-        let b = body(lines, end);
+        let k = rank(&line_ids(&l, o));
+        let last = |want: &dyn Fn(u8) -> bool| places.iter().rposition(|p| p.is_some_and(want));
         let mut at = None;
-        if let Some(k) = entry_rank(&line_ids(&l, o)) {
-            let kinds: Vec<(usize, LineIds)> =
-                b.iter().map(|&i| (i, line_ids(&lines[i], o))).collect();
-            let last = kinds.iter().rev().find(|(_, li)| entry_rank(li) == Some(k));
-            let later = |li: &LineIds| {
-                entry_rank(li).is_some_and(|r| r > k) || li.kind == Some(Kind::Superseded)
-            };
-            at = last
-                .map(|(i, _)| i + 1)
-                .or_else(|| kinds.iter().find(|(_, li)| later(li)).map(|(i, _)| *i));
+        if matches!(k, 1..=3) {
+            let later = || places.iter().position(|p| p.is_some_and(|p| p > k));
+            at = last(&|p| p == k).map(|i| i + 1).or_else(later);
         }
-        let at = at.unwrap_or_else(|| b.last().map_or(start + 1, |i| i + 1));
-        lines.insert(at, l);
-        end += 1;
+        let at = at.unwrap_or_else(|| last(&|_| true).map_or(0, |i| i + 1));
+        places.insert(at, Some(k));
+        lines.insert(start + 1 + at, l);
     }
 }
 
-/// An entry's kind as its place in the template: U, D, X.
-fn entry_rank(li: &LineIds) -> Option<u8> {
-    match li
-        .first
-        .as_ref()
-        .filter(|_| li.kind == Some(Kind::Entry))?
-        .as_bytes()[0]
-    {
-        b'U' => Some(1),
-        b'D' => Some(2),
-        _ => Some(3),
+/// A line's place in the template: U, D and X entries, then a Superseded line; 0 for any other.
+fn rank(li: &LineIds) -> u8 {
+    match (li.kind, li.first.as_deref().unwrap_or("").as_bytes()) {
+        (Some(Kind::Superseded), _) => 4,
+        (Some(Kind::Entry), [b'U', ..]) => 1,
+        (Some(Kind::Entry), [b'D', ..]) => 2,
+        (Some(Kind::Entry), _) => 3,
+        _ => 0,
     }
 }
 

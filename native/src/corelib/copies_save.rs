@@ -5,7 +5,9 @@
 //! copies.rs.
 
 use super::bucket::{self, Bucket};
-use super::copies::{NO_TEXT, SavedCopy, find, is_pointer, prev_copy, session_copies, slot_dir};
+use super::copies::{
+    NO_TEXT, after_stamp, find, is_pointer, prev_copy, session_copies, session_handoffs,
+};
 use super::detect::{self, Facts, Grammar, Scan};
 use super::git::{self, Where};
 use super::idrange::pat;
@@ -18,7 +20,7 @@ use crate::args::Stop;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::lock::{self, LockErr, Owner};
 use crate::plat::fs;
-use crate::{secrets, seams, sha, timefmt};
+use crate::{seams, secrets, sha, timefmt};
 
 /// The writer of a copy saved by the plugin's main saver. Copies before 0.1.3 name it
 /// `postcompact-fallback`.
@@ -49,6 +51,15 @@ fn said(front: &Val, key: &str) -> PStr {
 
 fn is_file(p: &[u8]) -> bool {
     fs::path(p).is_file()
+}
+
+/// copies::slot_dir under a bucket.
+fn slot_dir(scope: &str) -> &'static str {
+    match scope {
+        "main" => "/compact",
+        "sub" => "/compact/subagents",
+        _ => "/compact/unattributed",
+    }
 }
 
 /// copies::id6: the name's part for one summary.
@@ -292,7 +303,7 @@ fn stash_name(name: &[u8]) -> Option<(String, &'static str)> {
     let stem = name.strip_suffix(".post.md")?;
     let own = match stem.strip_prefix('h') {
         Some(rest) => {
-            let (id, n) = rest.split_once('-').map_or((rest, "1"), |x| x);
+            let (id, n) = rest.split_once('-').unwrap_or((rest, "1"));
             hex(id, 5) && !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit())
         }
         None => hex(stem, 6),
@@ -371,7 +382,8 @@ pub fn drop_stash(
 
 /// copies::trailer_only: the text is the copy with this body sha256, plus lines after the copy's end.
 pub fn trailer_only(s: &Scan, verdict: &str, sha: Option<&PStr>) -> bool {
-    let Some(sha) = sha.filter(|_| verdict == "ok-trailer" && s.sentinel_from_end != Val::Null) else {
+    let Some(sha) = sha.filter(|_| verdict == "ok-trailer" && s.sentinel_from_end != Val::Null)
+    else {
         return false;
     };
     let last = util::number_of(Some(&s.sentinel_from_end));
@@ -498,7 +510,11 @@ fn keep(
     }
     let mut target = None;
     for i in 1..=9 {
-        let more = if i > 1 { format!("-{i}") } else { String::new() };
+        let more = if i > 1 {
+            format!("-{i}")
+        } else {
+            String::new()
+        };
         let name = format!("{stem}.{kind}{more}.mismatch");
         match std::fs::hard_link(fs::path(&tmp), fs::path(&at(format!("{name}.md")))) {
             Ok(()) => {
@@ -627,7 +643,10 @@ pub fn attribute(
             lines.push(count);
         }
         let now = timefmt::iso(timefmt::now(), false);
-        lines.push(line("attributed_by", jsonc::s(&format!("reconcile-{proof}"))));
+        lines.push(line(
+            "attributed_by",
+            jsonc::s(&format!("reconcile-{proof}")),
+        ));
         lines.push(line("attributed_at", jsonc::s(&now)));
         lines.push(line("renamed_from", text(&base)));
         let data = util::join(&[b"---\n", &lines.join(&b'\n'), b"\n---\n", body]);
@@ -638,8 +657,7 @@ pub fn attribute(
         }
         corrupt_for_a_test(&new);
         let back = fs::read_file(&new, None).unwrap_or_default();
-        let named = frontmatter::read(&back)
-            .is_some_and(|f| util::eq(&said(&f, "actor"), agent));
+        let named = frontmatter::read(&back).is_some_and(|f| util::eq(&said(&f, "actor"), agent));
         if !named || split_front(&back).is_none_or(|(_, b)| b != body) {
             unlink(&new);
             return Err("verify");
@@ -698,30 +716,15 @@ fn under_root(rc: &RunCtx, path: &PStr) -> PStr {
 
 /// copies::_seq: one more than the copies this actor has in the folder.
 fn seq(dir: &[u8], sid8: &[u8], tag: &[u8]) -> usize {
-    let stamp = b"0000-00-00_00-00-00_";
     let own = |f: &Vec<u8>| {
-        let Some((s, rest)) = f.split_at_checked(stamp.len()) else {
-            return false;
-        };
-        let dated = s.iter().zip(stamp).all(|(c, s)| match s {
-            b'0' => c.is_ascii_digit(),
-            _ => c == s,
-        });
-        let rest = rest.strip_prefix(sid8).and_then(|r| r.strip_prefix(tag));
+        let rest = after_stamp(f).and_then(|r| r.strip_prefix(sid8)?.strip_prefix(tag));
         let rest = rest.and_then(|r| r.strip_prefix(b"_c")).map(util::digits);
-        dated && rest.is_some_and(|(n, rest)| !n.is_empty() && rest.starts_with(b"-"))
+        rest.is_some_and(|(n, rest)| !n.is_empty() && rest.starts_with(b"-"))
     };
     util::list_dir(dir).iter().filter(|f| own(f)).count() + 1
 }
 
 // ------------------------------------------------------------------ the ledger's base
-
-/// copies::session_handoffs: the session's own published handoffs, oldest first.
-pub fn session_handoffs(rc: &RunCtx, sid: &[u8], extra: Option<&PStr>) -> Vec<SavedCopy> {
-    super::copies::in_buckets(rc, extra, "", |rc, bucket, out| {
-        super::copies::handoffs_of(rc, sid, bucket, out);
-    })
-}
 
 /// copies::ledger_base: the file whose ledger lines a new main copy must not lose: the session's
 /// newest earlier ok copy, or its newest published handoff when that is as new or newer. None when a
@@ -735,7 +738,10 @@ fn ledger_base(
     ok: &[PStr],
 ) -> Option<PStr> {
     let mut copy = None;
-    for c in session_copies(rc, sid, "main", Some(bucket)).into_iter().rev() {
+    for c in session_copies(rc, sid, "main", Some(bucket))
+        .into_iter()
+        .rev()
+    {
         if nonce.is_some_and(|n| util::is(&said(&c.front, "nonce"), n)) {
             return None;
         }
@@ -771,9 +777,21 @@ struct Carried {
 }
 
 /// copies::_ledger for a main copy of the plugin's own form.
-fn carried(rc: &RunCtx, sid: &[u8], bucket: &PStr, verdict: &str, s: &Scan, nonce: Option<&str>, body: &PStr) -> Option<Carried> {
+fn carried(
+    rc: &RunCtx,
+    sid: &[u8],
+    bucket: &PStr,
+    verdict: &str,
+    s: &Scan,
+    nonce: Option<&str>,
+    body: &PStr,
+) -> Option<Carried> {
     let spec = rc.spec.as_ref().ok()?;
-    let ok: Vec<PStr> = spec.list("ok_verdicts").iter().filter_map(util::scalar).collect();
+    let ok: Vec<PStr> = spec
+        .list("ok_verdicts")
+        .iter()
+        .filter_map(util::scalar)
+        .collect();
     let prev = ledger_base(rc, sid, bucket, nonce, &s.sha256, &ok)?;
     if !ok.iter().any(|o| util::is(o, verdict)) {
         return None;
@@ -793,8 +811,12 @@ fn carried(rc: &RunCtx, sid: &[u8], bucket: &PStr, verdict: &str, s: &Scan, nonc
         changed: r.changed.len(),
         reused: r.reused.len(),
     };
-    let text = (!r.carry.is_empty())
-        .then(|| (ledger::carry(body, &r, &o), ledger::copy_note(&r, &s.sha256)));
+    let text = (!r.carry.is_empty()).then(|| {
+        (
+            ledger::carry(body, &r, &o),
+            ledger::copy_note(&r, &s.sha256),
+        )
+    });
     Some(Carried {
         text,
         counts: Some(counts).filter(|c| *c != Counts::default()),
@@ -993,7 +1015,10 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
     let main = a.scope == "main";
     let actor = match a.scope {
         "main" => PStr::ascii("main"),
-        "sub" => a.agent.clone().unwrap_or_else(|| PStr::ascii("sub-unknown")),
+        "sub" => a
+            .agent
+            .clone()
+            .unwrap_or_else(|| PStr::ascii("sub-unknown")),
         _ => PStr::ascii("unknown"),
     };
     let own = |p: &&PStr| a.scope == "sub" && p.b.first().is_some_and(u8::is_ascii_alphanumeric);
@@ -1039,7 +1064,7 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
         verdict: &verdict,
         bk: &bk,
         at: &at,
-        dir: slot_dir(&bk.path, a.scope),
+        dir: util::cat(&[&bk.path, &PStr::ascii(slot_dir(a.scope))]),
         tag,
         id6: &id6,
         body,
@@ -1049,7 +1074,9 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
         pid: rc.envelope(&Emit::default()).pid,
         actor: &actor,
         transcript: tp,
-        trigger: given(&a.trigger).or_else(|| of_rec("trigger")).unwrap_or(Val::Null),
+        trigger: given(&a.trigger)
+            .or_else(|| of_rec("trigger"))
+            .unwrap_or(Val::Null),
         channel: given(&a.channel).unwrap_or_else(|| match &rec {
             Some(_) => of_rec("channel").unwrap_or(Val::Null),
             None => jsonc::s("none"),
@@ -1230,9 +1257,8 @@ impl Writing<'_> {
                 *cur = next;
                 continue;
             }
-            let matches = same
-                && sha.is_some()
-                && (is_sha(&sha, &self.s.sha256) || (self.ptr && named));
+            let matches =
+                same && sha.is_some() && (is_sha(&sha, &self.s.sha256) || (self.ptr && named));
             if !matches && (!same || cur.starts_with('h')) {
                 *cur = next;
                 continue;
@@ -1258,7 +1284,15 @@ impl Writing<'_> {
         let seq = known.then(|| seq(&self.dir.b, sid8, &self.tag.b));
         let mut note = None;
         if a.scope == "main" && !a.late && !self.ptr {
-            let l = carried(rc, a.sid, &self.bk.path, self.verdict, s, self.nonce, &self.body);
+            let l = carried(
+                rc,
+                a.sid,
+                &self.bk.path,
+                self.verdict,
+                s,
+                self.nonce,
+                &self.body,
+            );
             if let Some(l) = l {
                 self.ledger = l.counts;
                 if let Some((body, n)) = l.text {
@@ -1329,7 +1363,10 @@ impl Writing<'_> {
             ("git_commit", opt(at.head.as_deref(), bytes)),
             ("status", if self.ptr { Val::Null } else { status() }),
             ("queue_lane", a.queue_lane.clone()),
-            ("previous_handoff", opt(self.prev.as_ref(), |p| Val::Str(util::abbrev(&p.b)))),
+            (
+                "previous_handoff",
+                opt(self.prev.as_ref(), |p| Val::Str(util::abbrev(&p.b))),
+            ),
             ("trigger", self.trigger.clone()),
             ("compaction_seq", opt(seq, number)),
             ("tokens_before", a.tokens.0.clone()),

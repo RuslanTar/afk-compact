@@ -36,8 +36,7 @@ fn tokens(v: &[u8]) -> Option<(Val, Val)> {
 fn left_by_the_hook(rc: &RunCtx, nonce: Option<&str>) -> Option<Vec<u8>> {
     let nonce = nonce?;
     let sd = rc.sid_dir()?;
-    let file =
-        |end: &str| util::join(&[&sd, b"/pending/", nonce[..6].as_bytes(), end.as_bytes()]);
+    let file = |end: &str| util::join(&[&sd, b"/pending/", &nonce.as_bytes()[..6], end.as_bytes()]);
     let meta = jsonc::decode(&fs::read_file(&file(".post.json"), None)?).ok()?;
     let own = meta.get("nonce").and_then(util::scalar);
     let own = util::truthy(meta.get("native")) && own.is_some_and(|n| util::is(&n, nonce));

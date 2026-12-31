@@ -12,7 +12,7 @@ use super::spec::{self, Spec};
 use super::util;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
-use crate::rx::{Hay, Rx, RxErr};
+use crate::rx::{Flags, Hay, Rx, RxErr};
 
 /// What the detector takes from the spec and assets/canary-baseline.json. A key that is missing or
 /// damaged is an error where it is first needed, with Perl's die text.
@@ -96,7 +96,8 @@ impl Grammar {
     fn add_trailers(&mut self, more: &[PStr]) -> Result<(), String> {
         let l = self.trailers.as_mut().map_err(|e| e.clone())?;
         for p in more {
-            l.extend(trailer(p)?);
+            // patterns of the test files, not of a spec
+            l.push(Rx::new(p, Flags::default()).map_err(|e| e.message().to_string())?);
         }
         Ok(())
     }
@@ -838,7 +839,7 @@ pub fn summary(g: &Grammar, text: &PStr, c: &Facts) -> Result<Scan, String> {
 use crate::testkit::{self, Tv};
 
 /// `__test detect_tsv` (tests/vectors/README.md): `summary` over a text, with the vectors' own
-/// trailers; the brand is written back as `{{plugin}}`.
+/// trailers.
 pub fn detect_tsv(ctx: &testkit::Ctx, input: &Tv) -> Result<Tv, String> {
     let plugin = ctx.root.join("plugin");
     let plugin = Ctx::load(&fs::os_text(plugin.as_os_str()));
@@ -862,11 +863,6 @@ pub fn detect_tsv(ctx: &testkit::Ctx, input: &Tv) -> Result<Tv, String> {
     let str_of = |s: Option<String>| s.map_or(Tv::Null, Tv::Str);
     let num_of =
         |v: &Val| util::scalar(v).map_or(Tv::Null, |n| Tv::num(String::from_utf8_lossy(&n.b)));
-    let brand = ctx.brand()?;
-    let normalized = match std::str::from_utf8(&s.normalized.b) {
-        Ok(t) => Tv::Str(t.replace(&brand, "{{plugin}}")),
-        Err(_) => Tv::text(&s.normalized.b),
-    };
     let mut kv = vec![
         ("verdict", str_of(s.verdict)),
         ("marker_line", num_of(&s.marker_line)),
@@ -874,7 +870,7 @@ pub fn detect_tsv(ctx: &testkit::Ctx, input: &Tv) -> Result<Tv, String> {
         ("nonce", str_of(s.nonce)),
         ("scope", str_of(s.scope)),
         ("sentinel_place", str_of(s.sentinel_place)),
-        ("normalized", normalized),
+        ("normalized", Tv::text(&s.normalized.b)),
     ];
     kv.sort_by_key(|(k, _)| *k);
     Ok(Tv::Obj(

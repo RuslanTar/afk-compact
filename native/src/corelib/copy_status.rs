@@ -77,8 +77,7 @@ pat! {
     ACT = aa("i", concat!(
         r"^(?:git (?:-C \S+ )?push|(?:gh|glab) (?:[a-z]+ (?:merge|create|comment)|release (?!view|list|download)[a-z]+)",
         r"|push|merge|deploy|release|publish|post|delete (?:the )?remote (?:branch|branches|tags?))(?![\w/-]|\.\w)(?! [a-z-]+: )"));
-    FIELD = aa("i", concat!(
-        r"^(?:once|standing(?: \(until [^)]*\))?|checked[\d :+-]*|not yet used|used [\d :+-]+|given .*)$"));
+    FIELD = aa("i", r"^(?:once|standing(?: \(until [^)]*\))?|checked[\d :+-]*|not yet used|used [\d :+-]+|given .*)$");
     TARGETS = aa("i", r"^targets \S(?!.*; ?context only\b)");
     NO_GATE = aa("i", r"^(?:none|no gate|not gated|no approval needed)\b");
     STAY = aa("i", r"^stay in this Claude Code process\b");
@@ -92,8 +91,7 @@ pat! {
     ONCE = aa("i", r"^once");
     NOT_USED = aa("i", r"^not yet used");
     USED = aa("i", r"^used");
-    STEPS = aa("i", concat!(
-        r"\b(?:steps?|items?) (\d{1,4}(?!\d)(?: ?(?:,|and|or|&|/|-|–|to) ?\d{1,4}(?!\d))*)"));
+    STEPS = aa("i", r"\b(?:steps?|items?) (\d{1,4}(?!\d)(?: ?(?:,|and|or|&|/|-|–|to) ?\d{1,4}(?!\d))*)");
     STEP_RANGE = aa("i", r"(\d+)(?: ?(?:-|–|to) ?(\d+))?");
     ITEM_NUMBER = new("", r"^([0-9]{1,4})\.");
     STEM_WORD = new("", r"[a-z0-9][a-z0-9_./-]*[a-z0-9]");
