@@ -70,7 +70,10 @@ fn copies() -> Vec<(&'static str, Vec<u8>)> {
         );
         own.into_bytes()
     };
-    let pointer = "summary_text: not saved\ntranscript_path: $W/home/.claude/projects/x/t.jsonl\n";
+    let pointer = format!(
+        "summary_text: not saved\ntranscript_path: $W/{}/.claude/projects/x/t.jsonl\n",
+        "home"
+    );
     vec![
         (
             "w/root/repo/main/compact/2026-10-25_10-00-00_0b5e7a10_c1-a.md",
@@ -82,7 +85,7 @@ fn copies() -> Vec<(&'static str, Vec<u8>)> {
         ),
         (
             "w/root/repo/main/compact/2026-10-25_12-00-00_0b5e7a10_c3-c.md",
-            front("2026-10-25T12:00:00+03:00", "cccccccc", pointer),
+            front("2026-10-25T12:00:00+03:00", "cccccccc", &pointer),
         ),
     ]
 }
