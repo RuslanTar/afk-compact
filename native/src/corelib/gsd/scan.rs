@@ -3,8 +3,8 @@
 
 use super::background::{KEEP, trim};
 use super::*;
-use crate::corelib::transcript_person::{NO_ORIGIN, person_input};
 use crate::corelib::cachestate;
+use crate::corelib::transcript_person::{NO_ORIGIN, person_input};
 use crate::timefmt;
 use std::io::{BufRead, Read, Seek, SeekFrom};
 
@@ -55,7 +55,11 @@ fn is_text(i: &&Val) -> bool {
 pub(super) fn content_text(c: &Val) -> PStr {
     match c {
         Val::Arr(l) => {
-            let l: Vec<PStr> = l.iter().filter(is_text).map(|i| i.at("text").text()).collect();
+            let l: Vec<PStr> = l
+                .iter()
+                .filter(is_text)
+                .map(|i| i.at("text").text())
+                .collect();
             join("\n", &l)
         }
         c => c.plain().unwrap_or_else(|| PStr::ascii("")),
@@ -367,9 +371,7 @@ impl Scan {
         if !self.drv().at("mode").is("active") {
             return;
         }
-        let re = rx!(
-            r#"(?:\A|[\s(\[{"'`*_>])/gsd[-:]pause-work(?![A-Za-z0-9_-])([^\n]*)"#
-        );
+        let re = rx!(r#"(?:\A|[\s(\[{"'`*_>])/gsd[-:]pause-work(?![A-Za-z0-9_-])([^\n]*)"#);
         let Some(rest) = caps(re, t).map(|c| Val::Str(c.text(1))) else {
             return;
         };
@@ -492,7 +494,9 @@ impl Scan {
             self.kill("its phase was marked complete", ts, "");
         }
         // a bounded run's own end
-        if let Some(n) = b.n.as_ref().filter(|_| mine && self.driver_is(&["gsd-autonomous"]))
+        if let Some(n) =
+            b.n.as_ref()
+                .filter(|_| mine && self.driver_is(&["gsd-autonomous"]))
             && let Some(last) = self.drv().at("e").at("last").plain()
             && same_phase(&last, n)
         {
@@ -502,7 +506,11 @@ impl Scan {
 
     fn last_phase_done(&mut self, last: &PStr, ts: Option<f64>) {
         let last = String::from_utf8_lossy(&last.b);
-        self.kill(&format!("its last phase ({last}) was marked complete"), ts, "");
+        self.kill(
+            &format!("its last phase ({last}) was marked complete"),
+            ts,
+            "",
+        );
     }
 
     /// gsd::_pc_text: a Bash command of the driver's context that names phase.complete in any form.
@@ -557,7 +565,10 @@ impl Scan {
         let writes = util::is(tool, "Write");
         let done = self.drv().at("pause").at("done").on();
         // a pause's own files
-        if hit(rx!(r"(?:\A|/)(?:HANDOFF\.json|\.continue-here[^/]*)\z"), rel) {
+        if hit(
+            rx!(r"(?:\A|/)(?:HANDOFF\.json|\.continue-here[^/]*)\z"),
+            rel,
+        ) {
             let seq = self.st.at("seq").clone();
             if !paused {
                 if writes {
@@ -616,7 +627,11 @@ impl Scan {
             }
             // the turn the plugin's [continue] nudge closed: the plugin resumes the work by itself
             if nudged && !ask {
-                let mid = if mid.defined() { mid.clone() } else { ascii("") };
+                let mid = if mid.defined() {
+                    mid.clone()
+                } else {
+                    ascii("")
+                };
                 self.d().set("nmid", mid);
                 return;
             }
@@ -656,8 +671,7 @@ impl Scan {
     }
 
     fn is_loop(&self, name: &PStr) -> bool {
-        self.names.contains_key(name.key_form().as_ref())
-            || self.st.at("loops").at_key(name).on()
+        self.names.contains_key(name.key_form().as_ref()) || self.st.at("loops").at_key(name).on()
     }
 
     /// The record of an invocation.
@@ -850,7 +864,9 @@ impl Scan {
         self.st.del("last");
         let seq = self.bump("seq");
         self.st.hash("loops").set_key(&n, seq);
-        trim(&mut self.st, "loops", LOOPS_KEEP, |v| v.num().unwrap_or(0.0));
+        trim(&mut self.st, "loops", LOOPS_KEEP, |v| {
+            v.num().unwrap_or(0.0)
+        });
         self.start(&e);
     }
 
@@ -1052,7 +1068,8 @@ impl Scan {
             if read && !peek {
                 // so is one of another workstream than the session's own, or in another checkout
                 let own = self.own_ws();
-                let other = matches!((wsn(b.ws.clone()), own), (Some(a), Some(b)) if !util::eq(&a, &b));
+                let other =
+                    matches!((wsn(b.ws.clone()), own), (Some(a), Some(b)) if !util::eq(&a, &b));
                 let wroot = self.st.at("wroot");
                 let away = there
                     .as_ref()
@@ -1188,9 +1205,8 @@ impl Scan {
     /// gsd::_note: one of this plugin's own submitted notes.
     fn own_note(&self, t: &PStr) -> Option<Note> {
         let head = caps(&self.note, t)?.text(1);
-        let go = rx!(
-            r"\A(?:the session was compacted at the checkpoint|automatic work goes on now\.)"
-        );
+        let go =
+            rx!(r"\A(?:the session was compacted at the checkpoint|automatic work goes on now\.)");
         Some(if hit(go, &head) {
             Note::Continue
         } else {
@@ -1232,14 +1248,11 @@ impl Scan {
 
     /// gsd::_human: a prompt a person wrote.
     fn human(&self, j: &Val, t: &PStr, attached: bool) -> bool {
-        if j.at("stackedExpansion").on()
-            || j.at("isCompactSummary").on()
-            || hit(&self.note_lead, t)
+        if j.at("stackedExpansion").on() || j.at("isCompactSummary").on() || hit(&self.note_lead, t)
         {
             return false;
         }
-        person_input(j)
-            .is_some_and(|p| util::has_nonspace(t) || p.kind != NO_ORIGIN || attached)
+        person_input(j).is_some_and(|p| util::has_nonspace(t) || p.kind != NO_ORIGIN || attached)
     }
 
     /// gsd::_queued: what Claude Code delivers inside the running turn.
@@ -1492,8 +1505,10 @@ fn long_opener(l: &PStr) -> bool {
     {
         return true;
     }
-    if hit(rx!(r#""type":"(?:assistant|progress|system|attachment)""#), l)
-        || !has!(b, r#""type":"user""#)
+    if hit(
+        rx!(r#""type":"(?:assistant|progress|system|attachment)""#),
+        l,
+    ) || !has!(b, r#""type":"user""#)
         || has!(b, r#""tool_use_id""#)
         || has!(b, r#""isCompactSummary":true"#)
     {
@@ -1573,7 +1588,10 @@ pub fn scan(
         && util::eq(&c.at("path").text(), &text.text())
         && *c.at("dev") == dev
         && *c.at("ino") == ino
-        && let Some(o) = c.at("offset").num().filter(|o| *o >= 0.0 && *o <= size as f64)
+        && let Some(o) = c
+            .at("offset")
+            .num()
+            .filter(|o| *o >= 0.0 && *o <= size as f64)
         && c.at("state").is_hash()
         && c.at("mark").is(&mark(&mut f, o as u64))
         && util::eq(&c.at("dn").text(), &dn)
@@ -1584,9 +1602,9 @@ pub fn scan(
     }
     // tests stop a scan after this many rows, as if its time ran out there
     let rows = crate::seams::get("STORE_TEST_GSD_SCAN_ROWS");
-    let rows = rows.and_then(|r| r.into_string().ok()).filter(|r| {
-        r.len() <= 9 && !r.starts_with('0') && r.bytes().all(|c| c.is_ascii_digit())
-    });
+    let rows = rows
+        .and_then(|r| r.into_string().ok())
+        .filter(|r| r.len() <= 9 && !r.starts_with('0') && r.bytes().all(|c| c.is_ascii_digit()));
     let rows_max: u64 = rows.and_then(|r| r.parse().ok()).unwrap_or(0);
     let _ = f.seek(SeekFrom::Start(off));
     let mut status = Status::Ok;

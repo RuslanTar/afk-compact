@@ -157,7 +157,10 @@ pub enum Lane {
     Off,
     Timeout,
     /// Why there is no lane to name; `silent`: an auto lane with nothing in it.
-    Unknown { why: &'static str, silent: bool },
+    Unknown {
+        why: &'static str,
+        silent: bool,
+    },
     Ok(Named),
 }
 
@@ -286,8 +289,18 @@ fn named(j: &Val) -> Lane {
     for k in ["items", "open", "pending"] {
         let v = j.at(k);
         let n = if let Val::Arr(l) = v {
-            let one = |i: &Val| if i.is_hash() { i.at("id").plain() } else { i.plain() };
-            ids.extend(l.iter().filter_map(one).filter(|i| i.b.len() <= 64 && id_ok(i)));
+            let one = |i: &Val| {
+                if i.is_hash() {
+                    i.at("id").plain()
+                } else {
+                    i.plain()
+                }
+            };
+            ids.extend(
+                l.iter()
+                    .filter_map(one)
+                    .filter(|i| i.b.len() <= 64 && id_ok(i)),
+            );
             Some(Num::Iv(l.len() as i64))
         } else {
             number(v)

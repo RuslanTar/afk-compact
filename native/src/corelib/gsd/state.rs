@@ -10,7 +10,8 @@ use crate::timefmt;
 pub const CACHE: &str = "gsd-scan.json";
 /// Characters of the GSD line.
 const LINE_MAX: usize = 400;
-const OTHER_CHECKOUT: &str = "its GSD root is another checkout whose path cannot be passed as --cwd";
+const OTHER_CHECKOUT: &str =
+    "its GSD root is another checkout whose path cannot be passed as --cwd";
 
 /// gsd::_cut: one line of at most `n` characters.
 fn cut(s: &PStr, n: usize) -> PStr {
@@ -405,7 +406,12 @@ fn gsd_line(out: &mut Session, st: &Val, g: &Val, d: Option<&Val>, place: &Place
 }
 
 /// The driver's mode, and why it is a hint.
-fn mode_of(scan: &mut Scan, driver: &Val, e: &Val, elsewhere: bool) -> (&'static str, Option<PStr>) {
+fn mode_of(
+    scan: &mut Scan,
+    driver: &Val,
+    e: &Val,
+    elsewhere: bool,
+) -> (&'static str, Option<PStr>) {
     let pause = driver.at("pause");
     let at = pause.at("ts").num().map(timefmt::stamp);
     let at = at.map_or(String::new(), |a| format!(" {a}"));
@@ -416,9 +422,7 @@ fn mode_of(scan: &mut Scan, driver: &Val, e: &Val, elsewhere: bool) -> (&'static
         if !pause.at("done").on() {
             // a pause asked for whose files are not written yet
             let then = if after { "then loop work, " } else { "" };
-            return hint(&format!(
-                "pause asked{at}, {then}its files not written yet"
-            ));
+            return hint(&format!("pause asked{at}, {then}its files not written yet"));
         }
         if after {
             return hint(&format!("paused{at}, then other work"));
@@ -428,7 +432,9 @@ fn mode_of(scan: &mut Scan, driver: &Val, e: &Val, elsewhere: bool) -> (&'static
     // arguments that cannot be shown and that hold more than its re-enter command keeps
     let more = !e.at("more").defined() || e.at("more").on();
     if e.at("hidden").on() && more {
-        return hint("its arguments are not shown, and its re-enter command keeps only part of them");
+        return hint(
+            "its arguments are not shown, and its re-enter command keeps only part of them",
+        );
     }
     // active only while the loop is clearly live at the cut
     if !driver.at("lv").on() {

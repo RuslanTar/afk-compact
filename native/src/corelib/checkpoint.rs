@@ -82,7 +82,9 @@ fn git_facts(g: &Measure) -> Val {
             ("branch", g.branch.clone().map_or(Val::Null, Val::Str)),
             (
                 "head",
-                g.head.as_deref().map_or(Val::Null, |h| Val::Str(PStr::bytes(h))),
+                g.head
+                    .as_deref()
+                    .map_or(Val::Null, |h| Val::Str(PStr::bytes(h))),
             ),
             ("count", number(g.count)),
             ("ahead", int(g.ahead as i64)),
@@ -254,10 +256,7 @@ pub fn run(rc: &mut RunCtx, a: &Ask) -> Result<Vec<u8>, Stop> {
         // the helper's own reading of the consent key
         (
             "consent",
-            jsonc::obj(vec![(
-                "unattended_prod_reads",
-                jsonc::s(rc.prod.reads()),
-            )]),
+            jsonc::obj(vec![("unattended_prod_reads", jsonc::s(rc.prod.reads()))]),
         ),
     ]);
     let json = shrink(&mut o);

@@ -2,7 +2,7 @@
 //! (plugin/helper/lib/plugver.pm `line` and what it asks). The load records under
 //! `<root>/.sessions/loads/` are only read here; writing and pruning them comes with the hooks.
 
-use super::gsd::{Hash, cat, hit};
+use super::gsd::{Hash, caps, cat, hit, rx};
 use super::rc::RunCtx;
 use super::settings_source::{self, Kind};
 use super::{queue, sessions, util};
@@ -131,7 +131,9 @@ fn scope_tag(rc: &RunCtx) -> Vec<u8> {
         let project = PStr::bytes(&project);
         let file = cat!(cfg, "/plugins/installed_plugins.json");
         let raw = fs::read_file(&file.b, Some(16 << 20));
-        let j = raw.and_then(|r| jsonc::decode(&r).ok()).unwrap_or(Val::Null);
+        let j = raw
+            .and_then(|r| jsonc::decode(&r).ok())
+            .unwrap_or(Val::Null);
         let entries = j.at("plugins").at_key(&cat!(name, "@", mkt)).clone();
         let pinned = entries.items().iter().find(|e| {
             let scope = e.at("scope");
@@ -160,9 +162,10 @@ fn machine() -> Option<String> {
 
 #[cfg(target_os = "macos")]
 fn machine_id() -> Option<Vec<u8>> {
-    use super::gsd::{caps, rx};
     use crate::proc::run;
-    let io = ["/usr/sbin/ioreg", "ioreg"].into_iter().find_map(run::which)?;
+    let io = ["/usr/sbin/ioreg", "ioreg"]
+        .into_iter()
+        .find_map(run::which)?;
     let mut env = run::perl_route_env();
     env.push(("LC_ALL".into(), Some("C".into())));
     let argv = [
@@ -184,7 +187,6 @@ fn machine_id() -> Option<Vec<u8>> {
 
 #[cfg(not(target_os = "macos"))]
 fn machine_id() -> Option<Vec<u8>> {
-    use super::gsd::{caps, rx};
     let files: [&[u8]; 2] = [b"/etc/machine-id", b"/var/lib/dbus/machine-id"];
     files.into_iter().find_map(|f| {
         let t = PStr::bytes(&fs::read_file(f, Some(4096))?);
@@ -248,7 +250,7 @@ fn skew(rc: &mut RunCtx, version: &PStr) -> Option<(Vec<u8>, f64)> {
 fn orphaned(rc: &RunCtx) -> Option<f64> {
     let raw = fs::read_file(&util::join(&[&rc.ctx.root, b"/.orphaned_at"]), Some(64))?;
     let raw = PStr::bytes(&raw);
-    if !hit(super::gsd::rx!(r"\A\s*[1-9][0-9]{8,15}\s*\z"), &raw) {
+    if !hit(rx!(r"\A\s*[1-9][0-9]{8,15}\s*\z"), &raw) {
         return None;
     }
     let t: f64 = std::str::from_utf8(&raw.b)
@@ -274,7 +276,13 @@ pub fn line(rc: &mut RunCtx) -> Option<PStr> {
     }
     if let Some((v, since)) = newer {
         let since = timefmt::stamp(since);
-        l = cat!(l, "; sessions started since ", since, " run ", PStr::bytes(&v));
+        l = cat!(
+            l,
+            "; sessions started since ",
+            since,
+            " run ",
+            PStr::bytes(&v)
+        );
     }
     Some(cat!(l, ": /reload-plugins"))
 }

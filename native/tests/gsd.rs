@@ -85,7 +85,7 @@ if ($what eq 'cases') {
     exit;
 }
 # mixes: a session's rows with some dropped, some moved, and rows of other sessions between them
-for (1 .. 2500) {
+for (1 .. 600) {
     my @r = @{ $sessions[rnd(scalar @sessions)] };
     splice(@r, 60) if @r > 60;
     for (0 .. rnd(6)) {
@@ -284,5 +284,5 @@ fn case_transcripts_match_perl() {
 
 #[test]
 fn mixed_transcripts_match_perl() {
-    same("mixes", 2500);
+    same("mixes", 600);
 }

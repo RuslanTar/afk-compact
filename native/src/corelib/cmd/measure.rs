@@ -76,7 +76,10 @@ fn compact(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     let facts = measure::compact(&mut rc, cwd, id, given);
     // with the time of this very print: the mod's resume block heads these facts with it
     let now = timefmt::stamp(timefmt::now());
-    measure::shown(&rc, &util::cat(&[&gsd::lit(&now), &PStr::ascii("\n"), &facts]));
+    measure::shown(
+        &rc,
+        &util::cat(&[&gsd::lit(&now), &PStr::ascii("\n"), &facts]),
+    );
     args::out(&facts);
     Ok(0)
 }

@@ -6,7 +6,7 @@
 //! other names => {k, n}; `bgend`: the ended ones, so a later message of theirs is still the loop's.
 
 use super::scan::{Scan, epoch};
-use super::{Hash, cat, caps, every, hit, int, map, number, rx, string};
+use super::{Hash, caps, cat, every, hit, int, map, number, rx, string};
 use crate::corelib::util;
 use crate::jsonc::{PStr, Val};
 
@@ -97,7 +97,11 @@ impl Scan {
             && r.at("taskId").defined()
         {
             let lasts = r.at("persistent").on();
-            let mut x = if lasts { vec![("p", int(1))] } else { Vec::new() };
+            let mut x = if lasts {
+                vec![("p", int(1))]
+            } else {
+                Vec::new()
+            };
             x.extend(until(ts.filter(|_| !lasts).map(|t| t + ms / 1000.0)));
             self.bg_add(k, "m", ts, &[id("taskId")], x);
             return true;
@@ -162,10 +166,7 @@ impl Scan {
         }
         let old = |x: &Val| matches!((at, x.at("ts").num()), (Some(a), Some(b)) if a < b);
         if hit(rx!(r"\A\s*<task-notification>"), t) {
-            let note = rx!(
-                r"<task-notification>(.*?)(?:</task-notification>|\z)",
-                "s"
-            );
+            let note = rx!(r"<task-notification>(.*?)(?:</task-notification>|\z)", "s");
             for m in every(note, t) {
                 let b = m.text(1);
                 if hit(rx!(r"<summary>\s*Monitor event\b"), &b) {
@@ -177,10 +178,9 @@ impl Scan {
                 let woken = |i: &Option<PStr>| i.as_ref().and_then(|i| self.woken(i));
                 // its earlier run's
                 if let Some(w) = woken(&tu).or_else(|| woken(&id))
-                    && tu.as_ref().map_or_else(
-                        || old(&w),
-                        |tu| !util::eq(tu, &w.at("wk").text()),
-                    )
+                    && tu
+                        .as_ref()
+                        .map_or_else(|| old(&w), |tu| !util::eq(tu, &w.at("wk").text()))
                 {
                     continue;
                 }
@@ -336,7 +336,14 @@ impl Scan {
 
     /// gsd::_bg_add: background work launched or woken. It is the loop's when the loop launched it in
     /// its own context; a task woken again keeps its owner.
-    fn bg_add(&mut self, key: &PStr, kind: &str, ts: Option<f64>, ids: &[Val], x: Vec<(&str, Val)>) {
+    fn bg_add(
+        &mut self,
+        key: &PStr,
+        kind: &str,
+        ts: Option<f64>,
+        ids: &[Val],
+        x: Vec<(&str, Val)>,
+    ) {
         if !self.open() {
             return;
         }
@@ -349,9 +356,16 @@ impl Scan {
         }
         let owner = match old.is_hash() {
             true => old.at("d").clone(),
-            false => Some(d.at("id")).filter(|i| i.defined()).cloned().unwrap_or(int(0)),
+            false => Some(d.at("id"))
+                .filter(|i| i.defined())
+                .cloned()
+                .unwrap_or(int(0)),
         };
-        let mut e = if old.is_hash() { old.clone() } else { map(Vec::new()) };
+        let mut e = if old.is_hash() {
+            old.clone()
+        } else {
+            map(Vec::new())
+        };
         // a woken task keeps its kind
         let was = old.at("k");
         let kind = match was.defined() && kind == "a" {

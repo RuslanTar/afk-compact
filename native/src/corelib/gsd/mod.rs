@@ -35,7 +35,7 @@ pub use state::{Ask, Session, session};
 /// A pattern of this module, compiled once.
 macro_rules! rx {
     ($src:expr) => {
-        rx!($src, "")
+        crate::corelib::gsd::rx!($src, "")
     };
     ($src:expr, $flags:expr) => {{
         static RX: std::sync::OnceLock<crate::rx::Rx> = std::sync::OnceLock::new();
@@ -666,10 +666,7 @@ fn keep(a: &Val) -> (PStr, bool) {
             more = true;
             continue;
         };
-        let v = unquoted(PStr {
-            b: v,
-            utf8: a.utf8,
-        });
+        let v = unquoted(PStr { b: v, utf8: a.utf8 });
         let ok = match k {
             "ws" => is_ws(&v),
             "repo" | "cwd" => plain_path(&v),
@@ -908,9 +905,7 @@ fn self_pause(c: &Val, dw: &Val) -> bool {
         r#"<<-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1([^\n]*)\n.*?\n[ \t]*\2[ \t]*(?=\n|\z)"#,
         "s"
     );
-    let (u, _) = replace(doc, &c.text(), false, |m| {
-        cat!("<<", m.text(2), m.text(3))
-    });
+    let (u, _) = replace(doc, &c.text(), false, |m| cat!("<<", m.text(2), m.text(3)));
     // quoted text blanked but a span that is only a path
     let quoted = rx!(r#"("(?:[^"\\]|\\.)*"|'[^']*')"#, "s");
     let path = rx!(r#"\A(["'])[^\s"'|;&<>`]*\1\z"#);
@@ -934,14 +929,12 @@ fn runs_gsd(t: &PStr) -> bool {
     if !has!(&t.b, "gsd_run") && !has!(&t.b, "gsd-tools") {
         return false;
     }
-    let fence = rx!(
-        r"^[ \t]*(```|~~~)[^\n]*\n(.*?)^[ \t]*\1[ \t]*$",
-        "ms"
-    );
+    let fence = rx!(r"^[ \t]*(```|~~~)[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", "ms");
     let mut code: Vec<PStr> = every(fence, t).iter().map(|m| m.text(2)).collect();
     let (t, _) = replace(fence, t, false, |_| PStr::ascii(""));
     code.extend(every(rx!(r"`([^`\n]+)`"), &t).iter().map(|m| m.text(1)));
-    code.into_iter().any(|c| !bash_calls(&Val::Str(c)).is_empty())
+    code.into_iter()
+        .any(|c| !bash_calls(&Val::Str(c)).is_empty())
 }
 
 /// Arguments of a chained skill: up to the line end or the next `and`/`then` connector.
@@ -1003,9 +996,7 @@ fn asks(t: &PStr) -> bool {
     if !list && n - l.len() <= 1 {
         return false;
     }
-    l.len() < n
-        && l.last().is_some_and(|q| !hit(rx!(r"\A\s*#{1,6}\s"), q))
-        && is_ask(l.last())
+    l.len() < n && l.last().is_some_and(|q| !hit(rx!(r"\A\s*#{1,6}\s"), q)) && is_ask(l.last())
 }
 
 // ------------------------------------------------------------------ folders
@@ -1056,7 +1047,10 @@ fn ws_dir(dir: &PStr, name: &PStr) -> Option<(PStr, PStr)> {
     let r = gsd_root(Some(dir))?;
     let short = wsn(Some(name.clone())).filter(|s| !s.b.is_empty() && s.b.len() < name.b.len());
     let there = |n: &PStr| !util::is(n, "none") && is_dir(&cat!(r, "/.planning/workstreams/", n));
-    let n = [Some(name.clone()), short].into_iter().flatten().find(there)?;
+    let n = [Some(name.clone()), short]
+        .into_iter()
+        .flatten()
+        .find(there)?;
     Some((r, n))
 }
 
@@ -1080,7 +1074,10 @@ pub fn transcript_path(
     let cfg = cfg.unwrap_or_else(|| util::join(&[&fs::home(), b"/.claude"]));
     let at = |slug: &[u8]| util::join(&[&cfg, b"/projects/", slug, b"/", sid, b".jsonl"]);
     let given = dirs.iter().flatten().filter(|d| !d.is_empty());
-    for d in given.flat_map(|d| [Some(d.to_vec()), fs::real_path(d)]).flatten() {
+    for d in given
+        .flat_map(|d| [Some(d.to_vec()), fs::real_path(d)])
+        .flatten()
+    {
         let dash = |c: &u8| if c.is_ascii_alphanumeric() { *c } else { b'-' };
         let p = at(&d.iter().map(dash).collect::<Vec<u8>>());
         if is_file(&p) {

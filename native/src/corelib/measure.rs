@@ -3,7 +3,7 @@
 //! lines, and why the cap cuts them from the end, is told at measure.pm's top.
 
 use super::git::{self, Measure, Status};
-use super::gsd::{self, Ask, Hash, Session, cat, caps, every, hit, join, lit, rx};
+use super::gsd::{self, Ask, Hash, Session, caps, cat, every, hit, join, lit, rx};
 use super::queue::{self, Lane};
 use super::rc::{RunCtx, number};
 use super::{copies, plugver, sidecar, util};
@@ -72,7 +72,8 @@ fn git_lines(g: &Measure) -> Vec<PStr> {
         "gone" => "upstream gone".to_string(),
         _ => format!("ahead {} behind {}", g.ahead, g.behind),
     };
-    let op = g.op.map_or(String::new(), |o| format!(" · {o} in progress"));
+    let op =
+        g.op.map_or(String::new(), |o| format!(" · {o} in progress"));
     let mut out = vec![cat!(
         "git: branch ",
         g.branch.clone().unwrap_or_else(|| lit("(detached)")),
@@ -142,7 +143,10 @@ fn evidence_lines(rows: &[Evidence]) -> Vec<PStr> {
     }
     let mut out = vec![PStr::ascii("Evidence (automatic copies):")];
     for r in l.iter().take(8) {
-        let copy = r.copy.as_ref().map_or_else(|| lit("-"), |c| util::abbrev(&c.b));
+        let copy = r
+            .copy
+            .as_ref()
+            .map_or_else(|| lit("-"), |c| util::abbrev(&c.b));
         out.push(cat!("  ", r.origin, " → ", copy, " (", r.status, ")"));
     }
     if l.len() > 8 {
@@ -235,7 +239,11 @@ fn cut_note(lines: &[PStr], from: usize, cmd: &PStr) -> PStr {
         list = next;
     }
     let n = lines.len() - from;
-    let (what, it) = if n == 1 { ("line", "it") } else { ("lines", "them") };
+    let (what, it) = if n == 1 {
+        ("line", "it")
+    } else {
+        ("lines", "them")
+    };
     let head = format!("(+{n} {what} cut: ");
     cat!(head, list, "; `", cmd, "` prints ", it, ")")
 }
@@ -249,7 +257,9 @@ fn scan_status(scan: &PStr) -> Option<&'static str> {
         ("ref-only", "ref-only"),
         ("withheld", "withheld"),
     ];
-    all.into_iter().find(|(k, _)| util::is(scan, k)).map(|(_, v)| v)
+    all.into_iter()
+        .find(|(k, _)| util::is(scan, k))
+        .map(|(_, v)| v)
 }
 
 /// measure::_sweep_rows: the rows of the sweep that claimed `swept/<nonce6>` for this nonce.
@@ -386,12 +396,7 @@ fn row(rc: &mut RunCtx, text: &PStr, t0: i64, form: Option<&'static str>) {
 }
 
 /// measure::compact: the block.
-pub fn compact(
-    rc: &mut RunCtx,
-    cwd: Option<&[u8]>,
-    nonce: Option<&[u8]>,
-    given: Given,
-) -> PStr {
+pub fn compact(rc: &mut RunCtx, cwd: Option<&[u8]>, nonce: Option<&[u8]>, given: Given) -> PStr {
     let (t0, budget) = Budget::new(given.budget_ms);
     util::trace("measure");
     let sid = rc.sid().unwrap_or(b"").to_vec();
@@ -443,7 +448,13 @@ pub fn compact(
 /// measure::cut_cmd: the command a cut note names; None with the rulings setting off.
 fn cut_cmd(rc: &RunCtx, sid: &[u8]) -> Option<PStr> {
     let on = rc.settings.value("rulings_pages").on() && rc.ctx.store_cmd().is_some();
-    on.then(|| cat!("<store> measure --sid ", PStr::bytes(sid), " --compact --all"))
+    on.then(|| {
+        cat!(
+            "<store> measure --sid ",
+            PStr::bytes(sid),
+            " --compact --all"
+        )
+    })
 }
 
 /// `/\A(?:running|pending)\z/i`.
@@ -518,10 +529,9 @@ fn front(c: &copies::SavedCopy) -> Val {
 fn earlier(rc: &RunCtx, sid: &[u8], nonce: Option<&[u8]>) -> Vec<PStr> {
     let mut l = Vec::new();
     let all = copies::session_copies(rc, sid, "main", None);
-    let other = |c: &copies::SavedCopy| {
-        nonce.is_none_or(|n| front(c).at("nonce").text().b != n)
-    };
-    let (pointers, texts): (Vec<_>, Vec<_>) = all.into_iter().filter(other).partition(|c| c.pointer);
+    let other = |c: &copies::SavedCopy| nonce.is_none_or(|n| front(c).at("nonce").text().b != n);
+    let (pointers, texts): (Vec<_>, Vec<_>) =
+        all.into_iter().filter(other).partition(|c| c.pointer);
     // a pointer holds no summary: its line names the transcript the summaries are in
     if let Some(p) = pointers.last() {
         let n = pointers.len();
