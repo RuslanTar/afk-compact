@@ -1293,7 +1293,7 @@ fn drop_first_part(f: &mut File, line: &[u8]) {
 }
 
 /// util::_write_all: syswrite until the whole buffer is written.
-fn write_all(f: &mut File, data: &[u8]) -> Result<(), Died> {
+pub(crate) fn write_all(f: &mut File, data: &[u8]) -> Result<(), Died> {
     let mut off = 0;
     while off < data.len() {
         match f.write(&data[off..]) {
