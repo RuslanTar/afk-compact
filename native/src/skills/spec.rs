@@ -33,7 +33,7 @@ pub fn need(spec: Option<&Spec>, key: &str) -> bool {
 }
 
 /// A pattern's text compiled as the skills hold it, in characters; None when Perl refuses it.
-fn compiled(src: &S, f: &'static str) -> Option<Rc<Re>> {
+pub(super) fn compiled(src: &S, f: &'static str) -> Option<Rc<Re>> {
     match Rx::of_spec(&src.0) {
         Ok(_) => Some(Rc::new(Re::new(S(src.0.upgraded()), f))),
         Err(RxErr::Compile(_)) => None,
@@ -62,7 +62,7 @@ pub fn lint_id(spec: Option<&Spec>, kind: &str, id: &str) -> bool {
 }
 
 /// skills::spec::_list.
-fn list(v: Option<&Val>) -> &[Val] {
+pub(super) fn list(v: Option<&Val>) -> &[Val] {
     match v {
         None | Some(Val::Null) => &[],
         Some(Val::Arr(a)) => a,
@@ -80,7 +80,7 @@ pub fn strings(spec: Option<&Spec>, key: &str) -> Vec<S> {
 }
 
 /// `skills::spec::_heading($h)->{literal}`.
-fn heading(h: &Val) -> Option<S> {
+pub(super) fn heading(h: &Val) -> Option<S> {
     let h = if util::is_hash(h) {
         ["heading", "literal", "name"]
             .iter()

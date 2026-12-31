@@ -106,6 +106,7 @@ pub const PORTED: &[&str] = &[
     "prev-copy",
     "project",
     "prune",
+    "publish",
     "queue",
     "queue-add",
     "receipt",

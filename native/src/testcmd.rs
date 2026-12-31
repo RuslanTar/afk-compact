@@ -113,6 +113,7 @@ pub const PORTED: &[&str] = &[
     "approvals",
     "w_root_check",
     "assemble_goldens",
+    "handoff_lines",
     "detect_tsv",
     "repo_check",
     "handoff_turn_api",

@@ -54,7 +54,8 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         "handoff-state" => &["sentinel_re"],
         "log" | "queue-add" | "sweep" | "checkpoint" | "evidence" | "stash" | "report"
         | "trial-save" => &["secret_rules"],
-        "locate" | "pin" => LOCATE,
+        "locate" => LOCATE,
+        "pin" => MEASURE,
         "save-copy" => SAVE_COPY,
         "reconcile" => RECONCILE,
         "measure" => MEASURE,
@@ -62,6 +63,7 @@ fn spec_patterns(sub: &str) -> &'static [&'static str] {
         "hook.PreCompact" => PRECOMPACT,
         "hook.PostCompact" | "hook.Stop" | "hook.SessionEnd" | "hook.SessionStart" => RECONCILE,
         "heal-check" | "inventory" => HEAL,
+        "publish" => PUBLISH,
         _ => &[],
     }
 }
@@ -99,10 +101,42 @@ const RECONCILE: &[&str] = &[
 ];
 const PRECOMPACT: &[&str] = &["instr_marker_re", "secret_rules"];
 /// The approvals of `measure --compact --copy` (skills/approvals.pm).
+///
+/// `measure <handoff>` reads a document's integrity and its commands too.
 const MEASURE: &[&str] = &[
+    "secret_rules",
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "acuity_re",
+    "copy_trailers",
     "approval_re",
     "approval_context_re",
     "carry.tag_re",
+    "standing_words_re",
+    "readonly_cmd_re",
+    "protected_branch_re",
+    "outward_classes",
+];
+
+/// What a draft is linted with (skills/lint.pm, approvals.pm) and a handoff written with.
+const PUBLISH: &[&str] = &[
+    "secret_rules",
+    "marker_re",
+    "marker_scopeless_re",
+    "sentinel_re",
+    "fold_line_re",
+    "copy_trailers",
+    "none_forms_compaction",
+    "acuity_re",
+    "time_re",
+    "id_range_re",
+    "claim_tags.verified_re",
+    "carry.tag_re",
+    "private_path_classes",
+    "clutter_classes",
+    "approval_re",
+    "approval_context_re",
     "standing_words_re",
     "readonly_cmd_re",
     "protected_branch_re",

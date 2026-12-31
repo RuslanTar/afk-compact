@@ -1,1 +1,299 @@
-//! lint: parts C and D of the port; filled by its package.
+//! lint: publish's checks of a draft's `## Approvals` (approvals.pm `lint`): each own line's shape, whether
+//! its words are the user's in this session, and whether its action was refused since. An id counts as
+//! checked only when one usable line holds it and its words were found, or the own chain's file holds the
+//! same line as checked.
+
+use super::carry::{Chain, carried, carried_context};
+use super::denied::Key;
+use super::moved::{Item, line_no};
+use super::records::{Forms, Line, is_approval_line, section_lines};
+use super::summary::{Asks, own_span};
+use super::{Ap, Entry};
+use crate::corelib::rc::RunCtx;
+use crate::jsonc::PStr;
+use crate::skills::perl::{S, fmt};
+use crate::skills::quotes::{Ask, Found, quotes_found};
+use crate::skills::{denied, spec};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+/// What the checks are held against.
+pub struct Given<'a> {
+    /// The lines carried byte for byte from the base or the own file.
+    pub before: &'a HashSet<S>,
+    /// The note a carried approval of another session must have.
+    pub note: S,
+    pub chain: &'a [Chain],
+    pub transcript: Option<&'a PStr>,
+    pub sid: &'a PStr,
+    /// From when the session's rows count (carry.rs `quote_floor`).
+    pub floor: Option<Option<f64>>,
+    /// A plugin's handoff turn: only the context-only form.
+    pub context_only: bool,
+    pub cwd: &'a [u8],
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Checked {
+    pub blocking: Vec<Item>,
+    pub advisory: Vec<Item>,
+    pub checked: Vec<S>,
+    pub lines: usize,
+    pub unchecked: usize,
+    pub context: usize,
+    pub classes: Vec<S>,
+    pub origins: BTreeMap<S, &'static str>,
+    /// The checked ids whose words alone were found.
+    pub words: BTreeSet<S>,
+    /// Of a line whose quote failed: `copy`, `claim` or `pasted`.
+    pub why: HashMap<S, &'static str>,
+}
+
+/// An own line and what its check said.
+struct Own {
+    x: Line,
+    at: S,
+    ok: bool,
+    words: bool,
+    origin: Option<&'static str>,
+    /// The quote check's answer, for a line that was asked for.
+    asked: Option<Option<bool>>,
+    why: Option<&'static str>,
+}
+
+impl Own {
+    fn failed(&self) -> bool {
+        self.asked == Some(Some(false))
+    }
+
+    fn told(&self, r: &mut Checked) {
+        match self.asked {
+            Some(None) => {
+                r.advisory.push(("approval-unchecked", self.at.clone()));
+                r.unchecked += 1;
+            }
+            Some(Some(false)) => {
+                r.blocking.push(("approval-quote", self.at.clone()));
+                if let Some(w) = self.why {
+                    r.why.insert(self.at.clone(), w);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The calls this session was refused, as they are matched with an approval.
+pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> Vec<Key> {
+    let calls = transcript.and_then(|t| denied::denied_calls(&t.b, &sid.b));
+    let calls = calls.unwrap_or_default();
+    calls.iter().map(|c| ap.deny_key(c)).collect()
+}
+
+/// approvals::lint.
+pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
+    let mut r = Checked::default();
+    let forms = Forms::of(rc);
+    if !forms.enabled {
+        return r;
+    }
+    let standing_id = {
+        let doc = rc.spec.as_ref().ok();
+        spec::lint_id(doc, "advisory", "approval-standing-words")
+    };
+    let span = a.floor.and_then(|f| own_span(rc, &a.sid.b, f));
+    let only = a.context_only && forms.context_enabled;
+    let denials = !only && forms.denied_enabled;
+    // in a plugin's turn every shape fault asks for the context-only form
+    let shape = if only {
+        "approval-plugin-turn"
+    } else {
+        "approval-shape"
+    };
+    let (mut own, mut dup) = shapes(&forms, lines, a, only, denials, shape, &mut r);
+    let ap = Ap::new(rc, a.cwd);
+    if denials && own.iter().any(|o| !o.x.context) {
+        let keys = refused(&ap, a.transcript, a.sid);
+        if !keys.is_empty() {
+            own.retain(|o| {
+                let hit = !o.x.context && ap.denied(&o.x.e, &keys);
+                if hit {
+                    r.blocking.push(("approval-denied", o.at.clone()));
+                }
+                !hit
+            });
+        }
+    }
+    quotes(
+        &ap,
+        &forms,
+        own.iter_mut().chain(&mut dup).collect(),
+        a,
+        span,
+    );
+    for o in &own {
+        o.told(&mut r);
+    }
+    // a second line of an id stands while the first one fails
+    for o in dup {
+        // the last line that holds the id
+        let holder = own.iter().rev().find(|h| h.x.e.id == o.x.e.id);
+        if holder.is_some_and(|h| !h.failed()) {
+            r.blocking.push((shape, o.at));
+            continue;
+        }
+        o.told(&mut r);
+        own.push(o);
+    }
+    if standing_id {
+        // the line says standing, the user's words do not: it reads as once
+        for o in own.iter().filter(|o| !o.x.context && !o.failed()) {
+            if o.x.e.scope.m(r"\Astanding\b", "") && !forms.standing(&o.x.e.quote) {
+                r.advisory.push(("approval-standing-words", o.at.clone()));
+            }
+        }
+    }
+    r.context = own.iter().filter(|o| o.x.context).count();
+    let mut classes = BTreeSet::new();
+    for o in own.iter().filter(|o| o.ok && !o.x.context) {
+        let id = &o.x.e.id;
+        r.checked.push(id.clone());
+        r.origins.insert(id.clone(), o.origin.unwrap_or("unknown"));
+        if o.words {
+            r.words.insert(id.clone());
+        }
+        classes.extend(ap.classes(&o.x.e).outward);
+    }
+    r.classes = classes.into_iter().collect();
+    r
+}
+
+/// Reads the section's lines: the own ones, and a second plain context-only line of an id apart.
+fn shapes(
+    forms: &Forms,
+    lines: &[S],
+    a: &Given,
+    only: bool,
+    denials: bool,
+    shape: &'static str,
+    r: &mut Checked,
+) -> (Vec<Own>, Vec<Own>) {
+    let section = section_lines(lines);
+    let (mut own, mut dup): (Vec<Own>, Vec<Own>) = (Vec::new(), Vec::new());
+    for (i, l) in lines.iter().enumerate() {
+        let tagged = forms.tagged(l);
+        let at = line_no(i + 1);
+        if !section.contains(&i) {
+            if is_approval_line(l) && !tagged && !a.before.contains(l) {
+                r.blocking.push((shape, at));
+            }
+            continue;
+        }
+        if !l.m(r"\S", "") {
+            continue;
+        }
+        r.lines += 1;
+        if tagged {
+            if !(is_approval_line(l) && l.m("\"[^\"]+\"", "") && l.has(&a.note)) {
+                r.blocking.push((shape, at));
+            }
+            continue;
+        }
+        let x = if only {
+            forms.context(l).filter(|x| !x.question && !x.denied)
+        } else {
+            let more = || forms.context(l).filter(|_| forms.context_enabled);
+            forms.line(l).or_else(more)
+        };
+        let Some(x) = x else {
+            // a denial note belongs on a context-only line alone
+            let rule = if denials && l.m(r"\bdenied\b", "i") {
+                "approval-denied"
+            } else {
+                shape
+            };
+            r.blocking.push((rule, at));
+            continue;
+        };
+        if denials && !x.context {
+            let from = l.index(&fmt(" — action {} · targets ", &[&x.e.action]));
+            if from.is_some_and(|f| l.rest(f).m(r"·\s*denied\b", "i")) {
+                r.blocking.push(("approval-denied", at));
+                continue;
+            }
+        }
+        let known = own.iter().chain(&dup).any(|o| o.x.e.id == x.e.id);
+        let waits = x.context && !x.question && !x.denied;
+        if known && !waits {
+            r.blocking.push((shape, at));
+            continue;
+        }
+        let o = Own {
+            x,
+            at,
+            ok: false,
+            words: false,
+            origin: None,
+            asked: None,
+            why: None,
+        };
+        if known { &mut dup } else { &mut own }.push(o);
+    }
+    (own, dup)
+}
+
+/// Looks for the words of each line the own chain does not hold as checked.
+fn quotes(
+    ap: &Ap,
+    forms: &Forms,
+    all: Vec<&mut Own>,
+    a: &Given,
+    span: Option<crate::skills::quotes::Span>,
+) {
+    let mut ask: Vec<&mut Own> = Vec::new();
+    for o in all {
+        if o.x.context {
+            o.ok = carried_context(forms, &o.x, a.chain);
+        } else if let Some(d) = carried(forms, &o.x, a.chain) {
+            o.ok = true;
+            o.words = d.words.contains(&o.x.e.id);
+            o.origin = Some(d.origin(&o.x.e.id));
+        }
+        if !o.ok {
+            ask.push(o);
+        }
+    }
+    if ask.is_empty() {
+        return;
+    }
+    let mut asks = Asks::new(ap);
+    let l: Vec<Ask> = ask
+        .iter()
+        .map(|o| asks.add(&mut Entry::clone(&o.x.e), false))
+        .collect();
+    let found: Option<Found> = match (a.transcript, span) {
+        (Some(t), Some(span)) => quotes_found(&t.b, &l, &S(a.sid.clone()), span, &asks),
+        _ => None,
+    };
+    for (k, o) in ask.into_iter().enumerate() {
+        let mut v = found.as_ref().and_then(|f| f.res[k]);
+        let mut origin = found.as_ref().and_then(|f| f.origins[k]);
+        // the words alone are enough for an action that is no gate
+        if v != Some(true)
+            && !o.x.context
+            && let Some(w) = found.as_ref().and_then(|f| f.words[k])
+            && ap.words_carry(&o.x.e)
+        {
+            (v, origin) = (Some(true), Some(w));
+            o.words = true;
+        }
+        o.asked = Some(v);
+        match v {
+            Some(true) => {
+                o.ok = true;
+                o.origin = Some(origin.unwrap_or("unknown"));
+            }
+            Some(false) => o.why = found.as_ref().and_then(|f| f.why[k]),
+            None => {}
+        }
+    }
+}
