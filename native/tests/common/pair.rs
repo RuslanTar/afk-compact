@@ -107,6 +107,10 @@ pub struct Case {
     options: Vec<(&'static str, String)>,
     /// `<exit> <the start of stdout, or of stderr when stdout is empty>`.
     want: String,
+    /// A text of stdout that says the host was busy: that side runs again, 20 times at most.
+    busy: Option<&'static str>,
+    /// Texts Perl's stdout holds.
+    holds: Vec<String>,
     /// Perl warns on stderr from a line of its own code (`warning`), which the native helper does not:
     /// at least one such line must come, and no other difference is taken.
     warns: bool,
@@ -155,6 +159,16 @@ impl Case {
     /// The same call with another answer.
     pub fn wants(mut self, want: &str) -> Case {
         self.want = want.into();
+        self
+    }
+
+    pub fn again_when(mut self, busy: &'static str) -> Case {
+        self.busy = Some(busy);
+        self
+    }
+
+    pub fn holds(mut self, text: &str) -> Case {
+        self.holds.push(text.into());
         self
     }
 
@@ -409,8 +423,16 @@ pub struct Seen {
 }
 
 pub fn run(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Seen {
-    lay(stage, dir, c);
-    let o = command(stage, dir, c, side).output().unwrap();
+    let mut tries = 0;
+    let o = loop {
+        lay(stage, dir, c);
+        let o = command(stage, dir, c, side).output().unwrap();
+        tries += 1;
+        let late = |b: &str| String::from_utf8_lossy(&o.stdout).contains(b);
+        if tries == 20 || !c.busy.is_some_and(late) {
+            break o;
+        }
+    };
     Seen {
         code: o.status.code(),
         out: o.stdout,
@@ -474,6 +496,11 @@ fn differs(stage: &Stage, dir: &Path, c: &Case, mask: fn(&mut Seen)) -> Option<S
     let want = text(&filled(stage, c.want.as_bytes(), dir));
     if !said.starts_with(&want) {
         why.push(format!("the case wants {want:?}, perl gives {said:?}"));
+    }
+    for h in &c.holds {
+        if !text(&perl.out).contains(h) {
+            why.push(format!("the case wants {h:?} in {:?}", text(&perl.out)));
+        }
     }
     let clip = |s: String| s.chars().take(3000).collect::<String>();
     (!why.is_empty()).then(|| format!("{args:?}: {}", clip(why.join("\n  "))))
