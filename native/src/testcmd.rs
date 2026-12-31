@@ -112,6 +112,7 @@ pub const PORTED: &[&str] = &[
     "corelib",
     "w_root_check",
     "watch_end",
+    "rollup",
 ];
 
 const USAGE: &str = "usage: __test ping | __test <builtin> --root DIR";

@@ -14,7 +14,7 @@
 //! `<root>/.watch`), and a path with no util::clean_path form is skipped.
 
 use crate::corelib::rc::{Init, RunCtx};
-use crate::corelib::watchcall;
+use crate::corelib::{resume_waits, rollup, scope, transcript_rows, watchcall};
 use crate::jsonc::{self, Val};
 use crate::testkit::{Builtin, Ctx, Tv};
 
@@ -50,15 +50,19 @@ pub mod transcript_scan;
 
 /// This module's `__test` builtins (testcmd.rs).
 pub fn test_builtins() -> &'static [Builtin] {
-    &[Builtin {
-        name: "watch_end",
-        run: t_watch_end,
-    }]
+    &[
+        Builtin {
+            name: "watch_end",
+            run: t_watch_end,
+        },
+        Builtin {
+            name: "rollup",
+            run: t_rollup,
+        },
+    ]
 }
 
-/// `watch_end` (native/tests/watch_end.rs): watchcall::finished for a session: `{"sid", "root",
-/// "transcript"?, "waits": {key: file}, "busy": 0|1, "left_ms"}` -> null. What it does is in the files.
-fn t_watch_end(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+fn start(line: &Tv) -> Result<RunCtx, String> {
     let text = |k: &str| line.get(k).and_then(Tv::as_str);
     let init = Init {
         sub: "reconcile",
@@ -66,7 +70,84 @@ fn t_watch_end(_: &Ctx, line: &Tv) -> Result<Tv, String> {
         flags: vec![("handoff_root", jsonc::s(text("root").ok_or("root")?))],
         ..Init::default()
     };
-    let mut rc = RunCtx::start(init).map_err(|_| "a call for Perl")?;
+    RunCtx::start(init).map_err(|_| "a call for Perl".to_string())
+}
+
+/// `rollup` (native/tests/watch_end.rs): rollup.rs, scope.rs, resume_waits.rs and transcript_rows.rs, one
+/// call a line: `{"sid", "root", "fn", "args": [text or null, ..]}` -> what it gives, as a JSON text.
+fn t_rollup(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+    let mut rc = start(line)?;
+    let dir = rc.sid_dir().ok_or("no folder")?;
+    let args = line.get("args").and_then(Tv::as_arr).unwrap_or(&[]);
+    let arg = |i: usize| args.get(i).and_then(Tv::as_str).map(str::as_bytes);
+    let json = |i: usize| arg(i).and_then(|a| jsonc::decode(a).ok());
+    let native = match arg(1) {
+        Some(b"notice") => Some("notice"),
+        Some(b"return") => Some("return"),
+        _ => None,
+    };
+    let flag = |b: bool| Val::Num(jsonc::Num::Iv(i64::from(b)));
+    let v = match line.get("fn").and_then(Tv::as_str).ok_or("fn")? {
+        "write" => flag(rollup::write(
+            &mut rc,
+            arg(1).map_or(Val::Null, io::bstr),
+            rollup::FIELDS
+                .iter()
+                .filter_map(|k| Some((*k, json(0)?.get(k)?.clone())))
+                .collect(),
+        )),
+        "resume_state" => {
+            let scope = std::str::from_utf8(arg(1).unwrap_or(b"")).unwrap_or("");
+            rollup::resume_state(&dir, arg(0), scope, arg(2).unwrap_or(b""))
+        }
+        "idle_facts" => {
+            let i = rollup::idle_facts(json(0).as_ref(), native);
+            let source = jsonc::s(i.source);
+            Val::Arr(vec![Val::Bool(i.idle), source, i.gap_s, flag(i.mismatch)])
+        }
+        "acuity_floor" => jsonc::s(&rollup::acuity_floor(&dir, arg(0))),
+        "stream_rows" => Val::Arr(rollup::stream_rows(
+            rc.stream_path(b"mod").as_deref(),
+            &["compacted", "x.y"],
+        )),
+        "count" => {
+            let owner = crate::lock::Owner {
+                sid: dir.clone(),
+                actor: b"main".to_vec(),
+            };
+            let was = scope::stored_count(&dir);
+            scope::set_count(&mut rc, &dir, 7, &owner);
+            let both = [was, scope::stored_count(&dir)];
+            Val::Arr(both.map(|n| Val::Num(jsonc::nv_add_zero(n))).into())
+        }
+        "waits" => flag(resume_waits::waits(&dir, arg(0).unwrap_or(b""))),
+        "boundary" => transcript_rows::boundary(arg(0).unwrap_or(b"")).map_or(Val::Null, |b| {
+            jsonc::map(vec![
+                ("uuid", b.uuid),
+                ("epoch", Val::Num(jsonc::nv_add_zero(b.epoch))),
+                ("trigger", b.trigger),
+                ("pre", b.pre),
+                ("post", b.post),
+                ("duration_ms", b.duration_ms),
+                ("precomputed", flag(b.precomputed)),
+                ("version", b.version),
+            ])
+        }),
+        "idle_notice" => {
+            let l = arg(0).unwrap_or(b"");
+            let p = transcript_rows::IdlePrefixes::load(&rc.ctx);
+            jsonc::opt_str(p.notice(l).filter(|_| transcript_rows::may_be_system(l)))
+        }
+        f => return Err(format!("no function {f}")),
+    };
+    Ok(Tv::text(&jsonc::encode_bytes(&v)))
+}
+
+/// `watch_end` (native/tests/watch_end.rs): watchcall::finished for a session: `{"sid", "root",
+/// "transcript"?, "waits": {key: file}, "busy": 0|1, "left_ms"}` -> null. What it does is in the files.
+fn t_watch_end(_: &Ctx, line: &Tv) -> Result<Tv, String> {
+    let text = |k: &str| line.get(k).and_then(Tv::as_str);
+    let mut rc = start(line)?;
     let mut waits = ctx::Waits::default();
     if let Some(w) = line.get("waits") {
         for k in w.keys() {
