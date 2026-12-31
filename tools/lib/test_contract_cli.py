@@ -266,7 +266,7 @@ class Planted(unittest.TestCase):
             for k in ("required_src", "required_anchor"):
                 f.pop(k)
         self.contract(drop)
-        self.fails(r"^REQUIRED publish --stage: the source requires it \(plugin/helper/lib/skills/stage\.pm:15\)")
+        self.fails(r"^REQUIRED publish --stage: the source requires it \(plugin/helper/lib/skills/stage\.pm:18\)")
 
     def test_getopt_required_added_in_source(self):
         self.edit("plugin/helper/lib/skills/session_cmds.pm",
@@ -341,13 +341,13 @@ class Planted(unittest.TestCase):
             fm["pattern_src"] = "plugin/helper/lib/args.pm:71"
             self.flag(d, "watch", "sid")["form"]["end"] = "dollar-before-final-newline"
             ff = self.flag(d, "locate", "sid")["form"]
-            ff["src"], ff["anchor"] = "plugin/helper/lib/skills/begin.pm:77", "skills::ctx::resolve_sid($ctx, $o->{sid})"
+            ff["src"], ff["anchor"] = "plugin/helper/lib/skills/begin.pm:79", "skills::ctx::resolve_sid($ctx, $o->{sid})"
         self.contract(bad)
         self.fails(r"^FORM begin --sid: the line applies \\A\[0-9A-Za-z\]\[0-9A-Za-z_-\]\{7,63\}\\z \(plugin/helper/lib/skills/ctx\.pm:85\)",
                    r"^FORM begin --sid: pattern_src is plugin/helper/lib/args\.pm:71, the pattern applied there is at "
                    r"plugin/helper/lib/skills/ctx\.pm:85$",
                    r"^FORM watch --sid: end is 'dollar-before-final-newline', the Perl pattern ends with \\z",
-                   r"^FORM locate --sid: src plugin/helper/lib/skills/begin\.pm:77 is not in locate's code")
+                   r"^FORM locate --sid: src plugin/helper/lib/skills/begin\.pm:79 is not in locate's code")
 
     def test_writes_before_is_required_after_init_sid(self):
         self.contract(lambda d: d["subcommands"]["log"]["exits"]["64"].pop("writes_before"))
@@ -813,7 +813,7 @@ class Planted(unittest.TestCase):
 
     def test_sid_invalid_exit(self):
         self.contract(lambda d: self.flag(d, "begin", "sid")["form"].update(invalid_exit=64))
-        self.fails(r"^FORM begin --sid: invalid_exit is 64; plugin/helper/lib/skills/begin\.pm:77 gives 'ignored'$")
+        self.fails(r"^FORM begin --sid: invalid_exit is 64; plugin/helper/lib/skills/begin\.pm:79 gives 'ignored'$")
 
 
     # ---- planted requirement scopes: shift words, verb scopes, constraint rules
@@ -1158,7 +1158,7 @@ class FollowedValuesAndReplies(unittest.TestCase):
 
     def test_stage_and_log_checks(self):
         self.edit("plugin/helper/lib/skills/stage.pm", "[0-9a-f]{8}\\z}", "[0-9a-f]{6}\\z}")
-        self.fails(r"^STALE SRC stamp --stage form: plugin/helper/lib/skills/stage\.pm:18 does not hold the pattern ")
+        self.fails(r"^STALE SRC stamp --stage form: plugin/helper/lib/skills/stage\.pm:21 does not hold the pattern ")
         self.fresh()
         self.edit("plugin/helper/cmd/log.pl", "$line =~ s/\\r?\\n+\\z//;", "$line =~ s/\\n+\\z//;")
         self.fails(r"^STALE SRC log --json form derived: plugin/helper/cmd/log\.pl:27 reads")
