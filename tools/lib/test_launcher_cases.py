@@ -47,13 +47,13 @@ PICK_WRONG_BIN = pick(end="; return 0")    # store_bin left at the last row chec
 PICK_OWN_FIRST = pick(order="$store_own windows-amd64 windows-arm64")
 PICK_WEAK = pick(check="if ! store_manifest; then if [ \"$store_tgt\" = \"$store_own\" ] || [ \"$store_why\" = no-binary ]; "
                        "then store_tgt=$store_own; return 1; fi; fi")    # the other row: its line and file only
-PICK_SEL4 = ("if ! { store_target && store_manifest; }; then", "if ! { store_target && store_pick; }; then")
+PICK_SEL4 = ('store_manifest && store_fits "$@"; }; then', 'store_pick && store_fits "$@"; }; then')
 FLIP_FIX = [
     ("\nstore_windows_routed=0\n", "\nstore_windows_routed=1\n"),
     ("| head -c 65536 2>/dev/null |\n",
      "| { head -c 65536; cat >/dev/null; } 2>/dev/null |\n"),
     PICK,
-    ("  store_manifest || return 1\n  STORE_PLUGIN_ROOT=$root", "  store_pick || return 1\n  STORE_PLUGIN_ROOT=$root"),
+    ("  store_manifest || return 1\n  store_fits", "  store_pick || return 1\n  store_fits"),
     PICK_SEL4,
     ("    126|127)\n      STORE_NATIVE_FALLBACK=exec-failed",
      "    126|127)\n      if [ \"$store_forced\" = 1 ]; then cat <&3 >/dev/null 2>&1; exit 0; fi\n"
@@ -815,7 +815,7 @@ class LauncherFaults(Copy):
         # first version line), and the sid under a UTF-8 locale
         sid = r"11111111-2222-4333-8444-555555555555"
         for old, new, pat in (
-                ("    umask 077\n", "    umask 022\n", r"^FAIL helper-missing step 18 \(hook Stop\): mode of \$HOME/\.local/state/\$NAME: 0755, want 0700$"),
+                ("    umask 077\n    store_safe", "    umask 022\n    store_safe", r"^FAIL helper-missing step 18 \(hook Stop\): mode of \$HOME/\.local/state/\$NAME: 0755, want 0700$"),
                 ("\"$event\" >>\"$watch/$sid.classic.jsonl\"", "\"$event\" >>\"$watch/$sid.classic.jsonl\"; echo '{}' >>\"$watch/$sid.classic.jsonl\"",
                  r"^FAIL helper-missing step 1 \(hook Stop\): \S+ holds 2 lines, want 1$"),
                 ("\\{8,64\\}", "\\{8,\\}", r"^FAIL helper-missing step 14 \(hook Stop\): no row in \S+/unknown\.classic\.jsonl"),
@@ -824,7 +824,7 @@ class LauncherFaults(Copy):
                 # never absolute, so the literal's own line is no fault alone (both gone: below)
                 ("      case $hroot in /*|'~'|'~/'*) ;; *) hroot='~/.local/state/" + NAME + "/handoffs' ;; esac\n", "",
                  r"^FAIL helper-missing step 22 \(hook Stop\): no row in \S+/" + sid),
-                ('[ -r "$root/helper/main.pl" ]', '[ -e "$root/helper/main.pl" ]', r"^FAIL helper-missing step 16 \(hook Stop\): "),
+                ('[ -x "$perl" ] && [ -r "$root/helper/main.pl" ]', '[ -x "$perl" ] && [ -e "$root/helper/main.pl" ]', r"^FAIL helper-missing step 16 \(hook Stop\): "),
                 ("plugin.json\" 2>/dev/null | head -n 1)", "plugin.json\" 2>/dev/null | tail -n 1)",
                  r"^FAIL helper-missing step 17 \(hook Stop\): row plugin_version: '1\.0\.0', want '9\.9\.9'$"),
                 ("2>/dev/null |\n      LC_ALL=C sed -n", "2>/dev/null |\n      sed -n", r"^FAIL helper-missing step 19 \(hook Stop\): "),
@@ -863,8 +863,8 @@ class LauncherFaults(Copy):
                          r"^FAIL helper-missing step 1 \(hook Stop\): \S+\.classic\.jsonl holds a CR ")
         # a shim that rewrites the rows already there, then appends, keeps the
         # line count; step 20 wants the pre-seeded bytes unchanged (`keeps`)
-        self.plant_fails("helper-missing", '    [ "$safe" = 1 ] && mkdir -p "$watch" 2>/dev/null &&\n',
-                         '    [ "$safe" = 1 ] && mkdir -p "$watch" 2>/dev/null && { [ ! -s "$watch/$sid.classic.jsonl" ] || '
+        self.plant_fails("helper-missing", '    store_safe "$watch" && mkdir -p "$watch" 2>/dev/null &&\n',
+                         '    store_safe "$watch" && mkdir -p "$watch" 2>/dev/null && { [ ! -s "$watch/$sid.classic.jsonl" ] || '
                          'printf \'{"rewritten":1}\\n\' >"$watch/$sid.classic.jsonl"; } &&\n',
                          r"^FAIL helper-missing step 20 \(hook Stop\): \S+\.classic\.jsonl does not start with the \d+ bytes ")
 

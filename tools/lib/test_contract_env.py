@@ -1346,8 +1346,8 @@ class ShimConstructs(unittest.TestCase):
         for edits in ([("store_hops=0\n", "store_hops=00\n")],
                       [("store_hops=0\n", "false && \\\nstore_hops=0\n")],
                       [("store_hops=0\n", ": <<'X'\nstore_hops=0\nX\n")],
-                      [("      e=$t n=0\n", "      e=$t n=0 store_y=1\n")],
-                      [("              n=0\n", "              [ -n \"$d\" ] ||\n              n=0\n")]):
+                      [("  e=$t n=0\n", "  e=$t n=0 store_y=1\n")],
+                      [("    n=0\n", "    [ -n \"$d\" ] ||\n    n=0\n")]):
             with self.subTest(edits):
                 self.refused(edits, r"^TESTFLAG src/launcher\.tmpl:\d+: `.*`: an arithmetic expansion that reads "
                                     r"`(?:store_hops|n)`")
