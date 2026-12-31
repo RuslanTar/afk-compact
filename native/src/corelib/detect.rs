@@ -6,7 +6,7 @@
 //! keep that kind. Not here: `alias_scan` and `instructions` (the hooks').
 
 use super::ctx::Ctx;
-use super::idrange::{captures, part, pat, word};
+use super::idrange::{captures, part, pat, re, word};
 use super::rc::number;
 use super::spec::{self, Spec};
 use super::util;
@@ -661,10 +661,10 @@ pub fn unclosed(g: &Grammar, b: &[PStr], scope: Option<&str>) -> Result<bool, St
 }
 
 pat! {
-    AFTER_COLON = new("", r":\s*\S");
-    CHECKED = new("", r"checked \d\d:\d\d");
-    NUMBERED = new("", r"^\s*1\.\s+Primary Request");
-    ACUITY = new("", r"(?:^|· )Acuity: (stable|watch|unstable)\b");
+    AFTER_COLON = re("", r":\s*\S");
+    CHECKED = re("", r"checked \d\d:\d\d");
+    NUMBERED = re("", r"^\s*1\.\s+Primary Request");
+    ACUITY = re("", r"(?:^|· )Acuity: (stable|watch|unstable)\b");
 }
 
 /// `_sections_complete`: every required section there, in order, with text of its own under the

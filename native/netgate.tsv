@@ -374,6 +374,7 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/corelib/ledger.rs
 
 ## src/corelib/idrange.rs
+macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a static compiled on first use
 
 ## src/corelib/postcompact.rs
 
