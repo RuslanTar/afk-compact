@@ -32,13 +32,34 @@ set +x
 # case; tests/fixtures/settings/rulings-pages-values.json, the one table the helper and the mod
 # read too), the rulings commands `hook UserPromptSubmit`
 # and `hook SessionStart --page N` end here, their payload read, before perl starts: the setting off
-# costs one shell per prompt, no helper. Off in settings.json alone, or at its default (false since
-# verdict 8 section 9: experimental) with no option given, the helper ends them itself.
+# costs one shell per prompt, no helper. 0.1.28: the same at its default (false since verdict 8
+# section 9: experimental), for which Claude Code gives no option: with the option unset or empty the
+# helper would read the setting from the user's settings file alone, so they end here too when that
+# file is missing or does not name rulings_pages (nor holds a \u escape, which could spell it). The
+# file is looked at because it may be newer than this hook's environment: a setting just turned on
+# there counts for the helper's other hooks at once, and these pages must follow it. Whatever this
+# cannot tell (a config folder that is no absolute path, a file that is no plain file, a failed
+# grep) goes on to the helper, which reads the setting itself, off in settings.json included.
 if [ "${1-}" = hook ]; then
   case ${2-}:${3-} in
     UserPromptSubmit:* | SessionStart:--page)
       case ${CLAUDE_PLUGIN_OPTION_RULINGS_PAGES-} in
         0 | [Ff][Aa][Ll][Ss][Ee] | [Nn][Oo] | [Oo][Ff][Ff]) exec cat > /dev/null 2>&1 ;;
+        '')
+          store_cfg=${CLAUDE_CONFIG_DIR-}
+          [ -n "$store_cfg" ] || store_cfg=${HOME:+$HOME/.claude}
+          case $store_cfg in
+            /*)
+              store_cfg=$store_cfg/settings.json
+              if [ -f "$store_cfg" ]; then
+                LC_ALL=C grep -q -e rulings_pages -e '\\u' "$store_cfg" < /dev/null > /dev/null 2>&1
+                [ "$?" = 1 ] && exec cat > /dev/null 2>&1
+              elif [ ! -e "$store_cfg" ] && [ ! -h "$store_cfg" ]; then
+                exec cat > /dev/null 2>&1
+              fi
+              ;;
+          esac
+          ;;
       esac
       ;;
   esac
