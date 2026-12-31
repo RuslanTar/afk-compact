@@ -127,7 +127,7 @@ impl<'a> Ap<'a> {
 
     /// `settings::prod_class($text, skills::core::prod())` names a class.
     fn prod_class(&self, text: &S) -> bool {
-        settings_rules::prod_class(&mut self.rc.borrow_mut(), &text.0).is_some()
+        settings_rules::core_prod_class(&mut self.rc.borrow_mut(), &text.0).is_some()
     }
 
     /// `skills::core::protected_user($name, ...)` names an entry of the user's `protected_branches`.

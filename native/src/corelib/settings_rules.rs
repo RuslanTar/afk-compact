@@ -450,6 +450,20 @@ pub struct Prod {
 }
 
 impl Prod {
+    /// skills::core::prod: where no class of the spec's or the user's is left, the built-in one, and no
+    /// production read runs by itself.
+    pub fn fall_back(&mut self) {
+        if self.classes.is_empty() {
+            let rx = Rx::new(&PStr::ascii(PROD_FALLBACK.1), Flags::default());
+            self.classes.push(ProdClass {
+                id: PStr::ascii(PROD_FALLBACK.0),
+                rx: Arc::new(rx.expect("the built-in class compiles")),
+                user: None,
+            });
+            self.allow = false;
+        }
+    }
+
     pub fn reads(&self) -> &'static str {
         if self.allow { "allow" } else { "forbid" }
     }
@@ -742,6 +756,28 @@ pub fn prod_class(rc: &mut RunCtx, t: &PStr) -> Option<PStr> {
     let (ship, places, l) = prod_places(&rc.prod, t);
     let hit = first_user(rc, "prod_patterns", &l, t).map(|k| places[k]);
     hit.or(ship).map(|i| rc.prod.classes[i].id.clone())
+}
+
+/// settings::prod_class over skills::core::prod's classes ([`Prod::fall_back`]), for a run context that
+/// Sctx::new has not made.
+pub fn core_prod_class(rc: &mut RunCtx, t: &PStr) -> Option<PStr> {
+    if rc.prod.classes.is_empty() {
+        let mut own = Prod {
+            allow: false,
+            reads_invalid: false,
+            classes: Vec::new(),
+            invalid: Vec::new(),
+            unsupported: Vec::new(),
+            spec_unsupported: false,
+        };
+        own.fall_back();
+        return own
+            .classes
+            .iter()
+            .find(|c| hits(&c.rx, t))
+            .map(|c| c.id.clone());
+    }
+    prod_class(rc, t)
 }
 
 /// The place of the first shipped class a text matches, and the user's classes listed before it: their

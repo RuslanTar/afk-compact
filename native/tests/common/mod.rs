@@ -299,3 +299,13 @@ pub fn wait_until(secs: u64, so: impl Fn() -> bool) -> bool {
         std::thread::sleep(Duration::from_millis(20));
     }
 }
+
+/// A plugin copy whose spec has no usable production class: the spec's list is empty.
+#[cfg(unix)]
+pub fn no_prod_classes(plugin: &std::path::Path) {
+    let f = plugin.join("assets/handoff-spec.json");
+    let s = std::fs::read_to_string(&f).unwrap();
+    // of a key given twice the last one counts, in both helpers
+    let s = s.trim_end().strip_suffix('}').unwrap();
+    std::fs::write(f, format!("{s},\"prod_classes\":[]}}\n")).unwrap();
+}
