@@ -150,6 +150,11 @@ pub fn pin(argv: &[OsString]) -> i32 {
         if !util::eq(&from, &root) {
             bucket = glue(&[&root, &"/", &rel]);
         }
+        // no run on Windows has shown yet that a predecessor whose process cannot be read counts as running:
+        // a call that would lend its approvals goes to Perl there, while nothing is written
+        if cfg!(windows) && matches!(link_of(&c, &id, &p), Link::Ready(_)) {
+            return Err(End::Perl);
+        }
         let w = workfacts::where_is(&sutil::cwd());
         let text = |p: &PStr| Val::Str(p.clone());
         let done = pins::pin_update(&mut c, &id.sid, |mut pin| {
