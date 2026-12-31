@@ -39,6 +39,10 @@ pub struct Step {
     pub more: Vec<(String, Vec<u8>)>,
     /// Perl makes this call on both sides: it lays the files for the next one.
     pub perl: bool,
+    /// Put after `args`: words that are no text.
+    pub last: Vec<OsString>,
+    /// Folders set to mode 0700 before the call.
+    pub private: Vec<String>,
 }
 
 /// Files made first, then calls.
@@ -278,6 +282,10 @@ impl World {
             let mut f = o.create(true).append(true).open(p).unwrap();
             f.write_all(data).unwrap();
         }
+        for p in &s.private {
+            let mode = std::fs::Permissions::from_mode(0o700);
+            std::fs::set_permissions(self.dir.join(p), mode).unwrap();
+        }
         let who = if s.perl { Who::Perl } else { who };
         let mut c = match who {
             Who::Native => Command::new(env!("CARGO_BIN_EXE_store")),
@@ -289,6 +297,7 @@ impl World {
         };
         let mut child = c
             .args(&s.args)
+            .args(&s.last)
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", self.dir.join("home"))

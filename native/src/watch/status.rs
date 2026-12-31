@@ -9,6 +9,7 @@ use super::ctx::Ctx;
 use super::hook::sid_ok;
 use super::io::{self, find, parse_iso, text_at, word_at};
 use super::rules::join_rollup;
+use super::spec::Spec;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::status::{is_saved, join_copies};
 use crate::corelib::util;
@@ -80,8 +81,8 @@ fn open_alerts(path: &[u8]) -> Vec<Val> {
     rows.into_iter().filter(open).collect()
 }
 
-/// watch.pm `status_lines`. `text_for`: alerts.pm's, a rule's text.
-pub fn lines(rc: &RunCtx, ctx: &mut Ctx, text_for: &dyn Fn(&[u8]) -> Vec<u8>) -> Vec<Vec<u8>> {
+/// watch.pm `status_lines`.
+pub fn lines(rc: &RunCtx, ctx: &mut Ctx) -> Vec<Vec<u8>> {
     if !ctx.watcher_on() {
         return vec![b"Watcher: off".to_vec()];
     }
@@ -97,7 +98,7 @@ pub fn lines(rc: &RunCtx, ctx: &mut Ctx, text_for: &dyn Fn(&[u8]) -> Vec<u8>) ->
         out.push(format!("Watcher: writes nothing ({why})").into());
     }
     if sid_ok(ctx.sid.as_deref()) {
-        out.extend(session_lines(ctx, text_for));
+        out.extend(session_lines(ctx));
     }
     out.push(week_line(ctx));
     out.extend(superseded_line(ctx));
@@ -108,7 +109,7 @@ pub fn lines(rc: &RunCtx, ctx: &mut Ctx, text_for: &dyn Fn(&[u8]) -> Vec<u8>) ->
 }
 
 /// This session's open alerts, the gravest first, and its size conflicts.
-fn session_lines(ctx: &Ctx, text_for: &dyn Fn(&[u8]) -> Vec<u8>) -> Vec<Vec<u8>> {
+fn session_lines(ctx: &Ctx) -> Vec<Vec<u8>> {
     let mut rows = load_existing(ctx, None).open;
     let severity = |r: &Val| or(r, "severity", "info");
     let rank = |r: &Val| match severity(r).as_slice() {
@@ -133,7 +134,12 @@ fn session_lines(ctx: &Ctx, text_for: &dyn Fn(&[u8]) -> Vec<u8>) -> Vec<Vec<u8>>
         )
         .into(),
     ];
+    let spec = Spec::load(ctx);
     out.extend(rows.iter().take(SHOW).map(|r| {
+        // alerts::text_for: a rule with no text is named
+        let rule = word_at(r, "rule");
+        let text = std::str::from_utf8(&rule).ok();
+        let text = text.and_then(|n| spec.alert_text(n)).unwrap_or(rule);
         line(&[
             b"  ",
             &severity(r),
@@ -142,7 +148,7 @@ fn session_lines(ctx: &Ctx, text_for: &dyn Fn(&[u8]) -> Vec<u8>) -> Vec<Vec<u8>>
             b" ",
             &word_at(r, "alert_id"),
             b": ",
-            &text_for(&word_at(r, "rule")),
+            &text,
         ])
     }));
     if rows.len() > SHOW {

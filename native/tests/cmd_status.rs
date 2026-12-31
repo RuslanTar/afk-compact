@@ -1,6 +1,4 @@
-//! `status` against its Perl twin over the same files. Until the command is whole, `__test status` prints the
-//! lines that are ready and a status.pl whose `run` prints the same ones stands in the stage
-//! (cmd/status.rs). A line's text is compared whole, and every file left.
+//! `status` against its Perl twin over the same files: whole calls, each line's text and every file left.
 #![cfg(unix)]
 
 mod common;
@@ -9,113 +7,8 @@ use common::twin::{Case, NOW_S, Ran, SID, Step, Who, World, all_same};
 use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 
-/// status.pl's last line, and what stands in its place: `run` with the lines that need another package's
-/// function left out.
-const LAST: &str = "exit(args::main(\\&run, @ARGV));";
-const PARTS: &str = r#"sub parts {
-    my ($opt) = args::parse(\@_, known => [qw(sid root log-dir cwd)]);
-    my $sid;
-    if (args::no_sid($opt->{sid}) || args::reserved_sid($opt->{sid})) {
-        rc::init(sid => undef, writer => 'helper', flags => settings::flags_from($opt));
-    } else {
-        $sid = args::init_sid($opt);
-    }
-    no warnings qw(redefine once);
-    *sessions::count_fresh = sub { 1 };
-    require "watch.pm"; require watch::alerts;
-    *watch::alerts::text_for = sub { $_[1] };
-    if (!defined rc::watch()) { args::out(plugin_lines(), root_lines()); return 0 }
-    my @out = (verdict_lines($sid), watcher_lines(), plugin_lines());
-    my ($mod, $classic) = defined $sid ? map { _bytes_deep(rollup::stream_rows(rc::stream_path($_))) } qw(mod classic) : ([], []);
-    my $headless;
-    if (defined $sid) {
-        push @out, thresholds($mod);
-        $headless = is_headless($mod);
-        push @out, headless_lines($headless), blocks($sid, $mod, $classic);
-    } else {
-        push @out, sprintf('thresholds: settings only (target %s · soft max %s · min_window %s)',
-                           target_set(), rc::val('compact_soft_max_tokens'), min_window());
-    }
-    push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);
-    push @out, root_lines(), legacy_lines(), mode_lines($opt->{cwd}), relaunch_lines(rc::sid_dir()), restart_lines($sid, $mod), prod_lines(), protected_lines(), regex_lines($classic);
-    push @out, idle_lines($headless, $mod), keep_warm_lines($headless, $sid, defined $sid ? $mod : undef), usage_lines($sid), settings_keys_line(), values_lines();
-    my $q = queue::mode_text();
-    $q .= " (this session's queue state unknown: no session id)" if $q eq 'on' && !defined $sid;
-    push @out, 'queue: ' . $q;
-    push @out, '  queue check (user-run, above) runs your program\'s list once and checks the reply against assets/queue-contract.md'
-        if $q ne 'off' && defined ctx::store_cmd();
-    push @out, kept_lines(), rulings_setting_line(), health_lines($classic, $sid), watch_lines($sid);
-    args::out(@out);
-    return 0;
-}
-exit(args::main(\&parts, @ARGV));
-"#;
-
-fn world(tag: &str) -> World {
-    let w = World::new(tag);
-    let file = w.stage().join("helper/cmd/status.pl");
-    let perl = std::fs::read_to_string(&file).unwrap();
-    // the thresholds block stands in `run`: it is made a sub of its own, as it is written
-    let from = perl.find("    # thresholds\n    my $eff").unwrap();
-    let to = perl.find("    my $headless = is_headless($mod);").unwrap();
-    let block = &perl[from..to];
-    let sub = format!(
-        "sub thresholds {{\n    my ($mod) = @_;\n    my @out;\n{block}    return @out;\n}}\n"
-    );
-    // and so are the blocks about the session
-    let cut = |from: &str, to: &str| {
-        let at = perl.find(from).unwrap();
-        &perl[at..at + perl[at..].find(to).unwrap()]
-    };
-    let blocks = [
-        cut(
-            "    my $rolls = rollup::join_copies(",
-            "    # halt and continues",
-        ),
-        cut(
-            "    my $now = util::now();\n    my ($rec)",
-            "    push @out, smoke_lines()",
-        ),
-        cut("    my $pol = _last(", "    push @out, store_lines("),
-        cut(
-            "    my $last_row = ",
-            "    push @out, rulings_setting_line()",
-        ),
-    ]
-    .concat();
-    let sub = format!(
-        "{sub}sub blocks {{\n    my ($sid, $mod, $classic) = @_;\n    my $d = rc::sid_dir();\n    \
-         my @all = (@$mod, @$classic);\n    my @out;\n{blocks}    return @out;\n}}\n"
-    );
-    assert!(perl.contains(LAST));
-    let perl = perl.replace(LAST, &(sub + PARTS));
-    std::fs::write(&file, perl).unwrap();
-    w
-}
-
-/// The case for one side: the words as they are, or as `__test status` takes them.
-fn side(c: &Case, who: Who) -> Case {
-    let mut c = c.clone();
-    for s in &mut c.steps {
-        if who == Who::Perl {
-            s.args.insert(0, "status".into());
-            continue;
-        }
-        let words: Vec<String> = s.args.iter().map(|a| format!("{a:?}")).collect();
-        let line = format!(
-            "{{\"id\":null,\"in\":{{\"args\":[{}]}}}}\n",
-            words.join(",")
-        );
-        s.stdin = line.into_bytes();
-        s.args = ["__test", "status", "--root", "/"]
-            .map(String::from)
-            .to_vec();
-    }
-    c
-}
-
 fn both(w: &World, c: &Case) -> (Ran, Ran) {
-    let mut p = w.run(Who::Perl, &side(c, Who::Perl));
+    let mut p = w.run(Who::Perl, c);
     for ((_, _, err), _) in &mut p {
         // Perl's own warning about a row with a value missing, which this helper does not print
         // (native/README.md, "The small commands")
@@ -124,18 +17,7 @@ fn both(w: &World, c: &Case) -> (Ran, Ran) {
             err.clear();
         }
     }
-    let mut n = w.run(Who::Native, &side(c, Who::Native));
-    for ((_, out, _), _) in &mut n {
-        let first = b"{\"id\":null,\"out\":null}\n";
-        assert!(
-            out.starts_with(first),
-            "{}: {}",
-            c.name,
-            String::from_utf8_lossy(out)
-        );
-        out.drain(..first.len());
-    }
-    (p, n)
+    (p, w.run(Who::Native, c))
 }
 
 fn same(w: &World, all: &[Case]) -> Vec<Ran> {
@@ -144,7 +26,9 @@ fn same(w: &World, all: &[Case]) -> Vec<Ran> {
 
 /// A call with the session, over the root `w`.
 fn call(w: &World, more: &[&str]) -> Step {
-    let mut args = vec!["--sid".to_string(), SID.into(), "--cwd".into(), w.at("x")];
+    let mut args = ["status", "--sid", SID, "--cwd", &w.at("x")]
+        .map(String::from)
+        .to_vec();
     args.extend(more.iter().map(|a| a.to_string()));
     Step {
         args,
@@ -155,7 +39,7 @@ fn call(w: &World, more: &[&str]) -> Step {
 /// The call without a session id.
 fn store(w: &World, more: &[&str]) -> Step {
     let mut s = call(w, more);
-    s.args.drain(..2);
+    s.args.drain(1..3);
     s
 }
 
@@ -205,7 +89,7 @@ fn out(r: &Ran) -> String {
 
 #[test]
 fn settings_change_the_lines() {
-    let w = world("st-set");
+    let w = World::new("st-set");
     let mut all = Vec::new();
     for (name, options, more) in [
         ("none", "", ""),
@@ -297,7 +181,7 @@ fn settings_change_the_lines() {
 
 #[test]
 fn the_mods_rows() {
-    let w = world("st-mod");
+    let w = World::new("st-mod");
     let eff = |more: &str| row("config_effective", more);
     let case = |name: &str, rows: String| {
         base(&w, name, "\"compact_target_tokens\":400000", "")
@@ -494,7 +378,7 @@ fn the_mods_rows() {
 
 #[test]
 fn the_hook_rows() {
-    let w = world("st-hook");
+    let w = World::new("st-hook");
     let slow = |k: &str, i: &str, why: &str| {
         row(
             "regex_timeout",
@@ -558,7 +442,7 @@ fn compaction(nonce: &str, more: &str) -> String {
 
 #[test]
 fn the_watchers_lines() {
-    let w = world("st-watch");
+    let w = World::new("st-watch");
     let day = "2026-10-21T10:00:00+03:00";
     let old = "2026-10-01T10:00:00+03:00";
     let alerts = at(&format!("{SID}.alerts.jsonl"));
@@ -666,7 +550,7 @@ fn the_watchers_lines() {
 
 #[test]
 fn usage_readings() {
-    let w = world("st-usage");
+    let w = World::new("st-usage");
     let now = NOW_S as i64;
     let e = |kind: &str, pct: &str, reset: &str, at: i64, src: &str, sid8: &str| {
         format!(
@@ -749,7 +633,7 @@ fn usage_readings() {
 
 #[test]
 fn folders_rules_and_restarts() {
-    let w = world("st-dirs");
+    let w = World::new("st-dirs");
     let git = |c: Case, at: &str| {
         c.file(&format!("{at}/.git/HEAD"), "ref: refs/heads/main\n")
             .file(
@@ -859,7 +743,7 @@ fn folders_rules_and_restarts() {
 /// The drift, with a `claude` on PATH.
 #[test]
 fn an_installed_version() {
-    let w = world("st-ver");
+    let w = World::new("st-ver");
     let bin = w.stage().join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let path = format!("{}:/usr/bin:/bin", bin.display());
@@ -888,7 +772,7 @@ fn an_installed_version() {
 
 #[test]
 fn relaunch_repository_mode_and_queue() {
-    let w = world("st-mode");
+    let w = World::new("st-mode");
     let repo = |c: Case, decl: &str| {
         c.file("x/.git/HEAD", "ref: refs/heads/main\n")
             .file("x/.git/config", "[core]\n\trepositoryformatversion = 0\n")
@@ -984,7 +868,7 @@ fn auto_record(due: f64) -> String {
 
 #[test]
 fn the_sessions_state() {
-    let w = world("st-ses");
+    let w = World::new("st-ses");
     let halt = at(&format!("{SID}/halt.json"));
     let unfiled = at(&format!("{SID}/rulings/unfiled.json"));
     let sent = |ts: &str, result: &str| {
@@ -1011,6 +895,11 @@ fn the_sessions_state() {
             "{{\"type\":\"api-request\",\"querySource\":\"repl_main_thread\",\"timestamp\":\"2026-10-21T{at}.000Z\"}}\n"
         )
     };
+    let fresh = format!(
+        ",\"read\":true,\"count\":4,\"ds\":\"0:0\",\"ts\":{},\"tp\":\"{}\"",
+        said("10:59:00").len(),
+        w.at("x/t.jsonl")
+    );
     let auto = at(&format!("{SID}/auto.json"));
     let auto_json = |after: f64| auto_record((NOW_S + after) * 1000.0);
     let one = |name: &str| base(&w, name, "\"max_auto_continues_per_hour\":\"3.9\"", "");
@@ -1051,7 +940,8 @@ fn the_sessions_state() {
                 + &sent("x", "submitted"),
         ),
         one("unfiled")
-            .file(&unfiled, file(",\"read\":true,\"count\":4"))
+            .file(&unfiled, file(&fresh))
+            .file("x/t.jsonl", said("10:59:00"))
             .file(&classic(), row("health_compaction", "")),
         one("unfiled, unread")
             .file(&unfiled, file(",\"read\":false,\"count\":4"))
@@ -1103,4 +993,362 @@ fn the_sessions_state() {
         "compactions: 7 in this session; last 5 (2 not ok) · join_conflict 1:\n",
     );
     has(11, "· late · pointer /");
+}
+
+/// The count of rulings with no page: what makes it older than the session.
+#[test]
+fn a_count_and_what_came_after_it() {
+    let w = World::new("st-count");
+    let t = "x/t.jsonl";
+    let first = "{\"type\":\"user\",\"message\":{\"content\":\"a\"}}\n";
+    let bound = "{\"type\":\"system\",\"subtype\":\"compact_boundary\",\"uuid\":\"u1\",\
+                 \"timestamp\":\"2026-10-21T10:00:00.000Z\",\"compactMetadata\":{\"trigger\":\"auto\",\"preTokens\":5}}\n";
+    let sha = "ab".repeat(32);
+    let note = format!(
+        "{{\"v\":1,\"list\":[{{\"id6\":\"a1b2c3\",\"sha\":\"{sha}\",\"at\":\"2026-10-21T13:00:00+03:00\"}},5]}}"
+    );
+    let own = |p: &str| at(&format!("{SID}/{p}"));
+    let noted = NOW_S as i64 - 3912;
+    let case = |name: &str, ds: &str, more: &str, after: &str| {
+        let count = format!(
+            "{{\"v\":1,\"sid\":\"{SID}\",\"read\":true,\"count\":7,\"ds\":\"{ds}\",\"ts\":{},\"tp\":\"{}\"{more}}}",
+            first.len(),
+            w.at(t)
+        );
+        base(&w, name, "", "")
+            .file(&own("rulings/unfiled.json"), count)
+            .file(&classic(), row("health_compaction", ""))
+            .file(t, format!("{first}{after}"))
+            .step(call(&w, &[]))
+    };
+    let copy = format!(
+        "---\nsession_id: {SID}\nactor: main\nnonce: a0a00000\ndate: 2026-10-21T10:00:00+03:00\n---\nx\n"
+    );
+    let copy_at = format!("w/r/b/compact/2026-10-21_10-00-00_{}_c1-x.md", &SID[..8]);
+    let copied = NOW_S as i64 - 14712;
+    let all = [
+        case("nothing after", "0:0", "", ""),
+        case("a turn after", "0:0", "", first),
+        case("a compaction after", "0:0", "", bound),
+        case("its own compaction", "0:0", ",\"pc\":true", bound),
+        case(
+            "its own, a turn before",
+            "0:0",
+            ",\"pc\":true",
+            &format!("{first}{bound}"),
+        ),
+        case(
+            "its own and another",
+            "0:0",
+            ",\"pc\":true",
+            &format!("{bound}{bound}"),
+        ),
+        case("its own, read", "0:0", ",\"pc\":true,\"own\":true", bound),
+        case("a document less", "1:5", "", ""),
+        case("no document set", "", "", ""),
+        case("a shorter transcript", "0:0", ",\"ts\":999999", ""),
+        case("a copy", &format!("1:{copied}"), "", "").file(&copy_at, &copy),
+        case("a copy since", "0:0", "", "").file(&copy_at, &copy),
+        case("a noted stash", &format!("1:{noted}"), "", "")
+            .file(&own("rulings/stash.json"), &note)
+            .file(&own("pending/a1b2c3.post.md"), "x"),
+        case("a noted stash that is gone", &format!("1:{noted}"), "", "")
+            .file(&own("rulings/stash.json"), &note),
+        case("another transcript", "0:0", ",\"tp\":\"/none\"", ""),
+    ];
+    let ran = same(&w, &all);
+    let has = |n: usize, t: &str| assert!(out(&ran[n]).contains(t), "{t}\n{}", out(&ran[n]));
+    for n in [0, 1, 3, 10, 12] {
+        has(n, "unfiled 7");
+    }
+    for n in [2, 4, 5, 6, 7, 11, 13] {
+        has(n, "unfiled not checked");
+    }
+}
+
+#[test]
+fn usage_errors_and_no_session() {
+    let w = World::new("st-use");
+    let words = |l: &[&str]| Step {
+        args: l.iter().map(|a| a.to_string()).collect(),
+        ..Step::default()
+    };
+    let cwd = w.at("x");
+    let mut all = Vec::new();
+    for l in [
+        &["status"][..],
+        &["status", "--sid"],
+        &["status", "--sid", ""],
+        &["status", "--sid", "  "],
+        &["status", "--sid", "${CLAUDE_SESSION_ID}"],
+        &["status", "--sid", "smoke"],
+        &["status", "--sid", "anon-5"],
+        &["status", "--sid", "a/b"],
+        &["status", "--sid", "é"],
+        &["status", "--sid", SID, "--sid", "a/b"],
+        &["status", "--other", "x"],
+        &["status", "--other"],
+        &["status", "--json", "--sid", SID],
+        &["status", "--cwd"],
+        &["status", "--cwd", "", "--sid", SID],
+        &["status", "--cwd", "/none/é", "--sid", SID],
+        &[
+            "status",
+            &format!("--sid={SID}"),
+            "--cwd",
+            &cwd,
+            "--compact-target-tokens",
+            "5",
+        ],
+        &["status", "--root", "rel", "--sid", SID],
+        &["status", "--log-dir", "rel", "--sid", SID],
+    ] {
+        all.push(base(&w, &l.join(" "), "", "").step(words(l)));
+    }
+    let ran = same(&w, &all);
+    let codes: Vec<i32> = ran.iter().map(|r| r[0].0.0).collect();
+    assert!(codes.contains(&64) && codes[0] == 0, "{codes:?}");
+    assert!(out(&ran[0]).contains("\nsession: unknown (no session id); this session's"));
+    // refused here, taken by Perl: a word that ends with a newline (PF-2), one nothing reads (PF-3)
+    for l in [
+        &["status", "--cwd", &format!("{cwd}\n"), "--sid", SID][..],
+        &["status", "--sid", &format!("{SID}\n")],
+        &["status", "--sid", SID, "more"],
+        &["status", "more"],
+    ] {
+        let n = w.run(Who::Native, &base(&w, "", "", "").step(words(l)));
+        let (code, out, err) = &n[0].0;
+        assert_eq!((*code, out.len()), (64, 0), "{l:?}");
+        assert!(err.starts_with(b"usage: "), "{l:?}");
+    }
+    // nothing is written without a session
+    let first = &ran[0][0].1;
+    assert!(!first.iter().any(|f| f.0.ends_with(".watch")), "{first:?}");
+}
+
+#[test]
+fn no_log_folder() {
+    let w = World::new("st-nolog");
+    // a refused log folder gives way to the default root's: no log folder needs that one in git too
+    let case = |name: &str, git: &str, options: &str| {
+        Case::new(name)
+            .file(FILE, settings(options, ""))
+            .dir("x")
+            .file(&format!("{git}/.git/HEAD"), "ref: refs/heads/main\n")
+            .file(
+                &format!("{git}/.git/config"),
+                "[core]\n\trepositoryformatversion = 0\n",
+            )
+            .dir(&format!("{git}/.git/objects"))
+            .dir(&format!("{git}/.git/refs"))
+            .step(call(&w, &[]))
+            .step(store(&w, &[]))
+    };
+    let log = format!("\"log_dir\":\"{}\"", w.at("x/logs"));
+    let all = [
+        case("home", "home", ""),
+        case("home, the watcher off", "home", "\"watcher\":false"),
+        case(
+            "home, a log folder there",
+            "home",
+            &format!("\"log_dir\":\"{}\"", w.at("home/logs")),
+        ),
+        case("the log folder", "x", &log),
+    ];
+    let ran = same(&w, &all);
+    assert!(
+        out(&ran[0]).starts_with("status: no log folder (root-in-git)\nplugin: "),
+        "{}",
+        out(&ran[0])
+    );
+}
+
+#[test]
+fn summary_forms_and_notes() {
+    let w = World::new("st-form");
+    let mut all = Vec::new();
+    for form in ["native", "native-plus", "handoff", " Native ", "odd"] {
+        for pages in ["", ",\"rulings_pages\":true"] {
+            let options = format!("\"summary_form\":\"{form}\"{pages}");
+            all.push(
+                base(&w, &options, &options, "")
+                    .step(call(&w, &[]))
+                    .step(store(&w, &[])),
+            );
+        }
+    }
+    let odd = "\"handoff_turn_max_tokens\":\"x\",\"protected_branches\":[\"a\",\"é\"],\"watcher\":{},\
+               \"idle_handoff_turn\":\"on\"";
+    all.push(
+        base(&w, "notes", odd, "")
+            .step(call(&w, &[]))
+            .step(store(&w, &[])),
+    );
+    let ran = same(&w, &all);
+    assert!(out(&ran[0]).contains("\nsummary form: native (Claude"));
+    assert!(out(&ran[1]).contains("\nsummary form: handoff (summary_form is native, but"));
+    assert!(out(&ran[2]).contains("\nsummary form: native-plus (Claude"));
+    assert!(out(&ran[10]).contains("\nnote: "), "{}", out(&ran[10]));
+}
+
+/// The plugin's name before its rename, as settings.pm has it.
+fn former_name(w: &World) -> String {
+    let perl = std::fs::read_to_string(w.stage().join("helper/lib/settings.pm")).unwrap();
+    let (_, l) = perl.split_once("our @FORMER_NAMES = ('").unwrap();
+    l.split_once('\'').unwrap().0.to_string()
+}
+
+#[test]
+fn options_under_a_former_name() {
+    let w = World::new("st-old");
+    let old = former_name(&w);
+    let file = |keys: &str| format!("{{\"pluginConfigs\":{{{keys}}}}}");
+    let some = format!(
+        "\"{old}@é\":{{\"options\":{{\"a\":1,\"b\":2}}}},\"{old}@a\":{{\"options\":{{\"a\":1}}}},\
+         \"{old}@none\":{{\"options\":{{}}}},\"{old}@list\":{{\"options\":[1]}},\"{old}@x\":5,\
+         \"{old}-more@m\":{{\"options\":{{\"a\":1}}}},\"o@m\":{{\"options\":{{\"a\":1}}}}"
+    );
+    let key = |m: &str| format!(",\"afk-compact@{m}\":{{\"options\":{{\"cooldown_ms\":20000}}}}");
+    let case = |name: &str, text: String| {
+        Case::new(name)
+            .file(FILE, text)
+            .dir("x")
+            .step(call(&w, &[]))
+            .step(store(&w, &[]))
+    };
+    let all = [
+        case("no key of this name", file(&some)),
+        case("a key", file(&(some.clone() + &key("m")))),
+        case("two keys", file(&(some.clone() + &key("m") + &key("n")))),
+        case("a list", "{\"pluginConfigs\":[1]}".into()),
+    ];
+    let ran = same(&w, &all);
+    let has = |n: usize, t: &str| assert!(out(&ran[n]).contains(t), "{t}\n{}", out(&ran[n]));
+    has(
+        0,
+        &format!("\"{old}@a\" is not read; move it to \"afk-compact@…\""),
+    );
+    has(
+        1,
+        &format!("2 plugin options saved under the old name \"{old}@é\" are not read"),
+    );
+    has(1, "move them to \"afk-compact@m\" in /config\n");
+}
+
+/// Bytes that are no UTF-8 in the home folder's path and in --cwd.
+#[test]
+fn paths_that_are_no_text() {
+    use std::os::unix::ffi::OsStringExt;
+    let w = World::new("st-bytes");
+    let odd = |p: &str| OsString::from_vec([p.as_bytes(), b"/caf\xe9"].concat());
+    let mut at_home = store(&w, &[]);
+    at_home.env.push(("HOME", odd("/none")));
+    let mut at_cwd = call(&w, &[]);
+    at_cwd.args.truncate(3);
+    at_cwd.last = vec!["--cwd".into(), odd(&w.at("x"))];
+    let mut store_cwd = at_cwd.clone();
+    store_cwd.args.truncate(1);
+    let all = [
+        base(&w, "home", "", "").step(at_home),
+        base(&w, "cwd", "", "").step(at_cwd).step(store_cwd),
+    ];
+    same(&w, &all);
+}
+
+/// A plugin folder no command line can name, and one that an install replaced.
+#[test]
+fn a_plugin_folder_with_both_quotes_and_a_notice() {
+    let w = World::new("st-q'\"x");
+    std::fs::write(w.stage().join(".orphaned_at"), "1792570000000\n").unwrap();
+    let due = "{\"lastVersion\":\"2.1.9\",\"smokeDue\":\"2.1.9\"}";
+    let c = Case::new("quotes")
+        .file(
+            "home/.local/state/afk-compact/handoffs/.watch/version.json",
+            due,
+        )
+        .file(
+            FILE,
+            settings(
+                "\"queue_cmd\":\"/bin/cat\",\"restart_on_update\":\"on\"",
+                "",
+            ),
+        )
+        .dir("home/.claude/handoffs/r/b1")
+        .dir("x")
+        .step(call(&w, &[]))
+        .step(store(&w, &[]));
+    let ran = same(&w, &[c]);
+    assert!(
+        out(&ran[0]).contains("store_path_unquotable"),
+        "{}",
+        out(&ran[0])
+    );
+    assert!(out(&ran[0]).contains("\nplugin notice: this session runs "));
+}
+
+/// A session under the launcher, and what the launcher refused.
+#[test]
+fn a_launcher_and_its_refusals() {
+    let w = World::new("st-launch");
+    let token = "0123456789abcdef";
+    let run = "home/.cache/afk-compact";
+    let l = format!("{run}/L-{token}");
+    let up = std::os::unix::process::parent_id();
+    let json = |pid: u32, proto: &str, t: &str| {
+        format!("{{\"proto\":{proto},\"token\":\"{t}\",\"pid\":{pid}}}")
+    };
+    let proto = {
+        let perl = std::fs::read_to_string(w.stage().join("helper/lib/restart.pm")).unwrap();
+        let (_, l) = perl.split_once("our $PROTO = ").unwrap();
+        l.split_once(';').unwrap().0.trim().to_string()
+    };
+    let now = NOW_S as i64;
+    let refusal = |reason: &str, at: i64, sid: &str| {
+        format!("proto={proto}\nreason={reason}\nsid={sid}\nat={at}\n")
+    };
+    let launch = w.at(&l);
+    let vars = [
+        ("AFK_COMPACT_LAUNCH", launch.as_str()),
+        ("CLAUDE_CODE_EXECPATH", "/x/versions/2.1.5"),
+    ];
+    let fg = [vars[0], vars[1], ("STORE_TEST_RESTART_FG", "1")];
+    let case = |name: &str, data: String| {
+        base(&w, name, "\"restart_on_update\":\"on\"", "")
+            .file(&format!("{l}/launcher.json"), data)
+            .step(env(call(&w, &[]), &vars))
+            .step(env(call(&w, &[]), &fg))
+            .step(env(store(&w, &[]), &fg))
+    };
+    let other = "1c5e7a10-1111-4222-8333-444455556666";
+    let file = |n: u32| format!("{run}/last-refusal-{n:016x}");
+    let all = [
+        case("live", json(up, &proto, token)),
+        case("bound", json(up, &proto, token)).file(&format!("{l}/sid"), SID),
+        case("another's", json(up, &proto, token)).file(&format!("{l}/sid"), other),
+        case("not above", json(std::process::id(), &proto, token)),
+        case("dead", json(999_999, &proto, token)),
+        case("another token", json(up, &proto, "0")),
+        case("another protocol", json(up, "99", token)),
+        case("refusals", json(up, &proto, token))
+            .file(&file(1), refusal("cap", now - 60, SID))
+            .file(&file(2), refusal("expired", now - 30, other))
+            .file(&file(3), refusal("odd-one", now - 90, SID))
+            .file(&file(4), refusal("cap", now - 6_000_000, SID))
+            .file(&file(5), refusal("Not A Reason", now, SID))
+            .file(&file(6), refusal("cap", now, "x"))
+            .file(&file(7), "proto=99\n"),
+    ];
+    // the launcher's folders are their owner's alone
+    let private = |who: Who, c: &Case| {
+        let mut c = c.clone();
+        for s in &mut c.steps {
+            s.private = vec![run.into(), l.clone()];
+        }
+        w.run(who, &c)
+    };
+    let ran = all_same(&all, |c| (private(Who::Perl, c), private(Who::Native, c)));
+    let has = |n: usize, t: &str| assert!(out(&ran[n]).contains(t), "{t}\n{}", out(&ran[n]));
+    has(0, "launcher afk-compact-claude (proto ");
+    has(3, "was not started through the launcher");
+    has(7, "launcher did not restart session 0b5e7a10 (odd-one");
 }

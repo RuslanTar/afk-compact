@@ -6,6 +6,7 @@ use super::{Piece, at, digits, ev, glue, is_at, joined, last, text_of, text_or};
 use crate::corelib::copies::session_copies;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::settings_read::num_clamped;
+use crate::corelib::summary_form::{native_form, plus_form};
 use crate::corelib::util;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
@@ -45,6 +46,27 @@ const ESCALATIONS: [&str; 27] = [
 
 /// The compactions listed.
 const LISTED: usize = 5;
+
+/// The `summary form:` line (cmd/status.pl `summary_form_lines`): on native and native-plus only, whether it
+/// is on or the rulings pages keep the plugin's own form.
+pub fn form_line(rc: &RunCtx) -> Option<PStr> {
+    let form = rc.settings.text("summary_form");
+    let form = ["native", "native-plus"]
+        .into_iter()
+        .find(|f| util::is(&form, f))?;
+    if plus_form(&rc.settings) {
+        return Some(
+            "summary form: native-plus (Claude Code's own request, plus one added instruction)"
+                .piece(),
+        );
+    }
+    if native_form(&rc.settings) {
+        let own = "summary form: native (Claude Code's own; the plugin adds nothing to a compaction request)";
+        return Some(own.piece());
+    }
+    let kept = "but rulings_pages is on and needs the plugin's form";
+    Some(format!("summary form: handoff (summary_form is {form}, {kept})").piece())
+}
 
 /// The `pointers:` line (cmd/status.pl `summary_form_lines`): how many of the session's saved files hold no
 /// summary text, and the transcript that has the newest one's.

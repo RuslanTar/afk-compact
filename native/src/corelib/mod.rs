@@ -126,10 +126,6 @@ pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
             run: testroots::w_root_check,
         },
         crate::testkit::Builtin {
-            name: "status",
-            run: cmd::status::t_status,
-        },
-        crate::testkit::Builtin {
             name: "detect_tsv",
             run: detect::detect_tsv,
         },
