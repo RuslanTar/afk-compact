@@ -503,6 +503,7 @@ impl Ctx {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use crate::testkit::{Tv, repo_dir};
 
     /// roots_guard.jsonl's `refused` lines: the refusal, and which paths were checked, in order.
