@@ -93,7 +93,7 @@ fn starts() {
             "temp pad",
             ",\"scratchpad_dir\":\"/private/tmp/claude/x\"".to_string(),
         ),
-        ("other pad", ",\"scratchpad_dir\":\"/home/x/../y\"".into()),
+        ("other pad", ",\"scratchpad_dir\":\"/opt/x/../y\"".into()),
         ("dotted pad", ",\"scratchpad_dir\":\"/tmp/../etc\"".into()),
         ("relative pad", ",\"scratchpad_dir\":\"tmp/x\"".into()),
         ("agent", ",\"agent_id\":\"a1\"".into()),
