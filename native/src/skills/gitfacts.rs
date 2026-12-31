@@ -1,1 +1,101 @@
-//! gitfacts: the part of plugin/helper/lib/skills that `measure` reaches (R2); filled by its package.
+//! gitfacts: git facts for the skills (plugin/helper/lib/skills/gitfacts.pm `usable`, `git`, `line`,
+//! `where`). Each call has 2 seconds. On a Mac where `git` is /usr/bin/git no git starts unless
+//! `xcode-select -p` succeeds. The rule for that is this module's own, not corelib/git.rs's: here a
+//! link to /usr/bin/git counts as another git, as in Perl.
+
+use super::perl::S;
+use crate::corelib::util;
+use crate::plat::fs;
+use crate::proc::run;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+const TIMEOUT_MS: u64 = 2000;
+
+fn opts() -> run::Opts {
+    run::Opts {
+        timeout_ms: TIMEOUT_MS,
+        env: run::perl_route_env(),
+        ..run::Opts::default()
+    }
+}
+
+/// The git to run, looked for once per process.
+fn usable() -> Option<&'static PathBuf> {
+    static BIN: OnceLock<Option<PathBuf>> = OnceLock::new();
+    BIN.get_or_init(|| {
+        let bin = which("git")?;
+        let stub = cfg!(target_os = "macos") && bin == std::path::Path::new("/usr/bin/git");
+        let ok = !stub || run::run(&["xcode-select".into(), "-p".into()], &opts()).exit == 0;
+        ok.then_some(bin)
+    })
+    .as_ref()
+}
+
+/// skills::util::which: an empty part of PATH is no folder.
+fn which(name: &str) -> Option<PathBuf> {
+    if cfg!(windows) {
+        return run::which(name);
+    }
+    let path = util::env("PATH").unwrap_or_default();
+    let mut dirs = path.split(|&c| c == b':').filter(|d| !d.is_empty());
+    dirs.find_map(|d| {
+        let p = fs::path(&util::join(&[d, b"/", name.as_bytes()]));
+        run::executable(&p).then_some(p)
+    })
+}
+
+/// skills::gitfacts::git: `git -C <cwd> <args>`: what it printed, or None when it did not end with 0.
+pub fn git(cwd: &[u8], args: &[&str]) -> Option<S> {
+    // Perl starts it by its name, so the PATH is searched once more
+    usable()?;
+    util::trace("git");
+    let mut argv = vec!["git".into(), "-C".into(), util::os_word(cwd)];
+    argv.extend(args.iter().map(|a| std::ffi::OsString::from(*a)));
+    let r = run::run(&argv, &opts());
+    (r.exit == 0).then(|| S::text(&r.out))
+}
+
+/// skills::gitfacts::line: an answer without the white space at its end; None for an empty one.
+pub fn line(r: Option<S>) -> Option<S> {
+    let v = r?.with(r"\s+\z", "", "");
+    (!v.is_empty()).then_some(v)
+}
+
+/// `skills::gitfacts::where($cwd)->{repo}`: the name of the repository's folder, else of `cwd`.
+pub fn repo(cwd: &[u8]) -> S {
+    let ask = |args: &[&str]| line(git(cwd, args)).map(|l| util::posix_form(&l.0.b));
+    let Some(top) = ask(&["rev-parse", "--show-toplevel"]) else {
+        return S::text(&basename(&abs(cwd)));
+    };
+    let common = ask(&["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    let common = common.unwrap_or_else(|| {
+        let c = ask(&["rev-parse", "--git-common-dir"]).unwrap_or_else(|| b".git".to_vec());
+        if util::is_abs(&c) {
+            c
+        } else {
+            util::join(&[&top, b"/", &c])
+        }
+    });
+    S::text(&basename(&fs::dirname(&abs(&common))))
+}
+
+/// `skills::util::abs_path($p) // $p`.
+fn abs(p: &[u8]) -> Vec<u8> {
+    fs::real_path(p).unwrap_or_else(|| p.to_vec())
+}
+
+/// File::Basename::basename: slashes at the end count for nothing.
+fn basename(p: &[u8]) -> Vec<u8> {
+    let mut p = p;
+    while let [rest @ .., b'/'] = p
+        && !rest.is_empty()
+    {
+        p = rest;
+    }
+    if p == b"/" {
+        b"/".to_vec()
+    } else {
+        fs::basename(p)
+    }
+}

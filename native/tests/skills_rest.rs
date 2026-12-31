@@ -141,6 +141,7 @@ fn side(mut c: Command, lines: &str, env: &Env, cwd: &Path) -> Vec<String> {
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("STORE_TEST_MODE", "1")
         .env("STORE_TEST_NOW", NOW)
+        .env("STORE_PLUGIN_ROOT", repo().join("plugin"))
         .env("STORE_TEST_CLAUDE_PID", "4242:Tue Oct 21 14:05:12 2026")
         .envs(env.iter().map(|(k, v)| (k, v)))
         .current_dir(cwd)
@@ -610,7 +611,7 @@ fn declarations_and_exports() {
         calls.push(call("valid_root", &[r]));
     }
     for d in ["e", "e/t", "e/lt", "none", "e/README.md"] {
-        calls.push(call("exports", &[t.at(d)]));
+        calls.push(call("count_exports", &[t.at(d)]));
     }
     for d in ["g0", "g1", "g2"] {
         calls.push(call("drift", &[t.at(d)]));
@@ -851,4 +852,328 @@ fn queue_modes() {
     }
     let n = same(&calls, &[], &t.0, &tree);
     assert!(with(&n, "degraded (schema)") > 1 && with(&n, "not-executable") > 3);
+}
+
+#[test]
+fn small_tools_of_the_skills() {
+    let t = Tmp::new("tools");
+    let tree = || {
+        t.clear();
+        t.dir("home");
+        t.put("src", b"a\xff\x00b");
+        t.put("there", "x");
+        t.put("n", "");
+        t.put("n-2", "");
+        t.put(
+            "m.tsv",
+            "copy_path\torigin\n/a b\t-\t12\n\n-\t\u{e9}\t\t\t\t\t\t\t\tend\textra\n",
+        );
+        t.put("s/bg/slot-1.json", r#"{"seq":2,"ts":"T","tasks":[{"id":"b1","status":"running","output":"/x"},{"task_id":7,"type":"agent"},3],"crons":[{"runtime_id":"c"}]}"#);
+        t.put("s/bg/slot-2.json", r#"{"seq":"2","tasks":[]}"#);
+        t.put("s/bg/slot-3.json", "[]");
+        t.put("s/bg/slot-x.json", r#"{"seq":9}"#);
+        t.put(
+            "s2/bg/slot-9.json",
+            r#"{"background_tasks":[{"id":null,"task_id":"t","kind":"k"}],"session_crons":[{}]}"#,
+        );
+    };
+    let mut calls = Vec::new();
+    for j in [
+        r#"{"b":1,"a":[true,false,null,1.50,-0,1e3,1e20,12345678901234567,"1","01",""],"\u00e9":"\u0001\u007f\t\n\r\b\f\"\\/\u00e9"}"#,
+        r#"{"\u00ff":1,"z":2,"\u0100":3}"#,
+        "[]",
+        "{}",
+        r#"[0.1,-1.5,100000000000000000000,1.0]"#,
+    ] {
+        calls.push(call("json_encode", &[j]));
+    }
+    for e in ["0", "1792584312", "1774746000", "1792584312.7", "-1"] {
+        if !e.contains('.') {
+            calls.push(call("times", &[e]));
+        }
+    }
+    let at = |n: &str| t.at(n);
+    for (a, b) in [
+        ("src", "dst"),
+        ("src", "there"),
+        ("none", "x"),
+        ("s", "y"),
+        ("src", "no/z"),
+    ] {
+        calls.push(call("copy", &[at(a), at(b)]));
+        calls.push(call("sha_file", &[at(b)]));
+    }
+    calls.push(call("unique", &[&at("")[..at("").len() - 1], "n", ""]));
+    calls.push(call("unique", &[&at("s"), "\u{e9}", ".md"]));
+    calls.push(call("manifest", &[at("m.tsv")]));
+    calls.push(call("manifest", &[at("none")]));
+    for s in ["s", "s2", "none"] {
+        calls.push(call("sidecar_tasks", &[at(s)]));
+    }
+    for c in ["a\nb", "  a \t", "\r\n a \r\n\n b\n", "", "\u{e9} \u{a0}"] {
+        calls.push(call("recipe_command", &[c]));
+    }
+    for (text, h) in [
+        ("a\n## b c\n## b", "## b"),
+        ("x", "y"),
+        ("", ""),
+        ("\u{e9}\n\u{e9}2", "\u{e9}2"),
+    ] {
+        calls.push(call("heading", &[text, h]));
+    }
+    let me = std::process::id().to_string();
+    for (pid, l) in [
+        (me.as_str(), "Tue Oct 21 14:05:12 2025"),
+        (&me, ""),
+        ("0", "x"),
+        ("x", "x"),
+        ("99999999", "x"),
+        ("1", "x"),
+    ] {
+        calls.push(call("pid_state", &[pid, l]));
+    }
+    same(&calls, &[], &t.0, &tree);
+}
+
+#[test]
+fn work_trees() {
+    let t = Tmp::new("work");
+    let tree = || {
+        t.clear();
+        t.dir("home");
+        t.dir("plain");
+        for r in ["r", "clean", "op"] {
+            t.repo(r);
+        }
+        // one commit id on both sides
+        for r in ["r", "clean", "op"] {
+            t.git(
+                r,
+                &[
+                    "-c",
+                    "core.commentChar=;",
+                    "commit",
+                    "-q",
+                    "--amend",
+                    "--no-edit",
+                    "--date",
+                    "2026-10-21T12:00:00Z",
+                ],
+            );
+        }
+        t.put("r/a.txt", "one\n");
+        t.put("r/\u{e9} b.txt", "two\n");
+        t.put("r/empty", "");
+        t.dir("r/sub/dir");
+        t.put("r/sub/f", "x");
+        t.put("r/README.md", "changed\n");
+        t.link("r/dang", "nowhere");
+        t.put("op/.git/MERGE_HEAD", "x");
+        t.dir("op/.git/rebase-apply");
+        t.put("op/.git/REVERT_HEAD", "x");
+        for i in 0..25 {
+            t.put(&format!("op/f{i:02}"), "x");
+        }
+        t.git("clean", &["worktree", "add", "-q", &t.at("wt")]);
+        t.git(
+            "clean",
+            &["checkout", "-q", "-b", "next", "--track", "main"],
+        );
+    };
+    let mut calls = Vec::new();
+    for d in ["plain", "none", "r", "r/sub", "clean", "op", "wt"] {
+        calls.push(call("facts", &[t.at(d)]));
+        calls.push(call("work_hash", &[t.at(d)]));
+        calls.push(call("worktrees", &[t.at(d)]));
+        for r in ["HEAD", "abcdef1", "--output=x", "main"] {
+            calls.push(call("commits", &[&t.at(d), r]));
+            calls.push(call("ancestor", &[&t.at(d), r, "HEAD"]));
+        }
+    }
+    // the commit ids differ between the two runs' trees (their times), so one tree serves both
+    tree();
+    let n = same(&calls, &[], &t.0, &|| {});
+    assert!(some(&n) > 20);
+}
+
+#[test]
+fn the_store_and_its_lists() {
+    let t = Tmp::new("store");
+    let doc =
+        |fm: &str, title: &str| format!("---\nkind: handoff\n{fm}\n---\ntext\n# {title}  \nbody\n");
+    let settings = |bucket: &str, root: &str, more: &str| {
+        format!(
+            "{{\"session_id\":\"{SID}\",\"sid8\":\"5e55a001\",\"nonce\":\"0a0b0c0d\",\"bucket\":\"{bucket}\",\"settings\":{{\"handoff_root\":\"{root}\"}}{more}}}"
+        )
+    };
+    let (home_new, home_old) = (
+        "home/.local/state/afk-compact/handoffs",
+        "home/.claude/handoffs",
+    );
+    let tree = || {
+        t.clear();
+        t.dir("home");
+        t.dir(home_new);
+        for r in ["root", home_old] {
+            t.put(
+                &format!("{r}/repo/b1/a.md"),
+                doc(
+                    "date: 2026-10-21T12:00:00Z\nnonce: 11111111\nsession_id: s1",
+                    "A \u{e9}",
+                ),
+            );
+            t.put(
+                &format!("{r}/repo/b1/b.md"),
+                doc("date: 2026-10-21T13:00:00Z", "B"),
+            );
+            t.put(&format!("{r}/repo/b1/c.md"), "no frontmatter\n");
+            t.put(
+                &format!("{r}/repo/b1/compact/d.md"),
+                doc("date: 2026-10-21T14:00:00Z", "D"),
+            );
+            t.put(&format!("{r}/repo/b1/compact/subagents/e.md"), "# x\n");
+            t.put(&format!("{r}/repo/.hidden/a.md"), "x");
+            t.put(
+                &format!("{r}/.sessions/{SID}.json"),
+                "{\"bucket_path\":\"/x\",\"n\":1.50,\"t\":true}",
+            );
+        }
+        t.put("root/repo2/b2/x.txt", "x");
+        t.put("root/file", "x");
+        t.link("root/repo/lnk", &t.at("root/repo2/b2"));
+        let st = |n: &str, set: &str| {
+            t.put(&format!("root/repo/b1/.staging/{n}/body.md"), "x");
+            t.put(&format!("root/repo/b1/.staging/{n}/settings.json"), set);
+        };
+        let b1 = t.at("root/repo/b1");
+        st(
+            "5e55a001-0a0b0c0d",
+            &settings(
+                &b1,
+                &t.at("root"),
+                ",\"date\":\"2026-10-21T15:00:00Z\",\"checked_at\":\"T0\"",
+            ),
+        );
+        t.put(
+            "root/repo/b1/.staging/5e55a001-0a0b0c0d/stamps.log",
+            "x\tT1 a\tb\nno tab\ny\t\nz\tT1\n",
+        );
+        t.put(
+            "root/repo/b1/.staging/5e55a001-0a0b0c0d/evidence.jsonl",
+            "{\"a\":1}\nx\n[]\n{\"b\":\"\u{e9}\"}\n",
+        );
+        st("5e55a001-0a0b0c0e", &settings(&b1, &t.at("root"), ""));
+        st("5e55a001-0a0b0c0f", "{x");
+        st("bad", "{\"date\":\"2026-10-21T10:00:00Z\"}");
+        t.put("root/repo/b1/.staging/bad/published", "");
+        let old = t.at(&format!("{home_old}/repo/b1"));
+        t.put(
+            &format!("{home_old}/repo/b1/.staging/5e55a001-0a0b0c0d/settings.json"),
+            settings(&old, "~/.claude/handoffs", ""),
+        );
+        t.put(
+            "top/docs/h/t1/a.md",
+            doc(
+                "export: repo\ndate: 2026-10-21T12:00:00Z\nnonce: 11111111\nsession_id: s1",
+                "EA",
+            ),
+        );
+        t.put(
+            "top/docs/h/t1/z.md",
+            doc("export: repo\nnonce: 22222222\nsession_id: s1", "EZ"),
+        );
+        t.put("top/docs/h/t1/own.md", doc("nonce: 3", "no export"));
+        t.put("top/docs/h/.t/a.md", doc("export: repo", "hidden"));
+        t.link("top/docs/h/t2", &t.at("top/docs/h/t1"));
+        t.link("top/docs/h/t1/l.md", "a.md");
+        t.link("top/lnk", &t.at("top/docs/h"));
+        let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        for n in ["5e55a001-0a0b0c0e", "5e55a001-0a0b0c0f"] {
+            let p = t.0.join(format!("root/repo/b1/.staging/{n}/body.md"));
+            std::fs::File::options()
+                .write(true)
+                .open(p)
+                .unwrap()
+                .set_modified(old)
+                .unwrap();
+        }
+        let me = std::process::id();
+        let rec = |name: &str, sid: &str, wt: &str| {
+            t.put(
+                &format!("root/.sessions/by-pid/{name}"),
+                format!(
+                    "{{\"session_id\":\"{sid}\",\"pid_lstart\":\"{}\",\"worktree\":\"{wt}\"}}",
+                    lstart(me)
+                ),
+            );
+        };
+        rec(&format!("{me}-1.live-aaaaaaaa.json"), "aaaaaaaa-1", "/w");
+        rec(&format!("{me}-1.live-bbbbbbbb.json"), "bbbbbbbb-1", "/w");
+        rec(&format!("{me}-1.ended-bbbbbbbb.json"), "bbbbbbbb-1", "/w");
+        rec(
+            &format!("{me}-2.live-cccccccc.json"),
+            "cccccccc-1",
+            "/other",
+        );
+        rec("99999999-2.live-dddddddd.json", "dddddddd-1", "/w");
+    };
+    let (root, newer, older) = (t.at("root"), t.at(home_new), t.at(home_old));
+    let mut calls = Vec::new();
+    for r in [&root, &newer] {
+        for b in [
+            t.at("root/repo/b1"),
+            t.at("root/repo/b1/"),
+            t.at("root"),
+            t.at("root/none/x"),
+            format!("{older}/repo/b1"),
+            "/".into(),
+        ] {
+            calls.push(call("store", &[r, &b]));
+        }
+        calls.push(call(
+            "exports",
+            &[r, &t.at("root/repo/b1"), &t.at("top"), "docs/h"],
+        ));
+        calls.push(call(
+            "exports",
+            &[r, &t.at("root/repo/b1"), &t.at("top"), "lnk"],
+        ));
+        calls.push(call("peers", &[r, "/w", "s"]));
+        calls.push(call("peers", &[r, "/w", "aaaaaaaa-1"]));
+        calls.push(("peers", vec![Some(r.clone().into()), None, None]));
+        calls.push(call("pin", &[r, SID]));
+        calls.push(call("pin", &[r, SID]));
+        calls.push(call("pin", &[r, "none-0000"]));
+    }
+    calls.push(("stage", vec![None]));
+    for s in [
+        "root/repo/b1/.staging/5e55a001-0a0b0c0d",
+        "root/repo/b1/.staging/5e55a001-0a0b0c0e",
+        "root/repo/b1/.staging/5e55a001-0a0b0c0f",
+        "root/repo/b1/.staging/bad",
+        "root",
+        "none",
+    ] {
+        calls.push(call("stage", &[t.at(s)]));
+        calls.push(call("stage", &[format!("{}//", t.at(s))]));
+    }
+    calls.push(call(
+        "stage",
+        &[format!("{older}/repo/b1/.staging/5e55a001-0a0b0c0d")],
+    ));
+    let n = same(&calls, &[], &t.0, &tree);
+    assert!(with(&n, "refused no-stage") > 6 && with(&n, "T1 a") > 1);
+}
+
+/// This process's start time as the records hold it.
+fn lstart(pid: u32) -> String {
+    let c = "require identity; print identity::start_time($ARGV[0])";
+    let o = Command::new("perl")
+        .arg("-I")
+        .arg(repo().join("plugin/helper/lib"))
+        .args(["-Mutil", "-e", c, &pid.to_string()])
+        .env("TZ", "Europe/Berlin")
+        .output()
+        .unwrap();
+    String::from_utf8(o.stdout).unwrap()
 }
