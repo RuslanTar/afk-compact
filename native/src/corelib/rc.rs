@@ -144,8 +144,6 @@ const PUBLISH: &[&str] = &[
     "outward_classes",
 ];
 
-/// What a lost job is judged by (skills/jobs.pm).
-const HEAL: &[&str] = &["secret_rules", "outward_classes", "wait.exit_markers"];
 /// What skills/risk.rs `classify` reads; `prod_classes` is asked for every command.
 const RISK: &[&str] = &[
     "secret_rules",

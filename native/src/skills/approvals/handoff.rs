@@ -114,7 +114,7 @@ fn lines_of(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) 
     if !cand.is_empty() && forms.denied_enabled {
         let keys: Vec<Key> = read
             .iter()
-            .filter_map(|(p, x)| denied::denied_calls(&p.as_ref()?.b, &x.b))
+            .filter_map(|(p, x)| Some(denied::denied_calls(&p.as_ref()?.b, &x.b).l))
             .flatten()
             .map(|call| ap.deny_key(&call))
             .collect();

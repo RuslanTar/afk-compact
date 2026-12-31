@@ -84,7 +84,7 @@ impl Own {
 
 /// The calls this session was refused, as they are matched with an approval.
 pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> Vec<Key> {
-    let calls = transcript.and_then(|t| denied::denied_calls(&t.b, &sid.b));
+    let calls = transcript.map(|t| denied::denied_calls(&t.b, &sid.b).l);
     let calls = calls.unwrap_or_default();
     calls.iter().map(|c| ap.deny_key(c)).collect()
 }
