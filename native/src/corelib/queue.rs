@@ -127,7 +127,7 @@ pub fn put_unsupported(rc: &RunCtx, cmd: &PStr) -> Result<(), Died> {
 
 /// queue::call: the queue program with the user's own PERL5LIB and PERLLIB, which the launcher took
 /// out of the helper's environment.
-fn call(argv: &[OsString], stdin: Option<Vec<u8>>, budget_ms: u64, max_out: usize) -> Outcome {
+pub(crate) fn call(argv: &[OsString], stdin: Option<Vec<u8>>, budget_ms: u64, max_out: usize) -> Outcome {
     util::trace("queue_cmd");
     let own = [
         ("PERL5LIB", "STORE_ORIG_PERL5LIB"),

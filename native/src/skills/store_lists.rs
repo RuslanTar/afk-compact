@@ -300,3 +300,93 @@ pub fn manifest_line(r: &Row) -> PStr {
     let l: Vec<PStr> = r.0.iter().map(cell).collect();
     glue(&[&sutil::join("\t", &l), &"\n"])
 }
+
+/// skills::store::integrity's answer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Integrity {
+    /// `ok`, `possibly truncated`, `legacy`, `unshaped`, `pointer` or `s=sub`.
+    pub integrity: &'static str,
+    pub marker: bool,
+    pub sentinel: bool,
+    pub scope: Option<String>,
+    pub nonce: Option<String>,
+    pub verdict: Option<String>,
+    /// The former name its marker was written under.
+    pub former: Option<&'static str>,
+    pub cut: bool,
+    /// Where the summary of a pointer is (`-`: not told).
+    pub transcript: Option<PStr>,
+}
+
+/// skills::store::integrity. `alias`: the caller has shown that the file is this chain's own, in the
+/// private store: only then does a marker under a former name count.
+pub fn integrity(c: &Sctx, d: &Doc, alias: bool) -> Integrity {
+    let fm = &d.parsed;
+    let copy = ["mod", "postcompact", "postcompact-fallback"];
+    let copy = copy.iter().any(|w| fm.is("writer", w));
+    let det = core_calls::detect_summary(&c.rc, &fm.body, copy);
+    let there = |v: &Val| util::scalar(v).is_some_and(|v| !util::is(&v, "-"));
+    let mut r = Integrity {
+        integrity: "legacy",
+        marker: det.as_ref().is_some_and(|s| there(&s.marker_line)),
+        sentinel: det.as_ref().is_some_and(|s| there(&s.sentinel_from_end)),
+        scope: det.as_ref().and_then(|s| s.scope.clone()),
+        nonce: det.as_ref().and_then(|s| s.nonce.clone()),
+        verdict: det.as_ref().and_then(|s| s.verdict.clone()),
+        former: None,
+        cut: d.cut,
+        transcript: None,
+    };
+    if r.scope.is_none() && det.is_some_and(|s| s.scope_missing) {
+        // the scope the save recorded, never the text's
+        let main = fm.is("kind", "compact-summary") && fm.is("actor", "main");
+        r.scope = if fm.is("kind", "subagent-summary") {
+            Some("sub".into())
+        } else {
+            main.then(|| "main".into())
+        };
+    }
+    let same = |own: &str| fm.get("nonce").is_none_or(|n| util::is(n, own));
+    if alias && !r.marker && !r.sentinel && fm.is("kind", "handoff") && !copy {
+        let f = core_calls::detect_former(&c.rc, &fm.body);
+        if let Some(f) = f.filter(|f| same(&f.nonce)) {
+            (r.marker, r.sentinel) = (true, true);
+            (r.scope, r.nonce, r.former) = (f.scope, Some(f.nonce), Some(f.name));
+        }
+    }
+    let shaped = |v: &PStr| {
+        let ok = ["ok", "ok-trailer", "ok-unclosed"];
+        ok.iter().any(|o| util::is(v, o))
+    };
+    let verdict = r.verdict.as_ref().map(|v| PStr::ascii(v));
+    let verdict = fm.get("verdict").cloned().or(verdict);
+    let pointer = copy && fm.is("summary_text", "not saved");
+    r.integrity = if pointer {
+        let at = fm.get("transcript_path").cloned();
+        r.transcript = Some(at.unwrap_or_else(|| PStr::ascii("-")));
+        if fm.is("kind", "subagent-summary") {
+            "s=sub"
+        } else {
+            "pointer"
+        }
+    } else if r.scope.as_deref() == Some("sub") {
+        "s=sub"
+    } else if copy {
+        if verdict.as_ref().is_some_and(shaped) {
+            "ok"
+        } else {
+            "unshaped"
+        }
+    } else if !r.marker {
+        "legacy"
+    } else if r.sentinel && fm.ok && !d.cut && r.nonce.as_deref().is_none_or(same) {
+        "ok"
+    } else {
+        "possibly truncated"
+    };
+    if d.cut && r.integrity == "ok" {
+        // a document read only in part is never ok
+        r.integrity = "possibly truncated";
+    }
+    r
+}
