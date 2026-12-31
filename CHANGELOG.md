@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.28] - 2027-01-01
+
+afk-compact 0.1.28 judges the notes a summary adds to your approvals more exactly: a plain remark no longer makes an approval ask again, and one that says your yes is still missing does. With several accounts in use, a usage limit of one no longer stops keep-warm and the idle turns in sessions of another, and the first turn after a plugin update no longer ends late. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
+
 ### Fixed
 
 - An approval no longer asks again only because the summary notes that you were asked or have answered ("given in chat", "asked before the compaction"). A note that your yes is still missing ("not answered yet", "to be asked", "ask the user first") now does ask.
@@ -835,7 +839,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.27...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.28...HEAD
+[0.1.28]: https://github.com/RuslanTar/afk-compact/compare/v0.1.27...v0.1.28
 [0.1.27]: https://github.com/RuslanTar/afk-compact/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/RuslanTar/afk-compact/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/RuslanTar/afk-compact/compare/v0.1.24...v0.1.25
