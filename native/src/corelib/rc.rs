@@ -115,7 +115,7 @@ pub struct RunCtx {
     pub prod: Prod,
     pub protected: Protected,
     pub extra: Arc<Extra>,
-    sid: Option<Vec<u8>>,
+    pub(crate) sid: Option<Vec<u8>>,
     writer: PStr,
     actor: PStr,
     watch: Option<Vec<u8>>,

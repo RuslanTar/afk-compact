@@ -17,8 +17,12 @@ pub mod sctx;
 pub mod spec;
 pub mod store;
 pub mod sutil;
+pub mod testskills;
 
-/// This module's `__test` builtins (testcmd.rs); none yet.
+/// This module's `__test` builtins (testcmd.rs): `skills` (testskills.rs).
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[]
+    &[crate::testkit::Builtin {
+        name: "skills",
+        run: testskills::call,
+    }]
 }
