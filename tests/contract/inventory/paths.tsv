@@ -130,9 +130,9 @@ plugin/helper/lib/cachestate.pm:112	_put	code	sprintf	-		my $tmp = sprintf('%s/.
 plugin/helper/lib/cachestate.pm:276	_shim_text	string	interp	-		return "#!/bin/sh\n# $b: a fixed path to the installed plugin's helper, for status lines (README: the cache state in your status line); kept by its SessionStart hook.\n[ -x $w ] || exit 0\nexec $w \"\$@\"\n";
 plugin/helper/lib/cachestate.pm:333	keep_shim	code	concat	-		my $m = eval { jsonc::decode(util::read_file(util::dirname(util::dirname($cur)) . '/.claude-plugin/plugin.json', $MAX_BYTES)) };
 plugin/helper/lib/cachestate.pm:355	stale	string	interp	-		my $p = "$d/$e";
-plugin/helper/lib/cachestate.pm:644	bar	string	interp	-		$text = ($u ? '↻' : 'kw') . $n . (defined $max ? "/$max" : '');
-plugin/helper/lib/cachestate.pm:667	_plain	string	interp	-		my $ping = $kw && $kw->{active} ? ' ↻' . $kw->{n} . (defined $kw->{max} ? "/$kw->{max}" : '') : '';
-plugin/helper/lib/cachestate.pm:672	_plain	string	interp	-		return "cache$t warm " . int(($r->{seconds_left} + 59) / 60) . "m left$ping$tail" if $r->{state} eq 'warm';
+plugin/helper/lib/cachestate.pm:645	bar	string	interp	-		$text = ($u ? '↻' : 'kw') . $n . (defined $max ? "/$max" : '');
+plugin/helper/lib/cachestate.pm:668	_plain	string	interp	-		my $ping = $kw && $kw->{active} ? ' ↻' . $kw->{n} . (defined $kw->{max} ? "/$kw->{max}" : '') : '';
+plugin/helper/lib/cachestate.pm:673	_plain	string	interp	-		return "cache$t warm " . int(($r->{seconds_left} + 59) / 60) . "m left$ping$tail" if $r->{state} eq 'warm';
 plugin/helper/lib/checkpoint.pm:115	run	string	interp	-		eval { util::write_excl("$sid_dir/checkpoint/$a{nonce}.json", $json . "\n", 0600) };
 plugin/helper/lib/copies.pm:30	slot_dir	string	interp	$bucket		return "$bucket/compact" if $scope eq 'main';
 plugin/helper/lib/copies.pm:31	slot_dir	string	interp	$bucket		return "$bucket/compact/subagents" if $scope eq 'sub';

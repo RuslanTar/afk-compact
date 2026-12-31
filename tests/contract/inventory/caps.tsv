@@ -239,12 +239,12 @@ plugin/helper/lib/cachestate.pm:328	S3	keep_shim	code	reader	-	-	read_file:4096	
 plugin/helper/lib/cachestate.pm:333	S1	keep_shim	code	named,reader	-	MAX_BYTES	read_file:$MAX_BYTES	-	-		my $m = eval { jsonc::decode(util::read_file(util::dirname(util::dirname($cur)) . '/.claude-plugin/plugin.json', $MAX_BYTES)) };
 plugin/helper/lib/cachestate.pm:380	S3	last_main	code	reader	-	-	read_tail:$n	-	-		my $tail = util::read_tail($tp, $n) // return undef;
 plugin/helper/lib/cachestate.pm:383	S1	last_main	code	measure	index	-	-	-	-		next unless index($l[$i], '"api-request"') >= 0;
-plugin/helper/lib/cachestate.pm:476	S1	report	code	named	-	_max	-	-	-		elsif (($ttl // '') eq '1h') { $exp = _max($exp, $wp->[0] + $TTL_S{'1h'}) }
-plugin/helper/lib/cachestate.pm:565	S1	_with_kw	code	named	-	max =>	-	-	-		active => jsonc::bool($active), n => _num($kw->{n}) // 0, max => $max, hours => $hours,
-plugin/helper/lib/cachestate.pm:576	S4	_span	code	compare	-	-	$s >= 86400	86400	-		return int($s / 86400) . 'd' if $s >= 86400;
-plugin/helper/lib/cachestate.pm:577	S4	_span	code	compare	-	-	$s >= 3600	3600	-		return int($s / 3600) . 'h' if $s >= 3600;
-plugin/helper/lib/cachestate.pm:593	S4	_dur	code	compare	-	-	$s >= 86400	86400	-		return int($s / 86400) . 'd' if $s >= 86400;
-plugin/helper/lib/cachestate.pm:594	S4	_dur	code	compare	-	-	$s >= 3600	3600	-		return sprintf('%dh%02dm', int($s / 3600), int(($s % 3600) / 60)) if $s >= 3600;
+plugin/helper/lib/cachestate.pm:478	S1	report	code	named	-	_max	-	-	-		elsif (($ttl // '') eq '1h') { $exp = _max($exp, $wp->[0] + $TTL_S{'1h'}) }
+plugin/helper/lib/cachestate.pm:566	S1	_with_kw	code	named	-	max =>	-	-	-		active => jsonc::bool($active), n => _num($kw->{n}) // 0, max => $max, hours => $hours,
+plugin/helper/lib/cachestate.pm:577	S4	_span	code	compare	-	-	$s >= 86400	86400	-		return int($s / 86400) . 'd' if $s >= 86400;
+plugin/helper/lib/cachestate.pm:578	S4	_span	code	compare	-	-	$s >= 3600	3600	-		return int($s / 3600) . 'h' if $s >= 3600;
+plugin/helper/lib/cachestate.pm:594	S4	_dur	code	compare	-	-	$s >= 86400	86400	-		return int($s / 86400) . 'd' if $s >= 86400;
+plugin/helper/lib/cachestate.pm:595	S4	_dur	code	compare	-	-	$s >= 3600	3600	-		return sprintf('%dh%02dm', int($s / 3600), int(($s % 3600) / 60)) if $s >= 3600;
 plugin/helper/lib/checkpoint.pm:15	S1	_shrink_json	code	measure	length	-	-	-	-		return $j if length $j <= $max;
 plugin/helper/lib/checkpoint.pm:17	S1	_shrink_json	code	measure	length	-	-	-	-		while (ref $obj->{$k} eq 'ARRAY' && @{ $obj->{$k} } && length($j) > $max) {
 plugin/helper/lib/checkpoint.pm:22	S1	_shrink_json	code	measure	length	-	-	-	-		if (length($j) > $max) { $obj->{measured_block} = undef; $j = jsonc::encode_bytes($obj) }
