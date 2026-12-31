@@ -4,7 +4,7 @@
 //! | way out                    | command mode                         | hook mode |
 //! |----------------------------|--------------------------------------|-----------|
 //! | `exit(code)`               | code                                 | 0 (any code: the launcher reruns a 126 or 127 in Perl) |
-//! | a panic (any thread)       | 70, one stderr line                  | 0         |
+//! | a panic (any thread)       | 70, one stderr line                  | 0, after `on_hook_panic`'s row |
 //! | TERM, INT, HUP (unix); a Windows console event as INT or TERM (`plat::console_event_signal`) | the signal again at its default, so the process dies by it as Perl does (a shell shows 143, 130, 129); while a `SignalCatch` lives, the code it maps the signal to (`child_wait`: 143 for all three, util::run's rule; `wait`'s 130 and 143), with no stdout flush | 0 |
 //! | the hook watchdog          | -                                    | 0         |
 //!
@@ -363,9 +363,49 @@ pub fn install(mode: Mode, sub: &'static str) {
                 None => err_line(&format!("{}: internal error: {}", sub_name(), msg)),
             }
         }
+        if hook_mode() {
+            tell_panic();
+        }
         exit(70);
     }));
     crate::plat::signal_thread(on_signal);
+}
+
+/// What `on_hook_panic` was given.
+type PanicRow = Box<dyn FnOnce() + Send>;
+static PANIC_ROW: Mutex<Option<PanicRow>> = Mutex::new(None);
+/// The most the row of a panic may hold the hook's end up.
+const PANIC_ROW_GRACE: Duration = Duration::from_millis(500);
+
+/// What a panic in hook mode runs before the exit: the event's one `watch_error` row.
+pub fn on_hook_panic(f: PanicRow) {
+    *PANIC_ROW.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+}
+
+/// Runs it once, on a thread of its own: a panic there is no panic inside this panic (which would
+/// abort) but one more way to the exit, and one that waits for what the panicking thread holds is left
+/// after `PANIC_ROW_GRACE`. Never once an exit has begun.
+fn tell_panic() {
+    if EXITING.load(Ordering::SeqCst) {
+        return;
+    }
+    let f = match PANIC_ROW.try_lock() {
+        Ok(mut f) => f.take(),
+        Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner().take(),
+        Err(std::sync::TryLockError::WouldBlock) => None,
+    };
+    let Some(f) = f else { return };
+    let (done, wait) = std::sync::mpsc::channel::<()>();
+    let row = move || {
+        f();
+        drop(done);
+    };
+    let started = std::thread::Builder::new()
+        .name("panic-row".into())
+        .spawn(row);
+    if started.is_ok() {
+        let _ = wait.recv_timeout(PANIC_ROW_GRACE);
+    }
 }
 
 fn panic_text(p: &(dyn std::any::Any + Send)) -> String {

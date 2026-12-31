@@ -53,6 +53,8 @@
 //!                  on Windows runs the console handler on a new thread, as the system does,
 //!                  and on unix sends the signal the event stands for (INT or TERM)
 //!   panic          panic (exit 70 in command mode, 0 in hook mode)
+//!   later=WHAT     hook mode, once the payload is read and before the event's work: panic (`panic`);
+//!                  `hang` and `again`: panic too, and the row it writes hangs or panics
 //!   abort          std::process::abort (SIGABRT, no clean-ups: a fatal error's stand-in)
 //!   exit=N         exit N through the exit routine
 //!   perl           hand the call over to Perl now (corelib::handover)
@@ -215,6 +217,21 @@ pub fn run_native_do(_argv: &[OsString]) {
     }
 }
 
+static LATER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// The action `later=WHAT` left for a hook (see the module text).
+pub fn run_later() {
+    let Some(what) = LATER.get() else { return };
+    match what.as_str() {
+        "hang" => crate::exit::on_hook_panic(Box::new(|| {
+            std::thread::sleep(std::time::Duration::from_secs(100));
+        })),
+        "again" => crate::exit::on_hook_panic(Box::new(|| panic!("planted panic in its row"))),
+        _ => {}
+    }
+    panic!("planted panic (STORE_TEST_NATIVE_DO later={what})");
+}
+
 fn run_action(name: &str, arg: &str) {
     let mut out = std::io::stdout();
     match name {
@@ -271,6 +288,9 @@ fn run_action(name: &str, arg: &str) {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
         "panic" => panic!("planted panic (STORE_TEST_NATIVE_DO)"),
+        "later" => {
+            let _ = LATER.set(arg.to_string());
+        }
         #[allow(clippy::disallowed_methods)] // the seam's planted fatal error
         "abort" => std::process::abort(),
         "exit" => crate::exit::exit(arg.parse().unwrap_or(70)),

@@ -460,6 +460,10 @@ impl RunCtx {
         if let Some(v) = exec_version() {
             return Some((v, "exec"));
         }
+        let noted = self.noted.transcript.as_ref();
+        if let Some(v) = noted.and_then(|t| super::transcript_version::version(&t.b)) {
+            return Some((v, "transcript"));
+        }
         let raw = fs::read_file(&util::join(&[self.watch()?, b"/version.json"]), None)?;
         let j = jsonc::decode(&raw).ok().filter(util::is_hash)?;
         let v = util::plain_at(&j, "lastVersion").filter(|v| version_ok(&v.b))?;

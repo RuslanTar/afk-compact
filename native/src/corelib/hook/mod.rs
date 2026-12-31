@@ -55,6 +55,9 @@ fn start_ms() -> i64 {
     start - seam_digits("STORE_TEST_HOOK_START_AGO_MS", 6).unwrap_or(0)
 }
 
+/// The root checks' share when a panic's row is written (exit.rs gives the row 500 ms).
+const PANIC_ROOTS_MS: i64 = 250;
+
 /// One hook call.
 pub struct Call {
     pub rc: RunCtx,
@@ -100,13 +103,18 @@ const fn event(name: &'static str, sub: &'static str, keyset: bool, run: Option<
     }
 }
 
-const EVENTS: [Event; 9] = [
+static EVENTS: [Event; 9] = [
     event("PreCompact", "hook.PreCompact", true, None),
     event("PostCompact", "hook.PostCompact", true, None),
     event("SessionStart", "hook.SessionStart", true, None),
     event("SessionEnd", "hook.SessionEnd", false, None),
     event("Stop", "hook.Stop", false, None),
-    event("SubagentStop", "hook.SubagentStop", false, None),
+    event(
+        "SubagentStop",
+        "hook.SubagentStop",
+        false,
+        Some(small::subagent_stop),
+    ),
     event(
         "StopFailure",
         "hook.StopFailure",
@@ -204,7 +212,27 @@ fn error_row(rc: &mut RunCtx, stage: &str, class: &str) {
     rc.emit("watch_error", row);
 }
 
-fn answer(ev: &Event, kind: Kind, mut rc: RunCtx, start: i64, t0: i64) {
+/// The row of a panic in this event, as Perl's for an event that dies. It uses nothing of the call that
+/// panicked: the settings and the root checks are read again.
+fn panic_row(ev: &'static Event, sid: &[u8], transcript: Option<Val>) -> Box<dyn FnOnce() + Send> {
+    let sid = sid.to_vec();
+    Box::new(move || {
+        let init = Init {
+            sub: ev.sub,
+            writer: Some("classic"),
+            sid: Some(sid),
+            ..Init::default()
+        };
+        let by = Some(clock_ms() + PANIC_ROOTS_MS);
+        let rc = Ctx::of_process().and_then(|ctx| RunCtx::init_by(ctx, init, by).ok());
+        if let Some(mut rc) = rc {
+            rc.note_transcript(transcript.as_ref());
+            error_row(&mut rc, &format!("hook.{}", ev.name), "internal");
+        }
+    })
+}
+
+fn answer(ev: &'static Event, kind: Kind, mut rc: RunCtx, start: i64, t0: i64) {
     let stage = format!("hook.{}", ev.name);
     let Some((payload, sid)) = payload(&read_stdin()) else {
         rc.set_sid(b"unknown");
@@ -213,6 +241,8 @@ fn answer(ev: &Event, kind: Kind, mut rc: RunCtx, start: i64, t0: i64) {
     };
     rc.set_sid(&sid);
     rc.note_transcript(payload.get("transcript_path"));
+    crate::exit::on_hook_panic(panic_row(ev, &sid, payload.get("transcript_path").cloned()));
+    crate::seams::run_later();
     let mut c = Call {
         rc,
         payload,
