@@ -140,7 +140,7 @@ pub fn write(
     let st = match jsonc::decode(&read_handle(&mut f)) {
         Ok(v @ Val::Map(_)) => v,
         // Perl reads a key of it and dies
-        Ok(Val::Arr(_)) => return Err("Not a HASH reference".to_string().into()),
+        Ok(v) if util::truthy(Some(&v)) => return Err("Not a HASH reference".to_string().into()),
         _ => Val::Map(Vec::new()),
     };
     let last = st.get("last").and_then(util::scalar);

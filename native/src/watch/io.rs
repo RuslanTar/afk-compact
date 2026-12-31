@@ -138,6 +138,14 @@ pub fn word_at(v: &Val, key: &str) -> Vec<u8> {
     }
 }
 
+/// `"$v"` of a value, empty for null; a list or an object is a text that equals no word.
+pub fn text_of(v: &Val) -> Vec<u8> {
+    match v {
+        Val::Arr(_) | Val::Obj(_) | Val::Map(_) => b"REF(0x0)".to_vec(),
+        v => util::scalar(v).map_or_else(Vec::new, |p| p.b),
+    }
+}
+
 /// A number as Perl reads it in numeric context.
 pub fn number(v: &Val) -> f64 {
     match v {

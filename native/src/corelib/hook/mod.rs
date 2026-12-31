@@ -23,11 +23,14 @@ pub mod stop;
 
 use super::ctx::Ctx;
 use super::rc::{Init, RunCtx};
-use super::{handover, keyset, util, watchcall};
+use super::{handover, keyset, orphans, reconcile, util, watchcall};
 use crate::args;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs::Died;
 use crate::timefmt::clock_ms;
+use crate::watch::ctx::Waits;
+use crate::watch::hook::Compaction;
+use crate::watch::{self, spec};
 use std::ffi::OsString;
 use std::io::Read;
 use std::sync::OnceLock;
@@ -55,6 +58,9 @@ fn start_ms() -> i64 {
     start - seam_digits("STORE_TEST_HOOK_START_AGO_MS", 6).unwrap_or(0)
 }
 
+/// The root checks' share when a panic's row is written (exit.rs gives the row 500 ms).
+const PANIC_ROOTS_MS: i64 = 250;
+
 /// One hook call.
 pub struct Call {
     pub rc: RunCtx,
@@ -65,18 +71,70 @@ pub struct Call {
     pub t0: i64,
 }
 
-/// What an event's handler leaves for the watcher's hook.
+/// What a session's reconcile left (reconcile.rs `Counts`): the stashes that wait for a later one, whether
+/// it could not take its lock, and how many proven saves wait for want of time.
 #[derive(Default)]
-pub enum Extra {
-    #[default]
-    None,
+pub struct Reconciled {
+    pub waits: Waits,
+    pub waited: usize,
 }
 
-/// What an event's handler answers: the text to print, and the watcher's part.
-#[derive(Default)]
+/// The session's reconcile; `last`: the session ended.
+fn reconcile_now(rc: &mut RunCtx, p: &Val, budget_ms: i64, last: bool) -> Reconciled {
+    let at = |k: &str| p.get(k).cloned().unwrap_or(Val::Null);
+    let ask = reconcile::Ask {
+        transcript: at("transcript_path"),
+        cwd: at("cwd"),
+        budget_ms,
+        last,
+        cutoff: reconcile::cutoff(rc),
+    };
+    let n = reconcile::run(rc, &ask);
+    Reconciled {
+        waits: Waits {
+            files: n.waits,
+            busy: n.busy,
+        },
+        waited: n.waited,
+    }
+}
+
+/// The cross-session finish, and the watcher's end pass for each session it finished.
+fn pass_now(rc: &mut RunCtx, budget_ms: i64) {
+    let ask = orphans::Pass {
+        budget_ms,
+        max_sids: orphans::MAX_SIDS,
+        full: false,
+    };
+    let _ = orphans::pass(rc, ask, &mut |rc, n, meta, left| {
+        let waits = Waits {
+            files: n.waits.clone(),
+            busy: n.busy,
+        };
+        let transcript = meta.get("transcript").cloned().unwrap_or(Val::Null);
+        watchcall::finished(rc, waits, transcript, left);
+    });
+}
+
+/// orphans.pm's $STOP_MIN_LEFT_MS.
+const PASS_MIN_LEFT_MS: i64 = 500;
+/// The most one reconcile of a hook takes ($RECONCILE_MS).
+const RECONCILE_MS: i64 = 2000;
+
+/// What an event's handler answers: the text to print, and what the watcher's hook is given beside the
+/// payload (watch/hook.rs), null when the event failed.
 pub struct Done {
     pub out: Option<PStr>,
-    pub extra: Extra,
+    pub given: Val,
+}
+
+impl Default for Done {
+    fn default() -> Self {
+        Done {
+            out: None,
+            given: Val::Null,
+        }
+    }
 }
 
 type Handler = fn(&mut Call) -> Result<Done, Died>;
@@ -89,6 +147,8 @@ struct Event {
     keyset: bool,
     /// None: not ported yet.
     run: Option<Handler>,
+    /// The watcher's part of it (watch/hook.rs), after core's.
+    watch: Option<Compaction>,
 }
 
 const fn event(name: &'static str, sub: &'static str, keyset: bool, run: Option<Handler>) -> Event {
@@ -97,16 +157,46 @@ const fn event(name: &'static str, sub: &'static str, keyset: bool, run: Option<
         sub,
         keyset,
         run,
+        watch: match name.as_bytes() {
+            b"PreCompact" => Some(Compaction::Pre),
+            b"PostCompact" => Some(Compaction::Post),
+            _ => None,
+        },
     }
 }
 
-const EVENTS: [Event; 9] = [
-    event("PreCompact", "hook.PreCompact", true, None),
-    event("PostCompact", "hook.PostCompact", true, None),
-    event("SessionStart", "hook.SessionStart", true, None),
-    event("SessionEnd", "hook.SessionEnd", false, None),
-    event("Stop", "hook.Stop", false, None),
-    event("SubagentStop", "hook.SubagentStop", false, None),
+static EVENTS: [Event; 9] = [
+    event(
+        "PreCompact",
+        "hook.PreCompact",
+        true,
+        Some(precompact::precompact),
+    ),
+    event(
+        "PostCompact",
+        "hook.PostCompact",
+        true,
+        Some(postcompact::postcompact),
+    ),
+    event(
+        "SessionStart",
+        "hook.SessionStart",
+        true,
+        Some(start::session_start),
+    ),
+    event(
+        "SessionEnd",
+        "hook.SessionEnd",
+        false,
+        Some(end::session_end),
+    ),
+    event("Stop", "hook.Stop", false, Some(stop::on_stop)),
+    event(
+        "SubagentStop",
+        "hook.SubagentStop",
+        false,
+        Some(small::subagent_stop),
+    ),
     event(
         "StopFailure",
         "hook.StopFailure",
@@ -180,6 +270,20 @@ fn open(ev: &Event, kind: Kind, t0: i64) -> Result<RunCtx, &'static str> {
     if pages && reads_pages {
         return Err("rulings_pages");
     }
+    // the watcher's rules at Stop are not native yet
+    if ev.name == "Stop" && !small::watcher_off(&rc) {
+        return Err("event");
+    }
+    // the watcher matches more of the spec's patterns than core does
+    let watched = ev.watch.is_some() && !small::watcher_off(&rc);
+    if watched
+        && rc
+            .spec
+            .as_ref()
+            .is_ok_and(|s| !spec::left_to_perl(s.doc()).is_empty())
+    {
+        return Err("");
+    }
     if ev.name == "PermissionDenied" && small::has_deny_patterns(&rc) {
         return Err("");
     }
@@ -204,7 +308,27 @@ fn error_row(rc: &mut RunCtx, stage: &str, class: &str) {
     rc.emit("watch_error", row);
 }
 
-fn answer(ev: &Event, kind: Kind, mut rc: RunCtx, start: i64, t0: i64) {
+/// The row of a panic in this event, as Perl's for an event that dies. It uses nothing of the call that
+/// panicked: the settings and the root checks are read again.
+fn panic_row(ev: &'static Event, sid: &[u8], transcript: Option<Val>) -> Box<dyn FnOnce() + Send> {
+    let sid = sid.to_vec();
+    Box::new(move || {
+        let init = Init {
+            sub: ev.sub,
+            writer: Some("classic"),
+            sid: Some(sid),
+            ..Init::default()
+        };
+        let by = Some(clock_ms() + PANIC_ROOTS_MS);
+        let rc = Ctx::of_process().and_then(|ctx| RunCtx::init_by(ctx, init, by).ok());
+        if let Some(mut rc) = rc {
+            rc.note_transcript(transcript.as_ref());
+            error_row(&mut rc, &format!("hook.{}", ev.name), "internal");
+        }
+    })
+}
+
+fn answer(ev: &'static Event, kind: Kind, mut rc: RunCtx, start: i64, t0: i64) {
     let stage = format!("hook.{}", ev.name);
     let Some((payload, sid)) = payload(&read_stdin()) else {
         rc.set_sid(b"unknown");
@@ -213,6 +337,8 @@ fn answer(ev: &Event, kind: Kind, mut rc: RunCtx, start: i64, t0: i64) {
     };
     rc.set_sid(&sid);
     rc.note_transcript(payload.get("transcript_path"));
+    crate::exit::on_hook_panic(panic_row(ev, &sid, payload.get("transcript_path").cloned()));
+    crate::seams::run_later();
     let mut c = Call {
         rc,
         payload,
@@ -235,6 +361,12 @@ fn answer(ev: &Event, kind: Kind, mut rc: RunCtx, start: i64, t0: i64) {
         error_row(&mut c.rc, &stage, watchcall::error_class(&e.0));
         Done::default()
     });
+    if let Some(w) = ev
+        .watch
+        .filter(|_| !util::is(&c.rc.settings.text("watcher"), "off"))
+    {
+        watch::hook::compaction(&mut c.rc, w, c.payload, done.given);
+    }
     if let Some(out) = done.out {
         crate::exit::out(&out.b);
     }

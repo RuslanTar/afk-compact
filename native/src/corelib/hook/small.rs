@@ -1,5 +1,5 @@
-//! hook/small: StopFailure and PermissionDenied (plugin/helper/cmd/hook.pl). Core alone writes
-//! their rows; `watcher: off` stops them. A denied call's reason and input are read in memory
+//! hook/small: SubagentStop, StopFailure and PermissionDenied (plugin/helper/cmd/hook.pl). Core alone
+//! writes the last two's rows; `watcher: off` stops them. A denied call's reason and input are read in memory
 //! and only their fixed classes are written.
 
 use super::{Call, Done, actor};
@@ -7,6 +7,7 @@ use crate::corelib::rc::{Emit, RunCtx};
 use crate::corelib::rollup_rows::stream_tail;
 use crate::corelib::transcript_rows::boundary;
 use crate::corelib::util;
+use crate::corelib::{jobrec, sidecar_write};
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs::{self, Died};
 use crate::rx::{Flags, Hay, Rx};
@@ -60,6 +61,14 @@ pub fn stop_failure(c: &mut Call) -> Result<Done, Died> {
             c.is_ascii_lowercase() || *c == b'_'
         });
         emit(c, "stop_failure", vec![("error_class", class)]);
+    }
+    Ok(Done::default())
+}
+
+/// The background tasks and the scheduled prompts in the session's slot files; no row, no watcher.
+pub fn subagent_stop(c: &mut Call) -> Result<Done, Died> {
+    if let Some(d) = c.rc.sid_dir() {
+        sidecar_write::write(&d, &c.payload, "SubagentStop", jobrec::records_of)?;
     }
     Ok(Done::default())
 }

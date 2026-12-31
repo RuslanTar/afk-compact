@@ -35,6 +35,10 @@ pub struct Step {
     pub args: Vec<String>,
     pub stdin: Vec<u8>,
     pub env: Vec<(&'static str, OsString)>,
+    /// Put at the end of these files (made when missing) before the call.
+    pub more: Vec<(String, Vec<u8>)>,
+    /// Perl makes this call on both sides: it lays the files for the next one.
+    pub perl: bool,
 }
 
 /// Files made first, then calls.
@@ -73,6 +77,67 @@ impl Case {
 
 pub struct World {
     pub dir: PathBuf,
+    /// The nonces a call draws are written `drawn-01`, `drawn-02`, ... in the order of the classic stream's
+    /// rows, and a record's hash of the text that was printed as `the text` when it is that.
+    pub drawn: bool,
+}
+
+fn sha8(b: &[u8]) -> String {
+    let mut c = Command::new("/usr/bin/shasum")
+        .args(["-a", "256"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    c.stdin.take().unwrap().write_all(b).unwrap();
+    let o = c.wait_with_output().unwrap();
+    String::from_utf8(o.stdout).unwrap()[..8].to_string()
+}
+
+/// `run` with its drawn nonces named; `given`: every byte the case gave.
+fn name_drawn(run: &mut Ran, given: &[u8]) {
+    const KEY: &[u8] = b"\"nonce\":\"";
+    let mut names: Vec<(Vec<u8>, String)> = Vec::new();
+    let mut texts: Vec<String> = Vec::new();
+    for (answer, left) in run {
+        for (_, _, data) in left
+            .iter()
+            .filter(|f| f.0.to_str().unwrap().ends_with(".classic.jsonl"))
+        {
+            let data = data.as_deref().unwrap_or(b"");
+            for i in 0..data.len() {
+                let Some(n) = data[i..].strip_prefix(KEY).and_then(|r| r.get(..8)) else {
+                    continue;
+                };
+                let hex = n.iter().all(|c| c.is_ascii_hexdigit());
+                if hex && !names.iter().any(|(k, _)| k == n) && !given.windows(8).any(|w| w == n) {
+                    names.push((n.to_vec(), format!("drawn-{:02}", names.len() + 1)));
+                }
+            }
+        }
+        if !answer.1.is_empty() {
+            texts.push(format!("\"instructions_sha8\":\"{}\"", sha8(&answer.1)));
+        }
+        for own in &texts {
+            for f in left.iter_mut().filter_map(|f| f.2.as_mut()) {
+                *f = replace(f, own.as_bytes(), b"\"instructions_sha8\":\"the text\"");
+            }
+        }
+        for (n, name) in &names {
+            answer.1 = replace(&answer.1, n, name.as_bytes());
+            for (p, _, data) in left.iter_mut() {
+                *p = p
+                    .to_str()
+                    .unwrap()
+                    .replace(std::str::from_utf8(n).unwrap(), name)
+                    .into();
+                if let Some(d) = data {
+                    *d = replace(d, n, name.as_bytes());
+                }
+            }
+        }
+        left.sort_by(|a, b| a.0.cmp(&b.0));
+    }
 }
 
 impl Drop for World {
@@ -107,6 +172,9 @@ fn left(base: &Path, d: &Path, out: &mut Left, ids: &mut Vec<(String, String)>) 
         let m = std::fs::symlink_metadata(&p).unwrap();
         let mode = m.permissions().mode() & 0o7777;
         let rel = p.strip_prefix(base).unwrap().to_path_buf();
+        // gsd-scan.json's
+        let ino = format!("\"ino\":\"<{}>\",", rel.display());
+        ids.push((format!("\"ino\":{},", m.ino()), ino));
         ids.push((
             format!("\"{}:{}\"", m.dev(), m.ino()),
             format!("\"<{}>\"", rel.display()),
@@ -135,11 +203,57 @@ fn replace(data: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     out
 }
 
+/// The keys of the rows that hold a time on the machine's own clock (`sweep`, `measure`, `stop_timing`).
+const TIMES: [&[u8]; 7] = [
+    b"\"ms\":",
+    b"\"start_ms\":",
+    b"\"reconcile_ms\":",
+    b"\"reconcile_budget_ms\":",
+    b"\"gsd_ms\":",
+    b"\"watch_ms\":",
+    b"\"watch_window_ms\":",
+];
+
+/// `data` with each of those times as 0.
+fn no_ms(data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(data.len());
+    let mut i = 0;
+    while i < data.len() {
+        if let Some(key) = TIMES.iter().find(|k| data[i..].starts_with(k)) {
+            let rest = &data[i + key.len()..];
+            let n = rest.iter().take_while(|c| c.is_ascii_digit()).count();
+            if n > 0 {
+                out.extend(*key);
+                out.push(b'0');
+                i += key.len() + n;
+                continue;
+            }
+        }
+        out.push(data[i]);
+        i += 1;
+    }
+    out
+}
+
+/// reconcile.json with its place in the classic stream counted in the text `no_ms` leaves.
+fn off_without_ms(state: &[u8], raw: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(state);
+    let cut = text.split_once("\"classic\":{").and_then(|(a, rest)| {
+        let (b, rest) = rest.split_once("\"off\":")?;
+        let n = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let off: usize = rest[..n].parse().ok()?;
+        let off = no_ms(raw.get(..off)?).len();
+        Some(format!("{a}\"classic\":{{{b}\"off\":{off}{}", &rest[n..]))
+    });
+    cut.map_or_else(|| state.to_vec(), String::into_bytes)
+}
+
 impl World {
     pub fn new(tag: &str) -> World {
         let dir = crate::common::fresh_dir(tag);
         let w = World {
             dir: std::fs::canonicalize(&dir).unwrap(),
+            drawn: false,
         };
         copy(&repo().join("plugin"), &w.stage());
         for mark in [".store-test-stage", ".test-consent-home"] {
@@ -157,6 +271,14 @@ impl World {
     }
 
     fn call(&self, who: Who, s: &Step) -> Answer {
+        for (p, data) in &s.more {
+            let p = self.dir.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            let mut o = std::fs::OpenOptions::new();
+            let mut f = o.create(true).append(true).open(p).unwrap();
+            f.write_all(data).unwrap();
+        }
+        let who = if s.perl { Who::Perl } else { who };
         let mut c = match who {
             Who::Native => Command::new(env!("CARGO_BIN_EXE_store")),
             Who::Perl => {
@@ -198,7 +320,24 @@ impl World {
         for d in ["home", "w", "x"] {
             left(&self.dir, &self.dir.join(d), &mut files, &mut ids);
         }
-        for (_, _, data) in &mut files {
+        // the classic streams as they are, by path
+        let is = |p: &Path, end: &str| p.to_str().is_some_and(|p| p.ends_with(end));
+        let raw: Vec<(PathBuf, Vec<u8>)> = files
+            .iter()
+            .filter(|(p, _, _)| is(p, ".classic.jsonl"))
+            .filter_map(|(p, _, d)| Some((p.clone(), d.clone()?)))
+            .collect();
+        for (p, _, data) in &mut files {
+            if let Some(d) = data.as_mut().filter(|_| is(p, ".jsonl")) {
+                *d = no_ms(d);
+            }
+            let stream = p.parent().map(|d| d.with_extension("classic.jsonl"));
+            let stream = raw.iter().find(|(r, _)| Some(r) == stream.as_ref());
+            if let (Some(d), Some((_, raw)), true) =
+                (data.as_mut(), stream, is(p, "/reconcile.json"))
+            {
+                *d = off_without_ms(d, raw);
+            }
             if let Some(d) = data
                 .as_mut()
                 .filter(|d| d.windows(6).any(|w| w == b"\"ino\":"))
@@ -222,7 +361,14 @@ impl World {
                 None => std::fs::create_dir_all(p).unwrap(),
                 Some(d) => {
                     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-                    std::fs::write(p, d).unwrap();
+                    std::fs::write(&p, d).unwrap();
+                    // an evidence row holds the file's time
+                    if p.starts_with(self.dir.join("x")) {
+                        let at =
+                            std::time::UNIX_EPOCH + std::time::Duration::from_secs(NOW_S as u64);
+                        let f = std::fs::File::options().write(true).open(&p).unwrap();
+                        f.set_modified(at).unwrap();
+                    }
                 }
             }
         }
@@ -232,7 +378,16 @@ impl World {
     pub fn run(&self, who: Who, c: &Case) -> Ran {
         self.start(c);
         let one = |s: &Step| (self.call(who, s), self.files());
-        c.steps.iter().map(one).collect()
+        let mut ran: Ran = c.steps.iter().map(one).collect();
+        if self.drawn {
+            let mut given: Vec<u8> = Vec::new();
+            for (p, data) in &c.files {
+                given.extend(p.bytes().chain(data.iter().flatten().copied()));
+            }
+            c.steps.iter().for_each(|s| given.extend(&s.stdin));
+            name_drawn(&mut ran, &given);
+        }
+        ran
     }
 
     /// Every case must be the same on both sides; what Perl does in each.

@@ -19,7 +19,7 @@ fn raw(words: &[&str], stdin: impl Into<Vec<u8>>) -> Step {
     Step {
         args,
         stdin: stdin.into(),
-        env: Vec::new(),
+        ..Step::default()
     }
 }
 
@@ -58,7 +58,14 @@ const EVENTS: [&str; 9] = [
 fn ported(event: &str) -> bool {
     matches!(
         event,
-        "StopFailure" | "PermissionDenied" | "UserPromptSubmit"
+        "PreCompact"
+            | "PostCompact"
+            | "SessionStart"
+            | "SessionEnd"
+            | "SubagentStop"
+            | "StopFailure"
+            | "PermissionDenied"
+            | "UserPromptSubmit"
     )
 }
 
@@ -95,7 +102,7 @@ fn payloads_that_are_none() {
     let rows = ran
         .iter()
         .filter(|r| text(&r[0].1, CLASSIC).contains("\"payload\""));
-    assert_eq!(rows.count(), 39);
+    assert_eq!(rows.count(), 104);
 }
 
 /// A call that is Perl's is the Perl call: the payload, which is read after that, reaches it.
@@ -103,7 +110,6 @@ fn payloads_that_are_none() {
 fn calls_handed_to_perl() {
     let w = World::new("hookhand");
     let on = |s: Step| env(s, "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES", "true");
-    let start = hook(&["SessionStart"], "\"source\":\"startup\",\"cwd\":\"/\"");
     let deny = denied("\"tool_name\":\"X\",\"reason\":\"a CAF b\"");
     let deny = env(
         deny,
@@ -112,12 +118,7 @@ fn calls_handed_to_perl() {
     );
     let page = hook(&["SessionStart", "--page", "1"], "\"source\":\"resume\"");
     let steps = [
-        ("start", start),
-        ("end", hook(&["SessionEnd"], "\"reason\":\"logout\"")),
-        (
-            "agent",
-            hook(&["SubagentStop"], "\"background_tasks\":[{\"id\":\"b1\"}]"),
-        ),
+        ("stop", hook(&["Stop"], "\"cwd\":\"/\"")),
         ("prompt", on(hook(&["UserPromptSubmit"], ""))),
         ("page", on(page)),
         ("patterns", deny),
@@ -128,8 +129,8 @@ fn calls_handed_to_perl() {
     };
     let all: Vec<Case> = steps.iter().map(|(_, s)| case(s)).collect();
     let ran = w.same(&all);
-    assert!(text(&ran[0][0].1, CLASSIC).contains("\"phase\":\"start\""));
-    assert!(text(&ran[5][0].1, CLASSIC).contains("\"guard_class\":\"routing\""));
+    assert!(text(&ran[0][0].1, CLASSIC).contains("\"ev\":\"stop_timing\""));
+    assert!(text(&ran[3][0].1, CLASSIC).contains("\"guard_class\":\"routing\""));
     // where Perl cannot be started (the harness refuses it): nothing at all, exit 0
     for (name, s) in &steps {
         let c = Case::new(name).step(s.clone());
@@ -461,4 +462,154 @@ fn page_commands_with_the_setting_off() {
         .iter()
         .filter(|r| !text(&r[0].1, ".lineage.json").is_empty());
     assert_eq!(wrote.count(), 2);
+}
+
+/// The Claude Code version of a row, from the payload's transcript (the third source).
+#[test]
+fn version_from_the_transcript() {
+    let w = World::new("hookver");
+    let t = w.at("x/t \u{e9}.jsonl");
+    let v = |v: &str| format!("{{\"type\":\"user\",\"version\":{v}}}\n");
+    let far = "{\"type\":\"x\"}\n".repeat(6000);
+    let ask = |path: &str| {
+        let f = format!("\"error\":\"x\",\"transcript_path\":{path}");
+        hook(&["StopFailure"], &f)
+    };
+    let here = ask(&format!("\"{t}\""));
+    let bodies = [
+        ("one", v("\"2.1.300\"")),
+        ("newest", v("\"2.1.300\"") + &v("\"2.1.301-beta.1\"")),
+        (
+            "odd ones last",
+            v("\"2.1.300\"") + &v("\"2.1\"") + &v("null") + &v("7") + "{\"version\"",
+        ),
+        ("a final newline", v("\"2.1.300\\n\"")),
+        ("too far back", v("\"2.1.300\"") + &far),
+        ("none", far.clone()),
+        ("empty", String::new()),
+    ];
+    let mirror = format!("{WATCH}/version.json");
+    let mut all = Vec::new();
+    for (name, body) in &bodies {
+        let c = Case::new(name).file("x/t \u{e9}.jsonl", body);
+        all.push(c.clone().step(here.clone()));
+        let c = c.file(&mirror, "{\"lastVersion\":\"2.0.9\"}");
+        let exec = env(here.clone(), "CLAUDE_CODE_EXECPATH", "/a/versions/2.2.0");
+        all.push(c.step(here.clone()).step(exec));
+    }
+    for path in ["\"\"", "null", "[\"a\"]", "\"/no/file\"", "\"/\""] {
+        all.push(Case::new(path).step(ask(path)));
+    }
+    let ran = w.same(&all);
+    let has = |i: usize, v: &str| {
+        text(&ran[i][0].1, CLASSIC).contains(&format!("\"cc_version\":\"{v}\""))
+    };
+    assert!(
+        has(0, "2.1.300") && has(1, "2.1.300") && has(2, "2.1.301-beta.1") && has(4, "2.1.300")
+    );
+    assert!(has(9, "2.0.9") && !has(8, "2.1.300"));
+}
+
+#[test]
+fn subagent_stop() {
+    let w = World::new("hooksub");
+    let ask = |f: &str| hook(&["SubagentStop"], f);
+    let tasks = [
+        "",
+        "\"background_tasks\":[]",
+        "\"background_tasks\":{\"id\":\"b1\"},\"session_crons\":\"x\"",
+        "\"background_tasks\":[{\"id\":\"b1\"}]",
+        "\"background_tasks\":[{\"id\":\"b2\",\"type\":\"shell\",\"status\":\"running\",\"command\":\"sleep 5 # caf\u{e9}\"},\
+          {\"id\":\"b1\",\"type\":\"a/b\",\"status\":\"\",\"command\":\"\"},{\"id\":\"b2\",\"type\":\"twice\"},\
+          {\"id\":\"a b\"},{\"id\":7,\"command\":12},{\"id\":null},7,{\"id\":\"n\\n\",\"type\":\"t\\n\"}]",
+        "\"session_crons\":[{\"id\":\"c2\"},{\"id\":\"c1\"},{\"id\":\"c2\"},{\"id\":true},{\"id\":[1]},3]",
+        "\"background_tasks\":[{\"id\":\"b1\",\"type\":1,\"status\":true},{\"id\":\"b9\"}],\"session_crons\":[{\"id\":9}]",
+    ];
+    let jobs = |c: Case| {
+        let job = |id: &str, more: &str| {
+            format!("{{\"v\":1,\"ev\":\"job\",\"task_id\":\"{id}\"{more}}}\n")
+        };
+        let rows = job("b1", ",\"output_path\":\"/old\"")
+            + &job(
+                "b1",
+                ",\"output_path\":\"/tmp/caf\u{e9}\",\"output_path_source\":\"tool\"",
+            )
+            + &job(
+                "b2",
+                ",\"output_path\":\"relative\",\"output_path_source\":null",
+            )
+            + "{\"ev\":\"job\"\n";
+        c.file(&at("/jobs.jsonl"), rows)
+    };
+    let mut all = Vec::new();
+    for f in tasks {
+        all.push(Case::new(f).step(ask(f)).step(ask(f)));
+        all.push(jobs(Case::new(&format!("jobs {f}"))).step(ask(f)));
+    }
+    let mut many = Case::new("22 sets");
+    for i in 0..22 {
+        many = many.step(ask(&format!("\"background_tasks\":[{{\"id\":\"b{i}\"}}]")));
+    }
+    all.push(many);
+    let lock = |name: &str, body: &str| {
+        Case::new(name)
+            .file(&at("/bg/slot.lock"), body)
+            .step(ask(tasks[3]))
+    };
+    all.extend([
+        lock("lock empty", ""),
+        lock("lock broken", "{"),
+        lock("lock a list", "[1]"),
+        lock("lock a text", "\"x\""),
+        lock("lock n text", "{\"n\":\"41\",\"last\":7}"),
+        lock(
+            "lock long",
+            &format!("{{\"n\":39,\"x\":\"{}\"}}\n", "y".repeat(500)),
+        ),
+        Case::new("bg a file")
+            .file(&at("/bg"), "x")
+            .step(ask(tasks[3])),
+        Case::new("watcher off").step(env(ask(tasks[3]), "CLAUDE_PLUGIN_OPTION_WATCHER", "off")),
+        Case::new("relative").step(env(
+            ask(tasks[3]),
+            "CLAUDE_PLUGIN_OPTION_LOG_DIR",
+            "relative/dir",
+        )),
+    ]);
+    let ran = w.same(&all);
+    let slot = |n: usize, k: &str| text(&ran[n][0].1, &format!("/bg/slot-{k}.json"));
+    assert!(slot(6, "0").contains("\"id\":\"b1\""));
+    assert!(slot(9, "0").contains("\"output_path_source\":\"tool\""));
+    let bad = ran
+        .iter()
+        .filter(|r| text(&r[0].1, CLASSIC).contains("hook.SubagentStop"));
+    assert!(bad.count() >= 1);
+}
+
+/// A panic inside an event: exit 0, nothing printed, and the row Perl writes for an event that dies; a row
+/// that hangs or panics itself only costs its time.
+#[test]
+fn a_panic_in_an_event() {
+    let w = World::new("hookpanic");
+    let ask = |what: &str| {
+        let s = hook(&["StopFailure"], "\"error\":\"rate_limit\"");
+        Case::new(what).step(env(s, "STORE_TEST_NATIVE_DO", &format!("later={what}")))
+    };
+    for (what, rows) in [("panic", 1), ("hang", 0), ("again", 0)] {
+        let since = std::time::Instant::now();
+        let (answer, left) = w.run(Who::Native, &ask(what)).remove(0);
+        assert_eq!(answer, (0, Vec::new(), Vec::new()), "{what}");
+        // the watchdog of this event is at 1.7 s, the planted hang at 100 s
+        assert!(since.elapsed().as_secs() < 60, "{what}");
+        let said = text(&left, CLASSIC);
+        assert_eq!(said.lines().count(), rows, "{what}: {said}");
+        if rows == 1 {
+            let row = "\"stage\":\"hook.StopFailure\",\"error_class\":\"internal\"";
+            assert!(
+                said.contains("\"ev\":\"watch_error\"") && said.contains(row),
+                "{said}"
+            );
+            assert!(said.contains(SID), "{said}");
+        }
+    }
 }

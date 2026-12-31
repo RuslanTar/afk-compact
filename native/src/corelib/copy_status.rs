@@ -6,7 +6,7 @@
 //! Perl. Perl's `/aa` patterns are `aa` ones, so a class with a character outside ASCII is written
 //! as branches.
 
-use super::idrange::{Pat, group, part, pat, word};
+use super::idrange::{Pat, aa, group, part, pat, re, word};
 use super::ledger::unquoted;
 use super::util;
 use crate::jsonc::PStr;
@@ -62,7 +62,7 @@ const APPROVAL: &str = concat!(
 
 pat! {
     // `·`, `•`, a dash, a colon or a bracket, then `todo` or `done` that ends its words
-    MARK = new("mi", r"(·|•|—|–|:|\(|\s--?)\s*(todo|done)(?=\s*$|\s*[;,.()]|\s+\d+\.\s)");
+    MARK = re("mi", r"(·|•|—|–|:|\(|\s--?)\s*(todo|done)(?=\s*$|\s*[;,.()]|\s+\d+\.\s)");
     WAITS = aa("", waits_src());
     GATED = aa("i", r"\b(?:gated|ask user)\b");
     HELD = aa("i", concat!(
@@ -93,22 +93,23 @@ pat! {
     USED = aa("i", r"^used");
     STEPS = aa("i", r"\b(?:steps?|items?) (\d{1,4}(?!\d)(?: ?(?:,|and|or|&|/|-|–|to) ?\d{1,4}(?!\d))*)");
     STEP_RANGE = aa("i", r"(\d+)(?: ?(?:-|–|to) ?(\d+))?");
-    ITEM_NUMBER = new("", r"^([0-9]{1,4})\.");
-    STEM_WORD = new("", r"[a-z0-9][a-z0-9_./-]*[a-z0-9]");
+    ITEM_NUMBER = re("", r"^([0-9]{1,4})\.");
+    STEM_WORD = re("", r"[a-z0-9][a-z0-9_./-]*[a-z0-9]");
     ASKS_USER = aa("i", r"^(?:gated:? )?ask (?:the )?user:? ");
     WHEN = aa("i", r"\b(?:after|once|when|before|until)\b.*\z");
     WAIT_WORDS = aa("i", r"\b(?:wait|block|ask|need|approv|user|owner|answer|decision|choice|pending|gate)");
-    ITEM = new("", r"\A([0-9]{1,4})\.\s");
-    NEXT_ITEM = new("", r"\s(\d+)\.\s");
+    ITEM = re("", r"\A([0-9]{1,4})\.\s");
+    NEXT_ITEM = re("", r"\s(\d+)\.\s");
     WAITS_END = aa("", format!(r"{}{JS_SPACE}*[;,.)]?{JS_SPACE}*\z", waits_src()));
-    STATUS = new("m", r"^\s*Status:\s*([a-z][a-z-]*)");
-    STEP_1 = new("m", r"^\s*Step 1:[ \t]*(.*)$");
-    STEP_NONE = new("i", r"\A`?none\b");
-    STEP_PROPOSED = new("", r"\|\s*proposed\s*\z");
-    GATE = new("m", r"^\s*Gate:[ \t]*([^·\n]*)");
-    BLOCKED_NOTE = new("m", r"^\s*Status:\s*hard-blocked\b([^·\n]*)");
-    FOR_QUOTE = new("", "\\s+—\\s+for\\s+\".*\\z");
-    SEE_HANDOFF = new("i", r"\bsee handoff\b");
+    STATUS = re("m", r"^\s*Status:\s*([a-z][a-z-]*)");
+    STEP_1 = re("m", r"^\s*Step 1:[ \t]*(.*)$");
+    STEP_NONE = re("i", r"\A`?none\b");
+    STEP_PROPOSED = re("", r"\|\s*proposed\s*\z");
+    GATE = re("m", r"^\s*Gate:[ \t]*([^·\n]*)");
+    BLOCKED_NOTE = re("m", r"^\s*Status:\s*hard-blocked\b([^·\n]*)");
+    FOR_QUOTE = re("", "\\s+—\\s+for\\s+\".*\\z");
+    UNSTABLE = re("m", r"(?:^|· )Acuity: unstable\b|checkpoint: MID-STEP\b");
+    SEE_HANDOFF = re("i", r"\bsee handoff\b");
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -451,26 +452,31 @@ fn items(next: &[PStr]) -> Vec<PStr> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Step1 {
+pub(super) enum Step1 {
     None,
     Proposed,
     Set,
     Missing,
 }
 
-/// The lane facts of a summary that copy_status goes by (`_read_lane`; its `starts` and `asks`,
-/// what an automatic continue goes by, come with `lane_left`, the hook's).
-struct Lane {
-    status: Option<String>,
-    todo: usize,
-    unmarked: usize,
+/// The lane facts of a summary that copy_status and copies_lane.rs go by (`_read_lane`).
+pub(super) struct Lane {
+    pub(super) status: Option<String>,
+    pub(super) todo: usize,
+    pub(super) done: usize,
+    pub(super) unmarked: usize,
     /// Steps to do that can run.
     free: usize,
-    elsewhere: bool,
-    listed: bool,
-    step1: Step1,
+    pub(super) elsewhere: bool,
+    pub(super) listed: bool,
+    pub(super) step1: Step1,
     /// `Gate: none`, and nothing else holds Step 1.
     gate_none: bool,
+    /// What an automatic continue goes by: a step to do that no form holds, and one that a form holds on
+    /// the user.
+    pub(super) starts: bool,
+    pub(super) asks: bool,
+    pub(super) unstable: bool,
 }
 
 fn read_lane(t: &PStr) -> Lane {
@@ -569,6 +575,11 @@ fn read_lane(t: &PStr) -> Lane {
         _ if Some(i) == at1 && mark1 == Some(Waits::Held(Hold::User)) => Some(Hold::User),
         _ => hold_of(&list[i], &rows),
     };
+    let step1_free = step1 == Step1::Set
+        && !g.b.is_empty()
+        && !gated1
+        && own1.is_none()
+        && at1.is_none_or(|a| forms[a].is_none());
     let to_do: Vec<usize> = (0..list.len()).filter(|&i| todo(i)).collect();
     Lane {
         status,
@@ -579,17 +590,26 @@ fn read_lane(t: &PStr) -> Lane {
         listed,
         step1,
         gate_none: !g.b.is_empty() && held1.is_none(),
+        done: marks.iter().filter(|m| **m == Some(Mark::Done)).count(),
+        starts: step1_free || to_do.iter().any(|&i| forms[i].is_none()),
+        asks: forms.contains(&Some(Hold::User)),
+        unstable: UNSTABLE.is(&at),
     }
+}
+
+/// The lane facts of a summary's text, read as characters.
+pub(super) fn lane_of(body: &PStr) -> Lane {
+    let t = util::text(&body.b);
+    read_lane(&if t.utf8 || t.b.is_ascii() {
+        chars(&t.b)
+    } else {
+        t.upgraded()
+    })
 }
 
 /// copies::copy_status: `completed`, `blocked` or `in-progress`.
 pub fn copy_status(body: &PStr) -> &'static str {
-    let t = util::text(&body.b);
-    let f = read_lane(&if t.utf8 || t.b.is_ascii() {
-        chars(&t.b)
-    } else {
-        t.upgraded()
-    });
+    let f = lane_of(body);
     let done = matches!(f.step1, Step1::None | Step1::Proposed);
     match f.status.as_deref() {
         Some("finished" | "done")

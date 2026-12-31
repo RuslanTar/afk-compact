@@ -374,6 +374,7 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 ## src/corelib/ledger.rs
 
 ## src/corelib/idrange.rs
+macro	src/corelib/idrange.rs	pat	names the patterns written in the code, each a static compiled on first use
 
 ## src/corelib/postcompact.rs
 
@@ -677,6 +678,8 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 
 ## src/watch/files.rs
 
+## src/watch/testcall.rs
+
 ## src/corelib/push_words.rs
 
 ## src/corelib/assemble.rs
@@ -874,6 +877,8 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 ## tests/hook_compact.rs
 
 ## tests/hook_events.rs
+
+## tests/hook_start.rs
 
 ## tests/cmd_status.rs
 

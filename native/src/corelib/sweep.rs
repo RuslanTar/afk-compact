@@ -25,7 +25,7 @@ fn under(p: &PStr, root: &[u8]) -> bool {
 }
 
 /// sweep::_temp_root: under /tmp, /var/folders (also as /private has them) or $TMPDIR, as set or real.
-fn temp_root(p: &PStr) -> bool {
+pub(super) fn temp_root(p: &PStr) -> bool {
     if !util::is_abs(&p.b) {
         return false;
     }

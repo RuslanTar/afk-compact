@@ -54,6 +54,13 @@ my %F = (
         return { own => scan_of(detect::scan($t), $scope), native => scan_of(detect::scan_native($t), $scope),
                  left => f((detect::normalize($t))[3]), status => a(copies::copy_status($t)) };
     },
+    attribute => sub {
+        my ($root, $log, $sid, $path, $agent, $proof) = @_;
+        require $_ for qw(git.pm roots.pm settings.pm paths.pm log.pm identity.pm lock.pm userre.pm secrets.pm rc.pm nonce.pm frontmatter.pm);
+        rc::init(sid => $sid, flags => settings::flags_from({ root => $root, 'log-dir' => $log }));
+        my $r = copies::attribute(path => $path, agent => ($agent eq '' ? undef : $agent), proof => $proof);
+        return $r->{ok} ? { path => a($r->{path}), rel => a($r->{rel}), seq => n($r->{seq}) } : { why => a($r->{why}) };
+    },
     ids => sub { return l([idrange::ids($_[0], kinds => 'UDX', max => 64)]) },
     line => sub {
         my $li = ledger::line_ids($_[0], \%o);
@@ -96,10 +103,11 @@ fn b64(data: &[u8]) -> String {
 /// One call: the function and its texts.
 type Call = (&'static str, Vec<Vec<u8>>);
 
-fn answers(mut c: Command, lines: &str) -> Vec<String> {
+fn answers(mut c: Command, lines: &str, env: &[(&str, &str)]) -> Vec<String> {
     c.env_clear()
         .env("PATH", "/usr/bin:/bin")
         .env("STORE_TEST_MODE", "1")
+        .envs(env.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -122,6 +130,11 @@ fn answers(mut c: Command, lines: &str) -> Vec<String> {
 
 /// Every call's answer is the same from both.
 fn same(calls: &[Call]) {
+    same_over(calls, &[], &|| {});
+}
+
+/// `same` with these variables, `make` run before each side. The native answers.
+fn same_over(calls: &[Call], env: &[(&str, &str)], make: &dyn Fn()) -> Vec<String> {
     let root = std::fs::canonicalize(repo().join("plugin")).unwrap();
     let root = b64(root.to_str().unwrap().as_bytes());
     let byte = |a: &Vec<u8>| format!("{{\"$b64\":\"{}\"}}", b64(a));
@@ -134,6 +147,7 @@ fn same(calls: &[Call]) {
         );
     }
     let t0 = std::time::Instant::now();
+    make();
     let mut perl = Command::new("perl");
     perl.arg("-I").arg(repo().join("plugin/helper/lib"));
     let p = answers(
@@ -142,11 +156,13 @@ fn same(calls: &[Call]) {
             perl
         },
         &lines,
+        env,
     );
     eprintln!("{} calls: perl {:?}", calls.len(), t0.elapsed());
+    make();
     let mut native = Command::new(env!("CARGO_BIN_EXE_store"));
     native.args(["__test", "copy_text", "--root"]).arg(repo());
-    let n = answers(native, &lines);
+    let n = answers(native, &lines, env);
     eprintln!("and native {:?}", t0.elapsed());
     assert_eq!((n.len(), p.len()), (calls.len(), calls.len()));
     let mut bad = Vec::new();
@@ -172,6 +188,7 @@ fn same(calls: &[Call]) {
         bad.len(),
         calls.len()
     );
+    n
 }
 
 fn files(d: &Path, out: &mut Vec<PathBuf>) {
@@ -1395,4 +1412,101 @@ fn the_case_files_summaries_are_saved_as_perl_saves_them() {
                 .is_some_and(|d| !String::from_utf8_lossy(d).contains("summary_text: not saved"))
     });
     assert!(own.count() > 5);
+}
+
+#[test]
+fn a_copy_gets_its_agents_name_as_in_perl() {
+    let w = World::new("attribute");
+    let at = |p: &str| w.dir.join("w").join(p).to_str().unwrap().to_string();
+    let sha8 = &SID[..8];
+    let dir = "r/p/general/compact/subagents";
+    let front = |more: &str| {
+        format!(
+            "---\nkind: subagent-summary\nsession_id: {SID}\n{more}---\nbody \u{e9}\n---\nmore\n"
+        )
+    };
+    let name = |id: &str| format!("{dir}/2026-10-21_10-00-00_{sha8}_c1-{id}.md");
+    let files = vec![
+        file(
+            &name("aaaaaa"),
+            front("actor: sub-unknown\ncompaction_seq: 1\nwriter: mod\n"),
+        ),
+        file(
+            &name("bbbbbb"),
+            front("actor: sub-unknown\nbucket: \"caf\u{e9}\"\n"),
+        ),
+        file(&name("cccccc"), front("actor: main\n")),
+        file(&name("dddddd"), "no block\n"),
+        file(&name("eeeeee"), "---\nactor: sub-unknown\n---\n"),
+        file(&format!("{dir}/x.md"), front("actor: sub-unknown\n")),
+        file(
+            &format!("{dir}/2026-10-20_10-00-00_{sha8}-aa1b2c3d4_c1-ffffff.md"),
+            front(""),
+        ),
+        file(
+            &format!("r/p/general/compact/2026-10-21_10-00-00_{sha8}_c1-aaaaaa.md"),
+            front("actor: sub-unknown\n"),
+        ),
+        file(
+            &format!("{dir}/2026-10-21_10-00-00_{sha8}-aab_c1-abcdef.md"),
+            "taken",
+        ),
+        file(&name("abcdef"), front("actor: sub-unknown\n")),
+    ];
+    let make = || {
+        let _ = std::fs::remove_dir_all(w.dir.join("w"));
+        for (p, d) in &files {
+            put(&w.dir.join("w").join(p), d);
+        }
+        std::fs::create_dir_all(w.dir.join("w/home")).unwrap();
+    };
+    let call = |p: &str, agent: &str| -> Call {
+        let a = [&at("r"), &at("l"), SID, &at(p), agent, "a"];
+        (
+            "attribute",
+            a.iter().map(|a| a.as_bytes().to_vec()).collect(),
+        )
+    };
+    let calls: Vec<Call> = vec![
+        call(&name("aaaaaa"), "a1b2c3d4e5"),
+        call(&name("aaaaaa"), "a1b2c3d4e5"),
+        call(&name("bbbbbb"), "a1b2c3d4e5"),
+        call(&name("bbbbbb"), ""),
+        call(&name("bbbbbb"), "-x"),
+        call(&name("cccccc"), "ab"),
+        call(&name("dddddd"), "ab"),
+        call(&name("eeeeee"), "ab"),
+        call(&format!("{dir}/x.md"), "ab"),
+        call(
+            &format!("r/p/general/compact/2026-10-21_10-00-00_{sha8}_c1-aaaaaa.md"),
+            "ab",
+        ),
+        call(&name("abcdef"), "ab"),
+    ];
+    let pid = format!("{}:{STARTED}", std::process::id());
+    let home = at("home");
+    for corrupt in ["0", "1"] {
+        let env = [
+            ("HOME", home.as_str()),
+            ("TZ", "Europe/Berlin"),
+            ("STORE_TEST_NOW", NOW),
+            ("STORE_TEST_CLAUDE_PID", &pid),
+            ("STORE_TEST_FILL_CORRUPT", corrupt),
+        ];
+        // the files a side left are looked at as the other one starts, and at the end
+        let seen = std::cell::RefCell::new(Vec::new());
+        let look = || {
+            let mut l = Vec::new();
+            left(&w.dir.join("w"), &w.dir.join("w"), &mut l);
+            seen.borrow_mut().push(l);
+        };
+        let n = same_over(&calls, &env, &|| {
+            look();
+            make();
+        });
+        look();
+        let seen = seen.borrow();
+        assert_eq!(seen[1], seen[2], "files (perl, native)");
+        assert_eq!(n[0].contains("\"seq\""), corrupt == "0", "{}", n[0]);
+    }
 }
