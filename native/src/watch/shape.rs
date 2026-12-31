@@ -228,7 +228,11 @@ pub fn measured_stamps(block: Option<&Val>, t: &Times) -> Vec<Vec<u8>> {
 pub fn printed_time(t: &[u8], printed: &[Vec<u8>], day: Option<&[u8]>) -> bool {
     let groups = |re: &Re, s: &[u8], n: usize| -> Option<Vec<Option<Vec<u8>>>> {
         let g = re.find(s)?;
-        Some((1..=n).map(|i| g[i].map(|(a, z)| s[a..z].to_vec())).collect())
+        Some(
+            (1..=n)
+                .map(|i| g[i].map(|(a, z)| s[a..z].to_vec()))
+                .collect(),
+        )
     };
     let (mut y, mut md, hm, z) = if let Some(g) = groups(&LONG, t, 4) {
         let [y, md, hm, z] = g.try_into().expect("four groups");
@@ -434,7 +438,10 @@ pub fn elements(parts: &[Part], spec: &Spec) -> Option<Val> {
     let mut e: Vec<(&str, Val)> = Vec::new();
     let resume = nonblank("resume_here");
     e.push(("resume_here_lines", count(resume.len())));
-    e.push(("resume_here_le5", Val::Bool((1..=5).contains(&resume.len()))));
+    e.push((
+        "resume_here_le5",
+        Val::Bool((1..=5).contains(&resume.len())),
+    ));
 
     let words = spec.list("status_words");
     if !words.is_empty() {
@@ -562,9 +569,13 @@ mod tests {
     #[test]
     fn bands() {
         let of = |main| [0, 2000, 4001, 6000, 10_000, 12_001].map(|n| size_band(n, main));
-        let main = ["under-6K", "under-6K", "under-6K", "6-10K", "10-12K", "over-12K"];
+        let main = [
+            "under-6K", "under-6K", "under-6K", "6-10K", "10-12K", "over-12K",
+        ];
         assert_eq!(of(true), main);
-        let sub = ["under-2K", "2-4K", "over-4K", "over-4K", "over-4K", "over-4K"];
+        let sub = [
+            "under-2K", "2-4K", "over-4K", "over-4K", "over-4K", "over-4K",
+        ];
         assert_eq!(of(false), sub);
     }
 
@@ -572,7 +583,12 @@ mod tests {
     fn a_printed_time_may_leave_parts_out() {
         let p = [b"2026-10-21 14:05 +0300".to_vec()];
         let on = |t: &str, day: &str| printed_time(t.as_bytes(), &p, Some(day.as_bytes()));
-        for t in ["2026-10-21T14:05:09+03:00]", "10-21 14:05", "14:05 +0300", "14:05"] {
+        for t in [
+            "2026-10-21T14:05:09+03:00]",
+            "10-21 14:05",
+            "14:05 +0300",
+            "14:05",
+        ] {
             assert!(on(t, "2026-10-21"), "{t}");
         }
         for t in ["2025-10-21 14:05", "14:05Z", "14:051", "x"] {

@@ -32,19 +32,19 @@ fn read(cmd: &[u8], cwd: Option<&[u8]>) -> Option<Vec<Vec<u8>>> {
             let x = x.0.b.to_ascii_lowercase();
             said += x.windows(4).filter(|p| p == b"push").count();
         }
-        const RUNNER: &str = r"\A(?:rtk|proxy|command|builtin|time|nice|timeout|[({]|-[nk]|[0-9]+[smh]?)\z";
+        const RUNNER: &str =
+            r"\A(?:rtk|proxy|command|builtin|time|nice|timeout|[({]|-[nk]|[0-9]+[smh]?)\z";
         let skip = w.iter().take_while(|x| x.m(RUNNER, "")).count();
         let c = &w[skip..];
         let Some(first) = c.first() else { continue };
         let setup = |x: &S| x.m(r"\A(?:export |\W*)?GIT_\w+=|\.git\/|\.gitconfig", "");
-        if c.iter().any(setup) || first.m(r"\A[({]?(?:pushd|popd|chdir|eval|source|\.|\$.*)\z", "") {
+        if c.iter().any(setup) || first.m(r"\A[({]?(?:pushd|popd|chdir|eval|source|\.|\$.*)\z", "")
+        {
             return None;
         }
         if first.m(r"\A[({]?cd\z", "") {
             let stays = c.len() == 2
-                && cwd.is_some_and(|d| {
-                    !d.is_empty() && no_end_slash(&c[1].0.b) == no_end_slash(d)
-                });
+                && cwd.is_some_and(|d| !d.is_empty() && no_end_slash(&c[1].0.b) == no_end_slash(d));
             if !stays {
                 return None;
             }

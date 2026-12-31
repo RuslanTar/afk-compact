@@ -6,7 +6,7 @@
 //! lines are read with that one's `line_ids` (`uncarried`).
 
 use super::io::space;
-use super::shape::{self, DASHES, Times, any_stamp, chars, count, lines, trim};
+use super::shape::{DASHES, Times, any_stamp, chars, count, lines, trim};
 use super::spec::{Re, Spec, re};
 use crate::corelib::idrange;
 use crate::corelib::ledger::{self, Opts};
@@ -355,6 +355,7 @@ fn number(digits: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::shape;
     use super::*;
     use crate::testkit::repo_dir;
 
@@ -379,7 +380,8 @@ mod tests {
     fn what_a_summary_lost() {
         let s = spec();
         let t = shape::Times::of(&s);
-        let old = "- U-1: a\n- U-2: b\n- U-3: c\n- D-1: x because y\n- D-2: z\n- X-9: q\nplain\nother\n";
+        let old =
+            "- U-1: a\n- U-2: b\n- U-3: c\n- D-1: x because y\n- D-2: z\n- X-9: q\nplain\nother\n";
         let new = "- U-1: a2\n- U-7: B\n- D-1 to D-2: unchanged; see handoff\n- U-8, U-3: k\n plain\nnew\n";
         let d = ledger_diff(new.as_bytes(), Some(old.as_bytes()), "copy", &s, &t);
         assert_eq!(d.lost, Some([0, 2, 1]));

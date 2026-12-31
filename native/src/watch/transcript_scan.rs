@@ -260,7 +260,9 @@ impl FileRes {
 fn subagent_files(main: &[u8]) -> Vec<Vec<u8>> {
     let dir = util::join(&[main.strip_suffix(b".jsonl").unwrap_or(main), b"/subagents"]);
     let own = |f: &Vec<u8>| {
-        let id = f.strip_prefix(b"agent-").and_then(|f| f.strip_suffix(b".jsonl"));
+        let id = f
+            .strip_prefix(b"agent-")
+            .and_then(|f| f.strip_suffix(b".jsonl"));
         let part = |c: &u8| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-');
         id.is_some_and(|id| !id.is_empty() && id.iter().all(part))
     };
@@ -379,11 +381,17 @@ impl Scan<'_> {
             off = 0;
             set(&mut carry, "line", int(0));
         }
-        let stem = res.file.strip_suffix(b".jsonl").unwrap_or(&res.file).to_vec();
+        let stem = res
+            .file
+            .strip_suffix(b".jsonl")
+            .unwrap_or(&res.file)
+            .to_vec();
         let mut chunk = Vec::new();
         if f.seek(SeekFrom::Start(off)).is_ok() {
             // what came before an error counts
-            let _ = (&mut f).take((size - off).min(budget)).read_to_end(&mut chunk);
+            let _ = (&mut f)
+                .take((size - off).min(budget))
+                .read_to_end(&mut chunk);
         }
         let mut consumed = 0;
         let mut last_uuid = copy_of(state, "last_uuid");
@@ -633,7 +641,11 @@ impl Step<'_> {
         let seq = whole(c, "b_seq") + 1;
         set(c, "b_seq", int(seq));
         let nudged = on(c, "nudge_since_b");
-        let rapid = if counted { copy_of(c, "rapid_run") } else { Val::Null };
+        let rapid = if counted {
+            copy_of(c, "rapid_run")
+        } else {
+            Val::Null
+        };
         let or_null = |v: Option<Val>| v.unwrap_or(Val::Null);
         let b = jsonc::map(vec![
             ("line", int(self.line)),
@@ -667,7 +679,11 @@ impl Step<'_> {
         self.event("boundary", f, vec![("b", len(place))]);
         let c = &mut *self.c;
         let uuid = || f.uuid.0.clone();
-        let cur = vec![("uuid", uuid()), ("rows_left", int(50)), ("pending", int(1))];
+        let cur = vec![
+            ("uuid", uuid()),
+            ("rows_left", int(50)),
+            ("pending", int(1)),
+        ];
         set(c, "cur_b", jsonc::map(cur));
         set(c, "nudge_since_b", int(0));
         if counted {
@@ -741,7 +757,10 @@ impl Step<'_> {
                 set(self.c, "ht_used", Val::Map(Vec::new()));
             }
             let used = self.c.get("ht_used").unwrap_or(&Val::Null);
-            ht = self.handoffs.submit_for(f.ts, |h| on(used, h)).map(|r| r.ht.clone());
+            ht = self
+                .handoffs
+                .submit_for(f.ts, |h| on(used, h))
+                .map(|r| r.ht.clone());
             if let Some(ht) = &ht {
                 put(self.c, "ht_used", ht.as_bytes(), int(1));
             } else if f.ht_submit {
@@ -758,7 +777,11 @@ impl Step<'_> {
         let uuid = ("uuid", f.uuid.0.clone());
         if k == Kind::Prompt {
             if f.resume_invocation {
-                set(self.c, "win", window("resume", f, self.line, Some(f.resume_args)));
+                set(
+                    self.c,
+                    "win",
+                    window("resume", f, self.line, Some(f.resume_args)),
+                );
                 self.event("resume_invocation", f, vec![uuid]);
             } else {
                 self.consent(f.person);

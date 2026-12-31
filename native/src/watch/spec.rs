@@ -87,7 +87,11 @@ impl Re {
     pub fn cut_all(&self, s: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(s.len());
         let mut at = 0;
-        for (from, to) in self.all(&Hay::new(&PStr::bytes(s))).iter().filter_map(|g| g[0]) {
+        for (from, to) in self
+            .all(&Hay::new(&PStr::bytes(s)))
+            .iter()
+            .filter_map(|g| g[0])
+        {
             out.extend(&s[at..from]);
             at = to;
         }
@@ -179,11 +183,17 @@ pub fn left_to_perl(spec: &Val) -> Vec<&'static str> {
     if perl(spec.get("protected_branch_re"), false) {
         out.push("protected_branch_re");
     }
-    if perl(first(spec.get("carry").and_then(|c| c.get("tag_re"))), false) {
+    if perl(
+        first(spec.get("carry").and_then(|c| c.get("tag_re"))),
+        false,
+    ) {
         out.push("carry.tag_re");
     }
     for k in CLASSES {
-        if pairs(spec.get(k)).iter().any(|(_, re)| perl(Some(re), true)) {
+        if pairs(spec.get(k))
+            .iter()
+            .any(|(_, re)| perl(Some(re), true))
+        {
             out.push(k);
         }
     }
@@ -225,6 +235,8 @@ pub type Class = (Vec<u8>, Re);
 /// The decoded block, in the watcher's form.
 pub struct Spec {
     doc: Val,
+    /// Take every pattern the translation takes, not the listed ones alone ([`Spec::translated`]).
+    whole: bool,
 }
 
 impl Spec {
@@ -236,12 +248,37 @@ impl Spec {
 
     /// Of a decoded value; one that is no object is an empty spec.
     pub fn of(doc: Val) -> Spec {
-        match io::plain(doc) {
-            doc @ Val::Map(_) => Spec { doc },
-            _ => Spec {
-                doc: Val::Map(Vec::new()),
-            },
+        let doc = match io::plain(doc) {
+            doc @ Val::Map(_) => doc,
+            _ => Val::Map(Vec::new()),
+        };
+        Spec { doc, whole: false }
+    }
+
+    /// For the test calls alone (testcall.rs): the watcher's cases have a small spec of their own, whose
+    /// patterns are not the shipped ones.
+    pub fn translated(doc: Val) -> Spec {
+        Spec {
+            whole: true,
+            ..Spec::of(doc)
         }
+    }
+
+    fn take(&self, v: Option<&Val>, m: bool) -> Option<Re> {
+        if self.whole {
+            let src = v.and_then(util::plain).filter(|p| !p.b.is_empty())?;
+            return Re::new(&src.b, if m { "m" } else { "" }).ok();
+        }
+        match take(v, m) {
+            Taken::Re(re) => Some(re),
+            _ => None,
+        }
+    }
+
+    /// watch::spec::compile of a key's value without modifiers; one that only Perl takes has sent the
+    /// call there before ([`left_to_perl`]).
+    pub fn pattern(&self, key: &str) -> Option<Re> {
+        self.take(self.get(key), false)
     }
 
     pub fn get(&self, key: &str) -> Option<&Val> {
@@ -259,22 +296,22 @@ impl Spec {
     pub fn classes(&self, key: &str) -> Vec<Class> {
         pairs(self.get(key))
             .iter()
-            .filter_map(|(id, re)| match take(Some(re), true) {
-                Taken::Re(re) => Some((util::plain(id)?.b, re)),
-                _ => None,
+            .filter_map(|(id, re)| {
+                let re = self.take(Some(re), true)?;
+                Some((util::plain(id)?.b, re))
             })
             .collect()
     }
 
     /// watch::spec::regex.
     pub fn regex(&self, key: &str) -> Option<Re> {
-        compile(first(self.get(key)))
+        self.take(first(self.get(key)), false)
     }
 
     /// The source of a pattern that compiles, to stand in a longer one.
     pub fn source(&self, key: &str) -> Option<Vec<u8>> {
         let v = first(self.get(key));
-        compile(v)?;
+        self.take(v, false)?;
         util::plain(v?).map(|p| p.b)
     }
 
@@ -344,15 +381,6 @@ impl Spec {
     }
 }
 
-/// watch::spec::compile of a value without modifiers; one that only Perl takes has sent the call there
-/// before ([`left_to_perl`]).
-pub fn compile(v: Option<&Val>) -> Option<Re> {
-    match take(v, false) {
-        Taken::Re(re) => Some(re),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -395,7 +423,11 @@ mod tests {
         let s = Spec::of(doc);
         assert!(s.regex("fold_line_re").unwrap().is(b"-bc-"));
         assert!(s.regex("marker_re").is_none() && s.regex("sentinel_re").is_none());
-        let ids: Vec<_> = s.classes("clutter_classes").into_iter().map(|c| c.0).collect();
+        let ids: Vec<_> = s
+            .classes("clutter_classes")
+            .into_iter()
+            .map(|c| c.0)
+            .collect();
         assert_eq!(ids, [b"b", b"c"]);
         assert_eq!(s.ok_verdicts().len(), 1);
         assert_eq!(s.healthy_verdicts().len(), 4);

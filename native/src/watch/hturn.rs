@@ -35,7 +35,10 @@ impl Turns {
         let at = |name: &[u8]| util::join(&[&dir, b"/", name]);
         let mut out = Vec::new();
         for f in util::list_dir(&dir) {
-            let Some(ht) = f.strip_suffix(b".json").filter(|h| super::hooks::nonce_ok(h)) else {
+            let Some(ht) = f
+                .strip_suffix(b".json")
+                .filter(|h| super::hooks::nonce_ok(h))
+            else {
                 continue;
             };
             let Some(j) = io::read_json_file(&at(&f)).filter(util::is_hash) else {

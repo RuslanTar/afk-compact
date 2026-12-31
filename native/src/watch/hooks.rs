@@ -86,7 +86,12 @@ pub fn foreign_header(text: &[u8], spec: &Spec) -> bool {
     if find(text, OPEN).is_none() {
         return false;
     }
-    let own = ["instr_marker_re", "marker_re", "marker_scopeless_re", "sentinel_re"];
+    let own = [
+        "instr_marker_re",
+        "marker_re",
+        "marker_scopeless_re",
+        "sentinel_re",
+    ];
     let own: Vec<_> = own.iter().filter_map(|k| spec.regex(k)).collect();
     shape::lines(text).into_iter().any(|line| {
         if find(line, OPEN).is_none() {
@@ -172,9 +177,9 @@ fn time_at(v: &Val, key: &str) -> f64 {
 /// hooks.pm `_attributed_path`: where a reconcile moved the copy with this id6, by the newest row.
 pub fn attributed_path<'a>(rows: &'a [Val], id6: Option<&Val>) -> Option<&'a Val> {
     let id6 = id6.and_then(util::plain)?.b;
-    let own = rows.iter().filter(|r| {
-        io::word_at(r, "ev") == b"copy_attributed" && io::word_at(r, "id6") == id6
-    });
+    let own = rows
+        .iter()
+        .filter(|r| io::word_at(r, "ev") == b"copy_attributed" && io::word_at(r, "id6") == id6);
     let mut best: Option<(&Val, f64)> = None;
     for r in own {
         let t = time_at(r, "ts");
@@ -237,8 +242,7 @@ fn previous_summary(
             io::word_at(r, "ev") == b"copy"
                 && [&b"saved"[..], b"exists", b"late"].contains(&&result[..])
                 && (io::word_at(r, "slot") == b"main") == is_main
-                && !(nonce.is_some()
-                    && known(r, "nonce").map(io::text_of).as_deref() == nonce)
+                && !(nonce.is_some() && known(r, "nonce").map(io::text_of).as_deref() == nonce)
         })
         .map(|r| (time_at(r, "ts"), r))
         .collect();
@@ -293,7 +297,9 @@ fn summary_texts(path: &[u8]) -> Vec<Vec<u8>> {
             continue;
         }
         let r = io::decode(line).filter(|r| io::word_at(r, "type") == b"user");
-        let content = r.as_ref().and_then(|r| hash_at(r, "message")?.get("content"));
+        let content = r
+            .as_ref()
+            .and_then(|r| hash_at(r, "message")?.get("content"));
         let text = match content {
             Some(Val::Arr(l)) => {
                 let parts = l.iter().filter(|c| util::is_hash(c));
@@ -349,10 +355,14 @@ fn mod_alive_this_turn(ctx: &Ctx, given: &Val) -> bool {
     };
     let tp = io::text_at(&ctx.payload, "transcript_path");
     let tail = rows::tail_rows(ctx, tp.as_deref(), 1 << 20);
-    let mut turns = tail.iter().rev().filter(|f| {
-        matches!(f.kind, rows::Kind::Prompt | rows::Kind::Continue) && f.ts.is_some()
-    });
-    turns.next().and_then(|f| f.ts).is_some_and(|start| at >= start - 2.0)
+    let mut turns = tail
+        .iter()
+        .rev()
+        .filter(|f| matches!(f.kind, rows::Kind::Prompt | rows::Kind::Continue) && f.ts.is_some());
+    turns
+        .next()
+        .and_then(|f| f.ts)
+        .is_some_and(|start| at >= start - 2.0)
 }
 
 /// hooks.pm `printed_stamps`: the whole stamps the helper printed in this session for the model to copy,
@@ -373,7 +383,9 @@ fn printed_stamps(ctx: &Ctx) -> Vec<Vec<u8>> {
     if sid.len() >= 8 {
         let pre = util::join(&[&sid[..8].to_ascii_lowercase(), b"-"]);
         let shown = |dir: &[u8]| {
-            let l = util::list_dir(dir).into_iter().filter(|e| !e.starts_with(b"."));
+            let l = util::list_dir(dir)
+                .into_iter()
+                .filter(|e| !e.starts_with(b"."));
             l.map(|e| util::join(&[dir, b"/", &e])).collect::<Vec<_>>()
         };
         for bucket in shown(&ctx.root).iter().flat_map(|repo| shown(repo)) {
@@ -444,13 +456,17 @@ fn main_headings(body: &[u8], spec: &Spec) -> Option<usize> {
     if main.is_empty() {
         return None;
     }
-    Some(main.iter().flatten().filter(|h| has_heading(body, h)).count())
+    Some(
+        main.iter()
+            .flatten()
+            .filter(|h| has_heading(body, h))
+            .count(),
+    )
 }
 
 /// `/^\Q$h\E/m`.
 fn has_heading(body: &[u8], h: &[u8]) -> bool {
-    !h.is_empty()
-        && (body.starts_with(h) || find(body, &util::join(&[b"\n", h])).is_some())
+    !h.is_empty() && (body.starts_with(h) || find(body, &util::join(&[b"\n", h])).is_some())
 }
 
 /// hooks.pm `_looks_main`: no heading of the subagent form alone.
@@ -568,7 +584,11 @@ pub fn post_compact(
     let scope = scope.filter(|s| [&b"main"[..], b"sub", b"manual"].contains(&&s[..]));
     // counts of the plugin's own form are none in Claude Code's
     let ours = |n: usize| shape::count(if native { 0 } else { n });
-    let headings = if native { Some(0) } else { main_headings(body, spec) };
+    let headings = if native {
+        Some(0)
+    } else {
+        main_headings(body, spec)
+    };
     let mut fields = vec![
         ("trigger", trigger(p)),
         ("nonce_found", or_null(nonce.as_deref())),
@@ -593,7 +613,10 @@ pub fn post_compact(
         ("arm_new", arm_new),
         ("secret_hits", Val::Arr(hits)),
         ("keyset_hash", keyset_hash(ctx, given)),
-        ("mod_alive_this_turn", Val::Bool(mod_alive_this_turn(ctx, given))),
+        (
+            "mod_alive_this_turn",
+            Val::Bool(mod_alive_this_turn(ctx, given)),
+        ),
     ];
     if let Some(n) = &rec_nonce {
         fields.push(("rec_nonce", io::bstr(n)));

@@ -6,7 +6,7 @@
 
 use super::ctx::Ctx;
 use super::io;
-use super::spec::{self, Class, Re, Spec, re};
+use super::spec::{Class, Re, Spec, re};
 use crate::corelib::rc::RunCtx;
 use crate::corelib::settings_rules::{self, Protected};
 use crate::corelib::{push_words, transcript_person, util};
@@ -189,11 +189,9 @@ impl<'a> Guard<'a> {
     /// (settings::protected_user).
     pub fn of_run(spec: &Spec, rc: &'a mut RunCtx) -> Guard<'a> {
         Guard {
-            re: spec::compile(spec.get("protected_branch_re")),
+            re: spec.pattern("protected_branch_re"),
             any: !rc.protected.globs.is_empty(),
-            user: Box::new(|name| {
-                settings_rules::protected_user(rc, &PStr::bytes(name)).is_some()
-            }),
+            user: Box::new(|name| settings_rules::protected_user(rc, &PStr::bytes(name)).is_some()),
         }
     }
 
@@ -201,7 +199,7 @@ impl<'a> Guard<'a> {
     pub fn of_value(spec: &Spec, value: &[u8]) -> Guard<'static> {
         let own: Protected = settings_rules::protected(&io::bstr(value));
         Guard {
-            re: spec::compile(spec.get("protected_branch_re")),
+            re: spec.pattern("protected_branch_re"),
             any: !own.globs.is_empty(),
             user: Box::new(move |name| {
                 let name = PStr::bytes(name);
@@ -320,7 +318,9 @@ fn has_i(text: &[u8], part: &str) -> bool {
 
 /// A word of these characters, 1 to `max` long.
 fn is_word(b: &[u8], more: &[u8], max: usize) -> bool {
-    (1..=max).contains(&b.len()) && b.iter().all(|c| c.is_ascii_alphanumeric() || more.contains(c))
+    (1..=max).contains(&b.len())
+        && b.iter()
+            .all(|c| c.is_ascii_alphanumeric() || more.contains(c))
 }
 
 fn word_of(v: Option<&Val>, more: &[u8], max: usize) -> Option<Vec<u8>> {
@@ -622,7 +622,11 @@ fn cache_facts(f: &mut Facts, r: &Val, msg: Option<&Val>) {
     let n = |v: &Val, k: &str| -> Option<i64> {
         let p = io::text_at(v, k)?;
         let digits = (1..=15).contains(&p.len()) && p.iter().all(u8::is_ascii_digit);
-        std::str::from_utf8(&p).ok().filter(|_| digits)?.parse().ok()
+        std::str::from_utf8(&p)
+            .ok()
+            .filter(|_| digits)?
+            .parse()
+            .ok()
     };
     if let Some(u) = hash_at(msg, "usage") {
         f.usage = n(u, "cache_read_input_tokens").map(|read| Usage {

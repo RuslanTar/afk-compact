@@ -45,15 +45,22 @@ pub mod stop;
 pub mod supersede;
 pub mod sweep;
 pub mod task_dirs;
+pub mod testcall;
 pub mod thresholds;
 pub mod transcript_scan;
 
 /// This module's `__test` builtins (testcmd.rs).
 pub fn test_builtins() -> &'static [Builtin] {
-    &[Builtin {
-        name: "watch_end",
-        run: t_watch_end,
-    }]
+    &[
+        Builtin {
+            name: "watch_end",
+            run: t_watch_end,
+        },
+        Builtin {
+            name: "watch_call",
+            run: testcall::run,
+        },
+    ]
 }
 
 /// `watch_end` (native/tests/watch_end.rs): watchcall::finished for a session: `{"sid", "root",
