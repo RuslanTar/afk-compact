@@ -1,1 +1,120 @@
-//! stage: parts C and D of the port; filled by its package.
+//! stage: a stage made by `begin`, `<bucket>/.staging/<sid8>-<nonce>/` (plugin/helper/lib/skills/stage.pm).
+
+use super::cli::End;
+use super::perl::S;
+use super::sctx::Sctx;
+use super::sutil::{self, abs_or, abs_path, glue, str_at};
+use crate::corelib::paths::Moved;
+use crate::corelib::{settings, util};
+use crate::jsonc::{PStr, Val};
+use std::collections::BTreeSet;
+
+/// A stage, its settings.json and the context they give.
+pub struct Stage {
+    pub dir: PStr,
+    /// settings.json; its `bucket` in the root in force.
+    pub settings: Val,
+    pub ctx: Sctx,
+}
+
+/// skills::stage::open_stage for the command `sub`: the stage must be `<bucket>/.staging/<sid8>-<nonce>`
+/// of the bucket its settings name.
+///
+/// A stage begun while the store was still the old default root, ~/.claude/handoffs, goes on in the
+/// root in force: its bucket is the same `<repo>/<bucket>` there, and only its own folder stays.
+pub fn open_stage(sub: &'static str, dir: Option<&PStr>) -> Result<Stage, End> {
+    let none = || End::refuse("no-stage");
+    let dir = dir.filter(|d| !d.b.is_empty());
+    let dir = dir.ok_or_else(|| End::usage("--stage is required"))?;
+    let dir = S(abs_or(dir)).with(r"/+\z", "", "");
+    if !sutil::is_dir(&dir.0) || !dir.m(r"/\.staging/[0-9a-z]+-[0-9a-f]{8}\z", "") {
+        return Err(none());
+    }
+    let dir = dir.0;
+    let raw = sutil::read_file(&glue(&[&dir, &"/settings.json"]), Some(262_144));
+    let s = raw.and_then(|r| sutil::json_decode(&r));
+    let mut s = s.filter(util::is_hash).ok_or_else(none)?;
+    let sid = str_at(&s, "session_id").filter(|_| util::truthy(s.get("session_id")));
+    let sid = sid.ok_or_else(none)?;
+    let bucket = util::plain_at(&s, "bucket").and_then(|b| abs_path(&b));
+    let bucket = bucket.ok_or_else(none)?;
+    let word = |k: &str| str_at(&s, k).unwrap_or_else(|| PStr::ascii(""));
+    let name = glue(&[&word("sid8"), &"-", &word("nonce")]);
+    let above = sutil::dirname(&sutil::dirname(&dir));
+    if !util::eq(&bucket, &above) || !util::eq(&sutil::basename(&dir), &name) {
+        return Err(none());
+    }
+    let mut flags: Vec<(&'static str, PStr)> = Vec::new();
+    if let Some(Val::Map(kv) | Val::Obj(kv)) = s.get("settings") {
+        for (k, v) in kv {
+            let key = std::str::from_utf8(&k.b).ok().and_then(settings::key);
+            if let (Some(key), Some(v)) = (key, util::plain(v)) {
+                flags.push((key.name, v));
+            }
+        }
+    }
+    let open = |without: Option<&str>| {
+        let l: Vec<_> = flags
+            .iter()
+            .filter(|(k, _)| Some(*k) != without)
+            .map(|(k, v)| (*k, Some(v)))
+            .collect();
+        Sctx::new(sub, &l)
+    };
+    // the settings as they read now, without the stage's root, say whether the old root is read
+    let mut moved: Option<(Sctx, PStr)> = None;
+    let root = flags.iter().find(|(k, _)| *k == "handoff_root");
+    let old = abs_path(&PStr::ascii(Moved::Handoff.legacy()));
+    let given = root.and_then(|(_, v)| abs_path(v));
+    if let (Some(a), Some(old)) = (given, old)
+        && util::eq(&a, &old)
+    {
+        let c = open(Some("handoff_root"))?;
+        let b = c.legacy_path.as_ref().and_then(abs_path);
+        if !a.b.is_empty() && b.is_some_and(|b| util::eq(&a, &b)) {
+            moved = Some((c, a));
+        }
+    }
+    let mut ctx = match moved {
+        None => open(None)?,
+        Some((c, was)) => {
+            let now = abs_or(&c.root);
+            if let Some(rest) = super::store_lists::under(&bucket, &was)
+                && !util::eq(&now, &was)
+            {
+                let b = glue(&[&now, &"/", &rest]);
+                super::pins::set(&mut s, "bucket", Val::Str(b));
+            }
+            c
+        }
+    };
+    ctx.set_sid(&sid);
+    Ok(Stage {
+        dir,
+        settings: s,
+        ctx,
+    })
+}
+
+/// skills::stage::printed_times: every stamp the helper printed for this stage, whole.
+pub fn printed_times(dir: &PStr, s: &Val) -> BTreeSet<S> {
+    let first = str_at(s, "checked_at").filter(|_| util::truthy(s.get("checked_at")));
+    let mut out: BTreeSet<S> = first.into_iter().map(S).collect();
+    let log = sutil::read_text(&glue(&[dir, &"/stamps.log"]), None);
+    let log = S(log.unwrap_or_else(|| PStr::ascii("")));
+    for l in log.lines() {
+        if let Some(i) = l.0.b.iter().position(|&c| c == b'\t') {
+            out.insert(l.rest(i + 1));
+        }
+    }
+    out
+}
+
+/// skills::stage::evidence_rows: what `evidence` recorded for this stage.
+pub fn evidence_rows(dir: &PStr) -> Vec<Val> {
+    let raw = sutil::read_file(&glue(&[dir, &"/evidence.jsonl"]), None).unwrap_or_default();
+    let rows = util::split(&raw, b'\n').into_iter();
+    rows.filter_map(sutil::json_decode)
+        .filter(util::is_hash)
+        .collect()
+}

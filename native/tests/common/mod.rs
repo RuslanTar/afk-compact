@@ -3,6 +3,8 @@
 #![cfg(unix)]
 #![allow(dead_code)] // each test file uses its part
 
+pub mod pair;
+pub mod stage;
 /// Calls and files of a scenario through both helpers (cmd_auto.rs, cmd_cache.rs, cmd_settings.rs).
 pub mod steps;
 pub mod twin;

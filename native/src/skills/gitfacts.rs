@@ -5,6 +5,7 @@
 
 use super::perl::S;
 use crate::corelib::util;
+use crate::jsonc::PStr;
 use crate::plat::fs;
 use crate::proc::run;
 use std::path::PathBuf;
@@ -33,7 +34,7 @@ fn usable() -> Option<&'static PathBuf> {
 }
 
 /// skills::util::which: an empty part of PATH is no folder.
-fn which(name: &str) -> Option<PathBuf> {
+pub(super) fn which(name: &str) -> Option<PathBuf> {
     if cfg!(windows) {
         return run::which(name);
     }
@@ -45,15 +46,35 @@ fn which(name: &str) -> Option<PathBuf> {
     })
 }
 
-/// skills::gitfacts::git: `git -C <cwd> <args>`: what it printed, or None when it did not end with 0.
-pub fn git(cwd: &[u8], args: &[&str]) -> Option<S> {
+/// skills::gitfacts::git: git's exit code (-1: it did not start) and what it printed.
+fn run_git(cwd: &[u8], args: &[std::ffi::OsString]) -> (i32, Vec<u8>) {
     // Perl starts it by its name, so the PATH is searched once more
-    usable()?;
+    if usable().is_none() {
+        return (-1, Vec::new());
+    }
     util::trace("git");
     let mut argv = vec!["git".into(), "-C".into(), util::os_word(cwd)];
-    argv.extend(args.iter().map(|a| std::ffi::OsString::from(*a)));
+    argv.extend_from_slice(args);
     let r = run::run(&argv, &opts());
-    (r.exit == 0).then(|| S::text(&r.out))
+    (r.exit, r.out)
+}
+
+/// skills::gitfacts::git: `git -C <cwd> <args>`: what it printed, or None when it did not end with 0.
+pub fn git(cwd: &[u8], args: &[&str]) -> Option<S> {
+    let args: Vec<_> = args.iter().map(std::ffi::OsString::from).collect();
+    let (exit, out) = run_git(cwd, &args);
+    (exit == 0).then(|| S::text(&out))
+}
+
+/// skills::gitfacts::check_ignore: whether git ignores the path; None when it does not say.
+pub fn check_ignore(top: Option<&PStr>, path: &PStr) -> Option<bool> {
+    let args = ["check-ignore", "-q", "--"].map(std::ffi::OsString::from);
+    let args = [&args[..], &[util::os_word(&path.b)]].concat();
+    match run_git(&top?.b, &args).0 {
+        0 => Some(true),
+        1 => Some(false),
+        _ => None,
+    }
 }
 
 /// skills::gitfacts::line: an answer without the white space at its end; None for an empty one.

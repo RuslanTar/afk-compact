@@ -117,7 +117,10 @@ pub const PORTED: &[&str] = &[
     "watch_call",
     "watch_step",
     "reconcile_run",
+    "skills",
     "detect_tsv",
+    "repo_check",
+    "handoff_turn_api",
     "copy_text",
 ];
 

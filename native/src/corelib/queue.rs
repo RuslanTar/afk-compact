@@ -28,12 +28,12 @@ const LIST_OUT_MAX: usize = 256 * 1024;
 /// queue.pm's $SCHEMA: the tag a `list` reply must carry.
 const LIST_SCHEMA: &str = "queue-stub/v1";
 
-fn caps_path(rc: &RunCtx) -> Option<Vec<u8>> {
+pub(crate) fn caps_path(rc: &RunCtx) -> Option<Vec<u8>> {
     Some(util::join(&[rc.watch()?, b"/queue-caps.json"]))
 }
 
 /// queue::_caps_key: `<path>|<mtime>|<size>`, None for a program that is gone.
-fn caps_key(cmd: &PStr) -> Option<PStr> {
+pub(crate) fn caps_key(cmd: &PStr) -> Option<PStr> {
     let m = std::fs::metadata(fs::path(&cmd.b)).ok()?;
     let end = PStr::ascii(&format!("|{}|{}", mtime(&m), m.len()));
     Some(util::cat(&[cmd, &end]))
@@ -53,7 +53,7 @@ pub(super) fn mtime(m: &std::fs::Metadata) -> i64 {
 /// The cache's object for this program, or None. A key is compared as characters: that of a path
 /// with a byte past 0x7f was written as bytes and is read back as characters, so it is never found,
 /// as in Perl.
-fn caps_entry(file: &[u8], key: &PStr) -> Option<Vec<(PStr, Val)>> {
+pub(crate) fn caps_entry(file: &[u8], key: &PStr) -> Option<Vec<(PStr, Val)>> {
     let Val::Map(all) = jsonc::decode(&fs::read_file(file, None)?).ok()? else {
         return None;
     };
@@ -75,7 +75,7 @@ pub fn truthy(v: &Val) -> bool {
 }
 
 /// `($v // '') eq <literal>`.
-fn says(v: Option<&Val>, lit: &str) -> bool {
+pub(crate) fn says(v: Option<&Val>, lit: &str) -> bool {
     v.and_then(util::scalar).is_some_and(|p| util::is(&p, lit))
 }
 
@@ -127,7 +127,7 @@ pub fn put_unsupported(rc: &RunCtx, cmd: &PStr) -> Result<(), Died> {
 
 /// queue::call: the queue program with the user's own PERL5LIB and PERLLIB, which the launcher took
 /// out of the helper's environment.
-fn call(argv: &[OsString], stdin: Option<Vec<u8>>, budget_ms: u64, max_out: usize) -> Outcome {
+pub fn call(argv: &[OsString], stdin: Option<Vec<u8>>, budget_ms: u64, max_out: usize) -> Outcome {
     util::trace("queue_cmd");
     let own = [
         ("PERL5LIB", "STORE_ORIG_PERL5LIB"),

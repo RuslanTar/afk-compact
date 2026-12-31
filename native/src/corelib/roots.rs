@@ -1,6 +1,6 @@
 //! roots: which store roots are unsafe to write under (plugin/helper/lib/roots.pm, whose header and
-//! `_ignored` comment give the rules and their reasons). `roots::repo_check` is not here: no
-//! slice A command calls it.
+//! `_ignored` comment give the rules and their reasons). `Roots::repo_check` is
+//! the check of a repository's export root.
 //!
 //! - no absolute path (paths.rs `invalid`): root-invalid, no git call;
 //! - inside a `.planning/` folder: root-in-planning;
@@ -78,6 +78,13 @@ pub struct Checks {
     /// The effective watch folder.
     pub log_dir: Check,
     pub disposable_root: Check,
+}
+
+/// repo_check's answer: a refusal's reason, or the root's path and whether git ignores it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RepoRoot {
+    pub path: Vec<u8>,
+    pub ignored: bool,
 }
 
 /// The root checks of one run. Each path is checked once and its answer kept, as Perl's %CACHE
@@ -184,11 +191,79 @@ impl<'a> Roots<'a> {
     }
 
     /// roots::_time_left, in ms: at most 2,000.
-    fn time_left(&self) -> i64 {
+    pub fn time_left(&self) -> i64 {
         match self.deadline {
             Some(d) => (d - crate::timefmt::clock_ms()).min(2000),
             None => 2000,
         }
+    }
+
+    /// roots::repo_check: may a repository's exports go to `<toplevel>/<root>`? The checks in Perl's
+    /// order: inside the toplevel's real path, no link from the toplevel down, no part `.git` or
+    /// `.planning`, no nested repository, then git's ignore test under the hook's deadline.
+    pub fn repo_check(
+        &self,
+        top: Option<&[u8]>,
+        root: Option<&[u8]>,
+    ) -> Result<RepoRoot, &'static str> {
+        const ESCAPE: &str = "repo-root-escape";
+        let given = |p: Option<&'_ [u8]>| p.filter(|p| !p.is_empty()).map(<[u8]>::to_vec);
+        let top = given(top).ok_or(ESCAPE)?;
+        let root = given(root).ok_or(ESCAPE)?;
+        let rtop = self.disk.real(&top).ok_or(ESCAPE)?;
+        if root.starts_with(b"/") || plat::is_absolute(&root, self.disk.os()) {
+            return Err(ESCAPE);
+        }
+        let parts: Vec<&[u8]> = root
+            .split(|&c| c == b'/')
+            .filter(|p| !p.is_empty() && *p != b".")
+            .collect();
+        if parts.is_empty() || parts.contains(&&b".."[..]) {
+            return Err(ESCAPE);
+        }
+        let mut p = rtop.clone();
+        let mut inside = rtop;
+        inside.push(b'/');
+        for c in parts {
+            // letter case ignored: on a case-insensitive file system .GIT is the .git folder
+            if c.get(..4).is_some_and(|h| h.eq_ignore_ascii_case(b".git")) {
+                return Err("repo-root-in-git-dir");
+            }
+            if c.eq_ignore_ascii_case(b".planning") {
+                return Err("repo-root-in-planning");
+            }
+            p.push(b'/');
+            p.extend_from_slice(c);
+            let link = is_link(&p);
+            if !link && !self.disk.exists(&p) {
+                continue;
+            }
+            if link {
+                return Err("repo-root-symlink");
+            }
+            let mut real = self.disk.real(&p).unwrap_or_else(|| p.clone());
+            real.push(b'/');
+            if !real.starts_with(&inside) {
+                return Err(ESCAPE);
+            }
+            let git = [&p[..], b"/.git"].concat();
+            if self.disk.is_dir(&p) && (self.disk.exists(&git) || is_link(&git)) {
+                return Err("repo-root-nested");
+            }
+        }
+        let t = self.time_left();
+        if t < 50 {
+            return Err("repo-root-unchecked");
+        }
+        // the slash at the end says "a folder", so a folder pattern matches a root not made yet
+        let asked = [&p[..], b"/"].concat();
+        let top = &inside[..inside.len() - 1];
+        let ignored = match git::check_ignore(self.git, top, &asked, t as u64) {
+            Ignored::TimedOut => return Err("repo-root-unchecked"),
+            Ignored::Unknown if !self.git.available() => return Err("repo-git-unavailable"),
+            i => i == Ignored::Yes,
+        };
+        Ok(RepoRoot { path: p, ignored })
     }
 
     /// roots::_ignored: is the root ignored, so that nothing written under it shows in git? One
@@ -224,6 +299,11 @@ impl<'a> Roots<'a> {
             }
         }
     }
+}
+
+/// Perl's `-l`.
+pub fn is_link(p: &[u8]) -> bool {
+    std::fs::symlink_metadata(fs::path(p)).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 /// `<dir>/<name>`, the slash not doubled after a root.
