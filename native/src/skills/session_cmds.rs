@@ -152,7 +152,8 @@ pub fn pin(argv: &[OsString]) -> i32 {
         }
         // no run on Windows has shown yet that a predecessor whose process cannot be read counts as running:
         // a call that would lend its approvals goes to Perl there, while nothing is written
-        if cfg!(windows) && matches!(link_of(&c, &id, &p), Link::Ready(_)) {
+        let settled = cfg!(windows).then(|| link_of(&c, &id, &p));
+        if matches!(settled, Some(Link::Ready(_))) {
             return Err(End::Perl);
         }
         let w = workfacts::where_is(&sutil::cwd());
@@ -179,7 +180,7 @@ pub fn pin(argv: &[OsString]) -> i32 {
             return Err(End::refuse_with("pin-locked", b));
         }
         out.say(&glue(&[&"pinned ", &rel]));
-        match link_resume(&c, &id, &p) {
+        match link_once(settled, || link_resume(&c, &id, &p)) {
             Link::Own => {}
             Link::None(why) => out.say_str(&format!("relation: other (not linked: {why})")),
             Link::Ready(_) => {
@@ -204,6 +205,12 @@ enum Link {
     None(String),
     /// Everything holds for a link to this session but the claim on it, which [`link_resume`] makes.
     Ready(PStr),
+}
+
+/// The answer taken before the pin was written, where one was (Windows), else the one `make` gives. The records
+/// can change in between: a second look could find that a link holds by then, and write it here.
+fn link_once(settled: Option<Link>, make: impl FnOnce() -> Link) -> Link {
+    settled.unwrap_or_else(make)
 }
 
 /// `link_resume`: the handoff's session is claimed for this one by exclusive create, then the lineage link is
@@ -363,9 +370,9 @@ fn newest_of(c: &Sctx, ps: &PStr, d: &store::Doc) -> bool {
 
 const RELATIONS: [&str; 4] = ["same-session", "successor", "other", "unselected"];
 
-/// `/\A\d{1,4}\z/`.
+/// `/\A[0-9]{1,4}\z/`: a count is ASCII digits (PF-4), where Perl's `\d` takes any script's.
 fn count(v: &PStr) -> bool {
-    S(v.clone()).m(r"\A\d{1,4}\z", "")
+    crate::args::ascii_count(&v.b, 4)
 }
 
 /// `0 + $v`.
@@ -449,7 +456,7 @@ fn approvals(o: &Opts) -> Result<Vec<(&'static str, Val)>, End> {
     let mut l = COLS.map(|(name, k)| (name, k, None));
     if !v.m(r"\A(?:none|-)?\z", "") {
         for kv in v.split(",", "") {
-            let c = kv.cap(r"\A(carried|used|asked)=(\d{1,4})\z", "");
+            let c = kv.cap(r"\A(carried|used|asked)=([0-9]{1,4})\z", "");
             let slot = c.and_then(|c| {
                 let slot = l.iter_mut().find(|(n, _, v)| c.s(1) == *n && v.is_none())?;
                 slot.2 = Some(number(&c.s(2).0));
@@ -469,7 +476,7 @@ fn background(v: Option<&PStr>) -> Result<Vec<(PStr, Val)>, End> {
         if kv.is_empty() || kv.m(r"\A(?:none|-)\z", "") {
             continue;
         }
-        let c = kv.cap(r"\A([A-Za-z-]{1,24})=(\d{1,4})\z", "");
+        let c = kv.cap(r"\A([A-Za-z-]{1,24})=([0-9]{1,4})\z", "");
         let c = c.ok_or_else(|| End::usage("--bg status=count,…"))?;
         let k = PStr::bytes(&c.s(1).0.b.to_ascii_uppercase());
         let n = number(&c.s(2).0);
@@ -495,4 +502,20 @@ fn tokens(v: Option<&PStr>) -> Result<Vec<PStr>, End> {
         out.push(x.lc().0);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// On Windows the look before the pin decides: no link is made after it.
+    #[test]
+    fn a_settled_link_is_not_made() {
+        let none = || Link::None("no start record".into());
+        for l in [none(), Link::Own] {
+            assert_eq!(link_once(Some(l.clone()), || panic!("made")), l);
+        }
+        let ready = || Link::Ready(PStr::ascii("x"));
+        assert_eq!(link_once(None, ready), ready());
+    }
 }

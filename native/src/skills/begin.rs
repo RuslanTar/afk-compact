@@ -148,7 +148,8 @@ fn bucket_of(c: &mut Sctx, b: &Base, explicit: bool) -> Result<(Bucket, Option<V
         path: r.path,
         source: jsonc::s(r.source.label()),
     };
-    let Some(topic) = topic.filter(|_| explicit) else {
+    // a topic `0` is none to Perl's test
+    let Some(topic) = topic.filter(|t| explicit && t.b != b"0") else {
         return Ok((now, None));
     };
     let want = glue(&[&c.root, &"/", &b.w.repo, &"/", &topic]);

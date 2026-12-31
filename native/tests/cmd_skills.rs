@@ -218,6 +218,14 @@ fn begin_outside_git() {
         begin().args(&["--topic", &"long word ".repeat(12)]),
         begin().args(&["--topic", "pay", "--topic-explicit"]),
         begin().args(&["--topic", "general", "--topic-explicit"]),
+        begin()
+            .args(&["--topic", "0", "--topic-explicit"])
+            .file(
+                &pin,
+                format!("{{\"bucket\":\"cwd/pay\",\"bucket_path\":\"@D/{ROOT}/cwd/pay\"}}"),
+            )
+            .holds("cwd/pay/"),
+        begin().args(&["--topic", "0", "--topic-explicit"]),
         begin().args(&["--topic-explicit"]),
         begin().args(&["--cwd", "@D/cwd/none"]),
         begin().args(&["--cwd", "@D/acct"]).file("acct/x", ""),
@@ -528,6 +536,19 @@ fn stamp() {
     check(&s, &cases);
 }
 
+/// A full disk: the message names the file.
+#[cfg(target_os = "linux")]
+#[test]
+fn stamp_on_a_full_disk() {
+    let s = Stage::new("d3-full");
+    let st = stage_dir();
+    let c = staged(case(
+        &format!("70 stamp: write @D/{st}/stamps.log: "),
+        &["stamp", "--stage", &format!("@D/{st}")],
+    ));
+    check(&s, &[c.link(&format!("{st}/stamps.log"), "/dev/full")]);
+}
+
 /// A text with a hard hit of the secret rules, and one with a soft hit.
 fn secrets() -> (String, String) {
     let key = format!("{}{}", "AKIA", "ABCDEFGHIJKLMNOP");
@@ -708,6 +729,10 @@ fn verify_and_restore() {
         restore("0 @D/to/one-2.txt").file("to/one.txt", "x"),
         restore("0 @D/cwd/new/one.txt").with("--to", "new"),
         restore("70 restore-evidence: ").file("to", "x"),
+        // a folder made below one with the set-group-ID bit has it too on Linux, until its mode is set
+        restore("0 @D/cwd/new/a/one.txt")
+            .with("--to", "new/a")
+            .mode("cwd", 0o2700),
         restore("64 restore-evidence: usage: --to DIR").without("--to"),
         restore("64 restore-evidence: usage: --to DIR").with("--to", ""),
         case(
@@ -852,6 +877,41 @@ fn receipt() {
     check(&s, &cases);
 }
 
+/// PF-4: a count in another script's digits is refused, where Perl warns and writes 0.
+#[test]
+fn receipt_takes_ascii_digits() {
+    let s = Stage::new("d3-digits");
+    let two = "\u{661}\u{662}";
+    let ok = [
+        ("--relation", "other"),
+        ("--tier", "T1"),
+        ("--calls", "3"),
+        ("--questions", "0"),
+    ];
+    let base = ok
+        .iter()
+        .fold(case("", &["receipt"]), |c, (k, v)| c.with(k, v));
+    for (flag, value, usage) in [
+        ("--calls", two.to_string(), "--calls N"),
+        ("--questions", two.to_string(), "--questions N"),
+        ("--cmds-asked", two.to_string(), "--cmds-asked N"),
+        ("--cmds-run", two.to_string(), "--cmds-run N"),
+        ("--bg", format!("dead={two}"), "--bg status=count,\u{2026}"),
+        (
+            "--approvals",
+            format!("used={two}"),
+            "--approvals carried=n,used=n,asked=n",
+        ),
+    ] {
+        let c = base.clone().with(flag, &value);
+        let seen = pair::run(&s, &s.dir.join("c"), &c, pair::Side::Native);
+        let err = String::from_utf8_lossy(&seen.err).into_owned();
+        assert_eq!(seen.code, Some(64), "{flag}: {err}");
+        assert_eq!(err, format!("receipt: usage: {usage}\n"));
+        assert!(!seen.left.iter().any(|l| l.contains(".jsonl")), "{flag}");
+    }
+}
+
 #[test]
 fn locate() {
     let s = Stage::new("d3-locate");
@@ -898,6 +958,19 @@ fn locate() {
     let cases = [
         call("0 tier: none\npick: none"),
         call("0 tier: 3").file(format!("{b}/m.md"), &own),
+        // an argument that is there but cannot be read: no other file takes its place
+        call("0 tier: 1\npick: \n")
+            .args(&["--arg", "@D/cwd/u.md"])
+            .file("cwd/u.md", &other)
+            .mode("cwd/u.md", 0)
+            .file(format!("{b}/m.md"), &own)
+            .warns(),
+        call("0 tier: 1\npick: \n")
+            .args(&["--arg", &format!("@D/{b}/compact/u.md")])
+            .file(format!("{b}/compact/u.md"), &own)
+            .mode(&format!("{b}/compact/u.md"), 0)
+            .file(format!("{b}/m.md"), &own)
+            .warns(),
         call("0 tier: 3")
             .file(format!("{b}/m.md"), &own)
             .file(format!("{b}/o.md"), &other),
@@ -1124,6 +1197,10 @@ fn pin() {
         start(other("started as unknown"), "A b"),
         start(other("predecessor not ended"), "resume"),
         ended(start(other("predecessor cleared"), "startup"), ",\"reason\":\"clear\""),
+        all(other("predecessor cleared")).file(
+            format!("{ROOT}/.sessions/by-pid/4244-1.ended-{}.json", &OTHER[..8]),
+            record("4244", OTHER, "ended", ",\"reason\":\"clear\",\"x\":\"a raw\ttab\"").1,
+        ),
         all(other("not the newest")).file(format!("{ROOT}/else/x/n.md"), shaped(OTHER, &day(21), "")),
         all(other("not the newest")).file(format!("{ROOT}/else/x/n.md"), long),
         all(other("not the newest")).file(format!("{ROOT}/else/x/n.md"), shaped(OTHER, "none", "")),
@@ -1247,6 +1324,30 @@ fn measure_of_a_handoff() {
         call("0 Measured facts", &["h.md", "--sid", SID]).file("cwd/h.md", "x"),
     ];
     check(&s, &cases);
+}
+
+/// A spec without the secret rules ends the last scan; the row of the approvals is written before it.
+#[test]
+fn measure_with_no_secret_rules() {
+    let s = Stage::new("d3-no-rules");
+    let spec = s.plugin.join("assets/handoff-spec.json");
+    let text = std::fs::read_to_string(&spec).unwrap();
+    let cut = text.replacen("\"secret_rules\"", "\"no_secret_rules\"", 1);
+    assert_ne!(cut, text);
+    std::fs::write(&spec, cut).unwrap();
+    let h = format!("{ROOT}/cwd/general/h.md");
+    let at = "2026-10-21T10:00:00+03:00";
+    let c = case("70 ", &["measure", &format!("@D/{h}"), "--sid", SID]);
+    let c = c.file(
+        &h,
+        marked(&s.brand, OTHER, at, "").replace("text\n", "## In flight\n`ls`\n"),
+    );
+    check(&s, std::slice::from_ref(&c));
+    let seen = pair::run(&s, &s.dir.join("c"), &c, pair::Side::Native);
+    assert!(
+        seen.left.iter().any(|l| l.contains("approvals_carry")),
+        "{seen:?}"
+    );
 }
 
 #[test]

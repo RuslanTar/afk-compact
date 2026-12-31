@@ -1314,20 +1314,34 @@ pub(crate) fn write_all(f: &mut File, data: &[u8]) -> Result<(), Died> {
 /// has it (W-LOCK-2; module text).
 pub fn append(path: &[u8], data: &[u8]) -> Result<(), Died> {
     fs::mkdir_p(&fs::dirname(path))?;
+    let (f, w) = append_open(path, data).map_err(|e| Died::at("open", path, &e))?;
+    w?;
+    sys::close(f).map_err(|e| Died::at("close", path, &e))
+}
+
+/// skills::util::append_line: `append` in a folder that must be there, each failure with the path, and
+/// none for the close.
+pub fn append_line(path: &[u8], data: &[u8]) -> Result<(), Died> {
+    let (_, w) = append_open(path, data).map_err(|e| Died::at("append", path, &e))?;
+    w.map_err(|e| match e.0.strip_prefix(b"write") {
+        Some(why) => Died([b"write ", path, why].concat()),
+        None => e,
+    })
+}
+
+/// The open file and how the write went, its lock let go.
+fn append_open(path: &[u8], data: &[u8]) -> std::io::Result<(File, Result<(), Died>)> {
     let mut o = OpenOptions::new();
     sys::append_opts(&mut o);
     o.create(true);
     sys::opts(&mut o, 0o600);
-    let mut f = o
-        .open(fs::path(path))
-        .map_err(|e| Died::at("open", path, &e))?;
+    let mut f = o.open(fs::path(path))?;
     let locked = os_lock(&f, true) == Os::Locked;
     let w = write_all(&mut f, data);
     if locked {
         os_unlock(&f);
     }
-    w?;
-    sys::close(f).map_err(|e| Died::at("close", path, &e))
+    Ok((f, w))
 }
 
 /// close(2) with its error (Windows: none is reported).

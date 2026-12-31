@@ -266,6 +266,25 @@ fn file(p: &PStr) -> PStr {
     }
 }
 
+/// Whether this process may make a socket: without one nothing is known of a port, and connect_timeout's error
+/// does not say that it was that. Not asked on Windows.
+fn sockets() -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::fd::{FromRawFd, OwnedFd};
+        // SAFETY: no pointer is passed; a descriptor that comes back is ours alone.
+        unsafe {
+            let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
+            s >= 0 && {
+                drop(OwnedFd::from_raw_fd(s));
+                true
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    true
+}
+
 /// `_listening`: whether something answers on a port of this machine, within a second.
 fn listening(port: &PStr) -> &'static str {
     let n = std::str::from_utf8(&port.b)
@@ -274,6 +293,9 @@ fn listening(port: &PStr) -> &'static str {
     let Some(n) = n.filter(|n: &u16| *n > 0) else {
         return "unknown";
     };
+    if !sockets() {
+        return "unknown";
+    }
     let at = SocketAddr::from((Ipv4Addr::LOCALHOST, n));
     match TcpStream::connect_timeout(&at, Duration::from_secs(1)) {
         Ok(_) => "yes",
