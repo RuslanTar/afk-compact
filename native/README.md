@@ -439,9 +439,13 @@ rc::cc_version (rc::note_dispatch, hooks too).
   `a_start_time_one_helper_cannot_read_leaves_the_holder_live`). What acts on a process asks
   `alive_verified`, which takes neither as proof.
 
-- **`/i` folds one character to one** (`rx.rs`, Known gaps): a word spelled with a ligature that Perl folds
-  to two letters (U+FB05, U+FB06 for `st`) is not found. `risk` asks for such a command all the same, but
-  names it a production read where Perl finds the write verb.
+- **`/i` and characters that fold to several letters** (`rx.rs`, Known gaps): a word spelled with a ligature or
+  `ß` (U+FB00 to U+FB06, U+00DF, U+1E9E) is found as in Perl when its letters stand side by side in the pattern;
+  not when a group, an escape or a class of one letter parts them, or in a backreference. No `/i` pattern of
+  the approvals has such letters (tests/approvals.rs compares each with Perl on its own words so spelled).
+- **A search has a limit** (`rx.rs`, `rx/memo.rs`): one that goes on for some 100 million steps ends without an
+  answer, where Perl goes on. The approvals and `risk` then ask, `lint`, `publish` and the export end with
+  an error, and a secret scan ends the call (exit 70), as for a pattern that cannot run.
 - **A process whose recorded start is the same clock reading in another time zone** (whole quarters of an
   hour, 26 hours at most apart; `proc::ident::may_be_same_start`) may still be the recorded one: its
   session is not finished, closed or migrated, and heal-check calls its owner unverified. Perl compares
