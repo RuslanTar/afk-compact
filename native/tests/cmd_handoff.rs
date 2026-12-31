@@ -3,10 +3,8 @@
 #![cfg(unix)]
 
 mod common;
-#[path = "common/pair.rs"]
-mod pair;
 
-use pair::{Case, Stage, case, same};
+use common::pair::{self, Case, Stage, case, same};
 
 /// `handoff read @D/h.md` over a file of these bytes.
 fn read(want: &str, data: impl AsRef<[u8]>) -> Case {

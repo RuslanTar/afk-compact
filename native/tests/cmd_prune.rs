@@ -243,7 +243,7 @@ fn nothing_kept_is_gone(l: &Left) {
 
 #[test]
 fn a_store_is_listed_and_pruned() {
-    let w = World::new("prune-store");
+    let w = World::new("prune-list");
     assert!(STATE.ends_with(&w.brand()));
     let n = same(&w, &store, &[], true);
     let (out, left) = (&n[1].0, &n[1].1);

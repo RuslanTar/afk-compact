@@ -5,8 +5,7 @@
 //!
 //! A case also names the start of its answer, so that two helpers that both refuse for another
 //! reason do not pass. In an argument, a file and a variable `@D` is the case's folder, `@P` the
-//! plugin's and `@PID` the test's own process number. A test file names this one beside
-//! `mod common;`: `#[path = "common/pair.rs"] mod pair;`.
+//! plugin's and `@PID` the test's own process number. Part of `common` (`pub mod pair;`).
 #![allow(dead_code)] // each test file uses its part
 
 use std::ffi::OsStr;

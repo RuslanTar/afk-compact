@@ -3,6 +3,7 @@
 #![cfg(unix)]
 #![allow(dead_code)] // each test file uses its part
 
+pub mod pair;
 pub mod stage;
 
 use std::path::{Path, PathBuf};

@@ -89,16 +89,30 @@ pub fn rand_hex(n: usize) -> String {
 /// skills::util::json_decode: as jsonc::decode, with 1 and 0 for true and false. A control character
 /// written raw in a string is refused, as jsonc does; the skills' own Perl reader takes it.
 pub fn json_decode(raw: &[u8]) -> Option<Val> {
-    fn plain(v: Val) -> Val {
-        let pairs = |kv: Vec<(PStr, Val)>| kv.into_iter().map(|(k, v)| (k, plain(v))).collect();
+    // an escaped character past 7F is a character in the skills' reader, where jsonc's own string of
+    // characters below 100 is bytes; a file that is no UTF-8 keeps its strings as read
+    let chars = jsonc::is_lax_utf8(raw);
+    let text = |p: PStr| {
+        if chars && !p.b.is_ascii() {
+            p.upgraded()
+        } else {
+            p
+        }
+    };
+    fn plain(v: Val, text: &dyn Fn(PStr) -> PStr) -> Val {
+        let pairs = |kv: Vec<(PStr, Val)>| {
+            let kv = kv.into_iter();
+            kv.map(|(k, v)| (text(k), plain(v, text))).collect()
+        };
         match v {
+            Val::Str(p) => Val::Str(text(p)),
             Val::Bool(b) => Val::Num(Num::Iv(i64::from(b))),
-            Val::Arr(l) => Val::Arr(l.into_iter().map(plain).collect()),
+            Val::Arr(l) => Val::Arr(l.into_iter().map(|v| plain(v, text)).collect()),
             Val::Map(kv) => Val::Map(pairs(kv)),
             v => v,
         }
     }
-    jsonc::decode(raw).ok().map(plain)
+    jsonc::decode(raw).ok().map(|v| plain(v, &text))
 }
 
 /// A JSON file's object, read to 65,536 bytes, as the skills read their records.

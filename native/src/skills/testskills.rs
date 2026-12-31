@@ -123,6 +123,10 @@ fn pure(name: &str, a: &Args) -> Result<Option<Tv>, String> {
         "now" => num(sutil::now()),
         "sha256_hex" => ascii(&sutil::sha256_hex(&a.at(0)?)),
         "json_decode" => sutil::json_decode(a.raw(0)?).map_or(Tv::Null, |v| json(&v)),
+        "json_text" => {
+            let v = sutil::json_decode(a.raw(0)?);
+            opt(v.and_then(|v| sutil::str_at(&v, "a")))
+        }
         "read_text" => {
             let max = a.0.get(1).map(|_| a.num(1)).transpose()?;
             opt(sutil::read_text(&a.at(0)?, max))
