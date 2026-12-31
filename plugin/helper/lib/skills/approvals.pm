@@ -2527,7 +2527,11 @@ my $LASTLY = qr/at the (?:very )?end|after (?:this|that) step|in one go|to (?:pu
 # only narrow the approval. It asks when it ends or holds the approval ($STOPS), or says that a yes is still needed ($NEEDS).
 my $IFS = qr/$B(?!given$E)(?:(?:only|but|and) )*(?:not (?:before|until|earlier than|sooner than)|no (?:earlier|sooner) than|conditional on|following|$CONN)(?=\s+\S)/i;
 my $STOPS = qr/$B(?:(?<!not )until|till|unless|void\w*|withdr\w+|revok\w+|expir\w*|lapsed|invalid|not valid(?! (?:before|until))|no longer|cancel\w*|supersed\w*|hold(?:s|ing)?|held|froz\w+|paus\w*|stop\w*|postpon\w*|delay\w*|block\w*|wait(?:s|ed|ing)?|skip\w*|later|tomorrow|tonight|not (?:today|now|for|on|to be (?:pushed|merged|used))|must|should|t[ao]k(?:es?|en|ing) (?:it )?back|took (?:it )?back|(?<!be )used|spent|object\w*|(?:said|says) no|(?:no|without) (?:approval|permission)|never again|chang\w+ (?:his|her|their|its|the|my|our) minds?|(?:do(?:es)? not|never|don['\x{2019}]?t) (?:yet )?(?:push|merge|use|do)\w*)$E|~~/i;
-my $NEEDS = qr/$B(?:approv\w*|confirm\w*|agree\w*|consent\w*|permission|permit\w*|allow\w*|ok|okay\w*|go-ahead|green light|sign(?:s|ed)?[- ]?off|(?:says?|said|gives?|gave) (?:so|yes|go|it|a|the|ok|his|her|their)|(?:a|an|another|new|second|fresh) (?:yes|question|answer)|(?:re-?)?ask(?:s|ed|ing)?|(?:user|you|owner) (?:(?:still|really|also) )?(?:wants?|likes?|decides?|has decided|replies|replied|answers?|answered|is (?:fine|happy|ok))|still wanted|with (?:the |my )?(?:user|owner|you)|погод\w*|підтвер\w*|дозвол\w*|соглас\w*|подтверд\w*|разреш\w*|genehmig\w*|zustimm\w*|bestätig\w*)$E/i;
+my $NEEDS = qr/$B(?:approv\w*|confirm\w*|agree\w*|consent\w*|permission|permit\w*|allow\w*|ok|okay\w*|go-ahead|green light|sign(?:s|ed)?[- ]?off|(?:says?|said|gives?|gave) (?:so|yes|go|it|a|the|ok|his|her|their)|(?:a|an|another|new|second|fresh) (?:yes|question|answer)|(?:re-?)?ask(?:s|ed|ing)?|(?:user|you|owner) (?:(?:still|really|also|has|have) )?(?:wants?|likes?|decides?|has decided|replies|replied|answers?|answered|is (?:fine|happy|ok))|still wanted|with (?:the |my )?(?:user|owner|you)|погод\w*|підтвер\w*|дозвол\w*|соглас\w*|подтверд\w*|разреш\w*|genehmig\w*|zustimm\w*|bestätig\w*)$E/i;
+# "asked at 14:05", "given by the user": a report of what happened, printed. "must be asked", "not answered yet": the yes is
+# still owed.
+my $TOLD = qr/\A(?:(?:the|this|that|yes|question|approval|it|i|we|user|you) )*(?:(?:was|were|is|had|has|been) )*(?:asked|requested|given|answered|confirmed)(?: and (?:asked|requested|given|answered|confirmed))?(?=\s|\z)/i;
+my $OWED = qr/$B(?:(?:re-?)?ask|needs? (?:re-?)?asking|(?:must|to|should|shall|will|can|may) be (?:re-?)?(?:asked|requested|given|answered|confirmed)|(?:not|never|nobody|no one) (?:(?:yet|been|has|was) )*(?:asked|requested|given|answered|confirmed)|no (?:answer|reply)|(?:asked|answered|given|said|says) no)$E/i;
 # Words that hold an act back or say that it ran, as a report tells them; $HOLD has the user's own.
 my $HELD = qr/$B(?:paus\w+|stopp\w+|postpon\w+|delay\w*|block\w*|held|pending|wait\w*|cancel\w*|object\w*|needs?|requires?|again|afterwards|chang\w+ (?:his|her|their|its|the|my|our) minds?|t[ao]k(?:es?|en|ing)|took (?:it )?back|back out|used|pushed|merged|spent|consumed|executed|completed|finished|done|already|went out|not valid|dry[- ]runs?|simulat\w+|rehears\w+|pretend\w*|поче\w+|зачека\w+|подожд\w+|warte\w*)$E|~~/i;
 
@@ -2738,12 +2742,18 @@ sub _part {
     return undef if $t =~ /\b(?!(?:the|this|local|current|same|whole|in|at|of|main)\b)[\w-]+ repo(?:sitory|s)?\b/i;
     # "docs only": what the page or commit is about.
     return 1 if $t =~ /\A([\w-]+) only\z/i && $1 !~ /$WIDER|$HOLD|$HELD/;
+    return 1 if $t =~ /\Anot (?:in|by|through) (?:an? |the )?(?:question )?(?:dialog|chat|text)\z/i;
+    if ($t =~ $TOLD) {
+        my $x = substr($t, $+[0]) =~ s/$B(?:before (?:the|this) (?:compaction|summary|question|build|answer)|at once)$E//gir;
+        return 1 if $x !~ /$WIDER|$STOPS|$HOLD|$IFS|$OWED|$B(?:again|then|but)$E|$B(?:push|merg|ship|publish|tag)\w*$E/i;
+    }
     my $w = sub { my %w; $w{ transcript::stem($_) } = 1 for grep { !/\A(?:after|once|when|whenever|if|as|soon|the|a|an|its|it|is|are|has|have|been|and|only|in|on|of|to|that|this)\z/i } $_[0] =~ /([\w.]*\w)/g; \%w };
     # The question's own condition, told as one: "finished" alone reports a state.
     for my $c ($t =~ /\A(?:(?:only|and) )?$CONN/i ? @$conds : ()) {
         my ($h, $have) = ($w->($t), $w->($c));
         return 0 if %$h && !grep { !$have->{$_} } keys %$h;
     }
+    return undef if $t =~ $OWED;
     # "as step 3 of the plan when CI is green": the rest speaks for itself.
     if ($t =~ s/\A$AS_STEP(?= )//i) { return _part($t =~ s/\A //r, $conds, $st) }
     # "tip when the session began" tells of a time that is over.

@@ -515,20 +515,20 @@ plugin/helper/lib/skills/approvals.pm:731	classes	string	interp	-		$to = [ map {
 plugin/helper/lib/skills/approvals.pm:1069	_branch_word	string	interp	-		return 0 if defined $cwd && -e "$cwd/$w";
 plugin/helper/lib/skills/approvals.pm:1215	_default_branches	string	interp	-		my $x = eval { skills::gitfacts::line(skills::gitfacts::git($cwd, 'symbolic-ref', '--short', '-q', "refs/remotes/$r/HEAD")) };
 plugin/helper/lib/skills/approvals.pm:2485	_split_notes	regex	interp	-		sub _split_notes { my ($l) = @_; return (notes => [ map { $_->[0] =~ s/\A"([^"]*)"\z/$1/r } grep { !$_->[1] } @$l ], adds => [ map { $_->[0] =~ s/\A"([^"]*)"\z/$1/r } grep { $_->[1] } @$l ]) }
-plugin/helper/lib/skills/approvals.pm:2562	_line_of	string	interp	-		my $names = join '|', map { quotemeta } sort { length $b <=> length $a } keys %b, (map { ("$_/$to", $_) } keys %rem), map { ("MR !$_", "PR !$_", "!$_", "#$_") } keys %i;
-plugin/helper/lib/skills/approvals.pm:2567	_line_of	string	interp	-		my $first = join '|', map { quotemeta } $do eq 'push' ? ($to, map { "$_/$to" } keys %rem) : (@{ $r->{src} }, map { ("MR !$_", "PR !$_", "!$_") } keys %i);
-plugin/helper/lib/skills/approvals.pm:2607	_line_of	string	interp	-		my $tgt = $f->{targets} =~ s{(\([^()]*$SHAS (?:$SINCE)), before ([^(),;]+)\)}{ (_part("after $2", $conds) // 1) == 0 ? "$1)" : "$1, before $2)" }ger;
-plugin/helper/lib/skills/approvals.pm:2648	_fields	regex	interp	-		$t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?(?:$intro)?"([^\n]*?\?)"(?=[ )\x{b7}\x{2014},.;:]|\z)\)?/ my ($all, $q) = ($&, $1); $q !~ m{"} || index($said, ' ' . _same_words($q)) >= 0 ? (push(@asked, $q), ' ')[1] : $all /ge;
-plugin/helper/lib/skills/approvals.pm:2789	_outside	string	interp	-		my $same = _only($o->{acts}{merge} ? 'merge' : 'push', join '|', map { quotemeta } sort { length $b <=> length $a } @b, $o->{remote}, (map { "$o->{remote}/$_" } @b), map { ("MR !$_", "PR !$_", "!$_", "#$_") } @{ $o->{ids} });
-plugin/helper/lib/skills/approvals.pm:3225	hash_path	string	interp	-		return "$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json";
-plugin/helper/lib/skills/approvals.pm:3244	_found	string	interp	-		my $p = "$r/.sessions/$rel";
-plugin/helper/lib/skills/approvals.pm:3247	_found	string	interp	-		return "$ctx->{root}/.sessions/$rel";
-plugin/helper/lib/skills/approvals.pm:3364	transcript_path	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
-plugin/helper/lib/skills/approvals.pm:3369	transcript_path	string	interp	$slug		my $p = "$cfg/projects/$slug/$sid.jsonl";
-plugin/helper/lib/skills/approvals.pm:3429	claim_path	string	interp	-		sub claim_path { my ($ctx, $s) = @_; return "$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json" }
-plugin/helper/lib/skills/approvals.pm:3436	claim_found	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
-plugin/helper/lib/skills/approvals.pm:3446	successor_claim	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
-plugin/helper/lib/skills/approvals.pm:3501	_in_store	string	interp	-		return 1 if index($p, "$r/") == 0;
+plugin/helper/lib/skills/approvals.pm:2566	_line_of	string	interp	-		my $names = join '|', map { quotemeta } sort { length $b <=> length $a } keys %b, (map { ("$_/$to", $_) } keys %rem), map { ("MR !$_", "PR !$_", "!$_", "#$_") } keys %i;
+plugin/helper/lib/skills/approvals.pm:2571	_line_of	string	interp	-		my $first = join '|', map { quotemeta } $do eq 'push' ? ($to, map { "$_/$to" } keys %rem) : (@{ $r->{src} }, map { ("MR !$_", "PR !$_", "!$_") } keys %i);
+plugin/helper/lib/skills/approvals.pm:2611	_line_of	string	interp	-		my $tgt = $f->{targets} =~ s{(\([^()]*$SHAS (?:$SINCE)), before ([^(),;]+)\)}{ (_part("after $2", $conds) // 1) == 0 ? "$1)" : "$1, before $2)" }ger;
+plugin/helper/lib/skills/approvals.pm:2652	_fields	regex	interp	-		$t =~ s/ ?(?:\(|\x{2014} ?|, ?)? ?(?:$intro)?"([^\n]*?\?)"(?=[ )\x{b7}\x{2014},.;:]|\z)\)?/ my ($all, $q) = ($&, $1); $q !~ m{"} || index($said, ' ' . _same_words($q)) >= 0 ? (push(@asked, $q), ' ')[1] : $all /ge;
+plugin/helper/lib/skills/approvals.pm:2799	_outside	string	interp	-		my $same = _only($o->{acts}{merge} ? 'merge' : 'push', join '|', map { quotemeta } sort { length $b <=> length $a } @b, $o->{remote}, (map { "$o->{remote}/$_" } @b), map { ("MR !$_", "PR !$_", "!$_", "#$_") } @{ $o->{ids} });
+plugin/helper/lib/skills/approvals.pm:3235	hash_path	string	interp	-		return "$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json";
+plugin/helper/lib/skills/approvals.pm:3254	_found	string	interp	-		my $p = "$r/.sessions/$rel";
+plugin/helper/lib/skills/approvals.pm:3257	_found	string	interp	-		return "$ctx->{root}/.sessions/$rel";
+plugin/helper/lib/skills/approvals.pm:3374	transcript_path	code	concat	-		my $cfg = skills::util::env('CLAUDE_CONFIG_DIR') // ((skills::util::env('HOME') // '') . '/.claude');
+plugin/helper/lib/skills/approvals.pm:3379	transcript_path	string	interp	$slug		my $p = "$cfg/projects/$slug/$sid.jsonl";
+plugin/helper/lib/skills/approvals.pm:3439	claim_path	string	interp	-		sub claim_path { my ($ctx, $s) = @_; return "$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json" }
+plugin/helper/lib/skills/approvals.pm:3446	claim_found	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
+plugin/helper/lib/skills/approvals.pm:3456	successor_claim	string	interp	-		my $p = _found($ctx, "$SUCCESSORS_DIR/$s.json");
+plugin/helper/lib/skills/approvals.pm:3511	_in_store	string	interp	-		return 1 if index($p, "$r/") == 0;
 plugin/helper/lib/skills/begin.pm:92	run	string	interp	$topic		my $want = "$ctx->{root}/$g->{repo}/$topic";
 plugin/helper/lib/skills/begin.pm:122	run	string	interp	$bucket		$stage = "$bucket/.staging/$id->{sid8}-$nonce";
 plugin/helper/lib/skills/begin.pm:127	run	string	interp	$bucket		skills::util::mkdir_p("$bucket/.staging");
