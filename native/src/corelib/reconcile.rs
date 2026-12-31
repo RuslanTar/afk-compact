@@ -11,7 +11,7 @@ use super::dispatch::{self, Dated};
 use super::orphans::{id6_of, mod_nonce};
 use super::rc::{Emit, RunCtx};
 use super::reconcile_state::{
-    self as state, State, Summary, epoch, first, has, is, key, number, on, one,
+    self as state, State, Summary, epoch, first, has, is, key, number, on, one, same,
 };
 use super::rollup;
 use super::sweep;
@@ -151,14 +151,17 @@ enum Scope {
     Main,
     Sub,
     Unknown,
+    /// A word that is none of these (a damaged meta): neither main nor a subagent, and nothing proves it.
+    Other,
 }
 
 impl Scope {
     /// A meta's word.
     fn of(v: Option<&Val>) -> Scope {
-        match v.and_then(util::scalar) {
+        match str_of(v) {
             Some(p) if util::is(&p, "main") => Scope::Main,
             Some(p) if util::is(&p, "sub") => Scope::Sub,
+            Some(p) if !util::is(&p, "unknown") => Scope::Other,
             _ => Scope::Unknown,
         }
     }
@@ -168,6 +171,7 @@ impl Scope {
             Scope::Main => "main",
             Scope::Sub => "sub",
             Scope::Unknown => "unknown",
+            Scope::Other => "other",
         }
     }
 
@@ -176,7 +180,7 @@ impl Scope {
         match self {
             Scope::Main => PStr::ascii("main"),
             Scope::Sub => agent.cloned().unwrap_or_else(|| PStr::ascii("sub-unknown")),
-            Scope::Unknown => PStr::ascii("unattributed"),
+            Scope::Unknown | Scope::Other => PStr::ascii("unattributed"),
         }
     }
 }
@@ -214,8 +218,9 @@ fn val(v: &Val, k: &str) -> Val {
     at(v, k).cloned().unwrap_or(Val::Null)
 }
 
+/// `"$v"` when `$v` is defined.
 fn str_of(v: Option<&Val>) -> Option<PStr> {
-    v.and_then(util::scalar)
+    v.and_then(state::text_of)
 }
 
 fn opt(p: Option<&PStr>) -> Val {
@@ -332,7 +337,7 @@ impl Run<'_> {
     /// The record of a nonce.
     fn record(&self, nonce: Option<&PStr>) -> Option<&Val> {
         let nonce = nonce?;
-        let own = |d: &&Dated| str_of(d.rec.get("nonce")).is_some_and(|n| util::eq(&n, nonce));
+        let own = |d: &&Dated| str_of(d.rec.get("nonce")).is_some_and(|n| same(&n, nonce));
         self.disp.iter().rev().find(own).map(|d| &d.rec)
     }
 
@@ -380,7 +385,7 @@ impl Run<'_> {
         if !subc.is_empty() || self.pool.iter().any(open) {
             self.read_subagents(rc)?;
         }
-        self.match_rows();
+        self.match_rows()?;
         // the items the boundary rows proved, as they are now
         let p3: BTreeMap<Vec<u8>, Item> = self
             .pool
@@ -402,18 +407,18 @@ impl Run<'_> {
         if root_ok {
             self.stashes(rc, n, &p3)?;
         }
-        self.boundary_rows(rc);
+        self.boundary_rows(rc)?;
         if root_ok && !self.late() {
             self.fill(rc, n, subc)?;
         }
         self.close_items();
         if !self.late() {
-            self.unresolved(rc, n);
+            self.unresolved(rc, n)?;
         }
         if let Some(cutoff) = self.ask.cutoff.filter(|_| !self.late()) {
-            self.order(rc, n, cutoff);
+            self.order(rc, n, cutoff)?;
         }
-        self.undelivered(rc, n);
+        self.undelivered(rc, n)?;
         let acc = self.st.bounds.iter().filter(|b| has(b, "by")).count();
         if acc as f64 != counts::stored_count(&self.sd) {
             let owner = Owner {
@@ -435,9 +440,10 @@ impl Run<'_> {
         self.st
             .ingest_rolls(&util::join(&[&self.sd, b"/compactions.jsonl"]), max);
         if let Some(tp) = util::plain(&self.ask.transcript).filter(|t| !t.b.is_empty()) {
-            let same = str_of(self.st.main.0.get("path"))
-                .is_some_and(|p| util::eq(&p, &tp) || state::same_windows_path(&p.b, &tp.b));
-            if !same {
+            state::rows(&self.st.bounds)?;
+            let known = str_of(self.st.main.0.get("path"))
+                .is_some_and(|p| same(&p, &tp) || state::same_windows_path(&p.b, &tp.b));
+            if !known {
                 self.st.main.0 = jsonc::map(vec![("path", self.ask.transcript.clone())]);
             }
             self.main_end = state::ingest_bounds(
@@ -463,7 +469,7 @@ impl Run<'_> {
             let g = self.grammar(rc);
             let mut failed = None;
             let agent = PStr::bytes(&f.agent_id);
-            let mut entry = std::mem::replace(self.st.sub_at(&f.path), Val::Null);
+            let mut entry = std::mem::replace(self.st.sub_at(&f.path)?, Val::Null);
             let to_end = state::ingest_bounds(
                 &mut entry,
                 &f.path,
@@ -489,7 +495,7 @@ impl Run<'_> {
                     }
                 },
             );
-            *self.st.sub_at(&f.path) = entry;
+            *self.st.sub_at(&f.path)? = entry;
             if let Some(e) = failed {
                 return Err(e.into());
             }
@@ -563,7 +569,9 @@ impl Run<'_> {
     }
 
     /// reconcile::_match: boundary rows to PostCompacts.
-    fn match_rows(&mut self) {
+    fn match_rows(&mut self) -> Result<(), Stop> {
+        state::rows(&self.st.bounds)?;
+        state::rows(&self.st.sbounds)?;
         let (pool, st) = (&mut self.pool, &mut self.st);
         let place = |pool: &[Item], b: &Val| {
             let by = key(b, "by")?;
@@ -619,7 +627,7 @@ impl Run<'_> {
                     let e = number(b, "e");
                     let own = |a: &PStr| {
                         let got = str_of(b.get("a")).unwrap_or_else(|| PStr::ascii(""));
-                        util::eq(&got, a)
+                        same(&got, a)
                     };
                     !has(b, "by")
                         && e >= it.e - TOL_S
@@ -645,6 +653,7 @@ impl Run<'_> {
                 it.p3 = (!beside).then_some(Scope::Main);
             }
         }
+        Ok(())
     }
 
     /// `$scan_of`: a stub's scan, else its text's in the form its meta or its dispatch record names.
@@ -686,7 +695,7 @@ impl Run<'_> {
     ) -> Result<bool, Stop> {
         let s = self.scan_of(rc, f, text)?;
         let mut rels: BTreeMap<Vec<u8>, PStr> = BTreeMap::new();
-        for rel in self.st.copied.values().filter_map(util::scalar) {
+        for rel in self.st.copied.values().filter_map(state::text_of) {
             if !rel.b.is_empty() {
                 rels.entry(rel.key_form().into_owned()).or_insert(rel);
             }
@@ -695,7 +704,7 @@ impl Run<'_> {
             let path = Self::under_root(rc, &rel);
             let (sha, fm) = copies::copy_sha(&path.b);
             let other =
-                own.is_some_and(|own| str_of(fm.get("nonce")).is_some_and(|n| !util::eq(&n, own)));
+                own.is_some_and(|own| str_of(fm.get("nonce")).is_some_and(|n| !same(&n, own)));
             if sha.is_some_and(|sha| util::is(&sha, &s.sha256)) && !other {
                 let save = Held {
                     rel: Some(rel),
@@ -731,7 +740,7 @@ impl Run<'_> {
                 && d.epoch <= e + 1.0
                 && dispatch::is_native(Some(&d.rec)) == native
         });
-        let own = |r: &&Val| str_of(r.get("agent_id")).is_some_and(|a| util::eq(&a, &agent));
+        let own = |r: &&Val| str_of(r.get("agent_id")).is_some_and(|a| same(&a, &agent));
         let r = guess.into_iter().chain(newest.map(|d| &d.rec)).find(own)?;
         str_of(r.get("nonce"))
     }
@@ -782,7 +791,7 @@ impl Run<'_> {
             ];
             let hit = named
                 .iter()
-                .find_map(|k| self.st.mism.get(k).and_then(util::scalar));
+                .find_map(|k| self.st.mism.get(k).and_then(state::text_of));
             rel = hit.filter(|r| !r.b.is_empty());
         }
         let path = rel.as_ref().map(|r| Self::under_root(rc, r));
@@ -806,7 +815,7 @@ impl Run<'_> {
     fn held(&self, it: &Item) -> Option<PStr> {
         let by_id6 = self.st.copied.get(&it.id6);
         let rel = by_id6.or_else(|| self.copied(str_of(it.m.get("nonce")).as_ref()))?;
-        util::scalar(rel)
+        state::text_of(rel)
     }
 
     /// Step 0: a stash its PostCompact deferred for want of a scope proof.
@@ -928,7 +937,7 @@ impl Run<'_> {
             content_name: it.stale,
             agent: how.agent.clone(),
             tokens,
-            cwd: util::scalar(at(&it.m, "cwd").unwrap_or(&self.ask.cwd)).map(|c| c.b),
+            cwd: state::text_of(at(&it.m, "cwd").unwrap_or(&self.ask.cwd)).map(|c| c.b),
             transcript: tp,
             trigger: trigger.clone(),
             dispatch: rec.clone().filter(|_| mn.is_some()),
@@ -975,6 +984,10 @@ impl Run<'_> {
             Some(d) => str_of(d.get("nonce")),
             None => mn.clone(),
         };
+        let tags = drec.as_ref().and_then(|d| d.get("tags"));
+        if util::truthy(tags) && !matches!(tags, Some(Val::Arr(_))) {
+            return Err(Stop::die("a dispatch record's tags are no list"));
+        }
         let measured = drec.as_ref().is_some_and(|d| match d.get("tags") {
             Some(Val::Arr(t)) => t
                 .iter()
@@ -1157,7 +1170,7 @@ impl Run<'_> {
         let Some(text): Option<Text> = fs::read_file(&self.pending(f), None) else {
             return Ok(());
         };
-        let word = |v: &Val| util::scalar(v).unwrap_or_else(|| PStr::ascii(""));
+        let word = |v: &Val| state::text_of(v).unwrap_or_else(|| PStr::ascii(""));
         let kept = self
             .st
             .copied
@@ -1289,7 +1302,7 @@ impl Run<'_> {
             content_name: stale,
             agent: agent.clone(),
             tokens: two(m.get("tokens")),
-            cwd: util::scalar(&or_ask("cwd", &self.ask.cwd)).map(|c| c.b),
+            cwd: state::text_of(&or_ask("cwd", &self.ask.cwd)).map(|c| c.b),
             transcript: util::scalar(&transcript),
             trigger: trigger.clone(),
             dispatch: drec.clone(),
@@ -1349,16 +1362,17 @@ impl Run<'_> {
             mn.as_ref(),
         );
         let actor = scope.actor(agent.as_ref());
+        state::rows(&self.st.rolls_l)?;
         let rolled = self.st.rolls_l.iter().find(|r| {
             key(r, "id6").is_some_and(|i| i == id6)
                 || mn
                     .as_ref()
-                    .is_some_and(|mn| str_of(r.get("nonce")).is_some_and(|n| util::eq(&n, mn)))
+                    .is_some_and(|mn| str_of(r.get("nonce")).is_some_and(|n| same(&n, mn)))
         });
         if let Some(r) = rolled {
             // the rollup row names the deferred dispatch's actor: when the slot differs, a row says whose
             // the copy is
-            let same = str_of(r.get("actor")).is_some_and(|a| util::eq(&a, &actor));
+            let same = str_of(r.get("actor")).is_some_and(|a| same(&a, &actor));
             let r_id6 = at(r, "id6").cloned().unwrap_or_else(|| bytes(&id6));
             if !same
                 && first(
@@ -1507,7 +1521,7 @@ impl Run<'_> {
     }
 
     /// One compaction_boundary row a nonce: a main boundary row's sizes beside its rollup row.
-    fn boundary_rows(&mut self, rc: &mut RunCtx) {
+    fn boundary_rows(&mut self, rc: &mut RunCtx) -> Result<(), Stop> {
         /// A boundary row to place: its pool item, its nonce, its rollup row.
         struct Todo {
             bound: usize,
@@ -1533,6 +1547,9 @@ impl Run<'_> {
                 };
                 names.iter().find_map(|k| at(m, k)).cloned()
             });
+            if nonce.is_some() {
+                state::rows(rolls)?;
+            }
             let nk = nonce.as_ref().map(of_key);
             let roll = nk.as_ref().and_then(|nk| {
                 let own = |r: &Val| {
@@ -1554,6 +1571,7 @@ impl Run<'_> {
             if !has(b, "e") {
                 continue;
             }
+            state::rows(rolls)?;
             for (i, r) in rolls.iter().enumerate() {
                 let free = key(r, "nonce").is_some_and(|n| !taken.contains(&n));
                 let main =
@@ -1623,6 +1641,7 @@ impl Run<'_> {
             rc.emit_with("compaction_boundary", row, &how);
             self.st.cbn.insert(nk, one());
         }
+        Ok(())
     }
 
     /// reconcile::_fill: a subagent copy that names no agent gets it from a subagent's boundary row: by
@@ -1642,7 +1661,7 @@ impl Run<'_> {
             if on(&self.st.fill, &it.id6) {
                 continue;
             }
-            let rel = self.st.copied.get(&it.id6).and_then(util::scalar);
+            let rel = self.st.copied.get(&it.id6).and_then(state::text_of);
             let Some(rel) = rel.filter(|r| !r.b.is_empty()) else {
                 continue; // not saved yet
             };
@@ -1665,7 +1684,7 @@ impl Run<'_> {
             let same = |k: &str, want: Option<&PStr>| {
                 let own = |b: &&usize| {
                     let got = str_of(self.st.sbounds[**b].get(k));
-                    got.zip(want).is_some_and(|(g, w)| util::eq(&g, w))
+                    got.zip(want).is_some_and(|(g, w)| same(&g, w))
                 };
                 all.iter().filter(free).find(own).copied()
             };
@@ -1754,7 +1773,7 @@ impl Run<'_> {
     }
 
     /// Step 2: dispatches older than ten minutes with no outcome.
-    fn unresolved(&mut self, rc: &mut RunCtx, n: &mut Counts) {
+    fn unresolved(&mut self, rc: &mut RunCtx, n: &mut Counts) -> Result<(), Stop> {
         let mut post: HashSet<Vec<u8>> = HashSet::new();
         for it in &self.pool {
             post.extend(
@@ -1796,9 +1815,12 @@ impl Run<'_> {
             }
             // closed by the mod: an outcome, not an unresolved compaction
             let native = native.get_or_insert_with(|| native_ran(rc));
+            if native.contains(&nk) {
+                continue;
+            }
+            state::rows(&self.st.rolls_l)?;
             let rolled = |r: &Val| key(r, "nonce").unwrap_or_default() == nk;
-            if native.contains(&nk)
-                || self.st.rolls_l.iter().any(rolled)
+            if self.st.rolls_l.iter().any(rolled)
                 || fs::path(&self.pending(&util::join(&[&nk, b".mod.md"]))).exists()
             {
                 continue;
@@ -1812,10 +1834,11 @@ impl Run<'_> {
             self.st.logged.insert(mark, one());
             n.unresolved += 1;
         }
+        Ok(())
     }
 
     /// Step 3: the order canary, for rows after this session's first record.
-    fn order(&mut self, rc: &mut RunCtx, n: &mut Counts, cutoff: f64) {
+    fn order(&mut self, rc: &mut RunCtx, n: &mut Counts, cutoff: f64) -> Result<(), Stop> {
         for b in &mut self.st.bounds {
             let e = number(b, "e");
             if has(b, "by") || e < cutoff || self.now - e <= 15.0 {
@@ -1823,7 +1846,11 @@ impl Run<'_> {
             }
             let mark = util::join(&[b"order_anomaly:", &key(b, "u").unwrap_or_default()]);
             let near = |r: &Val| (number(r, "e") - e).abs() <= 120.0;
-            if on(&self.st.logged, &mark) || self.st.rolls_l.iter().any(near) {
+            if on(&self.st.logged, &mark) {
+                continue;
+            }
+            state::rows(&self.st.rolls_l)?;
+            if self.st.rolls_l.iter().any(near) {
                 continue;
             }
             let row = vec![
@@ -1835,6 +1862,7 @@ impl Run<'_> {
             io_set(b, "by", jsonc::s("-"));
             n.order_anomaly += 1;
         }
+        state::rows(&self.st.rolls_l)?;
         for r in &mut self.st.rolls_l {
             let e = number(r, "e");
             if util::truthy(r.get("ck"))
@@ -1862,11 +1890,13 @@ impl Run<'_> {
             self.st.logged.insert(mark, one());
             n.order_anomaly += 1;
         }
+        Ok(())
     }
 
     /// Step 4: main resume blocks that no turn got. An idle compaction's block that still waits on disk is
     /// looked at again.
-    fn undelivered(&mut self, rc: &mut RunCtx, n: &mut Counts) {
+    fn undelivered(&mut self, rc: &mut RunCtx, n: &mut Counts) -> Result<(), Stop> {
+        state::rows(&self.st.rolls_l)?;
         for i in 0..self.st.rolls_l.len() {
             let r = &self.st.rolls_l[i];
             let nonce = str_of(r.get("nonce")).filter(|_| {
@@ -1895,6 +1925,7 @@ impl Run<'_> {
             self.st.logged.insert(mark, one());
             n.undelivered += 1;
         }
+        Ok(())
     }
 }
 
@@ -1911,7 +1942,7 @@ fn two(v: Option<&Val>) -> (Val, Val) {
 
 /// A value as a hash's key.
 fn of_key(v: &Val) -> Vec<u8> {
-    util::scalar(v).map_or(Vec::new(), |p| p.key_form().into_owned())
+    state::text_of(v).map_or(Vec::new(), |p| p.key_form().into_owned())
 }
 
 /// `m{(?:\A|/)compact/subagents/[^/]+\z}`.

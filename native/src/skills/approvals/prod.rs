@@ -10,7 +10,7 @@ const CLAUSE_WORDS: &str = "and then also plus or after afterwards before so to 
     with via using by once xargs tee the a an it them this that";
 
 /// `$skills::risk::PROD_WRITE_RE` (risk.pm).
-const RISK_WRITE: &str = r"\b(?:insert|update|delete|drop|alter|truncate|create|grant|revoke|merge|upsert|replace|put|post|patch|apply|scale|restart|rollout|migrate|seed|reset|destroy|rm|mv|cp|write|exec)\b";
+pub const RISK_WRITE: &str = r"\b(?:insert|update|delete|drop|alter|truncate|create|grant|revoke|merge|upsert|replace|put|post|patch|apply|scale|restart|rollout|migrate|seed|reset|destroy|rm|mv|cp|write|exec)\b";
 
 /// What a flag takes.
 enum Takes {

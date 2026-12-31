@@ -2,8 +2,7 @@
 //! rules): whether a lost shell may be started again by itself, once per resume and twice per chain. It
 //! never runs the command.
 //!
-//! An own handoff's recipe with no job record needs the risk classifier: such a call goes to Perl before
-//! anything is written (jobs.rs `recipe_effects`).
+//! An own handoff's recipe with no job record is judged by the risk classifier (jobs.rs `recipe_effects`).
 
 use super::cli::{self, Cli, End};
 use super::core_calls;
@@ -186,7 +185,7 @@ fn shell(
     let rl = settings_rules::relaunch(&c.rc.ctx, &c.rc.settings);
     let rel = relation(c, id, origin);
     let recipe = found.as_ref().map(|(r, _)| r);
-    let rr = recipe_run(c, origin, task, found.as_ref(), rel)?;
+    let rr = recipe_run(c, origin, task, found.as_ref(), &rl, rel)?;
     let cwd = sutil::cwd();
     let current = current(id);
     let ask = jobs::Ask {
@@ -318,10 +317,11 @@ pub fn current(id: &Identity) -> Current {
 
 /// skills::heal::_recipe_run: an own handoff's recipe in the place of a missing record.
 fn recipe_run(
-    c: &Sctx,
+    c: &mut Sctx,
     origin: &PStr,
     task: &PStr,
     found: Option<&(Recipe, PStr)>,
+    rl: &Relaunch,
     rel: &str,
 ) -> Result<Option<RecipeRun>, End> {
     let Some((recipe, edir)) = found.filter(|_| rel != "other") else {
@@ -352,7 +352,8 @@ fn recipe_run(
             ("pass", why.to_string())
         }
     };
-    let effects = jobs::recipe_effects(&command)?;
+    let dir = cwd.clone().unwrap_or_else(sutil::cwd);
+    let effects = jobs::recipe_effects(c, &command, recipe, rl, &dir, &watch)?;
     Ok(Some(RecipeRun {
         command,
         cwd,

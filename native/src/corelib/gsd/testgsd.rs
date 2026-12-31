@@ -27,6 +27,11 @@ pub(in crate::corelib) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, Str
             opt(transcript_path(a.opt(0), a.opt(1), &dirs).as_deref())
         }
         "gsd_session" => sessions(a)?,
+        "gsd_damaged" => damaged(a)?,
+        "ioreg" => {
+            let p = crate::corelib::plugver::ioreg(&fs::path(a.at(0)?));
+            opt(p.map(|p| fs::os_text(p.as_os_str())).as_deref())
+        }
         _ => return Ok(None),
     })))
 }
@@ -77,6 +82,69 @@ fn answer(s: &Session) -> Tv {
         ("root", some(s.root.as_ref())),
         ("reenter", some(s.reenter.as_ref())),
     ])
+}
+
+/// The value a dotted path names in a state (`*`: the first key).
+fn place<'a>(v: &'a mut Val, path: &[&str]) -> Option<&'a mut Val> {
+    let Some((w, rest)) = path.split_first() else {
+        return Some(v);
+    };
+    if v.is_hash() {
+        let mut keys: Vec<PStr> = v.entries().iter().map(|(k, _)| k.clone()).collect();
+        keys.sort_by(|a, b| a.key_form().cmp(&b.key_form()));
+        let first = keys.first().cloned().unwrap_or(PStr::ascii("none"));
+        let k = if *w == "*" { first } else { PStr::ascii(w) };
+        if !keys.iter().any(|n| util::eq(n, &k)) {
+            v.set_key(&k, Val::Null);
+        }
+        let Val::Map(kv) = v else {
+            return None;
+        };
+        let at = kv.iter_mut().find(|(n, _)| util::eq(n, &k))?;
+        return place(&mut at.1, rest);
+    }
+    match v {
+        Val::Arr(l) if *w == "0" => place(l.first_mut()?, rest),
+        _ => None,
+    }
+}
+
+/// As `sessions`, then a line count, a path in the cache's state and the JSON value put there between
+/// the first scan and the second.
+fn damaged(a: &Args) -> Result<Tv, String> {
+    let ctx = Ctx::load(a.at(0)?);
+    let whole = std::fs::read(fs::path(a.at(1)?)).map_err(|e| e.to_string())?;
+    let here = a.opt(2).map(PStr::bytes);
+    let dir = a.at(3)?;
+    let cache = util::join(&[dir, b"/", state::CACHE.as_bytes()]);
+    let copy = util::join(&[dir, b"/grow.jsonl"]);
+    let _ = std::fs::remove_file(fs::path(&cache));
+    let _ = std::fs::remove_file(fs::path(&copy));
+    let lines: Vec<&[u8]> = whole.split_inclusive(|c| *c == b'\n').collect();
+    let cut: usize = a.str(5)?.parse().map_err(|e| format!("{e}"))?;
+    let read = |l: &[&[u8]]| -> Result<(Scan, Status), String> {
+        crate::lock::append(&copy, &l.concat()).map_err(|e| e.to_string())?;
+        let names = driver_names(&Val::Null);
+        Ok(scan(&copy, Some(&cache), 600_000, names, &ctx.brand))
+    };
+    read(&lines[..cut])?;
+    let raw = fs::read_file(&cache, None).ok_or("no cache")?;
+    let mut c = jsonc::decode(&raw).map_err(|e| e.0)?;
+    let odd = jsonc::decode(a.at(7)?).map_err(|e| e.0)?;
+    let path: Vec<&str> = a.str(6)?.split('.').collect();
+    if let Some(v) = place(c.hash("state"), &path) {
+        *v = odd;
+    }
+    let b = [&jsonc::encode_bytes(&c)[..], b"\n"].concat();
+    util::write_atomic(&cache, &b, 0o600).map_err(|e| e.to_string())?;
+    let (st, status) = read(&lines[cut..])?;
+    let s = match status {
+        Status::Ok => answer_of(st, here),
+        _ => Session::unread(),
+    };
+    let mut out = vec![text(&PStr::ascii(s.status))];
+    out.extend(s.lines.iter().map(text));
+    Ok(Tv::Arr(out))
 }
 
 /// A plugin root, the transcript, the folder, the cache folder, the user's loops, then line counts: a

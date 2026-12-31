@@ -1,8 +1,9 @@
 {
  "id": "WIN-ID-03 (Windows pids: close_gone writes a gone twin only for a pid that surely ended)",
- "note": "When a session starts again (SessionStart resume), sessions::close_gone gives each of its other live- records of this host whose process is gone (sessions::_gone) an ended- twin, reason gone, which every reader then takes as ended for good. Under Git Bash's perl the records name Windows pids (seams as WIN-ID-01): a pid only `ps -W` lists is alive-unknown and gets no twin, with or without a recorded start; a winpid that maps to a running MSYS pid with the recorded start gets none; one that maps to it with another start (the pid was reused) and one that neither maps nor is listed get the twin",
+ "note": "Perl only (STORE_HELPER): its seams stand in for the Perl of Git Bash, which the native helper has no part of. When a session starts again (SessionStart resume), sessions::close_gone gives each of its other live- records of this host whose process is gone (sessions::_gone) an ended- twin, reason gone, which every reader then takes as ended for good. Under Git Bash's perl the records name Windows pids (seams as WIN-ID-01): a pid only `ps -W` lists is alive-unknown and gets no twin, with or without a recorded start; a winpid that maps to a running MSYS pid with the recorded start gets none; one that maps to it with another start (the pid was reused) and one that neither maps nor is listed get the twin",
  "now": "2026-10-21T10:00:00+00:00",
  "tz": "UTC",
+ "env": {"STORE_HELPER": "perl"},
  "steps": [
   {"name": "stand-in /proc, winpid map, ps -W listing; the session's records of earlier processes",
    "setup": [

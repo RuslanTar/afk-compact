@@ -164,12 +164,19 @@ pub(super) fn machine() -> Option<String> {
     Some(crate::sha::hex256(&[b"machine\n", &raw[..]].concat())[..16].to_string())
 }
 
+/// macOS's ioreg: its own place, else the first of that name on PATH; never its whole path under a
+/// folder of PATH, as run::which looks for a name with a `/`.
+pub(super) fn ioreg(own: &std::path::Path) -> Option<std::path::PathBuf> {
+    if crate::proc::run::executable(own) {
+        return Some(own.to_path_buf());
+    }
+    crate::proc::run::which("ioreg")
+}
+
 #[cfg(target_os = "macos")]
 fn machine_id() -> Option<Vec<u8>> {
     use crate::proc::run;
-    let io = ["/usr/sbin/ioreg", "ioreg"]
-        .into_iter()
-        .find_map(run::which)?;
+    let io = ioreg(std::path::Path::new("/usr/sbin/ioreg"))?;
     let mut env = run::perl_route_env();
     env.push(("LC_ALL".into(), Some("C".into())));
     let argv = [
@@ -200,10 +207,14 @@ fn machine_id() -> Option<Vec<u8>> {
 
 /// plugver::_same_machine: by its machine id, else by the host's name.
 pub(super) fn same_machine(j: &Val, machine: Option<&str>) -> bool {
+    on_machine(j, machine, &ident::host())
+}
+
+fn on_machine(j: &Val, machine: Option<&str>, host: &str) -> bool {
     if let (Some(rm), Some(m)) = (j.at("machine").plain(), machine) {
         return util::is(&rm, m);
     }
-    let host = PStr::bytes(ident::host().as_bytes());
+    let host = PStr::chars(host);
     j.at("host").plain().is_some_and(|h| util::eq(&h, &host))
 }
 
@@ -289,4 +300,20 @@ pub fn line(rc: &mut RunCtx) -> Option<PStr> {
         );
     }
     Some(cat!(l, ": /reload-plugins"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_host_name_outside_ascii_is_compared_as_text() {
+        let rec = |t: &str| jsonc::decode(t.as_bytes()).unwrap();
+        let here = "{\"host\":\"m\u{fc}nchen\"}";
+        assert!(on_machine(&rec(here), Some("ab"), "m\u{fc}nchen"));
+        assert!(!on_machine(&rec(here), None, "munchen"));
+        let id = r#"{"host":"x","machine":"ab"}"#;
+        assert!(on_machine(&rec(id), Some("ab"), "y") && !on_machine(&rec(id), Some("cd"), "x"));
+        assert!(on_machine(&rec(id), None, "x"));
+    }
 }

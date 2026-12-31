@@ -53,8 +53,11 @@ fn as_called(c: &Case, mut n: Ran) -> Ran {
         .map(|(n, _)| n)
     {
         let text = String::from_utf8(std::mem::take(out)).unwrap();
-        // what the command prints waits for the exit, so the answer is the first line
-        let (answer, said) = text.split_once('\n').unwrap();
+        // the answer is the last line, unless the command's own line waits for the exit
+        let lines: Vec<&str> = text.split_inclusive('\n').collect();
+        let own = |l: &&&str| l.starts_with("{\"id\":null,\"out\":");
+        let answer = lines.iter().find(own).unwrap().trim_end();
+        let said: String = lines.iter().filter(|l| !own(l)).copied().collect();
         let answer = answer.strip_prefix("{\"id\":null,\"out\":").unwrap();
         *code = answer.trim_end_matches('}').parse().unwrap();
         *out = said.as_bytes().to_vec();
@@ -882,6 +885,15 @@ fn ended_sessions_are_finished() {
         ended(marked("a damaged cursor"), OTHER)
             .file("w/.watch/.orphans/.fullscan", "{\"v\":")
             .step(call(&w, orphans)),
+        ended(marked("a seam that cannot copy"), OTHER)
+            .file(src, "x")
+            .step(Step {
+                env: vec![(
+                    "STORE_TEST_FINISH_GOLIVE",
+                    format!("{OTHER}={}={}/a/b", w.at(src), w.at(src)).into(),
+                )],
+                ..call(&w, orphans)
+            }),
         plain("nothing at all")
             .step(call(&w, full))
             .step(call(&w, orphans)),
@@ -1303,6 +1315,176 @@ fn what_a_run_out_of_time_leaves() {
     assert!(out(&r[2], 0).contains("waited\\\":1"), "{}", out(&r[2], 0));
     assert!(out(&r[3], 0).contains("n:0f0f0f0f"), "{}", out(&r[3], 0));
     assert!(out(&r[6], 0).contains("saved\\\":"), "{}", out(&r[6], 0));
+}
+
+/// What is left of a run: the names of the files, an address in one as 0.
+fn names(r: &Ran) -> Vec<String> {
+    let name = |p: &std::path::Path| {
+        let p = p.to_str().unwrap();
+        match p.split_once("(0x") {
+            Some((a, b)) => {
+                let b = b.trim_start_matches(|c: char| c.is_ascii_hexdigit());
+                format!("{a}(0x{b}")
+            }
+            None => p.to_string(),
+        }
+    };
+    let l = r
+        .iter()
+        .enumerate()
+        .flat_map(|(i, s)| s.1.iter().map(move |f| (i, f)));
+    let l = l.filter(|(_, f)| f.2.is_some());
+    l.map(|(i, f)| format!("{i} {}", name(&f.0))).collect()
+}
+
+/// State, metas and records of a form no helper writes: where Perl's run dies the stash stays, and no
+/// value that is there reads as none.
+#[test]
+fn a_damaged_file_never_settles_a_stash() {
+    let w = world("rec-damaged");
+    let one = summary(N1, "main", "one");
+    let rec = |more: &str| record(N1, 60.0, "mod-hook", more);
+    let st = at("/reconcile.json");
+    let agent = "x/t/subagents/agent-aa11.jsonl";
+    let mod_stash = |name: &str, more: &str| {
+        put(base(name), rec(more)).file(&at("/pending/a1b2c3d4.mod.md"), &one)
+    };
+    let state = |json: &str| {
+        let c = mod_stash(json, "").file(&st, format!("{{\"v\":1,{json}}}"));
+        c.file("x/t.jsonl", bound(49.0, "u-9", ""))
+            .step(call(&w, &["no-transcript"]))
+            .step(later(call(&w, &["--final"]), 1))
+    };
+    let main = [("nonce", "\"a1b2c3d4\""), ("scope", "\"main\"")];
+    let meta_with = |more: &[(&str, &str)]| {
+        let mut m = main.to_vec();
+        m.extend(more);
+        let c = put(base(&format!("meta {more:?}")), rec(""));
+        stash(c, &w, "a1b2c3", 50.0, &one, &m)
+            .file("x/t.jsonl", bound(49.0, "u-1", ""))
+            .step(call(&w, &[]))
+            .step(later(call(&w, &["--final"]), 1))
+    };
+    let row = "{\"u\":\"u-1\",\"e\":1792580000}";
+    let subs = format!("\"subs\":{{\"{}\":1}}", w.at(agent));
+    let subs0 = subs.replace(":1}", ":0}");
+    // a sub-agent stash, so that the agents' files are read
+    let with_agent = |json: &str| {
+        let sub = [("scope", "\"sub\"")];
+        stash(state(json), &w, "0f0f0f", 50.0, "x", &sub).file(agent, bound(49.0, "u-2", ""))
+    };
+    let deferred = |json: &str, tags: &str| {
+        let m = [DEFERRED, main[0], ("dispatch", "\"a1b2c3d4\"")];
+        let c = put(base(&format!("deferred {json} {tags}")), rec(tags))
+            .file(&st, format!("{{\"v\":1,{json}}}"));
+        stash(c, &w, "a1b2c3", 50.0, &one, &m)
+            .file("x/t.jsonl", bound(49.0, "u-1", ""))
+            .step(call(&w, &[]))
+    };
+    let exact = [
+        state("\"bounds\":[1]"),
+        state(&format!("\"bounds\":[{row},\"x\"]")),
+        state("\"bounds\":[[1]]"),
+        state("\"bounds\":[true]"),
+        state("\"bounds\":[null]"),
+        state("\"sbounds\":[1]"),
+        with_agent("\"sbounds\":[\"\"]"),
+        with_agent(&subs),
+        with_agent(&subs0),
+        state("\"rolls_l\":[1]"),
+        state("\"rolls_l\":[null]"),
+        state(&format!("\"rolls_l\":[[]],\"bounds\":[{row}]")),
+        state("\"copied\":{\"a1b2c3\":null}"),
+        state("\"done\":{\"a1b2c3\":[]},\"fill\":{\"a1b2c3\":{}},\"logged\":[1]"),
+        state("\"pre\":[null,\"x\"],\"subc\":{\"a1b2c3\":1}"),
+        deferred("\"rolls_l\":[1]", ""),
+        deferred("\"copied\":{\"a1b2c3\":null,\"n:a1b2c3d4\":\"x\"}", ""),
+        deferred("\"pre\":[]", ",\"tags\":\"x\""),
+        deferred("\"pre\":[]", ",\"tags\":{}"),
+        deferred("\"pre\":[]", ",\"tags\":0"),
+        meta_with(&[("scope", "\"other\"")]),
+        meta_with(&[("scope", "\"other\""), ("nonce", "null"), ("stale", "true")]),
+        meta_with(&[("scope", "\"\""), ("nonce", "null")]),
+        meta_with(&[("tokens", "\"x\"")]),
+    ];
+    // Perl warns of an undef or a word it counts with; the helper says nothing
+    let quiet = |mut r: Ran| {
+        for ((_, _, err), _) in &mut r {
+            let text = String::from_utf8_lossy(err).into_owned();
+            let warns = |l: &&str| !l.starts_with("Use of uninit") && !l.contains("isn't numeric");
+            *err = text
+                .split_inclusive('\n')
+                .filter(warns)
+                .collect::<String>()
+                .into_bytes();
+        }
+        r
+    };
+    let r = twin::all_same(&exact, |c| {
+        (
+            quiet(w.run(Who::Perl, c)),
+            as_called(c, w.run(Who::Native, &with_time(c))),
+        )
+    });
+    for r in &r[..4] {
+        let left = perl(r, 1, "/pending/a1b2c3d4.mod.md");
+        assert!(!left.is_empty(), "Perl keeps the stash");
+    }
+    // rows with a list or an address in them: the files' names alone
+    let named = [
+        mod_stash("an agent that is a list", ",\"agent_id\":[]").step(call(&w, &[])),
+        mod_stash("an agent that is a hash", ",\"agent_id\":{\"a\":1}").step(call(&w, &[])),
+        mod_stash("an agent that is false", ",\"agent_id\":false").step(call(&w, &[])),
+        state("\"copied\":{\"n:a1b2c3d4\":[1]}"),
+        deferred("\"copied\":{\"a1b2c3\":{}}", ""),
+        deferred("\"mism\":{\"a1b2c3\":[1]},\"copied\":{\"a1b2c3\":\"\"}", ""),
+        meta_with(&[("scope", "[\"main\"]")]),
+        meta_with(&[("scope", "\"unknown\""), ("nonce", "{}")]),
+        meta_with(&[("scope", "\"sub\""), ("agent", "[1]")]),
+        meta_with(&[("cwd", "[1]")]),
+        meta_with(&[
+            ("scope", "\"unknown\""),
+            ("nonce", "null"),
+            ("unsure", "true"),
+            ("main_nonce", "[1]"),
+        ]),
+    ];
+    let mut bad = Vec::new();
+    for c in &named {
+        let (p, n) = (names(&w.run(Who::Perl, c)), names(&w.run(Who::Native, c)));
+        if n != p {
+            let only = |a: &[String], b: &[String]| -> Vec<String> {
+                a.iter().filter(|x| !b.contains(x)).cloned().collect()
+            };
+            let (n, p) = (only(&n, &p), only(&p, &n));
+            bad.push(format!("{}\n  native {n:?}\n  perl {p:?}", c.name));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The line is out before the exit: an error comes after it, and a stdout nobody can write to is no error.
+#[test]
+fn the_line_is_written_at_once() {
+    let w = world("rec-flush");
+    let sh = |name: &str, line: &'static str| {
+        base(name).step(Step {
+            shell: Some(line),
+            ..call(&w, &["--orphans"])
+        })
+    };
+    let all = [
+        sh("one pipe", "exec \"$@\" 2>&1"),
+        sh("a stdout open for reading", "exec \"$@\" 1</dev/null"),
+        sh("no stdout", "exec \"$@\" 1>&-"),
+        sh(
+            "nothing can be written",
+            "trap '' XFSZ; ulimit -f 0; exec \"$@\" 2>&1",
+        ),
+    ];
+    let r = same(&w, &all);
+    assert_eq!(r[1][0].0.0, 0);
+    assert!(out(&r[3], 0).contains("lock write"), "{}", out(&r[3], 0));
 }
 
 /// AT-ST-06's source half (tests/contract/gates.md, `no-age-rule`): no code line of the modules that

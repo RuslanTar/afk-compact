@@ -45,9 +45,14 @@ pub struct Step {
     pub private: Vec<String>,
     /// This process holds the lock (flock) of this file, made when missing, while the call runs.
     pub held: Option<String>,
+    /// A shell line that starts the helper as `"$@"`.
+    pub shell: Option<&'static str>,
     /// The call goes through the stage's launcher, run by this shell, which starts the side's helper
     /// (`World::launched` first).
-    pub shell: Option<&'static str>,
+    pub launcher: Option<&'static str>,
+    /// Put in these files while the helper reads its stdin, before the last byte of it: a stdin longer
+    /// than a pipe holds, so the read has begun.
+    pub meanwhile: Vec<(String, Vec<u8>)>,
 }
 
 /// Files made first, then calls.
@@ -337,7 +342,7 @@ impl World {
             f
         });
         let who = if s.perl { Who::Perl } else { who };
-        let mut c = match (who, s.shell) {
+        let mut c = match (who, s.launcher) {
             (_, Some(sh)) => {
                 let mut c = Command::new(sh);
                 c.arg(self.launcher());
@@ -350,6 +355,12 @@ impl World {
                 c
             }
         };
+        if let Some(line) = s.shell {
+            let mut by = Command::new("/bin/sh");
+            by.args(["-c", line, "sh"]).arg(c.get_program());
+            by.args(c.get_args());
+            c = by;
+        }
         let mut child = c
             .args(&s.args)
             .args(&s.last)
@@ -366,7 +377,7 @@ impl World {
             )
             // with STORE_HELPER=perl a hand-over to Perl is refused, so it shows as a difference
             .envs((who == Who::Native).then_some(("STORE_HELPER", "perl")))
-            .envs(s.shell.map(|_| {
+            .envs(s.launcher.map(|_| {
                 let one = if who == Who::Perl { "perl" } else { "native" };
                 ("STORE_HELPER", one)
             }))
@@ -378,7 +389,19 @@ impl World {
             .spawn()
             .unwrap();
         // a child that ends without reading it closes the pipe
-        let _ = child.stdin.take().unwrap().write_all(&s.stdin);
+        let mut stdin = child.stdin.take().unwrap();
+        let mut rest = &s.stdin[..];
+        if !s.meanwhile.is_empty() {
+            assert!(rest.len() > 200_000);
+            let (first, last) = rest.split_at(rest.len() - 1);
+            stdin.write_all(first).unwrap();
+            for (p, data) in &s.meanwhile {
+                std::fs::write(self.dir.join(p), data).unwrap();
+            }
+            rest = last;
+        }
+        let _ = stdin.write_all(rest);
+        drop(stdin);
         let o = child.wait_with_output().unwrap();
         (o.status.code().unwrap_or(-1), o.stdout, o.stderr)
     }

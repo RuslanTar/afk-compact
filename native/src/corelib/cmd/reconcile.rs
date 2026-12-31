@@ -89,6 +89,9 @@ fn reconcile(argv: &[Vec<u8>], budgets: &Budgets) -> Result<i32, Stop> {
             let transcript = meta.get("transcript").cloned().unwrap_or(Val::Null);
             watchcall::finished(rc, waits, transcript, left_ms);
         });
+        if let Some(e) = o.failed {
+            return Err(e.into());
+        }
         line.push_str(&format!(
             "; orphans finished={} kept={} left={}",
             o.finished, o.kept, o.left
@@ -96,5 +99,7 @@ fn reconcile(argv: &[Vec<u8>], budgets: &Budgets) -> Result<i32, Stop> {
         err = o.lock_error;
     }
     args::say(&line);
+    // before an error, and before the exit, which would tell a stdout that takes nothing
+    crate::exit::flush_out();
     err.map_or(Ok(0), |e| Err(e.into()))
 }

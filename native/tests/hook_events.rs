@@ -163,7 +163,7 @@ fn a_walk_that_finds_nothing_starts_at_the_launchers_parent() {
             let name = format!("{sh}, rulings_pages {pages}, given {outside:?}");
             let through = |s: &Step| {
                 let mut s = s.clone();
-                s.shell = Some(sh);
+                s.launcher = Some(sh);
                 for (k, v) in [
                     ("STORE_TEST_CLAUDE_PID", "none"),
                     ("STORE_TEST_PROC", &w.at("procs")),

@@ -6,6 +6,8 @@ use super::prod::{prod_read, tool_read};
 use super::words::sentences;
 use super::{Ap, Entry};
 use crate::corelib::git_words::{plain_push, risky};
+use crate::corelib::util;
+use crate::jsonc::PStr;
 use crate::skills::perl::{S, any, cat, fmt, holds, join, quote, re, s};
 use crate::skills::quotes::{chars, stem};
 use crate::skills::{gitfacts, perl};
@@ -40,6 +42,11 @@ fn among(x: &S, words: &str) -> bool {
     words.split_ascii_whitespace().any(|w| *x == w)
 }
 
+/// A merge request's number as Perl's hash key.
+pub fn id_key(n: i64) -> S {
+    s(&n.to_string())
+}
+
 /// The acts of a request or a record.
 pub type Acts = BTreeSet<&'static str>;
 
@@ -71,7 +78,7 @@ pub struct Classes {
 }
 
 /// _ordinary's answer. `src`: every branch beside the ones it goes to; `bare`: those of them the targets
-/// do not name.
+/// do not name; `ids`: as written, for `!007` in the targets is another key than the action's `!7`.
 #[derive(Clone, Debug, Default)]
 pub struct Ordinary {
     pub to: Vec<S>,
@@ -79,7 +86,7 @@ pub struct Ordinary {
     pub push: bool,
     pub acts: Acts,
     pub src: BTreeSet<S>,
-    pub ids: BTreeSet<i64>,
+    pub ids: BTreeSet<S>,
     pub tag: BTreeSet<S>,
     pub bare: Vec<S>,
 }
@@ -114,7 +121,7 @@ pub struct Repo {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Names {
     pub branch: BTreeSet<S>,
-    pub mr: BTreeSet<i64>,
+    pub mr: BTreeSet<S>,
     pub repo: BTreeSet<S>,
     pub remote: BTreeSet<S>,
 }
@@ -190,7 +197,7 @@ impl Ap<'_> {
             let one = |r: &str| {
                 let name = format!("refs/remotes/{r}/HEAD");
                 let args = ["symbolic-ref", "--short", "-q", &name];
-                let x = gitfacts::line(gitfacts::git(&self.cwd, &args))?;
+                let x = gitfacts::line(gitfacts::git_sure(&self.cwd, &args))?;
                 let b = x.cap(&re(r"\A{}/(.+)\z", "", &[&s(r)]), "")?.s(1);
                 Some(b)
             };
@@ -214,7 +221,7 @@ impl Ap<'_> {
                 let b = l.cap(r"\Arefs/remotes/[^/]+/(.+)\z", "")?.s(1);
                 (b != "HEAD").then_some(b)
             };
-            let out = gitfacts::git(&self.cwd, &args).unwrap_or_default();
+            let out = gitfacts::git_sure(&self.cwd, &args).unwrap_or_default();
             out.lines().into_iter().filter_map(one).collect()
         })
     }
@@ -230,16 +237,17 @@ impl Ap<'_> {
                 .collect();
             let mut r = Repo {
                 word: if w.is_empty() {
-                    s("(?:)")
+                    s("(?^:(?:))")
                 } else {
-                    fmt("(?:(?:{}) )?", &[&any(&w)])
+                    // a `qr`: it keeps its own letters in a pattern that ignores case
+                    fmt("(?^:(?:(?:{}) )?)", &[&any(&w)])
                 },
                 slug: BTreeMap::new(),
                 remote: BTreeSet::new(),
                 host: BTreeMap::new(),
             };
             let args = ["config", "--get-regexp", r"^remote\..*\.url$"];
-            let out = gitfacts::git(&self.cwd, &args).unwrap_or_default();
+            let out = gitfacts::git_sure(&self.cwd, &args).unwrap_or_default();
             for l in out.lines() {
                 if let Some(c) = l.cap(r"\Aremote\.(\S+)\.url ", "") {
                     r.remote.insert(c.s(1).lc());
@@ -290,8 +298,10 @@ impl Ap<'_> {
         {
             return false;
         }
-        let path = [&self.cwd[..], b"/", &w.0.b].concat();
-        if crate::plat::fs::path(&path).exists() {
+        // Perl's `"$cwd/$w"`: the folder's bytes beside a word cut from a text beyond ASCII are encoded once
+        // more, so in a folder with such a name that word is no file
+        let path = [&PStr::bytes(&self.cwd), &PStr::ascii("/"), &w.0];
+        if crate::plat::fs::path(&util::cat(&path).b).exists() {
             return false;
         }
         w.0.b.contains(&b'/') || self.ref_names().contains(&w)
@@ -453,7 +463,7 @@ impl Ap<'_> {
         tgt.gsub(r" \($AFTER(?:, $AFTER)*\)| $FF(?=,|\z)", "", "");
         // each target is a branch, a merge request, a tag or a remote, at its state, and nothing else
         let mut t: BTreeMap<S, S> = BTreeMap::new();
-        let mut mr: Vec<(Option<i64>, Option<S>)> = Vec::new();
+        let mut mr: Vec<(Option<S>, Option<S>)> = Vec::new();
         let mut tag = BTreeSet::new();
         let mut trem = None;
         let is_mr = re(r"\A{}$MR([0-9]+)(?: into ($NAME))?$STATE?\z", "", &[w]);
@@ -464,7 +474,7 @@ impl Ap<'_> {
         );
         for x in tgt.split(", ", "") {
             if let Some(c) = x.cap(&is_mr, "") {
-                mr.push((Some(c.s(1).num()), c.o(2)));
+                mr.push((c.o(1), c.o(2)));
             } else if x.m(r"\A(?:MR|PR) (?:in)?to $NAME(?: \@ new)?\z", "") {
                 mr.push((None, None));
             } else if let Some(c) = x.cap(r"\Atags? ($TAG)$STATE?\z", "") {
@@ -487,7 +497,10 @@ impl Ap<'_> {
             return None;
         }
         // what is merged: ids the targets hold when they hold any, and names of branches or commits
-        let held = |n: &i64| mr.iter().any(|m| m.0 == Some(*n));
+        let held = |n: &i64| {
+            let mut own = mr.iter().filter_map(|m| m.0.as_ref());
+            own.any(|x| x.num() == *n)
+        };
         if !mr.is_empty() && !p.ids.iter().all(held) {
             return None;
         }
@@ -529,7 +542,8 @@ impl Ap<'_> {
             return None;
         }
         let beside = |b: &&S| !to.contains(b);
-        let ids = p.ids.iter().copied().chain(mr.iter().filter_map(|m| m.0));
+        let ids = p.ids.iter().map(|n| id_key(*n));
+        let ids = ids.chain(mr.iter().filter_map(|m| m.0.clone()));
         Some(Ordinary {
             remote: r
                 .first()
@@ -969,7 +983,7 @@ impl Ap<'_> {
             r"(?:(?<![\w!])[!#]|\b(?:MRs?|PRs?|merge requests?|pull requests?) [!#]?|merge_requests\/|\/pull\/)([0-9]{1,6})\b",
             "i",
         );
-        n.mr.extend(ids.iter().map(S::num));
+        n.mr.extend(ids.iter().map(|x| id_key(x.num())));
         let w = x.split(r#"[\s`'"*,;()\[\]<>|]+"#, "").into_iter();
         let w = w.map(|x| x.with_all(r"\A[^\w.~\/]+|[^\w]+\z", "", ""));
         let w: Vec<S> = w.collect();
@@ -1038,7 +1052,7 @@ impl Ap<'_> {
     }
 
     /// approvals::_same_target.
-    fn same_target(&self, e: &Entry, text: &S) -> bool {
+    pub fn same_target(&self, e: &Entry, text: &S) -> bool {
         let said = self.names(text);
         if said.is_empty() {
             return true;
@@ -1070,34 +1084,13 @@ impl Ap<'_> {
         {
             return false;
         }
-        let mut hit = false;
-        let mut agree = |named: bool, same: bool, has: bool, repo: bool| {
-            hit = hit || named && (same || repo);
-            !named || same || !has
-        };
-        let b = |a: &BTreeSet<S>, b: &BTreeSet<S>| !a.is_disjoint(b);
-        let ok = agree(
-            !said.branch.is_empty(),
-            b(&said.branch, &t.branch),
-            !t.branch.is_empty(),
-            false,
-        ) && agree(
-            !said.mr.is_empty(),
-            !said.mr.is_disjoint(&t.mr),
-            !t.mr.is_empty(),
-            false,
-        ) && agree(
-            !said.repo.is_empty(),
-            b(&said.repo, &t.repo),
-            !t.repo.is_empty(),
-            true,
-        ) && agree(
-            !said.remote.is_empty(),
-            b(&said.remote, &t.remote),
-            true,
-            false,
-        );
-        ok && hit
+        // each kind the text names must agree: Perl's look for a name makes the target's kind when it has
+        // none, so the test for one behind it is always true
+        let same = |a: &BTreeSet<S>, b: &BTreeSet<S>| a.is_empty() || !a.is_disjoint(b);
+        same(&said.branch, &t.branch)
+            && same(&said.mr, &t.mr)
+            && same(&said.repo, &t.repo)
+            && same(&said.remote, &t.remote)
     }
 
     /// approvals::_covers.
@@ -1121,7 +1114,8 @@ impl Ap<'_> {
             return false;
         }
         // a yes to more merge requests or tags than the record holds covers the record, never one to fewer
-        if !r.ids.is_empty() && (o.ids.is_empty() || o.ids.iter().any(|i| !r.ids.contains(i))) {
+        let ids: BTreeSet<S> = r.ids.iter().map(|n| id_key(*n)).collect();
+        if !ids.is_empty() && (o.ids.is_empty() || !o.ids.is_subset(&ids)) {
             return false;
         }
         let rg: BTreeSet<S> = r.tags.iter().filter(|t| !t.is_empty()).cloned().collect();

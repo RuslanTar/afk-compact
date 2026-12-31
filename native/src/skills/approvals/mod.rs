@@ -9,9 +9,9 @@
 //!
 //! **Fail closed.** A pattern that cannot be run ([`crate::skills::perl::failed`]) makes the whole check
 //! answer "could not be checked", as an error of Perl's does; nothing of it is printed as approved.
-//!
-//! Not as in Perl: in a folder whose path is not ASCII, Perl does not see that a word with a slash names a
-//! file there (it encodes the path twice) and may take it for a branch; here it is a file.
+//! So does what cannot be told: a git call that did not end by itself, a dialog with two results in one
+//! row. A transcript that cannot be read to its end for refused calls makes every approval ask that no
+//! refusal found covers.
 
 pub mod acts;
 pub mod answers;
@@ -36,7 +36,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
-pub use summary::checked_lines;
+pub use summary::{Row, checked_lines};
 
 /// An approval a summary records, or the act read from the user's words for one. The fields behind
 /// `standing` are the check's own; approvals.pm's comments on `_heard_act` and `_settle` say what each holds.

@@ -4,7 +4,7 @@
 //! `<watch>/<sid>/checkpoint/<nonce>.json`.
 
 use super::git::{self, Measure, Status, Where};
-use super::gsd::{self, Hash, cat, int, map};
+use super::gsd::{self, Hash, cat, int, list_of, map, object};
 use super::measure::{self, Evidence, Given};
 use super::queue::{self, Lane};
 use super::rc::{RunCtx, number};
@@ -47,12 +47,13 @@ fn shrink(o: &mut Val) -> Vec<u8> {
 }
 
 /// The newest sidecar slot's tasks and crons, and whether each output exists.
-fn inventory(slot: Option<&Val>) -> Vec<Val> {
+fn inventory(slot: Option<&Val>) -> Result<Vec<Val>, String> {
     let Some(slot) = slot else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let mut l = Vec::new();
-    for t in slot.at("tasks").items() {
+    for t in list_of(slot.at("tasks"))? {
+        let t = object(t)?;
         let mut r = map(vec![
             ("id", t.at("id").clone()),
             ("kind", t.at("type").clone()),
@@ -66,14 +67,14 @@ fn inventory(slot: Option<&Val>) -> Vec<Val> {
         }
         l.push(r);
     }
-    for c in slot.at("crons").items() {
+    for c in list_of(slot.at("crons"))? {
         l.push(map(vec![
             ("id", c.clone()),
             ("kind", jsonc::s("cron")),
             ("status", jsonc::s("scheduled")),
         ]));
     }
-    l
+    Ok(l)
 }
 
 fn git_facts(g: &Measure) -> Val {
@@ -123,7 +124,7 @@ pub fn run(rc: &mut RunCtx, a: &Ask) -> Result<Vec<u8>, Stop> {
         s0 = now;
     };
     let slot = sid_dir.as_deref().and_then(sidecar::newest);
-    let inv = inventory(slot.as_ref());
+    let inv = inventory(slot.as_ref())?;
     lap("inventory", &mut ms);
 
     let g = if left(2000) > 50 {
@@ -223,7 +224,7 @@ pub fn run(rc: &mut RunCtx, a: &Ask) -> Result<Vec<u8>, Stop> {
             quiet: true,
             ..Given::default()
         };
-        let facts = measure::compact(rc, a.cwd, Some(a.nonce), given);
+        let facts = measure::compact(rc, a.cwd, Some(a.nonce), given)?;
         let head = timefmt::iso(timefmt::now(), false);
         let mut l = vec![PStr::ascii(&format!("Measured facts ({head}):"))];
         l.extend(util::split(&facts.b, b'\n').into_iter().map(|x| PStr {
