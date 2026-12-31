@@ -34,7 +34,11 @@
 //! text under `(?i:...)`, or by any text when the group holds an assertion or an `/i` scope,
 //! which hold only where the group stood): the prefilter matches a superset, so the exact
 //! engine runs anchored at each prefilter start, in order, and the first that matches is
-//! Perl's leftmost match. The spec rules run with no backtrack limit (Perl has none); the
+//! Perl's leftmost match. An attempt that goes back more than [`QUICK`] times ends, and the search
+//! goes on from there in memo.rs, which gives the same matches and remembers the places that failed, as Perl
+//! does for repeated groups: some patterns take twice the time for each more word otherwise. What memo.rs
+//! does not take runs again with [`HARD`] as its limit, so no pattern runs without end; past it a
+//! match answers [`RxErr::Limit`]. The
 //! `wait` user regex with [`USER_BACKTRACK_LIMIT`] per attempt, and a deadline
 //! if the caller sets one ([`Rx::until`], checked before each attempt and each match of
 //! [`Rx::all`]): past either a match answers [`RxErr::Limit`], which the caller maps to exit 70
@@ -74,8 +78,11 @@
 //! or changed spec) as a user's.
 //!
 //! Known gaps, none exercised by the goldens or the spec's patterns:
-//! - `/i` folds simple case pairs only (Perl also folds `ß` to `ss`), and under ASCII rules
-//!   on the backtracking engine a class still folds the Latin-1 letters C0-FE;
+//! - `/i` under Unicode rules folds to several letters as Perl does for the characters of
+//!   [`MULTI`] in a run of literals ([`P::fold_run`]), not for the other characters with such a
+//!   fold (`ŉ`, `ǰ`, Greek with iota, Armenian: no pattern holds what they fold to), nor in a class
+//!   that names one, nor for letters that a group or an escape parts, nor in a backreference; and under ASCII rules on the
+//!   backtracking engine a class still folds the Latin-1 letters C0-FE;
 //! - `\p{..}` uses the regex crate's Unicode tables (16.0) and property names, so it differs
 //!   from Perl on characters assigned after Unicode 13 (matched as private-use stand-ins);
 //! - after an empty match the next search starts one character on (Perl first tries a
@@ -89,6 +96,9 @@
 //! - fancy-regex runs a repeated group that holds a lookaround or backreference in its own VM,
 //!   one stack entry per pass, with a fixed stack of 1,000,000 entries: past it the match
 //!   answers [`RxErr::Limit`] (`Max stack size exceeded`), where Perl matches;
+//! - a pattern that memo.rs does not take (a backreference, a repeated group that can be empty, a capture
+//!   in a lookaround or an atomic group; or more than 2^31 places to remember) stops at [`HARD`] with
+//!   [`RxErr::Limit`]; Perl has no limit;
 //! - every code point past U+10FFFF is one stand-in, every real character of Plane 16's
 //!   private use area (U+100000 to U+10FFFD) another, U+10FFFE and U+10FFFF a third: a literal
 //!   or class that names one of a group takes the whole group (`\x{110000}` matches U+110001),
@@ -131,6 +141,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 mod listed;
+mod memo;
 mod shipped;
 pub use listed::Reads;
 
@@ -141,6 +152,13 @@ pub type Groups = Vec<Option<(usize, usize)>>;
 /// The backtrack limit of the `wait` user regex, per match attempt of the backtracking engine
 /// (each prefilter candidate is one attempt: [`Rx::until`] bounds them all).
 pub const USER_BACKTRACK_LIMIT: usize = 10_000_000;
+
+/// How often one attempt of the backtracking engine may go back before memo.rs takes the search over: a
+/// matter of time only.
+const QUICK: usize = 100_000;
+
+/// The same for a pattern memo.rs does not take: past it the match cannot be told.
+const HARD: usize = 100_000_000;
 
 /// Perl's modifiers this layer takes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -245,7 +263,83 @@ enum Engine {
     Fancy {
         re: fancy_regex::Regex,
         pre: Option<regex::bytes::Regex>,
+        slow: Option<Box<Slow>>,
     },
+}
+
+/// What takes over from an attempt past [`QUICK`]; each made when it is first needed.
+struct Slow {
+    exact: String,
+    groups: usize,
+    memo: OnceLock<Option<memo::Memo>>,
+    hard: OnceLock<Result<fancy_regex::Regex, String>>,
+}
+
+impl Slow {
+    /// The leftmost match at `pos` or later (only at one of `pre`'s starts).
+    fn captures_at(
+        &self,
+        text: &str,
+        mut pos: usize,
+        pre: Option<&regex::bytes::Regex>,
+        deadline: Option<Instant>,
+    ) -> Result<Option<Groups>, RxErr> {
+        let memo = || memo::Memo::new(&self.exact, self.groups);
+        let memo = self.memo.get_or_init(memo).as_ref();
+        let mut search = memo.and_then(|m| memo::Search::new(m, text, deadline));
+        while pos <= text.len() {
+            past(deadline)?;
+            if let Some(pre) = pre {
+                let Some(m) = pre.find_at(text.as_bytes(), pos) else {
+                    return Ok(None);
+                };
+                pos = m.start();
+            }
+            let hit = match &mut search {
+                Some(s) => s
+                    .at(pos)
+                    .map_err(|()| RxErr::Limit("the deadline passed".into()))?,
+                None => {
+                    let hard = self
+                        .hard
+                        .get_or_init(|| fancy(&self.exact, HARD).map_err(|e| e.to_string()));
+                    let re = hard.as_ref().map_err(|e| RxErr::Limit(e.clone()))?;
+                    attempt(re, text, pos, true, self.groups)
+                        .map_err(|e| RxErr::Limit(format!("regex: {e}")))?
+                }
+            };
+            if hit.is_some() {
+                return Ok(hit);
+            }
+            pos += text[pos..].chars().next().map_or(1, char::len_utf8);
+        }
+        Ok(None)
+    }
+}
+
+/// One attempt of the backtracking engine: at `pos` alone, or at it and later.
+fn attempt(
+    re: &fancy_regex::Regex,
+    text: &str,
+    pos: usize,
+    anchored: bool,
+    groups: usize,
+) -> Result<Option<Groups>, fancy_regex::Error> {
+    let input = fancy_regex::RegexInput::new(text)
+        .from_pos(pos)
+        .anchored(anchored);
+    let r = re.captures_input(input)?;
+    Ok(r.map(|c| {
+        let group = |i| c.get(i).map(|m| (m.start(), m.end()));
+        (0..=groups).map(group).collect()
+    }))
+}
+
+fn fancy(exact: &str, limit: usize) -> Result<fancy_regex::Regex, fancy_regex::Error> {
+    let mut b = fancy_regex::RegexBuilder::new(exact);
+    b.backtrack_limit(limit);
+    b.delegate_size_limit(1 << 27);
+    b.build()
 }
 
 /// A compiled Perl pattern.
@@ -256,6 +350,12 @@ pub struct Rx {
     /// here (the Unicode form of a pattern that compiled under ASCII rules failed: an engine
     /// limit) is the answer of such a match.
     uni: Result<Engine, RxErr>,
+    /// For a character string where one character can stand for several letters of the pattern under
+    /// `/i`, or the other way round; made at the first such string. None: no literal is read so.
+    folded: OnceLock<Option<Result<Engine, RxErr>>>,
+    /// What [`Rx::folded`] is made from: the pattern, its modifiers, the limit, and whether a
+    /// character of [`MULTI`] stands in the pattern itself. None: nothing is under `/i`.
+    fold: Option<Fold>,
     groups: usize,
     /// Which engine byte strings and character strings get: `regex`, `fancy` or
     /// `fancy+prefilter` (`-`: none, the pattern needs Unicode rules / does not compile there).
@@ -265,8 +365,55 @@ pub struct Rx {
     qr: PStr,
 }
 
+struct Fold {
+    cps: Vec<u64>,
+    flags: Flags,
+    limit: usize,
+    own: bool,
+}
+
+impl Fold {
+    /// None when `/i` is set nowhere: neither as a modifier nor in a group.
+    fn of(cps: Vec<u64>, flags: Flags, limit: usize) -> Option<Fold> {
+        let has = |c: char| cps.contains(&u64::from(c as u32));
+        let own = cps.iter().any(|&c| multi(c).is_some());
+        (flags.i || has('?') && has('i')).then_some(Fold {
+            cps,
+            flags,
+            limit,
+            own,
+        })
+    }
+
+    fn engine(&self) -> Option<Result<Engine, RxErr>> {
+        match translate_folded(&self.cps, self.flags) {
+            Ok((_, 0)) => None,
+            Ok((t, _)) => Some(build(&t, true, self.limit)),
+            Err(e) => Some(Err(e)),
+        }
+    }
+}
+
+/// The characters that Perl's `/i` folds to several ASCII letters, and those letters.
+const MULTI: [(char, &str); 9] = [
+    ('\u{DF}', "ss"),
+    ('\u{1E9E}', "ss"),
+    ('\u{FB00}', "ff"),
+    ('\u{FB01}', "fi"),
+    ('\u{FB02}', "fl"),
+    ('\u{FB03}', "ffi"),
+    ('\u{FB04}', "ffl"),
+    ('\u{FB05}', "st"),
+    ('\u{FB06}', "st"),
+];
+
+fn multi(cp: u64) -> Option<&'static str> {
+    let l = MULTI.iter().find(|(c, _)| u64::from(*c as u32) == cp);
+    l.map(|(_, to)| *to)
+}
+
 impl Rx {
-    /// `qr/$src/` with these modifiers, no backtrack limit (the spec patterns, internal ones).
+    /// `qr/$src/` with these modifiers (the spec patterns, internal ones).
     pub fn new(src: &PStr, flags: Flags) -> Result<Rx, RxErr> {
         Rx::with_limit(src, flags, usize::MAX)
     }
@@ -282,6 +429,8 @@ impl Rx {
         Ok(Rx {
             ascii: Some(Engine::Plain(re.clone())),
             uni: Ok(Engine::Plain(re)),
+            folded: OnceLock::new(),
+            fold: None,
             groups: p.groups,
             kind: ("plain", "plain"),
             deadline: None,
@@ -340,6 +489,8 @@ impl Rx {
         Ok(Rx {
             ascii,
             uni,
+            folded: OnceLock::new(),
+            fold: Fold::of(cps, flags, limit),
             groups: t.groups,
             kind,
             deadline: None,
@@ -396,7 +547,7 @@ impl Rx {
                 return Ok(lin_captures(re, &hay.s.b, pos, self.groups));
             }
             (Some(e), false) => e,
-            _ => self.uni.as_ref().map_err(Clone::clone)?,
+            _ => self.unicode(hay)?,
         };
         let p = hay.prep();
         let g = engine.captures_at(&p.buf, p.o2p(pos), self.groups, deadline)?;
@@ -405,6 +556,13 @@ impl Rx {
                 .map(|s| s.map(|(a, b)| (p.p2o(a), p.p2o(b))))
                 .collect()
         }))
+    }
+
+    /// The engine for this string under Unicode rules.
+    fn unicode(&self, hay: &Hay) -> Result<&Engine, RxErr> {
+        let fold = self.fold.as_ref().filter(|f| f.own || hay.prep().multi);
+        let folded = fold.and_then(|f| self.folded.get_or_init(|| f.engine()).as_ref());
+        folded.unwrap_or(&self.uni).as_ref().map_err(Clone::clone)
     }
 
     /// `$s =~ /$re/`.
@@ -477,24 +635,20 @@ impl Engine {
         deadline: Option<Instant>,
     ) -> Result<Option<Groups>, RxErr> {
         let buf = text.as_bytes();
-        let (re, pre) = match self {
+        let (re, pre, slow) = match self {
             Engine::Lin(re) | Engine::Plain(re) => {
                 return Ok(lin_captures(re, buf, pos, groups));
             }
-            Engine::Fancy { re, pre } => (re, pre),
+            Engine::Fancy { re, pre, slow } => (re, pre, slow),
         };
         let run = |p: usize, anchored: bool| -> Result<Option<Groups>, RxErr> {
+            use fancy_regex::{Error, RuntimeError::BacktrackLimitExceeded};
             past(deadline)?;
-            let input = fancy_regex::RegexInput::new(text)
-                .from_pos(p)
-                .anchored(anchored);
-            match re.captures_input(input) {
-                Ok(o) => Ok(o.map(|c| {
-                    (0..=groups)
-                        .map(|i| c.get(i).map(|m| (m.start(), m.end())))
-                        .collect()
-                })),
-                Err(e) => Err(RxErr::Limit(format!("regex: {e}"))),
+            match (attempt(re, text, p, anchored, groups), slow) {
+                (Err(Error::RuntimeError(BacktrackLimitExceeded)), Some(slow)) => {
+                    slow.captures_at(text, p, pre.as_ref(), deadline)
+                }
+                (r, _) => r.map_err(|e| RxErr::Limit(format!("regex: {e}"))),
             }
         };
         let Some(pre) = pre else {
@@ -563,12 +717,18 @@ fn build(t: &Tr, uni: bool, limit: usize) -> Result<Engine, RxErr> {
         let re = lin(&t.exact, uni).map_err(|e| cerr(e.to_string()))?;
         return Ok(Engine::Lin(re));
     }
-    let mut b = fancy_regex::RegexBuilder::new(&t.exact);
-    b.backtrack_limit(limit);
-    b.delegate_size_limit(1 << 27);
-    let re = b.build().map_err(|e| cerr(e.to_string()))?;
+    let re = fancy(&t.exact, if limit == usize::MAX { QUICK } else { limit });
+    let re = re.map_err(|e| cerr(e.to_string()))?;
     let pre = t.pre.as_deref().and_then(|p| lin(p, uni).ok());
-    Ok(Engine::Fancy { re, pre })
+    let slow = (limit == usize::MAX).then(|| {
+        Box::new(Slow {
+            exact: t.exact.clone(),
+            groups: t.groups,
+            memo: OnceLock::new(),
+            hard: OnceLock::new(),
+        })
+    });
+    Ok(Engine::Fancy { re, pre, slow })
 }
 
 // ---- strings
@@ -585,6 +745,8 @@ struct Prep {
     /// (prepared offset, original offset) after each character whose length changed; empty:
     /// the offsets are the same.
     bps: Vec<(usize, usize)>,
+    /// A character of [`MULTI`] is in it.
+    multi: bool,
 }
 
 impl Prep {
@@ -621,7 +783,12 @@ impl<'a> Hay<'a> {
     }
 
     fn prep(&self) -> &Prep {
-        self.prep.get_or_init(|| prepare(self.s))
+        self.prep.get_or_init(|| {
+            let mut p = prepare(self.s);
+            p.multi =
+                !p.buf.is_ascii() && p.buf.chars().any(|c| multi(u64::from(c as u32)).is_some());
+            p
+        })
     }
 
     /// The byte offset of the character after the one at `o`.
@@ -713,6 +880,7 @@ fn prepare(s: &PStr) -> Prep {
             return Prep {
                 buf: t.to_string(),
                 bps: Vec::new(),
+                multi: false,
             };
         }
         let mut buf = String::with_capacity(b.len() + 8);
@@ -727,12 +895,17 @@ fn prepare(s: &PStr) -> Prep {
                 bps.push((buf.len(), o));
             }
         }
-        return Prep { buf, bps };
+        return Prep {
+            buf,
+            bps,
+            multi: false,
+        };
     }
     if b.is_ascii() {
         return Prep {
             buf: String::from_utf8_lossy(b).into_owned(),
             bps: Vec::new(),
+            multi: false,
         };
     }
     let mut buf = String::with_capacity(b.len() * 2);
@@ -744,7 +917,11 @@ fn prepare(s: &PStr) -> Prep {
             bps.push((buf.len(), o + 1));
         }
     }
-    Prep { buf, bps }
+    Prep {
+        buf,
+        bps,
+        multi: false,
+    }
 }
 
 /// One character of Perl's lax UTF-8 at `o` (what `utf8::decode` takes, perl 5.34: surrogates,
@@ -901,6 +1078,11 @@ struct P<'a> {
     behind: usize,
     /// What the backreferences may still add to the prefilter ([`MAX_REF_TEXT`]).
     ref_text: usize,
+    /// Runs of literals are read with the characters of [`MULTI`]: how many so far.
+    folds: Option<usize>,
+    /// Where the word ends that the branch at the cursor starts with, when Perl puts it into one table
+    /// with the next branch's ([`P::words`]).
+    word: usize,
 }
 
 /// The deepest group nesting a pattern may have (Perl's own limit is 999; each level costs
@@ -987,6 +1169,20 @@ enum Rules {
 }
 
 fn translate(c: &[u64], flags: Flags, rules: Rules) -> Result<Tr, RxErr> {
+    translated(c, flags, rules, None).map(|(t, _)| t)
+}
+
+/// Under Unicode rules, with the folds to several letters, and how many places have one.
+fn translate_folded(c: &[u64], flags: Flags) -> Result<(Tr, usize), RxErr> {
+    translated(c, flags, Rules::Unicode, Some(0))
+}
+
+fn translated(
+    c: &[u64],
+    flags: Flags,
+    rules: Rules,
+    folds: Option<usize>,
+) -> Result<(Tr, usize), RxErr> {
     let uni = rules == Rules::Unicode;
     let look_b = rules == Rules::AsciiLatin1;
     let (total, names) = count_groups(c);
@@ -1009,6 +1205,8 @@ fn translate(c: &[u64], flags: Flags, rules: Rules) -> Result<Tr, RxErr> {
         run_on: false,
         behind: 0,
         ref_text: MAX_REF_TEXT,
+        folds,
+        word: 0,
     };
     let mut fl = flags;
     let (mut e, mut pr) = p.alt(&mut fl)?;
@@ -1019,7 +1217,7 @@ fn translate(c: &[u64], flags: Flags, rules: Rules) -> Result<Tr, RxErr> {
         e = format!("(?i){e}");
         pr = format!("(?i){pr}");
     }
-    Ok(Tr {
+    let t = Tr {
         exact: e,
         pre: if p.pre_ok { Some(pr) } else { None },
         hard: p.hard,
@@ -1027,7 +1225,8 @@ fn translate(c: &[u64], flags: Flags, rules: Rules) -> Result<Tr, RxErr> {
         groups: p.groups,
         wide: p.wide,
         run_on: p.run_on,
-    })
+    };
+    Ok((t, p.folds.unwrap_or(0)))
 }
 
 /// The capture groups of a pattern (for `\10` as a backreference or octal) and their names.
@@ -1151,7 +1350,12 @@ impl P<'_> {
     fn alt(&mut self, fl: &mut Flags) -> Result<Piece, RxErr> {
         let mut e = String::new();
         let mut p = String::new();
+        let mut words = match self.folds {
+            Some(_) => self.words().into_iter(),
+            None => Vec::new().into_iter(),
+        };
         loop {
+            self.word = words.next().unwrap_or(0);
             let (se, sp) = self.seq(fl)?;
             e.push_str(&se);
             p.push_str(&sp);
@@ -1187,7 +1391,14 @@ impl P<'_> {
             }
             let outer = self.amb_i;
             self.amb_i = run_i;
-            let atom = if self.eat('(') {
+            let fold = if fl.i && self.folds.is_some() {
+                self.fold_run(fl.x)
+            } else {
+                Ok(None)
+            };
+            let atom = if !matches!(fold, Ok(None)) {
+                fold
+            } else if self.eat('(') {
                 self.paren(fl)
             } else {
                 self.atom(fl)
@@ -1199,6 +1410,161 @@ impl P<'_> {
         }
         self.flush(&mut e, &mut p, &mut run, run_i);
         Ok((e, p))
+    }
+
+    /// For each branch of the group at the cursor the end of the literals it starts with, or 0: Perl makes one
+    /// table of the words of neighbouring branches that start with some, and there a word that ends inside
+    /// a character's fold is found too (`off` in `o\u{fb03}ce`).
+    #[inline(never)] // as repeated
+    fn words(&self) -> Vec<usize> {
+        let at = |i: usize| self.c.get(i).and_then(|&x| char::from_u32(x as u32));
+        let starts = |i: &mut usize| {
+            // the literals from here
+            let from = *i;
+            let mut k = from;
+            loop {
+                let n = match at(k) {
+                    None
+                    | Some('|' | ')' | '(' | '[' | '.' | '^' | '$' | '*' | '+' | '?' | '{') => {
+                        break;
+                    }
+                    Some('\\') if at(k + 1).is_some_and(|c| !c.is_ascii_alphanumeric()) => 2,
+                    Some('\\') => break,
+                    Some(_) => 1,
+                };
+                if matches!(at(k + n), Some('*' | '+' | '?' | '{')) {
+                    break;
+                }
+                k += n;
+            }
+            *i = k;
+            if k > from { k } else { 0 }
+        };
+        let (mut i, mut depth, mut class) = (self.i, 0, false);
+        let mut out = vec![starts(&mut i)];
+        while let Some(c) = at(i) {
+            i += 1;
+            match c {
+                '\\' => i += 1,
+                ']' if class => class = false,
+                _ if class => {}
+                '[' => {
+                    class = true;
+                    i += usize::from(at(i) == Some('^'));
+                    i += usize::from(at(i) == Some(']'));
+                }
+                '(' => depth += 1,
+                ')' if depth == 0 => break,
+                ')' => depth -= 1,
+                '|' if depth == 0 => out.push(starts(&mut i)),
+                _ => {}
+            }
+        }
+        let with = |k: usize| out.get(k).is_some_and(|e| *e > 0);
+        let own = |(k, e): (usize, &usize)| {
+            if with(k + 1) || k > 0 && with(k - 1) {
+                *e
+            } else {
+                0
+            }
+        };
+        out.iter().enumerate().map(own).collect()
+    }
+
+    /// The literals at the cursor that a character of [`MULTI`] can stand for under `/i`, or that hold
+    /// one: Perl compares a run of literals by its full fold, so each way to read the letters is an
+    /// alternative (which one a text takes, the text alone decides). A run ends before a character that
+    /// a quantifier follows, and before anything that is no letter.
+    #[inline(never)] // as repeated
+    fn fold_run(&mut self, x: bool) -> Result<Option<Piece>, RxErr> {
+        let start = self.i;
+        // the fold of the run, and where each of its characters ends in it
+        let (mut text, mut ends) = (String::new(), Vec::new());
+        while let Some(&cp) = self.c.get(self.i) {
+            let own = multi(cp);
+            let letter = match cp {
+                // what folds to one ASCII letter: the long s and the Kelvin sign
+                0x17F => Some(b's'),
+                0x212A => Some(b'k'),
+                _ => u8::try_from(cp).ok().filter(u8::is_ascii_alphabetic),
+            };
+            if own.is_none() && letter.is_none() {
+                break;
+            }
+            self.i += 1;
+            let after = self.i;
+            if x {
+                self.skip_x();
+            }
+            let again = match self.peek() {
+                Some('*' | '+' | '?') => true,
+                Some('{') => self.brace_quant()?.is_some(),
+                _ => false,
+            };
+            self.i = after;
+            if again && !ends.is_empty() {
+                break;
+            }
+            match own {
+                Some(to) => text.push_str(to),
+                None => text.extend(letter.map(|c| char::from(c.to_ascii_lowercase()))),
+            }
+            ends.push(text.len());
+            if again {
+                break;
+            }
+        }
+        self.i = start;
+        let open = start + ends.len() == self.word;
+        // the letters from here that the fold takes
+        let takes = |to: &str, at: usize| {
+            let rest = &text[at..];
+            if rest.starts_with(to) {
+                to.len()
+            } else if open && to.starts_with(rest) {
+                rest.len()
+            } else {
+                0
+            }
+        };
+        let longest = |at: usize| {
+            let l = MULTI.iter().map(|(_, to)| takes(to, at));
+            l.max().unwrap_or(0)
+        };
+        // the letters that overlapping folds take, to the end of a character
+        let (mut end, mut at) = (longest(0), 0);
+        while at < end {
+            end = end.max(at + longest(at));
+            if let Some(e) = ends.iter().find(|e| **e >= end) {
+                end = *e;
+            }
+            at += 1;
+        }
+        if end == 0 {
+            return Ok(None);
+        }
+        if end > 12 {
+            return unsupported("a run of letters with too many folds is not supported");
+        }
+        let mut ways = vec![(String::new(), 0)];
+        let mut out: Vec<String> = Vec::new();
+        while let Some((re, at)) = ways.pop() {
+            if at == end {
+                out.push(re);
+                continue;
+            }
+            ways.push((format!("{re}{}", &text[at..=at]), at + 1));
+            for (c, to) in MULTI {
+                let n = takes(to, at);
+                if n > 0 {
+                    ways.push((format!("{re}{}", hexlit(c as u32, true)), at + n));
+                }
+            }
+        }
+        self.i += ends.iter().filter(|e| **e <= end).count();
+        self.folds = self.folds.map(|n| n + 1);
+        let s = format!("(?:{})", out.join("|"));
+        Ok(Some((s.clone(), s)))
     }
 
     /// Adds an atom to the run with the quantifier after it (`x`: white space may come first).
@@ -4090,6 +4456,260 @@ while (my $l = <STDIN>) {
             .until(Instant::now());
         assert_eq!(rx.kind.0, "regex");
         assert!(matches!(rx.all(&hay), Err(RxErr::Limit(_))));
+    }
+
+    /// Patterns whose attempts go back more and more with each word end, with Perl's answer; and memo.rs gives
+    /// fancy-regex's matches for every pattern of the cases it takes.
+    #[test]
+    fn a_slow_pattern_ends_with_the_same_matches() {
+        use std::time::{Duration, Instant};
+        let slow = [
+            (
+                r"(?<!x)(?:(?:asked|\w+ed)(?: and (?:asked|\w+ed))?(?:, |,? and )?)*(?=\z)",
+                "confirmed, ",
+            ),
+            (r"(?<=;)(\s*)((?:a|b|ab)+)(?=\.)", "ab"),
+            (r"(?<!x)(?:a+)+(?!a)b", "a"),
+            (r"(?!y)(?:a|a)*?c", "a"),
+        ];
+        for (p, word) in slow {
+            let rx = Rx::new(&PStr::ascii(p), Flags::default()).unwrap();
+            for (n, end) in [(3, " x"), (60, " x"), (60, ".c"), (400, " x")] {
+                let s = PStr::ascii(&format!("z;{}{end}", word.repeat(n)));
+                let at = Instant::now();
+                let own = rx.all(&Hay::new(&s)).unwrap();
+                assert!(at.elapsed() < Duration::from_secs(30), "{p} {n}");
+                // by memo.rs from the start
+                let Ok(Engine::Fancy {
+                    slow: Some(slow),
+                    pre,
+                    ..
+                }) = &rx.uni
+                else {
+                    panic!("{p}");
+                };
+                let t = std::str::from_utf8(&s.b).unwrap();
+                let first = slow.captures_at(t, 0, pre.as_ref(), None).unwrap();
+                assert_eq!(own.first(), first.as_ref(), "{p} {n}");
+                assert!(slow.memo.get().unwrap().is_some(), "{p}");
+            }
+        }
+        // none that memo.rs takes: the limit ends it, as no answer
+        let p = PStr::ascii(r"(?:(x)|a|a)*\1b");
+        let rx = Rx::new(&p, Flags::default()).unwrap();
+        let s = PStr::ascii(&"a".repeat(60));
+        let at = Instant::now();
+        let rx = rx.until(at + Duration::from_secs(2));
+        let _ = rx.all(&Hay::new(&s));
+        let (mut taken, mut not) = (0, 0);
+        for c in CASES {
+            let src = if c.2 {
+                PStr::chars(c.0)
+            } else {
+                PStr::bytes(c.0.as_bytes())
+            };
+            let raw = PStr::bytes(c.3);
+            let s = if c.4 == "text" { text(&raw) } else { raw };
+            let Ok(rx) = Rx::new(&src, Flags::parse(c.1).unwrap()) else {
+                continue;
+            };
+            let Ok(Engine::Fancy {
+                slow: Some(slow),
+                re,
+                pre,
+            }) = &rx.uni
+            else {
+                continue;
+            };
+            let hay = Hay::new(&s);
+            let t = &hay.prep().buf;
+            if memo::Memo::new(&slow.exact, slow.groups).is_none() {
+                not += 1;
+                continue;
+            }
+            taken += 1;
+            let mine = slow.captures_at(t, 0, pre.as_ref(), None).unwrap();
+            let own = attempt(re, t, 0, false, slow.groups).unwrap();
+            assert_eq!(mine, own, "{:?} on {t:?}", c.0);
+        }
+        println!("{taken} patterns by memo.rs, {not} not taken");
+        assert!(taken > 20);
+    }
+
+    /// `/i` with the characters that fold to several letters, against Perl: literals, runs that folds
+    /// overlap in, quantifiers, groups, alternatives, classes and lookarounds, over words spelled every way.
+    #[test]
+    fn folds_to_several_letters_are_perls() {
+        let patterns = [
+            "confirmed",
+            "fi",
+            "f",
+            "i",
+            "ff",
+            "ffi",
+            "affix",
+            "office",
+            "stop",
+            "st",
+            "ss",
+            "s",
+            "sst",
+            "tests?",
+            "tess?t",
+            "pass(?:es|ed)?",
+            "po?st",
+            "fi+",
+            "f+i",
+            "(f)(i)",
+            "(fi)x?",
+            "f(?:i|x)",
+            "(?:stop|wait|hold)",
+            "(?:un)?confirm\\w*",
+            "(?:first|last|off)",
+            "[fi]",
+            "[a-z]",
+            "[^f]",
+            "\\bfi",
+            "fi\\b",
+            "(?<!con)firm",
+            "(?<=con)firm",
+            "(?=fi)\\w+",
+            "(?!fi)\\w+",
+            "\\w+ed",
+            "(?-i:fi)x",
+            "fi{2}",
+            "(?:fi){2}",
+            "s{2}",
+            "f f",
+            "xst\\.",
+            "au\u{df}er",
+            "au\u{df}+er",
+            "\u{fb01}",
+            "mis{1}t",
+            "a{fi}",
+            "\\Astopp?\\z",
+            "(?:a|fi|b)x",
+            "(?:ff|f)i",
+            "sss",
+            "ssss",
+            "fluff",
+            "(?>fi)x",
+            "of|a",
+            "(?:off|x)\\w",
+            "(?:of|to)$",
+            "(?:off(?:er)?|la)",
+            "x|(?:of)",
+            "(?:a|of|s)",
+            "(?:pas|tes)t?",
+            "[ab]|of",
+            "(?:of+|a)",
+            "\\bof|ab",
+            "tes\\.|of",
+            "(?:of f|a)",
+            "(?:has|less|pass)(?![a-z])",
+            "a|",
+            "k",
+            "\u{17f}t",
+        ];
+        let words = [
+            "confirmed",
+            "con\u{fb01}rmed",
+            "CON\u{fb01}RMED",
+            "\u{fb01}",
+            "\u{fb00}",
+            "\u{fb00}i",
+            "f\u{fb01}",
+            "\u{fb03}",
+            "\u{fb03}x",
+            "\u{fb01}x",
+            "a\u{fb03}x",
+            "o\u{fb03}ce",
+            "o\u{fb00}ice",
+            "of\u{fb01}ce",
+            "\u{fb06}op",
+            "\u{fb05}opp",
+            "s\u{fb06}",
+            "\u{df}t",
+            "\u{1e9e}",
+            "te\u{df}t",
+            "te\u{fb06}s",
+            "pa\u{df}ed",
+            "PA\u{1e9e}ES",
+            "po\u{fb06}",
+            "\u{17f}\u{fb06}",
+            "\u{17f}t",
+            "au\u{df}er",
+            "ausser",
+            "AUSSER",
+            "au\u{df}\u{df}er",
+            "\u{fb01}r\u{fb06}",
+            "la\u{fb06}",
+            "o\u{fb00}",
+            "un\u{fb01}rm",
+            "s\u{df}",
+            "\u{df}s",
+            "\u{df}\u{df}",
+            "sss",
+            "\u{fb02}u\u{fb00}",
+            "\u{fb04}",
+            "\u{fb01}\u{fb01}",
+            "\u{fb01}fi",
+            "x\u{fb06}.",
+            "mi\u{fb06}",
+            "a{\u{fb01}}",
+            "\u{212a}",
+            "\u{149} fi",
+            "f\u{131}",
+        ];
+        let script = r#"no warnings; use utf8; binmode STDIN, ':utf8';
+my @l = map { chomp; $_ } <STDIN>; my $n = shift @l; my @p = splice @l, 0, $n;
+for my $p (map { my $x = $_; $x =~ /[^\x00-\x7f]/ ? ($x, $x) : do { utf8::encode($x); ($_, $x) } } @p) { for my $t (@l) {
+  my @m; my $q = qr/$p/i;
+  while ($t =~ /$q/g) { push @m, join ',', map { defined $-[$_] ? do { my $a = substr $t, 0, $-[$_]; my $b = substr $t, 0, $+[$_]; utf8::encode($_) for $a, $b; length($a) . '-' . length($b) } : 'x' } 0 .. $#+ }
+  print "@m\n" } }"#;
+        let feed = format!(
+            "{}\n{}\n{}\n",
+            patterns.len(),
+            patterns.join("\n"),
+            words.join("\n")
+        );
+        let Some(out) = perl_run(script, &[], feed.into_bytes()) else {
+            return; // no perl, and STORE_NO_PERL=1
+        };
+        let out = String::from_utf8(out).unwrap();
+        let mut lines = out.lines();
+        let (mut bad, mut folded) = (Vec::new(), 0);
+        // each pattern as characters, and as bytes where it can be
+        for (p, chars) in patterns
+            .iter()
+            .flat_map(|p| [(p, true), (p, !p.is_ascii())])
+        {
+            let src = if chars {
+                PStr::chars(p)
+            } else {
+                PStr::ascii(p)
+            };
+            let rx = Rx::new(&src, Flags::parse("i").unwrap()).unwrap();
+            for w in words {
+                let s = PStr::chars(w);
+                let one =
+                    |s: &Option<(usize, usize)>| s.map_or("x".into(), |(a, b)| format!("{a}-{b}"));
+                let g = rx.all(&Hay::new(&s)).unwrap();
+                let l: Vec<String> = g
+                    .iter()
+                    .map(|g| g.iter().map(one).collect::<Vec<_>>().join(","))
+                    .collect();
+                let (got, want) = (l.join(" "), lines.next().unwrap());
+                folded += usize::from(!want.is_empty() && !w.is_ascii());
+                if got != want {
+                    bad.push(format!(
+                        "/{p}/i {chars} on {w:?}: perl {want:?}, native {got:?}"
+                    ));
+                }
+            }
+        }
+        assert!(folded > 300, "{folded}");
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 
     /// The three readings of a spec string (T12-Q1), on lines where they differ (perl 5.34.1's

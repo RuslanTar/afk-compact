@@ -104,7 +104,12 @@ sub around {
     return "\n    native " . substr($n, $from, 700) . "\n    perl   " . substr($p, $from, 700);
 }
 
+sub rules { return join ' ', map { "$_=$watch::supersede::CHANGED{$_}" } sort keys %watch::supersede::CHANGED }
+my $RULES;
+
 INIT {
+    require watch::supersede;
+    $RULES = rules();
     no warnings 'redefine';
     my $orig = \&watch::on_stop;
     *watch::on_stop = sub {
@@ -143,9 +148,12 @@ INIT {
         my $p = watch::json::encode($ret);
         my $own = view($tmp);
         my %all = (%$files, %$own);
-        my ($bad) = grep { !defined $files->{$_} || !defined $own->{$_} || $files->{$_} ne $own->{$_} } sort keys %all;
+        # every file that differs; and whether the case gave a re-checked rule a version of its own
+        my @bad = grep { !defined $files->{$_} || !defined $own->{$_} || $files->{$_} ne $own->{$_} } sort keys %all;
+        my ($bad) = @bad;
+        my $rules = rules() eq $RULES ? '' : ' [%CHANGED]';
         note($n ne $p ? "DIFF stop $case: the answer" . around($n, $p)
-           : defined $bad ? "DIFF stop $case: $bad" . around($files->{$bad}, $own->{$bad}) : 'same stop');
+           : defined $bad ? "DIFF stop $case: @bad$rules" . around($files->{$bad}, $own->{$bad}) : 'same stop');
         return $ret;
     };
 }

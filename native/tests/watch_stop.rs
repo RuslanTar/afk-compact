@@ -11,19 +11,43 @@ use std::process::Command;
 
 // ------------------------------------------------------------------ beside the watcher's cases
 
-/// Stops that Perl answers otherwise for a reason the copy cannot have: the case and what differs.
-const APART: [(&str, &str); 8] = [
+/// Stops that Perl answers otherwise for a reason the copy cannot have: the case and the end of each file that
+/// differs, all of them, or `the answer`.
+const APART: [(&str, &[&str]); 8] = [
     // the case puts a function of its own in the place of the clock, a writer or a limit of Perl's
-    ("AT-AN-05-supersede", ".alerts.jsonl"),
-    ("HS-04-watch-size-cache", ".alerts.jsonl"),
-    ("HS-04-watch-size-cache", ".alerts.jsonl"),
-    ("X-deadline", ".supersede.lock"),
-    ("X-deadline-deliver", "the answer"),
-    ("X-deadline-load", ".supersede.lock"),
-    ("X-wrap", ".supersede.lock"),
-    // the case gives a rule another version (%CHANGED) for its last Stop
-    ("AT-AN-45-supersede-mark-kept", ".alerts.jsonl"),
+    ("AT-AN-05-supersede", &[".alerts.jsonl"]),
+    ("HS-04-watch-size-cache", &[".alerts.jsonl"]),
+    ("HS-04-watch-size-cache", &[".alerts.jsonl"]),
+    ("X-deadline", &[".supersede.lock"]),
+    ("X-deadline-deliver", &["the answer"]),
+    ("X-deadline-load", &[".supersede.lock"]),
+    ("X-wrap", &[".supersede.lock"]),
+    // its last Stop: the case gave a rule another version, so Perl reads all six logs again, closes the rows
+    // of two and marks each anew
+    (
+        "AT-AN-45-supersede-mark-kept",
+        &[
+            "0c0f0.alerts.jsonl",
+            "0c0f0/superseded",
+            "0c0f1.alerts.jsonl",
+            "0c0f1/superseded",
+            "0c0f2/superseded",
+            "0c0f3/superseded",
+            "0c0f4/superseded",
+            "0c0f5/superseded",
+            "[%CHANGED]",
+        ],
+    ),
 ];
+
+/// Whether these are the words of a `DIFF` line, each by its end.
+fn same_words(said: &str, want: &[&str]) -> bool {
+    if want == ["the answer"] {
+        return said == "the answer";
+    }
+    let said: Vec<&str> = said.split(' ').collect();
+    said.len() == want.len() && said.iter().zip(want).all(|(s, w)| s.ends_with(w))
+}
 
 /// Runs the cases whose place among them is `part` of four; how many Stops were the same.
 fn beside_the_cases(part: usize) -> usize {
@@ -68,7 +92,7 @@ fn beside_the_cases(part: usize) -> usize {
         let (case, what) = d.trim_end().split_once(": ").unwrap();
         let known = apart
             .iter()
-            .position(|(c, w)| *c == case && what.ends_with(w));
+            .position(|(c, w)| *c == case && same_words(what, w));
         let shown = lines[i..lines.len().min(i + 8)].concat();
         apart.remove(known.unwrap_or_else(|| panic!("{shown}")));
     }
