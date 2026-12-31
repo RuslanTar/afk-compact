@@ -1,9 +1,10 @@
 {
  "id": "WIN-ID-06 (Windows pids: migrate never copies the pin or lineage of a session that may still write)",
- "note": "migrate --apply copies the old handoff root into the new one but leaves out the pin and lineage files of every session with a live record in the old root's .sessions/by-pid (cmd/migrate.pl _live_sessions -> sessions::live_in -> _live -> identity::alive; AT-STATE-ROOT-07 with pid 1). Under Git Bash's perl (seams as WIN-ID-01) such a record names a Windows pid: (u) one only `ps -W` lists is alive-unknown and counts as live, so its files are left out and listed, and so are (k)'s, whose start is recorded and whose pid only `ps -W` lists; (m) one whose winpid maps to a running MSYS pid with the recorded start is live; (g) and (n), neither mapped nor listed, are gone, and their files are copied. A dry run with no `ps -W` listing (a missing file) reads every pid that nothing maps as unknown, never gone: it leaves out all five sessions' files",
+ "note": "Perl only (STORE_HELPER): its seams stand in for the Perl of Git Bash, which the native helper has no part of. migrate --apply copies the old handoff root into the new one but leaves out the pin and lineage files of every session with a live record in the old root's .sessions/by-pid (cmd/migrate.pl _live_sessions -> sessions::live_in -> _live -> identity::alive; AT-STATE-ROOT-07 with pid 1). Under Git Bash's perl (seams as WIN-ID-01) such a record names a Windows pid: (u) one only `ps -W` lists is alive-unknown and counts as live, so its files are left out and listed, and so are (k)'s, whose start is recorded and whose pid only `ps -W` lists; (m) one whose winpid maps to a running MSYS pid with the recorded start is live; (g) and (n), neither mapped nor listed, are gone, and their files are copied. A dry run with no `ps -W` listing (a missing file) reads every pid that nothing maps as unknown, never gone: it leaves out all five sessions' files",
  "now": "2026-10-21T10:00:00+00:00",
  "tmp_base": "repo",
  "tz": "UTC",
+ "env": {"STORE_HELPER": "perl"},
  "steps": [
   {"name": "stand-in /proc, winpid map, ps -W listing; three sessions' pins, lineage and records in the old root",
    "setup": [

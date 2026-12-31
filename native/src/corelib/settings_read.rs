@@ -189,7 +189,7 @@ fn word(p: &PStr, words: [&str; 4], final_newline: bool) -> bool {
 }
 
 /// settings::_coerce; None: not a value of the key's kind.
-fn coerce(k: &Key, v: &Val) -> Option<Val> {
+pub(super) fn coerce(k: &Key, v: &Val) -> Option<Val> {
     let flag = |on: bool| Some(Val::Num(Num::Iv(i64::from(on))));
     match k.kind {
         Kind::Bool => {

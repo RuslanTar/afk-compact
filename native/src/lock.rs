@@ -272,6 +272,11 @@ pub fn os_unlock(f: &File) {
     sys::unlock(f)
 }
 
+/// lock.pm `_named`, for a lock of the OS alone (corelib::autorec): `sys::named`.
+pub(crate) fn named(f: &File, path: &[u8]) -> Option<bool> {
+    sys::named(f, path)
+}
+
 /// W-LOCK-1's byte: 2^62 as LockFileEx's (Offset, OffsetHigh).
 const LOCK_AT: u64 = 1 << 62;
 
@@ -284,7 +289,7 @@ fn lossy(p: &[u8]) -> String {
 }
 
 /// lock.pm's sysopen(O_RDWR | O_CREAT, 0600).
-fn open_rw(path: &[u8]) -> std::io::Result<File> {
+pub(crate) fn open_rw(path: &[u8]) -> std::io::Result<File> {
     let mut o = OpenOptions::new();
     o.read(true).write(true).create(true).truncate(false);
     sys::opts(&mut o, 0o600);
@@ -323,7 +328,7 @@ const NATIVE_WIN: &str = "native-win";
 
 /// What the lock file holds (lock.pm `_parse`).
 #[derive(Debug)]
-enum Rec {
+pub(crate) enum Rec {
     /// Empty or white space only.
     Empty,
     /// The file could not be read: held, as nothing can be judged.
@@ -337,7 +342,7 @@ enum Rec {
 }
 
 /// lock.pm `_raw`: the lock file's bytes from offset 0, or None when they cannot be read.
-fn read_raw(f: &mut File) -> Option<Vec<u8>> {
+pub(crate) fn read_raw(f: &mut File) -> Option<Vec<u8>> {
     let mut raw = Vec::new();
     f.seek(SeekFrom::Start(0)).ok()?;
     f.read_to_end(&mut raw).ok()?;
@@ -345,7 +350,7 @@ fn read_raw(f: &mut File) -> Option<Vec<u8>> {
 }
 
 /// lock.pm `_parse`.
-fn parse(raw: Option<&[u8]>) -> Rec {
+pub(crate) fn parse(raw: Option<&[u8]>) -> Rec {
     let Some(raw) = raw else {
         return Rec::Unreadable;
     };
@@ -628,7 +633,7 @@ fn clear(f: &mut File, line: &[u8]) {
 
 /// The record loop's answer for one read.
 #[derive(Debug, PartialEq, Eq)]
-enum Verdict {
+pub(crate) enum Verdict {
     /// No record, or this process's own: take the lock, no row.
     Go,
     /// Take it over with one lock_stale row.
@@ -648,7 +653,7 @@ enum Verdict {
 /// short whose whole `impl` is another's waits as a whole one does. The foreign-age
 /// exception (a foreign record whose `ts` is over 15 minutes old is stale) waits for RW's review.
 /// Empty and unreadable files, and other corrupt ones, are the same under both.
-fn judge(rec: &Rec, me_pid: u32, me_host: &PStr, os: OsKind) -> Verdict {
+pub(crate) fn judge(rec: &Rec, me_pid: u32, me_host: &PStr, os: OsKind) -> Verdict {
     let windows = os == OsKind::Windows;
     let native = NATIVE_WIN.as_bytes();
     let imp = |v: &Val| v.get("impl").and_then(perl_str).map(|i| i.b);
