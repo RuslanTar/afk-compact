@@ -523,21 +523,37 @@ export const SPEC = {
       "why": "a ledger line leaves the chain only through a Superseded line",
       "fix": "none needed: publish copies them unchanged into the written file"
     },
-    "ledger-copied": {
-      "why": "these lines of yours stand only in a compaction's saved copy, newer than the previous handoff",
-      "fix": "none needed: publish adds them; for an id with other words, give your item the next free id and add the other line"
+    "ledger-in-copy": {
+      "why": "the user said this before the last compaction, and only its saved copy has it",
+      "fix": "read those rows in the copy; add what still binds (an approval only with its present state), with the user's words, and leave the rest"
+    },
+    "ledger-withheld": {
+      "why": "these words hold a private path or a secret, so publish did not put them back",
+      "fix": "none needed: your own line stands; if the draft has none, state the point without the value"
+    },
+    "ledger-unnumbered": {
+      "why": "publish puts back only lines with an id, and pointer lines",
+      "fix": "none needed when they no longer matter; else write the point as a U- or D- line"
+    },
+    "ledger-newer": {
+      "why": "this session saved another handoff after begin, so its lines are the newest",
+      "fix": "none needed: publish puts its lines back too"
+    },
+    "ledger-missing": {
+      "why": "the previous handoff had these ids and the draft, written as the whole ledger, does not",
+      "fix": "add the ones you still know; else say in Open questions that they are missing"
     },
     "ledger-words": {
       "why": "your line for this id left out the user's quoted words, and those stay in the chain",
       "fix": "none needed: publish adds them to your line after words kept:"
     },
     "ledger-retired": {
-      "why": "these ids leave the ledger through the draft's Superseded line",
+      "why": "the text of these ids leaves the ledger through the draft's own line",
       "fix": "none needed when the whole item is replaced; else put the part that still holds into its new line"
     },
     "approval-dropped": {
       "why": "publish never puts an approval back, so the next session asks for it again",
-      "fix": "none needed when that is right; else write the previous handoff's line into ## Approvals"
+      "fix": "none needed when that is right; else write it into ## Approvals with its present state"
     },
     "recipe-mismatch": {
       "why": "a recorded job is relaunched only byte for byte",
@@ -608,9 +624,13 @@ export const SPEC = {
       "approval-unchecked",
       "ledger-changed",
       "ledger-carried",
-      "ledger-copied",
+      "ledger-in-copy",
       "ledger-words",
       "ledger-retired",
+      "ledger-withheld",
+      "ledger-unnumbered",
+      "ledger-newer",
+      "ledger-missing",
       "approval-dropped"
     ],
     "repo_mode_only": [

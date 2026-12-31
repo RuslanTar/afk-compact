@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a Superseded line for a U- id keeps the user's old words beside it, also when only a part is superseded and over the next handoff; a D- line superseded leaves; both are named. A usable approval the draft leaves out is named and never put back; a used once approval and a context-only one are not named",
+ "note": "a Superseded line for a U- id keeps the user's old words beside it, also when only a part is superseded and over the next handoff; a D- line superseded leaves; both are named. A usable approval the draft leaves out is named and never put back; a used once approval and a context-only one are named on one line",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -81,10 +81,10 @@
      "^ADVISORY ledger-retired U-1, D-1$",
      "^ADVISORY approval-dropped U-3$",
      "^ADVISORY approval-dropped U-4$",
-     "^Wrote handoff to: "
+     "^Wrote handoff to: ",
+     "^ADVISORY approval-dropped U-5, U-6 \\(used, superseded or context only\\)$"
     ],
     "stdout_lacks": [
-     "approval-dropped U-[56]",
      "^LINT "
     ],
     "files": [

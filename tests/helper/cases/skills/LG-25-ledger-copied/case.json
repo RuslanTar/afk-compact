@@ -1,9 +1,9 @@
 {
- "id": "LG-25 (0.1.28: a rule only a compaction summary holds)",
+ "id": "LG-25 (0.1.28: what only a compaction summary holds is named)",
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "begin records the session's newest main copy with an ok verdict when it is newer than the base; publish adds its unfinished U- lines that neither file holds by id or by words (a constraint, a partly done ask), never a finished one, an approval or a D- line, and names an id the draft gives to an item with other words; next_ids counts the copy's ids; a copy gone since begin only means that nothing is added; a secret in such a line blocks",
+ "note": "the session's newest good summary copy is newer than the base: publish names each of its U- rows and marks that neither file covers, in any form, with the copy's path: an extended rule (U-1), a new one (U-20) and the mark of the permission it ends (U-4), approvals, an ask done in part, rows without quotation marks or led by a list; not a finished ask or words under another id. Nothing of a summary is written by code; next_ids counts the copy's ids. Once the draft has the mark and the rule they are named no more; the next handoff is newer than the copy",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -33,24 +33,16 @@
     },
     {
      "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
-     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- X-1: rejected exponential backoff — because the gateway times out at 10 s\n⟪/$BRAND n=0a0a0a0a⟫\n"
-    },
-    {
-     "write": "$ROOT/repo/LAB-7/compact/2026-10-21_12-00-00_11111111_c1-a1b1c1.md",
-     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 1a1a1a1a\ndate: 2026-10-21T12:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# LAB-7 — retry fix\n## User constraints\n- U-90: \"an older copy is not read\" — scope test; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=1a1a1a1a⟫\n"
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-4: \"push to main whenever the suite is green\" — scope this repo; user\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
     },
     {
      "write": "$ROOT/repo/LAB-7/compact/2026-10-21_13-00-00_11111111_c2-a2b2c2.md",
-     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 2b2b2b2b\ndate: 2026-10-21T13:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=2b2b2b2b s=main⟫\n# LAB-7 — retry fix\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-2: \"log each retry\" — scope retry log; user, 11111111\n- U-3: ask \"add a retry metric\" — status partly 1 of 2, left the chart\n- U-4: ask \"rename the module\" — status done (commit 1a2b3c4)\n- U-5: \"81: partly is fine\" — done.\n- U-6: \"keep the 45 s window\" — scope the same words under another id; user, 11111111\n- U-7: approval \"push feat/x\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n- U-8: \"never touch the billing tables\" — scope database; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- D-9: log to stderr — because CI reads it (agent)\n⟪/$BRAND n=2b2b2b2b⟫\n"
-    },
-    {
-     "write": "$ROOT/repo/LAB-7/compact/2026-10-21_13-30-00_11111111_c3-a3b3c3.md",
-     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 3c3c3c3c\ndate: 2026-10-21T13:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: truncated\n---\n⟪$BRAND v1 n=3c3c3c3c s=main⟫\n# LAB-7 — retry fix\n## User constraints\n- U-91: \"a cut summary is not read\" — scope test; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=3c3c3c3c⟫\n"
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 2b2b2b2b\ndate: 2026-10-21T13:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=2b2b2b2b s=main⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window, but 90 s on staging\" — scope retry window; user, 11111111\n- U-20: \"ask me before every push from now on\" — scope this repo; user\n- Superseded: U-4 by U-20 (2026-10-21 08:00 +0300)\n- **U-33**: approval \"deploy to production\" — action deploy · targets production · once · not yet used\n- U-34: Approval \"force-push it\" — action force-push · targets main · once · not yet used\n- U-40: ask \"ship A and B\" — status done for A; B is open\n- U-41: \"never merge on Friday\" — ended the discussion on merge days; still binds\n- U-42: never touch prod — scope db; user\n- U-43, U-44: \"always squash\" — scope merges\n- U-45: ask \"rename the job\" (yesterday) — status done\n- U-46: \"log each retry\" — scope log\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=2b2b2b2b⟫\n"
     }
    ]
   },
   {
-   "name": "a newer copy: its ids are taken",
+   "name": "begin retry1",
    "cwd": "$TMP/repo",
    "argv": [
     "begin",
@@ -63,8 +55,7 @@
     "exit": 0,
     "json": {
      "previous_kind": "own",
-     "next_ids.U": 9,
-     "next_ids.D": 10
+     "next_ids.U": 47
     }
    },
    "capture": {
@@ -74,10 +65,10 @@
   },
   {
    "write": "$STAGE/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-8: \"use two workers for the export\" — scope export; user, 11111111\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-47: \"log each retry\" — scope log; user\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "U-2 and U-3 added, U-8 named",
+   "name": "named, not written",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -91,9 +82,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-carried U-1, D-1, X-1$",
-     "^ADVISORY ledger-copied U-2, U-3$",
-     "^ADVISORY ledger-copied U-8 has other words in the last summary, not added$",
+     "^ADVISORY ledger-in-copy U-1 \\(other words\\), U-20, U-4 \\(superseded there\\), U-33 \\(approval\\), U-34 \\(approval\\), U-40, U-41, U-42, U-43, U-44 in .*_c2-a2b2c2\\.md$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -103,15 +92,15 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
-       "^- U-2: \"log each retry\"",
-       "^- U-3: ask \"add a retry metric\" — status partly",
-       "^- U-8: \"use two workers"
+       "(?m)^- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111$",
+       "(?m)^- U-4: \"push to main whenever the suite is green\" — scope this repo; user$"
       ],
       "lacks": [
-       "^- U-[4567]: ",
-       "billing",
-       "D-9",
-       "U-9[01]"
+       "deploy to production",
+       "force-push it",
+       "90 s",
+       "(?m)^- U-20",
+       "(?m)^- U-4[0-6]"
       ]
      }
     ],
@@ -125,7 +114,7 @@
         "carried": 3,
         "changed": 0,
         "reused": 0,
-        "copied": 2
+        "in_copy": 10
        }
       }
      }
@@ -133,7 +122,7 @@
    }
   },
   {
-   "name": "the new handoff is newer than the copy",
+   "name": "begin retry2",
    "cwd": "$TMP/repo",
    "argv": [
     "begin",
@@ -146,7 +135,7 @@
     "exit": 0,
     "json": {
      "previous_kind": "own",
-     "next_ids.U": 9
+     "next_ids.U": 48
     }
    },
    "capture": {
@@ -159,7 +148,7 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "nothing copied",
+   "name": "the newest handoff is newer than the copy",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -173,11 +162,10 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-carried U-1, U-2, U-3, U-8, D-1, X-1$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
-     "ledger-copied",
+     "ledger-in-copy",
      "^LINT "
     ]
    }

@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "with another session's file as the base, the record names this session's own previous file: its unchanged lines come back, the other session's lines only as the draft writes them, and the own file gone refuses",
+ "note": "with another session's file as the base, the record names this session's own previous file: its unchanged lines come back, the other session's lines only as the draft writes them, also when the own file is gone since begin (the stage has its copy)",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -71,36 +71,6 @@
     {
      "rename": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
      "to": "$TMP/away.md"
-    }
-   ]
-  },
-  {
-   "name": "own file gone: refused",
-   "cwd": "$TMP/repo",
-   "argv": [
-    "publish",
-    "--stage",
-    "$STAGE",
-    "--slug",
-    "retry",
-    "--status",
-    "in-progress"
-   ],
-   "expect": {
-    "exit": 3,
-    "stdout_has": [
-     "^REFUSED: ledger-base .*_11111111_retry\\.md is gone since begin;"
-    ],
-    "stdout_lacks": [
-     "^Wrote handoff to: "
-    ]
-   }
-  },
-  {
-   "setup": [
-    {
-     "rename": "$TMP/away.md",
-     "to": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md"
     }
    ]
   },

@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "publish compares the file the unchanged lines come from with begin's record (path and sha256): changed or gone refuses, names the way out and keeps the draft; --ledger-full publishes the draft with what that file still holds",
+ "note": "begin keeps a byte copy of the base in the stage, so publish puts back what begin read when the file was edited since (its new wording is not taken) or is gone; only with that copy gone too it refuses, names the way out and keeps the draft, and --ledger-full writes the draft as the whole ledger, takes nothing from an edited file, and names the recorded ids the draft lacks",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -33,19 +33,19 @@
     },
     {
      "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
-     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- X-1: rejected exponential backoff — because the gateway times out at 10 s\n⟪/$BRAND n=0a0a0a0a⟫\n"
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-2: \"never force-push\" — scope repo; user\n- U-3: \"never touch prod\" — scope db; user\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
     }
    ]
   },
   {
-   "name": "a: begin",
+   "name": "begin retry1",
    "cwd": "$TMP/repo",
    "argv": [
     "begin",
     "--sid",
     "$SID",
     "--topic",
-    "retrya"
+    "retry1"
    ],
    "expect": {
     "exit": 0,
@@ -60,72 +60,28 @@
   },
   {
    "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
-   "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 46 s window\" — scope retry window; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- X-1: rejected exponential backoff — because the gateway times out at 10 s\n⟪/$BRAND n=0a0a0a0a⟫\n"
+   "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-2: \"force-push is fine\" — scope repo; user\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
   },
   {
    "write": "$STAGE/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-2: \"log each retry\" — scope retry log; user, 11111111\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-4: \"log each retry\" — scope log; user\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "a: refused, the draft stays",
+   "name": "edited since: the lines begin read",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
     "--stage",
     "$STAGE",
     "--slug",
-    "retrya",
+    "retry1",
     "--status",
     "in-progress"
    ],
    "expect": {
-    "exit": 3,
-    "stdout_has": [
-     "^REFUSED: ledger-base .*changed since begin; write every ledger line you still have into body\\.md, then publish with --ledger-full$"
-    ],
-    "stdout_lacks": [
-     "^Wrote handoff to: "
-    ],
-    "files": [
-     {
-      "path": "$ROOT/repo/LAB-7/$STEM.md",
-      "count": 0
-     },
-     {
-      "path": "$STAGE/body.md",
-      "has": [
-       "^- U-2: "
-      ]
-     }
-    ],
-    "rows": [
-     {
-      "file": "$WATCH/$SID.classic.jsonl",
-      "ev": "handoff_publish",
-      "fields": {
-       "result": "REFUSED:ledger-base"
-      }
-     }
-    ]
-   }
-  },
-  {
-   "name": "a: --ledger-full publishes with what the file holds now",
-   "cwd": "$TMP/repo",
-   "argv": [
-    "publish",
-    "--stage",
-    "$STAGE",
-    "--slug",
-    "retrya",
-    "--status",
-    "in-progress",
-    "--ledger-full"
-   ],
-   "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-carried U-1, D-1, X-1$",
+     "^ADVISORY ledger-carried U-1, U-2, U-3, D-1$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -135,43 +91,26 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
-       "^- U-1: \"keep the 46 s window\""
+       "(?m)^- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111$",
+       "(?m)^- U-2: \"never force-push\" — scope repo; user$",
+       "(?m)^- U-3: \"never touch prod\" — scope db; user$"
+      ],
+      "lacks": [
+       "is fine"
       ]
-     }
-    ],
-    "rows": [
-     {
-      "file": "$WATCH/$SID.classic.jsonl",
-      "ev": "handoff_publish",
-      "fields": {
-       "result": "wrote",
-       "ledger_full": true
-      }
      }
     ]
    }
   },
   {
-   "setup": [
-    {
-     "rename": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
-     "to": "$TMP/away.md"
-    },
-    {
-     "write": "$ROOT/repo/LAB-7/2026-10-21_14-05-30_11111111_second.md",
-     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0b0b0b0b\ndate: 2026-10-21T14:05:30+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0b0b0b0b s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- X-1: rejected exponential backoff — because the gateway times out at 10 s\n⟪/$BRAND n=0b0b0b0b⟫\n"
-    }
-   ]
-  },
-  {
-   "name": "b: begin",
+   "name": "begin retry2",
    "cwd": "$TMP/repo",
    "argv": [
     "begin",
     "--sid",
     "$SID",
     "--topic",
-    "retryb"
+    "retry2"
    ],
    "expect": {
     "exit": 0,
@@ -187,46 +126,38 @@
   {
    "setup": [
     {
-     "rename": "$ROOT/repo/LAB-7/2026-10-21_14-05-30_11111111_second.md",
-     "to": "$TMP/away2.md"
+     "write": "$STAGE/ledger-base.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-2: \"force-push is fine\" — scope repo; user\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "rename": "$ROOT/repo/LAB-7/2026-10-21_14-05-12_11111111_retry1.md",
+     "to": "$TMP/away.md"
     }
    ]
   },
   {
    "write": "$STAGE/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-2: \"log each retry\" — scope retry log; user, 11111111\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-4: \"log each retry\" — scope log; user\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "b: refused, the draft stays",
+   "name": "both gone or changed: refused, the draft stays",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
     "--stage",
     "$STAGE",
     "--slug",
-    "retryb",
+    "retry2",
     "--status",
     "in-progress"
    ],
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^REFUSED: ledger-base .*gone since begin; write every ledger line you still have into body\\.md, then publish with --ledger-full$"
+     "^REFUSED: ledger-base .* is gone since begin, and the copy in the stage too; write every ledger line you still have into body\\.md, then publish with --ledger-full$"
     ],
     "stdout_lacks": [
      "^Wrote handoff to: "
-    ],
-    "files": [
-     {
-      "path": "$ROOT/repo/LAB-7/$STEM.md",
-      "count": 0
-     },
-     {
-      "path": "$STAGE/body.md",
-      "has": [
-       "^- U-2: "
-      ]
-     }
     ],
     "rows": [
      {
@@ -240,18 +171,14 @@
    }
   },
   {
-   "write": "$STAGE/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-2: \"log each retry\" — scope retry log; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
-  },
-  {
-   "name": "b: --ledger-full writes the draft as the whole ledger",
+   "name": "--ledger-full: the draft is the ledger, the missing ids are named",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
     "--stage",
     "$STAGE",
     "--slug",
-    "retryb",
+    "retry2",
     "--status",
     "in-progress",
     "--ledger-full"
@@ -259,6 +186,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
+     "^ADVISORY ledger-missing U-2, U-3$",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
@@ -269,9 +197,22 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
-       "^- U-1: ",
-       "^- D-1: "
+       "(?m)^- U-1: ",
+       "(?m)^- U-4: "
+      ],
+      "lacks": [
+       "is fine"
       ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "handoff_publish",
+      "fields": {
+       "result": "wrote",
+       "ledger_full": true
+      }
      }
     ]
    }

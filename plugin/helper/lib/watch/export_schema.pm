@@ -208,7 +208,7 @@ our %SCHEMA = (
                            turn_kind => [enum => qw(post-compaction resume nudge other)], caused_by => [enum => qw(plugin session)] },
     handoff_publish => { result => [pre => [qw(wrote)], [qw(REFUSED)]], bytes => 'int', lint_rules => [list => 'word'], size_band => 'word',
                          # 0.1.5: counts of the ledger lines carried, changed and reused (stable ledger)
-                         ledger => [obj => { carried => 'int', changed => 'int', reused => 'int', copied => 'int' }], ledger_full => 'bool',
+                         ledger => [obj => { carried => 'int', changed => 'int', reused => 'int', in_copy => 'int', withheld => 'int' }], ledger_full => 'bool',
                          kind => 'word', writer => 'word', ht => 'hash',
                          attempt => 'int', template_rev => 'hex8', acuity => [enum => @ACUITY], acuity_floor => [enum => @ACUITY],
                          # counts and outward class ids of the checked approvals, never a quote

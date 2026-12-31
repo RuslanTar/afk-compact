@@ -6,26 +6,14 @@ package ledger;
 # line_ids (watch::shape::uncarried). Text is characters.
 #
 #   check(base, draft, %o) -> {carry => [[line, section literal, [the ids it carries]]…], ids => [id…],
-#                              changed => [[id, n]…], reused => [[id, n]…], renumbered => n,
-#                              retired => [ids], dropped => [ids], keep => [[draft line, id, words]...]}
-#     retired: ids of base entries that only a Superseded line of the draft names now; dropped: ids
-#     of the base's own usable approvals (not used, not context only) the draft names nowhere
-#     keep (keep_user): a draft line that rewrites a U- entry of the base without its quoted words, and
-#     the words carry() adds to it after `words kept:`
-#   from_copy(copy, base, draft, %o) -> {carry => [[line, section, [id]]...], clash => [ids]}: the U-
-#     entries of a later summary copy that neither the base nor the draft holds, by id or by words,
-#     and that are not finished; clash: ids the draft gives to an item with other words
-#   counts(text, %o) -> {U => n, D => n, X => n, lines => n}: the ledger entries, and all ledger
-#     lines, of the text's User constraints and Decisions sections (approvals not counted)
+#                              changed => [[id, n]…], reused => [[id, n]…], renumbered => n}
 #     base: the own chain's previous file (a handoff, or the session's newest earlier ok copy);
 #     draft: the new body. n is the draft's 1-based line number.
 #   carry(draft, check result, %o) -> the draft with the carried lines in their sections
 #   o: sections (the spec's sections_main literals, in order), user (the User constraints
 #      literal), decisions (the Decisions literal), approvals (the Approvals literal),
 #      fold_re (the spec's fold_line_re), tag_re (carry.tag_re), none_res ([regex…]: the none-form
-#      of User constraints), end_re (a line before which a missing section goes, e.g. the sentinel),
-#      keep_user (publish, 0.1.28: only an entry of the draft holds a U- entry of the base, so the
-#      user's words stay in the file beside a `Superseded: U-1 by U-9` line)
+#      of User constraints), end_re (a line before which a missing section goes, e.g. the sentinel)
 #   line_ids(line, \%o) -> {ids, kind, retired, to, first, defines} (below)
 #
 # A base line is carried when it is a ledger line of the base's User constraints or Decisions
@@ -283,30 +271,6 @@ sub _form {
          : $t =~ /\A(?:rejected|refuted)\b/i ? 'option' : $t =~ /\bbecause\b/i ? 'decision' : 'status';
 }
 
-# The user's words of an entry: [[quote folded, the text from that quote on]...], one for its first quoted
-# text and one for each `words kept:` part. An ask gives its request without the old status.
-sub _user_words {
-    my ($l, $o) = @_;
-    my $t = _text($l, $o);
-    my $ask = _ask($l);
-    my @w;
-    for my $p (split /\s+\x{2014}\s+words kept:\s+/, $t) {
-        my $q = _quote($p);
-        next unless defined $q && $q =~ /\S/;
-        (my $x = $p) =~ s/\A[^"\x{201c}]*//;
-        $x =~ s/\s+[\x{2014}\x{2013}-]+\s+status\b.*\z// if $ask;
-        $ask = 0;
-        push @w, [ $q, $x ];
-    }
-    return \@w;
-}
-
-# A line quotes the words when they stand whole between quotation marks.
-sub _quotes {
-    my ($l, $q, $o) = @_;
-    return _norm($l, $o) =~ /["\x{201c}]\Q$q\E["\x{201d}]/ ? 1 : 0;
-}
-
 # Two texts of one id name different items (the id was reused) only when both are whole entries
 # (never a status line) and their identities (the first quoted text, else the text before the
 # first dash) share under half of their words; of one form, the whole texts must share under half
@@ -323,15 +287,6 @@ sub _different_item {
 }
 
 sub _approval { return $_[0] =~ /\A\s*(?:[-*]\s+)?U-[0-9]+:\s*approval\b/ ? 1 : 0 }
-# An approval of the own chain the next session could still act on: not used, not context only,
-# not another session's.
-sub _usable_approval {
-    my ($l, $o) = @_;
-    return 0 unless _approval($l) || $l =~ /\A\s*(?:[-*]\s+)?U-[0-9]+\s+approval\b/;
-    return 0 if $o->{tag_re} && $l =~ $o->{tag_re};
-    return 0 if $l =~ /\bcontext only\b/;
-    return $l =~ /\x{b7}\s*used\s+[0-9]{4}-/ && $l !~ /\x{b7}\s*standing\b/ ? 0 : 1;
-}
 sub _ask { return _text($_[0], {}) =~ /\Aask\b/ ? 1 : 0 }
 
 # heading_sec(line, [section literals], [ledger section literals]) -> the literal of the section a
@@ -374,19 +329,17 @@ sub _scan {
 
 sub check {
     my ($base, $draft, %o) = @_;
-    my $res = { carry => [], ids => [], changed => [], reused => [], renumbered => 0, retired => [], dropped => [], keep => [] };
+    my $res = { carry => [], ids => [], changed => [], reused => [], renumbered => 0 };
     my $d = _scan($draft, \%o);
     my %ledger_sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
     my %cmp_sec = (%ledger_sec, map { $_ => 1 } grep { defined && length } $o{approvals});
-    my (%present, %entry, %holds, %dnorm, %dfirst);
+    my (%present, %dnorm, %dfirst);
     for my $r (@$d) {
         # Only the ledger sections hold or define items; a line elsewhere that starts with an id
         # (`- D-3 implemented — commit abc1234` in Work done) cites it.
         next unless $cmp_sec{ $r->{sec} };
         $present{$_} = 1 for @{ $r->{li}{ids} }, @{ $r->{li}{retired} || [] };
         next unless ($r->{li}{kind} // '') eq 'entry';
-        $entry{$_} = 1 for @{ $r->{li}{ids} };
-        push @{ $holds{$_} }, $r for @{ $r->{li}{ids} };
         $dnorm{ _norm($r->{text}, \%o) } = 1;
         next unless $r->{li}{defines};
         my $id = $r->{li}{first};
@@ -399,9 +352,7 @@ sub check {
     }
     return $res unless defined $base && $base =~ /\S/;
     my $bs = _scan($base, \%o);
-    my (%bfirst, %btaken, %carried, %kept);
-    # ids the base itself had superseded or folded already
-    my %bold = map { $_ => 1 } map { @{ $_->{li}{retired} || [] } } grep { $cmp_sec{ $_->{sec} } } @$bs;
+    my (%bfirst, %btaken, %carried);
     for my $r (@$bs) {
         my $k = $r->{li}{kind} // next;
         if ($k eq 'entry' && $r->{li}{defines} && $cmp_sec{ $r->{sec} } && !$bfirst{ $r->{li}{first} }) {
@@ -412,34 +363,9 @@ sub check {
         if ($cmp_sec{ $r->{sec} }) { $btaken{$_} //= $r for @{ $r->{li}{retired} || [] }, @{ $r->{li}{to} || [] } }
         # A Superseded line carries as a fold line does (template rule 8): the ids it retires stay
         # taken over the whole chain, not for one hop.
-        if ($k eq 'entry' && $cmp_sec{ $r->{sec} } && _usable_approval($r->{text}, \%o)) {
-            push @{ $res->{dropped} }, grep { !$present{$_} } $r->{li}{first};
-        }
         next unless $ledger_sec{ $r->{sec} };
         next if $k eq 'entry' && _approval($r->{text});
-        my $held = $o{keep_user} && $k eq 'entry' && $r->{li}{first} =~ /\AU-/ ? \%entry : \%present;
-        my @miss = grep { !$held->{$_} } @{ $r->{li}{ids} };
-        push @{ $res->{retired} }, $r->{li}{first}
-            if $k eq 'entry' && $r->{li}{defines} && $present{ $r->{li}{first} } && !$entry{ $r->{li}{first} } && !$bold{ $r->{li}{first} };
-        # The user's quoted words of a U- entry stay: a line of the draft with its id that does not quote
-        # them (`- U-12: done`) gets them added; when only a merged line names the id, the entry itself
-        # is carried.
-        if ($o{keep_user} && $k eq 'entry' && $r->{li}{defines} && $r->{li}{first} =~ /\AU-/ && !@miss) {
-            my $id = $r->{li}{first};
-            my @h = @{ $holds{$id} || [] };
-            my @lost = grep { my $q = $_->[0]; !grep { _quotes($_->{text}, $q, \%o) } @h } @{ _user_words($r->{text}, \%o) };
-            next unless @lost;
-            my ($own) = grep { $_->{li}{defines} && $_->{li}{first} eq $id && !_approval($_->{text}) } @h;
-            if ($own) {
-                push @{ $res->{keep} }, map { [ $own->{text}, $id, $_->[1] ] } @lost;
-                $kept{$id} = 1;
-                next;
-            }
-            # an ask comes back without its old status: the merged line has the new one
-            push @{ $res->{carry} }, [ _ask($r->{text}) ? $r->{text} =~ s/\s+[\x{2014}\x{2013}-]+\s+status\b.*\z//sr : $r->{text}, $o{user}, [$id] ];
-            $carried{$id} = 1;
-            next;
-        }
+        my @miss = grep { !$present{$_} } @{ $r->{li}{ids} };
         next unless @miss;
         if ($k eq 'entry' && $dnorm{ _norm($r->{text}, \%o) }) { $res->{renumbered}++; next }
         # an entry goes to the section of its kind, a Superseded, fold or pointer line to the one it was in
@@ -459,60 +385,10 @@ sub check {
         next if _approval($br->{text}) || _approval($dr->{text});
         my ($qb, $qd) = (_quote($bt), _quote($dt));
         next if _ask($br->{text}) && _ask($dr->{text}) && defined $qb && defined $qd && $qb eq $qd;
-        push @{ $res->{changed} }, [ $id, $dr->{n} ] unless $kept{$id};
+        push @{ $res->{changed} }, [ $id, $dr->{n} ];
     }
     @{ $res->{reused} } = sort { $a->[1] <=> $b->[1] } @{ $res->{reused} };
     return $res;
-}
-
-# A finished ask or status row (`ask "..." - status done`, `"..." - done.`): the words after the quote
-# start with the state.
-sub _finished {
-    my ($t) = @_;
-    (my $r = $t) =~ s/\A(?:ask\s+)?["\x{201c}][^"\x{201d}]*["\x{201d}](?:\s*\([^)]*\))?//;
-    return $r =~ /\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded|finished|ended)\b/i ? 1 : 0;
-}
-
-sub from_copy {
-    my ($copy, $base, $draft, %o) = @_;
-    my $res = { carry => [], clash => [] };
-    my %sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions approvals)};
-    my (%id, %first, %quote, %norm);
-    for my $r (@{ _scan($base, \%o) }, @{ _scan($draft, \%o) }) {
-        next unless $sec{ $r->{sec} } && defined $r->{li}{kind};
-        $id{$_} = 1 for @{ $r->{li}{ids} }, @{ $r->{li}{retired} || [] }, @{ $r->{li}{to} || [] };
-        next unless $r->{li}{kind} eq 'entry';
-        my $t = _text($r->{text}, \%o);
-        $norm{ lc $t } = 1;
-        my $q = _quote($t);
-        $quote{$q} = 1 if defined $q;
-        $first{ $r->{li}{first} } = $t if $r->{li}{defines};
-    }
-    my %seen;
-    for my $r (@{ _scan($copy, \%o) }) {
-        next unless $r->{sec} eq ($o{user} // '') && ($r->{li}{kind} // '') eq 'entry' && $r->{li}{defines};
-        my $i = $r->{li}{first};
-        next if $i !~ /\AU-/ || $seen{$i}++ || _approval($r->{text}) || ($o{tag_re} && $r->{text} =~ $o{tag_re});
-        my $t = _text($r->{text}, \%o);
-        my $q = _quote($t);
-        next if !defined $q || _finished($t) || $norm{ lc $t } || $quote{$q};
-        if ($id{$i}) { push @{ $res->{clash} }, $i if defined $first{$i} && _different_item($t, $first{$i}); next }
-        push @{ $res->{carry} }, [ $r->{text}, $o{user}, [$i] ];
-    }
-    return $res;
-}
-
-sub counts {
-    my ($text, %o) = @_;
-    my %n = (U => 0, D => 0, X => 0, lines => 0);
-    my %sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
-    for my $r (@{ _scan($text, \%o) }) {
-        next unless $sec{ $r->{sec} } && defined $r->{li}{kind};
-        next if $r->{li}{kind} eq 'entry' && _approval($r->{text});
-        $n{lines}++;
-        $n{ substr($r->{li}{first}, 0, 1) }++ if $r->{li}{kind} eq 'entry' && $r->{li}{defines};
-    }
-    return \%n;
 }
 
 # U before D before X, then by number; the ids of another chain's pointer line (`<sid8>:D-1`) last.
@@ -524,16 +400,8 @@ sub _ord {
 
 sub carry {
     my ($draft, $res, %o) = @_;
-    return $draft unless $res && (@{ $res->{carry} || [] } || @{ $res->{keep} || [] });
+    return $draft unless $res && @{ $res->{carry} || [] };
     my @lines = split /\n/, $draft, -1;
-    # words first: they are added to lines of the draft, found by their text
-    my %add;
-    push @{ $add{ $_->[0] } }, $_->[2] for @{ $res->{keep} || [] };
-    for my $l (@lines) {
-        my $w = delete $add{$l} or next;
-        $l =~ s/\s+\z//;
-        $l .= " \x{2014} words kept: $_" for @$w;
-    }
     my $final_nl = @lines && $lines[-1] eq '' ? 1 : 0;
     pop @lines if $final_nl;
     for my $sec (grep { defined && length } $o{user}, $o{decisions}) {

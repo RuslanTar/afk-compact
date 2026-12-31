@@ -11,12 +11,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Claude now writes much less for each handoff in a long session: only the constraints, requests and decisions that are new or changed. The plugin puts the unchanged ones back word for word, so the saved handoff is as complete, and as long, as before.
 - When a newer rule of yours replaces an older one, the handoff now keeps your older words beside the note that it was replaced. Before, they could disappear when only a part of the rule had changed.
 - When Claude shortens a line about a rule or request of yours to a note such as "done", the plugin adds your own words back to that line.
-- After a handoff is saved, the plugin names the decisions and rules that were replaced and any approval that was left out, so nothing leaves the list without a word.
+- After a handoff is saved, the plugin names the decisions and rules that were replaced or reworded, any approval that was left out, and the lines it could not take over, so nothing leaves the list without a word.
+- When a rule or request of yours stands only in the summary of a compaction, and not in the handoff, the plugin now names it and tells Claude to add it if it still holds.
 
 ### Fixed
 
-- A request or rule of yours that only a compaction summary had recorded no longer gets lost at the next handoff when Claude forgets to write it down: the plugin adds it, unless it is already done.
-- A handoff is no longer saved without its earlier rules and decisions when the previous handoff file was deleted or edited while the new one was being written. The plugin now stops, says so and tells Claude how to go on.
+- A handoff keeps its earlier rules and decisions also when the previous handoff file was deleted or edited, or another handoff of the same session was saved, while the new one was being written.
+- A rule or decision no longer drops out of the handoff because a new line mentions its number, and one that runs over several lines is kept whole.
+- A note that a newer rule replaced an older one, such as a permission to push, now stays in the handoff as long as the older rule does.
 - An approval no longer asks again only because the summary notes that you were asked or have answered ("given in chat", "asked before the compaction"). A note that your yes is still missing ("not answered yet", "to be asked", "ask the user first") now does ask.
 - An approval whose summary line says that another ruling of yours forbids, holds, ended or replaced it ("U-4 forbids it for now", "ended by U-7") now asks again; it could stay valid with a note. A plain reference such as "see also U-3" does not ask, and "only as in U-4" is shown.
 - A condition with a fallback, such as "once CI is green, else ask", is now shown whole beside the approval. It was cut in two, and the "else ask" read like a separate order to ask you. The approval stays valid and you are asked only when the condition is not met.

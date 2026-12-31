@@ -49,6 +49,7 @@ package skills::core;
 #   settings::protected($resolved)     -> {globs => [{id, re}], user, invalid}
 #   settings::protected_user($name, $p) -> the id of the user's entry naming the branch | undef
 #   ledger::check($base, $draft, %o) / ledger::carry($draft, $res, %o) (0.1.5, stable ledger)
+#   ledgermerge::merge($base, $draft, %o) / verify / ids / in_copy (0.1.28, a draft of changes only)
 use strict;
 use warnings;
 use utf8;
@@ -74,6 +75,7 @@ use handoff_turn;
 use sidecar;
 use jobrec;
 use ledger;
+use ledgermerge;
 
 sub settings {
     my ($flags) = @_;
@@ -604,10 +606,13 @@ sub ledger_opts {
             fold_re => skills::spec::fold_line_re(), tag_re => skills::spec::regex_at('carry.tag_re'), none_res => \@none);
 }
 
-# A handoff keeps the user's words beside a Superseded line (keep_user, 0.1.28); a summary copy does not.
-sub ledger_check { my ($base, $draft) = @_; return ledger::check($base, $draft, ledger_opts(), keep_user => 1) }
-sub ledger_from_copy { my ($copy, $base, $draft) = @_; return ledger::from_copy($copy, $base, $draft, ledger_opts()) }
-sub ledger_counts { my ($text) = @_; return ledger::counts($text, ledger_opts()) }
-sub ledger_carry { my ($draft, $res) = @_; return ledger::carry($draft, $res, ledger_opts()) }
+sub ledger_check { my ($base, $draft) = @_; return ledger::check($base, $draft, ledger_opts()) }
+
+# 0.1.28 (the draft of a handoff holds only the ledger's changes): lib/ledgermerge.pm with the same
+# literals. bad: sub (text) -> true when the lint would refuse a line put back.
+sub ledger_merge { my ($base, $draft, $bad) = @_; return ledgermerge::merge($base, $draft, ledger_opts(), bad => $bad) }
+sub ledger_verify { my ($base, $final, $res) = @_; return ledgermerge::verify($base, $final, $res, ledger_opts()) }
+sub ledger_ids { my ($text) = @_; return ledgermerge::ids($text, ledger_opts()) }
+sub ledger_in_copy { my ($copy, $base, $draft) = @_; return ledgermerge::in_copy($copy, $base, $draft, ledger_opts()) }
 
 1;

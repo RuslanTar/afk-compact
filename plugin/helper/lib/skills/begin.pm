@@ -22,6 +22,7 @@ use skills::ctx;
 use skills::core;
 use skills::gitfacts;
 use skills::store;
+use skills::stage;
 
 # The begin keys, plus reuse_window_min and store_root. Exactly these are
 # printed. handoff_turn and resumed only when a plugin handoff turn is open;
@@ -156,7 +157,7 @@ sub run {
     my $kind = !$base ? undef : $is_own->($base) ? 'own' : $is_pred->($base) ? 'chain' : 'foreign';
     my $own_prev = ($kind // '') eq 'foreign' ? $own_chain[0] : undef;
     my $prev = $own_chain[0];    # the own chain's latest file: the commit base
-    my $copy = $prev ? _newer_copy($ctx, $bucket, $sid, $prev) : undef;
+    my $copy = _newer_copy($ctx, $bucket, [ $sid, keys %chain_sids ], $prev);
     my %carry = (
         previous_kind        => $kind,
         previous_sid8        => ($base ? skills::ctx::sid8($base->{fm}{session_id}) : undef),
@@ -279,12 +280,17 @@ sub run {
     }
 
     # 0.1.28: the draft leaves unchanged ledger lines out and publish puts them back from the own
-    # chain's previous file, so the stage records which file that is and its bytes; publish refuses
-    # when it is gone or changed (skills::publish::_ledger_base).
+    # chain's previous file as it is now: the stage keeps a byte copy of it ($LEDGER_BASE), its sha256
+    # and its ledger ids (skills::publish::_ledger_base reads them).
     my $lb = ($kind // '') eq 'foreign' ? $own_prev : $base;
-    my $lb_n = $lb ? skills::core::ledger_counts($lb->{body}) : undef;
-    my $ledger_base = $lb_n && $lb_n->{lines}
-        ? { path => $lb->{path}, sha256 => skills::util::sha256_file($lb->{path}), %$lb_n } : undef;
+    my $ledger_base = { path => undef };
+    if ($lb) {
+        my $raw = skills::util::read_file($lb->{path});
+        if (defined $raw) {
+            $ledger_base = { path => $lb->{path}, sha256 => skills::util::sha256_hex($raw), epoch => $lb->{epoch}, ids => skills::core::ledger_ids($lb->{body}) };
+            skills::util::write_replace("$stage/$skills::stage::LEDGER_BASE", $raw, 0600) unless $resumed;
+        }
+    }
     my %stage_settings = (
         v => 1, session_id => $sid, sid8 => $id->{sid8}, actor => 'main', nonce => $nonce, stem => $stem,
         date => skills::util::iso_local($now), checked_at => $out{checked_at},
@@ -362,21 +368,22 @@ sub _doc_stamp {
     return defined $d->{epoch} ? skills::util::stamp($d->{epoch}) : $d->{fm}{date};
 }
 
-# _newer_copy(ctx, bucket, sid, handoff) -> the session's newest main summary copy with an ok verdict
-# in this bucket when it is newer than the handoff, else undef. File names carry the time, so only the
-# newest files are read.
+# _newer_copy(ctx, bucket, [sids], handoff) -> the own chain's newest main summary copy with an ok
+# verdict in this bucket when it is newer than the handoff (or there is none), else undef. File names
+# carry the time, so only the newest files are read.
 sub _newer_copy {
-    my ($ctx, $bucket, $sid, $h) = @_;
-    my $sid8 = skills::ctx::sid8($sid);
+    my ($ctx, $bucket, $sids, $h) = @_;
+    my %sid = map { $_ => 1 } @$sids;
+    my %tag = map { '_' . skills::ctx::sid8($_) . '_c' => 1 } @$sids;
     my %ok = map { $_ => 1 } @{ skills::spec::get('ok_verdicts') || [] };
     my @f;
     for my $b (@{ skills::store::twin_buckets($ctx, $bucket) }) {
-        push @f, map { [ $_, "$b/compact/$_" ] } grep { index($_, "_${sid8}_c") == 19 && substr($_, -3) eq '.md' } skills::util::list_dir("$b/compact");
+        push @f, map { [ $_, "$b/compact/$_" ] } grep { length > 30 && $tag{ substr($_, 19, 11) } && substr($_, -3) eq '.md' } skills::util::list_dir("$b/compact");
     }
     for my $f (sort { $b->[0] cmp $a->[0] } @f) {
         my $d = skills::store::read_doc($f->[1]) or next;
-        next unless ($d->{fm}{session_id} // '') eq $sid && ($d->{fm}{actor} // '') eq 'main';
-        return undef if ($d->{epoch} // 0) <= ($h->{epoch} // 0);
+        next unless $sid{ $d->{fm}{session_id} // '' } && ($d->{fm}{actor} // '') eq 'main';
+        return undef if $h && ($d->{epoch} // 0) <= ($h->{epoch} // 0);
         return $d if $ok{ $d->{fm}{verdict} // '' };
     }
     return undef;

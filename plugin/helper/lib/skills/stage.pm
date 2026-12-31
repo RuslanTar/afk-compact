@@ -7,6 +7,9 @@ use skills::util;
 use skills::cli;
 use skills::ctx;
 
+# The byte copy begin keeps of the file the unchanged ledger lines come from (0.1.28).
+our $LEDGER_BASE = "ledger-base.md";
+
 # Load the stage and a context built from the settings stored in it.
 # The stage must be <bucket>/.staging/<sid8>-<nonce> of the bucket its
 # settings name, so evidence and publish write only next to the stage.
