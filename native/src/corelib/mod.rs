@@ -55,6 +55,7 @@ pub mod sidecar;
 pub mod spec;
 pub mod sweep;
 pub mod testcall;
+pub mod testcopies;
 pub mod testrc;
 pub mod testroots;
 pub mod transcript_person;
@@ -67,7 +68,7 @@ pub mod util;
 pub mod watchcall;
 
 /// This module's `__test` builtins (testcmd.rs): `corelib` (testcall.rs) and the vectors'
-/// `w_root_check` (testroots.rs).
+/// `w_root_check` (testroots.rs) and `detect_tsv` (detect.rs); `copy_text` (testcopies.rs).
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
     &[
         crate::testkit::Builtin {
@@ -77,6 +78,14 @@ pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
         crate::testkit::Builtin {
             name: "w_root_check",
             run: testroots::w_root_check,
+        },
+        crate::testkit::Builtin {
+            name: "detect_tsv",
+            run: detect::detect_tsv,
+        },
+        crate::testkit::Builtin {
+            name: "copy_text",
+            run: testcopies::copy_text,
         },
     ]
 }
