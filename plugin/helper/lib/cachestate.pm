@@ -462,6 +462,7 @@ sub report {
         return defined $main_at ? $p->[0] > $main_at : defined $anchor ? ($p->[1] // $p->[0]) + $TOUCH_SLACK_S >= $anchor : 1;
     };
     my ($wp, $mp) = $kw ? (_ping($kw, 'warm'), _ping($kw, 'fork-miss')) : ();
+    my $cat = $st ? _num($st->{compacted_at}) : undef;
     $wp = undef unless $after->($wp);
     $mp = undef unless $after->($mp);
     if ($mp && (!$wp || $mp->[0] > $wp->[0])) {
@@ -469,13 +470,13 @@ sub report {
         # the next main request missed in 17 of 17 such cases)
         $last = { kind => 'keep_warm', at => $mp->[0] };
         $src //= 'plugin';
-        $why = 'fork-miss';
+        # 0.1.28: a compaction after that ping leaves a nearly empty context: compacted (below), not cold
+        $why = 'fork-miss' unless defined $cat && $cat > $mp->[0];
     } elsif ($wp) {
         $last = { kind => 'keep_warm', at => $wp->[0] };
         if (!defined $src) { ($src, $ttl, $exp) = ('plugin', '1h', $wp->[0] + $TTL_S{'1h'}) }
         elsif (($ttl // '') eq '1h') { $exp = _max($exp, $wp->[0] + $TTL_S{'1h'}) }
     }
-    my $cat = $st ? _num($st->{compacted_at}) : undef;
     # 0.1.15: the transcript's last main request started after the one prompt_cache has the
     # response of (past the margin), so Claude Code has not recorded it yet. For $UNRECORDED_S at
     # most, and when it is not in the future (a skewed clock) and came after any compaction, the

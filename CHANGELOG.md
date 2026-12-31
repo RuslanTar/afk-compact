@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - A condition that the summary writes with a colon, a comma, a dash or brackets ("once: CI is green", "not before (CI is green)") is now shown whole. Only "CI is green" was shown, which read like a fact. When its rest says that a yes is still needed, the approval asks again.
 - The first turn after a plugin update no longer ends late: the plugin read the alerts of every earlier session again, a second or two with a few hundred sessions. It now does so only when an update changes how alerts are judged, and once after an update from 0.1.25 or older.
 - With the experimental `rulings_pages` setting left at its default (off), sending a prompt and starting a session no longer start the plugin's helper only to find it off. That saves about 40 ms per prompt.
+- The cache meter in the status line now shows `compacted` after every compaction the plugin recorded. It stayed at `cold miss` when the last keep-warm request before the compaction had missed the cache, though the context was nearly empty by then.
 
 ## [0.1.27] - 2026-12-31
 
