@@ -1,10 +1,10 @@
 {
  "id": "NF-04-runtime-missing-export",
- "note": "The row the launcher writes itself when a hook has no usable helper (helper_runtime_missing) survives `report`, its hook event kept",
+ "note": "Perl's helper alone (env STORE_HELPER, whatever the run's mode): the native helper needs no main.pl. The row the launcher writes itself when a hook has no usable helper (helper_runtime_missing) survives `report`, its hook event kept",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
-  "STORE_TEST_NO_GIT": "1"
+  "STORE_HELPER": "perl", "STORE_TEST_NO_GIT": "1"
  },
  "plugin_at": "$TMP/own/plugin",
  "steps": [

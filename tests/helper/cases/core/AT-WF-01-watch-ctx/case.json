@@ -1,10 +1,10 @@
 {
  "id": "AT-WF-01",
- "note": "a ctx-recording watcher seam (stage_overlay over lib/watch.pm) on each of the 6 watcher-called events gets exactly the D.1 keys (sid, event, settings, paths, watch, sid_dir, plugin_root, brand, version, now, cc_version, cc_version_src) of the right types, plus only that event's own extra (Stop: payload and copy_waits, the stashes reconcile left for the next Stop; 0.1.20: away and script, for the delivery of the A-30 and A-31 notices); cc_version and cc_version_src are present (here from CLAUDE_CODE_EXECPATH: 2.1.307 / exec)",
+ "note": "Perl's helper alone (env STORE_HELPER, whatever the run's mode): the seam is a Perl library. A ctx-recording watcher seam (stage_overlay over lib/watch.pm) on each of the 6 watcher-called events gets exactly the D.1 keys (sid, event, settings, paths, watch, sid_dir, plugin_root, brand, version, now, cc_version, cc_version_src) of the right types, plus only that event's own extra (Stop: payload and copy_waits, the stashes reconcile left for the next Stop; 0.1.20: away and script, for the delivery of the A-30 and A-31 notices); cc_version and cc_version_src are present (here from CLAUDE_CODE_EXECPATH: 2.1.307 / exec)",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "stage_overlay": {"helper/lib/watch.pm": "$CASE/watch-recorder.pm"},
- "env": {"CLAUDE_CODE_EXECPATH": "/x/claude/versions/2.1.307"},
+ "env": {"STORE_HELPER": "perl", "CLAUDE_CODE_EXECPATH": "/x/claude/versions/2.1.307"},
  "steps": [
   {"argv": ["hook", "SessionStart"], "stdin_json": {"session_id": "$SID", "transcript_path": "$TMP/proj/$SID.jsonl", "cwd": "$TMP", "hook_event_name": "SessionStart", "source": "startup"}, "expect": {"exit": 0}},
   {"argv": ["hook", "PreCompact"], "stdin_json": {"session_id": "$SID", "transcript_path": "$TMP/proj/$SID.jsonl", "cwd": "$TMP", "hook_event_name": "PreCompact", "trigger": "auto", "custom_instructions": null}, "expect": {"exit": 0}},

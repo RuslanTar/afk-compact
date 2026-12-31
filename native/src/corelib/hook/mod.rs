@@ -27,6 +27,7 @@ use super::{handover, keyset, orphans, reconcile, util, watchcall};
 use crate::args;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs::Died;
+use crate::proc::ident;
 use crate::timefmt::clock_ms;
 use crate::watch::ctx::Waits;
 use crate::watch::hook::Compaction;
@@ -234,6 +235,9 @@ pub fn run(argv: &[OsString]) -> i32 {
         read_stdin();
         return 0;
     };
+    if ev.name == "SessionStart" {
+        ident::own_start();
+    }
     let page = ev.name == "SessionStart" && is_page(&argv[1..]);
     let kind = match ev.run {
         _ if page => Kind::StartPage,
