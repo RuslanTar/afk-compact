@@ -150,6 +150,14 @@ cases/skills/AT-AP-30-standing-phrases               # claude in an argument
 cases/skills/AT-AP-31-gate-wordings-reask            # claude in an argument
 cases/skills/AT-AP-32-gate-wordings-reask-2          # claude in an argument
 cases/skills/AT-AP-33-push-all-mirror                # claude in an argument
+cases/skills/AT-AP-34-ordinary-push-carries          # claude in an argument
+cases/skills/AT-AP-36-words-found                    # claude in an argument
+cases/skills/AT-AP-37-act-from-question              # claude in an argument
+cases/skills/AT-AP-38-record-adds                    # claude in an argument
+cases/skills/AT-AP-39-remotes-limits-ids             # claude in an argument
+cases/skills/AT-AP-40-printed-or-asked               # claude in an argument
+cases/skills/AT-AP-41-later-words                    # claude in an argument
+cases/skills/AT-AP-42-added-conditions               # claude in an argument
 cases/skills/AT-CF-02-03-06-long-short-tmpdir        # tests this runner itself
 cases/skills/AT-HR-01-handoff-resume-link            # claude in an argument
 cases/skills/AT-PB-02-03-protected-carry             # claude in an argument
