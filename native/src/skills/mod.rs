@@ -8,6 +8,8 @@ pub mod cli;
 pub mod core;
 pub mod denied;
 pub mod gitfacts;
+pub mod patterns;
+pub mod perl;
 pub mod prune;
 pub mod prune_guard;
 pub mod quotes;
@@ -18,7 +20,7 @@ pub mod spec;
 pub mod store;
 pub mod sutil;
 
-/// This module's `__test` builtins (testcmd.rs); none yet.
+/// This module's `__test` builtins (testcmd.rs).
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[]
+    &[approvals::testcall::BUILTIN]
 }

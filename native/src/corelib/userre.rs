@@ -35,8 +35,10 @@
 //! - a panic in a pattern's thread ends the helper (panic = abort: exit 70, a hook 0); a crashed
 //!   child of Perl's is `error`.
 //!
-//! Not here, as no slice A command reaches them: `first` (its `until`), `reserve` and the
-//! manifest's time, `clear`.
+//! - `first` runs one entry after the other, where Perl's child runs them all and ends at the first
+//!   match: the same answer, one start more of a thread for each.
+//!
+//! Not here, as no command reaches them: `reserve` and the manifest's time, `clear`.
 
 use super::util;
 use crate::jsonc::PStr;
@@ -530,6 +532,32 @@ impl UserRe {
         Ok(out)
     }
 
+    /// `first` over one text, `match`: the first entry that matches it, or that is stopped. One this
+    /// helper cannot match counts too: the callers only ask more for it.
+    pub fn first(
+        &mut self,
+        ses: &mut dyn Session,
+        key: &str,
+        entries: &[Entry],
+        s: &PStr,
+    ) -> Option<usize> {
+        let text = Arc::new(s.clone());
+        entries.iter().position(|e| {
+            let call = Call {
+                key,
+                entries: std::slice::from_ref(e),
+                job: hit_job,
+                tag: "first.1",
+                text: &text,
+                halt: &|_| true,
+            };
+            match self.run(ses, &call) {
+                Err(_) => true,
+                Ok(a) => a.values[0].as_ref().is_none_or(|v| !v.is_empty()),
+            }
+        })
+    }
+
     /// `capture`: the first match of one pattern, and its group 1.
     pub fn capture(&mut self, ses: &mut dyn Session, key: &str, e: &Entry, s: &PStr) -> Capture {
         let call = Call {
@@ -554,6 +582,12 @@ impl UserRe {
             }),
         }
     }
+}
+
+/// `first`'s job: a number when it matches, none when it does not.
+fn hit_job(rx: &Rx, hay: &Hay, by: Instant) -> Result<Values, RxErr> {
+    let hit = rx.captures_by(hay, 0, Some(by))?;
+    Ok(hit.map_or(Vec::new(), |_| vec![Some(1)]))
 }
 
 /// `capture`'s job: the ends of the match and of group 1; nothing when there is no match.
