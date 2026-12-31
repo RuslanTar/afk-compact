@@ -1,9 +1,10 @@
 //! `status`: the settings in short, the queue, and options saved under a former name.
 
-use super::{Piece, glue};
+use super::{Piece, glue, joined};
 use crate::corelib::rc::RunCtx;
 use crate::corelib::settings_read::num_clamped;
 use crate::corelib::settings_rules::{TicketRe, ticket_re};
+use crate::corelib::settings_view::{Shown, effective_rows, row_text, value_warnings};
 use crate::corelib::{settings_source, util};
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
@@ -38,6 +39,42 @@ pub fn settings_keys_line(rc: &RunCtx) -> PStr {
         &" · watch_quota_mb ",
         &quota,
     ])
+}
+
+/// $AT_DEFAULT_PER_LINE.
+const AT_DEFAULT_PER_LINE: usize = 22;
+
+/// cmd/status.pl `values_lines`: every value in force: one line for each that is not its default, one or
+/// two for those that are, then the warnings. Err: a pattern of the user's that only Perl can judge, for
+/// which RunCtx::start has handed the call over already.
+pub fn values_lines(rc: &RunCtx) -> Result<Vec<PStr>, String> {
+    let saved = settings_source::options_source(&rc.ctx);
+    let rows = effective_rows(&rc.ctx, &rc.settings, &saved);
+    let rows = rows.map_err(|_| "a settings pattern left to Perl".to_string())?;
+    let (def, set): (Vec<&Shown>, Vec<&Shown>) = rows.iter().partition(|r| r.at_default);
+    let head = format!(
+        "settings values: {} not at default, {} at default",
+        set.len(),
+        def.len()
+    );
+    let mut l = vec![head.piece()];
+    l.extend(set.iter().map(|r| {
+        let key = format!("  {} ", r.key.name);
+        glue(&[&key, &row_text(r)])
+    }));
+    let per = if def.len() > AT_DEFAULT_PER_LINE {
+        def.len().div_ceil(2)
+    } else {
+        def.len().max(1)
+    };
+    for part in def.chunks(per) {
+        let one = |r: &&Shown| glue(&[&format!("{}=", r.key.name), &r.value]);
+        let part: Vec<PStr> = part.iter().map(one).collect();
+        l.push(glue(&[&"  at default: ", &joined(" · ", &part)]));
+    }
+    let store = rc.ctx.store_cmd();
+    l.extend(value_warnings(&rc.ctx, &rows, &saved, store.as_ref()));
+    Ok(l)
 }
 
 /// The queue adapter's mode (no queue call: the setting, the file and this session's last list outcome).

@@ -9,12 +9,15 @@ use crate::corelib::status::join_copies;
 use crate::corelib::status::{
     health, idle, plugin, restart, rights, roots, session, usage, values, window,
 };
-use crate::corelib::{disposable_legacy, gsd, job_stop, plugver, rollup, rollup_rows};
-use crate::jsonc::PStr;
+use crate::corelib::{
+    autorec, cache_report, cachestate, disposable_legacy, gsd, job_stop, plugver, rollup,
+    rollup_rows, util,
+};
+use crate::jsonc::{PStr, Val};
 use crate::plat::fs;
 use crate::skills::core_queue;
 use crate::testkit::{Ctx, Tv};
-use crate::watch;
+use crate::{timefmt, watch};
 
 /// None until the command is ported (cmd/mod.rs).
 pub const RUN: Option<crate::Run> = None;
@@ -31,6 +34,24 @@ fn start(opt: &Parsed) -> Result<RunCtx, Stop> {
         });
     }
     args::init_sid("status", opt, None)
+}
+
+fn now_ms() -> f64 {
+    timefmt::now() * 1000.0
+}
+
+/// The session's record of automatic work, when it has one.
+fn record(rc: &RunCtx) -> Option<Val> {
+    let path = autorec::path(rc.watch()?, rc.sid()?);
+    let there = fs::path(&path).exists();
+    there.then(|| autorec::load(&path, now_ms()).0)
+}
+
+/// The time of the session's last main request, from the transcript its cache state keeps.
+fn last_main(rc: &RunCtx) -> Option<f64> {
+    let state = cachestate::state_of(&rc.ctx, rc.sid()?)?;
+    let transcript = util::plain_at(&state, "transcript")?;
+    Some(cache_report::last_main(Some(&transcript.b))?.at)
 }
 
 /// What is ready of the command's lines.
@@ -73,7 +94,9 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
         join_copies(&mut rolls, &classic);
         out.extend(session::compaction_lines(&rc, &rolls));
         out.push(session::escalation_line(&mods, &classic));
-        out.push(session::halt_line(&rc, &mods, None));
+        let record = record(&rc);
+        let count = record.as_ref().map(|r| autorec::in_hour(r, now_ms()));
+        out.push(session::halt_line(&rc, &mods, record.as_ref().zip(count)));
         out.push(session::policy_line(&mods));
         out.push(session::last_hook_line(&classic));
     }
@@ -95,9 +118,10 @@ fn parts(argv: &[Vec<u8>]) -> Result<Vec<PStr>, Stop> {
     out.extend(rights::regex_lines(&classic));
     out.extend(idle::idle_lines(&rc, headless, &mods));
     let own = sid.map(|_| mods.as_slice());
-    out.push(idle::keep_warm_line(&rc, headless, own, || None));
+    out.push(idle::keep_warm_line(&rc, headless, own, || last_main(&rc)));
     out.push(usage::usage_line(&rc, sid));
     out.push(values::settings_keys_line(&rc));
+    out.extend(values::values_lines(&rc)?);
     out.extend(values::queue_lines(&rc));
     out.extend(roots::kept_lines(&rc));
     out.push(health::rulings_setting_line(&rc));

@@ -4,6 +4,8 @@
 #![allow(dead_code)] // each test file uses its part
 
 pub mod stage;
+/// Calls and files of a scenario through both helpers (cmd_auto.rs, cmd_cache.rs, cmd_settings.rs).
+pub mod steps;
 /// Whole calls through both helpers, for the files of the commands and the hooks.
 pub mod twin;
 pub mod world;

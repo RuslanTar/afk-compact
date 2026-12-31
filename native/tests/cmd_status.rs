@@ -21,7 +21,6 @@ const PARTS: &str = r#"sub parts {
         $sid = args::init_sid($opt);
     }
     no warnings qw(redefine once);
-    *cachestate::last_main = sub { undef };
     *sessions::count_fresh = sub { 1 };
     require "watch.pm"; require watch::alerts;
     *watch::alerts::text_for = sub { $_[1] };
@@ -39,7 +38,7 @@ const PARTS: &str = r#"sub parts {
     }
     push @out, smoke_lines(), allow_lines($opt->{cwd}), user_run_lines($sid);
     push @out, root_lines(), legacy_lines(), mode_lines($opt->{cwd}), relaunch_lines(rc::sid_dir()), restart_lines($sid, $mod), prod_lines(), protected_lines(), regex_lines($classic);
-    push @out, idle_lines($headless, $mod), keep_warm_lines($headless, $sid, defined $sid ? $mod : undef), usage_lines($sid), settings_keys_line();
+    push @out, idle_lines($headless, $mod), keep_warm_lines($headless, $sid, defined $sid ? $mod : undef), usage_lines($sid), settings_keys_line(), values_lines();
     my $q = queue::mode_text();
     $q .= " (this session's queue state unknown: no session id)" if $q eq 'on' && !defined $sid;
     push @out, 'queue: ' . $q;
@@ -960,6 +959,29 @@ fn relaunch_repository_mode_and_queue() {
     has(9, "degraded (not-executable)");
 }
 
+/// A record of automatic work: a pause with its resume due then (ms), and three submits, two in the hour.
+fn auto_record(due: f64) -> String {
+    let now = NOW_S * 1000.0;
+    let send = |kind: &str, ago: f64| {
+        format!(
+            "{{\"kind\":\"{kind}\",\"open\":0,\"at\":{:.0},\"day\":1}}",
+            now - ago
+        )
+    };
+    let sends = [
+        send("continue", 60e3),
+        send("resume", 120e3),
+        send("handoff", 60e3),
+        send("continue", 7200e3),
+    ];
+    format!(
+        "{{\"v\":2,\"rev\":1,\"gen\":1,\"acted\":0,\"actor\":null,\"procs\":[],\"op\":{{\"state\":\"pending\",\
+         \"kind\":\"resume\",\"due\":{due:.0}}},\"turn\":null,\"halt\":{{\"reason\":\"thrash\"}},\"nonok\":0,\"refills\":[],\
+         \"noted\":0,\"sends\":[{}],\"floor\":0,\"lost\":0}}",
+        sends.join(",")
+    )
+}
+
 #[test]
 fn the_sessions_state() {
     let w = world("st-ses");
@@ -978,6 +1000,19 @@ fn the_sessions_state() {
              summary_text: not saved\ntranscript_path: {t}\n---\n"
         )
     };
+    let refused = row("keep_warm_stop", ",\"why\":\"no-jobs\",\"refused\":true");
+    let cache = format!("home/.local/state/afk-compact/cache/{SID}.v1.json");
+    let kept = format!(
+        "{{\"schema\":\"afk-compact-cache-state/v1\",\"sid\":\"{SID}\",\"transcript\":\"{}\"}}",
+        w.at("x/t.jsonl")
+    );
+    let said = |at: &str| {
+        format!(
+            "{{\"type\":\"api-request\",\"querySource\":\"repl_main_thread\",\"timestamp\":\"2026-10-21T{at}.000Z\"}}\n"
+        )
+    };
+    let auto = at(&format!("{SID}/auto.json"));
+    let auto_json = |after: f64| auto_record((NOW_S + after) * 1000.0);
     let one = |name: &str| base(&w, name, "\"max_auto_continues_per_hour\":\"3.9\"", "");
     let all = [
         one("escalations")
@@ -1033,6 +1068,12 @@ fn the_sessions_state() {
             .file(&format!("w/r/b/compact/2026-10-21_10-00-00_{}_c1-x.md", &SID[..8]), pointer("main", "a0a00000", "10", "/x/t1.jsonl"))
             .file(&format!("w/r/b/compact/2026-10-21_11-00-00_{}_c1-x.md", &SID[..8]), pointer("main", "a0a00001", "11", "/x/té.jsonl"))
             .file(&format!("w/r/b/compact/subagents/2026-10-21_12-00-00_{}_c1-x.md", &SID[..8]), pointer("sub", "a0a00002", "12", "/x/t3.jsonl")),
+        one("refused, no request since").file(&stream(), &refused).file(&cache, &kept).file("x/t.jsonl", said("10:59:00")),
+        one("refused, a request since").file(&stream(), &refused).file(&cache, &kept).file("x/t.jsonl", said("11:01:00")),
+        one("a waiting resume").file(&auto, auto_json(600.0)),
+        one("a resume tomorrow").file(&auto, auto_json(86400.0)),
+        one("a resume that is late").file(&auto, auto_json(-5.0)),
+        one("a damaged record").file(&auto, "{").file(&halt, "{\"active\":true}"),
         one("relaunches")
             .file(&at(&format!("{SID}/relaunch-pending.jsonl")), pending)
             .file(&at(&format!("{SID}/jobs.jsonl")), "{\"ev\":\"job\",\"relaunch_of\":\"t1\",\"command_sha256\":\"s1\"}\n"),
@@ -1045,6 +1086,14 @@ fn the_sessions_state() {
     has(6, "continues this hour: 1 of 3\n");
     has(7, "unfiled 4");
     has(9, "unfiled not checked");
+    has(13, "this gap: keep-warm off (no-jobs)");
+    has(14, "the last gap: keep-warm off (no-jobs)");
+    has(
+        15,
+        "halt: on (thrash), resumes by itself about 13:15 · continues this hour: 2 of 3",
+    );
+    has(16, "about 2026-10-22 13:05");
+    has(18, "continues this hour: unknown of 3");
     has(
         12,
         "pointers: 3 saved files hold no summary text; the full summaries are in Claude Code's transcript /x/té.jsonl and 2 more",
