@@ -48,7 +48,7 @@ fi
 # GEN by tools/build from src/native/routing.json: the subcommands the native helper runs (`sub`,
 # or `sub+--flag`: only with that flag among the arguments), and whether Windows routes to it at
 # all (1: yes; all or nothing per machine, never per subcommand).
-store_native=''
+store_native='auto begin cache checkpoint claim dispatch evidence handoff handoff-state handoff-turn heal-check hook ident inventory lane locate log measure migrate notice pin prev-copy project prune queue queue-add receipt reconcile report restart restore-evidence save-copy settings smoke stamp stash status sweep trial-measure trial-save usage verify wait watch'
 store_windows_routed=0
 
 # Where a hook's walk to Claude Code starts: the parent of the shell that took the call. The helper
