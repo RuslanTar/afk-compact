@@ -347,7 +347,7 @@
     "stdout_re": "\\A\\z",
     "files": [
      {
-      "path": "$TMP/inc-ph.txt",
+      "helper": "perl", "why": "the list of Perl libraries the call loaded, which main.pl writes", "path": "$TMP/inc-ph.txt",
       "has": [
        "rc"
       ]
