@@ -109,6 +109,7 @@ pub const PORTED: &[&str] = &[
     "queue-add",
     "receipt",
     "reconcile",
+    "report",
     "restart",
     "restore-evidence",
     "save-copy",

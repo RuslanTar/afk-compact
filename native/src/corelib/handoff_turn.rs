@@ -105,7 +105,11 @@ const OPEN_MAX_AGE_S: f64 = 3600.0;
 /// handoff_turn::open_for_begin: the newest turn with a record that is neither published nor closed
 /// and was opened at most an hour ago; begin binds it.
 pub fn open_for_begin(sid_dir: &[u8]) -> Option<Val> {
-    let now = timefmt::now();
+    open_for_begin_at(sid_dir, timefmt::now())
+}
+
+/// `open_for_begin` at a time.
+pub(super) fn open_for_begin_at(sid_dir: &[u8], now: f64) -> Option<Val> {
     let mut best: Option<(Val, f64)> = None;
     for f in util::list_dir(&util::join(&[sid_dir, b"/handoff-turn"])) {
         let Some(ht) = f.strip_suffix(b".json").filter(|h| valid_ht(h)) else {

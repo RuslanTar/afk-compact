@@ -307,6 +307,16 @@ impl UserRe {
         }
     }
 
+    /// userre::reserve: the patterns `f` runs take their time from `seconds` of their own, not from the
+    /// budget, which is as it was afterwards.
+    pub fn reserve<T>(&mut self, seconds: f64, f: impl FnOnce(&mut UserRe) -> T) -> T {
+        let own = (self.spent, self.budget, self.ceil);
+        (self.spent, self.budget, self.ceil) = (0.0, seconds, seconds);
+        let r = f(self);
+        (self.spent, self.budget, self.ceil) = own;
+        r
+    }
+
     /// `_budget`: the base and what large texts added, up to the ceiling.
     fn budget_now(&self) -> f64 {
         let b = self.budget + self.grant;

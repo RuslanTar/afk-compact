@@ -48,8 +48,9 @@ run.
 | R0b | `json_roundtrip`, `jsonc_bytes`, `sha_vectors`, `stamp_spec`, `secret_corpus`, `bd2_pins`, `w_proc_1`, `w_path_1`, `w_fs_5`, `w_path_3`, `w_proc_4`, `w_proc_2`; `w_enc` (twin `process`, on Windows) | the leaf packages and the platform layer: jsonc, sha, the time formats and process identity (its parent walk too), secrets, plat's path forms, file names and path checks, proc::run's executable rule, the Windows command-line split |
 | R1, slice A | `w_root_check`; `roots_guard`'s `forms` and `check` lines; `settings_prod`'s `prod` lines | core's roots (check_path) and settings (prod); git's check_ignore_forms |
 | R2, part B | `roots_guard` whole (its `refused` lines); `detect_tsv`; `settings_prod` whole (its `prod_class` lines) | watch::ctx's refused (the H-1 guard, PF-14); detect::summary, and with it the whole detector (corelib::detect); settings::prod_class (skills::approvals) |
-| R3, slice C | `w_fs_2`; `repo_check`; `assemble_goldens` | watch::cache's save; roots::repo_check (status, through repo mode); assemble (hook) |
-| R3, slice D | `w_enc_paths`; `handoff_turn_api` | core's handoff_turn as begin and publish call it (open_for_begin, bind_stage, mark_published); the skills subcommands' resolution (skills::util::abs_path today) |
+| R3, part D's base | `repo_check`; `handoff_turn_api` | roots::repo_check (status and the skills, through repo mode); core's handoff_turn as begin and publish call it (open_for_begin, bind_stage, mark_published) |
+| R3, slice C | `w_fs_2`; `assemble_goldens` | watch::cache's save; assemble (hook) |
+| R3, slice D | `w_enc_paths` | the skills subcommands' resolution (skills::util::abs_path today) |
 | none | `assembly_runtime_fill` (twin `no`) | run.pl's own code |
 
 `roots_guard` spans two slices: its `forms` and `check` lines are answerable from slice A (core's

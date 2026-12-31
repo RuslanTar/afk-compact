@@ -295,6 +295,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/corelib/testcall.rs
 
+## src/corelib/testvectors.rs
+
 ## src/corelib/testroots.rs
 
 ## src/corelib/util.rs
@@ -588,9 +590,22 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 
 ## src/watchexport/schema.rs
 
+## src/watchexport/schema_table.rs
+
 ## src/watchexport/transform.rs
 
 ## src/watchexport/identity.rs
+libc	src/watchexport/identity.rs	getuid	the account's names, which no exported file may hold (watch/export.pm identity_list's getpwuid)
+libc	src/watchexport/identity.rs	getpwuid_r	the account's names, which no exported file may hold (watch/export.pm identity_list's getpwuid)
+libc	src/watchexport/identity.rs	passwd	the account's names, which no exported file may hold (watch/export.pm identity_list's getpwuid)
+libc	src/watchexport/identity.rs	c_char	the account's names, which no exported file may hold (watch/export.pm identity_list's getpwuid)
+libc	src/watchexport/identity.rs	ERANGE	the account's names, which no exported file may hold (watch/export.pm identity_list's getpwuid)
+libc	src/watchexport/identity.rs	uname	the host's name, which no exported file may hold, and the system named in the manifest
+libc	src/watchexport/identity.rs	utsname	the host's name, which no exported file may hold, and the system named in the manifest
+
+## src/watchexport/readme.rs
+
+## src/watchexport/scan.rs
 
 ## src/watchexport/content.rs
 
@@ -605,6 +620,10 @@ libc	src/corelib/restart_note.rs	SIGTERM	the same call
 ## src/watchexport/verify.rs
 
 ## src/watchexport/cli.rs
+libc	src/watchexport/cli.rs	faccessat	whether the folder for the zip can be written (watch/export.pm out_dir's -w)
+libc	src/watchexport/cli.rs	AT_FDCWD	whether the folder for the zip can be written (watch/export.pm out_dir's -w)
+libc	src/watchexport/cli.rs	AT_EACCESS	whether the folder for the zip can be written (watch/export.pm out_dir's -w)
+libc	src/watchexport/cli.rs	W_OK	whether the folder for the zip can be written (watch/export.pm out_dir's -w)
 
 ## src/watchexport/keep_warm.rs
 
