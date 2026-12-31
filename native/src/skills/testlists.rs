@@ -97,7 +97,7 @@ pub fn call(x: &Args) -> Result<Option<Result<Tv, Died>>, String> {
         "worktrees" => texts(&workfacts::worktrees(&at(0)?)),
         "pid_state" => {
             let rec = x.opt(1).map(util::text);
-            a(live::pid_state(x.at(0)?, rec.as_ref()).label())
+            a(live::pid_state(x.at(0)?, rec.as_ref(), true).label())
         }
         "heading" => lists::heading_line(&at(0)?, &at(1)?).map_or(Tv::Null, n),
         "manifest" => {

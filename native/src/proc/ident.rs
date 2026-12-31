@@ -371,6 +371,21 @@ pub(crate) fn same_start_text(a: &str, b: &str) -> bool {
     start_tail(&a).is_some_and(|t| start_tail(&b) == Some(t))
 }
 
+/// Whether two start times may be one instant: they are the same, one of them cannot be read, or they
+/// differ as the clocks of two time zones do (whole quarters of an hour, 26 hours at most). A record
+/// written before the machine's time zone changed is such a one: its process has not ended by that.
+pub(crate) fn may_be_same_start(a: &str, b: &str) -> bool {
+    if same_start_text(a, b) {
+        return true;
+    }
+    let line = |t: &str| str::split_whitespace(t).collect::<Vec<_>>().join(" ");
+    let (Some(a), Some(b)) = (lstart_epoch(&line(a)), lstart_epoch(&line(b))) else {
+        return true;
+    };
+    let d = a.abs_diff(b);
+    d.is_multiple_of(900) && d <= 26 * 3600
+}
+
 /// The end of a start time behind its day and month names, each of one or more words (Vietnamese
 /// `Thg 1`): `D`, `HH:MM:SS`, `YYYY`; None in any other form.
 fn start_tail<'a>(words: &[&'a str]) -> Option<[&'a str; 3]> {
@@ -1636,6 +1651,28 @@ mod tests {
             "Wed Oct 4294967297 14:05:12 2026",
         ] {
             assert_eq!(lstart_epoch(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_start_in_another_zone_may_be_the_same() {
+        const NOW: &str = "Tue Oct 20 14:05:12 2026";
+        for same in [
+            NOW,
+            "Tue Oct 20 12:05:12 2026",
+            "Tue Oct 20 19:35:12 2026",
+            "Wed Oct 21 01:05:12 2026",
+            "x",
+        ] {
+            assert!(may_be_same_start(same, NOW), "{same}");
+        }
+        for other in [
+            "Tue Oct 20 14:05:13 2026",
+            "Tue Oct 20 14:06:12 2026",
+            "Sun Oct 18 14:05:12 2026",
+            "Tue Oct 20 14:05:12 2025",
+        ] {
+            assert!(!may_be_same_start(other, NOW), "{other}");
         }
     }
 
