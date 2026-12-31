@@ -25,6 +25,7 @@ open STDERR, '>', '/dev/null';
 exit 0 unless defined $bin && $rec =~ m{\A/.+/.+/[^/]+\z}s && $bin !~ /\n/ && $do =~ /\A(?:probe|keep)\z/;
 $SIG{$_} = sub { $stop = 1 } for qw(TERM INT HUP);
 
+my $began = Time::HiRes::time();
 my $was = ident();
 exit 0 unless $was;
 $code = probe() if $do eq 'probe';
@@ -145,9 +146,11 @@ sub read_rec {
     return $b;
 }
 
-# says_ok(size) -> the record says that this very file runs
+# says_ok(size) -> the record says that this very file runs, and was put there since this process
+# began (its change time; its modification time is the native file's)
 sub says_ok {
     my ($size) = @_;
     return 0 unless (read_rec() // '') eq "store-native/1 ok 64 $size\n$bin\n";
-    return '' . (Time::HiRes::stat($rec))[9] eq (split / /, $was)[3];    # both rounded alike, as text
+    my @s = Time::HiRes::stat($rec) or return 0;
+    return $s[10] >= $began && "$s[9]" eq (split / /, $was)[3];    # the times rounded alike, as text
 }

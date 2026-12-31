@@ -470,7 +470,7 @@ store_fits() {
 # store_p0 any more. KILL, since a TERM that comes between fork and exec is lost.
 store_end() {
   store_s=$!
-  [ "$store_s" = "$store_p0" ] || kill -KILL "$store_s" 2>/dev/null
+  if [ "$store_s" != "$store_p0" ]; then kill -KILL "$store_s" 2>/dev/null; wait "$store_s"; fi
   exit 0
 }
 

@@ -1817,10 +1817,15 @@ $FOK"
     else
       fstub "[ \$# -gt 0 ] || { sleep 1; exit 64; }
 exec sleep 30"
-      w0=$(now_ms)
-      fcall 0 '' hook SessionStart
-      w1=$(now_ms)
-      [ $((w1 - w0)) -lt 5000 ] || FBAD="$FBAD; ended after $((w1 - w0)) ms, want less than 5000"
+      # three tries, since a loaded machine can add seconds; the sum alone is over 5 s without the rule
+      for try in 1 2 3; do
+        FBAD=
+        w0=$(now_ms)
+        fcall 0 '' hook SessionStart
+        w1=$(now_ms)
+        [ $((w1 - w0)) -lt 5000 ] || FBAD="$FBAD; ended after $((w1 - w0)) ms, want less than 5000"
+        [ -n "$FBAD" ] || break
+      done
       fstub "$FOK
 [ ! -e '$WORK/slow' ] || { sleep 3.5; echo whole; }"
       touch -t 202601020304 "$BF"

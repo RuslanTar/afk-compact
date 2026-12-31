@@ -6654,7 +6654,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/native-probe.pl:128",
+      "src": "src/native-probe.pl:129",
       "anchor": "mkdir $d, 0700;"
     },
     {
@@ -6669,7 +6669,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/native-probe.pl:97",
+      "src": "src/native-probe.pl:98",
       "anchor": "rename $tmp, $rec;",
       "note": "<name> is the plugin root's path, each run of characters other than A-Z a-z 0-9 . _ + - a _, one _ more, its last 200. Written by scripts/native-probe.pl for the launcher, after a probe of the native file or a hook that ended badly; read by every routed call (tests/launcher/SPEC.md SEL-7); no command removes it"
     },
@@ -6685,7 +6685,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/native-probe.pl:91",
+      "src": "src/native-probe.pl:92",
       "anchor": "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600"
     },
     {
