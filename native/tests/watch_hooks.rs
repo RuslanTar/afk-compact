@@ -234,7 +234,7 @@ const WORDS: &[&str] = &[
 const LINES: &[&str] = &[
     "2026-10-21 14:05:01 ERROR x",
     "```",
-    "/Users/a/b",
+    "/opt/a/b",
     "    at x (a.js:10)",
     "1 + 2 = 3",
     "0123456789abcdef",

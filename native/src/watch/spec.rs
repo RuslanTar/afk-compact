@@ -100,17 +100,13 @@ impl Re {
     }
 }
 
-/// Patterns of the code by name: `NAME = flags, source;`, compiled on first use.
-macro_rules! re {
-    ($($name:ident = $flags:literal, $src:expr;)*) => {
-        $(static $name: std::sync::LazyLock<$crate::watch::spec::Re> =
-            std::sync::LazyLock::new(|| {
-                $crate::watch::spec::Re::new($src.as_bytes(), $flags)
-                    .expect("a pattern of the code compiles")
-            });)*
-    };
+/// A pattern of the code, compiled on first use: `static NAME: Lit = Lit::new(|| lit("flags", r"..."));`.
+pub type Lit = std::sync::LazyLock<Re>;
+
+/// The pattern of a [`Lit`].
+pub fn lit(flags: &str, src: &str) -> Re {
+    Re::new(src.as_bytes(), flags).expect("a pattern of the code compiles")
 }
-pub(super) use re;
 
 /// A pattern that only Perl can match.
 struct ForPerl;

@@ -14,7 +14,7 @@ use super::io::{self, Die, find};
 use super::ledger_shape::uncarried;
 use super::rows::{self, SUMMARY_HEAD};
 use super::shape::{self, Known, Times};
-use super::spec::{self, Spec, re};
+use super::spec::{self, Lit, Spec, lit};
 use crate::corelib::detect;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::util;
@@ -29,9 +29,7 @@ const CLOSE: &[u8] = "\u{27eb}".as_bytes();
 const FILE_MAX: usize = 1 << 20;
 const SUMMARY_TAIL: u64 = 5 << 20;
 
-re! {
-    CHECK_TIME = "", r"\bchecked |\[verified ";
-}
+static CHECK_TIME: Lit = Lit::new(|| lit("", r"\bchecked |\[verified "));
 
 /// A row's fields, and who it is written for.
 pub struct Fields {
@@ -162,14 +160,14 @@ pub fn pre_compact(ctx: &Ctx, spec: &Spec, given: &Val) -> Result<Fields, Die> {
 // ------------------------------------------------------------------ the previous summary
 
 /// hooks.pm `_copy_rows`: the `copy` and `copy_attributed` rows of both streams.
-fn copy_rows(ctx: &Ctx) -> Vec<Val> {
+pub fn copy_rows(ctx: &Ctx) -> Vec<Val> {
     let own = |line: &[u8]| io::has_ev(line, |ev| ev == b"copy" || ev == b"copy_attributed");
     let logs = [ctx.classic_log(), ctx.mod_log()];
     let logs = logs.iter().filter(|p| fs::path(p).is_file());
     logs.flat_map(|p| io::read_jsonl(p, Some(&own)).0).collect()
 }
 
-fn time_at(v: &Val, key: &str) -> f64 {
+pub fn time_at(v: &Val, key: &str) -> f64 {
     let t = io::text_at(v, key);
     t.and_then(|t| io::parse_iso(&t)).unwrap_or(0.0)
 }

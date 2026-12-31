@@ -7,7 +7,7 @@
 
 use super::io::space;
 use super::shape::{DASHES, Times, any_stamp, chars, count, lines, trim};
-use super::spec::{Re, Spec, re};
+use super::spec::{Lit, Re, Spec, lit};
 use crate::corelib::idrange;
 use crate::corelib::ledger::{self, Opts};
 use crate::corelib::spec::rx;
@@ -28,21 +28,33 @@ fn range() -> String {
         .replace('–', r"\xe2\x80\x93")
 }
 
-re! {
-    RANGE = "", range();
-    RANGE_FIRST = "", format!(r"\A(?:{})", range());
-    ID = "", r"\b([UDX])-([0-9]+)\b";
-    LIST_ID = "", format!(r"{LIST_SEP}*([UDX])-([0-9]+)\b");
-    LEAD = "", format!(r"\A(?:{LIST_SEP}*(?:{}|[UDX]-[0-9]+\b))+\s*(?::|\.|\)|{}|{}|-)?\s*",
-        range(), DASHES.0, DASHES.1);
-    ITEM_WORD = "i", r"\A(?:approval|ask|rejected|refuted)\b";
-    BECAUSE = "i", r"\bbecause\b";
-    QUOTED = "", r#""[^"]*"|\xe2\x80\x9c.*?\xe2\x80\x9d"#;
-    POINTER = "i", r"\b(?:unchanged|full text in|see (?:the )?handoff)\b";
-    SUPERSEDED = "", r"\bSuperseded:";
-    ENTRY_ID = "", format!(r"\A[UDX]-[0-9]+\b(?:\s*(?::|\.|\)|{}|-))?\s*", DASHES.0);
-    CARRIED = "", r"(?:\b([0-9a-f]{8}):)?\b([UDX])-0*([0-9]+)\b";
-}
+static RANGE: Lit = Lit::new(|| lit("", &range()));
+static RANGE_FIRST: Lit = Lit::new(|| lit("", &format!(r"\A(?:{})", range())));
+static ID: Lit = Lit::new(|| lit("", r"\b([UDX])-([0-9]+)\b"));
+static LIST_ID: Lit = Lit::new(|| lit("", &format!(r"{LIST_SEP}*([UDX])-([0-9]+)\b")));
+static LEAD: Lit = Lit::new(|| {
+    lit(
+        "",
+        &format!(
+            r"\A(?:{LIST_SEP}*(?:{}|[UDX]-[0-9]+\b))+\s*(?::|\.|\)|{}|{}|-)?\s*",
+            range(),
+            DASHES.0,
+            DASHES.1
+        ),
+    )
+});
+static ITEM_WORD: Lit = Lit::new(|| lit("i", r"\A(?:approval|ask|rejected|refuted)\b"));
+static BECAUSE: Lit = Lit::new(|| lit("i", r"\bbecause\b"));
+static QUOTED: Lit = Lit::new(|| lit("", r#""[^"]*"|\xe2\x80\x9c.*?\xe2\x80\x9d"#));
+static POINTER: Lit = Lit::new(|| lit("i", r"\b(?:unchanged|full text in|see (?:the )?handoff)\b"));
+static SUPERSEDED: Lit = Lit::new(|| lit("", r"\bSuperseded:"));
+static ENTRY_ID: Lit = Lit::new(|| {
+    lit(
+        "",
+        &format!(r"\A[UDX]-[0-9]+\b(?:\s*(?::|\.|\)|{}|-))?\s*", DASHES.0),
+    )
+});
+static CARRIED: Lit = Lit::new(|| lit("", r"(?:\b([0-9a-f]{8}):)?\b([UDX])-0*([0-9]+)\b"));
 
 /// `s/^\s*(?:[-*]\s+)?//`.
 fn bare(line: &[u8]) -> &[u8] {

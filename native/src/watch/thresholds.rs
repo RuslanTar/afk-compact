@@ -26,7 +26,11 @@ pub struct Constants {
 
 impl Constants {
     pub fn of(spec: Option<&Spec>) -> Constants {
-        let clamp = spec.and_then(|s| s.get("clamp").ok());
+        Constants::of_clamp(spec.and_then(|s| s.get("clamp").ok()))
+    }
+
+    /// Of the `clamp` value itself.
+    pub fn of_clamp(clamp: Option<&Val>) -> Constants {
         let k = |name: &str, own: f64| {
             let v = clamp.and_then(|c: &Val| c.get(name));
             let v = v.and_then(|v| decimal(v, false)).map(float);

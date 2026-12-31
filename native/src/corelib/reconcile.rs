@@ -422,7 +422,8 @@ impl Run<'_> {
         self.st
             .ingest_rolls(&util::join(&[&self.sd, b"/compactions.jsonl"]), max);
         if let Some(tp) = util::plain(&self.ask.transcript).filter(|t| !t.b.is_empty()) {
-            let same = str_of(self.st.main.0.get("path")).is_some_and(|p| util::eq(&p, &tp));
+            let same = str_of(self.st.main.0.get("path"))
+                .is_some_and(|p| util::eq(&p, &tp) || state::same_windows_path(&p.b, &tp.b));
             if !same {
                 self.st.main.0 = jsonc::map(vec![("path", self.ask.transcript.clone())]);
             }
@@ -449,13 +450,9 @@ impl Run<'_> {
             let g = self.grammar(rc);
             let mut failed = None;
             let agent = PStr::bytes(&f.agent_id);
-            let path = PStr::bytes(&f.path).key_form().into_owned();
-            let entry = self.st.subs.entry(path).or_insert(Val::Null);
-            if !util::is_hash(entry) {
-                *entry = Val::Map(Vec::new());
-            }
+            let mut entry = std::mem::replace(self.st.sub_at(&f.path), Val::Null);
             let to_end = state::ingest_bounds(
-                entry,
+                &mut entry,
                 &f.path,
                 max,
                 &mut self.st.sbounds,
@@ -479,6 +476,7 @@ impl Run<'_> {
                     }
                 },
             );
+            *self.st.sub_at(&f.path) = entry;
             if let Some(e) = failed {
                 return Err(e.into());
             }

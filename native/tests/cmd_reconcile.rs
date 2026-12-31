@@ -931,7 +931,7 @@ fn calls_that_are_refused_and_damaged_files() {
         lay("no evidence")
             .file("home/.claude/settings.json", "{}")
             .step(Step {
-                env: vec![("STORE_AUTO_EVIDENCE", "0".into())],
+                env: vec![("CLAUDE_PLUGIN_OPTION_AUTO_EVIDENCE", "0".into())],
                 ..call(&w, &[])
             }),
     ];
@@ -991,6 +991,338 @@ fn after_the_hook() {
         }
     }
     same(&w, &all);
+}
+
+/// The seams, a refused root, evidence, other names, settings.
+#[test]
+fn settings_roots_and_seams() {
+    let w = world("rec-edge");
+    let one = summary(N1, "main", "one");
+    let sub = summary(N1, "sub", "one");
+    let main = [("nonce", "\"a1b2c3d4\""), ("scope", "\"main\"")];
+    let named = [
+        DEFERRED,
+        ("nonce", "\"a1b2c3d4\""),
+        ("dispatch", "\"a1b2c3d4\""),
+    ];
+    let rec = |c: Case| put(c, record(N1, 60.0, "classic", ""));
+    let lay = |name: &str| stash(rec(base(name)), &w, "a1b2c3", 50.0, &one, &main);
+    let deferred = |name: &str| stash(rec(base(name)), &w, "a1b2c3", 50.0, &one, &named);
+    let env = |k: &'static str, v: &str| Step {
+        env: vec![(k, v.into())],
+        ..call(&w, &[])
+    };
+    let evidence = |c: Case| {
+        let slot = format!(
+            "{{\"seq\":2,\"tasks\":[{{\"output_path\":\"{0}/tasks/a.output\"}},{{\"output_path\":\"{0}/tasks/b.output\"}},\
+             {{\"output_path\":\"{0}/tasks/none.output\"}}]}}",
+            w.at("x")
+        );
+        c.file(&at("/bg/slot-1.json"), slot)
+            .file("x/tasks/a.output", "some words\n")
+            .file(
+                "x/tasks/b.output",
+                format!("ghp_{}\n", "aB3dE5fG7h".repeat(4)),
+            )
+    };
+    // the handoff root in a git work tree that does not ignore it; the log folder elsewhere
+    let refused = |more: &[&str]| {
+        let (root, log) = (w.at("x/repo/h"), w.at("w/.watch"));
+        let mut s = call(&w, &[&["--log-dir", &log], more].concat());
+        let i = s.args.iter().position(|a| a == "--root").unwrap();
+        s.args[i + 1] = root;
+        s
+    };
+    let in_repo = |c: Case| {
+        c.file("x/repo/.git/HEAD", "ref: refs/heads/main\n")
+            .file(
+                "x/repo/.git/config",
+                "[core]\n\trepositoryformatversion = 0\n\tbare = false\n",
+            )
+            .dir("x/repo/.git/objects")
+            .dir("x/repo/.git/refs")
+            .dir("x/repo/h")
+    };
+    let agent = "x/t/subagents/agent-aa11.jsonl";
+    let fill = |name: &str| {
+        stash(
+            rec(base(name)),
+            &w,
+            "a1b2c3",
+            50.0,
+            &sub,
+            &[main[0], ("scope", "\"sub\"")],
+        )
+        .file(agent, bound(49.0, "u-1", "") + &summary_row(&sub, false))
+    };
+    let form = |v: &str| Step {
+        env: vec![("CLAUDE_PLUGIN_OPTION_SUMMARY_FORM", v.into())],
+        ..call(&w, &[])
+    };
+    let cafe = w.at("x/caf\u{e9}/t\u{2028}.jsonl");
+    let unsure = |name: &str, more: &[(&str, &str)]| {
+        let mut m = vec![
+            DEFERRED,
+            ("unsure", "true"),
+            ("main_nonce", "\"a1b2c3d4\""),
+            ("deferred", "\"a1b2c3d4\""),
+        ];
+        m.extend(more);
+        let ch = ",\"tags\":[\"native\"]";
+        let c = put(base(name), record(N1, 60.0, "mod-hook", ch));
+        let text = "<summary>\n1. Primary Request:\n   words\n</summary>";
+        stash(c, &w, "h1a2b3", 50.0, text, &m)
+    };
+    let all = [
+        evidence(lay("evidence"))
+            .step(call(&w, &[]))
+            .step(later(call(&w, &[]), 1)),
+        evidence(deferred("evidence, a deferred one"))
+            .file("x/t.jsonl", bound(49.0, "u-1", ""))
+            .step(call(&w, &[])),
+        evidence(lay("no evidence")).step(env("CLAUDE_PLUGIN_OPTION_AUTO_EVIDENCE", "false")),
+        in_repo(lay("a refused root"))
+            .step(refused(&[]))
+            .step(refused(&["--final"])),
+        in_repo(deferred("a refused root, a deferred one")).step(refused(&[
+            "--final",
+            "--orphans",
+            "--full",
+        ])),
+        lay("no flock here").step(env("STORE_TEST_NO_FLOCK", "1")),
+        fill("a name that does not read back").step(env("STORE_TEST_FILL_CORRUPT", "1")),
+        deferred("a short read of the main one")
+            .file("x/t.jsonl", sys(&"x".repeat(400)) + &bound(49.0, "u-1", ""))
+            .step(env("STORE_TEST_READ_MAX", "300"))
+            .step(env("STORE_TEST_READ_MAX", "300"))
+            .step(env("STORE_TEST_READ_MAX", "300")),
+        lay("odd limits").step(env("STORE_TEST_READ_MAX", "x")),
+        lay("the native form").step(form("native")),
+        unsure("unsure, a main row", &[("native", "true")])
+            .file("x/t.jsonl", bound(49.0, "u-1", ""))
+            .step(call(&w, &[]))
+            .step(later(call(&w, &[]), 1)),
+        unsure("unsure, a sub-agent's row", &[("native", "true")])
+            .file(agent, bound(49.0, "u-1", ""))
+            .step(call(&w, &[])),
+        unsure(
+            "unsure, no row",
+            &[("native", "true"), ("scope_deferred", "false")],
+        )
+        .step(call(&w, &["--final"])),
+        deferred("other letters")
+            .file("x/caf\u{e9}/t\u{2028}.jsonl", bound(49.0, "u-1", ""))
+            .file(
+                "x/caf\u{e9}/t\u{2028}/subagents/agent-aa11.jsonl",
+                bound(40.0, "\u{e9}", ""),
+            )
+            .step(call(
+                &w,
+                &["--transcript", &cafe, "--cwd", &w.at("x/caf\u{e9}")],
+            ))
+            .step(later(
+                call(&w, &["--transcript", &cafe, "--cwd", &w.at("x/caf\u{e9}")]),
+                1,
+            )),
+        lay("other letters in the meta")
+            .file(
+                &at("/pending/a1b2c3.post.json"),
+                meta(
+                    &w,
+                    "a1b2c3",
+                    50.0,
+                    &[
+                        main[0],
+                        ("scope", "\"sub\""),
+                        ("agent", "\"caf\u{e9}\""),
+                        ("trigger", "\"caf\\u00e9\""),
+                        ("transcript", &format!("\"{cafe}\"")),
+                    ],
+                ),
+            )
+            .step(call(&w, &[])),
+    ];
+    let r = same(&w, &all);
+    let rolls = perl(&r[0], 0, "/compactions.jsonl");
+    assert!(rolls.contains("\"redacted\":2"), "{rolls}");
+    let copies = |r: &Ran| {
+        r[0].1
+            .iter()
+            .filter(|f| f.0.to_str().unwrap().contains("/compact/"))
+            .count()
+    };
+    assert!(copies(&r[0]) > 0);
+    for i in [3, 4] {
+        assert_eq!(copies(&r[i]), 0, "a refused root");
+        assert!(!perl(&r[i], 0, "/pending/a1b2c3.post.md").is_empty());
+    }
+    assert!(perl(&r[6], 0, ".classic.jsonl").contains("copy_attribution_failed"));
+}
+
+/// Stands in the stage for `ident`: reconcile::run with a budget, its counts out. For a budget of 400 ms,
+/// too little for a sweep, Perl gets a minute and a sweep that wants more than that.
+const DRIVER: &str = r#"use strict; use warnings;
+package cmd_drive;
+my $in = do { local $/; <STDIN> };
+my $j = jsonc::decode($in)->{in};
+rc::init(sid => $j->{sid}, flags => { handoff_root => $j->{root} });
+if ($j->{budget_ms} == 400) { $reconcile::SWEEP_MIN_MS = 1e9; $j->{budget_ms} = 60000 }
+my $n = reconcile::run(transcript => $j->{transcript}, cwd => $j->{cwd}, budget_ms => $j->{budget_ms}, final => $j->{final},
+                       cutoff => reconcile::cutoff());
+delete $n->{lock_error};
+print jsonc::encode_bytes(jsonc::obj(id => undef, out => jsonc::encode_bytes($n))), "\n";
+exit 0;
+"#;
+
+/// A run that has no time, or too little for a sweep, names the stashes it leaves.
+#[test]
+fn what_a_run_out_of_time_leaves() {
+    let w = world("rec-budget");
+    std::fs::write(w.stage().join("helper/cmd/ident.pl"), DRIVER).unwrap();
+    let one = summary(N1, "main", "one");
+    let run = |ms: u32, last: u8| {
+        Step {
+        stdin: format!(
+            "{{\"id\":null,\"in\":{{\"sid\":\"{SID}\",\"root\":\"{}\",\"transcript\":\"{}\",\"cwd\":\"{}\",\
+             \"budget_ms\":{ms},\"final\":{last}}}}}\n",
+            w.at("w"),
+            w.at("x/t.jsonl"),
+            w.at("x")
+        )
+        .into_bytes(),
+        ..Step::default()
+    }
+    };
+    let main = [("nonce", "\"a1b2c3d4\""), ("scope", "\"main\"")];
+    let named = [
+        DEFERRED,
+        main[0],
+        ("dispatch", "\"0f0f0f0f\""),
+        ("deferred", "\"caf\u{e9}\""),
+    ];
+    let rec = |c: Case| put(c, record(N1, 700.0, "mod-hook", ""));
+    let late = |c: Case| c.step(run(400, 0)).step(run(400, 1));
+    let none = |c: Case| c.step(run(0, 0)).step(run(0, 1));
+    let odd = |c: Case| {
+        c.file(&at("/pending/h12345-2.post.md"), "x")
+            .file(&at("/pending/0a0a0a0a.mod.md"), &one)
+            .file(&at("/pending/a1b2c3d4.mod.md"), &one)
+            .file(&at("/pending/x.md"), "x")
+    };
+    let proven = |name: &str| {
+        stash(rec(base(name)), &w, "a1b2c3", 50.0, &one, &named)
+            .file("x/t.jsonl", bound(49.0, "u-1", ""))
+    };
+    let lay = |name: &str| stash(rec(base(name)), &w, "a1b2c3", 50.0, &one, &main);
+    let all = [
+        none(odd(lay("no time"))),
+        none(odd(proven("no time, a deferred one"))),
+        late(lay("no time to sweep")),
+        late(proven("no time to sweep a deferred one")),
+        late(odd(lay("no time to sweep, more stashes"))),
+        late(stash(
+            base("one of no scope is saved"),
+            &w,
+            "h12345",
+            50.0,
+            "x",
+            &[],
+        )),
+        odd(proven("time enough")).step(run(1999, 0)),
+    ];
+    let words = |c: &Case, a: &[&str]| {
+        let mut c = c.clone();
+        for s in &mut c.steps {
+            s.args = a.iter().map(|a| a.to_string()).collect();
+        }
+        c
+    };
+    let r = twin::all_same(&all, |c| {
+        let p = w.run(Who::Perl, &words(c, &["ident"]));
+        let c = words(c, &["__test", "reconcile_run", "--root", "/"]);
+        let quick = |n: &Ran, t: std::time::Instant| {
+            t.elapsed().as_millis() < 300 || twin::first_difference(n, &p).is_none()
+        };
+        let mut n = Vec::new();
+        for _ in 0..6 {
+            let t = std::time::Instant::now();
+            n = w.run(Who::Native, &c);
+            if quick(&n, t) {
+                break;
+            }
+        }
+        (p, n)
+    });
+    let line = out(&r[0], 0);
+    assert!(
+        line.contains("i:h12345-2") && line.contains("n:a1b2c3d4"),
+        "{line}"
+    );
+    assert!(out(&r[2], 0).contains("waited\\\":1"), "{}", out(&r[2], 0));
+    assert!(out(&r[3], 0).contains("n:0f0f0f0f"), "{}", out(&r[3], 0));
+    assert!(out(&r[6], 0).contains("saved\\\":"), "{}", out(&r[6], 0));
+}
+
+/// AT-ST-06's source half (tests/contract/gates.md, `no-age-rule`): no code line of the modules that
+/// settle a stash or a copy reads a file's time.
+fn file_time(code: &str) -> Option<&str> {
+    const WORDS: [&str; 8] = [
+        "mtime",
+        "atime",
+        "ctime",
+        "birthtime",
+        "last_write_time",
+        "last_access_time",
+        "creation_time",
+        "filetime",
+    ];
+    const CALLS: [&str; 6] = [
+        ".modified(",
+        ".accessed(",
+        ".created(",
+        "libc::stat",
+        "libc::fstat",
+        "libc::lstat",
+    ];
+    let bad = |l: &&str| WORDS.iter().chain(&CALLS).any(|w| l.contains(w));
+    let mut lines = code.lines().filter(|l| !l.trim_start().starts_with("//"));
+    lines.find(bad)
+}
+
+#[test]
+fn no_file_time_decides() {
+    let src = twin::repo().join("native/src/corelib");
+    for f in [
+        "reconcile",
+        "reconcile_state",
+        "copies",
+        "copies_save",
+        "copy_status",
+        "postcompact",
+    ] {
+        let code = std::fs::read_to_string(src.join(format!("{f}.rs"))).unwrap();
+        assert_eq!(file_time(&code), None, "{f}.rs");
+    }
+    // each form is seen, a comment is not one
+    for line in [
+        "let t = m.modified()?;",
+        "m.accessed()",
+        "m.created()",
+        "m.mtime_nsec()",
+        "m.st_atime()",
+        "m.ctime()",
+        "m.st_birthtime()",
+        "m.last_write_time()",
+        "m.last_access_time()",
+        "m.creation_time()",
+        "filetime::set(p)",
+        "libc::stat(p, b)",
+        "libc::fstat(f, b)",
+        "libc::lstat(p, b)",
+    ] {
+        assert!(file_time(&format!("a\n  {line}\n")).is_some(), "{line}");
+    }
+    assert_eq!(file_time("    // the mtime says nothing\n"), None);
 }
 
 #[test]
