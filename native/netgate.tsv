@@ -872,6 +872,8 @@ macro	src/corelib/settings_view.rs	line	texts joined as Perl's `.` joins them (u
 
 ## tests/hook_events.rs
 
+## tests/hook_start.rs
+
 ## tests/cmd_status.rs
 
 ## tests/hook_pages.rs

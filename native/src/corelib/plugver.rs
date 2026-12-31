@@ -12,15 +12,15 @@ use crate::proc::ident;
 use crate::timefmt;
 
 /// A newest load older than this no longer says what is installed.
-const WINDOW_S: f64 = 7.0 * 86400.0;
+pub(super) const WINDOW_S: f64 = 7.0 * 86400.0;
 /// A load dated further ahead than this is not read.
-const FUTURE_S: f64 = 600.0;
+pub(super) const FUTURE_S: f64 = 600.0;
 const READ_MAX: usize = 8;
 const NAME_MAX: usize = 64;
-const RECORD_MAX: usize = 64 * 1024;
+pub(super) const RECORD_MAX: usize = 64 * 1024;
 
 /// plugver::dir.
-fn dir(rc: &RunCtx) -> Vec<u8> {
+pub(super) fn dir(rc: &RunCtx) -> Vec<u8> {
     util::join(&[rc.root().unwrap_or(b""), b"/.sessions/loads"])
 }
 
@@ -31,20 +31,20 @@ fn is_version(v: &[u8]) -> bool {
 }
 
 /// This copy's version, when it reads as one.
-fn own_version(rc: &RunCtx) -> Option<PStr> {
+pub(super) fn own_version(rc: &RunCtx) -> Option<PStr> {
     rc.ctx.version.plain().filter(|v| is_version(&v.b))
 }
 
 /// One load record's name: `<epoch>_<pid>-<start>_<version>_<scope tag>.json`.
-struct Load {
-    epoch: f64,
-    key: Vec<u8>,
-    version: Vec<u8>,
-    tag: Vec<u8>,
-    name: Vec<u8>,
+pub(super) struct Load {
+    pub(super) epoch: f64,
+    pub(super) key: Vec<u8>,
+    pub(super) version: Vec<u8>,
+    pub(super) tag: Vec<u8>,
+    pub(super) name: Vec<u8>,
 }
 
-fn load(name: &[u8]) -> Option<Load> {
+pub(super) fn load(name: &[u8]) -> Option<Load> {
     let digits = |b: &[u8]| !b.is_empty() && b.iter().all(u8::is_ascii_digit);
     let p: Vec<&[u8]> = name.strip_suffix(b".json")?.split(|c| *c == b'_').collect();
     let [epoch, key, version, tag] = p[..] else {
@@ -72,7 +72,7 @@ fn load(name: &[u8]) -> Option<Load> {
 }
 
 /// plugver::_loads: newest first; of one time the last name first.
-fn loads(rc: &RunCtx) -> Vec<Load> {
+pub(super) fn loads(rc: &RunCtx) -> Vec<Load> {
     let names = util::list_dir(&dir(rc));
     let mut l: Vec<Load> = names.iter().filter_map(|n| load(n)).collect();
     l.sort_by(|a, b| b.epoch.total_cmp(&a.epoch).then(b.name.cmp(&a.name)));
@@ -113,8 +113,9 @@ fn cache_parts(root: &[u8]) -> Option<(PStr, PStr, PStr)> {
     })
 }
 
-/// plugver::scope's tag: the install this copy belongs to.
-fn scope_tag(rc: &RunCtx) -> Vec<u8> {
+/// plugver::scope: the install this copy belongs to: its kind (`dir`, `user`, `project`) and its tag. `cwd`:
+/// the project's folder where CLAUDE_PROJECT_DIR names none; else this process's.
+pub(super) fn scope(rc: &RunCtx, cwd: Option<&[u8]>) -> (&'static str, Vec<u8>) {
     let root = &rc.ctx.root;
     let place = cache_parts(root).or_else(|| {
         // read in place from a marketplace's folder: the scope of that install's cache folder
@@ -122,12 +123,14 @@ fn scope_tag(rc: &RunCtx) -> Vec<u8> {
         let cfg = fs::real_path(&settings_source::config_dir()).unwrap_or_default();
         (l.kind == Kind::Marketplace).then(|| (PStr::bytes(&cfg), l.mkt, rc.ctx.brand.clone()))
     });
-    let mut key = cat!("dir\n", PStr::bytes(root));
+    let (mut kind, mut key) = ("dir", cat!("dir\n", PStr::bytes(root)));
     if let Some((cfg, mkt, name)) = place {
         let parent = cat!(cfg, "/plugins/cache/", mkt, "/", name);
-        key = cat!("user\n", parent);
+        (kind, key) = ("user", cat!("user\n", parent));
         let project = util::env("CLAUDE_PROJECT_DIR").filter(|p| p.starts_with(b"/"));
-        let project = project.or_else(super::measure::here).unwrap_or_default();
+        let given = cwd.filter(|c| c.starts_with(b"/")).map(<[u8]>::to_vec);
+        let project = project.or(given).or_else(super::measure::here);
+        let project = project.unwrap_or_default();
         let project = PStr::bytes(&project);
         let file = cat!(cfg, "/plugins/installed_plugins.json");
         let raw = fs::read_file(&file.b, Some(16 << 20));
@@ -141,14 +144,15 @@ fn scope_tag(rc: &RunCtx) -> Vec<u8> {
             e.is_hash() && own && same_path(e.at("projectPath"), &project)
         });
         if let Some(e) = pinned {
+            kind = "project";
             key = cat!("project\n", parent, "\n", e.at("projectPath"));
         }
     }
-    crate::sha::hex256(&key.b).as_bytes()[..8].to_vec()
+    (kind, crate::sha::hex256(&key.b).as_bytes()[..8].to_vec())
 }
 
 /// plugver::machine: 16 hex of the machine id's sha256; None when none is readable.
-fn machine() -> Option<String> {
+pub(super) fn machine() -> Option<String> {
     let id = |b: &[u8]| {
         let ok = |c: &u8| c.is_ascii_alphanumeric() || *c == b'-';
         ((1..=64).contains(&b.len()) && b.iter().all(ok)).then(|| b.to_ascii_lowercase())
@@ -195,7 +199,7 @@ fn machine_id() -> Option<Vec<u8>> {
 }
 
 /// plugver::_same_machine: by its machine id, else by the host's name.
-fn same_machine(j: &Val, machine: Option<&str>) -> bool {
+pub(super) fn same_machine(j: &Val, machine: Option<&str>) -> bool {
     if let (Some(rm), Some(m)) = (j.at("machine").plain(), machine) {
         return util::is(&rm, m);
     }
@@ -208,7 +212,7 @@ fn own(rc: &mut RunCtx, all: &[Load], version: &PStr) -> (Vec<u8>, Option<String
     let key = sessions::key(rc.claude());
     let mine = |l: &&Load| l.key == key.as_bytes() && l.version == version.b;
     let Some(l) = all.iter().find(mine) else {
-        return (scope_tag(rc), machine());
+        return (scope(rc, None).1, machine());
     };
     let kept = record(rc, l).and_then(|j| j.at("machine").plain());
     let kept = kept.map(|m| String::from_utf8_lossy(&m.b).into_owned());

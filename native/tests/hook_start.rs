@@ -1,0 +1,460 @@
+//! SessionStart against its Perl twin (plugin/helper/cmd/hook.pl on_SessionStart, session_compact): whole
+//! calls through both helpers over the same files (common/twin.rs). Ignored while the event is Perl's: it
+//! waits for orphans.rs (hook/start.rs `without_orphans`).
+#![cfg(unix)]
+
+mod common;
+
+use common::twin::{Case, NOW_S, SID, STARTED, Step, World, text};
+
+const WAITS: &str = "home/.local/state/afk-compact/handoffs/.watch";
+const PIDS: &str = "home/.local/state/afk-compact/handoffs/.sessions/by-pid";
+const LOADS: &str = "home/.local/state/afk-compact/handoffs/.sessions/loads";
+const CLASSIC: &str = ".classic.jsonl";
+const N1: &str = "aaaa0001";
+const N2: &str = "aaaa0002";
+
+fn at(p: &str) -> String {
+    format!("{WAITS}/{SID}{p}")
+}
+
+fn start(source: &str, more: &str) -> Step {
+    let mut s = Step {
+        args: vec!["hook".into(), "SessionStart".into()],
+        stdin: format!("{{\"session_id\":\"{SID}\",\"source\":{source}{more}}}").into(),
+        env: Vec::new(),
+    };
+    s.env
+        .push(("STORE_TEST_MACHINE_ID", "TESTMACHINE01".into()));
+    s
+}
+
+fn env(mut s: Step, k: &'static str, v: &str) -> Step {
+    s.env.push((k, v.into()));
+    s
+}
+
+fn world(tag: &str) -> World {
+    let mut w = World::new(tag);
+    w.drawn = true;
+    w
+}
+
+fn ago(s: f64) -> String {
+    let t = ((NOW_S - s) as i64 % 86400 + 3 * 3600) % 86400;
+    format!(
+        "2026-10-21T{:02}:{:02}:{:02}+03:00",
+        t / 3600,
+        t / 60 % 60,
+        t % 60
+    )
+}
+
+/// The cross-session pass has looked at every folder already: it has nothing to do.
+fn scanned(c: Case) -> Case {
+    let plugin = common::twin::repo().join("plugin/.claude-plugin/plugin.json");
+    let plugin = std::fs::read_to_string(plugin).unwrap();
+    let at = plugin.split("\"version\"").nth(1).unwrap();
+    let version = at.split('"').nth(1).unwrap();
+    let body = format!("{{\"v\":1,\"plugin_version\":\"{version}\",\"done\":true}}\n");
+    c.file(&format!("{WAITS}/.orphans/.fullscan"), body)
+}
+
+fn own_key() -> String {
+    format!("{}-1792497912", std::process::id())
+}
+
+#[test]
+#[ignore = "SessionStart is Perl's until orphans.rs is in"]
+fn starts() {
+    let w = world("startev");
+    let c = Case::new;
+    let mut all = Vec::new();
+    for src in [
+        "\"startup\"",
+        "\"resume\"",
+        "\"clear\"",
+        "\"fork\"",
+        "\"x\"",
+        "null",
+        "[\"clear\"]",
+        "\"clear\\n\"",
+    ] {
+        let s = start(src, ",\"cwd\":\"/\",\"transcript_path\":\"/a/t.jsonl\"");
+        all.push(c(src).step(s.clone()).step(s.clone()));
+        let ended = format!("{PIDS}/{}.ended-11111111.json", own_key());
+        let body = "{\"session_id\":\"11111111-2222\",\"reason\":\"clear\",\"ts\":\"2026-10-21T14:00:00+03:00\"}";
+        all.push(
+            c(&format!("{src} after a clear"))
+                .file(&ended, body)
+                .step(s),
+        );
+    }
+    for (n, more) in [
+        (
+            "temp pad",
+            ",\"scratchpad_dir\":\"/private/tmp/claude/x\"".to_string(),
+        ),
+        ("other pad", ",\"scratchpad_dir\":\"/home/x/../y\"".into()),
+        ("dotted pad", ",\"scratchpad_dir\":\"/tmp/../etc\"".into()),
+        ("relative pad", ",\"scratchpad_dir\":\"tmp/x\"".into()),
+        ("agent", ",\"agent_id\":\"a1\"".into()),
+        ("cwd", format!(",\"cwd\":\"{}\"", w.at("x"))),
+        ("odd cwd", ",\"cwd\":[1]".into()),
+    ] {
+        all.push(c(n).dir("x").step(start("\"startup\"", &more)));
+    }
+    // the version seen last, in this plugin's data folder beside another's
+    let data = |d: &str| w.at(&format!("home/.claude/plugins/data/{d}"));
+    let last = "home/.claude/plugins/data/afk-compact-inline/last-version";
+    for (n, d, old, exec) in [
+        (
+            "version new",
+            data("codex"),
+            Some("2.1.299\n"),
+            "/v/2.1.300",
+        ),
+        (
+            "version same",
+            data("codex"),
+            Some(" 2.1.300 \n"),
+            "/v/2.1.300",
+        ),
+        (
+            "version first",
+            data("afk-compact-inline"),
+            None,
+            "/v/2.1.300",
+        ),
+        ("version empty", data("codex/"), Some(""), "/v/2.1.300"),
+        ("version none", data("codex"), Some("2.1.299"), "/v/claude"),
+        ("version elsewhere", w.at("x/data"), None, "/v/2.1.300"),
+        ("version dots", data("../data/codex"), None, "/v/2.1.300"),
+    ] {
+        let s = env(start("\"startup\"", ""), "CLAUDE_PLUGIN_DATA", &d);
+        let s = env(s, "CLAUDE_CODE_EXECPATH", exec);
+        let k = old.iter().fold(c(n), |k, o| k.file(last, o));
+        all.push(k.step(s));
+    }
+    // what waits for a resumed session, and the records of its earlier processes
+    all.push(
+        c("resumed")
+            .file(
+                &at("/resume-pending.json"),
+                format!("{{\"v\":1,\"nonce\":\"{N1}\",\"sid\":\"{SID}\"}}\n"),
+            )
+            .file(&at("/mod-alive.json"), "{}")
+            .file(
+                &format!("{PIDS}/999999-1792400000.live-{}.json", &SID[..8]),
+                format!(
+                    "{{\"session_id\":\"{SID}\",\"host\":\"h\",\"ts\":\"{}\"}}",
+                    ago(900.0)
+                ),
+            )
+            .step(start("\"resume\"", "")),
+    );
+    let s = env(
+        start("\"startup\"", ""),
+        "CLAUDE_PLUGIN_OPTION_LOG_DIR",
+        "relative/dir",
+    );
+    all.push(c("relative").step(s));
+    let s = env(
+        start("\"startup\"", ""),
+        "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT",
+        &w.at("x/.planning/r"),
+    );
+    all.push(c("in planning").dir("x/.planning").step(s));
+    let s = env(
+        start("\"startup\"", ""),
+        "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES",
+        "true",
+    );
+    all.push(c("pages on").step(s));
+    let all: Vec<Case> = all.into_iter().map(scanned).collect();
+    let ran = w.same(&all);
+    let hints = ran
+        .iter()
+        .filter(|r| text(&r[0].1, CLASSIC).contains("version_hint"));
+    assert_eq!(hints.count(), 1);
+    assert!(text(&ran[0][0].1, "/.sessions/loads/").is_empty());
+    let load = |r: &common::twin::Ran| {
+        let l = r[0]
+            .1
+            .iter()
+            .filter(|f| f.0.to_str().unwrap().contains("/loads/1792580712_"));
+        l.count()
+    };
+    assert_eq!(load(&ran[0]), 1);
+}
+
+/// The folder of load records: kept, pruned, moved aside and drained.
+#[test]
+#[ignore = "SessionStart is Perl's until orphans.rs is in"]
+fn load_records() {
+    let w = world("startload");
+    let now = NOW_S as i64;
+    let me = std::process::id();
+    let rec = |c: Case, dir: &str, age: i64, pid: u32, v: &str, tag: &str, machine: &str| {
+        let host = "{\"v\":1,\"host\":\"h\",\"machine\":\"";
+        c.file(
+            &format!("{dir}/{}_{pid}-1792400000_{v}_{tag}.json", now - age),
+            format!("{host}{machine}\"}}\n"),
+        )
+    };
+    const OWN: &str = "aaaaaaaaaaaaaaaa";
+    let many = |mut c: Case, dir: &str| {
+        for i in 0..12u32 {
+            let v = format!("0.1.{}", i / 4);
+            let tag = if i % 2 == 0 { "0000000a" } else { "0000000b" };
+            c = rec(
+                c,
+                dir,
+                i64::from(i) * 86400,
+                900_000 + i,
+                &v,
+                tag,
+                if i % 3 == 0 { OWN } else { "bb" },
+            );
+        }
+        c = rec(c, dir, -5000, 900_100, "0.9.0", "0000000a", OWN);
+        c = rec(c, dir, 20 * 86400, me, "0.0.9", "0000000c", OWN);
+        c.file(&format!("{dir}/odd_name.json"), "{}")
+    };
+    let go = || start("\"startup\"", ",\"cwd\":\"/\"");
+    let small = |s: Step| {
+        let s = env(s, "STORE_TEST_LOADS_GROUPS", "2");
+        env(s, "STORE_TEST_LOADS_KEEP", "3")
+    };
+    let mut all = vec![
+        many(Case::new("many"), LOADS).step(go()),
+        many(Case::new("small"), LOADS).step(small(go())),
+        many(Case::new("few reads"), LOADS).step(env(small(go()), "STORE_TEST_LOADS_READS", "2")),
+        many(Case::new("one unlink"), LOADS).step(env(
+            small(go()),
+            "STORE_TEST_LOADS_BATCH",
+            "500",
+        )),
+    ];
+    let aside = format!("{LOADS}-drop/{}-77", now - 86400);
+    let drained = |n: &str| many(Case::new(n), &aside);
+    all.push(drained("drain").step(go()));
+    all.push(drained("drain in parts").step(env(small(go()), "STORE_TEST_LOADS_BATCH", "20")));
+    all.push(many(drained("drain and prune"), LOADS).step(small(go())));
+    all.push(
+        drained("locked")
+            .file(&format!("{LOADS}-drop/.lock"), "1\n")
+            .step(go()),
+    );
+    let all: Vec<Case> = all.into_iter().map(scanned).collect();
+    let ran = w.same(&all);
+    let left = |i: usize| {
+        let l = ran[i][0]
+            .1
+            .iter()
+            .filter(|f| f.0.to_str().unwrap().contains("/loads/"));
+        l.count()
+    };
+    assert!(
+        left(1) < left(0) && left(2) >= left(1),
+        "{} {} {}",
+        left(0),
+        left(1),
+        left(2)
+    );
+}
+
+/// A dispatch record of the session.
+fn rec(c: Case, nonce: &str, s_ago: f64, more: &str) -> Case {
+    let body = format!(
+        "{{\"v\":1,\"nonce\":\"{nonce}\",\"session_id\":\"{SID}\",\"cc_version\":\"2.1.300\",\"pid\":{},\"pid_lstart\":\"{STARTED}\",\
+         \"ts\":\"{}\",{more}}}\n",
+        std::process::id(),
+        ago(s_ago)
+    );
+    c.file(&at(&format!("/dispatch/{nonce}.json")), body)
+}
+
+const CLASSIC_REC: &str = "\"agent_id\":null,\"channel\":\"classic\",\"trigger\":\"auto\",\"resume_pref\":\"sessionstart\",\"midturn\":false,\"tags\":[]";
+
+#[test]
+#[ignore = "SessionStart is Perl's until orphans.rs is in"]
+fn after_a_compaction() {
+    let w = world("startcomp");
+    let c = Case::new;
+    let go = |more: &str| start("\"compact\"", &format!(",\"cwd\":\"{}\"{more}", w.at("x")));
+    let base = |n: &str| c(n).dir("x");
+    let of = |a: &str, b: &str| CLASSIC_REC.replace(a, b);
+    let mut all = vec![
+        base("no record").step(go("")).step(go("")),
+        base("no record, auto").step(go(",\"trigger\":\"auto\"")),
+        rec(base("classic"), N1, 5.0, CLASSIC_REC)
+            .step(go(""))
+            .step(go("")),
+        rec(base("manual"), N1, 5.0, &of("auto", "manual")).step(go("")),
+        rec(
+            base("midturn"),
+            N1,
+            5.0,
+            &of("\"midturn\":false", "\"midturn\":true"),
+        )
+        .step(go("")),
+        rec(
+            base("mod"),
+            N1,
+            5.0,
+            &of(
+                "\"resume_pref\":\"sessionstart\"",
+                "\"resume_pref\":\"prompt.context\"",
+            ),
+        )
+        .step(go("")),
+        rec(
+            base("agent's"),
+            N1,
+            5.0,
+            &of("\"agent_id\":null", "\"agent_id\":\"a1\""),
+        )
+        .step(go("")),
+        rec(base("agent payload"), N1, 5.0, CLASSIC_REC).step(go(",\"agent_id\":\"a1\"")),
+        rec(base("old"), N1, 700.0, CLASSIC_REC).step(go("")),
+        rec(base("precompute"), N1, 5.0, &of("auto", "precompute")).step(go("")),
+        rec(
+            rec(base("two"), N1, 50.0, CLASSIC_REC),
+            N2,
+            5.0,
+            CLASSIC_REC,
+        )
+        .step(go(""))
+        .step(go("")),
+        rec(base("claimed"), N1, 5.0, CLASSIC_REC)
+            .file(&at(&format!("/resume-claimed/{N1}")), "prompt.context\n")
+            .step(go("")),
+    ];
+    let one = |n: &str| rec(base(n), N1, 5.0, CLASSIC_REC);
+    let slot = |n: usize| {
+        let t: Vec<String> = (0..n)
+            .map(|i| format!("{{\"id\":\"b{i}\",\"type\":\"shell\",\"status\":\"running\",\"output_path\":\"/tmp/caf\u{e9}/{i}\"}}"))
+            .collect();
+        format!(
+            "{{\"v\":1,\"ts\":\"{}\",\"seq\":1,\"tasks\":[{}],\"crons\":[]}}\n",
+            ago(60.0),
+            t.join(",")
+        )
+    };
+    all.extend([
+        one("tasks")
+            .file(&at("/bg/slot-0.json"), slot(3))
+            .step(go("")),
+        one("many tasks")
+            .file(&at("/bg/slot-0.json"), slot(300))
+            .step(go("")),
+        one("auto mode")
+            .file(
+                &at("/restart-mode.json"),
+                "{\"v\":1,\"stop_mode\":\"auto\"}",
+            )
+            .step(go("")),
+        one("a script reads").step(env(go(""), "CLAUDE_CODE_ENTRYPOINT", "sdk-cli")),
+        one("a person reads").step(env(go(""), "CLAUDE_CODE_ENTRYPOINT", "cli")),
+        one("headless")
+            .file(&at(".jsonl"), "{\"ev\":\"headless\"}\n")
+            .step(go("")),
+        one("prod").step(env(
+            go(""),
+            "CLAUDE_PLUGIN_OPTION_UNATTENDED_PROD_READS",
+            "allow",
+        )),
+    ]);
+    for (n, note) in [
+        ("pages", None),
+        ("pages, unknown", Some("{\"unknown\":true}")),
+        ("pages, own", Some("{\"own\":true}")),
+        ("pages, a parent", Some("{\"parent\":\"11111111-2222\"}")),
+    ] {
+        let s = env(go(""), "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES", "true");
+        let k = one(n).file(&at("/bg/slot-0.json"), slot(300));
+        let k = note
+            .iter()
+            .fold(k, |k, b| k.file(&at("/rulings/parent.json"), b));
+        all.push(k.clone().step(s.clone()));
+        let fork = "{\"previous_session_id\":\"unknown\",\"lineage_reason\":\"fork\"}";
+        let f = format!("home/.local/state/afk-compact/handoffs/.sessions/{SID}.lineage.json");
+        all.push(k.file(&f, fork).step(s));
+    }
+    // Claude Code's own form
+    let native = of("\"tags\":[]", "\"tags\":[\"native\"]");
+    let nat = |n: &str| rec(base(n), N1, 5.0, &native).file(&at("/bg/slot-0.json"), slot(8));
+    let copy = "home/.local/state/afk-compact/handoffs/general/general/compact/2026-10-21_13-00-00_0b5e7a10_c1-bbbb00.md";
+    let front = |more: &str| {
+        format!(
+            "---\nsession_id: {SID}\nactor: main\ndate: 2026-10-21 13:00 +0300\nnonce: bbbb0001\n{more}---\nText.\n"
+        )
+    };
+    all.extend([
+        nat("native").step(go("")).step(go("")),
+        rec(
+            base("native, nothing to say"),
+            N1,
+            5.0,
+            &native.replace("auto", "manual"),
+        )
+        .step(go("")),
+        nat("native, a copy").file(copy, front("")).step(go("")),
+        nat("native, a pointer")
+            .file(
+                copy,
+                front("summary_text: not saved\ntranscript_path: /a/t.jsonl\n"),
+            )
+            .step(go("")),
+        nat("native agent").step(go(",\"agent_id\":\"a1\"")),
+        rec(
+            base("native mod"),
+            N1,
+            5.0,
+            &native
+                .replace("classic", "mod-hook")
+                .replace("sessionstart", "prompt.context"),
+        )
+        .step(go("")),
+        rec(
+            base("native precompute"),
+            N1,
+            5.0,
+            &native.replace("auto", "precompute"),
+        )
+        .step(go("")),
+        rec(
+            nat("native two"),
+            N2,
+            3.0,
+            &native.replace("\"agent_id\":null", "\"agent_id\":\"a1\""),
+        )
+        .step(go("")),
+        rec(base("native old"), N1, 900.0, &native).step(go("")),
+    ]);
+    for form in ["native", "native-plus"] {
+        let s = env(
+            go(",\"trigger\":\"auto\""),
+            "CLAUDE_PLUGIN_OPTION_SUMMARY_FORM",
+            form,
+        );
+        all.push(base(form).step(s.clone()));
+        all.push(one(&format!("{form}, own record")).step(s));
+    }
+    let all: Vec<Case> = all.into_iter().map(scanned).collect();
+    let ran = w.same(&all);
+    let said = |r: &common::twin::Ran| String::from_utf8_lossy(&r[0].0.1).into_owned();
+    let blocks = ran
+        .iter()
+        .filter(|r| said(r).contains("hookSpecificOutput"))
+        .count();
+    let facts = ran
+        .iter()
+        .filter(|r| said(r).contains("facts only"))
+        .count();
+    assert!(blocks > 20 && facts > 3, "{blocks} {facts}");
+    let of = |n: &str| all.iter().position(|c| c.name == n).unwrap();
+    assert!(said(&ran[of("native")]).contains("more"));
+    assert!(ran[of("classic")][1].0.1.is_empty());
+}

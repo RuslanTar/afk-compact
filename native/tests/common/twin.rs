@@ -196,14 +196,14 @@ fn replace(data: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The time a `sweep` row says it took, on the machine's own clock, as 0.
+/// The time a row (`sweep`, `measure`) says its work took, on the machine's own clock, as 0.
 fn no_time(data: &mut Vec<u8>) {
     const KEY: &[u8] = b",\"ms\":";
     let mut i = 0;
     while let Some(k) = data[i..].windows(KEY.len()).position(|w| w == KEY) {
         i += k + KEY.len();
         let n = data[i..].iter().take_while(|c| c.is_ascii_digit()).count();
-        if n > 0 && data[i + n..].starts_with(b",\"rules\":") {
+        if n > 0 {
             data.splice(i..i + n, *b"0");
         }
     }
