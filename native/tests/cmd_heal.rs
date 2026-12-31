@@ -597,6 +597,31 @@ fn a_spec_without_production_classes() {
     same(&st, &c);
 }
 
+/// A production class whose id is a list or an object is one all the same.
+#[test]
+fn a_production_class_with_an_odd_id() {
+    let h = Host::new();
+    for (tag, id) in [("heal-id-list", "[\"a\"]"), ("heal-id-object", "{}")] {
+        let st = Stage::new(tag);
+        let l = format!("[{{\"id\":{id},\"re\":\"prod\"}},{{\"id\":\"other\",\"re\":\"zzz\"}}]");
+        common::prod_classes(&st.plugin, &l);
+        let job = |want: &str, cmd: &str| {
+            h.lost(
+                h.world(heal(want), Some("prompt_input_exit")),
+                "b1",
+                cmd,
+                "",
+                "some\n",
+            )
+        };
+        let c = [
+            job("3 REFUSED: effects-prod-read\n", "cat prod.log"),
+            job("0 effects none\n", "cat x.log"),
+        ];
+        same(&st, &c);
+    }
+}
+
 #[test]
 fn inventories() {
     let st = Stage::new("inventory");

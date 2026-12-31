@@ -125,10 +125,12 @@ fn lines_of(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) 
     for mut x in cand {
         let (hit, lost_there) = losing(|| ap.denied(&x, &keys));
         // the gate, which `report` asks for once more: without git's answer one could be missed
-        let (_, lost_gate) = losing(|| ap.classes(&x));
+        let (c, lost_gate) = losing(|| ap.classes(&x));
+        // `report` lists a gate it finds all the same, and leaves out a used approval: neither carries
+        let safe = c.gate.is_some() || x.words && c.loose || x.used && !x.standing;
         if hit {
             refused.push(x);
-        } else if lost_there || lost_gate {
+        } else if (lost_there || lost_gate) && !safe {
             x.asks = Some("git gave no answer".into());
             unsure.push(x);
         } else {

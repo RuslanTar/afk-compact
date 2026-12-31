@@ -430,6 +430,8 @@ pub const PROD_FALLBACK: (&str, &str) = (
 /// (id `user-prod-<at>`).
 pub struct ProdClass {
     pub id: PStr,
+    /// The id as the spec has it, where it is a list or an object: a log row holds it so.
+    pub odd: Option<Val>,
     pub rx: Arc<Rx>,
     pub user: Option<usize>,
 }
@@ -457,6 +459,7 @@ impl Prod {
             let rx = Rx::new(&PStr::ascii(PROD_FALLBACK.1), Flags::default());
             self.classes.push(ProdClass {
                 id: PStr::ascii(PROD_FALLBACK.0),
+                odd: None,
                 rx: Arc::new(rx.expect("the built-in class compiles")),
                 user: None,
             });
@@ -485,6 +488,7 @@ impl Prod {
         for at in &self.unsupported {
             self.classes.push(ProdClass {
                 id: PStr::ascii(&format!("user-prod-{at}")),
+                odd: None,
                 rx: any_text(),
                 user: None,
             });
@@ -522,10 +526,15 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
         unsupported: Vec::new(),
         spec_unsupported: false,
     };
-    let mut ship = |id: PStr, rx: Result<Rx, RxErr>| match rx {
+    let mut ship = |id: PStr, odd: Option<Val>, rx: Result<Rx, RxErr>| match rx {
         Ok(rx) => {
             let rx = Arc::new(rx);
-            p.classes.push(ProdClass { id, rx, user: None });
+            p.classes.push(ProdClass {
+                id,
+                odd,
+                rx,
+                user: None,
+            });
         }
         // Perl drops it too
         Err(RxErr::Compile(_)) => {}
@@ -535,13 +544,21 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
         Some(s) => {
             for c in s.list("prod_classes") {
                 let at = |k: &str| c.get(k).and_then(util::scalar);
-                if let (Some(id), Some(re)) = (at("id"), at("re")) {
-                    ship(id, Rx::of_spec(&re));
+                // an id of another kind is one all the same: Perl's text of it, without the address
+                let odd = c.get("id").filter(|i| util::scalar(i).is_none());
+                let id = match odd {
+                    Some(Val::Arr(_)) => Some(PStr::ascii("ARRAY(0x0)")),
+                    Some(Val::Map(_) | Val::Obj(_)) => Some(PStr::ascii("HASH(0x0)")),
+                    _ => at("id"),
+                };
+                if let (Some(id), Some(re)) = (id, at("re")) {
+                    ship(id, odd.cloned(), Rx::of_spec(&re));
                 }
             }
         }
         None => ship(
             PStr::ascii(PROD_FALLBACK.0),
+            None,
             Rx::new(&PStr::ascii(PROD_FALLBACK.1), Flags::default()),
         ),
     }
@@ -555,6 +572,7 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
         match pat {
             Pat::Ok(rx) => p.classes.push(ProdClass {
                 id: PStr::ascii(&format!("user-prod-{at}")),
+                odd: None,
                 rx,
                 user: Some(at),
             }),
@@ -784,9 +802,21 @@ fn first_user(rc: &mut RunCtx, key: &str, l: &[Own], t: &PStr) -> Option<usize> 
 
 /// settings::prod_class of one text: the id of the first production class it matches.
 pub fn prod_class(rc: &mut RunCtx, t: &PStr) -> Option<PStr> {
+    prod_at(rc, t).map(|i| rc.prod.classes[i].id.clone())
+}
+
+/// The same id for a log row: one that is a list or an object stays that.
+pub fn prod_class_row(rc: &mut RunCtx, t: &PStr) -> Option<Val> {
+    let at = prod_at(rc, t)?;
+    let c = &rc.prod.classes[at];
+    Some(c.odd.clone().unwrap_or_else(|| Val::Str(c.id.clone())))
+}
+
+/// The place of the first production class a text matches.
+fn prod_at(rc: &mut RunCtx, t: &PStr) -> Option<usize> {
     let (ship, places, l) = prod_places(&rc.prod, t);
     let hit = first_user(rc, "prod_patterns", &l, t).map(|k| places[k]);
-    hit.or(ship).map(|i| rc.prod.classes[i].id.clone())
+    hit.or(ship)
 }
 
 /// settings::prod_class over skills::core::prod's classes ([`Prod::fall_back`]), for a run context that

@@ -8,6 +8,7 @@ pub mod fix;
 pub mod ids;
 pub mod items;
 
+use super::approvals::Asked;
 use super::approvals::carry::Chain;
 use super::approvals::lint::{Checked, Given, lint as approvals};
 use super::approvals::moved::{line_no, opens};
@@ -64,6 +65,8 @@ pub struct In<'a> {
     pub ledger_base: Option<&'a S>,
     pub known: &'a Known,
     pub cwd: &'a PStr,
+    /// What the call asked git before, for the approvals.
+    pub git: &'a Rc<Asked>,
 }
 
 /// The lint's answer.
@@ -226,6 +229,7 @@ fn checks(rc: &mut RunCtx, a: &In) -> Result<Found, End> {
             floor: a.floor,
             context_only: a.context_only,
             cwd: a.cwd,
+            git: a.git,
         },
     );
     out.block.extend(approvals.blocking.iter().cloned());

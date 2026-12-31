@@ -45,6 +45,18 @@ pub struct Owner {
     pub cwd: Option<PStr>,
 }
 
+/// A job's `owner`. On `windows` it says that its pid is a Windows one (live_records.rs `write_live`):
+/// [`owner`] has matched it with this helper's own reading of the process.
+fn owner_field(o: &Owner, windows: bool) -> Val {
+    let mut f = Vec::new();
+    if windows {
+        f.push(("impl", jsonc::s(crate::lock::NATIVE_WIN)));
+    }
+    f.push(("pid", Val::Num(jsonc::nv_add_zero(o.pid))));
+    f.push(("lstart", o.lstart.clone()));
+    jsonc::obj(f)
+}
+
 /// Perl's `$`: the end, or before one final newline.
 fn end(b: &[u8]) -> &[u8] {
     b.strip_suffix(b"\n").unwrap_or(b)
@@ -563,13 +575,7 @@ pub fn complete(
             ("kind", jsonc::s("job")),
             ("task_id", task_id.clone()),
             ("launched_at", Val::Str(launched.clone())),
-            (
-                "owner",
-                jsonc::obj(vec![
-                    ("pid", Val::Num(jsonc::nv_add_zero(owner.pid))),
-                    ("lstart", owner.lstart.clone()),
-                ]),
-            ),
+            ("owner", owner_field(owner, cfg!(windows))),
             ("cwd", far(cwd.clone().map_or(Val::Null, Val::Str))),
             ("command", command),
             ("command_sha256", jsonc::s(&sha)),
@@ -695,5 +701,20 @@ mod tests {
         for (v, n) in want {
             assert_eq!(e(v), n, "{v}");
         }
+    }
+
+    #[test]
+    fn an_owner_on_windows_says_which_pid_it_holds() {
+        let o = Owner {
+            pid: 42.0,
+            lstart: jsonc::s("x"),
+            cwd: None,
+        };
+        let text = |windows| jsonc::encode_bytes(&owner_field(&o, windows));
+        assert_eq!(text(false), br#"{"pid":42,"lstart":"x"}"#);
+        assert_eq!(
+            text(true),
+            br#"{"impl":"native-win","pid":42,"lstart":"x"}"#
+        );
     }
 }

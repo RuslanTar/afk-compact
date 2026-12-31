@@ -136,6 +136,33 @@ pub fn json_decode(raw: &[u8]) -> Option<Val> {
     v.ok().map(|v| plain(v, &text))
 }
 
+/// The strings in a JSON text that [`json_decode`] refuses for its nesting alone, where the skills' reader
+/// has no limit; None for any other text.
+pub fn too_deep(raw: &[u8]) -> Option<Vec<PStr>> {
+    let raw = escaped(raw);
+    let e = jsonc::decode(&raw).err()?;
+    if !e.0.starts_with("json: nesting too deep") {
+        return None;
+    }
+    let (mut out, mut from, mut quoted) = (Vec::new(), None, false);
+    for (i, &c) in raw.iter().enumerate() {
+        match from {
+            None if c == b'"' => from = Some(i),
+            None => {}
+            Some(_) if quoted => quoted = false,
+            Some(_) if c == b'\\' => quoted = true,
+            Some(at) if c == b'"' => {
+                from = None;
+                if let Some(Val::Str(p)) = json_decode(&raw[at..=i]) {
+                    out.push(p);
+                }
+            }
+            Some(_) => {}
+        }
+    }
+    Some(out)
+}
+
 /// A JSON file's object, read to 65,536 bytes, as the skills read their records.
 pub fn read_object(path: &PStr) -> Option<Val> {
     let raw = read_file(path, Some(65536))?;

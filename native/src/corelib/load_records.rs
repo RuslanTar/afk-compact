@@ -61,18 +61,36 @@ struct Keeper<'a> {
     reads: Cell<usize>,
     max: usize,
     machine: &'a OnceCell<Option<String>>,
+    /// This system can ask for every pid (not Windows: sessions.rs `placed`).
+    any_pid: bool,
 }
 
 impl Keeper<'_> {
-    /// plugver::_foreign: written on another machine; None: not known, or past the read budget.
-    fn foreign(&self, l: &Load) -> Option<bool> {
+    /// A record, while there is room to read one.
+    fn read(&self, l: &Load) -> Option<Val> {
         self.reads.set(self.reads.get() + 1);
         if self.reads.get() > self.max {
             return None;
         }
         let file = util::join(&[self.dir, b"/", &l.name]);
         let raw = fs::read_file(&file, Some(RECORD_MAX))?;
-        let j = jsonc::decode(&raw).ok().filter(util::is_hash)?;
+        jsonc::decode(&raw).ok().filter(util::is_hash)
+    }
+
+    /// Windows: a record of this machine whose process does not run by its number, which may be another kind
+    /// of pid. It stays, beside the most that are kept; one that is not read is not judged.
+    fn unplaced(&self, l: &Load) -> bool {
+        if self.any_pid || key_live(&l.key, &self.starts) {
+            return false;
+        }
+        let Some(j) = self.read(l) else { return true };
+        let own = self.machine.get_or_init(plugver::machine);
+        !sessions::own_kind(&j) && (self.young(l) || same_machine(&j, own.as_deref()))
+    }
+
+    /// plugver::_foreign: written on another machine; None: not known, or past the read budget.
+    fn foreign(&self, l: &Load) -> Option<bool> {
+        let j = self.read(l)?;
         let own = self.machine.get_or_init(plugver::machine);
         Some(!same_machine(&j, own.as_deref()))
     }
@@ -149,6 +167,7 @@ fn prune_locked(
         reads: Cell::new(0),
         max: seam("STORE_TEST_LOADS_READS", PRUNE_READS),
         machine,
+        any_pid: !cfg!(windows),
     };
     let (mut groups, mut recent, mut run, mut far) = (0, 0, 0, 0);
     let mut seen: HashSet<(Vec<u8>, Vec<u8>)> = HashSet::new();
@@ -160,6 +179,9 @@ fn prune_locked(
     let mut keep = |l: &&Load| {
         if run < keep_max && k.runs(l) {
             run += 1;
+            return true;
+        }
+        if k.unplaced(l) {
             return true;
         }
         if l.epoch > now + FUTURE_S {
@@ -240,13 +262,14 @@ fn drain(rc: &RunCtx, now: f64, machine: &Machine) -> Result<(), Died> {
             reads: Cell::new(0),
             max: seam("STORE_TEST_LOADS_READS", PRUNE_READS),
             machine,
+            any_pid: !cfg!(windows),
         };
         let mut have: HashSet<(Vec<u8>, Vec<u8>)> =
             loads(rc).into_iter().map(|l| (l.version, l.tag)).collect();
         let mut back: HashSet<&[u8]> = HashSet::new();
         for x in &l {
             let moving = x.epoch >= at - 60.0 && x.epoch <= at + FUTURE_S;
-            if moving || k.runs(x) {
+            if moving || k.runs(x) || k.unplaced(x) {
                 back.insert(&x.name);
                 continue;
             }
@@ -298,13 +321,17 @@ pub fn note_load(
     let _ = drain(rc, now, &machine);
     let _ = prune(rc, &all, now, &machine, stashed);
     let (kind, tag) = plugver::scope(rc, cwd);
-    let mut rec = vec![
-        ("v", number(1)),
+    let mut rec = vec![("v", number(1))];
+    // the pid in its name is a Windows one (live_records.rs `write_live`)
+    if cfg!(windows) {
+        rec.push(("impl", jsonc::s(crate::lock::NATIVE_WIN)));
+    }
+    rec.extend([
         ("plugin_version", Val::Str(version.clone())),
         ("plugin_root", Val::Str(PStr::bytes(&rc.ctx.root))),
         ("scope", jsonc::s(kind)),
         ("host", Val::Str(PStr::bytes(ident::host().as_bytes()))),
-    ];
+    ]);
     let own = machine.get_or_init(plugver::machine);
     rec.extend(own.as_ref().map(|m| ("machine", jsonc::s(m))));
     rec.extend([
@@ -328,4 +355,43 @@ pub fn note_load(
     .concat();
     write_excl(&util::join(&[&plugver::dir(rc), &name]), &line, 0o600)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Windows: a record whose number no process has is no proof unless the native helper wrote it.
+    #[test]
+    fn an_unplaced_load_record_stays() {
+        let dir = crate::testkit::fresh_dir("loads-unplaced").unwrap();
+        let put = |pid: u32, text: &str| {
+            let name = format!("1700000000_{pid}-1_1.0.0_00000000.json");
+            std::fs::write(dir.join(&name), text).unwrap();
+            load(name.as_bytes()).unwrap()
+        };
+        let perls = put(999_999_999, r#"{"machine":"ab"}"#);
+        let native = put(999_999_998, r#"{"machine":"ab","impl":"native-win"}"#);
+        let far = put(999_999_997, r#"{"machine":"cd"}"#);
+        let machine = OnceCell::from(Some("ab".to_string()));
+        let path = fs::os_text(dir.as_os_str());
+        let keeper = |any_pid, max| Keeper {
+            dir: &path,
+            now: 1_792_580_712.0,
+            starts: [&perls, &native, &far]
+                .iter()
+                .map(|l| (util::digits(&l.key).0.to_vec(), Some(0)))
+                .collect(),
+            reads: Cell::new(0),
+            max,
+            machine: &machine,
+            any_pid,
+        };
+        let k = keeper(false, 10);
+        assert!(k.unplaced(&perls) && !k.runs(&perls));
+        assert!(!k.unplaced(&native) && !k.unplaced(&far));
+        assert!(keeper(false, 0).unplaced(&native));
+        assert!(!keeper(true, 10).unplaced(&perls));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
