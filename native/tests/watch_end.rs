@@ -333,3 +333,167 @@ fn a_difference_is_found() {
     f.into_iter().find(|d| !d.is_empty()).unwrap()[0] ^= 1;
     assert!(twin::first_difference(&n, &p).is_some());
 }
+
+/// The Perl side of `__test rollup`.
+const ROLLUP: &str = r#"use strict; use warnings;
+package cmd_drive;
+my $in = do { local $/; <STDIN> };
+for my $l (split /\n/, $in) {
+    my $j = jsonc::decode($l)->{in};
+    my ($f, @a) = ($j->{fn}, @{ $j->{args} });
+    rc::init(sid => $j->{sid}, flags => { handoff_root => $j->{root} });
+    my $d = rc::sid_dir();
+    my $dec = sub { defined $a[0] ? jsonc::decode($a[0]) : undef };
+    my $v = $f eq 'write' ? (rollup::write(%{ $dec->() }, ts => $a[1]) ? 1 : 0)
+          : $f eq 'resume_state' ? rollup::resume_state($d, $a[0], $a[1], $a[2])
+          : $f eq 'idle_facts' ? [rollup::idle_facts($dec->(), $a[1])]
+          : $f eq 'acuity_floor' ? rollup::acuity_floor($d, $a[0])
+          : $f eq 'stream_rows' ? rollup::stream_rows(rc::stream_path('mod'), evs => ['compacted', 'x.y'])
+          : $f eq 'count' ? do { my $w = scope::stored_count($d); scope::set_count($d, 7, { sid => $d, actor => 'main' }); [$w, scope::stored_count($d)] }
+          : $f eq 'waits' ? resumeblock::waits($d, $a[0])
+          : $f eq 'boundary' ? transcript::boundary($a[0]) : transcript::idle_notice($a[0]);
+    delete $v->{ts} if $f eq 'boundary' && $v;
+    my $t = jsonc::encode_bytes($v);
+    utf8::decode($t);
+    print jsonc::encode_bytes(jsonc::obj(id => undef, out => $t)), "\n";
+}
+exit 0;
+"#;
+
+/// The calls' lines, each `{"fn", "args"}` in the form of ROLLUP.
+struct Calls {
+    root: String,
+    lines: Vec<String>,
+}
+
+impl Calls {
+    fn add(&mut self, f: &str, args: &[Option<&str>]) {
+        let quoted = |a: &str| format!("\"{}\"", a.replace('\\', "\\\\").replace('"', "\\\""));
+        let args: Vec<String> = args
+            .iter()
+            .map(|a| a.map_or("null".into(), quoted))
+            .collect();
+        let (root, args) = (&self.root, args.join(","));
+        self.lines.push(format!(
+            "{{\"id\":null,\"in\":{{\"sid\":\"{SID}\",\"root\":\"{root}\",\"fn\":\"{f}\",\"args\":[{args}]}}}}\n"
+        ));
+    }
+}
+
+#[test]
+fn rollup_scope_and_transcript_rows() {
+    let w = World::new("rollup");
+    std::fs::write(w.stage().join("helper/cmd/ident.pl"), ROLLUP).unwrap();
+    let mut c = Calls {
+        root: w.at("w"),
+        lines: Vec::new(),
+    };
+    let row = r#"{"actor":"sub-unknown","nonce":"a1b2c3d4","pre_tokens":12,"evidence":{"b":1,"a":null},"idle":true}"#;
+    c.add("write", &[Some(row), None]);
+    c.add("write", &[Some(row), Some("2026-10-21T10:00:00+03:00")]);
+    let claims = [N1, N2, "00000001", "00000002", "00000003", "00000004"];
+    for nonce in claims.iter().map(|n| Some(*n)).chain([None]) {
+        for (scope, channel) in [
+            ("main", "none"),
+            ("sub", "classic"),
+            ("sub", "mod-hook"),
+            ("unknown", "x"),
+        ] {
+            c.add("resume_state", &[nonce, Some(scope), Some(channel)]);
+        }
+        c.add("acuity_floor", &[nonce]);
+        c.add("waits", &[nonce]);
+    }
+    for rec in [
+        None,
+        Some(r#"{"channel":"mod-self","idle":true,"idle_gap_s":300}"#),
+        Some(r#"{"channel":"mod-hook","idle":true,"idle_gap_s":"0300"}"#),
+        Some(r#"{"channel":"mod-hook","idle":false,"idle_gap_s":1.5}"#),
+        Some(r#"{"channel":"mod-hook","idle":null}"#),
+        Some(r#"{"channel":"classic","idle":true}"#),
+    ] {
+        for native in [None, Some("notice"), Some("return")] {
+            c.add("idle_facts", &[rec, native]);
+        }
+    }
+    c.add("stream_rows", &[]);
+    c.add("count", &[]);
+    c.add("count", &[]);
+    for l in [
+        r#"{"subtype":"compact_boundary","uuid":"u","timestamp":"2026-10-21T10:00:00.250Z","version":"2.1","compactMetadata":{"trigger":"auto","preTokens":9,"postTokens":"8","durationMs":1.5,"precomputed":true}}"#,
+        r#"{"subtype":"compact_boundary","version":{"a":1},"compactMetadata":[]}"#,
+        r#"{"subtype":"other","x":"compact_boundary"}"#,
+        "compact_boundary",
+    ] {
+        c.add("boundary", &[Some(l)]);
+    }
+    for l in [
+        r#"{"type":"system","content":"Compacted while idle, x"}"#,
+        r#"{"type":"system","content":"Compacted using a summary written while you were away"}"#,
+        r#"{"type":"system","content":" Compacted while idle"}"#,
+        r#"{"type":"user","content":"Compacted while idle","x":"system"}"#,
+        r#"{"type":"system","content":["Compacted while idle"]}"#,
+    ] {
+        c.add("idle_notice", &[Some(l)]);
+    }
+    let n = c.lines.len();
+    let stream = concat!(
+        "{\"ev\":\"compacted\",\"n\":1}\n{\"ev\":\"xzy\"}\n",
+        "{\"ev\":\"x.y\"}\n[\"ev\"]\n{\"ev\":\"compacted\""
+    );
+    let odd = r#"{"acuity_floor":"odd","inventory":[1,{"kind":"cron","status":"running"},{"status":"pending"}]}"#;
+    let cron = r#"{"inventory":[{"kind":"cron","status":"running"}]}"#;
+    let case = Case::new("functions")
+        .file(&at("/resume-claimed/a1b2c3d4"), "prompt.context x\n")
+        .file(&at("/resume-claimed/0f0f0f0f"), "dropped:session-end\n")
+        .file(&at("/resume-claimed/00000001"), "none")
+        .file(&at("/resume-claimed/00000002"), " none")
+        .file(
+            &at("/checkpoint/a1b2c3d4.json"),
+            r#"{"acuity_floor":"watch"}"#,
+        )
+        .file(
+            &at("/checkpoint/0f0f0f0f.json"),
+            r#"{"git":{"in_progress":["merge"]}}"#,
+        )
+        .file(&at("/checkpoint/00000001.json"), odd)
+        .file(&at("/checkpoint/00000002.json"), cron)
+        .file(&at("/checkpoint/00000003.json"), "[1]")
+        .file(
+            &at("/resume-pending.json"),
+            r#"{"v":1,"state":"pending","nonce":"00000003"}"#,
+        )
+        .file(
+            &at("/resume-armed.json"),
+            r#"{"v":"1","state":"pending","nonce":"00000004"}"#,
+        )
+        .file(&at(".jsonl"), stream)
+        .file(&at("/boundaries.count"), "n 012\n")
+        .step(Step {
+            stdin: c.lines.concat().into(),
+            ..Step::default()
+        });
+    let p = all_same(&[case], |c| {
+        let native = ["__test", "rollup", "--root", "/"];
+        let p = w.run(Who::Perl, &with(c, &["ident"]));
+        (p, w.run(Who::Native, &with(c, &native)))
+    });
+    let (code, out, err) = &p[0][0].0;
+    assert_eq!((*code, err.as_slice()), (0, &b""[..]));
+    assert_eq!(out.iter().filter(|c| **c == b'\n').count(), n);
+}
+
+/// With no flock on the file system the session's state counts as held: the pass does nothing.
+#[test]
+fn no_flock_is_busy() {
+    let w = world("wendflock");
+    let main = w.stage().join("helper/main.pl");
+    let real = std::fs::read_to_string(&main).unwrap();
+    let none =
+        "BEGIN { require Errno; *CORE::GLOBAL::flock = sub (*$) { $! = Errno::ENOLCK(); 0 } }\n";
+    std::fs::write(&main, format!("{none}{real}")).unwrap();
+    let mut s = end(&w, "");
+    s.env.push(("STORE_TEST_NO_FLOCK", "1".into()));
+    let p = same(&w, &[base("no flock").step(s)]);
+    assert!(text(&p[0][0].1, ".off").contains("a01_held"));
+}
