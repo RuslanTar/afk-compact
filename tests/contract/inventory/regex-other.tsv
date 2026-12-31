@@ -120,20 +120,20 @@ plugin/helper/lib/ledgermerge.pm:99	S2	_marks	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$a
 plugin/helper/lib/ledgermerge.pm:102	S2	_marks	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($u) = $at;
 plugin/helper/lib/ledgermerge.pm:123	S1	_sections	1	split	-	-	-	-	-	-	-	linear	-	/\n/		} split /\n/, $text // '', -1 ];
 plugin/helper/lib/ledgermerge.pm:166	S1	_items	1	subst	-	-	-	-	-	-	-	linear	-	s/ \z//		s/ \z// for @{$it}{qw(flat rest)};
-plugin/helper/lib/ledgermerge.pm:208	S1	_item	1	match	-	-	-	-	-	-	-	dynamic	$RANGE	/$RANGE/		my @ids = grep { !/$RANGE/ } @$k;
-plugin/helper/lib/ledgermerge.pm:220	S1	_parts	1	split	-	-	-	-	-	-	-	dynamic	$KEPT	/$KEPT/		return split /$KEPT/, $t;
-plugin/helper/lib/ledgermerge.pm:250	S2	_missing	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($q, $at) = ($1, $-[0]);
-plugin/helper/lib/ledgermerge.pm:282	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @bl = split /\n/, $base;
-plugin/helper/lib/ledgermerge.pm:283	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @dl = split /\n/, $draft;
-plugin/helper/lib/ledgermerge.pm:301	S1	merge	1	split	-	-	\s	-	-	-	-	fancy:lookahead	-	/\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/		my @c = split /\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/, $d->{rest};
-plugin/helper/lib/ledgermerge.pm:373	S1	merge	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $leaves = @ids && @ids == @{ $b->{toks} } && !$full && !grep { /\AU-/ || !$ended{$_} } @ids;
-plugin/helper/lib/ledgermerge.pm:406	S1	merge	1	subst	r	-	\s	-	-	-	/r	linear	-	s/\s+\z//r		my %have = map { s/\s+\z//r => 1 } @dl;
-plugin/helper/lib/ledgermerge.pm:430	S1	_write	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $draft, -1;
-plugin/helper/lib/ledgermerge.pm:462	S1	_write	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my $entry = _item((split /\n/, $x->{text})[0], $o);
-plugin/helper/lib/ledgermerge.pm:491	S1	verify	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my %named = (%free, map { $_ => 1 } @{ $r->{words} || [] }, (grep { !/\AU-/ } @{ $r->{retired} || [] }), map { $_->[0] } @{ $r->{changed} || [] }, @{ $r->{renumbered} || [] });
-plugin/helper/lib/ledgermerge.pm:500	S1	verify	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $_[0]) {
-plugin/helper/lib/ledgermerge.pm:590	S1	in_copy	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		$say->($_, 'superseded there') for grep { /\AU-/ && !$m{$_} && ($b{$_} || $d{$_}) } map { @{ $_->{old} } } @{ $c->{marks} };
-plugin/helper/lib/ledgermerge.pm:594	S1	in_copy	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		for my $i (grep { /\AU-/ && !$m{$_} && !$s{$_} } @{ $c->{ids} }) {
+plugin/helper/lib/ledgermerge.pm:210	S1	_item	1	match	-	-	-	-	-	-	-	dynamic	$RANGE	/$RANGE/		my @ids = grep { !/$RANGE/ } @$k;
+plugin/helper/lib/ledgermerge.pm:222	S1	_parts	1	split	-	-	-	-	-	-	-	dynamic	$KEPT	/$KEPT/		return split /$KEPT/, $t;
+plugin/helper/lib/ledgermerge.pm:252	S2	_missing	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($q, $at) = ($1, $-[0]);
+plugin/helper/lib/ledgermerge.pm:284	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @bl = split /\n/, $base;
+plugin/helper/lib/ledgermerge.pm:285	S1	merge	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @dl = split /\n/, $draft;
+plugin/helper/lib/ledgermerge.pm:303	S1	merge	1	split	-	-	\s	-	-	-	-	fancy:lookahead	-	/\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/		my @c = split /\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/, $d->{rest};
+plugin/helper/lib/ledgermerge.pm:374	S1	merge	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $leaves = @ids && @ids == @{ $b->{toks} } && !$full && !grep { /\AU-/ || !$ended{$_} } @ids;
+plugin/helper/lib/ledgermerge.pm:407	S1	merge	1	subst	r	-	\s	-	-	-	/r	linear	-	s/\s+\z//r		my %have = map { s/\s+\z//r => 1 } @dl;
+plugin/helper/lib/ledgermerge.pm:431	S1	_write	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $draft, -1;
+plugin/helper/lib/ledgermerge.pm:463	S1	_write	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my $entry = _item((split /\n/, $x->{text})[0], $o);
+plugin/helper/lib/ledgermerge.pm:492	S1	verify	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my %named = (%free, map { $_ => 1 } @{ $r->{words} || [] }, (grep { !/\AU-/ } @{ $r->{retired} || [] }), map { $_->[0] } @{ $r->{changed} || [] }, @{ $r->{renumbered} || [] });
+plugin/helper/lib/ledgermerge.pm:501	S1	verify	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $_[0]) {
+plugin/helper/lib/ledgermerge.pm:591	S1	in_copy	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		$say->($_, 'superseded there') for grep { /\AU-/ && !$m{$_} && ($b{$_} || $d{$_}) } map { @{ $_->{old} } } @{ $c->{marks} };
+plugin/helper/lib/ledgermerge.pm:595	S1	in_copy	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		for my $i (grep { /\AU-/ && !$m{$_} && !$s{$_} } @{ $c->{ids} }) {
 plugin/helper/lib/lock.pm:189	S1	blocker	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]{1,255}\z/		($host, $here) = map { /\A[A-Za-z0-9._-]{1,255}\z/ ? $_ : 'a name with other characters' } $host, $here;
 plugin/helper/lib/measure.pm:177	S1	_sweep_rows	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $m) {
 plugin/helper/lib/measure.pm:178	S1	_sweep_rows	1	split	-	-	-	-	-	-	-	linear	-	/\t/		my ($copy, $origin, undef, undef, undef, undef, undef, $scan) = split /\t/, $l;

@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 3745
+#   S1 lines with =~, !~ or qr: 3746
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 3745
+# Rows: 3746
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/auto.pl:14	-	3	qr ; qr ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	qr/message|esc|clear|exit/ ; qr/continue|resume|digest|handoff/ ; qr/2-nonok|thrash|cap/		my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 plugin/helper/cmd/auto.pl:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/continue|handoff|person|other/		my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -876,64 +876,65 @@ plugin/helper/lib/ledgermerge.pm:154	_items	1	match	-	-	-	-	-	-	-	linear	-	/\A([
 plugin/helper/lib/ledgermerge.pm:155	_items	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*(?:[-*+|<\x{27ea}]|[0-9]+[.)]\s|```|~~~)/		if (length $in > $cur->{in} || (!$blank && $l !~ /\A\s*(?:[-*+|<\x{27ea}]|[0-9]+[.)]\s|```|~~~)/)) { $cur->{end} = $i }
 plugin/helper/lib/ledgermerge.pm:164	_items	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+/ /g		($it->{flat} = "$l[0] $more") =~ s/\s+/ /g;
 plugin/helper/lib/ledgermerge.pm:165	_items	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+/ /g		($it->{rest} = "$it->{rest} $more") =~ s/\s+/ /g;
-plugin/helper/lib/ledgermerge.pm:173	_items	1	match	-	-	-	-	-	-	-	dynamic	$o->{tag_re}	/($o->{tag_re})/		$it->{tag} = $o->{tag_re} && $it->{flat} =~ /($o->{tag_re})/ ? $1 : undef;
-plugin/helper/lib/ledgermerge.pm:181	_full	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\(struck\)\s*//		$rest =~ s/\A\(struck\)\s*//;
-plugin/helper/lib/ledgermerge.pm:182	_full	2	match ; match	- ; -	- ; -	- ; -	- ; -	\b ; -	- ; -	- ; -	dynamic ; linear	$QUOTED ; -	/\A(?:ask\b[^"\x{201c}]*)?$QUOTED/ ; /\AU-/		return $rest =~ /\A(?:ask\b[^"\x{201c}]*)?$QUOTED/ ? 1 : 0 if $id =~ /\AU-/;
-plugin/helper/lib/ledgermerge.pm:183	_full	1	subst	g	-	-	-	-	-	-	dynamic	$QUOTED	s/$QUOTED/"/g		$rest =~ s/$QUOTED/"/g;
-plugin/helper/lib/ledgermerge.pm:184	_full	3	match ; match ; match	i ; - ; i	- ; - ; -	\S ; - ; \s,\S	- ; - ; -	\b ; - ; -	/i ; - ; /i	- ; - ; -	dynamic ; linear ; dynamic	$DASH ; - ; $DASH	/\S(?:$DASH)because\b/i ; /\AX-/ ; /\A(?:rejected|refuted)\s+\S.*?$DASH\S/i		return $rest =~ /\S(?:$DASH)because\b/i || ($id =~ /\AX-/ && $rest =~ /\A(?:rejected|refuted)\s+\S.*?$DASH\S/i) ? 1 : 0;
-plugin/helper/lib/ledgermerge.pm:191	_approval	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		return 0 unless $it->{toks}[0] =~ /\AU-/;
-plugin/helper/lib/ledgermerge.pm:192	_approval	1	match	i	-	\s	-	\w,\b	/i	-	linear	-	/\A(?:\(struck\)\s*)?[^\w"\x{201c}]*(?:approval\b|approved\b[^\w"\x{201c}]*["\x{201c}])/i		return 1 if $it->{rest} =~ /\A(?:\(struck\)\s*)?[^\w"\x{201c}]*(?:approval\b|approved\b[^\w"\x{201c}]*["\x{201c}])/i;
-plugin/helper/lib/ledgermerge.pm:193	_approval	2	subst ; match	gr ; i	- ; -	- ; \s	- ; -	- ; -	- ; /i	/r ; -	dynamic ; dynamic	$QUOTED ; ${DASH}action	s/$QUOTED/ /gr ; /${DASH}action\s.*\x{b7}\s*targets\s/i		return $it->{rest} =~ s/$QUOTED/ /gr =~ /${DASH}action\s.*\x{b7}\s*targets\s/i ? 1 : 0;
-plugin/helper/lib/ledgermerge.pm:198	_item	1	match	-	-	-	-	-	-	-	linear	-	/\A([ \t]*)/		my ($in) = $l =~ /\A([ \t]*)/;
-plugin/helper/lib/ledgermerge.pm:200	_item	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*+]\s+)?//		$t =~ s/\A\s*(?:[-*+]\s+)?//;
-plugin/helper/lib/ledgermerge.pm:202	_item	1	match	i	-	\s	-	-	/i	-	linear	-	/\A[*_]*superseded:?[*_]*\s*[UDX]-[0-9]/i		if ($t =~ /\A[*_]*superseded:?[*_]*\s*[UDX]-[0-9]/i) { return { %it, kind => 'mark' } }
-plugin/helper/lib/ledgermerge.pm:205	_item	1	subst	g	-	\s	-	-	-	-	dynamic	$o->{tag_re}	s/\s*$o->{tag_re}//g		(my $p = $t) =~ s/\s*$o->{tag_re}//g if $o->{tag_re};
-plugin/helper/lib/ledgermerge.pm:206	_item	2	subst ; dyn =~	r ; -	- ; ?	\s ; ?	- ; ?	- ; ?	- ; ?	/r ; -	linear ; dynamic	- ; $POINTER	s/\s+\z//r ; $POINTER		return ($p // $t) =~ s/\s+\z//r =~ $POINTER ? { %it, kind => 'pointer' } : undef;
-plugin/helper/lib/ledgermerge.pm:214	_fold	2	tr ; subst	r ; gr	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; /r	tr ; linear	- ; -	\x{201c}\x{201d} -> "" ; s/\s+/ /gr		sub _fold { return lc($_[0]) =~ tr/\x{201c}\x{201d}/""/r =~ s/\s+/ /gr }
-plugin/helper/lib/ledgermerge.pm:219	_parts	2	match ; subst	- ; gr	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; /r	linear ; dynamic	- ; $o->{tag_re}	/\AU-/ ; s/\s*$o->{tag_re}//gr		my $t = $it->{ids}[0] =~ /\AU-/ ? ledger::_text("- U-0: $it->{rest}", $o) : $o->{tag_re} ? $it->{rest} =~ s/\s*$o->{tag_re}//gr : $it->{rest};
-plugin/helper/lib/ledgermerge.pm:224	_core	2	match ; subst	- ; sr	- ; -	- ; -	- ; -	\b ; \b	- ; -	- ; /r	linear ; dynamic+fancy:lookahead	- ; $QUOTED,$DASH	/\Aask\b/ ; s/((?:[^"\x{201c}]|$QUOTED)*?)$DASH(?=status\b).*\z/$1/sr		sub _core { my ($p) = @_; return $p =~ /\Aask\b/ ? $p =~ s/((?:[^"\x{201c}]|$QUOTED)*?)$DASH(?=status\b).*\z/$1/sr : $p }
-plugin/helper/lib/ledgermerge.pm:229	_clause	1	qr	-	-	\s	-	-	-	-	dynamic	$DASH	qr/\s*[;\x{b7}]\s+|$DASH/		my $brk = qr/\s*[;\x{b7}]\s+|$DASH/;
-plugin/helper/lib/ledgermerge.pm:230	_clause	1	match	gcs	-	-	\G,/gc	-	-	-	dynamic+fancy:\G,lookahead	$brk,$QUOTED	/\G(?:$brk)?((?:$QUOTED|(?!$brk).)+)/gcs		while ($t =~ /\G(?:$brk)?((?:$QUOTED|(?!$brk).)+)/gcs) { my $c = $1; return $c if index($c, $q) >= 0 }
-plugin/helper/lib/ledgermerge.pm:238	_missing	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $user = $b->{ids}[0] =~ /\AU-/;
-plugin/helper/lib/ledgermerge.pm:244	_missing	1	subst	r	-	\s	-	-	-	/r	fancy:lookahead	-	s/\Aask\s+(?=["\x{201c}])//r		my $c = _core($p[$n]) =~ s/\Aask\s+(?=["\x{201c}])//r;
-plugin/helper/lib/ledgermerge.pm:246	_missing	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		$put->($c) if !$full && ($n || @p == 1 || _full($b->{ids}[0], $p[$n])) && $c =~ /\S/ && index($have, _fold($c)) < 0;
-plugin/helper/lib/ledgermerge.pm:249	_missing	1	match	g	-	-	-	-	-	-	dynamic	$QUOTED	/($QUOTED)/g		while ($p[$n] =~ /($QUOTED)/g) {
-plugin/helper/lib/ledgermerge.pm:251	_missing	1	match	-	-	-	-	\w	-	-	linear	-	/\w/		if ($q =~ /\w/ && index($have, _fold($q)) < 0) {
-plugin/helper/lib/ledgermerge.pm:279	merge	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return \%r unless defined $base && $base =~ /\S/;
-plugin/helper/lib/ledgermerge.pm:304	merge	1	match	-	-	\s	-	\b	-	-	linear	-	/\A(?:status\s+)?((?:partly|done|superseded)\b.*)/		next unless $c->[1] =~ /\A(?:status\s+)?((?:partly|done|superseded)\b.*)/;
-plugin/helper/lib/ledgermerge.pm:350	merge	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; \s ; \s	- ; - ; -	\b ; - ; \b	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\bcontext only\b/ ; /\x{b7}\s*used\s+[0-9]{4}-/ ; /\x{b7}\s*standing\b/		my $use = $b->{tag} || $b->{flat} =~ /\bcontext only\b/ || ($b->{flat} =~ /\x{b7}\s*used\s+[0-9]{4}-/ && $b->{flat} !~ /\x{b7}\s*standing\b/);
-plugin/helper/lib/ledgermerge.pm:367	merge	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $user = ($b->{toks}[0] // '') =~ /\AU-/;
-plugin/helper/lib/ledgermerge.pm:371	merge	1	match	g	-	-	-	-	-	-	dynamic	$QUOTED	/$QUOTED/g		my @q = $user ? map { _fold($_) } $b->{rest} =~ /$QUOTED/g : ();
-plugin/helper/lib/ledgermerge.pm:387	merge	2	subst ; match	- ; -	- ; -	\s ; -	- ; -	\b ; \b	- ; -	- ; -	dynamic+fancy:lookahead ; linear	$QUOTED,$DASH ; -	s/\A((?:[^"\x{201c}]|$QUOTED)*?$DASH)status\s+(?=(?:open|partly)\b)/$1status $st; was: / ; /\Aask\b/		$t =~ s/\A((?:[^"\x{201c}]|$QUOTED)*?$DASH)status\s+(?=(?:open|partly)\b)/$1status $st; was: / if $b->{rest} =~ /\Aask\b/ && defined $st;
-plugin/helper/lib/ledgermerge.pm:403	merge	1	match	-	-	-	-	\b	-	-	linear	-	/\Aask\b/		if ($b->{rest} =~ /\Aask\b/ && $cb eq $cd) { $say->('state', $id) } else { $changed->($id, $d) }
-plugin/helper/lib/ledgermerge.pm:408	merge	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		(my $v = $bl[$i]) =~ s/\s+\z//;
-plugin/helper/lib/ledgermerge.pm:409	merge	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*\x{27ea}/		next if $have{$v} || $v =~ /\A\s*\x{27ea}/;
-plugin/helper/lib/ledgermerge.pm:421	_none	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?|\s+\z//g		$v =~ s/\A\s*(?:[-*]\s+)?|\s+\z//g;
-plugin/helper/lib/ledgermerge.pm:422	_none	2	match ; dyn =~	i ; -	- ; ?	- ; ?	- ; ?	- ; ?	/i ; ?	- ; -	linear ; dynamic	- ; $_	/\Anone\.?\z/i ; $_		return $v =~ /\Anone\.?\z/i || grep({ $v =~ $_ } @{ $o->{none_res} || [] }) ? 1 : 0;
-plugin/helper/lib/ledgermerge.pm:436	_write	1	tr	-	-	-	-	-	-	-	tr	-	" -> 		my $at = ($l[$n] =~ tr/"//) % 2 ? $it{$n}{end} : $n;
-plugin/helper/lib/ledgermerge.pm:437	_write	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$l[$at] =~ s/\s+\z//;
-plugin/helper/lib/ledgermerge.pm:455	_write	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my @body = grep { !$rows->[$_]{head} && $l[$_] =~ /\S/ } @in;
-plugin/helper/lib/ledgermerge.pm:466	_write	1	match	-	-	-	-	-	-	-	dynamic	$k	/\A$k/		my ($last) = reverse grep { $_->{kind} eq 'entry' && ($_->{toks}[0] // '') =~ /\A$k/ } @di;
-plugin/helper/lib/ledgermerge.pm:493	verify	2	subst ; subst	gr ; gr	- ; -	- ; -	- ; -	- ; -	- ; -	/r ; /r	linear ; linear	- ; -	s/[^a-z]+/ /gr ; s/\A | \z//gr		my $name = sub { lc($_[0] // '') =~ s/[^a-z]+/ /gr =~ s/\A | \z//gr };
-plugin/helper/lib/ledgermerge.pm:495	verify	1	qr	-	-	-	-	\w,\b	-	-	linear	-	qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}]*([UDX]-[0-9]+)\b/		my $row = qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}]*([UDX]-[0-9]+)\b/;
-plugin/helper/lib/ledgermerge.pm:496	verify	2	tr ; subst	r ; gr	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; /r	tr ; linear	- ; -	\x{201c}\x{201d} -> "" ; s/\s+/ /gr		my $flat = sub { lc($_[0]) =~ tr/\x{201c}\x{201d}/""/r =~ s/\s+/ /gr };
-plugin/helper/lib/ledgermerge.pm:502	verify	1	match	-	-	\s	-	-	-	-	linear	-	/\A(#{1,4})\s/		if ($l =~ /\A(#{1,4})\s/) {
-plugin/helper/lib/ledgermerge.pm:509	verify	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if ($l !~ /\S/) { $blank = 1; next }
-plugin/helper/lib/ledgermerge.pm:511	verify	1	subst	gr	-	\s	-	-	-	/r	linear	-	s/\A\s+|\s+\z//gr		my $t = $l =~ s/\A\s+|\s+\z//gr;
-plugin/helper/lib/ledgermerge.pm:512	verify	1	dyn =~	-	?	?	?	?	?	-	dynamic	$row	$row		my $id = $t =~ $row ? $1 : undef;
-plugin/helper/lib/ledgermerge.pm:513	verify	2	match ; match	- ; -	- ; -	\s ; \s	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A\s/ ; /\A(?:[-*+|<\x{27ea}]|[0-9]+[.)]\s|```|~~~)/		if (!defined $id && $x[-1] && ($l =~ /\A\s/ || (!$blank && $t !~ /\A(?:[-*+|<\x{27ea}]|[0-9]+[.)]\s|```|~~~)/))) { push @{ $x[-1]{lines} }, $t }
-plugin/helper/lib/ledgermerge.pm:523	verify	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s*\[(?:verified|from) [^\]]*\]//g		$t =~ s/\s*\[(?:verified|from) [^\]]*\]//g;
-plugin/helper/lib/ledgermerge.pm:524	verify	1	subst	g	-	\s	-	\b	-	-	linear	-	s/\s*\(?\b(?:checked|verified) [0-9]{4}-[0-9-]+(?:[ t][0-9:]+)?(?: ?(?:z|[+-][0-9:]+))?\)?//g		$t =~ s/\s*\(?\b(?:checked|verified) [0-9]{4}-[0-9-]+(?:[ t][0-9:]+)?(?: ?(?:z|[+-][0-9:]+))?\)?//g;
-plugin/helper/lib/ledgermerge.pm:535	verify	1	subst	g	-	-	-	-	-	-	linear	-	s/"[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|`[^`]*`/ /g		(my $t = $l) =~ s/"[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|`[^`]*`/ /g;
-plugin/helper/lib/ledgermerge.pm:536	verify	1	match	gi	-	\s	-	\W	/i	-	linear	-	/(?:\A\W*(?:[UDX]-[0-9]+\W+)?|[;.,(|\x{b7}\x{2014}\x{2013}]\W*)superseded\W+([UDX]-[0-9][^;]*?)\s+by\s+([UDX]-[0-9][^(;.]*)/gi		push @m, [ [ _ids_in($1) ], [ _ids_in($2) ] ] while $t =~ /(?:\A\W*(?:[UDX]-[0-9]+\W+)?|[;.,(|\x{b7}\x{2014}\x{2013}]\W*)superseded\W+([UDX]-[0-9][^;]*?)\s+by\s+([UDX]-[0-9][^(;.]*)/gi;
-plugin/helper/lib/ledgermerge.pm:537	verify	1	match	i	-	\s	-	\b	/i	-	linear	-	/\bsuperseded\s+by\s+([UDX]-[0-9][^(;.]*)/i		push @m, [ [ $x->{id} ], [ _ids_in($1) ] ] if $own && defined $x->{id} && $t =~ /\bsuperseded\s+by\s+([UDX]-[0-9][^(;.]*)/i;
-plugin/helper/lib/ledgermerge.pm:547	verify	2	match ; match	- ; i	- ; -	- ; \s	- ; -	- ; \W	- ; /i	- ; -	linear ; linear	- ; -	/\A\x{27ea}/ ; /\A(?:[-*]\s+)?none(?: stated)?\W*\z/i		next if $t =~ /\A\x{27ea}/ || $t =~ /\A(?:[-*]\s+)?none(?: stated)?\W*\z/i;
-plugin/helper/lib/ledgermerge.pm:554	verify	3	subst ; subst ; subst	r ; r ; gr	- ; - ; -	- ; \S ; -	- ; - ; -	\W ; \b ; -	- ; - ; -	/r ; /r ; /r	dynamic ; linear ; linear	$row ; - ; -	s/$row\W*//r ; s/\A(ask\b(?:[^"]|"[^"]*")*?) \S+ status\b.*\z/$1/r ; s/\A | \z//gr		my $core = $bare->($t =~ s/$row\W*//r) =~ s/\A(ask\b(?:[^"]|"[^"]*")*?) \S+ status\b.*\z/$1/r =~ s/\A | \z//gr;
-plugin/helper/lib/ledgermerge.pm:557	verify	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		next unless defined $id && $id =~ /\AU-/ && !$free{$id};
-plugin/helper/lib/ledgermerge.pm:559	verify	1	match	g	-	-	-	\w	-	-	linear	-	/"([^"]*\w[^"]*)"/g		while ($q =~ /"([^"]*\w[^"]*)"/g) { push @lost, $id if index($all, $1) < 0 }
-plugin/helper/lib/ledgermerge.pm:591	in_copy	1	dyn =~	-	?	?	?	?	?	-	dynamic	$SAME	$SAME		next if $c->{kind} ne 'entry' || $c->{rest} =~ $SAME;
-plugin/helper/lib/ledgermerge.pm:592	in_copy	1	subst	-	-	\s	-	-	-	-	dynamic	$QUOTED	s/\A(?:ask\s+)?$QUOTED(?:\s*\([^)]*\))?//		(my $rest = $c->{rest}) =~ s/\A(?:ask\s+)?$QUOTED(?:\s*\([^)]*\))?//;
-plugin/helper/lib/ledgermerge.pm:593	in_copy	2	match ; match	i ; i	- ; -	\s ; -	- ; -	\b ; \b	/i ; /i	- ; -	linear ; linear	- ; -	/\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded)\b[^;]*\z/i ; /\b(?:open|partly|left|binds?)\b/i		my $done = $rest =~ /\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded)\b[^;]*\z/i && $rest !~ /\b(?:open|partly|left|binds?)\b/i;
+plugin/helper/lib/ledgermerge.pm:172	_items	1	match	-	-	\s	-	-	-	-	linear	-	/[;|\x{b7}]\s*[UDX]-[0-9]+\s*:/		$it->{one} = 0 if !$it->{full} && $it->{rest} =~ /[;|\x{b7}]\s*[UDX]-[0-9]+\s*:/;
+plugin/helper/lib/ledgermerge.pm:175	_items	1	match	-	-	-	-	-	-	-	dynamic	$o->{tag_re}	/($o->{tag_re})/		$it->{tag} = $o->{tag_re} && $it->{flat} =~ /($o->{tag_re})/ ? $1 : undef;
+plugin/helper/lib/ledgermerge.pm:183	_full	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\(struck\)\s*//		$rest =~ s/\A\(struck\)\s*//;
+plugin/helper/lib/ledgermerge.pm:184	_full	2	match ; match	- ; -	- ; -	- ; -	- ; -	\b ; -	- ; -	- ; -	dynamic ; linear	$QUOTED ; -	/\A(?:ask\b[^"\x{201c}]*)?$QUOTED/ ; /\AU-/		return $rest =~ /\A(?:ask\b[^"\x{201c}]*)?$QUOTED/ ? 1 : 0 if $id =~ /\AU-/;
+plugin/helper/lib/ledgermerge.pm:185	_full	1	subst	g	-	-	-	-	-	-	dynamic	$QUOTED	s/$QUOTED/"/g		$rest =~ s/$QUOTED/"/g;
+plugin/helper/lib/ledgermerge.pm:186	_full	3	match ; match ; match	i ; - ; i	- ; - ; -	\S ; - ; \s,\S	- ; - ; -	\b ; - ; -	/i ; - ; /i	- ; - ; -	dynamic ; linear ; dynamic	$DASH ; - ; $DASH	/\S(?:$DASH)because\b/i ; /\AX-/ ; /\A(?:rejected|refuted)\s+\S.*?$DASH\S/i		return $rest =~ /\S(?:$DASH)because\b/i || ($id =~ /\AX-/ && $rest =~ /\A(?:rejected|refuted)\s+\S.*?$DASH\S/i) ? 1 : 0;
+plugin/helper/lib/ledgermerge.pm:193	_approval	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		return 0 unless $it->{toks}[0] =~ /\AU-/;
+plugin/helper/lib/ledgermerge.pm:194	_approval	1	match	i	-	\s	-	\w,\b	/i	-	linear	-	/\A(?:\(struck\)\s*)?[^\w"\x{201c}]*(?:approval\b|approved\b[^\w"\x{201c}]*["\x{201c}])/i		return 1 if $it->{rest} =~ /\A(?:\(struck\)\s*)?[^\w"\x{201c}]*(?:approval\b|approved\b[^\w"\x{201c}]*["\x{201c}])/i;
+plugin/helper/lib/ledgermerge.pm:195	_approval	2	subst ; match	gr ; i	- ; -	- ; \s	- ; -	- ; -	- ; /i	/r ; -	dynamic ; dynamic	$QUOTED ; ${DASH}action	s/$QUOTED/ /gr ; /${DASH}action\s.*\x{b7}\s*targets\s/i		return $it->{rest} =~ s/$QUOTED/ /gr =~ /${DASH}action\s.*\x{b7}\s*targets\s/i ? 1 : 0;
+plugin/helper/lib/ledgermerge.pm:200	_item	1	match	-	-	-	-	-	-	-	linear	-	/\A([ \t]*)/		my ($in) = $l =~ /\A([ \t]*)/;
+plugin/helper/lib/ledgermerge.pm:202	_item	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*+]\s+)?//		$t =~ s/\A\s*(?:[-*+]\s+)?//;
+plugin/helper/lib/ledgermerge.pm:204	_item	1	match	i	-	\s	-	-	/i	-	linear	-	/\A[*_]*superseded:?[*_]*\s*[UDX]-[0-9]/i		if ($t =~ /\A[*_]*superseded:?[*_]*\s*[UDX]-[0-9]/i) { return { %it, kind => 'mark' } }
+plugin/helper/lib/ledgermerge.pm:207	_item	1	subst	g	-	\s	-	-	-	-	dynamic	$o->{tag_re}	s/\s*$o->{tag_re}//g		(my $p = $t) =~ s/\s*$o->{tag_re}//g if $o->{tag_re};
+plugin/helper/lib/ledgermerge.pm:208	_item	2	subst ; dyn =~	r ; -	- ; ?	\s ; ?	- ; ?	- ; ?	- ; ?	/r ; -	linear ; dynamic	- ; $POINTER	s/\s+\z//r ; $POINTER		return ($p // $t) =~ s/\s+\z//r =~ $POINTER ? { %it, kind => 'pointer' } : undef;
+plugin/helper/lib/ledgermerge.pm:216	_fold	2	tr ; subst	r ; gr	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; /r	tr ; linear	- ; -	\x{201c}\x{201d} -> "" ; s/\s+/ /gr		sub _fold { return lc($_[0]) =~ tr/\x{201c}\x{201d}/""/r =~ s/\s+/ /gr }
+plugin/helper/lib/ledgermerge.pm:221	_parts	2	match ; subst	- ; gr	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; /r	linear ; dynamic	- ; $o->{tag_re}	/\AU-/ ; s/\s*$o->{tag_re}//gr		my $t = $it->{ids}[0] =~ /\AU-/ ? ledger::_text("- U-0: $it->{rest}", $o) : $o->{tag_re} ? $it->{rest} =~ s/\s*$o->{tag_re}//gr : $it->{rest};
+plugin/helper/lib/ledgermerge.pm:226	_core	2	match ; subst	- ; sr	- ; -	- ; -	- ; -	\b ; \b	- ; -	- ; /r	linear ; dynamic+fancy:lookahead	- ; $QUOTED,$DASH	/\Aask\b/ ; s/((?:[^"\x{201c}]|$QUOTED)*?)$DASH(?=status\b).*\z/$1/sr		sub _core { my ($p) = @_; return $p =~ /\Aask\b/ ? $p =~ s/((?:[^"\x{201c}]|$QUOTED)*?)$DASH(?=status\b).*\z/$1/sr : $p }
+plugin/helper/lib/ledgermerge.pm:231	_clause	1	qr	-	-	\s	-	-	-	-	dynamic	$DASH	qr/\s*[;\x{b7}]\s+|$DASH/		my $brk = qr/\s*[;\x{b7}]\s+|$DASH/;
+plugin/helper/lib/ledgermerge.pm:232	_clause	1	match	gcs	-	-	\G,/gc	-	-	-	dynamic+fancy:\G,lookahead	$brk,$QUOTED	/\G(?:$brk)?((?:$QUOTED|(?!$brk).)+)/gcs		while ($t =~ /\G(?:$brk)?((?:$QUOTED|(?!$brk).)+)/gcs) { my $c = $1; return $c if index($c, $q) >= 0 }
+plugin/helper/lib/ledgermerge.pm:240	_missing	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $user = $b->{ids}[0] =~ /\AU-/;
+plugin/helper/lib/ledgermerge.pm:246	_missing	1	subst	r	-	\s	-	-	-	/r	fancy:lookahead	-	s/\Aask\s+(?=["\x{201c}])//r		my $c = _core($p[$n]) =~ s/\Aask\s+(?=["\x{201c}])//r;
+plugin/helper/lib/ledgermerge.pm:248	_missing	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		$put->($c) if !$full && ($n || @p == 1 || _full($b->{ids}[0], $p[$n])) && $c =~ /\S/ && index($have, _fold($c)) < 0;
+plugin/helper/lib/ledgermerge.pm:251	_missing	1	match	g	-	-	-	-	-	-	dynamic	$QUOTED	/($QUOTED)/g		while ($p[$n] =~ /($QUOTED)/g) {
+plugin/helper/lib/ledgermerge.pm:253	_missing	1	match	-	-	-	-	\w	-	-	linear	-	/\w/		if ($q =~ /\w/ && index($have, _fold($q)) < 0) {
+plugin/helper/lib/ledgermerge.pm:281	merge	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return \%r unless defined $base && $base =~ /\S/;
+plugin/helper/lib/ledgermerge.pm:305	merge	1	match	-	-	\s	-	\b	-	-	linear	-	/\A(?:status\s+)?((?:partly|done|superseded)\b.*)/		next unless $c->[1] =~ /\A(?:status\s+)?((?:partly|done|superseded)\b.*)/;
+plugin/helper/lib/ledgermerge.pm:351	merge	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; \s ; \s	- ; - ; -	\b ; - ; \b	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\bcontext only\b/ ; /\x{b7}\s*used\s+[0-9]{4}-/ ; /\x{b7}\s*standing\b/		my $use = $b->{tag} || $b->{flat} =~ /\bcontext only\b/ || ($b->{flat} =~ /\x{b7}\s*used\s+[0-9]{4}-/ && $b->{flat} !~ /\x{b7}\s*standing\b/);
+plugin/helper/lib/ledgermerge.pm:368	merge	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		my $user = ($b->{toks}[0] // '') =~ /\AU-/;
+plugin/helper/lib/ledgermerge.pm:372	merge	1	match	g	-	-	-	-	-	-	dynamic	$QUOTED	/$QUOTED/g		my @q = $user ? map { _fold($_) } $b->{rest} =~ /$QUOTED/g : ();
+plugin/helper/lib/ledgermerge.pm:388	merge	2	subst ; match	- ; -	- ; -	\s ; -	- ; -	\b ; \b	- ; -	- ; -	dynamic+fancy:lookahead ; linear	$QUOTED,$DASH ; -	s/\A((?:[^"\x{201c}]|$QUOTED)*?$DASH)status\s+(?=(?:open|partly)\b)/$1status $st; was: / ; /\Aask\b/		$t =~ s/\A((?:[^"\x{201c}]|$QUOTED)*?$DASH)status\s+(?=(?:open|partly)\b)/$1status $st; was: / if $b->{rest} =~ /\Aask\b/ && defined $st;
+plugin/helper/lib/ledgermerge.pm:404	merge	1	match	-	-	-	-	\b	-	-	linear	-	/\Aask\b/		if ($b->{rest} =~ /\Aask\b/ && $cb eq $cd) { $say->('state', $id) } else { $changed->($id, $d) }
+plugin/helper/lib/ledgermerge.pm:409	merge	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		(my $v = $bl[$i]) =~ s/\s+\z//;
+plugin/helper/lib/ledgermerge.pm:410	merge	1	match	-	-	\s	-	-	-	-	linear	-	/\A\s*\x{27ea}/		next if $have{$v} || $v =~ /\A\s*\x{27ea}/;
+plugin/helper/lib/ledgermerge.pm:422	_none	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?|\s+\z//g		$v =~ s/\A\s*(?:[-*]\s+)?|\s+\z//g;
+plugin/helper/lib/ledgermerge.pm:423	_none	2	match ; dyn =~	i ; -	- ; ?	- ; ?	- ; ?	- ; ?	/i ; ?	- ; -	linear ; dynamic	- ; $_	/\Anone\.?\z/i ; $_		return $v =~ /\Anone\.?\z/i || grep({ $v =~ $_ } @{ $o->{none_res} || [] }) ? 1 : 0;
+plugin/helper/lib/ledgermerge.pm:437	_write	1	tr	-	-	-	-	-	-	-	tr	-	" -> 		my $at = ($l[$n] =~ tr/"//) % 2 ? $it{$n}{end} : $n;
+plugin/helper/lib/ledgermerge.pm:438	_write	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$l[$at] =~ s/\s+\z//;
+plugin/helper/lib/ledgermerge.pm:456	_write	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my @body = grep { !$rows->[$_]{head} && $l[$_] =~ /\S/ } @in;
+plugin/helper/lib/ledgermerge.pm:467	_write	1	match	-	-	-	-	-	-	-	dynamic	$k	/\A$k/		my ($last) = reverse grep { $_->{kind} eq 'entry' && ($_->{toks}[0] // '') =~ /\A$k/ } @di;
+plugin/helper/lib/ledgermerge.pm:494	verify	2	subst ; subst	gr ; gr	- ; -	- ; -	- ; -	- ; -	- ; -	/r ; /r	linear ; linear	- ; -	s/[^a-z]+/ /gr ; s/\A | \z//gr		my $name = sub { lc($_[0] // '') =~ s/[^a-z]+/ /gr =~ s/\A | \z//gr };
+plugin/helper/lib/ledgermerge.pm:496	verify	1	qr	-	-	-	-	\w,\b	-	-	linear	-	qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}]*([UDX]-[0-9]+)\b/		my $row = qr/\A(?:[0-9]{1,3}[.)])?[^\w"\x{201c}]*([UDX]-[0-9]+)\b/;
+plugin/helper/lib/ledgermerge.pm:497	verify	2	tr ; subst	r ; gr	- ; -	- ; \s	- ; -	- ; -	- ; -	- ; /r	tr ; linear	- ; -	\x{201c}\x{201d} -> "" ; s/\s+/ /gr		my $flat = sub { lc($_[0]) =~ tr/\x{201c}\x{201d}/""/r =~ s/\s+/ /gr };
+plugin/helper/lib/ledgermerge.pm:503	verify	1	match	-	-	\s	-	-	-	-	linear	-	/\A(#{1,4})\s/		if ($l =~ /\A(#{1,4})\s/) {
+plugin/helper/lib/ledgermerge.pm:510	verify	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		if ($l !~ /\S/) { $blank = 1; next }
+plugin/helper/lib/ledgermerge.pm:512	verify	1	subst	gr	-	\s	-	-	-	/r	linear	-	s/\A\s+|\s+\z//gr		my $t = $l =~ s/\A\s+|\s+\z//gr;
+plugin/helper/lib/ledgermerge.pm:513	verify	1	dyn =~	-	?	?	?	?	?	-	dynamic	$row	$row		my $id = $t =~ $row ? $1 : undef;
+plugin/helper/lib/ledgermerge.pm:514	verify	2	match ; match	- ; -	- ; -	\s ; \s	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A\s/ ; /\A(?:[-*+|<\x{27ea}]|[0-9]+[.)]\s|```|~~~)/		if (!defined $id && $x[-1] && ($l =~ /\A\s/ || (!$blank && $t !~ /\A(?:[-*+|<\x{27ea}]|[0-9]+[.)]\s|```|~~~)/))) { push @{ $x[-1]{lines} }, $t }
+plugin/helper/lib/ledgermerge.pm:524	verify	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s*\[(?:verified|from) [^\]]*\]//g		$t =~ s/\s*\[(?:verified|from) [^\]]*\]//g;
+plugin/helper/lib/ledgermerge.pm:525	verify	1	subst	g	-	\s	-	\b	-	-	linear	-	s/\s*\(?\b(?:checked|verified) [0-9]{4}-[0-9-]+(?:[ t][0-9:]+)?(?: ?(?:z|[+-][0-9:]+))?\)?//g		$t =~ s/\s*\(?\b(?:checked|verified) [0-9]{4}-[0-9-]+(?:[ t][0-9:]+)?(?: ?(?:z|[+-][0-9:]+))?\)?//g;
+plugin/helper/lib/ledgermerge.pm:536	verify	1	subst	g	-	-	-	-	-	-	linear	-	s/"[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|`[^`]*`/ /g		(my $t = $l) =~ s/"[^"]*"|\x{201c}[^\x{201d}]*\x{201d}|`[^`]*`/ /g;
+plugin/helper/lib/ledgermerge.pm:537	verify	1	match	gi	-	\s	-	\W	/i	-	linear	-	/(?:\A\W*(?:[UDX]-[0-9]+\W+)?|[;.,(|\x{b7}\x{2014}\x{2013}]\W*)superseded\W+([UDX]-[0-9][^;]*?)\s+by\s+([UDX]-[0-9][^(;.]*)/gi		push @m, [ [ _ids_in($1) ], [ _ids_in($2) ] ] while $t =~ /(?:\A\W*(?:[UDX]-[0-9]+\W+)?|[;.,(|\x{b7}\x{2014}\x{2013}]\W*)superseded\W+([UDX]-[0-9][^;]*?)\s+by\s+([UDX]-[0-9][^(;.]*)/gi;
+plugin/helper/lib/ledgermerge.pm:538	verify	1	match	i	-	\s	-	\b	/i	-	linear	-	/\bsuperseded\s+by\s+([UDX]-[0-9][^(;.]*)/i		push @m, [ [ $x->{id} ], [ _ids_in($1) ] ] if $own && defined $x->{id} && $t =~ /\bsuperseded\s+by\s+([UDX]-[0-9][^(;.]*)/i;
+plugin/helper/lib/ledgermerge.pm:548	verify	2	match ; match	- ; i	- ; -	- ; \s	- ; -	- ; \W	- ; /i	- ; -	linear ; linear	- ; -	/\A\x{27ea}/ ; /\A(?:[-*]\s+)?none(?: stated)?\W*\z/i		next if $t =~ /\A\x{27ea}/ || $t =~ /\A(?:[-*]\s+)?none(?: stated)?\W*\z/i;
+plugin/helper/lib/ledgermerge.pm:555	verify	3	subst ; subst ; subst	r ; r ; gr	- ; - ; -	- ; \S ; -	- ; - ; -	\W ; \b ; -	- ; - ; -	/r ; /r ; /r	dynamic ; linear ; linear	$row ; - ; -	s/$row\W*//r ; s/\A(ask\b(?:[^"]|"[^"]*")*?) \S+ status\b.*\z/$1/r ; s/\A | \z//gr		my $core = $bare->($t =~ s/$row\W*//r) =~ s/\A(ask\b(?:[^"]|"[^"]*")*?) \S+ status\b.*\z/$1/r =~ s/\A | \z//gr;
+plugin/helper/lib/ledgermerge.pm:558	verify	1	match	-	-	-	-	-	-	-	linear	-	/\AU-/		next unless defined $id && $id =~ /\AU-/ && !$free{$id};
+plugin/helper/lib/ledgermerge.pm:560	verify	1	match	g	-	-	-	\w	-	-	linear	-	/"([^"]*\w[^"]*)"/g		while ($q =~ /"([^"]*\w[^"]*)"/g) { push @lost, $id if index($all, $1) < 0 }
+plugin/helper/lib/ledgermerge.pm:592	in_copy	1	dyn =~	-	?	?	?	?	?	-	dynamic	$SAME	$SAME		next if $c->{kind} ne 'entry' || $c->{rest} =~ $SAME;
+plugin/helper/lib/ledgermerge.pm:593	in_copy	1	subst	-	-	\s	-	-	-	-	dynamic	$QUOTED	s/\A(?:ask\s+)?$QUOTED(?:\s*\([^)]*\))?//		(my $rest = $c->{rest}) =~ s/\A(?:ask\s+)?$QUOTED(?:\s*\([^)]*\))?//;
+plugin/helper/lib/ledgermerge.pm:594	in_copy	2	match ; match	i ; i	- ; -	\s ; -	- ; -	\b ; \b	/i ; /i	- ; -	linear ; linear	- ; -	/\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded)\b[^;]*\z/i ; /\b(?:open|partly|left|binds?)\b/i		my $done = $rest =~ /\A[\s\x{2014}\x{2013}\x{b7}:,-]*(?:status\s+)?(?:done|answered|superseded)\b[^;]*\z/i && $rest !~ /\b(?:open|partly|left|binds?)\b/i;
 plugin/helper/lib/lock.pm:57	_text	1	subst	s	-	-	-	-	-	-	fancy:possessive	-	s/((?:[^\\]++|\\u[0-9A-Fa-f]{4}|\\[^u])*+).*\z/$1/s		$s =~ s/((?:[^\\]++|\\u[0-9A-Fa-f]{4}|\\[^u])*+).*\z/$1/s;
 plugin/helper/lib/lock.pm:69	_cut_native	1	qr	s	-	-	-	-	-	-	fancy:possessive	-	qr/"((?:[^"\\]++|\\.)*+)("|\\?\z)/s		my $str = qr/"((?:[^"\\]++|\\.)*+)("|\\?\z)/s;
 plugin/helper/lib/lock.pm:70	_cut_native	1	match	-	-	-	-	-	-	-	linear	-	/\A\{/		my $ours = $raw =~ /\A\{/ ? 1 : 0;

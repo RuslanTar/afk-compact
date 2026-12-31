@@ -466,20 +466,20 @@ plugin/helper/lib/ledgermerge.pm:75	S1	_lead	code	measure	substr	-	-	-	-		my $re
 plugin/helper/lib/ledgermerge.pm:95	S1	_marks	code	measure	length	-	-	-	-		text => "- Superseded: $head by " . (length $ids ? $ids : 'a later line') . $st };
 plugin/helper/lib/ledgermerge.pm:134	S1	_items	code	measure	length	-	-	-	-		my %led = map { $_ => 1 } grep { defined && length } @{$o}{qw(user approvals decisions)};
 plugin/helper/lib/ledgermerge.pm:155	S1	_items	code	measure	length	-	-	-	-		if (length $in > $cur->{in} || (!$blank && $l !~ /\A\s*(?:[-*+|<\x{27ea}]|[0-9]+[.)]\s|```|~~~)/)) { $cur->{end} = $i }
-plugin/helper/lib/ledgermerge.pm:201	S1	_item	code	measure	length	-	-	-	-		my %it = (in => length $in, toks => [], ids => [], rest => $t);
-plugin/helper/lib/ledgermerge.pm:230	S1	_clause	code	measure	index	-	-	-	-		while ($t =~ /\G(?:$brk)?((?:$QUOTED|(?!$brk).)+)/gcs) { my $c = $1; return $c if index($c, $q) >= 0 }
-plugin/helper/lib/ledgermerge.pm:246	S1	_missing	code	measure	index	-	-	-	-		$put->($c) if !$full && ($n || @p == 1 || _full($b->{ids}[0], $p[$n])) && $c =~ /\S/ && index($have, _fold($c)) < 0;
-plugin/helper/lib/ledgermerge.pm:251	S1	_missing	code	measure	index	-	-	-	-		if ($q =~ /\w/ && index($have, _fold($q)) < 0) {
-plugin/helper/lib/ledgermerge.pm:252	S1	_missing	code	measure	index	-	-	-	-		my $i = $first ? index($c, $q) : -1;
-plugin/helper/lib/ledgermerge.pm:253	S1	_missing	code	measure	substr	-	-	-	-		$put->($i >= 0 ? substr($c, $i) : _clause($p[$n], $q));
-plugin/helper/lib/ledgermerge.pm:372	S1	merge	code	measure	index	-	-	-	-		my ($full) = grep { my $n = $_; $n->{full} || (@q && !grep { index(_fold($n->{rest}), $_) < 0 } @q) } @new;
-plugin/helper/lib/ledgermerge.pm:444	S1	_write	code	measure	length	-	-	-	-		for my $sec (grep { defined && length } $o->{user}, $o->{decisions}) {
-plugin/helper/lib/ledgermerge.pm:461	S1	_write	code	measure	substr	-	-	-	-		my $k = substr($x->{ids}[0] // '', 0, 1);
-plugin/helper/lib/ledgermerge.pm:467	S1	_write	code	measure	substr	-	-	-	-		my ($next) = grep { $_->{kind} eq 'mark' || ($_->{kind} eq 'entry' && ($RANK{ substr($_->{toks}[0] // 'U', 0, 1) } // 0) > $RANK{$k}) } @di;
-plugin/helper/lib/ledgermerge.pm:504	S1	verify	code	measure	index	-	-	-	-		my ($hit) = grep { index($h, $_) == 0 } keys %want;
-plugin/helper/lib/ledgermerge.pm:505	S1	verify	code	measure	length	-	-	-	-		$on = $hit ? $want{$hit} : '' if $hit || length $1 == 2;
-plugin/helper/lib/ledgermerge.pm:555	S1	verify	code	measure	index	-	-	-	-		push @lost, $who if !$named{$who} && !$noted{$n} && !$free{"line $n"} && !(defined $id && index($all, $core) >= 0);
-plugin/helper/lib/ledgermerge.pm:559	S1	verify	code	measure	index	-	-	-	-		while ($q =~ /"([^"]*\w[^"]*)"/g) { push @lost, $id if index($all, $1) < 0 }
+plugin/helper/lib/ledgermerge.pm:203	S1	_item	code	measure	length	-	-	-	-		my %it = (in => length $in, toks => [], ids => [], rest => $t);
+plugin/helper/lib/ledgermerge.pm:232	S1	_clause	code	measure	index	-	-	-	-		while ($t =~ /\G(?:$brk)?((?:$QUOTED|(?!$brk).)+)/gcs) { my $c = $1; return $c if index($c, $q) >= 0 }
+plugin/helper/lib/ledgermerge.pm:248	S1	_missing	code	measure	index	-	-	-	-		$put->($c) if !$full && ($n || @p == 1 || _full($b->{ids}[0], $p[$n])) && $c =~ /\S/ && index($have, _fold($c)) < 0;
+plugin/helper/lib/ledgermerge.pm:253	S1	_missing	code	measure	index	-	-	-	-		if ($q =~ /\w/ && index($have, _fold($q)) < 0) {
+plugin/helper/lib/ledgermerge.pm:254	S1	_missing	code	measure	index	-	-	-	-		my $i = $first ? index($c, $q) : -1;
+plugin/helper/lib/ledgermerge.pm:255	S1	_missing	code	measure	substr	-	-	-	-		$put->($i >= 0 ? substr($c, $i) : _clause($p[$n], $q));
+plugin/helper/lib/ledgermerge.pm:373	S1	merge	code	measure	index	-	-	-	-		my ($full) = grep { my $n = $_; $n->{full} || (@q && !grep { index(_fold($n->{rest}), $_) < 0 } @q) } @new;
+plugin/helper/lib/ledgermerge.pm:445	S1	_write	code	measure	length	-	-	-	-		for my $sec (grep { defined && length } $o->{user}, $o->{decisions}) {
+plugin/helper/lib/ledgermerge.pm:462	S1	_write	code	measure	substr	-	-	-	-		my $k = substr($x->{ids}[0] // '', 0, 1);
+plugin/helper/lib/ledgermerge.pm:468	S1	_write	code	measure	substr	-	-	-	-		my ($next) = grep { $_->{kind} eq 'mark' || ($_->{kind} eq 'entry' && ($RANK{ substr($_->{toks}[0] // 'U', 0, 1) } // 0) > $RANK{$k}) } @di;
+plugin/helper/lib/ledgermerge.pm:505	S1	verify	code	measure	index	-	-	-	-		my ($hit) = grep { index($h, $_) == 0 } keys %want;
+plugin/helper/lib/ledgermerge.pm:506	S1	verify	code	measure	length	-	-	-	-		$on = $hit ? $want{$hit} : '' if $hit || length $1 == 2;
+plugin/helper/lib/ledgermerge.pm:556	S1	verify	code	measure	index	-	-	-	-		push @lost, $who if !$named{$who} && !$noted{$n} && !$free{"line $n"} && !(defined $id && index($all, $core) >= 0);
+plugin/helper/lib/ledgermerge.pm:560	S1	verify	code	measure	index	-	-	-	-		while ($q =~ /"([^"]*\w[^"]*)"/g) { push @lost, $id if index($all, $1) < 0 }
 plugin/helper/lib/lock.pm:45	S1	_raw	code	measure	sysseek	-	-	-	-		return undef unless defined sysseek($fh, 0, SEEK_SET);
 plugin/helper/lib/lock.pm:48	S1	_raw	code	measure	sysread,length	-	-	65536	bytes		my $n = sysread($fh, $raw, 65536, length $raw);
 plugin/helper/lib/lock.pm:78	S1	_cut_native	code	measure	index	-	-	-	-		$ours = 0 unless $whole ? $key eq $want : $want ne '' && index($want, $key) == 0;

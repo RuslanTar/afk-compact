@@ -168,6 +168,8 @@ sub _items {
         $it->{norm} = lc ledger::_text("- U-0: $it->{rest}", $o);
         $it->{key} = join '|', $it->{kind}, join(',', @{ $it->{toks} }), $it->{norm};
         $it->{full} = $it->{kind} eq 'entry' && _full($it->{toks}[0], $it->{rest});
+        # `U-2: done \x{b7} U-3: done` is a line of several ids too
+        $it->{one} = 0 if !$it->{full} && $it->{rest} =~ /[;|\x{b7}]\s*[UDX]-[0-9]+\s*:/;
         $it->{appr} = $it->{kind} eq 'entry' && ($it->{sec} eq ($o->{approvals} // '') || _approval($it)) ? 1 : 0;
         $it->{marks} = _marks($it->{flat}, $it->{kind} eq 'entry' ? $it->{ids} : undef);
         $it->{tag} = $o->{tag_re} && $it->{flat} =~ /($o->{tag_re})/ ? $1 : undef;
@@ -297,9 +299,8 @@ sub merge {
             push @{ $new{ $d->{ids}[0] } }, $d;
             next;
         }
-        # `U-2: done \x{b7} U-3: done` is a line of several ids too
+        if ($d->{one}) { push @{ $new{ $d->{ids}[0] } }, $d; next }
         my @c = split /\s*[;|\x{b7}]\s*(?=[UDX]-[0-9]+\s*:)/, $d->{rest};
-        if ($d->{one} && @c < 2) { push @{ $new{ $d->{ids}[0] } }, $d; next }
         for my $c ([ $d->{toks}, $c[0] // '' ], map { [ (_lead($_))[0, 1] ] } @c[ 1 .. $#c ]) {
             next unless $c->[1] =~ /\A(?:status\s+)?((?:partly|done|superseded)\b.*)/;
             my $st = $1;
