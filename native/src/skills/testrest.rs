@@ -82,12 +82,12 @@ pub fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, String> {
         "declaration" => declaration(&repomode::declaration(a.at(0)?)),
         "valid_root" => flag(repomode::valid_root(a.at(0)?)),
         "linked" => flag(repomode::linked_worktree(a.opt(0), a.opt(1))),
-        "exports" => num(repomode::exports(a.at(0)?)),
+        "count_exports" => num(repomode::exports(a.at(0)?)),
         "drift" => flag(repomode::gitignore_drift(a.at(0)?)),
         "gitignore_text" => ascii(&repomode::gitignore_text()),
         "mode" | "decide" | "repo_roots" | "relaunch" | "relaunch_allowed" | "queue_mode"
         | "queue_must_exist" | "add_pending" => return with_rc(a).map(Some),
-        _ => return Ok(None),
+        _ => return super::testlists::call(a),
     })))
 }
 
