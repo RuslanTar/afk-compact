@@ -123,10 +123,12 @@ pub struct Run {
 }
 
 /// watch::ctx::init as report.pl calls it: with no run context, so the folders are the settings' own
-/// (a refused one is refused, never replaced), and the rows it writes stand for no session.
+/// (a refused one is refused, never replaced), and the rows it writes stand for no session. No root is
+/// checked until the command asks (`Ctx::refused`): a call that writes nothing under them starts no git.
 pub fn start() -> Result<Run, Stop> {
     let mut rc = RunCtx::start(Init {
         sub: "report",
+        no_roots: true,
         ..Init::default()
     })?;
     let mut ctx = Ctx::new(&mut rc, Val::Null);
@@ -176,15 +178,15 @@ fn writable(dir: &[u8]) -> bool {
 
 /// _in_git: a `.git` in the folder or above it.
 fn in_git(dir: &[u8]) -> bool {
-    let real = fs::real_path(dir).unwrap_or_else(|| dir.to_vec());
+    let real = util::abs_path(dir).unwrap_or_else(|| dir.to_vec());
     let at = fs::path(&real);
     at.ancestors().any(|p| p.join(".git").exists())
 }
 
 /// out_dir: where the zip goes, and whether that is the folder under the logs; None when the folder given
-/// cannot be written.
+/// cannot be written. `<link>/..` is the folder above the link's target, the one that was checked.
 fn out_dir(ctx: &Ctx, given: Option<&[u8]>) -> Option<(Vec<u8>, bool)> {
-    let real = |d: &[u8]| fs::real_path(d).unwrap_or_else(|| d.to_vec());
+    let real = |d: &[u8]| util::abs_path(d).unwrap_or_else(|| d.to_vec());
     if let Some(d) = given {
         return (fs::path(d).is_dir() && writable(d)).then(|| (real(d), false));
     }
@@ -215,7 +217,11 @@ fn random(n: usize) -> Result<Vec<u8>, String> {
 /// neither: the salt is then one of its own.
 pub fn keys_for(watch: &[u8], dry: bool) -> Result<(Vec<u8>, Option<String>), String> {
     let salt_file = util::join(&[watch, b"/export-salt"]);
-    let read = |p: &[u8]| fs::read_file(p, Some(64)).filter(|_| content::plain_file(p));
+    // looked at first: a FIFO is not opened
+    let read = |p: &[u8]| {
+        let p = Some(p).filter(|p| content::plain_file(p))?;
+        fs::read_file(p, Some(64))
+    };
     let whole = |s: &Vec<u8>| s.len() == 32;
     let salt = match read(&salt_file).filter(whole) {
         Some(s) => s,
@@ -228,7 +234,8 @@ pub fn keys_for(watch: &[u8], dry: bool) -> Result<(Vec<u8>, Option<String>), St
     };
     let id_file = util::join(&[watch, b"/install-id"]);
     let id_of = |b: Vec<u8>| {
-        let t = String::from_utf8(b.trim_ascii_end().to_vec()).ok()?;
+        let n = b.iter().rev().take_while(|c| io::space(**c)).count();
+        let t = String::from_utf8(b[..b.len() - n].to_vec()).ok()?;
         let hex = |c: u8| matches!(c, b'0'..=b'9' | b'a'..=b'f');
         (t.len() == 16 && t.bytes().all(hex)).then_some(t)
     };
@@ -341,6 +348,7 @@ fn content_lines(b: &Built) {
         let why = match &w.reason {
             Reason::Identity(_) if free => b"identity: your names, paths or hosts".to_vec(),
             Reason::Identity(_) => b"identity; please tell the developer".to_vec(),
+            Reason::Account => b"identity: your account's name could not be read".to_vec(),
             Reason::Secret(l) => util::join(&[b"secret: ", &l.join(&b","[..])]),
         };
         print(&[b"WITHHELD ", w.file.as_bytes(), b" (", &why, b")"]);
@@ -422,18 +430,26 @@ fn report(mut run: Run, o: &Opts, since: Option<f64>, started: Instant) -> Resul
     let system = identity::system();
     let roots = repo_roots(rc.settings.value("repo_roots")).roots;
     let no_git = seams::get("STORE_TEST_NO_GIT").is_some_and(|v| v == "1");
-    let names = identity::names(&From {
+    let from = From {
         root: &ctx.root,
         repo_roots: &roots,
         no_git,
         system: &system,
-    });
+    };
+    let (names, mut account) = identity::names(&from);
     let words = identity::vocabulary(brand, spec, &system);
     let available = [
         ("summaries", content::summary_files(&ctx.root, since)),
         ("handoffs", content::handoff_files(&ctx.root, since)),
     ];
     let added = available.iter().filter(|(k, _)| o.with.has(k));
+    // free text is held against the names as they are once it was found, as in Perl, and those before
+    let mut all = names.clone();
+    if o.with.any() {
+        let (now, known) = identity::names(&from);
+        all.extend(now);
+        account |= known;
+    }
     let mut scan = Scanner::new(rc);
     let built = build::build(
         &Ask {
@@ -447,7 +463,8 @@ fn report(mut run: Run, o: &Opts, since: Option<f64>, started: Instant) -> Resul
             salt: &salt,
             install_id: install_id.as_deref(),
             identity: &identity::list(&names, &words),
-            identity_all: &identity::list(&names, &BTreeSet::new()),
+            identity_all: &identity::list(&all, &BTreeSet::new()),
+            account,
             added: added.cloned().collect(),
             with: o.with,
             started,
@@ -509,10 +526,10 @@ fn report(mut run: Run, o: &Opts, since: Option<f64>, started: Instant) -> Resul
     Ok(0)
 }
 
-/// _write_new: the zip under a name nobody has: the whole file is put there at once, and never over a
-/// file or a link that is there (mod.rs, the output-name rule).
+/// _write_new: the zip under a name nobody has: the whole file or none, and never over a file or a link
+/// that is there (mod.rs, the output-name rule).
 fn write_new(path: &[u8], data: &[u8]) -> bool {
-    match lock::write_excl(path, data, 0o600) {
+    match lock::publish(path, data) {
         Ok(true) => return true,
         Ok(false) => refuse("output file exists"),
         Err(_) => refuse("output folder not writable"),

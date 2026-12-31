@@ -30,12 +30,14 @@ pub enum Reason {
     Identity(usize),
     /// The rules that hit.
     Secret(Vec<Vec<u8>>),
+    /// A summary or a handoff, and the names of the user's account could not be read.
+    Account,
 }
 
 impl Reason {
     pub fn word(&self) -> &'static str {
         match self {
-            Reason::Identity(_) => "identity",
+            Reason::Identity(_) | Reason::Account => "identity",
             Reason::Secret(_) => "secret",
         }
     }
@@ -63,6 +65,8 @@ pub struct Ask<'a> {
     pub identity: &'a [Vec<u8>],
     /// Those a summary or a handoff may not hold.
     pub identity_all: &'a [Vec<u8>],
+    /// Whether the account's own names are among them: without, no summary and no handoff goes in.
+    pub account: bool,
     /// The files the user added, by kind.
     pub added: Vec<(&'static str, Vec<content::File>)>,
     pub with: With,
@@ -121,7 +125,9 @@ struct Builder<'a> {
     dropped: Val,
     versions: Val,
     before: Fixed,
-    after: Fixed,
+    /// The user's added texts, until they are scanned.
+    added: Vec<Entry>,
+    after: Option<Fixed>,
 }
 
 fn number(n: usize) -> Val {
@@ -142,7 +148,9 @@ fn sift(ask: &Ask, scan: &mut scan::Scanner, staged: Vec<Entry>) -> Fixed {
         let free = schema::content_kind(name.as_bytes()).is_some();
         let names = if free { ask.identity_all } else { ask.identity };
         let n = identity::hits(&data, names);
-        let reason = if n > 0 {
+        let reason = if free && !ask.account {
+            Some(Reason::Account)
+        } else if n > 0 {
             Some(Reason::Identity(n))
         } else {
             let mut rules = scan.hits(&scan::text_of(name.as_bytes(), &data));
@@ -200,7 +208,7 @@ pub fn build(ask: &Ask, scan: &mut scan::Scanner) -> Result<Built, String> {
         file("probes.json", &probes::probes(watch, &raw)),
         file("sizes.json", &content::sizes(watch)),
     ];
-    let after = added.into_iter().map(|c| (c.name, c.data)).collect();
+    let added = added.into_iter().map(|c| (c.name, c.data)).collect();
     let dropped = x.dropped.iter();
     let dropped = dropped.map(|(k, n)| (k.clone(), Val::Num(Num::Iv(*n))));
     let mut b = Builder {
@@ -208,7 +216,8 @@ pub fn build(ask: &Ask, scan: &mut scan::Scanner) -> Result<Built, String> {
         dropped: super::transform::object(dropped.collect::<Vec<_>>()),
         versions: Val::Arr(versions.iter().map(|v| io::bstr(v)).collect()),
         before: sift(ask, scan, before),
-        after: sift(ask, scan, after),
+        added,
+        after: None,
         scan,
     };
     let (mut cut, mut truncated) = (0, false);
@@ -240,8 +249,15 @@ impl Builder<'_> {
             let name = format!("rows/{}.jsonl", String::from_utf8_lossy(h));
             (name, rows.iter().flat_map(|r| line(r)).collect())
         }));
+        self.scan.read_again();
         let own = sift(ask, self.scan, staged);
-        let all = [&self.before, &own, &self.after];
+        // the added texts after the rows, as Perl stages them, and once: no cut changes them
+        if self.after.is_none() {
+            self.scan.read_again();
+            let added = std::mem::take(&mut self.added);
+            self.after = Some(sift(ask, self.scan, added));
+        }
+        let all = [&self.before, &own, self.after.as_ref().expect("set above")];
         let ok: Vec<Entry> = all.iter().flat_map(|f| f.ok.clone()).collect();
         let withheld: Vec<Withheld> = all.iter().flat_map(|f| f.withheld.clone()).collect();
         let manifest = self.manifest(&ok, &withheld, (from, to, truncated));
@@ -308,6 +324,7 @@ impl Builder<'_> {
             let why = match &w.reason {
                 Reason::Identity(n) => ("count", number(*n)),
                 Reason::Secret(l) => ("rules", Val::Arr(l.iter().map(|r| io::bstr(r)).collect())),
+                Reason::Account => ("count", number(0)),
             };
             map(vec![
                 ("file", jsonc::s(&w.file)),
@@ -409,4 +426,73 @@ pub fn zip_name(brand: &str, now: f64, install_id: Option<&str>) -> String {
         at(17, 19),
         &id[..id.len().min(8)]
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The files are scanned in the order Perl stages them, the user's own texts last: the time that the
+    /// user's patterns have is spent on the rows first. What is cut from the rows leaves the fixed files
+    /// as they are.
+    #[test]
+    fn the_added_texts_are_scanned_after_the_rows() {
+        let d = std::env::temp_dir().join(format!("store-build-order-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let at = |n: &str| fs::os_text(d.join(n).as_os_str());
+        let rows = "{\"ts\":\"2026-10-21T10:00:00Z\",\"ev\":\"thrash\",\"compactions\":77}\n";
+        std::fs::write(d.join("a-1.jsonl"), rows.repeat(200)).unwrap();
+        std::fs::write(d.join("s.md"), "the summary\n").unwrap();
+        let ctx = Ctx::of_perl(&map(vec![("watch", io::bstr(&at("")))]));
+        for max_bytes in [1 << 20, 1] {
+            let mut scan = scan::Scanner::plain();
+            let ask = Ask {
+                ctx: &ctx,
+                spec: &Val::Null,
+                brand: "b",
+                config: Val::Null,
+                system: &System::default(),
+                since: None,
+                max_bytes,
+                salt: b"salt",
+                install_id: None,
+                identity: &[],
+                identity_all: &[],
+                account: true,
+                added: vec![(
+                    "summaries",
+                    vec![content::File {
+                        path: at("s.md"),
+                        bytes: 12,
+                    }],
+                )],
+                with: With::default(),
+                started: Instant::now(),
+            };
+            build(&ask, &mut scan).unwrap();
+            let place = |t: &[u8]| -> Vec<usize> {
+                let all = scan.seen.iter().enumerate();
+                all.filter(|(_, s)| s.windows(t.len()).any(|w| w == t))
+                    .map(|(i, _)| i)
+                    .collect()
+            };
+            let (row, own) = (place(b"77\n"), place(b"the summary"));
+            assert_eq!(own.len(), 1, "{max_bytes}");
+            assert!(
+                row[0] < own[0],
+                "{max_bytes}: rows {row:?}, summary {own:?}"
+            );
+            // with no names of the account the summary stays out, unscanned
+            let mut scan = scan::Scanner::plain();
+            let ask = Ask {
+                account: false,
+                ..ask
+            };
+            let b = build(&ask, &mut scan).unwrap();
+            let l: Vec<_> = b.withheld.iter().map(|w| w.reason.clone()).collect();
+            assert_eq!(l, [Reason::Account]);
+            assert!(b.entries.iter().all(|(n, _)| !n.starts_with("summaries/")));
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

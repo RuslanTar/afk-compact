@@ -41,10 +41,6 @@ fn record(p: &PStr, rec: &Val) -> Result<bool, Stop> {
     Ok(lock::write_excl(&p.b, &text, 0o600)?)
 }
 
-fn iso_now() -> String {
-    timefmt::iso(timefmt::now(), false)
-}
-
 fn run(argv: &[OsString]) -> i32 {
     args::main(|| {
         let argv = args::bytes_of(argv);
@@ -78,11 +74,13 @@ fn run(argv: &[OsString]) -> i32 {
         };
         let mut m = save::moment_meta(given.at("moment"));
         Hash::set(&mut m, "session_id", Val::Str(sid));
+        // the time before the replies are scanned and saved
+        let written_at = jsonc::s(&timefmt::iso(timefmt::now(), false));
         Hash::set(&mut m, "v", Val::Num(Num::Iv(1)));
         Hash::set(&mut m, "moment_id", Val::Str(id.clone()));
         let is = |k: &str| util::is(&kind, k);
         if is("skip") || is("failed") {
-            return no_shadow(&rc, &given, &id, m, is("failed"));
+            return no_shadow(&rc, &given, &id, m, is("failed"), written_at);
         }
         // shadows: only in the account's own config, outside the skip-list
         if trial::owner_skip(&rc, &cfg).is_some() {
@@ -135,7 +133,7 @@ fn run(argv: &[OsString]) -> i32 {
             out.push((arm, jsonc::map(told.to_vec())));
             Hash::set(&mut m, arm, meta);
         }
-        Hash::set(&mut m, "written_at", jsonc::s(&iso_now()));
+        Hash::set(&mut m, "written_at", written_at);
         let made = record(&to, &m)?;
         out.push(("written", Val::Bool(made)));
         out.push(("record", if made { Val::Str(to) } else { Val::Null }));
@@ -155,7 +153,14 @@ struct Place {
 }
 
 /// `skip` and `failed`: one row with no reply and no shadow.
-fn no_shadow(rc: &RunCtx, given: &Val, id: &PStr, mut rec: Val, failed: bool) -> Result<i32, Stop> {
+fn no_shadow(
+    rc: &RunCtx,
+    given: &Val,
+    id: &PStr,
+    mut rec: Val,
+    failed: bool,
+    written_at: Val,
+) -> Result<i32, Stop> {
     let status = rec.at("status").text();
     if failed && !util::is(&status, "save-failed") {
         return none(&PStr::ascii("bad-failed"));
@@ -169,7 +174,7 @@ fn no_shadow(rc: &RunCtx, given: &Val, id: &PStr, mut rec: Val, failed: bool) ->
             Hash::set(&mut rec, arm, meta);
         }
     }
-    Hash::set(&mut rec, "written_at", jsonc::s(&iso_now()));
+    Hash::set(&mut rec, "written_at", written_at);
     let p = save::record_path(&rc.ctx, id, &PStr::ascii(""));
     if !record(&p, &rec)? {
         return none(&PStr::ascii("exists"));

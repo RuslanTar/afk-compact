@@ -109,6 +109,7 @@ impl Sctx {
             writer: None,
             actor: Some(PStr::ascii("main")),
             flags: clean,
+            no_roots: false,
         })?;
         // skills::core::paths reads the values without their sources: a default is told by its value
         let mut plain = rc.settings.clone();

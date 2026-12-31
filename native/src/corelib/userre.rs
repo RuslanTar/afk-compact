@@ -314,11 +314,17 @@ impl UserRe {
     }
 
     /// userre::reserve: the patterns `f` runs take their time from `seconds` of their own, not from the
-    /// budget, which is as it was afterwards.
-    pub fn reserve<T>(&mut self, seconds: f64, f: impl FnOnce(&mut UserRe) -> T) -> T {
+    /// budget, which is as it was afterwards. `spent`: what is used up of them, by this call too.
+    pub fn reserve<T>(
+        &mut self,
+        seconds: f64,
+        spent: &mut f64,
+        f: impl FnOnce(&mut UserRe) -> T,
+    ) -> T {
         let own = (self.spent, self.budget, self.ceil);
-        (self.spent, self.budget, self.ceil) = (0.0, seconds, seconds);
+        (self.spent, self.budget, self.ceil) = (*spent, seconds, seconds);
         let r = f(self);
+        *spent = self.spent;
         (self.spent, self.budget, self.ceil) = own;
         r
     }

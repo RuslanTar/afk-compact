@@ -347,6 +347,7 @@ impl World {
         (o.status.code().unwrap_or(-1), o.stdout, o.stderr)
     }
 
+    /// Every file under `home`, `w` and `x`.
     pub fn files(&self) -> Left {
         let (mut files, mut ids) = (Vec::new(), Vec::new());
         for d in ["home", "w", "x"] {
@@ -432,6 +433,11 @@ impl World {
     /// One call over the files as they are: its answer and the files after it.
     pub fn step(&self, who: Who, s: &Step) -> (Answer, Left) {
         (self.call(who, s), self.files())
+    }
+
+    /// One call's answer alone.
+    pub fn answer(&self, who: Who, s: &Step) -> Answer {
+        self.call(who, s)
     }
 
     /// Every case must be the same on both sides; what Perl does in each.

@@ -38,6 +38,10 @@ pub struct Init {
     /// `unknown` when not given.
     pub actor: Option<PStr>,
     pub flags: Flags,
+    /// No root is checked (no git runs), for a command that Perl runs without rc::init: `checks`
+    /// refuses every root, and there is no watch folder or old root, so nothing is read or written there
+    /// through this context. `roots` still answers the checks the command itself makes.
+    pub no_roots: bool,
 }
 
 /// The settings hold patterns that Perl may take and this helper does not support: their keys
@@ -277,17 +281,28 @@ impl RunCtx {
         let paths = paths::for_settings(&ctx, &settings);
         let mut roots = Roots::host();
         roots.deadline = deadline;
-        let checks = roots.check(&paths);
+        let checks = if a.no_roots {
+            let none = || Check::refused("root-unchecked");
+            Checks {
+                handoff_root: none(),
+                log_dir: none(),
+                disposable_root: none(),
+            }
+        } else {
+            roots.check(&paths)
+        };
         // the watch folder in force: log_dir, else the default root's when log_dir is refused
         let mut watch = paths.watch.clone();
-        if !checks.log_dir.ok {
+        if a.no_roots {
+            watch = None;
+        } else if !checks.log_dir.ok {
             let def = &paths.watch_default;
             let ok = roots.check_path(Some(def)).ok && watch.as_deref().unwrap_or(b"") != def;
             watch = ok.then(|| def.clone());
         }
         // the old default root: read, never written, and only when the checks take it
         let (mut legacy, mut legacy_refused) = (None, None);
-        if let Some(l) = &paths.legacy {
+        if let Some(l) = paths.legacy.as_ref().filter(|_| !a.no_roots) {
             let c = roots.check_path(Some(l));
             if c.ok {
                 legacy = Some(l.clone());

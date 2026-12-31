@@ -25,6 +25,9 @@ const MIN: usize = 4;
 const REPOS_MAX: usize = 20;
 /// $GIT_BUDGET_S.
 const GIT_BUDGET: Duration = Duration::from_secs(2);
+/// The same for `getent`: a directory service may be slow to answer.
+#[cfg(unix)]
+const ACCOUNT_BUDGET: Duration = Duration::from_secs(5);
 
 /// What uname says: the system's name, the host's, the release and the architecture.
 #[derive(Clone, Debug, Default)]
@@ -66,9 +69,31 @@ pub fn system() -> System {
     }
 }
 
-/// getpwuid of the real user: its name, its home and its full name.
+/// An account's name, its home and its full name.
+type Account = [Vec<u8>; 3];
+
+/// The real user's. The Linux builds read /etc/passwd and nscd alone (musl); the system's own `getent`
+/// asks every service that a glibc Perl's getpwuid asks.
 #[cfg(unix)]
-fn account() -> [Vec<u8>; 3] {
+fn account() -> Option<Account> {
+    // SAFETY: getuid takes nothing and cannot fail.
+    let uid = unsafe { libc::getuid() }.to_string();
+    let ask = || capture(&[b"getent", b"passwd", uid.as_bytes()], ACCOUNT_BUDGET);
+    looked_up().or_else(|| of_line(&ask()?, uid.as_bytes()))
+}
+
+/// The account of `getent passwd <uid>`'s line.
+#[cfg(unix)]
+fn of_line(text: &[u8], uid: &[u8]) -> Option<Account> {
+    let line = text.split(|c| *c == b'\n').next()?;
+    let f: Vec<&[u8]> = line.split(|c| *c == b':').collect();
+    (f.len() == 7 && f[2] == uid && !f[0].is_empty())
+        .then(|| [f[0], f[5], f[4]].map(<[u8]>::to_vec))
+}
+
+/// getpwuid.
+#[cfg(unix)]
+fn looked_up() -> Option<Account> {
     let mut size = 1024;
     loop {
         // SAFETY: plain data, filled by the call.
@@ -85,22 +110,23 @@ fn account() -> [Vec<u8>; 3] {
             continue;
         }
         if rc != 0 || found.is_null() {
-            return Default::default();
+            return None;
         }
-        return [pw.pw_name, pw.pw_dir, pw.pw_gecos].map(|p| {
+        let l = [pw.pw_name, pw.pw_dir, pw.pw_gecos].map(|p| {
             if p.is_null() {
                 return Vec::new();
             }
             // SAFETY: the call set each to a NUL-terminated string inside buf, still alive.
             unsafe { std::ffi::CStr::from_ptr(p) }.to_bytes().to_vec()
         });
+        return Some(l);
     }
 }
 
 /// Windows has no such database for this helper: the account by the names the system gives its processes.
 #[cfg(windows)]
-fn account() -> [Vec<u8>; 3] {
-    ["USERNAME", "USERPROFILE", "COMPUTERNAME"].map(|k| util::env(k).unwrap_or_default())
+fn account() -> Option<[Vec<u8>; 3]> {
+    Some(["USERNAME", "USERPROFILE", "COMPUTERNAME"].map(|k| util::env(k).unwrap_or_default()))
 }
 
 /// _run_capture: a program's stdout; None when it failed or took longer.
@@ -190,12 +216,15 @@ pub struct From<'a> {
     pub system: &'a System,
 }
 
-/// identity_list's candidates, in their order: not yet cut by length or vocabulary.
-pub fn names(f: &From) -> Vec<Vec<u8>> {
+/// identity_list's candidates, in their order: not yet cut by length or vocabulary; and whether the
+/// account's own are among them.
+pub fn names(f: &From) -> (Vec<Vec<u8>>, bool) {
     let mut c: Vec<Vec<u8>> = Vec::new();
     let home = util::env("HOME");
     c.extend(home.clone());
-    let [name, dir, full] = account();
+    let account = account();
+    let known = account.is_some();
+    let [name, dir, full] = account.unwrap_or_default();
     c.extend([name, dir]);
     let parts = full.split(|c| matches!(c, b' ' | b','));
     c.extend(parts.map(<[u8]>::to_vec));
@@ -230,7 +259,7 @@ pub fn names(f: &From) -> Vec<Vec<u8>> {
     if !f.no_git {
         c.extend(git_remotes(f.repo_roots));
     }
-    c
+    (c, known)
 }
 
 /// identity_list: the names of [`MIN`] bytes or more, each once by its lower case, and none that is one
@@ -387,6 +416,25 @@ mod tests {
         };
         assert_eq!((text(&own, &perl), text(&perl, &own)), (vec![], vec![]));
         assert!(perl.len() > 500);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_account_by_its_line() {
+        let line = b"rsmith:*:1204:100:Elizabeth Smith,,:/home/rsmith:/bin/sh\n";
+        let own = of_line(line, b"1204").unwrap();
+        let want: [&[u8]; 3] = [b"rsmith", b"/home/rsmith", b"Elizabeth Smith,,"];
+        assert_eq!(own, want.map(<[u8]>::to_vec));
+        for (l, uid) in [
+            (&line[..], &b"120"[..]),
+            (b"", b"1204"),
+            (b"rsmith:*:1204\n", b"1204"),
+            (b":*:1204:100::/:/bin/sh\n", b"1204"),
+        ] {
+            assert_eq!(of_line(l, uid), None);
+        }
+        // this machine's own user is found
+        assert!(account().is_some_and(|a| !a[0].is_empty()));
     }
 
     #[test]

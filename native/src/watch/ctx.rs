@@ -171,6 +171,10 @@ impl Settings {
             switch_read(settings::key(k).expect("a settings key"), &v).map(|(w, _)| w.b)
         };
         let root = expand(Some(named(&text("handoff_root", HANDOFF_ROOT), brand)));
+        // (a root of `0` is false in Perl)
+        let root = root
+            .filter(|r| r != b"0")
+            .or_else(|| expand(Some(named(HANDOFF_ROOT, brand))));
         let on = util::trim(&util::lc(&PStr::bytes(&text("triggers", b"true")))).b;
         // `watcher`: no value and a placeholder are the default; any other text that is no word is
         // told and counts as `shadow`
