@@ -1,0 +1,1488 @@
+#!/usr/bin/python3
+"""tools/native-trial: the Perl and the native helper side by side, over copies of real state.
+macOS, Python 3.9+, standard library only.
+
+Usage: tools/native-trial [--sessions N] [--cases N] [--only CMD,..] [--match RE] [--jobs 1|2] [--seed N]
+                          [--native-bin FILE] [--store DIR] [--claude-dir DIR] [--tsv FILE]
+                          [--case RE] [--minutes N] [--perl-only] [--show] [--keep] [-v]
+  --sessions N   scenes made from N sessions of the store (default 0), spread over its age
+  --cases N      scenes made from N of tests/helper/cases (default 0), spread over the commands
+  --case RE      with --cases: only the cases whose folder name matches
+  --show         with --cases alone: also print the text around each finding (the cases hold made-up text)
+  --only LIST    only chains that call one of these commands (`hook`, or one event: `hook:Stop`)
+  --match RE     only chains whose name matches
+  --native-bin   the build to try (default native/target/debug/store). A debug build stands in for
+                 the test-stage marker; a release build reads it from the staged plugin
+  --store        the handoff root to read (default ~/.local/state/<name>/handoffs)
+  --claude-dir   the Claude Code folder to read transcripts and the plugin's options from (~/.claude)
+  --tsv FILE     also write the findings there, one line each (as content-free as what is printed)
+  --minutes N    start no new chain after N minutes (one can take minutes); the report says what was left out.
+                 The sessions come before the cases
+  --perl-only    Perl against itself: what the tool cannot hold still shows up as `once`
+  --keep         leave the private work folder (its path is printed). It holds private text: delete it
+  Exit 0: no difference and no crash. 1: some. 2: the trial could not run, or was stopped (a signal: the
+  report so far is printed).
+
+A scene is a state (a home, a handoff root with its log folder, transcripts, a work folder); a chain
+is one or more calls over it. Each chain runs from the same state at the same path, through the staged
+launcher: once with STORE_HELPER=perl, once with STORE_HELPER=native, and a chain of several calls once
+more with the two taking turns (`mixed`: what a switch, a fallback or an undo gives). Both get the same
+clock, Claude pid, machine id, words and stdin. Compared after each call: exit code, stdout, stderr
+and every file and folder left (kind, mode, bytes; a file's time when the call set it into the past).
+
+Set aside in both sides alike: a writer's pid, elapsed milliseconds, inode numbers, temporary names, and
+ids drawn at random, renamed in the order they come. Perl's own warnings about its code are taken out of
+stderr and counted. A chain that differs runs twice more on each side:
+  difference   native differs from Perl every time, and Perl agrees with itself there
+  once         native differed, but not every time (a busy machine, or a rare fault: look at it)
+  late         as difference, in a hook that ran up to the launcher's time limit
+  unstable     Perl does not repeat its own answer there: nothing said about the port
+A chain ends at its first difference. `handed` counts the calls that the native helper gave to Perl.
+
+Private text: the scenes hold it, in a work folder of mode 0700 that is removed at the end, also on a
+signal. What is printed holds counts, command names, and pointers made of words of the plugin's own source
+(a path, a row's `ev`, a key), line and byte numbers; any other word is `<name>`.
+
+What a call may write: only its scene. It runs in the OS write sandbox (tools/lib/isolate.py) with a home,
+handoff root, log folder and temp folder of its own; the tool refuses to run without that sandbox, and
+refuses a call whose environment or words name a real home. The real home's path in a copied file is
+rewritten to the scene's. A user's queue_cmd and otel_log_path are left out, and no call may start Claude Code
+or open a socket. The store and the Claude folder are read, never written.
+Load: at most 2 workers, each at nice 15; at most MAX_SCENE bytes a scene, MAX_WORK in all.
+"""
+import argparse, atexit, collections, concurrent.futures, datetime, fnmatch, hashlib, json, os, random, re, shutil, signal
+import stat, subprocess, sys, tempfile, threading, time
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import isolate  # noqa: E402
+
+MB = 1 << 20
+MAX_SCENE = 40 * MB
+MAX_FILE = 12 * MB
+MAX_FILES = 1500
+MAX_WORK = 900 * MB
+MIN_FREE = 3 << 30
+CALL_CAP_S = 120
+ROUNDS = 3
+PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+SID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+CLAUDE_PID, CLAUDE_START = "4242", "Tue Oct 20 14:05:12 2026"
+MACHINE = "0123456789abcdef"
+# options that name the user's own programs and files, or a folder the scene places itself
+OPTIONS_OUT = {"queue_cmd", "otel_log_path", "handoff_root", "log_dir", "disposable_root"}
+# commands or verbs that start Claude Code
+NEVER = {("restart", "respawn"), ("restart", "arm")}
+
+
+class Refused(Exception):
+    pass
+
+
+def die(msg):
+    print("native-trial: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+# ---------------------------------------------------------------- what is set aside
+
+DRAWN = [re.compile(p) for p in (
+    rb"(?:\bn=|dispatch/|--nonce[ =]|/\.staging/[0-9A-Za-z]{1,8}-)([0-9a-f]{8})(?![0-9A-Za-z])",
+    rb'"(?:nonce|dispatch|ci_nonce|nonce_found|deferred)" ?: ?"([0-9a-f]{8})"',
+    rb"(?<![^\n])nonce: ([0-9a-f]{8})(?![0-9A-Za-z])",
+    rb"(?<![0-9A-Za-z])anon-([0-9a-f]{16})(?![0-9A-Za-z])")]
+# the short hash of a summary's text, once the chain has drawn an id (the text can hold it)
+DERIVED = [re.compile(rb'"id6" ?: ?"(h?[0-9a-f]{5,6})"')]
+HEX = re.compile(rb"(?<![0-9A-Za-z])(?:[0-9a-f]{16}|[0-9a-f]{8}|h?[0-9a-f]{5,6})(?![0-9A-Za-z])")
+MASKS = [(re.compile(p), r) for p, r in (
+    (rb'("(?:ms|start_ms|reconcile_ms|gsd_ms|watch_ms|watch_window_ms|reconcile_budget_ms|elapsed_ms|ino|inode)" ?: ?)[0-9]+', rb"\g<1>0"),
+    (rb'("(?:pid|[a-z]+_pid)" ?: ?)(?!' + CLAUDE_PID.encode() + rb"[,} \n])[0-9]+", rb"\g<1>0"),
+    (rb"(\.(?:publish|tmp)-)[0-9]+-[0-9a-f]+", rb"\1N"),
+    (rb"(/loads-drop/[0-9]+-)[1-9][0-9]*(?![0-9A-Za-z])", rb"\1N"),
+    (rb"(ok list-time \()[0-9]+( ms)", rb"\1N\2"))]
+# the log folder's size, whose rows hold pids of 4 or 5 digits: kept to a hundredth of a MB
+WATCH_MB = re.compile(rb'("watch_mb" ?: ?\{"mb" ?: ?[0-9]+(?:\.[0-9]{1,2})?)[0-9]*(?:e-[0-9]+)?')
+STEPS_MS = re.compile(rb'"checkpoint_ms" ?: ?\{[^{}]*\}')
+NUMBER = re.compile(rb"(?<=[:,\[ ])[1-9][0-9]{2,8}(?=[,}\]\s])")
+STATE_FILES = re.compile(r"/\.watch/(?:.*\.off|.*\.json)\Z")
+LONG = re.compile(rb"(?<![0-9A-Za-z.])[1-9][0-9]{5,19}(?![0-9A-Za-z.])")
+# the short digest of a text that holds a drawn id
+DRAWN_SHA = re.compile(rb'("(?:instructions_sha8|instr_sha8)" ?: ?")[0-9a-f]{8}(?=")')
+WARNS = re.compile(rb"(?:Use of uninitialized value|Argument \"|Deep recursion on |Odd number of |Wide character in )"
+                   rb".* at [^\n]*/helper/[^\n]* line [0-9]+(?:, <[^>\n]*> (?:line|chunk) [0-9]+)?\.\n")
+
+
+class Names:
+    """One side's drawn ids: each gets a name by the order it came in; one the state or the call
+    already held keeps its value."""
+
+    def __init__(self, known):
+        self.known, self.map, self.inodes, self.shift = known, {}, set(), {}
+
+    def offsets(self, raw):
+        """The line ends of a log as written, to those of its masked text: a state file counts bytes of
+        rows whose pids are 4 or 5 digits long."""
+        a = b = 0
+        for line in raw.splitlines(True):
+            a, b = a + len(line), b + len(self.put(line, False))
+            if a != b and a > 99:
+                self.shift[a] = b
+
+    def learn(self, data):
+        found = sorted((m.start(1), m.group(1)) for r in DRAWN + (DERIVED if self.map else []) for m in r.finditer(data))
+        for _, tok in found:
+            if tok not in self.known and tok not in self.map:
+                self.map[tok] = b"<drawn%d>" % (len(self.map) + 1)
+
+    def put(self, data, state=False, rows=False):
+        for r, to in MASKS:
+            data = r.sub(to, data)
+        data = STEPS_MS.sub(lambda m: re.sub(rb"[0-9]+", b"0", m.group(0)), data)
+        data = WATCH_MB.sub(rb"\1", data)
+        data = LONG.sub(lambda m: b"0" if int(m.group(0)) in self.inodes else m.group(0), data)
+        if self.map:
+            data = DRAWN_SHA.sub(rb"\1N", data)
+        for tok, name in self.map.items():
+            data = re.sub(rb"(?<![0-9A-Za-z])" + tok + rb"(?![0-9A-Za-z])", name, data)
+        if state and data.count(b"<drawn") > 1:
+            data = by_name(data)
+        if rows and data.count(b"<drawn") > 1:
+            data = rows_by_name(data)
+        if state and self.shift:
+            data = NUMBER.sub(lambda m: b"%d" % self.shift.get(int(m.group(0)), int(m.group(0))), data)
+        return data
+
+
+def rows_by_name(data):
+    """The watch cache's rows: those read from dispatch/<nonce>.json files that stand together come in the
+    order of the nonces; here in the order of their names."""
+    out, run = [], []
+    for line in data.splitlines(True):
+        m = re.search(rb'"f" ?: ?"(<drawn[0-9]+>)\.json"', line)
+        if m:
+            run.append((m.group(1), line))
+            continue
+        out += [x for _, x in sorted(run)] + [line]
+        run = []
+    return b"".join(out + [x for _, x in sorted(run)])
+
+
+def by_name(data):
+    """A state file's JSON with the keys and lists that hold drawn ids in the order of their names: Perl
+    sorts them by the ids."""
+    def drawn(x):
+        return isinstance(x, str) and "<drawn" in x
+
+    def pairs(l):
+        return dict(sorted(l) if sum(drawn(k) for k, _ in l) > 1 else l)
+
+    def lists(v):
+        if isinstance(v, dict):
+            return {k: lists(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return sorted(v) if len(v) > 1 and all(isinstance(x, str) for x in v) and any(map(drawn, v)) else [lists(x) for x in v]
+        return v
+    try:
+        return json.dumps(lists(json.loads(data, object_pairs_hook=pairs)), ensure_ascii=False).encode("utf-8", "surrogateescape") + b"\n"
+    except (ValueError, TypeError):
+        return data
+
+
+# ---------------------------------------------------------------- trees
+
+def rmtree(p):
+    def again(fn, q, _):
+        try:
+            os.chmod(os.path.dirname(q), 0o700)
+            if os.path.isdir(q) and not os.path.islink(q):
+                os.chmod(q, 0o700)
+                shutil.rmtree(q, ignore_errors=True)
+            else:
+                os.unlink(q)
+        except OSError:
+            pass
+    if os.path.lexists(p):
+        shutil.rmtree(p, onerror=again)
+
+
+def walk(top, inodes=None):
+    """{relative path: (kind, mode, size, mtime_ns)} below top, links not followed; their inode numbers
+    go into inodes."""
+    out = {}
+
+    def one(d, rel):
+        with os.scandir(d) as it:
+            for e in it:
+                r = rel + e.name
+                st = e.stat(follow_symlinks=False)
+                if inodes is not None:
+                    inodes.add(st.st_ino)
+                k = "dir" if stat.S_ISDIR(st.st_mode) else "link" if stat.S_ISLNK(st.st_mode) else \
+                    "file" if stat.S_ISREG(st.st_mode) else "other"
+                out[r] = (k, stat.S_IMODE(st.st_mode), 0 if k == "dir" else st.st_size, 0 if k == "dir" else st.st_mtime_ns)
+                if k == "dir" and st.st_mode & 0o500 == 0o500:
+                    one(e.path, r + "/")
+    one(top, "")
+    return out
+
+
+def body(top, rel, meta):
+    p = os.path.join(top, rel)
+    if meta[0] == "link":
+        return os.fsencode(os.readlink(p))
+    if meta[0] != "file":
+        return b""
+    try:
+        with open(p, "rb") as f:
+            return f.read()
+    except OSError:
+        return b"<unreadable>"
+
+
+def left_out(rel):
+    # git keeps each file's inode and change time in its index: no two runs agree
+    return rel.endswith("/.git/index")
+
+
+# ---------------------------------------------------------------- pointers without content
+
+class Safe:
+    """Text for the report: words of the plugin's own source stay, all else is `<name>`."""
+
+    def __init__(self, plugin):
+        words = set()
+        for d, _, names in os.walk(os.path.join(plugin, "helper")):
+            for n in names:
+                with open(os.path.join(d, n), "rb") as f:
+                    words.update(re.findall(r"[A-Za-z_][A-Za-z0-9_-]*", f.read().decode("utf-8", "replace")))
+        self.words = {w for w in words if len(w) <= 40}
+        self.words |= {"home", "work", "claude", "projects", "local", "state", "handoffs", "general", "git"}
+
+    def word(self, w):
+        if SID_RE.fullmatch(w):
+            return "<sid>"
+        if w in self.words or re.fullmatch(r"<?drawn[0-9]*>?|N", w):
+            return w
+        if re.fullmatch(r"[0-9a-f]{6,64}", w):
+            return "<hex>"
+        return "<n>" if re.fullmatch(r"[0-9]+", w) else "<name>"
+
+    def path(self, rel):
+        out = []
+        for part in rel.split("/"):
+            part = SID_RE.sub("\0", part)
+            if re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}_", part):
+                out.append("<handoff>" + self.ext(part))
+                continue
+            bits = [b for b in re.split(r"(\.)", part) if b]
+            out.append("".join("." if b == "." else "<sid>" if b == "\0" else self.word(b.replace("\0", "x")) for b in bits))
+        return "/".join(out)
+
+    def ext(self, name):
+        e = name.rsplit(".", 1)[-1] if "." in name else ""
+        return "." + e if e in ("md", "json", "jsonl", "txt", "tsv", "lock", "zip") else ""
+
+    def key(self, k):
+        return k if isinstance(k, str) and k in self.words else "<key>"
+
+
+def json_at(a, b, safe, at=""):
+    """The key path of the first difference of two JSON values, content-free."""
+    if type(a) is not type(b):
+        return "{} ({} / {})".format(at or ".", type(a).__name__, type(b).__name__)
+    if isinstance(a, dict):
+        for k in a:
+            if k not in b:
+                return "{}.{} (Perl alone)".format(at, safe.key(k))
+            if a[k] != b[k]:
+                return json_at(a[k], b[k], safe, "{}.{}".format(at, safe.key(k)))
+        for k in b:
+            if k not in a:
+                return "{}.{} (native alone)".format(at, safe.key(k))
+        return "{} (key order)".format(at or ".")
+    if isinstance(a, list):
+        if len(a) != len(b):
+            return "{}[] ({} / {} items)".format(at, len(a), len(b))
+        for i, (x, y) in enumerate(zip(a, b)):
+            if x != y:
+                return json_at(x, y, safe, "{}[{}]".format(at, i))
+    if isinstance(a, str):
+        n = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        return "{} (text, char {} of {} / {})".format(at or ".", n, len(a), len(b))
+    return "{} (number)".format(at or ".")
+
+
+def where(p, n, safe):
+    """Where two texts first differ, content-free (p: Perl's, n: native's)."""
+    a, b = p.split(b"\n"), n.split(b"\n")
+    i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    note = "line {} of {} / {}".format(i + 1, len(a), len(b))
+    x, y = a[i] if i < len(a) else None, b[i] if i < len(b) else None
+    if x is None or y is None:
+        return note + (" (native alone)" if x is None else " (Perl alone)")
+    try:
+        x, y = json.loads(x), json.loads(y)
+    except ValueError:
+        try:
+            return "json " + json_at(json.loads(p), json.loads(n), safe)
+        except ValueError:
+            pass
+        col = next((j for j, (u, v) in enumerate(zip(a[i], b[i])) if u != v), min(len(a[i]), len(b[i])))
+        return note + ", byte {} of {} / {}".format(col, len(a[i]), len(b[i]))
+    ev = [safe.key(o.get("ev")) if isinstance(o, dict) and "ev" in o else "-" for o in (x, y)]
+    if ev[0] != ev[1]:
+        return note + ", rows {} / {}".format(*ev)
+    return note + (", row " + ev[0] if ev[0] != "-" else "") + ", " + json_at(x, y, safe)
+
+
+# ---------------------------------------------------------------- one side of a chain
+
+class Result:
+    __slots__ = ("exit", "out", "err", "files", "who", "why", "late", "warned", "ms")
+
+
+class Diff(collections.namedtuple("Diff", "step kind at note")):
+    @property
+    def sig(self):
+        """What makes two findings the same one: all but the numbers in its texts."""
+        return (self.step, self.kind, re.sub(r"[0-9]+", "#", self.at + "\t" + self.note))
+
+
+class Place:
+    """A worker's folder: `plugin` (the staged copy), `run/s` (the scene as the calls see it), `run/out`
+    (what the native helper says of itself), `base` (the scene as it was made)."""
+
+    def __init__(self, work, k, trial):
+        self.t = trial
+        self.top = os.path.join(work, "w%d" % k)
+        self.plugin = os.path.join(self.top, "plugin")
+        self.run = os.path.join(self.top, "run")
+        self.s = os.path.join(self.run, "s")
+        self.base = os.path.join(self.top, "base")
+        os.makedirs(self.run, 0o700)
+        shutil.copytree(os.path.join(REPO, "plugin"), self.plugin, symlinks=True)
+        for mark in (".store-test-stage", ".test-consent-home"):
+            with open(os.path.join(self.plugin, mark), "w"):
+                pass
+        nd = os.path.join(self.plugin, "scripts", "native")
+        os.makedirs(nd, exist_ok=True)
+        shutil.copy2(trial.native_bin, os.path.join(nd, "store-trial"))
+        os.chmod(os.path.join(nd, "store-trial"), 0o755)
+        with open(os.path.join(nd, "MANIFEST"), "w") as f:
+            f.write("* exe store-trial\n")
+        self.launcher = os.path.join(self.plugin, "scripts", trial.brand + "-store")
+        isolate.pin_root(self.run)
+
+    def reset(self):
+        rmtree(self.s)
+        r = subprocess.run(["/bin/cp", "-c", "-p", "-R", self.base, self.s], capture_output=True)
+        if r.returncode:
+            raise Refused("cp of a scene failed")
+
+    def env(self, scene, step, native, answer):
+        e = {"PATH": PATH, "HOME": scene.home, "TMPDIR": os.path.join(self.s, "tmp"), "LANG": "en_US.UTF-8",
+             "TZ": scene.tz, "STORE_TEST_MODE": "1", "STORE_TEST_NOW": step.get("now") or scene.now,
+             "STORE_TEST_CLAUDE_PID": "{}:{}".format(CLAUDE_PID, CLAUDE_START), "STORE_TEST_MACHINE_ID": MACHINE,
+             "STORE_TEST_SWEEP_BUDGET_MS": "60000", "STORE_TEST_STOP_BUDGET_MS": "60000",
+             "STORE_TEST_EPHEMERAL_EXEMPT": self.s,
+             # the native report's zip is stored, never deflated: Perl writes the same form with this
+             "STORE_TEST_ZIP_STORE": "1"}
+        e.update(scene.env)
+        e.update(step.get("env") or {})
+        e["STORE_HELPER"] = "native" if native else "perl"
+        if native:
+            e["STORE_TEST_ANSWER_OUT"] = answer
+        return e
+
+    def call(self, scene, step, argv, stdin, native, cwd):
+        """Runs one call of the launcher in the OS sandbox; a Result without its files."""
+        answer = os.path.join(self.run, "answer")
+        for old in (answer, answer + ".launcher"):
+            if os.path.lexists(old):
+                os.unlink(old)
+        env = self.env(scene, step, native, answer)
+        why = isolate.start_problems(env, argv, [self.run], cwd, readonly=[self.plugin])
+        if why:
+            raise Refused("a call was not started: " + "; ".join(self.t.safe_why(w) for w in why[:2]))
+        cmd = isolate.sandboxed(["/bin/sh", self.launcher] + argv, [self.run], helper=True)
+        r = Result()
+        t0 = time.monotonic()
+        p = subprocess.Popen(cmd, env=env, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             start_new_session=True)
+        self.t.running.add(p)
+        try:
+            r.out, err = p.communicate(stdin, timeout=CALL_CAP_S)
+            r.exit = p.returncode
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            r.out, err = p.communicate()
+            r.exit = "cap"
+        finally:
+            self.t.running.discard(p)
+        r.ms = int((time.monotonic() - t0) * 1000)
+        warned = WARNS.findall(err)
+        r.warned = len(warned) if not native else 0
+        r.err = err if native else WARNS.sub(b"", err)
+        r.late = argv[:1] == ["hook"] and native and r.ms >= self.t.watchdog.get(argv[1] if len(argv) > 1 else "", 1700) - 200
+        r.who, r.why = "perl", ""
+        if native:
+            try:
+                with open(answer, "rb") as f:
+                    said = f.read()
+                m = re.fullmatch(rb"native\n(to perl(?:: ([^\n]*))?\n)?", said)
+                r.who = "none" if not m else "handed" if m.group(1) else "native"
+                r.why = " ".join(self.t.safe.word(w) for w in (m.group(2) or b"").decode("utf-8", "replace").split()) if m else ""
+            except OSError:
+                r.who = "none"
+            if r.who == "none" and pages_off(argv, env):
+                r.who = "launcher"
+        return r
+
+    def side(self, scene, chain, who):
+        """Runs a chain from the scene's state; who(i) says whether call i is native. Results by call."""
+        self.reset()
+        self.wrote, t0 = 0, time.time_ns()
+        names, vars_, out = Names(scene.known), dict(scene.vars), []
+        before = walk(self.s, names.inodes)
+        for i, step in enumerate(chain.steps):
+            for act in step.get("setup") or ():
+                act(self, vars_)
+            if step.get("setup"):
+                now = walk(self.s, names.inodes)
+                before = before if out else now
+            fill = lambda t: scene.fill(t, vars_)  # noqa: E731
+            argv = [fill(a) for a in step["argv"]]
+            data = step.get("stdin")
+            data = json.dumps(scene.fill_all(data, vars_), ensure_ascii=False) if isinstance(data, (dict, list)) else fill(data or "")
+            stdin = data.encode("utf-8", "surrogateescape")
+            cwd = fill(step.get("cwd") or scene.cwd)
+            if not os.path.isdir(cwd):
+                cwd = self.s
+            native = who(i)
+            r = self.call(scene, step, argv, stdin, native, cwd)
+            self.t.count(step, r, native)
+            now = walk(self.s, names.inodes)
+            changed = {k: v for k, v in now.items() if before.get(k) != v and not left_out(k)}
+            gone = [k for k in before if k not in now and not left_out(k)]
+            raw = {k: body(self.s, k, v) for k, v in changed.items()}
+            names.learn(r.out)
+            for k in sorted(raw):
+                names.learn(k.encode("utf-8", "surrogateescape"))
+                names.learn(raw[k])
+            for var, rx in (step.get("capture") or {}).items():
+                m = re.search(rx, r.out.decode("utf-8", "replace"), re.M) if isinstance(rx, str) else None
+                v = m.group(1) if m else rx(r.out) if callable(rx) else None
+                vars_[var] = v if v is not None else "none"
+            for k in raw:
+                if k.endswith(".jsonl") and "/.watch/" in k:
+                    names.offsets(raw[k])
+            r.out, r.err = names.put(r.out), names.put(r.err)
+            r.files = {}
+            for k, (kind, mode, _, mt) in changed.items():
+                key = names.put(k.encode("utf-8", "surrogateescape")).decode("utf-8", "replace")
+                r.files[key] = (kind, mode, names.put(raw[k], bool(STATE_FILES.search(k)), k.endswith("/watch-cache/rows.jsonl")), mt if 0 < mt < t0 - 60 * 10**9 and kind == "file" else 0)
+            for k in gone:
+                r.files[names.put(k.encode("utf-8", "surrogateescape")).decode("utf-8", "replace")] = ("gone", 0, b"", 0)
+            out.append(r)
+        return out
+
+
+def pages_off(argv, env):
+    """The launcher itself ends the rulings' hooks when their setting is off: no helper starts."""
+    off = env.get("CLAUDE_PLUGIN_OPTION_RULINGS_PAGES", "").lower() in ("0", "false", "no", "off")
+    return off and (argv[:2] == ["hook", "UserPromptSubmit"] or argv[:3] == ["hook", "SessionStart", "--page"])
+
+
+def compare(i, p, n, safe):
+    """What differs between two results of call i."""
+    out = []
+    if n.who == "none":
+        out.append(Diff(i, "no-answer", "native did not start", ""))
+    if p.exit != n.exit:
+        out.append(Diff(i, "crash" if n.exit == 70 else "exit", "exit {} / {}".format(p.exit, n.exit), ""))
+    if p.out != n.out:
+        out.append(Diff(i, "stdout", where(p.out, n.out, safe), ""))
+    if p.err != n.err:
+        out.append(Diff(i, "stderr", where(p.err, n.err, safe), ""))
+    for k in sorted(set(p.files) | set(n.files)):
+        a, b = p.files.get(k), n.files.get(k)
+        if a == b:
+            continue
+        at = safe.path(k)
+        if a is None or b is None:
+            out.append(Diff(i, "file", at, "changed by {} alone".format("native" if a is None else "Perl")))
+        elif a[0] != b[0]:
+            out.append(Diff(i, "file", at, "{} / {}".format(a[0], b[0])))
+        elif a[1] != b[1]:
+            out.append(Diff(i, "mode", at, "{:o} / {:o}".format(a[1], b[1])))
+        elif a[2] != b[2]:
+            out.append(Diff(i, "content", at, where(a[2], b[2], safe)))
+        else:
+            out.append(Diff(i, "time", at, ""))
+    return out
+
+
+def show(p, n):
+    """[(what, Perl's text, native's)] around the first difference of each part (--show)."""
+    parts = [("exit", str(p.exit).encode(), str(n.exit).encode()), ("stdout", p.out, n.out), ("stderr", p.err, n.err)]
+    none = ("none", 0, b"", 0)
+    parts += [(k, b"%s %o " % (a[0].encode(), a[1]) + a[2], b"%s %o " % (b[0].encode(), b[1]) + b[2])
+              for k in sorted(set(p.files) | set(n.files)) for a, b in [(p.files.get(k, none), n.files.get(k, none))]]
+    for what, a, b in parts:
+        if a != b:
+            i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+            yield what, a[max(0, i - 120):i + 160], b[max(0, i - 120):i + 160]
+
+
+# ---------------------------------------------------------------- scenes
+
+class Chain:
+    def __init__(self, name, steps):
+        self.name, self.steps = name, steps
+
+
+class Scene:
+    """A state in <place>/base, made as if it stood at <place>/run/s."""
+
+    def __init__(self, place, name):
+        self.p, self.name = place, name
+        self.home = os.path.join(place.s, "home")
+        self.cwd, self.now, self.tz = place.s, None, "UTC0"
+        self.env, self.vars, self.known, self.chains = {}, {}, set(), []
+        self.bytes = self.files = 0
+        rmtree(place.base)
+        for d in ("", "home", "home/.claude", "tmp"):
+            os.mkdir(os.path.join(place.base, d), 0o700)
+
+    def at(self, path):
+        """The place in base of a path below run/s."""
+        q = os.path.normpath(path)
+        if q != self.p.s and not q.startswith(self.p.s + "/"):
+            raise Refused("a scene's file outside it")
+        return self.p.base + q[len(self.p.s):]
+
+    def put(self, path, data, mode=0o600, mtime=None):
+        if self.files >= MAX_FILES or self.bytes + len(data) > MAX_SCENE:
+            return False
+        q = self.at(path)
+        os.makedirs(os.path.dirname(q), 0o700, exist_ok=True)
+        with open(q, "wb") as f:
+            f.write(data)
+        os.chmod(q, mode)
+        if mtime is not None:
+            os.utime(q, ns=(mtime, mtime))
+        self.files += 1
+        self.bytes += len(data)
+        self.known.update(HEX.findall(data))
+        self.known.update(HEX.findall(os.fsencode(q)))
+        return True
+
+    def fill(self, text, vars_):
+        return re.sub(r"\$\{([A-Z][A-Z0-9_]*)\}|\$([A-Z][A-Z0-9_]*)", lambda m: vars_.get(m.group(1) or m.group(2), m.group(0)), text)
+
+    def fill_all(self, v, vars_):
+        if isinstance(v, str):
+            return self.fill(v, vars_)
+        if isinstance(v, list):
+            return [self.fill_all(x, vars_) for x in v]
+        if isinstance(v, dict):
+            return {self.fill(k, vars_): self.fill_all(x, vars_) for k, x in v.items()}
+        return v
+
+
+def git(at, env_home, *words):
+    env = {"PATH": PATH, "HOME": env_home, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_DATE": "2026-10-01T10:00:00Z",
+           "GIT_COMMITTER_DATE": "2026-10-01T10:00:00Z", "GIT_CEILING_DIRECTORIES": os.path.dirname(at)}
+    r = subprocess.run(["/usr/bin/git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false",
+                        "-c", "core.hooksPath=/dev/null", "-C", at] + list(words), env=env, stdin=subprocess.DEVNULL, capture_output=True)
+    return r.returncode == 0, r.stdout
+
+
+def small_repo(at, home):
+    os.makedirs(at, 0o700, exist_ok=True)
+    with open(os.path.join(at, "README.md"), "w") as f:
+        f.write("readme\n")
+    ok = git(at, home, "init", "-q", "-b", "main")[0] and git(at, home, "add", "-A")[0] and git(at, home, "commit", "-q", "-m", "seed")[0]
+    if not ok:
+        raise Refused("git could not make a scene's repository")
+    with open(os.path.join(at, "README.md"), "a") as f:
+        f.write("changed\n")
+
+
+def rows_of(data, tail=4 * MB):
+    for line in data[-tail:].split(b"\n"):
+        try:
+            v = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(v, dict):
+            yield v
+
+
+def text_of(row):
+    c = (row.get("message") or {}).get("content") if isinstance(row.get("message"), dict) else None
+    if isinstance(c, str):
+        return c
+    if isinstance(c, list):
+        return "\n".join(x["text"] for x in c if isinstance(x, dict) and isinstance(x.get("text"), str))
+    return ""
+
+
+def iso(t):
+    d = datetime.datetime.fromtimestamp(t).astimezone()
+    s = d.strftime("%Y-%m-%dT%H:%M:%S") + ".000" + d.strftime("%z")
+    return s[:-2] + ":" + s[-2:]
+
+
+def epoch(t):
+    return datetime.datetime.fromisoformat(re.sub(r"\.[0-9]+", "", t.replace("Z", "+00:00"))).timestamp()
+
+
+def local_zone():
+    try:
+        z = os.readlink("/etc/localtime").split("/zoneinfo/", 1)[1]
+        return z if re.fullmatch(r"[A-Za-z0-9_+/-]+", z) else "UTC0"
+    except (OSError, IndexError):
+        return "UTC0"
+
+
+class Sessions:
+    """Scenes from the store's sessions."""
+
+    def __init__(self, trial, n, seed):
+        self.t, self.store = trial, trial.store
+        self.watch = os.path.join(self.store, ".watch")
+        self.home = os.path.realpath(os.path.expanduser("~"))
+        self.projects = os.path.join(trial.claude_dir, "projects")
+        try:
+            names = os.listdir(self.watch)
+        except OSError:
+            die("no log folder in the store")
+        sids = sorted({x[:36] for x in names if SID_RE.fullmatch(x[:36])})
+        self.transcripts = {}
+        for d in os.scandir(self.projects) if os.path.isdir(self.projects) else ():
+            if d.is_dir(follow_symlinks=False):
+                for f in os.scandir(d.path):
+                    if f.name.endswith(".jsonl") and SID_RE.fullmatch(f.name[:-6]):
+                        self.transcripts[f.name[:-6]] = f.path
+
+        def age(s):
+            try:
+                return os.stat(os.path.join(self.watch, s + ".classic.jsonl")).st_mtime
+            except OSError:
+                return 0
+        self.all = sorted(sids, key=age)
+        rnd = random.Random(seed)
+        have = [s for s in self.all if s in self.transcripts and os.stat(self.transcripts[s]).st_size <= MAX_FILE]
+        lack = [s for s in self.all if s not in self.transcripts]
+        k = min(len(have), max(n - n // 4, n - len(lack)))
+        # half or more with a handoff there: without one the commands that read it only refuse
+        full = self.spread([s for s in have if self.handoff(s)], (n + 1) // 2, rnd)
+        rest = [s for s in have if s not in full]
+        self.pick = full + self.spread(rest, max(0, k - len(full)), rnd)
+        self.pick += self.spread(lack, n - len(self.pick), rnd)
+
+    def handoff(self, sid):
+        """The session's last handoff is still in the store."""
+        try:
+            with open(os.path.join(self.store, ".sessions", sid + ".json"), "rb") as f:
+                rec = json.load(f)
+            p = rec["last_handoff"]["path"]
+            return p.startswith(rec["bucket_path"] + "/") and os.path.isfile(p)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return False
+
+    @staticmethod
+    def spread(l, n, rnd):
+        """n of l, one from each of n equal parts."""
+        n = min(n, len(l))
+        return [l[rnd.randrange(i * len(l) // n, max(i * len(l) // n + 1, (i + 1) * len(l) // n))] for i in range(n)]
+
+    def options(self):
+        try:
+            with open(os.path.join(self.t.claude_dir, "settings.json"), encoding="utf-8") as f:
+                conf = json.load(f).get("pluginConfigs") or {}
+        except (OSError, ValueError, AttributeError):
+            return {}
+        for k, v in conf.items():
+            if k.split("@")[0] == self.t.brand and isinstance(v, dict) and isinstance(v.get("options"), dict):
+                return {a: b for a, b in v["options"].items() if a not in OPTIONS_OUT}
+        return {}
+
+    def copy(self, sc, src, dst, cap=MAX_FILE):
+        try:
+            st = os.lstat(src)
+            if not stat.S_ISREG(st.st_mode) or st.st_size > cap:
+                return False
+            with open(src, "rb") as f:
+                data = f.read(cap + 1)
+        except OSError:
+            return False
+        return sc.put(dst, self.rewrite(data), stat.S_IMODE(st.st_mode) | 0o400, st.st_mtime_ns)
+
+    def tree(self, sc, src, dst, files=200, cap=2 * MB):
+        n = 0
+        for d, dirs, names in os.walk(src):
+            dirs.sort(reverse=True)
+            for x in sorted(names, reverse=True):
+                if n >= files:
+                    return
+                p = os.path.join(d, x)
+                n += self.copy(sc, p, dst + self.rewrite(os.fsencode(p[len(src):])).decode("utf-8", "surrogateescape"), cap)
+
+    def make(self, place, sid):
+        sc = Scene(place, "session")
+        root = os.path.join(sc.home, ".local", "state", self.t.brand, "handoffs")
+        uid = os.getuid()
+        pairs = [("/private/tmp/claude-%d" % uid, place.s + "/tmp/cc"), ("/tmp/claude-%d" % uid, place.s + "/tmp/cc"),
+                 (os.path.realpath(tempfile.gettempdir()), place.s + "/tmp"), (tempfile.gettempdir().rstrip("/"), place.s + "/tmp"),
+                 (self.store, root), (self.home, sc.home), (re.sub(r"[^A-Za-z0-9]", "-", self.home), re.sub(r"[^A-Za-z0-9]", "-", sc.home))]
+        rx = re.compile(b"|".join(re.escape(os.fsencode(a)) for a, _ in sorted(set(pairs), key=lambda x: -len(x[0]))))
+        to = {os.fsencode(a): os.fsencode(b) for a, b in reversed(pairs)}
+        self.rewrite = lambda data: rx.sub(lambda m: to[m.group(0)], data)
+        opts = self.options()
+        sc.put(sc.home + "/.claude/settings.json",
+               json.dumps({"pluginConfigs": {self.t.brand + "@m": {"options": opts}}}, indent=2).encode())
+        # the session's record, its handoff folder, its log folder
+        rec = {}
+        try:
+            with open(os.path.join(self.store, ".sessions", sid + ".json"), "rb") as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            pass
+        i = self.all.index(sid)
+        group = [sid] + [s for s in self.all[max(0, i - 2):i + 3] if s != sid]
+        for s in group:
+            for x in (".classic.jsonl", ".jsonl", ".alerts.jsonl"):
+                self.copy(sc, os.path.join(self.watch, s + x), root + "/.watch/" + s + x, 4 * MB)
+            self.tree(sc, os.path.join(self.watch, s), root + "/.watch/" + s, 120, MB)
+            for x in (".json", ".lineage.json"):
+                self.copy(sc, os.path.join(self.store, ".sessions", s + x), root + "/.sessions/" + s + x)
+        for x in ("version.json", "queue-caps.json"):
+            self.copy(sc, os.path.join(self.watch, x), root + "/.watch/" + x)
+        for d in ("notice", "fingerprints"):
+            self.tree(sc, os.path.join(self.watch, d), root + "/.watch/" + d, 40, MB)
+        for d in ("by-pid", "successors", "approvals"):
+            src = os.path.join(self.store, ".sessions", d)
+            for x in sorted(os.listdir(src))[-400:] if os.path.isdir(src) else ():
+                if any(s in x or s[:8] in x for s in group):
+                    if os.path.isdir(os.path.join(src, x)):
+                        self.tree(sc, os.path.join(src, x), root + "/.sessions/" + d + "/" + x, 40, MB)
+                    else:
+                        self.copy(sc, os.path.join(src, x), root + "/.sessions/" + d + "/" + x)
+        bucket = rec.get("bucket_path") if isinstance(rec.get("bucket_path"), str) else None
+        last = (rec.get("last_handoff") or {}).get("path") if isinstance(rec.get("last_handoff"), dict) else None
+        if bucket and os.path.realpath(bucket).startswith(os.path.realpath(self.store) + "/"):
+            new = self.rewrite(os.fsencode(bucket)).decode("utf-8", "surrogateescape")
+            if isinstance(last, str) and last.startswith(bucket + "/"):
+                self.copy(sc, last, new + last[len(bucket):], 2 * MB)
+            self.tree(sc, bucket, new, 250, 2 * MB)
+            sc.vars["BUCKET"] = new
+        # the transcript
+        t = self.transcripts.get(sid)
+        rows, cwd = [], rec.get("worktree") if isinstance(rec.get("worktree"), str) else None
+        if t:
+            tp = self.rewrite(os.fsencode(t)).decode("utf-8", "surrogateescape")
+            self.copy(sc, t, tp)
+            self.tree(sc, t[:-6] + "/subagents", tp[:-6] + "/subagents", 6, 2 * MB)
+            try:
+                with open(sc.at(tp), "rb") as f:
+                    rows = list(rows_of(f.read()))
+            except OSError:
+                pass
+            cwd = next((r["cwd"] for r in reversed(rows) if isinstance(r.get("cwd"), str)), None) or \
+                (self.rewrite(os.fsencode(cwd)).decode("utf-8", "surrogateescape") if cwd else None)
+        else:
+            tp = sc.home + "/.claude/projects/-x/" + sid + ".jsonl"
+            cwd = self.rewrite(os.fsencode(cwd)).decode("utf-8", "surrogateescape") if cwd else None
+        if not cwd or not os.path.normpath(cwd).startswith(sc.home + "/") or os.path.normpath(cwd).startswith((root, sc.home + "/.claude")):
+            cwd = sc.home + "/work"
+        small_repo(sc.at(cwd), sc.at(sc.home))
+        sc.cwd = os.path.normpath(cwd)
+        # the clock: just after the last thing the session wrote
+        last_t = 0
+        for r in rows[-50:]:
+            try:
+                last_t = max(last_t, epoch(str(r.get("timestamp"))))
+            except ValueError:
+                pass
+        try:
+            last_t = max(last_t, os.stat(os.path.join(self.watch, sid + ".classic.jsonl")).st_mtime)
+        except OSError:
+            pass
+        sc.t0 = last_t + 90 if last_t else 1_792_580_712
+        sc.now, sc.tz = iso(sc.t0), local_zone()
+        said = [text_of(r) for r in rows if r.get("type") == "assistant" and not r.get("isSidechain")]
+        asked = [text_of(r) for r in rows if r.get("type") == "user" and not r.get("isSidechain")]
+        docs, copies = self.docs(sc, root)
+        sc.vars.update(SID=sid, T=tp, CWD=sc.cwd, ROOT=root, WATCH=root + "/.watch", TMP=place.s + "/tmp", HOME=sc.home,
+                       PUB=docs[0] if docs else root + "/none.md", COPY=copies[0] if copies else root + "/none.md",
+                       SAID=next((x for x in reversed(said) if x.strip()), "Done.")[:20000],
+                       ASKED=next((x for x in reversed(asked) if x.strip()), "go on")[:20000], PLUGIN=place.plugin, SID8=sid[:8])
+        sc.vars["SUMMARY"] = self.body_of(sc, copies)
+        sc.vars["BODY"] = self.body_of(sc, docs)
+        sc.known.add(sid[:8].encode())
+        sc.chains = session_chains(sc)
+        return sc
+
+    @staticmethod
+    def docs(sc, root):
+        """The scene's handoffs and saved summaries, newest first."""
+        docs, copies = [], []
+        base = sc.vars.get("BUCKET") or root
+        top = sc.at(base)
+        for d, dirs, names in os.walk(top):
+            dirs[:] = [x for x in dirs if not x.startswith(".")]
+            for x in names:
+                if x.endswith(".md") and re.match(r"[0-9]{4}-", x):
+                    (copies if os.path.basename(d) == "compact" else docs).append((x, base + os.path.join(d, x)[len(top):]))
+        return [p for _, p in sorted(docs, reverse=True)], [p for _, p in sorted(copies, reverse=True)]
+
+    @staticmethod
+    def body_of(sc, l):
+        if not l:
+            return "# Notes\n## Resume here\nStep 1: `make test`\n"
+        with open(sc.at(l[0]), "rb") as f:
+            t = f.read(400000).decode("utf-8", "replace")
+        m = re.match(r"---\n.*?\n---\n", t, re.S)
+        # `$` in a real text is no variable of ours
+        return (t[m.end():] if m else t).replace("$", "\uff04")
+
+
+def write_step(path, var):
+    """A setup action: a variable's text written to a file (both filled at run time)."""
+    def act(place, vars_):
+        p = re.sub(r"\$([A-Z][A-Z0-9_]*)", lambda m: vars_.get(m.group(1), ""), path)
+        text = re.sub(r"\$(N1)\b", lambda m: vars_.get("N1", ""), vars_.get(var, ""))
+        guarded(place, p, text.encode("utf-8", "surrogateescape"))
+    return act
+
+
+def guarded(place, p, data, mode=0o600, mtime=None):
+    """Writes a file of the running scene, never outside it (a step's setup)."""
+    if not os.path.isabs(p):
+        return
+    fd = isolate.open_guarded(p, [place.run], "a scene's file", mode=mode)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    os.chmod(p, mode)
+    if mtime:
+        # a time of its own for each write: git takes a file of the same size and time for unchanged
+        place.wrote += 1
+        os.utime(p, (mtime - 100000 + place.wrote,) * 2)
+
+
+def json_key(key):
+    def get(out):
+        try:
+            v = json.loads(out)
+            for k in key.split("."):
+                v = v[k]
+            return v if isinstance(v, str) else None
+        except (ValueError, KeyError, TypeError):
+            return None
+    return get
+
+
+def session_chains(sc):
+    """The calls made over a session's scene."""
+    one = lambda name, *argv, **kw: Chain(name, [dict(argv=list(argv), **kw)])  # noqa: E731
+    hook = lambda ev, n=0, **kw: dict(argv=["hook", ev], now=iso(sc.t0 + n), stdin=dict(  # noqa: E731
+        session_id="$SID", transcript_path="$T", cwd="$CWD", hook_event_name=ev, permission_mode="default", **kw))
+    ident, sid, cwd = ["--sid", "$SID"], "$SID", ["--cwd", "$CWD"]
+    mod = ["--actor", "main", "--trigger", "auto", "--channel", "mod-hook", "--resume-pref", "prompt.context", "--tags", "auto",
+           "--midturn", "false", "--instr-sha8", "e3b0c442", "--instr-bytes", "0", "--cc-version", "2.1.357", "--load-id", "l1"]
+    row = {"v": 1, "ts": sc.now, "ev": "nudge", "sid": sid, "actor": "main", "writer": "mod", "pid": 4242, "plugin_version": "0.1.0",
+           "cc_version": "2.1.357", "turn_seq": 3, "tokens": 612345}
+    job = {"load": "l1", "pid": CLAUDE_PID, "start": "", "born": 1, "now": int(sc.t0 * 1000), "max": 6, "rnd": "0a0b0c0d"}
+    bar = {"session_id": sid, "prompt_cache": {"warm": True, "caching_observed": True, "ttl": "1h", "expires_at": int(sc.t0) + 900, "requests": 8}}
+    out = [
+        Chain("life", [
+            hook("SessionStart", 0, source="resume", model="claude-opus-4-5"),
+            hook("UserPromptSubmit", 5, prompt="$ASKED"),
+            hook("Stop", 30, stop_hook_active=False, last_assistant_message="$SAID", background_tasks=[], session_crons=[]),
+            dict(hook("PreCompact", 40, trigger="auto", custom_instructions=None), capture={"N1": r"n=([0-9a-f]{8})"}),
+            hook("SubagentStop", 60, stop_hook_active=False, agent_id="a35780152b5d4568c", agent_type="", last_assistant_message="$SUMMARY",
+                 agent_transcript_path="$TMP/none.jsonl", background_tasks=[]),
+            hook("PostCompact", 70, trigger="auto", compact_summary="$SUMMARY"),
+            hook("SessionStart", 71, source="compact", model="claude-opus-4-5"),
+            dict(argv=["status"] + ident + cwd, now=iso(sc.t0 + 75)),
+            dict(argv=["measure"] + ident + ["--compact", "--transcript", "$T"] + cwd, now=iso(sc.t0 + 80)),
+            hook("PermissionDenied", 90, tool_name="Bash", reason="Permission for this action was denied", tool_input={"command": "ls"}),
+            hook("StopFailure", 95, error="rate_limit"),
+            hook("SessionEnd", 100, reason="other"),
+            dict(argv=["reconcile"] + ident + ["--final"], now=iso(sc.t0 + 120))]),
+        Chain("handoff", [
+            dict(argv=["begin"] + ident + ["--topic", "trial"] + cwd, capture={"STAGE": json_key("stage"), "STEM": json_key("stem")}),
+            dict(argv=["evidence", "--stage", "$STAGE", "--keep", "$PUB", "$COPY"]),
+            dict(argv=["stamp", "--stage", "$STAGE"]),
+            dict(argv=["publish", "--stage", "$STAGE", "--slug", "trial", "--status", "in-progress"], setup=[write_step("$STAGE/body.md", "BODY")]),
+            dict(argv=["locate"] + ident + cwd)]),
+        Chain("mod-compact", [
+            dict(argv=["dispatch"] + ident + ["--nonce", "cd35a001"] + mod),
+            dict(argv=["save-copy"] + ident + ["--nonce", "cd35a001", "--from", "$WATCH/$SID/pending/cd35a001.mod.md", "--writer", "mod",
+                                               "--scope", "main", "--transcript", "$T"] + cwd,
+                 setup=[write_step("$WATCH/$SID/pending/cd35a001.mod.md", "SUMMARY")]),
+            dict(argv=["checkpoint"] + ident + ["--nonce", "cd35a001", "--budget-ms", "10000", "--measured", "--transcript", "$T"] + cwd),
+            dict(argv=["claim"] + ident + ["--nonce", "cd35a001", "--channel", "prompt.context"]),
+            dict(argv=["claim"] + ident + ["--nonce", "cd35a001", "--channel", "none"])]),
+        Chain("handoff-turn", [
+            dict(argv=["handoff-turn", "open"] + ident + ["--ht", "a1b2c3d4", "--reason", "idle", "--max-calls", "34", "--max-tokens", "64000"]),
+            dict(argv=["handoff-state"] + ident + ["--ht", "a1b2c3d4"]),
+            dict(argv=["handoff-turn", "supersede"] + ident + ["--ht", "a1b2c3d4", "--nonce", "cd35a001"]),
+            dict(argv=["handoff-turn", "close"] + ident + ["--ht", "a1b2c3d4", "--why", "ended"])]),
+        Chain("auto", [
+            dict(argv=["auto", "reserve"] + ident + ["--json", json.dumps(dict(job, id="c-0", kind="continue", gen=1))]),
+            dict(argv=["auto", "pend"] + ident + ["--json", json.dumps(dict(job, id="c-5e1f0004", kind="continue", gen=0, due=int(sc.t0 * 1000) + 600000, early=1, after="planned"))]),
+            dict(argv=["auto", "interrupt"] + ident + ["--json", json.dumps(dict(job, how="message", at=int(sc.t0 * 1000)))]),
+            dict(argv=["auto", "lift"] + ident + ["--json", json.dumps(job)])]),
+        Chain("settings", [
+            dict(argv=["settings", "show"]), dict(argv=["settings", "set", "stall_min=90", "--apply"]),
+            dict(argv=["settings", "show", "--json"]), dict(argv=["settings", "reset", "stall_min", "--apply"])]),
+        Chain("prune", [
+            dict(argv=["prune", "--days", "1"], capture={"PLAN": r"--plan ([0-9a-f]+)"}),
+            dict(argv=["prune", "--days", "1", "--apply", "--plan", "$PLAN"]), dict(argv=["prune"])]),
+        Chain("cache", [dict(argv=["cache", "--stdin", "--json"], stdin=bar), dict(argv=["cache", "--stdin", "--bar", "--color", "never"], stdin=bar),
+                        dict(argv=["cache"] + ident)]),
+        Chain("log", [dict(argv=["log"] + ident + ["--stdin"], stdin=json.dumps(row) + "\n"),
+                      dict(argv=["log"] + ident + ["--stream", "paths", "--stdin"], stdin='{"v":1,"path":"$PUB"}\n'),
+                      dict(argv=["sweep"] + ident + ["--nonce", "cd35a001", "--transcript", "$T"] + cwd)]),
+        Chain("notice", [dict(argv=["notice", "claim", "--id", "watcher-1"] + ident), dict(argv=["notice", "claim", "--id", "watcher-1"] + ident)]),
+        Chain("migrate", [dict(argv=["migrate"]), dict(argv=["migrate", "--apply"])]),
+        Chain("reconcile", [dict(argv=["reconcile"] + ident + ["--transcript", "$T"] + cwd), dict(argv=["reconcile"] + ident + ["--orphans", "--full"])]),
+        Chain("heal-check", [dict(argv=["heal-check", "--origin", sid, "--item", "b5", "--bump"]), dict(argv=["heal-check", "--origin", sid, "--item", "b5"])]),
+        Chain("pin", [dict(argv=["pin"] + ident + ["--resumed-from", "$PUB"]), dict(argv=["locate"] + ident + cwd)]),
+        Chain("trial", [dict(argv=["trial-measure"] + ident + cwd + ["--cc-version", "2.1.357"]),
+                        dict(argv=["trial-save"] + ident, stdin={"kind": "skip", "moment_id": "$SID8-0000aaaa", "moment": {"kind": "m3-idle", "status": "skipped:cold"}})]),
+        Chain("watch-prune", [dict(argv=["watch", "prune", "--days", "1"]), dict(argv=["watch", "report"])]),
+        Chain("report", [dict(argv=["report", "--dry-run"]), dict(argv=["report", "--out", "$TMP/out"])]),
+        one("ident", "ident", *ident), one("prev-copy", "prev-copy", *ident + cwd), one("prev-copy-text", "prev-copy", *ident + ["--text"] + cwd),
+        one("status", "status", *ident + cwd), one("status-no-id", "status", *cwd), one("status-fresh", "status", "--sid", "0f0f0f0f-1111-4222-8333-444455556666"),
+        one("locate-other", "locate", "--sid", "0f0f0f0f-1111-4222-8333-444455556666", *cwd),
+        one("measure-handoff", "measure", "$PUB"), one("measure-copy", "measure", *ident + ["--compact", "--copy", "$COPY", "--transcript", "$T"] + cwd),
+        one("measure-facts", "measure", *ident + ["--compact", "--facts", "--transcript", "$T"] + cwd),
+        one("inventory", "inventory", "$PUB"), one("verify", "verify", "$PUB"), one("restore-evidence", "restore-evidence", "$PUB", "--to", "$TMP/back"),
+        one("handoff-read", "handoff", "read", "$PUB"), one("handoff-read-2", "handoff", "read", "$PUB", "--part", "2"), one("handoff-read-copy", "handoff", "read", "$COPY"),
+        one("handoff-state", "handoff-state", *ident), one("usage", "usage", *ident), one("usage-stdin", "usage", *ident + ["--stdin"], stdin=bar),
+        one("queue-add", "queue-add", *ident + ["--nonce", "1a2b3c4d"], stdin='[{"title":"check the trial"}]'), one("lane", "lane", "--lane", "lane:repo/x"),
+        one("receipt", "receipt", "--handoff", "$PUB", "--relation", "same-session", "--tier", "T1", "--calls", "3", "--questions", "0"),
+        one("wait", "wait", "--for", "file:$PUB", "--max", "0"), one("wait-none", "wait", "--for", "file:$TMP/none", "--max", "0"),
+        one("project", "project", "status", *cwd), one("project-copy", "project", "copy", "--from", "private", "--all"),
+        one("watch-report", "watch", "report", *ident), one("watch-audit", "watch", "audit"),
+        one("restart", "restart", "gate", *ident + ["--route", "fg", "--launch", "$TMP/L-0123456789abcdef", "--from", "2.1.356", "--to", "2.1.357"]),
+        one("queue", "queue", "check", "$PLUGIN/assets/examples/queue-folder.sh"), one("smoke", "smoke", *ident + ["--skip-cli"]),
+        one("stash", "stash", "$CWD/README.md"),
+        Chain("risk", [dict(argv=["risk", "--cmd-file", "$TMP/cmd.txt"] + cwd, setup=[write_step("$TMP/cmd.txt", "CMD")])]),
+        Chain("page", [dict(hook("SessionStart", 0, source="resume"), argv=["hook", "SessionStart", "--page", "1"])]),
+    ]
+    sc.vars["CMD"] = "make test && git push origin main\n"
+    return out
+
+
+# ---------------------------------------------------------------- the test cases' states
+
+class Unsupported(Exception):
+    pass
+
+
+CASE_NEEDS = {"nonroot", "exact-modes", "ps-lstart", "spec", "baseline", "symlinks", "posix-paths"}
+CASE_KEYS = {"id", "note", "steps", "tz", "now", "env", "sid", "owner", "layer", "options", "needs", "vars", "tmp_base"}
+STEP_KEYS = {"name", "expect", "argv", "stdin_json", "stdin_text", "now", "cwd", "env", "capture", "setup", "options", "write", "content", "mkdir", "mode"}
+
+
+class Cases:
+    """Scenes from tests/helper/cases: a case's setup actions and calls, for the cases that use only what
+    is understood here (its expectations are the suite's matter, not looked at)."""
+
+    def __init__(self, trial, n, seed):
+        self.t = trial
+        only = re.compile(trial.a.case or "")
+        root = os.path.join(REPO, "tests", "helper", "cases")
+        by = collections.defaultdict(list)
+        self.skipped = 0
+        self.docs = {}
+        for f in sorted(os.path.join(d, x) for d, _, names in os.walk(root) for x in names if x == "case.json"):
+            with open(f, encoding="utf-8") as fh:
+                c = json.load(fh)
+            try:
+                keys = self.check(c)
+            except Unsupported:
+                self.skipped += 1
+                continue
+            if not only.search(os.path.basename(os.path.dirname(f))):
+                continue
+            self.docs[f] = c
+            for k in keys:
+                by[k].append(f)
+        rnd = random.Random(seed)
+        for l in by.values():
+            rnd.shuffle(l)
+        self.pick, seen = [], set()
+        while len(self.pick) < n and any(by.values()):
+            for k in sorted(by):
+                while by[k]:
+                    f = by[k].pop()
+                    if f not in seen:
+                        seen.add(f)
+                        self.pick.append(f)
+                        break
+                if len(self.pick) >= n:
+                    break
+
+    def check(self, c):
+        """The commands (a hook with its event) a case calls; Unsupported when it needs more than this tool has."""
+        if set(c) - CASE_KEYS or set(c.get("needs") or ()) - CASE_NEEDS or not c.get("steps"):
+            raise Unsupported
+        text = json.dumps(c)
+        # with the rulings pages on, every hook is Perl's: the two sides would be the same helper
+        if re.search(r'RULINGS_PAGES": "(?:true|1|yes|on)"|rulings_pages": (?:"true"|true)', text):
+            raise Unsupported
+        if re.search(r"\$(?:LSTART1|RUNNER|FOREIGN_PID|DEAD_PID|CASE|SECRET|CLAUDE_BIN|TYPES|LEGACY|HOST|FIX|STORE\b|PLUGIN_PARENT|LAUNCH_ENV|TODAY)"
+                     r"|STORE_HELPER|STORE_NATIVE|STORE_RECORD|STORE_TEST_(?:UNAME|TRACE|OS|PERL|INC|LAZY|NATIVE)", text):
+            raise Unsupported
+        out = []
+        for s in c["steps"]:
+            if set(s) - STEP_KEYS:
+                raise Unsupported
+            for a in list(s.get("setup") or ()) + ([s] if "argv" not in s and "setup" not in s else []):
+                if not isinstance(a, dict) or not self.known(a):
+                    raise Unsupported
+            v = s.get("argv")
+            if v:
+                if v[0] not in self.t.ported:
+                    raise Unsupported
+                if tuple(v[:2]) in NEVER:
+                    raise Unsupported
+                out.append(call_key(v))
+        if not out:
+            raise Unsupported
+        return sorted(set(out))
+
+    @staticmethod
+    def known(a):
+        if "write" in a:
+            return bool(set(a) & {"content", "text", "json", "jsonl", "bytes", "content_parts"}) and \
+                not set(a) - {"write", "content", "text", "json", "jsonl", "bytes", "content_parts", "mode", "setup", "name"}
+        if "repo" in a:
+            return isinstance(a["repo"], dict) and not set(a) - {"repo", "at"} and not set(a["repo"]) - {"branch", "base", "commits", "dirty", "untracked"}
+        return any(k in a and not set(a) - {k} - x for k, x in (("mkdir", {"mode"}), ("transcript", {"rows"}), ("git", {"cwd", "var"}), ("touch", {"at"})))
+
+    def make(self, place, f):
+        c = self.docs[f]
+        sc = Scene(place, "case " + os.path.basename(os.path.dirname(f)))
+        root = os.path.join(sc.home, ".local", "state", self.t.brand, "handoffs")
+        env = {k: v for k, v in (c.get("env") or {}).items() if isinstance(v, str)}
+        sid = c.get("sid") or "5e55a001-0c0f-4f1e-9a00-00000000a001"
+        sc.vars.update(TMP=place.s, HOME=sc.home, ROOT=root, WATCH=root + "/.watch", SID=sid, SID8=sid[:8], PLUGIN=place.plugin,
+                       BRAND=self.t.brand, DISP=os.path.join(sc.home, ".local", "state", self.t.brand, "disposable"), PLUGIN_VERSION=self.t.version)
+        sc.vars.update({k: v for k, v in (c.get("vars") or {}).items() if isinstance(v, str)})
+        for k, d in (("HANDOFF_ROOT", "ROOT"), ("LOG_DIR", "WATCH"), ("DISPOSABLE_ROOT", "DISP")):
+            v = env.get("CLAUDE_PLUGIN_OPTION_" + k)
+            if v:
+                sc.vars[d] = sc.fill(v, sc.vars)
+                if k == "HANDOFF_ROOT" and "CLAUDE_PLUGIN_OPTION_LOG_DIR" not in env:
+                    sc.vars["WATCH"] = sc.vars[d] + "/.watch"
+        sc.env = {k: sc.fill(v, sc.vars) for k, v in env.items()}
+        sc.now, sc.tz = c.get("now") or "2026-10-21T14:05:12+03:00", c.get("tz") or "Etc/GMT-3"
+        sc.known.update(HEX.findall(json.dumps(c).encode()))
+        t0 = epoch(sc.now)
+        steps, setup, opts = [], [], dict(c.get("options") or {})
+        if opts:
+            setup.append(self.option_step(opts))
+        for s in c["steps"]:
+            setup += [self.action(a, t0) for a in s.get("setup") or ()]
+            if s.get("options"):
+                opts.update(s["options"])
+                setup.append(self.option_step(dict(opts)))
+            if "argv" not in s:
+                if "setup" not in s:
+                    setup.append(self.action(s, t0))
+                continue
+            cap = {}
+            for k, v in (s.get("capture") or {}).items():
+                cap[k] = v[3:] if v.startswith("re:") else json_key(v[5:])
+            steps.append(dict(argv=s["argv"], stdin=s.get("stdin_json") if s.get("stdin_json") is not None else s.get("stdin_text") or "", now=s.get("now"),
+                              cwd=s.get("cwd") or "$TMP", capture=cap, setup=setup,
+                              env={k: sc.fill(v, sc.vars) for k, v in (s.get("env") or {}).items() if isinstance(v, str)}))
+            setup = []
+        sc.chains = [Chain("steps", steps)]
+        return sc
+
+    def option_step(self, opts):
+        def act(place, vars_):
+            fill = Scene.fill
+            o = {k: fill(None, v, vars_) if isinstance(v, str) else v for k, v in opts.items()}
+            guarded(place, vars_["HOME"] + "/.claude/settings.json",
+                    json.dumps({"pluginConfigs": {self.t.brand + "@m": {"options": o}}}).encode())
+        return act
+
+    @staticmethod
+    def action(a, t0):
+        def act(place, vars_):
+            fill = lambda t: Scene.fill(None, t, vars_)  # noqa: E731
+            deep = lambda v: Scene.fill_all(Filler, v, vars_)  # noqa: E731
+            if "write" in a or "transcript" in a:
+                p = fill(a.get("write") or a["transcript"])
+                rows = a.get("jsonl", a.get("rows"))
+                if rows is not None:
+                    data = "".join(json.dumps(deep(r), ensure_ascii=False) + "\n" if not isinstance(r, str) else fill(r) + "\n" for r in rows)
+                elif "json" in a:
+                    data = json.dumps(deep(a["json"]), ensure_ascii=False)
+                elif "content_parts" in a:
+                    data = "".join(fill(x) if isinstance(x, str) else fill(x["text"]) * x.get("count", 1) for x in a["content_parts"])
+                elif "bytes" in a and not isinstance(a.get("bytes"), str):
+                    data = "x" * min(int(a["bytes"]), MAX_FILE)
+                else:
+                    data = fill(a.get("content", a.get("text")) or "")
+                guarded(place, p, data.encode("utf-8", "surrogateescape"), int(str(a.get("mode") or "0600"), 8), t0)
+                return
+            if "mkdir" in a:
+                p = fill(a["mkdir"])
+                inside(place, p)
+                os.makedirs(p, 0o700, exist_ok=True)
+                os.chmod(p, int(str(a.get("mode") or "0700"), 8))
+            elif "touch" in a:
+                p = fill(a["touch"])
+                if p.startswith(place.plugin + "/"):
+                    return
+                inside(place, p)
+                at = epoch(a["at"]) if a.get("at") else t0
+                if not os.path.exists(p):
+                    guarded(place, p, b"")
+                os.utime(p, (at, at))
+            elif "git" in a:
+                at = fill(a.get("cwd") or "$TMP")
+                inside(place, at)
+                _, o = git(at, vars_["HOME"], *[fill(w) for w in a["git"]])
+                if a.get("var"):
+                    vars_[a["var"]] = o.decode("utf-8", "replace").strip()
+            else:
+                rc, at = a["repo"], fill(a.get("at") or "$TMP/repo")
+                inside(place, at)
+                os.makedirs(at, 0o700, exist_ok=True)
+                base = rc.get("base") or "main"
+                git(at, vars_["HOME"], "init", "-q", "-b", base)
+                for cm in rc.get("commits") or [{"files": {"README.md": "seed\n"}, "msg": "seed"}]:
+                    for k, v in (cm.get("files") or {}).items():
+                        guarded(place, os.path.join(at, k), fill(v).encode(), 0o644, t0)
+                    git(at, vars_["HOME"], "add", "-A")
+                    git(at, vars_["HOME"], "commit", "-q", "--allow-empty", "-m", cm.get("msg") or "commit")
+                if rc.get("branch") and rc["branch"] != base:
+                    git(at, vars_["HOME"], "checkout", "-q", "-b", rc["branch"])
+                for part in ("dirty", "untracked"):
+                    for k, v in (rc.get(part) or {}).items():
+                        guarded(place, os.path.join(at, k), fill(v).encode(), 0o644, t0)
+        return act
+
+
+class Filler:
+    """Scene.fill_all without a scene."""
+    fill = staticmethod(lambda t, v: Scene.fill(None, t, v))
+    fill_all = staticmethod(lambda x, v: Scene.fill_all(Filler, x, v))
+
+
+def inside(place, p):
+    why = isolate.path_problems(p, [place.run], "a scene's folder")
+    if why:
+        raise Refused("a scene's folder lies outside it")
+
+
+# ---------------------------------------------------------------- the trial
+
+def call_key(argv):
+    return "hook:" + argv[1] if argv[0] == "hook" and len(argv) > 1 else argv[0]
+
+
+class Trial:
+    def __init__(self, a):
+        self.a = a
+        with open(os.path.join(REPO, "plugin", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            m = json.load(f)
+        self.brand, self.version = m["name"], m["version"]
+        self.native_bin = os.path.realpath(a.native_bin or os.path.join(REPO, "native", "target", "debug", "store"))
+        self.claude_dir = os.path.realpath(os.path.expanduser(a.claude_dir or "~/.claude"))
+        self.store = os.path.realpath(os.path.expanduser(a.store or "~/.local/state/{}/handoffs".format(self.brand)))
+        self.safe = Safe(os.path.join(REPO, "plugin"))
+        with open(os.path.join(REPO, "native", "src", "corelib", "cmd", "mod.rs"), encoding="utf-8") as f:
+            self.ported = set(re.findall(r'"([a-z-]+)"', re.search(r"pub const PORTED: &\[&str\] = &\[(.*?)\];", f.read(), re.S).group(1)))
+        with open(os.path.join(REPO, "plugin", "hooks", "hooks.json"), encoding="utf-8") as f:
+            self.watchdog = {ev: int(g[0]["hooks"][0]["timeout"] * 1000) - 300 for ev, g in json.load(f)["hooks"].items()}
+        self.only = set(filter(None, (a.only or "").split(",")))
+        self.match = re.compile(a.match) if a.match else None
+        self.lock, self.running = threading.RLock(), set()
+        self.calls = collections.defaultdict(collections.Counter)
+        self.found, self.chains, self.scenes, self.stop = [], collections.Counter(), collections.Counter(), False
+        self.left, self.cut, self.end = 0, 0, None
+        self.unported, self.handed = collections.Counter(), collections.Counter()
+
+    def safe_why(self, w):
+        """An isolate message without its paths."""
+        return re.sub(r"(?:/|~)[^\s;,]+", "<path>", w)
+
+    def count(self, step, r, native):
+        with self.lock:
+            c = self.calls[call_key(step["argv"])]
+            c["native" if native else "perl"] += 1
+            if native:
+                c[r.who] += r.who != "native"
+                if r.who == "handed":
+                    self.handed["{} ({})".format(call_key(step["argv"]), r.why or "no reason given")] += 1
+            c["warned"] += bool(r.warned)
+
+    def late(self):
+        return bool(self.end) and time.monotonic() > self.end
+
+    def wanted(self, chain):
+        if self.match and not self.match.search(chain.name):
+            return False
+        keys = {call_key(s["argv"]) for s in chain.steps}
+        return not self.only or bool(self.only & (keys | {k.split(":")[0] for k in keys}))
+
+    def judge(self, place, scene, chain):
+        """Runs a chain on both sides; its findings [(class, side, Diff)]."""
+        perl = lambda i: False  # noqa: E731
+        ps = [place.side(scene, chain, perl)]
+        out = self.sides(place, scene, chain, ps, perl if self.a.perl_only else lambda i: True, "native")
+        if any(c != "unstable" for c, _, _ in out) or len(chain.steps) == 1 or self.a.perl_only:
+            return out
+        odd = int(hashlib.sha256((scene.name + chain.name + str(scene.no)).encode()).hexdigest(), 16) & 1
+        return out + self.sides(place, scene, chain, ps, lambda i: (i + odd) % 2 == 0, "mixed")
+
+    def sides(self, place, scene, chain, ps, who, name):
+        """ps: the chain's Perl runs so far (more are added when something differs)."""
+        ns = [place.side(scene, chain, who)]
+        with self.lock:
+            for s, r in zip(chain.steps, ps[0]):
+                c = self.calls[call_key(s["argv"])]
+                c["compared"] += 1
+                c["ok"] += r.exit == 0
+                c["said"] += bool(r.out)
+                c["wrote"] += bool(r.files)
+
+        def diffs(x, y):
+            return [compare(i, a, b, self.safe) for i, (a, b) in enumerate(zip(x, y))]
+        ds = diffs(ps[0], ns[0])
+        if self.a.show and any(ds):
+            i = next(i for i, l in enumerate(ds) if l)
+            print("== {} call {}: {}".format(name, i + 1, " ".join(chain.steps[i]["argv"])))
+            for what, x, y in show(ps[0][i], ns[0][i]):
+                print("  {}\n    perl   {!r}\n    native {!r}".format(what, x, y))
+        if not any(ds):
+            return []
+        while len(ns) < ROUNDS:
+            ns.append(place.side(scene, chain, who))
+        while len(ps) < ROUNDS:
+            ps.append(place.side(scene, chain, lambda i: False))
+        shaky = [set() for _ in ds]
+        for x in range(ROUNDS):
+            for y in range(x):
+                for i, l in enumerate(diffs(ps[y], ps[x])):
+                    shaky[i].update(d.sig for d in l)
+        again = [[{d.sig for d in l} for l in diffs(ps[k], ns[k])] for k in range(1, ROUNDS)]
+        out = []
+        for i, l in enumerate(ds):
+            real = False
+            for d in l:
+                if d.sig in shaky[i]:
+                    out.append(("unstable", name, d))
+                    continue
+                real = True
+                cls = "once" if not all(d.sig in a[i] for a in again) else "late" if any(n[i].late for n in ns) else "difference"
+                out.append((cls, name, d))
+            if real:
+                break
+        return out
+
+    def scene(self, place, maker, what, no):
+        if self.stop:
+            return
+        try:
+            sc = maker.make(place, what)
+        except Unsupported:
+            return
+        sc.no = no
+        label = "{}#{}".format("session" if sc.name == "session" else sc.name, no)
+        with self.lock:
+            self.scenes[sc.name.split(" ")[0]] += 1
+        for ch in sc.chains:
+            if self.stop:
+                return
+            if self.late():
+                with self.lock:
+                    self.cut += 1
+                break
+            # a chain runs up to its first command that is not ported yet
+            k = next((i for i, s in enumerate(ch.steps) if s["argv"][0] not in self.ported), len(ch.steps))
+            if k < len(ch.steps):
+                with self.lock:
+                    self.unported[ch.steps[k]["argv"][0]] += 1
+                ch = Chain(ch.name, ch.steps[:k])
+            if not ch.steps or not self.wanted(ch):
+                continue
+            if any(tuple(s["argv"][:2]) in NEVER for s in ch.steps):
+                raise Refused("a chain that could start Claude Code")
+            got = self.judge(place, sc, ch)
+            with self.lock:
+                self.chains["run"] += 1
+                worst = [c for c, _, _ in got if c != "unstable"]
+                self.chains["equal" if not got else worst[0] if worst else "unstable"] += 1
+                for cls, side, d in got:
+                    line = (cls, side, call_key(ch.steps[d.step]["argv"]), d.kind, d.at, d.note, "{} {} call {}".format(label, ch.name, d.step + 1))
+                    self.found.append(line)
+                    if self.a.verbose:
+                        print("\t".join(line), flush=True)
+        rmtree(place.base)
+        rmtree(place.s)
+
+    def run(self, work):
+        jobs = []
+        if self.a.sessions:
+            m = [Sessions(self, self.a.sessions, self.a.seed) for _ in range(self.a.jobs)]
+            print("sessions: {} picked of {}".format(len(m[0].pick), len(m[0].all)), flush=True)
+            jobs += [(m, x) for x in m[0].pick]
+        if self.a.cases:
+            m = Cases(self, self.a.cases, self.a.seed)
+            print("cases: {} picked, {} of the suite's use more than this tool has".format(len(m.pick), m.skipped), flush=True)
+            jobs += [(m, x) for x in m.pick]
+        places = [Place(work, k, self) for k in range(self.a.jobs)]
+
+        self.end = time.monotonic() + self.a.minutes * 60 if self.a.minutes else None
+
+        def worker(k):
+            for i in range(k, len(jobs), self.a.jobs):
+                if self.late():
+                    with self.lock:
+                        self.left += 1
+                    continue
+                m, x = jobs[i]
+                self.scene(places[k], m[k] if isinstance(m, list) else m, x, i + 1)
+                if usage(work) > MAX_WORK or shutil.disk_usage(work).free < MIN_FREE:
+                    raise Refused("the disk limit is reached")
+        with concurrent.futures.ThreadPoolExecutor(self.a.jobs) as ex:
+            fs = [ex.submit(worker, k) for k in range(self.a.jobs)]
+            try:
+                for f in concurrent.futures.as_completed(fs):
+                    f.result()
+            except BaseException:
+                self.stop = True
+                raise
+
+    def report(self):
+        # of the compared calls: Perl's exit 0, some stdout, some file changed (a trial of refusals says little)
+        print("\n{:<21} {:>8} {:>6} {:>6} {:>6} {:>6} {:>6}".format("command", "compared", "exit 0", "said", "wrote", "handed", "found"))
+        found = collections.Counter(x[2] for x in self.found if x[0] in ("difference", "late", "once"))
+        for k in sorted(list(self.calls)):
+            c = self.calls[k]
+            print("{:<21} {:>8} {:>6} {:>6} {:>6} {:>6} {:>6}".format(k, c["compared"], c["ok"], c["said"], c["wrote"], c["handed"], found[k]))
+        warned = sum(c["warned"] for c in self.calls.values())
+        if warned:
+            print("Perl warned about its own code in {} calls (set aside)".format(warned))
+        if self.handed:
+            print("handed to Perl: " + ", ".join("{} {}".format(k, n) for k, n in sorted(self.handed.items())))
+        never = sorted(self.ported - {k.split(":")[0] for k in self.calls})
+        if never:
+            print("ported and not called: " + " ".join(never))
+        if self.unported:
+            print("not ported, so not run (a chain ends before it): " + " ".join(sorted(self.unported)))
+        groups = collections.OrderedDict()
+        for x in sorted(self.found, key=lambda x: (["difference", "late", "once", "unstable"].index(x[0]), x[2:5])):
+            groups.setdefault(x[:5], []).append(x)
+        shaky = collections.Counter(x[2] for x in self.found if x[0] == "unstable")
+        if shaky:
+            print("unstable (Perl does not repeat itself; -v names them): " + ", ".join("{} {}".format(k, shaky[k]) for k in sorted(shaky)))
+        for (cls, side, cmd, kind, at), l in groups.items():
+            if cls == "unstable" and not self.a.verbose:
+                continue
+            print("{:<11} {:<6} {:<18} {:<8} x{:<3} {}{}   [{}]".format(cls, side, cmd, kind, len(l), at, ": " + l[0][5] if l[0][5] else "", l[0][6]))
+        if self.a.tsv:
+            with open(self.a.tsv, "w", encoding="utf-8") as f:
+                f.write("class\tside\tcommand\tkind\tat\tnote\tcall\n")
+                f.writelines("\t".join(x) + "\n" for x in self.found)
+        if self.left:
+            print("scenes left out by --minutes: {}".format(self.left))
+        if self.cut:
+            print("scenes cut short by --minutes: {}".format(self.cut))
+        bad = self.chains["difference"] + self.chains["late"] + self.chains["once"]
+        print("TRIAL: {} ({} scenes, {} chains: {})".format(
+            "DIFFERENT" if bad else "EQUAL", sum(self.scenes.values()), self.chains["run"],
+            ", ".join("{} {}".format(self.chains[k], k) for k in ("equal", "difference", "late", "once", "unstable"))))
+        return 1 if bad else 0 if self.chains["run"] else 2
+
+
+def usage(d):
+    n = 0
+    for p, _, names in os.walk(d):
+        for x in names:
+            try:
+                n += os.lstat(os.path.join(p, x)).st_size
+            except OSError:
+                pass
+    return n
+
+
+def main():
+    ap = argparse.ArgumentParser(add_help=False)
+    for f, kw in (("--sessions", dict(type=int, default=0)), ("--cases", dict(type=int, default=0)), ("--only", {}), ("--match", {}),
+                  ("--jobs", dict(type=int, default=2, choices=(1, 2))), ("--seed", dict(type=int, default=1)), ("--native-bin", {}), ("--store", {}),
+                  ("--claude-dir", {}), ("--tsv", {}), ("--perl-only", dict(action="store_true")), ("--keep", dict(action="store_true")),
+                  ("--work", {}), ("--case", {}), ("--minutes", dict(type=float, default=0)), ("--show", dict(action="store_true"))):
+        ap.add_argument(f, **kw)
+    ap.add_argument("-v", dest="verbose", action="store_true")
+    ap.add_argument("-h", "--help", action="store_true")
+    a = ap.parse_args()
+    if a.help or not (a.sessions or a.cases):
+        print(__doc__)
+        return 0 if a.help else 2
+    if a.show and a.sessions:
+        die("--show prints texts: with --cases alone")
+    if not isolate.helper_in_sandbox():
+        die("no OS write sandbox for a helper here (macOS's sandbox-exec): refused")
+    t = Trial(a)
+    if not os.access(t.native_bin, os.X_OK):
+        die("no native build (cargo build in native/, or --native-bin)")
+    os.nice(max(0, 15 - os.nice(0)))
+    os.umask(0o077)
+    if shutil.disk_usage(tempfile.gettempdir()).free < MIN_FREE:
+        die("under 3 GB free")
+    work = os.path.realpath(tempfile.mkdtemp(prefix="native-trial-", dir=a.work))
+    os.chmod(work, 0o700)
+
+    def clean():
+        t.stop = True
+        for p in list(t.running):
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+        if a.keep:
+            print("kept, private, yours to delete: " + work)
+        else:
+            rmtree(work)
+
+    def stopped(*_):
+        t.stop = True
+        try:
+            print("STOPPED by a signal; so far:")
+            t.report()
+            sys.stdout.flush()
+        finally:
+            clean()
+            os._exit(2)
+    atexit.register(clean)
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, stopped)
+    before = isolate.settings_state()
+    try:
+        t.run(work)
+    except (Refused, isolate.IsolationError) as e:
+        t.report()
+        die("stopped: " + t.safe_why(str(e)))
+    code = t.report()
+    if isolate.settings_state() != before:
+        print("NOTE the real settings.json changed during the run (another program: no call here can write it)")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
