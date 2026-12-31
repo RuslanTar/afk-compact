@@ -3447,6 +3447,16 @@ sub not_the_slices {
     return %other ? 'calls ' . join(', ', sort keys %other) : undef;
 }
 
+# launcher_ends(argv, the call's environment) -> true for the two rulings commands the launcher ends
+# itself, with no helper and so no note: the pages are off by Claude Code's plugin option
+# (src/launcher.tmpl, the off switch; its words are tests/fixtures/settings/rulings-pages-values.json's).
+sub launcher_ends {
+    my ($argv, $env) = @_;
+    my ($sub, $event, $flag) = map { $_ // '' } @{$argv}[0 .. 2];
+    return 0 unless $sub eq 'hook' && ($event eq 'UserPromptSubmit' || "$event $flag" eq 'SessionStart --page');
+    return ($env->{CLAUDE_PLUGIN_OPTION_RULINGS_PAGES} // '') =~ /\A(?:0|false|no|off)\z/i ? 1 : 0;
+}
+
 # native_note(file, argv): --mode mixed and native: which helper the launcher picked for a call,
 # from its note (STORE_RECORD_NOTE, a new file in the case folder). The note is the first launcher's:
 # a native helper that hands the call to Perl (native/README.md, a call that belongs to Perl) starts
@@ -3462,12 +3472,16 @@ sub not_the_slices {
 # (native/src/corelib/hook/mod.rs), by design too: `rulings_pages`, the setting is on and the event
 # reads or writes the pages; `deny_class_patterns`, a PermissionDenied with the user's own patterns. -> 1 when the call ran natively
 sub native_note {
-    my ($f, $answer, $argv, $by_design) = @_;
+    my ($f, $answer, $argv, $by_design, $off) = @_;
     $by_design = undef unless in_slice(@$argv);
     my @files = ($f, $answer, "$answer.launcher");
     my ($note, $said, $second) = map { -f $_ && !-l $_ ? util::read_file($_, 4096) // '' : '' } @files;
     unlink @files;
     s/\s+\z// for $note, $second;
+    if ($off) {
+        push @NOT_NATIVE, "--mode $MODE: `@$argv` reached a helper ($note), but the launcher ends it with the rulings pages off" if "$note$said$second" ne '';
+        return 0;
+    }
     my $odd;
     if ($note =~ /\Ahelper=native /) {
         if ($said eq "native\n") {
@@ -3601,7 +3615,8 @@ sub invoke {
         # blobs), wherever its launcher lies (a case's stage_overlay copy too); no other run may
         push @procs, { pid => spawn($pp->[0], \%e, $pp->[1], $pp->[2], $pp->[3], $cwd, sandbox => $sbx, record => defined $rec_tag),
                        outf => $pp->[2], errf => $pp->[3], t0 => $t0, sandboxed => $sbx, rec_tag => $rec_tag, rec_fault => $rec_fault,
-                       outside => $runs_helper, note => $note, answer => $answer, call => [@{ $pp->[0] }[1 .. $#{ $pp->[0] }]] };
+                       outside => $runs_helper, note => $note, answer => $answer, call => [@{ $pp->[0] }[1 .. $#{ $pp->[0] }]],
+                       off => launcher_ends([@{ $pp->[0] }[1 .. $#{ $pp->[0] }]], \%e) };
     }
     if (defined $st->{kill_after_ms}) {
         util::sleep_ms($st->{kill_after_ms});
@@ -3626,7 +3641,7 @@ sub invoke {
     # every process of this run's sandbox, one that left its session too, ends with the step
     reap_marked() if grep { $_->{sandboxed} } @procs;
     take_record_note($_->{rec_tag}, $_->{rec_fault}) for grep { defined $_->{rec_tag} } @procs;
-    $_->{native} = native_note($_->{note}, $_->{answer}, $_->{call}, $st->{hands_over}) for grep { defined $_->{note} } @procs;
+    $_->{native} = native_note($_->{note}, $_->{answer}, $_->{call}, $st->{hands_over}, $_->{off}) for grep { defined $_->{note} } @procs;
     return \@procs;
 }
 
@@ -4523,7 +4538,7 @@ sub helper_sandbox_plants {
     my $append = sub { my ($tag) = @_; return "p1='$v1'; p2='$v2'; printf '|$tag' >> \"\$p1\$p2\" 2>/dev/null; : > '$w/$tag-ran'" };
     # A: the launcher's own perl lookup
     write_text("$w/bin/perl", "#!/bin/sh\n" . $append->('a') . "\nexec /usr/bin/perl \"\$@\"\n", '0755');
-    my $ra = eval { invoke({ argv => ['status', '--sid', '$SID'], path_prepend => ["$w/bin"] }, {}, \%V, $cdir, 'hsa') };
+    my $ra = eval { invoke({ argv => ['status', '--sid', '$SID'], path_prepend => ["$w/bin"], env => { STORE_HELPER => 'perl' } }, {}, \%V, $cdir, 'hsa') };
     push @e, "plant A did not run: $@" unless $ra;
     push @e, "plant A: the launcher did not run the case's perl" unless -e "$w/a-ran";
     # B: core.fsmonitor in the case's repo (no PATH change)
@@ -4549,7 +4564,7 @@ sub helper_sandbox_plants {
         symlink($V{STORE}, "$arrow/$BRAND-store") or push @e, "symlink $arrow/$BRAND-store: $!";
         symlink("$arrow/$BRAND-store", "$w/L") or push @e, "symlink $w/L: $!";
         push @e, 'plant C: runs_helper did not take a link to the staged launcher for a helper run' unless runs_helper(["$w/L", 'status']);
-        my $rc = eval { invoke({ exec => ["$w/L", 'status', '--sid', '$SID'] }, {}, \%V, $cdir, 'hsc') };
+        my $rc = eval { invoke({ exec => ["$w/L", 'status', '--sid', '$SID'], env => { STORE_HELPER => 'perl' } }, {}, \%V, $cdir, 'hsc') };
         push @e, "plant C did not run: $@" unless $rc;
         push @e, "plant C: the launcher took its root from the case's tree ($w/evil)" if -e "$w/c-ran" || ($rc && $rc->[0]{out} =~ /payload ran/);
         push @e, "plant C: the launcher reached through the ' -> ' link did not run the helper (exit $rc->[0]{exit})" if $rc && $rc->[0]{exit} != 0;
@@ -6470,7 +6485,8 @@ sub hook_load_parity {
     my ($args, $cdir, $V) = @_;
     my @e;
     my ($core) = hook_tables();
-    my $case = { tz => $args->{tz} // 'UTC' };
+    # Perl's library lists: Perl's helper whatever the run's mode
+    my $case = { tz => $args->{tz} // 'UTC', env => { STORE_HELPER => 'perl' } };
     my (%out, %inc, %late, %rows);
     my %named = map { $_ => 1 } @{ $args->{lazy_loads} || [] };
     for my $m (qw(lazy full)) {
@@ -9515,7 +9531,7 @@ sub helper_call_invoke_plants {
         local $RECORD = $od;
         local @CALLS;
         for my $n (qw(l c s)) {
-            my $r = eval { invoke({ exec => [$f{$n}, 'status'], cwd => $w }, {}, { %$V0 }, $cdir, "hci-$n") };
+            my $r = eval { invoke({ exec => [$f{$n}, 'status'], cwd => $w, env => { STORE_HELPER => 'perl' } }, {}, { %$V0 }, $cdir, "hci-$n") };
             push @e, "helper call: the $n run did not run: $@" unless $r;
             $out{$n} = $r ? $r->[0] : {};
         }

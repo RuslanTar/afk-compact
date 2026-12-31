@@ -1020,7 +1020,7 @@
     "stdout_re": "\\A\\z",
     "files": [
      {
-      "path": "$TMP/inc-17.txt",
+      "helper": "perl", "why": "the list of Perl libraries the call loaded, which main.pl writes", "path": "$TMP/inc-17.txt",
       "has": [
        "rc"
       ]
@@ -1090,7 +1090,7 @@
     "stdout_re": "\\A\\z",
     "files": [
      {
-      "path": "$TMP/inc-18.txt",
+      "helper": "perl", "why": "the list of Perl libraries the call loaded, which main.pl writes", "path": "$TMP/inc-18.txt",
       "has": [
        "rc"
       ]
@@ -1160,7 +1160,7 @@
     "stdout_re": "\\A\\z",
     "files": [
      {
-      "path": "$TMP/inc-19.txt",
+      "helper": "perl", "why": "the list of Perl libraries the call loaded, which main.pl writes", "path": "$TMP/inc-19.txt",
       "has": [
        "rc"
       ]
@@ -1230,7 +1230,7 @@
     "stdout_re": "\\A\\z",
     "files": [
      {
-      "path": "$TMP/inc-20.txt",
+      "helper": "perl", "why": "the list of Perl libraries the call loaded, which main.pl writes", "path": "$TMP/inc-20.txt",
       "has": [
        "rc"
       ]
@@ -1300,7 +1300,7 @@
     "stdout_re": "\\A\\z",
     "files": [
      {
-      "path": "$TMP/inc-21.txt",
+      "helper": "perl", "why": "the list of Perl libraries the call loaded, which main.pl writes", "path": "$TMP/inc-21.txt",
       "has": [
        "rc"
       ]
