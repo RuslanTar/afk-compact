@@ -48,6 +48,8 @@ pub mod task_dirs;
 pub mod testcall;
 pub mod thresholds;
 pub mod transcript_scan;
+pub mod values;
+pub mod window;
 
 /// This module's `__test` builtins (testcmd.rs).
 pub fn test_builtins() -> &'static [Builtin] {
