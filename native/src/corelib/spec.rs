@@ -117,6 +117,11 @@ impl Spec {
         v.is_some_and(left_to_perl)
     }
 
+    /// spec::deny_names and deny_except alone (`secrets::names_from_spec`).
+    pub fn deny_names(&self) -> Result<crate::secrets::Rules, String> {
+        crate::secrets::names_from_spec(&self.doc)
+    }
+
     /// spec::secret_rules, with its deny names (`secrets::rules_from_spec`).
     pub fn secret_rules(&self) -> Result<crate::secrets::Rules, String> {
         crate::secrets::rules_from_spec(&self.doc)
