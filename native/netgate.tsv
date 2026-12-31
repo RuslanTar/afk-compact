@@ -669,6 +669,8 @@ macro	src/corelib/gsd/state.rs	prose	one pattern per STATE.md field
 
 ## src/watch/files.rs
 
+## src/watch/testcall.rs
+
 ## src/corelib/push_words.rs
 
 ## src/corelib/assemble.rs

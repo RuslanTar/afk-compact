@@ -45,6 +45,7 @@ pub mod stop;
 pub mod supersede;
 pub mod sweep;
 pub mod task_dirs;
+pub mod testcall;
 pub mod thresholds;
 pub mod transcript_scan;
 
@@ -58,6 +59,14 @@ pub fn test_builtins() -> &'static [Builtin] {
         Builtin {
             name: "rollup",
             run: t_rollup,
+        },
+        Builtin {
+            name: "watch_call",
+            run: testcall::run,
+        },
+        Builtin {
+            name: "watch_step",
+            run: testcall::step,
         },
     ]
 }
