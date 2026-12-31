@@ -591,6 +591,8 @@ libc	tests/cmd_smoke.rs	pid_t	the same calls
 
 ## src/watchexport/audit.rs
 
+## tests/common/twin.rs (cmd_auto.rs, cmd_cache.rs, cmd_settings.rs)
+
 ## tests/cmd_auto.rs
 
 ## tests/cmd_cache.rs

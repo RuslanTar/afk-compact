@@ -268,6 +268,11 @@ pub fn os_unlock(f: &File) {
     sys::unlock(f)
 }
 
+/// lock.pm `_named`, for a lock of the OS alone (corelib::autorec): `sys::named`.
+pub(crate) fn named(f: &File, path: &[u8]) -> Option<bool> {
+    sys::named(f, path)
+}
+
 /// W-LOCK-1's byte: 2^62 as LockFileEx's (Offset, OffsetHigh).
 const LOCK_AT: u64 = 1 << 62;
 
@@ -280,7 +285,7 @@ fn lossy(p: &[u8]) -> String {
 }
 
 /// lock.pm's sysopen(O_RDWR | O_CREAT, 0600).
-fn open_rw(path: &[u8]) -> std::io::Result<File> {
+pub(crate) fn open_rw(path: &[u8]) -> std::io::Result<File> {
     let mut o = OpenOptions::new();
     o.read(true).write(true).create(true).truncate(false);
     sys::opts(&mut o, 0o600);
