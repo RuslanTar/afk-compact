@@ -1,7 +1,7 @@
 //! dispatch: the dispatch records `<watch>/<sid>/dispatch/<nonce>.json`
 //! (plugin/helper/lib/dispatch.pm): made exclusively, 0600 in a 0700 folder, every key always there
-//! but `handoff_ht` and `model`. Its readers (`read`, `all`, `is_main`, `is_mod`) are not here: the
-//! later slices' commands use them.
+//! but `handoff_ht` and `model`; and its readers. `is_plus`, `of_actor`, `open_native`, `open_record`
+//! and `is_main` come with the hooks.
 
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
@@ -113,6 +113,65 @@ pub fn valid_model(m: &[u8]) -> bool {
         && id
             .iter()
             .all(|c| c.is_ascii_alphanumeric() || b"._:/@-".contains(c))
+}
+
+/// dispatch::path.
+pub fn path(watch: &[u8], sid: &[u8], nonce: &[u8]) -> Vec<u8> {
+    util::join(&[watch, b"/", sid, b"/dispatch/", nonce, b".json"])
+}
+
+/// dispatch::read: the record, or None without one that is an object.
+pub fn read(watch: Option<&[u8]>, sid: &[u8], nonce: Option<&[u8]>) -> Option<Val> {
+    let nonce = nonce.filter(|n| super::nonce::valid(n))?;
+    let raw = fs::read_file(&path(watch?, sid, nonce), None)?;
+    jsonc::decode(&raw).ok().filter(util::is_hash)
+}
+
+/// A record with its time in epoch seconds (Perl's `_epoch`; 0 when `ts` is none).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Dated {
+    pub rec: Val,
+    pub epoch: f64,
+}
+
+/// dispatch::all: the session's records, oldest first.
+pub fn all(watch: &[u8], sid: &[u8]) -> Vec<Dated> {
+    let mut out: Vec<Dated> = Vec::new();
+    for f in util::list_dir(&util::join(&[watch, b"/", sid, b"/dispatch"])) {
+        // `$` takes a final newline
+        let name = f.strip_suffix(b"\n").unwrap_or(&f);
+        let nonce = name.strip_suffix(b".json").filter(|n| n.len() == 8);
+        if let Some(rec) = read(Some(watch), sid, nonce) {
+            let epoch = util::epoch_of(rec.get("ts")).unwrap_or(0.0);
+            out.push(Dated { rec, epoch });
+        }
+    }
+    let nonce = |d: &Dated| {
+        let n = d.rec.get("nonce").and_then(util::scalar);
+        n.map_or(Vec::new(), |n| n.key_form().into_owned())
+    };
+    out.sort_by(|a, b| {
+        a.epoch
+            .total_cmp(&b.epoch)
+            .then_with(|| nonce(a).cmp(&nonce(b)))
+    });
+    out
+}
+
+/// dispatch::is_native: the compaction kept Claude Code's own summary form.
+pub fn is_native(rec: Option<&Val>) -> bool {
+    let tags = rec.filter(|r| util::is_hash(r)).and_then(|r| r.get("tags"));
+    let native = |t: &Val| util::scalar(t).is_some_and(|t| util::is(&t, "native"));
+    matches!(tags, Some(Val::Arr(l)) if l.iter().any(native))
+}
+
+/// dispatch::is_mod: the mod started it (`/^mod-(hook|self)$/`, a final newline allowed).
+pub fn is_mod(rec: Option<&Val>) -> bool {
+    let c = rec.and_then(|r| r.get("channel")).and_then(util::scalar);
+    c.is_some_and(|c| {
+        let c = c.b.strip_suffix(b"\n").unwrap_or(&c.b);
+        c == b"mod-hook" || c == b"mod-self"
+    })
 }
 
 /// dispatch::write: false when the nonce has a record already.
