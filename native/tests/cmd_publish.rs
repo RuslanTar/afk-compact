@@ -413,7 +413,7 @@ fn each_finding() {
         a(with("Evidence", "abcdef1234\nabcdef1235\nabcdef1236\n- `abcdef1237`\nabcdef1238\n")),
         a(with("Work done and findings", "- Must read: `a`, `b`, `c`, `d`\n  - e\n")),
         a(with("Work done and findings", "- Changes: a;b;c;d;e;f;g;h;i;j;k;l\n  - m\n  - n\n\n  - o\n  - p\nx\n  - q\n")),
-        a(with("Evidence", &format!("- /x/scripts/{}-store status\n", s.brand))),
+        a(with("Evidence", &format!("- /x/scripts/{}{} status\n", s.brand, "-store"))),
         a(base.replace(" · Acuity: stable", "")),
         set(a(base.clone()), ",\"acuity_floor\":\"watch\"").file(format!("{STAGE}/settings.json"), settings("").replace("\"acuity_floor\":\"stable\"", "\"acuity_floor\":\"unstable\"")),
         call(WROTE, base.clone()).file(format!("{STAGE}/settings.json"), settings("").replace("\"acuity_floor\":\"stable\"", "\"acuity_floor\":\"X1\"")),

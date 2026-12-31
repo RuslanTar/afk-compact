@@ -788,7 +788,7 @@ fn sizes(d: &Draft, doc: Option<&crate::corelib::spec::Spec>, out: &mut Out) {
         }
     }
     if !d.a.brand.is_empty() && lint_id(doc, "advisory", "store-path") {
-        let p = fmt("/scripts/{}-store", &[d.a.brand]);
+        let p = fmt("/scripts/{}{}", &[d.a.brand, &s("-store")]);
         for (i, _) in d.lines.iter().enumerate().filter(|(_, l)| l.has(&p)) {
             out.adv("store-path", line_no(i + 1));
         }
