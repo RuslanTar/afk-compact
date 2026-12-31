@@ -41,7 +41,7 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
   characters long, UTF-8 or UTF-16LE (helper port); a hit names the byte where the run starts. A
   compiler packs string constants with nothing between them, so there a name, login or folder of 6
   characters or more and the attribution phrases count anywhere in a run, and markers are `<!--`
-  and a whole `{{word}}` (BYTE_MARKERS_KNOWN: the one the helper's own code holds)
+  and a whole `{{word}}` (BYTE_MARKERS_KNOWN: the one the helper's own code holds); `{}` is no brand
   test-stage   no helper test-stage marker (`.store-test-stage`, the helper's test-mode gate in
                helper/lib/testgate.pm, or `.test-consent-home`) anywhere inside a folder target, on disk
                or in git's index (what a tag ships): only
@@ -3161,7 +3161,7 @@ def main(argv):
                     hit("attribution", where, m.group(0))
                 for rx in NAME_SHAPES:
                     for m in rx.finditer(line):
-                        if m.group(1) != brand:
+                        if m.group(1) != brand and not (binary and m.group(1) == "{}"):
                             hit("stale-name", where, m.group(0))
                 for n, rx in other_res:
                     found = len(rx.findall(line))

@@ -223,6 +223,11 @@ class ByteScan(unittest.TestCase):
                 code, out = self.scan(data, name=name)
                 self.assertEqual(out, "")
 
+    def test_a_format_strings_gap_is_no_brand(self):
+        """native/src/skills/lint/mod.rs builds the brand's markers from such strings."""
+        self.assertEqual(self.scan("note.md\u27ea{} v1 \u27ea/{} n=".encode())[1], "")
+        self.assertRegex(self.scan("note.md\u27ea{} v1 \u27eaother n=".encode())[1], "^GATE stale-name [^\n]*: \u27eaother n=$")
+
     def test_a_binary_elsewhere_is_not_read(self):
         code, out = self.scan(b"x" + self.HOME_ROOT.encode() + b"someone", rel="assets/store-shot.png")
         self.assertEqual(out, "")
