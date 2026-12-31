@@ -86,7 +86,7 @@ perl tests/helper/cases/watch/_driver/run-watch.pl                # the watcher 
 
 Each case is a folder with a `case.json` (or, for the watcher, a `case.pl`). Every case runs with its own temporary `HOME` and a fixed clock, and the runner refuses to start when `TMPDIR` or `HOME` points into a real Claude Code config or state folder. Copy a neighbouring case to start a new one. `tests/helper/run.pl` documents the case format at the top of the file, and `tests/fixtures/README.md` documents the fixtures and their placeholders.
 
-Most of the cases need no Mac. `run.pl --part mac` runs the ones `tests/helper/mac-cases.txt` lists, and `run.pl --part pc` runs all the others; the two together are the whole suite. `sh tests/helper/pc-part.sh cases 1/4` (to `4/4`) runs a quarter of the second part, and `sh tests/helper/pc-part.sh contracts` runs contract tests, on any machine with `perl`, `python3`, `git` and `ps`, from a copy without `.git` too. When a case fails there with `belongs in mac-cases.txt`, add its folder and the reason to that file.
+Most of the cases need no Mac. `run.pl --part mac` runs the ones `tests/helper/mac-cases.txt` lists, and `run.pl --part pc` runs all the others; the two together are the whole suite. `sh tests/helper/pc-part.sh cases 1/4` (to `4/4`) runs a quarter of the second part, and `sh tests/helper/pc-part.sh contracts` runs contract tests, on any machine with `perl`, `python3`, `git` and `ps`, from a copy without `.git` too. When a case fails there with `belongs in mac-cases.txt`, add its folder and the reason to that file. `tools/fixtures-gen --check` finds most such cases from their files, without running them.
 
 **The restart launcher's cases** (shell; a few minutes):
 

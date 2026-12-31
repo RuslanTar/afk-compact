@@ -1,11 +1,12 @@
 """tests/helper/run.pl --part pc|mac: the two halves hold every helper case once, and a case that --part pc
-may not run fails and says where it belongs.
+may not run fails and says where it belongs; tools/fixtures-gen --check names such a case from its files alone.
 Run: python3 -B tools/lib/test_case_parts.py"""
-import collections, json, os, shutil, subprocess, sys, tempfile, unittest
+import collections, importlib.machinery, importlib.util, json, os, shutil, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
+import case_parts  # noqa: E402
 import isolate  # noqa: E402
 
 RUNNER = os.path.join("tests", "helper", "run.pl")
@@ -145,6 +146,62 @@ class Parts(Base):
             subprocess.run(["git", "init", "-q", r], check=True, env=isolate.env(self.d))
             self.write_list(r, "cases/gone  # why")
             refused("pc", "no case cases/gone")
+
+
+class FromTheFiles(Base):
+    """case_parts, as tools/fixtures-gen --check runs it."""
+
+    def tool(self, root):
+        loader = importlib.machinery.SourceFileLoader("fixtures_gen", os.path.join(REPO, "tools", "fixtures-gen"))
+        mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("fixtures_gen", loader))
+        loader.exec_module(mod)
+        mod.REPO = root
+        return mod.check_case_parts()
+
+    def test_the_checkout_passes(self):
+        problems, n = self.tool(REPO)
+        self.assertEqual(problems, [])
+        self.assertEqual(n, len(self.listed()))
+
+    def test_planted_cases_are_named(self):
+        r = self.small_repo("fine")
+        cases = os.path.join(r, CASES)
+        for rel, text in (("sequences/s1/input.json", '{"steps": [{"argv": ["status"], "env": {"ANTHROPIC_X": "1"}}]}'),
+                          ("setups/s.json", '[{"copy": "transcripts/T/main.jsonl", "to": "$TMP/x"}]'), ("transcripts/T/main.jsonl", "")):
+            p = os.path.join(r, "tests", "fixtures", *rel.split("/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text)
+        bad = {
+            "below-claude": (dict(argv=["publish", "--transcript", "$HOME/.claude/projects/x.jsonl"]), "an argument holds `claude`"),
+            "in-a-var": (dict(vars={"T": "$HOME/.Claude/x"}, steps=[{"exec": ["/bin/cat", "$T"]}]), "an argument holds `Claude`"),
+            "legacy": (dict(steps=[{"argv": ["status", "--root", "$LEGACY"]}]), "an argument holds `claude`"),
+            "root": (dict(env={"CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT": "$HOME/.claude/h"}, argv=["publish", "$ROOT/a.md"]), "an argument holds `claude`"),
+            "plugin-at": (dict(plugin_at="$HOME/.claude/plugins/p", steps=[{"argv": ["status"]}]), "an argument holds `claude`"),
+            "setup-git": (dict(steps=[{"setup": [{"git": ["status"], "cwd": "$TMP/.claude"}]}]), "an argument holds `claude`"),
+            "env-name": (dict(steps=[{"argv": ["status"], "env": {"CLAUDE_PID": "1"}}]), "its environment has CLAUDE_PID"),
+            "sequence": (dict(sequence="s1"), "its environment has ANTHROPIC_X"),
+            "nested-run": (dict(steps=[{"lib": "runner_child", "args": {}}]), "its lib step runner_child starts runs of run.pl"),
+            "left-out": (dict(steps=[{"setup": [{"fixture_setup": "s.json"}], "argv": ["status"]}]), "it reads tests/fixtures/transcripts/T/main.jsonl"),
+        }
+        good = {
+            "options": dict(env={"CLAUDE_PLUGIN_OPTION_STALL_MIN": "1"}, argv=["status"]),
+            "unset": dict(env={"CLAUDE_PID": None}, argv=["status"]),
+            "in-stdin": dict(argv=["hook", "Stop"], stdin_json={"cwd": "$HOME/.claude", "model": "claude"}, expect={"stdout_has": ["claude"]}),
+        }
+        for n, c in list(bad.items()) + [(n, (c, None)) for n, c in good.items()]:
+            self.case(n, cases, **c[0])
+        self.write_list(r)
+        problems, n = self.tool(r)
+        self.assertEqual(n, 1 + len(bad) + len(good))
+        self.assertEqual(len(problems), len(bad), problems)
+        for name, (_, why) in bad.items():
+            line = [p for p in problems if p.startswith("cases/" + name + " ")]
+            self.assertEqual(len(line), 1, name)
+            self.assertIn("belongs in tests/helper/mac-cases.txt (run.pl --part pc cannot run it): " + why, line[0])
+        # listed, they are silent; a line that names no case is not
+        self.write_list(r, "cases/gone  # why", *("cases/%s  # why" % n for n in bad))
+        self.assertEqual(self.tool(r)[0], ["tests/helper/mac-cases.txt names cases/gone, which is no case"])
 
 
 if __name__ == "__main__":
