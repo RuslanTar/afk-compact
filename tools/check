@@ -1721,12 +1721,12 @@ def probes(name):
         lock = "plugin/helper/lib/lock.pm"
         with open(os.path.join(d, *lock.split("/")), encoding="utf-8", newline="") as f:
             src = f.read()
-        old = "return ($fh, 1) if flock($fh, LOCK_EX | LOCK_NB);"
+        old = "return 1 if flock($fh, LOCK_EX | LOCK_NB);"
         if old not in src:
             raise Fail("X-tools: probe text {!r} not in {}".format(old, lock))
         os.makedirs(os.path.join(d, "tests", "scenarios", "_planted"), exist_ok=True)
         write_text(os.path.join(d, "tests", "scenarios", "_planted", "lock-noflock.pm"),
-                   src.replace(old, "return ($fh, 1);    # planted: no flock"))
+                   src.replace(old, "return 1;    # planted: no flock"))
         for sc in ("lock-contention-8", "lock-held-no-record"):
             edit(d, "tests/scenarios/{}.json".format(sc), '"id": "{}",'.format(sc),
                  '"id": "{}",\n "stage_overlay": {{"helper/lib/lock.pm": "_planted/lock-noflock.pm"}},'.format(sc))

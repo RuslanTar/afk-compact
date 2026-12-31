@@ -7609,7 +7609,9 @@ PL
                 my $t0 = util::clock_ms();
                 my $seen;
                 while (util::clock_ms() - $t0 < 60000) {
-                    ($seen) = grep { -d "$_/c1" } $work->($rt);
+                    # its step's child is up (a TERM while a slow ps of the case's start still runs ends the
+                    # run in util::run, exit 143, which is not what is tested)
+                    ($seen) = grep { my $c = "$_/c1"; -d $c && grep { /\Aout-/ } util::list_dir($c) } $work->($rt);
                     last if $seen;
                     util::sleep_ms(50);
                 }
