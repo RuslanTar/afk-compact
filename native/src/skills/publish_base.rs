@@ -8,7 +8,7 @@ use super::store::{Doc, read_doc, stem_of};
 use super::store_lists::{cut_off, imported, is_handoff, twin_buckets};
 use super::sutil::{self, glue, str_at};
 use super::{pins, stage};
-use crate::corelib::util;
+use crate::corelib::util::{self, defined_at};
 use crate::jsonc::{PStr, Val};
 use crate::plat::fs;
 use std::collections::HashMap;
@@ -18,9 +18,13 @@ fn record(s: &Val) -> Option<&Val> {
     s.get("ledger_base").filter(|r| util::is_hash(r))
 }
 
+/// The time of the base. A list or an object is its address in Perl, a number past every time: no file is newer.
 fn epoch_of(r: Option<&Val>) -> Option<f64> {
-    let e = r?.get("epoch").filter(|e| **e != Val::Null);
-    e.map(|e| util::number_of(Some(e)))
+    match r?.get("epoch")? {
+        Val::Null => None,
+        Val::Arr(_) | Val::Obj(_) | Val::Map(_) => Some(f64::INFINITY),
+        e => Some(util::number_of(Some(e))),
+    }
 }
 
 /// publish::_newer_own: the newest handoff this session saved in the stage's folder after the own chain's
@@ -33,25 +37,25 @@ pub fn newer_own(c: &Sctx, s: &Val, bucket: &PStr, sid: &PStr, own: Option<&PStr
     });
     let since = since.unwrap_or(0.0);
     let epoch = |d: &Doc| d.epoch.unwrap_or(0);
-    let mut l: Vec<Doc> = Vec::new();
-    for p in files(c, bucket) {
+    // older files are not read; every time is looked at before the first read, as in Perl
+    let mut paths = files(c, bucket);
+    paths.retain(|p| {
         let m = std::fs::metadata(fs::path(&p.b)).ok();
-        if (m.map_or(0, |m| sutil::mtime(&m)) as f64) < since {
-            // older files are not read
-            continue;
-        }
-        l.extend(read_doc(&p).filter(|d| {
-            let who = d.parsed.get("session_id");
-            let mine = who.map_or(sid.b.is_empty(), |w| util::eq(w, sid));
-            is_handoff(d) && !imported(d) && mine
-        }));
-    }
+        m.map_or(0, |m| sutil::mtime(&m)) as f64 >= since
+    });
+    let mut l: Vec<Doc> = paths.iter().filter_map(read_doc).collect();
+    l.retain(|d| {
+        let who = d.parsed.get("session_id");
+        let mine = who.map_or(sid.b.is_empty(), |w| util::eq(w, sid));
+        is_handoff(d) && !imported(d) && mine
+    });
     l.sort_by(|a, b| {
         let t = epoch(b).cmp(&epoch(a));
         t.then_with(|| b.path.key_form().cmp(&a.path.key_form()))
     });
     let n = l.into_iter().next()?;
-    let was = rec.and_then(|r| str_at(r, "path")).or_else(|| own.cloned());
+    let was = rec.and_then(|r| defined_at(r, "path"));
+    let was = was.or_else(|| own.cloned());
     let same = was.is_some_and(|w| util::eq(&w, &n.path));
     (!same && epoch(&n) as f64 > since).then_some(n)
 }
@@ -68,13 +72,16 @@ fn files(c: &Sctx, bucket: &PStr) -> Vec<PStr> {
 }
 
 /// The files that say which approvals are spent: the own chain's (this folder's, and `own`), and the
-/// session's last handoff elsewhere.
+/// session's last handoff elsewhere. The pin is read before the folder, as in Perl: a handoff that is published
+/// meanwhile changes the pin after its file is there.
 pub fn past_files(
     c: &Sctx,
     bucket: &PStr,
     sid: &PStr,
     own: Option<&PStr>,
 ) -> (Vec<PStr>, Option<PStr>) {
+    let last = pins::pin_read(c, sid);
+    let last = last.and_then(|p| util::plain_at(p.get("last_handoff")?, "path"));
     let mut line = vec![sctx::sid8(sid)];
     line.extend(c.chain(sid, 3).iter().map(|l| sctx::sid8(&l.sid)));
     let marks: Vec<S> = line.iter().map(|x| s(&format!("_{x}_"))).collect();
@@ -83,8 +90,6 @@ pub fn past_files(
         marks.iter().any(|m| f.index(m).is_some_and(|at| at > 0))
     };
     let here = files(c, bucket).into_iter().filter(named);
-    let last = pins::pin_read(c, sid);
-    let last = last.and_then(|p| str_at(p.get("last_handoff")?, "path"));
     (own.cloned().into_iter().chain(here).collect(), last)
 }
 
@@ -99,7 +104,7 @@ pub struct LedgerBase {
     pub newer: Option<S>,
     /// Why there is no text though begin had one, and the ids it counted there.
     pub why: Option<S>,
-    pub expected: Vec<S>,
+    pub expected: Option<Val>,
 }
 
 fn of_doc(d: &Doc, file: &PStr) -> LedgerBase {
@@ -140,10 +145,11 @@ pub fn ledger_base(
             ..of_doc(n, &n.path)
         };
     }
-    let Some(path) = str_at(rec, "path") else {
+    // (a damaged path is one that names no file: the stage's copy is looked at all the same)
+    let Some(path) = defined_at(rec, "path") else {
         return LedgerBase::default();
     };
-    let sum = str_at(rec, "sha256").unwrap_or_else(|| PStr::ascii(""));
+    let sum = defined_at(rec, "sha256").unwrap_or_else(|| PStr::ascii(""));
     let kept = glue(&[dir, &"/", &stage::LEDGER_BASE]);
     for p in [&kept, &path] {
         let own = sutil::is_file(p).then(|| sha256_file(p).unwrap_or_default());
@@ -158,16 +164,12 @@ pub fn ledger_base(
     } else {
         "is gone"
     };
-    let ids = match rec.get("ids") {
-        Some(Val::Arr(l)) => l.iter().filter_map(util::plain).map(S).collect(),
-        _ => Vec::new(),
-    };
     LedgerBase {
         why: Some(fmt(
             "{} {} since begin, and the copy in the stage too",
             &[&S(path), &S::from(how)],
         )),
-        expected: ids,
+        expected: rec.get("ids").cloned(),
         ..LedgerBase::default()
     }
 }
@@ -207,7 +209,7 @@ impl Older {
 pub fn saved_copy(s: &Val) -> Option<(S, PStr)> {
     let r = s.get("ledger_copy").filter(|r| util::is_hash(r))?;
     let p = str_at(r, "path").filter(sutil::is_file)?;
-    let sum = str_at(r, "sha256").unwrap_or_else(|| PStr::ascii(""));
+    let sum = defined_at(r, "sha256").unwrap_or_else(|| PStr::ascii(""));
     if !util::is(&sum, &sha256_file(&p).unwrap_or_default()) {
         return None;
     }

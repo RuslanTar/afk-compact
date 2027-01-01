@@ -1692,7 +1692,13 @@ fn the_ledger_of_a_draft() {
         "superseded there",
         "other words",
     ] {
-        assert!(with(&n, word) > 0, "{word} was never met");
+        // (a text that the draft or its base has already shows nothing: some case files quote an answer)
+        let made = calls.iter().zip(&n).filter(|((_, a), out)| {
+            let given = a.iter().flatten();
+            let mut given = given.map(|t| String::from_utf8_lossy(t));
+            !given.any(|t| t.contains(word)) && plain(out).contains(word)
+        });
+        assert!(made.count() > 0, "{word} was never made");
     }
 }
 

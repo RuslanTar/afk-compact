@@ -3,10 +3,12 @@
 //! (corelib/ledgermerge.rs), and what the written file does not hold as the base did is named.
 
 use super::{In, Out, line_no};
+use crate::corelib::gsd::list_of;
 use crate::corelib::ledgermerge::{self, Merged, With};
 use crate::corelib::rc::RunCtx;
 use crate::corelib::repomode::Mode;
-use crate::jsonc::PStr;
+use crate::corelib::util;
+use crate::jsonc::{PStr, Val};
 use crate::skills::approvals::lint::Checked;
 use crate::skills::begin::next_numbers;
 use crate::skills::cli::End;
@@ -27,8 +29,8 @@ pub struct Base<'a> {
     pub at: usize,
     /// The handoff this session saved after begin.
     pub newer: Option<&'a S>,
-    /// Without a base: the ids begin counted.
-    pub expected: &'a [S],
+    /// Without a base: the ids begin counted, as the stage has them.
+    pub expected: Option<&'a Val>,
     /// The newest good summary copy after the base, and where it is.
     pub copy: Option<(&'a S, &'a PStr)>,
 }
@@ -233,14 +235,18 @@ pub(super) fn ledger(
     if let Some(n) = b.newer {
         out.adv("ledger-newer", n.clone());
     }
-    if !b.expected.is_empty() {
+    // (what is no list ends the call, as in Perl: a damaged record hides no missing line)
+    let expected = list_of(b.expected.unwrap_or(&Val::Null)).map_err(|e| End::die(&e))?;
+    if !expected.is_empty() {
         let have = ledgermerge::ids(a.body, &o);
-        let gone = b.expected.iter();
-        let gone: Vec<&S> = gone
-            .filter(|i| !have.iter().any(|h| **i == h.as_str()))
+        let word = |v: &Val| S(util::scalar(v).unwrap_or_else(|| PStr::ascii("")));
+        let gone: Vec<S> = expected
+            .iter()
+            .map(word)
+            .filter(|i| !have.iter().any(|h| *i == h.as_str()))
             .collect();
         if !gone.is_empty() {
-            out.adv("ledger-missing", join(", ", gone));
+            out.adv("ledger-missing", join(", ", &gone));
         }
     }
     // what the user said between the base and now can stand only in a compaction's saved copy: named, never

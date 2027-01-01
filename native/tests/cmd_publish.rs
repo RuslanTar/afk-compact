@@ -1108,7 +1108,8 @@ fn approvals_of_the_own_chain() {
         {
             let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
             let c = lends(c(WROTE, STANDS), SID, "", &[&odd, STANDS]);
-            told(c, "U-4").native(&["U-5"], UNCHECKED, &[])
+            let named = [UNCHECKED, &["ADVISORY approval-dropped U-4"]].concat();
+            told(c, "U-4").native(&["U-5"], &named, &[])
         },
         told(lends(c(WROTE, STANDS), SID, "", &[PUSH, STANDS]), "U-4"),
         // a context-only line is carried, and grants nothing

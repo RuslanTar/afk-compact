@@ -335,6 +335,8 @@ impl Publish {
         } else {
             self.at("own_previous_handoff").filter(|_| foreign)
         };
+        let jobs = recorded(self.sid_dir.as_ref());
+        let evidence = stage::evidence_rows(&self.dir);
         // a handoff this session saved after begin is the newest own one, so it decides, not begin's
         let newer = newer_own(&self.c, &self.s, &self.bucket, &self.sid, own_path.as_ref());
         let own_path = newer.as_ref().map(|d| d.path.clone()).or(own_path);
@@ -380,8 +382,8 @@ impl Publish {
             ledger,
             copy: saved_copy(&self.s),
             past,
-            jobs: recorded(self.sid_dir.as_ref()),
-            evidence: stage::evidence_rows(&self.dir),
+            jobs,
+            evidence,
             times: stage::printed_times(&self.dir, &self.s),
             floor: quote_floor(&self.c, &self.sid),
             chain: chain.into_iter().collect(),
@@ -432,7 +434,7 @@ impl Publish {
                     file: &m.from,
                     at: m.ledger.at,
                     newer: m.ledger.newer.as_ref(),
-                    expected: &m.ledger.expected,
+                    expected: m.ledger.expected.as_ref(),
                     copy: m.copy.as_ref().map(|(t, p)| (t, p)),
                 },
                 known,

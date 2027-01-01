@@ -29,8 +29,13 @@ enum Step {
     Publish(usize, Vec<String>, &'static str, i32, Vec<String>),
     Put(String, Vec<u8>),
     Away(String),
+    /// The value of a key of `ledger_base` in the first stage's settings.
+    Record(&'static str, &'static str),
+    /// A pipe in the place of a file, with the file's text. The next `publish` waits where it reads it, and what
+    /// is named is done meanwhile: a file put there, or (without a text) one that was last changed long ago.
+    Meanwhile(String, Vec<u8>, String, Option<Vec<u8>>),
 }
-use Step::{Away, Begin, Publish, Put};
+use Step::{Away, Begin, Meanwhile, Publish, Put, Record};
 
 fn words(l: &[&str]) -> Vec<String> {
     l.iter().map(|w| w.to_string()).collect()
@@ -83,6 +88,14 @@ impl Drawn {
             all.fold(b.to_vec(), |b, (from, to)| swap(&b, from.as_bytes(), to))
         };
         (s.out, s.err) = (b(&s.out), b(&s.err));
+        // where in its own code Perl died
+        let text = String::from_utf8_lossy(&s.err).into_owned();
+        if let Some((why, at)) = text.split_once(" at /")
+            && at.contains("/helper/")
+            && at.contains(" line ")
+        {
+            s.err = format!("{why}\n").into_bytes();
+        }
         s.left.retain(|l| !l.contains("/.git/"));
         for l in &mut s.left {
             *l = self
@@ -132,12 +145,72 @@ fn sha256(t: &[u8]) -> String {
 /// The time a draft names (`begin` at [`pair::NOW`]), and that of the call so many minutes later.
 const STAMP: &str = "2026-10-21 13:05 +0200";
 
+/// The value of a key of `ledger_base` in a stage's settings is another one.
+fn recorded(set: &str, key: &str, to: &str) -> String {
+    let own = set.find("\"ledger_base\":{").unwrap();
+    let at = own + set[own..].find(&format!("\"{key}\":")).unwrap() + key.len() + 3;
+    let len = match set.as_bytes()[at] {
+        b'[' => set[at..].find(']').unwrap() + 1,
+        b'"' => set[at + 1..].find('"').unwrap() + 2,
+        _ => set[at..].find([',', '}']).unwrap(),
+    };
+    format!("{}{to}{}", &set[..at], &set[at + len..])
+}
+
+/// What happens while a call waits at a pipe ([`Meanwhile`]).
+struct Waiting {
+    /// The pipe under a name of its own: the call may put a file in its place.
+    pipe: PathBuf,
+    text: Vec<u8>,
+    then: PathBuf,
+    data: Option<Vec<u8>>,
+}
+
+impl Waiting {
+    fn run(self, call: impl FnOnce() -> Seen) -> Seen {
+        use std::io::Write;
+        let over = std::sync::atomic::AtomicBool::new(false);
+        let pipe = self.pipe.clone();
+        std::thread::scope(|t| {
+            t.spawn(|| {
+                for n in 0.. {
+                    let mut w = std::fs::OpenOptions::new()
+                        .write(true)
+                        .open(&self.pipe)
+                        .unwrap();
+                    if over.load(std::sync::atomic::Ordering::SeqCst) {
+                        break;
+                    }
+                    if n == 0 {
+                        match &self.data {
+                            Some(d) => std::fs::write(&self.then, d).unwrap(),
+                            None => {
+                                let old = std::time::UNIX_EPOCH;
+                                let f = std::fs::File::open(&self.then).unwrap();
+                                f.set_modified(old).unwrap();
+                            }
+                        }
+                    }
+                    let _ = w.write_all(&self.text);
+                    drop(w);
+                    // the reader sees the end before the next one may come
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+            });
+            let seen = call();
+            over.store(true, std::sync::atomic::Ordering::SeqCst);
+            drop(std::fs::File::open(&pipe));
+            seen
+        })
+    }
+}
+
 /// The chain with `begin` and `publish` answered by these sides: what each call answered and left. Each call is a
 /// minute later than the one before, and a draft names the time its own `begin` printed.
 fn play(s: &Stage, dir: &Path, c: &Chain, by: [Side; 2]) -> Vec<Seen> {
     lay(s, dir, &c.laid);
     let (mut stages, mut drawn, mut seen) = (Vec::<String>::new(), Drawn::default(), Vec::new());
-    let (mut begun, mut exported) = (Vec::<usize>::new(), false);
+    let (mut begun, mut exported, mut waits) = (Vec::<usize>::new(), false, None);
     let top = dir.to_str().unwrap().to_string();
     for step in &c.steps {
         let fill = |t: &str| {
@@ -176,6 +249,26 @@ fn play(s: &Stage, dir: &Path, c: &Chain, by: [Side; 2]) -> Vec<Seen> {
                 std::fs::write(p, t).unwrap();
             }
             Away(p) => std::fs::remove_file(path(p)).unwrap(),
+            Record(key, to) => {
+                let p = path("@1/settings.json");
+                let set = std::fs::read_to_string(&p).unwrap();
+                std::fs::write(&p, recorded(&set, key, to)).unwrap();
+            }
+            Meanwhile(at, text, then, data) => {
+                let pipe = dir.with_extension("pipe");
+                let _ = std::fs::remove_file(&pipe);
+                let made = Command::new("mkfifo").arg(&pipe).status();
+                assert!(made.unwrap().success());
+                let at = path(at);
+                let _ = std::fs::remove_file(&at);
+                std::fs::hard_link(&pipe, at).unwrap();
+                waits = Some(Waiting {
+                    pipe,
+                    text: text.clone(),
+                    then: path(then),
+                    data: data.clone(),
+                });
+            }
             Begin(more, ..) => {
                 let mut w = words(&["begin", "--sid", SID, "--cwd"]);
                 w.push(fill(c.at));
@@ -200,6 +293,14 @@ fn play(s: &Stage, dir: &Path, c: &Chain, by: [Side; 2]) -> Vec<Seen> {
                         drawn.0.push((n, format!("NONCE{:03}", stages.len())));
                     }
                 }
+                // one that died has made its stage, and names it nowhere
+                let staged = o.left.iter();
+                let staged = staged.filter_map(|l| l.split("/.staging/5e55a001-").nth(1)?.get(..8));
+                for n in staged {
+                    if !drawn.0.iter().any(|d| d.0 == n) {
+                        drawn.0.push((n.to_string(), "NONCE".into()));
+                    }
+                }
                 seen.push(drawn.mask(o));
             }
             Publish(n, more, fault, ..) => {
@@ -211,7 +312,10 @@ fn play(s: &Stage, dir: &Path, c: &Chain, by: [Side; 2]) -> Vec<Seen> {
                 if !fault.is_empty() {
                     k = k.env("STORE_TEST_PUBLISH_FAIL", fault);
                 }
-                let o = pair::next(s, dir, &k, by[1]);
+                let o = match waits.take() {
+                    Some(w) => w.run(|| pair::next(s, dir, &k, by[1])),
+                    None => pair::next(s, dir, &k, by[1]),
+                };
                 let t = String::from_utf8_lossy(&o.out).into_owned();
                 exported |= t.contains("Exported to repository: ");
                 let wrote = t
@@ -796,6 +900,204 @@ fn a_new_topic_folder() {
     check(&s, &chains);
 }
 
+/// The stage's record of the base holds what begin never wrote, or the spec does.
+#[test]
+fn a_damaged_record() {
+    let s = Stage::new("lg-record");
+    let empty = || body(1, draft("", "", ""));
+    let older = format!("{B}/2026-10-21_08-00-00_5e55a001_older.md");
+    let old = || handoff(SID, "08:00", WINDOW, "", "");
+    let after = |name, key, to, rest: Vec<Step>| {
+        let steps = [vec![begin(&[]), empty(), Record(key, to)], rest].concat();
+        chain(name, with_own(), steps)
+    };
+    let gone = |last: Step| vec![Away("@1/ledger-base.md".into()), Away(BASE.into()), last];
+    let chains = [
+        // the stage's own copy is looked at first, whatever the path is
+        after(
+            "a list for a path",
+            "path",
+            "[]",
+            vec![publish(1, 0, &[CARRIED])],
+        ),
+        after(
+            "an object for a path",
+            "path",
+            "{}",
+            vec![publish(1, 0, &[CARRIED])],
+        ),
+        after("no path", "path", "null", vec![publish(1, 0, &[WROTE])]),
+        after(
+            "a list for a sum",
+            "sha256",
+            "[]",
+            vec![publish(1, 3, &["REFUSED: ledger-base "])],
+        ),
+        // a list is no time before which a file may win over the copy
+        after(
+            "a list for a time",
+            "epoch",
+            "[]",
+            vec![
+                Away(BASE.into()),
+                put(&older, old()),
+                publish(1, 0, &[CARRIED]),
+            ],
+        ),
+        after(
+            "no time",
+            "epoch",
+            "null",
+            vec![put(&older, old()), publish(1, 0, &[CARRIED])],
+        ),
+        after(
+            "a text for the ids",
+            "ids",
+            "\"U-1\"",
+            gone(full(1, 70, &[])),
+        ),
+        after("an object for the ids", "ids", "{}", gone(full(1, 70, &[]))),
+        after("no ids", "ids", "null", gone(full(1, 0, &[WROTE]))),
+        after("nought for the ids", "ids", "0", gone(full(1, 0, &[WROTE]))),
+    ];
+    check(&s, &chains);
+    for (n, to, code) in [
+        (0, "\"ok\"", 70),
+        (1, "{\"ok\":1}", 70),
+        (2, "\"\"", 0),
+        (3, "null", 0),
+    ] {
+        let s = Stage::new(&format!("lg-spec{n}"));
+        let p = s.plugin.join("assets/handoff-spec.json");
+        let t = std::fs::read_to_string(&p).unwrap();
+        let at = t.find("\"ok_verdicts\"").unwrap();
+        let from = at + t[at..].find('[').unwrap();
+        let end = from + t[from..].find(']').unwrap() + 1;
+        std::fs::write(&p, format!("{}{to}{}", &t[..from], &t[end..])).unwrap();
+        let first = Begin(Vec::new(), code, Vec::new());
+        check(&s, &[chain("ok_verdicts", with_own(), vec![first])]);
+    }
+}
+
+/// What changes between two reads of a call decides as it does in Perl: the order of the reads is Perl's.
+#[test]
+fn a_change_between_two_reads() {
+    let s = Stage::new("lg-order");
+    let pin = format!("{ROOT}/.sessions/{SID}.json");
+    let spent = format!("{B}/2026-10-21_08-30-00_5e55a001_spent.md");
+    let used = handoff(SID, "08:30", "", &push("U-4", USED), "");
+    let theirs = theirs_at("13-20");
+    let mine = format!("{B}/2026-10-21_13-30-00_5e55a001_mine.md");
+    let newer = handoff(
+        SID,
+        "13:30",
+        "- U-7: \"never force-push\" — scope repo; user\n",
+        "",
+        "",
+    );
+    let chains = [
+        // the pin is read before the folder's names are
+        chain(
+            "a file that comes while the pin is read",
+            heard(with_own()),
+            vec![
+                begin(&[]),
+                body(1, draft("", &push("U-9", ONCE), "")),
+                Meanwhile(
+                    pin,
+                    b"{\"bucket\":\"cwd/general\"}".to_vec(),
+                    spent,
+                    Some(used.into()),
+                ),
+                publish(1, 0, &["ADVISORY approval-quote", "a re-ask"]),
+            ],
+        ),
+        // every file's time is looked at before the first of them is read
+        chain(
+            "a time that changes while another file is read",
+            with_own(),
+            vec![
+                begin(&[]),
+                body(1, draft("", "", "")),
+                put(&mine, newer),
+                Meanwhile(theirs, self::theirs("13:20").into(), mine.clone(), None),
+                publish(1, 0, &["ADVISORY ledger-newer", "U-7"]),
+            ],
+        ),
+    ];
+    check(&s, &chains);
+}
+
+/// Letters and digits that Perl 5.34 (Unicode 13) reads in its own way, and numbers past a double's.
+#[test]
+fn letters_digits_and_numbers() {
+    let s = Stage::new("lg-letters");
+    let lower = Command::new("perl")
+        .args(["-e", "print lc(chr 0xA7C0) eq chr(0xA7C1) ? 1 : 0"])
+        .output();
+    let (up, low) = ("\u{a7c0}", "\u{a7c1}");
+    let code = |c: &str| format!("- U-1: \"keep code {c}\" — scope x; user\n");
+    let appr = |c: &str| {
+        format!(
+            "- U-4: approval \"push {c} now\" — action push {c} · targets branch x @ 1a2b3c4 · once · not yet used\n"
+        )
+    };
+    let one = |name, user: &str, dec: &str, mine: String, code: i32, says: &str| {
+        let base = handoff(SID, "09:00", user, dec, "");
+        let steps = vec![begin(&[]), body(1, mine), publish(1, code, &[says])];
+        chain(name, laid().file(BASE, base), steps)
+    };
+    let mut chains = vec![
+        one(
+            "ids that are one as doubles",
+            "- U-9007199254740993: \"later\" — scope x; user\n- U-9007199254740992: \"before\" — scope y; user\n",
+            "",
+            draft("", "", ""),
+            0,
+            "ledger-carried U-9007199254740992, U-9007199254740993",
+        ),
+        chain(
+            "a digit of another script in a date's fraction",
+            with_own(),
+            vec![
+                begin(&[]),
+                put(
+                    &format!("{B}/2026-10-21_13-30-00_5e55a001_later.md"),
+                    handoff(
+                        SID,
+                        "13:30",
+                        "- U-7: \"never force-push\" — scope repo; user\n",
+                        "",
+                        "",
+                    )
+                    .replace("13:30:00+03:00", "13:30:00.\u{661}Z"),
+                ),
+                body(1, draft("", "", "")),
+                publish(1, 0, &["ADVISORY ledger-newer", "U-7"]),
+            ],
+        ),
+    ];
+    if lower.unwrap().stdout == b"0" {
+        chains.push(one(
+            "an old quote",
+            &code(up),
+            "",
+            draft(&code(low), "", ""),
+            0,
+            "ledger-words U-1",
+        ));
+        chains.push(one(
+            "an approval's words",
+            "",
+            &appr(up),
+            draft("", &appr(low), ""),
+            3,
+            "approval-dropped U-4",
+        ));
+    }
+    check(&s, &chains);
+}
+
 fn git(dir: &Path, args: &[&str]) {
     let mut k = Command::new("git");
     k.arg("-C").arg(dir);
@@ -1054,6 +1356,52 @@ fn an_approval_from_one_handoff_to_the_next() {
         spent("ended, another id", cx, REVOKED, "U-21", ended),
     ];
     check(&s, &chains);
+}
+
+/// The one answer that is another on purpose (README, the accepted differences of publish): the id of an ended
+/// approval is given out again, and Perl files a `ledger.md` that the stage does not have.
+#[test]
+fn a_ledger_file_that_is_not_there() {
+    use Side::{Native, Perl};
+    let s = Stage::new("lg-made-up");
+    let ended = format!("{WINDOW}- Superseded: U-5 by U-3 (2026-10-21 08:00 +0300)\n");
+    let c = chain(
+        "an ended id again",
+        heard(laid().file(BASE, handoff(SID, "09:00", &ended, "", ""))),
+        vec![
+            begin(&[]),
+            body(1, draft("", &stands(STANDING), "")),
+            publish(1, 0, &["ADVISORY approval-quote", WROTE]),
+        ],
+    );
+    let dir = s.dir.join("h");
+    let perl = play(&s, &dir, &c, [Perl, Perl]);
+    for by in [[Native, Native], [Perl, Native]] {
+        let mut native = play(&s, &dir, &c, by);
+        let (p, n) = (&perl[1], native[1].clone());
+        assert_eq!((p.code, &p.out), (n.code, &n.out));
+        let warning = String::from_utf8_lossy(&p.err).into_owned();
+        assert!(warning.contains("uninitialized value"), "{warning}");
+        assert!(n.err.is_empty(), "{:?}", String::from_utf8_lossy(&n.err));
+        let filed = |s: &Seen| -> Vec<String> {
+            let l = s.left.iter().filter(|l| l.contains("/evidence"));
+            l.cloned().collect()
+        };
+        assert!(filed(&n).is_empty(), "{:?}", filed(&n));
+        let of_perl = filed(p);
+        assert!(
+            of_perl
+                .iter()
+                .any(|l| l.contains("/ledger.md\" file 600 t0 \"\"")),
+            "{of_perl:#?}"
+        );
+        // and nothing else differs
+        let mut same = perl.clone();
+        same[1].err.clear();
+        same[1].left.retain(|l| !l.contains("/evidence"));
+        native[1] = n;
+        assert_eq!(apart(&c, &same, &native, "native"), None);
+    }
 }
 
 /// In a plugin's handoff turn nothing is usable, and a standing one may come back.

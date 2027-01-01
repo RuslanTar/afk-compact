@@ -74,8 +74,31 @@ pub fn head(s: &PStr, n: usize) -> PStr {
     PStr { b, utf8: true }
 }
 
+/// The capitals that came after Unicode 13, the version Perl 5.34 has (a test compares the whole table).
+const LATER_CAPITALS: [(u32, u32); 18] = [
+    (0x1c89, 0x1c89),
+    (0x2c2f, 0x2c2f),
+    (0xa7c0, 0xa7c0),
+    (0xa7cb, 0xa7cc),
+    (0xa7ce, 0xa7ce),
+    (0xa7d0, 0xa7d0),
+    (0xa7d2, 0xa7d2),
+    (0xa7d4, 0xa7d4),
+    (0xa7d6, 0xa7d6),
+    (0xa7d8, 0xa7d8),
+    (0xa7da, 0xa7da),
+    (0xa7dc, 0xa7dc),
+    (0x10570, 0x1057a),
+    (0x1057c, 0x1058a),
+    (0x1058c, 0x10592),
+    (0x10594, 0x10595),
+    (0x10d50, 0x10d65),
+    (0x16ea0, 0x16eb8),
+];
+
 /// Perl's `lc`: ASCII letters of a byte string (no locale, no unicode_strings), every letter of a
-/// character string, one character at a time (no final-sigma rule, as Perl's).
+/// character string, one character at a time (no final-sigma rule, as Perl's). The table is Unicode 13's, as
+/// Perl 5.34's: a later letter pair stays two letters.
 pub fn lc(s: &PStr) -> PStr {
     if !s.utf8 {
         return PStr {
@@ -85,7 +108,12 @@ pub fn lc(s: &PStr) -> PStr {
     }
     let mut b = Vec::with_capacity(s.b.len());
     for cp in s.code_points() {
-        match u32::try_from(cp).ok().and_then(char::from_u32) {
+        let later = |c: &char| {
+            let c = *c as u32;
+            LATER_CAPITALS.iter().any(|(a, b)| (*a..=*b).contains(&c))
+        };
+        let c = u32::try_from(cp).ok().and_then(char::from_u32);
+        match c.filter(|c| !later(c)) {
             Some(c) => c
                 .to_lowercase()
                 .for_each(|l| crate::jsonc::push_utf8(&mut b, u64::from(l as u32))),
@@ -567,6 +595,34 @@ pub fn trace(step: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every character's `lc`, against Perl's, where its table is Unicode 13's as Perl 5.34's.
+    #[test]
+    fn lower_case_is_perls() {
+        let script = "use Unicode::UCD; exit 0 if Unicode::UCD::UnicodeVersion() ne '13.0.0'; binmode STDOUT, ':utf8'; \
+                      for (0x100 .. 0x10ffff) { next if $_ >= 0xd800 && $_ < 0xe000; my $c = chr; my $l = lc $c; \
+                      print $c, $l, qq(\\n) if $l ne $c }";
+        let Some(out) = crate::rx::perl_run(script, &[], Vec::new()).filter(|o| !o.is_empty())
+        else {
+            return; // no perl, or one of another Unicode
+        };
+        let perl = String::from_utf8(out).unwrap();
+        let chars = (0x100..=0x10ffff).filter_map(char::from_u32);
+        let here: String = chars
+            .filter_map(|c| {
+                let l = lc(&text(c.to_string().as_bytes()));
+                let l = String::from_utf8(l.b).unwrap();
+                (l != c.to_string()).then(|| format!("{c}{l}\n"))
+            })
+            .collect();
+        let only = |a: &str, b: &str| -> Vec<String> {
+            let b: std::collections::HashSet<&str> = b.lines().collect();
+            let l = a.lines().filter(|l| !b.contains(l));
+            l.map(|l| l.chars().map(|c| format!("{:x} ", c as u32)).collect())
+                .collect()
+        };
+        assert_eq!((only(&here, &perl), only(&perl, &here)), (vec![], vec![]));
+    }
 
     /// The disk says only at the close that the data did not get there: the file that was there
     /// stays whole, and the caller hears of it.
