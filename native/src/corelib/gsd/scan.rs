@@ -1623,6 +1623,7 @@ pub fn scan(
     brand: &PStr,
 ) -> (Scan, Status) {
     let deadline = timefmt::clock_ms() + budget_ms;
+    gave_up();
     let keys: Vec<PStr> = names.values().cloned().collect();
     let dn = join(";", &keys);
     let mut s = Scan::new(map(Vec::new()), names, brand);
@@ -1684,6 +1685,10 @@ pub fn scan(
         }
         off += l.b.len() as u64;
         s.line(&l, &mut cwd);
+        // the cache stays as it was: the row is read again next time
+        if gave_up() {
+            return (s, Status::Unread);
+        }
     }
     if let Some(c) = cache {
         let all = map(vec![

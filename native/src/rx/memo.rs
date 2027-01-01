@@ -20,7 +20,7 @@
 //! is not taken: [`Memo::new`] gives None. A lookaround that reads far at every place can still take the text's
 //! length squared, so the steps of a search are counted ([`STEPS`]).
 
-use super::Groups;
+use super::{Groups, Work};
 use fancy_regex::{Assertion, Expr, LookAround};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
@@ -29,10 +29,11 @@ use std::time::Instant;
 const MAX_OPS: usize = 1 << 20;
 /// The most choices times positions that are remembered (one bit each).
 const MAX_SEEN: usize = 1 << 31;
-/// The most steps of one search, over all its starts, and as many more for each byte of the text as
-/// [`STEPS_A_BYTE`] says: at 10 to 17 ns for each, less than two seconds for a text of some 100 KB.
+/// The most steps of one search ([`Work`]), over all its starts, and as many more for each byte of the text as
+/// [`STEPS_A_BYTE`] says: at 10 to 17 ns for each, less than two seconds for a text of some 100 KB, and several
+/// times that where most of them are taken inside a lookaround or an atomic group, whose memory is a set.
 pub const STEPS: usize = 100_000_000;
-const STEPS_A_BYTE: usize = 64;
+pub const STEPS_A_BYTE: usize = 64;
 /// What an answer that is kept counts, in steps, so that [`STEPS`] bounds the memory too.
 const KEPT: usize = 16;
 const NONE: usize = usize::MAX;
@@ -321,9 +322,9 @@ pub struct Search<'a> {
     /// The end of a lookaround's body or an atomic group from a place; a lookaround's: any end.
     known: HashMap<(usize, usize), Option<usize>>,
     deadline: Option<Instant>,
-    steps: usize,
-    most: usize,
-    /// The step at which the clock is read next.
+    /// What it may still take.
+    work: &'a Work,
+    /// Steps until the clock is read next.
     look_up: usize,
 }
 
@@ -335,16 +336,24 @@ enum Back {
 
 impl<'a> Search<'a> {
     /// None: too much to remember.
-    pub fn new(m: &'a Memo, text: &'a str, deadline: Option<Instant>) -> Option<Search<'a>> {
+    pub fn new(
+        m: &'a Memo,
+        text: &'a str,
+        deadline: Option<Instant>,
+        work: &'a Work,
+    ) -> Option<Search<'a>> {
         let bits = m.splits.checked_mul(text.len() + 1)?;
+        // the memory is laid out anew for each match of a global search
+        if bits <= MAX_SEEN {
+            let _ = work.take(bits >> 11);
+        }
         (bits <= MAX_SEEN).then(|| Search {
             m,
             text,
             seen: vec![0; bits / 64 + 1],
             known: HashMap::new(),
             deadline,
-            steps: 0,
-            most: STEPS + STEPS_A_BYTE * text.len(),
+            work,
             look_up: 4096,
         })
     }
@@ -410,7 +419,8 @@ impl<'a> Search<'a> {
     }
 
     fn keep(&mut self, pc: usize, i: usize, end: Option<usize>) {
-        self.steps += KEPT;
+        // a budget spent here ends the search at its next step
+        let _ = self.work.take(KEPT);
         self.known.insert((pc, i), end);
     }
 
@@ -435,13 +445,12 @@ impl<'a> Search<'a> {
                 }
             };
             loop {
-                self.steps += 1;
-                if self.steps > self.most {
+                if self.work.take(1).is_none() {
                     return Err("the match takes too many steps");
                 }
-                // about every 4096 steps: a body's answer adds more than one
-                if self.steps >= self.look_up {
-                    self.look_up = self.steps + 4096;
+                self.look_up -= 1;
+                if self.look_up == 0 {
+                    self.look_up = 4096;
                     if self.deadline.is_some_and(|d| Instant::now() >= d) {
                         return Err("the deadline passed");
                     }

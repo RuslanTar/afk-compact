@@ -5,6 +5,7 @@
 //!   operators over decoded JSON that the other two share;
 //! - `scan`: the transcript's rows, the driver's state, `scan`;
 //! - `background`: the work that runs on after a turn;
+//! - `blocks`: the patterns that read an opening mark again, matched by hand;
 //! - `state`: STATE.md, `session` and its lines.
 //!
 //! The scan's state is a decoded JSON object ([`Val`]), as Perl's `$st` is a hash: it is written to
@@ -22,9 +23,11 @@ use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::{OsKind, fs, is_absolute};
 use crate::rx::{Flags, Groups, Hay, Rx};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 pub mod background;
+mod blocks;
 pub mod scan;
 pub mod state;
 pub(crate) mod testgsd;
@@ -336,19 +339,40 @@ pub(crate) fn slice(s: &PStr, from: usize, to: usize) -> PStr {
     }
 }
 
-/// `$s =~ /re/` with its groups. An engine that gives up (its stack) reads as no match.
+thread_local! {
+    static GAVE_UP: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether a match since the last call could not be told: an engine at its limit. Then nothing that was read
+/// counts, and the session is `unread`.
+pub(crate) fn gave_up() -> bool {
+    GAVE_UP.replace(false)
+}
+
+/// The answer of an engine; none, and noted ([`gave_up`]), when it gave up.
+fn told<T: Default>(r: Result<T, crate::rx::RxErr>) -> T {
+    r.unwrap_or_else(|_| {
+        GAVE_UP.set(true);
+        T::default()
+    })
+}
+
+/// `$s =~ /re/` with its groups.
 pub(crate) fn caps<'a>(re: &Rx, s: &'a PStr) -> Option<Caps<'a>> {
-    let g = re.captures_at(&Hay::new(s), 0).ok().flatten()?;
+    let g = told(re.captures_at(&Hay::new(s), 0))?;
     Some(Caps { s, g })
 }
 
 pub(crate) fn hit(re: &Rx, s: &PStr) -> bool {
-    re.is_match(&Hay::new(s)).unwrap_or(false)
+    told(re.is_match(&Hay::new(s)))
 }
 
 /// Every match of `/re/g`.
 pub(crate) fn every<'a>(re: &Rx, s: &'a PStr) -> Vec<Caps<'a>> {
-    let l = re.all(&Hay::new(s)).unwrap_or_default();
+    caps_of(s, told(re.all(&Hay::new(s))))
+}
+
+fn caps_of(s: &PStr, l: Vec<Groups>) -> Vec<Caps<'_>> {
     l.into_iter().map(|g| Caps { s, g }).collect()
 }
 
@@ -364,14 +388,19 @@ pub(crate) fn replace(
     } else {
         every(re, s)
     };
+    (put(s, &l, with), l.len())
+}
+
+/// The text with each match replaced.
+fn put(s: &PStr, l: &[Caps], with: impl Fn(&Caps) -> PStr) -> PStr {
     let mut out = Vec::new();
     let mut from = 0;
-    for c in &l {
+    for c in l {
         out.extend([slice(s, from, c.start()), with(c)]);
         from = c.end();
     }
     out.push(slice(s, from, s.b.len()));
-    (util::cat(&out.iter().collect::<Vec<_>>()), l.len())
+    util::cat(&out.iter().collect::<Vec<_>>())
 }
 
 /// `s/re//` once.
@@ -844,9 +873,6 @@ fn unquote(c: &PStr) -> PStr {
     replace(re, c, false, one).0
 }
 
-const HEREDOC: &str =
-    r#"<<-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|\z)"#;
-
 /// gsd::bash_calls: the gsd-tools runs of one Bash command that read or change planning state.
 pub fn bash_calls(c: &Val) -> Vec<BashCall> {
     let Some(c) = c.plain() else {
@@ -855,7 +881,7 @@ pub fn bash_calls(c: &Val) -> Vec<BashCall> {
     if !has!(&c.b, "gsd-tools") && !has!(&c.b, "gsd_run") {
         return Vec::new();
     }
-    let c = replace(rx!(HEREDOC, "s"), &c, false, |_| PStr::ascii("")).0;
+    let c = put(&c, &caps_of(&c, blocks::heredocs(&c)), |_| PStr::ascii(""));
     let c = unquote(&c);
     let at = r"(?:\A|[;&|\n(`]|\$\()[ \t]*(?:(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*|env|command|exec|time)[ \t]+)*";
     let tool = concat!(
@@ -935,11 +961,10 @@ fn self_pause(c: &Val, dw: &Val) -> bool {
     if !pause_write(c) {
         return false;
     }
-    let doc = rx!(
-        r#"<<-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1([^\n]*)\n.*?\n[ \t]*\2[ \t]*(?=\n|\z)"#,
-        "s"
-    );
-    let (u, _) = replace(doc, &c.text(), false, |m| cat!("<<", m.text(2), m.text(3)));
+    let c = c.text();
+    let u = put(&c, &caps_of(&c, blocks::heredocs(&c)), |m| {
+        cat!("<<", m.text(2), m.text(3))
+    });
     // quoted text blanked but a span that is only a path
     let quoted = rx!(r#"("(?:[^"\\]|\\.)*"|'[^']*')"#, "s");
     let path = rx!(r#"\A(["'])[^\s"'|;&<>`]*\1\z"#);
@@ -963,9 +988,9 @@ fn runs_gsd(t: &PStr) -> bool {
     if !has!(&t.b, "gsd_run") && !has!(&t.b, "gsd-tools") {
         return false;
     }
-    let fence = rx!(r"^[ \t]*(```|~~~)[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", "ms");
-    let mut code: Vec<PStr> = every(fence, t).iter().map(|m| m.text(2)).collect();
-    let (t, _) = replace(fence, t, false, |_| PStr::ascii(""));
+    let blocks = caps_of(t, blocks::fences(t));
+    let mut code: Vec<PStr> = blocks.iter().map(|m| m.text(2)).collect();
+    let t = put(t, &blocks, |_| PStr::ascii(""));
     code.extend(every(rx!(r"`([^`\n]+)`"), &t).iter().map(|m| m.text(1)));
     code.into_iter()
         .any(|c| !bash_calls(&Val::Str(c)).is_empty())
@@ -1000,10 +1025,6 @@ fn asks(t: &PStr) -> bool {
         r"\A(?:[-*+\x{2022}]|\(?(?:[0-9]{1,2}|[A-Za-z])[.)]|option\s+(?:[0-9]{1,2}|[A-Za-z])[.):])\s",
         "i"
     );
-    let choices = rx!(
-        r"(\*{1,3}|`|\b_)[^*`]+?\1(?:,|,?\s*(?:or\b|/|\|))\s*(\*{1,3}|`|_)[^*`]+?\2",
-        "i"
-    );
     let n = l.len();
     let mut list = false;
     while let Some(o) = l.last() {
@@ -1018,7 +1039,7 @@ fn asks(t: &PStr) -> bool {
             list = true;
         } else if util::length(&o) > 120 || is_ask(Some(&o)) {
             break;
-        } else if hit(choices, &o) {
+        } else if blocks::choices(&o) {
             list = true;
         } else if !hit(rx!(r"\A(?:[0-9]{1,2}|[A-Za-z]):\s"), &plain)
             && !hit(rx!(r"\A(?:\*{1,3}|_{1,3}|~~|`)[^\s*_~`]"), &o)

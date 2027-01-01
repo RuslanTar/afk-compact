@@ -55,6 +55,31 @@ for my $f (sort glob("$repo/tests/helper/cases/*/*/case.json")) {
     }
 }
 File::Path::make_path("$tmp/cache");
+if ($what eq 'spans') {
+    # here-documents, fences and choices put together from their parts, and long ones that do not close
+    my @doc = ('<<', '<<', '<<-', '<<<', "'", '"', 'A', 'AB', 'ABB', 'B', '_a1', '1', ' ', "\t", "\n", "\n", "\n", "\nA\n", "\nAB\n", "\n A\t\n", "\nA", 'x', '-', "\r", "\x{e9}");
+    my @fence = ('```', '```', '~~~', '~~~', '````', '`', '~', ' ', "\t", "\n", "\n", "\n", "\n```\n", "\n~~~\n", 'sh', 'x', "\r", "\x{e9}");
+    my @mark = ('*', '*', '**', '***', '`', '`', '_', '_', '_', 'a', 'b c', ' ', ',', ', ', ' or ', 'or', 'OR', '/', '|', 'x', '1', "\x{e9}", "\x{2019}", "\x{a0}", "\n", 'order');
+    my $some = sub { my ($set, $n) = @_; return join '', map { $set->[rnd(scalar @$set)] } 0 .. rnd($n) };
+    my @open = ('<<A', '<<AB', '<<ABB', '<<-AB', "<<'A'", '<<"AB"', "<<'A", '<< _a1', '<<A1');
+    my @m = ('*', '**', '***', '`', '_', '_', '*', '****');
+    for (1 .. 9000) {
+        call('gsd_spans', $some->(\@doc, 16));
+        call('gsd_spans', $some->(\@doc, 2) . join '', map { $open[rnd(scalar @open)] . $some->(\@doc, 6) . "\n" . $some->(\@doc, 6) } 0 .. rnd(3));
+        call('gsd_spans', $some->(\@fence, 16));
+        # a mark, a text and the mark again, a word between, and the same
+        my @p = map { my $k = $m[rnd(scalar @m)]; $k . $some->(['a', 'b c', '_', ' ', "\x{e9}", 'x'], 2) . (rnd(5) ? $k : $m[rnd(scalar @m)]) } 0 .. 1 + rnd(2);
+        call('gsd_spans', $some->([ '', '', '', 'x', ' ', '*', '_' ], 1) . join($some->([ ', ', ',', ' or ', '/', ' | ', 'or', ' OR ', ', or ', ' ', "\x{a0}/", 'orx' ], rnd(4) ? 0 : 1), @p));
+        call('gsd_spans', $some->(\@mark, 16));
+    }
+    call('gsd_spans', $_) for
+        "~~~sh\n" x 5 . 'x' x 12000 . "\n```sh\ngsd_run state begin-phase 3\n```\n",
+        '<<A' . 'B' x 2000 . "\n" . 'x' x 6000 . "\ngsd_run state begin-phase 3\nA\n",
+        ('<<A' . 'B' x 90 . "\nx\nA\n") x 20 . 'gsd_run state begin-phase 3',
+        join('', map { "x=\$((1 << $_))\n" } 'A' .. 'E') . "cat > notes.md <<'DOC'\n" . "some words of a note\n" x 600 . "gsd-tools state begin-phase 3\nDOC\n",
+        '*a*, *b*', '**a** / **b**', '_a_ or _b_', '`a`,`b`', '***a**, *b*', '_a_b_, _c d_', "*a* or\x{2019} *b*";
+    exit;
+}
 if ($what eq 'texts') {
     my @t = map { fill($_) } sort keys %text;
     my @bits = (' ', ' ', "\n", '--ws', '--ws=', "'", '"', '$(', ')', 'gsd_run', 'gsd-tools.cjs', 'node "/x/gsd-tools.cjs"', 'query', 'phase.complete', 'phase complete',
@@ -63,6 +88,13 @@ if ($what eq 'texts') {
                 'commit', '<<EOF', 'EOF', "<<'X'", 'X', '```', '~~~', 'and', 'then', '/gsd-pause-work', '?', '**', '- ', '1.', 'a)', 'Option 2:', '`b`', '/', 'or', "\x{e9}", "\x{ff1f}", "\x{a0}", '#', 'resume', '(resume)', '--order', '3,4', '--wave');
     for (1 .. 6000) { push @t, join('', map { my $b = $bits[rnd(scalar @bits)]; rnd(3) ? "$b " : $b } 0 .. rnd(14)) }
     call('gsd_text', $_) for @t, '', ' ', "\xff\xfe gsd_run state";
+    # openings that never close, and runs behind or inside of what does
+    my $run = "\ngsd_run state begin-phase 3\n";
+    call('gsd_text', $_) for
+        "~~~sh\n" x 5 . 'x' x 12000 . "\n```sh${run}```\n",
+        '<<A' . 'B' x 2000 . "\n" . 'x' x 6000 . "${run}A\n",
+        join('', map { "x=\$((1 << $_))\n" } 'A' .. 'E') . "cat > notes.md <<'DOC'\n" . "some words of a note\n" x 600 . "gsd-tools state begin-phase 3\nDOC\n",
+        "What next?\n" . '_a ' x 30 . "\n*b* or *c*\n";
     my @st = ("---\nstatus: a\n---\n", "---\nstatus: 'x y'\ncurrent_phase: \"3\"\nstatus: z\n---\nStopped at: here\n**Last activity:** 2026\n", "- **Current Phase**: 4 of 9  \r\n> status : go\r",
               "", "nothing", "---\nstatus:\n---\nStatus: \x{e9}t\x{e9} " . ('long ' x 40) . "\nphase: 1\n", "\xff\nstatus: \xe9 x\n", "stopped at 5\nlast activity: a\tb   c\n");
     my $k = 0;
@@ -156,7 +188,19 @@ sub answer {
     my ($s) = @_;
     return { status => t($s->{status}), lines => [map { t($_) } @{ $s->{lines} }], reenter => t(($s->{reenter} || [])->[0]), map { $_ => t($s->{$_}) } qw(mode state workstream root) };
 }
+# the patterns blocks.rs matches by hand, as they stand in gsd.pm
+my $own = util::read_file($INC{'gsd.pm'});
+sub pattern { my ($re) = @_; index($own, $re) >= 0 or die "not in gsd.pm: $re"; return $re }
+my $DOC = do { my $p = pattern(q{<<-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1([^\n]*)\n.*?\n[ \t]*\2[ \t]*(?=\n|\z)}); qr/$p/s };
+pattern(q{<<-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|\z)});
+my $FENCE = do { my $p = pattern(q{^[ \t]*(```|~~~)[^\n]*\n(.*?)^[ \t]*\1[ \t]*$}); qr/$p/ms };
+my $CHOICES = do { my $p = pattern(q{(\*{1,3}|`|\b_)[^*`]+?\1(?:,|,?\s*(?:or\b|/|\|))\s*(\*{1,3}|`|_)[^*`]+?\2}); qr/$p/i };
 my %F = (
+    gsd_spans => sub {
+        my $t = util::text($_[0]);
+        my $all = sub { my ($re) = @_; my @l; while ($t =~ /$re/g) { push @l, [map { defined $-[$_] ? t("$-[$_]-$+[$_]") : undef } 0 .. $#+] } return \@l };
+        return [$all->($DOC), $all->($FENCE), f($t =~ $CHOICES)];
+    },
     gsd_text => sub {
         my $t = util::text($_[0]);
         my @k = gsd::_keep($t);
@@ -386,6 +430,31 @@ fn a_damaged_cache_makes_no_driver_active() {
 #[test]
 fn texts_match_perl() {
     same("texts", 6000);
+}
+
+/// The patterns that are matched by hand, over made texts: each match and group.
+#[test]
+fn blocks_matched_by_hand_are_perls() {
+    let (calls, p, n) = both("spans", 45_000);
+    let differ = (0..calls.len()).filter(|&i| p[i] != n[i]);
+    let differ: Vec<String> = differ
+        .map(|i| {
+            format!(
+                "{}\n  perl {}\n  native {}",
+                calls[i],
+                shown(&p[i]),
+                shown(&n[i])
+            )
+        })
+        .collect();
+    let first = differ[..differ.len().min(8)].join("\n");
+    assert!(differ.is_empty(), "{} differ\n{first}", differ.len());
+    let with = |x: &str| p.iter().filter(|l| l.contains(x)).count();
+    let documents = calls.len() - with(r#""v":[[],"#);
+    let fenced = with(r#""v":[[],[["#);
+    let choices = with(r#"],"n:1"]"#);
+    println!("{documents} with a here-document, {fenced} fenced, {choices} choices");
+    assert!(documents > 1_000 && fenced > 1_000 && choices > 1_000);
 }
 
 #[test]
