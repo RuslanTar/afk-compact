@@ -1635,6 +1635,13 @@ class Replayer:
             env["STORE_REPLAY_VALUES"] = json.dumps({k: os.fsdecode(v) for k, v in written.items()})
         # a cmd= helper's STORE_PLUGIN_ROOT; on Windows TEMP, TMP and USERPROFILE
         env = replay_os.helper_env(env, helper, self.plugin, WINDOWS, stock=self.is_stock)
+        if self.is_stock:
+            import threading
+            self.dbg = getattr(self, "dbg", None) or {}
+            f = self.dbg[threading.get_ident()] = "C:/t/dbg-{}.txt".format(threading.get_ident())
+            if os.path.exists(f):
+                os.unlink(f)
+            env["GIT_TRACE"] = f
         if WINDOWS:
             for k in ("SYSTEMROOT", "COMSPEC", "PATHEXT", "WINDIR"):
                 if k in os.environ:
@@ -1815,6 +1822,13 @@ class Replayer:
             if isinstance(got, tuple):
                 return None, "the stock replay did not run: {}".format(" ".join([got[0]] + got[1][:1]))
             side = normalize.Side(got["actual"], Layered(got["mem"], blobs), pre=False)
+            idx = {k: side.kept(k) for k in side.post_map if normalize._kind_of(k) == "git-index"}
+            import threading
+            f = st.dbg.get(threading.get_ident())
+            tr = open(f, errors="replace").read() if f and os.path.exists(f) else "no git trace"
+            sys.stdout.write("DBG {} exit {!r} ms {} index {!r}\n  out {!r}\n  err {!r}\n  trace {}\n".format(
+                rec["id"], got["actual"]["exit"], got["elapsed"], idx, got["out"][:500],
+                got["mem"].get(got["actual"]["stderr"]["sha"])[:800], tr[:6000].replace("\n", "\n    ")))
             return {k for k in side.post_map if normalize._kind_of(k) == "git-index" and side.kept(k) is False}, None
         except Exception as e:
             return None, "stock replay error: {!r}".format(e)
