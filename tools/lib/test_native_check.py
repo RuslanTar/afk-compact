@@ -133,6 +133,15 @@ class NativeGate(unittest.TestCase):
             m = re.search(r"(?m)^our @NATIVE_SLICE = qw\(([^)]*)\);$", f.read())
         self.assertEqual(m.group(1).split(), have)
 
+    def test_only_ported_commands_are_routed(self):
+        """src/native/routing.json sends no command to the native helper that has no RUN there"""
+        import json
+        with open(os.path.join(REPO, "src", "native", "routing.json"), encoding="utf-8") as f:
+            subs = [r.split("+")[0] for r in json.load(f)["native"]]
+        with open(os.path.join(REPO, "native", "src", "corelib", "cmd", "mod.rs"), encoding="utf-8") as f:
+            m = re.search(r"pub const PORTED: &\[&str\] = &\[(.*?)\];", f.read(), re.S)
+        self.assertEqual(sorted(set(subs) - set(re.findall(r'"([a-z-]+)"', m.group(1)))), [])
+
     def test_ported_files_are_testcmd_ported(self):
         p = ported()
         self.assertEqual(len(p), len(set(p)))

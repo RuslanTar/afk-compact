@@ -49,6 +49,7 @@ tests/fixtures/**	fix
 tools/fixtures-gen	fix
 tools/beta-analyze	watch
 src/launcher.tmpl	core
+src/native-probe.pl	core
 # The opt-in restart launcher and its shell cases.
 src/claude-launcher.tmpl	core
 tests/launcher/**	core

@@ -3,7 +3,7 @@
 //!
 //! | way out                    | command mode                         | hook mode |
 //! |----------------------------|--------------------------------------|-----------|
-//! | `exit(code)`               | code                                 | 0 (any code: the launcher reruns a 126 or 127 in Perl) |
+//! | `exit(code)`               | code                                 | 0 (any code: after another one the launcher takes the file for one that cannot run) |
 //! | a panic (any thread)       | 70, one stderr line                  | 0, after `on_hook_panic`'s row |
 //! | TERM, INT, HUP (unix); a Windows console event as INT or TERM (`plat::console_event_signal`) | the signal again at its default, so the process dies by it as Perl does (a shell shows 143, 130, 129); while a `SignalCatch` lives, the code it maps the signal to (`child_wait`: 143 for all three, util::run's rule; `wait`'s 130 and 143), with no stdout flush | 0 |
 //! | the hook watchdog          | -                                    | 0         |

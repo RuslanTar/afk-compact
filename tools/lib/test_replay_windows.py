@@ -451,6 +451,13 @@ class HelperEnv(unittest.TestCase):
         # the stock reference runs the launcher, which sets it (native branch only)
         self.assertNotIn("STORE_PLUGIN_ROOT", replay_os.helper_env(env, "cmd=bash.exe x-store", "/p", False, stock=True))
 
+    def test_a_cmd_helper_that_is_the_sh_shim_runs_perl(self):
+        for helper in ("cmd=C:/Git/bin/bash.exe $PLUGIN/scripts/x-store", "cmd=/bin/sh /p/scripts/x-store -v"):
+            self.assertEqual(replay_os.helper_env({}, helper, "/p", False)["STORE_HELPER"], "perl")
+            self.assertEqual(replay_os.helper_env({"STORE_HELPER": "native"}, helper, "/p", False)["STORE_HELPER"], "native")
+        for helper in ("cmd=C:/p/scripts/x-store.exe", "cmd=/p/scripts/native/store-linux-amd64", "cmd=node /x/store.js", "native", None):
+            self.assertNotIn("STORE_HELPER", replay_os.helper_env({}, helper, "/p", False))
+
     def test_windows_names(self):
         env = {"HOME": "C:\\T\\replay-1/home", "TMPDIR": "C:\\T\\replay-1/tmpdir"}
         out = replay_os.helper_env(env, "cmd=C:\\kit\\store.exe", "c:\\T\\stage\\plugin", True)

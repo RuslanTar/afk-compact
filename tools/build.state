@@ -58,6 +58,7 @@
     "plugin/hooks/lib/spec.gen.ts",
     "plugin/scripts/afk-compact-claude",
     "plugin/scripts/afk-compact-store",
+    "plugin/scripts/native-probe.pl",
     "plugin/skills/handoff/SKILL.md",
     "plugin/skills/handoff/references/handoff-template.md",
     "plugin/skills/prune/SKILL.md",

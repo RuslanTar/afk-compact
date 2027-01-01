@@ -43,7 +43,9 @@
 #                  cmd=<argv prefix>  run this command (words split on spaces, placeholders
 #                          filled, e.g. 'cmd=$STORE' or 'cmd=node /x/store.js') instead of the
 #                          staged launcher, for the steps that call the launcher
-#                Without --helper the launcher's own routing decides (today: Perl for all).
+#                With none of --helper, --mode, --native-subs and --native-bin: --mode perl. The
+#                launcher's own table routes to a build no staged plugin holds, so a plain run would
+#                be Perl's by the fallback, with the fallback's row in every session
 #   --native-subs LIST  STORE_NATIVE_SUBS for every helper call (test mode): the routing table
 #                for mixed runs
 #   --native-bin FILE  stage FILE, a build of native/ for this host, as the native helper (with a
@@ -657,6 +659,7 @@ for my $t (sort keys %ASSUME_MISSING) {
     next if grep({ $_ eq $t } @NEED_TOKENS) || $t =~ /\A(?:docker-image|docker-image-any|perl-module|fixture):./;
     die "run.pl: --assume-missing: $t is no need token (" . join(', ', @NEED_TOKENS) . ", docker-image:<name>, docker-image-any:<a|b>, perl-module:<name>, fixture:<path>)\n";
 }
+$MODE = 'perl' unless defined $MODE || defined $HELPER || defined $NATIVE_SUBS || defined $NATIVE_BIN;
 die "run.pl: --helper is perl, native, stub or cmd=<argv prefix>\n"
     if defined $HELPER && $HELPER !~ /\A(?:perl|native|stub|cmd=\S.*)\z/s;
 if (defined $MODE) {
