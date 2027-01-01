@@ -88,7 +88,9 @@ fn for_git_bash(argv: &[Vec<u8>]) -> Vec<Vec<u8>> {
         let drive = t[1] == b':' && v[0] != b'/';
         drive.then(|| [b"/", t[..1].to_ascii_lowercase().as_slice(), &t[2..]].concat())
     };
-    let is_path = |f: &[u8]| crate::args::PATH_FLAGS.iter().any(|p| p.as_bytes() == f);
+    // (`locate --arg` takes a path or a text)
+    let is_path =
+        |f: &[u8]| f == b"arg" || crate::args::PATH_FLAGS.iter().any(|p| p.as_bytes() == f);
     let mut out = Vec::with_capacity(argv.len());
     // the flag whose value may come next
     let mut flag: Option<&[u8]> = None;
@@ -186,6 +188,10 @@ mod tests {
             f(&["measure", "C:/h.md", "--json"]),
             "measure|/c/h.md|--json"
         );
+        assert_eq!(
+            f(&["locate", "--arg", r"C:\h\a b.md", "--sid", "x"]),
+            "locate|--arg|/c/h/a b.md|--sid|x"
+        );
         // a text stays, and a path that Git Bash reads already
         for l in [
             &["queue-add", "--question", "C:/x or D:/y?"][..],
@@ -193,6 +199,7 @@ mod tests {
             &["begin", "--topic=C:/x"],
             &["risk", "--cmd-file", "/c/x", "--cwd", "rel/x"],
             &["risk", "--cmd-file", "C:x"],
+            &["locate", "--arg", "LAB-3: see C:/x"],
             &["log", "{\"a\":\"C:/x\"}"],
         ] {
             assert_eq!(f(l), l.join("|"));

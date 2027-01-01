@@ -323,7 +323,11 @@ fn one_form(s: &PStr, os: crate::plat::OsKind) -> PStr {
         return s.clone();
     }
     // the pattern of a marker begins behind the first `:` that is not the drive's
-    let drive = path.iter().position(|&c| c == b':').map_or(0, |i| i + 1);
+    let verbatim = if path.starts_with(br"\\?\") { 4 } else { 0 };
+    let drive = match &path[verbatim..] {
+        [d, b':', ..] if d.is_ascii_alphabetic() => verbatim + 2,
+        _ => 0,
+    };
     let end = path[drive..]
         .iter()
         .position(|&c| c == b':')
@@ -533,6 +537,12 @@ mod tests {
         let f = |c: &str| String::from_utf8(one_form(&PStr::ascii(c), OsKind::Windows).b).unwrap();
         assert_eq!(f(r"exit:c:\a\b.output"), "exit:C:/a/b.output");
         assert_eq!(f(r"marker:C:\a\b:x\d+:y"), r"marker:C:/a/b:x\d+:y");
+        assert_eq!(
+            f(r"marker:\\srv\s\b.log:done\s+"),
+            r"marker://srv/s/b.log:done\s+"
+        );
+        assert_eq!(f(r"marker:\\?\C:\a:x\d:\w"), r"marker:C:/a:x\d:\w");
+        assert_eq!(f(r"exit:\\srv\s\b"), "exit://srv/s/b");
         for c in [
             r"marker:a\b:\d",
             "pid:7@1",

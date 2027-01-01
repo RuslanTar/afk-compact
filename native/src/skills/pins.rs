@@ -29,21 +29,29 @@ pub fn pin_read(c: &Sctx, sid: &PStr) -> Option<Val> {
 }
 
 /// A pin that Perl wrote under Git Bash (a `pin` that links a predecessor is its, session_cmds.rs) names its
-/// folders `/d/x`, which is no folder to a Windows program: read as `D:/x`.
+/// folders and its last handoff `/d/x`, which is no path to a Windows program: read as `D:/x`.
 fn own_folders(pin: &mut Val, os: OsKind) {
     if os == OsKind::Unix {
         return;
     }
-    for key in ["bucket_path", "resumed_from"] {
-        let p =
-            sutil::str_at(pin, key).filter(|p| p.b.starts_with(b"/") && !p.b.starts_with(b"//"));
-        if let Some((told, p)) = p.and_then(|p| Some((prune_paths::told(&p.b, os)?, p))) {
-            let p = PStr {
-                b: told,
-                utf8: p.utf8,
-            };
-            set(pin, key, Val::Str(p));
-        }
+    for key in ["bucket_path", "resumed_from", "worktree"] {
+        own_path(pin, key, os);
+    }
+    if let Val::Map(kv) | Val::Obj(kv) = pin
+        && let Some((_, last)) = kv.iter_mut().find(|(k, _)| util::is(k, "last_handoff"))
+    {
+        own_path(last, "path", os);
+    }
+}
+
+fn own_path(v: &mut Val, key: &str, os: OsKind) {
+    let p = sutil::str_at(v, key).filter(|p| p.b.starts_with(b"/") && !p.b.starts_with(b"//"));
+    if let Some((told, p)) = p.and_then(|p| Some((prune_paths::told(&p.b, os)?, p))) {
+        let p = PStr {
+            b: told,
+            utf8: p.utf8,
+        };
+        set(v, key, Val::Str(p));
     }
 }
 
@@ -85,9 +93,9 @@ mod tests {
 
     #[test]
     fn a_pin_of_perls_names_its_folders_for_windows() {
-        let perls = br#"{"bucket":"repo/hr","bucket_path":"/d/h/repo/hr","resumed_from":"/d/h/repo/hr/a.md"}"#;
-        let ours = br#"{"bucket":"repo/hr","bucket_path":"D:/h/repo/hr","resumed_from":"D:/h/repo/hr/a.md"}"#;
-        let other = br#"{"bucket":"/d/x","bucket_path":"/tmp/x","resumed_from":null}"#;
+        let perls = br#"{"bucket":"repo/hr","bucket_path":"/d/h/repo/hr","resumed_from":"/d/h/repo/hr/a.md","worktree":"/c/w","last_handoff":{"path":"/d/h/repo/hr/b.md","head":"/c/x"}}"#;
+        let ours = br#"{"bucket":"repo/hr","bucket_path":"D:/h/repo/hr","resumed_from":"D:/h/repo/hr/a.md","worktree":"C:/w","last_handoff":{"path":"D:/h/repo/hr/b.md","head":"/c/x"}}"#;
+        let other = br#"{"bucket":"/d/x","bucket_path":"/tmp/x","resumed_from":null,"last_handoff":{"path":"/tmp/x.md"}}"#;
         for (text, os, want) in [
             (&perls[..], OsKind::Windows, &ours[..]),
             (&ours[..], OsKind::Windows, &ours[..]),
@@ -96,6 +104,7 @@ mod tests {
         ] {
             let mut pin = jsonc::decode(text).unwrap();
             own_folders(&mut pin, os);
+            let want = jsonc::encode_bytes(&jsonc::decode(want).unwrap());
             assert_eq!(jsonc::encode_bytes(&pin), want, "{os:?}");
         }
     }

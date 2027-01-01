@@ -42,6 +42,34 @@ pub(super) fn temp_root(p: &PStr) -> bool {
     roots.any(|r| !r.is_empty() && under(p, r))
 }
 
+/// A path that a session named, as this system opens it. On Windows the Bash tool is Git Bash: its `/c/x` is
+/// `C:/x`, and its `/tmp` is the user's temp folder (`tmp`). None: no place here has that name. On unix a
+/// path is its own name.
+fn place(p: &PStr, tmp: Option<&[u8]>, os: OsKind) -> Option<PStr> {
+    if os == OsKind::Unix || plat::is_absolute(&p.b, os) {
+        return Some(p.clone());
+    }
+    let b = match p.b.strip_prefix(b"/tmp/") {
+        Some(rest) => util::join(&[tmp?, b"/", rest]),
+        None if p.b.starts_with(b"/") => crate::skills::prune_paths::told(&p.b, os)?,
+        None => return None,
+    };
+    Some(PStr { b, utf8: p.utf8 })
+}
+
+/// [`place`] on this machine.
+pub(crate) fn here(p: &PStr) -> Option<PStr> {
+    let env = temp_env();
+    place(p, temp_folder(env.as_deref()), OsKind::HOST)
+}
+
+/// A temp path of unix that has no place here (Windows): it is printed as missing, never dropped unsaid.
+fn elsewhere(p: &PStr) -> bool {
+    let b = p.b.strip_prefix(b"/private").unwrap_or(&p.b);
+    (b.starts_with(b"/tmp/") || b.starts_with(b"/var/folders/"))
+        && !b.split(|&c| c == b'/').any(|x| x == b"..")
+}
+
 /// sweep::_in_scope (RRP-07): the path as cleaned and as real must both be under a temp root, so neither a
 /// `..` nor a link leads out of one; a tasks/*.output counts wherever it is (its target still goes
 /// through the gates).
@@ -80,10 +108,15 @@ impl Found {
         }
     }
 
-    /// `_in_scope($p) && !$seen{$p}++`.
+    /// `_in_scope($p) && !$seen{$p}++`. A file that is there goes by its name here, another as it was named.
     fn cited(&mut self, p: PStr) {
-        if in_scope(&p) {
-            self.add(p);
+        match here(&p) {
+            Some(q) if in_scope(&q) => {
+                let there = fs::path(&q.b).exists();
+                self.add(if there { q } else { p });
+            }
+            None if cfg!(windows) && elsewhere(&p) => self.add(p),
+            _ => {}
         }
     }
 }
@@ -316,6 +349,13 @@ pub fn run(rc: &mut RunCtx, a: &Ask) -> Swept {
 /// One candidate: past the deadline it is only named, and one that an error ends counts as missing.
 fn one(rc: &mut RunCtx, p: &PStr, dest: &PStr, used: &mut u64, index: &[u8], deadline: i64) -> Row {
     let origin = Some(p.clone());
+    // (Windows would read `/tmp/x` on the drive this call runs on)
+    if cfg!(windows) && !util::is_abs(&p.b) {
+        return Row {
+            origin,
+            ..Row::default()
+        };
+    }
     let late = || {
         let m = std::fs::metadata(fs::path(&p.b)).ok();
         Row {
@@ -409,5 +449,61 @@ mod tests {
         for v in ["", "0", "01", "10000000", "-1", "1.5", "5\n", " 5", "x"] {
             assert_eq!(seam_ms(v), None, "{v:?}");
         }
+    }
+
+    #[test]
+    fn git_bashs_names_of_a_temp_file() {
+        let at = |p: &str, tmp: Option<&str>, os| {
+            let p = place(&PStr::ascii(p), tmp.map(str::as_bytes), os)?;
+            Some(String::from_utf8(p.b).unwrap())
+        };
+        let t = Some("C:/Users/me/AppData/Local/Temp");
+        for (p, want) in [
+            (
+                "/tmp/run.log",
+                Some("C:/Users/me/AppData/Local/Temp/run.log"),
+            ),
+            ("/c/t/run.log", Some("C:/t/run.log")),
+            ("C:/t/run.log", Some("C:/t/run.log")),
+            (r"C:\t\run.log", Some(r"C:\t\run.log")),
+            ("/var/folders/ab/x", None),
+            ("/private/tmp/x", None),
+            ("tmp/x", None),
+        ] {
+            assert_eq!(at(p, t, OsKind::Windows).as_deref(), want, "{p}");
+        }
+        assert_eq!(at("/tmp/x", None, OsKind::Windows), None);
+        assert_eq!(at("/tmp/x", t, OsKind::Unix).as_deref(), Some("/tmp/x"));
+        assert_eq!(at("x/y", t, OsKind::Unix).as_deref(), Some("x/y"));
+        for (p, want) in [
+            ("/tmp/x", true),
+            ("/private/tmp/x", true),
+            ("/var/folders/ab/x", true),
+            ("/tmp/../etc/x", false),
+            ("/home/me/x", false),
+        ] {
+            assert_eq!(elsewhere(&PStr::ascii(p)), want, "{p}");
+        }
+    }
+
+    /// A temp file is swept by whichever name the session gave it, and one that is gone is told.
+    #[cfg(windows)]
+    #[test]
+    fn a_temp_file_by_each_name() {
+        let d = crate::testkit::fresh_dir("sweep-names").unwrap();
+        let t = temp_env().unwrap();
+        let name = format!("sweep-names-{}.log", std::process::id());
+        let file = util::join(&[&t, b"/", name.as_bytes()]);
+        std::fs::write(fs::path(&file), "x").unwrap();
+        let drive = util::join(&[b"/", &file[..1], &file[2..]]);
+        let tmp = util::join(&[b"/tmp/", name.as_bytes()]);
+        let rows = [&tmp, &drive, &file, &b"/tmp/gone.log".to_vec()]
+            .map(|p| format!("{{\"path\":\"{}\"}}\n", String::from_utf8_lossy(p)));
+        std::fs::write(d.join("paths.jsonl"), rows.concat()).unwrap();
+        let got = candidates(&fs::os_text(d.as_os_str()), None);
+        std::fs::remove_file(fs::path(&file)).unwrap();
+        std::fs::remove_dir_all(&d).unwrap();
+        let got: Vec<Vec<u8>> = got.into_iter().map(|p| p.b).collect();
+        assert_eq!(got, [file, b"/tmp/gone.log".to_vec()]);
     }
 }

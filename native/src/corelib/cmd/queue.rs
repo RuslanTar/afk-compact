@@ -14,7 +14,7 @@ use crate::corelib::rc::{Init, RunCtx};
 use crate::corelib::settings_read::flags_from;
 use crate::corelib::util;
 use crate::jsonc::{self, PStr, Val};
-use crate::plat::fs;
+use crate::plat::{self, OsKind, fs};
 use crate::proc::run;
 use crate::timefmt;
 use std::ffi::OsString;
@@ -111,7 +111,7 @@ fn queue_check(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         }
     }
     let cmd = match given {
-        Some(p) => PStr::bytes(&absolute(p)),
+        Some(p) => PStr::bytes(&absolute(p, &fs::here().unwrap_or_default(), OsKind::HOST)),
         None => rc.settings.text("queue_cmd"),
     };
     if let Some(prog) = program(&mut r, &cmd, given.is_none()) {
@@ -129,28 +129,43 @@ fn schema(ctx: &Ctx) -> Option<Val> {
     jsonc::decode(&raw??).ok()
 }
 
-/// The program as given: File::Spec's rel2abs of a relative path.
-fn absolute(p: &[u8]) -> Vec<u8> {
-    if p.is_empty() || util::is_abs(p) {
-        return p.to_vec();
+/// The program as given: File::Spec's rel2abs of a path relative to the folder `here`. On Windows with `/`;
+/// `/x` and `C:x` name no place there and stay, to be refused.
+fn absolute(p: &[u8], here: &[u8], os: OsKind) -> Vec<u8> {
+    let p = plat::output_form(p, os);
+    let drive = os == OsKind::Windows && p.get(1) == Some(&b':');
+    if p.is_empty() || p[0] == b'/' || drive {
+        return p;
     }
-    canonical(&util::join(&[&fs::here().unwrap_or_default(), b"/", p]))
+    canonical(&util::join(&[here, b"/", &p]), os)
 }
 
 /// File::Spec::Unix's canonpath of an absolute path: no empty and no `.` parts, no `..` at the root;
-/// any other `..` stays.
-fn canonical(p: &[u8]) -> Vec<u8> {
+/// any other `..` stays. On Windows below the drive or the share, which stays as it is.
+fn canonical(p: &[u8], os: OsKind) -> Vec<u8> {
+    let head = match (os, p) {
+        (OsKind::Windows, [b'/', b'/', rest @ ..]) => {
+            let ends = rest.iter().enumerate().filter(|(_, c)| **c == b'/');
+            ends.map(|(i, _)| i + 2).nth(1).unwrap_or(p.len())
+        }
+        (OsKind::Windows, [_, b':', ..]) => 2,
+        _ => 0,
+    };
+    let (head, p) = p.split_at(head);
     let parts = p
         .split(|c| *c == b'/')
         .filter(|s| !matches!(*s, b"" | b"."));
-    let mut out = Vec::new();
+    let mut out = head.to_vec();
     for part in parts {
-        if part != b".." || !out.is_empty() {
+        if part != b".." || out.len() > head.len() {
             out.push(b'/');
             out.extend_from_slice(part);
         }
     }
-    if out.is_empty() { b"/".to_vec() } else { out }
+    if out.len() == head.len() {
+        out.push(b'/');
+    }
+    out
 }
 
 /// The checks of the file: the word that starts it when they pass.
@@ -371,5 +386,36 @@ fn keys(r: &mut Report, j: &Val, schema: Option<&Val>) {
             );
         }
         Some(_) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_relative_program_keeps_the_drive() {
+        let at = |p: &str, here: &str, os| {
+            String::from_utf8(absolute(p.as_bytes(), here.as_bytes(), os)).unwrap()
+        };
+        for (p, want) in [
+            ("bin/queue.exe", "C:/repo/bin/queue.exe"),
+            (r".\bin\queue.exe", "C:/repo/bin/queue.exe"),
+            ("bin//x/./q", "C:/repo/bin/x/q"),
+            (r"D:\q.exe", "D:/q.exe"),
+            ("/q.exe", "/q.exe"),
+            ("C:q.exe", "C:q.exe"),
+            ("", ""),
+        ] {
+            assert_eq!(at(p, "C:/repo", OsKind::Windows), want, "{p}");
+        }
+        assert_eq!(at("../q", "C:/", OsKind::Windows), "C:/q");
+        assert_eq!(at("q", "//srv/share/w", OsKind::Windows), "//srv/share/w/q");
+        assert_eq!(at("../q", "//srv/share", OsKind::Windows), "//srv/share/q");
+        // as File::Spec has it on unix, where `\\` is a letter of a name
+        assert_eq!(at("./a//b", "/w", OsKind::Unix), "/w/a/b");
+        assert_eq!(at("../q", "/", OsKind::Unix), "/q");
+        assert_eq!(at(r"a\b", "/w", OsKind::Unix), r"/w/a\b");
+        assert_eq!(at("/x/./y", "/w", OsKind::Unix), "/x/./y");
     }
 }

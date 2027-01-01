@@ -14,6 +14,7 @@ use super::{core, core_calls, gitfacts, live, pins, spec, stamp, stamps, store};
 use crate::corelib::gsd::Hash;
 use crate::corelib::{handoff_turn, lock_view, nonce, plugver, repomode, settings_read, util};
 use crate::jsonc::{self, Num, PStr, Val};
+use crate::plat::OsKind;
 use crate::plat::fs::{self, Died};
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -498,16 +499,21 @@ fn tmp_candidates(c: &Sctx, sid: &PStr) -> (Vec<Val>, usize) {
             let k = if d.at("path").defined() { "path" } else { "p" };
             util::plain_at(&d, k)
         });
-        let Some(p) = p.map(|p| cut_prefix(&p)) else {
+        let Some(p) = p.map(|p| cut_prefix(&p, OsKind::HOST)) else {
             continue;
         };
         if !seen.insert(p.key_form().into_owned()) {
             continue;
         }
-        let st = std::fs::metadata(fs::path(&p.b)).ok();
+        // (Git Bash's `/tmp/x` and `/c/x` have another name on Windows)
+        let at = crate::corelib::sweep::here(&p);
+        let st = at
+            .as_ref()
+            .and_then(|p| std::fs::metadata(fs::path(&p.b)).ok());
         if st.is_none() && junk_path(&p) {
             continue;
         }
+        let p = at.filter(|_| st.is_some()).unwrap_or(p);
         out.push(jsonc::map(vec![
             ("path", text(&p)),
             ("exists", Val::Bool(st.is_some())),
@@ -517,8 +523,11 @@ fn tmp_candidates(c: &Sctx, sid: &PStr) -> (Vec<Val>, usize) {
     (out, unread)
 }
 
-/// skills::begin::cut_prefix.
-pub fn cut_prefix(p: &PStr) -> PStr {
+/// skills::begin::cut_prefix. On Windows a path's own drive is no prefix.
+pub fn cut_prefix(p: &PStr, os: OsKind) -> PStr {
+    if crate::plat::is_absolute(&p.b, os) {
+        return p.clone();
+    }
     let c = S(p.clone());
     let c = c.cap(r"\A[A-Za-z_][A-Za-z0-9_-]*[=:](/.*)\z", "s");
     c.map_or_else(|| p.clone(), |c| c.s(1).0)
@@ -884,4 +893,23 @@ fn reply(
     out.set("tmp_candidates", first(tmp, TMP_SHOW));
     let unread = [("tmp_candidates", tmp_unread)];
     Ok(fit(out, &found, &rel(c, &path), &unread))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_prefix_is_cut_and_a_drive_is_none() {
+        let cut = |p: &str, os| String::from_utf8(cut_prefix(&PStr::ascii(p), os).b).unwrap();
+        for (p, unix, windows) in [
+            ("OUT=/tmp/a", "/tmp/a", "/tmp/a"),
+            ("o:/tmp/a", "/tmp/a", "O:/tmp/a"),
+            ("D:/temp/run.log", "/temp/run.log", "D:/temp/run.log"),
+            ("/a=/b", "/a=/b", "/a=/b"),
+        ] {
+            assert_eq!(cut(p, OsKind::Unix), unix);
+            assert!(cut(p, OsKind::Windows).eq_ignore_ascii_case(windows), "{p}");
+        }
+    }
 }
