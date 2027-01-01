@@ -105,6 +105,8 @@ MASKS = [(re.compile(p), r) for p, r in (
 WATCH_MB = re.compile(rb'("watch_mb" ?: ?\{"mb" ?: ?[0-9]+(?:\.[0-9]{1,2})?)[0-9]*(?:e-[0-9]+)?')
 STEPS_MS = re.compile(rb'"checkpoint_ms" ?: ?\{[^{}]*\}')
 NUMBER = re.compile(rb"(?<=[:,\[ ])[1-9][0-9]{2,8}(?=[,}\]\s])")
+# a text's size in a state file: it can equal a line end of a log by chance, and is never one
+COUNT = re.compile(rb'"instructions_bytes" ?: ?\Z')
 STATE_FILES = re.compile(r"/\.watch/(?:.*\.off|.*\.json)\Z")
 LONG = re.compile(rb"(?<![0-9A-Za-z.])[1-9][0-9]{5,19}(?![0-9A-Za-z.])")
 # the short digest of a text that holds a drawn id
@@ -150,7 +152,8 @@ class Names:
         if rows and data.count(b"<drawn") > 1:
             data = rows_by_name(data)
         if state and self.shift:
-            data = NUMBER.sub(lambda m: b"%d" % self.shift.get(int(m.group(0)), int(m.group(0))), data)
+            data = NUMBER.sub(lambda m: m.group(0) if COUNT.search(data, max(0, m.start() - 40), m.start())
+                              else b"%d" % self.shift.get(int(m.group(0)), int(m.group(0))), data)
         return data
 
 

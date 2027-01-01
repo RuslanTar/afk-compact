@@ -622,7 +622,8 @@ too.
   unwinding code in the binary. So `__test` answers a panicking line with an error line only in
   a dev build; vectors run against `target/debug/store`.
 - **Hook mode exits 0 on every path**, `exit(code)` included: Perl's hook returns 0 on every
-  path (cmd/hook.pl), and a 126 or 127 would make the launcher run the hook again in Perl.
+  path (cmd/hook.pl), and after any other code the launcher takes the file for one that cannot run
+  and sends the calls after it to Perl (tests/launcher/SPEC.md, SEL-7).
 - **The clean-ups' budget**: 2 s from the first exit (0.2 s when the hook watchdog is first);
   a clean-up that panics, or the end of the budget, ends the process with the first exit's
   code (`_exit`, no further clean-ups, no stdout flush); in hook mode the watchdog ends it at
