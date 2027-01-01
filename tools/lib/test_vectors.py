@@ -145,8 +145,8 @@ class Branch(unittest.TestCase):
         # 9158 since AT-AP-42 is split by topic into AT-AP-42 to AT-AP-50; 9166 with LG-17 to LG-24;
         # 9168 with LG-25 and LG-26, 9170 with LG-27 and LG-28, 9171 with AT-AP-51, 9179 with LG-29 to LG-36,
         # 9180 with AT-AP-52, 9183 with LG-37 to LG-39, 9190 with LG-40 to LG-46, 9194 with LG-47 to LG-50,
-        # 9202 with LG-51 to LG-58, 9205 with LG-59 to LG-61
-        want = {"json_roundtrip": 9205, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
+        # 9202 with LG-51 to LG-58, 9205 with LG-59 to LG-61, 9206 with NF-35
+        want = {"json_roundtrip": 9206, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
                 "detect_tsv": 141, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
                 "handoff_turn_api": 9, "assembly_runtime_fill": 3}
         self.assertEqual(sorted(want), sorted(VC.BUILTINS))

@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - When Claude shortens a line about a rule, request or decision to a note such as "done", the plugin adds your own words or the decision's text back to that line.
 - A note about several lines at once, such as "D-1, D-2: unchanged", replaces none of them. It stays until Claude writes each of those lines anew.
 - After a handoff is saved, the plugin names the decisions and rules that were replaced or reworded, any approval that was left out, and the lines it could not take over, so nothing leaves the list without a word.
-- When a rule or request of yours stands only in the summary of a compaction, and not in the handoff, the plugin now tells Claude before it writes, so that Claude can add it, and names it if it was left out.
+- With the default `summary_form`, when a rule or request of yours stands only in the summary of a compaction, and not in the handoff, the plugin now tells Claude before it writes, so that Claude can add it, and names it if it was left out.
 - With the experimental `summary_form: native-plus`, a summary now quotes only your messages since the last one and keeps from older ones what still holds, so fewer replaced statements pile up in a long session. Results the session found stay, with their cause.
 
 ### Fixed
