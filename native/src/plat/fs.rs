@@ -464,7 +464,18 @@ pub fn rename(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<(
     {
         // no wait helps against a folder in the way
         if !to.is_dir() {
-            let act = || std::fs::rename(from, to).or_else(|_| posix_rename(from, to));
+            let act = || {
+                let a = std::fs::rename(from, to);
+                let b = if a.is_err() { Some(posix_rename(from, to)) } else { None };
+                if a.is_err() {
+                    use std::io::Write as _;
+                    let p = std::env::temp_dir().join("dbg.txt");
+                    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(p) {
+                        let _ = writeln!(f, "{to:?} std {a:?} posix {b:?} abs {:?}", std::path::absolute(to));
+                    }
+                }
+                b.unwrap_or(a)
+            };
             return while_held(act, RENAME_WAIT);
         }
     }
