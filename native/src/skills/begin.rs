@@ -12,7 +12,7 @@ use super::store_lists::{self, Listed};
 use super::sutil::{self, glue, str_at};
 use super::workfacts::{self, Where, Work};
 use super::{core, core_calls, gitfacts, live, pins, spec, stage, stamp, stamps, store};
-use crate::corelib::gsd::{Hash, list_of};
+use crate::corelib::gsd::Hash;
 use crate::corelib::{
     handoff_turn, ledgermerge, lock_view, nonce, plugver, repomode, settings_read, util,
 };
@@ -197,10 +197,13 @@ fn stage_of(
 ) -> Result<Place, End> {
     let turn = sid_dir.zip(ht.and_then(|h| str_at(h, "ht")));
     if let Some((d, ht)) = &turn
-        && let Some(s) = handoff_turn::stage_of(&d.b, &ht.b)
-        && let Some(p) = bound(util::text(&s), bucket)
+        && let Some(s) = handoff_turn::stage_of(&d.b, &ht.b).map(|s| util::text(&s))
+        && let Some(m) = stage_meta(&s)
     {
-        return Ok(p);
+        if !stage::as_begun(&m) {
+            return Err(End::Perl);
+        }
+        return Ok(bound(s, &m, bucket));
     }
     let staging = glue(&[&bucket.path, &"/.staging"]);
     let mut new = None;
@@ -229,8 +232,9 @@ fn stage_of(
     if let Some((d, ht)) = &turn {
         let (s, was) = handoff_turn::bind_stage(&d.b, &ht.b, &stage.b)?;
         // another begin bound this turn first: its stage is used, and this one stays empty
-        if was && let Some(p) = bound(util::text(&s), bucket) {
-            return Ok(p);
+        let s = util::text(&s);
+        if was && let Some(m) = stage_meta(&s) {
+            return Ok(bound(s, &m, bucket));
         }
     }
     Ok(Place {
@@ -241,20 +245,19 @@ fn stage_of(
     })
 }
 
-/// A stage that a handoff turn is bound to, and its bucket; None when it holds no settings of begin's.
-fn bound(stage: PStr, bucket: &mut Bucket) -> Option<Place> {
-    let m = stage_meta(&stage)?;
-    let word = |k: &str| str_at(&m, k).unwrap_or_else(|| PStr::ascii(""));
+/// A stage that a handoff turn is bound to, and its bucket. `m`: its settings.
+fn bound(stage: PStr, m: &Val, bucket: &mut Bucket) -> Place {
+    let word = |k: &str| str_at(m, k).unwrap_or_else(|| PStr::ascii(""));
     bucket.path = word("bucket");
     if m.at("bucket_source").defined() {
         bucket.source = m.at("bucket_source").clone();
     }
-    Some(Place {
+    Place {
         nonce: word("nonce"),
         stem: word("stem"),
         stage,
         resumed: true,
-    })
+    }
 }
 
 /// skills::begin::_stage_meta.
@@ -337,17 +340,7 @@ fn listed(path: &PStr) -> Option<Listed> {
 /// skills::begin::_newer_copy: the own chain's newest main summary copy with an ok verdict in the bucket
 /// when it is newer than the handoff (or there is none). File names carry the time, so only the newest files
 /// are read.
-fn newer_copy(
-    c: &Sctx,
-    b: &Base,
-    bucket: &PStr,
-    h: Option<&Listed>,
-) -> Result<Option<store::Doc>, End> {
-    // the first look into the spec, which begin cannot do without
-    if let Err(e) = &c.rc.spec {
-        let gone = e.ends_with("handoff-spec.json missing");
-        return Err(End::die(if gone { "spec-missing" } else { "spec-invalid" }));
-    }
+fn newer_copy(c: &Sctx, b: &Base, bucket: &PStr, h: Option<&Listed>) -> Option<store::Doc> {
     let sids: Vec<&PStr> = std::iter::once(&b.id.sid)
         .chain(b.chain.iter().map(|l| &l.sid))
         .collect();
@@ -355,10 +348,7 @@ fn newer_copy(
         .iter()
         .map(|x| S::from(format!("_{}_c", sctx::sid8(x))))
         .collect();
-    // (a list of another shape ends the call, as in Perl)
-    let ok = spec::get(c.rc.spec.as_ref().ok(), "ok_verdicts").unwrap_or(&Val::Null);
-    let ok = list_of(ok).map_err(|e| End::die(&e))?;
-    let ok: Vec<S> = ok.iter().filter_map(util::scalar).map(S).collect();
+    let ok = spec::strings(c.rc.spec.as_ref().ok(), "ok_verdicts");
     let mut files: Vec<(S, PStr)> = Vec::new();
     for b in store_lists::twin_buckets(c, bucket) {
         let dir = glue(&[&b, &"/compact"]);
@@ -378,14 +368,14 @@ fn newer_copy(
             continue;
         }
         if h.is_some_and(|h| d.epoch.unwrap_or(0) <= h.epoch.unwrap_or(0)) {
-            return Ok(None);
+            return None;
         }
         let verdict = d.parsed.get("verdict").cloned().map(S).unwrap_or_default();
         if ok.contains(&verdict) {
-            return Ok(Some(d));
+            return Some(d);
         }
     }
-    Ok(None)
+    None
 }
 
 fn carry(c: &Sctx, b: &Base, bucket: &PStr, was: &PStr) -> Carry {
@@ -737,7 +727,7 @@ fn reply(
     let base_stamp = base.and_then(doc_stamp);
     let moved = doc(ca.moved);
     let folder = moved.map_or_else(|| bucket.path.clone(), |m| store::bucket_of(&m.path));
-    let copy = newer_copy(c, b, &folder, prev)?;
+    let copy = newer_copy(c, b, &folder, prev);
     let copy_body = copy.as_ref().map(|d| S(d.parsed.body.clone()));
     let bodies = base.into_iter().chain(own_prev);
     let bodies: Vec<S> = bodies.map(|d| S(d.parsed.body.clone())).collect();

@@ -490,6 +490,13 @@ fn begin_with_a_queue_a_turn_and_gsd() {
         bound.clone().file(format!("{stage}/settings.json"), &set),
         bound
             .clone()
+            .file(
+                format!("{stage}/settings.json"),
+                set.replace("\"pin\"", "[]"),
+            )
+            .handed(),
+        bound
+            .clone()
             .file(format!("{stage}/settings.json"), "{\"nonce\":\"x\"}"),
         bound.clone().file(format!("{at}.closed"), "x\n"),
         begin().file(format!("{at}.json"), turn("").replace("T14:", "T12:")),
@@ -1286,7 +1293,7 @@ fn a_damaged_plugin() {
     let (hard, _) = secrets();
     let o = doc(OTHER, "2026-10-21T12:00:00+03:00", "", "");
     let cases = [
-        begin().file(format!("{b}/o.md"), &o).wants(""),
+        begin().file(format!("{b}/o.md"), &o).wants("").handed(),
         case("", &["stash", "a"]).file("cwd/a", &hard),
         staged(case(
             "",

@@ -29,7 +29,7 @@ enum Step {
     Publish(usize, Vec<String>, &'static str, i32, Vec<String>),
     Put(String, Vec<u8>),
     Away(String),
-    /// The value of a key of `ledger_base` in the first stage's settings.
+    /// The value of a key of `ledger_base`, or of a key beside it, in the first stage's settings.
     Record(&'static str, &'static str),
     /// A pipe in the place of a file, with the file's text. The next `publish` waits where it reads it, and what
     /// is named is done meanwhile: a file put there, or (without a text) one that was last changed long ago.
@@ -145,9 +145,12 @@ fn sha256(t: &[u8]) -> String {
 /// The time a draft names (`begin` at [`pair::NOW`]), and that of the call so many minutes later.
 const STAMP: &str = "2026-10-21 13:05 +0200";
 
-/// The value of a key of `ledger_base` in a stage's settings is another one.
+/// The value of a key of `ledger_base`, or of a key beside it, in a stage's settings is another one.
 fn recorded(set: &str, key: &str, to: &str) -> String {
-    let own = set.find("\"ledger_base\":{").unwrap();
+    let own = match key {
+        "path" | "sha256" | "epoch" | "ids" => set.find("\"ledger_base\":{").unwrap(),
+        _ => 0,
+    };
     let at = own + set[own..].find(&format!("\"{key}\":")).unwrap() + key.len() + 3;
     let len = match set.as_bytes()[at] {
         b'[' => set[at..].find(']').unwrap() + 1,
@@ -918,82 +921,183 @@ fn a_new_topic_folder() {
     check(&s, &chains);
 }
 
-/// The stage's record of the base holds what begin never wrote, or the spec does.
+/// Nothing in a field that begin writes, as in a stage of an older version, is answered here.
 #[test]
-fn a_damaged_record() {
+fn a_record_without_a_field() {
     let s = Stage::new("lg-record");
-    let empty = || body(1, draft("", "", ""));
     let older = format!("{B}/2026-10-21_08-00-00_5e55a001_older.md");
-    let old = || handoff(SID, "08:00", WINDOW, "", "");
-    let after = |name, key, to, rest: Vec<Step>| {
-        let steps = [vec![begin(&[]), empty(), Record(key, to)], rest].concat();
+    let after = |name, key, rest: Vec<Step>| {
+        let empty = body(1, draft("", "", ""));
+        let steps = [vec![begin(&[]), empty, Record(key, "null")], rest].concat();
         chain(name, with_own(), steps)
     };
-    let gone = |last: Step| vec![Away("@1/ledger-base.md".into()), Away(BASE.into()), last];
     let chains = [
-        // the stage's own copy is looked at first, whatever the path is
+        after("no path", "path", vec![publish(1, 0, &[WROTE])]),
         after(
-            "a list for a path",
-            "path",
-            "[]",
-            vec![publish(1, 0, &[CARRIED])],
-        ),
-        after(
-            "an object for a path",
-            "path",
-            "{}",
-            vec![publish(1, 0, &[CARRIED])],
-        ),
-        after("no path", "path", "null", vec![publish(1, 0, &[WROTE])]),
-        after(
-            "a list for a sum",
-            "sha256",
-            "[]",
-            vec![publish(1, 3, &["REFUSED: ledger-base "])],
-        ),
-        // a list is no time before which a file may win over the copy
-        after(
-            "a list for a time",
+            "no time",
             "epoch",
-            "[]",
             vec![
-                Away(BASE.into()),
-                put(&older, old()),
+                put(&older, handoff(SID, "08:00", WINDOW, "", "")),
                 publish(1, 0, &[CARRIED]),
             ],
         ),
         after(
-            "no time",
-            "epoch",
-            "null",
-            vec![put(&older, old()), publish(1, 0, &[CARRIED])],
-        ),
-        after(
-            "a text for the ids",
+            "no ids",
             "ids",
-            "\"U-1\"",
-            gone(full(1, 70, &[])),
+            vec![
+                Away("@1/ledger-base.md".into()),
+                Away(BASE.into()),
+                full(1, 0, &[WROTE]),
+            ],
         ),
-        after("an object for the ids", "ids", "{}", gone(full(1, 70, &[]))),
-        after("no ids", "ids", "null", gone(full(1, 0, &[WROTE]))),
-        after("nought for the ids", "ids", "0", gone(full(1, 0, &[WROTE]))),
     ];
     check(&s, &chains);
-    for (n, to, code) in [
-        (0, "\"ok\"", 70),
-        (1, "{\"ok\":1}", 70),
-        (2, "\"\"", 0),
-        (3, "null", 0),
+}
+
+/// A call whose files hold a value of another type is Perl's from its start: with Perl ruled out it refuses and
+/// has changed nothing; else its answer and its files are Perl's.
+fn is_perls(s: &Stage, name: &'static str, laid: &Case, steps: &[Step]) {
+    use Side::{Native, Perl};
+    let dir = s.dir.join("alone");
+    let (last, before) = steps.split_last().unwrap();
+    let c = chain(name, laid.clone(), before.to_vec());
+    play(s, &dir, &c, [Perl, Perl]);
+    let staged = pair::left(&dir);
+    let words = match last {
+        Begin(..) => vec![
+            "begin".into(),
+            "--sid".into(),
+            SID.into(),
+            "--cwd".into(),
+            "@D/cwd".into(),
+        ],
+        _ => {
+            let at = staged
+                .iter()
+                .find_map(|l| l.split("/.staging/5e55a001-").nth(1)?.get(..8));
+            let stage = format!("@D/{B}/.staging/5e55a001-{}", at.unwrap());
+            let w = [
+                "publish",
+                "--slug",
+                "retry",
+                "--status",
+                "in-progress",
+                "--stage",
+            ];
+            [words(&w), vec![stage]].concat()
+        }
+    };
+    let mut k = laid.clone();
+    k.args = words.into_iter().map(String::into_bytes).collect();
+    let o = pair::next(s, &dir, &k, Native);
+    let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+    assert_eq!(
+        (o.code, &*text(&o.out), &*text(&o.err)),
+        (Some(3), "REFUSED: helper-runtime\n", ""),
+        "{name}"
+    );
+    assert_eq!(o.left, staged, "{name}");
+    let c = chain(name, laid.clone().handed(), steps.to_vec());
+    let dir = s.dir.join("whole");
+    let perl = play(s, &dir, &c, [Perl, Perl]);
+    let native = play(s, &dir, &c, [Native, Native]);
+    assert_eq!(apart(&c, &perl, &native, "native"), None);
+}
+
+#[test]
+fn a_damaged_stage_is_perls() {
+    let s = Stage::new("lg-stage");
+    let wrote: &[&str] = &[WROTE];
+    for (key, to, gone, code, holds) in [
+        ("path", "[]", false, 0, &[CARRIED][..]),
+        ("path", "{}", false, 0, &[CARRIED]),
+        ("sha256", "[]", false, 3, &["REFUSED: ledger-base "]),
+        ("epoch", "[]", false, 0, &[CARRIED]),
+        ("epoch", "\"1792584000\"", false, 0, &[CARRIED]),
+        ("ids", "\"U-1\"", true, 3, &["REFUSED: ledger-base "]),
+        ("ids", "0", false, 0, &[CARRIED]),
+        ("cwd", "[]", false, 0, wrote),
+        ("checked_at", "{}", false, 3, &["LINT "]),
+        ("previous_handoff", "[]", false, 0, wrote),
+        ("sid8", "7", false, 3, &["REFUSED: no-stage"]),
+        ("v", "\"1\",\"more\":1", false, 0, wrote),
     ] {
+        let mut steps = vec![begin(&[]), body(1, draft("", "", "")), Record(key, to)];
+        if gone {
+            steps.extend([Away("@1/ledger-base.md".into()), Away(BASE.into())]);
+        }
+        steps.push(publish(1, code, holds));
+        is_perls(&s, key, &with_own(), &steps);
+    }
+}
+
+#[test]
+fn a_damaged_spec_is_perls() {
+    let asset = "assets/handoff-spec.json";
+    let own = std::fs::read_to_string(pair::repo().join("plugin").join(asset)).unwrap();
+    let with = |from: &str, to: &str| {
+        assert_eq!(own.matches(from).count(), 1, "{from}");
+        Some(own.replace(from, to))
+    };
+    let list = own.find("\"ok_verdicts\"").unwrap();
+    let list = &own[list..list + own[list..].find(']').unwrap() + 1];
+    let set = |to: &str| with(list, &format!("\"ok_verdicts\": {to}"));
+    let lines = || {
+        let more = "- U-8: \"see /tmp/claude-501/work\" — scope x; user\n";
+        laid().file(BASE, handoff(SID, "09:00", more, "", ""))
+    };
+    for (n, (name, text, code)) in [
+        ("a text for the verdicts", set("\"ok\""), 70),
+        ("an object for the verdicts", set("{\"ok\":1}"), 70),
+        ("no verdicts", set("null"), 0),
+        ("an empty list of verdicts", set("[]"), 0),
+        ("a null among the verdicts", set("[\"ok\",null]"), 0),
+        ("true among the verdicts", set("[true]"), 0),
+        ("a key less", with("\"time_re\"", "\"no_time_re\""), 0),
+        (
+            "an empty pattern",
+            with("\"id_range_re\": \"", "\"id_range_re\": \"\", \"x\": \""),
+            0,
+        ),
+        ("no object", Some("[]".into()), 70),
+        ("no JSON", Some("{".into()), 70),
+        ("a folder", None, 70),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let s = Stage::new(&format!("lg-spec{n}"));
-        let p = s.plugin.join("assets/handoff-spec.json");
-        let t = std::fs::read_to_string(&p).unwrap();
-        let at = t.find("\"ok_verdicts\"").unwrap();
-        let from = at + t[at..].find('[').unwrap();
-        let end = from + t[from..].find(']').unwrap() + 1;
-        std::fs::write(&p, format!("{}{to}{}", &t[..from], &t[end..])).unwrap();
+        let p = s.plugin.join(asset);
+        std::fs::remove_file(&p).unwrap();
+        match text {
+            Some(t) => std::fs::write(&p, t).unwrap(),
+            None => std::fs::create_dir(&p).unwrap(),
+        }
         let first = Begin(Vec::new(), code, Vec::new());
-        check(&s, &[chain("ok_verdicts", with_own(), vec![first])]);
+        is_perls(&s, name, &lines(), std::slice::from_ref(&first));
+        if code == 0 {
+            let perl = play(
+                &s,
+                &s.dir.join("code"),
+                &chain(
+                    name,
+                    lines(),
+                    vec![
+                        first.clone(),
+                        body(1, draft("", "", "")),
+                        publish(1, 0, &[]),
+                    ],
+                ),
+                [Side::Perl, Side::Perl],
+            );
+            let last = publish(1, perl[1].code.unwrap(), &[]);
+            is_perls(
+                &s,
+                name,
+                &lines(),
+                &[first, body(1, draft("", "", "")), last],
+            );
+        }
     }
 }
 

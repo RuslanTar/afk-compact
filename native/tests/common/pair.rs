@@ -395,7 +395,7 @@ fn make(stage: &Stage, dir: &Path, m: &Made) {
 }
 
 /// Everything under a folder: path, kind and mode, a file's bytes and set time, a link's target.
-fn left(dir: &Path) -> Vec<String> {
+pub fn left(dir: &Path) -> Vec<String> {
     fn walk(top: &Path, dir: &Path, out: &mut Vec<String>) {
         let mut l: Vec<PathBuf> = match std::fs::read_dir(dir) {
             Ok(l) => l.flatten().map(|e| e.path()).collect(),

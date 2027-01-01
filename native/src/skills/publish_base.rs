@@ -8,7 +8,7 @@ use super::store::{Doc, read_doc, stem_of};
 use super::store_lists::{cut_off, imported, is_handoff, twin_buckets};
 use super::sutil::{self, glue, str_at};
 use super::{pins, stage};
-use crate::corelib::util::{self, defined_at};
+use crate::corelib::util;
 use crate::jsonc::{PStr, Val};
 use crate::plat::fs;
 use std::collections::HashMap;
@@ -18,20 +18,15 @@ fn record(s: &Val) -> Option<&Val> {
     s.get("ledger_base").filter(|r| util::is_hash(r))
 }
 
-/// The time of the base. A list or an object is its address in Perl, a number past every time: no file is newer.
-fn epoch_of(r: Option<&Val>) -> Option<f64> {
-    match r?.get("epoch")? {
-        Val::Null => None,
-        Val::Arr(_) | Val::Obj(_) | Val::Map(_) => Some(f64::INFINITY),
-        e => Some(util::number_of(Some(e))),
-    }
-}
-
 /// publish::_newer_own: the newest handoff this session saved in the stage's folder after the own chain's
 /// file that begin took (all of them when it took none).
 pub fn newer_own(c: &Sctx, s: &Val, bucket: &PStr, sid: &PStr, own: Option<&PStr>) -> Option<Doc> {
     let rec = record(s);
-    let since = epoch_of(rec).or_else(|| {
+    let since = rec.and_then(|r| match r.get("epoch")? {
+        Val::Null => None,
+        e => Some(util::number_of(Some(e))),
+    });
+    let since = since.or_else(|| {
         let d = read_doc(own.filter(|p| sutil::is_file(p))?)?;
         d.epoch.map(|e| e as f64)
     });
@@ -56,7 +51,7 @@ pub fn newer_own(c: &Sctx, s: &Val, bucket: &PStr, sid: &PStr, own: Option<&PStr
         t.then_with(|| b.path.key_form().cmp(&a.path.key_form()))
     });
     let n = l.into_iter().next()?;
-    let was = rec.and_then(|r| defined_at(r, "path"));
+    let was = rec.and_then(|r| str_at(r, "path"));
     let was = was.or_else(|| own.cloned());
     let same = was.is_some_and(|w| util::eq(&w, &n.path));
     (!same && epoch(&n) as f64 > since).then_some(n)
@@ -106,7 +101,7 @@ pub struct LedgerBase {
     pub newer: Option<S>,
     /// Why there is no text though begin had one, and the ids it counted there.
     pub why: Option<S>,
-    pub expected: Option<Val>,
+    pub expected: Vec<S>,
 }
 
 fn of_doc(d: &Doc, file: &PStr) -> LedgerBase {
@@ -147,11 +142,10 @@ pub fn ledger_base(
             ..of_doc(n, &n.path)
         };
     }
-    // (a damaged path is one that names no file: the stage's copy is looked at all the same)
-    let Some(path) = defined_at(rec, "path") else {
+    let Some(path) = str_at(rec, "path") else {
         return LedgerBase::default();
     };
-    let sum = defined_at(rec, "sha256").unwrap_or_else(|| PStr::ascii(""));
+    let sum = str_at(rec, "sha256").unwrap_or_else(|| PStr::ascii(""));
     let kept = glue(&[dir, &"/", &stage::LEDGER_BASE]);
     for p in [&kept, &path] {
         let own = sutil::is_file(p).then(|| sha256_file(p).unwrap_or_default());
@@ -171,7 +165,10 @@ pub fn ledger_base(
             "{} {} since begin, and the copy in the stage too",
             &[&S(path), &S::from(how)],
         )),
-        expected: rec.get("ids").cloned(),
+        expected: match rec.get("ids") {
+            Some(Val::Arr(l)) => l.iter().filter_map(util::scalar).map(S).collect(),
+            _ => Vec::new(),
+        },
         ..LedgerBase::default()
     }
 }
@@ -211,7 +208,7 @@ impl Older {
 pub fn saved_copy(s: &Val) -> Option<(S, PStr)> {
     let r = s.get("ledger_copy").filter(|r| util::is_hash(r))?;
     let p = str_at(r, "path").filter(sutil::is_file)?;
-    let sum = defined_at(r, "sha256").unwrap_or_else(|| PStr::ascii(""));
+    let sum = str_at(r, "sha256").unwrap_or_else(|| PStr::ascii(""));
     if !util::is(&sum, &sha256_file(&p).unwrap_or_default()) {
         return None;
     }

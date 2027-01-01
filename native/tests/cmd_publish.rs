@@ -2027,7 +2027,7 @@ fn a_draft_of_odd_bytes_is_measured_by_the_line() {
     check(&s, &[case(&own), case(&volatile)]);
 }
 
-/// `settings.json` of a stage whose own `settings` are no object: Perl's die text names a line of its source.
+/// `settings.json` of a stage whose own `settings` are no object is not begin's: the call is Perl's.
 #[test]
 fn a_stage_whose_settings_are_no_object() {
     let s = Stage::new("d2-stage");
@@ -2035,13 +2035,13 @@ fn a_stage_whose_settings_are_no_object() {
     let dies = "70 publish: Not a HASH reference";
     let text = "70 publish: Can't use string (\"";
     let cases = [
-        with(dies, "[]"),
-        with(dies, "[1]"),
-        with(text, "\"x\""),
-        with(text, "true"),
-        with(text, "7"),
+        with(dies, "[]").handed(),
+        with(dies, "[1]").handed(),
+        with(text, "\"x\"").handed(),
+        with(text, "true").handed(),
+        with(text, "7").handed(),
         with(WROTE, "null"),
-        with(WROTE, "0"),
+        with(WROTE, "0").handed(),
         with(WROTE, "\"\""),
         with(WROTE, "{}"),
     ];
