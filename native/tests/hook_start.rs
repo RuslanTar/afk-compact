@@ -1558,9 +1558,11 @@ fn an_ended_start_leaves_a_later_compaction_its_own_record() {
         let c = scanned(Case::new(n)).file(&at("/bg/slot-0.json"), &slot);
         rec(c, N1, 5.0, &native).step(ended.clone())
     };
-    let of_later = c("a later compaction").step(later);
+    // a nonce that only a step holds would be taken for a drawn one (common/twin.rs name_drawn)
+    let of_later = c("a later compaction").file("home/later", N2).step(later);
     let perl = w.run(Who::Perl, &of_later);
-    assert!(!perl[1].0.1.is_empty() && claims(&perl[1].1) == [N2]);
+    assert_eq!(claims(&perl[1].1), [N2]);
+    assert!(!perl[1].0.1.is_empty());
     in_time(&w, &of_later, |r| {
         let cut = r[0].0.1.is_empty() && marks(&r[0].1) == (false, false);
         let same = r[1].0.1 == perl[1].0.1 && claims(&r[1].1) == [N2];
