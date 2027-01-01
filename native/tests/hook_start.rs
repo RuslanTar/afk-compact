@@ -1358,6 +1358,105 @@ fn a_sweep_with_no_time_waits_for_the_next_stop() {
     assert_eq!(of(3), (1, true, 1, 1));
 }
 
+/// Whether the one copy is in the folder of the repository git names, and no stash is left.
+fn filed(l: &common::twin::Left) -> bool {
+    let there = l.iter().any(|f| {
+        let p = f.0.to_str().unwrap();
+        p.contains("/handoffs/r/general/compact/") && p.ends_with(".md")
+    });
+    copies(l) == 1 && there && text(l, "/pending/aaaa00.post.md").is_empty()
+}
+
+/// A late save whose git is slow, in a Stop and a SessionEnd that the launcher ends: the summary waits whole
+/// for a later hook, which files it where git says, and the rest of the hook is done.
+#[test]
+fn a_hook_ends_in_time_when_its_save_waits_for_git() {
+    let w = world("savegit");
+    program(&w, "git", SLOW_GIT);
+    let path = format!("{}:/usr/bin:/bin", w.at("bin"));
+    for event in ["Stop", "SessionEnd"] {
+        let mut s = stop(&w, "");
+        s.args[1] = event.into();
+        s.more.push(("x/p/s.jsonl".into(), boundary(-1.0)));
+        let s = env(supervised(&w, "0.5", s), "GIT_S", "1.9");
+        let next = env(env(stop(&w, ""), "PATH", &path), "GIT_S", "0");
+        let c = scanned(Case::new(event).file("x/p/s.jsonl", "{\"type\":\"user\"}\n"));
+        let c = rec(c, N1, 5.0, CLASSIC_REC)
+            .step(compacted(&w, N1, SID))
+            .step(s)
+            .step(next);
+        in_time(&w, &c, |r| {
+            let (cut, then) = (&r[1].1, &r[2].1);
+            let waits = text(cut, "/pending/aaaa00.post.md").contains("Resume here");
+            let rows = text(cut, CLASSIC);
+            let told = event != "Stop"
+                || (rows.contains("\"stop_timing\"") && rows.contains("\"cut\":[\"reconcile\""));
+            let state = !text(cut, "/reconcile.json").is_empty();
+            let asked = !text(cut, "asked-git").is_empty();
+            let ok = copies(cut) == 0 && !rows.contains("\"failed:");
+            (!waits || !told || !state || !asked || !ok || !filed(then)).then(|| {
+                let n = copies(cut);
+                let then = filed(then);
+                format!("waits: {waits}, rows: {told}, state: {state}, asked: {asked}, copies: {n}, filed then: {then}\n{rows}")
+            })
+        });
+    }
+}
+
+/// PostCompact of a main compaction that the mod shaped.
+fn post(w: &World, name: &str) -> (Case, Step) {
+    program(w, "git", SLOW_GIT);
+    let mut s = compacted(w, N1, SID);
+    s.perl = false;
+    let c = scanned(Case::new(name).file("x/p/s.jsonl", "{\"type\":\"user\"}\n"));
+    let c = rec(c, N1, 5.0, &CLASSIC_REC.replace("classic", "mod-hook"));
+    (c, env(supervised(w, "0.5", s), "GIT_S", "1.9"))
+}
+
+/// The same for the save of a PostCompact: the compaction's row is written, nothing is claimed, and the next
+/// Stop files and sweeps.
+#[test]
+fn a_postcompact_ends_in_time_when_its_save_waits_for_git() {
+    let w = world("postgit");
+    let (c, s) = post(&w, "slow git");
+    let path = format!("{}:/usr/bin:/bin", w.at("bin"));
+    let next = env(env(stop(&w, ""), "PATH", &path), "GIT_S", "0");
+    let c = c.step(s).step(next);
+    in_time(&w, &c, |r| {
+        let (cut, then) = (&r[0].1, &r[1].1);
+        let waits = text(cut, "/pending/aaaa00.post.md").contains("Resume here");
+        let row = text(cut, "/compactions.jsonl").contains("\"aaaa0001\"");
+        let why = text(cut, CLASSIC).contains("\"why\":\"time\"");
+        let claimed = |l: &common::twin::Left| l.iter().any(|f| f.0.ends_with("swept/aaaa00"));
+        let (early, late) = (claimed(cut), claimed(then));
+        let (n, then) = (copies(cut), filed(then));
+        (!waits || !row || !why || early || !late || n > 0 || !then).then(|| {
+            format!("waits: {waits}, row: {row}, why: {why}, claimed: {early} then {late}, copies: {n}, filed then: {then}")
+        })
+    });
+}
+
+/// What the summary leaves to the session's automatic continue is written down before the save: a PostCompact
+/// that is ended while it waits for git has told it.
+#[test]
+fn a_postcompact_tells_the_continue_before_it_saves() {
+    let w = world("postauto");
+    let (c, s) = post(&w, "ended at git");
+    let auto = format!(
+        "{{\"v\":2,\"rev\":1,\"gen\":1,\"acted\":0,\"actor\":null,\"procs\":[],\"op\":{{\"id\":\"c-{N1}\",\"kind\":\"continue\",\
+         \"state\":\"pending\",\"asks\":0,\"due\":9999999999999,\"seen\":1,\"early\":1}},\"turn\":null,\"halt\":null,\
+         \"nonok\":0,\"refills\":[],\"sends\":[],\"noted\":0,\"floor\":0,\"lost\":0}}\n"
+    );
+    let c = c.file(&at("/auto.json"), auto).step(ended_after(s, "2"));
+    in_time(&w, &c, |r| {
+        let l = &r[0].1;
+        let asked = !text(l, "asked-git").is_empty();
+        let told = text(l, "/auto.json");
+        let ok = asked && copies(l) == 0 && told.contains("\"left\":");
+        (!ok).then(|| format!("asked: {asked}, {told}"))
+    });
+}
+
 /// The helper twice at once over one payload, each answer in a file of its own.
 const TWICE: &str = "cat >\"$HOME/in\"
 \"$@\" <\"$HOME/in\" >\"$HOME/out1\" &
