@@ -781,9 +781,49 @@ class Replay(unittest.TestCase):
         self.assertEqual(state, "pass", diffs)
         (argv, env), = self.calls
         self.assertEqual(env["PATH"], os.environ.get("PATH", ""), "this machine's PATH")
-        self.assertTrue(env["TEMP"].endswith("tmpdir") and env["TEMP"] == env["TMP"], env)
+        self.assertEqual((env["TEMP"], env["TMP"]), (os.path.dirname(os.path.dirname(env["HOME"])),) * 2)
+        self.assertNotIn("TMPDIR", env)
         self.assertTrue(env["USERPROFILE"].endswith("home"), env)
         self.assertEqual(env["STORE_PLUGIN_ROOT"], replay_os.w_path_1(rp.plugin))
+
+    def test_windows_temp_folder(self):
+        # the folder that holds $TMP, for a record whose $TMP lay below /tmp and had the runner's TMPDIR; what stays in it is seen
+        self.hr.WINDOWS = True
+        for env, flags, name, left, state in (({}, {}, "c7", False, "pass"), ({}, {}, "c7", True, "fail"),
+                                              ({}, {"tmp_in_repo": True}, "c7", False, "pass"), ({"TMPDIR": "$TMP/t2"}, {}, "c7", False, "pass")):
+            seen = []
+
+            def call(argv, stdin, e, cwd, left=left):
+                seen.append(e)
+                if left:
+                    open(os.path.join(e["TEMP"], "x.tmp"), "w").close()
+                return 0, b"", b""
+            self.hr.run_call = call
+            r = self.record(env=env)
+            r.update(tmp_name=name, flags=flags)
+            got, diffs = self.replayer("--helper", "cmd=port").replay("rec.json", r, self.blobs)
+            self.assertEqual(got, state, diffs)
+            tmp = os.path.dirname(seen[0]["HOME"])
+            self.assertEqual(os.path.basename(tmp), name)
+            if env or flags:
+                self.assertEqual(seen[0]["TEMP"], seen[0]["TMPDIR"])
+                self.assertTrue(seen[0]["TEMP"].startswith(tmp + "/"))
+            else:
+                self.assertEqual((seen[0]["TEMP"], seen[0].get("TMPDIR")), (os.path.dirname(tmp), None))
+            self.assertEqual(diffs, ["left in the temp folder beside $TMP: x.tmp"] if left else [])
+
+    def test_a_working_folder_too_long_for_windows(self):
+        def call(argv, stdin, env, cwd):
+            e = OSError(20, "The directory name is invalid")
+            e.winerror = 267
+            raise e
+        self.hr.run_call = call
+        self.hr.WINDOWS = True
+        r = self.record(pre=[dentry("$TMP/" + "a" * 250)])
+        self.assertEqual(self.replayer("--helper", "cmd=port").replay("rec.json", r, self.blobs)[0], "fail")
+        r["cwd"] = "$TMP/" + "a" * 250
+        state, diffs = self.replayer("--helper", "cmd=port").replay("rec.json", r, self.blobs)
+        self.assertEqual(state, "n/a:windows", diffs)
 
     def test_windows_path_without_config_dirs(self):
         # a review: a shell may put ~/.claude/<tool>/bin first on PATH (a tool's installer does); the

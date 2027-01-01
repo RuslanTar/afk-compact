@@ -872,6 +872,23 @@ def classic_end(ends):
     return b'{"classic":{"off":%d}}' % ends[-1]
 
 
+class NumberGivenAgain(unittest.TestCase):
+    """file-identity: ext4 gives a removed file's number to the next new one, NTFS never does."""
+
+    def side(self, store, new, named, gone=700001):
+        r = rec(store, pre=[fentry(store, "$TMP/w/gone.md", b"g", ino=gone, dev=1)],
+                post=[fentry(store, "$TMP/w/new.jsonl", b"n", ino=new, dev=1),
+                      fentry(store, "$TMP/w/state.json", b'{"ino":%d}' % named, ino=700009, dev=1)])
+        r["post"]["removed"] = ["$TMP/w/gone.md"]
+        return r
+
+    def test_the_file_that_is_there_is_meant(self):
+        for new, named, same in ((700002, 700002, True), (700003, 700003, True), (700002, 700003, False)):
+            sa, sb = Mem(), Mem()
+            d = diff(self.side(sa, 700001, 700001), sa, self.side(sb, new, named, 700003), sb)
+            self.assertEqual(not d, same, d)
+
+
 class MaskedWidth(unittest.TestCase):
     """masked-width: the log folder's size (watch_mb.mb, in MB) moves with the widths of the pids
     and inodes its files hold, which the pid and file-identity rules mask in each file."""

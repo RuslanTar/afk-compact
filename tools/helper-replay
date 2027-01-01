@@ -1435,6 +1435,7 @@ class Replayer:
             for name in aside:
                 self.used[name] = self.used.get(name, 0) + 1
         bare = ["post {}: a pid record without \"impl\":\"native-win\" (W-LOCK-4)".format(json.dumps(p)) for p in actual["unmarked"]]
+        bare += ["left in the temp folder beside $TMP: " + x for x in actual["beside"]]
 
         def compare(every=False, used=None):
             return normalize.diff_records(rec, Layered(mem, blobs), actual, Layered(mem, blobs), self.rules,
@@ -1660,6 +1661,14 @@ class Replayer:
             env["STORE_REPLAY_VALUES"] = json.dumps({k: os.fsdecode(v) for k, v in written.items()})
         # a cmd= helper's STORE_PLUGIN_ROOT; on Windows TEMP, TMP and USERPROFILE
         env = replay_os.helper_env(env, helper, self.plugin, WINDOWS, stock=self.is_stock)
+        # the temp folder of a native helper on Windows: the one that holds $TMP, as /tmp held the recording's
+        above = os.path.dirname(tmp) if self.native and WINDOWS and replay_os.under_tmp(rec) else None
+        if above:
+            env.pop("TMPDIR", None)
+            env["TEMP"] = env["TMP"] = replay_os.win_native(above)
+        # (a $TMP with no name of its own lies in this machine's temp folder, beside what others write there)
+        own = above if above and above != os.path.realpath(tempfile.gettempdir()) else None
+        beside = set(os.listdir(own)) if own else None
         if WINDOWS:
             for k in ("SYSTEMROOT", "COMSPEC", "PATHEXT", "WINDIR"):
                 if k in os.environ:
@@ -1726,6 +1735,9 @@ class Replayer:
         try:
             code, out, err = run_call(argv, stdin, env, cwd)
         except OSError as e:
+            if WINDOWS and getattr(e, "winerror", None) == 267 and len(os.path.abspath(cwd)) >= replay_os.CWD_MAX:
+                return "n/a:windows", ["its working folder has {} characters, and Windows starts no program in one of {} or more "
+                                       "(CreateProcess)".format(len(os.path.abspath(cwd)), replay_os.CWD_MAX)]
             return "fail", ["cannot run {}: {}".format(argv[0], e)]
         finally:
             m1 = time.monotonic()
@@ -1771,7 +1783,8 @@ class Replayer:
                                for p, x in restored.items()],
                   # the decoder of this side's texts: what the helper wrote, for the digest-of
                   # rule (a digest of the helper's own text, which holds this replay's paths)
-                  "_decode": ph.decode, "unmarked": []}
+                  "_decode": ph.decode, "unmarked": [],
+                  "beside": sorted(set(os.listdir(own)) - beside) if own else []}
         # walk's paths and what the restore wrote are in one form (post_path), the scope roots too
         scope = [(replay_os.post_path(dec.decode(callrec.bs_decode(x["root"])), WINDOWS), x["sid"].encode())
                  for x in rec.get("scope") or []]

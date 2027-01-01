@@ -10,6 +10,9 @@ library only.
 - On Windows a helper call also gets TEMP and TMP (the call's TMPDIR: the record's $TMP/tmpdir,
   a scenario's tmpdir) and USERPROFILE (its HOME): the Windows names of the temp folder and the
   home folder that a unix call reads from TMPDIR and HOME.
+- A native helper on Windows has no TMPDIR, as a user there has none, and TEMP and TMP name the folder that
+  holds $TMP (under_tmp): a recorded $TMP lay below /tmp, which is a temp folder on unix by its name, so a
+  path of the case is a temp path on both. What a call leaves there beside $TMP is a difference.
 - On Windows a call runs with this machine's PATH (the step's: Git for Windows when it is
   there, none in the hidden Git Bash leg), not the recorded unix one. A record whose PATH names
   another folder has no Windows form and does not apply there. For a native helper so does the
@@ -995,6 +998,15 @@ def helper_env(env, helper, plugin, windows, stock=False):
         if re.match(r"[A-Za-z]:/", x) and helper and helper.startswith("cmd=") and not stock and not msys_helper(helper, windows):
             out["XDG_STATE_HOME"] = cygdrive_spelling(x)
     return out
+
+
+# the characters of a working folder from which on CreateProcess starts no program there (MAX_PATH less the closing \\ and NUL)
+CWD_MAX = 259
+
+
+def under_tmp(rec):
+    """Whether the recorded call had the case runner's own temp folder ($TMP/tmpdir), its $TMP below /tmp."""
+    return (rec.get("env") or {}).get("TMPDIR") == "$TMP/tmpdir" and not (rec.get("flags") or {}).get("tmp_in_repo")
 
 
 def _text(v):

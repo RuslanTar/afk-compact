@@ -66,7 +66,8 @@ why it is safe to set aside and what is still compared, and says how it is neutr
   file-identity  inode numbers (JSON members named in keys, as a number or "dev:ino", and whole
                  numbers of at least min_digits digits in text) become <ino:PATH>, the path of the
                  listed entry with that inode (the record's own entries; a replay's own tree and
-                 restored state), <ino:PATH@pre> for the version the call replaced; a "dev:ino"
+                 restored state), <ino:PATH@pre> for the version the call replaced (unless a file that is
+                 there now has the number again); a "dev:ino"
                  must match the device too when the entries carry devices
   wall-clock     a time read from the real clock: ISO 8601 with an offset, "YYYY-MM-DD HH:MM
                  +ZZZZ", RFC 2822, "YYYY-MM-DD_HH-MM-SS" and 10-digit epoch seconds that fall
@@ -1669,7 +1670,10 @@ class Normaliser:
             ps = side.ino.get(n)
         if not ps:
             return None
-        return "<ino:{}>".format("|".join(sorted(ps)))
+        # a number that a file has now and another one, gone by now, had before the call: a file system
+        # that gives a number again (ext4) has made it the new file's, one that does not (NTFS) has not
+        now = [p for p in ps if not p.endswith("@pre")]
+        return "<ino:{}>".format("|".join(sorted(now or ps)))
 
     # ---- JSON
     def json_value(self, v, where="json", skel=False):
