@@ -785,9 +785,17 @@ def l_protect(ctx):
 
 
 def l_prune(ctx):
-    """GATE: prune deletes old evidence and nothing that a newer handoff names, however it spells it."""
+    """GATE: prune deletes old evidence and nothing that a newer handoff names, however it spells it: in the
+    home's own store, and in one elsewhere; each path holds a space."""
     h = Home(ctx, "An Na")
-    b = os.path.join(h.root, "r\u00e9po", "topic \u00fc")
+    other = Home(ctx, "An Other")
+    root = os.path.join(other.base, "My Stuff", "handoffs")
+    other.env["CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT"] = fwd(root)
+    return "{}; outside the home {}".format(prune_round(h, h.root, True), prune_round(other, root, False))
+
+
+def prune_round(h, root, in_home):
+    b = os.path.join(root, "r\u00e9po", "topic-\u00fc")
     ev = os.path.join(b, "evidence", "2026-01-01_old")
     old = time.time() - 80 * 86400
 
@@ -815,6 +823,8 @@ def l_prune(ctx):
                       "profile.txt": "%USERPROFILE%\\" + home("profile.txt"), "url.txt": "file:///" + fwd(f("url.txt")),
                       "here.txt": ".\\evidence\\2026-01-01_old\\here.txt"})
         row.update({"row-msys.txt": msys(f("row-msys.txt")), "row-back.txt": f("row-back.txt").replace("/", "\\")})
+    if not in_home:
+        cites = {n: c for n, c in cites.items() if n not in ("tilde.txt", "tilde-back.txt", "profile.txt")}
     gone = ["free.txt", os.path.join("sub", "free.txt")]
     for n in list(cites) + list(row) + gone:
         put(f(n), "x" * 2000)

@@ -109,28 +109,27 @@ pub fn plain(p: &PStr, os: OsKind) -> PStr {
     b.map_or_else(|| p.clone(), |b| PStr { b, utf8: p.utf8 })
 }
 
-/// How a text on Windows may begin a path, beside the heads of every system: the home folder's spellings,
-/// whose own name may hold a space, and each drive.
+/// How a text on Windows may begin a path, beside the heads of every system: the spellings of the home folder
+/// and the store's roots, whose own names may hold a space, and each drive.
 pub struct Heads {
     os: OsKind,
-    /// `C:/Users/An Na/` and `/c/Users/An Na/`.
-    home: Vec<Vec<u8>>,
+    /// `C:/Users/An Na/` and `/c/Users/An Na/`, the longest first.
+    known: Vec<Vec<u8>>,
 }
 
 impl Heads {
-    pub fn new(os: OsKind, home: Option<&PStr>) -> Heads {
-        let home = home
-            .and_then(|h| told(&h.b, os))
-            .filter(|_| os == OsKind::Windows);
-        let home = home.map(|h| {
-            let h = [h.strip_suffix(b"/").unwrap_or(&h), b"/"].concat();
-            let msys = (h[1] == b':').then(|| [b"/", &h[..1], &h[2..]].concat());
-            [Some(h), msys].into_iter().flatten().collect()
-        });
-        Heads {
-            os,
-            home: home.unwrap_or_default(),
-        }
+    pub fn new(os: OsKind, folders: &[Option<&PStr>]) -> Heads {
+        let told = folders.iter().flatten().filter_map(|h| told(&h.b, os));
+        let told = told.filter(|_| os == OsKind::Windows);
+        let mut known: Vec<Vec<u8>> = told
+            .flat_map(|h| {
+                let h = [h.strip_suffix(b"/").unwrap_or(&h), b"/"].concat();
+                let msys = (h[1] == b':').then(|| [b"/", &h[..1], &h[2..]].concat());
+                [Some(h), msys].into_iter().flatten()
+            })
+            .collect();
+        known.sort_by_key(|k| std::cmp::Reverse(k.len()));
+        Heads { os, known }
     }
 
     /// The heads are Windows's too: a path's first byte may be any letter.
@@ -151,7 +150,13 @@ impl Heads {
             };
             at.iter().zip(h).all(eq).then_some(h.len())
         };
-        let own = self.home.iter().find_map(|h| same(h));
+        // `file:///C:/x`
+        let slashes = b.iter().take_while(|&&c| c == b'/').count();
+        let on = &b[slashes..];
+        if slashes > 0 && on.len() > 1 && on[0].is_ascii_alphabetic() && on[1] == b':' {
+            return self.end(on).map(|n| n + slashes);
+        }
+        let own = self.known.iter().find_map(|h| same(h));
         let fixed: [&[u8]; 6] = [
             b"%USERPROFILE%/",
             b"$env:USERPROFILE/",
@@ -290,11 +295,18 @@ mod tests {
 
     #[test]
     fn heads_of_paths_in_a_text() {
-        let h = Heads::new(W, Some(&PStr::ascii("C:/Users/An Na")));
+        let root = PStr::ascii("D:/My Stuff/store");
+        let h = Heads::new(
+            W,
+            &[Some(&PStr::ascii("C:/Users/An Na")), Some(&root), None],
+        );
         for (t, want) in [
             (r"c:\users\an na\x", 15),
             ("/c/Users/An Na/x", 15),
             (r"D:\x", 3),
+            ("///C:/Users/An Na/x", 18),
+            (r"d:\my stuff\store\a", 18),
+            ("/d/My Stuff/store/a", 18),
             (r"~\x", 2),
             (r"%UserProfile%\x", 14),
             ("$env:userprofile/x", 17),
@@ -307,7 +319,7 @@ mod tests {
             assert_eq!(h.end(t.as_bytes()), None, "{t}");
         }
         assert_eq!(h.read(&PStr::ascii(r"%USERPROFILE%\a\b")).b, b"~/a/b");
-        let u = Heads::new(OsKind::Unix, Some(&PStr::ascii("/home/me")));
+        let u = Heads::new(OsKind::Unix, &[Some(&PStr::ascii("/home/me"))]);
         assert!(!u.more() && u.end(b"~\\x").is_none());
         assert_eq!(u.read(&PStr::ascii(r"a\b")).b, br"a\b");
     }

@@ -361,7 +361,8 @@ fn cite(cited: &mut HashSet<Key>, c: &Sctx, d: &Owner) -> Vec<PStr> {
         b: b.to_vec(),
         utf8: d.text.utf8,
     };
-    let heads = Heads::new(OS, sutil::env("HOME").as_ref());
+    let home = sutil::env("HOME");
+    let heads = Heads::new(OS, &[home.as_ref(), Some(&c.root), c.disposable.as_ref()]);
     for raw in paths_in(&d.text, &heads) {
         let p = without_stop(raw);
         cite_path(cited, d, &heads.read(&part(p)));

@@ -1191,7 +1191,10 @@ mod tests {
     fn command_words_on_windows() {
         let d = crate::testkit::fresh_dir("gsd-words").unwrap();
         std::fs::create_dir_all(d.join("workstream-b")).unwrap();
-        let at = |n: &str| is_dir(&PStr::bytes(&fs::os_text(d.join(n).as_os_str())));
+        let at = |n: &str| {
+            let p = fs::os_text(d.join(n).as_os_str());
+            is_dir(&PStr::bytes(&crate::plat::output_form(&p, OsKind::HOST)))
+        };
         assert_eq!((at("workstream-b"), at("workstream-b.")), (true, false));
         std::fs::remove_dir_all(&d).unwrap();
         for w in [
