@@ -602,9 +602,17 @@ crash() {
     mkdir -p "$WORK/nocat"
     # shellcheck disable=SC2046
     case $SUT in
-      /*) runl "$C" '{}' PATH="$WORK/nocat" CLAUDE_PLUGIN_OPTION_RULINGS_PAGES=0 $(sut) "$C/scripts/$NAME-store" hook UserPromptSubmit
-          if [ "$RC" = 0 ] && [ -z "$OUT" ] && [ ! -s "$WORK/err" ]; then ok crash-hook-off-no-cat
-          else nok crash-hook-off-no-cat "rc $RC out [$OUT] err [$ERR]"; fi ;;
+      # the call goes on to the helper, which reads the payload to its end
+      /*) printf '#!/bin/sh\nn=0\nwhile read -r l; do n=$((n + 1)); done\necho "perl read $n"\n' >"$WORK/nocat/perl"
+          chmod 755 "$WORK/nocat/perl"
+          bad=
+          for v in 0 ''; do
+            runl "$C" 'one
+two
+' PATH="$WORK/nocat" CLAUDE_PLUGIN_OPTION_RULINGS_PAGES="$v" $(sut) "$C/scripts/$NAME-store" hook UserPromptSubmit
+            if [ "$RC" != 0 ] || [ "$OUT" != 'perl read 2' ] || [ -s "$WORK/err" ]; then bad="$bad pages [$v]: rc $RC out [$OUT] err [$ERR];"; fi
+          done
+          if [ -z "$bad" ]; then ok crash-hook-off-no-cat; else nok crash-hook-off-no-cat "$bad"; fi ;;
       *) skip crash-hook-off-no-cat "$SUT needs a PATH" ;;
     esac
   fi
@@ -1734,7 +1742,7 @@ kill -KILL $$'
     # a hook that was told to stop says nothing about the file: no marker
     fstub "$FOK
 echo up >'$WORK/up'
-sleep 20"
+exec sleep 20"
     : >"$WORK/up"
     ( cd "$WORK" && newpg env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME="$FU" STORE_NATIVE_SUBS=hook $SUT "$B/scripts/$NAME-store" hook Stop ) </dev/null >"$WORK/out" 2>"$WORK/err" &
     pid=$!
@@ -1746,6 +1754,7 @@ sleep 20"
     sleep 1
     fmarked no
     group_left "$FID" "$pid"
+    fwant 'processes left' "$left" 0
     pkill_group "$pid"
     fend
   fi
@@ -1770,8 +1779,11 @@ sleep 20"
 [ \"\$2\" != StopFailure ] || { trap '' TERM; while :; do sleep 0.1; done; }"
     FBPATH=$WORK/slowmark:$WORK/bin:$BASEPATH
     fcall 0 'stub hook SessionStart' hook SessionStart
-    ftook 3000 0 'stub hook StopFailure' hook StopFailure
+    # its timeout is 2 s: TERM at 1.7 s, KILL at 1.9 s
+    fstubborn() { FH=$FH.x; mkdir "$FH"; ftook 2350 0 'stub hook StopFailure' hook StopFailure; }
+    ftries fstubborn
     FBPATH=
+    MK=$FH/.local/state/$NAME/native$BR/scripts/native/stub.sh
     fmarked
     fcall 0 "$(fperl publish)" publish
     fend
@@ -1780,10 +1792,8 @@ sleep 20"
     fcase "fallback-write-$wcase" || continue
     # no write that fails ends the launcher: a hook exits 0 with empty stderr; what is in the
     # marker's place stays; once it is gone a session start goes native again
-    case $wcase:$FPERM$FLINK in
-      link-in-place:*1 | folder-in-place:* | *:1*) ;;
-      *) skip "$FID" "no such rights, links or limits here"; continue ;;
-    esac
+    case $wcase in folder-in-place) may=1 ;; link-in-place) may=$FLINK ;; *) may=$FPERM ;; esac
+    if [ -z "$may" ]; then skip "$FID" "no such rights, links or limits here"; continue; fi
     d=${MK%/*} s=$FH/.local/state/$NAME
     fstub "$FKILL"
     block
@@ -1870,7 +1880,7 @@ sleep 20"
     mkdir -p "$FH/repo/.git" "$FH/there"
     fstub "$FODD"
     w0=$(ffiles "$FH")
-    for x in gone//state gone/state// gone/../repo ./there there/../there there//; do
+    for x in gone//state gone/state// gone/../repo there/../there; do
       FENV="XDG_STATE_HOME=$FH/$x"
       # shellcheck disable=SC2046
       ( cd "$WORK" && newpg env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" "$FENV" STORE_TEST_MODE=1 STORE_TEST_UNAME="$FU" STORE_NATIVE_SUBS=hook $SUT "$B/scripts/$NAME-store" hook SessionStart ) </dev/null >"$WORK/out" 2>"$WORK/err" &
@@ -1886,10 +1896,22 @@ stdin="
     done
     FENV=
     fwant 'the home' "$(ffiles "$FH")" "$w0"
-    # one slash at the end is a plain path
-    FENV="XDG_STATE_HOME=$FH/there/"
-    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
-    fcall 0 "$(fperl publish)" publish
+    # empty and `.` parts change nothing: a marker is made, found and taken away whichever spelling says it
+    for x in there/ there/. ./there there//; do
+      fstub "$FODD"
+      FENV="XDG_STATE_HOME=$FH/there"
+      fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+      fcall 0 "$(fperl publish)" publish
+      printf '#!/bin/sh\n%s\n' "$FOK" >"$BF"
+      touch -t 202601020304 "$BF"
+      FENV="XDG_STATE_HOME=$FH/$x"
+      fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+      fcall 0 'stub publish' publish
+      fcall 0 'stub hook SessionStart' hook SessionStart
+      fstub "$FODD"
+      fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+      fcall 0 "$(fperl publish)" publish
+    done
     FENV=
     fend
   fi
@@ -1952,10 +1974,10 @@ stdin="
   if fcase fallback-replaced; then
     # the file is replaced while a probe of the old one hangs: the late answer is about neither
     fstub 'exec sleep 30'
-    fbeside hook SessionStart
     printf '#!/bin/sh\n%s\n' "$FODD" >"$WORK/new-stub"
     chmod 755 "$WORK/new-stub"
     touch -t 202601020304 "$WORK/new-stub"
+    fbeside hook SessionStart
     mv -f "$WORK/new-stub" "$BF"
     wait "$pid"
     fmarked no
@@ -2062,8 +2084,9 @@ echo whole"
     fend
   fi
   if fcase fallback-status; then
-    # every status a probe may seem to give: 38 to 47 are the tenths the hook has left, 200 is bad, any
-    # other says nothing, so the hook keeps its 4.7 s. With a marker there each of them runs in Perl.
+    # every status a probe may seem to give: 40 to 47 are the tenths the hook has left, 200 is bad; any
+    # other says nothing, and the probe counts as having taken its whole time: 4.0 s are left. With a
+    # marker there each of them runs in Perl. Without a probe (a page hook) the hook has its 4.7 s.
     # The watchdog's limit is read from its first sleep.
     mkdir -p "$WORK/stperl" "$WORK/stmark"
     realsleep=$(PATH=$BASEPATH command -v sleep)
@@ -2073,21 +2096,61 @@ echo whole"
     fstub "$FOK
 exec $realsleep 0.4"
     FBPATH=$WORK/stperl:$WORK/bin:$BASEPATH
-    for st in 0 1 20 30 34 35 37 38 39 46 47 48 49 126 127 137 200 255; do
+    for st in 0 1 20 30 35 37 38 39 40 41 42 43 44 45 46 47 48 49 126 127 137 200 255; do
       echo "$st" >"$WORK/status"
       : >"$WORK/limits"
-      case $st in 38) lim=3.8 ;; 39) lim=3.9 ;; 46) lim=4.6 ;; 200) lim= ;; *) lim=4.7 ;; esac
+      case $st in 4[0-7]) lim=4.${st#4} ;; 200) lim= ;; *) lim=4.0 ;; esac
       if [ "$st" = 200 ]; then fcall 0 "$(fperl hook SessionStart)" hook SessionStart
       else fcall 0 'stub hook SessionStart' hook SessionStart; fi
       # (busybox ash runs its own sleep, not the PATH's)
       case $SUT in *busybox*) ;; *) fwant "the limit after status $st" "$(head -n 1 "$WORK/limits")" "$lim" ;; esac
     done
+    : >"$WORK/limits"
+    fcall 0 'stub hook SessionStart --page 1' hook SessionStart --page 1
+    case $SUT in *busybox*) ;; *) fwant 'the limit without a probe' "$(head -n 1 "$WORK/limits")" 4.7 ;; esac
     mkdir -p "${MK%/*}"
     : >"$MK"
-    for st in 0 38 47 127; do
+    for st in 0 40 47 127; do
       echo "$st" >"$WORK/status"
       fcall 0 "$(fperl hook SessionStart)" hook SessionStart
     done
+    FBPATH=
+    fend
+  fi
+  if fcase fallback-tenths; then
+    # the tenths the probe says are left follow the time the file took: about 0.1 s and about 0.4 s
+    PB=$B/scripts/native-probe.pl
+    ftenths() {
+      fstub 'sleep 0.1; exit 64'
+      "$REALPERL" "$PB" probe "$FH" ".local/state/$NAME" "$BR/scripts/native/stub.sh" '' 47
+      st1=$?
+      fstub 'sleep 0.4; exit 64'
+      "$REALPERL" "$PB" probe "$FH" ".local/state/$NAME" "$BR/scripts/native/stub.sh" '' 47
+      st2=$?
+      if [ "$st1" -lt 43 ] || [ "$st1" -gt 46 ]; then FBAD="$FBAD; after 0.1 s: $st1, want 43 to 46"; fi
+      if [ "$st2" -lt 40 ] || [ "$st2" -gt 43 ]; then FBAD="$FBAD; after 0.4 s: $st2, want 40 to 43"; fi
+      [ $((st1 - st2)) -ge 2 ] || FBAD="$FBAD; $st1 and $st2 do not follow the time"
+    }
+    ftries ftenths
+    fend
+  fi
+  if fcase fallback-compaction-child; then
+    # the slowest good probe, then a compaction's start whose own 3.5 s end with a child that ignores
+    # TERM: the helpers wait 0.3 s for it before KILL. The text arrives whole
+    mkdir -p "$WORK/leastperl"
+    least=$((47 - $(sed -n 's/^our \$LIMIT_DS = \([0-9]*\);.*/\1/p' "$B/scripts/native-probe.pl")))
+    printf '#!/bin/sh\ncase $1 in */native-probe.pl) exit %s ;; esac\nexec "%s" "$@"\n' "$least" "$WORK/bin/perl" >"$WORK/leastperl/perl"
+    chmod 755 "$WORK/leastperl/perl"
+    fstub "$FOK
+( trap '' TERM; exec sleep 30 ) >/dev/null 2>&1 &
+c=\$!
+sleep 3.5
+kill -TERM \$c
+sleep 0.3
+kill -KILL \$c
+echo whole"
+    FBPATH=$WORK/leastperl:$WORK/bin:$BASEPATH
+    ftries fquick
     FBPATH=
     fend
   fi
@@ -2113,12 +2176,12 @@ exec $realsleep 0.4"
     fend
   fi
   if fcase fallback-old-perl; then
-    # a perl that cannot run the probe (older than 5.28: it ends with 0 at once) takes no time off the hook's
+    # a perl that cannot run the probe (older than 5.28: it ends with 0 at once) leaves the hook its own time
     mkdir -p "$WORK/oldperl"
     printf '#!/bin/sh\ncase $1 in */native-probe.pl) exit 0 ;; esac\nexec "%s" "$@"\n' "$WORK/bin/perl" >"$WORK/oldperl/perl"
     chmod 755 "$WORK/oldperl/perl"
     fstub "$FOK
-sleep 4
+sleep 3.75
 echo whole"
     FBPATH=$WORK/oldperl:$WORK/bin:$BASEPATH
     ftries fquick
@@ -2301,7 +2364,8 @@ drives() {
         case $v in
           LOG_DIR) e="CLAUDE_PLUGIN_OPTION_$v=$w/é row $n" f="$D/é row $n" else= ;;
           HANDOFF_ROOT) e="CLAUDE_PLUGIN_OPTION_$v=$w/row $n" f="$D/row $n/.watch" else=$DH/.local/state/$NAME/handoffs/.watch ;;
-          *) e="$v=$w/row $n" f="$D/row $n/$NAME/handoffs/.watch" else=$DH/.local/state/$NAME/handoffs/.watch ;;
+          # (the Perl helper takes an XDG_STATE_HOME that starts with / alone, so the launcher does too)
+          *) e="$v=$w/row $n" f=$DH/.local/state/$NAME/handoffs/.watch else=$f ;;
         esac
         [ -n "$DWIN" ] || f=$else
         rm -rf "$DH/.local"
@@ -2310,8 +2374,23 @@ drives() {
         if [ -n "$f" ]; then [ -f "$f/$DS.classic.jsonl" ] || bad="$bad $e: no row in $f;"; fi
       done
     done
+    # a drive that is not there: nothing on stderr
+    dcall 'CLAUDE_PLUGIN_OPTION_LOG_DIR=Q:\logs' hook Stop
+    dcall 'XDG_STATE_HOME=Q:\state' hook Stop
     mv "$D/main.gone" "$D/p/helper/main.pl"
     dend drive-row
+  fi
+  if want drive-root; then
+    # the root of a drive, as the launcher's own function reads it
+    bad=
+    { sed -n '/^store_posix() {/,/^}/p' "$LAUNCHER"; echo 'store_posix "$1"; printf "%s" "$store_p"'; } >"$WORK/posix.sh"
+    for w in 'C:\' 'C:/'; do
+      # shellcheck disable=SC2046
+      have=$($(sut) "$WORK/posix.sh" "$w" 2>&1)
+      if [ -n "$DWIN" ]; then have=${have%/} want=$(cd C:/ && pwd -P); else want=$w; fi
+      [ "$have" = "$want" ] || bad="$bad $w: [$have], want [$want];"
+    done
+    dend drive-root
   fi
   if want drive-pages; then
     # the rulings pages at their default, no settings file: the hook ends in the launcher (HOOK-9), but
@@ -2341,8 +2420,7 @@ drives() {
         case $OUT in perl*) ;; *) bad="$bad $w: session start [$OUT];" ;; esac
         dcall "XDG_STATE_HOME=$w/state$n" publish
         case $OUT in perl*) ;; *) bad="$bad $w: publish [$OUT];" ;; esac
-        if [ -n "$DWIN" ]; then f=$D/state$n/$NAME; else f=$DH/.local/state/$NAME; fi
-        [ -d "$f/native" ] || bad="$bad $w: no marker below $f;"
+        [ -d "$DH/.local/state/$NAME/native" ] || bad="$bad $w: no marker in the home;"
       done
       DSUBS=
       dend drive-marker
