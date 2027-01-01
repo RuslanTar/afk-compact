@@ -1404,7 +1404,8 @@ fn a_compaction_gives_its_block_in_time() {
 
 /// Starts beside each other, by the words of `$PLAN`: `N1` and `P1` make start 1, native or Perl's, and go on
 /// once it waits in git or has ended; `g1` lets its git go on and waits for its end; `k1` ends it where it
-/// waits; `L` lays a later compaction's record. Each start's answer is in a file of its own.
+/// waits, and its git, which would write into a later run's folder; `L` lays a later compaction's record. Each
+/// start's answer is in a file of its own.
 const STARTS: &str = "cat >\"$HOME/in\"
 ended() { until [ -e \"$HOME/end$i\" ]; do sleep 0.05; done; }
 for w in $PLAN; do
@@ -1415,7 +1416,7 @@ for w in $PLAN; do
   P*) (env -u STORE_HELPER perl \"$STORE_PLUGIN_ROOT/helper/main.pl\" hook SessionStart <\"$HOME/in\" >\"$HOME/out$i\" &
     echo $! >\"$HOME/pid$i\"; wait $!; : >\"$HOME/end$i\") 2>/dev/null & ;;
   g*) : >\"$HOME/go$i\"; ended ;;
-  k*) kill -KILL \"$(cat \"$HOME/pid$i\")\"; ended; : >\"$HOME/go$i\" ;;
+  k*) kill -KILL \"$(cat \"$HOME/pid$i\")\" \"$(cat \"$HOME/pid-git$i\")\"; ended ;;
   L) mv \"$HOME/later\" \"$LATER\" ;;
   esac
   case $w in [NP]*) until [ -e \"$HOME/at$i\" ] || [ -e \"$HOME/end$i\" ]; do sleep 0.05; done ;; esac
@@ -1426,6 +1427,7 @@ exit 0";
 
 /// Git's side of it: a start's first call waits for its word, inside git's own 2 s.
 const WAITING_GIT: &str = "case \" $* \" in *' status '*)
+  echo $$ >\"$HOME/pid-git$START\"
   : >\"$HOME/at$START\"
   n=0
   until [ -e \"$HOME/go$START\" ] || [ $n -gt 16 ]; do sleep 0.1; n=$((n+1)); done ;;
@@ -1669,7 +1671,7 @@ sleep 0.5
 cat \"$S.classic.jsonl\" >\"$HOME/rows-then\"
 [ ! -e \"$S/stamps.log\" ] || echo >\"$HOME/stamps-then\"
 exec 4<\"$p\"
-cat <&4 &
+cat <&4 3>&- &
 exec 3>&- 4<&-
 wait
 rm \"$p\"
