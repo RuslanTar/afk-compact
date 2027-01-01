@@ -63,7 +63,7 @@ sub resolve {
     my $root = rc::root();
     $where ||= git::where($cwd);
     # the name joins the byte root: bytes, whatever its source (a caller's where, a character cwd)
-    my $repo = util::fsb($where->{repo} // (defined $cwd ? util::basename($cwd) : 'general'));
+    my $repo = util::fsb($where->{repo} // (defined $cwd ? util::folder_name($cwd) : 'general'));
     $repo = 'general' if !defined $repo || $repo eq '' || $repo eq '/';
     my ($rel, $source);
     if (defined(my $b = _pin_of($sid))) {

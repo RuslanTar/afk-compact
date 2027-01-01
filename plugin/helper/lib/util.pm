@@ -215,6 +215,21 @@ sub basename {
     return $b;
 }
 
+# folder_name(cwd) -> the name of a session's folder, for the bucket of a folder in no repository:
+# its basename. Under MSYS or Cygwin perl a cwd can be a Windows path (Claude Code's hooks name
+# C:\Users\u\notes), whose parts \ parts too: read by / alone the whole path was the name, and mkdir,
+# to which \ parts a path, found no folder to make it in. A drive's root is its letter, as in the /c
+# that Git Bash calls it.
+sub folder_name {
+    my ($p) = @_;
+    my $os = os();
+    if (defined $p && ($os eq 'msys' || $os eq 'cygwin')) {
+        $p =~ tr{\\}{/};
+        $p =~ s{\A(?://[.?]/)?([A-Za-z]):/*\z}{lc $1}e;
+    }
+    return basename($p);
+}
+
 # root_form(raw) -> a store root as configured (handoff_root, log_dir, disposable_root) as an
 # absolute path in this platform's form, or undef when it has none: ~ is expanded first;
 # a path that starts with / is taken as it is; under MSYS or Cygwin perl a drive form (C:/x or
