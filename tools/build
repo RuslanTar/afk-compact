@@ -888,15 +888,19 @@ def hook_watchdog(brand):
     return "\n".join(lines)
 
 
-def probed_watchdog(brand):
-    """The watchdog of a SessionStart hook that came after a probe of the native file: the probe's
-    limit ($LIMIT_S in src/native-probe.pl) less than the event's own, so both end under its timeout."""
-    m = re.search(r"^our \$LIMIT_S = ([0-9]+);", read("src/native-probe.pl"), re.M)
+def probe_times(brand):
+    """(tenths, watchdog): the watchdog of hook SessionStart in tenths of a second, which
+    native-probe.pl takes the time of its probe from, and the watchdog in seconds after a probe that
+    used its whole limit ($LIMIT_DS in src/native-probe.pl). The helpers' own budget for that hook is
+    3.5 s, and the launcher reads two digits that start with 3 or 4."""
+    m = re.search(r"^our \$LIMIT_DS = ([0-9]+);", read("src/native-probe.pl"), re.M)
     t = re.search(r"^ *SessionStart\) store_wd=([0-9.]+) ;;$", hook_watchdog(brand), re.M)
-    left = round(float(t.group(1)) - int(m.group(1)), 1) if m and t else 0
-    if left < 1:
-        die("src/native-probe.pl: $LIMIT_S leaves hook SessionStart less than 1 s of its timeout")
-    return "{:g}".format(left)
+    full = round(float(t.group(1)) * 10) if t else 0
+    left = full - int(m.group(1)) if m else 0
+    if left < 35 or full > 49:
+        die("src/native-probe.pl: $LIMIT_DS leaves hook SessionStart less than the 3.5 s its helpers "
+            "may take, or its timeout is over 5.2 s, which the launcher's store_fits cannot read")
+    return str(full), "{:g}".format(left / 10)
 
 
 def test_blocks(text, keep, src):
@@ -926,7 +930,7 @@ def launcher_text(brand, test_build=False):
     text = test_blocks(render(read("src/launcher.tmpl"), name), test_build, "src/launcher.tmpl")
     fills = [("{{native_subs}}", subs), ("{{windows_routed}}", str(wr)),
              ("{{native_manifest}}", NATIVE_MANIFEST), ("{{hook_watchdog}}", hook_watchdog(brand)),
-             ("{{probed_watchdog}}", probed_watchdog(brand))]
+             ("{{probe_tenths}}", probe_times(brand)[0]), ("{{probed_watchdog}}", probe_times(brand)[1])]
     if test_build:
         rec = render(read(RECORDER_SRC), name).rstrip("\n")
         if any(line.strip() in (RECORDER_END, TEST_BEGIN, TEST_END) for line in rec.split("\n")):

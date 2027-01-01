@@ -6649,44 +6649,29 @@
       "kind": "dir",
       "mode": null,
       "write": "foreign",
-      "form": "the launcher's folder for what it knows about native helper files (0700)",
+      "form": "the launcher's folder for its markers about native helper files, the folders of each file's path below it (0700)",
       "writers": [],
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/native-probe.pl:129",
-      "anchor": "mkdir $d, 0700;"
+      "src": "src/native-probe.pl:126",
+      "anchor": "mkdir $p, 0700"
     },
     {
       "id": "state.native.file",
       "root": "state_base",
-      "path": "native/<name>",
+      "path": "native/**/<name>",
       "kind": "file",
       "mode": null,
       "write": "foreign",
-      "form": "two lines, `store-native/1 ok 64 <size>` or `store-native/1 bad <exit code|timeout> <size>`, and the native file's path; its modification time is that file's (0600)",
+      "form": "empty: the native helper file at /**/<name> does not run here (0600)",
       "writers": [],
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/native-probe.pl:98",
-      "anchor": "rename $tmp, $rec;",
-      "note": "<name> is the plugin root's path, each run of characters other than A-Z a-z 0-9 . _ + - a _, one _ more, its last 200. Written by scripts/native-probe.pl for the launcher, after a probe of the native file or a hook that ended badly; read by every routed call (tests/launcher/SPEC.md SEL-7); no command removes it"
-    },
-    {
-      "id": "state.native.tmp",
-      "root": "state_base",
-      "path": "native/<name>.<pid>.<4 hex>",
-      "kind": "file",
-      "mode": null,
-      "write": "foreign",
-      "form": "the record's temp file, renamed over it (removed when that fails)",
-      "writers": [],
-      "lock": null,
-      "read_unlocked": false,
-      "process": "launcher",
-      "src": "src/native-probe.pl:92",
-      "anchor": "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600"
+      "src": "src/native-probe.pl:102",
+      "anchor": "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600",
+      "note": "**/<name> is the native file's whole path. Made by scripts/native-probe.pl for the launcher, after a probe of the native file or a hook that ended badly; counts while it is no older than that file; looked for by every routed call but the main SessionStart, which asks again and removes it when the file runs (tests/launcher/SPEC.md SEL-7)"
     },
     {
       "id": "trial.moments.dir",
@@ -7772,8 +7757,8 @@
     ]
   },
   "summary": {
-    "entries": 230,
-    "by_process": {"helper": 208, "git": 2, "fixture": 10, "mod": 6, "launcher": 4},
+    "entries": 229,
+    "by_process": {"helper": 208, "git": 2, "fixture": 10, "mod": 6, "launcher": 3},
     "by_root": {
       "watch": 114,
       "handoff_root": 42,
@@ -7786,7 +7771,7 @@
       "report_out": 3,
       "stub_log": 1,
       "case_tmp": 8,
-      "state_base": 9,
+      "state_base": 8,
       "trial": 12,
       "config_dir": 3,
       "settings_target": 1,

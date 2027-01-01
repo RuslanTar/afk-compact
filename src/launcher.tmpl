@@ -11,8 +11,8 @@
 # nothing and exits 0 after one content-free row (none under a root the helper would refuse);
 # `cache --bar` prints nothing and exits 0; any other command refuses.
 # A native file that is there but cannot run (killed by macOS, no loader, damaged) is found by a start
-# that does no work, never by a call's own exit code (scripts/native-probe.pl, at a session start);
-# while the record it keeps says bad (store_known), every call runs in Perl with reason exec-failed.
+# that does no work (scripts/native-probe.pl, at each session start), which leaves a marker: while it is
+# there (store_known), every call runs in Perl with reason exec-failed.
 #
 # Switches (environment):
 #   STORE_HELPER=perl     Perl for every call (debugging and rollback)
@@ -396,82 +396,56 @@ store_manifest() {
   return 0
 }
 
-# store_known: what is known about store_bin, in store_was (ok, bad, or empty: not known) and
-# store_size, from the record store_rf that scripts/native-probe.pl keeps (its form: SEL-7 in
-# tests/launcher/SPEC.md), one per plugin copy: named by the root's path with each run of odd
-# characters a _, its last 200. Only this user's own regular file counts, exactly in that form, about
-# this path and with the file's own modification time. Shell builtins alone: no process is started.
+# store_known: status 0 when the marker says that store_bin does not run here (SEL-7 in
+# tests/launcher/SPEC.md): an empty regular file of this user's, named by the native file's whole path
+# below the state folder, and no older than that file. Any other form counts for nothing. Shell builtins
+# alone: no process is started.
 store_known() {
-  store_was= store_size= store_rf=
-  case ${XDG_STATE_HOME-} in
-    /*) store_rf=${XDG_STATE_HOME%/} ;;
-    *) case ${HOME-} in /*) store_rf=${HOME%/}/.local/state ;; *) return 0 ;; esac ;;
-  esac
-  store_set=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-
-  store_l=$root store_name=
-  while [ -n "$store_l" ]; do
-    store_h=${store_l%%[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-]*}
-    store_name=$store_name${store_h}_ store_l=${store_l#"$store_h"}
-    store_l=${store_l#"${store_l%%[$store_set]*}"}
-  done
-  while [ "${#store_name}" -gt 200 ]; do store_name=${store_name#?}; done
-  store_rf=$store_rf/{{plugin}}/native/$store_name
-  { [ -f "$store_rf" ] && [ ! -h "$store_rf" ] && [ -r "$store_rf" ] && [ -O "$store_rf" ]; } 2>/dev/null || return 0
-  store_l1= store_l2= store_l3=
-  { { read -r store_l1 && read -r store_l2 && ! read -r store_l3; } <"$store_rf"; } 2>/dev/null || return 0
-  [ "$store_l2$store_l3" = "$store_bin" ] || return 0
-  if [ "$store_bin" -nt "$store_rf" ] || [ "$store_bin" -ot "$store_rf" ]; then return 0; fi
-  store_l=${store_l1% *} store_size=${store_l1##* }
-  case $store_size in ''|*[!0-9]*) return 0 ;; esac
-  case $store_l in
-    'store-native/1 ok 64') store_was=ok ;;
-    'store-native/1 bad timeout') store_was=bad ;;
-    'store-native/1 bad '*) case ${store_l##* } in ''|64|*[!0-9]*) ;; *) store_was=bad ;; esac ;;
-  esac
+  store_mk=$store_top/$store_sub/native
+  [ -f "$store_mk$store_bin" ] && [ ! -s "$store_mk$store_bin" ] && [ -O "$store_mk$store_bin" ] &&
+    [ ! -h "$store_mk$store_bin" ] && [ ! -h "$store_mk" ] && [ ! -h "${store_mk%/*}" ] &&
+    [ ! "$store_bin" -nt "$store_mk$store_bin" ]
 }
 
-# store_tell probe | keep <exit code>: scripts/native-probe.pl starts the native file once and keeps
-# the answer, or keeps `bad` (hooks only: stderr is dropped). Its status in store_told; 9: bad, and
-# not kept. It ends after 2 s, on TERM, and when this shell is gone.
+# store_tell probe | mark: scripts/native-probe.pl starts the native file once and makes or removes the
+# marker (hooks only: stderr is dropped): its status in store_told. `mark` only makes the marker, in a
+# session of its own, and is not waited for.
 store_tell() {
   exec 2>/dev/null
   store_pp=
-  trap '[ -z "$store_pp" ] || kill -TERM "$store_pp"; exit 0' TERM INT HUP
+  [ "$1" = mark ] || trap '[ -z "$store_pp" ] || kill -TERM "$store_pp"; exit 0' TERM INT HUP
   (
     store_clean
     unset STORE_TEST_MODE # not a test's own call: it leaves the test seams' files alone
-    exec "$perl" "$root/scripts/native-probe.pl" "$1" "$store_rf" "$store_bin" "${2-}" "$store_interp"
+    exec "$perl" "$root/scripts/native-probe.pl" "$1" "$store_top" "$store_sub" "$store_bin" "$store_interp" {{probe_tenths}}
   ) </dev/null >/dev/null 3<&- &
   store_pp=$!
+  [ "$1" != mark ] || return 0
   wait "$store_pp"
   store_told=$?
-  store_pp=
   trap - TERM INT HUP
 }
 
-# store_fits <arg>...: status 1 (store_why=exec-failed) when the native file is known not to run
-# here. `hook SessionStart` asks when nothing is known; without --page also when the answer is bad
-# (one bad moment lasts until the next session start) or the size differs. Any other call only reads.
-# A forced call, and one with no Perl to fall back to, do neither (store_rf stays empty).
+# store_fits <arg>...: status 1 (store_why=exec-failed) when the native file does not run here. The main
+# `hook SessionStart` starts it once and goes by that answer, kept or not; any other call only looks for
+# the marker. A forced call, and one with no Perl to fall back to, do neither (store_top stays empty).
+# store_left: what the probe left of the hook's time, in seconds.
 store_fits() {
-  store_rf= store_probed=
+  store_top= store_left=
   [ "$store_forced" != 1 ] && [ -r "$root/helper/main.pl" ] && [ -r "$root/scripts/native-probe.pl" ] &&
     { command -v perl >/dev/null 2>&1 || [ -x /usr/bin/perl ]; } || return 0
-  store_known
-  if [ "${1-}" = hook ] && [ "${2-}" = SessionStart ] && [ -n "$store_rf" ]; then
-    if [ "${3-}" != --page ]; then
-      store_n=
-      [ "$store_was" != ok ] || store_n=$(wc -c 2>/dev/null <"$store_bin")
-      [ "$store_was${store_n##* }" = "ok$store_size" ] || store_was=
-    fi
-    if [ -z "$store_was" ]; then
-      store_probed=1
-      store_tell probe
-      store_known
-      [ "$store_told" -ne 9 ] || store_was=bad
-    fi
+  store_top=${HOME-} store_sub=.local/state/{{plugin}}
+  case ${XDG_STATE_HOME-} in /*) store_top=$XDG_STATE_HOME store_sub={{plugin}} ;; esac
+  if [ "${1-}" = hook ] && [ "${2-}" = SessionStart ] && [ "${3-}" != --page ]; then
+    store_tell probe
+    case $store_told in
+      20) ;;
+      [34][0-9]) store_left=${store_told%?}.${store_told#?}; return 0 ;;
+      *) store_left={{probed_watchdog}}; return 0 ;;
+    esac
+  else
+    store_known 2>/dev/null || return 0
   fi
-  [ "$store_was" = bad ] || return 0
   store_why=exec-failed
   return 1
 }
@@ -491,15 +465,15 @@ store_end() {
 # and KILL 0.2 s later, and keeps doing so if this shell itself is killed.
 # Exit 126 or 127 (the start failed, stdin unread) reruns the hook in Perl
 # with STORE_NATIVE_FALLBACK=exec-failed. The native helper ends every hook with 0, so any other end
-# that no signal to this shell explains (the watchdog's kill too) has `bad` kept for later calls: this
-# hook may have begun its work. After a probe the watchdog's limit is shorter by the probe's 2 s.
+# that no signal to this shell explains (the watchdog's kill too) has the marker made for later calls.
+# After a probe the watchdog's limit is what the probe left.
 store_supervise() {
   exec 2>/dev/null 3<&0
   case ${2-} in
 {{hook_watchdog}}
     *) store_wd=1.7 ;;
   esac
-  [ -z "$store_probed" ] || store_wd={{probed_watchdog}}
+  [ -z "$store_left" ] || store_wd=$store_left
   STORE_LAUNCHER_PARENT=$$:$store_from
   export STORE_LAUNCHER_PARENT
   if [ "$store_kind" = exe ]; then
@@ -541,7 +515,7 @@ store_supervise() {
   kill -TERM "$store_timer" 2>/dev/null
   wait "$store_timer"
   trap - TERM INT HUP
-  [ "$store_st" -eq 0 ] || [ -z "$store_rf" ] || store_tell keep "$store_st"
+  [ "$store_st" -eq 0 ] || [ -z "$store_top" ] || store_tell mark
   case $store_st in
     126|127)
       STORE_NATIVE_FALLBACK=exec-failed

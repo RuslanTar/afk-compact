@@ -1,40 +1,57 @@
 #!/usr/bin/perl
-# scripts/native-probe.pl: whether the native helper file runs on this machine, and the record of it.
-# Started by the launcher only (store_tell), at a session start that must ask and after a native hook
-# that ended badly; the rules are SEL-7 of tests/launcher/SPEC.md:
-#   native-probe.pl probe <record> <native file> '' <interpreter or ''>   start the file, keep the answer
-#   native-probe.pl keep <record> <native file> <exit code>              keep `bad` with that code only
-# It prints nothing and exits 0, but for one end: 9, a probe found the file bad and no record says so,
-# so only the caller can know. On a perl older than 5.28 it does nothing.
+# scripts/native-probe.pl: whether the native helper file runs on this machine, and the marker that says
+# it does not. Started by the launcher only (store_tell); the rules are SEL-7 of tests/launcher/SPEC.md:
+#   native-probe.pl probe <state home> <folder below it> <native file> <interpreter or ''> <tenths>
+#     start the file; bad: make the marker, good: remove it
+#   native-probe.pl mark  <the same>    make the marker; not waited for, so in a session of its own
+# It prints nothing. The exit status of `probe`: 20, the file is bad; else it is good, and the status is
+# <tenths> (of a second, the hook's limit) less the time used here. It ends after $LIMIT_DS at the latest,
+# with the answer known by then. On a perl older than 5.28 it does nothing.
 BEGIN { exit 0 if $] < 5.028 }
 use strict;
 use warnings;
 no warnings 'exec';
+use Time::HiRes ();
+my $began;
+BEGIN { $began = Time::HiRes::clock_gettime(Time::HiRes::CLOCK_MONOTONIC()) }
 use Cwd ();
 use Fcntl qw(:DEFAULT :mode);
 use POSIX ();
-use Time::HiRes ();
 
-our $LIMIT_S = 2;    # tools/build takes these seconds from the watchdog of a hook that follows a probe
-my ($do, $rec, $bin, $code, $interp) = @ARGV;
-my $parent = getppid;
-my $stop   = 0;
+our $LIMIT_DS = 12;    # tenths of a second for everything here; tools/build reads it
+my $RUN_S = 1;         # of them for the native file
+my ($do, $top, $sub, $bin, $interp, $hook_ds) = @ARGV;
+my ($bad, $group) = (0, 0);
+
+exit 0 unless defined $hook_ds;
+POSIX::setsid() if $do eq 'mark';
+# no descriptor of the caller's stays open here or in the file: a pipe would be held, its data read
+my $dh;
+my @fd = opendir($dh, '/dev/fd') ? grep { /\A[0-9]+\z/ && $_ > 255 } readdir $dh : ();
+undef $dh;
+POSIX::close($_) for 3 .. 255, @fd;
 open STDIN,  '<', '/dev/null';
 open STDOUT, '>', '/dev/null';
 open STDERR, '>', '/dev/null';
-exit 0 unless defined $bin && $rec =~ m{\A/.+/.+/[^/]+\z}s && $bin !~ /\n/ && $do =~ /\A(?:probe|keep)\z/;
-$SIG{$_} = sub { $stop = 1 } for qw(TERM INT HUP);
+POSIX::sigprocmask(POSIX::SIG_SETMASK(), POSIX::SigSet->new);
+$SIG{$_} = \&finish for qw(ALRM TERM INT HUP);
+my $left = $LIMIT_DS / 10 - (now() - $began);
+$left > 0.001 ? Time::HiRes::alarm($left) : finish();
 
-my $began = Time::HiRes::time();
 my $was = ident();
-exit 0 unless $was;
-$code = probe() if $do eq 'probe';
-exit 0 if $stop || !defined $code;
-my $word = $code eq '64' && $do eq 'probe' ? 'ok' : 'bad';
-$code = 'timeout' if $word eq 'bad' && $code !~ /\A(?!64\z)(?:[1-9][0-9]{0,2}|0)\z/;    # what a bad record may hold
-$SIG{$_} = 'IGNORE' for qw(TERM INT HUP XFSZ);
-my $kept = eval { keep() };
-exit($do eq 'probe' && $word eq 'bad' && !$kept ? 9 : 0);
+$bad = $do eq 'mark' || probe() if $was;
+eval { keep() } if $was;
+finish();
+
+sub now { return Time::HiRes::clock_gettime(Time::HiRes::CLOCK_MONOTONIC()) }
+
+# finish(): end with what is known now (the handler of every signal too)
+sub finish {
+    kill 'KILL', -$group if $group;
+    my $used = POSIX::ceil((now() - $began) * 10);
+    $used = $LIMIT_DS if $used > $LIMIT_DS;
+    POSIX::_exit($bad ? 20 : $hook_ds - $used);
+}
 
 # ident() -> the native file as it is now: device, inode, size, modification time
 sub ident {
@@ -42,115 +59,78 @@ sub ident {
     return join ' ', @s[0, 1, 7, 9];
 }
 
-# probe() -> the exit code of the file started with no arguments (above 128: a signal), 'timeout'
-# after $LIMIT_S, undef when this process was told to stop. The helper then prints its usage line and
-# exits 64 before it reads or writes anything (native/src/main.rs). It runs in a process group of its
-# own; the group is killed only while its leader is not reaped, so its number is no one else's.
+# probe() -> 1 unless the file, started with no arguments, exits 64 within $RUN_S: the helper then prints
+# its usage line before it reads or writes anything (native/src/main.rs). It runs in a process group of its
+# own. Its end is noticed before it is reaped, and the group is killed in between: its number is no one
+# else's then, and no child of the file's stays.
 sub probe {
-    my $pid = fork // return undef;
+    my $done = 0;
+    local $SIG{CHLD} = sub { $done = 1 };
+    my $pid = fork // return 0;
     if (!$pid) {
+        $SIG{$_} = 'DEFAULT' for qw(ALRM CHLD TERM INT HUP);
         POSIX::setpgid(0, 0);
-        $SIG{$_} = 'DEFAULT' for qw(TERM INT HUP);
-        alarm $LIMIT_S + 1;    # its own end, should this process be killed first
+        alarm 1 + POSIX::ceil($RUN_S);    # its own end, should this process be killed first
         my @run = grep { defined && $_ ne '' } $interp, $bin;
         exec { $run[0] } @run;
         POSIX::_exit(127);
     }
     POSIX::setpgid($pid, $pid);
-    my $end = now() + $LIMIT_S;
-    while (1) {
-        my $r = waitpid $pid, POSIX::WNOHANG();
-        return $? & 127 ? 128 + ($? & 127) : $? >> 8 if $r == $pid;
-        return undef if $r < 0;
-        last if $stop || getppid != $parent || now() >= $end;
-        Time::HiRes::sleep(0.005);
-    }
-    $stop = 1 if getppid != $parent;
-    kill 'KILL', -$pid, $pid;
-    # half a second to reap it: one that not even KILL ends now is left to the system
-    for (1 .. 100) { last if waitpid $pid, POSIX::WNOHANG(); Time::HiRes::sleep(0.005) }
-    return $stop ? undef : 'timeout';
+    $group = $pid;
+    my $end = now() + $RUN_S;
+    Time::HiRes::sleep(0.01) until $done || now() >= $end;
+    $bad = 1 if !$done;                   # the answer should this process's own time end below
+    kill 'KILL', -$pid;
+    $group = 0;
+    waitpid $pid, 0;
+    return !$done || $? != 64 << 8;
 }
 
-sub now { return Time::HiRes::clock_gettime(Time::HiRes::CLOCK_MONOTONIC()) }
-
-# keep() -> 1 when a record that holds is there afterwards. The record is replaced by a new file,
-# renamed into place, and only when it is ours; when the answer cannot be kept, an older record of
-# ours goes, so that it does not rule on.
+# keep(): make or remove the marker, in the folder walk() went to. Nothing when the file changed since it
+# was asked, and no marker of a file dated in the future, which would never count.
 sub keep {
-    (my $dir = $rec) =~ s{/[^/]+\z}{};
-    (my $up  = $dir) =~ s{/[^/]+\z}{};
-    my $safe = safe($dir);
-    if ($safe) { mk($_) for $up, $dir }
-    return 0 unless folder($up) && folder($dir) && ours();
-    # the file changed while it was asked: the answer is about neither
-    return 0 unless (ident() // '') eq $was;
-    my $size = (split / /, $was)[2];
-    # an answer from another hook of this session start: the file did run
-    return 1 if $word eq 'bad' && $do eq 'probe' && says_ok($size);
-    my $tmp = sprintf '%s.%d.%04x', $rec, $$, int rand 65536;
-    if ($safe && sysopen my $fh, $tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600) {
-        my $ok = print {$fh} "store-native/1 $word $code $size\n$bin\n";
-        $ok = close($fh) && $ok;
-        # touch -r keeps the time to the nanosecond, which the launcher's -nt and -ot compare
-        $ok &&= system({'touch'} 'touch', '-r', $bin, $tmp) == 0;
-        $ok &&= (ident() // '') eq $was && ours();
-        return 1 if $ok && rename $tmp, $rec;
-        unlink $tmp;
+    my ($name) = $bin =~ m{([^/]+)\z} or return;
+    walk() or return;
+    return if (ident() // '') ne $was;
+    my $made = (split / /, $was)[3];
+    return if $bad && $made > Time::HiRes::time();
+    if (my @m = Time::HiRes::lstat($name)) {
+        # anything but an empty file of this user's is not ours; one that still counts stays as it is
+        return if !S_ISREG($m[2]) || $m[4] != $> || $m[7] || ($bad && $m[9] >= $made);
+        unlink $name or return;
     }
-    unlink $rec if lstat $rec;
-    return 0;
+    sysopen my $fh, $name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600 if $bad;
 }
 
-# safe(folder) -> 1 when no folder from it up to / holds .git or .planning or is named .planning, on
-# the path as given and with its links resolved: store_safe in the launcher
-sub safe {
-    my ($d) = @_;
-    my $e = $d;
-    $e =~ s{/[^/]+\z}{} while $e ne '' && !-d $e;
-    my $real = Cwd::realpath($e eq '' ? '/' : $e) // return 0;
-    $real = '' if $real eq '/';
-    for my $p ($d, $real . substr($d, length $e)) {
-        return 0 if "$p/" =~ m{/\.planning/}i;
-        for (my $q = $p;; $q =~ s{/[^/]*\z}{}) {
-            return 0 if -e "$q/.git" || -e "$q/.planning";
-            last if $q eq '';
+# walk() -> 1 when the current folder is the marker's: <state home>/<folder below it>/native/<the native
+# file's own folder>. Each part is a real folder of this user's, looked at and then entered by its bare
+# name, so a link put in its place later leads nowhere. Missing ones are made for a bad file only. Nothing
+# is made, and nothing found, in or below a git work tree or a .planning folder (MISS-1's rule).
+sub walk {
+    my $below = "$sub/native$bin";
+    my $path  = $top =~ s{/\z}{}r . "/$below";
+    return 0 if $top !~ m{\A/} || $bin !~ m{\A/} || $path =~ m{\n|/(?:|\.|\.\.|\.git|\.planning)(?:/|\z)}i;
+    my $at = Cwd::realpath($top) // return 0;
+    return 0 if $at =~ m{/\.(?:git|planning)(?:/|\z)}i || !chdir $at;
+    $at =~ s{/\z}{};
+    for (my $q = $at;; $q =~ s{/[^/]*\z}{}) {
+        return 0 if tree("$q/");
+        last if $q eq '';
+    }
+    my @part = split m{/}, $below;
+    pop @part;
+    for my $p (@part) {
+        my @s = lstat $p;
+        if (!@s) {
+            return 0 if !$bad || !$!{ENOENT};
+            mkdir $p, 0700 or $!{EEXIST} or return 0;
+            @s = lstat $p or return 0;
         }
+        return 0 unless S_ISDIR($s[2]) && $s[4] == $> && chdir $p;
+        my @in = lstat '.';
+        return 0 if !@in || "@in[0, 1]" ne "@s[0, 1]" || tree('');
     }
     return 1;
 }
 
-# mk(folder): make it and what is missing above it, 0700
-sub mk {
-    my ($d) = @_;
-    return if $d eq '' || -d $d;
-    (my $up = $d) =~ s{/[^/]*\z}{};
-    mk($up);
-    mkdir $d, 0700;
-}
-
-# folder(path) -> a real folder of this user's, no link
-sub folder { my @s = lstat $_[0]; return @s && S_ISDIR($s[2]) && $s[4] == $> }
-
-# ours() -> nothing is in the record's place, or a regular file of this user's with one link whose
-# first line is a record's
-sub ours {
-    my @s = lstat $rec or return $!{ENOENT};
-    return 0 unless S_ISREG($s[2]) && $s[4] == $> && $s[3] == 1;
-    return (read_rec() // '') =~ m{\Astore-native/1[ \n]};
-}
-
-sub read_rec {
-    sysopen my $fh, $rec, O_RDONLY | O_NOFOLLOW or return undef;
-    sysread $fh, my $b, 8192;
-    return $b;
-}
-
-# says_ok(size) -> the record says that this very file runs, and was put there since this process
-# began (its change time; its modification time is the native file's)
-sub says_ok {
-    my ($size) = @_;
-    return 0 unless (read_rec() // '') eq "store-native/1 ok 64 $size\n$bin\n";
-    my @s = Time::HiRes::stat($rec) or return 0;
-    return $s[10] >= $began && "$s[9]" eq (split / /, $was)[3];    # the times rounded alike, as text
-}
+sub tree { return lstat "$_[0].git" || lstat "$_[0].planning" }

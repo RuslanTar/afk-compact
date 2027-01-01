@@ -31,11 +31,13 @@
 #               process in its group; a failed start reruns the hook in Perl (exec-failed)
 #   fallback-*  a native file that is there but cannot run (killed at its start, no loader, not a
 #               program, hanging) sends hooks and commands to Perl from the first session start on;
-#               one that works is probed once; a record about another file, or damaged, counts for
-#               nothing; a bad moment ends at the next session start; a call that began natively is
-#               never run in Perl after it; an ordinary call starts no command more for it; no write
-#               that fails ends a hook; each plugin copy has its own record; a probe and its hook stay
-#               under the event's timeout; no process of someone else is signalled, none left behind
+#               one that works is asked at each main session start and leaves no marker; anything but an
+#               empty file, no older than the native one, counts for nothing; a bad moment ends at the
+#               next session start; a call that began natively is never run in Perl after it; an ordinary
+#               call starts no command more for it; no write that fails ends a hook; nothing is made,
+#               changed or removed in a git work tree, through a link or over a file with content; each
+#               plugin copy has its own marker; a probe and its hook stay under the event's timeout; no
+#               process of someone else is signalled, none left behind
 #   forks-*     with an empty routing table the Perl path runs no external command
 #               the release's own launcher (v1-launcher.tmpl: 0.1.11's src/launcher.tmpl, the
 #               Perl-only launcher the port's v2 replaces) does not run (it may run fewer), and
@@ -196,7 +198,7 @@ stub() {
   chmod 755 "$1/scripts/native/$2"
 }
 
-# forget: drop the launcher's records about native files (a stub rewritten within a second can carry
+# forget: drop the launcher's markers about native files (a stub rewritten within a second can carry
 # the time of the one before it)
 forget() {
   rm -rf "$WORK/home/.local/state/$NAME/native"
@@ -1419,7 +1421,8 @@ missings() {
 
 # ---------------------------------------------------------------- the fallback of a file that cannot run
 # Every case has a home of its own ($FH). $WORK/starts gets a line per start of the native file: `probe`
-# (no arguments), else its first word.
+# (no arguments), else its first word. The marker ($MK) is made behind a hook that ended badly, so those
+# cases wait for it (fmarked).
 fallbacks() {
   if [ -z "$REALPERL" ]; then skip fallback "no perl to fall back to"; return 0; fi
   B=$WORK/9.9.9 FBPATH= FENV=
@@ -1427,16 +1430,13 @@ fallbacks() {
   BR=$(cd "$B" && pwd -P)
   manifest "$B" '* exe stub.sh'
   BF=$B/scripts/native/stub.sh
+  FU='Darwin 23.6.0 arm64'
   fcase() {   # fcase <id>: 0 when selected; a new home, no starts yet
     want "$1" || return 1
     FID=$1 FBAD='' FH=$WORK/fh-$1
-    REC=$FH/.local/state/$NAME/native/$(frecname "$BR")
+    MK=$FH/.local/state/$NAME/native$BR/scripts/native/stub.sh
     mkdir -p "$FH"
     : >"$WORK/starts"
-  }
-  # frecname <root>: the record's name: the root's path, each odd run a _, one more at the end, its last 200
-  frecname() {
-    printf '%s\n' "$1" | LC_ALL=C sed -e 's/[^A-Za-z0-9._+-]\{1,\}/_/g' -e 's/$/_/' -e 's/.*\(.\{200\}\)$/\1/'
   }
   # fstub <body>: a native file that logs its start, then runs the body
   fstub() {
@@ -1448,36 +1448,80 @@ fallbacks() {
     frc=$1 fout=$2
     shift 2
     # shellcheck disable=SC2046
-    runl "$B" '{}' PATH="${FBPATH:-$WORK/bin:$BASEPATH}" ${FENV:+"$FENV"} COUNT_LOG="$WORK/count.log" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS='hook publish cache' $(sut) "$B/scripts/$NAME-store" "$@"
+    runl "$B" '{}' PATH="${FBPATH:-$WORK/bin:$BASEPATH}" ${FENV:+"$FENV"} COUNT_LOG="$WORK/count.log" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME="$FU" STORE_NATIVE_SUBS='hook publish cache' $(sut) "$B/scripts/$NAME-store" "$@"
     if [ "$RC" != "$frc" ] || [ "$OUT" != "$fout" ]; then FBAD="$FBAD; $*: rc $RC out [$OUT], want rc $frc [$fout]"; fi
     if { [ "$1" = hook ] || [ "${2-}" = --bar ]; } && [ -s "$WORK/err" ]; then FBAD="$FBAD; $*: stderr [$ERR]"; fi
+  }
+  # fbeside <args...>: one call while a session start runs beside it; its pid in $pid, its output in $WORK/beside
+  fbeside() {
+    # shellcheck disable=SC2046
+    ( cd "$WORK" && env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME="$FU" STORE_NATIVE_SUBS='hook publish' $(sut) "$B/scripts/$NAME-store" "$@" ) </dev/null >"$WORK/beside" 2>&1 &
+    pid=$!
+    n=0
+    while [ ! -s "$WORK/starts" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
   }
   # what the fake perl prints for a call that fell back
   fperl() { printf 'perl %s fallback=exec-failed' "$B/helper/main.pl $*"; [ "$1" != hook ] || printf '\nstdin={}'; }
   fwant() { [ "$2" = "$3" ] || FBAD="$FBAD; $1 [$2], want [$3]"; }   # fwant <what> <have> <want>
   fstarts() { fwant starts "$(tr '\n' ' ' <"$WORK/starts")" "$1"; }
-  frec() { fwant record "$(cut -d ' ' -f 1-3 "$REC" 2>/dev/null | head -n 1)" "$1"; }
+  # fmarked [no]: the marker is there, an empty file (waits up to 5 s for it), or is not
+  fmarked() {
+    if [ "${1-}" = no ]; then [ ! -e "$MK" ] || FBAD="$FBAD; a marker is there"; return 0; fi
+    n=0
+    while [ ! -f "$MK" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
+    { [ -f "$MK" ] && [ ! -h "$MK" ] && [ ! -s "$MK" ]; } || FBAD="$FBAD; no marker, or not an empty file"
+  }
+  # ffiles <folder>: every name below it, with its kind, size and time
+  ffiles() {
+    "$REALPERL" -MFile::Find -MTime::HiRes -e 'find({ no_chdir => 1, wanted => sub { my @s = Time::HiRes::lstat($_); push @a, join " ", $_, $s[2], -d _ ? () : @s[7, 9] } }, @ARGV); print map { "$_\n" } sort @a' "$1"
+  }
   fend() { if [ -z "$FBAD" ]; then ok "$FID"; else nok "$FID" "${FBAD#; }"; fi; }
+  # ftries: run the body ($1) up to three times, until it finds nothing wrong: a loaded machine can add seconds
+  ftries() {
+    for try in 1 2 3; do
+      FBAD=
+      "$1"
+      [ -n "$FBAD" ] || break
+    done
+  }
+  # ftook <want less than ms> <args of fcall>
+  ftook() {
+    fms=$1
+    shift
+    w0=$(now_ms)
+    fcall "$@"
+    w1=$(now_ms)
+    [ -z "$w0" ] || [ $((w1 - w0)) -lt "$fms" ] || FBAD="$FBAD; ended after $((w1 - w0)) ms, want less than $fms"
+  }
   # after a session start that found the file bad, a hook, a command and the meter run in Perl
   fallperl() {
     fcall 0 "$(fperl hook SessionStart)" hook SessionStart
     fcall 0 "$(fperl hook Stop)" hook Stop
     fcall 0 "$(fperl publish --sid x)" publish --sid x
     fcall 0 "$(fperl cache --bar)" cache --bar
+    fmarked
   }
+  # a file that runs; one whose probe fails but whose calls work, which shows the helper a marker picks;
+  # one that is killed while $WORK/block is there, its probe too
+  FOK='[ $# -gt 0 ] || exit 64
+echo "stub $*"'
+  FODD='[ $# -gt 0 ] || exit 1
+echo "stub $*"'
+  FKILL="[ ! -e '$WORK/block' ] || kill -KILL \$\$
+$FOK"
+  block() { : >"$WORK/block"; }
+  unblock() { mv "$WORK/block" "$WORK/block-gone"; }
 
   if fcase fallback-killed; then
     fstub 'kill -KILL $$'
     fallperl
     fstarts 'probe '
-    frec 'store-native/1 bad 137'
     fend
   fi
   if fcase fallback-no-loader; then
     printf '#!/no/such/interpreter\n' >"$BF"
     chmod 755 "$BF"
     fallperl
-    fwant record "$(cut -d ' ' -f 1-2 "$REC" 2>/dev/null | head -n 1)" 'store-native/1 bad'
     fend
   fi
   if fcase fallback-bad-format; then
@@ -1493,77 +1537,78 @@ fallbacks() {
     fstub 'exec sleep 30'
     fallperl
     fstarts 'probe '
-    frec 'store-native/1 bad timeout'
     fend
   fi
-  FOK='[ $# -gt 0 ] || exit 64
-echo "stub $*"'
   if fcase fallback-works; then
-    # probed once: the next session start only reads the record
+    # a file that runs leaves nothing in the home; each main session start asks, nothing else does
     fstub "$FOK"
     fcall 0 'stub hook SessionStart' hook SessionStart
-    frec 'store-native/1 ok 64'
     fcall 0 'stub hook Stop' hook Stop
     fcall 0 'stub publish --sid x' publish --sid x
+    fcall 0 'stub hook SessionStart --page 1' hook SessionStart --page 1
     fcall 0 'stub hook SessionStart' hook SessionStart
-    fstarts 'probe hook hook publish hook '
-    fwant 'left in the folder' "$(cd "${REC%/*}" 2>/dev/null && ls -A)" "${REC##*/}"
+    fstarts 'probe hook hook publish hook probe hook '
+    fwant 'left in the home' "$(ls -A "$FH")" ''
     fend
   fi
   if fcase fallback-stale; then
-    # another file in its place (its time differs): the record is not about it
+    # a newer file in its place: the marker is not about it, and the next session start takes it away
     fstub 'exit 1'
     fcall 0 "$(fperl hook SessionStart)" hook SessionStart
     fcall 0 "$(fperl publish)" publish
-    fstub "$FOK"
-    touch -t 202601020304 "$BF"
+    sleep 1.1
+    fstub "$FODD"
     fcall 0 'stub publish' publish
     fcall 0 'stub hook Stop' hook Stop
+    # a bad one again: the marker is made anew
+    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+    fcall 0 "$(fperl publish)" publish
+    fstub "$FOK"
     fcall 0 'stub hook SessionStart' hook SessionStart
-    frec 'store-native/1 ok 64'
+    fmarked no
+    fcall 0 'stub publish' publish
+    # a bad file dated in the future gets no marker: it would never count
+    fstub "$FODD"
+    touch -t 203001020304 "$BF"
+    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+    fmarked no
     fend
   fi
-  # a file whose probe fails but whose calls work shows which helper a record picks
-  FODD='[ $# -gt 0 ] || exit 1
-echo "stub $*"'
-  if fcase fallback-damaged; then
+  if fcase fallback-same-stat; then
+    # a damaged file of the same size and time is found at the next session start
+    fstub "$FOK"
+    touch -t 202601020304 "$BF"
+    fcall 0 'stub hook SessionStart' hook SessionStart
+    cp -p "$BF" "$WORK/same"
+    sed 's/exit 64/exit 65/' "$WORK/same" >"$BF"
+    touch -r "$WORK/same" "$BF"
+    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+    fcall 0 "$(fperl publish)" publish
+    fend
+  fi
+  if fcase fallback-forms; then
+    # only an empty regular file of its own counts, in folders that are no links
     fstub "$FODD"
     fcall 0 "$(fperl hook SessionStart)" hook SessionStart
     fcall 0 "$(fperl publish)" publish
-    cp "$REC" "$WORK/good-rec" 2>/dev/null || echo none >"$WORK/good-rec"
-    FSZ=$(($(wc -c <"$BF")))
-    for dmg in empty cut words path size other code bad64 okcode more spaces nolf; do
+    fmarked
+    d=${MK%/*} s=$FH/.local/state
+    for dmg in text link folder none linked-native linked-plugin; do
       case $dmg in
-        empty) : ;;
-        cut) head -n 1 "$WORK/good-rec" ;;
-        words) printf '\377\001 $(exit 9) `x` *\n\n\n' ;;
-        path) head -n 1 "$WORK/good-rec"; echo /elsewhere/stub.sh ;;
-        size) echo 'store-native/1 bad 1 x'; tail -n 1 "$WORK/good-rec" ;;
-        code) echo "store-native/1 bad nonsense $FSZ"; echo "$BR/scripts/native/stub.sh" ;;
-        bad64) echo "store-native/1 bad 64 $FSZ"; echo "$BR/scripts/native/stub.sh" ;;
-        okcode) echo "store-native/1 ok 1 $FSZ"; echo "$BR/scripts/native/stub.sh" ;;
-        more) cat "$WORK/good-rec"; echo more ;;
-        spaces) echo "store-native/1  bad 1 $FSZ"; echo "$BR/scripts/native/stub.sh" ;;
-        nolf) head -n 1 "$WORK/good-rec"; printf '%s' "$BR/scripts/native/stub.sh" ;;
-        other) sed 's,native/1,native/2,' "$WORK/good-rec" ;;
-      esac >"$WORK/dmg"
-      cat "$WORK/dmg" >"$REC"
-      touch -r "$BF" "$REC"
+        text) echo bad >"$MK" ;;
+        link) rm -f "$MK"; : >"$WORK/empty"; ln -s "$WORK/empty" "$MK" ;;
+        folder) rm -f "$MK"; mkdir "$MK" ;;
+        none) rmdir "$MK" ;;
+        linked-native) : >"$MK"; mv "$s/$NAME/native" "$WORK/moved-native"; ln -s "$WORK/moved-native" "$s/$NAME/native" ;;
+        linked-plugin) rm -f "$s/$NAME/native"; mv "$WORK/moved-native" "$s/$NAME/native"; mv "$s/$NAME" "$WORK/moved-plugin"; ln -s "$WORK/moved-plugin" "$s/$NAME" ;;
+      esac
+      case $dmg in link* ) [ -h "$MK" ] || [ -h "$s/$NAME" ] || [ -h "$s/$NAME/native" ] || continue ;; esac
       fcall 0 "stub publish $dmg" publish "$dmg"
       fcall 0 "stub hook Stop $dmg" hook Stop "$dmg"
     done
-    # an `ok` with another code than 64 does not keep a session start from asking
-    { echo "store-native/1 ok timeout $FSZ"; echo "$BR/scripts/native/stub.sh"; } >"$REC"
-    touch -r "$BF" "$REC"
-    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
-    # a link to a good record is not the record; and with no Perl helper to use the record says nothing
-    touch -r "$BF" "$WORK/good-rec"
-    mv "$REC" "$WORK/dmg"
-    ln -s "$WORK/good-rec" "$REC"
-    [ ! -h "$REC" ] || fcall 0 'stub publish link' publish link
-    mv "$REC" "$WORK/dmg"
-    cp -p "$WORK/good-rec" "$REC"
+    [ ! -h "$s/$NAME" ] || { rm -f "$s/$NAME"; mv "$WORK/moved-plugin" "$s/$NAME"; }
     fcall 0 "$(fperl publish again)" publish again
+    # with no Perl helper to use, or no probe, it says nothing
     mv "$B/helper/main.pl" "$B/helper/main.gone"
     fcall 0 'stub publish no-perl' publish no-perl
     mv "$B/helper/main.gone" "$B/helper/main.pl"
@@ -1575,33 +1620,33 @@ echo "stub $*"'
   fi
   if fcase fallback-recovers; then
     # one bad moment lasts until the next session start; its page hooks take the answer as it is
-    fstub "[ ! -e '$WORK/moment' ] || exit 1
-$FOK"
-    : >"$WORK/moment"
+    fstub "$FKILL"
+    block
     fcall 0 "$(fperl hook SessionStart)" hook SessionStart
-    mv "$WORK/moment" "$WORK/moment-gone"
+    unblock
     fcall 0 "$(fperl publish)" publish
     fcall 0 "$(fperl hook SessionStart --page 1)" hook SessionStart --page 1
     fcall 0 'stub hook SessionStart' hook SessionStart
     fcall 0 'stub publish' publish
+    fmarked no
     fstarts 'probe probe hook publish '
     fend
   fi
   if fcase fallback-never-twice; then
     # the file worked at the session start and is blocked later. A call that began natively is not run
-    # in Perl after it, a hook or a command; the hook's end keeps bad, with no probe outside a session start
+    # in Perl after it, a hook or a command; the hook's end has the marker made, with no probe
     fstub "$FOK
 [ \"\$2\" != Stop ] && [ \"\$1\" != publish ] || kill -KILL \$\$"
     fcall 0 'stub hook SessionStart' hook SessionStart
     fcall 137 'stub publish --sid x' publish --sid x
     fcall 0 'stub hook Stop' hook Stop
-    frec 'store-native/1 bad 137'
+    fmarked
     fcall 0 "$(fperl hook Stop)" hook Stop
     fcall 0 "$(fperl publish)" publish
     fstarts 'probe hook publish hook '
     # the next session start asks again
     fcall 0 'stub hook SessionStart' hook SessionStart
-    frec 'store-native/1 ok 64'
+    fmarked no
     fend
   fi
   if fcase fallback-hangs-later; then
@@ -1610,147 +1655,211 @@ $FOK"
 [ \"\$2\" != StopFailure ] || exec sleep 30"
     fcall 0 'stub hook SessionStart' hook SessionStart
     fcall 0 'stub hook StopFailure' hook StopFailure
+    fmarked
     fcall 0 "$(fperl hook StopFailure)" hook StopFailure
     fcall 0 "$(fperl publish)" publish
     fstarts 'probe hook hook '
     fend
   fi
-  # a file that works at the session start, and whose hooks are killed while $WORK/block is there
-  FKILL="[ ! -e '$WORK/block' ] || [ \$# -eq 0 ] || kill -KILL \$\$
-$FOK"
-  for wcase in record-0400 folder-0500 folder-in-place link-in-place no-folder full; do
-    fcase "fallback-write-$wcase" || continue
-    # no write that fails ends the launcher: a hook exits 0 with empty stderr, and one whose start
-    # failed (127) still runs in Perl
-    if [ "$(id -u)" = 0 ]; then skip "$FID" "root writes everywhere"; continue; fi
-    fstub "$FKILL"
+  if fcase fallback-stubborn; then
+    # the marker is made behind the hook: one that ignores TERM too ends at 1.9 s, however long perl takes
+    mkdir -p "$WORK/slowmark"
+    printf '#!/bin/sh\ncase "$1 $2" in *"native-probe.pl probe"|-*|*main.pl*) ;; *) sleep 1.5 ;; esac\nexec "%s" "$@"\n' "$WORK/bin/perl" >"$WORK/slowmark/perl"
+    chmod 755 "$WORK/slowmark/perl"
+    fstub "$FOK
+[ \"\$2\" != StopFailure ] || { trap '' TERM; while :; do sleep 0.1; done; }"
+    FBPATH=$WORK/slowmark:$WORK/bin:$BASEPATH
     fcall 0 'stub hook SessionStart' hook SessionStart
-    : >"$WORK/block"
-    d=${REC%/*}
+    ftook 3000 0 'stub hook StopFailure' hook StopFailure
+    FBPATH=
+    fmarked
+    fcall 0 "$(fperl publish)" publish
+    fend
+  fi
+  for wcase in folder-0500 folder-in-place link-in-place no-folder full; do
+    fcase "fallback-write-$wcase" || continue
+    # no write that fails ends the launcher: a hook exits 0 with empty stderr; what is in the
+    # marker's place stays; once it is gone a session start goes native again
+    if [ "$(id -u)" = 0 ]; then skip "$FID" "root writes everywhere"; continue; fi
+    d=${MK%/*} s=$FH/.local/state/$NAME
+    fstub "$FKILL"
+    block
     case $wcase in
-      record-0400) chmod 400 "$REC" ;;
-      folder-0500) chmod 500 "$d"; chmod 400 "$REC" ;;
-      folder-in-place) mv "$REC" "$WORK/moved-$$"; mkdir "$REC" ;;
-      link-in-place) mv "$REC" "$WORK/linked"; echo keep >"$WORK/linked"; ln -s "$WORK/linked" "$REC" ;;
-      no-folder) mv "$d" "$WORK/gone-$$"; chmod 500 "${d%/*}" ;;
-      full) ;;
+      folder-0500) mkdir -p "$d"; chmod 500 "$d" ;;
+      folder-in-place) mkdir -p "$MK" ;;
+      link-in-place) mkdir -p "$d"; : >"$WORK/linked"; ln -s "$WORK/linked" "$MK" ;;
+      no-folder) mkdir -p "$s"; chmod 500 "$s" ;;
     esac
+    w0=$(ffiles "$FH/.local")
     if [ "$wcase" = full ]; then
       # no byte can be written to any file: stdout is a pipe here, and the stub's log is left out
       printf '#!/bin/sh\n[ $# -gt 0 ] || exit 64\nkill -KILL $$\n' >"$BF"
-      touch -r "$REC" "$BF"
       # shellcheck disable=SC2046
-      fout=$( (ulimit -f 0 && cd "$WORK" && env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS=hook $(sut) "$B/scripts/$NAME-store" hook Stop </dev/null; echo "rc $?") 2>&1)
+      fout=$( (ulimit -f 0 && cd "$WORK" && env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME="$FU" STORE_NATIVE_SUBS=hook $(sut) "$B/scripts/$NAME-store" hook Stop </dev/null; echo "rc $?") 2>&1)
       fwant 'a full disk' "$fout" 'rc 0'
-      [ ! -e "$REC" ] || fwant 'the record' "$(cat "$REC")" ''
+      fmarked
+      fstub "$FKILL"
     else
-      for e in Stop UserPromptSubmit; do
-        fcall 0 "${FNEXT-}" hook "$e"
-        # where the answer could be kept, the next call runs in Perl
-        case $wcase in record-0400) FNEXT=$(fperl hook UserPromptSubmit) ;; esac
-      done
-      unset FNEXT
-      touch -t 202601020304 "$BF"
-      printf '#!/no/such/interpreter\n' >"$BF"
-      fcall 0 "$(fperl hook Stop)" hook Stop
+      fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+      fcall 0 '' hook Stop
+      fcall 0 '' hook UserPromptSubmit
+      sleep 0.3
+      fwant 'the state folder' "$(ffiles "$FH/.local")" "$w0"
+      chmod 700 "$s" "$d" 2>/dev/null
     fi
-    [ "$wcase" != link-in-place ] || fwant 'behind the link' "$(cat "$WORK/linked")" keep
-    chmod 700 "$d" "${d%/*}" 2>/dev/null
-    mv "$WORK/block" "$WORK/block-gone"
-    fend
-  done
-  if fcase fallback-unsaved; then
-    # bad is kept, then the home becomes a git work tree and the file works again: the new answer
-    # cannot be kept, so the old one goes; nothing is written there
-    fstub "[ ! -e '$WORK/moment2' ] || exit 1
-$FOK"
-    : >"$WORK/moment2"
-    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
-    mv "$WORK/moment2" "$WORK/moment2-gone"
-    mkdir "$FH/.git"
+    unblock
     fcall 0 'stub hook SessionStart' hook SessionStart
     fcall 0 'stub publish' publish
-    fcall 0 'stub hook Stop' hook Stop
-    fwant 'left in the folder' "$(ls -A "${REC%/*}")" ''
+    fend
+  done
+  if fcase fallback-good-unsaved; then
+    # a marker that cannot be removed: the session start goes by its own answer, the other calls run in Perl
+    if [ "$(id -u)" = 0 ]; then skip "$FID" "root writes everywhere"
+    else
+      fstub "$FKILL"
+      block
+      fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+      unblock
+      find "$FH/.local" -type d >"$WORK/dirs"
+      while read -r d; do chmod 500 "$d"; done <"$WORK/dirs"
+      fcall 0 'stub hook SessionStart' hook SessionStart
+      fcall 0 "$(fperl publish)" publish
+      while read -r d; do chmod 700 "$d"; done <"$WORK/dirs"
+      fcall 0 'stub hook SessionStart' hook SessionStart
+      fcall 0 'stub publish' publish
+      fend
+    fi
+  fi
+  if fcase fallback-work-tree; then
+    # a home inside a git work tree: the session start still finds out for itself, nothing is
+    # written, and the calls after it do what they did before
+    mkdir "$FH/.git"
+    fstub "$FODD"
+    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+    fcall 0 'stub publish' publish
+    fwant 'left in the home' "$(ls -A "$FH")" .git
     fend
   fi
   if fcase fallback-work-tree-later; then
-    # an ok record, then a git work tree and a file that is killed: the record is not written to
+    # a home that becomes a git work tree: nothing there is made, changed or removed any more
     fstub "$FKILL"
-    fcall 0 'stub hook SessionStart' hook SessionStart
-    mkdir "$FH/.git"
-    : >"$WORK/block"
-    fcall 0 '' hook Stop
-    mv "$WORK/block" "$WORK/block-gone"
-    [ ! -e "$REC" ] || fwant 'the record' "$(head -n 1 "$REC" | cut -d ' ' -f 1-3)" 'a record that is gone'
-    fend
-  fi
-  if fcase fallback-copies; then
-    # two copies of one version, a third with odd characters and a path over 200 characters: each
-    # keeps its own answer
-    fstub 'kill -KILL $$'
-    long=$WORK/copy\ two/é$(printf '%0120d/%0120d' 1 2)
-    for c in "$WORK/copy1/9.9.9" "$WORK/copy2/9.9.9" "$long"; do
-      mkplugin "$c"
-      cp "$BF" "$c/scripts/native/stub.sh"
-      manifest "$c" '* exe stub.sh'
-    done
-    B0=$B
-    for w in 'hook SessionStart' publish 'hook Stop'; do
-      for B in "$WORK/copy1/9.9.9" "$WORK/copy2/9.9.9" "$long"; do
-        # shellcheck disable=SC2086
-        fcall 0 "$(fperl $w)" $w
-      done
-    done
-    B=$B0
-    fwant records "$(ls -A "${REC%/*}" | wc -l | tr -d ' ')" 3
-    fend
-  fi
-  for wcase in other-file hard-link linked-folder linked-parent; do
-    fcase "fallback-foreign-$wcase" || continue
-    # what is not a record of ours is never replaced, and a linked folder gets nothing
-    fstub 'exit 1'
-    d=${REC%/*}
-    mkdir -p "${d%/*}" "$WORK/else-$wcase/native"
-    case $wcase in
-      other-file) mkdir "$d"; echo keep >"$REC" ;;
-      hard-link) mkdir "$d"; echo 'store-native/1 keep' >"$REC"; ln "$REC" "$WORK/second" ;;
-      linked-folder) ln -s "$WORK/else-$wcase" "$d" ;;
-      linked-parent) rmdir "${d%/*}"; ln -s "$WORK/else-$wcase" "${d%/*}" ;;
-    esac
+    block
     fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+    for g in .git .local/.planning .local/state/.git; do
+      mkdir "$FH/$g"
+      w0=$(ffiles "$FH")
+      unblock
+      fcall 0 'stub hook SessionStart' hook SessionStart
+      block
+      fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+      sleep 0.2
+      fwant "the home with $g" "$(ffiles "$FH")" "$w0"
+      rmdir "$FH/$g"
+    done
+    unblock
+    fend
+  fi
+  if fcase fallback-state-path; then
+    # a state home that is no plain path to a folder that exists: an answer in time, nothing made
+    mkdir -p "$FH/repo/.git" "$FH/there"
+    fstub "$FODD"
+    w0=$(ffiles "$FH")
+    for x in gone//state gone/state// gone/../repo ./there there/../there there//; do
+      FENV="XDG_STATE_HOME=$FH/$x"
+      # shellcheck disable=SC2046
+      ( cd "$WORK" && newpg env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" "$FENV" STORE_TEST_MODE=1 STORE_TEST_UNAME="$FU" STORE_NATIVE_SUBS=hook $SUT "$B/scripts/$NAME-store" hook SessionStart ) </dev/null >"$WORK/out" 2>"$WORK/err" &
+      pid=$!
+      t=$(wait_gone "$pid" 60)
+      if [ "$t" -ge 60 ]; then
+        FBAD="$FBAD; $x: still running after 6 s"
+        "$REALPERL" -e 'kill "KILL", -$ARGV[0]' "$pid"
+      fi
+      wait "$pid" 2>/dev/null
+      fwant "$x" "$(cat "$WORK/out" "$WORK/err")" "perl $B/helper/main.pl hook SessionStart fallback=exec-failed
+stdin="
+    done
+    FENV=
+    fwant 'the home' "$(ffiles "$FH")" "$w0"
+    # one slash at the end is a plain path
+    FENV="XDG_STATE_HOME=$FH/there/"
+    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+    fcall 0 "$(fperl publish)" publish
+    FENV=
+    fend
+  fi
+  for wcase in plugin native state; do
+    fcase "fallback-state-links-$wcase" || continue
+    # a folder below the state home that is a link gets nothing, no folder either
+    s=$FH/.local/state
+    mkdir -p "$s" "$WORK/else-$wcase"
     case $wcase in
-      other-file) fwant 'the other file' "$(cat "$REC")" keep ;;
-      hard-link) fwant 'the linked file' "$(cat "$REC" "$WORK/second")" 'store-native/1 keep
-store-native/1 keep' ;;
-      *) fwant 'files behind the link' "$(find "$WORK/else-$wcase" -type f)" '' ;;
+      plugin) ln -s "$WORK/else-$wcase" "$s/$NAME" ;;
+      native) mkdir "$s/$NAME"; ln -s "$WORK/else-$wcase" "$s/$NAME/native" ;;
+      state) rmdir "$s"; ln -s "$WORK/else-$wcase" "$s" ;;
     esac
+    fstub "$FODD"
+    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+    fwant 'behind the link' "$(ls -A "$WORK/else-$wcase")" ''
     fend
   done
+  if fcase fallback-foreign; then
+    # a file that is not empty is not ours, whatever it says: it stays, a good answer or a bad one
+    for text in 'store-native/1 keep' keep; do
+      mkdir -p "${MK%/*}"
+      echo "$text" >"$MK"
+      w0=$(ffiles "$FH")
+      fstub "$FODD"
+      fcall 0 "$(fperl hook SessionStart)" hook SessionStart
+      fstub "$FOK"
+      fcall 0 'stub hook SessionStart' hook SessionStart
+      fwant 'the home' "$(ffiles "$FH")" "$w0"
+      fwant 'the file' "$(cat "$MK")" "$text"
+    done
+    fend
+  fi
+  if fcase fallback-collide; then
+    # copies whose paths differ in little each have a marker of their own, whichever was asked last
+    B0=$B
+    long=$(printf '%0120d/%0120d' 1 2)
+    for pair in 'a/b a_b' 'n/ü n/é' "l1/$long l2/$long" 'copy1/9.9.9 copy2/9.9.9'; do
+      one=$WORK/col/${pair% *} two=$WORK/col/${pair#* }
+      for B in "$one" "$two"; do
+        mkplugin "$B"
+        manifest "$B" '* exe stub.sh'
+        BF=$B/scripts/native/stub.sh
+        fstub "$FODD"
+      done
+      for B in "$one" "$two"; do fcall 0 "$(fperl hook SessionStart)" hook SessionStart; done
+      for B in "$one" "$two"; do fcall 0 "$(fperl publish)" publish; done
+      # the second one works again: the first stays as it is
+      BF=$two/scripts/native/stub.sh
+      fstub "$FOK"
+      fcall 0 'stub hook SessionStart' hook SessionStart
+      fcall 0 'stub publish' publish
+      B=$one
+      fcall 0 "$(fperl publish)" publish
+    done
+    B=$B0 BF=$B0/scripts/native/stub.sh
+    fend
+  fi
   if fcase fallback-replaced; then
     # the file is replaced while a probe of the old one hangs: the late answer is about neither
     fstub 'exec sleep 30'
-    # shellcheck disable=SC2046
-    ( cd "$WORK" && env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS='hook publish' $(sut) "$B/scripts/$NAME-store" hook SessionStart ) </dev/null >"$WORK/page" 2>&1 &
-    pid=$!
-    n=0
-    while [ ! -s "$WORK/starts" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
-    printf '#!/bin/sh\n%s\n' "$FOK" >"$WORK/new-stub"
+    fbeside hook SessionStart
+    printf '#!/bin/sh\n%s\n' "$FODD" >"$WORK/new-stub"
     chmod 755 "$WORK/new-stub"
     touch -t 202601020304 "$WORK/new-stub"
     mv -f "$WORK/new-stub" "$BF"
     wait "$pid"
-    fwant 'a record after the late answer' "$(cat "$REC" 2>/dev/null)" ''
+    fmarked no
     fcall 0 'stub publish' publish
-    fcall 0 'stub hook SessionStart' hook SessionStart
-    frec 'store-native/1 ok 64'
     fend
   fi
   if fcase fallback-descendant; then
     # a file that hangs waiting for a child of its own: the whole group goes; no sleep on the PATH is
     # needed for the limit
     mkdir -p "$WORK/nosleep"
-    for c in perl uname wc touch cat sed head tr date mkdir busybox; do
+    for c in perl uname cat sed head tr date mkdir busybox; do
       if [ "$c" = perl ]; then r=$WORK/bin/perl; else r=$(PATH=$BASEPATH command -v "$c") || continue; fi
       ln -s "$r" "$WORK/nosleep/$c"
     done
@@ -1758,20 +1867,39 @@ store-native/1 keep' ;;
     fstub "$realsleep 30 & echo \$! >'$WORK/desc'
 wait"
     FBPATH=$WORK/nosleep
-    w0=$(now_ms)
-    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
-    w1=$(now_ms)
+    ftook 4500 0 "$(fperl hook SessionStart)" hook SessionStart
     FBPATH=
-    [ -z "$w0" ] || [ $((w1 - w0)) -lt 4500 ] || FBAD="$FBAD; ended after $((w1 - w0)) ms"
     sleep 0.2
     if alive "$(cat "$WORK/desc")"; then FBAD="$FBAD; the file's own child is left"; kill "$(cat "$WORK/desc")"; fi
-    frec 'store-native/1 bad timeout'
+    fend
+  fi
+  if fcase fallback-leader-leaves; then
+    # a file that ends at once and leaves a child behind: the child goes too, after a bad answer and a good one
+    for c in 1 64; do
+      fstub "[ \$# -eq 0 ] || exit 0
+sleep 30 & echo \$! >'$WORK/desc'
+exit $c"
+      case $c in 1) fcall 0 "$(fperl hook SessionStart)" hook SessionStart ;; *) fcall 0 '' hook SessionStart ;; esac
+      sleep 0.2
+      if alive "$(cat "$WORK/desc")"; then FBAD="$FBAD; exit $c: the file's own child is left"; kill "$(cat "$WORK/desc")"; fi
+    done
+    fend
+  fi
+  if fcase fallback-descriptors; then
+    # no descriptor of the caller's reaches the file that is asked
+    echo data >"$WORK/fd4"
+    : >"$WORK/fd4-read"
+    fstub "[ \$# -gt 0 ] || { { cat <&4; } >'$WORK/fd4-read' 2>/dev/null; exit 64; }
+echo \"stub \$*\""
+    exec 4<"$WORK/fd4"
+    fcall 0 'stub hook SessionStart' hook SessionStart
+    exec 4<&-
+    fwant 'read from descriptor 4' "$(cat "$WORK/fd4-read")" ''
     fend
   fi
   if fcase fallback-unreadable; then
-    # a file that may be started but not read: no word on stderr, no answer kept for want of a size
+    # a file that may be started but not read (a script: its shell cannot open it): no word on stderr
     fstub "$FOK"
-    fcall 0 'stub hook SessionStart' hook SessionStart
     if [ "$(id -u)" = 0 ]; then skip "$FID" "root reads everything"
     else
       chmod 111 "$BF"
@@ -1784,56 +1912,50 @@ wait"
     # options a bash takes from SHELLOPTS neither end the launcher before Perl nor stop its writes
     fstub "$FODD"
     FENV=SHELLOPTS=errexit:nounset:noclobber:noglob
-    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
-    fcall 0 "$(fperl hook Stop)" hook Stop
-    fcall 0 "$(fperl cache --bar)" cache --bar
-    fcall 0 "$(fperl publish)" publish
+    fallperl
     FENV=
-    frec 'store-native/1 bad 1'
-    fend
-  fi
-  if fcase fallback-page-late; then
-    # a --page hook's probe that hangs does not replace the ok its session start's main hook kept
-    fstub "[ ! -e '$WORK/hang' ] || [ \$# -gt 0 ] || exec sleep 30
-$FOK"
-    : >"$WORK/hang"
-    # shellcheck disable=SC2046
-    ( cd "$WORK" && env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS='hook publish' $(sut) "$B/scripts/$NAME-store" hook SessionStart --page 1 ) </dev/null >"$WORK/page" 2>&1 &
-    pid=$!
-    n=0
-    while [ ! -s "$WORK/starts" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
-    mv "$WORK/hang" "$WORK/hang-gone"
-    fcall 0 'stub hook SessionStart' hook SessionStart
-    wait "$pid"
-    frec 'store-native/1 ok 64'
-    fcall 0 'stub publish' publish
     fend
   fi
   if fcase fallback-budget; then
-    # SessionStart's timeout is 5 s. After a probe of 1 s a hook that hangs ends within it; with a
-    # good record the hook has its whole time (3.5 s of work go through)
-    w0=$(now_ms)
-    if [ -z "$w0" ]; then skip "$FID" "no clock here"
+    # SessionStart's timeout is 5 s. After a probe of 0.6 s a hook that hangs ends within it
+    if [ -z "$(now_ms)" ]; then skip "$FID" "no clock here"
     else
-      fstub "[ \$# -gt 0 ] || { sleep 1; exit 64; }
-exec sleep 30"
-      # three tries, since a loaded machine can add seconds; the sum alone is over 5 s without the rule
-      for try in 1 2 3; do
-        FBAD=
-        w0=$(now_ms)
-        fcall 0 '' hook SessionStart
-        w1=$(now_ms)
-        [ $((w1 - w0)) -lt 5000 ] || FBAD="$FBAD; ended after $((w1 - w0)) ms, want less than 5000"
-        [ -n "$FBAD" ] || break
-      done
-      fstub "$FOK
-[ ! -e '$WORK/slow' ] || { sleep 3.5; echo whole; }"
-      touch -t 202601020304 "$BF"
-      fcall 0 'stub hook SessionStart' hook SessionStart
-      : >"$WORK/slow"
+      fstub '[ $# -gt 0 ] || { sleep 0.6; exit 64; }
+exec sleep 30'
+      fbudget() { ftook 5000 0 '' hook SessionStart; }
+      ftries fbudget
+      fend
+    fi
+  fi
+  if fcase fallback-quick-probe; then
+    # a quick probe takes its own time alone off the hook's: 4 s of work go through, at a first start and
+    # in a home where nothing can be kept
+    fstub "$FOK
+sleep 4
+echo whole"
+    fquick() {
       fcall 0 'stub hook SessionStart
 whole' hook SessionStart
-      mv "$WORK/slow" "$WORK/slow-gone"
+    }
+    ftries fquick
+    b1=$FBAD
+    mkdir "$FH/.git"
+    ftries fquick
+    FBAD=$b1$FBAD
+    fend
+  fi
+  if fcase fallback-slow-then-perl; then
+    # a probe that hangs, then a Perl that takes 3.3 s: its output is out before the 5 s are over
+    mkdir -p "$WORK/slowperl"
+    printf '#!/bin/sh\ncase $1 in */native-probe.pl) ;; *) sleep 3.3 ;; esac\nexec "%s" "$@"\n' "$WORK/bin/perl" >"$WORK/slowperl/perl"
+    chmod 755 "$WORK/slowperl/perl"
+    if [ -z "$(now_ms)" ]; then skip "$FID" "no clock here"
+    else
+      fstub 'exec sleep 30'
+      fslow() { ftook 5000 0 "$(fperl hook SessionStart)" hook SessionStart; }
+      FBPATH=$WORK/slowperl:$WORK/bin:$BASEPATH
+      ftries fslow
+      FBPATH=
       fend
     fi
   fi
@@ -1852,7 +1974,8 @@ whole' hook SessionStart
       n=$((n + 1))
       : >"$WORK/sleeps"
       # shellcheck disable=SC2046
-      runl "$B" '{}' PATH="$WORK/slbin:$WORK/bin:$BASEPATH" HOME="$FH/$n" store_s="$victim" store_p0="$victim" store_pp="$victim" store_pt="$victim" STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS=hook $(sut) "$B/scripts/$NAME-store" hook SessionStart
+      runl "$B" '{}' PATH="$WORK/slbin:$WORK/bin:$BASEPATH" HOME="$FH" store_s="$victim" store_p0="$victim" store_pp="$victim" store_pt="$victim" STORE_TEST_MODE=1 STORE_TEST_UNAME="$FU" STORE_NATIVE_SUBS=hook $(sut) "$B/scripts/$NAME-store" hook SessionStart
+      if [ -s "$WORK/err" ]; then ERR="stderr $ERR"; fi
       fwant 'the hook' "$RC$OUT$ERR" '0stub hook SessionStart'
       while read -r q; do if alive "$q"; then stray=$((stray + 1)); fi; done <"$WORK/sleeps"
       alive "$victim" || break
@@ -1864,7 +1987,8 @@ whole' hook SessionStart
     fend
   fi
   if fcase fallback-cost; then
-    # external commands (counted on the PATH) of a call with an ok record, with none, with a bad one
+    # external commands (counted on the PATH): a call that is no main session start runs none for this,
+    # with a marker or without; a main session start runs one perl
     mkcount
     fstub "$FODD"
     fcost() {   # fcost <want log> <args...>
@@ -1878,40 +2002,23 @@ whole' hook SessionStart
     }
     FCOUT='stub publish' fcost '' publish
     FCOUT='stub hook Stop' fcost '' hook Stop
-    fcall 0 "$(fperl hook SessionStart)" hook SessionStart
-    [ -z "$REALPERL" ] || FCOUT='' fcost 'perl ' publish
-    fstub "$FOK"
-    touch -t 202601020304 "$BF"
-    fcall 0 'stub hook SessionStart' hook SessionStart
-    FCOUT='stub publish' fcost '' publish
-    FCOUT='stub hook Stop' fcost '' hook Stop
-    # (busybox ash runs its own wc, not the PATH's)
-    case $SUT in *busybox*) fc1= ;; *) fc1='wc -c ' ;; esac
-    FCOUT='stub hook SessionStart' fcost "$fc1" hook SessionStart
     FCOUT='stub hook SessionStart --page 1' fcost '' hook SessionStart --page 1
-    fend
-  fi
-  if fcase fallback-work-tree; then
-    # a home inside a git work tree: the session start still finds out for itself, nothing is
-    # written, and the calls after it do what they did before
-    mkdir "$FH/.git"
-    fstub "$FODD"
     fcall 0 "$(fperl hook SessionStart)" hook SessionStart
-    fcall 0 'stub publish' publish
-    fwant 'left in the home' "$(ls -A "$FH")" .git
+    FCOUT='' fcost 'perl ' publish
+    fstub "$FOK"
+    FCOUT='stub hook SessionStart' fcost 'perl ' hook SessionStart
     fend
   fi
   if fcase fallback-switch; then
-    # STORE_HELPER=perl probes nothing and gives no reason, a forced native call reads no record
+    # STORE_HELPER=perl probes nothing and gives no reason, a forced native call reads no marker
     fstub "$FODD"
     fcall 0 "$(fperl hook SessionStart)" hook SessionStart
-    # shellcheck disable=SC2046
-    runl "$B" '{}' HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS=hook STORE_HELPER=perl $(sut) "$B/scripts/$NAME-store" hook SessionStart
-    fwant 'STORE_HELPER=perl' "$OUT" "perl $B/helper/main.pl hook SessionStart fallback=
-stdin={}"
-    # shellcheck disable=SC2046
-    runl "$B" '{}' HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_HELPER=native $(sut) "$B/scripts/$NAME-store" hook SessionStart
-    fwant 'STORE_HELPER=native' "$OUT" 'stub hook SessionStart'
+    FENV=STORE_HELPER=perl
+    fcall 0 "perl $B/helper/main.pl hook SessionStart fallback=
+stdin={}" hook SessionStart
+    FENV=STORE_HELPER=native
+    fcall 0 'stub hook SessionStart' hook SessionStart
+    FENV=
     fstarts 'probe hook '
     fend
   fi
@@ -1919,10 +2026,10 @@ stdin={}"
     # TERM while the probe waits: exit 0, nothing printed, nothing left
     fstub "echo \$\$ >'$WORK/probed'
 exec sleep 30"
-    ( cd "$WORK" && newpg env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS=hook $SUT "$B/scripts/$NAME-store" hook SessionStart ) </dev/null >"$WORK/out" 2>"$WORK/err" &
+    ( cd "$WORK" && newpg env -i PATH="$WORK/bin:$BASEPATH" HOME="$FH" STORE_TEST_MODE=1 STORE_TEST_UNAME="$FU" STORE_NATIVE_SUBS=hook $SUT "$B/scripts/$NAME-store" hook SessionStart ) </dev/null >"$WORK/out" 2>"$WORK/err" &
     pid=$!
     n=0
-    while [ ! -s "$WORK/starts" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
+    while [ ! -s "$WORK/probed" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
     kill -TERM "$pid" 2>/dev/null
     wait "$pid"
     fwant 'exit code' "$?" 0
@@ -1930,7 +2037,7 @@ exec sleep 30"
     group_left fallback-term "$pid"
     fwant 'processes left' "$left" 0
     if alive "$(cat "$WORK/probed")"; then FBAD="$FBAD; the probed file still runs"; fi
-    fwant output "$(cat "$WORK/out" "$WORK/err")" ''
+    if [ -s "$WORK/out" ] || [ -s "$WORK/err" ]; then FBAD="$FBAD; output [$(cat "$WORK/out" "$WORK/err")]"; fi
     fstarts 'probe '
     fend
   fi
