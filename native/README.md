@@ -366,8 +366,8 @@ For the commands built on these functions:
   `to perl` before a hand-over; the case runner's modes count a native call only by that. The variable
   leaves the environment at the start, so no child of a call can write there. With no perl, or no
   launcher to run, the answer is the launcher's `REFUSED: helper-runtime`, exit 3. On Windows the
-  launcher is a child (the `sh` on PATH, every argument quoted); that half compiles and has not run:
-  RW must run it before Windows is routed.
+  launcher is a child (the `sh` on PATH, every argument quoted, its own path with `/`); `prune`, which is
+  always Perl's there, runs so in tools/native-pc-check's line `protect`.
 - **The user's secret rules** (`corelib::user_secrets`) withhold when they give no answer: a HARD rule
   that was stopped, not reached or cannot match the text makes the hit `regex-timeout` of class
   HARD, and `redact` replaces the whole text. The answers of one run are kept by the text's

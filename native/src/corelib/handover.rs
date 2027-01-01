@@ -16,7 +16,7 @@
 //! unix: exec of `/bin/sh <launcher> ...` (as main.pl runs the launcher), so signals, the process id
 //! and the streams stay the caller's business; a signal caught here is back at its default.
 //! Windows: a child of the `sh` on PATH (Git Bash's, which started this helper) with this process's
-//! streams, waited for. That half has not run on Windows (native/README.md).
+//! streams, waited for.
 //!
 //! In test mode the call says so first, in the file STORE_TEST_ANSWER_OUT names, and the launcher gets
 //! a STORE_RECORD_NOTE of its own (seams.rs `answer_to_perl`): the first launcher's note names the
@@ -93,7 +93,9 @@ fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i
     use std::os::windows::process::CommandExt;
     let sh = crate::proc::run::which("sh")?;
     let mut c = std::process::Command::new(sh);
-    // every argument in quotes: an MSYS program expands an unquoted * or ? itself
+    // every argument in quotes: an MSYS program expands an unquoted * or ? itself. The launcher finds its
+    // root by the `/` in its own name, so that one has no backslash.
+    let launcher = crate::plat::out_path(launcher.to_path_buf());
     c.raw_arg(quoted(launcher.as_os_str()));
     for a in argv {
         c.raw_arg(quoted(a));
