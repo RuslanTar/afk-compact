@@ -9,6 +9,8 @@ use std::path::Path;
 
 /// The marker of a test stage in the plugin root (helper/lib/testgate.pm).
 const STAGE: &str = ".store-test-stage";
+/// What the launcher's name has after the plugin's.
+const LAUNCHER_END: &str = "-store";
 
 /// What a hook's watchdog leaves of an interpreter's `--version`, and what a command gives it.
 const VERSION_MS: u32 = 5000;
@@ -83,7 +85,7 @@ fn place() -> Option<(String, String)> {
     let name = me
         .file_stem()?
         .to_str()?
-        .strip_suffix("-store")?
+        .strip_suffix(LAUNCHER_END)?
         .to_string();
     let root = me.parent()?.parent()?.to_str()?;
     Some((
@@ -307,12 +309,8 @@ impl Call {
         if self.hook || self.bar {
             return 0;
         }
-        let _ = writeln!(
-            std::io::stderr(),
-            "{}{}: cannot start {file}: {why}",
-            self.name,
-            "-store"
-        );
+        let me = format!("{}{}", self.name, LAUNCHER_END);
+        let _ = writeln!(std::io::stderr(), "{me}: cannot start {file}: {why}");
         if Path::new(file).exists() { 126 } else { 127 }
     }
 
