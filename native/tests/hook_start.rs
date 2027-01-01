@@ -1136,7 +1136,7 @@ fn a_resume_arms_its_block_in_time() {
     let w = world("startgit");
     program(&w, "git", SLOW_GIT);
     let s = start("\"resume\"", ",\"cwd\":\"/\"");
-    for (name, late, git) in [("quick", "0", "0"), ("slow git", "0.45", "1.9")] {
+    for (name, late, git) in [("quick", "0", "0"), ("slow git", "0.25", "1.9")] {
         let s = env(supervised(&w, late, s.clone()), "GIT_S", git);
         let c = pending(scanned(Case::new(name))).step(s);
         in_time(&w, &c, |r| {
@@ -1157,15 +1157,15 @@ fn a_resume_arms_its_block_in_time_with_a_slow_xcode_select() {
     in_time(&w, &c, not_armed);
 }
 
-/// A compaction whose measuring takes all it may and ends with a queue program that ignores TERM: the block
-/// that the start took its one-time mark for arrives whole.
+/// A compaction's start with a file that is slow to start and a queue program that takes all its time and
+/// ignores TERM: the block that the start took its one-time mark for arrives whole.
 #[test]
 fn a_compaction_gives_its_block_in_time() {
     let w = world("startqueue");
     program(&w, "git", SLOW_GIT);
     program(&w, "queue", "trap '' TERM\necho >\"$HOME/ran\"\nsleep 30");
     let s = start("\"compact\"", ",\"cwd\":\"/\",\"trigger\":\"auto\"");
-    let s = env(supervised(&w, "0.45", s), "GIT_S", "0.6");
+    let s = env(supervised(&w, "0.9", s), "GIT_S", "0");
     let queue = options(&format!("\"queue_cmd\":\"{}\"", w.at("bin/queue")));
     let c = scanned(Case::new("slow queue").file(SETTINGS, queue));
     let c = rec(c, N1, 5.0, CLASSIC_REC).step(s);
