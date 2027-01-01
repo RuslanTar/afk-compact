@@ -468,7 +468,8 @@ rc::cc_version (rc::note_dispatch, hooks too).
   stashes, `close_gone`, the daily prunes of records and of load records, heal-check's owner and
   `inventory`). This helper's own records say it: a session's live record, a load record, a job's owner.
   Two places hold no such word, so nothing there shows a process gone on Windows: the entries of `auto`
-  (whose pid the mod passes on; a session whose process died in the middle of a turn waits for the person)
+  (whose pid the mod passes on; a session whose process died in the middle of a turn waits for the person, and a
+  continue an hour past its time goes out only for a process that its start time proves to run)
   and the launcher's `sid` file. A pid on `wait`'s command line is taken for a Windows one. Not run on
   Windows yet.
 
@@ -512,16 +513,19 @@ one, but for heal-check's:
 - `prune`: of a draft's evidence row nested deeper than 512 levels, which Perl reads, every string counts as a
   copy that stays, and a draft with such settings counts as young. Perl also warns on stderr there
   (`Deep recursion on subroutine "skills::util::_jval"`).
-- `prune` on Windows never goes to Perl, which reads no `C:/` path there and would miss what a handoff cites: with
-  a pattern in the settings that only Perl reads it refuses (`REFUSED: pattern-needs-perl`), nothing listed or
-  deleted. Perl's own `prune`, reached by `STORE_HELPER=perl` or the launcher's fallback, refuses there as well
-  (`REFUSED: prune-on-windows`).
-  Every path is compared in one form (`skills::prune_paths`: `C:/x`, `C:\x`, Git Bash's `/c/x`, letter case
-  ignored), names that are not ASCII too. A root, a protected entry, a `--root` or a copy of a newer handoff
-  whose place cannot be told (`/tmp/x`, `C:x`, a drive that is not there, a link to nowhere) refuses the run:
-  `REFUSED: protected-root`, nothing deleted. A share that a text alone names is not asked for. A known limit,
-  kept on purpose: one such copy, as in a store brought over from a Mac, refuses every run until the handoff that
-  names it is older than the age prune works with.
+- `prune` refuses whole on Windows, and so does Perl's own (`REFUSED: prune-on-windows`, `prune.rs`
+  `not_on_windows`): after its usage and protected-path refusals, before it lists anything. It deletes files, a
+  path has more spellings there than any list of them holds, and one that is not read lets a file go that a
+  handoff cites. The code that brings paths to one form (`skills::prune_paths`) stays behind that one gate. A root,
+  a protected entry or a `--root` whose place cannot be told (`/tmp/x`, `C:x`, a drive that is not there) is
+  refused before it: `REFUSED: protected-root`.
+- `settings set` on Windows refuses a path without a drive or a share (Git Bash's `/d/x`), which every reader
+  refuses as root-invalid; Perl under Git Bash saves and reads it.
+- The rename of a settings file waits up to 0.5 s on Windows for who holds it open, and compares the file with
+  what it read before each further try: one that was written meanwhile stays (`changed-now`).
+- The sweep and `begin` read Git Bash's names of a temp file on Windows: `/tmp/x` in the folder TEMP names, which Git
+  Bash mounts there, and `/c/x` as `C:/x`. A file that is there goes by its own name; one that is not, or whose
+  name has no place here (`/var/folders/...`), is printed as `missing` under the name it was given.
 - XDG_STATE_HOME counts on Windows as it does for Perl under Git Bash and for the launcher: only with a `/`
   first (`/c/state`), at every reader (`util::state_home`); `C:\state` and `C:/state` read as unset, or the
   helpers would keep two state trees. Git Bash rewrites `/c/state` to `C:/state` for a Windows program, so the
@@ -529,6 +533,22 @@ one, but for heal-check's:
   name here and reads as unset, where Perl takes it.
 - `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
   gets its times before its mode.
+
+**Known, and left for now** (from a review; the first four are Perl's own, asked on a Mac):
+
+- `prune` on a disk that ignores letter case: a handoff that cites `RUN.log` does not keep `run.log`.
+- `risk` checks the path of `git -C app blame --contents=x/y` against the folder the command starts in, not against
+  `app`: through a link in `app` it can read outside the work tree and is `none`.
+- A recipe's `expected outputs:` and the temp paths of a transcript end at a blank: of `/tmp/An Na/x` only `/tmp/An` is read.
+- A path with a blank that a handoff cites without quotes does not keep its file from `prune`.
+- No job on Windows has an output path that counts as confirmed (`jobrec::path_from_layout` needs a unix user id), so
+  heal-check asks there more often, never less.
+- On Windows `pin` with a predecessor is Perl's, whose lock the native helper does not see: one of two pins written at the
+  same moment can be lost, until that form of `pin` is native.
+- `old_skill.dir` of `/d/x` in a trial's setup is opened on the current drive; its checksum then refuses the trial.
+- heal-check on Windows does not find an expected output written as `/c/x`.
+- The replay tool takes a log folder's size that differs by less than 512 bytes, either way, for the mark in its pid
+  records, and sets a refreshed git index's mode and time aside with its stat cache.
 
 **`smoke`** (`corelib::cmd::smoke`, compared with cmd/smoke.pl by `tests/cmd_smoke.rs`):
 
