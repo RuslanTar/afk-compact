@@ -400,6 +400,8 @@ my $other = world('other', "Проєкт/acme-web");
         [ 'a refused push, and a section that is not read', [ @yes, [ x => 'Bash', 'git push origin main' ] ], record('yes', @push) . "\n- D-4: see the \x{fb01}le", 0 ],
         [ 'a gate beside such a line', [ @yes, [ a => 'Deploy to production now?' ], [ u => 'deploy to production now please' ] ], join("\n", record('yes', @push), $u3->('deploy to production now please', 'deploy to production', 'prod'), "- D-4: see the \x{fb01}le"), 1 ],
         [ 'a used approval beside such a line', [ @yes, [ a => 'Push hotfix?' ], [ u => 'push hotfix right now please' ] ], join("\n", record('yes', @push), $u3->('push hotfix right now please', 'push hotfix', 'branch hotfix', 'once · used 2026-10-21 13:05'), "- D-4: see the \x{fb01}le"), 1 ],
+        [ 'a used one that only its line calls standing', [ @yes ], join("\n", record('yes', @push), $u3->('push feat/x please', 'push feat/x', 'branch feat/x', 'standing · used 2026-10-21 13:05 +0300'), "- D-4: see the \x{fb01}le"), 1 ],
+        [ 'the same beside a refused call', [ @yes, [ x => 'Bash', "grep -r \x{fb01}le docs" ] ], join("\n", record('yes', @push), $u3->('push feat/x please', 'push feat/x', 'branch feat/x', 'standing · used 2026-10-21 13:05 +0300')), 1 ],
         [ 'a plain record', [ [ a => "Comment on !58 about the \x{fb01}x?" ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58'), 1 ],
     );
     my %letter = ("\x{fb01}" => 'fi', "\x{fb06}" => 'st', "\x{1e9e}" => 'ss', "\x{1e97}" => 't', "\x{1e99}" => 'y', "\x{130}" => 'I');
@@ -435,6 +437,10 @@ my $other = world('other', "Проєкт/acme-web");
         [ 'the id of an alert alone', qq{## Work done\nA-24: checked the \x{fb01}le}, 1 ],
         [ 'a decision', qq{## Decisions\n- D-1: keep the \x{fb01}le window}, 1 ],
         [ 'a word about approvals', qq{## Work done\n- U-3 was used for the \x{fb01}x, and approved}, 1 ],
+        [ 'a constraint that speaks of an approval', qq{## User constraints\n- U-1: "no merge without my U-2 approval, see the \x{fb01}le"}, 1 ],
+        [ 'an approval that is told of', qq{## Work done\n- After the U-2 approval the \x{fb01}le list was read}, 1 ],
+        [ 'one with a line behind it', qq{## Work done\n- U-3 approval came through\n  for the \x{fb01}x}, 1 ],
+        [ 'an approval of another session', qq{## Work done\n- [from 9999aaaa \x{b7} U-9 \x{b7} 2026-10-20] U-9: approval "ok" see the \x{fb01}x}, 1 ],
         [ 'an approval', qq{## Work done\n- U-3: approval "ok" \x{2014} action push hotfix \x{b7} targets branch hotfix (\x{fb01}rst) \x{b7} once \x{b7} not yet used}, 0 ],
         [ 'an approval behind a colon', qq{## Work done\n- U-3 approval: "ok", see the \x{fb01}x}, 0 ],
         [ 'a used approval', qq{## Work done\n- U-3: approval "ok" was used for the \x{fb01}x}, 0 ],
@@ -687,7 +693,7 @@ fn the_approvals_are_perls() {
     assert!(count("lines made") >= 500);
     assert!(count("lines not read") >= 20);
     assert!(count("texts not read") >= 20);
-    assert!(count("lines of other sections") >= 9);
+    assert!(count("lines of other sections") >= 13);
     assert!(count("lines stand") >= 100);
     assert!(count("readings") > 5_000);
     assert!(count("rows the same") >= 2_000);
