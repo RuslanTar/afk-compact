@@ -1,7 +1,7 @@
 """Tests of tools/windows-ci: the branch's .github/workflows/windows.yml passes, and each
 planted fault in a temp copy of it makes --check exit 1 with its rule's line. Needs ruby (the
 YAML reader); without it every test but the no-ruby one is skipped."""
-import base64, copy, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, tempfile, unittest
+import base64, copy, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, tarfile, tempfile, unittest
 from unittest import mock
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -1657,6 +1657,44 @@ class FileTimes(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"(?m)^FILE-TIMES: PASS \(2 files set and read back\)$")
         self.assertEqual(int(os.stat(os.path.join(self.repo, "bin", "stub")).st_mtime), 1792718396)
+
+    def test_a_recording_goes_as_one_file_a_shard(self):
+        folder = os.path.dirname(self.list)
+        want = {}
+        for k in (1, 2):      # two shards, merged into one folder as the download does
+            for n in ("blobs/{}f".format(k), "blobs/shared", "records/00{}-a%3A b/001-1.json".format(k)):
+                want[n] = n.encode() * 3
+                p = os.path.join(folder, *n.split("/"))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "wb") as f:
+                    f.write(want[n])
+            code, out = self.call("--times-write", self.list)
+            self.assertEqual(code, 0, out)
+            self.assertRegex(out, r"(?m)^RECORDS: PACKED \(3 files into records-[0-9a-f]{12}\.tar\)$")
+            self.assertFalse(os.path.exists(os.path.join(folder, "blobs")) or os.path.exists(os.path.join(folder, "records")))
+        self.assertEqual(len([f for f in os.listdir(folder) if f.endswith(".tar")]), 2)
+        code, out = self.call("--times-set", self.list)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(re.findall(r"(?m)^RECORDS: UNPACKED \(3 files of ", out)), 2)
+        got = {}
+        for d, _, fs in os.walk(folder):
+            for f in fs:
+                with open(os.path.join(d, f), "rb") as h:
+                    got[os.path.relpath(os.path.join(d, f), folder).replace(os.sep, "/")] = h.read()
+        del got["files.mtime"]
+        self.assertEqual(got, want)
+
+    def test_an_archive_with_another_path_is_refused(self):
+        folder = os.path.dirname(self.list)
+        self.call("--times-write", self.list)
+        for name in ("../x", "blobs/../../x", "recording.json", "blobs", "records/a:b", "/etc/x"):
+            with tarfile.open(os.path.join(folder, "records-0123456789ab.tar"), "w") as t:
+                i = tarfile.TarInfo(name)
+                i.size = 1
+                t.addfile(i, io.BytesIO(b"x"))
+            code, out = self.call("--times-set", self.list)
+            self.assertEqual(code, 1, name)
+            self.assertIn("is no file of a recording", out)
 
     def test_set_refuses_a_list_of_another_tree(self):
         with open(self.list.replace("out" + os.sep, ""), "w", encoding="utf-8") as f:

@@ -17,13 +17,17 @@ Usage:
       after the recording: records hold fixture times (the queue stub's mtime is part of
       queue-state.json's key), and each checkout gives its files the time of that checkout.
       Prints FILE-TIMES: WROTE (...) and exits 0, or GONE lines and exits 1 when a tracked file
-      is missing.
+      is missing. A recording's blobs/ and records/ beside FILE go into one records-<digest>.tar
+      there (a RECORDS: PACKED line): actions/download-artifact opens every file of an artifact at
+      once, and some 20,000 blobs of one shard ended it on Windows with "EMFILE: too many open
+      files", after five tries, on every attempt.
   tools/windows-ci --times-set FILE
       Give each file FILE lists the time FILE gives it (os.utime), then read every time back.
       Prints a MISSING line for a listed file that is not here, a TIME line (at most 20) for one
       whose time is still off, a LINE line for a line not in that format, an UNLISTED line for a
       tracked file FILE does not list (a checkout of another commit; skipped with a WARN line
       when git does not run), and FILE-TIMES: PASS|FAIL (...). Exit 0 on PASS, 1 on a problem.
+      Before that each records-*.tar beside FILE is unpacked there (RECORDS: UNPACKED) and removed.
       Job windows runs it before the replay.
 
 The workflow is written only. Nothing here pushes it, enables it or runs it,
@@ -240,7 +244,7 @@ Rules:
 The summary line says which rows are named, which of them are partial and which are not
 covered: a named row is not a row that ran.
 """
-import difflib, itertools, json, os, re, shutil, stat, subprocess, sys
+import difflib, hashlib, itertools, json, os, re, shutil, stat, subprocess, sys, tarfile
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -1876,6 +1880,58 @@ def times_write(root, dest, out):
     return 0
 
 
+PACKED = ("blobs", "records")
+
+
+def pack_records(folder, out):
+    """blobs/ and records/ of folder into folder/records-<digest of their names>.tar; 0, or 1 when the
+    archive does not hold every file (then the folders stay)."""
+    files = []
+    for top in PACKED:
+        for d, _, fs in os.walk(os.path.join(folder, top)):
+            files += [os.path.join(d, f) for f in fs]
+    if not files:
+        return 0
+    names = sorted((os.path.relpath(p, folder).replace(os.sep, "/"), p) for p in files)
+    digest = hashlib.sha256("\n".join(n for n, _ in names).encode("utf-8", "surrogateescape")).hexdigest()[:12]
+    dest = os.path.join(folder, "records-{}.tar".format(digest))
+    with tarfile.open(dest, "w", format=tarfile.PAX_FORMAT) as t:
+        for n, p in names:
+            t.add(p, arcname=n, recursive=False)
+    with tarfile.open(dest) as t:
+        held = sorted(m.name for m in t if m.isfile())
+    if held != [n for n, _ in names]:
+        out.write("RECORDS: FAIL ({} holds {} files, want {})\n".format(dest, len(held), len(names)))
+        return 1
+    for top in PACKED:
+        shutil.rmtree(os.path.join(folder, top), ignore_errors=True)
+    out.write("RECORDS: PACKED ({} files into {})\n".format(len(names), os.path.basename(dest)))
+    return 0
+
+
+def unpack_records(folder, out):
+    """Each records-*.tar of folder unpacked there, one file open at a time, and removed; 0, or 1 on a member
+    that is no plain file below blobs/ or records/."""
+    for name in sorted(f for f in (os.listdir(folder) if os.path.isdir(folder) else [])
+                       if re.fullmatch(r"records-[0-9a-f]{12}\.tar", f)):
+        n = 0
+        with tarfile.open(os.path.join(folder, name)) as t:
+            for m in t:
+                parts = m.name.split("/")
+                if not m.isfile() or parts[0] not in PACKED or len(parts) < 2 or any(
+                        x in ("", ".", "..") or "\\" in x or ":" in x for x in parts):
+                    out.write("RECORDS: FAIL ({}: {!r} is no file of a recording)\n".format(name, m.name))
+                    return 1
+                p = os.path.join(folder, *parts)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with t.extractfile(m) as src, open(p, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                n += 1
+        os.remove(os.path.join(folder, name))
+        out.write("RECORDS: UNPACKED ({} files of {})\n".format(n, name))
+    return 0
+
+
 def times_set(root, src, out):
     try:
         with open(src, encoding="utf-8") as f:
@@ -1929,8 +1985,10 @@ def times_set(root, src, out):
 def main(argv, root=REPO, out=None, err=None):
     out, err = out or sys.stdout, err or sys.stderr
     if len(argv) == 2 and argv[0] in ("--times-write", "--times-set"):
-        fn = times_write if argv[0] == "--times-write" else times_set
-        return fn(root, os.path.abspath(argv[1]), out)
+        at = os.path.abspath(argv[1])
+        if argv[0] == "--times-write":
+            return times_write(root, at, out) or pack_records(os.path.dirname(at), out)
+        return unpack_records(os.path.dirname(at), out) or times_set(root, at, out)
     if not argv or argv[0] != "--check":
         err.write(__doc__)
         return 2
