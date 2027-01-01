@@ -30,8 +30,9 @@ package skills::lint;
 #        only when each is).
 #      0.1.5 (stable ledger): ledger_base (the own chain's previous file: the carry base when
 #        it is own or chain, own_previous with a foreign base; undef without one) for
-#        the ledger-* rules (lib/ledger.pm, lib/ledgermerge.pm; 0.1.28: ledger_from, its
-#        file's name and the lines before its body; ledger_newer; ledger_expected; ledger_copy and its path); export_fn (repo
+#        the ledger-* rules (lib/ledger.pm, lib/ledgermerge.pm; 0.1.29: ledger_from, its
+#        file's name and the lines before its body; ledger_known, the base with its withheld lines as
+#        they were, only for the reuse check; ledger_newer; ledger_expected; ledger_copy and its path); export_fn (repo
 #        mode: text -> its export) for the private-path check of the carried lines.
 # The result also carries `acuity`: the rating found in Resume here, or undef; `ledger`: the
 # ledgermerge::merge result (text: the draft with the unchanged lines put back); and
@@ -282,7 +283,7 @@ sub lint {
     # draft gives to another item blocks (ids stay unique across a chain); a ledger line whose text
     # changed is advisory; the ledger lines the draft dropped without a Superseded line are named,
     # and publish copies them back when it writes the file.
-    my $ck = skills::core::ledger_check($in->{ledger_base}, $body);
+    my $ck = skills::core::ledger_check($in->{ledger_known} // $in->{ledger_base}, $body);
     # 0.1.29: the free id to take instead: begin's next_ids can be out of date (a handoff saved since).
     if (@{ $ck->{reused} }) {
         require skills::begin;
@@ -294,7 +295,7 @@ sub lint {
             push @block, [ 'ledger-id-reuse', "line $u->[1] $u->[0] (free: $k-" . $free->{$k}++ . ')' ];
         }
     }
-    # 0.1.28: the draft holds only changes (lib/ledgermerge.pm). What publish puts back reaches the
+    # 0.1.29: the draft holds only changes (lib/ledgermerge.pm). What publish puts back reaches the
     # written file and its export, so it passes the private-path and secret checks too (a file
     # published before repo mode was on may hold a private path): what they refuse gets a note in its
     # place, and publish refuses once for it (ledger-lost), then names it (ledger-withheld).

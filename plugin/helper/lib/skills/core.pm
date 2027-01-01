@@ -49,7 +49,7 @@ package skills::core;
 #   settings::protected($resolved)     -> {globs => [{id, re}], user, invalid}
 #   settings::protected_user($name, $p) -> the id of the user's entry naming the branch | undef
 #   ledger::check($base, $draft, %o) / ledger::carry($draft, $res, %o) (0.1.5, stable ledger)
-#   ledgermerge::merge($base, $draft, %o) / verify / restore / ids / ended / in_copy (0.1.28, a draft of changes only)
+#   ledgermerge::merge($base, $draft, %o) / verify / restore / ids / ended / in_copy (0.1.29, a draft of changes only)
 use strict;
 use warnings;
 use utf8;
@@ -615,7 +615,7 @@ sub ledger_check {
     return $r;
 }
 
-# 0.1.28 (the draft of a handoff holds only the ledger's changes): lib/ledgermerge.pm with the same
+# 0.1.29 (the draft of a handoff holds only the ledger's changes): lib/ledgermerge.pm with the same
 # literals. bad: sub (text) -> true when the lint would refuse a line put back.
 sub ledger_merge { my ($base, $draft, %o) = @_; return ledgermerge::merge($base, $draft, ledger_opts(), %o) }
 sub ledger_verify { my ($base, $final, $res, %o) = @_; return ledgermerge::verify($base, $final, $res, ledger_opts(), %o) }

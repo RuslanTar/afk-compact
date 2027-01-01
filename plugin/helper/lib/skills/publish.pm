@@ -141,7 +141,7 @@ sub run {
     # own or chain, own_previous_handoff when the base is foreign (foreign lines are renumbered and
     # capped by the template, so they are never copied by code).
     my $ledger_base = ($pk eq 'own' || $pk eq 'chain') ? $prev_text : $pk eq 'foreign' ? $own_text : undef;
-    # 0.1.28: the draft holds only the ledger's changes, so publishing without that file would drop
+    # 0.1.29: the draft holds only the ledger's changes, so publishing without that file would drop
     # every unchanged line. It is read as begin saw it (the stage's copy), or, when this session has
     # saved another handoff since, from that newer one, which holds the older lines too.
     my $lb = _ledger_base($dir, $s, $ledger_base, $newer);
@@ -152,6 +152,14 @@ sub run {
     }
     $ledger_base = $lb->{text};
     my $from = { file => File::Basename::basename($lb->{file} // $own_path // 'the previous handoff'), at => $lb->{at} };
+    # A withheld line of the base stands in an older file of this folder: the reuse check compares with it.
+    my %old;
+    my $known = ledgermerge::unfold($ledger_base, sub {
+        my ($f, $n) = @_;
+        my ($p) = grep { -f $_ } map { "$_/$f" } (defined $own_path ? File::Basename::dirname($own_path) : ()), @{ skills::store::twin_buckets($ctx, $s->{bucket}) };
+        $old{$f} //= [ split /\n/, defined $p ? skills::util::read_text($p) // '' : '' ];
+        return $old{$f}[ $n - 1 ];
+    });
     # The saved copy begin recorded; one that is gone or changed only means that nothing is named.
     my $ledger_copy;
     if (ref $s->{ledger_copy} eq 'HASH' && defined $s->{ledger_copy}{path} && -f $s->{ledger_copy}{path}
@@ -171,7 +179,7 @@ sub run {
             brand => $ctx->{brand}, acuity_floor => ($row->{acuity_floor} eq '-' ? undef : $row->{acuity_floor}),
             queue_mode => $s->{queue_mode}, approval_chain => \@achain, approval_spent => $spent, transcript => $transcript, session_id => $s->{session_id},
             quote_floor => $floor, carried_as => $carried_as,
-            approval_context_only => (defined $ht ? 1 : 0), ledger_base => $ledger_base, ledger_from => $from,
+            approval_context_only => (defined $ht ? 1 : 0), ledger_base => $ledger_base, ledger_known => $known, ledger_from => $from,
             ledger_newer => $lb->{newer}, ledger_expected => $lb->{expected}, ledger_copy => $ledger_copy,
             ledger_copy_path => (defined $ledger_copy ? $s->{ledger_copy}{path} : undef),
             export_fn => ($repo ? sub { skills::export::body($_[0], $m, $xplan) } : undef),
@@ -271,7 +279,7 @@ sub run {
         $row->{approvals}{context} = $ap->{context} if $ap->{context};
         $row->{approval_classes} = $ap->{classes} || [];
     }
-    # 0.1.28: a usable approval the draft neither holds nor ends is named before anything is written:
+    # 0.1.29: a usable approval the draft neither holds nor ends is named before anything is written:
     # publish refuses once for it, and the next call saves without it. Not in a plugin handoff turn: an
     # approval written there is context only, so the next session asks with or without the line.
     my $told_f = "$dir/$skills::stage::APPR_TOLD";
@@ -341,7 +349,7 @@ sub run {
     $row->{approvals_moved} = scalar @$moved if @$moved;
     # The ledger lines the draft left out go back into the written text (never into body.md), after
     # every lint pass, so the line numbers printed above are the draft's.
-    # 0.1.28: then a second reader checks the result against the base: every line of it stands in the
+    # 0.1.29: then a second reader checks the result against the base: every line of it stands in the
     # text, or a line printed above names it.
     if (defined $ledger_base) {
         my %w = (bad => $lg->{check}, from => $from);
@@ -736,7 +744,7 @@ sub _newer_own {
 #      ones; `newer` names it;
 #   2. the stage's own copy of the file begin read, or that file, when it has the recorded sha256;
 #   3. else no text, `why`, and the ids begin recorded (`expected`).
-# A stage begun by a version before 0.1.28 has no record and publishes with `text`, as it did.
+# A stage begun by a version before 0.1.29 has no record and publishes with `text`, as it did.
 sub _ledger_base {
     my ($dir, $s, $text, $n) = @_;
     my $rec = $s->{ledger_base};
