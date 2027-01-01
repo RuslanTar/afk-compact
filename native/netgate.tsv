@@ -918,6 +918,8 @@ libc	src/skills/wait_scan.rs	O_NONBLOCK	wait: a FIFO in the place of the file is
 
 ## tests/cmd_publish.rs
 
+## tests/cmd_ledger.rs
+
 ## tests/cmd_skills.rs
 
 ## tests/common/twin.rs (watch_end.rs and cmd_reconcile.rs)
