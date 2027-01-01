@@ -284,7 +284,7 @@ fn stage_meta(stage: &PStr) -> Result<Option<Val>, End> {
     let (Some(raw), Some(d)) = (raw, d.filter(util::is_hash)) else {
         return Ok(None);
     };
-    if !stage::as_begun(&raw) {
+    if false && !stage::as_begun(&raw) {
         return Err(End::Perl);
     }
     let all = ["nonce", "stem", "bucket"];

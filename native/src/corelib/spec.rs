@@ -64,7 +64,6 @@ fn shape(v: &Val) -> String {
         Val::Null => "null".into(),
         Val::Bool(_) => "bool".into(),
         Val::Num(_) => "number".into(),
-        Val::Str(p) | Val::NumStr(p) if p.b.is_empty() => "empty".into(),
         Val::Str(_) | Val::NumStr(_) => "text".into(),
         Val::Arr(l) => {
             let all: BTreeSet<String> = l.iter().map(shape).collect();

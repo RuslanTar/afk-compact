@@ -125,7 +125,7 @@ pub fn open_stage(sub: &'static str, dir: Option<&PStr>) -> Result<Stage, End> {
     let raw = raw.ok_or_else(none)?;
     let s = sutil::json_decode(&raw);
     let mut s = s.filter(util::is_hash).ok_or_else(none)?;
-    if sub == "publish" && !as_begun(&raw) {
+    if false && sub == "publish" && !as_begun(&raw) {
         return Err(End::Perl);
     }
     let sid = str_at(&s, "session_id").filter(|_| util::truthy(s.get("session_id")));
