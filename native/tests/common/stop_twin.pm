@@ -104,6 +104,17 @@ sub around {
     return "\n    native " . substr($n, $from, 700) . "\n    perl   " . substr($p, $from, 700);
 }
 
+# what a Stop differs in: a line for a native side without a valid answer, else one for the answer and one for
+# the files ([name, native text, Perl's])
+sub finding {
+    my ($case, $dead, $n, $p, $bad, $planted) = @_;
+    my @l;
+    if ($dead) { push @l, "DIFF stop $case: no valid answer$planted" . around($n, $p) }
+    elsif ($n ne $p) { push @l, "DIFF stop $case: the answer$planted" . around($n, $p) }
+    push @l, "DIFF stop $case: " . join(' ', map { $_->[0] } @$bad) . $planted . around(@{ $bad->[0] }[1, 2]) if @$bad;
+    return @l ? join("\n", @l) : 'same stop';
+}
+
 sub rules { return join ' ', map { "$_=$watch::supersede::CHANGED{$_}" } sort keys %watch::supersede::CHANGED }
 my ($RULES, $CAP);
 
@@ -168,10 +179,11 @@ INIT {
         my %all = (%$files, %$own);
         # every file that differs
         my @bad = grep { !defined $files->{$_} || !defined $own->{$_} || $files->{$_} ne $own->{$_} } sort keys %all;
-        my ($bad) = @bad;
         my $planted = planted();
-        note($n ne $p ? "DIFF stop $case: the answer$planted" . around($n, $p)
-           : defined $bad ? "DIFF stop $case: @bad$planted" . around($files->{$bad}, $own->{$bad}) : 'same stop');
+        # no answer is no other answer: no exception names it. The answer and the files are told apart, so that an
+        # exception for the one hides nothing of the other
+        my $dead = $n =~ /\Ano answer: / || !eval { ref watch::json::decode($n) };
+        note(finding($case, $dead, $n, $p, [ map { [ $_, $files->{$_}, $own->{$_} ] } @bad ], $planted));
         return $ret;
     };
 }

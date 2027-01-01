@@ -125,6 +125,36 @@ fn beside_the_cases(part: usize) -> usize {
     lines.iter().filter(|l| **l == "same stop\n").count()
 }
 
+/// A Stop's answer and its files are told apart, and a native side that gave no valid answer is never an
+/// exception: what [`APART`] names hides nothing else.
+#[test]
+fn a_finding_hides_nothing() {
+    let ask = |dead: u8, n: &str, bad: &str| {
+        let code = format!(
+            "print stop_twin::finding('X-deadline-deliver', {dead}, '{n}', 'p', [{bad}], ' [watch::io::mono,watch::sweep::finish]')"
+        );
+        let o = Command::new("perl")
+            .arg("-I")
+            .arg(repo().join("native/tests/common"))
+            .args(["-e", &format!("no warnings; require stop_twin; {code}")])
+            .output()
+            .unwrap();
+        let out = String::from_utf8(o.stdout).unwrap();
+        let of = |l: &str| {
+            let (case, what) = l.strip_prefix("DIFF stop ")?.split_once(": ")?;
+            Some(APART.iter().any(|a| is_apart(case, what, a)))
+        };
+        out.lines().filter_map(of).collect::<Vec<bool>>()
+    };
+    let file = "['/x/a.json', 'n', 'p']";
+    assert_eq!(ask(0, "p", ""), []);
+    assert_eq!(ask(0, "n", ""), [true]);
+    assert_eq!(ask(0, "n", file), [true, false]);
+    assert_eq!(ask(0, "p", file), [false]);
+    assert_eq!(ask(1, "no answer: x", ""), [false]);
+    assert_eq!(ask(1, "no answer: x", file), [false, false]);
+}
+
 #[test]
 fn beside_the_watch_cases_1() {
     let n = beside_the_cases(0);
