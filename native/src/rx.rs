@@ -39,8 +39,7 @@
 //! same matches and remembers the places that failed, as Perl does for repeated groups: some patterns take
 //! twice the time for each more word otherwise. What memo.rs does not take is tried at each start with a
 //! greater limit after the other ([`TIERS`]). Both count what they do against one budget ([`Work`]) that a
-//! search has for all its starts, and [`Rx::all`] for all its matches. (The first attempts are not counted:
-//! [`STARTS`] of [`QUICK`] steps back at most for each match, so a text of many matches can take longer.) Past it the answer is
+//! search has for all its starts, and [`Rx::all`] for all its matches: past it the answer is
 //! [`RxErr::Limit`], which no caller may take for "no match" where that lets something pass. That is two or
 //! three seconds of processor time in a release build, and more for a text of several 100 KB. What the prefilter reads is counted too:
 //! past its share the search goes on without it. The
