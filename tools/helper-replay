@@ -1820,6 +1820,9 @@ class Replayer:
             got = st.run_in(path, rec, blobs, tmp)
             if isinstance(got, tuple):
                 return None, "the stock replay did not run: {}".format(" ".join([got[0]] + got[1][:1]))
+            sys.stdout.write("DBG {} exit {!r} recorded {!r} out {!r} err {!r}\n".format(
+                rec["id"], got["actual"]["exit"], rec["exit"], got["out"][:200],
+                got["mem"].get(got["actual"]["stderr"]["sha"])[:300]))
             if got["actual"]["exit"] != rec["exit"]:
                 # it stopped before or after the recorded call did: no word on what git does there
                 return None, "the stock replay exited {} where the recorded call exited {}".format(
