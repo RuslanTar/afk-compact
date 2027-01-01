@@ -35,6 +35,10 @@ class OneSubOnePackage(unittest.TestCase):
         self.assertEqual(twice("package a;\nsub x {\n}\npackage b;\nsub x {\n}\nsub x {\n}\n__END__\nsub x {\n"),
                          [("b", "x", 5, 7)])
 
+    def test_any_column_and_a_brace_below(self):
+        self.assertEqual(twice("package a;\nsub x;\nsub x { 1 }\n  sub y\n  {\n}\nsub y { 2 }\nsub z # text\n{\n}\nsub z {\n}\n"),
+                         [("a", "y", 4, 7), ("a", "z", 8, 11)])
+
     def test_no_file_has_one(self):
         paths = sorted(perl_files())
         self.assertGreater(len(paths), 100)
