@@ -1005,8 +1005,8 @@ script holds. The results come back in the output, as text.
 
 | Step | Command | Done when |
 |---|---|---|
-| P-1 | `tools/native-build --target windows-amd64 --out <dist>` at the commit under test | `BUILD.tsv` lists `store-windows-amd64.exe` |
-| P-2 | `tools/windows-kit --build --no-records --no-types --zip --bin <dist>/store-windows-amd64.exe --out <dir>` | `KIT: BUILT` and `ZIP:` |
+| P-1 | build three programs at the commit under test with the Windows switch on: the native helper, the Windows entry and the launcher cases' stub | `store-windows-amd64.exe`, `<name>-store.exe`, `stub-windows-amd64.exe` in `<dist>` |
+| P-2 | `tools/windows-kit --build --no-records --no-types --zip --bin <file> --out <dir>`, one `--bin` for each of the three | `KIT: BUILT` and `ZIP:` |
 | P-3 | put the zip on a branch of its own with nothing else in it, and push that branch | the address answers with the same sha256 |
 | P-4 | `tools/windows-kit --round --kit-zip <zip> --url <address> --out <script>` | `ROUND:` with the script's sha256 |
 | P-5 | the signed run of the script; then its output with `pcjob win result <id> --raw <file>` | the run ended |
@@ -1018,14 +1018,25 @@ Code's type declarations, and `--round` refuses one that does. No step of the ro
 The script (`pc-round.ps1`) works in `C:\afk-port-round` alone, which it makes, marks and removes;
 a folder of that name without its marker stops it. In it the kit runs as from `run.cmd`: every
 step has the kit's stand-in home, and the logs are masked by the same rules before they are
-printed. It ends inside its own time budget, because a run the PC ends prints nothing more: a run
-stopped from the Mac, or by the PC, leaves the folder there, and the next round removes it.
+printed. Each step's row and log are printed as soon as it ends, so a run that is stopped from the
+Mac, or by the PC, still gives them (`--unwrap` writes them out); such a run leaves the folder
+there, and the next round removes it. A round with time left ends inside its own budget and prints
+the whole logs zip too.
+
+One step, `p-session`, starts the Claude Code that is installed on the PC. Its model is a stand-in on
+127.0.0.1, so it needs no sign-in and uses nothing of the account's limits; its config folder, home
+and project lie in the work folder, and the plugin copy, which a script of the kit makes with the
+Windows switch on, is given with `--plugin-dir`. The PC's own Claude Code settings, plugins and
+sign-in are not used, and the step compares their files' checksums before and after.
 
 The steps, in `p-steps.json`, in this order, so that a round cut short answered the first ones:
 
 | Step | What it answers |
 |---|---|
 | `p-commands` | `tools/native-pc-check`: begin, publish, every hook event, status, settings, `cache --bar`, save-copy and reconcile, called as the plugin calls them. Its session-* lines are the gate for routing `reconcile` and the hook: which pid (Windows or MSYS) the Perl helper writes into a session record, and that the native helper never finishes a session whose process lives or cannot be judged. Also platform.json's round RW as far as it needs no Claude Code and no second disk: W-FS-1 (read only), W-FS-4, W-HOOK-2, W-HOOK-3, W-PATH-3, W-ENC, W-TIME; and `settings set` stays refused (W-PATH-4) |
+| `p-entry-cases` | the launcher cases against the Windows entry with the switch on, Git for Windows on PATH and off it: `tests/launcher/SPEC.md` under an account that is not elevated |
+| `p-entry` | `tools/native-pc-entry`: the entry in a plugin copy with the switch on, with the real helper and Git Bash's real Perl: every kind of call, a broken file and its marker, both helpers behind one mod state, a Git outside Program Files, a plugin folder over 260 characters, and the first start of unsigned files with a download mark (it reads the state of Smart App Control and Defender and changes neither) |
+| `p-session` | `tools/native-pc-session`: real Claude Code sessions over that copy: the exec form of hooks.json, every event with its real payload, the mod's calls through the .exe, a hook that hangs, a session ended by force during a hook, and the .exe missing |
 | `p-native-test` | the vectors and the `__test` checks, as `native-test` |
 | `p-native-console` | as `native-console` |
 | `p-scenarios` | the portable scenarios with the native helper, at round R3 |
@@ -1033,9 +1044,9 @@ The steps, in `p-steps.json`, in this order, so that a round cut short answered 
 | `p-suite-windows` | the case suite in mixed mode (`tools/native-pc-suite`), the cases about Windows; a case that fails runs again in Perl alone, so `NATIVE` is the port's and `BOTH` is not |
 | `p-suite` | the suite's other cases, then the rulings cases spread evenly, until the budget is over |
 
-Not in it: W-FS-3 on a FAT disk (making one needs an administrator), W-HOOK-1, W-HOOK-4, W-HOOK-5,
-W-MOD-1 to -3, W-PATH-5 and W-DIST (they need a real Claude Code session or the Windows entry), and the
-replay of the golden records.
+Not in it: W-FS-3 on a FAT disk (making one needs an administrator), a look at the screen for a console
+window that flashes (nobody sits there), the PermissionDenied event, ARM64, and the replay of the golden
+records.
 
 ## Before a Windows run
 

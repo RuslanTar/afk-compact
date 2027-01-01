@@ -57,7 +57,7 @@ def make_root(d):
         else:
             shutil.copyfile(src, dst)
     for rel in ("tools/native-test-check", "tools/native-console-check", "tools/check",    # the native steps, x-xgen
-                "tools/native-pc-check", "tools/native-pc-suite"):   # p-steps.json
+                "tools/native-pc-check", "tools/native-pc-suite", "tools/native-pc-entry", "tools/native-pc-session"):   # p-steps.json
         shutil.copyfile(os.path.join(REPO, rel), os.path.join(d, rel))
     os.makedirs(os.path.join(d, "tests", "helper", "cases"), exist_ok=True)
     for rel in ("core/HOOK-LAZY-02-perl-modules", "core/GB-02-repo-mode-drive-git", "core/GB-03-gsd-drive-worktree",
@@ -4418,10 +4418,12 @@ class PcRound(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)
 
-    def zip(self, drop=(), **meta):
+    def zip(self, drop=(), routed=1, **meta):
         m = dict({"zip_files": 4, "kit_id": "0123456789abcdef", "commit": "b" * 40, "types": False, "records": {"records": 0}}, **meta)
         p = os.path.join(self.d, "k{}.zip".format(len(os.listdir(self.d))))
-        members = {"KIT.json": json.dumps(m), "kit/bin/store-windows-amd64.exe": "MZ", "tests/windows/kit/p-steps.json": "{}"}
+        members = {"KIT.json": json.dumps(m), "kit/bin/store-windows-amd64.exe": "MZ", "tests/windows/kit/p-steps.json": "{}",
+                   "kit/bin/afk-compact-store.exe": "MZ store-entry-table routed={} 0123456789abcdef".format(routed),
+                   "kit/bin/stub-windows-amd64.exe": "MZ"}
         with zipfile.ZipFile(p, "w") as z:
             for n, t in members.items():
                 if n not in drop:
@@ -4459,6 +4461,9 @@ class PcRound(unittest.TestCase):
         self.refused("its address is public", self.zip(records={"records": 3}), self.URL)
         self.refused("no native helper", self.zip(drop=("kit/bin/store-windows-amd64.exe",)), self.URL)
         self.refused("want 600 to 13500", self.zip(), self.URL, budget=14000)
+        self.refused("no afk-compact-store.exe", self.zip(drop=("kit/bin/afk-compact-store.exe",)), self.URL)
+        self.refused("no stub-windows-amd64.exe", self.zip(drop=("kit/bin/stub-windows-amd64.exe",)), self.URL)
+        self.refused("windows_routed false", self.zip(routed=0), self.URL)
 
     def test_check_reads_the_script(self):
         self.assertEqual(WK.round_script_problems(REPO), [])
@@ -4500,11 +4505,119 @@ class PcRound(unittest.TestCase):
             self.assertEqual(WK.unwrap(REPO, p, os.path.join(self.d, "in2"), say=said.append)[0], 1)
             self.assertIn(why, "\n".join(said))
 
+    def streamed(self, log=b"what the step said\n", tail=()):
+        """A round's output that was cut: what runkit's stream_step wrote for two steps, then tail."""
+        kit = tempfile.mkdtemp(dir=self.d)
+        host = type("H", (), {"env": {"USERPROFILE": "C:\\Users\\Some One", "USERNAME": "Some One"}, "mask_profile": None})()
+        lp = os.path.join(kit, "02-p-commands-git-bash.log")
+        with open(lp, "wb") as f:
+            f.write(log)
+        RK.stream_step(kit, host, "p-commands@git-bash", "PASS", 0, 12.34, "", lp)
+        RK.stream_step(kit, host, "p-entry@no-git-bash", "NOT RUN", None, 0.0, "not in the kit: C:\\Users\\Some One\\x", None)
+        with open(os.path.join(kit, "logs-out", "stream.txt"), "rb") as f:
+            data = b"PC-ROUND BEGIN 1 kit x\r\n" + f.read() + "\r\n".join(tail).encode()
+        p = os.path.join(kit, "out.txt")
+        with open(p, "wb") as f:
+            f.write(data)
+        return p, kit
+
+    def test_a_round_cut_short(self):
+        p, d = self.streamed(b"C:\\Users\\Some One\\a.txt\n", ["PC-ROUND STEP 03-p-entry-no-git-bash.log 99 " + "0" * 64, "AAAA"])
+        said = []
+        self.assertEqual(WK.unwrap(REPO, p, os.path.join(d, "in"), say=said.append)[0], 1)
+        self.assertIn("2 rows, 1 logs", "\n".join(said))
+        with open(os.path.join(d, "in", "cut", "02-p-commands-git-bash.log")) as f:
+            self.assertEqual(f.read(), "<PROFILE>\\a.txt\n")
+        with open(os.path.join(d, "in", "cut", "ROWS.tsv")) as f:
+            self.assertEqual(f.read().split("\n")[:2], ["p-commands@git-bash\tPASS\t0\t12.3\t",
+                                                       "p-entry@no-git-bash\tNOT RUN\t\t0.0\tnot in the kit: <PROFILE>\\x"])
+
+    def test_a_damaged_step_is_left_out(self):
+        p, d = self.streamed()
+        with open(p) as f:
+            lines = f.read().split("\n")
+        i = next(n for n, x in enumerate(lines) if x.startswith("PC-ROUND STEP "))
+        lines[i + 1] = "AAAA" + lines[i + 1][4:]
+        with open(p, "w") as f:
+            f.write("\n".join(lines))
+        said = []
+        WK.unwrap(REPO, p, os.path.join(d, "in"), say=said.append)
+        self.assertIn("2 rows, 0 logs", "\n".join(said))
+
     def test_steps(self):
         steps, problems = RK.load_steps(os.path.join(REPO, "tests", "windows", "kit", "p-steps.json"))
         self.assertEqual(problems, [])
         self.assertEqual(steps[0]["id"], "p-commands")    # the gate for reconcile and the hook comes first
         self.assertFalse([s["id"] for s in steps if "{records}" in s["argv"] or "optin:probes" in s.get("needs", [])])
+        self.assertEqual([s["id"] for s in steps if "optin:session" in s.get("needs", [])], ["p-session"])
+        self.assertFalse(RK.opt_in(next(s for s in steps if s["id"] == "p-session")))    # it keeps the stand-in home
+
+    def test_the_session_step_says_that_it_starts_claude(self):
+        d = os.path.join(self.d, "root")
+        make_root(d)
+        p = os.path.join(d, "tests", "windows", "kit", "p-steps.json")
+        with open(p, encoding="utf-8") as f:
+            text = f.read()
+        for old, new in (('"optin:session", ', ""), ('"tools/native-pc-session"', '"tools/native-pc-entry"')):
+            self.assertIn(old, text)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text.replace(old, new))
+            out = io.StringIO()
+            self.assertEqual(WK.check(d, out), 1)
+            self.assertIn("STEPS step p-session: tools/native-pc-session and needs optin:session go together", out.getvalue())
+
+    def test_the_routed_copy(self):
+        """tools/lib/pc_plugin.py: a copy with every part on, the repo's plugin as it was; half a switch ends it."""
+        sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+        import pc_plugin as P
+        exe = os.path.join(self.d, "x.exe")
+        with open(exe, "wb") as f:
+            f.write(b"MZ")
+        dst = os.path.join(self.d, "a b", "plug")
+        P.make(REPO, exe, exe, dst)
+
+        def text(root, *p):
+            with open(os.path.join(root, *p), encoding="utf-8") as f:
+                return f.read()
+        self.assertRegex(text(dst, "scripts", "afk-compact-store"), r"(?m)^store_windows_routed=1$")
+        self.assertRegex(text(dst, "hooks", "lib", "platform.ts"), r"(?m)^export const WINDOWS_ROUTING: boolean = true$")
+        hooks = [h for g in json.loads(text(dst, "hooks", "hooks.json"))["hooks"].values() for x in g for h in x["hooks"]]
+        self.assertEqual({h["command"] for h in hooks}, {"${CLAUDE_PLUGIN_ROOT}/scripts/afk-compact-store"})
+        self.assertIn(["hook", "SessionStart", "--page", "1"], [h["args"] for h in hooks])
+        self.assertTrue(os.path.isfile(os.path.join(dst, "scripts", "afk-compact-store.exe")))
+        self.assertTrue(os.path.isfile(os.path.join(dst, ".claude-plugin", "plugin.json")))
+        self.assertIn("windows-arm64 exe store-windows-amd64.exe\n", text(dst, "scripts", "native", "MANIFEST"))
+        self.assertEqual(P.turn("a=1\n", "a=0", "a=1", "x"), "a=1\n")
+        for t in ("", "a=0\na=0\n", "a=0\na=1\n"):
+            with self.assertRaises(ValueError):
+                P.turn(t, "a=0", "a=1", "x")
+
+    def test_the_stand_in_model(self):
+        """tools/native-pc-session's server: words, a subagent call once, an error, streamed or whole."""
+        import http.server, threading, urllib.error, urllib.request
+        s = self.tool("native-pc-session")
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), s.Model)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+
+        def ask(content, **more):
+            q = dict({"model": "m", "messages": [{"role": "user", "content": content}]}, **more)
+            r = urllib.request.Request("http://127.0.0.1:{}/v1/messages?beta=true".format(srv.server_address[1]), json.dumps(q).encode(),
+                                       {"content-type": "application/json"})
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(r, timeout=20) as a:
+                return a.read().decode()
+        self.assertEqual(json.loads(ask("hi"))["content"], [{"type": "text", "text": "ok"}])
+        tools = [{"name": "Bash"}, {"name": "Agent"}]
+        use = json.loads(ask([{"type": "text", "text": "stand-in: agent"}], tools=tools))
+        self.assertEqual((use["content"][0]["name"], use["stop_reason"]), ("Agent", "tool_use"))
+        back = [{"type": "tool_result", "tool_use_id": "x", "content": "ok"}, {"type": "text", "text": "stand-in: agent"}]
+        self.assertEqual(json.loads(ask(back, tools=tools))["stop_reason"], "end_turn")
+        lines = [x for x in ask("hi", stream=True).split("\n") if x.startswith("event: ")]
+        self.assertEqual((lines[0], lines[-1], len(lines)), ("event: message_start", "event: message_stop", 6))
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            ask("stand-in: fail")
+        self.assertEqual(e.exception.code, 400)
 
     def tool(self, name):
         ld = importlib.machinery.SourceFileLoader(name.replace("-", "_"), os.path.join(REPO, "tools", name))

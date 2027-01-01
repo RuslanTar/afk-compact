@@ -29,12 +29,14 @@
 # Written for Windows PowerShell 5.1 (ASCII only: 5.1 reads a file without a BOM in the ANSI
 # code page). It ran on Windows in three PC runs; what changed since
 # the last of them
-# (the -Extra switch) has not run on Windows. -PcRound and -BudgetS (the port's round) have not either.
+# (the -Extra switch) has not run on Windows. -PcRound, -Session and -BudgetS (the port's round) ran on
+# GitHub's Windows machine alone.
 
 param(
     [switch]$Quick,
     [switch]$Extra,
     [switch]$PcRound,
+    [switch]$Session,
     [string]$BudgetS = '',
     [string]$GitRoot = '',
     [string]$Only = '',
@@ -397,6 +399,8 @@ $RunArgs = @((Join-Path $Repo 'tests\windows\kit\runkit.py'), '--kit', $Kit, '--
 if ($Arch -eq 'amd64' -or $Arch -eq 'arm64') { $RunArgs += @('--arch', $Arch) }
 if ($Extra -or $PcRound) { $RunArgs += @('--steps', $StepsJson) }
 if ($BudgetS) { $RunArgs += @('--budget-s', $BudgetS) }
+# -Session: the steps that start real Claude Code sessions with a stand-in model and a stand-in home
+if ($Session) { $RunArgs += '--session' }
 if ($Quick) { $RunArgs += '--quick' }
 if ($AcceptTimes) { $RunArgs += '--accept-times' }
 if ($Only) { $RunArgs += @('--only', $Only) }

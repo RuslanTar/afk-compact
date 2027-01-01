@@ -1,0 +1,330 @@
+#!/usr/bin/python3
+r"""tools/native-pc-entry: the Windows entry scripts/<name>-store.exe on the Windows PC, in a plugin copy
+with Windows switched on (tools/lib/pc_plugin.py), with the real native helper and Git Bash's real
+Perl, no test mode and a home of its own (tests/windows/kit/p-steps.json, the port's round;
+tests/windows/WINDOWS-PC-RUNBOOK.md). Windows alone; Python 3.9+.
+
+Usage: tools/native-pc-entry --entry EXE --helper EXE [--git DIR] [--parts LIST] [--keep]
+  --entry   the Windows entry, built with windows_routed true (kit/bin/<name>-store.exe)
+  --helper  the native helper (kit/bin/store-windows-<arch>.exe)
+  --git     Git for Windows' folder (default: %ProgramFiles%\Git)
+  --parts   comma-separated, default all, in this order:
+    real    every kind of call, native and through Perl; a broken file, one marker for both entries;
+            a call handed to Perl; paths in each spelling; start times
+    mod     both helpers behind one mod state: the mod's own code over both (needs node 22.18 or
+            later, else the PC's Claude Code program run as the JavaScript runtime in it)
+    git     a Git outside %ProgramFiles%, found through PATH alone and through CLAUDE_CODE_GIT_BASH_PATH
+    long    a plugin folder whose path is over 260 characters
+    first   the first start of files this PC never saw, with a download mark and without one, in a
+            session's first hook: how long it takes and whether the native helper is kept. Reads the
+            state of Smart App Control and Defender, changes neither
+  --keep    keep the work folder (printed)
+
+Verdicts: PASS, FAIL, NOT RUN (this PC lacks what the line needs), and FACT lines that hold a measured
+value. Last line: `NATIVE-PC-ENTRY: PASS|FAIL (...)`. It removes its work folder and starts no Claude
+Code session."""
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import pc_plugin as P  # noqa: E402
+import win_owner  # noqa: E402
+
+PARTS = ("real", "mod", "git", "long", "first")
+SID = "0f0f0f0f-1111-4222-8333-444444444444"
+PERL = {"STORE_HELPER": "perl"}
+R = P.Report("NATIVE-PC-ENTRY")
+
+
+class Copy:
+    """One routed plugin copy with a home and a project folder of its own."""
+
+    def __init__(self, work, label, entry, helper, git, plugin=None):
+        self.name = P.brand(REPO)
+        self.w = os.path.join(work, label)
+        os.makedirs(self.w)
+        self.plugin = P.make(REPO, entry, helper, plugin or os.path.join(self.w, "a b", "plug"))
+        self.scripts = os.path.join(self.plugin, "scripts")
+        self.entry = os.path.join(self.scripts, self.name + "-store.exe")
+        self.native = os.path.join(self.scripts, "native", "store-windows-amd64.exe")
+        self.home, self.proj = os.path.join(self.w, "home"), os.path.join(self.w, "proj")
+        os.makedirs(self.proj)
+        self.env = P.home_env(self.w, self.home)
+        self.sh = [os.path.join(git, "bin", "sh.exe"), os.path.join(self.scripts, self.name + "-store").replace("\\", "/")]
+        self.shenv = {"PATH": os.path.join(git, "usr", "bin") + ";" + self.env["PATH"]}
+
+    def run(self, args, env=None, stdin=b"", prog=None, limit=60):
+        t = time.monotonic()
+        try:
+            r = subprocess.run((prog or [P.wide(self.entry)]) + list(args), input=stdin, capture_output=True,
+                               env=dict(self.env, **(env or {})), cwd=self.proj, timeout=limit)
+            return r.returncode, r.stdout, r.stderr, int((time.monotonic() - t) * 1000)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return None, b"", "{}: {}".format(type(e).__name__, e).encode(), int((time.monotonic() - t) * 1000)
+
+    def payload(self, event="SessionStart"):
+        d = {"session_id": SID, "cwd": self.proj, "hook_event_name": event, "transcript_path": self.w + "\\t\\x.jsonl"}
+        if event == "SessionStart":
+            d["source"] = "startup"
+        return json.dumps(d).encode()
+
+
+def answered(r):
+    return r[0] == 0 and r[1].startswith(b"{") and r[2] == b""
+
+
+def part_real(work, o):
+    c = Copy(work, "real", o["entry"], o["helper"], o["git"])
+    none = os.path.join(c.w, "no programs")
+    os.makedirs(none)
+    r = c.run(["ident", "--sid", SID], {"ProgramFiles": none})
+    R.check("real: with no Git on the PC ident still answers, so the copy and the .exe do send calls to the native helper", answered(r), r)
+    for how, env in (("native", {}), ("Perl", PERL)):
+        r = c.run(["ident", "--sid", SID], env)
+        R.check("real: ident, {}".format(how), answered(r), r)
+        for a in (["status"], ["settings", "show"]):
+            r = c.run(a, env)
+            R.check("real: {}, {}: answers and no refusal".format(a[0], how), r[0] in (0, 1) and r[1] and b"REFUSED" not in r[1], r)
+        for ev in ("SessionStart", "UserPromptSubmit", "Stop", "SessionEnd", "PreCompact"):
+            r = c.run(["hook", ev], env, c.payload(ev))
+            R.check("real: hook {}, {}: exit 0, no stderr".format(ev, how), r[0] == 0 and r[2] == b"", r)
+        r = c.run(["cache", "--bar", "--sid", SID], env)
+        R.check("real: cache --bar, {}".format(how), r[0] == 0 and r[2] == b"", r)
+        r = c.run(["no-such-sub"], env)
+        R.check("real: an unknown subcommand, {}: 64".format(how), r[0] == 64, r)
+    rows = P.rows(c.home)
+    R.check("real: the hooks left rows", rows, rows)
+    lost = [x for x in rows if "runtime_missing" in x or "native_fallback" in x]
+    R.check("real: no row says that a helper was missing or fell back", not lost, lost)
+    R.check("real: no marker after good starts", not P.markers(c.home), P.markers(c.home))
+
+    # a broken native file: the session start finds it, and later calls run in Perl by both entries
+    r = c.run(["ident", "--sid", SID], c.shenv, prog=c.sh)
+    R.check("real: ident by the sh launcher, routed", answered(r), r)
+    kept = c.native + ".good"
+    shutil.move(c.native, kept)
+    with open(c.native, "wb") as f:
+        f.write(b"not a program")
+    t = time.time() - 60
+    os.utime(c.native, (t, t))
+    r = c.run(["hook", "SessionStart"], {}, c.payload())
+    R.check("real: a broken file, SessionStart: exit 0", r[0] == 0 and r[2] == b"", r)
+    R.check("real: a broken file: one marker", len(P.markers(c.home)) == 1, P.markers(c.home))
+    R.check("real: a broken file: the session's row names it", any("native_fallback" in x and "exec-failed" in x for x in P.rows(c.home)), P.rows(c.home)[-3:])
+    r = c.run(["ident", "--sid", SID])
+    R.check("real: a broken file, ident by the entry: Perl answers", answered(r), r)
+    r = c.run(["ident", "--sid", SID], c.shenv, prog=c.sh)
+    R.check("real: a broken file, ident by the sh launcher: Perl answers", answered(r), r)
+    os.remove(c.native)
+    shutil.move(kept, c.native)
+    c.run(["hook", "SessionStart"], {}, c.payload())
+    R.check("real: the good file is back: the next session start takes the marker away", not P.markers(c.home), P.markers(c.home))
+
+    q = os.path.join(c.w, "cmd file.txt")
+    with open(q, "w") as f:
+        f.write("git status\n")
+    r = c.run(["risk", "--cmd-file", q])
+    R.check("real: risk, which the native helper hands to Perl, with no sh on PATH: answered", b"REFUSED" not in r[1] and r[0] in (0, 1), r)
+    note = os.path.join(c.w, "note a.txt")
+    with open(note, "w") as f:
+        f.write("plain words\n")
+    fwd = note.replace("\\", "/")
+    for how, env in (("native", {}), ("Perl", PERL)):
+        for p in (note, fwd, "/" + fwd[0].lower() + fwd[2:]):
+            r = c.run(["stash", p], env)
+            last = (r[1].decode("utf-8", "replace").strip().split("\n") or [""])[-1]
+            m = re.match(r"^/([a-z])/(.*)$", last)
+            there = m.group(1) + ":/" + m.group(2) if m else last
+            R.check("real: stash of a path that starts {}, {}: copied".format(p[:3], how), r[0] == 0 and os.path.isfile(there), r)
+    R.check("real: nothing of the copy still runs", not P.processes(c.w), P.processes(c.w))
+
+    for what, env, a, i in (("ident, native", {}, ["ident", "--sid", SID], b""), ("ident, Perl", PERL, ["ident", "--sid", SID], b""),
+                            ("hook Stop, native", {}, ["hook", "Stop"], c.payload("Stop")),
+                            ("hook SessionStart, native", {}, ["hook", "SessionStart"], c.payload()),
+                            ("hook Stop, Perl", PERL, ["hook", "Stop"], c.payload("Stop"))):
+        ms = sorted(c.run(a, env, i)[3] for _ in range(10))
+        R.fact("time {}: median {} ms, {} to {}".format(what, int(statistics.median(ms)), ms[0], ms[-1]))
+    ms = sorted(c.run(["ident", "--sid", SID], {}, prog=[c.native])[3] for _ in range(10))
+    R.fact("time the native file alone: median {} ms, {} to {}".format(int(statistics.median(ms)), ms[0], ms[-1]))
+
+
+def runtimes():
+    """[(words that start a JavaScript file, environment, name)]: node new enough, and Claude Code's program."""
+    out = []
+    node = shutil.which("node") or os.path.join(os.environ.get("ProgramFiles", ""), "nodejs", "node.exe")
+    try:
+        v = subprocess.run([node, "--version"], capture_output=True, timeout=30).stdout.decode().strip()
+        m = re.match(r"^v(\d+)\.(\d+)", v)
+        if m and (int(m.group(1)), int(m.group(2))) >= (22, 18) and m.group(1) != "23":
+            out.append(([node, "--import", "./tests/windows/kit/two-helpers-reg.mjs"], {}, "node " + v))
+        else:
+            R.fact("node is {}: too old for the mod's files".format(v or "no program"))
+    except (OSError, subprocess.TimeoutExpired):
+        R.fact("no node on this PC")
+    exe = P.find_claude()
+    if exe:
+        out.append(([exe], {"BUN_BE_BUN": "1"}, "the runtime in Claude Code's program"))
+    return out
+
+
+def part_mod(work, o):
+    c = Copy(work, "mod", o["entry"], o["helper"], o["git"])
+    for argv, env, what in runtimes():
+        t = subprocess.run(argv + ["tests/windows/kit/two-helpers.mjs", c.plugin, os.path.join(c.w, "two")], capture_output=True,
+                           cwd=REPO, env=dict(c.env, **env), timeout=600)
+        lines = [x for x in t.stdout.decode("utf-8", "replace").splitlines() if x.startswith(("PASS ", "FAIL "))]
+        if not lines:
+            R.fact("{} did not run the mod's code: exit {}, {}".format(what, t.returncode, t.stderr.decode("utf-8", "replace")[-400:]))
+            continue
+        R.fact("the mod's code ran in " + what)
+        for x in lines:
+            R.line(x[:4], "mod: " + x[5:])
+        if t.returncode and all(x.startswith("PASS") for x in lines):
+            R.line("FAIL", "mod: the run ended early", "exit {}, {}".format(t.returncode, t.stderr.decode("utf-8", "replace")[-1000:]))
+        return
+    R.line("NOT RUN", "mod: both helpers behind one mod state", "no program here runs the mod's code")
+
+
+def part_git(work, o):
+    """A Git that is not at %ProgramFiles%: a link to this PC's own, in the work folder."""
+    c = Copy(work, "git", o["entry"], o["helper"], o["git"])
+    link = os.path.join(c.w, "other place", "MyGit")
+    os.makedirs(os.path.dirname(link))
+    none = os.path.join(c.w, "no programs")
+    os.makedirs(none)
+    r = subprocess.run(["cmd", "/c", "mklink", "/J", link, o["git"]], capture_output=True)
+    if not os.path.isfile(os.path.join(link, "usr", "bin", "perl.exe")):
+        R.line("NOT RUN", "git: a Git elsewhere", "no link could be made: {!r}".format(r.stdout + r.stderr))
+        return
+    try:
+        bare = dict(PERL, ProgramFiles=none)
+        r = c.run(["ident", "--sid", SID], bare)
+        R.check("git: no Git anywhere: a refusal that names the helper's runtime, no crash", r[0] not in (0, None) and r[1] + r[2], r)
+        for what, more in (("the variable CLAUDE_CODE_GIT_BASH_PATH", {"CLAUDE_CODE_GIT_BASH_PATH": link + "\\bin\\bash.exe"}),
+                           ("PATH alone, by its cmd folder", {"PATH": c.env["PATH"] + ";" + link + "\\cmd"}),
+                           ("PATH alone, by its bin folder", {"PATH": c.env["PATH"] + ";" + link + "\\bin"})):
+            r = c.run(["ident", "--sid", SID], dict(bare, **more))
+            R.check("git: found through {}: Perl answers".format(what), answered(r), r)
+            r = c.run(["hook", "Stop"], dict(bare, **more), c.payload("Stop"))
+            R.check("git: found through {}: a hook in Perl, exit 0".format(what), r[0] == 0 and r[2] == b"", r)
+        q = os.path.join(c.w, "cmd.txt")
+        with open(q, "w") as f:
+            f.write("git status\n")
+        r = c.run(["risk", "--cmd-file", q], {"ProgramFiles": none, "PATH": c.env["PATH"] + ";" + link + "\\cmd"})
+        R.check("git: a call the native helper hands to Perl, Git on PATH alone: answered", b"REFUSED" not in r[1] and r[0] in (0, 1), r)
+    finally:
+        subprocess.run(["cmd", "/c", "rmdir", link], capture_output=True)    # the link, never what it leads to
+
+
+def part_long(work, o):
+    deep = os.path.join(work, "long")
+    while len(deep) < 275:
+        deep = os.path.join(deep, "a folder name of forty characters, no.%02d" % (len(deep) // 40))
+    c = Copy(work, "long-home", o["entry"], o["helper"], o["git"], plugin=os.path.join(deep, "plug"))
+    R.fact("long: the entry's path has {} characters".format(len(c.entry)))
+    r = c.run(["ident", "--sid", SID])
+    R.check("long: ident", answered(r), r)
+    r = c.run(["hook", "SessionStart"], {}, c.payload())
+    R.check("long: hook SessionStart: exit 0, no stderr", r[0] == 0 and r[2] == b"", r)
+    lost = [x for x in P.rows(c.home) if "native_fallback" in x or "runtime_missing" in x]
+    R.check("long: the native helper is kept, with no marker", not P.markers(c.home) and not lost, (P.markers(c.home), lost))
+    r = c.run(["ident", "--sid", SID], PERL)
+    R.check("long: Perl answers, or the refusal says why", answered(r) or (r[0] is not None and r[1] + r[2]), r)
+    R.fact("long: Perl from there: exit {}, {!r}".format(r[0], (r[1] + r[2])[:160]))
+    # without the \\?\ form, as Claude Code may start it: this is the PC's own switch for long paths
+    try:
+        t = subprocess.run([c.entry, "ident", "--sid", SID], capture_output=True, env=c.env, cwd=c.proj, timeout=60)
+        R.fact("long: started by its plain path: exit {}".format(t.returncode))
+    except OSError as e:
+        R.fact("long: started by its plain path: {}".format(e))
+
+
+def new_file(path, n):
+    """The program with a few bytes after its end: the same program, a file no PC has seen."""
+    with open(path, "ab") as f:
+        f.write(b"\0round " + os.urandom(16) + bytes([n]))
+
+
+def part_first(work, o):
+    ps = ("$k = Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy' -ErrorAction SilentlyContinue; "
+          "'Smart App Control ' + $(switch ($k.VerifiedAndReputablePolicyState) { 0 {'off'} 1 {'on'} 2 {'evaluation'} default {'no such value'} }); "
+          "try { $m = Get-MpComputerStatus -ErrorAction Stop; 'Defender ' + $m.AMRunningMode + ', real-time ' + $m.RealTimeProtectionEnabled } "
+          "catch { 'Defender: not read' }")
+    r = subprocess.run(["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, timeout=120)
+    for ln in r.stdout.decode("utf-8", "replace").splitlines():
+        R.fact("first: " + ln.strip())
+    for mark in (True, False):
+        what = "with a download mark" if mark else "without a mark"
+        for n in range(3):
+            c = Copy(work, "first-{}-{}".format(int(mark), n), o["entry"], o["helper"], o["git"])
+            for p in (c.entry, c.native):
+                new_file(p, n)
+                if mark:
+                    with open(p + ":Zone.Identifier", "w") as f:
+                        f.write("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=about:internet\r\n")
+            a = c.run(["hook", "SessionStart"], {}, c.payload())
+            b = c.run(["hook", "SessionStart"], {}, c.payload())
+            kept = not P.markers(c.home)
+            R.fact("first: {}, no. {}: first hook {} ms, second {} ms, native helper {}".format(
+                what, n + 1, a[3], b[3], "kept" if kept else "set aside: a marker after the first hook"))
+            R.check("first: {}, no. {}: the entry starts, exit 0, within the hook's 5 s".format(what, n + 1),
+                    a[0] == 0 and a[2] == b"" and a[3] < 5000, a)
+            R.check("first: {}, no. {}: the native helper is not set aside for a slow first start".format(what, n + 1), kept,
+                    P.rows(c.home)[-2:])
+
+
+def main(argv):
+    o = {"entry": None, "helper": None, "git": os.path.join(os.environ.get("ProgramFiles", ""), "Git"), "parts": ",".join(PARTS)}
+    keep, i = False, 0
+    while i < len(argv):
+        if argv[i] == "--keep":
+            keep = True
+        elif argv[i] in ("--entry", "--helper", "--git", "--parts") and i + 1 < len(argv):
+            o[argv[i][2:]] = argv[i + 1]
+            i += 1
+        else:
+            print("native-pc-entry: {!r} is no argument of it (see the top of the file)".format(argv[i]))
+            return 2
+        i += 1
+    parts = o["parts"].split(",")
+    if not o["entry"] or not o["helper"] or set(parts) - set(PARTS):
+        print("native-pc-entry: want --entry EXE --helper EXE and --parts out of " + ",".join(PARTS))
+        return 2
+    if os.name != "nt":
+        R.line("NOT RUN", "the Windows entry", "this is no Windows")
+        return R.end()
+    for k in ("entry", "helper", "git"):
+        o[k] = os.path.abspath(o[k])
+    win_owner.own_new_files()
+    work = tempfile.mkdtemp(prefix="pce-")
+    try:
+        for p in PARTS:
+            if p not in parts:
+                continue
+            t = time.monotonic()
+            try:
+                globals()["part_" + p](work, o)
+            except Exception as e:    # one part's fault leaves the others their turn
+                import traceback
+                R.line("FAIL", p + ": the part ended early", "{} {}".format(type(e).__name__, traceback.format_exc()[-1200:]))
+            R.fact("{}: {} s".format(p, int(time.monotonic() - t)))
+    finally:
+        if keep:
+            print("# kept " + work)
+        else:
+            left = P.remove(work)
+            R.check("the work folder is gone", not left, left)
+    return R.end()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

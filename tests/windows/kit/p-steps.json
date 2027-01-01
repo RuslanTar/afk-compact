@@ -1,5 +1,5 @@
 {
-  "about": "The port's round on the Windows PC, started from the Mac with one approval (tests/windows/kit/pc-round.ps1, made by tools/windows-kit --round): run.ps1 -PcRound runs these in this order, the most telling first, with a time budget (-BudgetS), so a round cut short still answered the first ones. The format of steps.json; no step starts Claude Code and none reads the golden records (the kit is public while the round lasts and holds none).",
+  "about": "The port's round on the Windows PC, started from the Mac with one approval (tests/windows/kit/pc-round.ps1, made by tools/windows-kit --round): run.ps1 -PcRound runs these in this order, what decides whether Windows can be switched on first, with a time budget (-BudgetS), so a round cut short still answered the first ones. The format of steps.json. One step, p-session, starts the installed Claude Code (needs optin:session, run.ps1 -Session): with a stand-in model on the PC, no sign-in and a config folder of its own. None reads the golden records (the kit is public while the round lasts and holds none).",
   "steps": [
     {
       "id": "p-commands",
@@ -10,6 +10,36 @@
       "timeout_s": 1800,
       "mac": "skip",
       "serves": "begin, publish, every hook event, status, settings, cache --bar, save-copy and reconcile answer on Windows; the pid the Perl helper writes into session records and what the native reconcile makes of it (the gate for routing reconcile and the hook); the native twins of WIN-ID-02, -06 and -12; settings set stays refused (W-PATH-4); W-FS-1, W-FS-4, W-HOOK-2, W-HOOK-3, W-PATH-3, W-ENC and W-TIME of round RW"
+    },
+    {
+      "id": "p-entry-cases",
+      "title": "The launcher cases against the Windows entry, switched on",
+      "variants": ["git-bash", "no-git-bash"],
+      "needs": ["file:kit/bin/{name}-store.exe", "file:kit/bin/stub-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--cases", "--entry", "kit/bin/{name}-store.exe", "--windows-routed", "1", "--stub", "kit/bin/stub-windows-{arch}.exe"],
+      "timeout_s": 900,
+      "mac": "skip",
+      "serves": "tests/launcher/SPEC.md's rules for the .exe under an account that is not elevated, with Git for Windows on PATH and off it (an unswitched build of the .exe fails here)"
+    },
+    {
+      "id": "p-entry",
+      "title": "The Windows entry with the real helper and the real Perl, in a plugin copy with Windows switched on",
+      "variants": ["no-git-bash"],
+      "needs": ["file:kit/bin/{name}-store.exe", "file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-pc-entry", "--entry", "{kit}/kit/bin/{name}-store.exe", "--helper", "{kit}/kit/bin/store-windows-{arch}.exe"],
+      "timeout_s": 900,
+      "mac": "skip",
+      "serves": "every kind of call, native and through Git Bash's Perl; a broken file and its marker; both helpers behind one mod state; a Git outside Program Files; a plugin folder over 260 characters; the first start of unsigned files with a download mark under this PC's Smart App Control and Defender; start times"
+    },
+    {
+      "id": "p-session",
+      "title": "Real Claude Code sessions over that copy, with a stand-in model on this PC",
+      "variants": ["no-git-bash"],
+      "needs": ["optin:session", "file:kit/bin/{name}-store.exe", "file:kit/bin/store-windows-{arch}.exe", "file:kit/bin/stub-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-pc-session", "--entry", "{kit}/kit/bin/{name}-store.exe", "--helper", "{kit}/kit/bin/store-windows-{arch}.exe", "--stub", "{kit}/kit/bin/stub-windows-{arch}.exe"],
+      "timeout_s": 1200,
+      "mac": "skip",
+      "serves": "hooks.json in the exec form and the mod's calls through the .exe in the installed Claude Code: every event once with its real payload; a hook that hangs; a session ended by force during a hook; the .exe missing. No sign-in, no use of the account's limits"
     },
     {
       "id": "p-native-test",

@@ -74,11 +74,14 @@ Usage:
       round's time budget (default 12600 s; at most 13500, so the script ends within the four hours
       a run may take). Refused: a zip that holds golden records or Claude Code's type declarations
       (the address is public), one with no native helper in it, an address that is not https or
-      names no full commit (a branch's file could change after the approval), and a script over
+      names no full commit (a branch's file could change after the approval), a kit with no Windows
+      entry or stub, an entry built with windows_routed false, and a script over
       45,000 bytes (larger ones never reached the PC). Prints the script's sha256.
   tools/windows-kit --unwrap FILE [--out DIR]
       Take the logs zip out of a round's output (pcjob win result ID --raw FILE), check its size and
-      sha256, and import it as --import does. Prints the script's own lines first.
+      sha256, and import it as --import does. Prints the script's own lines and each step's row first.
+      From a round that was cancelled or cut it writes the rows and logs of the steps that had ended
+      to tmp/windows-runs/cut-*/ (DIR/cut) and exits 1.
   tools/windows-kit --dry-run --records DIR [--out DIR] [--keep] [--quick] [--only IDS] [--skip IDS]
                       [--no-types]
       The kit on this Mac: --build --zip into DIR/build, unpack the zip into DIR with tar -xf
@@ -627,7 +630,7 @@ Rules of --check:
             shared C:\Users\Public is allowed), also in the dash spelling of a folder name
             (-Users-<name>, C--Users-<name>, -home-<name>; a placeholder in <> is allowed).
 """
-import ast, base64, binascii, bisect, hashlib, importlib.util, io, json, os, platform, re, shlex, shutil, subprocess, sys, tarfile, tempfile, threading, time, unicodedata, zipfile
+import ast, base64, binascii, bisect, hashlib, importlib.util, io, json, os, platform, re, shlex, shutil, subprocess, sys, tarfile, tempfile, threading, time, unicodedata, zipfile, zlib
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -640,6 +643,7 @@ KIT_SRC = "tests/windows/kit"
 RUNBOOK = "tests/windows/WINDOWS-PC-RUNBOOK.md"
 WORKFLOW = ".github/workflows/windows.yml"
 TOP_FILES = ("run.cmd", "run.ps1", "README.txt")
+SESSION_TOOL = "tools/native-pc-session"    # starts the PC's Claude Code with a stand-in model
 PSTEPS = "p-steps.json"    # the port's round (run.ps1 -PcRound), in KIT_SRC beside steps.json
 ROUND_PS = "pc-round.ps1"  # the script the Mac sends for it (--round fills it)
 ROUND_KEYS = ("URL", "ZIP_BYTES", "ZIP_SHA256", "ZIP_FILES", "KIT_ID", "COMMIT", "BUDGET_S", "OUT_MAX")
@@ -4784,8 +4788,9 @@ def check(root, out):
                             "step".format(XSTEPS, s["id"]))
     psteps = []
     if rk is not None:
-        # p-steps.json: the port's round, the same shape; ids start with p-, none may start Claude Code
-        # and none reads the records its kit does not hold
+        # p-steps.json: the port's round, the same shape; ids start with p-, none runs the probes (they use
+        # the tester's sign-in) and none reads the records its kit does not hold; the one that starts Claude
+        # Code, with a stand-in model, says so by its opt-in
         psteps, pp = rk.load_steps(os.path.join(src, PSTEPS))
         problems += ["{} ({})".format(x, PSTEPS) for x in pp]
     for s in psteps:
@@ -4794,8 +4799,11 @@ def check(root, out):
         if not s["id"].startswith("p-"):
             problems.append("STEPS {} step {}: a step of the port's round has an id that starts with p-".format(PSTEPS, s["id"]))
         if is_probe_step(s) or "{records}" in (s.get("argv") or []):
-            problems.append("STEPS {} step {}: may start Claude Code or reads the golden records; the round does "
-                            "neither".format(PSTEPS, s["id"]))
+            problems.append("STEPS {} step {}: names Claude Code or the probes, or reads the golden records; the round "
+                            "does neither".format(PSTEPS, s["id"]))
+    for s in steps + xsteps + psteps:
+        if isinstance(s, dict) and (SESSION_TOOL in (s.get("argv") or [])) != ("optin:session" in (s.get("needs") or [])):
+            problems.append("STEPS step {}: {} and needs optin:session go together (it starts Claude Code)".format(s.get("id"), SESSION_TOOL))
     problems += round_script_problems(root)
     for s in steps + xsteps + psteps:
         if not isinstance(s, dict) or not isinstance(s.get("id"), str):
@@ -5427,6 +5435,15 @@ def round_script(root, zp, url, out, budget=12600, say=print):
             "with --no-records --no-types".format(zp))
     if not any(re.match(r"^" + re.escape(top) + r"kit/bin/store-windows-(amd64|arm64)\.exe$", n) for n in names):
         die("--kit-zip {}: no native helper in kit/bin (--build --bin store-windows-amd64.exe)".format(zp))
+    for n in ("{}-store.exe".format(brand_name(root)), "stub-windows-amd64.exe"):
+        if top + "kit/bin/" + n not in names:
+            die("--kit-zip {}: no {} in kit/bin: the steps that decide whether Windows is switched on need it".format(zp, n))
+    with zipfile.ZipFile(zp) as z:
+        m = re.search(rb"store-entry-table routed=([01]) ", z.read(top + "kit/bin/{}-store.exe".format(brand_name(root))))
+    if m and m.group(1) == b"0":
+        die("--kit-zip {}: its Windows entry was built with windows_routed false: every call of it would run Perl".format(zp))
+    if not m:
+        say("NOTE the Windows entry does not say whether it was built with windows_routed true: p-entry-cases tells")
     if top + KIT_SRC + "/" + PSTEPS not in names:
         die("--kit-zip {}: its commit has no {}".format(zp, PSTEPS))
     with open(os.path.join(root, *KIT_SRC.split("/"), ROUND_PS), encoding="ascii") as f:
@@ -5446,10 +5463,11 @@ def round_script(root, zp, url, out, budget=12600, say=print):
 
 
 def unwrap(root, path, out=None, say=print):
-    """(code, ...) as import_zip: the logs zip of a round's output, checked, then imported."""
+    """(code, ...) as import_zip: the logs zip of a round's output, checked, then imported. With no whole zip (a round
+    that was cancelled or cut) the steps' rows and logs the PC printed on the way are written out instead: code 1."""
     with open(path, "rb") as f:
         lines = f.read().decode("utf-8", "replace").replace("\r", "").split("\n")
-    head, body, inside, ended = None, [], False, False
+    head, body, rest, inside, ended = None, [], [], False, False
     for ln in lines:
         m = re.match(r"^PC-ROUND ZIP (\S+\.zip) (\d+) ([0-9a-f]{64})$", ln)
         if m and head is None:
@@ -5459,9 +5477,19 @@ def unwrap(root, path, out=None, say=print):
         elif inside:
             body.append(ln)
         elif ln.strip():
-            say(ln)
+            rest.append(ln)
+    steps, rows = streamed(rest, say)
     if head is None or not ended:
         say("UNWRAP: FAIL ({})".format("no logs zip in the output" if head is None else "the output is cut short"))
+        if steps or rows:
+            d = os.path.join(out, "cut") if out else tempfile.mkdtemp(prefix="cut-", dir=ready(os.path.join(root, "tmp", "windows-runs")))
+            os.makedirs(d, exist_ok=True)
+            for n, data in steps:
+                with open(os.path.join(d, n), "wb") as f:
+                    f.write(data)
+            with open(os.path.join(d, "ROWS.tsv"), "w", encoding="utf-8", newline="\n") as f:
+                f.write("".join(r + "\n" for r in rows))
+            say("UNWRAP: what the round had done before it was cut: {} rows, {} logs, in {}".format(len(rows), len(steps), d))
         return 1, None, None
     try:
         data = base64.b64decode("".join(body), validate=True)
@@ -5480,6 +5508,39 @@ def unwrap(root, path, out=None, say=print):
         return import_zip(root, zp, out, say=say)
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+def ready(d):
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def streamed(lines, say):
+    """([(log name, bytes)], [row]) of the steps' rows and logs that runkit.py's stream_step wrote; says every other
+    line, and the rows as a table. A log cut off or damaged is left out."""
+    steps, rows, now, body = [], [], None, []
+    for ln in lines:
+        m = re.match(r"^PC-ROUND STEP ([A-Za-z0-9][A-Za-z0-9._@-]*) (\d+) ([0-9a-f]{64})$", ln)
+        if m:
+            now, body = m, []
+        elif ln == "PC-ROUND STEP-END" and now:
+            try:
+                z = base64.b64decode("".join(body), validate=True)
+                if len(z) == int(now.group(2)) and hashlib.sha256(z).hexdigest() == now.group(3):
+                    steps.append((now.group(1), zlib.decompress(z)))
+            except (ValueError, zlib.error):
+                say("a step's log is damaged: " + now.group(1))
+            now = None
+        elif ln.startswith("PC-ROUND ROW\t"):
+            now = None
+            f = (ln.split("\t") + [""] * 5)[1:6]
+            rows.append("\t".join(f))
+            say("{:<8} {:<30} exit {:<4} {:>7} s  {}".format(f[1], f[0], f[2], f[3], f[4]))
+        elif now:
+            body.append(ln)
+        else:
+            say(ln)
+    return steps, rows
 
 
 def sha256(p):

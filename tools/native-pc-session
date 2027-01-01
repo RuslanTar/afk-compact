@@ -1,0 +1,438 @@
+#!/usr/bin/python3
+r"""tools/native-pc-session: real Claude Code sessions on the Windows PC over a plugin copy with Windows
+switched on (tools/lib/pc_plugin.py: hooks.json in the exec form, the mod's calls through the Windows
+entry), for the port's round (tests/windows/kit/p-steps.json; tests/windows/WINDOWS-PC-RUNBOOK.md).
+Windows alone; Python 3.9+.
+
+The Claude Code is the one installed on the PC. Its model is a stand-in: a small server of this tool on
+127.0.0.1 that answers every request with fixed words (ANTHROPIC_BASE_URL, with a key that is none). So
+no session needs a sign-in, none uses the account's limits and nothing leaves the PC. The PC's own
+settings, plugins and sign-in are not read: each session has a config folder (CLAUDE_CONFIG_DIR), a home
+and a project folder in this tool's work folder, and the copy is given with --plugin-dir, never installed.
+
+Usage: tools/native-pc-session --entry EXE --helper EXE --stub EXE [--claude EXE] [--parts LIST] [--keep]
+  --entry   the Windows entry, built with windows_routed true (kit/bin/<name>-store.exe)
+  --helper  the native helper (kit/bin/store-windows-<arch>.exe)
+  --stub    the launcher cases' stand-in helper (kit/bin/stub-windows-<arch>.exe): it hangs when told to
+  --claude  the Claude Code program (default: found on the PC)
+  --parts   comma-separated, default all, in this order:
+    events   every hook event Claude Code gives without a person at it, in real sessions: startup, a prompt
+             with letters of other alphabets, a subagent, a turn that fails, resume, /compact; a second
+             plugin keeps each payload's bytes. What the helper wrote, what the mod called
+    hang     a helper that never ends: the session goes on, nothing is left running
+    closed   Claude Code ended by force while a hook runs: nothing is left running
+    missing  the copy without its .exe: the session goes on, and the mod says that the helper is missing
+  --keep    keep the work folder (printed)
+
+Verdicts: PASS, FAIL, NOT RUN, and FACT lines that hold a measured value. Last line:
+`NATIVE-PC-SESSION: PASS|FAIL (...)`. It removes its work folder."""
+import hashlib
+import http.server
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import pc_plugin as P  # noqa: E402
+import win_owner  # noqa: E402
+
+PARTS = ("events", "hang", "closed", "missing")
+WORDS = "Gr\u00fc\u00dfe, \u65e5\u672c\u8a9e \u2713 \"quoted\" back\\slash"
+R = P.Report("NATIVE-PC-SESSION")
+RECORDER = '''import os, sys
+event, root, out = sys.argv[1:4]
+data = sys.stdin.buffer.read()
+n = len(os.listdir(out))
+with open(os.path.join(out, "%03d-%s-%d" % (n, event, os.getpid())), "wb") as f:
+    f.write(root.encode("utf-8", "surrogatepass") + b"\\0" + data)
+'''
+EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "SubagentStop", "StopFailure", "PreCompact", "PostCompact", "SessionEnd")
+
+
+# ---------------------------------------------------------------- the stand-in model
+
+class Model(http.server.BaseHTTPRequestHandler):
+    """Answers as the Messages API does: `ok`, a subagent call when the last words of the user ask for one, an
+    error when they ask for one."""
+    protocol_version = "HTTP/1.1"
+    seen = []
+
+    def log_message(self, *_):
+        pass
+
+    def give(self, code, body, kind="application/json"):
+        self.send_response(code)
+        self.send_header("content-type", kind)
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        Model.seen.append("GET " + self.path.split("?")[0])
+        self.give(404, b"{}")
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("content-length") or 0))
+        path = self.path.split("?")[0]
+        Model.seen.append("POST " + path)
+        try:
+            q = json.loads(body.decode("utf-8"))
+        except ValueError:
+            q = {}
+        if path.endswith("/count_tokens"):
+            return self.give(200, b'{"input_tokens": 1000}')
+        if not path.endswith("/messages"):
+            return self.give(404, b"{}")
+        text, blocks = last_words(q)
+        if "stand-in: fail" in text:
+            return self.give(400, json.dumps({"type": "error", "error": {"type": "invalid_request_error", "message": "the stand-in fails as asked"}}).encode())
+        content = [{"type": "text", "text": "ok"}]
+        agent = next((t["name"] for t in q.get("tools") or [] if t.get("name") in ("Agent", "Task")), None)
+        if "stand-in: agent" in text and agent and "tool_result" not in blocks:
+            content = [{"type": "tool_use", "id": "toolu_" + uuid.uuid4().hex[:20], "name": agent,
+                        "input": {"description": "say ok", "prompt": "say ok", "subagent_type": "general-purpose"}}]
+        self.answer(q, content)
+
+    def answer(self, q, content):
+        stop = "tool_use" if content[0]["type"] == "tool_use" else "end_turn"
+        msg = {"id": "msg_" + uuid.uuid4().hex[:20], "type": "message", "role": "assistant", "model": q.get("model", "stand-in"),
+               "content": content, "stop_reason": stop, "stop_sequence": None,
+               "usage": {"input_tokens": 1000, "output_tokens": 5, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}
+        if not q.get("stream"):
+            return self.give(200, json.dumps(msg).encode())
+        out = []
+
+        def say(kind, **more):
+            out.append("event: {}\ndata: {}\n\n".format(kind, json.dumps(dict(type=kind, **more))))
+        say("message_start", message=dict(msg, content=[], stop_reason=None))
+        for i, b in enumerate(content):
+            if b["type"] == "text":
+                say("content_block_start", index=i, content_block={"type": "text", "text": ""})
+                say("content_block_delta", index=i, delta={"type": "text_delta", "text": b["text"]})
+            else:
+                say("content_block_start", index=i, content_block=dict(b, input={}))
+                say("content_block_delta", index=i, delta={"type": "input_json_delta", "partial_json": json.dumps(b["input"])})
+            say("content_block_stop", index=i)
+        say("message_delta", delta={"stop_reason": stop, "stop_sequence": None}, usage={"output_tokens": 5})
+        say("message_stop")
+        self.give(200, "".join(out).encode(), "text/event-stream")
+
+
+def last_words(q):
+    """(the text, the kinds of block) of the last user message."""
+    m = [x for x in q.get("messages") or [] if x.get("role") == "user"]
+    c = m[-1].get("content") if m else ""
+    if isinstance(c, str):
+        return c, {"text"}
+    return " ".join(b.get("text", "") for b in c if b.get("type") == "text"), {b.get("type") for b in c}
+
+
+# ---------------------------------------------------------------- a session
+
+class Place:
+    """A routed plugin copy with a config folder, a home and a project folder of its own."""
+
+    def __init__(self, work, label, o, native=None):
+        self.w = os.path.join(work, label)
+        os.makedirs(self.w)
+        self.plugin = P.make(REPO, o["entry"], native or o["helper"], os.path.join(self.w, "a b", "plug"))
+        self.home, self.proj, self.out = (os.path.join(self.w, x) for x in ("home", "pr\u00f6j \u65e5", "payloads"))
+        for d in (self.proj, self.out):
+            os.makedirs(d)
+        self.rec = os.path.join(self.w, "recorder")
+        os.makedirs(os.path.join(self.rec, ".claude-plugin"))
+        os.makedirs(os.path.join(self.rec, "hooks"))
+        put(os.path.join(self.rec, "rec.py"), RECORDER)
+        put(os.path.join(self.rec, ".claude-plugin", "plugin.json"), json.dumps({"name": "round-recorder", "version": "0.0.1", "description": "keeps hook payloads"}))
+        put(os.path.join(self.rec, "hooks", "hooks.json"), json.dumps({"hooks": {ev: [{"hooks": [
+            {"type": "command", "command": sys.executable, "args": ["-X", "utf8", "-B", "${CLAUDE_PLUGIN_ROOT}/rec.py", ev, "${CLAUDE_PLUGIN_ROOT}", self.out],
+             "timeout": 20}]}] for ev in EVENTS}}))
+        self.claude = o["claude"]
+        self.env = dict(P.home_env(self.w, self.home), CLAUDE_CONFIG_DIR=os.path.join(self.w, "config"),
+                        ANTHROPIC_BASE_URL=o["url"], ANTHROPIC_API_KEY="stand-in-no-key", DISABLE_AUTOUPDATER="1",
+                        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_TELEMETRY="1", DISABLE_ERROR_REPORTING="1")
+        os.makedirs(self.env["CLAUDE_CONFIG_DIR"])
+        self.n = 0
+
+    def start(self, prompt, args=(), env=None, recorder=True):
+        self.n += 1
+        self.log = os.path.join(self.w, "debug-{}.txt".format(self.n))
+        argv = [self.claude, "-p", "--output-format", "json", "--debug-file", self.log, "--plugin-dir", self.plugin]
+        argv += (["--plugin-dir", self.rec] if recorder else []) + list(args)
+        p = subprocess.Popen(argv, cwd=self.proj, env=dict(self.env, **(env or {})), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        p.stdin.write(prompt.encode("utf-8"))
+        p.stdin.close()
+        p.stdin = None
+        return p
+
+    def session(self, prompt, args=(), env=None, recorder=True, limit=150):
+        t = time.monotonic()
+        p = self.start(prompt, args, env, recorder)
+        try:
+            out, err = p.communicate(timeout=limit)
+            code = p.returncode
+        except subprocess.TimeoutExpired:
+            end_tree(p.pid)
+            out, err = p.communicate()
+            code = None
+        return {"code": code, "out": out.decode("utf-8", "replace"), "err": err.decode("utf-8", "replace"), "s": round(time.monotonic() - t, 1)}
+
+    def debug(self, rx, most=12):
+        try:
+            with open(self.log, encoding="utf-8", errors="replace") as f:
+                return [ln.strip()[:400] for ln in f if re.search(rx, ln)][:most]
+        except OSError:
+            return ["no debug file"]
+
+    def payloads(self):
+        """[(event, the root as the hook got it, the payload's bytes)] in order."""
+        out = []
+        for f in sorted(os.listdir(self.out)):
+            with open(os.path.join(self.out, f), "rb") as fh:
+                root, _, data = fh.read().partition(b"\0")
+            out.append((f.split("-")[1], root.decode("utf-8", "replace"), data))
+        return out
+
+
+def put(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+def end_tree(pid):
+    subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def none_left(place, what, seconds=15):
+    """Checks that no program of the place runs; waits up to seconds."""
+    t = time.monotonic()
+    while True:
+        left = P.processes(place.w)
+        if not left or time.monotonic() - t > seconds:
+            break
+        time.sleep(1)
+    R.check("{}: nothing of the session is left running".format(what), not left, left)
+    for pid, _, _ in left:
+        end_tree(pid)
+
+
+def good(r):
+    try:
+        d = json.loads(r["out"].strip().split("\n")[-1])
+    except ValueError:
+        return False
+    d = d[-1] if isinstance(d, list) else d
+    return r["code"] == 0 and not d.get("is_error")
+
+
+def tell(place, what):
+    """The rows by event, for a reader."""
+    n = {}
+    for x in P.rows(place.home):
+        try:
+            d = json.loads(x)
+        except ValueError:
+            d = {}
+        k = "{}/{}".format(d.get("src") or d.get("by") or "-", d.get("event") or d.get("ev") or d.get("kind") or "?")
+        n[k] = n.get(k, 0) + 1
+    R.fact("{}: rows {}".format(what, json.dumps(n, sort_keys=True)))
+
+
+# ---------------------------------------------------------------- the parts
+
+def part_events(work, o):
+    c = Place(work, "events", o)
+    sid = str(uuid.uuid4())
+    runs = [("a prompt", c.session(WORDS, ["--session-id", sid])),
+            ("a subagent", c.session("stand-in: agent", ["--resume", sid])),
+            ("a turn that fails", c.session("stand-in: fail", ["--resume", sid])),
+            ("another prompt", c.session("and again", ["--resume", sid])),
+            ("/compact", c.session("/compact", ["--resume", sid]))]
+    for what, r in runs:
+        R.fact("events: {}: exit {}, {} s".format(what, r["code"], r["s"]))
+        if what != "a turn that fails":
+            R.check("events: {}: the session ends well".format(what), good(r), (r, c.debug("(?i)error")))
+    got = c.payloads()
+    have = {}
+    for ev, root, data in got:
+        have.setdefault(ev, []).append((root, data))
+    for ev in EVENTS:
+        R.check("events: {} came".format(ev), ev in have, sorted(have))
+    R.check("events: ${CLAUDE_PLUGIN_ROOT} is the folder, in args too", got and all(os.path.normcase(os.path.normpath(x[1])) == os.path.normcase(c.rec) for x in got),
+            sorted({x[1] for x in got}))
+    ok, texts = True, []
+    for ev, _, data in got:
+        try:
+            d = json.loads(data.decode("utf-8"))
+            ok = ok and d.get("hook_event_name") == ev
+            texts.append(d.get("prompt"))
+        except ValueError as e:
+            ok = False
+            texts.append(repr(e))
+    R.check("events: each payload is UTF-8 and JSON and names its event", ok, texts)
+    R.check("events: the prompt's letters arrive as typed", WORDS in texts, texts)
+    R.fact("events: a payload's path: {}".format(next((json.loads(d.decode("utf-8")).get("cwd") for e, _, d in got if e == "SessionStart"), None)))
+
+    # the plugin's own hooks: what Claude Code said of them, and what the helper wrote
+    bad = [x for x in c.debug(r"(?i)hook.*(error|fail|not found|cannot|exited with|timed? ?out)", 40) if "stand-in" not in x]
+    R.fact("events: debug lines about hooks that failed, last session: {}".format(bad[:6]))
+    tell(c, "events")
+    rows = P.rows(c.home)
+    mine = [x for x in rows if sid in x] or rows
+    for ev in EVENTS:
+        R.check("events: the helper's log has {}".format(ev), any('"' + ev + '"' in x for x in rows), [x[:160] for x in rows[:5]])
+    lost = [x[:400] for x in rows if "native_fallback" in x or "runtime_missing" in x or "helper_missing" in x]
+    R.check("events: no row says that a helper was missing or fell back", rows and not lost, lost)
+    R.check("events: no marker", not P.markers(c.home), P.markers(c.home))
+    R.check("events: the rows name the session", len(mine) > 0 and sid in "".join(mine), [x[:160] for x in rows[:3]])
+    mod = [x for x in rows if re.search(r'"(?:src|source|by|via)":"mod"', x)]
+    R.check("events: the mod's own calls wrote rows through the .exe", mod, [x[:200] for x in rows[:6]])
+
+    # the real payloads once more, through both helpers
+    exe = os.path.join(c.plugin, "scripts", P.brand(REPO) + "-store.exe")
+    for how, env in (("native", {}), ("Perl", {"STORE_HELPER": "perl"})):
+        off = []
+        for ev, _, data in got:
+            r = subprocess.run([exe, "hook", ev], input=data, capture_output=True, cwd=c.proj, env=dict(c.env, **env), timeout=60)
+            if r.returncode or r.stderr:
+                off.append((ev, r.returncode, r.stderr[:200]))
+        R.check("events: the {} real payloads, {}: exit 0, no stderr".format(len(got), how), got and not off, off)
+    none_left(c, "events")
+
+
+def pids(path):
+    try:
+        with open(path) as f:
+            return [int(x) for x in f.read().split() if x.isdigit()]
+    except OSError:
+        return []
+
+
+def part_hang(work, o):
+    c = Place(work, "hang", o, native=o["stub"])
+    note = os.path.join(c.w, "pids.txt")
+    r = c.session("hello", env={"STUB_DO": "pid:{} hang".format(note)}, recorder=False, limit=240)
+    R.fact("hang: {} starts of the helper that never ends; the session took {} s".format(len(pids(note)), r["s"]))
+    R.check("hang: the helper that never ends was started", pids(note), c.debug("(?i)hook"))
+    R.check("hang: the session goes on and ends well", good(r), (r, c.debug("(?i)error")))
+    none_left(c, "hang")
+
+
+def part_closed(work, o):
+    c = Place(work, "closed", o, native=o["stub"])
+    note = os.path.join(c.w, "pids.txt")
+    p = c.start("hello", env={"STUB_DO": "pid:{} hang".format(note)}, recorder=False)
+    t = time.monotonic()
+    while not pids(note) and p.poll() is None and time.monotonic() - t < 60:
+        time.sleep(0.1)
+    if not pids(note):
+        R.line("FAIL", "closed: a hook that runs when the session is closed", "none began in 60 s: {}".format(c.debug("(?i)hook")))
+        end_tree(p.pid)
+        return
+    time.sleep(0.5)
+    p.kill()    # Claude Code alone, not what it started
+    p.communicate()
+    t = time.monotonic()
+    while P.processes(c.w) and time.monotonic() - t < 15:
+        time.sleep(0.2)
+    R.fact("closed: {} helper starts; the last program was gone {} s after Claude Code".format(len(pids(note)), round(time.monotonic() - t, 1)))
+    none_left(c, "closed", 0)
+
+
+def part_missing(work, o):
+    c = Place(work, "missing", o)
+    os.remove(os.path.join(c.plugin, "scripts", P.brand(REPO) + "-store.exe"))
+    r = c.session("hello", recorder=False)
+    R.check("missing: the session goes on without the .exe", good(r), (r, c.debug("(?i)error")))
+    tell(c, "missing")
+    R.fact("missing: what Claude Code says of it: {}".format(c.debug(r"(?i)hook.*(error|fail|not found|cannot|ENOENT)", 3)))
+    rows = P.rows(c.home)
+    R.check("missing: the mod's row says that the helper is missing", any("helper_missing" in x for x in rows), [x[:200] for x in rows[:5]])
+    none_left(c, "missing")
+
+
+def own_files():
+    """Checksums of the PC's own Claude Code settings and plugin list: read to compare, never printed."""
+    base = os.path.join(os.environ.get("ISOLATE_REAL_PROFILE") or os.environ.get("USERPROFILE", ""), ".claude")
+    out = {}
+    for f in ("settings.json", "settings.local.json", "plugins\\installed_plugins.json", "plugins\\known_marketplaces.json"):
+        try:
+            with open(os.path.join(base, f), "rb") as fh:
+                out[f] = hashlib.sha256(fh.read()).hexdigest()
+        except OSError:
+            out[f] = None
+    return out
+
+
+def main(argv):
+    o = {"entry": None, "helper": None, "stub": None, "claude": None, "parts": ",".join(PARTS)}
+    keep, i = False, 0
+    while i < len(argv):
+        if argv[i] == "--keep":
+            keep = True
+        elif argv[i] in ("--entry", "--helper", "--stub", "--claude", "--parts") and i + 1 < len(argv):
+            o[argv[i][2:]] = argv[i + 1]
+            i += 1
+        else:
+            print("native-pc-session: {!r} is no argument of it (see the top of the file)".format(argv[i]))
+            return 2
+        i += 1
+    parts = o["parts"].split(",")
+    if not (o["entry"] and o["helper"] and o["stub"]) or set(parts) - set(PARTS):
+        print("native-pc-session: want --entry EXE --helper EXE --stub EXE and --parts out of " + ",".join(PARTS))
+        return 2
+    if os.name != "nt":
+        R.line("NOT RUN", "real sessions", "this is no Windows")
+        return R.end()
+    for k in ("entry", "helper", "stub"):
+        o[k] = os.path.abspath(o[k])
+    o["claude"] = o["claude"] or P.find_claude()
+    if not o["claude"]:
+        R.line("NOT RUN", "real sessions", "no claude.exe on this PC (PATH, .local\\bin, npm, WinGet)")
+        return R.end()
+    win_owner.own_new_files()
+    before = own_files()
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Model)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    o["url"] = "http://127.0.0.1:{}".format(server.server_address[1])
+    work = tempfile.mkdtemp(prefix="pcs-")
+    try:
+        v = subprocess.run([o["claude"], "--version"], capture_output=True, timeout=120, env=P.home_env(work, os.path.join(work, "v")))
+        R.fact("Claude Code " + v.stdout.decode("utf-8", "replace").strip()[:80])
+        for p in PARTS:
+            if p not in parts:
+                continue
+            t = time.monotonic()
+            try:
+                globals()["part_" + p](work, o)
+            except Exception as e:    # one part's fault leaves the others their turn
+                import traceback
+                R.line("FAIL", p + ": the part ended early", "{} {}".format(type(e).__name__, traceback.format_exc()[-1200:]))
+            R.fact("{}: {} s".format(p, int(time.monotonic() - t)))
+        R.fact("the stand-in model was asked: {}".format({x: Model.seen.count(x) for x in sorted(set(Model.seen))}))
+        R.check("the PC's own Claude Code settings and plugin list are as before", own_files() == before, "changed while the step ran")
+    finally:
+        server.shutdown()
+        for pid, _, _ in P.processes(work):
+            end_tree(pid)
+        if keep:
+            print("# kept " + work)
+        else:
+            left = P.remove(work)
+            R.check("the work folder is gone", not left, left)
+    return R.end()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -4,9 +4,11 @@
 #
 # What it does: makes the folder $Top (refused when a folder of that name is there without this
 # script's marker), fetches the kit zip into it, checks it, unpacks it, runs the kit
-# (run.ps1 -PcRound) with a time budget, prints the masked results as text (the logs zip in
-# base64), and removes $Top. It writes nowhere else, installs nothing, changes no setting, starts no
-# Claude Code and asks for no elevation. Written for Windows PowerShell 5.1, ASCII only.
+# (run.ps1 -PcRound -Session) with a time budget, prints each step's masked row and log as soon as
+# the step ends and the logs zip at the end (base64), and removes $Top. It writes nowhere else,
+# installs nothing, changes no setting and asks for no elevation. One step starts the installed
+# Claude Code: with a config folder and a home in $Top, no sign-in, and a stand-in model on this PC.
+# Written for Windows PowerShell 5.1, ASCII only.
 
 $ErrorActionPreference = 'Stop'
 $Url = '@URL@'
@@ -23,8 +25,28 @@ $Kit = Join-Path $Top 'winkit'
 $Sys = [Environment]::GetFolderPath('System')
 $Cmd = Join-Path $Sys 'cmd.exe'
 $Clock = [Diagnostics.Stopwatch]::StartNew()
+$Stream = Join-Path $Kit 'logs-out\stream.txt'
+$StreamAt = 0
 
 function Say([string]$Text) { [Console]::Out.WriteLine($Text) }
+
+# What the kit added to its stream since the last look, whole lines alone (the kit masked them).
+# A round that is cancelled or cut keeps what was printed.
+function Show-Stream {
+    if (-not (Test-Path -LiteralPath $Stream)) { return }
+    $f = [IO.File]::Open($Stream, 'Open', 'Read', 'ReadWrite')
+    try {
+        $f.Position = $script:StreamAt
+        $b = New-Object byte[] ($f.Length - $f.Position)
+        $n = $f.Read($b, 0, $b.Length)
+        $end = if ($n -gt 0) { [Array]::LastIndexOf($b, [byte]10, $n - 1) } else { -1 }
+        if ($end -ge 0) {
+            [Console]::Out.Write([Text.Encoding]::UTF8.GetString($b, 0, $end + 1))
+            [Console]::Out.Flush()
+            $script:StreamAt += $end + 1
+        }
+    } finally { $f.Dispose() }
+}
 
 # The names of this PC and its account, out of every line this script prints itself. The logs in
 # the zip are masked by the kit (runkit.py), which holds a file back that it cannot clean.
@@ -108,14 +130,17 @@ try {
     # through Hide, and only when no logs zip came out
     $log = Join-Path $Top 'console.txt'
     $left = $BudgetS - [int]$Clock.Elapsed.TotalSeconds
-    $run = 'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' + (Join-Path $Kit 'run.ps1') + ' -PcRound -BudgetS ' + $left
+    $run = 'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' + (Join-Path $Kit 'run.ps1') + ' -PcRound -Session -BudgetS ' + $left
     $p = Start-Process -FilePath $Cmd -ArgumentList ('/d /c "' + $run + ' <nul >' + $log + ' 2>&1"') -WorkingDirectory $Top -NoNewWindow -PassThru
     $h = $p.Handle
-    if (-not $p.WaitForExit(($left + 300) * 1000)) {
+    $until = $Clock.Elapsed.TotalSeconds + $left + 300
+    while (-not $p.WaitForExit(3000) -and $Clock.Elapsed.TotalSeconds -lt $until) { Show-Stream }
+    if (-not $p.HasExited) {
         Say 'the kit ran past its budget by five minutes: ended'
         & $Cmd /c ('taskkill /T /F /PID ' + $p.Id + ' >nul 2>nul')
         $p.WaitForExit(30000) | Out-Null
     }
+    Show-Stream
     if ($p.HasExited) { $Code = $p.ExitCode }
     Say ('the kit ended with exit ' + $Code + ' after ' + [int]$Clock.Elapsed.TotalMinutes + ' min')
 

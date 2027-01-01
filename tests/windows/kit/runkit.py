@@ -6,7 +6,12 @@ run.ps1 (the one script the tester starts, through run.cmd) finds a Python and c
 
   runkit.py --kit DIR [--git-root DIR] [--ps-facts FILE] [--arch ARCH] [--quick] [--only IDS]
             [--skip IDS] [--accept-times] [--probes --model M --effort E [--max-turns N]]
-            [--steps FILE] [--tmp DIR]
+            [--steps FILE] [--tmp DIR] [--session] [--budget-s N]
+
+--session lets the steps that need optin:session run (tools/native-pc-session: real Claude Code sessions with
+a stand-in model, no sign-in, in the stand-in home). --budget-s N is the port's round: no step runs past N
+seconds, and each step's row and masked log go to logs-out/stream.txt as soon as it ends, which pc-round.ps1
+prints at once, so a round that is cut short still gave what was done.
 
 The kit folder DIR (C:\winkit) is the run folder: run.cmd, run.ps1 and README.txt at its top,
 the snapshot of the repo in DIR/r (a git work tree of its own, with KIT.json, kit/ and the
@@ -140,7 +145,7 @@ mount again, with a WARN when the temp root does not read /tmp/... (another MSYS
 the mount table first). A step whose REPLAY, SCENARIOS or CASES line passed with nothing run
 (0 pass, 0 fail, no known red) shows PASS (0 run) in RESULT.txt.
 """
-import calendar, hashlib, io, json, ntpath, os, platform, re, shutil, signal, socket, subprocess, sys, time, zipfile
+import base64, calendar, hashlib, io, json, ntpath, os, platform, re, shutil, signal, socket, subprocess, sys, time, zipfile, zlib
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -154,7 +159,7 @@ TOKENS = ("py", "kit", "logs", "records", "name", "bash", "sh", "perl", "arch", 
 STEP_KEYS = {"id", "title", "variants", "argv", "env", "needs", "timeout_s", "long", "mac", "mac_fails", "mac_skipped",
              "kept_quote", "serves"}
 NEED_KINDS = ("file:", "optin:")
-OPTINS = ("probes",)
+OPTINS = ("probes", "session")    # session: run.ps1 -Session (the port's round): real Claude Code, a stand-in model
 RECORDS = "tmp/golden"
 SNAPSHOT = "r"    # the kit folder's snapshot of the repo: a git work tree of its own, where the steps run
 SKIP_TOP = ("logs", "logs-out", "w", "gb")   # a run's additions beside the snapshot (gb: run.ps1's junction)
@@ -898,7 +903,9 @@ def isolated_env(env, kit, report=None):
 
 
 def opt_in(step):
-    return any(n.startswith("optin:") for n in step.get("needs", []))
+    """A step that runs in the tester's own environment: the probes. The session step has an opt-in of its own, but
+    the stand-in home and the stripped environment of every other step."""
+    return "optin:probes" in step.get("needs", [])
 
 
 def default_tmp(kit):
@@ -2031,7 +2038,7 @@ def system_events(logs, t_start, t_end=None):
 def main(argv):
     a = {"kit": None, "git_root": None, "real_git_root": None, "ps_facts": None, "quick": False, "only": None,
          "skip": set(), "probes": False, "model": None, "effort": None, "max_turns": "3", "steps": None, "tmp": None,
-         "arch": None, "accept_times": False, "mask_profile": None, "budget_s": None}
+         "arch": None, "accept_times": False, "mask_profile": None, "budget_s": None, "session": False}
     i = 0
     flags = {"--kit": "kit", "--git-root": "git_root", "--real-git-root": "real_git_root", "--ps-facts": "ps_facts",
              "--model": "model", "--effort": "effort", "--max-turns": "max_turns", "--steps": "steps", "--tmp": "tmp",
@@ -2054,6 +2061,8 @@ def main(argv):
             a["quick"] = True
         elif x == "--probes":
             a["probes"] = True
+        elif x == "--session":
+            a["session"] = True
         elif x == "--accept-times":
             a["accept_times"] = True
         else:
@@ -2171,6 +2180,9 @@ def main(argv):
                               f["snapshot_path_length"], kitj["records_repo_length"]))
     write_text(os.path.join(logs, "01-facts.json"), json.dumps(f, indent=2, sort_keys=True) + "\n")
     rows.append(("facts", "-", "PASS", 0, time.time() - t0, ""))
+    if a["budget_s"]:
+        stream_step(kit, host, "kit-verify", rows[0][2], rows[0][3], rows[0][4], rows[0][5], os.path.join(logs, "00-kit-verify.log"))
+        stream_step(kit, host, "facts", "PASS", 0, rows[1][4], "", os.path.join(logs, "01-facts.json"))
 
     n = 1
     for s in steps:
@@ -2197,7 +2209,7 @@ def main(argv):
             else:
                 for need in s.get("needs", []):
                     if need.startswith("optin:") and not a.get(need[6:]):
-                        reason = "opt-in: run with -Probes -Model M -Effort E"
+                        reason = "opt-in: run with " + ("-Session" if need == "optin:session" else "-Probes -Model M -Effort E")
                         break
                     if need.startswith("file:"):
                         rel = fill(need[5:], host.tokens[v])
@@ -2215,6 +2227,8 @@ def main(argv):
             if reason:
                 rows.append((sid, v, "NOT RUN", None, 0.0, reason))
                 say("[{}] NOT RUN: {}".format(label, reason))
+                if a["budget_s"]:
+                    stream_step(kit, host, label, "NOT RUN", None, 0.0, reason, None)
                 continue
             t = host.tokens[v]
             cmd = [fill(w, t) for w in s["argv"]]
@@ -2251,6 +2265,8 @@ def main(argv):
             if kept:
                 say("    kept folders listed in {}".format(kept))
             say("    {}{} (exit {}, {:.0f} s)".format(status, " (0 run)" if note else "", code, secs))
+            if a["budget_s"]:
+                stream_step(kit, host, label, status, code, secs, note or "", lp)
             if status == "STOPPED":
                 stopped = True
                 say("Stopped: the rest is NOT RUN; masking and zipping the logs (do not close the window)")
@@ -2274,6 +2290,42 @@ def main(argv):
             signal.signal(sig, signal.SIG_IGN)
     finish(kit, logs, run, kitj, host, say)
     return 0 if not (bad or placed) else 1
+
+
+def run_masker(host):
+    hn = socket.gethostname() or ""
+    return Masker(host.env, extra_names=[(hn, "<HOST>"), (hn.split(".")[0], "<HOST>")],
+                  extra_paths=[x for x in (getattr(host, "mask_profile", None),) if x])
+
+
+STREAM_MAX = 4 * 1024 * 1024    # bytes of one step's log that the stream carries: its start and its end
+
+
+def stream_step(kit, host, label, status, code, secs, reason, log_path):
+    """Append a step's row and its masked log (deflated, base64) to logs-out/stream.txt. A log that still holds a
+    private value after masking is left out, as finish() holds it back."""
+    m = run_masker(host)
+    out_dir = os.path.join(kit, "logs-out")
+    os.makedirs(out_dir, exist_ok=True)
+    lines = [m.mask("PC-ROUND ROW\t{}\t{}\t{}\t{:.1f}\t{}".format(
+        label, status, "" if code is None else code, secs, " ".join(reason.split())).encode("utf-8")).decode("utf-8", "replace")]
+    if log_path:
+        with open(log_path, "rb") as f:
+            data = f.read()
+        if len(data) > STREAM_MAX:
+            half = STREAM_MAX // 2
+            data = data[:half] + b"\n# ... cut here, see the zip ...\n" + data[-half:]
+        data = m.mask(data)
+        if m.leaks(data):
+            lines.append("PC-ROUND HELD {}".format(os.path.basename(log_path)))
+        else:
+            z = zlib.compress(data, 9)
+            text = base64.b64encode(z).decode("ascii")
+            lines.append("PC-ROUND STEP {} {} {}".format(os.path.basename(log_path), len(z), hashlib.sha256(z).hexdigest()))
+            lines += [text[i:i + 100] for i in range(0, len(text), 100)] + ["PC-ROUND STEP-END"]
+    p = os.path.join(kit, "logs-out", "stream.txt")
+    with open(p, "ab") as f:
+        f.write(("\r\n".join(lines) + "\r\n").encode("utf-8"))
 
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]*$")   # a name tools/windows-kit --import takes
@@ -2318,9 +2370,7 @@ def finish(kit, logs, run, kitj, host, say=print):
     holds a private value (or is a link, or has a name the import refuses), write RESULT.txt with
     each file's replacement counts and zip the folder, keeping relative paths. Returns the zip's
     path."""
-    hn = socket.gethostname() or ""
-    m = Masker(host.env, extra_names=[(hn, "<HOST>"), (hn.split(".")[0], "<HOST>")],
-               extra_paths=[p for p in (getattr(host, "mask_profile", None),) if p])
+    m = run_masker(host)
     held, masked = [], []
     files, odd = log_files(logs)
     for rel in odd:
