@@ -54,6 +54,7 @@ sys.dont_write_bytecode = True
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
 import isolate  # noqa: E402
+import normalize  # noqa: E402
 import win_owner  # noqa: E402
 
 WINDOWS = os.name == "nt"
@@ -250,7 +251,7 @@ def answered(got, code, pattern, what):
     rc, out, err, ms = got
     want(not re.search(r"\A[a-z-]+: not yet ported\s*\Z", err), "{}: the build does not port it".format(what))
     want(rc == code, "{}: exit {}, want {}; stdout {!r}; stderr {!r}".format(what, rc, code, out[:300], err[:300]))
-    want(re.search(pattern, out), "{}: stdout {!r} is not {!r}".format(what, out[:400], pattern))
+    want(re.search(pattern, out), "{}: stdout {!r} is not {!r}".format(what, out if len(out) < 900 else out[:300] + " ... " + out[-500:], pattern))
     return out
 
 
@@ -306,6 +307,31 @@ def l_settings(ctx):
     return "show and show --json"
 
 
+def options_file(key, **options):
+    """A settings.json with the plugin's options under key, as its bytes."""
+    return json.dumps({"model": "opus", "pluginConfigs": {key: {"options": options}}}, indent=2).encode()
+
+
+def l_settings_foreign(ctx):
+    """A consent key counts in the account's own home alone: a settings file in another HOME is read, and its
+    relaunch_allow is not taken (the same file's warn_ui is)."""
+    h = Home(ctx, "settings-foreign")
+    key = ctx.name + "@own-home"
+    root = fwd(os.path.join(h.base, "plugins", "cache", "own-home", ctx.name, "0.0.0"))
+    p = os.path.join(h.home, ".claude", "settings.json")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "wb") as f:
+        f.write(options_file(key, relaunch_allow="lab-foreign", warn_ui=False))
+    got = json.loads(answered(h.call(["settings", "show", "--json"], CLAUDE_PLUGIN_ROOT=root), 0, r"\A\s*[\[{]", "settings show"))
+    want(got["config_key"] == key and got["config_key_state"] == "found", "the file was not read: {!r}".format(
+        {k: v for k, v in got.items() if k.startswith("config")}))
+    asked, other = ((got["settings"][k]["value"], got["settings"][k]["source"]) for k in ("relaunch_allow", "warn_ui"))
+    want(other == (False, "settings"), "warn_ui does not count: {!r}".format(other))
+    want(asked == ("", "safe") and "relaunch_allow: HOME is not the account home, safe value used" in got["notes"],
+         "the consent key of another HOME: {!r}, {!r}".format(asked, got["notes"]))
+    return "warn_ui of another HOME counts, its relaunch_allow does not"
+
+
 def l_settings_set(ctx):
     """settings set edits the account's own ~/.claude alone: with another HOME it is refused and no byte changes."""
     if not WINDOWS:
@@ -340,8 +366,8 @@ def l_settings_own(ctx):
     eol = b"\r\n"
     data = eol.join([b"{", b'  "model": "opus",', b'  "pluginConfigs": {', b'    "' + key.encode() + b'": {',
                      b'      "options": {', b'        "relaunch_allow": "lab-only"', b"      }", b"    }", b"  }", b"}", b""])
+    os.mkdir(d)    # (before the try: a folder that came meanwhile is another program's, and stays)
     try:
-        os.mkdir(d)
         with open(p, "wb") as f:
             f.write(data)
         seen = answered(h.call(["settings", "show", "--json"], **own), 0, r"\A\s*[\[{]", "settings show")
@@ -504,6 +530,10 @@ def forms(p):
 
 def plain(text, h):
     """text with what two runs never share taken out: folders, times, nonces, durations."""
+    # (Git Bash's /tmp is the folder TEMP names, and the calls here have TEMP below $BASE)
+    tmp = fwd(h.env.get("TEMP") or "")
+    if WINDOWS and fwd(h.base).lower() in tmp.lower():
+        text = re.sub(r"(?<![\w.$/])/tmp(?=[/\"'\s]|$)", lambda m: tmp, text)
     for p, name in ((h.base, "$BASE"), (os.path.realpath(h.base), "$BASE"), (REPO, "$REPO")):
         for f in forms(p):
             text = text.replace(f, name)
@@ -515,11 +545,21 @@ def plain(text, h):
     return text
 
 
-# what Perl under Git Bash answers otherwise, and why (the DIFF lines show it)
-_HOME = "Perl under Git Bash takes another folder for the account's home, so its consent keys and roots are others"
-TWIN_KNOWN = {"settings show": _HOME, "settings show --json": _HOME, "status": _HOME, "status, no id": _HOME, "begin": _HOME,
-              "reconcile --orphans": "Perl takes an ended session's record with no impl for its own kind and finishes it",
-              "the log's rows": "the config notes of the consent keys, and the finished session's rows"}
+# what Perl under Git Bash answers otherwise: {call: (why, [each difference, - native and + Perl])}; on Windows alone
+TWIN_KNOWN = {}
+
+
+def each_difference(a, b):
+    """Every difference of two answers (exit, stdout, stderr): each line, and of a JSON reply each member."""
+    out = [] if a[0] == b[0] else ["exit {} / {}".format(a[0], b[0])]
+    for name, x, y in (("", a[1], b[1]), ("stderr ", a[2], b[2])):
+        try:
+            x_, y_ = json.loads(x), json.loads(y)
+        except ValueError:
+            out += [name + d for d in normalize.every_line_diff(x.encode(), y.encode())]
+        else:
+            out += [name + d for d in normalize.every_value_diff(x_, y_)]
+    return out
 
 
 def l_twin(ctx):
@@ -532,10 +572,7 @@ def l_twin(ctx):
         got = {s: f(hs[s], s) for s in hs}
         a, b = ((g[0], plain(g[1], hs[s]), plain(g[2], hs[s])) for s, g in got.items())
         if a != b:
-            diffs.append(label)
-            al, bl = (x[1] + x[2] for x in (a, b))
-            first = next(((x, y) for x, y in zip(al.splitlines() + [""], bl.splitlines() + [""]) if x != y), (al[-200:], bl[-200:]))
-            print("DIFF {}: exit {} / {}\n  native {!r}\n  perl   {!r}".format(label, a[0], b[0], first[0][:600], first[1][:600]), flush=True)
+            diffs.append((label, each_difference(a, b) or ["the bytes alone"]))
     calls = [("settings show", ["settings", "show"]), ("settings show --json", ["settings", "show", "--json"]),
              ("status", ["status", "--sid", A]), ("status, no id", ["status", "--sid", ""]),
              ("begin", ["begin", "--sid", A, "--topic", "retry"]),
@@ -553,12 +590,18 @@ def l_twin(ctx):
     both("hook SessionEnd", lambda h, s: h.hook("SessionEnd", side=s))
     evs = {s: [r.get("ev") for r in h.rows()] for s, h in hs.items()}
     if evs["native"] != evs["perl"]:
-        diffs.append("the log's rows")
-        print("DIFF rows: native {}\n           perl   {}".format(evs["native"], evs["perl"]), flush=True)
-    new = [d for d in diffs if d not in TWIN_KNOWN]
-    want(not new, "{} of {} calls differ: {}".format(len(new), n + 1, ", ".join(new)))
-    for d in diffs:
-        ctx.fact("twin: {} differs: {}".format(d, TWIN_KNOWN[d]))
+        diffs.append(("the log's rows", normalize.every_line_diff(*("\n".join(map(str, evs[s])).encode() for s in ("native", "perl")))))
+    known = TWIN_KNOWN if WINDOWS else {}
+    bad = []
+    for label, ds in diffs:
+        print("DIFFERS {}: {}".format(label, json.dumps(ds, ensure_ascii=False)), flush=True)
+        why, named = known.get(label, ("", []))
+        if ds != named:
+            bad.append("{}: {}".format(label, "; ".join([x for x in ds if x not in named] or ["another order, or fewer than named"])[:600]))
+        else:
+            ctx.fact("twin: {} differs in {}: {}".format(label, len(ds), why))
+    bad += ["{}: named as different, and alike".format(x) for x in known if x not in dict(diffs)]
+    want(not bad, "{} of {} calls differ otherwise than named: {}".format(len(bad), n + 1, " | ".join(bad)))
     return "{} calls, {} of them differ as named".format(n + 1, len(diffs))
 
 
@@ -822,18 +865,22 @@ def l_protect(ctx):
 
 
 def l_prune(ctx):
-    """GATE: prune deletes old evidence and nothing that a newer handoff names, however it spells it: in the
-    home's own store, and in one elsewhere; each path holds a space."""
-    h = Home(ctx, "An Na")
-    other = Home(ctx, "An Other")
-    root = os.path.join(other.base, "My Stuff", "handoffs")
+    """GATE: prune deletes old evidence and nothing that a newer handoff names: in the home's own store, and in one
+    elsewhere. On Windows it refuses whole, whatever it is asked, and no file goes."""
+    # (elsewhere no blank in a path: a text's path ends at one unless it is quoted)
+    h = Home(ctx, "An Na" if WINDOWS else "AnNa")
+    other = Home(ctx, "An Other" if WINDOWS else "AnOther")
+    root = os.path.join(other.base, "My Stuff" if WINDOWS else "MyStuff", "handoffs")
     other.env["CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT"] = fwd(root)
     return "{}; outside the home {}".format(prune_round(h, h.root, True), prune_round(other, root, False))
 
 
+PRUNE_REFUSES = r"\AREFUSED: prune-on-windows\s+nothing listed, nothing deleted: "
+
+
 def l_prune_pattern(ctx):
-    """GATE: no prune is Perl's on Windows: the native one refuses a call that it would hand over (a pattern only Perl
-    reads), and Perl's own refuses; nothing is listed or deleted."""
+    """GATE: on Windows a call that prune would hand over elsewhere (a pattern only Perl reads) refuses in the same
+    words, and so does Perl's own; nothing is listed or deleted."""
     if not WINDOWS:
         raise NotRun("elsewhere such a call goes to Perl")
     h = Home(ctx, "prune-pattern")
@@ -843,14 +890,13 @@ def l_prune_pattern(ctx):
         f.write("x" * 2000)
     old = time.time() - 80 * 86400
     os.utime(p, (old, old))
-    answered(h.call(["prune"]), 0, r"(?m)^plan: [0-9a-f]{12} ", "the dry run with no such pattern")
     only_perl = {"CLAUDE_PLUGIN_OPTION_TICKET_PATTERN": r"\b[A-Z]+-\d+\b"}
     for argv in (["prune"], ["prune", "--apply", "--plan", "0" * 12]):
-        answered(h.call(argv, **only_perl), 3, r"\AREFUSED: pattern-needs-perl\s+nothing listed, nothing deleted", " ".join(argv[:2]) + " with a pattern only Perl reads")
+        answered(h.call(argv, **only_perl), 3, PRUNE_REFUSES, " ".join(argv[:2]) + " with a pattern only Perl reads")
         if ctx.bash:
-            answered(h.call(argv, side="perl"), 3, r"\AREFUSED: prune-on-windows\s+nothing listed, nothing deleted", "Perl's own " + " ".join(argv[:2]))
+            answered(h.call(argv, side="perl"), 3, PRUNE_REFUSES, "Perl's own " + " ".join(argv[:2]))
     want(os.path.isfile(p), "the old file is gone")
-    return "the native one refuses what it would hand over" + (", and Perl's own refuses" if ctx.bash else "")
+    return "the native one refuses" + (", and Perl's own refuses" if ctx.bash else "")
 
 
 def prune_round(h, root, in_home):
@@ -876,6 +922,7 @@ def prune_round(h, root, in_home):
     home = lambda n: os.path.relpath(f(n), h.home)
     cites, row = {"plain.txt": fwd(f("plain.txt")) + ":12-14", "quoted name.txt": '"' + fwd(f("quoted name.txt")) + '"',
                   "tilde.txt": "~/" + fwd(home("tilde.txt"))}, {"row.txt": fwd(f("row.txt"))}
+    # (not read while prune refuses whole; they are what it has to keep the day it does not)
     if WINDOWS:
         cites.update({"back.txt": f("back.txt").replace("/", "\\") + ":3", "case.txt": fwd(f("case.txt")).upper(),
                       "msys.txt": msys(f("msys.txt")), "tilde-back.txt": "~\\" + home("tilde-back.txt"),
@@ -895,8 +942,13 @@ def prune_round(h, root, in_home):
     here = lambda: sorted(fwd(os.path.relpath(os.path.join(d, x), osp(ev))) for d, _, fs in os.walk(osp(ev)) for x in fs)
     everything = here()
     if WINDOWS:
-        put(man, rows("/tmp/none/x.txt"), False)
-        answered(h.call(["prune"]), 3, r"REFUSED: protected-root(?s:.)*/tmp/none/x\.txt", "a copy that cannot be told")
+        put(man, rows(*row.values()), False)
+        asks = [["prune"], ["prune", "--all"], ["prune", "--days", "1"], ["prune", "--apply", "--plan", "0" * 12]]
+        asks += [["prune", "--root", x] for x in spellings(b)]
+        for argv in asks:
+            answered(h.call(argv), 3, PRUNE_REFUSES, " ".join(argv))
+        want(here() == everything and os.path.isfile(osp(young)), "a refused prune deleted something: left {}".format(here()))
+        return "{} calls refused, {} files left".format(len(asks), len(everything))
     put(man, rows(*row.values()), False)
     dry = answered(h.call(["prune"]), 0, r"(?m)^plan: [0-9a-f]{12} ", "the dry run")
     want(here() == everything, "the dry run deleted something")
@@ -916,19 +968,40 @@ def prune_round(h, root, in_home):
 
 
 def l_hand_over(ctx):
-    """A call that belongs to Perl (a pattern the native helper does not take) reaches it with its paths."""
+    """A call that belongs to Perl for a pattern the native helper does not take, and for nothing else, reaches it
+    with its paths: `locate --arg` names one handoff of two. Then `risk`, with a command that is harmless but for
+    its path: on Windows it asks whatever the command is, and never says `none`."""
     ctx.need_bash()
     h = Home(ctx, "hand-over")
+    alone = h.env["PATH"]
     h.env["PATH"] = os.path.dirname(os.path.realpath(ctx.bash)) + os.pathsep + h.env["PATH"]
+    b = os.path.join(h.root, "proj", "lab")
+    os.makedirs(osp(b))
+    for n, day in (("2026-01-01_10-00-00_22222222_told", 1), ("2026-02-02_10-00-00_33333333_newest", 2)):
+        with open(osp(os.path.join(b, n + ".md")), "w", encoding="utf-8", newline="\n") as f:
+            f.write("---\nkind: handoff\ndate: 2026-0{0}-0{0}T10:00:00Z\n---\n# {1}\n".format(day, n))
+    told = os.path.join(b, "2026-01-01_10-00-00_22222222_told.md")
+    only_perl = {"CLAUDE_PLUGIN_OPTION_TICKET_PATTERN": r"\b[A-Z]+-\d+\b"}
+    for q in [fwd(told)] + ([told.replace("/", "\\"), msys(told)] if WINDOWS else []):
+        for more in ({}, only_perl):
+            out = answered(h.call(["locate", "--sid", A, "--arg", q], **more), 0, r"_told\.md", "locate --arg {} {}".format(q, sorted(more)))
+            want("not found" not in out and "_newest.md" not in out.splitlines()[0], "locate --arg {} offers another: {!r}".format(q, out[:300]))
+    if WINDOWS:
+        # with no Git Bash on PATH there is no Perl: the pattern alone decides who answers
+        answered(h.call(["locate", "--sid", A, "--arg", fwd(told)], PATH=alone), 0, r"_told\.md", "locate with no Perl")
+        answered(h.call(["locate", "--sid", A, "--arg", fwd(told)], PATH=alone, **only_perl), 3, r"\AREFUSED: helper-runtime",
+                 "locate with no Perl and a pattern only Perl reads")
     os.makedirs(os.path.join(h.home, ".claude"), exist_ok=True)
     with open(os.path.join(h.home, ".claude", "settings.json"), "w", encoding="utf-8") as f:
         json.dump({"pluginConfigs": {ctx.name + "@inline": {"options": {"prod_patterns": "(a{1,30}){1,30}$"}}}}, f)
     p = os.path.join(h.base, "a cmd.txt")
     with open(p, "w", encoding="utf-8", newline="\n") as f:
-        f.write("git push origin main\n")
+        f.write("cat {}\n".format(fwd(told)))
     for q in [fwd(p)] + ([p] if WINDOWS else []):
         answered(h.call(["risk", "--cmd-file", q, "--cwd", fwd(h.cwd)]), 0, r"\Arisk: ask \(", "risk --cmd-file " + q)
-    return "risk answers through Perl"
+        answered(h.call(["risk", "--source", "own", "--cmd-file", q, "--cwd", fwd(h.cwd)]), 0,
+                 r"\Arisk: ask \(opaque\)\nnote: on Windows " if WINDOWS else r"\Arisk: none \(own\)", "risk --source own --cmd-file " + q)
+    return "locate and risk answer through Perl with the paths as given"
 
 
 def l_zone(ctx):
@@ -956,6 +1029,7 @@ LINES = [
     ("session-live-unjudged", "GATE: a process that cannot be judged; WIN-ID-02, -12", l_live_unjudged),
     ("session-gone", "GATE, control: an ended process", l_gone),
     ("migrate-live", "GATE: migrate leaves a live session's files; WIN-ID-06", l_migrate_live),
+    ("settings-foreign", "a consent key in another HOME", l_settings_foreign),
     ("settings-set", "settings set refuses another HOME; W-PATH-4", l_settings_set),
     ("settings-own", "settings set in the account's own home; W-PATH-4", l_settings_own),
     ("state-home", "XDG_STATE_HOME: both helpers take it, or neither", l_state_home),

@@ -342,16 +342,17 @@ mod tests {
     /// reads.
     #[test]
     fn a_stage_bound_between_the_reads_is_seen() {
-        if crate::seams::env("STORE_NO_PERL").is_some_and(|v| v == "1") {
-            eprintln!("skipped: STORE_NO_PERL=1");
-            return;
-        }
         let mut order = Vec::new();
         let read = |ext: &str| {
             order.push(ext.to_string());
             (order.len() > 1).then(|| ext.as_bytes().to_vec())
         };
         assert_eq!(turn_lines(read), (Some(b"stage".to_vec()), None));
+        assert_eq!(order, ["superseded", "stage"]);
+        if crate::seams::env("STORE_NO_PERL").is_some_and(|v| v == "1") {
+            eprintln!("skipped: STORE_NO_PERL=1");
+            return;
+        }
         assert_eq!(
             perl_reads(),
             ["published", order[0].as_str(), order[1].as_str()]

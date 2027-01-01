@@ -1660,6 +1660,9 @@ class FileTimes(unittest.TestCase):
 
     def test_a_recording_goes_as_one_file_a_shard(self):
         folder = os.path.dirname(self.list)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "recording.json"), "w") as f:
+            f.write("{}")
         want = {}
         for k in (1, 2):      # two shards, merged into one folder as the download does
             for n in ("blobs/{}f".format(k), "blobs/shared", "records/00{}-a%3A b/001-1.json".format(k)):
@@ -1681,8 +1684,39 @@ class FileTimes(unittest.TestCase):
             for f in fs:
                 with open(os.path.join(d, f), "rb") as h:
                     got[os.path.relpath(os.path.join(d, f), folder).replace(os.sep, "/")] = h.read()
-        del got["files.mtime"]
+        del got["files.mtime"], got["recording.json"]
         self.assertEqual(got, want)
+
+    def test_folders_of_no_recording_stay(self):
+        folder = os.path.dirname(self.list)
+        mine = os.path.join(folder, "records", "a")
+        os.makedirs(mine)
+        with open(os.path.join(mine, "x"), "w") as f:
+            f.write("x")
+        code, out = self.call("--times-write", self.list)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^RECORDS: FAIL \(.* has records/ and no recording\.json: ")
+        self.assertTrue(os.path.isfile(os.path.join(mine, "x")))
+        self.assertFalse([f for f in os.listdir(folder) if f.endswith(".tar")])
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "a folder that cannot be read: by its mode")
+    def test_a_folder_that_cannot_be_read_stays(self):
+        folder = os.path.dirname(self.list)
+        shut = os.path.join(folder, "records", "shut")
+        for d in (shut, os.path.join(folder, "blobs")):
+            os.makedirs(d)
+            with open(os.path.join(d, "x"), "w") as f:
+                f.write("x")
+        with open(os.path.join(folder, "recording.json"), "w") as f:
+            f.write("{}")
+        os.chmod(shut, 0)
+        try:
+            code, out = self.call("--times-write", self.list)
+        finally:
+            os.chmod(shut, 0o700)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RECORDS: FAIL (not read, so nothing is packed or removed: ", out)
+        self.assertTrue(os.path.isfile(os.path.join(shut, "x")) and os.path.isfile(os.path.join(folder, "blobs", "x")))
 
     def test_an_archive_with_another_path_is_refused(self):
         folder = os.path.dirname(self.list)

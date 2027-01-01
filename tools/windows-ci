@@ -249,6 +249,7 @@ import difflib, hashlib, itertools, json, os, re, shutil, stat, subprocess, sys,
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import callrec  # noqa: E402
 import gh_expr  # noqa: E402
 import checkout  # noqa: E402  (the one "git checkout of its own" test)
 WORKFLOW = ".github/workflows/windows.yml"
@@ -1884,14 +1885,23 @@ PACKED = ("blobs", "records")
 
 
 def pack_records(folder, out):
-    """blobs/ and records/ of folder into folder/records-<digest of their names>.tar; 0, or 1 when the
-    archive does not hold every file (then the folders stay)."""
-    files = []
+    """blobs/ and records/ of folder, a recording's (its recording.json lies beside them), into
+    folder/records-<digest of their names>.tar; 0, or 1 when they are not a recording's, a folder of them cannot
+    be read or the archive does not hold every file (then the folders stay)."""
+    files, unread = [], []
     for top in PACKED:
-        for d, _, fs in os.walk(os.path.join(folder, top)):
+        for d, _, fs in os.walk(os.path.join(folder, top), onerror=unread.append):
             files += [os.path.join(d, f) for f in fs]
+    unread = [e for e in unread if not isinstance(e, FileNotFoundError)]
+    if unread:
+        out.write("RECORDS: FAIL (not read, so nothing is packed or removed: {})\n".format("; ".join(map(str, unread[:3]))))
+        return 1
     if not files:
         return 0
+    if not os.path.isfile(os.path.join(folder, callrec.RECORDING)):
+        out.write("RECORDS: FAIL ({} has {} and no {}: no recording of tools/golden-record, left as it is)\n".format(
+            folder, " and ".join(t + "/" for t in PACKED if os.path.isdir(os.path.join(folder, t))), callrec.RECORDING))
+        return 1
     names = sorted((os.path.relpath(p, folder).replace(os.sep, "/"), p) for p in files)
     digest = hashlib.sha256("\n".join(n for n, _ in names).encode("utf-8", "surrogateescape")).hexdigest()[:12]
     dest = os.path.join(folder, "records-{}.tar".format(digest))
