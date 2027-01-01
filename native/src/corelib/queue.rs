@@ -223,11 +223,11 @@ pub fn lane(rc: &mut RunCtx, sid: &[u8], cmd: &PStr, budget_ms: u64, quiet: bool
         util::os_word(sid),
     ];
     // asked for here: what came before the child's start counts at a session start (hook/limit.rs)
-    let budget_ms = match limit::for_child(budget_ms) {
+    let ms = match limit::for_child(budget_ms) {
         None if limit::over() => return Lane::Timeout,
         ms => ms.unwrap_or(0),
     };
-    let r = call(&argv, None, budget_ms, LIST_OUT_MAX);
+    let r = call(&argv, None, ms, LIST_OUT_MAX);
     let j = jsonc::decode_str(&util::text(&r.out)).ok();
     let j = j.filter(util::is_hash).unwrap_or(Val::Null);
     let schema = j.at("schema");
@@ -244,8 +244,8 @@ pub fn lane(rc: &mut RunCtx, sid: &[u8], cmd: &PStr, budget_ms: u64, quiet: bool
     } else {
         None
     };
-    // one that a late session start cut (hook/limit.rs) kept the contract
-    let cut = r.timed_out && limit::over();
+    // one that a late session start gave less time (hook/limit.rs) kept the contract
+    let cut = r.timed_out && ms < budget_ms;
     if !quiet && !cut {
         contract(rc, cmd, why);
     }
