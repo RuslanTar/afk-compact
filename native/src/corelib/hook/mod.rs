@@ -13,8 +13,8 @@
 //! does less (rc.rs `Read::less`). The spec is the one the call was routed by, for the watcher too.
 //!
 //! The time budgets count from the first line of `main` ([`mark_start`]), as Perl's do from main.pl's.
-//! The end of a hook that runs too long is exit.rs's watchdog, or before it the launcher's, whose limit a
-//! session start keeps its optional waits under (limit.rs).
+//! The end of a hook that runs too long is exit.rs's watchdog, or before it the launcher's, whose limit
+//! SessionStart, PostCompact, Stop and SessionEnd keep their optional waits under (limit.rs).
 
 pub mod actor;
 pub mod end;
@@ -374,6 +374,10 @@ fn answer(call: Routed, spec: Result<Spec, String>, start: i64, t0: i64) {
     // root checks (git check-ignore) share one short budget: PreCompact must print well inside its 5 s
     let budget = if ev.name == "PreCompact" { 500 } else { 1500 };
     let mut rc = call.open(spec, &sid, Some(t0 + budget));
+    // after the root checks, which keep their own time
+    if matches!(ev.name, "PostCompact" | "Stop" | "SessionEnd") {
+        limit::begin(ev.name, start);
+    }
     rc.note_transcript(payload.get("transcript_path"));
     crate::exit::on_hook_panic(panic_row(ev, &sid, payload.get("transcript_path").cloned()));
     crate::seams::run_later();
