@@ -8,7 +8,7 @@
 //! - `paths`: the path forms it reads and writes, the home folder; no system call
 //! - `words`: command lines and the environment of what it starts; no system call
 //! - `table`: made by tools/build from src/native/routing.json and src/hooks.json
-//! - `call`: one call from its start to its exit code
+//! - `call`: one call from its start to its exit code; `end`: when a hook must be over
 //! - `off` (HOOK-9), `perl` (PERL-1, PERL-2), `known` (SEL-7), `missing` (MISS-1)
 //! - `sys`: every Windows call (the process, its job, the console, the clock)
 //! - `border`: the paths among the arguments, as Git Bash's side spells them (CMD-3)
@@ -24,6 +24,7 @@
 mod border;
 #[cfg(windows)]
 mod call;
+mod end;
 #[allow(dead_code)] // the helper uses the rest of it
 mod form;
 #[cfg(windows)]

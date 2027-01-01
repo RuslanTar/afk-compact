@@ -1,38 +1,44 @@
 //! The entry's Windows calls: what it reads of its own process, the programs it starts, the console.
 
+use super::end::End;
 use super::words::Env;
+use super::{paths, words};
 use std::fs::{File, OpenOptions};
 use std::io::{Error, Read, Result};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use windows_sys::Win32::Foundation::{
-    DUPLICATE_SAME_ACCESS, DuplicateHandle, FILETIME, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+    DUPLICATE_SAME_ACCESS, DuplicateHandle, ERROR_COMMITMENT_LIMIT, ERROR_FILENAME_EXCED_RANGE,
+    ERROR_INVALID_HANDLE, ERROR_INVALID_PARAMETER, ERROR_MAX_THRDS_REACHED,
+    ERROR_NO_SYSTEM_RESOURCES, ERROR_NOT_ENOUGH_MEMORY, ERROR_NOT_ENOUGH_QUOTA, ERROR_OUTOFMEMORY,
+    ERROR_PAGEFILE_QUOTA, ERROR_TOO_MANY_OPEN_FILES, ERROR_WORKING_SET_QUOTA, FILETIME, HANDLE,
+    INVALID_HANDLE_VALUE, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_SHARE_READ, FILE_SHARE_WRITE,
+    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
+    FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileInformationByHandle,
 };
 use windows_sys::Win32::System::Console::{
     CTRL_BREAK_EVENT, CTRL_C_EVENT, CTRL_CLOSE_EVENT, CTRL_SHUTDOWN_EVENT, GetConsoleCP,
     GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetConsoleCtrlHandler,
 };
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-    SetInformationJobObject, TerminateJobObject,
+    CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicAccountingInformation,
+    JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
+    TerminateJobObject,
 };
 use windows_sys::Win32::System::SystemInformation::{
     GetSystemTimeAsFileTime, IMAGE_FILE_MACHINE, IMAGE_FILE_MACHINE_AMD64, IMAGE_FILE_MACHINE_ARM64,
 };
 use windows_sys::Win32::System::Threading::{
-    CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
-    DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, ExitProcess, GetCurrentProcess,
-    GetExitCodeProcess, GetProcessTimes, INFINITE, InitializeProcThreadAttributeList,
-    IsWow64Process2, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_INFORMATION, ResumeThread,
-    STARTF_USESTDHANDLES, STARTUPINFOEXW, TerminateProcess, UpdateProcThreadAttribute,
-    WaitForSingleObject,
+    CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
+    EXTENDED_STARTUPINFO_PRESENT, ExitProcess, GetCurrentProcess, GetExitCodeProcess,
+    GetProcessTimes, InitializeProcThreadAttributeList, IsWow64Process2,
+    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_JOB_LIST, PROCESS_INFORMATION,
+    STARTF_USESTDHANDLES, STARTUPINFOEXW, UpdateProcThreadAttribute, WaitForSingleObject,
 };
 use windows_sys::Win32::System::Time::{
     FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime,
@@ -160,6 +166,27 @@ pub fn owned(p: &Path) -> bool {
     super::owner::is_token_user(p).unwrap_or(false)
 }
 
+/// What tells one state of a file from another: its volume and number, its size, both times.
+pub type FileId = [u64; 5];
+
+/// None: it cannot be opened.
+pub fn file_id(p: &str) -> Option<FileId> {
+    let f = File::open(p).ok()?;
+    let mut i = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: a live handle and a structure of ours to fill.
+    if unsafe { GetFileInformationByHandle(raw(&f), &mut i) } == 0 {
+        return None;
+    }
+    let two = |high: u32, low: u32| (u64::from(high) << 32) | u64::from(low);
+    Some([
+        i.dwVolumeSerialNumber.into(),
+        two(i.nFileIndexHigh, i.nFileIndexLow),
+        two(i.nFileSizeHigh, i.nFileSizeLow),
+        ticks(i.ftLastWriteTime) as u64,
+        ticks(i.ftCreationTime) as u64,
+    ])
+}
+
 /// The folder opened so that it can be neither renamed nor deleted while the handle lives.
 pub fn hold_dir(p: &Path) -> Result<File> {
     OpenOptions::new()
@@ -187,7 +214,7 @@ pub enum Io {
     /// closed is the null device.
     Own,
     Nul,
-    /// A pipe, read after the program's end (stdout only).
+    /// A pipe, read while the program runs (stdout only).
     Pipe,
 }
 
@@ -197,6 +224,58 @@ pub struct Start<'a> {
     pub env: &'a Env,
     /// stdin, stdout, stderr
     pub io: [Io; 3],
+    /// The helper of this call: a console event ends a hook's job from here on.
+    pub helper: bool,
+}
+
+/// Why a program did not start.
+#[derive(Debug)]
+pub enum Fail {
+    /// Its file does not run here.
+    File(Error),
+    /// This call could not start it, whatever the file is: memory, handles, a command line too long.
+    Here(Error),
+}
+
+impl Fail {
+    fn of(e: Error) -> Fail {
+        // Anything else counts as the file's: then Perl answers, where the other mistake would leave
+        // every call with a file that cannot run.
+        const HERE: [u32; 12] = [
+            ERROR_COMMITMENT_LIMIT,
+            ERROR_FILENAME_EXCED_RANGE,
+            ERROR_INVALID_HANDLE,
+            ERROR_INVALID_PARAMETER,
+            ERROR_MAX_THRDS_REACHED,
+            ERROR_NO_SYSTEM_RESOURCES,
+            ERROR_NOT_ENOUGH_MEMORY,
+            ERROR_NOT_ENOUGH_QUOTA,
+            ERROR_OUTOFMEMORY,
+            ERROR_PAGEFILE_QUOTA,
+            ERROR_TOO_MANY_OPEN_FILES,
+            ERROR_WORKING_SET_QUOTA,
+        ];
+        if HERE.iter().any(|&c| e.raw_os_error() == Some(c as i32)) {
+            Fail::Here(e)
+        } else {
+            Fail::File(e)
+        }
+    }
+
+    pub fn why(&self) -> &Error {
+        let (Fail::File(e) | Fail::Here(e)) = self;
+        e
+    }
+}
+
+/// How a wait for a program ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    Code(u32),
+    /// It ran longer than it may, and was ended.
+    Late,
+    /// The system did not say: nothing follows for the file.
+    Unknown,
 }
 
 /// A started program in a job of its own, which ends all of it when this process ends (HOOK-6, CMD-4)
@@ -210,7 +289,8 @@ pub struct Kid {
 /// The job a console event ends (`guard`); 0: none yet.
 static JOB: AtomicUsize = AtomicUsize::new(0);
 static HOOK: AtomicBool = AtomicBool::new(false);
-static EVENT: AtomicBool = AtomicBool::new(false);
+/// The console event that came, and one; 0: none.
+static EVENT: AtomicU32 = AtomicU32::new(0);
 
 fn raw(h: &impl AsRawHandle) -> HANDLE {
     h.as_raw_handle().cast()
@@ -249,83 +329,118 @@ fn stream(io: Io, std: u32, out: &mut Option<File>) -> Result<OwnedHandle> {
             if h.is_null() || h == INVALID_HANDLE_VALUE {
                 return null_device();
             }
-            inheritable(h).or_else(|_| null_device())
+            // a number left from a closed handle; any other failure is the start's
+            let closed = |e: &Error| e.raw_os_error() == Some(ERROR_INVALID_HANDLE as i32);
+            match inheritable(h) {
+                Err(e) if closed(&e) => null_device(),
+                h => h,
+            }
         }
     }
-}
-
-/// A file's name for the system: one past the 260 characters of old takes the `\\?\` form (W-PATH-6).
-fn name_of(file: &str) -> Vec<u16> {
-    let long = file.encode_utf16().count() >= 248;
-    let p = file.replace('/', "\\");
-    let p = match p.strip_prefix(r"\\") {
-        Some(share) if long => format!(r"\\?\UNC\{share}"),
-        None if long => format!(r"\\?\{p}"),
-        _ => p,
-    };
-    p.encode_utf16().chain([0]).collect()
 }
 
 /// The attribute list of a start, freed on drop.
 struct List(Vec<usize>);
 
 impl List {
-    /// One attribute: the handles the child inherits, and no other.
-    fn of(handles: &[HANDLE; 3]) -> Result<List> {
+    /// Two attributes: the handles the child inherits, and no other; the job it is born in. Both must
+    /// outlive the list.
+    fn of(handles: &[HANDLE; 3], job: &[HANDLE; 1]) -> Result<List> {
         let mut size = 0;
         // SAFETY: with no list the call says only how large one is.
-        unsafe { InitializeProcThreadAttributeList(std::ptr::null_mut(), 1, 0, &mut size) };
+        unsafe { InitializeProcThreadAttributeList(std::ptr::null_mut(), 2, 0, &mut size) };
         let mut l = vec![0usize; size.div_ceil(size_of::<usize>()).max(1)];
-        // SAFETY: `l` holds `size` bytes; `handles` lives until the start is made (the caller's).
-        unsafe {
-            if InitializeProcThreadAttributeList(l.as_mut_ptr().cast(), 1, 0, &mut size) == 0 {
-                return Err(Error::last_os_error());
-            }
-            let l = List(l);
-            let ok = UpdateProcThreadAttribute(
-                l.0.as_ptr().cast_mut().cast(),
+        // SAFETY: `l` holds `size` bytes, writable through this pointer.
+        if unsafe { InitializeProcThreadAttributeList(l.as_mut_ptr().cast(), 2, 0, &mut size) } == 0
+        {
+            return Err(Error::last_os_error());
+        }
+        let mut l = List(l);
+        l.add(PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles)?;
+        l.add(PROC_THREAD_ATTRIBUTE_JOB_LIST, job)?;
+        Ok(l)
+    }
+
+    fn add(&mut self, what: u32, handles: &[HANDLE]) -> Result<()> {
+        // SAFETY: an initialized list, written through its own pointer; the caller keeps `handles`.
+        let ok = unsafe {
+            UpdateProcThreadAttribute(
+                self.ptr(),
                 0,
-                PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
+                what as usize,
                 handles.as_ptr().cast(),
                 size_of_val(handles),
                 std::ptr::null_mut(),
                 std::ptr::null(),
-            );
-            if ok == 0 {
-                Err(Error::last_os_error())
-            } else {
-                Ok(l)
-            }
+            )
+        };
+        if ok == 0 {
+            return Err(Error::last_os_error());
         }
+        Ok(())
+    }
+
+    fn ptr(&mut self) -> *mut core::ffi::c_void {
+        self.0.as_mut_ptr().cast()
     }
 }
 
 impl Drop for List {
     fn drop(&mut self) {
         // SAFETY: `of` initialized it.
-        unsafe { DeleteProcThreadAttributeList(self.0.as_mut_ptr().cast()) };
+        unsafe { DeleteProcThreadAttributeList(self.ptr()) };
     }
 }
 
-/// Starts the program suspended, puts it into its job, lets it run. An error: it has not run.
-pub fn start(s: Start) -> Result<Kid> {
+/// A job that ends with its last handle.
+fn new_job() -> Result<OwnedHandle> {
+    // SAFETY: a new job without a name, checked before it is owned.
+    let job = unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            return Err(Error::last_os_error());
+        }
+        OwnedHandle::from_raw_handle(job.cast())
+    };
+    if !ends_with_handle(&job, true) {
+        return Err(Error::last_os_error());
+    }
+    Ok(job)
+}
+
+/// Starts the program inside a job of its own: it is in it from its first moment, so this process's end
+/// is always its end too. An error: it has not run.
+pub fn start(s: Start) -> std::result::Result<Kid, Fail> {
+    if s.line.len() > words::LINE_MAX {
+        let e = Error::from_raw_os_error(ERROR_FILENAME_EXCED_RANGE as i32);
+        return Err(Fail::Here(e));
+    }
     let mut out = None;
     let io = [
-        stream(s.io[0], STD_INPUT_HANDLE, &mut out)?,
-        stream(s.io[1], STD_OUTPUT_HANDLE, &mut out)?,
-        stream(s.io[2], STD_ERROR_HANDLE, &mut out)?,
+        stream(s.io[0], STD_INPUT_HANDLE, &mut out).map_err(Fail::Here)?,
+        stream(s.io[1], STD_OUTPUT_HANDLE, &mut out).map_err(Fail::Here)?,
+        stream(s.io[2], STD_ERROR_HANDLE, &mut out).map_err(Fail::Here)?,
     ];
+    let job = new_job().map_err(Fail::Here)?;
+    if s.helper {
+        JOB.store(raw(&job) as usize, Ordering::SeqCst);
+    }
     let handles = [raw(&io[0]), raw(&io[1]), raw(&io[2])];
-    let list = List::of(&handles)?;
-    let (name, block, mut line) = (name_of(s.file), s.env.block(), s.line);
+    let jobs = [raw(&job)];
+    let mut list = List::of(&handles, &jobs).map_err(Fail::Here)?;
+    let name: Vec<u16> = paths::for_system(s.file)
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    let (block, mut line) = (s.env.block(), s.line);
     let mut si = STARTUPINFOEXW::default();
     si.StartupInfo.cb = size_of::<STARTUPINFOEXW>() as u32;
     si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
     si.StartupInfo.hStdInput = handles[0];
     si.StartupInfo.hStdOutput = handles[1];
     si.StartupInfo.hStdError = handles[2];
-    si.lpAttributeList = list.0.as_ptr().cast_mut().cast();
-    let mut flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT;
+    si.lpAttributeList = list.ptr();
+    let mut flags = CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT;
     // SAFETY: no precondition. 0: this process has no console, and a program of the console kind would
     // open a window of its own.
     if unsafe { GetConsoleCP() } == 0 {
@@ -333,7 +448,7 @@ pub fn start(s: Start) -> Result<Kid> {
     }
     let mut pi = PROCESS_INFORMATION::default();
     // SAFETY: every text is NUL-ended and lives past the call, `line` is ours to write, the block has
-    // its two NULs, and the startup info, its list and the handles live past the call too.
+    // its two NULs, and the whole extended startup info, its list, the handles and the job live past it.
     let ok = unsafe {
         CreateProcessW(
             name.as_ptr(),
@@ -344,44 +459,26 @@ pub fn start(s: Start) -> Result<Kid> {
             flags,
             block.as_ptr().cast(),
             std::ptr::null(),
-            &si.StartupInfo,
+            (&raw const si).cast(),
             &mut pi,
         )
     };
     if ok == 0 {
-        return Err(Error::last_os_error());
+        let e = Error::last_os_error();
+        if s.helper {
+            // the job's handle closes now
+            JOB.store(0, Ordering::SeqCst);
+        }
+        return Err(Fail::of(e));
     }
     // SAFETY: both handles are this function's own from here on.
-    let (process, thread) = unsafe {
+    let (process, _thread) = unsafe {
         (
             OwnedHandle::from_raw_handle(pi.hProcess.cast()),
             OwnedHandle::from_raw_handle(pi.hThread.cast()),
         )
     };
-    let run = || -> Result<OwnedHandle> {
-        // SAFETY: a new job without a name, checked before it is owned; the handles are live.
-        unsafe {
-            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-            if job.is_null() {
-                return Err(Error::last_os_error());
-            }
-            let job = OwnedHandle::from_raw_handle(job.cast());
-            let inside = ends_with_handle(&job, true)
-                && AssignProcessToJobObject(raw(&job), raw(&process)) != 0;
-            if !inside || ResumeThread(raw(&thread)) == u32::MAX {
-                return Err(Error::last_os_error());
-            }
-            Ok(job)
-        }
-    };
-    match run() {
-        Ok(job) => Ok(Kid { process, job, out }),
-        Err(e) => {
-            // SAFETY: the process is ours and has run nothing.
-            unsafe { TerminateProcess(raw(&process), 1) };
-            Err(e)
-        }
-    }
+    Ok(Kid { process, job, out })
 }
 
 fn ends_with_handle(job: &OwnedHandle, on: bool) -> bool {
@@ -400,55 +497,97 @@ fn ends_with_handle(job: &OwnedHandle, on: bool) -> bool {
     }
 }
 
+/// How long the end of a job is waited for.
+const GONE_MS: u64 = 100;
+
 impl Kid {
-    /// Its exit code, once it has ended within `ms`; None: it still runs.
-    fn code(&self, ms: u32) -> Option<u32> {
+    fn wait(&self, end: End) -> Ended {
         let mut code = 0;
         // SAFETY: the handle is the program's and lives as long as `self`.
         unsafe {
-            (WaitForSingleObject(raw(&self.process), ms) == WAIT_OBJECT_0
-                && GetExitCodeProcess(raw(&self.process), &mut code) != 0)
-                .then_some(code)
+            match WaitForSingleObject(raw(&self.process), end.left()) {
+                WAIT_OBJECT_0 if GetExitCodeProcess(raw(&self.process), &mut code) != 0 => {
+                    Ended::Code(code)
+                }
+                WAIT_TIMEOUT => Ended::Late,
+                _ => Ended::Unknown,
+            }
         }
     }
 
+    /// Ends all of it, and waits a moment until nothing of it runs. Should the call fail, the job's last
+    /// handle, which this process holds, still ends it.
     fn end(&self) {
         // SAFETY: the job's handle lives as long as `self`.
         unsafe { TerminateJobObject(raw(&self.job), 1) };
+        let end = End::NEVER.sooner(GONE_MS);
+        while self.runs() && end.left() > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
     }
 
-    /// For a question: its exit code when it ends within `ms`. Nothing of it runs afterwards.
-    pub fn ends_within(self, ms: u32) -> Option<u32> {
-        self.code(ms)
+    fn runs(&self) -> bool {
+        let mut a = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
+        // SAFETY: the structure of this class, with its size; no length is asked back.
+        let ok = unsafe {
+            QueryInformationJobObject(
+                raw(&self.job),
+                JobObjectBasicAccountingInformation,
+                (&raw mut a).cast(),
+                size_of_val(&a) as u32,
+                std::ptr::null_mut(),
+            )
+        };
+        ok != 0 && a.ActiveProcesses > 0
     }
 
-    /// For a question with an answer on stdout (at most a pipe's worth).
-    pub fn says_within(mut self, ms: u32) -> Option<(u32, Vec<u8>)> {
-        let code = self.code(ms)?;
+    /// For a question: how it ended. Nothing of it runs afterwards.
+    pub fn answers(self, end: End) -> Ended {
+        let ended = self.wait(end);
+        self.end();
+        ended
+    }
+
+    /// For a question with an answer on stdout, of which the first 64 KiB count: what it said when it
+    /// ended with 0.
+    pub fn says(mut self, end: End) -> Option<Vec<u8>> {
+        const KEEP: usize = 65536;
+        let mut out = self.out.take()?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        // read while it runs: a pipe holds little, and a program that fills it waits
+        let read = move || {
+            let (mut kept, mut buf) = (Vec::new(), vec![0u8; 4096]);
+            while let Ok(n @ 1..) = out.read(&mut buf) {
+                let room = KEEP - kept.len();
+                kept.extend_from_slice(&buf[..n.min(room)]);
+            }
+            let _ = tx.send(kept);
+        };
+        std::thread::Builder::new().spawn(read).ok()?;
+        let ended = self.wait(end);
         // what still holds the other end goes first
         self.end();
-        let mut text = Vec::new();
-        self.out.take()?.read_to_end(&mut text).ok()?;
-        Some((code, text))
+        let text = rx.recv_timeout(std::time::Duration::from_millis(500)).ok();
+        text.filter(|_| ended == Ended::Code(0))
     }
 
-    /// For the helper of this call: waits for its end, at most `ms`, and then ends all of it. Its code,
-    /// or None when the time was over. What a helper that ended left running on purpose goes on.
-    pub fn helper(self, ms: Option<u32>) -> Option<u32> {
-        JOB.store(raw(&self.job) as usize, Ordering::SeqCst);
-        if HOOK.load(Ordering::SeqCst) && event_seen() {
+    /// For the helper of this call: waits for its end, at most until `end`. A hook leaves nothing behind,
+    /// however it ended: no helper starts anything there that is meant to outlive it. What a command that
+    /// ended left running on purpose goes on.
+    pub fn helper(self, end: End) -> Ended {
+        // an event that came before the program could hear it
+        if event_seen() {
             self.end();
         }
-        let code = self.code(ms.unwrap_or(INFINITE));
-        match code {
-            Some(_) => {
-                ends_with_handle(&self.job, false);
-            }
-            None => self.end(),
+        let ended = self.wait(end);
+        if HOOK.load(Ordering::SeqCst) || !matches!(ended, Ended::Code(_)) {
+            self.end();
+        } else {
+            ends_with_handle(&self.job, false);
         }
         // the handler may still hold the job's number: it stays open until the process ends
         std::mem::forget(self);
-        code
+        ended
     }
 }
 
@@ -456,7 +595,16 @@ impl Kid {
 
 /// A console event reached this process.
 pub fn event_seen() -> bool {
-    EVENT.load(Ordering::SeqCst)
+    EVENT.load(Ordering::SeqCst) != 0
+}
+
+/// The exit code of a command that such an event ended before its helper ran (CMD-2); None: none came.
+pub fn stopped() -> Option<u32> {
+    match EVENT.load(Ordering::SeqCst) {
+        0 => None,
+        e if e == CTRL_C_EVENT + 1 => Some(130),
+        _ => Some(143),
+    }
 }
 
 /// Before anything else: a hook ends with 0 whatever happens to the entry itself, and a console event
@@ -464,7 +612,8 @@ pub fn event_seen() -> bool {
 pub fn guard(hook: bool) {
     HOOK.store(hook, Ordering::SeqCst);
     std::panic::set_hook(Box::new(move |_| leave(if hook { 0 } else { 70 })));
-    // SAFETY: registers a handler with the system's signature, for the life of the process.
+    // SAFETY: registers a handler with the system's signature, for the life of the process. Should that
+    // fail, an event ends this process as it is, and its job with it.
     unsafe { SetConsoleCtrlHandler(Some(on_event), 1) };
 }
 
@@ -478,10 +627,10 @@ unsafe extern "system" fn on_event(event: u32) -> BOOL {
     ) {
         return 0;
     }
-    EVENT.store(true, Ordering::SeqCst);
+    EVENT.store(event + 1, Ordering::SeqCst);
     let job = JOB.load(Ordering::SeqCst);
     if HOOK.load(Ordering::SeqCst) && job != 0 {
-        // SAFETY: `Kid::helper` keeps the job's handle open for the life of the process.
+        // SAFETY: the helper's `Kid` keeps the job's handle open for the life of the process.
         unsafe { TerminateJobObject(job as HANDLE, 1) };
     }
     if matches!(event, CTRL_CLOSE_EVENT | CTRL_SHUTDOWN_EVENT) {

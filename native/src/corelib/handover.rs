@@ -101,12 +101,7 @@ fn way(launcher: &Path) -> Option<Way> {
     let script = std::fs::File::open(launcher).is_ok();
     let sh = script.then(|| crate::proc::run::which("sh")).flatten();
     let entry = Some(PathBuf::from(entry)).filter(|e| e.is_file());
-    windows_way(
-        launcher,
-        sh.map(Into::into),
-        entry,
-        crate::entry::table::WINDOWS_ROUTED,
-    )
+    windows_way(launcher, sh, entry, crate::entry::table::WINDOWS_ROUTED)
 }
 
 /// `sh`: the one on PATH, when the launcher's script opens; `entry`: when it is there.

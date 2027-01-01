@@ -17,6 +17,24 @@ pub fn whole(p: &str) -> Option<String> {
     (drive || b.len() > 2 && p.starts_with("//") && b[2] != b'/').then_some(p)
 }
 
+/// A file's name for the system: one past the 260 characters of old takes the `\\?\` form (W-PATH-6), which
+/// the system reads as it stands, so no `.` part and no empty one is left in it.
+pub fn for_system(file: &str) -> String {
+    let p = file.replace('/', "\\");
+    if file.encode_utf16().count() < 248 {
+        return p;
+    }
+    let (head, rest) = match p.strip_prefix(r"\\") {
+        Some(share) => (r"\\?\UNC\", share),
+        None => (r"\\?\", p.as_str()),
+    };
+    let parts: Vec<&str> = rest
+        .split('\\')
+        .filter(|x| !x.is_empty() && *x != ".")
+        .collect();
+    format!("{head}{}", parts.join("\\"))
+}
+
 /// The home folder: HOME when it names one, else USERPROFILE.
 pub fn home(env: &Env) -> Option<String> {
     ["HOME", "USERPROFILE"]
@@ -26,9 +44,12 @@ pub fn home(env: &Env) -> Option<String> {
 }
 
 /// $XDG_STATE_HOME as every helper takes it, one that starts with `/` (the native helper's
-/// util::state_home): on Windows only `/c/x` names a folder that can be told.
+/// util::state_home): on Windows `/c/x` and a share's `//server/share` name a folder that can be told.
 pub fn xdg(env: &Env) -> Option<String> {
     let v = env.get("XDG_STATE_HOME")?;
+    if v.starts_with("//") {
+        return whole(v).map(|s| s.trim_end_matches('/').to_string());
+    }
     let b = v.as_bytes();
     let drive = b.len() > 1 && b[0] == b'/' && b[1].is_ascii_alphabetic();
     if !drive || !matches!(b.get(2), None | Some(b'/')) {
@@ -36,6 +57,25 @@ pub fn xdg(env: &Env) -> Option<String> {
     }
     let rest = v[2..].trim_end_matches('/');
     Some(format!("{}:{rest}", v[1..2].to_ascii_uppercase()))
+}
+
+/// PERL-2: the Git folder that a folder of PATH belongs to when it holds Git's `git.exe` or `sh.exe`.
+pub fn git_of_folder(dir: &str) -> Option<String> {
+    let p = whole(dir)?;
+    let p = p.trim_end_matches('/');
+    let low = p.to_ascii_lowercase();
+    // (the longest first: `/usr/bin` ends in `/bin` too)
+    let ends = [
+        "/clangarm64/bin",
+        "/mingw64/bin",
+        "/mingw32/bin",
+        "/ucrt64/bin",
+        "/usr/bin",
+        "/bin",
+        "/cmd",
+    ];
+    let n = ends.iter().find(|e| low.ends_with(*e))?.len();
+    Some(p[..p.len() - n].to_string()).filter(|g| g.len() > 2)
 }
 
 /// PERL-2: the Git folder of a CLAUDE_CODE_GIT_BASH_PATH value, `<git>/bin/bash.exe` or
@@ -103,9 +143,28 @@ mod tests {
         assert_eq!(h(&[]), None);
         let x = |v: &str| xdg(&env(&[("XDG_STATE_HOME", v)]));
         assert_eq!(x("/c/state/").as_deref(), Some("C:/state"));
-        for none in ["", "C:/state", r"C:\state", "/tmp/x", "/", "state"] {
+        assert_eq!(x("//srv/s/state/").as_deref(), Some("//srv/s/state"));
+        for none in [
+            "",
+            "C:/state",
+            r"C:\state",
+            "/tmp/x",
+            "/",
+            "state",
+            r"\\srv\s",
+            "//",
+        ] {
             assert_eq!(x(none), None, "{none}");
         }
+    }
+
+    #[test]
+    fn names_for_the_system() {
+        assert_eq!(for_system("C:/a/./b.exe"), r"C:\a\.\b.exe");
+        let long = "x".repeat(250);
+        let of = |p: &str| for_system(&format!("{p}/{long}.exe"));
+        assert_eq!(of("C:/a/./b//c"), format!(r"\\?\C:\a\b\c\{long}.exe"));
+        assert_eq!(of("//srv/s/./b"), format!(r"\\?\UNC\srv\s\b\{long}.exe"));
     }
 
     #[test]
@@ -118,6 +177,20 @@ mod tests {
         }
         for p in ["", "bash.exe", "C:/Git/bash.exe", "/c/Git/bin/bash.exe"] {
             assert_eq!(git_of_bash(p), None, "{p}");
+        }
+        for d in ["cmd", r"bin\", "usr/bin", "mingw64/bin", r"ClangARM64\bin"] {
+            let got = git_of_folder(&format!(r"d:\My Git\{d}"));
+            assert_eq!(got.as_deref(), Some("D:/My Git"), "{d}");
+        }
+        for d in [
+            "",
+            "cmd",
+            "/c/Git/cmd",
+            r"C:\Git",
+            r"C:\cmd",
+            r"C:\scoop\shims",
+        ] {
+            assert_eq!(git_of_folder(d), None, "{d}");
         }
     }
 
