@@ -4,6 +4,7 @@
 
 use super::Ap;
 use super::denied::Key;
+use super::past::Past;
 use super::records::{
     Forms, Line, checked_ids, found, record_of, section_lines, section_unread, verify_checked,
 };
@@ -209,7 +210,8 @@ pub struct Restored {
 
 /// approvals::restore_standing: in a plugin's handoff turn each context-only line that the own chain holds
 /// as a checked `standing` approval gets that line back, byte for byte. `keys`: the calls this session was
-/// refused; an approval that one covers stays context only.
+/// refused; an approval that one covers stays context only, and so does one that is spent (past.rs; `ended`:
+/// the ids the body itself ends).
 ///
 /// Not as in Perl: with None (the refused calls could not all be read) no approval comes back, and none does
 /// whose look for a refusal wanted an answer git did not give, or into a section that is not read (mod.rs).
@@ -219,6 +221,7 @@ pub fn restore_standing(
     body: &S,
     chain: &[Chain],
     keys: Option<&[Key]>,
+    (past, ended): (&Past, &[String]),
 ) -> Restored {
     let keys = keys.filter(|_| !section_unread(&body.lines()));
     let Some(keys) = keys else {
@@ -238,6 +241,9 @@ pub fn restore_standing(
             continue;
         };
         if x.question || x.denied || r.ids.contains(&x.e.id) {
+            continue;
+        }
+        if past.why(&x.e, ended, &[]).is_some() {
             continue;
         }
         for d in chain.iter().filter(|d| !d.unread) {

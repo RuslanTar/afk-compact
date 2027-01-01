@@ -6,12 +6,14 @@
 use super::carry::{Chain, carried, carried_context};
 use super::denied::Key;
 use super::moved::{Item, line_no};
+use super::past::Past;
 use super::records::{Forms, Line, is_approval_line, section_lines, section_unread};
 use super::summary::{Asks, own_span};
 use super::{Ap, Asked, Entry};
 use crate::corelib::rc::RunCtx;
 use crate::jsonc::PStr;
-use crate::skills::perl::{S, fmt, losing, take_lost};
+use crate::skills::core_calls::ledger_ended;
+use crate::skills::perl::{S, fmt, join, losing, take_lost};
 use crate::skills::quotes::{Ask, Found, Given as Answer, Judge, Span, quotes_found};
 use crate::skills::{denied, spec};
 use std::cell::RefCell;
@@ -25,6 +27,8 @@ pub struct Given<'a> {
     /// The note a carried approval of another session must have.
     pub note: S,
     pub chain: &'a [Chain],
+    /// What the session's handoffs say is used, denied or ended.
+    pub past: &'a Past,
     pub transcript: Option<&'a PStr>,
     pub sid: &'a PStr,
     /// From when the session's rows count (carry.rs `quote_floor`).
@@ -48,7 +52,7 @@ pub struct Checked {
     pub origins: BTreeMap<S, &'static str>,
     /// The checked ids whose words alone were found.
     pub words: BTreeSet<S>,
-    /// Of a line whose quote failed: `copy`, `claim` or `pasted`.
+    /// Of a line whose quote failed: `copy`, `claim` or `pasted`, or how it was spent (past.rs).
     pub why: HashMap<S, &'static str>,
 }
 
@@ -67,6 +71,10 @@ struct Own {
 }
 
 impl Own {
+    fn usable(&self) -> bool {
+        !self.x.context && !self.x.e.used
+    }
+
     fn failed(&self) -> bool {
         self.asked == Some(Some(false))
     }
@@ -84,6 +92,22 @@ impl Own {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+/// An approval that is spent stays so: a line that makes it usable again, or its words under a new id, fails
+/// like a quote that is not the user's.
+fn spent(own: &mut [Own], past: &Past, ended: &[String]) {
+    let used = own.iter().filter(|o| o.x.e.used || o.x.denied);
+    let used: Vec<&Line> = used.map(|o| &o.x).collect();
+    let usable = own.iter().map(|o| o.usable().then_some(&o.x.e));
+    let why: Vec<_> = usable
+        .map(|e| e.and_then(|e| past.why(e, ended, &used)))
+        .collect();
+    for (o, why) in own.iter_mut().zip(why) {
+        if why.is_some() {
+            (o.asked, o.why) = (Some(Some(false)), why);
         }
     }
 }
@@ -131,6 +155,11 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
         "approval-shape"
     };
     let (mut own, mut dup) = shapes(&forms, lines, a, only, denials, shape, &mut r);
+    let ended = if own.iter().any(Own::usable) {
+        ledger_ended(rc, &join("\n", lines))
+    } else {
+        Vec::new()
+    };
     let ap = Ap::sharing(rc, a.cwd.clone(), a.git.clone());
     let doubt = section_unread(lines);
     if doubt {
@@ -154,7 +183,10 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     for o in own.iter_mut().filter(|o| !o.x.context) {
         o.unsure |= doubt;
     }
-    let all = own.iter_mut().chain(&mut dup).collect();
+    // a spent approval fails whatever else is not known: no doubt makes that weaker
+    spent(&mut own, a.past, &ended);
+    let all = own.iter_mut().chain(&mut dup);
+    let all = all.filter(|o| !o.failed()).collect();
     quotes(&ap, &forms, all, a, span);
     for o in &own {
         o.told(&mut r);

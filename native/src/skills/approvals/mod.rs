@@ -36,6 +36,7 @@ pub mod denied;
 pub mod handoff;
 pub mod lint;
 pub mod moved;
+pub mod past;
 pub mod prod;
 pub mod records;
 pub mod summary;

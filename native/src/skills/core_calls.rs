@@ -5,7 +5,7 @@
 use super::cli::End;
 use super::core::Hit;
 use super::core_queue::Mode;
-use super::perl::S;
+use super::perl::{S, join};
 use super::sctx::Sctx;
 use super::sutil::{self, glue, list_dir, text_deep};
 use crate::corelib::bucket::{self, Bucket};
@@ -18,7 +18,7 @@ use crate::corelib::queue::{self, Lane};
 use crate::corelib::rc::RunCtx;
 use crate::corelib::settings::FORMER_NAMES;
 use crate::corelib::util;
-use crate::corelib::{alias_scan, jobrec, sessions, spec};
+use crate::corelib::{alias_scan, jobrec, ledgermerge, sessions, spec};
 use crate::jsonc::{PStr, Val};
 use crate::plat::fs;
 use std::ffi::OsString;
@@ -444,12 +444,26 @@ pub fn ledger_opts(rc: &RunCtx) -> ledger::Opts {
     }
 }
 
-/// skills::core::ledger_check.
-pub fn ledger_check(rc: &RunCtx, base: &PStr, draft: &PStr) -> Diff {
-    ledger::check(base, draft, &ledger_opts(rc))
+/// skills::core::ledger_check: an item written out under several ids is compared under each of them; the
+/// lines are the draft's.
+pub fn ledger_check(rc: &RunCtx, base: &S, draft: &S) -> Diff {
+    let o = ledger_opts(rc);
+    let (base, draft, from) = ledgermerge::one_id(base, draft, &o);
+    let mut r = ledger::check(&base.0, &draft.0, &o);
+    for (_, n) in r.reused.iter_mut().chain(&mut r.changed) {
+        *n = from[*n - 1] + 1;
+    }
+    r
 }
 
-/// skills::core::ledger_carry.
-pub fn ledger_carry(rc: &RunCtx, draft: &PStr, res: &Diff) -> PStr {
-    ledger::carry(draft, res, &ledger_opts(rc))
+/// skills::core::ledger_ended: the ids ended by the marks of a text; only its headings, fences and lines
+/// with a mark are read.
+pub fn ledger_ended(rc: &RunCtx, text: &S) -> Vec<String> {
+    let mut l = text.lines();
+    l.retain(|l| l.m(r"\bsuperseded\b", "i") || l.m(r"\A(?:#|\s*(?:```|~~~))", ""));
+    let text = join("\n", &l);
+    if !text.m(r"\bsuperseded\b", "i") {
+        return Vec::new();
+    }
+    ledgermerge::ended(&text, &ledger_opts(rc))
 }

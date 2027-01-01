@@ -319,6 +319,11 @@ pub struct Integrity {
     pub transcript: Option<PStr>,
 }
 
+/// skills::store::cut_off: a marker and no end line, so its last lines are missing.
+pub fn cut_off(c: &Sctx, d: &Doc) -> bool {
+    integrity(c, d, false).integrity == "possibly truncated"
+}
+
 /// skills::store::integrity. `alias`: the caller has shown that the file is this chain's own, in the
 /// private store: only then does a marker under a former name count.
 pub fn integrity(c: &Sctx, d: &Doc, alias: bool) -> Integrity {

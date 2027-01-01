@@ -188,13 +188,28 @@ fn why(key: &str) -> &'static str {
         "pasted" => {
             "the message holding these words also holds an approval line or a re-ask item, so it was pasted and none of its words count"
         }
+        "denied-here" => {
+            "this handoff records that the action of an approval in the same words was denied"
+        }
+        "used-here" => {
+            "this handoff records an approval in the same words as used, and it was given once"
+        }
+        "used" => {
+            "an earlier handoff of this session line records this approval, or one in the same words, as used, and it was given once"
+        }
+        "denied" => {
+            "an earlier handoff of this session line records that the action of this approval, or of one in the same words, was denied"
+        }
+        "ended" => {
+            "a Superseded line of this session line ended this approval, or one in the same words"
+        }
         _ => {
             "these words are not in a message the user typed in this session or in their answer to a question dialog, or do not ask for this push or merge to a protected branch"
         }
     }
 }
 
-/// approvals::move_why; `reason`: `copy`, `claim` or `pasted`.
+/// approvals::move_why; `reason`: `copy`, `claim`, `pasted` or how the approval was spent.
 fn move_why(forms: &Forms, rule: &str, l: &S, reason: Option<&'static str>) -> &'static str {
     if rule == "approval-plugin-turn" {
         let plain = forms.context(l).is_some_and(|e| !e.question && !e.denied);

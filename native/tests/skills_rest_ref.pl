@@ -92,7 +92,23 @@ my %W = (
         [$l->{status}, skills::core::queue_mode_text(skills::core::queue_mode($l)), @$l{qw(lane ids queued_line)}];
     },
     call => sub { my $r = skills::core::queue_call([map { skills::util::bytes($_) } @_], 5000); [$r->{rc}, $r->{out}, $r->{timed_out} ? 1 : 0] },
-    ledger => sub { my ($b, $d) = @_; skills::core::ledger_carry($d, skills::core::ledger_check($b, $d)) },
+    ledger => sub {
+        my ($b, $d, $last, $copy, $no) = @_;
+        my %w = (bad => sub { defined $no && length $no && index($_[0], $no) >= 0 }, from => { file => 'prev.md', at => 7 });
+        $copy //= '';
+        my $m = skills::core::ledger_merge($b, $d, %w);
+        $last //= $m->{text};
+        skills::core::ledger_verify($b, $last, $m, %w);
+        my $c = skills::core::ledger_check($b // '', $d);
+        my $pairs = sub { [map { "$_->[0] $_->[1]" } @{ $_[0] }] };
+        my @was = split /\n/, $b // '';
+        [$m->{text}, @$m{qw(carried words retired dropped dropped_used state)}, [map { "$_->{name} $_->{n}" } @{ $m->{withheld} }],
+         $pairs->($m->{renumbered}), $pairs->($m->{changed}), [map { "$_" } @{ $m->{unnumbered} }],
+         [map { ["$_->{name} $_->{n} $_->{appr}", $_->{sec}, $_->{text}] } @{ $m->{lost} }],
+         skills::core::ledger_restore($last, $m->{lost}, %w), $pairs->($c->{reused}), $pairs->($c->{changed}),
+         skills::core::ledger_ids($d), skills::core::ledger_ended($d), skills::core::ledger_in_copy($copy, $b, $d),
+         do { my $u = ledgermerge::unfold($m->{text}, sub { $_[0] eq 'prev.md' && $_[1] >= 8 ? $was[$_[1] - 8] : undef }); utf8::upgrade($u); $u }];
+    },
     integrity => sub {
         my ($p) = @_;
         my @l;

@@ -472,8 +472,18 @@ fn a_secret_in_every_text() {
         call("3 LINT secret-hard", ev("one")).option("secret_extra_rules", "\"HARD:token one\""),
         call("0 ADVISORY secret-warn", ev("one"))
             .option("secret_extra_rules", "\"WARN:token one\""),
-        // a line publish would carry from the base
-        own_base(base(), "", &format!("- D-8: the old {hard}\n")),
+        // a line publish would put back from the base: refused once, then a note stands for it
+        own_base(
+            call("3 ADVISORY", draft(&[])).holds("LOST D-8: its text holds a secret"),
+            "",
+            &format!("- D-8: the old {hard}\n"),
+        ),
+        own_base(
+            call("0 ADVISORY", draft(&[])).holds("LOST D-8: only a note stands for it"),
+            "",
+            &format!("- D-8: the old {hard}\n"),
+        )
+        .file(format!("{STAGE}/ledger-lost"), "D-8\n"),
         own_base(
             call("0 ADVISORY", draft(&[])),
             "",
@@ -1022,10 +1032,30 @@ fn approvals_of_the_own_chain() {
             format!("{{\"session_id\":\"{by}\",\"ts\":\"{at}\"}}"),
         )
     };
+    // an approval of the base that the draft leaves out was named before
+    let told = |c: Case, id: &str| {
+        c.holds(&format!("ADVISORY approval-dropped {id}"))
+            .file(format!("{STAGE}/approvals-told"), format!("{id}\n"))
+    };
     let cases = [
-        lends(c(WROTE, PUSH), SID, "", &[PUSH, STANDS]),
+        lends(
+            c("3 ADVISORY approval-dropped U-5", PUSH),
+            SID,
+            "",
+            &[PUSH, STANDS],
+        ),
+        told(lends(c(WROTE, PUSH), SID, "", &[PUSH, STANDS]), "U-5"),
         lends(c(WROTE, &used), SID, "", &[PUSH]),
         lends(c(lost, PUSH), SID, "", &[&used]),
+        // and no doubt about the section makes that weaker
+        {
+            let odd = PUSH
+                .replace("U-4", "U-7")
+                .replace("feat/z @", "feat/q (the \u{fb01}rst) @");
+            let c = c(lost, &format!("{PUSH}{odd}"));
+            lends(c, SID, "", &[&used])
+                .holds("records this approval, or one in the same words, as used")
+        },
         lends(c(lost, PUSH), SID, "", &[&PUSH.replace("feat/z", "feat/y")]),
         // by a link of the lineage
         link(lends(c(WROTE, PUSH), PREV, "", &[PUSH]), "clear"),
@@ -1078,9 +1108,9 @@ fn approvals_of_the_own_chain() {
         {
             let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
             let c = lends(c(WROTE, STANDS), SID, "", &[&odd, STANDS]);
-            c.native(&["U-5"], UNCHECKED, &[])
+            told(c, "U-4").native(&["U-5"], UNCHECKED, &[])
         },
-        lends(c(WROTE, STANDS), SID, "", &[PUSH, STANDS]),
+        told(lends(c(WROTE, STANDS), SID, "", &[PUSH, STANDS]), "U-4"),
         // a context-only line is carried, and grants nothing
         lends(c(WROTE, STANDS_CX), SID, "", &[STANDS]),
     ];

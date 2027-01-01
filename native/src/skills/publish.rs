@@ -1,4 +1,4 @@
-//! publish: `publish --stage DIR --slug S --status ...` (plugin/helper/lib/skills/publish.pm). The draft is
+//! publish: `publish --stage DIR --slug S --status ... [--ledger-full]` (plugin/helper/lib/skills/publish.pm). The draft is
 //! linted and scanned for secrets; then, in this order: the stage goes into `evidence/<stem>/` with its
 //! MANIFEST.tsv, the handoff is created exclusively and read back, the approvals' hashes are recorded, the
 //! session's pin is written under its lock, and in repo mode the export is made. publish.pm's comments say
@@ -9,12 +9,15 @@
 use super::approvals::carry::{Chain, chain_doc, quote_floor, restore_standing};
 use super::approvals::lint::refused;
 use super::approvals::moved::{Item, Moved, move_lines};
+use super::approvals::past::{Past, past};
 use super::approvals::records::{Forms, record_hashes};
 use super::approvals::{Ap, Asked, denied::Key};
 use super::cli::{self, Cli, End, lit};
 use super::export::{self, Front, Plan, Source};
+use super::lint::ledger::{Base, Refused};
 use super::lint::{self, Found, In, Known, fix::Fix, script_path};
-use super::perl::{Cap, S, fmt, join, s};
+use super::perl::{Cap, S, cat, fmt, join, s};
+use super::publish_base::{LedgerBase, Older, ledger_base, newer_own, past_files, saved_copy};
 use super::publish_place::{attempt, claimed_free, job_lines, place, recorded, template_rev};
 use super::sctx::Sctx;
 use super::spec_read::{frontmatter_keys, marker_re, sentinel_re};
@@ -24,6 +27,7 @@ use super::store::{MANIFEST_COLS, Row, read_doc};
 use super::store_lists::{manifest_line, under};
 use super::sutil::{self, glue, str_at};
 use super::{core, core_calls, gitfacts, pins, spec_texts, stamp, workfacts};
+use crate::corelib::ledgermerge::{self, Lost, With};
 use crate::corelib::repomode::{self, Mode};
 use crate::corelib::{handoff_turn, lock_view, session_path, util};
 use crate::jsonc::{self, Num, PStr, Val};
@@ -73,7 +77,7 @@ pub fn run(argv: &[OsString]) -> i32 {
         if util::truthy(Some(st.ctx.rc.settings.value("rulings_pages"))) {
             return Err(End::Perl);
         }
-        Publish::new(st)?.run(out, status)
+        Publish::new(st, o.flag("ledger-full"))?.run(out, status)
     })
 }
 
@@ -94,6 +98,10 @@ struct Publish {
     now: i64,
     /// What the checks of the approvals asked git: once in a call, as in Perl.
     git: Rc<Asked>,
+    /// `--ledger-full`: the draft is the whole ledger, so it may go without its base.
+    full: bool,
+    /// The rules whose `why` and `fix` were printed.
+    told: BTreeSet<(&'static str, &'static str)>,
 }
 
 /// What the stage holds beside the draft, and what the lint is held against.
@@ -103,7 +111,14 @@ struct Material {
     previous: Option<S>,
     own_previous: Option<S>,
     foreign: bool,
-    ledger_base: Option<S>,
+    ledger: LedgerBase,
+    /// The base with its withheld lines as they were.
+    known: Option<S>,
+    /// The base's file, by name.
+    from: S,
+    /// The saved summary copy begin recorded.
+    copy: Option<(S, PStr)>,
+    past: Past,
     mode: Rc<Mode>,
     plan: Option<Plan>,
     jobs: HashMap<S, Val>,
@@ -133,7 +148,7 @@ struct Listed {
 }
 
 impl Publish {
-    fn new(st: Stage) -> Result<Publish, End> {
+    fn new(st: Stage, full: bool) -> Result<Publish, End> {
         let Stage {
             dir,
             settings: s,
@@ -178,6 +193,8 @@ impl Publish {
             ht: None,
             now: 0,
             git: Rc::default(),
+            full,
+            told: BTreeSet::new(),
         })
     }
 
@@ -270,7 +287,7 @@ impl Publish {
             }
             claimed = Some(done);
         }
-        let m = self.material();
+        let m = self.material()?;
         let mut x = self.check(&m, body)?;
         let listed = self.report(out, &m, &mut x)?;
         let front = self.write(out, &m, x, listed, status, claimed)?;
@@ -280,7 +297,7 @@ impl Publish {
 
     // -------------------------------------------------------------- what is there
 
-    fn material(&mut self) -> Material {
+    fn material(&mut self) -> Result<Material, End> {
         let restart = glue(&[&self.dir, &"/restart"]);
         let mut recipes = BTreeMap::new();
         for f in sutil::list_dir(&restart) {
@@ -318,17 +335,51 @@ impl Publish {
         } else {
             self.at("own_previous_handoff").filter(|_| foreign)
         };
+        // a handoff this session saved after begin is the newest own one, so it decides, not begin's
+        let newer = newer_own(&self.c, &self.s, &self.bucket, &self.sid, own_path.as_ref());
+        let own_path = newer.as_ref().map(|d| d.path.clone()).or(own_path);
         let chain = chain_doc(&self.c, own_path.as_ref(), Some(&self.sid));
+        // what a handoff of the own line holds as used or denied, or ends, no draft makes usable again
+        super::perl::take_failure();
+        let (files, last) = past_files(&self.c, &self.bucket, &self.sid, own_path.as_ref());
+        let past = past(&self.c.rc, files, last);
+        if let Some(e) = super::perl::take_failure() {
+            return Err(End::die(&format!("an approval pattern did not run: {e}")));
+        }
         let (cwd, wt) = (self.at("cwd"), self.at("worktree"));
         let cwds: Vec<&PStr> = [&cwd, &wt].into_iter().flatten().collect();
         let roots: Vec<&[u8]> = self.c.read_roots().into_iter().map(|r| &r.b[..]).collect();
         let transcript = session_path::transcript_path(Some(&roots), &self.sid.b, &cwds);
-        Material {
-            ledger_base: if own {
-                previous.clone()
-            } else {
-                own_previous.clone().filter(|_| foreign)
-            },
+        // the draft holds only the ledger's changes: publishing without the file begin read would drop every
+        // unchanged line
+        let text = if own {
+            previous.clone()
+        } else {
+            own_previous.clone()
+        };
+        let ledger = ledger_base(&self.c, &self.dir, &self.s, text, newer.as_ref());
+        if let Some(why) = &ledger.why {
+            if !self.full {
+                let why = fmt(
+                    "ledger-base {}; write every ledger line you still have into body.md, then publish with --ledger-full",
+                    &[why],
+                );
+                return Err(self.refuse(why.0));
+            }
+            self.row.insert("ledger_full", Val::Bool(true));
+        }
+        let file = ledger.file.as_ref().or(own_path.as_ref());
+        let from = file.map_or_else(|| s("the previous handoff"), |p| S(sutil::basename(p)));
+        // a withheld line of the base stands in an older file of this folder: the reuse check reads it there
+        let mut older = Older::new(&self.c, &self.bucket, own_path.as_ref());
+        let base = ledger.text.as_ref();
+        let known = base.map(|t| ledgermerge::unfold(t, |f, n| older.line(f, n)));
+        Ok(Material {
+            known,
+            from,
+            ledger,
+            copy: saved_copy(&self.s),
+            past,
             jobs: recorded(self.sid_dir.as_ref()),
             evidence: stage::evidence_rows(&self.dir),
             times: stage::printed_times(&self.dir, &self.s),
@@ -342,7 +393,7 @@ impl Publish {
             mode,
             plan,
             transcript,
-        }
+        })
     }
 
     // -------------------------------------------------------------- the checks
@@ -370,11 +421,20 @@ impl Publish {
                 acuity_floor: floor.as_ref(),
                 queue_off,
                 chain: &m.chain,
+                past: &m.past,
                 transcript: m.transcript.as_ref(),
                 sid: &self.sid,
                 floor: m.floor,
                 context_only: self.ht.is_some(),
-                ledger_base: m.ledger_base.as_ref(),
+                ledger: Base {
+                    text: m.ledger.text.as_ref(),
+                    known: m.known.as_ref(),
+                    file: &m.from,
+                    at: m.ledger.at,
+                    newer: m.ledger.newer.as_ref(),
+                    expected: &m.ledger.expected,
+                    copy: m.copy.as_ref().map(|(t, p)| (t, p)),
+                },
                 known,
                 cwd: &sutil::cwd(),
                 git: &self.git,
@@ -404,6 +464,7 @@ impl Publish {
             &[
                 m.previous.as_ref(),
                 m.own_previous.as_ref(),
+                m.ledger.text.as_ref(),
                 m.extra.get(&s("ledger.md")),
             ],
         );
@@ -458,8 +519,9 @@ impl Publish {
             if x.keep.is_empty() {
                 let forms = Forms::of(&self.c.rc);
                 let cwd = sutil::cwd();
-                let ap = Ap::sharing(&mut self.c.rc, cwd, self.git.clone());
                 super::perl::take_failure();
+                let ended = core_calls::ledger_ended(&self.c.rc, &x.body);
+                let ap = Ap::sharing(&mut self.c.rc, cwd, self.git.clone());
                 let (keys, whole): (Vec<Key>, bool) = if forms.denied_enabled {
                     refused(&ap, m.transcript.as_ref(), &self.sid)
                 } else {
@@ -467,7 +529,7 @@ impl Publish {
                 };
                 // a refusal may stand in what was not read
                 let keys = whole.then_some(&keys[..]);
-                let r = restore_standing(&ap, &forms, &x.body, &m.chain, keys);
+                let r = restore_standing(&ap, &forms, &x.body, &m.chain, keys, (&m.past, &ended));
                 let all = r.lines.iter().flat_map(|l| ap.classes(&l.e).outward);
                 let all: BTreeSet<S> = all.collect();
                 // what a lost answer of git's leaves open was not put back; the classes ask git for the gate only
@@ -488,6 +550,12 @@ impl Publish {
                 };
             }
         }
+        // an approval moved to Open questions or put back here is not a dropped one
+        let back = |id: &S| listed.checked.contains(id) && self.ht.is_some();
+        let gone = |id: &S| back(id) || x.moved.iter().any(|m| m.id == *id);
+        x.res
+            .advisory
+            .retain(|(rule, at)| *rule != "approval-dropped" || !gone(at));
         self.sized(&x.body);
         let all = x.keep.iter().chain(&x.res.advisory);
         x.rules.extend(all.map(|i| i.0));
@@ -498,12 +566,16 @@ impl Publish {
         self.row.insert("acuity", Val::Str(acuity));
         let lg = &x.res.ledger;
         let n = [
-            ("carried", lg.ids.len()),
-            ("changed", lg.changed.len()),
+            ("carried", lg.merged.carried.len()),
+            ("changed", lg.merged.changed.len()),
             ("reused", lg.reused.len()),
+            ("in_copy", lg.in_copy.len()),
+            ("withheld", lg.merged.withheld.len()),
         ];
         if n.iter().any(|(_, n)| *n > 0) {
-            let l = n.into_iter().map(|(k, n)| (k, count(n))).collect();
+            let l = n.into_iter().enumerate();
+            let l = l.filter(|(i, (_, n))| *i < 3 || *n > 0);
+            let l = l.map(|(_, (k, n))| (k, count(n))).collect();
             self.row.insert("ledger", jsonc::map(l));
         }
         let ap = &x.res.approvals;
@@ -519,7 +591,15 @@ impl Publish {
             self.row.insert("approvals", jsonc::map(l));
             self.row.insert("approval_classes", texts(&classes));
         }
-        self.say(out, x)?;
+        let left = self.left_out(x)?;
+        self.say(out, x, x.keep.is_empty() && left.is_empty())?;
+        if !x.keep.is_empty() || !left.is_empty() {
+            self.unwritten(
+                out,
+                m,
+                lg.merged.withheld.iter().map(|h| (&h.name[..], h.n)),
+            );
+        }
         if !x.keep.is_empty() {
             self.row.insert("result", jsonc::s("REFUSED:lint"));
             self.row.insert("blocking", count(x.keep.len()));
@@ -536,46 +616,193 @@ impl Publish {
                 after: Vec::new(),
             });
         }
+        if !left.is_empty() {
+            let why = format!(
+                "ledger-approvals {}: not in the draft; write each into ## Approvals of body.md with its present state (not yet used, used <stamp>, or context only when denied), or end it with a Superseded line, then publish again; a second publish saves without them",
+                left.join(", ")
+            );
+            return Err(self.refuse(lit(&why)));
+        }
         if !x.moved.is_empty() {
             self.row.insert("approvals_moved", count(x.moved.len()));
         }
-        if !x.res.ledger.carry.is_empty() {
-            // the ledger lines the draft dropped go back into the written text, never into body.md
-            x.body = S(core_calls::ledger_carry(
-                &self.c.rc,
-                &x.body.0,
-                &x.res.ledger,
-            ));
-            let body = x.body.clone();
-            self.sized(&body);
-        }
+        self.put_back(out, m, x)?;
         if !x.fixes.is_empty() {
             self.row.insert("lint_fixed", count(x.fixes.len()));
         }
         Ok(listed)
     }
 
-    /// One line per finding; under the first one of each kind its `why` and `fix`.
-    fn say(&self, out: &mut Cli, x: &Checked) -> Result<(), End> {
-        let all = spec_texts::lint_texts(self.c.rc.spec.as_ref().ok());
-        let mut told: BTreeSet<(&str, &str)> = BTreeSet::new();
-        let mut why = |out: &mut Cli,
-                       kind: &'static str,
-                       id: &'static str,
-                       fix: Option<&str>|
-         -> Result<(), End> {
-            if all.is_empty() || !told.insert((kind, id)) {
-                return Ok(());
-            }
-            let none = || End::die(&format!("lint id {id} has no lint_texts entry in the spec"));
-            let (w, f) = all.get(&s(id)).ok_or_else(none)?;
-            let f = fix.map_or_else(|| f.clone(), s);
-            out.say(&fmt("  why: {} · fix: {}", &[w, &f]).0);
-            Ok(())
+    /// The usable approvals the draft neither holds nor ends, each named once before anything is written: the
+    /// next call saves without them. Not in a plugin's turn: an approval written there is context only.
+    fn left_out(&self, x: &Checked) -> Result<Vec<String>, End> {
+        let file = glue(&[&self.dir, &"/", &stage::APPR_TOLD]);
+        let was = sutil::read_text(&file, None).map(|t| S(t).lines());
+        let was = was.unwrap_or_default();
+        if self.ht.is_some() {
+            return Ok(Vec::new());
+        }
+        let all = x.res.advisory.iter();
+        let left = all.filter(|(rule, at)| {
+            *rule == "approval-dropped" && at.m(r"\AU-[0-9]+\z", "") && !was.contains(at)
+        });
+        let left: Vec<String> = left
+            .map(|(_, at)| String::from_utf8_lossy(&at.0.b).into_owned())
+            .collect();
+        for i in &left {
+            stamp::append_line(&file, &PStr::ascii(&format!("{i}\n")))?;
+        }
+        Ok(left)
+    }
+
+    /// Old lines that may not be written (a secret or a private path is in them), with every refusal.
+    fn unwritten<'a>(
+        &self,
+        out: &mut Cli,
+        m: &Material,
+        l: impl Iterator<Item = (&'a str, usize)>,
+    ) {
+        for (name, n) in l {
+            let (name, file) = (s(&named(name, n, m)), &m.from);
+            let at = s(&(n + m.ledger.at).to_string());
+            out.say(&fmt("LOST {}: its text holds a secret or a private path, so publish may not write it; write it out again without that (line {} of {})", &[&name, &at, file]).0);
+        }
+    }
+
+    /// The ledger lines the draft left out go back into the written text, never into body.md. Then a second
+    /// reader checks the result against the base: every line of it stands in the text, or a line that is
+    /// printed names it. It refuses once, with each line to write again; from then on publish puts them back
+    /// itself. An approval is only named, and for a line that may not be written a note stands.
+    fn put_back(&mut self, out: &mut Cli, m: &Material, x: &mut Checked) -> Result<(), End> {
+        let Some(base) = &m.ledger.text else {
+            return Ok(());
         };
+        super::perl::take_failure();
+        let o = core_calls::ledger_opts(&self.c.rc);
+        let repo = m.plan.as_ref().map(|p| (&*m.mode, p));
+        let bad = Refused::new(&mut self.c.rc, repo);
+        let w = With {
+            o: &o,
+            bad: &|t| bad.is(t),
+            file: &m.from,
+            at: m.ledger.at,
+        };
+        let mg = ledgermerge::merge(Some(base), &x.body, &w);
+        let text = fault(&mg);
+        let lost = ledgermerge::verify(Some(base), &text, &mg, &w);
+        let (appr, rest): (Vec<Lost>, Vec<Lost>) = lost.into_iter().partition(|l| l.appr);
+        let (hidden, back): (Vec<&Lost>, Vec<&Lost>) = rest.iter().partition(|l| bad.is(&l.text));
+        let mut seen = BTreeSet::new();
+        let held = mg.withheld.iter().map(|h| (h.name.clone(), h.n));
+        let held = held.chain(hidden.iter().map(|l| (l.name.clone(), l.n)));
+        let held: Vec<(String, usize)> = held.filter(|h| seen.insert(h.clone())).collect();
+        let put = (!rest.is_empty()).then(|| ledgermerge::restore(&text, &rest, &w));
+        bad.end()?;
+        if let Some(e) = super::perl::take_failure() {
+            return Err(End::die(&format!("a ledger pattern did not run: {e}")));
+        }
+        let name = |l: &Lost| named(&l.name, l.n, m);
+        let back_names: Vec<String> = back.iter().map(|l| name(l)).collect();
+        let appr_names: Vec<String> = appr.iter().map(name).collect();
+        let held_names: Vec<String> = held.iter().map(|(i, n)| named(i, *n, m)).collect();
+        let file = glue(&[&self.dir, &"/", &stage::LOST_TOLD]);
+        let any = !back.is_empty() || !appr.is_empty() || !held.is_empty();
+        if any && !sutil::exists(&file) {
+            for (l, name) in back.iter().zip(&back_names) {
+                for t in l.text.lines() {
+                    out.say(&fmt("LOST {}: {}", &[&s(name), &t]).0);
+                }
+            }
+            for l in &appr {
+                out.say_str(&format!(
+                    "LOST {}: an approval; write it with its present state",
+                    l.name
+                ));
+            }
+            self.unwritten(out, m, held.iter().map(|(i, n)| (&i[..], *n)));
+            let mut seen = BTreeSet::new();
+            let all = [back_names, appr_names, held_names].concat();
+            let all: Vec<String> = all.into_iter().filter(|n| seen.insert(n.clone())).collect();
+            for n in &all {
+                stamp::append_line(&file, &PStr::ascii(&format!("{n}\n")))?;
+            }
+            let why = format!("ledger-lost {}; draft kept at ", all.join(", "));
+            return Err(self.refuse(glue(&[&lit(&why), &self.dir, &"/body.md"])));
+        }
+        let text = put.unwrap_or(text);
+        for (rule, l) in [
+            ("ledger-restored", &back_names),
+            ("approval-dropped", &appr_names),
+            ("ledger-withheld", &held_names),
+        ] {
+            if l.is_empty() {
+                continue;
+            }
+            if rule == "ledger-withheld" {
+                for (name, (_, n)) in l.iter().zip(&held) {
+                    let at = ledger_place(*n, m);
+                    out.say(
+                        &fmt(
+                            "LOST {}: only a note stands for it; the old text is {}",
+                            &[&s(name), &at],
+                        )
+                        .0,
+                    );
+                }
+            } else {
+                out.say_str(&format!("ADVISORY {rule} {}", l.join(", ")));
+            }
+            self.why(out, "", rule, None, true)?;
+            x.rules.insert(rule);
+            let rules = x.rules.iter().map(|r| jsonc::s(r)).collect();
+            self.row.insert("lint_rules", Val::Arr(rules));
+        }
+        if text != x.body {
+            x.body = text;
+            let body = x.body.clone();
+            self.sized(&body);
+        }
+        Ok(())
+    }
+
+    /// Under the first line of a rule its `why` and `fix` from the spec. `saved`: the file is written then, and a
+    /// saved stage is never published again, so the fix is one for the report or the next handoff.
+    fn why(
+        &mut self,
+        out: &mut Cli,
+        kind: &'static str,
+        id: &'static str,
+        fix: Option<&str>,
+        saved: bool,
+    ) -> Result<(), End> {
+        let all = spec_texts::lint_texts(self.c.rc.spec.as_ref().ok());
+        if all.is_empty() || !self.told.insert((kind, id)) {
+            return Ok(());
+        }
+        let none = || End::die(&format!("lint id {id} has no lint_texts entry in the spec"));
+        let (w, f) = all.get(&s(id)).ok_or_else(none)?;
+        let f = match fix {
+            Some(f) => s(f),
+            None if saved
+                && !f.m(r"\breport\b", "")
+                && !(f.m(r"\A(?:none needed|nothing to do)\b", "") && !f.m(r";\s*else\b", "")) =>
+            {
+                fmt(
+                    "none for this handoff, it is saved; in the next one: {}",
+                    &[f],
+                )
+            }
+            None => f.clone(),
+        };
+        out.say(&fmt("  why: {} · fix: {}", &[w, &f]).0);
+        Ok(())
+    }
+
+    /// One line per finding; under the first one of each kind its `why` and `fix`.
+    fn say(&mut self, out: &mut Cli, x: &Checked, saved: bool) -> Result<(), End> {
         for (id, at) in &x.keep {
             out.say(&fmt("LINT {} {}", &[&s(id), at]).0);
-            why(out, "", id, None)?;
+            self.why(out, "", id, None, saved)?;
         }
         let blocked = !x.keep.is_empty();
         let fix = if blocked {
@@ -585,7 +812,7 @@ impl Publish {
         };
         for m in &x.moved {
             out.say(&moved_line(m).0);
-            why(out, "moved", m.rule, Some(fix))?;
+            self.why(out, "moved", m.rule, Some(fix), saved)?;
         }
         let fix = if blocked {
             "none needed: publish makes this change once the LINT lines are fixed"
@@ -595,11 +822,11 @@ impl Publish {
         for f in &x.fixes {
             let head = format!("ADVISORY {} line {}: ", f.rule, f.line);
             out.say(&fmt("{}{}", &[&s(&head), &f.text]).0);
-            why(out, "fixed", f.rule, Some(fix))?;
+            self.why(out, "fixed", f.rule, Some(fix), saved)?;
         }
         for (id, at) in &x.res.advisory {
             out.say(&fmt("ADVISORY {} {}", &[&s(id), at]).0);
-            why(out, "", id, None)?;
+            self.why(out, "", id, None, saved)?;
         }
         Ok(())
     }
@@ -898,6 +1125,9 @@ impl Publish {
         let path = self.create(&head, &body, &sentinel, claimed.as_ref())?;
         let note = glue(&[&path, &"\n"]);
         sutil::write_excl(&glue(&[&self.dir, &"/published"]), &note, 0o600)?;
+        // the saved handoff holds its lines
+        let kept = glue(&[&self.dir, &"/", &stage::LEDGER_BASE]);
+        let _ = std::fs::remove_file(fs::path(&kept.b));
         let mut rules: Vec<&'static str> = x.rules.into_iter().collect();
         if !listed.checked.is_empty() {
             self.hash(out, &path, &listed, &mut rules);
@@ -1069,6 +1299,45 @@ fn scan_word(r: &Val) -> &'static str {
         "excerpt"
     } else {
         "full"
+    }
+}
+
+/// What a line of the base is called: its id, or its number in that file.
+fn named(name: &str, n: usize, m: &Material) -> String {
+    if name.starts_with("line ") {
+        format!("line {}", n + m.ledger.at)
+    } else {
+        name.to_string()
+    }
+}
+
+fn ledger_place(n: usize, m: &Material) -> S {
+    fmt(
+        "line {} of {}",
+        &[&s(&(n + m.ledger.at).to_string()), &m.from],
+    )
+}
+
+/// The merged text; in test mode a line, a mark or kept words can go missing, as a fault of the merge would
+/// leave it.
+fn fault(mg: &ledgermerge::Merged) -> S {
+    let text = &mg.text;
+    let v = crate::seams::get("STORE_TEST_PUBLISH_FAIL");
+    let what = v.as_ref().and_then(|v| v.to_str()?.strip_prefix("lose-"));
+    match what {
+        Some("words") => text.with(" \u{2014} words kept: .*", "", ""),
+        Some("mark") => text.with(r"^- Superseded: .*\n", "m", ""),
+        Some("line") => match mg.last_added() {
+            Some(t) => {
+                let all = fmt("\n{}", &[text]);
+                match all.index(&fmt("\n{}\n", &[t])) {
+                    Some(at) => cat(&[&text.upto(at), &text.rest(at + t.size() + 1)]),
+                    None => text.clone(),
+                }
+            }
+            None => text.clone(),
+        },
+        _ => text.clone(),
     }
 }
 
