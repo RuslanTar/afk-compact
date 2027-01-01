@@ -2,7 +2,7 @@
 
 /// The subcommands the native helper runs (SEL-3).
 #[rustfmt::skip]
-pub const NATIVE: &[&str] = &["auto", "begin", "cache", "checkpoint", "claim", "dispatch", "evidence", "handoff", "handoff-state", "handoff-turn", "heal-check", "hook", "ident", "inventory", "lane", "locate", "log", "measure", "migrate", "notice", "pin", "prev-copy", "project", "prune", "publish", "queue", "queue-add", "receipt", "reconcile", "report", "restart", "restore-evidence", "risk", "save-copy", "settings", "smoke", "stamp", "stash", "status", "sweep", "trial-measure", "trial-save", "usage", "verify", "wait", "watch"];
+pub const NATIVE: &[&str] = &[];
 
 /// Whether Windows routes to it at all (TGT-3).
 pub const WINDOWS_ROUTED: bool = false;
