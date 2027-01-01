@@ -6660,7 +6660,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/native-probe.pl:126",
+      "src": "src/native-probe.pl:127",
       "anchor": "mkdir $p, 0700"
     },
     {
@@ -6675,7 +6675,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/native-probe.pl:102",
+      "src": "src/native-probe.pl:103",
       "anchor": "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600",
       "note": "**/<name> is the native file's whole path. Made by scripts/native-probe.pl for the launcher, after a probe of the native file or a hook that ended badly; counts while it is no older than that file; looked for by every routed call but the main SessionStart, which asks again and removes it when the file runs (tests/launcher/SPEC.md SEL-7)"
     },

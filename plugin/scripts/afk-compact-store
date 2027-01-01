@@ -452,9 +452,9 @@ store_tell() {
   trap - TERM INT HUP
 }
 
-# store_fits <arg>...: status 1 (store_why=exec-failed) when the native file does not run here. The main
-# `hook SessionStart` starts it once and goes by that answer, kept or not; any other call only looks for
-# the marker. A forced call, and one with no Perl to fall back to, do neither (store_top stays empty).
+# store_fits <arg>...: status 1 (store_why=exec-failed) when the native file does not run here: when its
+# marker is there, or when the main `hook SessionStart`, which starts it once whatever the marker says,
+# finds so. A forced call, and one with no Perl to fall back to, do neither (store_top stays empty).
 # store_left: what the probe left of the hook's time, in seconds.
 store_fits() {
   store_top= store_left=
@@ -462,18 +462,15 @@ store_fits() {
     { command -v perl >/dev/null 2>&1 || [ -x /usr/bin/perl ]; } || return 0
   store_top=${HOME-} store_sub=.local/state/afk-compact
   case $store_xdg in /*) store_top=$store_xdg store_sub=afk-compact ;; esac
+  ! store_known 2>/dev/null || store_why=exec-failed
   if [ "${1-}" = hook ] && [ "${2-}" = SessionStart ] && [ "${3-}" != --page ]; then
     store_tell probe
     case $store_told in
-      20) ;;
-      [34][0-9]) store_left=${store_told%?}.${store_told#?}; return 0 ;;
-      *) store_left=3.5; return 0 ;;
-    esac
-  else
-    store_known 2>/dev/null || return 0
+      200) store_why=exec-failed ;;
+      35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47) store_left=${store_told%?}.${store_told#?} ;;
+    esac # any other: no answer, and the hook keeps its whole time
   fi
-  store_why=exec-failed
-  return 1
+  [ -z "$store_why" ]
 }
 
 # store_end: TERM to the watchdog below ends its sleep: the last process it started, once that is not

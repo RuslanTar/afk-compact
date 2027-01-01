@@ -4,9 +4,10 @@
 #   native-probe.pl probe <state home> <folder below it> <native file> <interpreter or ''> <tenths>
 #     start the file; bad: make the marker, good: remove it
 #   native-probe.pl mark  <the same>    make the marker; not waited for, so in a session of its own
-# It prints nothing. The exit status of `probe`: 20, the file is bad; else it is good, and the status is
-# <tenths> (of a second, the hook's limit) less the time used here. It ends after $LIMIT_DS at the latest,
-# with the answer known by then. On a perl older than 5.28 it does nothing.
+# It prints nothing. The exit status of `probe`: 200, the file is bad; 0, nobody knows, and the marker
+# stays as it is (an older perl than 5.28, no fork, this script's own time over first); else the file is
+# good, and the status is <tenths> (of a second, the hook's limit) less the time used here. It ends after
+# $LIMIT_DS at the latest, with the answer known by then.
 BEGIN { exit 0 if $] < 5.028 }
 use strict;
 use warnings;
@@ -21,7 +22,7 @@ use POSIX ();
 our $LIMIT_DS = 12;    # tenths of a second for everything here; tools/build reads it
 my $RUN_S = 1;         # of them for the native file
 my ($do, $top, $sub, $bin, $interp, $hook_ds) = @ARGV;
-my ($bad, $group) = (0, 0);
+my ($known, $bad, $group) = (0, 0, 0);
 
 exit 0 unless defined $hook_ds;
 POSIX::setsid() if $do eq 'mark';
@@ -39,18 +40,18 @@ my $left = $LIMIT_DS / 10 - (now() - $began);
 $left > 0.001 ? Time::HiRes::alarm($left) : finish();
 
 my $was = ident();
-$bad = $do eq 'mark' || probe() if $was;
-eval { keep() } if $was;
+if ($do eq 'mark') { $known = $bad = 1 } elsif ($was) { probe() }
+eval { keep() } if $was && $known;
 finish();
 
 sub now { return Time::HiRes::clock_gettime(Time::HiRes::CLOCK_MONOTONIC()) }
 
 # finish(): end with what is known now (the handler of every signal too)
 sub finish {
-    kill 'KILL', -$group if $group;
+    kill 'KILL', -$group, $group if $group;
     my $used = POSIX::ceil((now() - $began) * 10);
     $used = $LIMIT_DS if $used > $LIMIT_DS;
-    POSIX::_exit($bad ? 20 : $hook_ds - $used);
+    POSIX::_exit(!$known ? 0 : $bad ? 200 : $hook_ds - $used);
 }
 
 # ident() -> the native file as it is now: device, inode, size, modification time
@@ -59,31 +60,31 @@ sub ident {
     return join ' ', @s[0, 1, 7, 9];
 }
 
-# probe() -> 1 unless the file, started with no arguments, exits 64 within $RUN_S: the helper then prints
+# probe(): $bad unless the file, started with no arguments, exits 64 within $RUN_S: the helper then prints
 # its usage line before it reads or writes anything (native/src/main.rs). It runs in a process group of its
 # own. Its end is noticed before it is reaped, and the group is killed in between: its number is no one
 # else's then, and no child of the file's stays.
 sub probe {
     my $done = 0;
     local $SIG{CHLD} = sub { $done = 1 };
-    my $pid = fork // return 0;
+    my $pid = fork // return;
     if (!$pid) {
         $SIG{$_} = 'DEFAULT' for qw(ALRM CHLD TERM INT HUP);
-        POSIX::setpgid(0, 0);
+        POSIX::setpgid(0, 0);             # only here: with a call in the parent too, 4 of 300 files kept the old group on macOS
         alarm 1 + POSIX::ceil($RUN_S);    # its own end, should this process be killed first
         my @run = grep { defined && $_ ne '' } $interp, $bin;
         exec { $run[0] } @run;
         POSIX::_exit(127);
     }
-    POSIX::setpgid($pid, $pid);
     $group = $pid;
     my $end = now() + $RUN_S;
     Time::HiRes::sleep(0.01) until $done || now() >= $end;
-    $bad = 1 if !$done;                   # the answer should this process's own time end below
-    kill 'KILL', -$pid;
+    $known = $bad = 1 if !$done;          # the answer should this process's own time end below
+    kill 'KILL', -$pid, $pid;
     $group = 0;
     waitpid $pid, 0;
-    return !$done || $? != 64 << 8;
+    $bad = 1 if $? != 64 << 8;
+    $known = 1;
 }
 
 # keep(): make or remove the marker, in the folder walk() went to. Nothing when the file changed since it
