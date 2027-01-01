@@ -875,7 +875,7 @@ class Replay(unittest.TestCase):
             f.write(b'{"owner": {"pid": 1, "lstart": "x"}}\n{"owner":{"pid":2}}\n')
         ro.native_state({j: {"kind": "file"}})
         with open(j, "rb") as f:
-            self.assertEqual(f.read(), b'{"owner": {"impl":"native-win", "pid": 1, "lstart": "x"}}\n{"owner":{"impl":"native-win","pid":2}}\n')
+            self.assertEqual(f.read(), b'{"owner": {"impl":"native-win","pid": 1, "lstart": "x"}}\n{"owner":{"impl":"native-win","pid":2}}\n')
         # the scanned transcript's device in gsd-scan.json, both ways; no other number
         b = b'{"dev":66305,"ino":7,"n":66305,"devs":66305,"x":{"dev": 663051}}'
         there = ro.swap_dev(b, 66305, 18)
