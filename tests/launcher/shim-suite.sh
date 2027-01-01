@@ -70,6 +70,8 @@
 #   parent-*    a hook's helper, native or Perl, is told its own parent (the launcher's shell) and that
 #               shell's parent; a Perl one a native hook handed its call to is told the same start,
 #               and a STORE_LAUNCHER_PARENT from outside counts for nothing
+#   drive-*     a folder Claude Code names with a drive (C:\x, C:/x) is an absolute one under Git Bash and
+#               nowhere else: the helper-missing row's folder, the user's settings, the marker's folder
 #   missing-*   the helper-missing row of a hook whose payload holds a NUL byte in its id: unknown
 # Fake helpers: a fake `perl` (answers a version check, then prints what it was given, the
 # launcher's own path and pid pair left out) stands in for the Perl helper, sh stubs stand in for a native helper, and a fake
@@ -2127,6 +2129,91 @@ missing_rows() {
   fi
 }
 
+# drive-*: a folder with a drive. Under Git Bash DW is $WORK/drive as C:\... and the launcher must use that
+# folder; anywhere else the same words name no absolute folder, and nothing may land under the folder the
+# call runs in.
+drives() {
+  D=$WORK/drive DH=$WORK/drive-home
+  DS=11111111-2222-4333-8444-555555555555
+  mkplugin "$D/p"
+  mkdir -p "$DH" "$D/cwd"
+  manifest "$D/p" '* exe stub.sh'
+  stub "$D/p" stub.sh 'echo "stub $*"'
+  if DW=$(cygpath -w "$D" 2>/dev/null) && [ -n "$DW" ]; then DWIN=1; else DWIN= DW='C:\drive'; fi
+  DM=$(printf '%s' "$DW" | tr '\\' /)
+  # dcall <env assignment> <args...>: one call in $D/cwd
+  dcall() {
+    de=$1
+    shift
+    # shellcheck disable=SC2046
+    ( cd "$D/cwd" && printf '{"session_id":"%s"}' "$DS" | env -i PATH="$WORK/bin:$BASEPATH" HOME="$DH" "$de" STORE_TEST_MODE=1 \
+      STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS="${DSUBS-}" $(sut) "$D/p/scripts/$NAME-store" "$@" ) >"$WORK/out" 2>"$WORK/err"
+    RC=$?
+    OUT=$(cat "$WORK/out")
+    if [ "$RC" != 0 ] || [ -s "$WORK/err" ]; then bad="$bad $de: rc $RC err [$(cat "$WORK/err")];"; fi
+  }
+  dend() {
+    [ -z "$(ls -A "$D/cwd")" ] || bad="$bad made in the call's folder: $(ls -A "$D/cwd");"
+    if [ -z "$bad" ]; then ok "$1"; else nok "$1" "$bad"; fi
+  }
+  if want drive-row; then
+    bad='' n=0
+    mv "$D/p/helper/main.pl" "$D/main.gone"
+    for v in LOG_DIR HANDOFF_ROOT XDG_STATE_HOME; do
+      for w in "$DW" "$DM"; do
+        n=$((n + 1))
+        case $v in
+          LOG_DIR) e="CLAUDE_PLUGIN_OPTION_$v=$w/é row $n" f="$D/é row $n" else= ;;
+          HANDOFF_ROOT) e="CLAUDE_PLUGIN_OPTION_$v=$w/row $n" f="$D/row $n/.watch" else=$DH/.local/state/$NAME/handoffs/.watch ;;
+          *) e="$v=$w/row $n" f="$D/row $n/$NAME/handoffs/.watch" else=$DH/.local/state/$NAME/handoffs/.watch ;;
+        esac
+        [ -n "$DWIN" ] || f=$else
+        rm -rf "$DH/.local"
+        dcall "$e" hook Stop
+        [ -z "$OUT" ] || bad="$bad $e: out [$OUT];"
+        if [ -n "$f" ]; then [ -f "$f/$DS.classic.jsonl" ] || bad="$bad $e: no row in $f;"; fi
+      done
+    done
+    mv "$D/main.gone" "$D/p/helper/main.pl"
+    dend drive-row
+  fi
+  if want drive-pages; then
+    # the rulings pages at their default, no settings file: the hook ends in the launcher (HOOK-9), but
+    # not for a config folder it cannot read as an absolute one
+    bad=''
+    for w in "$DW" "$DM"; do
+      dcall "CLAUDE_CONFIG_DIR=$w/no-settings" hook UserPromptSubmit
+      case $DWIN:$OUT in 1:|:perl*) ;; *) bad="$bad CLAUDE_CONFIG_DIR=$w/no-settings: out [$OUT];" ;; esac
+      mkdir -p "$D/set"
+      echo '{"rulings_pages":true}' >"$D/set/settings.json"
+      dcall "CLAUDE_CONFIG_DIR=$w/set" hook UserPromptSubmit
+      case $OUT in perl*) ;; *) bad="$bad CLAUDE_CONFIG_DIR=$w/set: out [$OUT];" ;; esac
+    done
+    dend drive-pages
+  fi
+  if want drive-marker; then
+    if [ -z "$REALPERL" ]; then skip drive-marker "no perl to ask the file"
+    else
+      bad='' n=0
+      DSUBS='hook publish'
+      printf '#!/bin/sh\n[ $# -gt 0 ] || exit 1\necho "stub $*"\n' >"$D/p/scripts/native/stub.sh"
+      for w in "$DW" "$DM"; do
+        n=$((n + 1))
+        mkdir -p "$D/state$n"
+        rm -rf "$DH/.local"
+        dcall "XDG_STATE_HOME=$w/state$n" hook SessionStart
+        case $OUT in perl*) ;; *) bad="$bad $w: session start [$OUT];" ;; esac
+        dcall "XDG_STATE_HOME=$w/state$n" publish
+        case $OUT in perl*) ;; *) bad="$bad $w: publish [$OUT];" ;; esac
+        if [ -n "$DWIN" ]; then f=$D/state$n/$NAME; else f=$DH/.local/state/$NAME; fi
+        [ -d "$f/native" ] || bad="$bad $w: no marker below $f;"
+      done
+      DSUBS=
+      dend drive-marker
+    fi
+  fi
+}
+
 # section <prefix>: run a section when --only is unset, matches its prefix, or starts with it
 section() {
   [ -z "$ONLY" ] || printf '%s\n' "$1" | grep -E -q "$ONLY" || case $ONLY in "$1"*|"^$1"*) true ;; *) false ;; esac
@@ -2141,6 +2228,7 @@ section record && records
 section stage && stages
 section link && links
 section missing && { missings; missing_rows; }
+section drive && drives
 section parent && parents
 echo "# passed $PASS, failed $FAILS, skipped $SKIPS"
 [ "$FAILS" = 0 ]
