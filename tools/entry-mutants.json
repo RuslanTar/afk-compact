@@ -1,0 +1,10 @@
+[
+ {
+  "id": "quote",
+  "rule": "CMD-3",
+  "file": "words.rs",
+  "from": "slashes = if c == '\\\\' { slashes + 1 } else { 0 };",
+  "to": "slashes = 0;",
+  "only": "argv-non-ascii"
+ }
+]
