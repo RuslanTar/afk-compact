@@ -43,7 +43,7 @@ set +e +u +f +C
 # verdict 8 section 9: experimental) with no option given, the helper ends them itself.
 if [ "${1-}" = hook ]; then
   # a stdin that is closed is an empty one: a redirection from it would end this shell with 1 or 2
-  { [ x ] 3<&0; } 2>/dev/null || exec </dev/null
+  { [ "$1" = hook ] 3<&0; } 2>/dev/null || exec </dev/null
   case ${2-}:${3-} in
     UserPromptSubmit:* | SessionStart:--page)
       case ${CLAUDE_PLUGIN_OPTION_RULINGS_PAGES-} in
