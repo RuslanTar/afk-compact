@@ -1,0 +1,274 @@
+[
+ {
+  "id": "root",
+  "rule": "ENT-2",
+  "file": "call.rs",
+  "from": "let me = std::fs::canonicalize(&me).unwrap_or(me);",
+  "to": "",
+  "only": "root-physical|plugin-root-drive-form"
+ },
+ {
+  "id": "form",
+  "rule": "ENT-2, W-PATH-1",
+  "file": "call.rs",
+  "from": "paths::one_form(root)",
+  "to": "root",
+  "only": "plugin-root-drive-form"
+ },
+ {
+  "id": "switch",
+  "rule": "SEL-1",
+  "file": "call.rs",
+  "from": "if switch != \"perl\" && !forced",
+  "to": "if !forced",
+  "only": "sel-perl-switch"
+ },
+ {
+  "id": "forced",
+  "rule": "SEL-2, SEAM-1",
+  "file": "call.rs",
+  "from": "let forced = self.test && switch == \"native\";",
+  "to": "let forced = switch == \"native\";",
+  "only": "seams-need-test-mode"
+ },
+ {
+  "id": "flag",
+  "rule": "SEL-3",
+  "file": "pick.rs",
+  "from": "any(|a| a == flag)",
+  "to": "any(|a| a.contains(flag))",
+  "only": "sel-flag-route"
+ },
+ {
+  "id": "stray",
+  "rule": "SEL-3",
+  "file": "call.rs",
+  "from": "        \"STORE_NATIVE_FALLBACK\",\n    ] {",
+  "to": "    ] {",
+  "only": "sel-unrouted-to-perl"
+ },
+ {
+  "id": "start-check",
+  "rule": "SEL-4",
+  "file": "call.rs",
+  "from": "self.hook && self.arg(1) == \"SessionStart\";",
+  "to": "false;",
+  "only": "sel-sessionstart-check"
+ },
+ {
+  "id": "gone",
+  "rule": "SEL-6",
+  "file": "call.rs",
+  "from": "{ 126 } else { 127 }",
+  "to": "{ 1 } else { 1 }",
+  "only": "cmd-exec-failed"
+ },
+ {
+  "id": "marker",
+  "rule": "SEL-7",
+  "file": "known.rs",
+  "from": "newer && plain_dir(&state)",
+  "to": "false && newer && plain_dir(&state)",
+  "only": "entry-known-bad"
+ },
+ {
+  "id": "marks",
+  "rule": "SEL-7",
+  "file": "known.rs",
+  "from": "Answer::Bad => self.mark(),",
+  "to": "Answer::Bad => {}",
+  "only": "entry-known-bad"
+ },
+ {
+  "id": "forgets",
+  "rule": "SEL-7",
+  "file": "known.rs",
+  "from": "Answer::Good => self.forget(),",
+  "to": "Answer::Good => {}",
+  "only": "entry-known-bad"
+ },
+ {
+  "id": "one-row",
+  "rule": "TGT-1",
+  "file": "call.rs",
+  "from": "if !pick::WINDOWS.contains(&target) {\n            return self.checked",
+  "to": "if true {\n            return self.checked",
+  "only": "targets-from-os"
+ },
+ {
+  "id": "routed",
+  "rule": "TGT-3",
+  "file": "call.rs",
+  "from": "&& !table::WINDOWS_ROUTED && !forced",
+  "to": "&& false && !forced",
+  "only": "targets-table"
+ },
+ {
+  "id": "crlf",
+  "rule": "MAN-1",
+  "file": "pick.rs",
+  "from": "matches!(c, b' ' | b'\\t')",
+  "to": "matches!(c, b' ' | b'\\t' | b'\\r')",
+  "only": "manifest-exe-rows"
+ },
+ {
+  "id": "not-exe",
+  "rule": "MAN-2",
+  "file": "call.rs",
+  "from": "return if pick::named_exe(file) {",
+  "to": "return if true {",
+  "only": "manifest-not-exe-name"
+ },
+ {
+  "id": "old-node",
+  "rule": "MAN-3",
+  "file": "call.rs",
+  "from": "if pick::version_ge(&String::from_utf8_lossy(&v), min)",
+  "to": "if !v.is_empty() || min.is_empty()",
+  "only": "manifest-interp"
+ },
+ {
+  "id": "backslash",
+  "rule": "MAN-4",
+  "file": "pick.rs",
+  "from": "let f = f.replace('\\\\', \"/\");",
+  "to": "let f = f.to_string();",
+  "only": "manifest-bad-paths|manifest-interp"
+ },
+ {
+  "id": "hook-stderr",
+  "rule": "HOOK-1",
+  "file": "call.rs",
+  "from": "        };\n        let quiet = if self.hook || self.bar {\n            Io::Nul\n        } else {\n            Io::Own\n        };",
+  "to": "        };\n        let quiet = Io::Own;",
+  "only": "hook-exit-0-empty-stderr"
+ },
+ {
+  "id": "watchdog",
+  "rule": "HOOK-4",
+  "file": "call.rs",
+  "from": "ms = Some(left as u32);",
+  "to": "ms = Some(left as u32 + 400);",
+  "only": "hook-watchdog"
+ },
+ {
+  "id": "limit",
+  "rule": "HOOK-4",
+  "file": "call.rs",
+  "from": "&format!(\"{}.{}\", left / 1000, left % 1000 / 100)",
+  "to": "\"9.9\"",
+  "only": "entry-hook-limit"
+ },
+ {
+  "id": "console",
+  "rule": "HOOK-5, CMD-2",
+  "file": "sys.rs",
+  "from": "unsafe { SetConsoleCtrlHandler(Some(on_event), 1) };",
+  "to": "let _ = on_event;",
+  "only": "hook-ctrl-break|cmd-console-ctrl"
+ },
+ {
+  "id": "job",
+  "rule": "HOOK-6, CMD-4",
+  "file": "sys.rs",
+  "from": "let inside = ends_with_handle(&job, true)",
+  "to": "let inside = ends_with_handle(&job, false)",
+  "only": "hook-entry-killed-job-object|cmd-entry-killed-job-object"
+ },
+ {
+  "id": "pages",
+  "rule": "HOOK-9",
+  "file": "call.rs",
+  "from": "if !fallback && off::ends(&args, &env) {",
+  "to": "if false && off::ends(&args, &env) {",
+  "only": "hook-rulings-off"
+ },
+ {
+  "id": "code",
+  "rule": "CMD-1",
+  "file": "call.rs",
+  "from": "if self.bar { 0 } else { code.unwrap_or(1) }\n    }\n\n    /// SEL-6",
+  "to": "if self.bar { 0 } else { code.unwrap_or(1).min(1) }\n    }\n\n    /// SEL-6",
+  "only": "cmd-exit-codes"
+ },
+ {
+  "id": "quote",
+  "rule": "CMD-3",
+  "file": "words.rs",
+  "from": "slashes = if c == '\\\\' { slashes + 1 } else { 0 };",
+  "to": "slashes = 0;",
+  "only": "argv-non-ascii"
+ },
+ {
+  "id": "glob",
+  "rule": "CMD-3, PERL-2",
+  "file": "words.rs",
+  "from": "Reader::Msys => msys_word(&mut line, a),",
+  "to": "Reader::Msys => native_word(&mut line, a),",
+  "only": "argv-non-ascii"
+ },
+ {
+  "id": "bar",
+  "rule": "CMD-5",
+  "file": "call.rs",
+  "from": "let code = kid.helper(None);\n        if self.hook || self.bar {\n            0\n        } else {\n            code.unwrap_or(1)\n        ",
+  "to": "let code = kid.helper(None);\n        if self.hook {\n            0\n        } else {\n            code.unwrap_or(1)\n        ",
+  "only": "cmd-cache-bar"
+ },
+ {
+  "id": "perl-env",
+  "rule": "PERL-1",
+  "file": "perl.rs",
+  "from": "            \"PERL5OPT\",\n",
+  "to": "",
+  "only": "perl-env-cleanup"
+ },
+ {
+  "id": "old-perl",
+  "rule": "PERL-1",
+  "file": "perl.rs",
+  "from": "== Some(0))",
+  "to": "!= Some(7))",
+  "only": "helper-missing|hook-perl-exit-0"
+ },
+ {
+  "id": "perl-path",
+  "rule": "PERL-2",
+  "file": "perl.rs",
+  "from": "e.set(\n            \"PATH\",\n            &format!(\n                \"{}{}{path}\",\n                self.dirs,\n                if path.is_empty() { \"\" } else { \";\" }\n            ),\n        );\n",
+  "to": "let _ = (path, &self.dirs);\n",
+  "only": "perl-git-bash-forms"
+ },
+ {
+  "id": "row",
+  "rule": "MISS-1",
+  "file": "sys.rs",
+  "from": ".append(true)\n",
+  "to": ".write(true).truncate(true)\n",
+  "only": "helper-missing|missing-home-userprofile"
+ },
+ {
+  "id": "drain",
+  "rule": "MISS-1",
+  "file": "call.rs",
+  "from": "let payload = sys::drain(65536);",
+  "to": "let payload = { use std::io::Read; let mut b = vec![0; 65536]; let n = std::io::stdin().read(&mut b).unwrap_or(0); b.truncate(n); b };",
+  "only": "helper-missing|perl-needs-git-bash"
+ },
+ {
+  "id": "profile",
+  "rule": "MISS-1, W-PATH-4",
+  "file": "paths.rs",
+  "from": "[\"HOME\", \"USERPROFILE\"]",
+  "to": "[\"HOME\"]",
+  "only": "missing-home-userprofile"
+ },
+ {
+  "id": "stage",
+  "rule": "SEAM-1",
+  "file": "call.rs",
+  "from": "&& std::fs::symlink_metadata(&mark).is_ok_and(|m| m.is_file() && !sys::is_link(&m))\n        && sys::owned(&mark)",
+  "to": "",
+  "only": "seams-need-test-stage|seams-need-test-mode"
+ }
+]
