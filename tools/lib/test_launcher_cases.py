@@ -609,9 +609,9 @@ class StaticFaults(Copy):
                          r"^CASE manifest-exe-rows\.json: step 1: manifest_text is the MANIFEST's exact text, instead of manifest$",
                          r"^ROUTING src/native/routing\.json: routes no-such-sub, ",
                          r"^SPEC LIST windows-steps: §12 lists \[argv-non-ascii, manifest-bad-paths, manifest-interp, "
-                         r"sel-unrouted-to-perl, targets-from-os\], "
+                         r"seams-need-test-stage, sel-unrouted-to-perl, targets-from-os\], "
                          r"the cases with steps tagged windows are \[argv-non-ascii, cmd-exec-failed, manifest-bad-paths, manifest-interp, "
-                         r"sel-unrouted-to-perl, targets-from-os\]$",
+                         r"seams-need-test-stage, sel-unrouted-to-perl, targets-from-os\]$",
                          r"^CASES CHECK: FAIL \(")
         self.edit(LC.SPEC, "Cases with steps tagged `windows`: ", "Steps: ")
         code, out = run(self.root, check=True)
@@ -799,8 +799,8 @@ class LauncherFaults(Copy):
         code, out = run(self.root, only="^helper-missing$")
         self.assertLines(out, r"^FAIL helper-missing step 13 \(hook Stop\): no row in \S+/unknown\.classic\.jsonl")
         self.edit(LAUNCHER, '"session_id"[[:space:]]*:[[:space:]]*', '"session_id"[ ]*:[ ]*')
-        self.edit(LAUNCHER, "| head -c 65536 2>/dev/null |\n",
-                  "| head -c 65536 2>/dev/null | grep '\"session_id\"' | head -n 1 |\n")
+        self.edit(LAUNCHER, '      { head -c 65536; [ "$store_windows_routed" != 1 ] || cat >/dev/null; } 2>/dev/null |\n',
+                  "      head -c 65536 2>/dev/null | grep '\"session_id\"' | head -n 1 |\n")
         code, out = run(self.root, only="^helper-missing$")
         self.assertLines(out, r"^FAIL helper-missing step 12 \(hook Stop\): no row in \S+/11111111-2222-4333-8444-555555555555\.classic")
         # PERL-1's threshold: the sh shim of 0.1.11 runs no version check of its own (SPEC.md PERL-1);
@@ -850,7 +850,7 @@ class LauncherFaults(Copy):
                 ("2>/dev/null |\n      LC_ALL=C sed -n", "2>/dev/null |\n      sed -n", r"^FAIL helper-missing step 19 \(hook Stop\): "),
                 # PR #2 review finding 3: the payload read into a variable (a command substitution drops
                 # NUL bytes, so abcd<NUL>efgh read as the id abcdefgh), and a NUL read as a line end
-                ("sid=$(LC_ALL=C tr '\\000' '\\001' 2>/dev/null | head -c 65536 2>/dev/null |\n",
+                ("sid=$(LC_ALL=C tr '\\000' '\\001' 2>/dev/null |\n" + '      { head -c 65536; [ "$store_windows_routed" != 1 ] || cat >/dev/null; } 2>/dev/null |\n',
                  "payload=$(cat 2>/dev/null | head -c 65536 2>/dev/null)\n    sid=$(printf '%s' \"$payload\" |\n",
                  r"^FAIL helper-missing step 23 \(hook Stop\): no row in \S+/unknown\.classic\.jsonl"),
                 ("tr '\\000' '\\001'", "tr '\\000' '\\n'",
