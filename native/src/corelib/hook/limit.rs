@@ -1,16 +1,24 @@
-//! hook/limit: the time a session start has before the launcher ends it. Perl's helper has no such limit.
+//! hook/limit: the time a session start has before it is ended. Perl's helper has no such limit.
 //!
-//! The launcher tells a native hook the seconds of its watchdog (STORE_HOOK_LIMIT), which it starts right
-//! after this process's fork. So both count from that fork: the deadline is now, less this process's age,
-//! plus the limit, and a file that was slow to start has the less left. What a session start can do
-//! without (git's facts, the queue, the machine's id) ends [`KEEP_MS`] before it at the latest; the text
-//! it has taken for itself is then printed, or laid ready, in time.
+//! Two clocks run. The launcher tells a native hook the seconds of its watchdog (STORE_HOOK_LIMIT), which it
+//! starts right after this process's fork: that end is now, less this process's age, plus those seconds, and
+//! a file that was slow to start has the less left. Claude Code's own limit began before, at the launcher's
+//! start, and holds what the launcher did until the fork (`uname`, perl, the probe): that end is the event's
+//! whole limit ([`hook_deadline`]) after the start of the launcher's shell. The earlier one counts. What a
+//! session start can do without (git's facts, the queue, the machine's id) ends [`KEEP_MS`] before it at the
+//! latest, so the block after a compaction is printed in time. This is the second guard. The first is the
+//! order: a resume lays its waiting block ready before any such wait (start.rs), and a block's one-time marks
+//! are taken after the last one (start_compact.rs).
 //!
-//! No value, or one that is none: every wait has its own limit alone. The value never makes one longer.
-//! The root checks are not held to it: one cut short refuses its root, and the hook would write nothing.
+//! No value, or one that is none: every wait has its own limit alone. Neither clock makes one longer. A
+//! launcher whose start is not known, or cannot be (younger than this process, older than the whole limit),
+//! counts for nothing. Not counted: a shell of Claude Code's that starts the launcher and stays.
+//! The root checks are not held to it (git.rs `Whole`): one cut short refuses its root, and the hook would
+//! write nothing.
 
 use crate::corelib::git::{self, Git};
 use crate::corelib::util;
+use crate::exit::hook_deadline;
 use crate::proc::ident;
 use crate::proc::run::Outcome;
 use crate::timefmt::clock_ms;
@@ -23,11 +31,27 @@ const KEEP_MS: i64 = 600;
 /// When the optional waits end, in `clock_ms` time.
 static END: OnceLock<Option<i64>> = OnceLock::new();
 
-/// From here on `within` counts; `start`: when `main` began.
-pub fn begin(start: i64) {
+/// An age, and the time it was asked at: asked again while the machine was slow to answer, as the delay
+/// would count twice.
+fn aged(age: impl Fn() -> Option<i64>) -> (i64, Option<i64>) {
+    let mut asked = (clock_ms(), age());
+    for _ in 0..3 {
+        if clock_ms() - asked.0 <= 2 {
+            break;
+        }
+        asked = (clock_ms(), age());
+    }
+    asked
+}
+
+/// From here on `within` counts for this event; `start`: when `main` began.
+pub fn begin(event: &str, start: i64) {
     let told = util::env("STORE_HOOK_LIMIT");
-    let now = clock_ms();
-    let _ = END.set(end(told.as_deref(), now, now - start, ident::own_age_ms));
+    let whole = hook_deadline(event.as_bytes()).as_millis() as i64;
+    let (asked, launcher) = aged(ident::launcher_age_ms);
+    let (now, own) = aged(ident::own_age_ms);
+    let launcher = launcher.map(|a| (a + now - asked, whole));
+    let _ = END.set(end(told.as_deref(), now, now - start, own, launcher));
 }
 
 /// A value of the launcher's, `N` or `N.N` seconds, in ms.
@@ -43,11 +67,21 @@ fn limit_ms(v: &[u8]) -> Option<i64> {
 }
 
 /// `ran`: the time since `main` began, which stands for an age that is not known or cannot be (the clock
-/// was set since the start).
-fn end(told: Option<&[u8]>, now: i64, ran: i64, age: impl Fn() -> Option<i64>) -> Option<i64> {
+/// was set since the start). `launcher`: its age, and the event's whole limit.
+fn end(
+    told: Option<&[u8]>,
+    now: i64,
+    ran: i64,
+    age: Option<i64>,
+    launcher: Option<(i64, i64)>,
+) -> Option<i64> {
     let limit = limit_ms(told?)?;
-    let age = age().filter(|a| (0..=limit).contains(a)).unwrap_or(0);
-    Some(now + limit - age.max(ran) - KEEP_MS)
+    let age = age.filter(|a| (0..=limit).contains(a)).unwrap_or(0);
+    let age = age.max(ran);
+    let own = limit - age;
+    let whole = launcher.filter(|(a, whole)| (age..=*whole).contains(a));
+    let left = whole.map_or(own, |(a, whole)| own.min(whole - a));
+    Some(now + left - KEEP_MS)
 }
 
 /// `ms`, or what is left for optional waits when that is less: 0 or below when nothing is.
@@ -56,6 +90,11 @@ pub fn within(ms: i64) -> i64 {
         Some(Some(end)) => ms.min(end - clock_ms()),
         _ => ms,
     }
+}
+
+/// The optional waits' time is over: a wait that ended without an answer may have been cut by it.
+pub fn over() -> bool {
+    within(1) <= 0
 }
 
 /// `within` for a child's time limit; None: it is not to be started.
@@ -68,7 +107,8 @@ pub struct Timed;
 
 impl Git for Timed {
     fn available(&self) -> bool {
-        git::Host.available()
+        // one that was not found for want of time is timed out, not missing
+        git::Host.available() || over()
     }
 
     fn call(&self, c: &git::Call) -> Option<Outcome> {
@@ -94,7 +134,7 @@ mod tests {
 
     #[test]
     fn the_end_of_the_optional_waits() {
-        let end = |told: &str, ran, age| end(Some(told.as_bytes()), 100_000, ran, || age);
+        let end = |told: &str, ran, age| end(Some(told.as_bytes()), 100_000, ran, age, None);
         // the process's age counts, and the time since main where that is not known or cannot be
         assert_eq!(end("4.0", 20, Some(450)), Some(102_950));
         assert_eq!(end("4", 20, Some(450)), Some(102_950));
@@ -109,7 +149,24 @@ mod tests {
         ] {
             assert_eq!(end(bad, 20, Some(20)), None, "{bad:?}");
         }
-        assert_eq!(super::end(None, 100_000, 20, || Some(20)), None);
+        let all = Some((20, 4700));
+        assert_eq!(super::end(None, 100_000, 20, Some(20), all), None);
+    }
+
+    #[test]
+    fn the_launchers_start_counts_when_its_end_is_earlier() {
+        let end = |age, launcher| end(Some(b"4.3"), 100_000, 20, age, Some((launcher, 4700)));
+        let own = Some(103_300);
+        assert_eq!(end(Some(400), 1250), Some(102_850));
+        // a quick one: the watchdog's end is the earlier
+        assert_eq!(end(Some(400), 500), own);
+        // younger than its child, or there for longer than any hook: some other process
+        for odd in [-1, 0, 399, 4701, 90_000] {
+            assert_eq!(end(Some(400), odd), own, "{odd}");
+        }
+        // this process's own age not known
+        assert_eq!(end(None, 1250), Some(102_850));
+        assert_eq!(end(None, 10), Some(103_680));
     }
 
     #[test]

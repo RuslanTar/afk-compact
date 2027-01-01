@@ -1356,6 +1356,13 @@ EOF
   limit parent-limit-handed-over 'hook:7.7 perl:none ' native 1 hook Stop
   limit parent-limit-command 'publish:none ' native '' publish
   limit parent-limit-perl 'perl:none ' perl '' hook Stop
+  # the page commands that end before the helper: their grep gets no value from outside
+  printf '#!/bin/sh\nprintf "grep:%%s " "${STORE_HOOK_LIMIT-none}" >>"$TOLD"\nexit 1\n' >"$W/bin/grep"
+  chmod +x "$W/bin/grep"
+  mkdir -p "$WORK/home/.claude"
+  printf '{}\n' >"$WORK/home/.claude/settings.json"
+  limit parent-limit-page 'grep:none ' native '' hook UserPromptSubmit
+  rm -f "$W/bin/grep" "$WORK/home/.claude/settings.json"
 }
 
 # ---------------------------------------------------------------- the link read (ENT-2)
