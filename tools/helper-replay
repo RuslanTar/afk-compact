@@ -1527,7 +1527,8 @@ class Replayer:
         if self.native and WINDOWS:
             unswapped, unwritten = back, fwd or (lambda b: b)
             back = (lambda b: replay_os.drop_impl(unswapped(b)))
-            old, new = replay_os.recorded_dev(rec), self.dev_of(os.lstat(tmp).st_dev, tmp)
+            dev = os.lstat(tmp).st_dev
+            old, new = replay_os.recorded_dev(rec), self.dev_of(dev, tmp) if self.dev_of else dev
             if old is not None and old != new:
                 fwd = (lambda b: replay_os.swap_dev(unwritten(b), old, new))
                 back = (lambda b: replay_os.swap_dev(replay_os.drop_impl(unswapped(b)), new, old))
