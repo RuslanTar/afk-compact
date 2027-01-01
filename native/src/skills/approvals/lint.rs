@@ -104,7 +104,8 @@ pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> (Vec<Key>, boo
 /// approvals::lint.
 ///
 /// Not as in Perl: a line whose check wanted an answer git did not give (its time limit, a signal) counts as
-/// unchecked, unless its words stand nowhere: then its quote fails as ever.
+/// unchecked, unless its words stand nowhere: then its quote fails as ever. So does one that rests on a text
+/// that is not read (mod.rs).
 pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     let mut r = Checked::default();
     let forms = Forms::of(rc);
@@ -130,7 +131,7 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
         // as in Perl, the refusals that could be read count, and the check goes on
         let (keys, _) = refused(&ap, a.transcript, a.sid);
         own.retain_mut(|o| {
-            if o.x.context {
+            if o.x.context || o.lost {
                 return true;
             }
             let (hit, gone) = losing(|| ap.denied(&o.x.e, &keys));
@@ -164,7 +165,8 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     }
     if standing_id {
         // the line says standing, the user's words do not: it reads as once
-        for o in own.iter().filter(|o| !o.x.context && !o.failed()) {
+        let read = |o: &&Own| !o.x.context && !o.failed() && !o.x.e.quote.unread();
+        for o in own.iter().filter(read) {
             if o.x.e.scope.m(r"\Astanding\b", "") && !forms.standing(&o.x.e.quote) {
                 r.advisory.push(("approval-standing-words", o.at.clone()));
             }
@@ -248,6 +250,8 @@ fn shapes(
             continue;
         }
         let o = Own {
+            // it rests on a text that is not read
+            lost: !x.context && x.e.unread_text(),
             x,
             at,
             ok: false,
@@ -255,7 +259,6 @@ fn shapes(
             origin: None,
             asked: None,
             why: None,
-            lost: false,
         };
         if known { &mut dup } else { &mut own }.push(o);
     }
@@ -280,6 +283,9 @@ impl Judge for Anyone {
         true
     }
     fn hit(&self, i: usize, _: usize) {
+        self.0.borrow_mut().insert(i);
+    }
+    fn unread(&self, i: usize) {
         self.0.borrow_mut().insert(i);
     }
 }
@@ -352,8 +358,10 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
         let alone = found
             .as_ref()
             .filter(|f| f.res[k] != Some(true) && f.words[k].is_some());
-        let (carry, gone) = losing(|| alone.is_some() && !o.x.context && ap.words_carry(&o.x.e));
-        if gone || o.lost || asks.is_lost(k) {
+        let gone = o.lost || asks.is_lost(k);
+        let alone = alone.is_some() && !o.x.context && !gone;
+        let (carry, lost) = losing(|| alone && ap.words_carry(&o.x.e));
+        if gone || lost {
             o.lost = true;
             let f = found.as_ref().filter(|_| nowhere.contains(&k));
             let f = f.filter(|f| f.res[k] == Some(false));

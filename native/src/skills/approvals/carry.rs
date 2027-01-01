@@ -240,6 +240,9 @@ pub fn restore_standing(
             let Some(p) = forms.line(l).filter(|p| p.e.standing && p.same(&x)) else {
                 continue;
             };
+            if p.e.unread_text() {
+                break;
+            }
             let (hit, gone) = losing(|| ap.denied(&p.e, keys));
             if hit || gone {
                 break;

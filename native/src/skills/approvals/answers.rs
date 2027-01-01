@@ -8,7 +8,7 @@ use super::words::{
     LONG, View, around, as_written, asking, asks, english, held, item_of, said, sentences, texts,
     unmarked, unquoted,
 };
-use super::{Ap, Entry, Hit, Spent};
+use super::{Ap, Entry, Hit, Spent, UNREAD};
 use crate::skills::perl::{Cap, Re, S, any, fmt, join, losing, quote, re, s};
 use crate::skills::quotes::{Given, LogRow, chars, stem};
 use std::cell::RefCell;
@@ -1104,6 +1104,9 @@ impl Ap<'_> {
 
     /// approvals::_settle: the entry to print, or None when the approval asks; then its reason, when one
     /// of these rules is it.
+    ///
+    /// Not as in Perl: it asks too when a later answer, or a line of a used approval that may be of the same act, is
+    /// not read (mod.rs).
     pub fn settle(
         &self,
         e: &Entry,
@@ -1130,6 +1133,9 @@ impl Ap<'_> {
             let m = self.outside(e, &h.conds, o, raw.as_ref(), &text);
             split_notes(&mut h, m.ok_or(None)?);
         }
+        if log.iter().any(|r| r.n > g.at && r.unread()) {
+            return Err(Some(UNREAD.into()));
+        }
         let act = match (&h.record, &ord) {
             (None, Some(o)) => Rc::clone(o),
             _ => Rc::new(self.ordinary(&h, false).ok_or(None)?),
@@ -1151,6 +1157,9 @@ impl Ap<'_> {
             let lines = spent.iter().filter(|u| u.id != e.id);
             let lines = lines.map(|u| (&u.id, &u.rest, None));
             for (id, rest, u) in told.chain(lines) {
+                if (u.is_some_and(Entry::unread_text) || rest.unread()) && late(rest) {
+                    return Err(Some(UNREAD.into()));
+                }
                 let same = u.is_some_and(|u| self.tells(u, &deed)) || self.spends(rest, &deed);
                 if same && late(rest) {
                     let id = String::from_utf8_lossy(&id.0.b).into_owned();

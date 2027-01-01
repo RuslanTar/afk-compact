@@ -915,6 +915,12 @@ fn approvals_of_the_own_chain() {
         recorded(lends(c(lost, PUSH), SID, "", &[PUSH]), SID, &[&used]),
         lends(c(lost, PUSH), SID, "export: repo\n", &[PUSH]),
         lends(c(lost, PUSH), SID, "imported_from: x\n", &[PUSH]),
+        // a record with a character that folds to several letters is no carried one here
+        {
+            let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
+            let c = lends(c(WROTE, &odd), SID, "", &[&odd]);
+            c.native(&["approval-unchecked"], &["approvals_checked: U-4"])
+        },
         // a context-only line is carried, and grants nothing
         lends(c(WROTE, STANDS_CX), SID, "", &[STANDS]),
     ];
@@ -1207,6 +1213,41 @@ fn what_a_handoff_lends() {
         ),
         ask(none).file(BASE, "no handoff at all\n"),
         lends(ask(none), SID, "", &[PUSH]).option("protected_branches", "\"feat/z\""),
+        // a record with a character that folds to several letters, and a refused call with one: they ask here
+        lends(
+            ask(ok),
+            SID,
+            "",
+            &[
+                &PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)"),
+                STANDS,
+            ],
+        )
+        .native(
+            &[
+                "Approvals (checked): U-5",
+                "(unchecked, re-ask): U-4 (a text of it holds",
+            ],
+            &["feat/z to origin"],
+        ),
+        lends(
+            ask("Approvals (checked): none"),
+            SID,
+            "",
+            &[&used.replace(
+                "push feat/z to origin\"",
+                "push feat/z to origin \u{fb01}rst\"",
+            )],
+        )
+        .native(&["(unchecked, re-ask): U-4 (a text of it holds"], &[]),
+        heard(
+            lends(ask(ok), SID, "", &[PUSH, STANDS]),
+            &[(
+                "raw",
+                &refusal.replace("origin feat/z", "origin feat/q # the \u{fb01}rst"),
+            )],
+        )
+        .native(&["(unchecked, re-ask): U-4", "U-5"], &["(checked): U-"]),
     ];
     check(&s, &cases);
 }

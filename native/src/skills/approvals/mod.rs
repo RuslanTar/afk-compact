@@ -14,6 +14,20 @@
 //! lost answer counts as unchecked or stays context only, and no other one ([`super::perl::losing`]).
 //! A transcript that cannot be read to its end for refused calls makes every approval ask that no
 //! refusal found covers.
+//!
+//! **A text that is not read** ([`S::unread`]): one with a character that folds to several letters, but for the two
+//! sharp s. Perl's `/i` may find a word in it that this side does not (a hold, a condition, a risk), or the other
+//! way round, so whatever rests on such a text asks, where Perl may let it stand. Each kind of text is asked
+//! where it comes in:
+//! - a record, of a summary or a handoff ([`Entry::unread_text`]): `summary_lines`, `Asks::add`, handoff.rs, lint.rs,
+//!   `restore_standing`;
+//! - an answer of the user's with what it answers: quotes.rs `Scan::unread`, for each ask whose words stand in
+//!   it, and `settle` for all that came later;
+//! - a line of a used approval, and other text of the section: `settle`, `summary_lines`;
+//! - a refused call: `deny_key`.
+//!
+//! What would come in another way (a branch or a remote so named) ends at [`Strict`], which an [`Ap`] holds: a
+//! pattern under `/i` that meets such a character fails as one that cannot be run.
 
 pub mod acts;
 pub mod answers;
@@ -28,7 +42,7 @@ pub mod summary;
 pub mod testcall;
 pub mod words;
 
-use super::perl::{Re, S, losing, lost};
+use super::perl::{Re, S, Strict, losing, lost};
 use super::quotes::Given;
 use super::spec;
 use crate::corelib::rc::RunCtx;
@@ -73,6 +87,18 @@ pub struct Entry {
     pub asks: Option<String>,
 }
 
+/// Why an approval asks that rests on such a text.
+pub(crate) const UNREAD: &str = "a text of it holds a character that is not read";
+
+impl Entry {
+    /// Whether a text of the record itself is not read.
+    pub fn unread_text(&self) -> bool {
+        let own = [&self.quote, &self.action, &self.targets_text, &self.scope];
+        let own = own.into_iter().chain(&self.targets);
+        own.chain(&self.rest).chain(&self.pre).any(S::unread)
+    }
+}
+
 /// An answer that holds a record's words and counts for it.
 pub type Hit = Given;
 
@@ -101,6 +127,7 @@ pub struct Ap<'a> {
     heard: RefCell<HashMap<Vec<u8>, Option<Rc<answers::Heard>>>>,
     granted: RefCell<HashMap<Vec<u8>, bool>>,
     lines: RefCell<HashMap<Vec<u8>, Rc<answers::Fields>>>,
+    _strict: Strict,
 }
 
 /// What git told, asked for once. A lost answer is noted at every reading of it, so that each approval
@@ -155,6 +182,7 @@ impl<'a> Ap<'a> {
             heard: RefCell::default(),
             granted: RefCell::default(),
             lines: RefCell::default(),
+            _strict: Strict::new(),
             rc: RefCell::new(rc),
         }
     }

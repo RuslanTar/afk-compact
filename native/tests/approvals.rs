@@ -135,6 +135,11 @@ sub ligatures {
     $x =~ s/(ffi|ffl|ff|fi|fl|st|ss|(?<=[a-z])s(?=[a-z])|k)/rand() < (length $1 > 1 ? 0.8 : 0.1) ? $to{$1} : $1/ge;
     return $x;
 }
+# a character that folds to several letters, but for the two sharp s: an approval that rests on one asks here, whatever
+# Perl says (native/README.md "Accepted differences")
+sub several { return scalar grep { length(CORE::fc($_)) > 1 && !/[\x{df}\x{1e9e}]/ } split //, $_[0] }
+# the call's own texts
+sub vague { my ($q) = @_; return several(join "\n", map { b(util::read_file($_)) } @$q[2, 3]) }
 sub request { my ($op, $cwd, $sid, @a) = @_; return $js->encode({ id => 'x', in => { op => $op, cwd => $cwd, sid => $sid, args => \@a } }) }
 
 my %V;
@@ -352,11 +357,48 @@ my $other = world('other', "Проєкт/acme-web");
     my $check = sub {
         my ($w, $env, $c, $same) = @_;
         my ($p, $r, $rows) = both($w, $env, talk($w, $c->[1], $c->[2]));
+        $same = 0 if several(join ' ', $c->[2], map { @$_ } @{ $c->[1] });
         my $ok = $same ? same($p->[0], $r->[0]) && $rows : asks($r->[0]);
         differs("review: $c->[0]", $p->[0] // '', $r->[0] // '') if !$ok;
         differs("review: $c->[0]: Perl's own answer", $p->[0] // '', "stands: $c->[3]") if stands($p->[0]) != $c->[3];
     };
     $check->($plain, $plain->{env}, $_, 1) for @named;
+    # each text an approval rests on, with a character that folds to several letters: it asks, and says so; the
+    # approval beside it, where there is one, is judged as ever. Name, rows, records, whether Perl lets U-1 stand
+    my $beside = record('push feat/x please', 'push feat/x', 'branch feat/x') =~ s/U-1/U-2/r;
+    my @yes = ([ a => 'Should I push main?' ], [ u => 'yes' ]);
+    my $wide = "once fffffffffffff \x{fb01}nishes";
+    my @vague = (
+        [ 'a push to a protected branch, a condition in the record', [ @yes ], record('yes', "push main once CI pas\x{fb06}", 'branch main'), 0 ],
+        [ 'the same in letters', [ @yes ], record('yes', 'push main once CI passt', 'branch main'), 0 ],
+        [ 'a condition with a fold longer than the pattern holds', [ [ a => "Should I push main $wide?" ], [ u => 'yes' ] ], record('yes', @push), 1 ],
+        [ 'a question', [ [ a => "The \x{fb01}x is in. Should I push main?" ], [ u => 'yes' ] ], record('yes', @push), 1 ],
+        [ 'an answer', [ [ a => 'Should I push main?' ], [ u => "yes, push main, \x{fb01}ne" ] ], record("yes, push main, \x{fb01}ne", @push), 1 ],
+        [ 'an answer in a dialog', [ [ d => "Push main? The \x{fb01}x is in.", 'Push it' ] ], record('Push it', @push), 1 ],
+        [ 'a target', [ @yes ], record('yes', 'push main', "branch main \@ abc1234 (the \x{fb01}rst)"), 1 ],
+        [ 'text beside the record', [ @yes ], record('yes', @push, "once · not yet used · see the \x{fb01}le list"), 1 ],
+        [ 'a later answer that holds it', [ @yes, [ a => 'Working.' ], [ u => "wai\x{1e97} for me" ] ], record('yes', @push), 0 ],
+        [ 'a later answer about something else', [ @yes, [ a => "The \x{fb01}le is read." ], [ u => 'thanks' ] ], record('yes', @push), 1 ],
+        [ 'a used approval', [ @yes ], record('yes', @push) . "\n" . (record('ok', "push main \x{fb01}rst", 'branch main', 'once · used 2026-10-21 13:05') =~ s/U-1/U-3/r), undef ],
+        [ 'other text of the section', [ @yes ], record('yes', @push) . "\n- All of them: wai\x{1e97}", undef ],
+        [ 'a refused call', [ @yes, [ x => 'Bash', "deplo\x{1e99} --now" ] ], record('yes', @push), undef ],
+        [ 'a plain record', [ [ a => "Comment on !58 about the \x{fb01}x?" ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58'), 1 ],
+    );
+    for my $c (@vague) {
+        # a later text may hold any push or merge, and other text of the section any approval
+        my $alone = $c->[0] !~ /later|section|refused|used/;
+        my $q = talk($plain, [ [ a => 'Push feat/x?' ], [ u => 'push feat/x please' ], @{ $c->[1] } ], $c->[2], $beside);
+        my ($p, $r) = both($plain, $plain->{env}, $q);
+        my $o = join "\n", @{ (eval { $js->decode($r->[0]) } || {})->{out} || [] };
+        my $u1 = $o =~ /re-ask\): [^\n]*U-1\b/ && $o !~ /^Approvals \(checked[^\n]*\bU-1 /m && $o !~ /could not be checked/;
+        my $u2 = !$alone || $o =~ /^Approvals \(checked[^\n]*: [^\n]*U-2 push feat/m;
+        my ($row) = reverse rows($plain->{watch}, $SID);
+        my $to = ($row // '') =~ /"push_to"/;
+        differs("not read: $c->[0]", $p->[0] // '', $r->[0] // '') if !$u1 || !$u2 || $to;
+        my $has = ($p->[0] // '') =~ /checked[^"]*: [^"]*U-1 / ? 1 : 0;
+        differs("not read: $c->[0]: Perl's own answer", $p->[0] // '', "stands: $c->[3]") if defined $c->[3] && $has != $c->[3];
+    }
+    print scalar(@vague), " texts not read\n";
     # in a folder with another name Perl takes the file for a branch
     $check->($other, $other->{env}, [ 'a file beside the record, the folder not ASCII', [ [ a => 'Push main?' ], [ u => 'yes' ] ], $guide, 0 ], 1);
     # a git that prints the default branch and is killed: Perl reads what it printed
@@ -476,6 +518,13 @@ my $other = world('other', "Проєкт/acme-web");
         $l = ligatures($l) if rand() < 0.2;
         talk($plain, [ [ a => $ask ], [ u => 'yes' ] ], $l);
     } 1 .. ($ALL ? 6000 : 600);
+    my @vague = grep { vague($_) } @q;
+    @q = grep { !vague($_) } @q;
+    {
+        my ($p, $r) = both($plain, $plain->{env}, @vague);
+        for my $k (0 .. $#vague) { differs(join("\n", "line not read $k", map { /\A- U-/ ? $_ : () } split /\n/, util::read_file($vague[$k][2])), $p->[$k] // '', $r->[$k] // '') if !asks($r->[$k]) }
+        print scalar(@vague), " lines not read\n";
+    }
     my ($p, $r, $rows) = both($plain, $plain->{env}, @q);
     my ($stand, $bad0) = (0, $bad);
     for my $k (0 .. $#q) {
@@ -528,11 +577,13 @@ my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. 
     print "$pairs patterns on texts\n";
     # each pattern under /i on its own words, and all others', with every fold to several letters written as one
     # character
-    my @i = grep { /\A[a-z]*i[a-z]*\0/ } sort keys %pat;
+    my @i = grep { /\A[a-z]*i[a-z]*\0|\(\?\^[a-z]*i[a-z]*:/ } sort keys %pat;
     my %own;
     for my $w (map { /([A-Za-z]{2,})/g } @i) {
         my $lig = sub { my ($st, $ss, $x) = @_; my %to = (ffi => "\x{fb03}", ffl => "\x{fb04}", ff => "\x{fb00}", fi => "\x{fb01}", fl => "\x{fb02}", st => $st, ss => $ss); $x =~ s/(ffi|ffl|ff|fi|fl|st|ss)/$to{lc $1}/gie; $x };
         for my $x ($lig->("\x{fb06}", "\x{df}", $w), $lig->("\x{fb05}", "\x{1e9e}", $w)) { $own{$x} = $own{"$x x"} = $own{"a $x, b"} = $own{"to be $x"} = 1 if $x ne $w }
+        # a fold that the word's end stands in the middle of
+        for my $x ($w =~ /\A(.*)s\z/i ? ("$1\x{df}", "$1\x{fb06}", "$1\x{df}x", "$w\x{df}") : ()) { $own{$x} = $own{"$x x"} = 1 }
     }
     my @own = sort keys %own;
     @i = grep { $pat{$_} > 3 } @i if !$ALL;
@@ -583,7 +634,9 @@ fn the_approvals_are_perls() {
     assert!(count("conversations made") >= 500);
     // not only refusals are compared
     assert!(count("stand") >= 50);
-    assert!(count("lines made") >= 600);
+    assert!(count("lines made") >= 500);
+    assert!(count("lines not read") >= 40);
+    assert!(count("texts not read") >= 14);
     assert!(count("lines stand") >= 100);
     assert!(count("readings") > 5_000);
     assert!(count("rows the same") >= 2_000);

@@ -118,6 +118,9 @@ pub struct Case {
     /// The native helper hands the call to Perl. Any other case sets STORE_HELPER=perl on the native
     /// side, which refuses a hand-over: Perl never answers for it unseen.
     handed: bool,
+    /// The native answer is another one on purpose (an accepted difference that asks more): Perl's is `want`,
+    /// and the native stdout and files hold the first texts and none of the second.
+    other: Option<[Vec<String>; 2]>,
     stdin: Option<Vec<u8>>,
     /// Every file the case made was last changed at [`AGED`].
     aged: bool,
@@ -137,6 +140,12 @@ pub fn case<A: AsRef<[u8]>>(want: &str, args: &[A]) -> Case {
 }
 
 impl Case {
+    /// The native helper answers otherwise than Perl ([`Case::other`]).
+    pub fn native(mut self, holds: &[&str], not: &[&str]) -> Case {
+        self.other = Some([holds, not].map(|l| l.iter().map(|x| x.to_string()).collect()));
+        self
+    }
+
     pub fn arg(mut self, a: impl AsRef<[u8]>) -> Case {
         self.args.push(a.as_ref().to_vec());
         self
@@ -562,15 +571,26 @@ fn differs_once(
     let bytes = |b: &[u8]| format!("{:?}", OsStr::from_bytes(b));
     let of = |s: &Seen| [format!("{:?}", s.code), bytes(&s.out), bytes(&s.err)];
     let whats = ["exit", "stdout", "stderr"];
+    if let Some([holds, not]) = &c.other {
+        let all = format!("{}\n{}", text(&native.out), native.left.join("\n"));
+        let gone = holds.iter().filter(|h| !all.contains(*h));
+        why.extend(gone.map(|h| format!("no {h:?} in native {all}")));
+        let odd = not.iter().filter(|h| all.contains(*h));
+        why.extend(odd.map(|h| format!("{h:?} in native {all}")));
+        if of(&native) == of(&perl) {
+            why.push("the case names a difference, and there is none".to_string());
+        }
+    }
+    let alike = c.other.is_none();
     for ((what, n), p) in whats.iter().zip(of(&native)).zip(of(&perl)) {
-        if n != p {
+        if alike && n != p {
             why.push(format!("{what}\n    native {n}\n    perl   {p}"));
         }
     }
     let only = |a: &[String], b: &[String]| -> Vec<String> {
         a.iter().filter(|x| !b.contains(x)).cloned().collect()
     };
-    if native.left != perl.left {
+    if alike && native.left != perl.left {
         why.push(format!(
             "files\n    native {:#?}\n    perl   {:#?}",
             only(&native.left, &perl.left),
