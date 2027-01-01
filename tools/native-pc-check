@@ -547,11 +547,45 @@ def plain(text, h):
     text = re.sub(r"\b\d{4}-\d\d-\d\d\b", "<day>", text)
     text = re.sub(r"\b[0-9a-f]{8}\b", "<hex8>", text)
     text = re.sub(r"\blogs \d+ [KM]?B\b", "logs <size>", text)
-    return text
+    # status's list of the settings at their default, one on each line: where its lines end depends on what it holds
+    return re.sub(r"(?m)^  at default: .*$", lambda m: m.group(0)[len("  at default: "):].replace(" \u00b7 ", "\n"), text)
 
 
+CONSENT = ("queue_cmd", "repo_roots", "relaunch_auto", "relaunch_allow", "unattended_prod_reads", "restart_on_update")
+NOTES = ["{}: HOME is not the account home, safe value used".format(k) for k in CONSENT]
+HOME_WHY = ("Git Bash's user database takes the account's home from HOME first (db_home: env), so Perl sees no foreign home and the "
+            "consent keys of its settings file count; the native helper asks Windows for the profile folder")
+STATUS = [
+    "- automatic relaunch: off \u00b7 relaunch_auto off",
+    "- unattended_prod_reads: false (safe value) \u00b7 production patterns: prod-token + 0 yours",
+    "+ automatic relaunch: active (read-only jobs and allowlisted jobs) \u00b7 relaunch_auto on",
+    "+ unattended_prod_reads: false (default) \u00b7 production patterns: prod-token + 0 yours",
+    "- settings values: 1 not at default, 46 at default",
+    "-   relaunch_auto off (safe value; default on)",
+    "+ settings values: 0 not at default, 47 at default",
+    "+ relaunch_auto=on",
+] + ["- note: " + n for n in NOTES]
 # what Perl under Git Bash answers otherwise: {call: (why, [each difference, - native and + Perl])}; on Windows alone
-TWIN_KNOWN = {}
+TWIN_KNOWN = {
+    "settings show": (HOME_WHY, [
+        "- queue_cmd empty (safe value; default empty)", "+ queue_cmd empty (default)",
+        "- repo_roots empty (safe value; default empty)", "- relaunch_auto off (safe value; default on)",
+        "- relaunch_allow empty (safe value; default empty)",
+        "+ repo_roots empty (default)", "+ relaunch_auto on (default)", "+ relaunch_allow empty (default)",
+        "- unattended_prod_reads false (safe value; default false)", "+ unattended_prod_reads false (default)",
+        "- restart_on_update off (safe value; default off)"] + ["- note: " + n for n in NOTES] + ["+ restart_on_update off (default)"]),
+    "settings show --json": (HOME_WHY, ["- $.config_dir_foreign: true", "+ $.config_dir_foreign: false"] +
+                             ['- $.notes[]: "{}"'.format(n) for n in NOTES] +
+                             [x.format(k) for k in sorted(CONSENT) for x in
+                              ('- $.settings.{}.source: "safe"', '+ $.settings.{}.source: "default"') +
+                              (('- $.settings.{}.value: "off"', '+ $.settings.{}.value: "on"') if k == "relaunch_auto" else ())] +
+                             ['- $.write_refused: "home-foreign"', '+ $.write_refused: "inline"']),
+    "status": (HOME_WHY, STATUS),
+    "status, no id": (HOME_WHY, STATUS),
+    "the log's rows": ("the six notes: " + HOME_WHY + "; the last two: outside a git repository Perl takes the payload's whole `C:\\...` "
+                       "folder for the folder's name, and its save of the waiting summary ends in `failed:write-error`",
+                       ["- config_note"] * len(CONSENT) + ["- verdict", "- copy_late"]),
+}
 
 
 def each_difference(a, b):
