@@ -133,15 +133,16 @@ impl Native {
             io: [Io::Nul; 3],
             helper: false,
         };
+        // the file's time counts from before its start, as native-probe.pl's does from its fork: a start that
+        // a scanner holds up is the file's. (When the call's own time is over first, nobody knows.)
+        let cut = end.left() < RUN_MS as u32;
+        let own = end.sooner(RUN_MS);
         let kid = match sys::start(start) {
             Ok(kid) => kid,
             Err(Fail::File(_)) => return Answer::Bad,
             Err(Fail::Here(_)) => return Answer::Nobody,
         };
-        // (when the call's own time is over first, nobody knows)
-        let own = End::NEVER.sooner(RUN_MS);
-        let cut = end.left() < own.left();
-        match kid.answers(end.sooner(RUN_MS)) {
+        match kid.answers(own) {
             _ if sys::event_seen() => Answer::Nobody,
             Ended::Code(ANSWER) => Answer::Good,
             Ended::Code(_) => Answer::Bad,
