@@ -14,12 +14,13 @@ import launcher_cases as LC  # noqa: E402
 
 NAME = json.loads(LC.read(REPO, "brand.json"))["name"]
 LAUNCHER = "plugin/scripts/{}-store".format(NAME)
+OPERANDS = "tests/launcher/path-operands.tsv"
 PARTS = ["brand.json", LAUNCHER, LC.HOOKS, LC.SPEC, LC.STUB, LC.TARGETS, LC.PLATFORM, LC.CASES]
 
 # What the sh shim does only once windows_routed is 1 (tests/launcher/SPEC.md, "With the windows_routed
 # flip"), and wrong forms of it, as edits of the generated shim
-FLIP_CASES = "^(targets-windows-rows|helper-missing)$"
-FLIP = ("\nstore_windows_routed=0\n", "\nstore_windows_routed=1\n")
+FLIP_CASES = "^(targets-windows-rows|helper-missing|shim-paths|shim-known-bad-rows)$"
+KNOWN = "  ! store_known 2>/dev/null || store_why=exec-failed\n"
 ROWS = "for store_tgt in windows-amd64 windows-arm64; do"
 CHECK = "store_manifest || { store_tgt=$store_own; return 1; }"
 FLIP_WRONG = (
@@ -37,7 +38,21 @@ FLIP_WRONG = (
      r"^FAIL targets-windows-rows step 1[01] \(ident\): stdout "),
     ("the payload's rest stays unread", ('[ "$store_windows_routed" != 1 ] || cat >/dev/null; } 2>/dev/null |', "} 2>/dev/null |"),
      r"^FAIL helper-missing step 21 \(hook Stop\): the entry did not read its stdin to the end"),
+    ("the other file's marker is not looked for", ("store_bin=${store_other:-$store_bin}\n" + KNOWN, "\n"),
+     r"^FAIL shim-known-bad-rows step 1 \(status\): stdout \[stub status "),
+    ("the other file's marker alone", (KNOWN + "  # A marker", "  # A marker"),
+     r"^FAIL shim-known-bad-rows step 3 \(status\): stdout \[stub status "),
 )
+
+
+def routed_launcher():
+    """The launcher as tools/build renders it once src/native/routing.json routes Windows."""
+    loader = importlib.machinery.SourceFileLoader("build_for_cases", os.path.join(REPO, "tools", "build"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    subs = mod.routing()[0]
+    mod.routing = lambda: (subs, 1)
+    return mod.launcher_text(json.loads(LC.read(REPO, "brand.json")))
 
 
 class Args:
@@ -891,21 +906,52 @@ class LauncherFaults(Copy):
                          r"^FAIL helper-missing step 20 \(hook Stop\): \S+\.classic\.jsonl does not start with the \d+ bytes ")
 
     def test_what_the_shim_does_once_windows_routes(self):
-        # The steps that follow the flag pass in a copy flipped to 1, and each wrong form fails one
+        # The steps that follow the flag pass in the launcher rendered with it, and each wrong form fails one
+        text = routed_launcher()
+        self.assertIn("\nstore_windows_routed=1\n", text)
         for label, edit, want in ((None, None, None),) + FLIP_WRONG:
             with self.subTest(label):
-                shutil.copy2(os.path.join(REPO, *LAUNCHER.split("/")), self.path(LAUNCHER))
-                self.edit(LAUNCHER, *FLIP)
+                with open(self.path(LAUNCHER), "w", encoding="utf-8", newline="") as f:
+                    f.write(text)
                 if edit:
                     self.edit(LAUNCHER, *edit)
                 code, out = run(self.root, only=FLIP_CASES)
                 self.assertEqual(code, 1 if want else 0, out)
-                self.assertLines(out, want or r"^CASES: PASS \(2 pass, 0 fail, 0 not run;")
+                self.assertLines(out, want or r"^CASES: PASS \(4 pass, 0 fail, 0 not run;")
         # --entry with no --windows-routed: the flag is not known, so every step waits, with WARN lines
         code, out = run(self.root, entry=self.path(LAUNCHER), only="^targets-windows-rows$")
         self.assertEqual(code, 0, out)
         self.assertLines(out, r"^NOT RUN targets-windows-rows: every step: flag_expect follows the entry's windows_routed flag",
                          r"^WARN NOT RUN targets-windows-rows step 8 \(ident\): flag_expect follows ")
+
+    def test_the_words_of_a_routed_launchers_fall_back(self):
+        # CMD-3: path-operands.tsv, which the Windows entry's rule is held to, through the launcher's own loop;
+        # its question for Git Bash is taken out, since only Windows answers it
+        ask = "if [ -e /proc/cygdrive ] && [ $# -gt 1 ]; then"
+        text = routed_launcher()
+        self.assertEqual(text.count(ask), 1)
+        with open(self.path(LAUNCHER), "w", encoding="utf-8", newline="") as f:
+            f.write(text.replace(ask, "if [ $# -gt 1 ]; then"))
+        home, out = self.path("home"), self.path("argv")
+        for d in ("home", "bin", "plugin/helper"):
+            os.makedirs(self.path(d))
+        shutil.copy2(self.path(LC.STUB), self.path("bin/perl"))
+        with open(self.path("plugin/helper/main.pl"), "w"):
+            pass
+        rows = [ln.split("\t") for ln in LC.read(REPO, OPERANDS).split("\n") if ln and not ln.startswith("#")][1:]
+        self.assertGreater(len(rows), 30)
+        turned = 0
+        for shell in [["/bin/sh"]] + [[x] for x in map(shutil.which, ("dash", "bash", "ksh")) if x]:
+            for given, want, _ in rows:
+                want = given if want == "=" else want
+                turned += want != given
+                with self.subTest(given, shell=shell[0]):
+                    env = {"PATH": self.path("bin") + ":" + LC.BASEPATH, "HOME": home, "STORE_HELPER": "perl", "STUB_DO": "argv:" + out}
+                    r = subprocess.run(shell + [self.path(LAUNCHER)] + given.split("|"), env=env, cwd=home, stdin=subprocess.DEVNULL,
+                                       capture_output=True, timeout=60)
+                    self.assertEqual((r.returncode, r.stderr), (0, b""))
+                    self.assertEqual(LC.slurp(out).decode("utf-8"), "".join(x + "\0" for x in want.split("|")))
+        self.assertGreater(turned, 15)
 
     def test_a_fallback_from_the_environment_is_unset(self):
         # SEL-3: without the unset, a caller's STORE_NATIVE_FALLBACK reaches Perl (step 4) and the
@@ -1642,7 +1688,9 @@ class BuildManifest(unittest.TestCase):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             try:
-                self.build.check_windows_rows(text, flag)
+                with mock.patch.object(self.build, "routing", return_value=("", flag)), \
+                        mock.patch.object(self.build.winswitch, "source_problems", return_value=[]):
+                    self.build.check_windows(text, "{}")
                 return None, err.getvalue()
             except SystemExit as e:
                 return e.code, err.getvalue()
@@ -1672,8 +1720,7 @@ class BuildManifest(unittest.TestCase):
                            ("* exe ..\n", "a path with a `..` part"),
                            ("windows-amd64 exe a.exe\nwindows-arm64 interp node 20 /s.js\n", "names /s.js: an absolute path"),
                            ("windows-amd64 exe a\nwindows-arm64 exe b.exe\n", "names a: a name that does not end in .exe"),
-                           ("* exe stub\n", "a name that does not end in .exe"),
-                           (None, "missing, while")):
+                           ("* exe stub\n", "a name that does not end in .exe")):
             code, err = self.windows_rows(text)
             self.assertEqual(code, 2, text)
             self.assertIn(want, err)
@@ -1684,6 +1731,9 @@ class BuildManifest(unittest.TestCase):
         self.build.REPO = REPO
         brand = json.loads(LC.read(REPO, "brand.json"))
         err = io.StringIO()
+        on = mock.patch.object(self.build.winswitch, "source_problems", return_value=[])    # (test_winswitch's)
+        on.start()
+        self.addCleanup(on.stop)
         with mock.patch.object(self.build, "routing", return_value=("", 1)), \
                 mock.patch.object(self.build, "native_manifest", return_value="windows-amd64 exe a.exe\n"), \
                 contextlib.redirect_stderr(err):

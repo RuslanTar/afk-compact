@@ -7,6 +7,9 @@ pub const NATIVE: &[&str] = &["auto", "begin", "cache", "checkpoint", "claim", "
 /// Whether Windows routes to it at all (TGT-3).
 pub const WINDOWS_ROUTED: bool = false;
 
+/// This table's digest, which the program holds so that tools/gates can tell it from another's (tools/lib/winswitch.py).
+pub const MARK: &str = "store-entry-table routed=0 1d884f3ebd81b6e7";
+
 /// A hook's watchdog: its event's timeout minus 0.3 s, in ms (HOOK-4).
 pub fn watchdog_ms(event: &str) -> i64 {
     match event {

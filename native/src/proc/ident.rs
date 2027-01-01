@@ -75,8 +75,9 @@
 //! - **Where the walk starts.** The parent; for a hook, whose parent is the launcher's shell, that
 //!   shell's parent, as the launcher tells it in STORE_LAUNCHER_PARENT (main.pl gets the same text
 //!   as an argument): `<the shell's pid>:<its parent>`, read only while that shell is still this
-//!   process's parent, so a value from anywhere else counts for nothing. Not on Windows, where the
-//!   launcher's pids are Git Bash's own and name other processes here.
+//!   process's parent, so a value from anywhere else counts for nothing. Not on Windows: the sh
+//!   launcher's pids are Git Bash's own and name other processes here, and the Windows entry's, which are
+//!   real ones, are not needed, since the walk steps over the entry as over any other parent.
 //! - **The start time from classic-alive.json.** `claude_pid` takes the session's folder
 //!   (rc::sid_dir) as an argument, None for no session; hook SessionStart, which writes that file,
 //!   never reads it (`own_start`, Perl's `$OWN_START`). The record's value is passed on as it is, a number, bytes or

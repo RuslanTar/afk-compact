@@ -41,6 +41,8 @@ struct Native {
 }
 
 pub fn run() -> u32 {
+    // (in the program's bytes, for tools/gates)
+    std::hint::black_box(table::MARK);
     let mut args = sys::args();
     // (as the sh shim: the fallback of a hook whose perl was too old)
     let fallback = args.first().is_some_and(|a| a == "--fallback-hook");

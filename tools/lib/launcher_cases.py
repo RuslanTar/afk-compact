@@ -107,16 +107,16 @@ PLAN_OTHER = ["§6.8"]
 TAGS = {"windows", "sh", "unix", "native-target", "test-build", "slow"}
 TOP_KEYS = {"id", "spec", "covers", "tags", "note", "env", "steps"}
 STEP_TAGS = {"windows", "sh", "unix"}
-PERL_KINDS = ("fake", "fake-backslash", "programfiles", "path", "real", "none")
+PERL_KINDS = ("fake", "fake-backslash", "programfiles", "git-path", "path", "real", "none")
 ROW_TYPES = {"int": int, "string": str, "null": type(None)}
 WATCHDOG_EARLY_S = 0.45    # the watchdog bounds: timeout - 0.45 s .. the timeout itself (SPEC.md §11)
 WATCHDOG_LATE_S = 0.0
 LATE_RUNS = 5    # runs of a step that only ended too late: a loaded host delays some runs, a late watchdog every one
 STEP_KEYS = {"argv", "env", "uname", "manifest", "manifest_text", "native", "plugin", "perl", "node", "routing", "stdin",
-             "stdin_hex", "stdin_repeat", "stdout_mode", "signal", "table", "files", "expect", "flag_expect", "note", "tags"}
+             "stdin_hex", "stdin_repeat", "stdout_mode", "signal", "table", "files", "links", "ages", "foreign", "expect", "flag_expect", "note", "tags"}
 FLAGS = ("0", "1")    # flag_expect's keys: the entry's windows_routed flag (SPEC.md §11)
 EXPECT_KEYS = {"exit", "stdout", "stdout_hex", "stdout_re", "stderr", "stderr_empty", "note", "ms_min",
-               "ms_max", "watchdog", "stdin_copy", "stdin_drained", "argv_copy", "pids_gone_ms", "group_empty", "row",
+               "ms_max", "watchdog", "stdin_copy", "stdin_drained", "argv_copy", "pids_gone_ms", "pids_stay", "group_empty", "row",
                "untouched", "glob_count", "modes"}
 PLUGIN_KEYS = {"main_pl", "main_pl_mode", "plugin_json", "link", "test_stage"}
 MARK = ".store-test-stage"    # the test-stage marker (plugin/helper/lib/testgate.pm's $MARK)
@@ -307,6 +307,9 @@ def shape_problems(case, path):
             if not isinstance(nm, str) or any(x in ("", ".", "..") for x in nm.split("/")) or "\\" in nm or ":" in nm:
                 bad.append("step {}: native {!r} is not a plain name under scripts/native (no `.`, `..` or empty part, "
                            "no `\\` or `:`)".format(i, name))
+        for k, kind in (("links", dict), ("ages", dict), ("foreign", list)):
+            if k in st and not isinstance(st[k], kind):
+                bad.append("step {}: {} is a JSON {}".format(i, k, "object" if kind is dict else "list"))
         sig = st.get("signal")
         if sig is not None and (not isinstance(sig, dict) or sig.get("sig") not in SIGNALS):
             bad.append("step {}: signal needs sig, one of {}".format(i, sorted(SIGNALS)))
@@ -1277,14 +1280,14 @@ class Runner:
             path.append(nb)
             env["STUB_NODE_VERSION"] = st["node"]
         perl = st.get("perl", "fake")
-        if perl in ("path", "fake-backslash", "programfiles") and not e.win_entry:
+        if perl in ("path", "fake-backslash", "programfiles", "git-path") and not e.win_entry:
             perl = "fake"
         if perl == "path":    # Windows: a perl.exe on PATH that is not Git Bash's
             bd = os.path.join(work, "bin")
             os.makedirs(bd)
             shutil.copyfile(e.stub, os.path.join(bd, "perl.exe"))
             path.append(bd)
-        elif perl in ("fake", "fake-backslash", "programfiles"):
+        elif perl in ("fake", "fake-backslash", "programfiles", "git-path"):
             if e.win_entry:
                 # Git Bash's Perl: CLAUDE_CODE_GIT_BASH_PATH names <git>/bin/bash.exe (fake: in the
                 # W-PATH-1 form; fake-backslash: as Windows writes it), or programfiles: the Git
@@ -1298,6 +1301,10 @@ class Runner:
                     env["CLAUDE_CODE_GIT_BASH_PATH"] = win_form(bash)
                 elif perl == "fake-backslash":
                     env["CLAUDE_CODE_GIT_BASH_PATH"] = bash.replace("/", "\\")
+                elif perl == "git-path":    # the Git that PATH shows by its git.exe (PERL-2)
+                    os.makedirs(os.path.join(git, "cmd"))
+                    shutil.copyfile(e.stub, os.path.join(git, "cmd", "git.exe"))
+                    path.append(os.path.join(git, "cmd"))
             else:
                 bd = os.path.join(work, "bin")
                 os.makedirs(bd)
@@ -1368,6 +1375,7 @@ class Runner:
             with open(f, "wb") as fh:
                 fh.write(data)
             self.seeded[rel] = data
+        self.dress(st, vals, work)
         call = dst
         link = plug.get("link")
         links = []    # (target, link) pairs, made in order; only os.symlink's failure is NOT RUN
@@ -1413,6 +1421,31 @@ class Runner:
         if WINDOWS and not e.win_entry:
             call = win_form(call)    # sh takes the shim's folder from $0 at its last `/`
         return call, env, vals
+
+    def dress(self, st, vals, work):
+        """The step's links, foreign and ages: what stands at a path before the call besides its text."""
+        for rel, to in (st.get("links") or {}).items():
+            at, to = (self.guard_path(subst(x, vals), work, "a seeded link") for x in (rel, to))
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+            try:
+                if WINDOWS and os.path.isdir(to):    # a junction needs no privilege
+                    import _winapi
+                    _winapi.CreateJunction(os.path.normpath(to), os.path.normpath(at))
+                else:
+                    os.symlink(to, at)
+            except (OSError, NotImplementedError) as x:
+                raise NotHere("cannot make a link here: {}".format(x))
+        for rel in st.get("foreign") or []:
+            f = self.guard_path(subst(rel, vals), work, "a file of another owner")
+            if not WINDOWS:
+                raise NotHere("a file of another owner: made on Windows only")
+            # the Administrators group, which an elevated session may name as an owner
+            r = subprocess.run(["icacls", os.path.normpath(f), "/setowner", "*S-1-5-32-544"], capture_output=True, text=True)
+            if r.returncode != 0:
+                raise NotHere("cannot give a file another owner here: {}".format((r.stdout + r.stderr).strip()[-200:]))
+        for rel, s in (st.get("ages") or {}).items():    # seconds before now; below 0: ahead of it
+            f = self.guard_path(subst(rel, vals), work, "a dated file")
+            os.utime(f, (time.time() - s,) * 2)
 
     def arrow_shown(self, call, shown):
         """Windows, root-link-arrow (arrow_plan): the case tests the shim's read after `<link> -> `
@@ -1658,6 +1691,7 @@ class Runner:
 
     def check(self, exp, work, vals, argv, stdin, rc, ms, proc, t0, snaps):
         bad = []
+        vals = dict(vals, ENTRY_PID=str(proc.pid), RUNNER_PID=str(os.getpid()))
         with open(os.path.join(work, ".stdout"), "rb") as f:
             out = f.read()
         with open(os.path.join(work, ".stderr"), "rb") as f:
@@ -1731,6 +1765,12 @@ class Runner:
             if left:
                 bad.append("helper processes {} still run {} ms after the start".format(left, exp["pids_gone_ms"]))
                 self.end_pids(left)
+        if "pids_stay" in exp:    # what a command left running on purpose goes on; the runner ends it
+            pf = os.path.join(work, "pids")
+            left = self.running([int(x) for x in slurp(pf).split()] if os.path.exists(pf) else [])
+            if len(left) != exp["pids_stay"]:
+                bad.append("{} of the stub's processes still run after the entry, want {}".format(len(left), exp["pids_stay"]))
+            self.end_pids(left)
         if exp.get("group_empty") and not WINDOWS:
             n = pg_count(proc.pid)
             end = time.monotonic() + 1.0

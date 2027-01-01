@@ -7,7 +7,7 @@
  "tags": [
   "windows"
  ],
- "note": "a path operand reaches Git Bash's Perl as `/c/x`: in both spellings of a flag, behind a flag that takes no value, with backslashes, a share's with its slashes, each word of a flag that takes several (steps 1-6); a text, an unknown flag's value and a word of a subcommand that takes no path stay (1, 5, 7); the native helper gets every argument as it was given and reads `/c/x` itself (8)",
+ "note": "a path operand reaches Git Bash's Perl as `/c/x`: in both spellings of a flag, behind a flag that takes no value, with backslashes, each word of a flag that takes several (steps 1-6); a text, an unknown flag's value and a word of a subcommand that takes no path stay (1, 5, 7); the native helper gets every argument as it was given and reads `/c/x` itself (8). $PLUGIN is the C:/ form, $WORK the one with backslashes; shares and the whole table: native/src/entry/border.rs, tests/launcher/path-operands.tsv",
  "env": {
   "STORE_TEST_MODE": "1",
   "STORE_NATIVE_SUBS": ""
@@ -18,47 +18,47 @@
     "auto",
     "sent",
     "--dir",
-    "C:/w x/.watch",
+    "$PLUGIN/w x/.watch",
     "--json",
-    "{\"q\":\"C:/x\"}"
+    "{\"q\":\"$PLUGIN/x\"}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir /c/w x/.watch --json {\"q\":\"C:/x\"} fallback=\n"
+    "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir $WORK_MSYS/p/w x/.watch --json {\"q\":\"$PLUGIN/x\"} fallback=\n"
    }
   },
   {
    "argv": [
     "auto",
     "sent",
-    "--dir=c:\\w\\x"
+    "--dir=$WORK/w/x"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir=/c/w/x fallback=\n"
+    "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir=$WORK_MSYS/w/x fallback=\n"
    }
   },
   {
    "argv": [
     "measure",
     "--all",
-    "C:/h.md",
-    "--copy=D:/c.md"
+    "$PLUGIN/h.md",
+    "--copy=$PLUGIN/c.md"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "perl $PLUGIN/helper/main.pl measure --all /c/h.md --copy=/d/c.md fallback=\n"
+    "stdout": "perl $PLUGIN/helper/main.pl measure --all $WORK_MSYS/p/h.md --copy=$WORK_MSYS/p/c.md fallback=\n"
    }
   },
   {
    "argv": [
     "locate",
     "--arg",
-    "C:/h.md"
+    "$PLUGIN/h.md"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "perl $PLUGIN/helper/main.pl locate --arg /c/h.md fallback=\n"
+    "stdout": "perl $PLUGIN/helper/main.pl locate --arg $WORK_MSYS/p/h.md fallback=\n"
    }
   },
   {
@@ -66,43 +66,43 @@
     "restart",
     "gate",
     "--launch",
-    "C:/l",
+    "$PLUGIN/l",
     "--job-dir",
-    "C:\\j",
+    "$WORK/j",
     "--short",
-    "C:/s"
+    "$PLUGIN/s"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "perl $PLUGIN/helper/main.pl restart gate --launch /c/l --job-dir /c/j --short C:/s fallback=\n"
+    "stdout": "perl $PLUGIN/helper/main.pl restart gate --launch $WORK_MSYS/p/l --job-dir $WORK_MSYS/j --short $PLUGIN/s fallback=\n"
    }
   },
   {
    "argv": [
     "evidence",
     "--keep",
-    "C:/a",
-    "\\\\srv\\s\\b",
+    "$PLUGIN/a",
+    "$WORK/b",
     "r/x",
     "--stage",
-    "/c/s"
+    "$WORK_MSYS/s"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "perl $PLUGIN/helper/main.pl evidence --keep /c/a //srv/s/b r/x --stage /c/s fallback=\n"
+    "stdout": "perl $PLUGIN/helper/main.pl evidence --keep $WORK_MSYS/p/a $WORK_MSYS/b r/x --stage $WORK_MSYS/s fallback=\n"
    }
   },
   {
    "argv": [
     "queue-add",
     "--question",
-    "C:/x",
-    "--topic=C:/y",
-    "C:/z"
+    "$PLUGIN/x",
+    "--topic=$PLUGIN/y",
+    "$PLUGIN/z"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "perl $PLUGIN/helper/main.pl queue-add --question C:/x --topic=C:/y C:/z fallback=\n"
+    "stdout": "perl $PLUGIN/helper/main.pl queue-add --question $PLUGIN/x --topic=$PLUGIN/y $PLUGIN/z fallback=\n"
    }
   },
   {
@@ -110,16 +110,16 @@
     "auto",
     "sent",
     "--dir",
-    "C:/w",
+    "$PLUGIN/w",
     "--stage",
-    "/c/s"
+    "$WORK_MSYS/s"
    ],
    "env": {
     "STORE_NATIVE_SUBS": "auto"
    },
    "expect": {
     "exit": 0,
-    "stdout": "stub auto sent --dir C:/w --stage /c/s root=$PLUGIN fallback=\n"
+    "stdout": "stub auto sent --dir $PLUGIN/w --stage $WORK_MSYS/s root=$PLUGIN fallback=\n"
    },
    "manifest": [
     "* exe stub$EXE"

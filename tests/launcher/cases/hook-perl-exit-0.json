@@ -2,9 +2,10 @@
  "id": "hook-perl-exit-0",
  "spec": [
   "HOOK-8",
-  "CMD-1"
+  "CMD-1",
+  "MISS-1"
  ],
- "note": "a hook that runs in the real Perl exits 0 with empty stderr whatever main.pl does (exit 2 after a stderr line, die); a command passes main.pl's exit code and stderr through",
+ "note": "a hook that runs in the real Perl exits 0 with empty stderr whatever main.pl does (exit 2 after a stderr line, die); a command passes main.pl's exit code and stderr through; a hook whose perl ends on a signal or with another code of its own leaves the row of a missing helper (step 4: the payload is read by then, so its sid is unknown)",
  "env": {
   "STORE_TEST_MODE": "1",
   "STORE_NATIVE_SUBS": ""
@@ -53,6 +54,30 @@
     "exit": 2,
     "stdout": "out\n",
     "stderr": "boom\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STUB_DO": "kill"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/unknown.classic.jsonl",
+     "fields": {
+      "ev": "helper_runtime_missing",
+      "sid": "unknown",
+      "event": "Stop"
+     },
+     "lines": 1,
+     "lf": true
+    }
    }
   }
  ]

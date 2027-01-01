@@ -178,108 +178,32 @@ mod tests {
         out.join("|")
     }
 
-    #[test]
-    fn operands_as_each_side_spells_them() {
-        for (given, perl) in [
-            (
-                &["auto", "sent", "--dir", "C:/w x/.watch", "--json", "{}"][..],
-                "auto|sent|--dir|/c/w x/.watch|--json|{}",
-            ),
-            (&["auto", "sent", "--dir=C:/w"], "auto|sent|--dir=/c/w"),
-            (
-                &["risk", "--cmd-file", "D:/t/a b.txt", "--cwd", "C:/"],
-                "risk|--cmd-file|/d/t/a b.txt|--cwd|/c/",
-            ),
-            (&["measure", "C:/h.md"], "measure|/c/h.md"),
-            (
-                &["measure", "--all", "C:/h.md", "--copy=C:/c"],
-                "measure|--all|/c/h.md|--copy=/c/c",
-            ),
-            (
-                &["measure", "--nonce", "C:/h.md", "C:/i.md"],
-                "measure|--nonce|C:/h.md|/c/i.md",
-            ),
-            (&["locate", "--arg=C:/h.md"], "locate|--arg=/c/h.md"),
-            (
-                &[
-                    "restart",
-                    "gate",
-                    "--launch",
-                    "C:/l",
-                    "--job-dir",
-                    "C:/j",
-                    "--short",
-                    "C:/s",
-                ],
-                "restart|gate|--launch|/c/l|--job-dir|/c/j|--short|C:/s",
-            ),
-            (
-                &[
-                    "evidence", "--keep", "C:/a", "C:/b", "r", "--stage", "C:/s", "C:/no",
-                ],
-                "evidence|--keep|/c/a|/c/b|r|--stage|/c/s|C:/no",
-            ),
-            (
-                &["evidence", "--keep=C:/a", "C:/b"],
-                "evidence|--keep=/c/a|/c/b",
-            ),
-            (
-                &["restore-evidence", "C:/h.md", "--to", "C:/d"],
-                "restore-evidence|/c/h.md|--to|/c/d",
-            ),
-            (
-                &["handoff", "read", "--part", "1", "C:/h.md"],
-                "handoff|read|--part|1|/c/h.md",
-            ),
-            (&["stash", "--", "C:/x"], "stash|--|/c/x"),
-        ] {
-            assert_eq!(all(to_git_bash, given), perl, "{given:?}");
-            assert_eq!(
-                all(to_git_bash, &perl.split('|').collect::<Vec<_>>()),
-                perl,
-                "turned twice"
-            );
-            assert_eq!(
-                all(to_windows, &perl.split('|').collect::<Vec<_>>()),
-                given.join("|"),
-                "back"
-            );
-        }
-        for (given, perl) in [
-            (
-                &["pin", "--resumed-from", r"c:\t\a b"][..],
-                "pin|--resumed-from|/c/t/a b",
-            ),
-            (&["stash", r"\\?\C:\x"], "stash|/c/x"),
-            (&["stash", r"\\srv\s\x"], "stash|//srv/s/x"),
-        ] {
-            assert_eq!(all(to_git_bash, given), perl, "{given:?}");
-        }
-        assert_eq!(all(to_windows, &["stash", "/c"]), "stash|C:/");
-        assert_eq!(all(to_windows, &["stash", "/C/x"]), "stash|C:/x");
+    fn repo(rel: &str) -> String {
+        std::fs::read_to_string(format!("{}/../{rel}", env!("CARGO_MANIFEST_DIR"))).unwrap()
     }
 
     #[test]
-    fn what_is_no_path_operand_stays() {
-        for l in [
-            &["begin", "--topic", "C:/x"][..],
-            &["begin", "--topic=C:/x"],
-            &["queue-add", "--question", "C:/x or D:/y?"],
-            // a value may look like a flag, and the word behind it is then no value
-            &["begin", "--topic", "--cwd", "C:/x"],
-            &["log", "--json", "C:/x", "C:/y"],
-            &["auto", "sent", "--json", "C:/x"],
-            &["receipt", "--bg", "C:/x"],
-            &["risk", "--cmd-file", "C:x", "--cwd", "rel/x"],
-            &["ident", "C:/x"],
-            &["settings", "set", "C:/x"],
-            &["auto", "--unknown", "C:/x", "C:/y"],
-            &["C:/x"],
-            &["stash", "--dir"],
-            &[],
-        ] {
-            assert_eq!(all(to_git_bash, l), l.join("|"));
+    fn operands_as_each_side_spells_them() {
+        let text = repo("tests/launcher/path-operands.tsv");
+        let rows = text.lines().filter(|l| !l.starts_with('#')).skip(1);
+        let mut n = 0;
+        for l in rows {
+            let [given, perl, back] = l.split('\t').collect::<Vec<_>>()[..] else {
+                panic!("{l}");
+            };
+            let perl = if perl == "=" { given } else { perl };
+            let words = |t| str::split(t, '|').collect::<Vec<_>>();
+            assert_eq!(all(to_git_bash, &words(given)), perl);
+            assert_eq!(all(to_git_bash, &words(perl)), perl, "turned twice");
+            if back == "back" {
+                assert_eq!(all(to_windows, &words(perl)), given);
+            }
+            n += 1;
         }
+        assert!(n > 30, "{n}");
+        assert_eq!(all(to_git_bash, &[]), "");
+        assert_eq!(all(to_windows, &["stash", "/c"]), "stash|C:/");
+        assert_eq!(all(to_windows, &["stash", "/C/x"]), "stash|C:/x");
         for l in [
             &["stash", "/tmp/x"][..],
             &["stash", "/"],
@@ -292,11 +216,27 @@ mod tests {
         }
     }
 
+    /// The sh launcher turns the same words when it falls back to Perl.
+    #[test]
+    fn the_launcher_has_the_same_lists() {
+        let text = repo("src/launcher.tmpl");
+        for (name, list) in [
+            ("store_path_flags", &PATH_FLAGS[..]),
+            ("store_many_flags", &MANY),
+            ("store_lone_flags", &LONE),
+            ("store_bare_subs", &BARE),
+        ] {
+            let line = format!("\n{name}='{}'\n", list.join(" "));
+            assert!(text.contains(&line), "{line}");
+        }
+        let but = LONE_BUT.map(|(s, f)| format!("{s}:{f}")).join(" | ");
+        assert!(text.contains(&format!("          {but}) ;;\n")), "{but}");
+    }
+
     /// tests/contract/cli.json's flags: each that takes no value is known as one, and every path flag is there.
     #[test]
     fn the_flags_of_the_contract() {
-        let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/contract/cli.json");
-        let text = std::fs::read_to_string(p).unwrap();
+        let text = repo("tests/contract/cli.json");
         let mut seen: Vec<(String, String, bool)> = Vec::new();
         let (mut sub, mut name) = (String::new(), String::new());
         for l in text.lines() {

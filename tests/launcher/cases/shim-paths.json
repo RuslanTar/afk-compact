@@ -1,0 +1,158 @@
+{
+ "id": "shim-paths",
+ "spec": [
+  "CMD-3",
+  "PERL-2"
+ ],
+ "tags": [
+  "sh"
+ ],
+ "note": "the sh shim's own fall-back to Perl: once Windows routes, a path operand reaches Git Bash's Perl as `/c/x`, by the Windows entry's rule (entry-paths, the same words); while nothing routes there, and on any other system, every word stays as it was given. On unix $WORK_MSYS is $WORK, so both halves want the same words there",
+ "env": {
+  "STORE_TEST_MODE": "1",
+  "STORE_NATIVE_SUBS": ""
+ },
+ "steps": [
+  {
+   "argv": [
+    "auto",
+    "sent",
+    "--dir",
+    "$PLUGIN/w x/.watch",
+    "--json",
+    "{\"q\":\"$PLUGIN/x\"}"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir $PLUGIN/w x/.watch --json {\"q\":\"$PLUGIN/x\"} fallback=\n"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir $WORK_MSYS/p/w x/.watch --json {\"q\":\"$PLUGIN/x\"} fallback=\n"
+    }
+   }
+  },
+  {
+   "argv": [
+    "auto",
+    "sent",
+    "--dir=$WORK/w/x"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir=$WORK/w/x fallback=\n"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir=$WORK_MSYS/w/x fallback=\n"
+    }
+   }
+  },
+  {
+   "argv": [
+    "measure",
+    "--all",
+    "$PLUGIN/h.md",
+    "--copy=$PLUGIN/c.md"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl measure --all $PLUGIN/h.md --copy=$PLUGIN/c.md fallback=\n"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl measure --all $WORK_MSYS/p/h.md --copy=$WORK_MSYS/p/c.md fallback=\n"
+    }
+   }
+  },
+  {
+   "argv": [
+    "locate",
+    "--arg",
+    "$PLUGIN/h.md"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl locate --arg $PLUGIN/h.md fallback=\n"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl locate --arg $WORK_MSYS/p/h.md fallback=\n"
+    }
+   }
+  },
+  {
+   "argv": [
+    "restart",
+    "gate",
+    "--launch",
+    "$PLUGIN/l",
+    "--job-dir",
+    "$WORK/j",
+    "--short",
+    "$PLUGIN/s"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl restart gate --launch $PLUGIN/l --job-dir $WORK/j --short $PLUGIN/s fallback=\n"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl restart gate --launch $WORK_MSYS/p/l --job-dir $WORK_MSYS/j --short $PLUGIN/s fallback=\n"
+    }
+   }
+  },
+  {
+   "argv": [
+    "evidence",
+    "--keep",
+    "$PLUGIN/a",
+    "$WORK/b",
+    "r/x",
+    "--stage",
+    "$WORK_MSYS/s"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl evidence --keep $PLUGIN/a $WORK/b r/x --stage $WORK_MSYS/s fallback=\n"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl evidence --keep $WORK_MSYS/p/a $WORK_MSYS/b r/x --stage $WORK_MSYS/s fallback=\n"
+    }
+   }
+  },
+  {
+   "argv": [
+    "queue-add",
+    "--question",
+    "$PLUGIN/x",
+    "--topic=$PLUGIN/y",
+    "$PLUGIN/z"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl queue-add --question $PLUGIN/x --topic=$PLUGIN/y $PLUGIN/z fallback=\n"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl queue-add --question $PLUGIN/x --topic=$PLUGIN/y $PLUGIN/z fallback=\n"
+    }
+   }
+  }
+ ]
+}
