@@ -112,8 +112,8 @@ impl Native {
             env: &env,
             io: [Io::Nul; 3],
         };
-        match sys::start(start) {
-            Ok(kid) if kid.ends_within(RUN_MS) == Some(ANSWER) => Answer::Good,
+        match sys::start(start).map(|kid| kid.ends_within(RUN_MS)) {
+            Ok(Some(ANSWER)) => Answer::Good,
             _ => Answer::Bad,
         }
     }

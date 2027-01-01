@@ -12,7 +12,7 @@
    "argv": [
     "ident",
     "--note",
-    "héllo 日本語 🙂",
+    "h\u00e9llo \u65e5\u672c\u8a9e \ud83d\ude42",
     "",
     "two words",
     "q\"uote's",
@@ -41,7 +41,7 @@
    "argv": [
     "ident",
     "--note",
-    "héllo 日本語 🙂",
+    "h\u00e9llo \u65e5\u672c\u8a9e \ud83d\ude42",
     "",
     "two words",
     "q\"uote's",
@@ -71,7 +71,7 @@
    "argv": [
     "hook",
     "Stop",
-    "é"
+    "\u00e9"
    ],
    "manifest": [
     "* exe stub$EXE"
@@ -226,7 +226,7 @@
    "argv": [
     "ident",
     "--note",
-    "héllo 日本語 🙂",
+    "h\u00e9llo \u65e5\u672c\u8a9e \ud83d\ude42",
     "",
     "two words",
     "q\"uote's",
@@ -298,7 +298,7 @@
    },
    "expect": {
     "exit": 0,
-    "stdout": "env XS=x�y\n"
+    "stdout": "env XS=x\ufffdy\n"
    }
   },
   {
@@ -322,7 +322,52 @@
    },
    "expect": {
     "exit": 0,
-    "stdout": "stub ident root=$PLUGIN fallback=\nenv XS=x�y\n"
+    "stdout": "stub ident root=$PLUGIN fallback=\nenv XS=x\ufffdy\n"
+   }
+  },
+  {
+   "argv": [
+    "ident",
+    "C:\\a b\\",
+    "C:/x \"y\" \\\"",
+    "\\\\srv\\share\\",
+    "a\\\\b",
+    "{\"a\":\"C:\\\\x\"}",
+    "{a,b}",
+    "~",
+    "~/x",
+    "'q'",
+    "''",
+    "@f",
+    "--x=C:\\d\\*",
+    "a\\\"",
+    "one\ntwo",
+    "%PATH%",
+    "${x}",
+    "C:",
+    "\"",
+    "\\"
+   ],
+   "perl": "real",
+   "tags": [
+    "windows"
+   ],
+   "plugin": {
+    "main_pl": "open my $f, '>:raw', $ENV{ARGV_OUT} or die qq(argv: $!\\n); print {$f} map { qq($_\\0) } @ARGV; close $f or die qq(argv: $!\\n);\n"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "ARGV_OUT": "$WORK/argv"
+   },
+   "files": {
+    "$WORK/a": "",
+    "$WORK/b": ""
+   },
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv",
+    "note": "helper=perl reason="
    }
   }
  ]

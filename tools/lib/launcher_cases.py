@@ -1181,7 +1181,8 @@ class Runner:
         real = os.path.realpath(p)
         self.plugin_forms = ()
         vals = {"WORK": work, "HOME": os.path.join(work, "home"), "SID": DEFAULT_SID, "NAME": e.name, "EXE": exe,
-                "TARGET": DEFAULT_TARGET, "PLUGIN_BS": real.replace("/", "\\"), "WORK_MSYS": msys_form(work)}
+                "TARGET": DEFAULT_TARGET, "PLUGIN_BS": real.replace("/", "\\"), "WORK_MSYS": msys_form(work),
+                "MIRROR": msys_form(real).lstrip("/")}
         if e.win_entry or (WINDOWS and e.windows_routed == 1):
             # ENT-2's W-PATH-1 form: the Windows entry's, and from the windows_routed flip the sh
             # shim's under Git Bash too (it converts its root with `cygpath -m`, SPEC.md ENT-2)

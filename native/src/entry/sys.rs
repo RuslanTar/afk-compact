@@ -517,31 +517,3 @@ pub fn parent(pid: u32) -> Option<u32> {
     }
     None
 }
-
-/// The parent's process id, from a snapshot: where the helper's walk to Claude Code starts (HOOK-8).
-pub fn parent(pid: u32) -> Option<u32> {
-    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
-        TH32CS_SNAPPROCESS,
-    };
-    // SAFETY: a snapshot of our own, checked before it is owned; the entry has its size set.
-    unsafe {
-        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snap == INVALID_HANDLE_VALUE {
-            return None;
-        }
-        let snap = OwnedHandle::from_raw_handle(snap.cast());
-        let mut e = PROCESSENTRY32W {
-            dwSize: size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut more = Process32FirstW(raw(&snap), &mut e) != 0;
-        while more {
-            if e.th32ProcessID == pid {
-                return Some(e.th32ParentProcessID);
-            }
-            more = Process32NextW(raw(&snap), &mut e) != 0;
-        }
-    }
-    None
-}

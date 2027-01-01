@@ -1,0 +1,373 @@
+{
+ "id": "entry-known-bad",
+ "spec": [
+  "SEL-7",
+  "HOOK-7"
+ ],
+ "tags": [
+  "windows"
+ ],
+ "note": "SEL-7 in the Windows entry: an empty marker of this user's, no older than the file, sends a routed call to Perl (step 1); one that is not empty, a forced call and a machine with no Perl go native (2-4); the main session start asks the file: a good one runs and leaves no marker (5), a good one with a marker runs in Perl once and loses it (6), one that cannot start, answers with another code or hangs runs in Perl and gets one (7-9); a page asks nothing (10); no marker in a git work tree (11); a hook that ends with another code than 0, or cannot start, leaves one (12, 13), a forced one none (14)",
+ "steps": [
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "files": {
+    "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/stub$EXE": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl status fallback=exec-failed\n",
+    "note": "helper=perl reason=exec-failed",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 1
+    }
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "files": {
+    "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/stub$EXE": "x"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub status root=$PLUGIN fallback=\n",
+    "note": "helper=native target=$TARGET"
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "files": {
+    "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/stub$EXE": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub status root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "perl": "none",
+   "files": {
+    "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/stub$EXE": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub status root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook SessionStart root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 0
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "files": {
+    "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/stub$EXE": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=exec-failed\nstdin={\"session_id\":\"$SID\"}\n",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 0
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=exec-failed\nstdin={\"session_id\":\"$SID\"}\n",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 1
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "status",
+    "STUB_PROBE": "3"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=exec-failed\nstdin={\"session_id\":\"$SID\"}\n",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 1
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "STUB_PROBE": "hang"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=exec-failed\nstdin={\"session_id\":\"$SID\"}\n",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 1
+    },
+    "ms_max": 3000
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "STUB_PROBE": "3",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook SessionStart --page 1 root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 0
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "files": {
+    "$HOME/.git/HEAD": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=exec-failed\nstdin={\"session_id\":\"$SID\"}\n",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 0
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "STUB_DO": "exit:3"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 1
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 1
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "STORE_HELPER": "native",
+    "STUB_DO": "exit:3"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 0
+    }
+   }
+  }
+ ]
+}

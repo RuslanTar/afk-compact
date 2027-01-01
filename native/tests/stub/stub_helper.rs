@@ -45,6 +45,9 @@ fn main() {
         .collect();
     let me = std::env::current_exe().unwrap();
     let role = me.file_stem().unwrap().to_string_lossy().to_lowercase();
+    if role == "perl" {
+        args = msys::args().unwrap_or(args);
+    }
     let orders = env("STUB_DO");
     let orders: Vec<&str> = orders.split_whitespace().collect();
     let first = |args: &[String]| args.first().cloned().unwrap_or_default();
@@ -95,8 +98,12 @@ fn main() {
         }
         // the probe's start (SEL-7): a usage line and 64, before anything is read or written
         _ if args.is_empty() => {
+            let other = env("STUB_PROBE");
+            if other == "hang" {
+                std::thread::sleep(Duration::from_secs(30));
+            }
             eprintln!("usage: stub <subcommand>");
-            std::process::exit(64);
+            std::process::exit(other.parse().unwrap_or(64));
         }
         _ => helper(&args),
     }
@@ -164,6 +171,48 @@ fn wait(own: bool, pids: Option<&str>) {
             std::process::exit(0);
         }
         std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// The arguments as Git Bash's programs read their command line (Cygwin's start, for words in quotes): a
+/// backslash stands before a quote or another one, and an empty pair of single quotes in front of a
+/// word is nothing. argv-non-ascii shows the same words through the real Perl.
+#[cfg(windows)]
+mod msys {
+    unsafe extern "system" {
+        fn GetCommandLineW() -> *const u16;
+    }
+
+    pub fn args() -> Option<Vec<String>> {
+        // SAFETY: the process's own command line, NUL-ended, never freed.
+        let line = unsafe {
+            let p = GetCommandLineW();
+            let n = (0..).take_while(|&i| *p.add(i) != 0).count();
+            String::from_utf16_lossy(std::slice::from_raw_parts(p, n))
+        };
+        let mut rest = line.strip_prefix('"')?.split_once('"')?.1;
+        let mut out = Vec::new();
+        while let Some(r) = rest.strip_prefix(' ') {
+            let mut chars = r.strip_prefix("''").unwrap_or(r).strip_prefix('"')?.chars();
+            let mut word = String::new();
+            loop {
+                match chars.next()? {
+                    '"' => break,
+                    '\\' if chars.as_str().starts_with(['\\', '"']) => word.push(chars.next()?),
+                    c => word.push(c),
+                }
+            }
+            out.push(word);
+            rest = chars.as_str();
+        }
+        Some(out)
+    }
+}
+
+#[cfg(not(windows))]
+mod msys {
+    pub fn args() -> Option<Vec<String>> {
+        None
     }
 }
 
