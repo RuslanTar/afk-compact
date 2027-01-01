@@ -84,8 +84,8 @@ pub fn listed(l: &S, range: &Rc<Re>) -> Option<(S, Vec<S>)> {
             let r = c.s(0);
             let ids = written(&r);
             if ids.is_none()
-                || c.s.upto(c.start()).m(r"[/=-]\z", "")
-                || c.s.rest(c.end()).m(r"\A(?:[/-]|\.\w)", "")
+                || c.s.behind(c.start(), b"/=-")
+                || c.s.next(c.end(), 2).m(r"\A(?:[/-]|\.\w)", "")
             {
                 bad.set(true);
             }

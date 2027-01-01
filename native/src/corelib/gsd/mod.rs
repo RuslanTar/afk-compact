@@ -886,8 +886,11 @@ fn unquote(c: &PStr) -> PStr {
             return PStr::ascii("Q");
         }
         let runs = every(rx!(r#"\$\(([^()"]*)\)"#), &q);
-        runs.iter()
-            .fold(PStr::ascii("Q"), |s, r| cat!(s, " $(", r.text(1), ")"))
+        let mut b = b"Q".to_vec();
+        for r in &runs {
+            b.extend([b" $(", &r.text(1).b[..], b")"].concat());
+        }
+        PStr { b, utf8: q.utf8 }
     };
     replace(re, c, false, one).0
 }

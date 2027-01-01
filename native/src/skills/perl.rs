@@ -121,6 +121,19 @@ impl S {
         self.at(a, self.size())
     }
 
+    /// The `n` characters at an offset, or the fewer there are: for a look at a place, without a copy of the rest.
+    pub fn next(&self, a: usize, n: usize) -> S {
+        let b = &self.0.b[a..];
+        let starts = |(_, c): &(usize, &u8)| !self.0.utf8 || **c & 0xC0 != 0x80;
+        let end = b.iter().enumerate().filter(starts).nth(n);
+        self.at(a, a + end.map_or(b.len(), |(i, _)| i))
+    }
+
+    /// The character before an offset is one of these ASCII ones (`/[...]\z/` on what stands before it).
+    pub fn behind(&self, a: usize, l: &[u8]) -> bool {
+        self.0.b[..a].last().is_some_and(|c| l.contains(c))
+    }
+
     pub fn upto(&self, b: usize) -> S {
         self.at(0, b)
     }
@@ -157,10 +170,14 @@ impl S {
         if x.is_empty() && !(x.0.utf8 && !self.0.utf8) {
             return;
         }
-        if self.0.utf8 == x.0.utf8 {
+        // what is there is never copied for what comes: a text is put together from thousands of parts
+        if x.0.utf8 && !self.0.utf8 {
+            self.0 = self.0.upgraded();
+        }
+        if self.0.utf8 == x.0.utf8 || x.0.b.is_ascii() {
             self.0.b.extend_from_slice(&x.0.b);
         } else {
-            self.0 = util::cat(&[&self.0, &x.0]);
+            self.0.b.extend_from_slice(&x.0.upgraded().b);
         }
     }
 
@@ -896,6 +913,14 @@ mod tests {
     use super::*;
     use std::collections::BTreeSet;
 
+    /// A source file beside this one, read as the test runs.
+    fn source(file: &str) -> String {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/skills")
+            .join(file);
+        std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+    }
+
     /// The raw strings of a source file, its tests left out: every pattern stands in one.
     fn raw(file: &str) -> Vec<String> {
         let code = file.split("#[cfg(test)]").next().unwrap_or("");
@@ -920,24 +945,24 @@ mod tests {
     #[test]
     fn no_pattern_of_the_approvals_or_the_lint_runs_on() {
         let files = [
-            include_str!("approvals/acts.rs"),
-            include_str!("approvals/answers.rs"),
-            include_str!("approvals/carry.rs"),
-            include_str!("approvals/denied.rs"),
-            include_str!("approvals/handoff.rs"),
-            include_str!("approvals/lint.rs"),
-            include_str!("approvals/mod.rs"),
-            include_str!("approvals/moved.rs"),
-            include_str!("approvals/prod.rs"),
-            include_str!("approvals/records.rs"),
-            include_str!("approvals/summary.rs"),
-            include_str!("approvals/words.rs"),
-            include_str!("lint/mod.rs"),
-            include_str!("lint/fix.rs"),
-            include_str!("lint/ids.rs"),
-            include_str!("lint/items.rs"),
+            "approvals/acts.rs",
+            "approvals/answers.rs",
+            "approvals/carry.rs",
+            "approvals/denied.rs",
+            "approvals/handoff.rs",
+            "approvals/lint.rs",
+            "approvals/mod.rs",
+            "approvals/moved.rs",
+            "approvals/prod.rs",
+            "approvals/records.rs",
+            "approvals/summary.rs",
+            "approvals/words.rs",
+            "lint/mod.rs",
+            "lint/fix.rs",
+            "lint/ids.rs",
+            "lint/items.rs",
         ];
-        let mut l: BTreeSet<String> = files.iter().flat_map(|f| raw(f)).collect();
+        let mut l: BTreeSet<String> = files.iter().flat_map(|f| raw(&source(f))).collect();
         assert!(l.len() > 300, "{}", l.len());
         l.extend(DEFS.iter().map(|(name, _, _)| format!("${name}")));
         let word = regex::Regex::new(r"[A-Za-z]{2,}").unwrap();
@@ -979,6 +1004,39 @@ mod tests {
         println!("{hard} patterns, {:?}", &times[times.len() - 12..]);
         assert!(hard > 150, "{hard}");
         assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    /// Parts of either kind give what Perl's `.` gives, and a part added costs its own length: ASCII parts in a
+    /// text of characters took the length of the whole text each.
+    #[test]
+    fn a_part_added_copies_nothing_else() {
+        let kinds = [
+            S(PStr::ascii("")),
+            S(PStr::chars("")),
+            S(PStr::ascii("a")),
+            S(PStr::chars("a")),
+            S(PStr::bytes(b"\xe9")),
+            S(PStr::chars("\u{2014}")),
+        ];
+        for a in &kinds {
+            for b in &kinds {
+                let mut x = a.clone();
+                x.push(b);
+                assert_eq!(x, cat(&[a, b]), "{a:?} {b:?}");
+                if !b.is_empty() {
+                    assert_eq!(x.0.utf8, a.0.utf8 || b.0.utf8, "{a:?} {b:?}");
+                }
+            }
+        }
+        let mut x = S(PStr::chars("\u{2014}"));
+        x.0.b.reserve(1 << 20);
+        let at = x.0.b.as_ptr();
+        for _ in 0..200_000 {
+            x.push(&kinds[2]);
+            x.push(&kinds[4]);
+        }
+        // no new buffer: nothing was copied
+        assert_eq!((x.0.b.as_ptr(), x.len()), (at, 400_001));
     }
 
     /// Reports of many verbs that end in other words: twice the time for each more verb without a memory.
