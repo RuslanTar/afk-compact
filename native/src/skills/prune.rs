@@ -2,8 +2,10 @@
 //! rules): a dry run lists them and prints a plan; `--apply --plan H` deletes exactly that plan.
 //!
 //! **Handed to Perl** (`End::Perl`), always before anything is deleted: a root, a protected entry or a file
-//! or folder to delete with a name that is not ASCII (prune_guard.rs), and on Windows every call, as no
-//! run there has shown these guards to hold. With no Perl the launcher refuses such a call.
+//! or folder to delete with a name that is not ASCII (prune_guard.rs). With no Perl the launcher refuses such
+//! a call. On Windows no call is: Perl under Git Bash reads no `C:/` path, so it would miss what a handoff
+//! cites. There every path is compared in one form (prune_paths.rs), and a run that meets a root, a protected
+//! entry or a copy of a young handoff whose place cannot be told refuses and deletes nothing.
 //!
 //! The deletions follow Perl's order: each file is guarded, then looked at again (gone, or changed since the
 //! plan), then unlinked; then the MANIFEST rows of what is gone are marked; then empty folders go by
@@ -12,6 +14,7 @@
 use super::cli::{self, Cli, End, lit};
 use super::core;
 use super::prune_guard::{Entry, Guard, Verdict, guard, verdict};
+use super::prune_paths::{Heads, folded, key_of, own_name, plain, told};
 use super::sctx::{Sctx, after};
 use super::store::{self, Doc, read_manifest};
 use super::sutil::{
@@ -23,7 +26,7 @@ use crate::corelib::disposable_legacy::disposable_legacy;
 use crate::corelib::settings_rules;
 use crate::corelib::util;
 use crate::jsonc::{self, Num, PStr, Val};
-use crate::plat::fs;
+use crate::plat::{self, OsKind, fs};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 
@@ -34,11 +37,24 @@ const LIST_MAX: usize = 40;
 const TEXT_MAX: usize = 2 * 1024 * 1024;
 const MB: f64 = 1_048_576.0;
 
+const OS: OsKind = OsKind::HOST;
+const WINDOWS: bool = cfg!(windows);
+
 /// A string as a key of a set: the same characters are the same key.
 type Key = Vec<u8>;
 
 fn key(p: &PStr) -> Key {
     p.key_form().into_owned()
+}
+
+/// A file name as a key: on Windows letter case does not count.
+fn name_key(n: &PStr) -> Key {
+    folded(&key(n), OS)
+}
+
+/// A path as a key: on Windows one key for all its spellings.
+fn path_key(p: &PStr) -> Key {
+    key_of(p, OS)
 }
 
 /// prune.pm `_size`.
@@ -92,6 +108,14 @@ fn cut_last(p: &PStr) -> Option<(PStr, PStr)> {
 
 /// prune.pm `_forms`: the path, and with its folder's links resolved.
 fn forms(p: &PStr) -> [Key; 2] {
+    if WINDOWS {
+        let p = plain(p, OS);
+        // a share is never asked for: a text's `//host/x` is most often a web address. One that a drive
+        // stands for is found from the drive's side
+        let asked = told(&p.b, OS).filter(|t| !t.starts_with(b"//"));
+        let real = asked.and_then(|_| abs_path(&p));
+        return [path_key(&p), path_key(real.as_ref().unwrap_or(&p))];
+    }
     let real = cut_last(p).and_then(|(d, b)| {
         let d = if d.b.is_empty() { PStr::ascii("/") } else { d };
         Some(under(&abs_path(&d)?, &b))
@@ -211,6 +235,8 @@ struct Owner {
 struct Draft {
     epoch: i64,
     copies: Vec<Key>,
+    /// The copies whose place cannot be told (Windows).
+    untold: Vec<PStr>,
 }
 
 #[derive(Default)]
@@ -218,6 +244,8 @@ struct Acc {
     docs: Vec<Owner>,
     drafts: Vec<Draft>,
     cited: HashSet<Key>,
+    /// What young handoffs and drafts name as a copy, and nobody can tell where it lies (Windows).
+    untold: Vec<PStr>,
     /// Places in `docs`.
     by_stem: HashMap<Key, usize>,
     by_path: HashMap<Key, usize>,
@@ -290,25 +318,41 @@ fn draft(dir: &PStr) -> Option<Draft> {
         None => sutil::too_deep(&set).map(|_| i64::MAX),
     };
     // of such a row every string counts as a copy: more is kept, never less
+    let mut untold = Vec::new();
     let copies = util::split(&t.b, b'\n').into_iter().flat_map(|l| {
         let row = sutil::json_decode(l);
         let deep = row.is_none().then(|| sutil::too_deep(l)).flatten();
         let copy = row.filter(util::is_hash).and_then(|j| str_at(&j, "copy"));
+        untold.extend(copy.iter().filter(|c| placeless(c)).cloned());
         deep.unwrap_or_default().into_iter().chain(copy)
     });
+    let copies = copies.flat_map(|c| forms(&c)).collect();
     Some(Draft {
         epoch: newest(dir).max(began.unwrap_or(i64::MIN)),
-        copies: copies.flat_map(|c| forms(&c)).collect(),
+        copies,
+        untold,
     })
 }
 
-/// prune.pm `_cite`: what a young document cites stays: its MANIFEST rows, and the paths in its text.
-fn cite(cited: &mut HashSet<Key>, c: &Sctx, d: &Owner) {
+/// A copy's path that names no place on Windows; `-` and nothing stand for no copy.
+fn placeless(p: &PStr) -> bool {
+    WINDOWS && !matches!(p.b.as_slice(), b"" | b"-") && told(&p.b, OS).is_none()
+}
+
+/// prune.pm `_cite`: what a young document cites stays: its MANIFEST rows, and the paths in its text. The rows
+/// whose place cannot be told.
+fn cite(cited: &mut HashSet<Key>, c: &Sctx, d: &Owner) -> Vec<PStr> {
+    let mut untold = Vec::new();
     if d.slot == Slot::Handoff {
         for r in read_manifest(&store::manifest_path(&d.path)).unwrap_or_default() {
             let Some(p) = r.get("copy_path").filter(|p| !p.b.is_empty()) else {
                 continue;
             };
+            if placeless(p) {
+                untold.push(p.clone());
+                continue;
+            }
+            let p = &plain(p, OS);
             cited.extend(forms(p));
             cited.extend(forms(&c.follow(p)));
         }
@@ -317,13 +361,15 @@ fn cite(cited: &mut HashSet<Key>, c: &Sctx, d: &Owner) {
         b: b.to_vec(),
         utf8: d.text.utf8,
     };
-    for raw in paths_in(&d.text) {
+    let heads = Heads::new(OS, sutil::env("HOME").as_ref());
+    for raw in paths_in(&d.text, &heads) {
         let p = without_stop(raw);
-        cite_path(cited, d, &part(p));
+        cite_path(cited, d, &heads.read(&part(p)));
         if let Some(p) = without_line(p, d.text.utf8) {
-            cite_path(cited, d, &part(without_stop(p)));
+            cite_path(cited, d, &heads.read(&part(without_stop(p))));
         }
     }
+    untold
 }
 
 /// What a summary copy with this text in `bucket` cites, sorted: for the tests.
@@ -411,7 +457,10 @@ fn word_char(cp: u64, chars: bool) -> bool {
 }
 
 /// The start of a path: where its head ends.
-fn head_end(b: &[u8], i: usize) -> Option<usize> {
+fn head_end(b: &[u8], i: usize, more: &Heads) -> Option<usize> {
+    if let Some(n) = more.end(&b[i..]) {
+        return Some(i + n);
+    }
     let heads: [&[u8]; 5] = [b"~/", b"$HOME/", b"${HOME}/", b"/", b"evidence/"];
     let h = heads.into_iter().find(|h| b[i..].starts_with(h))?;
     Some(i + h.len())
@@ -419,7 +468,7 @@ fn head_end(b: &[u8], i: usize) -> Option<usize> {
 
 /// The paths a text names: plain ones, then those in backticks or quotes, which may hold spaces
 /// (`./evidence/` as `evidence/`).
-fn paths_in(t: &PStr) -> Vec<&[u8]> {
+fn paths_in<'a>(t: &'a PStr, more: &Heads) -> Vec<&'a [u8]> {
     let b = t.b.as_slice();
     let mut out = Vec::new();
     // where each character starts, and its number
@@ -442,16 +491,23 @@ fn paths_in(t: &PStr) -> Vec<&[u8]> {
             }
         }
     };
+    // the same folder
+    let here = |i: usize| {
+        let b = &b[i..];
+        b.starts_with(b"./") || more.more() && b.starts_with(br".\")
+    };
     // `(?:\./)?` and the head at character k: the path's first byte, and the first behind the head
     let head = |k: usize| {
         let i = starts[k];
-        let i = if b[i..].starts_with(b"./") { i + 2 } else { i };
-        head_end(b, i).map(|e| (i, e))
+        let i = if here(i) { i + 2 } else { i };
+        head_end(b, i, more).map(|e| (i, e))
     };
     let mut k = 0;
     while k < cps.len() {
         // most characters start no path
-        let first = matches!(b[starts[k]], b'.' | b'~' | b'$' | b'/' | b'e');
+        let c = b[starts[k]];
+        let first = matches!(c, b'.' | b'~' | b'$' | b'/' | b'e')
+            || more.more() && (c.is_ascii_alphabetic() || matches!(c, b'\\' | b'%'));
         let open = || {
             k == 0 || {
                 let c = cps[k - 1];
@@ -459,8 +515,8 @@ fn paths_in(t: &PStr) -> Vec<&[u8]> {
             }
         };
         if let Some((from, e)) = head(k).filter(|_| first && open()) {
-            // the head is ASCII: as many characters as bytes
-            let body = k + (e - starts[k]);
+            // (where the head's end falls: a home folder's name need not be ASCII)
+            let body = k + starts[k..].iter().take_while(|&&s| s < e).count();
             let n = cps[body..].iter().take_while(|&&c| !stops(c)).count();
             if n > 0 {
                 k = body + n;
@@ -477,8 +533,10 @@ fn paths_in(t: &PStr) -> Vec<&[u8]> {
         if !matches!(q, b'`' | b'"' | b'\'') {
             continue;
         }
-        let from = if b[i..].starts_with(b"./") { i + 2 } else { i };
-        let Some(e) = head_end(b, from) else { continue };
+        let from = if here(i) { i + 2 } else { i };
+        let Some(e) = head_end(b, from, more) else {
+            continue;
+        };
         let end = b[e..].iter().position(|&c| c == q || c == b'\n');
         if let Some(n) = end.filter(|n| b[e + n] == q) {
             out.push(&b[from..e + n]);
@@ -567,7 +625,7 @@ fn unit_files(unit: &PStr) -> Vec<File> {
                 stack.push(Some(r));
                 continue;
             }
-            let plain = m.is_file();
+            let plain = m.is_file() && own_name(&e.b, OS);
             out.push(File {
                 rel: r,
                 path,
@@ -658,7 +716,7 @@ fn units_handoff(root: &PStr, acc: &Acc) -> Vec<Unit> {
             }
             for stem in dirs(&evidence) {
                 let owner = glue(&[&bucket, &"/", &stem, &".md"]);
-                let owner = acc.by_path.get(&key(&owner)).copied();
+                let owner = acc.by_path.get(&path_key(&owner)).copied();
                 let path = under(&evidence, &stem);
                 out.push(Unit::new(Kind::Evidence, path, Some(name.clone()), owner));
             }
@@ -679,7 +737,7 @@ fn units_disposable(root: &PStr, acc: &Acc) -> Vec<Unit> {
             if stem.b.ends_with(b"-evidence") {
                 stem.b.truncate(stem.b.len() - 9);
             }
-            let by_stem = acc.by_stem.get(&key(&stem)).filter(|_| !stash);
+            let by_stem = acc.by_stem.get(&name_key(&stem)).filter(|_| !stash);
             let by_sweep = || sweep_name(&name).and_then(|k| acc.by_sweep.get(&k));
             let owner = by_stem.or_else(by_sweep).copied();
             let bucket = owner.map(|o| acc.docs[o].key.clone());
@@ -793,6 +851,7 @@ fn mark(c: &Sctx, manifests: &[PStr], gone: &HashSet<Key>) -> Result<usize, End>
                 b: f[0].to_vec(),
                 utf8: raw.utf8,
             };
+            let copy = plain(&copy, OS);
             let mut own = forms(&copy).into_iter().chain(forms(&c.follow(&copy)));
             if !own.any(|x| gone.contains(&x)) {
                 continue;
@@ -901,8 +960,27 @@ fn age(c: &Sctx, o: &cli::Opts) -> Result<(Num, &'static str), End> {
     })
 }
 
+/// A --root in the one form of Windows paths, a relative one under the current folder; None when its place
+/// cannot be told. Unix: as it is.
+fn root_given(r: &PStr) -> Option<PStr> {
+    if !WINDOWS {
+        return Some(r.clone());
+    }
+    let slashed = PStr {
+        b: plat::output_form(&r.b, OS),
+        utf8: r.utf8,
+    };
+    let p = plat::output_form(&sutil::expand_tilde(&slashed).b, OS);
+    let p = if p.starts_with(b"/") || p.get(1) == Some(&b':') {
+        p
+    } else {
+        util::join(&[&fs::here()?, b"/", &p])
+    };
+    told(&p, OS).map(|b| PStr { b, utf8: r.utf8 })
+}
+
 /// The folders of a run, and a note for each --root that is none.
-fn roots(c: &Sctx, more: &[&PStr]) -> (Vec<Root>, Vec<PStr>) {
+fn roots(c: &Sctx, more: &[PStr]) -> (Vec<Root>, Vec<PStr>) {
     let root = |label, path: &PStr, disposable, read_only| Root {
         label,
         path: path.clone(),
@@ -932,8 +1010,9 @@ fn roots(c: &Sctx, more: &[&PStr]) -> (Vec<Root>, Vec<PStr>) {
             ]));
             continue;
         };
-        let real = abs_or(&p);
-        if let Some(s) = out.iter().find(|x| util::eq(&abs_or(&x.path), &real)) {
+        let real = path_key(&abs_or(&p));
+        let same = |x: &&Root| path_key(&abs_or(&x.path)) == real;
+        if let Some(s) = out.iter().find(same) {
             let what = format!(": the {}, listed once", s.label);
             notes.push(glue(&[&"--root ", &abbrev_home(&p), &what]));
             continue;
@@ -955,10 +1034,10 @@ fn gather(c: &Sctx, roots: &[Root], cut: i64) -> Acc {
     let mut unattr: HashMap<SweepKey, usize> = HashMap::new();
     for i in order {
         let d = &acc.docs[i];
-        acc.by_stem.entry(key(&d.stem)).or_insert(i);
+        acc.by_stem.entry(name_key(&d.stem)).or_insert(i);
         match d.slot {
             Slot::Handoff => {
-                acc.by_path.insert(key(&d.path), i);
+                acc.by_path.insert(path_key(&d.path), i);
             }
             Slot::Main => {
                 if let Some(k) = main_copy(&d.stem) {
@@ -973,15 +1052,17 @@ fn gather(c: &Sctx, roots: &[Root], cut: i64) -> Acc {
             Slot::Copy => {}
         }
         if d.epoch > cut {
-            cite(&mut acc.cited, c, d);
+            let untold = cite(&mut acc.cited, c, d);
+            acc.untold.extend(untold);
         }
     }
     for (k, i) in unattr {
         acc.by_sweep.entry(k).or_insert(i);
     }
-    let young = acc.drafts.iter().filter(|d| d.epoch > cut);
-    acc.cited
-        .extend(young.flat_map(|d| d.copies.iter().cloned()));
+    for d in acc.drafts.iter().filter(|d| d.epoch > cut) {
+        acc.cited.extend(d.copies.iter().cloned());
+        acc.untold.extend(d.untold.iter().cloned());
+    }
     acc
 }
 
@@ -999,9 +1080,6 @@ pub fn run(argv: &[OsString]) -> i32 {
 }
 
 fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
-    if cfg!(windows) {
-        return Err(End::Perl);
-    }
     let o = cli::opts("prune", None, argv)?;
     if !o.rest().is_empty() {
         return Err(End::usage(
@@ -1031,7 +1109,24 @@ fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
     let cut = cut_of(now, days);
     let days = jsonc::fmt_num(days);
 
-    let (mut roots, notes) = roots(&c, &o.list("root"));
+    // (Windows) what cannot be told refuses the run
+    let untold = |what: &str, l: &[&PStr]| {
+        let why = ": its place on this computer cannot be told (nothing deleted)";
+        let line = |p: &&PStr| glue(&[&what, &" ", &abbrev_home(p), &why]);
+        End::refuse_with("protected-root", l.iter().map(line).collect())
+    };
+    let given = o.list("root");
+    let (mut more, mut odd) = (Vec::new(), Vec::new());
+    for r in given {
+        match root_given(r) {
+            Some(p) => more.push(p),
+            None => odd.push(r),
+        }
+    }
+    if !odd.is_empty() {
+        return Err(untold("--root", &odd));
+    }
+    let (mut roots, notes) = roots(&c, &more);
     // no root may touch a protected path: asked before anything is listed
     let cache_dir = cachestate::dir(&c.rc.ctx).map(|d| PStr::bytes(&d));
     let mut asked: Vec<(&str, Option<PStr>)> = roots
@@ -1048,6 +1143,10 @@ fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
     roots.retain(|r| is_dir(&r.path));
 
     let acc = gather(&c, &roots, cut);
+    if !acc.untold.is_empty() {
+        let l: Vec<&PStr> = acc.untold.iter().take(10).collect();
+        return Err(untold("a newer handoff's copy", &l));
+    }
     let mut said = vec![
         lit(if apply {
             "prune: deleting the files listed"
@@ -1196,7 +1295,8 @@ fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
         return Err(End::refuse_with("plan-changed", vec![why]));
     }
     // the guards compare ASCII names only
-    if drop.iter().any(|f| !f.path.b.is_ascii()) || units.iter().any(|u| !u.path.b.is_ascii()) {
+    let odd = |p: &PStr| !WINDOWS && !p.b.is_ascii();
+    if drop.iter().any(|f| odd(&f.path)) || units.iter().any(|u| odd(&u.path)) {
         return Err(End::Perl);
     }
 

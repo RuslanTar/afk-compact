@@ -5,7 +5,7 @@ round; tests/windows/WINDOWS-PC-RUNBOOK.md). It needs Python 3.9+ alone; with --
 Windows' bash.exe) it also runs today's Perl helper beside the native one. The unix run (any
 host) checks the tool itself and the lines that are not Windows's own.
 
-Usage: tools/native-pc-check --helper EXE [--bash BASH] [--only RE] [--work DIR] [--list] [--keep]
+Usage: tools/native-pc-check --helper EXE [--bash BASH] [--only RE] [--work DIR] [--list] [--keep] [--own-home]
   --helper  the native helper binary (store, store-windows-<arch>.exe)
   --bash    a bash (or sh) that runs plugin/scripts/<name>-store: the Perl helper, for the twin-*
             and session-* lines, which are NOT RUN without it; empty: none
@@ -229,8 +229,9 @@ class StandIn:
 
 
 class Ctx:
-    def __init__(self, exe, bash, tmp, name):
+    def __init__(self, exe, bash, tmp, name, own_home=False):
         self.exe, self.bash, self.tmp, self.name, self.kids = exe, bash, tmp, name, []
+        self.own_home = own_home
 
     def fact(self, text):
         print("FACT " + text, flush=True)
@@ -306,9 +307,9 @@ def l_settings(ctx):
 
 
 def l_settings_set(ctx):
-    """settings set is refused on Windows until W-PATH-4's account home is settled; no byte changes."""
+    """settings set edits the account's own ~/.claude alone: with another HOME it is refused and no byte changes."""
     if not WINDOWS:
-        raise NotRun("Windows only: elsewhere the account's home is known")
+        raise NotRun("Windows only: tests/helper's cases have the other systems")
     h = Home(ctx, "settings-set")
     p = os.path.join(h.home, ".claude", "settings.json")
     os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -316,13 +317,52 @@ def l_settings_set(ctx):
     with open(p, "wb") as f:
         f.write(data)
     rc, out, err, _ = h.call(["settings", "set", "warn_ui=false", "--apply"])
-    with open(p, "rb") as f:
-        after = f.read()
-    want(after == data, "the settings file changed")
+    want(read(p) == data, "the settings file changed")
     left = [f for f in os.listdir(os.path.dirname(p)) if f != "settings.json"]
     want(not left, "files left beside it: {}".format(left))
-    want(rc == 3 and "refused" in out.lower(), "exit {}, stdout {!r}, stderr {!r}: want a refusal".format(rc, out[:300], err[:300]))
+    want(rc == 3 and "HOME is not your account's home folder" in out,
+         "exit {}, stdout {!r}, stderr {!r}: want the refusal of a foreign HOME".format(rc, out[:300], err[:300]))
     return "refused: {!r}".format(out.strip().splitlines()[0][:160])
+
+
+def l_settings_own(ctx):
+    """settings set in the account's own home: written, read back, a backup beside it; a second name refuses.
+    Only with --own-home, and only where that home has no .claude folder yet: it is made and removed."""
+    if not ctx.own_home:
+        raise NotRun("writes the account's own ~/.claude: only with --own-home, on a throwaway machine")
+    d = os.path.join(isolate.account_home(), ".claude")
+    want(not os.path.lexists(d), "{} is there already: not touched".format(d))
+    h = Home(ctx, "settings-own")
+    own = {"HOME": None, "USERPROFILE": isolate.account_home()} if WINDOWS else {"HOME": isolate.account_home()}
+    p, key = os.path.join(d, "settings.json"), ctx.name + "@own-home"
+    eol = b"\r\n"
+    data = eol.join([b"{", b'  "model": "opus",', b'  "pluginConfigs": {', b'    "' + key.encode() + b'": {',
+                     b'      "options": {', b'        "relaunch_allow": "lab-only"', b"      }", b"    }", b"  }", b"}", b""])
+    try:
+        os.mkdir(d)
+        with open(p, "wb") as f:
+            f.write(data)
+        seen = answered(h.call(["settings", "show", "--json"], **own), 0, r"\A\s*[\[{]", "settings show")
+        want("lab-only" in seen, "the consent key's own value does not count: {!r}".format(seen[:600]))
+        foreign = answered(h.call(["settings", "show", "--json"]), 0, r"\A\s*[\[{]", "settings show, another HOME")
+        want("lab-only" not in foreign, "another HOME sees the account's consent key")
+        args = ["settings", "set", "warn_ui=false", "--apply"]
+        got = h.call(args, **own)
+        want(got[0] == 0, "exit {}, stdout {!r}, stderr {!r}".format(got[0], got[1][:400], got[2][:300]))
+        after = json.loads(read(p))
+        opts = after["pluginConfigs"][key]["options"]
+        want(after["model"] == "opus" and opts["relaunch_allow"] == "lab-only" and str(opts.get("warn_ui")).lower() == "false",
+             "the file now: {!r}".format(after))
+        baks = [f for f in os.listdir(d) if f.endswith(".bak")]
+        want(len(baks) == 1 and read(os.path.join(d, baks[0])) == data, "the backup: {}".format(baks))
+        want(sorted(os.listdir(d)) == sorted(baks + ["settings.json"]), "left beside it: {}".format(os.listdir(d)))
+        now = read(p)
+        os.link(p, os.path.join(d, "second"))
+        rc, out, _, _ = h.call(["settings", "set", "warn_ui=true", "--apply"], **own)
+        want(rc == 3 and read(p) == now, "a file with a second name: exit {}, {!r}".format(rc, out[:300]))
+    finally:
+        shutil.rmtree(d)
+    return "written with a backup; the consent key counts there and nowhere else; a second name refuses"
 
 
 def l_status(ctx):
@@ -713,22 +753,95 @@ def read(p):
         return f.read()
 
 
+def msys(p):
+    """A Windows path as Git Bash spells it."""
+    p = fwd(p)
+    return "/" + p[0].lower() + p[2:]
+
+
+def spellings(p):
+    """Every way the same folder is written."""
+    f = fwd(p)
+    return [f] + ([f.replace("/", "\\"), f.upper(), f.lower(), f[0].lower() + f[1:], msys(p)] if WINDOWS else [])
+
+
 def l_protect(ctx):
-    """W-PATH-3: prune --protect takes another spelling of the same folder."""
+    """W-PATH-3: prune --protect takes another spelling of the same folder; what cannot be told refuses."""
     h = Home(ctx, "Protect")
-    if WINDOWS:
-        # there prune is a call of Perl's (native/src/skills/prune.rs): the helper starts the launcher by the
-        # `sh` on PATH, as it finds it when Git Bash started it
-        ctx.need_bash()
-        h.env["PATH"] = os.path.dirname(os.path.realpath(ctx.bash)) + os.pathsep + h.env["PATH"]
     d = os.path.join(h.base, "Data")
     os.makedirs(os.path.join(d, "x"))
-    forms_ = [fwd(d)]
+    for f in spellings(d):
+        answered(h.call(["prune", "--root", fwd(os.path.join(d, "x")), "--protect", f]), 3,
+                 r"REFUSED: protected-root(?s:.)* the protected path ", "prune --protect " + f)
+        answered(h.call(["prune", "--root", f, "--protect", fwd(os.path.join(d, "x"))]), 3,
+                 r"REFUSED: protected-root(?s:.)* the protected path ", "prune --root " + f)
+    odd = ["/tmp/none", "C:none", "\\\\.\\C:\\x", "C:/a|b"] if WINDOWS else []
+    for f in odd:
+        for flag in ("--root", "--protect"):
+            answered(h.call(["prune", flag, f]), 3, r"REFUSED: protected-root(?s:.)*nothing deleted", "prune {} {}".format(flag, f))
+    return "{} spelling(s) refuse, and {} path(s) that cannot be told".format(len(spellings(d)), len(odd))
+
+
+def l_prune(ctx):
+    """GATE: prune deletes old evidence and nothing that a newer handoff names, however it spells it."""
+    h = Home(ctx, "An Na \u00fc")
+    b = os.path.join(h.root, "repo", "topic")
+    ev = os.path.join(b, "evidence", "2026-01-01_old")
+    old = time.time() - 80 * 86400
+
+    def put(p, text, aged=True):
+        os.makedirs(osp(os.path.dirname(p)), exist_ok=True)
+        with open(osp(p), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        if aged:
+            os.utime(osp(p), (old, old))
+
+    def doc(at, body):
+        return "---\nkind: handoff\ndate: {}\n---\n{}\n".format(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at)), body)
+
+    def rows(*paths):
+        head = "copy_path\torigin\tbytes\tsha256\tmtime\tcopied_at\tmode\tscan\tregen_cmd\tmeaning\n"
+        return head + "".join("{}\t/o\t1\tsha\t1\t2\tcopy\tclean\t-\t-\n".format(p) for p in paths)
+
+    f = lambda n: os.path.join(ev, n)
+    home = lambda n: os.path.relpath(f(n), h.home)
+    cites, row = {"plain.txt": fwd(f("plain.txt")) + ":12-14", "quoted name.txt": '"' + fwd(f("quoted name.txt")) + '"',
+                  "tilde.txt": "~/" + fwd(home("tilde.txt"))}, {"row.txt": fwd(f("row.txt"))}
     if WINDOWS:
-        forms_ += [d, fwd(d).upper(), fwd(d).lower(), fwd(d)[0].lower() + fwd(d)[1:]]
-    for f in forms_:
-        answered(h.call(["prune", "--root", fwd(os.path.join(d, "x")), "--protect", f]), 3, r"REFUSED: protected-root", "prune --protect " + f)
-    return "{} spelling(s) refuse".format(len(forms_))
+        cites.update({"back.txt": f("back.txt").replace("/", "\\") + ":3", "case.txt": fwd(f("case.txt")).upper(),
+                      "msys.txt": msys(f("msys.txt")), "tilde-back.txt": "~\\" + home("tilde-back.txt"),
+                      "profile.txt": "%USERPROFILE%\\" + home("profile.txt"), "url.txt": "file:///" + fwd(f("url.txt")),
+                      "here.txt": ".\\evidence\\2026-01-01_old\\here.txt"})
+        row.update({"row-msys.txt": msys(f("row-msys.txt")), "row-back.txt": f("row-back.txt").replace("/", "\\")})
+    gone = ["free.txt", os.path.join("sub", "free.txt")]
+    for n in list(cites) + list(row) + gone:
+        put(f(n), "x" * 2000)
+    put(f("MANIFEST.tsv"), rows(*[fwd(f(n)) for n in gone] + ([msys(f("plain.txt"))] if WINDOWS else [])))
+    put(os.path.join(b, "2026-01-01_old.md"), doc(old, "old"))
+    young = os.path.join(b, "2026-09-01_young.md")
+    put(young, doc(time.time(), "a web page https://example.invalid/x/y\n" + "\n".join("see " + c for c in cites.values())), False)
+    man = os.path.join(b, "evidence", "2026-09-01_young", "MANIFEST.tsv")
+    here = lambda: sorted(fwd(os.path.relpath(os.path.join(d, x), osp(ev))) for d, _, fs in os.walk(osp(ev)) for x in fs)
+    everything = here()
+    if WINDOWS:
+        put(man, rows("/tmp/none/x.txt"), False)
+        answered(h.call(["prune"]), 3, r"REFUSED: protected-root(?s:.)*/tmp/none/x\.txt", "a copy that cannot be told")
+    put(man, rows(*row.values()), False)
+    dry = answered(h.call(["prune"]), 0, r"(?m)^plan: [0-9a-f]{12} ", "the dry run")
+    want(here() == everything, "the dry run deleted something")
+    plan = re.search(r"(?m)^plan: ([0-9a-f]{12}) ", dry).group(1)
+    keep = ["--protect", spellings(ev)[-1]]
+    answered(h.call(["prune", "--apply", "--plan", plan] + keep), 3, r"REFUSED: protected-root", "the apply with the folder protected")
+    want(here() == everything, "a refused apply deleted something")
+    out = answered(h.call(["prune", "--apply", "--plan", plan]), 0, r"(?m)^deleted: 2 files", "the apply")
+    left = here()
+    want(left == sorted(list(cites) + list(row) + ["MANIFEST.tsv"]),
+         "left {}, deleted {}; {!r}".format(left, sorted(set(everything) - set(left)), plain(out, h)[:600]))
+    want(os.path.isfile(osp(young)), "the newer handoff is gone")
+    want(not os.path.exists(osp(f("sub"))), "the empty folder stayed")
+    marked = [l.split("\t")[0] for l in read(osp(f("MANIFEST.tsv"))).decode("utf-8").splitlines() if "\tpruned\t" in l]
+    want(marked == [fwd(f(n)) for n in gone], "rows marked pruned: {}".format(marked))
+    return "{} files kept by {} spellings, 2 deleted".format(len(cites) + len(row), len(cites) + len(row))
 
 
 def l_zone(ctx):
@@ -756,20 +869,22 @@ LINES = [
     ("session-live-unjudged", "GATE: a process that cannot be judged; WIN-ID-02, -12", l_live_unjudged),
     ("session-gone", "GATE, control: an ended process", l_gone),
     ("migrate-live", "GATE: migrate leaves a live session's files; WIN-ID-06", l_migrate_live),
-    ("settings-set", "settings set stays refused; W-PATH-4", l_settings_set),
+    ("settings-set", "settings set refuses another HOME; W-PATH-4", l_settings_set),
+    ("settings-own", "settings set in the account's own home; W-PATH-4", l_settings_own),
     ("hook-bytes", "W-HOOK-2 stdin bytes", l_hook_bytes),
     ("start-time", "W-HOOK-3 start-up", l_start_time),
     ("twin", "the same calls through the Perl helper", l_twin),
     ("acl", "W-FS-1 private files", l_acl),
     ("junction", "W-FS-4 links and junctions", l_junction),
     ("protect", "W-PATH-3 a protected folder's other spellings", l_protect),
+    ("prune", "GATE: prune keeps what a newer handoff names", l_prune),
     ("zone", "W-TIME this PC's zone", l_zone),
 ]
 
 
 def main(argv):
     a = {"--helper": None, "--bash": "", "--only": None, "--work": None}
-    keep = False
+    keep = own_home = False
     i = 0
     while i < len(argv):
         x = argv[i]
@@ -780,6 +895,10 @@ def main(argv):
             for lid, what, _ in LINES:
                 print("{:<22} {}".format(lid, what))
             return 0
+        if x == "--own-home":
+            own_home = True
+            i += 1
+            continue
         if x == "--keep":
             keep = True
             i += 1
@@ -799,7 +918,7 @@ def main(argv):
     for s in (sys.stdout, sys.stderr):
         s.reconfigure(encoding="utf-8", errors="replace")
     tmp = os.path.realpath(tempfile.mkdtemp(prefix="npc-", dir=a["--work"]))
-    ctx = Ctx(fwd(os.path.abspath(a["--helper"])), a["--bash"], tmp, name)
+    ctx = Ctx(fwd(os.path.abspath(a["--helper"])), a["--bash"], tmp, name, own_home)
     atexit.register(ctx.close)
     n = {"PASS": 0, "FAIL": 0, "NOT RUN": 0}
     failed = []

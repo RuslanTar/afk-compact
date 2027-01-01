@@ -176,10 +176,8 @@ rows) is no step's.
   back in W-PATH-1's form (plat/fs.rs's module text). Its probe P-W3 is still not run; the R0b
   `native-test` step (tools/native-test-check) puts a non-ASCII folder and a path over
   300 characters through lock::with, mkdir_p and real_path on the PC.
-  Not a `todo!()` in R0b, still to pin before R1's settings slice: W-PATH-4's profile folder from
-  the OS, settings' account home (`GetUserProfileDirectoryW` is in `Win32_UI_Shell`,
-  `SHGetKnownFolderPath` also needs `CoTaskMemFree` from `Win32_System_Com`, which the gate
-  refuses); R0b's `home()` reads HOME when set and not empty, else USERPROFILE (`windows_home`, as the mod's windowsHome). Pinned since: the OS random source (W-FS-7,
+  W-PATH-4's profile folder from the OS, settings' account home, is `GetUserProfileDirectoryW` on the
+  process's own token (`plat::fs::account_home`, feature `Win32_UI_Shell`); R0b's `home()` reads HOME when set and not empty, else USERPROFILE (`windows_home`, as the mod's windowsHome). Pinned since: the OS random source (W-FS-7,
   `sha::os_fill`: ProcessPrng, `Win32_Security_Cryptography`), and W-PATH-3's absolute rule
   (`plat::is_absolute`, `clean_with`, `is_inside`, `is_root`, `parent`; clean_path and
   real_path's walk use them), pure functions over `OsKind` that unix tests run under both rule
@@ -366,8 +364,7 @@ For the commands built on these functions:
   `to perl` before a hand-over; the case runner's modes count a native call only by that. The variable
   leaves the environment at the start, so no child of a call can write there. With no perl, or no
   launcher to run, the answer is the launcher's `REFUSED: helper-runtime`, exit 3. On Windows the
-  launcher is a child (the `sh` on PATH, every argument quoted, its own path with `/`); `prune`, which is
-  always Perl's there, runs so in tools/native-pc-check's line `protect`.
+  launcher is a child (the `sh` on PATH, every argument quoted, its own path with `/`).
 - **The user's secret rules** (`corelib::user_secrets`) withhold when they give no answer: a HARD rule
   that was stopped, not reached or cannot match the text makes the hit `regex-timeout` of class
   HARD, and `redact` replaces the whole text. The answers of one run are kept by the text's
@@ -382,7 +379,8 @@ For the commands built on these functions:
   (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
   but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native
   helper finds no account home and the consent keys take their safe values, where Perl would read the
-  file. On Windows there is none until RW pins a source, with the same effect.
+  file. On Windows it is the profile folder of the process's own token, never HOME or USERPROFILE; when the
+  system does not give it, the consent keys take their safe values and `settings set` refuses.
 - **PF-8** is in `settings_read::flags_from` alone: a flag that starts with `${` is no flag. The
   environment and the settings file keep Perl's narrower `${user_config.`.
 - Two flags that name one key (`--root`, `--handoff-root`): the last one wins. Perl takes either, by
@@ -504,6 +502,11 @@ one, but for heal-check's:
 - `prune`: of a draft's evidence row nested deeper than 512 levels, which Perl reads, every string counts as a
   copy that stays, and a draft with such settings counts as young. Perl also warns on stderr there
   (`Deep recursion on subroutine "skills::util::_jval"`).
+- `prune` on Windows never goes to Perl, which reads no `C:/` path there and would miss what a handoff cites.
+  Every path is compared in one form (`skills::prune_paths`: `C:/x`, `C:\x`, Git Bash's `/c/x`, letter case
+  ignored), names that are not ASCII too. A root, a protected entry, a `--root` or a copy of a newer handoff
+  whose place cannot be told (`/tmp/x`, `C:x`, a drive that is not there, a link to nowhere) refuses the run:
+  `REFUSED: protected-root`, nothing deleted. A share that a text alone names is not asked for.
 - `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
   gets its times before its mode.
 

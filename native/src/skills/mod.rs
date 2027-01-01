@@ -28,6 +28,7 @@ pub mod pins;
 pub mod project_cmd;
 pub mod prune;
 pub mod prune_guard;
+pub mod prune_paths;
 pub mod publish;
 pub mod publish_place;
 pub mod quotes;
