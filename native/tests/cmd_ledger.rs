@@ -954,6 +954,19 @@ fn a_record_without_a_field() {
     check(&s, &chains);
 }
 
+/// Perl's text of a list or an object is its address, another one in each run.
+fn no_addresses(t: &str) -> String {
+    let mut parts = t.split("(0x");
+    let mut out = parts.next().unwrap().to_string();
+    for p in parts {
+        let told = out.ends_with("ARRAY") || out.ends_with("HASH");
+        let n = p.bytes().take_while(u8::is_ascii_hexdigit).count();
+        out.push_str("(0x");
+        out.push_str(if told { &p[n..] } else { p });
+    }
+    out
+}
+
 /// A call whose files hold a value of another type is Perl's from its start: with Perl ruled out it refuses and
 /// has changed nothing; else its answer and its files are Perl's.
 fn is_perls(s: &Stage, name: &'static str, laid: &Case, steps: &[Step]) {
@@ -999,8 +1012,17 @@ fn is_perls(s: &Stage, name: &'static str, laid: &Case, steps: &[Step]) {
     assert_eq!(o.left, staged, "{name}");
     let c = chain(name, laid.clone().handed(), steps.to_vec());
     let dir = s.dir.join("whole");
-    let perl = play(s, &dir, &c, [Perl, Perl]);
-    let native = play(s, &dir, &c, [Native, Native]);
+    let masked = |by: [Side; 2]| {
+        let mut seen = play(s, &dir, &c, by);
+        for o in &mut seen {
+            for b in [&mut o.out, &mut o.err] {
+                *b = no_addresses(&text(b)).into_bytes();
+            }
+            o.left.iter_mut().for_each(|l| *l = no_addresses(l));
+        }
+        seen
+    };
+    let (perl, native) = (masked([Perl, Perl]), masked([Native, Native]));
     assert_eq!(apart(&c, &perl, &native, "native"), None);
 }
 
@@ -1010,11 +1032,19 @@ fn a_damaged_stage_is_perls() {
     let wrote: &[&str] = &[WROTE];
     for (key, to, gone, code, holds) in [
         ("path", "[]", false, 0, &[CARRIED][..]),
+        ("path", "[]", true, 3, &["REFUSED: ledger-base ARRAY(0x"]),
         ("path", "{}", false, 0, &[CARRIED]),
         ("sha256", "[]", false, 3, &["REFUSED: ledger-base "]),
         ("epoch", "[]", false, 0, &[CARRIED]),
         ("epoch", "\"1792584000\"", false, 0, &[CARRIED]),
         ("ids", "\"U-1\"", true, 3, &["REFUSED: ledger-base "]),
+        (
+            "ids",
+            "[[],{},\"U-7\"]",
+            true,
+            3,
+            &["REFUSED: ledger-base "],
+        ),
         ("ids", "0", false, 0, &[CARRIED]),
         ("cwd", "[]", false, 0, wrote),
         ("checked_at", "{}", false, 0, &[CARRIED]),
