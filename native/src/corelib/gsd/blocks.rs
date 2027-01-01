@@ -326,11 +326,12 @@ mod tests {
                 }
             }
         }
-        for unit in [
-            "gsd_run state --cwd '/a",
-            "gsd_run state.x --ws 'a",
-            "'/a/gsd-tools",
-            "\"/gsd-tools.cjs ",
+        // each with the calls that Perl reads in the units alone
+        for (unit, own) in [
+            ("gsd_run state --cwd '/a", 1),
+            ("gsd_run state.x --ws 'a", 1),
+            ("'/a/gsd-tools", 0),
+            ("\"/gsd-tools.cjs ", 0),
         ] {
             for t in long(unit) {
                 // one run on a line of its own, out of the quotes that the units open
@@ -340,12 +341,8 @@ mod tests {
                     if odd('\'') { "'" } else { "" },
                     if odd('"') { "\"" } else { "" }
                 );
-                let with = call(&format!("{t}{shut}{run}"));
-                assert_eq!(
-                    with,
-                    call(&format!("{t}{shut}\ngsd_run x\n")) + 1,
-                    "{unit:?}"
-                );
+                assert_eq!(call(&format!("{t}{shut}\n")), own, "{unit:?}");
+                assert_eq!(call(&format!("{t}{shut}{run}")), own + 1, "{unit:?}");
                 assert!(!gave_up(), "{unit:?}: gave up");
             }
         }
@@ -356,7 +353,7 @@ mod tests {
     #[test]
     fn a_limit_makes_the_session_unread() {
         use crate::corelib::gsd::scan::{LIMIT_AT, Status, scan};
-        use crate::corelib::gsd::{Hash, driver_names, state::session_of};
+        use crate::corelib::gsd::{Hash, Session, driver_names, state::session_of};
         assert!(!gave_up());
         let r: Option<Groups> = crate::corelib::gsd::told(Err(crate::rx::RxErr::Limit("x".into())));
         assert!(r.is_none() && gave_up() && !gave_up());
@@ -384,7 +381,15 @@ mod tests {
         LIMIT_AT.set(1);
         let (s, status) = ask();
         LIMIT_AT.set(0);
+        // the same scan for each of its readers
+        let given_up = || {
+            LIMIT_AT.set(1);
+            let r = session_of(ask(), None);
+            LIMIT_AT.set(0);
+            r
+        };
         assert_eq!(status, Status::GaveUp);
+        assert_eq!(crate::corelib::hook::stop::word(status), "unread");
         assert_eq!(std::fs::read(&cache).unwrap(), was);
         let r = session_of((s, status), None);
         assert_eq!(r.status, "unread");
@@ -395,9 +400,32 @@ mod tests {
             PStr::ascii("GSD: not measured (a pattern gave up)")
         );
         let (none, _) = crate::skills::begin::gsd_value(crate::skills::core_calls::gsd_facts(
-            crate::corelib::gsd::Session::unread(),
+            Session::unread(),
         ));
         assert!(!none.defined());
+        // so do the block after a compaction and a handoff's measured facts, each in words of its own
+        let lines = crate::corelib::measure::loop_lines;
+        let now = crate::skills::measure_handoff::driver_of;
+        let loops = |why: &str| {
+            [PStr::ascii(&format!(
+                "Not measured ({why}): whether a loop skill is running."
+            ))]
+        };
+        assert_eq!(lines(given_up()), loops("a pattern gave up"));
+        assert_eq!(lines(Session::timeout()), loops("out of time"));
+        assert!(lines(Session::unread()).is_empty());
+        let gone = PStr::ascii("not measured (a pattern gave up)");
+        assert_eq!(now(given_up()), gone);
+        let gone = PStr::ascii("not measured (transcript not found)");
+        assert_eq!(now(Session::unread()), gone);
+        // and a limit behind the scan, where its answer is put together
+        let (s, status) = ask();
+        assert_eq!(status, Status::Ok);
+        crate::corelib::gsd::limit();
+        assert_eq!(
+            session_of((s, status), None).lines,
+            Session::gave_up().lines
+        );
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

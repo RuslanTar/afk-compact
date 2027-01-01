@@ -1575,12 +1575,12 @@ thread_local! {
     pub static LIMIT_AT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
-/// Whether a test stops the scan at this row as a limit does.
-fn injected(_row: u64) -> bool {
+/// In a test's row an engine comes to its limit.
+fn inject(_row: u64) {
     #[cfg(test)]
-    return LIMIT_AT.get() == _row;
-    #[cfg(not(test))]
-    false
+    if LIMIT_AT.get() == _row {
+        super::limit();
+    }
 }
 
 /// Whether a cached state has the shape this module writes: hashes where hashes are kept, plain values
@@ -1701,8 +1701,9 @@ pub fn scan(
         }
         off += l.b.len() as u64;
         s.line(&l, &mut cwd);
+        inject(n);
         // the row is read again next time
-        if gave_up() || injected(n) {
+        if gave_up() {
             return (s, Status::GaveUp);
         }
     }

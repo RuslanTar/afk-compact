@@ -362,6 +362,12 @@ fn told<T: Default>(r: Result<T, crate::rx::RxErr>) -> T {
     })
 }
 
+/// A match that comes to its limit.
+#[cfg(test)]
+pub(crate) fn limit() {
+    told::<Option<Groups>>(Err(crate::rx::RxErr::Limit("x".into())));
+}
+
 /// `$s =~ /re/` with its groups.
 pub(crate) fn caps<'a>(re: &Rx, s: &'a PStr) -> Option<Caps<'a>> {
     let g = told(re.captures_at(&Hay::new(s), 0))?;
