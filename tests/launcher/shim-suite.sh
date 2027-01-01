@@ -1750,8 +1750,8 @@ store-native/1 keep' ;;
     # a file that hangs waiting for a child of its own: the whole group goes; no sleep on the PATH is
     # needed for the limit
     mkdir -p "$WORK/nosleep"
-    for c in perl uname wc touch cat sed head tr date mkdir; do
-      if [ "$c" = perl ]; then r=$WORK/bin/perl; else r=$(PATH=$BASEPATH command -v "$c"); fi
+    for c in perl uname wc touch cat sed head tr date mkdir busybox; do
+      if [ "$c" = perl ]; then r=$WORK/bin/perl; else r=$(PATH=$BASEPATH command -v "$c") || continue; fi
       ln -s "$r" "$WORK/nosleep/$c"
     done
     realsleep=$(PATH=$BASEPATH command -v sleep)
@@ -1885,7 +1885,9 @@ whole' hook SessionStart
     fcall 0 'stub hook SessionStart' hook SessionStart
     FCOUT='stub publish' fcost '' publish
     FCOUT='stub hook Stop' fcost '' hook Stop
-    FCOUT='stub hook SessionStart' fcost 'wc -c ' hook SessionStart
+    # (busybox ash runs its own wc, not the PATH's)
+    case $SUT in *busybox*) fc1= ;; *) fc1='wc -c ' ;; esac
+    FCOUT='stub hook SessionStart' fcost "$fc1" hook SessionStart
     FCOUT='stub hook SessionStart --page 1' fcost '' hook SessionStart --page 1
     fend
   fi
