@@ -28,6 +28,8 @@ zip: the release's file, from a folder tools/release made. Its RELEASE.json must
   and tools/release must be that commit's own.
   DIR/<name>-<version>.zip  plugin/ and the native files, the plugin's root at the top of the zip; every
                             date 1980-01-01, the modes 755 and 644 only, the names in order
+                            With the Windows entry scripts/<name>-store.exe exactly when the commit
+                            routes Windows
   DIR/release.json          what src/native/release.json holds once the zip is published at that address
   The zip is made twice, each time from the commit, and both must have the same bytes (another version of
   zlib may give others: the last lines name it). Then it is unpacked, and the checks run over that copy.
@@ -259,10 +261,21 @@ def released(folder):
             die("{}: not a release: result {}, set {}".format(folder, doc["result"], doc["set"]))
         if R.sha256(os.path.join(folder, "native", "SHA256SUMS")) != doc["sums_sha256"]:
             die("{}: native/SHA256SUMS is not the one tools/release wrote".format(folder))
-        commit, targets = doc["commit"], doc["targets"]
+        commit, targets, entry = doc["commit"], doc["targets"], doc["entry"]
     except (OSError, ValueError, KeyError, TypeError) as e:
         die("{}: no folder of tools/release: {!r}".format(folder, e))
-    return commit, targets
+    return commit, targets, entry
+
+
+def entry_of(folder, commit, want):
+    """The release's Windows entry, or None. Stops unless there is one exactly when the commit routes Windows,
+    with the sum RELEASE.json names."""
+    path = os.path.join(folder, "entry", R.entry_name(brand_of(commit)["name"]))
+    have = R.sha256(path) if os.path.isfile(path) else None
+    if have != want or (have is not None) != R.windows_routed(commit):
+        raise Stop("the Windows entry {}: sha256 {}, RELEASE.json says {}, and the commit {} Windows".format(
+            os.path.basename(path), have, want, "routes" if R.windows_routed(commit) else "does not route"))
+    return path if have else None
 
 
 def pack(root, path):
@@ -302,6 +315,7 @@ def make_zip(opt, out, work):
         problems.append("native/ holds {}".format(", ".join(sorted(os.listdir(native)))))
     if problems:
         raise Stop("the release's files: {}".format("; ".join(problems)))
+    entry = entry_of(folder, commit, opt["entry"])
     zips, sources = [], []
     for n in ("one", "second"):
         plugin, _ = plugin_of(commit, os.path.join(work, n))
@@ -309,6 +323,9 @@ def make_zip(opt, out, work):
         shutil.copytree(native, os.path.join(plugin, NATIVE))
         for f in os.listdir(native):
             os.chmod(os.path.join(plugin, NATIVE, f), 0o755 if f in names else 0o644)
+        if entry:
+            shutil.copyfile(entry, os.path.join(plugin, "scripts", os.path.basename(entry)))
+            os.chmod(os.path.join(plugin, "scripts", os.path.basename(entry)), 0o755)
         zips.append(os.path.join(work, n + ".zip"))
         pack(plugin, zips[-1])
     sums = [R.sha256(z) for z in zips]
@@ -379,7 +396,7 @@ def main(argv):
     if not R.own_tree():
         die("{} is not a git checkout of its own: there is no commit to take the plugin from".format(REPO))
     if kind == "zip":
-        opt["commit"], opt["targets"] = released(opt["--release"])
+        opt["commit"], opt["targets"], opt["entry"] = released(opt["--release"])
         commit_id(opt["commit"])
     else:
         opt["commit"] = commit_id(opt["--commit"])

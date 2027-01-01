@@ -39,8 +39,11 @@ with any difference nothing is built (exit 2).
                             toolchain's own notices, for the crates its libraries hold); the C
                             runtimes the linker adds (RUNTIMES)
        SHA256SUMS           of every other file there (`shasum -a 256 -c SHA256SUMS`)
+     Once the commit routes Windows, also DIR/entry/<name>-store.exe, the Windows entry, which goes into
+     the plugin's scripts/ beside the launcher (rebuilt and compared like the others).
      and beside it DIR/BUILD.tsv, DIR/REBUILD.tsv, DIR/logs/ and, last of all, DIR/RELEASE.json: the
-     commit, the set (null for a trial), the targets, PASS or FAIL, and SHA256SUMS' own sha256, which
+     commit, the set (null for a trial), the targets, PASS or FAIL, the Windows entry's sha256 (null:
+     none), and SHA256SUMS' own sha256, which
      tools/bundle reads before it packs these files.
   4. The checks over DIR/native/ as written: the sums, the sizes, the generated launcher picking each
      target's file from MANIFEST (stand-in programs, so no foreign binary runs), and every gate of
@@ -108,6 +111,11 @@ def sha256(path):
 
 def file_name(plan):
     return "store-{}{}".format(plan, ".exe" if plan.startswith("windows") else "")
+
+
+def entry_name(brand):
+    """The Windows entry's file in the plugin's scripts/ (tests/launcher/SPEC.md ENT-1)."""
+    return brand + "-store.exe"
 
 
 def write(path, text):
@@ -515,6 +523,12 @@ def release(out, work, names, plans, commit):
         dst = os.path.join(native, file_name(p))
         shutil.move(os.path.join(logs, "build", file_name(p)), dst)
         os.chmod(dst, 0o755)
+    entry = os.path.join(out, "entry") if windows_routed(commit) and NB.ENTRY_PLAN in plans else None
+    if entry:
+        os.makedirs(entry)
+        entry = os.path.join(entry, entry_name(json.loads(committed(commit, "brand.json").decode("utf-8"))["name"]))
+        shutil.move(os.path.join(logs, "build", NB.ENTRY_FILE), entry)
+        os.chmod(entry, 0o755)
     second = build(two, os.path.join(logs, "rebuild"), os.path.join(work, "rebuild", "target"), plans)
     shutil.move(os.path.join(logs, "rebuild", "BUILD.tsv"), os.path.join(out, "REBUILD.tsv"))
     for p in plans:
@@ -528,6 +542,12 @@ def release(out, work, names, plans, commit):
             print("OK   {}".format(what))
         return 1 if problems else 0
     bad += step("rebuild gives the same bytes", ["{}: {} then {}".format(p, first[p]["sha256"], second[p]["sha256"]) for p in compare(first, second)])
+    if entry:
+        again = sha256(os.path.join(logs, "rebuild", NB.ENTRY_FILE))
+        bad += step("rebuild gives the same Windows entry", [] if again == sha256(entry) else ["{} then {}".format(sha256(entry), again)])
+    for folder in ("build", "rebuild"):    # one that does not ship
+        if os.path.exists(os.path.join(logs, folder, NB.ENTRY_FILE)):
+            os.unlink(os.path.join(logs, folder, NB.ENTRY_FILE))
     write(os.path.join(native, "MANIFEST"), manifest_text(plans))
     write(os.path.join(native, "THIRD_PARTY_NOTICES"), make_notices(one, plans))
     write_sums(native)
@@ -538,6 +558,8 @@ def release(out, work, names, plans, commit):
     with open(os.path.join(check, "brand.json"), encoding="utf-8") as f:
         brand = json.load(f)["name"]
     bad += step("the launcher picks each target's file", launcher_problems(os.path.join(check, "plugin"), brand, native, plans, work))
+    if entry:
+        shutil.copy2(entry, os.path.join(check, "plugin", "scripts"))
     bad += step("tools/gates over the plugin with these files", ["see the GATE lines"] if gates_code(check, native, names, work) else [])
     with open(os.path.join(native, "SHA256SUMS"), encoding="utf-8") as f:
         for ln in f:
@@ -549,8 +571,10 @@ def release(out, work, names, plans, commit):
 def record(out, commit, chosen, plans, bad):
     """DIR/RELEASE.json (the docstring's step 3), written when every step has run."""
     sums = os.path.join(out, "native", "SHA256SUMS")
+    entry = os.path.join(out, "entry")
+    entry = sha256(os.path.join(entry, *os.listdir(entry))) if os.path.isdir(entry) and len(os.listdir(entry)) == 1 else None
     write(os.path.join(out, "RELEASE.json"), json.dumps({
-        "commit": commit, "set": chosen, "targets": plans, "result": "FAIL" if bad else "PASS",
+        "commit": commit, "set": chosen, "targets": plans, "result": "FAIL" if bad else "PASS", "entry": entry,
         "sums_sha256": sha256(sums) if os.path.isfile(sums) else None}, indent=2) + "\n")
 
 

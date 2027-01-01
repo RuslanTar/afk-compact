@@ -179,6 +179,27 @@ class Zip(Case):
         source = json.loads(build.marketplace_text(brand, build.release_entry()))["plugins"][0]["source"]
         self.assertEqual(source["url"], "https://github.com/{}/releases/download/v{}/{}".format(brand["repo"], brand["version"], name))
 
+    def test_the_windows_entry(self):
+        """In the zip exactly when the commit routes Windows, with the sum tools/release wrote."""
+        with open(os.path.join(REPO, "brand.json"), encoding="utf-8") as f:
+            name = json.load(f)["name"]
+        folder = self.release()
+        path = os.path.join(folder, "entry", name + "-store.exe")
+        os.makedirs(os.path.dirname(path))
+        R.write(path, "the entry")
+        commit = R.head_commit()
+        self.put(R, "windows_routed", lambda c, v=True: v)
+        self.assertEqual(T.entry_of(folder, commit, R.sha256(path)), path)
+        for routed, want in ((True, "0" * 64), (False, R.sha256(path)), (False, None)):
+            self.put(R, "windows_routed", lambda c, v=routed: v)
+            with self.assertRaisesRegex(R.Stop, "^the Windows entry "):
+                T.entry_of(folder, commit, want)
+        os.unlink(path)
+        self.assertIsNone(T.entry_of(folder, commit, None))
+        self.put(R, "windows_routed", lambda c, v=True: v)
+        with self.assertRaisesRegex(R.Stop, "routes Windows$"):
+            T.entry_of(folder, commit, None)
+
     def test_what_is_no_release(self):
         for change, want in (({"set": None}, "not a release: result PASS, set None"), ({"result": "FAIL"}, "result FAIL"),
                              ({"sums_sha256": "0" * 64}, "SHA256SUMS is not the one tools/release wrote")):
