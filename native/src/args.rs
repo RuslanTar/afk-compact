@@ -1542,7 +1542,7 @@ const fn one(spec: &'static [&'static str]) -> GetoptForm {
 #[rustfmt::skip]
 pub const SUBS: &[SubSpec] = &[
     entry("auto", args(&["sid", "dir", "json", "root", "log-dir"], &[]), SID_ARGS).verbs(AUTO_VERBS),
-    entry("begin", SubParser::Getopt(&[one(&["sid=s", "topic=s", "topic-explicit", "root=s",
+    entry("begin", SubParser::Getopt(&[one(&["sid=s", "topic=s", "topic-explicit", "new-line", "root=s",
         "disposable-root=s", "keep-days=s", "quota-mb=s", "queue-cmd=s", "cwd=s"])]),
         SID_CTX_IGNORED),
     entry("cache", args(&["sid", "color"], &["stdin", "json", "note-usage", "bar", "ascii", "short",
