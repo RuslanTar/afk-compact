@@ -999,6 +999,63 @@ class Replay(unittest.TestCase):
                                          r"\(cannot start /nonexistent/x\.exe")
         self.assertRegex(out.getvalue(), r"(?m)^REPLAY: FAIL \(2 records: 1 pass, 0 fail, 1 not applicable")
 
+    def known_run(self, rows, *more, helper="cmd=port"):
+        """run_records over two records, the first of which differs: (exit, output)."""
+        pairs = [("a.json", self.record()), ("b.json", self.record())]
+        pairs[1][1]["id"] = "T-WIN#2/1/1"
+        pairs[0][1]["exit"] = 9
+        pairs[0][1]["id"] = "T-OTHER#1/2/1"
+        p = os.path.join(self.work, "known.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"known": rows}, f)
+        a = self.hr.parse(["--no-match-length", "--records", self.work, "--helper", helper, "--known", p] + list(more))
+        out = io.StringIO()
+        with mock.patch.object(self.hr.callrec, "iter_records", lambda root: iter(pairs)), contextlib.redirect_stdout(out):
+            return self.hr.run_records(a), out.getvalue()
+
+    def test_known_differences(self):
+        row = {"record": "T-OTHER/2/1", "command": "status", "reason": "as the test wants"}
+        self.assertEqual(self.hr.known_key("U-06 (a #3)#377/34/1"), "U-06 (a #3)/34/1")
+        self.assertEqual(self.hr.known_key("HOOK-LAZY-01#266/full-1/1"), "HOOK-LAZY-01/full-1/1")
+        code, out = self.known_run([row])
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^KNOWN T-OTHER#1/2/1: exit 9 vs 0 \(as the test wants\)")
+        self.assertRegex(out, r"(?m)^REPLAY: PASS \(2 records: 1 pass, 0 fail, 1 known")
+        # a difference that no entry names; a named record that passes; another call; Perl's own replay
+        other = dict(row, record="T-WIN/1/1")
+        for rows, want in (([], r"^FAIL T-OTHER#1/2/1: exit 9"), ([row, other], r"^FAIL T-WIN#2/1/1: it passes, and --known"),
+                           ([dict(row, command="status x")], r"^FAIL T-OTHER#1/2/1: --known names this record for `status x`")):
+            code, out = self.known_run(rows)
+            self.assertEqual(code, 1, out)
+            self.assertRegex(out, "(?m)" + want)
+        code, out = self.known_run([row], helper="perl")
+        self.assertEqual(code, 1, out)
+        # no pattern, no second naming, nothing left out
+        for rows in ([dict(row, record="T-.*/2/1"), row], [row, row], [dict(row, reason=" ")], [dict(row, leg="both")],
+                     [row, dict(row, leg="hidden")], [{"record": "x", "command": "y"}]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                if rows[0]["record"].startswith("T-."):
+                    self.assertEqual(self.known_run(rows)[0], 0)      # it names no record here, and matches none
+                else:
+                    self.assertRaises(SystemExit, self.known_run, rows)
+
+    def test_shares_of_the_records(self):
+        a = self.hr.parse(["--records", self.work, "--share", "2/3", "--procs", "1"])
+        self.assertEqual((a.share, a.procs), ((2, 3), 1))
+        for bad in (["--share", "4/3"], ["--share", "3"], ["--procs", "0"], ["--procs", "1/2"]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertRaises(SystemExit, self.hr.parse, bad)
+        code, out = self.known_run([], "--share", "2/2")
+        self.assertRegex(out, r"(?m)^REPLAY: PASS \(1 records: 1 pass")
+        self.assertEqual(code, 0)
+
+    def test_the_log_folder_s_size(self):
+        f = self.hr.replay_os.same_watch_mb
+        t = b'{"session":{"watch_mb":{"at":1,"mb":%s},"x":1}}'
+        self.assertEqual(f(t % b"0.0135459899902344", t % b"0.0136127471923828"), t % b"0.0135459899902344")
+        self.assertEqual(f(t % b"0.0135", t % b"0.0145"), t % b"0.0145")
+        self.assertEqual(f(b"{}", t % b"0.01"), t % b"0.01")
+
     def test_pid1_kept_by_pid_file_reads_back(self):
         # the by-pid session file the call leaves alone still counts as kept: its restored
         # entry's path is read back to pid 1 (all 100 d4 seam records hold one)

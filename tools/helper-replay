@@ -4,7 +4,7 @@ Python 3.9+, standard library only.
 
 Usage:
   tools/helper-replay [--records DIR] [--helper H] [--plugin DIR] [--reference H] [--only RE]
-                      [--subs LIST] [--round R] [--jobs N] [--fixtures-tmp DIR] [--keep] [-v]
+                      [--subs LIST] [--round R] [--jobs N] [--procs N] [--known FILE] [--fixtures-tmp DIR] [--keep] [-v]
       Replay every record under DIR/records (default tmp/golden; tools/golden-record makes
       them). Each call runs alone in a fresh temp folder that gets the record's pre-state, with
       the placeholders ($TMP, $HOME, ...) filled for this machine; then its exit code, stdout,
@@ -43,7 +43,12 @@ Usage:
       rounds before it (R1 A, R2 B, R3 C and D, R4 E; tools/lib/scenarios.py SLICES; slice B
       ports only `measure --compact`, D the rest of measure), and from R1 on also a call that
       names no subcommand (the dispatcher's usage answer); the others print one NOT RUN line with
-      their count. A kept record the native build answers `<sub>: not yet ported` (exit 70)
+      their count. --procs N replays in N processes, each with every N-th record (--share K/N: one such share;
+      --jobs are threads, which share one core). --known FILE ({"known": [{record, command, reason, leg?}]})
+      names records whose difference is accepted, for a native helper alone: each by its id without the case's
+      number, no pattern; it prints KNOWN and is no failure; a named record that passes, or whose call is
+      another, FAILs, so the list holds what differs and nothing else; leg: the one Git Bash leg it is for.
+      A kept record the native build answers `<sub>: not yet ported` (exit 70)
       FAILs: the round says the build ports it. R0a and R0b keep none (R0b ports no subcommand;
       the per-call replay starts at R1), and the run passes with 0 replayed. With
       --subs too, a record must pass both.
@@ -208,7 +213,7 @@ child gets the signal too. Removing a big pre-state (AT-E-02's is about 170 MB) 
 few seconds: give `timeout -k` at least 30 s, since a KILL before the removal ends leaves it. Output is line-buffered, so
 a long run shows where it is.
 """
-import atexit, concurrent.futures, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+import atexit, collections, concurrent.futures, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -1413,6 +1418,11 @@ class Replayer:
         oracle = None if self.is_stock else StockOracle(self, path, rec, blobs)
         if self.native:
             rec = replay_os.native_expected(rec, blobs, mem.put, WINDOWS)
+            if WINDOWS:
+                was = {e["path"]: e["sha"] for e in rec["post"]["changed"] if e["path"].endswith(".off") and e.get("sha")}
+                for e in actual["post"]["changed"]:
+                    if e["path"] in was and e.get("sha") and blobs.has(was[e["path"]]):
+                        e["sha"] = mem.put(replay_os.same_watch_mb(blobs.get(was[e["path"]]), mem.get(e["sha"])))
         diffs = normalize.diff_records(rec, Layered(mem, blobs), actual, Layered(mem, blobs), self.rules, self.used, pre=False,
                                        stock_refresh=oracle, windows=WINDOWS, times=secs)
         if diffs and self.native and WINDOWS and rec["call"][:1] == ["restart"] and b'"unsupported-os"' in out:
@@ -1944,7 +1954,78 @@ class StockOracle:
         return None if self.replaced is None else key in self.replaced
 
 
+RECORD_ID = re.compile(r"(.+?)#\d+(?:-\d+)?/(.+)", re.S)
+
+
+def known_key(rid):
+    """A record's name in a --known list: its id without the case's number, which moves with the cases a
+    recording holds (`U-06#377/34/1` is `U-06/34/1`)."""
+    m = RECORD_ID.fullmatch(rid)
+    return m.group(1) + "/" + m.group(2) if m else rid
+
+
+def read_known(path, ids):
+    """{record name: entry} of a --known list ({"known": [{record, command, reason, leg?}]}): each names one record
+    (no pattern), the command its call runs and why it differs; a name given twice, one that two of this
+    recording's records have (ids), or an entry without one of the three is refused."""
+    with open(path, encoding="utf-8") as f:
+        rows = json.load(f)["known"]
+    out = {}
+    names = collections.Counter(known_key(i) for i in ids)
+    for r in rows:
+        if set(r) - {"leg"} != {"record", "command", "reason"} or not all(isinstance(v, str) and v.strip() for v in r.values()) \
+                or r.get("leg", "hidden") not in ("present", "hidden"):
+            die("--known {}: an entry is {{record, command, reason}} and at most leg (present or hidden): {!r}".format(path, r))
+        k = (r["record"], r.get("leg"))
+        if k in out or (r["record"], None) in out or r.get("leg") is None and any(x[0] == r["record"] for x in out):
+            die("--known {}: {} is listed twice".format(path, r["record"]))
+        if names[r["record"]] > 1:
+            die("--known {}: {} names {} records".format(path, r["record"], names[r["record"]]))
+        out[k] = r
+    here = "present" if shutil.which("bash") or not WINDOWS else "hidden"
+    return {k[0]: r for k, r in out.items() if k[1] in (None, here)}
+
+
+def run_procs(args):
+    """--procs N: N processes of this tool, each with its share of the records (--share K/N; threads share one
+    core), their lines as they come; exit 1 when one fails."""
+    argv, skip = [], False
+    for x in args.argv:
+        if skip or x == "--procs":
+            skip = not skip
+            continue
+        argv.append(x)
+    lock, sums = threading.Lock(), []
+
+    def pump(p):
+        for ln in p.stdout:
+            t = ln.decode("utf-8", "replace").rstrip("\r\n")
+            with lock:
+                if t.startswith("REPLAY: "):
+                    sums.append(t)
+                print(t, flush=True)
+    kids = [subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__)] + argv + ["--share", "{}/{}".format(k, args.procs)],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for k in range(1, args.procs + 1)]
+    _CHILDREN.extend(kids)
+    ts = [threading.Thread(target=pump, args=(p,)) for p in kids]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    codes = [p.wait() for p in kids]
+    n = collections.Counter()
+    for t in sums:
+        for v, k in re.findall(r"(\d+) (records|pass|fail|known|not applicable|skipped)", t):
+            n[k] += int(v)
+    bad = any(codes) or len(sums) != args.procs
+    print("REPLAY of {} processes: {} ({} records: {} pass, {} fail, {} known, {} not applicable, {} skipped)".format(
+        args.procs, "FAIL" if bad else "PASS", *[n[k] for k in ("records", "pass", "fail", "known", "not applicable", "skipped")]))
+    return 1 if bad else 0
+
+
 def run_records(args):
+    if args.procs > 1 and not args.share:
+        return run_procs(args)
     root = args.records = args.records or os.path.join(REPO, "tmp", "golden")
     blobs = callrec.BlobStore(os.path.join(root, "blobs"))
     subs = set(args.subs) if args.subs else None
@@ -1952,6 +2033,10 @@ def run_records(args):
     if not recs:
         die("no records under {}{} (tools/golden-record makes them)".format(
             root, " that --only and --subs keep" if args.only or subs else ""))
+    known = read_known(args.known, [r["id"] for _, r in recs]) if args.known else {}
+    if args.share:
+        k, n = args.share
+        recs = recs[k - 1::n]
     recs, left = select_round(recs, args.round)
     if left:
         held = sorted(scenarios.round_slices(args.round))
@@ -1988,6 +2073,17 @@ def run_records(args):
         nonlocal fails
         if state == "timeout":
             state = "fail"
+        # a named difference (--known) is no failure; a named record that passes is one: the list is exact
+        row = known.get(known_key(r["id"])) if rp.native else None
+        if row and state in ("fail", "timing", "pass"):
+            call = " ".join(callrec.bs_decode(w).decode("utf-8", "replace") for w in r["call"][:len(row["command"].split(" "))])
+            if call != row["command"]:
+                state, diffs = "fail", ["--known names this record for `{}`, and its call is `{}`".format(row["command"], call)] + diffs
+            elif state == "pass":
+                state, diffs = "fail", ["it passes, and --known still lists it: take the entry out ({})".format(row["reason"])]
+            else:
+                state = "known"
+                print("KNOWN {}: {} ({})".format(r["id"], diffs[0] if diffs else "?", row["reason"]))
         states[state.split(":")[0]] = states.get(state.split(":")[0], 0) + 1
         if state == "n/a:pid1":
             states[state] = states.get(state, 0) + 1
@@ -2108,8 +2204,9 @@ def run_records(args):
         why = rp.pid1.why if rp.pid1 is not None and rp.pid1.why else "see the N/A lines"
         print("WARN: {} record{} that read pid 1 did not run: no stand-in for pid 1 ({}). That is a replay tool "
               "failure, so this run fails".format(na_pid1, "" if na_pid1 == 1 else "s", why))
-    print("REPLAY: {} ({} records: {} pass, {} fail, {}{}{} skipped; {}helper {}{})".format(
+    print("REPLAY: {} ({} records: {} pass, {} fail, {}{}{}{} skipped; {}helper {}{})".format(
         "PASS" if not fails and not na_pid1 else "FAIL", len(recs), states.get("pass", 0), fails,
+        "{} known (--known), ".format(states["known"]) if states.get("known") else "",
         "{} timing-dependent (TIMING lines), ".format(states["timing"]) if states.get("timing") else "",
         "{} not applicable here (N/A lines), ".format(states["n/a"]) if states.get("n/a") else "",
         states.get("skip", 0),
@@ -2243,12 +2340,17 @@ class Args:
     pid1_stand_in = False
     child_record = None
     child_lens = None
+    known = None
+    procs = 1
+    share = None
+    argv = ()
     selftest = False
     files = ()
 
 
 def parse(argv):
     a = Args()
+    a.argv = list(argv)
     files = []
     i = 0
     while i < len(argv):
@@ -2275,6 +2377,17 @@ def parse(argv):
             a.strict = True
         elif x == "--jobs":
             a.jobs, i = int(val), i + 1
+        elif x == "--known":
+            a.known, i = os.path.abspath(val), i + 1
+        elif x in ("--procs", "--share"):
+            m = re.fullmatch(r"(?:(\d+)/)?([1-9]\d?)", val or "")
+            if not m or (x == "--share") != (m.group(1) is not None) or m.group(1) and not 1 <= int(m.group(1)) <= int(m.group(2)):
+                die("--procs is a number from 1 to 99, --share is K/N")
+            if x == "--procs":
+                a.procs = int(m.group(2))
+            else:
+                a.share = (int(m.group(1)), int(m.group(2)))
+            i += 1
         elif x == "--session":
             a.session, i = os.path.abspath(val), i + 1
         elif x == "--entry":

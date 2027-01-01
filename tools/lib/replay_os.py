@@ -1390,6 +1390,22 @@ def _windows_entry(e, blobs, put):
     return e
 
 
+WATCH_MB = re.compile(rb'("watch_mb":\{[^{}]*"mb":)([0-9.eE+-]+)')
+
+
+def same_watch_mb(was, now):
+    """now with the log folder's size (`watch_mb`) as was has it, when the two differ by less than 512 bytes: what
+    `"impl":"native-win"` adds to the records of a session."""
+    a, b = WATCH_MB.search(was), WATCH_MB.search(now)
+    if not a or not b:
+        return now
+    try:
+        near = abs(float(a.group(2)) - float(b.group(2))) * 1048576 < 512
+    except ValueError:
+        return now
+    return now[:b.start(2)] + a.group(2) + now[b.end(2):] if near else now
+
+
 PID_FILE = re.compile(r"/\.sessions/(?:by-pid|loads)/[^/]*\.json\Z|\.lock\Z|/jobs(?:-pending)?\.jsonl\Z")
 
 
