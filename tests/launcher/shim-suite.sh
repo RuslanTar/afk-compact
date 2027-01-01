@@ -2085,7 +2085,7 @@ exec $realsleep 0.4"
     : >"$MK"
     : >"$MK.gone"
     PB=$B/scripts/native-probe.pl
-    "$REALPERL" -e 'BEGIN { *CORE::GLOBAL::fork = sub { undef } } my $f = shift; do $f; exit 99' "$PB" probe "$FH" ".local/state/$NAME" "$BR/scripts/native/stub.sh" '' 47
+    "$REALPERL" -e 'BEGIN { *CORE::GLOBAL::fork = sub () { undef } } my $f = shift; do $f; exit 99' "$PB" probe "$FH" ".local/state/$NAME" "$BR/scripts/native/stub.sh" '' 47
     fwant 'status without a fork' "$?" 0
     "$REALPERL" "-I$WORK/slowinc" "$PB" probe "$FH" ".local/state/$NAME" "$BR/scripts/native/stub.sh" '' 47
     fwant 'status when its time ends first' "$?" 0
