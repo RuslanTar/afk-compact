@@ -1588,6 +1588,7 @@ class Stub(unittest.TestCase):
         r = self.sh("perl", "-e", "END { $? = 0 } do $x;", "/r/helper/main.pl", "hook", "Stop", stdin=b"{}")
         self.assertEqual(r.stdout, b"perl /r/helper/main.pl hook Stop fallback=\nstdin={}\n")
         self.assertEqual(self.sh("node", "--version", STUB_NODE_VERSION="v9.1").stdout, b"v9.1\n")
+        self.assertEqual(len(self.sh("node", "--version", STUB_NODE_VERSION="v9.1 flood:70000").stdout), 70005)
         r = self.sh("node", "--version", STUB_NODE_VERSION="exit:4")
         self.assertEqual((r.returncode, r.stdout), (4, b""))
         self.assertEqual(self.sh("node", "/s.js", "ident").stdout, b"node /s.js\nstub ident root= fallback=\n")
