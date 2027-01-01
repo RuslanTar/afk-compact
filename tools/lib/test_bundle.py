@@ -1,7 +1,8 @@
 """Tests of tools/bundle: the folder to install from and the zip, with stand-in native files (shell scripts
 that answer `ident` as the helper does). The plugin, tools/build and tools/gates are the commit HEAD's, as
-for the tool; no test depends on what HEAD's launcher routes."""
-import contextlib, importlib.machinery, importlib.util, io, json, os, shutil, stat, subprocess, tempfile, unittest, zipfile
+for the tool; no test depends on what HEAD's launcher routes. Routed: a commit of its own in a clone, with
+every part of the Windows switch turned on, through tools/build, tools/release and tools/bundle."""
+import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, unittest, zipfile
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
@@ -230,6 +231,82 @@ class Zip(Case):
         code, text = self.main("zip", "--release", self.release(), "--out", self.out)
         self.assertEqual(code, 2, text)
         self.assertIn("tools/bundle is not the one of the commit", text)
+
+
+class Routed(Case):
+    def setUp(self):
+        super().setUp()
+        self.clone = os.path.realpath(os.path.join(self.d, "clone"))
+        subprocess.run(["git", "clone", "-q", "--no-checkout", REPO, self.clone], check=True, stderr=subprocess.DEVNULL)
+        self.git("read-tree", "HEAD")
+        self.git("checkout", "-q", "--", ".", ":(exclude)tests")    # most of the files, and nothing here reads them
+        self.git("checkout", "-q", "--", "tests/fixtures")
+        tool = lambda *a: subprocess.run([sys.executable, "-B", os.path.join(self.clone, "tools", *a[0].split("/"))] + list(a[1:]),
+                                         check=True, stdout=subprocess.PIPE)
+        tool("lib/winswitch.py", "--flip", self.clone)
+        tool("build")
+        self.git("add", "-u", "--", ".", ":(exclude)tests")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "on")
+        for m in (T, R):
+            self.put(m, "REPO", self.clone)
+        self.put(R, "make_notices", lambda src, plans: "notices\n")
+        self.put(R.platform, "system", lambda: "Darwin")
+        with open(os.path.join(self.clone, "brand.json"), encoding="utf-8") as f:
+            self.brand = json.load(f)["name"]
+        with open(os.path.join(self.clone, "native", "src", "entry", "table.rs"), encoding="utf-8") as f:
+            self.mark = re.search(r'"(store-entry-table [^"]*)"', f.read()).group(1)
+
+    def git(self, *a):
+        return subprocess.run(["git", "-C", self.clone, *a], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+
+    def release(self, held):
+        """tools/release over the clone, its builds stand-ins; the entry holds the table's mark `held`."""
+        def build(src, out, target_dir, plans):
+            os.makedirs(out)
+            R.write(os.path.join(out, "entry-windows-amd64.exe"), "the entry " + held + "\n")
+            lines = ["target\trust_target\tfile\tbytes\tsha256\tlinker"]
+            for p in plans:
+                path = os.path.join(out, R.file_name(p))
+                R.write(path, STAND_IN.format(p))
+                lines.append("\t".join([p, R.rust_target(p), R.file_name(p), str(os.path.getsize(path)), R.sha256(path), "ld"]))
+            R.write(os.path.join(out, "BUILD.tsv"), "\n".join(lines) + "\n")
+            return R.build_rows(os.path.join(out, "BUILD.tsv"), plans)
+        self.put(R, "build", build)
+        folder = os.path.join(self.d, "release")
+        shutil.rmtree(folder, ignore_errors=True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = R.main(["--out", folder])
+        return folder, code, out.getvalue()
+
+    def test_from_the_commit_to_the_zip(self):
+        folder, code, text = self.release(self.mark)
+        self.assertEqual(code, 0, text)
+        self.assertRegex(text, r"(?m)^RELEASE: PASS \(6 of 6 targets\) -> ")
+        code, text = self.main("zip", "--release", folder, "--out", self.out)
+        self.assertEqual(code, 0, text)
+        self.assertIn("\nOK   gates over the unpacked plugin\n", text)
+        path = [os.path.join(self.out, f) for f in os.listdir(self.out) if f.endswith(".zip")][0]
+        name = "scripts/{}-store.exe".format(self.brand)
+        with zipfile.ZipFile(path) as z:
+            self.assertIn(name, z.namelist())
+            self.assertEqual(z.read(name).decode(), "the entry " + self.mark + "\n")
+            self.assertEqual(z.getinfo(name).external_attr >> 16, 0o100755)
+            hooks = json.loads(z.read("hooks/hooks.json"))["hooks"]["Stop"][0]["hooks"][0]
+            self.assertEqual((hooks["command"], hooks["args"]), ("${CLAUDE_PLUGIN_ROOT}/scripts/" + self.brand + "-store", ["hook", "Stop"]))
+            self.assertIn("windows-arm64 exe store-windows-arm64.exe\n", z.read("scripts/native/MANIFEST").decode())
+        # the same release without its entry in the plugin: the check over the unpacked zip says so
+        real = T.shutil.copyfile
+        self.addCleanup(setattr, T.shutil, "copyfile", real)
+        T.shutil.copyfile = lambda a, b, **k: real(os.path.join(REPO, "brand.json") if b.endswith("-store.exe") else a, b, **k)
+        code, text = self.main("zip", "--release", folder, "--out", self.out + "2")
+        self.assertEqual(code, 1, text)
+        self.assertIn("store.exe was compiled with another table (none)", text)
+
+    def test_an_entry_compiled_with_another_table(self):
+        _, code, text = self.release(self.mark.replace("routed=1", "routed=0"))
+        self.assertEqual(code, 1, text)
+        self.assertIn("AT-PK-01 windows-switch: scripts/{}-store.exe was compiled with another table".format(self.brand), text)
 
 
 class Trees(unittest.TestCase):

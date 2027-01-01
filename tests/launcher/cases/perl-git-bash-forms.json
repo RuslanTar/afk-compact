@@ -6,7 +6,7 @@
  "tags": [
   "windows"
  ],
- "note": "proposed: Git Bash's Perl is found from CLAUDE_CODE_GIT_BASH_PATH in either separator form, else under %ProgramFiles%/Git; it runs with PATH starting <git>/<mingw>/bin;<git>/usr/bin; (Git Bash's order), where <mingw> is clangarm64 when <git>/clangarm64/bin exists (native ARM64 Git for Windows, remembered, not checked) and mingw64 otherwise; the fake Git folder has neither, so mingw64; step 4: a CLAUDE_CODE_GIT_BASH_PATH whose Git has no Perl leaves %ProgramFiles%/Git",
+ "note": "proposed: Git Bash's Perl is found from CLAUDE_CODE_GIT_BASH_PATH in either separator form, else under %ProgramFiles%/Git; it runs with PATH starting <git>/<mingw>/bin;<git>/usr/bin; (Git Bash's order), where <mingw> is clangarm64 when <git>/clangarm64/bin exists (native ARM64 Git for Windows, remembered, not checked) and mingw64 otherwise; the fake Git folder has neither, so mingw64; step 4: a CLAUDE_CODE_GIT_BASH_PATH whose Git has no Perl leaves %ProgramFiles%/Git; step 5: with neither, the Git whose git.exe a folder of PATH holds",
  "env": {
   "STORE_TEST_MODE": "1",
   "STORE_NATIVE_SUBS": ""
@@ -52,6 +52,16 @@
    "env": {
     "CLAUDE_CODE_GIT_BASH_PATH": "$WORK/gone/bin/bash.exe"
    },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl status fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "perl": "git-path",
    "expect": {
     "exit": 0,
     "stdout": "perl $PLUGIN/helper/main.pl status fallback=\n"
