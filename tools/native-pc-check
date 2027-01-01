@@ -603,6 +603,15 @@ def l_twin(ctx):
         n += 1
     both("hook SessionEnd", lambda h, s: h.hook("SessionEnd", side=s))
     evs = {s: [r.get("ev") for r in h.rows()] for s, h in hs.items()}
+    for s in hs:
+        for r in hs[s].rows()[-5:]:
+            print("ROW", s, json.dumps(r)[:900], flush=True)
+        for w, d, fs in os.walk(osp(os.path.join(hs[s].watch, A))):
+            for f in fs:
+                if f.endswith((".json", ".md", ".jsonl")) and "offsets" not in w:
+                    print("FILE", s, os.path.join(w, f), open(os.path.join(w, f), encoding="utf-8").read()[:500].replace("\n", "|"), flush=True)
+        r = hs[s].call(["reconcile", "--sid", A], side=s)
+        print("AGAIN", s, r, [x.get("ev") for x in hs[s].rows()][-5:], flush=True)
     if evs["native"] != evs["perl"]:
         ctx.fact("the log's rows: native {}; perl {}".format(*(" ".join(map(str, evs[s])) for s in ("native", "perl"))))
         diffs.append(("the log's rows", normalize.every_line_diff(*("\n".join(map(str, evs[s])).encode() for s in ("native", "perl")))))
