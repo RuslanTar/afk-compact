@@ -9442,7 +9442,7 @@
           "note": "the count of owner messages the summary check found unfiled, read only when the check is newer than the transcript's newest compaction (sessions::rulings_unfiled): `filed` none unfiled, `unfiled N`, `none` no such count. With --delivered and none unfiled, `filed` also needs every page of the session's last render of the rulings pages found on the transcript's live branch since its newest compaction (rulingspages::delivered); else `undelivered <why>`: `owed` pages are owed to a prompt (a pending render or a compaction's start-owed mark), `none` no render of this session's pages, `missed` a page not found, no longer on the live branch, or not decided within the scan's 1 s, `older` a main compaction after that render, or a transcript that is not there or cannot be read that far, `error` the reader died. Writes nothing",
           "src": "plugin/helper/lib/rulings.pm:5247",
           "anchor": "args::out($out);",
-          "mod": "plugin/hooks/lib/resume.ts:314",
+          "mod": "plugin/hooks/lib/resume.ts:315",
           "mod_anchor": "r.stdout.trim() === 'filed'",
           "holes": [
             {

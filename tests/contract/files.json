@@ -5739,7 +5739,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "mod",
-      "src": "plugin/hooks/lib/resume.ts:1121",
+      "src": "plugin/hooks/lib/resume.ts:1122",
       "anchor": "export const PENDING_FILE = 'resume-pending.json'",
       "removers": ["hook SessionStart", "watch"],
       "removers_src": {
@@ -5778,7 +5778,7 @@
           "process": "mod",
           "write": "foreign",
           "form": "the same settled object, when the mod settles a record it armed or delivered",
-          "src": "plugin/hooks/lib/resume.ts:1122",
+          "src": "plugin/hooks/lib/resume.ts:1123",
           "anchor": "export const ARMED_FILE = 'resume-armed.json'"
         }
       ],
@@ -5794,7 +5794,7 @@
         "src": "plugin/helper/lib/resumeblock.pm:226",
         "anchor": "util::write_atomic($f, jsonc::encode_bytes(jsonc::obj(",
         "extract": true,
-        "mod": {"src": "plugin/hooks/lib/resume.ts:1174", "anchor": "await d.write(path, JSON.stringify({"},
+        "mod": {"src": "plugin/hooks/lib/resume.ts:1175", "anchor": "await d.write(path, JSON.stringify({"},
         "note": "the rename at SessionStart moves the mod's pending record here as it is (its own keys); only Stop's settle writes this list"
       }
     },
