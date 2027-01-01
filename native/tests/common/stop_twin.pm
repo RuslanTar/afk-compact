@@ -7,6 +7,7 @@ package stop_twin;
 use strict;
 use warnings;
 use File::Path ();
+use JSON::PP ();
 
 my ($BIN, $OUT) = @ENV{qw(STOP_TWIN_BIN STOP_TWIN_OUT)};
 
@@ -182,7 +183,7 @@ INIT {
         my $planted = planted();
         # no answer is no other answer: no exception names it. The answer and the files are told apart, so that an
         # exception for the one hides nothing of the other
-        my $dead = $n =~ /\Ano answer: / || !eval { ref watch::json::decode($n) };
+        my $dead = $n =~ /\Ano answer: / || !eval { JSON::PP->new->allow_nonref->decode($n); 1 };
         note(finding($case, $dead, $n, $p, [ map { [ $_, $files->{$_}, $own->{$_} ] } @bad ], $planted));
         return $ret;
     };

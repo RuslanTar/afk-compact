@@ -919,7 +919,10 @@ fn approvals_of_the_own_chain() {
         {
             let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
             let c = lends(c(WROTE, &odd), SID, "", &[&odd]);
-            c.native(&["approval-unchecked"], &["approvals_checked: U-4"])
+            c.native(
+                &["approval-unchecked", "\\\"approvals\\\":{\\\"checked\\\":0"],
+                &[],
+            )
         },
         // a context-only line is carried, and grants nothing
         lends(c(WROTE, STANDS_CX), SID, "", &[STANDS]),
@@ -1228,7 +1231,7 @@ fn what_a_handoff_lends() {
                 "Approvals (checked): U-5",
                 "(unchecked, re-ask): U-4 (a text of it holds",
             ],
-            &["feat/z to origin"],
+            &["U-4 git push"],
         ),
         lends(
             ask("Approvals (checked): none"),

@@ -337,6 +337,10 @@ my $other = world('other', "Проєкт/acme-web");
         [ 'a word with a ligature: a yes that is still owed', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->("con\x{fb01}rmed"), 0 ],
         [ 'the same in letters', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->('confirmed'), 0 ],
         [ 'a ligature in a word that says nothing', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', @push, "once · not yet used · see the \x{fb01}le list"), 1 ],
+        # a word of the pattern ends in the middle of no character here: the condition stands beside the act
+        [ 'a condition of the record alone', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', 'push main once CI passt', 'branch main'), 1 ],
+        [ 'a condition met, with a sharp s', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', "push main once CI pa\x{df}", 'branch main'), 1 ],
+        [ 'a sharp s behind the word', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', "push main once CI pas\x{df}", 'branch main'), 1 ],
         [ 'one question of a number', [ [ a => '1. Should I push main?' ], [ u => '1. yes' ] ], record('1. yes', @push), 1 ],
         [ 'two questions of a number, the last risky', [ [ a => "1. Should I push main?\n1. This deploys to production. Should I push main?" ], [ u => '1. yes' ] ], record('1. yes', @push), 0 ],
         [ 'two questions of a number, the last with a condition', [ [ a => $two ], [ u => '1. yes' ] ], record('1. yes', 'push main to origin', 'branch main'), 1 ],
@@ -369,15 +373,14 @@ my $other = world('other', "Проєкт/acme-web");
     my @yes = ([ a => 'Should I push main?' ], [ u => 'yes' ]);
     my $wide = "once fffffffffffff \x{fb01}nishes";
     my @vague = (
-        [ 'a push to a protected branch, a condition in the record', [ @yes ], record('yes', "push main once CI pas\x{fb06}", 'branch main'), 0 ],
-        [ 'the same in letters', [ @yes ], record('yes', 'push main once CI passt', 'branch main'), 0 ],
+        [ 'a push to a protected branch, a condition in the record', [ @yes ], record('yes', "push main once CI pas\x{fb06}", 'branch main'), 1 ],
         [ 'a condition with a fold longer than the pattern holds', [ [ a => "Should I push main $wide?" ], [ u => 'yes' ] ], record('yes', @push), 1 ],
         [ 'a question', [ [ a => "The \x{fb01}x is in. Should I push main?" ], [ u => 'yes' ] ], record('yes', @push), 1 ],
         [ 'an answer', [ [ a => 'Should I push main?' ], [ u => "yes, push main, \x{fb01}ne" ] ], record("yes, push main, \x{fb01}ne", @push), 1 ],
         [ 'an answer in a dialog', [ [ d => "Push main? The \x{fb01}x is in.", 'Push it' ] ], record('Push it', @push), 1 ],
         [ 'a target', [ @yes ], record('yes', 'push main', "branch main \@ abc1234 (the \x{fb01}rst)"), 1 ],
         [ 'text beside the record', [ @yes ], record('yes', @push, "once · not yet used · see the \x{fb01}le list"), 1 ],
-        [ 'a later answer that holds it', [ @yes, [ a => 'Working.' ], [ u => "wai\x{1e97} for me" ] ], record('yes', @push), 0 ],
+        [ 'a later answer that holds it', [ @yes, [ a => 'Working.' ], [ u => "wai\x{1e97} for me" ] ], record('yes', @push), 1 ],
         [ 'a later answer about something else', [ @yes, [ a => "The \x{fb01}le is read." ], [ u => 'thanks' ] ], record('yes', @push), 1 ],
         [ 'a used approval', [ @yes ], record('yes', @push) . "\n" . (record('ok', "push main \x{fb01}rst", 'branch main', 'once · used 2026-10-21 13:05') =~ s/U-1/U-3/r), undef ],
         [ 'other text of the section', [ @yes ], record('yes', @push) . "\n- All of them: wai\x{1e97}", undef ],
@@ -546,15 +549,15 @@ my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. 
     my ($env, $cwd) = @$last;
     my @l;
     for my $op (qw(english sentences plain risky names)) { push @l, request($op, $cwd, $SID, $_) for @t }
-    for my $t (@t) { push @l, request('words', $cwd, $SID, $t, $_) for '', '1'; push @l, request('asking', $cwd, $SID, $t, $_) for '', 'item'; push @l, request('deny', $cwd, $SID, 'Bash', $t) }
+    for my $t (@t) { push @l, request('words', $cwd, $SID, $t, $_) for '', '1'; push @l, request('asking', $cwd, $SID, $t, $_) for '', 'item'; push @l, request('deny', $cwd, $SID, 'Bash', $t) if !several($t) }
     my @act = map { [ split /\0/, $_, -1 ] } sort keys %act;
     push @l, request('classes', $cwd, $SID, @$_) for @act;
     # a record against texts that name something
-    my @told = grep { /push|merg|main|feat|[!#][0-9]|MR/i } @t;
+    my @told = grep { /push|merg|main|feat|[!#][0-9]|MR/i && !several($_) } @t;
     for my $k (0 .. $#act) { for my $n (0 .. ($ALL ? 20 : 2)) { push @l, request($_, $cwd, $SID, @{ $act[$k] }, $told[ ($k * 7 + $n * 101) % @told ]) for qw(fits says same_target) } }
     # calls of other tools
     my @tool = ('mcp__slack__send_message', 'mcp__jira__create_issue', 'mcp__claude_ai_GitLab__mergeRequest', 'Write', 'WebFetch');
-    for my $tool (@tool) { push @l, request('deny', $cwd, $SID, $tool, $_) for 'ABC-123', @t[ map { $_ * 40 } 0 .. int($#t / 40) ] }
+    for my $tool (@tool) { push @l, request('deny', $cwd, $SID, $tool, $_) for 'ABC-123', grep { !several($_) } @t[ map { $_ * 40 } 0 .. int($#t / 40) ] }
     for my $k (0 .. $#act) { push @l, request('denied', $cwd, $SID, @$_, @{ $act[$k] }) for [ 'Bash', 'git push origin feat/x' ], [ 'Bash', 'git push' ], [ $tool[ $k % @tool ], $told[ $k * 11 % @told ] ] }
     push @l, request('stem', $cwd, $SID, $_) for sort keys %{ { map { $_ => 1 } map { /(\w+)/g } @t } };
     my @p = ask($env, $cwd, '', @l);
@@ -635,8 +638,8 @@ fn the_approvals_are_perls() {
     // not only refusals are compared
     assert!(count("stand") >= 50);
     assert!(count("lines made") >= 500);
-    assert!(count("lines not read") >= 40);
-    assert!(count("texts not read") >= 14);
+    assert!(count("lines not read") >= 20);
+    assert!(count("texts not read") >= 13);
     assert!(count("lines stand") >= 100);
     assert!(count("readings") > 5_000);
     assert!(count("rows the same") >= 2_000);

@@ -328,10 +328,16 @@ fn a_miss_from_before_a_compaction() {
     }
     // an unsigned whole number: the request started at ...2209, after the compaction
     {
-        let f = "\"prompt_cache\":{\"ttl\":\"1h\",\"expires_at\":\"9223372036854775809\"},\"compacted_at\":\"9223372036854772000\"";
+        let f = "\"compacted_at\":\"9223372036854772000\"";
+        let input = format!(
+            "{{\"session_id\":\"{SID}\",\"prompt_cache\":{{\"ttl\":\"1h\",\"expires_at\":\"9223372036854775809\"}}}}"
+        );
         let steps = vec![
             file(&state_path(&w), state(&w, f)),
-            call(&["cache", "--sid", SID, "--json"]),
+            call_in(
+                &["cache", "--sid", SID, "--stdin", "--json"],
+                input.as_bytes(),
+            ),
         ];
         all.push(("past the signed numbers".into(), steps));
     }
