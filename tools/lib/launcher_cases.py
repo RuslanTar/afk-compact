@@ -1166,6 +1166,7 @@ class Runner:
             # shim's under Git Bash too (it converts its root with `cygpath -m`, SPEC.md ENT-2)
             vals["PLUGIN"] = win_form(real)
         elif WINDOWS:
+            self.step_tmp = work
             vals["PLUGIN"] = self.shell_pwd(real)    # the sh shim under Git Bash before the flip: its own `pwd -P`
         else:
             vals["PLUGIN"] = real
@@ -1411,15 +1412,19 @@ class Runner:
 
     def shell_pwd(self, d):
         """Folder d as the sh shim's `pwd -P` gives it under Git Bash (/c/..., or a mount such as
-        /tmp/...): the form of its STORE_PLUGIN_ROOT there. Written, not run here.
+        /tmp/...): the form of its STORE_PLUGIN_ROOT there. Git Bash mounts its /tmp on the TEMP a
+        program starts with, so this one gets the step's (step_tmp).
         It is the one MSYS start of the runner that keeps the command line although
         msys_cmdline_safe calls its `-c` word unsafe: the words are the runner's own constant
         (blanks and double quotes only, no backslash, glob, brace, `@` or non-ASCII character)
         and a folder in win_form, which list2cmdline quotes and the runtime reads back as it is;
         it ran on the PC (FX-05). Through start_argv's file every case would depend
         on that route, not only the steps whose own words need it."""
+        env = dict(os.environ)
+        if getattr(self, "step_tmp", None):
+            env.update({"TEMP": self.step_tmp, "TMP": self.step_tmp})
         try:
-            r = subprocess.run(self.entry.shell + ["-c", 'cd "$1" && pwd -P', "sh", win_form(d)],
+            r = subprocess.run(self.entry.shell + ["-c", 'cd "$1" && pwd -P', "sh", win_form(d)], env=env,
                                capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.SubprocessError) as x:
             raise HarnessFail("pwd -P under {}: {}".format(self.entry.shell[0], x))
