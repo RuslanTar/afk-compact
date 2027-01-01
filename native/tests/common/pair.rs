@@ -581,21 +581,34 @@ fn differs_once(
             why.push("the case names a difference, and there is none".to_string());
         }
     }
-    let alike = c.other.is_none();
+    // where a difference is named, a line that tells of approvals may differ, and nothing else
+    let named = c.other.is_some();
+    let rest = |t: &str| -> Vec<String> {
+        let l = t.split(['\n']).flat_map(|l| l.split("\\n"));
+        let l = l.filter(|l| !l.to_lowercase().contains("approv"));
+        l.map(String::from).collect()
+    };
     for ((what, n), p) in whats.iter().zip(of(&native)).zip(of(&perl)) {
-        if alike && n != p {
+        let same = n == p || named && *what == "stdout" && rest(&n) == rest(&p);
+        if !same {
             why.push(format!("{what}\n    native {n}\n    perl   {p}"));
         }
     }
     let only = |a: &[String], b: &[String]| -> Vec<String> {
         a.iter().filter(|x| !b.contains(x)).cloned().collect()
     };
-    if alike && native.left != perl.left {
-        why.push(format!(
-            "files\n    native {:#?}\n    perl   {:#?}",
-            only(&native.left, &perl.left),
-            only(&perl.left, &native.left)
-        ));
+    let (mut nl, mut pl) = (
+        only(&native.left, &perl.left),
+        only(&perl.left, &native.left),
+    );
+    if named {
+        for l in [&mut nl, &mut pl] {
+            l.retain(|f| !f.contains("/.sessions/approvals"));
+            *l = l.iter().map(|f| rest(f).join("\n")).collect();
+        }
+    }
+    if nl != pl {
+        why.push(format!("files\n    native {nl:#?}\n    perl   {pl:#?}"));
     }
     let said = if perl.out.is_empty() {
         &perl.err
