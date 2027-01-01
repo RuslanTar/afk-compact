@@ -3,10 +3,12 @@
 //!
 //! **Handed to Perl** (`End::Perl`), always before anything is deleted: a root, a protected entry or a file
 //! or folder to delete with a name that is not ASCII (prune_guard.rs). With no Perl the launcher refuses such
-//! a call. On Windows no call is, whatever would hand it over elsewhere (a pattern in the settings that only Perl
-//! reads, rc.rs `NeedsPerl`): the run refuses (`kept_here`). Perl under Git Bash reads no `C:/` path, so it would
-//! miss what a handoff cites; its own prune refuses there too. There every path is compared in one form (prune_paths.rs), and a run that meets a root, a protected
-//! entry or a copy of a young handoff whose place cannot be told refuses and deletes nothing.
+//! a call.
+//!
+//! **On Windows prune refuses whole** (`not_on_windows`), as Perl's own does: after its usage and protected-path
+//! refusals, before it lists anything. A path has more spellings there than any list of them holds, and one
+//! that is not read lets a file go that a handoff cites. The code that reads them (prune_paths.rs) stays behind that
+//! one gate.
 //!
 //! The deletions follow Perl's order: each file is guarded, then looked at again (gone, or changed since the
 //! plan), then unlinked; then the MANIFEST rows of what is gone are marked; then empty folders go by
@@ -1078,25 +1080,25 @@ struct Totals {
 }
 
 pub fn run(argv: &[OsString]) -> i32 {
-    cli::main("prune", |out| body(out, argv).map_err(|e| kept_here(e, OS)))
+    cli::main("prune", |out| {
+        body(out, argv).map_err(|e| match e {
+            // (a call of Perl's: it refuses there too)
+            End::Perl => not_on_windows(OS).err().unwrap_or(End::Perl),
+            e => e,
+        })
+    })
 }
 
-/// On Windows a call that would be Perl's refuses: nothing is listed or deleted.
-fn kept_here(e: End, os: OsKind) -> End {
-    match e {
-        End::Perl if os == OsKind::Windows => End::refuse_with(
-            "pattern-needs-perl",
-            vec![
-                lit(
-                    "nothing listed, nothing deleted: prune never runs in Perl on Windows, where it would miss the files a handoff cites",
-                ),
-                lit(
-                    "a pattern in your settings (ticket_pattern, secret_extra_rules or prod_patterns) is one only Perl reads: write it in a plainer form, or empty the setting for this run",
-                ),
-            ],
-        ),
-        e => e,
+/// prune.pm's _not_on_windows, in its words.
+fn not_on_windows(os: OsKind) -> Result<(), End> {
+    if os == OsKind::Unix {
+        return Ok(());
     }
+    let why = [
+        "nothing listed, nothing deleted: prune does not run on Windows yet, where a path has more spellings",
+        "than it can read, so it could delete a file that a handoff cites",
+    ];
+    Err(End::refuse_with("prune-on-windows", why.map(lit).to_vec()))
 }
 
 fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
@@ -1160,6 +1162,7 @@ fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
         Verdict::Refused(lines) => return Err(End::refuse_with("protected-root", lines)),
         Verdict::Clear(kept) => kept,
     };
+    not_on_windows(OS)?;
     roots.retain(|r| is_dir(&r.path));
 
     let acc = gather(&c, &roots, cut);
@@ -1428,17 +1431,21 @@ fn remove_empty(u: &Unit, kept: &[Entry]) {
 mod tests {
     use super::*;
 
-    /// No call of prune is Perl's on Windows, for whatever reason: it refuses, and says that nothing was done.
+    /// On Windows prune refuses whole, in the words of Perl's own.
     #[test]
-    fn a_call_of_perls_refuses_on_windows() {
-        let End::Refused { why, after } = kept_here(End::Perl, OsKind::Windows) else {
-            panic!("handed over");
+    fn prune_refuses_whole_on_windows() {
+        let Err(End::Refused { why, after }) = not_on_windows(OsKind::Windows) else {
+            panic!("it runs");
         };
-        assert!(util::is(&why, "pattern-needs-perl"));
+        assert!(util::is(&why, "prune-on-windows"));
+        let perl = crate::testkit::repo_dir().join("plugin/helper/lib/skills/prune.pm");
+        let perl = std::fs::read_to_string(perl).unwrap();
+        for l in &after {
+            let l = format!("'{}'", String::from_utf8_lossy(&l.b));
+            assert!(perl.contains(&l), "{l}");
+        }
         assert!(after[0].b.starts_with(b"nothing listed, nothing deleted: "));
-        assert!(matches!(kept_here(End::Perl, OsKind::Unix), End::Perl));
-        let other = kept_here(End::refuse("plan-changed"), OsKind::Windows);
-        assert!(matches!(other, End::Refused { why, .. } if util::is(&why, "plan-changed")));
+        assert!(not_on_windows(OsKind::Unix).is_ok());
     }
 
     #[test]

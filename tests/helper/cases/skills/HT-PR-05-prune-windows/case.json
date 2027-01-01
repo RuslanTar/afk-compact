@@ -2,7 +2,7 @@
  "id": "HT-PR-05 (prune: Perl's own refuses whole on Windows, in the dry run and with --apply)",
  "layer": "H",
  "owner": "skills",
- "note": "Perl only (STORE_HELPER): under Git Bash it reads no C:/ path and deleted files that a newer handoff cites (a Windows run of tools/native-pc-check: 5 cited files), so there it lists and deletes nothing: exit 3, REFUSED: prune-on-windows. STORE_TEST_OS stands in for Git Bash's Perl; without it the same store is listed as ever. The native helper prunes on Windows, and refuses a call that would be Perl's (prune.rs kept_here, a unit test; pc-check prune-pattern)",
+ "note": "Perl only (STORE_HELPER): under Git Bash it reads no C:/ path and deleted files that a newer handoff cites (a Windows run of tools/native-pc-check: 5 cited files), so there it lists and deletes nothing: exit 3, REFUSED: prune-on-windows. STORE_TEST_OS stands in for Git Bash's Perl; without it the same store is listed as ever. The native helper refuses on Windows in the same words (prune.rs not_on_windows, a unit test; pc-check prune)",
  "env": {
   "STORE_HELPER": "perl"
  },
