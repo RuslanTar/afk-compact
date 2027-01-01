@@ -154,16 +154,16 @@ class Faults(unittest.TestCase):
         self.planted(t, r"^USES actions/setup-node@main at jobs/probes/steps/1:")
 
     def test_record_on_windows(self):
-        t = edit(TEXT, "options: [macos-latest, ubuntu-latest]", "options: [macos-latest, windows-latest]")
-        self.planted(t, r"^RECORD job record runs on macos-latest, windows-latest: want a unix runner$")
+        t = edit(TEXT, "    runs-on: ubuntu-22.04\n", "    runs-on: windows-latest\n")
+        self.planted(t, r"^RECORD job record runs on windows-latest: want a unix runner$")
 
     def test_record_not_uploaded(self):
         t = edit(TEXT, "          path: tmp/golden-ci/\n", "          path: tmp/golden-other/\n")
         self.planted(t, r"^RECORD job record: no actions/upload-artifact step uploads tmp/golden-ci$")
 
     def test_windows_runner_and_download(self):
-        t = edit(TEXT, "    timeout-minutes: 90\n", "    timeout-minutes: 90\n    container: x\n")
-        t = edit(t, "    runs-on: windows-latest\n    timeout-minutes: 90\n", "    runs-on: windows-2019\n    timeout-minutes: 90\n")
+        t = edit(TEXT, "    timeout-minutes: 300\n", "    timeout-minutes: 300\n    container: x\n")
+        t = edit(t, "    runs-on: windows-latest\n    timeout-minutes: 300\n", "    runs-on: windows-2019\n    timeout-minutes: 300\n")
         t = edit(t, "          pattern: golden-records-*\n          merge-multiple: true\n          path: tmp/golden-ci\n",
                  "          pattern: golden-recordz-*\n          merge-multiple: true\n          path: tmp/golden-ci\n")
         self.planted(t, r"^WINDOWS job windows runs on windows-2019: want windows-latest$",
@@ -176,7 +176,7 @@ class Faults(unittest.TestCase):
         t = edit(t, self.ENTRY_PROG, "          Write-Output entry\n")
         self.planted(t, r'^WINDOWS job windows step "Replay the golden records": \'python -B tools/helper-replay --records tmp/golden-other '
                         r'--helper \$env:HELPER --reference \$env:REFERENCE --known tests/windows/replay-known\.json --procs 4\': want exactly `python -B tools/helper-replay --records tmp/golden-ci --helper '
-                        r'\$env:HELPER --reference \$env:REFERENCE \[--jobs N\]`',
+                        r'\$env:HELPER --reference \$env:REFERENCE --known tests/windows/replay-known\.json \[--procs N\]`',
                      r'^WINDOWS job windows step "Portable scenarios": \'python -B tools/helper-replay --scenarios\': want exactly ',
                      r"^WINDOWS job windows: no step runs the launcher cases")
 
@@ -326,7 +326,7 @@ class Faults(unittest.TestCase):
     def test_unknown_flags(self):
         t = edit(TEXT, "--helper $env:HELPER --reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4", "--helper $env:HELPER --jobz 4")
         t = edit(t, "--windows-routed $flag --stub $env:STUB", "--windows-routed $flag --stubs $env:STUB")
-        t = edit(t, "--tmpdir \"$RUNNER_TEMP/golden-tmp\"", "--temp \"$RUNNER_TEMP/golden-tmp\"")
+        t = edit(t, "--tmpdir \"$t\"", "--temp \"$t\"")
         out = self.planted(t, r'^FLAG --jobz in job windows step "Replay the golden records": not in the usage text of tools/helper-replay$',
                            r'^FLAG --stubs in job windows step "Launcher cases against the Windows entry": ',
                            r'^FLAG --temp in job record step "Record the Perl suite\'s helper calls": not in the usage text of tools/golden-record$')
@@ -452,7 +452,7 @@ class Faults(unittest.TestCase):
     def test_exit_0_after_the_program(self):
         t = edit(TEXT, "--helper $env:HELPER --reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4", "--helper $env:HELPER --reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4; exit 0")
         t = edit(t, "tools/helper-replay --scenarios --helper $env:HELPER --helper-kind $env:HELPER_KIND\n", "tools/helper-replay --scenarios --helper $env:HELPER --helper-kind $env:HELPER_KIND || true\n")
-        self.planted(t, r'^END Windows test row 1: windows/"Replay the golden records": \'.*--jobs 4; exit 0\': something follows the program',
+        self.planted(t, r'^END Windows test row 1: windows/"Replay the golden records": \'.*--procs 4; exit 0\': something follows the program',
                      r'^END Windows test row 2: windows/"Portable scenarios": \'.*\|\| true\': something follows')
 
     def test_exit_lastexitcode_not_after_the_program(self):
@@ -636,7 +636,7 @@ class Faults(unittest.TestCase):
         t = edit(TEXT, self.REPLAY, "          python -B tools/helper-replay --records tmp/golden-ci --helper $env:HELPER --reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4\n"
                                     "          python -B tools/helper-replay --cases --check\n")
         self.planted(t, r'^END Windows test row 1: windows/"Replay the golden records": \'python -B tools/helper-replay --records '
-                        r'tmp/golden-ci --helper \$env:HELPER --reference \$env:REFERENCE --known tests/windows/replay-known\.json --procs 4\' at line 6: its exit is dropped')
+                        r'tmp/golden-ci --helper \$env:HELPER --reference \$env:REFERENCE --known tests/windows/replay-known\.json --procs 4\' at line 9: its exit is dropped')
 
     def test_second_program_after_exit_check_is_fine(self):
         t = edit(TEXT, self.REPLAY, "          python -B tools/helper-replay --records tmp/golden-ci --helper $env:HELPER --reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4\n"
@@ -674,7 +674,7 @@ class Faults(unittest.TestCase):
         self.planted(t, r'^WINDOWS job windows step "Pick the helper": no \$r = .* with \$r = \'none\' before it')
         t = edit(TEXT, " --reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4", " --jobs 4")
         self.planted(t, r'^WINDOWS job windows step "Replay the golden records": .*want exactly `python -B tools/helper-replay '
-                        r'--records tmp/golden-ci --helper \$env:HELPER --reference \$env:REFERENCE \[--jobs N\]`')
+                        r'--records tmp/golden-ci --helper \$env:HELPER --reference \$env:REFERENCE --known tests/windows/replay-known\.json \[--procs N\]`')
 
     def test_empty_helper_input_not_refused(self):
         t = edit(TEXT, "          if (-not $h) { throw 'the helper input is empty: give perl or cmd=<argv prefix>' }\n", "")
@@ -805,7 +805,7 @@ class Faults(unittest.TestCase):
         # H, I, a shell and set +e on the recording
         t = edit(TEXT, 'tools/golden-record --out tmp/golden-ci --tmpdir "$t" --allow-failing-cases --native-cases -- --filter "$FILTER" --shard "$SHARD" tests/helper/cases\n',
                  'tools/golden-record --out tmp/golden-ci --tmpdir "$t" --allow-failing-cases --native-cases -- --filter "$FILTER" --shard "$SHARD" tests/helper/cases || true\n')
-        t = edit(t, "    timeout-minutes: 60\n", "    timeout-minutes: 60\n    continue-on-error: true\n")
+        t = edit(t, "    timeout-minutes: 120\n", "    timeout-minutes: 120\n    continue-on-error: true\n")
         t = edit(t, "      - name: Record the Perl suite's helper calls\n",
                  "      - name: Record the Perl suite's helper calls\n        shell: bash {0}\n")
         t = edit(t, "          perl -e 'print \"perl $^V\\n\"'\n", "          set +e\n          perl -e 'print \"perl $^V\\n\"'\n")
@@ -882,7 +882,7 @@ class Faults(unittest.TestCase):
         # when the condition is false no program runs, and exit $LASTEXITCODE exits with $null, 0
         t = edit(TEXT, self.REPLAY, "          if ($env:GIT_BASH -ne 'hidden') { python -B tools/helper-replay --records tmp/golden-ci "
                                     "--helper $env:HELPER --reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4 }\n          exit $LASTEXITCODE\n")
-        self.planted(t, r'^END Windows test row 1: windows/"Replay the golden records": .* at line 6: ' + self.NOT_TOP)
+        self.planted(t, r'^END Windows test row 1: windows/"Replay the golden records": .* at line 9: ' + self.NOT_TOP)
 
     def test_scenarios_in_a_leg_condition(self):
         t = edit(TEXT, self.SCEN, "          if ($env:GIT_BASH -eq 'present') { python -B tools/helper-replay --scenarios --helper $env:HELPER --helper-kind $env:HELPER_KIND }\n"
@@ -933,7 +933,7 @@ class Faults(unittest.TestCase):
 
     def test_environment_exit(self):
         t = edit(TEXT, self.REPLAY, "          if ($env:GIT_BASH -eq 'x') { [Environment]::Exit(0) }\n" + self.REPLAY)
-        self.planted(t, r'^END Windows test row 1: windows/"Replay the golden records": \[Environment\]::Exit\(0\) at line 6 with no NOT RUN line ')
+        self.planted(t, r'^END Windows test row 1: windows/"Replay the golden records": \[Environment\]::Exit\(0\) at line 9 with no NOT RUN line ')
 
     def test_skip_always_before_the_program(self):
         # a NOT RUN line, then exit 0 at the top level: the skip shows, but the program never runs
@@ -1098,10 +1098,10 @@ class Faults(unittest.TestCase):
         rec = 'tools/golden-record --out tmp/golden-ci --tmpdir "$t" --allow-failing-cases --native-cases -- --filter "$FILTER" --shard "$SHARD" tests/helper/cases\n'
         t = edit(TEXT, rec, rec.replace(" --allow-failing-cases", ""))
         self.planted(t, r'^RECORD job record step "Record the Perl suite\'s helper calls": tools/golden-record without '
-                        r'--allow-failing-cases: ', r'^PIN record/"Record the Perl suite\'s helper calls": run line 3 is ')
+                        r'--allow-failing-cases: ', r'^PIN record/"Record the Perl suite\'s helper calls": run line 9 is ')
         t = edit(TEXT, rec, rec.replace("\n", " -- --filter '^R-1'\n"))
         self.planted(t, r'^RECORD job record step "Record the Perl suite\'s helper calls": tools/golden-record passes arguments to '
-                        r'run\.pl after --: ')
+                        r'run\.pl after -- that are not ')
 
     def test_env_written_by_another_step(self):
         # a later step emptying HELPER through GITHUB_ENV (a leftover of earlier plants)
@@ -1131,11 +1131,11 @@ class Faults(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
     def test_pinned_job_changes(self):
-        t = edit(TEXT, "    timeout-minutes: 90\n", "    timeout-minutes: 0\n")
+        t = edit(TEXT, "    timeout-minutes: 300\n", "    timeout-minutes: 0\n")
         t = edit(t, "      GIT_BASH: ${{ matrix.git_bash }}\n      PYTHONUTF8: \"1\"\n", "      GIT_BASH: hidden\n      PYTHONUTF8: \"1\"\n")
         t = edit(t, "  secret-gate:\n", "  extra:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n"
                                          "      - run: echo hi\n\n  secret-gate:\n")
-        self.planted(t, r'^PIN job windows: timeout-minutes is 0, the pinned form is 90$',
+        self.planted(t, r'^PIN job windows: timeout-minutes is 0, the pinned form is 300$',
                      r'^PIN job windows: env\.GIT_BASH is hidden, the pinned form is \$\{\{ matrix\.git_bash \}\}$',
                      r'^PIN job extra: not in the pinned form \(tools/lib/windows-ci-pin\.yml\)')
         # the same condition written another way passes the rules, and is a pin change (compared exactly)
@@ -1158,7 +1158,7 @@ class Faults(unittest.TestCase):
     # matched steps by name only (order, other steps and top-level keys were free)
 
     REPLAY_PROG = ("          python -B tools/helper-replay --records tmp/golden-ci --helper $env:HELPER --reference $env:REFERENCE "
-                   "--jobs 4\n")
+                   "--known tests/windows/replay-known.json --procs 4\n")
 
     def rules_fail(self, text, *want):
         """The rules alone (no pins) refuse this form, with these lines."""
@@ -1195,12 +1195,12 @@ class Faults(unittest.TestCase):
         # plant (c): `<# a #> <#` opens a block over the pinned program lines, `# #>` closes it
         old = self.REPLAY_PROG + "          exit $LASTEXITCODE\n"
         t = edit(TEXT, old, "          <# a #> <#\n" + old + "          # #>\n")
-        self.planted(t, r'^SCRIPT job windows step "Replay the golden records": line 6 has <#',
-                     r'^PIN windows/"Replay the golden records": run line 6 is \'<# a #> <#\'')
-        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": line 6 has <#')
+        self.planted(t, r'^SCRIPT job windows step "Replay the golden records": line 9 has <#',
+                     r'^PIN windows/"Replay the golden records": run line 9 is \'<# a #> <#\'')
+        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": line 9 has <#')
         # the block-comment close on its own line, code after it
         t = edit(TEXT, self.REPLAY_PROG, "          <#\n          note\n          #> exit 0\n" + self.REPLAY_PROG)
-        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": line 6 has <#',
+        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": line 9 has <#',
                         r'^END Windows test row 1: windows/"Replay the golden records": exit at line \d+ is at the top level')
         # a line that holds <# stays a code line (it is not dropped as a comment)
         self.assertEqual(CI.code_lines("<# a #> exit 0\n# c\n\nx\n#> y"), ["<# a #> exit 0", "x", "#> y"])
@@ -1211,12 +1211,12 @@ class Faults(unittest.TestCase):
     def test_string_over_lines(self):
         # a string that runs on: its line that starts with # is no comment, and `; exit 0` runs
         t = edit(TEXT, self.REPLAY_PROG, "          $n = \"a\n          #\"; exit 0; $m = 'b\n          c'\n" + self.REPLAY_PROG)
-        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": a string at line 6 runs on to the next line',
-                        r'^SCRIPT job windows step "Replay the golden records": a string at line 7 runs on to the next line')
+        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": a string at line 9 runs on to the next line',
+                        r'^SCRIPT job windows step "Replay the golden records": a string at line 10 runs on to the next line')
         t = edit(TEXT, self.REPLAY_PROG, "          $n = @'\n          # x\n          '@\n" + self.REPLAY_PROG)
-        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": a string at line 6 runs on')
+        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": a string at line 9 runs on')
         t = edit(TEXT, self.REPLAY_PROG, "          Write-Output ‘x\n" + self.REPLAY_PROG)
-        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": line 6 has U\+2018: pwsh reads it as a quote')
+        self.rules_fail(t, r'^SCRIPT job windows step "Replay the golden records": line 9 has U\+2018: pwsh reads it as a quote')
         t = edit(TEXT, "      - name: Launcher cases against the Windows entry\n", "      - name: Launcher cases against the Windows entry\n        shell: python\n")
         self.rules_fail(t, r'^SCRIPT job windows step "Launcher cases against the Windows entry": shell "python": this check reads only ')
 
@@ -1276,9 +1276,9 @@ class Faults(unittest.TestCase):
     def test_comment_and_blank_lines_are_pinned(self):
         # PIN reads every line of a run: a comment or a blank line added is a pin change
         t = edit(TEXT, self.REPLAY_PROG, "          # note\n" + self.REPLAY_PROG)
-        self.planted(t, r'^PIN windows/"Replay the golden records": run line 6 is \'# note\', the pinned form is ')
+        self.planted(t, r'^PIN windows/"Replay the golden records": run line 9 is \'# note\', the pinned form is ')
         t = edit(TEXT, self.REPLAY_PROG, "\n" + self.REPLAY_PROG)
-        self.planted(t, r'^PIN windows/"Replay the golden records": run line 6 is \'\', the pinned form is ')
+        self.planted(t, r'^PIN windows/"Replay the golden records": run line 9 is \'\', the pinned form is ')
 
     def test_git_hidden_only_in_hide_and_put_back(self):
         old = "          Write-Output \"Program Files\\Git exists"
@@ -1292,17 +1292,14 @@ class Faults(unittest.TestCase):
                           ("concurrency: x\n", r'^PIN workflow: concurrency is set \(x\), the pinned form has none$')):
             t = edit(TEXT, "permissions:\n  contents: read\n", "permissions:\n  contents: read\n\n" + new)
             self.planted(t, want)
-        t = edit(TEXT, "        options: [macos-latest, ubuntu-latest]\n        default: macos-latest\n",
-                 "        options: [macos-latest, ubuntu-latest]\n        default: ubuntu-latest\n")
-        self.planted(t, r'^PIN workflow: on\.workflow_dispatch\.inputs\.record_os\.default is ubuntu-latest, the pinned form is '
-                        r'macos-latest$')
+        t = edit(TEXT, "        type: boolean\n        default: false\n      run_probes:\n",
+                 "        type: boolean\n        default: true\n      run_probes:\n")
+        self.planted(t, r'^PIN workflow: on\.workflow_dispatch\.inputs\.rulings\.default is true, the pinned form is '
+                        r'false$')
 
-    def test_build_native_env_values_free(self):
-        t = edit(TEXT, "      CARGO_ZIGBUILD_VERSION: 0.24.0\n", "      CARGO_ZIGBUILD_VERSION: 0.25.1\n")
-        code, out = run(["--check", "--file", self.write(t)])
-        self.assertEqual(code, 0, out)
-        t = edit(TEXT, "      CARGO_ZIGBUILD_VERSION: 0.24.0\n", "      CARGO_ZIGBUILD_VERSION: 0.24.0\n      RUSTFLAGS: x\n")
-        self.planted(t, r'^PIN job build-native: env\.RUSTFLAGS is set \(null\), the pinned form has none$')
+    def test_build_native_is_pinned(self):
+        t = edit(TEXT, "--target windows-amd64 --out tmp/windows-bin", "--target windows-arm64 --out tmp/windows-bin")
+        self.planted(t, r'^PIN build-native/"Build store-windows-amd64\.exe": run')
 
     def test_named_step_legs(self):
         # the replay only in the hidden leg, where helper perl gives no HELPER: it would never run

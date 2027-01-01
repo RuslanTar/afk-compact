@@ -1012,6 +1012,7 @@ DEVINO = re.compile(r"^(\d+):(\d+)$")
 _ZONES = {}
 
 
+POSIX_ZONE = re.compile(r"(?:<[A-Za-z0-9+-]+>|[A-Za-z]{3,})([+-]?)([0-9]{1,2})(?::([0-5][0-9]))?")
 FIXED_ZONE = re.compile(r"(?:Etc/)?(?:UTC|UCT|GMT|Zulu|Universal|Greenwich)(?:([+-])(1[0-4]|[0-9]))?|(?:Etc/)?(?:GMT0|UTC0)")
 
 
@@ -1026,6 +1027,11 @@ def zone_offset(tz, epoch):
         # a fixed zone needs no zone data (Python on Windows has none without tzdata);
         # Etc/GMT-3 is UTC+3 (POSIX signs)
         return -int(fixed.group(1) + fixed.group(2)) * 3600 if fixed.group(2) else 0
+    # a POSIX zone with no summer time (`<+0530>-5:30`, `JST-9`)
+    posix = POSIX_ZONE.fullmatch(tz)
+    if posix:
+        h, m = int(posix.group(2)), int(posix.group(3) or 0)
+        return (1 if posix.group(1) == "-" else -1) * (h * 3600 + m * 60)
     z = _ZONES.get(tz, False)
     if z is False:
         z = None

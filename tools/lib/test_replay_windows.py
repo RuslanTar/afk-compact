@@ -840,7 +840,7 @@ class Replay(unittest.TestCase):
             new[sha] = b
             return sha
         r = self.record()
-        r["stdout"] = {"sha": put(b"a\nrestart on update: off (default)\nb\n")}
+        r["stdout"] = {"sha": put(b"a\nrestart on update: off (default)\n  install: x\n  then start sessions with: y\nb\n")}
         load = "$ROOT/.sessions/loads/1_2-3_0.1.28_aa.json"
         text = b'{"host":"h","machine":"0a1b","pid":1}'
         r["post"]["changed"] = [dict(kind="file", path=load, mode="0600", sha=put(text)),
@@ -869,6 +869,13 @@ class Replay(unittest.TestCase):
         self.assertEqual(got, b'{"host":"h","impl":"native-win","pid":1}')
         self.assertEqual((os.stat(p).st_mtime, info[p]["raw256"]), (1000, self.hr.callrec.sha256(got)))
         self.assertEqual(ro.drop_impl(got), b'{"host":"h","pid":1}')
+        # an owner in a job's row, blanks or none
+        j = os.path.join(os.path.dirname(os.path.dirname(d)), "jobs.jsonl")
+        with open(j, "wb") as f:
+            f.write(b'{"owner": {"pid": 1, "lstart": "x"}}\n{"owner":{"pid":2}}\n')
+        ro.native_state({j: {"kind": "file"}})
+        with open(j, "rb") as f:
+            self.assertEqual(f.read(), b'{"owner": {"impl":"native-win", "pid": 1, "lstart": "x"}}\n{"owner":{"impl":"native-win","pid":2}}\n')
         # the scanned transcript's device in gsd-scan.json, both ways; no other number
         b = b'{"dev":66305,"ino":7,"n":66305,"devs":66305,"x":{"dev": 663051}}'
         there = ro.swap_dev(b, 66305, 18)

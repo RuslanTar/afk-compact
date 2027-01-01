@@ -1334,7 +1334,7 @@ PERL_ONLY = ("STORE_TEST_INC_OUT", "STORE_TEST_PERL_INC_OUT")
 # the cases' stand-ins for Perl under Git Bash: its OS name, drive mount, pid map and /proc
 MSYS_SEAMS = ("STORE_TEST_CYGDRIVE", "STORE_TEST_NO_CYGWIN", "STORE_TEST_PROC_ROOT", "STORE_TEST_WINPIDS")
 IMPL = b'"impl":"native-win"'
-RESTART_LINE = re.compile(rb"(?m)^restart on update: .*(?:\n  install: .*)?$")
+RESTART_LINE = re.compile(rb"(?m)^restart on update: .*(?:\n  (?:install|then start sessions with): .*)*$")
 NO_RESTART = b"restart on update: not available on Windows yet"
 
 
@@ -1419,7 +1419,7 @@ def native_state(restored):
         with open(p, "rb") as f:
             was = f.read()
         owner = t.endswith(".jsonl")
-        now = re.sub(rb'("owner":\{)("pid":)', rb"\1" + IMPL + rb",\2", was) if owner else was
+        now = re.sub(rb'("owner"\s*:\s*\{)(\s*"pid"\s*:)', rb"\1" + IMPL + rb",\2", was) if owner else was
         if not owner and was.startswith(b"{") and b'"impl"' not in was:
             now = re.sub(rb'"pid"\s*:', lambda m: IMPL + b"," + m.group(0), was, count=1)
         if now == was:

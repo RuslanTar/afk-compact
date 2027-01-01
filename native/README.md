@@ -514,7 +514,9 @@ one, but for heal-check's:
   Every path is compared in one form (`skills::prune_paths`: `C:/x`, `C:\x`, Git Bash's `/c/x`, letter case
   ignored), names that are not ASCII too. A root, a protected entry, a `--root` or a copy of a newer handoff
   whose place cannot be told (`/tmp/x`, `C:x`, a drive that is not there, a link to nowhere) refuses the run:
-  `REFUSED: protected-root`, nothing deleted. A share that a text alone names is not asked for.
+  `REFUSED: protected-root`, nothing deleted. A share that a text alone names is not asked for. A known limit,
+  kept on purpose: one such copy, as in a store brought over from a Mac, refuses every run until the handoff that
+  names it is older than the age prune works with.
 - `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
   gets its times before its mode.
 
