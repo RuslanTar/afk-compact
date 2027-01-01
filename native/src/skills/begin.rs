@@ -337,7 +337,17 @@ fn listed(path: &PStr) -> Option<Listed> {
 /// skills::begin::_newer_copy: the own chain's newest main summary copy with an ok verdict in the bucket
 /// when it is newer than the handoff (or there is none). File names carry the time, so only the newest files
 /// are read.
-fn newer_copy(c: &Sctx, b: &Base, bucket: &PStr, h: Option<&Listed>) -> Option<store::Doc> {
+fn newer_copy(
+    c: &Sctx,
+    b: &Base,
+    bucket: &PStr,
+    h: Option<&Listed>,
+) -> Result<Option<store::Doc>, End> {
+    // the first look into the spec, which begin cannot do without
+    if let Err(e) = &c.rc.spec {
+        let gone = e.ends_with("handoff-spec.json missing");
+        return Err(End::die(if gone { "spec-missing" } else { "spec-invalid" }));
+    }
     let sids: Vec<&PStr> = std::iter::once(&b.id.sid)
         .chain(b.chain.iter().map(|l| &l.sid))
         .collect();
@@ -365,14 +375,14 @@ fn newer_copy(c: &Sctx, b: &Base, bucket: &PStr, h: Option<&Listed>) -> Option<s
             continue;
         }
         if h.is_some_and(|h| d.epoch.unwrap_or(0) <= h.epoch.unwrap_or(0)) {
-            return None;
+            return Ok(None);
         }
         let verdict = d.parsed.get("verdict").cloned().map(S).unwrap_or_default();
         if ok.contains(&verdict) {
-            return Some(d);
+            return Ok(Some(d));
         }
     }
-    None
+    Ok(None)
 }
 
 fn carry(c: &Sctx, b: &Base, bucket: &PStr, was: &PStr) -> Carry {
@@ -724,7 +734,7 @@ fn reply(
     let base_stamp = base.and_then(doc_stamp);
     let moved = doc(ca.moved);
     let folder = moved.map_or_else(|| bucket.path.clone(), |m| store::bucket_of(&m.path));
-    let copy = newer_copy(c, b, &folder, prev);
+    let copy = newer_copy(c, b, &folder, prev)?;
     let copy_body = copy.as_ref().map(|d| S(d.parsed.body.clone()));
     let bodies = base.into_iter().chain(own_prev);
     let bodies: Vec<S> = bodies.map(|d| S(d.parsed.body.clone())).collect();
