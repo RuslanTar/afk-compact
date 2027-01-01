@@ -589,7 +589,8 @@ fn differs_once(
         l.map(String::from).collect()
     };
     for ((what, n), p) in whats.iter().zip(of(&native)).zip(of(&perl)) {
-        let same = n == p || named && *what == "stdout" && rest(&n) == rest(&p);
+        let same = n == p
+            || named && *what == "stdout" && rest(&text(&native.out)) == rest(&text(&perl.out));
         if !same {
             why.push(format!("{what}\n    native {n}\n    perl   {p}"));
         }
