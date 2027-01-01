@@ -1378,7 +1378,7 @@ fn a_hook_ends_in_time_when_its_save_waits_for_git() {
         let mut s = stop(&w, "");
         s.args[1] = event.into();
         s.more.push(("x/p/s.jsonl".into(), boundary(-1.0)));
-        let s = env(supervised(&w, "0.5", s), "GIT_S", "1.9");
+        let s = env(supervised(&w, "0.7", s), "GIT_S", "1.7");
         let next = env(env(stop(&w, ""), "PATH", &path), "GIT_S", "0");
         let c = scanned(Case::new(event).file("x/p/s.jsonl", "{\"type\":\"user\"}\n"));
         let c = rec(c, N1, 5.0, CLASSIC_REC)
@@ -1410,7 +1410,7 @@ fn post(w: &World, name: &str) -> (Case, Step) {
     s.perl = false;
     let c = scanned(Case::new(name).file("x/p/s.jsonl", "{\"type\":\"user\"}\n"));
     let c = rec(c, N1, 5.0, &CLASSIC_REC.replace("classic", "mod-hook"));
-    (c, env(supervised(w, "0.5", s), "GIT_S", "1.9"))
+    (c, env(supervised(w, "0.7", s), "GIT_S", "1.7"))
 }
 
 /// The same for the save of a PostCompact: the compaction's row is written, nothing is claimed, and the next
