@@ -125,6 +125,9 @@ SETTINGS_RS = "native/src/corelib/settings_table.rs"
 # The allow list of `report`, made from the Perl helper's watch/export_schema.pm (export_schema()).
 SCHEMA_DUMP = "tools/lib/export-schema.pl"
 SCHEMA_RS = "native/src/watchexport/schema_table.rs"
+# The Windows entry's generated inputs (tests/launcher/SPEC.md ENT-1): the sh shim's routing table, flag and
+# watchdog times (entry_rs()).
+ENTRY_RS = "native/src/entry/table.rs"
 # Where a key's value may come from, by its rule, the first source that has one first; for a
 # `tighten` key every source counts and the strictest value wins. The order is code in
 # settings.pm's resolve(), not a table: tools/lib/test_settings_table.py holds this one to it.
@@ -813,6 +816,7 @@ def plan(brand, test_build=False, local=False):
 
     out[SETTINGS_RS] = (settings_rs(settings_table()), PLAIN)
     out[SCHEMA_RS] = (schema_rs(export_schema()), PLAIN)
+    out[ENTRY_RS] = (entry_rs(brand), PLAIN)
 
     if os.path.exists(os.path.join(REPO, "LICENSE")):
         out["plugin/LICENSE"] = (read("LICENSE"), PLAIN)
@@ -933,6 +937,26 @@ def hook_watchdog(brand):
             die("src/hooks.json: {} needs its command hooks to share one timeout over 0.5 s".format(ev))
         lines.append("    {}) store_wd={} ;;".format(ev, "{:g}".format(round(ts[0] - 0.3, 1))))
     return "\n".join(lines)
+
+
+def entry_rs(brand):
+    """ENTRY_RS's text: what launcher_text() fills into the sh shim, for the Windows entry."""
+    subs, wr = routing()
+    rows = re.findall(r"^ *(\w+)\) store_wd=([0-9.]+) ;;$", hook_watchdog(brand), re.M)
+    default = re.search(r"^ *\*\) store_wd=([0-9.]+) ;;$", read("src/launcher.tmpl"), re.M)
+    if not rows or not default:
+        die("{}: no watchdog times in the launcher's table".format(ENTRY_RS))
+    ms = lambda t: round(float(t) * 1000)
+    return "".join([
+        ts_header("{} and src/hooks.json".format(ROUTING_SRC)).replace("// ", "//! ", 1),
+        "\n/// The subcommands the native helper runs (SEL-3).\n#[rustfmt::skip]\n",
+        "pub const NATIVE: &[&str] = {};\n".format(rs_strs(subs.split())),
+        "\n/// Whether Windows routes to it at all (TGT-3).\n",
+        "pub const WINDOWS_ROUTED: bool = {};\n".format("true" if wr else "false"),
+        "\n/// A hook's watchdog: its event's timeout minus 0.3 s, in ms (HOOK-4).\n",
+        "pub fn watchdog_ms(event: &str) -> i64 {\n    match event {\n",
+        "".join("        {} => {},\n".format(rs_str(ev), ms(t)) for ev, t in rows),
+        "        _ => {},\n    }}\n}}\n".format(ms(default.group(1)))])
 
 
 def probe_times(brand):
@@ -1253,7 +1277,7 @@ def main(argv):
             shutil.copy2(src, dst)
         if variant is not None:
             gen = apply_variant(gen, variant)
-        gen = {rel: v for rel, v in gen.items() if rel not in (SETTINGS_RS, SCHEMA_RS)}    # the copy holds no crate
+        gen = {rel: v for rel, v in gen.items() if rel not in (SETTINGS_RS, SCHEMA_RS, ENTRY_RS)}    # the copy holds no crate
         for rel, (text, mode) in gen.items():
             write_file(root, rel, text, mode)
         print("built {} files for {} into {}{}".format(len(gen), brand["name"], root,

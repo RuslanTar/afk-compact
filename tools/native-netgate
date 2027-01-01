@@ -63,7 +63,8 @@ What it checks (every rule below, from gates.md):
     every other macro_rules! is a `macro` row;
   - lane rules (native/clippy.toml): no `clippy::disallowed_methods` (or `disallowed_method`,
     `clippy::style`, `clippy::all`, the groups that hold it) in any file but src/exit.rs,
-    src/seams.rs and tests/, so a lint attribute cannot turn the rules off quietly;
+    src/seams.rs, src/entry/sys.rs (the Windows entry's one reader of the environment) and tests/,
+    so a lint attribute cannot turn the rules off quietly;
   - no file reached from watchexport/ (mod, use crate::..., crate::...:: paths, super::, self::,
     child modules, globs) is the module crate::skills::inventory. A reached file's `mod`
     declarations are followed, except main.rs's (it declares every top-level module: reaching
@@ -106,7 +107,7 @@ NEVER_LIBC = {"socket", "socketpair", "connect", "connectx", "bind", "listen", "
               "mprotect"}
 # Lint names that turn clippy.toml's lane rules off (disallowed_methods is in clippy::style).
 LANE_LINTS = {"disallowed_methods", "disallowed_method", "style", "all"}
-LANE_LINT_FILES = {"src/exit.rs", "src/seams.rs"}
+LANE_LINT_FILES = {"src/exit.rs", "src/seams.rs", "src/entry/sys.rs"}
 SOCKET_NAMES = {"TcpStream", "TcpListener", "UdpSocket", "UnixStream", "UnixListener", "UnixDatagram",
                 "ToSocketAddrs", "to_socket_addrs", "SocketAddr", "lookup_host"}
 ASM_NAMES = {"asm", "global_asm", "naked_asm"}
@@ -1029,7 +1030,7 @@ class Gate:
         if rel not in LANE_LINT_FILES and not rel.startswith("tests/"):
             for k in range(len(toks) - 2):
                 if is_i(toks[k], "clippy") and is_p(toks[k + 1], "::") and is_i(toks[k + 2]) and toks[k + 2][1] in LANE_LINTS:
-                    self.hit("lane-lint", where(toks[k][2]), "clippy::{} named outside exit.rs, seams.rs and tests/ "
+                    self.hit("lane-lint", where(toks[k][2]), "clippy::{} named outside exit.rs, seams.rs, entry/sys.rs and tests/ "
                              "(native/clippy.toml's lane rules)".format(toks[k + 2][1]))
         for t in toks:
             if t[0] == "ident":
