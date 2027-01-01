@@ -43,9 +43,11 @@ pub fn to_perl() -> i32 {
 pub fn to_perl_for(why: &str) -> i32 {
     crate::exit::flush_out();
     let again = util::env(SWITCH).is_some_and(|v| v == PERL.as_bytes());
+    eprintln!("DBG again {again} ctx {}", Ctx::of_process().is_some());
     let started = Ctx::of_process().filter(|_| !again).and_then(|ctx| {
         let file = launcher(&ctx);
         let file = fs::path(&file);
+        eprintln!("DBG file {file:?} {:?}", std::fs::File::open(&file).map(|_| ()));
         // a shell that cannot read its script ends with 127
         std::fs::File::open(&file).ok()?;
         let note = crate::seams::answer_to_perl(why).ok()?;
@@ -91,6 +93,7 @@ fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i
 #[cfg(windows)]
 fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i32> {
     use std::os::windows::process::CommandExt;
+    eprintln!("DBG sh {:?}", crate::proc::run::which("sh"));
     let sh = crate::proc::run::which("sh")?;
     let mut c = std::process::Command::new(sh);
     // every argument in quotes: an MSYS program expands an unquoted * or ? itself
@@ -99,7 +102,9 @@ fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i
         c.raw_arg(quoted(a));
     }
     environment(&mut c, note);
-    let st = c.status().ok()?;
+    let st = c.status();
+    eprintln!("DBG status {st:?}");
+    let st = st.ok()?;
     Some(st.code().unwrap_or(crate::NOT_PORTED_EXIT))
 }
 
