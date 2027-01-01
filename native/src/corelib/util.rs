@@ -496,7 +496,15 @@ pub fn abs_path(p: &[u8]) -> Option<Vec<u8>> {
 /// file goes when the rename fails, and stays after a write or a close that failed, as in Perl; on a
 /// signal it goes too (exit.rs's clean-ups), where Perl leaves it.
 pub fn write_atomic(path: &[u8], data: &[u8], mode: u32) -> Result<(), Died> {
-    write_atomic_with(path, data, mode, false, crate::lock::close)
+    let r = write_atomic_with(path, data, mode, false, crate::lock::close);
+    if let Err(e) = &r {
+        let p = std::env::temp_dir().join("dbg.txt");
+        use std::io::Write as _;
+        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(p) {
+            let _ = writeln!(f, "DBG write_atomic {} {e}", String::from_utf8_lossy(path));
+        }
+    }
+    r
 }
 
 /// watch::io::write_atomic: the same, and the temp file goes whatever failed.

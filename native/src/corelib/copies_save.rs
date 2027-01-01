@@ -937,6 +937,7 @@ enum Done {
 /// Why a write under the lock failed, as Perl reads it from the error's text (`/lock-timeout/`), which
 /// can have a path in it.
 fn failed(e: &str) -> &'static str {
+    eprintln!("DBG failed {e}");
     if e.contains("lock-timeout") {
         "lock-timeout"
     } else {
