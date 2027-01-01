@@ -1314,8 +1314,9 @@ sub lint {
     # not the user's (publish moves it to a re-ask).
     if (my @usable = grep { !$_->{context} && !$_->{used} } @own) {
         my $ended = skills::core::ledger_ended(join "\n", @$lines);
+        my $used = [ grep { $_->{used} } @own ];
         for my $e (@usable) {
-            my $why = _spent_why($e, $a{spent}, $ended);
+            my $why = _spent_why($e, $a{spent}, $ended, $used);
             @{$e}{qw(failed quote_res why)} = (1, 0, $why) if defined $why;
         }
     }
@@ -1463,6 +1464,7 @@ our %MOVE_WHY = (
     dup => 'another line of Approvals already has this id, and each id may hold one line',
     copy => 'these words are only in messages copied from another session (a fork or a background copy), not typed in this session',
     claim => 'these words come before another session took this one over by resuming its handoff, and only messages after that count',
+    'used-here' => 'this handoff records an approval in the same words as used, and it was given once',
     used => 'an earlier handoff of this session line records this approval, or one in the same words, as used, and it was given once',
     denied => 'an earlier handoff of this session line records that the action of this approval, or of one in the same words, was denied',
     ended => 'a Superseded line of this session line ended this approval, or one in the same words',
@@ -1480,7 +1482,7 @@ sub move_why {
         my $e = parse_context_line($l);
         return $e && !$e->{question} && !$e->{denied} ? $MOVE_WHY{dup} : $MOVE_WHY{plugin};
     }
-    return $MOVE_WHY{$why} if defined $why && $why =~ /\A(?:copy|claim|pasted|used|denied|ended)\z/;
+    return $MOVE_WHY{$why} if defined $why && $why =~ /\A(?:copy|claim|pasted|used|used-here|denied|ended)\z/;
     my ($q) = ($l // '') =~ /\bU-[0-9]+:\s*approval\s+"(.+?)"/;
     my @w = grep { length } split /\s+/, $q // '';
     my $sw = do { no warnings 'once'; $transcript::SHORT_WORDS } // 4;
@@ -3287,14 +3289,9 @@ sub spent {
                 my $d = skills::store::read_doc($p) or last;
                 my $at = $d->{epoch} // 0;
                 for my $e (@{ _section_entries($d->{body}, 1) }) {
-                    my $k = _words_key($e->{quote});
-                    $said{ $e->{id} }{$k} = 1;
-                    my $why = $e->{context} ? ($e->{denied} ? 'denied' : undef) : $e->{used} && !$e->{standing} ? 'used' : undef;
-                    if ($why) {
-                        my $t = $e->{used} && ($e->{state} // '') =~ /([0-9]{4}-.*)/ ? skills::util::iso_to_epoch($1) : undef;
-                        push @gone, [ $e->{id}, $k, $why, defined $t && $t < $at ? $t : $at ];
-                        next;
-                    }
+                    $said{ $e->{id} }{ _words_key($e->{quote}) } = 1;
+                    my $why = $e->{context} ? ($e->{denied} ? 'denied' : undef) : _given_once_used($e) ? 'used' : undef;
+                    if ($why) { push @gone, [ $e->{id}, _words_key($e->{quote}), $why, _used_at($e, $at) ]; next }
                     next if !$own || $e->{context} || !$at;   # (without a date it is no older line)
                     my $h = \$r{held}{ $e->{id} }{ _own_key($e) };
                     $$h = $at if !defined $$h || $at < $$h;
@@ -3313,6 +3310,13 @@ sub spent {
     }
     return \%r;
 }
+sub _given_once_used { my ($e) = @_; return $e->{used} && !$e->{standing} ? 1 : 0 }
+# When a line was used: its own stamp, or the time of the handoff that has it when that is earlier.
+sub _used_at {
+    my ($e, $at) = @_;
+    my $t = $e->{used} && ($e->{state} // '') =~ /([0-9]{4}-.*)/ ? skills::util::iso_to_epoch($1) : undef;
+    return defined $t && $t < $at ? $t : $at;
+}
 # The words of a quote, without case, spaces and punctuation (a non-word character below U+2100, so a
 # thumbs-up is a word); one without words as it is.
 sub _words_key {
@@ -3327,15 +3331,17 @@ sub _own_key { my ($e) = @_; return join "\n", $e->{quote}, $e->{action}, $e->{t
 # words, or a part of them, or hold them, whatever the id, action and targets: the same words again
 # cannot be told from the first ones. Only a line that an own handoff held as usable, under this id, with
 # these words, action and targets, before the other one was spent is an approval of its own.
-# $ended: ids that the draft itself ends.
+# $ended: ids that the draft itself ends. $used: its used lines; one counts when an own handoff already
+# held that id, so a first handoff with two separate short answers, one used, raises no question.
 sub _spent_why {
-    my ($e, $s, $ended) = @_;
+    my ($e, $s, $ended, $used) = @_;
     return undef unless ref $s eq 'HASH';
     return $s->{ids}{ $e->{id} } if $s->{ids}{ $e->{id} };
     return 'ended' if grep { $_ eq $e->{id} } @{ $ended || [] };
     my $k = ' ' . _words_key($e->{quote}) . ' ';
     my $held = $s->{held}{ $e->{id} }{ _own_key($e) };
     my @now = map { my $i = $_; map { [ $i, $_, 'ended', 9e15 ] } keys %{ $s->{said}{$i} || {} } } @{ $ended || [] };
+    push @now, map { [ $_->{id}, _words_key($_->{quote}), 'used-here', _used_at($_, 9e15) ] } grep { _given_once_used($_) && $s->{said}{ $_->{id} } } @{ $used || [] };
     for my $g (@{ $s->{gone} }, @now) {
         next if defined $held && $held < $g->[3];
         return $g->[2] if index($k, " $g->[1] ") >= 0 || index(" $g->[1] ", $k) >= 0;
