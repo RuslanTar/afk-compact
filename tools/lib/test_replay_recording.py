@@ -410,6 +410,18 @@ class ReplayPins(unittest.TestCase):
             self.assertEqual(built, [], "the stock replay is its own reference")
             self.assertEqual(len(calls), 1, calls)
 
+            # a case that recorded Perl by name: a native helper is never started with that word
+            named, got = dict(r, env=dict(r["env"], STORE_HELPER="perl")), []
+
+            def env_of(argv, stdin, env, cwd):
+                got.append((argv[0] == "port", env.get("STORE_HELPER")))
+                return fake_call(argv, stdin, env, cwd)
+            with mock.patch.object(self.hr, "run_call", env_of):
+                self.replayer("--helper", "cmd=port").replay("rec.json", named, blobs)
+                self.replayer().replay("rec.json", named, blobs)
+            self.assertEqual(got[0], (True, None))
+            self.assertEqual({g for g in got[1:]}, {(False, "perl")})
+
             # a reference that stops elsewhere than the recorded call is no reference: on Windows its
             # refusal (exit 3) used to read as "Perl kept the index"
             def refused(argv, stdin, env, cwd):
