@@ -14,22 +14,19 @@ pub struct Perl {
     dirs: String,
 }
 
-/// The Perl of the Git folder CLAUDE_CODE_GIT_BASH_PATH names, else of %ProgramFiles%/Git. None when
-/// its file is not there.
+/// The Perl of the Git folder CLAUDE_CODE_GIT_BASH_PATH names, else of %ProgramFiles%/Git: the first
+/// whose file is there.
 pub fn find(env: &Env) -> Option<Perl> {
-    let named = env.text("CLAUDE_CODE_GIT_BASH_PATH");
-    let git = if named.is_empty() {
-        paths::whole(env.text("ProgramFiles"))?
-            .trim_end_matches('/')
-            .to_string()
-            + "/Git"
-    } else {
-        paths::git_of_bash(named)?
-    };
-    let file = format!("{git}/usr/bin/perl.exe");
-    if !Path::new(&file).is_file() {
-        return None;
-    }
+    let installed = paths::whole(env.text("ProgramFiles"))
+        .map(|p| p.trim_end_matches('/').to_string() + "/Git");
+    let (git, file) = [
+        paths::git_of_bash(env.text("CLAUDE_CODE_GIT_BASH_PATH")),
+        installed,
+    ]
+    .into_iter()
+    .flatten()
+    .map(|git| (git.clone(), git + "/usr/bin/perl.exe"))
+    .find(|(_, file)| Path::new(file).is_file())?;
     let own = ["clangarm64", "mingw64"]
         .into_iter()
         .find(|m| Path::new(&format!("{git}/{m}/bin")).is_dir())
