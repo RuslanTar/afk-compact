@@ -1,4 +1,4 @@
-//! The Windows entry `scripts/<name>-store.exe` (tests/launcher/SPEC.md): what src/launcher.tmpl is
+//! The Windows entry `scripts/<launcher>.exe` (tests/launcher/SPEC.md): what src/launcher.tmpl is
 //! for a shell, for a PC where no shell stands between Claude Code and the plugin. It picks the helper
 //! for this call, Perl or native, starts it with the same arguments and streams, and gives back its
 //! exit code; a hook always ends with 0 and an empty stderr.
@@ -45,6 +45,6 @@ fn main() {
 
 #[cfg(not(windows))]
 fn main() -> std::process::ExitCode {
-    eprintln!("this program is the Windows entry; here scripts/<name>-store starts the helper");
+    eprintln!("this program is the Windows entry; here scripts/<launcher> starts the helper");
     std::process::ExitCode::from(2)
 }
