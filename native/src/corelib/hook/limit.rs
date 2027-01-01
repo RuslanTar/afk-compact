@@ -160,8 +160,12 @@ mod tests {
         assert_eq!(end(Some(400), 1250), Some(102_850));
         // a quick one: the watchdog's end is the earlier
         assert_eq!(end(Some(400), 500), own);
+        // one that Claude Code is about to end: no time is left
+        assert_eq!(end(Some(400), 4700), Some(99_400));
+        assert_eq!(end(Some(400), 4701), Some(99_399));
+        assert_eq!(end(Some(400), 5000), Some(99_100));
         // younger than its child, or there for longer than any hook: some other process
-        for odd in [-1, 0, 399, 4701, 90_000] {
+        for odd in [-1, 0, 399, 5001, 90_000] {
             assert_eq!(end(Some(400), odd), own, "{odd}");
         }
         // this process's own age not known
