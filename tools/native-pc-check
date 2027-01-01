@@ -121,7 +121,9 @@ class Home:
         # a temp folder of its own: with none named, Windows takes the home folder, and Git Bash's /tmp follows it
         tmp = os.path.join(self.base, "iso", "tmp")
         os.makedirs(tmp)
-        self.env = isolate.env(os.path.join(self.base, "iso"), TEMP=tmp, TMP=tmp, TMPDIR=fwd(tmp))
+        self.env = isolate.env(os.path.join(self.base, "iso"))
+        # (after the isolation's own look at the values, which reads a name with a blank as two)
+        self.env.update(TEMP=tmp, TMP=tmp, TMPDIR=fwd(tmp))
         for k in ("STORE_TEST_MODE", "CLAUDE_PID", "WT_SESSION", "TZ"):
             self.env.pop(k, None)
         self.env["STORE_PLUGIN_ROOT"] = self.env["CLAUDE_PLUGIN_ROOT"] = fwd(os.path.join(REPO, "plugin"))
@@ -602,6 +604,7 @@ def l_twin(ctx):
     both("hook SessionEnd", lambda h, s: h.hook("SessionEnd", side=s))
     evs = {s: [r.get("ev") for r in h.rows()] for s, h in hs.items()}
     if evs["native"] != evs["perl"]:
+        ctx.fact("the log's rows: native {}; perl {}".format(*(" ".join(map(str, evs[s])) for s in ("native", "perl"))))
         diffs.append(("the log's rows", normalize.every_line_diff(*("\n".join(map(str, evs[s])).encode() for s in ("native", "perl")))))
     known = TWIN_KNOWN if WINDOWS else {}
     bad = []
@@ -985,7 +988,8 @@ def l_hand_over(ctx):
     its path: on Windows it asks whatever the command is, and never says `none`."""
     ctx.need_bash()
     h = Home(ctx, "hand-over")
-    alone = h.env["PATH"]
+    # the machine's own PATH may hold Git's sh
+    alone = os.pathsep.join(d for d in h.env["PATH"].split(os.pathsep) if d and not os.path.isfile(os.path.join(d, "sh.exe")))
     h.env["PATH"] = os.path.dirname(os.path.realpath(ctx.bash)) + os.pathsep + h.env["PATH"]
     b = os.path.join(h.root, "proj", "lab")
     os.makedirs(osp(b))
