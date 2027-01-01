@@ -14,6 +14,19 @@
 //! lost answer counts as unchecked or stays context only, and no other one ([`super::perl::losing`]).
 //! A transcript that cannot be read to its end for refused calls makes every approval ask that no
 //! refusal found covers.
+//!
+//! **A section that is not read.** Where the Approvals section of a summary, a handoff or a draft holds, in any of
+//! its lines, a character that folds to several letters ([`S::unread`]; `\u{df}` alone is matched as Perl does), no
+//! approval of it stands. Perl's `/i` may find a word there that this side does not (a hold, a condition, a use),
+//! or the other way round, and any line may be about any approval. That is asked once, of the whole text, before
+//! a line is classified; the lines are then read as Perl reads them, and each approval is listed as one to ask
+//! for again, [`UNREAD`] its reason. A refusal that is found all the same counts first. A file of the own chain
+//! with such a section lends nothing.
+//!
+//! Texts from elsewhere are asked where they come in: an answer with what it answers (quotes.rs `Scan::unread`), all
+//! later ones (`settle`), a refused call that matched nothing (`denied`). What would come in another way (a branch
+//! or a remote so named) ends at [`Strict`], which an [`Ap`] holds: a pattern under `/i` that meets such a
+//! character fails as one that cannot be run.
 
 pub mod acts;
 pub mod answers;
@@ -28,7 +41,7 @@ pub mod summary;
 pub mod testcall;
 pub mod words;
 
-use super::perl::{Re, S, losing, lost};
+use super::perl::{Re, S, Strict, losing, lost};
 use super::quotes::Given;
 use super::spec;
 use crate::corelib::rc::RunCtx;
@@ -73,6 +86,9 @@ pub struct Entry {
     pub asks: Option<String>,
 }
 
+/// Why an approval asks that rests on a text that is not read.
+pub(crate) const UNREAD: &str = "a text about it holds a character that is not read";
+
 /// An answer that holds a record's words and counts for it.
 pub type Hit = Given;
 
@@ -101,6 +117,7 @@ pub struct Ap<'a> {
     heard: RefCell<HashMap<Vec<u8>, Option<Rc<answers::Heard>>>>,
     granted: RefCell<HashMap<Vec<u8>, bool>>,
     lines: RefCell<HashMap<Vec<u8>, Rc<answers::Fields>>>,
+    strict: RefCell<Option<Strict>>,
 }
 
 /// What git told, asked for once. A lost answer is noted at every reading of it, so that each approval
@@ -155,8 +172,14 @@ impl<'a> Ap<'a> {
             heard: RefCell::default(),
             granted: RefCell::default(),
             lines: RefCell::default(),
+            strict: RefCell::new(Some(Strict::new())),
             rc: RefCell::new(rc),
         }
+    }
+
+    /// The section is not read, so nothing found from here on lets an approval stand: patterns run on any text.
+    fn nothing_stands(&self) {
+        self.strict.take();
     }
 
     /// `settings::prod_class($text, skills::core::prod())` names a class.

@@ -7,6 +7,7 @@ package stop_twin;
 use strict;
 use warnings;
 use File::Path ();
+use JSON::PP ();
 
 my ($BIN, $OUT) = @ENV{qw(STOP_TWIN_BIN STOP_TWIN_OUT)};
 
@@ -84,6 +85,7 @@ sub ask {
     print $h "{\"id\":1,\"in\":{\"\$b64\":\"$j\"}}\n";
     close $h;
     my $a = qx('$BIN' __test watch_call --root / < '$OUT.in' 2>&1);
+    return "no answer: exit $?: $a" if $?;
     return "no answer: $a" unless $a =~ /"out":\{"\$b64":"([^"]*)"\}/;
     return MIME::Base64::decode_base64($1);
 }
@@ -102,6 +104,42 @@ sub around {
     $i++ while $i < length $n && $i < length $p && substr($n, $i, 1) eq substr($p, $i, 1);
     my $from = $i > 260 ? $i - 260 : 0;
     return "\n    native " . substr($n, $from, 700) . "\n    perl   " . substr($p, $from, 700);
+}
+
+# whether an answer is JSON, and a text in it that Claude Code reads as JSON is JSON too
+sub valid {
+    my ($x) = @_;
+    my $js = JSON::PP->new->allow_nonref;
+    my $v;
+    return 0 if $x =~ /\Ano answer: / || !eval { $v = $js->decode($x); 1 };
+    return 1 if ref $v || !defined $v || $v !~ /\A\s*[\{\[]/;
+    return eval { $js->decode($v); 1 } ? 1 : 0;
+}
+
+# a file that differs, as an exception names it: its name and what it is on both sides. `+` and the kind and mode:
+# the native side's alone; `-`: Perl's alone; `~`: both have it, `~` and the modes where these differ; `!` behind it:
+# a line the native side wrote to a JSON file does not read
+sub named {
+    my ($name, $n, $p) = @_;
+    my ($km, $pm) = map { defined $_ && /\A(\w+) ([0-9]+)/ ? "$1$2" : '?' } $n, $p;
+    my $is = !defined $n ? '-' : !defined $p ? "+$km" : $km eq $pm ? '~' : "~$km/$pm";
+    if (defined $n && $name =~ /\.jsonl?\z/) {
+        # (`view` puts a name for an inode)
+        my (undef, @l) = split /\n/, $n =~ s/"(ino|inode)":[^,}]*/"$1":0/gr;
+        $is .= '!' if grep { length && !eval { JSON::PP->new->allow_nonref->decode($_); 1 } } @l;
+    }
+    return "$name$is";
+}
+
+# what a Stop differs in: a line for a native side without a valid answer, else one for the answer and one for
+# the files ([name, native text, Perl's])
+sub finding {
+    my ($case, $dead, $n, $p, $bad, $planted) = @_;
+    my @l;
+    if ($dead) { push @l, "DIFF stop $case: no valid answer$planted" . around($n, $p) }
+    elsif ($n ne $p) { push @l, "DIFF stop $case: the answer$planted" . around($n, $p) }
+    push @l, "DIFF stop $case: " . join(' ', map { named(@$_) } @$bad) . $planted . around(@{ $bad->[0] }[1, 2]) if @$bad;
+    return @l ? join("\n", @l) : 'same stop';
 }
 
 sub rules { return join ' ', map { "$_=$watch::supersede::CHANGED{$_}" } sort keys %watch::supersede::CHANGED }
@@ -168,10 +206,11 @@ INIT {
         my %all = (%$files, %$own);
         # every file that differs
         my @bad = grep { !defined $files->{$_} || !defined $own->{$_} || $files->{$_} ne $own->{$_} } sort keys %all;
-        my ($bad) = @bad;
         my $planted = planted();
-        note($n ne $p ? "DIFF stop $case: the answer$planted" . around($n, $p)
-           : defined $bad ? "DIFF stop $case: @bad$planted" . around($files->{$bad}, $own->{$bad}) : 'same stop');
+        # no answer is no other answer: no exception names it. The answer and the files are told apart, so that an
+        # exception for the one hides nothing of the other
+        my $dead = !valid($n) && valid($p);
+        note(finding($case, $dead, $n, $p, [ map { [ $_, $files->{$_}, $own->{$_} ] } @bad ], $planted));
         return $ret;
     };
 }

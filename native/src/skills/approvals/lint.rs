@@ -6,7 +6,7 @@
 use super::carry::{Chain, carried, carried_context};
 use super::denied::Key;
 use super::moved::{Item, line_no};
-use super::records::{Forms, Line, is_approval_line, section_lines};
+use super::records::{Forms, Line, is_approval_line, section_lines, section_unread};
 use super::summary::{Asks, own_span};
 use super::{Ap, Asked, Entry};
 use crate::corelib::rc::RunCtx;
@@ -104,7 +104,8 @@ pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> (Vec<Key>, boo
 /// approvals::lint.
 ///
 /// Not as in Perl: a line whose check wanted an answer git did not give (its time limit, a signal) counts as
-/// unchecked, unless its words stand nowhere: then its quote fails as ever.
+/// unchecked, unless its words stand nowhere: then its quote fails as ever. So does each line of a section that
+/// is not read (mod.rs).
 pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     let mut r = Checked::default();
     let forms = Forms::of(rc);
@@ -126,6 +127,10 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     };
     let (mut own, mut dup) = shapes(&forms, lines, a, only, denials, shape, &mut r);
     let ap = Ap::sharing(rc, a.cwd.clone(), a.git.clone());
+    let doubt = section_unread(lines);
+    if doubt {
+        ap.nothing_stands();
+    }
     if denials && own.iter().any(|o| !o.x.context) {
         // as in Perl, the refusals that could be read count, and the check goes on
         let (keys, _) = refused(&ap, a.transcript, a.sid);
@@ -140,6 +145,9 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
             }
             !hit
         });
+    }
+    for o in own.iter_mut().chain(&mut dup).filter(|o| !o.x.context) {
+        o.lost |= doubt;
     }
     quotes(
         &ap,
@@ -282,6 +290,9 @@ impl Judge for Anyone {
     fn hit(&self, i: usize, _: usize) {
         self.0.borrow_mut().insert(i);
     }
+    fn unread(&self, i: usize) {
+        self.0.borrow_mut().insert(i);
+    }
 }
 
 /// Those of the asks `of` whose words are in no message or answer that could count, whatever git would say of
@@ -313,7 +324,7 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
         if o.x.context {
             o.ok = carried_context(forms, &o.x, a.chain);
         } else if let Some(d) = carried(forms, &o.x, a.chain) {
-            o.ok = true;
+            (o.ok, o.lost) = (true, o.lost || d.unread);
             o.words = d.words.contains(&o.x.e.id);
             o.origin = Some(d.origin(&o.x.e.id));
         }

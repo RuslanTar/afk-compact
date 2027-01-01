@@ -16,29 +16,29 @@ use std::process::Command;
 /// `the answer`; and what is replaced at that Stop (stop_twin.pm `planted`). A Stop with nothing replaced must be
 /// the same.
 type Apart = (&'static str, &'static str, &'static str);
-const APART: [Apart; 8] = [
+const APART: [Apart; 9] = [
     // another process writes a row while the log is read
     (
         "AT-AN-05-supersede",
-        ".alerts.jsonl",
+        ".alerts.jsonl~",
         "[watch::supersede::session]",
     ),
     // the walk of the watcher's folder runs long and gives up, so no A-24 is raised
     (
         "HS-04-watch-size-cache",
-        ".alerts.jsonl .jsonl.off /superseded",
+        ".alerts.jsonl+file600 .jsonl.off~ /superseded+file600",
         "[watch::io::mono,watch::rules::_dir_mb]",
     ),
     // the walk counts 30 files instead of 20,000
     (
         "HS-04-watch-size-cache",
-        ".alerts.jsonl .jsonl.off /superseded",
+        ".alerts.jsonl~ .jsonl.off~ /superseded~",
         "[$WATCH_MB_CAP]",
     ),
     // the clock jumps past the hard stop
     (
         "X-deadline",
-        ".supersede.lock .classic.jsonl .jsonl.off /superseded",
+        ".supersede.lock+file600 .classic.jsonl~ .jsonl.off~ /superseded+file600",
         "[watch::ctx::log_row,watch::io::mono]",
     ),
     (
@@ -46,24 +46,30 @@ const APART: [Apart; 8] = [
         "the answer",
         "[watch::io::mono,watch::sweep::finish]",
     ),
+    // so Perl ends before it marks what it says, and the native Stop, whose clock runs on, says and marks it
+    (
+        "X-deadline-deliver",
+        ".supersede.lock+file600 /delivered+dir700 /a01-970f48de+file600 /a15-dc7c3e3f+file600 /superseded+file600",
+        "[watch::io::mono,watch::sweep::finish]",
+    ),
     (
         "X-deadline-load",
-        ".supersede.lock .alerts.jsonl .classic.jsonl .jsonl.off /superseded /watch-cache/rows.jsonl \
-         /watch-cache/state.json",
+        ".supersede.lock+file600 .alerts.jsonl+file600 .classic.jsonl~ .jsonl.off~ /superseded+file600 \
+         /watch-cache/rows.jsonl~ /watch-cache/state.json~",
         "[watch::cache::_read_stream,watch::io::mono]",
     ),
     // the rules die
     (
         "X-wrap",
-        ".supersede.lock .alerts.jsonl .classic.jsonl .jsonl.off /superseded",
+        ".supersede.lock+file600 .alerts.jsonl+file600 .classic.jsonl~ .jsonl.off~ /superseded+file600",
         "[watch::hooks::post_compact,watch::hooks::pre_compact,watch::rules::evaluate,watch::status::lines]",
     ),
     // a rule has another version for the last Stop, so Perl reads all six logs again, closes the rows of two and
     // marks each anew
     (
         "AT-AN-45-supersede-mark-kept",
-        "0c0f0.alerts.jsonl 0c0f0/superseded 0c0f1.alerts.jsonl 0c0f1/superseded 0c0f2/superseded \
-         0c0f3/superseded 0c0f4/superseded 0c0f5/superseded",
+        "0c0f0.alerts.jsonl~ 0c0f0/superseded~ 0c0f1.alerts.jsonl~ 0c0f1/superseded~ 0c0f2/superseded~ \
+         0c0f3/superseded~ 0c0f4/superseded~ 0c0f5/superseded~",
         "[%CHANGED]",
     ),
 ];
@@ -123,6 +129,39 @@ fn beside_the_cases(part: usize) -> usize {
     }
     assert!(bad.is_empty(), "{}", bad.concat());
     lines.iter().filter(|l| **l == "same stop\n").count()
+}
+
+/// A Stop's answer and its files are told apart, and a native side that gave no valid answer is never an
+/// exception: what [`APART`] names hides nothing else.
+#[test]
+fn a_finding_hides_nothing() {
+    let ask = |dead: u8, n: &str, bad: &str| {
+        let code = format!(
+            "print stop_twin::finding('X-deadline-deliver', {dead}, '{n}', 'p', [{bad}], ' [watch::io::mono,watch::sweep::finish]')"
+        );
+        let o = Command::new("perl")
+            .arg("-I")
+            .arg(repo().join("native/tests/common"))
+            .args(["-e", &format!("no warnings; require stop_twin; {code}")])
+            .output()
+            .unwrap();
+        let out = String::from_utf8(o.stdout).unwrap();
+        let of = |l: &str| {
+            let (case, what) = l.strip_prefix("DIFF stop ")?.split_once(": ")?;
+            Some(APART.iter().any(|a| is_apart(case, what, a)))
+        };
+        out.lines().filter_map(of).collect::<Vec<bool>>()
+    };
+    let file = "['/x/a.json', 'file 600', 'file 600']";
+    // one of the files that an exception names, with another mode than it says
+    let marks = "['/x/.supersede.lock', 'file 600', undef], ['/x/delivered', 'dir 755', undef]";
+    assert_eq!(ask(0, "p", marks), [false]);
+    assert_eq!(ask(0, "p", ""), []);
+    assert_eq!(ask(0, "n", ""), [true]);
+    assert_eq!(ask(0, "n", file), [true, false]);
+    assert_eq!(ask(0, "p", file), [false]);
+    assert_eq!(ask(1, "no answer: x", ""), [false]);
+    assert_eq!(ask(1, "no answer: x", file), [false, false]);
 }
 
 #[test]

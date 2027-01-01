@@ -383,7 +383,8 @@ fn read(rc: &mut RunCtx, cmd: &S, a: &Ask) -> Result<Risk, End> {
     if prod.is_some()
         && (!sent.is_empty()
             || !gates.is_empty()
-            || forms.iter().any(|f| f.m(approvals::prod::RISK_WRITE, "i"))
+            // Perl may find a word of it where a character folds to several letters: in doubt it writes
+            || forms.iter().any(|f| f.unread() || f.m(approvals::prod::RISK_WRITE, "i"))
             || !prod_read_cmd(cmd, &rules.readonly))
     {
         hit.insert("gate");

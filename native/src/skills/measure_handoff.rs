@@ -390,6 +390,7 @@ fn driver_now(c: &Sctx, hs: Option<&PStr>, cwd: &PStr, w: &Where) -> PStr {
     };
     let r = gsd::session(&c.rc, &ask);
     let what = match (r.status, r.driver) {
+        ("unread", _) if !r.lines.is_empty() => PStr::ascii("not measured (a pattern gave up)"),
         ("unread", _) => PStr::ascii("not measured (transcript not found)"),
         ("timeout", _) => PStr::ascii("not measured (timeout)"),
         (_, Some(d)) => d,
