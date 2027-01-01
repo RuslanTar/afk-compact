@@ -1421,11 +1421,8 @@ class ShimConstructs(unittest.TestCase):
         self.assertIn(first, self.raw)
         at = r"^TESTFLAG src/launcher\.tmpl:%d: the launcher's first command is `%s`, not `set \+x`"
         k = self.raw.split("\n").index("set +x") + 1
-        nxt = self.raw.split("\n")[k]
-        self.assertTrue(nxt.startswith("# "), nxt)
         # Without `set +x`, the first command is the next line that is neither blank nor a comment
-        # (the rulings-off switch's `if` since the merge of main's rulings, before that the
-        # routing table); the edit keeps the line count, so its number is the same.
+        # (`set +v`); the edit keeps the line count, so its number is the same.
         lines = self.raw.split("\n")
         then = next(i for i in range(k, len(lines)) if lines[i].strip() and not lines[i].lstrip().startswith("#"))
         for edits, line, text in (([(first, "\n\n")], then + 1, re.escape(lines[then])),
