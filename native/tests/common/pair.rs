@@ -603,6 +603,7 @@ fn beside_approvals(t: &str) -> String {
         // the rules of the row
         while let Some(at) = l.find("\"approval-") {
             let n = l[at + 1..].find('"').map_or(l.len() - at, |n| n + 2);
+            let n = n + usize::from(l[at + n..].starts_with(','));
             l.replace_range(at..at + n, "");
         }
         out.push(l.replace("[,", "["));
