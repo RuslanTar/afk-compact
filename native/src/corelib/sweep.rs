@@ -457,11 +457,11 @@ mod tests {
             let p = place(&PStr::ascii(p), tmp.map(str::as_bytes), os)?;
             Some(String::from_utf8(p.b).unwrap())
         };
-        let t = Some("C:/Users/me/AppData/Local/Temp");
+        let t = Some("C:/Homes/me/AppData/Local/Temp");
         for (p, want) in [
             (
                 "/tmp/run.log",
-                Some("C:/Users/me/AppData/Local/Temp/run.log"),
+                Some("C:/Homes/me/AppData/Local/Temp/run.log"),
             ),
             ("/c/t/run.log", Some("C:/t/run.log")),
             ("C:/t/run.log", Some("C:/t/run.log")),
@@ -480,7 +480,7 @@ mod tests {
             ("/private/tmp/x", true),
             ("/var/folders/ab/x", true),
             ("/tmp/../etc/x", false),
-            ("/home/me/x", false),
+            ("/homes/me/x", false),
         ] {
             assert_eq!(elsewhere(&PStr::ascii(p)), want, "{p}");
         }
