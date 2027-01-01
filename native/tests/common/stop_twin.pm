@@ -33,14 +33,24 @@ sub tree {
     }
 }
 
+# whether a JSON file, as it was written, does not read; one without a line reads as nothing
+sub broken {
+    my ($name, $text) = @_;
+    return 0 unless $name =~ /\.(jsonl?|off)\z/ && $text =~ s/\Afile [0-9]+\n//;
+    my @l = $name =~ /l\z/ ? split(/\n/, $text) : $text;
+    return !@l || grep({ !eval { JSON::PP->new->utf8->allow_nonref->decode($_); 1 } } @l) ? 1 : 0;
+}
+
+# a folder's files, inodes named by their file, and those that are broken
 sub view {
     my ($top) = @_;
     my (%f, %ino);
     tree($top, '', \%f, \%ino);
+    my %broken = map { $_ => 1 } grep { broken($_, $f{$_}) } keys %f;
     for my $p (grep { $_ =~ $STATE } keys %f) {
         $f{$p} =~ s/"(ino|inode)":([0-9]+)/"\"$1\":" . (defined $ino{$2} ? $ino{$2} : 'gone')/ge;
     }
-    return \%f;
+    return (\%f, \%broken);
 }
 
 sub copy {
@@ -106,33 +116,31 @@ sub around {
     return "\n    native " . substr($n, $from, 700) . "\n    perl   " . substr($p, $from, 700);
 }
 
-# whether an answer is JSON, and a text in it that Claude Code reads as JSON is JSON too
+# whether an answer is one of the watcher's: nothing, or the text of the object with the message that Claude Code
+# shows (watch::alerts::deliver)
 sub valid {
     my ($x) = @_;
     my $js = JSON::PP->new->allow_nonref;
     my $v;
     return 0 if $x =~ /\Ano answer: / || !eval { $v = $js->decode($x); 1 };
-    return 1 if ref $v || !defined $v || $v !~ /\A\s*[\{\[]/;
-    return eval { $js->decode($v); 1 } ? 1 : 0;
+    return 1 if !defined $v;
+    my $o = ref $v ? undef : eval { $js->decode($v) };
+    return 0 if ref $o ne 'HASH' || join(' ', sort keys %$o) ne 'systemMessage';
+    return !ref $o->{systemMessage} && ($o->{systemMessage} // '') =~ / watcher: .*\nDetails: /s ? 1 : 0;
 }
 
 # a file that differs, as an exception names it: its name and what it is on both sides. `+` and the kind and mode:
 # the native side's alone; `-`: Perl's alone; `~`: both have it, `~` and the modes where these differ; `!` behind it:
-# a line the native side wrote to a JSON file does not read
+# the native side's JSON file does not read as it was written
 sub named {
-    my ($name, $n, $p) = @_;
+    my ($name, $n, $p, $broken) = @_;
     my ($km, $pm) = map { defined $_ && /\A(\w+) ([0-9]+)/ ? "$1$2" : '?' } $n, $p;
     my $is = !defined $n ? '-' : !defined $p ? "+$km" : $km eq $pm ? '~' : "~$km/$pm";
-    if (defined $n && $name =~ /\.jsonl?\z/) {
-        # (`view` puts a name for an inode)
-        my (undef, @l) = split /\n/, $n =~ s/"(ino|inode)":[^,}]*/"$1":0/gr;
-        $is .= '!' if grep { length && !eval { JSON::PP->new->allow_nonref->decode($_); 1 } } @l;
-    }
-    return "$name$is";
+    return $name . $is . ($broken ? '!' : '');
 }
 
 # what a Stop differs in: a line for a native side without a valid answer, else one for the answer and one for
-# the files ([name, native text, Perl's])
+# the files ([name, native text, Perl's, whether the native one is broken])
 sub finding {
     my ($case, $dead, $n, $p, $bad, $planted) = @_;
     my @l;
@@ -182,7 +190,7 @@ INIT {
         my @top = names($tmp);
         mkdir $side or die "$side: $!";
         for my $e (@top) { rename("$tmp/$e", "$side/$e") or die "rename $e: $!" }
-        my ($n, $files);
+        my ($n, $files, $broken);
         my $ok = eval {
             copy("$side/$_", "$tmp/$_") for @top;
             renumber($side, $tmp);
@@ -191,7 +199,7 @@ INIT {
             my %left = !defined $deadline ? () : (left => $deadline < 1e9 ? $deadline : $deadline - watch::io::mono());
             $n = ask({ ctx => $ctx, bytes => $watch::sweep::RUN_BYTES, %left,
                        system_message => ($watch::alerts::DELIVERY eq 'system-message' ? 1 : 0) });
-            $files = view($tmp);
+            ($files, $broken) = view($tmp);
             1;
         };
         my $err = $@;
@@ -202,15 +210,15 @@ INIT {
         my $ret = $orig->($given, $deadline);
         if (!$ok) { note("skip no copy: $err"); return $ret }
         my $p = watch::json::encode($ret);
-        my $own = view($tmp);
+        my ($own) = view($tmp);
         my %all = (%$files, %$own);
         # every file that differs
         my @bad = grep { !defined $files->{$_} || !defined $own->{$_} || $files->{$_} ne $own->{$_} } sort keys %all;
         my $planted = planted();
         # no answer is no other answer: no exception names it. The answer and the files are told apart, so that an
         # exception for the one hides nothing of the other
-        my $dead = !valid($n) && valid($p);
-        note(finding($case, $dead, $n, $p, [ map { [ $_, $files->{$_}, $own->{$_} ] } @bad ], $planted));
+        my $dead = $n ne $p && !valid($n);
+        note(finding($case, $dead, $n, $p, [ map { [ $_, $files->{$_}, $own->{$_}, $broken->{$_} ] } @bad ], $planted));
         return $ret;
     };
 }
