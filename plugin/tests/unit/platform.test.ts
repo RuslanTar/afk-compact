@@ -251,7 +251,7 @@ describe('W-PATH-2 paths a helper tells', () => {
   test('helperPath(): `/c/x` and every Windows spelling as `C:/x`; a folder of Git Bash has none', () => {
     const ps: [string, string | undefined][] = [
       ['/c/x y/z', 'C:/x y/z'], ['/D/x', 'D:/x'], ['/c', 'C:/'], ['/c/', 'C:/'], ['C:/x', 'C:/x'], ['c:\\x', 'C:/x'], ['//srv/s/x', '//srv/s/x'],
-      ['\\\\srv\\s', '//srv/s'], ['/tmp/x', undefined], ['/home/u', undefined], ['/', undefined], ['/cc/x', undefined], ['none', 'none'], ['-', '-'],
+      ['\\\\srv\\s', '//srv/s'], ['/tmp/x', undefined], ['/usr/u', undefined], ['/', undefined], ['/cc/x', undefined], ['none', 'none'], ['-', '-'],
     ]
     for (const [from, to] of ps) expect({ from, to: helperPath(from) }).toEqual({ from, to })
   })

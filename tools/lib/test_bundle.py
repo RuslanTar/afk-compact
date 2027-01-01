@@ -238,12 +238,15 @@ class Routed(Case):
         super().setUp()
         self.clone = os.path.realpath(os.path.join(self.d, "clone"))
         subprocess.run(["git", "clone", "-q", "--no-checkout", REPO, self.clone], check=True, stderr=subprocess.DEVNULL)
-        self.git("checkout", "-q", "HEAD", "--", ".", ":(exclude)tests", "tests/fixtures")
+        self.git("read-tree", "HEAD")
+        self.git("checkout", "-q", "--", ".", ":(exclude)tests")    # most of the files, and nothing here reads them
+        self.git("checkout", "-q", "--", "tests/fixtures")
         tool = lambda *a: subprocess.run([sys.executable, "-B", os.path.join(self.clone, "tools", *a[0].split("/"))] + list(a[1:]),
                                          check=True, stdout=subprocess.PIPE)
         tool("lib/winswitch.py", "--flip", self.clone)
         tool("build")
-        self.commit("-u")
+        self.git("add", "-u", "--", ".", ":(exclude)tests")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "on")
         for m in (T, R):
             self.put(m, "REPO", self.clone)
         self.put(R, "make_notices", lambda src, plans: "notices\n")
@@ -255,10 +258,6 @@ class Routed(Case):
 
     def git(self, *a):
         return subprocess.run(["git", "-C", self.clone, *a], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
-
-    def commit(self, *what):
-        self.git("add", *what)
-        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "on")
 
     def release(self, held):
         """tools/release over the clone, its builds stand-ins; the entry holds the table's mark `held`."""
