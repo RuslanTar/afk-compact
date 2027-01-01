@@ -585,6 +585,13 @@ store_native() {
   store_script=$store_given${store_bin#"$root"} # what an interpreter gets
   STORE_PLUGIN_ROOT=$store_given STORE_ORIG_PERL5LIB=${PERL5LIB-} STORE_ORIG_PERLLIB=${PERLLIB-} # as store_perl
   export STORE_PLUGIN_ROOT STORE_ORIG_PERL5LIB STORE_ORIG_PERLLIB
+  # Git Bash rewrites a variable's /c/x to C:/x for a Windows program, and no helper takes XDG_STATE_HOME in
+  # that form: the native one gets it as it is here (ENT-2), so that all keep one state folder
+  case $store_tgt in
+    windows-*)
+      MSYS2_ENV_CONV_EXCL="XDG_STATE_HOME${MSYS2_ENV_CONV_EXCL:+;$MSYS2_ENV_CONV_EXCL}"
+      export MSYS2_ENV_CONV_EXCL ;;
+  esac
   # the native helper reads the test-stage marker itself (native/src/seams.rs), but a dev build
   # stands in for it: outside test mode it does not get the switch, so no STORE_TEST_* counts
   [ "$store_test" = 1 ] || unset STORE_TEST_MODE
