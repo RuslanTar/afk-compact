@@ -4,7 +4,8 @@
  "owner": "skills",
  "note": "Perl only (STORE_HELPER), whose risk every Windows call gets: under Git Bash its path checks read C:/Users/me/notes.txt as a name below the work tree, found nothing there and called `cat` of it read-only. Until they read Windows paths, risk answers `none` to no command there, whatever its source: `ask (opaque)` with one line that says why, and the row says the same. STORE_TEST_OS stands in for Git Bash's Perl; without it the answers are as ever",
  "env": {
-  "STORE_HELPER": "perl"
+  "STORE_HELPER": "perl",
+  "STORE_TEST_CLAUDE_PID": "1:$LSTART1"
  },
  "now": "2026-11-08T12:00:00+03:00",
  "tz": "Etc/GMT-3",
@@ -25,6 +26,10 @@
       ]
      },
      "at": "$TMP/repo"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/1-1792580000.live-11111111.json",
+     "content": "{\"pid\": 1, \"pid_lstart\": \"$LSTART1\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/repo\", \"worktree\": \"$TMP/repo\", \"head\": null, \"source\": \"startup\", \"ts\": \"2026-11-08T11:50:00+03:00\"}"
     },
     {
      "write": "$TMP/c/inside.txt",
