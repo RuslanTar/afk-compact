@@ -35,7 +35,7 @@ const BESIDE_S: f64 = 5.0;
 const CB_BEFORE_S: f64 = 10.0;
 const CB_AFTER_S: f64 = 30.0;
 /// The least of the budget a main save and its sweep start with, in ms.
-const SWEEP_MIN_MS: i64 = 500;
+pub const SWEEP_MIN_MS: i64 = 500;
 
 /// What a run is asked.
 #[derive(Clone, Debug)]
@@ -244,6 +244,21 @@ fn ikey(id6: &[u8]) -> Vec<u8> {
     util::join(&[b"i:", id6])
 }
 
+/// A save that waits for the next run: its stash under each of its keys.
+fn wait(n: &mut Counts, f: &[u8], keys: Vec<Vec<u8>>) {
+    n.waited += 1;
+    for k in keys.into_iter().filter(|k| is_wait_key(k)) {
+        n.waits.insert(k, f.to_vec());
+    }
+}
+
+/// The keys of a stash: its id6, and the nonces its meta names.
+fn wait_keys(id6: &[u8], m: &Val, names: &[&str]) -> Vec<Vec<u8>> {
+    let named = names.iter().filter_map(|k| util::plain_at(m, k));
+    let id6 = std::iter::once(ikey(id6));
+    id6.chain(named.map(|p| nkey(&p))).collect()
+}
+
 /// `/\A[ni]:[0-9a-z-]+\z/`.
 fn is_wait_key(k: &[u8]) -> bool {
     let word = |c: &u8| c.is_ascii_digit() || c.is_ascii_lowercase() || *c == b'-';
@@ -366,10 +381,7 @@ impl Run<'_> {
         {
             return false;
         }
-        n.waited += 1;
-        for k in keys.into_iter().filter(|k| is_wait_key(k)) {
-            n.waits.insert(k, f.to_vec());
-        }
+        wait(n, f, keys);
         true
     }
 
@@ -875,11 +887,7 @@ impl Run<'_> {
                 };
             }
         }
-        let mut keys = vec![ikey(&it.id6)];
-        let named = ["nonce", "dispatch", "deferred"]
-            .iter()
-            .filter_map(|k| util::plain_at(&it.m, k));
-        keys.extend(named.map(|p| nkey(&p)));
+        let keys = wait_keys(&it.id6, &it.m, &["nonce", "dispatch", "deferred"]);
         if self.sweep_waits(rc, n, how.scope, &f, keys) {
             return Ok(());
         }
@@ -957,6 +965,10 @@ impl Run<'_> {
             ..Save::new(&self.sid, copies::POSTCOMPACT, how.scope.word())
         };
         let save = copies::save(rc, &g, &mut s, &how_saved)?;
+        if save.result == copies::WAITS {
+            let names = ["nonce", "dispatch", "deferred"];
+            wait(n, f, wait_keys(&it.id6, &it.m, &names));
+        }
         if save.exit != 0 {
             return Ok(());
         }
@@ -1306,13 +1318,9 @@ impl Run<'_> {
         {
             return Ok(());
         }
-        let mut keys = vec![ikey(&id6)];
+        let mut keys = wait_keys(&id6, &m, &["dispatch", "deferred"]);
         keys.extend(mn.as_ref().map(nkey));
-        let named = ["dispatch", "deferred"]
-            .iter()
-            .filter_map(|k| util::plain_at(&m, k));
-        keys.extend(named.map(|p| nkey(&p)));
-        if self.sweep_waits(rc, n, scope, f, keys) {
+        if self.sweep_waits(rc, n, scope, f, keys.clone()) {
             return Ok(());
         }
         let g = self.grammar(rc)?;
@@ -1353,6 +1361,9 @@ impl Run<'_> {
             ..Save::new(&self.sid, writer, scope.word())
         };
         let save = copies::save(rc, &g, &mut s, &how_saved)?;
+        if save.result == copies::WAITS {
+            wait(n, f, keys);
+        }
         if save.exit != 0 {
             return Ok(());
         }

@@ -11,6 +11,7 @@ use super::dispatch::{self, Dated, is_mod, is_native};
 use super::dispatch_open::{is_precompute, nonce_of, open_record, text_at};
 use super::postcompact::{seat_state, trigger};
 use super::rc::{RunCtx, number};
+use super::reconcile::SWEEP_MIN_MS;
 use super::summary_form::native_form;
 use super::{autorec, bucket, copies, queue, rollup, rollup_rows, sweep, util};
 use crate::args::Stop;
@@ -453,6 +454,27 @@ pub fn run(rc: &mut RunCtx, p: &Val) -> Result<Option<Ran>, Died> {
     });
     let cp = checkpoint.as_ref();
 
+    // deferred to the mod's after-step: the row carries that dispatch's actor and nonce
+    let mut actor = match (scope, agent.clone()) {
+        ("main", _) => PStr::ascii("main"),
+        ("sub", a) => a.unwrap_or_else(|| PStr::ascii("sub-unknown")),
+        _ => PStr::ascii("unattributed"),
+    };
+    let mut drec = drec;
+    if let Some(d) = &deferred {
+        let own = text_at(&d.rec, "agent_id");
+        actor = own.unwrap_or_else(|| PStr::ascii("main"));
+        drec = deferred.clone();
+    }
+    let main = util::is(&actor, "main");
+    // a record that is only the likeliest says nothing of the main compaction: it may still run. Told before
+    // the save, where Perl does it last: a hook that is ended in the save or the sweep has told it
+    let own = drec.as_ref().filter(|d| has_nonce(&d.rec)).map(Rec::nonce);
+    if let Some(n) = emn.clone().or(own).filter(|_| main && !unsure) {
+        let ok = matches!(verdict.as_str(), "ok" | "ok-trailer" | "ok-unclosed");
+        go_on(rc, &n, &text, !ok, has_driver(cp));
+    }
+
     let why = |other: &str| jsonc::s(if unsure { "actor" } else { other });
     let (mut saved, mut swept) = (None, None);
     if deferred.is_some() {
@@ -513,19 +535,29 @@ pub fn run(rc: &mut RunCtx, p: &Val) -> Result<Option<Ran>, Died> {
             queue_lane: lane,
             evidence,
             content_name: stale,
+            // as a late save in reconcile, which then takes it
+            after_ms: if scope == "main" { SWEEP_MIN_MS } else { 0 },
             ..Save::new(&sid, WRITER, scope)
         };
         let save = copies_save::save(rc, &g, &mut s, &ask).map_err(|e| match e {
             Stop::Die(t) => Died(t.b),
             Stop::Perl => text_err("spec: a pattern of Perl's"),
         })?;
+        if save.result == copies_save::WAITS {
+            let row = vec![
+                ("nonce", opt(emn.as_deref())),
+                ("id6", jsonc::s(&id6)),
+                ("why", jsonc::s("time")),
+            ];
+            rc.emit("copy_deferred", row);
+        }
         let held = Held::from(&save);
         copies_save::drop_stash(rc, &g, &stash, &save.result, &held)?;
         if save.result == "mismatch" {
             copies_save::settle_mismatch(rc, &g, &stash, &held, Some(&s))?;
         }
-        // main-proven: sweep whatever the save's outcome
-        if scope == "main" {
+        // main-proven: sweep whatever the save's outcome, but for one that waits: its save sweeps
+        if scope == "main" && save.result != copies_save::WAITS {
             let name = save
                 .path
                 .as_ref()
@@ -546,22 +578,9 @@ pub fn run(rc: &mut RunCtx, p: &Val) -> Result<Option<Ran>, Died> {
             };
             swept = Some(sweep::run(rc, &ask).totals);
         }
-        saved = Some(save);
+        saved = Some(save).filter(|s| s.result != copies_save::WAITS);
     }
 
-    // deferred to the mod's after-step: the row carries that dispatch's actor and nonce
-    let mut actor = match (scope, agent) {
-        ("main", _) => PStr::ascii("main"),
-        ("sub", a) => a.unwrap_or_else(|| PStr::ascii("sub-unknown")),
-        _ => PStr::ascii("unattributed"),
-    };
-    let mut drec = drec;
-    if let Some(d) = &deferred {
-        let own = text_at(&d.rec, "agent_id");
-        actor = own.unwrap_or_else(|| PStr::ascii("main"));
-        drec = deferred.clone();
-    }
-    let main = util::is(&actor, "main");
     if !scope_deferred {
         let kind = match () {
             _ if main => "main",
@@ -682,12 +701,6 @@ pub fn run(rc: &mut RunCtx, p: &Val) -> Result<Option<Ran>, Died> {
             row.push(("causes", Val::Arr(causes.into())));
         }
         rc.emit(e, row);
-    }
-    // a record that is only the likeliest says nothing of the main compaction: it may still run
-    let ended = emn.or_else(|| drec.as_ref().filter(|d| has_nonce(&d.rec)).map(Rec::nonce));
-    if let Some(n) = ended.filter(|_| main && !unsure) {
-        let ok = matches!(verdict.as_str(), "ok" | "ok-trailer" | "ok-unclosed");
-        go_on(rc, &n, &text, !ok, has_driver(cp));
     }
     Ok(Some(Ran {
         scan: s,

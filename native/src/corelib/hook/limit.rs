@@ -1,4 +1,5 @@
-//! hook/limit: the time a session start has before it is ended. Perl's helper has no such limit.
+//! hook/limit: the time a hook has before it is ended, for SessionStart, and once their roots are checked for
+//! PostCompact, Stop and SessionEnd. Perl's helper has no such limit.
 //!
 //! Two clocks run. The launcher tells a native hook the seconds of its watchdog (STORE_HOOK_LIMIT), which it
 //! starts right after this process's fork: that end is now, less this process's age, plus those seconds, and
@@ -23,6 +24,7 @@ use crate::proc::ident;
 use crate::proc::run::Outcome;
 use crate::timefmt::clock_ms;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Kept for the end: 0.3 s for a child that ignores TERM (proc::run's REAP_WAIT_MS), 0.3 s to claim the
 /// text, write and print. test_launcher_cases' ProbeTimes holds it to the other numbers.
@@ -92,6 +94,14 @@ pub fn within(ms: i64) -> i64 {
     }
 }
 
+/// A wait ended by this limit, not by its own: what it was to say is not known, and is not to be taken for
+/// "there is none".
+static CUT: AtomicBool = AtomicBool::new(false);
+
+pub fn cut() -> bool {
+    CUT.load(Ordering::Relaxed)
+}
+
 /// The optional waits' time is over: a wait that ended without an answer may have been cut by it.
 pub fn over() -> bool {
     within(1) <= 0
@@ -113,6 +123,7 @@ impl Git for Timed {
 
     fn call(&self, c: &git::Call) -> Option<Outcome> {
         let Some(timeout_ms) = for_child(c.timeout_ms) else {
+            CUT.store(true, Ordering::Relaxed);
             return Some(Outcome {
                 exit: -1,
                 out: Vec::new(),
@@ -121,10 +132,14 @@ impl Git for Timed {
                 started: false,
             });
         };
-        git::Host.call(&git::Call {
+        let r = git::Host.call(&git::Call {
             timeout_ms,
             ..c.clone()
-        })
+        });
+        if timeout_ms < c.timeout_ms && r.as_ref().is_none_or(|r| r.timed_out) {
+            CUT.store(true, Ordering::Relaxed);
+        }
+        r
     }
 }
 

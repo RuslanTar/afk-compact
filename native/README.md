@@ -654,8 +654,13 @@ too.
   written down as the queue program's fault). Other sessions' waiting
   copies stay for a later hook once that time is over. A process's age comes from its start time (macOS
   kinfo, Linux /proc/<pid>/stat); where there is none (Windows) the time before `main` is not counted. The
-  root checks, their `xcode-select` among them, are not cut: a refused root loses the hook's rows. The other
-  events keep their own budgets.
+  root checks, their `xcode-select` among them, are not cut: a refused root loses the hook's rows.
+  PostCompact, Stop and SessionEnd are held to the same end once their roots are checked. A saved copy asks git
+  for its folder: when this limit cut that git the copy is not filed by half an answer. The stash waits for the
+  session's next reconcile or the cross-session finish, as after a hook that was ended there, and the rest of
+  the hook is done: `copy_deferred` with `why` `time` and the compaction's row at PostCompact, the held A-01 and
+  the `stop_timing` row at a Stop. What a summary leaves to the session's automatic continue is written down
+  before the save (Perl: after it). StopFailure, PermissionDenied and SubagentStop keep their own budgets.
 - **A caught signal leaves without a stdout flush** (`exit::catch_signals`, `child_wait`):
   Perl's handlers there end in `POSIX::_exit(128 + n)`. Two differences stay, decided here as
   accepted diffs: the registered clean-ups run (Perl's `_exit` runs none; here a temp file is
