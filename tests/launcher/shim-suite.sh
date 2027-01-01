@@ -1779,9 +1779,11 @@ exec sleep 20"
 [ \"\$2\" != StopFailure ] || { trap '' TERM; while :; do sleep 0.1; done; }"
     FBPATH=$WORK/slowmark:$WORK/bin:$BASEPATH
     fcall 0 'stub hook SessionStart' hook SessionStart
+    b1=$FBAD
     # its timeout is 2 s: TERM at 1.7 s, KILL at 1.9 s
     fstubborn() { FH=$FH.x; mkdir "$FH"; ftook 2350 0 'stub hook StopFailure' hook StopFailure; }
     ftries fstubborn
+    FBAD=$b1$FBAD
     FBPATH=
     MK=$FH/.local/state/$NAME/native$BR/scripts/native/stub.sh
     fmarked
@@ -2142,15 +2144,24 @@ exec $realsleep 0.4"
     printf '#!/bin/sh\ncase $1 in */native-probe.pl) exit %s ;; esac\nexec "%s" "$@"\n' "$least" "$WORK/bin/perl" >"$WORK/leastperl/perl"
     chmod 755 "$WORK/leastperl/perl"
     fstub "$FOK
-( trap '' TERM; exec sleep 30 ) >/dev/null 2>&1 &
+( trap '' TERM; exec sleep 6 ) >/dev/null 2>&1 &
 c=\$!
+echo \$c >'$WORK/stubborn-child'
 sleep 3.5
 kill -TERM \$c
 sleep 0.3
 kill -KILL \$c
+: >'$WORK/stubborn-child'
 echo whole"
+    # a try that was cut short left the child's number there: the child goes before the next step
+    fchild() {
+      : >"$WORK/stubborn-child"
+      fquick
+      c=$(cat "$WORK/stubborn-child")
+      [ -z "$c" ] || kill -KILL "$c" 2>/dev/null
+    }
     FBPATH=$WORK/leastperl:$WORK/bin:$BASEPATH
-    ftries fquick
+    ftries fchild
     FBPATH=
     fend
   fi
@@ -2374,16 +2385,31 @@ drives() {
         if [ -n "$f" ]; then [ -f "$f/$DS.classic.jsonl" ] || bad="$bad $e: no row in $f;"; fi
       done
     done
-    # a drive that is not there: nothing on stderr
-    dcall 'CLAUDE_PLUGIN_OPTION_LOG_DIR=Q:\logs' hook Stop
-    dcall 'XDG_STATE_HOME=Q:\state' hook Stop
     mv "$D/main.gone" "$D/p/helper/main.pl"
     dend drive-row
   fi
+  # the launcher's own function alone: it reads a path and writes nothing
+  { sed -n '/^store_posix() {/,/^}/p' "$LAUNCHER"; echo 'store_posix "$1"; printf "%s" "$store_p"'; } >"$WORK/posix.sh"
+  if want drive-absent; then
+    # a drive that is not there: the path stays as it is, and no word about it. The letter is one that
+    # this machine has no drive for
+    bad='' dl=
+    for l in Q R S T U V W X Y Z P O N M L K J I H G; do
+      if [ ! -e "$l:/" ] && ! (cd "$l:/") 2>/dev/null; then dl=$l; break; fi
+    done
+    if [ -z "$dl" ]; then skip drive-absent "a drive stands behind every letter here"
+    else
+      for w in "$dl:\\logs" "$dl:/logs" "$dl:\\"; do
+        # shellcheck disable=SC2046
+        have=$($(sut) "$WORK/posix.sh" "$w" 2>&1)
+        [ "$have" = "$w" ] || bad="$bad $w: [$have];"
+      done
+      dend drive-absent
+    fi
+  fi
   if want drive-root; then
-    # the root of a drive, as the launcher's own function reads it
+    # the root of a drive
     bad=
-    { sed -n '/^store_posix() {/,/^}/p' "$LAUNCHER"; echo 'store_posix "$1"; printf "%s" "$store_p"'; } >"$WORK/posix.sh"
     for w in 'C:\' 'C:/'; do
       # shellcheck disable=SC2046
       have=$($(sut) "$WORK/posix.sh" "$w" 2>&1)
