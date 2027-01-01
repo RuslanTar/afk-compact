@@ -321,7 +321,7 @@ def l_settings_set(ctx):
     want(after == data, "the settings file changed")
     left = [f for f in os.listdir(os.path.dirname(p)) if f != "settings.json"]
     want(not left, "files left beside it: {}".format(left))
-    want(rc == 3 and "REFUSED" in out, "exit {}, stdout {!r}, stderr {!r}: want a refusal".format(rc, out[:300], err[:300]))
+    want(rc == 3 and "refused" in out.lower(), "exit {}, stdout {!r}, stderr {!r}: want a refusal".format(rc, out[:300], err[:300]))
     return "refused: {!r}".format(out.strip().splitlines()[0][:160])
 
 
@@ -716,6 +716,11 @@ def read(p):
 def l_protect(ctx):
     """W-PATH-3: prune --protect takes another spelling of the same folder."""
     h = Home(ctx, "Protect")
+    if WINDOWS:
+        # there prune is a call of Perl's (native/src/skills/prune.rs): the helper starts the launcher by the
+        # `sh` on PATH, as it finds it when Git Bash started it
+        ctx.need_bash()
+        h.env["PATH"] = os.path.dirname(os.path.realpath(ctx.bash)) + os.pathsep + h.env["PATH"]
     d = os.path.join(h.base, "Data")
     os.makedirs(os.path.join(d, "x"))
     forms_ = [fwd(d)]
