@@ -28,7 +28,7 @@
 #               too old); reading the manifest forks nothing (counting stubs on PATH)
 #   crash-*     a native hook exits 0 with empty stderr and the stub's stdout, whatever
 #               the stub does; non-hook codes pass through; TERM to the launcher leaves no
-#               process in its group; a failed start reruns the hook in Perl (exec-failed)
+#               process in its group; a hook whose start fails, or that ends with 127, is not run again in Perl
 #   fallback-*  a native file that is there but cannot run (killed at its start, no loader, not a
 #               program, hanging) sends hooks and commands to Perl from the first session start on;
 #               one that works is asked at each main session start and leaves no marker; anything but an
@@ -613,8 +613,8 @@ crash() {
     if [ "$rc" = 0 ] && [ ! -s "$WORK/err" ]; then ok crash-hook-broken-pipe
     else nok crash-hook-broken-pipe "rc $rc err [$(cat "$WORK/err")]"; fi
   fi
-  # A start that fails (126: the interpreter is a folder; 127: no such interpreter) reruns the
-  # hook in Perl with exec-failed, on the same stdin.
+  # A start that fails (126: the interpreter is a folder; 127: no such interpreter) loses the hook:
+  # nothing is printed, and it is not run again in Perl.
   for code in 126 127; do
     id=crash-hook-exec-$code
     want "$id" || continue
@@ -624,11 +624,13 @@ crash() {
     chmod 755 "$C/scripts/native/stub.sh"
     # shellcheck disable=SC2046
     runl "$C" '{"session_id":"s1"}' STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_NATIVE_SUBS=hook $(sut) "$C/scripts/$NAME-store" hook Stop
-    wo="perl $C/helper/main.pl hook Stop fallback=exec-failed
-stdin={\"session_id\":\"s1\"}"
-    if [ "$RC" = 0 ] && [ -z "$ERR" ] && [ "$OUT" = "$wo" ]; then ok "$id"
-    else nok "$id" "rc $RC out [$OUT] err [$ERR], want [$wo]"; fi
+    if [ "$RC" = 0 ] && [ ! -s "$WORK/err" ] && [ -z "$OUT" ]; then ok "$id"
+    else nok "$id" "rc $RC out [$OUT] err [$ERR], want rc 0 and nothing printed"; fi
   done
+  # A hook that read its stdin, did its work and ended with 127 or 126 looks the same to a shell as a
+  # start that failed.
+  hookcase crash-hook-127-once Stop 'cat >/dev/null; echo worked; exit 127' worked 'print=worked,exit=127'
+  hookcase crash-hook-126-once Stop 'cat >/dev/null; echo worked; exit 126' worked 'print=worked,exit=126'
   # TERM to the launcher between the wait that reaped the native hook and the next command: the hook
   # ran, so it is not run again in Perl (bash 3.2's second wait gives 127). The copy sends the signal
   # to itself right there.
@@ -697,25 +699,6 @@ echo done' ''
     runl "$C" '{"session_id":"11111111-2222-4333-8444-555555555555"}' PATH="$WORK/killbin:$BASEPATH" $(sut) "$C/scripts/$NAME-store" hook Stop
     if [ "$RC" = 0 ] && [ -z "$OUT" ] && [ ! -s "$WORK/err" ]; then ok crash-hook-perl-killed
     else nok crash-hook-perl-killed "rc $RC out [$OUT] err [$ERR]"; fi
-  fi
-  # No perl at all after a failed start: the helper-missing row, exit 0 (only where there is no
-  # /usr/bin/perl to find).
-  if want crash-hook-exec-no-perl; then
-    if [ -x /usr/bin/perl ]; then skip crash-hook-exec-no-perl "/usr/bin/perl exists here"
-    else
-      manifest "$C" '* exe stub.sh'
-      printf '#!/no/such/interpreter\n' >"$C/scripts/native/stub.sh"
-      chmod 755 "$C/scripts/native/stub.sh"
-      rm -rf "$WORK/home/.local/state"
-      # shellcheck disable=SC2046
-      runl "$C" '{"session_id":"11111111-2222-4333-8444-555555555555"}' PATH="$BASEPATH" STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_NATIVE_SUBS=hook $(sut) "$C/scripts/$NAME-store" hook Stop
-      # the default watch folder (0.1.11: ~/.local/state/<name>/handoffs/.watch, no XDG_STATE_HOME here)
-      row=$(cat "$WORK/home/.local/state/$NAME/handoffs/.watch/11111111-2222-4333-8444-555555555555.classic.jsonl" 2>/dev/null)
-      case $RC/$ERR/$OUT/$row in
-        0///*'"ev":"helper_runtime_missing"'*'"event":"Stop"'*) ok crash-hook-exec-no-perl ;;
-        *) nok crash-hook-exec-no-perl "rc $RC err [$ERR] out [$OUT] row [$row]" ;;
-      esac
-    fi
   fi
   # Non-hook calls: the exit code, stdout and stderr pass through unchanged.
   for code in 0 1 3 10 11 12 13 64 70 73; do

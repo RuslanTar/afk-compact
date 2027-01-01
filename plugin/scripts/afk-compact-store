@@ -132,11 +132,8 @@ store_bar() {
 # in a test build): the helper this call picked, into the file
 # STORE_RECORD_NOTE names. Outside test mode only the name the recorder passes
 # counts (<folder>/raw/.note-<pid>-<hex>: the recorder names a new one per
-# call). The note is a new file: one that exists is never overwritten, except
-# the note this call wrote itself (only a native hook whose start fails and
-# reruns in Perl notes twice; a routed call that fails its checks notes once).
+# call). The note is a new file: one that exists is never overwritten.
 store_inner=
-store_noted=
 store_note() {
   [ -n "${STORE_RECORD_NOTE-}" ] || return 0
   if [ "$store_test" != 1 ]; then
@@ -148,11 +145,7 @@ store_note() {
     case $STORE_RECORD_NOTE in */./*|*/../*) return 0 ;; esac
     case ${STORE_RECORD_NOTE##*/.note-} in ''|*[!0-9a-f-]*) return 0 ;; esac
   fi
-  if [ -n "$store_noted" ]; then
-    printf '%s\n' "$1" >"$STORE_RECORD_NOTE" 2>/dev/null
-  else
-    (set -C; printf '%s\n' "$1" >"$STORE_RECORD_NOTE") 2>/dev/null && store_noted=1
-  fi
+  (set -C; printf '%s\n' "$1" >"$STORE_RECORD_NOTE") 2>/dev/null
   return 0
 }
 
@@ -457,9 +450,9 @@ store_end() {
 # vetoes or re-prompts). TERM, INT and HUP to this shell go to the child as
 # TERM; a watchdog sends TERM at the event's hooks.json timeout minus 0.3 s
 # and KILL 0.2 s later, and keeps doing so if this shell itself is killed.
-# Exit 126 or 127 (the start failed, stdin unread) reruns the hook in Perl
-# with STORE_NATIVE_FALLBACK=exec-failed. The native helper ends every hook with 0, so any other end
-# that no signal to this shell explains (the watchdog's kill too) has the marker made for later calls.
+# The native helper ends every hook with 0, so any other end that no signal to this shell explains (a
+# failed start, the watchdog's kill) has the marker made for later calls. This hook is never run again
+# in Perl: a shell cannot tell a start that failed (126, 127) from a file that did its work and ended so.
 # After a probe the watchdog's limit is what the probe left.
 store_supervise() {
   exec 2>/dev/null 3<&0
@@ -522,14 +515,6 @@ store_supervise() {
   kill -TERM "$store_timer" 2>/dev/null
   wait "$store_timer"
   [ "$store_st" -eq 0 ] || [ -z "$store_top" ] || store_tell mark
-  case $store_st in
-    126|127)
-      STORE_NATIVE_FALLBACK=exec-failed
-      export STORE_NATIVE_FALLBACK
-      exec <&3 3<&-
-      store_perl "$@"
-      store_missing "$@" ;;
-  esac
   exit 0
 }
 

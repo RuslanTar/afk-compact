@@ -21,7 +21,7 @@ PARTS = ["brand.json", LAUNCHER, LC.HOOKS, LC.SPEC, LC.STUB, LC.TARGETS, LC.PLAT
 # (windows-amd64 then windows-arm64, then the entry's own row again, so its helper runs) in routed
 # calls and in SessionStart's check (SEL-4), and no Perl rerun of a forced hook (SEL-2). ENT-2's
 # `cygpath -m` is Git Bash's only.
-FLIP_CASES = "^(targets-windows-rows|helper-missing|sel-forced-cannot-run)$"
+FLIP_CASES = "^(targets-windows-rows|helper-missing)$"
 PICK_FN = """store_pick() {
   case $store_tgt in
     windows-*)
@@ -55,9 +55,6 @@ FLIP_FIX = [
     PICK,
     ("  store_manifest || return 1\n  store_fits", "  store_pick || return 1\n  store_fits"),
     PICK_SEL4,
-    ("    126|127)\n      STORE_NATIVE_FALLBACK=exec-failed",
-     "    126|127)\n      if [ \"$store_forced\" = 1 ]; then cat <&3 >/dev/null 2>&1; exit 0; fi\n"
-     "      STORE_NATIVE_FALLBACK=exec-failed"),
 ]
 
 
@@ -588,9 +585,9 @@ class StaticFaults(Copy):
                          r"^CASE manifest-exe-rows\.json: step 1: manifest_text is the MANIFEST's exact text, instead of manifest$",
                          r"^ROUTING src/native/routing\.json: routes no-such-sub, ",
                          r"^SPEC LIST windows-steps: §12 lists \[argv-non-ascii, manifest-bad-paths, manifest-interp, "
-                         r"sel-forced-cannot-run, sel-unrouted-to-perl, targets-from-os\], "
+                         r"sel-unrouted-to-perl, targets-from-os\], "
                          r"the cases with steps tagged windows are \[argv-non-ascii, cmd-exec-failed, manifest-bad-paths, manifest-interp, "
-                         r"sel-forced-cannot-run, sel-unrouted-to-perl, targets-from-os\]$",
+                         r"sel-unrouted-to-perl, targets-from-os\]$",
                          r"^CASES CHECK: FAIL \(")
         self.edit(LC.SPEC, "Cases with steps tagged `windows`: ", "Steps: ")
         code, out = run(self.root, check=True)
@@ -755,7 +752,7 @@ class LauncherFaults(Copy):
         # review: a shim that honours STORE_HELPER=native outside test mode for hooks (a
         # stray variable makes every hook a no-op); the SessionStart check with an empty table;
         # a tab beside the sid's ':' accepted; a manifest split on spaces only; a helper-missing
-        # row with an extra key on the exec-failed path
+        # row with an extra key
         self.edit(LAUNCHER, 'elif [ "$store_test" = 1 ] && [ "${STORE_HELPER-}" = native ]; then',
                   'elif { [ "$store_test" = 1 ] || [ "${1-}" = hook ]; } && [ "${STORE_HELPER-}" = native ]; then')
         self.edit(LAUNCHER, 'if [ "$store_sel" = perl ] && [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then store_check=1; fi\n  fi\nfi',
@@ -763,14 +760,13 @@ class LauncherFaults(Copy):
         self.edit(LAUNCHER, '"session_id"[ ]*:[ ]*', '"session_id"[[:space:]]*:[[:space:]]*')
         self.edit(LAUNCHER, "    while read -r store_t", "    while IFS=' ' read -r store_t")
         self.edit(LAUNCHER, ',"event":"%s"}', ',"event":"%s","extra":1}')
-        code, out = run(self.root, only="^(seams-need-test-mode|sel-sessionstart-check|helper-missing|manifest-exe-rows|hook-exec-failed)$")
+        code, out = run(self.root, only="^(seams-need-test-mode|sel-sessionstart-check|helper-missing|manifest-exe-rows)$")
         self.assertEqual(code, 1, out)
         self.assertLines(out, r"^FAIL seams-need-test-mode step 3 \(hook Stop\): stdout \[\] does not match ",
                          r"^FAIL sel-sessionstart-check step 5 \(hook SessionStart\): stdout \[perl \S+ hook SessionStart fallback=platform",
                          r"^FAIL helper-missing step 1 \(hook Stop\): row extra: ",
                          r"^FAIL manifest-exe-rows step 9 \(ident\): exit 3, want 0$",
-                         r"^FAIL hook-exec-failed step 3 \(hook Stop\): row extra: ",
-                         r"^CASES: FAIL \(0 pass, 5 fail, 0 not run;")
+                         r"^CASES: FAIL \(0 pass, 4 fail, 0 not run;")
 
     def test_planted_sid_and_version_faults(self):
         # MISS-1: a tab beside ':' accepted, or the sid taken from the first line naming
@@ -857,8 +853,10 @@ class LauncherFaults(Copy):
                          r"^FAIL helper-missing step 20 \(hook Stop\): \S+\.classic\.jsonl holds 1 lines, want 2$")
         self.plant_fails("helper-missing", ',"event":"%s"}\\n\' \\', ',"event":"%s"}\' \\',
                          r"^FAIL helper-missing step 1 \(hook Stop\): \S+\.classic\.jsonl does not end in LF ")
-        self.plant_fails("hook-exec-failed", ',"event":"%s"}\\n\' \\', ',"event":"%s"}\' \\',
-                         r"^FAIL hook-exec-failed step 3 \(hook Stop\): \S+\.classic\.jsonl does not end in LF ")
+        # HOOK-7: a shim that runs a hook whose start failed again in Perl
+        self.plant_fails("hook-exec-failed", '  exit 0\n}\n\n# store_native <arg>',
+                         '  case $store_st in 126|127) exec <&3; store_perl "$@" ;; esac\n  exit 0\n}\n\n# store_native <arg>',
+                         r"^FAIL hook-exec-failed step 1 \(hook Stop\): stdout \[perl ")
         self.plant_fails("helper-missing", ',"event":"%s"}\\n\' \\', ',"event":"%s"}\\r\\n\' \\',
                          r"^FAIL helper-missing step 1 \(hook Stop\): \S+\.classic\.jsonl holds a CR ")
         # a shim that rewrites the rows already there, then appends, keeps the
@@ -870,16 +868,15 @@ class LauncherFaults(Copy):
 
     def test_flag_flip_trips_the_changes_due_with_it(self):
         # The sh shim's template changes due with the windows_routed flip (SPEC.md: both Windows
-        # rows as one unit, TGT-1; read the helper-missing hook's stdin to the end, MISS-1; no Perl
-        # rerun of a forced hook, SEL-2) have steps that follow the flag: they pass at 0 (above) and
-        # fail in a copy flipped to 1 until the template changes
+        # rows as one unit, TGT-1; read the helper-missing hook's stdin to the end, MISS-1) have steps
+        # that follow the flag: they pass at 0 (above) and fail in a copy flipped to 1 until the
+        # template changes
         self.edit(LAUNCHER, "\nstore_windows_routed=0\n", "\nstore_windows_routed=1\n")
         code, out = run(self.root, only=FLIP_CASES)
         self.assertEqual(code, 1, out)
         self.assertLines(out, r"^FAIL helper-missing step 21 \(hook Stop\): the entry did not read its stdin to the end",
                          r"^FAIL targets-windows-rows step 1 \(ident\): stdout \[stub ident ",
-                         r"^FAIL sel-forced-cannot-run step 4 \(hook Stop\): stdout \[perl \S+ hook Stop fallback=exec-failed",
-                         r"^CASES: FAIL \(0 pass, 3 fail, 0 not run;")
+                         r"^CASES: FAIL \(0 pass, 2 fail, 0 not run;")
         # each due step fails on its own (run one at a time in a copy of the case); steps 5-7
         # (both rows pass) hold with today's shim
         c = self.case("targets-windows-rows")
@@ -918,7 +915,7 @@ class LauncherFaults(Copy):
                 code, out = run(self.root, only=FLIP_CASES if want is None else "^targets-windows-rows$")
                 if want is None:
                     self.assertEqual(code, 0, out)
-                    self.assertLines(out, r"^CASES: PASS \(3 pass, 0 fail, 0 not run;")
+                    self.assertLines(out, r"^CASES: PASS \(2 pass, 0 fail, 0 not run;")
                 else:
                     self.assertEqual(code, 1, out)
                     self.assertLines(out, want)
@@ -1212,12 +1209,12 @@ class GitBashStaging(Copy):
                 r.stage(case, dict(st, native={"stub$EXE": "broken-126"}), w126, False)
                 with open(os.path.join(w126, "p", "scripts", "native", "stub"), "rb") as f:
                     self.assertEqual(f.read(), "#!{}\nexit 0\n".format(LC.win_form(w126)).encode())
-                # ... and every step that takes the exec-failed fallback runs against the sh shim there
+                # ... and every hook whose start fails (HOOK-7) runs against the sh shim there
                 exec_failed = 0
                 for p, c in LC.load(LC.case_files(self.root)):
                     self.assertIsNone(LC.not_run_reason(c, e) if c["id"] == "hook-exec-failed" else None, p)
                     for label, s in LC.expand(c, e):
-                        if "exec-failed" in json.dumps(s.get("expect")):
+                        if c["id"] in ("hook-exec-failed", "sel-forced-cannot-run") and "broken" in json.dumps(s.get("native")):
                             self.assertIsNone(LC.step_not_run(s, e, c), "{} {}".format(c["id"], label))
                             exec_failed += 1
                 self.assertGreaterEqual(exec_failed, 4)
