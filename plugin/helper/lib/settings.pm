@@ -305,7 +305,7 @@ sub _coerce {
 sub config_dir { return $ENV{CLAUDE_CONFIG_DIR} && $ENV{CLAUDE_CONFIG_DIR} ne '' ? util::expand_tilde($ENV{CLAUDE_CONFIG_DIR}) : util::home() . '/.claude' }
 
 # CR-F34: the consent keys come from ~/.claude/settings.json only,
-# where ~ is the account's home from the user database (getpwuid), not $HOME. A command
+# where ~ is the account's home from the system (account_home), not $HOME. A command
 # the model runs can set CLAUDE_CONFIG_DIR and HOME, so a settings file they name cannot
 # grant consent: when the settings folder is another folder than the account's ~/.claude,
 # each consent key takes its safe value (%SAFE: no repository accepted, automatic relaunch
@@ -322,7 +322,35 @@ sub config_dir { return $ENV{CLAUDE_CONFIG_DIR} && $ENV{CLAUDE_CONFIG_DIR} ne ''
 our %SAFE = (repo_roots => '', relaunch_auto => 'off', relaunch_allow => '', unattended_prod_reads => 'false', queue_cmd => '',
              restart_on_update => 'off');
 our $TEST_CONSENT_MARK = '.test-consent-home';
-sub account_home { my $h = (getpwuid($<))[7]; return defined $h && $h ne '' ? $h : undef }
+# account_home() -> the account's home folder as the system has it, or undef (no consent key counts
+# then). Under MSYS and Cygwin perl the user database answers with the HOME that the runtime's first
+# process was started with (Git for Windows' /etc/nsswitch.conf: `db_home: env ...`; else HOMEDRIVE,
+# HOMEPATH and USERPROFILE), so there it is the profile folder Windows has on record (_win_profile).
+sub account_home {
+    my $os = util::os();
+    return _win_profile() if $os eq 'msys' || $os eq 'cygwin';
+    my $h = (getpwuid($<))[7];
+    return defined $h && $h ne '' ? $h : undef;
+}
+
+# _win_profile() -> the profile folder of this process's account in this platform's form, or undef:
+# ProfileImagePath of its SID in the machine's ProfileList, which takes an administrator to write and
+# which Windows itself answers from (GetUserProfileDirectory, the native helper's source). Read as a
+# file of the runtime's /proc/registry, so no program starts. The SID ends the comment of the
+# account's database entry (`U-<domain>\<user>,S-1-5-21-...`); the runtime has it from the system,
+# not from the environment. A value with a %NAME% part is no answer: the environment would fill it.
+# Test mode with a stand-in /proc (STORE_TEST_PROC_ROOT): the comment is the text of <it>/self/gecos.
+sub _win_profile {
+    require "identity.pm";
+    my $proc = identity::_proc();
+    my $comment = $proc eq '/proc' ? (getpwuid($<))[6] : util::read_file("$proc/self/gecos");
+    my ($sid) = ($comment // '') =~ /(?:\A|,)(S-1(?:-[0-9]+)+)\s*\z/ or return undef;
+    my $v = util::read_file("$proc/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/$sid/ProfileImagePath");
+    $v = '' unless defined $v;
+    $v =~ s/\0.*//s;
+    return undef if $v !~ m{\A[A-Za-z]:[/\\]} || $v =~ /%[^%]+%/;
+    return util::root_form($v);
+}
 sub consent_dir {
     my $r = ctx::root();
     return util::home() . '/.claude' if util::test_mode() && defined $r && -f "$r/$TEST_CONSENT_MARK";

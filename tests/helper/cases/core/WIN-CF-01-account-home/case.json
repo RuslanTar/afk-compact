@@ -1,0 +1,402 @@
+{
+ "id": "WIN-CF-01 (the consent keys follow the account's profile folder on Windows, not HOME)",
+ "note": "CR-F34 under Git Bash. Git for Windows' user database takes the account's home from the environment that the runtime's first process was started with (/etc/nsswitch.conf: db_home: env windows cygwin desc), so where a native program starts it, as Claude Code starts a hook, getpwuid's answer was HOME itself, and a settings file in any folder that HOME names granted relaunch_auto, restart_on_update, repo_roots and the other consent keys. settings::account_home reads the profile folder of the account's SID in the machine's ProfileList there, through the runtime's /proc/registry (no program starts). The steps: HOME is that folder (the normal Git Bash HOME), another folder, the same with HOMEDRIVE, HOMEPATH and USERPROFILE set to it, and a profile that cannot be read: no registry entry, no SID, a value with a %NAME% part, no drive path; a SID in the account's full name is not taken for its own. Then macOS and Linux: the stand-ins are not read, the user database answers as before (not run on a Windows perl). The last step has no stand-in: on Windows cmd.exe starts perl, so the runtime starts anew with the foreign HOME and the real registry is read; elsewhere there is no /proc/registry. Every call starts Perl itself, since the native helper reads no STORE_TEST_OS. Without the fix the two steps whose HOME is the profile folder fail everywhere (a stand-in profile is no user database's home), and on Windows the last one, which is the fault. Seams: STORE_TEST_OS=msys, STORE_TEST_CYGDRIVE (C: reads as $TMP/cyg/c), STORE_TEST_PROC_ROOT (a stand-in /proc with registry/ and self/gecos)",
+ "now": "2026-10-30T12:00:00+02:00",
+ "tz": "Etc/GMT-2",
+ "consent_home": "account",
+ "env": {
+  "STORE_TEST_OS": "msys",
+  "STORE_TEST_CYGDRIVE": "$TMP/cyg"
+ },
+ "steps": [
+  {
+   "name": "stand-ins: the account's profile with its settings file, a foreign home with the same file, and the /proc of each step",
+   "setup": [
+    {
+     "write": "$TMP/cyg/c/Users/u/.claude/settings.json",
+     "json": {
+      "pluginConfigs": {
+       "$BRAND@m": {
+        "options": {
+         "relaunch_auto": "shadow",
+         "restart_on_update": "on",
+         "watcher": "off"
+        }
+       }
+      }
+     }
+    },
+    {
+     "write": "$HOME/.claude/settings.json",
+     "json": {
+      "pluginConfigs": {
+       "$BRAND@m": {
+        "options": {
+         "relaunch_auto": "shadow",
+         "restart_on_update": "on",
+         "watcher": "off"
+        }
+       }
+      }
+     }
+    },
+    {
+     "write": "$TMP/proc/self/gecos",
+     "text": "U-PC\\u,S-1-5-21-11-22-33-1001\n"
+    },
+    {
+     "write": "$TMP/proc/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/S-1-5-21-11-22-33-1001/ProfileImagePath",
+     "text": "C:\\Users\\u\u0000"
+    },
+    {
+     "write": "$TMP/proc-name/self/gecos",
+     "text": "S-1-5-21-9-9-9-9,U-PC\\u,S-1-5-21-11-22-33-1001\n"
+    },
+    {
+     "write": "$TMP/proc-name/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/S-1-5-21-11-22-33-1001/ProfileImagePath",
+     "text": "C:\\Users\\u\u0000"
+    },
+    {
+     "write": "$TMP/proc-name/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/S-1-5-21-9-9-9-9/ProfileImagePath",
+     "text": "C:\\Users\\other\u0000"
+    },
+    {
+     "write": "$TMP/proc-no-entry/self/gecos",
+     "text": "U-PC\\u,S-1-5-21-11-22-33-1001\n"
+    },
+    {
+     "write": "$TMP/proc-no-sid/self/gecos",
+     "text": "u\n"
+    },
+    {
+     "write": "$TMP/proc-no-sid/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/S-1-5-21-11-22-33-1001/ProfileImagePath",
+     "text": "C:\\Users\\u\u0000"
+    },
+    {
+     "write": "$TMP/proc-percent/self/gecos",
+     "text": "U-PC\\u,S-1-5-21-11-22-33-1001\n"
+    },
+    {
+     "write": "$TMP/proc-percent/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/S-1-5-21-11-22-33-1001/ProfileImagePath",
+     "text": "%SystemDrive%\\Users\\u\u0000"
+    },
+    {
+     "write": "$TMP/proc-percent-in/self/gecos",
+     "text": "U-PC\\u,S-1-5-21-11-22-33-1001\n"
+    },
+    {
+     "write": "$TMP/proc-percent-in/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/S-1-5-21-11-22-33-1001/ProfileImagePath",
+     "text": "C:\\Users\\%USERNAME%\u0000"
+    },
+    {
+     "write": "$TMP/proc-no-drive/self/gecos",
+     "text": "U-PC\\u,S-1-5-21-11-22-33-1001\n"
+    },
+    {
+     "write": "$TMP/proc-no-drive/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/S-1-5-21-11-22-33-1001/ProfileImagePath",
+     "text": "\\Users\\u\u0000"
+    }
+   ]
+  },
+  {
+   "name": "the normal Git Bash HOME, the profile folder: the consent keys count as before",
+   "env": {
+    "HOME": "$TMP/cyg/c/Users/u",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": false,
+     "write_refused": null,
+     "settings.relaunch_auto.value": "shadow",
+     "settings.relaunch_auto.source": "settings",
+     "settings.restart_on_update.value": "on",
+     "settings.restart_on_update.source": "settings"
+    }
+   }
+  },
+  {
+   "name": "a full name that is a SID is not the account's: its own SID ends the comment",
+   "env": {
+    "HOME": "$TMP/cyg/c/Users/u",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc-name"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": false,
+     "write_refused": null,
+     "settings.relaunch_auto.value": "shadow",
+     "settings.relaunch_auto.source": "settings",
+     "settings.restart_on_update.value": "on",
+     "settings.restart_on_update.source": "settings"
+    }
+   }
+  },
+  {
+   "name": "HOME names another folder whose settings turn them on: safe values, other keys still from that file",
+   "env": {
+    "HOME": "$HOME",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   }
+  },
+  {
+   "name": "HOMEDRIVE, HOMEPATH and USERPROFILE name that folder too: safe values",
+   "env": {
+    "HOME": "$HOME",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc",
+    "HOMEDRIVE": "",
+    "HOMEPATH": "$HOME",
+    "USERPROFILE": "$HOME"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   }
+  },
+  {
+   "name": "the profile has no registry entry: safe values, also in the profile folder",
+   "env": {
+    "HOME": "$TMP/cyg/c/Users/u",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc-no-entry"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   }
+  },
+  {
+   "name": "no SID in the account's database entry: safe values",
+   "env": {
+    "HOME": "$TMP/cyg/c/Users/u",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc-no-sid"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   }
+  },
+  {
+   "name": "a profile path that starts with %SystemDrive%: safe values, whatever the environment says it is",
+   "env": {
+    "HOME": "$TMP/cyg/c/Users/u",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc-percent",
+    "SystemDrive": "C:"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   }
+  },
+  {
+   "name": "a profile path with %USERNAME% in it: safe values",
+   "env": {
+    "HOME": "$TMP/cyg/c/Users/u",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc-percent-in",
+    "USERNAME": "u"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   }
+  },
+  {
+   "name": "a profile path with no drive: safe values",
+   "env": {
+    "HOME": "$TMP/cyg/c/Users/u",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc-no-drive"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   }
+  },
+  {
+   "name": "macOS and Linux: the user database's home, as before, so this HOME is foreign and the stand-ins are not read",
+   "env": {
+    "HOME": "$TMP/cyg/c/Users/u",
+    "STORE_TEST_PROC_ROOT": "$TMP/proc",
+    "STORE_TEST_OS": "linux"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "settings",
+    "show",
+    "--json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   },
+   "needs": [
+    "posix-paths"
+   ]
+  },
+  {
+   "name": "no stand-in; on Windows a native program starts perl, as Claude Code starts a hook: HOME names a foreign folder, safe values",
+   "env": {
+    "STORE_TEST_CYGDRIVE": null,
+    "STORE_TEST_PROC_ROOT": null
+   },
+   "exec": [
+    "/bin/sh",
+    "-c",
+    "if command -v cygpath > /dev/null; then exec \"$(cygpath -S)/cmd.exe\" //d //c perl \"$PLUGIN/helper/main.pl\" settings show --json; fi; exec perl \"$PLUGIN/helper/main.pl\" settings show --json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   }
+  }
+ ]
+}
