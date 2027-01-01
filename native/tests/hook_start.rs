@@ -1065,3 +1065,116 @@ fn stops_and_the_watcher() {
     assert_eq!(said("delivered, then nothing new", 1), "");
     assert_eq!(said("the sweep's lock is held", 1), first);
 }
+
+/// The helper as the launcher starts it after the slowest good probe: in the background, ended 4.0 s after
+/// its fork. Its file takes `$LATE` seconds to start, which the process's own age holds.
+const SUPERVISED: &str = "exec 3<&0
+(sleep \"$LATE\"; exec \"$@\") <&3 &
+c=$!
+(sleep 4; kill -TERM $c; sleep 0.2; kill -KILL $c) >/dev/null 2>&1 3<&- &
+t=$!
+wait $c
+kill $t
+exit 0";
+
+fn supervised(w: &World, late: &str, s: Step) -> Step {
+    let s = env(s, "STORE_HOOK_LIMIT", "4.0");
+    let s = env(s, "LATE", late);
+    let mut s = env(s, "PATH", &format!("{}:/usr/bin:/bin", w.at("bin")));
+    s.shell = Some(SUPERVISED);
+    s
+}
+
+/// A program in the folder that is first on a supervised call's PATH.
+fn program(w: &World, name: &str, script: &str) {
+    let p = w.dir.join("bin").join(name);
+    std::fs::create_dir_all(w.dir.join("bin")).unwrap();
+    std::fs::write(&p, format!("#!/bin/sh\n{script}\n")).unwrap();
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(&p, mode).unwrap();
+}
+
+/// One of three runs must be good (None): a busy machine can take the time that is kept.
+fn in_time(w: &World, c: &Case, bad: impl Fn(&common::twin::Ran) -> Option<String>) {
+    let mut all = Vec::new();
+    for _ in 0..3 {
+        match bad(&w.run(Who::Native, c)) {
+            None => return,
+            Some(why) => all.push(why),
+        }
+    }
+    panic!("{}: {}", c.name, all.join("\n"));
+}
+
+const SLOW_GIT: &str = "sleep \"$GIT_S\"
+case \" $* \" in
+*' --show-toplevel HEAD '*) printf '/r/.git\\n/r\\n%040d\\n' 7 ;;
+*' symbolic-ref '*) echo main ;;
+*' status '*) echo '## main' ;;
+*' --short=12 '*) echo 000000000007 ;;
+*) printf '/r/.git\\n/r\\n' ;;
+esac";
+
+/// A block that waits for the session's next start.
+fn pending(c: Case) -> Case {
+    let body =
+        format!("{{\"v\":1,\"nonce\":\"{N1}\",\"session_id\":\"{SID}\",\"state\":\"pending\"}}\n");
+    c.file(&at("/resume-pending.json"), body)
+}
+
+/// What is wrong when the waiting block is not laid ready.
+fn not_armed(r: &common::twin::Ran) -> Option<String> {
+    let there = |f: &str| !text(&r[0].1, f).is_empty();
+    let (waits, alive) = (there("/resume-pending.json"), there("/classic-alive.json"));
+    (!there("/resume-armed.json")).then(|| format!("waits: {waits}, classic-alive: {alive}"))
+}
+
+/// A resume whose git calls are slow, each inside its own limit: the waiting block is laid ready before the
+/// launcher ends the hook, and the live record still holds what git's first call said.
+#[test]
+fn a_resume_arms_its_block_in_time() {
+    let w = world("startgit");
+    program(&w, "git", SLOW_GIT);
+    let s = start("\"resume\"", ",\"cwd\":\"/\"");
+    for (name, late, git) in [("quick", "0", "0"), ("slow git", "0.45", "1.9")] {
+        let s = env(supervised(&w, late, s.clone()), "GIT_S", git);
+        let c = pending(scanned(Case::new(name))).step(s);
+        in_time(&w, &c, |r| {
+            let live = text(&r[0].1, &format!(".live-{}.json", &SID[..8]));
+            not_armed(r).or_else(|| (!live.contains("\"/r\"")).then_some(live))
+        });
+    }
+}
+
+/// The same where macOS's own git is found and `xcode-select` is slow.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_resume_arms_its_block_in_time_with_a_slow_xcode_select() {
+    let w = world("startxcode");
+    program(&w, "xcode-select", "sleep 1.9");
+    let s = start("\"resume\"", ",\"cwd\":\"/\"");
+    let c = pending(scanned(Case::new("slow xcode-select"))).step(supervised(&w, "2.2", s));
+    in_time(&w, &c, not_armed);
+}
+
+/// A compaction whose measuring takes all it may and ends with a queue program that ignores TERM: the block
+/// that the start took its one-time mark for arrives whole.
+#[test]
+fn a_compaction_gives_its_block_in_time() {
+    let w = world("startqueue");
+    program(&w, "git", SLOW_GIT);
+    program(&w, "queue", "trap '' TERM\necho >\"$HOME/ran\"\nsleep 30");
+    let s = start("\"compact\"", ",\"cwd\":\"/\",\"trigger\":\"auto\"");
+    let s = env(supervised(&w, "0.45", s), "GIT_S", "0.6");
+    let queue = options(&format!("\"queue_cmd\":\"{}\"", w.at("bin/queue")));
+    let c = scanned(Case::new("slow queue").file(SETTINGS, queue));
+    let c = rec(c, N1, 5.0, CLASSIC_REC).step(s);
+    in_time(&w, &c, |r| {
+        let (answer, left) = &r[0];
+        let taken = left.iter().any(|f| f.0.ends_with(format!("ss-seen/{N1}")));
+        let out = String::from_utf8_lossy(&answer.1);
+        let whole = out.contains("git: branch main") && out.ends_with("}}\n");
+        let asked = !text(left, "home/ran").is_empty();
+        (!whole || !asked).then(|| format!("mark taken: {taken}, asked: {asked}, printed: [{out}]"))
+    });
+}
