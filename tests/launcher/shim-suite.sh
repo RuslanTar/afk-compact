@@ -2043,7 +2043,8 @@ exec sleep 30"
   fi
 }
 
-# missing-row-*: the row goes to a new file or this user's own regular one, never through a link
+# missing-row-*: the row goes to a new file or this user's own regular one, never through a link; one
+# that cannot be written leaves stderr empty
 missing_rows() {
   MR=$WORK/mr
   mkplugin "$MR"
@@ -2058,7 +2059,8 @@ missing_rows() {
     echo keep >"$WORK/row-target"
     ln -s "$WORK/row-target" "$RF"
     row
-    r1="$RC$OUT$(cat "$WORK/err")$(cat "$WORK/row-target")"
+    r1="$RC$OUT$(cat "$WORK/row-target")"
+    [ ! -s "$WORK/err" ] || r1="$r1 stderr $ERR"
     mv "$RF" "$WORK/row-link"
     row
     row
@@ -2066,6 +2068,18 @@ missing_rows() {
     if [ ! -h "$WORK/row-link" ]; then skip missing-row-link "ln -s makes no link here"
     elif [ "$r1" = 0keep ] && [ "$n" = 2 ]; then ok missing-row-link
     else nok missing-row-link "with a link in the row's place: rc, output and its target [$r1], want [0keep]; then $n rows in a new file, want 2"; fi
+    rm -f "$RF"
+  fi
+  if want missing-row-unwritable; then
+    echo keep >"$RF"
+    chmod 400 "$RF"
+    if [ "$(id -u)" = 0 ]; then skip missing-row-unwritable "root writes everywhere"
+    else
+      row
+      if [ "$RC" = 0 ] && [ -z "$OUT" ] && [ ! -s "$WORK/err" ] && [ "$(cat "$RF")" = keep ]; then ok missing-row-unwritable
+      else nok missing-row-unwritable "rc $RC out [$OUT] err [$ERR] file [$(cat "$RF")]"; fi
+    fi
+    rm -f "$RF"
   fi
 }
 

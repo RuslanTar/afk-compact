@@ -266,13 +266,14 @@ store_missing() {
     case $watch in /*) ;; *) exit 0 ;; esac
     event=$(printf '%s' "${2-}" | LC_ALL=C tr -cd 'A-Za-z' 2>/dev/null)
     ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null | sed 's/\([0-9][0-9]\)$/:\1/')
-    # a new file, or this user's own regular one: a link there is not followed
+    # a new file, or this user's own regular one: a link there is not followed. The group drops the
+    # shell's own word about a file it cannot open too
     f=$watch/$sid.classic.jsonl
     umask 077
     store_safe "$watch" && mkdir -p "$watch" 2>/dev/null &&
       [ ! -h "$f" ] && { [ ! -e "$f" ] || { [ -f "$f" ] && [ -O "$f" ]; }; } 2>/dev/null &&
-      printf '{"v":1,"ts":"%s","ev":"helper_runtime_missing","sid":"%s","actor":"unknown","writer":"helper","pid":%s,"plugin_version":"%s","cc_version":null,"turn_seq":null,"event":"%s"}\n' \
-        "$ts" "$sid" "$$" "$ver" "$event" >>"$watch/$sid.classic.jsonl" 2>/dev/null
+      { printf '{"v":1,"ts":"%s","ev":"helper_runtime_missing","sid":"%s","actor":"unknown","writer":"helper","pid":%s,"plugin_version":"%s","cc_version":null,"turn_seq":null,"event":"%s"}\n' \
+        "$ts" "$sid" "$$" "$ver" "$event" >>"$watch/$sid.classic.jsonl"; } 2>/dev/null
     exit 0
   fi
   # The status-line meter prints nothing and exits 0 instead.
