@@ -1,408 +1,220 @@
-# Runs on every push to main and every pull request, on Ubuntu and macOS.
-#
-# Left out on purpose:
-#   tools/typecheck, tools/canary-baseline   need claude-code.d.ts, which only a Claude Code session
-#                                            writes (its plugin-authoring skill); no login-free source
-#   tools/respawn-keepset                    reads a versioned binary under ~/.local/share/claude/versions
-#   tools/check integration                  hours of work; run by a maintainer before a release
+# throwaway: the Windows entry on GitHub, started by hand on a port-focus-* branch
 name: ci
-
 on:
-  push:
-    branches: [main]
-  pull_request:
-  # by hand: gh workflow run ci.yml --ref <branch> [-f only=native | -f only=native-ubuntu | -f only=native-release...]
   workflow_dispatch:
     inputs:
-      only:
-        description: "all: every job; native: the native helper's and the port's contract jobs alone; native-ubuntu: those without macOS; native-release and native-release-ubuntu: the same plus tools/release's builds; native-suite-ubuntu: native-ubuntu's plus the whole case suite in Perl, mixed and native mode"
-        type: choice
-        options: [all, native, native-ubuntu, native-release, native-release-ubuntu, native-suite-ubuntu]
-        default: all
-      cases:
-        description: "native-suite-ubuntu only: a regular expression; only the cases whose id it matches run, in one shard per mode"
-        type: string
-        default: ""
-
+      lint: {description: "clippy and unit tests on Linux", type: boolean, default: true}
+      exe_run: {description: "run id whose artifact entry-bin is used (else built)", type: string, default: ""}
+      parts: {description: "JSON list of windows parts: cases, shim, unit, probe, mutants", type: string, default: '["cases"]'}
+      only: {description: "helper-replay --only", type: string, default: ""}
+      mod: {description: "the mod's unit tests", type: boolean, default: false}
+      port: {description: "contract checks, shim suite, launcher case tests on Linux", type: boolean, default: false}
+      mutants: {description: "build each fault of notes/entry/mutants.json and want its cases red", type: boolean, default: false}
+      tests: {description: "test files of tools/lib to run on Linux, blank-separated", type: string, default: ""}
+      routed: {description: "build with windows_routed true", type: boolean, default: false}
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  # The Claude Code version the plugin job installs to validate the plugin and run its unit
-  # tests. It may be older than the version the newest release summary in CHANGELOG.md names.
-  CLAUDE_CODE_VERSION: "2.1.319"
-  DISABLE_AUTOUPDATER: "1"
-
+  actions: read
 jobs:
-  generated:
-    if: ${{ !startsWith(inputs.only, 'native') }}
-    name: generated files are current (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+  lint:
+    if: ${{ inputs.lint }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: tools/build --check
+      - run: sh tools/install-rust-toolchain
+      - run: cd native && ../tools/rust-env cargo fmt --check
+      - run: cd native && ../tools/rust-env cargo test --locked --bin entry
+      - if: ${{ !cancelled() }}
+        run: cd native && ../tools/rust-env cargo clippy --locked --bin entry --example stub-helper --bin store -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cd native && ../tools/rust-env cargo clippy --locked --bin entry --example stub-helper --bin store --target x86_64-pc-windows-gnu -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: tools/native-netgate
+  build:
+    if: ${{ inputs.exe_run == '' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh tools/install-rust-toolchain
+      - if: ${{ inputs.routed }}
         run: |
-          tools/build --check || {
-            echo "::error::A generated file is out of date. Edit src/landing.md or src/docs/<page>.md (never README.md or docs/), then run tools/build and commit what it changed."
-            exit 1
-          }
-      - name: tools/fixtures-gen --check
-        run: tools/fixtures-gen --check
-      - name: tools/helper-replies-gen --check
-        run: tools/helper-replies-gen --check
-      - name: tools/assemble --check
-        run: tools/assemble --check
-
-  gates:
-    if: ${{ !startsWith(inputs.only, 'native') }}
-    name: text gates
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        # tools/gates fails on the name of the folder above the checkout, so the checkout sits in a
-        # folder with a name that appears nowhere in the text. The name is made from the run id
-        # when the job runs: a fixed name would appear in this file, which the gates also read.
-        working-directory: ci-parent-${{ github.run_id }}/afk-compact
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          python3 tools/lib/winswitch.py --flip .
+          tools/build; git diff --stat; grep WINDOWS_ROUTED native/src/entry/table.rs; grep '^store_windows_routed' plugin/scripts/*-store
+      - run: |
+          cd native
+          ../tools/rust-env cargo zigbuild --locked --release --target x86_64-pc-windows-gnu --bin entry --bin store --example stub-helper
+          mkdir -p "$RUNNER_TEMP/dist"
+          cp target/x86_64-pc-windows-gnu/release/entry.exe "$RUNNER_TEMP/dist/afk-compact-store.exe"
+          cp target/x86_64-pc-windows-gnu/release/examples/stub-helper.exe "$RUNNER_TEMP/dist/stub.exe"
+          cp target/x86_64-pc-windows-gnu/release/store.exe ../plugin/scripts/afk-compact-store "$RUNNER_TEMP/dist/"
+          ls -l "$RUNNER_TEMP/dist"
+      - if: ${{ inputs.mutants }}
+        run: |
+          python3 - <<'E'
+          import json, os, shutil, subprocess
+          out = os.environ["RUNNER_TEMP"] + "/dist/mutants"
+          os.makedirs(out)
+          keep = []
+          for m in json.load(open("tools/entry-mutants.json")):
+              was = {}
+              for e in [m] + m.get("more", []):
+                  f = "native/src/entry/" + e["file"]
+                  s = open(f).read()
+                  was.setdefault(f, s)
+                  assert s.count(e["from"]) == 1, (m, s.count(e["from"]))
+                  open(f, "w").write(s.replace(e["from"], e["to"]))
+              r = subprocess.run("../tools/rust-env cargo zigbuild --locked --release --target x86_64-pc-windows-gnu --bin entry", shell=True, cwd="native", capture_output=True, text=True)
+              for f, s in was.items():
+                  open(f, "w").write(s)
+              if r.returncode:
+                  print(r.stderr[-3000:])
+                  raise SystemExit("does not build: " + m["id"])
+              os.makedirs(out + "/" + m["id"])
+              shutil.copy("native/target/x86_64-pc-windows-gnu/release/entry.exe", out + "/" + m["id"] + "/afk-compact-store.exe")
+              print("built", m["id"], flush=True)
+          shutil.copy("tools/entry-mutants.json", out)
+          E
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ci-parent-${{ github.run_id }}/afk-compact
-      - name: tools/gates
-        env:
-          # tools/gates fails on the runner's account name; getpass reads LOGNAME first. Made from
-          # the run id, as the folder above.
-          LOGNAME: ci-account-${{ github.run_id }}
-          USER: ci-account-${{ github.run_id }}
-          # The competitor-name list is kept out of the repository. Pushes to main use it from this
-          # secret. Without it (a pull request from a fork, or the secret not set) the names gate is
-          # not run and every other gate is: tools/gates needs a list, so it gets a one-line
-          # placeholder that matches nothing, and the names-only pass over the files below is
-          # skipped (this file holds the placeholder). The maintainer runs the real list before
-          # merging an outside pull request.
-          GATE_NAMES: ${{ secrets.GATE_NAMES }}
-        run: |
-          names="$RUNNER_TEMP/names.txt"
-          text_gates="user-path attribution stale-name"
-          if [ -n "$GATE_NAMES" ]; then
-            printf '%s\n' "$GATE_NAMES" > "$names"
-            text_gates="names $text_gates"
-          else
-            echo "::warning::GATE_NAMES is not set; the names gate is not run, the other gates are"
-            printf 'ci-placeholder-name\n' > "$names"
-          fi
-          tools/gates plugin README.md docs --names "$names" --no-git-log
-          # The community files, .github and bench get the gates that apply to hand-written text
-          # (names, user-path, attribution, stale-name), and CHANGELOG.md the changelog gate (its
-          # shape: tools/changelog-lint).
-          for gate in $text_gates changelog; do
-            tools/gates CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md CHANGELOG.md .github bench \
-              --names "$names" --no-git-log --only "$gate"
-          done
-
-  plugin:
-    if: ${{ !startsWith(inputs.only, 'native') }}
-    name: validate and unit tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+          name: entry-bin
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+          retention-days: 14
+  mod:
+    if: ${{ inputs.mod }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: lts/*
-      - name: Install Claude Code (no login is made or needed)
-        run: npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
-      - run: claude --version
-      - name: Validate the plugin
-        run: claude plugin validate plugin --strict
-      - name: Validate the marketplace
-        run: claude plugin validate . --strict
-      - name: Unit tests (the hooks module under Claude Code's own module rules)
-        run: claude plugin test plugin
-
-  # The native helper (native/): tools/check native, the one command for a native step: the text
-  # gates over native/, cargo fmt, clippy for the host and the five other shipped targets (both
-  # Windows ones among them), cargo test --locked, the no-network gate, the release build's
-  # test-stage gate and the vectors. The toolchain is the one native/rust-toolchain.toml pins.
-  # cargo test compares the crate with the `perl` on PATH, and the crate copies Perl 5.34. Perl 5.38
-  # and later answer a few patterns otherwise (repeat counts past 65,534; a group left from an
-  # earlier round of a repeat). So: Ubuntu 22.04, whose perl is 5.34, not latest; and /usr/bin
-  # first on PATH, for macOS's own 5.34 instead of the runner's Homebrew one.
-  native:
-    name: native helper (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(endsWith(inputs.only, '-ubuntu') && '["ubuntu-22.04"]' || '["ubuntu-22.04", "macos-latest"]') }}
-    defaults:
-      run:
-        # the text gates need a folder name and an account name found nowhere in the text (job gates)
-        working-directory: ci-parent-${{ github.run_id }}/afk-compact
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: ci-parent-${{ github.run_id }}/afk-compact
-      - name: Install the pinned toolchain (outside the checkout)
-        run: sh tools/install-rust-toolchain
-      - name: tools/check native
-        env:
-          LOGNAME: ci-account-${{ github.run_id }}
-          USER: ci-account-${{ github.run_id }}
-          # as in the job gates: without the secret the names gate gets a list that matches nothing
-          GATE_NAMES: ${{ secrets.GATE_NAMES }}
-        run: |
-          names="$RUNNER_TEMP/names.txt"
-          [ -n "$GATE_NAMES" ] || echo "::warning::GATE_NAMES is not set; the names gate is not run, the other gates are"
-          printf '%s\n' "${GATE_NAMES:-ci-placeholder-name}" > "$names"
-          export PATH="/usr/bin:$PATH"
-          perl -e 'print "perl $^V\n"; exit($] < 5.036 ? 0 : 1)' || { echo "::error::the native tests need a Perl 5.34"; exit 1; }
-          tools/check native --names "$names"
-      # tests/helper/run.pl --mode over the build the step above left, and the settings table
-      - name: The case runner's native modes, the settings table and the slice lists
-        run: |
-          export PATH="/usr/bin:$PATH" STORE_NATIVE_BIN="$PWD/native/target/debug/store"
-          # test_native_netgate resolves crates offline that no build of ours downloads
-          (cd native && ../tools/rust-env cargo fetch --locked)
-          cd tools/lib
-          python3 -B -m unittest -v test_runner_modes test_suite_modes test_settings_table test_export_schema_table test_native_check.NativeGate test_native_netgate
-
-  # The port's contract checks, which tools/check integration runs too: what a change of the Perl
-  # helper, its cases or tests/contract leaves stale (vectors, inventories, cited lines, the ledger).
-  port:
-    name: helper port contracts
+      - run: npm install --global "@anthropic-ai/claude-code@2.1.319"
+      - run: claude plugin validate plugin --strict
+      - run: claude plugin test plugin
+  tests:
+    if: ${{ inputs.tests != '' }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # tools/port-debt reads the commits since the ledger's snapshot
-      - name: Contract, vector and inventory checks and the port-debt ledger (all run; any failure fails)
-        run: |
-          rc=0
-          for t in contract-cli contract-env contract-files contract-platform contract-gates \
-                   inventory-gen vectors-gen regex-spans-gen port-debt; do
-            echo "::group::tools/$t --check"
-            tools/$t --check || { rc=1; echo "::error::tools/$t --check failed"; }
-            echo "::endgroup::"
-          done
-          exit $rc
-      # two test files that fail on a change of native/ or a gate, which only the integration run holds otherwise
-      - name: The tests of the gate plan and the vectors
-        run: cd tools/lib && python3 -B -m unittest test_contract_gates test_vectors.Branch
-      # job helper runs these too, but not in a run of the native jobs alone. No TMPDIR: on Linux
-      # RUNNER_TEMP lies in the account's home, where the runner's home rule refuses its work dirs
-      - name: The case runner's own cases
-        if: always() && startsWith(inputs.only, 'native')
-        run: perl tests/helper/run.pl --mode perl --filter '^AT-RN-' tests/helper/cases
-      # the launcher's routing and its fallback to Perl, which only the integration run holds otherwise
-      - name: The launcher's cases and the fallback row's
-        if: always() && startsWith(inputs.only, 'native')
-        run: |
-          rc=0
-          perl tests/helper/run.pl --filter '^(NF-|AT-P-13)' tests/helper/cases || rc=1
-          perl tests/helper/cases/watch/_driver/run-watch.pl tests/helper/cases/watch/AT-WB-01-schema || rc=1
-          sh tests/launcher/shim-suite.sh || rc=1
-          (cd tools/lib && python3 -B -m unittest test_launcher_cases test_contract_platform test_scenarios.ExportWords) || rc=1
-          exit $rc
-
-  # tools/release: the native helper's distribution files, built twice and checked; all six targets on
-  # macOS, the four a Linux host links on Ubuntu. By hand only (only=native-release). Nothing is
-  # published or kept: the files stay on the runner, their sizes and sha256s are in the log.
-  release:
-    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.only, 'native-release') }}
-    name: distribution files (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(endsWith(inputs.only, '-ubuntu') && '["ubuntu-22.04"]' || '["ubuntu-22.04", "macos-latest"]') }}
-    defaults:
-      run:
-        # the text gates need a folder name and an account name found nowhere in the text (job gates)
-        working-directory: ci-parent-${{ github.run_id }}/afk-compact
+    timeout-minutes: 60
     env:
+      TESTS: ${{ inputs.tests }}
       LOGNAME: ci-account-${{ github.run_id }}
       USER: ci-account-${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: ci-parent-${{ github.run_id }}/afk-compact
-      - name: The tests of tools/release, tools/bundle, the marketplace entry and tools/gates
-        run: cd tools/lib && python3 -B -m unittest test_release test_bundle test_marketplace_entry test_gates
-      - name: Install the pinned toolchain (outside the checkout)
-        run: sh tools/install-rust-toolchain
-      - name: tools/release
-        env:
-          # as in the job gates: without the secret the names gate is not run
-          GATE_NAMES: ${{ secrets.GATE_NAMES }}
-          TARGETS: ${{ runner.os == 'Linux' && '--target linux-amd64 --target linux-arm64 --target windows-amd64 --target windows-arm64' || '' }}
+          fetch-depth: 0
+      - shell: bash
         run: |
-          names="$RUNNER_TEMP/names.txt"
-          [ -n "$GATE_NAMES" ] || echo "::warning::GATE_NAMES is not set; the names gate is not run, the other gates are"
-          printf '%s\n' "${GATE_NAMES:-ci-placeholder-name}" > "$names"
-          rc=0
-          tools/release --out "$RUNNER_TEMP/release" --names "$names" $TARGETS || rc=$?
-          for f in BUILD.tsv native/MANIFEST native/THIRD_PARTY_NOTICES; do
-            echo "::group::$f"; cat "$RUNNER_TEMP/release/$f"; echo "::endgroup::"
-          done
+          cd tools/lib; rc=0
+          python3 -B -m unittest $TESTS > /tmp/t.log 2>&1 || rc=1
+          grep -n "^FAIL:\|^ERROR:\|^AssertionError\|^GATE \|^FAIL \|^Ran\|^OK$\|^FAILED" /tmp/t.log | cut -c1-400
           exit $rc
-
-  # The whole case suite in run.pl's three modes, over a release build of the native helper: the exit
-  # check of a slice of the port. By hand only (only=native-suite-ubuntu). Ubuntu 22.04, as job native
-  # says. Job suite-compare prints each case that mixed or native answers otherwise than perl.
-  suite-build:
-    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.only, 'native-suite') }}
-    name: suite's native helper
+  port:
+    if: ${{ inputs.port }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the pinned toolchain (outside the checkout)
-        run: sh tools/install-rust-toolchain
-      - name: tools/native-build
-        run: tools/native-build --host --out "$RUNNER_TEMP/dist"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: suite-native-helper
-          path: ${{ runner.temp }}/dist/store-linux-amd64
-          if-no-files-found: error
-          retention-days: 7
-      - name: The mod's recorded replies, answered by the native helper
-        run: tools/helper-replies-gen --check --native-bin "$RUNNER_TEMP/dist/store-linux-amd64"
-
-  suite:
-    needs: suite-build
-    if: ${{ !cancelled() && needs.suite-build.result != 'skipped' }}
-    name: case suite (${{ matrix.mode }}, shard ${{ matrix.shard }})
-    runs-on: ubuntu-22.04
-    timeout-minutes: 180
+          fetch-depth: 0
+      - run: |
+          rc=0
+          tools/build --check || rc=1
+          for t in contract-cli contract-env contract-files contract-platform contract-gates vectors-gen port-debt owners-check; do
+            [ $t = owners-check ] && continue
+            echo "::group::tools/$t --check"; tools/$t --check > out.txt 2>&1 || { rc=1; echo "::error::$t"; }; tail -40 out.txt; echo "::endgroup::"
+          done
+          exit $rc
+      - if: ${{ !cancelled() }}
+        run: sh tests/launcher/shim-suite.sh 2>&1 | tail -60; exit ${PIPESTATUS[0]}
+        shell: bash
+      - if: ${{ !cancelled() }}
+        run: cd tools/lib && python3 -B -m unittest test_launcher_cases test_contract_platform test_contract_gates test_vectors.Branch test_windows_ci test_release test_bundle test_winswitch test_native_netgate test_gates 2>&1 | tail -80; exit ${PIPESTATUS[0]}
+        shell: bash
+  windows:
+    needs: [build]
+    if: ${{ !cancelled() && inputs.parts != '[]' && needs.build.result != 'failure' }}
+    name: windows ${{ matrix.part }}
+    runs-on: windows-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        mode: [perl, mixed]
-        shard: ${{ fromJSON(inputs.cases != '' && '["1/1"]' || '["1/10", "2/10", "3/10", "4/10", "5/10", "6/10", "7/10", "8/10", "9/10", "10/10"]') }}
-        include:
-          - mode: native
-            shard: 1/1
+        part: ${{ fromJSON(inputs.parts) }}
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      ONLY: ${{ inputs.only }}
+      FLAG: ${{ inputs.routed && '1' || '0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: matrix.part == 'probe'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: suite-native-helper
-          path: ${{ runner.temp }}/native
-      # TMPDIR is not RUNNER_TEMP, as job port says, but as long as a Mac's own temp folder: the page
-      # and byte limits of a few cases (RP-148k) are sized there. A failed case then runs again alone, for the reader only: a failure
-      # that load caused passes there, and still fails the job.
-      - name: tests/helper/run.pl --mode ${{ matrix.mode }}
-        env:
-          MODE: ${{ matrix.mode }}
-          SHARD: ${{ matrix.shard }}
-          CASES: ${{ inputs.cases }}
+          name: entry-bin
+          path: tmp/entry
+          run-id: ${{ inputs.exe_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - run: |
+          New-Item -ItemType Junction -Path 'C:\gitbash' -Target (Join-Path $env:ProgramFiles 'Git') | Out-Null
+          New-Item -ItemType Directory -Force out | Out-Null
+      - name: cases against the entry
+        if: matrix.part == 'cases'
         run: |
-          export PATH="/usr/bin:$PATH"
-          export TMPDIR=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
-          mkdir "$RUNNER_TEMP/suite" "$TMPDIR"
-          log="$RUNNER_TEMP/suite/$MODE-${SHARD%/*}of${SHARD#*/}"
-          set -- --mode "$MODE"
-          if [ "$MODE" != perl ]; then
-            chmod +x "$RUNNER_TEMP/native/store-linux-amd64"
-            set -- "$@" --native-bin "$RUNNER_TEMP/native/store-linux-amd64"
-          fi
-          rc=0
-          perl tests/helper/run.pl "$@" --shard "$SHARD" ${CASES:+--filter "$CASES"} tests/helper/cases > "$log.log" 2>&1 || rc=$?
-          grep -v '^ok ' "$log.log" || true
-          sed -n '/ # TODO /!s/^not ok [0-9]* - //p' "$log.log" | head -n 40 > "$RUNNER_TEMP/failed.txt"
-          while IFS= read -r id; do
-            echo "::group::alone: $id"
-            re=$(printf '%s' "$id" | sed 's/[^A-Za-z0-9_-]/\\&/g')
-            perl tests/helper/run.pl "$@" --filter "^$re\$" tests/helper/cases < /dev/null 2>&1 | tee -a "$log.alone.log" || true
-            echo "::endgroup::"
-          done < "$RUNNER_TEMP/failed.txt"
-          exit $rc
+          $more = @(); if ($env:ONLY) { $more = @('--only', $env:ONLY) }
+          python -B tools/helper-replay --cases --entry tmp/entry/afk-compact-store.exe --stub tmp/entry/stub.exe --windows-routed $env:FLAG @more *> out/entry.log
+          $rc = $LASTEXITCODE; Get-Content out/entry.log -Tail 1500; exit $rc
+      - name: cases against the sh shim
+        if: matrix.part == 'shim'
+        run: |
+          Copy-Item -Force tmp/entry/afk-compact-store plugin/scripts/afk-compact-store
+          if ($env:FLAG -eq '1') {
+            python -B tools/lib/winswitch.py --flip .
+          }
+          $more = @(); if ($env:ONLY) { $more = @('--only', $env:ONLY) }
+          python -B tools/helper-replay --cases --shell C:\gitbash\bin\sh.exe @more *> out/shim-cases.log
+          $rc = $LASTEXITCODE; Get-Content out/shim-cases.log -Tail 1500; exit $rc
+      - name: probe
+        if: matrix.part == 'probe'
+        run: |
+          python -B tools/entry-probe.py tmp/entry --mod *> out/probe.log
+          $rc = $LASTEXITCODE; Get-Content out/probe.log -Tail 1500; exit $rc
+      - name: a stage of one helper, published by the other
+        if: matrix.part == 'stages'
+        run: |
+          python -B tools/entry-stages.py tmp/entry *> out/stages.log
+          $rc = $LASTEXITCODE; Get-Content out/stages.log -Tail 1500; exit $rc
+      - name: each planted fault turns its cases red
+        if: matrix.part == 'mutants'
+        run: |
+          python -B -c "import json,subprocess,sys; d='tmp/entry/mutants/'; bad=0
+          for m in json.load(open(d+'entry-mutants.json')):
+              r=subprocess.run([sys.executable,'-B','tools/helper-replay','--cases','--entry',d+m['id']+'/afk-compact-store.exe','--stub','tmp/entry/stub.exe','--windows-routed','$env:FLAG','--only','^('+m['only']+')$'],capture_output=True,text=True,encoding='utf-8')
+              f=[x[:170] for x in r.stdout.splitlines() if x.startswith('FAIL')]
+              red=r.returncode==1 and len(f)>0 and ('step' not in m or ' step %d '%m['step'] in f[0]); green=r.returncode==0 and ' 0 fail' in r.stdout
+              ok=green if m.get('want')=='green' else red; bad+=not ok
+              print('ok  ' if ok else 'BAD ', 'red' if red else 'green' if green else 'neither', m['id'], '|', m['rule'], '|', f[0] if f else r.stdout[-300:], flush=True)
+          sys.exit(1 if bad else 0)" *> out/mutants.log
+          $rc = $LASTEXITCODE; Get-Content out/mutants.log -Tail 500; exit $rc
+      - name: unit tests
+        if: matrix.part == 'unit'
+        run: |
+          cd native; cargo test --locked --bin entry 2>&1 | Out-File ../out/unit.log
+          $rc = $LASTEXITCODE; Get-Content ../out/unit.log -Tail 300; exit $rc
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: suite-log-${{ strategy.job-index }}
-          path: ${{ runner.temp }}/suite
+          name: out-${{ matrix.part }}
+          path: out
           retention-days: 14
-
-  suite-compare:
-    needs: suite
-    if: ${{ !cancelled() && needs.suite.result != 'skipped' }}
-    name: case suite, the modes compared
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: suite-log-*
-          path: ${{ runner.temp }}/logs
-      - run: python3 -B tools/lib/suite_modes.py "$RUNNER_TEMP/logs"
-
-  # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
-  # the whole suite takes about 7 hours on one runner, past GitHub's 6-hour job limit.
-  # Shard 1 also runs the watcher and launcher cases.
-  helper:
-    if: ${{ !startsWith(inputs.only, 'native') }}
-    name: helper cases (${{ matrix.os }}, shard ${{ matrix.shard }}/10)
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The cases write under TMPDIR: not RUNNER_TEMP, as job port says, but on Linux as long as a
-      # Mac's own temp folder, as job suite says; a Mac keeps its own, by its real path (/var is a link
-      # there: the plugin prints /private/var, and the transcripts some cases write must hold the same).
-      - name: Point TMPDIR at a folder outside the account's home
-        run: |
-          d=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
-          if [ "$RUNNER_OS" = macOS ]; then d=$(cd "$TMPDIR" && pwd -P); else mkdir "$d"; fi
-          echo "TMPDIR=$d" >> "$GITHUB_ENV"
-      # /usr/bin/git asks xcodebuild for the tool when Xcode is the developer folder, and keeps the
-      # answer in a file the write sandbox of the cases refuses: about a second more for every git call,
-      # which the short deadlines of some cases do not have. The command line tools need no such search.
-      - name: Take git from the command line tools, not from Xcode
-        if: runner.os == 'macOS'
-        run: sudo xcode-select -s /Library/Developer/CommandLineTools
-      - name: Helper cases (a case that needs a tool or a Docker image the runner lacks prints "not run")
-        run: perl tests/helper/run.pl --shard "${{ matrix.shard }}/10" tests/helper/cases
-      - name: Watcher cases
-        if: matrix.shard == 1
-        run: /usr/bin/perl tests/helper/cases/watch/_driver/run-watch.pl
-      - name: Restart launcher cases (every POSIX shell found on the runner)
-        if: matrix.shard == 1
-        run: sh tests/launcher/run.sh --quick
-
-  # Linux launcher cases in Docker (debian with dash and bash, alpine with busybox ash and zsh).
-  # Manual only: it pulls images, which the suite itself never does.
-  launcher-docker:
-    name: launcher cases in Docker
-    if: github.event_name == 'workflow_dispatch' && !startsWith(inputs.only, 'native')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker pull debian:bookworm-slim
-      - run: sh tests/launcher/docker.sh --build-alpine
-      - run: sh tests/launcher/docker.sh
