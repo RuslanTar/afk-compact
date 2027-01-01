@@ -44,6 +44,19 @@ set +x
 set +v
 # Then the options a bash takes from SHELLOPTS that would end this shell early or stop its writes.
 set +e +u +f +C
+# store_posix <path>: the path in store_p, under Git Bash one with a drive (C:\x or C:/x, as Claude
+# Code names its folders there) as /c/x, which the helper's util::root_form makes of it. Any other path,
+# and every path on a system that is not MSYS or Cygwin, stays as it is.
+store_posix() {
+  store_p=$1
+  case $1 in [A-Za-z]:[\\/]*) ;; *) return 0 ;; esac
+  [ -e /proc/cygdrive ] || return 0
+  store_p=$(set -f; IFS='\'; set -- $1; IFS=/; p="$*"
+    cd -P "${p%%:*}:/" && d=$(pwd -P) && printf '%s' "${d%/}/${p#?:/}") 2>/dev/null || store_p=$1
+}
+store_posix "${XDG_STATE_HOME-}"
+store_xdg=$store_p
+
 # 0.1.20 off-switch cost: with the rulings pages off through Claude Code's plugin option
 # (CLAUDE_PLUGIN_OPTION_RULINGS_PAGES set to one of its false words: 0, false, no or off in any
 # case; tests/fixtures/settings/rulings-pages-values.json, the one table the helper and the mod
@@ -67,6 +80,8 @@ if [ "${1-}" = hook ]; then
         '')
           store_cfg=${CLAUDE_CONFIG_DIR-}
           [ -n "$store_cfg" ] || store_cfg=${HOME:+$HOME/.claude}
+          store_posix "$store_cfg"
+          store_cfg=$store_p
           case $store_cfg in
             /*)
               store_cfg=$store_cfg/settings.json
@@ -272,10 +287,12 @@ store_missing() {
       LC_ALL=C sed -n 's/.*"session_id"[ ]*:[ ]*"\([0-9A-Za-z-]\{8,64\}\)".*/\1/p' 2>/dev/null | head -n 1)
     [ -n "$sid" ] || sid=unknown
     ver=$(sed -n 's/.*"version"[ ]*:[ ]*"\([0-9A-Za-z.+-]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
-    watch=${CLAUDE_PLUGIN_OPTION_LOG_DIR-}
+    store_posix "${CLAUDE_PLUGIN_OPTION_LOG_DIR-}"
+    watch=$store_p
     case $watch in '${user_config.'*) watch= ;; esac
     if [ -z "$watch" ]; then
-      hroot=${CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT-}
+      store_posix "${CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT-}"
+      hroot=$store_p
       case $hroot in '${user_config.'*) hroot= ;; esac
       [ -n "$hroot" ] || hroot='~/.local/state/{{plugin}}/handoffs'
       # a handoff_root that is not an absolute path is root-invalid: as in the helper, the logs of
@@ -284,7 +301,7 @@ store_missing() {
       # the default root reads under $XDG_STATE_HOME when that is an absolute path (as the helper)
       case $hroot in
         '~/.local/state/{{plugin}}/handoffs'|'~/.local/state/{{plugin}}/handoffs/'|"${HOME-}/.local/state/{{plugin}}/handoffs"|"${HOME-}/.local/state/{{plugin}}/handoffs/")
-          case ${XDG_STATE_HOME-} in /*) hroot=${XDG_STATE_HOME%/}/{{plugin}}/handoffs ;; esac ;;
+          case $store_xdg in /*) hroot=${store_xdg%/}/{{plugin}}/handoffs ;; esac ;;
       esac
       watch=$hroot/.watch
     fi
@@ -454,7 +471,7 @@ store_fits() {
   [ "$store_forced" != 1 ] && [ -r "$root/helper/main.pl" ] && [ -r "$root/scripts/native-probe.pl" ] &&
     { command -v perl >/dev/null 2>&1 || [ -x /usr/bin/perl ]; } || return 0
   store_top=${HOME-} store_sub=.local/state/{{plugin}}
-  case ${XDG_STATE_HOME-} in /*) store_top=$XDG_STATE_HOME store_sub={{plugin}} ;; esac
+  case $store_xdg in /*) store_top=$store_xdg store_sub={{plugin}} ;; esac
   if [ "${1-}" = hook ] && [ "${2-}" = SessionStart ] && [ "${3-}" != --page ]; then
     store_tell probe
     case $store_told in
@@ -582,10 +599,12 @@ fi
 # folder (CLAUDE_PLUGIN_OPTION_LOG_DIR, else the handoff root's .watch); sets
 # store_rec when it exists.
 store_switch() {
-  store_wt=${CLAUDE_PLUGIN_OPTION_LOG_DIR-}
+  store_posix "${CLAUDE_PLUGIN_OPTION_LOG_DIR-}"
+  store_wt=$store_p
   case $store_wt in '${user_config.'*) store_wt= ;; esac
   if [ -z "$store_wt" ]; then
-    store_wt=${CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT-}
+    store_posix "${CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT-}"
+    store_wt=$store_p
     case $store_wt in '${user_config.'*) store_wt= ;; esac
     [ -n "$store_wt" ] || store_wt='~/.local/state/{{plugin}}/handoffs'
     # the handoff root as the fallback reads it: a relative one is the default, and the
@@ -593,7 +612,7 @@ store_switch() {
     case $store_wt in /*|'~'|'~/'*) ;; *) store_wt='~/.local/state/{{plugin}}/handoffs' ;; esac
     case $store_wt in
       '~/.local/state/{{plugin}}/handoffs'|'~/.local/state/{{plugin}}/handoffs/'|"${HOME-}/.local/state/{{plugin}}/handoffs"|"${HOME-}/.local/state/{{plugin}}/handoffs/")
-        case ${XDG_STATE_HOME-} in /*) store_wt=${XDG_STATE_HOME%/}/{{plugin}}/handoffs ;; esac ;;
+        case $store_xdg in /*) store_wt=${store_xdg%/}/{{plugin}}/handoffs ;; esac ;;
     esac
     store_wt=$store_wt/.watch
   fi
