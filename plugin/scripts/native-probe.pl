@@ -19,8 +19,12 @@ use Cwd ();
 use Fcntl qw(:DEFAULT :mode);
 use POSIX ();
 
-our $LIMIT_DS = 12;    # tenths of a second for everything here; tools/build reads it
-my $RUN_S = 1;         # of them for the native file
+# Whatever the probe does, the hook after it keeps the 3.5 s the helper may work on a compaction's start
+# (BUDGET_MS in native/src/corelib/hook/start_compact.rs, $SESSION_COMPACT_MS in the Perl hook) and 0.3 s
+# to start and to print: $LIMIT_DS <= 47 (SessionStart's watchdog, in tenths) - 35 - 3. The file's time
+# leaves 0.2 s of it to this script. test_launcher_cases' ProbeTimes holds the numbers to this.
+our $LIMIT_DS = 9;     # tenths of a second for everything here; tools/build reads it
+my $RUN_S = 0.7;       # of them, in seconds, for the native file
 my ($do, $top, $sub, $bin, $interp, $hook_ds) = @ARGV;
 my ($known, $bad, $group) = (0, 0, 0);
 

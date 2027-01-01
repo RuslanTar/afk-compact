@@ -2024,10 +2024,10 @@ echo \"stub \$*\""
     fend
   fi
   if fcase fallback-budget; then
-    # SessionStart's timeout is 5 s. After a probe of 0.6 s a hook that hangs ends within it
+    # SessionStart's timeout is 5 s. After a probe of 0.3 s a hook that hangs ends within it
     if [ -z "$(now_ms)" ]; then skip "$FID" "no clock here"
     else
-      fstub '[ $# -gt 0 ] || { sleep 0.6; exit 64; }
+      fstub '[ $# -gt 0 ] || { sleep 0.3; exit 64; }
 exec sleep 30'
       fbudget() { FH=$FH.x; mkdir "$FH"; ftook 5000 0 '' hook SessionStart; }   # no marker of the try before
       ftries fbudget
@@ -2047,8 +2047,22 @@ echo whole"
     FBAD=$b1$FBAD
     fend
   fi
+  if fcase fallback-compaction; then
+    # a good probe that takes nearly the whole time the file may have, then a session start that works
+    # for its own 3.5 s and needs a quarter of a second more to start and print: its text arrives whole.
+    # The file's time is read from the probe's script, so the case follows that number
+    run_s=$(sed -n 's/^my \$RUN_S = \([0-9.]*\);.*/\1/p' "$B/scripts/native-probe.pl")
+    near=$("$REALPERL" -e 'printf "%.2f", $ARGV[0] - 0.1' "$run_s")
+    fstub "[ \$# -gt 0 ] || { sleep $near; exit 64; }
+echo \"stub \$*\"
+sleep 3.75
+echo whole"
+    fcompact() { FH=$FH.x; mkdir "$FH"; fquick; }   # no marker of the try before
+    ftries fcompact
+    fend
+  fi
   if fcase fallback-status; then
-    # every status a probe may seem to give: 35 to 47 are the tenths the hook has left, 200 is bad, any
+    # every status a probe may seem to give: 38 to 47 are the tenths the hook has left, 200 is bad, any
     # other says nothing, so the hook keeps its 4.7 s. With a marker there each of them runs in Perl.
     # The watchdog's limit is read from its first sleep.
     mkdir -p "$WORK/stperl" "$WORK/stmark"
@@ -2059,10 +2073,10 @@ echo whole"
     fstub "$FOK
 exec $realsleep 0.4"
     FBPATH=$WORK/stperl:$WORK/bin:$BASEPATH
-    for st in 0 1 20 30 34 35 36 46 47 48 49 126 127 137 200 255; do
+    for st in 0 1 20 30 34 35 37 38 39 46 47 48 49 126 127 137 200 255; do
       echo "$st" >"$WORK/status"
       : >"$WORK/limits"
-      case $st in 35) lim=3.5 ;; 36) lim=3.6 ;; 46) lim=4.6 ;; 200) lim= ;; *) lim=4.7 ;; esac
+      case $st in 38) lim=3.8 ;; 39) lim=3.9 ;; 46) lim=4.6 ;; 200) lim= ;; *) lim=4.7 ;; esac
       if [ "$st" = 200 ]; then fcall 0 "$(fperl hook SessionStart)" hook SessionStart
       else fcall 0 'stub hook SessionStart' hook SessionStart; fi
       # (busybox ash runs its own sleep, not the PATH's)
@@ -2070,7 +2084,7 @@ exec $realsleep 0.4"
     done
     mkdir -p "${MK%/*}"
     : >"$MK"
-    for st in 0 35 47 127; do
+    for st in 0 38 47 127; do
       echo "$st" >"$WORK/status"
       fcall 0 "$(fperl hook SessionStart)" hook SessionStart
     done

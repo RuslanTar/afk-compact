@@ -891,15 +891,15 @@ def hook_watchdog(brand):
 def probe_times(brand):
     """(tenths, left): the watchdog of hook SessionStart in tenths of a second, which native-probe.pl
     takes the time of its probe from, and every status it can then give for a good file, as a `case`
-    pattern (its limit is $LIMIT_DS in src/native-probe.pl). The helpers' own budget for that hook is
-    3.5 s."""
+    pattern. Its limit is $LIMIT_DS in src/native-probe.pl, where the rule stands that leaves the hook
+    at least 3.8 s."""
     m = re.search(r"^our \$LIMIT_DS = ([0-9]+);", read("src/native-probe.pl"), re.M)
     t = re.search(r"^ *SessionStart\) store_wd=([0-9.]+) ;;$", hook_watchdog(brand), re.M)
     full = round(float(t.group(1)) * 10) if t else 0
     least = full - int(m.group(1)) if m else 0
-    if least < 35 or full > 99:
-        die("src/native-probe.pl: $LIMIT_DS leaves hook SessionStart less than the 3.5 s its helpers "
-            "may take, or its timeout is over 10 s, which the launcher's store_fits cannot read")
+    if least < 38 or full > 99:
+        die("src/native-probe.pl: $LIMIT_DS leaves hook SessionStart less than the 3.8 s it "
+            "needs (the rule beside it), or its timeout is over 10 s, which the launcher's store_fits cannot read")
     return str(full), " | ".join(str(n) for n in range(least, full + 1))
 
 

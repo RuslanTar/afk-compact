@@ -120,6 +120,40 @@ class Copy(unittest.TestCase):
             self.assertRegex(out, "(?m)" + p, out[-3000:])
 
 
+class ProbeTimes(unittest.TestCase):
+    """The rule beside the numbers in src/native-probe.pl: a probe leaves the hook that follows its own
+    budget and 0.3 s, and the script 0.2 s more than the file."""
+
+    def numbers(self):
+        def one(rel, rx):
+            got = re.findall(rx, LC.read(REPO, rel), re.M)
+            self.assertEqual(len(got), 1, rel + ": " + rx)
+            return float(got[0])
+        hooks = json.loads(LC.read(REPO, "src/hooks.json"))["hooks"]["SessionStart"]
+        timeouts = {h["timeout"] for g in hooks for h in g["hooks"]}
+        self.assertEqual(len(timeouts), 1)
+        return {"timeout": timeouts.pop(),
+                "native": one("native/src/corelib/hook/start_compact.rs", r"^const BUDGET_MS: i64 = (\d+);") / 1000,
+                "perl": one("plugin/helper/cmd/hook.pl", r"^our \$SESSION_COMPACT_MS = (\d+);") / 1000,
+                "limit": one("src/native-probe.pl", r"^our \$LIMIT_DS = (\d+);") / 10,
+                "run": one("src/native-probe.pl", r"^my \$RUN_S = ([\d.]+);")}
+
+    @staticmethod
+    def broken(n):
+        left = n["timeout"] - 0.3 - n["limit"]    # the watchdog is the timeout less 0.3 s (HOOK-4)
+        return [what for what, bad in (
+            ("the native hook has less than its budget and 0.3 s", left + 1e-9 < n["native"] + 0.3),
+            ("Perl after a bad probe has less than its budget and 0.3 s", left + 1e-9 < n["perl"] + 0.3),
+            ("the script has less than 0.2 s beside the file", n["limit"] + 1e-9 < n["run"] + 0.2)) if bad]
+
+    def test_the_hook_keeps_its_budget(self):
+        n = self.numbers()
+        self.assertEqual(self.broken(n), [], n)
+        for key, by in (("limit", 0.1), ("run", 0.1), ("native", 0.1), ("perl", 0.1), ("timeout", -0.1)):
+            with self.subTest(key):    # no number can move alone
+                self.assertNotEqual(self.broken(dict(n, **{key: n[key] + by})), [])
+
+
 class FallbackReasons(unittest.TestCase):
     """One helper case per reason the launcher gives a call it runs in Perl (tests/helper/cases/core/NF-01-*):
     one helper_native_fallback row a session, which `report` exports. run.pl runs them."""

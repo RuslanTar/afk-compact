@@ -467,7 +467,7 @@ store_fits() {
     store_tell probe
     case $store_told in
       200) store_why=exec-failed ;;
-      35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47) store_left=${store_told%?}.${store_told#?} ;;
+      38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47) store_left=${store_told%?}.${store_told#?} ;;
     esac # any other: no answer, and the hook keeps its whole time
   fi
   [ -z "$store_why" ]
