@@ -29,7 +29,7 @@ use super::spec::Spec;
 use super::util;
 use crate::args::Stop;
 use crate::jsonc::{self, PStr, Val, fmt_num};
-use crate::plat::fs;
+use crate::plat::{OsKind, fs};
 use crate::rx::{Flags, Reads, Rx, RxErr};
 use crate::{exit, seams, sha, timefmt};
 use std::collections::BTreeSet;
@@ -349,8 +349,11 @@ fn check_value(ctx: &Ctx, k: &Key, t: &PStr) -> Result<Checked, Unsupported> {
             if !util::eq(&t, &trimmed) {
                 return bad("it starts or ends with a space");
             }
-            if !(util::rooted(&t.b) || t.b.starts_with(b"~/") || t.b == b"~") {
-                return bad("not an absolute path (/\u{2026} or ~/\u{2026})");
+            if !full_path(&t.b, OsKind::HOST) {
+                return bad(match OsKind::HOST {
+                    OsKind::Unix => "not an absolute path (/\u{2026} or ~/\u{2026})",
+                    OsKind::Windows => "not an absolute path (C:/\u{2026} or ~/\u{2026})",
+                });
             }
             text(t)
         }
@@ -377,6 +380,16 @@ fn check_value(ctx: &Ctx, k: &Key, t: &PStr) -> Result<Checked, Unsupported> {
             text(t)
         }
     }
+}
+
+/// A path as its reader takes it. On Windows that is one with a drive or a share (`util::root_form`): Git
+/// Bash's `/d/x` would be saved and then refused as root-invalid by every call.
+fn full_path(t: &[u8], os: OsKind) -> bool {
+    let own = match os {
+        OsKind::Unix => t.starts_with(b"/"),
+        OsKind::Windows => util::root_form_for(t, os).is_some(),
+    };
+    own || t.starts_with(b"~/") || t == b"~"
 }
 
 /// same_as_default: the plugin reads the value as its default.
@@ -733,8 +746,8 @@ fn real(f: &[u8]) -> Vec<u8> {
 }
 
 /// The file has another name, or nobody can say that it has none.
-fn other_names(p: &[u8]) -> bool {
-    fs::links(p).is_none_or(|n| n > 1)
+fn other_names(m: &std::fs::Metadata, p: &[u8]) -> bool {
+    fs::links(m, p).is_none_or(|n| n > 1)
 }
 
 /// plan: every request checked; any refusal refuses the whole plan. Nothing is written.
@@ -893,7 +906,7 @@ pub fn plan(ctx: &Ctx, reqs: &[Request]) -> Result<Plan, Stop> {
         return Ok(p);
     }
     let real = real(&p.file);
-    if std::fs::metadata(fs::path(&real)).is_ok() && other_names(&real) {
+    if std::fs::metadata(fs::path(&real)).is_ok_and(|m| other_names(&m, &real)) {
         return Ok(p.refuse(Why::File("hard-link")));
     }
     p.verdict = Verdict::Ok;
@@ -1000,16 +1013,29 @@ fn put(
 }
 
 /// _write: a temp file in the same folder, then a rename; on any error the file keeps its old bytes.
-fn write(ctx: &Ctx, real: &[u8], data: &[u8], mode: u32) -> Result<(), String> {
+/// Ok(false): the rename had to wait for somebody who holds the file, and `still` then said that it is not
+/// what `data` was made from.
+fn write(
+    ctx: &Ctx,
+    real: &[u8],
+    data: &[u8],
+    mode: u32,
+    still: impl Fn() -> bool,
+) -> Result<bool, String> {
     let own = format!("-tmp-{}-{}", std::process::id(), sha::rand_hex(4));
     let tmp = util::join(&[real, b".", &ctx.brand.b, own.as_bytes()]);
+    let other = std::cell::Cell::new(false);
     let rename = || {
-        let done = fs::rename(&fs::path(&tmp), &fs::path(real));
-        done.map_err(|e| format!("rename: {}", fs::os_reason(&e)))
+        let done = fs::rename_while(&fs::path(&tmp), &fs::path(real), still);
+        let done = done.map_err(|e| format!("rename: {}", fs::os_reason(&e)))?;
+        other.set(!done);
+        // (an error: the temp file goes)
+        done.then_some(()).ok_or_else(String::new)
     };
-    match put(&tmp, data, mode, "write", rename)? {
-        true => Ok(()),
-        false => Err("create a temp file: it exists".into()),
+    match put(&tmp, data, mode, "write", rename) {
+        Err(_) if other.get() => Ok(false),
+        Ok(false) => Err("create a temp file: it exists".into()),
+        done => done,
     }
 }
 
@@ -1076,7 +1102,7 @@ pub fn apply(ctx: &Ctx, p: &Plan) -> Result<Applied, Stop> {
         return Ok(refused("not-file"));
     };
     // the rename puts a new file under this name only: another name would keep the old text
-    if other_names(&real) {
+    if other_names(&st, &real) {
         return Ok(refused("hard-link"));
     }
     #[cfg(unix)]
@@ -1113,8 +1139,10 @@ pub fn apply(ctx: &Ctx, p: &Plan) -> Result<Applied, Stop> {
     if !unchanged() {
         return Ok(after("changed-now", None));
     }
-    if let Err(e) = write(ctx, &real, &new, mode) {
-        return Ok(after("write", Some(e)));
+    match write(ctx, &real, &new, mode, unchanged) {
+        Ok(true) => {}
+        Ok(false) => return Ok(after("changed-now", None)),
+        Err(e) => return Ok(after("write", Some(e))),
     }
     if fs::read_file(&real, None).as_ref() != Some(&new) {
         return Ok(after("after", None));
@@ -1149,4 +1177,31 @@ fn write_backup(ctx: &Ctx, raw: &[u8]) -> Result<Vec<u8>, Option<String>> {
 /// The names of keys, joined.
 pub fn names(keys: impl Iterator<Item = &'static Key>) -> PStr {
     commas(&keys.map(|k| k.name.p()).collect::<Vec<_>>())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What is saved is what `paths::for_settings` takes: on Windows no path without a drive or a share.
+    #[test]
+    fn a_path_is_saved_in_a_form_that_is_read() {
+        for (p, unix, windows) in [
+            ("/d/handoffs", true, false),
+            ("/tmp/x", true, false),
+            ("D:/handoffs", false, true),
+            (r"D:\handoffs", false, true),
+            (r"\\srv\share\x", false, true),
+            ("~/x", true, true),
+            ("~", true, true),
+            ("D:x", false, false),
+            ("x", false, false),
+        ] {
+            for (os, want) in [(OsKind::Unix, unix), (OsKind::Windows, windows)] {
+                assert_eq!(full_path(p.as_bytes(), os), want, "{p} {os:?}");
+                let read = util::root_form_for(p.as_bytes(), os).is_some();
+                assert!(p.starts_with('~') || want == read, "{p} {os:?}");
+            }
+        }
+    }
 }

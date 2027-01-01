@@ -207,12 +207,12 @@ pub fn name_id(p: &[u8]) -> std::io::Result<String> {
     open_id(&open_to_look(p)?)
 }
 
-/// How many names the file at `p` has; None when that cannot be read.
-pub fn links(p: &[u8]) -> Option<u64> {
+/// How many names the file at `p`, whose metadata is `m`, has; None when that cannot be read.
+pub fn links(m: &std::fs::Metadata, p: &[u8]) -> Option<u64> {
     #[cfg(unix)]
     {
-        use std::os::unix::fs::MetadataExt;
-        std::fs::metadata(path(p)).ok().map(|m| m.nlink())
+        let _ = p;
+        Some(std::os::unix::fs::MetadataExt::nlink(m))
     }
     #[cfg(windows)]
     {
@@ -221,6 +221,8 @@ pub fn links(p: &[u8]) -> Option<u64> {
         use windows_sys::Win32::Storage::FileSystem::{
             BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
         };
+        // (std's metadata has the count only on a nightly compiler)
+        let _ = m;
         let f = open_to_look(p).ok()?;
         // SAFETY: plain data, filled by the call.
         let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
@@ -496,15 +498,54 @@ const RENAME_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 /// std::fs::rename, over a file that is there too. Windows refuses it while a reader holds either file
 /// open without delete sharing (a virus scanner, an editor): then again for up to 500 ms (W-FS-2).
 pub fn rename(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    rename_while(from, to, || true).map(|_| ())
+}
+
+/// [`rename`] of a text made from what `to` held: `still` says whether it holds that yet, and is asked
+/// before every further try, since whoever held the file may have written it. Ok(false): it does not, and
+/// nothing was renamed. The caller asks before the first try.
+pub fn rename_while(
+    from: &std::path::Path,
+    to: &std::path::Path,
+    still: impl FnMut() -> bool,
+) -> std::io::Result<bool> {
     #[cfg(windows)]
     {
         // no wait helps against a folder in the way
         if !to.is_dir() {
-            let act = || std::fs::rename(from, to).or_else(|_| posix_rename(from, to));
-            return while_held(act, RENAME_WAIT);
+            let plain = || std::fs::rename(from, to);
+            return tries(plain, || posix_rename(from, to), still, RENAME_WAIT);
         }
     }
-    std::fs::rename(from, to)
+    let _ = still;
+    std::fs::rename(from, to).map(|()| true)
+}
+
+/// Both ways to rename in turn while the file is held, `still` asked before each but the very first. The
+/// error is the one that says "held", when either does: a disk without the second way (FAT) has another.
+#[cfg(any(windows, test))]
+fn tries(
+    plain: impl Fn() -> std::io::Result<()>,
+    posix: impl Fn() -> std::io::Result<()>,
+    mut still: impl FnMut() -> bool,
+    wait: std::time::Duration,
+) -> std::io::Result<bool> {
+    let mut first = true;
+    let act = || {
+        if !std::mem::take(&mut first) && !still() {
+            return Ok(false);
+        }
+        let Err(e) = plain() else { return Ok(true) };
+        if !still() {
+            return Ok(false);
+        }
+        match posix() {
+            Ok(()) => Ok(true),
+            Err(own) if held(&own) => Err(own),
+            Err(_) => Err(e),
+        }
+    };
+    while_held(act, wait)
 }
 
 /// A rename over a file that others hold open with delete sharing: they keep the old one until they
@@ -556,22 +597,23 @@ fn posix_rename(from: &std::path::Path, to: &std::path::Path) -> std::io::Result
     Err(std::io::Error::last_os_error())
 }
 
+/// Whether an error says that somebody else holds the file: ERROR_ACCESS_DENIED (a replace of an open
+/// file), ERROR_SHARING_VIOLATION.
+#[cfg(any(windows, test))]
+fn held(e: &std::io::Error) -> bool {
+    matches!(e.raw_os_error(), Some(5 | 32))
+}
+
 /// `act` again every 10 ms while Windows says that somebody else holds the file, for `wait` at most.
 #[cfg(any(windows, test))]
-fn while_held(
-    mut act: impl FnMut() -> std::io::Result<()>,
+fn while_held<T>(
+    mut act: impl FnMut() -> std::io::Result<T>,
     wait: std::time::Duration,
-) -> std::io::Result<()> {
-    // ERROR_ACCESS_DENIED (a replace of an open file), ERROR_SHARING_VIOLATION
-    const HELD: [i32; 2] = [5, 32];
+) -> std::io::Result<T> {
     let start = std::time::Instant::now();
     loop {
         match act() {
-            Err(e) if e.raw_os_error().is_some_and(|n| HELD.contains(&n)) => {
-                if start.elapsed() >= wait {
-                    return Err(e);
-                }
-            }
+            Err(e) if held(&e) && start.elapsed() < wait => {}
             done => return done,
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
@@ -1576,16 +1618,87 @@ mod tests {
             assert_eq!(left, 0);
         }
         let (t, wait) = (Instant::now(), Duration::from_millis(60));
-        let e = while_held(|| Err(Error::from_raw_os_error(32)), wait).unwrap_err();
+        let e = while_held(|| Err::<(), _>(Error::from_raw_os_error(32)), wait).unwrap_err();
         assert_eq!(e.raw_os_error(), Some(32));
         assert!(t.elapsed() >= wait);
         let mut n = 0;
         let gone = || {
             n += 1;
-            Err(Error::from(ErrorKind::NotFound))
+            Err::<(), _>(Error::from(ErrorKind::NotFound))
         };
         assert!(while_held(gone, RENAME_WAIT).is_err());
         assert_eq!(n, 1);
+    }
+
+    /// Who held the file may have written it: before every try but the first the caller is asked whether
+    /// it is still the text it knows, and a disk without the second way keeps the first one's error.
+    #[test]
+    fn a_rename_that_waited_asks_before_it_replaces() {
+        use std::cell::Cell;
+        use std::io::Error;
+        let no = |n: i32| move || Err(Error::from_raw_os_error(n));
+        let (asked, done) = (Cell::new(0), Cell::new(0));
+        let does = || {
+            done.set(done.get() + 1);
+            Ok(())
+        };
+        // still the known text for the first n questions
+        let after = |n: i32| {
+            asked.set(0);
+            let asked = &asked;
+            move || {
+                asked.set(asked.get() + 1);
+                asked.get() <= n
+            }
+        };
+        // changed before the other way of the first round, and before the second round
+        for n in [0, 1] {
+            let first = Cell::new(true);
+            let plain = || {
+                if first.replace(false) {
+                    no(5)()
+                } else {
+                    does()
+                }
+            };
+            let second = || if n == 0 { does() } else { no(32)() };
+            assert!(!tries(plain, second, after(n), RENAME_WAIT).unwrap(), "{n}");
+            assert_eq!((done.get(), asked.get()), (0, n + 1));
+        }
+        assert!(tries(no(5), does, after(9), RENAME_WAIT).unwrap());
+        assert!(tries(does, no(5), after(0), RENAME_WAIT).unwrap());
+        assert_eq!((done.get(), asked.get()), (2, 0));
+        let wait = std::time::Duration::from_millis(40);
+        for (own, want) in [(1, 32), (50, 32), (87, 32), (5, 5)] {
+            let t = std::time::Instant::now();
+            let e = tries(no(32), no(own), || true, wait).unwrap_err();
+            assert_eq!(e.raw_os_error(), Some(want), "{own}");
+            assert!(t.elapsed() >= wait, "{own}");
+        }
+    }
+
+    /// The same on Windows: an editor holds the file, writes it and lets it go while the rename waits.
+    #[cfg(windows)]
+    #[test]
+    fn a_rename_leaves_what_was_written_meanwhile() {
+        use std::io::Write;
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = crate::testkit::fresh_dir("rename-while").unwrap();
+        let (new, file) = (d.join("new"), d.join("settings.json"));
+        std::fs::write(&file, "old").unwrap();
+        std::fs::write(&new, "new").unwrap();
+        let mut o = std::fs::OpenOptions::new();
+        let mut editor = o.append(true).share_mode(3).open(&file).unwrap();
+        let writes = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            editor.write_all(b", edited").unwrap();
+        });
+        let still = || std::fs::read(&file).is_ok_and(|b| b == b"old");
+        assert!(!rename_while(&new, &file, still).unwrap());
+        writes.join().unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"old, edited");
+        assert!(new.is_file());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// W-FS-2 on Windows: a file that a reader holds open with delete sharing is replaced, and the reader
