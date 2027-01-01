@@ -182,11 +182,11 @@ impl<'a> Ap<'a> {
         }
     }
 
-    /// Whether an approval that was found carries in no reading: a gate, or a used one that does not say it is
-    /// standing. [`summary::report`] tells the first and leaves out the second, as in Perl, so no doubt is added.
+    /// Whether an approval that was found carries in no reading: a gate, or a used one that is not standing (one
+    /// whose line says so may be by words that are not read). [`summary::report`] tells the first and leaves out the second, as in Perl, so no doubt is added.
     fn never(&self, e: &Entry) -> bool {
         let c = self.classes(e);
-        let stands = e.standing || e.scope.m(r"\Astanding\b", "");
+        let stands = e.standing || e.quote.unread() && e.scope.m(r"\Astanding\b", "");
         c.gate.is_some() || e.words && c.loose || e.used && !stands
     }
 

@@ -66,8 +66,8 @@ struct Own {
     /// The quote check's answer, for a line that was asked for.
     asked: Option<Option<bool>>,
     why: Option<&'static str>,
-    /// Its check wanted an answer git did not give: what was found for it does not count.
-    lost: bool,
+    /// Something else than its quote is not known ([`lint`]): a yes of the quote check does not count.
+    unsure: bool,
 }
 
 impl Own {
@@ -127,9 +127,14 @@ pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> (Vec<Key>, boo
 
 /// approvals::lint.
 ///
-/// Not as in Perl: a line whose check wanted an answer git did not give (its time limit, a signal) counts as
-/// unchecked, unless its words stand nowhere: then its quote fails as ever. In a section that is not read (mod.rs)
-/// each line that would be checked is unchecked; what fails there fails as ever.
+/// Not as in Perl: what cannot be told makes a line unchecked, and each doubt takes only the answer it is about:
+/// - whether the line holds (a section that is not read, mod.rs; a chain file's such section) or was refused since (a
+///   refused call that is not read, git's answer lost while the calls were matched): a yes, or a line the chain
+///   holds as checked, does not count. Whether the words are the user's is another question, so a quote that fails
+///   fails as ever;
+/// - whether the words are the user's approval of this action: the user's answer is not read, or the quote check
+///   itself asked git (the action's classes, what an answer names or grants, whether words alone carry) and got no
+///   answer. Then a no is not known either, unless the words stand [`nowhere`]: that needs no git.
 pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     let mut r = Checked::default();
     let forms = Forms::of(rc);
@@ -168,17 +173,21 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
                 return true;
             }
             let (hit, gone) = losing(|| ap.denied(&o.x.e, &keys));
-            o.lost = gone;
+            o.unsure = gone;
             if hit {
                 r.blocking.push(("approval-denied", o.at.clone()));
             }
             !hit
         });
     }
+    for o in own.iter_mut().filter(|o| !o.x.context) {
+        o.unsure |= doubt;
+    }
+    // a spent approval fails whatever else is not known: no doubt makes that weaker
     spent(&mut own, a.past, &ended);
     let all = own.iter_mut().chain(&mut dup);
     let all = all.filter(|o| !o.failed()).collect();
-    quotes(&ap, &forms, all, a, span, doubt);
+    quotes(&ap, &forms, all, a, span);
     for o in &own {
         o.told(&mut r);
     }
@@ -286,7 +295,7 @@ fn shapes(
             origin: None,
             asked: None,
             why: None,
-            lost: false,
+            unsure: false,
         };
         if known { &mut dup } else { &mut own }.push(o);
     }
@@ -340,16 +349,14 @@ fn nowhere(path: &PStr, l: &[Ask], of: &[usize], sid: &PStr, span: Span) -> BTre
     of.map(|(_, k)| *k).collect()
 }
 
-/// Looks for the words of each line the own chain does not hold as checked. `doubt`: the section is not read, which
-/// takes a yes away and leaves a no as it is.
-fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Span>, doubt: bool) {
+/// Looks for the words of each line the own chain does not hold as checked.
+fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Span>) {
     let mut ask: Vec<&mut Own> = Vec::new();
     for o in all {
         if o.x.context {
             o.ok = carried_context(forms, &o.x, a.chain);
         } else if let Some(d) = carried(forms, &o.x, a.chain) {
-            if o.lost || doubt || d.unread {
-                // whether it was refused since, or what the section says of it, cannot be told
+            if o.unsure || d.unread {
                 o.asked = Some(None);
                 continue;
             }
@@ -378,11 +385,9 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
         (Some(t), Some(span)) => quotes_found(&t.b, &l, &S(a.sid.clone()), span, &asks),
         _ => None,
     };
-    let unsure: Vec<usize> = (0..ask.len())
-        .filter(|&k| ask[k].lost || asks.is_lost(k))
-        .collect();
+    let lost: Vec<usize> = (0..ask.len()).filter(|&k| asks.is_lost(k)).collect();
     let nowhere = match (a.transcript, span) {
-        (Some(t), Some(span)) => nowhere(t, &l, &unsure, a.sid, span),
+        (Some(t), Some(span)) => nowhere(t, &l, &lost, a.sid, span),
         _ => BTreeSet::new(),
     };
     for (k, o) in ask.into_iter().enumerate() {
@@ -390,8 +395,7 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
             .as_ref()
             .filter(|f| f.res[k] != Some(true) && f.words[k].is_some());
         let (carry, gone) = losing(|| alone.is_some() && !o.x.context && ap.words_carry(&o.x.e));
-        if gone || o.lost || asks.is_lost(k) {
-            o.lost = true;
+        if gone || asks.is_lost(k) {
             let f = found.as_ref().filter(|_| nowhere.contains(&k));
             let f = f.filter(|f| f.res[k] == Some(false));
             o.asked = Some(f.map(|_| false));
@@ -408,7 +412,7 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
             (v, origin) = (Some(true), Some(w));
             o.words = true;
         }
-        if doubt && v == Some(true) && !o.x.context {
+        if o.unsure && v == Some(true) {
             (v, o.words) = (None, false);
         }
         o.asked = Some(v);

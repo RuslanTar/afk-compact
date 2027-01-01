@@ -198,22 +198,23 @@ export async function scriptReader(d: Pick<Deps, 'state' | 'surfaces' | 'entrypo
 export const DRIVER_LINE = /^Active driver: /m
 /** The helper's GSD and driver lines (lib/gsd.pm) in a re-measure. */
 const GSD_LINES = /^(?:GSD \(this session\)|GSD re-entry \(new session only\)|Active driver|Paused driver|Was driving): .*$/gm
-const GSD_TIMEOUT = /^(?:GSD: not measured \(timeout\)|Not measured \(out of time\): whether a loop skill is running\.)$/m
+/** Its line for a scan that said nothing: out of time, or (the native helper alone) a pattern at its limit. */
+const GSD_UNMEASURED = /^(?:GSD: not measured \((?:timeout|a pattern gave up)\)|Not measured \((?:out of time|a pattern gave up)\): whether a loop skill is running\.)$/m
 /** A facts line for what a measure did not get to (measure.pm $NOT_MEASURED). */
 const NOT_MEASURED = /^Not measured/m
 /** The facts of a native block whose measure failed: said, since no line would read as nothing to report. */
 export const NO_FACTS = 'Not measured (the check failed): a merge or rebase in progress, background tasks still running, a running loop skill, earlier summaries.'
 
 /**
- * Review of the third build: a delivery-time re-measure whose GSD step ran out of time keeps the
+ * Review of the third build: a delivery-time re-measure whose GSD step ran out of time, or gave up, keeps the
  * stored measure's GSD and driver lines in its place, so the block does not lose this session's
  * Active driver (and its `[driver]` line) to a slow `git status`.
  */
 export function keepGsdLines(fresh: string, stored: string | undefined): string {
-  if (stored === undefined || !GSD_TIMEOUT.test(fresh)) return fresh
+  if (stored === undefined || !GSD_UNMEASURED.test(fresh)) return fresh
   const kept = stored.match(GSD_LINES)
   // A replacer function: the kept lines carry STATE.md text, whose `$&` or `$'` must stay literal.
-  return kept && kept.length > 0 ? fresh.replace(GSD_TIMEOUT, () => kept.join('\n')) : fresh
+  return kept && kept.length > 0 ? fresh.replace(GSD_UNMEASURED, () => kept.join('\n')) : fresh
 }
 
 /** A block delivered later than this after it was built is built again. */
