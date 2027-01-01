@@ -387,8 +387,9 @@ def l_state_home(ctx):
                                       for f in (os.listdir(os.path.join(d, ctx.name)) if os.path.isdir(os.path.join(d, ctx.name)) else []))
         a, b = seen[form, "native"], seen[form, "perl"]
         here = "xdg" if form == "git-bash" or not WINDOWS else "home"
+        # (Perl under Git Bash writes no cache folder on Windows, whatever the value: replays of hook SessionStart)
         for side, l in (("native", a), ("perl", b)):
-            want("{}/handoffs".format(here) in l and "{}/cache".format(here) in l and {p.split("/")[0] for p in l} == {here},
+            want("{}/handoffs".format(here) in l and (side == "perl" or "{}/cache".format(here) in l) and {p.split("/")[0] for p in l} == {here},
                  "{} ({}): the {} helper keeps its state in {}, want all of it in {}".format(form, value, side, l, here))
     return "both helpers keep it in one place: " + "; ".join("{}: {}".format(f, ", ".join(l)) for (f, s), l in seen.items() if s == "native")
 

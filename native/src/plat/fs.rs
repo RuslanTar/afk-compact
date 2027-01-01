@@ -49,10 +49,14 @@ use std::path::PathBuf;
 
 /// util::dirname: `.` without a `/`; the part before the last `/` run, `/` for a root child. On Windows never
 /// shorter than the path's root: a walk up from `C:/x` ends at `C:/`, not at `C:` and then `.`, the current folder.
+/// (`//a` names a server and no share, so it has no such root.)
 pub fn dirname(p: &[u8]) -> Vec<u8> {
+    let parts = p.split(|&c| c == b'/').filter(|x| !x.is_empty()).count();
     match super::OsKind::HOST {
-        super::OsKind::Unix => cut_name(p),
-        os => super::parent(p, os),
+        super::OsKind::Windows if !(p.starts_with(b"//") && parts < 2) => {
+            super::parent(p, super::OsKind::Windows)
+        }
+        _ => cut_name(p),
     }
 }
 

@@ -1256,16 +1256,19 @@ mod tests {
                 "{w}"
             );
         }
-        for w in [
-            r"C:\work\repo",
-            r#""C:\work\repo""#,
-            "'c:/work/repo'",
-            "/c/work/repo",
+        // (quoted text of a Bash command is blanked before, as in Perl)
+        let found = Some(&b"C:/work/repo"[..]);
+        for (w, want) in [
+            (r"C:\work\repo", found),
+            ("c:/work/repo", found),
+            ("/c/work/repo", found),
+            (r#""C:\work\repo""#, None),
+            ("'/c/work/repo'", None),
         ] {
             let c = PStr::ascii(&format!("gsd_run query state.load --ws x --cwd {w}"));
             let got = bash_calls(&Val::Str(c));
             let cwd = got.first().and_then(|c| c.cwd.clone()).map(|p| p.b);
-            assert_eq!(cwd.as_deref(), Some(&b"C:/work/repo"[..]), "{w}");
+            assert_eq!(cwd.as_deref(), want, "{w}");
         }
         for (p, want) in [
             ("C:/a/b", true),
