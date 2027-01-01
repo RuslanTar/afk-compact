@@ -5,6 +5,7 @@ use super::perl::S;
 use super::sctx::Sctx;
 use super::sutil::{self, abs_or, abs_path, glue, str_at};
 use crate::corelib::paths::Moved;
+use crate::corelib::settings::Kind;
 use crate::corelib::{settings, util};
 use crate::jsonc::{PStr, Val};
 use std::collections::BTreeSet;
@@ -62,7 +63,8 @@ const TEXTS: &[&str] = &[
 /// Whether a stage's settings.json holds only keys that `begin` writes (this version's or an older one's), each
 /// with a value of its type or none. `begin` and `publish` read no other one: the whole call is Perl's then, before
 /// anything is written. So a key that is not here cannot be read from a stage, and a new one must be put here.
-pub fn as_begun(s: &Val) -> bool {
+/// It is asked of the file's text: a decoded stage has numbers where true and false stood, which no `begin` writes.
+pub fn as_begun(raw: &[u8]) -> bool {
     fn each(v: &Val, ok: impl Fn(&str, &Val) -> bool) -> bool {
         match v {
             Val::Map(kv) => {
@@ -83,11 +85,25 @@ pub fn as_begun(s: &Val) -> bool {
         "ids" => ids(v),
         _ => false,
     };
-    each(s, |k, v| match k {
-        "v" => number(v),
-        "settings" => each(v, |_, v| text(v) || number(v)),
-        "ledger_base" | "ledger_copy" => each(v, file),
-        k => TEXTS.contains(&k) && text(v),
+    // Perl writes a number with an exponent, or of more than 16 digits, as a text
+    let long = |v: &Val| match v {
+        Val::Str(p) => std::str::from_utf8(&p.b).is_ok_and(|t| t.parse::<f64>().is_ok()),
+        _ => false,
+    };
+    let setting = |k: &str, v: &Val| {
+        settings::key(k).is_some_and(|k| match k.kind {
+            Kind::Num => number(v) || long(v),
+            Kind::Bool => number(v),
+            Kind::Dir | Kind::File | Kind::Str => text(v),
+        })
+    };
+    sutil::json_typed(raw).is_some_and(|s| {
+        each(&s, |k, v| match k {
+            "v" => number(v),
+            "settings" => each(v, setting),
+            "ledger_base" | "ledger_copy" => each(v, file),
+            k => TEXTS.contains(&k) && text(v),
+        })
     })
 }
 
@@ -106,9 +122,10 @@ pub fn open_stage(sub: &'static str, dir: Option<&PStr>) -> Result<Stage, End> {
     }
     let dir = dir.0;
     let raw = sutil::read_file(&glue(&[&dir, &"/settings.json"]), Some(262_144));
-    let s = raw.and_then(|r| sutil::json_decode(&r));
+    let raw = raw.ok_or_else(none)?;
+    let s = sutil::json_decode(&raw);
     let mut s = s.filter(util::is_hash).ok_or_else(none)?;
-    if sub == "publish" && !as_begun(&s) {
+    if sub == "publish" && !as_begun(&raw) {
         return Err(End::Perl);
     }
     let sid = str_at(&s, "session_id").filter(|_| util::truthy(s.get("session_id")));
@@ -206,7 +223,7 @@ mod tests {
 
     #[test]
     fn only_what_begin_writes() {
-        let of = |t: &str| as_begun(&sutil::json_decode(t.as_bytes()).unwrap());
+        let of = |t: &str| as_begun(t.as_bytes());
         let others = [
             "null",
             "\"x\"",
@@ -217,22 +234,30 @@ mod tests {
             "[null]",
             "{\"x\":1}",
             "[{}]",
+            "true",
+            "false",
+            "\"1e+25\"",
         ];
         // the key, and which of the others it may be
         let mut keys: Vec<(String, &[usize])> = TEXTS
             .iter()
-            .map(|k| (format!("\"{k}\":@"), &[0, 1][..]))
+            .map(|k| (format!("\"{k}\":@"), &[0, 1, 11][..]))
             .collect();
         for (k, may) in [
             ("\"v\":@", &[0, 2][..]),
             ("\"more\":@", &[]),
             ("\"settings\":@", &[0, 4, 7]),
-            ("\"settings\":{\"any\":@}", &[0, 1, 2]),
+            ("\"settings\":{\"any\":@}", &[]),
+            ("\"settings\":{\"stall_min\":@}", &[0, 2, 11]),
+            ("\"settings\":{\"triggers\":@}", &[0, 2]),
+            ("\"settings\":{\"handoff_root\":@}", &[0, 1, 11]),
+            ("\"settings\":{\"queue_cmd\":@}", &[0, 1, 11]),
+            ("\"settings\":{\"ticket_pattern\":@}", &[0, 1, 11]),
             ("\"ledger_base\":@", &[0, 4]),
             ("\"ledger_copy\":@", &[0, 4]),
-            ("\"ledger_base\":{\"path\":@}", &[0, 1]),
-            ("\"ledger_copy\":{\"path\":@}", &[0, 1]),
-            ("\"ledger_base\":{\"sha256\":@}", &[0, 1]),
+            ("\"ledger_base\":{\"path\":@}", &[0, 1, 11]),
+            ("\"ledger_copy\":{\"path\":@}", &[0, 1, 11]),
+            ("\"ledger_base\":{\"sha256\":@}", &[0, 1, 11]),
             ("\"ledger_base\":{\"epoch\":@}", &[0, 2]),
             ("\"ledger_base\":{\"ids\":@}", &[0, 3, 5]),
             ("\"ledger_base\":{\"more\":@}", &[]),

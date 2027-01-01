@@ -135,12 +135,16 @@ fn begin(o: &Opts) -> Result<PStr, End> {
         topic: slug(o.text("topic")),
         new_line: o.flag("new-line"),
     };
-    let (mut bucket, was, repin) = bucket_of(&mut c, &b, o.flag("topic-explicit"))?;
     let sid_dir = core_calls::sid_dir(&c);
-    let ht = sid_dir
-        .as_ref()
-        .and_then(|d| handoff_turn::open_for_begin(&d.b));
-    let ht = ht.map(|h| sutil::text_deep(&h));
+    let open_turn = || {
+        let d = sid_dir.as_ref()?;
+        handoff_turn::open_for_begin(&d.b).map(|h| sutil::text_deep(&h))
+    };
+    // a stage of the turn that no begin wrote: the call is Perl's before the folder is looked for, which may note a
+    // ticket pattern that ran too long
+    bound_stage(sid_dir.as_ref(), open_turn().as_ref())?;
+    let (mut bucket, was, repin) = bucket_of(&mut c, &b, o.flag("topic-explicit"))?;
+    let ht = open_turn();
     let place = stage_of(&c, &b, &mut bucket, sid_dir.as_ref(), ht.as_ref())?;
     reply(
         &mut c,
@@ -187,6 +191,16 @@ fn bucket_of(c: &mut Sctx, b: &Base, explicit: bool) -> Result<(Bucket, PStr, Op
     Ok((to, was, Some(jsonc::map(r))))
 }
 
+/// The stage that the open handoff turn is bound to, and its settings.
+fn bound_stage(sid_dir: Option<&PStr>, ht: Option<&Val>) -> Result<Option<(PStr, Val)>, End> {
+    let turn = sid_dir.zip(ht.and_then(|h| str_at(h, "ht")));
+    let Some(s) = turn.and_then(|(d, ht)| handoff_turn::stage_of(&d.b, &ht.b)) else {
+        return Ok(None);
+    };
+    let s = util::text(&s);
+    Ok(stage_meta(&s)?.map(|m| (s, m)))
+}
+
 /// The stage bound to the open handoff turn (one handoff a turn), else a new one.
 fn stage_of(
     c: &Sctx,
@@ -195,16 +209,10 @@ fn stage_of(
     sid_dir: Option<&PStr>,
     ht: Option<&Val>,
 ) -> Result<Place, End> {
-    let turn = sid_dir.zip(ht.and_then(|h| str_at(h, "ht")));
-    if let Some((d, ht)) = &turn
-        && let Some(s) = handoff_turn::stage_of(&d.b, &ht.b).map(|s| util::text(&s))
-        && let Some(m) = stage_meta(&s)
-    {
-        if !stage::as_begun(&m) {
-            return Err(End::Perl);
-        }
+    if let Some((s, m)) = bound_stage(sid_dir, ht)? {
         return Ok(bound(s, &m, bucket));
     }
+    let turn = sid_dir.zip(ht.and_then(|h| str_at(h, "ht")));
     let staging = glue(&[&bucket.path, &"/.staging"]);
     let mut new = None;
     for _ in 0..5 {
@@ -233,8 +241,14 @@ fn stage_of(
         let (s, was) = handoff_turn::bind_stage(&d.b, &ht.b, &stage.b)?;
         // another begin bound this turn first: its stage is used, and this one stays empty
         let s = util::text(&s);
-        if was && let Some(m) = stage_meta(&s) {
-            return Ok(bound(s, &m, bucket));
+        if was {
+            let m = stage_meta(&s).inspect_err(|_| {
+                // Perl's whole call makes its own
+                let _ = std::fs::remove_dir(&made);
+            })?;
+            if let Some(m) = m {
+                return Ok(bound(s, &m, bucket));
+            }
         }
     }
     Ok(Place {
@@ -260,17 +274,21 @@ fn bound(stage: PStr, m: &Val, bucket: &mut Bucket) -> Place {
     }
 }
 
-/// skills::begin::_stage_meta.
-fn stage_meta(stage: &PStr) -> Option<Val> {
+/// skills::begin::_stage_meta. Settings that no begin writes make the call Perl's.
+fn stage_meta(stage: &PStr) -> Result<Option<Val>, End> {
     if !sutil::is_dir(stage) {
-        return None;
+        return Ok(None);
     }
-    let raw = sutil::read_file(&glue(&[stage, &"/settings.json"]), Some(262_144))?;
-    let d = sutil::json_decode(&raw).filter(util::is_hash)?;
-    ["nonce", "stem", "bucket"]
-        .iter()
-        .all(|k| util::truthy(d.get(k)))
-        .then_some(d)
+    let raw = sutil::read_file(&glue(&[stage, &"/settings.json"]), Some(262_144));
+    let d = raw.as_deref().and_then(sutil::json_decode);
+    let (Some(raw), Some(d)) = (raw, d.filter(util::is_hash)) else {
+        return Ok(None);
+    };
+    if !stage::as_begun(&raw) {
+        return Err(End::Perl);
+    }
+    let all = ["nonce", "stem", "bucket"];
+    Ok(all.iter().all(|k| util::truthy(d.get(k))).then_some(d))
 }
 
 /// The document the new handoff carries on from, and the ones beside it.

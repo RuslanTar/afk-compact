@@ -513,6 +513,28 @@ pub fn next(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Seen {
     }
 }
 
+/// A call that is Perl's from its start: with Perl ruled out it refuses and has changed nothing. What a
+/// [`Case::handed`] case alone does not show, as its native side may also answer by itself.
+pub fn hands_over(stage: &Stage, dir: &Path, c: &Case) {
+    let mut c = c.clone();
+    c.handed = false;
+    lay(stage, dir, &c);
+    // (the call's stdin, as `command` lays it)
+    let files = |l: Vec<String>| -> Vec<String> {
+        let own = |f: &String| !f.starts_with("\"acct/.stdin\"");
+        l.into_iter().filter(own).collect()
+    };
+    let was = files(left(dir));
+    let o = next(stage, dir, &c, Side::Native);
+    let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+    assert_eq!(
+        (o.code, &*text(&o.out), &*text(&o.err)),
+        (Some(3), "REFUSED: helper-runtime\n", ""),
+        "{c:?}"
+    );
+    assert_eq!(files(o.left), was, "{c:?}");
+}
+
 /// Both sides at once over one folder: their answers, `first` started first, and what they left.
 pub fn at_once(stage: &Stage, dir: &Path, c: &Case, first: Side) -> ([Output; 2], Vec<String>) {
     lay(stage, dir, c);
