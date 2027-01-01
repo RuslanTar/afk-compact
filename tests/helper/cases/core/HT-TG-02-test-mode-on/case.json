@@ -47,7 +47,7 @@
    }
   },
   {
-   "name": "STORE_TEST_OS=msys with STORE_TEST_CYGDRIVE reads a drive-form entry as a folder on a test stage",
+   "name": "STORE_TEST_OS=msys with STORE_TEST_CYGDRIVE reads a drive-form entry as a folder on a test stage (Perl's prune then refuses, as on Windows: HT-PR-05)",
    "argv": [
     "prune"
    ],
@@ -60,10 +60,13 @@
     "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },
    "expect": {
-    "exit": 0,
+    "exit": 3,
+    "stdout_has": [
+     "\\AREFUSED: prune-on-windows$"
+    ],
     "stdout_lacks": [
      "not an absolute path",
-     "REFUSED"
+     "protected-root"
     ]
    }
   },
