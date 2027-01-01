@@ -1,0 +1,163 @@
+{
+ "id": "AT-AP-53 (a second yes after a used one)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "note": "at a compaction the time of a used mark decides: an approval of the same act is valid when the user said yes again after that use, and asked again when there was only the one yes",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feat/x",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "config",
+      "remote.origin.url",
+      "git@github.com:acme/app.git"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/hotfix",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/staging",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/main",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194000, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"/x\", \"worktree\": \"/x\", \"source\": \"startup\", \"ts\": \"2026-10-21T12:50:00+03:00\"}"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/feat/labels",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/develop",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/release/1.2",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t1/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-10-21T13:49:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The page is built. Shall I push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u1\", \"timestamp\": \"2026-10-21T13:50:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"u2\", \"timestamp\": \"2026-10-21T13:55:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Pushed. The fix is built too. Shall I push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u3\", \"timestamp\": \"2026-10-21T14:00:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/t1.md",
+     "content": "# x\n## Approvals\n- U-1: approval \"yes\" — action push main · targets branch main @ 1a2b3c4 · once · used 2026-10-21 13:54 +0300\n- U-2: approval \"yes\" — action push main · targets branch main @ 2b3c4d5 · once · not yet used\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t2/$SID.jsonl",
+     "content": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-10-21T13:49:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The page is built. Shall I push to main?\"}]}}\n{\"type\": \"user\", \"uuid\": \"u1\", \"timestamp\": \"2026-10-21T13:50:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"u2\", \"timestamp\": \"2026-10-21T13:55:00+03:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Pushed.\"}]}}\n"
+    },
+    {
+     "write": "$TMP/t2.md",
+     "content": "# x\n## Approvals\n- U-1: approval \"yes\" — action push main · targets branch main @ 1a2b3c4 · once · used 2026-10-21 13:54 +0300\n- U-2: approval \"yes\" — action push main · targets branch main @ 2b3c4d5 · once · not yet used\n"
+    }
+   ]
+  },
+  {
+   "name": "the user said yes again after the use: the second approval is checked",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/t1.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t1/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-2 push main"
+    ],
+    "stdout_lacks": [
+     "of the same act is used",
+     "redefined"
+    ]
+   }
+  },
+  {
+   "name": "one yes, and it was used: the second line is asked again",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/t2.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t2/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(unchecked, re-ask\\): U-2 \\(U-1 of the same act is used\\)"
+    ],
+    "stdout_lacks": [
+     "\\(checked\\): U-2",
+     "redefined"
+    ]
+   }
+  }
+ ]
+}

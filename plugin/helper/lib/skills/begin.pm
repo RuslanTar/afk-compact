@@ -28,7 +28,7 @@ use skills::stage;
 # printed. handoff_turn and resumed only when a plugin handoff turn is open;
 # trimmed only when the reply leaves list entries out; plugin_notice only when sessions
 # started since this one run another plugin version (0.1.3, lib/plugver.pm); ledger_in_copy only
-# when a newer summary copy of the own chain has U- rows its previous file lacks (0.1.28).
+# when a newer summary copy of the own chain has U- rows its previous file lacks (0.1.29).
 our @KEYS = qw(checked_at session repo worktree branch head porcelain ahead behind in_progress
                store_root bucket stem stage nonce previous_handoff previous_kind previous_sid8 previous_stamp
                own_previous_handoff carry_notice next_ids own_latest newer_foreign ownership gsd
@@ -154,7 +154,7 @@ sub run {
     my @own = grep { $is_own->($_) } @cands;
     my @pred = grep { $is_pred->($_) } @cands;
     my @own_chain = grep { $is_own->($_) || $is_pred->($_) } @cands;
-    # 0.1.28: a folder without a handoff of the own chain (a new topic): the chain's last handoff
+    # 0.1.29: a folder without a handoff of the own chain (a new topic): the chain's last handoff
     # elsewhere goes on here, so no ruling stays behind; --new-line starts without it.
     my $moved = @own_chain || $o->{'new-line'} ? undef : _elsewhere($ctx, [ $sid, map { $_->{sid} } @$chain ], $b->{path}, $bucket);
     if ($moved) {
@@ -296,7 +296,7 @@ sub run {
         $out{resumed} = \1 if $resumed;
     }
 
-    # 0.1.28: the draft leaves unchanged ledger lines out and publish puts them back from the own
+    # 0.1.29: the draft leaves unchanged ledger lines out and publish puts them back from the own
     # chain's previous file as it is now: the stage keeps a byte copy of it ($LEDGER_BASE), its sha256
     # and its ledger ids (skills::publish::_ledger_base reads them).
     my $lb = ($kind // '') eq 'foreign' ? $own_prev : $base;

@@ -13,9 +13,9 @@
 #   code, decision  as in regex.tsv (decision: escape on Windows, or not a file name)
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 path joins with a user-data variable: 67
+#   S1 path joins with a user-data variable: 68
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '[\x22\x27][^\x22\x27]*%-?\d*[sd]/[^\x22\x27]*[\x22\x27]|[\x22\x27][^\x22\x27]*/%-?\d*[sd][^\x22\x27]*[\x22\x27]|\x22[^\x22]*[$@][^\x22]*/[^\x22]*\x22|\x22[^\x22]*/[^\x22]*[$@][^\x22]*\x22|\.\s*[\x22\x27]/|[\x22\x27]/[\x22\x27]\s*\.|\bjoin\s*\(?\s*[\x22\x27]/[\x22\x27]|\bqq\s*\{[^{}]*[$@][^{}]*/[^{}]*\}|\bqq\s*\{[^{}]*/[^{}]*[$@][^{}]*\}|\bqq\s*\([^()]*[$@][^()]*/[^()]*\)|\bqq\s*\([^()]*/[^()]*[$@][^()]*\)|\bqq\s*\[[^\[\]]*[$@][^\[\]]*/[^\[\]]*\]|\bqq\s*\[[^\[\]]*/[^\[\]]*[$@][^\[\]]*\]|\bqq\s*<[^<>]*[$@][^<>]*/[^<>]*>|\bqq\s*<[^<>]*/[^<>]*[$@][^<>]*>|\bqq\s*\|[^|]*[$@][^|]*/[^|]*\||\bqq\s*\|[^|]*/[^|]*[$@][^|]*\||\bqq\s*![^!]*[$@][^!]*/[^!]*!|\bqq\s*![^!]*/[^!]*[$@][^!]*!|\bsprintf\s*\(\s*[\x22\x27][^\x22\x27]*%s/|\bcat(?:file|dir)\b|File::Spec|\bchr\s*\(\s*(?:47|0x2[fF]|057)\s*\)|\bsprintf\s*\([^;]*,\s*[\x22\x27]/[\x22\x27]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -e '\$\{?\w*(?:ticket|branch|lane|bucket|stem|slug|title|label|project|topic)\w*|\{\s*[\x27\x22]?\w*(?:ticket|branch|lane|bucket|stem|slug|title|label|project|topic)\w*[\x27\x22]?\s*\}' | wc -l
-# Rows: 67
+# Rows: 68
 site	sub	in	user_data	form	decision	code
 plugin/helper/cmd/trial-save.pl:95	run	code	$ticket,$r->{slug}	concat		my $p = trial::write_shadow(trial::dir() . "/old/$repo/$ticket", "${stamp}_${sid8}_" . trial::clean_slug($r->{slug}), $trial::OLD_EXT, $red);
 plugin/helper/cmd/trial-save.pl:105	run	code	$ticket	concat		my $p = trial::write_shadow(trial::dir() . "/native/$repo/$ticket", "${stamp}_${sid8}_$k", $trial::NATIVE_EXT, $red);
@@ -32,7 +32,7 @@ plugin/helper/lib/gsd.pm:234	transcript_path	string	$slug	interp		my $p = "$cfg/
 plugin/helper/lib/rulingspages.pm:186	others	string	$bucket	interp		next unless $f =~ /\A[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}_[^\/]+\.md\z/ && -f "$bucket/$f" && !-l "$bucket/$f";
 plugin/helper/lib/rulingspages.pm:187	others	string	$bucket	interp		my $raw = util::read_file("$bucket/$f", 8192) // next;
 plugin/helper/lib/rulingspages.pm:194	others	string	$bucket	interp		$newest{$os} = { sid => $os, path => "$bucket/$f", date => $fm->{date}, epoch => $e } if !$newest{$os} || $e > $newest{$os}{epoch};
-plugin/helper/lib/skills/approvals.pm:3599	transcript_path	string	$slug	interp		my $p = "$cfg/projects/$slug/$sid.jsonl";
+plugin/helper/lib/skills/approvals.pm:3606	transcript_path	string	$slug	interp		my $p = "$cfg/projects/$slug/$sid.jsonl";
 plugin/helper/lib/skills/begin.pm:94	run	string	$topic	interp		my $want = "$ctx->{root}/$g->{repo}/$topic";
 plugin/helper/lib/skills/begin.pm:124	run	string	$bucket	interp		$stage = "$bucket/.staging/$id->{sid8}-$nonce";
 plugin/helper/lib/skills/begin.pm:129	run	string	$bucket	interp		skills::util::mkdir_p("$bucket/.staging");
@@ -48,7 +48,7 @@ plugin/helper/lib/skills/export.pm:38	plan	string	$topic,$stem	interp		rel_root 
 plugin/helper/lib/skills/export.pm:112	write_export	string	$plan->{stem}	interp		my $tmp = "$plan->{dir}/.$plan->{stem}.md.tmp-$$";
 plugin/helper/lib/skills/heal.pm:80	script_state	string	$bucket	interp		my $abs = $r->{script} =~ m{\A/} ? $r->{script} : "$bucket/$r->{script}";
 plugin/helper/lib/skills/jobs.pm:454	transcript_of	string	$slug	interp		my $p = "$cfg/projects/$slug/$origin.jsonl";
-plugin/helper/lib/skills/lint.pm:416	lint	string	$in->{bucket}	interp		my $abs = $sp =~ m{\A/} ? $sp : "$in->{bucket}/$sp";
+plugin/helper/lib/skills/lint.pm:417	lint	string	$in->{bucket}	interp		my $abs = $sp =~ m{\A/} ? $sp : "$in->{bucket}/$sp";
 plugin/helper/lib/skills/project_cmd.pm:193	copy	string	$topic	interp		my $dest = "$ctx->{root}/$w->{repo}/$topic/" . File::Basename::basename($x->{path});
 plugin/helper/lib/skills/prune.pm:106	_docs	string	$bucket	interp		my $bucket = "$root/$repo/$b";
 plugin/helper/lib/skills/prune.pm:107	_docs	string	$bucket	interp		my @files = map { [ "$bucket/$_", 'handoff' ] } grep { /\.md\z/ && !-l "$bucket/$_" && -f _ } skills::util::list_dir($bucket);
@@ -66,10 +66,11 @@ plugin/helper/lib/skills/prune.pm:257	_units_handoff	string	$bucket,$stem	interp
 plugin/helper/lib/skills/prune.pm:276	_units_disposable	string	$stem	interp		push @u, { kind => 'disposable', path => "$root/$day/$name", day => $day, stem => $stem,
 plugin/helper/lib/skills/publish.pm:119	run	string	$s->{bucket},$s->{stem}	interp		my $xplan = $repo ? skills::export::plan($m, "$s->{bucket}/$s->{stem}.md") : undef;
 plugin/helper/lib/skills/publish.pm:137	run	string	$s->{bucket}	interp		my $spent = skills::approvals::spent([ $own_path, map { my $b = $_; map { my $f = $_; $f =~ /\.md\z/ && (grep { index($f, "_${_}_") > 0 } @line) ? "$b/$f" : () } skills::util::list_dir($b) } @{ skills::store::twin_buckets($ctx, $s->{bucket…
-plugin/helper/lib/skills/publish.pm:397	run	string	$bucket,$s->{stem}	interp		my $edir = "$bucket/evidence/$s->{stem}";
-plugin/helper/lib/skills/publish.pm:415	run	string	$bucket	interp		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
-plugin/helper/lib/skills/publish.pm:485	run	string	$bucket,$s->{stem}	interp		my $tmp = "$bucket/.$s->{stem}.md.publish-$$-" . int(rand(1e6));
-plugin/helper/lib/skills/publish.pm:729	_newer_own	string	$s->{bucket}	interp		map { my $b = $_; map { "$b/$_" } skills::util::list_dir($b) } @{ skills::store::twin_buckets($ctx, $s->{bucket}) };
+plugin/helper/lib/skills/publish.pm:159	run	string	$s->{bucket}	interp		my ($p) = grep { -f $_ } map { "$_/$f" } (defined $own_path ? File::Basename::dirname($own_path) : ()), @{ skills::store::twin_buckets($ctx, $s->{bucket}) };
+plugin/helper/lib/skills/publish.pm:405	run	string	$bucket,$s->{stem}	interp		my $edir = "$bucket/evidence/$s->{stem}";
+plugin/helper/lib/skills/publish.pm:423	run	string	$bucket	interp		my $abs = $sp =~ m{\A/} ? $sp : "$bucket/$sp";
+plugin/helper/lib/skills/publish.pm:493	run	string	$bucket,$s->{stem}	interp		my $tmp = "$bucket/.$s->{stem}.md.publish-$$-" . int(rand(1e6));
+plugin/helper/lib/skills/publish.pm:737	_newer_own	string	$s->{bucket}	interp		map { my $b = $_; map { "$b/$_" } skills::util::list_dir($b) } @{ skills::store::twin_buckets($ctx, $s->{bucket}) };
 plugin/helper/lib/skills/session_cmds.pm:93	pin	string	$bucket	interp		$bucket = "$root/$rel" if $from ne $root;
 plugin/helper/lib/skills/stage.pm:54	open_stage	string	$s->{bucket},$bucket	interp		$s->{bucket} = $now . substr($bucket, length $was) if index($bucket, "$was/") == 0 && $now ne $was;
 plugin/helper/lib/skills/store.pm:168	twin_buckets	string	$bucket	interp		return [ $bucket, grep { -d $_ && (skills::util::abs_path($_) // $_) ne $b } map { "$_/$rel" } @roots ];

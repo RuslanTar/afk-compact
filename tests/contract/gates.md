@@ -12,7 +12,7 @@ Patterns list below. `tools/contract-gates --write` rewrites the derived cells a
 list, and keeps the rest. Pattern text in the other cells and sections is a hand-written summary,
 and nothing checks it against tools/gates.
 
-Gates: 43, in `tools/gates --only` order.
+Gates: 44, in `tools/gates --only` order.
 
 Columns: **Test ids** are the ids of the gate's entry in the usage text, plus the ids on its
 first line: AT-P-05 (names, user-path, markers), BT-01 (stale-name), BT-08 (attribution).
@@ -69,6 +69,7 @@ patterns, written with `/`, would not match. The Windows cell says what else dif
 | `report-skill` | AT-WB-15, AT-RS-01 | skills/report/SKILL.md (description, one `<store> report` call, no log reads, REVEAL/COPY not run) | no | unchanged | unchanged | unchanged | none | same |
 | `no-age-rule` | AT-ST-06 | plugin/helper/lib/reconcile.pm, plugin/helper/lib/copies.pm and plugin/helper/lib/postcompact.pm: no code line matches FILE_TIME (file-time reads; see Patterns) | yes | an ast-grep rule banning `ModTime()` and `Sys()` stat times in the age-sensitive packages | an ast-grep rule over the reconcile, copies and postcompact modules banning `.modified()`, `.accessed()`, `.created()`; any method or field whose name holds `mtime`, `atime`, `ctime`, `birthtime`, `last_write_time`, `last_access_time` or `creation_time` on a type from `std::os::unix::fs::MetadataExt` (`mtime`, `mtime_nsec`, `atime_nsec`, `ctime_nsec`), `std::os::linux::fs::MetadataExt` and `std::os::macos::fs::MetadataExt` (`st_mtime`, `st_atime`, `st_ctime`, `st_birthtime` and their `_nsec` forms) or `std::os::windows::fs::MetadataExt` (`last_write_time`, `last_access_time`, `creation_time`); `libc::stat`, `libc::fstat`, `libc::lstat` and the `st_mtime`/`st_mtimespec` fields of `libc::stat`; and the `filetime` crate. Each banned form gets one planted fault the rule must catch | a rule banning `mtime`, `mtimeMs`, `atime`, `ctime` and `birthtime` of fs.Stats in those modules | R2 | the same source rule; Windows has a creation time and last-write and last-access times, which `.created()` and `std::os::windows::fs::MetadataExt`'s `creation_time()`, `last_write_time()` and `last_access_time()` read: all banned (the rule above names them) |
 | `perl-utf8` | AT-P5-06 | every .pm and .pl under plugin/helper: non-ASCII on a code line needs `use utf8` | yes | none needed: Go source is UTF-8 by definition | none needed: rustc refuses source that is not UTF-8 | none needed: the bundle is read as UTF-8 | retired (kept while Perl ships) | none |
+| `one-sub` | AT-P5-13 | every .pm and .pl under plugin/helper, read together: no named sub with a body is defined twice in one package (`main` file by file) | yes | none needed: the Go compiler refuses a second definition | none needed: rustc refuses a second definition | none needed: the type check refuses a second definition | retired (kept while Perl ships) | none |
 | `approvals` | — | the `## Approvals` skeleton and §4.2 block of skills/handoff/references/handoff-template.md, Rule 3 of skills/resume/SKILL.md, step 4 of assets/resume-context.txt, §12 and sections_main of assets/handoff-spec.md, the explicit-gate lists of skills/handoff/SKILL.md, assets/handoff-instructions.txt and skills/resume/references/self-heal.md, and every text for the banned wordings | no | unchanged | unchanged | unchanged | none | same |
 | `model-pin` | — | every .ts under hooks/ (the compact, submit and command calls: no model, effort, fallback model or agent), `.claude-plugin/plugin.json` userConfig keys (none names a model) | no | unchanged: the mod stays TypeScript | unchanged: the mod stays TypeScript | unchanged | none | same |
 | `queue-text` | AT-QA-06 | assets/queue.md (## Handoff, ## Resume, at most 1,600 bytes, the R8 `Queue:` line), the pointer lines of skills/handoff/SKILL.md, skills/handoff/references/handoff-template.md and skills/resume/SKILL.md | no | unchanged | unchanged | unchanged | none | same |
@@ -287,6 +288,8 @@ names any pattern that changed, so a change in tools/gates (finding 2's fix, say
 - `export-schema` `EV_WRITERS[3]`: `r"\blog\(\s*[a-z]+,\s*[a-zA-Z.()]+,\s*'([a-z][a-z0-9_]+)'"`
 - `no-age-rule` `FILE_TIME`: `r"(?:^|[\s(!])-[MAC]\s+[$\"'_]|\bstat\s*\(.*\)\s*\)?\s*\[\s*(?:8|9|10)\s*\]|\$s\[\s*(?:8|9|10)\s*\]|" r"->\s*mtime\b|\bmtime\b"`
 - `perl-utf8` `USE_UTF8`: `r"^\s*use\s+utf8\s*;"`
+- `one-sub` `PERL_PACKAGE`: `r"\s*package\s+([\w:]+)"`
+- `one-sub` `PERL_SUB`: `r"\s*sub\s+(\w+)\s*(?:\([^)]*\)\s*)?(\{|#|$)"`
 - `store-flags` `ATTRIBUTION`: `r"(?:(?<=\\[nrt])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})|(?<=%[0-9a-f]{2})|(?<![^\W_]))(?:Co-Authored-By|Generated with|noreply@anthropic\.com|claude\.ai/code)(?![^\W_])"`
 - `store-flags` `MARKERS`: `r"<!--|\{\{"`
 - `store-flags` `BYTE_TEXT`: `rb"(?:[\t\x20-\x7e]|[\xc2-\xdf][\x80-\xbf]|[\xe0-\xef][\x80-\xbf]{2}|[\xf0-\xf4][\x80-\xbf]{3}){6,}"`
@@ -352,6 +355,8 @@ names any pattern that changed, so a change in tools/gates (finding 2's fix, say
 - `store-flags` `NEGATED_LOG_READ`: `r"\b(?:Do not|Never|never|don't)\b[^.]*\b(?:read|open|grep)\b[^.]*\blogs?\b"`
 - `store-flags` `FILE_TIME`: `r"(?:^|[\s(!])-[MAC]\s+[$\"'_]|\bstat\s*\(.*\)\s*\)?\s*\[\s*(?:8|9|10)\s*\]|\$s\[\s*(?:8|9|10)\s*\]|" r"->\s*mtime\b|\bmtime\b"`
 - `store-flags` `USE_UTF8`: `r"^\s*use\s+utf8\s*;"`
+- `store-flags` `PERL_PACKAGE`: `r"\s*package\s+([\w:]+)"`
+- `store-flags` `PERL_SUB`: `r"\s*sub\s+(\w+)\s*(?:\([^)]*\)\s*)?(\{|#|$)"`
 - `store-flags` `APPROVALS_BANNED`: `r"approvals never carry|Approvals \(verified\)"`
 - `store-flags` `GATE_CARRY_LINE`: `r"production write.*force-push, published-history rewrite"`
 - `store-flags` `MODEL_PIN_CALL`: `r"\$\.(session\.compact|prompt\.submit|command\.run)\s*\("`

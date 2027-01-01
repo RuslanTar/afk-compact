@@ -1,5 +1,5 @@
 package ledgermerge;
-# lib/ledgermerge.pm: the ledger of a handoff (0.1.28). The draft holds only what is new or changed;
+# lib/ledgermerge.pm: the ledger of a handoff (0.1.29). The draft holds only what is new or changed;
 # merge() puts the rest of the own chain's previous file back, and verify() reads the written text
 # against that file with a reader of its own. Pure text functions, no I/O (skills::core passes the
 # spec's literals, as for ledger.pm). A saved summary copy keeps ledger.pm's check and carry.
@@ -27,8 +27,9 @@ package ledgermerge;
 #     line and is never put back: one the draft leaves out is named.
 #   - What the lint would refuse (o{bad}) is never put back and never gone in silence: where the old
 #     text would stand, a note says that it is withheld and which line of which file has it. Publish
-#     refuses once for it, then names it as lost. No note for an item that a mark ends (retired), nor
-#     for a quoted text when the draft's line quotes a new one in its place.
+#     refuses once for it, then names it as lost. No note for an item that a mark of the draft ends
+#     (retired; for D- and X- any mark), nor for a quoted text when the draft's line quotes a new one in
+#     its place. The note keeps its id for the old item: unfold gives that line to the reuse check.
 #   - Any other line of the base's ledger sections that the draft does not have is named by number.
 #
 #   merge(base, draft, %o) -> {text, add => [{text, sec, id, ids}…], and lists of ids: carried,
@@ -43,6 +44,8 @@ package ledgermerge;
 #   one_id(base, draft, %o) -> (base, draft, [draft line index of each line]): both with one line an id
 #       for an item written out under several (a draft line that the base has too stays)
 #   place(n, %o) -> `line <n> of <file>`, the words for where a base line stands
+#   unfold(text, sub (file, n) -> that line or undef) -> the text with each withheld line as it was,
+#       only to compare items: never for a file or a message
 #   ids(text, %o) -> the ids that lead the entries of the text's ledger sections
 #   ended(text, %o) -> the ids that a Superseded mark of the text ends
 #   in_copy(copy, base, draft, %o) -> the U- ids of a later summary copy that neither file covers
@@ -258,6 +261,11 @@ sub place { my ($n, %o) = @_; my $f = $o{from} || {}; return 'line ' . ($n + ($f
 
 # What stands for a text that may not be written.
 sub _held { my ($n, $o) = @_; return 'withheld: a secret or a private path is in it; the old text is ' . place($n, %$o) }
+sub unfold {
+    my ($text, $line) = @_;
+    return $text unless defined $text;
+    return join "\n", map { /\bwithheld: .*; the old text is line ([0-9]+) of (\S+)\s*\z/ ? $line->($2, $1) // $_ : $_ } split /\n/, $text, -1;
+}
 sub _held_line { my ($toks, $n, $o) = @_; return '- ' . (@$toks ? join(', ', @$toks) . ': ' : '') . _held($n, $o) }
 
 sub _item {
@@ -395,8 +403,8 @@ sub merge {
     my $tell = sub { my ($b, $k, @i) = @_; $r{told}{ $b->{n} + 1 . " $_" } = $k for @i; $say->($k, @i) if $r{$k} && $k !~ /\A(?:withheld|changed|renumbered)\z/ };
     my $hold = sub {
         my ($b, @i) = @_;
-        # what a mark ends needs no note
-        if (!grep { !$ended{$_} && !$was{$_} } @i) { $tell->($b, 'retired', @i); return 0 }
+        # what a mark ends needs no note; an older mark ends no U- item (it stays beside the mark)
+        if (!grep { !$ended{$_} && ($_ =~ /\AU-/ || !$was{$_}) } @i) { $tell->($b, 'retired', @i); return 0 }
         $tell->($b, 'withheld', @i, 'line ' . ($b->{n} + 1));
         push @{ $r{withheld} }, map { { name => $_, n => $b->{n} + 1 } } @i;
         return 1;

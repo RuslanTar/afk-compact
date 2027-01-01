@@ -7,7 +7,7 @@ use skills::util;
 use skills::cli;
 use skills::ctx;
 
-# The byte copy begin keeps of the file the unchanged ledger lines come from (0.1.28).
+# The byte copy begin keeps of the file the unchanged ledger lines come from (0.1.29).
 our $LEDGER_BASE = "ledger-base.md";
 # The ids of the approvals publish has named as left out, one a line: named once before the save.
 our $APPR_TOLD = "approvals-told";

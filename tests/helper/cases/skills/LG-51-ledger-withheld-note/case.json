@@ -175,7 +175,7 @@
   },
   {
    "write": "$STAGE/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"never write to the store behind the old token\" — scope db; user\n- U-3: done long ago\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"never write to the old store, not even on staging\" — scope db; user\n- U-3: done long ago\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
    "name": "the notes carry until the line is written out",
@@ -204,7 +204,7 @@
       "path": "$ROOT/repo/LAB-7/$STEM.md",
       "has": [
        "(?m)^- U-3: done long ago — words kept: .*ask me before each deploy.*the old text is line ",
-       "(?m)^- U-1: \"never write to the store behind the old token\" — scope db; user$",
+       "(?m)^- U-1: \"never write to the old store, not even on staging\" — scope db; user$",
        "(?m)^- U-2: withheld: a secret or a private path is in it; the old text is line 13 of 2026-10-21_09-00-00_11111111_retry\\.md$",
        "(?m)^- D-2: withheld: a secret or a private path is in it; the old text is line 18 of 2026-10-21_09-00-00_11111111_retry\\.md$"
       ],

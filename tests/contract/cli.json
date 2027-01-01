@@ -4554,22 +4554,22 @@
           "form": "lines",
           "pattern": ["^(LINT|ADVISORY) \\S+( .*)?$", "^LOST .+: .+$", "^  why: .+ · fix: .+$"],
           "note": "every lint line as built; after the first line of each id `  why: <why> · fix: <fix>`",
-          "src": "plugin/helper/lib/skills/publish.pm:296",
+          "src": "plugin/helper/lib/skills/publish.pm:304",
           "anchor": "skills::cli::say(\"LINT $_->[0] $_->[1]\")",
           "sites": [
-            "plugin/helper/lib/skills/publish.pm:329",
-            "plugin/helper/lib/skills/publish.pm:367",
-            "plugin/helper/lib/skills/publish.pm:368",
-            "plugin/helper/lib/skills/publish.pm:379",
-            "plugin/helper/lib/skills/publish.pm:380",
-            "plugin/helper/lib/skills/publish.pm:294",
-            "plugin/helper/lib/skills/publish.pm:320",
-            "plugin/helper/lib/skills/publish.pm:538",
-            "plugin/helper/lib/skills/publish.pm:306",
-            "plugin/helper/lib/skills/publish.pm:309",
-            "plugin/helper/lib/skills/publish.pm:315",
-            "plugin/helper/lib/skills/publish.pm:318",
-            "plugin/helper/lib/skills/publish.pm:516"
+            "plugin/helper/lib/skills/publish.pm:337",
+            "plugin/helper/lib/skills/publish.pm:375",
+            "plugin/helper/lib/skills/publish.pm:376",
+            "plugin/helper/lib/skills/publish.pm:387",
+            "plugin/helper/lib/skills/publish.pm:388",
+            "plugin/helper/lib/skills/publish.pm:302",
+            "plugin/helper/lib/skills/publish.pm:328",
+            "plugin/helper/lib/skills/publish.pm:546",
+            "plugin/helper/lib/skills/publish.pm:314",
+            "plugin/helper/lib/skills/publish.pm:317",
+            "plugin/helper/lib/skills/publish.pm:323",
+            "plugin/helper/lib/skills/publish.pm:326",
+            "plugin/helper/lib/skills/publish.pm:524"
           ],
           "loose": "one pattern for several prints, or a print with fixed text the pattern leaves open: the exact texts are at its src and sites; a port prints those texts, which this pattern only bounds"
         },
@@ -4578,28 +4578,28 @@
           "form": "line",
           "pattern": "^Wrote handoff to: .+$",
           "note": "the receipt",
-          "src": "plugin/helper/lib/skills/publish.pm:552",
+          "src": "plugin/helper/lib/skills/publish.pm:560",
           "anchor": "skills::cli::say(\"Wrote handoff to: $path\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Exported to repository: .+ \\(untracked; review and commit it yourself\\)$",
-          "src": "plugin/helper/lib/skills/publish.pm:561",
+          "src": "plugin/helper/lib/skills/publish.pm:569",
           "anchor": "skills::cli::say(\"Exported to repository: $x->{rel} (untracked; review and commit it yourself)\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Export refused: .+$",
-          "src": "plugin/helper/lib/skills/publish.pm:565",
+          "src": "plugin/helper/lib/skills/publish.pm:573",
           "anchor": "skills::cli::say(\"Export refused: $why\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Not exported: repository asks for repo mode; accept it by adding .+ to repo_roots in /config$",
-          "src": "plugin/helper/lib/skills/publish.pm:570",
+          "src": "plugin/helper/lib/skills/publish.pm:578",
           "anchor": "skills::cli::say(\"Not exported: repository asks for repo mode;"
         },
         {
@@ -4613,15 +4613,15 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/publish.pm:572"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/publish.pm:580"},
         "3": {
           "meaning": "refused: the result so far, then `REFUSED: <reason>` and any lines after it",
           "src": "plugin/helper/lib/skills/cli.pm:43",
           "writes_before": {
-            "src": "plugin/helper/lib/skills/publish.pm:763",
+            "src": "plugin/helper/lib/skills/publish.pm:771",
             "anchor": "$ctx->log('handoff_publish', $row);",
-            "what": "a refusal after _attempt has appended a line to the bucket's attempts.log, and _refuse logs a handoff_publish row with result REFUSED:<class> before it dies; the lint refusal (publish.pm:336) logs a handoff_publish row with result REFUSED:lint the same way",
-            "cites": [{"at": "plugin/helper/lib/skills/publish.pm:336", "has": ["die skills::cli::refuse(sprintf('lint (%d blocking); draft kept"]}]
+            "what": "a refusal after _attempt has appended a line to the bucket's attempts.log, and _refuse logs a handoff_publish row with result REFUSED:<class> before it dies; the lint refusal (publish.pm:344) logs a handoff_publish row with result REFUSED:lint the same way",
+            "cites": [{"at": "plugin/helper/lib/skills/publish.pm:344", "has": ["die skills::cli::refuse(sprintf('lint (%d blocking); draft kept"]}]
           }
         },
         "64": {
