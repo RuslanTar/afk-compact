@@ -438,7 +438,7 @@
     },
     "ledger-id-reuse": {
       "why": "an id names one item across the chain; a reused id makes the next session read one item as another",
-      "fix": "give the new item the next free id (begin's next_ids) and keep the earlier line, or write Superseded: <old id> by <new id> (<stamp>)"
+      "fix": "give the new item the free id named here and keep the earlier line, or write Superseded: <old id> by <new id> (<stamp>)"
     },
     "approval-shape": {
       "why": "the next session can act on an approval only when it can check its scope",
@@ -486,7 +486,7 @@
     },
     "section-cap": {
       "why": "one section crowds out the others",
-      "fix": "list it in the report; alone it starts no Edit round; in a round another line starts, cut that section toward its template §2 cap if §2 allows"
+      "fix": "list it in the report; alone it starts no round; in a round another line starts, cut that section toward its template §2 cap if §2 allows"
     },
     "code-block": {
       "why": "code is recoverable from the repository",
@@ -514,11 +514,47 @@
     },
     "ledger-changed": {
       "why": "ledger lines carry unchanged, so the chain keeps one wording per id",
-      "fix": "none needed when the line states the item's new state; else keep the earlier text, or supersede it"
+      "fix": "none needed when your line says all that still holds; else name the lost part in the report"
     },
     "ledger-carried": {
       "why": "a ledger line leaves the chain only through a Superseded line",
-      "fix": "none needed: publish copies them unchanged into the written file; list them in the report"
+      "fix": "none needed: publish copies them into the written file"
+    },
+    "ledger-in-copy": {
+      "why": "the user said this before the last compaction, and only its saved copy has it",
+      "fix": "none needed for rows that no longer bind; name the others in the report"
+    },
+    "ledger-withheld": {
+      "why": "the old text holds a secret or a private path, so the handoff has only a note that says where it is",
+      "fix": "name each id and that place in the report: the user's words are not in this handoff; in the next one write the line out again without the value"
+    },
+    "ledger-unnumbered": {
+      "why": "publish puts back no line without an id, and no note over several ids once the draft wrote each of them anew",
+      "fix": "none needed when they no longer matter; next time write the point as a U- or D- line"
+    },
+    "ledger-restored": {
+      "why": "these were still missing from the finished text, so publish put the old lines back",
+      "fix": "none needed: read them beside your own lines"
+    },
+    "ledger-newer": {
+      "why": "this session saved another handoff after begin, so its lines are the newest",
+      "fix": "none needed: publish puts its lines back too"
+    },
+    "ledger-missing": {
+      "why": "the previous handoff had these ids and the draft, written as the whole ledger, does not",
+      "fix": "name them in the report, with the previous handoff's path"
+    },
+    "ledger-words": {
+      "why": "your line for this id lacks the user's words or the decision's text, and those stay in the chain",
+      "fix": "none needed: publish adds them to your line after words kept: or earlier text:"
+    },
+    "ledger-retired": {
+      "why": "the text of these ids leaves the ledger through the draft's own line",
+      "fix": "none needed when the whole item is replaced; else name the part that still holds in the report"
+    },
+    "approval-dropped": {
+      "why": "publish never puts an approval back, so the next session asks for it again",
+      "fix": "none needed when used or ended; else write it with its present state, or, once saved, say in the report that the next session asks"
     },
     "recipe-mismatch": {
       "why": "a recorded job is relaunched only byte for byte",
@@ -588,7 +624,16 @@
       "approval-standing-words",
       "approval-unchecked",
       "ledger-changed",
-      "ledger-carried"
+      "ledger-carried",
+      "ledger-in-copy",
+      "ledger-words",
+      "ledger-retired",
+      "ledger-withheld",
+      "ledger-unnumbered",
+      "ledger-restored",
+      "ledger-newer",
+      "ledger-missing",
+      "approval-dropped"
     ],
     "repo_mode_only": [
       "private-path"

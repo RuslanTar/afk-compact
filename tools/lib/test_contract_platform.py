@@ -754,7 +754,7 @@ class Planted(unittest.TestCase):
                  r"^CITE W-HOOK-1 today: src/launcher\.tmpl:127-139 is no range of the item's src"),
                 ("W-HOOK-1", "today", "(:410, :417, :463)", "(:240-241, :417, :463)",
                  r"^CITE W-HOOK-1 today: :240-241 \(read as src/launcher\.tmpl:240-241, "),
-                ("W-PATH-7", "today", "(spec.gen.ts:603-615:", "(spec.gen.ts:495-507:",
+                ("W-PATH-7", "today", "(spec.gen.ts:648-660:", "(spec.gen.ts:495-507:",
                  r"^CITE W-PATH-7 today: spec\.gen\.ts:495-507 is no range of the item's src"),
                 ("W-MOD-2", "rule", "", " (platforms.ts:3)", r"^CITE NOFILE W-MOD-2 rule: platforms\.ts:3 names no file")):
             with self.subTest(item=iid, new=new):
@@ -1107,7 +1107,7 @@ class Planted(unittest.TestCase):
                 f.write(t.replace(old, new, 1))
         self.fails(r"^SRC W-PROC-4 plugin/helper/lib/skills/wait\.pm:67-68: \[.*POSIX::_exit\(128 \+ 2\).*\] not in the lines",
                    r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:645,664-667: \['POSIX::_exit\(128 \+ 15\)'\] not in the lines",
-                   r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:550,557: ",
+                   r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:658,665: ",
                    r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,28-30,37,44,51,58,65,72: lines 7 hold none of ",
                    r"^SRC W-HOOK-1 src/launcher\.tmpl:212-223: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
 

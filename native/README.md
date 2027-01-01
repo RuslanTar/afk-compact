@@ -443,11 +443,21 @@ rc::cc_version (rc::note_dispatch, hooks too).
 
 - **`/i` and characters that fold to several letters** (`rx.rs`, Known gaps): a word spelled with a ligature or
   `ß` (U+FB00 to U+FB06, U+00DF, U+1E9E) is found as in Perl when its letters stand side by side in the pattern;
-  not when a group, an escape or a class of one letter parts them, or in a backreference. No `/i` pattern of
-  the approvals has such letters (tests/approvals.rs compares each with Perl on its own words so spelled).
-- **A search has a limit** (`rx.rs`, `rx/memo.rs`): one that goes on for some 100 million steps ends without an
-  answer, where Perl goes on. The approvals and `risk` then ask, `lint`, `publish` and the export end with
-  an error, and a secret scan ends the call (exit 70), as for a pattern that cannot run.
+  not when a group, an escape or a class of one letter parts them, or in a backreference, and not with the other
+  such characters (`ẗ`, `ŉ`, Greek with iota), which Perl finds in some patterns and not in others. Hence:
+- **An approval that rests on a text with such a character asks again** (all 103 of Unicode 13 but for `ß`, which
+  is matched as in Perl), where Perl may let it stand. One in any line of the Approvals section of a summary, a
+  handoff or a draft, or in an approval's own line elsewhere in a summary, makes every approval there ask; one in the
+  question or the answer, or in any answer after it (for a push or a merge), that approval; one in a refused call, all
+  that it does not cover (`skills/approvals/mod.rs`, "A section that is not read"). Each that would stand is listed as unchecked with that
+  reason, never carried and never in `push_to`. What fails, is refused, a gate or used is told as ever: a line of a
+  draft whose quote fails moves or blocks. In `risk`, a command about production with one counts as a write, and a file
+  whose name begins with `env` and holds one is withheld.
+- **A search has a limit** (`rx.rs`, `rx/memo.rs`): one that goes on for some 100 million steps, over all its starts
+  and, for a global one, all its matches, ends without an answer, where Perl goes on. The approvals and `risk`
+  then ask, `lint`, `publish` and the export end with an error, a secret scan ends the call (exit 70), as for a
+  pattern that cannot run, and the GSD state is `unread`, which `begin`, `measure`, `measure --facts`, the checkpoint
+  and the block after a compaction say as "not measured (a pattern gave up)".
 - **A process whose recorded start is the same clock reading in another time zone** (whole quarters of an
   hour apart, and 26 hours at most where both texts read as dates; `proc::ident::may_be_same_start`) may
   still be the recorded one. Where a text has names in another language that do not read as a date

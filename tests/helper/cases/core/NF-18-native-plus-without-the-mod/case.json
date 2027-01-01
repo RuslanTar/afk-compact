@@ -41,7 +41,7 @@
    },
    "expect": {
     "exit": 0,
-    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished. A result that was found stays, with its cause, also when the question behind it is answered. In the list of user messages, quote only the messages sent since the last summary. From the older ones carry over only what still holds or is still open, each statement on its own line, in the user's words and with its reason. Where a quoted message says something that no longer holds, note that and what holds now on the same line.\n",
     "rows": [
      {
       "file": "$WATCH/$SID.classic.jsonl",
@@ -52,14 +52,14 @@
         "native",
         "native-plus"
        ],
-       "instructions_bytes": 366
+       "instructions_bytes": 793
       }
      },
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "precompact_fallback",
       "fields": {
-       "bytes": 366
+       "bytes": 793
       }
      }
     ]
@@ -104,7 +104,7 @@
     "cwd": "$TMP/work",
     "hook_event_name": "PreCompact",
     "trigger": "manual",
-    "custom_instructions": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+    "custom_instructions": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished. A result that was found stays, with its cause, also when the question behind it is answered. In the list of user messages, quote only the messages sent since the last summary. From the older ones carry over only what still holds or is still open, each statement on its own line, in the user's words and with its reason. Where a quoted message says something that no longer holds, note that and what holds now on the same line.\n"
    },
    "expect": {
     "exit": 0,
@@ -131,7 +131,7 @@
    },
    "expect": {
     "exit": 0,
-    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+    "stdout": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished. A result that was found stays, with its cause, also when the question behind it is answered. In the list of user messages, quote only the messages sent since the last summary. From the older ones carry over only what still holds or is still open, each statement on its own line, in the user's words and with its reason. Where a quoted message says something that no longer holds, note that and what holds now on the same line.\n"
    },
    "options": {
     "summary_form": "native-plus"

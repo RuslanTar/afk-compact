@@ -396,6 +396,7 @@ ids_no_words
 imminent
 in-flight
 in-hook
+in_copy
 in_force
 included
 index
@@ -452,6 +453,7 @@ launcher-refused
 layers_missing
 ledger
 ledger_chars
+ledger_full
 ledger_rows
 ledger_src
 left

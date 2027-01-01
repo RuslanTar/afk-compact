@@ -4,10 +4,12 @@
 
 use super::Ap;
 use super::denied::Key;
-use super::records::{Forms, Line, checked_ids, found, record_of, section_lines, verify_checked};
+use super::records::{
+    Forms, Line, checked_ids, found, record_of, section_lines, section_unread, verify_checked,
+};
 use crate::corelib::util;
 use crate::jsonc::PStr;
-use crate::skills::perl::{S, join, losing};
+use crate::skills::perl::{S, apart, join, losing};
 use crate::skills::sctx::{self, Sctx};
 use crate::skills::store::{Doc, read_doc};
 use crate::skills::store_lists;
@@ -144,6 +146,8 @@ pub struct Chain {
     pub lines: BTreeMap<S, S>,
     pub origins: BTreeMap<S, &'static str>,
     pub words: BTreeSet<S>,
+    /// Its section is not read (mod.rs): none of its approvals stands.
+    pub unread: bool,
 }
 
 impl Chain {
@@ -167,6 +171,7 @@ pub fn chain_doc(c: &Sctx, path: Option<&PStr>, sid: Option<&PStr>) -> Option<Ch
     let lines = lines.map(|x| (x.e.id, x.text)).collect();
     let rec = rec.unwrap_or_default();
     Some(Chain {
+        unread: section_unread(&text.lines()),
         text,
         lines,
         origins: rec.origins,
@@ -178,7 +183,7 @@ pub fn chain_doc(c: &Sctx, path: Option<&PStr>, sid: Option<&PStr>) -> Option<Ch
 /// used` to `used`.
 pub fn carried<'a>(forms: &Forms, x: &Line, chain: &'a [Chain]) -> Option<&'a Chain> {
     chain.iter().find(|d| {
-        let p = d.lines.get(&x.e.id).and_then(|l| forms.line(l));
+        let p = d.lines.get(&x.e.id).and_then(|l| apart(|| forms.line(l)));
         p.is_some_and(|p| {
             p.same(x) && p.e.scope == x.e.scope && (p.state == "not yet used" || p.state == x.state)
         })
@@ -187,7 +192,8 @@ pub fn carried<'a>(forms: &Forms, x: &Line, chain: &'a [Chain]) -> Option<&'a Ch
 
 /// approvals::_carried_context: the line stands in a chain file's section, in either form.
 pub fn carried_context(forms: &Forms, x: &Line, chain: &[Chain]) -> bool {
-    let holds = |d: &Chain| forms.section(&d.text, true).iter().any(|p| p.same(x));
+    // what it finds is context and no approval
+    let holds = |d: &Chain| apart(|| forms.section(&d.text, true).iter().any(|p| p.same(x)));
     chain.iter().any(holds)
 }
 
@@ -206,7 +212,7 @@ pub struct Restored {
 /// refused; an approval that one covers stays context only.
 ///
 /// Not as in Perl: with None (the refused calls could not all be read) no approval comes back, and none does
-/// whose look for a refusal wanted an answer git did not give.
+/// whose look for a refusal wanted an answer git did not give, or into a section that is not read (mod.rs).
 pub fn restore_standing(
     ap: &Ap,
     forms: &Forms,
@@ -214,6 +220,7 @@ pub fn restore_standing(
     chain: &[Chain],
     keys: Option<&[Key]>,
 ) -> Restored {
+    let keys = keys.filter(|_| !section_unread(&body.lines()));
     let Some(keys) = keys else {
         return Restored {
             body: body.clone(),
@@ -233,7 +240,7 @@ pub fn restore_standing(
         if x.question || x.denied || r.ids.contains(&x.e.id) {
             continue;
         }
-        for d in chain {
+        for d in chain.iter().filter(|d| !d.unread) {
             let Some(l) = d.lines.get(&x.e.id) else {
                 continue;
             };

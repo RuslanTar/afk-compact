@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.29] - 2027-01-01
+
+afk-compact 0.1.29 lets Claude write only what is new or changed in a handoff; the plugin puts your other rules, requests and decisions back word for word. A permission that was used, denied or replaced by a newer rule no longer becomes usable again in a later handoff. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
+
+### Changed
+
+- Claude now writes much less for each handoff in a long session: only the constraints, requests and decisions that are new or changed. The plugin puts the unchanged ones back word for word, so the saved handoff is as complete, and as long, as before.
+- When a newer rule of yours replaces an older one, the handoff now keeps your older words beside the note that it was replaced. Before, they could disappear when only a part of the rule had changed.
+- When Claude shortens a line about a rule, request or decision to a note such as "done", the plugin adds your own words or the decision's text back to that line.
+- A note about several lines at once, such as "D-1, D-2: unchanged", replaces none of them. It stays until Claude writes each of those lines anew.
+- After a handoff is saved, the plugin names the decisions and rules that were replaced or reworded, any approval that was left out, and the lines it could not take over, so nothing leaves the list without a word.
+- With the default `summary_form`, when a rule or request of yours stands only in the summary of a compaction, and not in the handoff, the plugin now tells Claude before it writes, so that Claude can add it, and names it if it was left out.
+- With the experimental `summary_form: native-plus`, a summary now quotes only your messages since the last one and keeps from older ones what still holds, so fewer replaced statements pile up in a long session. Results the session found stay, with their cause.
+
+### Fixed
+
+- A permission that was used, denied or replaced by a newer rule of yours no longer becomes usable again when a later handoff lists it once more, in other words or under another number. The plugin asks you, also after a second yes in the same words.
+- A rule of yours that holds a password or a private path no longer keeps the next handoff from being saved. Claude is asked once to write it without that; if it does not, the handoff says that the rule is withheld and where the old text is, and Claude tells you.
+- A handoff no longer loses a further sentence of yours in a request when the request's status changes.
+- When the previous handoff file was cut off, Claude is now told so, and where the missing lines stand.
+- A handoff under a new topic name no longer starts without your earlier rules and decisions: it goes on from the session's last handoff in the other folder. Tell Claude that it is separate work to start without them.
+- A request that you replaced with a newer one is no longer listed as open.
+- When Claude leaves out an approval that could still be used, the plugin says so before the handoff is saved, so that Claude can add it. Before, nothing was said and the next session asked you again.
+- A handoff keeps its earlier rules and decisions also when the previous handoff file was deleted or edited, or another handoff of the same session was saved, while the new one was being written.
+- A rule or decision no longer drops out of the handoff because a new line mentions its number.
+- A note that a newer rule replaced an older one, such as a permission to push, now stays in the handoff as long as the older rule does.
+
 ## [0.1.28] - 2027-01-01
 
 afk-compact 0.1.28 judges the notes a summary adds to your approvals more exactly: a plain remark no longer makes an approval ask again, and one that says your yes is still missing does. With several accounts in use, a usage limit of one no longer stops keep-warm and the idle turns in sessions of another, and the first turn after a plugin update no longer ends late. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
@@ -839,7 +866,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.28...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.29...HEAD
+[0.1.29]: https://github.com/RuslanTar/afk-compact/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/RuslanTar/afk-compact/compare/v0.1.27...v0.1.28
 [0.1.27]: https://github.com/RuslanTar/afk-compact/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/RuslanTar/afk-compact/compare/v0.1.25...v0.1.26

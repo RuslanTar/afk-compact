@@ -1,0 +1,165 @@
+{
+ "id": "LG-47 (0.1.29: the second reader refuses no correct handoff)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "quoted texts without a letter (a thumbs-up, an empty answer), German quotation marks, a table row with a bar inside the quote and an approval with a zero before its number, each in the previous handoff: a new status, a new scope or a short note is saved at once, with the user's words in the file; so is the ask written out whole with its new status",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feature/LAB-7-retry",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo",
+     "var": "HEAD0"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-3: ask \"👍\" (answer to \"Start B?\") — status open; user said \"go on with B only\"\n- U-4: \"\" (empty answer to \"Ship it?\") — scope release; user said later \"ship it on Monday\"\n- U-5: ask „fix it“ — status partly; user also wrote „never touch prod“\n| U-7 | \"use a | b in the regex\" | user |\n## Approvals\n- U-08: approval \"push feat/x\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · used 2026-10-20 10:00 +0300\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "begin retry1",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry1"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-3: ask \"👍\" — status done (commit 1a2b3c4)\n- U-4: \"\" (empty answer to \"Ship it?\") — scope release, Monday; user later: \"ship it on Monday\"\n- U-5: ask „fix it“ — status done\n- U-7: done\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "new status and short notes",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry1",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^ADVISORY approval-dropped U-8 \\(used",
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "ledger-lost",
+     "^LINT "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/$STEM.md",
+      "has": [
+       "(?m)^- U-3: ask \"👍\" — status done \\(commit 1a2b3c4\\) .*go on with B only",
+       "(?m)^- U-3: .*\"Start B\\?\"",
+       "(?m)^- U-5: .*„never touch prod“$",
+       "(?m)^- U-7: done — words kept: \"use a .* b in the regex\""
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "setup": [
+    {
+     "write": "$ROOT/repo/LAB-7/2026-10-21_14-05-30_11111111_again.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0b0b0b0b\ndate: 2026-10-21T14:05:30+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0b0b0b0b s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-3: ask \"👍\" (answer to \"Start B?\") — status open; user said \"go on with B only\"\n- U-4: \"\" (empty answer to \"Ship it?\") — scope release; user said later \"ship it on Monday\"\n- U-5: ask „fix it“ — status partly; user also wrote „never touch prod“\n| U-7 | \"use a | b in the regex\" | user |\n## Approvals\n- U-08: approval \"push feat/x\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · used 2026-10-20 10:00 +0300\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=0b0b0b0b⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "begin retry2",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry2"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-3: ask \"👍\" (answer to \"Start B?\") — status done (commit 1a2b3c4); user said \"go on with B only\"\n## Approvals\n- U-8: approval \"push feat/x\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · used 2026-10-20 10:00 +0300\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "the whole ask with a new status, the approval as U-8",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry2",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "ledger-lost",
+     "^LINT "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/$STEM.md",
+      "has": [
+       "(?m)^- U-3: ask \"👍\" \\(answer to \"Start B\\?\"\\) — status done"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

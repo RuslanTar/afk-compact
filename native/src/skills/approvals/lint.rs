@@ -6,7 +6,7 @@
 use super::carry::{Chain, carried, carried_context};
 use super::denied::Key;
 use super::moved::{Item, line_no};
-use super::records::{Forms, Line, is_approval_line, section_lines};
+use super::records::{Forms, Line, is_approval_line, section_lines, section_unread};
 use super::summary::{Asks, own_span};
 use super::{Ap, Asked, Entry};
 use crate::corelib::rc::RunCtx;
@@ -104,7 +104,8 @@ pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> (Vec<Key>, boo
 /// approvals::lint.
 ///
 /// Not as in Perl: a line whose check wanted an answer git did not give (its time limit, a signal) counts as
-/// unchecked, unless its words stand nowhere: then its quote fails as ever.
+/// unchecked, unless its words stand nowhere: then its quote fails as ever. In a section that is not read (mod.rs)
+/// each line that would be checked is unchecked; what fails there fails as ever.
 pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     let mut r = Checked::default();
     let forms = Forms::of(rc);
@@ -126,6 +127,10 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     };
     let (mut own, mut dup) = shapes(&forms, lines, a, only, denials, shape, &mut r);
     let ap = Ap::sharing(rc, a.cwd.clone(), a.git.clone());
+    let doubt = section_unread(lines);
+    if doubt {
+        ap.nothing_stands();
+    }
     if denials && own.iter().any(|o| !o.x.context) {
         // as in Perl, the refusals that could be read count, and the check goes on
         let (keys, _) = refused(&ap, a.transcript, a.sid);
@@ -141,13 +146,8 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
             !hit
         });
     }
-    quotes(
-        &ap,
-        &forms,
-        own.iter_mut().chain(&mut dup).collect(),
-        a,
-        span,
-    );
+    let all = own.iter_mut().chain(&mut dup).collect();
+    quotes(&ap, &forms, all, a, span, doubt);
     for o in &own {
         o.told(&mut r);
     }
@@ -282,6 +282,9 @@ impl Judge for Anyone {
     fn hit(&self, i: usize, _: usize) {
         self.0.borrow_mut().insert(i);
     }
+    fn unread(&self, i: usize) {
+        self.0.borrow_mut().insert(i);
+    }
 }
 
 /// Those of the asks `of` whose words are in no message or answer that could count, whatever git would say of
@@ -306,21 +309,24 @@ fn nowhere(path: &PStr, l: &[Ask], of: &[usize], sid: &PStr, span: Span) -> BTre
     of.map(|(_, k)| *k).collect()
 }
 
-/// Looks for the words of each line the own chain does not hold as checked.
-fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Span>) {
+/// Looks for the words of each line the own chain does not hold as checked. `doubt`: the section is not read, which
+/// takes a yes away and leaves a no as it is.
+fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Span>, doubt: bool) {
     let mut ask: Vec<&mut Own> = Vec::new();
     for o in all {
         if o.x.context {
             o.ok = carried_context(forms, &o.x, a.chain);
         } else if let Some(d) = carried(forms, &o.x, a.chain) {
+            if o.lost || doubt || d.unread {
+                // whether it was refused since, or what the section says of it, cannot be told
+                o.asked = Some(None);
+                continue;
+            }
             o.ok = true;
             o.words = d.words.contains(&o.x.e.id);
             o.origin = Some(d.origin(&o.x.e.id));
         }
-        if o.ok && o.lost {
-            // whether it was refused since cannot be told
-            (o.ok, o.asked) = (false, Some(None));
-        } else if !o.ok {
+        if !o.ok {
             ask.push(o);
         }
     }
@@ -370,6 +376,9 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
         {
             (v, origin) = (Some(true), Some(w));
             o.words = true;
+        }
+        if doubt && v == Some(true) && !o.x.context {
+            (v, o.words) = (None, false);
         }
         o.asked = Some(v);
         match v {

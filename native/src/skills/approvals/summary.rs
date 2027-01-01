@@ -7,13 +7,13 @@
 use super::acts::Ordinary;
 use super::denied::Key;
 use super::words::{english, standing_words};
-use super::{Ap, Entry, Hit, Spent, printed};
+use super::{Ap, CALLS, Entry, Hit, Spent, UNREAD, printed};
 use crate::args::SidForm;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::{frontmatter, session_path, sessions, settings_rules, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
-use crate::skills::perl::{Re, S, any, fmt, join, losing, re, s, take_failure};
+use crate::skills::perl::{Re, S, any, apart, fmt, join, losing, re, s, take_failure};
 use crate::skills::quotes::{Ask, Given, Judge, Span, quotes_found};
 use crate::skills::{denied, spec};
 use std::cell::RefCell;
@@ -218,7 +218,7 @@ pub(super) struct Asks<'a, 'b> {
     l: Vec<Asked>,
     last: RefCell<Vec<Option<Given>>>,
     hits: RefCell<Vec<VecDeque<Hit>>>,
-    /// The asks whose check wanted an answer git did not give.
+    /// The asks whose check wanted an answer git did not give, or whose words stand in one that is not read.
     lost: RefCell<BTreeSet<usize>>,
 }
 
@@ -233,7 +233,7 @@ impl<'a, 'b> Asks<'a, 'b> {
         }
     }
 
-    /// Whether what was found for ask `i` rests on an answer git did not give.
+    /// Whether what was found for ask `i` rests on an answer git did not give, or on one that is not read.
     pub(super) fn is_lost(&self, i: usize) -> bool {
         self.lost.borrow().contains(&i)
     }
@@ -347,6 +347,10 @@ impl Judge for Asks<'_, '_> {
         }
         hits.truncate(LOOK);
     }
+
+    fn unread(&self, i: usize) {
+        self.lost.borrow_mut().insert(i);
+    }
 }
 
 // ------------------------------------------------------------------ reading the summary
@@ -381,6 +385,8 @@ struct Read {
     unread: Vec<S>,
     loose: Vec<S>,
     spent: Vec<Spent>,
+    /// The section, or an approval's line elsewhere, is not read (mod.rs).
+    doubt: bool,
 }
 
 impl Read {
@@ -429,8 +435,17 @@ impl Read {
             }
             lines.push(l);
         }
-        let mut named = Vec::new();
         let mut on = false;
+        r.doubt = lines.iter().any(|l| {
+            if l.m(r"\A#{1,6} ", "") {
+                on = l.m(&head, "");
+            }
+            // elsewhere only an approval is read, not each line with an id: a constraint has one too
+            let read = || l.m(r"\b[UA]-[0-9]+:?[ \t]+approval\b", "") && !tag.is_some_and(|t| l.m(t, ""));
+            l.unread() && (on || read())
+        });
+        let mut named = Vec::new();
+        on = false;
         for l in &lines {
             if l.m(r"\A#{1,6} ", "") {
                 on = l.m(&head, "");
@@ -590,7 +605,7 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
     let span = quote_floor(rc, sid).and_then(|after| own_span(rc, sid, after));
     let denials = denied_enabled(rc);
     let ap = Ap::new(rc, PStr::bytes(cwd));
-    let Read { mut e, mut unread, loose, spent, .. } = Read::new(text, ap.tag.as_ref(), ap.standing.as_ref());
+    let Read { mut e, mut unread, loose, spent, doubt, .. } = apart(|| Read::new(text, ap.tag.as_ref(), ap.standing.as_ref()));
     if e.is_empty() {
         let mut row = Row::from([("source", jsonc::s("summary")), ("checked", count(0)), ("gate", count(0)), ("classes", Val::Arr(Vec::new()))]);
         if !unread.is_empty() {
@@ -599,6 +614,9 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         let mut out = vec![s("Approvals (checked): none")];
         out.extend(unread_line(&unread));
         return (out, Some(row));
+    }
+    if doubt {
+        ap.nothing_stands();
     }
     let mut asks = Asks::new(&ap);
     let mut l: Vec<Ask> = e.iter_mut().map(|e| asks.add(e, true)).collect();
@@ -620,6 +638,16 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         let words = |n: usize| res.as_ref().and_then(|r| r.words[n]);
         let origin = |n: usize| res.as_ref().and_then(|r| r.origins[n]).unwrap_or("unknown");
         let mut x = e[k].clone();
+        // its words stand in an answer that is not read (what git did not tell ends the whole check)
+        if asks.is_lost(k) || plain.get(&k).is_some_and(|n| asks.is_lost(*n)) {
+            if x.unread {
+                unread.push(x.id);
+            } else {
+                x.asks = Some(UNREAD.into());
+                no.push(x);
+            }
+            continue;
+        }
         // a push or merge to a shipped protected name: the answer that counts, and whether it still does
         if kept(k) {
             let hit = if is_found(k) { Some(origin(k)) } else { words(k) };
@@ -700,18 +728,18 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
     if !ok.is_empty() && denials {
         let calls = transcript.map(|t| denied::denied_calls(t, sid)).unwrap_or_default();
         let keys: Vec<Key> = calls.l.iter().map(|c| ap.deny_key(c)).collect();
-        let hit = |x: &Entry| ap.denied(x, &keys) || x.record.as_ref().is_some_and(|r| ap.denied(r, &keys));
+        let hit = |x: &Entry| ap.covered(x, &keys) || x.record.as_ref().is_some_and(|r| ap.covered(r, &keys));
         if !keys.is_empty() {
             (den, ok) = ok.into_iter().partition(hit);
         }
         // a refusal may stand in what was not read
-        if !calls.whole {
+        if !calls.whole || keys.iter().any(|k| k.unread) {
             gone = true;
-            for mut x in ok.drain(..) {
-                x.asks = Some("the calls refused in this session could not all be read".into());
-                no.push(x);
-            }
+            withheld(&ap, &mut ok, &mut no, CALLS);
         }
+    }
+    if doubt {
+        withheld(&ap, &mut ok, &mut no, UNREAD);
     }
     let (mut out, mut row) = report(&ap, "summary", &ok, &no, &den);
     if gone {
@@ -725,6 +753,16 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         row.insert("unread", count(unread.len()));
     }
     (out, Some(row))
+}
+
+/// Each approval that would stand asks for this reason; what never does stays for [`report`].
+fn withheld(ap: &Ap, ok: &mut Vec<Entry>, no: &mut Vec<Entry>, why: &str) {
+    let (kept, stood): (Vec<Entry>, Vec<Entry>) = ok.drain(..).partition(|x| ap.never(x));
+    *ok = kept;
+    for mut x in stood {
+        x.asks = Some(why.into());
+        no.push(x);
+    }
 }
 
 // ------------------------------------------------------------------ the lines

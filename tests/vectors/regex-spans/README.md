@@ -70,22 +70,22 @@ it; none: no helper code compiles it):
 | Patterns | core | skills | watch |
 |---|---|---|---|
 | `secret_rules.*` (18) | `spec.pm:61` (`secrets.pm:107`, also for skills through `skills::core::secrets_scan`; `trial.pm:532`) | - | `watch/export.pm:612` (no core rule set loaded) |
-| `marker_re` | `spec.pm:39` (`detect.pm:189`) | `skills/spec.pm:151` (`skills/publish.pm:375`, `skills/lint.pm:138`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `marker_re` | `spec.pm:39` (`detect.pm:189`) | `skills/spec.pm:151` (`skills/publish.pm:482`, `skills/lint.pm:140`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `marker_scopeless_re` (0.1.19) | `spec.pm:39` (`detect.pm:192`, also for skills through `skills::core::detect_summary`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `sentinel_re` | `spec.pm:39` (`detect.pm:146,190`, `handoff_turn.pm:163`, `copies.pm:863`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
 | `instr_marker_re` | `spec.pm:39` (`detect.pm:422`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42,62`) |
-| `fold_line_re` | `spec.pm:39` (`copies.pm:881`) | `skills/spec.pm:151` (`skills/core.pm:604`) | `watch/spec.pm:54` (`watch/shape.pm:340`) |
+| `fold_line_re` | `spec.pm:39` (`copies.pm:881`) | `skills/spec.pm:151` (`skills/core.pm:606`) | `watch/spec.pm:54` (`watch/shape.pm:340`) |
 | `wait.exit_markers.*` (3) | - | `skills/wait.pm:80`, `skills/jobs.pm:311` | - |
-| `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:368`) |
+| `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:497,509,512`) | all 7, `/m` (`watch/shape.pm:368`) |
 | `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:222`, `skills/approvals.pm:485,512,663`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:481`) |
-| `private_path_classes.*` (4) | - | `skills/spec.pm:73` (`skills/lint.pm:301`) | - |
-| `prod_classes.prod-token` | `settings.pm:1056` (`settings.pm:1053`) | `skills/core.pm:560` (`skills/core.pm:555`) | - |
-| `time_re` | - | `skills/spec.pm:151` (`skills/lint.pm:212`) | `watch/spec.pm:54` (`watch/shape.pm:85`) |
+| `private_path_classes.*` (4) | - | `skills/spec.pm:73` (`skills/lint.pm:302`) | - |
+| `prod_classes.prod-token` | `settings.pm:1056` (`settings.pm:1053`) | `skills/core.pm:562` (`skills/core.pm:557`) | - |
+| `time_re` | - | `skills/spec.pm:151` (`skills/lint.pm:214`) | `watch/spec.pm:54` (`watch/shape.pm:85`) |
 | `time_legacy_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:86`) |
-| `acuity_re` | `spec.pm:39` (`detect.pm:359`) | `skills/spec.pm:151` (`skills/lint.pm:439`) | - |
-| `claim_tags.verified_re` | - | `skills/spec.pm:166` (`skills/lint.pm:212`) | - |
-| `id_range_re` | - | `skills/spec.pm:151` (`skills/lint.pm:327,545`) | - |
-| `carry.tag_re` | `copies.pm:879` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:604`) | - |
+| `acuity_re` | `spec.pm:39` (`detect.pm:359`) | `skills/spec.pm:151` (`skills/lint.pm:485`) | - |
+| `claim_tags.verified_re` | - | `skills/spec.pm:166` (`skills/lint.pm:214`) | - |
+| `id_range_re` | - | `skills/spec.pm:151` (`skills/lint.pm:373,591`) | - |
+| `carry.tag_re` | `copies.pm:879` | `skills/spec.pm:55` (`skills/lint.pm:251`, `skills/core.pm:606`) | - |
 | `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:450,451`) |
 | `risk_classes.*` (3) | - | `skills/risk.pm:166` (`skills/risk.pm:164`) | - |
 | `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:1111`) | - |
@@ -322,24 +322,24 @@ skills/approvals.pm:607 my $re = skills::spec::regex_at('standing_words_re') or 
 skills/approvals.pm:663 for my $c (@{ (eval { skills::spec::outward_classes() }) || []
 skills/approvals.pm:700 my $pre = skills::spec::regex_at('protected_branch_re');
 skills/approvals.pm:1111 my $ro = skills::spec::regex_at('readonly_cmd_re');
-skills/core.pm:555 my $spec = eval { skills::spec::get('prod_classes') };
-skills/core.pm:560 my $re = eval { qr/$c->{re}/ } or next;
-skills/core.pm:604 fold_re => skills::spec::fold_line_re(), tag_re =>
+skills/core.pm:557 my $spec = eval { skills::spec::get('prod_classes') };
+skills/core.pm:562 my $re = eval { qr/$c->{re}/ } or next;
+skills/core.pm:606 fold_re => skills::spec::fold_line_re(), tag_re =>
 skills/export.pm:160 my ($mre, $sre) = (skills::spec::marker_re(),
 skills/jobs.pm:213 my $classes = eval { skills::spec::outward_classes() } || [];
 skills/jobs.pm:311 my $re = eval { qr/$e->{re}/ } or next;
-skills/lint.pm:138 my ($mre, $sre) = (skills::spec::marker_re(),
-skills/lint.pm:212 my ($tre, $vre) = (skills::spec::time_re(),
-skills/lint.pm:249 my $tag_re = skills::spec::regex_at('carry.tag_re');
-skills/lint.pm:301 my $classes = skills::spec::private_path_classes();
-skills/lint.pm:327 if (my $idr = skills::spec::id_range_re()) {
-skills/lint.pm:439 if (my $are = skills::spec::acuity_re()) {
-skills/lint.pm:451 my $cb = skills::spec::clutter_class('code-block');
-skills/lint.pm:463 my @logcl = grep { defined } map {
-skills/lint.pm:466 my $hr = skills::spec::clutter_class('hash-run');
-skills/lint.pm:545 my $idr = $at{'id-range'} ? skills::spec::id_range_re() : undef;
+skills/lint.pm:140 my ($mre, $sre) = (skills::spec::marker_re(),
+skills/lint.pm:214 my ($tre, $vre) = (skills::spec::time_re(),
+skills/lint.pm:251 my $tag_re = skills::spec::regex_at('carry.tag_re');
+skills/lint.pm:302 my $classes = $in->{repo_mode} ? skills::spec::private_path_classes()
+skills/lint.pm:373 if (my $idr = skills::spec::id_range_re()) {
+skills/lint.pm:485 if (my $are = skills::spec::acuity_re()) {
+skills/lint.pm:497 my $cb = skills::spec::clutter_class('code-block');
+skills/lint.pm:509 my @logcl = grep { defined } map {
+skills/lint.pm:512 my $hr = skills::spec::clutter_class('hash-run');
+skills/lint.pm:591 my $idr = $at{'id-range'} ? skills::spec::id_range_re() : undef;
 skills/measure_handoff.pm:222 my $classes = eval { skills::spec::outward_classes() } || [];
-skills/publish.pm:375 my ($mre, $sre) = (skills::spec::marker_re(),
+skills/publish.pm:482 my ($mre, $sre) = (skills::spec::marker_re(),
 skills/risk.pm:143 for my $c (@{ skills::spec::get('outward_classes') || [] }) {
 skills/risk.pm:145 my $re = eval { qr/$c->{re}/ } or next;
 skills/risk.pm:164 for my $c (@{ skills::spec::get('risk_classes') || [] }) {

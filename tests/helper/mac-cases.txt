@@ -168,6 +168,7 @@ cases/skills/AT-AP-49-no-pointer                     # claude in an argument
 cases/skills/AT-AP-50-id-behind-report               # claude in an argument
 cases/skills/AT-AP-51-id-and-report-ends             # claude in an argument
 cases/skills/AT-AP-52-condition-whole                # claude in an argument
+cases/skills/AT-AP-53-second-yes-after-use           # claude in an argument
 cases/skills/AT-CF-02-03-06-long-short-tmpdir        # tests this runner itself
 cases/skills/AT-HR-01-handoff-resume-link            # claude in an argument
 cases/skills/AT-PB-02-03-protected-carry             # claude in an argument
@@ -191,6 +192,8 @@ cases/skills/HT-B-01                                 # claude in an argument
 cases/skills/HT-PI-01                                # claude in an argument
 cases/skills/HT-PR-04-prune-protected                # needs darwin
 cases/skills/LG-08-ledger-carried-lints              # claude in an argument of a program the helper starts
+cases/skills/LG-23-ledger-changes-only-repo-mode     # claude in an argument of a program the helper starts
+cases/skills/LG-34-ledger-words-private-path         # claude in an argument of a program the helper starts
 cases/skills/SEC-PATH-01-entropy-paths               # claude in an argument of a program the helper starts
 cases/skills/WIN-ID-07-heal-same-session             # sets CLAUDE_PID
 cases/skills/WIN-ID-08-link-resume                   # sets CLAUDE_PID

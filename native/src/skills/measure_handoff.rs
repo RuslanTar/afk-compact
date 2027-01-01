@@ -388,14 +388,19 @@ fn driver_now(c: &Sctx, hs: Option<&PStr>, cwd: &PStr, w: &Where) -> PStr {
         worktree: w.worktree.as_ref().map(|p| &p.b[..]),
         ..gsd::Ask::default()
     };
-    let r = gsd::session(&c.rc, &ask);
-    let what = match (r.status, r.driver) {
+    let what = driver_of(gsd::session(&c.rc, &ask));
+    glue(&[&"Driver now (", &sctx::sid8(hs), &"): ", &what])
+}
+
+/// The driver a session tells, or why it was not measured.
+pub(crate) fn driver_of(r: gsd::Session) -> PStr {
+    match (r.status, r.driver) {
+        ("unread", _) if !r.lines.is_empty() => PStr::ascii("not measured (a pattern gave up)"),
         ("unread", _) => PStr::ascii("not measured (transcript not found)"),
         ("timeout", _) => PStr::ascii("not measured (timeout)"),
         (_, Some(d)) => d,
         _ => PStr::ascii("none (the loop ended)"),
-    };
-    glue(&[&"Driver now (", &sctx::sid8(hs), &"): ", &what])
+    }
 }
 
 /// skills::measure_handoff::needs_ask: the quoted commands of Live state and In flight that are of an outward

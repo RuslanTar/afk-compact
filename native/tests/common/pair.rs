@@ -118,6 +118,10 @@ pub struct Case {
     /// The native helper hands the call to Perl. Any other case sets STORE_HELPER=perl on the native
     /// side, which refuses a hand-over: Perl never answers for it unseen.
     handed: bool,
+    /// The native answer is another one on purpose (an accepted difference that asks more): Perl's is `want`,
+    /// the native stdout and files hold the first texts and none of the second, and nothing but what is said of
+    /// the approvals differs ([`beside_approvals`]).
+    other: Option<[Vec<String>; 2]>,
     stdin: Option<Vec<u8>>,
     /// Every file the case made was last changed at [`AGED`].
     aged: bool,
@@ -137,6 +141,12 @@ pub fn case<A: AsRef<[u8]>>(want: &str, args: &[A]) -> Case {
 }
 
 impl Case {
+    /// The native helper answers otherwise than Perl ([`Case::other`]).
+    pub fn native(mut self, holds: &[&str], not: &[&str]) -> Case {
+        self.other = Some([holds, not].map(|l| l.iter().map(|x| x.to_string()).collect()));
+        self
+    }
+
     pub fn arg(mut self, a: impl AsRef<[u8]>) -> Case {
         self.args.push(a.as_ref().to_vec());
         self
@@ -517,6 +527,89 @@ fn warning(line: &[u8]) -> bool {
     })
 }
 
+/// A text of an answer or a file as [`left`] prints it, its quotes and ends of lines as they are.
+fn plain(t: &str) -> String {
+    t.replace("\\n", "\n").replace("\\\"", "\"")
+}
+
+/// What the handoffs among these files measure, and what the log says of it.
+fn sizes(l: &[String]) -> (usize, usize) {
+    let (docs, logs): (Vec<&String>, Vec<&String>) =
+        l.iter().partition(|f| f.contains(".md\" file "));
+    let logs = logs.iter().map(|f| plain(f)).collect::<Vec<_>>().concat();
+    let said = logs.split("\"bytes\":").skip(1);
+    let said = said.filter_map(|x| x.split([',', '}']).next()?.parse::<usize>().ok());
+    let body = |f: &String| -> usize {
+        let t = plain(f);
+        let l = t
+            .split('\n')
+            .filter(|l| !l.starts_with("approvals_checked: "));
+        l.map(|l| l.len() + 1).sum()
+    };
+    (docs.into_iter().map(body).sum(), said.sum())
+}
+
+/// An answer or a file without what publish and `measure` say of the approvals themselves: an advisory of theirs
+/// with its reason, the lines `Approvals (...)` and `approvals_checked`, the fields of a log row, and whether a
+/// standing one was put back; the size that they change is [`sizes`]'.
+fn beside_approvals(t: &str) -> String {
+    let mut t = t.to_string();
+    // the lines as one text of an answer
+    while let Some(at) = t.find("\"Approvals (") {
+        let end = t[at + 1..]
+            .match_indices('"')
+            .map(|(n, _)| at + 1 + n)
+            .find(|n| !t[..*n].ends_with('\\'));
+        t.replace_range(at..end.map_or(t.len(), |n| n + 1), "");
+    }
+    let t = plain(&t);
+    let mut out: Vec<String> = Vec::new();
+    let mut why = false;
+    for l in t.split('\n') {
+        let own = l.starts_with("ADVISORY approval-");
+        if own || l.starts_with("approvals_checked: ") || why && l.starts_with("  why: ") {
+            why = own;
+            continue;
+        }
+        why = false;
+        // a standing approval that publish put back in a plugin's turn, which the case names
+        let back = " · standing · not yet used";
+        let mut l = l.replace(back, " ; context only, not valid here; re-ask");
+        if l.starts_with("Approvals (") {
+            continue;
+        }
+        // the row of `measure` is about them alone: its counts
+        let mut keys = vec![("approvals", "}"), ("approval_classes", "]")];
+        if l.contains("\"ev\":\"approvals_carry\"") {
+            keys.extend([
+                ("checked", ","),
+                ("classes", "]"),
+                ("origins", "}"),
+                ("unchecked", "}"),
+            ]);
+        }
+        for (key, last) in keys {
+            if let Some(at) = l.find(&format!("\"{key}\":"))
+                && let Some(n) = l[at..].find(last)
+            {
+                let from = at - usize::from(l[..at].ends_with(','));
+                l.replace_range(from..at + n + 1, "");
+            }
+        }
+        if let Some(at) = l.find("\"bytes\":") {
+            let n = l[at..].find([',', '}']).unwrap_or(0);
+            l.replace_range(at..at + n, "");
+        }
+        // the rules of the row
+        while let Some(at) = l.find("\"approval-") {
+            let n = l[at + 1..].find('"').map_or(l.len() - at, |n| n + 2);
+            l.replace_range(at..at + n, "");
+        }
+        out.push(l.replace("[,", "["));
+    }
+    out.join("\n")
+}
+
 /// What differs between the two sides of a case, or what is not the answer it names. `mask` takes
 /// out of an answer what no two runs have in common.
 fn differs(stage: &Stage, dir: &Path, c: &Case, mask: fn(&mut Seen)) -> Option<String> {
@@ -562,20 +655,63 @@ fn differs_once(
     let bytes = |b: &[u8]| format!("{:?}", OsStr::from_bytes(b));
     let of = |s: &Seen| [format!("{:?}", s.code), bytes(&s.out), bytes(&s.err)];
     let whats = ["exit", "stdout", "stderr"];
+    if let Some([holds, not]) = &c.other {
+        let all = format!("{}\n{}", text(&native.out), native.left.join("\n"));
+        let gone = holds.iter().filter(|h| !all.contains(*h));
+        why.extend(gone.map(|h| format!("no {h:?} in native {all}")));
+        let odd = not.iter().filter(|h| all.contains(*h));
+        why.extend(odd.map(|h| format!("{h:?} in native {all}")));
+        if of(&native) == of(&perl) && native.left == perl.left {
+            why.push("the case names a difference, and there is none".to_string());
+        }
+    }
+    // where a difference is named, what is said of the approvals may differ, and nothing else
+    let named = c.other.is_some();
     for ((what, n), p) in whats.iter().zip(of(&native)).zip(of(&perl)) {
-        if n != p {
+        let same = n == p
+            || named
+                && *what == "stdout"
+                && beside_approvals(&text(&native.out)) == beside_approvals(&text(&perl.out));
+        if !same {
             why.push(format!("{what}\n    native {n}\n    perl   {p}"));
         }
     }
     let only = |a: &[String], b: &[String]| -> Vec<String> {
         a.iter().filter(|x| !b.contains(x)).cloned().collect()
     };
-    if native.left != perl.left {
-        why.push(format!(
-            "files\n    native {:#?}\n    perl   {:#?}",
-            only(&native.left, &perl.left),
-            only(&perl.left, &native.left)
-        ));
+    let (mut nl, mut pl) = (
+        only(&native.left, &perl.left),
+        only(&perl.left, &native.left),
+    );
+    if named {
+        // a record of checked approvals that this side does not write; one it writes, and one the case laid, count
+        let record = |f: &String| {
+            let name = f.split("/.sessions/approvals").nth(1);
+            let name = name.and_then(|x| x.split('"').next());
+            let laid = |n: &str| {
+                c.made
+                    .iter()
+                    .any(|m| matches!(m, Made::File(p, _) if text(p).ends_with(n)))
+            };
+            name.is_some_and(|n| n.is_empty() || !laid(n))
+        };
+        pl.retain(|f| !record(f));
+        let ((nd, ns), (pd, ps)) = (sizes(&nl), sizes(&pl));
+        if nd + ps != pd + ns {
+            why.push(format!(
+                "the handoff's size: native {nd}, said {ns}; perl {pd}, said {ps}"
+            ));
+        }
+        // what asks more lists no approval as checked
+        if nl.iter().any(|f| f.contains("\\napprovals_checked: ")) {
+            why.push("a difference is named, and native lists checked approvals".to_string());
+        }
+        for l in [&mut nl, &mut pl] {
+            *l = l.iter().map(|f| beside_approvals(f)).collect();
+        }
+    }
+    if nl != pl {
+        why.push(format!("files\n    native {nl:#?}\n    perl   {pl:#?}"));
     }
     let said = if perl.out.is_empty() {
         &perl.err

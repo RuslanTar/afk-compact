@@ -174,7 +174,7 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT ledger-id-reuse line 11 D-1$",
+     "^LINT ledger-id-reuse line 11 D-1 \\(free: D-[0-9]+\\)$",
      "^REFUSED: lint \\(1 blocking\\)"
     ],
     "stdout_lacks": [

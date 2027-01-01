@@ -105,7 +105,7 @@ pub fn placeholder(l: &S) -> bool {
     }
     if l.m(r"\A\s*expected outputs:", "i") {
         return l.all(STAND_IN, "").iter().any(|c| {
-            !l.upto(c.start()).m(r"[=-]\z", "") || l.rest(c.end()).m(r"\A\/", "") || points(&c.s(0))
+            !l.behind(c.start(), b"=-") || l.next(c.end(), 1).m(r"\A\/", "") || points(&c.s(0))
         });
     }
     if let Some(c) = l.cap(r#"(?<![-\w])prompt\s*[=:]\s*["'`]?"#, "") {

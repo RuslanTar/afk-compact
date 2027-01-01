@@ -534,8 +534,8 @@ impl Scan {
             return;
         };
         for r in runs {
-            let n = rx!(format!(r#"\A[ \t]+(['"]?)({PH})\1(?=[\s;&|)]|\z)"#));
-            match caps(n, &r.text(1)).and_then(|m| m.get(2)) {
+            let n = rx!(format!(r"\A[ \t]+{}(?=[\s;&|)]|\z)", quoted(PH)));
+            match caps(n, &r.text(1)).and_then(|m| m.body(1)) {
                 None => return self.kill("a phase it cannot read was marked complete", ts, ""),
                 Some(n) if same_phase(&last, &n) => return self.last_phase_done(&last, ts),
                 Some(_) => {}
@@ -1540,6 +1540,8 @@ pub enum Status {
     Ok,
     Timeout,
     Unread,
+    /// An engine came to its limit in a row: the cache stays as it was.
+    GaveUp,
 }
 
 /// An open file's device and inode as Perl's stat gives them (Windows: `fs::open_id`'s parts): of the
@@ -1565,6 +1567,20 @@ fn identity(f: &std::fs::File) -> (Val, Val) {
     };
     let (dev, ino) = id.split_once(':').unwrap_or(("", ""));
     (part(dev), part(ino))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The row in which a test lets an engine come to its limit.
+    pub static LIMIT_AT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// In a test's row an engine comes to its limit.
+fn inject(_row: u64) {
+    #[cfg(test)]
+    if LIMIT_AT.get() == _row {
+        super::limit();
+    }
 }
 
 /// Whether a cached state has the shape this module writes: hashes where hashes are kept, plain values
@@ -1623,6 +1639,7 @@ pub fn scan(
     brand: &PStr,
 ) -> (Scan, Status) {
     let deadline = timefmt::clock_ms() + budget_ms;
+    gave_up();
     let keys: Vec<PStr> = names.values().cloned().collect();
     let dn = join(";", &keys);
     let mut s = Scan::new(map(Vec::new()), names, brand);
@@ -1684,6 +1701,11 @@ pub fn scan(
         }
         off += l.b.len() as u64;
         s.line(&l, &mut cwd);
+        inject(n);
+        // the row is read again next time
+        if gave_up() {
+            return (s, Status::GaveUp);
+        }
     }
     if let Some(c) = cache {
         let all = map(vec![

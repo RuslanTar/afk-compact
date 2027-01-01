@@ -94,7 +94,13 @@ fn never(p: &PStr) -> bool {
             return true;
         }
     }
-    hit(&names().environment, &base(p))
+    let (name, env) = (base(p), &names().environment);
+    // "env.ou\u{1e97}": Perl finds the word there
+    let vague = name
+        .b
+        .get(..3)
+        .is_some_and(|b| b.eq_ignore_ascii_case(b"env"));
+    hit(env, &name) || vague && env.unsure(&Hay::new(&name))
 }
 
 /// secrets::never_copy: a transcript or another *.jsonl under the settings folder's `projects`, or a dump

@@ -10,6 +10,11 @@
 //! **A match that cannot be made** (an engine limit, a pattern the layer refuses) is noted
 //! ([`failed`]) and answers "no match". Whoever reads the result asks [`take_failure`] first and, when
 //! there was one, takes no answer from it: the approvals then ask again.
+//!
+//! **A character that folds to several** (`\u{fb01}`, `\u{1e97}`): what Perl's `/i` finds in a text that holds one hangs
+//! on how its optimizer laid the pattern out, and rx.rs does not follow it everywhere. So a text of an
+//! approval that holds one is not read ([`S::unread`], asked where each such text comes in), and as long as an
+//! approval is judged ([`Strict`]) no `/i` pattern runs on one: that is a failure as above.
 
 use super::patterns::DEFS;
 use crate::corelib::util;
@@ -116,6 +121,19 @@ impl S {
         self.at(a, self.size())
     }
 
+    /// The `n` characters at an offset, or the fewer there are: for a look at a place, without a copy of the rest.
+    pub fn next(&self, a: usize, n: usize) -> S {
+        let b = &self.0.b[a..];
+        let starts = |(_, c): &(usize, &u8)| !self.0.utf8 || **c & 0xC0 != 0x80;
+        let end = b.iter().enumerate().filter(starts).nth(n);
+        self.at(a, a + end.map_or(b.len(), |(i, _)| i))
+    }
+
+    /// The character before an offset is one of these ASCII ones (`/[...]\z/` on what stands before it).
+    pub fn behind(&self, a: usize, l: &[u8]) -> bool {
+        self.0.b[..a].last().is_some_and(|c| l.contains(c))
+    }
+
     pub fn upto(&self, b: usize) -> S {
         self.at(0, b)
     }
@@ -152,10 +170,14 @@ impl S {
         if x.is_empty() && !(x.0.utf8 && !self.0.utf8) {
             return;
         }
-        if self.0.utf8 == x.0.utf8 {
+        // what is there is never copied for what comes: a text is put together from thousands of parts
+        if x.0.utf8 && !self.0.utf8 {
+            self.0 = self.0.upgraded();
+        }
+        if self.0.utf8 == x.0.utf8 || x.0.b.is_ascii() {
             self.0.b.extend_from_slice(&x.0.b);
         } else {
-            self.0 = util::cat(&[&self.0, &x.0]);
+            self.0.b.extend_from_slice(&x.0.upgraded().b);
         }
     }
 
@@ -179,6 +201,12 @@ impl S {
 
     pub fn has(&self, x: &S) -> bool {
         self.index(x).is_some()
+    }
+
+    /// Whether no approval may rest on this text: it holds a character that folds to several (but U+00DF, which
+    /// rx.rs matches as Perl does).
+    pub fn unread(&self) -> bool {
+        crate::rx::holds_several(&self.0)
     }
 
     /// The number a string of digits stands for (`0 + $1`); one too great for it is the greatest.
@@ -427,7 +455,11 @@ pub struct Walk<'a> {
 impl<'a> Walk<'a> {
     /// The match that begins at the place; the text before it is there for a look behind.
     pub fn at(&self, from: usize) -> Option<Cap<'a>> {
-        let r = self.re.of(self.chars)?.captures_at(&self.hay, from);
+        let rx = self.re.of(self.chars)?;
+        if unsure(rx, &self.hay) {
+            return None;
+        }
+        let r = rx.captures_at(&self.hay, from);
         let g = r.map_err(|e| failed(e.message())).ok().flatten()?;
         let c = Cap { s: self.s, g };
         (c.start() == from).then_some(c)
@@ -520,7 +552,42 @@ fn made(src: &S, f: &'static str) -> Rc<Re> {
     r
 }
 
+/// As long as one lives (each check of an approval holds one, in `approvals::Ap`), a match under `/i` that a
+/// character with several letters in its fold could change is a failure.
+pub struct Strict(());
+
+impl Strict {
+    pub fn new() -> Strict {
+        STRICT.set(STRICT.get() + 1);
+        Strict(())
+    }
+}
+
+impl Drop for Strict {
+    fn drop(&mut self) {
+        STRICT.set(STRICT.get() - 1);
+    }
+}
+
+/// Runs `f` as if no [`Strict`] lived: what it reads is asked for such characters by itself.
+pub fn apart<T>(f: impl FnOnce() -> T) -> T {
+    let was = STRICT.replace(0);
+    let r = f();
+    STRICT.set(was);
+    r
+}
+
+/// Whether the match cannot be relied on; it is noted then.
+fn unsure(rx: &Rx, hay: &Hay) -> bool {
+    let unsure = STRICT.get() > 0 && rx.unsure(hay);
+    if unsure {
+        failed("a character that folds to several");
+    }
+    unsure
+}
+
 thread_local! {
+    static STRICT: Cell<usize> = const { Cell::new(0) };
     static FAILURE: RefCell<Option<String>> = const { RefCell::new(None) };
     static LOST: Cell<Option<&'static str>> = const { Cell::new(None) };
     static USED: RefCell<Vec<(S, &'static str)>> = const { RefCell::new(Vec::new()) };
@@ -625,7 +692,7 @@ impl Re {
 
     fn of(&self, chars: bool) -> Option<&Rx> {
         if chars {
-            let wide = || kept(Rx::new(&self.src.0.upgraded(), self.f));
+            let wide = || kept(Rx::for_chars(&self.src.0, self.f));
             self.chars.get_or_init(wide).as_ref()
         } else {
             self.bytes
@@ -640,7 +707,11 @@ impl Re {
 
     /// The first match at an offset or behind it.
     pub fn at(&self, t: &S, from: usize) -> Option<Groups> {
-        let r = self.on(t)?.captures_at(&Hay::new(&t.0), from);
+        let (rx, hay) = (self.on(t)?, Hay::new(&t.0));
+        if unsure(rx, &hay) {
+            return None;
+        }
+        let r = rx.captures_at(&hay, from);
         r.map_err(|e| failed(e.message())).ok().flatten()
     }
 
@@ -648,7 +719,11 @@ impl Re {
         let Some(rx) = self.on(t) else {
             return Vec::new();
         };
-        let r = rx.all(&Hay::new(&t.0));
+        let hay = Hay::new(&t.0);
+        if unsure(rx, &hay) {
+            return Vec::new();
+        }
+        let r = rx.all(&hay);
         r.map_err(|e| failed(e.message())).unwrap_or_default()
     }
 }
@@ -838,6 +913,14 @@ mod tests {
     use super::*;
     use std::collections::BTreeSet;
 
+    /// A source file beside this one, read as the test runs.
+    fn source(file: &str) -> String {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/skills")
+            .join(file);
+        std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+    }
+
     /// The raw strings of a source file, its tests left out: every pattern stands in one.
     fn raw(file: &str) -> Vec<String> {
         let code = file.split("#[cfg(test)]").next().unwrap_or("");
@@ -862,24 +945,24 @@ mod tests {
     #[test]
     fn no_pattern_of_the_approvals_or_the_lint_runs_on() {
         let files = [
-            include_str!("approvals/acts.rs"),
-            include_str!("approvals/answers.rs"),
-            include_str!("approvals/carry.rs"),
-            include_str!("approvals/denied.rs"),
-            include_str!("approvals/handoff.rs"),
-            include_str!("approvals/lint.rs"),
-            include_str!("approvals/mod.rs"),
-            include_str!("approvals/moved.rs"),
-            include_str!("approvals/prod.rs"),
-            include_str!("approvals/records.rs"),
-            include_str!("approvals/summary.rs"),
-            include_str!("approvals/words.rs"),
-            include_str!("lint/mod.rs"),
-            include_str!("lint/fix.rs"),
-            include_str!("lint/ids.rs"),
-            include_str!("lint/items.rs"),
+            "approvals/acts.rs",
+            "approvals/answers.rs",
+            "approvals/carry.rs",
+            "approvals/denied.rs",
+            "approvals/handoff.rs",
+            "approvals/lint.rs",
+            "approvals/mod.rs",
+            "approvals/moved.rs",
+            "approvals/prod.rs",
+            "approvals/records.rs",
+            "approvals/summary.rs",
+            "approvals/words.rs",
+            "lint/mod.rs",
+            "lint/fix.rs",
+            "lint/ids.rs",
+            "lint/items.rs",
         ];
-        let mut l: BTreeSet<String> = files.iter().flat_map(|f| raw(f)).collect();
+        let mut l: BTreeSet<String> = files.iter().flat_map(|f| raw(&source(f))).collect();
         assert!(l.len() > 300, "{}", l.len());
         l.extend(DEFS.iter().map(|(name, _, _)| format!("${name}")));
         let word = regex::Regex::new(r"[A-Za-z]{2,}").unwrap();
@@ -921,6 +1004,39 @@ mod tests {
         println!("{hard} patterns, {:?}", &times[times.len() - 12..]);
         assert!(hard > 150, "{hard}");
         assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    /// Parts of either kind give what Perl's `.` gives, and a part added costs its own length: ASCII parts in a
+    /// text of characters took the length of the whole text each.
+    #[test]
+    fn a_part_added_copies_nothing_else() {
+        let kinds = [
+            S(PStr::ascii("")),
+            S(PStr::chars("")),
+            S(PStr::ascii("a")),
+            S(PStr::chars("a")),
+            S(PStr::bytes(b"\xe9")),
+            S(PStr::chars("\u{2014}")),
+        ];
+        for a in &kinds {
+            for b in &kinds {
+                let mut x = a.clone();
+                x.push(b);
+                assert_eq!(x, cat(&[a, b]), "{a:?} {b:?}");
+                if !b.is_empty() {
+                    assert_eq!(x.0.utf8, a.0.utf8 || b.0.utf8, "{a:?} {b:?}");
+                }
+            }
+        }
+        let mut x = S(PStr::chars("\u{2014}"));
+        x.0.b.reserve(1 << 20);
+        let at = x.0.b.as_ptr();
+        for _ in 0..200_000 {
+            x.push(&kinds[2]);
+            x.push(&kinds[4]);
+        }
+        // no new buffer: nothing was copied
+        assert_eq!((x.0.b.as_ptr(), x.len()), (at, 400_001));
     }
 
     /// Reports of many verbs that end in other words: twice the time for each more verb without a memory.
