@@ -889,18 +889,18 @@ def hook_watchdog(brand):
 
 
 def probe_times(brand):
-    """(tenths, left): the watchdog of hook SessionStart in tenths of a second, which native-probe.pl
+    """(tenths, left, least): the watchdog of hook SessionStart in tenths of a second, which native-probe.pl
     takes the time of its probe from, and every status it can then give for a good file, as a `case`
     pattern. Its limit is $LIMIT_DS in src/native-probe.pl, where the rule stands that leaves the hook
-    at least 3.8 s."""
+    at least 4.0 s (least, in seconds: what it has after a probe that gave no answer)."""
     m = re.search(r"^our \$LIMIT_DS = ([0-9]+);", read("src/native-probe.pl"), re.M)
     t = re.search(r"^ *SessionStart\) store_wd=([0-9.]+) ;;$", hook_watchdog(brand), re.M)
     full = round(float(t.group(1)) * 10) if t else 0
     least = full - int(m.group(1)) if m else 0
-    if least < 38 or full > 99:
-        die("src/native-probe.pl: $LIMIT_DS leaves hook SessionStart less than the 3.8 s it "
+    if least < 40 or full > 99:
+        die("src/native-probe.pl: $LIMIT_DS leaves hook SessionStart less than the 4.0 s it "
             "needs (the rule beside it), or its timeout is over 10 s, which the launcher's store_fits cannot read")
-    return str(full), " | ".join(str(n) for n in range(least, full + 1))
+    return str(full), " | ".join(str(n) for n in range(least, full + 1)), "{:.1f}".format(least / 10)
 
 
 def test_blocks(text, keep, src):
@@ -930,7 +930,8 @@ def launcher_text(brand, test_build=False):
     text = test_blocks(render(read("src/launcher.tmpl"), name), test_build, "src/launcher.tmpl")
     fills = [("{{native_subs}}", subs), ("{{windows_routed}}", str(wr)),
              ("{{native_manifest}}", NATIVE_MANIFEST), ("{{hook_watchdog}}", hook_watchdog(brand)),
-             ("{{probe_tenths}}", probe_times(brand)[0]), ("{{probe_left}}", probe_times(brand)[1])]
+             ("{{probe_tenths}}", probe_times(brand)[0]), ("{{probe_left}}", probe_times(brand)[1]),
+             ("{{probed_watchdog}}", probe_times(brand)[2])]
     if test_build:
         rec = render(read(RECORDER_SRC), name).rstrip("\n")
         if any(line.strip() in (RECORDER_END, TEST_BEGIN, TEST_END) for line in rec.split("\n")):

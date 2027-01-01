@@ -421,11 +421,11 @@
       "process": "helper",
       "src": "plugin/helper/lib/rc.pm:161",
       "anchor": "\"$R{watch}/$sid.classic.jsonl\"",
-      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:320). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
+      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:317). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
       "also": [
-        {"src": "src/launcher.tmpl:313", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
+        {"src": "src/launcher.tmpl:310", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
         {
-          "src": "src/launcher.tmpl:320",
+          "src": "src/launcher.tmpl:317",
           "anchor": "\"pid\":%s,\"plugin_version\":\"%s\",\"cc_version\":null,\"turn_seq\":null,\"event\":\"%s\"}"
         }
       ],
@@ -6660,7 +6660,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/native-probe.pl:131",
+      "src": "src/native-probe.pl:132",
       "anchor": "mkdir $p, 0700"
     },
     {
@@ -6675,7 +6675,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "src/native-probe.pl:107",
+      "src": "src/native-probe.pl:108",
       "anchor": "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600",
       "note": "**/<name> is the native file's whole path. Made by scripts/native-probe.pl for the launcher, after a probe of the native file or a hook that ended badly; counts while it is no older than that file; looked for by every routed call but the main SessionStart, which asks again and removes it when the file runs (tests/launcher/SPEC.md SEL-7)"
     },

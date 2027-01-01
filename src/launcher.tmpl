@@ -51,11 +51,9 @@ store_posix() {
   store_p=$1
   case $1 in [A-Za-z]:[\\/]*) ;; *) return 0 ;; esac
   [ -e /proc/cygdrive ] || return 0
-  store_p=$(set -f; IFS='\'; set -- $1; IFS=/; p="$*"
-    cd -P "${p%%:*}:/" && d=$(pwd -P) && printf '%s' "${d%/}/${p#?:/}") 2>/dev/null || store_p=$1
+  store_p=$(exec 2>/dev/null; set -f; IFS='\'; set -- $1; IFS=/; p="$*"
+    cd -P "${p%%:*}:/" && d=$(pwd -P) && printf '%s' "${d%/}${p#?:}") || store_p=$1
 }
-store_posix "${XDG_STATE_HOME-}"
-store_xdg=$store_p
 
 # 0.1.20 off-switch cost: with the rulings pages off through Claude Code's plugin option
 # (CLAUDE_PLUGIN_OPTION_RULINGS_PAGES set to one of its false words: 0, false, no or off in any
@@ -76,7 +74,7 @@ if [ "${1-}" = hook ]; then
   case ${2-}:${3-} in
     UserPromptSubmit:* | SessionStart:--page)
       case ${CLAUDE_PLUGIN_OPTION_RULINGS_PAGES-} in
-        0 | [Ff][Aa][Ll][Ss][Ee] | [Nn][Oo] | [Oo][Ff][Ff]) cat >/dev/null 2>&1; exit 0 ;;
+        0 | [Ff][Aa][Ll][Ss][Ee] | [Nn][Oo] | [Oo][Ff][Ff]) cat >/dev/null 2>&1 && exit 0 ;;
         '')
           store_cfg=${CLAUDE_CONFIG_DIR-}
           [ -n "$store_cfg" ] || store_cfg=${HOME:+$HOME/.claude}
@@ -87,10 +85,9 @@ if [ "${1-}" = hook ]; then
               store_cfg=$store_cfg/settings.json
               if [ -f "$store_cfg" ]; then
                 LC_ALL=C grep -q -e rulings_pages -e '\\u' "$store_cfg" < /dev/null > /dev/null 2>&1
-                [ "$?" = 1 ] && { cat >/dev/null 2>&1; exit 0; }
+                [ "$?" = 1 ] && cat >/dev/null 2>&1 && exit 0
               elif [ ! -e "$store_cfg" ] && [ ! -h "$store_cfg" ]; then
-                cat >/dev/null 2>&1
-                exit 0
+                cat >/dev/null 2>&1 && exit 0
               fi
               ;;
           esac
@@ -301,7 +298,7 @@ store_missing() {
       # the default root reads under $XDG_STATE_HOME when that is an absolute path (as the helper)
       case $hroot in
         '~/.local/state/{{plugin}}/handoffs'|'~/.local/state/{{plugin}}/handoffs/'|"${HOME-}/.local/state/{{plugin}}/handoffs"|"${HOME-}/.local/state/{{plugin}}/handoffs/")
-          case $store_xdg in /*) hroot=${store_xdg%/}/{{plugin}}/handoffs ;; esac ;;
+          case ${XDG_STATE_HOME-} in /*) hroot=${XDG_STATE_HOME%/}/{{plugin}}/handoffs ;; esac ;;
       esac
       watch=$hroot/.watch
     fi
@@ -471,14 +468,15 @@ store_fits() {
   [ "$store_forced" != 1 ] && [ -r "$root/helper/main.pl" ] && [ -r "$root/scripts/native-probe.pl" ] &&
     { command -v perl >/dev/null 2>&1 || [ -x /usr/bin/perl ]; } || return 0
   store_top=${HOME-} store_sub=.local/state/{{plugin}}
-  case $store_xdg in /*) store_top=$store_xdg store_sub={{plugin}} ;; esac
+  case ${XDG_STATE_HOME-} in /*) store_top=$XDG_STATE_HOME store_sub={{plugin}} ;; esac
   ! store_known 2>/dev/null || store_why=exec-failed
   if [ "${1-}" = hook ] && [ "${2-}" = SessionStart ] && [ "${3-}" != --page ]; then
     store_tell probe
     case $store_told in
       200) store_why=exec-failed ;;
       {{probe_left}}) store_left=${store_told%?}.${store_told#?} ;;
-    esac # any other: no answer, and the hook keeps its whole time
+      *) store_left={{probed_watchdog}} ;; # no answer: as if it had taken its whole time
+    esac
   fi
   [ -z "$store_why" ]
 }
@@ -609,7 +607,7 @@ store_switch() {
     case $store_wt in /*|'~'|'~/'*) ;; *) store_wt='~/.local/state/{{plugin}}/handoffs' ;; esac
     case $store_wt in
       '~/.local/state/{{plugin}}/handoffs'|'~/.local/state/{{plugin}}/handoffs/'|"${HOME-}/.local/state/{{plugin}}/handoffs"|"${HOME-}/.local/state/{{plugin}}/handoffs/")
-        case $store_xdg in /*) store_wt=${store_xdg%/}/{{plugin}}/handoffs ;; esac ;;
+        case ${XDG_STATE_HOME-} in /*) store_wt=${XDG_STATE_HOME%/}/{{plugin}}/handoffs ;; esac ;;
     esac
     store_wt=$store_wt/.watch
   fi

@@ -122,7 +122,8 @@ class Copy(unittest.TestCase):
 
 class ProbeTimes(unittest.TestCase):
     """The rule beside the numbers in src/native-probe.pl: a probe leaves the hook that follows its own
-    budget and 0.3 s, and the script 0.2 s more than the file."""
+    budget, the helpers' wait for a child that ignores TERM and 0.2 s, and the script 0.2 s more than
+    the file."""
 
     def numbers(self):
         def one(rel, rx):
@@ -135,6 +136,8 @@ class ProbeTimes(unittest.TestCase):
         return {"timeout": timeouts.pop(),
                 "native": one("native/src/corelib/hook/start_compact.rs", r"^const BUDGET_MS: i64 = (\d+);") / 1000,
                 "perl": one("plugin/helper/cmd/hook.pl", r"^our \$SESSION_COMPACT_MS = (\d+);") / 1000,
+                "native wait": one("native/src/proc/run.rs", r"^const REAP_WAIT_MS: u64 = (\d+);") / 1000,
+                "perl wait": one("plugin/helper/lib/util.pm", r"^ +my \$gone = poll\((\d+), 20, sub") / 1000,
                 "limit": one("src/native-probe.pl", r"^our \$LIMIT_DS = (\d+);") / 10,
                 "run": one("src/native-probe.pl", r"^my \$RUN_S = ([\d.]+);")}
 
@@ -142,14 +145,15 @@ class ProbeTimes(unittest.TestCase):
     def broken(n):
         left = n["timeout"] - 0.3 - n["limit"]    # the watchdog is the timeout less 0.3 s (HOOK-4)
         return [what for what, bad in (
-            ("the native hook has less than its budget and 0.3 s", left + 1e-9 < n["native"] + 0.3),
-            ("Perl after a bad probe has less than its budget and 0.3 s", left + 1e-9 < n["perl"] + 0.3),
+            ("the native hook has less than it needs", left + 1e-9 < n["native"] + n["native wait"] + 0.2),
+            ("Perl after a bad probe has less than it needs", left + 1e-9 < n["perl"] + n["perl wait"] + 0.2),
             ("the script has less than 0.2 s beside the file", n["limit"] + 1e-9 < n["run"] + 0.2)) if bad]
 
     def test_the_hook_keeps_its_budget(self):
         n = self.numbers()
         self.assertEqual(self.broken(n), [], n)
-        for key, by in (("limit", 0.1), ("run", 0.1), ("native", 0.1), ("perl", 0.1), ("timeout", -0.1)):
+        for key, by in (("limit", 0.1), ("run", 0.1), ("native", 0.1), ("perl", 0.1),
+                        ("native wait", 0.1), ("perl wait", 0.1), ("timeout", -0.1)):
             with self.subTest(key):    # no number can move alone
                 self.assertNotEqual(self.broken(dict(n, **{key: n[key] + by})), [])
 
