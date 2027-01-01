@@ -11,14 +11,17 @@
 //! - `call`: one call from its start to its exit code
 //! - `off` (HOOK-9), `perl` (PERL-1, PERL-2), `known` (SEL-7), `missing` (MISS-1)
 //! - `sys`: every Windows call (the process, its job, the console, the clock)
-//! - `form`, `owner`: W-PATH-1's form and who owns a file; the helper's platform layer takes these two
-//!   files as well (src/main.rs), so they name no other module
+//! - `border`: the paths among the arguments, as Git Bash's side spells them (CMD-3)
+//! - `form`, `owner`: W-PATH-1's form and who owns a file; the helper takes these two, `border` and
+//!   `table` as well (src/main.rs), so they name no module but each other
 //!
 //! It reaches no network, reads no setting of its own and writes two things: MISS-1's row and SEL-7's
 //! marker. Elsewhere than on Windows it builds too, so its unit tests run there, and does nothing.
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
+#[allow(dead_code)] // the helper uses the rest of it
+mod border;
 #[cfg(windows)]
 mod call;
 #[allow(dead_code)] // the helper uses the rest of it

@@ -12,7 +12,7 @@ import type { AutoState } from './pause'
 import type { RestartEnv, RestartReport, RestartRun, RestartSetting } from './restart'
 import { optionEnv, parseOptions, paths, windowSetting } from './config'
 import type { Host } from './platform'
-import { WINDOWS_ROUTING, helperArgv, isWindows, windowsHome } from './platform'
+import { WINDOWS_ROUTING, helperArgv, helperPath, isWindows, windowsHome } from './platform'
 import { launchDir } from './launch.gen'
 import { zoneOfPath } from './log'
 import { newAuto } from './pause'
@@ -217,8 +217,12 @@ export interface Deps {
   readonly root: string
   /** `launcherPath($.plugin.root, $.plugin.name)`: the launcher under `<root>/scripts/`. */
   readonly helper: string
-  /** W-MOD-1 `helperArgv()`: the argv before the subcommand (read only while WINDOWS_ROUTING is on). */
+  /** platform.ts's WINDOWS_ROUTING, or what a test gave: the Windows branches are on. */
+  readonly windows: boolean
+  /** W-MOD-1 `helperArgv()`: the argv before the subcommand (read only while `windows` is on). */
   helperArgv(): Promise<readonly string[]>
+  /** The Windows branches are on and this is Windows: paths are whole Windows ones (`helperPath`). */
+  onWindows(): Promise<boolean>
   readonly cfg: Config
   readonly state: LoadState
   sessionId(): Promise<string>
@@ -961,12 +965,15 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
   const env = optionEnv(options)
   const host = hostOf($)
   /** W-MOD-3: on Windows, HOME else USERPROFILE in the W-PATH-1 form; elsewhere HOME as read. */
-  const winHome = async (home: string | undefined) => (isWindows(await host.os(), host.root) ? windowsHome(home, await host.userProfile()) : home)
+  const onWindows = async () => windows && isWindows(await host.os(), host.root)
+  const winHome = async (home: string | undefined) => ((await onWindows()) ? windowsHome(home, await host.userProfile()) : home)
   return {
     name: $.plugin.name,
     root: $.plugin.root,
     helper: launcherPath($.plugin.root, $.plugin.name),
+    windows,
     helperArgv: () => helperArgv(launcherPath($.plugin.root, $.plugin.name), host, windows),
+    onWindows,
     cfg,
     state,
     sessionId: () => $.session.id(),
@@ -1210,7 +1217,12 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
           } catch {
             stateHome = undefined
           }
-          return paths(cfg, home, { home: stateHome, name: $.plugin.name })
+          if (!(await onWindows())) return paths(cfg, home, { home: stateHome, name: $.plugin.name })
+          // Git Bash's own folder has no Windows name: the state home then reads as unset, as the helper reads it.
+          if (stateHome !== undefined && helperPath(stateHome) === undefined) stateHome = undefined
+          const p = paths(cfg, home, { home: stateHome, name: $.plugin.name })
+          const [root, watch] = [helperPath(p?.root ?? '/'), helperPath(p?.watch ?? '/')]
+          return root === undefined || watch === undefined ? undefined : { root, watch }
         })()
       }
       return state.pathsMemo.then(p => withHelperWatch(p, state.ident))

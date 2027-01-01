@@ -4,17 +4,20 @@
 //   W-MOD-2  isAbsolute(): the W-PATH-1 drive form only with the branches on; ident() unchanged
 //   W-MOD-3  windowsHome()/underHome(): HOME else USERPROFILE in the W-PATH-1 form, the `~`
 //            prefix case-insensitive on Windows; tilde() unchanged while off
+//   W-PATH-2 helperPath(): a path a helper tells as `/c/x` is `C:/x` from the answer on, so a load that
+//            heard its folder from one helper tells its facts to the other
 // and storeWord() unchanged for every root the U tests use. Synthetic paths only.
 import type { EngineInterface, PluginOptions } from 'claude-code'
 import { describe, expect, test } from 'claude-code/testing'
 import type { Deps } from '../../hooks/lib/deps'
 import { launcherPath, newState, realDeps, storeWord } from '../../hooks/lib/deps'
 import { tilde } from '../../hooks/lib/handoff-turn'
-import { call, ident } from '../../hooks/lib/helper'
+import { call, handoffState, ident, prevCopy, saveCopy } from '../../hooks/lib/helper'
+import { emptyRec, step } from '../../hooks/lib/record'
 import type { Reply } from './harness.test'
 import { World } from './harness.test'
 import type { Host } from '../../hooks/lib/platform'
-import { WINDOWS_ROUTING, helperArgv, isAbsolute, isWindows, underHome, windowsHome, windowsPath } from '../../hooks/lib/platform'
+import { WINDOWS_ROUTING, helperArgv, helperPath, isAbsolute, isWindows, underHome, windowsHome, windowsPath } from '../../hooks/lib/platform'
 
 const NAME = 'x'.repeat(14)
 
@@ -24,11 +27,21 @@ const NAME = 'x'.repeat(14)
  * test the mod's own `$` (an inline plugin is loaded from its own source), so the end-to-end
  * check through the mod is the World test below.
  */
-function fakeEngine(root: string, env: Record<string, string>, reads: string[]): EngineInterface {
+function fakeEngine(root: string, env: Record<string, string>, reads: string[], run?: Run): EngineInterface {
   return {
     plugin: { name: NAME, root },
     env: { get: async (n: string) => (reads.push(n), env[n]) },
+    process: { run: async (argv: string[], init: Init) => run?.(argv, init) },
+    clock: { now: async () => 1792580712000, after: () => ({ cancel: () => undefined }) },
   } as unknown as EngineInterface
+}
+
+type Init = { timeoutMs: number; env: Record<string, string>; stdin?: string }
+type Run = (argv: string[], init: Init) => { exitCode: number; stdout: string; stderr: string }
+
+/** The real Deps with the Windows branches on, over a fake engine whose `$.process.run` is `run`. */
+function windowsDeps(env: Record<string, string>, run: Run): Deps {
+  return realDeps(fakeEngine(WIN_ROOT, env, [], run), {} as PluginOptions, newState('l'), true)
 }
 
 /** A fake host: `env` answers the two names; `reads` counts every call. */
@@ -86,6 +99,26 @@ describe('W-MOD-1 helperArgv', () => {
         }
       }
     }
+  })
+
+  test('call() with the Windows branches on: the .exe, every argument, the text on stdin, and a start that fails is a failed call', async () => {
+    const seen: unknown[] = []
+    const env = { OS: 'Windows_NT', USERPROFILE: 'C:\\prof\\u' }
+    const exe = launcherPath(WIN_ROOT, NAME) + '.exe'
+    const d = windowsDeps(env, (argv, init) => {
+      seen.push([argv, init.timeoutMs, init.stdin])
+      if (argv[1] === 'sweep') throw new Error('no such file')
+      return { exitCode: 3, stdout: 'x\n', stderr: '' }
+    })
+    expect(await call(d, ['log', '--sid', 's', 'a b'])).toEqual({ ok: false, exitCode: 3, stdout: 'x\n', error: '' })
+    await call(d, ['log', '--stdin'], 700, 'C:/x\n')
+    expect((await call(d, ['sweep'])).exitCode).toBe(null)
+    expect(seen).toEqual([[[exe, 'log', '--sid', 's', 'a b'], 2000, undefined], [[exe, 'log', '--stdin'], 700, 'C:/x\n'], [[exe, 'sweep'], 2000, undefined]])
+    // on unix the same switch starts the launcher itself
+    const unix: (readonly string[])[] = []
+    const u = realDeps(fakeEngine(LINUX_ROOT, { HOME: '/hh/u' }, [], argv => (unix.push(argv), { exitCode: 0, stdout: '', stderr: '' })), {} as PluginOptions, newState('l'), true)
+    await call(u, ['ident'])
+    expect(unix).toEqual([[launcherPath(LINUX_ROOT, NAME), 'ident']])
   })
 
   test('call(): the argv the helper gets is [launcherPath(), ...args]', async () => {
@@ -211,5 +244,77 @@ describe('W-MOD-3 home', () => {
     const u = realDeps(fakeEngine(LINUX_ROOT, { HOME: '/hh/u', USERPROFILE: 'C:\\prof\\u' }, []), {} as PluginOptions, newState('l'), true)
     expect([await u.home(), await u.helperArgv()]).toEqual(['/hh/u', [launcherPath(LINUX_ROOT, NAME)]])
     expect(await realDeps(fakeEngine(LINUX_ROOT, { USERPROFILE: 'C:\\prof\\u' }, []), {} as PluginOptions, newState('l'), true).home()).toBeUndefined()
+  })
+})
+
+describe('W-PATH-2 paths a helper tells', () => {
+  test('helperPath(): `/c/x` and every Windows spelling as `C:/x`; a folder of Git Bash has none', () => {
+    const ps: [string, string | undefined][] = [
+      ['/c/x y/z', 'C:/x y/z'], ['/D/x', 'D:/x'], ['/c', 'C:/'], ['/c/', 'C:/'], ['C:/x', 'C:/x'], ['c:\\x', 'C:/x'], ['//srv/s/x', '//srv/s/x'],
+      ['\\\\srv\\s', '//srv/s'], ['/tmp/x', undefined], ['/home/u', undefined], ['/', undefined], ['/cc/x', undefined], ['none', 'none'], ['-', '-'],
+    ]
+    for (const [from, to] of ps) expect({ from, to: helperPath(from) }).toEqual({ from, to })
+  })
+
+  const SID = '5e55a001-0c0f-4f1e-9a00-00000000a001'
+  const env = { OS: 'Windows_NT', USERPROFILE: 'C:\\prof\\u' }
+  const reply = (stdout: string) => ({ exitCode: 0, stdout: stdout + '\n', stderr: '' })
+
+  test('one load, `ident` by one helper and the facts by the other, both ways round: one folder, told once each, nothing lost', async () => {
+    for (const watch of ['/c/s p/.watch', 'C:/s p/.watch']) {
+      const dirs: (string | undefined)[] = []
+      const told: (string | undefined)[] = []
+      let down = true
+      const d = windowsDeps(env, argv => {
+        if (argv[1] === 'ident') return reply(JSON.stringify({ pid: 7, pid_lstart: 'x', watch }))
+        if (argv[1] !== 'auto') return reply('')
+        const dir = argv[argv.indexOf('--dir') + 1]
+        // either helper's own rule, the entry having turned the path for Perl: anything but a whole Windows path is 64
+        if (dir === undefined || !/^[A-Z]:\//.test(dir)) return { exitCode: 64, stdout: '', stderr: 'usage' }
+        if (down) return { exitCode: 1, stdout: '', stderr: '' }
+        dirs.push(dir)
+        told.push(argv[2])
+        return reply(JSON.stringify({ r: 'took', rec: { ...emptyRec(), rev: told.length } }))
+      })
+      d.state.auto.sid = SID
+      // the first is not heard: it stays, and goes before the next
+      expect(await step(d, SID, 'interrupt', () => ({ how: 'esc', at: 5 }))).toBe(undefined)
+      expect(d.state.auto.untold.map(x => x.verb)).toEqual(['interrupt'])
+      down = false
+      expect((await step(d, SID, 'sent', () => ({ id: 'a', at: 6 })))?.r).toBe('took')
+      expect({ told, dirs, left: d.state.auto.untold }).toEqual({ told: ['interrupt', 'sent'], dirs: ['C:/s p/.watch', 'C:/s p/.watch'], left: [] })
+      expect((await d.paths())?.watch).toBe('C:/s p/.watch')
+    }
+  })
+
+  test('a folder with no Windows name is no folder of the mod: nothing is written there', async () => {
+    const d = windowsDeps(env, () => reply(JSON.stringify({ pid: 7, pid_lstart: 'x', watch: '/tmp/w/.watch' })))
+    d.state.ident = await ident(d, SID)
+    expect([d.state.ident?.watch, await d.paths()]).toEqual([null, undefined])
+  })
+
+  test('the other answers that name a path', async () => {
+    const say = (text: string) => windowsDeps(env, () => reply(text))
+    expect(await prevCopy(say('/c/w/a.md'), SID)).toBe('C:/w/a.md')
+    expect(await prevCopy(say('/tmp/a.md'), SID)).toBe(undefined)
+    expect(await handoffState(say('published /c/w/h.md'), SID, 'h')).toEqual({ state: 'published', path: 'C:/w/h.md' })
+    expect(await handoffState(say('staged /c/w/s draft=1 finish=x /c/w'), SID, 'h')).toEqual({ state: 'staged', stage: 'C:/w/s', draft: true, finish: 'x /c/w' })
+    const a = { sid: SID, nonce: 'n', from: 'C:/w/p', writer: 'mod', scope: 'main', form: 'native' } as const
+    const s = await saveCopy(say('VERDICT ok marker_line=1 sentinel_from_end=1\nSaved copy: /c/w/c.md\nSummary text: not saved; transcript /c/t.jsonl'), a)
+    expect([s.path, s.transcript]).toEqual(['C:/w/c.md', 'C:/t.jsonl'])
+    // off, and on unix, every text stays as the helper wrote it
+    const unix = realDeps(fakeEngine(LINUX_ROOT, {}, [], () => reply('/c/w/a.md')), {} as PluginOptions, newState('l'), true)
+    const off = realDeps(fakeEngine(WIN_ROOT, env, [], () => reply('/c/w/a.md')), {} as PluginOptions, newState('l'))
+    expect([await prevCopy(unix, SID), await prevCopy(off, SID)]).toEqual(['/c/w/a.md', '/c/w/a.md'])
+  })
+
+  test('the folders of the options while no helper has answered: whole Windows paths, and no state home without one', async () => {
+    const at = async (more: Record<string, string>, options: Record<string, string> = {}) =>
+      (await realDeps(fakeEngine(WIN_ROOT, { ...env, ...more }, []), options as unknown as PluginOptions, newState('l'), true).paths())?.watch
+    const below = '/' + NAME + '/handoffs/.watch'
+    expect(await at({})).toBe('C:/prof/u/.local/state' + below)
+    expect(await at({ XDG_STATE_HOME: '/d/s' })).toBe('D:/s' + below)
+    for (const none of ['/tmp/s', 'D:/s']) expect(await at({ XDG_STATE_HOME: none })).toBe('C:/prof/u/.local/state' + below)
+    expect(await at({}, { log_dir: 'D:\\l\\w' })).toBe('D:/l/w')
   })
 })

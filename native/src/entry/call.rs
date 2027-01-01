@@ -3,7 +3,7 @@
 use super::pick::{self, Line, Why};
 use super::sys::{self, Io, Start};
 use super::words::{Env, Reader, command_line};
-use super::{known, missing, off, paths, perl, table};
+use super::{border, known, missing, off, paths, perl, table};
 use std::io::Write;
 use std::path::Path;
 
@@ -326,6 +326,15 @@ impl Call {
         std::fs::File::open(self.main_pl()).is_ok() && perl::find(&self.env).is_some()
     }
 
+    /// The arguments with each path as Perl takes one (CMD-3).
+    fn posix(&self) -> Vec<String> {
+        let words: Vec<Vec<u8>> = self.args.iter().map(|a| a.clone().into_bytes()).collect();
+        let new = border::to_git_bash(&words).into_iter().zip(&self.args);
+        let text = |b: Vec<u8>| String::from_utf8_lossy(&b).into_owned();
+        new.map(|(new, was)| new.map_or_else(|| was.clone(), text))
+            .collect()
+    }
+
     fn run_perl(&self) -> u32 {
         let main_pl = self.main_pl();
         if std::fs::File::open(&main_pl).is_err() {
@@ -342,10 +351,7 @@ impl Call {
             "helper=perl reason={}",
             env.text("STORE_NATIVE_FALLBACK")
         ));
-        let args: Vec<String> = std::iter::once(&main_pl)
-            .chain(&self.args)
-            .cloned()
-            .collect();
+        let args: Vec<String> = std::iter::once(main_pl).chain(self.posix()).collect();
         let quiet = if self.hook || self.bar {
             Io::Nul
         } else {

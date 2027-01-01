@@ -15,7 +15,7 @@ import { detectSummary, summaryStub, isHealthy, isOk, lastInstrMarker } from './
 import type { RaceBlock } from './handoff-turn'
 import { raceBlock, racedTurn } from './handoff-turn'
 import type { HandoffState } from './helper'
-import { checkpoint, claimBy, dispatch, failClass, handoffState, handoffTurnSupersede, prevCopy, saveCopy, sweep } from './helper'
+import { checkpoint, claimBy, dispatch, failClass, handoffState, handoffTurnSupersede, prevCopy, saveCopy, sweep, told } from './helper'
 import { escalate, helperMissing, log, sessionLine, skipClass, stamp, toastOnce, vettedWatch } from './log'
 import { drawNonce } from './nonce'
 import { carriedQuestion, carriedTimedOut } from './question'
@@ -498,7 +498,7 @@ async function hooksCopy(d: Deps, sid: string, nonce: string): Promise<{ path: s
   if (/^nonce: (\S+)$/m.exec(head)?.[1] !== nonce || verdict === undefined || !isVerdict(verdict)) return undefined
   if (/^summary_text: "?not saved"?$/m.test(head)) {
     const t = /^transcript_path: (.+)$/m.exec(head)?.[1]
-    return { path, verdict, body: '', transcript: t === undefined || t.startsWith('"') ? '-' : t }
+    return { path, verdict, body: '', transcript: t === undefined || t.startsWith('"') ? '-' : (await told(d, t)) ?? t }
   }
   return { path, verdict, body: raw.slice(end + 5) }
 }

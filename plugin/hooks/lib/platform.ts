@@ -44,6 +44,20 @@ export function windowsPath(p: string): string {
   return /^[a-z]:/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s
 }
 
+/**
+ * A path that a helper told (or wrote into a file), as the mod keeps one on Windows: a whole Windows path.
+ * Perl runs under Git Bash and says `/c/x` for `C:/x`, and the next call may be the native helper's, or the
+ * other way round, so it is turned here, once, where the answer comes in. Undefined: a folder of Git Bash's
+ * own (`/tmp/x`, `/home/u`), which has no Windows name; no file is read or written by it. What is no whole
+ * path stays as it is.
+ */
+export function helperPath(p: string): string | undefined {
+  const drive = /^\/([A-Za-z])(?:\/|$)/.exec(p)
+  if (drive) return (drive[1] ?? '').toUpperCase() + ':' + (p.slice(2) || '/')
+  const w = windowsPath(p)
+  return w.startsWith('/') && !w.startsWith('//') ? undefined : w
+}
+
 /** A drive-letter or UNC path in the W-PATH-1 form (`C:/…`, `//…`). */
 function windowsForm(p: string): boolean {
   return /^[A-Za-z]:\//.test(p) || p.startsWith('//')
