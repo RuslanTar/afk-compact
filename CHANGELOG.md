@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.29] - 2027-01-01
+
+afk-compact 0.1.29 lets Claude write only what is new or changed in a handoff; the plugin puts your other rules, requests and decisions back word for word. A permission that was used, denied or replaced by a newer rule no longer becomes usable again in a later handoff. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.
+
 ### Changed
 
 - Claude now writes much less for each handoff in a long session: only the constraints, requests and decisions that are new or changed. The plugin puts the unchanged ones back word for word, so the saved handoff is as complete, and as long, as before.
@@ -19,16 +23,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ### Fixed
 
 - A permission that was used, denied or replaced by a newer rule of yours no longer becomes usable again when a later handoff lists it once more, in other words or under another number. The plugin asks you, also after a second yes in the same words.
-- A permission that you gave earlier in the same words as a used one, for something else, stays valid.
-- The last check before a handoff is saved can no longer keep it from being saved: it asks Claude once for a missing line, then puts the line back itself.
-- A rule of yours that holds a password or a private path no longer disappears from the next handoff. Claude is asked once to write it without that; if it does not, the handoff says that the rule is withheld and where the old text is, and Claude tells you.
+- A rule of yours that holds a password or a private path no longer keeps the next handoff from being saved. Claude is asked once to write it without that; if it does not, the handoff says that the rule is withheld and where the old text is, and Claude tells you.
 - A handoff no longer loses a further sentence of yours in a request when the request's status changes.
 - When the previous handoff file was cut off, Claude is now told so, and where the missing lines stand.
 - A handoff under a new topic name no longer starts without your earlier rules and decisions: it goes on from the session's last handoff in the other folder. Tell Claude that it is separate work to start without them.
-- A request that you replaced with a newer one no longer comes back as open.
-- When Claude leaves out an approval that could still be used, the plugin says so before the handoff is saved, so that Claude can add it. Before, it was named only after the save, when nothing could be changed.
+- A request that you replaced with a newer one is no longer listed as open.
+- When Claude leaves out an approval that could still be used, the plugin says so before the handoff is saved, so that Claude can add it. Before, nothing was said and the next session asked you again.
 - A handoff keeps its earlier rules and decisions also when the previous handoff file was deleted or edited, or another handoff of the same session was saved, while the new one was being written.
-- A rule or decision no longer drops out of the handoff because a new line mentions its number, and one that runs over several lines is kept whole.
+- A rule or decision no longer drops out of the handoff because a new line mentions its number.
 - A note that a newer rule replaced an older one, such as a permission to push, now stays in the handoff as long as the older rule does.
 
 ## [0.1.28] - 2027-01-01
@@ -864,7 +866,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.28...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.29...HEAD
+[0.1.29]: https://github.com/RuslanTar/afk-compact/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/RuslanTar/afk-compact/compare/v0.1.27...v0.1.28
 [0.1.27]: https://github.com/RuslanTar/afk-compact/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/RuslanTar/afk-compact/compare/v0.1.25...v0.1.26
