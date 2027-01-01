@@ -238,14 +238,14 @@ class Planted(unittest.TestCase):
         line moved"""
         def stale(doc):
             v = doc["vars"]["LC_ALL"]
-            v["meaning"] = v["meaning"].replace("skills/core.pm:176", "skills/core.pm:166")
+            v["meaning"] = v["meaning"].replace("skills/core.pm:178", "skills/core.pm:166")
         self.edit_doc(stale)
         self.fails_with(r"^CITE vars\.LC_ALL meaning: skills/core\.pm:166 is held by no \{src, anchor\} pair, "
                         r"checked citation or `cites` entry of vars\.LC_ALL ",
-                        r"^CITE UNUSED vars\.LC_ALL cites plugin/helper/lib/skills/core\.pm:176: ")
+                        r"^CITE UNUSED vars\.LC_ALL cites plugin/helper/lib/skills/core\.pm:178: ")
         self.setUp()
         self.edit("plugin/helper/lib/skills/core.pm", "sub lstart {\n", "# planted\nsub lstart {\n")
-        self.fails_with(r"^CITE vars\.LC_ALL cites plugin/helper/lib/skills/core\.pm:176: lines 176 hold none of ")
+        self.fails_with(r"^CITE vars\.LC_ALL cites plugin/helper/lib/skills/core\.pm:178: lines 178 hold none of ")
 
     def test_a_stray_top_level_key_fails(self):
         """Review: a stray top-level key (`seams.switch`, a map unit's text written back under
@@ -542,15 +542,15 @@ class Planted(unittest.TestCase):
 
     def test_guard_on_an_alias_definition(self):
         self.edit_doc(lambda doc: doc["vars"]["STORE_TEST_PUBLISH_NOLINK"].__setitem__("guards", [
-            {"site": "plugin/helper/lib/skills/publish.pm:549", "src": "plugin/helper/lib/skills/publish.pm:548",
+            {"site": "plugin/helper/lib/skills/publish.pm:649", "src": "plugin/helper/lib/skills/publish.pm:648",
              "anchor": "test_mode()"}]))
-        self.fails_with(r"^GUARD BAD STORE_TEST_PUBLISH_NOLINK guard for plugin/helper/lib/skills/publish\.pm:549: line 548 "
+        self.fails_with(r"^GUARD BAD STORE_TEST_PUBLISH_NOLINK guard for plugin/helper/lib/skills/publish\.pm:649: line 648 "
                         r"defines a test-mode alias; use the alias on the read's line instead$")
 
     def test_alias_dropped_from_the_read_line(self):
         self.edit("plugin/helper/lib/skills/publish.pm", "if $tm && ($ENV{STORE_TEST_PUBLISH_FAIL}",
                   "if ($ENV{STORE_TEST_PUBLISH_FAIL}")
-        self.fails_with(r"^UNGUARDED STORE_TEST_PUBLISH_FAIL: the test-only read at plugin/helper/lib/skills/publish\.pm:565 ")
+        self.fails_with(r"^UNGUARDED STORE_TEST_PUBLISH_FAIL: the test-only read at plugin/helper/lib/skills/publish\.pm:665 ")
 
     def test_perl_read_moved_out_of_its_if_block(self):
         # same line numbers: skills/util.pm:276 now closes its block, so the read on 277 is outside

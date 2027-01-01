@@ -76,8 +76,8 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT ledger-id-reuse line 12 D-4$",
-     "^LINT ledger-id-reuse line 13 D-6$"
+     "^LINT ledger-id-reuse line 12 D-4 \\(free: D-[0-9]+\\)$",
+     "^LINT ledger-id-reuse line 13 D-6 \\(free: D-[0-9]+\\)$"
     ],
     "stdout_lacks": [
      "^Wrote handoff to: "

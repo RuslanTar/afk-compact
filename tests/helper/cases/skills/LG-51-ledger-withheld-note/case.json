@@ -1,0 +1,219 @@
+{
+ "id": "LG-51 (0.1.29: an old line that may not be written is never gone in silence)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "constraints and a decision with a token in them, one constraint under two ids and one note over two: a draft that says nothing of them, or only `U-3: done` and an unrelated word of the user, is refused once, with each id and the place of its old line, never the value; the same draft is then saved with a note under each id that says where the old text is, the user's other words kept, no `none stated`, and the receipt names each id as LOST and asks for the report. The next handoff keeps the notes; a constraint written out clean replaces its note, and one written clean at once is not asked for",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feature/LAB-7-retry",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo",
+     "var": "HEAD0"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1, U-2: \"never write to ghp_0123456789abcdefghijABCDEFGHIJ012345, not even on staging\" — scope db; user\n- U-3: \"never use ghp_0123456789abcdefghijABCDEFGHIJ012345\" — scope db; user; later \"ask me before each deploy\"\n- U-4: \"read ghp_0123456789abcdefghijABCDEFGHIJ012345 from the vault\" — scope db; user\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n- D-2: the job reads ghp_0123456789abcdefghijABCDEFGHIJ012345 — because the vault is slow (user)\n- D-1, D-2: both rest on ghp_0123456789abcdefghijABCDEFGHIJ012345\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "begin retry1",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry1"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-3: done; user said \"fine\" and \"go on\"\n- U-4: \"read the token from the vault\" — scope db; user\n## Decisions and do-not-re-raise\nnone\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "said nothing, or only done: refused once",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry1",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "^LOST U-1: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 13 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^LOST U-2: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 13 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^LOST U-3: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 14 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^LOST D-2: its text holds a secret or a private path, so publish may not write it; write it out again without that \\(line 18 of 2026-10-21_09-00-00_11111111_retry\\.md\\)$",
+     "^REFUSED: ledger-lost U-1, U-2, U-3, D-1, D-2; draft kept at "
+    ],
+    "stdout_lacks": [
+     "ghp_",
+     "LOST U-4",
+     "none needed: your own",
+     "^Wrote handoff to: "
+    ]
+   }
+  },
+  {
+   "name": "the same draft: saved with the notes",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry1",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^LOST U-1: only a note stands for it; the old text is line 13 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+     "^LOST U-2: only a note stands for it; the old text is line 13 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+     "^LOST U-3: only a note stands for it; the old text is line 14 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+     "^LOST D-2: only a note stands for it; the old text is line 18 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+     "fix: name each id and that place in the report",
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "ghp_",
+     "LOST U-4",
+     "none needed: your own",
+     "^LINT "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/$STEM.md",
+      "has": [
+       "(?m)^- U-1: withheld: a secret or a private path is in it; the old text is line 13 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+       "(?m)^- U-2: withheld: a secret or a private path is in it; the old text is line 13 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+       "(?m)^- U-3: done; user said \"fine\" and \"go on\" — words kept: later \"ask me before each deploy\" — words kept: withheld: a secret or a private path is in it; the old text is line 14 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+       "(?m)^- U-4: \"read the token from the vault\" — scope db; user$",
+       "(?m)^- D-2: withheld: a secret or a private path is in it; the old text is line 18 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+       "(?m)^- D-1, D-2: withheld: a secret or a private path is in it; the old text is line 19 of 2026-10-21_09-00-00_11111111_retry\\.md$"
+      ],
+      "lacks": [
+       "ghp_"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "handoff_publish",
+      "fields": {
+       "result": "wrote",
+       "ledger": {
+        "carried": 1,
+        "changed": 1,
+        "reused": 0,
+        "withheld": 6
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "begin retry2",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry2"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"never write to the store behind the old token\" — scope db; user\n- U-3: done long ago\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "the notes carry until the line is written out",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry2",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "ghp_",
+     "^LOST",
+     "^LINT "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/$STEM.md",
+      "has": [
+       "(?m)^- U-3: done long ago — words kept: .*ask me before each deploy.*the old text is line ",
+       "(?m)^- U-1: \"never write to the store behind the old token\" — scope db; user$",
+       "(?m)^- U-2: withheld: a secret or a private path is in it; the old text is line 13 of 2026-10-21_09-00-00_11111111_retry\\.md$",
+       "(?m)^- D-2: withheld: a secret or a private path is in it; the old text is line 18 of 2026-10-21_09-00-00_11111111_retry\\.md$"
+      ],
+      "lacks": [
+       "ghp_"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

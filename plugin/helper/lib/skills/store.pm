@@ -124,6 +124,9 @@ sub integrity {
              ($ptr ? (transcript => $fm->{transcript_path} // '-') : ()) };
 }
 
+# A handoff with a marker and no end line: the file was cut, so its last lines are missing.
+sub cut_off { my ($d) = @_; return integrity($d)->{integrity} eq 'possibly truncated' ? 1 : 0 }
+
 # Bucket directories under <root>/<repo>/ (dot names skipped).
 sub buckets {
     my ($root, $repo) = @_;

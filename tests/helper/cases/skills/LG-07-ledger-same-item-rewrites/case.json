@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "a status line beside its ask (U-2), an ask shortened to its status (U-4) and a paraphrased decision (D-1) keep their item: never LINT ledger-id-reuse; the status and the paraphrase are ADVISORY ledger-changed, and a line whose only change is a refreshed verified stamp (D-2) is not reported",
+ "note": "a status line beside its ask (U-2), an ask shortened to its status (U-4) and a paraphrased decision (D-1) keep their item: never LINT ledger-id-reuse; the paraphrase is ADVISORY ledger-changed, the ask cut to its status gets its words (0.1.28, ledger-words), an ask only a merged line names (U-3) comes back without its old status, and a line whose only change is a refreshed verified stamp (D-2) is not reported",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -76,15 +76,15 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY ledger-changed line 11 U-4$",
+     "^ADVISORY ledger-words U-4$",
      "^ADVISORY ledger-changed line 13 D-1$",
-     "^Wrote handoff to: "
+     "^Wrote handoff to: ",
+     "^ADVISORY ledger-carried U-3$"
     ],
     "stdout_lacks": [
      "^LINT ",
      "ledger-id-reuse",
-     "^ADVISORY ledger-changed line [0-9]+ (?:U-2|D-2)$",
-     "^ADVISORY ledger-carried"
+     "^ADVISORY ledger-changed line [0-9]+ (?:U-2|D-2)$"
     ]
    },
    "name": "same-item rewrites publish with advisories only"

@@ -911,9 +911,9 @@ class Planted(unittest.TestCase):
     def test_today_caps_rows(self):
         rows = {r["site"]: r for r in self.rows("caps")}
         for site, kind in (("plugin/helper/lib/watch/status.pm:255", "measure,compare"),
-                           ("plugin/helper/lib/skills/lint.pm:414", "measure"),
-                           ("plugin/helper/lib/skills/lint.pm:415", "compare"),
-                           ("plugin/helper/lib/skills/publish.pm:214", "measure"),
+                           ("plugin/helper/lib/skills/lint.pm:459", "measure"),
+                           ("plugin/helper/lib/skills/lint.pm:460", "compare"),
+                           ("plugin/helper/lib/skills/publish.pm:247", "measure"),
                            ("plugin/helper/lib/skills/export.pm:135", "measure")):
             self.assertEqual(rows[site]["kind"], kind, site)
         stat = {r["site"] for r in self.rows("stat")}
