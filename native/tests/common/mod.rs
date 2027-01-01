@@ -35,6 +35,14 @@ pub fn fresh_dir(tag: &str) -> PathBuf {
     }
 }
 
+/// The git that makes a test's repositories: it starts no maintenance, which would go on in the background
+/// and change the repository's files while the test copies or reads them.
+pub fn quiet_git() -> Command {
+    let mut c = Command::new("git");
+    c.args(["-c", "gc.auto=0", "-c", "maintenance.auto=false"]);
+    c
+}
+
 /// A process that runs: when it started, its group, its command line.
 #[derive(Debug, PartialEq)]
 pub struct Look {

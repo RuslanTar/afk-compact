@@ -8,14 +8,13 @@ mod common;
 use common::stage::{Answer, Left, NOW, STARTED, Who, World, differs};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::Command;
 
 const SID: &str = "0b5e7a10-1111-4222-8333-444455556666";
 const OLD: &str = "1c5e7a10-1111-4222-8333-444455556666";
 const OLDER: &str = "2d5e7a10-1111-4222-8333-444455556666";
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let mut c = Command::new("git");
+    let mut c = common::quiet_git();
     c.arg("-C").arg(dir).args(args);
     c.env_clear().env("PATH", "/usr/bin:/bin").env("HOME", dir);
     c.envs(["GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"].map(|k| (k, "t")));

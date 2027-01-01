@@ -102,7 +102,7 @@ fn check(stage: &Stage, cases: &[Case]) {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = common::quiet_git()
         .arg("-C")
         .arg(dir)
         .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])
@@ -127,7 +127,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 fn head(dir: &Path) -> String {
-    let o = Command::new("git")
+    let o = common::quiet_git()
         .arg("-C")
         .arg(dir)
         .args(["rev-parse", "HEAD"])

@@ -1744,7 +1744,7 @@ fn paths_match_perl() {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = common::quiet_git()
         .arg("-C")
         .arg(dir)
         .args(["-c", "init.defaultBranch=main", "-c", "user.name=t"])
@@ -2265,7 +2265,7 @@ fn the_run_context_matches_perl() {
     let git = |d: &str| {
         let d = t.0.join(d);
         std::fs::create_dir_all(&d).unwrap();
-        let st = Command::new("git")
+        let st = common::quiet_git()
             .args(["init", "-q"])
             .current_dir(&d)
             .status()
@@ -2398,7 +2398,7 @@ fn the_preambles_rows_match_perl() {
         std::fs::create_dir_all(t.0.join(d)).unwrap();
     }
     for d in ["wt", "wt2"] {
-        let st = Command::new("git")
+        let st = common::quiet_git()
             .args(["init", "-q"])
             .current_dir(t.0.join(d))
             .status()
@@ -2595,7 +2595,7 @@ fn buckets_match_perl() {
             &["init", "-q"][..],
             &["symbolic-ref", "HEAD", &format!("refs/heads/{branch}")],
         ] {
-            let st = Command::new("git")
+            let st = common::quiet_git()
                 .args(a)
                 .current_dir(&d)
                 .status()

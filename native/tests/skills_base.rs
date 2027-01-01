@@ -920,7 +920,7 @@ fn contexts() {
         put(t.0.join("in/Ünï/x"), "x");
         put(t.0.join("in/repo/x"), "x");
         put(t.0.join("in/file"), "x");
-        let ok = Command::new("git")
+        let ok = common::quiet_git()
             .args(["init", "-q"])
             .arg(t.0.join("in/repo"))
             .env("HOME", &t.0)
@@ -1518,7 +1518,7 @@ const PIECES: &[&str] = &[
 ];
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let mut c = Command::new("git");
+    let mut c = common::quiet_git();
     c.arg("-C").arg(dir).args(args);
     c.env_clear().env("PATH", "/usr/bin:/bin").env("HOME", dir);
     c.envs(["GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"].map(|k| (k, "t")));
