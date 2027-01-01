@@ -1803,17 +1803,17 @@ def probes(name):
              "tools/helper-replay --scenarios --rounds 1 --helper $env:HELPER --helper-kind $env:HELPER_KIND; exit 0\n")
         edit(d, wf, "Git Bash\n        if: ${{ !cancelled() && matrix.git_bash == 'present' }}\n", "Git Bash\n        if: ${{ !cancelled() && matrix.git_bash == 'presnet' }}\n")
         edit(d, wf, "      - name: Launcher cases against the Windows entry\n", "      - name: Launcher cases against the Windows entry\n        shell: bash {0}\n")
-        edit(d, wf, "--reference $env:REFERENCE --jobs 4\n          exit $LASTEXITCODE\n",
-             "--reference $env:REFERENCE --jobs 4\n          python -B tools/helper-replay --cases --check\n")
+        edit(d, wf, "--reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4\n          exit $LASTEXITCODE\n",
+             "--reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4\n          python -B tools/helper-replay --cases --check\n")
         edit(d, wf, "          if (-not $env:ENTRY) {\n            Write-Output", "          if (-not $env:ENTRY) { exit 0 }\n          if ($false) {\n            Write-Output")
-        edit(d, wf, "--reference $env:REFERENCE --jobs 4", "--reference $env:REFERENCE --jobz 4")
+        edit(d, wf, "--reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4", "--reference $env:REFERENCE --known tests/windows/replay-known.json --procz 4")
         edit(d, wf, "          & 'C:\\gitbash\\bin\\sh.exe' tests/launcher/shim-suite.sh\n",
              "          if ($env:GIT_BASH -eq 'hidden') { & 'C:\\gitbash\\bin\\sh.exe' tests/launcher/shim-suite.sh }\n")
-        edit(d, wf, "    runs-on: ${{ inputs.record_os }}\n", "    if: inputs.run_probes\n    runs-on: ${{ inputs.record_os }}\n")
+        edit(d, wf, "    runs-on: ubuntu-22.04\n", "    if: inputs.run_probes\n    runs-on: ubuntu-22.04\n")
         edit(d, wf, '          python3 --version\n', '          python3 --version\n          echo "${{ secrets.ANTHROPIC_API_KEY }}"\n')
         edit(d, wf, "        run: ./tests/windows/probes/run-probes.ps1\n",
              "        run: if ($env:GIT_BASH -eq 'x') { & './tests/windows/probes/run-probes.ps1' }\n")
-        edit(d, wf, ' --allow-failing-cases\n', '\n')
+        edit(d, wf, ' --allow-failing-cases --native-cases', ' --native-cases')
         edit(d, wf, "      - name: Portable scenarios\n        if: ${{ !cancelled() }}\n",
              "      - name: Portable scenarios\n        if: ${{ failure() }}\n")
         edit(d, wf, "    if: ${{ !cancelled() && needs.record.result == 'success' && needs.build-native.result != 'failure' }}\n",

@@ -28,6 +28,7 @@ Usage:
       a process start time ($LSTART1, $RUNNER_LSTART: `ps -o lstart` text, local time); run.pl
       also makes those texts in each case's own zone, so they are what the helper reads under
       the case's TZ whatever this host's zone was when pid 1 started.
+      After `--` come run.pl's own arguments: --filter RE and --shard K/N record a part of the suite.
       --native-cases records only the cases whose helper calls the native helper all answers (run.pl's
       flag of that name): what a replay of that helper alone needs.
       --tmpdir sets the runner's TMPDIR (the temp root the cases run under) and holds the temp
