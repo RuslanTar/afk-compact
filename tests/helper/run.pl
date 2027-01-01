@@ -5,7 +5,7 @@
 # with STORE_TEST_MODE=1, and asserts exit codes, stdout, files, log rows and traces.
 #
 # Usage: tests/helper/run.pl [--filter RE] [--keep] [-v] [--fixtures DIR] [--helper H] [--native-subs LIST]
-#                            [--mode perl|mixed|native] [--native-bin FILE]
+#                            [--mode perl|mixed|native] [--native-bin FILE] [--native-cases]
 #                            [--shard K/N] [--part pc|mac] [--neutral-env] [--list] [--record DIR]
 #                            [--assume-missing LIST]
 #                            <case dir|case.json|cases root>...
@@ -62,6 +62,8 @@
 #                checks Perl in every mode. A case or step whose env names STORE_NATIVE_SUBS or
 #                STORE_HELPER tests the routing: the mode sets neither for it. Mixed and native take
 #                no --record: the recorder needs the launcher's note for itself.
+#   --native-cases  run only the cases --mode native would run, with whichever helper (with
+#                --record: the calls a replay of the native helper needs)
 #   --record DIR call recording, with --plugin naming a test build (tools/build
 #                --test-build; the shipped launcher has no recorder): every helper call writes a
 #                raw capture under DIR, an absolute folder outside every git work tree
@@ -583,6 +585,8 @@ our $CALLS_NOT_RECORDED;
 my ($SHARD_K, $SHARD_N);
 # --part, --neutral-env and --list; what part_guard refused in the case in flight
 my ($PART, $NEUTRAL_ENV, $LIST);
+# --native-cases: only the cases --mode native would run
+my $NATIVE_CASES;
 our @PART_REFUSED;
 # --assume-missing tokens; owner-write-bit mode compares made (noacl_modes), for the summary line
 my %ASSUME_MISSING;
@@ -636,6 +640,7 @@ while (@ARGV) {
     if ($a eq '--native-subs') { $NATIVE_SUBS = shift @ARGV; next }
     if ($a eq '--native-bin') { $NATIVE_BIN = shift @ARGV // ''; next }
     if ($a eq '--mode') { $MODE = shift @ARGV // ''; next }
+    if ($a eq '--native-cases') { $NATIVE_CASES = 1; next }
     if ($a eq '--record') { $RECORD = shift @ARGV; next }
     if ($a eq '--assume-missing') { $ASSUME_MISSING{$_} = 1 for grep { length } split /,/, (shift @ARGV // ''); next }
     if ($a eq '--known-red') { $KNOWN_RED_OS = shift @ARGV // ''; next }
@@ -1550,9 +1555,9 @@ for my $cf (@CASES) {
         print "ok $N - $id # SKIP " . ($stub_case ? 'a stub case (--helper stub)' : 'not a stub case') . "\n";
         next;
     }
-    if (($MODE // '') eq 'native' && defined(my $other = not_the_slices($scan))) {
+    if ((($MODE // '') eq 'native' || $NATIVE_CASES) && defined(my $other = not_the_slices($scan))) {
         $SKIPPED++;
-        print "ok $N - $id # SKIP --mode native: $other\n";
+        print "ok $N - $id # SKIP " . ($NATIVE_CASES ? '--native-cases' : '--mode native') . ": $other\n";
         next;
     }
     @NOT_NATIVE = ();
