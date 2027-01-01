@@ -1352,7 +1352,7 @@ class Round:
         and its real path (guard_path): it runs outside any sandbox with the runner's own
         environment, so a scenario's path is never the one place that decides what it opens."""
         c = call.caller
-        spec = {k: subst_deep(c[k], self.values) for k in ("hold", "open") if k in c}
+        spec = {k: subst_deep(c[k], self.values) for k in ("hold", "open", "share") if k in c}
         if "hold" in spec:
             self.guard_path((spec["hold"] or {}).get("lock"), "a stand-in's lock")
         if "open" in spec:
