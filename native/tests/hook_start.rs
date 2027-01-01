@@ -550,6 +550,30 @@ fn boundary(s_ago: f64) -> Vec<u8> {
     .into()
 }
 
+/// Another session that ended with a stash.
+fn others(w: &World, c: Case) -> Case {
+    const B: &str = "22222222-1111-4222-8333-444455556666";
+    let body = format!(
+        "{{\"v\":1,\"nonce\":\"{N1}\",\"session_id\":\"{B}\",\"cc_version\":\"2.1.300\",\"pid\":7,\"ts\":\"{}\",{CLASSIC_REC}}}\n",
+        ago(5.0)
+    );
+    let f = format!("{PIDS}/999999-1792400000");
+    let live = format!(
+        "{{\"session_id\":\"{B}\",\"reason\":\"logout\",\"ts\":\"{}\"}}",
+        ago(1.0)
+    );
+    c.file(&format!("{WAITS}/{B}/dispatch/{N1}.json"), body)
+        .file(&format!("{f}.live-22222222.json"), &live)
+        .file(&format!("{f}.ended-22222222.json"), &live)
+        .step(compacted(w, N1, B))
+}
+
+/// How many copies there are.
+fn copies(l: &common::twin::Left) -> usize {
+    let copy = |p: &std::path::Path| p.to_str().unwrap().contains("/compact/");
+    l.iter().filter(|f| copy(&f.0) && f.2.is_some()).count()
+}
+
 #[test]
 fn ends() {
     let w = world("endev");
@@ -625,24 +649,8 @@ fn ends() {
     all.push(c("in planning").dir("x/.planning").step(s));
     all.push(c("relative").step(env(end(""), "CLAUDE_PLUGIN_OPTION_LOG_DIR", "relative/dir")));
     // another session that ended with a stash: this end and a new start finish it
-    const B: &str = "22222222-1111-4222-8333-444455556666";
-    let other = |n: &str| {
-        let body = format!(
-            "{{\"v\":1,\"nonce\":\"{N1}\",\"session_id\":\"{B}\",\"cc_version\":\"2.1.300\",\"pid\":7,\"ts\":\"{}\",{CLASSIC_REC}}}\n",
-            ago(5.0)
-        );
-        let f = "home/.local/state/afk-compact/handoffs/.sessions/by-pid/999999-1792400000";
-        let live = format!(
-            "{{\"session_id\":\"{B}\",\"reason\":\"logout\",\"ts\":\"{}\"}}",
-            ago(1.0)
-        );
-        c(n).file(&format!("{WAITS}/{B}/dispatch/{N1}.json"), body)
-            .file(&format!("{f}.live-22222222.json"), &live)
-            .file(&format!("{f}.ended-22222222.json"), &live)
-            .step(compacted(&w, N1, B))
-    };
-    all.push(other("another's, an end").step(end("")));
-    all.push(other("another's, a start").step(start("\"startup\"", "")));
+    all.push(others(&w, c("another's, an end")).step(end("")));
+    all.push(others(&w, c("another's, a start")).step(start("\"startup\"", "")));
     let all: Vec<Case> = all
         .into_iter()
         .map(|c| {
@@ -655,12 +663,7 @@ fn ends() {
         .collect();
     let ran = w.same(&all);
     let of = |n: &str| &ran[all.iter().position(|c| c.name == n).unwrap()];
-    let saved = |n: &str| {
-        let l = &of(n).last().unwrap().1;
-        l.iter()
-            .filter(|f| f.0.to_str().unwrap().contains("/compact/") && f.2.is_some())
-            .count()
-    };
+    let saved = |n: &str| copies(&of(n).last().unwrap().1);
     assert_eq!(
         (saved("deferred, a boundary"), saved("a slow start")),
         (1, 0)
@@ -1066,23 +1069,37 @@ fn stops_and_the_watcher() {
     assert_eq!(said("the sweep's lock is held", 1), first);
 }
 
-/// The helper as the launcher starts it after the slowest good probe: in the background, ended 4.0 s after
-/// its fork. Its file takes `$LATE` seconds to start, which the process's own age holds.
+/// A call ended from outside `$ENDS` seconds after its fork, as the launcher ends the helper and Claude Code
+/// the launcher. Its file takes `$LATE` seconds to start, which the process's own age holds. Nothing it
+/// started is left: the timer's sleep, and a queue program that outlives a helper that was ended.
 const SUPERVISED: &str = "exec 3<&0
-(sleep \"$LATE\"; exec \"$@\") <&3 &
+(sleep \"$LATE\"; exec \"$@\") <&3 3<&- &
 c=$!
-(sleep 4; kill -TERM $c; sleep 0.2; kill -KILL $c) >/dev/null 2>&1 3<&- &
+(trap 'kill -KILL $s; exit 0' TERM
+sleep \"$ENDS\" & s=$!
+wait $s
+kill -TERM $c; sleep 0.2; kill -KILL $c) >/dev/null 2>&1 3<&- &
 t=$!
 wait $c
 kill $t
+wait $t
+[ ! -s \"$HOME/queue.pid\" ] || kill -KILL \"$(cat \"$HOME/queue.pid\")\" 2>/dev/null
 exit 0";
 
+/// The helper as the launcher starts it after the slowest good probe, for 4.0 s. The slow programs are first
+/// on its PATH.
 fn supervised(w: &World, late: &str, s: Step) -> Step {
     let s = env(s, "STORE_HOOK_LIMIT", "4.0");
-    let s = env(s, "LATE", late);
+    let s = env(env(s, "LATE", late), "ENDS", "4");
     let mut s = env(s, "PATH", &format!("{}:/usr/bin:/bin", w.at("bin")));
     s.shell = Some(SUPERVISED);
     s
+}
+
+/// The step ended after so many seconds, which nobody told it.
+fn ended_after(mut s: Step, secs: &str) -> Step {
+    s.env.retain(|(k, _)| *k != "ENDS");
+    env(s, "ENDS", secs)
 }
 
 /// A program in the folder that is first on a supervised call's PATH.
@@ -1098,15 +1115,17 @@ fn program(w: &World, name: &str, script: &str) {
 fn in_time(w: &World, c: &Case, bad: impl Fn(&common::twin::Ran) -> Option<String>) {
     let mut all = Vec::new();
     for _ in 0..3 {
+        let t0 = std::time::Instant::now();
         match bad(&w.run(Who::Native, c)) {
             None => return,
-            Some(why) => all.push(why),
+            Some(why) => all.push(format!("after {} ms: {why}", t0.elapsed().as_millis())),
         }
     }
     panic!("{}: {}", c.name, all.join("\n"));
 }
 
-const SLOW_GIT: &str = "sleep \"$GIT_S\"
+const SLOW_GIT: &str = "echo >\"$HOME/asked-git\"
+sleep \"$GIT_S\"
 case \" $* \" in
 *' --show-toplevel HEAD '*) printf '/r/.git\\n/r\\n%040d\\n' 7 ;;
 *' symbolic-ref '*) echo main ;;
@@ -1115,18 +1134,28 @@ case \" $* \" in
 *) printf '/r/.git\\n/r\\n' ;;
 esac";
 
-/// A block that waits for the session's next start.
-fn pending(c: Case) -> Case {
-    let body =
-        format!("{{\"v\":1,\"nonce\":\"{N1}\",\"session_id\":\"{SID}\",\"state\":\"pending\"}}\n");
-    c.file(&at("/resume-pending.json"), body)
+/// The record of a block that waits for the session's next start, in the shape the mod takes it back in
+/// (plugin/hooks/lib/resume.ts `restorePending`; AT-RP-04 has the same).
+fn waiting() -> String {
+    format!(
+        "{{\"v\":1,\"state\":\"pending\",\"session_id\":\"{SID}\",\"nonce\":\"{N1}\",\"built_at\":1792580700000,\
+         \"measured_at\":1792580700000,\"load_id\":\"0a1b2c3d\",\"args\":{{\"nonce\":\"{N1}\",\"midturn\":false,\
+         \"nonok\":false,\"savedCopy\":null,\"prodAllow\":false}},\"remeasure\":\"git: branch main\",\
+         \"outcome\":{{\"nudged\":false,\"continued\":false,\"halt\":false}}}}\n"
+    )
 }
 
-/// What is wrong when the waiting block is not laid ready.
-fn not_armed(r: &common::twin::Ran) -> Option<String> {
-    let there = |f: &str| !text(&r[0].1, f).is_empty();
-    let (waits, alive) = (there("/resume-pending.json"), there("/classic-alive.json"));
-    (!there("/resume-armed.json")).then(|| format!("waits: {waits}, classic-alive: {alive}"))
+fn pending(c: Case) -> Case {
+    c.file(&at("/resume-pending.json"), waiting())
+}
+
+/// What is wrong when the waiting block is not laid ready, whole, or `asked` was never run.
+fn not_armed(r: &common::twin::Ran, asked: &str) -> Option<String> {
+    let left = &r[0].1;
+    let there = |f: &str| !text(left, f).is_empty();
+    let armed = text(left, "/resume-armed.json") == waiting();
+    let (waits, ran) = (there("/resume-pending.json"), there(asked));
+    (!armed || waits || !ran).then(|| format!("armed: {armed}, waits: {waits}, {asked}: {ran}"))
 }
 
 /// A resume whose git calls are slow, each inside its own limit: the waiting block is laid ready before the
@@ -1141,9 +1170,27 @@ fn a_resume_arms_its_block_in_time() {
         let c = pending(scanned(Case::new(name))).step(s);
         in_time(&w, &c, |r| {
             let live = text(&r[0].1, &format!(".live-{}.json", &SID[..8]));
-            not_armed(r).or_else(|| (!live.contains("\"/r\"")).then_some(live))
+            not_armed(r, "asked-git").or_else(|| (!live.contains("\"/r\"")).then_some(live))
         });
     }
+}
+
+/// A resume that is ended while it waits for git, by an end nobody told it: the block was laid ready first.
+#[test]
+fn a_resume_arms_its_block_before_it_waits() {
+    let w = world("startarm");
+    program(&w, "git", SLOW_GIT);
+    let s = supervised(&w, "0", start("\"resume\"", ",\"cwd\":\"/\""));
+    let s = env(ended_after(s, "1.5"), "GIT_S", "1.9");
+    let c = pending(scanned(Case::new("ended at git"))).step(s);
+    in_time(&w, &c, |r| not_armed(r, "asked-git"));
+}
+
+/// `xcode-select` with so many seconds of sleep.
+#[cfg(target_os = "macos")]
+fn slow_xcode(w: &World, secs: &str) {
+    let script = format!("echo >\"$HOME/asked-xcode\"\nsleep {secs}");
+    program(w, "xcode-select", &script);
 }
 
 /// The same where macOS's own git is found and `xcode-select` is slow.
@@ -1151,30 +1198,189 @@ fn a_resume_arms_its_block_in_time() {
 #[test]
 fn a_resume_arms_its_block_in_time_with_a_slow_xcode_select() {
     let w = world("startxcode");
-    program(&w, "xcode-select", "sleep 1.9");
+    slow_xcode(&w, "1.9");
     let s = start("\"resume\"", ",\"cwd\":\"/\"");
     let c = pending(scanned(Case::new("slow xcode-select"))).step(supervised(&w, "2.2", s));
-    in_time(&w, &c, not_armed);
+    in_time(&w, &c, |r| not_armed(r, "asked-xcode"));
 }
 
-/// A compaction's start with a file that is slow to start and a queue program that takes all its time and
-/// ignores TERM: the block that the start took its one-time mark for arrives whole.
+/// The root check asks git first: a slow `xcode-select` there keeps its own time, so a good root in a work
+/// tree is no refused one, and the block that waits under it is laid ready.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_late_start_refuses_no_root() {
+    let w = world("startroot");
+    slow_xcode(&w, "1");
+    // told 4.0 s and left running: this is about the refusal. The roots have 1.5 s in all, as ever
+    let s = supervised(&w, "2.6", start("\"resume\"", ",\"cwd\":\"/\""));
+    let s = ended_after(s, "8");
+    let s = env(s, "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT", &w.at("w/h"));
+    let c = Case::new("a root in a work tree")
+        .file("w/.gitignore", "h/\n")
+        .file("w/.git/HEAD", "ref: refs/heads/main\n")
+        .file("w/.git/config", "[core]\n\trepositoryformatversion = 0\n")
+        .dir("w/.git/objects")
+        .dir("w/.git/refs")
+        .file(&format!("w/h/.watch/{SID}/resume-pending.json"), waiting())
+        .step(s);
+    in_time(&w, &c, |r| not_armed(r, "asked-xcode"));
+}
+
+/// After an `xcode-select` that was cut nobody knows a folder's repository: another session's summary is not
+/// filed then, it waits.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_late_start_files_nothing_in_a_wrong_folder() {
+    let w = world("startpass");
+    slow_xcode(&w, "1.9");
+    let s = supervised(&w, "2.2", start("\"startup\"", ",\"cwd\":\"/\""));
+    let c = others(&w, Case::new("another's summary")).step(s);
+    in_time(&w, &c, |r| {
+        let l = &r[1].1;
+        let waits = text(l, "/pending/aaaa00.post.md").contains("Resume here");
+        let row = text(l, &format!("{SID}{CLASSIC}")).contains("\"session\"");
+        let (n, ran) = (copies(l), !text(l, "asked-xcode").is_empty());
+        (!waits || !row || !ran || n > 0)
+            .then(|| format!("waits: {waits}, row: {row}, asked: {ran}, copies: {n}"))
+    });
+}
+
+/// A queue program that takes all its time and ignores TERM; with `$QUICK` one that fails at once.
+const SLOW_QUEUE: &str = "[ -z \"${QUICK-}\" ] || exit 1
+trap '' TERM
+echo $$ >\"$HOME/queue.pid\"
+exec sleep 30";
+
+/// A compaction's start that asks that program, over its record.
+fn compaction(w: &World, name: &str, steps: impl IntoIterator<Item = Step>) -> Case {
+    program(w, "git", SLOW_GIT);
+    program(w, "queue", SLOW_QUEUE);
+    let queue = options(&format!("\"queue_cmd\":\"{}\"", w.at("bin/queue")));
+    let c = rec(
+        scanned(Case::new(name).file(SETTINGS, queue)),
+        N1,
+        5.0,
+        CLASSIC_REC,
+    );
+    steps.into_iter().fold(c, Case::step)
+}
+
+fn compact_start() -> Step {
+    let s = start("\"compact\"", ",\"cwd\":\"/\",\"trigger\":\"auto\"");
+    env(s, "GIT_S", "0")
+}
+
+/// The one-time marks of the record's block: the start's own, and the claim.
+fn marks(left: &common::twin::Left) -> (bool, bool) {
+    let has = |p: &str| left.iter().any(|f| f.0.ends_with(format!("{p}/{N1}")));
+    (has("ss-seen"), has("resume-claimed"))
+}
+
+/// What is wrong with a call's block: it is whole, both marks are taken, the queue was asked, and the
+/// program is not written down as one that timed out.
+fn block_lost(call: &(common::twin::Answer, common::twin::Left)) -> Option<String> {
+    let (answer, left) = call;
+    let marks = marks(left);
+    let out = String::from_utf8_lossy(&answer.1);
+    let whole = out.contains("git: branch main") && out.ends_with("}}\n");
+    let asked = !text(left, "home/queue.pid").is_empty();
+    let blamed = text(left, "/queue-state.json") + &text(left, CLASSIC);
+    let blamed = blamed.contains("\"why\":\"timeout\"");
+    (!whole || marks != (true, true) || !asked || blamed).then(|| {
+        format!("marks taken: {marks:?}, asked: {asked}, queue blamed: {blamed}, printed: [{out}]")
+    })
+}
+
+/// A compaction's start with a file that is slow to start and that queue program: the block arrives whole.
 #[test]
 fn a_compaction_gives_its_block_in_time() {
     let w = world("startqueue");
-    program(&w, "git", SLOW_GIT);
-    program(&w, "queue", "trap '' TERM\necho >\"$HOME/ran\"\nsleep 30");
-    let s = start("\"compact\"", ",\"cwd\":\"/\",\"trigger\":\"auto\"");
-    let s = env(supervised(&w, "0.9", s), "GIT_S", "0");
-    let queue = options(&format!("\"queue_cmd\":\"{}\"", w.at("bin/queue")));
-    let c = scanned(Case::new("slow queue").file(SETTINGS, queue));
-    let c = rec(c, N1, 5.0, CLASSIC_REC).step(s);
+    let s = supervised(&w, "0.9", compact_start());
+    let c = compaction(&w, "slow queue", [s]);
+    in_time(&w, &c, |r| block_lost(&r[0]));
+}
+
+/// One that is ended while it waits for the queue, by an end nobody told it, has taken no mark: the block
+/// is there for another start.
+#[test]
+fn a_compaction_takes_its_marks_after_it_waited() {
+    let w = world("startmark");
+    let ended = ended_after(supervised(&w, "0", compact_start()), "1.5");
+    let next = env(compact_start(), "QUICK", "1");
+    let path = format!("{}:/usr/bin:/bin", w.at("bin"));
+    let c = compaction(&w, "ended at the queue", [ended, env(next, "PATH", &path)]);
     in_time(&w, &c, |r| {
-        let (answer, left) = &r[0];
-        let taken = left.iter().any(|f| f.0.ends_with(format!("ss-seen/{N1}")));
-        let out = String::from_utf8_lossy(&answer.1);
-        let whole = out.contains("git: branch main") && out.ends_with("}}\n");
-        let asked = !text(left, "home/ran").is_empty();
-        (!whole || !asked).then(|| format!("mark taken: {taken}, asked: {asked}, printed: [{out}]"))
+        let (out, first) = (&r[0].0.1, marks(&r[0].1));
+        let asked = !text(&r[0].1, "home/queue.pid").is_empty();
+        let bad = !out.is_empty() || first != (false, false) || !asked;
+        let bad = bad.then(|| format!("marks taken: {first:?}, asked: {asked}, out: {out:?}"));
+        bad.or_else(|| block_lost(&r[1]))
+    });
+}
+
+/// The helper twice at once over one payload, each answer in a file of its own.
+const TWICE: &str = "cat >\"$HOME/in\"
+\"$@\" <\"$HOME/in\" >\"$HOME/out1\" &
+\"$@\" <\"$HOME/in\" >\"$HOME/out2\" &
+wait
+exit 0";
+
+/// Two starts at once, both past the look at the marks before either takes one: a record gives its block
+/// once, and with two records each start gives one.
+#[test]
+fn two_starts_at_once_give_a_block_once() {
+    let w = world("starttwice");
+    let mut s = env(compact_start(), "GIT_S", "0.2");
+    s = env(s, "QUICK", "1");
+    s = env(s, "PATH", &format!("{}:/usr/bin:/bin", w.at("bin")));
+    s.shell = Some(TWICE);
+    for two in [false, true] {
+        let c = compaction(
+            &w,
+            if two { "two records" } else { "one record" },
+            [s.clone()],
+        );
+        let c = if two { rec(c, N2, 3.0, CLASSIC_REC) } else { c };
+        let left = w.run(Who::Native, &c).remove(0).1;
+        let outs = ["home/out1", "home/out2"].map(|f| text(&left, f));
+        let whole = |t: &&String| t.contains("git: branch main") && t.ends_with("}}\n");
+        let claims = text(&left, CLASSIC).matches("\"resume_inject\"").count();
+        let n = 1 + usize::from(two);
+        assert_eq!(
+            (outs.iter().filter(whole).count(), claims),
+            (n, n),
+            "{outs:?}"
+        );
+        assert!(outs.iter().all(|t| t.is_empty() || whole(&t)), "{outs:?}");
+    }
+}
+
+/// The same block through the launcher, ended 5 s after the launcher's start as Claude Code does. It starts
+/// `uname` and perl before the helper, both slow, and so is the helper's file: the time before the helper's
+/// fork counts too.
+#[test]
+fn a_compaction_gives_its_block_in_time_after_a_slow_launcher() {
+    let w = world("startlaunch").launched();
+    program(&w, "uname", "sleep 0.7\nexec /usr/bin/uname \"$@\"");
+    program(&w, "perl", "sleep 0.5\nexec /usr/bin/perl \"$@\"");
+    // in the place of the link that `launched` made
+    let native = w.stage().join("scripts/native/store");
+    std::fs::remove_file(&native).unwrap();
+    let own = env!("CARGO_BIN_EXE_store");
+    program(&w, "late", &format!("sleep 0.25\nexec '{own}' \"$@\""));
+    std::fs::rename(w.dir.join("bin/late"), &native).unwrap();
+    // as the plugin routes it, with its probe
+    let s = env(compact_start(), "STORE_HELPER", "");
+    let s = env(env(s, "LATE", "0"), "ENDS", "5");
+    let s = env(s, "STORE_RECORD_NOTE", &w.at("home/note"));
+    let mut s = env(s, "PATH", &format!("{}:/usr/bin:/bin", w.at("bin")));
+    (s.launcher, s.shell) = (Some("/bin/sh"), Some(SUPERVISED));
+    let c = compaction(&w, "slow launcher", [s]);
+    in_time(&w, &c, |r| {
+        let note = text(&r[0].1, "home/note");
+        let native = note.contains("helper=native");
+        block_lost(&r[0])
+            .or_else(|| (!native).then(|| "not native".into()))
+            .map(|why| format!("{note} {why}"))
     });
 }
