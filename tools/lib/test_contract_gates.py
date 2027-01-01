@@ -37,7 +37,7 @@ class Branch(unittest.TestCase):
     def test_check_passes(self):
         code, out = run(["--check"], REPO)
         self.assertEqual(code, 0, out)
-        self.assertRegex(out, r"(?m)^CONTRACT-GATES: PASS \(43 gates, 16 read Perl source: "
+        self.assertRegex(out, r"(?m)^CONTRACT-GATES: PASS \(44 gates, 17 read Perl source: "
                               r"names, user-path, markers, attribution, stale-name, "
                               r"config-defaults, launcher, export-classes, settings-sections, no-network, export-schema, "
                               r"no-age-rule, perl-utf8, one-sub, store-flags, readme-pins, test-stage; R0b: no-network, names, user-path, "
@@ -45,7 +45,7 @@ class Branch(unittest.TestCase):
 
     def test_table_equals_the_only_list(self):
         info = CG.read_gates(REPO)
-        self.assertEqual(len(info["only"]), 43)
+        self.assertEqual(len(info["only"]), 44)
         with open(os.path.join(REPO, CG.CONTRACT), encoding="utf-8") as f:
             _prefix, rows, _suffix = CG.read_plan(f.read())
         self.assertEqual([CG.gate_of(c[0]) for c, _ in rows], info["only"])
@@ -147,14 +147,14 @@ class Planted(unittest.TestCase):
     def test_new_gate_has_no_row(self):
         self.new_gate()
         self.fails(r"^GATE MISSING selftest-gate: in tools/gates --only, no row in tests/contract/gates\.md$",
-                   r"^CONTRACT-GATES: FAIL \(44 gates")
+                   r"^CONTRACT-GATES: FAIL \(45 gates")
 
     def test_write_adds_todo_row_that_check_refuses(self):
         self.new_gate()
         code, out = run(["--write"], self.root)
         self.assertEqual(code, 0, out)
         self.assertIn("| `selftest-gate` | AT-ZZ-99 | TODO | yes | TODO | TODO | TODO | TODO | TODO |", self.plan())
-        self.assertIn("Gates: 44, in", self.plan())
+        self.assertIn("Gates: 45, in", self.plan())
         out = self.fails(r"^CELL selftest-gate Reads: TODO$", r"^CELL selftest-gate Rust: TODO$",
                          r"^ROUND selftest-gate: 'TODO'")
         self.assertNotIn("GATE MISSING", out)
@@ -327,8 +327,8 @@ class Planted(unittest.TestCase):
         self.fails(r"^GATE ORDER: the rows are not in tools/gates --only order$")
 
     def test_count_line(self):
-        self.edit(CG.CONTRACT, "Gates: 43,", "Gates: 42,")
-        self.fails(r"^COUNT tests/contract/gates\.md: says Gates: 42, .* tools/gates --only has 43$")
+        self.edit(CG.CONTRACT, "Gates: 44,", "Gates: 43,")
+        self.fails(r"^COUNT tests/contract/gates\.md: says Gates: 43, .* tools/gates --only has 44$")
 
     def test_text_gate_starts_reading_helper_source(self):
         self.edit("tools/gates", 'NUDGE_REL = "assets/checkpoint-nudge.txt"', 'NUDGE_REL = "helper/lib/notice.pm"')
