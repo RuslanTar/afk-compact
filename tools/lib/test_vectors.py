@@ -147,8 +147,8 @@ class Branch(unittest.TestCase):
         # 9180 with AT-AP-52, 9183 with LG-37 to LG-39, 9190 with LG-40 to LG-46, 9194 with LG-47 to LG-50,
         # 9202 with LG-51 to LG-58, 9205 with LG-59 to LG-61,
         # 9210 with LG-62 to LG-65 and AT-AP-53, 9213 with LG-66 to LG-68, 9214 with NF-35,
-        # 9215 with tests/windows/kit/p-steps.json
-        want = {"json_roundtrip": 9215, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
+        # 9215 with tests/windows/kit/p-steps.json, 9216 with HT-TG-03
+        want = {"json_roundtrip": 9216, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
                 "detect_tsv": 141, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
                 "handoff_turn_api": 9, "assembly_runtime_fill": 3}
         self.assertEqual(sorted(want), sorted(VC.BUILTINS))
