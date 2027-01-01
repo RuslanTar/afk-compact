@@ -464,10 +464,60 @@ pub fn rename(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<(
     {
         // no wait helps against a folder in the way
         if !to.is_dir() {
-            return while_held(|| std::fs::rename(from, to), RENAME_WAIT);
+            let act = || std::fs::rename(from, to).or_else(|_| posix_rename(from, to));
+            return while_held(act, RENAME_WAIT);
         }
     }
     std::fs::rename(from, to)
+}
+
+/// A rename over a file that others hold open with delete sharing: they keep the old one until they
+/// close it, as on unix (Windows 10 1607 on, NTFS). MoveFileEx refuses such a file.
+#[cfg(windows)]
+fn posix_rename(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::Storage::FileSystem::{
+        DELETE, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_RENAME_INFO,
+        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileRenameInfoEx,
+        SetFileInformationByHandle,
+    };
+    // FILE_RENAME_FLAG_REPLACE_IF_EXISTS, FILE_RENAME_FLAG_POSIX_SEMANTICS
+    const FLAGS: u32 = 0x1 | 0x2;
+    // (a relative name would be read against the file, not this process's folder)
+    let name: Vec<u16> = std::path::absolute(to)?.as_os_str().encode_wide().collect();
+    let at = std::mem::offset_of!(FILE_RENAME_INFO, FileName);
+    let size = at + (name.len() + 1) * 2;
+    // u64 words: the structure's alignment
+    let mut buf = vec![0u64; size.max(size_of::<FILE_RENAME_INFO>()).div_ceil(8)];
+    let info = buf.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+    // SAFETY: buf is zeroed, aligned and holds the structure with the whole name and its end.
+    unsafe {
+        (*info).Anonymous.Flags = FLAGS;
+        (*info).FileNameLength = (name.len() * 2) as u32;
+        let to = buf.as_mut_ptr().cast::<u8>().add(at).cast::<u16>();
+        std::ptr::copy_nonoverlapping(name.as_ptr(), to, name.len());
+    }
+    let f = std::fs::OpenOptions::new()
+        .access_mode(DELETE)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(from)?;
+    // SAFETY: f is open for the call, which reads `size` bytes of buf.
+    let ok = unsafe {
+        SetFileInformationByHandle(
+            f.as_raw_handle() as HANDLE,
+            FileRenameInfoEx,
+            buf.as_ptr().cast(),
+            size as u32,
+        )
+    };
+    if ok != 0 {
+        return Ok(());
+    }
+    Err(std::io::Error::last_os_error())
 }
 
 /// `act` again every 10 ms while Windows says that somebody else holds the file, for `wait` at most.
@@ -1443,6 +1493,38 @@ mod tests {
         };
         assert!(while_held(gone, RENAME_WAIT).is_err());
         assert_eq!(n, 1);
+    }
+
+    /// W-FS-2 on Windows: a file that a reader holds open with delete sharing is replaced, and the reader
+    /// keeps the old text; without that sharing the rename fails after its wait and the file stays.
+    #[cfg(windows)]
+    #[test]
+    fn a_rename_over_an_open_file() {
+        use std::io::Read;
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = crate::testkit::fresh_dir("rename-open").unwrap();
+        let (new, file) = (d.join("new"), d.join("caf\u{e9}"));
+        let open = |share: u32| {
+            let mut o = std::fs::OpenOptions::new();
+            o.read(true).share_mode(share).open(&file).unwrap()
+        };
+        std::fs::write(&file, "old").unwrap();
+        std::fs::write(&new, "new").unwrap();
+        let mut reader = open(7);
+        rename(&new, &file).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        let mut t = String::new();
+        reader.read_to_string(&mut t).unwrap();
+        assert_eq!(t, "old");
+        drop(reader);
+        std::fs::write(&new, "newer").unwrap();
+        let held = open(3);
+        let t = std::time::Instant::now();
+        assert!(rename(&new, &file).is_err());
+        assert!(t.elapsed() >= RENAME_WAIT);
+        drop(held);
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// owned_by_me: a file this test makes is this user's; one the system owns is not (unix:
