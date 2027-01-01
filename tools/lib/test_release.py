@@ -56,15 +56,20 @@ class Case(unittest.TestCase):
 
 @unittest.skipUnless(R.own_tree(), "needs a checkout: a copy has no commit")
 class EndToEnd(Case):
-    def builds(self, *bodies):
-        """R.build stands in: the n-th build writes each target's bodies[n](plan)."""
+    def builds(self, *bodies, entry=("the entry", "the entry")):
+        """R.build stands in: the n-th build writes each target's bodies[n](plan), and entry[n] as the
+        Windows entry beside windows-amd64's."""
         calls = []
 
         def build(src, out, target_dir, plans):
             self.assertTrue(os.path.isfile(os.path.join(src, "native", "Cargo.lock")), src)
             body = bodies[len(calls)]
+            if "windows-amd64" in plans:
+                os.makedirs(out)
+                with open(os.path.join(out, "entry-windows-amd64.exe"), "wb") as f:
+                    f.write(b"\x7fBIN\0\0" + entry[len(calls)].encode())
             calls.append((src, target_dir))
-            os.makedirs(out)
+            os.makedirs(out, exist_ok=True)
             lines = ["target\trust_target\tfile\tbytes\tsha256\tlinker"]
             for p in plans:
                 path = os.path.join(out, R.file_name(p))
@@ -110,6 +115,22 @@ class EndToEnd(Case):
         self.assertIn("--set macos-linux leaves targets out, and the commit's src/native/routing.json routes Windows", text)
         self.assertEqual((calls, os.path.exists(out)), ([], False))
 
+    def test_the_windows_entry_ships_once_windows_is_routed(self):
+        good = lambda p: ("text of " + p).encode()
+        name = json.loads(R.committed(R.head_commit(), "brand.json").decode())["name"] + "-store.exe"
+        for what, entry, code in (("same", ("e", "e"), 0), ("differs", ("e", "f"), 1)):
+            with self.subTest(what):
+                self.builds(good, good, entry=entry)
+                self.put("windows_routed", lambda commit: True)
+                out = os.path.join(self.d, what)
+                got, text = self.main("--out", out)
+                self.assertEqual(got, code, text)
+                path = os.path.join(out, "entry", name)
+                self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o755)
+                self.assertEqual(self.record(out)["entry"], R.sha256(path))
+                self.assertRegex(text, r"(?m)^{} *rebuild gives the same Windows entry".format("OK" if code == 0 else "FAIL"))
+                self.assertFalse(os.path.exists(os.path.join(out, "logs", "build", "entry-windows-amd64.exe")))
+
     def test_a_release(self):
         good = lambda p: ("text of " + p).encode()
         calls = self.builds(good, good)
@@ -123,7 +144,7 @@ class EndToEnd(Case):
         files = {R.file_name(p) for p in ALL}
         self.assertEqual(set(os.listdir(native)), files | {"MANIFEST", "SHA256SUMS", "THIRD_PARTY_NOTICES"})
         self.assertEqual(set(os.listdir(out)), {"native", "logs", "BUILD.tsv", "REBUILD.tsv", "RELEASE.json"})
-        self.assertEqual(self.record(out), {"commit": R.head_commit(), "set": "all", "targets": ALL, "result": "PASS",
+        self.assertEqual(self.record(out), {"commit": R.head_commit(), "set": "all", "targets": ALL, "result": "PASS", "entry": None,
                                             "sums_sha256": R.sha256(os.path.join(native, "SHA256SUMS"))})
         for f in files:
             self.assertEqual(stat.S_IMODE(os.stat(os.path.join(native, f)).st_mode), 0o755)

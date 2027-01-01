@@ -26,8 +26,8 @@
 #     STORE_TEST_UNAME    replaces `uname -srm`
 #     STORE_RECORD_NOTE   a file that gets the helper this call picked
 # Given to the helper: STORE_NATIVE_FALLBACK=<reason> when a call routed to the
-# native helper runs in Perl; STORE_PLUGIN_ROOT (physical path) to a native one, and to a
-# native hook STORE_LAUNCHER_PARENT=<this pid>:<its parent>.
+# native helper runs in Perl; STORE_PLUGIN_ROOT (physical path, store_given) to a native one, and to a
+# native hook STORE_LAUNCHER_PARENT=<this pid>:<its parent> and STORE_HOOK_LIMIT=<seconds>, its watchdog's.
 
 # Tracing off first: an xtrace from SHELLOPTS expands PS4, which can assign, before each command.
 set +x
@@ -105,7 +105,7 @@ case ${STORE_HELPER-}:${STORE_LAUNCHER_PARENT-} in
   "perl:${PPID:-none}:"*[!0-9]*) ;;
   "perl:${PPID:-none}:"[1-9]*) store_from=${STORE_LAUNCHER_PARENT#*:} ;;
 esac
-unset STORE_LAUNCHER_PARENT
+unset STORE_LAUNCHER_PARENT STORE_HOOK_LIMIT
 
 # Resolve this file's real path (follow symlinks); the root is the parent of scripts/, read with
 # cd -P (a `..` after a linked folder, as a relative target `../x` read under a link gives, is that
@@ -139,6 +139,12 @@ case $self in
   *) here=. ;;
 esac
 root=$(cd -P "$here/.." 2>/dev/null && pwd -P) || root=$here/..
+# What a helper is given of it: under Git Bash, once Windows routes, the C:/ form, as
+# scripts/afk-compact-store.exe gives it (ENT-2 in tests/launcher/SPEC.md).
+store_given=$root
+if [ "$store_windows_routed" = 1 ] && [ -e /proc/cygdrive ]; then
+  store_given=$(cygpath -m "$root" 2>/dev/null) && [ -n "$store_given" ] || store_given=$root
+fi
 
 # Test mode (store_test=1): STORE_TEST_MODE=1 and a plugin root that holds the marker
 # .store-test-stage, a regular file (not a link) owned by this user, as helper/lib/testgate.pm
@@ -211,11 +217,11 @@ store_perl() {
     if store_bar "$@"; then
       # this shell's own stderr too: it reports a child killed by a signal there
       exec 2>/dev/null
-      "$perl" "$root/helper/main.pl" "$@"
+      "$perl" "$store_given/helper/main.pl" "$@"
       exit 0
     fi
     if [ "${1-}" != hook ]; then
-      exec "$perl" "$root/helper/main.pl" "$@"
+      exec "$perl" "$store_given/helper/main.pl" "$@"
     fi
     # Exit 2 from a hook blocks, vetoes or re-prompts; perl exits 2 on its own when it
     # dies with errno ENOENT. A hook always exits 0, whatever main.pl does. main.pl's guard
@@ -230,7 +236,7 @@ store_perl() {
     # shell's place. This shell's own stderr goes too: bash reports a child killed by a signal there.
     exec 2>/dev/null
     "$perl" -e 'END { $? = 0 } my $main = shift @ARGV; $main::STORE_LAUNCHER = shift @ARGV; $main::STORE_LAUNCHER_PARENT = shift @ARGV; do $main;' \
-      "$root/helper/main.pl" "$root/scripts/${self##*/}" "$$:$store_from" "$@" 2>/dev/null
+      "$store_given/helper/main.pl" "$root/scripts/${self##*/}" "$$:$store_from" "$@" 2>/dev/null
     [ "$?" -eq 0 ] && exit 0
   fi
 }
@@ -269,8 +275,10 @@ store_missing() {
   if [ "${1-}" = hook ]; then
     # The payload's bytes stay in the pipe (a command substitution drops NUL bytes, and bash 4.4 and
     # later say so on stderr: `abcd<NUL>efgh` read as the id abcdefgh). tr turns each NUL into 0x01,
-    # which no id holds and which ends no line (some seds end a line at a NUL); sed reads 64 KiB.
-    sid=$(LC_ALL=C tr '\000' '\001' 2>/dev/null | head -c 65536 2>/dev/null |
+    # which no id holds and which ends no line (some seds end a line at a NUL); sed reads 64 KiB. Once
+    # Windows routes, the rest is read too, so that no writer gets a broken pipe (MISS-1).
+    sid=$(LC_ALL=C tr '\000' '\001' 2>/dev/null |
+      { head -c 65536; [ "$store_windows_routed" != 1 ] || cat >/dev/null; } 2>/dev/null |
       LC_ALL=C sed -n 's/.*"session_id"[ ]*:[ ]*"\([0-9A-Za-z-]\{8,64\}\)".*/\1/p' 2>/dev/null | head -n 1)
     [ -n "$sid" ] || sid=unknown
     ver=$(sed -n 's/.*"version"[ ]*:[ ]*"\([0-9A-Za-z.+-]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
@@ -419,6 +427,21 @@ store_manifest() {
   return 0
 }
 
+# store_pick: store_manifest for this call's target. Once Windows routes, a Windows target needs both
+# Windows lines to hold, windows-amd64 first, and then runs its own: this shell may see another processor
+# than scripts/afk-compact-store.exe does, and the two must pick one kind of helper on a machine (TGT-1).
+store_pick() {
+  case $store_windows_routed:$store_tgt in
+    1:windows-*)
+      store_own=$store_tgt
+      for store_tgt in windows-amd64 windows-arm64; do
+        store_manifest || { store_tgt=$store_own; return 1; }
+      done
+      store_tgt=$store_own ;;
+  esac
+  store_manifest
+}
+
 # store_known: status 0 when the marker says that store_bin does not run here (SEL-7 in
 # tests/launcher/SPEC.md): an empty regular file of this user's, named by the native file's whole path
 # below the state folder, and no older than that file. Any other form counts for nothing. Shell builtins
@@ -487,7 +510,8 @@ store_end() {
 # The native helper ends every hook with 0, so any other end that no signal to this shell explains (a
 # failed start, the watchdog's kill) has the marker made for later calls. This hook is never run again
 # in Perl: a shell cannot tell a start that failed (126, 127) from a file that did its work and ended so.
-# After a probe the watchdog's limit is what the probe left.
+# After a probe the watchdog's limit is what the probe left. The helper is told the limit (STORE_HOOK_LIMIT)
+# and counts it from its own fork, right after which the watchdog below starts: HOOK-4 in tests/launcher/SPEC.md.
 store_supervise() {
   exec 2>/dev/null 3<&0
   case ${2-} in
@@ -503,15 +527,15 @@ store_supervise() {
     *) store_wd=1.7 ;;
   esac
   [ -z "$store_left" ] || store_wd=$store_left
-  STORE_LAUNCHER_PARENT=$$:$store_from
-  export STORE_LAUNCHER_PARENT
+  STORE_LAUNCHER_PARENT=$$:$store_from STORE_HOOK_LIMIT=$store_wd
+  export STORE_LAUNCHER_PARENT STORE_HOOK_LIMIT
   if [ "$store_kind" = exe ]; then
     "$store_bin" "$@" <&3 3<&- &
   else
-    "$store_interp" "$store_bin" "$@" <&3 3<&- &
+    "$store_interp" "$store_script" "$@" <&3 3<&- &
   fi
   store_child=$!
-  unset STORE_LAUNCHER_PARENT
+  unset STORE_LAUNCHER_PARENT STORE_HOOK_LIMIT
   # the watchdog, started before this shell's own trap is set: dash loses a TERM that reaches a new
   # subshell while that still holds its parent's trap
   (
@@ -556,9 +580,10 @@ store_supervise() {
 # returns with the reason in store_why when it cannot run here.
 store_native() {
   store_target || return 1
-  store_manifest || return 1
+  store_pick || return 1
   store_fits "$@" || return 1
-  STORE_PLUGIN_ROOT=$root STORE_ORIG_PERL5LIB=${PERL5LIB-} STORE_ORIG_PERLLIB=${PERLLIB-} # as store_perl
+  store_script=$store_given${store_bin#"$root"} # what an interpreter gets
+  STORE_PLUGIN_ROOT=$store_given STORE_ORIG_PERL5LIB=${PERL5LIB-} STORE_ORIG_PERLLIB=${PERLLIB-} # as store_perl
   export STORE_PLUGIN_ROOT STORE_ORIG_PERL5LIB STORE_ORIG_PERLLIB
   # the native helper reads the test-stage marker itself (native/src/seams.rs), but a dev build
   # stands in for it: outside test mode it does not get the switch, so no STORE_TEST_* counts
@@ -568,11 +593,11 @@ store_native() {
   # the status-line meter, as on the Perl route: stderr dropped, exit 0 whatever it does
   if store_bar "$@"; then
     exec 2>/dev/null
-    if [ "$store_kind" = exe ]; then "$store_bin" "$@"; else "$store_interp" "$store_bin" "$@"; fi
+    if [ "$store_kind" = exe ]; then "$store_bin" "$@"; else "$store_interp" "$store_script" "$@"; fi
     exit 0
   fi
   if [ "$store_kind" = exe ]; then exec "$store_bin" "$@"; fi
-  exec "$store_interp" "$store_bin" "$@"
+  exec "$store_interp" "$store_script" "$@"
 }
 
 # main.pl on a perl older than 5.28 runs this file again as `--fallback-hook
@@ -646,7 +671,7 @@ if [ "$store_sel" = native ]; then
   STORE_NATIVE_FALLBACK=$store_why
   export STORE_NATIVE_FALLBACK
 elif [ -n "$store_check" ]; then
-  if ! { store_target && store_manifest && store_fits "$@"; }; then
+  if ! { store_target && store_pick && store_fits "$@"; }; then
     STORE_NATIVE_FALLBACK=$store_why
     export STORE_NATIVE_FALLBACK
   fi

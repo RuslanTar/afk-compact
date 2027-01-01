@@ -18,7 +18,8 @@
 #   node                     a fake interpreter: `--version` prints STUB_NODE_VERSION (default
 #                            v20.11.1; `exit:N`: no output, exit N); else prints `node <script>`,
 #                            then acts as the helper
-# As a helper with no arguments (the launcher's probe) it prints its usage on stderr and exits 64, as
+# As a helper with no arguments (the launcher's probe) it prints its usage on stderr and exits 64 (or
+# with STUB_PROBE that code; `hang`: it sleeps 30 s first), as
 # the native helper does (native/src/main.rs), and does nothing else.
 # Then it does what the STUB_DO words say, in order (default: exit 0):
 #   pid:F     append its pid to F       stdin:F   copy stdin to F       argv:F  its arguments to
@@ -72,10 +73,10 @@ case $me in
     fi
     printf 'node %s\n' "${1-}"
     [ $# -gt 0 ] && shift
-    [ $# -gt 0 ] || { echo 'usage: <subcommand> [args]' >&2; exit 64; }
+    [ $# -gt 0 ] || { [ "${STUB_PROBE-}" != hang ] || exec sleep 30; echo 'usage: <subcommand> [args]' >&2; exit "${STUB_PROBE:-64}"; }
     printf 'stub %s root=%s fallback=%s\n' "$*" "${STORE_PLUGIN_ROOT-}" "${STORE_NATIVE_FALLBACK-}" ;;
   *)
-    [ $# -gt 0 ] || { echo 'usage: <subcommand> [args]' >&2; exit 64; }
+    [ $# -gt 0 ] || { [ "${STUB_PROBE-}" != hang ] || exec sleep 30; echo 'usage: <subcommand> [args]' >&2; exit "${STUB_PROBE:-64}"; }
     printf 'stub %s root=%s fallback=%s\n' "$*" "${STORE_PLUGIN_ROOT-}" "${STORE_NATIVE_FALLBACK-}" ;;
 esac
 if [ "${1-}" = hook ] && [ -z "$copy" ]; then printf 'stdin=%s\n' "$(cat)"; fi

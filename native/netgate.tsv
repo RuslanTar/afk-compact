@@ -121,6 +121,9 @@ libc	src/proc/ident.rs	geteuid	macOS: another user's executable is not read, as 
 libc	src/proc/ident.rs	uid_t	macOS: kinfo_proc's cr_uid
 libc	src/proc/ident.rs	sysconf	Linux: HZ for /proc starttime ticks
 libc	src/proc/ident.rs	_SC_CLK_TCK	Linux: HZ for /proc starttime ticks
+libc	src/proc/ident.rs	timespec	Linux: this process's age, against its starttime ticks
+libc	src/proc/ident.rs	clock_gettime	Linux: this process's age, against its starttime ticks
+libc	src/proc/ident.rs	CLOCK_BOOTTIME	Linux: this process's age, against its starttime ticks
 libc	src/proc/ident.rs	setlocale	Linux: LC_TIME from the environment, as Perl's strftime has it (LINUX_LOCALE_NAMES)
 libc	src/proc/ident.rs	LC_TIME	Linux: lstart's day and month names
 libc	src/proc/ident.rs	tm	Linux: strftime %a and %b
@@ -196,6 +199,9 @@ libc	src/corelib/userre.rs	thread_flavor_t	macOS: the type of its name
 ## src/secrets.rs
 
 ## src/plat/mod.rs
+
+## tests/stub/stub_helper.rs
+extern	tests/stub/stub_helper.rs	GetCommandLineW	the stub Perl reads its command line by Git Bash's rules, which std does not
 
 ## src/plat/fs.rs
 libc	src/plat/fs.rs	EAGAIN	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
@@ -742,6 +748,8 @@ libc	tests/cmd_report.rs	O_NONBLOCK	the FIFO test's writer opens a FIFO only whe
 ## src/corelib/hook/small.rs
 
 ## src/corelib/hook/pages_off.rs
+
+## src/corelib/hook/limit.rs
 
 ## src/corelib/cmd/hook.rs
 

@@ -11,6 +11,22 @@ rust-version = "1.99"
 publish = false
 license = "Apache-2.0"
 
+# The Windows entry scripts/<name>-store.exe (src/entry/): a program of its own, with none of the
+# crates below but windows-sys. Every build makes it; elsewhere than on
+# Windows it does nothing, and its unit tests run.
+[[bin]]
+name = "store"
+path = "src/main.rs"
+
+[[bin]]
+name = "entry"
+path = "src/entry/main.rs"
+
+# The stub helper of the launcher cases on Windows (tests/launcher/SPEC.md section 11), for tests alone.
+[[example]]
+name = "stub-helper"
+path = "tests/stub/stub_helper.rs"
+
 [dependencies]
 # rx.rs: `regex` (linear) where the regex inventory allows, `fancy-regex` for lookaround,
 # backreferences and the `wait` user regex.

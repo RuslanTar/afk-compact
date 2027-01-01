@@ -9,6 +9,9 @@ Usage: tools/native-build [--target NAME]... [--host] [--out DIR] [--target-dir 
           target, file, bytes, sha256, linker); default native/target/dist
   --target-dir  cargo's target folder (default native/target)
   --repro DIR2  build every target again in the target folder DIR2 and compare the sha256s
+A windows-amd64 build leaves the Windows entry too (src/entry/, the crate's second program), as
+entry-windows-amd64.exe beside the others, with no row in BUILD.tsv: tools/release ships it as
+scripts/<name>-store.exe once the commit routes Windows.
 
 Runs `cargo build --locked --release` (macOS: Apple's linker; musl: rust-lld, from
 native/.cargo/config.toml) or `cargo zigbuild --locked --release` (Windows, zig, gnu
@@ -60,6 +63,9 @@ TARGETS = [
 # -Wl,--no-insert-timestamp).
 MAX_ONE = 10_000_000
 MAX_ALL = 60_000_000
+# The one build of the Windows entry, which ARM64 Windows runs too (tests/launcher/SPEC.md ENT-1)
+ENTRY_PLAN = "windows-amd64"
+ENTRY_FILE = "entry-windows-amd64.exe"
 # The plan target this host runs, by (platform.system(), platform.machine()): its build gets the
 # test-stage gate check (tools/lib/stagegate.py).
 HOST_PLANS = {
@@ -253,6 +259,11 @@ def main(argv):
         print("{:<4} {} ({}, cargo {}): {} bytes, sha256 {}, {:.0f} s".format(
             "OK" if gate == "ok" else "FAIL", plan, rust, how, size, digest, secs))
         lines.append("\t".join([plan, rust, name, str(size), digest, host_linker(how, rust)]))
+        if plan == ENTRY_PLAN:
+            entry = os.path.join(out, ENTRY_FILE)
+            shutil.copyfile(os.path.join(os.path.dirname(exe), "entry.exe"), entry)
+            os.chmod(entry, 0o755)
+            print("     {}: {} bytes, sha256 {}".format(ENTRY_FILE, os.path.getsize(entry), sha256(entry)))
         if plan == host_plan() and not stage_gate(dst):
             bad = 1
         if repro:

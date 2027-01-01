@@ -116,7 +116,7 @@ PLAN_RULES = {
     "W-PATH-3": "absolute means /... on unix, and X:/... or //... on Windows after W-PATH-1; prefix checks (unsafe "
                 "roots, inside-repo, private-path classes) compare case-insensitively on Windows",
     "W-PATH-4": "Windows home = HOME if set and not empty (normalised), else USERPROFILE, as the mod's windowsHome "
-                "does (plugin/hooks/lib/platform.ts:85-88) and tests/contract/env.json's HOME notes say; the account "
+                "does (plugin/hooks/lib/platform.ts:74-77) and tests/contract/env.json's HOME notes say; the account "
                 "home for settings = the profile folder from the OS, not an environment variable, keeping today's "
                 "intent; the mod follows the same rule (W-MOD-3)",
     "W-PATH-5": "the base of the task output files on Windows follows P-W8's answer",
@@ -714,7 +714,7 @@ class Planted(unittest.TestCase):
             t = f.read()
         with open(self.path("plugin/hooks/lib/helper.ts"), "w", encoding="utf-8") as f:
             f.write("// planted\n" + t)
-        self.fails(r"^SRC W-MOD-2 plugin/hooks/lib/helper\.ts:77: lines 77 hold none of ")
+        self.fails(r"^SRC W-MOD-2 plugin/hooks/lib/helper\.ts:76: lines 76 hold none of ")
 
     def test_brand_rule_and_tokens(self):
         """BRAND: a line of the contract naming the plugin (brand.json's name) literally fails; a

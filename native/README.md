@@ -39,6 +39,21 @@ PATH for one command. On a shared machine, prefix `nice -n 15` and set `CARGO_BU
 
 Windows binaries are built on every step; running them waits for a Windows machine.
 
+## The Windows entry
+
+`src/entry/` is a second program of this crate (`[[bin]] entry`), for Windows alone: `scripts/<name>-store.exe`, which
+starts the helper where the sh launcher cannot (tests/launcher/SPEC.md; its module text says which file holds which
+rule). It uses `windows-sys` and none of the other crates, and the helper takes two of its files (`form.rs`, `owner.rs`).
+It is switched off: no release holds it while `src/native/routing.json` has `windows_routed` false, and `tools/release`
+adds it once that is true. Everywhere else it builds too, does nothing and runs its unit tests
+(`../tools/rust-env cargo test --locked --bin entry`).
+
+The launcher's cases run against it on Windows, with the stub of SPEC.md section 11 (`tests/stub/stub_helper.rs`, an
+example of this crate):
+
+    cargo zigbuild --locked --release --target x86_64-pc-windows-gnu --bin entry --example stub-helper
+    py tools\helper-replay --cases --entry <dir>\<name>-store.exe --stub <dir>\stub.exe --windows-routed 0
+
 ## Size
 
 The size gate (`../tools/native-build`, step 1): at most 10 MB per binary,
@@ -61,6 +76,7 @@ subset).
 | `src/testkit.rs` | the `__test` types (`Builtin`, `Ctx`, `Tv`, the harness's JSON); names no other module |
 | `src/jsonc.rs` `args.rs` `sha.rs` `timefmt.rs` `lock.rs` `proc/ident.rs` `proc/run.rs` `rx.rs` `secrets.rs` | stubs for steps 2-8, each saying what it will hold and which vectors check it; the cross-module API (below) declared with `todo!()` bodies |
 | `src/proc/mod.rs` | `pub mod ident; pub mod run;` only: step 5 owns ident.rs, step 7 run.rs |
+| `src/entry/` | the Windows entry, a program of its own (below, The Windows entry) |
 | `src/plat/{mod,unix,windows}.rs` | the OS layer; unix.rs and windows.rs hold the skeleton's own calls and stay the skeleton's |
 | `src/plat/fs.rs` | util.pm's path and file helpers (`dirname`, `basename`, `mkdir_p`, `read_file` whole; `home`, `clean_path`, `real_path` for the plat step) |
 | `tests/guard.rs` | the binary's own guard run directly: hook mode, command-mode codes, signals, clean-ups and their budget, the seam outside test mode |
@@ -654,6 +670,13 @@ too.
   default in command mode, as Perl, so `store status | head -1` ends quietly by the signal.
 - **Hook watchdog**: exit 0 at the event's `src/hooks.json` timeout minus 0.3 s (the launcher's
   own table; a unit test compares them), 1.7 s for an event not listed.
+- **A session start's optional waits** (src/corelib/hook/limit.rs; Perl has no such limit): the launcher's
+  watchdog can be shorter than ours (4.0 s after a slow probe) and counts from this process's fork, so it
+  tells the hook its seconds (STORE_HOOK_LIMIT). git, `xcode-select`, the queue and the machine's id then
+  end 0.6 s before it at the latest, whatever their own limits; the block of a compaction says what was not
+  measured, and the block of a resume is laid ready. The process's age comes from its start time (macOS
+  kinfo, Linux /proc/self/stat); where there is none (Windows) the time before `main` is not counted. The
+  root checks are not cut: a refused root loses the hook's rows. The other events keep their own budgets.
 - **A caught signal leaves without a stdout flush** (`exit::catch_signals`, `child_wait`):
   Perl's handlers there end in `POSIX::_exit(128 + n)`. Two differences stay, decided here as
   accepted diffs: the registered clean-ups run (Perl's `_exit` runs none; here a temp file is

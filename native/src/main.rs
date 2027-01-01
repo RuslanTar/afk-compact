@@ -24,6 +24,12 @@
 
 mod args;
 mod corelib;
+/// The two files of the Windows entry (src/entry/main.rs, a program of its own) that this one uses too.
+mod entry {
+    pub mod form;
+    #[cfg(windows)]
+    pub mod owner;
+}
 mod exit;
 mod jsonc;
 mod lock;

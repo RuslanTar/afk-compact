@@ -1,0 +1,108 @@
+{
+ "id": "entry-hook-limit",
+ "spec": [
+  "HOOK-4",
+  "HOOK-8"
+ ],
+ "tags": [
+  "windows"
+ ],
+ "note": "the Windows entry tells a native hook what is left of its watchdog, in tenths, and where the walk to Claude Code starts (steps 1, 2); a value from outside reaches no helper (1, 3, 4)",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "STUB_DO": "env:STORE_HOOK_LIMIT,STORE_LAUNCHER_PARENT",
+    "STORE_HOOK_LIMIT": "9.9",
+    "STORE_LAUNCHER_PARENT": "1:1"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout_re": "^stub hook Stop [^\\n]*\\nstdin=[^\\n]*\\nenv STORE_HOOK_LIMIT=7\\.[0-7]\\nenv STORE_LAUNCHER_PARENT=[1-9][0-9]*:[1-9][0-9]*\\n$"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "STUB_DO": "env:STORE_HOOK_LIMIT"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout_re": "\\nenv STORE_HOOK_LIMIT=4\\.[0-6]\\n$"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "STUB_DO": "env:STORE_HOOK_LIMIT,STORE_LAUNCHER_PARENT",
+    "STORE_HOOK_LIMIT": "9.9",
+    "STORE_LAUNCHER_PARENT": "1:1"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=\nstdin={\"session_id\":\"$SID\"}\nenv STORE_HOOK_LIMIT unset\nenv STORE_LAUNCHER_PARENT unset\n"
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "STUB_DO": "env:STORE_HOOK_LIMIT,STORE_LAUNCHER_PARENT",
+    "STORE_HOOK_LIMIT": "9.9",
+    "STORE_LAUNCHER_PARENT": "1:1"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub status root=$PLUGIN fallback=\nenv STORE_HOOK_LIMIT unset\nenv STORE_LAUNCHER_PARENT unset\n"
+   }
+  }
+ ]
+}

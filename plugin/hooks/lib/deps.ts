@@ -11,8 +11,8 @@ import type { Lane, LaneFacts, LaneResult } from './lane'
 import type { AutoState } from './pause'
 import type { RestartEnv, RestartReport, RestartRun, RestartSetting } from './restart'
 import { optionEnv, parseOptions, paths, windowSetting } from './config'
-import type { Host, Route } from './platform'
-import { ROUTE, helperArgv, isWindows, windowsHome } from './platform'
+import type { Host } from './platform'
+import { WINDOWS_ROUTING, helperArgv, isWindows, windowsHome } from './platform'
 import { launchDir } from './launch.gen'
 import { zoneOfPath } from './log'
 import { newAuto } from './pause'
@@ -217,8 +217,8 @@ export interface Deps {
   readonly root: string
   /** `launcherPath($.plugin.root, $.plugin.name)`: the launcher under `<root>/scripts/`. */
   readonly helper: string
-  /** W-MOD-1 `helperArgv()`: the argv before the subcommand, null when no way to start the helper exists (read only while WINDOWS_ROUTING is on). */
-  helperArgv(): Promise<readonly string[] | null>
+  /** W-MOD-1 `helperArgv()`: the argv before the subcommand (read only while WINDOWS_ROUTING is on). */
+  helperArgv(): Promise<readonly string[]>
   readonly cfg: Config
   readonly state: LoadState
   sessionId(): Promise<string>
@@ -948,17 +948,15 @@ export function hostOf($: EngineInterface): Host {
   return {
     root: $.plugin.root,
     os: () => soft(() => $.env.get('OS'), undefined),
-    gitBashPath: () => soft(() => $.env.get('CLAUDE_CODE_GIT_BASH_PATH'), undefined),
     userProfile: () => soft(() => $.env.get('USERPROFILE'), undefined),
-    exists: path => soft(() => $.fs.exists(path), false),
   }
 }
 
 /**
- * The real Deps over the engine's `$`. `route` is platform.ts's ROUTE (the Windows branches,
- * off until RW); a test passes its own to run them.
+ * The real Deps over the engine's `$`. `windows` is platform.ts's WINDOWS_ROUTING
+ * (the Windows branches, shipped off); a test passes its own to run them.
  */
-export function realDeps($: EngineInterface, options: PluginOptions, state: LoadState, route: Route = ROUTE): Deps {
+export function realDeps($: EngineInterface, options: PluginOptions, state: LoadState, windows: boolean = WINDOWS_ROUTING): Deps {
   const cfg = parseOptions(options, $.plugin.name)
   const env = optionEnv(options)
   const host = hostOf($)
@@ -968,7 +966,7 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
     name: $.plugin.name,
     root: $.plugin.root,
     helper: launcherPath($.plugin.root, $.plugin.name),
-    helperArgv: () => helperArgv(launcherPath($.plugin.root, $.plugin.name), host, route),
+    helperArgv: () => helperArgv(launcherPath($.plugin.root, $.plugin.name), host, windows),
     cfg,
     state,
     sessionId: () => $.session.id(),
@@ -980,7 +978,7 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
       }
     },
     async home() {
-      if (route.on) return winHome(await soft(() => $.env.get('HOME'), undefined))
+      if (windows) return winHome(await soft(() => $.env.get('HOME'), undefined))
       try {
         return await $.env.get('HOME')
       } catch {
@@ -1206,7 +1204,7 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
           } catch {
             home = undefined
           }
-          if (route.on) home = await winHome(home)
+          if (windows) home = await winHome(home)
           try {
             stateHome = (await $.env.get('XDG_STATE_HOME')) || undefined
           } catch {

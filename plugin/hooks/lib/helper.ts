@@ -13,8 +13,7 @@ export const SWEEP_MS = 10000
 
 export async function call(d: Deps, args: readonly string[], timeoutMs = HELPER_MS, stdin?: string): Promise<RunResult> {
   if (WINDOWS_ROUTING) {
-    const argv = await windowsArgv(d, args)
-    if (argv === null) return { ok: false, exitCode: null, stdout: '', error: 'rejected: no way to start the helper here' }
+    const argv = [...(await d.helperArgv()), ...args]
     return stdin === undefined ? d.run(argv, timeoutMs) : d.run(argv, timeoutMs, stdin)
   }
   return stdin === undefined ? d.run([d.helper, ...args], timeoutMs) : d.run([d.helper, ...args], timeoutMs, stdin)
@@ -344,14 +343,4 @@ export async function measureFacts(d: Deps, sid: string, nonce?: string, timeout
   const r = await call(d, ['measure', '--sid', sid, '--compact', '--facts', ...(nonce ? ['--nonce', nonce] : []),
     ...(budgetMs !== undefined && budgetMs > 0 ? ['--budget-ms', String(Math.floor(budgetMs))] : [])], timeoutMs)
   return r.ok ? r.stdout.replace(/\s+$/, '') : undefined
-}
-
-/**
- * W-MOD-1 (dormant: `call()` uses it only while WINDOWS_ROUTING is on): the argv of one helper
- * call from `d.helperArgv()`, or null when no way to start the helper exists, which `call()`
- * answers as a rejected call (exit code null, so callers take the helper-missing path).
- */
-export async function windowsArgv(d: Deps, args: readonly string[]): Promise<string[] | null> {
-  const head = await d.helperArgv()
-  return head === null ? null : [...head, ...args]
 }
