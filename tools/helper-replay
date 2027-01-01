@@ -1331,7 +1331,8 @@ class Replayer:
             why = replay_os.windows_rules(rec, blobs, self.git_here, self.fix or os.path.join(REPO, "tests", "fixtures"),
                                           msys=self.msys, path=self.call_path(rec, lambda t: t))
             if not why and self.native:
-                why = replay_os.native_rules(rec, blobs, self.fix or os.path.join(REPO, "tests", "fixtures"))
+                why = replay_os.native_rules(rec, blobs, self.fix or os.path.join(REPO, "tests", "fixtures"),
+                                             os.path.join(REPO, "plugin"))
             if why:
                 return "n/a:windows", [why + " (the Windows replay rules, tools/lib/replay_os.py)"]
             # the case's PATH reaches an MSYS helper only through the runtime's bash, after Git's
@@ -1430,9 +1431,9 @@ class Replayer:
                 for e in actual["post"]["changed"]:
                     if e["path"] in was and e.get("sha") and blobs.has(was[e["path"]]):
                         e["sha"] = mem.put(replay_os.same_watch_mb(blobs.get(was[e["path"]]), mem.get(e["sha"])))
-            rec, other = replay_os.git_starts_aside(rec, actual, Layered(mem, blobs), mem)
-            if other:
-                self.used["native-git-starts"] = self.used.get("native-git-starts", 0) + 1
+            rec, aside = replay_os.steps_aside(rec, actual, Layered(mem, blobs), mem)
+            for name in aside:
+                self.used[name] = self.used.get(name, 0) + 1
         bare = ["post {}: a pid record without \"impl\":\"native-win\" (W-LOCK-4)".format(json.dumps(p)) for p in actual["unmarked"]]
 
         def compare(every=False, used=None):

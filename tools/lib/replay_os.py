@@ -42,8 +42,8 @@ library only.
   modes mean nothing there), `prune`'s refusal there with nothing touched, and `risk` asking where it
   said `none`. dev:ino holds the volume's 32-bit serial (H-5), which Python's st_dev is not.
 - On every OS a helper that is no Perl writes no list of loaded Perl modules (PERL_ONLY), and how often
-  it starts git is its own matter: the `git` lines of the case's step trace are left out on both sides
-  (git_starts_aside), and nothing else of it.
+  it starts git is its own matter: of the case's step trace the `git` lines are left out on both sides and
+  Perl's `hook-lazy-load` lines on the recorded one (steps_aside), and nothing else of it.
 - remove_tree removes a tree whose files or folders are read-only, without the chmod program:
   os.chmod clears the read-only attribute on Windows and adds the owner's write bit on unix.
 - On Windows the replay keeps one form of a path, W-PATH-1's `C:/...` (post_path,
@@ -1195,18 +1195,21 @@ def queue_cmds(rec, blobs, settings_only=False):
     return out
 
 
-def _head(rec, blobs, path_text, fix_root):
+def _head(rec, blobs, path_text, fix_root, plugin_root=None):
     """(the first bytes, executable) of the program path_text names: a pre-state file, or a
-    $FIX file read from fix_root (the fixture tree the replay gives $FIX); None when neither."""
+    $FIX file read from fix_root (the fixture tree the replay gives $FIX) or a $PLUGIN file from
+    plugin_root; None when none of them."""
     for e in rec.get("pre") or []:
         if e.get("kind") == "file" and _text(e["path"]) == path_text:
             m = _mode(e)
             data = blobs.get(e["sha"]) if e.get("sha") and blobs.has(e["sha"]) else b""
             return data[:2], m is None or bool(m & stat.S_IXUSR)
-    if fix_root and path_text.startswith("$FIX/"):
-        rel = path_text[len("$FIX/"):]
+    for name, root in (("$FIX/", fix_root), ("$PLUGIN/", plugin_root)):
+        if not root or not path_text.startswith(name):
+            continue
+        rel = path_text[len(name):]
         if all(x not in ("", ".", "..") for x in rel.split("/")):
-            p = os.path.join(fix_root, *rel.split("/"))
+            p = os.path.join(root, *rel.split("/"))
             try:
                 with open(p, "rb") as f:
                     return f.read(2), True   # the recording ran it: executable there
@@ -1354,8 +1357,9 @@ RESTART_LINE = re.compile(rb"(?m)^restart on update: .*(?:\n  (?:install|then st
 NO_RESTART = b"restart on update: not available on Windows yet"
 
 
-def native_rules(rec, blobs, fix_root=None):
-    """Why the record does not apply to a native helper on Windows, beside windows_rules (None: it does)."""
+def native_rules(rec, blobs, fix_root=None, plugin_root=None):
+    """Why the record does not apply to a native helper on Windows, beside windows_rules (None: it does).
+    plugin_root: the plugin's own folder, where its example queue program lies ($PLUGIN/...)."""
     env = {k: _text(v) for k, v in (rec.get("env") or {}).items()}
     seam = next((s for s in MSYS_SEAMS if env.get(s)), None)
     if env.get("STORE_TEST_OS") in ("msys", "cygwin", "MSWin32"):
@@ -1365,7 +1369,7 @@ def native_rules(rec, blobs, fix_root=None):
     call = [_text(a) for a in rec.get("call") or []]
     named = call[1:] if call[:1] == ["queue"] else []
     for v in queue_cmds(rec, blobs, settings_only=True) + named:
-        h = _head(rec, blobs, v, fix_root)
+        h = _head(rec, blobs, v, fix_root, plugin_root)
         if h and h[0] == b"#!":
             return "its queue program {} is a #! script, which CreateProcess cannot start (W-PROC-4)".format(v)
     for t in _inputs(rec, blobs):
@@ -1420,24 +1424,32 @@ def _risk_row_asks(e, blobs, put):
     return e if now == was else dict(e, sha=put(now), raw256=callrec.sha256(now), size=len(now))
 
 
-def git_starts_aside(rec, actual, blobs, mem):
-    """(rec, whether anything was left out): the step trace of the case (STORE_TEST_TRACE, a line for each
-    child) without its `git` lines, on both sides; a trace that held nothing else is no file then. How
-    often a native helper starts git for an answer is its own matter; what it answers, writes and
-    leaves is compared as ever, and the other lines of the trace too. actual changes in place."""
+# the step trace's line for a module that Perl loads only when a hook calls into it (plugin/helper/main.pl)
+PERL_LOADS = b"hook-lazy-load "
+
+
+def steps_aside(rec, actual, blobs, mem):
+    """(rec, [the names of what was left out]): the step trace of the case (STORE_TEST_TRACE, a line for each
+    child) without its `git` lines, on both sides, and without the recorded lines that name a module Perl
+    loaded late; a trace that held nothing else is no file then. How often a native helper starts git for
+    an answer is its own matter, and it has no module to load; what it answers, writes and leaves is
+    compared as ever, and the other lines of the trace too. actual changes in place."""
     trace = (rec.get("env") or {}).get("STORE_TEST_TRACE")
     if trace is None:
-        return rec, False
-    n = [0, 0]
+        return rec, []
+    n, loads = [0, 0], []
 
     def without(entries, side, store):
         out = []
         for e in entries:
             if e.get("path") == trace and e.get("kind") == "file" and e.get("sha") and store.has(e["sha"]):
                 lines = store.get(e["sha"]).split(b"\n")
+                n[side] = lines.count(b"git")
                 keep = [x for x in lines if x != b"git"]
+                if side == 0 and any(x.startswith(PERL_LOADS) for x in keep):
+                    loads.append("native-no-perl-modules")
+                    keep = [x for x in keep if not x.startswith(PERL_LOADS)]
                 if len(keep) < len(lines):
-                    n[side] = len(lines) - len(keep)
                     b = b"\n".join(keep)
                     if not b:
                         continue
@@ -1447,7 +1459,7 @@ def git_starts_aside(rec, actual, blobs, mem):
     post = rec.get("post") or {}
     out = dict(rec, pre=without(rec.get("pre") or [], 0, blobs), post=dict(post, changed=without(post.get("changed") or [], 0, blobs)))
     actual["post"]["changed"] = without(actual["post"]["changed"], 1, mem)
-    return (out if n[0] else rec), n[0] != n[1]
+    return (out if n[0] or loads else rec), loads[:1] + ["native-git-starts"] * (n[0] != n[1])
 
 
 def _windows_entry(e, blobs, put):

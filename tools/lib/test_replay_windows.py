@@ -1096,6 +1096,30 @@ class Replay(unittest.TestCase):
             self.assertEqual(state_, state, diffs)
             self.assertEqual(rp.used.get("native-git-starts"), 1)
 
+    def test_the_modules_that_perl_loads_late(self):
+        # the recorded side's lines alone are left out, for a native helper alone
+        load = b"hook-lazy-load rows::add\n"
+        for want, got, helper, state in ((load, None, "cmd=port", "pass"), (b"sweep\n" + load, b"sweep\n", "cmd=port", "pass"),
+                                         (load + b"git\n", b"git\ngit\n", "cmd=port", "pass"), (b"sweep\n" + load, None, "cmd=port", "fail"),
+                                         (None, load, "cmd=port", "fail"), (load, load, "cmd=port", "fail"), (load, None, "perl", "fail")):
+            rp = self.replayer("--helper", helper)
+            self.writes({} if got is None else {"trace-1.log": got})
+            r = self.record(env=dict(GOLDEN_ENV))
+            r["post"]["changed"] = [] if want is None else [fentry(self.disk, "$TMP/trace-1.log", want)]
+            state_, diffs = rp.replay("rec.json", r, self.blobs)
+            self.assertEqual(state_, state, (want, got, helper, diffs))
+            self.assertEqual(rp.used.get("native-no-perl-modules"), 1 if want and helper != "perl" else None)
+
+    def test_the_plugins_own_queue_program(self):
+        # `queue` on the plugin's example, a #! script: no native helper on Windows starts it
+        ro = self.hr.replay_os
+        r = self.record(call=["queue", "check", "$PLUGIN/assets/examples/queue-folder.sh"])
+        plugin = os.path.join(HERE, "..", "..", "plugin")
+        self.assertIn("(W-PROC-4)", ro.native_rules(r, self.blobs, None, plugin) or "")
+        self.assertIsNone(ro.native_rules(r, self.blobs))
+        r["call"][2] = "$PLUGIN/assets/examples/no-such"
+        self.assertIsNone(ro.native_rules(r, self.blobs, None, plugin))
+
     def test_a_pid_record_without_its_mark(self):
         self.hr.WINDOWS = True
         lock = "$TMP/x.lock"
