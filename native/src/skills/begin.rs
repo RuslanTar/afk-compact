@@ -142,7 +142,6 @@ fn begin(o: &Opts) -> Result<PStr, End> {
     };
     // a stage of the turn that no begin wrote: the call is Perl's before the folder is looked for, which may note a
     // ticket pattern that ran too long
-    bound_stage(sid_dir.as_ref(), open_turn().as_ref())?;
     let (mut bucket, was, repin) = bucket_of(&mut c, &b, o.flag("topic-explicit"))?;
     let ht = open_turn();
     let place = stage_of(&c, &b, &mut bucket, sid_dir.as_ref(), ht.as_ref())?;
