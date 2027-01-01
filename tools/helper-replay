@@ -930,7 +930,7 @@ class Replayer:
     # what __init__ sets (a test may make a bare one with object.__new__)
     recording = fix = _fix_base = ref_plugin = pid1 = msys_paths = msys_dir = runner_si = runner_pid1 = dev_of = None
     git_here = True
-    msys = False
+    msys = native = False
     runner = {}
     _ps_lstart = None
     _held = {}
@@ -965,7 +965,11 @@ class Replayer:
         # its runtime's folder (Git's usr/bin), None when not found
         self.msys_dir = replay_os.msys_bin([w for w in helper[4:].split(" ") if w][0]) if self.msys else None
         self.msys_paths = replay_os.MsysPaths.for_helper(args.helper) if self.msys else None
-        self.dev_of = self.msys_paths.dev_of if self.msys_paths is not None else None
+        # a native helper: a program that is neither Perl nor the launcher that starts it
+        self.native = helper == "native" or helper.startswith("cmd=") and not self.msys and not stock \
+            and not re.search(r"(?:\A|/)(?:perl|sh|bash)(?:\.exe)?(?: |\Z)", helper[4:])
+        self.dev_of = self.msys_paths.dev_of if self.msys_paths is not None else \
+            replay_os.volume_serial if self.native and WINDOWS else None
         self.machine = {
             "REPO": os.fsencode(REPO),
             "HOST": os.fsencode(socket.gethostname() if WINDOWS else os.uname().nodename),
@@ -1314,6 +1318,8 @@ class Replayer:
         if WINDOWS:
             why = replay_os.windows_rules(rec, blobs, self.git_here, self.fix or os.path.join(REPO, "tests", "fixtures"),
                                           msys=self.msys, path=self.call_path(rec, lambda t: t))
+            if not why and self.native:
+                why = replay_os.native_rules(rec, blobs, self.fix or os.path.join(REPO, "tests", "fixtures"))
             if why:
                 return "n/a:windows", [why + " (the Windows replay rules, tools/lib/replay_os.py)"]
             # the case's PATH reaches an MSYS helper only through the runtime's bash, after Git's
@@ -1405,8 +1411,13 @@ class Replayer:
         # whether Perl itself replaces an index there, asked of a stock replay of the same
         # record only when a refresh call's index differs that way
         oracle = None if self.is_stock else StockOracle(self, path, rec, blobs)
-        diffs = normalize.diff_records(rec, Layered(blobs), actual, Layered(mem, blobs), self.rules, self.used, pre=False,
+        if self.native:
+            rec = replay_os.native_expected(rec, blobs, mem.put, WINDOWS)
+        diffs = normalize.diff_records(rec, Layered(mem, blobs), actual, Layered(mem, blobs), self.rules, self.used, pre=False,
                                        stock_refresh=oracle, windows=WINDOWS, times=secs)
+        if diffs and self.native and WINDOWS and rec["call"][:1] == ["restart"] and b'"unsupported-os"' in out:
+            return "n/a:windows", ["its answer is that a restart is not offered on Windows (unsupported-os, as Perl's "
+                                   "restart.pm gives it there)"]
         if diffs and isinstance(actual["exit"], TimedOut):
             # before the timing rule: a call stopped at the cap ran past any budget, and is
             # a hang to report (run_records prints a TIMEOUT line, and under an MSYS helper
@@ -1513,6 +1524,9 @@ class Replayer:
     def _run_in(self, path, rec, blobs, tmp, si):
         fwd = (lambda b: replay_os.swap_pid(b, 1, si.pid)) if si is not None else None
         back = (lambda b: replay_os.swap_pid(b, si.pid, 1)) if si is not None else (lambda b: b)
+        if self.native and WINDOWS:
+            unswapped = back
+            back = (lambda b: replay_os.drop_impl(unswapped(b)))
         values = self.values_for(rec, tmp, standin=si)
         cmd, why = self.command(rec, values, tmp)
         if cmd is None:
@@ -1556,6 +1570,8 @@ class Replayer:
         except callrec.Stopped:
             return "skip:stopped", ["the run was stopped by a signal"]
         restore_ms = int((time.monotonic() - r0) * 1000)
+        if self.native and WINDOWS:
+            replay_os.native_state(restored)
         # a file whose age the helper reads from the real clock whatever the test clock says
         # (NORMALIZE.json real-clock-mtime: loads-drop/.lock, plugver.pm _locked's `time - 120`):
         # its mtime as old as it was when recorded, from now, not the recording's own instant
