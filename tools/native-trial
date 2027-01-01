@@ -1015,6 +1015,9 @@ class Cases:
                 continue
             if not only.search(os.path.basename(os.path.dirname(f))):
                 continue
+            # --only: a case without such a call would take a place of the n and then be left out
+            if trial.only and not trial.only & (set(keys) | {k.split(":")[0] for k in keys}):
+                continue
             self.docs[f] = c
             for k in keys:
                 by[k].append(f)
