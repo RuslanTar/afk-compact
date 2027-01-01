@@ -1427,7 +1427,7 @@ class Replayer:
                     if e["path"] in was and e.get("sha") and blobs.has(was[e["path"]]):
                         e["sha"] = mem.put(replay_os.same_watch_mb(blobs.get(was[e["path"]]), mem.get(e["sha"])))
         diffs = normalize.diff_records(rec, Layered(mem, blobs), actual, Layered(mem, blobs), self.rules, self.used, pre=False,
-                                       stock_refresh=oracle, windows=WINDOWS, times=secs)
+                                       stock_refresh=oracle, windows=WINDOWS, times=secs, native=self.native)
         if diffs and self.native and WINDOWS and rec["call"][:1] == ["restart"] and b'"unsupported-os"' in out:
             return "n/a:windows", ["its answer is that a restart is not offered on Windows (unsupported-os, as Perl's "
                                    "restart.pm gives it there)"]
@@ -1449,7 +1449,7 @@ class Replayer:
                                             "that explains it: " + timing[1:]] + diffs[1:]
             rec2, extra, k, n = adj
             rest = normalize.diff_records(rec2, Layered(extra, blobs), actual, Layered(mem, blobs), self.rules, {}, pre=False,
-                                          stock_refresh=oracle, windows=WINDOWS, times=secs)
+                                          stock_refresh=oracle, windows=WINDOWS, times=secs, native=self.native)
             if rest:
                 return "fail", rest[:1] + ["(left after setting aside the budget run-out from sweep row {} of {}: {}".format(
                     k + 1, n, timing[1:])] + rest[1:]

@@ -600,7 +600,7 @@ sub run {
     my ($argv) = @_;
     my $o = skills::cli::opts($argv, 'days=s', 'min-mb=s', 'root=s@', 'protect=s@', 'apply', 'plan=s', 'all');
     die skills::cli::usage('prune [--days N] [--min-mb N] [--root DIR]... [--protect DIR]... [--all] [--apply --plan H]') if @$argv;
-    my $ctx = skills::ctx::new({}); _not_on_windows();
+    my $ctx = skills::ctx::new({});
     my $kd = $ctx->{settings}{disposable_keep_days};
     my ($days, $why);
     if (defined $o->{days}) {
@@ -644,7 +644,7 @@ sub run {
     # folder, so a refusal deletes nothing and lists nothing as deletable.
     my @prot;
     my $pr = _protected_refusal($ctx, $o->{protect} || [], [ @roots, ['cache state folder', cachestate::dir()] ], \@prot);
-    die skills::cli::refuse('protected-root', @$pr) if $pr;
+    die skills::cli::refuse('protected-root', @$pr) if $pr; _not_on_windows();
     @roots = grep { defined $_->[1] && -d $_->[1] } @roots;
 
     my %acc = (docs => [], cited => {});

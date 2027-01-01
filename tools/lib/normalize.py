@@ -3189,7 +3189,7 @@ def _modes_differ(a, b, windows):
     return a != b if ra is None or rb is None else ra != rb
 
 
-def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stock_refresh=None, windows=False, times=None):
+def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stock_refresh=None, windows=False, times=None, native=False):
     """Differences between two records of the same call (expected a, actual b). mode "compare":
     two recordings (tools/golden-record --compare); "replay": a recording and a replay of it.
     stock_refresh (a replay of another helper than the reference): a callable that, given the
@@ -3198,12 +3198,14 @@ def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stoc
     this cannot be known (None, with the reason as stock_refresh.why); the git-index rule's
     refresh exemption holds only for True. None: the actual side is the reference's own replay.
     windows: the actual side ran on Windows, so of a mode only the read-only bit is compared.
+    native: the actual side is a native helper's: an index that it kept and the recorded refresh call
+    replaced is PF-1, no difference.
     times (a dict), when given, gets the seconds spent added: `define` (the values the inputs
     pin and each side's definitions), `prime` (each side's numbering) and `compare` (the rest)."""
     c0 = time.monotonic()
     phases = {} if times is not None else None
     try:
-        return _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, phases)
+        return _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, phases, native)
     finally:
         if times is not None:
             for k, v in phases.items():
@@ -3211,7 +3213,7 @@ def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stoc
             times["compare"] = times.get("compare", 0.0) + (time.monotonic() - c0) - sum(phases.values())
 
 
-def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, times):
+def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, times, native=False):
     clockless = ra.get("clock", {}).get("now") is None
     c0 = time.monotonic()
     pinned = pinned_inputs(rules, ra, ba) if mode != "compare" else {}
@@ -3320,7 +3322,12 @@ def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows
                 ka_, kb_ = sa.kept(ka[nk]), sb.kept(kb[nk])
                 refreshed = (ka_ is not None and kb_ is not None and ka_ != kb_
                              and (mode == "compare" or (ka_ and not kb_)))
-                if refreshed and mode != "compare" and stock_refresh is not None:
+                # PF-1 (cli.json port_fixes): a native helper's git never takes the index lock, so an
+                # index that Perl's `git status` found stale and rewrote when recorded is left as it was;
+                # whether it was stale is the recording's timing, so no list can name these records
+                if not refreshed and native and mode != "compare" and ka_ is False and kb_ is True:
+                    refreshed = True
+                elif refreshed and mode != "compare" and stock_refresh is not None:
                     # only where the reference itself replaces it in a replay of this record: a
                     # port that takes the optional lock in a repo Perl's git status never reads
                     # (another worktree, a clone) or where Perl runs no status is a difference
