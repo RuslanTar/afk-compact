@@ -117,7 +117,7 @@ plugin/helper/lib/settings_write.pm:640	apply	code	-	0600		my $made = eval { _pu
 plugin/helper/lib/sidecar.pm:60	write	code	sysopen	0600		sysopen($fh, "$dir/slot.lock", O_RDWR | O_CREAT, 0600) or die "slot lock: $!\n";
 plugin/helper/lib/sidecar.pm:72	write	code	-	0600		util::write_atomic("$dir/slot-$k.json", jsonc::encode_bytes($slot) . "\n", 0600);
 plugin/helper/lib/sidecar.pm:92	note_scratchpad	code	-	0600		jsonc::encode_bytes(jsonc::obj(scratchpad_dir => $p, source => $source, ts => util::iso(util::now()))) . "\n", 0600);
-plugin/helper/lib/skills/approvals.pm:3522	record_hashes	code	-	0600		skills::util::write_excl($p, $json, 0600);
+plugin/helper/lib/skills/approvals.pm:3529	record_hashes	code	-	0600		skills::util::write_excl($p, $json, 0600);
 plugin/helper/lib/skills/begin.pm:130	run	code	mkdir	0700		mkdir($stage, 0700) or die "stage $stage: $!\n";
 plugin/helper/lib/skills/begin.pm:131	run	code	chmod	0700		chmod 0700, $stage;
 plugin/helper/lib/skills/begin.pm:312	run	code	-	0600		skills::util::write_replace("$stage/$skills::stage::LEDGER_BASE", $raw, 0600) unless $resumed;

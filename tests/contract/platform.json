@@ -755,7 +755,7 @@
    "src": [
     {"at": "tests/fixtures/.gitattributes:3", "has": ["* -text"]},
     {"at": ".gitattributes:4,6", "has": ["* text=auto eol=lf", "*.exe binary"]},
-    {"at": "tools/check:1850-1856", "has": ["def autocrlf_clone", "core.autocrlf=true"]},
+    {"at": "tools/check:1852-1858", "has": ["def autocrlf_clone", "core.autocrlf=true"]},
     {"at": "tools/gates:687-689", "has": ["[\"*.exe\", \"binary\"]"]}
    ],
    "windows": [
