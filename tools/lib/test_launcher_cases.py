@@ -937,7 +937,7 @@ class LauncherFaults(Copy):
         # review: a forced hook that does not drain its stdin; `sub+--flag` matched as
         # a substring; a shipped shim that writes the recorder-named note outside test mode; a
         # shim that honours STORE_TEST_UNAME outside test mode, with a table that routes hook
-        self.plant_fails("sel-forced-cannot-run", "      cat >/dev/null 2>&1\n", "",
+        self.plant_fails("sel-forced-cannot-run", "\n      cat >/dev/null 2>&1\n", "\n",
                          r"^FAIL sel-forced-cannot-run step 5 \(hook Stop\): the entry did not read its stdin to the end")
         self.plant_fails("sel-flag-route", '[ "$store_fa" = "$store_fl" ] && return 0',
                          'case $store_fa in *"$store_fl"*) return 0 ;; esac',
