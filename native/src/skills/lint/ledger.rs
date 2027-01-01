@@ -6,7 +6,6 @@ use super::{In, Out, line_no};
 use crate::corelib::ledgermerge::{self, Merged, With};
 use crate::corelib::rc::RunCtx;
 use crate::corelib::repomode::Mode;
-use crate::corelib::util;
 use crate::jsonc::PStr;
 use crate::skills::approvals::lint::Checked;
 use crate::skills::begin::next_numbers;

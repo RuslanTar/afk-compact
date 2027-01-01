@@ -2042,7 +2042,7 @@ fn a_stage_whose_settings_are_no_object() {
         with(text, "7").handed(),
         with(WROTE, "null"),
         with(WROTE, "0").handed(),
-        with(WROTE, "\"\""),
+        with(WROTE, "\"\"").handed(),
         with(WROTE, "{}"),
     ];
     same_but(&s, &cases, |seen| {

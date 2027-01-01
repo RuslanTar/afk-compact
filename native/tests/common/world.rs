@@ -253,7 +253,11 @@ impl World {
         let o = c.output().unwrap();
         // Perl's own warning on a damaged file is no part of the answer (native/README.md)
         let err = String::from_utf8_lossy(&o.stderr).into_owned();
-        let told = |l: &&str| native || !l.starts_with("Use of uninitialized value");
+        let own = |l: &str| {
+            l.starts_with("Use of uninitialized value")
+                || l.starts_with("Argument \"") && l.contains("\" isn't numeric in ")
+        };
+        let told = |l: &&str| native || !own(l);
         let err: String = err.split_inclusive('\n').filter(told).collect();
         // nor is the place in its own files that Perl puts after an error's text
         let err = match err.find(&format!(" at {}/helper/", self.dir.join("stage").display())) {

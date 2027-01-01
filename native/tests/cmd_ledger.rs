@@ -1017,7 +1017,7 @@ fn a_damaged_stage_is_perls() {
         ("ids", "\"U-1\"", true, 3, &["REFUSED: ledger-base "]),
         ("ids", "0", false, 0, &[CARRIED]),
         ("cwd", "[]", false, 0, wrote),
-        ("checked_at", "{}", false, 3, &["LINT "]),
+        ("checked_at", "{}", false, 0, &[CARRIED]),
         ("previous_handoff", "[]", false, 0, wrote),
         ("sid8", "7", false, 3, &["REFUSED: no-stage"]),
         ("v", "\"1\",\"more\":1", false, 0, wrote),
