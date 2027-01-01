@@ -1121,7 +1121,7 @@ fn find_option(
 }
 
 /// The flags whose value is a path.
-pub(crate) const PATH_FLAGS: [&str; 19] = [
+pub(crate) const PATH_FLAGS: [&str; 21] = [
     "clone",
     "cmd-file",
     "copy",
@@ -1137,6 +1137,8 @@ pub(crate) const PATH_FLAGS: [&str; 19] = [
     "log-dir",
     "plan",
     "protect",
+    "queue-cmd",
+    "resumed-from",
     "root",
     "stage",
     "to",
@@ -2077,6 +2079,7 @@ mod tests {
         let w = |flag: &str, v: &str| path_value(flag, v.into(), OsKind::Windows);
         assert_eq!(w("cwd", r"c:\w\repo"), b"C:/w/repo");
         assert_eq!(w("protect", r"..\x"), b"../x");
+        assert_eq!(w("resumed-from", r"C:\h.md"), b"C:/h.md");
         assert_eq!(w("json", r#"{"a":"\n"}"#), br#"{"a":"\n"}"#);
         assert_eq!(path_value("cwd", r"a\b".into(), OsKind::Unix), br"a\b");
     }
