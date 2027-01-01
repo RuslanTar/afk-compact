@@ -1,14 +1,13 @@
 {
  "id": "hook-stdin-bytes",
  "spec": [
-  "HOOK-3",
-  "HOOK-7"
+  "HOOK-3"
  ],
  "covers": [
   "W-HOOK-2",
   "W-ENC"
  ],
- "note": "the hook payload reaches the helper byte for byte: non-ASCII and emoji, CRLF, NUL and bytes that are not UTF-8, 70 KB; a UTF-8 byte-order mark, a lone CR, a Ctrl-Z byte and the é中 bytes of the probe payloads (step 7); also through Perl and through the exec-failed rerun; step 6 runs the real Perl (on Windows, Git Bash's perl.exe) with CRLF, NUL and bytes that are not UTF-8",
+ "note": "the hook payload reaches the helper byte for byte: non-ASCII and emoji, CRLF, NUL and bytes that are not UTF-8, 70 KB; a UTF-8 byte-order mark, a lone CR, a Ctrl-Z byte and the é中 bytes of the probe payloads (step 6); also through Perl; step 5 runs the real Perl (on Windows, Git Bash's perl.exe) with CRLF, NUL and bytes that are not UTF-8",
  "steps": [
   {
    "argv": [
@@ -105,30 +104,6 @@
     "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=\n",
     "stdin_copy": "$WORK/stdin.bin",
     "note": "helper=perl reason="
-   }
-  },
-  {
-   "argv": [
-    "hook",
-    "Stop"
-   ],
-   "env": {
-    "STORE_TEST_MODE": "1",
-    "STORE_NATIVE_SUBS": "hook",
-    "STUB_DO": "stdin:$WORK/stdin.bin"
-   },
-   "manifest": [
-    "* exe stub$EXE"
-   ],
-   "native": {
-    "stub$EXE": "broken"
-   },
-   "stdin": "{\"session_id\":\"$SID\",\"prompt\":\"héllo — 日本語 🙂\\r\\nline\\ttab\",\"cwd\":\"C:\\\\Users\\\\x\"}\r\ntrailing\r\n",
-   "expect": {
-    "exit": 0,
-    "stderr_empty": true,
-    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=exec-failed\n",
-    "stdin_copy": "$WORK/stdin.bin"
    }
   },
   {

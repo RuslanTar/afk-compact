@@ -53,6 +53,9 @@ pub struct State {
     /// The nonces that have a compaction_boundary row.
     pub cbn: Hash,
     pub subc: Hash,
+    /// The saved main compactions whose sweep had no time, by id6: `{nonce, stem, transcript, bucket}`. Perl
+    /// keeps the key and does not know it. Written only while there is one.
+    pub unswept: Hash,
     /// PreCompact times.
     pub pre: Vec<Val>,
     pub rolls_l: Vec<Val>,
@@ -208,6 +211,7 @@ impl State {
                 b"fill" => hash(&mut st.fill, v),
                 b"cbn" => hash(&mut st.cbn, v),
                 b"subc" => hash(&mut st.subc, v),
+                b"unswept" => hash(&mut st.unswept, v),
                 b"pre" => {
                     if let Val::Arr(a) = v {
                         st.pre = a;
@@ -283,6 +287,9 @@ impl State {
             ("sbounds", Val::Arr(self.sbounds)),
         ] {
             kv.push((PStr::ascii(name), v));
+        }
+        if !self.unswept.is_empty() {
+            kv.push((PStr::ascii("unswept"), hash(self.unswept)));
         }
         let mut line = jsonc::encode_bytes(&Val::Map(kv));
         line.push(b'\n');

@@ -129,13 +129,13 @@ fn split_name<'a>(name: &'a [u8], kind: &[u8], newline: bool) -> Option<(&'a [u8
 }
 
 /// sessions::close_gone: every live- record of `sid` on this host with no ended- twin whose process is
-/// gone gets one, reason `gone`, for 300 ms at most.
+/// gone gets one, reason `gone`, for 300 ms at most, and less at a late session start (hook/limit.rs).
 pub fn close_gone(rc: &mut RunCtx, sid: &[u8]) -> Result<usize, Died> {
     if util::length(&util::text(sid)) < 8 {
         return Ok(0);
     }
     let sid8 = &sid[..8];
-    let end = clock_ms() + CLOSE_GONE_MS;
+    let end = clock_ms() + super::hook::limit::within(CLOSE_GONE_MS);
     let files = pid_files(rc);
     let mut ended: Vec<Vec<u8>> = files
         .iter()

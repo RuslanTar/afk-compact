@@ -7,6 +7,7 @@
 //! file stays, and what it says is only whether the program has an `add`.
 
 use super::gsd::{Hash, cat};
+use super::hook::limit;
 use super::rc::RunCtx;
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
@@ -221,6 +222,11 @@ pub fn lane(rc: &mut RunCtx, sid: &[u8], cmd: &PStr, budget_ms: u64, quiet: bool
         "--session".into(),
         util::os_word(sid),
     ];
+    // asked for here: what came before the child's start counts at a session start (hook/limit.rs)
+    let budget_ms = match limit::for_child(budget_ms) {
+        None if limit::over() => return Lane::Timeout,
+        ms => ms.unwrap_or(0),
+    };
     let r = call(&argv, None, budget_ms, LIST_OUT_MAX);
     let j = jsonc::decode_str(&util::text(&r.out)).ok();
     let j = j.filter(util::is_hash).unwrap_or(Val::Null);
@@ -238,7 +244,9 @@ pub fn lane(rc: &mut RunCtx, sid: &[u8], cmd: &PStr, budget_ms: u64, quiet: bool
     } else {
         None
     };
-    if !quiet {
+    // one that a late session start cut (hook/limit.rs) kept the contract
+    let cut = r.timed_out && limit::over();
+    if !quiet && !cut {
         contract(rc, cmd, why);
     }
     match why {

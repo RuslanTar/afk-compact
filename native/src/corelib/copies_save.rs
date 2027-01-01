@@ -10,6 +10,7 @@ use super::copies::{
 };
 use super::detect::{self, Facts, Grammar, Scan};
 use super::git::{self, Where};
+use super::hook::limit;
 use super::idrange::{pat, re};
 use super::ledger::{self, Opts};
 use super::rc::{RunCtx, number};
@@ -863,7 +864,13 @@ pub struct Save<'a> {
     /// The summary repeats an earlier marker: saved under its text's name, with no nonce.
     pub content_name: bool,
     pub proof: Val,
+    /// The ms a hook needs after the save (limit.rs); with less the save waits.
+    pub after_ms: i64,
 }
+
+/// `Saved::result` of a save that a hook has no time for: nothing is written and no row says so. The
+/// stash waits for the session's next reconcile, as when the hook is ended here.
+pub const WAITS: &str = "waits";
 
 impl<'a> Save<'a> {
     /// The arguments every caller has, the others not given.
@@ -889,6 +896,7 @@ impl<'a> Save<'a> {
             evidence: Val::Null,
             content_name: false,
             proof: Val::Null,
+            after_ms: 0,
         }
     }
 }
@@ -899,7 +907,7 @@ pub struct Saved {
     pub exit: i32,
     pub line1: PStr,
     pub line2: PStr,
-    /// `saved`, `unattributed`, `late`, `exists`, `mismatch` or `failed:<why>`.
+    /// `saved`, `unattributed`, `late`, `exists`, `mismatch`, `failed:<why>` or [`WAITS`].
     pub result: String,
     pub path: Option<PStr>,
     pub rel: Option<PStr>,
@@ -1032,8 +1040,14 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
     let cwd = a.cwd.as_ref().map(|c| c.b.as_slice());
     let at = match &a.at {
         Some(at) => at.clone(),
-        None => git::where_is(&git::Host, cwd, git::TIMEOUT_MS),
+        None => git::where_is(&limit::Timed, cwd, git::TIMEOUT_MS),
     };
+    // git's answer names the folder: a copy is never filed by half of it
+    if limit::cut() || limit::within(a.after_ms) < a.after_ms {
+        ret.result = WAITS.into();
+        ret.exit = 3;
+        return Ok(ret);
+    }
     let bk = bucket::resolve(rc, a.sid, cwd, None, Some(at.clone()))?;
     let main = a.scope == "main";
     let actor = match a.scope {
@@ -1114,7 +1128,8 @@ pub fn save(rc: &mut RunCtx, g: &Grammar, s: &mut Scan, a: &Save) -> Result<Save
         actor: actor.b.clone(),
     };
     let file = util::join(&[&sid_dir, b"/seq.lock"]);
-    let done = rc.with_lock(&file, &owner, 5000, |rc| w.under_lock(rc));
+    let wait_ms = limit::for_child(5000).unwrap_or(0);
+    let done = rc.with_lock(&file, &owner, wait_ms, |rc| w.under_lock(rc));
     ret.ledger = w.ledger;
     let done = match done {
         Err(e) => Done::Failed(lock_failed(&e)),

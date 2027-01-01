@@ -35,7 +35,7 @@ const BESIDE_S: f64 = 5.0;
 const CB_BEFORE_S: f64 = 10.0;
 const CB_AFTER_S: f64 = 30.0;
 /// The least of the budget a main save and its sweep start with, in ms.
-const SWEEP_MIN_MS: i64 = 500;
+pub const SWEEP_MIN_MS: i64 = 500;
 
 /// What a run is asked.
 #[derive(Clone, Debug)]
@@ -244,6 +244,21 @@ fn ikey(id6: &[u8]) -> Vec<u8> {
     util::join(&[b"i:", id6])
 }
 
+/// A save that waits for the next run: its stash under each of its keys.
+fn wait(n: &mut Counts, f: &[u8], keys: Vec<Vec<u8>>) {
+    n.waited += 1;
+    for k in keys.into_iter().filter(|k| is_wait_key(k)) {
+        n.waits.insert(k, f.to_vec());
+    }
+}
+
+/// The keys of a stash: its id6, and the nonces its meta names.
+fn wait_keys(id6: &[u8], m: &Val, names: &[&str]) -> Vec<Vec<u8>> {
+    let named = names.iter().filter_map(|k| util::plain_at(m, k));
+    let id6 = std::iter::once(ikey(id6));
+    id6.chain(named.map(|p| nkey(&p))).collect()
+}
+
 /// `/\A[ni]:[0-9a-z-]+\z/`.
 fn is_wait_key(k: &[u8]) -> bool {
     let word = |c: &u8| c.is_ascii_digit() || c.is_ascii_lowercase() || *c == b'-';
@@ -366,10 +381,7 @@ impl Run<'_> {
         {
             return false;
         }
-        n.waited += 1;
-        for k in keys.into_iter().filter(|k| is_wait_key(k)) {
-            n.waits.insert(k, f.to_vec());
-        }
+        wait(n, f, keys);
         true
     }
 
@@ -406,6 +418,7 @@ impl Run<'_> {
         }
         if root_ok {
             self.stashes(rc, n, &p3)?;
+            self.sweep_left(rc);
         }
         self.boundary_rows(rc)?;
         if root_ok && !self.late() {
@@ -427,8 +440,12 @@ impl Run<'_> {
             };
             counts::set_count(rc, &self.sd, acc, &owner);
         }
+        let swept = self.st.unswept.is_empty();
         std::mem::take(&mut self.st).save(&self.sd);
-        super::orphans::unmark(rc, &self.sid, &self.sd);
+        // the marker brings an ended session back here, for its stashes and for its sweeps
+        if swept {
+            super::orphans::unmark(rc, &self.sid, &self.sd);
+        }
         Ok(())
     }
 
@@ -870,11 +887,7 @@ impl Run<'_> {
                 };
             }
         }
-        let mut keys = vec![ikey(&it.id6)];
-        let named = ["nonce", "dispatch", "deferred"]
-            .iter()
-            .filter_map(|k| util::plain_at(&it.m, k));
-        keys.extend(named.map(|p| nkey(&p)));
+        let keys = wait_keys(&it.id6, &it.m, &["nonce", "dispatch", "deferred"]);
         if self.sweep_waits(rc, n, how.scope, &f, keys) {
             return Ok(());
         }
@@ -952,6 +965,10 @@ impl Run<'_> {
             ..Save::new(&self.sid, copies::POSTCOMPACT, how.scope.word())
         };
         let save = copies::save(rc, &g, &mut s, &how_saved)?;
+        if save.result == copies::WAITS {
+            let names = ["nonce", "dispatch", "deferred"];
+            wait(n, f, wait_keys(&it.id6, &it.m, &names));
+        }
         if save.exit != 0 {
             return Ok(());
         }
@@ -1092,7 +1109,7 @@ impl Run<'_> {
 
     /// The sweep of a main compaction, and the counts its row gets.
     fn sweep(
-        &self,
+        &mut self,
         rc: &mut RunCtx,
         scope: Scope,
         id6: &[u8],
@@ -1108,23 +1125,18 @@ impl Run<'_> {
         if stem.ends_with(b".md") {
             stem.truncate(stem.len() - 3);
         }
-        let transcript = util::scalar(transcript);
-        let t = sweep::run(
-            rc,
-            &sweep::Ask {
-                id6,
-                nonce: nonce.map(|n| n.b.as_slice()),
-                stem: PStr {
-                    b: stem,
-                    utf8: path.utf8,
-                },
-                transcript: transcript.as_ref().map(|t| t.b.as_slice()),
-                budget_ms: Some(self.left()),
-                bucket: save.bucket.as_ref().map(|b| &b.path),
-            },
-        );
+        let stem = PStr {
+            b: stem,
+            utf8: path.utf8,
+        };
+        let what = jsonc::map(vec![
+            ("nonce", opt(nonce)),
+            ("stem", Val::Str(stem)),
+            ("transcript", opt(util::scalar(transcript).as_ref())),
+            ("bucket", opt(save.bucket.as_ref().map(|b| &b.path))),
+        ]);
         // a refused or skipped sweep has its totals too, all 0
-        let t = t.totals;
+        let t = self.sweep_of(rc, id6, what);
         let n = super::rc::number;
         jsonc::map(vec![
             ("copied", n(t.copied)),
@@ -1133,6 +1145,39 @@ impl Run<'_> {
             ("redacted", n(t.redacted)),
             ("withheld", n(t.withheld)),
         ])
+    }
+
+    /// One sweep; with no time left it is kept for a later run, in the state.
+    fn sweep_of(&mut self, rc: &mut RunCtx, id6: &[u8], what: Val) -> sweep::Totals {
+        let (nonce, transcript) = (str_of(what.get("nonce")), str_of(what.get("transcript")));
+        let bucket = str_of(what.get("bucket"));
+        let ask = sweep::Ask {
+            id6,
+            nonce: nonce.as_ref().map(|n| n.b.as_slice()),
+            stem: str_of(what.get("stem")).unwrap_or_else(|| PStr::ascii("")),
+            transcript: transcript.as_ref().map(|t| t.b.as_slice()),
+            budget_ms: Some(self.left()),
+            bucket: bucket.as_ref(),
+        };
+        let t = sweep::run(rc, &ask);
+        if t.skipped == Some(sweep::NO_TIME) {
+            self.st.unswept.insert(id6.to_vec(), what);
+        }
+        t.totals
+    }
+
+    /// The sweeps an earlier run had no time for, each with at least what a save's sweep starts with. Perl
+    /// up to 0.1.29 never comes back to one.
+    fn sweep_left(&mut self, rc: &mut RunCtx) {
+        let ids: Vec<Vec<u8>> = self.st.unswept.keys().cloned().collect();
+        for id6 in ids {
+            if self.left() < self.sweep_min_ms {
+                return;
+            }
+            if let Some(what) = self.st.unswept.remove(&id6).filter(util::is_hash) {
+                self.sweep_of(rc, &id6, what);
+            }
+        }
     }
 
     /// Step 1: the stashes without a copy.
@@ -1273,13 +1318,9 @@ impl Run<'_> {
         {
             return Ok(());
         }
-        let mut keys = vec![ikey(&id6)];
+        let mut keys = wait_keys(&id6, &m, &["dispatch", "deferred"]);
         keys.extend(mn.as_ref().map(nkey));
-        let named = ["dispatch", "deferred"]
-            .iter()
-            .filter_map(|k| util::plain_at(&m, k));
-        keys.extend(named.map(|p| nkey(&p)));
-        if self.sweep_waits(rc, n, scope, f, keys) {
+        if self.sweep_waits(rc, n, scope, f, keys.clone()) {
             return Ok(());
         }
         let g = self.grammar(rc)?;
@@ -1320,6 +1361,9 @@ impl Run<'_> {
             ..Save::new(&self.sid, writer, scope.word())
         };
         let save = copies::save(rc, &g, &mut s, &how_saved)?;
+        if save.result == copies::WAITS {
+            wait(n, f, keys);
+        }
         if save.exit != 0 {
             return Ok(());
         }

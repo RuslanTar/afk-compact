@@ -1233,7 +1233,7 @@ class Runner:
                 # broken: a #! interpreter that does not exist (the shell's 127); broken-126: one that
                 # is a folder (126). Under Git Bash's MSYS shell the same: LF only (a CR would end the
                 # interpreter's name and make broken-126 a 127) and the folder in the C:/ form, so the
-                # sh shim's exec-failed fallback (HOOK-7) meets both codes there too (FX-05)
+                # sh shim's failed start of a hook (HOOK-7) meets both codes there too (FX-05)
                 body = ("#!/no/such/interpreter\nexit 0\n" if kind == "broken"
                         else "#!{}\nexit 0\n".format(win_form(work) if WINDOWS else work))
                 with open(f, "w", encoding="utf-8", newline="\n") as fh:

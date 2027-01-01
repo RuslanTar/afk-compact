@@ -622,7 +622,8 @@ too.
   unwinding code in the binary. So `__test` answers a panicking line with an error line only in
   a dev build; vectors run against `target/debug/store`.
 - **Hook mode exits 0 on every path**, `exit(code)` included: Perl's hook returns 0 on every
-  path (cmd/hook.pl), and a 126 or 127 would make the launcher run the hook again in Perl.
+  path (cmd/hook.pl), and after any other code the launcher takes the file for one that cannot run
+  and sends the calls after it to Perl (tests/launcher/SPEC.md, SEL-7).
 - **The clean-ups' budget**: 2 s from the first exit (0.2 s when the hook watchdog is first);
   a clean-up that panics, or the end of the budget, ends the process with the first exit's
   code (`_exit`, no further clean-ups, no stdout flush); in hook mode the watchdog ends it at
@@ -643,6 +644,36 @@ too.
   default in command mode, as Perl, so `store status | head -1` ends quietly by the signal.
 - **Hook watchdog**: exit 0 at the event's `src/hooks.json` timeout minus 0.3 s (the launcher's
   own table; a unit test compares them), 1.7 s for an event not listed.
+- **A sweep with no time left** (src/corelib/sweep.rs, reconcile.rs `sweep_left`; another rule than Perl's up
+  to 0.1.29): a late save can use up its run's time in git. Perl then claims the compaction's sweep
+  (`swept/<id6>`), copies nothing, and no later run returns to it. Here nothing is claimed, and reconcile.json
+  keeps it under `unswept` (written only while there is one; Perl leaves the key as it is) for the session's
+  next reconcile with 500 ms left, or for the cross-session finish: the session keeps its marker in `.orphans`
+  until then.
+- **A session start that is ended early** (src/corelib/hook/start.rs, start_compact.rs): a resume lays its
+  waiting block ready first of all, and a compaction's block takes its one-time marks (`ss-seen`,
+  `resume-claimed`) once its text is there, after git, the GSD scan and the queue. Perl does both the other way
+  round, so a start that is ended while it waits has lost the block there. The files and the answer of a start
+  that is not ended are the same. Two starts of one session id at once: Perl may leave the waiting block to
+  neither, as each sees the other's live record; here the first gets it. Two starts after one compaction both
+  measure, and one prints.
+- **A session start's optional waits** (src/corelib/hook/limit.rs; Perl has no such limit): the launcher's
+  watchdog can be shorter than ours (4.0 s after a slow probe) and counts from this process's fork, so it
+  tells the hook its seconds (STORE_HOOK_LIMIT). Claude Code's own limit began at the launcher's start: the
+  end is the earlier of the told seconds after the fork and 4.7 s after the start of the launcher's shell
+  (STORE_LAUNCHER_PARENT, while that is this process's parent). git, `xcode-select`, the queue and the
+  machine's id then end 0.6 s before it at the latest, whatever their own limits. The block of a compaction
+  is whole and says when git's state or the GSD scan was not measured (a cut queue has no line, and is not
+  written down as the queue program's fault). Other sessions' waiting
+  copies stay for a later hook once that time is over. A process's age comes from its start time (macOS
+  kinfo, Linux /proc/<pid>/stat); where there is none (Windows) the time before `main` is not counted. The
+  root checks, their `xcode-select` among them, are not cut: a refused root loses the hook's rows.
+  PostCompact, Stop and SessionEnd are held to the same end once their roots are checked. A saved copy asks git
+  for its folder: when this limit cut that git the copy is not filed by half an answer. The stash waits for the
+  session's next reconcile or the cross-session finish, as after a hook that was ended there, and the rest of
+  the hook is done: `copy_deferred` with `why` `time` and the compaction's row at PostCompact, the held A-01 and
+  the `stop_timing` row at a Stop. What a summary leaves to the session's automatic continue is written down
+  before the save (Perl: after it). StopFailure, PermissionDenied and SubagentStop keep their own budgets.
 - **A caught signal leaves without a stdout flush** (`exit::catch_signals`, `child_wait`):
   Perl's handlers there end in `POSIX::_exit(128 + n)`. Two differences stay, decided here as
   accepted diffs: the registered clean-ups run (Perl's `_exit` runs none; here a temp file is

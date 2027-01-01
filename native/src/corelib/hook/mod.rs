@@ -13,10 +13,12 @@
 //! does less (rc.rs `Read::less`). The spec is the one the call was routed by, for the watcher too.
 //!
 //! The time budgets count from the first line of `main` ([`mark_start`]), as Perl's do from main.pl's.
-//! The end of a hook that runs too long is exit.rs's watchdog.
+//! The end of a hook that runs too long is exit.rs's watchdog, or before it the launcher's, whose limit
+//! SessionStart, PostCompact, Stop and SessionEnd keep their optional waits under (limit.rs).
 
 pub mod actor;
 pub mod end;
+pub mod limit;
 pub mod pages_off;
 pub mod postcompact;
 pub mod precompact;
@@ -107,8 +109,13 @@ fn reconcile_now(rc: &mut RunCtx, p: &Val, budget_ms: i64, last: bool) -> Reconc
     }
 }
 
-/// The cross-session finish, and the watcher's end pass for each session it finished.
+/// The cross-session finish, and the watcher's end pass for each session it finished. Not once the hook's
+/// optional time is over (limit.rs): a git that was not asked would file a copy as of no repository.
 fn pass_now(rc: &mut RunCtx, budget_ms: i64) {
+    let budget_ms = limit::within(budget_ms);
+    if limit::over() {
+        return;
+    }
     let ask = orphans::Pass {
         budget_ms,
         max_sids: orphans::MAX_SIDS,
@@ -244,6 +251,7 @@ pub fn run(argv: &[OsString]) -> i32 {
     };
     if ev.name == "SessionStart" {
         ident::own_start();
+        limit::begin(ev.name, start);
     }
     let page = ev.name == "SessionStart" && is_page(&argv[1..]);
     let kind = match ev.run {
@@ -366,6 +374,10 @@ fn answer(call: Routed, spec: Result<Spec, String>, start: i64, t0: i64) {
     // root checks (git check-ignore) share one short budget: PreCompact must print well inside its 5 s
     let budget = if ev.name == "PreCompact" { 500 } else { 1500 };
     let mut rc = call.open(spec, &sid, Some(t0 + budget));
+    // after the root checks, which keep their own time
+    if matches!(ev.name, "PostCompact" | "Stop" | "SessionEnd") {
+        limit::begin(ev.name, start);
+    }
     rc.note_transcript(payload.get("transcript_path"));
     crate::exit::on_hook_panic(panic_row(ev, &sid, payload.get("transcript_path").cloned()));
     crate::seams::run_later();

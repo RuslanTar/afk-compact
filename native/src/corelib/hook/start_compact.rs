@@ -2,7 +2,7 @@
 //! _native_start, _start_json): the resume block, or the facts after a compaction that kept Claude Code's
 //! own form, claimed here so that one path alone gives it.
 
-use super::{Call, actor};
+use super::{Call, actor, limit};
 use crate::corelib::dispatch::{self, Dated, is_native};
 use crate::corelib::dispatch_open::{has_agent, is_precompute, nonce_of, open_record, text_at};
 use crate::corelib::measure::{self, Given};
@@ -15,7 +15,8 @@ use crate::lock::write_excl;
 use crate::plat::fs::{self, Died};
 use crate::timefmt::{self, clock_ms};
 
-/// $SESSION_COMPACT_MS: the block is measured within this from the hook's start.
+/// $SESSION_COMPACT_MS: the block is measured within this from the hook's start, and within what the
+/// launcher leaves (limit.rs).
 const BUDGET_MS: i64 = 3500;
 /// How long a start waits for its record.
 const WINDOW_S: f64 = 600.0;
@@ -54,10 +55,44 @@ impl Seen {
 }
 
 fn left(c: &Call) -> Option<i64> {
-    Some(BUDGET_MS - (clock_ms() - c.t0))
+    Some(limit::within(BUDGET_MS - (clock_ms() - c.t0)))
 }
 
-/// The text to print, if any.
+/// The text of a block, and the lines left out of it.
+fn block_of(
+    c: &mut Call,
+    nonce: &str,
+    pick: Option<&Val>,
+    midturn: bool,
+    now: f64,
+) -> Result<(PStr, i64), Died> {
+    let sub = actor::sub_payload(&c.payload)
+        || pick.is_some_and(has_agent)
+        || actor::subagent_how(&c.payload).is_some();
+    let transcript = util::plain_at(&c.payload, "transcript_path");
+    let cwd = util::plain_at(&c.payload, "cwd");
+    let given = Given {
+        transcript: transcript.as_ref().map(|t| t.b.as_slice()),
+        budget_ms: left(c),
+        named: true,
+        ..Given::default()
+    };
+    let cwd = cwd.as_ref().map(|c| c.b.as_slice());
+    let remeasure = measure::compact(&mut c.rc, cwd, Some(nonce.as_bytes()), given)?;
+    let ask = Ask {
+        nonce,
+        midturn,
+        nonok: pick.is_none(),
+        sub,
+        measured_at: now,
+        remeasure,
+    };
+    resume_build::build(&mut c.rc, ask)
+}
+
+/// The text to print, if any. A record's mark is taken once its block is there, after the last wait: a start
+/// that is ended before leaves it to another. Of two starts at once one gets it, and the other looks at the
+/// next record, as in Perl, which takes the mark first.
 pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
     let (Some(dir), Some(watch)) = (c.rc.sid_dir(), c.rc.watch().map(<[u8]>::to_vec)) else {
         return Ok(None);
@@ -74,8 +109,8 @@ pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
     let recent: Vec<&Dated> = all.iter().filter(recent).collect();
     let open = recent.iter().rev();
     let open: Vec<&&Dated> = open.filter(|r| !seen.has(&nonce_of(&r.rec))).collect();
-    let mut pick = None;
-    let (nonce, midturn) = if let Some(first) = open.first() {
+    let mut made = None;
+    if let Some(first) = open.first() {
         if open.len() > 1 {
             let row = vec![
                 ("candidates", crate::corelib::rc::number(open.len())),
@@ -86,53 +121,37 @@ pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
             ];
             c.rc.emit("sessionstart_ambiguous", row);
         }
-        for r in &open {
-            if seen.take(&nonce_of(&r.rec))? {
-                pick = Some(r.rec.clone());
+        for r in open.iter().map(|r| &r.rec) {
+            let nonce = nonce_of(r);
+            c.rc.note_dispatch(Some(r));
+            if !says(r, "resume_pref", "sessionstart") {
+                if seen.take(&nonce)? {
+                    return Ok(None);
+                }
+                continue;
+            }
+            let mid = says(r, "channel", "classic") && says(r, "trigger", "auto");
+            let mid = util::truthy(r.get("midturn")) || mid;
+            let nonce = String::from_utf8_lossy(&nonce).into_owned();
+            let block = block_of(c, &nonce, Some(r), mid, now)?;
+            if seen.take(nonce.as_bytes())? {
+                made = Some((nonce, block));
                 break;
             }
         }
-        let Some(r) = &pick else { return Ok(None) };
-        c.rc.note_dispatch(Some(r));
-        if !says(r, "resume_pref", "sessionstart") {
-            return Ok(None);
-        }
-        let mid = says(r, "channel", "classic") && says(r, "trigger", "auto");
-        let nonce = String::from_utf8_lossy(&nonce_of(r)).into_owned();
-        (nonce, util::truthy(r.get("midturn")) || mid)
     } else if recent.is_empty() {
         // neither layer shaped this compaction
         let nonce = nonce::draw(Some(&sid), Some(&watch))?;
-        (nonce, says(&c.payload, "trigger", "auto"))
-    } else {
+        let auto = says(&c.payload, "trigger", "auto");
+        let block = block_of(c, &nonce, None, auto, now)?;
+        made = Some((nonce, block));
+    }
+    let Some((nonce, (block, cut))) = made else {
         return Ok(None);
     };
-    let nonok = pick.is_none();
-    let sub = actor::sub_payload(&c.payload)
-        || pick.as_ref().is_some_and(has_agent)
-        || actor::subagent_how(&c.payload).is_some();
-    let transcript = util::plain_at(&c.payload, "transcript_path");
-    let cwd = util::plain_at(&c.payload, "cwd");
-    let given = Given {
-        transcript: transcript.as_ref().map(|t| t.b.as_slice()),
-        budget_ms: left(c),
-        named: true,
-        ..Given::default()
-    };
-    let cwd = cwd.as_ref().map(|c| c.b.as_slice());
-    let remeasure = measure::compact(&mut c.rc, cwd, Some(nonce.as_bytes()), given)?;
-    let ask = Ask {
-        nonce: &nonce,
-        midturn,
-        nonok,
-        sub,
-        measured_at: now,
-        remeasure,
-    };
-    let (block, cut) = resume_build::build(&mut c.rc, ask)?;
     let sent = Sent {
         bytes: Some(util::length(&block)),
-        nonok: Some(nonok),
+        nonok: Some(recent.is_empty()),
         cut: Some(cut),
     };
     if claim_sent(&mut c.rc, nonce.as_bytes(), b"sessionstart", sent)? != Claim::Claimed {
@@ -168,11 +187,10 @@ fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<Option<Optio
         Some(r) => nonce_of(r),
         None => nonce::draw(Some(&sid), c.rc.watch())?.into_bytes(),
     };
-    if let Some(r) = rec {
-        if !seen.take(&nonce)? {
-            return Ok(Some(None));
-        }
-        c.rc.note_dispatch(Some(r));
+    // the record's mark; false: another start has it
+    let take = || rec.map_or(Ok(true), |_| seen.take(&nonce));
+    if rec.is_some() {
+        c.rc.note_dispatch(rec);
     }
     let pre = rec.is_some_and(is_precompute);
     // a subagent gets no block; nor does a start that may be one's
@@ -181,6 +199,7 @@ fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<Option<Optio
         || (pre && !o.sure)
         || rec.is_some_and(|r| !pre && !says(r, "resume_pref", "sessionstart"));
     if others {
+        take()?;
         return Ok(Some(None));
     }
     let classic = rec.is_none_or(|r| says(r, "channel", "classic"));
@@ -193,6 +212,10 @@ fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<Option<Optio
     let ms = left(c);
     let measured = measure::facts(&mut c.rc, cwd, Some(&nonce), transcript, ms)?;
     let block = resume_build::facts(&c.rc, &measured, mid);
+    // after the last wait, as in session_compact
+    if !take()? {
+        return Ok(Some(None));
+    }
     if block.b.is_empty() {
         // the mod's after-step may still have something to say
         if classic || pre {

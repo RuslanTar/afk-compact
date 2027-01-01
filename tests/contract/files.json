@@ -202,7 +202,7 @@
       "anchor": "$e{STORE_TEST_TRACE} = \"$V->{TMP}/trace-$i.log\";"
     },
     "state_base": {
-      "meaning": "the plugin's own state folder (0.1.11): ${XDG_STATE_HOME:-~/.local/state}/<plugin> (XDG_STATE_HOME only as an absolute path, ~ the call's home), which holds the state cache (cache/), the launcher shim (bin/) and the usage record",
+      "meaning": "the plugin's own state folder (0.1.11): ${XDG_STATE_HOME:-~/.local/state}/<plugin> (XDG_STATE_HOME only as an absolute path, ~ the call's home), which holds the state cache (cache/), the launcher shim (bin/), the launcher's records about native helper files (native/) and the usage record",
       "src": "plugin/helper/lib/cachestate.pm:59",
       "anchor": "sub base {"
     },
@@ -421,11 +421,11 @@
       "process": "helper",
       "src": "plugin/helper/lib/rc.pm:161",
       "anchor": "\"$R{watch}/$sid.classic.jsonl\"",
-      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:294). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
+      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:317). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
       "also": [
-        {"src": "src/launcher.tmpl:291", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
+        {"src": "src/launcher.tmpl:310", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
         {
-          "src": "src/launcher.tmpl:294",
+          "src": "src/launcher.tmpl:317",
           "anchor": "\"pid\":%s,\"plugin_version\":\"%s\",\"cc_version\":null,\"turn_seq\":null,\"event\":\"%s\"}"
         }
       ],
@@ -6732,6 +6732,37 @@
       "note": "keep_shim (SessionStart, once per start that is not a compaction's) answers one of written, same, newer-kept, foreign, dev-load, no-launcher, unquotable, no-home or failed, as a `cache-shim <outcome>` trace line. It writes only for an installed copy (not a --plugin-dir load: dev-load) whose launcher exists (no-launcher) and whose path holds no control character (unquotable; a ' is quoted). A link or a non-file at the path, or a file that is neither form of the shim, is foreign and left alone; a file equal to the text it would write is same. A shim of the 0.1.13 form (four lines: `#!/bin/sh`, the `# ... kept by its SessionStart hook.` comment, the `[ -x '<launcher>' ] || exit 0` check and `exec '<launcher>' \"$@\"`, cachestate.pm:286) or of the earlier one (three lines: the same first two and the exec, with no check and a path with no ', cachestate.pm:292) whose launcher still exists and belongs to a newer version (that copy's .claude-plugin/plugin.json) is newer-kept; any other shim of either form, one whose launcher is gone included, is rewritten to this copy's launcher (written, else failed). A port writes the same bytes and reads both forms, or an install that mixes the two helpers calls the other's shim foreign"
     },
     {
+      "id": "state.native.dir",
+      "root": "state_base",
+      "path": "native",
+      "kind": "dir",
+      "mode": null,
+      "write": "foreign",
+      "form": "the launcher's folder for its markers about native helper files, the folders of each file's path below it (0700)",
+      "writers": [],
+      "lock": null,
+      "read_unlocked": false,
+      "process": "launcher",
+      "src": "src/native-probe.pl:132",
+      "anchor": "mkdir $p, 0700"
+    },
+    {
+      "id": "state.native.file",
+      "root": "state_base",
+      "path": "native/**/<name>",
+      "kind": "file",
+      "mode": null,
+      "write": "foreign",
+      "form": "empty: the native helper file at /**/<name> does not run here (0600)",
+      "writers": [],
+      "lock": null,
+      "read_unlocked": false,
+      "process": "launcher",
+      "src": "src/native-probe.pl:108",
+      "anchor": "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600",
+      "note": "**/<name> is the native file's whole path. Made by scripts/native-probe.pl for the launcher, after a probe of the native file or a hook that ended badly; counts while it is no older than that file; looked for by every routed call but the main SessionStart, which asks again and removes it when the file runs (tests/launcher/SPEC.md SEL-7)"
+    },
+    {
       "id": "trial.moments.dir",
       "root": "trial",
       "path": "moments",
@@ -7820,8 +7851,8 @@
     ]
   },
   "summary": {
-    "entries": 230,
-    "by_process": {"helper": 211, "git": 2, "fixture": 10, "mod": 6, "launcher": 1},
+    "entries": 232,
+    "by_process": {"helper": 211, "git": 2, "fixture": 10, "mod": 6, "launcher": 3},
     "by_root": {
       "watch": 114,
       "handoff_root": 45,
@@ -7834,7 +7865,7 @@
       "report_out": 3,
       "stub_log": 1,
       "case_tmp": 8,
-      "state_base": 6,
+      "state_base": 8,
       "trial": 12,
       "config_dir": 3,
       "settings_target": 1,

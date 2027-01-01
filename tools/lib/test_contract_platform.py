@@ -749,10 +749,15 @@ class Planted(unittest.TestCase):
         """An item's citations of the mod's code, its spec and the launcher template are held
         to its src like the helper's (W-HOOK-1, W-PATH-7 and W-MOD-2 were stale), and a code name
         that resolves to no file fails"""
+        # W-HOOK-1's lines move with the launcher: read from its today text
+        with open(os.path.join(REPO, CP.CONTRACT), encoding="utf-8") as f:
+            today = next(i for i in json.load(f)["items"] if i["id"] == "W-HOOK-1")["today"]
+        perl = re.search(r"\(src/launcher\.tmpl:\d+-\d+,", today).group(0)
+        native = re.search(r"\(:\d+(, :\d+, :\d+\))", today)
         for iid, field, old, new, want in (
-                ("W-HOOK-1", "today", "(src/launcher.tmpl:212-223,", "(src/launcher.tmpl:127-139,",
+                ("W-HOOK-1", "today", perl, "(src/launcher.tmpl:127-139,",
                  r"^CITE W-HOOK-1 today: src/launcher\.tmpl:127-139 is no range of the item's src"),
-                ("W-HOOK-1", "today", "(:410, :417, :463)", "(:240-241, :417, :463)",
+                ("W-HOOK-1", "today", native.group(0), "(:240-241" + native.group(1),
                  r"^CITE W-HOOK-1 today: :240-241 \(read as src/launcher\.tmpl:240-241, "),
                 ("W-PATH-7", "today", "(spec.gen.ts:648-660:", "(spec.gen.ts:495-507:",
                  r"^CITE W-PATH-7 today: spec\.gen\.ts:495-507 is no range of the item's src"),
@@ -1109,7 +1114,7 @@ class Planted(unittest.TestCase):
                    r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:645,664-667: \['POSIX::_exit\(128 \+ 15\)'\] not in the lines",
                    r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:658,665: ",
                    r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,28-30,37,44,51,58,65,72: lines 7 hold none of ",
-                   r"^SRC W-HOOK-1 src/launcher\.tmpl:212-223: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
+                   r"^SRC W-HOOK-1 src/launcher\.tmpl:\d+-\d+: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
 
     def test_plan_test_is_required(self):
         d = self.doc()

@@ -100,7 +100,7 @@ pub struct Roots<'a> {
 impl<'a> Roots<'a> {
     /// This machine's disk and git, no deadline.
     pub fn host() -> Roots<'static> {
-        Roots::new(&Host, &git::Host)
+        Roots::new(&Host, &git::Whole)
     }
 
     pub fn new(disk: &'a dyn Disk, git: &'a dyn Git) -> Roots<'a> {
