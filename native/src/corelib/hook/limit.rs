@@ -6,9 +6,9 @@
 //! start, and holds what the launcher did until the fork (`uname`, perl, the probe): that end is the event's
 //! whole limit ([`hook_deadline`]) after the start of the launcher's shell. The earlier one counts. What a
 //! session start can do without (git's facts, the queue, the machine's id) ends [`KEEP_MS`] before it at the
-//! latest, so the block after a compaction is printed in time: its start has taken the record's one-time mark
-//! before it waits, as in Perl, and no other start gives the block then. A resume lays its waiting block ready
-//! before any such wait (start.rs).
+//! latest, so the block after a compaction is printed in time. This is the second guard. The first is the
+//! order: a resume lays its waiting block ready before any such wait (start.rs), and a block's one-time marks
+//! are taken after the last one (start_compact.rs).
 //!
 //! No value, or one that is none: every wait has its own limit alone. Neither clock makes one longer. A
 //! launcher whose start is not known, or cannot be (younger than this process, older than Claude Code lets any
