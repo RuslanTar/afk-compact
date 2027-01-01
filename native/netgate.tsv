@@ -61,6 +61,7 @@ feature	-	Win32_System_SystemInformation	system time, version
 feature	-	Win32_System_Diagnostics_ToolHelp	the process tree walk
 feature	-	Win32_System_Console	plat/windows: SetStdHandle (hook-mode stderr to NUL), SetConsoleCtrlHandler (W-PROC-4)
 feature	-	Win32_System_JobObjects	proc::run: Job Objects with kill-on-close for child groups
+feature	-	Win32_System_WindowsProgramming	watchexport/identity.rs: GetUserNameW, the account's name
 feature	-	Win32_Security	CreateJobObjectW and CreateFileW take SECURITY_ATTRIBUTES (gated on it in windows-sys 0.61.2)
 feature	-	Win32_Security_Cryptography	sha.rs: ProcessPrng, the OS random source (W-FS-7: /dev/urandom on unix)
 

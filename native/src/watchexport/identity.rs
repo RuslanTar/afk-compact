@@ -123,10 +123,28 @@ fn looked_up() -> Option<Account> {
     }
 }
 
-/// Windows has no such database for this helper: the account by the names the system gives its processes.
+/// Windows: the account's name as the system gives it (W-FS-7), whatever the environment holds; its
+/// home and the computer by the names a process is given.
 #[cfg(windows)]
-fn account() -> Option<[Vec<u8>; 3]> {
-    Some(["USERNAME", "USERPROFILE", "COMPUTERNAME"].map(|k| util::env(k).unwrap_or_default()))
+fn account() -> Option<Account> {
+    let of = |k: &str| util::env(k).unwrap_or_default();
+    let name = user_name().unwrap_or_else(|| of("USERNAME"));
+    Some([name, of("USERPROFILE"), of("COMPUTERNAME")])
+}
+
+/// GetUserNameW.
+#[cfg(windows)]
+fn user_name() -> Option<Vec<u8>> {
+    // UNLEN + 1
+    let mut buf = [0u16; 257];
+    let mut n = buf.len() as u32;
+    // SAFETY: buf holds n characters and both live across the call.
+    let ok = unsafe {
+        windows_sys::Win32::System::WindowsProgramming::GetUserNameW(buf.as_mut_ptr(), &mut n)
+    };
+    let name = buf.iter().take_while(|c| **c != 0).copied();
+    let name = String::from_utf16_lossy(&name.collect::<Vec<u16>>()).into_bytes();
+    (ok != 0 && !name.is_empty()).then_some(name)
 }
 
 /// _run_capture: a program's stdout; None when it failed or took longer.
