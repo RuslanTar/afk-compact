@@ -653,8 +653,8 @@ pub fn read_file(p: &[u8], max: Option<usize>) -> Option<Vec<u8>> {
 }
 
 /// skills::util::read_file (skills/util.pm:341): util::read_file without PF-5's folder rule
-/// (0.1.11 kept it out of the skills' copy), so a folder that opens (unix) reads as empty bytes;
-/// skills::util::sha256_file hashes what it gives.
+/// (0.1.11 kept it out of the skills' copy), so a folder that opens (unix) reads as empty bytes, also
+/// with `max`; None only when the open failed. skills::util::sha256_file hashes what it gives.
 pub fn read_file_skills(p: &[u8], max: Option<usize>) -> Option<Vec<u8>> {
     read_opened(p, max, false)
 }
@@ -668,7 +668,10 @@ fn read_opened(p: &[u8], max: Option<usize>, folder_none: bool) -> Option<Vec<u8
     let mut data = Vec::new();
     match max {
         Some(n) => {
-            f.take(n as u64).read_to_end(&mut data).ok()?;
+            let read = f.take(n as u64).read_to_end(&mut data);
+            if read.is_err() && folder_none {
+                return None;
+            }
         }
         None => {
             let mut f = f;

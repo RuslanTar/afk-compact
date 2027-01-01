@@ -714,29 +714,52 @@ pub struct Diff {
     pub renumbered: usize,
 }
 
-/// `_ord`: U before D before X, then by number; the ids of another chain's pointer line last.
-pub(super) fn ord(id: &str) -> f64 {
+/// The place of an id: a whole number as Perl adds it, to the last digit; past 64 bits a double's (the second
+/// one tells apart what no longer fits the first).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Place(pub i128, f64);
+
+impl Place {
+    pub fn whole(n: i128) -> Place {
+        Place(n, 0.0)
+    }
+
+    pub fn cmp(&self, o: &Place) -> std::cmp::Ordering {
+        self.0.cmp(&o.0).then(self.1.total_cmp(&o.1))
+    }
+}
+
+/// `_ord`: U before D before X, then by number; the ids of another chain's pointer line last; 0: no id.
+pub(super) fn ord(id: &str) -> Place {
+    let none = Place(0, 0.0);
     let (far, own) = match id.split_once(':') {
-        Some((_, own)) => (1e7, own),
-        None => (0.0, id),
+        Some((_, own)) => (10_000_000, own),
+        None => (0, id),
     };
     let Some((kind, n)) = own.split_once('-') else {
-        return 0.0;
+        return none;
     };
     let kind = match kind {
-        "U" => 1e6,
-        "D" => 2e6,
-        _ => 3e6,
+        "U" => 1_000_000,
+        "D" => 2_000_000,
+        _ => 3_000_000,
     };
     if n.is_empty() || !n.bytes().all(|c| c.is_ascii_digit()) {
-        return 0.0;
+        return none;
     }
-    far + kind + n.parse::<f64>().unwrap_or(0.0)
+    let own: i128 = far + kind;
+    match n.parse::<u64>() {
+        Ok(n) => Place(own + i128::from(n), 0.0),
+        Err(_) => {
+            let n = own as f64 + n.parse::<f64>().unwrap_or(0.0);
+            Place(n as i128, n)
+        }
+    }
 }
 
 fn in_order<'a>(ids: impl Iterator<Item = &'a String>) -> Vec<String> {
     let mut ids: Vec<String> = ids.cloned().collect();
-    ids.sort_by(|a, b| ord(a).total_cmp(&ord(b)).then_with(|| a.cmp(b)));
+    ids.sort_by(|a, b| ord(a).cmp(&ord(b)).then_with(|| a.cmp(b)));
     ids
 }
 

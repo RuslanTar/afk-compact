@@ -10,7 +10,8 @@
 use super::detect::lines_of;
 use super::idrange::{self, Pat, group, re};
 use super::ledger::{
-    Opts, different_item, entry_text, heading_sec, id, identity, norm_line, ord, quote, words,
+    Opts, Place, different_item, entry_text, heading_sec, id, identity, norm_line, ord, quote,
+    words,
 };
 use super::util;
 use crate::jsonc::PStr;
@@ -1309,10 +1310,10 @@ pub fn merge(base: Option<&S>, draft: &S, w: &With) -> Merged {
         &mut r.dropped,
         &mut r.dropped_used,
     ] {
-        l.sort_by(|a, b| place_of(a).total_cmp(&place_of(b)));
+        l.sort_by(|a, b| place_of(a).cmp(&place_of(b)));
     }
     r.withheld.sort_by(|a, b| {
-        let c = place_of(&a.name).total_cmp(&place_of(&b.name));
+        let c = place_of(&a.name).cmp(&place_of(&b.name));
         c.then(a.n.cmp(&b.n))
     });
     r.text = write(&draft, &di, &edit, &r.add, o);
@@ -1320,9 +1321,11 @@ pub fn merge(base: Option<&S>, draft: &S, w: &With) -> Merged {
 }
 
 /// `ledger::_ord($i) || 9e9`.
-fn place_of(i: &str) -> f64 {
-    let n = ord(i);
-    if n == 0.0 { 9e9 } else { n }
+fn place_of(i: &str) -> Place {
+    match ord(i) {
+        n if n.0 == 0 => Place::whole(9_000_000_000),
+        n => n,
+    }
 }
 
 /// `_none`: a line that only says that there is nothing.

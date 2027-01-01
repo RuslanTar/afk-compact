@@ -12,7 +12,7 @@ use super::store_lists::{self, Listed};
 use super::sutil::{self, glue, str_at};
 use super::workfacts::{self, Where, Work};
 use super::{core, core_calls, gitfacts, live, pins, spec, stage, stamp, stamps, store};
-use crate::corelib::gsd::Hash;
+use crate::corelib::gsd::{Hash, list_of};
 use crate::corelib::{
     handoff_turn, ledgermerge, lock_view, nonce, plugver, repomode, settings_read, util,
 };
@@ -355,7 +355,10 @@ fn newer_copy(
         .iter()
         .map(|x| S::from(format!("_{}_c", sctx::sid8(x))))
         .collect();
-    let ok = spec::strings(c.rc.spec.as_ref().ok(), "ok_verdicts");
+    // (a list of another shape ends the call, as in Perl)
+    let ok = spec::get(c.rc.spec.as_ref().ok(), "ok_verdicts").unwrap_or(&Val::Null);
+    let ok = list_of(ok).map_err(|e| End::die(&e))?;
+    let ok: Vec<S> = ok.iter().filter_map(util::scalar).map(S).collect();
     let mut files: Vec<(S, PStr)> = Vec::new();
     for b in store_lists::twin_buckets(c, bucket) {
         let dir = glue(&[&b, &"/compact"]);
