@@ -217,7 +217,7 @@ export interface Deps {
   readonly root: string
   /** `launcherPath($.plugin.root, $.plugin.name)`: the launcher under `<root>/scripts/`. */
   readonly helper: string
-  /** W-MOD-1 `helperArgv()`: the argv before the subcommand, (read only while WINDOWS_ROUTING is on). */
+  /** W-MOD-1 `helperArgv()`: the argv before the subcommand (read only while WINDOWS_ROUTING is on). */
   helperArgv(): Promise<readonly string[]>
   readonly cfg: Config
   readonly state: LoadState
@@ -1204,7 +1204,7 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
           } catch {
             home = undefined
           }
-          if (route.on) home = await winHome(home)
+          if (windows) home = await winHome(home)
           try {
             stateHome = (await $.env.get('XDG_STATE_HOME')) || undefined
           } catch {
