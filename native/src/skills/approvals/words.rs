@@ -44,8 +44,7 @@ fn fold_words(q: &S) -> (S, S) {
 
 /// approvals::standing_words: the user's words themselves make an approval standing.
 pub fn standing_words(re: Option<&Rc<Re>>, q: &S) -> bool {
-    // of an answer that is not read none is taken (the record asks)
-    let Some(re) = re.filter(|_| !q.unread()) else {
+    let Some(re) = re else {
         return false;
     };
     let (w, wl) = fold_words(q);

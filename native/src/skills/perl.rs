@@ -10,11 +10,6 @@
 //! **A match that cannot be made** (an engine limit, a pattern the layer refuses) is noted
 //! ([`failed`]) and answers "no match". Whoever reads the result asks [`take_failure`] first and, when
 //! there was one, takes no answer from it: the approvals then ask again.
-//!
-//! **A character that folds to several** (`\u{fb01}`, `\u{1e97}`): what Perl's `/i` finds in a text that holds one hangs
-//! on how its optimizer laid the pattern out, and rx.rs does not follow it everywhere. So a text of an
-//! approval that holds one is not read ([`S::unread`], asked where each such text comes in), and as long as an
-//! approval is judged ([`Strict`]) no `/i` pattern runs on one: that is a failure as above.
 
 use super::patterns::DEFS;
 use crate::corelib::util;
@@ -184,12 +179,6 @@ impl S {
 
     pub fn has(&self, x: &S) -> bool {
         self.index(x).is_some()
-    }
-
-    /// Whether no approval may rest on this text: it holds a character that folds to several (but the two sharp
-    /// s, which rx.rs matches as Perl does).
-    pub fn unread(&self) -> bool {
-        crate::rx::holds_several(&self.0)
     }
 
     /// The number a string of digits stands for (`0 + $1`); one too great for it is the greatest.
@@ -438,11 +427,7 @@ pub struct Walk<'a> {
 impl<'a> Walk<'a> {
     /// The match that begins at the place; the text before it is there for a look behind.
     pub fn at(&self, from: usize) -> Option<Cap<'a>> {
-        let rx = self.re.of(self.chars)?;
-        if unsure(rx, &self.hay) {
-            return None;
-        }
-        let r = rx.captures_at(&self.hay, from);
+        let r = self.re.of(self.chars)?.captures_at(&self.hay, from);
         let g = r.map_err(|e| failed(e.message())).ok().flatten()?;
         let c = Cap { s: self.s, g };
         (c.start() == from).then_some(c)
@@ -535,42 +520,7 @@ fn made(src: &S, f: &'static str) -> Rc<Re> {
     r
 }
 
-/// As long as one lives (each check of an approval holds one, in `approvals::Ap`), a match under `/i` that a
-/// character with several letters in its fold could change is a failure.
-pub struct Strict(());
-
-impl Strict {
-    pub fn new() -> Strict {
-        STRICT.set(STRICT.get() + 1);
-        Strict(())
-    }
-}
-
-impl Drop for Strict {
-    fn drop(&mut self) {
-        STRICT.set(STRICT.get() - 1);
-    }
-}
-
-/// Runs `f` as if no [`Strict`] lived: what it reads is asked for such characters by itself.
-pub fn apart<T>(f: impl FnOnce() -> T) -> T {
-    let was = STRICT.replace(0);
-    let r = f();
-    STRICT.set(was);
-    r
-}
-
-/// Whether the match cannot be relied on; it is noted then.
-fn unsure(rx: &Rx, hay: &Hay) -> bool {
-    let unsure = STRICT.get() > 0 && rx.unsure(hay);
-    if unsure {
-        failed("a character that folds to several");
-    }
-    unsure
-}
-
 thread_local! {
-    static STRICT: Cell<usize> = const { Cell::new(0) };
     static FAILURE: RefCell<Option<String>> = const { RefCell::new(None) };
     static LOST: Cell<Option<&'static str>> = const { Cell::new(None) };
     static USED: RefCell<Vec<(S, &'static str)>> = const { RefCell::new(Vec::new()) };
@@ -675,7 +625,7 @@ impl Re {
 
     fn of(&self, chars: bool) -> Option<&Rx> {
         if chars {
-            let wide = || kept(Rx::for_chars(&self.src.0, self.f));
+            let wide = || kept(Rx::new(&self.src.0.upgraded(), self.f));
             self.chars.get_or_init(wide).as_ref()
         } else {
             self.bytes
@@ -690,11 +640,7 @@ impl Re {
 
     /// The first match at an offset or behind it.
     pub fn at(&self, t: &S, from: usize) -> Option<Groups> {
-        let (rx, hay) = (self.on(t)?, Hay::new(&t.0));
-        if unsure(rx, &hay) {
-            return None;
-        }
-        let r = rx.captures_at(&hay, from);
+        let r = self.on(t)?.captures_at(&Hay::new(&t.0), from);
         r.map_err(|e| failed(e.message())).ok().flatten()
     }
 
@@ -702,11 +648,7 @@ impl Re {
         let Some(rx) = self.on(t) else {
             return Vec::new();
         };
-        let hay = Hay::new(&t.0);
-        if unsure(rx, &hay) {
-            return Vec::new();
-        }
-        let r = rx.all(&hay);
+        let r = rx.all(&Hay::new(&t.0));
         r.map_err(|e| failed(e.message())).unwrap_or_default()
     }
 }

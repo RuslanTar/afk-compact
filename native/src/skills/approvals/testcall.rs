@@ -19,7 +19,7 @@ use crate::corelib::git_words;
 use crate::corelib::rc::{Init, RunCtx};
 use crate::jsonc::PStr;
 use crate::skills::denied::Call;
-use crate::skills::perl::{Re, S, apart, take_failure, take_used};
+use crate::skills::perl::{Re, S, take_failure, take_used};
 use crate::skills::quotes::stem;
 use crate::testkit::{Builtin, Ctx, Tv};
 use std::cell::RefCell;
@@ -98,9 +98,7 @@ fn call(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
             };
             Tv::Arr(take_used().iter().map(one).collect())
         }
-        "lines" => run(op, input, &bytes, &at)?,
-        // the readers alone are held to Perl on every text
-        _ => apart(|| run(op, input, &bytes, &at))?,
+        _ => run(op, input, &bytes, &at)?,
     };
     match take_failure() {
         Some(e) => Err(e),

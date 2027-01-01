@@ -274,8 +274,7 @@ pub fn session(rc: &RunCtx, a: &Ask) -> Session {
         Status::Timeout => Session::timeout(),
         Status::Ok => {
             let here = a.worktree.or(a.cwd).map(PStr::bytes);
-            let s = answer_of(st, here);
-            if gave_up() { Session::unread() } else { s }
+            answer_of(st, here)
         }
     }
 }
