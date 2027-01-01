@@ -1369,7 +1369,7 @@ fn a_call_that_cannot_save_says_so_as_perl() {
             &["init", "-q"][..],
             &["checkout", "-q", "-b", "feature/LAB-42-x"],
         ] {
-            let o = Command::new("git")
+            let o = common::quiet_git()
                 .args(args)
                 .current_dir(w.join("p"))
                 .env("HOME", w)
@@ -1389,7 +1389,7 @@ fn a_call_that_cannot_save_says_so_as_perl() {
     // a ticket of the branch, a commit, a work folder with a name outside ASCII
     let commit = |w: &Path| {
         git(w);
-        let o = Command::new("git")
+        let o = common::quiet_git()
             .args([
                 "-c",
                 "user.name=t",

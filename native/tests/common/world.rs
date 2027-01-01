@@ -186,7 +186,7 @@ impl World {
             &["add", "-A"],
             &["commit", "-q", "-m", "seed"],
         ] {
-            let o = Command::new("git")
+            let o = super::quiet_git()
                 .args(["-c", "user.name=t", "-c", "user.email=t@example.org"])
                 .args(args)
                 .current_dir(&at)

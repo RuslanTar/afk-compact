@@ -5,6 +5,7 @@
 //! /usr/bin/git, no git starts unless `xcode-select -p` succeeds: without the Command Line Tools
 //! that file is a stub that opens a dialog.
 
+use super::hook::limit;
 use super::util;
 use crate::jsonc::PStr;
 use crate::plat::fs;
@@ -38,49 +39,75 @@ pub struct Host;
 
 impl Git for Host {
     fn available(&self) -> bool {
-        bin().is_some()
+        bin(limit::for_child).is_some()
     }
 
     fn call(&self, c: &Call) -> Option<Outcome> {
-        let bin = bin()?;
-        util::trace("git");
-        let mut argv = vec![
-            bin.as_os_str().to_owned(),
-            "-C".into(),
-            util::os_word(&c.cwd),
-        ];
-        argv.extend(c.args.iter().map(|a| util::os_word(a)));
-        let mut env = run::perl_route_env();
-        env.extend([
-            ("GIT_OPTIONAL_LOCKS".into(), Some("0".into())),
-            ("LC_ALL".into(), Some("C".into())),
-            ("GIT_TERMINAL_PROMPT".into(), Some("0".into())),
-        ]);
-        Some(run::run(
-            &argv,
-            &run::Opts {
-                timeout_ms: c.timeout_ms,
-                stdin: c.stdin.clone(),
-                env,
-                ..run::Opts::default()
-            },
-        ))
+        Some(started(bin(limit::for_child)?, c))
     }
 }
 
-/// The git to run, looked for once per process; None: unavailable.
-fn bin() -> Option<&'static Path> {
-    static BIN: OnceLock<Option<PathBuf>> = OnceLock::new();
-    BIN.get_or_init(|| run::which("git").filter(|b| usable(b)))
-        .as_deref()
+/// The same for the root checks: `xcode-select` has all its time there, however late the hook is. A root
+/// that no git was asked about is refused.
+pub struct Whole;
+
+impl Git for Whole {
+    fn available(&self) -> bool {
+        bin(Some).is_some()
+    }
+
+    fn call(&self, c: &Call) -> Option<Outcome> {
+        Some(started(bin(Some)?, c))
+    }
 }
 
+fn started(bin: &Path, c: &Call) -> Outcome {
+    util::trace("git");
+    let mut argv = vec![
+        bin.as_os_str().to_owned(),
+        "-C".into(),
+        util::os_word(&c.cwd),
+    ];
+    argv.extend(c.args.iter().map(|a| util::os_word(a)));
+    let mut env = run::perl_route_env();
+    env.extend([
+        ("GIT_OPTIONAL_LOCKS".into(), Some("0".into())),
+        ("LC_ALL".into(), Some("C".into())),
+        ("GIT_TERMINAL_PROMPT".into(), Some("0".into())),
+    ]);
+    run::run(
+        &argv,
+        &run::Opts {
+            timeout_ms: c.timeout_ms,
+            stdin: c.stdin.clone(),
+            env,
+            ..run::Opts::default()
+        },
+    )
+}
+
+/// The git to run, looked for once per process; None: unavailable. `time`: what the look may take of the
+/// time it asks for; one that this cut says nothing of git, and is not kept.
+fn bin(time: fn(u64) -> Option<u64>) -> Option<&'static Path> {
+    static BIN: OnceLock<Option<PathBuf>> = OnceLock::new();
+    if let Some(known) = BIN.get() {
+        return known.as_deref();
+    }
+    let found = match run::which("git") {
+        Some(b) => usable(&b, time)?.then_some(b),
+        None => None,
+    };
+    BIN.get_or_init(|| found).as_deref()
+}
+
+/// Whether that git is no stub; None: the look was cut.
 #[cfg(target_os = "macos")]
-fn usable(bin: &Path) -> bool {
+fn usable(bin: &Path, time: fn(u64) -> Option<u64>) -> Option<bool> {
+    const ASK_MS: u64 = 2000;
     let stub = Path::new("/usr/bin/git");
     let real = fs::real_path(&fs::os_text(bin.as_os_str()));
     if bin != stub && real.as_deref() != Some(b"/usr/bin/git") {
-        return true;
+        return Some(true);
     }
     // the second: outside PATH too
     let xs = run::which("xcode-select").or_else(|| {
@@ -88,19 +115,22 @@ fn usable(bin: &Path) -> bool {
         run::executable(&own).then_some(own)
     });
     let Some(xs) = xs else {
-        return false;
+        return Some(false);
     };
+    let timeout_ms = time(ASK_MS)?;
     let o = run::Opts {
-        timeout_ms: 2000,
+        timeout_ms,
         env: run::perl_route_env(),
         ..run::Opts::default()
     };
-    run::run(&[xs.into_os_string(), "-p".into()], &o).exit == 0
+    let r = run::run(&[xs.into_os_string(), "-p".into()], &o);
+    let cut = r.timed_out && timeout_ms < ASK_MS;
+    (!cut).then_some(r.exit == 0)
 }
 
 #[cfg(not(target_os = "macos"))]
-fn usable(_bin: &Path) -> bool {
-    true
+fn usable(_bin: &Path, _time: fn(u64) -> Option<u64>) -> Option<bool> {
+    Some(true)
 }
 
 fn words(args: &[&str]) -> Vec<Vec<u8>> {

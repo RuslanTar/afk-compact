@@ -53,7 +53,7 @@ impl Tmp {
     }
 
     fn git(&self, dir: &str, args: &[&str]) {
-        let o = Command::new("git")
+        let o = common::quiet_git()
             .args([
                 "-C",
                 &self.at(dir),

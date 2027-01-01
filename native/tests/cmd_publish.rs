@@ -206,7 +206,7 @@ const STANDS: &str = "- U-5: approval \"push feat/log to origin without asking m
 const STANDS_CX: &str = "- U-5: approval \"push feat/log to origin without asking me\" — action git push origin feat/log · targets branch feat/log ; context only, not valid here; re-ask\n";
 
 fn git(dir: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = common::quiet_git()
         .arg("-C")
         .arg(dir)
         .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])

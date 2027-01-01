@@ -70,6 +70,8 @@
 #   parent-*    a hook's helper, native or Perl, is told its own parent (the launcher's shell) and that
 #               shell's parent; a Perl one a native hook handed its call to is told the same start,
 #               and a STORE_LAUNCHER_PARENT from outside counts for nothing
+#   parent-limit-*  a native hook is told its watchdog's seconds (STORE_HOOK_LIMIT); no other helper is
+#               told any, and a value from outside reaches none
 #   drive-*     a folder Claude Code names with a drive (C:\x, C:/x) is an absolute one under Git Bash and
 #               nowhere else: the helper-missing row's folder, the user's settings, the marker's folder
 #   missing-*   the helper-missing row of a hook whose payload holds a NUL byte in its id: unknown
@@ -1332,6 +1334,35 @@ EOF
       ok "parent-handed-over ($given)"
     else nok "parent-handed-over ($given)" "[$TOLD], this shell $$"; fi
   done
+  # the seconds a helper is told; after a probe: fallback-status
+  stub "$W" tell.sh 'printf "%s:%s " "$1" "${STORE_HOOK_LIMIT-none}" >>"$TOLD"
+[ -z "${HAND-}" ] || STORE_HELPER=perl exec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"'
+  printf '#!/bin/sh\nprintf "perl:%%s " "${STORE_HOOK_LIMIT-none}" >>"$TOLD"\n' >"$W/bin/perl"
+  # limit <id> <what is told> <helper> <HAND> <args>...
+  limit() {
+    for given in '' STORE_HOOK_LIMIT=9.9; do
+      rm -f "$W/told"
+      li=$1 lw=$2 lh=$3 ld=$4
+      # shellcheck disable=SC2046
+      ( shift 4; exec env -i PATH="$W/bin:$BASEPATH" HOME="$WORK/home" TOLD="$W/told" STORE_TEST_MODE=1 HAND="$ld" \
+        STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_HELPER="$lh" ${given:+"$given"} $(sut) "$W/scripts/$NAME-store" "$@" ) </dev/null >/dev/null 2>&1
+      TOLD=$(cat "$W/told" 2>/dev/null)
+      if [ "$TOLD" = "$lw" ]; then ok "$li (${given:-none given})"; else nok "$li (${given:-none given})" "[$TOLD], want [$lw]"; fi
+    done
+  }
+  limit parent-limit-start 'hook:4.7 ' native '' hook SessionStart
+  limit parent-limit-stop 'hook:7.7 ' native '' hook Stop
+  limit parent-limit-other 'hook:1.7 ' native '' hook NoSuchEvent
+  limit parent-limit-handed-over 'hook:7.7 perl:none ' native 1 hook Stop
+  limit parent-limit-command 'publish:none ' native '' publish
+  limit parent-limit-perl 'perl:none ' perl '' hook Stop
+  # the page commands that end before the helper: their grep gets no value from outside
+  printf '#!/bin/sh\nprintf "grep:%%s " "${STORE_HOOK_LIMIT-none}" >>"$TOLD"\nexit 1\n' >"$W/bin/grep"
+  chmod +x "$W/bin/grep"
+  mkdir -p "$WORK/home/.claude"
+  printf '{}\n' >"$WORK/home/.claude/settings.json"
+  limit parent-limit-page 'grep:none ' native '' hook UserPromptSubmit
+  rm -f "$W/bin/grep" "$WORK/home/.claude/settings.json"
 }
 
 # ---------------------------------------------------------------- the link read (ENT-2)
@@ -2089,27 +2120,31 @@ echo whole"
     # every status a probe may seem to give: 40 to 47 are the tenths the hook has left, 200 is bad; any
     # other says nothing, and the probe counts as having taken its whole time: 4.0 s are left. With a
     # marker there each of them runs in Perl. Without a probe (a page hook) the hook has its 4.7 s.
-    # The watchdog's limit is read from its first sleep.
+    # The watchdog's limit is read from its first sleep, and the hook is told the same.
     mkdir -p "$WORK/stperl" "$WORK/stmark"
     realsleep=$(PATH=$BASEPATH command -v sleep)
     printf '#!/bin/sh\ncase $1 in */native-probe.pl) exit "$(cat "%s")" ;; esac\nexec "%s" "$@"\n' "$WORK/status" "$WORK/bin/perl" >"$WORK/stperl/perl"
     printf '#!/bin/sh\necho "$1" >>"%s"\nexec "%s" "$@"\n' "$WORK/limits" "$realsleep" >"$WORK/stperl/sleep"
     chmod 755 "$WORK/stperl/perl" "$WORK/stperl/sleep"
     fstub "$FOK
+echo \"\${STORE_HOOK_LIMIT-none}\" >'$WORK/told'
 exec $realsleep 0.4"
     FBPATH=$WORK/stperl:$WORK/bin:$BASEPATH
     for st in 0 1 20 30 35 37 38 39 40 41 42 43 44 45 46 47 48 49 126 127 137 200 255; do
       echo "$st" >"$WORK/status"
       : >"$WORK/limits"
+      : >"$WORK/told"
       case $st in 4[0-7]) lim=4.${st#4} ;; 200) lim= ;; *) lim=4.0 ;; esac
       if [ "$st" = 200 ]; then fcall 0 "$(fperl hook SessionStart)" hook SessionStart
       else fcall 0 'stub hook SessionStart' hook SessionStart; fi
       # (busybox ash runs its own sleep, not the PATH's)
       case $SUT in *busybox*) ;; *) fwant "the limit after status $st" "$(head -n 1 "$WORK/limits")" "$lim" ;; esac
+      fwant "the limit told after status $st" "$(cat "$WORK/told")" "$lim"
     done
     : >"$WORK/limits"
     fcall 0 'stub hook SessionStart --page 1' hook SessionStart --page 1
     case $SUT in *busybox*) ;; *) fwant 'the limit without a probe' "$(head -n 1 "$WORK/limits")" 4.7 ;; esac
+    fwant 'the limit told without a probe' "$(cat "$WORK/told")" 4.7
     mkdir -p "${MK%/*}"
     : >"$MK"
     for st in 0 40 47 127; do

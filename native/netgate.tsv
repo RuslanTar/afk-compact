@@ -119,6 +119,9 @@ libc	src/proc/ident.rs	geteuid	macOS: another user's executable is not read, as 
 libc	src/proc/ident.rs	uid_t	macOS: kinfo_proc's cr_uid
 libc	src/proc/ident.rs	sysconf	Linux: HZ for /proc starttime ticks
 libc	src/proc/ident.rs	_SC_CLK_TCK	Linux: HZ for /proc starttime ticks
+libc	src/proc/ident.rs	timespec	Linux: this process's age, against its starttime ticks
+libc	src/proc/ident.rs	clock_gettime	Linux: this process's age, against its starttime ticks
+libc	src/proc/ident.rs	CLOCK_BOOTTIME	Linux: this process's age, against its starttime ticks
 libc	src/proc/ident.rs	setlocale	Linux: LC_TIME from the environment, as Perl's strftime has it (LINUX_LOCALE_NAMES)
 libc	src/proc/ident.rs	LC_TIME	Linux: lstart's day and month names
 libc	src/proc/ident.rs	tm	Linux: strftime %a and %b
@@ -742,6 +745,8 @@ libc	tests/cmd_report.rs	O_NONBLOCK	the FIFO test's writer opens a FIFO only whe
 ## src/corelib/hook/small.rs
 
 ## src/corelib/hook/pages_off.rs
+
+## src/corelib/hook/limit.rs
 
 ## src/corelib/cmd/hook.rs
 

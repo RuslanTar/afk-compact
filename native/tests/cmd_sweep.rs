@@ -624,7 +624,7 @@ fn frontmatter_matches_perl() {
 
 /// One git call that must succeed.
 fn git(dir: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = common::quiet_git()
         .arg("-C")
         .arg(dir)
         .args(args)

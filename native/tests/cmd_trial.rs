@@ -277,7 +277,7 @@ fn a_call_that_is_not_for_this_session_is_skipped() {
 // ------------------------------------------------------------------ the texts and the facts
 
 fn git(dir: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = common::quiet_git()
         .arg("-C")
         .arg(dir)
         .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])
