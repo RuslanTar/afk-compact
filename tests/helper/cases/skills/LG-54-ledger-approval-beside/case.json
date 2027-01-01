@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "U-3 and U-10 have the same words and different targets, both checked in one handoff; then U-3 is used. U-10, held as a line of its own before that, stays usable, with no question. With the target of the used one it is another line and is asked again. A new id with the same words, with a part of them, or with more words around them is asked again too, and so is the used id. U-6 stands for the first time in the handoff that has U-5, in the same words, as used: not held before, so it is asked again",
+ "note": "U-3 and U-10 have the same words and different targets, both checked in one handoff; then U-3 is used. U-10, held as a line of its own before that, stays usable, with no question. With the target of the used one it is another line and is asked again. A new id with the same words, with a part of them, or with more words around them is asked again too, and so is the used id. U-6 was saved as usable in the handoff that first shows U-5, in the same words, and shows it as used: two answers, so it stays valid in every later handoff",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -71,7 +71,7 @@
    "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Approvals\n- U-3: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on npm · once · not yet used\n- U-10: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on the mirror · once · not yet used\n- U-6: approval \"start the beta for the first ten users\" — action npm publish · targets package a 0.1.0 on the mirror · once · not yet used\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
-   "name": "U-3 and U-10 checked, U-6 asked again",
+   "name": "all three checked",
    "cwd": "$TMP/repo",
    "argv": [
     "publish",
@@ -85,23 +85,17 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ADVISORY approval-quote line [0-9]+: U-6 goes to Open questions as Q-[0-9]+, a re-ask; an earlier handoff of this session line records this approval, or one in the same words, as used",
      "^Wrote handoff to: "
     ],
     "stdout_lacks": [
-     "U-3 goes to",
-     "U-10 goes to",
+     "goes to Open questions",
      "^LINT "
     ],
     "files": [
      {
       "path": "$ROOT/repo/LAB-7/$STEM0.md",
       "has": [
-       "(?m)^approvals_checked: U-3, U-10$"
-      ],
-      "lacks": [
-       "(?m)^- U-6: approval",
-       "approvals_checked: .*U-6\\b"
+       "(?m)^approvals_checked: U-3, U-10, U-6$"
       ]
      }
     ]
@@ -131,7 +125,7 @@
   },
   {
    "write": "$STAGE1/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Approvals\n- U-3: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on npm · once · used 2026-10-21 14:12 +0300\n- U-10: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on the mirror · once · not yet used\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Approvals\n- U-3: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on npm · once · used 2026-10-21 14:12 +0300\n- U-10: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on the mirror · once · not yet used\n- U-6: approval \"start the beta for the first ten users\" — action npm publish · targets package a 0.1.0 on the mirror · once · not yet used\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
    "name": "U-3 used",
@@ -189,7 +183,7 @@
   },
   {
    "write": "$STAGE2/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Approvals\n- U-10: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on the mirror · once · not yet used\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Approvals\n- U-10: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on the mirror · once · not yet used\n- U-6: approval \"start the beta for the first ten users\" — action npm publish · targets package a 0.1.0 on the mirror · once · not yet used\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
    "name": "U-10 stays, no question",
@@ -217,7 +211,7 @@
      {
       "path": "$ROOT/repo/LAB-7/$STEM2.md",
       "has": [
-       "(?m)^approvals_checked: U-10$",
+       "(?m)^approvals_checked: U-10, U-6$",
        "(?m)^- U-10: approval \"1\\. publish yourself\\. For 0\\.1\\.0, on npm and on the mirror\\.\" — action npm publish · targets package a 0\\.1\\.0 on the mirror · once · not yet used$"
       ]
      }
@@ -249,7 +243,7 @@
   },
   {
    "write": "$STAGE/body.md",
-   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Approvals\n- U-10: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on npm · once · not yet used\n- U-21: approval \"publish yourself\" — action npm publish · targets package a 0.1.1 on npm · once · not yet used\n- U-22: approval \"yes, 1. publish yourself. For 0.1.0, on npm and on the mirror. Go.\" — action npm publish · targets package a 0.1.1 on npm · once · not yet used\n- U-23: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.1 on npm · once · not yet used\n- U-3: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on npm · once · not yet used\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Approvals\n- U-10: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on npm · once · not yet used\n- U-21: approval \"publish yourself\" — action npm publish · targets package a 0.1.1 on npm · once · not yet used\n- U-22: approval \"yes, 1. publish yourself. For 0.1.0, on npm and on the mirror. Go.\" — action npm publish · targets package a 0.1.1 on npm · once · not yet used\n- U-23: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.1 on npm · once · not yet used\n- U-3: approval \"1. publish yourself. For 0.1.0, on npm and on the mirror.\" — action npm publish · targets package a 0.1.0 on npm · once · not yet used\n- U-6: approval \"start the beta for the first ten users\" — action npm publish · targets package a 0.1.0 on the mirror · once · not yet used\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
   },
   {
    "name": "the used target, shorter, longer and the same words under a new id, the used id",
@@ -279,9 +273,11 @@
     "files": [
      {
       "path": "$ROOT/repo/LAB-7/$STEM.md",
+      "has": [
+       "(?m)^approvals_checked: U-6$"
+      ],
       "lacks": [
-       "approvals_checked",
-       "(?m)^- U-[0-9]+: approval"
+       "(?m)^- U-(?:10|21|22|23|3): approval"
       ]
      }
     ]
