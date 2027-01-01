@@ -1275,7 +1275,8 @@ class TestCheck(unittest.TestCase):
         self.assertEqual(ids[0], "vectors")
         for want in ("lock-contention-8", "lock-holder-killed", "lock-foreign-record", "append-8", "long-path",
                      "non-ascii-path", "dev-ino-perl", "ident-alive-denied", "run-helper-killed", "run-cwd-exe",
-                     "run-batch-args", "run-batch-percent", "run-own-start-args", "stage-gate", "home-env"):
+                     "run-batch-args", "run-batch-percent", "run-own-start-args", "stage-gate", "home-env",
+                     "account-home"):
             self.assertIn(want, ids)
 
     def test_own_start_words_and_names(self):

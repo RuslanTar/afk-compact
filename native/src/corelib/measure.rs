@@ -20,8 +20,7 @@ const BRIEF_MAX: usize = 600;
 
 /// The current folder, as Perl's Cwd::getcwd gives it.
 pub fn here() -> Option<Vec<u8>> {
-    let dir = std::env::current_dir().ok()?;
-    Some(fs::os_text(dir.as_os_str()))
+    fs::here()
 }
 
 /// measure::shown: every time in a text printed for the model goes to `<watch>/<sid>/stamps.log`, so

@@ -356,7 +356,7 @@ pub fn run(dir: &[u8], sid: &[u8], verb: &str, o: &Val) -> Result<Val, Died> {
         if lost || jsonc::encode_bytes(&rec) != before {
             if lost {
                 let bad = util::join(&[&file, b".bad"]);
-                let _ = std::fs::rename(fs::path(&file), fs::path(&bad));
+                let _ = fs::rename(&fs::path(&file), &fs::path(&bad));
             }
             let rev = n(&rec, "rev") + 1.0;
             set(&mut rec, "rev", number(rev));

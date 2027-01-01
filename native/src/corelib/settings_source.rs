@@ -2,8 +2,8 @@
 //! consent rule (whose settings file may grant consent), how the plugin copy was loaded, and the
 //! plugin's saved options. settings_read.rs resolves the values.
 //!
-//! On Windows there is no account home until RW pins a source (`plat::fs::account_home`), so the
-//! consent keys take their safe values there; a path is absolute by W-PATH-3's rule.
+//! On Windows the account's home is the system's answer too (`plat::fs::account_home`), and a path is
+//! absolute by W-PATH-3's rule.
 
 use super::ctx::Ctx;
 use super::util;

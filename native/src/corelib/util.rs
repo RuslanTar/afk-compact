@@ -300,8 +300,74 @@ pub fn posix_form(p: &[u8]) -> Vec<u8> {
 // ------------------------------------------------------------------ files
 
 /// An environment variable's bytes (never a STORE_TEST_* seam: `seams::env`).
+///
+/// On Windows a path of it is in W-PATH-1's form, and HOME is the home folder whether or not it is set
+/// (W-PATH-4: a native program is often given USERPROFILE alone).
 pub fn env(name: &str) -> Option<Vec<u8>> {
-    crate::seams::env(name).map(|v| fs::os_text(&v))
+    const PATHS: [&str; 7] = [
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_TMPDIR",
+        "CLAUDE_CONFIG_DIR",
+        "CLAUDE_PLUGIN_DATA",
+        "CLAUDE_PLUGIN_ROOT",
+        "CLAUDE_PROJECT_DIR",
+        "TMPDIR",
+    ];
+    if OsKind::HOST == OsKind::Windows && name == "HOME" {
+        return Some(fs::home()).filter(|h| !h.is_empty());
+    }
+    let v = crate::seams::env(name).map(|v| fs::os_text(&v));
+    if PATHS.contains(&name) {
+        return v.map(|v| plat::output_form(&v, OsKind::HOST));
+    }
+    v
+}
+
+/// $XDG_STATE_HOME as Perl takes it: a value that starts with `/`; any other reads as unset, on Windows
+/// `C:\state` and `C:/state` too (Perl under Git Bash and the launcher pass them over, so a helper that
+/// took them would keep a second state tree). There `/c/state` is `C:/state`; a folder of Git Bash's own
+/// (`/tmp/x`) cannot be told and reads as unset.
+pub fn state_home() -> Option<Vec<u8>> {
+    let v = crate::seams::env("XDG_STATE_HOME")?;
+    state_home_of(&fs::os_text(&v), OsKind::HOST)
+}
+
+fn state_home_of(v: &[u8], os: OsKind) -> Option<Vec<u8>> {
+    let v = Some(v).filter(|v| v.starts_with(b"/"))?;
+    crate::skills::prune_paths::told(v, os)
+}
+
+/// The members of a payload from Claude Code that are paths.
+const PAYLOAD_PATHS: [&str; 7] = [
+    "agent_transcript_path",
+    "background_output_path",
+    "current_dir",
+    "cwd",
+    "project_dir",
+    "scratchpad_dir",
+    "transcript_path",
+];
+
+/// A payload of Claude Code's as this helper reads it: on Windows its paths come as `C:\\x` and are kept
+/// in W-PATH-1's form (`C:/x`), two levels deep (the status line's `workspace`).
+pub fn own_paths(v: &mut Val, os: OsKind) {
+    fn walk(v: &mut Val, os: OsKind, deep: usize) {
+        let (Val::Map(l) | Val::Obj(l)) = v else {
+            return;
+        };
+        for (k, v) in l {
+            match v {
+                Val::Str(p) if PAYLOAD_PATHS.iter().any(|n| is(k, n)) => {
+                    p.b = plat::output_form(&p.b, os);
+                }
+                _ if deep > 0 => walk(v, os, deep - 1),
+                _ => {}
+            }
+        }
+    }
+    if os == OsKind::Windows {
+        walk(v, os, 1);
+    }
 }
 
 /// A byte string as one word of a child's argv: unix as it is; Windows its UTF-8, lossily
@@ -321,6 +387,12 @@ pub fn os_word(b: &[u8]) -> std::ffi::OsString {
 /// An absolute path in this platform's form (Perl: `m{\A/}`).
 pub fn is_abs(p: &[u8]) -> bool {
     plat::is_absolute(p, OsKind::HOST)
+}
+
+/// Perl's `m{^/}`, asked of a path that Claude Code, a person or a handoff names: on Windows one with a
+/// drive (`C:/x`) is such a path too.
+pub fn rooted(p: &[u8]) -> bool {
+    p.starts_with(b"/") || is_abs(p)
 }
 
 /// util::list_dir: the names in a folder, sorted by their bytes; none when it cannot be read.
@@ -533,7 +605,7 @@ fn write_atomic_with(
         .and_then(|()| {
             close(f).map_err(|e| Died::at("close", &tmp, &e))?;
             set_mode(&tp, mode);
-            std::fs::rename(&tp, fs::path(path)).map_err(|e| {
+            fs::rename(&tp, &fs::path(path)).map_err(|e| {
                 let e = Died::at("rename", path, &e);
                 let _ = std::fs::remove_file(&tp);
                 e
@@ -567,6 +639,44 @@ pub fn trace(step: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What Perl takes of $XDG_STATE_HOME, and no more: a value that starts with `/`.
+    #[test]
+    fn the_state_home_is_perls() {
+        let of =
+            |v: &str, os| state_home_of(v.as_bytes(), os).map(|b| String::from_utf8(b).unwrap());
+        for (v, want) in [
+            (r"C:\state", None),
+            ("C:/state", None),
+            (r"c:\state", None),
+            ("/c/state", Some("C:/state")),
+            ("/c/state/", Some("C:/state")),
+            ("//srv/share/state", Some("//srv/share/state")),
+            ("/tmp/state", None),
+            ("state", None),
+            ("", None),
+        ] {
+            assert_eq!(of(v, OsKind::Windows).as_deref(), want, "{v}");
+        }
+        assert_eq!(of("/x/state/", OsKind::Unix).as_deref(), Some("/x/state/"));
+        for v in [r"C:\state", "C:/state", "state", ""] {
+            assert_eq!(of(v, OsKind::Unix), None, "{v}");
+        }
+    }
+
+    /// A payload's paths come with backslashes on Windows and are kept with `/`; its texts are not touched.
+    #[test]
+    fn a_payload_s_paths_in_one_form() {
+        let sent = br#"{"cwd":"c:\\w\\repo","prompt":"a\\b","scratchpad_dir":null,"transcript_path":"C:\\t\\x.jsonl","workspace":{"current_dir":"C:\\w"}}"#;
+        let kept = br#"{"cwd":"C:/w/repo","prompt":"a\\b","scratchpad_dir":null,"transcript_path":"C:/t/x.jsonl","workspace":{"current_dir":"C:/w"}}"#;
+        for (os, want) in [(OsKind::Windows, &kept[..]), (OsKind::Unix, &sent[..])] {
+            let mut v = crate::jsonc::decode(sent).unwrap();
+            own_paths(&mut v, os);
+            assert_eq!(crate::jsonc::encode_bytes(&v), want, "{os:?}");
+        }
+        assert!(rooted(b"/w") && !rooted(b"w"));
+        assert_eq!(rooted(b"C:/w"), cfg!(windows));
+    }
 
     /// The disk says only at the close that the data did not get there: the file that was there
     /// stays whole, and the caller hears of it.

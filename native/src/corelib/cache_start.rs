@@ -31,7 +31,7 @@ fn update(ctx: &Ctx, sid: &[u8], create: bool, f: impl FnOnce(&mut Val) -> bool)
 
 /// `m{\A/} && length <= 4096 && !/[\x00-\x1f]/`.
 fn is_plain_path(p: &PStr) -> bool {
-    p.b.first() == Some(&b'/') && util::length(p) <= 4096 && !p.b.iter().any(|c| *c < 0x20)
+    util::rooted(&p.b) && util::length(p) <= 4096 && !p.b.iter().any(|c| *c < 0x20)
 }
 
 /// cachestate::on_start: the session's transcript, and the session live again.
@@ -101,7 +101,7 @@ fn read_word(t: &[u8]) -> Option<(Vec<u8>, &[u8])> {
             out.push(b'\'');
             rest = more;
         } else if let Some(more) = rest.strip_prefix(b"'") {
-            return out.starts_with(b"/").then_some((out, more));
+            return util::rooted(&out).then_some((out, more));
         } else {
             let (c, more) = rest.split_first()?;
             if *c == b'\n' {
@@ -130,8 +130,7 @@ fn shim_target(t: &[u8]) -> Option<Vec<u8>> {
     }
     let path = rest.strip_prefix(b"exec '")?.strip_suffix(END)?;
     let path = path.strip_suffix(b"'")?;
-    (path.starts_with(b"/") && !path.iter().any(|c| matches!(c, b'\'' | b'\n')))
-        .then(|| path.to_vec())
+    (util::rooted(path) && !path.iter().any(|c| matches!(c, b'\'' | b'\n'))).then(|| path.to_vec())
 }
 
 /// `/\A([0-9]+)\.([0-9]+)\.([0-9]+)/`, as digits without zeros in front.

@@ -43,6 +43,8 @@ import time
 
 sys.dont_write_bytecode = True
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import win_owner  # noqa: E402
 CASES = os.path.join(REPO, "tests", "helper", "cases")
 GROUPS = ("windows", "commands", "rest", "rulings")
 WIN = re.compile(r"^(WIN-|GB-|BG-PID|CR-F5|CR-F34|RF-9|RF-10|RH-08|RH-09|SR-1\.1|HOOK-LAZY|SEC-PATH|AT-GR-03|AT-P5-05"
@@ -237,4 +239,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    win_owner.own_new_files()
     sys.exit(main(sys.argv[1:]))

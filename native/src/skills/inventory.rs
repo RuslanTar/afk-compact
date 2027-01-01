@@ -11,6 +11,7 @@ use super::heal;
 use super::jobs;
 use super::live::{self, Liveness, PidState};
 use super::perl::S;
+use super::prune_paths::plain;
 use super::sctx::{self, Sctx};
 use super::stamps::iso_local;
 use super::store::{self, Doc};
@@ -18,6 +19,7 @@ use super::store_lists as lists;
 use super::sutil::{self, glue, join, str_at};
 use crate::corelib::{sessions, util};
 use crate::jsonc::{PStr, Val};
+use crate::plat::OsKind;
 use crate::plat::fs;
 use std::ffi::OsString;
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
@@ -112,6 +114,13 @@ fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
     Ok(0)
 }
 
+/// A path in an item's text; on Windows with its drive, or Git Bash's `/c/x`.
+const PATHS: &str = if cfg!(windows) {
+    r#"((?:(?<![A-Za-z0-9])[A-Za-z]:[\\/]|/)[^\s`'"|<>()]+)"#
+} else {
+    r#"(/[^\s`'"|<>()]+)"#
+};
+
 /// The newest task list of the handoff's session.
 fn sidecar(out: &mut Cli, sid_dir: Option<PStr>) {
     let Some((slot, path)) = sid_dir.and_then(|d| core_calls::sidecar_newest(&d)) else {
@@ -178,8 +187,13 @@ fn in_flight(out: &mut Cli, d: &Doc) {
                 ]));
             }
         }
-        for p in l.firsts(r#"(/[^\s`'"|<>()]+)"#, "") {
+        for p in l.firsts(PATHS, "") {
             let p = p.with(r"[.,:;]+\z", "", "").0;
+            if cfg!(windows) && p.b.starts_with(b"//") {
+                // a web address, which Windows would ask the network for
+                continue;
+            }
+            let p = plain(&p, OsKind::HOST);
             if seen.iter().any(|s| util::eq(s, &p)) {
                 continue;
             }

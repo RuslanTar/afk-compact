@@ -1,0 +1,169 @@
+"""tools/helper-replay's --known (accepted differences by name) and --procs (several processes, and the failures
+once more alone). Run: python3 -B -m unittest test_replay_known (in tools/lib)."""
+import contextlib
+import io
+import json
+import os
+import tempfile
+import types
+import unittest
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from unittest import mock
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def tool():
+    path = os.path.join(REPO, "tools", "helper-replay")
+    spec = spec_from_loader("helper_replay_known", SourceFileLoader("helper_replay_known", path))
+    m = module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+HR = tool()
+
+
+def rec(rid, *call):
+    return {"id": rid, "call": list(call), "lens": {}, "flags": {}, "env": {}}
+
+
+class Known(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(prefix="replay-known-")
+        self.addCleanup(d.cleanup)
+        self.list = os.path.join(d.name, "known.json")
+
+    def write(self, *rows):
+        with open(self.list, "w", encoding="utf-8") as f:
+            json.dump({"known": list(rows)}, f)
+
+    def run_records(self, answers, rows, native=True):
+        """(exit code, output): a replay whose records (id: (call, state, differences)) answer so."""
+        self.write(*rows)
+        recs = [("p", rec(i, *call)) for i, (call, _, _) in answers.items()]
+        rp = types.SimpleNamespace(notes=[], git_here=True, native=native, msys=False, msys_paths=None, pid1=None, used={},
+                                   is_stock=False, reference="none", runner_pid1=None, close=lambda: None,
+                                   replay=lambda p, r, blobs, times: answers[r["id"]][1:])
+        args = HR.parse(["--helper", "cmd=port", "--known", self.list])
+        out = io.StringIO()
+        with mock.patch.object(HR.callrec, "iter_records", lambda root: recs), mock.patch.object(HR, "Replayer", lambda *a, **k: rp), \
+                contextlib.redirect_stdout(out):
+            return HR.run_records(args), out.getvalue()
+
+    ROW = {"record": "AT-X (a case)/3/1", "command": "hook Stop", "reason": "the disk says so"}
+    FAILS = {"AT-X (a case)#7/3/1": (("hook", "Stop"), "fail", ["stdout: a vs b"])}
+
+    def test_a_named_difference_is_no_failure(self):
+        code, out = self.run_records(self.FAILS, [self.ROW])
+        self.assertEqual(code, 0, out)
+        self.assertIn("KNOWN AT-X (a case)#7/3/1: stdout: a vs b (the disk says so)", out)
+
+    def test_an_unnamed_difference_fails(self):
+        code, out = self.run_records(self.FAILS, [dict(self.ROW, record="AT-X (a case)/4/1")])
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL AT-X (a case)#7/3/1: ", out)
+
+    def test_a_named_record_that_passes_fails(self):
+        code, out = self.run_records({"AT-X (a case)#7/3/1": (("hook", "Stop"), "pass", [])}, [self.ROW])
+        self.assertEqual(code, 1)
+        self.assertIn("it passes, and --known still lists it", out)
+
+    def test_the_name_goes_with_its_command(self):
+        code, out = self.run_records(self.FAILS, [dict(self.ROW, command="hook Start")])
+        self.assertEqual(code, 1)
+        self.assertIn("names this record for `hook Start`, and its call is `hook Stop`", out)
+
+    def test_the_list_is_a_native_helpers(self):
+        self.assertEqual(self.run_records(self.FAILS, [self.ROW], native=False)[0], 1)
+
+    def test_entries_that_are_refused(self):
+        ids = ["AT-X (a case)#7/3/1", "AT-Y#1/1/1", "AT-Y#2/1/1"]
+        for rows, why in (([dict(self.ROW, reason=" ")], "an entry is"), ([{"record": "AT-X"}], "an entry is"),
+                          ([dict(self.ROW, leg="both")], "an entry is"), ([dict(self.ROW, note="x")], "an entry is"),
+                          ([self.ROW, self.ROW], "listed twice"), ([self.ROW, dict(self.ROW, leg="hidden")], "listed twice"),
+                          ([dict(self.ROW, record="AT-Y/1/1")], "names 2 records")):
+            self.write(*rows)
+            err = io.StringIO()
+            with self.subTest(rows), contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                HR.read_known(self.list, ids)
+            self.assertIn(why, err.getvalue())
+
+    def test_the_leg_is_told_by_sh(self):
+        # GitHub's Windows machines keep System32's bash.exe when Git Bash is hidden
+        self.write(dict(self.ROW, leg="hidden"), dict(self.ROW, record="AT-Z/1/1", leg="present"))
+        for sh, want in ((None, ["AT-X (a case)/3/1"]), ("C:/Git/bin/sh.exe", ["AT-Z/1/1"])):
+            which = {"bash": "C:/Windows/System32/bash.exe", "sh": sh}.get
+            with self.subTest(sh), mock.patch.object(HR, "WINDOWS", True), mock.patch.object(HR.shutil, "which", which):
+                self.assertEqual(list(HR.read_known(self.list, [])), want)
+
+    def test_the_shipped_list_reads(self):
+        path = os.path.join(REPO, "tests", "windows", "replay-known.json")
+        with open(path, encoding="utf-8") as f:
+            n = len(json.load(f)["known"])
+        self.assertLessEqual(len(HR.read_known(path, [])), n)
+
+
+class Alone(unittest.TestCase):
+    """--procs 2 with stand-ins for its processes: what each prints and exits with."""
+
+    def go(self, shares, alone=None):
+        seen = []
+
+        class Kid:
+            def __init__(self, argv, **kw):
+                seen.append(argv)
+                lines, self.code = alone if "--share" not in argv else shares[int(argv[argv.index("--share") + 1].split("/")[0]) - 1]
+                self.stdout = io.BytesIO("".join(x + "\n" for x in lines).encode())
+
+            def wait(self, *a):
+                return self.code
+        out = io.StringIO()
+        args = types.SimpleNamespace(argv=["--helper", "cmd=x", "--procs", "2", "--jobs", "3"], procs=2)
+        with mock.patch.object(HR.subprocess, "Popen", Kid), contextlib.redirect_stdout(out):
+            code = HR.run_procs(args)
+        return code, out.getvalue(), seen
+
+    @staticmethod
+    def total(n, ok, bad):
+        return "REPLAY: {} ({} records: {} pass, {} fail, 0 skipped; helper x)".format("FAIL" if bad else "PASS", n, ok, bad)
+
+    LATE = "FAIL AT-A (b: c)#3/4/1: post trace: late"
+    GOOD = ([total.__func__(5, 5, 0)], 0)
+
+    def test_a_failure_of_a_busy_machine_counts_by_its_run_alone(self):
+        code, out, seen = self.go([([self.LATE, self.total(5, 4, 1)], 1), self.GOOD], ([self.total(1, 1, 0)], 0))
+        self.assertEqual(code, 0, out)
+        self.assertIn(self.LATE, out)
+        self.assertIn("PASSED ALONE AT-A (b: c)#3/4/1: ", out)
+        self.assertIn("REPLAY of 2 processes: PASS (10 records: 10 pass, 0 fail", out)
+        only = seen[2][seen[2].index("--only") + 1]
+        self.assertRegex("AT-A (b: c)#3/4/1", only)
+        self.assertNotRegex("AT-A (b: c)#3/4/11", only)
+        self.assertEqual(seen[2][-2:], ["--jobs", "1"])
+        self.assertEqual(seen[2].count("--jobs"), 1)
+
+    def test_what_fails_alone_too_fails(self):
+        code, out, _ = self.go([([self.LATE, self.total(5, 4, 1)], 1), self.GOOD], ([self.LATE, self.total(1, 0, 1)], 1))
+        self.assertEqual(code, 1)
+        self.assertNotIn("PASSED ALONE", out)
+
+    def test_a_run_alone_that_ran_something_else_settles_nothing(self):
+        for alone in (([], 0), ([self.total(0, 0, 0)], 0), ([self.total(1, 1, 0)], 1), ([self.total(1, 1, 0)], 2)):
+            with self.subTest(alone):
+                self.assertEqual(self.go([([self.LATE, self.total(5, 4, 1)], 1), self.GOOD], alone)[0], 1)
+
+    def test_no_run_alone(self):
+        many = ["FAIL AT-A#3/{}/1: x".format(i) for i in range(HR.ALONE_MAX + 1)]
+        for first in ((many + [self.total(50, 9, 41)], 1),           # a broad break
+                      ([self.LATE], 1),                              # a process that died before its sum
+                      ([self.total(5, 4, 1)], 1),                    # a failure with no line of its own
+                      ([self.LATE, self.total(5, 4, 1)], 3)):        # another exit
+            with self.subTest(first[1]):
+                code, out, seen = self.go([first, self.GOOD])
+                self.assertEqual((code, len(seen)), (1, 2), out)
+
+
+if __name__ == "__main__":
+    unittest.main()

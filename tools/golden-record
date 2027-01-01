@@ -4,7 +4,7 @@ tests/golden/FORMAT.md).
 
 Usage:
   tools/golden-record [--out DIR] [--tmpdir DIR] [--keep-raw | --record-only] [--allow-failing-cases]
-                      [-- run.pl args...]
+                      [--native-cases] [-- run.pl args...]
       Build a test build of the plugin (tools/build --test-build: only its launcher carries the
       call recorder) in a new temp folder outside the repo, run tests/helper/run.pl on it with
       --record (every helper call through the launcher's record mode, the raw captures in that
@@ -28,6 +28,9 @@ Usage:
       a process start time ($LSTART1, $RUNNER_LSTART: `ps -o lstart` text, local time); run.pl
       also makes those texts in each case's own zone, so they are what the helper reads under
       the case's TZ whatever this host's zone was when pid 1 started.
+      After `--` come run.pl's own arguments: --filter RE and --shard K/N record a part of the suite.
+      --native-cases records only the cases whose helper calls the native helper all answers (run.pl's
+      flag of that name): what a replay of that helper alone needs.
       --tmpdir sets the runner's TMPDIR (the temp root the cases run under) and holds the temp
       folder. --keep-raw keeps that folder (its path is printed); without it the tool removes
       the folder it made. The folder also keeps the suite's result (suite.json: run.pl's exit,
@@ -554,7 +557,7 @@ def compare(a, b, jobs=1):
 
 def main(argv):
     out, tmpdir, keep_raw, run_args, allow_failing = os.path.join(REPO, "tmp", "golden"), None, False, [], False
-    record_only = False
+    record_only = native_cases = False
     if argv[:1] == ["--convert"]:
         if len(argv) == 2:
             raw = os.path.abspath(argv[1])
@@ -585,12 +588,16 @@ def main(argv):
             record_only = True
         elif a == "--allow-failing-cases":
             allow_failing = True
+        elif a == "--native-cases":
+            native_cases = True
         elif a == "--":
             run_args = argv[i + 1:]
             break
         else:
             die("unknown argument " + a + "\n" + __doc__)
         i += 1
+    if native_cases:
+        run_args = ["--native-cases"] + run_args
     return record(out, tmpdir, keep_raw, run_args, allow_failing, record_only)
 
 

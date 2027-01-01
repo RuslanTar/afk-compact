@@ -283,7 +283,9 @@ rule's `refresh_calls` (begin, evidence, locate, publish, risk and `measure <han
 `measure --compact`, which reads git through lib/git.pm) that replaced an index the recording
 kept is not a difference only where stock Perl replaces it too in a replay of the same record:
 a restored cache is stale, so Perl's git status refreshes the index of each repo it reads, and
-only those. A replay of stock Perl on the recording's own plugin (the digest in
+only those. The other way round, an index that a refresh call replaced when recorded and a native
+helper leaves alone is no difference: that is PF-1 (tests/contract/cli.json), and whether Perl's
+git found it stale is the recording's timing. A replay of stock Perl on the recording's own plugin (the digest in
 `recording.json`; for an older recording, this repo's `plugin/` by its path) is that
 reference; a replay of any other helper or plugin (a Perl fix in this checkout included) runs
 a stock Perl replay of the record to ask, only when such an index differs, on the recording's

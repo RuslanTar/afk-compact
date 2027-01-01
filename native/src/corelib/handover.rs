@@ -16,7 +16,8 @@
 //! unix: exec of `/bin/sh <launcher> ...` (as main.pl runs the launcher), so signals, the process id
 //! and the streams stay the caller's business; a signal caught here is back at its default.
 //! Windows: a child of the `sh` on PATH (Git Bash's, which started this helper) with this process's
-//! streams, waited for. That half has not run on Windows (native/README.md).
+//! streams, waited for. Perl there takes only a path that starts with `/` for a whole one, so a drive path
+//! that a path flag or a bare word names is handed on as Git Bash spells it (`/c/x`).
 //!
 //! In test mode the call says so first, in the file STORE_TEST_ANSWER_OUT names, and the launcher gets
 //! a STORE_RECORD_NOTE of its own (seams.rs `answer_to_perl`): the first launcher's note names the
@@ -78,6 +79,35 @@ fn launcher(ctx: &Ctx) -> Vec<u8> {
     util::join(&[&ctx.root, b"/", dir, b"/", &ctx.brand.b, b"-store"])
 }
 
+/// The arguments as Perl under Git Bash reads them: the module text. Other flags' values are texts.
+#[cfg(any(windows, test))]
+fn for_git_bash(argv: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    use crate::plat::OsKind;
+    let path = |v: &[u8]| -> Option<Vec<u8>> {
+        let t = crate::skills::prune_paths::told(v, OsKind::Windows)?;
+        let drive = t[1] == b':' && v[0] != b'/';
+        drive.then(|| [b"/", t[..1].to_ascii_lowercase().as_slice(), &t[2..]].concat())
+    };
+    let is_path = |f: &[u8]| crate::args::PATH_FLAGS.iter().any(|p| p.as_bytes() == f);
+    let mut out = Vec::with_capacity(argv.len());
+    // the flag whose value may come next
+    let mut flag: Option<&[u8]> = None;
+    for a in argv {
+        let named = a.strip_prefix(b"--");
+        let new = match (named, flag) {
+            (Some(f), _) => f.iter().position(|&c| c == b'=').and_then(|i| {
+                let v = path(&f[i + 1..]).filter(|_| is_path(&f[..i]))?;
+                Some([b"--", &f[..=i], &v].concat())
+            }),
+            (None, Some(f)) => path(a).filter(|_| is_path(f)),
+            (None, None) => path(a),
+        };
+        flag = named.filter(|f| !f.contains(&b'='));
+        out.push(new.unwrap_or_else(|| a.clone()));
+    }
+    out
+}
+
 #[cfg(unix)]
 fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i32> {
     use std::os::unix::process::CommandExt;
@@ -93,10 +123,15 @@ fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i
     use std::os::windows::process::CommandExt;
     let sh = crate::proc::run::which("sh")?;
     let mut c = std::process::Command::new(sh);
-    // every argument in quotes: an MSYS program expands an unquoted * or ? itself
+    // every argument in quotes: an MSYS program expands an unquoted * or ? itself. The launcher finds its
+    // root by the `/` in its own name, so that one has no backslash.
+    let launcher = crate::plat::out_path(launcher.to_path_buf());
     c.raw_arg(quoted(launcher.as_os_str()));
-    for a in argv {
-        c.raw_arg(quoted(a));
+    let words: Vec<Vec<u8>> = argv.iter().map(|a| fs::os_text(a)).collect();
+    for ((new, was), a) in for_git_bash(&words).iter().zip(&words).zip(argv) {
+        // (one that stays keeps its own characters)
+        let new = (new != was).then(|| OsString::from(String::from_utf8_lossy(new).into_owned()));
+        c.raw_arg(quoted(new.as_ref().unwrap_or(a)));
     }
     environment(&mut c, note);
     let st = c.status().ok()?;
@@ -124,4 +159,43 @@ fn quoted(a: &std::ffi::OsStr) -> OsString {
     out.extend(std::iter::repeat_n(u16::from(b'\\'), slashes));
     out.push(u16::from(b'"'));
     OsString::from_wide(&out)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn paths_as_git_bash_spells_them() {
+        let f = |l: &[&str]| {
+            let l: Vec<Vec<u8>> = l.iter().map(|x| x.as_bytes().to_vec()).collect();
+            let out = super::for_git_bash(&l);
+            let out: Vec<String> = out
+                .into_iter()
+                .map(|x| String::from_utf8(x).unwrap())
+                .collect();
+            out.join("|")
+        };
+        assert_eq!(
+            f(&["risk", "--cmd-file", r"C:\t\a b.txt"]),
+            "risk|--cmd-file|/c/t/a b.txt"
+        );
+        assert_eq!(
+            f(&["risk", "--cmd-file=D:/t/x", "--cwd", "d:/r"]),
+            "risk|--cmd-file=/d/t/x|--cwd|/d/r"
+        );
+        assert_eq!(
+            f(&["measure", "C:/h.md", "--json"]),
+            "measure|/c/h.md|--json"
+        );
+        // a text stays, and a path that Git Bash reads already
+        for l in [
+            &["queue-add", "--question", "C:/x or D:/y?"][..],
+            &["begin", "--topic", "C:/x"],
+            &["begin", "--topic=C:/x"],
+            &["risk", "--cmd-file", "/c/x", "--cwd", "rel/x"],
+            &["risk", "--cmd-file", "C:x"],
+            &["log", "{\"a\":\"C:/x\"}"],
+        ] {
+            assert_eq!(f(l), l.join("|"));
+        }
+    }
 }

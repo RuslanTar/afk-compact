@@ -32,6 +32,7 @@ use super::spec::Spec;
 use super::{handover, keyset, orphans, reconcile, util, watchcall};
 use crate::args;
 use crate::jsonc::{self, PStr, Val};
+use crate::plat::OsKind;
 use crate::plat::fs::Died;
 use crate::proc::ident;
 use crate::timefmt::clock_ms;
@@ -326,7 +327,8 @@ fn read_stdin() -> Vec<u8> {
 
 /// The payload and its session id.
 fn payload(raw: &[u8]) -> Option<(Val, Vec<u8>)> {
-    let p = jsonc::decode(raw).ok().filter(util::is_hash)?;
+    let mut p = jsonc::decode(raw).ok().filter(util::is_hash)?;
+    util::own_paths(&mut p, OsKind::HOST);
     let sid = p.get("session_id").and_then(util::scalar)?.b;
     args::valid_sid(&sid).then_some((p, sid))
 }

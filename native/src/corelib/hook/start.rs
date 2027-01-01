@@ -34,7 +34,7 @@ fn own_data_name(rc: &RunCtx) -> Vec<u8> {
 /// hook.pl own_data_dir: where last-version is kept: this plugin's folder beside the one
 /// CLAUDE_PLUGIN_DATA names, whichever plugin's that is; None for any other shape.
 fn own_data_dir(rc: &RunCtx) -> Option<Vec<u8>> {
-    let data = util::env("CLAUDE_PLUGIN_DATA").filter(|d| d.starts_with(b"/"))?;
+    let data = util::env("CLAUDE_PLUGIN_DATA").filter(|d| util::rooted(d))?;
     let end = data.iter().rposition(|c| *c != b'/').map_or(1, |i| i + 1);
     let data = &data[..end];
     // Perl's split: an empty first part, which counts
@@ -87,7 +87,7 @@ pub fn session_start(c: &mut Call) -> Result<Done, Died> {
     let sid = c.rc.sid().unwrap_or(b"").to_vec();
     let src = source(&c.payload);
     let is = |l: &[&str]| l.contains(&src.strip_suffix('\n').unwrap_or(&src));
-    let pad = util::plain_at(&c.payload, "scratchpad_dir").filter(|p| p.b.starts_with(b"/"));
+    let pad = util::plain_at(&c.payload, "scratchpad_dir").filter(|p| util::rooted(&p.b));
     let dir = c.rc.sid_dir();
     if let (Some(d), Some(p)) = (&dir, &pad) {
         let _ = sidecar_write::note_scratchpad(d, p, &src);

@@ -30,6 +30,16 @@ library only.
   call verified runs a program this machine's PATH lacks (V7 passed when recorded); nor, when
   this machine's PATH has no git (the hidden Git Bash leg), when its call runs git: the
   recording had git there.
+- A native helper on Windows (native_rules, native_expected, native_state, volume_serial): a record does
+  not apply when its case stands in for Git Bash's Perl (the MSYS_SEAMS, which a native helper does
+  not read), when it configures or names a `#!` queue program (W-PROC-4), when its pre-state holds a
+  record of a native Windows helper (the recorded answer is another system's view of it), or when the
+  answer is that restarts are not offered on this OS. The pid records the recording helper wrote are
+  this helper's own in the replay, so they get `"impl":"native-win"` (platform.json W-LOCK-4), read
+  back as nothing. What the recorded call answers by its OS is set to Windows's answer: no machine id
+  in a load record, `restart on update: not available on Windows yet`, and no read-only mode (W-FS-1:
+  modes mean nothing there). dev:ino holds the volume's 32-bit serial (H-5), which Python's st_dev is not.
+- On every OS a helper that is no Perl writes no list of loaded Perl modules (PERL_ONLY).
 - remove_tree removes a tree whose files or folders are read-only, without the chmod program:
   os.chmod clears the read-only attribute on Windows and adds the owner's write bit on unix.
 - On Windows the replay keeps one form of a path, W-PATH-1's `C:/...` (post_path,
@@ -979,6 +989,11 @@ def helper_env(env, helper, plugin, windows, stock=False):
             out["TEMP"] = out["TMP"] = win_native(out["TMPDIR"])
         if out.get("HOME"):
             out["USERPROFILE"] = win_native(out["HOME"])
+        # the helpers take XDG_STATE_HOME only with a `/` first (util.rs state_home): a user of Git Bash
+        # writes `/c/x`, and the launcher is to hand it on so
+        x = w_path_1((out.get("XDG_STATE_HOME") or "").replace("\\", "/"))
+        if re.match(r"[A-Za-z]:/", x) and helper and helper.startswith("cmd=") and not stock and not msys_helper(helper, windows):
+            out["XDG_STATE_HOME"] = cygdrive_spelling(x)
     return out
 
 
@@ -1319,6 +1334,155 @@ def windows_rules(rec, blobs, git_here, fix_root=None, msys=False, path=None):
     if not git_here and not hides_git(rec) and runs_git(rec, blobs):
         return "its call runs git, and this machine's PATH has none (the hidden Git Bash leg; the recording had git)"
     return missing_job_program(rec, blobs, os.environ.get("PATH", "") if path is None else path)
+
+
+# --- a native helper -----------------------------------------------------------------------------
+
+# files that only the Perl helper writes: the modules a process loaded (plugin/helper/main.pl)
+PERL_ONLY = ("STORE_TEST_INC_OUT", "STORE_TEST_PERL_INC_OUT")
+# the cases' stand-ins for Perl under Git Bash: its OS name, drive mount, pid map and /proc
+MSYS_SEAMS = ("STORE_TEST_CYGDRIVE", "STORE_TEST_NO_CYGWIN", "STORE_TEST_PROC_ROOT", "STORE_TEST_WINPIDS")
+IMPL = b'"impl":"native-win"'
+RESTART_LINE = re.compile(rb"(?m)^restart on update: .*(?:\n  (?:install|then start sessions with): .*)*$")
+NO_RESTART = b"restart on update: not available on Windows yet"
+
+
+def native_rules(rec, blobs, fix_root=None):
+    """Why the record does not apply to a native helper on Windows, beside windows_rules (None: it does)."""
+    env = {k: _text(v) for k, v in (rec.get("env") or {}).items()}
+    seam = next((s for s in MSYS_SEAMS if env.get(s)), None)
+    if env.get("STORE_TEST_OS") in ("msys", "cygwin", "MSWin32"):
+        seam = "STORE_TEST_OS=" + env["STORE_TEST_OS"]
+    if seam:
+        return "its case stands in for Git Bash's Perl ({}), which a native helper does not read".format(seam)
+    call = [_text(a) for a in rec.get("call") or []]
+    named = call[1:] if call[:1] == ["queue"] else []
+    for v in queue_cmds(rec, blobs, settings_only=True) + named:
+        h = _head(rec, blobs, v, fix_root)
+        if h and h[0] == b"#!":
+            return "its queue program {} is a #! script, which CreateProcess cannot start (W-PROC-4)".format(v)
+    for t in _inputs(rec, blobs):
+        if b"native-win" in t:
+            return "it holds a record of a native Windows helper, and the recorded answer is another system's view of it"
+    return None
+
+
+def native_expected(rec, blobs, put, windows):
+    """rec as a native helper owes it (the module text); blobs: the record's, put (bytes -> sha) stores a
+    changed text. rec itself when nothing changes."""
+    env = rec.get("env") or {}
+    gone = {callrec.bs_decode(env[k]) for k in PERL_ONLY if env.get(k)}
+    post = rec.get("post") or {}
+    changed = [e for e in post.get("changed") or [] if callrec.bs_decode(e["path"]) not in gone]
+    out = rec.get("stdout")
+    if windows:
+        changed = [_windows_entry(e, blobs, put) for e in changed]
+        if out and out.get("sha") and blobs.has(out["sha"]):
+            was = blobs.get(out["sha"])
+            now = RESTART_LINE.sub(NO_RESTART, was)
+            if now != was:
+                out = {"sha": put(now), "raw256": callrec.sha256(now)}
+    if out is rec.get("stdout") and changed == (post.get("changed") or []):
+        return rec
+    return dict(rec, stdout=out, post=dict(post, changed=changed))
+
+
+def _windows_entry(e, blobs, put):
+    m = _mode(e)
+    if e.get("kind") == "file" and m is not None and not m & stat.S_IWUSR:
+        e = dict(e, mode="{:04o}".format(m | stat.S_IWUSR))
+    if "/.sessions/loads/" in _text(e["path"]) and e.get("sha") and blobs.has(e["sha"]):
+        was = blobs.get(e["sha"])
+        now = re.sub(rb',"machine":"[0-9a-f]*"|"machine":"[0-9a-f]*",', b"", was)
+        if now != was:
+            e = dict(e, sha=put(now), raw256=callrec.sha256(now), size=len(now))
+    return e
+
+
+WATCH_MB = re.compile(rb'("watch_mb":\{[^{}]*"mb":)([0-9.eE+-]+)')
+
+
+def same_watch_mb(was, now):
+    """now with the log folder's size (`watch_mb`) as was has it, when the two differ by less than 512 bytes: what
+    `"impl":"native-win"` adds to the records of a session."""
+    a, b = WATCH_MB.search(was), WATCH_MB.search(now)
+    if not a or not b:
+        return now
+    try:
+        near = abs(float(a.group(2)) - float(b.group(2))) * 1048576 < 512
+    except ValueError:
+        return now
+    return now[:b.start(2)] + a.group(2) + now[b.end(2):] if near else now
+
+
+PID_FILE = re.compile(r"/\.sessions/(?:by-pid|loads)/[^/]*\.json\Z|\.lock\Z|/jobs(?:-pending)?\.jsonl\Z")
+
+
+def native_state(restored):
+    """Write `"impl":"native-win"` into each pid record that the restore wrote (restored: callrec.restore's
+    info, whose digests follow); their times stay."""
+    for p, x in restored.items():
+        t = os.fsdecode(p).replace("\\", "/")
+        if x.get("kind") != "file" or not PID_FILE.search(t):
+            continue
+        with open(p, "rb") as f:
+            was = f.read()
+        owner = t.endswith(".jsonl")
+        now = re.sub(rb'("owner"\s*:\s*\{)(\s*"pid"\s*:)', rb"\1" + IMPL + rb",\2", was) if owner else was
+        if not owner and was.startswith(b"{") and b'"impl"' not in was:
+            now = re.sub(rb'"pid"\s*:', lambda m: IMPL + b"," + m.group(0), was, count=1)
+        if now == was:
+            continue
+        st = os.stat(p)
+        with open(p, "r+b") as f:
+            f.write(now)
+        os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+        if "raw256" in x:
+            x["raw256"] = callrec.sha256(now)
+
+
+def drop_impl(b):
+    """A text this helper left, without what native_state and the helper itself add to a pid record."""
+    return b.replace(IMPL + b",", b"").replace(b"," + IMPL, b"") if IMPL in b else b
+
+
+def swap_dev(b, old, new):
+    """b with a JSON member `dev` that holds the device number old written as new (gsd-scan.json keeps the
+    scanned transcript's)."""
+    return re.sub(rb'("dev"\s*:\s*)%d(?![\d.eE])' % old, lambda m: m.group(1) + b"%d" % new, b) if b'"dev"' in b else b
+
+
+def recorded_dev(rec):
+    """The device number of the recording's files: the one that most entries hold; None when none does."""
+    n = {}
+    for e in (rec.get("pre") or []) + ((rec.get("post") or {}).get("changed") or []):
+        if isinstance(e.get("dev"), int):
+            n[e["dev"]] = n.get(e["dev"], 0) + 1
+    return max(n, key=n.get) if n else None
+
+
+_SERIALS = {}
+
+
+def volume_serial(st_dev, path):
+    """Windows: the 32-bit serial of the volume that holds path, asked once per volume (st_dev); st_dev
+    itself elsewhere (a test of the Windows rules on another OS)."""
+    if os.name != "nt":
+        return st_dev
+    if st_dev in _SERIALS:
+        return _SERIALS[st_dev]
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.GetVolumePathNameW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    k.GetVolumeInformationW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD] + \
+        [ctypes.POINTER(wintypes.DWORD)] * 3 + [wintypes.LPWSTR, wintypes.DWORD]
+    root, serial = ctypes.create_unicode_buffer(1024), wintypes.DWORD()
+    at = win_native(os.path.abspath(os.fsdecode(path)))
+    if not k.GetVolumePathNameW(at, root, len(root)) or \
+            not k.GetVolumeInformationW(root.value, None, 0, ctypes.byref(serial), None, None, None, 0):
+        raise OSError("no volume serial for {}: error {}".format(at, ctypes.get_last_error()))
+    return _SERIALS.setdefault(st_dev, serial.value)
 
 
 # --- an MSYS helper's argv, kept off the Windows command line ---------------------------------
@@ -1738,6 +1902,13 @@ def msys_state_values(written, exprs, msys_paths):
         if written[n] in sp:
             out[n] = sp[written[n]]
     return out
+
+
+def msys_argv_values(written, msys_paths):
+    """written (the W-PATH-1 values) with every drive path in its MSYS spelling: what Git Bash puts
+    into an MSYS Perl helper's arguments. None when nothing changes."""
+    sp = msys_paths.spell([v for v in written.values() if isinstance(v, bytes)]) if msys_paths is not None else {}
+    return {n: sp.get(v, v) if isinstance(v, bytes) else v for n, v in written.items()} if sp else None
 
 
 def json_text(b):

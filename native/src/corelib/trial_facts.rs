@@ -243,7 +243,7 @@ fn old_chain(rc: &RunCtx, cfg: &Config, pl: &Place) -> (Vec<Handoff>, i64) {
                 b: fs::expand_tilde(&p.b),
                 utf8: p.utf8,
             };
-            if !to.b.starts_with(b"/") {
+            if !util::rooted(&to.b) {
                 to = cat!(real_bucket, "/", to);
             }
             fs::path(&to.b).is_file() && head_of(&to.b).0

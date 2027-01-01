@@ -412,7 +412,8 @@ fn test_exempt(p: &S) -> bool {
         return false;
     };
     let x = S::text(&crate::plat::fs::os_text(&x));
-    if !x.m(r"\A/[^/]", "") || x.m(r"(?:\A|/)\.\.?(?:/|\z)", "") {
+    let whole = x.m(r"\A/[^/]", "") || cfg!(windows) && crate::corelib::util::is_abs(&x.0.b);
+    if !whole || x.m(r"(?:\A|/)\.\.?(?:/|\z)", "") {
         return false;
     }
     let short = |p: &S| {
@@ -684,7 +685,7 @@ fn recipes(a: &In, out: &mut Out) {
 
 /// A recipe's script: as named, or below the bucket.
 pub fn script_path(p: &S, bucket: &PStr) -> S {
-    if p.0.b.starts_with(b"/") {
+    if util::rooted(&p.0.b) {
         p.clone()
     } else {
         fmt("{}/{}", &[&S(bucket.clone()), p])

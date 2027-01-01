@@ -82,6 +82,7 @@
 use crate::corelib::rc::{Init, RunCtx};
 use crate::corelib::settings::flags_from;
 use crate::jsonc::{Num, PStr};
+use crate::plat::OsKind;
 use crate::testkit::{Builtin, Ctx, Tv};
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -257,9 +258,9 @@ pub(crate) fn parse(argv: &[Vec<u8>], spec: &ArgsSpec) -> Result<Parsed, Usage> 
             }
         };
         if spec.multi.contains(&k.as_str()) {
-            out.push(&k, v);
+            out.push(&k, path_value(&k, v, OsKind::HOST));
         } else {
-            out.set(&k, AVal::Str(v));
+            out.set(&k, AVal::Str(path_value(&k, v, OsKind::HOST)));
         }
     }
     if let Some(known) = spec.known {
@@ -1119,7 +1120,47 @@ fn find_option(
     Found::Value(ci, GVal::Num(Num::Iv(0)))
 }
 
+/// The flags whose value is a path.
+pub(crate) const PATH_FLAGS: [&str; 21] = [
+    "clone",
+    "cmd-file",
+    "copy",
+    "cwd",
+    "dir",
+    "disposable-root",
+    "dispose",
+    "file",
+    "from",
+    "handoff",
+    "job-dir",
+    "keep",
+    "log-dir",
+    "plan",
+    "protect",
+    "queue-cmd",
+    "resumed-from",
+    "root",
+    "stage",
+    "to",
+    "transcript",
+];
+
+/// A flag's value as it is kept: on Windows a path in W-PATH-1's form (`C:\\x` is `C:/x`).
+fn path_value(flag: &str, v: Vec<u8>, os: OsKind) -> Vec<u8> {
+    if os == OsKind::Windows && PATH_FLAGS.contains(&flag) {
+        return crate::plat::output_form(&v, os);
+    }
+    v
+}
+
 fn store(out: &mut GOpts, ctl: &Ctl, v: GVal) {
+    let v = match v {
+        GVal::Str(p) => GVal::Str(PStr {
+            b: path_value(&ctl.cname, p.b, OsKind::HOST),
+            utf8: p.utf8,
+        }),
+        v => v,
+    };
     if let Some(l) = &ctl.link {
         match out.arrays.iter_mut().find(|(n, _)| n == l) {
             Some((_, a)) => a.push(v),
@@ -2030,6 +2071,17 @@ mod tests {
         };
         v.sort_by(|a, b| a.0.cmp(&b.0));
         v
+    }
+
+    /// On Windows a flag's path is kept with `/`, and no other value is touched.
+    #[test]
+    fn a_path_flag_in_one_form() {
+        let w = |flag: &str, v: &str| path_value(flag, v.into(), OsKind::Windows);
+        assert_eq!(w("cwd", r"c:\w\repo"), b"C:/w/repo");
+        assert_eq!(w("protect", r"..\x"), b"../x");
+        assert_eq!(w("resumed-from", r"C:\h.md"), b"C:/h.md");
+        assert_eq!(w("json", r#"{"a":"\n"}"#), br#"{"a":"\n"}"#);
+        assert_eq!(path_value("cwd", r"a\b".into(), OsKind::Unix), br"a\b");
     }
 
     #[test]

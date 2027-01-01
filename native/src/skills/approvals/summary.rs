@@ -49,10 +49,9 @@ pub fn checked_lines(
     transcript: Option<&[u8]>,
     cwd: Option<&[u8]>,
 ) -> Vec<PStr> {
-    let here = || std::env::current_dir().map(|d| fs::os_text(d.as_os_str()));
     let cwd = match cwd {
         Some(c) => c.to_vec(),
-        None => here().unwrap_or_default(),
+        None => fs::here().unwrap_or_default(),
     };
     let lines = checked(rc, copy, transcript, &cwd);
     let mut out = printed(protected_line(rc).into_iter().collect());

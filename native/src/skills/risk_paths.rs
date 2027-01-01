@@ -10,6 +10,7 @@ use super::sctx::after;
 use super::sutil::{self, glue};
 use crate::corelib::util;
 use crate::jsonc::{PStr, Val};
+use crate::plat::{self, OsKind};
 use std::ops::Range;
 
 /// The folder a command runs in, and the top of its work tree: None outside git, or when git did not say.
@@ -86,7 +87,7 @@ pub fn words(seg: &S) -> Vec<S> {
 
 /// `$p =~ m{\A/} ? $p : "$cwd/$p"`.
 fn full(p: &S, cwd: &PStr) -> PStr {
-    if p.0.b.starts_with(b"/") {
+    if util::rooted(&p.0.b) {
         p.0.clone()
     } else {
         glue(&[cwd, &"/", &p.0])
@@ -98,9 +99,27 @@ fn within(p: &PStr, top: &PStr) -> bool {
     util::eq(p, top) || after(&glue(&[p, &"/"]), &glue(&[top, &"/"])).is_some()
 }
 
+/// The word as a path: on Windows `\\` parts folders too.
+fn as_path(p: &S) -> S {
+    S(PStr {
+        b: plat::output_form(&p.0.b, OsKind::HOST),
+        utf8: p.0.utf8,
+    })
+}
+
+/// On Windows a word whose place cannot be told: `/c/x` and `/tmp/x` are in Git Bash's own tree, `C:x` in
+/// another drive's current folder.
+fn placeless(p: &S, cwd: &PStr) -> bool {
+    plat::resolve(&p.0.b, &cwd.b, OsKind::HOST).is_none()
+}
+
 /// skills::risk::_outside: the real path is outside the work tree.
 pub fn outside(p: &S, at: Place) -> bool {
     let Some(top) = at.top else { return true };
+    let p = &as_path(p);
+    if placeless(p, at.cwd) {
+        return true;
+    }
     let real = sutil::abs_path(&full(p, at.cwd));
     real.is_none_or(|r| !within(&r, top))
 }
@@ -117,7 +136,11 @@ pub fn read_outside(seg: &S, at: Place) -> bool {
     }
     let w = words(seg);
     let parts = w.iter().skip(1).filter(|t| !t.is_empty());
-    parts.flat_map(path_parts).any(|p| {
+    let parts = parts.map(as_path).flat_map(|t| path_parts(&t));
+    parts.into_iter().any(|p| {
+        if placeless(&p, at.cwd) {
+            return true;
+        }
         let abs = full(&p, at.cwd);
         let there = || sutil::exists(&abs) || sutil::is_link(&abs);
         steps_out(&p, at.cwd, top) || (there() && outside(&p, at))
@@ -146,12 +169,16 @@ pub fn path_parts(t: &S) -> Vec<S> {
 /// skills::risk::_steps_out: a path with a `..` step leaves the work tree when its steps are taken as
 /// written.
 pub fn steps_out(p: &S, cwd: &PStr, top: &PStr) -> bool {
+    let p = &as_path(p);
     let steps = p.fields(b'/');
     if !steps.iter().any(|x| *x == "..") {
         return false;
     }
     let mut at: Vec<S> = Vec::new();
-    if !p.0.b.starts_with(b"/") {
+    let whole = util::rooted(&p.0.b);
+    // (`C:` is the first step of a path with a drive)
+    let slash = if whole { &p.0.b } else { &cwd.b }.starts_with(b"/");
+    if !whole {
         at = S(cwd.clone()).fields(b'/');
         at.retain(|x| !x.is_empty());
     }
@@ -164,7 +191,12 @@ pub fn steps_out(p: &S, cwd: &PStr, top: &PStr) -> bool {
             at.push(x);
         }
     }
-    let n = perl::cat(&[&s("/"), &perl::join("/", &at)]);
+    let root = if slash || OsKind::HOST == OsKind::Unix {
+        "/"
+    } else {
+        ""
+    };
+    let n = perl::cat(&[&s(root), &perl::join("/", &at)]);
     !within(&n.0, top)
 }
 
@@ -204,6 +236,10 @@ fn target_outside(t: &S, at: Place) -> bool {
     let t = t.with_all(r#"\A"|"\z"#, "", "");
     if t.is_empty() {
         return false;
+    }
+    let t = as_path(&t);
+    if placeless(&t, at.cwd) {
+        return true;
     }
     let b = &t.0.b;
     let away = ["~", "$HOME", "${HOME}", "/", "../"];
@@ -294,4 +330,47 @@ fn tracked(cwd: &PStr, f: &PStr) -> bool {
     let args = ["ls-files", "--error-unmatch", "--"];
     let r = gitfacts::ran(&cwd.b, &args, Some(&f.b));
     r.exit == 0 && r.whole()
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    /// A word that leaves the work tree by a drive, a backslash or Git Bash's own root asks; one inside
+    /// does not.
+    #[test]
+    fn words_outside_on_windows() {
+        let (cwd, top) = (
+            PStr::ascii("C:/no-such/repo/app"),
+            PStr::ascii("C:/no-such/repo"),
+        );
+        let at = Place {
+            cwd: &cwd,
+            top: Some(&top),
+        };
+        for w in [
+            "C:/Windows/win.ini",
+            r"C:\\Windows\\win.ini",
+            "C:x",
+            "/c/Users/x",
+            "/etc/passwd",
+            "../../x",
+            r"'..\..\x'",
+            r"'\Windows\win.ini'",
+            r"--file='C:\Windows\win.ini'",
+        ] {
+            assert!(read_outside(&s(&format!("cat {w}")), at), "cat {w}");
+            assert!(write_outside(&s(&format!("cp a {w}")), at), "cp a {w}");
+        }
+        // (a file that is not there is no reason to ask before a read, as on unix)
+        assert!(write_outside(&s("cp a D:/no-such"), at));
+        for w in [
+            "src/a.rs",
+            r"'src\a.rs'",
+            "../lib/a",
+            "C:/no-such/repo/app/a",
+        ] {
+            assert!(!read_outside(&s(&format!("cat {w}")), at), "cat {w}");
+        }
+    }
 }

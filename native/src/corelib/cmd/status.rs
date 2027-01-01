@@ -146,9 +146,7 @@ fn session_lines(
     // (a missing --cwd: this process's folder)
     let here = match cwd {
         Some(c) => Some(c.to_vec()),
-        None => std::env::current_dir()
-            .ok()
-            .map(|d| fs::os_text(d.as_os_str())),
+        None => fs::here(),
     };
     let find = || gsd::transcript_path(Some(sid), None, &[here.as_deref()]);
     let fresh = |j: &Val, t: Option<&[u8]>| rulings_count::count_fresh(rc, j, t);

@@ -66,9 +66,7 @@ fn allow_files(cwd: Option<&[u8]>) -> Vec<Vec<u8>> {
     f.push(util::join(&[&fs::home(), b"/.claude/settings.json"]));
     let cwd = match cwd {
         Some(c) => Some(c.to_vec()),
-        None => std::env::current_dir()
-            .ok()
-            .map(|d| fs::os_text(d.as_os_str())),
+        None => fs::here(),
     };
     let top = cwd
         .as_deref()
@@ -109,7 +107,7 @@ fn rule_folders(rc: &RunCtx, file: &[u8]) -> Vec<Vec<u8>> {
             // what follows the last quote, parenthesis or blank before it
             let cut = |c: &u8| matches!(c, b'"' | b'\'' | b'(' | b' ' | 0x09..=0x0d);
             let start = s[..end].iter().rposition(cut).map_or(0, |n| n + 1);
-            if s[start..end].starts_with(b"/") {
+            if util::rooted(&s[start..end]) {
                 out.push(s[start..end].to_vec());
             }
             from = end + tail.len();

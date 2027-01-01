@@ -8,6 +8,7 @@ use super::core_calls;
 use super::heal::Recipe;
 use super::live::{self, PidState};
 use super::perl::{self, S};
+use super::prune_paths::plain;
 use super::risk;
 use super::sctx::{self, Record, Sctx};
 use super::spec;
@@ -634,7 +635,7 @@ pub fn expected_outputs(text: &PStr) -> Option<Vec<PStr>> {
     let t = S(text.clone());
     let m = t.cap(r"^\s*expected outputs:[ \t]*(.*?)[ \t]*$", "m")?;
     let words = m.s(1).with_all(r"[\s,]+", "", "\n").lines();
-    let words = words.into_iter().filter(|w| w.0.b.starts_with(b"/"));
+    let words = words.into_iter().filter(|w| util::rooted(&w.0.b));
     Some(words.map(|w| w.with(r"[,;]+\z", "", "").0).collect())
 }
 
@@ -711,8 +712,9 @@ fn runnable(cmd: &PStr, cwd: &PStr) -> bool {
     if BUILTIN.iter().any(|b| util::is(&first, b)) {
         return true;
     }
+    let first = plain(&first, crate::plat::OsKind::HOST);
     if first.b.contains(&b'/') {
-        let p = if first.b[0] == b'/' {
+        let p = if util::rooted(&first.b) {
             first
         } else {
             glue(&[cwd, &"/", &first])

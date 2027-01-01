@@ -144,7 +144,7 @@ fn start_text(p: &PStr) -> String {
 
 /// A field that is a plain text starting with `/`.
 fn rooted(v: &Val, key: &str) -> Option<PStr> {
-    util::plain_at(v, key).filter(|p| p.b.first() == Some(&b'/'))
+    util::plain_at(v, key).filter(|p| util::rooted(&p.b))
 }
 
 /// jobrec::caller_ok: the owner, or why this caller may not write: `no-record`, `parent`.
@@ -250,7 +250,7 @@ fn output_path(
             b: end(&p.b).to_vec(),
             utf8: p.utf8,
         };
-        line.b.first() == Some(&b'/')
+        util::rooted(&line.b)
             && !line.b.contains(&b'\n')
             && (2..=1025).contains(&util::length(&line))
     });

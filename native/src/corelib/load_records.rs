@@ -126,7 +126,7 @@ fn locked<T>(rc: &RunCtx, f: impl FnOnce() -> Result<T, Died>) -> Result<Option<
 }
 
 fn rename(from: &[u8], to: &[u8]) -> bool {
-    std::fs::rename(fs::path(from), fs::path(to)).is_ok()
+    fs::rename(&fs::path(from), &fs::path(to)).is_ok()
 }
 
 fn unlink(dir: &[u8], name: &[u8]) {

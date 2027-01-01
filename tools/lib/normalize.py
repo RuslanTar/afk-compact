@@ -493,6 +493,10 @@ class Side:
         self.t0 = c.get("t0") if isinstance(c.get("t0"), int) else None
         self.elapsed = (c.get("elapsed_ms") or 0) / 1000.0
         self.t1 = None if self.t0 is None else self.t0 + self.elapsed
+        # what t0, a whole second, leaves off the real start: a call started at .99 of a second writes
+        # its files that much later than t1 says (a replay names it; mtime_class)
+        f = c.get("t0_frac")
+        self.t0_frac = f if isinstance(f, float) and 0 <= f < 1 else 0.0
         self.tmp_len = (rec.get("lens") or {}).get("TMP")
         import callrec
         # the TZ the call ran with (every golden record sets one; a session record keeps one
@@ -629,7 +633,7 @@ class Side:
             if not isinstance(m, (int, float)) or self.t0 is None:
                 return None
             kept = b is not None and b.get("mtime") == m
-            written = self.t0 - 1 <= m <= self.t1 + 1
+            written = self.t0 - 1 <= m <= self.t1 + self.t0_frac + 1
         else:
             # a recording: mtime_rel, seconds from the call's start (clock.t0): whole seconds, or
             # with the fraction in a recording with flags.mtime_exact
@@ -1012,6 +1016,7 @@ DEVINO = re.compile(r"^(\d+):(\d+)$")
 _ZONES = {}
 
 
+POSIX_ZONE = re.compile(r"(?:<[A-Za-z0-9+-]+>|[A-Za-z]{3,})([+-]?)([0-9]{1,2})(?::([0-5][0-9]))?")
 FIXED_ZONE = re.compile(r"(?:Etc/)?(?:UTC|UCT|GMT|Zulu|Universal|Greenwich)(?:([+-])(1[0-4]|[0-9]))?|(?:Etc/)?(?:GMT0|UTC0)")
 
 
@@ -1026,6 +1031,11 @@ def zone_offset(tz, epoch):
         # a fixed zone needs no zone data (Python on Windows has none without tzdata);
         # Etc/GMT-3 is UTC+3 (POSIX signs)
         return -int(fixed.group(1) + fixed.group(2)) * 3600 if fixed.group(2) else 0
+    # a POSIX zone with no summer time (`<+0530>-5:30`, `JST-9`)
+    posix = POSIX_ZONE.fullmatch(tz)
+    if posix:
+        h, m = int(posix.group(2)), int(posix.group(3) or 0)
+        return (1 if posix.group(1) == "-" else -1) * (h * 3600 + m * 60)
     z = _ZONES.get(tz, False)
     if z is False:
         z = None
@@ -3179,7 +3189,7 @@ def _modes_differ(a, b, windows):
     return a != b if ra is None or rb is None else ra != rb
 
 
-def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stock_refresh=None, windows=False, times=None):
+def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stock_refresh=None, windows=False, times=None, native=False):
     """Differences between two records of the same call (expected a, actual b). mode "compare":
     two recordings (tools/golden-record --compare); "replay": a recording and a replay of it.
     stock_refresh (a replay of another helper than the reference): a callable that, given the
@@ -3188,12 +3198,14 @@ def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stoc
     this cannot be known (None, with the reason as stock_refresh.why); the git-index rule's
     refresh exemption holds only for True. None: the actual side is the reference's own replay.
     windows: the actual side ran on Windows, so of a mode only the read-only bit is compared.
+    native: the actual side is a native helper's: an index that it kept and the recorded refresh call
+    replaced is PF-1, no difference.
     times (a dict), when given, gets the seconds spent added: `define` (the values the inputs
     pin and each side's definitions), `prime` (each side's numbering) and `compare` (the rest)."""
     c0 = time.monotonic()
     phases = {} if times is not None else None
     try:
-        return _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, phases)
+        return _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, phases, native)
     finally:
         if times is not None:
             for k, v in phases.items():
@@ -3201,7 +3213,7 @@ def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stoc
             times["compare"] = times.get("compare", 0.0) + (time.monotonic() - c0) - sum(phases.values())
 
 
-def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, times):
+def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, times, native=False):
     clockless = ra.get("clock", {}).get("now") is None
     c0 = time.monotonic()
     pinned = pinned_inputs(rules, ra, ba) if mode != "compare" else {}
@@ -3310,7 +3322,12 @@ def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows
                 ka_, kb_ = sa.kept(ka[nk]), sb.kept(kb[nk])
                 refreshed = (ka_ is not None and kb_ is not None and ka_ != kb_
                              and (mode == "compare" or (ka_ and not kb_)))
-                if refreshed and mode != "compare" and stock_refresh is not None:
+                # PF-1 (cli.json port_fixes): a native helper's git never takes the index lock, so an
+                # index that Perl's `git status` found stale and rewrote when recorded is left as it was;
+                # whether it was stale is the recording's timing, so no list can name these records
+                if not refreshed and native and mode != "compare" and ka_ is False and kb_ is True:
+                    refreshed = True
+                elif refreshed and mode != "compare" and stock_refresh is not None:
                     # only where the reference itself replaces it in a replay of this record: a
                     # port that takes the optional lock in a repo Perl's git status never reads
                     # (another worktree, a clone) or where Perl runs no status is a difference

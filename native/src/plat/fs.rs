@@ -47,8 +47,21 @@
 
 use std::path::PathBuf;
 
-/// util::dirname: `.` without a `/`; the part before the last `/` run, `/` for a root child.
+/// util::dirname: `.` without a `/`; the part before the last `/` run, `/` for a root child. On Windows never
+/// shorter than the path's root: a walk up from `C:/x` ends at `C:/`, not at `C:` and then `.`, the current folder.
+/// (`//a` names a server and no share, so it has no such root.)
 pub fn dirname(p: &[u8]) -> Vec<u8> {
+    let parts = p.split(|&c| c == b'/').filter(|x| !x.is_empty()).count();
+    match super::OsKind::HOST {
+        super::OsKind::Windows if !(p.starts_with(b"//") && parts < 2) => {
+            super::parent(p, super::OsKind::Windows)
+        }
+        _ => cut_name(p),
+    }
+}
+
+/// util::dirname's text rule alone.
+pub(super) fn cut_name(p: &[u8]) -> Vec<u8> {
     if !p.contains(&b'/') {
         return b".".to_vec();
     }
@@ -192,6 +205,29 @@ pub fn size_and_id(p: &[u8], m: &std::fs::Metadata) -> Option<(u64, String)> {
 #[cfg(windows)]
 pub fn name_id(p: &[u8]) -> std::io::Result<String> {
     open_id(&open_to_look(p)?)
+}
+
+/// How many names the file at `p` has; None when that cannot be read.
+pub fn links(p: &[u8]) -> Option<u64> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata(path(p)).ok().map(|m| m.nlink())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Foundation::HANDLE;
+        use windows_sys::Win32::Storage::FileSystem::{
+            BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+        };
+        let f = open_to_look(p).ok()?;
+        // SAFETY: plain data, filled by the call.
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: the handle is f's, open for the call; info lives across it.
+        let got = unsafe { GetFileInformationByHandle(f.as_raw_handle() as HANDLE, &mut info) };
+        (got != 0).then(|| u64::from(info.nNumberOfLinks))
+    }
 }
 
 /// A handle for a file's attributes alone.
@@ -450,6 +486,95 @@ pub fn mkdir_p_then(dir: &[u8], made: fn(&std::path::Path)) -> Result<(), Died> 
             };
             Err(Died::at("mkdir", dir, &e))
         }
+    }
+}
+
+/// How long a rename waits on Windows for a file that somebody holds open (W-FS-2).
+#[cfg(any(windows, test))]
+const RENAME_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// std::fs::rename, over a file that is there too. Windows refuses it while a reader holds either file
+/// open without delete sharing (a virus scanner, an editor): then again for up to 500 ms (W-FS-2).
+pub fn rename(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        // no wait helps against a folder in the way
+        if !to.is_dir() {
+            let act = || std::fs::rename(from, to).or_else(|_| posix_rename(from, to));
+            return while_held(act, RENAME_WAIT);
+        }
+    }
+    std::fs::rename(from, to)
+}
+
+/// A rename over a file that others hold open with delete sharing: they keep the old one until they
+/// close it, as on unix (Windows 10 1607 on, NTFS). MoveFileEx refuses such a file.
+#[cfg(windows)]
+fn posix_rename(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::Storage::FileSystem::{
+        DELETE, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_RENAME_INFO,
+        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileRenameInfoEx,
+        SetFileInformationByHandle,
+    };
+    // FILE_RENAME_FLAG_REPLACE_IF_EXISTS, FILE_RENAME_FLAG_POSIX_SEMANTICS
+    const FLAGS: u32 = 0x1 | 0x2;
+    // (a relative name would be read against the file, not this process's folder)
+    let name: Vec<u16> = std::path::absolute(to)?.as_os_str().encode_wide().collect();
+    let at = std::mem::offset_of!(FILE_RENAME_INFO, FileName);
+    let size = at + (name.len() + 1) * 2;
+    // u64 words: the structure's alignment
+    let mut buf = vec![0u64; size.max(size_of::<FILE_RENAME_INFO>()).div_ceil(8)];
+    let info = buf.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+    // SAFETY: buf is zeroed, aligned and holds the structure with the whole name and its end.
+    unsafe {
+        (*info).Anonymous.Flags = FLAGS;
+        (*info).FileNameLength = (name.len() * 2) as u32;
+        let to = buf.as_mut_ptr().cast::<u8>().add(at).cast::<u16>();
+        std::ptr::copy_nonoverlapping(name.as_ptr(), to, name.len());
+    }
+    let f = std::fs::OpenOptions::new()
+        .access_mode(DELETE)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(from)?;
+    // SAFETY: f is open for the call, which reads `size` bytes of buf.
+    let ok = unsafe {
+        SetFileInformationByHandle(
+            f.as_raw_handle() as HANDLE,
+            FileRenameInfoEx,
+            buf.as_ptr().cast(),
+            size as u32,
+        )
+    };
+    if ok != 0 {
+        return Ok(());
+    }
+    Err(std::io::Error::last_os_error())
+}
+
+/// `act` again every 10 ms while Windows says that somebody else holds the file, for `wait` at most.
+#[cfg(any(windows, test))]
+fn while_held(
+    mut act: impl FnMut() -> std::io::Result<()>,
+    wait: std::time::Duration,
+) -> std::io::Result<()> {
+    // ERROR_ACCESS_DENIED (a replace of an open file), ERROR_SHARING_VIOLATION
+    const HELD: [i32; 2] = [5, 32];
+    let start = std::time::Instant::now();
+    loop {
+        match act() {
+            Err(e) if e.raw_os_error().is_some_and(|n| HELD.contains(&n)) => {
+                if start.elapsed() >= wait {
+                    return Err(e);
+                }
+            }
+            done => return done,
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
     }
 }
 
@@ -721,7 +846,9 @@ pub fn real_uid() -> Option<u32> {
 /// it, so it never falls back to HOME; std's home_dir reads HOME first, hence the libc call.
 /// The Linux builds are musl, whose getpwuid_r reads /etc/passwd (and asks nscd), not the name
 /// services of a glibc perl: an account known only to those has no home here, and the consent
-/// keys take their safe values. Windows: none until RW pins a source (native/README.md).
+/// keys take their safe values. Windows: the profile folder of this process's own token
+/// (GetUserProfileDirectoryW), in W-PATH-1's form, never USERPROFILE; None when the system does not say
+/// or names no absolute path.
 pub fn account_home() -> Option<Vec<u8>> {
     #[cfg(unix)]
     {
@@ -755,8 +882,39 @@ pub fn account_home() -> Option<Vec<u8>> {
     }
     #[cfg(windows)]
     {
-        None
+        let dir = super::output_form(&win_profile_dir()?, super::OsKind::Windows);
+        // (a name that is not Unicode has no faithful form here)
+        let told = super::is_absolute(&dir, super::OsKind::Windows)
+            && !dir.windows(3).any(|c| c == "\u{fffd}".as_bytes());
+        told.then_some(dir)
     }
+}
+
+/// The profile folder of the user this process runs as, as the system writes it.
+#[cfg(windows)]
+fn win_profile_dir() -> Option<Vec<u8>> {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Security::TOKEN_QUERY;
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    use windows_sys::Win32::UI::Shell::GetUserProfileDirectoryW;
+    let mut tok: HANDLE = std::ptr::null_mut();
+    // SAFETY: the current process's pseudo handle; tok is filled by the call.
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut tok) } == 0 {
+        return None;
+    }
+    let mut len = 0u32;
+    // SAFETY: a size query (no buffer); tok is open.
+    unsafe { GetUserProfileDirectoryW(tok, std::ptr::null_mut(), &mut len) };
+    let mut buf = vec![0u16; len as usize];
+    // SAFETY: buf holds `len` units and lives across the call; tok is open.
+    let got = len != 0 && unsafe { GetUserProfileDirectoryW(tok, buf.as_mut_ptr(), &mut len) } != 0;
+    // SAFETY: tok is this function's own handle, closed once.
+    unsafe { CloseHandle(tok) };
+    if !got {
+        return None;
+    }
+    let end = buf.iter().position(|&c| c == 0)?;
+    Some(String::from_utf16_lossy(&buf[..end]).into_bytes())
 }
 
 /// W-PATH-4's Windows home from the values of HOME and USERPROFILE (None: unset): HOME when
@@ -831,6 +989,12 @@ fn cwd() -> Vec<u8> {
             .map(|d| super::output_form(d.to_string_lossy().as_bytes(), super::OsKind::Windows))
             .unwrap_or_default()
     }
+}
+
+/// The current folder as a path of this helper's: unix its bytes, Windows W-PATH-1's form; None when
+/// it cannot be read.
+pub fn here() -> Option<Vec<u8>> {
+    os_bytes(&std::env::current_dir().ok()?)
 }
 
 /// An OS path's bytes: unix as they are; Windows in W-PATH-1's output form (std's
@@ -920,6 +1084,21 @@ mod tests {
         assert_eq!(h(Some(""), Some("")), "");
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn a_walk_up_ends_at_the_drive() {
+        for (p, want) in [
+            ("C:/a/b", "C:/a"),
+            ("C:/a", "C:/"),
+            ("C:/", "C:/"),
+            ("//s/t/a", "//s/t/"),
+            ("//s/t/", "//s/t/"),
+        ] {
+            assert_eq!(d(p), want, "{p}");
+        }
+        assert_eq!((d("a/b"), d("a")), ("a".to_string(), ".".to_string()));
+    }
+
     #[test]
     fn dirname_and_basename_follow_util_pm() {
         // Each pair as `perl -e 'require "util.pm"; print util::dirname($ARGV[0])'` gives it.
@@ -978,11 +1157,20 @@ mod tests {
         // `mkdir <base>/x/y/f: File exists`); a folder is no readable file (PF-5), with or
         // without max.
         let file_as_dir = f.join("z");
-        let err = mkdir_p(file_as_dir.to_str().unwrap().as_bytes()).unwrap_err();
-        assert_eq!(
-            err.to_string(),
-            format!("mkdir {}: File exists", f.display())
-        );
+        let form = |p: &std::path::Path| {
+            String::from_utf8(crate::plat::output_form(
+                &os_text(p.as_os_str()),
+                crate::plat::OsKind::HOST,
+            ))
+            .unwrap()
+        };
+        let err = mkdir_p(form(&file_as_dir).as_bytes())
+            .unwrap_err()
+            .to_string();
+        let want = format!("mkdir {}: ", form(&f));
+        assert!(err.starts_with(&want), "{err}");
+        #[cfg(unix)]
+        assert_eq!(err, format!("{want}File exists"));
         assert_eq!(read_file(deep_b, None), None);
         assert_eq!(read_file(deep_b, Some(10)), None);
         std::fs::remove_dir_all(&base).unwrap();
@@ -1367,6 +1555,69 @@ mod tests {
         assert_eq!(got, want);
         assert_eq!(got[0], got[2], "stat follows the link");
         assert_eq!(got[3], "undef");
+    }
+
+    /// W-FS-2: a rename is tried again while a reader holds the file, and no longer than the wait;
+    /// another error is the answer at once.
+    #[test]
+    fn a_rename_waits_for_a_reader() {
+        use std::io::{Error, ErrorKind};
+        use std::time::{Duration, Instant};
+        for held in [5, 32] {
+            let mut left = 3;
+            let act = || {
+                left -= 1;
+                match left {
+                    0 => Ok(()),
+                    _ => Err(Error::from_raw_os_error(held)),
+                }
+            };
+            assert!(while_held(act, RENAME_WAIT).is_ok(), "{held}");
+            assert_eq!(left, 0);
+        }
+        let (t, wait) = (Instant::now(), Duration::from_millis(60));
+        let e = while_held(|| Err(Error::from_raw_os_error(32)), wait).unwrap_err();
+        assert_eq!(e.raw_os_error(), Some(32));
+        assert!(t.elapsed() >= wait);
+        let mut n = 0;
+        let gone = || {
+            n += 1;
+            Err(Error::from(ErrorKind::NotFound))
+        };
+        assert!(while_held(gone, RENAME_WAIT).is_err());
+        assert_eq!(n, 1);
+    }
+
+    /// W-FS-2 on Windows: a file that a reader holds open with delete sharing is replaced, and the reader
+    /// keeps the old text; without that sharing the rename fails after its wait and the file stays.
+    #[cfg(windows)]
+    #[test]
+    fn a_rename_over_an_open_file() {
+        use std::io::Read;
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = crate::testkit::fresh_dir("rename-open").unwrap();
+        let (new, file) = (d.join("new"), d.join("caf\u{e9}"));
+        let open = |share: u32| {
+            let mut o = std::fs::OpenOptions::new();
+            o.read(true).share_mode(share).open(&file).unwrap()
+        };
+        std::fs::write(&file, "old").unwrap();
+        std::fs::write(&new, "new").unwrap();
+        let mut reader = open(7);
+        rename(&new, &file).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        let mut t = String::new();
+        reader.read_to_string(&mut t).unwrap();
+        assert_eq!(t, "old");
+        drop(reader);
+        std::fs::write(&new, "newer").unwrap();
+        let held = open(3);
+        let t = std::time::Instant::now();
+        assert!(rename(&new, &file).is_err());
+        assert!(t.elapsed() >= RENAME_WAIT);
+        drop(held);
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// owned_by_me: a file this test makes is this user's; one the system owns is not (unix:

@@ -5,7 +5,7 @@
 
 use super::evidence::{self, Caps, Row, Status};
 use super::rc::{RunCtx, number};
-use super::transcript_tail::{temp_folder, temp_paths};
+use super::transcript_tail::{temp_env, temp_folder, temp_paths};
 use super::{sidecar, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::{self, OsKind, fs};
@@ -33,7 +33,7 @@ pub(super) fn temp_root(p: &PStr) -> bool {
     if b.starts_with(b"/tmp/") || b.starts_with(b"/var/folders/") {
         return true;
     }
-    let env = util::env("TMPDIR");
+    let env = temp_env();
     let Some(t) = temp_folder(env.as_deref()) else {
         return false;
     };
@@ -107,7 +107,7 @@ pub fn candidates(sid_dir: &[u8], transcript: Option<&[u8]>) -> Vec<PStr> {
             }
         }
     } else {
-        for p in temp_paths(transcript, util::env("TMPDIR").as_deref()) {
+        for p in temp_paths(transcript, temp_env().as_deref()) {
             found.cited(PStr::bytes(&p));
         }
     }

@@ -9,6 +9,7 @@ use super::core_calls;
 use super::jobs::{self, Current, RecipeRun, Verified};
 use super::live::with_lock;
 use super::perl::S;
+use super::prune_paths::plain;
 use super::sctx::{self, Identity, Sctx};
 use super::stamps::{json_encode, sha256_file};
 use super::store::{self, read_manifest};
@@ -98,8 +99,8 @@ pub fn script_state(r: &Recipe, edir: &PStr) -> &'static str {
     let Some(script) = r.script.as_ref().filter(|s| !s.b.is_empty() && s.b != b"0") else {
         return "none";
     };
-    let abs = if script.b[0] == b'/' {
-        script.clone()
+    let abs = if util::rooted(&script.b) {
+        plain(script, crate::plat::OsKind::HOST)
     } else {
         let bucket = S(edir.clone()).with(r"/evidence/[^/]+\z", "", "").0;
         glue(&[&bucket, &"/", script])
@@ -338,7 +339,7 @@ fn recipe_run(
     };
     let text = S(recipe.text.clone());
     let cwd = text.cap(r"^\s*cwd:[ \t]*(\S.*?)[ \t]*$", "m");
-    let cwd = cwd.map(|m| m.s(1).0).filter(|d| d.b.starts_with(b"/"));
+    let cwd = cwd.map(|m| m.s(1).0).filter(|d| util::rooted(&d.b));
     let v1 = match recipe_state(recipe, edir) {
         "missing" => ("fail", "recipe not in MANIFEST".to_string()),
         "differs" => ("fail", "recipe differs from its MANIFEST sha".to_string()),

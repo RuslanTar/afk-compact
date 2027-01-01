@@ -469,6 +469,22 @@ class HelperEnv(unittest.TestCase):
         self.assertEqual(replay_os.helper_env(env, "perl", "C:\\p", True)["TEMP"], "C:\\T\\replay-1\\tmpdir")
 
 
+class StateHome(unittest.TestCase):
+    """XDG_STATE_HOME counts for a helper only with a `/` first: a native one on Windows gets the recorded
+    folder as a user of Git Bash writes it."""
+
+    def test_the_native_helpers_form(self):
+        def of(v, helper="cmd=C:/p/store.exe", windows=True, stock=False):
+            return replay_os.helper_env({"XDG_STATE_HOME": v}, helper, "C:/p", windows, stock=stock)["XDG_STATE_HOME"]
+        self.assertEqual(of("C:\\t\\replay-1/xdg"), "/c/t/replay-1/xdg")
+        self.assertEqual(of("C:/t/xdg"), "/c/t/xdg")
+        self.assertEqual(of("relative/x"), "relative/x")
+        self.assertEqual(of("/t/xdg", windows=False), "/t/xdg")
+        # Perl's own replays keep the value as they had it
+        self.assertEqual(of("C:/t/xdg", helper="cmd=C:/Git/bin/bash.exe $PLUGIN/scripts/x-store"), "C:/t/xdg")
+        self.assertEqual(of("C:/t/xdg", stock=True), "C:/t/xdg")
+
+
 class WindowsRules(unittest.TestCase):
     """ROOT 7 and 8: the records that do not apply on Windows, and why."""
 
@@ -823,6 +839,73 @@ class Replay(unittest.TestCase):
         self.hr.WINDOWS = False
         self.assertNotEqual(rp.replay("rec.json", self.record(pre=[link]), self.blobs)[0], "n/a:windows")
 
+    def test_what_a_native_helper_owes_on_windows(self):
+        ro = self.hr.replay_os
+        rp = self.replayer("--helper", "cmd=port")
+        self.assertTrue(rp.native)
+        for h in ("perl", "cmd=C:/gitbash/bin/bash.exe x-store", "cmd=/usr/bin/perl main.pl"):
+            self.assertFalse(self.replayer("--helper", h).native, h)
+        # the cases that stand in for Git Bash's Perl, a script as the queue program, another
+        # system's view of a native Windows record: each applies to no native helper there
+        self.hr.WINDOWS = True
+        r = self.record()
+        r["env"]["STORE_TEST_CYGDRIVE"] = "$TMP/cyg"
+        r2 = self.record(pre=[fentry(self.disk, "$TMP/x.lock", b'{"impl":"native-win","pid":7}')])
+        for rec, why in ((r, "stands in for Git Bash's Perl"), (r2, "another system's view")):
+            state, diffs = rp.replay("rec.json", rec, self.blobs)
+            self.assertEqual(state, "n/a:windows")
+            self.assertIn(why, diffs[0])
+        # the OS's own answers, and no more than these
+        new = {}
+
+        def put(b):
+            sha = self.hr.callrec.sha256(b)
+            new[sha] = b
+            return sha
+        r = self.record()
+        r["stdout"] = {"sha": put(b"a\nrestart on update: off (default)\n  install: x\n  then start sessions with: y\nb\n")}
+        load = "$ROOT/.sessions/loads/1_2-3_0.1.28_aa.json"
+        text = b'{"host":"h","machine":"0a1b","pid":1}'
+        r["post"]["changed"] = [dict(kind="file", path=load, mode="0600", sha=put(text)),
+                                dict(kind="file", path="$TMP/other", mode="0400", sha=put(text))]
+
+        class Blobs:
+            has, get = staticmethod(lambda s: s in new), staticmethod(lambda s: new[s])
+        e = ro.native_expected(r, Blobs, put, True)
+        self.assertEqual(new[e["stdout"]["sha"]], b"a\nrestart on update: not available on Windows yet\nb\n")
+        a, b = e["post"]["changed"]
+        self.assertEqual((new[a["sha"]], a["mode"]), (b'{"host":"h","pid":1}', "0600"))
+        self.assertEqual((new[b["sha"]], b["mode"]), (text, "0600"))
+        self.assertIs(ro.native_expected(r, Blobs, put, False), r)
+        # a pid record of the recording helper's is this helper's own in the replay, its time kept
+        d = os.path.join(tempfile.mkdtemp(prefix="replay-native-"), ".sessions", "by-pid")
+        self.addCleanup(self.hr.shutil.rmtree, os.path.dirname(os.path.dirname(d)))
+        os.makedirs(d)
+        p = os.path.join(d, "1-2.live-ab.json")
+        with open(p, "wb") as f:
+            f.write(b'{"host":"h","pid":1}')
+        os.utime(p, (1000, 1000))
+        info = {p: {"kind": "file", "raw256": "x"}}
+        ro.native_state(info)
+        with open(p, "rb") as f:
+            got = f.read()
+        self.assertEqual(got, b'{"host":"h","impl":"native-win","pid":1}')
+        self.assertEqual((os.stat(p).st_mtime, info[p]["raw256"]), (1000, self.hr.callrec.sha256(got)))
+        self.assertEqual(ro.drop_impl(got), b'{"host":"h","pid":1}')
+        # an owner in a job's row, blanks or none
+        j = os.path.join(os.path.dirname(os.path.dirname(d)), "jobs.jsonl")
+        with open(j, "wb") as f:
+            f.write(b'{"owner": {"pid": 1, "lstart": "x"}}\n{"owner":{"pid":2}}\n')
+        ro.native_state({j: {"kind": "file"}})
+        with open(j, "rb") as f:
+            self.assertEqual(f.read(), b'{"owner": {"impl":"native-win","pid": 1, "lstart": "x"}}\n{"owner":{"impl":"native-win","pid":2}}\n')
+        # the scanned transcript's device in gsd-scan.json, both ways; no other number
+        b = b'{"dev":66305,"ino":7,"n":66305,"devs":66305,"x":{"dev": 663051}}'
+        there = ro.swap_dev(b, 66305, 18)
+        self.assertEqual(there, b'{"dev":18,"ino":7,"n":66305,"devs":66305,"x":{"dev": 663051}}')
+        self.assertEqual(ro.swap_dev(there, 18, 66305), b)
+        self.assertEqual(ro.recorded_dev({"pre": [{"dev": 5}, {"dev": 5}, {"dev": 6}, {}]}), 5)
+
     def test_a_cmd_reference_gets_no_plugin_root(self):
         # --helper cmd=X --reference cmd=X: this replay is the stock reference (the launcher run
         # through bash.exe on Windows), which sets STORE_PLUGIN_ROOT itself on its native branch
@@ -833,9 +916,11 @@ class Replay(unittest.TestCase):
 
     def test_windows_compares_the_read_only_bit_through_replay(self):
         # the restored file is 0600; the recording's post-state says 0644: on Windows both are
-        # writable (no difference), on unix the mode differs; 0444 differs on both
+        # writable (no difference), on unix the mode differs; 0444 differs on both, but for a native
+        # helper on Windows, which makes no file read-only (platform.json W-FS-1)
         rp = self.replayer("--helper", "cmd=port")
-        for want, windows, state in (("0644", True, "pass"), ("0644", False, "fail"), ("0444", True, "fail")):
+        for want, windows, state in (("0644", True, "pass"), ("0644", False, "fail"), ("0444", True, "pass"),
+                                     ("0444", False, "fail")):
             r = self.record(pre=[fentry(self.disk, "$TMP/f", b"x", "0600")])
             r["post"]["changed"] = [fentry(self.disk, "$TMP/f", b"x", want)]
             self.hr.WINDOWS = windows
@@ -943,6 +1028,63 @@ class Replay(unittest.TestCase):
         self.assertRegex(out.getvalue(), r"(?m)^WARN: 1 record that read pid 1 did not run: no stand-in for pid 1 "
                                          r"\(cannot start /nonexistent/x\.exe")
         self.assertRegex(out.getvalue(), r"(?m)^REPLAY: FAIL \(2 records: 1 pass, 0 fail, 1 not applicable")
+
+    def known_run(self, rows, *more, helper="cmd=port"):
+        """run_records over two records, the first of which differs: (exit, output)."""
+        pairs = [("a.json", self.record()), ("b.json", self.record())]
+        pairs[1][1]["id"] = "T-WIN#2/1/1"
+        pairs[0][1]["exit"] = 9
+        pairs[0][1]["id"] = "T-OTHER#1/2/1"
+        p = os.path.join(self.work, "known.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"known": rows}, f)
+        a = self.hr.parse(["--no-match-length", "--records", self.work, "--helper", helper, "--known", p] + list(more))
+        out = io.StringIO()
+        with mock.patch.object(self.hr.callrec, "iter_records", lambda root: iter(pairs)), contextlib.redirect_stdout(out):
+            return self.hr.run_records(a), out.getvalue()
+
+    def test_known_differences(self):
+        row = {"record": "T-OTHER/2/1", "command": "status", "reason": "as the test wants"}
+        self.assertEqual(self.hr.known_key("U-06 (a #3)#377/34/1"), "U-06 (a #3)/34/1")
+        self.assertEqual(self.hr.known_key("HOOK-LAZY-01#266/full-1/1"), "HOOK-LAZY-01/full-1/1")
+        code, out = self.known_run([row])
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^KNOWN T-OTHER#1/2/1: exit 9 vs 0 \(as the test wants\)")
+        self.assertRegex(out, r"(?m)^REPLAY: PASS \(2 records: 1 pass, 0 fail, 1 known")
+        # a difference that no entry names; a named record that passes; another call; Perl's own replay
+        other = dict(row, record="T-WIN/1/1")
+        for rows, want in (([], r"^FAIL T-OTHER#1/2/1: exit 9"), ([row, other], r"^FAIL T-WIN#2/1/1: it passes, and --known"),
+                           ([dict(row, command="status x")], r"^FAIL T-OTHER#1/2/1: --known names this record for `status x`")):
+            code, out = self.known_run(rows)
+            self.assertEqual(code, 1, out)
+            self.assertRegex(out, "(?m)" + want)
+        code, out = self.known_run([row], helper="perl")
+        self.assertEqual(code, 1, out)
+        # no pattern, no second naming, nothing left out
+        for rows in ([dict(row, record="T-.*/2/1"), row], [row, row], [dict(row, reason=" ")], [dict(row, leg="both")],
+                     [row, dict(row, leg="hidden")], [{"record": "x", "command": "y"}]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                if rows[0]["record"].startswith("T-."):
+                    self.assertEqual(self.known_run(rows)[0], 0)      # it names no record here, and matches none
+                else:
+                    self.assertRaises(SystemExit, self.known_run, rows)
+
+    def test_shares_of_the_records(self):
+        a = self.hr.parse(["--records", self.work, "--share", "2/3", "--procs", "1"])
+        self.assertEqual((a.share, a.procs), ((2, 3), 1))
+        for bad in (["--share", "4/3"], ["--share", "3"], ["--procs", "0"], ["--procs", "1/2"]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertRaises(SystemExit, self.hr.parse, bad)
+        code, out = self.known_run([], "--share", "2/2")
+        self.assertRegex(out, r"(?m)^REPLAY: PASS \(1 records: 1 pass")
+        self.assertEqual(code, 0)
+
+    def test_the_log_folder_s_size(self):
+        f = self.hr.replay_os.same_watch_mb
+        t = b'{"session":{"watch_mb":{"at":1,"mb":%s},"x":1}}'
+        self.assertEqual(f(t % b"0.0135459899902344", t % b"0.0136127471923828"), t % b"0.0135459899902344")
+        self.assertEqual(f(t % b"0.0135", t % b"0.0145"), t % b"0.0145")
+        self.assertEqual(f(b"{}", t % b"0.01"), t % b"0.01")
 
     def test_pid1_kept_by_pid_file_reads_back(self):
         # the by-pid session file the call leaves alone still counts as kept: its restored

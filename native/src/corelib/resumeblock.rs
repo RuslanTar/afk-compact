@@ -120,7 +120,7 @@ pub fn arm(rc: &mut RunCtx, dir: &[u8], sid: &[u8]) {
     if fs::path(&claimed).exists() || fs::path(&armed).is_symlink() || other_live(rc, sid) {
         return;
     }
-    let _ = std::fs::rename(fs::path(&file), fs::path(&armed));
+    let _ = fs::rename(&fs::path(&file), &fs::path(&armed));
 }
 
 /// resumeblock::settle_armed: at a main Stop, an armed block the first turn did not take is settled

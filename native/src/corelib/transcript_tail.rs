@@ -174,6 +174,29 @@ pub(super) fn temp_folder(t: Option<&[u8]>) -> Option<&[u8]> {
     Some(t)
 }
 
+/// The system's temp folder by the environment: TMPDIR; on Windows, where it is rarely set, TEMP or TMP.
+pub(super) fn temp_env() -> Option<Vec<u8>> {
+    if !cfg!(windows) {
+        return util::env("TMPDIR");
+    }
+    let given = |n| util::env(n).filter(|v| !v.is_empty());
+    let t = ["TMPDIR", "TEMP", "TMP"].into_iter().find_map(given)?;
+    Some(crate::plat::output_form(&t, crate::plat::OsKind::HOST))
+}
+
+/// Every `\\` as `/`.
+#[cfg(any(windows, test))]
+fn slashes(b: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let two = b[i..].starts_with(br"\\");
+        out.push(if two { b'/' } else { b[i] });
+        i += 1 + usize::from(two);
+    }
+    out
+}
+
 /// transcript::temp_paths: the temp paths cited in the last 5 MB: under /tmp and /var/folders and the
 /// tasks' outputs, then those under `tmpdir`.
 pub fn temp_paths(path: Option<&[u8]>, tmpdir: Option<&[u8]>) -> Vec<Vec<u8>> {
@@ -181,6 +204,9 @@ pub fn temp_paths(path: Option<&[u8]>, tmpdir: Option<&[u8]>) -> Vec<Vec<u8>> {
         .filter(|p| is_file(p))
         .and_then(|p| util::read_tail(p, 5 * 1024 * 1024));
     let Some(tail) = tail else { return Vec::new() };
+    // (a transcript is JSON: there each `\` of a Windows path is written twice)
+    #[cfg(windows)]
+    let tail = slashes(&tail);
     let mut found = Found::default();
     let anchors: [&[u8]; 3] = [b"/tmp/", b"/var/folders/", b"/tasks/"];
     for w in tail.split(|&c| !in_word(c)) {

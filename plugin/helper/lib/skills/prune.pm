@@ -644,7 +644,7 @@ sub run {
     # folder, so a refusal deletes nothing and lists nothing as deletable.
     my @prot;
     my $pr = _protected_refusal($ctx, $o->{protect} || [], [ @roots, ['cache state folder', cachestate::dir()] ], \@prot);
-    die skills::cli::refuse('protected-root', @$pr) if $pr;
+    die skills::cli::refuse('protected-root', @$pr) if $pr; _not_on_windows();
     @roots = grep { defined $_->[1] && -d $_->[1] } @roots;
 
     my %acc = (docs => [], cited => {});
@@ -756,6 +756,16 @@ sub run {
     push @out, 'read-only folders: nothing deleted there' if $tot{ro_units};
     skills::cli::say($_) for @out;
     return @failed ? 3 : 0;
+}
+
+# On Windows this prune refuses whole: under Git Bash it reads no C:/ path, so it took files that a newer
+# handoff cites for free ones and deleted them. The native helper prunes there. Either sign of Windows
+# counts, so STORE_TEST_OS (util::os) can add the refusal and never take it away.
+sub _not_on_windows {
+    return unless grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os();
+    die skills::cli::refuse('prune-on-windows',
+        'nothing listed, nothing deleted: on Windows only the native helper prunes, and this is the Perl one,',
+        'which cannot read every path there and could delete a file that a handoff cites');
 }
 
 1;

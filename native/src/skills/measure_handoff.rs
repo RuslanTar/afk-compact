@@ -324,7 +324,7 @@ fn gsd_line(d: &Doc, w: &Where, own: impl FnOnce() -> bool) -> Option<PStr> {
         b: util::posix_form(&p.b),
         utf8: p.utf8,
     };
-    if !p.b.starts_with(b"/")
+    if !util::rooted(&p.b)
         && let Some(top) = &w.worktree
     {
         p = glue(&[top, &"/", &p]);
@@ -350,7 +350,7 @@ fn path_bad(p: &PStr, wt: Option<&PStr>) -> Option<&'static str> {
     const OUT: Option<&str> = Some("outside this worktree");
     let s = S(p.clone());
     let state = r"/\.planning/(?:workstreams/[A-Za-z0-9][A-Za-z0-9._-]*/)?STATE\.md\z";
-    if !p.b.starts_with(b"/") || s.m(r"(?:\A|/)\.\.?(?:/|\z)", "") || !s.m(state, "") {
+    if !util::rooted(&p.b) || s.m(r"(?:\A|/)\.\.?(?:/|\z)", "") || !s.m(state, "") {
         return Some("not a GSD STATE.md path");
     }
     let wt = wt?;

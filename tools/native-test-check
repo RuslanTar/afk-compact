@@ -183,6 +183,7 @@ def osp(p):
 
 sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
 import isolate  # noqa: E402
+import win_owner  # noqa: E402
 _ISO = []
 
 
@@ -1193,6 +1194,20 @@ def l_home_env(h, ctx):
         "HOME, USERPROFILE and USERPROFILE" if WINDOWS else "HOME, the account's home and empty")
 
 
+def l_account_home(h, ctx):
+    """W-PATH-4 (native/src/plat/fs.rs account_home), on which the consent keys and settings set rest: the
+    system's answer for this user, whatever HOME, USERPROFILE and the other names of a home say."""
+    sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+    import isolate
+    acct = isolate.account_home() if WINDOWS else account_home() or None
+    acct = home_env_cases(True, acct, acct, None)[0][1] if WINDOWS else acct
+    other = nat(ctx.dir("account-home/other"))
+    changes = {"HOME": other, "USERPROFILE": other, "HOMEDRIVE": other[:2], "HOMEPATH": other[2:], "SystemDrive": "Q:"}
+    got = [h.v("plat_fs", {"fn": "account_home"}, changes=c) for c in (changes, {"HOME": None, "USERPROFILE": None})]
+    want(got == [acct, acct], "{!r}, want {!r}".format(got, acct))
+    return "the system's answer, with HOME and USERPROFILE elsewhere or unset"
+
+
 # run-own-start-args' words: each quoting rule of std's command line (empty, a space, a tab, a
 # quote, backslashes before a quote and at the end, two quotes, a UNC-like run of backslashes),
 # cmd.exe's characters (which no shell reads here) and non-ASCII letters, one outside the BMP; none
@@ -1342,6 +1357,7 @@ LINES = [
     ("append-waits", "W-LOCK-2", l_append_waits),
     ("long-path", "W-PATH-6", l_long_path),
     ("home-env", "W-PATH-4", l_home_env),
+    ("account-home", "W-PATH-4", l_account_home),
     ("non-ascii-path", "W-ENC", l_non_ascii),
     ("argv-non-ascii", "W-ENC", l_argv_non_ascii),
     ("dev-ino-python", "H-5", l_dev_ino_python),
@@ -1467,4 +1483,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    win_owner.own_new_files()
     sys.exit(main(sys.argv[1:]))

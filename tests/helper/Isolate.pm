@@ -1337,7 +1337,9 @@ sub root_problems {
         if ($read) { push @read, [$what, $p]; next }
         push @why, @{ path_problems($p, $roots, what => $what . (defined $s ? " $v, read through STORE_TEST_CYGDRIVE as" : $p eq $v ? '' : " $v, read as")) };
         my $rp = real_path($p);
-        push @why, map { "under $what: $_" } @{ tree_problems($rp, $roots) } if defined $rp && -d $rp && _in($rp, \@rf);
+        # a recording's folder gets some six files a call: the default of 20000 ended a suite after 3,300 calls
+        my $max = $what eq 'STORE_RECORD_DIR' ? 200000 : undef;
+        push @why, map { "under $what: $_" } @{ tree_problems($rp, $roots, $max) } if defined $rp && -d $rp && _in($rp, \@rf);
     }
     my @words = grep { defined } @{ $argv || [] };
     if (defined $cwd && $cwd =~ m{\A/}) {

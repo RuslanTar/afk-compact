@@ -24,8 +24,7 @@ pub fn abs_path(p: &PStr) -> Option<PStr> {
         p = util::cat(&[&env("HOME"), &rest]);
     }
     if !util::is_abs(&p.b) {
-        let cwd = std::env::current_dir().map(|d| fs::os_text(d.as_os_str()));
-        let cwd = util::text(&cwd.unwrap_or_default());
+        let cwd = util::text(&fs::here().unwrap_or_default());
         p = util::cat(&[&cwd, &PStr::ascii("/"), &p]);
     }
     Some(util::abs_path(&p.b).map_or(p, |r| util::text(&r)))

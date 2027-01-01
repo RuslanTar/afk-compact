@@ -51,6 +51,7 @@ WINDOWS = os.name == "nt"
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
 import isolate  # noqa: E402
+import win_owner  # noqa: E402
 _ISO = []
 
 
@@ -336,4 +337,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    win_owner.own_new_files()
     sys.exit(main(sys.argv[1:]))

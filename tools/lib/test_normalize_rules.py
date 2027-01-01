@@ -428,7 +428,7 @@ class GitIndex(unittest.TestCase):
         replaced_same_mode = act(sb, post=[fentry(sb, path, new, "0644", ino=901)], restored=restored)
         self.assertTrue(any("replaced by a new file" in d for d in rdiff(a, sa, replaced_same_mode, sb)))
 
-    def refresh_pair(self, call, recorded_replaced, replay_replaced, mode="replay", stock=None):
+    def refresh_pair(self, call, recorded_replaced, replay_replaced, mode="replay", stock=None, native=False):
         path = "$TMP/repo/.git/index"
         sa, sb = Mem(), Mem()
         old = index([(0o100644, self.OID, b"README.md")], stat=111)
@@ -443,8 +443,17 @@ class GitIndex(unittest.TestCase):
         b = act(sb, call=call, post=[fentry(sb, path, new, "0600", ino=901) if replay_replaced
                                      else fentry(sb, path, old, "0644", ino=900)], restored=restored)
         if stock is not None:
-            return normalize.diff_records(a, sa, b, sb, RULES, {}, pre=False, mode="replay", stock_refresh=stock)
+            return normalize.diff_records(a, sa, b, sb, RULES, {}, pre=False, mode="replay", stock_refresh=stock, native=native)
         return rdiff(a, sa, b, sb)
+
+    def test_a_native_helper_leaves_a_stale_index(self):
+        # PF-1: its git never takes the index lock; any other helper that stops refreshing is a difference
+        never = lambda key: self.fail("asked")    # noqa: E731
+        self.assertEqual(self.refresh_pair(("begin", "--sid"), True, False, stock=never, native=True), [])
+        self.assertNotEqual(self.refresh_pair(("begin", "--sid"), True, False, stock=never), [])
+        # a call that never refreshes, and an index it replaces itself, are judged as ever
+        self.assertNotEqual(self.refresh_pair(("checkpoint", "--sid"), True, False, stock=never, native=True), [])
+        self.assertNotEqual(self.refresh_pair(("begin", "--sid"), False, True, stock=lambda key: False, native=True), [])
 
     def test_a_port_refreshes_only_where_stock_perl_does(self):
         # replaying another helper: the exemption holds only where a stock Perl replay of the same
@@ -1517,7 +1526,7 @@ class Mtimes(unittest.TestCase):
     before it, or set from elsewhere (review of 762cf78: never compared before)."""
     TB = T0 + 5 * 86400
 
-    def pair(self, rec_post_rel, act_mtime, pre_rel=-3600, restored_mtime=None, changed=True):
+    def pair(self, rec_post_rel, act_mtime, pre_rel=-3600, restored_mtime=None, changed=True, frac=None):
         sa, sb = Mem(), Mem()
         pre = fentry(sa, "$TMP/w/copy.md", b"old\n", ino=100001)
         pre["mtime_rel"] = pre_rel
@@ -1531,11 +1540,21 @@ class Mtimes(unittest.TestCase):
         e = fentry(sb, "$TMP/w/copy.md", b"new\n" if changed else b"old\n", ino=700001)
         e["mtime"] = act_mtime
         b = act(sb, post=[e], restored=restored, t0=self.TB)
+        if frac is not None:
+            b["clock"]["t0_frac"] = frac
         return rdiff(a, sa, b, sb)
 
     def test_written_or_kept_on_both_sides(self):
         self.assertEqual(self.pair(0, self.TB + 0.05), [])
         self.assertEqual(self.pair(None, self.TB - 3600, changed=False), [])
+
+    def test_the_window_counts_from_the_real_start(self):
+        # started at .995 of a second, 40 ms on a clock of 15.6 ms steps: the file is 1.05 s past the
+        # whole second t0 names (HOOK and begin records on GitHub's Windows machines, now and then)
+        late = self.TB + 1.0 + 0.2 + 0.03       # the fixture call takes 200 ms
+        self.assertTrue(any("vs set from elsewhere" in x for x in self.pair(0, late)))
+        self.assertEqual(self.pair(0, late, frac=0.995), [])
+        self.assertTrue(any("vs set from elsewhere" in x for x in self.pair(0, late + 1, frac=0.995)))
 
     def test_a_copy_that_keeps_its_sources_mtime_is_caught(self):
         d = self.pair(0, self.TB - 86400)

@@ -1199,6 +1199,79 @@ class RunCase(unittest.TestCase):
         self.assertEqual((state, lines[0]), ("fail", "step 1 (a): exit 1, want 0"))
 
 
+class GitBashNames(unittest.TestCase):
+    """What Git Bash names otherwise than Windows: a process (the sh stub's `$$`) and a folder (/tmp)."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(prefix="lc-names-")
+        self.addCleanup(d.cleanup)
+        self.work = d.name
+
+    def runner(self, **vals):
+        class E:
+            direct, shell = False, ["/bin/sh"]
+        r = LC.Runner.__new__(LC.Runner)
+        r.entry, r.drain = E(), None
+        return r, dict({"WORK": self.work, "PLUGIN": "/c/t/x/p"}, **vals)
+
+    def check(self, r, vals, exp, out=b""):
+        for n, b in ((".stdout", out), (".stderr", b"")):
+            with open(os.path.join(self.work, n), "wb") as f:
+                f.write(b)
+        return r.check(exp, self.work, vals, [], b"", 0, 1.0, None, time.monotonic(), {})
+
+    def stub_wrote(self, pid):
+        with open(os.path.join(self.work, "pids"), "w") as f:
+            f.write("{}\n".format(pid))
+
+    @unittest.skipIf(LC.WINDOWS, "/bin/sh stands in for Git Bash's")
+    def test_the_stubs_pid_is_git_bashs(self):
+        # hook-watchdog step 1: pid 1788 was Git Bash's number, and some Windows process had it too
+        r, vals = self.runner()
+        gone = subprocess.Popen(["/bin/sh", "-c", "exit 0"])
+        gone.wait()
+        self.stub_wrote(gone.pid)
+        ended = []
+        with mock.patch.object(LC.scenarios, "alive", lambda pid: True), mock.patch.object(LC, "WINDOWS", True), \
+                mock.patch.object(LC.os, "kill", lambda *a: ended.append(a[0])):
+            self.assertEqual(self.check(r, vals, {"pids_gone_ms": 200}), [])
+            self.assertEqual(ended, [], "another program's process is left alone")
+            # a Windows entry's stub writes Windows's own number
+            r.entry.direct = True
+            self.assertRegex(" ".join(self.check(r, vals, {"pids_gone_ms": 50})), r"helper processes \[\d+\] still run")
+            self.assertEqual(ended, [gone.pid])
+
+    @unittest.skipIf(LC.WINDOWS, "/bin/sh stands in for Git Bash's")
+    def test_a_helper_that_still_runs_is_found_and_ended(self):
+        r, vals = self.runner()
+        p = subprocess.Popen(["/bin/sh", "-c", "exec sleep 30"])
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.stub_wrote(p.pid)
+        with mock.patch.object(LC, "WINDOWS", True), mock.patch.object(LC.scenarios, "alive", lambda pid: False):
+            bad = self.check(r, vals, {"pids_gone_ms": 100})
+        self.assertRegex(" ".join(bad), r"helper processes \[\d+\] still run")
+        self.assertNotEqual(p.wait(10), 0)
+
+    def test_one_folder_two_spellings(self):
+        # hook-exit-0-empty-stderr step 7: the shim's shell saw /tmp on the step's TEMP, the runner's did not
+        work = "C:\\t\\launcher-cases-1\\c-2"
+        with mock.patch.object(LC, "WINDOWS", True):
+            forms = LC.msys_spellings(work + "\\p", [work, "C:\\t", None])
+        self.assertEqual(forms, ["/c/t/launcher-cases-1/c-2/p", "/tmp/p", "/tmp/launcher-cases-1/c-2/p"])
+        want = forms[0]
+        r, vals = self.runner(PLUGIN=want)
+        r.plugin_forms = forms
+        exp, line = {"stdout": "stub hook Stop root=$PLUGIN fallback=\n"}, "stub hook Stop root={} fallback=\n"
+        for root in forms:
+            self.assertEqual(self.check(r, vals, exp, line.format(root).encode()), [], root)
+        # another folder stays another folder
+        for root in ("/tmp/pp", "/tmp/q/p", "/x/tmp/p", "/tmp"):
+            self.assertTrue(self.check(r, vals, exp, line.format(root).encode()), root)
+        self.assertEqual(LC.one_spelling(b"perl /tmp/p/helper/main.pl", forms, want),
+                         "perl {}/helper/main.pl".format(want).encode())
+
+
 class GitBashStaging(Copy):
     """The sh shim under Git Bash on Windows is staged the unix way (review), mocked here:
     the sh stub and a fake `perl` first on PATH, Git's usr/bin after it, no .exe and no

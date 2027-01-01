@@ -23,6 +23,7 @@ use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::{OsKind, fs, is_absolute};
 use crate::rx::{Flags, Groups, Hay, Rx};
+use crate::skills::prune_paths::{own_name, plain};
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
@@ -631,7 +632,12 @@ const WS: &str = "[A-Za-z0-9][A-Za-z0-9._-]{0,63}";
 /// A GSD phase number (3, 03, 2.1, 12A).
 const PH: &str = r"[0-9]+[A-Za-z]?(?:\.[0-9]+)*";
 /// An absolute folder in an argument.
-const FOLDER: &str = r#"/[^'"\s;&|]+"#;
+const FOLDER: &str = if cfg!(windows) {
+    // by its drive or a backslash too
+    r#"(?:[A-Za-z]:)?[\\/][^'"\s;&|]+"#
+} else {
+    r#"/[^'"\s;&|]+"#
+};
 const PAUSE_FILE: &str = r"(?:HANDOFF\.json|\.continue-here)";
 
 /// A plugin's name, its first `/` and `gsd:` read as Claude Code's command names are.
@@ -655,7 +661,17 @@ fn is_ws(n: &PStr) -> bool {
 /// `=~ $PLAIN_PATH`: an absolute path of plain characters.
 fn plain_path(p: &PStr) -> bool {
     let ok = |c: &u8| c.is_ascii_alphanumeric() || b"._/@+-".contains(c);
-    p.b.len() > 1 && p.b[0] == b'/' && p.b[1..].iter().all(ok)
+    // (Windows: behind its drive)
+    let b = match p.b.as_slice() {
+        [d, b':', b @ ..] if cfg!(windows) && d.is_ascii_alphabetic() => b,
+        b => b,
+    };
+    b.len() > 1 && b[0] == b'/' && b[1..].iter().all(ok)
+}
+
+/// A folder of a command's words; on Windows in this helper's form, Git Bash's `/c/x` too.
+fn command_path(p: PStr) -> PStr {
+    plain(&p, OsKind::HOST)
 }
 
 /// How much of the start is a phase number (`$PH` takes all it can).
@@ -795,7 +811,7 @@ fn root_from_args(a: &Val) -> Option<PStr> {
         r"(?:\A|\s)--(cwd|repo|project-dir)(?:\s+|=){}",
         quoted(FOLDER)
     ));
-    caps(re, &a.plain()?)?.body(2)
+    caps(re, &a.plain()?)?.body(2).map(command_path)
 }
 
 fn is_gsd_cmd(name: &PStr, a: &Val) -> bool {
@@ -966,7 +982,7 @@ fn bash_call(verb: PStr, rest: &PStr) -> Option<BashCall> {
         sub,
         n,
         ws: caps(ws, rest).and_then(|c| c.body(1)),
-        cwd: caps(cwd, rest).and_then(|c| c.body(1)),
+        cwd: caps(cwd, rest).and_then(|c| c.body(1)).map(command_path),
     })
 }
 
@@ -1085,8 +1101,9 @@ fn asks(t: &PStr) -> bool {
 
 // ------------------------------------------------------------------ folders
 
+/// A folder of this very name: Windows opens `x` by `x.` too, and a name from a text often ends in a dot.
 fn is_dir(p: &PStr) -> bool {
-    fs::path(&p.b).is_dir()
+    fs::path(&p.b).is_dir() && own_name(&fs::basename(&p.b), OsKind::HOST)
 }
 
 /// gsd::_gsd_root: the folder holding .planning/ at or above dir; never past a repository's root,
@@ -1211,6 +1228,58 @@ pub fn driver_names(setting: &Val) -> Names {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A path in a command's words, and a workstream named before a full stop.
+    #[cfg(windows)]
+    #[test]
+    fn command_words_on_windows() {
+        let d = crate::testkit::fresh_dir("gsd-words").unwrap();
+        std::fs::create_dir_all(d.join("workstream-b")).unwrap();
+        let at = |n: &str| {
+            let p = fs::os_text(d.join(n).as_os_str());
+            is_dir(&PStr::bytes(&crate::plat::output_form(&p, OsKind::HOST)))
+        };
+        assert_eq!((at("workstream-b"), at("workstream-b.")), (true, false));
+        std::fs::remove_dir_all(&d).unwrap();
+        for w in [
+            r"--cwd C:\work\repo",
+            "--cwd=C:/work/repo",
+            "--cwd '/c/work/repo'",
+            r#"--project-dir "C:\work\repo""#,
+            r"--cwd 'c:\work\repo'",
+            "--repo c:/work/repo",
+        ] {
+            let got = root_from_args(&Val::Str(PStr::ascii(w)));
+            assert_eq!(
+                got.map(|p| p.b).as_deref(),
+                Some(&b"C:/work/repo"[..]),
+                "{w}"
+            );
+        }
+        // (quoted text of a Bash command is blanked before, as in Perl)
+        let found = Some(&b"C:/work/repo"[..]);
+        for (w, want) in [
+            (r"C:\work\repo", found),
+            ("c:/work/repo", found),
+            ("/c/work/repo", found),
+            (r#""C:\work\repo""#, None),
+            ("'/c/work/repo'", None),
+        ] {
+            let c = PStr::ascii(&format!("gsd_run query state.load --ws x --cwd {w}"));
+            let got = bash_calls(&Val::Str(c));
+            let cwd = got.first().and_then(|c| c.cwd.clone()).map(|p| p.b);
+            assert_eq!(cwd.as_deref(), want, "{w}");
+        }
+        for (p, want) in [
+            ("C:/a/b", true),
+            ("/a/b", true),
+            ("C:/a b", false),
+            ("C:a", false),
+            ("C:", false),
+        ] {
+            assert_eq!(plain_path(&PStr::ascii(p)), want, "{p}");
+        }
+    }
 
     #[test]
     fn a_planning_file_under_windows_rules() {

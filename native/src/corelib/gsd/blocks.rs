@@ -295,8 +295,8 @@ mod tests {
             (
                 "the root of arguments",
                 crate::corelib::gsd::root_from_args,
-                " --cwd '/x/y'",
-                "/x/y",
+                " --cwd '/xx/y'",
+                "/xx/y",
             ),
             (
                 "their workstream",

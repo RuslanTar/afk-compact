@@ -4,7 +4,7 @@
 //!
 //! The settings come resolved (`settings_read::Resolved`); Perl also takes a plain hash of values,
 //! which no slice A command passes. On Windows a path is absolute by W-PATH-3's rule
-//! (`plat::is_absolute`), XDG_STATE_HOME's value too.
+//! (`plat::is_absolute`); XDG_STATE_HOME's value by Perl's (`util::state_home`).
 
 use super::ctx::Ctx;
 use super::settings::Source;
@@ -156,7 +156,7 @@ pub fn state_default(ctx: &Ctx, m: Moved) -> Option<Vec<u8>> {
         .strip_prefix(b"~/.local/state")
         .filter(|r| r.len() > 1 && r.starts_with(b"/"));
     if let Some(below) = below
-        && let Some(x) = util::env("XDG_STATE_HOME").filter(|x| util::is_abs(x))
+        && let Some(x) = util::state_home()
     {
         return fs::clean_path(&[x.as_slice(), below].concat(), None);
     }

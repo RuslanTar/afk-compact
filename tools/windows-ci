@@ -17,13 +17,17 @@ Usage:
       after the recording: records hold fixture times (the queue stub's mtime is part of
       queue-state.json's key), and each checkout gives its files the time of that checkout.
       Prints FILE-TIMES: WROTE (...) and exits 0, or GONE lines and exits 1 when a tracked file
-      is missing.
+      is missing. A recording's blobs/ and records/ beside FILE go into one records-<digest>.tar
+      there (a RECORDS: PACKED line): actions/download-artifact opens every file of an artifact at
+      once, and some 20,000 blobs of one shard ended it on Windows with "EMFILE: too many open
+      files", after five tries, on every attempt.
   tools/windows-ci --times-set FILE
       Give each file FILE lists the time FILE gives it (os.utime), then read every time back.
       Prints a MISSING line for a listed file that is not here, a TIME line (at most 20) for one
       whose time is still off, a LINE line for a line not in that format, an UNLISTED line for a
       tracked file FILE does not list (a checkout of another commit; skipped with a WARN line
       when git does not run), and FILE-TIMES: PASS|FAIL (...). Exit 0 on PASS, 1 on a problem.
+      Before that each records-*.tar beside FILE is unpacked there (RECORDS: UNPACKED) and removed.
       Job windows runs it before the replay.
 
 The workflow is written only. Nothing here pushes it, enables it or runs it,
@@ -48,8 +52,10 @@ Rules:
                `shell:` on that step and a plain default shell, no `set +e` in it, and nothing
                after the golden-record call on its line behind ; | or &. The call passes
                --allow-failing-cases (a failing Perl case still gives its records, named in
-               DIR/failed-cases.txt, and the replay runs) and nothing to run.pl after `--` (the
-               records would hold part of the suite). Job windows needs record's success, so
+               DIR/failed-cases.txt, and the replay runs) and to run.pl after `--` exactly
+               RECORD_TAIL, the job's filter and shard (anything else would record another
+               part of the suite; PIN holds their values). One job a shard: the artifact's name
+               ends in the job's index, and job windows takes them all (pattern, merge-multiple). Job windows needs record's success, so
                record runs on every dispatch: no needs, and no `if` but one that holds with
                nothing but the status functions (it reads no inputs or other context).
   TIMES        a step of job record after the golden-record step and before the upload, with no
@@ -77,7 +83,7 @@ Rules:
                downloaded, goes to plugin/scripts/native (the staged plugin copy is then the
                binary's root). In "Replay the golden records" every tools/helper-replay line is
                exactly python -B tools/helper-replay --records D --helper $env:HELPER
-               --reference $env:REFERENCE [--jobs N], and in "Portable scenarios" exactly python -B
+               --reference $env:REFERENCE --known tests/windows/replay-known.json [--procs N], and in "Portable scenarios" exactly python -B
                tools/helper-replay --scenarios --helper $env:HELPER --helper-kind $env:HELPER_KIND
                (another flag can run something else: --selftest, --cases, --plugin DIR; without
                --helper-kind a cmd= helper is neither kind, so a scenario that needs native never
@@ -228,8 +234,7 @@ Rules:
                (name, on and its inputs, permissions, and any env, defaults or concurrency), every
                job and every key of it, each job's steps in their order with every key, compared
                exactly; each `run` line for line, every line (comments and blank lines too), with
-               only trailing whitespace and trailing blank lines ignored. Free: the values (not
-               the names) of job build-native's env, the tool versions it builds with. A step
+               only trailing whitespace and trailing blank lines ignored. A step
                added, removed or moved is a PIN line, and so is any change to a step, named or
                not. No two steps of a job share a name. What is not compared: the comments (the
                header's Windows test rows are COVER's). A change to the workflow fails PIN until the
@@ -239,7 +244,7 @@ Rules:
 The summary line says which rows are named, which of them are partial and which are not
 covered: a named row is not a row that ran.
 """
-import difflib, itertools, json, os, re, shutil, stat, subprocess, sys
+import difflib, hashlib, itertools, json, os, re, shutil, stat, subprocess, sys, tarfile
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -321,6 +326,8 @@ ROUTED_SETTERS = re.compile(r"(?i)(?<![\w-])(?:(?:set|new|get|clear|remove)-vari
 GONE_LINE = ("${} = @(Get-Command bash, sh, git -All -ErrorAction SilentlyContinue | Where-Object "
              "{{ $_.Source -match '\\\\(git|msys[^\\\\]*|mingw[^\\\\]*)\\\\' }})")
 PICK = "Pick the helper"
+# what the recording passes to run.pl: the env's filter and the job's shard
+RECORD_TAIL = ' -- --filter "$FILTER" --shard "$SHARD" tests/helper/cases'
 NATIVE_EXE = "scripts/native/store-windows-amd64.exe"
 # WINDOWS: with build_native the helper is the downloaded build itself, set from this literal, never
 # an input that only names its path (a wrapper whose argument names it would pass a substring
@@ -378,7 +385,7 @@ JOB_RUNS = {
 # equal this file, parsed: see PIN in the docstring.
 PIN_FILE = "tools/lib/windows-ci-pin.yml"
 # (job, key) whose values PIN leaves free: only the key names are compared
-PIN_FREE = {("build-native", "env")}
+PIN_FREE = set()
 # LIVE: the git_bash legs in which each named step must run (its `if` in a job whose steps so far
 # passed). Every leg for the programs, Git Bash present for the sh shim suite, hidden for the
 # steps that hide it.
@@ -886,9 +893,10 @@ class Checker:
             if not re.search(r"\s--allow-failing-cases(?!\S)", b):
                 self.bad("RECORD", "{}: tools/golden-record without --allow-failing-cases: one failing Perl case "
                                    "fails the recording, and the replay does not run".format(where))
-            if re.search(r"\s--(?:\s|$)", b):
-                self.bad("RECORD", "{}: tools/golden-record passes arguments to run.pl after --: the records "
-                                   "would hold part of the suite".format(where))
+            raw = next(ln for ln in code_lines(rec["run"]) if re.search(r"tools/golden-record\b", bare(ln)))
+            if " -- " in b + " " and raw.count(" -- ") != 1 or " -- " in b + " " and RECORD_TAIL not in raw + "\n":
+                self.bad("RECORD", "{}: tools/golden-record passes arguments to run.pl after -- that are not "
+                                   "`{}`: the records would hold another part of the suite".format(where, RECORD_TAIL.strip()))
         for ln in code_lines(rec["run"]):
             b = bare(ln)
             if re.search(r"\bset\s+\+e\b|\bset\s+\+o\s+errexit\b", b):
@@ -948,11 +956,17 @@ class Checker:
             self.bad("WINDOWS", "job windows runs on {}: want windows-latest".format(j.get("runs-on")))
         if "record" not in as_list(j.get("needs")):
             self.bad("WINDOWS", "job windows does not need record")
-        down = [s for s in self.steps("windows") if str(s.get("uses", "")).startswith("actions/download-artifact@")
-                and (s.get("with") or {}).get("name") == artifact]
+        # one artifact a shard: all of them by their pattern, into one folder
+        shards = artifact.replace("-${{ strategy.job-index }}", "-*") if artifact else None
+
+        def takes(s):
+            w = s.get("with") or {}
+            return w.get("name") == artifact if shards == artifact else \
+                w.get("pattern") == shards and w.get("merge-multiple") is True
+        down = [s for s in self.steps("windows") if str(s.get("uses", "")).startswith("actions/download-artifact@") and takes(s)]
         folder = str((down[0].get("with") or {}).get("path", "")).rstrip("/") if down else None
         if artifact and not down:
-            self.bad("WINDOWS", "job windows: no actions/download-artifact step takes {}".format(artifact))
+            self.bad("WINDOWS", "job windows: no actions/download-artifact step takes {}".format(shards))
         if down:
             self.must_fail("job windows step \"{}\"".format(down[0].get("name") or "the records' download"), down[0])
         steps = self.steps("windows")
@@ -963,7 +977,7 @@ class Checker:
                 self.bad("WINDOWS", "job windows step \"{}\": sets HELPER in its env, over the one \"{}\" picked from "
                                     "the helper input".format(s.get("name"), PICK))
         for s in steps:
-            if str(s.get("uses", "")).startswith("actions/download-artifact@") and (s.get("with") or {}).get("name") != artifact:
+            if str(s.get("uses", "")).startswith("actions/download-artifact@") and not takes(s):
                 path = str((s.get("with") or {}).get("path", "")).rstrip("/")
                 if path != NATIVE_DIR:
                     self.bad("WINDOWS", "job windows: the native build goes to {}, want {} (the helper takes the folder "
@@ -978,7 +992,7 @@ class Checker:
                 self.bad("WINDOWS", "job windows: \"{}\" comes after \"Replay the golden records\"".format(PICK))
             self.pick_script(pick)
         for name, words, tail in (("Replay the golden records", "--records " + (folder or "D") + " --helper $env:HELPER"
-                                   " --reference $env:REFERENCE", r"(?: --jobs \d+)?"),
+                                   " --reference $env:REFERENCE --known tests/windows/replay-known.json", r"(?: --procs \d+)?"),
                                   ("Portable scenarios", "--scenarios --helper $env:HELPER --helper-kind "
                                    "$env:HELPER_KIND", "")):
             st = self.step("windows", name)
@@ -992,7 +1006,7 @@ class Checker:
                                     "(another flag can run something else: --selftest answers from the records, --cases runs "
                                     "the cases, --plugin stages another plugin)".format(
                                         name, next(c for c in calls if not re.fullmatch(want, c)), words,
-                                        " [--jobs N]" if tail else ""))
+                                        " [--procs N]" if tail else ""))
             elif not any(" ".join(ln.split()) == "if (-not $env:HELPER) {" for ln in lines):
                 self.bad("WINDOWS", "job windows step \"{}\": no line `if (-not $env:HELPER) {{`: an empty helper must "
                                     "skip with a NOT RUN line, in the script".format(name))
@@ -1661,7 +1675,8 @@ class Checker:
                 if re.search(re.escape(flag) + r"(?![\w-])", ln):
                     self.bad("FULL", "{}: {} {}".format(where, flag, "gives part of the calls to another helper"
                                                          if flag == "--helper-b" else "runs part of the set"))
-            for f in re.findall(r"[\w./\\-]+\.json\b", ln):
+            # (the named differences leave no record out)
+            for f in re.findall(r"[\w./\\-]+\.json\b", ln.replace(" --known tests/windows/replay-known.json ", " ")):
                 self.bad("FULL", "{}: file argument {} runs part of the set".format(where, f))
         # the cases' run: its argument arrays and a helper-replay line that passes one (@a) or --cases
         flags = [f for ln in code_lines(run) if ARRAY_RE.search(ln) or ("tools/helper-replay" in ln and (
@@ -1865,6 +1880,58 @@ def times_write(root, dest, out):
     return 0
 
 
+PACKED = ("blobs", "records")
+
+
+def pack_records(folder, out):
+    """blobs/ and records/ of folder into folder/records-<digest of their names>.tar; 0, or 1 when the
+    archive does not hold every file (then the folders stay)."""
+    files = []
+    for top in PACKED:
+        for d, _, fs in os.walk(os.path.join(folder, top)):
+            files += [os.path.join(d, f) for f in fs]
+    if not files:
+        return 0
+    names = sorted((os.path.relpath(p, folder).replace(os.sep, "/"), p) for p in files)
+    digest = hashlib.sha256("\n".join(n for n, _ in names).encode("utf-8", "surrogateescape")).hexdigest()[:12]
+    dest = os.path.join(folder, "records-{}.tar".format(digest))
+    with tarfile.open(dest, "w", format=tarfile.PAX_FORMAT) as t:
+        for n, p in names:
+            t.add(p, arcname=n, recursive=False)
+    with tarfile.open(dest) as t:
+        held = sorted(m.name for m in t if m.isfile())
+    if held != [n for n, _ in names]:
+        out.write("RECORDS: FAIL ({} holds {} files, want {})\n".format(dest, len(held), len(names)))
+        return 1
+    for top in PACKED:
+        shutil.rmtree(os.path.join(folder, top), ignore_errors=True)
+    out.write("RECORDS: PACKED ({} files into {})\n".format(len(names), os.path.basename(dest)))
+    return 0
+
+
+def unpack_records(folder, out):
+    """Each records-*.tar of folder unpacked there, one file open at a time, and removed; 0, or 1 on a member
+    that is no plain file below blobs/ or records/."""
+    for name in sorted(f for f in (os.listdir(folder) if os.path.isdir(folder) else [])
+                       if re.fullmatch(r"records-[0-9a-f]{12}\.tar", f)):
+        n = 0
+        with tarfile.open(os.path.join(folder, name)) as t:
+            for m in t:
+                parts = m.name.split("/")
+                if not m.isfile() or parts[0] not in PACKED or len(parts) < 2 or any(
+                        x in ("", ".", "..") or "\\" in x or ":" in x for x in parts):
+                    out.write("RECORDS: FAIL ({}: {!r} is no file of a recording)\n".format(name, m.name))
+                    return 1
+                p = os.path.join(folder, *parts)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with t.extractfile(m) as src, open(p, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                n += 1
+        os.remove(os.path.join(folder, name))
+        out.write("RECORDS: UNPACKED ({} files of {})\n".format(n, name))
+    return 0
+
+
 def times_set(root, src, out):
     try:
         with open(src, encoding="utf-8") as f:
@@ -1918,8 +1985,10 @@ def times_set(root, src, out):
 def main(argv, root=REPO, out=None, err=None):
     out, err = out or sys.stdout, err or sys.stderr
     if len(argv) == 2 and argv[0] in ("--times-write", "--times-set"):
-        fn = times_write if argv[0] == "--times-write" else times_set
-        return fn(root, os.path.abspath(argv[1]), out)
+        at = os.path.abspath(argv[1])
+        if argv[0] == "--times-write":
+            return times_write(root, at, out) or pack_records(os.path.dirname(at), out)
+        return unpack_records(os.path.dirname(at), out) or times_set(root, at, out)
     if not argv or argv[0] != "--check":
         err.write(__doc__)
         return 2
