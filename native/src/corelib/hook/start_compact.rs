@@ -7,9 +7,10 @@ use crate::corelib::dispatch::{self, Dated, is_native};
 use crate::corelib::dispatch_open::{has_agent, is_precompute, nonce_of, open_record, text_at};
 use crate::corelib::measure::{self, Given};
 use crate::corelib::resume_build::{self, Ask};
-use crate::corelib::resumeblock::{Claim, Sent, claim, claim_sent};
+use crate::corelib::resumeblock::{Claim, Sent, claim, claim_file, claim_row};
 use crate::corelib::summary_form::native_form;
 use crate::corelib::{nonce, util};
+use crate::exit;
 use crate::jsonc::{self, PStr, Val};
 use crate::lock::{Os, open_rw, os_lock, write_excl};
 use crate::plat::fs::{self, Died};
@@ -119,6 +120,20 @@ fn left(c: &Call) -> Option<i64> {
     Some(limit::within(BUDGET_MS - (clock_ms() - c.t0)))
 }
 
+/// Claims the block and prints it, unless it was claimed before. Perl writes the rows first: they can wait
+/// for a log's lock, and a start that is ended there would have claimed a block that nobody gets.
+fn give(c: &mut Call, nonce: &[u8], block: &PStr, sent: Sent) -> Result<(), Died> {
+    const CHANNEL: &[u8] = b"sessionstart";
+    if claim_file(&c.rc, nonce, CHANNEL)? != Claim::Claimed {
+        return Ok(());
+    }
+    exit::out(&start_json(block.clone()).b);
+    exit::flush_out();
+    claim_row(&mut c.rc, nonce, CHANNEL, sent);
+    measure::shown(&c.rc, block);
+    Ok(())
+}
+
 /// The text of a block, and the lines left out of it.
 fn block_of(
     c: &mut Call,
@@ -151,21 +166,21 @@ fn block_of(
     resume_build::build(&mut c.rc, ask)
 }
 
-/// The text to print, if any. A record's mark is taken once its block is there, after the last wait: a start
+/// Prints the text, if any. A record's mark is taken once its block is there, after the last wait: a start
 /// that is ended before leaves it to another. Until then the start holds the record (`Seen`), so of two
 /// starts at once the other looks at the next one, as in Perl, which takes the mark first: a subagent's start,
 /// whose payload is the main session's own, does not get the block that the main one measures for.
-pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
+pub fn session_compact(c: &mut Call) -> Result<(), Died> {
     let (Some(dir), Some(watch)) = (c.rc.sid_dir(), c.rc.watch().map(<[u8]>::to_vec)) else {
-        return Ok(None);
+        return Ok(());
     };
     let sid = c.rc.sid().unwrap_or(b"").to_vec();
     let now = timefmt::now();
     let all = dispatch::all(&watch, &sid);
     let seen = Seen { dir };
     let by_form = native_form(&c.rc.settings) || all.iter().any(|r| is_native(Some(&r.rec)));
-    if by_form && let Some(text) = native_start(c, &seen, &all)? {
-        return Ok(text.map(start_json));
+    if by_form && native_start(c, &seen, &all)? {
+        return Ok(());
     }
     let recent = |r: &&Dated| !is_precompute(&r.rec) && r.epoch >= now - WINDOW_S;
     let recent: Vec<&Dated> = all.iter().filter(recent).collect();
@@ -200,7 +215,7 @@ pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
             c.rc.note_dispatch(Some(r));
             if !says(r, "resume_pref", "sessionstart") {
                 if seen.take(&nonce)? {
-                    return Ok(None);
+                    return Ok(());
                 }
                 continue;
             }
@@ -221,24 +236,20 @@ pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
         made = Some((nonce, block));
     }
     let Some((nonce, (block, cut))) = made else {
-        return Ok(None);
+        return Ok(());
     };
     let sent = Sent {
         bytes: Some(util::length(&block)),
         nonok: Some(recent.is_empty()),
         cut: Some(cut),
     };
-    if claim_sent(&mut c.rc, nonce.as_bytes(), b"sessionstart", sent)? != Claim::Claimed {
-        return Ok(None);
-    }
-    measure::shown(&c.rc, &block);
-    Ok(Some(start_json(block)))
+    give(c, nonce.as_bytes(), &block, sent)
 }
 
-/// hook.pl _native_start. None: not such a compaction; Some(None): nothing to print. A record that another
-/// start has by the time its mark is due is that one's, and the look begins again without it, as in Perl,
-/// whose second start comes after the mark.
-fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<Option<Option<PStr>>, Died> {
+/// hook.pl _native_start. False: not such a compaction. A record that another start has by the time its mark
+/// is due is that one's, and the look begins again without it, as in Perl, whose second start comes after the
+/// mark.
+fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<bool, Died> {
     let sid = c.rc.sid().unwrap_or(b"").to_vec();
     let now = timefmt::now();
     // a subagent's record older than a start waits for is not this start's either
@@ -258,7 +269,7 @@ fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<Option<Optio
         );
         let rec = o.rec.map(|r| &r.rec);
         if rec.is_none() && !(native_form(&c.rc.settings) && !young) {
-            return Ok(None);
+            return Ok(false);
         }
         let nonce = match rec {
             Some(r) => nonce_of(r),
@@ -299,23 +310,20 @@ fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<Option<Optio
             continue;
         }
         if others {
-            return Ok(Some(None));
+            return Ok(true);
         }
         if block.b.is_empty() {
             // the mod's after-step may still have something to say
             if classic || pre {
                 claim(&mut c.rc, &nonce, b"none")?;
             }
-            return Ok(Some(None));
+            return Ok(true);
         }
         let sent = Sent {
             bytes: Some(util::length(&block)),
             ..Sent::default()
         };
-        if claim_sent(&mut c.rc, &nonce, b"sessionstart", sent)? != Claim::Claimed {
-            return Ok(Some(None));
-        }
-        measure::shown(&c.rc, &block);
-        return Ok(Some(Some(block)));
+        give(c, &nonce, &block, sent)?;
+        return Ok(true);
     }
 }

@@ -43,33 +43,37 @@ pub struct Sent {
 /// resumeblock::claim: makes `<watch>/<sid>/resume-claimed/<nonce>` exclusively, holding the
 /// channel; the one call that makes it writes the row `resume_inject`.
 pub fn claim(rc: &mut RunCtx, nonce: &[u8], channel: &[u8]) -> Result<Claim, Died> {
-    claim_sent(rc, nonce, channel, Sent::default())
+    let who = claim_file(rc, nonce, channel)?;
+    if who == Claim::Claimed {
+        claim_row(rc, nonce, channel, Sent::default());
+    }
+    Ok(who)
 }
 
-/// `claim` of a block that is about to be printed.
-pub fn claim_sent(
-    rc: &mut RunCtx,
-    nonce: &[u8],
-    channel: &[u8],
-    sent: Sent,
-) -> Result<Claim, Died> {
+/// `claim` without its row, for a text that is printed first: from the claim on nobody else gives it, and the
+/// row can wait for the log's lock.
+pub fn claim_file(rc: &RunCtx, nonce: &[u8], channel: &[u8]) -> Result<Claim, Died> {
     let Some(dir) = rc.sid_dir() else {
         return Ok(Claim::NoWatch);
     };
     let file = util::join(&[&dir, b"/resume-claimed/", nonce]);
     if crate::lock::write_excl(&file, &util::join(&[channel, b"\n"]), 0o600)? {
-        let mut row = vec![
-            ("nonce", Val::Str(PStr::bytes(nonce))),
-            ("channel", Val::Str(PStr::bytes(channel))),
-            ("bytes", sent.bytes.map_or(Val::Null, number)),
-            ("nonok_note", sent.nonok.map_or(Val::Null, Val::Bool)),
-        ];
-        row.extend(sent.cut.map(|n| ("cut", Val::Num(Num::Iv(n)))));
-        rc.emit("resume_inject", row);
         return Ok(Claim::Claimed);
     }
     let who = claimed_by(&file);
     Ok(Claim::Taken(who.unwrap_or_else(|| b"unknown".to_vec())))
+}
+
+/// The row of a claim that was made.
+pub fn claim_row(rc: &mut RunCtx, nonce: &[u8], channel: &[u8], sent: Sent) {
+    let mut row = vec![
+        ("nonce", Val::Str(PStr::bytes(nonce))),
+        ("channel", Val::Str(PStr::bytes(channel))),
+        ("bytes", sent.bytes.map_or(Val::Null, number)),
+        ("nonok_note", sent.nonok.map_or(Val::Null, Val::Bool)),
+    ];
+    row.extend(sent.cut.map(|n| ("cut", Val::Num(Num::Iv(n)))));
+    rc.emit("resume_inject", row);
 }
 
 /// The channel a claim file names. The Perl helper makes the file, then writes its channel: a call

@@ -109,10 +109,8 @@ pub fn session_start(c: &mut Call) -> Result<Done, Died> {
         }
     }
     if src == "compact" {
-        return Ok(Done {
-            out: session_compact(c)?,
-            given: Val::Null,
-        });
+        session_compact(c)?;
+        return Ok(Done::default());
     }
     let rc = &mut c.rc;
     if rc.root_ok("handoff_root") {
