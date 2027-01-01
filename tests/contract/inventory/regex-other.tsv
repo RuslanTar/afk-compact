@@ -10,13 +10,13 @@
 # Columns: as in regex.tsv.
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 split, grep/map blocks and s/// statements with a regex literal: 380
+#   S1 split, grep/map blocks and s/// statements with a regex literal: 379
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | wc -l
 #   S2 match positions: pos(), $-[..], $+[..], $#+: 77
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | wc -l
 #   S3 patterns held in strings: re => '...', $NAME_RE = '...': 5
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bre\s*=>\s*[\x27\x22]|\$\w*_RE\s*=\s*[\x27\x22]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | rg --no-config -v -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' | wc -l
-# Rows: 462
+# Rows: 461
 site	scan	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/dispatch.pl:28	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/,/		my @tags = grep { $_ ne '' } split /,/, ($opt->{tags} // '');
 plugin/helper/cmd/hook.pl:299	S1	_open_mod	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]+)-[0-9a-f]+\.json\z/		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
@@ -358,7 +358,6 @@ plugin/helper/lib/skills/prune.pm:337	S1	_mark	1	split	-	-	-	-	-	-	-	linear	-	/\
 plugin/helper/lib/skills/prune.pm:414	S1	_text_parts	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		return [ grep { $_ ne '' } split m{/+}, $r ];
 plugin/helper/lib/skills/prune.pm:449	S1	_info	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @parts = grep { $_ ne '' && $_ ne '.' } split m{/+}, $rf;
 plugin/helper/lib/skills/prune.pm:455	S1	_info	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @rp = grep { $_ ne '' } split m{/+}, $real;
-plugin/helper/lib/skills/prune.pm:765	S1	_not_on_windows	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:msys|cygwin|MSWin32)\z/		return unless grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os();
 plugin/helper/lib/skills/publish.pm:390	S1	run	2	match ; split	- ; -	- ; -	\S ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\S/ ; /\n/		my @tail = grep { /\S/ } split /\n/, skills::util::text($back // '');
 plugin/helper/lib/skills/publish.pm:490	S1	_draft_lines	1	split	-	-	-	-	-	-	-	linear	-	/,/		for my $x (split /,/, $2) {
 plugin/helper/lib/skills/risk.pm:327	S1	_forms	1	split	-	-	-	-	-	-	-	linear	-	/(\|\||&&|[|;&\n])/		my @p = split /(\|\||&&|[|;&\n])/, $dq;

@@ -1,0 +1,164 @@
+{
+ "id": "shim-known-bad-rows",
+ "spec": [
+  "SEL-7",
+  "TGT-1"
+ ],
+ "tags": [
+  "sh"
+ ],
+ "note": "the sh shim, once Windows routes: a marker of either Windows file sends a call to Perl, whichever processor this shell sees (steps 1, 2: the other file's marker; 3: its own; 4: none, native); while nothing routes there every call is Perl's anyway. The Windows entry: entry-known-bad steps 15-18. scripts/native-probe.pl is only looked for here, never run",
+ "steps": [
+  {
+   "argv": [
+    "status"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "PROCESSOR_ARCHITECTURE": "AMD64"
+   },
+   "manifest": [
+    "windows-amd64 exe amd$EXE",
+    "windows-arm64 exe arm$EXE"
+   ],
+   "native": {
+    "amd$EXE": "stub",
+    "arm$EXE": "stub"
+   },
+   "files": {
+    "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/arm$EXE": "",
+    "$WORK/p/scripts/native-probe.pl": "# not run\n"
+   },
+   "expect": {
+    "exit": 0,
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 1
+    }
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl status fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl status fallback=exec-failed\n",
+     "note": "helper=perl reason=exec-failed"
+    }
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "PROCESSOR_ARCHITECTURE": "ARM64"
+   },
+   "manifest": [
+    "windows-amd64 exe amd$EXE",
+    "windows-arm64 exe arm$EXE"
+   ],
+   "native": {
+    "amd$EXE": "stub",
+    "arm$EXE": "stub"
+   },
+   "files": {
+    "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/amd$EXE": "",
+    "$WORK/p/scripts/native-probe.pl": "# not run\n"
+   },
+   "expect": {
+    "exit": 0,
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 1
+    }
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl status fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl status fallback=exec-failed\n",
+     "note": "helper=perl reason=exec-failed"
+    }
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "PROCESSOR_ARCHITECTURE": "AMD64"
+   },
+   "manifest": [
+    "windows-amd64 exe amd$EXE",
+    "windows-arm64 exe arm$EXE"
+   ],
+   "native": {
+    "amd$EXE": "stub",
+    "arm$EXE": "stub"
+   },
+   "files": {
+    "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/amd$EXE": "",
+    "$WORK/p/scripts/native-probe.pl": "# not run\n"
+   },
+   "expect": {
+    "exit": 0,
+    "glob_count": {
+     "$HOME/.local/state/$NAME/native/$MIRROR/scripts/native/*": 1
+    }
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl status fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl status fallback=exec-failed\n",
+     "note": "helper=perl reason=exec-failed"
+    }
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook status",
+    "PROCESSOR_ARCHITECTURE": "ARM64"
+   },
+   "manifest": [
+    "windows-amd64 exe amd$EXE",
+    "windows-arm64 exe arm$EXE"
+   ],
+   "native": {
+    "amd$EXE": "stub",
+    "arm$EXE": "stub"
+   },
+   "files": {
+    "$WORK/p/scripts/native-probe.pl": "# not run\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl status fallback=windows-not-routed\n"
+    },
+    "1": {
+     "stdout": "stub status root=$PLUGIN fallback=\n",
+     "note": "helper=native target=windows-arm64"
+    }
+   }
+  }
+ ]
+}

@@ -3,9 +3,8 @@
 //!
 //! **Handed to Perl** (`End::Perl`), always before anything is deleted: a root, a protected entry or a file
 //! or folder to delete with a name that is not ASCII (prune_guard.rs). With no Perl the launcher refuses such
-//! a call. On Windows no call is, whatever would hand it over elsewhere (a pattern in the settings that only Perl
-//! reads, rc.rs `NeedsPerl`): the run refuses (`kept_here`). Perl under Git Bash reads no `C:/` path, so it would
-//! miss what a handoff cites; its own prune refuses there too. There every path is compared in one form (prune_paths.rs), and a run that meets a root, a protected
+//! a call. On Windows no call is: Perl under Git Bash reads no `C:/` path, so it would miss what a handoff
+//! cites. There every path is compared in one form (prune_paths.rs), and a run that meets a root, a protected
 //! entry or a copy of a young handoff whose place cannot be told refuses and deletes nothing.
 //!
 //! The deletions follow Perl's order: each file is guarded, then looked at again (gone, or changed since the
@@ -1078,25 +1077,7 @@ struct Totals {
 }
 
 pub fn run(argv: &[OsString]) -> i32 {
-    cli::main("prune", |out| body(out, argv).map_err(|e| kept_here(e, OS)))
-}
-
-/// On Windows a call that would be Perl's refuses: nothing is listed or deleted.
-fn kept_here(e: End, os: OsKind) -> End {
-    match e {
-        End::Perl if os == OsKind::Windows => End::refuse_with(
-            "pattern-needs-perl",
-            vec![
-                lit(
-                    "nothing listed, nothing deleted: prune never runs in Perl on Windows, where it would miss the files a handoff cites",
-                ),
-                lit(
-                    "a pattern in your settings (ticket_pattern, secret_extra_rules or prod_patterns) is one only Perl reads: write it in a plainer form, or empty the setting for this run",
-                ),
-            ],
-        ),
-        e => e,
-    }
+    cli::main("prune", |out| body(out, argv))
 }
 
 fn body(out: &mut Cli, argv: &[OsString]) -> Result<i32, End> {
@@ -1427,19 +1408,6 @@ fn remove_empty(u: &Unit, kept: &[Entry]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// No call of prune is Perl's on Windows, for whatever reason: it refuses, and says that nothing was done.
-    #[test]
-    fn a_call_of_perls_refuses_on_windows() {
-        let End::Refused { why, after } = kept_here(End::Perl, OsKind::Windows) else {
-            panic!("handed over");
-        };
-        assert!(util::is(&why, "pattern-needs-perl"));
-        assert!(after[0].b.starts_with(b"nothing listed, nothing deleted: "));
-        assert!(matches!(kept_here(End::Perl, OsKind::Unix), End::Perl));
-        let other = kept_here(End::refuse("plan-changed"), OsKind::Windows);
-        assert!(matches!(other, End::Refused { why, .. } if util::is(&why, "plan-changed")));
-    }
 
     #[test]
     fn names_of_sweeps_and_copies() {

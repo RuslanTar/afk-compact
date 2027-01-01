@@ -122,6 +122,8 @@ class EndToEnd(Case):
             with self.subTest(what):
                 self.builds(good, good, entry=entry)
                 self.put("windows_routed", lambda commit: True)
+                # (the commit itself does not route, and its gates would say so: test_bundle's Routed runs them)
+                self.put("gates_code", lambda *a: 0)
                 out = os.path.join(self.d, what)
                 got, text = self.main("--out", out)
                 self.assertEqual(got, code, text)

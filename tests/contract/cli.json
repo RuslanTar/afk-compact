@@ -530,15 +530,15 @@
       "name": "locale-quiet",
       "perl_has": "640644a4",
       "ruling": "small flaw 6; env.json had marked it an open call; today's launcher fixes it in 0.1.1",
-      "native": "No helper call writes a locale warning on stderr when the locale variables (LC_ALL, LC_*, LANG) name a locale the system lacks: the native entry runs no Perl, and both launcher entries set PERL_BADLANG=0 for their perl (launcher SPEC PERL-1): the sh shim since the 0.1.11 merge (640644a4/3fa1572b: src/launcher.tmpl:222-223, plugin/scripts/{{brand}}-store:212-213), the Windows entry from the start (perl-env-cleanup step 2). `hook` is quiet already (its perl's stderr goes to /dev/null).",
+      "native": "No helper call writes a locale warning on stderr when the locale variables (LC_ALL, LC_*, LANG) name a locale the system lacks: the native entry runs no Perl, and both launcher entries set PERL_BADLANG=0 for their perl (launcher SPEC PERL-1): the sh shim since the 0.1.11 merge (640644a4/3fa1572b: src/launcher.tmpl:301-302, plugin/scripts/{{brand}}-store:212-213), the Windows entry from the start (perl-env-cleanup step 2). `hook` is quiet already (its perl's stderr goes to /dev/null).",
       "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) the launcher's Perl route sets PERL_BADLANG=0, so no helper call prints perl's locale warning, as `native` says. Before it, perl printed `perl: warning: Setting locale failed.` and four more lines for every non-hook subcommand (env.json PERL_BADLANG).",
-      "src": "src/launcher.tmpl:234",
+      "src": "src/launcher.tmpl:326",
       "anchor": "exec \"$perl\" \"$store_given/helper/main.pl\" \"$@\"",
       "subcommands": ["*"],
       "scenarios": ["pf-locale-quiet"],
       "cites": [
         {"at": "plugin/scripts/{{brand}}-store:212-213", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]},
-        {"at": "src/launcher.tmpl:222-223", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]}
+        {"at": "src/launcher.tmpl:301-302", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]}
       ]
     },
     {
@@ -641,7 +641,7 @@
     "73": {"meaning": "the output folder is not writable (`report`, `watch report`)", "src": "plugin/helper/lib/watch/export.pm:1259"},
     "127": {
       "meaning": "the launcher: a perl that cannot start (a version manager's shim with no perl picked) ends with its own error and 127, as the launcher execs it; `cache --bar` runs it as a child and exits 0, a hook takes the fallback",
-      "src": "src/launcher.tmpl:226",
+      "src": "src/launcher.tmpl:318",
       "anchor": "exits 127"
     },
     "130": {"meaning": "`wait`: SIGINT, no stdout line (128 + 2)", "src": "plugin/helper/lib/skills/wait.pm:67", "anchor": "128 + 2"},
@@ -910,7 +910,7 @@
           "note": "one line; watch is the effective log folder after the unsafe-root checks, null when every candidate was refused; restart is the restart_on_update setting (settings file only), restart_reports the failed background restarts (ident.pl:20-24) (restart: off, shadow or on, settings.pm:182)",
           "src": "plugin/helper/cmd/ident.pl:22",
           "anchor": "pid => $c->{pid}, pid_lstart => $c->{lstart}, execpath_version",
-          "mod": "plugin/hooks/lib/helper.ts:70",
+          "mod": "plugin/hooks/lib/helper.ts:76",
           "mod_anchor": "{ pid?: unknown; pid_lstart?: unknown; watch?: unknown; restart?: unknown; restart_reports?: unknown }",
           "vectors": [{"argv": ["ident", "--sid", "abc12345"], "exit": 0}],
           "conditional": {
@@ -1321,7 +1321,7 @@
           "note": "the ~-abbreviated absolute path of this session's newest main copy, or none; with --text also none when that copy is a pointer",
           "src": "plugin/helper/cmd/prev-copy.pl:17",
           "anchor": "util::abbrev($p) : 'none'",
-          "mod": "plugin/hooks/lib/helper.ts:203",
+          "mod": "plugin/hooks/lib/helper.ts:213",
           "mod_anchor": "p !== 'none'"
         }
       ],
@@ -1460,10 +1460,10 @@
             "consent": "object",
             "consent.unattended_prod_reads": "string"
           },
-          "note": "one line of at most 6 KB (measured_block is dropped first); git is an object or a status word; consent.unattended_prod_reads is forbid or allow (checkpoint.pm:26: allow only when the settings file's prod reads say allow); the mod keeps a consent value only when it is a string (plugin/hooks/lib/helper.ts:221) and allows unattended prod reads only for allow; checkpoint_ms gives each step's milliseconds as a number; git is {branch, head, count, ahead, behind} in a work tree, else a status word (not-git, `not measured (timeout)`, ...)",
+          "note": "one line of at most 6 KB (measured_block is dropped first); git is an object or a status word; consent.unattended_prod_reads is forbid or allow (checkpoint.pm:26: allow only when the settings file's prod reads say allow); the mod keeps a consent value only when it is a string (plugin/hooks/lib/helper.ts:231) and allows unattended prod reads only for allow; checkpoint_ms gives each step's milliseconds as a number; git is {branch, head, count, ahead, behind} in a work tree, else a status word (not-git, `not measured (timeout)`, ...)",
           "src": "plugin/helper/lib/checkpoint.pm:98",
           "anchor": "measured_block => $block,",
-          "mod": "plugin/hooks/lib/helper.ts:218",
+          "mod": "plugin/hooks/lib/helper.ts:228",
           "mod_anchor": "measured_block?: unknown; lane?: unknown; checkpoint_ms?: unknown; consent?: unknown",
           "sites": ["plugin/helper/cmd/checkpoint.pl:20"],
           "vectors": [
@@ -1490,7 +1490,7 @@
           },
           "cites": [
             {"at": "plugin/helper/lib/checkpoint.pm:26", "has": ["sub _prod_reads"]},
-            {"at": "plugin/hooks/lib/helper.ts:221", "has": ["if (typeof v === 'string') consent[k] = v"]}
+            {"at": "plugin/hooks/lib/helper.ts:231", "has": ["if (typeof v === 'string') consent[k] = v"]}
           ]
         }
       ],
@@ -1706,7 +1706,7 @@
           "note": "line 1; - for an absent number",
           "src": "plugin/helper/lib/detect.pm:413",
           "anchor": "VERDICT %s marker_line=%s sentinel_from_end=%s",
-          "mod": "plugin/hooks/lib/helper.ts:271",
+          "mod": "plugin/hooks/lib/helper.ts:285",
           "mod_anchor": "/^VERDICT (\\S+) marker_line=(\\S+) sentinel_from_end=(\\S+)$/",
           "sites": ["plugin/helper/cmd/save-copy.pl:63"]
         },
@@ -1717,7 +1717,7 @@
           "pattern": "^Saved copy: (.+)$",
           "src": "plugin/helper/lib/copies.pm:1075",
           "anchor": "line2 => 'Saved copy: '",
-          "mod": "plugin/hooks/lib/helper.ts:279",
+          "mod": "plugin/hooks/lib/helper.ts:293",
           "mod_anchor": "/^Saved copy: (.+)$/",
           "sites": ["plugin/helper/cmd/save-copy.pl:63"]
         },
@@ -1729,7 +1729,7 @@
           "note": "sha-match: the copy holds this text; sha-differs-trailer: the text is ok-trailer and is the copy plus lines after the copy's own end (which may hold text of the model's own after the closing line), so the copy is complete; sha-differs: any other difference",
           "src": "plugin/helper/lib/copies.pm:1065",
           "anchor": "($out->{match} ? ' sha-match' : $trailer ? ' sha-differs-trailer' : ' sha-differs')",
-          "mod": "plugin/hooks/lib/helper.ts:282",
+          "mod": "plugin/hooks/lib/helper.ts:296",
           "mod_anchor": "/^EXISTS: (.+) sha-(match|differs-trailer|differs)$/",
           "sites": ["plugin/helper/cmd/save-copy.pl:63"]
         },
@@ -1740,7 +1740,7 @@
           "pattern": "^REFUSED: (.+)$",
           "src": "plugin/helper/lib/copies.pm:936",
           "anchor": "line2 => \"REFUSED: $why\"",
-          "mod": "plugin/hooks/lib/helper.ts:285",
+          "mod": "plugin/hooks/lib/helper.ts:299",
           "mod_anchor": "/^REFUSED: (.+)$/"
         },
         {
@@ -1751,7 +1751,7 @@
           "note": "only when the file of line 2 is a pointer: its text is not provably in the plugin's form and stays in Claude Code's transcript (`-`: no path known)",
           "src": "plugin/helper/cmd/save-copy.pl:63",
           "anchor": "'Summary text: not saved; transcript '",
-          "mod": "plugin/hooks/lib/helper.ts:291",
+          "mod": "plugin/hooks/lib/helper.ts:305",
           "mod_anchor": "/^Summary text: not saved; transcript (.+)$/"
         },
         {
@@ -2002,7 +2002,7 @@
           "pattern": "^CLAIMED$",
           "src": "plugin/helper/cmd/claim.pl:18",
           "anchor": "args::out($r eq 'CLAIMED' ? 'CLAIMED' : \"TAKEN $who\");",
-          "mod": "plugin/hooks/lib/helper.ts:312",
+          "mod": "plugin/hooks/lib/helper.ts:326",
           "mod_anchor": "s === 'CLAIMED'"
         },
         {
@@ -2012,7 +2012,7 @@
           "note": "the channel that holds the claim",
           "src": "plugin/helper/cmd/claim.pl:18",
           "anchor": "args::out($r eq 'CLAIMED' ? 'CLAIMED' : \"TAKEN $who\");",
-          "mod": "plugin/hooks/lib/helper.ts:313",
+          "mod": "plugin/hooks/lib/helper.ts:327",
           "mod_anchor": "s.startsWith('TAKEN')"
         },
         {
@@ -2521,7 +2521,7 @@
           "note": "--compact: the re-measure block, at most 3,000 B, cut at a line boundary",
           "src": "plugin/helper/cmd/measure.pl:58",
           "anchor": "args::out($facts)",
-          "mod": "plugin/hooks/lib/helper.ts:335",
+          "mod": "plugin/hooks/lib/helper.ts:349",
           "mod_anchor": "r.stdout.replace(/\\s+$/, '')",
           "loose": "the re-measure block is measure::compact's text, cut to 3,000 B at a line boundary; this pattern only bounds it"
         },
@@ -2540,7 +2540,7 @@
           "note": "--compact --facts: the facts lines (measure.pm facts); nothing printed when none applies",
           "src": "plugin/helper/cmd/measure.pl:46",
           "anchor": "args::out($text) if $text ne '';",
-          "mod": "plugin/hooks/lib/helper.ts:345",
+          "mod": "plugin/hooks/lib/helper.ts:359",
           "mod_anchor": "r.stdout.replace(/\\s+$/, '')",
           "loose": "the lines measure::facts builds; a port prints those texts, which this pattern only bounds"
         },
@@ -3401,7 +3401,7 @@
           "note": "the ht record was created",
           "src": "plugin/helper/cmd/handoff-turn.pl:53",
           "anchor": "args::out('ok');",
-          "mod": "plugin/hooks/lib/helper.ts:136",
+          "mod": "plugin/hooks/lib/helper.ts:142",
           "mod_anchor": "s === 'ok' || s === 'EXISTS'"
         },
         {
@@ -3412,7 +3412,7 @@
           "note": "that ht is taken: draw another",
           "src": "plugin/helper/cmd/handoff-turn.pl:48",
           "anchor": "args::out('EXISTS');",
-          "mod": "plugin/hooks/lib/helper.ts:136",
+          "mod": "plugin/hooks/lib/helper.ts:142",
           "mod_anchor": "s === 'ok' || s === 'EXISTS'"
         },
         {
@@ -3422,7 +3422,7 @@
           "pattern": "^(ok|EXISTS)$",
           "src": "plugin/helper/cmd/handoff-turn.pl:34",
           "anchor": "args::out(handoff_turn::supersede($d, $opt->{ht}, $opt->{nonce}) ? 'ok' : 'EXISTS');",
-          "mod": "plugin/hooks/lib/helper.ts:143",
+          "mod": "plugin/hooks/lib/helper.ts:149",
           "mod_anchor": "/^(ok|EXISTS)$/"
         },
         {
@@ -3432,7 +3432,7 @@
           "pattern": "^(ok|EXISTS)$",
           "src": "plugin/helper/cmd/handoff-turn.pl:41",
           "anchor": "args::out(handoff_turn::close_ht($d, $opt->{ht}, $opt->{why}) ? 'ok' : 'EXISTS');",
-          "mod": "plugin/hooks/lib/helper.ts:154",
+          "mod": "plugin/hooks/lib/helper.ts:160",
           "mod_anchor": "/^(ok|EXISTS)$/"
         },
         {
@@ -3560,7 +3560,7 @@
           "pattern": "^none$",
           "src": "plugin/helper/cmd/handoff-state.pl:32",
           "anchor": "else { args::out('none') }",
-          "mod": "plugin/hooks/lib/helper.ts:176",
+          "mod": "plugin/hooks/lib/helper.ts:186",
           "mod_anchor": "s === 'none'"
         },
         {
@@ -3569,7 +3569,7 @@
           "pattern": "^published (\\S.*)$",
           "src": "plugin/helper/cmd/handoff-state.pl:28",
           "anchor": "args::out(\"published $s->{path}\")",
-          "mod": "plugin/hooks/lib/helper.ts:178",
+          "mod": "plugin/hooks/lib/helper.ts:188",
           "mod_anchor": "/^published (\\S.*)$/"
         },
         {
@@ -3587,7 +3587,7 @@
           "note": "finish is the literal publish command, or none",
           "src": "plugin/helper/cmd/handoff-state.pl:30",
           "anchor": "args::out(\"staged $s->{stage} draft=$s->{draft} finish=\"",
-          "mod": "plugin/hooks/lib/helper.ts:180",
+          "mod": "plugin/hooks/lib/helper.ts:190",
           "mod_anchor": "/^staged (\\S.*?) draft=([01]) finish=(.+)$/"
         },
         {
@@ -3596,7 +3596,7 @@
           "pattern": "^superseded ([0-9a-f]{8})$",
           "src": "plugin/helper/cmd/handoff-state.pl:31",
           "anchor": "args::out(\"superseded $s->{nonce}\")",
-          "mod": "plugin/hooks/lib/helper.ts:179",
+          "mod": "plugin/hooks/lib/helper.ts:189",
           "mod_anchor": "/^superseded ([0-9a-f]{8})$/",
           "holes": [
             {
@@ -8274,8 +8274,8 @@
         {
           "exit": 3,
           "form": "line",
-          "pattern": ["^REFUSED: plan-changed( .*)?$", "^REFUSED: protected-root$", "^REFUSED: prune-on-windows$", "^REFUSED: \\S.*$"],
-          "note": "a roots_check reason, protected-root (0.1.17: a root that is, lies inside or holds a protected path, or a protected entry that is not an absolute path), plan-changed, prune-on-windows (Perl under Git Bash, whenever no other refusal came first: nothing listed, nothing deleted); then the after-lines, each its own reply below",
+          "pattern": ["^REFUSED: plan-changed( .*)?$", "^REFUSED: protected-root$", "^REFUSED: \\S.*$"],
+          "note": "a roots_check reason, protected-root (0.1.17: a root that is, lies inside or holds a protected path, or a protected entry that is not an absolute path), plan-changed; then the after-lines, each its own reply below",
           "src": "plugin/helper/lib/skills/cli.pm:42",
           "anchor": "\"REFUSED: $e->{why}\\n\"",
           "loose": "one pattern for every refusal of the code: the reasons are the texts of the skills::cli::refuse() calls; a port prints those texts, which this pattern only bounds"
@@ -8670,7 +8670,7 @@
         },
         "127": {
           "meaning": "without --bar: a perl that cannot start (a version manager's shim with no perl picked) exits with its own code and error, as the launcher execs it; the launcher runs --bar as a child and exits 0",
-          "src": "src/launcher.tmpl:226",
+          "src": "src/launcher.tmpl:318",
           "anchor": "exits 127"
         }
       },

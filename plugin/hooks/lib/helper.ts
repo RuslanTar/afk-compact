@@ -1,7 +1,7 @@
 // `$.process.run` wrappers for every helper subcommand the mod calls. A call
 // that rejects (cannot start, timed out) or exits non-zero is a failed call; callers fall back.
 import type { Deps, RunResult } from './deps'
-import { WINDOWS_ROUTING, isAbsolute } from './platform'
+import { helperPath, isAbsolute } from './platform'
 import type { RestartReport, RestartSetting } from './restart'
 
 /** 2 s for helper calls. */
@@ -12,11 +12,16 @@ export const CHECKPOINT_MS = 12000
 export const SWEEP_MS = 10000
 
 export async function call(d: Deps, args: readonly string[], timeoutMs = HELPER_MS, stdin?: string): Promise<RunResult> {
-  if (WINDOWS_ROUTING) {
+  if (d.windows) {
     const argv = [...(await d.helperArgv()), ...args]
     return stdin === undefined ? d.run(argv, timeoutMs) : d.run(argv, timeoutMs, stdin)
   }
   return stdin === undefined ? d.run([d.helper, ...args], timeoutMs) : d.run([d.helper, ...args], timeoutMs, stdin)
+}
+
+/** A path in a helper's answer, as the mod keeps it (platform.ts `helperPath`); off Windows as it was told. */
+export async function told(d: Deps, path: string): Promise<string | undefined> {
+  return d.windows && (await d.onWindows()) ? helperPath(path) : path
 }
 
 /**
@@ -51,7 +56,8 @@ export function failClass(r: RunResult): string {
 
 /**
  * `watch`: the helper's effective log folder after its unsafe-root checks, null
- * when every candidate was refused, undefined when the reply has no such key.
+ * when every candidate was refused (or, on Windows, when it has no Windows name: `told`), undefined when
+ * the reply has no such key.
  */
 export type Ident = {
   pid: number | null
@@ -73,7 +79,7 @@ export async function ident(d: Deps, sid: string): Promise<Ident | undefined> {
       pid_lstart: typeof j.pid_lstart === 'string' ? j.pid_lstart : null,
     }
     if (j.watch === null) id.watch = null
-    else if (typeof j.watch === 'string' && isAbsolute(j.watch)) id.watch = j.watch
+    else if (typeof j.watch === 'string' && isAbsolute(j.watch, d.windows)) id.watch = (await told(d, j.watch)) ?? null
     if (j.restart === 'on' || j.restart === 'shadow' || j.restart === 'off') id.restart = j.restart
     if (Array.isArray(j.restart_reports)) {
       const reps = j.restart_reports.flatMap(x => {
@@ -168,7 +174,11 @@ export type HandoffState =
  */
 export async function handoffState(d: Deps, sid: string, ht: string): Promise<HandoffState> {
   const r = await call(d, ['handoff-state', '--sid', sid, '--ht', ht])
-  return r.ok ? parseHandoffState(r.stdout) : { state: 'failed' }
+  const st = r.ok ? parseHandoffState(r.stdout) : { state: 'failed' as const }
+  // (one with no Windows name stays as told: these paths are shown, never opened)
+  if (st.state === 'published') return { ...st, path: (await told(d, st.path)) ?? st.path }
+  if (st.state === 'staged') return { ...st, stage: (await told(d, st.stage)) ?? st.stage }
+  return st
 }
 
 export function parseHandoffState(stdout: string): HandoffState {
@@ -200,7 +210,7 @@ export async function logJobs(d: Deps, sid: string, lines: readonly string[]): P
 export async function prevCopy(d: Deps, sid: string, text = false): Promise<string | undefined> {
   const r = await call(d, ['prev-copy', '--sid', sid, '--actor', 'main', ...(text ? ['--text'] : [])])
   const p = r.stdout.trim()
-  return r.ok && p !== '' && p !== 'none' ? p : undefined
+  return r.ok && p !== '' && p !== 'none' ? told(d, p) : undefined
 }
 
 /**
@@ -262,7 +272,11 @@ export async function saveCopy(d: Deps, a: SaveArgs): Promise<SaveResult> {
     args.push('--tokens', `${a.tokens.before ?? ''},${a.tokens.after ?? ''}`)
   }
   const r = await call(d, args, SWEEP_MS)
-  return parseSave(r)
+  const s = parseSave(r)
+  // (one with no Windows name stays as told: these paths are shown and given back, never opened)
+  if (s.path !== null) s.path = (await told(d, s.path)) ?? s.path
+  if (s.transcript !== undefined) s.transcript = (await told(d, s.transcript)) ?? s.transcript
+  return s
 }
 
 export function parseSave(r: RunResult): SaveResult {

@@ -553,7 +553,10 @@ def release(out, work, names, plans, commit):
     write_sums(native)
     bad += step("SHA256SUMS", sums_problems(native) + ["{}: not the file tools/native-build listed".format(p) for p in plans
                                                        if sha256(os.path.join(native, file_name(p))) != first[p]["sha256"]])
-    bad += step("size gate", size_problems({file_name(p): os.path.getsize(os.path.join(native, file_name(p))) for p in plans}))
+    sizes = {file_name(p): os.path.getsize(os.path.join(native, file_name(p))) for p in plans}
+    if entry:
+        sizes[os.path.basename(entry)] = os.path.getsize(entry)
+    bad += step("size gate", size_problems(sizes))
     check = source_copy(os.path.join(work, "check"), CHECK_PATHS, commit)
     with open(os.path.join(check, "brand.json"), encoding="utf-8") as f:
         brand = json.load(f)["name"]

@@ -2482,31 +2482,6 @@ drives() {
   fi
 }
 
-# drive-state: a Windows target's native helper gets XDG_STATE_HOME as the launcher has it. Git Bash turns a
-# variable's /c/x into C:/x for a Windows program, so it is told to leave this one; a caller's own list stays,
-# and on other targets nothing is added. What a Windows program then reads: tools/native-pc-check state-home.
-drive_state() {
-  want drive-state || return 0
-  bad=''
-  printf '#!/bin/sh\necho "$XDG_STATE_HOME|${MSYS2_ENV_CONV_EXCL-none}"\n' >"$D/p/scripts/native/stub.sh"
-  # dstate <uname> <the caller's list or -> <want>
-  dstate() {
-    dx=
-    [ "$2" = - ] || dx=MSYS2_ENV_CONV_EXCL=$2
-    for c in status 'hook Stop'; do
-      # shellcheck disable=SC2046,SC2086
-      have=$(env -i PATH="$WORK/bin:$BASEPATH" HOME="$DH" XDG_STATE_HOME=/c/state PROCESSOR_ARCHITECTURE=AMD64 ${dx:+"$dx"} \
-        STORE_TEST_MODE=1 STORE_TEST_UNAME="$1" STORE_HELPER=native $(sut) "$D/p/scripts/$NAME-store" $c </dev/null 2>&1)
-      [ "$have" = "$3" ] || bad="$bad $1 $2 $c: [$have], want [$3];"
-    done
-  }
-  dstate 'MINGW64_NT-10.0-22631 3.5.4 x86_64' - '/c/state|XDG_STATE_HOME'
-  dstate 'MINGW64_NT-10.0-22631 3.5.4 x86_64' 'FOO;BAR_' '/c/state|XDG_STATE_HOME;FOO;BAR_'
-  dstate 'Linux 6.8.0 x86_64' - '/c/state|none'
-  dstate 'Darwin 23.6.0 arm64' FOO '/c/state|FOO'
-  if [ -z "$bad" ]; then ok drive-state; else nok drive-state "$bad"; fi
-}
-
 # section <prefix>: run a section when --only is unset, matches its prefix, or starts with it
 section() {
   [ -z "$ONLY" ] || printf '%s\n' "$1" | grep -E -q "$ONLY" || case $ONLY in "$1"*|"^$1"*) true ;; *) false ;; esac
@@ -2521,7 +2496,7 @@ section record && records
 section stage && stages
 section link && links
 section missing && { missings; missing_rows; }
-section drive && { drives; drive_state; }
+section drive && drives
 section parent && parents
 echo "# passed $PASS, failed $FAILS, skipped $SKIPS"
 if [ "$((PASS + FAILS + SKIPS))" = 0 ]; then echo "shim-suite.sh: --only '$ONLY' selects no case" >&2; exit 2; fi
