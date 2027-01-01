@@ -135,7 +135,7 @@ jobs:
     runs-on: ${{ inputs.record_os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Record the Perl suite's helper calls
         run: |
           perl -e 'print "perl $^V\n"'
@@ -167,7 +167,7 @@ jobs:
       ZIG_SHA256: b607e9b9234790a008116ae5bdb71c6243b84b9fb42a53a9e70fde41c06c536a
       CARGO_ZIGBUILD_VERSION: 0.24.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Need native/
         run: |
           if [ ! -f native/Cargo.toml ]; then
@@ -225,7 +225,7 @@ jobs:
       GIT_BASH: ${{ matrix.git_bash }}
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -401,7 +401,7 @@ jobs:
     env:
       GIT_BASH: ${{ matrix.git_bash }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
