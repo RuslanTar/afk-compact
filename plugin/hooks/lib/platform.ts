@@ -1,23 +1,16 @@
 // The mod on Windows (W-MOD): how a helper call starts (W-MOD-1), which
 // paths count as absolute (W-MOD-2) and where the home folder comes from (W-MOD-3, W-PATH-4).
-// Dormant: WINDOWS_ROUTING stays false until round RW turns it on after probe P-W5, so on every
+// Dormant: WINDOWS_ROUTING stays false until a release ships the Windows entry, so on every
 // platform the mod starts `launcherPath()` itself, reads HOME only, keeps a watch folder only when
 // it starts with `/` and abbreviates `~` case-sensitively, as before this file existed.
 
-/** RW turns this on after P-W5; while false no Windows branch runs anywhere. */
-export const WINDOWS_ROUTING: boolean = false
-/** P-W5's answer: `$.process.run` starts the Windows entry (`launcherPath()` + `.exe`) directly. Unknown until the probe runs. */
-export const EXE_STARTS: boolean = false
-
-/** The two switches: `on` is WINDOWS_ROUTING, `exe` is EXE_STARTS (tests pass their own). */
-export type Route = { on: boolean; exe: boolean }
-export const ROUTE: Route = { on: WINDOWS_ROUTING, exe: EXE_STARTS }
-
-/** Git for Windows' default bash, in the W-PATH-1 form. */
-export const GIT_BASH_DEFAULT = 'C:/Program Files/Git/bin/bash.exe'
-
 /**
- * What the Windows branches read from the engine. Every read answers undefined (or false) when
+ * On only together with the plugin's `windows_routed` and a shipped `scripts/<name>-store.exe`: the mod
+ * starts the helper on Windows through that program alone. While false no Windows branch runs anywhere.
+ */
+export const WINDOWS_ROUTING: boolean = false
+/**
+ * What the Windows branches read from the engine. Every read answers undefined when
  * it fails; the real one is `hostOf($)` in deps.ts, tests pass a fake.
  */
 export type Host = {
@@ -25,12 +18,8 @@ export type Host = {
   root: string
   /** `$.env.get('OS')`. */
   os(): Promise<string | undefined>
-  /** `$.env.get('CLAUDE_CODE_GIT_BASH_PATH')`. */
-  gitBashPath(): Promise<string | undefined>
   /** `$.env.get('USERPROFILE')`. */
   userProfile(): Promise<string | undefined>
-  /** `$.fs.exists(path)`. */
-  exists(path: string): Promise<boolean>
 }
 
 /**
@@ -87,23 +76,13 @@ export function windowsHome(home: string | undefined, userProfile: string | unde
   return h === undefined || h === '' ? undefined : windowsPath(h)
 }
 
-/** Git Bash: CLAUDE_CODE_GIT_BASH_PATH when it names a file that exists, else the default install path when it exists. */
-export async function gitBash(host: Host): Promise<string | undefined> {
-  const env = await host.gitBashPath()
-  if (env !== undefined && env !== '' && (await host.exists(env))) return env
-  return (await host.exists(GIT_BASH_DEFAULT)) ? GIT_BASH_DEFAULT : undefined
-}
-
 /**
  * W-MOD-1: the argv that starts the helper, before the subcommand. `launcher` is
  * `launcherPath(root, name)`. With the Windows branches off, or off Windows, `[launcher]` (the
- * argv the mod has always run; the host is not read when they are off). On Windows:
- * `[<launcher>.exe]` when P-W5 showed `$.process.run` starts it, else `[<bash>, <launcher>]` when
- * Git Bash is found, else null: no way to start the helper (the helper-missing path).
+ * argv the mod has always run; the host is not read when they are off). On Windows
+ * `[<launcher>.exe]`, never a shell: `$.process.run` starts it (P-W5), and one that is missing
+ * is a start that fails, the helper-missing path.
  */
-export async function helperArgv(launcher: string, host: Host, route: Route = ROUTE): Promise<readonly string[] | null> {
-  if (!route.on || !isWindows(await host.os(), host.root)) return [launcher]
-  if (route.exe) return [launcher + '.exe']
-  const bash = await gitBash(host)
-  return bash === undefined ? null : [bash, launcher]
+export async function helperArgv(launcher: string, host: Host, on: boolean = WINDOWS_ROUTING): Promise<readonly string[]> {
+  return on && isWindows(await host.os(), host.root) ? [launcher + '.exe'] : [launcher]
 }

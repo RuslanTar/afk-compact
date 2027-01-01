@@ -15,8 +15,9 @@
 //!
 //! unix: exec of `/bin/sh <launcher> ...` (as main.pl runs the launcher), so signals, the process id
 //! and the streams stay the caller's business; a signal caught here is back at its default.
-//! Windows: a child of the `sh` on PATH (Git Bash's, which started this helper) with this process's
-//! streams, waited for. Perl there takes only a path that starts with `/` for a whole one, so a drive path
+//! Windows: a child with this process's streams, waited for: the Windows entry beside the launcher
+//! (`<launcher>.exe`, src/entry/) where the plugin has one, which needs no shell on PATH and finds Git
+//! Bash's Perl itself; else the launcher under the `sh` on PATH (Git Bash's, which started this helper). Perl there takes only a path that starts with `/` for a whole one, so a drive path
 //! that a path flag or a bare word names is handed on as Git Bash spells it (`/c/x`).
 //!
 //! In test mode the call says so first, in the file STORE_TEST_ANSWER_OUT names, and the launcher gets
@@ -121,12 +122,20 @@ fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i
 #[cfg(windows)]
 fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i32> {
     use std::os::windows::process::CommandExt;
-    let sh = crate::proc::run::which("sh")?;
-    let mut c = std::process::Command::new(sh);
+    let mut entry = launcher.as_os_str().to_os_string();
+    entry.push(".exe");
+    let entry = Some(std::path::PathBuf::from(entry)).filter(|e| e.is_file());
+    let shell = entry.is_none();
+    let mut c = match entry {
+        Some(e) => std::process::Command::new(e),
+        None => std::process::Command::new(crate::proc::run::which("sh")?),
+    };
     // every argument in quotes: an MSYS program expands an unquoted * or ? itself. The launcher finds its
     // root by the `/` in its own name, so that one has no backslash.
     let launcher = crate::plat::out_path(launcher.to_path_buf());
-    c.raw_arg(quoted(launcher.as_os_str()));
+    if shell {
+        c.raw_arg(quoted(launcher.as_os_str()));
+    }
     let words: Vec<Vec<u8>> = argv.iter().map(|a| fs::os_text(a)).collect();
     for ((new, was), a) in for_git_bash(&words).iter().zip(&words).zip(argv) {
         // (one that stays keeps its own characters)

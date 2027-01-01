@@ -1571,13 +1571,13 @@ SH_ALLOWED = (
     ((SH_STASH_LOOP, 'eval "store_set=\\${$store_v+set}"', 'if [ "$store_set" = set ]; then'),
      ('eval "STORE_RECORD_KEEP_$store_v=\\$$store_v; export STORE_RECORD_KEEP_$store_v; unset $store_v"',)),
     ((), ("while read -r store_t store_k store_a1 store_a2 store_a3 store_rest; do",)),
-    ((), ('"$perl" "$root/helper/main.pl" "$@"',)),
+    ((), ('"$perl" "$store_given/helper/main.pl" "$@"',)),
     ((), ("\"$perl\" -e 'END { $? = 0 } my $main = shift @ARGV; $main::STORE_LAUNCHER = shift @ARGV; "
           "$main::STORE_LAUNCHER_PARENT = shift @ARGV; do $main;' \\",
-          '"$root/helper/main.pl" "$root/scripts/${self##*/}" "$$:$store_from" "$@" 2>/dev/null')),
+          '"$store_given/helper/main.pl" "$root/scripts/${self##*/}" "$$:$store_from" "$@" 2>/dev/null')),
     ((), ('"$store_bin" "$@" <&3 3<&- &',)),
-    ((), ('"$store_interp" "$store_bin" "$@" <&3 3<&- &',)),
-    ((), ('if [ "$store_kind" = exe ]; then "$store_bin" "$@"; else "$store_interp" "$store_bin" "$@"; fi',)),
+    ((), ('"$store_interp" "$store_script" "$@" <&3 3<&- &',)),
+    ((), ('if [ "$store_kind" = exe ]; then "$store_bin" "$@"; else "$store_interp" "$store_script" "$@"; fi',)),
     ((), ("if ! { [ -x \"$store_rp\" ] && [ -r \"$self\" ] && \"$store_rp\" -e 'exit($] < 5.010 ? 1 : 0)' "
           "2>/dev/null; }; then",)),
     # the arithmetic that reads a name, each right after the lines that give the name a number

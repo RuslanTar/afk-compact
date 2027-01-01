@@ -527,10 +527,10 @@
    "src": [
     {"at": "plugin/helper/lib/util.pm:181", "has": ["sub home", "$ENV{HOME} // (getpwuid($<))[7]"]},
     {"at": "plugin/helper/lib/settings.pm:308,325", "has": ["getpwuid"]},
-    {"at": "plugin/hooks/lib/platform.ts:85-88", "has": ["export function windowsHome", "home !== undefined && home !== ''"]}
+    {"at": "plugin/hooks/lib/platform.ts:74-77", "has": ["export function windowsHome", "home !== undefined && home !== ''"]}
    ],
    "windows": [],
-   "rule": "Windows home = HOME if set and not empty (normalised), else USERPROFILE, as the mod's windowsHome does (plugin/hooks/lib/platform.ts:85-88) and tests/contract/env.json's HOME notes say; the account home for settings = the profile folder from the OS, not an environment variable, keeping today's intent; the mod follows the same rule (W-MOD-3)",
+   "rule": "Windows home = HOME if set and not empty (normalised), else USERPROFILE, as the mod's windowsHome does (plugin/hooks/lib/platform.ts:74-77) and tests/contract/env.json's HOME notes say; the account home for settings = the profile folder from the OS, not an environment variable, keeping today's intent; the mod follows the same rule (W-MOD-3)",
    "plan_test": null,
    "round": "R0b",
    "also": [
@@ -541,7 +541,7 @@
    "origin": {
     "waits_for": "this file's, not the base text's: the base text ties no probe to W-PATH-4; P-W3 and P-W5 ask what HOME and USERPROFILE are",
     "round": "this file's, not the base text's: the base text gives no round",
-    "rule": "this file's, not the base text's: \"and not empty\" is added to the base text's \"HOME if set\", from the mod (platform.ts:85-88) and tests/contract/env.json",
+    "rule": "this file's, not the base text's: \"and not empty\" is added to the base text's \"HOME if set\", from the mod (platform.ts:74-77) and tests/contract/env.json",
     "also": "this file's, not the base text's: entries 1, 2 and 3 of 3, unix's empty-HOME behaviour read from util.pm:181; entry 2 is the HOME answer (P-W3 and P-W5); entry 3 the native helper's tests (a review fix)"
    },
    "test_notes": {"case:missing-home-userprofile": "the launcher's own use of the home folder (the helper-missing row) only; tagged windows"}
@@ -817,10 +817,10 @@
    "status": "probed",
    "waits_for": ["P-W1a", "P-W1b"],
    "tests": ["case:hook-exit-0-empty-stderr", "probe:P-W1a", "probe:P-W1b"],
-   "today": "the sh shim's hook mode: a Perl hook runs as the shim's child with stderr to /dev/null and its exit forced to 0 by an END block, and a perl that cannot start or ends on a signal takes the fallback, which exits 0 too (src/launcher.tmpl:231-243, since 0.1.11); a native hook runs under store_supervise, which sends its own stderr to /dev/null and ends with exit 0 whatever the helper does (:493, :503, :555)",
+   "today": "the sh shim's hook mode: a Perl hook runs as the shim's child with stderr to /dev/null and its exit forced to 0 by an END block, and a perl that cannot start or ends on a signal takes the fallback, which exits 0 too (src/launcher.tmpl:237-249, since 0.1.11); a native hook runs under store_supervise, which sends its own stderr to /dev/null and ends with exit 0 whatever the helper does (:516, :526, :578)",
    "src": [
-    {"at": "src/launcher.tmpl:231-243", "has": ["A hook always exits 0", "END { $? = 0 }", "2>/dev/null"]},
-    {"at": "src/launcher.tmpl:493-493,503,555", "has": ["exit 0 with empty stderr, whatever it does", "exec 2>/dev/null 3<&0", "  exit 0"]}
+    {"at": "src/launcher.tmpl:237-249", "has": ["A hook always exits 0", "END { $? = 0 }", "2>/dev/null"]},
+    {"at": "src/launcher.tmpl:516-516,526,578", "has": ["exit 0 with empty stderr, whatever it does", "exec 2>/dev/null 3<&0", "  exit 0"]}
    ],
    "windows": [],
    "rule": "exit 0 and empty stderr on every event, whatever the helper does; covered by the shim (Git Bash) or the Windows entry; the hook form is one exec-form entry per event (H2): command ${CLAUDE_PLUGIN_ROOT}/scripts/<name>-store with args [hook, <Event>], the Windows entry <name>-store.exe beside the sh shim: on Windows an extensionless exec command resolved to the .exe beside it, with and without Git on PATH, and no shell sat between claude.exe and the program (the P-W1b row of PROBES.md); on macOS the same entry ran the extensionless sh shim through its #! line as an exec command, with ${CLAUDE_PLUGIN_ROOT} replaced inside command and both args intact (P-W1a, tests/windows/probes/PROBES.md); still open, for the Windows entry's run: a check that Claude Code on Windows replaces ${CLAUDE_PLUGIN_ROOT} inside an exec command (P-W1b showed it replaced in args, and ${CLAUDE_PROJECT_DIR} inside the command)",
@@ -950,9 +950,8 @@
    "today": "launcherPath(root, name) = root + '/scripts/' + name + '-store', passed as argv[0] to $.process.run, which uses no shell",
    "src": [
     {"at": "plugin/hooks/lib/deps.ts:196-197", "has": ["launcherPath", "'-store'"]},
-    {"at": "plugin/hooks/lib/platform.ts:91", "has": ["export async function gitBash"]},
-    {"at": "plugin/hooks/lib/platform.ts:104", "has": ["export async function helperArgv"]},
-    {"at": "plugin/hooks/lib/helper.ts:15-20", "has": ["if (WINDOWS_ROUTING)", "d.run([d.helper, ...args]"]}
+    {"at": "plugin/hooks/lib/platform.ts:86", "has": ["export async function helperArgv"]},
+    {"at": "plugin/hooks/lib/helper.ts:15-19", "has": ["if (WINDOWS_ROUTING)", "d.run([d.helper, ...args]"]}
    ],
    "windows": [{"fact": "the mod API types have no platform field", "tag": "none", "from": "d.ts 2.1.304"}],
    "rule": "unix unchanged; Windows: [<root>/scripts/<name>-store.exe, ...]: P-W5 showed $.process.run starting a program named with and without .exe (the P-W5 row of PROBES.md), and the mod names the .exe; the mod never starts the helper through Git Bash (no [bash.exe, <shim>, ...] argv: W-PROC-4), so on Windows a start is the .exe or the existing helper-missing path; Windows is detected from $.env.get('OS') === 'Windows_NT' or a drive-letter $.plugin.root; a start that fails throws a HooksError, which the mod catches and reads as the helper-missing path",
@@ -961,7 +960,7 @@
    "also": [
     "plan_test's cases are in plugin/tests/unit/platform.test.ts (W-MOD-1 helperArgv), built dormant behind WINDOWS_ROUTING (plugin/hooks/lib/platform.ts)",
     "the mod names the .exe though P-W5 started a program named without it too: which image an extensionless path resolves to when a text file of that name sits beside the .exe is inferred, not logged (the P-W5 row of PROBES.md), and the mod already knows it is on Windows",
-    "the dormant code predates P-W5: plugin/hooks/lib/platform.ts's helperArgv (platform.ts:104) still returns [<bash>, <launcher>] while EXE_STARTS is false, through gitBash() (platform.ts:91), and plugin/tests/unit/platform.test.ts has a case for it; when RW turns WINDOWS_ROUTING on, EXE_STARTS is on with it and that branch and its case go (the rule above). Where a mod call ever has to start bash itself (none does), it names it by its full path (CLAUDE_CODE_GIT_BASH_PATH, then C:/Program Files/Git/bin/bash.exe): $.process.run refused a bare bash.exe with Git off PATH (ENOENT, not found or in an unsafe location, the P-W5 row), and Git's bin\\bash.exe is a wrapper that starts a separate usr\\bin\\bash.exe (shps-SessionStart-1852.txt:105-106), so a pid recorded for it is the wrapper's"
+    "the code is dormant behind WINDOWS_ROUTING alone: platform.ts's helperArgv gives [<launcher>.exe] on Windows and never a shell, and a missing .exe is a start that fails. Where a mod call ever has to start bash itself (none does), it names it by its full path (CLAUDE_CODE_GIT_BASH_PATH, then C:/Program Files/Git/bin/bash.exe): $.process.run refused a bare bash.exe with Git off PATH (ENOENT, not found or in an unsafe location, the P-W5 row), and Git's bin\\bash.exe is a wrapper that starts a separate usr\\bin\\bash.exe (shps-SessionStart-1852.txt:105-106), so a pid recorded for it is the wrapper's"
    ],
    "origin": {
     "windows": "this file's, not the base text's: the source d.ts 2.1.304 is this file's; the base text states the fact without one",
@@ -976,10 +975,10 @@
    "waits_for": ["P-W5"],
    "tests": ["vector:w_path_1.jsonl", "probe:P-W5"],
    "test_notes": {
-    "vector:w_path_1.jsonl": "the helper's output forms, which the mod must accept; the mod's own check (helper.ts:77, isAbsolute in platform.ts) is tested by the mod's unit cases (plugin/tests/unit/platform.test.ts, W-MOD-2), not by this file"
+    "vector:w_path_1.jsonl": "the helper's output forms, which the mod must accept; the mod's own check (helper.ts:76, isAbsolute in platform.ts) is tested by the mod's unit cases (plugin/tests/unit/platform.test.ts, W-MOD-2), not by this file"
    },
    "today": "helper.ts keeps watch only if it starts with /",
-   "src": [{"at": "plugin/hooks/lib/helper.ts:77", "has": ["isAbsolute(j.watch)"]}, {"at": "plugin/hooks/lib/platform.ts:68", "has": ["startsWith('/')"]}],
+   "src": [{"at": "plugin/hooks/lib/helper.ts:76", "has": ["isAbsolute(j.watch)"]}, {"at": "plugin/hooks/lib/platform.ts:57", "has": ["startsWith('/')"]}],
    "windows": [],
    "rule": "accept the W-PATH-1 Windows form too",
    "plan_test": null,
@@ -995,9 +994,9 @@
    "tests": ["probe:P-W5"],
    "today": "deps.ts reads HOME only, and config.ts and handoff-turn.ts expand and abbreviate ~ with it",
    "src": [
-    {"at": "plugin/hooks/lib/deps.ts:983,985,1205", "has": ["$.env.get('HOME')"]},
-    {"at": "plugin/hooks/lib/platform.ts:85", "has": ["export function windowsHome"]},
-    {"at": "plugin/hooks/lib/platform.ts:77", "has": ["export function underHome"]},
+    {"at": "plugin/hooks/lib/deps.ts:981,983,1203", "has": ["$.env.get('HOME')"]},
+    {"at": "plugin/hooks/lib/platform.ts:74", "has": ["export function windowsHome"]},
+    {"at": "plugin/hooks/lib/platform.ts:66", "has": ["export function underHome"]},
     {"at": "plugin/hooks/lib/config.ts:560", "has": ["'~'"]},
     {"at": "plugin/hooks/lib/handoff-turn.ts:641", "has": ["'~' + path.slice"]}
    ],
@@ -1008,7 +1007,7 @@
    "also": ["the mod's unit cases in plugin/tests/unit/platform.test.ts (W-MOD-3)"],
    "origin": {
     "also": "this file's, not the base text's: entry 1 of 1, where the unit cases are",
-    "rule": "this file's, not the base text's: the bracket restates W-PATH-4's rule as the mod's windowsHome has it (platform.ts:85); the base text's rule is \"W-PATH-4\" plus the ~ prefix"
+    "rule": "this file's, not the base text's: the bracket restates W-PATH-4's rule as the mod's windowsHome has it (platform.ts:74); the base text's rule is \"W-PATH-4\" plus the ~ prefix"
    }
   },
   {

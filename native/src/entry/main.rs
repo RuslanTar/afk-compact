@@ -21,6 +21,7 @@
 
 #[cfg(windows)]
 mod call;
+#[allow(dead_code)] // the helper uses the rest of it
 mod form;
 #[cfg(windows)]
 mod known;
