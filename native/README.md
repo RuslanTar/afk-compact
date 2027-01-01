@@ -631,6 +631,12 @@ too.
   default in command mode, as Perl, so `store status | head -1` ends quietly by the signal.
 - **Hook watchdog**: exit 0 at the event's `src/hooks.json` timeout minus 0.3 s (the launcher's
   own table; a unit test compares them), 1.7 s for an event not listed.
+- **A sweep with no time left** (src/corelib/sweep.rs, reconcile.rs `sweep_left`; another rule than Perl's up
+  to 0.1.29): a late save can use up its run's time in git. Perl then claims the compaction's sweep
+  (`swept/<id6>`), copies nothing, and no later run returns to it. Here nothing is claimed, and reconcile.json
+  keeps it under `unswept` (written only while there is one; Perl leaves the key as it is) for the session's
+  next reconcile with 500 ms left, or for the cross-session finish: the session keeps its marker in `.orphans`
+  until then.
 - **A session start that is ended early** (src/corelib/hook/start.rs, start_compact.rs): a resume lays its
   waiting block ready first of all, and a compaction's block takes its one-time marks (`ss-seen`,
   `resume-claimed`) once its text is there, after git, the GSD scan and the queue. Perl does both the other way

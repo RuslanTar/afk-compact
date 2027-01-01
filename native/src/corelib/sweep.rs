@@ -14,6 +14,8 @@ use crate::timefmt;
 
 /// The budget when the caller names none, in ms.
 const BUDGET_MS: i64 = 8000;
+/// `Swept::skipped` of a sweep with no time left.
+pub const NO_TIME: &str = "time";
 
 /// `index($p, "$r/") == 0`; on Windows W-PATH-3's rule.
 fn under(p: &PStr, root: &[u8]) -> bool {
@@ -186,7 +188,8 @@ pub struct Swept {
     pub lines: Vec<PStr>,
     pub totals: Totals,
     pub rows: Vec<Row>,
-    /// `off` (auto_evidence), or `swept` (another call has this compaction).
+    /// `off` (auto_evidence), `time` (none was left: nothing is claimed, so a later call can sweep), or
+    /// `swept` (another call has this compaction).
     pub skipped: Option<&'static str>,
     pub dest: Option<PStr>,
     pub ms: Option<i64>,
@@ -240,6 +243,11 @@ pub fn run(rc: &mut RunCtx, a: &Ask) -> Swept {
         &a.stem,
         &PStr::ascii("-evidence"),
     ]);
+    // Perl up to 0.1.29 claims it all the same, and nothing of this compaction is ever copied
+    let budget = super::hook::limit::within(budget(a.budget_ms));
+    if budget <= 0 {
+        return skipped(NO_TIME);
+    }
     // the claim names the folder too: `measure --nonce` finds this sweep's MANIFEST by it
     let nonce = PStr::bytes(a.nonce.unwrap_or(b""));
     let claim = util::cat(&[&nonce, &PStr::ascii("\t"), &dest, &PStr::ascii("\n")]);
@@ -249,7 +257,7 @@ pub fn run(rc: &mut RunCtx, a: &Ask) -> Swept {
     }
     util::trace("sweep");
     let t0 = timefmt::clock_ms();
-    let deadline = t0 + budget(a.budget_ms);
+    let deadline = t0 + budget;
     let index = util::join(&[&watch, b"/evidence-index.tsv"]);
     // the deadline holds inside a file too: the scan and the redaction stop at it, so a large file that
     // starts late does not carry the sweep past its caller's time limit
