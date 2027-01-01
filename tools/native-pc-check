@@ -955,6 +955,41 @@ def l_hand_over(ctx):
     return "risk answers through Perl"
 
 
+def l_heal_asks(ctx):
+    """heal-check over an own handoff's recipe with no job record: while `risk` is held back on Windows, a command
+    that would start by itself asks; one that asks anyway keeps its class."""
+    want_of = {"git log -3": "none", "git push origin main": "outward"}    # (`local` needs relaunch_allow in the account's own home)
+    seen = []
+    for n, (cmd, elsewhere) in enumerate(want_of.items()):
+        h = Home(ctx, "heal-asks-{}".format(n))
+        h.hook("SessionStart")    # the session heal-check finds by its process
+        tree = os.path.join(h.base, "tree")
+        for d in ("objects", "refs"):
+            os.makedirs(os.path.join(tree, ".git", d))
+        bucket = os.path.join(h.root, "proj", "topic")
+        ev = os.path.join(bucket, "evidence", "2026-10-21_h")
+        recipe = "item: B-1 \u00b7 runtime id b1 \u00b7 class auto\ncommand: {}\ncwd: {}\nexpected outputs: {}/none;\n".format(
+            cmd, fwd(tree), fwd(h.base)).encode("utf-8")
+        row = [fwd(os.path.join(ev, "restart", "B-1.md")), "o", "1", hashlib.sha256(recipe).hexdigest(), "m", "c", "600", "full", "-", "-"]
+        for f, data in ((os.path.join(tree, ".git", "HEAD"), b"ref: refs/heads/x\n"),
+                        (os.path.join(ev, "restart", "B-1.md"), recipe),
+                        (os.path.join(ev, "MANIFEST.tsv"), ("copy_path\torigin\tbytes\tsha256\tmtime\tcopied_at\tmode\tscan\tregen_cmd\tmeaning\n"
+                                                            + "\t".join(row) + "\n").encode("utf-8")),
+                        (os.path.join(bucket, "2026-10-21_h.md"),
+                         "---\nkind: handoff\nsession_id: {}\ndate: 2026-10-21T13:55:00+03:00\n---\n## In flight\n| B-1 \u00b7 b1 | shell x | a | b | c | d | auto |\n"
+                         .format(A).encode("utf-8"))):
+            os.makedirs(osp(os.path.dirname(f)), exist_ok=True)
+            with open(osp(f), "wb") as fh:
+                fh.write(data)
+        rc, out, err, _ = h.call(["heal-check", "--origin", A, "--item", "b1"])
+        m = re.search(r"(?m)^verdict: .* effects (\S+)$", out)
+        want(m and "V1 recipe pass (no job record;" in out, "{}: exit {}, {!r}, {!r}".format(cmd, rc, out[:600], err[:200]))
+        held = "unknown" if WINDOWS and elsewhere == "none" else elsewhere
+        want(m.group(1) == held, "{}: effects {}, want {}".format(cmd, m.group(1), held))
+        seen.append("{}: {}".format(cmd, held))
+    return "; ".join(seen)
+
+
 def l_zone(ctx):
     """W-TIME: a stamp in this PC's own zone, and in the three zones plus the days clocks change."""
     if not hasattr(time, "tzset") and not WINDOWS:
@@ -992,6 +1027,7 @@ LINES = [
     ("prune", "GATE: prune keeps what a newer handoff names", l_prune),
     ("prune-pattern", "GATE: no prune is Perl's", l_prune_pattern),
     ("hand-over", "a call handed to Perl", l_hand_over),
+    ("heal-asks", "GATE: heal-check asks while risk is held back", l_heal_asks),
     ("zone", "W-TIME this PC's zone", l_zone),
 ]
 
