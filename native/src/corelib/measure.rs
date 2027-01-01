@@ -4,7 +4,7 @@
 
 use super::git::{self, Measure, Status};
 use super::gsd::{self, Ask, Hash, Session, caps, cat, every, hit, join, list_of, lit, object, rx};
-use super::hook::limit::Timed;
+use super::hook::limit::{self, Timed};
 use super::queue::{self, Lane};
 use super::rc::{RunCtx, number};
 use super::{copies, plugver, sidecar, util};
@@ -377,6 +377,11 @@ impl Budget {
     }
 
     fn left(&self, cap: i64) -> i64 {
+        limit::within(self.own(cap))
+    }
+
+    /// `left` without a session start's limit.
+    fn own(&self, cap: i64) -> i64 {
         (self.0 - timefmt::clock_ms()).min(cap)
     }
 
@@ -438,7 +443,8 @@ pub fn compact(
     let mut lane = given.lane;
     let cmd = rc.settings.text("queue_cmd");
     if lane.is_none() && !cmd.b.is_empty() && budget.left(3000) >= 200 {
-        let ms = budget.left(3000).max(0).unsigned_abs();
+        // the queue's own time: what the limit takes of it is not the program's fault
+        let ms = budget.own(3000).max(0).unsigned_abs();
         lane = Some(queue::lane(rc, &sid, &cmd, ms, false));
     }
     let named = lane.as_ref().and_then(Lane::named);
