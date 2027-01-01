@@ -543,7 +543,8 @@ impl Read {
         if !none {
             return;
         }
-        // a line that is not read counts wherever one of its words could decide
+        // a line that is not read is listed wherever one of its words could decide; that doubt takes it out of
+        // nothing: it stays other text of the section, which may hold every approval
         let vague = l.unread();
         if !l.m(r"\bnot yet used\b", "")
             && (on || l.m(r#"\b[UA]-[0-9]+:?[ \t]+approval:?[ \t]+""#, ""))
@@ -563,14 +564,16 @@ impl Read {
             return;
         }
         let id = l.cap(r"\A[\s*+|>~-]*(?:approval +)?([A-Z]{1,3}-[0-9]+[a-z]?)(?![\w-])", "i").map(|c| c.s(1));
-        let tells = (vague || l.m(r"\bapprov(?:al|ed)\b", "i")) && (id.is_some() || l.m(r#"["\x{201c}\x{ab}]"#, ""));
-        if !tells && !id.as_ref().is_some_and(|i| i.m(r"\A[UA]-", "i")) {
+        let approves = l.m(r"\bapprov(?:al|ed)\b", "i");
+        let tells = (vague || approves) && (id.is_some() || l.m(r#"["\x{201c}\x{ab}]"#, ""));
+        let own = id.as_ref().is_some_and(|i| i.m(r"\A[UA]-", "i"));
+        if !tells && !own {
             return;
         }
         if id.as_ref().is_some_and(|i| self.e.iter().any(|e| e.id == *i)) {
             return;
         }
-        if id.is_some() && self.loose.last() == Some(l) {
+        if id.is_some() && (approves || own) && self.loose.last() == Some(l) {
             self.loose.pop();
         }
         self.list(vec![id.unwrap_or_else(|| s("a line without an id"))]);
@@ -706,9 +709,11 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
     let mine = re(r"(?<![\w\/-])(?:{})(?![\w\/-])", "", &[&any(&mine)]);
     // text that is not read may hold any of them
     let vague = loose.iter().any(S::unread);
+    // and what a record that is not read names is not known: any text may be about it
+    let all = vague || e.iter().any(Entry::unread_text);
     // a line about another act alone holds none of them
     let about = loose.iter().filter(|l| {
-        if vague {
+        if all {
             return true;
         }
         let x = english(l).with_all(r"$B(?:force[- ]?push\w*)$E", "i", "FORCE");

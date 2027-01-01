@@ -337,6 +337,7 @@ my $other = world('other', "Проєкт/acme-web");
         [ 'a word with a ligature: a yes that is still owed', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->("con\x{fb01}rmed"), 0 ],
         [ 'the same in letters', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->('confirmed'), 0 ],
         [ 'a ligature in a word that says nothing', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', @push, "once · not yet used · see the \x{fb01}le list"), 1 ],
+        [ 'a standing push', [ [ u => 'from now on push main without asking me' ] ], record('from now on push main without asking me', @push, 'standing · not yet used'), 1 ],
         # a word of the pattern ends in the middle of no character here: the condition stands beside the act
         [ 'a condition of the record alone', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', 'push main once CI passt', 'branch main'), 1 ],
         [ 'a condition met, with a sharp s', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', "push main once CI pa\x{df}", 'branch main'), 1 ],
@@ -371,6 +372,7 @@ my $other = world('other', "Проєкт/acme-web");
     # approval beside it, where there is one, is judged as ever. Name, rows, records, whether Perl lets U-1 stand
     my $beside = record('push feat/x please', 'push feat/x', 'branch feat/x') =~ s/U-1/U-2/r;
     my @yes = ([ a => 'Should I push main?' ], [ u => 'yes' ]);
+    my $stands = 'from now on push main without asking me';
     my $wide = "once fffffffffffff \x{fb01}nishes";
     my @vague = (
         [ 'a push to a protected branch, a condition in the record', [ @yes ], record('yes', "push main once CI pas\x{fb06}", 'branch main'), 1 ],
@@ -385,6 +387,12 @@ my $other = world('other', "Проєкт/acme-web");
         [ 'a used approval', [ @yes ], record('yes', @push) . "\n" . (record('ok', "push main \x{fb01}rst", 'branch main', 'once · used 2026-10-21 13:05') =~ s/U-1/U-3/r), undef ],
         [ 'other text of the section', [ @yes ], record('yes', @push) . "\n- All of them: wai\x{1e97}", undef ],
         [ 'a refused call', [ @yes, [ x => 'Bash', "deplo\x{1e99} --now" ] ], record('yes', @push), undef ],
+        # the line has an id, and no word that takes it out of the section's other text
+        [ 'other text of the section with an id', [ @yes ], record('yes', @push) . "\n- Q-3: hold every push and comment until the \x{fb01}x lands", 0 ],
+        [ 'other text of the section, a standing push', [ [ u => $stands ] ], record($stands, @push, 'standing · not yet used') . "\n- Q-3: hold every push and comment until the \x{fb01}x lands", 0 ],
+        [ 'other text of the section, a comment', [ [ a => 'Comment on !58?' ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58') . "\n- D-4: wait with all of them, \x{130}brahim reviews first", 0 ],
+        [ 'other text of the section, a standing push and a capital', [ [ u => $stands ] ], record($stands, @push, 'standing · not yet used') . "\n- D-4: wait with all of them, \x{130}brahim reviews first", 0 ],
+        [ 'other text of the section about a branch that a record not read names', [ @yes ], record('yes', @push) . "\n" . (record('ok', "push hotfix \x{fb01}rst", 'branch hotfix') =~ s/U-1/U-3/r) . "\n- the tag of hotfix is on hold", 0 ],
         [ 'a plain record', [ [ a => "Comment on !58 about the \x{fb01}x?" ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58'), 1 ],
     );
     for my $c (@vague) {
@@ -394,7 +402,7 @@ my $other = world('other', "Проєкт/acme-web");
         my ($p, $r) = both($plain, $plain->{env}, $q);
         my $o = join "\n", @{ (eval { $js->decode($r->[0]) } || {})->{out} || [] };
         my $u1 = $o =~ /re-ask\): [^\n]*U-1\b/ && $o !~ /^Approvals \(checked[^\n]*\bU-1 /m && $o !~ /could not be checked/;
-        my $u2 = !$alone || $o =~ /^Approvals \(checked[^\n]*: [^\n]*U-2 push feat/m;
+        my $u2 = $c->[0] =~ /section/ ? $o =~ /re-ask\): [^\n]*U-2\b/ && $o !~ /^Approvals \(checked[^\n]*\bU-2 /m : !$alone || $o =~ /^Approvals \(checked[^\n]*: [^\n]*U-2 push feat/m;
         my ($row) = reverse rows($plain->{watch}, $SID);
         my $to = ($row // '') =~ /"push_to"/;
         differs("not read: $c->[0]", $p->[0] // '', $r->[0] // '') if !$u1 || !$u2 || $to;
