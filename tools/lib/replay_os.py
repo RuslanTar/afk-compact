@@ -30,7 +30,10 @@ library only.
   helper provisional until the port's W-PROC decision on what an executable queue_cmd is); nor, for a
   native helper, when its call ran a `#!` script (the configured queue_cmd, a pre-state or $FIX
   file: CreateProcess, W-PROC-4, cannot start one; the MSYS runtime does); nor when a job the
-  call verified runs a program this machine's PATH lacks (V7 passed when recorded); nor, when
+  call verified runs a program this machine's PATH lacks (V7 passed when recorded); nor when its
+  settings name a folder by a `\\x` path, a plain name on unix and a folder of the drive's root
+  here (root_option); nor when git has to read a file of its repository whose path is past
+  MAX_PATH here (git_too_deep, asked once the files are laid out); nor, when
   this machine's PATH has no git (the hidden Git Bash leg), when its call runs git: the
   recording had git there.
 - A native helper on Windows (native_rules, native_expected, native_state, volume_serial): a record does
@@ -1357,6 +1360,41 @@ def missing_job_program(rec, blobs, path):
     return None
 
 
+DIR_OPTION = re.compile(rb'"(handoff_root|log_dir|disposable_root)"\s*:\s*"(\\\\(?:[^"\\]|\\.)*)"')
+
+
+def root_option(rec, blobs):
+    """`<option> <value>` of a pre-state settings.json that gives a folder option a value with a backslash
+    first, or None: on unix a name with a backslash in it, below the working folder; on Windows a folder of
+    the drive's root, outside all that the replay made, which the home rule never lets a call use."""
+    for e in rec.get("pre") or []:
+        if e.get("kind") == "file" and _text(e["path"]).endswith("/settings.json"):
+            for b in _texts(blobs, e):
+                m = DIR_OPTION.search(b)
+                if m:
+                    return "{} {}".format(m.group(1).decode(), json.loads('"' + m.group(2).decode("utf-8", "replace") + '"'))
+    return None
+
+
+# a path of this many characters or more Git for Windows opens only with core.longpaths, which is off by default
+MAX_PATH = 260
+
+
+def git_too_deep(rec, blobs, cwd, paths):
+    """A file of the repository that holds cwd whose path is MAX_PATH characters or longer, when the recorded
+    call ran git (None: no such file, or no git run). paths: every file the replay laid out."""
+    if not runs_git(rec, blobs):
+        return None
+    at = os.path.abspath(cwd).replace("\\", "/").rstrip("/")
+    files = [os.fsdecode(p).replace("\\", "/") for p in paths]
+    while "/" in at:
+        own = [p for p in files if p.startswith(at + "/.git/")]
+        if own:
+            return max((p for p in own if len(p) >= MAX_PATH), key=len, default=None)
+        at = at.rpartition("/")[0]
+    return None
+
+
 def windows_rules(rec, blobs, git_here, fix_root=None, msys=False, path=None):
     """Why the record does not apply on Windows (None: it does). git_here: this machine's PATH,
     which the call gets there, has git (false in the hidden Git Bash leg). fix_root: the fixture
@@ -1367,6 +1405,10 @@ def windows_rules(rec, blobs, git_here, fix_root=None, msys=False, path=None):
     why = windows_state_rule(rec) or windows_path_rule(rec, git_here, msys) or noexec_queue_cmd(rec, blobs)
     if why:
         return why
+    named = root_option(rec, blobs)
+    if named:
+        return "its settings name the folder {}: a plain name on unix, and on Windows a folder of the drive's root, outside " \
+               "the test's folders".format(named)
     script = None if msys else runs_script(rec, blobs, fix_root)
     if script:
         return "its call runs {}, a #! script (the configured queue_cmd), which CreateProcess cannot start " \

@@ -37,7 +37,9 @@ why it is safe to set aside and what is still compared, and says how it is neutr
                  that hold it. A value within that range on its own side (the budget widened by
                  the record's seam_widen value, the start moved back by its seam_ago value; in a
                  replay the time since the start at most the longer call's run time plus
-                 slack_ms) becomes <budget-left:KEY>; any other value is compared as it is
+                 slack_ms) becomes <budget-left:KEY>; any other value is compared as it is;
+                 `silent_at_cap`: a trace line the helper writes only for a value under the
+                 cap, which in a replay one side may have and the other not
   age            `locate`'s age line (`pattern`, group 1 the age as printed) in a text that also
                  holds the date it counts from (`date`, group 1 an ISO 8601 time): it becomes the
                  token `as` when it is what skills/locate.pm _age prints for some now in that
@@ -154,6 +156,10 @@ why it is safe to set aside and what is still compared, and says how it is neutr
                  position) for each position only it cut, and the other side's log none; those
                  markers and rows are set aside. A cut at or below `floor` (the first pattern) on
                  one side only is a difference; `records` (whole record ids) scopes the rule
+  slow-note      the note (`markers`: a regex of its whole normalised path) of a pattern that a
+                 busy machine stopped once and that matched on the second try: one side of a
+                 replay may have it, a file of one line `<text length> <cpu ms>` with less CPU
+                 time than `cpu_share` of `limit_ms`; `records` scopes the rule
   zip-members    a zip archive at a path `paths` names (path patterns) is compared member by
                  member: names, order, header fields and bytes equal, apart from the top-level
                  JSON members `members`.<member>.duration_keys names (a real-clock duration in
@@ -2808,6 +2814,58 @@ def _budget_cut_aside(rules, na, label, sa, sb, ka, kb, ba, bb, rid=""):
     return out, drops
 
 
+def _slow_note_aside(rules, na, ra, rb, ba, bb, pa, pb, ka, kb):
+    """slow-note: the note of a pattern that a busy machine stopped once and that matched on the second try
+    (userre.pm _record), which one side of a replay has and the other not. It leaves ka or kb when it is a file
+    of one line `<text length> <cpu ms>`, the CPU time under cpu_share of limit_ms (a slow pattern uses more)
+    and the length no more than the hook's input has."""
+    for r in rules:
+        if r["kind"] != "slow-note" or not na.on(r, "paths"):
+            continue
+        if not any(re.fullmatch(x, ra.get("id") or "") for x in r["records"]):
+            continue
+        rx, given = re.compile(r["markers"]), blob(ba, ra.get("stdin")) or b""
+        for mine, theirs, states, bs in ((ka, kb, pa, ba), (kb, ka, pb, bb)):
+            for nk in sorted(set(mine) - set(theirs)):
+                p = json.loads(nk.decode("utf-8", "replace")) if nk.startswith(b'"') else None
+                e = states[mine[nk]]
+                if not isinstance(p, str) or not rx.fullmatch(p) or e.get("kind") != "file":
+                    continue
+                m = re.fullmatch(rb"([1-9][0-9]{0,11}) ([1-9][0-9]{0,8})\n", blob(bs, e) or b"")
+                if m and int(m.group(1)) <= len(given) and int(m.group(2)) < r["limit_ms"] * r["cpu_share"]:
+                    mine.pop(nk)
+                    na._hit(r)
+
+
+def _silent_at_cap(rules, na, nb, ra, path_key, a, b):
+    """(a, b), the two texts of the call's step trace, without the one budget-left line (an item with
+    `silent_at_cap`) that the helper writes only for a value under the cap, when one side alone has it and the
+    value is one the call's budget allows (budget_token). Any other text, and any other line, stays."""
+    trace = (ra.get("env") or {}).get("STORE_TEST_TRACE")
+    if trace is None or json.loads(path_key) != trace:
+        return a, b
+    for r in rules:
+        if r["kind"] != "budget-left" or not na.on(r, "content"):
+            continue
+        for it in r.get("items", []):
+            if not it.get("silent_at_cap"):
+                continue
+            rx = re.compile(it["pattern"].encode() + rb"\n?")
+            ma, mb = list(rx.finditer(a)), list(rx.finditer(b))
+            if len(ma) + len(mb) != 1:
+                continue
+            n, m = (na, ma[0]) if ma else (nb, mb[0])
+            v = int(m.group(1))
+            if v >= it["cap"] or n.budget_token(r, it, v) is None:
+                continue
+            if ma:
+                a = a[:m.start()] + a[m.end():]
+            else:
+                b = b[:m.start()] + b[m.end():]
+            na._hit(r)
+    return a, b
+
+
 def _cut_rows(data, row, key):
     """{position: how many rows of the log bytes data are the rule's `row` (its members, equal)
     with key `key` and that `index`}."""
@@ -3365,6 +3423,8 @@ def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows
         cut_out, cut_rows = _budget_cut_aside(rules, na, label, _StateView(pa), _StateView(pb), ka, kb, ba, bb,
                                               ra.get("id") or "")
         out += cut_out
+        if mode != "compare":
+            _slow_note_aside(rules, na, ra, rb, ba, bb, pa, pb, ka, kb)
         for nk in sorted(set(ka) | set(kb)):
             if nk not in ka or nk not in kb:
                 out.append("{} {}: {}".format(label, nk.decode(), "missing" if nk not in kb else "unexpected"))
@@ -3488,6 +3548,8 @@ def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows
             if nk in cut_rows:
                 da, db, crow = cut_rows[nk]
                 a, b = _drop_cut_rows(a, crow, da), _drop_cut_rows(b, crow, db)
+            if mode != "compare":
+                a, b = _silent_at_cap(rules, na, nb, ra, ka[nk], a, b)
             out += ["{}: {}".format(where, d) for d in compare_bytes("content", a, b, na, nb,
                                                                        "content:git-log" if kind == "content:git-log" else "content",
                                                                        ka[nk], label, kb[nk], every)]

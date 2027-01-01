@@ -504,6 +504,32 @@ class WindowsRules(unittest.TestCase):
         # the placeholder root itself is no name
         self.assertIsNone(replay_os.windows_state_rule(self.r(pre=[fentry(self.s, "$TMP/räume/ok name.md", b"x")])))
 
+    def test_a_folder_of_the_drives_root(self):
+        # a settings value `\\x`: a name on unix, the root's folder here
+        opt = b'{"pluginConfigs":{"afk-compact@m":{"options":{"%s":%s}}}}'
+        for k, v, hit in (("disposable_root", r'"\\tracked\\trash"', True), ("log_dir", r'"\\\\srv\\x"', True), ("log_dir", '"logs"', False),
+                          ("handoff_root", r'"C:\\x"', False), ("handoff_root", '"$TMP/h"', False), ("ticket_pattern", r'"\\d+"', False)):
+            r = self.r(pre=[fentry(self.s, "$HOME/.claude/settings.json", opt % (k.encode(), v.encode()))])
+            got = replay_os.windows_rules(r, self.s, True)
+            self.assertEqual(bool(got), hit, (k, v, got))
+            if hit:
+                self.assertIn("its settings name the folder {} {}".format(k, json.loads(v)), got)
+
+    def test_a_repository_too_deep_for_git(self):
+        pre, post = self.trace(b"", b"git\n")
+        r, deep = self.r(pre=pre, post=post), "/t/" + "d" * 219
+        obj = "/.git/objects/0d/" + "8" * 38
+        far = deep + obj
+        self.assertEqual(replay_os.git_too_deep(r, self.s, deep, [far, "/t/x", deep + "/.git/HEAD"]), far)
+        self.assertEqual(replay_os.git_too_deep(r, self.s, deep + "/app", [far]), far)
+        # all files in reach; another repository's file; no git run
+        near = "/t/" + "d" * (259 - 3 - len(obj))
+        self.assertIsNone(replay_os.git_too_deep(r, self.s, near, [near + obj]))
+        self.assertEqual(len(near + obj), 259)
+        self.assertIsNone(replay_os.git_too_deep(r, self.s, "/t/repo", [far, "/t/repo/.git/HEAD"]))
+        pre, post = self.trace(b"git\n", b"git\n")
+        self.assertIsNone(replay_os.git_too_deep(self.r(pre=pre, post=post), self.s, deep, [far]))
+
     def test_path_forms(self):
         self.assertIsNone(replay_os.windows_path_rule(self.r()))
         self.assertIn("$TMP/bin: sh scripts", replay_os.windows_path_rule(self.r(env={"PATH": "$TMP/bin:/usr/bin:/bin"})))
@@ -839,6 +865,13 @@ class Replay(unittest.TestCase):
         f = ro.tmp_spellings
         self.assertEqual(f(rb"C:\t\r1\home", ["C:\\t\\r1", "C:\\t", None, "D:/x"]), [b"/tmp/home", b"/tmp/r1/home"])
         self.assertEqual(f(b"C:/t2/x", ["C:\\t"]), [])
+        # the value as the call was given it, of both separators (an option's folder, which `status` prints)
+        v, rp = rb"C:\t\r1/c48", self.replayer("--helper", "cmd=port")
+        for by_perl, name in (({"TEMP": "C:\\t"}, True), (None, False)):
+            ph = rp.placeholders({"TMP": v}, by_perl)
+            for got in (v, rb"c:\t\r1\c48", b"/c/t/r1/c48", rb"C:\\t\\r1/c48"):
+                self.assertEqual(ph.encode(got + b"/hr") == b"$TMP/hr", name, (by_perl, got))
+            self.assertEqual(ph.encode(b"C:/t/r1/c48/hr"), b"$TMP/hr")
 
     def test_a_working_folder_too_long_for_windows(self):
         def call(argv, stdin, env, cwd):
@@ -1163,6 +1196,22 @@ class Replay(unittest.TestCase):
             state_, diffs = rp.replay("rec.json", r, self.blobs)
             self.assertEqual(state_, state, diffs)
             self.assertEqual(rp.used.get("native-git-starts"), 1)
+
+    def test_a_repository_too_deep_does_not_apply(self):
+        repo = "$TMP/" + "/".join("d" * 60 for _ in range(4))
+        path = repo + "/.git/objects/0d/" + "8" * 38
+        files = [dentry(path[:i]) for i, c in enumerate(path) if c == "/"] + [fentry(self.disk, path, b"x")]
+        for windows, trace, state in ((True, b"git\n", "n/a:windows"), (True, b"sweep\n", "pass"), (False, b"git\n", "pass")):
+            self.hr.WINDOWS = windows
+            rp = self.replayer("--helper", "cmd=port")
+            r = self.record(pre=files, env=dict(GOLDEN_ENV))
+            r["cwd"] = repo
+            r["post"]["changed"] = [fentry(self.disk, "$TMP/trace-1.log", trace)]
+            self.writes({"../../../../trace-1.log": trace})
+            got = rp.replay("rec.json", r, self.blobs)
+            self.assertEqual(got[0], state, got)
+            if windows and state != "pass":
+                self.assertIn("files past 260 characters", got[1][0])
 
     def test_the_modules_that_perl_loads_late(self):
         # the recorded side's lines alone are left out, for a native helper alone

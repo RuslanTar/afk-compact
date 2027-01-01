@@ -359,6 +359,26 @@ class StopBudgetLeft(unittest.TestCase):
         for v in (851, 3000):
             self.assertNotEqual(self.two(849, v, env), [], v)
 
+    def trace(self, a, b, path="$TMP/trace-2.log", mode="replay"):
+        env = {"STORE_TEST_TRACE": "$TMP/trace-2.log"}
+        sa, sb = Mem(), Mem()
+        return diff(rec(sa, post=[fentry(sa, path, a)], env=env), sa, act(sb, post=[fentry(sb, path, b)], env=env), sb, mode)
+
+    def test_reconciles_line_only_under_the_cap(self):
+        # hook.pl names the budget in the trace only under 2,000 ms: either answer stands, the rest in full
+        rest, said = b"sweep\nstop-watch-window 3000\n", b"sweep\nstop-reconcile-budget %d\nstop-watch-window 3000\n"
+        for v in (1899, 1950, 1999):
+            self.assertEqual(self.trace(rest, said % v), [], v)
+            self.assertEqual(self.trace(said % v, rest), [], v)
+        # a value the call's run time does not explain, the cap itself, two lines, another line, another file
+        for v in (0, 1700, 2000, 2001):
+            self.assertNotEqual(self.trace(rest, said % v), [], v)
+        line = b"stop-reconcile-budget 1950\n"
+        for b in (line + said % 1950, said % 1950 + b"x\n", line, b"sweep\nstop-reconcile-budget 1950 \nstop-watch-window 3000\n"):
+            self.assertNotEqual(self.trace(rest, b), [], b)
+        self.assertNotEqual(self.trace(rest, said % 1950, path="$TMP/other.log"), [])
+        self.assertNotEqual(self.trace(rest, said % 1950, mode="compare"), [])
+
 
 class QueueListTime(unittest.TestCase):
     def test_list_time_within_the_run(self):
@@ -2694,6 +2714,30 @@ class RegexBudgetCut(unittest.TestCase):
         d, used = self.pair(other(4), other(3))
         self.assertTrue(any("regex_timeout.deny_class_patterns.3.budget" in x for x in d), d)
         self.assertFalse(used.get("regex-budget-cut"))
+
+
+class RegexSlowNote(unittest.TestCase):
+    """regex-slow-note: the note of a pattern that a busy machine stopped once and that then matched."""
+    P = "$ROOT/.watch/$SID/once/regex_slow.deny_class_patterns.d2d11e39d9f0e8e1"
+
+    def two(self, a=None, b=None, rid="U-06#285/37/1", path=P, mode="replay"):
+        sa, sb = Mem(), Mem()
+        x, y = (r(s, post=[] if v is None else [fentry(s, path, v)], stdin=b"x" * 300) for r, s, v in ((rec, sa, a), (act, sb, b)))
+        x["id"] = rid
+        return diff(x, sa, y, sb, mode)
+
+    def test_on_one_side(self):
+        self.assertEqual(self.two(b=b"40 15\n"), [])
+        self.assertEqual(self.two(a=b"300 124\n"), [])
+
+    def test_what_a_busy_machine_does_not_explain(self):
+        # the pattern's own time, a longer text than the hook got, two stops, no such line; both sides, and unlike
+        for v in (b"40 125\n", b"40 0\n", b"301 15\n", b"40 15\n40 15\n", b"40 15", b"", b"x\n"):
+            self.assertNotEqual(self.two(b=v), [], v)
+        self.assertNotEqual(self.two(a=b"40 15\n", b=b"40 200\n"), [])
+        self.assertNotEqual(self.two(b=b"40 15\n", rid="U-06#285/36/1"), [])
+        self.assertNotEqual(self.two(b=b"40 15\n", path=self.P + "0"), [])
+        self.assertNotEqual(self.two(b=b"40 15\n", mode="compare"), [])
 
 
 class AlikeRootsByKnownNumbers(unittest.TestCase):

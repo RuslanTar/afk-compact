@@ -1287,8 +1287,8 @@ class Replayer:
         the call's HOME holds) stays a difference. An MSYS helper's are the values as the call
         call got them, with every spelling windows_path_aliases gives (W-PATH-1's among them). by_perl (the
         call's environment): a native helper on Windows handed the call to Perl, so each path may have
-        those spellings too (replay_os.tmp_spellings)"""
-        values = {n: v for n, v in values.items() if n != "RUNNER_PID"}
+        those spellings too (replay_os.tmp_spellings), and the one the call was given, of both separators"""
+        values = given = {n: v for n, v in values.items() if n != "RUNNER_PID"}
         # tokens: the record's own token names, its scope tags ($SCOPE1, ...: 8 hex this replay
         # computed from its own paths, callrec.scope_tag) and its caches' marks ($MARK1, ...: 64
         # hex over the transcript it restored, callrec.window_vars), which are no paths
@@ -1301,6 +1301,9 @@ class Replayer:
             posix = {v: replay_os.tmp_spellings(v, [by_perl.get("TEMP"), tempfile.gettempdir()]) for v in paths}
         aliases = {n: path_aliases(v, self.msys or by_perl is not None, posix[v] if by_perl is not None else [posix[v]] if v in posix else ())
                    for n, v in values.items() if n not in tokens}
+        if by_perl is not None and WINDOWS:
+            for n, l in aliases.items():
+                l += [f for f in [given[n]] + replay_os.windows_path_aliases(given[n], True) if f != values[n] and f not in l]
         return callrec.Placeholders(values, aliases, tokens)
 
     def command(self, rec, values, tmp):
@@ -1705,6 +1708,10 @@ class Replayer:
             os.makedirs(cwd, exist_ok=True)
         if not os.path.isdir(cwd):
             cwd = tmp
+        deep = replay_os.git_too_deep(rec, blobs, cwd, restored) if WINDOWS else None
+        if deep:
+            return "n/a:windows", ["its call runs git in a repository that has files past {} characters here ({}), which Git for "
+                                   "Windows opens only with core.longpaths".format(replay_os.MAX_PATH, len(deep))]
         # the home rule (tools/lib/isolate.py call_problems, tests/helper/Isolate.pm's twin): the
         # call's env comes from the record as written, so a record with no HOME (the helper would
         # take the account's home from getpwuid), a HOME, CLAUDE_CONFIG_DIR or XDG_CONFIG_HOME

@@ -5,7 +5,7 @@
 #
 # What a default run does: it builds the native helper, records the helper calls of the cases that are no rulings cases
 # (three shards on Linux), and replays them on Windows against that build, with Git Bash and without. A difference that is
-# accepted is named in tests/windows/replay-known.json (record, command, reason): one that is not named there fails the
+# accepted is named in tests/windows/replay-known.json (record, command, reason, and each difference it has): one that is not named there fails the
 # run, and so does a named one that passes. The input `rulings` records and replays all cases (some hours).
 # The recording's temp folder is a long one under /tmp, as long as an account's on a Mac (run.pl refuses one in the runner's
 # home); the replay's is C:\t, which the tool pads to the recorded length, so that the byte counts of texts are the same.

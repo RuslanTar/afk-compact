@@ -557,8 +557,8 @@ HOME_WHY = ("Git Bash's user database takes the account's home from HOME first (
             "consent keys of its settings file count; the native helper asks Windows for the profile folder")
 STATUS = [
     "- automatic relaunch: off \u00b7 relaunch_auto off",
-    "- unattended_prod_reads: false (safe value) \u00b7 production patterns: prod-token + 0 yours",
     "+ automatic relaunch: active (read-only jobs and allowlisted jobs) \u00b7 relaunch_auto on",
+    "- unattended_prod_reads: false (safe value) \u00b7 production patterns: prod-token + 0 yours",
     "+ unattended_prod_reads: false (default) \u00b7 production patterns: prod-token + 0 yours",
     "- settings values: 1 not at default, 46 at default",
     "-   relaunch_auto off (safe value; default on)",
