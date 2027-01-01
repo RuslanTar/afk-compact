@@ -462,14 +462,7 @@ pub fn measure(git: &dyn Git, cwd: Option<&[u8]>, budget_ms: Option<i64>) -> Mea
     };
     let head = h.filter(|h| h.exit == 0).and_then(|h| word(&h.out));
     // one call for the git folder and the work tree's top, so no caller asks for them again
-    let ms = left() as i64;
-    let less = limit::within(ms) < ms;
     let dirs = call(&["rev-parse", "--absolute-git-dir", "--show-toplevel"]);
-    // Perl says nothing of an operation when this call took all its time; one that a session start's limit
-    // (hook/limit.rs) cut is told, as Perl would have had its answer
-    if less && dirs.as_ref().is_some_and(|d| d.timed_out) {
-        return ends(Status::Timeout);
-    }
     let (mut op, mut toplevel) = (None, None);
     if let Some(d) = dirs.filter(|d| d.exit == 0) {
         let l = util::split(&d.out, b'\n');

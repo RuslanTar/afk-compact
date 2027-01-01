@@ -392,8 +392,7 @@ impl Budget {
                 ..Measure::default()
             };
         }
-        // git's own time, as the queue's below
-        git::measure(&Timed, cwd, Some(self.own(2000)))
+        git::measure(&Timed, cwd, Some(self.left(2000)))
     }
 }
 
