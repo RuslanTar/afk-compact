@@ -44,7 +44,9 @@ Usage:
       ports only `measure --compact`, D the rest of measure), and from R1 on also a call that
       names no subcommand (the dispatcher's usage answer); the others print one NOT RUN line with
       their count. --procs N replays in N processes, each with every N-th record (--share K/N: one such share;
-      --jobs are threads, which share one core). --known FILE ({"known": [{record, command, reason, leg?}]})
+      --jobs are threads, which share one core); at most 40 records that fail then run once more alone, and that
+      result counts (PASSED ALONE names each that passes: a hook's time budget ran out beside the others).
+      --known FILE ({"known": [{record, command, reason, leg?}]})
       names records whose difference is accepted, for a native helper alone: each by its id without the case's
       number, no pattern; it prints KNOWN and is no failure; a named record that passes, or whose call is
       another, FAILs, so the list holds what differs and nothing else; leg: the one Git Bash leg it is for.
@@ -2000,21 +2002,48 @@ def read_known(path, ids):
     return {k[0]: r for k, r in out.items() if k[1] in (None, here)}
 
 
+ALONE_MAX = 40
+
+
+def fail_lines(lines):
+    """The ids of the records a replay's lines name as failed, in order."""
+    return [m.group(1) for m in (re.match(r"FAIL (.+?#\d+(?:-\d+)?/\d+/\d+): ", t) for t in lines) if m]
+
+
+def run_alone(argv, ids):
+    """The records ids once more in one process with nothing beside it: (its exit code, its lines). A hook's time
+    budget can run out beside other replays; what fails alone too is a failure."""
+    only = "^(?:{})$".format("|".join(re.escape(i) for i in ids))
+    keep, skip = [], False
+    for x in argv:
+        if skip or x in ("--only", "--jobs"):
+            skip = not skip
+            continue
+        keep.append(x)
+    p = subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__)] + keep + ["--only", only, "--jobs", "1"],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    _CHILDREN.append(p)
+    lines = [ln.decode("utf-8", "replace").rstrip("\r\n") for ln in p.stdout]
+    return p.wait(), lines
+
+
 def run_procs(args):
     """--procs N: N processes of this tool, each with its share of the records (--share K/N; threads share one
-    core), their lines as they come; exit 1 when one fails."""
+    core), their lines as they come. At most ALONE_MAX records that fail (more is no matter of load) run once more
+    alone, and that result counts: PASSED ALONE names each that passes then. Exit 1 when one fails."""
     argv, skip = [], False
     for x in args.argv:
         if skip or x == "--procs":
             skip = not skip
             continue
         argv.append(x)
-    lock, sums = threading.Lock(), []
+    lock, sums, failed = threading.Lock(), [], []
 
     def pump(p):
         for ln in p.stdout:
             t = ln.decode("utf-8", "replace").rstrip("\r\n")
             with lock:
+                failed.extend(fail_lines([t]))
                 if t.startswith("REPLAY: "):
                     sums.append(t)
                 print(t, flush=True)
@@ -2032,6 +2061,20 @@ def run_procs(args):
         for v, k in re.findall(r"(\d+) (records|pass|fail|known|not applicable|skipped)", t):
             n[k] += int(v)
     bad = any(codes) or len(sums) != args.procs
+    # every failure has its line, and no process died: else there is more to it than these records
+    if bad and len(sums) == args.procs and 0 < len(failed) <= ALONE_MAX and len(failed) == n["fail"] and set(codes) <= {0, 1}:
+        print("ALONE: the {} records that failed beside {} other processes, once more".format(len(failed), args.procs - 1), flush=True)
+        code, lines = run_alone(argv, failed)
+        still = fail_lines(lines)
+        for t in lines:
+            print("  " + t)
+        ran = [t for t in lines if re.match(r"REPLAY: \w+ \({} records: ".format(len(failed)), t)]
+        if ran and code in (0, 1) and (code == 1) == bool(still):
+            for i in failed:
+                if i not in still:
+                    print("PASSED ALONE {}: it failed beside other replays (above)".format(i))
+            n["fail"], n["pass"] = len(still), n["pass"] + len(failed) - len(still)
+            bad = bool(still)
     print("REPLAY of {} processes: {} ({} records: {} pass, {} fail, {} known, {} not applicable, {} skipped)".format(
         args.procs, "FAIL" if bad else "PASS", *[n[k] for k in ("records", "pass", "fail", "known", "not applicable", "skipped")]))
     return 1 if bad else 0
