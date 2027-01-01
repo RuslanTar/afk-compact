@@ -107,12 +107,6 @@ fn escaped(raw: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A JSON text as [`json_decode`] takes it, each value still of the type it was written with.
-pub fn json_typed(raw: &[u8]) -> Option<Val> {
-    let v = jsonc::decode(raw).or_else(|_| jsonc::decode(&escaped(raw)));
-    v.ok()
-}
-
 /// skills::util::json_decode: as jsonc::decode, with 1 and 0 for true and false, and a control character
 /// written raw in a string stands for itself.
 pub fn json_decode(raw: &[u8]) -> Option<Val> {
@@ -139,7 +133,8 @@ pub fn json_decode(raw: &[u8]) -> Option<Val> {
             v => v,
         }
     }
-    json_typed(raw).map(|v| plain(v, &text))
+    let v = jsonc::decode(raw).or_else(|_| jsonc::decode(&escaped(raw)));
+    v.ok().map(|v| plain(v, &text))
 }
 
 /// The strings in a JSON text that [`json_decode`] refuses for its nesting alone, where the skills' reader

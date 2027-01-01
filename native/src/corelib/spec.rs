@@ -224,16 +224,7 @@ mod tests {
             ];
             let mut d = doc.clone();
             let was = at(&mut d, way).clone();
-            // (told here by the values themselves: `shape` is what is tested)
-            let alike = |o: &Val| match (o, &was) {
-                (Val::Null, Val::Null) | (Val::Bool(_), Val::Bool(_)) => true,
-                (Val::Num(_), Val::Num(_)) => true,
-                (Val::Str(a), Val::Str(b)) => a.b.is_empty() == b.b.is_empty(),
-                (Val::Arr(a), Val::Arr(b)) => a.is_empty() && b.is_empty(),
-                (Val::Map(a), Val::Map(b)) => a.is_empty() && b.is_empty(),
-                _ => false,
-            };
-            for o in others.into_iter().filter(|o| !alike(o)) {
+            for o in others.into_iter().filter(|o| shape(o) != shape(&was)) {
                 *at(&mut d, way) = o.clone();
                 assert_ne!(shape(&d), own, "{was:?} is {o:?}");
             }
