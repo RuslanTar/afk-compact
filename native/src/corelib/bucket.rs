@@ -92,7 +92,7 @@ pub fn pin_bucket(root: &[u8], sid: &PStr) -> Option<Vec<u8>> {
         v => util::plain(v),
     };
     let mut b = fs::expand_tilde(&b.filter(|b| !b.b.is_empty())?.b);
-    if b.starts_with(b"/") {
+    if util::rooted(&b) {
         let c = fs::clean_path(&b, None)?;
         let whole = [&c[..], b"/"].concat();
         if !whole.starts_with(&[root, b"/"].concat()) {

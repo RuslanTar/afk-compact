@@ -49,10 +49,7 @@ fn reconcile(argv: &[Vec<u8>], budgets: &Budgets) -> Result<i32, Stop> {
         return Err(Stop::die("usage: --full needs --orphans"));
     }
     let text = |v: &[u8]| Val::Str(PStr::bytes(v));
-    let here = || {
-        let dir = std::env::current_dir().ok()?;
-        Some(text(&fs::os_text(dir.as_os_str())))
-    };
+    let here = || Some(text(&fs::here()?));
     let cwd = opt.value("cwd").map(text).or_else(here);
     let ask = Ask {
         transcript: opt.value("transcript").map_or(Val::Null, text),

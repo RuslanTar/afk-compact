@@ -24,11 +24,7 @@ fn sweep(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     if !nonce::valid(nonce) {
         return Err(Stop::die("usage: --nonce is 8 lowercase hex"));
     }
-    let here = || {
-        let dir = std::env::current_dir().ok()?;
-        Some(fs::os_text(dir.as_os_str()))
-    };
-    let cwd = opt.value("cwd").map(<[u8]>::to_vec).or_else(here);
+    let cwd = opt.value("cwd").map(<[u8]>::to_vec).or_else(fs::here);
     let sid = rc.sid().unwrap_or(b"").to_vec();
     let at = bucket::resolve(&mut rc, &sid, cwd.as_deref(), None, None)?;
     let id6 = &nonce[..6];

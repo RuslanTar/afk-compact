@@ -19,11 +19,7 @@ fn prev_copy(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     if opt.value("actor").is_some_and(|a| a != b"main") {
         return Err(Stop::die("usage: --actor main"));
     }
-    let here = || {
-        let dir = std::env::current_dir().ok()?;
-        Some(fs::os_text(dir.as_os_str()))
-    };
-    let cwd = opt.value("cwd").map(<[u8]>::to_vec).or_else(here);
+    let cwd = opt.value("cwd").map(<[u8]>::to_vec).or_else(fs::here);
     let sid = rc.sid().unwrap_or(b"").to_vec();
     let at = bucket::resolve(&mut rc, &sid, cwd.as_deref(), None, None)?;
     match copies::prev_copy(&rc, &sid, &at.path, opt.truthy("text")) {

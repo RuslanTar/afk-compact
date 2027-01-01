@@ -89,10 +89,6 @@ fn save_copy(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     let of_rec = |k: &str| rec.as_ref().and_then(|r| r.get(k)).cloned();
     let agent = opt.value("agent").map(PStr::bytes);
     let agent = agent.or_else(|| of_rec("agent_id").as_ref().and_then(util::scalar));
-    let here = || {
-        let dir = std::env::current_dir().ok()?;
-        Some(fs::os_text(dir.as_os_str()))
-    };
     let native = match form {
         Some(f) => f == b"native",
         None => dispatch::is_native(rec.as_ref()),
@@ -127,7 +123,7 @@ fn save_copy(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         cwd: opt
             .value("cwd")
             .map(<[u8]>::to_vec)
-            .or_else(here)
+            .or_else(fs::here)
             .map(|c| PStr::bytes(&c)),
         transcript: transcript.map(PStr::bytes),
         channel: match &rec {

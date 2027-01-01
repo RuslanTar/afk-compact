@@ -453,6 +453,45 @@ pub fn mkdir_p_then(dir: &[u8], made: fn(&std::path::Path)) -> Result<(), Died> 
     }
 }
 
+/// How long a rename waits on Windows for a file that somebody holds open (W-FS-2).
+#[cfg(any(windows, test))]
+const RENAME_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// std::fs::rename, over a file that is there too. Windows refuses it while a reader holds either file
+/// open without delete sharing (a virus scanner, an editor): then again for up to 500 ms (W-FS-2).
+pub fn rename(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        // no wait helps against a folder in the way
+        if !to.is_dir() {
+            return while_held(|| std::fs::rename(from, to), RENAME_WAIT);
+        }
+    }
+    std::fs::rename(from, to)
+}
+
+/// `act` again every 10 ms while Windows says that somebody else holds the file, for `wait` at most.
+#[cfg(any(windows, test))]
+fn while_held(
+    mut act: impl FnMut() -> std::io::Result<()>,
+    wait: std::time::Duration,
+) -> std::io::Result<()> {
+    // ERROR_ACCESS_DENIED (a replace of an open file), ERROR_SHARING_VIOLATION
+    const HELD: [i32; 2] = [5, 32];
+    let start = std::time::Instant::now();
+    loop {
+        match act() {
+            Err(e) if e.raw_os_error().is_some_and(|n| HELD.contains(&n)) => {
+                if start.elapsed() >= wait {
+                    return Err(e);
+                }
+            }
+            done => return done,
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
 /// An io::Error's text as Perl's `$!` gives it: Rust's ` (os error N)` dropped. On Linux an OS
 /// error's text is glibc's (`glibc_strerror`), whatever C library this binary links: the
 /// shipped Linux binary links musl statically, whose strerror texts differ from the glibc ones
@@ -831,6 +870,12 @@ fn cwd() -> Vec<u8> {
             .map(|d| super::output_form(d.to_string_lossy().as_bytes(), super::OsKind::Windows))
             .unwrap_or_default()
     }
+}
+
+/// The current folder as a path of this helper's: unix its bytes, Windows W-PATH-1's form; None when
+/// it cannot be read.
+pub fn here() -> Option<Vec<u8>> {
+    os_bytes(&std::env::current_dir().ok()?)
 }
 
 /// An OS path's bytes: unix as they are; Windows in W-PATH-1's output form (std's
@@ -1367,6 +1412,37 @@ mod tests {
         assert_eq!(got, want);
         assert_eq!(got[0], got[2], "stat follows the link");
         assert_eq!(got[3], "undef");
+    }
+
+    /// W-FS-2: a rename is tried again while a reader holds the file, and no longer than the wait;
+    /// another error is the answer at once.
+    #[test]
+    fn a_rename_waits_for_a_reader() {
+        use std::io::{Error, ErrorKind};
+        use std::time::{Duration, Instant};
+        for held in [5, 32] {
+            let mut left = 3;
+            let act = || {
+                left -= 1;
+                match left {
+                    0 => Ok(()),
+                    _ => Err(Error::from_raw_os_error(held)),
+                }
+            };
+            assert!(while_held(act, RENAME_WAIT).is_ok(), "{held}");
+            assert_eq!(left, 0);
+        }
+        let (t, wait) = (Instant::now(), Duration::from_millis(60));
+        let e = while_held(|| Err(Error::from_raw_os_error(32)), wait).unwrap_err();
+        assert_eq!(e.raw_os_error(), Some(32));
+        assert!(t.elapsed() >= wait);
+        let mut n = 0;
+        let gone = || {
+            n += 1;
+            Err(Error::from(ErrorKind::NotFound))
+        };
+        assert!(while_held(gone, RENAME_WAIT).is_err());
+        assert_eq!(n, 1);
     }
 
     /// owned_by_me: a file this test makes is this user's; one the system owns is not (unix:

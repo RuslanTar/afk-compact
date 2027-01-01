@@ -534,7 +534,7 @@ pub fn junk_path(p: &PStr) -> bool {
         r"%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdifxXcu]",
     ];
     let p = S(p.clone());
-    !p.0.b.starts_with(b"/") || JUNK.iter().any(|j| p.m(*j, ""))
+    !util::rooted(&p.0.b) || JUNK.iter().any(|j| p.m(*j, ""))
 }
 
 /// This session's own newest handoff, and whether the work stands as it was then.

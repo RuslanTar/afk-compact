@@ -134,8 +134,7 @@ fn absolute(p: &[u8]) -> Vec<u8> {
     if p.is_empty() || util::is_abs(p) {
         return p.to_vec();
     }
-    let cwd = std::env::current_dir().unwrap_or_default();
-    canonical(&util::join(&[&fs::os_text(cwd.as_os_str()), b"/", p]))
+    canonical(&util::join(&[&fs::here().unwrap_or_default(), b"/", p]))
 }
 
 /// File::Spec::Unix's canonpath of an absolute path: no empty and no `.` parts, no `..` at the root;

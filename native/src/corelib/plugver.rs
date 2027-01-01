@@ -90,7 +90,7 @@ fn same_path(a: &Val, b: &PStr) -> bool {
         return false;
     };
     let real = |p: &PStr| {
-        let at: Option<Vec<u8>> = p.b.starts_with(b"/").then(|| util::abs_path(&p.b))?;
+        let at: Option<Vec<u8>> = util::rooted(&p.b).then(|| util::abs_path(&p.b))?;
         Some(at.map_or_else(|| p.clone(), |r| PStr::bytes(&r)))
     };
     util::eq(&a, b) || matches!((real(&a), real(b)), (Some(x), Some(y)) if util::eq(&x, &y))
@@ -127,8 +127,8 @@ pub(super) fn scope(rc: &RunCtx, cwd: Option<&[u8]>) -> (&'static str, Vec<u8>) 
     if let Some((cfg, mkt, name)) = place {
         let parent = cat!(cfg, "/plugins/cache/", mkt, "/", name);
         (kind, key) = ("user", cat!("user\n", parent));
-        let project = util::env("CLAUDE_PROJECT_DIR").filter(|p| p.starts_with(b"/"));
-        let given = cwd.filter(|c| c.starts_with(b"/")).map(<[u8]>::to_vec);
+        let project = util::env("CLAUDE_PROJECT_DIR").filter(|p| util::rooted(p));
+        let given = cwd.filter(|c| util::rooted(c)).map(<[u8]>::to_vec);
         let project = project.or(given).or_else(super::measure::here);
         let project = project.unwrap_or_default();
         let project = PStr::bytes(&project);

@@ -684,7 +684,7 @@ fn recipes(a: &In, out: &mut Out) {
 
 /// A recipe's script: as named, or below the bucket.
 pub fn script_path(p: &S, bucket: &PStr) -> S {
-    if p.0.b.starts_with(b"/") {
+    if util::rooted(&p.0.b) {
         p.clone()
     } else {
         fmt("{}/{}", &[&S(bucket.clone()), p])

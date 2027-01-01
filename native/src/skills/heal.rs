@@ -338,7 +338,7 @@ fn recipe_run(
     };
     let text = S(recipe.text.clone());
     let cwd = text.cap(r"^\s*cwd:[ \t]*(\S.*?)[ \t]*$", "m");
-    let cwd = cwd.map(|m| m.s(1).0).filter(|d| d.b.starts_with(b"/"));
+    let cwd = cwd.map(|m| m.s(1).0).filter(|d| util::rooted(&d.b));
     let v1 = match recipe_state(recipe, edir) {
         "missing" => ("fail", "recipe not in MANIFEST".to_string()),
         "differs" => ("fail", "recipe differs from its MANIFEST sha".to_string()),

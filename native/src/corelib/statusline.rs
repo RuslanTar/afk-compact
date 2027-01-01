@@ -243,7 +243,7 @@ fn classify(ctx: &Ctx, v: &Val) -> Class {
 /// The folder whose project and local settings count.
 fn project_dir() -> Option<Vec<u8>> {
     let given = util::env("CLAUDE_PROJECT_DIR").filter(|p| util::is_abs(p));
-    given.or_else(|| Some(fs::os_text(std::env::current_dir().ok()?.as_os_str())))
+    given.or_else(fs::here)
 }
 
 /// A scope's settings file and what its status line is.

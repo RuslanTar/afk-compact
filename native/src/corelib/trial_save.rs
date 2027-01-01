@@ -234,7 +234,7 @@ fn kept(v: &Val, form: Form) -> Option<Val> {
             // Perl's truth: `0` with a newline is true
             return ok.then(|| Val::Bool(p.b != b"0"));
         }
-        Path => one_line && p.b.starts_with(b"/") && util::length(&p) <= 1024,
+        Path => one_line && util::rooted(&p.b) && util::length(&p) <= 1024,
         Text => one_line && util::length(&p) <= 255,
         Is(form) => form(own),
         Windows => false,
@@ -419,7 +419,7 @@ pub fn old_reply(ctx: &Ctx, reply: &PStr, repo: &PStr, ticket: &PStr) -> Old {
     if let Some(p) = reused(reply) {
         let p = fs::expand_tilde(&p);
         let base = real(&cat!(dir(ctx), "/old/", repo, "/", ticket).b);
-        let own = Some(&p).filter(|p| p.starts_with(b"/") && fs::path(p).is_file());
+        let own = Some(&p).filter(|p| util::rooted(p) && fs::path(p).is_file());
         return match (base, own.and_then(|p| real(p))) {
             (Some(base), Some(r))
                 if inside(&r, &base) && r != base && line(&r).ends_with(OLD_EXT.as_bytes()) =>

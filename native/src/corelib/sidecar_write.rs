@@ -44,7 +44,7 @@ fn is_output(p: &PStr) -> bool {
         b: b.to_vec(),
         utf8: p.utf8,
     });
-    b.first() == Some(&b'/') && !b.contains(&b'\n') && (2..=1025).contains(&n)
+    util::rooted(b) && !b.contains(&b'\n') && (2..=1025).contains(&n)
 }
 
 fn list<'a>(p: &'a Val, key: &str) -> impl Iterator<Item = &'a Val> {

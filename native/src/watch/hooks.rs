@@ -252,7 +252,7 @@ fn previous_summary(
         let own = || keys.iter().find_map(|k| known(r, k));
         let rel = attributed_path(&rows, r.get("id6")).or_else(own);
         if let Some(rel) = rel.and_then(util::plain).filter(|p| !climbs(&p.b)) {
-            let path = if rel.b.starts_with(b"/") {
+            let path = if util::rooted(&rel.b) {
                 rel.b
             } else {
                 util::join(&[&ctx.root, b"/", &rel.b])

@@ -69,6 +69,9 @@ fn run(argv: &[OsString]) -> i32 {
         let raw = super::read_stdin(STDIN_MAX + 1);
         if (1..=STDIN_MAX).contains(&raw.len()) {
             input = jsonc::decode(&raw).ok().filter(util::is_hash);
+            if let Some(j) = &mut input {
+                util::own_paths(j, plat::OsKind::HOST);
+            }
         }
         if let Some(input) = input.as_ref().filter(|_| opt.truthy("note-usage")) {
             let new = usagerec::from_statusline(input, timefmt::now());

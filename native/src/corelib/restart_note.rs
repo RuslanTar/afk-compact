@@ -166,7 +166,7 @@ fn write_launch_file(dir: &[u8], name: &str, data: &[u8]) -> Result<(), Died> {
     let mut f = o.open(&tmp).map_err(|e| died("create", e))?;
     f.write_all(data).map_err(|e| died("write", e))?;
     lock::close(f).map_err(|e| died("close", e))?;
-    std::fs::rename(&tmp, fs::path(&in_dir(dir, name))).map_err(|e| {
+    fs::rename(&tmp, &fs::path(&in_dir(dir, name))).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         died("rename", e)
     })
@@ -466,7 +466,7 @@ fn take(a: &Claim, sid: &[u8], c: &Val, dir: &[u8]) -> Result<(bool, Option<&'st
         let id = a.load_id.filter(|l| restart::is_load_id(l));
         let id = id.map_or("load".into(), String::from_utf8_lossy);
         let to = in_dir(dir, &format!("restart.claimed-{id}.json"));
-        let done = std::fs::rename(fs::path(&restart::carry_path(dir)), fs::path(&to));
+        let done = fs::rename(&fs::path(&restart::carry_path(dir)), &fs::path(&to));
         return Ok(match done {
             Ok(()) => (true, None),
             Err(_) => (false, Some("taken")),

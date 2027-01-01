@@ -242,7 +242,7 @@ pub fn put(path: &[u8], bytes: &[u8], mode: u32) -> bool {
     let wrote = crate::lock::close(f).is_ok() && wrote;
     let done = wrote && {
         util::set_mode(&tmp, mode);
-        let mv = || std::fs::rename(&tmp, &dst).is_ok();
+        let mv = || fs::rename(&tmp, &dst).is_ok();
         // a rename over a file fails on some systems: the old one goes first
         mv() || (!dst.is_dir() && std::fs::remove_file(&dst).is_ok() && mv())
     };

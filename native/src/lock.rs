@@ -1538,7 +1538,7 @@ fn publish_via(
                 let _ = sys::set_mode(&f, MODE);
                 sys::close(f).map_err(|e| Died::at("close", &own, &e))
             })
-            .and_then(|()| std::fs::rename(&beside, &dst).map_err(|e| Died::at("rename", path, &e)))
+            .and_then(|()| fs::rename(&beside, &dst).map_err(|e| Died::at("rename", path, &e)))
             .inspect_err(|_| {
                 let _ = std::fs::remove_file(&beside);
             }),

@@ -46,7 +46,7 @@ fn word(v: Option<&Val>, words: &[&str]) -> Val {
 /// restart::_payload_transcript.
 fn transcript(p: &Val) -> Option<PStr> {
     let ok = |t: &PStr| {
-        t.b.first() == Some(&b'/')
+        util::rooted(&t.b)
             && !t.b.iter().any(|c| matches!(c, b'\n' | b'\r'))
             && util::length(t) <= 4096
     };

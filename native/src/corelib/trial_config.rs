@@ -135,14 +135,14 @@ fn date(b: &[u8]) -> bool {
 
 /// _abs.
 fn abs(b: &[u8]) -> bool {
-    b.starts_with(b"/") && !b.iter().any(|c| matches!(c, 0 | b'\n'))
+    util::rooted(b) && !b.iter().any(|c| matches!(c, 0 | b'\n'))
 }
 
 /// _rel: a path below a folder, with no `.` or `..` part.
 pub fn rel(b: &[u8]) -> bool {
     let dots = |p: &[u8]| p == b"." || p == b"..";
     !b.is_empty()
-        && !b.starts_with(b"/")
+        && !util::rooted(b)
         && !b.split(|c| *c == b'/').any(dots)
         && !b.iter().any(|c| matches!(c, 0 | b'\n' | b'\\'))
 }

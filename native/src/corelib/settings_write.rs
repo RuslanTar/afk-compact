@@ -349,7 +349,7 @@ fn check_value(ctx: &Ctx, k: &Key, t: &PStr) -> Result<Checked, Unsupported> {
             if !util::eq(&t, &trimmed) {
                 return bad("it starts or ends with a space");
             }
-            if !(t.b.starts_with(b"/") || t.b.starts_with(b"~/") || t.b == b"~") {
+            if !(util::rooted(&t.b) || t.b.starts_with(b"~/") || t.b == b"~") {
                 return bad("not an absolute path (/\u{2026} or ~/\u{2026})");
             }
             text(t)
@@ -1013,7 +1013,7 @@ fn write(ctx: &Ctx, real: &[u8], data: &[u8], mode: u32) -> Result<(), String> {
     let own = format!("-tmp-{}-{}", std::process::id(), sha::rand_hex(4));
     let tmp = util::join(&[real, b".", &ctx.brand.b, own.as_bytes()]);
     let rename = || {
-        let done = std::fs::rename(fs::path(&tmp), fs::path(real));
+        let done = fs::rename(&fs::path(&tmp), &fs::path(real));
         done.map_err(|e| format!("rename: {}", fs::os_reason(&e)))
     };
     match put(&tmp, data, mode, "write", rename)? {

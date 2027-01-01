@@ -75,8 +75,7 @@ pub fn env(name: &str) -> Option<PStr> {
 
 /// skills::util::cwd.
 pub fn cwd() -> PStr {
-    let d = std::env::current_dir().unwrap_or_default();
-    util::text(&fs::os_text(d.as_os_str()))
+    util::text(&fs::here().unwrap_or_default())
 }
 
 /// skills::util::sha256_hex: of the string's bytes, a character string's UTF-8.
@@ -351,8 +350,7 @@ pub fn write_replace(path: &PStr, content: &PStr, mode: u32) -> Result<(), Died>
     if !write_excl(&tmp, content, mode)? {
         return Err(Died([b"tmp exists: ", &tmp.b[..]].concat()));
     }
-    std::fs::rename(fs::path(&tmp.b), fs::path(&path.b))
-        .map_err(|e| Died::at("rename", &path.b, &e))
+    fs::rename(&fs::path(&tmp.b), &fs::path(&path.b)).map_err(|e| Died::at("rename", &path.b, &e))
 }
 
 // ------------------------------------------------------------------ paths
