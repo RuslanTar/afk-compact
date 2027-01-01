@@ -1,0 +1,403 @@
+{
+ "id": "WIN-BK-01 (the saved summary of a Windows folder in no repository has the folder's name)",
+ "note": "Claude Code on Windows names a session's folder C:\\w\\notes in its hooks. Outside a git repository the bucket's folder is named after it, and util::basename reads / alone, so the whole path was the name: mkdir, to which \\ parts a path, found no folder to make it in, and PostCompact's copy ended in failed:write-error. util::folder_name reads \\ too under MSYS or Cygwin perl. The steps: a path with \\, with /, a name outside ASCII with a blank, a network share, the /c/ form (the name that begin, run from Git Bash, takes), a drive's root (its letter). The last step is macOS and Linux, where \\ is a character of a name: the folder keeps its old name. Every call starts Perl itself, since the native helper reads no STORE_TEST_OS. Seam: STORE_TEST_OS=msys",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "name": "a folder as Claude Code on Windows names it",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "a1c00001",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 5,
+      "midturn": false
+     }
+    }
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "C:\\w\\notes",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=a1c00001 s=main⟫\n# LAB-1 — x\n## Resume here\nStatus: active\n⟪/$BRAND n=a1c00001⟫\n</summary>\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "nonce": "a1c00001",
+       "result": "saved",
+       "slot": "main"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$ROOT/notes/general/compact/*-a1c000.md",
+      "count": 1,
+      "contains": [
+       "\nbucket: notes/general\n"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the same with / and one at its end",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "a2c00001",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 5,
+      "midturn": false
+     }
+    }
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "D:/w/logs/",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=a2c00001 s=main⟫\n# LAB-1 — x\n## Resume here\nStatus: active\n⟪/$BRAND n=a2c00001⟫\n</summary>\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "nonce": "a2c00001",
+       "result": "saved",
+       "slot": "main"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$ROOT/logs/general/compact/*-a2c000.md",
+      "count": 1,
+      "contains": [
+       "\nbucket: logs/general\n"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a name outside ASCII, with a blank",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "a3c00001",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 5,
+      "midturn": false
+     }
+    }
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "C:\\Users\\Jörg Groß\\Büro Notizen",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=a3c00001 s=main⟫\n# LAB-1 — x\n## Resume here\nStatus: active\n⟪/$BRAND n=a3c00001⟫\n</summary>\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "nonce": "a3c00001",
+       "result": "saved",
+       "slot": "main"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$ROOT/Büro Notizen/general/compact/*-a3c000.md",
+      "count": 1,
+      "contains": [
+       "\nbucket: \"Büro Notizen/general\"\n"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a folder of a network share",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "a4c00001",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 5,
+      "midturn": false
+     }
+    }
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "\\\\srv\\share\\team",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=a4c00001 s=main⟫\n# LAB-1 — x\n## Resume here\nStatus: active\n⟪/$BRAND n=a4c00001⟫\n</summary>\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "nonce": "a4c00001",
+       "result": "saved",
+       "slot": "main"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$ROOT/team/general/compact/*-a4c000.md",
+      "count": 1,
+      "contains": [
+       "\nbucket: team/general\n"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the /c/ form of Git Bash",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "a5c00001",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 5,
+      "midturn": false
+     }
+    }
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "/c/w/plain",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=a5c00001 s=main⟫\n# LAB-1 — x\n## Resume here\nStatus: active\n⟪/$BRAND n=a5c00001⟫\n</summary>\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "nonce": "a5c00001",
+       "result": "saved",
+       "slot": "main"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$ROOT/plain/general/compact/*-a5c000.md",
+      "count": 1,
+      "contains": [
+       "\nbucket: plain/general\n"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the root of a drive: its letter, as in /c",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "a6c00001",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 5,
+      "midturn": false
+     }
+    }
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "C:\\",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=a6c00001 s=main⟫\n# LAB-1 — x\n## Resume here\nStatus: active\n⟪/$BRAND n=a6c00001⟫\n</summary>\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "nonce": "a6c00001",
+       "result": "saved",
+       "slot": "main"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$ROOT/c/general/compact/*-a6c000.md",
+      "count": 1,
+      "contains": [
+       "\nbucket: c/general\n"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "macOS and Linux: a name with \\ stays whole",
+   "needs": [
+    "posix-paths"
+   ],
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "a7c00001",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 5,
+      "midturn": false
+     }
+    }
+   ],
+   "env": {
+    "STORE_TEST_OS": "linux"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "/w/a\\b",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=a7c00001 s=main⟫\n# LAB-1 — x\n## Resume here\nStatus: active\n⟪/$BRAND n=a7c00001⟫\n</summary>\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "nonce": "a7c00001",
+       "result": "saved",
+       "slot": "main"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$ROOT/a?b/general/compact/*-a7c000.md",
+      "count": 1,
+      "contains": [
+       "\nbucket: \"a\\\\b/general\"\n"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

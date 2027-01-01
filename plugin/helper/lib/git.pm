@@ -82,7 +82,7 @@ sub check_ignore_forms {
 # (util::posix_form), so repo mode, GSD and the buckets see /c/x under MSYS (sitting 4, P1).
 sub where {
     my ($cwd, $timeout_ms) = @_;
-    my $res = { in_git => 0, repo => (defined $cwd ? util::basename(util::fsb($cwd)) : undef) };
+    my $res = { in_git => 0, repo => (defined $cwd ? util::folder_name(util::fsb($cwd)) : undef) };
     return { %$res, unavailable => 1 } unless available();
     return $res unless defined $cwd && -d $cwd;
     my $r = cmd($cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir', '--show-toplevel', 'HEAD'], $timeout_ms // 2000);
