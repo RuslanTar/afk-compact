@@ -112,6 +112,17 @@ class MsysRuntime(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+    def test_the_references_argument_paths(self):
+        # the Perl reference beside a native helper: every drive path as Git Bash would hand it over,
+        # tokens and other values as they are
+        class Paths:
+            def spell(self, paths):
+                return {p: b"/c" + p[2:] for p in paths if p[1:3] == b":/"}
+        got = replay_os.msys_argv_values({"TMP": b"C:/t/replay-1", "SID": b"1111", "N": None}, Paths())
+        self.assertEqual(got, {"TMP": b"/c/t/replay-1", "SID": b"1111", "N": None})
+        self.assertIsNone(replay_os.msys_argv_values({"SID": b"1111"}, Paths()))
+        self.assertIsNone(replay_os.msys_argv_values({"TMP": b"C:/t"}, None))
+
     def test_cygpath_once_then_in_process(self):
         # FX-27: one cygpath call for the prefixes and their drive roots; every later spelling,
         # of any value, in-process, by the longest prefix, in any letter case

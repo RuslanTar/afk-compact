@@ -946,6 +946,7 @@ class Replayer:
         whose recording and staged fixtures it shares; fix_len: the recorded length of $FIX
         (lens FIX, the most common one), which a staged fixture tree's path takes when it can."""
         self.fix_len = fix_len
+        self.oracle = bool(stock and parent is not None)     # asked about a git index, never judged itself
         self.args = args
         self.rules = normalize.load(os.path.join(REPO, "tests", "golden", "NORMALIZE.json"))
         self.work = temp_dir("replay-stage-")
@@ -1642,7 +1643,12 @@ class Replayer:
             # this machine's PATH (the records whose PATH has no Windows form are N/A here);
             # an MSYS helper's also has the case's program folders, or hides git (call_path)
             env["PATH"] = self.call_path(rec, lambda t: os.fsdecode(dec.decode(t.encode("utf-8", "surrogateescape"))))
-        argv = cmd + [os.fsdecode(fill(callrec.bs_decode(a))) for a in rec["call"]]
+        # the reference beside a native helper gets its argument paths as Git Bash hands them to it
+        # (`/c/x`): Perl under MSYS refuses `C:/x` (risk --cmd-file exits 64, publish --stage answers
+        # no-stage), and a call it refuses says nothing about git's index
+        words = replay_os.msys_argv_values(written, self.msys_paths) if WINDOWS and self.oracle and self.msys else None
+        say = callrec.Placeholders(words).decode if words else fill
+        argv = cmd + [os.fsdecode(say(callrec.bs_decode(a))) for a in rec["call"]]
         stdin = b""
         sd = rec.get("stdin") or {}
         if sd.get("sha") and blobs.has(sd["sha"]):
@@ -1725,7 +1731,7 @@ class Replayer:
                 enc_s[0] += time.monotonic() - e0
         w0 = time.monotonic()
         mem = MemBlobs()
-        clock = dict(rec.get("clock") or {}, t0=int(t0), elapsed_ms=elapsed)
+        clock = dict(rec.get("clock") or {}, t0=int(t0), t0_frac=t0 - int(t0), elapsed_ms=elapsed)
         # the actual side also names its own $TMP (the redacted-temp rule checks a masked
         # temp path against it), the sha256 of its stdout as printed (sha8-of) and what the
         # restore wrote (which files the call kept or replaced; old digests and inodes)
@@ -1814,6 +1820,10 @@ class Replayer:
             got = st.run_in(path, rec, blobs, tmp)
             if isinstance(got, tuple):
                 return None, "the stock replay did not run: {}".format(" ".join([got[0]] + got[1][:1]))
+            if got["actual"]["exit"] != rec["exit"]:
+                # it stopped before or after the recorded call did: no word on what git does there
+                return None, "the stock replay exited {} where the recorded call exited {}".format(
+                    got["actual"]["exit"], rec["exit"])
             side = normalize.Side(got["actual"], Layered(got["mem"], blobs), pre=False)
             return {k for k in side.post_map if normalize._kind_of(k) == "git-index" and side.kept(k) is False}, None
         except Exception as e:

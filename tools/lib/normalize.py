@@ -493,6 +493,10 @@ class Side:
         self.t0 = c.get("t0") if isinstance(c.get("t0"), int) else None
         self.elapsed = (c.get("elapsed_ms") or 0) / 1000.0
         self.t1 = None if self.t0 is None else self.t0 + self.elapsed
+        # what t0, a whole second, leaves off the real start: a call started at .99 of a second writes
+        # its files that much later than t1 says (a replay names it; mtime_class)
+        f = c.get("t0_frac")
+        self.t0_frac = f if isinstance(f, float) and 0 <= f < 1 else 0.0
         self.tmp_len = (rec.get("lens") or {}).get("TMP")
         import callrec
         # the TZ the call ran with (every golden record sets one; a session record keeps one
@@ -629,7 +633,7 @@ class Side:
             if not isinstance(m, (int, float)) or self.t0 is None:
                 return None
             kept = b is not None and b.get("mtime") == m
-            written = self.t0 - 1 <= m <= self.t1 + 1
+            written = self.t0 - 1 <= m <= self.t1 + self.t0_frac + 1
         else:
             # a recording: mtime_rel, seconds from the call's start (clock.t0): whole seconds, or
             # with the fraction in a recording with flags.mtime_exact

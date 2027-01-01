@@ -1895,6 +1895,13 @@ def msys_state_values(written, exprs, msys_paths):
     return out
 
 
+def msys_argv_values(written, msys_paths):
+    """written (the W-PATH-1 values) with every drive path in its MSYS spelling: what Git Bash puts
+    into an MSYS Perl helper's arguments. None when nothing changes."""
+    sp = msys_paths.spell([v for v in written.values() if isinstance(v, bytes)]) if msys_paths is not None else {}
+    return {n: sp.get(v, v) if isinstance(v, bytes) else v for n, v in written.items()} if sp else None
+
+
 def json_text(b):
     """Whether b (bytes) is a JSON object or array: an argv or env value that is JSON text (a
     `--json` row) gets the W-PATH-1 values, as the stdin does, since a backslash path makes it

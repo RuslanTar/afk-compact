@@ -1517,7 +1517,7 @@ class Mtimes(unittest.TestCase):
     before it, or set from elsewhere (review of 762cf78: never compared before)."""
     TB = T0 + 5 * 86400
 
-    def pair(self, rec_post_rel, act_mtime, pre_rel=-3600, restored_mtime=None, changed=True):
+    def pair(self, rec_post_rel, act_mtime, pre_rel=-3600, restored_mtime=None, changed=True, frac=None):
         sa, sb = Mem(), Mem()
         pre = fentry(sa, "$TMP/w/copy.md", b"old\n", ino=100001)
         pre["mtime_rel"] = pre_rel
@@ -1531,11 +1531,21 @@ class Mtimes(unittest.TestCase):
         e = fentry(sb, "$TMP/w/copy.md", b"new\n" if changed else b"old\n", ino=700001)
         e["mtime"] = act_mtime
         b = act(sb, post=[e], restored=restored, t0=self.TB)
+        if frac is not None:
+            b["clock"]["t0_frac"] = frac
         return rdiff(a, sa, b, sb)
 
     def test_written_or_kept_on_both_sides(self):
         self.assertEqual(self.pair(0, self.TB + 0.05), [])
         self.assertEqual(self.pair(None, self.TB - 3600, changed=False), [])
+
+    def test_the_window_counts_from_the_real_start(self):
+        # started at .995 of a second, 40 ms on a clock of 15.6 ms steps: the file is 1.05 s past the
+        # whole second t0 names (HOOK and begin records on GitHub's Windows machines, now and then)
+        late = self.TB + 1.0 + 0.2 + 0.03       # the fixture call takes 200 ms
+        self.assertTrue(any("vs set from elsewhere" in x for x in self.pair(0, late)))
+        self.assertEqual(self.pair(0, late, frac=0.995), [])
+        self.assertTrue(any("vs set from elsewhere" in x for x in self.pair(0, late + 1, frac=0.995)))
 
     def test_a_copy_that_keeps_its_sources_mtime_is_caught(self):
         d = self.pair(0, self.TB - 86400)
