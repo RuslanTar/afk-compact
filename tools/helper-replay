@@ -1998,7 +1998,8 @@ def read_known(path, ids):
         if names[r["record"]] > 1:
             die("--known {}: {} names {} records".format(path, r["record"], names[r["record"]]))
         out[k] = r
-    here = "present" if shutil.which("bash") or not WINDOWS else "hidden"
+    # by `sh`, which the helper looks for too (handover.rs): Windows has a bash.exe of its own (WSL's)
+    here = "present" if shutil.which("sh") or not WINDOWS else "hidden"
     return {k[0]: r for k, r in out.items() if k[1] in (None, here)}
 
 

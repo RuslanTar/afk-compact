@@ -90,6 +90,14 @@ class Known(unittest.TestCase):
                 HR.read_known(self.list, ids)
             self.assertIn(why, err.getvalue())
 
+    def test_the_leg_is_told_by_sh(self):
+        # GitHub's Windows machines keep System32's bash.exe when Git Bash is hidden
+        self.write(dict(self.ROW, leg="hidden"), dict(self.ROW, record="AT-Z/1/1", leg="present"))
+        for sh, want in ((None, ["AT-X (a case)/3/1"]), ("C:/Git/bin/sh.exe", ["AT-Z/1/1"])):
+            which = {"bash": "C:/Windows/System32/bash.exe", "sh": sh}.get
+            with self.subTest(sh), mock.patch.object(HR, "WINDOWS", True), mock.patch.object(HR.shutil, "which", which):
+                self.assertEqual(list(HR.read_known(self.list, [])), want)
+
     def test_the_shipped_list_reads(self):
         path = os.path.join(REPO, "tests", "windows", "replay-known.json")
         with open(path, encoding="utf-8") as f:
