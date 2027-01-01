@@ -91,7 +91,7 @@ it; none: no helper code compiles it):
 | `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:1111`) | - |
 | `approval_re`, `approval_context_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:292,306`) | - |
 | `standing_words_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:607`) | - |
-| `protected_branch_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:700`); `skills/risk.pm:591` (`skills/risk.pm:590`) | `watch/sweep.pm:484` (`watch/sweep.pm:483`) |
+| `protected_branch_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:700`); `skills/risk.pm:595` (`skills/risk.pm:594`) | `watch/sweep.pm:484` (`watch/sweep.pm:483`) |
 | `lane_re`, `lane_adopt_re`, `receipts.*` (2), `claim_tags.inherited_re`, `claim_tags.superseded_re`, `question_owners_re`, `question_status_re`, `more_handoff_re` | none | none | none |
 
 So no helper site compiles the 9 outward classes with no flags: their goldens here describe a
@@ -346,8 +346,8 @@ skills/risk.pm:164 for my $c (@{ skills::spec::get('risk_classes') || [] }) {
 skills/risk.pm:166 my $re = eval { qr/$c->{re}/ } or next;
 skills/risk.pm:171 my $ro = skills::spec::regex_at('readonly_cmd_re') or die
 skills/risk.pm:172 my $tb = skills::spec::regex_at('test_build_re') or die
-skills/risk.pm:590 my $pbr = skills::spec::get('protected_branch_re');
-skills/risk.pm:591 my $pre = defined $pbr ? eval { qr/$pbr/ } : undef;
+skills/risk.pm:594 my $pbr = skills::spec::get('protected_branch_re');
+skills/risk.pm:595 my $pre = defined $pbr ? eval { qr/$pbr/ } : undef;
 skills/spec.pm:12-21 sub load { ... return $SPEC;\n}
 skills/spec.pm:55 return eval { qr/$v/ };
 skills/spec.pm:73 my $re = eval { qr/$e->{re}/ } or next;
