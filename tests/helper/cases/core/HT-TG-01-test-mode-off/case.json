@@ -97,21 +97,6 @@
      "^prune: test switches ignored \\(not a test stage\\): .*STORE_TEST_CYGDRIVE, .*STORE_TEST_OS"
     ]
    }
-  },
-  {
-   "name": "step 2 through whichever helper the launcher routes prune to: the real clock holds, both units are old. No word on stderr is asked for, since the launcher starts a routed native helper without STORE_TEST_MODE outside its own test mode (launcher SPEC SEAM-1)",
-   "argv": [
-    "prune"
-   ],
-   "expect": {
-    "exit": 0,
-    "stdout_has": [
-     "^disposable_root ~/\\.local/state/$BRAND/disposable: 2 folders, ",
-     "old-evidence",
-     "young-evidence",
-     "^plan: [0-9a-f]{12} "
-    ]
-   }
   }
  ]
 }

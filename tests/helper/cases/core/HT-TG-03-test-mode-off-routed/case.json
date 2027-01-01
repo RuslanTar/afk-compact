@@ -1,0 +1,46 @@
+{
+ "id": "HT-TG-03 (test mode off, through whichever helper the launcher routes prune to: the real clock holds)",
+ "layer": "H",
+ "owner": "core",
+ "note": "HT-TG-01 steps 1 and 2 without STORE_HELPER=perl. No word on stderr is asked for: outside its own test mode the launcher starts a routed native helper without STORE_TEST_MODE (launcher SPEC SEAM-1), so only Perl names the ignored switches (HT-TG-01 step 2).",
+ "now": "2026-11-15T12:00:00+03:00",
+ "tz": "Etc/GMT-3",
+ "test_stage": false,
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$DISP/2026-10-01/old-evidence/a.log",
+     "content": "old\n"
+    },
+    {
+     "touch": "$DISP/2026-10-01/old-evidence/a.log",
+     "at": "2026-10-01T10:00:00+03:00"
+    },
+    {
+     "write": "$DISP/2026-11-15/young-evidence/a.log",
+     "content": "young\n"
+    },
+    {
+     "touch": "$DISP/2026-11-15/young-evidence/a.log",
+     "at": "2026-11-15T10:00:00+03:00"
+    }
+   ]
+  },
+  {
+   "name": "STORE_TEST_NOW does not move prune's age cut-off without the marker, through whichever helper the launcher routes prune to: the real clock holds, both units are old. No word on stderr is asked for, since the launcher starts a routed native helper without STORE_TEST_MODE outside its own test mode (launcher SPEC SEAM-1)",
+   "argv": [
+    "prune"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^disposable_root ~/\\.local/state/$BRAND/disposable: 2 folders, ",
+     "old-evidence",
+     "young-evidence",
+     "^plan: [0-9a-f]{12} "
+    ]
+   }
+  }
+ ]
+}
