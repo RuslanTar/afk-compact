@@ -152,8 +152,9 @@ fn block_of(
 }
 
 /// The text to print, if any. A record's mark is taken once its block is there, after the last wait: a start
-/// that is ended before leaves it to another. Of two starts at once one gets it, and the other looks at the
-/// next record, as in Perl, which takes the mark first.
+/// that is ended before leaves it to another. Until then the start holds the record (`Seen`), so of two
+/// starts at once the other looks at the next one, as in Perl, which takes the mark first: a subagent's start,
+/// whose payload is the main session's own, does not get the block that the main one measures for.
 pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
     let (Some(dir), Some(watch)) = (c.rc.sid_dir(), c.rc.watch().map(<[u8]>::to_vec)) else {
         return Ok(None);
@@ -169,7 +170,16 @@ pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
     let recent = |r: &&Dated| !is_precompute(&r.rec) && r.epoch >= now - WINDOW_S;
     let recent: Vec<&Dated> = all.iter().filter(recent).collect();
     let open = recent.iter().rev();
-    let open: Vec<&&Dated> = open.filter(|r| !seen.gone(r, &all, now)).collect();
+    let mut open: Vec<&&Dated> = open.filter(|r| !seen.gone(r, &all, now)).collect();
+    // the newest one that no other start holds is this one's from here on
+    let mut turn = None;
+    while let Some(first) = open.first() {
+        turn = seen.begin(&nonce_of(&first.rec));
+        if turn.is_some() {
+            break;
+        }
+        open.remove(0);
+    }
     let mut made = None;
     if let Some(first) = open.first() {
         if open.len() > 1 {
@@ -184,6 +194,9 @@ pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
         }
         for r in open.iter().map(|r| &r.rec) {
             let nonce = nonce_of(r);
+            let Some(_turn) = turn.take().or_else(|| seen.begin(&nonce)) else {
+                continue;
+            };
             c.rc.note_dispatch(Some(r));
             if !says(r, "resume_pref", "sessionstart") {
                 if seen.take(&nonce)? {
