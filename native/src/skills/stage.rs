@@ -246,7 +246,7 @@ mod tests {
         for (k, may) in [
             ("\"v\":@", &[0, 2][..]),
             ("\"more\":@", &[]),
-            ("\"settings\":@", &[0, 4, 7]),
+            ("\"settings\":@", &[0, 4]),
             ("\"settings\":{\"any\":@}", &[]),
             ("\"settings\":{\"stall_min\":@}", &[0, 2, 11]),
             ("\"settings\":{\"triggers\":@}", &[0, 2]),
