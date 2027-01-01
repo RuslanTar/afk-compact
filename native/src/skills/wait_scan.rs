@@ -26,7 +26,8 @@ fn refuse(why: &str, path: &PStr) -> End {
 
 // ------------------------------------------------------------------ pids
 
-/// A process that is waited for, or that must keep running.
+/// A process that is waited for, or that must keep running. The command line names it, never a record: on
+/// Windows its number is a Windows pid.
 pub struct Pid {
     /// Its digits.
     pub pid: PStr,

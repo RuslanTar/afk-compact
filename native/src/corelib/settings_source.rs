@@ -192,7 +192,7 @@ fn marketplace_of(ctx: &Ctx, root: &[u8], cfg: &[u8]) -> Option<PStr> {
         &util::join(&[cfg, b"/plugins/known_marketplaces.json"]),
         Some(4 << 20),
     )?;
-    let Ok(Val::Map(mut km)) = jsonc::decode(&raw) else {
+    let Ok(Val::Map(mut km)) = jsonc::decode_as_perl(&raw) else {
         return None;
     };
     km.sort_by(|a, b| a.0.key_form().cmp(&b.0.key_form()));

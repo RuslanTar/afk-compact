@@ -198,7 +198,7 @@
     },
     "case_tmp": {
       "meaning": "a test case's temp folder ($TMP): only the fixtures' stubs write here directly",
-      "src": "tests/helper/run.pl:3189",
+      "src": "tests/helper/run.pl:3300",
       "anchor": "$e{STORE_TEST_TRACE} = \"$V->{TMP}/trace-$i.log\";"
     },
     "state_base": {
@@ -421,11 +421,11 @@
       "process": "helper",
       "src": "plugin/helper/lib/rc.pm:161",
       "anchor": "\"$R{watch}/$sid.classic.jsonl\"",
-      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:281). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
+      "note": "the launcher appends one helper_runtime_missing row with a plain shell `>>` (O_APPEND, no flock) when no helper runtime is found (src/launcher.tmpl:303). That row differs from row_envelope's meanings: its ts is whole seconds with the offset (date +%Y-%m-%dT%H:%M:%S%z, colon added; empty when date fails), its pid is the launcher shell's own pid ($$), not Claude Code's, and it carries one more key, event (the hook event, letters only)",
       "also": [
-        {"src": "src/launcher.tmpl:274", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
+        {"src": "src/launcher.tmpl:296", "anchor": "ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null"},
         {
-          "src": "src/launcher.tmpl:281",
+          "src": "src/launcher.tmpl:303",
           "anchor": "\"pid\":%s,\"plugin_version\":\"%s\",\"cc_version\":null,\"turn_seq\":null,\"event\":\"%s\"}"
         }
       ],
@@ -6188,7 +6188,7 @@
       "lock": "self",
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/supersede.pm:91",
+      "src": "plugin/helper/lib/watch/supersede.pm:110",
       "anchor": "my ($lock) = watch::io::open_locked(\"$w/.supersede.lock\");",
       "write_src": {"src": "plugin/helper/lib/watch/io.pm:252", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"}
     },
@@ -6208,10 +6208,10 @@
       "lock_src": {"src": "plugin/helper/lib/watch/io.pm:255", "anchor": "unless (flock($fh, LOCK_EX | LOCK_NB)) {"},
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/supersede.pm:40",
+      "src": "plugin/helper/lib/watch/supersede.pm:46",
       "anchor": "our $MARK = 'superseded';",
       "write_src": {
-        "src": "plugin/helper/lib/watch/supersede.pm:118",
+        "src": "plugin/helper/lib/watch/supersede.pm:137",
         "anchor": "watch::io::write_atomic($mark, sprintf(\"%d %s\\n\", $st[7] + $bytes, $run)) unless $higher;"
       }
     },
@@ -6243,7 +6243,7 @@
         "anchor": "return util::write_excl(dir() . '/' . int($now) . \"_${key}_${v}_$sc->{tag}.json\", jsonc::encode_bytes($rec) . \"\\n\", 0600) ? 1 : 0;"
       },
       "write": "excl",
-      "form": "JSON object {v, plugin_version, plugin_root, scope, host, machine, session_id, source, ts}: one process start of a plugin copy, named <epoch>_<pid>-<start>_<version>_<scope tag> (plugver.pm note; the daily prune drops old ones)",
+      "form": "JSON object {v, plugin_version, plugin_root, scope, host, machine, session_id, source, ts}: one process start of a plugin copy, named <epoch>_<pid>-<start>_<version>_<scope tag> (plugver.pm note; the daily prune drops old ones); impl (`native-win`, after v) only from the native helper on Windows: the pid in the name is a Windows one, by which alone it takes the process for ended there",
       "order": "listed",
       "writers": ["hook SessionStart"],
       "removers": ["hook SessionStart"],
@@ -6266,6 +6266,12 @@
       "keys": {
         "list": [
           {"key": "v", "types": ["int"]},
+          {
+            "key": "impl",
+            "types": ["string"],
+            "optional": true,
+            "native": {"src": "native/src/corelib/load_records.rs:327", "anchor": "rec.push((\"impl\", jsonc::s(crate::lock::NATIVE_WIN)));"}
+          },
           {"key": "plugin_version", "types": ["string"]},
           {"key": "plugin_root", "types": ["string"]},
           {"key": "scope", "types": ["string"]},
@@ -6397,9 +6403,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/approvals.pm:3225",
+      "src": "plugin/helper/lib/skills/approvals.pm:3357",
       "anchor": "return \"$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json\";",
-      "write_src": {"src": "plugin/helper/lib/skills/approvals.pm:3291", "anchor": "skills::util::mkdir_p(File::Basename::dirname($p));"}
+      "write_src": {"src": "plugin/helper/lib/skills/approvals.pm:3423", "anchor": "skills::util::mkdir_p(File::Basename::dirname($p));"}
     },
     {
       "id": "root.sessions.approvals",
@@ -6407,7 +6413,7 @@
       "path": ".sessions/approvals/<sid>.<nonce>.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/skills/approvals.pm:3292", "anchor": "skills::util::write_excl($p, $json, 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/skills/approvals.pm:3424", "anchor": "skills::util::write_excl($p, $json, 0600);"},
       "write": "excl",
       "form": "JSON object {v, session_id, nonce, lines, origins}: the line hashes of a published handoff's checked approvals and each one's origin word (record_hashes; never rewritten)",
       "order": "sorted",
@@ -6423,18 +6429,18 @@
           {"key": "lines", "types": ["object"]},
           {"key": "origins", "types": ["object"], "optional": true}
         ],
-        "src": "plugin/helper/lib/skills/approvals.pm:3284",
+        "src": "plugin/helper/lib/skills/approvals.pm:3416",
         "anchor": "my %rec = (v => 1, session_id => $d->{fm}{session_id}, nonce => $d->{fm}{nonce}, lines => \\%h);",
         "also": [
           {
-            "src": "plugin/helper/lib/skills/approvals.pm:3285",
+            "src": "plugin/helper/lib/skills/approvals.pm:3417",
             "anchor": "$rec{origins} = { map { $_ => _origin_word($origins->{$_}) } keys %h } if ref $origins eq 'HASH';"
           }
         ]
       },
-      "src": "plugin/helper/lib/skills/approvals.pm:3225",
+      "src": "plugin/helper/lib/skills/approvals.pm:3357",
       "anchor": "return \"$ctx->{root}/.sessions/$HASH_DIR/$sid.$n.json\";",
-      "write_src": {"src": "plugin/helper/lib/skills/approvals.pm:3292", "anchor": "skills::util::write_excl($p, $json, 0600);"}
+      "write_src": {"src": "plugin/helper/lib/skills/approvals.pm:3424", "anchor": "skills::util::write_excl($p, $json, 0600);"}
     },
     {
       "id": "root.sessions.successors.dir",
@@ -6449,7 +6455,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/skills/approvals.pm:3429",
+      "src": "plugin/helper/lib/skills/approvals.pm:3561",
       "anchor": "sub claim_path { my ($ctx, $s) = @_; return \"$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json\" }",
       "write_src": {
         "src": "plugin/helper/lib/skills/session_cmds.pm:193",
@@ -6478,7 +6484,7 @@
         "src": "plugin/helper/lib/skills/session_cmds.pm:188",
         "anchor": "session_id => $sid, lineage_reason => 'handoff-resume', ts => skills::util::iso_local()"
       },
-      "src": "plugin/helper/lib/skills/approvals.pm:3429",
+      "src": "plugin/helper/lib/skills/approvals.pm:3561",
       "anchor": "sub claim_path { my ($ctx, $s) = @_; return \"$ctx->{root}/.sessions/$SUCCESSORS_DIR/$s.json\" }",
       "write_src": {
         "src": "plugin/helper/lib/skills/session_cmds.pm:193",
@@ -6953,13 +6959,13 @@
       "id": "read.cc_project_transcript",
       "what": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<cwd with every non-alphanumeric as ->/<sid>.jsonl",
       "form": "JSON lines: a session's transcript (found by name, tested with -f): an origin session's for the jobs; since 0.1.16 each session's on the own line for the carried approvals",
-      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:118, and the hook's approvals line when the hook gave no transcript, measure.pl:79) and pin (session_cmds.pm:118), through skills::approvals::transcript_path (approvals.pm:3369) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:3555), read by transcript::denied_calls and skills::core::quotes_found; since 0.1.23 `rulings show` and `ledger show` (rulings::show_transcript, rulings.pm:5200: with no --transcript, when the transcript the session's last check read is not there) and the rulings pages, for a session before a /clear (rulingspages::_link_tp, rulingspages.pm:1036: when neither its file beside this session's transcript nor the one its last check read is there), and sessions::rulings_transcript (sessions.pm:234, the unfiled count's transcript) and status (status.pl:424), both when the transcript the last check read is not there, all through gsd::transcript_path (gsd.pm:234), which falls back to the one project folder that holds the file (gsd.pm:238)",
+      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:118, and the hook's approvals line when the hook gave no transcript, measure.pl:79) and pin (session_cmds.pm:118), through skills::approvals::transcript_path (approvals.pm:3501) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:3687), read by transcript::denied_calls and skills::core::quotes_found; since 0.1.23 `rulings show` and `ledger show` (rulings::show_transcript, rulings.pm:5200: with no --transcript, when the transcript the session's last check read is not there) and the rulings pages, for a session before a /clear (rulingspages::_link_tp, rulingspages.pm:1036: when neither its file beside this session's transcript nor the one its last check read is there), and sessions::rulings_transcript (sessions.pm:234, the unfiled count's transcript) and status (status.pl:424), both when the transcript the last check read is not there, all through gsd::transcript_path (gsd.pm:234), which falls back to the one project folder that holds the file (gsd.pm:238)",
       "src": "plugin/helper/lib/skills/jobs.pm:454",
       "anchor": "my $p = \"$cfg/projects/$slug/$origin.jsonl\";",
       "also": [
-        {"src": "plugin/helper/lib/skills/approvals.pm:3369", "anchor": "my $p = \"$cfg/projects/$slug/$sid.jsonl\";"},
+        {"src": "plugin/helper/lib/skills/approvals.pm:3501", "anchor": "my $p = \"$cfg/projects/$slug/$sid.jsonl\";"},
         {
-          "src": "plugin/helper/lib/skills/approvals.pm:3555",
+          "src": "plugin/helper/lib/skills/approvals.pm:3687",
           "anchor": "push @tx, [ transcript_path($ctx, $s, $d->{fm}{worktree}, eval { require Cwd; Cwd::getcwd() }), $s ];"
         },
         {

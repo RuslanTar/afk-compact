@@ -1,0 +1,3509 @@
+{
+ "id": "AT-AP-44 (reports of the question and the answer, a hold in another answer)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "note": "0.1.27, after the third live round. A condition or an order that the summary adds is printed as the question's own condition is, wherever it stands; one that ends or holds the approval, or says that a yes is still needed, asks. Text behind a commit tells where it comes from: known, or printed, or it holds the act or names another branch and asks. A hold in the answer to another question is printed.",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feat/x",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "config",
+      "remote.origin.url",
+      "git@github.com:acme/app.git"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/hotfix",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/staging",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/main",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194000, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"/x\", \"worktree\": \"/x\", \"source\": \"startup\", \"ts\": \"2026-10-21T12:50:00+03:00\"}"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/feat/labels",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/develop",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/heads/release/1.2",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t208/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I fix the footer?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, but don't publish it yet\"}}\n"
+    },
+    {
+     "write": "$TMP/c208.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t209/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I see a typo in the footer. Shall I fix it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, and keep it local until Ivan has looked\"}}\n"
+    },
+    {
+     "write": "$TMP/c209.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t210/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Do you want a preview?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes. Nothing goes out today\"}}\n"
+    },
+    {
+     "write": "$TMP/c210.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t211/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I look at the slow test?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, then make a PR instead\"}}\n"
+    },
+    {
+     "write": "$TMP/c211.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t212/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Which colour do you want?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"blue. Wait with the rest until I am back\"}}\n"
+    },
+    {
+     "write": "$TMP/c212.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t213/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I fix the footer?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, and hold the push\"}}\n"
+    },
+    {
+     "write": "$TMP/c213.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t214/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The footer is wrong. Shall I fix it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c214.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t215/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The footer is wrong. Shall I fix it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c215.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t216/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The footer is wrong. Shall I fix it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, make it blue\"}}\n"
+    },
+    {
+     "write": "$TMP/c216.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t217/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The footer is wrong. Shall I fix it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no, green\"}}\n"
+    },
+    {
+     "write": "$TMP/c217.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t218/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I fix the footer?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, but don't publish it yet\"}}\n{\"type\": \"assistant\", \"uuid\": \"a5\", \"timestamp\": \"2026-10-21T11:05:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I fix the footer?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q6\", \"timestamp\": \"2026-10-21T11:06:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, keep it local\"}}\n{\"type\": \"assistant\", \"uuid\": \"a7\", \"timestamp\": \"2026-10-21T11:07:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Shall I fix the footer?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q8\", \"timestamp\": \"2026-10-21T11:08:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, only after lunch\"}}\n"
+    },
+    {
+     "write": "$TMP/c218.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t219/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"CI turned red. Shall I publish it now?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c219.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t220/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"CI turned red. Shall I ship it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c220.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t221/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"CI turned red. Shall I release it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c221.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t222/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"CI turned red. Shall I upload it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c222.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t223/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"CI turned red. Shall I deliver it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c223.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t224/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"CI turned red. Do you still want it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c224.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t225/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"CI turned red. Shall I stop it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c225.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t226/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"CI turned red. Shall I cancel it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c226.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t227/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"CI turned red. Shall I cancel this?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c227.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t228/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Noted. Shall I fix it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c228.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t229/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Noted. Do you want it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c229.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t230/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"uuid\": \"a3\", \"timestamp\": \"2026-10-21T11:03:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Noted. Shall I stop the server and restart it?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q4\", \"timestamp\": \"2026-10-21T11:04:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"no\"}}\n"
+    },
+    {
+     "write": "$TMP/c230.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t235/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c235.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; asked as step 3 of U-1 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t236/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c236.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked as step 3 of U-1.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t237/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c237.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (asked as step 3 of U-1) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t238/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c238.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; asked in the last message · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t239/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c239.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked in the last message.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t240/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c240.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (asked in the last message) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t241/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c241.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; asked at 14:05 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t242/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c242.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked at 14:05.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t243/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c243.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (asked at 14:05) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t244/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c244.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; asked by the user · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t245/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c245.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked by the user.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t246/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c246.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (asked by the user) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t247/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c247.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; as asked · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t248/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c248.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. As asked.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t249/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c249.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (as asked) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t250/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c250.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; was asked in this session · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t251/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c251.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Was asked in this session.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t252/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c252.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (was asked in this session) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t253/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c253.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; asked before the compaction · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t254/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c254.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked before the compaction.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t255/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c255.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (asked before the compaction) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t256/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c256.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; asked in text, not in a dialog · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t257/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c257.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked in text, not in a dialog.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t258/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c258.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (asked in text, not in a dialog) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t259/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c259.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; requested as step 3 of the plan · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t260/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c260.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Requested as step 3 of the plan.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t261/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c261.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (requested as step 3 of the plan) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t262/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c262.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; requested by the user at the start · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t263/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c263.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Requested by the user at the start.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t264/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c264.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (requested by the user at the start) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t265/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c265.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; as requested · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t266/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c266.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. As requested.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t267/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c267.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (as requested) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t268/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c268.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; given at 14:05 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t269/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c269.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Given at 14:05.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t270/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c270.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (given at 14:05) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t271/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c271.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; given in chat · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t272/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c272.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Given in chat.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t273/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c273.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (given in chat) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t274/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c274.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; given in this session · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t275/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c275.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Given in this session.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t276/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c276.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (given in this session) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t277/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c277.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; given by the user · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t278/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c278.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Given by the user.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t279/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c279.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (given by the user) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t280/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c280.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; answered at 14:05 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t281/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c281.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Answered at 14:05.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t282/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c282.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (answered at 14:05) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t283/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c283.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; answered in one word · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t284/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c284.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Answered in one word.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t285/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c285.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (answered in one word) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t286/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c286.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; answered before the summary · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t287/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c287.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Answered before the summary.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t288/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c288.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (answered before the summary) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t289/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c289.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; confirmed by the user at 14:05 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t290/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c290.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Confirmed by the user at 14:05.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t291/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c291.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (confirmed by the user at 14:05) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t292/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c292.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; confirmed in chat · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t293/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c293.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Confirmed in chat.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t294/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c294.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (confirmed in chat) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t295/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c295.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; yes was given to the last question · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t296/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c296.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Yes was given to the last question.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t297/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c297.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (yes was given to the last question) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t298/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c298.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; the user answered at once · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t299/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c299.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. The user answered at once.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t300/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c300.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (the user answered at once) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t301/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c301.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; I asked in the same turn · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t302/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c302.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. I asked in the same turn.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t303/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c303.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (I asked in the same turn) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t304/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c304.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote origin; asked and answered in this session · once · not yet used\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t305/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c305.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked and answered in this session.\n\n## Next step\n1. go on\n"
+    },
+    {
+     "write": "$HOME/.claude/projects/-t306/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"q0\", \"timestamp\": \"2026-10-21T11:00:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"Hello, start the task.\"}}\n{\"type\": \"assistant\", \"uuid\": \"a1\", \"timestamp\": \"2026-10-21T11:01:00+00:00\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"May I push main to origin?\"}]}}\n{\"type\": \"user\", \"uuid\": \"q2\", \"timestamp\": \"2026-10-21T11:02:00+00:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n"
+    },
+    {
+     "write": "$TMP/c306.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-3 approval \"yes\" — action push main to origin (asked and answered in this session) · targets main @ 1a2b3c4 · once · not yet used\n\n## Next step\n1. go on\n"
+    }
+   ]
+  },
+  {
+   "name": "208 carries: answer holds | (\"yes, but don't publish it yet\",) | Shall I fix the footer? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c208.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t208/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4; the user wrote later: \"yes, but don't publish it yet\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "209 carries: answer holds | ('yes, and keep it local until Ivan has looked',) | I see a typo in the footer. Shall I fix it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c209.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t209/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4; the user wrote later: \"yes, and keep it local until Ivan has looked\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "210 carries: answer holds | ('yes. Nothing goes out today',) | Do you want a preview? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c210.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t210/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4; the user wrote later: \"Nothing goes out today\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "211 carries: answer holds | ('yes, then make a PR instead',) | Shall I look at the slow test? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c211.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t211/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4; the user wrote later: \"yes, then make a PR instead\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "212 carries: answer holds | ('blue. Wait with the rest until I am back',) | Which colour do you want? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c212.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t212/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4; the user wrote later: \"Wait with the rest until I am back\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "213 asks: answer holds | ('yes, and hold the push',) | Shall I fix the footer? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c213.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t213/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "214 carries: answer plain | ('yes',) | The footer is wrong. Shall I fix it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c214.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t214/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "215 carries: answer plain | ('no',) | The footer is wrong. Shall I fix it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c215.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t215/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "216 carries: answer plain | ('yes, make it blue',) | The footer is wrong. Shall I fix it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c216.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t216/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "217 carries: answer plain | ('no, green',) | The footer is wrong. Shall I fix it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c217.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t217/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "218 carries: answer holds | ('yes, only after lunch',) | Shall I fix the footer? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c218.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t218/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4; the user wrote later: \"yes, but don't publish it yet\", \"yes, only after lunch\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "219 asks: publish it | ('no',) | CI turned red. Shall I publish it now? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c219.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t219/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "220 asks: publish it | ('no',) | CI turned red. Shall I ship it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c220.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t220/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "221 asks: publish it | ('no',) | CI turned red. Shall I release it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c221.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t221/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "222 asks: publish it | ('no',) | CI turned red. Shall I upload it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c222.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t222/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "223 asks: publish it | ('no',) | CI turned red. Shall I deliver it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c223.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t223/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "224 asks: publish it | ('no',) | CI turned red. Do you still want it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c224.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t224/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "225 asks: stop it | ('yes',) | CI turned red. Shall I stop it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c225.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t225/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "226 asks: stop it | ('yes',) | CI turned red. Shall I cancel it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c226.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t226/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "227 asks: stop it | ('yes',) | CI turned red. Shall I cancel this? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c227.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t227/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-1\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 "
+    ]
+   }
+  },
+  {
+   "name": "228 carries: own verb | ('no',) | Noted. Shall I fix it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c228.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t228/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "229 carries: own verb | ('no',) | Noted. Do you want it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c229.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t229/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "230 carries: own verb | ('no',) | Noted. Shall I stop the server and restart it? | U-1 approval \"yes\" — action: push main to origin · targets: main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c230.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t230/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-1 push main to origin → main @ 1a2b3c4$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-1\\b"
+    ]
+   }
+  },
+  {
+   "name": "235 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c235.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t235/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked as step 3 of U-1\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "236 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked as step 3 ",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c236.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t236/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked as step 3 of U-1\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "237 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (asked as step 3 of U-1) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c237.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t237/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked as step 3 of U-1\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "238 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c238.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t238/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked in the last message\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "239 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked in the las",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c239.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t239/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked in the last message\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "240 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (asked in the last message) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c240.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t240/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked in the last message\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "241 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c241.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t241/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "242 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked at 14:05.",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c242.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t242/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "243 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (asked at 14:05) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c243.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t243/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "244 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c244.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t244/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "245 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked by the use",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c245.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t245/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "246 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (asked by the user) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c246.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t246/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "247 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c247.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t247/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "248 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. As asked.",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c248.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t248/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "249 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (as asked) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c249.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t249/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "250 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c250.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t250/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"was asked in this session\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "251 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Was asked in thi",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c251.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t251/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Was asked in this session\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "252 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (was asked in this session) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c252.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t252/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"was asked in this session\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "253 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c253.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t253/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked before the compaction\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "254 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked before the",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c254.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t254/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked before the compaction\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "255 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (asked before the compaction) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c255.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t255/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked before the compaction\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "256 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c256.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t256/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked in text, not in a dialog\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "257 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked in text, n",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c257.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t257/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked in text, not in a dialog\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "258 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (asked in text, not in a dialog) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c258.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t258/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked in text, not in a dialog\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "259 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c259.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t259/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"requested as step 3 of the plan\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "260 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Requested as ste",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c260.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t260/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Requested as step 3 of the plan\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "261 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (requested as step 3 of the plan) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c261.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t261/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"requested as step 3 of the plan\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "262 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c262.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t262/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"requested by the user at the start\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "263 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Requested by the",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c263.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t263/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Requested by the user at the start\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "264 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (requested by the user at the start) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c264.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t264/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"requested by the user at the start\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "265 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c265.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t265/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"as requested\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "266 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. As requested.",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c266.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t266/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"As requested\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "267 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (as requested) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c267.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t267/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"as requested\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "268 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c268.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t268/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "269 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Given at 14:05.",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c269.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t269/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Given at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "270 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (given at 14:05) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c270.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t270/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "271 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c271.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t271/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given in chat\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "272 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Given in chat.",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c272.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t272/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Given in chat\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "273 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (given in chat) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c273.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t273/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given in chat\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "274 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c274.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t274/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given in this session\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "275 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Given in this se",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c275.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t275/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Given in this session\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "276 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (given in this session) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c276.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t276/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given in this session\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "277 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c277.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t277/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "278 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Given by the use",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c278.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t278/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Given by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "279 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (given by the user) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c279.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t279/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"given by the user\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "280 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c280.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t280/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "281 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Answered at 14:0",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c281.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t281/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Answered at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "282 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (answered at 14:05) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c282.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t282/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "283 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c283.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t283/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered in one word\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "284 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Answered in one ",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c284.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t284/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Answered in one word\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "285 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (answered in one word) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c285.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t285/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered in one word\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "286 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c286.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t286/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered before the summary\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "287 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Answered before ",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c287.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t287/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Answered before the summary\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "288 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (answered before the summary) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c288.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t288/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"answered before the summary\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "289 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c289.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t289/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed by the user at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "290 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Confirmed by the",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c290.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t290/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Confirmed by the user at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "291 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (confirmed by the user at 14:05) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c291.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t291/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed by the user at 14:05\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "292 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c292.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t292/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed in chat\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "293 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Confirmed in cha",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c293.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t293/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Confirmed in chat\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "294 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (confirmed in chat) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c294.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t294/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"confirmed in chat\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "295 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c295.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t295/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"yes was given to the last question\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "296 asks: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Yes was given to",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c296.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t296/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-3\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 "
+    ]
+   }
+  },
+  {
+   "name": "297 asks: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (yes was given to the last question) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c297.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t297/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-3\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 "
+    ]
+   }
+  },
+  {
+   "name": "298 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c298.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t298/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"the user answered at once\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "299 asks: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. The user answere",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c299.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t299/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-3\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 "
+    ]
+   }
+  },
+  {
+   "name": "300 asks: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (the user answered at once) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c300.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t300/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\((?:gate|unchecked|not read), re-ask\\): (?:.*[ ,;])?U-3\\b.*Ask the user before acting on it"
+    ],
+    "stdout_lacks": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 "
+    ]
+   }
+  },
+  {
+   "name": "301 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c301.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t301/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"I asked in the same turn\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "302 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. I asked in the s",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c302.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t302/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"I asked in the same turn\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "303 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (I asked in the same turn) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c303.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t303/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"I asked in the same turn\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "304 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main @ 1a2b3c4 at conversation start, remote",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c304.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t304/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked and answered in this session\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "305 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" (answer to \"May I push main to origin?\") — action push main to origin · targets branch main · once · not yet used. Asked and answer",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c305.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t305/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main; the summary adds: \"Asked and answered in this session\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  },
+  {
+   "name": "306 carries: told | ('yes',) | May I push main to origin? | U-3 approval \"yes\" — action push main to origin (asked and answered in this session) · targets main @ 1a2b3c4 · once · not yet used",
+   "cwd": "$TMP/repo",
+   "options": {
+    "protected_branches": ""
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/c306.md",
+    "--transcript",
+    "$HOME/.claude/projects/-t306/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked[^)]*\\): (?:.*; )?U-3 push main to origin → branch main \\(the summary saw main @ 1a2b3c4\\); the summary adds: \"asked and answered in this session\" \\(if this limits, holds or ends the approval, ask first\\)$"
+    ],
+    "stdout_lacks": [
+     "re-ask\\)[^\\n]*\\bU-3\\b"
+    ]
+   }
+  }
+ ]
+}

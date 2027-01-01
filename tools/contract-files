@@ -2226,7 +2226,10 @@ def check_keys(c, where, e):
         # `{key}` subscript, `key =>` outside a nested hash, `qw(... key ...)` or `"key":`, so
         # a key the list holds is tied to a line that builds it, and a moved line is reported
         anchors = [k.get("anchor")] + [a.get("anchor") for a in k.get("also") or [] if isinstance(a, dict)]
+        native = {x["key"] for x in k["list"] if isinstance(x, dict) and "native" in x}
         for n in names:
+            if n in native:
+                continue  # its own line is checked above
             if not any(isinstance(a, str) and builds_key(a, n) for a in anchors):
                 c.bad("KEYS {}: key {} is built in no keys anchor (src or also: {{{}}}, {} =>, qw(... {} ...) or "
                       "\"{}\":); add the line that writes it".format(e.get("id"), n, n, n, n, n))

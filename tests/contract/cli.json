@@ -530,15 +530,15 @@
       "name": "locale-quiet",
       "perl_has": "640644a4",
       "ruling": "small flaw 6; env.json had marked it an open call; today's launcher fixes it in 0.1.1",
-      "native": "No helper call writes a locale warning on stderr when the locale variables (LC_ALL, LC_*, LANG) name a locale the system lacks: the native entry runs no Perl, and both launcher entries set PERL_BADLANG=0 for their perl (launcher SPEC PERL-1): the sh shim since the 0.1.11 merge (640644a4/3fa1572b: src/launcher.tmpl:182-183, plugin/scripts/{{brand}}-store:172-173), the Windows entry from the start (perl-env-cleanup step 2). `hook` is quiet already (its perl's stderr goes to /dev/null).",
+      "native": "No helper call writes a locale warning on stderr when the locale variables (LC_ALL, LC_*, LANG) name a locale the system lacks: the native entry runs no Perl, and both launcher entries set PERL_BADLANG=0 for their perl (launcher SPEC PERL-1): the sh shim since the 0.1.11 merge (640644a4/3fa1572b: src/launcher.tmpl:204-205, plugin/scripts/{{brand}}-store:194-195), the Windows entry from the start (perl-env-cleanup step 2). `hook` is quiet already (its perl's stderr goes to /dev/null).",
       "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) the launcher's Perl route sets PERL_BADLANG=0, so no helper call prints perl's locale warning, as `native` says. Before it, perl printed `perl: warning: Setting locale failed.` and four more lines for every non-hook subcommand (env.json PERL_BADLANG).",
-      "src": "src/launcher.tmpl:194",
+      "src": "src/launcher.tmpl:216",
       "anchor": "exec \"$perl\" \"$root/helper/main.pl\" \"$@\"",
       "subcommands": ["*"],
       "scenarios": ["pf-locale-quiet"],
       "cites": [
-        {"at": "plugin/scripts/{{brand}}-store:172-173", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]},
-        {"at": "src/launcher.tmpl:182-183", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]}
+        {"at": "plugin/scripts/{{brand}}-store:194-195", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]},
+        {"at": "src/launcher.tmpl:204-205", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]}
       ]
     },
     {
@@ -586,7 +586,7 @@
       "id": "PF-13",
       "name": "escape-keeps-utf8",
       "ruling": "T11-Q3 option (A) (the recommended option, which also reads correct accented letters correctly when they sit next to a broken piece; the REQUIREMENTS record names only the U+FFFD part). Option (A) names the broken-piece case; its wider scope (raw UTF-8 bytes in a string that also holds any escape at U+0080 or above, valid escapes included: edge:escape_keeps_utf8_e9, edge:wide_beside_raw_valid_escape) is a reading, not a ruling",
-      "native": "In a document that is not UTF-8 as a whole, every string, keys included, is read on its own: its raw bytes (the bytes outside escapes, taken together) as UTF-8 when they are well-formed UTF-8, else as Latin-1, whether or not the string also holds an escape at U+0080 or above; the escapes add their characters (a lone surrogate U+FFFD, PF-12). So `[\"\\xe9\",\"\\xc3\\xa9\\udcff\"]` reads as `[\"é\",\"é\\ufffd\"]` and writes back as 5B 22 C3 A9 22 2C 22 C3 A9 EF BF BD 22 5D (tests/vectors json_roundtrip edge:escape_keeps_utf8, edge:escape_keeps_utf8_e9). An escape past U+00FF goes the same way: `[\"\\xff\",\"\\u2603\\n\\xc3\\xa9x\"]` reads as `[\"ÿ\",\"☃\\néx\"]` (edge:wide_beside_raw_valid_escape).",
+      "native": "In a document that is not UTF-8 as a whole, every string, keys included, is read on its own: its raw bytes (the bytes outside escapes, taken together) as UTF-8 when they are well-formed UTF-8, else as Latin-1, whether or not the string also holds an escape at U+0080 or above; the escapes add their characters (a lone surrogate U+FFFD, PF-12). So `[\"\\xe9\",\"\\xc3\\xa9\\udcff\"]` reads as `[\"é\",\"é\\ufffd\"]` and writes back as 5B 22 C3 A9 22 2C 22 C3 A9 EF BF BD 22 5D (tests/vectors json_roundtrip edge:escape_keeps_utf8, edge:escape_keeps_utf8_e9). An escape past U+00FF goes the same way: `[\"\\xff\",\"\\u2603\\n\\xc3\\xa9x\"]` reads as `[\"ÿ\",\"☃\\néx\"]` (edge:wide_beside_raw_valid_escape). Claude Code's settings files are the exception (the plugin's saved options, for every reader and the settings writer, known_marketplaces.json, and the files read for the status line, permission rules and native idle compaction): there the native helper reads as `perl` says (native jsonc::decode_as_perl), since a value chooses a program, grants consent or protects.",
       "perl": "jsonc::decode leaves such a document as bytes; _string appends the raw bytes as Latin-1 characters, and `chr` of an escape at U+0080 or above makes the string a character string, so encode_bytes writes the raw bytes C3 A9 as `Ã©` (C3 83 C2 A9): `[\"é\",\"Ã©\\ufffd\"]`. A string without such an escape stays bytes and is read as UTF-8 when it can be (jsonc.pm _str), which is the rule the native helper keeps.",
       "src": "plugin/helper/lib/jsonc.pm:141",
       "anchor": "$out .= chr $cp;",
@@ -641,7 +641,7 @@
     "73": {"meaning": "the output folder is not writable (`report`, `watch report`)", "src": "plugin/helper/lib/watch/export.pm:1259"},
     "127": {
       "meaning": "the launcher: a perl that cannot start (a version manager's shim with no perl picked) ends with its own error and 127, as the launcher execs it; `cache --bar` runs it as a child and exits 0, a hook takes the fallback",
-      "src": "src/launcher.tmpl:186",
+      "src": "src/launcher.tmpl:208",
       "anchor": "exits 127"
     },
     "130": {"meaning": "`wait`: SIGINT, no stdout line (128 + 2)", "src": "plugin/helper/lib/skills/wait.pm:67", "anchor": "128 + 2"},
@@ -8670,7 +8670,7 @@
         },
         "127": {
           "meaning": "without --bar: a perl that cannot start (a version manager's shim with no perl picked) exits with its own code and error, as the launcher execs it; the launcher runs --bar as a child and exits 0",
-          "src": "src/launcher.tmpl:186",
+          "src": "src/launcher.tmpl:208",
           "anchor": "exits 127"
         }
       },

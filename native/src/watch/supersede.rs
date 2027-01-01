@@ -16,7 +16,7 @@ use super::rules::{KINDS, Session, landed, load_session};
 use super::shape::Times;
 use super::spec::{self, Spec};
 use super::task_dirs::{Places, item_id, own_file, progress_mtime};
-use super::values::{at, digits, has, is, items, key, text};
+use super::values::{at, digits, is, items, key, text};
 use crate::corelib::util;
 use crate::jsonc::{self, Val};
 use crate::lock::perl_numify;
@@ -34,6 +34,8 @@ const CHANGED: [(&str, &str); 6] = [
     ("A-09", "0.1.4"),
     ("A-27", "0.1.4"),
 ];
+/// supersede.pm's $RECHECK: the version the re-check itself last changed in.
+const RECHECK: &str = "0.1.26";
 const MARK: &str = "superseded";
 /// 0.1.3's own mark: checked by 0.1.3 unless it names its version.
 const MARK_013: &str = "superseded-0.1.3";
@@ -75,6 +77,14 @@ fn older(row: Option<&[u8]>, running: &[u8], rule: &str) -> bool {
     }
 }
 
+/// supersede.pm `_kept`: a check of an unchanged log by the running version (None: not known, so it has
+/// every change) would find what the mark's version found.
+fn kept(mark: Version, run: Option<Version>, changed: &[(&str, &str)]) -> bool {
+    let at = |v: &str| version(v.as_bytes()).unwrap_or_default();
+    let newer = |rule: Version| rule > mark && run.is_none_or(|r| rule <= r);
+    mark >= at(RECHECK) && !changed.iter().any(|(_, v)| newer(at(v)))
+}
+
 fn is_link(p: &[u8]) -> bool {
     std::fs::symlink_metadata(fs::path(p)).is_ok_and(|m| m.file_type().is_symlink())
 }
@@ -97,7 +107,8 @@ fn mark(dir: &[u8]) -> Option<(f64, Option<Vec<u8>>)> {
     })
 }
 
-/// supersede.pm `run`: every session's alerts log that changed since its last check, one run at a time.
+/// supersede.pm `run`: every session's alerts log that changed since its last check, or that this version
+/// could close more of, one run at a time.
 pub fn run(ctx: &Ctx, spec: &Spec) -> Result<usize, Die> {
     let w = &ctx.watch;
     if !fs::path(w).is_dir() || is_link(w) {
@@ -131,11 +142,13 @@ pub fn run(ctx: &Ctx, spec: &Spec) -> Result<usize, Die> {
         }
         let was = mark(&dir);
         let by = was.as_ref().and_then(|(_, v)| v.as_deref());
-        let by_v = by.and_then(version).unwrap_or([0.0, 1.0, 3.0]);
-        let same = match known {
-            Some(run) => by_v >= run,
-            None => by == Some(run.as_slice()),
-        };
+        let named = by.and_then(version);
+        let by_v = named.unwrap_or([0.0, 1.0, 3.0]);
+        let same = named.is_some_and(|v| kept(v, known, &CHANGED))
+            || match known {
+                Some(run) => by_v >= run,
+                None => by == Some(run.as_slice()),
+            };
         if same && was.as_ref().is_some_and(|(n, _)| *n == size as f64) {
             continue;
         }
@@ -182,7 +195,8 @@ fn session(ctx: &Ctx, spec: &Spec, sid: &[u8], log: &[u8]) -> Result<(usize, u64
         }
         let reason = format!("superseded: rule changed in {since}");
         let fields = vec![
-            ("alert_id", io::bstr(&id)),
+            // as the alert row has it: a number stays one
+            ("alert_id", r.get("alert_id").cloned().unwrap_or(Val::Null)),
             ("rule", jsonc::s(rule)),
             ("reason", jsonc::s(&reason)),
         ];
@@ -227,6 +241,14 @@ fn hex8(n: &[u8]) -> bool {
     n.len() == 8 && n.iter().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// supersede.pm `_true`: `1` or `true`, as a word too; any other text is not.
+fn is_true(v: &Val, k: &str) -> bool {
+    match v.get(k) {
+        Some(Val::Bool(b)) => *b,
+        _ => text(v, k).is_some_and(|t| t == b"1" || t == b"true"),
+    }
+}
+
 /// The nonce of an alert's key.
 fn key_nonce(r: &Val) -> Option<Vec<u8>> {
     let k = r.get("key").filter(|k| util::is_hash(k))?;
@@ -260,7 +282,7 @@ impl<'a> Past<'a> {
         let evidence = r.get("evidence").unwrap_or(&none);
         match rule {
             // an item with a known output path is checked as before
-            "A-11" => return Ok(!has(evidence, "output_known") && self.unchecked(r)),
+            "A-11" => return Ok(!is_true(evidence, "output_known") && self.unchecked(r)),
             "A-09" => return Ok(self.nothing_lost(r, evidence)),
             "A-27" => return self.no_continue(evidence),
             _ => {}
@@ -284,7 +306,7 @@ impl<'a> Past<'a> {
     }
 
     fn is_history(&self, b: &Bound) -> bool {
-        let own = has(&b.v, "postcompact") || text(&b.v, "join").is_some();
+        let own = is_true(&b.v, "postcompact") || text(&b.v, "join").is_some();
         let observed = self.observed.get_or_init(|| observed_from(self.ctx));
         history_boundary(b.t, own, *observed)
     }
@@ -551,5 +573,41 @@ mod tests {
         assert!(!o(Some("0.1.4"), "0.1.30", "0.1.4"));
         assert!(!o(Some("0.1.2"), "0.1.3", "0.1.4"));
         assert!(!o(Some("0.1.10"), "0.2.0", "0.1.4"));
+    }
+
+    #[test]
+    fn a_mark_is_kept_from_the_recheck_on() {
+        let v = |x: &str| version(x.as_bytes()).unwrap();
+        for run in [Some(v("0.1.28")), Some(v("0.2.0")), None] {
+            for (mark, want) in [
+                ("0.1.3", false),
+                ("0.1.25", false),
+                ("0.1.26", true),
+                ("0.1.27", true),
+            ] {
+                assert_eq!(kept(v(mark), run, &CHANGED), want, "{mark} {run:?}");
+            }
+        }
+    }
+
+    /// AT-AN-45's three Stops: a rule that changes in 0.1.30 counts from the version that has the change, and
+    /// for a version not known at once; not for a mark that has it.
+    #[test]
+    fn a_rule_changed_since_the_mark_reads_the_log_again() {
+        let v = |x: &str| version(x.as_bytes()).unwrap();
+        let mut changed = CHANGED.to_vec();
+        changed.push(("A-11", "0.1.30"));
+        for (mark, run, want) in [
+            ("0.1.28", Some("0.1.29"), true),
+            ("0.1.28", Some("0.1.30"), false),
+            ("0.1.29", Some("0.2.0"), false),
+            ("0.1.28", None, false),
+            ("0.1.30", Some("0.1.30"), true),
+            ("0.1.30", Some("0.1.31"), true),
+            ("0.1.31", None, true),
+            ("0.1.25", Some("0.1.25"), false),
+        ] {
+            assert_eq!(kept(v(mark), run.map(v), &changed), want, "{mark} {run:?}");
+        }
     }
 }

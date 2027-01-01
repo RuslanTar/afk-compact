@@ -228,7 +228,7 @@ fn shell(
     row.set("signals", Val::Map(states.collect()));
     row.set("item", Val::Str(task.clone()));
     if let Some(p) = &v.prod_class {
-        row.set("prod_class", Val::Str(p.clone()));
+        row.set("prod_class", p.clone());
     }
 
     let rcmd = recipe.and_then(Recipe::command);

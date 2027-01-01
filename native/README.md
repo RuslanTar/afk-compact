@@ -440,18 +440,50 @@ rc::cc_version (rc::note_dispatch, hooks too).
   `a_start_time_one_helper_cannot_read_leaves_the_holder_live`). What acts on a process asks
   `alive_verified`, which takes neither as proof.
 
-- **`/i` folds one character to one** (`rx.rs`, Known gaps): a word spelled with a ligature that Perl folds
-  to two letters (U+FB05, U+FB06 for `st`) is not found. `risk` asks for such a command all the same, but
-  names it a production read where Perl finds the write verb.
+- **`/i` and characters that fold to several letters** (`rx.rs`, Known gaps): a word spelled with a ligature or
+  `ß` (U+FB00 to U+FB06, U+00DF, U+1E9E) is found as in Perl when its letters stand side by side in the pattern;
+  not when a group, an escape or a class of one letter parts them, or in a backreference. No `/i` pattern of
+  the approvals has such letters (tests/approvals.rs compares each with Perl on its own words so spelled).
+- **A search has a limit** (`rx.rs`, `rx/memo.rs`): one that goes on for some 100 million steps ends without an
+  answer, where Perl goes on. The approvals and `risk` then ask, `lint`, `publish` and the export end with
+  an error, and a secret scan ends the call (exit 70), as for a pattern that cannot run.
 - **A process whose recorded start is the same clock reading in another time zone** (whole quarters of an
-  hour, 26 hours at most apart; `proc::ident::may_be_same_start`) may still be the recorded one: its
+  hour apart, and 26 hours at most where both texts read as dates; `proc::ident::may_be_same_start`) may
+  still be the recorded one. Where a text has names in another language that do not read as a date
+  (`di. okt.`), the clock alone decides, without that limit; three-letter names (`tis okt`) read as a wrong
+  month, so such a process counts as ended after a change of zone, as in Perl. For one that may be the same: its
   session is not finished, closed or migrated, and heal-check calls its owner unverified. Perl compares
   the text, and takes it for ended when the machine's time zone changed since. A signal still needs the
   recorded text itself (`alive_verified`).
 - **On Windows a record without `"impl":"native-win"`** may hold an MSYS pid (Git Bash's Perl wrote it):
   what Windows says of that number never makes its process ended (`sessions::placed`, for the finish of
-  stashes, `close_gone`, the daily prune of records, heal-check's owner and `inventory`). Not run on
+  stashes, `close_gone`, the daily prunes of records and of load records, heal-check's owner and
+  `inventory`). This helper's own records say it: a session's live record, a load record, a job's owner.
+  Two places hold no such word, so nothing there shows a process gone on Windows: the entries of `auto`
+  (whose pid the mod passes on; a session whose process died in the middle of a turn waits for the person)
+  and the launcher's `sid` file. A pid on `wait`'s command line is taken for a Windows one. Not run on
   Windows yet.
+
+**The approvals, `publish` and heal-check.** Accepted differences; where one side asks more often, it is this
+one, but for heal-check's:
+
+- An approval whose check wanted an answer git did not give (over its 2 seconds, killed) is unchecked in
+  `publish`, stays context only in a plugin's turn, and is listed as `unchecked, re-ask` by
+  `measure <handoff>`; the others are not touched. Perl reads such an answer as "nothing there". Words that
+  stand in no message fail all the same, a gate that is seen without git stays a gate, and a used approval is
+  not offered again.
+- `publish` puts no standing approval back while the calls the session was refused could not all be read.
+- The refused calls of a session's agents count when its main transcript cannot be read. Perl looks no
+  further there, and may list an approval as checked that was refused.
+- A stage whose `settings` are no object ends `publish`, `evidence` and `stamp` with Perl's text, but without
+  its ` at <file> line N.`.
+- `publish` asks git for the branch once before the first file is written, so that a ticket pattern only Perl
+  takes hands the call over in time.
+- A recipe file named `.md`, or with a newline in its name: Perl warns of an undefined item and leaves it
+  empty in MANIFEST.tsv; here the item is the name without its ending, and there is no warning.
+- heal-check: a recorded command with half of a surrogate pair holds U+FFFD in the job's record on both
+  sides. This helper reads it from the transcript as U+FFFD too, so V1 passes; Perl keeps the half there, V1
+  fails, and the job is not started again.
 
 **The settings and housekeeping commands** (`settings`, `restart`, `auto`, `queue check`, `migrate`,
 `handoff`). Accepted differences:
@@ -469,6 +501,9 @@ rc::cc_version (rc::note_dispatch, hooks too).
 - `handoff read`: the name of a file that is not there is printed as it was given; Perl prints its
   characters as Latin-1 where it can.
 - relaunch_allow with one pattern twice, stopped by the time limit: one row, of the first place.
+- `prune`: of a draft's evidence row nested deeper than 512 levels, which Perl reads, every string counts as a
+  copy that stays, and a draft with such settings counts as young. Perl also warns on stderr there
+  (`Deep recursion on subroutine "skills::util::_jval"`).
 - `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
   gets its times before its mode.
 
@@ -698,7 +733,8 @@ Rulings the R0b modules carry (each module's header has the detail):
   `out`; tests/jsonc.rs holds their character mode to jsonc.pm). A string whose raw bytes are
   ASCII or not UTF-8 keeps jsonc.pm's reading.
   **Claude Code's settings files are read as Perl reads them, without PF-13** (`jsonc::decode_as_perl`):
-  the plugin's saved options (every reader of them and the writer, its read-back too) and the files
+  the plugin's saved options (every reader of them and the writer, its read-back too), the list of known
+  marketplaces, which says whose options those are, and the files
   read for the status line in use, for permission rules and for native idle compaction. A value there chooses a program,
   grants consent or protects, so in a file that is not UTF-8 as a whole both helpers must read one
   value (tests/cmd_settings.rs, `a_file_that_is_not_utf8_reads_as_perl_reads_it`). PF-12 holds there

@@ -275,14 +275,19 @@ fn start_of(claude: &Claude) -> Option<PStr> {
     claude.lstart.as_ref().and_then(util::scalar)
 }
 
-/// restart::rebindable: the claude that bound the folder is this one, or is gone.
+/// restart::rebindable: the claude that bound the folder is this one, or is gone. On Windows the file does
+/// not say which kind of pid it holds (sessions.rs `placed`), so nothing there shows that one gone.
 pub fn rebindable(by: Option<&Binder>, claude: &Claude) -> bool {
+    rebinds(by, claude, !cfg!(windows))
+}
+
+fn rebinds(by: Option<&Binder>, claude: &Claude, placed: bool) -> bool {
     let Some(by) = by else { return false };
     let same = |s: PStr| ident::same_start_text(&String::from_utf8_lossy(&s.b), &by.lstart);
     if by.pid == claude.pid && start_of(claude).is_some_and(same) {
         return true;
     }
-    !ident::alive(Some(by.pid), Some(&by.lstart))
+    placed && !ident::alive(Some(by.pid), Some(&by.lstart))
 }
 
 /// restart::bind_text: the `sid` file: the session, then this claude's pid and start time.
@@ -409,4 +414,31 @@ pub fn claude_bin() -> Option<Vec<u8>> {
     }
     let own = util::join(&[&fs::home(), b"/.local/bin/claude"]);
     run::executable(&fs::path(&own)).then_some(own)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jsonc;
+
+    /// This claude's own binding is its own on every system; another's pid that is not placed (Windows)
+    /// never shows it gone.
+    #[test]
+    fn an_unplaced_binder_is_never_gone() {
+        const T: &str = "Tue Oct 20 14:05:12 2026";
+        let claude = Claude {
+            pid: 4242,
+            lstart: Some(jsonc::s(T)),
+            found: true,
+        };
+        let by = |pid: i64| Binder {
+            pid,
+            lstart: T.into(),
+        };
+        for placed in [true, false] {
+            assert!(rebinds(Some(&by(4242)), &claude, placed));
+            assert!(!rebinds(None, &claude, placed));
+            assert_eq!(rebinds(Some(&by(999_999_999)), &claude, placed), placed);
+        }
+    }
 }

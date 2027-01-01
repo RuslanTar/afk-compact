@@ -104,7 +104,30 @@ sub around {
     return "\n    native " . substr($n, $from, 700) . "\n    perl   " . substr($p, $from, 700);
 }
 
+sub rules { return join ' ', map { "$_=$watch::supersede::CHANGED{$_}" } sort keys %watch::supersede::CHANGED }
+my ($RULES, $CAP);
+
+# what the case has put in the place of Perl's own, now: the watcher's functions that come from a case file,
+# the rules' versions and the limit of the folder's walk. The native side is another program and has none.
+sub planted {
+    my @l;
+    no strict 'refs';
+    for my $pkg ('watch', map { "watch::$_" } map { /\A(\w+)::\z/ ? $1 : () } sort keys %watch::) {
+        for my $n (sort keys %{"${pkg}::"}) {
+            my $code = ref \${"${pkg}::"}{$n} eq 'GLOB' ? *{"${pkg}::$n"}{CODE} : undef;
+            push @l, "${pkg}::$n" if $code && (B::svref_2object($code)->FILE // '') =~ m{/case\.pl\z};
+        }
+    }
+    push @l, '%CHANGED' if rules() ne $RULES;
+    push @l, '$WATCH_MB_CAP' if $watch::rules::WATCH_MB_CAP != $CAP;
+    return @l ? ' [' . join(',', @l) . ']' : '';
+}
+
 INIT {
+    require B;
+    require watch::rules;
+    require watch::supersede;
+    ($RULES, $CAP) = (rules(), $watch::rules::WATCH_MB_CAP);
     no warnings 'redefine';
     my $orig = \&watch::on_stop;
     *watch::on_stop = sub {
@@ -143,9 +166,12 @@ INIT {
         my $p = watch::json::encode($ret);
         my $own = view($tmp);
         my %all = (%$files, %$own);
-        my ($bad) = grep { !defined $files->{$_} || !defined $own->{$_} || $files->{$_} ne $own->{$_} } sort keys %all;
-        note($n ne $p ? "DIFF stop $case: the answer" . around($n, $p)
-           : defined $bad ? "DIFF stop $case: $bad" . around($files->{$bad}, $own->{$bad}) : 'same stop');
+        # every file that differs
+        my @bad = grep { !defined $files->{$_} || !defined $own->{$_} || $files->{$_} ne $own->{$_} } sort keys %all;
+        my ($bad) = @bad;
+        my $planted = planted();
+        note($n ne $p ? "DIFF stop $case: the answer$planted" . around($n, $p)
+           : defined $bad ? "DIFF stop $case: @bad$planted" . around($files->{$bad}, $own->{$bad}) : 'same stop');
         return $ret;
     };
 }

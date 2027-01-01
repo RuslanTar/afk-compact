@@ -97,9 +97,7 @@ pub struct Ap<'a> {
     readonly: Option<Rc<Re>>,
     standing: Option<Rc<Re>>,
     tag: Option<Rc<Re>>,
-    repo: Told<acts::Repo>,
-    refs: Told<BTreeSet<S>>,
-    defaults: Told<BTreeSet<S>>,
+    git: Rc<Asked>,
     heard: RefCell<HashMap<Vec<u8>, Option<Rc<answers::Heard>>>>,
     granted: RefCell<HashMap<Vec<u8>, bool>>,
     lines: RefCell<HashMap<Vec<u8>, Rc<answers::Fields>>>,
@@ -125,8 +123,22 @@ impl<T> Told<T> {
     }
 }
 
+/// What a call asked git of its folder, for all its checks (`%REPO`, `%REF_NAMES`, `%DEFAULT_BRANCHES`; Perl
+/// keeps them by folder, a call here has one).
+#[derive(Default)]
+pub struct Asked {
+    repo: Told<acts::Repo>,
+    refs: Told<BTreeSet<S>>,
+    defaults: Told<BTreeSet<S>>,
+}
+
 impl<'a> Ap<'a> {
     pub fn new(rc: &'a mut RunCtx, cwd: PStr) -> Ap<'a> {
+        Ap::sharing(rc, cwd, Rc::default())
+    }
+
+    /// A check of a call that made others in the same folder.
+    pub fn sharing(rc: &'a mut RunCtx, cwd: PStr, git: Rc<Asked>) -> Ap<'a> {
         let doc = rc.spec.as_ref().ok();
         let re = |key: &str| spec::regex_at(doc, key);
         Ap {
@@ -139,9 +151,7 @@ impl<'a> Ap<'a> {
             readonly: re("readonly_cmd_re"),
             standing: re("standing_words_re"),
             tag: re("carry.tag_re"),
-            repo: Told::default(),
-            refs: Told::default(),
-            defaults: Told::default(),
+            git,
             heard: RefCell::default(),
             granted: RefCell::default(),
             lines: RefCell::default(),

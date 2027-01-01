@@ -238,7 +238,7 @@ pub fn first_row(sid_dir: Option<&[u8]>, streams: &[Option<&[u8]>]) -> Option<f6
 /// Whether a record says that its pid is this helper's kind on Windows, with `impl` (`native-win`,
 /// lock.rs): the Perl helper's may hold an MSYS pid, which is another process's number, or none, to
 /// Windows.
-fn own_kind(rec: &Val) -> bool {
+pub(super) fn own_kind(rec: &Val) -> bool {
     util::plain_at(rec, "impl").is_some_and(|i| i.b.starts_with(b"native-win"))
 }
 

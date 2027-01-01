@@ -22,7 +22,7 @@ use crate::corelib::cachestate;
 use crate::corelib::disposable_legacy::disposable_legacy;
 use crate::corelib::settings_rules;
 use crate::corelib::util;
-use crate::jsonc::{self, Num, PStr};
+use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -283,16 +283,19 @@ fn draft(dir: &PStr) -> Option<Draft> {
         return None;
     }
     let t = sutil::read_text(&glue(&[dir, &"/evidence.jsonl"]), Some(TEXT_MAX))?;
-    let set = sutil::read_object(&glue(&[dir, &"/settings.json"]));
-    let began = set
-        .and_then(|s| str_at(&s, "date"))
-        .and_then(|d| sutil::iso_to_epoch(&d));
-    let rows = util::split(&t.b, b'\n')
-        .into_iter()
-        .filter_map(sutil::json_decode);
-    let copies = rows
-        .filter(util::is_hash)
-        .filter_map(|j| str_at(&j, "copy"));
+    let set = sutil::read_file(&glue(&[dir, &"/settings.json"]), Some(65536)).unwrap_or_default();
+    let began = match sutil::json_decode(&set) {
+        Some(s) => str_at(&s, "date").and_then(|d| sutil::iso_to_epoch(&d)),
+        // one nested deeper than jsonc reads counts as young: Perl reads its date
+        None => sutil::too_deep(&set).map(|_| i64::MAX),
+    };
+    // of such a row every string counts as a copy: more is kept, never less
+    let copies = util::split(&t.b, b'\n').into_iter().flat_map(|l| {
+        let row = sutil::json_decode(l);
+        let deep = row.is_none().then(|| sutil::too_deep(l)).flatten();
+        let copy = row.filter(util::is_hash).and_then(|j| str_at(&j, "copy"));
+        deep.unwrap_or_default().into_iter().chain(copy)
+    });
     Some(Draft {
         epoch: newest(dir).max(began.unwrap_or(i64::MIN)),
         copies: copies.flat_map(|c| forms(&c)).collect(),
@@ -858,6 +861,15 @@ fn cut_of(now: i64, days: Num) -> i64 {
     s.and_then(|s| now.checked_sub(s)).unwrap_or(i64::MIN)
 }
 
+/// `int $kd`, an integer with every digit; and `$kd`.
+fn whole_days(n: Num) -> (Num, f64) {
+    match n {
+        Num::Iv(d) => (n, d as f64),
+        Num::Uv(d) => (n, d as f64),
+        Num::Nv(d) => (Num::Nv(d.trunc()), d),
+    }
+}
+
 /// `--days`, else the setting, else the default; and which it was.
 fn age(c: &Sctx, o: &cli::Opts) -> Result<(Num, &'static str), End> {
     if let Some(d) = o.text("days") {
@@ -866,15 +878,14 @@ fn age(c: &Sctx, o: &cli::Opts) -> Result<(Num, &'static str), End> {
         let n = n.ok_or_else(|| End::usage("--days takes a whole number of days, 1 or more"))?;
         return Ok((Num::Iv(n), "--days"));
     }
-    let kept = c.setting_text("disposable_keep_days");
-    let kept = kept.filter(|k| decimal(&k.b, usize::MAX).is_some());
-    let text = kept.map_or("0".into(), |k| String::from_utf8_lossy(&k.b).into_owned());
-    // an integer keeps every digit, as Perl's `int` does
-    let days = match jsonc::perl_num_from_literal(&text) {
-        Num::Nv(d) => Num::Nv(d.trunc()),
-        d => d,
-    };
-    let kept = decimal(text.as_bytes(), usize::MAX).unwrap_or(0.0);
+    // the text, which has 15 digits, says whether it is a number; the number itself is what counts
+    let text = c.setting_text("disposable_keep_days");
+    let text = text.filter(|k| decimal(&k.b, usize::MAX).is_some());
+    let own = text.map(|k| match c.setting("disposable_keep_days") {
+        Val::Num(n) => n,
+        _ => jsonc::perl_num_from_literal(&String::from_utf8_lossy(&k.b)),
+    });
+    let (days, kept) = whole_days(own.unwrap_or(Num::Iv(0)));
     Ok(if kept >= 1.0 {
         (days, "disposable_keep_days")
     } else if kept > 0.0 {

@@ -1610,7 +1610,7 @@ SH_COMMANDS = {
     ":": "free", "break": "free", "continue": "free", "exit": "free", "return": "free", "shift": "free",
     "echo": "free", "exec": "free", "kill": "free", "sleep": "free", "umask": "free", "cat": "free", "mkdir": "free",
     "cd": "free", "pwd": "free", "readlink": "free", "ls": "free", "tr": "free", "head": "free", "sed": "free",
-    "date": "free", "uname": "free",
+    "grep": "free", "date": "free", "uname": "free",
 }
 # set's words before `--` (the launcher's options; +x: its first command turns off an xtrace bash
 # took from SHELLOPTS, whose PS4 can assign)

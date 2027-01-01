@@ -73,24 +73,20 @@ fn heredocs(cmd: &S) -> (S, Vec<(S, S)>) {
         /// Where the part behind it begins in the text kept.
         end: usize,
     }
+    // each match begins where the last one ended, for the last branch takes any character
     #[rustfmt::skip]
-    const SCAN: &str = r#"\A(?:(\$?\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)|"(?:[^"\\]|\\.)*"|'[^']*')|<<(?!<)(-?)[ \t]*(?:'(\w+)'|"(\w+)"|\\?(\w+))|(\n)|(&&|\|\||[;|&])|(.))"#;
+    const SCAN: &str = r#"(?:(\$?\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)|"(?:[^"\\]|\\.)*"|'[^']*')|(?<!<)<<(?!<)(-?)[ \t]*(?:'(\w+)'|"(\w+)"|\\?(\w+))|(\n)|(&&|\|\||[;|&])|(.))"#;
     let (mut whole, mut part) = (S::default(), S::default());
     let mut tags: Vec<Tag> = Vec::new();
     let mut run = Vec::new();
     let mut at = 0;
+    let scan = cmd.walk(SCAN, "s");
     while at < cmd.size() {
-        let left = cmd.rest(at);
-        let Some(c) = left.cap(SCAN, "s") else {
+        let Some(c) = scan.at(at) else {
             break;
         };
-        let (mut hit, mut end) = (c.s(0), c.end());
-        let name = c.o(3).or_else(|| c.o(4)).or_else(|| c.o(5));
-        // the third `<` of a `<<<` starts none
-        let third = at > 0 && cmd.0.b[at - 1] == b'<';
-        if name.is_some() && third {
-            (hit, end) = (left.upto(1), 1);
-        } else if let Some(name) = name {
+        let (hit, end) = (c.s(0), c.end());
+        if let Some(name) = c.o(3).or_else(|| c.o(4)).or_else(|| c.o(5)) {
             tags.push(Tag {
                 name,
                 dash: !c.s(2).is_empty(),
@@ -98,7 +94,7 @@ fn heredocs(cmd: &S) -> (S, Vec<(S, S)>) {
                 end: whole.size() + hit.size(),
             });
         } else if c.o(6).is_some() {
-            let mut from = at + end;
+            let mut from = end;
             for t in tags.drain(..) {
                 let lines = cmd.rest(from).split_all("\\n", "");
                 let is = |l: &S| {
@@ -133,12 +129,12 @@ fn heredocs(cmd: &S) -> (S, Vec<(S, S)>) {
         } else if c.o(7).is_some() {
             whole.push(&hit);
             part = S::default();
-            at += end;
+            at = end;
             continue;
         }
         whole.push(&hit);
         part.push(&hit);
-        at += end;
+        at = end;
     }
     (whole, run)
 }
@@ -272,5 +268,47 @@ impl Ap<'_> {
             });
             !own.is_disjoint(&k.cls)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(t: &str) -> (String, Vec<(String, String)>) {
+        let plain = |x: &S| String::from_utf8_lossy(&x.0.b).into_owned();
+        let (whole, run) = heredocs(&S::text(t.as_bytes()));
+        let run = run.iter().map(|(by, x)| (plain(by), plain(x)));
+        (plain(&whole), run.collect())
+    }
+
+    #[test]
+    fn heredocs_a_shell_runs() {
+        let one = |t: &str| (t.to_string(), Vec::new());
+        assert_eq!(read("cat <<<EOF\nEOF\n"), one("cat <<<EOF\nEOF\n"));
+        assert_eq!(
+            read("echo 'a <<X' \"b\n<<Y\"\nX"),
+            one("echo 'a <<X' \"b\n<<Y\"\nX")
+        );
+        assert_eq!(read("echo $((1<<2))\n2\n"), one("echo $((1<<2))\n2\n"));
+        let (whole, run) = read("ls; bash <<'E'\ngit push é\nE\nls\n");
+        assert_eq!(whole, "ls; bash <<'E'\nls\n");
+        assert_eq!(run, [(" bash ".to_string(), "git push é".to_string())]);
+        assert_eq!(read("cat <<E\nx\nE\nls").0, "cat <<E\nls");
+        assert_eq!(
+            read("cat <<-E | sh\n\tx\n\tE\n").1,
+            [(" sh".into(), "\tx".into())]
+        );
+    }
+
+    /// Some 100,000 steps for each unit: too many for a copy of the rest at each of them.
+    #[test]
+    fn a_long_command_is_read_in_one_pass() {
+        for unit in ["a b-c/d ", "é <<<x; "] {
+            let long = unit.repeat(60_000 / unit.len());
+            let (whole, run) = read(&format!("{long}\nbash <<E\ngit push\nE\n{long}"));
+            assert_eq!(whole, format!("{long}\nbash <<E\n{long}"));
+            assert_eq!(run, [("bash ".to_string(), "git push".to_string())]);
+        }
     }
 }

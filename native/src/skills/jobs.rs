@@ -103,7 +103,7 @@ pub struct Verified {
     /// The confidence: high, else low.
     pub high: bool,
     pub effects: &'static str,
-    pub prod_class: Option<PStr>,
+    pub prod_class: Option<Val>,
     pub command: Option<PStr>,
     pub output: Option<PStr>,
     /// The line a relaunch runs.
@@ -324,7 +324,7 @@ pub fn verify(c: &mut Sctx, mut a: Ask) -> Result<Verified, End> {
         None => sure(|| effects(c, rec.as_ref(), a.recipe, a.relaunch))?,
     };
     let prod_class = match &cmd {
-        Some(cmd) if effects.starts_with("prod-") => settings_rules::prod_class(&mut c.rc, cmd),
+        Some(cmd) if effects.starts_with("prod-") => settings_rules::prod_class_row(&mut c.rc, cmd),
         _ => None,
     };
     let v6 = v6.unwrap_or_else(|| {

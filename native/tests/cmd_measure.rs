@@ -244,7 +244,6 @@ fn a_copys_approvals_match_perl() {
     );
 }
 
-/// Sidecars and checkpoints of the wrong shape: the call ends where Perl's does.
 /// An approval that names production is gated by the built-in class where the spec has none.
 #[test]
 fn a_copys_approvals_without_production_classes() {
@@ -278,6 +277,7 @@ fn a_copys_approvals_without_production_classes() {
     assert!(out[0].contains("Approvals (gate, re-ask)"), "{}", out[0]);
 }
 
+/// Sidecars and checkpoints of the wrong shape: the call ends where Perl's does.
 #[test]
 fn odd_saved_state_ends_as_in_perl() {
     const DIR: &str = "w/watch/0b5e7a10-1111-4222-8333-444455556666";

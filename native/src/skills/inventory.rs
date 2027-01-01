@@ -161,7 +161,12 @@ fn in_flight(out: &mut Cli, d: &Doc) {
         }
         if let Some(m) = l.cap(r"\ALeftover:\s*([0-9]+)\s*\x{b7}\s*([0-9]*)", "") {
             let (pid, port) = (m.s(1).0, m.s(2).0);
-            let alive = if live::runs(&pid.b) { "yes" } else { "no" };
+            // the row does not say which kind of pid it holds
+            let alive = match live::liveness(&pid.b, sessions::placed(&Val::Null)) {
+                Liveness::Runs => "yes",
+                Liveness::Gone => "no",
+                Liveness::Unknown => "unverified",
+            };
             let end = format!(" alive={alive} (start time not recorded)");
             out.say(&glue(&[&"leftover pid: ", &pid, &end]));
             if !port.b.is_empty() {

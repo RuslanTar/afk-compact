@@ -95,8 +95,10 @@ sub spew { my ($p, $t) = @_; File::Path::make_path(util::dirname($p)); open(my $
 sub rows {
     my ($watch, $sid) = @_;
     my @l = grep { /"approvals_carry"/ } split /\n/, util::read_file("$watch/$sid.classic.jsonl") // '';
-    return map { my $r = $js->decode($_); delete @$r{qw(ts pid cc_version)}; $js->encode($r) } @l;
+    # as they were written, but for the time and the process
+    return map { s/"ts":"[^"]+"/"ts":"T"/ && s/"pid":[0-9]+/"pid":0/ ? $_ : "no time or pid: $_" } @l;
 }
+my $ROWS = 0;
 # a process of its own for each side, with this environment: (request lines) -> (answer lines)
 sub ask {
     my ($env, $dir, $side, @l) = @_;
@@ -107,7 +109,8 @@ sub ask {
         %ENV = %$env;
         chdir $dir;
         open(STDIN, '<:raw', $in); open(STDOUT, '>:raw', $out);
-        exec($STORE, '__test', $side, '--root', $ROOT) if $side;
+        # never on into Perl's part below: that would be compared with itself
+        if ($side) { no warnings 'exec'; exec($STORE, '__test', $side, '--root', $ROOT) or do { require POSIX; POSIX::_exit(9) } }
         userre::limits(0.5, 0.6);
         rc::init(sid => $SID, writer => 'helper', flags => {});
         while (my $l = <STDIN>) {
@@ -121,7 +124,16 @@ sub ask {
         require POSIX; POSIX::_exit(0);
     }
     waitpid $pid, 0;
-    return split /\n/, util::read_file($out);
+    my @a = split /\n/, util::read_file($out);
+    die 'the ' . ($side || 'Perl') . " side ended with $? and gave " . @a . ' answers to ' . @l . " questions\n" if $? || @a != @l;
+    return @a;
+}
+# the text with letters written as one character that Perl's /i folds to them
+sub ligatures {
+    my ($x) = @_;
+    my %to = (ffi => "\x{fb03}", ffl => "\x{fb04}", ff => "\x{fb00}", fi => "\x{fb01}", fl => "\x{fb02}", st => "\x{fb06}", ss => "\x{df}", s => "\x{17f}", k => "\x{212a}");
+    $x =~ s/(ffi|ffl|ff|fi|fl|st|ss|(?<=[a-z])s(?=[a-z])|k)/rand() < (length $1 > 1 ? 0.8 : 0.1) ? $to{$1} : $1/ge;
+    return $x;
 }
 sub request { my ($op, $cwd, $sid, @a) = @_; return $js->encode({ id => 'x', in => { op => $op, cwd => $cwd, sid => $sid, args => \@a } }) }
 
@@ -199,6 +211,7 @@ for my $f (sort glob("$ROOT/tests/helper/cases/skills/*/case.json")) {
         $pat{ $_->[2] . "\0" . $_->[0] }++ for grep { !ref $_->[0] } @{ $pat->{out} || [] };
         for my $i (0 .. $#q) { $calls++; differs("$name $q[$i][2]", $p[$i] // '', $r[$i] // '') if !same($p[$i], $r[$i]) }
         differs("$name: rows", join("\n", @rp), join("\n", @rr)) if "@rp" ne "@rr";
+        $ROWS += @rr;
         @q = ();
     };
     my ($k, %set) = (0);
@@ -288,6 +301,8 @@ sub talk {
     return [ b($w->{at}), $SID, "$w->{tmp}/c/$id.md", "$w->{tmp}/t/$id.jsonl" ];
 }
 sub record { my ($quote, $act, $tgt, $end) = @_; return qq{- U-1: approval "$quote" \x{2014} action $act} . ($tgt eq '' ? '' : " \x{b7} targets $tgt") . ' · ' . ($end // 'once · not yet used') }
+# whether an answer asks for the approval again, in so many words
+sub asks { my $o = eval { $js->decode($_[0]) } or return 0; return !stands($_[0]) && scalar(grep { /re-ask\): U-1|\ACould not|could not be checked/ } @{ $o->{out} || [] }) ? 1 : 0 }
 # whether an answer lets an approval stand
 sub stands { my $o = eval { $js->decode($_[0]) } or return 0; return scalar(grep { /\AApprovals \(checked[^:]*: (?!none\z)/ } @{ $o->{out} || [] }) ? 1 : 0 }
 # the same calls to both sides -> [Perl's answers], [this side's], and whether the rows are the same
@@ -299,7 +314,11 @@ sub both {
     my @r0 = rows($w->{watch}, $SID);
     my @r = ask($env, $w->{at}, 'approvals', @l);
     my @r1 = rows($w->{watch}, $SID);
-    return (\@p, \@r, join("\n", @r0[ $n0 .. $#r0 ]) eq join("\n", @r1[ @r0 .. $#r1 ]));
+    my ($p0, $r0) = ([ @r0[ $n0 .. $#r0 ] ], [ @r1[ @r0 .. $#r1 ] ]);
+    # one row for each question whose approvals could be read
+    my $read = grep { !/not checked|could not be checked/ } @p;
+    $ROWS += @$r0;
+    return (\@p, \@r, @$p0 == $read && join("\n", @$p0) eq join("\n", @$r0));
 }
 my $plain = world('plain', 'acme-web');
 my $other = world('other', "Проєкт/acme-web");
@@ -308,7 +327,11 @@ my $other = world('other', "Проєкт/acme-web");
     my @push = ('push main', 'branch main');
     my $guide = record('yes', @push, 'once · not yet used · docs/guide');
     # name, rows, record, whether Perl lets it stand
+    my $owed = sub { record('yes', @push, "once · not yet used · to be $_[0]") };
     my @named = (
+        [ 'a word with a ligature: a yes that is still owed', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->("con\x{fb01}rmed"), 0 ],
+        [ 'the same in letters', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->('confirmed'), 0 ],
+        [ 'a ligature in a word that says nothing', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', @push, "once · not yet used · see the \x{fb01}le list"), 1 ],
         [ 'one question of a number', [ [ a => '1. Should I push main?' ], [ u => '1. yes' ] ], record('1. yes', @push), 1 ],
         [ 'two questions of a number, the last risky', [ [ a => "1. Should I push main?\n1. This deploys to production. Should I push main?" ], [ u => '1. yes' ] ], record('1. yes', @push), 0 ],
         [ 'two questions of a number, the last with a condition', [ [ a => $two ], [ u => '1. yes' ] ], record('1. yes', 'push main to origin', 'branch main'), 1 ],
@@ -329,7 +352,7 @@ my $other = world('other', "Проєкт/acme-web");
     my $check = sub {
         my ($w, $env, $c, $same) = @_;
         my ($p, $r, $rows) = both($w, $env, talk($w, $c->[1], $c->[2]));
-        my $ok = $same ? same($p->[0], $r->[0]) && $rows : !stands($r->[0]);
+        my $ok = $same ? same($p->[0], $r->[0]) && $rows : asks($r->[0]);
         differs("review: $c->[0]", $p->[0] // '', $r->[0] // '') if !$ok;
         differs("review: $c->[0]: Perl's own answer", $p->[0] // '', "stands: $c->[3]") if stands($p->[0]) != $c->[3];
     };
@@ -423,11 +446,54 @@ my $other = world('other', "Проєкт/acme-web");
     }
     print "$n conversations made\n$stand stand\n";
 }
+{
+    # one question, and a record whose parts end in pieces of text: conditions, their connectors, reports, ids of other entries
+    srand 20270101;
+    my $one = sub { return $_[ int rand @_ ] };
+    my @if = ('once CI is green', 'once', 'once CI is green', 'when the tests pass', 'after U-2 is done', 'not before', 'only when CI is green', 'only once', 'only', 'if CI is green', 'following');
+    my @told = ('asked at 14:05', 'answered "yes" at 14:06', 'set by the user (U-4)', 'given by the user in chat', 'given', 'given by Ivan', 'planned', 'not by dialog', 'asked and answered', 'confirmed by you before the compaction', 'the yes was given (U-1)');
+    my @id = ('U-4', '(U-4)', '((U-4))', 'per U-2', 'see also U-3', 'and U-3', 'cf. A-2', 'rule U-3', 'only as in U-4', 'only per U-2', 'as step 3 of U-2', 'step 3 of the plan (U-2)', 'U-4 forbids it', 'ended by U-7', 'not yet used (U-4)', '(U-7) replaces it');
+    my @end = ('else ask', 'otherwise ask me', 'if not, ask again', 'if it is not, please ask the user', 'until Friday', 'unless the user objects', 'the yes must be asked', 'not answered yet', 'ended', 'the approval has ended', 'on hold', 'overruled', 'forbidden now', 'then report', 'the user still decides');
+    my @say = ('CI is green', '(CI is green)', 'this session', 'docs commit', 'docs only', 'no tag', 'nothing else', 'tip abc1234', 'at abc1234', '@ abc1234 (session start)', 'the docs are next', 'to origin', 'the build log', 'step 4');
+    my $piece = sub { return $one->(@{ $one->(\@if, \@if, \@told, \@id, \@id, \@end, \@say, \@say) }) };
+    my $tail = sub {
+        my ($n) = @_;
+        my $x = '';
+        for (1 .. $n) { my ($a, $b) = @{ $one->([ ' ', '' ], [ ' ', '' ], [ ', ', '' ], [ ', ', '' ], [ '; ', '' ], [ ' - ', '' ], [ " \x{2014} ", '' ], [ '. ', '' ], [ ': ', '' ], [ ' (', ')' ], [ ' (', ')' ], [ ', and ', '' ]) }; $x .= $a . $piece->() . $b }
+        return $x;
+    };
+    my @q = map {
+        my $ask = $one->('Should I push main?', 'Should I push main?', 'Push main to origin once CI is green?', 'Should I merge feat/x into main?');
+        my ($act, $tgt) = $ask =~ /merge/ ? ('merge feat/x into main', $one->('branch feat/x, branch main', 'feat/x into main')) : ($one->('push main', 'push main to origin'), $one->('branch main', 'main @ abc1234', 'main'));
+        ($act) = $one->('запуш main', 'запушити main', "пуш main \x{2014} після CI", 'pushe main', 'push main, будь ласка', 'push main після тестів') if $ask !~ /merge/ && rand() < 0.08;
+        my @n = @{ $one->([ 1, 0, 0 ], [ 2, 0, 0 ], [ 0, 1, 0 ], [ 0, 2, 0 ], [ 0, 0, 1 ], [ 0, 0, 2 ], [ 0, 0, 3 ], [ 1, 1, 0 ]) };
+        my $t = $tail->($n[2]) =~ s/\A[ ,;:.\x{2014}-]+//r;
+        # a long list of one kind of piece
+        if (rand() < 0.05) { my $x = $one->('confirmed 09:00', 'asked', 'given and given', 'set by the user (U-4)', 'answered "yes" at 14:06', 'once CI is green', 'see also U-3'); $t = join $one->(', ', '; ', ' and '), ($x) x $one->(12, 16, 20, 40); $t .= $one->('', ', the docs are next', ' X') }
+        my $l = record('yes', $act . $tail->($n[0]), $tgt . $tail->($n[1]), $one->(('once · not yet used') x 9, 'once · used 2026-10-21 13:05') . ($t eq '' ? '' : " \x{b7} $t"));
+        # text before the id
+        $l =~ s/\A- /'- ' . $piece->() . $one->(': ', ' ', ', ')/e if rand() < 0.08;
+        $l = ligatures($l) if rand() < 0.2;
+        talk($plain, [ [ a => $ask ], [ u => 'yes' ] ], $l);
+    } 1 .. ($ALL ? 6000 : 600);
+    my ($p, $r, $rows) = both($plain, $plain->{env}, @q);
+    my ($stand, $bad0) = (0, $bad);
+    for my $k (0 .. $#q) {
+        $stand += stands($p->[$k]);
+        next if same($p->[$k], $r->[$k]);
+        differs(join("\n", "line $k", map { /\A- U-/ ? $_ : () } split /\n/, util::read_file($q[$k][2])), $p->[$k] // '', $r->[$k] // '');
+    }
+    differs('lines: rows', '', '') if !$rows && $bad == $bad0;
+    print scalar(@q), " lines made\n$stand lines stand\n";
+}
 
 my @t = sort keys %text;
+srand 20270102;
+my @lig = map { ligatures($_) } grep { /ff|fi|fl|st|ss/i } map { $t[ $_ * 23 ] } 0 .. int($#t / 23);
+$#lig = 249 if @lig > 250;
 my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. int($#l / $n) };
 {
-    my @t = $share->(5, @t);
+    my @t = ($share->(5, @t), @lig);
     my ($env, $cwd) = @$last;
     my @l;
     for my $op (qw(english sentences plain risky names)) { push @l, request($op, $cwd, $SID, $_) for @t }
@@ -450,8 +516,8 @@ my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. 
 {
     # a pattern of the source text over all texts, one made with a name of a case over fewer
     my $pairs = 0;
-    my @few = map { $t[$_ * 100] } 0 .. int($#t / 100);
-    my @t = $share->(30, @t);
+    my @few = ((map { $t[$_ * 100] } 0 .. int($#t / 100)), @lig[ 0 .. 40 ]);
+    my @t = ($share->(30, @t), @lig);
     for my $set ([ [ grep { $pat{$_} > 3 } sort keys %pat ], \@t ], [ [ grep { $pat{$_} <= 3 } sort keys %pat ], \@few ]) {
         my ($p, $texts) = @$set;
         my @l = (request('texts', '', $SID, @$texts), map { request('spans', '', $SID, split /\0/, $_, 2) } @$p);
@@ -460,7 +526,23 @@ my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. 
         for my $i (1 .. $#l) { $pairs += @$texts; differs($p->[$i - 1], substr($p[$i] // '', 0, 600), substr($r[$i] // '', 0, 600)) if !same($p[$i], $r[$i]) }
     }
     print "$pairs patterns on texts\n";
+    # each pattern under /i on its own words, and all others', with every fold to several letters written as one
+    # character
+    my @i = grep { /\A[a-z]*i[a-z]*\0/ } sort keys %pat;
+    my %own;
+    for my $w (map { /([A-Za-z]{2,})/g } @i) {
+        my $lig = sub { my ($st, $ss, $x) = @_; my %to = (ffi => "\x{fb03}", ffl => "\x{fb04}", ff => "\x{fb00}", fi => "\x{fb01}", fl => "\x{fb02}", st => $st, ss => $ss); $x =~ s/(ffi|ffl|ff|fi|fl|st|ss)/$to{lc $1}/gie; $x };
+        for my $x ($lig->("\x{fb06}", "\x{df}", $w), $lig->("\x{fb05}", "\x{1e9e}", $w)) { $own{$x} = $own{"$x x"} = $own{"a $x, b"} = $own{"to be $x"} = 1 if $x ne $w }
+    }
+    my @own = sort keys %own;
+    @i = grep { $pat{$_} > 3 } @i if !$ALL;
+    my @l = (request('texts', '', $SID, @own), map { request('spans', '', $SID, split /\0/, $_, 2) } @i);
+    my @p = ask($last->[0], $W, '', @l);
+    my @r = ask($last->[0], $W, 'approvals', @l);
+    for my $k (1 .. $#l) { differs("own words: $i[$k - 1]", substr($p[$k] // '', 0, 600), substr($r[$k] // '', 0, 600)) if !same($p[$k], $r[$k]) }
+    print scalar(@i), " patterns with ligatures\n", scalar(@own), " words with ligatures\n";
 }
+print "$ROWS rows the same\n" if !$bad;
 print "$bad differ\n";
 exit($bad ? 1 : 0);
 "##;
@@ -501,8 +583,12 @@ fn the_approvals_are_perls() {
     assert!(count("conversations made") >= 500);
     // not only refusals are compared
     assert!(count("stand") >= 50);
+    assert!(count("lines made") >= 600);
+    assert!(count("lines stand") >= 100);
     assert!(count("readings") > 5_000);
+    assert!(count("rows the same") >= 2_000);
     assert!(count("patterns on texts") > 100_000);
+    assert!(count("patterns with ligatures") > 60 && count("words with ligatures") > 200);
 }
 
 /// The table of named patterns is what stands in the Perl files.
