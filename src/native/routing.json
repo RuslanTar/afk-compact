@@ -1,6 +1,7 @@
 {
   "native": [
     "auto",
+    "begin",
     "cache",
     "checkpoint",
     "claim",
@@ -23,6 +24,7 @@
     "prev-copy",
     "project",
     "prune",
+    "publish",
     "queue",
     "queue-add",
     "receipt",
