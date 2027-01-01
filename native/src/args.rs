@@ -1584,7 +1584,7 @@ pub const SUBS: &[SubSpec] = &[
     ]), &[]),
     entry("prune", SubParser::Getopt(&[one(&["days=s", "min-mb=s", "root=s@", "protect=s@", "apply",
         "plan=s", "all"])]), &[]),
-    entry("publish", SubParser::Getopt(&[one(&["stage=s", "slug=s", "status=s"])]), &[]),
+    entry("publish", SubParser::Getopt(&[one(&["stage=s", "slug=s", "status=s", "ledger-full"])]), &[]),
     entry("queue", args(&["root", "log-dir"], &[]), &[]).verbs(QUEUE_VERBS),
     entry("queue-add", args(&["sid", "nonce", "file", "root", "log-dir"], &[]),
         &[sid("sid", SidForm::Args, Invalid::Exit0)]),
