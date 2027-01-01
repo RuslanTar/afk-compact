@@ -1580,6 +1580,12 @@ class Replayer:
         # MSYS spelling) name those roots in that spelling (replay_os.msys_state_values)
         state = replay_os.msys_state_values(written, rec.get("vars") or {}, self.msys_paths) if self.msys else None
         text_values = (lambda pt: state if replay_os.helper_state_file(pt) else None) if state else None
+        # the reference beside a native helper opens a stage below any root: Perl compares the bucket in its
+        # settings.json with the folder it was given, and refuses it else (no-stage)
+        staged = replay_os.msys_argv_values(written, self.msys_paths) if WINDOWS and self.oracle and self.msys else None
+        if staged:
+            of_state = text_values or (lambda pt: None)
+            text_values = (lambda pt: staged if "/.staging/" in pt else of_state(pt))
         # on Windows a load record's scope tag hashes the helper's own spelling of its folders:
         # an MSYS Perl helper's /c/... form (lib/plugver.pm scope over ctx::root(), no realpath
         # here), a native helper's W-PATH-1 form; not run on Windows yet (PORT-DEBT)
@@ -1613,6 +1619,8 @@ class Replayer:
         restore_ms = int((time.monotonic() - r0) * 1000)
         if self.native and WINDOWS:
             replay_os.native_state(restored)
+        # what the files held before the call: one that the case moves into place is no record a helper wrote
+        given = {x["raw256"] for x in restored.values() if x.get("raw256")}
         # a file whose age the helper reads from the real clock whatever the test clock says
         # (NORMALIZE.json real-clock-mtime: loads-drop/.lock, plugver.pm _locked's `time - 120`):
         # its mtime as old as it was when recorded, from now, not the recording's own instant
@@ -1820,7 +1828,7 @@ class Replayer:
                 plain = data
                 if self.native and WINDOWS and replay_os.pid_record(p):
                     # (Perl's own record has no mark: its pid is another program's word)
-                    if not by_perl and replay_os.unmarked(p, data):
+                    if not by_perl and callrec.sha256(data) not in given and replay_os.unmarked(p, data):
                         actual["unmarked"].append(ent["path"])
                     plain = replay_os.drop_impl(data)
                 ent["sha"] = mem.put(plain if b"\0" in plain else enc(back(plain)))
@@ -1875,8 +1883,8 @@ class Replayer:
                 return None, "the stock replay did not run: {}".format(" ".join([got[0]] + got[1][:1]))
             if got["actual"]["exit"] != rec["exit"]:
                 # it stopped before or after the recorded call did: no word on what git does there
-                return None, "the stock replay exited {} where the recorded call exited {}".format(
-                    got["actual"]["exit"], rec["exit"])
+                return None, "the stock replay exited {} where the recorded call exited {}: {}".format(
+                    got["actual"]["exit"], rec["exit"], (got["out"] or got["err"]).split(b"\n")[0].decode("utf-8", "replace"))
             side = normalize.Side(got["actual"], Layered(got["mem"], blobs), pre=False)
             return {k for k in side.post_map if normalize._kind_of(k) == "git-index" and side.kept(k) is False}, None
         except Exception as e:

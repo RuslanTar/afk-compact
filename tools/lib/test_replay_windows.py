@@ -1200,6 +1200,12 @@ class Replay(unittest.TestCase):
             self.assertEqual(got_, state, diffs)
             if state == "fail":
                 self.assertEqual(diffs, ['post "$TMP/x.lock": a pid record without "impl":"native-win" (W-LOCK-4)'])
+        # one that lay elsewhere before the call, as the case wrote it, and was moved there
+        rp = self.replayer("--helper", "cmd=port")
+        self.writes({"x.lock": b'{"host":"h","pid":7}\n'})
+        r = self.record(pre=[fentry(self.disk, "$TMP/live", b'{"host":"h","pid":7}\n')])
+        r["post"]["changed"] = [fentry(self.disk, lock, b'{"host":"h","pid":7}\n')]
+        self.assertEqual(rp.replay("rec.json", r, self.blobs), ("pass", []))
         # in no other text is the mark taken out
         for name, out in (("log.jsonl", b""), ("y", b'{"impl":"native-win","pid":7}')):
             rp = self.replayer("--helper", "cmd=port")
