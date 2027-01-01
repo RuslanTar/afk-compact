@@ -483,6 +483,9 @@ one, but for heal-check's:
   stand in no message fail all the same, a gate that is seen without git stays a gate, and a used approval is
   not offered again.
 - `publish` puts no standing approval back while the calls the session was refused could not all be read.
+- A used approval whose line holds a character that folds to several letters is spent even where it says
+  standing (`approvals/past.rs`): a later handoff asks again.
+- A ledger line that could not be scanned for secrets is never written: `publish` ends with the scan's error.
 - The refused calls of a session's agents count when its main transcript cannot be read. Perl looks no
   further there, and may list an approval as checked that was refused.
 - A stage whose `settings` are no object ends `publish`, `evidence` and `stamp` with Perl's text, but without

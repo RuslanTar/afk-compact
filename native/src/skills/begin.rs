@@ -291,7 +291,7 @@ fn sid_of(d: &Listed) -> PStr {
 
 /// skills::begin::_newest_first.
 fn newest_first(l: &mut [Listed]) {
-    l.sort_by(|x, y| newer_first(x, y));
+    l.sort_by(newer_first);
 }
 
 fn newer_first(x: &Listed, y: &Listed) -> std::cmp::Ordering {

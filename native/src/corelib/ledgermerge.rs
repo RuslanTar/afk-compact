@@ -217,10 +217,10 @@ fn lead(t: &S) -> Lead {
     let rest = t.rest(end);
     let loose = toks.len() > 1 && !is(&LEAD_END, &rest);
     for x in &mut toks {
-        if !is(&RANGE, x) {
-            if let Some((a, b)) = cap(&ZEROS, x).and_then(|m| m[0]) {
-                *x = cat(&[&x.upto(a), &s("-"), &x.rest(b)]);
-            }
+        if !is(&RANGE, x)
+            && let Some((a, b)) = cap(&ZEROS, x).and_then(|m| m[0])
+        {
+            *x = cat(&[&x.upto(a), &s("-"), &x.rest(b)]);
         }
     }
     Lead {
