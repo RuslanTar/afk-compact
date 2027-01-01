@@ -3976,7 +3976,7 @@
       "mode_src": {"src": "plugin/helper/lib/skills/util.pm:380", "anchor": "if (!mkdir($dir, 0700)) {"},
       "write": "mkdir",
       "form": "the bucket's staging folder",
-      "writers": ["begin", "publish"],
+      "writers": ["begin"],
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
@@ -3992,7 +3992,7 @@
       "mode_src": {"src": "plugin/helper/lib/skills/begin.pm:130", "anchor": "mkdir($stage, 0700) or die \"stage $stage: $!\\n\";"},
       "write": "mkdir",
       "form": "one handoff's stage (a plain mkdir: it fails when the folder exists)",
-      "writers": ["begin", "publish"],
+      "writers": ["begin"],
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
@@ -6523,7 +6523,15 @@
       "process": "helper",
       "src": "plugin/helper/lib/skills/stage.pm:13",
       "anchor": "our $APPR_TOLD = \"approvals-told\";",
-      "write_src": {"src": "plugin/helper/lib/skills/publish.pm:280", "anchor": "skills::util::append_line($told_f, \"$_\\n\") for @left;"}
+      "write_src": {"src": "plugin/helper/lib/skills/publish.pm:280", "anchor": "skills::util::append_line($told_f, \"$_\\n\") for @left;"},
+      "writes_by": [
+        {
+          "writer": "publish",
+          "write": "append",
+          "src": "plugin/helper/lib/skills/publish.pm:280",
+          "anchor": "skills::util::append_line($told_f, \"$_\\n\") for @left;"
+        }
+      ]
     },
     {
       "id": "root.stage.ledger_lost",
@@ -6543,7 +6551,15 @@
       "process": "helper",
       "src": "plugin/helper/lib/skills/stage.pm:14",
       "anchor": "our $LOST_TOLD = \"ledger-lost\";",
-      "write_src": {"src": "plugin/helper/lib/skills/publish.pm:372", "anchor": "skills::util::append_line($lost_f, \"$_\\n\") for @n;"}
+      "write_src": {"src": "plugin/helper/lib/skills/publish.pm:372", "anchor": "skills::util::append_line($lost_f, \"$_\\n\") for @n;"},
+      "writes_by": [
+        {
+          "writer": "publish",
+          "write": "append",
+          "src": "plugin/helper/lib/skills/publish.pm:372",
+          "anchor": "skills::util::append_line($lost_f, \"$_\\n\") for @n;"
+        }
+      ]
     },
     {
       "id": "root.stage.ledger_base",
