@@ -2348,7 +2348,7 @@ def every_line_diff(a, b):
 
 def every_value_diff(a, b, path="$", delta=0, t0s=(None, None)):
     """Every place where two JSON values (after the rules) differ: value_diff for each leaf; a member or an item that
-    one side alone has is `- <place>: <value>` or `+ <place>: <value>`."""
+    one side alone has is `- <place>: <value>` or `+ <place>: <value>`; of two texts of several lines, each line."""
     def one(sign, p, v):
         return "{} {}: {}".format(sign, p, json.dumps(v, sort_keys=True, ensure_ascii=False, default=repr))
     if type(a) is dict and type(b) is dict:
@@ -2371,6 +2371,9 @@ def every_value_diff(a, b, path="$", delta=0, t0s=(None, None)):
         return out
     if value_diff(a, b, path, delta, t0s) is None:
         return []
+    if type(a) is str and type(b) is str and "\n" in a and "\n" in b:
+        return ["{} {}: {}".format(d[0], path, d[2:])
+                for d in every_line_diff(a.encode("utf-8", "surrogatepass"), b.encode("utf-8", "surrogatepass"))]
     return [one("-", path, a), one("+", path, b)]
 
 

@@ -1190,6 +1190,7 @@ class Replay(unittest.TestCase):
         self.assertEqual(g({"a": 1, "b": [1, 2], "c": "x"}, {"a": 2, "b": [1, 3], "d": None}),
                          ["- $.a: 1", "+ $.a: 2", "- $.b[1]: 2", "+ $.b[1]: 3", '- $.c: "x"', "+ $.d: null"])
         self.assertEqual(g([1, {"k": 2}, 3], [{"k": 2}, 4]), ["- $[]: 1", "- $[2..][0]: 3", "+ $[2..][0]: 4"])
+        self.assertEqual(g({"t": "a\nb\nc"}, {"t": "a\nx\nc"}), ["- $.t: b", "+ $.t: x"])
         # a second difference behind the first one of a file
         rp = self.replayer("--helper", "cmd=port")
         rp.every = {}
@@ -1199,6 +1200,19 @@ class Replay(unittest.TestCase):
         state, diffs = rp.replay("rec.json", r, self.blobs)
         self.assertEqual((state, len(diffs)), ("fail", 3))
         self.assertEqual(rp.every[r["id"]], ["exit 0 vs 3", "stdout: + y"] + ['post "$TMP/t": content: ' + x for x in ("- a", "+ A", "- c", "+ C")])
+
+    def test_a_call_that_did_nothing(self):
+        # one difference, whatever the recorded call printed and wrote; any sign of work or another exit is named as ever
+        for files, out, code, one in (({}, b"", 0, True), ({}, b"x", 0, False), ({}, b"", 3, False), ({"u": b"1"}, b"", 0, False),
+                                      ({"kept": b"old\n"}, b"", 0, False), ({"d/u": b""}, b"", 0, False)):
+            rp = self.replayer("--helper", "cmd=port")
+            rp.every = {}
+            self.writes(files, out, code)
+            r = self.record()
+            r["pre"] = [fentry(self.disk, "$TMP/kept", b"old\n")]
+            r["post"]["changed"] = [fentry(self.disk, "$TMP/t", b"a\nb\n")]
+            self.assertEqual(rp.replay("rec.json", r, self.blobs)[0], "fail")
+            self.assertEqual(rp.every[r["id"]] == [self.hr.NOTHING_DONE], one, rp.every)
 
     def test_shares_of_the_records(self):
         a = self.hr.parse(["--records", self.work, "--share", "2/3", "--procs", "1"])

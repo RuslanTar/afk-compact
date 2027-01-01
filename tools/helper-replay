@@ -1444,6 +1444,9 @@ class Replayer:
         if diffs and self.every is not None:
             # each difference by itself: what an entry of --known has to name
             self.every[rec["id"]] = compare(True, {})
+            if self.native and actual["exit"] == rec["exit"] and not (out or got["err"]) and left_alone(actual):
+                # a hook that is Perl's, where there is no Perl: one difference, whatever the recorded call did
+                self.every[rec["id"]] = [NOTHING_DONE]
         if diffs and self.native and WINDOWS and rec["call"][:1] == ["restart"] and b'"unsupported-os"' in out:
             return "n/a:windows", ["its answer is that a restart is not offered on Windows (unsupported-os, as Perl's "
                                    "restart.pm gives it there)"]
@@ -1808,7 +1811,7 @@ class Replayer:
             actual["post"]["changed"].append(ent)
         times["encode_ms"] = int(enc_s[0] * 1000)
         times["walk_ms"] = int((time.monotonic() - w0 - enc_s[0]) * 1000)
-        return {"actual": actual, "mem": mem, "out": out, "elapsed": elapsed, "ph": ph, "times": times,
+        return {"actual": actual, "mem": mem, "out": out, "err": err, "elapsed": elapsed, "ph": ph, "times": times,
                 "pid": info.get("pid")}
 
     def stock(self):
@@ -1998,6 +2001,21 @@ def known_key(rid):
     recording holds (`U-06#377/34/1` is `U-06/34/1`)."""
     m = RECORD_ID.fullmatch(rid)
     return m.group(1) + "/" + m.group(2) if m else rid
+
+
+# the one difference of a native helper's call that did nothing at all where the recorded one did something
+NOTHING_DONE = "the call did nothing: nothing printed, no file written or removed"
+
+
+def left_alone(actual):
+    """Whether a replayed call left every file as the restore wrote it, and made and removed none."""
+    was = {json.dumps(x["path"]): x for x in actual["restored"]}
+    now = {json.dumps(x["path"]): x for x in actual["post"]["changed"]}
+    # the folders that each replay makes for itself
+    own = {json.dumps(x) for x in ("$TMP", "$TMP/tmpdir", "$HOME")}
+    return set(was) <= set(now) and set(now) - set(was) <= own and all(
+        x.get("kind") == now[p]["kind"] and (x.get("kind") == "dir" or all(x.get(k) == now[p].get(k) for k in ("ino", "mtime")))
+        for p, x in was.items())
 
 
 def difference_rx(text):
