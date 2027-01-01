@@ -150,7 +150,7 @@ class Branch(unittest.TestCase):
     def test_check_passes(self):
         code, out = run(["--check"], REPO)
         self.assertEqual(code, 0, out)
-        self.assertRegex(out, r"(?m)^CONTRACT-FILES: PASS \(\d+ entries: \d+ helper, 2 git, \d+ fixture, \d+ mod, 1 launcher; "
+        self.assertRegex(out, r"(?m)^CONTRACT-FILES: PASS \(\d+ entries: \d+ helper, 2 git, \d+ fixture, \d+ mod, 3 launcher; "
                               r"\d+ locks; \d+ read without their lock; records: ")
 
     def test_cli_exit_codes(self):
