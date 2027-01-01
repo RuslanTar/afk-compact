@@ -267,6 +267,11 @@ fn locked<T>(path: &[u8], sid: &[u8], f: impl FnOnce() -> T) -> Result<T, Died> 
 pub trait Host {
     /// autorec::_alive: the process of an entry runs.
     fn alive(&self, who: &Val) -> bool;
+    /// The same with proof: where `alive` is true only because nobody can tell (Windows, [`may_run`]), this
+    /// is not. What is an hour overdue goes out by itself for no process that may long be gone.
+    fn proven(&self, who: &Val) -> bool {
+        self.alive(who)
+    }
     /// autorec::_found: when the prompt that names this operation went into the session, in ms (1:
     /// it is there without a time), or 0: it is not in it.
     fn found(&self, id: &PStr) -> f64;
@@ -301,6 +306,14 @@ impl Host for Machine<'_> {
         let alive = may_run(&key, super::sessions::placed(who));
         self.seen.borrow_mut().insert(key, alive);
         alive
+    }
+
+    fn proven(&self, who: &Val) -> bool {
+        if super::sessions::placed(who) {
+            return self.alive(who);
+        }
+        let (pid, start) = (text(g(who, "pid")).b, text(g(who, "start")).b);
+        lock::alive_verified(&pid, &String::from_utf8_lossy(&start))
     }
 
     fn found(&self, id: &PStr) -> f64 {
@@ -1108,6 +1121,7 @@ fn opened(r: &mut Val, o: &Val, me: &Val, mine: bool, h: &dyn Host, bad: &mut Op
         return say("other");
     }
     let lives = on(r, "actor") && !mine && h.alive(g(r, "actor"));
+    let proven = lives && h.proven(g(r, "actor"));
     // a handoff prompt that Claude Code still holds there (a menu is open) is the turn that comes next
     let holds = |s: &Val| {
         let by = g(s, "by");
@@ -1120,7 +1134,7 @@ fn opened(r: &mut Val, o: &Val, me: &Val, mine: bool, h: &dyn Host, bad: &mut Op
         takes(r, me, false);
     }
     let more = recover(r, o, h);
-    if !mine && !lives {
+    if !mine && !proven {
         // the session was closed: what is long past there does not start by itself now
         if now - n(r, "noted") > OLD {
             set(r, "noted", number(0.0));
@@ -1525,5 +1539,93 @@ mod tests {
         let me = std::process::id().to_string().into_bytes();
         let other = (me, b"Sat Jan 6 00:00:00 2001".to_vec());
         assert!(!may_run(&other, true) && may_run(&other, false));
+    }
+
+    /// Whether the process of the record may run, and whether that is proven.
+    struct Told(bool, bool);
+
+    impl Host for Told {
+        fn alive(&self, _: &Val) -> bool {
+            self.0
+        }
+        fn proven(&self, _: &Val) -> bool {
+            self.1
+        }
+        fn found(&self, _: &PStr) -> f64 {
+            0.0
+        }
+    }
+
+    /// A session that is opened again takes over what waits there, but not what is an hour past its last
+    /// look and whose process nobody can show to run (Windows: a crash leaves no end).
+    #[test]
+    fn what_is_long_overdue_goes_out_for_a_proven_process_alone() {
+        let ask = |load: &str, pid: f64, now: f64, more: Vec<(&str, Val)>| {
+            let mut all = vec![
+                ("load", jsonc::s(load)),
+                ("pid", number(pid)),
+                ("start", jsonc::s("Fri Jan  1 10:00:00 2027")),
+                ("born", number(now)),
+                ("now", number(now)),
+                ("at", number(now)),
+                ("max", number(9.0)),
+                ("rnd", jsonc::s("89abcdef")),
+            ];
+            all.extend(more);
+            jsonc::map(all)
+        };
+        let t0 = 1_800_000_000_000.0;
+        for (past, host, kept) in [
+            (2.0 * HOUR, Told(true, false), false),
+            (2.0 * HOUR, Told(false, false), false),
+            (2.0 * HOUR, Told(true, true), true),
+            (HOUR / 2.0, Told(true, false), true),
+        ] {
+            let mut r = fresh();
+            let pend = vec![
+                ("id", jsonc::s("op-1")),
+                ("kind", jsonc::s("continue")),
+                ("gen", number(0.0)),
+                ("due", number(t0)),
+            ];
+            let first = Told(true, true);
+            let got = step(&mut r, "open", &ask("a", 11.0, t0, Vec::new()), &first).unwrap();
+            assert!(is(&got, "r", "ok"), "{got:?}");
+            let got = step(&mut r, "pend", &ask("a", 11.0, t0, pend), &first).unwrap();
+            assert!(
+                is(&got, "r", "ok") && is(g(&r, "op"), "state", "pending"),
+                "{got:?} {r:?}"
+            );
+            let got = step(
+                &mut r,
+                "open",
+                &ask("b", 12.0, t0 + past, Vec::new()),
+                &host,
+            )
+            .unwrap();
+            assert!(is(&got, "r", if kept { "ok" } else { "old" }), "{got:?}");
+            assert_eq!(on(&r, "op"), kept, "{r:?}");
+            assert!(same(g(&r, "actor"), &ask("b", 12.0, 0.0, Vec::new())));
+        }
+    }
+
+    /// This machine's own word on a record that names no kind of pid.
+    #[test]
+    fn a_process_is_proven_by_its_start_time() {
+        let me = std::process::id();
+        let start = crate::proc::ident::start_time(me).unwrap();
+        let who = |pid: u32, start: &str| {
+            jsonc::map(vec![
+                ("pid", number(f64::from(pid))),
+                ("start", jsonc::s(start)),
+            ])
+        };
+        let m = Machine {
+            sid: b"x",
+            seen: RefCell::default(),
+        };
+        assert!(m.proven(&who(me, &start)));
+        assert!(!m.proven(&who(me, "Sat Jan  6 00:00:00 2001")));
+        assert!(!m.proven(&who(999_999_999, &start)));
     }
 }

@@ -731,6 +731,12 @@ pub(crate) fn alive(pid: &[u8], lstart: Option<&str>) -> bool {
     }
 }
 
+/// identity::alive_verified for a pid as [`alive`] takes it.
+pub(crate) fn alive_verified(pid: &[u8], lstart: &str) -> bool {
+    let n = std::str::from_utf8(pid).ok().and_then(|s| s.parse().ok());
+    ident::alive_verified(n, Some(lstart))
+}
+
 /// Perl's string form of a decoded value; None for undef. A list or object never equals a
 /// host or a start time (Perl's `ARRAY(0x...)`).
 fn perl_str(v: &Val) -> Option<PStr> {
