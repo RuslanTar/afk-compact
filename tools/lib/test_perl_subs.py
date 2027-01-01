@@ -1,32 +1,19 @@
 """No Perl file defines one sub twice in a package. Perl keeps the later one without a word at run
 time, and a merge of two branches can bring such a pair with no conflict (hook.pl, 0.1.26: a
 compaction in Claude Code's own form lost its precompact_fallback row that way)."""
+import importlib.machinery
+import importlib.util
 import os
 import re
 import subprocess
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PACKAGE = re.compile(r"package\s+([\w:]+)")
-SUB = re.compile(r"sub\s+(\w+)\s*(?:\([^)]*\)\s*)?\{")
-
-
-def twice(text):
-    """[(package, sub, first line, second line)] of the subs that start in column 1."""
-    package, seen, out = "main", {}, []
-    for n, line in enumerate(text.split("\n"), 1):
-        if line in ("__END__", "__DATA__"):
-            break
-        m = PACKAGE.match(line)
-        if m:
-            package = m.group(1)
-        m = SUB.match(line)
-        if m:
-            key = (package, m.group(1))
-            if key in seen:
-                out.append(key + (seen[key], n))
-            seen[key] = n
-    return out
+_LOADER = importlib.machinery.SourceFileLoader("gates_for_subs", os.path.join(REPO, "tools", "gates"))
+_SPEC = importlib.util.spec_from_loader("gates_for_subs", _LOADER)
+GATES = importlib.util.module_from_spec(_SPEC)
+_LOADER.exec_module(GATES)
+twice = GATES.perl_twice   # the one-sub gate reads plugin/helper with it; here every Perl file of the repo
 
 
 def perl_files():

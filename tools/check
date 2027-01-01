@@ -1600,6 +1600,15 @@ def probes(name):
         write_text(os.path.join(d, "plugin", "helper", "lib", "selftest_moji.pm"),
                    "package selftest_moji;\nmy $dot = '·';\n1;\n")
 
+    def two_subs_prep(d):
+        """AT-P5-13: one name in two packages, and one behind __END__, pass."""
+        write_text(os.path.join(d, "plugin", "helper", "lib", "selftest_once.pm"),
+                   "package selftest_once;\nsub x {\n}\npackage selftest_once2;\nsub x {\n}\n1;\n__END__\nsub x {\n}\n")
+
+    def two_subs(d):
+        write_text(os.path.join(d, "plugin", "helper", "lib", "selftest_twice.pm"),
+                   "package selftest_twice;\nsub x {\n    return 1;\n}\n\nsub x { return 2 }\n1;\n")
+
     def owners_prep(d):
         git_repo(d)
         git_in(d, "checkout", "-q", "-b", "wp/skills")
@@ -2380,6 +2389,9 @@ def probes(name):
          [r"^GATE no-age-rule plugin/helper/lib/reconcile\.pm:\d+: AT-ST-06 file-time"], None),
         ("perl-utf8", "AT-P5-06", gates_only("perl-utf8"), utf8_moji,
          [r"^GATE perl-utf8 plugin/helper/lib/selftest_moji\.pm:2: AT-P5-06 perl-utf8"], utf8_prep),
+        ("one-sub", "AT-P5-13", gates_only("one-sub"), two_subs,
+         [r"^GATE one-sub plugin/helper/lib/selftest_twice\.pm:6: AT-P5-13 one-sub: selftest_twice::x is defined at line 2 already"],
+         two_subs_prep),
         ("resume-hard", "resume hard cap", ["tools/assemble"], resume_hard,
          [r"^resume protocol .* OVER \(soft; the logged reason covers up to \d+\)$", r"^RESULT: FAIL$"], None),
         ("reason-malformed", "malformed budget reason", ["tools/assemble"], reason_malformed,

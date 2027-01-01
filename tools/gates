@@ -12,7 +12,7 @@ Usage: tools/gates TARGET... --names FILE [--brand NAME] [--no-git-log] [--only 
                 config-defaults, launcher, template-shape, lint-texts, section-caps, xref,
                 no-args-inline, readback, no-run-text, stalled-def, prod-reads, call-form, ic-desc,
                 clear-life, nudge-folder, export-classes, settings-sections, no-network, export-schema,
-                report-skill, no-age-rule, perl-utf8, approvals, model-pin, queue-text, risk-corpus,
+                report-skill, no-age-rule, perl-utf8, one-sub, approvals, model-pin, queue-text, risk-corpus,
                 store-flags, readme-pins, test-stage, planning, changelog)
   --no-pending  count the PENDING hits below as failures (to see what text work is left)
 
@@ -150,6 +150,7 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
                and the each-kind-only-after-its-yes rule
   no-age-rule  AT-ST-06: no file-time test in reconcile.pm, copies.pm, postcompact.pm
   perl-utf8    AT-P5-06: a helper .pm/.pl with non-ASCII on a code line needs `use utf8`
+  one-sub      AT-P5-13: a helper .pm/.pl defines no sub twice in one package
   Approval, model, queue, risk and flag gates:
   approvals    AP-11 (scoped approval carry): the template's `## Approvals` (skeleton and §4.2
                block), resume Rule 3 "explicit gate", resume-context step 4 "Measured facts list
@@ -2055,6 +2056,42 @@ def perl_utf8_hits(target, brand):
                 out.append((p, hit[0], "AT-P5-06 perl-utf8", "AT-P5-06 perl-utf8: non-ASCII on a code line and no `use utf8`", hit[1]))
     return out
 
+
+PERL_PACKAGE = re.compile(r"package\s+([\w:]+)")
+PERL_SUB = re.compile(r"sub\s+(\w+)\s*(?:\([^)]*\)\s*)?\{")
+
+
+def perl_twice(src):
+    """[(package, sub, first line, second line)] of the subs that start in column 1."""
+    package, seen, out = "main", {}, []
+    for no, ln in _perl_code_lines(src):
+        m = PERL_PACKAGE.match(ln)
+        if m:
+            package = m.group(1)
+        m = PERL_SUB.match(ln)
+        if m:
+            key = (package, m.group(1))
+            if key in seen:
+                out.append(key + (seen[key], no))
+            seen[key] = no
+    return out
+
+
+def one_sub_hits(target, brand):
+    """AT-P5-13: a helper .pm/.pl that defines one sub twice in a package. Perl keeps the later one,
+    so every caller of the first gets the other code (approvals.pm, 0.1.29: a second `_used_at`)."""
+    if not _is_plugin(target):
+        return []
+    out = []
+    for d, dirs, files in os.walk(os.path.join(target, "helper")):
+        dirs.sort()
+        for f in sorted(files):
+            if f.endswith((".pm", ".pl")):
+                p = os.path.join(d, f)
+                for package, name, first, no in perl_twice(_read(p)):
+                    out.append((p, no, "AT-P5-13 one-sub", "AT-P5-13 one-sub: %s::%s is defined at line %d already" % (package, name, first), "sub " + name))
+    return out
+
 # ---------------------------------------------------------------- approvals
 # AP-11 (scoped approval carry replaced "approvals never carry"): the texts carry the scope
 # rules, and no shipped text keeps the old "approvals never carry" promise.
@@ -2875,6 +2912,7 @@ TEXT_GATES = [("wait-text", wait_text_hits), ("asset-bytes", asset_bytes_hits), 
               ("report-skill", report_skill_hits),
               ("no-age-rule", no_age_rule_hits),
               ("perl-utf8", perl_utf8_hits),
+              ("one-sub", one_sub_hits),
               ("approvals", approvals_hits),
               ("model-pin", model_pin_hits),
               ("queue-text", queue_text_hits),
