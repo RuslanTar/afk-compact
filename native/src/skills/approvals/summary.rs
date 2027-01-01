@@ -15,7 +15,7 @@ use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
 use crate::skills::perl::{Re, S, any, apart, fmt, join, losing, re, s, take_failure};
 use crate::skills::quotes::{Ask, Given, Judge, Span, quotes_found};
-use crate::skills::sutil::iso_to_epoch;
+use crate::skills::sutil::{self, iso_to_epoch};
 use crate::skills::{denied, spec};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -148,7 +148,7 @@ pub(super) fn quote_floor(rc: &RunCtx, sid: &[u8]) -> Option<Option<f64>> {
     };
     // a claim that does not read as one session id and a time leaves the quotes unchecked
     let raw = fs::read_file_skills(&p, Some(65536))?;
-    let c = jsonc::decode(&raw).ok().filter(util::is_hash)?;
+    let c = sutil::json_decode(&raw).filter(util::is_hash)?;
     let by = util::plain_at(&c, "session_id").filter(|b| SidForm::Ctx.valid(&b.b))?;
     let at = iso_to_epoch(&util::plain_at(&c, "ts")?)?;
     Some((by.b != sid).then_some(at as f64))

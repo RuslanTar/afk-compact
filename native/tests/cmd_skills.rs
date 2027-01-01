@@ -468,12 +468,42 @@ fn begin_with_a_queue_a_turn_and_gsd() {
         let dash = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
         let slug: String = cwd.to_str().unwrap().chars().map(dash).collect();
         let c = begin().holds("\"gsd\":{\"");
+        // one of the same session in another folder: only the folder's name tells which is meant
         c.file(
             format!("acct/.claude/projects/{slug}/{SID}.jsonl"),
             row(cmd),
         )
+        .file(
+            format!("acct/.claude/projects/-elsewhere/{SID}.jsonl"),
+            row("/help"),
+        )
     };
-    let cases = [
+    let bound_to = |set: String| {
+        bound
+            .clone()
+            .file(format!("{stage}/settings.json"), set)
+            .handed()
+    };
+    // what no begin writes: the whole call is Perl's, before the ticket pattern that ran too long is noted
+    // (the name holds 16 digits of the sha256 of `(?^:[A-Z]+-[0-9]+)`)
+    let (from, ..) = repo(&s);
+    let perls = [
+        bound_to(set.replace("\"pin\"", "[]")),
+        bound_to(set.replace("\"00cc00cc\"", "0")),
+        bound_to(set.replace("\"pin\"", "true")),
+        bound_to(set.replace("\"pin\"", "[]"))
+            .tree(&from, "shop")
+            .args(&["--cwd", "@D/shop"])
+            .option("ticket_pattern", "\"[A-Z]+-[0-9]+\"")
+            .file(
+                format!("{ROOT}/.watch/{SID}/once/regex_slow.ticket_pattern.b9ee9f80635f03ea"),
+                "0 999999\n",
+            ),
+    ];
+    for c in &perls {
+        pair::hands_over(&s, &s.dir.join("alone"), c);
+    }
+    let mut cases = vec![
         queue(
             begin(),
             &list(",\"lane\":\"lane:a/b\",\"open\":2,\"items\":[{\"id\":\"q1\"},{\"id\":\"q2\"}]"),
@@ -490,24 +520,73 @@ fn begin_with_a_queue_a_turn_and_gsd() {
         bound.clone().file(format!("{stage}/settings.json"), &set),
         bound
             .clone()
-            .file(
-                format!("{stage}/settings.json"),
-                set.replace("\"pin\"", "[]"),
-            )
-            .handed(),
-        bound
-            .clone()
             .file(format!("{stage}/settings.json"), "{\"nonce\":\"x\"}"),
         bound.clone().file(format!("{at}.closed"), "x\n"),
         begin().file(format!("{at}.json"), turn("").replace("T14:", "T12:")),
         begin()
             .file(format!("{at}.json"), turn(""))
             .file(format!("{at}.published"), "x"),
-        transcript(15, "/gsd-execute-phase").file("cwd/.planning/STATE.md", state),
-        transcript(16, "/gsd-execute-phase"),
-        transcript(17, "/gsd-autonomous").file("cwd/.planning/STATE.md", state),
     ];
+    cases.extend(perls);
+    for (cmd, planned) in [
+        ("/gsd-execute-phase", true),
+        ("/gsd-execute-phase", false),
+        ("/gsd-autonomous", true),
+    ] {
+        // (`check` runs a case in the folder of its place)
+        let c = transcript(cases.len(), cmd);
+        cases.push(if planned {
+            c.file("cwd/.planning/STATE.md", state)
+        } else {
+            c
+        });
+    }
     check(&s, &cases);
+}
+
+/// Another begin binds the turn while this one makes its stage, and its settings are what no begin writes: the call
+/// is Perl's, and this one's stage is gone again.
+#[test]
+fn a_damaged_stage_that_was_bound_first() {
+    let s = Stage::new("d3-first");
+    let dir = s.dir.join("first");
+    let at = format!("{ROOT}/.watch/{SID}/handoff-turn/00bb00bb");
+    let other = format!("{ROOT}/cwd/general/.staging/{SID8}-00cc00cc");
+    let c = begin()
+        .file(
+            format!("{at}.json"),
+            "{\"v\":1,\"ht\":\"00bb00bb\",\"opened_at\":\"2026-10-21T14:00:00+03:00\",\"max_calls\":12}",
+        )
+        .fifo(&format!("{at}.stage"))
+        .fifo("next")
+        .file("last", format!("@D/{other}\n"))
+        .file(
+            format!("{other}/settings.json"),
+            format!("{{\"nonce\":0,\"stem\":\"st\",\"bucket\":\"@D/{ROOT}/cwd/general\"}}"),
+        );
+    pair::lay(&s, &dir, &c);
+    // the two looks for a stage before this one's is made find none; the third is the one after it
+    let (bound, d) = (dir.join(format!("{at}.stage")), dir.clone());
+    let other_begin = std::thread::spawn(move || {
+        use std::io::Write;
+        for then in ["next", "last"] {
+            let mut w = std::fs::OpenOptions::new()
+                .write(true)
+                .open(&bound)
+                .unwrap();
+            std::fs::rename(d.join(then), &bound).unwrap();
+            w.write_all(b"/none\n").unwrap();
+        }
+    });
+    let o = pair::next(&s, &dir, &c, pair::Side::Native);
+    let out = String::from_utf8_lossy(&o.out);
+    assert_eq!((o.code, &*out), (Some(3), "REFUSED: helper-runtime\n"));
+    other_begin.join().unwrap();
+    let stages: Vec<_> = std::fs::read_dir(dir.join(&other).parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(stages, [&*format!("{SID8}-00cc00cc")]);
 }
 
 /// A stage of this session as `begin` makes it, its nonce fixed.

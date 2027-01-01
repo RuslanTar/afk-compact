@@ -1051,6 +1051,13 @@ fn a_damaged_stage_is_perls() {
         ("previous_handoff", "[]", false, 0, wrote),
         ("sid8", "7", false, 3, &["REFUSED: no-stage"]),
         ("v", "\"1\",\"more\":1", false, 0, wrote),
+        // true and false are numbers once they are decoded
+        ("epoch", "true", false, 0, wrote),
+        ("v", "false", false, 0, wrote),
+        ("triggers", "true", false, 0, wrote),
+        ("stall_min", "\"x\"", false, 0, wrote),
+        ("ticket_pattern", "7", false, 0, wrote),
+        ("stall_min", "1,\"more\":1", false, 0, wrote),
     ] {
         let mut steps = vec![begin(&[]), body(1, draft("", "", "")), Record(key, to)];
         if gone {
@@ -1072,6 +1079,14 @@ fn a_damaged_spec_is_perls() {
     let list = own.find("\"ok_verdicts\"").unwrap();
     let list = &own[list..list + own[list..].find(']').unwrap() + 1];
     let set = |to: &str| with(list, &format!("\"ok_verdicts\": {to}"));
+    // the pattern alone is another: a text that is empty
+    let key = "\"id_range_re\": \"";
+    let at = own.find(key).unwrap() + key.len();
+    let mut end = at;
+    while own.as_bytes()[end] != b'"' {
+        end += 1 + usize::from(own.as_bytes()[end] == b'\\');
+    }
+    let no_pattern = format!("{}{}", &own[..at], &own[end..]);
     let lines = || {
         let more = "- U-8: \"see /tmp/claude-501/work\" — scope x; user\n";
         laid().file(BASE, handoff(SID, "09:00", more, "", ""))
@@ -1084,11 +1099,7 @@ fn a_damaged_spec_is_perls() {
         ("a null among the verdicts", set("[\"ok\",null]"), 0),
         ("true among the verdicts", set("[true]"), 0),
         ("a key less", with("\"time_re\"", "\"no_time_re\""), 0),
-        (
-            "an empty pattern",
-            with("\"id_range_re\": \"", "\"id_range_re\": \"\", \"x\": \""),
-            0,
-        ),
+        ("an empty pattern", Some(no_pattern), 0),
         ("no object", Some("[]".into()), 70),
         ("no JSON", Some("{".into()), 70),
         ("a folder", None, 70),
@@ -1564,17 +1575,30 @@ fn a_ledger_file_that_is_not_there() {
             l.cloned().collect()
         };
         assert!(filed(&n).is_empty(), "{:?}", filed(&n));
+        // two folders, the empty file, and the manifest with its one row; nothing beside
         let of_perl = filed(p);
-        assert!(
-            of_perl
-                .iter()
-                .any(|l| l.contains("/ledger.md\" file 600 t0 \"\"")),
-            "{of_perl:#?}"
-        );
+        let [top, folder, rows, file] = &of_perl[..] else {
+            panic!("{of_perl:#?}")
+        };
+        let name = folder.strip_suffix("\" dir 700").unwrap();
+        assert_eq!(*top, format!("\"{B}/evidence\" dir 700"));
+        assert_eq!(*file, format!("{name}/ledger.md\" file 600 t0 \"\""));
+        let rows = rows.strip_prefix(&format!("{name}/MANIFEST.tsv\" file 600 t0 \""));
+        let rows: Vec<&str> = rows.unwrap().split("\\n").collect();
+        let [head, row, "\""] = rows[..] else {
+            panic!("{rows:#?}")
+        };
+        let cells = |l: &str| l.split("\\t").map(String::from).collect::<Vec<_>>();
+        let (head, row) = (cells(head), cells(row));
+        let cell = |k: &str| &*row[head.iter().position(|h| h == k).unwrap()];
+        assert_eq!(row.len(), head.len(), "{row:?}");
+        let copy = format!("{}/ledger.md", name.trim_start_matches('"'));
+        assert!(cell("copy_path").ends_with(&copy), "{row:?}");
+        assert_eq!((cell("bytes"), cell("meaning")), ("0", "ledger"));
         // and nothing else differs
         let mut same = perl.clone();
         same[1].err.clear();
-        same[1].left.retain(|l| !l.contains("/evidence"));
+        same[1].left.retain(|l| !of_perl.contains(l));
         native[1] = n;
         assert_eq!(apart(&c, &same, &native, "native"), None);
     }

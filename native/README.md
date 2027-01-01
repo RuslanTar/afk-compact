@@ -498,8 +498,11 @@ one, but for heal-check's:
   digit of another script in a field that is counted; a stage's `ledger.md` or `inflight.md` that cannot be read.
 - `begin` and `publish` with a spec that does not read or is not of the shipped one's shape (corelib/spec.rs
   `as_shipped`: a value of another type, a key more or less), or with a stage whose settings.json holds what no
-  `begin` writes (skills/stage.rs `as_begun`), are Perl's whole calls. Without a perl they end `REFUSED:
-  helper-runtime`.
+  `begin` writes (skills/stage.rs `as_begun`; also one that another `begin` bound the turn to first), are Perl's
+  whole calls. Without a perl they end `REFUSED: helper-runtime`.
+- Not a difference, as Perl does the same: a 0.1.29 draft published by 0.1.28, and a 0.1.28 stage whose previous
+  handoff is gone, are saved without the lines they leave out; and a second `begin` of a turn whose first one has not
+  written its settings.json yet gets a stage of its own.
 - The refused calls of a session's agents count when its main transcript cannot be read. Perl looks no
   further there, and may list an approval as checked that was refused.
 - A stage whose `settings` are no object ends `evidence` and `stamp` with Perl's text, but without its

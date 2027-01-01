@@ -236,7 +236,12 @@ fn a_copys_approvals_match_perl() {
     l.push(s);
     // a successor's claim: only what was typed after it counts, and a minute whose second digit is of another
     // script is its first digit
+    // (a blank written as an escape is one to Perl's reader of a claim)
     for (name, at) in [
+        (
+            "claimed before, an escaped blank",
+            "2026-10-26T10:01:00\\u00a0Z",
+        ),
         ("claimed before", "2026-10-26T10:01:00Z"),
         ("claimed after", "2026-10-26T10:9\u{661}:00Z"),
     ] {
@@ -262,11 +267,9 @@ fn a_copys_approvals_match_perl() {
     }
     let out = w.same(&l);
     let n = out.len();
-    assert!(
-        out[n - 2].contains("Approvals (checked): U-1"),
-        "{}",
-        out[n - 2]
-    );
+    for before in &out[n - 3..n - 1] {
+        assert!(before.contains("Approvals (checked): U-1"), "{before}");
+    }
     assert!(
         out[n - 1].contains("Approvals (checked): none"),
         "{}",

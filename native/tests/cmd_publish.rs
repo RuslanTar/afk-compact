@@ -2034,17 +2034,20 @@ fn a_stage_whose_settings_are_no_object() {
     let with = |w: &str, v: &str| set(call(w, draft(&[])), &format!(",\"settings\":{v}"));
     let dies = "70 publish: Not a HASH reference";
     let text = "70 publish: Can't use string (\"";
-    let cases = [
+    let perls = [
         with(dies, "[]").handed(),
         with(dies, "[1]").handed(),
         with(text, "\"x\"").handed(),
         with(text, "true").handed(),
         with(text, "7").handed(),
-        with(WROTE, "null"),
         with(WROTE, "0").handed(),
         with(WROTE, "\"\"").handed(),
-        with(WROTE, "{}"),
     ];
+    for c in &perls {
+        pair::hands_over(&s, &s.dir.join("alone"), c);
+    }
+    let natives = [with(WROTE, "null"), with(WROTE, "{}")];
+    let cases = [&perls[..], &natives].concat();
     same_but(&s, &cases, |seen| {
         mask(seen);
         let t = String::from_utf8_lossy(&seen.err).into_owned();
