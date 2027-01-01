@@ -117,11 +117,16 @@ fn warm_gsd(rc: &RunCtx, d: &[u8], p: &Val, budget: i64) -> Option<&'static str>
     util::trace("stop-gsd-warm");
     let names = driver_names(rc.settings.value("driver_skills"));
     let (_, status) = scan(&path, Some(&cache), budget, names, &rc.ctx.brand);
-    Some(match status {
+    Some(word(status))
+}
+
+/// What the row says of the scan.
+pub(crate) fn word(status: Status) -> &'static str {
+    match status {
         Status::Ok => "ok",
         Status::Timeout => "timeout",
         Status::Unread | Status::GaveUp => "unread",
-    })
+    }
 }
 
 /// Stop's part of hook.pl `run`: core's work, the watcher's, the `stop_timing` row.

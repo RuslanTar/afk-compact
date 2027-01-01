@@ -96,6 +96,7 @@ fn beside_the_cases(part: usize) -> usize {
         })
         .collect();
     names.sort();
+    let names: Vec<PathBuf> = names.into_iter().skip(part).step_by(4).collect();
     let dir = common::fresh_dir("wstops");
     let log = dir.join("calls");
     let o = Command::new("perl")
@@ -105,7 +106,7 @@ fn beside_the_cases(part: usize) -> usize {
         .arg(repo().join("native/tests/common"))
         .arg("-Mstop_twin")
         .arg(cases.join("_driver/run-watch.pl"))
-        .args(names.iter().skip(part).step_by(4))
+        .args(&names)
         .env("STOP_TWIN_BIN", env!("CARGO_BIN_EXE_store"))
         .env("STOP_TWIN_OUT", &log)
         .output()
@@ -128,6 +129,10 @@ fn beside_the_cases(part: usize) -> usize {
         }
     }
     assert!(bad.is_empty(), "{}", bad.concat());
+    // an exception that nothing took names a difference that is gone
+    let here = |a: &&Apart| names.iter().any(|n| n.ends_with(a.0));
+    let left: Vec<&Apart> = apart.iter().filter(here).collect();
+    assert!(left.is_empty(), "not met: {left:?}");
     lines.iter().filter(|l| **l == "same stop\n").count()
 }
 
@@ -135,17 +140,27 @@ fn beside_the_cases(part: usize) -> usize {
 /// exception: what [`APART`] names hides nothing else.
 #[test]
 fn a_finding_hides_nothing() {
-    let ask = |dead: u8, n: &str, bad: &str| {
-        let code = format!(
-            "print stop_twin::finding('X-deadline-deliver', {dead}, '{n}', 'p', [{bad}], ' [watch::io::mono,watch::sweep::finish]')"
-        );
+    let perl = |code: &str, text: &str| {
         let o = Command::new("perl")
             .arg("-I")
             .arg(repo().join("native/tests/common"))
-            .args(["-e", &format!("no warnings; require stop_twin; {code}")])
+            .args([
+                "-e",
+                &format!("no warnings; require stop_twin; {code}"),
+                text,
+            ])
             .output()
             .unwrap();
-        let out = String::from_utf8(o.stdout).unwrap();
+        assert!(o.status.success(), "{o:?}");
+        String::from_utf8(o.stdout).unwrap()
+    };
+    let ask = |dead: u8, n: &str, bad: &str| {
+        let out = perl(
+            &format!(
+                "print stop_twin::finding('X-deadline-deliver', {dead}, '{n}', 'p', [{bad}], ' [watch::io::mono,watch::sweep::finish]')"
+            ),
+            "",
+        );
         let of = |l: &str| {
             let (case, what) = l.strip_prefix("DIFF stop ")?.split_once(": ")?;
             Some(APART.iter().any(|a| is_apart(case, what, a)))
@@ -153,15 +168,67 @@ fn a_finding_hides_nothing() {
         out.lines().filter_map(of).collect::<Vec<bool>>()
     };
     let file = "['/x/a.json', 'file 600', 'file 600']";
-    // one of the files that an exception names, with another mode than it says
-    let marks = "['/x/.supersede.lock', 'file 600', undef], ['/x/delivered', 'dir 755', undef]";
-    assert_eq!(ask(0, "p", marks), [false]);
+    // the files that an exception names, each with its mode, and then one of them with another
+    let marks = [
+        ("/x/.supersede.lock", "file 600"),
+        ("/x/delivered", "dir 700"),
+        ("/x/delivered/a01-970f48de", "file 600"),
+        ("/x/delivered/a15-dc7c3e3f", "file 600"),
+        ("/x/superseded", "file 600"),
+    ];
+    let with = |odd: Option<usize>| {
+        let one = |(i, (name, mode)): (usize, &(&str, &str))| {
+            let mode = if odd == Some(i) { "file 644" } else { mode };
+            format!("['{name}', '{mode}', undef]")
+        };
+        let l: Vec<String> = marks.iter().enumerate().map(one).collect();
+        l.join(",")
+    };
+    assert_eq!(ask(0, "p", &with(None)), [true]);
+    for (i, mark) in marks.iter().enumerate() {
+        assert_eq!(ask(0, "p", &with(Some(i))), [false], "{}", mark.0);
+    }
     assert_eq!(ask(0, "p", ""), []);
     assert_eq!(ask(0, "n", ""), [true]);
     assert_eq!(ask(0, "n", file), [true, false]);
     assert_eq!(ask(0, "p", file), [false]);
     assert_eq!(ask(1, "no answer: x", ""), [false]);
     assert_eq!(ask(1, "no answer: x", file), [false, false]);
+    // an answer is nothing, or the text of the object that Claude Code shows
+    for (x, want) in [
+        ("null", "1"),
+        (
+            r#""{\"systemMessage\":\"afk-compact watcher: x (a01)\\nDetails: /afk-compact:status\"}""#,
+            "1",
+        ),
+        (r#""garbage""#, "0"),
+        (r#""{\"systemMessage\":\"x\"}""#, "0"),
+        (r#""{\"systemMessage\":""#, "0"),
+        (r#""{}""#, "0"),
+        (r#""[]""#, "0"),
+        (r#"{"systemMessage":"x watcher: y\nDetails: z"}"#, "0"),
+        ("1", "0"),
+        ("no answer: exit 1: ", "0"),
+    ] {
+        assert_eq!(perl("print stop_twin::valid($ARGV[0])", x), want, "{x}");
+    }
+    // a JSON file is read as it was written, before a name stands for an inode
+    for (name, text, want) in [
+        ("state.json", r#"{"ino":1}"#, "0"),
+        ("state.json", r#"{"ino":INVALID JSON}"#, "1"),
+        ("state.json", "", "1"),
+        ("a.jsonl", "{};{};", "0"),
+        ("a.jsonl", "{};{;", "1"),
+        ("a.jsonl.off", "{", "1"),
+        ("superseded", "", "0"),
+    ] {
+        let code = format!(
+            "print stop_twin::broken('{name}', \"file 600\\n\" . ($ARGV[0] =~ s/;/\\n/gr))"
+        );
+        assert_eq!(perl(&code, text), want, "{name}: {text}");
+    }
+    let odd = "print stop_twin::named('/x/a.json', 'file 600', 'file 600', 1)";
+    assert_eq!(perl(odd, ""), "/x/a.json~!");
 }
 
 #[test]
