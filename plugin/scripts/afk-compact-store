@@ -485,8 +485,8 @@ store_supervise() {
   fi
   store_child=$!
   unset STORE_LAUNCHER_PARENT
-  store_sig=
-  trap 'store_sig=1; kill -TERM "$store_child" 2>/dev/null' TERM INT HUP
+  # the watchdog, started before this shell's own trap is set: dash loses a TERM that reaches a new
+  # subshell while that still holds its parent's trap
   (
     store_p0=$!
     trap 'store_end' TERM
@@ -506,17 +506,21 @@ store_supervise() {
     kill -KILL "$store_child" 2>/dev/null
   ) <&- 3<&- >/dev/null &
   store_timer=$!
+  store_sig= store_any=
+  trap 'store_sig=1; kill -TERM "$store_child" 2>/dev/null' TERM INT HUP
   wait "$store_child"
   store_st=$?
-  # After a signal the wait may have ended before the child: wait again, but read no status (bash
-  # 3.2 gives 127 for a child the first wait reaped), so no 126 or 127 then reruns the hook.
-  if [ -n "$store_sig" ]; then
+  # A signal ends a wait before the child: wait again until no new one came. The status then says
+  # nothing (bash 3.2 gives 127 for a child an earlier wait reaped).
+  while [ -n "$store_sig" ]; do
+    store_sig= store_any=1
     wait "$store_child"
-    store_st=0
-  fi
+  done
+  # the child is reaped and its number free: no signal is sent there any more
+  trap ':' TERM INT HUP
+  [ -z "$store_any" ] || store_st=0
   kill -TERM "$store_timer" 2>/dev/null
   wait "$store_timer"
-  trap - TERM INT HUP
   [ "$store_st" -eq 0 ] || [ -z "$store_top" ] || store_tell mark
   case $store_st in
     126|127)

@@ -142,7 +142,10 @@ nok() { echo "not ok - $1: $2"; FAILS=$((FAILS + 1)); }
 skip() { echo "# skip $1: $2"; SKIPS=$((SKIPS + 1)); }
 
 # ---------------------------------------------------------------- fixtures
-mkdir -p "$WORK/bin" "$WORK/nodebin" "$WORK/home" "$WORK/count"
+mkdir -p "$WORK/bin" "$WORK/nodebin" "$WORK/home/.local/state/$NAME" "$WORK/count"
+# no marker about a native file is ever made in the home most cases share (a file is in its folder's
+# place): one is made behind a hook that ended badly, and the next case's stub has the same path
+echo none >"$WORK/home/.local/state/$NAME/native"
 cat >"$WORK/bin/perl" <<'EOF'
 #!/bin/sh
 # fake perl: passes a version check (the v1 launcher's), then prints what it was given. A hook
@@ -194,14 +197,7 @@ unmark() {
 # launcher's probe (no arguments) as the native helper does
 stub() {
   printf '#!/bin/sh\n[ $# -gt 0 ] || exit 64\n%s\n' "$3" >"$1/scripts/native/$2"
-  forget
   chmod 755 "$1/scripts/native/$2"
-}
-
-# forget: drop the launcher's markers about native files (a stub rewritten within a second can carry
-# the time of the one before it)
-forget() {
-  rm -rf "$WORK/home/.local/state/$NAME/native"
 }
 
 # manifest <plugin> <line>...
@@ -622,7 +618,6 @@ crash() {
   for code in 126 127; do
     id=crash-hook-exec-$code
     want "$id" || continue
-    forget
     manifest "$C" '* exe stub.sh'
     if [ "$code" = 126 ]; then printf '#!%s\nexit 0\n' "$WORK" >"$C/scripts/native/stub.sh"
     else printf '#!/no/such/interpreter\nexit 0\n' >"$C/scripts/native/stub.sh"; fi
@@ -648,6 +643,50 @@ stdin={\"session_id\":\"s1\"}"
     if ! grep -q '^  kill -TERM \$\$$' "$T/scripts/$NAME-store"; then nok crash-hook-term-after-wait "no place for the signal in the launcher"
     elif [ "$RC" = 0 ] && [ "$OUT" = 'stub hook Stop' ] && [ ! -s "$WORK/err" ]; then ok crash-hook-term-after-wait
     else nok crash-hook-term-after-wait "rc $RC out [$OUT] err [$ERR], want the native hook's output alone"; fi
+  fi
+  # A second signal while the hook still works after the first: the launcher waits on, so the hook does
+  # not go on without it.
+  if want crash-hook-second-signal; then
+    helper 'trap "" TERM HUP
+echo working
+sleep 1.2
+echo done >&2
+echo done' ''
+    : >"$WORK/out"
+    if [ -n "$NATIVE" ]; then skip crash-hook-second-signal "needs the sh stub"
+    else
+      # shellcheck disable=SC2046
+      ( cd "$WORK" && exec env -i PATH="$WORK/bin:$BASEPATH" HOME="$WORK/home" STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_NATIVE_SUBS=hook $(sut) "$C/scripts/$NAME-store" hook Stop ) </dev/null >"$WORK/out" 2>"$WORK/err" &
+      pid=$!
+      n=0
+      while [ ! -s "$WORK/out" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
+      for sig in TERM HUP TERM; do kill -"$sig" "$pid" 2>/dev/null; sleep 0.2; done
+      wait "$pid"
+      rc=$?
+      if [ "$rc" = 0 ] && [ "$(tr '\n' ' ' <"$WORK/out")" = 'working done ' ] && [ ! -s "$WORK/err" ]; then ok crash-hook-second-signal
+      else nok crash-hook-second-signal "rc $rc out [$(cat "$WORK/out")] err [$(cat "$WORK/err")] when the launcher ended, want working, done"; fi
+    fi
+  fi
+  # A hook that ends at once ends its launcher at once, at every start: dash can lose the TERM to a
+  # watchdog just started, and the launcher then waits out the limit (1.7 s here). A chance of one in a
+  # hundred or so, hence many starts.
+  if want crash-hook-timer-lost; then
+    if [ -z "$(now_ms)" ]; then skip crash-hook-timer-lost "no clock here"
+    else
+      helper 'exit 0' 'exit=0'
+      n=0 late=0 max=0
+      while [ "$n" -lt "${TIMER_STARTS:-400}" ]; do
+        n=$((n + 1))
+        w0=$(now_ms)
+        # shellcheck disable=SC2046
+        runl "$C" '{}' STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_TEST_NATIVE_DO="$NDO" STORE_NATIVE_SUBS=hook $(sut) "$C/scripts/$NAME-store" hook StopFailure
+        w1=$(now_ms)
+        [ $((w1 - w0)) -le "$max" ] || max=$((w1 - w0))
+        [ $((w1 - w0)) -lt 1600 ] || late=$((late + 1))
+      done
+      if [ "$late" = 0 ]; then ok "crash-hook-timer-lost ($n starts, the longest $max ms)"
+      else nok crash-hook-timer-lost "$late of $n hooks waited out their limit (the longest $max ms)"; fi
+    fi
   fi
   # A Perl hook whose perl is killed leaves stderr empty too (bash reports a killed child).
   if want crash-hook-perl-killed; then
