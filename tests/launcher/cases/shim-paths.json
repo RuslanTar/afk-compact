@@ -18,19 +18,19 @@
     "auto",
     "sent",
     "--dir",
-    "$PLUGIN/w x/.watch",
+    "$WORK_C/w x/.watch",
     "--json",
-    "{\"q\":\"$PLUGIN/x\"}"
+    "{\"q\":\"$WORK_C/x\"}"
    ],
    "expect": {
     "exit": 0
    },
    "flag_expect": {
     "0": {
-     "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir $PLUGIN/w x/.watch --json {\"q\":\"$PLUGIN/x\"} fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir $WORK_C/w x/.watch --json {\"q\":\"$WORK_C/x\"} fallback=\n"
     },
     "1": {
-     "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir $WORK_MSYS/p/w x/.watch --json {\"q\":\"$PLUGIN/x\"} fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl auto sent --dir $WORK_MSYS/w x/.watch --json {\"q\":\"$WORK_C/x\"} fallback=\n"
     }
    }
   },
@@ -56,18 +56,18 @@
    "argv": [
     "measure",
     "--all",
-    "$PLUGIN/h.md",
-    "--copy=$PLUGIN/c.md"
+    "$WORK_C/h.md",
+    "--copy=$WORK_C/c.md"
    ],
    "expect": {
     "exit": 0
    },
    "flag_expect": {
     "0": {
-     "stdout": "perl $PLUGIN/helper/main.pl measure --all $PLUGIN/h.md --copy=$PLUGIN/c.md fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl measure --all $WORK_C/h.md --copy=$WORK_C/c.md fallback=\n"
     },
     "1": {
-     "stdout": "perl $PLUGIN/helper/main.pl measure --all $WORK_MSYS/p/h.md --copy=$WORK_MSYS/p/c.md fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl measure --all $WORK_MSYS/h.md --copy=$WORK_MSYS/c.md fallback=\n"
     }
    }
   },
@@ -75,17 +75,17 @@
    "argv": [
     "locate",
     "--arg",
-    "$PLUGIN/h.md"
+    "$WORK_C/h.md"
    ],
    "expect": {
     "exit": 0
    },
    "flag_expect": {
     "0": {
-     "stdout": "perl $PLUGIN/helper/main.pl locate --arg $PLUGIN/h.md fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl locate --arg $WORK_C/h.md fallback=\n"
     },
     "1": {
-     "stdout": "perl $PLUGIN/helper/main.pl locate --arg $WORK_MSYS/p/h.md fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl locate --arg $WORK_MSYS/h.md fallback=\n"
     }
    }
   },
@@ -94,21 +94,21 @@
     "restart",
     "gate",
     "--launch",
-    "$PLUGIN/l",
+    "$WORK_C/l",
     "--job-dir",
     "$WORK/j",
     "--short",
-    "$PLUGIN/s"
+    "$WORK_C/s"
    ],
    "expect": {
     "exit": 0
    },
    "flag_expect": {
     "0": {
-     "stdout": "perl $PLUGIN/helper/main.pl restart gate --launch $PLUGIN/l --job-dir $WORK/j --short $PLUGIN/s fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl restart gate --launch $WORK_C/l --job-dir $WORK/j --short $WORK_C/s fallback=\n"
     },
     "1": {
-     "stdout": "perl $PLUGIN/helper/main.pl restart gate --launch $WORK_MSYS/p/l --job-dir $WORK_MSYS/j --short $PLUGIN/s fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl restart gate --launch $WORK_MSYS/l --job-dir $WORK_MSYS/j --short $WORK_C/s fallback=\n"
     }
    }
   },
@@ -116,7 +116,7 @@
    "argv": [
     "evidence",
     "--keep",
-    "$PLUGIN/a",
+    "$WORK_C/a",
     "$WORK/b",
     "r/x",
     "--stage",
@@ -127,10 +127,10 @@
    },
    "flag_expect": {
     "0": {
-     "stdout": "perl $PLUGIN/helper/main.pl evidence --keep $PLUGIN/a $WORK/b r/x --stage $WORK_MSYS/s fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl evidence --keep $WORK_C/a $WORK/b r/x --stage $WORK_MSYS/s fallback=\n"
     },
     "1": {
-     "stdout": "perl $PLUGIN/helper/main.pl evidence --keep $WORK_MSYS/p/a $WORK_MSYS/b r/x --stage $WORK_MSYS/s fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl evidence --keep $WORK_MSYS/a $WORK_MSYS/b r/x --stage $WORK_MSYS/s fallback=\n"
     }
    }
   },
@@ -138,19 +138,19 @@
    "argv": [
     "queue-add",
     "--question",
-    "$PLUGIN/x",
-    "--topic=$PLUGIN/y",
-    "$PLUGIN/z"
+    "$WORK_C/x",
+    "--topic=$WORK_C/y",
+    "$WORK_C/z"
    ],
    "expect": {
     "exit": 0
    },
    "flag_expect": {
     "0": {
-     "stdout": "perl $PLUGIN/helper/main.pl queue-add --question $PLUGIN/x --topic=$PLUGIN/y $PLUGIN/z fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl queue-add --question $WORK_C/x --topic=$WORK_C/y $WORK_C/z fallback=\n"
     },
     "1": {
-     "stdout": "perl $PLUGIN/helper/main.pl queue-add --question $PLUGIN/x --topic=$PLUGIN/y $PLUGIN/z fallback=\n"
+     "stdout": "perl $PLUGIN/helper/main.pl queue-add --question $WORK_C/x --topic=$WORK_C/y $WORK_C/z fallback=\n"
     }
    }
   }

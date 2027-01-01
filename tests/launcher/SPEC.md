@@ -376,7 +376,7 @@ A step:
   the step is NOT RUN. A key given at 1 only, such as `stdin_drained`, is not checked at 0.
 
 Placeholders: `$WORK` (the case's temp folder), `$WORK_MSYS` (on Windows `$WORK` in Git Bash's
-`/c/...` form, which W-PATH-2 does not read; elsewhere `$WORK`), `$PLUGIN` (the plugin root in the entry's form,
+`/c/...` form, which W-PATH-2 does not read; elsewhere `$WORK`), `$WORK_C` (on Windows `$WORK` in the `C:/...` form; elsewhere `$WORK`), `$PLUGIN` (the plugin root in the entry's form,
 ENT-2), `$PLUGIN_BS` (the root with backslashes, for Windows manifest lines), `$MIRROR` (`$PLUGIN` as SEL-7's marker mirrors it: no `/` in front, a drive as `c/`), `$UTF8_LOCALE` (a
 UTF-8 locale from `locale -a`, else the step is NOT RUN; Windows: `C.UTF-8`), `$HOME`, `$SID`, `$ENTRY_PID` and `$RUNNER_PID` (in an `expect`: the entry's process id, and its parent's, the runner's),
 `$NAME` (the plugin name), `$EXE`, `$TARGET` (the target that the default `uname` maps to), and

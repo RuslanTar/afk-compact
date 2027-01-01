@@ -666,3 +666,64 @@ pub fn parent(pid: u32) -> Option<u32> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::Foundation::{
+        ERROR_ACCESS_DENIED, ERROR_BAD_EXE_FORMAT, ERROR_FILE_NOT_FOUND, ERROR_VIRUS_INFECTED,
+    };
+
+    fn of(code: u32) -> Fail {
+        Fail::of(Error::from_raw_os_error(code as i32))
+    }
+
+    /// SEL-7: a failed start is the file's fault, but for what this machine or this call lacked.
+    #[test]
+    fn whose_fault_a_failed_start_is() {
+        for c in [
+            ERROR_BAD_EXE_FORMAT,
+            ERROR_ACCESS_DENIED,
+            ERROR_FILE_NOT_FOUND,
+            ERROR_VIRUS_INFECTED,
+        ] {
+            assert!(matches!(of(c), Fail::File(_)), "{c}");
+        }
+        for c in [
+            ERROR_NOT_ENOUGH_MEMORY,
+            ERROR_COMMITMENT_LIMIT,
+            ERROR_TOO_MANY_OPEN_FILES,
+            ERROR_INVALID_PARAMETER,
+        ] {
+            assert!(matches!(of(c), Fail::Here(_)), "{c}");
+        }
+    }
+
+    #[test]
+    fn real_starts_say_whose_fault_it_is() {
+        let env = env();
+        let go = |file: &str, n: usize| {
+            let start = Start {
+                file,
+                line: vec![u16::from(b'x'); n].into_iter().chain([0]).collect(),
+                env: &env,
+                io: [Io::Nul; 3],
+                helper: false,
+            };
+            start_of(start)
+        };
+        let text =
+            std::env::temp_dir().join(format!("entry-no-program-{}.exe", std::process::id()));
+        std::fs::write(&text, "not a program").unwrap();
+        let name = text.to_string_lossy().into_owned();
+        assert!(matches!(go(&name, 1), Some(Fail::File(_))));
+        // (the line is too long whatever the file is)
+        assert!(matches!(go(&name, words::LINE_MAX), Some(Fail::Here(_))));
+        std::fs::remove_file(&text).unwrap();
+        assert!(matches!(go(&name, 1), Some(Fail::File(_))));
+    }
+
+    fn start_of(s: Start) -> Option<Fail> {
+        start(s).err()
+    }
+}

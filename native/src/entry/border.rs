@@ -169,7 +169,9 @@ fn turned(args: &[Vec<u8>], turn: fn(&[u8]) -> Option<Vec<u8>>) -> Vec<Option<Ve
 mod tests {
     use super::*;
 
-    fn all(f: fn(&[Vec<u8>]) -> Vec<Option<Vec<u8>>>, l: &[&str]) -> String {
+    type Turn = fn(&[Vec<u8>]) -> Vec<Option<Vec<u8>>>;
+
+    fn all(f: Turn, l: &[&str]) -> String {
         let l: Vec<Vec<u8>> = l.iter().map(|x| x.as_bytes().to_vec()).collect();
         let out = f(&l).into_iter().zip(&l);
         let out: Vec<String> = out
