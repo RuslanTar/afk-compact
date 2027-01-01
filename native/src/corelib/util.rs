@@ -108,10 +108,6 @@ pub fn lc(s: &PStr) -> PStr {
     }
     let mut b = Vec::with_capacity(s.b.len());
     for cp in s.code_points() {
-        if cp < 0x80 {
-            b.push((cp as u8).to_ascii_lowercase());
-            continue;
-        }
         let later = |c: &char| {
             let c = *c as u32;
             LATER_CAPITALS.iter().any(|(a, b)| (*a..=*b).contains(&c))

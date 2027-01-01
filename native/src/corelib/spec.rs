@@ -9,7 +9,6 @@ use super::util;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
 use crate::rx::{Flags, Rx, RxErr};
-use std::collections::BTreeSet;
 
 /// `^`, a text of printable ASCII and perhaps `$`: the lists of whole lines the spec and
 /// canary-baseline.json hold (`copy_trailers`, `none_forms_compaction`). Such a text means the same
@@ -53,31 +52,6 @@ pub fn left_to_perl(v: &Val) -> bool {
     }
 }
 
-/// The shape of the shipped spec ([`shape`]), its sha256. The unit test `the_shipped_shape` says the new one
-/// after a change of plugin/assets/handoff-spec.json.
-const SHAPE: &str = "b594a66d567112b9ec6f69e111832e57b5c39f270c46ac64fea6be3434d5a23a";
-
-/// What a value is, without what it says: an object's keys with their values' shapes, a list's different shapes.
-/// An empty text is another shape than a text.
-fn shape(v: &Val) -> String {
-    match v {
-        Val::Null => "null".into(),
-        Val::Bool(_) => "bool".into(),
-        Val::Num(_) => "number".into(),
-        Val::Str(p) | Val::NumStr(p) if p.b.is_empty() => "empty".into(),
-        Val::Str(_) | Val::NumStr(_) => "text".into(),
-        Val::Arr(l) => {
-            let all: BTreeSet<String> = l.iter().map(shape).collect();
-            format!("[{}]", all.into_iter().collect::<Vec<_>>().join("|"))
-        }
-        Val::Obj(kv) | Val::Map(kv) => {
-            let one = |(k, v): &(PStr, Val)| format!("{:?}:{}", k.b, shape(v));
-            let all: BTreeSet<String> = kv.iter().map(one).collect();
-            format!("{{{}}}", all.into_iter().collect::<Vec<_>>().join(","))
-        }
-    }
-}
-
 /// The decoded spec (always an object).
 #[derive(Clone, Debug)]
 pub struct Spec {
@@ -94,13 +68,6 @@ impl Spec {
             return Err("spec: not an object".into());
         }
         Ok(Spec { doc })
-    }
-
-    /// Whether every value of the document, at any depth, is there and of the shipped one's type, and nothing is there
-    /// beside. `begin` and `publish` read no other spec: the whole call is Perl's then (rc.rs), so what they read
-    /// needs no answer of its own for a damaged value.
-    pub fn as_shipped(&self) -> bool {
-        crate::sha::hex256(shape(&self.doc).as_bytes()) == SHAPE
     }
 
     /// spec::get: a key's value, a JSON null included.
@@ -163,82 +130,5 @@ impl Spec {
     /// spec::secret_rules, with its deny names (`secrets::rules_from_spec`).
     pub fn secret_rules(&self) -> Result<crate::secrets::Rules, String> {
         crate::secrets::rules_from_spec(&self.doc)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn shipped() -> Val {
-        let p = crate::testkit::repo_dir().join("plugin/assets/handoff-spec.json");
-        jsonc::decode(&std::fs::read(p).unwrap()).unwrap()
-    }
-
-    #[test]
-    fn the_shipped_shape() {
-        let now = crate::sha::hex256(shape(&shipped()).as_bytes());
-        assert!(now == SHAPE, "SHAPE should be \"{now}\"");
-    }
-
-    /// The way to each value of a document, and whether it goes through a list.
-    fn ways(v: &Val, way: &[usize], in_list: bool, out: &mut Vec<(Vec<usize>, bool)>) {
-        out.push((way.to_vec(), in_list));
-        let mut go = |v, i, l| ways(v, &[way, &[i]].concat(), l, out);
-        match v {
-            Val::Arr(l) => l.iter().enumerate().for_each(|(i, v)| go(v, i, true)),
-            Val::Map(kv) => (kv.iter().enumerate()).for_each(|(i, (_, v))| go(v, i, in_list)),
-            _ => {}
-        }
-    }
-
-    fn at<'a>(v: &'a mut Val, way: &[usize]) -> &'a mut Val {
-        let Some((i, rest)) = way.split_first() else {
-            return v;
-        };
-        match v {
-            Val::Arr(l) => at(&mut l[*i], rest),
-            Val::Map(kv) => at(&mut kv[*i].1, rest),
-            _ => unreachable!(),
-        }
-    }
-
-    /// Any value of another type, any key that is gone and any key more is told, wherever it is.
-    #[test]
-    fn another_shape_is_told() {
-        let doc = shipped();
-        let own = shape(&doc);
-        let mut all = Vec::new();
-        ways(&doc, &[], false, &mut all);
-        assert!(all.len() > 500);
-        let key = || PStr::ascii("no such key");
-        for (way, in_list) in &all {
-            let others = [
-                Val::Null,
-                Val::Bool(true),
-                Val::Num(crate::jsonc::Num::Iv(1)),
-                Val::Str(PStr::ascii("")),
-                Val::Str(PStr::ascii("x")),
-                Val::Arr(Vec::new()),
-                Val::Map(Vec::new()),
-            ];
-            let mut d = doc.clone();
-            let was = at(&mut d, way).clone();
-            for o in others.into_iter().filter(|o| shape(o) != shape(&was)) {
-                *at(&mut d, way) = o.clone();
-                assert_ne!(shape(&d), own, "{was:?} is {o:?}");
-            }
-            if let Val::Map(kv) = &was {
-                *at(&mut d, way) = Val::Map([&kv[..], &[(key(), Val::Null)]].concat());
-                assert_ne!(shape(&d), own, "{was:?} with a key more");
-                // (the rules of a list hold different keys)
-                for i in (0..kv.len()).filter(|_| !in_list) {
-                    let mut less = kv.clone();
-                    less.remove(i);
-                    *at(&mut d, way) = Val::Map(less);
-                    assert_ne!(shape(&d), own, "{:?} is gone", kv[i].0);
-                }
-            }
-        }
     }
 }

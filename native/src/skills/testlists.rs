@@ -176,7 +176,7 @@ fn with_ctx(x: &Args) -> Result<Tv, Died> {
     let at = |i: usize| x.opt(i).map(util::text);
     let arg = |i: usize| at(i).unwrap_or_else(|| PStr::ascii(""));
     if x.name == "stage" {
-        let s = stage::open_stage("stamp", at(0).as_ref()).map_err(died)?;
+        let s = stage::open_stage("publish", at(0).as_ref()).map_err(died)?;
         return Ok(Tv::Arr(vec![
             t(&s.dir),
             t(&stamps::json_encode(&s.settings)),

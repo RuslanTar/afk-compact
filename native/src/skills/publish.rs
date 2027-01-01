@@ -252,6 +252,20 @@ impl Publish {
         let Some(body) = body.filter(|b| b.m(r"\S", "")) else {
             return Err(self.refuse(lit("no-draft")));
         };
+        if self.c.rc.spec.is_err() {
+            return Err(self.refuse(lit("spec-missing")));
+        }
+        let need = [
+            "frontmatter_keys_handoff",
+            "frontmatter_keys_export",
+            "time_re",
+            "lint_ids",
+            "carry.tag_re",
+            "private_path_classes",
+        ];
+        if let Some(k) = spec_texts::missing(self.c.rc.spec.as_ref().ok(), &need) {
+            return Err(self.refuse(lit(&format!("spec-missing {k}"))));
+        }
         self.ht = self
             .at("handoff_ht")
             .filter(|h| handoff_turn::valid_ht(&h.b));
@@ -391,7 +405,7 @@ impl Publish {
         let floor = self.row.get("acuity_floor").and_then(util::plain).map(S);
         let floor = floor.filter(|f| *f != "-");
         let queue_off = self.at("queue_mode").is_some_and(|q| util::is(&q, "off"));
-        lint::lint(
+        let r = lint::lint(
             &mut self.c.rc,
             &In {
                 body,
@@ -420,14 +434,18 @@ impl Publish {
                     file: &m.from,
                     at: m.ledger.at,
                     newer: m.ledger.newer.as_ref(),
-                    expected: &m.ledger.expected,
+                    expected: m.ledger.expected.as_ref(),
                     copy: m.copy.as_ref().map(|(t, p)| (t, p)),
                 },
                 known,
                 cwd: &sutil::cwd(),
                 git: &self.git,
             },
-        )
+        );
+        match r {
+            Err(End::Die(e)) if e.b.starts_with(b"spec-missing ") => Err(self.refuse(e)),
+            r => r,
+        }
     }
 
     /// The lints, what publish mends itself, and the approval lines that go to Open questions.
@@ -905,7 +923,6 @@ impl Publish {
             let dest = glue(&[&edir, &"/", &rel.0]);
             sutil::mkdir_p(&sutil::dirname(&dest))?;
             new(&dest, &t.0)?;
-            let sum = sha256_file(&dest).map(|h| PStr::ascii(&h));
             let changed = std::fs::metadata(fs::path(&dest.b)).ok();
             let changed = changed.map(|m| sutil::mtime(&m));
             let ascii = |t: String| Some(PStr::ascii(&t));
@@ -913,7 +930,7 @@ impl Publish {
                 Some(dest.clone()),
                 Some(from),
                 ascii(t.size().to_string()),
-                sum,
+                sha256_file(&dest).map(|h| PStr::ascii(&h)),
                 ascii(iso_local(changed)),
                 ascii(iso_local(Some(self.now))),
                 Some(PStr::ascii("0600")),

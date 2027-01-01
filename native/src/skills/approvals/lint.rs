@@ -145,6 +145,7 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
         let doc = rc.spec.as_ref().ok();
         spec::lint_id(doc, "advisory", "approval-standing-words")
     };
+    let span = a.floor.and_then(|f| own_span(rc, &a.sid.b, f));
     let only = a.context_only && forms.context_enabled;
     let denials = !only && forms.denied_enabled;
     // in a plugin's turn every shape fault asks for the context-only form
@@ -186,7 +187,7 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     spent(&mut own, a.past, &ended);
     let all = own.iter_mut().chain(&mut dup);
     let all = all.filter(|o| !o.failed()).collect();
-    quotes(&ap, &forms, all, a);
+    quotes(&ap, &forms, all, a, span);
     for o in &own {
         o.told(&mut r);
     }
@@ -349,7 +350,7 @@ fn nowhere(path: &PStr, l: &[Ask], of: &[usize], sid: &PStr, span: Span) -> BTre
 }
 
 /// Looks for the words of each line the own chain does not hold as checked.
-fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given) {
+fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Span>) {
     let mut ask: Vec<&mut Own> = Vec::new();
     for o in all {
         if o.x.context {
@@ -375,9 +376,6 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given) {
     if ask.is_empty() {
         return;
     }
-    // (the session's start as it is by now, as in Perl: after the refused calls were read)
-    let span = a.floor;
-    let span = span.and_then(|f| own_span(&ap.rc.borrow(), &a.sid.b, f));
     let mut asks = Asks::new(ap);
     let l: Vec<Ask> = ask
         .iter()
