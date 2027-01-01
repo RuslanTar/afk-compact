@@ -218,7 +218,7 @@ pub(super) struct Asks<'a, 'b> {
     l: Vec<Asked>,
     last: RefCell<Vec<Option<Given>>>,
     hits: RefCell<Vec<VecDeque<Hit>>>,
-    /// The asks whose check wanted an answer git did not give, or whose words stand in one that is not read.
+    /// The asks whose check wanted an answer git did not give, or rests on a text that is not read.
     lost: RefCell<BTreeSet<usize>>,
 }
 
@@ -233,7 +233,7 @@ impl<'a, 'b> Asks<'a, 'b> {
         }
     }
 
-    /// Whether what was found for ask `i` rests on an answer git did not give, or on one that is not read.
+    /// Whether what was found for ask `i` rests on an answer git did not give, or on a text that is not read.
     pub(super) fn is_lost(&self, i: usize) -> bool {
         self.lost.borrow().contains(&i)
     }
@@ -254,6 +254,17 @@ impl<'a, 'b> Asks<'a, 'b> {
     /// approvals::_ask; `derive`: in a summary every answer that holds the words is kept. A record that says
     /// more than an ordinary push or merge is marked `heard`.
     pub(super) fn add(&mut self, e: &mut Entry, derive: bool) -> Ask {
+        if e.unread_text() {
+            // its words are looked for, and nothing else of it is asked
+            self.lost.borrow_mut().insert(self.l.len());
+            self.push(e, Mode::Plain, Vec::new());
+            return Ask {
+                quote: e.quote.clone(),
+                targets: e.targets.clone(),
+                action: e.action.clone(),
+                ..Ask::default()
+            };
+        }
         let c = self.judged(self.l.len(), || self.ap.classes(e));
         let verbs = self.ap.verbs_of(e);
         let more = e.unread || c.gate.is_some();
@@ -276,11 +287,15 @@ impl<'a, 'b> Asks<'a, 'b> {
             grants: !matches!(mode, Mode::Plain),
             all: matches!(mode, Mode::Heard | Mode::Keep(_)),
         };
+        self.push(e, mode, verbs);
+        ask
+    }
+
+    fn push(&mut self, e: &Entry, mode: Mode, verbs: Vec<S>) {
         let e = e.clone();
         self.l.push(Asked { e, mode, verbs });
         self.last.borrow_mut().push(None);
         self.hits.borrow_mut().push(VecDeque::new());
-        ask
     }
 
     fn granted(&self, e: &Entry, o: &Ordinary, g: &Given) -> bool {
@@ -385,8 +400,6 @@ struct Read {
     unread: Vec<S>,
     loose: Vec<S>,
     spent: Vec<Spent>,
-    /// The section, or a line elsewhere with an approval's id, is not read (mod.rs).
-    doubt: bool,
 }
 
 impl Read {
@@ -435,15 +448,8 @@ impl Read {
             }
             lines.push(l);
         }
-        let mut on = false;
-        r.doubt = lines.iter().any(|l| {
-            if l.m(r"\A#{1,6} ", "") {
-                on = l.m(&head, "");
-            }
-            l.unread() && (on || l.m(r"\b[UA]-[0-9]", ""))
-        });
         let mut named = Vec::new();
-        on = false;
+        let mut on = false;
         for l in &lines {
             if l.m(r"\A#{1,6} ", "") {
                 on = l.m(&head, "");
@@ -537,9 +543,12 @@ impl Read {
         if !none {
             return;
         }
+        // a line that is not read is listed wherever one of its words could decide; that doubt takes it out of
+        // nothing: it stays other text of the section, which may hold every approval
+        let vague = l.unread();
         if !l.m(r"\bnot yet used\b", "")
             && (on || l.m(r#"\b[UA]-[0-9]+:?[ \t]+approval:?[ \t]+""#, ""))
-            && l.m("$B(?:used|done|spent|executed|completed|pushed|merged)$E", "i")
+            && (vague || l.m("$B(?:used|done|spent|executed|completed|pushed|merged)$E", "i"))
         {
             let id = l.cap(r"\b([UA]-[0-9]+)\b", "").map(|c| c.s(1));
             self.spent.push(Spent { id: id.unwrap_or_default(), rest: l.clone() });
@@ -555,14 +564,16 @@ impl Read {
             return;
         }
         let id = l.cap(r"\A[\s*+|>~-]*(?:approval +)?([A-Z]{1,3}-[0-9]+[a-z]?)(?![\w-])", "i").map(|c| c.s(1));
-        let tells = l.m(r"\bapprov(?:al|ed)\b", "i") && (id.is_some() || l.m(r#"["\x{201c}\x{ab}]"#, ""));
-        if !tells && !id.as_ref().is_some_and(|i| i.m(r"\A[UA]-", "i")) {
+        let approves = l.m(r"\bapprov(?:al|ed)\b", "i");
+        let tells = (vague || approves) && (id.is_some() || l.m(r#"["\x{201c}\x{ab}]"#, ""));
+        let own = id.as_ref().is_some_and(|i| i.m(r"\A[UA]-", "i"));
+        if !tells && !own {
             return;
         }
         if id.as_ref().is_some_and(|i| self.e.iter().any(|e| e.id == *i)) {
             return;
         }
-        if id.is_some() && self.loose.last() == Some(l) {
+        if id.is_some() && (approves || own) && self.loose.last() == Some(l) {
             self.loose.pop();
         }
         self.list(vec![id.unwrap_or_else(|| s("a line without an id"))]);
@@ -603,7 +614,8 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
     let span = quote_floor(rc, sid).and_then(|after| own_span(rc, sid, after));
     let denials = denied_enabled(rc);
     let ap = Ap::new(rc, PStr::bytes(cwd));
-    let Read { mut e, mut unread, loose, spent, doubt, .. } = apart(|| Read::new(text, ap.tag.as_ref(), ap.standing.as_ref()));
+    // it gives each record and line on, whatever it holds; those that are not read are asked for below
+    let Read { mut e, mut unread, loose, spent, .. } = apart(|| Read::new(text, ap.tag.as_ref(), ap.standing.as_ref()));
     if e.is_empty() {
         let mut row = Row::from([("source", jsonc::s("summary")), ("checked", count(0)), ("gate", count(0)), ("classes", Val::Arr(Vec::new()))]);
         if !unread.is_empty() {
@@ -611,18 +623,6 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         }
         let mut out = vec![s("Approvals (checked): none")];
         out.extend(unread_line(&unread));
-        return (out, Some(row));
-    }
-    if doubt {
-        ap.nothing_stands();
-        let (others, mut no): (Vec<Entry>, Vec<Entry>) = e.into_iter().partition(|x| x.unread);
-        unread.extend(others.into_iter().map(|x| x.id));
-        no.iter_mut().for_each(|x| x.asks = Some(UNREAD.into()));
-        let (mut out, mut row) = report(&ap, "summary", &[], &no, &[]);
-        if !unread.is_empty() {
-            out.extend(unread_line(&unread));
-            row.insert("unread", count(unread.len()));
-        }
         return (out, Some(row));
     }
     let mut asks = Asks::new(&ap);
@@ -645,8 +645,8 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         let words = |n: usize| res.as_ref().and_then(|r| r.words[n]);
         let origin = |n: usize| res.as_ref().and_then(|r| r.origins[n]).unwrap_or("unknown");
         let mut x = e[k].clone();
-        // its words stand in an answer that is not read (what git did not tell ends the whole check)
-        if asks.is_lost(k) || plain.get(&k).is_some_and(|n| asks.is_lost(*n)) {
+        let twin = plain.get(&k).is_some_and(|n| asks.is_lost(*n));
+        if x.unread_text() || twin || asks.is_lost(k) {
             if x.unread {
                 unread.push(x.id);
             } else {
@@ -703,12 +703,19 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
     let bare = |x: &S| x.with_all(r"\A[\s*+|>~-]+|[\s|*]+\z", "", "").with_all(r"\s+", "", " ");
     let mut section = join("; ", &loose.iter().map(bare).collect::<Vec<_>>());
     let mut mine: BTreeSet<S> = e.iter().map(|x| x.id.clone()).collect();
-    for x in &e {
+    for x in e.iter().filter(|x| !x.unread_text()) {
         mine.extend(ap.names(&fmt("{} \u{b7} {}", &[&x.action, &x.targets_text])).branch);
     }
     let mine = re(r"(?<![\w\/-])(?:{})(?![\w\/-])", "", &[&any(&mine)]);
+    // text that is not read may hold any of them
+    let vague = loose.iter().any(S::unread);
+    // and what a record that is not read names is not known: any text may be about it
+    let all = vague || e.iter().any(Entry::unread_text);
     // a line about another act alone holds none of them
     let about = loose.iter().filter(|l| {
+        if all {
+            return true;
+        }
         let x = english(l).with_all(r"$B(?:force[- ]?push\w*)$E", "i", "FORCE");
         !x.m(r"FORCE|$B(?:deploy\w*|tag(?:s|ged|ging)?|releas\w+|delet\w+)$E", "i")
             || x.m(r"$B(?:push\w*|merg\w*|all|none|approvals|every\w*|any\w*|both|these|those|they|them)$E", "i")
@@ -723,7 +730,7 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         x.m("$HOLD", "") || x.m("$HELD", "")
             || x.m(r"$B(?:void\w*|all|none|withdr\w+|revok\w+|expir\w*|lapsed|invalid|no longer|subject to)$E", "i")
     };
-    if !ok.is_empty() && !about.is_empty() && (about.len() > 200 || holds(&about)) {
+    if !ok.is_empty() && !about.is_empty() && (vague || about.len() > 200 || holds(&about)) {
         for mut x in ok.drain(..) {
             x.asks = Some("other text of the section may hold it".into());
             no.push(x);
@@ -735,12 +742,13 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
     if !ok.is_empty() && denials {
         let calls = transcript.map(|t| denied::denied_calls(t, sid)).unwrap_or_default();
         let keys: Vec<Key> = calls.l.iter().map(|c| ap.deny_key(c)).collect();
-        let hit = |x: &Entry| ap.covered(x, &keys) || x.record.as_ref().is_some_and(|r| ap.covered(r, &keys));
+        let (vague, keys): (Vec<Key>, Vec<Key>) = keys.into_iter().partition(|k| k.unread);
+        let hit = |x: &Entry| ap.denied(x, &keys) || x.record.as_ref().is_some_and(|r| ap.denied(r, &keys));
         if !keys.is_empty() {
             (den, ok) = ok.into_iter().partition(hit);
         }
         // a refusal may stand in what was not read
-        if !calls.whole || keys.iter().any(|k| k.unread) {
+        if !calls.whole || !vague.is_empty() {
             gone = true;
             for mut x in ok.drain(..) {
                 x.asks = Some("the calls refused in this session could not all be read".into());
@@ -841,7 +849,11 @@ pub(super) fn report(
         to.extend(c.to.unwrap_or_default());
     }
     let why = |e: &Entry| {
-        let mine = ap.classes(e).mine;
+        let mine = if e.unread_text() {
+            Vec::new()
+        } else {
+            ap.classes(e).mine
+        };
         if !mine.is_empty() {
             let are = if mine.len() > 1 { " are" } else { " is" };
             return fmt(

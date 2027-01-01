@@ -1103,7 +1103,10 @@ impl Ap<'_> {
     }
 
     /// approvals::_settle: the entry to print, or None when the approval asks; then its reason, when one
-    /// of these rules is it. Not as in Perl: a later answer that is not read (mod.rs) is one.
+    /// of these rules is it.
+    ///
+    /// Not as in Perl: it asks too when a later answer, or a line of a used approval that may be of the same act, is
+    /// not read (mod.rs).
     pub fn settle(
         &self,
         e: &Entry,
@@ -1154,6 +1157,9 @@ impl Ap<'_> {
             let lines = spent.iter().filter(|u| u.id != e.id);
             let lines = lines.map(|u| (&u.id, &u.rest, None));
             for (id, rest, u) in told.chain(lines) {
+                if (u.is_some_and(Entry::unread_text) || rest.unread()) && late(rest) {
+                    return Err(Some(UNREAD.into()));
+                }
                 let same = u.is_some_and(|u| self.tells(u, &deed)) || self.spends(rest, &deed);
                 if same && late(rest) {
                     let id = String::from_utf8_lossy(&id.0.b).into_owned();

@@ -564,13 +564,7 @@ fn own_latest(c: &Sctx, b: &Base, d: &Listed) -> (PStr, Val) {
 
 /// This session's GSD line, re-entry line and driver line, its workstream and STATE.md.
 fn gsd_of(c: &Sctx, b: &Base) -> (Val, Option<PStr>) {
-    let s = core_calls::gsd(&c.rc, &b.id.sid, Some(&b.cwd), b.w.worktree.as_ref());
-    gsd_value(s)
-}
-
-/// What begin writes of these facts, and the STATE.md.
-pub(crate) fn gsd_value(s: Option<crate::corelib::gsd::Session>) -> (Val, Option<PStr>) {
-    let Some(s) = s else {
+    let Some(s) = core_calls::gsd(&c.rc, &b.id.sid, Some(&b.cwd), b.w.worktree.as_ref()) else {
         return (Val::Null, None);
     };
     let line = s.line.clone().or_else(|| {

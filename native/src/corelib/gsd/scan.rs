@@ -1540,8 +1540,6 @@ pub enum Status {
     Ok,
     Timeout,
     Unread,
-    /// An engine came to its limit in a row: the cache stays as it was.
-    GaveUp,
 }
 
 /// An open file's device and inode as Perl's stat gives them (Windows: `fs::open_id`'s parts): of the
@@ -1567,20 +1565,6 @@ fn identity(f: &std::fs::File) -> (Val, Val) {
     };
     let (dev, ino) = id.split_once(':').unwrap_or(("", ""));
     (part(dev), part(ino))
-}
-
-#[cfg(test)]
-thread_local! {
-    /// The row in which a test lets an engine come to its limit.
-    pub static LIMIT_AT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-/// Whether a test stops the scan at this row as a limit does.
-fn injected(_row: u64) -> bool {
-    #[cfg(test)]
-    return LIMIT_AT.get() == _row;
-    #[cfg(not(test))]
-    false
 }
 
 /// Whether a cached state has the shape this module writes: hashes where hashes are kept, plain values
@@ -1701,9 +1685,9 @@ pub fn scan(
         }
         off += l.b.len() as u64;
         s.line(&l, &mut cwd);
-        // the row is read again next time
-        if gave_up() || injected(n) {
-            return (s, Status::GaveUp);
+        // the cache stays as it was: the row is read again next time
+        if gave_up() {
+            return (s, Status::Unread);
         }
     }
     if let Some(c) = cache {

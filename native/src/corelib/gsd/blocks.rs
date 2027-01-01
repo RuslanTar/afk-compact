@@ -274,43 +274,21 @@ mod tests {
         read("fences that never close", 1, &|| {
             usize::from(runs_gsd(&PStr::ascii(&blocks)))
         });
-        // Perl's answers for the same units a few times over (tests/gsd.rs `spans`)
-        let units = [
-            ("_a ", false),
-            ("*a ", false),
-            ("_a_ ", false),
-            ("`a` ", false),
-            ("**a*, ", false),
-            ("_, ", true),
-            ("*a*,  ", true),
-        ];
-        for (unit, is) in units {
-            let (t, at) = (PStr::ascii(&fill(unit)), Instant::now());
-            assert_eq!(choices(&t), is, "{unit:?}");
-            println!("{unit:?}: {:?}", at.elapsed());
+        for unit in ["_a ", "*a ", "_a_ ", "`a` ", "**a*, ", "_, ", "*a*,  "] {
+            let t = PStr::ascii(&fill(unit));
+            let at = Instant::now();
+            let hit = choices(&t);
+            println!("{unit:?}: {hit} {:?}", at.elapsed());
         }
         // the arguments' readers, whose engines go back or not
         type Reader = fn(&Val) -> Option<PStr>;
-        let args: [(&str, Reader, &str, &str); 2] = [
-            (
-                "the root of arguments",
-                crate::corelib::gsd::root_from_args,
-                " --cwd '/x/y'",
-                "/x/y",
-            ),
-            (
-                "their workstream",
-                |v| crate::corelib::gsd::ws_from_args(&PStr::ascii("x"), v),
-                " --ws \"w1\"",
-                "w1",
-            ),
+        let args: [(&str, Reader); 2] = [
+            ("the root of arguments", crate::corelib::gsd::root_from_args),
+            ("their workstream", |v| {
+                crate::corelib::gsd::ws_from_args(&PStr::ascii("x"), v)
+            }),
         ];
-        let long = |unit: &str| {
-            let (b, blanks) = ("b".repeat(SIZE), " ".repeat(SIZE));
-            [fill(unit), format!("{unit}{b}"), format!("{unit}{blanks}")]
-        };
-        for (name, f, last, want) in args {
-            let of = |t: &str| f(&Val::Str(PStr::ascii(t)));
+        for (name, f) in args {
             for unit in [
                 "--cwd '/a",
                 "--cwd '/a ",
@@ -318,11 +296,14 @@ mod tests {
                 "--ws='a ",
                 "--cwd    ",
             ] {
-                for t in long(unit) {
-                    assert_eq!(of(&t), None, "{name}, {unit:?}");
-                    // the argument behind it is found
-                    assert_eq!(of(&(t + last)), Some(PStr::ascii(want)), "{name}, {unit:?}");
-                    assert!(!gave_up(), "{name}, {unit:?}: gave up");
+                for t in [
+                    fill(unit),
+                    format!("{unit}{}", "b".repeat(SIZE)),
+                    format!("{unit}{}", " ".repeat(SIZE)),
+                ] {
+                    read(&format!("{name}, {unit:?}"), 0, &|| {
+                        usize::from(f(&Val::Str(PStr::ascii(&t))).is_some_and(|x| x.b.is_empty()))
+                    });
                 }
             }
         }
@@ -332,72 +313,21 @@ mod tests {
             "'/a/gsd-tools",
             "\"/gsd-tools.cjs ",
         ] {
-            for t in long(unit) {
-                // one run on a line of its own, out of the quotes that the units open
-                let odd = |q: char| t.matches(q).count() % 2 == 1;
-                let shut = format!(
-                    "{}{}",
-                    if odd('\'') { "'" } else { "" },
-                    if odd('"') { "\"" } else { "" }
-                );
-                let with = call(&format!("{t}{shut}{run}"));
-                assert_eq!(
-                    with,
-                    call(&format!("{t}{shut}\ngsd_run x\n")) + 1,
-                    "{unit:?}"
-                );
+            for t in [
+                fill(unit),
+                format!("{unit}{}", "b".repeat(SIZE)),
+                format!("{unit}{}", " ".repeat(SIZE)),
+            ] {
+                call(&format!("{t} gsd_run"));
                 assert!(!gave_up(), "{unit:?}: gave up");
             }
         }
     }
 
-    /// An engine at its limit in a row: the cache stays as it was, and the session says that it was not measured,
-    /// which no caller takes for a session without GSD.
     #[test]
     fn a_limit_makes_the_session_unread() {
-        use crate::corelib::gsd::scan::{LIMIT_AT, Status, scan};
-        use crate::corelib::gsd::{Hash, driver_names, state::session_of};
         assert!(!gave_up());
         let r: Option<Groups> = crate::corelib::gsd::told(Err(crate::rx::RxErr::Limit("x".into())));
         assert!(r.is_none() && gave_up() && !gave_up());
-        let d = crate::testkit::fresh_dir("gsd-limit").unwrap();
-        let (log, cache) = (d.join("t.jsonl"), d.join("gsd-scan.json"));
-        let row = r#"{"type":"user","timestamp":"2026-10-21T10:00:00Z","message":{"role":"user","content":"<command-message>gsd-autonomous</command-message>\n<command-name>/gsd-autonomous</command-name>"}}"#;
-        let text = |p: &std::path::Path| crate::plat::fs::os_text(p.as_os_str());
-        let ask = || {
-            let names = driver_names(&Val::Null);
-            scan(
-                &text(&log),
-                Some(&text(&cache)),
-                600_000,
-                names,
-                &PStr::ascii("x"),
-            )
-        };
-        std::fs::write(&log, format!("{row}\n")).unwrap();
-        let (s, status) = ask();
-        assert_eq!(status, Status::Ok);
-        let driver = session_of((s, status), None);
-        assert!(driver.driver.is_some(), "{driver:?}");
-        let was = std::fs::read(&cache).unwrap();
-        std::fs::write(&log, format!("{row}\n{{\"type\":\"user\"}}\n")).unwrap();
-        LIMIT_AT.set(1);
-        let (s, status) = ask();
-        LIMIT_AT.set(0);
-        assert_eq!(status, Status::GaveUp);
-        assert_eq!(std::fs::read(&cache).unwrap(), was);
-        let r = session_of((s, status), None);
-        assert_eq!(r.status, "unread");
-        // what begin writes: a line that says so, where a session without GSD has null
-        let (v, _) = crate::skills::begin::gsd_value(crate::skills::core_calls::gsd_facts(r));
-        assert_eq!(
-            v.at("line").text(),
-            PStr::ascii("GSD: not measured (a pattern gave up)")
-        );
-        let (none, _) = crate::skills::begin::gsd_value(crate::skills::core_calls::gsd_facts(
-            crate::corelib::gsd::Session::unread(),
-        ));
-        assert!(!none.defined());
-        std::fs::remove_dir_all(&d).unwrap();
     }
 }

@@ -6,7 +6,7 @@
 use super::acts::ACTION_WORDS;
 use super::{Ap, Entry};
 use crate::skills::denied::Call;
-use crate::skills::perl::{Cap, S, apart, fmt, join, lost, quote, re, s};
+use crate::skills::perl::{Cap, S, fmt, join, lost, quote, re, s};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
@@ -22,7 +22,7 @@ pub struct Key {
     pub run: BTreeSet<S>,
     pub word: BTreeSet<S>,
     pub cls: BTreeSet<S>,
-    /// The call's text is not read: where it covers no approval, it may still be one that does.
+    /// The call's text is not read: it may cover any approval.
     pub unread: bool,
 }
 
@@ -209,13 +209,12 @@ impl Ap<'_> {
 
     /// approvals::_deny_keys.
     pub fn deny_key(&self, c: &Call) -> Key {
-        Key {
-            unread: c.tool.unread() || c.text.unread(),
-            ..apart(|| self.key(c))
+        if c.tool.unread() || c.text.unread() {
+            return Key {
+                unread: true,
+                ..Key::default()
+            };
         }
-    }
-
-    fn key(&self, c: &Call) -> Key {
         let bash = c.tool == "Bash";
         let (text, runner) = if bash {
             self.deny_bash(&c.text)
@@ -249,7 +248,7 @@ impl Ap<'_> {
         k
     }
 
-    /// approvals::_denied. A call that is not read and covers nothing is noted as a lost answer.
+    /// approvals::_denied. Where only a call that is not read is left to cover it, that is noted as a lost answer.
     pub fn denied(&self, e: &Entry, keys: &[Key]) -> bool {
         let hit = self.covered(e, keys);
         if !hit && keys.iter().any(|k| k.unread) {
@@ -258,12 +257,7 @@ impl Ap<'_> {
         hit
     }
 
-    /// The match alone. A refusal it finds counts, whatever the texts hold.
-    pub(super) fn covered(&self, e: &Entry, keys: &[Key]) -> bool {
-        apart(|| self.matches(e, keys))
-    }
-
-    fn matches(&self, e: &Entry, keys: &[Key]) -> bool {
+    fn covered(&self, e: &Entry, keys: &[Key]) -> bool {
         let text = fmt("{} · {}", &[&e.action, &e.targets_text]);
         let low = text.lc();
         let token = |t: &S| {

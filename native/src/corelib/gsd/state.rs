@@ -250,15 +250,6 @@ impl Session {
         Session::only("unread")
     }
 
-    /// An engine came to its limit. It says so in a line, as a scan without time does: without one each caller
-    /// takes the session for one that worked with no GSD.
-    pub fn gave_up() -> Session {
-        Session {
-            lines: vec![PStr::ascii("GSD: not measured (a pattern gave up)")],
-            ..Session::unread()
-        }
-    }
-
     pub fn timeout() -> Session {
         Session {
             lines: vec![PStr::ascii("GSD: not measured (timeout)")],
@@ -277,19 +268,14 @@ pub fn session(rc: &RunCtx, a: &Ask) -> Session {
         .map(|d| util::join(&[d, b"/", CACHE.as_bytes()]));
     let names = driver_names(rc.settings.value("driver_skills"));
     let budget = a.budget_ms.unwrap_or(SCAN_MS);
-    let scanned = scan(&path, cache.as_deref(), budget, names, &rc.ctx.brand);
-    session_of(scanned, a.worktree.or(a.cwd))
-}
-
-/// What a scan says of the session in this folder.
-pub(crate) fn session_of((st, status): (Scan, Status), here: Option<&[u8]>) -> Session {
+    let (st, status) = scan(&path, cache.as_deref(), budget, names, &rc.ctx.brand);
     match status {
         Status::Unread => Session::unread(),
-        Status::GaveUp => Session::gave_up(),
         Status::Timeout => Session::timeout(),
         Status::Ok => {
-            let s = answer_of(st, here.map(PStr::bytes));
-            if gave_up() { Session::gave_up() } else { s }
+            let here = a.worktree.or(a.cwd).map(PStr::bytes);
+            let s = answer_of(st, here);
+            if gave_up() { Session::unread() } else { s }
         }
     }
 }

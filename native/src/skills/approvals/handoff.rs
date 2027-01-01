@@ -4,7 +4,7 @@
 use super::carry::own_relation;
 use super::denied::Key;
 use super::records::{
-    Forms, Line, checked_ids, empty_row, record_of, section_lines, section_unread, verify_checked,
+    Forms, Line, checked_ids, empty_row, record_of, section_lines, verify_checked,
 };
 use super::summary::{ASK_FIRST, count, report};
 use super::{Ap, Entry, Row, UNREAD};
@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, HashMap};
 ///
 /// Not as in Perl: when a pattern cannot be run, no line is listed as checked; the answer is that the
 /// approvals could not be checked. An approval whose check wanted an answer git did not give (its time limit,
-/// a signal) is listed as unchecked, and so is each one of a section that is not read (mod.rs).
+/// a signal) is listed as unchecked, and so is one with a text that is not read (mod.rs).
 pub fn handoff_lines(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) {
     take_failure();
     let out = lines_of(c, d, sid);
@@ -111,10 +111,6 @@ fn lines_of(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) 
     let there = |p: &Option<PStr>| p.as_ref().is_some_and(sutil::is_file);
     let unread = read.iter().filter(|(p, _)| !there(p)).count();
     let ap = Ap::new(&mut c.rc, sutil::cwd());
-    let doubt = section_unread(&lines);
-    if doubt {
-        ap.nothing_stands();
-    }
     let mut keys: Vec<Key> = Vec::new();
     if !cand.is_empty() && forms.denied_enabled {
         // as in Perl, the refusals that could be read count, and the check goes on
@@ -127,6 +123,11 @@ fn lines_of(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) 
     }
     let (mut ok, mut unsure, mut refused) = (Vec::new(), Vec::new(), Vec::new());
     for mut x in cand {
+        if x.unread_text() {
+            x.asks = Some(UNREAD.into());
+            unsure.push(x);
+            continue;
+        }
         let (hit, lost_there) = losing(|| ap.denied(&x, &keys));
         // the gate, which `report` asks for once more: without git's answer one could be missed
         let (c, lost_gate) = losing(|| ap.classes(&x));
@@ -134,9 +135,6 @@ fn lines_of(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) 
         let safe = c.gate.is_some() || x.words && c.loose || x.used && !x.standing;
         if hit {
             refused.push(x);
-        } else if doubt {
-            x.asks = Some(UNREAD.into());
-            unsure.push(x);
         } else if (lost_there || lost_gate) && !safe {
             x.asks = Some("git gave no answer".into());
             unsure.push(x);
