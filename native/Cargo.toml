@@ -57,6 +57,7 @@ features = [
     "Win32_System_WindowsProgramming",
     "Win32_Security",
     "Win32_Security_Cryptography",
+    "Win32_UI_Shell",
 ]
 
 # The crates below optimised in the dev and test builds too: a call of the approvals reader compiles a

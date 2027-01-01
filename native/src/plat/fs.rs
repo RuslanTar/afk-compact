@@ -194,6 +194,29 @@ pub fn name_id(p: &[u8]) -> std::io::Result<String> {
     open_id(&open_to_look(p)?)
 }
 
+/// How many names the file at `p` has; None when that cannot be read.
+pub fn links(p: &[u8]) -> Option<u64> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata(path(p)).ok().map(|m| m.nlink())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Foundation::HANDLE;
+        use windows_sys::Win32::Storage::FileSystem::{
+            BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+        };
+        let f = open_to_look(p).ok()?;
+        // SAFETY: plain data, filled by the call.
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: the handle is f's, open for the call; info lives across it.
+        let got = unsafe { GetFileInformationByHandle(f.as_raw_handle() as HANDLE, &mut info) };
+        (got != 0).then(|| u64::from(info.nNumberOfLinks))
+    }
+}
+
 /// A handle for a file's attributes alone.
 #[cfg(windows)]
 fn open_to_look(p: &[u8]) -> std::io::Result<std::fs::File> {
@@ -810,7 +833,9 @@ pub fn real_uid() -> Option<u32> {
 /// it, so it never falls back to HOME; std's home_dir reads HOME first, hence the libc call.
 /// The Linux builds are musl, whose getpwuid_r reads /etc/passwd (and asks nscd), not the name
 /// services of a glibc perl: an account known only to those has no home here, and the consent
-/// keys take their safe values. Windows: none until RW pins a source (native/README.md).
+/// keys take their safe values. Windows: the profile folder of this process's own token
+/// (GetUserProfileDirectoryW), in W-PATH-1's form, never USERPROFILE; None when the system does not say
+/// or names no absolute path.
 pub fn account_home() -> Option<Vec<u8>> {
     #[cfg(unix)]
     {
@@ -844,8 +869,39 @@ pub fn account_home() -> Option<Vec<u8>> {
     }
     #[cfg(windows)]
     {
-        None
+        let dir = super::output_form(&win_profile_dir()?, super::OsKind::Windows);
+        // (a name that is not Unicode has no faithful form here)
+        let told = super::is_absolute(&dir, super::OsKind::Windows)
+            && !dir.windows(3).any(|c| c == "\u{fffd}".as_bytes());
+        told.then_some(dir)
     }
+}
+
+/// The profile folder of the user this process runs as, as the system writes it.
+#[cfg(windows)]
+fn win_profile_dir() -> Option<Vec<u8>> {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Security::TOKEN_QUERY;
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    use windows_sys::Win32::UI::Shell::GetUserProfileDirectoryW;
+    let mut tok: HANDLE = std::ptr::null_mut();
+    // SAFETY: the current process's pseudo handle; tok is filled by the call.
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut tok) } == 0 {
+        return None;
+    }
+    let mut len = 0u32;
+    // SAFETY: a size query (no buffer); tok is open.
+    unsafe { GetUserProfileDirectoryW(tok, std::ptr::null_mut(), &mut len) };
+    let mut buf = vec![0u16; len as usize];
+    // SAFETY: buf holds `len` units and lives across the call; tok is open.
+    let got = len != 0 && unsafe { GetUserProfileDirectoryW(tok, buf.as_mut_ptr(), &mut len) } != 0;
+    // SAFETY: tok is this function's own handle, closed once.
+    unsafe { CloseHandle(tok) };
+    if !got {
+        return None;
+    }
+    let end = buf.iter().position(|&c| c == 0)?;
+    Some(String::from_utf16_lossy(&buf[..end]).into_bytes())
 }
 
 /// W-PATH-4's Windows home from the values of HOME and USERPROFILE (None: unset): HOME when

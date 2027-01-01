@@ -6,8 +6,8 @@
 //!
 //! What it never does: write a consent key, loosen a protective one, write a file another program
 //! changed, one with a second name (a hard link), or one that is not the user's own
-//! ~/.claude/settings.json. On Windows the account's home is not known yet (`plat::fs::account_home`), so
-//! every write is refused there (`home-foreign`); a link count that cannot be read counts as two.
+//! ~/.claude/settings.json (`plat::fs::account_home`; no account home: every write is refused,
+//! `home-foreign`). A link count that cannot be read counts as two.
 //!
 //! A pattern this helper cannot judge is no refusal: [`plan`] answers `Err(Stop::Perl)` before anything
 //! is written, and Perl takes the call.
@@ -732,18 +732,9 @@ fn real(f: &[u8]) -> Vec<u8> {
     util::abs_path(f).unwrap_or_else(|| f.to_vec())
 }
 
-/// How many names the file has.
-fn links(m: &std::fs::Metadata) -> u64 {
-    #[cfg(unix)]
-    {
-        std::os::unix::fs::MetadataExt::nlink(m)
-    }
-    #[cfg(not(unix))]
-    {
-        // not known: never written then
-        let _ = m;
-        2
-    }
+/// The file has another name, or nobody can say that it has none.
+fn other_names(p: &[u8]) -> bool {
+    fs::links(p).is_none_or(|n| n > 1)
 }
 
 /// plan: every request checked; any refusal refuses the whole plan. Nothing is written.
@@ -901,8 +892,8 @@ pub fn plan(ctx: &Ctx, reqs: &[Request]) -> Result<Plan, Stop> {
     if p.changes.is_empty() {
         return Ok(p);
     }
-    let there = std::fs::metadata(fs::path(&real(&p.file)));
-    if there.is_ok_and(|m| links(&m) > 1) {
+    let real = real(&p.file);
+    if std::fs::metadata(fs::path(&real)).is_ok() && other_names(&real) {
         return Ok(p.refuse(Why::File("hard-link")));
     }
     p.verdict = Verdict::Ok;
@@ -1085,13 +1076,16 @@ pub fn apply(ctx: &Ctx, p: &Plan) -> Result<Applied, Stop> {
         return Ok(refused("not-file"));
     };
     // the rename puts a new file under this name only: another name would keep the old text
-    if links(&st) > 1 {
+    if other_names(&real) {
         return Ok(refused("hard-link"));
     }
     #[cfg(unix)]
     let mode = std::os::unix::fs::MetadataExt::mode(&st) & 0o7777;
     #[cfg(not(unix))]
-    let mode = 0o600;
+    let mode = {
+        let _ = &st;
+        0o600
+    };
     let unchanged = || fs::read_file(&real, None).as_ref() == Some(raw);
     if !unchanged() {
         return Ok(refused("changed-now"));

@@ -64,6 +64,7 @@ feature	-	Win32_System_JobObjects	proc::run: Job Objects with kill-on-close for 
 feature	-	Win32_System_WindowsProgramming	watchexport/identity.rs: GetUserNameW, the account's name
 feature	-	Win32_Security	CreateJobObjectW and CreateFileW take SECURITY_ATTRIBUTES (gated on it in windows-sys 0.61.2)
 feature	-	Win32_Security_Cryptography	sha.rs: ProcessPrng, the OS random source (W-FS-7: /dev/urandom on unix)
+feature	-	Win32_UI_Shell	plat/fs.rs: GetUserProfileDirectoryW, the account's home folder (userenv.dll)
 
 ## src/main.rs
 
