@@ -1316,6 +1316,46 @@ fn a_compaction_takes_its_marks_after_it_waited() {
     });
 }
 
+/// A late save that used up its Stop's time in git: the sweep of the cited files is not claimed then, and the
+/// next Stop with time does it, once. Perl up to 0.1.29 claims it with no time and copies nothing, ever.
+#[test]
+fn a_sweep_with_no_time_waits_for_the_next_stop() {
+    let w = world("stopsweep");
+    program(&w, "git", SLOW_GIT);
+    let path = format!("{}:/usr/bin:/bin", w.at("bin"));
+    let stop = |git: &str| {
+        let s = stop(&w, "");
+        env(env(s, "PATH", &path), "GIT_S", git)
+    };
+    let mut landed = stop("1.1");
+    landed.more.push(("x/p/s.jsonl".into(), boundary(-1.0)));
+    let cited = format!("{{\"paths\":[\"{}\"]}}\n", w.at("x/cited.txt"));
+    let c = scanned(Case::new("a slow save"))
+        .file("x/p/s.jsonl", "{\"type\":\"user\"}\n")
+        .file("x/cited.txt", "evidence\n")
+        .file(&at("/paths.jsonl"), cited);
+    let c = rec(c, N1, 5.0, CLASSIC_REC)
+        .step(compacted(&w, N1, SID))
+        .step(landed)
+        .step(stop("0"))
+        .step(stop("0"));
+    let ran = w.run(Who::Native, &c);
+    let of = |i: usize| {
+        let l = &ran[i].1;
+        let claimed = l.iter().any(|f| f.0.ends_with("swept/aaaa00"));
+        let swept = text(l, CLASSIC).matches("\"sweep_evidence\"").count();
+        let held = l.iter().filter(|f| {
+            f.0.to_str().unwrap().contains("-evidence/") && f.2.as_deref() == Some(b"evidence\n")
+        });
+        (copies(l), claimed, swept, held.count())
+    };
+    assert_eq!(of(1), (1, false, 0, 0), "{}", text(&ran[1].1, CLASSIC));
+    assert!(text(&ran[1].1, "/reconcile.json").contains("\"unswept\":{\"aaaa00\""));
+    assert_eq!(of(2), (1, true, 1, 1), "{}", text(&ran[2].1, CLASSIC));
+    assert!(!text(&ran[2].1, "/reconcile.json").contains("unswept"));
+    assert_eq!(of(3), (1, true, 1, 1));
+}
+
 /// The helper twice at once over one payload, each answer in a file of its own.
 const TWICE: &str = "cat >\"$HOME/in\"
 \"$@\" <\"$HOME/in\" >\"$HOME/out1\" &
