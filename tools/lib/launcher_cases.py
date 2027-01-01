@@ -663,6 +663,26 @@ def msys_form(p):
     return "/{}/{}".format(m.group(1).lower(), m.group(2)) if m else w
 
 
+def msys_spellings(d, temps):
+    """Every way Git Bash may write the Windows folder d: `/c/...`, and `/tmp/...` under each folder of
+    temps. Its /tmp is the TEMP of whichever MSYS program of this user started first and still runs, so
+    two shells of one step can spell one folder differently."""
+    out, w = [msys_form(d)], win_form(d)
+    for t in temps:
+        t = win_form(t).rstrip("/") if t else ""
+        if t and w.lower().startswith(t.lower() + "/"):
+            out.append("/tmp" + w[len(t):])
+    return list(dict.fromkeys(out))
+
+
+def one_spelling(out, forms, want):
+    """out (bytes) with a whole path that starts with one of forms (another spelling of the folder
+    want) written as want."""
+    for f in sorted(set(forms) - {want}, key=len, reverse=True):
+        out = re.sub(rb"(?<![^\s=\"'])" + re.escape(f.encode("utf-8")) + rb"(?=[/\s\"']|\Z)", lambda m: want.encode("utf-8"), out)
+    return out
+
+
 _LOCALE = []
 
 
@@ -1159,6 +1179,7 @@ class Runner:
                     raise NotHere("main_pl_mode: the runner runs as root, which reads any file")
                 os.chmod(mp, int(plug["main_pl_mode"], 8))
         real = os.path.realpath(p)
+        self.plugin_forms = ()
         vals = {"WORK": work, "HOME": os.path.join(work, "home"), "SID": DEFAULT_SID, "NAME": e.name, "EXE": exe,
                 "TARGET": DEFAULT_TARGET, "PLUGIN_BS": real.replace("/", "\\"), "WORK_MSYS": msys_form(work)}
         if e.win_entry or (WINDOWS and e.windows_routed == 1):
@@ -1168,6 +1189,8 @@ class Runner:
         elif WINDOWS:
             self.step_tmp = work
             vals["PLUGIN"] = self.shell_pwd(real)    # the sh shim under Git Bash before the flip: its own `pwd -P`
+            # (the shim's shell may see another /tmp than this one did: check() compares the folder)
+            self.plugin_forms = msys_spellings(real, [work, os.environ.get("TEMP"), os.environ.get("TMP")])
         else:
             vals["PLUGIN"] = real
         with open(os.path.join(p, ".claude-plugin", "plugin.json"), "w", encoding="utf-8", newline="") as f:
@@ -1410,6 +1433,37 @@ class Runner:
             raise NotHere("Git Bash does not show the planted link as '<link> -> {}' (ls -ld exit {}: {!r}), so the "
                           "case would not test the read after '<link> -> '".format(shown, r.returncode, out[-200:]))
 
+    def msys_pids(self):
+        """Whether the stub's pids are Git Bash's own: the sh stub under the sh shim on Windows writes
+        its `$$`, which names another process, or none, to Windows."""
+        return WINDOWS and not self.entry.direct
+
+    def msys_kill(self, sig, pids):
+        """The pids (Git Bash's) that `kill <sig>` took, asked of Git Bash: it knows a process by one
+        number through an `exec` (the stub's `hang`), which gives it a new Windows process."""
+        try:
+            r = subprocess.run(self.entry.shell + ["-c", 'for p in $1; do kill $0 "$p" 2>/dev/null && echo "$p"; done; :',
+                                                   sig, " ".join(map(str, pids))], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as x:
+            raise HarnessFail("kill {} under {}: {}".format(sig, self.entry.shell[0], x))
+        if r.returncode != 0:
+            raise HarnessFail("kill {} under {}: exit {}, {}".format(sig, self.entry.shell[0], r.returncode, r.stderr.strip()[-200:]))
+        return [int(x) for x in r.stdout.split()]
+
+    def running(self, pids):
+        """Those of the stub's pids whose process still runs."""
+        return self.msys_kill("-0", pids) if self.msys_pids() else [x for x in pids if scenarios.alive(x)]
+
+    def end_pids(self, pids):
+        if self.msys_pids():
+            self.msys_kill("-KILL", pids)
+            return
+        for x in pids:
+            try:
+                os.kill(x, getattr(signal, "SIGKILL", signal.SIGTERM))
+            except OSError:
+                pass
+
     def shell_pwd(self, d):
         """Folder d as the sh shim's `pwd -P` gives it under Git Bash (/c/..., or a mount such as
         /tmp/...): the form of its STORE_PLUGIN_ROOT there. Git Bash mounts its /tmp on the TEMP a
@@ -1607,6 +1661,7 @@ class Runner:
             out = f.read()
         with open(os.path.join(work, ".stderr"), "rb") as f:
             err = f.read()
+        out = one_spelling(out, getattr(self, "plugin_forms", ()), vals.get("PLUGIN", ""))
         show = lambda b: b.decode("utf-8", "backslashreplace")[:300]
         if "exit" in exp:
             want = exp["exit"] if isinstance(exp["exit"], list) else [exp["exit"]]
@@ -1668,16 +1723,13 @@ class Runner:
             if not pids:
                 bad.append("the stub wrote no pid (STUB_DO pid:$WORK/pids)")
             deadline = t0 + exp["pids_gone_ms"] / 1000.0
-            while any(scenarios.alive(x) for x in pids) and time.monotonic() < deadline:
+            left = self.running(pids)
+            while left and time.monotonic() < deadline:
                 time.sleep(0.05)
-            left = [x for x in pids if scenarios.alive(x)]
+                left = self.running(left)
             if left:
                 bad.append("helper processes {} still run {} ms after the start".format(left, exp["pids_gone_ms"]))
-                for x in left:
-                    try:
-                        os.kill(x, getattr(signal, "SIGKILL", signal.SIGTERM))
-                    except OSError:
-                        pass
+                self.end_pids(left)
         if exp.get("group_empty") and not WINDOWS:
             n = pg_count(proc.pid)
             end = time.monotonic() + 1.0
