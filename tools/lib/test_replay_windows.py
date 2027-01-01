@@ -1007,7 +1007,8 @@ class Replay(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_pid1_na_fails_the_run(self):
-        # a stand-in that cannot start is the tool's failure: a WARN line, REPLAY: FAIL, exit 1
+        # a stand-in that cannot start is the tool's failure: a WARN line, REPLAY: FAIL, exit 3 (which no
+        # run alone of a failed record settles: test_replay_known test_no_run_alone)
         self.hr.WINDOWS = True
         pairs = [("a.json", self.pid1_record()), ("b.json", self.record())]
         pairs[1][1]["id"] = "T-WIN#2/1/1"
@@ -1016,7 +1017,7 @@ class Replay(unittest.TestCase):
         with mock.patch.object(self.hr.replay_os, "stand_in_argv", lambda h, w: (["/nonexistent/x.exe"], False)), \
                 mock.patch.object(self.hr.callrec, "iter_records", lambda root: iter(pairs)), contextlib.redirect_stdout(out):
             code = self.hr.run_records(a)
-        self.assertEqual(code, 1, out.getvalue())
+        self.assertEqual(code, 3, out.getvalue())
         self.assertRegex(out.getvalue(), r"(?m)^N/A T-WIN#1/1/1: its call reads pid 1")
         self.assertRegex(out.getvalue(), r"(?m)^WARN: 1 record that read pid 1 did not run: no stand-in for pid 1 "
                                          r"\(cannot start /nonexistent/x\.exe")
@@ -1037,7 +1038,7 @@ class Replay(unittest.TestCase):
             return self.hr.run_records(a), out.getvalue()
 
     def test_known_differences(self):
-        row = {"record": "T-OTHER/2/1", "command": "status", "reason": "as the test wants"}
+        row = {"record": "T-OTHER/2/1", "command": "status", "reason": "as the test wants", "differs": ["exit 9 vs 0"]}
         self.assertEqual(self.hr.known_key("U-06 (a #3)#377/34/1"), "U-06 (a #3)/34/1")
         self.assertEqual(self.hr.known_key("HOOK-LAZY-01#266/full-1/1"), "HOOK-LAZY-01/full-1/1")
         code, out = self.known_run([row])
@@ -1047,6 +1048,7 @@ class Replay(unittest.TestCase):
         # a difference that no entry names; a named record that passes; another call; Perl's own replay
         other = dict(row, record="T-WIN/1/1")
         for rows, want in (([], r"^FAIL T-OTHER#1/2/1: exit 9"), ([row, other], r"^FAIL T-WIN#2/1/1: it passes, and --known"),
+                           ([dict(row, differs=["exit 8 vs 0"])], r"^FAIL T-OTHER#1/2/1: --known does not name this difference: exit 9 vs 0"),
                            ([dict(row, command="status x")], r"^FAIL T-OTHER#1/2/1: --known names this record for `status x`")):
             code, out = self.known_run(rows)
             self.assertEqual(code, 1, out)
@@ -1057,10 +1059,122 @@ class Replay(unittest.TestCase):
         for rows in ([dict(row, record="T-.*/2/1"), row], [row, row], [dict(row, reason=" ")], [dict(row, leg="both")],
                      [row, dict(row, leg="hidden")], [{"record": "x", "command": "y"}]):
             with contextlib.redirect_stderr(io.StringIO()):
-                if rows[0]["record"].startswith("T-."):
-                    self.assertEqual(self.known_run(rows)[0], 0)      # it names no record here, and matches none
-                else:
-                    self.assertRaises(SystemExit, self.known_run, rows)
+                self.assertRaises(SystemExit, self.known_run, rows)
+
+    def writes(self, files, out=b"", code=0):
+        """A helper that writes files ({name: bytes}) into its working folder, and answers out and code."""
+        def call(argv, stdin, env, cwd):
+            for name, b in files.items():
+                p = os.path.join(cwd, *name.split("/"))
+                os.makedirs(os.path.dirname(p), 0o700, True)
+                with open(p, "wb") as f:
+                    f.write(b)
+                os.chmod(p, 0o600)
+            return code, out, b""
+        self.hr.run_call = call
+
+    def test_how_often_a_native_helper_starts_git(self):
+        # the `git` lines of the step trace alone are left out, for a native helper alone
+        trace = b"sweep\ngit\ngit\nqueue_cmd\n"
+        for got, helper, state in ((b"sweep\nqueue_cmd\n", "cmd=port", "pass"), (b"git\n" * 5 + b"sweep\ngit\nqueue_cmd\n", "cmd=port", "pass"),
+                                   (trace, "cmd=port", "pass"), (b"sweep\ngit\n", "cmd=port", "fail"),
+                                   (b"queue_cmd\ngit\nsweep\n", "cmd=port", "fail"), (b"sweep\nqueue_cmd\ngitx\n", "cmd=port", "fail"),
+                                   (None, "cmd=port", "fail"), (b"sweep\nqueue_cmd\n", "perl", "fail")):
+            rp = self.replayer("--helper", helper)
+            self.writes({} if got is None else {"trace-1.log": got})
+            r = self.record(env=dict(GOLDEN_ENV))
+            r["post"]["changed"] = [fentry(self.disk, "$TMP/trace-1.log", trace)]
+            self.assertEqual(rp.replay("rec.json", r, self.blobs)[0], state, (got, helper))
+        # one that held nothing but `git` is no file then, on either side
+        for want, got, out, state in ((b"git\ngit\n", None, b"", "pass"), (None, b"git\n", b"", "pass"), (b"git\n", None, b"x", "fail"),
+                                      (None, b"git\nx\n", b"", "fail")):
+            rp = self.replayer("--helper", "cmd=port")
+            self.writes({} if got is None else {"trace-1.log": got}, out)
+            r = self.record(env=dict(GOLDEN_ENV))
+            r["post"]["changed"] = [] if want is None else [fentry(self.disk, "$TMP/trace-1.log", want)]
+            state_, diffs = rp.replay("rec.json", r, self.blobs)
+            self.assertEqual(state_, state, diffs)
+            self.assertEqual(rp.used.get("native-git-starts"), 1)
+
+    def test_a_pid_record_without_its_mark(self):
+        self.hr.WINDOWS = True
+        lock = "$TMP/x.lock"
+        for got, state in ((b'{"host":"h","impl":"native-win","pid":7}\n', "pass"), (b'{"host":"h","pid":7}\n', "fail")):
+            rp = self.replayer("--helper", "cmd=port")
+            self.writes({"x.lock": got})
+            r = self.record()
+            r["post"]["changed"] = [fentry(self.disk, lock, b'{"host":"h","pid":7}\n')]
+            got_, diffs = rp.replay("rec.json", r, self.blobs)
+            self.assertEqual(got_, state, diffs)
+            if state == "fail":
+                self.assertEqual(diffs, ['post "$TMP/x.lock": a pid record without "impl":"native-win" (W-LOCK-4)'])
+        # in no other text is the mark taken out
+        for name, out in (("log.jsonl", b""), ("y", b'{"impl":"native-win","pid":7}')):
+            rp = self.replayer("--helper", "cmd=port")
+            self.writes({name: b'{"impl":"native-win","pid":7}\n'}, out)
+            r = self.record()
+            r["post"]["changed"] = [fentry(self.disk, "$TMP/" + name, b'{"pid":7}\n')]
+            self.assertEqual(rp.replay("rec.json", r, self.blobs)[0], "fail", name)
+
+    def test_prune_and_risk_on_windows(self):
+        ro = self.hr.replay_os
+        # the words are the helper's own
+        lib = os.path.join(HERE, "..", "..", "plugin", "helper", "lib", "skills")
+        for name, text in (("prune.pm", ro.PRUNE_REFUSED), ("risk.pm", ro.RISK_ASKS)):
+            with open(os.path.join(lib, name), encoding="utf-8") as f:
+                src = f.read()
+            for ln in text.decode().splitlines()[1:]:
+                self.assertIn("'{}'".format(ln[len("note: "):] if ln.startswith("note: ") else ln), src)
+        gone = fentry(self.disk, "$TMP/old", b"x")
+        listed = b"prune: deleting the files listed\n"
+
+        def run(call, was, out, code=0, files=None, windows=True, recorded=0, left=None):
+            self.hr.WINDOWS = windows
+            rp = self.replayer("--helper", "cmd=port")
+            self.writes(files or {}, out, code)
+            r = self.record(pre=[gone])
+            r.update(call=call, exit=recorded)
+            r["stdout"] = {"sha": self.disk.put(was)}
+            r["post"]["changed"] = left or []
+            r["post"]["removed"] = ["$TMP/old"] if call == ["prune", "--apply"] else []
+            return rp.replay("rec.json", r, self.blobs)
+        self.assertEqual(run(["prune", "--apply"], listed, ro.PRUNE_REFUSED, 3)[0], "pass")
+        self.assertEqual(run(["prune"], b"REFUSED: plan-changed\n", ro.PRUNE_REFUSED, 3, recorded=3)[0], "pass")
+        self.assertEqual(run(["prune"], listed, ro.PRUNE_REFUSED, 3, files={"row": b"x"})[0], "fail")       # it wrote
+        self.assertEqual(run(["prune"], listed, listed)[0], "fail")                                        # it listed
+        self.assertEqual(run(["prune"], listed, ro.PRUNE_REFUSED, 3, windows=False)[0], "fail")
+        said = b"REFUSED: protected-root\nx\n"
+        self.assertEqual(run(["prune"], said, said, 3, recorded=3)[0], "pass")
+        self.assertEqual(run(["prune"], said, ro.PRUNE_REFUSED, 3, recorded=3)[0], "fail")
+        row = b'{"ev":"risk","source":"foreign","result":"%s","classes":[%s]}\n'
+        before = row % (b"none", b"")
+        log = lambda last: {"w.jsonl": before + last}                                                       # noqa: E731
+        left = [fentry(self.disk, "$TMP/w.jsonl", before + before)]
+        none = b"risk: none (read-only)\n"
+        self.assertEqual(run(["risk"], none, ro.RISK_ASKS, files=log(row % (b"ask", b'"opaque"')), left=left)[0], "pass")
+        self.assertEqual(run(["risk"], none, none, files=log(before), left=left)[0], "fail")
+        self.assertEqual(run(["risk"], none, ro.RISK_ASKS, files=log(before), left=left)[0], "fail")
+        self.assertEqual(run(["risk"], none, none, files=log(before), left=left, windows=False)[0], "pass")
+        ask = b"risk: ask (gate)\n"
+        self.assertEqual(run(["risk"], ask, ask)[0], "pass")
+        self.assertEqual(run(["risk"], ask, ro.RISK_ASKS)[0], "fail")
+
+    def test_each_difference_of_a_record(self):
+        f = normalize.every_line_diff
+        self.assertEqual(f(b"a\nb\nc\nd", b"a\nx\nc\nd\ne"), ["- b", "+ x", "+ e"])
+        g = normalize.every_value_diff
+        self.assertEqual(g({"a": 1, "b": [1, 2], "c": "x"}, {"a": 2, "b": [1, 3], "d": None}),
+                         ["- $.a: 1", "+ $.a: 2", "- $.b[1]: 2", "+ $.b[1]: 3", '- $.c: "x"', "+ $.d: null"])
+        self.assertEqual(g([1, {"k": 2}, 3], [{"k": 2}, 4]), ["- $[]: 1", "- $[2..][0]: 3", "+ $[2..][0]: 4"])
+        # a second difference behind the first one of a file
+        rp = self.replayer("--helper", "cmd=port")
+        rp.every = {}
+        self.writes({"t": b"A\nb\nC\n"}, b"y\n", 3)
+        r = self.record()
+        r["post"]["changed"] = [fentry(self.disk, "$TMP/t", b"a\nb\nc\n")]
+        state, diffs = rp.replay("rec.json", r, self.blobs)
+        self.assertEqual((state, len(diffs)), ("fail", 3))
+        self.assertEqual(rp.every[r["id"]], ["exit 0 vs 3", "stdout: + y"] + ['post "$TMP/t": content: ' + x for x in ("- a", "+ A", "- c", "+ C")])
 
     def test_shares_of_the_records(self):
         a = self.hr.parse(["--records", self.work, "--share", "2/3", "--procs", "1"])

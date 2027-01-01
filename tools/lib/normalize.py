@@ -184,7 +184,7 @@ own run, kept from before the call, or other; the classes a time fits must meet)
 content (a NUL byte) byte for byte. Each difference names the first place it shows (for JSON,
 the first differing path).
 """
-import calendar, hashlib, json, math, re, time, zlib
+import calendar, difflib, hashlib, json, math, re, time, zlib
 
 TYPE = {dict: "object", list: "array", str: "string", bool: "boolean", int: "number", float: "number", type(None): "null"}
 NOT_WORD = rb"(?<![0-9A-Za-z])"
@@ -2336,6 +2336,44 @@ def first_line_diff(a, b):
     return "{} lines vs {}".format(len(la), len(lb))
 
 
+def every_line_diff(a, b):
+    """Every line that differs, `- <expected>` and `+ <actual>`, in order."""
+    la, lb = ([x.decode("utf-8", "backslashreplace") for x in t.split(b"\n")] for t in (a, b))
+    out = []
+    for op, i, j, k, m in difflib.SequenceMatcher(None, la, lb, autojunk=False).get_opcodes():
+        if op != "equal":
+            out += ["- " + x for x in la[i:j]] + ["+ " + x for x in lb[k:m]]
+    return out
+
+
+def every_value_diff(a, b, path="$", delta=0, t0s=(None, None)):
+    """Every place where two JSON values (after the rules) differ: value_diff for each leaf; a member or an item that
+    one side alone has is `- <place>: <value>` or `+ <place>: <value>`."""
+    def one(sign, p, v):
+        return "{} {}: {}".format(sign, p, json.dumps(v, sort_keys=True, ensure_ascii=False, default=repr))
+    if type(a) is dict and type(b) is dict:
+        out = []
+        for k in sorted(set(a) | set(b)):
+            p = "{}.{}".format(path, k)
+            out += [one("-", p, a[k])] if k not in b else [one("+", p, b[k])] if k not in a else \
+                every_value_diff(a[k], b[k], p, delta, t0s)
+        return out
+    if type(a) is list and type(b) is list:
+        if len(a) == len(b):
+            return [d for i, (x, y) in enumerate(zip(a, b)) for d in every_value_diff(x, y, "{}[{}]".format(path, i), delta, t0s)]
+        ta, tb = ([json.dumps(x, sort_keys=True, default=repr) for x in v] for v in (a, b))
+        out = []
+        for op, i, j, k, m in difflib.SequenceMatcher(None, ta, tb, autojunk=False).get_opcodes():
+            if op == "replace" and j - i == m - k:
+                out += every_value_diff(a[i:j], b[k:m], "{}[{}..]".format(path, i), delta, t0s)
+            elif op != "equal":
+                out += [one("-", "{}[]".format(path), x) for x in a[i:j]] + [one("+", "{}[]".format(path), x) for x in b[k:m]]
+        return out
+    if value_diff(a, b, path, delta, t0s) is None:
+        return []
+    return [one("-", path, a), one("+", path, b)]
+
+
 def _delta(na, nb, paths=(None, None), state=None):
     return ShiftCtx(na, nb, paths, state)
 
@@ -2391,21 +2429,25 @@ def _reorder(specs, ko, jv):
                 ko[i], jv[i] = ka_[slot], jb_[slot]
 
 
-def compare_bytes(name, a, b, na, nb, where=None, path=None, state=None, path_b=None):
+def compare_bytes(name, a, b, na, nb, where=None, path=None, state=None, path_b=None, every=False):
     """Differences between two outputs: typed JSON first (keys normalised), then values after
     the rules, then the JSON bytes (json_form: key order, whitespace, number and escape forms,
-    blank lines and the final newline); a text that is not JSON as bytes after the rules."""
+    blank lines and the final newline); a text that is not JSON as bytes after the rules. every: each
+    difference, not the first alone."""
     # the file each side's values sit in (digest-of: a given mark in a cache the call wrote
     # anew is checked like the side's own)
     na.cur_file, nb.cur_file = path, path_b or path
     try:
-        return _compare_bytes(name, a, b, na, nb, where, path, state, path_b)
+        return _compare_bytes(name, a, b, na, nb, where, path, state, path_b, every)
     finally:
         na.cur_file = nb.cur_file = None
 
 
-def _compare_bytes(name, a, b, na, nb, where=None, path=None, state=None, path_b=None):
+def _compare_bytes(name, a, b, na, nb, where=None, path=None, state=None, path_b=None, every=False):
     where = where or name
+
+    def lines(what, x, y):
+        return ["{}{}: {}".format(name, what, d) for d in (every_line_diff(x, y) if every else [first_line_diff(x, y)])]
     if b"\0" in a or b"\0" in b:
         # binary (stored without placeholders): no text rule applies
         return [] if a == b else ["{}: binary, {} bytes vs {} (sha256 {} vs {})".format(
@@ -2420,9 +2462,17 @@ def _compare_bytes(name, a, b, na, nb, where=None, path=None, state=None, path_b
             _reorder(specs, oa, ja)
             _reorder(specs, ob, jb)
         d = type_diff(oa, ob)
+        shifts = _delta(na, nb, (path, path_b or path), state)
+        if every:
+            ds = every_value_diff(ja, jb, delta=shifts, t0s=_t0s(na, nb))
+            # (a type alone can differ where the values read the same: 1 and "1" under a rule)
+            if d and not ds:
+                ds = ["type " + d]
+            if ds:
+                return ["{}: {}".format(name, x) for x in ds]
         if d:
             return ["{}: JSON type {}".format(name, d)]
-        d = value_diff(ja, jb, delta=_delta(na, nb, (path, path_b or path), state), t0s=_t0s(na, nb))
+        d = value_diff(ja, jb, delta=shifts, t0s=_t0s(na, nb))
         if d:
             return ["{}: JSON value {}".format(name, d)]
         if a == b:
@@ -2430,7 +2480,8 @@ def _compare_bytes(name, a, b, na, nb, where=None, path=None, state=None, path_b
         fa, fb = na.json_form(a, ka, "json", specs), nb.json_form(b, kb, "json", specs)
         if fa is None or fb is None:
             fa, fb = na.text(a, where), nb.text(b, where)
-        return [] if fa == fb else ["{}: JSON bytes {}".format(name, first_line_diff(fa, fb))]
+        return [] if fa == fb else lines(": JSON bytes", fa, fb) if every else \
+            ["{}: JSON bytes {}".format(name, first_line_diff(fa, fb))]
     if ka != kb and ka and kb:
         return ["{}: JSON {} vs {}".format(name, ka, kb)]
     ta, tb = na.text(a, where), nb.text(b, where)
@@ -2439,7 +2490,7 @@ def _compare_bytes(name, a, b, na, nb, where=None, path=None, state=None, path_b
         if clocks_ok(ca, cb, *_t0s(na, nb)):
             return []
         return ["{}: real-clock times {} vs {}".format(name, ca[:4], cb[:4])]
-    return ["{}: {}".format(name, first_line_diff(ta, tb))]
+    return lines("", ta, tb)
 
 
 def _t0s(na, nb):
@@ -3189,7 +3240,8 @@ def _modes_differ(a, b, windows):
     return a != b if ra is None or rb is None else ra != rb
 
 
-def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stock_refresh=None, windows=False, times=None, native=False):
+def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stock_refresh=None, windows=False, times=None, native=False,
+                 every=False):
     """Differences between two records of the same call (expected a, actual b). mode "compare":
     two recordings (tools/golden-record --compare); "replay": a recording and a replay of it.
     stock_refresh (a replay of another helper than the reference): a callable that, given the
@@ -3200,12 +3252,13 @@ def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stoc
     windows: the actual side ran on Windows, so of a mode only the read-only bit is compared.
     native: the actual side is a native helper's: an index that it kept and the recorded refresh call
     replaced is PF-1, no difference.
+    every: each difference in a text or a JSON value, not its first alone (what a --known entry has to name).
     times (a dict), when given, gets the seconds spent added: `define` (the values the inputs
     pin and each side's definitions), `prime` (each side's numbering) and `compare` (the rest)."""
     c0 = time.monotonic()
     phases = {} if times is not None else None
     try:
-        return _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, phases, native)
+        return _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, phases, native, every)
     finally:
         if times is not None:
             for k, v in phases.items():
@@ -3213,7 +3266,7 @@ def diff_records(ra, ba, rb, bb, rules, used=None, pre=True, mode="replay", stoc
             times["compare"] = times.get("compare", 0.0) + (time.monotonic() - c0) - sum(phases.values())
 
 
-def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, times, native=False):
+def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows, times, native=False, every=False):
     clockless = ra.get("clock", {}).get("now") is None
     c0 = time.monotonic()
     pinned = pinned_inputs(rules, ra, ba) if mode != "compare" else {}
@@ -3269,7 +3322,7 @@ def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows
         a, b = blob(ba, ra.get(f)), blob(bb, rb.get(f))
         if a is None and b is None:
             continue
-        out += compare_bytes(f, a or b"", b or b"", na, nb)
+        out += compare_bytes(f, a or b"", b or b"", na, nb, every=every)
     if "helper" not in ignored and (ra.get("helper") or {}).get("selected") != (rb.get("helper") or {}).get("selected"):
         out.append("helper {} vs {}".format(ra.get("helper"), rb.get("helper")))
     git_hist = _rule_on(rules, "git-history", na)
@@ -3428,7 +3481,7 @@ def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows
                 a, b = _drop_cut_rows(a, crow, da), _drop_cut_rows(b, crow, db)
             out += ["{}: {}".format(where, d) for d in compare_bytes("content", a, b, na, nb,
                                                                        "content:git-log" if kind == "content:git-log" else "content",
-                                                                       ka[nk], label, kb[nk])]
+                                                                       ka[nk], label, kb[nk], every)]
     return out
 
 

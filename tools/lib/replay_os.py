@@ -35,11 +35,15 @@ library only.
   not read), when it configures or names a `#!` queue program (W-PROC-4), when its pre-state holds a
   record of a native Windows helper (the recorded answer is another system's view of it), or when the
   answer is that restarts are not offered on this OS. The pid records the recording helper wrote are
-  this helper's own in the replay, so they get `"impl":"native-win"` (platform.json W-LOCK-4), read
-  back as nothing. What the recorded call answers by its OS is set to Windows's answer: no machine id
-  in a load record, `restart on update: not available on Windows yet`, and no read-only mode (W-FS-1:
-  modes mean nothing there). dev:ino holds the volume's 32-bit serial (H-5), which Python's st_dev is not.
-- On every OS a helper that is no Perl writes no list of loaded Perl modules (PERL_ONLY).
+  this helper's own in the replay, so they get `"impl":"native-win"` (platform.json W-LOCK-4). Read
+  back, it is taken out of pid records alone, and a pid record without it is a difference (unmarked).
+  What the recorded call answers by its OS is set to Windows's answer: no machine id
+  in a load record, `restart on update: not available on Windows yet`, no read-only mode (W-FS-1:
+  modes mean nothing there), `prune`'s refusal there with nothing touched, and `risk` asking where it
+  said `none`. dev:ino holds the volume's 32-bit serial (H-5), which Python's st_dev is not.
+- On every OS a helper that is no Perl writes no list of loaded Perl modules (PERL_ONLY), and how often
+  it starts git is its own matter: the `git` lines of the case's step trace are left out on both sides
+  (git_starts_aside), and nothing else of it.
 - remove_tree removes a tree whose files or folders are read-only, without the chmod program:
   os.chmod clears the read-only attribute on Windows and adds the owner's write bit on unix.
 - On Windows the replay keeps one form of a path, W-PATH-1's `C:/...` (post_path,
@@ -1339,6 +1343,13 @@ PERL_ONLY = ("STORE_TEST_INC_OUT", "STORE_TEST_PERL_INC_OUT")
 # the cases' stand-ins for Perl under Git Bash: its OS name, drive mount, pid map and /proc
 MSYS_SEAMS = ("STORE_TEST_CYGDRIVE", "STORE_TEST_NO_CYGWIN", "STORE_TEST_PROC_ROOT", "STORE_TEST_WINPIDS")
 IMPL = b'"impl":"native-win"'
+# what prune prints on Windows (skills/prune.pm _not_on_windows, prune.rs not_on_windows)
+PRUNE_REFUSED = (b"REFUSED: prune-on-windows\n"
+                 b"nothing listed, nothing deleted: prune does not run on Windows yet, where a path has more spellings\n"
+                 b"than it can read, so it could delete a file that a handoff cites\n")
+# what risk prints on Windows for a command that it finds harmless elsewhere (skills/risk.pm classify)
+RISK_ASKS = (b"risk: ask (opaque)\n"
+             b"note: on Windows this check cannot read every path yet, so a command that looks harmless asks too\n")
 RESTART_LINE = re.compile(rb"(?m)^restart on update: .*(?:\n  (?:install|then start sessions with): .*)*$")
 NO_RESTART = b"restart on update: not available on Windows yet"
 
@@ -1376,11 +1387,67 @@ def native_expected(rec, blobs, put, windows):
         if out and out.get("sha") and blobs.has(out["sha"]):
             was = blobs.get(out["sha"])
             now = RESTART_LINE.sub(NO_RESTART, was)
+            call = [_text(a) for a in rec.get("call") or []][:1]
+            if call == ["prune"] and rec.get("exit") in (0, 3) and \
+                    (not was.startswith(b"REFUSED: ") or was.startswith(b"REFUSED: plan-changed")):
+                # past its usage and protected-path refusals it does nothing at all there
+                trace = env.get("STORE_TEST_TRACE")
+                return dict(rec, exit=3, stdout={"sha": put(PRUNE_REFUSED), "raw256": callrec.sha256(PRUNE_REFUSED)},
+                            post=dict(post, changed=[e for e in changed if trace and e["path"] == trace], removed=[]))
+            if call == ["risk"] and was.startswith(b"risk: none ("):
+                now = RISK_ASKS
+                changed = [_risk_row_asks(e, blobs, put) for e in changed]
             if now != was:
                 out = {"sha": put(now), "raw256": callrec.sha256(now)}
     if out is rec.get("stdout") and changed == (post.get("changed") or []):
         return rec
     return dict(rec, stdout=out, post=dict(post, changed=changed))
+
+
+def _risk_row_asks(e, blobs, put):
+    """The log with the call's own row (the last `risk` one) as the answer that asks has it."""
+    if not _text(e["path"]).endswith(".jsonl") or not e.get("sha") or not blobs.has(e["sha"]):
+        return e
+    was = blobs.get(e["sha"])
+    at = was.rfind(b'"ev":"risk"')
+    if at < 0:
+        return e
+    at = was.rfind(b"\n", 0, at) + 1
+    end = was.find(b"\n", at)
+    end = len(was) if end < 0 else end
+    row = was[at:end].replace(b'"result":"none"', b'"result":"ask"').replace(b'"classes":[]', b'"classes":["opaque"]')
+    now = was[:at] + row + was[end:]
+    return e if now == was else dict(e, sha=put(now), raw256=callrec.sha256(now), size=len(now))
+
+
+def git_starts_aside(rec, actual, blobs, mem):
+    """(rec, whether anything was left out): the step trace of the case (STORE_TEST_TRACE, a line for each
+    child) without its `git` lines, on both sides; a trace that held nothing else is no file then. How
+    often a native helper starts git for an answer is its own matter; what it answers, writes and
+    leaves is compared as ever, and the other lines of the trace too. actual changes in place."""
+    trace = (rec.get("env") or {}).get("STORE_TEST_TRACE")
+    if trace is None:
+        return rec, False
+    n = [0, 0]
+
+    def without(entries, side, store):
+        out = []
+        for e in entries:
+            if e.get("path") == trace and e.get("kind") == "file" and e.get("sha") and store.has(e["sha"]):
+                lines = store.get(e["sha"]).split(b"\n")
+                keep = [x for x in lines if x != b"git"]
+                if len(keep) < len(lines):
+                    n[side] = len(lines) - len(keep)
+                    b = b"\n".join(keep)
+                    if not b:
+                        continue
+                    e = dict(e, sha=mem.put(b), raw256=callrec.sha256(b), size=len(b))
+            out.append(e)
+        return out
+    post = rec.get("post") or {}
+    out = dict(rec, pre=without(rec.get("pre") or [], 0, blobs), post=dict(post, changed=without(post.get("changed") or [], 0, blobs)))
+    actual["post"]["changed"] = without(actual["post"]["changed"], 1, mem)
+    return (out if n[0] else rec), n[0] != n[1]
 
 
 def _windows_entry(e, blobs, put):
@@ -1423,10 +1490,7 @@ def native_state(restored):
             continue
         with open(p, "rb") as f:
             was = f.read()
-        owner = t.endswith(".jsonl")
-        now = re.sub(rb'("owner"\s*:\s*\{)(\s*"pid"\s*:)', rb"\1" + IMPL + rb",\2", was) if owner else was
-        if not owner and was.startswith(b"{") and b'"impl"' not in was:
-            now = re.sub(rb'"pid"\s*:', lambda m: IMPL + b"," + m.group(0), was, count=1)
+        now = marked(t, was)
         if now == was:
             continue
         st = os.stat(p)
@@ -1437,8 +1501,28 @@ def native_state(restored):
             x["raw256"] = callrec.sha256(now)
 
 
+def pid_record(path):
+    """Whether a file's path (bytes, either separator) is one of a pid record."""
+    return bool(PID_FILE.search(os.fsdecode(path).replace("\\", "/")))
+
+
+def marked(path, was):
+    """The pid record (or the job rows) at path with `"impl":"native-win"` where a pid stands without an impl."""
+    if path.endswith(".jsonl"):
+        return re.sub(rb'("owner"\s*:\s*\{)(\s*"pid"\s*:)', rb"\1" + IMPL + rb",\2", was)
+    if was.startswith(b"{") and b'"impl"' not in was:
+        return re.sub(rb'"pid"\s*:', lambda m: IMPL + b"," + m.group(0), was, count=1)
+    return was
+
+
+def unmarked(path, data):
+    """Whether a pid record at path, as a native Windows helper left it, names a process without the mark by
+    which the Perl helper tells that pid from its own (W-LOCK-4)."""
+    return pid_record(path) and marked(os.fsdecode(path).replace("\\", "/"), data) != data
+
+
 def drop_impl(b):
-    """A text this helper left, without what native_state and the helper itself add to a pid record."""
+    """A pid record without the mark that native_state and the helper itself give it."""
     return b.replace(IMPL + b",", b"").replace(b"," + IMPL, b"") if IMPL in b else b
 
 

@@ -42,6 +42,7 @@ class Known(unittest.TestCase):
     def run_records(self, answers, rows, native=True):
         """(exit code, output): a replay whose records (id: (call, state, differences)) answer so."""
         self.write(*rows)
+        err = io.StringIO()
         recs = [("p", rec(i, *call)) for i, (call, _, _) in answers.items()]
         rp = types.SimpleNamespace(notes=[], git_here=True, native=native, msys=False, msys_paths=None, pid1=None, used={},
                                    is_stock=False, reference="none", runner_pid1=None, close=lambda: None,
@@ -49,10 +50,13 @@ class Known(unittest.TestCase):
         args = HR.parse(["--helper", "cmd=port", "--known", self.list])
         out = io.StringIO()
         with mock.patch.object(HR.callrec, "iter_records", lambda root: recs), mock.patch.object(HR, "Replayer", lambda *a, **k: rp), \
-                contextlib.redirect_stdout(out):
-            return HR.run_records(args), out.getvalue()
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                return HR.run_records(args), out.getvalue()
+            except SystemExit as e:
+                return e.code, err.getvalue()
 
-    ROW = {"record": "AT-X (a case)/3/1", "command": "hook Stop", "reason": "the disk says so"}
+    ROW = {"record": "AT-X (a case)/3/1", "command": "hook Stop", "reason": "the disk says so", "differs": ["stdout: a vs b"]}
     FAILS = {"AT-X (a case)#7/3/1": (("hook", "Stop"), "fail", ["stdout: a vs b"])}
 
     def test_a_named_difference_is_no_failure(self):
@@ -61,9 +65,33 @@ class Known(unittest.TestCase):
         self.assertIn("KNOWN AT-X (a case)#7/3/1: stdout: a vs b (the disk says so)", out)
 
     def test_an_unnamed_difference_fails(self):
-        code, out = self.run_records(self.FAILS, [dict(self.ROW, record="AT-X (a case)/4/1")])
+        both = dict(self.FAILS, **{"AT-X (a case)#7/4/1": (("hook", "Stop"), "fail", ["stdout: a vs b"])})
+        code, out = self.run_records(both, [dict(self.ROW, record="AT-X (a case)/4/1")])
         self.assertEqual(code, 1)
         self.assertIn("FAIL AT-X (a case)#7/3/1: ", out)
+
+    def test_another_difference_of_a_named_record_fails(self):
+        two = {"AT-X (a case)#7/3/1": (("hook", "Stop"), "fail", ["stdout: a vs b", "exit 0 vs 3"])}
+        code, out = self.run_records(two, [self.ROW])
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL AT-X (a case)#7/3/1: --known does not name this difference: exit 0 vs 3", out)
+        self.assertIn('DIFFERS AT-X (a case)#7/3/1 ["stdout: a vs b", "exit 0 vs 3"]', out)
+        self.assertEqual(self.run_records(two, [dict(self.ROW, differs=["stdout: a vs b", "exit 0 vs 3"])])[0], 0)
+        code, out = self.run_records(self.FAILS, [dict(self.ROW, differs=["stdout: a vs b", "exit 0 vs 3"])])
+        self.assertEqual(code, 1)
+        self.assertIn("--known names a difference that is not there: exit 0 vs 3", out)
+
+    def test_what_a_difference_says(self):
+        for text, line, same in (("logs <n> B in <n>", "logs 773 B in 2.5", True), ("logs <n> B", "logs x B", False),
+                                 ("a <...> b", "a 1\n2 b", True), ("a.b", "axb", False), ("$.x[0]", "$.x[0]", True),
+                                 ("$.x", "$.x: 1", False)):
+            self.assertEqual(bool(HR.difference_rx(text).fullmatch(line)), same, (text, line))
+
+    def test_a_call_that_hangs_is_never_known(self):
+        for state in ("timeout", "n/a:windows", "skip:concurrent"):
+            code, out = self.run_records({"AT-X (a case)#7/3/1": (("hook", "Stop"), state, ["stdout: a vs b"])}, [self.ROW])
+            self.assertEqual(code, 1, state)
+            self.assertNotIn("KNOWN ", out)
 
     def test_a_named_record_that_passes_fails(self):
         code, out = self.run_records({"AT-X (a case)#7/3/1": (("hook", "Stop"), "pass", [])}, [self.ROW])
@@ -78,10 +106,20 @@ class Known(unittest.TestCase):
     def test_the_list_is_a_native_helpers(self):
         self.assertEqual(self.run_records(self.FAILS, [self.ROW], native=False)[0], 1)
 
+    def test_a_name_that_no_record_has_is_refused(self):
+        code, err = self.run_records(self.FAILS, [self.ROW, dict(self.ROW, record="AT-Gone/1/1")])
+        self.assertNotIn(code, (0, 1))
+        self.assertIn("no record of this recording is AT-Gone/1/1", err)
+        # a part of a recording says nothing of the rest
+        self.write(dict(self.ROW, record="AT-Gone/1/1"))
+        self.assertEqual(list(HR.read_known(self.list, ["AT-Y#1/1/1"])), ["AT-Gone/1/1"])
+
     def test_entries_that_are_refused(self):
         ids = ["AT-X (a case)#7/3/1", "AT-Y#1/1/1", "AT-Y#2/1/1"]
         for rows, why in (([dict(self.ROW, reason=" ")], "an entry is"), ([{"record": "AT-X"}], "an entry is"),
-                          ([dict(self.ROW, leg="both")], "an entry is"), ([dict(self.ROW, note="x")], "an entry is"),
+                          ([dict(self.ROW, differs=[])], "an entry is"), ([dict(self.ROW, differs="x")], "an entry is"),
+                          ([{k: v for k, v in self.ROW.items() if k != "differs"}], "an entry is"),
+                          ([dict(self.ROW, differs=["a", 1])], "an entry is"), ([dict(self.ROW, leg="both")], "an entry is"), ([dict(self.ROW, note="x")], "an entry is"),
                           ([self.ROW, self.ROW], "listed twice"), ([self.ROW, dict(self.ROW, leg="hidden")], "listed twice"),
                           ([dict(self.ROW, record="AT-Y/1/1")], "names 2 records")):
             self.write(*rows)
@@ -101,8 +139,13 @@ class Known(unittest.TestCase):
     def test_the_shipped_list_reads(self):
         path = os.path.join(REPO, "tests", "windows", "replay-known.json")
         with open(path, encoding="utf-8") as f:
-            n = len(json.load(f)["known"])
-        self.assertLessEqual(len(HR.read_known(path, [])), n)
+            rows = json.load(f)["known"]
+        self.assertTrue(rows)
+        for leg, sh in (("present", "C:/Git/bin/sh.exe"), ("hidden", None)):
+            with mock.patch.object(HR, "WINDOWS", True), mock.patch.object(HR.shutil, "which", {"sh": sh}.get):
+                got = HR.read_known(path, [])
+            self.assertEqual(sorted(got), sorted(r["record"] for r in rows if r.get("leg") in (None, leg)), leg)
+            self.assertTrue(got, leg)
 
 
 class Alone(unittest.TestCase):
@@ -126,8 +169,9 @@ class Alone(unittest.TestCase):
         return code, out.getvalue(), seen
 
     @staticmethod
-    def total(n, ok, bad):
-        return "REPLAY: {} ({} records: {} pass, {} fail, 0 skipped; helper x)".format("FAIL" if bad else "PASS", n, ok, bad)
+    def total(n, ok, bad, known=0):
+        return "REPLAY: {} ({} records: {} pass, {} fail, {} known (--known), {} skipped; helper x)".format(
+            "FAIL" if bad else "PASS", n, ok, bad, known, n - ok - bad - known)
 
     LATE = "FAIL AT-A (b: c)#3/4/1: post trace: late"
     GOOD = ([total.__func__(5, 5, 0)], 0)
@@ -150,16 +194,22 @@ class Alone(unittest.TestCase):
         self.assertNotIn("PASSED ALONE", out)
 
     def test_a_run_alone_that_ran_something_else_settles_nothing(self):
-        for alone in (([], 0), ([self.total(0, 0, 0)], 0), ([self.total(1, 1, 0)], 1), ([self.total(1, 1, 0)], 2)):
+        for alone in (([], 0), ([self.total(0, 0, 0)], 0), ([self.total(1, 1, 0)], 1), ([self.total(1, 1, 0)], 2),
+                      ([self.total(1, 0, 0)], 0)):       # (one that was skipped)
             with self.subTest(alone):
                 self.assertEqual(self.go([([self.LATE, self.total(5, 4, 1)], 1), self.GOOD], alone)[0], 1)
+
+    def test_a_named_difference_alone_counts_as_one(self):
+        code, out, _ = self.go([([self.LATE, self.total(5, 4, 1)], 1), self.GOOD], ([self.total(1, 0, 0, 1)], 0))
+        self.assertEqual(code, 0)
+        self.assertIn("(10 records: 9 pass, 0 fail, 1 known", out)
 
     def test_no_run_alone(self):
         many = ["FAIL AT-A#3/{}/1: x".format(i) for i in range(HR.ALONE_MAX + 1)]
         for first in ((many + [self.total(50, 9, 41)], 1),           # a broad break
                       ([self.LATE], 1),                              # a process that died before its sum
                       ([self.total(5, 4, 1)], 1),                    # a failure with no line of its own
-                      ([self.LATE, self.total(5, 4, 1)], 3)):        # another exit
+                      ([self.LATE, self.total(5, 4, 1)], 3)):        # another exit: a stand-in that did not start
             with self.subTest(first[1]):
                 code, out, seen = self.go([first, self.GOOD])
                 self.assertEqual((code, len(seen)), (1, 2), out)
