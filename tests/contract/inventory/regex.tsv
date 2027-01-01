@@ -2852,51 +2852,51 @@ plugin/helper/lib/skills/risk.pm:201	classify	1	subst	g	-	\s	-	-	-	-	linear	-	s/
 plugin/helper/lib/skills/risk.pm:203	classify	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ro)	$ro)		if ($seg =~ $ro) {
 plugin/helper/lib/skills/risk.pm:209	classify	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tb)	$tb)		if ($seg =~ $tb) {
 plugin/helper/lib/skills/risk.pm:234	classify	1	subst	r	-	-	-	-	-	/r	linear	-	s/; a test or build run asks\z/; a recorded command asks too/r		push @notes, $note =~ s/; a test or build run asks\z/; a recorded command asks too/r;
-plugin/helper/lib/skills/risk.pm:280	_prod_read_cmd	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s+|\s+\z//g		(my $c = $cmd) =~ s/\A\s+|\s+\z//g;
-plugin/helper/lib/skills/risk.pm:281	_prod_read_cmd	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$SEG_SPLIT ; -	$SEG_SPLIT ; /\A[`"']/		return 0 if $c eq '' || $c =~ $SEG_SPLIT || $c =~ /\A[`"']/;
-plugin/helper/lib/skills/risk.pm:282	_prod_read_cmd	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ro	$ro		return 1 if $c =~ $ro;
-plugin/helper/lib/skills/risk.pm:296	_words	1	match	-	-	\s	-	-	-	-	linear	-	/\s/		if ($c =~ /\s/) { push @w, $cur if defined $cur; undef $cur; next }
-plugin/helper/lib/skills/risk.pm:308	_words	1	match	-	-	-	-	-	-	-	linear	-	/["\\\$`]/		$i++ if substr($seg, $i, 1) eq '\\' && $i + 1 < $n && substr($seg, $i + 1, 1) =~ /["\\\$`]/;
-plugin/helper/lib/skills/risk.pm:325	_forms	1	subst	gs	-	-	-	-	-	-	linear	-	s/\\(.)/$1/gs		(my $dq = $cmd) =~ s/\\(.)/$1/gs;
-plugin/helper/lib/skills/risk.pm:326	_forms	1	tr	d	-	-	-	-	-	-	tr	-	"' -> 		$dq =~ tr/"'//d;
-plugin/helper/lib/skills/risk.pm:329	_forms	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:\|\||&&|[|;&\n])\z/		next if $x =~ /\A(?:\|\||&&|[|;&\n])\z/;
-plugin/helper/lib/skills/risk.pm:330	_forms	1	subst	e	-	\s,\S	-	-	-	e	linear	-	s/\A(\s*)(\S+)((?:\s+\S+)?)/$1 . lc($2) . lc($3)/e		$x =~ s/\A(\s*)(\S+)((?:\s+\S+)?)/$1 . lc($2) . lc($3)/e;
-plugin/helper/lib/skills/risk.pm:341	_outside	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $abs = $p =~ m{\A/} ? $p : "$cwd/$p";
-plugin/helper/lib/skills/risk.pm:363	_read_outside	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $abs = $p =~ m{\A/} ? $p : "$cwd/$p";
-plugin/helper/lib/skills/risk.pm:376	_path_parts	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		return ($t) unless $t =~ /\A-/;
-plugin/helper/lib/skills/risk.pm:377	_path_parts	1	match	s	-	-	-	-	-	-	linear	-	/\A--?[A-Za-z0-9][A-Za-z0-9_-]*=(.+)\z/s		return ($1) if $t =~ /\A--?[A-Za-z0-9][A-Za-z0-9_-]*=(.+)\z/s;
-plugin/helper/lib/skills/risk.pm:378	_path_parts	1	match	-	-	-	-	-	-	-	linear	-	/\A--/		return () if $t =~ /\A--/ || index($t, '/') < 0;
-plugin/helper/lib/skills/risk.pm:382	_path_parts	1	match	-	-	-	-	-	-	-	linear	-	/[A-Za-z0-9]/		last unless substr($t, $i - 1, 1) =~ /[A-Za-z0-9]/;
-plugin/helper/lib/skills/risk.pm:392	_steps_out	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.(?:/|\z)}		return 0 unless $p =~ m{(?:\A|/)\.\.(?:/|\z)};
-plugin/helper/lib/skills/risk.pm:393	_steps_out	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	m{\A/} ; m{/}		my @c = $p =~ m{\A/} ? () : grep { $_ ne '' } split m{/}, $cwd;
-plugin/helper/lib/skills/risk.pm:409	_write_outside	1	match	g	-	\s,\S	-	\d	-	-	linear	-	/(?:\d?>>?|&>)\s*("[^"]*"|\S+)/g		while ($seg =~ /(?:\d?>>?|&>)\s*("[^"]*"|\S+)/g) { push @targets, $1 }
-plugin/helper/lib/skills/risk.pm:415	_write_outside	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A-/ ; /\A--?[a-z-]+=/		next if !defined $t || $t =~ /\A-/ && $t !~ /\A--?[a-z-]+=/;
-plugin/helper/lib/skills/risk.pm:416	_write_outside	1	subst	-	-	-	-	-	-	-	linear	-	s/\A--?[a-z-]+=//		$t =~ s/\A--?[a-z-]+=//;
-plugin/helper/lib/skills/risk.pm:417	_write_outside	1	subst	-	-	-	-	-	-	-	linear	-	s/\Aof=//		$t =~ s/\Aof=//;
-plugin/helper/lib/skills/risk.pm:422	_write_outside	1	subst	g	-	-	-	-	-	-	linear	-	s/\A"|"\z//g		$t =~ s/\A"|"\z//g;
-plugin/helper/lib/skills/risk.pm:424	_write_outside	1	match	-	-	-	-	-	-	-	linear	-	m{\A(?:~|\$HOME|\$\{HOME\}|/|\.\.(?:/|\z))}		return 1 if $t =~ m{\A(?:~|\$HOME|\$\{HOME\}|/|\.\.(?:/|\z))};
-plugin/helper/lib/skills/risk.pm:426	_write_outside	1	match	-	-	-	-	-	-	-	linear	-	m{/}		my $dir = $t =~ m{/} ? File::Basename::dirname($t) : '.';
-plugin/helper/lib/skills/risk.pm:428	_write_outside	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $abs = $t =~ m{\A/} ? $t : "$cwd/$t";
-plugin/helper/lib/skills/risk.pm:463	_defined_target	1	match	m	-	-	-	-	-	-	fancy:lookahead	\Q$t	/^\Q$t\E[ \t]*(?:[ \t][^:=\n]*)?::?(?![=])/m		return ($text =~ /^\Q$t\E[ \t]*(?:[ \t][^:=\n]*)?::?(?![=])/m) ? 1 : 0;
-plugin/helper/lib/skills/risk.pm:479	_defined_target	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:npm|pnpm|yarn)\z/		if ($w[0] =~ /\A(?:npm|pnpm|yarn)\z/) {
-plugin/helper/lib/skills/risk.pm:487	_defined_target	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:cargo|go|pytest|python3?)\z/		return 1 if $w[0] =~ /\A(?:cargo|go|pytest|python3?)\z/;
-plugin/helper/lib/skills/risk.pm:511	_build_dirty	1	subst	-	-	-	-	-	-	-	linear	-	s/\A.* -> //		$p =~ s/\A.* -> //;
-plugin/helper/lib/skills/risk.pm:512	_build_dirty	1	subst	g	-	-	-	-	-	-	linear	-	s/\A"|"\z//g		$p =~ s/\A"|"\z//g;
-plugin/helper/lib/skills/risk.pm:513	_build_dirty	1	dyn =~	-	?	?	?	?	?	-	dynamic	$BUILD_DEF_RE	$BUILD_DEF_RE		push @f, $p if $p =~ $BUILD_DEF_RE;
-plugin/helper/lib/skills/risk.pm:542	start_heads	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{7,64}\z/		$h{$wt} = (defined $hd && !ref $hd && $hd =~ /\A[0-9a-f]{7,64}\z/) ? $hd : undef;
-plugin/helper/lib/skills/risk.pm:559	_start_changed	2	dyn =~ ; split	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$BUILD_DEF_RE ; -	$BUILD_DEF_RE ; /\0/		return { known => 1, files => [grep { $_ ne '' && $_ =~ $BUILD_DEF_RE } split /\0/, $r->{out}] };
-plugin/helper/lib/skills/risk.pm:591	_protected_push	1	qr	-	-	-	-	-	-	-	dynamic	$pbr	qr/$pbr/		my $pre = defined $pbr ? eval { qr/$pbr/ } : undef;
-plugin/helper/lib/skills/risk.pm:607	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A--(?:all|mirror|branches)\z/		return 1 if $t =~ /\A--(?:all|mirror|branches)\z/;
-plugin/helper/lib/skills/risk.pm:608	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		next if $t =~ /\A-/;
-plugin/helper/lib/skills/risk.pm:615	_protected_push	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/:/ ; /:/		my $d = $rs =~ /:/ ? (split /:/, $rs, 2)[1] : $rs;
-plugin/helper/lib/skills/risk.pm:616	_protected_push	1	subst	-	-	-	-	-	-	-	linear	-	s/\A\+//		$d =~ s/\A\+//;
-plugin/helper/lib/skills/risk.pm:617	_protected_push	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/heads/}}		$d =~ s{\Arefs/heads/}{};
-plugin/helper/lib/skills/risk.pm:618	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A:/		return 1 if $d eq '' && $rs !~ /\A:/;
-plugin/helper/lib/skills/risk.pm:619	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	m{\Arefs/tags/}		next if $d eq '' || $d =~ m{\Arefs/tags/};
-plugin/helper/lib/skills/risk.pm:629	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	m{\A[^/]+/(.+)\z}		push @dst, $1 if defined $u && $u =~ m{\A[^/]+/(.+)\z};
-plugin/helper/lib/skills/risk.pm:633	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]+\z/		if (defined $top && $remote =~ /\A[A-Za-z0-9._-]+\z/) {
-plugin/helper/lib/skills/risk.pm:635	_protected_push	1	subst	-	-	-	-	-	-	-	linear	\Q$remote	s{\A\Q$remote\E/}}		$def =~ s{\A\Q$remote\E/}{} if defined $def;
-plugin/helper/lib/skills/risk.pm:646	_protected_push	1	dyn =~	-	?	?	?	?	?	-	dynamic	$pre	$pre		return 1 if !defined $pre || lc($d) =~ $pre;
+plugin/helper/lib/skills/risk.pm:284	_prod_read_cmd	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s+|\s+\z//g		(my $c = $cmd) =~ s/\A\s+|\s+\z//g;
+plugin/helper/lib/skills/risk.pm:285	_prod_read_cmd	2	dyn =~ ; match	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$SEG_SPLIT ; -	$SEG_SPLIT ; /\A[`"']/		return 0 if $c eq '' || $c =~ $SEG_SPLIT || $c =~ /\A[`"']/;
+plugin/helper/lib/skills/risk.pm:286	_prod_read_cmd	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ro	$ro		return 1 if $c =~ $ro;
+plugin/helper/lib/skills/risk.pm:300	_words	1	match	-	-	\s	-	-	-	-	linear	-	/\s/		if ($c =~ /\s/) { push @w, $cur if defined $cur; undef $cur; next }
+plugin/helper/lib/skills/risk.pm:312	_words	1	match	-	-	-	-	-	-	-	linear	-	/["\\\$`]/		$i++ if substr($seg, $i, 1) eq '\\' && $i + 1 < $n && substr($seg, $i + 1, 1) =~ /["\\\$`]/;
+plugin/helper/lib/skills/risk.pm:329	_forms	1	subst	gs	-	-	-	-	-	-	linear	-	s/\\(.)/$1/gs		(my $dq = $cmd) =~ s/\\(.)/$1/gs;
+plugin/helper/lib/skills/risk.pm:330	_forms	1	tr	d	-	-	-	-	-	-	tr	-	"' -> 		$dq =~ tr/"'//d;
+plugin/helper/lib/skills/risk.pm:333	_forms	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:\|\||&&|[|;&\n])\z/		next if $x =~ /\A(?:\|\||&&|[|;&\n])\z/;
+plugin/helper/lib/skills/risk.pm:334	_forms	1	subst	e	-	\s,\S	-	-	-	e	linear	-	s/\A(\s*)(\S+)((?:\s+\S+)?)/$1 . lc($2) . lc($3)/e		$x =~ s/\A(\s*)(\S+)((?:\s+\S+)?)/$1 . lc($2) . lc($3)/e;
+plugin/helper/lib/skills/risk.pm:345	_outside	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $abs = $p =~ m{\A/} ? $p : "$cwd/$p";
+plugin/helper/lib/skills/risk.pm:367	_read_outside	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $abs = $p =~ m{\A/} ? $p : "$cwd/$p";
+plugin/helper/lib/skills/risk.pm:380	_path_parts	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		return ($t) unless $t =~ /\A-/;
+plugin/helper/lib/skills/risk.pm:381	_path_parts	1	match	s	-	-	-	-	-	-	linear	-	/\A--?[A-Za-z0-9][A-Za-z0-9_-]*=(.+)\z/s		return ($1) if $t =~ /\A--?[A-Za-z0-9][A-Za-z0-9_-]*=(.+)\z/s;
+plugin/helper/lib/skills/risk.pm:382	_path_parts	1	match	-	-	-	-	-	-	-	linear	-	/\A--/		return () if $t =~ /\A--/ || index($t, '/') < 0;
+plugin/helper/lib/skills/risk.pm:386	_path_parts	1	match	-	-	-	-	-	-	-	linear	-	/[A-Za-z0-9]/		last unless substr($t, $i - 1, 1) =~ /[A-Za-z0-9]/;
+plugin/helper/lib/skills/risk.pm:396	_steps_out	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.(?:/|\z)}		return 0 unless $p =~ m{(?:\A|/)\.\.(?:/|\z)};
+plugin/helper/lib/skills/risk.pm:397	_steps_out	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	m{\A/} ; m{/}		my @c = $p =~ m{\A/} ? () : grep { $_ ne '' } split m{/}, $cwd;
+plugin/helper/lib/skills/risk.pm:413	_write_outside	1	match	g	-	\s,\S	-	\d	-	-	linear	-	/(?:\d?>>?|&>)\s*("[^"]*"|\S+)/g		while ($seg =~ /(?:\d?>>?|&>)\s*("[^"]*"|\S+)/g) { push @targets, $1 }
+plugin/helper/lib/skills/risk.pm:419	_write_outside	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A-/ ; /\A--?[a-z-]+=/		next if !defined $t || $t =~ /\A-/ && $t !~ /\A--?[a-z-]+=/;
+plugin/helper/lib/skills/risk.pm:420	_write_outside	1	subst	-	-	-	-	-	-	-	linear	-	s/\A--?[a-z-]+=//		$t =~ s/\A--?[a-z-]+=//;
+plugin/helper/lib/skills/risk.pm:421	_write_outside	1	subst	-	-	-	-	-	-	-	linear	-	s/\Aof=//		$t =~ s/\Aof=//;
+plugin/helper/lib/skills/risk.pm:426	_write_outside	1	subst	g	-	-	-	-	-	-	linear	-	s/\A"|"\z//g		$t =~ s/\A"|"\z//g;
+plugin/helper/lib/skills/risk.pm:428	_write_outside	1	match	-	-	-	-	-	-	-	linear	-	m{\A(?:~|\$HOME|\$\{HOME\}|/|\.\.(?:/|\z))}		return 1 if $t =~ m{\A(?:~|\$HOME|\$\{HOME\}|/|\.\.(?:/|\z))};
+plugin/helper/lib/skills/risk.pm:430	_write_outside	1	match	-	-	-	-	-	-	-	linear	-	m{/}		my $dir = $t =~ m{/} ? File::Basename::dirname($t) : '.';
+plugin/helper/lib/skills/risk.pm:432	_write_outside	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $abs = $t =~ m{\A/} ? $t : "$cwd/$t";
+plugin/helper/lib/skills/risk.pm:467	_defined_target	1	match	m	-	-	-	-	-	-	fancy:lookahead	\Q$t	/^\Q$t\E[ \t]*(?:[ \t][^:=\n]*)?::?(?![=])/m		return ($text =~ /^\Q$t\E[ \t]*(?:[ \t][^:=\n]*)?::?(?![=])/m) ? 1 : 0;
+plugin/helper/lib/skills/risk.pm:483	_defined_target	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:npm|pnpm|yarn)\z/		if ($w[0] =~ /\A(?:npm|pnpm|yarn)\z/) {
+plugin/helper/lib/skills/risk.pm:491	_defined_target	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:cargo|go|pytest|python3?)\z/		return 1 if $w[0] =~ /\A(?:cargo|go|pytest|python3?)\z/;
+plugin/helper/lib/skills/risk.pm:515	_build_dirty	1	subst	-	-	-	-	-	-	-	linear	-	s/\A.* -> //		$p =~ s/\A.* -> //;
+plugin/helper/lib/skills/risk.pm:516	_build_dirty	1	subst	g	-	-	-	-	-	-	linear	-	s/\A"|"\z//g		$p =~ s/\A"|"\z//g;
+plugin/helper/lib/skills/risk.pm:517	_build_dirty	1	dyn =~	-	?	?	?	?	?	-	dynamic	$BUILD_DEF_RE	$BUILD_DEF_RE		push @f, $p if $p =~ $BUILD_DEF_RE;
+plugin/helper/lib/skills/risk.pm:546	start_heads	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{7,64}\z/		$h{$wt} = (defined $hd && !ref $hd && $hd =~ /\A[0-9a-f]{7,64}\z/) ? $hd : undef;
+plugin/helper/lib/skills/risk.pm:563	_start_changed	2	dyn =~ ; split	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$BUILD_DEF_RE ; -	$BUILD_DEF_RE ; /\0/		return { known => 1, files => [grep { $_ ne '' && $_ =~ $BUILD_DEF_RE } split /\0/, $r->{out}] };
+plugin/helper/lib/skills/risk.pm:595	_protected_push	1	qr	-	-	-	-	-	-	-	dynamic	$pbr	qr/$pbr/		my $pre = defined $pbr ? eval { qr/$pbr/ } : undef;
+plugin/helper/lib/skills/risk.pm:611	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A--(?:all|mirror|branches)\z/		return 1 if $t =~ /\A--(?:all|mirror|branches)\z/;
+plugin/helper/lib/skills/risk.pm:612	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		next if $t =~ /\A-/;
+plugin/helper/lib/skills/risk.pm:619	_protected_push	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/:/ ; /:/		my $d = $rs =~ /:/ ? (split /:/, $rs, 2)[1] : $rs;
+plugin/helper/lib/skills/risk.pm:620	_protected_push	1	subst	-	-	-	-	-	-	-	linear	-	s/\A\+//		$d =~ s/\A\+//;
+plugin/helper/lib/skills/risk.pm:621	_protected_push	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/heads/}}		$d =~ s{\Arefs/heads/}{};
+plugin/helper/lib/skills/risk.pm:622	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A:/		return 1 if $d eq '' && $rs !~ /\A:/;
+plugin/helper/lib/skills/risk.pm:623	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	m{\Arefs/tags/}		next if $d eq '' || $d =~ m{\Arefs/tags/};
+plugin/helper/lib/skills/risk.pm:633	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	m{\A[^/]+/(.+)\z}		push @dst, $1 if defined $u && $u =~ m{\A[^/]+/(.+)\z};
+plugin/helper/lib/skills/risk.pm:637	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]+\z/		if (defined $top && $remote =~ /\A[A-Za-z0-9._-]+\z/) {
+plugin/helper/lib/skills/risk.pm:639	_protected_push	1	subst	-	-	-	-	-	-	-	linear	\Q$remote	s{\A\Q$remote\E/}}		$def =~ s{\A\Q$remote\E/}{} if defined $def;
+plugin/helper/lib/skills/risk.pm:650	_protected_push	1	dyn =~	-	?	?	?	?	?	-	dynamic	$pre	$pre		return 1 if !defined $pre || lc($d) =~ $pre;
 plugin/helper/lib/skills/session_cmds.pm:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\Alane:[A-Za-z0-9._\/-]+\z/		my $ADOPT_RE = qr/\Alane:[A-Za-z0-9._\/-]+\z/;
 plugin/helper/lib/skills/session_cmds.pm:16	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/(?:lane|auto):[A-Za-z0-9._\/-]+/		my $LANE_RE  = qr/(?:lane|auto):[A-Za-z0-9._\/-]+/;
 plugin/helper/lib/skills/session_cmds.pm:33	lane	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ADOPT_RE	$ADOPT_RE		die skills::cli::refuse('lane-id (only lane: ids are adopted)') unless $o->{lane} =~ $ADOPT_RE;

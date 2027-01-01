@@ -1310,28 +1310,28 @@ plugin/helper/lib/skills/risk.pm:64	S1	-	code	named	-	CMD_MAX	-	8192	-		our $CMD
 plugin/helper/lib/skills/risk.pm:65	S1	-	code	named,size	-	JOBS_MAX_BYTES	16 * 1024 * 1024	1024	-		our $JOBS_MAX_BYTES = 16 * 1024 * 1024;
 plugin/helper/lib/skills/risk.pm:94	S1	run	code	named,reader	-	CMD_MAX	read_file:$CMD_MAX + 1	-	-		my $raw = skills::util::read_file(skills::util::bytes($file), $CMD_MAX + 1);
 plugin/helper/lib/skills/risk.pm:101	S1	run	code	measure,named	length	CMD_MAX	-	-	-		if (length($raw) > $CMD_MAX || $raw =~ /\x00/) {
-plugin/helper/lib/skills/risk.pm:293	S1	_words	code	measure	length	-	-	-	-		my $n = length $seg;
-plugin/helper/lib/skills/risk.pm:295	S1	_words	code	measure	substr	-	-	-	-		my $c = substr($seg, $i, 1);
-plugin/helper/lib/skills/risk.pm:298	S1	_words	code	measure	substr	-	-	-	-		if ($c eq '\\') { $cur .= substr($seg, ++$i, 1) if $i + 1 < $n; next }
-plugin/helper/lib/skills/risk.pm:300	S1	_words	code	measure	index	-	-	-	-		my $j = index($seg, "'", $i + 1);
-plugin/helper/lib/skills/risk.pm:302	S1	_words	code	measure	substr	-	-	-	-		$cur .= substr($seg, $i + 1, $j - $i - 1);
-plugin/helper/lib/skills/risk.pm:307	S1	_words	code	measure	substr	-	-	-	-		for ($i++; $i < $n && substr($seg, $i, 1) ne '"'; $i++) {
-plugin/helper/lib/skills/risk.pm:308	S1	_words	code	measure	substr	-	-	-	-		$i++ if substr($seg, $i, 1) eq '\\' && $i + 1 < $n && substr($seg, $i + 1, 1) =~ /["\\\$`]/;
-plugin/helper/lib/skills/risk.pm:309	S1	_words	code	measure	substr	-	-	-	-		$cur .= substr($seg, $i, 1);
-plugin/helper/lib/skills/risk.pm:345	S1	_outside	code	measure	index	-	-	-	-		return index("$real/", "$top/") == 0 ? 0 : 1;
-plugin/helper/lib/skills/risk.pm:378	S1	_path_parts	code	measure	index	-	-	-	-		return () if $t =~ /\A--/ || index($t, '/') < 0;
-plugin/helper/lib/skills/risk.pm:379	S1	_path_parts	code	measure	index	-	-	-	-		my $slash = index($t, '/');
-plugin/helper/lib/skills/risk.pm:382	S1	_path_parts	code	measure	substr	-	-	-	-		last unless substr($t, $i - 1, 1) =~ /[A-Za-z0-9]/;
-plugin/helper/lib/skills/risk.pm:383	S1	_path_parts	code	measure	substr	-	-	-	-		push @p, substr($t, $i);
-plugin/helper/lib/skills/risk.pm:401	S1	_steps_out	code	measure	index	-	-	-	-		return index("$n/", "$top/") == 0 ? 0 : 1;
-plugin/helper/lib/skills/risk.pm:456	S3	_defined_target	code	reader	-	-	read_text:1048576	1048576	-		my $read = sub { my ($f) = @_; return $has->($f) ? skills::util::read_text("$b/$f", 1048576) : undef };
-plugin/helper/lib/skills/risk.pm:509	S1	_build_dirty	code	measure	length	-	-	-	-		next unless length($l) > 3;
-plugin/helper/lib/skills/risk.pm:510	S1	_build_dirty	code	measure	substr	-	-	-	-		my $p = substr($l, 3);
-plugin/helper/lib/skills/risk.pm:532	S1	start_heads	code	measure	substr	-	-	-	-		my @r = grep { $_->{state} eq 'live' && $named->($_, $sid) } @{ skills::ctx::records($ctx, substr($sid, 0, 8)) };
-plugin/helper/lib/skills/risk.pm:535	S1	start_heads	code	measure	substr	-	-	-	-		push @r, grep { $named->($_, $p->{sid}) } @{ skills::ctx::records($ctx, substr($p->{sid}, 0, 8)) };
-plugin/helper/lib/skills/risk.pm:568	S1	_recorded_commands	code	named	-	JOBS_MAX_BYTES	-	-	-		my $budget = $JOBS_MAX_BYTES;
-plugin/helper/lib/skills/risk.pm:572	S3	_recorded_commands	code	reader	-	-	read_text:$budget	-	-		my $t = skills::util::read_text($f, $budget) // next;
-plugin/helper/lib/skills/risk.pm:573	S1	_recorded_commands	code	measure	length	-	-	-	-		$budget -= length $t;
+plugin/helper/lib/skills/risk.pm:297	S1	_words	code	measure	length	-	-	-	-		my $n = length $seg;
+plugin/helper/lib/skills/risk.pm:299	S1	_words	code	measure	substr	-	-	-	-		my $c = substr($seg, $i, 1);
+plugin/helper/lib/skills/risk.pm:302	S1	_words	code	measure	substr	-	-	-	-		if ($c eq '\\') { $cur .= substr($seg, ++$i, 1) if $i + 1 < $n; next }
+plugin/helper/lib/skills/risk.pm:304	S1	_words	code	measure	index	-	-	-	-		my $j = index($seg, "'", $i + 1);
+plugin/helper/lib/skills/risk.pm:306	S1	_words	code	measure	substr	-	-	-	-		$cur .= substr($seg, $i + 1, $j - $i - 1);
+plugin/helper/lib/skills/risk.pm:311	S1	_words	code	measure	substr	-	-	-	-		for ($i++; $i < $n && substr($seg, $i, 1) ne '"'; $i++) {
+plugin/helper/lib/skills/risk.pm:312	S1	_words	code	measure	substr	-	-	-	-		$i++ if substr($seg, $i, 1) eq '\\' && $i + 1 < $n && substr($seg, $i + 1, 1) =~ /["\\\$`]/;
+plugin/helper/lib/skills/risk.pm:313	S1	_words	code	measure	substr	-	-	-	-		$cur .= substr($seg, $i, 1);
+plugin/helper/lib/skills/risk.pm:349	S1	_outside	code	measure	index	-	-	-	-		return index("$real/", "$top/") == 0 ? 0 : 1;
+plugin/helper/lib/skills/risk.pm:382	S1	_path_parts	code	measure	index	-	-	-	-		return () if $t =~ /\A--/ || index($t, '/') < 0;
+plugin/helper/lib/skills/risk.pm:383	S1	_path_parts	code	measure	index	-	-	-	-		my $slash = index($t, '/');
+plugin/helper/lib/skills/risk.pm:386	S1	_path_parts	code	measure	substr	-	-	-	-		last unless substr($t, $i - 1, 1) =~ /[A-Za-z0-9]/;
+plugin/helper/lib/skills/risk.pm:387	S1	_path_parts	code	measure	substr	-	-	-	-		push @p, substr($t, $i);
+plugin/helper/lib/skills/risk.pm:405	S1	_steps_out	code	measure	index	-	-	-	-		return index("$n/", "$top/") == 0 ? 0 : 1;
+plugin/helper/lib/skills/risk.pm:460	S3	_defined_target	code	reader	-	-	read_text:1048576	1048576	-		my $read = sub { my ($f) = @_; return $has->($f) ? skills::util::read_text("$b/$f", 1048576) : undef };
+plugin/helper/lib/skills/risk.pm:513	S1	_build_dirty	code	measure	length	-	-	-	-		next unless length($l) > 3;
+plugin/helper/lib/skills/risk.pm:514	S1	_build_dirty	code	measure	substr	-	-	-	-		my $p = substr($l, 3);
+plugin/helper/lib/skills/risk.pm:536	S1	start_heads	code	measure	substr	-	-	-	-		my @r = grep { $_->{state} eq 'live' && $named->($_, $sid) } @{ skills::ctx::records($ctx, substr($sid, 0, 8)) };
+plugin/helper/lib/skills/risk.pm:539	S1	start_heads	code	measure	substr	-	-	-	-		push @r, grep { $named->($_, $p->{sid}) } @{ skills::ctx::records($ctx, substr($p->{sid}, 0, 8)) };
+plugin/helper/lib/skills/risk.pm:572	S1	_recorded_commands	code	named	-	JOBS_MAX_BYTES	-	-	-		my $budget = $JOBS_MAX_BYTES;
+plugin/helper/lib/skills/risk.pm:576	S3	_recorded_commands	code	reader	-	-	read_text:$budget	-	-		my $t = skills::util::read_text($f, $budget) // next;
+plugin/helper/lib/skills/risk.pm:577	S1	_recorded_commands	code	measure	length	-	-	-	-		$budget -= length $t;
 plugin/helper/lib/skills/session_cmds.pm:44	S1	lane	code	measure	substr	-	-	200	-		$first = substr($first, 0, 200);
 plugin/helper/lib/skills/session_cmds.pm:84	S1	pin	code	measure	index	-	-	-	-		my ($from) = grep { index($p, "$_/") == 0 } map { skills::util::abs_path($_) // $_ } skills::ctx::read_roots($ctx);
 plugin/helper/lib/skills/session_cmds.pm:131	S1	-	code	named	-	FM_READ_MAX	-	4096	-		our $FM_READ_MAX = 4096;

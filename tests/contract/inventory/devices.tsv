@@ -13,9 +13,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 devices, account, platform: 43
+#   S1 devices, account, platform: 45
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '/dev/|/proc/|\bgetpw(?:uid|nam|ent)\b|\bgetlogin\b|\bgetgr\w+\b|\$\^O\b|\$<|\$>|\buname\b|\bgete?[ug]id\b|(?:^|[^|(\\$])\$[()]|\$Config\{|\bConfig::|\bSys::Hostname\b|(?:^|[^$@%&:>\w])hostname\s*\(' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 43
+# Rows: 45
 site	sub	in	kind	windows	decision	code
 plugin/helper/cmd/cache.pl:52	bar_opts	code	$^O	platform branch		my $ascii = $opt->{ascii} || (defined $loc && $loc !~ /utf-?8/i) || ($^O eq 'msys' && !defined $ENV{WT_SESSION}) ? 1 : 0;
 plugin/helper/cmd/smoke.pl:73	bundled_types	string	$< (uid)	W-FS-7		my $base = util::real_path("$tmp/claude-$<") // "$tmp/claude-$<";
@@ -38,6 +38,8 @@ plugin/helper/lib/skills/gitfacts.pm:16	usable	code	$^O	platform branch		if ($^O
 plugin/helper/lib/skills/prune.pm:398	_fold_os	code	$^O	platform branch		sub _fold_os { return ($^O eq 'darwin' || $^O eq 'msys' || $^O eq 'cygwin' || $^O eq 'MSWin32') ? 1 : 0 }
 plugin/helper/lib/skills/prune.pm:423	_forms_of	code	$^O	platform branch		return ($p) unless $^O eq 'darwin';
 plugin/helper/lib/skills/prune.pm:434	_id	code	$^O	platform branch		return undef if $^O eq 'MSWin32';
+plugin/helper/lib/skills/prune.pm:765	_not_on_windows	code	$^O	platform branch		return unless grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os();
+plugin/helper/lib/skills/risk.pm:660	_on_windows	code	$^O	platform branch		sub _on_windows { return scalar grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os() }
 plugin/helper/lib/skills/util.pm:616	rand_hex	string	/dev/urandom	W-FS-7		if (open(my $fh, '<:raw', '/dev/urandom')) {
 plugin/helper/lib/statusline.pm:212	snippet	string	=$(	W-FS-7		my @script = ('#!/bin/sh', 'in=$(head -c 1048576)', q{printf '%s' "$in" | <your current command>},
 plugin/helper/lib/statusline.pm:213	snippet	string	/dev/null	W-FS-7		't=' . cachestate::_sh_word(cachestate::shim_path() // '') . q{; [ -x "$t" ] && printf '%s' "$in" | "$t" cache --stdin --bar --note-usage 2>/dev/null}, 'exit 0');
