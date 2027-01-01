@@ -6,7 +6,7 @@
 use super::carry::{Chain, carried, carried_context};
 use super::denied::Key;
 use super::moved::{Item, line_no};
-use super::records::{Forms, Line, is_approval_line, section_lines};
+use super::records::{Forms, Line, is_approval_line, section_lines, section_unread};
 use super::summary::{Asks, own_span};
 use super::{Ap, Asked, Entry};
 use crate::corelib::rc::RunCtx;
@@ -62,8 +62,8 @@ struct Own {
     /// The quote check's answer, for a line that was asked for.
     asked: Option<Option<bool>>,
     why: Option<&'static str>,
-    /// Its check wanted an answer git did not give: what was found for it does not count.
-    lost: bool,
+    /// Something else than its quote is not known ([`lint`]): a yes of the quote check does not count.
+    unsure: bool,
 }
 
 impl Own {
@@ -103,8 +103,14 @@ pub fn refused(ap: &Ap, transcript: Option<&PStr>, sid: &PStr) -> (Vec<Key>, boo
 
 /// approvals::lint.
 ///
-/// Not as in Perl: a line whose check wanted an answer git did not give (its time limit, a signal) counts as
-/// unchecked, unless its words stand nowhere: then its quote fails as ever.
+/// Not as in Perl: what cannot be told makes a line unchecked, and each doubt takes only the answer it is about:
+/// - whether the line holds (a section that is not read, mod.rs; a chain file's such section) or was refused since (a
+///   refused call that is not read, git's answer lost while the calls were matched): a yes, or a line the chain
+///   holds as checked, does not count. Whether the words are the user's is another question, so a quote that fails
+///   fails as ever;
+/// - whether the words are the user's approval of this action: the user's answer is not read, or the quote check
+///   itself asked git (the action's classes, what an answer names or grants, whether words alone carry) and got no
+///   answer. Then a no is not known either, unless the words stand [`nowhere`]: that needs no git.
 pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     let mut r = Checked::default();
     let forms = Forms::of(rc);
@@ -126,6 +132,10 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
     };
     let (mut own, mut dup) = shapes(&forms, lines, a, only, denials, shape, &mut r);
     let ap = Ap::sharing(rc, a.cwd.clone(), a.git.clone());
+    let doubt = section_unread(lines);
+    if doubt {
+        ap.nothing_stands();
+    }
     if denials && own.iter().any(|o| !o.x.context) {
         // as in Perl, the refusals that could be read count, and the check goes on
         let (keys, _) = refused(&ap, a.transcript, a.sid);
@@ -134,20 +144,18 @@ pub fn lint(rc: &mut RunCtx, lines: &[S], a: &Given) -> Checked {
                 return true;
             }
             let (hit, gone) = losing(|| ap.denied(&o.x.e, &keys));
-            o.lost = gone;
+            o.unsure = gone;
             if hit {
                 r.blocking.push(("approval-denied", o.at.clone()));
             }
             !hit
         });
     }
-    quotes(
-        &ap,
-        &forms,
-        own.iter_mut().chain(&mut dup).collect(),
-        a,
-        span,
-    );
+    for o in own.iter_mut().filter(|o| !o.x.context) {
+        o.unsure |= doubt;
+    }
+    let all = own.iter_mut().chain(&mut dup).collect();
+    quotes(&ap, &forms, all, a, span);
     for o in &own {
         o.told(&mut r);
     }
@@ -255,7 +263,7 @@ fn shapes(
             origin: None,
             asked: None,
             why: None,
-            lost: false,
+            unsure: false,
         };
         if known { &mut dup } else { &mut own }.push(o);
     }
@@ -280,6 +288,9 @@ impl Judge for Anyone {
         true
     }
     fn hit(&self, i: usize, _: usize) {
+        self.0.borrow_mut().insert(i);
+    }
+    fn unread(&self, i: usize) {
         self.0.borrow_mut().insert(i);
     }
 }
@@ -313,14 +324,15 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
         if o.x.context {
             o.ok = carried_context(forms, &o.x, a.chain);
         } else if let Some(d) = carried(forms, &o.x, a.chain) {
+            if o.unsure || d.unread {
+                o.asked = Some(None);
+                continue;
+            }
             o.ok = true;
             o.words = d.words.contains(&o.x.e.id);
             o.origin = Some(d.origin(&o.x.e.id));
         }
-        if o.ok && o.lost {
-            // whether it was refused since cannot be told
-            (o.ok, o.asked) = (false, Some(None));
-        } else if !o.ok {
+        if !o.ok {
             ask.push(o);
         }
     }
@@ -341,11 +353,9 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
         (Some(t), Some(span)) => quotes_found(&t.b, &l, &S(a.sid.clone()), span, &asks),
         _ => None,
     };
-    let unsure: Vec<usize> = (0..ask.len())
-        .filter(|&k| ask[k].lost || asks.is_lost(k))
-        .collect();
+    let lost: Vec<usize> = (0..ask.len()).filter(|&k| asks.is_lost(k)).collect();
     let nowhere = match (a.transcript, span) {
-        (Some(t), Some(span)) => nowhere(t, &l, &unsure, a.sid, span),
+        (Some(t), Some(span)) => nowhere(t, &l, &lost, a.sid, span),
         _ => BTreeSet::new(),
     };
     for (k, o) in ask.into_iter().enumerate() {
@@ -353,8 +363,7 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
             .as_ref()
             .filter(|f| f.res[k] != Some(true) && f.words[k].is_some());
         let (carry, gone) = losing(|| alone.is_some() && !o.x.context && ap.words_carry(&o.x.e));
-        if gone || o.lost || asks.is_lost(k) {
-            o.lost = true;
+        if gone || asks.is_lost(k) {
             let f = found.as_ref().filter(|_| nowhere.contains(&k));
             let f = f.filter(|f| f.res[k] == Some(false));
             o.asked = Some(f.map(|_| false));
@@ -370,6 +379,9 @@ fn quotes(ap: &Ap, forms: &Forms, all: Vec<&mut Own>, a: &Given, span: Option<Sp
         {
             (v, origin) = (Some(true), Some(w));
             o.words = true;
+        }
+        if o.unsure && v == Some(true) {
+            (v, o.words) = (None, false);
         }
         o.asked = Some(v);
         match v {

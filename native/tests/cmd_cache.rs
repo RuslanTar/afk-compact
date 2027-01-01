@@ -326,12 +326,27 @@ fn a_miss_from_before_a_compaction() {
         ];
         all.push((format!("{at} beside {ping}"), steps));
     }
+    // an unsigned whole number: the request started at ...2209, after the compaction
+    {
+        let f = "\"compacted_at\":\"9223372036854772000\"";
+        let input = format!(
+            "{{\"session_id\":\"{SID}\",\"prompt_cache\":{{\"ttl\":\"1h\",\"expires_at\":\"9223372036854775809\"}}}}"
+        );
+        let steps = vec![
+            file(&state_path(&w), state(&w, f)),
+            call_in(
+                &["cache", "--sid", SID, "--stdin", "--json"],
+                input.as_bytes(),
+            ),
+        ];
+        all.push(("past the signed numbers".into(), steps));
+    }
     let why: Vec<bool> = w
         .same(&all)
         .iter()
         .map(|r| String::from_utf8_lossy(&r[0].0.1).contains("\"why\":\"compacted\""))
         .collect();
-    assert_eq!(why, [false, false, true, true, false]);
+    assert_eq!(why, [false, false, true, true, false, false]);
 }
 
 #[test]

@@ -8,7 +8,7 @@ use super::words::{
     LONG, View, around, as_written, asking, asks, english, held, item_of, said, sentences, texts,
     unmarked, unquoted,
 };
-use super::{Ap, Entry, Hit, Spent};
+use super::{Ap, Entry, Hit, Spent, UNREAD};
 use crate::skills::perl::{Cap, Re, S, any, fmt, join, losing, quote, re, s};
 use crate::skills::quotes::{Given, LogRow, chars, stem};
 use std::cell::RefCell;
@@ -1103,7 +1103,7 @@ impl Ap<'_> {
     }
 
     /// approvals::_settle: the entry to print, or None when the approval asks; then its reason, when one
-    /// of these rules is it.
+    /// of these rules is it. Not as in Perl: a later answer that is not read (mod.rs) is one.
     pub fn settle(
         &self,
         e: &Entry,
@@ -1129,6 +1129,9 @@ impl Ap<'_> {
             let raw = asking(&text, how).map(|a| a.raw);
             let m = self.outside(e, &h.conds, o, raw.as_ref(), &text);
             split_notes(&mut h, m.ok_or(None)?);
+        }
+        if log.iter().any(|r| r.n > g.at && r.unread()) {
+            return Err(Some(UNREAD.into()));
         }
         let act = match (&h.record, &ord) {
             (None, Some(o)) => Rc::clone(o),

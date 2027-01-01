@@ -178,6 +178,11 @@ pub fn section_lines(lines: &[S]) -> BTreeSet<usize> {
     out
 }
 
+/// Whether a line of `## Approvals` holds a character that makes the section one that is not read (mod.rs).
+pub fn section_unread(lines: &[S]) -> bool {
+    section_lines(lines).into_iter().any(|i| lines[i].unread())
+}
+
 /// approvals::checked_ids: the ids of a frontmatter's approvals_checked.
 pub fn checked_ids(v: Option<&PStr>) -> BTreeSet<S> {
     let l = v.map(|v| S(v.clone()).split(r"\s*,\s*", ""));

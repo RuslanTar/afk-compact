@@ -262,7 +262,11 @@ pub fn gsd(
         cache_dir: cache.as_deref(),
         ..gsd::Ask::default()
     };
-    let s = gsd::session(rc, &ask);
+    gsd_facts(gsd::session(rc, &ask))
+}
+
+/// A session's facts as the skills hold them; None when it has no line to say.
+pub(crate) fn gsd_facts(s: gsd::Session) -> Option<gsd::Session> {
     if s.lines.is_empty() {
         return None;
     }

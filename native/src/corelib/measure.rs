@@ -519,16 +519,26 @@ pub fn facts(
     }
     let ms = budget.left(gsd::SCAN_MS);
     let looped = gsd_session(rc, cwd, g.toplevel.as_deref(), transcript, ms);
-    if looped.status == "timeout" {
-        l.push(cat!(NOT_MEASURED, "whether a loop skill is running."));
-    } else {
-        let active = |l: &PStr| l.b.starts_with(b"Active driver");
-        l.extend(looped.lines.into_iter().filter(active));
-    }
+    l.extend(loop_lines(looped));
     l.extend(earlier(rc, &sid, nonce));
     let text = join("\n", &l);
     row(rc, &text, t0, Some("facts"));
     Ok(text)
+}
+
+/// The driver's line, or that it was not measured.
+///
+/// Not as in Perl, whose engine has no limit: a scan that gave up is told too.
+pub(crate) fn loop_lines(s: Session) -> Vec<PStr> {
+    let what = "whether a loop skill is running.";
+    match s.status {
+        "timeout" => vec![cat!(NOT_MEASURED, what)],
+        "unread" if !s.lines.is_empty() => vec![cat!("Not measured (a pattern gave up): ", what)],
+        _ => {
+            let active = |l: &PStr| l.b.starts_with(b"Active driver");
+            s.lines.into_iter().filter(active).collect()
+        }
+    }
 }
 
 /// Where the summaries before this one are.
