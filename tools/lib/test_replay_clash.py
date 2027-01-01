@@ -392,15 +392,16 @@ class FreshProcess(Base):
 
     def test_the_child_gets_the_runs_options_and_its_result_counts(self):
         rp = object.__new__(self.hr.Replayer)
-        rp.plugin_len, rp.fix_len, rp.used = 97, 69, {"pid": 1}
+        rp.plugin_len, rp.fix_len, rp.used, rp.every = 97, 69, {"pid": 1}, {}
         Child, seen = self.fake_child({"state": "pass", "diffs": [], "times": {"start": 1.5, "call_ms": 3},
-                                       "used": {"pid": 2, "runner": 1}})
+                                       "used": {"pid": 2, "runner": 1}, "every": ["d"]})
         out = io.StringIO()
         with mock.patch.object(self.hr.subprocess, "Popen", Child), contextlib.redirect_stdout(out):
-            state, diffs, times = self.hr.fresh_replay(self.args(), rp, "/r/records/x/008-1.json", "WHY")
+            state, diffs, times = self.hr.fresh_replay(self.args(), rp, "/r/records/x/008-1.json", "WHY", {"id": "T#8/1"})
         self.assertEqual((state, diffs), ("pass", []))
         self.assertEqual(times["fresh"], "replayed in a fresh process: WHY")
         self.assertEqual(rp.used, {"pid": 3, "runner": 1})
+        self.assertEqual(rp.every, {"T#8/1": ["d"]})
         argv = seen[0]
         self.assertEqual(argv[argv.index("--child-record") + 1], "/r/records/x/008-1.json")
         self.assertEqual(argv[argv.index("--child-lens") + 1], "97,69")
@@ -416,7 +417,7 @@ class FreshProcess(Base):
         clash = {"state": "clash", "diffs": ["C"], "times": {}, "used": {}}
         Child, seen = self.fake_child(clash, clash, clash)
         with mock.patch.object(self.hr.subprocess, "Popen", Child), contextlib.redirect_stdout(io.StringIO()):
-            state, diffs, _ = self.hr.fresh_replay(self.args(), rp, "/p", "WHY")
+            state, diffs, _ = self.hr.fresh_replay(self.args(), rp, "/p", "WHY", {"id": "T#8/1"})
         self.assertEqual(len(seen), self.hr.CLASH_TRIES)
         self.assertEqual(state, "fail")
         self.assertEqual(diffs, ["the runner pid clashed in this process and in 3 fresh ones: WHY; C; C; C"])

@@ -152,9 +152,10 @@ class BudgetRunOut(unittest.TestCase):
         a = self.recorded(sa)
         a.update(id="AT-E-02#13/2/1", env=env)
         b, out = self.replayed(sb)
+        b.update(unmarked=[], beside=[])
         rp = object.__new__(self.hr.Replayer)
         rp.rules = normalize.load(os.path.join(HERE, "..", "..", "tests", "golden", "NORMALIZE.json"))
-        rp.used, rp.is_stock, rp.args = {}, True, self.hr.Args()
+        rp.used, rp.is_stock, rp.args, rp.native, rp.every = {}, True, self.hr.Args(), False, None
         return rp._judge("rec.json", a, sa, {"actual": b, "mem": sb, "out": out, "elapsed": elapsed, "ph": Ph()})
 
     def test_a_seam_record_that_runs_out_fails(self):

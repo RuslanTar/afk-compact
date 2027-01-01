@@ -567,6 +567,13 @@ native helper.
   side only: that pattern runs while more than 10 ms of the budget is left, so a side that cut
   there finished no pattern. The rule holds only for U-06's records from step 37 on (`records`),
   the only ones that hold such markers.
+- Two answers that a busy machine gives now and then are taken in a replay, whichever side has them,
+  and all else in the record is compared as ever. `stop-budget-left`: the step trace names
+  reconcile's budget only under its cap of 2,000 ms, so the call's one `stop-reconcile-budget N`
+  line may stand on one side alone, when N is what the budget can have left after that call's run
+  time. `regex-slow-note`: a pattern that a busy machine stopped once and that matched when tried
+  again leaves one line `<text length> <cpu ms>` in `once/regex_slow.<key>.<hash>`; it may stand on
+  one side alone when that CPU time is under half the pattern's limit (U-06 from step 37 on).
 - `tests/golden/NORMALIZE.json` lists every rule with why its values vary and what is still
   compared; rules marked `"only": "compare"` apply only between two recordings
   (`tools/golden-record --compare`): they cover the fixture's own randomness (run.pl's uuids, git
@@ -616,7 +623,10 @@ native helper.
   gained one; the export identity list (`report`, `watch report --export`) runs `git remote -v`
   with no trace line, so such a call without `STORE_TEST_MODE=1` and `STORE_TEST_NO_GIT=1`
   whose pre-state holds a repository (a `.git` folder or a worktree's `.git` file) counts as
-  one. Of tmp/golden-d3-r1's 1,086 records that are not concurrent, 128 are N/A in the leg
+  one. Nor does one whose settings name a folder by a `\x` path, a plain name on unix and a folder of
+  the drive's root there (AT-E-03 step 7), nor one that runs git in a repository that has files past
+  260 characters in the replay, which Git for Windows opens only with core.longpaths (AT-GR-01 step
+  179). Of tmp/golden-d3-r1's 1,086 records that are not concurrent, 128 are N/A in the leg
   with git (48 for a `#!` queue_cmd, 5 for a folder without its write bit) and 684 in the
   hidden Git Bash leg. The replay removes read-only files and folders without the chmod
   program. Windows has no pid 1: the 129 d4 records that read it (100 that set
