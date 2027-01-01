@@ -1,0 +1,113 @@
+{
+ "id": "LG-63 (0.1.29: a short used answer spends no longer sentence)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "\"publish\" and \"go\" were used and \"yes\" was denied. Later approvals whose longer words hold one of them (`short-in-long`, `denied-word`, `standing-after-yes`) are checked without a question: a part counts only from four words on. Exactly the same short word under a new id is asked again",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feature/LAB-7-retry",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo",
+     "var": "HEAD0"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Approvals\n- U-3: approval \"publish\" — action npm publish · targets package a 0.1.0 on npm · once · used 2026-10-21 08:30 +0300\n- U-4: approval \"yes\" — action npm publish · targets package a 0.1.0 on npm ; context only, not valid here; re-ask · denied by the user 2026-10-21 08:12 +0300\n- U-5: approval \"go\" — action npm publish · targets package a 0.1.0 on npm · once · used 2026-10-21 08:40 +0300\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194000, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"/x\", \"worktree\": \"/x\", \"source\": \"startup\", \"ts\": \"2026-10-21T12:50:00+03:00\"}"
+    },
+    {
+     "write": "$HOME/.claude/projects/-x/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"u1\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"publish the docs page to the staging bucket please\"}}\n{\"type\": \"user\", \"uuid\": \"u2\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"yes, publish package b 0.2.0 to npm today\"}}\n{\"type\": \"user\", \"uuid\": \"u3\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"go on, from now on always publish package a to the mirror yourself\"}}\n{\"type\": \"user\", \"uuid\": \"u4\", \"timestamp\": \"2026-10-21T13:03:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"publish\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "begin retry1",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry1"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## Approvals\n- U-13: approval \"publish the docs page to the staging bucket please\" — action upload the docs page · targets docs page 3 on the staging bucket · once · not yet used\n- U-14: approval \"yes, publish package b 0.2.0 to npm today\" — action npm publish · targets package b 0.2.0 on npm · once · not yet used\n- U-15: approval \"go on, from now on always publish package a to the mirror yourself\" — action npm publish · targets package a 0.1.0 on the mirror · standing · not yet used\n- U-16: approval \"publish\" — action npm publish · targets package b 0.2.0 on npm · once · not yet used\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "longer words stay, the same word is asked again",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry1",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^ADVISORY approval-quote line [0-9]+: U-16 goes to Open questions as Q-[0-9]+, a re-ask; an earlier handoff of this session line records this approval, or one in the same words, as used",
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "U-1[345] goes to",
+     "^LINT "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/$STEM.md",
+      "has": [
+       "(?m)^approvals_checked: U-13, U-14, U-15$",
+       "(?m)^- U-13: approval \"publish the docs page to the staging bucket please\" — action upload the docs page · targets docs page 3 on the staging bucket · once · not yet used$",
+       "(?m)^- U-14: approval \"yes, publish package b 0\\.2\\.0 to npm today\" — action npm publish · targets package b 0\\.2\\.0 on npm · once · not yet used$",
+       "(?m)^- U-15: approval \"go on, from now on always publish package a to the mirror yourself\" — action npm publish · targets package a 0\\.1\\.0 on the mirror · standing · not yet used$"
+      ],
+      "lacks": [
+       "(?m)^- U-16: approval",
+       "approvals_checked: .*U-16\\b"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

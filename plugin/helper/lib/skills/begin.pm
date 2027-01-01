@@ -22,11 +22,13 @@ use skills::ctx;
 use skills::core;
 use skills::gitfacts;
 use skills::store;
+use skills::stage;
 
 # The begin keys, plus reuse_window_min and store_root. Exactly these are
 # printed. handoff_turn and resumed only when a plugin handoff turn is open;
 # trimmed only when the reply leaves list entries out; plugin_notice only when sessions
-# started since this one run another plugin version (0.1.3, lib/plugver.pm).
+# started since this one run another plugin version (0.1.3, lib/plugver.pm); ledger_in_copy only
+# when a newer summary copy of the own chain has U- rows its previous file lacks (0.1.29).
 our @KEYS = qw(checked_at session repo worktree branch head porcelain ahead behind in_progress
                store_root bucket stem stage nonce previous_handoff previous_kind previous_sid8 previous_stamp
                own_previous_handoff carry_notice next_ids own_latest newer_foreign ownership gsd
@@ -64,7 +66,7 @@ sub slug {
 
 sub run {
     my ($argv) = @_;
-    my $o = skills::cli::opts($argv, 'sid=s', 'topic=s', 'topic-explicit', 'root=s', 'disposable-root=s',
+    my $o = skills::cli::opts($argv, 'sid=s', 'topic=s', 'topic-explicit', 'new-line', 'root=s', 'disposable-root=s',
         'keep-days=s', 'quota-mb=s', 'queue-cmd=s', 'cwd=s');
     die skills::cli::usage('unexpected argument ' . $argv->[0]) if @$argv;
     my %flags = map { $FLAG_KEY{$_} => $o->{$_} } grep { exists $o->{$_} } keys %FLAG_KEY;
@@ -152,21 +154,38 @@ sub run {
     my @own = grep { $is_own->($_) } @cands;
     my @pred = grep { $is_pred->($_) } @cands;
     my @own_chain = grep { $is_own->($_) || $is_pred->($_) } @cands;
+    # 0.1.29: a folder without a handoff of the own chain (a new topic): the chain's last handoff
+    # elsewhere goes on here, so no ruling stays behind; --new-line starts without it.
+    my $moved = @own_chain || $o->{'new-line'} ? undef : _elsewhere($ctx, [ $sid, map { $_->{sid} } @$chain ], $b->{path}, $bucket);
+    if ($moved) {
+        @cands = sort _newest_first @cands, $moved;
+        @own_chain = ($moved);
+    }
     my $base = $cands[0];
     my $kind = !$base ? undef : $is_own->($base) ? 'own' : $is_pred->($base) ? 'chain' : 'foreign';
     my $own_prev = ($kind // '') eq 'foreign' ? $own_chain[0] : undef;
     my $prev = $own_chain[0];    # the own chain's latest file: the commit base
+    my $copy = _newer_copy($ctx, ($moved ? skills::store::bucket_of($moved->{path}) : $bucket), [ $sid, keys %chain_sids ], $prev);
     my %carry = (
         previous_kind        => $kind,
         previous_sid8        => ($base ? skills::ctx::sid8($base->{fm}{session_id}) : undef),
         previous_stamp       => ($base ? _doc_stamp($base) : undef),
         own_previous_handoff => ($own_prev ? $own_prev->{path} : undef),
         carry_notice         => undef,
-        next_ids             => next_ids(grep { defined } $base, $own_prev),
+        next_ids             => next_ids(grep { defined } $base, $own_prev, $copy),
     );
     if (($kind // '') eq 'foreign') {
         $carry{carry_notice} = sprintf("not your chain: the newest handoff here is %s's (%s)", $carry{previous_sid8} || 'unknown', $carry{previous_stamp} // 'undated')
             . ($own_prev ? sprintf('; yours is %s (%s)', skills::store::stem_of($own_prev->{path}), _doc_stamp($own_prev) // 'undated') : '');
+    }
+    if ($moved) {
+        $carry{carry_notice} = join '; ', grep { defined } $carry{carry_notice},
+            'no handoff of yours in this folder yet: the ledger goes on from ' . _rel($ctx, $moved->{path});
+    }
+    if ($prev && skills::store::cut_off($prev)) {
+        my ($whole) = grep { $_->{path} ne $prev->{path} && !skills::store::cut_off($_) } @own_chain;
+        $carry{carry_notice} = join '; ', grep { defined } $carry{carry_notice}, 'your handoff ' . skills::store::stem_of($prev->{path})
+            . ' is cut off (it has no end line), so ledger lines are missing or cut: ' . ($whole ? 'take them from ' . _rel($ctx, $whole->{path}) : 'no older whole one is here');
     }
     my $own_latest;
     if ($own[0]) {
@@ -185,7 +204,7 @@ sub run {
     # newer_foreign: other sessions' files newer than the own chain's latest, minus the
     # base, which is read in full (up to 2 more when the base is foreign). The reply shows
     # the newest of them; begin-full.json holds them all. Paths relative to the root.
-    my $since = $own[0] ? $own[0]{epoch} : ($prev ? $prev->{epoch} : undef);
+    my $since = $own[0] ? $own[0]{epoch} : ($prev && !$moved ? $prev->{epoch} : undef);
     my @foreign = grep {
         my $s = $_->{fm}{session_id} // '';
         $s ne $sid && !$chain_sids{$s} && (!defined $since || ($_->{epoch} // 0) > $since)
@@ -277,6 +296,22 @@ sub run {
         $out{resumed} = \1 if $resumed;
     }
 
+    # 0.1.29: the draft leaves unchanged ledger lines out and publish puts them back from the own
+    # chain's previous file as it is now: the stage keeps a byte copy of it ($LEDGER_BASE), its sha256
+    # and its ledger ids (skills::publish::_ledger_base reads them).
+    my $lb = ($kind // '') eq 'foreign' ? $own_prev : $base;
+    my $ledger_base = { path => undef };
+    if ($copy) {
+        my @c = @{ skills::core::ledger_in_copy($copy->{body}, ($lb ? $lb->{body} : undef), '') };
+        $out{ledger_in_copy} = _rel($ctx, $copy->{path}) . ': ' . join(', ', @c[ 0 .. ($#c < 19 ? $#c : 19) ]) . (@c > 20 ? ' +' . (@c - 20) : '') if @c;
+    }
+    if ($lb) {
+        my $raw = skills::util::read_file($lb->{path});
+        if (defined $raw) {
+            $ledger_base = { path => $lb->{path}, sha256 => skills::util::sha256_hex($raw), epoch => $lb->{epoch}, ids => skills::core::ledger_ids($lb->{body}) };
+            skills::util::write_replace("$stage/$skills::stage::LEDGER_BASE", $raw, 0600) unless $resumed;
+        }
+    }
     my %stage_settings = (
         v => 1, session_id => $sid, sid8 => $id->{sid8}, actor => 'main', nonce => $nonce, stem => $stem,
         date => skills::util::iso_local($now), checked_at => $out{checked_at},
@@ -286,7 +321,8 @@ sub run {
         previous_session_id => $lin->{previous_session_id}, lineage_reason => $lin->{lineage_reason} // 'none',
         previous_handoff => $out{previous_handoff}, previous_kind => $carry{previous_kind},
         previous_sid8 => $carry{previous_sid8}, previous_stamp => $carry{previous_stamp},
-        own_previous_handoff => $carry{own_previous_handoff}, queue_lane => $queue_lane, queue_mode => $queue->{mode},
+        own_previous_handoff => $carry{own_previous_handoff}, ledger_base => $ledger_base,
+        ledger_copy => ($copy ? { path => $copy->{path}, sha256 => skills::util::sha256_file($copy->{path}) } : undef), queue_lane => $queue_lane, queue_mode => $queue->{mode},
         handoff_ht => ($ht ? $ht->{ht} : undef), slug => $topic,
         mode => $m->{mode}, mode_reason => $m->{reason},
         gsd_state => ($gs && defined $gs->{state} && -f $gs->{state} ? $gs->{state} : undef),
@@ -351,6 +387,40 @@ sub _stage_meta {
 sub _doc_stamp {
     my ($d) = @_;
     return defined $d->{epoch} ? skills::util::stamp($d->{epoch}) : $d->{fm}{date};
+}
+
+# _elsewhere(ctx, [sids], the bucket before a re-pin, the bucket) -> the newest handoff of the own chain
+# outside the bucket: in the folder the session was in, or the last one a pin of the chain names.
+sub _elsewhere {
+    my ($ctx, $sids, $was, $bucket) = @_;
+    my %sid = map { $_ => 1 } @$sids;
+    my @d = map { my $pin = skills::ctx::pin_read($ctx, $_) || {};
+                  my $p = ref $pin->{last_handoff} eq 'HASH' ? $pin->{last_handoff}{path} : undef;
+                  defined $p && !ref $p && -f $p && skills::store::in_store($ctx, $p) ? skills::store::read_doc($p) : () } @$sids;
+    push @d, map { @{ skills::store::docs_in($_) } } @{ skills::store::twin_buckets($ctx, $was) } if defined $was && $was ne $bucket;
+    my ($n) = sort _newest_first grep { $_ && skills::store::is_handoff($_) && !skills::store::imported($_) && $sid{ $_->{fm}{session_id} // '' } } @d;
+    return $n;
+}
+
+# _newer_copy(ctx, bucket, [sids], handoff) -> the own chain's newest main summary copy with an ok
+# verdict in this bucket when it is newer than the handoff (or there is none), else undef. File names
+# carry the time, so only the newest files are read.
+sub _newer_copy {
+    my ($ctx, $bucket, $sids, $h) = @_;
+    my %sid = map { $_ => 1 } @$sids;
+    my %tag = map { '_' . skills::ctx::sid8($_) . '_c' => 1 } @$sids;
+    my %ok = map { $_ => 1 } @{ skills::spec::get('ok_verdicts') || [] };
+    my @f;
+    for my $b (@{ skills::store::twin_buckets($ctx, $bucket) }) {
+        push @f, map { [ $_, "$b/compact/$_" ] } grep { length > 30 && $tag{ substr($_, 19, 11) } && substr($_, -3) eq '.md' } skills::util::list_dir("$b/compact");
+    }
+    for my $f (sort { $b->[0] cmp $a->[0] } @f) {
+        my $d = skills::store::read_doc($f->[1]) or next;
+        next unless $sid{ $d->{fm}{session_id} // '' } && ($d->{fm}{actor} // '') eq 'main';
+        return undef if $h && ($d->{epoch} // 0) <= ($h->{epoch} // 0);
+        return $d if $ok{ $d->{fm}{verdict} // '' };
+    }
+    return undef;
 }
 
 # next_ids(docs) -> {U, D, X}: the highest id of each prefix over the documents plus 1,

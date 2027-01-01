@@ -76,7 +76,7 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT ledger-id-reuse line 11 D-2$",
+     "^LINT ledger-id-reuse line 11 D-2 \\(free: D-[0-9]+\\)$",
      "^  why: an id names one item across the chain",
      "^REFUSED: lint \\(1 blocking\\)"
     ],
@@ -125,7 +125,7 @@
    "expect": {
     "exit": 3,
     "stdout_has": [
-     "^LINT ledger-id-reuse line 13 D-3$",
+     "^LINT ledger-id-reuse line 13 D-3 \\(free: D-[0-9]+\\)$",
      "^REFUSED: lint \\(1 blocking\\)"
     ],
     "stdout_lacks": [

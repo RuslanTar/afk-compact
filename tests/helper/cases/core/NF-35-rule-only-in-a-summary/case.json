@@ -1,0 +1,566 @@
+{
+ "id": "NF-35 (0.1.29: a rule that only a summary holds is named with the default summary_form alone)",
+ "tmp_base": "repo",
+ "tz": "Etc/GMT-3",
+ "note": "a summary written under native and one under native-plus each hold a rule of the user's in the form of a ledger row that no handoff has; their saved copies are pointers without text, so begin gives no ledger_in_copy and publish no ledger-in-copy. Before them the same with a summary in the plugin's own form (the default, handoff): both name the rule's id",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "repo": {
+      "branch": "feature/LAB-7-retry",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo",
+     "var": "HEAD0"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user\n## Decisions and do-not-re-raise\nnone\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "the plugin's form: PreCompact",
+   "now": "2026-10-21T14:00:10+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/repo",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "plugin asks for this form"
+    ]
+   },
+   "capture": {
+    "N": "re:n=([0-9a-f]{8}) s=main"
+   }
+  },
+  {
+   "name": "the plugin's form: PostCompact",
+   "now": "2026-10-21T14:00:40+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/repo",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "<summary>\n⟪$BRAND v1 n=$N s=main⟫\n# LAB-7 — retry in progress\n## Resume here\nStatus: working\nStep 1: `git status`\n## User constraints\n- U-22: \"log each retry\" — scope this repo; user\n## Next steps\n1. git status · todo\n⟪/$BRAND n=$N⟫\n</summary>"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the plugin's form: the copy holds the rule",
+   "now": "2026-10-21T14:01:20+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/repo",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/compact/*_c1-*.md",
+      "count": 1,
+      "frontmatter": {
+       "verdict": "ok"
+      },
+      "has": [
+       "log each retry"
+      ]
+     }
+    ]
+   },
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      },
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:00:41+03:00",
+        "trigger": "manual",
+        "pre": 400000,
+        "post": 40000,
+        "duration_ms": 9000,
+        "precomputed": false
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the plugin's form: begin",
+   "now": "2026-10-21T14:02:00+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry3"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    },
+    "stdout_has": [
+     "\"ledger_in_copy\": ?\"repo/LAB-7/compact/[^\"]*_c1-[^\"]*\\.md: U-22\""
+    ]
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:02 +0300)\n## User constraints\nnone stated\n## In flight\nNothing in flight — checked 2026-10-21 14:02 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:02 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "the plugin's form: publish",
+   "now": "2026-10-21T14:02:30+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry3",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "handoff_publish",
+      "fields": {
+       "result": "wrote",
+       "ledger": {
+        "carried": 1,
+        "changed": 0,
+        "reused": 0,
+        "in_copy": 1
+       }
+      }
+     }
+    ],
+    "stdout_has": [
+     "^ADVISORY ledger-in-copy U-22 in .*_c1-",
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "^LINT "
+    ]
+   }
+  },
+  {
+   "name": "native: the mod's record",
+   "now": "2026-10-21T14:03:00+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cc350001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "native: PreCompact",
+   "now": "2026-10-21T14:03:01+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/repo",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "native: the copy is a pointer, without the rule",
+   "now": "2026-10-21T14:03:20+03:00",
+   "cwd": "$TMP/repo",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/cc350001.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry window.\n\n## User constraints\n- U-20: \"ask me before every push\" — scope this repo; user\n\n6. All user messages:\n   - \"ask me before every push\"\n\n7. Pending Tasks:\n   - run the tests\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cc350001",
+    "--from",
+    "$WATCH/$SID/pending/cc350001.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/repo",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Summary text: not saved; "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/compact/*_c2-cc3500.md",
+      "count": 1,
+      "frontmatter": {
+       "verdict": "native",
+       "actor": "main"
+      },
+      "lacks": [
+       "U-20",
+       "ask me before every push"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "native: begin",
+   "now": "2026-10-21T14:05:00+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry1"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    },
+    "stdout_lacks": [
+     "ledger_in_copy"
+    ]
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\nnone stated\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "native: publish",
+   "now": "2026-10-21T14:05:30+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry1",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "handoff_publish",
+      "fields": {
+       "result": "wrote",
+       "ledger": {
+        "carried": 1,
+        "changed": 0,
+        "reused": 0
+       }
+      }
+     }
+    ],
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "ledger-in-copy",
+     "^LINT "
+    ]
+   }
+  },
+  {
+   "name": "native-plus: the mod's record",
+   "now": "2026-10-21T14:06:00+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "dd350002",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native,native-plus",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "native-plus: PreCompact",
+   "now": "2026-10-21T14:06:01+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/repo",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Write every section above in full\\."
+    ]
+   }
+  },
+  {
+   "name": "native-plus: the copy is a pointer, without the rule",
+   "now": "2026-10-21T14:06:20+03:00",
+   "cwd": "$TMP/repo",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/dd350002.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request and Intent:\n   Fix the retry window.\n\n## User constraints\n- U-21: \"never merge on a Friday\" — scope this repo; user\n\n6. All user messages:\n   - \"never merge on a Friday\"\n\n7. Pending Tasks:\n   - run the tests\n",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "dd350002",
+    "--from",
+    "$WATCH/$SID/pending/dd350002.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/repo",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Summary text: not saved; "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/compact/*_c3-dd3500.md",
+      "count": 1,
+      "frontmatter": {
+       "verdict": "native",
+       "actor": "main"
+      },
+      "lacks": [
+       "U-21",
+       "never merge on a Friday"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "native-plus: begin",
+   "now": "2026-10-21T14:07:00+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry2"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "own"
+    },
+    "stdout_lacks": [
+     "ledger_in_copy"
+    ]
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:07 +0300)\n## User constraints\nnone stated\n## In flight\nNothing in flight — checked 2026-10-21 14:07 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:07 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "native-plus: publish",
+   "now": "2026-10-21T14:07:30+03:00",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry2",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "handoff_publish",
+      "fields": {
+       "result": "wrote",
+       "ledger": {
+        "carried": 1,
+        "changed": 0,
+        "reused": 0
+       }
+      }
+     }
+    ],
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "ledger-in-copy",
+     "^LINT "
+    ]
+   }
+  }
+ ]
+}

@@ -9,7 +9,7 @@ PARTS = ("tools/gates", "tools/contract-gates", "tests/contract/gates.md")
 PER_LINE_GATES = ["names", "user-path", "markers", "attribution", "stale-name"]
 EVERY_FILE_GATES = PER_LINE_GATES + ["launcher", "store-flags", "readme-pins", "test-stage"]   # each walks the target's files itself
 PERL_GATES = PER_LINE_GATES + ["config-defaults", "launcher", "export-classes", "settings-sections", "no-network",
-                               "export-schema", "no-age-rule", "perl-utf8", "store-flags", "readme-pins", "test-stage"]
+                               "export-schema", "no-age-rule", "perl-utf8", "one-sub", "store-flags", "readme-pins", "test-stage"]
 R0B = ["no-network", "names", "user-path", "attribution", "stale-name", "launcher", "store-flags", "readme-pins",
        "test-stage"]
 NETWORK_SRC = 'NETWORK = re.compile(r"\\b(?:IO::Socket|LWP|HTTP::Tiny|Net::)")'
@@ -40,7 +40,7 @@ class Branch(unittest.TestCase):
         self.assertRegex(out, r"(?m)^CONTRACT-GATES: PASS \(43 gates, 16 read Perl source: "
                               r"names, user-path, markers, attribution, stale-name, "
                               r"config-defaults, launcher, export-classes, settings-sections, no-network, export-schema, "
-                              r"no-age-rule, perl-utf8, store-flags, readme-pins, test-stage; R0b: no-network, names, user-path, "
+                              r"no-age-rule, perl-utf8, one-sub, store-flags, readme-pins, test-stage; R0b: no-network, names, user-path, "
                               r"attribution, stale-name, launcher, store-flags, readme-pins, test-stage\)$")
 
     def test_table_equals_the_only_list(self):

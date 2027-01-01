@@ -27,7 +27,7 @@ package skills::publish;
 # 0.1.5 (stable ledger): the lint compares the draft's ledger with the own chain's previous
 # file (an id reused for another item blocks; a changed line is advisory) and names the ledger
 # lines the draft dropped without a Superseded line; publish copies those back, unchanged, into
-# their sections of the written file (skills::core::ledger_carry), and the row gains
+# their sections of the written file (skills::core::ledger_merge), and the row gains
 # `ledger {carried, changed, reused}` (counts).
 # 0.1.5: the mechanical lints (an id range, a missing Next steps item 1) are fixed instead of
 # refusing (skills::lint::fix; one ADVISORY line each); a written row gains `lint_fixed` (a count).
@@ -55,7 +55,7 @@ my $LANE_RE = qr/\A(?:lane|auto):[A-Za-z0-9._\/-]+\z/;
 
 sub run {
     my ($argv) = @_;
-    my $o = skills::cli::opts($argv, 'stage=s', 'slug=s', 'status=s');
+    my $o = skills::cli::opts($argv, 'stage=s', 'slug=s', 'status=s', 'ledger-full');
     die skills::cli::usage('unexpected argument ' . $argv->[0]) if @$argv;
     die skills::cli::usage('--status in-progress|blocked|completed') unless defined $o->{status} && $STATUS{ $o->{status} };
     die skills::cli::usage('--slug must be kebab-case') unless defined $o->{slug} && $o->{slug} =~ /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/;
@@ -122,15 +122,51 @@ sub run {
     # The own chain's file (its approvals_checked ids carry) and this session's transcript.
     my $pk = $s->{previous_kind} // '';
     my $own_path = ($pk eq 'own' || $pk eq 'chain') ? $s->{previous_handoff} : $pk eq 'foreign' ? $s->{own_previous_handoff} : undef;
+    # 0.1.29: a handoff this session saved after begin is the newest own one, so it decides, not begin's.
+    my $newer = _newer_own($ctx, $s, $own_path);
+    $own_path = $newer->{path} if $newer;
     # Only a file that is own by spec §4 lends its checked ids (not a fork's
     # or bg-copy's base; not an export, an imported copy or a file
     # outside the store).
     my @achain = grep { defined } skills::approvals::chain_doc($own_path, $ctx, $s->{session_id});
+    # An approval that a handoff of the own chain (this folder's, and the files before begin's) holds as
+    # used or denied or ends is spent: no draft makes it usable again. The user's words also count from
+    # the session's last handoff elsewhere.
+    my $pin = skills::ctx::pin_read($ctx, $s->{session_id}) || {};
+    my @line = map { skills::ctx::sid8($_) } $s->{session_id}, map { $_->{sid} } @{ skills::ctx::chain($ctx, $s->{session_id}) };
+    my $spent = skills::approvals::spent([ $own_path, map { my $b = $_; map { my $f = $_; $f =~ /\.md\z/ && (grep { index($f, "_${_}_") > 0 } @line) ? "$b/$f" : () } skills::util::list_dir($b) } @{ skills::store::twin_buckets($ctx, $s->{bucket}) } ],
+        [ ref $pin->{last_handoff} eq 'HASH' ? $pin->{last_handoff}{path} : undef ]);
     my $transcript = skills::approvals::transcript_path($ctx, $s->{session_id}, $s->{cwd}, $s->{worktree});
     # 0.1.5: the ledger's base is the own chain's previous file: the carry base when it is
     # own or chain, own_previous_handoff when the base is foreign (foreign lines are renumbered and
     # capped by the template, so they are never copied by code).
     my $ledger_base = ($pk eq 'own' || $pk eq 'chain') ? $prev_text : $pk eq 'foreign' ? $own_text : undef;
+    # 0.1.29: the draft holds only the ledger's changes, so publishing without that file would drop
+    # every unchanged line. It is read as begin saw it (the stage's copy), or, when this session has
+    # saved another handoff since, from that newer one, which holds the older lines too.
+    my $lb = _ledger_base($dir, $s, $ledger_base, $newer);
+    if (defined $lb->{why}) {
+        _refuse($ctx, $row, "ledger-base $lb->{why}; write every ledger line you still have into body.md, then publish with --ledger-full")
+            unless $o->{'ledger-full'};
+        $row->{ledger_full} = \1;
+    }
+    $ledger_base = $lb->{text};
+    my $from = { file => File::Basename::basename($lb->{file} // $own_path // 'the previous handoff'), at => $lb->{at} };
+    # A withheld line of the base stands in an older file of this folder: the reuse check compares with it.
+    my %old;
+    my $known = ledgermerge::unfold($ledger_base, sub {
+        my ($f, $n) = @_;
+        my ($p) = grep { -f $_ } map { "$_/$f" } (defined $own_path ? File::Basename::dirname($own_path) : ()), @{ skills::store::twin_buckets($ctx, $s->{bucket}) };
+        $old{$f} //= [ split /\n/, defined $p ? skills::util::read_text($p) // '' : '' ];
+        return $old{$f}[ $n - 1 ];
+    });
+    # The saved copy begin recorded; one that is gone or changed only means that nothing is named.
+    my $ledger_copy;
+    if (ref $s->{ledger_copy} eq 'HASH' && defined $s->{ledger_copy}{path} && -f $s->{ledger_copy}{path}
+        && (skills::util::sha256_file($s->{ledger_copy}{path}) // '') eq ($s->{ledger_copy}{sha256} // '')) {
+        my $cd = skills::store::read_doc($s->{ledger_copy}{path});
+        $ledger_copy = $cd->{body} if $cd;
+    }
     my $times = skills::stage::printed_times($dir, $s);
     my $floor = [ skills::approvals::quote_floor($ctx, $s->{session_id}) ];
     my $lint = sub {
@@ -141,9 +177,11 @@ sub run {
             repo_mode => ($repo ? 1 : 0), export_text => ($repo ? skills::export::body($text, $m, $xplan) : undef),
             jobs => $jobs, times => $times, evidence => $ev, bucket => $s->{bucket},
             brand => $ctx->{brand}, acuity_floor => ($row->{acuity_floor} eq '-' ? undef : $row->{acuity_floor}),
-            queue_mode => $s->{queue_mode}, approval_chain => \@achain, transcript => $transcript, session_id => $s->{session_id},
+            queue_mode => $s->{queue_mode}, approval_chain => \@achain, approval_spent => $spent, transcript => $transcript, session_id => $s->{session_id},
             quote_floor => $floor, carried_as => $carried_as,
-            approval_context_only => (defined $ht ? 1 : 0), ledger_base => $ledger_base,
+            approval_context_only => (defined $ht ? 1 : 0), ledger_base => $ledger_base, ledger_known => $known, ledger_from => $from,
+            ledger_newer => $lb->{newer}, ledger_expected => $lb->{expected}, ledger_copy => $ledger_copy,
+            ledger_copy_path => (defined $ledger_copy ? $s->{ledger_copy}{path} : undef),
             export_fn => ($repo ? sub { skills::export::body($_[0], $m, $xplan) } : undef),
         }) };
         if (!$r) { my $e = $@; _refuse($ctx, $row, $e =~ s/\s+\z//r) if $e =~ /\Aspec-missing /; die $e }
@@ -175,7 +213,7 @@ sub run {
     # A carried line whose only change is that rewrite stays carried for the re-lint (its old stamps
     # stay exempt).
     my ($mbody, $moved, $keep, $was, $lmap) = skills::approvals::move_lines($body, $res->{blocking}, ($res->{approvals} || {})->{why},
-                                                                            $prev_text, $own_text, $extra{'ledger.md'});
+                                                                            $prev_text, $own_text, $ledger_base, $extra{'ledger.md'});
     my %rules;
     my $map = $fmap;
     if (@$moved) {
@@ -208,9 +246,12 @@ sub run {
     # model's Write held only the context-only shape. Only these lines are listed as checked.
     my ($rids, $rorg, $rents, $rwords) = ([], {}, [], {});
     if (defined $ht && !@$keep) {
-        (my $rbody, $rids, $rorg, $rents, $rwords) = skills::approvals::restore_standing($body, \@achain, $transcript, $s->{session_id});
+        (my $rbody, $rids, $rorg, $rents, $rwords) = skills::approvals::restore_standing($body, \@achain, $transcript, $s->{session_id}, $spent);
         $body = $rbody if @$rids;
     }
+    # an approval moved to Open questions or put back here is not a dropped one
+    my %gone = map { $_ => 1 } @$rids, map { $_->{id} } @$moved;
+    $res = { %$res, advisory => [ grep { !($_->[0] eq 'approval-dropped' && $gone{ $_->[1] }) } @{ $res->{advisory} } ] };
     $row->{bytes} = skills::util::blen($body);
     $row->{size_band} = _band($row->{bytes});
     my @b = @$keep;
@@ -220,7 +261,8 @@ sub run {
     $row->{acuity} = $res->{acuity} // '-';
     # 0.1.5: counts only, on a refused row too.
     my $lg = $res->{ledger} || {};
-    my %ln = (carried => scalar(@{ $lg->{ids} || [] }), changed => scalar(@{ $lg->{changed} || [] }), reused => scalar(@{ $lg->{reused} || [] }));
+    my %ln = (carried => scalar(@{ $lg->{carried} || [] }), changed => scalar(@{ $lg->{changed} || [] }), reused => scalar(@{ $lg->{reused} || [] }));
+    for my $k (qw(in_copy withheld)) { $ln{$k} = scalar(@{ $lg->{$k} }) if @{ $lg->{$k} || [] } }
     $row->{ledger} = \%ln if grep { $_ } values %ln;
     # counts and outward class ids only, never a quote, action or target.
     my $ap = $res->{approvals} || {};
@@ -237,6 +279,14 @@ sub run {
         $row->{approvals}{context} = $ap->{context} if $ap->{context};
         $row->{approval_classes} = $ap->{classes} || [];
     }
+    # 0.1.29: a usable approval the draft neither holds nor ends is named before anything is written:
+    # publish refuses once for it, and the next call saves without it. Not in a plugin handoff turn: an
+    # approval written there is context only, so the next session asks with or without the line.
+    my $told_f = "$dir/$skills::stage::APPR_TOLD";
+    my %was_told = map { $_ => 1 } split /\n/, skills::util::read_text($told_f) // '';
+    my @left = defined $ht ? () : grep { !$was_told{$_} } map { $_->[1] } grep { $_->[0] eq 'approval-dropped' && $_->[1] =~ /\AU-[0-9]+\z/ } @a;
+    skills::util::append_line($told_f, "$_\n") for @left;
+    my $saved = !@b && !@left;   # the lines below are printed for a file that is then written
     # Under the first line of each id in this run, its `  why: … · fix: …` line from
     # the spec's lint_texts (an id without one is a build failure, AT-TX-03; a spec without
     # lint_texts at all, an older one, prints the first lines only).
@@ -246,7 +296,10 @@ sub run {
         my ($id) = @_;
         return if !%$texts || $told{$id}++;
         my $t = $texts->{$id} or die "lint id $id has no lint_texts entry in the spec\n";
-        skills::cli::say("  why: $t->{why} · fix: $t->{fix}");
+        # a saved stage is never published again, so its fix is one for the report or the next handoff
+        my $f = $t->{fix};
+        $f = "none for this handoff, it is saved; in the next one: $f" if $saved && $f !~ /\breport\b/ && !($f =~ /\A(?:none needed|nothing to do)\b/ && $f !~ /;\s*else\b/);
+        skills::cli::say("  why: $t->{why} · fix: $f");
     };
     for (@b) { skills::cli::say("LINT $_->[0] $_->[1]"); $why->($_->[0]) }
     # A moved line needs no Edit: its why/fix line says so (the rule's own fix asks for a rewrite,
@@ -273,20 +326,74 @@ sub run {
         skills::cli::say("  why: $t->{why} · fix: $fixed_fix");
     }
     for (@a) { skills::cli::say("ADVISORY $_->[0] $_->[1]"); $why->($_->[0]) }
+    # an old line that may not be written (its text holds a secret or a private path): named with every
+    # refusal, so the round that fixes the rest writes it clean too
+    # (a line without an id is named by its number in that file)
+    my $named = sub {
+        my ($x) = @_;
+        return $x->{name} =~ /\Aline / ? 'line ' . ($x->{n} + ($from->{at} // 0)) : $x->{name};
+    };
+    my $unwritten = sub {
+        skills::cli::say('LOST ' . $named->($_) . ": its text holds a secret or a private path, so publish may not write it; write it out again without that (" . ledgermerge::place($_->{n}, from => $from) . ')') for @_;
+    };
+    $unwritten->(@{ $lg->{withheld} || [] }) if @b || @left;
     if (@b) {
         $row->{result} = 'REFUSED:lint';
         $row->{blocking} = scalar @b;
         $ctx->log('handoff_publish', $row);
         die skills::cli::refuse(sprintf('lint (%d blocking); draft kept at %s/body.md', scalar @b, $dir));
     }
+    _refuse($ctx, $row, 'ledger-approvals ' . join(', ', @left) . ': not in the draft; write each into ## Approvals of body.md with its present state'
+        . ' (not yet used, used <stamp>, or context only when denied), or end it with a Superseded line, then publish again; a second publish saves without them') if @left;
     # Only a written file holds moved lines (a refused draft is kept as written).
     $row->{approvals_moved} = scalar @$moved if @$moved;
-    # 0.1.5: the ledger lines the draft dropped go back into the written text (never into
-    # body.md), after every lint pass, so the line numbers printed above are the draft's.
-    if (@{ $lg->{carry} || [] }) {
-        $body = skills::core::ledger_carry($body, $lg);
-        $row->{bytes} = skills::util::blen($body);
-        $row->{size_band} = _band($row->{bytes});
+    # The ledger lines the draft left out go back into the written text (never into body.md), after
+    # every lint pass, so the line numbers printed above are the draft's.
+    # 0.1.29: then a second reader checks the result against the base: every line of it stands in the
+    # text, or a line printed above names it.
+    if (defined $ledger_base) {
+        my %w = (bad => $lg->{check}, from => $from);
+        my $mg = skills::core::ledger_merge($ledger_base, $body, %w);
+        my $final = $mg->{text};
+        # test only: one line goes missing, as a fault of the merge would leave it
+        if (skills::util::test_mode() && ($ENV{STORE_TEST_PUBLISH_FAIL} // '') =~ /\Alose-(line|mark|words)\z/) {
+            my $t = $1 eq 'words' ? qr/ \x{2014} words kept: .*/ : $1 eq 'mark' ? qr/^- Superseded: .*\n/m : @{ $mg->{add} } ? qr/^\Q$mg->{add}[-1]{text}\E\n/m : undef;
+            $final =~ s/$t// if $t;
+        }
+        # 0.1.29: it refuses once, with each line to write again; from then on publish puts them back
+        # itself, so no handoff is kept from being saved. An approval is only named: code never puts one
+        # back. A line that may not be written refuses once too; then a note stands in its place, and the
+        # receipt names it as LOST.
+        skills::core::ledger_verify($ledger_base, $final, $mg, %w);
+        my @l = @{ $mg->{lost} };
+        my @appr = grep { $_->{appr} } @l;
+        my @back = grep { !$_->{appr} && !$lg->{check}->($_->{text}) } @l;
+        my %h;
+        my @held = grep { !$h{"$_->{n} $_->{name}"}++ } @{ $mg->{withheld} }, grep { !$_->{appr} && $lg->{check}->($_->{text}) } @l;
+        my $lost_f = "$dir/$skills::stage::LOST_TOLD";
+        if ((@l || @held) && !-e $lost_f) {
+            for my $x (@back) { skills::cli::say('LOST ' . $named->($x) . ": $_") for split /\n/, $x->{text} }
+            skills::cli::say("LOST $_->{name}: an approval; write it with its present state") for @appr;
+            $unwritten->(@held);
+            my %s;
+            my @n = grep { !$s{$_}++ } map { $named->($_) } @back, @appr, @held;
+            skills::util::append_line($lost_f, "$_\n") for @n;
+            _refuse($ctx, $row, 'ledger-lost ' . join(', ', @n) . "; draft kept at $dir/body.md");
+        }
+        $final = skills::core::ledger_restore($final, [ grep { !$_->{appr} } @l ], %w) if @l;
+        for my $x ([ 'ledger-restored', @back ], [ 'approval-dropped', @appr ], [ 'ledger-withheld', @held ]) {
+            my ($rule, @i) = @$x;
+            next unless @i;
+            if ($rule eq 'ledger-withheld') { skills::cli::say('LOST ' . $named->($_) . ": only a note stands for it; the old text is " . ledgermerge::place($_->{n}, %w)) for @i }
+            else { skills::cli::say("ADVISORY $rule " . join(', ', map { $named->($_) } @i)) }
+            $why->($rule);
+            $row->{lint_rules} = [ sort keys %{ { map { $_ => 1 } @{ $row->{lint_rules} }, $rule } } ];
+        }
+        if ($final ne $body) {
+            $body = $final;
+            $row->{bytes} = skills::util::blen($body);
+            $row->{size_band} = _band($row->{bytes});
+        }
     }
     $row->{lint_fixed} = scalar @fixed if @fixed;
 
@@ -405,6 +512,7 @@ sub run {
     }
     die "no free handoff name\n" unless $path;
     skills::util::write_excl("$dir/published", "$path\n", 0600);
+    unlink "$dir/$skills::stage::LEDGER_BASE";   # the saved handoff holds its lines
 
     # ---- the checked approval lines' hashes, read from the placed file, in the store's
     # plugin-owned record; without it every line of this handoff is context only (re-ask).
@@ -613,6 +721,47 @@ sub _attempt {
 sub _template_rev {
     my $h = skills::util::sha256_file(skills::ctx::plugin_root() . '/skills/handoff/references/handoff-template.md');
     return defined $h ? substr($h, 0, 8) : undef;
+}
+
+# _newer_own(ctx, settings, own path) -> the newest handoff this session saved in the stage's folder
+# after the own chain's file that begin took (all of them when it took none), or undef.
+sub _newer_own {
+    my ($ctx, $s, $own) = @_;
+    my $rec = ref $s->{ledger_base} eq 'HASH' ? $s->{ledger_base} : {};
+    my $d = !defined $rec->{epoch} && defined $own && -f $own ? skills::store::read_doc($own) : undef;
+    my $since = $rec->{epoch} // ($d && $d->{epoch}) // 0;
+    my ($n) = sort { ($b->{epoch} // 0) <=> ($a->{epoch} // 0) || $b->{path} cmp $a->{path} }
+        grep { skills::store::is_handoff($_) && !skills::store::imported($_) && ($_->{fm}{session_id} // '') eq ($s->{session_id} // '') }
+        grep { defined } map { skills::store::read_doc($_) }
+        grep { /\.md\z/ && ((stat $_)[9] // 0) >= $since }   # older files are not read
+        map { my $b = $_; map { "$b/$_" } skills::util::list_dir($b) } @{ skills::store::twin_buckets($ctx, $s->{bucket}) };
+    return $n && $n->{path} ne ($rec->{path} // $own // '') && ($n->{epoch} // 0) > $since ? $n : undef;
+}
+
+# _ledger_base(stage dir, settings, text, _newer_own) -> {text, at (the lines before it in its file), file, newer,
+# expected, why}: the file the unchanged ledger lines come from.
+#   1. a handoff this session saved after begin (another stage): it holds the older lines and newer
+#      ones; `newer` names it;
+#   2. the stage's own copy of the file begin read, or that file, when it has the recorded sha256;
+#   3. else no text, `why`, and the ids begin recorded (`expected`).
+# A stage begun by a version before 0.1.29 has no record and publishes with `text`, as it did.
+sub _ledger_base {
+    my ($dir, $s, $text, $n) = @_;
+    my $rec = $s->{ledger_base};
+    return { text => $text } unless ref $rec eq 'HASH';
+    my $doc = sub {
+        my ($d) = @_;
+        my $i = index($d->{text}, $d->{body});
+        return { text => $d->{body}, at => ($i > 0 ? (substr($d->{text}, 0, $i) =~ tr/\n//) : 0) };
+    };
+    return { %{ $doc->($n) }, file => $n->{path}, newer => skills::store::stem_of($n->{path}) . (skills::store::cut_off($n) ? ' (cut off: it has no end line, so look for its missing lines in the one before it)' : '') } if $n;
+    return { text => undef } unless defined $rec->{path};
+    for my $p ("$dir/$skills::stage::LEDGER_BASE", $rec->{path}) {
+        next unless -f $p && (eval { skills::util::sha256_file($p) } // '') eq ($rec->{sha256} // '');
+        my $d = skills::store::read_doc($p) or next;
+        return { %{ $doc->($d) }, file => $rec->{path} };
+    }
+    return { text => undef, expected => $rec->{ids}, why => "$rec->{path} " . (-f $rec->{path} ? 'changed' : 'is gone') . ' since begin, and the copy in the stage too' };
 }
 
 sub _refuse {

@@ -1,0 +1,487 @@
+{
+ "id": "LG-50 (0.1.29: a plugin handoff turn after a newer own handoff)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "a stage of a plugin handoff turn is published after the user's own handoff, saved since its begin, has dropped the standing approval U-2, and a second one after it was denied: the newest own handoff decides, so U-2 is not put back from the older file, stays context only, and nothing is checked",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feat/x",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194000, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"/x\", \"worktree\": \"/x\", \"source\": \"startup\", \"ts\": \"2026-10-21T12:50:00+03:00\"}"
+    },
+    {
+     "write": "$HOME/.claude/projects/-x/$SID.jsonl",
+     "content": "{\"type\": \"user\", \"uuid\": \"u1\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"2. confirmed/approved, don't ask again for the flaky suite reruns\"}}\n{\"type\": \"user\", \"uuid\": \"u2\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"> your yes to tag rc1\\nno need to ask. tag it as soon as it is green\"}}\n{\"type\": \"user\", \"uuid\": \"u3\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"you may deploy build 77 to staging from now on\"}}\n{\"type\": \"user\", \"uuid\": \"u4\", \"timestamp\": \"2026-10-21T13:03:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"deploy build 78 to staging today\"}}\n{\"type\": \"user\", \"uuid\": \"u5\", \"timestamp\": \"2026-10-21T13:04:00+03:00\", \"origin\": {\"kind\": \"human\"}, \"message\": {\"role\": \"user\", \"content\": \"push feat/x to origin\"}}\n"
+    },
+    {
+     "write": "$ROOT/.sessions/cccccccc-1111-4222-8333-444444444444.lineage.json",
+     "content": "{\"previous_session_id\": \"$SID\", \"lineage_reason\": \"clear\"}"
+    },
+    {
+     "write": "$ROOT/.sessions/dddddddd-1111-4222-8333-444444444444.lineage.json",
+     "content": "{\"previous_session_id\": \"$SID\", \"lineage_reason\": \"handoff-resume\"}"
+    },
+    {
+     "write": "$TMP/copy.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\n- U-2: approval \"2. confirmed/approved, don't ask again for the flaky suite reruns\" (answer to \"Confirm the reruns again after a resume?\") — action rerun the flaky suite · targets suite tests/flaky @ 1a2b3c4 · standing · used 2026-10-21 about 13:30 (memory flaky-reruns.md)\n- U-3: approval \"no need to ask. tag it as soon as it is green\" (quoting \"your yes to tag rc1\") — action git tag rc1 · targets commit 1a2b3c4 @ 1a2b3c4 · used for rc1\n- U-4: approval \"push feat/x to origin\" — action git push origin feat/x\n- U-5: approval \"you may deploy build 77 to staging from now on\" — action deploy build 77 · targets env staging @ build 77 · standing · not yet used\n- U-6: approval \"deploy build 78 to staging today\" — action deploy build 78 · targets env staging @ build 78 · once · not yet used\n- U-7: approval \"push feat/x to origin\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 ; context only, not valid here; re-ask\n- U-26, U-27: context only; see handoff\n"
+    }
+   ]
+  },
+  {
+   "name": "begin (a handoff the user asked for)",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "approvals"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "STAGE": "json:stage"
+   }
+  },
+  {
+   "name": "stamp",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "stamp",
+    "--stage",
+    "$STAGE"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-9 — approvals recorded\n## Resume here\nStatus: active · State: retry fix committed on feat/x (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Approvals\n- U-2: approval \"2. confirmed/approved, don't ask again for the flaky suite reruns\" — action rerun the flaky suite · targets suite tests/flaky @ 1a2b3c4 · standing · used 2026-10-21 13:30 +0300\n- U-8: approval \"push feat/x to origin\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feat/x, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feat/x · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "the standing U-2 is checked",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:06:00+03:00",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "approvals",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ]
+   },
+   "capture": {
+    "P0": "re:^Wrote handoff to: (.+)$"
+   }
+  },
+  {
+   "name": "the plugin opens the handoff turn a1b2c3d4",
+   "now": "2026-10-21T14:10:00+03:00",
+   "argv": [
+    "handoff-turn",
+    "open",
+    "--sid",
+    "$SID",
+    "--ht",
+    "a1b2c3d4",
+    "--reason",
+    "idle",
+    "--max-calls",
+    "34",
+    "--max-tokens",
+    "64000"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "begin SP",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:11:00+03:00",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "approvals"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "SP": "json:stage"
+   }
+  },
+  {
+   "name": "and it ends before a publish",
+   "now": "2026-10-21T14:12:00+03:00",
+   "argv": [
+    "handoff-turn",
+    "close",
+    "--sid",
+    "$SID",
+    "--ht",
+    "a1b2c3d4",
+    "--why",
+    "ended"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "begin SU",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:20:00+03:00",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "approvals"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "SU": "json:stage"
+   }
+  },
+  {
+   "write": "$SU/body.md",
+   "content": "# LAB-9 — approvals recorded\n## Resume here\nStatus: active · State: retry fix committed on feat/x (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:20 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Approvals\n- U-8: approval \"push feat/x to origin\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:20 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feat/x, clean | 2026-10-21 14:20 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feat/x · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "the user's handoff leaves U-2 out: refused once",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:21:00+03:00",
+   "argv": [
+    "publish",
+    "--stage",
+    "$SU",
+    "--slug",
+    "approvals",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "^REFUSED: ledger-approvals U-2: "
+    ]
+   }
+  },
+  {
+   "name": "and saved without it",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:21:30+03:00",
+   "argv": [
+    "publish",
+    "--stage",
+    "$SU",
+    "--slug",
+    "approvals",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ]
+   }
+  },
+  {
+   "write": "$SP/body.md",
+   "content": "# LAB-9 — approvals recorded\n## Resume here\nStatus: active · State: retry fix committed on feat/x (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:11 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Approvals\n- U-2: approval \"2. confirmed/approved, don't ask again for the flaky suite reruns\" — action rerun the flaky suite · targets suite tests/flaky @ 1a2b3c4 ; context only, not valid here; re-ask\n- U-8: approval \"push feat/x to origin\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 ; context only, not valid here; re-ask\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:11 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feat/x, clean | 2026-10-21 14:11 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feat/x · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n2. ask user: push feat/x to origin (user-run: ! git push origin feat/x)\n"
+  },
+  {
+   "name": "the plugin stage begun before it: nothing is put back",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:22:00+03:00",
+   "argv": [
+    "publish",
+    "--stage",
+    "$SP",
+    "--slug",
+    "approvals",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "^LINT "
+    ]
+   },
+   "capture": {
+    "P2": "re:^Wrote handoff to: (.+)$"
+   }
+  },
+  {
+   "name": "P2: U-2 is context only",
+   "expect": {
+    "files": [
+     {
+      "path": "$P2",
+      "has": [
+       "^- U-2: approval .* ; context only, not valid here; re-ask$"
+      ],
+      "lacks": [
+       "approvals_checked"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "P2: nothing is checked",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "$P2"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$"
+    ]
+   }
+  },
+  {
+   "name": "begin SV",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:23:00+03:00",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "approvals"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "SV": "json:stage"
+   }
+  },
+  {
+   "write": "$SV/body.md",
+   "content": "# LAB-9 — approvals recorded\n## Resume here\nStatus: active · State: retry fix committed on feat/x (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:23 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Approvals\n- U-2: approval \"2. confirmed/approved, don't ask again for the flaky suite reruns\" — action rerun the flaky suite · targets suite tests/flaky @ 1a2b3c4 · standing · used 2026-10-21 13:30 +0300\n- U-8: approval \"push feat/x to origin\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:23 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feat/x, clean | 2026-10-21 14:23 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feat/x · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "the user has it again",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:24:00+03:00",
+   "argv": [
+    "publish",
+    "--stage",
+    "$SV",
+    "--slug",
+    "approvals",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ]
+   }
+  },
+  {
+   "name": "the plugin opens the handoff turn b2c3d4e5",
+   "now": "2026-10-21T14:30:00+03:00",
+   "argv": [
+    "handoff-turn",
+    "open",
+    "--sid",
+    "$SID",
+    "--ht",
+    "b2c3d4e5",
+    "--reason",
+    "idle",
+    "--max-calls",
+    "34",
+    "--max-tokens",
+    "64000"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "begin SQ",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:31:00+03:00",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "approvals"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "SQ": "json:stage"
+   }
+  },
+  {
+   "name": "and it ends before a publish",
+   "now": "2026-10-21T14:32:00+03:00",
+   "argv": [
+    "handoff-turn",
+    "close",
+    "--sid",
+    "$SID",
+    "--ht",
+    "b2c3d4e5",
+    "--why",
+    "ended"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "begin SW",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:40:00+03:00",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "approvals"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "SW": "json:stage"
+   }
+  },
+  {
+   "write": "$SW/body.md",
+   "content": "# LAB-9 — approvals recorded\n## Resume here\nStatus: active · State: retry fix committed on feat/x (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:40 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Approvals\n- U-2: approval \"2. confirmed/approved, don't ask again for the flaky suite reruns\" — action rerun the flaky suite · targets suite tests/flaky @ 1a2b3c4 ; context only, not valid here; re-ask · denied by the user 2026-10-21 14:40 +0300\n- U-8: approval \"push feat/x to origin\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:40 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feat/x, clean | 2026-10-21 14:40 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feat/x · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "name": "the user's handoff holds it as denied",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:41:00+03:00",
+   "argv": [
+    "publish",
+    "--stage",
+    "$SW",
+    "--slug",
+    "approvals",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ]
+   }
+  },
+  {
+   "write": "$SQ/body.md",
+   "content": "# LAB-9 — approvals recorded\n## Resume here\nStatus: active · State: retry fix committed on feat/x (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:31 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Approvals\n- U-2: approval \"2. confirmed/approved, don't ask again for the flaky suite reruns\" — action rerun the flaky suite · targets suite tests/flaky @ 1a2b3c4 ; context only, not valid here; re-ask\n- U-8: approval \"push feat/x to origin\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 ; context only, not valid here; re-ask\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:31 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feat/x, clean | 2026-10-21 14:31 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feat/x · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n2. ask user: push feat/x to origin (user-run: ! git push origin feat/x)\n"
+  },
+  {
+   "name": "the next plugin stage: nothing is put back",
+   "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:42:00+03:00",
+   "argv": [
+    "publish",
+    "--stage",
+    "$SQ",
+    "--slug",
+    "approvals",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "^LINT "
+    ]
+   },
+   "capture": {
+    "P3": "re:^Wrote handoff to: (.+)$"
+   }
+  },
+  {
+   "name": "P3: U-2 is context only",
+   "expect": {
+    "files": [
+     {
+      "path": "$P3",
+      "has": [
+       "^- U-2: approval .* ; context only, not valid here; re-ask$"
+      ],
+      "lacks": [
+       "approvals_checked"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "P3: nothing is checked",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "$P3"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): none$"
+    ]
+   }
+  }
+ ]
+}
