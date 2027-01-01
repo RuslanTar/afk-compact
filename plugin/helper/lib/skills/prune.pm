@@ -600,7 +600,7 @@ sub run {
     my ($argv) = @_;
     my $o = skills::cli::opts($argv, 'days=s', 'min-mb=s', 'root=s@', 'protect=s@', 'apply', 'plan=s', 'all');
     die skills::cli::usage('prune [--days N] [--min-mb N] [--root DIR]... [--protect DIR]... [--all] [--apply --plan H]') if @$argv;
-    my $ctx = skills::ctx::new({});
+    my $ctx = skills::ctx::new({}); _not_on_windows();
     my $kd = $ctx->{settings}{disposable_keep_days};
     my ($days, $why);
     if (defined $o->{days}) {
@@ -756,6 +756,16 @@ sub run {
     push @out, 'read-only folders: nothing deleted there' if $tot{ro_units};
     skills::cli::say($_) for @out;
     return @failed ? 3 : 0;
+}
+
+# On Windows this prune refuses whole: under Git Bash it reads no C:/ path, so it took files that a newer
+# handoff cites for free ones and deleted them. The native helper prunes there. Either sign of Windows
+# counts, so STORE_TEST_OS (util::os) can add the refusal and never take it away.
+sub _not_on_windows {
+    return unless grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os();
+    die skills::cli::refuse('prune-on-windows',
+        'nothing listed, nothing deleted: on Windows only the native helper prunes, and this is the Perl one,',
+        'which cannot read every path there and could delete a file that a handoff cites');
 }
 
 1;

@@ -8274,8 +8274,8 @@
         {
           "exit": 3,
           "form": "line",
-          "pattern": ["^REFUSED: plan-changed( .*)?$", "^REFUSED: protected-root$", "^REFUSED: \\S.*$"],
-          "note": "a roots_check reason, protected-root (0.1.17: a root that is, lies inside or holds a protected path, or a protected entry that is not an absolute path), plan-changed; then the after-lines, each its own reply below",
+          "pattern": ["^REFUSED: plan-changed( .*)?$", "^REFUSED: protected-root$", "^REFUSED: prune-on-windows$", "^REFUSED: \\S.*$"],
+          "note": "a roots_check reason, protected-root (0.1.17: a root that is, lies inside or holds a protected path, or a protected entry that is not an absolute path), plan-changed, prune-on-windows (Perl under Git Bash, whatever was asked: nothing listed, nothing deleted); then the after-lines, each its own reply below",
           "src": "plugin/helper/lib/skills/cli.pm:42",
           "anchor": "\"REFUSED: $e->{why}\\n\"",
           "loose": "one pattern for every refusal of the code: the reasons are the texts of the skills::cli::refuse() calls; a port prints those texts, which this pattern only bounds"

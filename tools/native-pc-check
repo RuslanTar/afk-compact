@@ -831,6 +831,28 @@ def l_prune(ctx):
     return "{}; outside the home {}".format(prune_round(h, h.root, True), prune_round(other, root, False))
 
 
+def l_prune_pattern(ctx):
+    """GATE: no prune is Perl's on Windows: the native one refuses a call that it would hand over (a pattern only Perl
+    reads), and Perl's own refuses; nothing is listed or deleted."""
+    if not WINDOWS:
+        raise NotRun("elsewhere such a call goes to Perl")
+    h = Home(ctx, "prune-pattern")
+    p = os.path.join(h.root, "repo", "topic", "evidence", "2026-01-01_old", "a.txt")
+    os.makedirs(os.path.dirname(p))
+    with open(p, "w") as f:
+        f.write("x" * 2000)
+    old = time.time() - 80 * 86400
+    os.utime(p, (old, old))
+    answered(h.call(["prune"]), 0, r"(?m)^plan: [0-9a-f]{12} ", "the dry run with no such pattern")
+    only_perl = {"CLAUDE_PLUGIN_OPTION_TICKET_PATTERN": r"\b[A-Z]+-\d+\b"}
+    for argv in (["prune"], ["prune", "--apply", "--plan", "0" * 12]):
+        answered(h.call(argv, **only_perl), 3, r"\AREFUSED: pattern-needs-perl\s+nothing listed, nothing deleted", " ".join(argv[:2]) + " with a pattern only Perl reads")
+        if ctx.bash:
+            answered(h.call(argv, side="perl"), 3, r"\AREFUSED: prune-on-windows\s+nothing listed, nothing deleted", "Perl's own " + " ".join(argv[:2]))
+    want(os.path.isfile(p), "the old file is gone")
+    return "the native one refuses what it would hand over" + (", and Perl's own refuses" if ctx.bash else "")
+
+
 def prune_round(h, root, in_home):
     b = os.path.join(root, "r\u00e9po", "topic-\u00fc")
     ev = os.path.join(b, "evidence", "2026-01-01_old")
@@ -944,6 +966,7 @@ LINES = [
     ("junction", "W-FS-4 links and junctions", l_junction),
     ("protect", "W-PATH-3 a protected folder's other spellings", l_protect),
     ("prune", "GATE: prune keeps what a newer handoff names", l_prune),
+    ("prune-pattern", "GATE: no prune is Perl's", l_prune_pattern),
     ("hand-over", "a call handed to Perl", l_hand_over),
     ("zone", "W-TIME this PC's zone", l_zone),
 ]

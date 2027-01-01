@@ -512,7 +512,10 @@ one, but for heal-check's:
 - `prune`: of a draft's evidence row nested deeper than 512 levels, which Perl reads, every string counts as a
   copy that stays, and a draft with such settings counts as young. Perl also warns on stderr there
   (`Deep recursion on subroutine "skills::util::_jval"`).
-- `prune` on Windows never goes to Perl, which reads no `C:/` path there and would miss what a handoff cites.
+- `prune` on Windows never goes to Perl, which reads no `C:/` path there and would miss what a handoff cites: with
+  a pattern in the settings that only Perl reads it refuses (`REFUSED: pattern-needs-perl`), nothing listed or
+  deleted. Perl's own `prune`, reached by `STORE_HELPER=perl` or the launcher's fallback, refuses there as well
+  (`REFUSED: prune-on-windows`).
   Every path is compared in one form (`skills::prune_paths`: `C:/x`, `C:\x`, Git Bash's `/c/x`, letter case
   ignored), names that are not ASCII too. A root, a protected entry, a `--root` or a copy of a newer handoff
   whose place cannot be told (`/tmp/x`, `C:x`, a drive that is not there, a link to nowhere) refuses the run:

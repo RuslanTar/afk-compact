@@ -1,0 +1,129 @@
+{
+ "id": "HT-PR-05 (prune: Perl's own refuses whole on Windows, in the dry run and with --apply)",
+ "layer": "H",
+ "owner": "skills",
+ "note": "Perl only (STORE_HELPER): under Git Bash it reads no C:/ path and deleted files that a newer handoff cites (a Windows run of tools/native-pc-check: 5 cited files), so there it lists and deletes nothing: exit 3, REFUSED: prune-on-windows. STORE_TEST_OS stands in for Git Bash's Perl; without it the same store is listed as ever. The native helper prunes on Windows, and refuses a call that would be Perl's (prune.rs kept_here, a unit test; pc-check prune-pattern)",
+ "env": {
+  "STORE_HELPER": "perl"
+ },
+ "now": "2026-11-08T12:00:00+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$DISP/2026-09-01/2026-09-01_10-00-00_11111111_old-evidence/run.log",
+     "content": "old run log\n"
+    },
+    {
+     "touch": "$DISP/2026-09-01/2026-09-01_10-00-00_11111111_old-evidence/run.log",
+     "at": "2026-09-01T10:00:00+03:00"
+    }
+   ]
+  },
+  {
+   "name": "elsewhere the old folder is listed",
+   "argv": [
+    "prune"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Aprune: dry run, nothing deleted",
+     "^plan: [0-9a-f]{12} "
+    ]
+   }
+  },
+  {
+   "name": "msys: prune",
+   "argv": [
+    "prune"
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "\\AREFUSED: prune-on-windows$",
+     "^nothing listed, nothing deleted: "
+    ],
+    "stdout_lacks": [
+     "^plan: ",
+     "^total: ",
+     "dry run"
+    ],
+    "files": [
+     {
+      "path": "$DISP/2026-09-01/2026-09-01_10-00-00_11111111_old-evidence/run.log",
+      "contains": [
+       "old run log"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "msys: prune --apply --plan 000000000000",
+   "argv": [
+    "prune",
+    "--apply",
+    "--plan",
+    "000000000000"
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "\\AREFUSED: prune-on-windows$",
+     "^nothing listed, nothing deleted: "
+    ],
+    "stdout_lacks": [
+     "^plan: ",
+     "^total: ",
+     "dry run"
+    ],
+    "files": [
+     {
+      "path": "$DISP/2026-09-01/2026-09-01_10-00-00_11111111_old-evidence/run.log",
+      "contains": [
+       "old run log"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "cygwin: prune --all",
+   "argv": [
+    "prune",
+    "--all"
+   ],
+   "env": {
+    "STORE_TEST_OS": "cygwin"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "\\AREFUSED: prune-on-windows$",
+     "^nothing listed, nothing deleted: "
+    ],
+    "stdout_lacks": [
+     "^plan: ",
+     "^total: ",
+     "dry run"
+    ],
+    "files": [
+     {
+      "path": "$DISP/2026-09-01/2026-09-01_10-00-00_11111111_old-evidence/run.log",
+      "contains": [
+       "old run log"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
