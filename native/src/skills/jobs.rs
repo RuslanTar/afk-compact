@@ -521,8 +521,29 @@ fn allowed(c: &mut Sctx, cmd: &PStr, recipe: Option<&Recipe>, rl: &Relaunch) -> 
 }
 
 /// skills::jobs::recipe_effects: the effects class of an own handoff's recipe with no record, by the risk
-/// classifier. A pattern that could not run hands the call to Perl: nothing is written yet.
+/// classifier. A pattern that could not run hands the call to Perl: nothing is written yet. Where the
+/// classifier is held back, a job that would start unasked asks.
 pub fn recipe_effects(
+    c: &mut Sctx,
+    cmd: &PStr,
+    recipe: &Recipe,
+    rl: &Relaunch,
+    cwd: &PStr,
+    watch: &PStr,
+) -> Result<&'static str, End> {
+    let class = recipe_class(c, cmd, recipe, rl, cwd, watch)?;
+    Ok(held(class, risk::HELD_BACK))
+}
+
+/// The class that counts while the classifier is held back (`back`): the ones that ask stay.
+fn held(class: &'static str, back: bool) -> &'static str {
+    match class {
+        "none" | "local" if back => "unknown",
+        _ => class,
+    }
+}
+
+fn recipe_class(
     c: &mut Sctx,
     cmd: &PStr,
     recipe: &Recipe,
@@ -944,6 +965,19 @@ pub fn add_pending(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// While `risk` is held back (on Windows), no recipe's job starts on the classifier's word alone.
+    #[test]
+    fn a_recipe_asks_while_risk_is_held_back() {
+        assert_eq!(risk::HELD_BACK, cfg!(windows));
+        for class in ["none", "local"] {
+            assert_eq!(held(class, true), "unknown");
+            assert_eq!(held(class, false), class);
+        }
+        for class in ["unknown", "outward", "prod-read", "prod-write"] {
+            assert_eq!(held(class, true), class);
+        }
+    }
 
     /// A pattern that could not run leaves the job to Perl, and an older failure to who asks for it.
     #[test]

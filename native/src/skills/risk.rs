@@ -106,14 +106,17 @@ impl StartHeads {
     }
 }
 
+/// Whether the classifier's answer is held back here: no run on Windows has shown its path checks to hold.
+/// `risk` is then Perl's, and heal-check asks for a job it would start on that answer (`jobs::recipe_effects`).
+pub const HELD_BACK: bool = cfg!(windows);
+
 /// `risk`.
 pub fn run(argv: &[OsString]) -> i32 {
     cli::main("risk", |out| body(argv, out))
 }
 
 fn body(argv: &[OsString], out: &mut cli::Cli) -> Result<i32, End> {
-    // no run on Windows has shown its path checks to hold
-    if cfg!(windows) {
+    if HELD_BACK {
         return Err(End::Perl);
     }
     let o = cli::opts("risk", None, argv)?;

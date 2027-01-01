@@ -382,6 +382,9 @@ For the commands built on these functions:
   leaves the environment at the start, so no child of a call can write there. With no perl, or no
   launcher to run, the answer is the launcher's `REFUSED: helper-runtime`, exit 3. On Windows the
   launcher is a child (the `sh` on PATH, every argument quoted, its own path with `/`).
+  Known, and left so: on a Windows machine without Git Bash there is no Perl, so a call that is Perl's by
+  design (`risk`; a setting with a pattern that only Perl reads) has no answer there. A hook prints and writes
+  nothing, a PreCompact among them, and a command refuses with `REFUSED: helper-runtime`.
 - **The user's secret rules** (`corelib::user_secrets`) withhold when they give no answer: a HARD rule
   that was stopped, not reached or cannot match the text makes the hit `regex-timeout` of class
   HARD, and `redact` replaces the whole text. The answers of one run are kept by the text's
@@ -509,6 +512,10 @@ one, but for heal-check's:
 - heal-check: a recorded command with half of a surrogate pair holds U+FFFD in the job's record on both
   sides. This helper reads it from the transcript as U+FFFD too, so V1 passes; Perl keeps the half there, V1
   fails, and the job is not started again.
+- heal-check on Windows asks for every job that it would start on the risk classifier's word alone (a
+  handoff's recipe with no job record): `jobs::recipe_effects` says `unknown` where it found `none` or `local`.
+  No run on Windows has shown the classifier's path checks to hold, which is why `risk` is Perl's there; one
+  constant, `risk::HELD_BACK`, decides both. The classes that ask anyway stay as they are.
 
 **The settings and housekeeping commands** (`settings`, `restart`, `auto`, `queue check`, `migrate`,
 `handoff`). Accepted differences:
@@ -542,7 +549,7 @@ one, but for heal-check's:
 - XDG_STATE_HOME counts on Windows as it does for Perl under Git Bash and for the launcher: only with a `/`
   first (`/c/state`), at every reader (`util::state_home`); `C:\state` and `C:/state` read as unset, or the
   helpers would keep two state trees. Git Bash rewrites `/c/state` to `C:/state` for a Windows program, so the
-  launcher has to hand the value on untouched. A folder of Git Bash's own (`/tmp/x`, `/state`) has no Windows
+  launcher tells it to leave this variable alone (`MSYS2_ENV_CONV_EXCL`; tests/launcher/SPEC.md ENT-2). A folder of Git Bash's own (`/tmp/x`, `/state`) has no Windows
   name here and reads as unset, where Perl takes it.
 - `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
   gets its times before its mode.
@@ -827,6 +834,8 @@ Rulings the R0b modules carry (each module's header has the detail):
   alike. Unit tests `git_children_get_optional_locks_off` and
   `git_children_refuse_another_optional_locks_value`, and tests/proc_run.rs (a fake `git` on PATH); scenario pf-git-optional-locks waits for R3
   (begin, locate, evidence native), so PORT-DEBT.md's PF-1 row stays pending until then.
+  Known, and left so: `git diff HEAD` writes a stale index anew whatever GIT_OPTIONAL_LOCKS says, for Perl's
+  calls too (seen with git 2.54); `diff.autoRefreshIndex=false` would stop it.
 - **W-LOCK-4** (ROOT 28): rule (b) and rule (c)'s wait half are in
   lock.rs (module text); the foreign-age exception waits for RW's review. Under unix rules a native
   Windows record, whole or cut short, is never broken, as lock.pm has it since PR #7.
