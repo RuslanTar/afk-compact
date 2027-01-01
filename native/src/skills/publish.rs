@@ -923,6 +923,7 @@ impl Publish {
             let dest = glue(&[&edir, &"/", &rel.0]);
             sutil::mkdir_p(&sutil::dirname(&dest))?;
             new(&dest, &t.0)?;
+            let sum = sha256_file(&dest).map(|h| PStr::ascii(&h));
             let changed = std::fs::metadata(fs::path(&dest.b)).ok();
             let changed = changed.map(|m| sutil::mtime(&m));
             let ascii = |t: String| Some(PStr::ascii(&t));
@@ -930,7 +931,7 @@ impl Publish {
                 Some(dest.clone()),
                 Some(from),
                 ascii(t.size().to_string()),
-                sha256_file(&dest).map(|h| PStr::ascii(&h)),
+                sum,
                 ascii(iso_local(changed)),
                 ascii(iso_local(Some(self.now))),
                 Some(PStr::ascii("0600")),

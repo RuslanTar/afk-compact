@@ -43,12 +43,14 @@ pub fn newer_own(c: &Sctx, s: &Val, bucket: &PStr, sid: &PStr, own: Option<&PStr
         let m = std::fs::metadata(fs::path(&p.b)).ok();
         m.map_or(0, |m| sutil::mtime(&m)) as f64 >= since
     });
-    let mut l: Vec<Doc> = paths.iter().filter_map(read_doc).collect();
-    l.retain(|d| {
+    // (one at a time: of the other sessions' files no text is kept)
+    let own_handoff = |d: &Doc| {
         let who = d.parsed.get("session_id");
         let mine = who.map_or(sid.b.is_empty(), |w| util::eq(w, sid));
         is_handoff(d) && !imported(d) && mine
-    });
+    };
+    let l = paths.iter().filter_map(read_doc).filter(own_handoff);
+    let mut l: Vec<Doc> = l.collect();
     l.sort_by(|a, b| {
         let t = epoch(b).cmp(&epoch(a));
         t.then_with(|| b.path.key_form().cmp(&a.path.key_form()))

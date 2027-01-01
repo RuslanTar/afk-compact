@@ -169,38 +169,56 @@ struct Waiting {
 impl Waiting {
     fn run(self, call: impl FnOnce() -> Seen) -> Seen {
         use std::io::Write;
-        let over = std::sync::atomic::AtomicBool::new(false);
-        let pipe = self.pipe.clone();
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        /// Ends the writer, also when the call panics: both ends open at once, which waits for nobody.
+        struct Last<'a>(
+            &'a AtomicBool,
+            &'a Path,
+            &'a std::thread::ScopedJoinHandle<'a, ()>,
+        );
+        impl Drop for Last<'_> {
+            fn drop(&mut self) {
+                self.0.store(true, SeqCst);
+                let both = std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(self.1);
+                while both.is_ok() && !self.2.is_finished() {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+            }
+        }
+        let over = AtomicBool::new(false);
+        let change = || match &self.data {
+            Some(d) => std::fs::write(&self.then, d),
+            None => {
+                std::fs::File::open(&self.then).and_then(|f| f.set_modified(std::time::UNIX_EPOCH))
+            }
+        };
         std::thread::scope(|t| {
-            t.spawn(|| {
+            let writer = t.spawn(|| {
+                let mut changed = Ok(());
                 for n in 0.. {
                     let mut w = std::fs::OpenOptions::new()
                         .write(true)
                         .open(&self.pipe)
                         .unwrap();
-                    if over.load(std::sync::atomic::Ordering::SeqCst) {
+                    if over.load(SeqCst) {
                         break;
                     }
                     if n == 0 {
-                        match &self.data {
-                            Some(d) => std::fs::write(&self.then, d).unwrap(),
-                            None => {
-                                let old = std::time::UNIX_EPOCH;
-                                let f = std::fs::File::open(&self.then).unwrap();
-                                f.set_modified(old).unwrap();
-                            }
-                        }
+                        changed = change();
                     }
                     let _ = w.write_all(&self.text);
                     drop(w);
                     // the reader sees the end before the next one may come
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
+                // (only now: the call reads to its end first)
+                changed.unwrap();
             });
-            let seen = call();
-            over.store(true, std::sync::atomic::Ordering::SeqCst);
-            drop(std::fs::File::open(&pipe));
-            seen
+            let _last = Last(&over, &self.pipe, &writer);
+            call()
         })
     }
 }
@@ -1012,6 +1030,25 @@ fn a_change_between_two_reads() {
                 publish(1, 0, &["ADVISORY approval-quote", "a re-ask"]),
             ],
         ),
+        // the session's start is asked for after its agents' refused calls were read
+        chain(
+            "a start that changes while the refused calls are read",
+            heard(with_own()).file(
+                format!("acct/.claude/projects/-x/{SID}/subagents/agent-a.jsonl"),
+                "",
+            ),
+            vec![
+                begin(&[]),
+                body(1, draft("", &push("U-9", ONCE), "")),
+                Meanwhile(
+                    format!("acct/.claude/projects/-x/{SID}/subagents/agent-a.jsonl"),
+                    b"{}\n".to_vec(),
+                    format!("{ROOT}/.sessions/by-pid/4194000-1072915200.live-5e55a001.json"),
+                    Some(record("13:04").into()),
+                ),
+                publish(1, 0, &["ADVISORY approval-quote", "a re-ask"]),
+            ],
+        ),
         // every file's time is looked at before the first of them is read
         chain(
             "a time that changes while another file is read",
@@ -1270,11 +1307,16 @@ fn heard(c: Case) -> Case {
     c.file(format!("acct/.claude/projects/-x/{SID}.jsonl"), rows)
         .file(
             format!("{ROOT}/.sessions/by-pid/4194000-1072915200.live-5e55a001.json"),
-            format!(
-                "{{\"pid\":4194000,\"pid_lstart\":\"Thu Jan  1 00:00:00 2004\",\"session_id\":\"{SID}\",\
-                 \"cwd\":\"/x\",\"worktree\":\"/x\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:50:00+03:00\"}}"
-            ),
+            record("12:50"),
         )
+}
+
+/// The record of the session's process, started at this time.
+fn record(at: &str) -> String {
+    format!(
+        "{{\"pid\":4194000,\"pid_lstart\":\"Thu Jan  1 00:00:00 2004\",\"session_id\":\"{SID}\",\
+         \"cwd\":\"/x\",\"worktree\":\"/x\",\"source\":\"startup\",\"ts\":\"2026-10-21T{at}:00+03:00\"}}"
+    )
 }
 
 const ONCE: &str = " · once · not yet used";
