@@ -16,7 +16,7 @@ use std::process::Command;
 /// `the answer`; and what is replaced at that Stop (stop_twin.pm `planted`). A Stop with nothing replaced must be
 /// the same.
 type Apart = (&'static str, &'static str, &'static str);
-const APART: [Apart; 8] = [
+const APART: [Apart; 9] = [
     // another process writes a row while the log is read
     (
         "AT-AN-05-supersede",
@@ -44,6 +44,12 @@ const APART: [Apart; 8] = [
     (
         "X-deadline-deliver",
         "the answer",
+        "[watch::io::mono,watch::sweep::finish]",
+    ),
+    // so Perl ends before it marks what it says, and the native Stop, whose clock runs on, says and marks it
+    (
+        "X-deadline-deliver",
+        ".supersede.lock /delivered /a01-970f48de /a15-dc7c3e3f /superseded",
         "[watch::io::mono,watch::sweep::finish]",
     ),
     (
