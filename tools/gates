@@ -194,8 +194,6 @@ import getpass, importlib.machinery, importlib.util, json, os, re, subprocess, s
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
-import winswitch  # noqa: E402  (the parts of the Windows switch)
 B = r"(?<![A-Za-z0-9_-])"
 E = r"(?![A-Za-z0-9_-])"
 ATTRIBUTION = re.compile(r"(?:(?<=\\[nrt])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})|(?<=%[0-9a-f]{2})|(?<![^\W_]))(?:Co-Authored-By|Generated with|noreply@anthropic\.com|claude\.ai/code)(?![^\W_])", re.I)
@@ -810,6 +808,10 @@ def launcher_hits(target, brand):
                                                                  ", as command and args without a shell" if routed else ""), ""))
         if groups is not None and n != HOOK_COUNT:
             out.append((hj, None, "AT-PK-01 hooks", "AT-PK-01 hooks: {} commands, want {}".format(n, HOOK_COUNT), ""))
+    # (read here alone: the gates over a folder that is no plugin run from a copy of this file by itself)
+    sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+    import winswitch
+    sys.path.pop(0)
     out += [(target, None, "AT-PK-01 windows-switch", "AT-PK-01 windows-switch: " + w, "") for w in winswitch.plugin_problems(target, brand)]
     out += native_hits(target, brand)
     return out + launcher_text_hits(target, brand)
