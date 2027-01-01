@@ -109,8 +109,13 @@ fn reconcile_now(rc: &mut RunCtx, p: &Val, budget_ms: i64, last: bool) -> Reconc
     }
 }
 
-/// The cross-session finish, and the watcher's end pass for each session it finished.
+/// The cross-session finish, and the watcher's end pass for each session it finished. Not once the hook's
+/// optional time is over (limit.rs): a git that was not asked would file a copy as of no repository.
 fn pass_now(rc: &mut RunCtx, budget_ms: i64) {
+    let budget_ms = limit::within(budget_ms);
+    if limit::over() {
+        return;
+    }
     let ask = orphans::Pass {
         budget_ms,
         max_sids: orphans::MAX_SIDS,
@@ -246,7 +251,7 @@ pub fn run(argv: &[OsString]) -> i32 {
     };
     if ev.name == "SessionStart" {
         ident::own_start();
-        limit::begin(start);
+        limit::begin(ev.name, start);
     }
     let page = ev.name == "SessionStart" && is_page(&argv[1..]);
     let kind = match ev.run {

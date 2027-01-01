@@ -4,6 +4,7 @@
 
 use super::git::{self, Measure, Status};
 use super::gsd::{self, Ask, Hash, Session, caps, cat, every, hit, join, list_of, lit, object, rx};
+use super::hook::limit::Timed;
 use super::queue::{self, Lane};
 use super::rc::{RunCtx, number};
 use super::{copies, plugver, sidecar, util};
@@ -386,7 +387,7 @@ impl Budget {
                 ..Measure::default()
             };
         }
-        git::measure(&git::Host, cwd, Some(self.left(2000)))
+        git::measure(&Timed, cwd, Some(self.left(2000)))
     }
 }
 
@@ -413,7 +414,7 @@ pub fn compact(
     let mut worktree = given.worktree.or_else(|| g.toplevel.clone());
     if worktree.is_none() && g.status == Status::Ok && budget.left(2000) >= 200 {
         let ms = budget.left(2000).max(0).unsigned_abs();
-        worktree = git::where_is(&git::Host, cwd, ms).toplevel;
+        worktree = git::where_is(&Timed, cwd, ms).toplevel;
     }
     let mut l: Vec<PStr> = Vec::new();
     if let Some(p) = plugver::line(rc) {

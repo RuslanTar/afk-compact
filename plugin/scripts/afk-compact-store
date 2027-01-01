@@ -32,8 +32,8 @@
 # Tracing off first: an xtrace from SHELLOPTS expands PS4, which can assign, before each command.
 set +x
 set +v
-# Then the options a bash takes from SHELLOPTS that would end this shell early or stop its writes.
-set +e +u +f +C
+# Then the options a bash takes from SHELLOPTS that would end this shell early or stop its writes. (No outside STORE_HOOK_LIMIT below.)
+set +e +u +f +C; unset STORE_HOOK_LIMIT
 # store_posix <path>: the path in store_p, under Git Bash one with a drive (C:\x or C:/x, as Claude
 # Code names its folders there) as /c/x, which the helper's util::root_form makes of it. Any other path,
 # and every path on a system that is not MSYS or Cygwin, stays as it is.
@@ -105,7 +105,7 @@ case ${STORE_HELPER-}:${STORE_LAUNCHER_PARENT-} in
   "perl:${PPID:-none}:"*[!0-9]*) ;;
   "perl:${PPID:-none}:"[1-9]*) store_from=${STORE_LAUNCHER_PARENT#*:} ;;
 esac
-unset STORE_LAUNCHER_PARENT STORE_HOOK_LIMIT
+unset STORE_LAUNCHER_PARENT
 
 # Resolve this file's real path (follow symlinks); the root is the parent of scripts/, read with
 # cd -P (a `..` after a linked folder, as a relative target `../x` read under a link gives, is that

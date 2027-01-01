@@ -119,7 +119,17 @@ use std::sync::{Mutex, OnceLock};
 /// How long this process has been there, from its fork on, its program's load included; None where that
 /// has no cheap answer (Windows).
 pub fn own_age_ms() -> Option<i64> {
-    os::own_age_ms()
+    os::age_ms(std::process::id())
+}
+
+/// The same of the launcher's shell, while STORE_LAUNCHER_PARENT names this process's parent and that still
+/// runs; else None.
+pub fn launcher_age_ms() -> Option<i64> {
+    let parent = os::my_ppid();
+    launcher_parent(parent)?;
+    let age = os::age_ms(parent)?;
+    // asked again: once the shell has ended its pid can be another process's
+    (os::my_ppid() == parent).then_some(age)
 }
 
 fn start_cache() -> &'static Mutex<BTreeMap<u32, Option<String>>> {
@@ -797,8 +807,8 @@ mod os {
     }
 
     /// The system's own /proc; its ticks and CLOCK_BOOTTIME count from the same moment.
-    pub fn own_age_ms() -> Option<i64> {
-        let (_, _, ticks) = super::proc_stat(&std::fs::read("/proc/self/stat").ok()?)?;
+    pub fn age_ms(pid: u32) -> Option<i64> {
+        let (_, _, ticks) = super::proc_stat(&std::fs::read(format!("/proc/{pid}/stat")).ok()?)?;
         let start = i64::try_from(ticks.checked_mul(1000)? / hz()).ok()?;
         let mut t = libc::timespec {
             tv_sec: 0,
@@ -883,8 +893,8 @@ mod os {
     }
 
     /// From __p_starttime, whose tv_usec is an i32 at 8.
-    pub fn own_age_ms() -> Option<i64> {
-        let k = kinfo(std::process::id())?;
+    pub fn age_ms(pid: u32) -> Option<i64> {
+        let k = kinfo(pid)?;
         let sec = i64::from_ne_bytes(k[0..8].try_into().ok()?);
         let usec = i32::from_ne_bytes(k[8..12].try_into().ok()?);
         let start = sec.checked_mul(1000)? + i64::from(usec) / 1000;
@@ -1260,7 +1270,7 @@ mod os {
         (ok != 0).then(|| String::from_utf16_lossy(&buf[..n as usize]))
     }
 
-    pub fn own_age_ms() -> Option<i64> {
+    pub fn age_ms(_pid: u32) -> Option<i64> {
         None
     }
 

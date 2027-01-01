@@ -631,13 +631,25 @@ too.
   default in command mode, as Perl, so `store status | head -1` ends quietly by the signal.
 - **Hook watchdog**: exit 0 at the event's `src/hooks.json` timeout minus 0.3 s (the launcher's
   own table; a unit test compares them), 1.7 s for an event not listed.
+- **A session start that is ended early** (src/corelib/hook/start.rs, start_compact.rs): a resume lays its
+  waiting block ready first of all, and a compaction's block takes its one-time marks (`ss-seen`,
+  `resume-claimed`) once its text is there, after git, the GSD scan and the queue. Perl does both the other way
+  round, so a start that is ended while it waits has lost the block there. The files and the answer of a start
+  that is not ended are the same. Two starts of one session id at once: Perl may leave the waiting block to
+  neither, as each sees the other's live record; here the first gets it. Two starts after one compaction both
+  measure, and one prints.
 - **A session start's optional waits** (src/corelib/hook/limit.rs; Perl has no such limit): the launcher's
   watchdog can be shorter than ours (4.0 s after a slow probe) and counts from this process's fork, so it
-  tells the hook its seconds (STORE_HOOK_LIMIT). git, `xcode-select`, the queue and the machine's id then
-  end 0.6 s before it at the latest, whatever their own limits; the block of a compaction says what was not
-  measured, and the block of a resume is laid ready. The process's age comes from its start time (macOS
-  kinfo, Linux /proc/self/stat); where there is none (Windows) the time before `main` is not counted. The
-  root checks are not cut: a refused root loses the hook's rows. The other events keep their own budgets.
+  tells the hook its seconds (STORE_HOOK_LIMIT). Claude Code's own limit began at the launcher's start: the
+  end is the earlier of the told seconds after the fork and 4.7 s after the start of the launcher's shell
+  (STORE_LAUNCHER_PARENT, while that is this process's parent). git, `xcode-select`, the queue and the
+  machine's id then end 0.6 s before it at the latest, whatever their own limits. The block of a compaction
+  is whole and says when git's state or the GSD scan was not measured (a cut queue has no line, and is not
+  written down as the queue program's fault). Other sessions' waiting
+  copies stay for a later hook once that time is over. A process's age comes from its start time (macOS
+  kinfo, Linux /proc/<pid>/stat); where there is none (Windows) the time before `main` is not counted. The
+  root checks, their `xcode-select` among them, are not cut: a refused root loses the hook's rows. The other
+  events keep their own budgets.
 - **A caught signal leaves without a stdout flush** (`exit::catch_signals`, `child_wait`):
   Perl's handlers there end in `POSIX::_exit(128 + n)`. Two differences stay, decided here as
   accepted diffs: the registered clean-ups run (Perl's `_exit` runs none; here a temp file is
