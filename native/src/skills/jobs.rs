@@ -532,7 +532,7 @@ pub fn recipe_effects(
     watch: &PStr,
 ) -> Result<&'static str, End> {
     let class = recipe_class(c, cmd, recipe, rl, cwd, watch)?;
-    Ok(held(class, risk::HELD_BACK))
+    Ok(held(class, false))
 }
 
 /// The class that counts while the classifier is held back (`back`): the ones that ask stay.
