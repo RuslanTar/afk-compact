@@ -1129,11 +1129,20 @@ mod tests {
         // `mkdir <base>/x/y/f: File exists`); a folder is no readable file (PF-5), with or
         // without max.
         let file_as_dir = f.join("z");
-        let err = mkdir_p(file_as_dir.to_str().unwrap().as_bytes()).unwrap_err();
-        assert_eq!(
-            err.to_string(),
-            format!("mkdir {}: File exists", f.display())
-        );
+        let form = |p: &std::path::Path| {
+            String::from_utf8(crate::plat::output_form(
+                &os_text(p.as_os_str()),
+                crate::plat::OsKind::HOST,
+            ))
+            .unwrap()
+        };
+        let err = mkdir_p(form(&file_as_dir).as_bytes())
+            .unwrap_err()
+            .to_string();
+        let want = format!("mkdir {}: ", form(&f));
+        assert!(err.starts_with(&want), "{err}");
+        #[cfg(unix)]
+        assert_eq!(err, format!("{want}File exists"));
         assert_eq!(read_file(deep_b, None), None);
         assert_eq!(read_file(deep_b, Some(10)), None);
         std::fs::remove_dir_all(&base).unwrap();

@@ -2659,7 +2659,7 @@ mod tests {
     }
 
     fn bytes(p: &std::path::Path) -> Vec<u8> {
-        p.as_os_str().as_encoded_bytes().to_vec()
+        crate::plat::output_form(p.as_os_str().as_encoded_bytes(), OsKind::HOST)
     }
 
     #[test]
@@ -2684,8 +2684,14 @@ mod tests {
         let me = std::process::id();
         assert!(
             text.starts_with(&format!(
-                "{{\"actor\":\"main\",\"host\":\"{}\",\"pid\":{me},\"pid_lstart\":",
-                ident::host()
+                "{{\"actor\":\"main\",\"host\":\"{}\",{}\"pid\":{me},\"pid_lstart\":",
+                ident::host(),
+                // (platform.json W-LOCK-4)
+                if cfg!(windows) {
+                    "\"impl\":\"native-win\","
+                } else {
+                    ""
+                }
             )),
             "{text}"
         );

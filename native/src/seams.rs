@@ -390,7 +390,7 @@ mod tests {
         let path = super::env("PATH");
         assert_eq!(
             all.iter()
-                .find(|(k, _)| k == "PATH")
+                .find(|(k, _)| k == "PATH" || cfg!(windows) && k.eq_ignore_ascii_case("PATH"))
                 .map(|(_, v)| v.clone()),
             path
         );

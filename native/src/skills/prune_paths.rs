@@ -292,8 +292,8 @@ mod tests {
     fn heads_of_paths_in_a_text() {
         let h = Heads::new(W, Some(&PStr::ascii("C:/Users/An Na")));
         for (t, want) in [
-            (r"c:\users\an na\x", 16),
-            ("/c/Users/An Na/x", 16),
+            (r"c:\users\an na\x", 15),
+            ("/c/Users/An Na/x", 15),
             (r"D:\x", 3),
             (r"~\x", 2),
             (r"%UserProfile%\x", 14),

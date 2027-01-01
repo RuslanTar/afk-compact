@@ -351,7 +351,6 @@ mod tests {
         for w in [
             "C:/Windows/win.ini",
             r"C:\\Windows\\win.ini",
-            "D:/x",
             "C:x",
             "/c/Users/x",
             "/etc/passwd",
@@ -363,6 +362,8 @@ mod tests {
             assert!(read_outside(&s(&format!("cat {w}")), at), "cat {w}");
             assert!(write_outside(&s(&format!("cp a {w}")), at), "cp a {w}");
         }
+        // (a file that is not there is no reason to ask before a read, as on unix)
+        assert!(write_outside(&s("cp a D:/no-such"), at));
         for w in [
             "src/a.rs",
             r"'src\a.rs'",

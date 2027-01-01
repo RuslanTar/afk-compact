@@ -22,6 +22,7 @@ use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::{OsKind, fs, is_absolute};
 use crate::rx::{Flags, Groups, Hay, Rx};
+use crate::skills::prune_paths::{own_name, plain};
 use std::collections::BTreeMap;
 
 pub mod background;
@@ -613,7 +614,24 @@ fn is_ws(n: &PStr) -> bool {
 /// `=~ $PLAIN_PATH`: an absolute path of plain characters.
 fn plain_path(p: &PStr) -> bool {
     let ok = |c: &u8| c.is_ascii_alphanumeric() || b"._/@+-".contains(c);
-    p.b.len() > 1 && p.b[0] == b'/' && p.b[1..].iter().all(ok)
+    // (Windows: behind its drive)
+    let b = match p.b.as_slice() {
+        [d, b':', b @ ..] if cfg!(windows) && d.is_ascii_alphabetic() => b,
+        b => b,
+    };
+    b.len() > 1 && b[0] == b'/' && b[1..].iter().all(ok)
+}
+
+/// How an absolute path in a command's words begins; on Windows also by its drive or a backslash.
+const ROOT: &str = if cfg!(windows) {
+    r"(?:[A-Za-z]:)?[\\/]"
+} else {
+    r"\/"
+};
+
+/// Such a path; on Windows in this helper's form, Git Bash's `/c/x` too.
+fn command_path(p: PStr) -> PStr {
+    plain(&p, OsKind::HOST)
 }
 
 /// How much of the start is a phase number (`$PH` takes all it can).
@@ -741,8 +759,10 @@ fn ws_from_args(name: &PStr, a: &Val) -> Option<PStr> {
 
 /// The GSD root an invocation names: `--cwd`, `--repo` or `--project-dir` with an absolute path.
 fn root_from_args(a: &Val) -> Option<PStr> {
-    let re = rx!(r#"(?:\A|\s)--(cwd|repo|project-dir)(?:\s+|=)(['"]?)(\/[^'"\s;&|]+)\2"#);
-    caps(re, &a.plain()?)?.get(3)
+    let re = rx!(format!(
+        r#"(?:\A|\s)--(cwd|repo|project-dir)(?:\s+|=)(['"]?)({ROOT}[^'"\s;&|]+)\2"#
+    ));
+    caps(re, &a.plain()?)?.get(3).map(command_path)
 }
 
 fn is_gsd_cmd(name: &PStr, a: &Val) -> bool {
@@ -905,13 +925,15 @@ fn bash_call(verb: PStr, rest: &PStr) -> Option<BashCall> {
     let ws = rx!(format!(
         r#"(?:\A|\s)--ws(?:[ \t]+|=)(['"]?)({WS})\1(?![A-Za-z0-9._-])"#
     ));
-    let cwd = rx!(r#"(?:\A|\s)--cwd(?:[ \t]+|=)(['"]?)(\/[^'"\s;&|]+)\1"#);
+    let cwd = rx!(format!(
+        r#"(?:\A|\s)--cwd(?:[ \t]+|=)(['"]?)({ROOT}[^'"\s;&|]+)\1"#
+    ));
     Some(BashCall {
         verb,
         sub,
         n,
         ws: caps(ws, rest).and_then(|c| c.get(2)),
-        cwd: caps(cwd, rest).and_then(|c| c.get(2)),
+        cwd: caps(cwd, rest).and_then(|c| c.get(2)).map(command_path),
     })
 }
 
@@ -1035,8 +1057,9 @@ fn asks(t: &PStr) -> bool {
 
 // ------------------------------------------------------------------ folders
 
+/// A folder of this very name: Windows opens `x` by `x.` too, and a name from a text often ends in a dot.
 fn is_dir(p: &PStr) -> bool {
-    fs::path(&p.b).is_dir()
+    fs::path(&p.b).is_dir() && own_name(&fs::basename(&p.b), OsKind::HOST)
 }
 
 /// gsd::_gsd_root: the folder holding .planning/ at or above dir; never past a repository's root,
@@ -1161,6 +1184,39 @@ pub fn driver_names(setting: &Val) -> Names {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A path in a command's words, and a workstream named before a full stop.
+    #[cfg(windows)]
+    #[test]
+    fn command_words_on_windows() {
+        let d = crate::testkit::fresh_dir("gsd-words").unwrap();
+        std::fs::create_dir_all(d.join("workstream-b")).unwrap();
+        let at = |n: &str| is_dir(&PStr::bytes(&fs::os_text(d.join(n).as_os_str())));
+        assert_eq!((at("workstream-b"), at("workstream-b.")), (true, false));
+        std::fs::remove_dir_all(&d).unwrap();
+        for w in [
+            r"--cwd C:\work\repo",
+            "--cwd=C:/work/repo",
+            "--cwd '/c/work/repo'",
+            "--repo c:/work/repo",
+        ] {
+            let got = root_from_args(&Val::Str(PStr::ascii(w)));
+            assert_eq!(
+                got.map(|p| p.b).as_deref(),
+                Some(&b"C:/work/repo"[..]),
+                "{w}"
+            );
+        }
+        for (p, want) in [
+            ("C:/a/b", true),
+            ("/a/b", true),
+            ("C:/a b", false),
+            ("C:a", false),
+            ("C:", false),
+        ] {
+            assert_eq!(plain_path(&PStr::ascii(p)), want, "{p}");
+        }
+    }
 
     #[test]
     fn a_planning_file_under_windows_rules() {
