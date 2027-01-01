@@ -588,6 +588,28 @@ crash() {
     if [ "$rc" = 0 ] && [ ! -s "$WORK/err" ]; then ok crash-hook-closed-stdout
     else nok crash-hook-closed-stdout "rc $rc err [$(cat "$WORK/err")]"; fi
   fi
+  # A closed stdin reads as an empty one, native and with the rulings pages off; and the pages off need
+  # no cat on the PATH: exit 0, empty stderr.
+  if want crash-hook-stdin-closed; then
+    helper 'printf "got %s\n" "$(cat)"' 'stdin=got '
+    bad=
+    for w in 'Stop|got ' 'UserPromptSubmit|'; do
+      ( cd "$WORK" && env -i PATH="$WORK/bin:$BASEPATH" HOME="$WORK/home" CLAUDE_PLUGIN_OPTION_RULINGS_PAGES=0 STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_TEST_NATIVE_DO="$NDO" STORE_NATIVE_SUBS=hook $SUT "$C/scripts/$NAME-store" hook "${w%%|*}" ) <&- >"$WORK/out" 2>"$WORK/err"
+      rc=$?
+      if [ "$rc" != 0 ] || [ -s "$WORK/err" ] || [ "$(cat "$WORK/out")" != "${w#*|}" ]; then bad="$bad ${w%%|*}: rc $rc out [$(cat "$WORK/out")] err [$(cat "$WORK/err")];"; fi
+    done
+    if [ -z "$bad" ]; then ok crash-hook-stdin-closed; else nok crash-hook-stdin-closed "$bad"; fi
+  fi
+  if want crash-hook-off-no-cat; then
+    mkdir -p "$WORK/nocat"
+    # shellcheck disable=SC2046
+    case $SUT in
+      /*) runl "$C" '{}' PATH="$WORK/nocat" CLAUDE_PLUGIN_OPTION_RULINGS_PAGES=0 $(sut) "$C/scripts/$NAME-store" hook UserPromptSubmit
+          if [ "$RC" = 0 ] && [ -z "$OUT" ] && [ ! -s "$WORK/err" ]; then ok crash-hook-off-no-cat
+          else nok crash-hook-off-no-cat "rc $RC out [$OUT] err [$ERR]"; fi ;;
+      *) skip crash-hook-off-no-cat "$SUT needs a PATH" ;;
+    esac
+  fi
   if want crash-hook-broken-pipe; then
     helper 'i=0; while [ $i -lt 20000 ]; do echo "line $i of the hook output"; i=$((i + 1)); done; exit 0' 'flood=20000'
     ( ( cd "$WORK" && env -i PATH="$WORK/bin:$BASEPATH" HOME="$WORK/home" STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_TEST_NATIVE_DO="$NDO" STORE_NATIVE_SUBS=hook $SUT "$C/scripts/$NAME-store" hook Stop ) <"$WORK/in" 2>"$WORK/err"; echo $? >"$WORK/rc" ) | head -n 1 >/dev/null

@@ -1614,7 +1614,7 @@ SH_COMMANDS = {
 }
 # set's words before `--` (the launcher's options; +x: its first command turns off an xtrace bash
 # took from SHELLOPTS, whose PS4 can assign)
-SH_SET_WORDS = ("-f", "+f", "-C", "+C", "+x", "+e", "+u")
+SH_SET_WORDS = ("-f", "+f", "-C", "+C", "+x", "+v", "+e", "+u")
 # test(1)'s operators a word the shell builds may stand beside (sh_constructs, the test rule): bash's
 # test takes a word in an operator's place for that operator, and `-v` evaluates the array subscript
 # of the name after it (`test -v 'a[x=1]'` assigns). Not -a, -o, `!` and the parentheses: a word after
