@@ -439,8 +439,8 @@ impl Read {
             if l.m(r"\A#{1,6} ", "") {
                 on = l.m(&head, "");
             }
-            // elsewhere only an approval is read, not each line with an id: a constraint has one too
-            let read = || l.m(r"\b[UA]-[0-9]+:?[ \t]+approval\b", "") && !tag.is_some_and(|t| l.m(t, ""));
+            // elsewhere Perl reads only an approval with its words, not each line with an id: a constraint has one too
+            let read = || l.m(r#"\b[UA]-[0-9]+:?[ \t]+approval:?[ \t]+""#, "") && !tag.is_some_and(|t| l.m(t, ""));
             l.unread() && (on || read())
         });
         let mut named = Vec::new();

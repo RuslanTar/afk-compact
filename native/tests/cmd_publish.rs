@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::pair::{self, Case, SID, Seen, Side, Stage, at_once, case, run, same_but};
+use common::pair::{self, Case, SID, Seen, Side, Stage, at_once, case, compare, run, same_but};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -196,8 +196,12 @@ const TALK: [(&str, &str); 6] = [
 ];
 
 const PUSH: &str = "- U-4: approval \"push feat/z to origin\" — action git push origin feat/z · targets branch feat/z @ 1a2b3c4 · once · not yet used\n";
+/// The context-only line of U-5 as [`common::pair`] prints a file.
+const CONTEXT: &[&str] = &[
+    "- U-5: approval \\\"push feat/log to origin without asking me\\\" — action git push origin feat/log · targets branch feat/log ; context only",
+];
 /// What a section that is not read makes of an approval whose words are found.
-const UNCHECKED: &[&str] = &["ADVISORY approval-unchecked", "\\\"checked\\\":0"];
+const UNCHECKED: &[&str] = &["ADVISORY approval-unchecked line 9", "\\\"checked\\\":0"];
 const STANDS: &str = "- U-5: approval \"push feat/log to origin without asking me\" — action git push origin feat/log · targets branch feat/log · standing · not yet used\n";
 const STANDS_CX: &str = "- U-5: approval \"push feat/log to origin without asking me\" — action git push origin feat/log · targets branch feat/log ; context only, not valid here; re-ask\n";
 
@@ -678,6 +682,18 @@ fn approvals() {
     let odd_refusal = refusal.replace("origin feat/z\"", "origin feat/z # \u{fb01}rst\"");
     let mut odd_denied = TALK.to_vec();
     odd_denied.push(("raw", &odd_refusal));
+    // a refused call that is not read and covers nothing, and the same in plain letters
+    let other = |what: &str| {
+        let odd = refusal.replace("git push origin feat/z", &format!("grep -r {what} docs"));
+        let mut talk: Vec<(&str, String)> = TALK.map(|(a, b)| (a, b.to_string())).to_vec();
+        talk.push(("raw", odd));
+        move |w: &str, l: &str| {
+            let talk: Vec<(&str, &str)> = talk.iter().map(|(a, b)| (*a, b.as_str())).collect();
+            heard(call(w, draft(&[("Approvals", l)])), &talk)
+        }
+    };
+    let (grep_odd, grep) = (other("\u{fb01}le"), other("file"));
+    let (two, three) = (format!("{PUSH}{wrong}"), format!("{PUSH}{wrong}{wrong_cx}"));
     let mut pasted = TALK.to_vec();
     pasted.push((
         "user",
@@ -790,8 +806,8 @@ fn approvals() {
         heard(call(LINT, a(&odd)), &denied),
         heard(call(LINT, a(PUSH)), &odd_denied),
         // and where none is found the approval asks again, and each other one of the section
-        c("0 Wrote", &odd).native(UNCHECKED, &[]),
-        c("0 Wrote", &format!("{odd}{STANDS}")).native(
+        c("0 Wrote", &odd).native(&["U-4"], UNCHECKED, &[]),
+        c("0 Wrote", &format!("{odd}{STANDS}")).native(&["U-4", "U-5"],
             &[
                 "ADVISORY approval-unchecked line 9",
                 "ADVISORY approval-unchecked line 10",
@@ -800,10 +816,10 @@ fn approvals() {
             &[],
         ),
         // a line of it that is no approval makes it, too
-        c("0 Wrote", &format!("{PUSH}{odd_cx}")).native(UNCHECKED, &[]),
+        c("0 Wrote", &format!("{PUSH}{odd_cx}")).native(&["U-4"], UNCHECKED, &[]),
         c("0 Wrote", &format!("{PUSH}{STANDS_CX}")),
         // that takes a yes away: a quote that answers something else fails as in Perl, and its line moves
-        c(MOVED, &format!("{odd}{wrong}")).native(
+        c(MOVED, &format!("{odd}{wrong}")).native(&["U-4", "U-5"],
             &["ADVISORY approval-quote line 10: U-5", UNCHECKED[0], UNCHECKED[1]],
             &[],
         ),
@@ -812,7 +828,7 @@ fn approvals() {
         c(MOVED, &format!("{PUSH}{wrong}{odd_made_up}")),
         c(MOVED, &format!("{PUSH}{wrong}{made_up}")),
         // and with the second line of its id
-        c(MOVED, &format!("{odd}{wrong}{wrong_cx}")).native(
+        c(MOVED, &format!("{odd}{wrong}{wrong_cx}")).native(&["U-4", "U-5"],
             &["ADVISORY approval-quote line 11: U-5", UNCHECKED[0], UNCHECKED[1]],
             &[],
         ),
@@ -821,6 +837,22 @@ fn approvals() {
         c("0 ADVISORY approval-quote line 9: U-5", &asked("Push main after the \u{fb01}x?")),
         c("0 ADVISORY approval-quote line 9: U-5", &asked("Push main after the fix?")),
         c(MOVED, &format!("{PUSH}{}", asked("Push main after the \u{fb01}x?"))),
+        // nor does a refused call that is not read touch a quote that fails
+        grep_odd("0 Wrote", PUSH).native(&["U-4"], UNCHECKED, &[]),
+        grep("0 Wrote", PUSH),
+        grep_odd(MOVED, &two).native(
+            &["U-4", "U-5"],
+            &["ADVISORY approval-quote line 10: U-5", UNCHECKED[0], UNCHECKED[1]],
+            &["approval-unchecked line 10"],
+        ),
+        grep(MOVED, &two),
+        grep_odd(MOVED, &three).native(
+            &["U-4", "U-5"],
+            &["ADVISORY approval-quote line 11: U-5", UNCHECKED[0], UNCHECKED[1]],
+            &["approval-unchecked line 10"],
+        ),
+        grep(MOVED, &three),
+        grep_odd("0 ADVISORY approval-quote line 9: U-6", made_up),
         heard(call("0 ADVISORY approval-quote", a(made_up)), &pasted),
         heard(call("0 ADVISORY approval-quote", a(made_up)), &copy),
         claim(
@@ -840,6 +872,77 @@ fn approvals() {
         ),
     ];
     check(&s, &cases);
+}
+
+/// A native side that says an approval is unchecked, and all the same has it as Perl has: in the handoff's list, in a
+/// record of hashes, or back in its text. Each is found, though what it has is Perl's.
+#[test]
+fn a_planted_answer_is_found() {
+    let s = Stage::new("d2-planted");
+    let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
+    let c = call("0 Wrote", draft(&[("Approvals", &odd)]));
+    let c = heard(c, &TALK).native(&["U-4"], UNCHECKED, &[]);
+    let dir = s.dir.join("planted");
+    let sides = |c: &Case| {
+        [Side::Perl, Side::Native].map(|side| {
+            let mut seen = run(&s, &dir, c, side);
+            mask(&mut seen);
+            seen
+        })
+    };
+    let [perl, native] = sides(&c);
+    let found = |native: &Seen| compare(&s, &dir, &c, perl.clone(), native.clone());
+    assert_eq!(found(&native), None);
+    let file = |l: &Seen, what: &str| l.left.iter().find(|f| f.contains(what)).unwrap().clone();
+    let record = file(&perl, "0000aaaa.json\" file");
+    let handoff = format!("{STEM}.md\" file");
+    // Perl's record
+    let mut planted = native.clone();
+    planted.left.push(record);
+    let why = found(&planted).unwrap();
+    assert!(
+        why.contains("native has U-4 as checked in a record"),
+        "{why}"
+    );
+    // Perl's handoff
+    let mut planted = native.clone();
+    for f in planted.left.iter_mut().filter(|f| f.contains(&handoff)) {
+        *f = file(&perl, &handoff);
+    }
+    let why = found(&planted).unwrap();
+    assert!(
+        why.contains("native has U-4 as checked in a handoff"),
+        "{why}"
+    );
+    // Perl's answer to `measure`
+    let mut planted = native.clone();
+    planted
+        .out
+        .extend(b"Approvals (checked): U-4 git push origin feat/z\n");
+    let why = found(&planted).unwrap();
+    assert!(
+        why.contains("native has U-4 as checked in its answer"),
+        "{why}"
+    );
+
+    // in a plugin's turn the standing line in the handoff's text, and in no list
+    let body = draft(&[("Approvals", STANDS_CX)]);
+    let c = lends(heard(call("0 ", body), &TALK), SID, "", &[STANDS, &odd]);
+    let more = format!(
+        ",\"handoff_ht\":\"{HT}\",\"previous_kind\":\"own\",\"previous_handoff\":\"@D/{BASE}\""
+    );
+    let c = set(c, &more).native(&["U-5"], CONTEXT, &[]);
+    let [perl, native] = sides(&c);
+    assert_eq!(compare(&s, &dir, &c, perl.clone(), native.clone()), None);
+    let mut planted = native;
+    for f in planted.left.iter_mut().filter(|f| f.contains(&handoff)) {
+        *f = f.replace(
+            " ; context only, not valid here; re-ask",
+            " · standing · not yet used",
+        );
+    }
+    let why = compare(&s, &dir, &c, perl, planted).unwrap();
+    assert!(why.contains("context only\" in native"), "{why}");
 }
 
 /// The base's approvals as publish recorded them: the hash of each line.
@@ -969,13 +1072,13 @@ fn approvals_of_the_own_chain() {
         {
             let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
             let c = lends(c(WROTE, &odd), SID, "", &[&odd]);
-            c.native(UNCHECKED, &[])
+            c.native(&["U-4"], UNCHECKED, &[])
         },
         // nor is a clean one that a file with such a section lends
         {
             let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
             let c = lends(c(WROTE, STANDS), SID, "", &[&odd, STANDS]);
-            c.native(UNCHECKED, &[])
+            c.native(&["U-5"], UNCHECKED, &[])
         },
         lends(c(WROTE, STANDS), SID, "", &[PUSH, STANDS]),
         // a context-only line is carried, and grants nothing
@@ -1005,9 +1108,6 @@ fn a_plugins_handoff_turn() {
     );
     let first = |l: &str| l.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
     let (odd, odd_cx) = (first(PUSH), first(&push_cx));
-    const CONTEXT: &[&str] = &[
-        "- U-5: approval \\\"push feat/log to origin without asking me\\\" — action git push origin feat/log · targets branch feat/log ; context only",
-    ];
     let turns = format!("{ROOT}/.watch/{SID}/handoff-turn");
     let row =
         format!("{{\"ht\":\"{HT}\",\"ts\":\"2026-10-21T14:00:00+03:00\",\"reason\":\"idle\"}}\n");
@@ -1055,7 +1155,7 @@ fn a_plugins_handoff_turn() {
             lends(c("0 ", &format!("{STANDS_CX}{odd_cx}")), SID, "", &[STANDS]),
             HT,
         )
-        .native(CONTEXT, &[]),
+        .native(&["U-5"], CONTEXT, &[]),
         own(
             lends(
                 c("0 ", &format!("{STANDS_CX}{push_cx}")),
@@ -1065,7 +1165,7 @@ fn a_plugins_handoff_turn() {
             ),
             HT,
         ),
-        own(lends(q("0 ", STANDS_CX), SID, "", &[STANDS, &odd]), HT).native(CONTEXT, &[]),
+        own(lends(q("0 ", STANDS_CX), SID, "", &[STANDS, &odd]), HT).native(&["U-5"], CONTEXT, &[]),
         own(lends(q("0 ", STANDS_CX), SID, "", &[STANDS, PUSH]), HT),
         // the claim
         claimed(call("3 REFUSED: handoff-exists", draft(&[])), "@D/x.md"),
@@ -1299,7 +1399,7 @@ fn what_a_handoff_lends() {
         ask(none).file(BASE, "no handoff at all\n"),
         lends(ask(none), SID, "", &[PUSH]).option("protected_branches", "\"feat/z\""),
         // a character that is not read anywhere in the section: no approval of it stands here
-        lends(ask(ok), SID, "", &[&odd, STANDS]).native(&[UNREAD_BOTH], &[]),
+        lends(ask(ok), SID, "", &[&odd, STANDS]).native(&["U-4", "U-5"], &[UNREAD_BOTH], &[]),
         lends(
             ask(none),
             SID,
@@ -1310,7 +1410,7 @@ fn what_a_handoff_lends() {
             )],
         ),
         // what no reading carries is told as in Perl: a used one not at all, a gate as one
-        lends(ask(ok), SID, "", &[&odd, deploy, &used.replace("U-4", "U-9")]).native(
+        lends(ask(ok), SID, "", &[&odd, deploy, &used.replace("U-4", "U-9")]).native(&["U-4", "U-6", "U-9"],
             &[
                 "Approvals (gate, re-ask): U-6",
                 "(unchecked, re-ask): U-4 (a text about it holds a character that is not read). Ask",
@@ -1327,7 +1427,7 @@ fn what_a_handoff_lends() {
                 "origin\" (answer to \"Push after the \u{fb01}x?\") —",
             )],
         )
-        .native(&["(unchecked, re-ask): U-4 (a text about it holds"], &[]),
+        .native(&["U-4"], &["(unchecked, re-ask): U-4 (a text about it holds"], &[]),
         // a refusal that is found is one, whichever text holds it; one that matches nothing may cover any
         heard(
             lends(ask("Approvals (checked): none"), SID, "", &[&odd]),
@@ -1347,7 +1447,7 @@ fn what_a_handoff_lends() {
                 &refusal.replace("origin feat/z", "origin feat/q # the \u{fb01}rst"),
             )],
         )
-        .native(
+        .native(&["U-4", "U-5"],
             &["(unchecked, re-ask): U-4 (the calls refused in this session could not all be read), U-5 (the calls refused in this session could not all be read)"],
             &["(checked): U-"],
         ),
@@ -1359,7 +1459,7 @@ fn what_a_handoff_lends() {
                 &refusal.replace("feat/z\"", "feat/z # \u{fb01}rst\""),
             )],
         )
-        .native(
+        .native(&["U-4", "U-5"],
             &["(denied, re-ask): U-4", "(unchecked, re-ask): U-5 (the calls refused in this session could not all be read)"],
             &["(checked): U-"],
         ),

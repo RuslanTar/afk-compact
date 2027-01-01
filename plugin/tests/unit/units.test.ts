@@ -993,6 +993,17 @@ test('AT-GR-08: keepGsdLines keeps replacement patterns in a stored GSD line lit
   expect(keepGsdLines(fresh, undefined)).toBe(fresh)
 })
 
+// The native helper's scan can also end at a pattern's limit; the stored driver line is kept then too.
+test('keepGsdLines: each line of a scan that said nothing gives way to the stored lines', () => {
+  const driver = 'Active driver: gsd-autonomous · phase 3'
+  for (const said of ['GSD: not measured (timeout)', 'GSD: not measured (a pattern gave up)',
+    'Not measured (out of time): whether a loop skill is running.', 'Not measured (a pattern gave up): whether a loop skill is running.']) {
+    expect(keepGsdLines(`Git: main\n${said}\nEvidence: none`, `Git: old\n${driver}`)).toBe(`Git: main\n${driver}\nEvidence: none`)
+  }
+  const other = 'Not measured (out of time): whether a merge or rebase is in progress.'
+  expect(keepGsdLines(other, driver)).toBe(other)
+})
+
 // 0.1.2 log-tz: each stamp carries the offset of its own instant, on both sides of a DST
 // change (EU 2026-03-29 and 2026-10-25 at 01:00Z, US 2026-03-08 and 2026-11-01), whatever zone
 // the engine runs in. The zone itself is the engine's from load; the helper's `log` writes a

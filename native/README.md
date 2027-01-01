@@ -448,7 +448,7 @@ rc::cc_version (rc::note_dispatch, hooks too).
   question or the answer, or in any answer after it (for a push or a merge), that approval; one in a refused call, all
   that it does not cover (`skills/approvals/mod.rs`, "A section that is not read"). Each that would stand is listed as unchecked with that
   reason, never carried and never in `push_to`. What fails, is refused, a gate or used is told as ever: a line of a
-  draft whose quote fails moves or blocks. In `risk`, a command about production with one counts as a write, and a file
+  draft whose quote fails moves or blocks, unless the user's own answer is what is not read. In `risk`, a command about production with one counts as a write, and a file
   whose name begins with `env` and holds one is withheld.
 - **A search has a limit** (`rx.rs`, `rx/memo.rs`): one that goes on for some 100 million steps, over all its starts
   and, for a global one, all its matches, ends without an answer, where Perl goes on. The approvals and `risk`
