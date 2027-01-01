@@ -77,6 +77,7 @@ if ($what eq 'spans') {
         '<<A' . 'B' x 2000 . "\n" . 'x' x 6000 . "\ngsd_run state begin-phase 3\nA\n",
         ('<<A' . 'B' x 90 . "\nx\nA\n") x 20 . 'gsd_run state begin-phase 3',
         join('', map { "x=\$((1 << $_))\n" } 'A' .. 'E') . "cat > notes.md <<'DOC'\n" . "some words of a note\n" x 600 . "gsd-tools state begin-phase 3\nDOC\n",
+        (map { $_ x 5 } '_a ', '*a ', '_a_ ', '`a` ', '**a*, ', '_, ', '*a*,  '),
         '*a*, *b*', '**a** / **b**', '_a_ or _b_', '`a`,`b`', '***a**, *b*', '_a_b_, _c d_', "*a* or\x{2019} *b*";
     exit;
 }

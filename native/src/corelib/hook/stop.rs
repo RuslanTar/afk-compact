@@ -120,7 +120,7 @@ fn warm_gsd(rc: &RunCtx, d: &[u8], p: &Val, budget: i64) -> Option<&'static str>
     Some(match status {
         Status::Ok => "ok",
         Status::Timeout => "timeout",
-        Status::Unread => "unread",
+        Status::Unread | Status::GaveUp => "unread",
     })
 }
 
