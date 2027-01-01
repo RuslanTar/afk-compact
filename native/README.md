@@ -631,6 +631,13 @@ too.
   default in command mode, as Perl, so `store status | head -1` ends quietly by the signal.
 - **Hook watchdog**: exit 0 at the event's `src/hooks.json` timeout minus 0.3 s (the launcher's
   own table; a unit test compares them), 1.7 s for an event not listed.
+- **A session start's optional waits** (src/corelib/hook/limit.rs; Perl has no such limit): the launcher's
+  watchdog can be shorter than ours (4.0 s after a slow probe) and counts from this process's fork, so it
+  tells the hook its seconds (STORE_HOOK_LIMIT). git, `xcode-select`, the queue and the machine's id then
+  end 0.6 s before it at the latest, whatever their own limits; the block of a compaction says what was not
+  measured, and the block of a resume is laid ready. The process's age comes from its start time (macOS
+  kinfo, Linux /proc/self/stat); where there is none (Windows) the time before `main` is not counted. The
+  root checks are not cut: a refused root loses the hook's rows. The other events keep their own budgets.
 - **A caught signal leaves without a stdout flush** (`exit::catch_signals`, `child_wait`):
   Perl's handlers there end in `POSIX::_exit(128 + n)`. Two differences stay, decided here as
   accepted diffs: the registered clean-ups run (Perl's `_exit` runs none; here a temp file is

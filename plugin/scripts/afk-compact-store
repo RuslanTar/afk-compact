@@ -27,7 +27,7 @@
 #     STORE_RECORD_NOTE   a file that gets the helper this call picked
 # Given to the helper: STORE_NATIVE_FALLBACK=<reason> when a call routed to the
 # native helper runs in Perl; STORE_PLUGIN_ROOT (physical path) to a native one, and to a
-# native hook STORE_LAUNCHER_PARENT=<this pid>:<its parent>.
+# native hook STORE_LAUNCHER_PARENT=<this pid>:<its parent> and STORE_HOOK_LIMIT=<seconds>, its watchdog's.
 
 # Tracing off first: an xtrace from SHELLOPTS expands PS4, which can assign, before each command.
 set +x
@@ -105,7 +105,7 @@ case ${STORE_HELPER-}:${STORE_LAUNCHER_PARENT-} in
   "perl:${PPID:-none}:"*[!0-9]*) ;;
   "perl:${PPID:-none}:"[1-9]*) store_from=${STORE_LAUNCHER_PARENT#*:} ;;
 esac
-unset STORE_LAUNCHER_PARENT
+unset STORE_LAUNCHER_PARENT STORE_HOOK_LIMIT
 
 # Resolve this file's real path (follow symlinks); the root is the parent of scripts/, read with
 # cd -P (a `..` after a linked folder, as a relative target `../x` read under a link gives, is that
@@ -487,7 +487,8 @@ store_end() {
 # The native helper ends every hook with 0, so any other end that no signal to this shell explains (a
 # failed start, the watchdog's kill) has the marker made for later calls. This hook is never run again
 # in Perl: a shell cannot tell a start that failed (126, 127) from a file that did its work and ended so.
-# After a probe the watchdog's limit is what the probe left.
+# After a probe the watchdog's limit is what the probe left. The helper is told the limit (STORE_HOOK_LIMIT)
+# and counts it from its own fork, right after which the watchdog below starts: HOOK-4 in tests/launcher/SPEC.md.
 store_supervise() {
   exec 2>/dev/null 3<&0
   case ${2-} in
@@ -503,15 +504,15 @@ store_supervise() {
     *) store_wd=1.7 ;;
   esac
   [ -z "$store_left" ] || store_wd=$store_left
-  STORE_LAUNCHER_PARENT=$$:$store_from
-  export STORE_LAUNCHER_PARENT
+  STORE_LAUNCHER_PARENT=$$:$store_from STORE_HOOK_LIMIT=$store_wd
+  export STORE_LAUNCHER_PARENT STORE_HOOK_LIMIT
   if [ "$store_kind" = exe ]; then
     "$store_bin" "$@" <&3 3<&- &
   else
     "$store_interp" "$store_bin" "$@" <&3 3<&- &
   fi
   store_child=$!
-  unset STORE_LAUNCHER_PARENT
+  unset STORE_LAUNCHER_PARENT STORE_HOOK_LIMIT
   # the watchdog, started before this shell's own trap is set: dash loses a TERM that reaches a new
   # subshell while that still holds its parent's trap
   (
