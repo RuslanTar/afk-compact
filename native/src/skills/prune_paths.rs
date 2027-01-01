@@ -113,7 +113,7 @@ pub fn plain(p: &PStr, os: OsKind) -> PStr {
 /// and the store's roots, whose own names may hold a space, and each drive.
 pub struct Heads {
     os: OsKind,
-    /// `C:/Users/An Na/` and `/c/Users/An Na/`, the longest first.
+    /// `C:/Homes/An Na/` and `/c/Homes/An Na/`, the longest first.
     known: Vec<Vec<u8>>,
 }
 
@@ -269,8 +269,8 @@ mod tests {
     #[test]
     fn a_key_ignores_letter_case_and_spelling() {
         let k = |p: &str| key_of(&PStr::chars(p), W);
-        for p in ["c:\\USERS\\J\u{dc}RGEN\\x", "/c/users/j\u{fc}rgen/X"] {
-            assert_eq!(k(p), k("C:/Users/J\u{fc}rgen/x"), "{p}");
+        for p in ["c:\\HOMES\\J\u{dc}RGEN\\x", "/c/homes/j\u{fc}rgen/X"] {
+            assert_eq!(k(p), k("C:/Homes/J\u{fc}rgen/x"), "{p}");
         }
         assert_ne!(k("C:/a/b"), k("D:/a/b"));
         assert_ne!(k("/tmp/a"), k("C:/tmp/a"));
@@ -298,13 +298,13 @@ mod tests {
         let root = PStr::ascii("D:/My Stuff/store");
         let h = Heads::new(
             W,
-            &[Some(&PStr::ascii("C:/Users/An Na")), Some(&root), None],
+            &[Some(&PStr::ascii("C:/Homes/An Na")), Some(&root), None],
         );
         for (t, want) in [
-            (r"c:\users\an na\x", 15),
-            ("/c/Users/An Na/x", 15),
+            (r"c:\homes\an na\x", 15),
+            ("/c/Homes/An Na/x", 15),
             (r"D:\x", 3),
-            ("///C:/Users/An Na/x", 18),
+            ("///C:/Homes/An Na/x", 18),
             (r"d:\my stuff\store\a", 18),
             ("/d/My Stuff/store/a", 18),
             (r"~\x", 2),
@@ -319,7 +319,7 @@ mod tests {
             assert_eq!(h.end(t.as_bytes()), None, "{t}");
         }
         assert_eq!(h.read(&PStr::ascii(r"%USERPROFILE%\a\b")).b, b"~/a/b");
-        let u = Heads::new(OsKind::Unix, &[Some(&PStr::ascii("/home/me"))]);
+        let u = Heads::new(OsKind::Unix, &[Some(&PStr::ascii("/homes/me"))]);
         assert!(!u.more() && u.end(b"~\\x").is_none());
         assert_eq!(u.read(&PStr::ascii(r"a\b")).b, br"a\b");
     }

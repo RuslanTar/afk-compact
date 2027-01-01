@@ -95,10 +95,10 @@ mod tests {
     #[test]
     fn home_and_state() {
         let h = |l: &[(&str, &str)]| home(&env(l));
-        let up = ("USERPROFILE", r"C:\Users\u");
+        let up = ("USERPROFILE", r"C:\Homes\u");
         assert_eq!(h(&[("HOME", r"d:\h\"), up]).as_deref(), Some("D:/h"));
-        for none in ["", "/c/Users/u", "x"] {
-            assert_eq!(h(&[("HOME", none), up]).as_deref(), Some("C:/Users/u"));
+        for none in ["", "/c/Homes/u", "x"] {
+            assert_eq!(h(&[("HOME", none), up]).as_deref(), Some("C:/Homes/u"));
         }
         assert_eq!(h(&[]), None);
         let x = |v: &str| xdg(&env(&[("XDG_STATE_HOME", v)]));
