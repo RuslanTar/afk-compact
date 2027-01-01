@@ -816,6 +816,60 @@ class Replay(unittest.TestCase):
         self.hr.WINDOWS = False
         self.assertNotEqual(rp.replay("rec.json", self.record(pre=[link]), self.blobs)[0], "n/a:windows")
 
+    def test_what_a_native_helper_owes_on_windows(self):
+        ro = self.hr.replay_os
+        rp = self.replayer("--helper", "cmd=port")
+        self.assertTrue(rp.native)
+        for h in ("perl", "cmd=C:/gitbash/bin/bash.exe x-store", "cmd=/usr/bin/perl main.pl"):
+            self.assertFalse(self.replayer("--helper", h).native, h)
+        # the cases that stand in for Git Bash's Perl, a script as the queue program, another
+        # system's view of a native Windows record: each applies to no native helper there
+        self.hr.WINDOWS = True
+        r = self.record()
+        r["env"]["STORE_TEST_CYGDRIVE"] = "$TMP/cyg"
+        r2 = self.record(pre=[fentry(self.disk, "$TMP/x.lock", b'{"impl":"native-win","pid":7}')])
+        for rec, why in ((r, "stands in for Git Bash's Perl"), (r2, "another system's view")):
+            state, diffs = rp.replay("rec.json", rec, self.blobs)
+            self.assertEqual(state, "n/a:windows")
+            self.assertIn(why, diffs[0])
+        # the OS's own answers, and no more than these
+        new = {}
+
+        def put(b):
+            sha = self.hr.callrec.sha256(b)
+            new[sha] = b
+            return sha
+        r = self.record()
+        r["stdout"] = {"sha": put(b"a\nrestart on update: off (default)\nb\n")}
+        load = "$ROOT/.sessions/loads/1_2-3_0.1.28_aa.json"
+        text = b'{"host":"h","machine":"0a1b","pid":1}'
+        r["post"]["changed"] = [dict(kind="file", path=load, mode="0600", sha=put(text)),
+                                dict(kind="file", path="$TMP/other", mode="0400", sha=put(text))]
+
+        class Blobs:
+            has, get = staticmethod(lambda s: s in new), staticmethod(lambda s: new[s])
+        e = ro.native_expected(r, Blobs, put, True)
+        self.assertEqual(new[e["stdout"]["sha"]], b"a\nrestart on update: not available on Windows yet\nb\n")
+        a, b = e["post"]["changed"]
+        self.assertEqual((new[a["sha"]], a["mode"]), (b'{"host":"h","pid":1}', "0600"))
+        self.assertEqual((new[b["sha"]], b["mode"]), (text, "0600"))
+        self.assertIs(ro.native_expected(r, Blobs, put, False), r)
+        # a pid record of the recording helper's is this helper's own in the replay, its time kept
+        d = os.path.join(tempfile.mkdtemp(prefix="replay-native-"), ".sessions", "by-pid")
+        self.addCleanup(self.hr.shutil.rmtree, os.path.dirname(os.path.dirname(d)))
+        os.makedirs(d)
+        p = os.path.join(d, "1-2.live-ab.json")
+        with open(p, "wb") as f:
+            f.write(b'{"host":"h","pid":1}')
+        os.utime(p, (1000, 1000))
+        info = {p: {"kind": "file", "raw256": "x"}}
+        ro.native_state(info)
+        with open(p, "rb") as f:
+            got = f.read()
+        self.assertEqual(got, b'{"host":"h","impl":"native-win","pid":1}')
+        self.assertEqual((os.stat(p).st_mtime, info[p]["raw256"]), (1000, self.hr.callrec.sha256(got)))
+        self.assertEqual(ro.drop_impl(got), b'{"host":"h","pid":1}')
+
     def test_a_cmd_reference_gets_no_plugin_root(self):
         # --helper cmd=X --reference cmd=X: this replay is the stock reference (the launcher run
         # through bash.exe on Windows), which sets STORE_PLUGIN_ROOT itself on its native branch
@@ -826,9 +880,11 @@ class Replay(unittest.TestCase):
 
     def test_windows_compares_the_read_only_bit_through_replay(self):
         # the restored file is 0600; the recording's post-state says 0644: on Windows both are
-        # writable (no difference), on unix the mode differs; 0444 differs on both
+        # writable (no difference), on unix the mode differs; 0444 differs on both, but for a native
+        # helper on Windows, which makes no file read-only (platform.json W-FS-1)
         rp = self.replayer("--helper", "cmd=port")
-        for want, windows, state in (("0644", True, "pass"), ("0644", False, "fail"), ("0444", True, "fail")):
+        for want, windows, state in (("0644", True, "pass"), ("0644", False, "fail"), ("0444", True, "pass"),
+                                     ("0444", False, "fail")):
             r = self.record(pre=[fentry(self.disk, "$TMP/f", b"x", "0600")])
             r["post"]["changed"] = [fentry(self.disk, "$TMP/f", b"x", want)]
             self.hr.WINDOWS = windows

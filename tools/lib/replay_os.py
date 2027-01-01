@@ -1425,7 +1425,10 @@ _SERIALS = {}
 
 
 def volume_serial(st_dev, path):
-    """Windows: the 32-bit serial of the volume that holds path, asked once per volume (st_dev)."""
+    """Windows: the 32-bit serial of the volume that holds path, asked once per volume (st_dev); st_dev
+    itself elsewhere (a test of the Windows rules on another OS)."""
+    if os.name != "nt":
+        return st_dev
     if st_dev in _SERIALS:
         return _SERIALS[st_dev]
     import ctypes
