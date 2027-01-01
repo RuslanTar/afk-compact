@@ -2065,7 +2065,8 @@ exec $realsleep 0.4"
       case $st in 35) lim=3.5 ;; 36) lim=3.6 ;; 46) lim=4.6 ;; 200) lim= ;; *) lim=4.7 ;; esac
       if [ "$st" = 200 ]; then fcall 0 "$(fperl hook SessionStart)" hook SessionStart
       else fcall 0 'stub hook SessionStart' hook SessionStart; fi
-      fwant "the limit after status $st" "$(head -n 1 "$WORK/limits")" "$lim"
+      # (busybox ash runs its own sleep, not the PATH's)
+      case $SUT in *busybox*) ;; *) fwant "the limit after status $st" "$(head -n 1 "$WORK/limits")" "$lim" ;; esac
     done
     mkdir -p "${MK%/*}"
     : >"$MK"
