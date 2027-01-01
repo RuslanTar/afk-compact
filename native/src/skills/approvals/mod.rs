@@ -15,19 +15,18 @@
 //! A transcript that cannot be read to its end for refused calls makes every approval ask that no
 //! refusal found covers.
 //!
-//! **A text that is not read** ([`S::unread`]): one with a character that folds to several letters, but for the two
-//! sharp s. Perl's `/i` may find a word in it that this side does not (a hold, a condition, a risk), or the other
-//! way round, so whatever rests on such a text asks, where Perl may let it stand. Each kind of text is asked
-//! where it comes in:
-//! - a record, of a summary or a handoff ([`Entry::unread_text`]): `summary_lines`, `Asks::add`, handoff.rs, lint.rs,
-//!   `restore_standing`;
-//! - an answer of the user's with what it answers: quotes.rs `Scan::unread`, for each ask whose words stand in
-//!   it, and `settle` for all that came later;
-//! - a line of a used approval, and other text of the section: `settle`, `summary_lines`;
-//! - a refused call: `deny_key`.
+//! **A section that is not read.** Where the Approvals section of a summary, a handoff or a draft holds, in any of
+//! its lines, a character that folds to several letters ([`S::unread`]; `\u{df}` alone is matched as Perl does), no
+//! approval of it stands. Perl's `/i` may find a word there that this side does not (a hold, a condition, a use),
+//! or the other way round, and any line may be about any approval. That is asked once, of the whole text, before
+//! a line is classified; the lines are then read as Perl reads them, and each approval is listed as one to ask
+//! for again, [`UNREAD`] its reason. A refusal that is found all the same counts first. A file of the own chain
+//! with such a section lends nothing.
 //!
-//! What would come in another way (a branch or a remote so named) ends at [`Strict`], which an [`Ap`] holds: a
-//! pattern under `/i` that meets such a character fails as one that cannot be run.
+//! Texts from elsewhere are asked where they come in: an answer with what it answers (quotes.rs `Scan::unread`), all
+//! later ones (`settle`), a refused call that matched nothing (`denied`). What would come in another way (a branch
+//! or a remote so named) ends at [`Strict`], which an [`Ap`] holds: a pattern under `/i` that meets such a
+//! character fails as one that cannot be run.
 
 pub mod acts;
 pub mod answers;
@@ -87,17 +86,8 @@ pub struct Entry {
     pub asks: Option<String>,
 }
 
-/// Why an approval asks that rests on such a text.
-pub(crate) const UNREAD: &str = "a text of it holds a character that is not read";
-
-impl Entry {
-    /// Whether a text of the record itself is not read.
-    pub fn unread_text(&self) -> bool {
-        let own = [&self.quote, &self.action, &self.targets_text, &self.scope];
-        let own = own.into_iter().chain(&self.targets);
-        own.chain(&self.rest).chain(&self.pre).any(S::unread)
-    }
-}
+/// Why an approval asks that rests on a text that is not read.
+pub(crate) const UNREAD: &str = "a text about it holds a character that is not read";
 
 /// An answer that holds a record's words and counts for it.
 pub type Hit = Given;
@@ -127,7 +117,7 @@ pub struct Ap<'a> {
     heard: RefCell<HashMap<Vec<u8>, Option<Rc<answers::Heard>>>>,
     granted: RefCell<HashMap<Vec<u8>, bool>>,
     lines: RefCell<HashMap<Vec<u8>, Rc<answers::Fields>>>,
-    _strict: Strict,
+    strict: RefCell<Option<Strict>>,
 }
 
 /// What git told, asked for once. A lost answer is noted at every reading of it, so that each approval
@@ -182,9 +172,14 @@ impl<'a> Ap<'a> {
             heard: RefCell::default(),
             granted: RefCell::default(),
             lines: RefCell::default(),
-            _strict: Strict::new(),
+            strict: RefCell::new(Some(Strict::new())),
             rc: RefCell::new(rc),
         }
+    }
+
+    /// The section is not read, so nothing found from here on lets an approval stand: patterns run on any text.
+    fn nothing_stands(&self) {
+        self.strict.take();
     }
 
     /// `settings::prod_class($text, skills::core::prod())` names a class.

@@ -663,6 +663,10 @@ fn approvals() {
     );
     let mut denied = TALK.to_vec();
     denied.push(("raw", &refusal));
+    let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
+    let odd_refusal = refusal.replace("origin feat/z\"", "origin feat/z # \u{fb01}rst\"");
+    let mut odd_denied = TALK.to_vec();
+    odd_denied.push(("raw", &odd_refusal));
     let mut pasted = TALK.to_vec();
     pasted.push((
         "user",
@@ -771,6 +775,11 @@ fn approvals() {
         ),
         // refused since, copied, pasted, claimed
         heard(call(LINT, a(PUSH)), &denied),
+        // a refusal that is found blocks as ever, with a character that is not read in the record or the call
+        heard(call(LINT, a(&odd)), &denied),
+        heard(call(LINT, a(PUSH)), &odd_denied),
+        // and where none is found the approval asks again; a line of the section that is no approval makes it
+        c("0 Wrote", &odd).native(&["ADVISORY approval-unchecked"], &[]),
         heard(call("0 ADVISORY approval-quote", a(made_up)), &pasted),
         heard(call("0 ADVISORY approval-quote", a(made_up)), &copy),
         claim(
@@ -1087,6 +1096,8 @@ fn what_a_handoff_lends() {
         heard(c.stdin(line), &TALK)
     };
     let ok = "Approvals (checked): U-";
+    const UNREAD_BOTH: &str = "Approvals (checked): none\\nApprovals (unchecked, re-ask): U-4 (a text about it holds a character that is not read), U-5 (a text about it holds";
+    let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
     let none = "Approvals (checked): none";
     let deploy = "- U-6: approval \"deploy it to production whenever you want\" — action deploy to production · targets prod · standing · not yet used\n";
     let read = "- U-7: approval \"read the pods in prod whenever you want\" — action kubectl get pods -n prod · targets pods @ prod · standing · not yet used\n";
@@ -1216,25 +1227,10 @@ fn what_a_handoff_lends() {
         ),
         ask(none).file(BASE, "no handoff at all\n"),
         lends(ask(none), SID, "", &[PUSH]).option("protected_branches", "\"feat/z\""),
-        // a record with a character that folds to several letters, and a refused call with one: they ask here
+        // a character that is not read anywhere in the section: no approval of it stands here
+        lends(ask(ok), SID, "", &[&odd, STANDS]).native(&[UNREAD_BOTH], &[]),
         lends(
-            ask(ok),
-            SID,
-            "",
-            &[
-                &PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)"),
-                STANDS,
-            ],
-        )
-        .native(
-            &[
-                "Approvals (checked): U-5",
-                "(unchecked, re-ask): U-4 (a text of it holds",
-            ],
-            &["U-4 git push"],
-        ),
-        lends(
-            ask("Approvals (checked): none"),
+            ask(none),
             SID,
             "",
             &[&used.replace(
@@ -1242,7 +1238,30 @@ fn what_a_handoff_lends() {
                 "push feat/z to origin \u{fb01}rst\"",
             )],
         )
-        .native(&["(unchecked, re-ask): U-4 (a text of it holds"], &[]),
+        .native(&["(unchecked, re-ask): U-4 (a text about it holds"], &[]),
+        // in the question that the line holds
+        lends(
+            ask(ok),
+            SID,
+            "",
+            &[&PUSH.replace(
+                "origin\" —",
+                "origin\" (answer to \"Push after the \u{fb01}x?\") —",
+            )],
+        )
+        .native(&["(unchecked, re-ask): U-4 (a text about it holds"], &[]),
+        // a refusal that is found is one, whichever text holds it; one that matches nothing may cover any
+        heard(
+            lends(ask("Approvals (checked): none"), SID, "", &[&odd]),
+            &[("raw", &refusal)],
+        ),
+        heard(
+            lends(ask("Approvals (checked): none"), SID, "", &[PUSH]),
+            &[(
+                "raw",
+                &refusal.replace("feat/z\"", "feat/z # \u{fb01}rst\""),
+            )],
+        ),
         heard(
             lends(ask(ok), SID, "", &[PUSH, STANDS]),
             &[(

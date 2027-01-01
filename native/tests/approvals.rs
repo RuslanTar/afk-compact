@@ -135,9 +135,9 @@ sub ligatures {
     $x =~ s/(ffi|ffl|ff|fi|fl|st|ss|(?<=[a-z])s(?=[a-z])|k)/rand() < (length $1 > 1 ? 0.8 : 0.1) ? $to{$1} : $1/ge;
     return $x;
 }
-# a character that folds to several letters, but for the two sharp s: an approval that rests on one asks here, whatever
+# a character that folds to several letters, but for U+00DF: an approval that rests on one asks here, whatever
 # Perl says (native/README.md "Accepted differences")
-sub several { return scalar grep { length(CORE::fc($_)) > 1 && !/[\x{df}\x{1e9e}]/ } split //, $_[0] }
+sub several { return scalar grep { length(CORE::fc($_)) > 1 && $_ ne "\x{df}" } split //, $_[0] }
 # the call's own texts
 sub vague { my ($q) = @_; return several(join "\n", map { b(util::read_file($_)) } @$q[2, 3]) }
 sub request { my ($op, $cwd, $sid, @a) = @_; return $js->encode({ id => 'x', in => { op => $op, cwd => $cwd, sid => $sid, args => \@a } }) }
@@ -337,7 +337,6 @@ my $other = world('other', "Проєкт/acme-web");
         [ 'a word with a ligature: a yes that is still owed', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->("con\x{fb01}rmed"), 0 ],
         [ 'the same in letters', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], $owed->('confirmed'), 0 ],
         [ 'a ligature in a word that says nothing', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', @push, "once · not yet used · see the \x{fb01}le list"), 1 ],
-        [ 'a standing push', [ [ u => 'from now on push main without asking me' ] ], record('from now on push main without asking me', @push, 'standing · not yet used'), 1 ],
         # a word of the pattern ends in the middle of no character here: the condition stands beside the act
         [ 'a condition of the record alone', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', 'push main once CI passt', 'branch main'), 1 ],
         [ 'a condition met, with a sharp s', [ [ a => 'Should I push main?' ], [ u => 'yes' ] ], record('yes', "push main once CI pa\x{df}", 'branch main'), 1 ],
@@ -372,10 +371,14 @@ my $other = world('other', "Проєкт/acme-web");
     # approval beside it, where there is one, is judged as ever. Name, rows, records, whether Perl lets U-1 stand
     my $beside = record('push feat/x please', 'push feat/x', 'branch feat/x') =~ s/U-1/U-2/r;
     my @yes = ([ a => 'Should I push main?' ], [ u => 'yes' ]);
-    my $stands = 'from now on push main without asking me';
+    my $stands = 'feel free to push to main from now on';
+    my $until = 'standing (until Friday) · not yet used';
     my $wide = "once fffffffffffff \x{fb01}nishes";
+    my $u3 = sub { return record(@_) =~ s/U-1/U-3/r };
+    my $hold = "- Q-3: hold every push and comment until the \x{fb01}x lands";
     my @vague = (
         [ 'a push to a protected branch, a condition in the record', [ @yes ], record('yes', "push main once CI pas\x{fb06}", 'branch main'), 1 ],
+        [ 'the same with a capital sharp s', [ @yes ], record('yes', "push main once CI pa\x{1e9e}", 'branch main'), 1 ],
         [ 'a condition with a fold longer than the pattern holds', [ [ a => "Should I push main $wide?" ], [ u => 'yes' ] ], record('yes', @push), 1 ],
         [ 'a question', [ [ a => "The \x{fb01}x is in. Should I push main?" ], [ u => 'yes' ] ], record('yes', @push), 1 ],
         [ 'an answer', [ [ a => 'Should I push main?' ], [ u => "yes, push main, \x{fb01}ne" ] ], record("yes, push main, \x{fb01}ne", @push), 1 ],
@@ -384,30 +387,37 @@ my $other = world('other', "Проєкт/acme-web");
         [ 'text beside the record', [ @yes ], record('yes', @push, "once · not yet used · see the \x{fb01}le list"), 1 ],
         [ 'a later answer that holds it', [ @yes, [ a => 'Working.' ], [ u => "wai\x{1e97} for me" ] ], record('yes', @push), 1 ],
         [ 'a later answer about something else', [ @yes, [ a => "The \x{fb01}le is read." ], [ u => 'thanks' ] ], record('yes', @push), 1 ],
-        [ 'a used approval', [ @yes ], record('yes', @push) . "\n" . (record('ok', "push main \x{fb01}rst", 'branch main', 'once · used 2026-10-21 13:05') =~ s/U-1/U-3/r), undef ],
-        [ 'other text of the section', [ @yes ], record('yes', @push) . "\n- All of them: wai\x{1e97}", undef ],
-        [ 'a refused call', [ @yes, [ x => 'Bash', "deplo\x{1e99} --now" ] ], record('yes', @push), undef ],
+        [ 'a used approval', [ @yes ], join("\n", record('yes', @push), $u3->('ok', "push main \x{fb01}rst", 'branch main', 'once · used 2026-10-21 13:05')) ],
+        [ 'a used approval of another act, before the answer', [ @yes ], join("\n", record('yes', @push), $u3->('ok', 'comment on !32', "MR !32 (\x{fb01}rst)", 'once · used 2026-10-01 09:00 +0000')), 1 ],
+        [ 'other text of the section', [ @yes ], record('yes', @push) . "\n- All of them: wai\x{1e97}" ],
         # the line has an id, and no word that takes it out of the section's other text
-        [ 'other text of the section with an id', [ @yes ], record('yes', @push) . "\n- Q-3: hold every push and comment until the \x{fb01}x lands", 0 ],
-        [ 'other text of the section, a standing push', [ [ u => $stands ] ], record($stands, @push, 'standing · not yet used') . "\n- Q-3: hold every push and comment until the \x{fb01}x lands", 0 ],
-        [ 'other text of the section, a comment', [ [ a => 'Comment on !58?' ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58') . "\n- D-4: wait with all of them, \x{130}brahim reviews first", 0 ],
-        [ 'other text of the section, a standing push and a capital', [ [ u => $stands ] ], record($stands, @push, 'standing · not yet used') . "\n- D-4: wait with all of them, \x{130}brahim reviews first", 0 ],
-        [ 'other text of the section about a branch that a record not read names', [ @yes ], record('yes', @push) . "\n" . (record('ok', "push hotfix \x{fb01}rst", 'branch hotfix') =~ s/U-1/U-3/r) . "\n- the tag of hotfix is on hold", 0 ],
+        [ 'other text with an id', [ @yes ], record('yes', @push) . "\n$hold", 0 ],
+        [ 'other text with an id that says it is not used', [ @yes ], record('yes', @push) . "\n- B-2: not yet used, wait for the \x{fb01}x", 0 ],
+        [ 'other text beside a standing push', [ [ u => $stands ] ], record($stands, @push, $until) . "\n$hold", 0 ],
+        [ 'other text beside a comment', [ [ a => 'Comment on !58?' ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58') . "\n- D-4: wait with all of them, \x{130}brahim reviews first", 0 ],
+        [ 'other text about a branch that the record names', [ @yes ], join("\n", record('yes', @push), $u3->("\x{fb01}ne", 'push hotfix', 'branch hotfix'), '- Do not deploy hotfix'), 0 ],
+        [ 'a refused call', [ @yes, [ x => 'Bash', "deplo\x{1e99} --now" ] ], record('yes', @push) ],
         [ 'a plain record', [ [ a => "Comment on !58 about the \x{fb01}x?" ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58'), 1 ],
     );
+    my %letter = ("\x{fb01}" => 'fi', "\x{fb06}" => 'st', "\x{1e9e}" => 'ss', "\x{1e97}" => 't', "\x{1e99}" => 'y', "\x{130}" => 'I');
+    my $plain_letters; $plain_letters = sub { my ($x) = @_; return ref $x ? [ map { $plain_letters->($_) } @$x ] : $x =~ s/([^\x00-\x7f])/$letter{$1} \/\/ $1/ger };
+    my $carried = sub { my ($o, $id) = @_; return $o =~ /^Approvals \(checked[^\n]*\b$id /m ? 1 : 0 };
     for my $c (@vague) {
-        # a later text may hold any push or merge, and other text of the section any approval
-        my $alone = $c->[0] !~ /later|section|refused|used/;
-        my $q = talk($plain, [ [ a => 'Push feat/x?' ], [ u => 'push feat/x please' ], @{ $c->[1] } ], $c->[2], $beside);
+        my @rows = ([ a => 'Push feat/x?' ], [ u => 'push feat/x please' ], @{ $c->[1] });
+        my $q = talk($plain, \@rows, $c->[2], $beside);
         my ($p, $r) = both($plain, $plain->{env}, $q);
-        my $o = join "\n", @{ (eval { $js->decode($r->[0]) } || {})->{out} || [] };
-        my $u1 = $o =~ /re-ask\): [^\n]*U-1\b/ && $o !~ /^Approvals \(checked[^\n]*\bU-1 /m && $o !~ /could not be checked/;
-        my $u2 = $c->[0] =~ /section/ ? $o =~ /re-ask\): [^\n]*U-2\b/ && $o !~ /^Approvals \(checked[^\n]*\bU-2 /m : !$alone || $o =~ /^Approvals \(checked[^\n]*: [^\n]*U-2 push feat/m;
+        my ($po, $o) = map { join "\n", @{ (eval { $js->decode($_->[0]) } || {})->{out} || [] } } $p, $r;
+        my $asks = sub { my ($id) = @_; return !$carried->($o, $id) && $o =~ /re-ask\): [^\n]*$id\b/ && $o !~ /could not be checked/ };
+        # of a section that holds one no approval stands; elsewhere the approval beside it, but for a later text, which
+        # may hold any push, and a refused call, which may cover any
+        my $beside_ok = several($c->[2]) ? $asks->('U-2') : $c->[0] =~ /later|refused/ ? 1 : $carried->($o, 'U-2');
         my ($row) = reverse rows($plain->{watch}, $SID);
-        my $to = ($row // '') =~ /"push_to"/;
-        differs("not read: $c->[0]", $p->[0] // '', $r->[0] // '') if !$u1 || !$u2 || $to;
-        my $has = ($p->[0] // '') =~ /checked[^"]*: [^"]*U-1 / ? 1 : 0;
+        differs("not read: $c->[0]", $p->[0] // '', $r->[0] // '') if !$asks->('U-1') || !$beside_ok || ($row // '') =~ /"push_to"/;
+        my $has = $carried->($po, 'U-1');
         differs("not read: $c->[0]: Perl's own answer", $p->[0] // '', "stands: $c->[3]") if defined $c->[3] && $has != $c->[3];
+        # the same in plain letters is Perl's answer
+        ($p, $r, my $same) = both($plain, $plain->{env}, talk($plain, $plain_letters->(\@rows), $plain_letters->($c->[2]), $beside));
+        differs("in plain letters: $c->[0]", $p->[0] // '', $r->[0] // '') if !same($p->[0], $r->[0]) || !$same;
     }
     print scalar(@vague), " texts not read\n";
     # in a folder with another name Perl takes the file for a branch
@@ -557,7 +567,7 @@ my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. 
     my ($env, $cwd) = @$last;
     my @l;
     for my $op (qw(english sentences plain risky names)) { push @l, request($op, $cwd, $SID, $_) for @t }
-    for my $t (@t) { push @l, request('words', $cwd, $SID, $t, $_) for '', '1'; push @l, request('asking', $cwd, $SID, $t, $_) for '', 'item'; push @l, request('deny', $cwd, $SID, 'Bash', $t) if !several($t) }
+    for my $t (@t) { push @l, request('words', $cwd, $SID, $t, $_) for '', '1'; push @l, request('asking', $cwd, $SID, $t, $_) for '', 'item'; push @l, request('deny', $cwd, $SID, 'Bash', $t) }
     my @act = map { [ split /\0/, $_, -1 ] } sort keys %act;
     push @l, request('classes', $cwd, $SID, @$_) for @act;
     # a record against texts that name something
@@ -565,7 +575,7 @@ my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. 
     for my $k (0 .. $#act) { for my $n (0 .. ($ALL ? 20 : 2)) { push @l, request($_, $cwd, $SID, @{ $act[$k] }, $told[ ($k * 7 + $n * 101) % @told ]) for qw(fits says same_target) } }
     # calls of other tools
     my @tool = ('mcp__slack__send_message', 'mcp__jira__create_issue', 'mcp__claude_ai_GitLab__mergeRequest', 'Write', 'WebFetch');
-    for my $tool (@tool) { push @l, request('deny', $cwd, $SID, $tool, $_) for 'ABC-123', grep { !several($_) } @t[ map { $_ * 40 } 0 .. int($#t / 40) ] }
+    for my $tool (@tool) { push @l, request('deny', $cwd, $SID, $tool, $_) for 'ABC-123', @t[ map { $_ * 40 } 0 .. int($#t / 40) ] }
     for my $k (0 .. $#act) { push @l, request('denied', $cwd, $SID, @$_, @{ $act[$k] }) for [ 'Bash', 'git push origin feat/x' ], [ 'Bash', 'git push' ], [ $tool[ $k % @tool ], $told[ $k * 11 % @told ] ] }
     push @l, request('stem', $cwd, $SID, $_) for sort keys %{ { map { $_ => 1 } map { /(\w+)/g } @t } };
     my @p = ask($env, $cwd, '', @l);
@@ -588,7 +598,7 @@ my $share = sub { my ($n, @l) = @_; return $ALL ? @l : map { $l[$_ * $n] } 0 .. 
     print "$pairs patterns on texts\n";
     # each pattern under /i on its own words, and all others', with every fold to several letters written as one
     # character
-    my @i = grep { /\A[a-z]*i[a-z]*\0|\(\?\^[a-z]*i[a-z]*:/ } sort keys %pat;
+    my @i = grep { /\A[a-z]*i[a-z]*\0|\(\?\^?[a-z]*i[a-z]*:/ } sort keys %pat;
     my %own;
     for my $w (map { /([A-Za-z]{2,})/g } @i) {
         my $lig = sub { my ($st, $ss, $x) = @_; my %to = (ffi => "\x{fb03}", ffl => "\x{fb04}", ff => "\x{fb00}", fi => "\x{fb01}", fl => "\x{fb02}", st => $st, ss => $ss); $x =~ s/(ffi|ffl|ff|fi|fl|st|ss)/$to{lc $1}/gie; $x };
@@ -647,7 +657,7 @@ fn the_approvals_are_perls() {
     assert!(count("stand") >= 50);
     assert!(count("lines made") >= 500);
     assert!(count("lines not read") >= 20);
-    assert!(count("texts not read") >= 13);
+    assert!(count("texts not read") >= 20);
     assert!(count("lines stand") >= 100);
     assert!(count("readings") > 5_000);
     assert!(count("rows the same") >= 2_000);

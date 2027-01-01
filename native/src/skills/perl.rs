@@ -203,8 +203,8 @@ impl S {
         self.index(x).is_some()
     }
 
-    /// Whether no approval may rest on this text: it holds a character that folds to several (but the two sharp
-    /// s, which rx.rs matches as Perl does).
+    /// Whether no approval may rest on this text: it holds a character that folds to several (but U+00DF, which
+    /// rx.rs matches as Perl does).
     pub fn unread(&self) -> bool {
         crate::rx::holds_several(&self.0)
     }
