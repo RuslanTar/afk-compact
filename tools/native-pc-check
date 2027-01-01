@@ -119,7 +119,7 @@ class Home:
         self.ctx, self.base, self.via = ctx, os.path.join(ctx.tmp, name), None
         os.makedirs(self.base)
         # a temp folder of its own: with none named, Windows takes the home folder, and Git Bash's /tmp follows it
-        tmp = os.path.join(self.base, "tmp")
+        tmp = os.path.join(self.base, "iso", "tmp")
         os.makedirs(tmp)
         self.env = isolate.env(os.path.join(self.base, "iso"), TEMP=tmp, TMP=tmp, TMPDIR=fwd(tmp))
         for k in ("STORE_TEST_MODE", "CLAUDE_PID", "WT_SESSION", "TZ"):
