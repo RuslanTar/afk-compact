@@ -5,7 +5,7 @@
 // it starts with `/` and abbreviates `~` case-sensitively, as before this file existed.
 
 /**
- * On only together with the plugin's `windows_routed` and a shipped `scripts/<name>-store.exe`: the mod
+ * On only together with the plugin's `windows_routed` and a shipped Windows entry (launcherPath() + '.exe'): the mod
  * starts the helper on Windows through that program alone. While false no Windows branch runs anywhere.
  */
 export const WINDOWS_ROUTING: boolean = false

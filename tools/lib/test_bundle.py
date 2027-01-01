@@ -18,6 +18,7 @@ R = T.R
 FOUR = ["darwin-arm64", "darwin-amd64", "linux-arm64", "linux-amd64"]
 STAND_IN = """#!/bin/sh
 # {}
+[ $# -gt 0 ] || exit 64    # the launcher's probe (tests/launcher/SPEC.md SEL-7)
 if [ "$1" = ident ]; then
   echo '{{"pid":1,"pid_lstart":"x","execpath_version":null,"watch":null,"restart":"off","restart_reports":[]}}'
 fi
