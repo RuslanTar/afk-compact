@@ -2,7 +2,7 @@
 //! block after a compaction is start_compact.rs's.
 
 use super::start_compact::session_compact;
-use super::{Call, Done, limit, pass_now};
+use super::{Call, Done, pass_now};
 use crate::corelib::load_records::note_load;
 use crate::corelib::orphans::{PASS_MS, stash_files};
 use crate::corelib::rc::{RunCtx, exec_version};
@@ -111,7 +111,7 @@ pub fn session_start(c: &mut Call) -> Result<Done, Died> {
     }
     let rc = &mut c.rc;
     if rc.root_ok("handoff_root") {
-        let at = git::where_is(&limit::Timed, cwd.as_deref(), git::TIMEOUT_MS);
+        let at = git::where_is(&git::Host, cwd.as_deref(), git::TIMEOUT_MS);
         let _ = live_records::write_live(
             rc,
             &sid,

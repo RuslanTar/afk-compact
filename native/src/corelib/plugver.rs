@@ -186,7 +186,7 @@ fn machine_id() -> Option<Vec<u8>> {
         "IOPlatformExpertDevice".into(),
     ];
     let o = run::Opts {
-        timeout_ms: super::hook::limit::for_child(2000)?,
+        timeout_ms: 2000,
         env,
         ..run::Opts::default()
     };

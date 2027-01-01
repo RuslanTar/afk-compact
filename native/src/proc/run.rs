@@ -260,8 +260,8 @@ pub struct Outcome {
 
 /// `env` entries that give a child the environment it has under the Perl helper: without what
 /// src/launcher.tmpl unsets before it runs perl (store_perl), as a child can be a script that runs
-/// a perl; with the PERL_BADLANG=0 it sets there; and without STORE_PLUGIN_ROOT,
-/// STORE_LAUNCHER_PARENT and STORE_HOOK_LIMIT, which it sets for this helper alone (store_native, store_supervise; no
+/// a perl; with the PERL_BADLANG=0 it sets there; and without STORE_PLUGIN_ROOT and
+/// STORE_LAUNCHER_PARENT, which it sets for this helper alone (store_native, store_supervise; no
 /// child needs them: a launcher that one starts finds its own).
 /// For every child but queue_cmd's, which keeps the whole environment (tests/contract/env.json).
 pub fn perl_route_env() -> Vec<(OsString, Option<OsString>)> {
@@ -275,7 +275,6 @@ pub fn perl_route_env() -> Vec<(OsString, Option<OsString>)> {
         ("PERL_BADLANG", Some("0")),
         ("STORE_PLUGIN_ROOT", None),
         ("STORE_LAUNCHER_PARENT", None),
-        ("STORE_HOOK_LIMIT", None),
     ]
     .map(|(k, v)| (k.into(), v.map(OsString::from)))
     .into()

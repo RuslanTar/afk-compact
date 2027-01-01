@@ -90,11 +90,8 @@ fn usable(bin: &Path) -> bool {
     let Some(xs) = xs else {
         return false;
     };
-    let Some(timeout_ms) = super::hook::limit::for_child(2000) else {
-        return false;
-    };
     let o = run::Opts {
-        timeout_ms,
+        timeout_ms: 2000,
         env: run::perl_route_env(),
         ..run::Opts::default()
     };

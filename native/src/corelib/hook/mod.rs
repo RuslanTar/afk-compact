@@ -13,12 +13,10 @@
 //! does less (rc.rs `Read::less`). The spec is the one the call was routed by, for the watcher too.
 //!
 //! The time budgets count from the first line of `main` ([`mark_start`]), as Perl's do from main.pl's.
-//! The end of a hook that runs too long is exit.rs's watchdog, or before it the launcher's, whose limit a
-//! session start keeps its optional waits under (limit.rs).
+//! The end of a hook that runs too long is exit.rs's watchdog.
 
 pub mod actor;
 pub mod end;
-pub mod limit;
 pub mod pages_off;
 pub mod postcompact;
 pub mod precompact;
@@ -246,7 +244,6 @@ pub fn run(argv: &[OsString]) -> i32 {
     };
     if ev.name == "SessionStart" {
         ident::own_start();
-        limit::begin(start);
     }
     let page = ev.name == "SessionStart" && is_page(&argv[1..]);
     let kind = match ev.run {

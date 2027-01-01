@@ -2,7 +2,7 @@
 //! _native_start, _start_json): the resume block, or the facts after a compaction that kept Claude Code's
 //! own form, claimed here so that one path alone gives it.
 
-use super::{Call, actor, limit};
+use super::{Call, actor};
 use crate::corelib::dispatch::{self, Dated, is_native};
 use crate::corelib::dispatch_open::{has_agent, is_precompute, nonce_of, open_record, text_at};
 use crate::corelib::measure::{self, Given};
@@ -15,8 +15,7 @@ use crate::lock::write_excl;
 use crate::plat::fs::{self, Died};
 use crate::timefmt::{self, clock_ms};
 
-/// $SESSION_COMPACT_MS: the block is measured within this from the hook's start, and within what the
-/// launcher leaves (limit.rs).
+/// $SESSION_COMPACT_MS: the block is measured within this from the hook's start.
 const BUDGET_MS: i64 = 3500;
 /// How long a start waits for its record.
 const WINDOW_S: f64 = 600.0;
@@ -55,7 +54,7 @@ impl Seen {
 }
 
 fn left(c: &Call) -> Option<i64> {
-    Some(limit::within(BUDGET_MS - (clock_ms() - c.t0)))
+    Some(BUDGET_MS - (clock_ms() - c.t0))
 }
 
 /// The text to print, if any.
