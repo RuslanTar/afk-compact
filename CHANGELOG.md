@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- With the experimental `summary_form: native-plus`, a summary now quotes only your messages since the last one and keeps from older ones what still holds, so fewer replaced statements pile up in a long session. Results the session found stay, with their cause.
+
 ## [0.1.28] - 2027-01-01
 
 afk-compact 0.1.28 judges the notes a summary adds to your approvals more exactly: a plain remark no longer makes an approval ask again, and one that says your yes is still missing does. With several accounts in use, a usage limit of one no longer stops keep-warm and the idle turns in sessions of another, and the first turn after a plugin update no longer ends late. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.358.

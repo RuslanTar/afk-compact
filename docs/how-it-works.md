@@ -81,13 +81,14 @@ With `summary_form: native` (the default is `handoff`) the plugin sends nothing 
 
 `summary_form: native-plus` is `native` with one difference: the plugin adds this text to Claude Code's own request.
 
-> Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.
+> Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished. A result that was found stays, with its cause, also when the question behind it is answered. In the list of user messages, quote only the messages sent since the last summary. From the older ones carry over only what still holds or is still open, each statement on its own line, in the user's words and with its reason. Where a quoted message says something that no longer holds, note that and what holds now on the same line.
 
 - **When.** Every compaction of the main conversation without a note of yours: `/compact` alone, Claude Code's automatic and idle ones, one in the middle of a turn, and the plugin's own. When the hook's data does not say whose compaction it is and the plugin's module has a subagent's under way, nothing is added. Without the module (see [Terms](#terms)) only a subagent that the hook's data names is left out: another one's compaction can look like the main conversation's and gets the text too.
 - **Your note.** When you type a note after `/compact`, the plugin adds nothing: the request is Claude Code's own with your note. In live tests the instruction kept reasons that a note had asked to leave out.
 - **Who adds it.** The plugin's module adds it to a `/compact`, and the `PreCompact` hook to the other compactions. Claude Code writes what a hook prints during a `/compact` into the conversation, where the model would read the text again at every later turn. Without the module the hook adds it to a `/compact` too, and it stays there.
 - **When the hook cannot run,** the compaction is a plain `native` one, never one in the plugin's form.
-- **What it does not promise.** It is a request to the model, which can still leave something out. The summaries can be longer.
+- **Your messages.** Claude Code asks for a list of all your messages, those of earlier summaries included, and then an old message can stand there as if it still held. With the added text the list quotes only your messages since the last summary. From older ones it keeps what still holds or is still open; the full wording stays in Claude Code's transcript.
+- **What it does not promise.** It is a request to the model, which can still leave something out or keep a line that is out of date. The summaries can be longer.
 
 Everything else on this page about `native` holds for `native-plus` too: the copy, the verdict `native`, the note of measured facts and what goes away.
 
