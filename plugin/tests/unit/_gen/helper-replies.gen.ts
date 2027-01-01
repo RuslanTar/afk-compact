@@ -1407,7 +1407,7 @@ export const PLUS_CHAIN: readonly { name: string; dispatch: readonly string[]; n
   ],
   "note": null,
   "hook": [
-   "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished. A result that was found stays, with its cause, also when the question behind it is answered. In the list of user messages, quote only the messages sent since the last summary. From the older ones carry over only what still holds or is still open, each statement on its own line, in the user's words and with its reason. Where a quoted message says something that no longer holds, note that and what holds now on the same line.\n"
   ]
  },
  {
@@ -1466,16 +1466,16 @@ export const PLUS_CHAIN: readonly { name: string; dispatch: readonly string[]; n
    "--midturn",
    "false",
    "--instr-sha8",
-   "48b4279e",
+   "798c17dc",
    "--instr-bytes",
-   "366",
+   "793",
    "--cc-version",
    "2.1.306",
    "--load-id",
    "l0ad0001",
    "--model=claude-test-model"
   ],
-  "note": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n",
+  "note": "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished. A result that was found stays, with its cause, also when the question behind it is answered. In the list of user messages, quote only the messages sent since the last summary. From the older ones carry over only what still holds or is still open, each statement on its own line, in the user's words and with its reason. Where a quoted message says something that no longer holds, note that and what holds now on the same line.\n",
   "hook": [
    ""
   ]
@@ -1512,7 +1512,7 @@ export const PLUS_CHAIN: readonly { name: string; dispatch: readonly string[]; n
   ],
   "note": null,
   "hook": [
-   "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+   "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished. A result that was found stays, with its cause, also when the question behind it is answered. In the list of user messages, quote only the messages sent since the last summary. From the older ones carry over only what still holds or is still open, each statement on its own line, in the user's words and with its reason. Where a quoted message says something that no longer holds, note that and what holds now on the same line.\n"
   ]
  },
  {
