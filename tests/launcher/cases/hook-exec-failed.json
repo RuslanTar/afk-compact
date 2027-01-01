@@ -1,10 +1,9 @@
 {
  "id": "hook-exec-failed",
  "spec": [
-  "HOOK-7",
-  "MISS-1"
+  "HOOK-7"
  ],
- "note": "a native hook whose start fails (126, 127) reruns in Perl on the same stdin with exec-failed; with no main.pl after that, the helper-missing row and exit 0",
+ "note": "a native hook whose start fails (126, 127) is not run again in Perl: it prints nothing and exits 0, the note stays the native one; with no main.pl too, and then with no helper-missing row",
  "steps": [
   {
    "argv": [
@@ -25,8 +24,8 @@
    "expect": {
     "exit": 0,
     "stderr_empty": true,
-    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=exec-failed\nstdin={\"session_id\":\"$SID\"}\n",
-    "note": "helper=perl reason=exec-failed"
+    "stdout": "",
+    "note": "helper=native target=$TARGET"
    }
   },
   {
@@ -48,8 +47,8 @@
    "expect": {
     "exit": 0,
     "stderr_empty": true,
-    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=exec-failed\nstdin={\"session_id\":\"$SID\"}\n",
-    "note": "helper=perl reason=exec-failed"
+    "stdout": "",
+    "note": "helper=native target=$TARGET"
    }
   },
   {
@@ -75,28 +74,9 @@
     "exit": 0,
     "stderr_empty": true,
     "stdout": "",
-    "row": {
-     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
-     "fields": {
-      "v": 1,
-      "ts": {
-       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
-      },
-      "ev": "helper_runtime_missing",
-      "actor": "unknown",
-      "writer": "helper",
-      "pid": {
-       "type": "int"
-      },
-      "plugin_version": "9.9.9",
-      "cc_version": null,
-      "turn_seq": null,
-      "sid": "$SID",
-      "event": "Stop"
-     },
-     "exact": true,
-     "lines": 1,
-     "lf": true
+    "note": "helper=native target=$TARGET",
+    "glob_count": {
+     "$HOME/.local/state/$NAME/handoffs/.watch/*": 0
     }
    }
   }

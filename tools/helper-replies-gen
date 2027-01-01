@@ -717,6 +717,8 @@ def record(native=None, ran=None):
         if native is not None:
             stage_native(stage, native)
             env["STORE_NATIVE_SUBS"] = " ".join(slice_a())
+        else:
+            env["STORE_HELPER"] = "perl"    # the committed replies are Perl's, whatever the launcher routes
         note, answer = os.path.join(tmp, "note"), os.path.join(tmp, "answer")
         launcher = os.path.join(stage, LAUNCHER_DIR, name + "-store")
         start = hostrun.tool_argv(launcher)

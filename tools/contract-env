@@ -1583,7 +1583,7 @@ SH_ALLOWED = (
     # the arithmetic that reads a name, each right after the lines that give the name a number
     (("store_hops=0", 'while [ -h "$self" ] && [ "$store_hops" -lt 64 ]; do'), ("store_hops=$((store_hops + 1))",)),
     (("e=$t n=0",), ('while [ -n "$e" ] && [ ! -d "$e" ] && [ "$n" -lt 64 ]; do n=$((n + 1)); e=${e%/*}; done',)),
-    (("n=0", "while :; do", 'if [ -e "$d/.git" ] || [ -e "$d/.planning" ]; then safe=0; break; fi',
+    (("n=0", "while :; do", 'if [ -e "$d/.git" ] || [ -e "$d/.planning" ]; then return 1; fi',
       '[ -n "$d" ] || break'), ("n=$((n + 1))",)),
 )
 # What sh_constructs refuses as a command name, and why (each can assign or redefine without `name=`)
@@ -1614,7 +1614,7 @@ SH_COMMANDS = {
 }
 # set's words before `--` (the launcher's options; +x: its first command turns off an xtrace bash
 # took from SHELLOPTS, whose PS4 can assign)
-SH_SET_WORDS = ("-f", "+f", "-C", "+C", "+x")
+SH_SET_WORDS = ("-f", "+f", "-C", "+C", "+x", "+v", "+e", "+u")
 # test(1)'s operators a word the shell builds may stand beside (sh_constructs, the test rule): bash's
 # test takes a word in an operator's place for that operator, and `-v` evaluates the array subscript
 # of the name after it (`test -v 'a[x=1]'` assigns). Not -a, -o, `!` and the parentheses: a word after

@@ -1,6 +1,6 @@
 {
  "id": "NF-01-exec-failed",
- "note": "The launcher runs a call routed to the native helper in Perl and names the reason in STORE_NATIVE_FALLBACK: the hook's native helper cannot start (126 or 127), so the launcher runs the hook again in Perl, stdin unread. `hook SessionStart` writes one helper_native_fallback row with that reason per session, prints what it would without it, and `report` exports the row",
+ "note": "The launcher runs a call routed to the native helper in Perl and names the reason in STORE_NATIVE_FALLBACK: the native helper cannot start, which the launcher's probe finds before the hook runs, so the hook runs in Perl, stdin unread. `hook SessionStart` writes one helper_native_fallback row with that reason per session, prints what it would without it, and `report` exports the row",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {

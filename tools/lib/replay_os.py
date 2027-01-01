@@ -966,8 +966,12 @@ def helper_env(env, helper, plugin, windows, stock=False):
     """env (a dict of str) for one helper call, with what the helper kind and the OS add: a cmd=
     helper's STORE_PLUGIN_ROOT (not for the stock reference, which runs the launcher: the
     launcher sets it itself, and only on the native branch), and on Windows TEMP, TMP and
-    USERPROFILE from TMPDIR and HOME."""
+    USERPROFILE from TMPDIR and HOME. A cmd= helper that names the sh shim (`bash.exe
+    $PLUGIN/scripts/<name>-store`) is the Perl helper: STORE_HELPER=perl says so, else the shim's
+    routing table picks and its fallback leaves a row of its own in the log."""
     out = dict(env)
+    if helper and helper.startswith("cmd=") and re.search(r"[/\\]scripts[/\\][^/\\ ]+-store(?: |$)", helper):
+        out.setdefault("STORE_HELPER", "perl")
     if helper and helper.startswith("cmd=") and not stock and plugin:
         out["STORE_PLUGIN_ROOT"] = w_path_1(plugin) if windows else plugin
     if windows:
