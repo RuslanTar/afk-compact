@@ -1210,8 +1210,10 @@ fn a_resume_arms_its_block_in_time_with_a_slow_xcode_select() {
 #[test]
 fn a_late_start_refuses_no_root() {
     let w = world("startroot");
-    slow_xcode(&w, "1.4");
-    let s = supervised(&w, "2.15", start("\"resume\"", ",\"cwd\":\"/\""));
+    slow_xcode(&w, "1");
+    // told 4.0 s and left running: this is about the refusal. The roots have 1.5 s in all, as ever
+    let s = supervised(&w, "2.6", start("\"resume\"", ",\"cwd\":\"/\""));
+    let s = ended_after(s, "8");
     let s = env(s, "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT", &w.at("w/h"));
     let c = Case::new("a root in a work tree")
         .file("w/.gitignore", "h/\n")
