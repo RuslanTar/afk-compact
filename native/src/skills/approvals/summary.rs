@@ -7,7 +7,7 @@
 use super::acts::Ordinary;
 use super::denied::Key;
 use super::words::{english, standing_words};
-use super::{Ap, Entry, Hit, Spent, UNREAD, printed};
+use super::{Ap, CALLS, Entry, Hit, Spent, UNREAD, printed};
 use crate::args::SidForm;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::{frontmatter, session_path, sessions, settings_rules, util};
@@ -385,7 +385,7 @@ struct Read {
     unread: Vec<S>,
     loose: Vec<S>,
     spent: Vec<Spent>,
-    /// The section, or a line elsewhere with an approval's id, is not read (mod.rs).
+    /// The section, or an approval's line elsewhere, is not read (mod.rs).
     doubt: bool,
 }
 
@@ -440,7 +440,9 @@ impl Read {
             if l.m(r"\A#{1,6} ", "") {
                 on = l.m(&head, "");
             }
-            l.unread() && (on || l.m(r"\b[UA]-[0-9]", ""))
+            // elsewhere only an approval is read, not each line with an id: a constraint has one too
+            let read = || l.m(r"\b[UA]-[0-9]+:?[ \t]+approval\b", "") && !tag.is_some_and(|t| l.m(t, ""));
+            l.unread() && (on || read())
         });
         let mut named = Vec::new();
         on = false;
@@ -615,15 +617,6 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
     }
     if doubt {
         ap.nothing_stands();
-        let (others, mut no): (Vec<Entry>, Vec<Entry>) = e.into_iter().partition(|x| x.unread);
-        unread.extend(others.into_iter().map(|x| x.id));
-        no.iter_mut().for_each(|x| x.asks = Some(UNREAD.into()));
-        let (mut out, mut row) = report(&ap, "summary", &[], &no, &[]);
-        if !unread.is_empty() {
-            out.extend(unread_line(&unread));
-            row.insert("unread", count(unread.len()));
-        }
-        return (out, Some(row));
     }
     let mut asks = Asks::new(&ap);
     let mut l: Vec<Ask> = e.iter_mut().map(|e| asks.add(e, true)).collect();
@@ -742,11 +735,11 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         // a refusal may stand in what was not read
         if !calls.whole || keys.iter().any(|k| k.unread) {
             gone = true;
-            for mut x in ok.drain(..) {
-                x.asks = Some("the calls refused in this session could not all be read".into());
-                no.push(x);
-            }
+            withheld(&ap, &mut ok, &mut no, CALLS);
         }
+    }
+    if doubt {
+        withheld(&ap, &mut ok, &mut no, UNREAD);
     }
     let (mut out, mut row) = report(&ap, "summary", &ok, &no, &den);
     if gone {
@@ -760,6 +753,16 @@ pub fn summary_lines(rc: &mut RunCtx, text: &S, transcript: Option<&[u8]>, cwd: 
         row.insert("unread", count(unread.len()));
     }
     (out, Some(row))
+}
+
+/// Each approval that would stand asks for this reason; what never does stays for [`report`].
+fn withheld(ap: &Ap, ok: &mut Vec<Entry>, no: &mut Vec<Entry>, why: &str) {
+    let (kept, stood): (Vec<Entry>, Vec<Entry>) = ok.drain(..).partition(|x| ap.never(x));
+    *ok = kept;
+    for mut x in stood {
+        x.asks = Some(why.into());
+        no.push(x);
+    }
 }
 
 // ------------------------------------------------------------------ the lines

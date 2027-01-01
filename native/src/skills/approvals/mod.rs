@@ -19,9 +19,10 @@
 //! its lines, a character that folds to several letters ([`S::unread`]; `\u{df}` alone is matched as Perl does), no
 //! approval of it stands. Perl's `/i` may find a word there that this side does not (a hold, a condition, a use),
 //! or the other way round, and any line may be about any approval. That is asked once, of the whole text, before
-//! a line is classified; the lines are then read as Perl reads them, and each approval is listed as one to ask
-//! for again, [`UNREAD`] its reason. A refusal that is found all the same counts first. A file of the own chain
-//! with such a section lends nothing.
+//! a line is classified; the lines are then read and checked as Perl does, and the doubt takes each yes away and
+//! adds nothing else: an approval that would stand is listed as one to ask for again, [`UNREAD`] its reason; what
+//! fails, is refused, a gate or used is told as ever. A file of the own chain with such a section lends nothing.
+//! Outside the section of a summary only an approval's own line counts.
 //!
 //! Texts from elsewhere are asked where they come in: an answer with what it answers (quotes.rs `Scan::unread`), all
 //! later ones (`settle`), a refused call that matched nothing (`denied`). What would come in another way (a branch
@@ -88,6 +89,9 @@ pub struct Entry {
 
 /// Why an approval asks that rests on a text that is not read.
 pub(crate) const UNREAD: &str = "a text about it holds a character that is not read";
+
+/// Why one asks that a refused call may cover.
+pub(crate) const CALLS: &str = "the calls refused in this session could not all be read";
 
 /// An answer that holds a record's words and counts for it.
 pub type Hit = Given;
@@ -175,6 +179,14 @@ impl<'a> Ap<'a> {
             strict: RefCell::new(Some(Strict::new())),
             rc: RefCell::new(rc),
         }
+    }
+
+    /// Whether an approval that was found carries in no reading: a gate, or a used one that does not say it is
+    /// standing. [`summary::report`] tells the first and leaves out the second, as in Perl, so no doubt is added.
+    fn never(&self, e: &Entry) -> bool {
+        let c = self.classes(e);
+        let stands = e.standing || e.scope.m(r"\Astanding\b", "");
+        c.gate.is_some() || e.words && c.loose || e.used && !stands
     }
 
     /// The section is not read, so nothing found from here on lets an approval stand: patterns run on any text.

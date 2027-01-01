@@ -7,7 +7,7 @@ use super::records::{
     Forms, Line, checked_ids, empty_row, record_of, section_lines, section_unread, verify_checked,
 };
 use super::summary::{ASK_FIRST, count, report};
-use super::{Ap, Entry, Row, UNREAD};
+use super::{Ap, CALLS, Entry, Row, UNREAD};
 use crate::corelib::{session_path, util};
 use crate::jsonc::PStr;
 use crate::skills::denied;
@@ -134,11 +134,12 @@ fn lines_of(c: &mut Sctx, d: &Doc, sid: Option<&PStr>) -> (Vec<S>, Option<Row>) 
         let safe = c.gate.is_some() || x.words && c.loose || x.used && !x.standing;
         if hit {
             refused.push(x);
-        } else if doubt {
+        } else if doubt && !ap.never(&x) {
             x.asks = Some(UNREAD.into());
             unsure.push(x);
         } else if (lost_there || lost_gate) && !safe {
-            x.asks = Some("git gave no answer".into());
+            let refused = lost_there && keys.iter().any(|k| k.unread);
+            x.asks = Some(if refused { CALLS } else { "git gave no answer" }.into());
             unsure.push(x);
         } else {
             ok.push(x);

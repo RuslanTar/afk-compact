@@ -397,6 +397,9 @@ my $other = world('other', "Проєкт/acme-web");
         [ 'other text beside a comment', [ [ a => 'Comment on !58?' ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58') . "\n- D-4: wait with all of them, \x{130}brahim reviews first", 0 ],
         [ 'other text about a branch that the record names', [ @yes ], join("\n", record('yes', @push), $u3->("\x{fb01}ne", 'push hotfix', 'branch hotfix'), '- Do not deploy hotfix'), 0 ],
         [ 'a refused call', [ @yes, [ x => 'Bash', "deplo\x{1e99} --now" ] ], record('yes', @push) ],
+        [ 'a refused push, and a section that is not read', [ @yes, [ x => 'Bash', 'git push origin main' ] ], record('yes', @push) . "\n- D-4: see the \x{fb01}le", 0 ],
+        [ 'a gate beside such a line', [ @yes, [ a => 'Deploy to production now?' ], [ u => 'deploy to production now please' ] ], join("\n", record('yes', @push), $u3->('deploy to production now please', 'deploy to production', 'prod'), "- D-4: see the \x{fb01}le"), 1 ],
+        [ 'a used approval beside such a line', [ @yes, [ a => 'Push hotfix?' ], [ u => 'push hotfix right now please' ] ], join("\n", record('yes', @push), $u3->('push hotfix right now please', 'push hotfix', 'branch hotfix', 'once · used 2026-10-21 13:05'), "- D-4: see the \x{fb01}le"), 1 ],
         [ 'a plain record', [ [ a => "Comment on !58 about the \x{fb01}x?" ], [ u => 'yes' ] ], record('yes', 'comment on !58', 'MR !58'), 1 ],
     );
     my %letter = ("\x{fb01}" => 'fi', "\x{fb06}" => 'st', "\x{1e9e}" => 'ss', "\x{1e97}" => 't', "\x{1e99}" => 'y', "\x{130}" => 'I');
@@ -408,11 +411,15 @@ my $other = world('other', "Проєкт/acme-web");
         my ($p, $r) = both($plain, $plain->{env}, $q);
         my ($po, $o) = map { join "\n", @{ (eval { $js->decode($_->[0]) } || {})->{out} || [] } } $p, $r;
         my $asks = sub { my ($id) = @_; return !$carried->($o, $id) && $o =~ /re-ask\): [^\n]*$id\b/ && $o !~ /could not be checked/ };
-        # of a section that holds one no approval stands; elsewhere the approval beside it, but for a later text, which
-        # may hold any push, and a refused call, which may cover any
-        my $beside_ok = several($c->[2]) ? $asks->('U-2') : $c->[0] =~ /later|refused/ ? 1 : $carried->($o, 'U-2');
+        # of a section that holds one no approval stands, nor beside a refused call that may cover any; elsewhere the
+        # approval beside it is Perl's
+        my $beside_ok = several($c->[2]) || $c->[0] =~ /refused/ ? $asks->('U-2') : $carried->($o, 'U-2') == $carried->($po, 'U-2');
         my ($row) = reverse rows($plain->{watch}, $SID);
         differs("not read: $c->[0]", $p->[0] // '', $r->[0] // '') if !$asks->('U-1') || !$beside_ok || ($row // '') =~ /"push_to"/;
+        # the doubt takes a yes away and adds nothing: a gate and a refused one are told as in Perl, a used one is not
+        my @more = grep { $po !~ /\b$_\b/ } $o =~ /\b(U-[0-9]+)\b/g;
+        my @less = grep { index("$o\n", "$_\n") < 0 } $po =~ /^(Approvals \((?:gate|denied)[^\n]*)/mg;
+        differs("not read: $c->[0]: more than a yes", $p->[0] // '', $r->[0] // '') if @more || @less;
         my $has = $carried->($po, 'U-1');
         differs("not read: $c->[0]: Perl's own answer", $p->[0] // '', "stands: $c->[3]") if defined $c->[3] && $has != $c->[3];
         # the same in plain letters is Perl's answer
@@ -420,6 +427,28 @@ my $other = world('other', "Проєкт/acme-web");
         differs("in plain letters: $c->[0]", $p->[0] // '', $r->[0] // '') if !same($p->[0], $r->[0]) || !$same;
     }
     print scalar(@vague), " texts not read\n";
+    # a line of another section is asked only where it is an approval's own: name, the section, whether U-2 stands
+    my @far = (
+        [ 'a constraint', qq{## User constraints\n- U-1: "keep the \x{fb01}le window at 45 s" \x{2014} scope retry; user}, 1 ],
+        [ 'the words of a constraint', qq{## User constraints\n- U-7: "ask \x{130}brahim for a review"}, 1 ],
+        [ 'an alert', qq{## Work done\n- Alert A-24 is about the \x{fb01}le size}, 1 ],
+        [ 'the id of an alert alone', qq{## Work done\nA-24: checked the \x{fb01}le}, 1 ],
+        [ 'a decision', qq{## Decisions\n- D-1: keep the \x{fb01}le window}, 1 ],
+        [ 'a word about approvals', qq{## Work done\n- U-3 was used for the \x{fb01}x, and approved}, 1 ],
+        [ 'an approval', qq{## Work done\n- U-3: approval "ok" \x{2014} action push hotfix \x{b7} targets branch hotfix (\x{fb01}rst) \x{b7} once \x{b7} not yet used}, 0 ],
+        [ 'an approval behind a colon', qq{## Work done\n- U-3 approval: "ok", see the \x{fb01}x}, 0 ],
+        [ 'a used approval', qq{## Work done\n- U-3: approval "ok" was used for the \x{fb01}x}, 0 ],
+    );
+    for my $c (@far) {
+        my $q = talk($plain, [ [ a => 'Push feat/x?' ], [ u => 'push feat/x please' ] ], $beside, '', $c->[1]);
+        my ($p, $r, $same) = both($plain, $plain->{env}, $q);
+        my ($po, $o) = map { join "\n", @{ (eval { $js->decode($_->[0]) } || {})->{out} || [] } } $p, $r;
+        my $ok = $c->[2] ? $same && same($p->[0], $r->[0]) : !$carried->($o, 'U-2') && $o =~ /re-ask\): [^\n]*U-2\b/;
+        differs("in another section: $c->[0]", $p->[0] // '', $r->[0] // '') if !$ok || !$carried->($po, 'U-2');
+        ($p, $r, $same) = both($plain, $plain->{env}, talk($plain, [ [ a => 'Push feat/x?' ], [ u => 'push feat/x please' ] ], $beside, '', $plain_letters->($c->[1])));
+        differs("in another section, in plain letters: $c->[0]", $p->[0] // '', $r->[0] // '') if !same($p->[0], $r->[0]) || !$same;
+    }
+    print scalar(@far), " lines of other sections\n";
     # in a folder with another name Perl takes the file for a branch
     $check->($other, $other->{env}, [ 'a file beside the record, the folder not ASCII', [ [ a => 'Push main?' ], [ u => 'yes' ] ], $guide, 0 ], 1);
     # a git that prints the default branch and is killed: Perl reads what it printed
@@ -658,6 +687,7 @@ fn the_approvals_are_perls() {
     assert!(count("lines made") >= 500);
     assert!(count("lines not read") >= 20);
     assert!(count("texts not read") >= 20);
+    assert!(count("lines of other sections") >= 9);
     assert!(count("lines stand") >= 100);
     assert!(count("readings") > 5_000);
     assert!(count("rows the same") >= 2_000);
