@@ -660,26 +660,26 @@ too.
 - **Hook watchdog**: exit 0 at the event's `src/hooks.json` timeout minus 0.3 s (the launcher's
   own table; a unit test compares them), 1.7 s for an event not listed.
 - **A session start that is ended early** (src/corelib/hook/start.rs, start_compact.rs): a resume lays its
-  waiting block ready first of all, and a compaction's block takes its one-time marks (`ss-seen`,
-  `resume-claimed`) once its text is there, after git, the GSD scan and the queue. Perl does both the other way
-  round, so a start that is ended while it waits has lost the block there. The files and the answer of a start
-  that is not ended are the same. Two starts of one session id at once: Perl may leave the waiting block to
-  neither, as each sees the other's live record; here the first gets it. While a start measures for a record it
-  holds the OS's lock on `ss-seen/<nonce>.begun`, so a second start (a subagent's has the same payload) goes on
-  to the next record, as in Perl after the mark. The file goes with the start; one that is there with no lock is
-  of a start that was ended, and its record is the next start's, unless a later compaction has written one or
-  600 s are over. On a file system without such locks two starts can measure for one record, and the mark says
-  who prints. The block is printed right after its claim, before the rows `resume_inject` and `stamps.log`,
-  which can wait for another process's lock: one that is ended there has given its block and lacks a row (Perl:
-  the row is there and the block is lost).
+  waiting block ready first of all; Perl does it after the live record and git. Two resumes of one session id at
+  once: Perl may leave the waiting block to neither, as each sees the other's live record; here the first gets it.
+  A compaction's start takes the record's one-time mark (`ss-seen/<nonce>`) before it measures, as in Perl, so
+  starts of both helpers beside each other take the same records. One that is ended between that mark and its
+  claim (`resume-claimed/<nonce>`): with the mod loaded and its after-step run, the mod gives the block at the
+  next turn, as it asks for the claim alone; else nobody does (no prompt's hook gives it, no later start takes the
+  record), and `resume_undelivered` says so. Both helpers are the same there; the limits below make it rare.
+  The block is printed right after its claim, before the rows `resume_inject` and `stamps.log`, which can wait for
+  another process's lock. A start that is ended at one of them has given its block and lacks a row, so the watcher
+  may count no block (A-23) or not know its times; in Perl the block is lost there. Between the claim and the
+  print a signal, or a stdout that takes nothing, still loses the block, as in Perl.
 - **A session start's optional waits** (src/corelib/hook/limit.rs; Perl has no such limit): the launcher's
   watchdog can be shorter than ours (4.0 s after a slow probe) and counts from this process's fork, so it
   tells the hook its seconds (STORE_HOOK_LIMIT). Claude Code's own limit began at the launcher's start: the
   end is the earlier of the told seconds after the fork and 4.7 s after the start of the launcher's shell
   (STORE_LAUNCHER_PARENT, while that is this process's parent; one of 4.7 to 5.0 s leaves no time). git, `xcode-select`, the queue and the
   machine's id then end 0.6 s before it at the latest, whatever their own limits. The block of a compaction
-  is whole and says when git's state or the GSD scan was not measured (a cut queue has no line, and is not
-  written down as the queue program's fault; one that had its whole 3 s is). Other sessions' waiting
+  is whole and says when git's state or the GSD scan was not measured, also when only git's last call was cut, the
+  one that tells a merge or a rebase (one that took all of git's own 2 s says nothing of them, as in Perl). A cut
+  queue has no line, and is not written down as the queue program's fault; one that had all of its own time is. Other sessions' waiting
   copies stay for a later hook once that time is over. A process's age comes from its start time (macOS
   kinfo, Linux /proc/<pid>/stat); where there is none (Windows) the time before `main` is not counted. The
   root checks, their `xcode-select` among them, are not cut: a refused root loses the hook's rows. The other
