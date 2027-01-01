@@ -871,6 +871,12 @@ fn approvals() {
         ),
         claim(c("0 ", PUSH), "2026-10-21T13:01:30+03:00"),
         claim(c("0 ADVISORY approval-unchecked", PUSH), "never"),
+        // a minute whose second digit is of another script is its first digit
+        claim(
+            c("0 ADVISORY approval-quote", PUSH),
+            "2026-10-21T13:9\u{661}:00+03:00",
+        )
+        .warns(),
         // the record of the hashes is there already
         c("0 ADVISORY approval-hash-unrecorded exists", PUSH).file(
             format!("{ROOT}/.sessions/approvals/{SID}.{NONCE}.json"),
@@ -1997,6 +2003,28 @@ fn a_folder_whose_name_is_not_ascii() {
         at(measure().holds("Approvals (checked): U-3"), false),
     ];
     check(&s, &cases);
+}
+
+/// A draft that is no UTF-8 stays bytes, and each of its lines that is one is measured in characters.
+#[test]
+fn a_draft_of_odd_bytes_is_measured_by_the_line() {
+    let s = Stage::new("d2-bytes");
+    let odd = |t: String| {
+        let at = t.find("retry window\" — scope").unwrap();
+        [&t.as_bytes()[..at], b"\xff", &t.as_bytes()[at..]].concat()
+    };
+    let own = format!("- x{}\n", " — y".repeat(190));
+    let volatile = format!(
+        "- Volatile: /v/{} — missing at 2026-10-21 14:05 +0300\n",
+        "x".repeat(900)
+    );
+    let case = |evidence: &str| {
+        call(
+            "3 LINT step1-mismatch",
+            odd(draft(&[("Evidence", evidence)]).replace("\" — scope", " retry window\" — scope")),
+        )
+    };
+    check(&s, &[case(&own), case(&volatile)]);
 }
 
 /// `settings.json` of a stage whose own `settings` are no object: Perl's die text names a line of its source.

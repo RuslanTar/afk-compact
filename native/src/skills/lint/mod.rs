@@ -20,7 +20,7 @@ use super::perl::{Re, S, fmt, join, re, s, take_failure};
 use super::spec::{get, lint_id, regex_at};
 use super::spec_read::{marker_re, sentinel_re};
 use super::spec_texts::{self as texts, Head};
-use super::{core_calls, jobs};
+use super::{core_calls, jobs, sutil};
 use crate::corelib::rc::RunCtx;
 use crate::corelib::repomode::Mode;
 use crate::corelib::util;
@@ -750,7 +750,11 @@ fn sizes(d: &Draft, doc: Option<&crate::corelib::spec::Spec>, size: usize, out: 
             .body
             .iter()
             .filter(|(_, l)| !(skip && items::helper_pasted(l)));
-        let n: usize = own.map(|(_, l)| l.len() + 1).sum();
+        // (a draft that is no UTF-8 is bytes; a line of it that is one counts its characters)
+        let n: usize = own
+            .map(|(_, l)| sutil::text(&l.0))
+            .map(|l| util::length(&l) + 1)
+            .sum();
         if n as i64 > cap {
             let at = format!("{n}>{cap}");
             out.adv("section-cap", fmt("## {} {}", &[&name, &s(&at)]));
