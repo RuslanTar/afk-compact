@@ -2,11 +2,13 @@
 
 use super::cli::End;
 use super::live::with_lock;
+use super::prune_paths;
 use super::sctx::Sctx;
 use super::stamps::{iso_local, json_encode};
 use super::sutil::{self, glue};
 use crate::corelib::util;
 use crate::jsonc::{self, PStr, Val};
+use crate::plat::OsKind;
 
 /// skills::ctx::pin_path: where the pin is written.
 pub fn pin_path(c: &Sctx, sid: &PStr) -> PStr {
@@ -21,7 +23,28 @@ pub fn pin_read(c: &Sctx, sid: &PStr) -> Option<Val> {
         let p = glue(&[r, &"/.sessions/", sid, &".json"]);
         sutil::exists(&p).then_some(p)
     })?;
-    sutil::read_object(&p)
+    let mut pin = sutil::read_object(&p)?;
+    own_folders(&mut pin, OsKind::HOST);
+    Some(pin)
+}
+
+/// A pin that Perl wrote under Git Bash (a `pin` that links a predecessor is its, session_cmds.rs) names its
+/// folders `/d/x`, which is no folder to a Windows program: read as `D:/x`.
+fn own_folders(pin: &mut Val, os: OsKind) {
+    if os == OsKind::Unix {
+        return;
+    }
+    for key in ["bucket_path", "resumed_from"] {
+        let p =
+            sutil::str_at(pin, key).filter(|p| p.b.starts_with(b"/") && !p.b.starts_with(b"//"));
+        if let Some((told, p)) = p.and_then(|p| Some((prune_paths::told(&p.b, os)?, p))) {
+            let p = PStr {
+                b: told,
+                utf8: p.utf8,
+            };
+            set(pin, key, Val::Str(p));
+        }
+    }
 }
 
 /// `$v->{key} = $x` of an object.
@@ -54,4 +77,26 @@ pub fn pin_update(
             .map_err(|e| PStr::bytes(&e.0))
     });
     Ok(done.and_then(|r| r))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pin_of_perls_names_its_folders_for_windows() {
+        let perls = br#"{"bucket":"repo/hr","bucket_path":"/d/h/repo/hr","resumed_from":"/d/h/repo/hr/a.md"}"#;
+        let ours = br#"{"bucket":"repo/hr","bucket_path":"D:/h/repo/hr","resumed_from":"D:/h/repo/hr/a.md"}"#;
+        let other = br#"{"bucket":"/d/x","bucket_path":"/tmp/x","resumed_from":null}"#;
+        for (text, os, want) in [
+            (&perls[..], OsKind::Windows, &ours[..]),
+            (&ours[..], OsKind::Windows, &ours[..]),
+            (&perls[..], OsKind::Unix, &perls[..]),
+            (&other[..], OsKind::Windows, &other[..]),
+        ] {
+            let mut pin = jsonc::decode(text).unwrap();
+            own_folders(&mut pin, os);
+            assert_eq!(jsonc::encode_bytes(&pin), want, "{os:?}");
+        }
+    }
 }
