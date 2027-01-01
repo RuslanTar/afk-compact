@@ -113,7 +113,7 @@ pub fn run(argv: &[OsString]) -> i32 {
 
 fn body(argv: &[OsString], out: &mut cli::Cli) -> Result<i32, End> {
     // no run on Windows has shown its path checks to hold
-    if cfg!(windows) {
+    if cfg!(windows) && argv.is_empty() {
         return Err(End::Perl);
     }
     let o = cli::opts("risk", None, argv)?;
