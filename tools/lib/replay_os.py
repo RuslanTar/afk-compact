@@ -1334,7 +1334,7 @@ PERL_ONLY = ("STORE_TEST_INC_OUT", "STORE_TEST_PERL_INC_OUT")
 # the cases' stand-ins for Perl under Git Bash: its OS name, drive mount, pid map and /proc
 MSYS_SEAMS = ("STORE_TEST_CYGDRIVE", "STORE_TEST_NO_CYGWIN", "STORE_TEST_PROC_ROOT", "STORE_TEST_WINPIDS")
 IMPL = b'"impl":"native-win"'
-RESTART_LINE = re.compile(rb"(?m)^restart on update: .*$")
+RESTART_LINE = re.compile(rb"(?m)^restart on update: .*(?:\n  install: .*)?$")
 NO_RESTART = b"restart on update: not available on Windows yet"
 
 

@@ -1121,7 +1121,7 @@ fn find_option(
 }
 
 /// The flags whose value is a path.
-const PATH_FLAGS: [&str; 19] = [
+pub(crate) const PATH_FLAGS: [&str; 19] = [
     "clone",
     "cmd-file",
     "copy",
