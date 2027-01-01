@@ -245,7 +245,7 @@ pub fn lane(rc: &mut RunCtx, sid: &[u8], cmd: &PStr, budget_ms: u64, quiet: bool
         None
     };
     // one that a late session start gave less time (hook/limit.rs) kept the contract
-    let cut = r.timed_out && ms < budget_ms;
+    let cut = r.timed_out && ms <= budget_ms && limit::over();
     if !quiet && !cut {
         contract(rc, cmd, why);
     }
