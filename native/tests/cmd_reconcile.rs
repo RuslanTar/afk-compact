@@ -717,6 +717,10 @@ fn a_sub_agents_copy_gets_its_name() {
             [&mine.replace("n=a1b2c3d4", "n=zz"), &mine],
         ),
         both(unmarked("by the text, no marker"), [&other, &theirs]),
+        both(
+            lay("by the nonce, no scope"),
+            [&other, &mine.replace(" s=sub", "")],
+        ),
         both(lay("two agents"), ["", ""]),
         lay("one agent, by time")
             .file(&sub("aa11"), bound(49.0, "u-1", ""))
@@ -735,8 +739,9 @@ fn a_sub_agents_copy_gets_its_name() {
     let r = same(&w, &all);
     let classic = |i: usize| perl(&r[i], 0, ".classic.jsonl");
     assert!(classic(0).contains("\"proof\":\"a\""), "{}", classic(0));
-    assert!(classic(3).contains("copy_attribution_ambiguous"));
-    assert!(classic(4).contains("\"proof\":\"c\""));
+    assert!(classic(3).contains("\"proof\":\"a\""), "{}", classic(3));
+    assert!(classic(4).contains("copy_attribution_ambiguous"));
+    assert!(classic(5).contains("\"proof\":\"c\""));
 }
 
 #[test]
@@ -1069,7 +1074,8 @@ fn after_the_hook() {
         c.step(s).step(later(call(&w, &["--final"]), 12))
     };
     let mut all = Vec::new();
-    for (n, text) in [&one[..], native, "", &one.replace("\u{27ea}", "")]
+    let (no_marker, no_scope) = (one.replace("\u{27ea}", ""), one.replace(" s=main", ""));
+    for (n, text) in [&one[..], native, "", &no_marker, &no_scope]
         .iter()
         .enumerate()
     {

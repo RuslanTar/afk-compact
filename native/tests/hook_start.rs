@@ -674,6 +674,100 @@ fn ends() {
     );
 }
 
+/// The summary of `compacted` with a marker that has no `s=` field.
+fn no_scope(mut s: Step) -> Step {
+    let text = String::from_utf8(s.stdin).unwrap();
+    assert_eq!(text.matches(" s=main").count(), 1);
+    s.stdin = text.replace(" s=main", "").into();
+    s
+}
+
+/// A summary whose marker has no `s=` field is the plugin's own at a late save as in its hook: the file
+/// holds its text. A pointer there would be the end of it, for the stash goes.
+#[test]
+fn a_summary_without_its_scope_is_filed_late() {
+    let w = world("noscope");
+    let c = |n: &str| Case::new(n).file("x/p/s.jsonl", "{\"type\":\"user\"}\n");
+    let classic = |n: &str| rec(c(n), N1, 5.0, CLASSIC_REC);
+    let post = no_scope(compacted(&w, N1, SID));
+    let own = Step {
+        perl: false,
+        ..post.clone()
+    };
+    let end = || {
+        let more = format!(
+            ",\"cwd\":\"{}\",\"transcript_path\":\"{}\"",
+            w.at("x"),
+            w.at("x/p/s.jsonl")
+        );
+        let mut s = by_perl("SessionEnd", &more);
+        s.perl = false;
+        s
+    };
+    let landed = |mut s: Step| {
+        s.more.push(("x/p/s.jsonl".into(), boundary(-1.0)));
+        s
+    };
+    let theirs = |n: &str| {
+        let mut k = others(&w, c(n));
+        k.steps = k.steps.into_iter().map(no_scope).collect();
+        k
+    };
+    // the mod's stash, under its nonce
+    let text = String::from_utf8(post.stdin.clone()).unwrap();
+    let (_, text) = text.split_once("\"compact_summary\":\"").unwrap();
+    let text = text.trim_end_matches("\"}").replace("\\n", "\n");
+    let of_mod = CLASSIC_REC.replace("classic", "mod-hook");
+    let of_mod = |n: &str| {
+        let c = rec(c(n), N1, 5.0, &of_mod);
+        c.file(&at(&format!("/pending/{N1}.mod.md")), &text)
+    };
+    let all = [
+        scanned(classic("a Stop"))
+            .step(post.clone())
+            .step(landed(stop(&w, "")))
+            .step(stop(&w, "")),
+        scanned(classic("a Stop, its own hook"))
+            .step(own.clone())
+            .step(landed(stop(&w, ""))),
+        scanned(classic("an end"))
+            .step(post.clone())
+            .step(landed(end())),
+        scanned(classic("an end, no boundary"))
+            .step(post)
+            .step(end()),
+        scanned(classic("an end, its own hook"))
+            .step(own)
+            .step(landed(end())),
+        scanned(of_mod("the mod's, a Stop")).step(stop(&w, "")),
+        scanned(of_mod("the mod's, an end")).step(end()),
+        theirs("another session's, an end").step(end()),
+        theirs("another session's, a start").step(start("\"startup\"", "")),
+    ];
+    let ran = w.same(&all);
+    for (c, r) in all.iter().zip(&ran) {
+        let left = &r.last().unwrap().1;
+        let file = |p: &str| p.contains("/compact/") && p.ends_with(".md");
+        let files = left.iter().filter(|f| file(f.0.to_str().unwrap()));
+        let files: Vec<_> = files.filter_map(|f| f.2.as_deref()).collect();
+        assert_eq!(files.len(), 1, "{}", c.name);
+        let text = String::from_utf8_lossy(files[0]);
+        assert!(
+            text.contains("## Resume here\nStatus: in-progress"),
+            "{}: {text}",
+            c.name
+        );
+        assert!(
+            !text.contains("summary_text: not saved"),
+            "{}: {text}",
+            c.name
+        );
+        let stash = |p: &str| p.contains("/pending/") && p.ends_with(".md");
+        let waits = left.iter().filter(|f| stash(f.0.to_str().unwrap())).count();
+        assert_eq!(waits, 0, "{}", c.name);
+    }
+}
+
 #[test]
 fn stops_with_the_watcher_off() {
     stops("stopoff", "off");
